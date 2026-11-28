@@ -5,7 +5,7 @@
 
 Name:           nisse-welcome
 Version:        0.1
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        The welcome tour and the Claude Code setup window
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -70,6 +70,9 @@ install -Dpm 0644 %{SOURCE7} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-welc
 %{_libexecdir}/nisse/nisse-live-desktop
 
 %changelog
+* Sat Nov 28 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
+- Live media is recognised when rd.live.image is the last word of /proc/cmdline (it ends with a newline): the tour and the setup window no longer open by themselves on the live desktop
+
 * Sat Nov 28 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-2
 - The welcome tour: six pages in a window that opens once at the first login (never on live media), a menu entry to open it again, and the nisse loves KDE sticker on its first page (N-515); the setup window now waits until the tour was shown
 
