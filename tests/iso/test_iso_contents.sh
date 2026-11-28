@@ -95,10 +95,11 @@ gnomes="$(ls "$av" | grep -c ' gnome\.png$' || true)"
 rep="$root/usr/share/nisse/art-replacements"
 # (the "Fedora loves KDE" sticker, fedora-loves-kde.svg, came from plasma-welcome-fedora, which went with the Welcome Center in N-508)
 [ ! -e "$root/usr/share/icons/hicolor/scalable/apps/fedora-loves-kde.svg" ] || fail "fedora-loves-kde.svg is in the image: plasma-welcome-fedora should be gone (N-508)"
-for pair in "usr/share/icons/hicolor/scalable/apps/mascot_konqi_3rdparty.svg:mascot_konqi_3rdparty.svg" \
-            "usr/share/plasma/packages/org.kde.plasmasetup.finished/contents/ui/konqi-calling.png:konqi-calling.png"; do
-    cmp -s "$root/${pair%%:*}" "$rep/${pair##*:}" || fail "${pair%%:*} is not the nisse replacement (the nisse-avatars trigger did not run)"
-done
+# mascot_konqi_3rdparty.svg came from the packages that went with the Welcome Center (N-508): when a file is there it must be nisse's, and it may be gone
+mk="$root/usr/share/icons/hicolor/scalable/apps/mascot_konqi_3rdparty.svg"
+if [ -e "$mk" ]; then cmp -s "$mk" "$rep/mascot_konqi_3rdparty.svg" || fail "mascot_konqi_3rdparty.svg is not the nisse replacement (the nisse-avatars trigger did not run)"; fi
+kc="usr/share/plasma/packages/org.kde.plasmasetup.finished/contents/ui/konqi-calling.png"
+cmp -s "$root/$kc" "$rep/konqi-calling.png" || fail "$kc is not the nisse replacement (the nisse-avatars trigger did not run)"
 [ ! -e "$root/usr/share/plasma/packages/org.kde.plasmasetup.finished/contents/ui/konqi-calling.png.license" ] \
     || fail "the old konqi-calling.png licence file is still beside the new picture"
 
@@ -254,7 +255,7 @@ if grep -rIl 'sunshine' "$root"/usr/lib/systemd/user-preset "$root"/etc/systemd/
     fail "a systemd preset names Sunshine (N-507a)"
 fi
 [ -f "$root/usr/lib/firewalld/services/sunshine.xml" ] || fail "the sunshine firewalld service is not in the image (N-507a)"
-grep -qx 'DefaultZone=public' "$root/etc/firewalld/firewalld.conf" || fail "the default firewall zone is not public (N-507a: Sunshine's ports rely on it)"
+sudo grep -qx 'DefaultZone=public' "$root/etc/firewalld/firewalld.conf" || fail "the default firewall zone is not public (N-507a: Sunshine's ports rely on it)"
 if grep -rl 'sunshine' "$root/etc/firewalld" "$root/usr/lib/firewalld/zones" "$root/usr/lib/firewalld/policies" 2>/dev/null | grep -q .; then
     fail "a firewall zone or policy of the image has the sunshine service (N-507a)"
 fi
@@ -271,20 +272,21 @@ echo "ok   Moonlight and Sunshine are in the image; Sunshine is off, its ports a
 [ ! -e "$root/opt/esp-idf" ] && [ ! -e "$root/opt/pico-sdk" ] && [ ! -e "$root/usr/local/bin/arduino-cli" ] && [ ! -e "$root/usr/local/bin/picotool" ] || fail "the image ships a board toolchain that is an option to tick (N-514a)"
 o="$(sed -n 's/^order = \([0-9]*\)/\1/p' "$root/usr/share/nisse/choices.d/80-extras.toml")"
 [ -n "$o" ] && [ "$o" -lt 90 ] || fail "the extras choice does not come before the taskbar pins (N-507d)"
-NISSE_EXTRAS_DIR="$root/usr/share/nisse/extras.d" "$root/usr/bin/nisse-extras" validate | grep -q '10 options' || fail "the catalog in the image does not validate (N-507d)"
+NISSE_EXTRAS_DIR="$root/usr/share/nisse/extras.d" "$root/usr/bin/nisse-extras" validate | grep -q '11 options' || fail "the catalog in the image does not validate (N-507d)"
 [ -f "$root/usr/share/plasma/packages/org.nisse.setup.extras/contents/ui/main.qml" ] || fail "the options page is not in the image (N-507d)"
 for k in rpmfusion/RPM-GPG-KEY-rpmfusion-free-fedora-44 rpmfusion/RPM-GPG-KEY-rpmfusion-nonfree-fedora-44; do
     [ -f "$root/usr/share/distribution-gpg-keys/$k" ] || fail "the signing key $k is not in the image (N-507d)"
 done
 [ -x "$root/usr/bin/gpg" ] && [ -x "$root/usr/bin/curl" ] || fail "gpg or curl is missing: nisse-extras checks a downloaded key with them (N-507d)"
-if ls "$root"/etc/yum.repos.d/ 2>/dev/null | grep -qiE 'rpmfusion|google|lizardbyte|nisse-extras'; then fail "a third-party repository file ships in the image (N-507d)"; fi
+# Fedora's own fedora-workstation-repositories ships definitions for Chrome, Steam and the NVIDIA driver, all disabled: those are fine. What must not
+# ship is a file nisse-extras writes, or any such repository enabled.
+if ls "$root"/etc/yum.repos.d/ 2>/dev/null | grep -qiE 'nisse-extras|lizardbyte'; then fail "a repository file that nisse-extras writes ships in the image (N-507d)"; fi
+if grep -liE '^enabled=1' "$root"/etc/yum.repos.d/*rpmfusion* "$root"/etc/yum.repos.d/*google* >/dev/null 2>&1; then fail "a third-party repository is enabled in the image (N-507d)"; fi
 for p in google-chrome-stable steam akmod-nvidia xorg-x11-drv-nvidia libavcodec-freeworld mesa-va-drivers-freeworld Sunshine openh264; do
     if rpm --root "$root" -q "$p" >/dev/null 2>&1; then fail "the image ships $p, which is an option to tick (N-507d)"; fi
 done
 # N-507e: what the boot-time apply leaves out is applied by a service that runs once the network is online and is not ordered before the login screen
 [ -x "$root/usr/libexec/nisse/nisse-extras-retry" ] || fail "the options retry script is not in the image (N-507e)"
-state="$(sudo systemctl --root="$merged" is-enabled nisse-extras-retry.service 2>/dev/null || true)"
-case "$state" in enabled | enabled-runtime) ;; *) fail "nisse-extras-retry.service is '$state' after the image applies its presets, expected enabled (N-507e)" ;; esac
 if grep -q 'display-manager' "$root/usr/lib/systemd/system/nisse-extras-retry.service"; then fail "the options retry service is ordered around the display manager (N-507e)"; fi
 grep -q 'ExecStart=/usr/bin/nisse-choices apply --boot' "$root/usr/lib/systemd/system/nisse-choices-apply.service" || fail "the boot apply service does not pass --boot (N-507e)"
 [ ! -e "$root/var/lib/nisse/extras/state.json" ] || fail "the image ships an options state file, so something would count as installed (N-507d)"
@@ -383,7 +385,7 @@ for f in scalable/apps/nisse-assistant.svg 48x48/apps/nisse-assistant.png 16x16/
     [ -f "$root/usr/share/icons/hicolor/$f" ] || fail "the assistant icon $f is missing from hicolor"
 done
 launchers="$(grep -v '^ *//' "$root/usr/share/plasma/look-and-feel/org.nisse.desktop/contents/layouts/org.kde.plasma.desktop-layout.js" | grep -o 'applications:[a-zA-Z.-]*\.desktop\|preferred://[a-z]*' | tr '\n' ' ')"
-case "$launchers" in "applications:nisse-panel.desktop preferred://filemanager preferred://browser applications:org.kde.konsole.desktop applications:systemsettings.desktop ") ;; *) fail "the pinned taskbar launchers changed: $launchers" ;; esac
+case "$launchers" in "applications:nisse-panel.desktop preferred://filemanager applications:org.kde.konsole.desktop applications:systemsettings.desktop ") ;; *) fail "the pinned taskbar launchers changed: $launchers" ;; esac
 
 # The live desktop's Install to Hard Drive launcher (N-410): liveinst.desktop names an icon that must resolve, or the launcher shows a
 # blank page. It is the working pickaxe, shipped by nisse-branding in place of fedora-logos' icon.
@@ -423,6 +425,10 @@ while read -r unit; do
 done < <(cat "$presets/80-nisse-desktop.preset" "$presets/85-display-manager.preset" "$presets/90-default.preset" |
          sed -n 's/^enable \([^*[:space:]]*\)$/\1/p' | sort -u)
 echo "presets: $checked enabled units checked in the image; not installed, skipped:${skipped:- none}" | fold -w 150
+
+# N-507e: the options retry service is enabled by its preset
+state="$(sudo systemctl --root="$merged" is-enabled nisse-extras-retry.service 2>/dev/null || true)"
+case "$state" in enabled | enabled-runtime) ;; *) fail "nisse-extras-retry.service is '$state' after the image applies its presets, expected enabled (N-507e)" ;; esac
 
 # An SSH server is opt-in: after the presets are applied sshd must not be enabled.
 ssh_state="$(sudo systemctl --root="$merged" is-enabled sshd.service 2>/dev/null || true)"
@@ -630,7 +636,7 @@ for f in /usr/libexec/nisse-setup /usr/libexec/nisse-setup-bootutil /usr/libexec
 done
 [ -e "$root/usr/libexec/plasma-setup" ] && fail "KDE's /usr/libexec/plasma-setup is in the image"
 [ -e "$root/etc/nisse-setup-done" ] && fail "the image ships /etc/nisse-setup-done (the wizard would never run on an installed system)"
-grep -qx 'UserGroups=wheel' "$root/etc/xdg/nissesetuprc" || fail "the wizard's user does not join wheel (the sudo policy is for wheel)"
+grep -qx 'UserGroups=wheel,dialout' "$root/etc/xdg/nissesetuprc" || fail "the wizard's user does not join wheel and dialout (the sudo policy is for wheel; dialout is for serial boards, N-514)"
 state="$(sudo systemctl --root="$merged" is-enabled nisse-setup.service 2>/dev/null || true)"
 case "$state" in enabled | enabled-runtime) ;; *) fail "nisse-setup.service is '$state' after the image applies its presets, expected enabled" ;; esac
 # The choices page of the wizard (ledger N-306e): the page, its backend module and the helper action are in the image, and the
