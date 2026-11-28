@@ -30,7 +30,7 @@ image (`wget flex bison gperf ccache libffi-devel`; esptool, picocom, dfu-util a
 - Proof: `tests/rpm/test_devtools_rust.sh` (the helper and shims with stand-ins: online, offline, a failing installer, arguments with spaces),
   `tests/rpm/test_nisse_devtools.sh` (the package against the list), and `tools/vm/devtools_check.sh` (installs it into a clean release-only install
   root, runs every tool's version command, and does the real first-use Rust setup against rust-lang.org).
-- ISO size: recorded at the rebuild (the build log prints it); 3.2 GB on 2026-11-21, before N-507, N-513 and the options menu.
+- ISO size: recorded at the rebuild (the build log prints it); 3.2 GB on 2026-11-21, before N-507, N-513 and the options menu. 3,878,621,184 bytes (3.61 GiB, 3.88 GB) on 2026-11-28, with N-507 to N-517 in it; the 2026-11-19 ISO was 3,377,125,376 bytes, so the batch added about 500 MB (the app changes of N-508 and the toolchain of N-513 are most of it).
 
 ## Board families (first-setup checkboxes, N-514a)
 
