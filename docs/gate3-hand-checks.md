@@ -84,8 +84,8 @@ the health check gives up after 180 seconds and the countdown starts.
 
 ## Added with the setup and look tasks (N-515a, N-515c, N-517)
 
-These need your own Claude account and a network, so they cannot be scripted. Steps 24 to 28 are on the LIVE machine; 29 and 30 need an
-installed machine.
+These need your own Claude account and a network, so they cannot be scripted. Steps 24 to 28 and 31 are on the LIVE machine; 29, 30 and 32 to 34 need an
+installed machine (install with the installer, then go through the first-boot setup).
 
 | # | Do this | You should see |
 |---|---|---|
@@ -96,6 +96,10 @@ installed machine.
 | 28 | Press Sign Out | back to step 2, signed out |
 | 29 | On an installed machine with Claude Code missing or signed out, log in twice | the window opens at the first login only, never at the second |
 | 30 | In the first-boot setup tick Enable SSH Login, finish, then from another computer try ssh with a key and with a password | the key works, the password is refused |
+| 31 | On the LIVE machine open Install to Hard Drive and go through every page of the installer (language, date and time, installation method, storage, account, review), and watch the taskbar while it runs | every page is dark with the Ember orange header and no stock blue anywhere; the running installer has an icon on the taskbar (if it has none, say so: that is N-516b) |
+| 32 | In the first-boot setup, on the choices page, pick Firefox under Web Browser and wait | the page waits while Firefox downloads, then goes on; on the desktop Firefox is installed and a web link (for example from Konsole: xdg-open https://example.org) opens in it |
+| 33 | On the Extra Software page tick Cisco OpenH264 and press Install Selected; on the Development Boards page leave ESP32 ticked and press Install Selected | the progress list moves item by item; both pages let you go on when done; afterwards `idf.py --version` works in a new terminal |
+| 34 | After the first login | the Welcome to nisse tour opens once, its Sign In to Claude page has a button that opens the setup window, and nothing else opens at the same time |
 
 Report each number as ok, wrong or unclear, with a word about what you saw. A wrong one is reopened as a lettered task and the gate
 stays open until it passes.
