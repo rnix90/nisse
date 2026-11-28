@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        21%{?dist}
+Release:        22%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -24,6 +24,8 @@ Requires:       nisse-branding >= 0.2-6
 Requires:       hicolor-icon-theme
 # The desktop notice for a waiting approval is held back while a microphone is in use; that is read with pw-dump.
 Requires:       pipewire-utils
+# the setup banner's Open Setup button starts nisse-welcome (N-515c)
+Recommends:     nisse-welcome
 
 Source1:        nisse-panel.desktop
 Source2:        nisse-panel-autostart.desktop
@@ -68,6 +70,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Sat Nov 28 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-22
+- The Claude Code line of the status banner has an Open Setup button that starts the setup window (N-515c)
+
 * Wed Nov 25 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-21
 - The audit view shows a note on a record the log redacted or cut, and says it is not the full record (N-219c)
 

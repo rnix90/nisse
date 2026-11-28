@@ -1,0 +1,32 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# A stand-in for the claude command, for tests (N-515c). State lives in $FAKE_DIR: the file "loggedin" means signed in.
+# Behaves like the real one measured in the build VM (docs/claude-code-setup.md): the login prints its URL and the prompt without a newline, and keeps
+# asking after a wrong code.
+d="${FAKE_DIR:?}"
+echo "$*" >> "$d/claude-calls"
+case "$1 $2" in
+    "auth status")
+        if [ -e "$d/status-broken" ]; then echo "this is not json"; exit 3; fi
+        if [ -e "$d/loggedin" ]; then
+            printf '{\n  "loggedIn": true,\n  "authMethod": "claude.ai",\n  "email": "person@example.test"\n}\n'
+            exit 0
+        fi
+        printf '{\n  "loggedIn": false,\n  "authMethod": "none"\n}\n'
+        exit 1
+        ;;
+    "auth login")
+        [ -e "$d/login-cannot-start" ] && { echo "login is not available" >&2; exit 4; }
+        printf 'Opening browser to sign in...\nIf the browser did not open, visit: https://example.test/oauth/authorize?code=true&state=abc123\nPaste code here if prompted > '
+        while IFS= read -r line; do
+            if [ "$line" = "goodcode" ]; then : > "$d/loggedin"; echo "Login successful."; exit 0; fi
+            printf 'Invalid code. Please make sure the full code was copied.\n'
+        done
+        exit 1
+        ;;
+    "auth logout")
+        rm -f "$d/loggedin"
+        echo "Logged out."
+        ;;
+    *) echo "fake-claude: unexpected $*" >&2; exit 9 ;;
+esac

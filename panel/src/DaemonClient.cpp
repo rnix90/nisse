@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "DaemonClient.h"
 
+#include <QProcess>
+
 #include "ApprovalNotifier.h"
 #include "DesktopNotify.h"
 #include "MicWatcher.h"
@@ -164,6 +166,11 @@ void DaemonClient::refreshSetup()
             m_setupTimer.stop();
         w->deleteLater();
     });
+}
+
+void DaemonClient::openClaudeSetup()
+{
+    QProcess::startDetached(QStringLiteral("nisse-welcome"), {QStringLiteral("--claude")});
 }
 
 QString DaemonClient::newSession()

@@ -16,6 +16,8 @@ TestCase {
         property string connectionState: "connected"
         property string connectionText: ""
         property string setupText: ""
+        property int setupOpened: 0
+        function openClaudeSetup() { setupOpened++ }
     }
 
     ConnectionBanner {
@@ -28,6 +30,7 @@ TestCase {
         stub.connectionState = "connected"
         stub.connectionText = ""
         stub.setupText = ""
+        stub.setupOpened = 0
     }
 
     function test_nothing_shows_when_all_is_well() {
@@ -65,6 +68,17 @@ TestCase {
         verify(findChild(banner, "setupText").text.indexOf("waiting for a network connection") >= 0)
         stub.setupText = ""
         verify(!findChild(banner, "setupBanner").visible)
+    }
+
+    function test_the_missing_claude_code_line_has_an_open_setup_button() {
+        // N-515c: the line says what is wrong, the button opens the setup window where it is put right
+        verify(!findChild(banner, "openSetupButton").visible, "no button while nothing is missing")
+        stub.setupText = "Claude Code could not be installed yet."
+        var button = findChild(banner, "openSetupButton")
+        verify(button.visible)
+        compare(button.text, "Open Setup")
+        button.clicked()
+        compare(stub.setupOpened, 1)
     }
 
     function test_both_can_show_at_once() {

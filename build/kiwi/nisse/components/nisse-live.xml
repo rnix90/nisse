@@ -54,6 +54,7 @@
     <package name="nisse-firstboot"/>
     <package name="nisse-daemon"/>
     <package name="nisse-panel"/>
+    <package name="nisse-welcome"/>
     <package name="nisse-plymouth"/>
     <package name="nisse-grub-theme"/>
     <ignore name="fedora-release"/>

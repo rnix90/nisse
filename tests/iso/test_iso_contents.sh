@@ -736,6 +736,16 @@ zcat "$webui" | grep -qF 'Welcome to Fedora Linux' && fail "the installer still 
 zcat "$webui" | grep -qF 'Fedora linux requires' && fail "the installer's disk space hint still says Fedora (N-516)"
 echo "ok   the installer's welcome title and disk space hint say nisse"
 
+# The Claude Code setup window and the live desktop's Install Claude Code icon (N-515c, N-515a): the program, the menu entry, the login autostart
+# (with --auto, so the policy applies), the live launcher copied to the desktop by an autostart script, and the panel's button target.
+[ -x "$root/usr/bin/nisse-welcome" ] || fail "nisse-welcome is not in the image (N-515c)"
+[ -f "$root/usr/share/applications/nisse-claude-setup.desktop" ] || fail "the Claude Code Setup menu entry is not in the image (N-515c)"
+grep -qx 'Exec=nisse-welcome --claude --auto' "$root/etc/xdg/autostart/nisse-claude-setup-autostart.desktop" || fail "the login autostart of the setup window is missing or lacks --auto (N-515c)"
+[ -f "$root/usr/share/nisse/live/nisse-install-claude-code.desktop" ] && [ -x "$root/usr/libexec/nisse/nisse-live-desktop" ] && [ -f "$root/etc/xdg/autostart/nisse-live-desktop.desktop" ] || fail "the live desktop Install Claude Code launcher is not wired in the image (N-515a)"
+icon="$(sed -n 's/^Icon=//p' "$root/usr/share/nisse/live/nisse-install-claude-code.desktop" | head -1)"
+find "$root/usr/share/icons" -name "$icon.*" 2>/dev/null | grep -q . || fail "the icon of the Install Claude Code launcher ($icon) does not resolve (N-515a)"
+echo "ok   the Claude Code setup window and the live desktop launcher are in the image"
+
 rm -rf "$grub_dir"
 echo "boot menu: the nisse GRUB theme (pictures, fonts, theme.txt) is on the ISO and in the image; the menu is nisse, More Ways to Start, in plain words"
 

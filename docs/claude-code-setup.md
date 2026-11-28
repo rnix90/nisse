@@ -41,3 +41,29 @@ The signed-in or signed-out state stays visible afterwards (the window's reopen 
   for the code, what it prints on a wrong code). Check in the build VM with a real sign-in before the window is built on it.
 - The `--sso` and `--console` routes: the window offers the subscription sign-in first; whether to show the others is decided when
   the window is built, from what the CLI prints.
+
+## Spike results (2026-11-28, build VM, Claude Code 2.1.332, `CLAUDE_CONFIG_DIR` pointed at an empty folder)
+
+- **The installer gives stages and no numbers.** `curl -fsSL https://claude.ai/install.sh | bash` printed 22 lines in about 14 seconds:
+  "Setting up Claude Code...", "Checking installation...", "Installing Claude Code native build latest...", "Setting up launcher and
+  shell integration...", then a success note. No download percentage. The window therefore shows the stage as words and an animated
+  bar, never a percentage. The binary arrived as `~/.local/bin/claude` (a link into `~/.local/share/claude/versions/`).
+- **`claude auth login` read by a program.** With stdin and stdout both pipes it printed its first output within 0.2 s: "Opening
+  browser to sign in...", then the sign-in link, then the prompt "Paste code here if prompted > " with no newline. It opens the
+  browser itself (so the window does not open a second tab; it only shows the link as a fallback). It then waits.
+- **A wrong code** prints "Invalid code. Please make sure the full code was copied." and the process stays alive and asks again; a
+  second wrong code gives the same answer. So the wrong-code state is not terminal: the same process takes the next code.
+- `claude auth status --json` while signed out: `loggedIn: false`, `authMethod: none`.
+- **Not verified here:** a correct code (needs a real account, so it is a hand check: step 26 and 27 of
+  `docs/gate3-hand-checks.md`), and the live session fetching into RAM (the install runs as the live user into its home folder, which
+  is RAM there; to be seen on the new ISO).
+
+## What was built (N-515c, N-515a)
+
+`welcome/` (package `nisse-welcome`): a Qt Quick program, `nisse-welcome --claude`. `ClaudeSetup` is the logic (states: checking,
+missing, no-network, installing, failed, signed-out, signing-in, wrong-code, signed-in; it runs `nisse-fetch-claude` and `claude`),
+`ClaudeSetupView.qml` the window, `Policy` the rule for opening at login (`--auto`: never on live media, never twice, only while
+missing or signed out; a marker `claude-setup-shown` in the state folder). The panel's Claude Code banner has an Open Setup button.
+The live desktop gets an Install Claude Code icon from an autostart script. Tests: `welcome/tests` (3 programs, 31 checks),
+`tests/e2e/test_welcome_window.sh` (the real program started the way the autostart starts it, and a picture of every state in
+`docs/screenshots/n515c-claude-setup-states.png`), `tests/rpm/test_nisse_welcome.sh`, `tests/rpm/test_live_desktop.sh`.

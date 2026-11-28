@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-515a: the live desktop's "Install Claude Code" icon. Needs only sh.
+#   bash tests/rpm/test_live_desktop.sh
+set -u
+cd "$(dirname "$0")/../.."
+fail=0
+ok() { echo "ok   $*"; }
+bad() { echo "FAIL $*"; fail=$((fail + 1)); }
+d=packaging/rpm/nisse-welcome
+script="$d/nisse-live-desktop"
+for f in "$script" "$d/nisse-install-claude-code.desktop" "$d/nisse-live-desktop.desktop" "$d/nisse-claude-setup.desktop" "$d/nisse-claude-setup-autostart.desktop"; do
+    [ -f "$f" ] || { echo "FAIL missing $f"; exit 1; }
+done
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/launchers"; cp "$d/nisse-install-claude-code.desktop" "$tmp/launchers/"
+
+HOME="$tmp/live" NISSE_CMDLINE="ro quiet rd.live.image" NISSE_LIVE_LAUNCHERS="$tmp/launchers" sh "$script"
+[ -f "$tmp/live/Desktop/nisse-install-claude-code.desktop" ] && ok "on live media the launcher is put on the desktop" || bad "no launcher on the live desktop"
+[ -x "$tmp/live/Desktop/nisse-install-claude-code.desktop" ] && ok "and it is executable (Plasma runs only trusted launchers)" || bad "not executable"
+grep -qx 'Name=Install Claude Code' "$tmp/live/Desktop/nisse-install-claude-code.desktop" && ok "it is called Install Claude Code" || bad "wrong name"
+grep -qx 'Exec=nisse-welcome --claude' "$tmp/live/Desktop/nisse-install-claude-code.desktop" && ok "it opens the setup window, without the login policy" || bad "wrong exec"
+
+echo "# edited by the person" >> "$tmp/live/Desktop/nisse-install-claude-code.desktop"
+HOME="$tmp/live" NISSE_CMDLINE="rd.live.image" NISSE_LIVE_LAUNCHERS="$tmp/launchers" sh "$script"
+tail -1 "$tmp/live/Desktop/nisse-install-claude-code.desktop" | grep -q 'edited by the person' && ok "a launcher that is already there is not overwritten" || bad "overwritten"
+
+HOME="$tmp/installed" NISSE_CMDLINE="ro quiet" NISSE_LIVE_LAUNCHERS="$tmp/launchers" sh "$script"
+[ ! -e "$tmp/installed/Desktop" ] && ok "on an installed system it does nothing" || bad "created a desktop on an installed system"
+
+grep -qx 'Exec=nisse-welcome --claude --auto' "$d/nisse-claude-setup-autostart.desktop" && ok "the login autostart uses --auto (the policy: once, never live, only when needed)" || bad "autostart exec"
+grep -qx 'Exec=nisse-welcome --claude' "$d/nisse-claude-setup.desktop" && ok "the menu entry opens it by hand" || bad "menu exec"
+# the window's app id has to match a desktop file, or the taskbar shows no icon (N-516b)
+grep -q 'setDesktopFileName(QStringLiteral("nisse-claude-setup"))' welcome/src/main.cpp && ok "the window's desktop file name is nisse-claude-setup, the menu entry's id" || bad "desktop file name"
+for f in nisse-claude-setup nisse-install-claude-code; do grep -qx 'StartupWMClass=nisse-welcome' "$d/$f.desktop" || bad "$f lacks StartupWMClass"; done
+[ "$fail" = 0 ] && { echo "PASS: live desktop"; exit 0; } || { echo "$fail failure(s)"; exit 1; }

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Claude Code Setup
+Comment=Opens the Claude Code setup window at login, once, when Claude Code is missing or signed out.
+Exec=nisse-welcome --claude --auto
+Icon=nisse-assistant
+Terminal=false
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2

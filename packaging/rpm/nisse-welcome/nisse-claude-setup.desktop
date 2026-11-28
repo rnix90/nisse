@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Claude Code Setup
+GenericName=Claude Code
+Comment=Install Claude Code and sign in to it.
+Exec=nisse-welcome --claude
+Icon=nisse-assistant
+Terminal=false
+Categories=Utility;
+StartupWMClass=nisse-welcome

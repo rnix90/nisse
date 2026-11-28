@@ -45,6 +45,8 @@ public:
 
     // Empty string if the daemon cannot be reached.
     Q_INVOKABLE QString newSession();
+    // Opens the Claude Code setup window (nisse-welcome --claude, N-515c).
+    Q_INVOKABLE void openClaudeSetup();
     Q_INVOKABLE void send(const QString &session, const QString &text);
     // Stops the running turn of the session (the daemon answers with one done signal).
     Q_INVOKABLE void cancel(const QString &session);

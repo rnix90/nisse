@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Live Desktop Icons
+Comment=Puts the nisse launchers on the live desktop, beside Install to Hard Drive.
+Exec=/usr/libexec/nisse/nisse-live-desktop
+OnlyShowIn=KDE;
+NoDisplay=true
+X-KDE-autostart-phase=2

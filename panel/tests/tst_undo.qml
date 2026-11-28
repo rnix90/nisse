@@ -163,6 +163,7 @@ TestCase {
     function test_clicking_undo_opens_the_confirmation_and_calls_nothing() {
         stub.entries = sample()
         view.refresh()
+        waitForRendering(view) // the row has to be laid out before it can be clicked: without this the click sometimes missed it
         mouseClick(findChild(view, "undoButton-46"))
         verify(view.confirming)
         verify(findChild(view, "confirmCard").visible)

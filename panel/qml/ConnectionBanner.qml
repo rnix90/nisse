@@ -36,16 +36,28 @@ ColumnLayout {
         objectName: "setupBanner"
         Layout.fillWidth: true
         visible: root.setupWords !== ""
-        implicitHeight: setupLabel.implicitHeight + 12
+        implicitHeight: setupRow.implicitHeight + 12
         color: "#2f4f6f"
-        Label {
-            id: setupLabel
-            objectName: "setupText"
+        RowLayout {
+            id: setupRow
             anchors.fill: parent
             anchors.margins: 6
-            wrapMode: Text.Wrap
-            color: "#f6f2e9"
-            text: root.setupWords
+            spacing: 8
+            Label {
+                id: setupLabel
+                objectName: "setupText"
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: "#f6f2e9"
+                text: root.setupWords
+            }
+            // the Claude Code setup window (nisse-welcome, N-515c): installs, signs in, shows the state
+            Button {
+                objectName: "openSetupButton"
+                text: "Open Setup"
+                visible: root.setupWords !== ""
+                onClicked: root.client.openClaudeSetup()
+            }
         }
     }
 }

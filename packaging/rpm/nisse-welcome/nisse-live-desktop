@@ -1,0 +1,18 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The live desktop's extra launchers (ledger N-515a). A live session has no first-boot experience, so nothing would ever offer to install Claude
+# Code there: this puts an "Install Claude Code" icon on the desktop, beside Fedora's "Install to Hard Drive". It does nothing on an installed
+# system. NISSE_CMDLINE and NISSE_LIVE_LAUNCHERS are for tests.
+set -u
+cmdline="${NISSE_CMDLINE:-$(cat /proc/cmdline 2>/dev/null)}"
+case " $cmdline " in *" rd.live.image "*) ;; *) exit 0 ;; esac
+src="${NISSE_LIVE_LAUNCHERS:-/usr/share/nisse/live}"
+desk="$HOME/Desktop"
+mkdir -p "$desk"
+for f in "$src"/*.desktop; do
+    [ -f "$f" ] || continue
+    name="$(basename "$f")"
+    [ -e "$desk/$name" ] && continue
+    cp "$f" "$desk/$name" && chmod +x "$desk/$name"
+done
+exit 0

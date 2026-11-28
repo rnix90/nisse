@@ -1,0 +1,26 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# A stand-in for nisse-fetch-claude, for tests (N-515c). $FAKE_FETCH says how it ends: ok, offline (exit 75) or fail (exit 1). The stage lines are
+# the ones the real installer prints (measured in the build VM). "ok" puts the fake claude where NISSE_CLAUDE points, as the real installer does.
+d="${FAKE_DIR:?}"
+echo "fetch" >> "$d/fetch-calls"
+case "${FAKE_FETCH:-ok}" in
+    offline) exit 75 ;;
+    fail)
+        echo "Setting up Claude Code..."
+        echo "Checking installation..."
+        echo "download failed" >&2
+        exit 1
+        ;;
+    ok)
+        echo "Setting up Claude Code..."
+        echo "Checking installation..."
+        sleep 0.2
+        echo "Installing Claude Code native build latest..."
+        sleep 0.2
+        echo "Setting up launcher and shell integration..."
+        cp "$FAKE_CLAUDE_SOURCE" "$NISSE_CLAUDE" && chmod +x "$NISSE_CLAUDE"
+        echo "Installation complete!"
+        exit 0
+        ;;
+esac

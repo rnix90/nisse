@@ -82,5 +82,20 @@ the health check gives up after 180 seconds and the countdown starts.
 | 22 | Restart the machine, log in, and this time do not click | after 60 seconds the machine undoes the update and restarts |
 | 23 | Log in again | one notice, once: nisse undid the last update, why, and that your files were not changed |
 
+## Added with the setup and look tasks (N-515a, N-515c, N-517)
+
+These need your own Claude account and a network, so they cannot be scripted. Steps 24 to 28 are on the LIVE machine; 29 and 30 need an
+installed machine.
+
+| # | Do this | You should see |
+|---|---|---|
+| 24 | On the LIVE desktop, double-click Install Claude Code (beside Install to Hard Drive) | a window called Claude Code Setup opens on step 1, with a note that this session runs from memory; the taskbar shows the nisse icon for it |
+| 25 | Press Install Claude Code | the headline changes through "Checking the installation", "Downloading and installing Claude Code" and "Setting up the launcher" with a moving bar (no percentage); then step 2, Sign In |
+| 26 | Press Sign In | your browser opens the Claude sign-in page once (not twice) and the window shows the link, Open Link, Copy Link and a box for the code |
+| 27 | Paste a wrong code, then the right one from the page | the wrong one says it did not work and keeps the box; the right one ends on "You are signed in." with your account |
+| 28 | Press Sign Out | back to step 2, signed out |
+| 29 | On an installed machine with Claude Code missing or signed out, log in twice | the window opens at the first login only, never at the second |
+| 30 | In the first-boot setup tick Enable SSH Login, finish, then from another computer try ssh with a key and with a password | the key works, the password is refused |
+
 Report each number as ok, wrong or unclear, with a word about what you saw. A wrong one is reopened as a lettered task and the gate
 stays open until it passes.
