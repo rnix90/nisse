@@ -15,6 +15,9 @@ member() { rpm2cpio "$rpmf" | cpio -i --to-stdout --quiet "./$1"; }
 files="$(rpm -qlp "$rpmf")"
 printf '%s\n' "$files" | grep -qxF /etc/anaconda/profile.d/nisse.conf || fail "RPM lacks /etc/anaconda/profile.d/nisse.conf"
 printf '%s\n' "$files" | grep -qx '/etc/anaconda/profile.d' && fail "must not own /etc/anaconda/profile.d (anaconda-core does)"
+printf '%s
+' "$files" | grep -qxF /usr/libexec/nisse/nisse-installer-text || fail "RPM lacks the installer wording script (N-516)"
+rpm -qp --filetriggers "$rpmf" 2>/dev/null | grep -q "anaconda-webui" || fail "RPM lacks the file trigger on anaconda-webui (N-516)"
 rpm -qp --requires "$rpmf" | grep -q 'anaconda-core' || fail "RPM must require anaconda-core (it reads the profile)"
 [ "$(rpm -qp --qf '%{LICENSE}' "$rpmf")" = "GPL-2.0-or-later" ] || fail "License must be GPL-2.0-or-later"
 

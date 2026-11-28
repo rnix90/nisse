@@ -69,3 +69,20 @@ Bert gated the set on 2026-11-19 from `docs/screenshots/n-411-installer-art-set.
 | `tools/logo/tests/test_system_logos.py` | anywhere | the committed `assets/logo/system` tree (now with the branding folder) regenerates byte for byte |
 | `tests/rpm/test_branding.sh` | build VM | the four files are in the RPM, the CSS has the Ember and no Fedora blue, the logo is 128x128, gnome-splash is not shipped |
 | `tests/iso/test_iso_contents.sh` | ISO rebuild (queued) | the folder is in the image and `ID=nisse` matches it |
+
+## The installer's words (N-516)
+
+The WebUI's page bundle (`/usr/share/cockpit/anaconda-webui/index.js.gz`) has Fedora's name hard-coded in two phrases the person reads:
+"Welcome to Fedora Linux" (the first page's title) and "Fedora linux requires at least X of disk space." (the hint when the disk is
+too small). `nisse-installer-text` rewrites both to say nisse. It runs from a file trigger in `nisse-installer` (so it runs again
+whenever `anaconda-webui` is installed or updated) and once at the end of every transaction; it never fails a transaction, and when
+a new `anaconda-webui` changes a phrase it says which one on stderr.
+
+Kept on purpose: the label "Reinstall Fedora" (it names a Fedora already on the disk), the code that looks for a Fedora on the disk,
+two log lines and a comment. The product name elsewhere (the Cockpit header) comes from os-release (`NAME=nisse`).
+
+Proof: `tests/rpm/test_installer_text.sh` (stand-in bundle), `tools/vm/installer_text_check.sh` (the real `anaconda-webui-68`: the scan
+finds nothing else on screen and the patched file still parses), and a real transaction in a clean root: installing `nisse-installer`
+patched the bundle and a later update of `anaconda-webui` was patched again by the trigger. Limits: the translations (`po.*.js`) of
+other languages still carry the Fedora phrases; nisse's installer is English. The look of the page is N-411; the screenshot of the
+finished installer is part of the next rebuild.

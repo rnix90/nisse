@@ -1,0 +1,38 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The installer's wording (ledger N-516). The Anaconda WebUI has two phrases with Fedora's name hard-coded in its page bundle (the welcome title
+# and the disk space hint); this rewrites them to say nisse. It runs after anaconda-webui is installed or updated (a file trigger in the package)
+# and only reads and writes index.js.gz. Never fails: if the bundle's wording changed upstream it says which phrase it did not find, on stderr,
+# and leaves the bundle as it is (tests/rpm/test_installer_text.sh with the real package finds that before a release).
+# What stays: the label "Reinstall Fedora" and the code that looks for a Fedora already on the disk name another system, not this one.
+#   nisse-installer-text [DIR]      DIR defaults to /usr/share/cockpit/anaconda-webui
+set -u
+dir="${1:-/usr/share/cockpit/anaconda-webui}"
+f="$dir/index.js.gz"
+[ -f "$f" ] || exit 0
+
+tmp="$(mktemp -d)" || exit 0
+trap 'rm -rf "$tmp"' EXIT
+zcat "$f" > "$tmp/in.js" 2>/dev/null || { echo "nisse-installer-text: $f is not readable" >&2; exit 0; }
+cp "$tmp/in.js" "$tmp/out.js"
+
+# exact old phrase and new phrase, one pair per line, separated by a tab
+pairs='Welcome to Fedora Linux	Welcome to nisse
+Fedora linux requires at least $0 of disk space.	nisse requires at least $0 of disk space.'
+printf '%s\n' "$pairs" | while IFS="$(printf '\t')" read -r old new; do
+    if grep -qF -- "$old" "$tmp/out.js"; then
+        python3 - "$tmp/out.js" "$old" "$new" <<'PY'
+import sys
+p, old, new = sys.argv[1:4]
+s = open(p, encoding="utf-8").read()
+open(p, "w", encoding="utf-8").write(s.replace(old, new))
+PY
+    elif ! grep -qF -- "$new" "$tmp/out.js"; then
+        echo "nisse-installer-text: the phrase \"$old\" was not found in $f (anaconda-webui changed its wording)" >&2
+    fi
+done
+
+if [ "$(cksum < "$tmp/in.js")" != "$(cksum < "$tmp/out.js")" ]; then
+    gzip -9n < "$tmp/out.js" > "$tmp/new.gz" && cat "$tmp/new.gz" > "$f"
+fi
+exit 0

@@ -727,6 +727,15 @@ if grep -qE 'menuentry "(Start nisse"|Test this media)|Troubleshooting' "$cfg"; 
 [ ! -e "$root/etc/systemd/system/multi-user.target.wants/sshd.service" ] || fail "sshd is enabled in the image (N-517)"
 echo "ok   the SSH choice is in the image and sshd ships switched off"
 
+# The installer's wording (N-516): the page bundle of the Anaconda WebUI says nisse in its welcome title and disk space hint (the file trigger of
+# nisse-installer ran when the image was built), and no other Fedora wording is on screen.
+webui="$root/usr/share/cockpit/anaconda-webui/index.js.gz"
+[ -f "$webui" ] || fail "the installer page bundle is not in the image (N-516)"
+zcat "$webui" | grep -qF 'Welcome to nisse' || fail "the installer's welcome title does not say nisse (N-516)"
+zcat "$webui" | grep -qF 'Welcome to Fedora Linux' && fail "the installer still welcomes the person to Fedora Linux (N-516)"
+zcat "$webui" | grep -qF 'Fedora linux requires' && fail "the installer's disk space hint still says Fedora (N-516)"
+echo "ok   the installer's welcome title and disk space hint say nisse"
+
 rm -rf "$grub_dir"
 echo "boot menu: the nisse GRUB theme (pictures, fonts, theme.txt) is on the ISO and in the image; the menu is nisse, More Ways to Start, in plain words"
 
