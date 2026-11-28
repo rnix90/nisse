@@ -12,13 +12,15 @@ rpm_path="$(ls -v out/rpmbuild/RPMS/x86_64/nisse-welcome-[0-9]*.rpm 2>/dev/null 
 
 files="$(rpm -qlp "$rpm_path")"
 for f in /usr/bin/nisse-welcome /usr/share/applications/nisse-claude-setup.desktop /etc/xdg/autostart/nisse-claude-setup-autostart.desktop \
-         /etc/xdg/autostart/nisse-live-desktop.desktop /usr/share/nisse/live/nisse-install-claude-code.desktop /usr/libexec/nisse/nisse-live-desktop; do
+         /etc/xdg/autostart/nisse-live-desktop.desktop /usr/share/nisse/live/nisse-install-claude-code.desktop /usr/libexec/nisse/nisse-live-desktop \
+         /usr/share/applications/nisse-welcome-tour.desktop /etc/xdg/autostart/nisse-welcome-tour-autostart.desktop; do
     printf '%s\n' "$files" | grep -qxF "$f" || fail "nisse-welcome lacks $f"
 done
 echo "ok   the program, the menu entry, the two autostart entries, the live launcher and the live script are in the package"
 
 req="$(rpm -qp --requires "$rpm_path")"
 printf '%s\n' "$req" | grep -qxE "nisse-firstboot( .*)?" || fail "nisse-welcome must require nisse-firstboot (the install step runs nisse-fetch-claude)"
+printf '%s\n' "$req" | grep -qxE "nisse-avatars( .*)?" || fail "nisse-welcome must require nisse-avatars (the tour's sticker)"
 [ "$(rpm -qp --qf '%{LICENSE}' "$rpm_path")" = "GPL-2.0-or-later" ] || fail "License must be GPL-2.0-or-later"
 echo "ok   requires nisse-firstboot, GPL-2.0-or-later"
 

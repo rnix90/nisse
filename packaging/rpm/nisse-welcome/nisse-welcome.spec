@@ -5,8 +5,8 @@
 
 Name:           nisse-welcome
 Version:        0.1
-Release:        1%{?dist}
-Summary:        The Claude Code setup window
+Release:        2%{?dist}
+Summary:        The welcome tour and the Claude Code setup window
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
 BuildRequires:  cmake
@@ -17,6 +17,8 @@ BuildRequires:  qt6-qtdeclarative-devel
 Requires:       qt6-qtdeclarative
 # the install step runs nisse-fetch-claude
 Requires:       nisse-firstboot
+# the tour's first page shows the nisse loves KDE sticker from here
+Requires:       nisse-avatars
 Recommends:     nisse-panel
 
 Source1:        nisse-claude-setup.desktop
@@ -24,9 +26,12 @@ Source2:        nisse-claude-setup-autostart.desktop
 Source3:        nisse-install-claude-code.desktop
 Source4:        nisse-live-desktop.desktop
 Source5:        nisse-live-desktop
+Source6:        nisse-welcome-tour.desktop
+Source7:        nisse-welcome-tour-autostart.desktop
 
 %description
-A small window with three steps: install Claude Code, sign in to it, and see
+The welcome tour, a short window that opens once at the first login, and a
+small window with three steps: install Claude Code, sign in to it, and see
 that it is ready. It works without the nisse daemon or the panel. It opens by
 itself at the first login while Claude Code is missing or signed out, once, and
 by hand from the menu, from the panel's status line or from the live desktop.
@@ -47,11 +52,15 @@ install -Dpm 0644 %{SOURCE2} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-clau
 install -Dpm 0644 %{SOURCE3} %{buildroot}%{_datadir}/nisse/live/nisse-install-claude-code.desktop
 install -Dpm 0644 %{SOURCE4} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-live-desktop.desktop
 install -Dpm 0755 %{SOURCE5} %{buildroot}%{_libexecdir}/nisse/nisse-live-desktop
+install -Dpm 0644 %{SOURCE6} %{buildroot}%{_datadir}/applications/nisse-welcome-tour.desktop
+install -Dpm 0644 %{SOURCE7} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-welcome-tour-autostart.desktop
 
 %files
 %license licenses/LICENSE
 %{_bindir}/nisse-welcome
 %{_datadir}/applications/nisse-claude-setup.desktop
+%{_datadir}/applications/nisse-welcome-tour.desktop
+%{_sysconfdir}/xdg/autostart/nisse-welcome-tour-autostart.desktop
 %{_sysconfdir}/xdg/autostart/nisse-claude-setup-autostart.desktop
 %{_sysconfdir}/xdg/autostart/nisse-live-desktop.desktop
 %dir %{_datadir}/nisse
@@ -61,5 +70,8 @@ install -Dpm 0755 %{SOURCE5} %{buildroot}%{_libexecdir}/nisse/nisse-live-desktop
 %{_libexecdir}/nisse/nisse-live-desktop
 
 %changelog
+* Sat Nov 28 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-2
+- The welcome tour: six pages in a window that opens once at the first login (never on live media), a menu entry to open it again, and the nisse loves KDE sticker on its first page (N-515); the setup window now waits until the tour was shown
+
 * Sat Nov 28 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-1
 - Initial package: the Claude Code setup window (install, sign in, ready), its login autostart and the live desktop's Install Claude Code icon (N-515c, N-515a)

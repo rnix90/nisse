@@ -31,6 +31,7 @@ HOME="$tmp/installed" NISSE_CMDLINE="ro quiet" NISSE_LIVE_LAUNCHERS="$tmp/launch
 grep -qx 'Exec=nisse-welcome --claude --auto' "$d/nisse-claude-setup-autostart.desktop" && ok "the login autostart uses --auto (the policy: once, never live, only when needed)" || bad "autostart exec"
 grep -qx 'Exec=nisse-welcome --claude' "$d/nisse-claude-setup.desktop" && ok "the menu entry opens it by hand" || bad "menu exec"
 # the window's app id has to match a desktop file, or the taskbar shows no icon (N-516b)
-grep -q 'setDesktopFileName(QStringLiteral("nisse-claude-setup"))' welcome/src/main.cpp && ok "the window's desktop file name is nisse-claude-setup, the menu entry's id" || bad "desktop file name"
+grep -q 'QStringLiteral("nisse-claude-setup")' welcome/src/main.cpp && grep -q 'QStringLiteral("nisse-welcome-tour")' welcome/src/main.cpp && grep -q 'setDesktopFileName' welcome/src/main.cpp && ok "each window sets the desktop file name of its own menu entry (nisse-claude-setup, nisse-welcome-tour)" || bad "desktop file names"
+grep -qx 'Exec=nisse-welcome --tour --auto' "$d/nisse-welcome-tour-autostart.desktop" && grep -qx 'Exec=nisse-welcome --tour' "$d/nisse-welcome-tour.desktop" && ok "the tour has its login autostart and its menu entry" || bad "tour desktop files"
 for f in nisse-claude-setup nisse-install-claude-code; do grep -qx 'StartupWMClass=nisse-welcome' "$d/$f.desktop" || bad "$f lacks StartupWMClass"; done
 [ "$fail" = 0 ] && { echo "PASS: live desktop"; exit 0; } || { echo "$fail failure(s)"; exit 1; }

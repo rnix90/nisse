@@ -38,9 +38,33 @@ void markDismissed(const QString &dir)
     }
 }
 
+static QString tourMarker(const QString &dir)
+{
+    return dir + QStringLiteral("/welcome-tour-shown");
+}
+
+bool tourShown(const QString &dir)
+{
+    return QFile::exists(tourMarker(dir));
+}
+
+void markTourShown(const QString &dir)
+{
+    QDir().mkpath(dir);
+    QFile f(tourMarker(dir));
+    if (f.open(QIODevice::WriteOnly)) {
+        f.write("shown\n");
+    }
+}
+
+bool tourWanted(const QString &cmdline, const QString &dir)
+{
+    return !isLive(cmdline) && !tourShown(dir);
+}
+
 bool openAtLogin(const QString &cmdline, const QString &dir, const QString &claudeState)
 {
-    if (isLive(cmdline) || dismissed(dir)) {
+    if (isLive(cmdline) || dismissed(dir) || !tourShown(dir)) {
         return false;
     }
     return claudeState == QLatin1String("missing") || claudeState == QLatin1String("signed-out");

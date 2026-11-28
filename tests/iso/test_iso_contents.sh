@@ -744,7 +744,9 @@ grep -qx 'Exec=nisse-welcome --claude --auto' "$root/etc/xdg/autostart/nisse-cla
 [ -f "$root/usr/share/nisse/live/nisse-install-claude-code.desktop" ] && [ -x "$root/usr/libexec/nisse/nisse-live-desktop" ] && [ -f "$root/etc/xdg/autostart/nisse-live-desktop.desktop" ] || fail "the live desktop Install Claude Code launcher is not wired in the image (N-515a)"
 icon="$(sed -n 's/^Icon=//p' "$root/usr/share/nisse/live/nisse-install-claude-code.desktop" | head -1)"
 find "$root/usr/share/icons" -name "$icon.*" 2>/dev/null | grep -q . || fail "the icon of the Install Claude Code launcher ($icon) does not resolve (N-515a)"
-echo "ok   the Claude Code setup window and the live desktop launcher are in the image"
+grep -qx 'Exec=nisse-welcome --tour --auto' "$root/etc/xdg/autostart/nisse-welcome-tour-autostart.desktop" || fail "the welcome tour's login autostart is missing or lacks --auto (N-515)"
+[ -f "$root/usr/share/applications/nisse-welcome-tour.desktop" ] && [ -f "$root/usr/share/nisse/art-replacements/fedora-loves-kde.svg" ] || fail "the welcome tour's menu entry or its sticker is not in the image (N-515)"
+echo "ok   the Claude Code setup window, the welcome tour and the live desktop launcher are in the image"
 
 rm -rf "$grub_dir"
 echo "boot menu: the nisse GRUB theme (pictures, fonts, theme.txt) is on the ISO and in the image; the menu is nisse, More Ways to Start, in plain words"

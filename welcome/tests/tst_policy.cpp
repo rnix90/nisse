@@ -20,6 +20,7 @@ private Q_SLOTS:
     void itOpensWhenClaudeIsMissingOrSignedOut()
     {
         QTemporaryDir d;
+        Policy::markTourShown(d.path());
         const QString cmd = QStringLiteral("ro quiet");
         QVERIFY(Policy::openAtLogin(cmd, d.path(), QStringLiteral("missing")));
         QVERIFY(Policy::openAtLogin(cmd, d.path(), QStringLiteral("signed-out")));
@@ -28,9 +29,29 @@ private Q_SLOTS:
         QVERIFY(!Policy::openAtLogin(cmd, d.path(), QStringLiteral("no-network")));
     }
 
+    void theSetupWindowWaitsForTheWelcomeTourSoThereIsNeverTwoAtFirstLogin()
+    {
+        QTemporaryDir d;
+        QVERIFY(!Policy::openAtLogin(QStringLiteral("ro"), d.path(), QStringLiteral("missing")));
+        Policy::markTourShown(d.path());
+        QVERIFY(Policy::openAtLogin(QStringLiteral("ro"), d.path(), QStringLiteral("missing")));
+    }
+
+    void theTourOpensOnceAndNeverOnLiveMedia()
+    {
+        QTemporaryDir d;
+        QVERIFY(Policy::tourWanted(QStringLiteral("ro quiet"), d.path()));
+        QVERIFY(!Policy::tourWanted(QStringLiteral("ro rd.live.image"), d.path()));
+        QVERIFY(!Policy::tourShown(d.path()));
+        Policy::markTourShown(d.path());
+        QVERIFY(Policy::tourShown(d.path()));
+        QVERIFY(!Policy::tourWanted(QStringLiteral("ro quiet"), d.path()));
+    }
+
     void itNeverOpensOnLiveMedia()
     {
         QTemporaryDir d;
+        Policy::markTourShown(d.path());
         QVERIFY(!Policy::openAtLogin(QStringLiteral("rd.live.image"), d.path(), QStringLiteral("missing")));
     }
 
@@ -39,6 +60,7 @@ private Q_SLOTS:
         QTemporaryDir d;
         const QString dir = d.path() + QStringLiteral("/nisse");
         QVERIFY(!Policy::dismissed(dir));
+        Policy::markTourShown(dir);
         Policy::markDismissed(dir);
         QVERIFY(Policy::dismissed(dir));
         QVERIFY(!Policy::openAtLogin(QStringLiteral("ro"), dir, QStringLiteral("signed-out")));

@@ -13,6 +13,11 @@ bool isLive(const QString &cmdline);
 QString stateDir();
 bool dismissed(const QString &stateDir);
 void markDismissed(const QString &stateDir);
+// The welcome tour (N-515): opens once at the first login, never on live media. The setup window waits until the tour has been shown, so a
+// person never gets two windows at once at the first login.
+bool tourShown(const QString &stateDir);
+void markTourShown(const QString &stateDir);
+bool tourWanted(const QString &cmdline, const QString &stateDir);
 // claudeState is ClaudeSetup::state(): only "missing" and "signed-out" want the window.
 bool openAtLogin(const QString &cmdline, const QString &stateDir, const QString &claudeState);
 }

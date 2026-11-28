@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome to nisse
+Comment=A short tour of nisse.
+Exec=nisse-welcome --tour
+Icon=nisse-assistant
+Terminal=false
+Categories=Utility;
+StartupWMClass=nisse-welcome

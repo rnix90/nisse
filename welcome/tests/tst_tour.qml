@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The welcome tour (N-515): its pages and how the window moves through them. Run by QuickTest, offscreen.
+import QtQuick
+import QtQuick.Controls
+import QtTest
+import "../qml"
+import "../qml/tour.js" as Tour
+
+TestCase {
+    id: tc
+    name: "Tour"
+    width: 700
+    height: 540
+    visible: true
+    when: windowShown
+
+    Component {
+        id: viewComp
+        TourView {
+            anchors.fill: parent
+        }
+    }
+
+    function find(v, name) {
+        function walk(item) {
+            if (item.objectName === name)
+                return item;
+            for (var i = 0; i < item.children.length; ++i) {
+                var r = walk(item.children[i]);
+                if (r)
+                    return r;
+            }
+            return null;
+        }
+        return walk(v);
+    }
+
+    function test_the_pages_cover_what_the_ledger_asks_for() {
+        var ids = Tour.pages.map(p => p.id);
+        compare(ids, ["welcome", "panel", "claude", "backend", "remote", "done"]);
+    }
+
+    function test_every_title_is_headline_case_and_every_body_is_sentences() {
+        for (var i = 0; i < Tour.pages.length; ++i) {
+            var p = Tour.pages[i];
+            verify(p.title.length > 0 && p.title.length <= 40, p.id);
+            var words = p.title.split(" ");
+            for (var w = 0; w < words.length; ++w) {
+                var word = words[w];
+                var small = ["to", "of", "in", "the", "a", "and"].indexOf(word) >= 0 && w > 0;
+                verify(small || word === "nisse" || word[0] === word[0].toUpperCase(), p.id + ": " + word);
+            }
+            verify(/[.?!:]$/.test(p.body), p.id + " body ends with punctuation");
+            verify(!/[^\x20-\x7e]/.test(p.title + p.body), p.id + " is ASCII");
+        }
+    }
+
+    function test_the_panels_tabs_are_named_as_the_panel_names_them() {
+        var panel = Tour.pages[1].body;
+        verify(panel.indexOf("Approvals") >= 0 && panel.indexOf("Settings") >= 0 && panel.indexOf("Audit Log") >= 0);
+    }
+
+    function test_next_and_back_stay_inside_the_pages() {
+        compare(Tour.next(0), 1);
+        compare(Tour.back(0), 0);
+        compare(Tour.next(Tour.count() - 1), Tour.count() - 1);
+        compare(Tour.nextLabel(0), "Next");
+        compare(Tour.nextLabel(Tour.count() - 1), "Finish");
+    }
+
+    function test_the_window_starts_on_the_welcome_page_with_the_sticker() {
+        var v = createTemporaryObject(viewComp, tc);
+        compare(find(v, "title").text, "Welcome to nisse");
+        verify(find(v, "sticker").visible);
+        verify(!find(v, "backButton").enabled);
+        verify(find(v, "skipButton").visible);
+        verify(!find(v, "actionButton").visible);
+    }
+
+    function test_next_goes_through_every_page_and_finish_closes() {
+        var v = createTemporaryObject(viewComp, tc);
+        var done = 0;
+        v.finished.connect(function () { done++ });
+        for (var i = 1; i < Tour.count(); ++i) {
+            find(v, "nextButton").clicked();
+            compare(find(v, "title").text, Tour.pages[i].title);
+            verify(find(v, "backButton").enabled);
+        }
+        compare(find(v, "nextButton").text, "Finish");
+        verify(!find(v, "skipButton").visible, "nothing to skip on the last page");
+        compare(done, 0);
+        find(v, "nextButton").clicked();
+        compare(done, 1);
+    }
+
+    function test_back_returns() {
+        var v = createTemporaryObject(viewComp, tc);
+        find(v, "nextButton").clicked();
+        find(v, "backButton").clicked();
+        compare(find(v, "title").text, "Welcome to nisse");
+    }
+
+    function test_skip_finishes_at_once() {
+        var v = createTemporaryObject(viewComp, tc);
+        var done = 0;
+        v.finished.connect(function () { done++ });
+        find(v, "skipButton").clicked();
+        compare(done, 1);
+    }
+
+    function test_only_the_claude_page_has_the_setup_button_and_it_asks_for_the_window() {
+        var v = createTemporaryObject(viewComp, tc, {index: 2});
+        var asked = 0;
+        v.openClaudeSetupRequested.connect(function () { asked++ });
+        verify(find(v, "actionButton").visible);
+        compare(find(v, "actionButton").text, "Open Claude Code Setup");
+        find(v, "actionButton").clicked();
+        compare(asked, 1);
+        v.index = 3;
+        verify(!find(v, "actionButton").visible);
+    }
+
+    function test_the_dots_show_the_current_page() {
+        var v = createTemporaryObject(viewComp, tc, {index: 3});
+        var dots = [];
+        function walk(item) {
+            if (item.objectName === "dot")
+                dots.push(item);
+            for (var i = 0; i < item.children.length; ++i)
+                walk(item.children[i]);
+        }
+        walk(v);
+        compare(dots.length, Tour.count());
+        var cur = dots.filter(d => d.current).length;
+        compare(cur, 1);
+        verify(dots[3].current);
+    }
+}

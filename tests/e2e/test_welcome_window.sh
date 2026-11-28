@@ -37,15 +37,33 @@ rc="$(NISSE_CMDLINE="ro quiet" run)"
 [ "$rc" = 0 ] && [ ! -e "$w/state/nisse/claude-setup-shown" ] && ok "signed in: it exits at once and leaves no marker" || bad "signed in: rc=$rc"
 rm -f "$w/loggedin"
 
+# the setup window waits for the welcome tour, so a first login never shows two windows
+rc="$(NISSE_CMDLINE="ro quiet" run)"
+[ "$rc" = 0 ] && [ ! -e "$w/state/nisse/claude-setup-shown" ] && ok "before the tour was shown the setup window stays away" || bad "setup window opened before the tour: rc=$rc"
+mkdir -p "$w/state/nisse"; echo shown > "$w/state/nisse/welcome-tour-shown"
+
 rc="$(NISSE_CMDLINE="ro quiet" run)"
 [ "$rc" = 124 ] && [ -e "$w/state/nisse/claude-setup-shown" ] && ok "signed out: the window stays open (the timeout ended it) and the marker is written" || bad "signed out: rc=$rc"
 
 rc="$(NISSE_CMDLINE="ro quiet" run)"
 [ "$rc" = 0 ] && ok "a second login does not show it again" || bad "second run: rc=$rc"
 
-rm -rf "$w/state"; rm -f "$w/claude"
+rm -f "$w/state/nisse/claude-setup-shown" "$w/claude"
 rc="$(NISSE_CMDLINE="ro quiet" run)"
 [ "$rc" = 124 ] && ok "Claude Code missing: the window opens" || bad "missing: rc=$rc"
+
+# the welcome tour
+trun() { timeout 6 "$b/nisse-welcome" --tour --auto >/dev/null 2>&1; echo $?; }
+rm -rf "$w/state"
+rc="$(NISSE_CMDLINE="ro rd.live.image" trun)"
+[ "$rc" = 0 ] && [ ! -e "$w/state/nisse/welcome-tour-shown" ] && ok "tour: on live media it does not open" || bad "tour live: rc=$rc"
+rc="$(NISSE_CMDLINE="ro quiet" trun)"
+[ "$rc" = 124 ] && [ -e "$w/state/nisse/welcome-tour-shown" ] && ok "tour: the first login opens it and writes the marker" || bad "tour first: rc=$rc"
+rc="$(NISSE_CMDLINE="ro quiet" trun)"
+[ "$rc" = 0 ] && ok "tour: the second login does not open it" || bad "tour second: rc=$rc"
+rc="$(NISSE_CMDLINE="rd.live.image" timeout 4 "$b/nisse-welcome" --tour >/dev/null 2>&1; echo $?)"
+[ "$rc" = 124 ] && ok "tour: opened by hand it always opens" || bad "tour by hand: rc=$rc"
+"$b/nisse-welcome" >/dev/null 2>&1; [ "$?" = 1 ] && ok "no mode given: it shows its help and exits 1" || bad "no mode"
 
 # opened by hand it ignores the policy, even on live media
 rc="$(NISSE_CMDLINE="rd.live.image" timeout 4 "$b/nisse-welcome" --claude >/dev/null 2>&1; echo $?)"
@@ -58,5 +76,10 @@ sed -e "s|@OUT@|$png|" -e "s|@QMLDIR@|../../welcome/qml|" welcome/tests/shots_ha
 rm -f "$png"
 /usr/lib64/qt6/bin/qml "$b/shots.qml" >/dev/null 2>&1
 [ -s "$png" ] && ok "picture saved: $png" || bad "no picture"
+png2="$PWD/out/screens/n515-welcome-tour-pages.png"
+sed -e "s|@OUT@|$png2|" -e "s|@QMLDIR@|../../welcome/qml|" -e "s|@STICKER@|file://$PWD/assets/art/avatars/svg/nisse-loves-kde.svg|" welcome/tests/tour_shots_harness.qml > "$b/tour_shots.qml"
+rm -f "$png2"
+/usr/lib64/qt6/bin/qml "$b/tour_shots.qml" >/dev/null 2>&1
+[ -s "$png2" ] && ok "picture saved: $png2" || bad "no tour picture"
 
 [ "$failures" = 0 ] && { echo "PASS: welcome window"; exit 0; } || { echo "$failures failure(s)"; exit 1; }

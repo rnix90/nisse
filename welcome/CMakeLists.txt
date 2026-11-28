@@ -17,7 +17,7 @@ qt_add_executable(nisse-welcome src/main.cpp)
 qt_add_qml_module(nisse-welcome
     URI Nisse.Welcome
     VERSION 1.0
-    QML_FILES qml/Main.qml qml/ClaudeSetupView.qml qml/EmberButton.qml
+    QML_FILES qml/Main.qml qml/ClaudeSetupView.qml qml/EmberButton.qml qml/Tour.qml qml/TourView.qml qml/tour.js
 )
 target_link_libraries(nisse-welcome PRIVATE nisse-welcome-core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2)
 install(TARGETS nisse-welcome RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
