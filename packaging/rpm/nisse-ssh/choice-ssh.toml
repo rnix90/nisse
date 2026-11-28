@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Remote login over SSH as an install choice (ledger N-517). Off by default. Key-only when on.
+id = "ssh"
+title = "Enable SSH Login"
+description = "SSH lets you open a terminal on this computer from another one. It is off unless you turn it on here. Turned on, it accepts only a login with a key (you add your public key to the file .ssh/authorized_keys in your home folder), never a password and never the root account, and it listens on the networks you marked as trustworthy above and nowhere else."
+stage = "firstboot"
+order = 60
+kind = "bool"
+default = false
+
+[apply]
+command = ["/usr/libexec/nisse/nisse-ssh-setup", "{value}"]
+status = ["/usr/libexec/nisse/nisse-ssh-setup", "status"]

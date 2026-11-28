@@ -1,0 +1,58 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The SSH install choice (ledger N-517). nisse-choices runs it as root:
+#   nisse-ssh-setup true     sshd is enabled and started, set to key-only login (no password, no root), and the ssh firewall service is
+#                            opened in the HOME zone only (a connection is home only when the person said it is a trustworthy network)
+#   nisse-ssh-setup false    sshd is stopped and disabled, the nisse drop-in is removed and the firewall service leaves the home zone
+#   nisse-ssh-setup status   true while the drop-in is there, false after an answer of no, unset before any answer
+# The login rules live in /etc/ssh/sshd_config.d/10-nisse.conf: Fedora's sshd_config reads that folder first and the first value wins, so
+# these lines beat the distribution's own. NISSE_ROOT is a prefix for tests.
+set -u
+root="${NISSE_ROOT:-}"
+dropin="$root/etc/ssh/sshd_config.d/10-nisse.conf"
+state="$root/var/lib/nisse/ssh.state"
+
+case "${1-}" in
+    status)
+        if [ -f "$dropin" ]; then echo true
+        elif [ -f "$state" ]; then echo false
+        else echo unset
+        fi
+        exit 0
+        ;;
+    true | false) ;;
+    *)
+        echo "usage: nisse-ssh-setup true | false | status" >&2
+        exit 2
+        ;;
+esac
+
+mkdir -p "$(dirname "$state")"
+echo "$1" > "$state"
+
+if [ "$1" = true ]; then
+    mkdir -p "$(dirname "$dropin")"
+    cat > "$dropin.tmp$$" <<'CONF'
+# Written by nisse (the SSH choice in the first-boot setup). Key-only login: add a public key to ~/.ssh/authorized_keys to use it.
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+AuthenticationMethods publickey
+CONF
+    chmod 0644 "$dropin.tmp$$"
+    mv -f "$dropin.tmp$$" "$dropin"
+    systemctl enable --now sshd.service || { echo "nisse-ssh-setup: sshd would not start" >&2; exit 1; }
+    action=--add-service=ssh
+else
+    rm -f "$dropin"
+    systemctl disable --now sshd.service || true
+    action=--remove-service=ssh
+fi
+
+if firewall-cmd --state >/dev/null 2>&1; then
+    firewall-cmd --permanent --zone=home "$action" >/dev/null 2>&1 || { echo "nisse-ssh-setup: the firewall refused $action" >&2; exit 1; }
+    firewall-cmd --reload >/dev/null 2>&1 || true
+else
+    # no firewall running (an install that is not booted yet): write the permanent configuration directly
+    firewall-offline-cmd --zone=home "$action" >/dev/null 2>&1 || true
+fi

@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The SSH install choice (ledger N-517): the root step against stand-ins for systemctl and firewall-cmd, and the manifest. Needs only sh, no VM.
+#   bash tests/rpm/test_ssh_script.sh
+set -u
+cd "$(dirname "$0")/../.."
+fail=0
+ok() { echo "ok   $*"; }
+bad() { echo "FAIL $*"; fail=$((fail + 1)); }
+
+dir=packaging/rpm/nisse-ssh
+setup="$dir/nisse-ssh-setup"
+for f in "$setup" "$dir/choice-ssh.toml"; do
+    [ -f "$f" ] || { echo "FAIL missing $f"; exit 1; }
+done
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+bin="$tmp/bin"; fx="$tmp/fx"; log="$tmp/log"; mkdir -p "$bin" "$fx"
+export STUB_FX="$fx" STUB_LOG="$log"
+cat > "$bin/systemctl" <<'STUB'
+#!/bin/sh
+echo "systemctl $*" >> "$STUB_LOG"
+STUB
+cat > "$bin/firewall-cmd" <<'STUB'
+#!/bin/sh
+case "$*" in
+    "--state") [ ! -e "$STUB_FX/fw-down" ] ;;
+    *) echo "firewall-cmd $*" >> "$STUB_LOG" ;;
+esac
+STUB
+cat > "$bin/firewall-offline-cmd" <<'STUB'
+#!/bin/sh
+echo "firewall-offline-cmd $*" >> "$STUB_LOG"
+STUB
+chmod +x "$bin"/*
+run() { : > "$log"; PATH="$bin:$PATH" "$@"; }
+
+root="$tmp/root"; mkdir -p "$root"
+export NISSE_ROOT="$root"
+conf="$root/etc/ssh/sshd_config.d/10-nisse.conf"
+
+[ "$(run sh "$setup" status)" = "unset" ] && ok "status is unset before anything is chosen" || bad "initial status: $(run sh "$setup" status)"
+
+run sh "$setup" true || bad "true failed"
+[ -f "$conf" ] && ok "on: the nisse sshd drop-in is written" || bad "no drop-in"
+grep -qx 'PasswordAuthentication no' "$conf" && grep -qx 'KbdInteractiveAuthentication no' "$conf" && ok "on: password and keyboard-interactive login are off (key-only)" || bad "conf: $(cat "$conf" 2>/dev/null)"
+grep -qx 'PermitRootLogin no' "$conf" && ok "on: root cannot log in over ssh" || bad "root login not refused"
+grep -qx 'AuthenticationMethods publickey' "$conf" && ok "on: the only method is a public key" || bad "no AuthenticationMethods line"
+grep -q 'systemctl enable --now sshd.service' "$log" && ok "on: sshd is enabled and started" || bad "sshd not enabled: $(cat "$log")"
+grep -q 'firewall-cmd --permanent --zone=home --add-service=ssh' "$log" && ok "on: the ssh firewall service is in the home zone, permanently" || bad "no firewall add: $(cat "$log")"
+grep -q 'firewall-cmd --reload' "$log" && ok "and the firewall is reloaded" || bad "no reload"
+grep -q 'zone=public' "$log" && bad "the public zone was touched" || ok "the public zone is never touched"
+[ "$(run sh "$setup" status)" = "true" ] && ok "status says true" || bad "status after true"
+run sh "$setup" true; [ "$(grep -c 'systemctl enable --now sshd.service' "$log")" = 1 ] && ok "saying yes again is harmless" || bad "second yes"
+
+run sh "$setup" false || bad "false failed"
+[ ! -e "$conf" ] && ok "off: the drop-in is removed" || bad "drop-in still there"
+grep -q 'systemctl disable --now sshd.service' "$log" && ok "off: sshd is stopped and disabled" || bad "sshd not disabled: $(cat "$log")"
+grep -q 'firewall-cmd --permanent --zone=home --remove-service=ssh' "$log" && ok "off: the ssh firewall service leaves the home zone" || bad "no firewall remove"
+[ "$(run sh "$setup" status)" = "false" ] && ok "status says false" || bad "status after false"
+
+: > "$fx/fw-down"
+run sh "$setup" true; grep -q 'firewall-offline-cmd --zone=home --add-service=ssh' "$log" && ok "with no firewall running the permanent configuration is written directly" || bad "no offline add: $(cat "$log")"
+rm -f "$fx/fw-down"
+
+run sh "$setup" maybe 2>/dev/null; [ "$?" = 2 ] && ok "a bad argument exits 2" || bad "bad argument not refused"
+
+# the manifest: off by default, in the firstboot stage, applied by the script, not at boot-time retries
+m="$dir/choice-ssh.toml"
+grep -qx 'id = "ssh"' "$m" && grep -qx 'kind = "bool"' "$m" && grep -qx 'default = false' "$m" && grep -qx 'stage = "firstboot"' "$m" && ok "the manifest is a bool choice, off by default, in the firstboot stage" || bad "manifest basics"
+grep -q '/usr/libexec/nisse/nisse-ssh-setup' "$m" && grep -q '"{value}"' "$m" && grep -q 'status' "$m" && ok "the manifest applies and reports through the script" || bad "manifest commands"
+grep -q 'key' "$m" && ok "the description tells the person a key is needed" || bad "description does not mention a key"
+engine="$(ls services/target/debug/nisse-choices services/target/release/nisse-choices 2>/dev/null | head -1 || true)"
+if [ -n "$engine" ]; then
+    d="$tmp/choices.d"; mkdir -p "$d"; cp "$m" "$d/60-ssh.toml"
+    "$engine" validate "$d" >/dev/null && ok "the manifest passes nisse-choices validate" || bad "validate rejects the manifest"
+else
+    echo "note: no built nisse-choices here: the manifest was not validated by the engine"
+fi
+[ "$fail" = 0 ] && { echo "PASS: ssh script"; exit 0; } || { echo "$fail failure(s)"; exit 1; }
