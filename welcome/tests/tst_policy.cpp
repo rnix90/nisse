@@ -15,6 +15,9 @@ private Q_SLOTS:
         QVERIFY(!Policy::isLive(QStringLiteral("BOOT_IMAGE=/vmlinuz root=UUID=1 ro rhgb quiet")));
         QVERIFY(!Policy::isLive(QStringLiteral("rd.live.imagefoo")));
         QVERIFY(!Policy::isLive(QString()));
+        // /proc/cmdline ends with a newline and the live word is often the last one: found on the first live run of the rebuilt ISO
+        QVERIFY(Policy::isLive(QStringLiteral("BOOT_IMAGE=/vmlinuz quiet rd.live.image\n")));
+        QVERIFY(Policy::isLive(QStringLiteral("quiet  rd.live.image \t quiet\n")));
     }
 
     void itOpensWhenClaudeIsMissingOrSignedOut()

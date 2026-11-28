@@ -9,7 +9,8 @@ namespace Policy
 {
 bool isLive(const QString &cmdline)
 {
-    return cmdline.split(QLatin1Char(' '), Qt::SkipEmptyParts).contains(QLatin1String("rd.live.image"));
+    // /proc/cmdline ends with a newline, so any white space separates the words
+    return cmdline.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts).contains(QLatin1String("rd.live.image"));
 }
 
 QString stateDir()
