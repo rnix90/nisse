@@ -50,7 +50,8 @@ grep -qx 'AuthenticationMethods publickey' "$conf" && ok "on: the only method is
 grep -q 'systemctl enable --now sshd.service' "$log" && ok "on: sshd is enabled and started" || bad "sshd not enabled: $(cat "$log")"
 grep -q 'firewall-cmd --permanent --zone=home --add-service=ssh' "$log" && ok "on: the ssh firewall service is in the home zone, permanently" || bad "no firewall add: $(cat "$log")"
 grep -q 'firewall-cmd --reload' "$log" && ok "and the firewall is reloaded" || bad "no reload"
-grep -q 'zone=public' "$log" && bad "the public zone was touched" || ok "the public zone is never touched"
+grep -q 'firewall-cmd --permanent --zone=public --remove-service=ssh' "$log" && ok "on: the ssh firewall service is taken OUT of the public zone (the stock public zone has it, which would open port 22 on every network)" || bad "ssh left in the public zone: $(cat "$log")"
+grep -q 'zone=public --add-service' "$log" && bad "something added a service to the public zone" || ok "nothing is ever added to the public zone"
 [ "$(run sh "$setup" status)" = "true" ] && ok "status says true" || bad "status after true"
 run sh "$setup" true; [ "$(grep -c 'systemctl enable --now sshd.service' "$log")" = 1 ] && ok "saying yes again is harmless" || bad "second yes"
 
@@ -58,13 +59,18 @@ run sh "$setup" false || bad "false failed"
 [ ! -e "$conf" ] && ok "off: the drop-in is removed" || bad "drop-in still there"
 grep -q 'systemctl disable --now sshd.service' "$log" && ok "off: sshd is stopped and disabled" || bad "sshd not disabled: $(cat "$log")"
 grep -q 'firewall-cmd --permanent --zone=home --remove-service=ssh' "$log" && ok "off: the ssh firewall service leaves the home zone" || bad "no firewall remove"
+grep -q 'firewall-cmd --permanent --zone=public --remove-service=ssh' "$log" && ok "off: public stays without ssh too" || bad "off did not keep public closed"
 [ "$(run sh "$setup" status)" = "false" ] && ok "status says false" || bad "status after false"
 
 : > "$fx/fw-down"
-run sh "$setup" true; grep -q 'firewall-offline-cmd --zone=home --add-service=ssh' "$log" && ok "with no firewall running the permanent configuration is written directly" || bad "no offline add: $(cat "$log")"
+run sh "$setup" true; grep -q 'firewall-offline-cmd --zone=home --add-service=ssh' "$log" && grep -q 'firewall-offline-cmd --zone=public --remove-service=ssh' "$log" && ok "with no firewall running the permanent configuration is written directly (home gets ssh, public loses it)" || bad "no offline changes: $(cat "$log")"
 rm -f "$fx/fw-down"
 
 run sh "$setup" maybe 2>/dev/null; [ "$?" = 2 ] && ok "a bad argument exits 2" || bad "bad argument not refused"
+
+# the preset: Fedora's 90-default.preset enables sshd.service, so the package ships a lower-numbered preset that disables it
+pre="$dir/84-nisse-ssh.preset"
+[ -f "$pre" ] && grep -qx 'disable sshd.service' "$pre" && ok "the package ships a preset that disables sshd.service (Fedora's own preset enables it)" || bad "no disabling preset"
 
 # the manifest: off by default, in the firstboot stage, applied by the script, not at boot-time retries
 m="$dir/choice-ssh.toml"

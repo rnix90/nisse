@@ -11,7 +11,7 @@ rpm_path="$(ls -v "$RPMS"/nisse-ssh-[0-9]*.rpm 2>/dev/null | tail -1 || true)"
 [ -n "$rpm_path" ] || fail "nisse-ssh RPM not found (run tools/rpm/build-rpm.sh nisse-ssh)"
 
 files="$(rpm -qlp "$rpm_path")"
-for f in /usr/share/nisse/choices.d/60-ssh.toml /usr/libexec/nisse/nisse-ssh-setup; do
+for f in /usr/share/nisse/choices.d/60-ssh.toml /usr/libexec/nisse/nisse-ssh-setup /usr/lib/systemd/system-preset/84-nisse-ssh.preset; do
     printf '%s\n' "$files" | grep -qxF "$f" || fail "nisse-ssh lacks $f"
 done
 printf '%s\n' "$files" | grep -q '/etc/ssh' && fail "the package ships something under /etc/ssh: nothing may be switched on at install"

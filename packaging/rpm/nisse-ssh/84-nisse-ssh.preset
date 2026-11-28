@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# SSH login is off until the person turns it on in the first-boot setup (N-517). Fedora's 90-default.preset enables sshd.service; this comes first.
+disable sshd.service

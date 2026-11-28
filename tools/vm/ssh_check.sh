@@ -56,4 +56,19 @@ echo "$o" | grep -q 'key-login-ok' && ok "a key login works" || bad "key login: 
 
 NISSE_ROOT="$tmp/root" PATH="$tmp/bin:$PATH" sh packaging/rpm/nisse-ssh/nisse-ssh-setup false
 [ ! -e "$drop" ] && ok "false removes the drop-in" || bad "drop-in left"
+# the real transaction: openssh-server alone ends up with sshd ENABLED (Fedora's 90-default.preset), with nisse-ssh installed it ends up disabled.
+# A scratch install root, so the VM's own sshd is not touched.
+rpmfile="$(ls -v out/rpmbuild/RPMS/noarch/nisse-ssh-[0-9]*.rpm 2>/dev/null | tail -1)"
+if [ -n "$rpmfile" ]; then
+    r1="$tmp/r1"; r2="$tmp/r2"
+    for r in "$r1" "$r2"; do sudo dnf -y -q --installroot="$r" --releasever=44 --use-host-config --setopt=install_weak_deps=False install openssh-server systemd >/dev/null 2>&1; done
+    s1="$(sudo systemctl --root="$r1" is-enabled sshd.service 2>&1)"
+    [ "$s1" = enabled ] && ok "without nisse-ssh the image would have sshd enabled (Fedora's preset)" || bad "without nisse-ssh sshd is: $s1"
+    sudo rpm --root "$r2" -ivh --nodeps "$rpmfile" >/dev/null 2>&1 || bad "nisse-ssh did not install in the scratch root"
+    s2="$(sudo systemctl --root="$r2" is-enabled sshd.service 2>&1)"
+    [ "$s2" = disabled ] && ok "with nisse-ssh installed after openssh-server, sshd is disabled" || bad "with nisse-ssh sshd is: $s2"
+    sudo rm -rf "$r1" "$r2"
+else
+    echo "note: no nisse-ssh RPM built here: the transaction check was skipped"
+fi
 [ "$fail" = 0 ] && { echo "PASS: ssh check"; exit 0; } || { echo "$fail failure(s)"; exit 1; }

@@ -3,7 +3,7 @@
 
 Name:           nisse-ssh
 Version:        0.1
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        The SSH install choice
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -11,10 +11,13 @@ URL:            https://github.com/rnix90/nisse
 Requires:       openssh-server
 Requires:       firewalld
 Requires:       systemd
+BuildRequires:  systemd-rpm-macros
+%{?systemd_requires}
 Recommends:     nisse-choices
 
 Source1:        choice-ssh.toml
 Source2:        nisse-ssh-setup
+Source3:        84-nisse-ssh.preset
 
 %description
 One install choice for the first-boot wizard: whether to enable SSH login.
@@ -31,6 +34,11 @@ mkdir -p licenses
 install -pm 0644 %{nisse_root}/LICENSE licenses/LICENSE
 install -Dpm 0644 %{SOURCE1} %{buildroot}%{_datadir}/nisse/choices.d/60-ssh.toml
 install -Dpm 0755 %{SOURCE2} %{buildroot}%{_libexecdir}/nisse/nisse-ssh-setup
+install -Dpm 0644 %{SOURCE3} %{buildroot}%{_presetdir}/84-nisse-ssh.preset
+
+%post
+# openssh-server's own scriptlet ran first and applied Fedora's preset, which enables sshd; apply ours now so it ends up off
+%systemd_post sshd.service
 
 %files
 %license licenses/LICENSE
@@ -39,7 +47,11 @@ install -Dpm 0755 %{SOURCE2} %{buildroot}%{_libexecdir}/nisse/nisse-ssh-setup
 %{_datadir}/nisse/choices.d/60-ssh.toml
 %dir %{_libexecdir}/nisse
 %{_libexecdir}/nisse/nisse-ssh-setup
+%{_presetdir}/84-nisse-ssh.preset
 
 %changelog
+* Sat Nov 28 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-2
+- A preset that disables sshd.service (Fedora's own preset enables it) and the script takes ssh out of the public zone, where the stock firewall has it (N-517)
+
 * Sat Nov 28 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-1
 - Initial package: the SSH install choice, off by default, key-only when on (N-517)
