@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The default web browser (ledger N-507b): Chromium is on the image; Firefox and Google Chrome are fetched when picked. Before the taskbar pins
+# (order 90), so the pick is installed when the taskbar page lists the launchers. The choice is applied when the person picks, with the wizard
+# waiting, so the long timeout; never at boot (the shipped mimeapps.list already says Chromium).
+id = "browser"
+title = "Web Browser"
+description = "The browser that opens web links. Chromium is already on this computer. Firefox and Google Chrome are downloaded when you pick them, which needs an internet connection. Google Chrome is Google's software: picking it means you accept the Google Chrome Terms of Service at google.com/chrome/terms, and it is installed from Google's own repository so that it keeps updating."
+stage = "firstboot"
+order = 85
+kind = "enum"
+default = "chromium"
+
+[[options]]
+value = "chromium"
+title = "Chromium"
+description = "On this computer already. Open source."
+
+[[options]]
+value = "firefox"
+title = "Firefox"
+description = "From Fedora's repository. Open source."
+
+[[options]]
+value = "chrome"
+title = "Google Chrome"
+description = "From Google's own repository. Proprietary, under Google's terms."
+
+[apply]
+command = ["/usr/libexec/nisse/nisse-browser-setup", "{value}"]
+status = ["/usr/libexec/nisse/nisse-browser-setup", "status"]
+timeout_secs = 3600
+boot = false

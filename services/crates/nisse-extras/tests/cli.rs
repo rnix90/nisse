@@ -72,7 +72,7 @@ fn validate_accepts_the_shipped_catalog() {
     let e = Env::new("validate");
     let o = e.run(&["validate"], false);
     assert!(o.status.success(), "{}", err(&o));
-    assert!(out(&o).contains("10 options"), "{}", out(&o));
+    assert!(out(&o).contains("11 options"), "{}", out(&o));
 }
 
 #[test]
@@ -82,13 +82,13 @@ fn list_gives_json_with_terms_and_what_is_installed() {
     assert!(o.status.success(), "{}", err(&o));
     let v: serde_json::Value = serde_json::from_str(&out(&o)).unwrap();
     let items = v["items"].as_array().unwrap();
-    assert_eq!(items.len(), 10);
+    assert_eq!(items.len(), 11);
     assert_eq!(items[3]["id"], "chrome");
     assert_eq!(items[3]["accept"], true);
     assert!(items[3]["terms"].as_str().unwrap().contains("Terms of Service"));
     assert_eq!(items[3]["installed"], false);
-    assert_eq!(items[5]["id"], "nvidia");
-    assert!(items[5]["warning"].as_str().unwrap().contains("Secure Boot"));
+    assert_eq!(items[6]["id"], "nvidia");
+    assert!(items[6]["warning"].as_str().unwrap().contains("Secure Boot"));
     assert_eq!(v["reboot"], false);
 }
 
@@ -185,4 +185,53 @@ fn an_option_of_another_group_or_a_bad_group_is_refused_with_exit_2() {
         assert_eq!(o.status.code(), Some(2), "{args:?}: {}", err(&o));
     }
     assert!(e.log().is_empty(), "nothing runs for a refused request");
+}
+
+#[test]
+fn ensure_installs_one_option_and_leaves_what_is_installed_alone() {
+    // N-507b: the browser choice installs the browser the person picked without touching the other options
+    let e = Env::new("ensure");
+    assert!(e.run(&["apply", "steam"], false).status.success());
+    let o = e.run(&["ensure", "firefox"], false);
+    assert!(o.status.success(), "{}", err(&o));
+    assert!(e.log().contains("dnf install -y -- firefox"), "{}", e.log());
+    assert_eq!(out(&e.run(&["status"], false)), "firefox,steam", "steam is still there");
+    assert!(
+        !e.log().contains("dnf remove"),
+        "ensure never removes anything: {}",
+        e.log()
+    );
+}
+
+#[test]
+fn ensure_of_an_installed_option_does_nothing() {
+    let e = Env::new("ensure-twice");
+    assert!(e.run(&["ensure", "firefox"], false).status.success());
+    let before = e.log();
+    assert!(e.run(&["ensure", "firefox"], false).status.success());
+    assert_eq!(e.log(), before, "no second install");
+}
+
+#[test]
+fn ensure_reports_a_failed_install_and_an_unknown_option() {
+    let e = Env::new("ensure-fail");
+    let o = e.run(&["ensure", "firefox"], true);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(err(&o).contains("firefox"), "{}", err(&o));
+    assert_eq!(out(&e.run(&["status"], false)), "");
+    assert_eq!(e.run(&["ensure", "nonsense"], false).status.code(), Some(2));
+}
+
+#[test]
+fn firefox_comes_from_fedora_with_no_repository_of_its_own_and_no_terms_to_accept() {
+    let e = Env::new("firefox-item");
+    let v: serde_json::Value = serde_json::from_str(&out(&e.run(&["list"], false))).unwrap();
+    let ff = v["items"].as_array().unwrap().iter().find(|i| i["id"] == "firefox").expect("a firefox option");
+    assert_eq!(ff["accept"], false);
+    assert_eq!(ff["group"], "extras");
+    assert!(ff["source"].as_str().unwrap().contains("Fedora"));
+    assert!(!e.dir.join("root/etc/yum.repos.d").exists(), "nothing was written yet");
+    assert!(e.run(&["ensure", "firefox"], false).status.success());
+    let repos = fs::read_dir(e.dir.join("root/etc/yum.repos.d")).map(|d| d.count()).unwrap_or(0);
+    assert_eq!(repos, 0, "no repository file is made for a package Fedora already has");
 }

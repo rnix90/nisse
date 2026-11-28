@@ -109,3 +109,28 @@ silent, 8 of 8).
 - Not verified: the real first boot through the wizard (KAuth with an hour of timeout, the polkit path), the NVIDIA module loading on a GPU,
   Secure Boot (the page only warns; N-518), running Steam or Chrome from the wizard's session, Flatpak, a second user. ISO-level checks are in
   `tests/iso/test_iso_contents.sh` for the next rebuild.
+
+## The default web browser (N-507b)
+
+One enum choice, `browser` (order 85, so after the options page at 80 and before the taskbar pins at 90), on the wizard's choices page:
+Chromium (already on the image, the default), Firefox (Fedora's repository) or Google Chrome (Google's repository). It is applied when the
+person picks, with the wizard waiting (the same background apply as the other long choices, an hour allowed), so the pick is installed when
+the taskbar page lists the launchers.
+
+- `nisse-browser-setup chromium|firefox|chrome|status` (root, from `nisse-choices`) installs the pick when it is missing with
+  `nisse-extras ensure ID` and then rewrites only the four web keys (`x-scheme-handler/http`, `x-scheme-handler/https`, `text/html`,
+  `application/xhtml+xml`) in `/etc/xdg/mimeapps.list`. A failed download exits 1, says so, and leaves the default as it was.
+- `nisse-extras ensure ID` is new: it installs one catalog option if it is not installed and leaves every other option as it is (`apply`
+  with a list would remove what is not on it). Firefox is a catalog option of its own (`45-firefox.toml`, no repository, no Accept
+  dialog), so it also shows on the options page, ticked once installed.
+- The package ships `/etc/xdg/mimeapps.list` with Chromium as the default for the four keys, so a person who never chose already has
+  it, and nothing is applied at boot (`boot = false`). A person's own `~/.config/mimeapps.list` still wins.
+- **Decision I made, for Bert to change:** the generic choices page has no Accept dialog, so the Google Chrome terms notice is in the
+  choice's description ("picking it means you accept the Google Chrome Terms of Service at google.com/chrome/terms"), where the extras page
+  opens the dialog for the same package. If Bert wants the dialog, Chrome moves out of this choice and the default-browser setting goes
+  on the options page instead.
+- Limits: unticking Firefox or Chrome on the options page afterwards removes the browser but leaves it named as the default (links then
+  open in whatever else handles them); a download that failed offline is not retried at boot (the retry service only knows the options
+  page's answer). What a real reader (`gio mime`, `xdg-mime`) makes of the file is not proved here: `gio mime` did not answer in a
+  plain scratch environment either way, so it is an ISO-level check (the browser block in `tests/iso/test_iso_contents.sh` checks the
+  file; a live run should ask `gio mime x-scheme-handler/https`).

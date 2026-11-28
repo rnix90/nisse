@@ -100,14 +100,14 @@ ApplicationWindow {
                 break;
             case 6:
                 console.info("STATE4 tickedHasChrome=" + (p.ticked.indexOf("chrome") >= 0) + " boxChecked=" + b[3].checked + " dialogVisible=" + win.dialog().visible);
-                b[5].click(); // the NVIDIA driver: ask, then say no
+                b[6].click(); // the NVIDIA driver: ask, then say no
                 break;
             case 7:
-                console.info("STATE5 asking=" + (p.asking ? p.asking.id : "none") + " warning=" + p.items[5].warning.length);
+                console.info("STATE5 asking=" + (p.asking ? p.asking.id : "none") + " warning=" + p.items[6].warning.length);
                 win.dialog().reject();
                 break;
             case 8:
-                console.info("STATE6 tickedHasNvidia=" + (p.ticked.indexOf("nvidia") >= 0) + " boxChecked=" + b[5].checked + " dialogVisible=" + win.dialog().visible
+                console.info("STATE6 tickedHasNvidia=" + (p.ticked.indexOf("nvidia") >= 0) + " boxChecked=" + b[6].checked + " dialogVisible=" + win.dialog().visible
                              + " ticked=" + p.ticked.join("|"));
                 b[1].click(); // read the terms of one with an open license: Read Terms, then close
                 p.showTerms(p.items[1], false);

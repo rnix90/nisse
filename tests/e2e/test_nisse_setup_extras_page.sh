@@ -4,7 +4,7 @@
 # and cargo build --release -p nisse-extras (in services):
 #   1. the page's logic (extras.js) passes its QtTest unit tests (qmltestrunner);
 #   2. the page, loaded from the built RPM in a window on Qt's offscreen platform, with the REAL `nisse-extras list` over the shipped
-#      catalog and a stand-in choices engine, shows the six options with nothing ticked, ticks one with an open license at once, opens
+#      catalog and a stand-in choices engine, shows the seven options with nothing ticked, ticks one with an open license at once, opens
 #      the Accept dialog with the terms for one that carries a license (not ticked until accepted), accepts, cancels another, reads the
 #      terms of one more, and presses Install Selected (there is no root helper here, so the answer fails: the failure path shows).
 #      It leaves out/screens/n507d-extras-page.png and out/screens/n507d-extras-terms.png.
@@ -91,7 +91,7 @@ t="$s/out.txt"
 if grep -qiE 'is not a type|cannot load|referenceerror|is not defined|undefined is not|typeerror|module .* is not installed' "$t"; then bad "the page reported QML errors: $(grep -iE 'not a type|cannot|not defined|typeerror|not installed' "$t" | head -3)"; else ok "the page loads without a QML error"; fi
 st() { grep "^.*$1 " "$t" | head -1; }
 
-case "$(st STATE1)" in *"available=true"*"options=6"*"ticked=0"*"pending=false"*) ok "six options from the real catalog, nothing ticked, nothing pending" ;; *) bad "state 1: $(st STATE1)" ;; esac
+case "$(st STATE1)" in *"available=true"*"options=7"*"ticked=0"*"pending=false"*) ok "seven options from the real catalog, nothing ticked, nothing pending" ;; *) bad "state 1: $(st STATE1)" ;; esac
 case "$(st STATE1)" in *"title=Cisco OpenH264"*) ok "the first option is Cisco OpenH264, in the catalog's order" ;; *) bad "first title: $(st STATE1)" ;; esac
 case "$(st STATE2)" in *"ticked=openh264"*"pending=true"*"next=false"*"installEnabled=true"*) ok "ticking an option with an open license ticks it at once; Install Selected is on and Next is off until it is applied" ;; *) bad "state 2: $(st STATE2)" ;; esac
 case "$(st STATE3)" in *"asking=chrome"*"tickedHasChrome=false"*"dialogVisible=true"*"title=Google Chrome"*"boxChecked=false"*) ok "ticking Chrome opens the Accept dialog and leaves it unticked" ;; *) bad "state 3: $(st STATE3)" ;; esac

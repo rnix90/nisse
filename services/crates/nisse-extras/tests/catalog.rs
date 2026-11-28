@@ -375,21 +375,21 @@ fn the_shipped_catalog_is_valid_and_complete() {
     let ids: Vec<&str> = c.items().iter().map(|i| i.id.as_str()).collect();
     assert_eq!(
         ids,
-        ["openh264", "codecs", "sunshine-full", "chrome", "steam", "nvidia", "esp32", "arduino", "pico", "stm32"]
+        ["openh264", "codecs", "sunshine-full", "chrome", "firefox", "steam", "nvidia", "esp32", "arduino", "pico", "stm32"]
     );
     // the proprietary options and the board families are two menus
     for id in ["esp32", "arduino", "pico", "stm32"] {
         assert_eq!(c.item(id).unwrap().group, "boards");
         assert!(!c.item(id).unwrap().accept, "{id} is open source");
     }
-    for id in ["openh264", "codecs", "sunshine-full", "chrome", "steam", "nvidia"] {
+    for id in ["openh264", "codecs", "sunshine-full", "chrome", "firefox", "steam", "nvidia"] {
         assert_eq!(c.item(id).unwrap().group, "extras");
     }
     // the three that carry a license the person agrees to need the Accept dialog
     for id in ["chrome", "steam", "nvidia"] {
         assert!(c.item(id).unwrap().accept, "{id} must need acceptance");
     }
-    for id in ["openh264", "codecs", "sunshine-full"] {
+    for id in ["openh264", "codecs", "sunshine-full", "firefox"] {
         assert!(!c.item(id).unwrap().accept, "{id} is an open license");
     }
     // the fingerprints verified against the live keys in the N-507d spike

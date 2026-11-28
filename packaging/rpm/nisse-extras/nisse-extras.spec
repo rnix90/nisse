@@ -5,7 +5,7 @@
 
 Name:           nisse-extras
 Version:        0.1
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        The menu of proprietary and third-party options in the first-boot wizard
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -37,6 +37,9 @@ Source4:        85-nisse-extras.preset
 Source5:        nisse-fetch-board
 Source6:        choice-boards.toml
 Source7:        nisse-boards.sh
+Source8:        nisse-browser-setup
+Source9:        choice-browser.toml
+Source10:       mimeapps.list
 
 %description
 Software that is not part of nisse or Fedora, offered as a list of options the
@@ -71,6 +74,9 @@ install -Dpm 0755 %{SOURCE5} %{buildroot}%{_libexecdir}/nisse/nisse-fetch-board
 install -Dpm 0644 %{SOURCE6} %{buildroot}%{_datadir}/nisse/choices.d/70-boards.toml
 install -Dpm 0644 %{SOURCE7} %{buildroot}%{_sysconfdir}/profile.d/nisse-boards.sh
 install -dm 0755 %{buildroot}%{_sharedstatedir}/nisse/extras
+install -Dpm 0755 %{SOURCE8} %{buildroot}%{_libexecdir}/nisse/nisse-browser-setup
+install -Dpm 0644 %{SOURCE9} %{buildroot}%{_datadir}/nisse/choices.d/85-browser.toml
+install -Dpm 0644 %{SOURCE10} %{buildroot}%{_sysconfdir}/xdg/mimeapps.list
 install -Dpm 0755 %{SOURCE2} %{buildroot}%{_libexecdir}/nisse/nisse-extras-retry
 install -Dpm 0644 %{SOURCE3} %{buildroot}%{_unitdir}/nisse-extras-retry.service
 install -Dpm 0644 %{SOURCE4} %{buildroot}%{_presetdir}/85-nisse-extras.preset
@@ -93,12 +99,18 @@ install -Dpm 0644 %{SOURCE4} %{buildroot}%{_presetdir}/85-nisse-extras.preset
 %dir %{_libexecdir}/nisse
 %{_libexecdir}/nisse/nisse-extras-retry
 %{_libexecdir}/nisse/nisse-fetch-board
+%{_libexecdir}/nisse/nisse-browser-setup
+%{_datadir}/nisse/choices.d/85-browser.toml
+%config(noreplace) %{_sysconfdir}/xdg/mimeapps.list
 %{_datadir}/nisse/choices.d/70-boards.toml
 %config(noreplace) %{_sysconfdir}/profile.d/nisse-boards.sh
 %{_unitdir}/nisse-extras-retry.service
 %{_presetdir}/85-nisse-extras.preset
 
 %changelog
+* Sat Nov 28 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
+- The default web browser choice (Chromium, Firefox or Google Chrome, order 85): Firefox joins the catalog, `nisse-extras ensure` installs one option without touching the others, `nisse-browser-setup` installs the pick and makes it the default in /etc/xdg/mimeapps.list, which ships with Chromium as the default (N-507b)
+
 * Fri Nov 27 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
 - The board families (ESP32, Arduino, Raspberry Pi Pico, STM32) as a second menu in the catalog (group boards), with the choice `boards` and a fetch script that checks every download against a pinned commit or checksum; ESP-IDF and the Pico SDK go in /opt, arduino-cli and picotool in /usr/local (N-514a)
 

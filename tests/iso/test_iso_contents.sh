@@ -748,6 +748,14 @@ grep -qx 'Exec=nisse-welcome --tour --auto' "$root/etc/xdg/autostart/nisse-welco
 [ -f "$root/usr/share/applications/nisse-welcome-tour.desktop" ] && [ -f "$root/usr/share/nisse/art-replacements/fedora-loves-kde.svg" ] || fail "the welcome tour's menu entry or its sticker is not in the image (N-515)"
 echo "ok   the Claude Code setup window, the welcome tour and the live desktop launcher are in the image"
 
+# The default web browser choice (N-507b): the manifest is before the taskbar pins, the script is there, Chromium is the default for web links in the
+# shipped mimeapps.list, and the Firefox option is in the catalog.
+[ -f "$root/usr/share/nisse/choices.d/85-browser.toml" ] && [ -x "$root/usr/libexec/nisse/nisse-browser-setup" ] || fail "the browser choice is not in the image (N-507b)"
+grep -qx 'x-scheme-handler/https=chromium-browser.desktop;' "$root/etc/xdg/mimeapps.list" || fail "Chromium is not the default for web links in the image (N-507b)"
+[ -f "$root/usr/share/applications/chromium-browser.desktop" ] || fail "chromium-browser.desktop is not in the image, so the default browser names nothing (N-507b)"
+[ -f "$root/usr/share/nisse/extras.d/items/45-firefox.toml" ] || fail "the Firefox option is not in the catalog (N-507b)"
+echo "ok   the browser choice is in the image, Chromium is the default for web links"
+
 rm -rf "$grub_dir"
 echo "boot menu: the nisse GRUB theme (pictures, fonts, theme.txt) is on the ISO and in the image; the menu is nisse, More Ways to Start, in plain words"
 

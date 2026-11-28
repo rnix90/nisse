@@ -1,0 +1,7 @@
+Firefox
+
+What it is: the Firefox web browser, made by the Mozilla Foundation. nisse installs the package that the Fedora Project builds and signs, from Fedora's own repository.
+
+License: the Mozilla Public License 2.0, an open-source license.
+
+What this changes: Firefox is installed for every user and can be made the default browser. Nothing is installed until you finish setup, and unticking it later removes the package.

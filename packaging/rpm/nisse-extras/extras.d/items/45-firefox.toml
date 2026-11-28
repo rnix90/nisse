@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+id = "firefox"
+title = "Firefox"
+summary = "The Firefox web browser from Mozilla, installed from Fedora so that it updates with the rest of the system."
+source = "Fedora's own repository"
+license = "Mozilla Public License 2.0"
+accept = false
+order = 45
+packages = ["firefox"]

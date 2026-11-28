@@ -1,0 +1,7 @@
+# The default applications for everyone (the system-wide mimeapps.list). nisse's default web browser is Chromium; the first-boot setup can change
+# it (nisse-browser-setup, ledger N-507b). A person's own ~/.config/mimeapps.list still wins.
+[Default Applications]
+x-scheme-handler/http=chromium-browser.desktop;
+x-scheme-handler/https=chromium-browser.desktop;
+text/html=chromium-browser.desktop;
+application/xhtml+xml=chromium-browser.desktop;

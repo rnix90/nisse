@@ -4,6 +4,7 @@
 //!   nisse-extras validate          check the catalog
 //!   nisse-extras apply [--group G] LIST   make the machine match LIST (option ids joined by commas, empty for none); run by nisse-choices
 //!   nisse-extras status [--group G]       the finished options joined by commas, in catalog order
+//!   nisse-extras ensure ID                install one option if it is not installed yet and leave every other option as it is (the browser choice, N-507b)
 //! G is the menu: extras (the default) or boards (the development board families); applying one leaves the other alone.
 //! Environment (for tests): NISSE_EXTRAS_DIR (catalog), NISSE_EXTRAS_ROOT (prefix for files), NISSE_EXTRAS_BIN (where programs are).
 
@@ -14,7 +15,7 @@ use nisse_extras::apply::{apply_group, installed, reboot_needed, status_group, P
 use nisse_extras::catalog::{valid_id, Catalog};
 
 fn usage() -> ExitCode {
-    eprintln!("usage: nisse-extras list | validate | status [--group G] | apply [--group G] LIST");
+    eprintln!("usage: nisse-extras list | validate | status [--group G] | apply [--group G] LIST | ensure ID");
     ExitCode::from(2)
 }
 
@@ -100,6 +101,33 @@ fn main() -> ExitCode {
                 }
             };
             match apply_group(&cat, &paths, &mut SystemRunner, &want, &group) {
+                Err(e) => {
+                    eprintln!("nisse-extras: {e}");
+                    ExitCode::from(2)
+                }
+                Ok(out) if out.failed.is_empty() => ExitCode::SUCCESS,
+                Ok(out) => {
+                    for (id, why) in &out.failed {
+                        eprintln!("nisse-extras: {id}: {why}");
+                    }
+                    ExitCode::from(1)
+                }
+            }
+        }
+        ("ensure", 1) => {
+            let id = &tail[0];
+            let Some(item) = cat.items().iter().find(|i| &i.id == id) else {
+                eprintln!("nisse-extras: no such option: {id}");
+                return ExitCode::from(2);
+            };
+            // the options of its menu that are installed now, plus this one: apply installs what is missing and removes nothing
+            let current = status_group(&cat, &paths, &item.group);
+            let mut want: Vec<String> = current.split(',').filter(|s| !s.is_empty()).map(str::to_string).collect();
+            if want.contains(id) {
+                return ExitCode::SUCCESS;
+            }
+            want.push(id.clone());
+            match apply_group(&cat, &paths, &mut SystemRunner, &want, &item.group) {
                 Err(e) => {
                     eprintln!("nisse-extras: {e}");
                     ExitCode::from(2)

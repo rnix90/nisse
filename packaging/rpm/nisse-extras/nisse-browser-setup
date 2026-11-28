@@ -1,0 +1,83 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The default web browser choice (ledger N-507b). nisse-choices runs it as root:
+#   nisse-browser-setup chromium|firefox|chrome   install the browser if it is not on the computer (Chromium is on the image; Firefox comes from
+#                                                  Fedora and Chrome from Google's repository, both through `nisse-extras ensure`), then make it the
+#                                                  default for web links and pages for everyone
+#   nisse-browser-setup status                    the browser that is the default now: chromium, firefox, chrome, or "other" / "unset"
+# The default is /etc/xdg/mimeapps.list, which every desktop app reads (xdg-open, KDE, Qt). The package ships it with Chromium as the default,
+# so the answer of a person who never chose is already met. Only the four web keys are touched; any other line stays.
+# NISSE_ROOT is a prefix and NISSE_EXTRAS a replacement for nisse-extras, both for tests.
+set -u
+root="${NISSE_ROOT:-}"
+extras="${NISSE_EXTRAS:-/usr/bin/nisse-extras}"
+list="$root/etc/xdg/mimeapps.list"
+keys="x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml"
+
+desktop_of() {
+    case "$1" in
+        chromium) echo chromium-browser.desktop ;;
+        firefox) echo org.mozilla.firefox.desktop ;;
+        chrome) echo google-chrome.desktop ;;
+        *) return 1 ;;
+    esac
+}
+
+name_of() {
+    case "$1" in
+        chromium-browser.desktop) echo chromium ;;
+        org.mozilla.firefox.desktop) echo firefox ;;
+        google-chrome.desktop) echo chrome ;;
+        "") echo unset ;;
+        *) echo other ;;
+    esac
+}
+
+current() { sed -n 's|^x-scheme-handler/https=||p' "$list" 2>/dev/null | head -1 | cut -d';' -f1; }
+
+case "${1-}" in
+    status)
+        name_of "$(current)"
+        exit 0
+        ;;
+    chromium | firefox | chrome) ;;
+    *)
+        echo "usage: nisse-browser-setup chromium | firefox | chrome | status" >&2
+        exit 2
+        ;;
+esac
+
+id="$(desktop_of "$1")"
+case "$1" in
+    firefox | chrome)
+        "$extras" ensure "$1" || { echo "nisse-browser-setup: could not install $1, the default browser stays as it is" >&2; exit 1; }
+        ;;
+esac
+
+mkdir -p "$(dirname "$list")"
+tmp="$list.tmp$$"
+trap 'rm -f "$tmp"' EXIT
+{
+    # the file without the old web lines, and with a [Default Applications] heading to put the new ones under
+    awk -v keys="$keys" '
+        BEGIN { n = split(keys, k, " "); for (i = 1; i <= n; i++) drop[k[i]] = 1 }
+        /^\[/ { section = $0 }
+        {
+            split($0, kv, "=")
+            if (section == "[Default Applications]" && (kv[1] in drop)) next
+            print
+        }' "$list" 2>/dev/null
+} > "$tmp"
+if ! grep -qx '\[Default Applications\]' "$tmp"; then
+    { echo "[Default Applications]"; cat "$tmp"; } > "$tmp.2" && mv -f "$tmp.2" "$tmp"
+fi
+# put the four lines right under the heading
+awk -v id="$id" -v keys="$keys" '
+    { print }
+    $0 == "[Default Applications]" && !done {
+        n = split(keys, k, " ")
+        for (i = 1; i <= n; i++) print k[i] "=" id ";"
+        done = 1
+    }' "$tmp" > "$tmp.3" && mv -f "$tmp.3" "$tmp"
+chmod 0644 "$tmp"
+mv -f "$tmp" "$list"
