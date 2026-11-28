@@ -85,7 +85,7 @@ patterns = [
   "usr/share/pixmaps/bootloader/*.icns",
 ]
 requests = [
-  { title = "Welcome Center slides (the pages of the first-run tour)", seen = "Welcome to nisse! window on first boot", owner = "N-515" },
+  { title = "Welcome Center slides (the pages of the first-run tour)", seen = "Welcome to nisse! window on first boot", decided = "N-515: the tour is its own window with text pages and the nisse loves KDE sticker, so no slide art is needed" },
   { title = "Desktop icon: Install to Hard Drive", seen = "Live session desktop", shipped = "/usr/share/icons/hicolor/scalable/apps/org.fedoraproject.AnacondaInstaller.svg" },
 ]
 
