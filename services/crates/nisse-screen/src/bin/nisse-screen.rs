@@ -72,7 +72,7 @@ fn main() -> ExitCode {
                     }
                 }
                 Err(error) => {
-                    eprintln!("The screen service cannot be reached: {error}");
+                    eprintln!("The screen service cannot be reached ({error}).");
                     ExitCode::FAILURE
                 }
             }

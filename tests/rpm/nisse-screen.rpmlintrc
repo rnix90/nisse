@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# rpmlint filter for the nisse-screen test: libdrm is loaded at run time (dlopen), so rpm cannot find the need for it
+# by itself and the package has to name it.
+addFilter(r"explicit-lib-dependency libdrm")

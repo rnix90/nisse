@@ -20,8 +20,8 @@ const MAX_TEXT: usize = 500;
 const MAX_SCROLL: i32 = 50;
 const DRAG_STEPS: i64 = 20;
 /// The names the devices carry, so that input from them is not taken for the person's.
-pub const POINTER_NAME: &str = "nisse screen pointer";
-pub const KEYBOARD_NAME: &str = "nisse screen keyboard";
+pub const POINTER_NAME: &str = "nisse Screen Pointer";
+pub const KEYBOARD_NAME: &str = "nisse Screen Keyboard";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Event {

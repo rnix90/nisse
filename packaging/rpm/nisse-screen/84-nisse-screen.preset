@@ -1,0 +1,2 @@
+# The screen service starts when something first asks for it.
+enable nisse-screen.socket

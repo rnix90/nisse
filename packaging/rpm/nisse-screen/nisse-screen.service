@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[Unit]
+Description=nisse screen control
+Requires=nisse-screen.socket
+After=nisse-screen.socket systemd-logind.service
+
+[Service]
+ExecStart=/usr/bin/nisse-screen serve
+StateDirectory=nisse-screen
+ProtectSystem=full
+LimitCORE=0
+Restart=on-failure

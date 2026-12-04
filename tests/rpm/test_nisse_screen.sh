@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Checks the built nisse-screen RPM (screen control, ledger N-621). Run in the Fedora build VM after:
+#   tools/rpm/build-rpm.sh nisse-screen
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+fail() { echo "FAIL: $*" >&2; exit 1; }
+
+rpmf="$(ls -v out/rpmbuild/RPMS/x86_64/nisse-screen-[0-9]*.rpm 2>/dev/null | tail -1 || true)"
+[ -n "$rpmf" ] || fail "nisse-screen RPM not found (run tools/rpm/build-rpm.sh nisse-screen)"
+member() { rpm2cpio "$rpmf" | cpio -i --to-stdout --quiet "./$1"; }
+
+files="$(rpm -qlp "$rpmf")"
+for f in /usr/lib/systemd/system/nisse-screen.socket /usr/lib/systemd/system/nisse-screen.service \
+         /usr/lib/systemd/system-preset/84-nisse-screen.preset; do
+    grep -qxF "$f" <<< "$files" || fail "RPM lacks $f"
+done
+grep -qxE '/usr/(s)?bin/nisse-screen' <<< "$files" || fail "RPM lacks the nisse-screen command"
+echo "ok   the command, the units and the preset are in the package"
+
+socket="$(member usr/lib/systemd/system/nisse-screen.socket)"
+for want in 'ListenStream=/run/nisse-screen/sock' 'SocketMode=0666' 'WantedBy=sockets.target'; do
+    grep -qx "$want" <<< "$socket" || fail "nisse-screen.socket lacks: $want"
+done
+# Nothing but the local socket: no port, no datagram, no network address (design section 8).
+grep -E '^Listen' <<< "$socket" | grep -vqx 'ListenStream=/run/nisse-screen/sock' && fail "nisse-screen.socket listens on something besides its local socket"
+echo "ok   one local socket and nothing else"
+
+service="$(member usr/lib/systemd/system/nisse-screen.service)"
+for want in 'ExecStart=/usr/bin/nisse-screen serve' 'StateDirectory=nisse-screen' 'LimitCORE=0'; do
+    grep -qx "$want" <<< "$service" || fail "nisse-screen.service lacks: $want"
+done
+# A runtime directory would be removed with the service, and the socket in it too.
+grep -q '^RuntimeDirectory=' <<< "$service" && fail "nisse-screen.service must not own /run/nisse-screen"
+grep -qx 'enable nisse-screen.socket' <<< "$(member usr/lib/systemd/system-preset/84-nisse-screen.preset)" || fail "preset must enable the socket"
+echo "ok   the service and the preset"
+
+if command -v systemd-analyze >/dev/null 2>&1; then
+    scratch="$(mktemp -d)"
+    trap 'rm -rf "$scratch"' EXIT
+    rpm2cpio "$rpmf" | (cd "$scratch" && cpio -idm --quiet 2>/dev/null)
+    units="$scratch/usr/lib/systemd/system"
+    # The command is not installed in the build VM, so "is not executable" is expected.
+    out="$(systemd-analyze verify "$units/nisse-screen.socket" "$units/nisse-screen.service" 2>&1 | grep -v -E 'is not executable|Failed to prepare filename|^$' || true)"
+    [ -z "$out" ] || fail "systemd-analyze verify: $out"
+    echo "ok   systemd-analyze verify"
+fi
+
+req="$(rpm -qp --requires "$rpmf")"
+for dep in spectacle libdrm xkeyboard-config; do
+    grep -qxE "$dep( .*)?" <<< "$req" || fail "nisse-screen must require $dep"
+done
+out="$(rpmlint -r tests/rpm/nisse-screen.rpmlintrc "$rpmf" 2>&1 || true)"
+errors="$(printf '%s\n' "$out" | grep -c ': E: ' || true)"
+[ "$errors" = 0 ] || { printf '%s\n' "$out" | grep ': E: '; fail "rpmlint: $errors error(s)"; }
+echo "ok   requirements, rpmlint: 0 errors"
+
+# The built command refuses to serve without its socket, and its usage names every command.
+bin="$(ls services/target/release/nisse-screen services/target/debug/nisse-screen 2>/dev/null | head -1 || true)"
+if [ -n "$bin" ]; then
+    "$bin" serve 2>/dev/null && fail "serve ran without a socket from systemd"
+    usage="$("$bin" 2>&1 || true)"
+    for word in observe read 'act KIND' 'stop on|off' ping; do
+        grep -qF "$word" <<< "$usage" || fail "the usage lacks: $word"
+    done
+    echo "ok   the command's usage"
+fi
+echo "PASS: nisse-screen"

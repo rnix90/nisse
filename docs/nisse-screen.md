@@ -1,0 +1,63 @@
+# Screen control (nisse-screen)
+
+An administrator's AI can see the computer's screen and use its pointer and keyboard, including on the first-boot, login
+and lock screens. The design is `docs/superpowers/specs/2026-12-04-nisse-screen-design.md`.
+
+## Parts
+
+- `nisse-screen.socket` listens on `/run/nisse-screen/sock`. `nisse-screen.service` starts when something first asks.
+- The service runs as root: it takes pictures with Spectacle as the owner of whatever is on the screen (reading the
+  graphics card directly if that fails) and drives its own virtual pointer and keyboard.
+- `nisse-screen` is also the command line that asks it.
+
+## Command line
+
+```
+nisse-screen observe [--region x,y,w,h]
+nisse-screen read NAME
+nisse-screen act click 640 400
+nisse-screen act key --key ctrl+a
+printf '%s' "hello" | nisse-screen act type --text-stdin
+nisse-screen act drag 10 10 200 200 --mod ctrl
+nisse-screen stop on
+```
+
+Every command prints one line of JSON and exits 1 on a refusal. Positions are pixels of the last picture, so observe
+first. Pictures are in `/run/nisse-screen/pictures/<your uid>/`, readable by you alone, the last 20 for at most ten
+minutes. Text to type is read from standard input, never taken as an argument.
+
+## Who may use it
+
+| Caller | May |
+|---|---|
+| An administrator (`wheel`) at the computer | see and use their own session, and the first-boot and login screens |
+| The same through a remote login | nothing, unless Remote Screen Control is on |
+| Another person's session on the screen | nothing |
+| Anyone with a person's account, or root | engage the stop |
+| Root | release every stop |
+| nisse's daemon | release its person's stop; say whether an approval is waiting |
+
+A caller counts as remote when it is inside a remote login, or, outside any login session (a user service), while its
+person has a remote login open.
+
+While a stop is engaged nothing is seen or pressed, and an action already running presses nothing more. While one of
+nisse's approvals is waiting, the AI can look but not act.
+
+## What is recorded
+
+One journal line for every request (`journalctl -u nisse-screen`): the account, what was asked, positions, and for
+typing only the number of characters.
+
+## Limits
+
+- The checks stop mistakes and casual misuse. They are not a wall against software running as you: such a program can
+  imitate nisse's daemon, and a remote login that holds your account can reach the screen by way of your own services
+  or by asking your AI.
+- Typing needs the keyboard layout to be known and Caps Lock to be off, and refuses text the layout cannot produce.
+- The fallback that reads the graphics card works only for untiled pictures.
+- Tested on a virtual machine with one screen. Real graphics cards and several screens are not proven yet.
+
+## Checking it
+
+- Unit tests: `cargo test -p nisse-screen` (in the build VM).
+- Package: `tools/rpm/build-rpm.sh nisse-screen && bash tests/rpm/test_nisse_screen.sh`.

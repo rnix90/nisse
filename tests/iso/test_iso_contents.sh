@@ -730,6 +730,12 @@ if grep -qE 'menuentry "(Start nisse"|Test this media)|Troubleshooting' "$cfg"; 
 [ -x "$root/usr/libexec/nisse/nisse-ssh-setup" ] || fail "nisse-ssh-setup is not in the image or not executable (N-517)"
 [ -x "$root/usr/sbin/sshd" ] || [ -x "$root/usr/bin/sshd" ] || fail "openssh-server is not in the image (N-517)"
 [ ! -e "$root/etc/ssh/sshd_config.d/10-nisse.conf" ] || fail "the image ships the nisse sshd drop-in, so SSH would already be set up (N-517)"
+
+# Screen control (N-621): the service is in the image, its socket is enabled, and nothing runs until asked.
+[ -x "$root/usr/bin/nisse-screen" ] || fail "the nisse-screen command is missing from the image (N-621)"
+[ -x "$root/usr/bin/spectacle" ] || fail "spectacle is missing, so screen control cannot take pictures (N-621)"
+state="$(sudo systemctl --root="$merged" is-enabled nisse-screen.socket 2>/dev/null || true)"
+case "$state" in enabled | enabled-runtime) ;; *) fail "nisse-screen.socket is '$state' after the image applies its presets, expected enabled (N-621)" ;; esac
 [ ! -e "$root/etc/systemd/system/multi-user.target.wants/sshd.service" ] || fail "sshd is enabled in the image (N-517)"
 echo "ok   the SSH choice is in the image and sshd ships switched off"
 
