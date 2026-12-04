@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Pictures of the screen: how much two differ, whether one is just black, PNG both ways, and waiting for the screen to
+//! stop changing.
+
+/// A picture as 8-bit RGB rows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Frame {
+    pub w: u32,
+    pub h: u32,
+    pub rgb: Vec<u8>,
+}
+
+/// A channel differs by more than noise.
+const NOISE: u8 = 8;
+/// Fewer lit pixels than this share is a blanked display.
+const BLANK_SHARE: f64 = 0.001;
+
+/// The share of pixels that differ; 1.0 when the sizes do.
+pub fn changed_fraction(a: &Frame, b: &Frame) -> f64 {
+    if a.w != b.w || a.h != b.h || a.rgb.len() != b.rgb.len() {
+        return 1.0;
+    }
+    let total = a.rgb.len() / 3;
+    if total == 0 {
+        return 0.0;
+    }
+    let changed = a
+        .rgb
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .zip(b.rgb.as_chunks::<3>().0.iter())
+        .filter(|(pa, pb)| pa.iter().zip(*pb).any(|(x, y)| x.abs_diff(*y) > NOISE))
+        .count();
+    changed as f64 / total as f64
+}
+
+pub fn is_blank(frame: &Frame) -> bool {
+    let total = frame.rgb.len() / 3;
+    let lit = frame
+        .rgb
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .filter(|p| p.iter().any(|c| *c > NOISE))
+        .count();
+    total == 0 || (lit as f64 / total as f64) < BLANK_SHARE
+}
+
+pub fn png_encode(frame: &Frame) -> Result<Vec<u8>, String> {
+    let mut out = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut out, frame.w, frame.h);
+        encoder.set_color(png::ColorType::Rgb);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
+        writer.write_image_data(&frame.rgb).map_err(|e| e.to_string())?;
+    }
+    Ok(out)
+}
+
+/// The largest picture accepted: twice an 8K screen.
+const MAX_PIXELS: u64 = 7680 * 4320 * 2;
+
+/// Reads an 8-bit RGB or RGBA PNG.
+pub fn png_decode(bytes: &[u8]) -> Result<Frame, String> {
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    decoder.set_transformations(png::Transformations::normalize_to_color8());
+    let mut reader = decoder.read_info().map_err(|e| e.to_string())?;
+    let (w, h) = (reader.info().width, reader.info().height);
+    if u64::from(w) * u64::from(h) > MAX_PIXELS {
+        return Err("the picture is too large".into());
+    }
+    let mut data = vec![0; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut data).map_err(|e| e.to_string())?;
+    data.truncate(info.buffer_size());
+    let rgb = match info.color_type {
+        png::ColorType::Rgb => data,
+        png::ColorType::Rgba => data
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|p| [p[0], p[1], p[2]])
+            .collect(),
+        other => return Err(format!("unexpected picture type {other:?}")),
+    };
+    Ok(Frame { w, h, rgb })
+}
+
+#[derive(Debug, Clone)]
+pub struct SettleCfg {
+    pub poll_ms: u64,
+    pub stable_polls: u32,
+    pub max_polls: u32,
+    /// A change below this share counts as still.
+    pub floor: f64,
+}
+
+impl Default for SettleCfg {
+    fn default() -> Self {
+        SettleCfg {
+            poll_ms: 100,
+            stable_polls: 3,
+            max_polls: 50,
+            floor: 0.01,
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct SettleOutcome {
+    pub settled: bool,
+    pub frame: Frame,
+}
+
+/// Takes pictures until the screen is quiet. One or two failed captures are tolerated; three in a row are an error, never
+/// a made-up picture.
+pub fn settle_loop(
+    next: &mut dyn FnMut() -> Result<Frame, String>,
+    sleep: &mut dyn FnMut(u64),
+    cfg: &SettleCfg,
+) -> Result<SettleOutcome, String> {
+    const MAX_FAILURES: u32 = 3;
+    let mut previous: Option<Frame> = None;
+    let (mut stable, mut failures) = (0, 0);
+    for poll in 0..cfg.max_polls {
+        if poll > 0 {
+            sleep(cfg.poll_ms);
+        }
+        match next() {
+            Ok(current) => {
+                failures = 0;
+                if let Some(before) = &previous {
+                    stable = if changed_fraction(before, &current) < cfg.floor {
+                        stable + 1
+                    } else {
+                        0
+                    };
+                }
+                if stable >= cfg.stable_polls {
+                    return Ok(SettleOutcome {
+                        settled: true,
+                        frame: current,
+                    });
+                }
+                previous = Some(current);
+            }
+            Err(error) => {
+                failures += 1;
+                stable = 0;
+                if failures >= MAX_FAILURES {
+                    return Err(format!("the screen could not be captured: {error}"));
+                }
+            }
+        }
+    }
+    match previous {
+        Some(frame) => Ok(SettleOutcome { settled: false, frame }),
+        None => Err("the screen could not be captured".into()),
+    }
+}

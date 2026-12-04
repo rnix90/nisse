@@ -155,6 +155,8 @@ pub enum ErrorKind {
     Stopped,
     PersonActive,
     ApprovalWaiting,
+    /// The computer would not do it (a device or a capture failed).
+    Failed,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

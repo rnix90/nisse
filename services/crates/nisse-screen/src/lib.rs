@@ -2,6 +2,8 @@
 //! Eyes and hands for an agent (ledger N-621): pictures of whatever screen is showing, a virtual mouse and keyboard,
 //! and the rules about who may use them.
 
+pub mod frame;
+pub mod hands;
 pub mod keymap;
 pub mod policy;
 pub mod proto;
