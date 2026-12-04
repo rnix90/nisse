@@ -417,3 +417,13 @@ fn idle_devices_are_removed_and_made_again_when_needed() {
     ok(&mut service, &caller(), click(1, 1));
     assert_eq!(*world.devices.borrow(), 2);
 }
+
+#[test]
+fn a_stop_recorded_by_another_connection_removes_the_devices_at_the_next_tick() {
+    let (mut service, world, dirs) = setup("tick");
+    ok(&mut service, &caller(), observe());
+    ok(&mut service, &caller(), click(1, 1));
+    apply_stop(&dirs, &caller(), true).unwrap();
+    service.tick(Instant::now());
+    assert_eq!(*world.dropped.borrow(), 1);
+}

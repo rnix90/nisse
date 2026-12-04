@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! `nisse-screen`: the screen service (`serve`, started by its socket) and the command line that asks it.
+
+use std::io::Read;
+use std::path::Path;
+use std::process::ExitCode;
+
+use nisse_screen::cli::{parse, Command};
+use nisse_screen::eyes::Os;
+use nisse_screen::handler::{Dirs, Service};
+use nisse_screen::hands::{Device, Uinput};
+use nisse_screen::proto::{encode_line, Op};
+use nisse_screen::server::{call, identify, serve, systemd_listener, SOCKET};
+
+fn run_service() -> std::io::Result<()> {
+    // Standard error is the journal.
+    let make = || {
+        Service::new(
+            Box::new(Os),
+            Box::new(|| Uinput::new().map(|d| Box::new(d) as Box<dyn Device>)),
+            Dirs::system(),
+            Box::new(|line| eprintln!("{line}")),
+        )
+    };
+    serve(systemd_listener()?, Dirs::system(), make, identify, |line| {
+        eprintln!("{line}")
+    })
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let command = match parse(&args) {
+        Ok(command) => command,
+        Err(message) => {
+            eprintln!("{message}");
+            return ExitCode::from(2);
+        }
+    };
+    match command {
+        Command::Serve => match run_service() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("{error}");
+                ExitCode::FAILURE
+            }
+        },
+        Command::Send {
+            mut op,
+            text_from_stdin,
+        } => {
+            if text_from_stdin {
+                let mut text = String::new();
+                if std::io::stdin().read_to_string(&mut text).is_err() {
+                    eprintln!("The text could not be read.");
+                    return ExitCode::FAILURE;
+                }
+                // The newline a pipe adds is not part of the text; a Return is asked for as a key.
+                if text.ends_with('\n') {
+                    text.pop();
+                }
+                if let Op::Act(act) = &mut op {
+                    act.text = Some(text);
+                }
+            }
+            match call(Path::new(SOCKET), op) {
+                Ok(response) => {
+                    print!("{}", encode_line(&response));
+                    if response.ok {
+                        ExitCode::SUCCESS
+                    } else {
+                        ExitCode::FAILURE
+                    }
+                }
+                Err(error) => {
+                    eprintln!("The screen service cannot be reached: {error}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+    }
+}

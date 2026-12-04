@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! The command line. Its errors never repeat an argument: someone may have put a password where it does not belong.
+
+use crate::proto::*;
+
+pub const USAGE: &str = "usage: nisse-screen observe [--region X,Y,W,H]
+       nisse-screen read NAME
+       nisse-screen act KIND [X Y [X2 Y2]] [--key CHORD] [--dx N] [--dy N] [--mod ctrl|shift|alt] [--text-stdin]
+         KIND: click double_click right_click move type key scroll drag wait_settled
+         Text to type comes from standard input, with --text-stdin.
+       nisse-screen stop on|off
+       nisse-screen ping";
+
+#[derive(Debug, PartialEq)]
+pub enum Command {
+    /// Run the service (systemd does this).
+    Serve,
+    Send {
+        op: Op,
+        text_from_stdin: bool,
+    },
+}
+
+fn send(op: Op) -> Result<Command, String> {
+    Ok(Command::Send {
+        op,
+        text_from_stdin: false,
+    })
+}
+
+fn number(text: &str) -> Result<i32, String> {
+    text.parse()
+        .map_err(|_| "A position or amount must be a number.".to_string())
+}
+
+fn named<T: serde::de::DeserializeOwned>(name: &str, what: &str) -> Result<T, String> {
+    serde_json::from_value(serde_json::Value::String(name.into())).map_err(|_| format!("Unknown {what}."))
+}
+
+fn region(text: &str) -> Result<Rect, String> {
+    let parts: Vec<i32> = text.split(',').map(number).collect::<Result<_, _>>()?;
+    match parts[..] {
+        [x, y, w, h] => Ok(Rect { x, y, w, h }),
+        _ => Err("A region is X,Y,W,H.".into()),
+    }
+}
+
+fn act(args: &[String]) -> Result<Command, String> {
+    let (kind, rest) = args.split_first().ok_or(USAGE)?;
+    let mut act = ActArgs::new(named(kind, "action")?);
+    let mut positions = Vec::new();
+    let mut text_from_stdin = false;
+    let mut rest = rest.iter();
+    while let Some(argument) = rest.next() {
+        let mut value = || rest.next().ok_or_else(|| "An option is missing its value.".to_string());
+        match argument.as_str() {
+            "--key" => act.key = Some(value()?.clone()),
+            "--dx" => act.dx = Some(number(value()?)?),
+            "--dy" => act.dy = Some(number(value()?)?),
+            "--mod" => act.modifiers.push(named(value()?, "modifier")?),
+            "--text-stdin" => text_from_stdin = true,
+            option if option.starts_with("--") => return Err(USAGE.into()),
+            position => positions.push(number(position)?),
+        }
+    }
+    match positions[..] {
+        [] => {}
+        [x, y] => (act.x, act.y) = (Some(x), Some(y)),
+        [x, y, x2, y2] => (act.x, act.y, act.x2, act.y2) = (Some(x), Some(y), Some(x2), Some(y2)),
+        _ => return Err("Positions are X Y, or X Y X2 Y2.".into()),
+    }
+    if (act.kind == ActKind::Type) != text_from_stdin {
+        return Err("Text to type comes from standard input: act type --text-stdin.".into());
+    }
+    Ok(Command::Send {
+        op: Op::Act(act),
+        text_from_stdin,
+    })
+}
+
+pub fn parse(args: &[String]) -> Result<Command, String> {
+    let (command, rest) = args.split_first().ok_or(USAGE)?;
+    let words: Vec<&str> = rest.iter().map(String::as_str).collect();
+    match (command.as_str(), words.as_slice()) {
+        ("serve", []) => Ok(Command::Serve),
+        ("ping", []) => send(Op::Ping),
+        ("observe", []) => send(Op::Observe { region: None }),
+        ("observe", ["--region", text]) => send(Op::Observe {
+            region: Some(region(text)?),
+        }),
+        ("read", [name]) => send(Op::Read { path: (*name).into() }),
+        ("stop", ["on"]) => send(Op::Stop { engaged: true }),
+        ("stop", ["off"]) => send(Op::Stop { engaged: false }),
+        ("act", _) => act(rest),
+        _ => Err(USAGE.into()),
+    }
+}

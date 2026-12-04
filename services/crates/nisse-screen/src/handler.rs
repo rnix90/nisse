@@ -162,6 +162,25 @@ fn kind_name(kind: ErrorKind) -> String {
         .unwrap_or_default()
 }
 
+/// What is recorded for a request; None for what is not.
+pub fn audit_what(op: &Op) -> Option<String> {
+    match op {
+        Op::Ping => None,
+        Op::Observe { .. } => Some("observe".to_string()),
+        Op::Read { .. } => Some("read".to_string()),
+        Op::Act(args) => Some(describe(args)),
+        Op::Stop { engaged } => Some(format!("stop {}", if *engaged { "on" } else { "off" })),
+        Op::Approvals { waiting } => Some(format!("approvals waiting={waiting}")),
+    }
+}
+
+/// One journal line: who, what, and why not.
+pub fn audit_line(caller: &Caller, what: &str, refused: Option<&WireError>) -> String {
+    let remote = if caller.remote { " remote" } else { "" };
+    let outcome = refused.map_or_else(String::new, |e| format!(" refused={}", kind_name(e.kind)));
+    format!("uid={}{remote} {what}{outcome}", caller.uid)
+}
+
 fn crop(frame: &Frame, region: Rect) -> Result<Frame, WireError> {
     let fits = region.x >= 0
         && region.y >= 0
@@ -237,22 +256,10 @@ impl Service {
     }
 
     pub fn handle(&mut self, caller: &Caller, request: Request) -> Response {
-        let what = match &request.op {
-            Op::Ping => None,
-            Op::Observe { .. } => Some("observe".to_string()),
-            Op::Read { .. } => Some("read".to_string()),
-            Op::Act(args) => Some(describe(args)),
-            Op::Stop { engaged } => Some(format!("stop {}", if *engaged { "on" } else { "off" })),
-            Op::Approvals { waiting } => Some(format!("approvals waiting={waiting}")),
-        };
+        let what = audit_what(&request.op);
         let result = self.run(caller, request.op);
         if let Some(what) = what {
-            let remote = if caller.remote { " remote" } else { "" };
-            let outcome = match &result {
-                Ok(_) => String::new(),
-                Err(error) => format!(" refused={}", kind_name(error.kind)),
-            };
-            (self.log)(format!("uid={}{remote} {what}{outcome}", caller.uid));
+            (self.log)(audit_line(caller, &what, result.as_ref().err()));
         }
         match result {
             Ok(value) => Response::ok_with(request.id, value),
@@ -262,11 +269,10 @@ impl Service {
 
     /// Drops idle devices and old pictures.
     pub fn tick(&mut self, now: Instant) {
-        if self
-            .device
-            .as_ref()
-            .is_some_and(|(_, used)| now.saturating_duration_since(*used) >= IDLE)
-        {
+        let idle = |used: &Instant| now.saturating_duration_since(*used) >= IDLE;
+        // A stop is recorded by the connection that brought it, so the devices are let go here.
+        let stopped = any_file(&self.dirs.stop);
+        if self.device.as_ref().is_some_and(|(_, used)| stopped || idle(used)) {
             self.device = None;
         }
         for entry in std::fs::read_dir(&self.dirs.pictures).into_iter().flatten().flatten() {
