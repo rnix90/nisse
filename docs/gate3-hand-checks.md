@@ -4,7 +4,7 @@ Everything here needs a real mouse, a real keyboard or an ear, so no harness can
 virtual machines. The automated parts of the gate (ISO contents, screenshot regression, install-to-disk, the six real-machine tests,
 the panel and daemon tests) are reported in the ledger entry of N-313.
 
-Three machines are used, all on the rebuilt ISO (from Git Bash in the repo; each opens a window; `--audio` plays the sounds through
+Three machines are used. LIVE runs the newest ISO; HISTORY and BROKEN are older installed disks until they are remade (N-313a) (from Git Bash in the repo; each opens a window; `--audio` plays the sounds through
 the host's speakers):
 
 - **LIVE** boots the ISO itself: a fresh desktop, nothing installed. Used for the sidebar, the tray, the sound theme and the badge.
@@ -100,6 +100,31 @@ installed machine (install with the installer, then go through the first-boot se
 | 32 | In the first-boot setup, on the choices page, pick Firefox under Web Browser and wait | the page waits while Firefox downloads, then goes on; on the desktop Firefox is installed and a web link (for example from Konsole: xdg-open https://example.org) opens in it |
 | 33 | On the Extra Software page tick Cisco OpenH264 and press Install Selected; on the Development Boards page leave ESP32 ticked and press Install Selected | the progress list moves item by item; both pages let you go on when done; afterwards `idf.py --version` works in a new terminal |
 | 34 | After the first login | the Welcome to nisse tour opens once, its Sign In to Claude page has a button that opens the setup window, and nothing else opens at the same time |
+
+## Results, 2026-12-04 (live ISO of 2026-11-28; HISTORY from the 2026-11-21 install)
+
+| Steps | Result | Note |
+|---|---|---|
+| 1-5, 7-13 | ok | |
+| 6 | unclear | the pointer would not hold the screen edge in a VM window |
+| 14 | ok | the sounds are liked |
+| 15-17 | ok | |
+| 18 | wrong | the undo worked after a power cycle, but the list looked unchanged (N-311a) and the notice text was false (N-311b) |
+| 19-23 | not run | |
+| 24 | ok | |
+| 25 | wrong | no room left in the live session (N-515d); passed with a workaround |
+| 26 | wrong | a KDE Wallet box held the sign-in page blank (N-515e) |
+| 27 | ok | real sign-in; a wrong code was not tried |
+| 28 | ok | |
+| 29 | not run | |
+| 30 | blocked | no choices in the first-boot setup (N-306f), and the VM takes no incoming connection (N-313a) |
+| 31 | wrong | switched-off fields are mid-grey (N-516a); the taskbar icon is there (N-516b) |
+| 32 | blocked | N-306f |
+| 33 | not run | |
+| 34 | ok | |
+
+Also seen: a black rectangle over the boot screen, live and installed (N-502d). The first LIVE window stopped responding once and Windows closed it; it
+did not happen again and the cause is not known.
 
 Report each number as ok, wrong or unclear, with a word about what you saw. A wrong one is reopened as a lettered task and the gate
 stays open until it passes.
