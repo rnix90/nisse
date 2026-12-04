@@ -1,6 +1,6 @@
 # nisse-screen: eyes and hands for an agent - design
 
-Date: 2026-12-04. Status: waiting for Bert's approval.
+Date: 2026-12-04. Status: approved by Bert 2026-12-04. Plan: `../plans/2026-12-04-nisse-screen.md`.
 Amends `2026-10-28-nisse-os-design.md` sections 6.6 and 9 (screen capture and input no longer go through KDE portals).
 
 ## 1. Intent
@@ -86,12 +86,15 @@ offers the same verbs. Compatibility with the earlier project's host tool is a g
   Limit: a program a remote login left running outside its login session counts as local.
 - **Kill switch (N-215):** engaged, the service refuses every act and look and removes its devices. The service is
   machine-wide, so it keeps its own stop flag: any person's kill switch sets it. With no nisse daemon running (setup,
-  tests) nothing is blocked.
+  tests) nothing is blocked. Only root and nisse's daemon may release the stop. Honest limit: the AI runs as the person
+  and can ask the daemon to release it, as it can for the kill switch today.
 - **The person comes first:** input on a real mouse or keyboard pauses the AI's input for a few seconds; the act is
   refused with `person_active`.
 - **Indicator:** while the AI is using the screen, nisse shows that it is.
 - **No self-approval:** while one of nisse's approval requests is waiting, the service refuses to click or type. This
   limits Bert's "may be used everywhere" and is the builder's proposal: without it the AI could press Approve on itself.
+  It covers nisse's own approval requests only: password boxes, a terminal Claude's questions and nisse's settings are
+  not blocked.
 - **Audit:** every look and act is recorded in the system journal (kind, position, caller), and AI calls in nisse's audit
   log as for every tool. Typed text is recorded only as a length, in both. Claude's own conversation record does keep what
   the AI typed, and nisse cannot change that.
