@@ -8,7 +8,7 @@
 and later an MCP server for Claude. It captures the screen of the active seat0 session and drives it through uinput.
 
 **Tech Stack:** Rust (services workspace), libc uinput ioctls, `xkbcommon`, `png`, Spectacle, libdrm, systemd socket,
-RPM, Python VM harness.
+RPM, Python VM harness, Ollama (local eye).
 
 **Spec:** `docs/superpowers/specs/2026-12-04-nisse-screen-design.md`
 
@@ -19,7 +19,8 @@ RPM, Python VM harness.
 - Public repo: no addresses, credentials or personal names of other projects. Borrowed code carries no secrets.
 - TDD: failing test first. Ships as an RPM in the image (`build/build-all.sh`,
   `build/kiwi/nisse/components/nisse-live.xml`, `tests/iso/test_iso_contents.sh`, `tests/repo/test_tracked_files.sh`).
-- No network listener. Typed text is never logged: only its length.
+- No network listener of nisse's own. Typed text is never logged: only its length. Passwords only by name.
+- One piece of work (ledger N-621): the task order below is the builder's, not a staged release.
 - Rust tests run in the build VM (`tools/build/vm.sh sync`, then `cargo test -p nisse-screen`, `cargo clippy -D warnings`,
   `cargo fmt --check`).
 
@@ -41,7 +42,8 @@ services/crates/nisse-screen/
   src/keymap.rs   text -> keys        src/hands.rs    uinput devices and acting
   src/frame.rs    pictures, settle    src/eyes.rs     active session and capture
   src/handler.rs  ops                 src/server.rs   socket, peer, audit
-  src/mcp.rs      the AI's tools      (Task 8)
+  src/passwords.rs saved passwords    (Task 11)
+  src/mcp.rs      the AI's tools      (Task 8)    src/eye.rs  the local eye (Task 12)
   src/bin/nisse-screen.rs             serve | observe | read | act | stop
   src/bin/nisse-screen-mcp.rs         (Task 8)
 packaging/rpm/nisse-screen/           spec, .socket, .service, preset, choice and script (Task 10)
@@ -50,7 +52,7 @@ tests/rpm/test_nisse_screen.sh        tools/vm/screen_check.py (+ tools/vm/tests
 
 ---
 
-## Step 1 of the design: see and act (ledger N-621)
+## See and act
 
 ### Task 1: Messages and policy
 
@@ -194,7 +196,7 @@ the four image lists, `docs/nisse-screen.md`.
   denials (`ausearch -m avc`) are none.
 - [ ] **Step 4:** commit; queue the check on GATE 3 in the ledger.
 
-## Step 2 of the design: the AI's tool and its manners (ledger N-622)
+## The AI's tool and its manners
 
 ### Task 7: The kill switch reaches the service
 
@@ -208,9 +210,10 @@ the four image lists, `docs/nisse-screen.md`.
 **Files:** `bin/nisse-screen-mcp.rs`, `mcp.rs`, the daemon's runner arguments, `packaging/rpm/nisse-daemon/`,
 `services/crates/nisse-audit`.
 - Tools `observe`, `look { region? }` (returns an MCP image, long edge at most 1568 px), `act`; tool description tells the
-  AI to ask before clicking Send, Buy or Delete.
-- [ ] Failing tests: tool list; `look` returns image content; vision route not Claude -> no image and a reason; the audit
-  hook records `text` of this tool as its length only.
+  AI to ask before clicking Send, Buy or Delete. With the eye on Claude, `observe` returns the picture too. Task 12 adds the
+  local eye.
+- [ ] Failing tests: tool list; `look` returns image content; the audit hook records `text` of this tool as its length
+  only and a password by name.
 - [ ] Verify against the installed Claude Code how to register for terminal sessions without blocking the person's own
   MCP servers; record the answer; register for daemon sessions with `--mcp-config` in any case.
 - [ ] VM check: a stub MCP client lists the tools and gets a picture in the person's session. Commit.
@@ -224,7 +227,7 @@ the four image lists, `docs/nisse-screen.md`.
   label "AI Is Using the Screen". Panel test plus screenshot.
 - [ ] VM check with a second virtual device standing in for the person. Commit.
 
-## Step 3 of the design: control from another computer (ledger N-623)
+## Control from another computer
 
 ### Task 10: Remote Screen Control
 
@@ -234,3 +237,53 @@ the four image lists, `docs/nisse-screen.md`.
   asks for a password; policy reads the file; a remote-session caller is refused when off.
 - [ ] VM check over a real SSH session (key made for the run): refused when off, picture when on; `ssh -L` to the socket
   works. First-boot setup page shows the choice (`test_nisse_setup_choices_page.sh`). Commit.
+
+## Saved passwords
+
+### Task 11: Store, typing, settings
+
+**Files:** `passwords.rs`, `proto.rs`, `policy.rs`, the CLI, `panel/qml/ConfigView.qml` and the daemon's client for it,
+`tools/vm/screen_check.py`.
+
+**Interfaces - Produces:**
+- `Op::{PasswordSet { name, value, apps: bool }, PasswordList, PasswordRemove { name }}`; `ActKind::Password` with
+  `ActArgs.name`; `Debug` of the value prints `<secret>`; `ErrorKind::NotHere` (not a login or lock screen).
+- store `/var/lib/nisse-screen/passwords/<caller uid>/<name>`, 0600 root; names `[a-z0-9-]{1,40}`; value 1 to 200 characters.
+- CLI `password set NAME [--apps]` (hidden prompt, or stdin when not a terminal), `password list`, `password remove NAME`.
+- Settings: "Saved Passwords" (add with name, password, "Also in Apps" and its warning "The AI can then read it and approve
+  administrator actions."; remove).
+
+- [ ] **Spike first:** pick the strongest lock screen check. `LockedHint` can be set by the person's own programs; compare
+  it with the screen locker's own process and bus answer in a VM, and write down what each can be faked by.
+- [ ] **Failing tests:** a list never holds values; another person's names are not visible; typing sends the strokes then
+  Return with no capture between; an unreachable character -> `Invalid` that does not contain the character; on an unlocked
+  desktop without `apps` -> `NotHere` and nothing emitted; on login, on lock, and with `apps` it types; the audit line
+  holds the name only.
+- [ ] Implement, pass; add the saved-password unlock to `screen_check.py`; panel test and screenshot. Commit.
+
+## The eye
+
+### Task 12: Which model looks
+
+**Files:** `eye.rs`, `mcp.rs`, `services/crates/nisse-config`, `docs/backends-config.md`, `panel/qml/ConfigView.qml`,
+`packaging/rpm/nisse-screen/choice-eye.toml` and its apply script, `packaging/rpm/nisse-extras/extras.d/items/`.
+
+**Interfaces - Produces:**
+- `Config::eye() -> Eye` where `Eye::{Claude, Model(Backend)}`: the `vision` route, else `/etc/nisse/eye.toml` (system
+  default), else `Claude`. `eye_pictures = false` is Never Send Pictures to Claude (read only with a model eye). The eye
+  never follows a backend's `fallback`.
+- `eye::describe(&self, png) -> Result<String, String>`, `eye::locate(&self, png, w, h, what) -> Result<Located, LocateError>`
+  over Ollama (borrow the earlier project's client and coordinate parsing).
+- MCP: with a model eye `observe` returns the description, `locate` returns point plus crop, `look` the picture; with
+  pictures off, `look` is refused, `locate` returns no crop, and no reply holds image content or a picture path.
+- Choice `eye`, title "Eye", enum `claude` ("Claude", default) | `local` ("Local Model", "Needs a capable graphics card.");
+  applying `local` writes `/etc/nisse/eye.toml` and asks nisse-extras for the item that installs Ollama and pulls the model.
+- Settings: the "Looking at Images" row is renamed "Eye", with "Never Send Pictures to Claude" shown for a model eye.
+
+- [ ] **Spike first:** on Fedora 44's `ollama` (0.12.11, ROCm build): does it run the vision model; what NVIDIA needs
+  (the `ollama-vulkan` subpackage is the candidate); record both, and take it to Bert if the model does not run.
+- [ ] **Failing tests** against a stand-in Ollama server: route and default resolution; each row of the design's table;
+  pictures off gives no image content anywhere; unreachable eye with pictures off -> error and no Claude fallback; with
+  pictures on -> `observe` says so and `look` works; the choice script; the extras item.
+- [ ] Implement, pass; first-boot choices page test shows "Eye"; panel screenshot. Add the real-model check to the hardware
+  stage in the ledger. Commit.

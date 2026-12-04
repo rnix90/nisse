@@ -1,6 +1,7 @@
 # nisse-screen: eyes and hands for an agent - design
 
-Date: 2026-12-04. Status: approved by Bert 2026-12-04. Plan: `../plans/2026-12-04-nisse-screen.md`.
+Date: 2026-12-04. Status: revised the same day (passwords, eye choice, one piece of work); waiting for Bert's approval.
+Plan: `../plans/2026-12-04-nisse-screen.md`.
 Amends `2026-10-28-nisse-os-design.md` sections 6.6 and 9 (screen capture and input no longer go through KDE portals).
 
 ## 1. Intent
@@ -14,16 +15,18 @@ Goals:
 - See and act on every screen of a running nisse system: first-boot setup, login, lock, desktop, live session.
 - One small interface for both users (the local AI and a test run), with simple message shapes that a host-side tool
   outside the machine can also speak.
-- No permission pop-up, no new network listener, no vision model shipped.
+- Saved passwords the AI types by name.
+- A choice of which model does the looking: Claude, or a local model on a graphics card.
+- No permission pop-up and no new network listener of nisse's own.
 
-Non-goals for this work:
+Non-goals:
 - A list of on-screen controls by name (accessibility tree). That stays task N-612, built later on this service.
-- Finding things in a picture by description. Claude reads pictures itself.
 - Boot menu and boot splash (no running system to host the service).
 - Multi-monitor and real graphics cards: verified at the hardware stage, not here.
+- Cloud eyes other than Claude (nisse has no other cloud backend).
 
-Anti-goals: the AI approving its own requests; typed text in any log; screen control reachable from another computer
-without the person having switched it on.
+Anti-goals: the AI approving its own requests; typed text or passwords in any log; screen control reachable from another
+computer without the person having switched it on.
 
 ## 3. Decisions (Bert, 2026-12-04)
 
@@ -33,9 +36,14 @@ without the person having switched it on.
 - Code may be borrowed from Bert's earlier screen-driving project where useful, with nothing secret; new code where that
   serves better.
 - AI sessions driven from the phone or claude.ai run on the computer and count as nisse's own AI: they may look and click.
-  The remote switch of section 7 covers remote logins (SSH).
+  The remote switch of section 8 covers remote logins (SSH).
 - In the default autonomous mode a click is not gated: the AI is told to ask before clicking Send, Buy or Delete, and
   every action is recorded. Not enforced, like the root shell today. Supervised mode asks, as for every tool.
+- Passwords are saved by the person and typed by name; the AI does not need to be told them.
+- The eye (the model that looks) is its own selection, made during setup, pointed at a cloud model or a local GPU model.
+- With a local eye it behaves like the earlier project (the local model does the routine looking, Claude may still ask
+  for the picture), plus a switch that makes it strictly local.
+- All of it is built as one piece of work, with no staged releases.
 
 ## 4. Approaches
 
@@ -56,7 +64,9 @@ without the person having switched it on.
 | Layout file changed under a running session | KDE kept the old layout: only the live layout counts |
 
 Not proven: real graphics cards (a raw read is expected to fail on tiled pictures), more than one monitor, running as a
-confined SELinux service, characters that need compose or dead keys.
+confined SELinux service, characters that need compose or dead keys, the local eye with a real model on a real card
+(NVIDIA in particular: Fedora's `ollama` package is built for AMD's ROCm), asking KDE for the layout on the login and
+setup screens.
 
 ## 6. The service
 
@@ -65,18 +75,33 @@ on demand by a Unix socket, so it works before anyone logs in and in the first-b
 
 Verbs, JSON lines, keeping the names and shapes of that earlier project where they exist: `ping`, `observe` (whole screen
 or a region, saves a PNG, returns its path and size), `read` (that picture's bytes, so a caller across a forwarded socket
-needs no file access), `act` (click, double_click, right_click, move, drag, scroll, type, key, wait_settled,
-with held modifiers), and the reply field `no_effect` when the picture did not change. A command line tool, `nisse-screen`,
-offers the same verbs. Compatibility with the earlier project's host tool is a goal, not an acceptance test.
+needs no file access), `act` (click, double_click, right_click, move, drag, scroll, type, key, wait_settled, and a saved
+password by name, with held modifiers), and the reply field `no_effect` when the picture did not change. A command line
+tool, `nisse-screen`, offers the same verbs. Compatibility with the earlier project's host tool is a goal, not an
+acceptance test.
 
 - **See:** KDE screenshot of whoever owns the screen now (the person, the login screen, the setup), using Spectacle, which
   any program in a session may already run, so no new permission is created. If that fails, the raw read.
 - **Point:** absolute positions in the pixels of the last picture, so scaling does not matter.
 - **Type:** the live keyboard layout is asked of the session's KDE and each character mapped with libxkbcommon. A character
-  the layout cannot produce is refused by name; nothing is typed partly.
+  the layout cannot produce is refused; nothing is typed partly.
 - **Devices** exist only while in use, are given time to be noticed before the first event, and vanish if the service dies.
 
-## 7. Who may use it, and when
+## 7. Saved passwords
+
+- The person saves a password under a name (`nisse-screen password set NAME`, or "Saved Passwords" in nisse's settings),
+  and removes or lists names the same way. Values are never shown again.
+- Kept root-only on the computer, separately for each person.
+- The AI asks for `password NAME`. The service types it and presses Return in one step, taking no picture in between. A
+  character the layout cannot type is refused without naming it.
+- **Typed only on the login and lock screens** unless that password was saved with **Also in Apps**. That mark can only be
+  set while saving, which needs the password itself. Saving with it says: "The AI can then read it and approve
+  administrator actions."
+- Honest limits (these correct "the AI never sees it"): with **Also in Apps** the AI can type the password into a box it
+  can read. The login screen check is solid; the lock screen check (a spike picks the strongest one) guards against
+  mistakes, not an AI set on faking a lock. Under "All Passwordless" the AI has root and can read the store.
+
+## 8. Who may use it, and when
 
 - Local callers: root and members of `wheel`, checked from the socket's peer. A caller sees and drives only its own
   session, or the login and setup screens; root any of them.
@@ -96,35 +121,47 @@ offers the same verbs. Compatibility with the earlier project's host tool is a g
   It covers nisse's own approval requests only: password boxes, a terminal Claude's questions and nisse's settings are
   not blocked.
 - **Audit:** every look and act is recorded in the system journal (kind, position, caller), and AI calls in nisse's audit
-  log as for every tool. Typed text is recorded only as a length, in both. Claude's own conversation record does keep what
-  the AI typed, and nisse cannot change that.
-- **Passwords:** no password store. The AI types only what its conversation gave it.
+  log as for every tool. Typed text is recorded only as a length, passwords only by name. Claude's own conversation record
+  does keep what the AI typed with `type`, and nisse cannot change that.
 - Honest limit: under "All Passwordless" administrator rights, these are rules, not walls (design section 9 already
   says so). Under "Limited, Ask Me", any program running as the person gains the power to click and type for them.
 
-## 8. The AI's tool
+## 9. The AI's tool and the eye
 
-An MCP server, `nisse-screen-mcp`, with `observe`, `look` and `act`; it returns pictures to Claude. Registered for the
-Claude sessions nisse starts, and for terminal sessions if Claude Code offers a machine-wide way that does not stop the
-person adding their own servers (to be verified, not assumed). If nisse's `vision` backend route points anywhere other
-than Claude, the tool sends no pictures and says why.
+An MCP server, `nisse-screen-mcp`. Registered for the Claude sessions nisse starts, and for terminal sessions if Claude
+Code offers a machine-wide way that does not stop the person adding their own servers (to be verified, not assumed).
 
-## 9. Testing
+**The eye** is the setting nisse already has for "looking at images" (the `vision` route in `backends.toml`, shown in
+settings), renamed **Eye**. First-boot setup asks: **Claude** (preselected) or **Local Model**. Setup's answer is the
+system default; each person can change it later, including to a model on another of their computers.
+
+| | Eye is Claude | Eye is a local model |
+|---|---|---|
+| `observe` | the picture | the model's description, as text |
+| `locate "the Next button"` | not offered: Claude looks | a point, and a cropped picture to check it |
+| `look` | the picture | the picture |
+
+- "Claude" means the session's own model sees the picture.
+- **Never Send Pictures to Claude** (only with a local eye, off by default): no `look`, no crops; text and positions only.
+  If the eye cannot be reached, the tool fails and does not fall back to Claude. Honest limit: this governs nisse's screen
+  tool; an AI with a shell could take a screenshot itself.
+- A local eye with the switch off that cannot be reached: `observe` says so, `look` still works.
+- The local model is Ollama from Fedora plus a vision model (the earlier project's, `qwen3-vl:8b-instruct`, to be
+  verified), downloaded after setup like the other optional software, never part of the image. Setup says it needs a
+  capable graphics card.
+
+## 10. Testing
 
 The test VM calls the command line tool over its serial console, so tests need no network. First real use: a test that
-walks the first-boot setup to the end by clicking, logs in, and locks and unlocks. This replaces the idea of fixing the
-test VM's own mouse for installed screens.
+walks the first-boot setup to the end by clicking, logs in, and locks and unlocks, including with a saved password. This
+replaces the idea of fixing the test VM's own mouse for installed screens. The test VMs have no graphics card: the eye is
+tested against a stand-in Ollama server.
 
-## 10. Order of work
-
-1. Service and command line: see, point, type, kill switch, audit; the VM test of section 9.
-2. The AI's tool, the indicator, the pause for the person, the approval rule.
-3. The Remote Screen Control choice and the SSH path.
-
-Later, existing tasks: N-612 (controls by name, on this service). N-613 (screenshot and click through portals) is
-replaced by this work.
+Later, existing task: N-612 (controls by name, on this service). N-613 (screenshot and click through portals) is replaced
+by this work.
 
 ## 11. Left to the builder
 
 Idle time before devices are removed, the pause length, the picture folder and how long pictures are kept (short, readable
-only by the caller), the exact indicator, and which of the earlier project's code is worth borrowing.
+only by the caller), the exact indicator, the order of building, and which of the earlier project's code is worth
+borrowing.
