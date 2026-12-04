@@ -1,0 +1,127 @@
+# nisse-screen: eyes and hands for an agent - design
+
+Date: 2026-12-04. Status: waiting for Bert's approval.
+Amends `2026-10-28-nisse-os-design.md` sections 6.6 and 9 (screen capture and input no longer go through KDE portals).
+
+## 1. Intent
+
+An agent can see a nisse screen and use its mouse and keyboard. Two uses: (1) builds can be tested without a person at
+the machine, and (2) the AI inside nisse can operate any application, including one with no other interface.
+
+## 2. Goals and non-goals
+
+Goals:
+- See and act on every screen of a running nisse system: first-boot setup, login, lock, desktop, live session.
+- One small interface for both users (the local AI and a test run), with simple message shapes that a host-side tool
+  outside the machine can also speak.
+- No permission pop-up, no new network listener, no vision model shipped.
+
+Non-goals for this work:
+- A list of on-screen controls by name (accessibility tree). That stays task N-612, built later on this service.
+- Finding things in a picture by description. Claude reads pictures itself.
+- Boot menu and boot splash (no running system to host the service).
+- Multi-monitor and real graphics cards: verified at the hardware stage, not here.
+
+Anti-goals: the AI approving its own requests; typed text in any log; screen control reachable from another computer
+without the person having switched it on.
+
+## 3. Decisions (Bert, 2026-12-04)
+
+- nisse's own AI may look and click whenever it is working. Control from another computer is off until switched on.
+- Input is virtual hardware (a virtual mouse and keyboard made by a root service), not KDE's remote desktop interface.
+- It may be used on the lock and login screens too.
+- Code may be borrowed from Bert's earlier screen-driving project where useful, with nothing secret; new code where that
+  serves better.
+- AI sessions driven from the phone or claude.ai run on the computer and count as nisse's own AI: they may look and click.
+  The remote switch of section 7 covers remote logins (SSH).
+- In the default autonomous mode a click is not gated: the AI is told to ask before clicking Send, Buy or Delete, and
+  every action is recorded. Not enforced, like the root shell today. Supervised mode asks, as for every tool.
+
+## 4. Approaches
+
+- A, through KDE's own screen and input interfaces: no root and cannot reach lock or login; risks a permission pop-up.
+- B, virtual hardware from a root service: works on every screen; only nisse's own rules limit it. **Chosen by Bert.**
+- Outside the machine only (the test VM's screen and mouse): gives nisse no ability. Dropped.
+
+## 5. What was proven (throwaway test, QEMU VM of the 2026-11-28 image, run as root from the serial console)
+
+| Question | Result |
+|----------|--------|
+| See: raw read of the graphics card's picture | Worked on setup, login, desktop, lock (virtual card, linear picture) |
+| See: KDE screenshot (Spectacle run as the session's user, real HOME) | Worked on setup, login, desktop, lock |
+| Click: virtual absolute pointer, position taken from a screenshot | Exact at 100% and at 150% scale |
+| Type: ask KDE for the live layout, find each key with libxkbcommon | "yzZY@23-_/?" arrived exactly on a German layout |
+| First key after creating a virtual device | Lost once: the compositor had not noticed the device yet |
+| Process killed while holding Shift | The key released; nothing stayed stuck |
+| Layout file changed under a running session | KDE kept the old layout: only the live layout counts |
+
+Not proven: real graphics cards (a raw read is expected to fail on tiled pictures), more than one monitor, running as a
+confined SELinux service, characters that need compose or dead keys.
+
+## 6. The service
+
+`nisse-screen`, a Rust service in `services/crates`, its own RPM, part of the image. It is a root system service, started
+on demand by a Unix socket, so it works before anyone logs in and in the first-boot setup's account.
+
+Verbs, JSON lines, keeping the names and shapes of that earlier project where they exist: `ping`, `observe` (whole screen
+or a region, saves a PNG, returns its path and size), `read` (that picture's bytes, so a caller across a forwarded socket
+needs no file access), `act` (click, double_click, right_click, move, drag, scroll, type, key, wait_settled,
+with held modifiers), and the reply field `no_effect` when the picture did not change. A command line tool, `nisse-screen`,
+offers the same verbs. Compatibility with the earlier project's host tool is a goal, not an acceptance test.
+
+- **See:** KDE screenshot of whoever owns the screen now (the person, the login screen, the setup), using Spectacle, which
+  any program in a session may already run, so no new permission is created. If that fails, the raw read.
+- **Point:** absolute positions in the pixels of the last picture, so scaling does not matter.
+- **Type:** the live keyboard layout is asked of the session's KDE and each character mapped with libxkbcommon. A character
+  the layout cannot produce is refused by name; nothing is typed partly.
+- **Devices** exist only while in use, are given time to be noticed before the first event, and vanish if the service dies.
+
+## 7. Who may use it, and when
+
+- Local callers: root and members of `wheel`, checked from the socket's peer. A caller sees and drives only its own
+  session, or the login and setup screens; root any of them.
+- A caller inside a remote login (SSH) is refused unless **Remote Screen Control** is on: a new install choice, off by
+  default, also settable later with `nisse-choices`. Remote use goes over SSH only (itself off by default); the socket can
+  be forwarded, so no network listener is added. Its status check never asks for a password (N-306f).
+  Limit: a program a remote login left running outside its login session counts as local.
+- **Kill switch (N-215):** engaged, the service refuses every act and look and removes its devices. The service is
+  machine-wide, so it keeps its own stop flag: any person's kill switch sets it. With no nisse daemon running (setup,
+  tests) nothing is blocked.
+- **The person comes first:** input on a real mouse or keyboard pauses the AI's input for a few seconds; the act is
+  refused with `person_active`.
+- **Indicator:** while the AI is using the screen, nisse shows that it is.
+- **No self-approval:** while one of nisse's approval requests is waiting, the service refuses to click or type. This
+  limits Bert's "may be used everywhere" and is the builder's proposal: without it the AI could press Approve on itself.
+- **Audit:** every look and act is recorded in the system journal (kind, position, caller), and AI calls in nisse's audit
+  log as for every tool. Typed text is recorded only as a length, in both. Claude's own conversation record does keep what
+  the AI typed, and nisse cannot change that.
+- **Passwords:** no password store. The AI types only what its conversation gave it.
+- Honest limit: under "All Passwordless" administrator rights, these are rules, not walls (design section 9 already
+  says so). Under "Limited, Ask Me", any program running as the person gains the power to click and type for them.
+
+## 8. The AI's tool
+
+An MCP server, `nisse-screen-mcp`, with `observe`, `look` and `act`; it returns pictures to Claude. Registered for the
+Claude sessions nisse starts, and for terminal sessions if Claude Code offers a machine-wide way that does not stop the
+person adding their own servers (to be verified, not assumed). If nisse's `vision` backend route points anywhere other
+than Claude, the tool sends no pictures and says why.
+
+## 9. Testing
+
+The test VM calls the command line tool over its serial console, so tests need no network. First real use: a test that
+walks the first-boot setup to the end by clicking, logs in, and locks and unlocks. This replaces the idea of fixing the
+test VM's own mouse for installed screens.
+
+## 10. Order of work
+
+1. Service and command line: see, point, type, kill switch, audit; the VM test of section 9.
+2. The AI's tool, the indicator, the pause for the person, the approval rule.
+3. The Remote Screen Control choice and the SSH path.
+
+Later, existing tasks: N-612 (controls by name, on this service). N-613 (screenshot and click through portals) is
+replaced by this work.
+
+## 11. Left to the builder
+
+Idle time before devices are removed, the pause length, the picture folder and how long pictures are kept (short, readable
+only by the caller), the exact indicator, and which of the earlier project's code is worth borrowing.
