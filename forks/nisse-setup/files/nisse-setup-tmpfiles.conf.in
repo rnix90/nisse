@@ -40,5 +40,21 @@ f /run/nisse-setup/.config/plasma-org.kde.plasma.desktop-appletsrc - - - - [Cont
 # Install the customized global shortcuts config
 C+ /run/nisse-setup/.config/kglobalaccelrc - - - - ${CMAKE_INSTALL_FULL_DATADIR}/nisse-setup/kglobalaccelrc
 
+# nisse: this account runs nothing meant for a person (N-306g). Its own home
+# hides the autostart entries and masks the user services; every other account,
+# and the live session, is untouched. tests/repo/test_setup_account_quiet.sh
+# refuses a nisse package that ships one without a line here.
+f /run/nisse-setup/.config/autostart/nisse-claude-setup-autostart.desktop - - - - [Desktop Entry]\nType=Application\nHidden=true
+f /run/nisse-setup/.config/autostart/nisse-live-desktop.desktop - - - - [Desktop Entry]\nType=Application\nHidden=true
+f /run/nisse-setup/.config/autostart/nisse-panel-autostart.desktop - - - - [Desktop Entry]\nType=Application\nHidden=true
+f /run/nisse-setup/.config/autostart/nisse-sunshine-config.desktop - - - - [Desktop Entry]\nType=Application\nHidden=true
+f /run/nisse-setup/.config/autostart/nisse-taskbar-pins.desktop - - - - [Desktop Entry]\nType=Application\nHidden=true
+f /run/nisse-setup/.config/autostart/nisse-update-notice.desktop - - - - [Desktop Entry]\nType=Application\nHidden=true
+f /run/nisse-setup/.config/autostart/nisse-welcome-tour-autostart.desktop - - - - [Desktop Entry]\nType=Application\nHidden=true
+f /run/nisse-setup/.config/autostart/org.kde.kdeconnect.daemon.desktop - - - - [Desktop Entry]\nType=Application\nHidden=true
+f /run/nisse-setup/.config/autostart/org.kde.discover.notifier.desktop - - - - [Desktop Entry]\nType=Application\nHidden=true
+L /run/nisse-setup/.config/systemd/user/nisse-daemon.service - - - - /dev/null
+L /run/nisse-setup/.config/systemd/user/nisse-fetch-claude.service - - - - /dev/null
+
 # Recursively set the ownership of the home directory
 Z /run/nisse-setup 0750 nisse-setup nisse-setup - -

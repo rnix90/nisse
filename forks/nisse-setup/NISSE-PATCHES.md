@@ -104,3 +104,9 @@ New files are nisse's own (GPL-2.0-or-later, `SPDX-FileCopyrightText: 2026 nisse
 | `modules/choicesutil/extraslisting.cpp` | N-514a: reads the `group` of each option (extras when absent) | one component for both menus |
 | `modules/choicesutil/extraslisting.h` | N-514a: documents `group` | one component for both menus |
 | `CMakeLists.txt` | the minimum versions are the release repository's Qt 6.10 and Frameworks 6.25 (upstream: 6.11 and 6.30) | the image is Fedora 44 release only; it builds and links on those (2026-11-19). Re-check the first-boot run at the ISO gate |
+
+## The setup account runs nothing meant for a person (N-306g)
+
+`files/nisse-setup-tmpfiles.conf.in` hides, in the setup account's home only, the autostart entries of nisse, KDE Connect and
+Discover's update notifier, and masks nisse's user services. Upstream has no such lines. A new nisse autostart entry or user
+service needs a line there: `tests/repo/test_setup_account_quiet.sh` says so.

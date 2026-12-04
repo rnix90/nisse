@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""N-306f: a REAL first boot of an installed nisse disk, judged. Does the setup get every choice, and does it ask for a password?
+"""N-306f, N-306g: a REAL first boot of an installed nisse disk, judged. Does the setup get every choice, ask for no password and
+run alone?
 
     python tools/vm/install_disk.py ISO --out DIR --wizard          (once: install, and leave the first boot unused)
     python tools/vm/firstboot_check.py --install-dir DIR --work W   (as often as wanted: the disk is only read, through an overlay)
@@ -8,7 +9,8 @@
 
 The setup wizard starts by itself before any login. This logs in on the serial console beside it, waits for the line the choices
 page writes ("loaded N choices") and refuses: fewer choices than the image has first-boot manifests, a listing that failed or
-timed out, a password box (polkit's helper running) and a failed authorization by the setup's user. A screenshot is saved as
+timed out, a password box (polkit's helper running), a failed authorization by the setup's user, and anything meant for a person
+that was started for it (a nisse service or program, KDE Connect, Discover's update notifier). A screenshot is saved as
 firstboot.png in the work folder. W must be on a local disk. Exit 0 when the first boot passes, 1 when not.
 """
 import argparse
@@ -31,10 +33,36 @@ PASSWORD_HELPER = "polkit-agent-helper"
 JOURNAL = ("journalctl -b --no-pager -o short-monotonic | grep -E "
            "'No install choices|loaded [0-9]+ choices|FAILED to authenticate' | cut -c1-400")
 PROCESSES = "ps -eo user:14,pid,etimes,args | grep '[p]olkit-agent-helper' | cut -c1-200"
+STARTED = ("journalctl -b --no-pager -o short-monotonic _UID=$(id -u nisse-setup) | grep -E 'Start(ed|ing) ' | cut -c1-300")
+RUNNING = "ps -u nisse-setup -o user:14,pid,args --no-headers | cut -c1-200"
+UNIT = re.compile(r"Start(?:ed|ing) (\S+?\.(?:service|scope))")
+NOT_FOR_THE_SETUP = ("nisse", "kdeconnect", "discover")      # in a unit's name
+OF_THE_SETUP = ("app-nisse\\x2dsetup@", "org.nisse.setup")      # the wizard's own units
+PROGRAMS_OF_THE_SETUP = ("nisse-setup", "nisse-choices", "nisse-extras")
+PROGRAMS_OF_KDE = ("kdeconnectd", "DiscoverNotifier")
 COUNT = "grep -l '^stage = \"firstboot\"' /usr/share/nisse/choices.d/*.toml | wc -l"
 
 
-def judge(journal, processes, expected):
+def strays(started, running):
+    """What was started for the setup's account that is meant for a person. `started` is that account's journal lines about units
+    starting (a service that ran and exited shows only there); `running` its processes (a program started over D-Bus may have no
+    unit of its own)."""
+    units = set()
+    for unit in UNIT.findall(started):
+        if any(word in unit for word in NOT_FOR_THE_SETUP) and not any(own in unit for own in OF_THE_SETUP):
+            units.add(unit)
+    programs = set()
+    for line in running.splitlines():
+        for word in line.split()[2:]:
+            name = word.rsplit("/", 1)[-1]
+            wanted = name.startswith("nisse-") and not name.startswith(PROGRAMS_OF_THE_SETUP)
+            if wanted and word.startswith("/") or name in PROGRAMS_OF_KDE:
+                programs.add(name)
+    return ([f"the setup account started {unit}" for unit in sorted(units)]
+            + [f"{name} is running in the setup account" for name in sorted(programs)])
+
+
+def judge(journal, processes, expected, started="", running=""):
     """The problems with a first boot (empty when it passed). `journal` and `processes` are the guest's own output."""
     problems = []
     if expected < 1:
@@ -51,7 +79,7 @@ def judge(journal, processes, expected):
     for line in journal.splitlines():
         if "FAILED to authenticate" in line and f"unix-user:{SETUP_USER})" in line:
             problems.append("the setup asked for an authorization nobody gave: " + line.split("action ", 1)[-1].split(" ")[0])
-    return problems
+    return problems + strays(started, running)
 
 
 def read_count(output):
@@ -109,11 +137,17 @@ def check(vm, work, wait=240, settle=20, say=print):
     time.sleep(settle)
     journal = vm.run(f"S {JOURNAL}", 90)[0]
     processes += vm.run(PROCESSES, 60)[0]
+    started = vm.run(f"S {STARTED}", 90)[0]
+    running = vm.run(f"S {RUNNING}", 60)[0]
     say(f"screenshot: {vm.shot('firstboot.png')}")
     # the console echoes the commands back: only the guest's own lines count
     journal = "\n".join(line for line in journal.splitlines() if line.startswith("["))
     processes = "\n".join(line for line in processes.splitlines() if line.startswith("root "))
-    return expected, judge(journal, processes, expected)
+    started = "\n".join(line for line in started.splitlines() if line.startswith("["))
+    running = "\n".join(line for line in running.splitlines() if line.startswith(SETUP_USER + " "))
+    if not started or not running:
+        return expected, ["could not read what the setup account started: the check is looking in the wrong place"]
+    return expected, judge(journal, processes, expected, started, running)
 
 
 def main(argv=None):
@@ -146,7 +180,7 @@ def main(argv=None):
         print("FAIL: " + p)
     if problems:
         return 1
-    print(f"PASS: the first-boot setup loaded all {expected} choices and asked for no password")
+    print(f"PASS: the first-boot setup loaded all {expected} choices, asked for no password and ran nothing meant for a person")
     return 0
 
 

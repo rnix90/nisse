@@ -54,3 +54,45 @@ def test_a_failed_password_of_somebody_else_is_not_blamed_on_the_setup():
 def test_the_count_is_read_out_of_a_serial_console_that_echoes_the_command_back():
     echoed = "grep -l x /usr/share/nisse/choices.d/*.toml | wc -l\r\n10\r\n[tester@nisse ~]$ echo __D1__$?__\n"
     assert firstboot_check.read_count(echoed) == 10
+
+
+# N-306g: nothing meant for a person runs beside the setup. Unit and process lines as a real first boot wrote them.
+WIZARD_OWN = (
+    "[   29.390475] nisse systemd[2282]: Started app-nisse\\x2dsetup@autostart.service - nisse Setup.\n"
+    "[   31.401676] nisse systemd[2282]: Started dbus-:1.1-org.freedesktop.Notifications@0.service.\n"
+    "[   25.145676] nisse systemd[2282]: Starting plasma-plasmashell.service - KDE Plasma Workspace...\n"
+)
+WIZARD_PROCESSES = (
+    "nisse-setup      3048 /usr/libexec/nisse-setup\n"
+    "nisse-setup      2282 /usr/lib/systemd/systemd --user\n"
+    "nisse-setup      3200 /usr/bin/nisse-choices list --json --stage firstboot --no-current\n"
+)
+
+
+def test_the_wizard_itself_and_the_desktop_around_it_are_not_strays():
+    assert firstboot_check.judge(GOOD, "", expected=10, started=WIZARD_OWN, running=WIZARD_PROCESSES) == []
+
+
+def test_a_nisse_service_that_ran_and_exited_is_still_found_in_the_journal():
+    ran = "[   29.119833] nisse systemd[2282]: Starting app-nisse\\x2dsunshine\\x2dconfig@autostart.service - Apply Sunshine Settings...\n"
+    problems = firstboot_check.judge(GOOD, "", expected=10, started=WIZARD_OWN + ran)
+    assert len(problems) == 1 and "sunshine" in problems[0]
+
+
+def test_the_download_kde_connect_and_the_update_notifier_are_refused():
+    started = (
+        "[   18.987985] nisse systemd[2282]: Starting nisse-fetch-claude.service - Fetch Claude Code from Anthropic...\n"
+        "[   29.391547] nisse systemd[2282]: Started app-org.kde.kdeconnect.daemon@autostart.service - KDE Connect.\n"
+        "[   29.544323] nisse systemd[2282]: Started app-org.kde.discover.notifier@autostart.service - Discover.\n"
+    )
+    assert len(firstboot_check.judge(GOOD, "", expected=10, started=started)) == 3
+
+
+def test_a_program_started_over_the_bus_without_a_unit_of_its_own_is_found_running():
+    running = WIZARD_PROCESSES + (
+        "nisse-setup      3071 /usr/bin/kdeconnectd\n"
+        "nisse-setup      3124 /usr/bin/nisse-panel --background\n"
+        "nisse-setup      3130 /usr/bin/bash /usr/bin/nisse-fetch-claude\n"
+        "nisse-setup      3137 /usr/libexec/DiscoverNotifier --check-delay 20\n"
+    )
+    assert len(firstboot_check.judge(GOOD, "", expected=10, running=running)) == 4
