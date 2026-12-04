@@ -92,6 +92,7 @@ description = "..."
 [apply]
 command = ["/usr/sbin/nisse-sudo-mode", "{value}"]   # absolute program; the element "{value}" is replaced by the answer
 status = ["/usr/sbin/nisse-sudo-mode", "status"]     # optional: prints the current value; equal to the answer means nothing to do
+                                                     # it runs as whoever lists the choices: it must never ask for a password
 timeout_secs = 3600                                  # optional, 10 to 7200: how long the apply command may run (default 120); for installs
 ```
 
@@ -135,7 +136,7 @@ order below the pins choice's 90 and finish installing when it is answered). Wha
 
 | Command | What it does |
 |---|---|
-| `list [--stage S] [--json]` | the choices in order with title, description, options, default, the answer, the effective value, the state of the last apply and the current value (status command); the JSON is what front-ends read |
+| `list [--stage S] [--json] [--no-current]` | the choices in order with title, description, options, default, the answer, the effective value, the state of the last apply and the current value (status command; `--no-current` runs none and leaves it empty, which is how the setup wizard lists); the JSON is what front-ends read |
 | `set ID VALUE` / `unset ID` | validates against the manifest and writes the answers file atomically |
 | `apply [--stage S] [--id ID] [--force]` | for each choice in order: skip if the status command or the state says the effective value is already in place, else run the command (no shell, a minimal environment, 120 s limit), record the result; exit 1 if any failed (the others still run) |
 | `export [FILE]` / `import FILE` | portable answers; import is all-or-nothing (every id and value validated first), merging into the existing answers |

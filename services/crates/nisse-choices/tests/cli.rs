@@ -111,6 +111,30 @@ fn list_prints_a_table_and_json_for_front_ends() {
     assert_eq!(json[0]["id"], "flag");
 }
 
+/// N-306f: a status command can be slow or ask for a password, and the setup wizard never reads what it prints.
+#[test]
+fn list_no_current_runs_no_status_command_at_all() {
+    let e = Env::new("nocurrent");
+    let seen = e.dir.join("status-ran");
+    let manifest = e.dir.join("choices.d").join("10-mode.toml");
+    let text = fs::read_to_string(&manifest).unwrap();
+    let status = format!("status = [\"/usr/bin/touch\", \"{}\"]\n", seen.display());
+    fs::write(&manifest, text + &status).unwrap();
+
+    let o = e.run(&["list", "--json", "--no-current"]);
+    assert_eq!(code(&o), 0, "{}", err(&o));
+    assert!(!seen.exists(), "the status command ran");
+    let json: serde_json::Value = serde_json::from_str(&out(&o)).unwrap();
+    assert_eq!(json.as_array().unwrap().len(), 2);
+    assert_eq!(json[0]["id"], "mode");
+    assert!(json[0]["current"].is_null(), "{}", out(&o));
+    assert_eq!(json[0]["effective"], "full", "the rest of the listing is as before");
+
+    let o = e.run(&["list", "--json"]);
+    assert_eq!(code(&o), 0, "{}", err(&o));
+    assert!(seen.exists(), "without the flag the status command still runs");
+}
+
 #[test]
 fn set_records_a_valid_answer_and_refuses_a_bad_one() {
     let e = Env::new("set");

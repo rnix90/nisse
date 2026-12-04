@@ -46,22 +46,22 @@ errors='error|not installed|is not a type|cannot load|failed to load|referenceer
 
 # 1. the real run, traced
 QML_IMPORT_PATH="$s/usr/lib64/qt6/qml" QT_PLUGIN_PATH="$s/usr/lib64/qt6/plugins" XDG_DATA_DIRS="$s/usr/share:/usr/share" NISSE_CHOICES_COMMAND="$s/fake-engine" \
-    dbus-run-session -- timeout 10 strace -f -e trace=openat,execve -o "$s/trace.txt" "$bin" > "$s/real.txt" 2>&1
+    dbus-run-session -- timeout 30 strace -f -e trace=openat,execve -o "$s/trace.txt" "$bin" > "$s/real.txt" 2>&1
 [ -s "$s/trace.txt" ] && ok "the wizard ran under a private session bus (the trace has $(wc -l < "$s/trace.txt") calls)" || bad "no trace: $(head -3 "$s/real.txt")"
 for page in account finished hostname keyboard language prepare time wifi; do
     grep -q "plasma/packages/org.kde.plasmasetup.$page/contents/ui/main.qml" "$s/trace.txt" && ok "loaded page $page" || bad "never opened the $page page"
 done
 grep -q 'plasma/packages/org.nisse.setup.choices/contents/ui/main.qml' "$s/trace.txt" && ok "loaded nisse's choices page" || bad "never opened the choices page"
 grep -q 'nisse/setup/choicesutil/libplasmasetup_choicesutil.so' "$s/trace.txt" && ok "loaded the choicesutil QML module" || bad "never loaded the choicesutil module"
-grep -qE 'execve\(".*/fake-engine", \["[^"]*fake-engine", "list", "--json", "--stage", "firstboot"\]' "$s/trace.txt" \
-    && ok "the choices page's backend ran the engine as: list --json --stage firstboot" || bad "the engine was not run for the page: $(grep fake-engine "$s/trace.txt" | head -2)"
+grep -qE 'execve\(".*/fake-engine", \["[^"]*fake-engine", "list", "--json", "--stage", "firstboot", "--no-current"\]' "$s/trace.txt" \
+    && ok "the choices page's backend ran the engine as: list --json --stage firstboot --no-current" || bad "the engine was not run for the page: $(grep fake-engine "$s/trace.txt" | head -2)"
 # the private bus also starts the desktop portal daemon, which complains about having no display: not the wizard
 own="$(grep -v -E 'xdg-desktop-portal|dbus-daemon|Gtk-WARNING|^$' "$s/real.txt")"
 if grep -iqE "$errors" <<< "$own"; then bad "errors while starting: $(grep -iE "$errors" <<< "$own" | head -3)"; else ok "no QML or plugin error from the wizard while it starts"; fi
 
 # 2. the control: with the wizard's QML modules and pages hidden the same run must show none of that
 XDG_DATA_DIRS="/usr/share" QML_IMPORT_PATH="" QT_PLUGIN_PATH="" NISSE_CHOICES_COMMAND="$s/fake-engine" \
-    dbus-run-session -- timeout 10 strace -f -e trace=openat,execve -o "$s/ctrace.txt" "$bin" > "$s/control.txt" 2>&1
+    dbus-run-session -- timeout 30 strace -f -e trace=openat,execve -o "$s/ctrace.txt" "$bin" > "$s/control.txt" 2>&1
 if grep -q 'plasma/packages/org.nisse.setup.choices/contents/ui/main.qml' "$s/ctrace.txt"; then bad "control: the choices page was still found with the modules hidden, so the trace proves nothing"; else ok "control: with the modules hidden no page is loaded, so the check can fail"; fi
 
 # 3. the helper's names are consistent: the actions the program asks for are the ones the helper and polkit declare

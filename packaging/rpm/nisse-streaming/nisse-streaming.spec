@@ -3,7 +3,7 @@
 
 Name:           nisse-streaming
 Version:        0.1
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        The Sunshine and trustworthy network install choices
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -63,6 +63,9 @@ install -Dpm 0644 %{SOURCE8} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-suns
 %{_sysconfdir}/xdg/autostart/nisse-sunshine-config.desktop
 
 %changelog
+* Fri Dec 04 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
+- The trustworthy network status no longer asks anyone but root for an administrator's password (N-306f)
+
 * Sat Nov 28 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-2
 - The home zone always carries the kdeconnect firewall service, whatever the trustworthy network answer, so KDE Connect works on connections marked as home and nowhere else; status says pending until it does
 

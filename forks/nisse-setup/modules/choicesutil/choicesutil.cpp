@@ -120,7 +120,8 @@ void ChoicesUtil::reload()
     QVariantList choices;
     QString error;
     QProcess process;
-    process.start(binary, {u"list"_s, u"--json"_s, u"--stage"_s, u"firstboot"_s});
+    // --no-current: the page never shows what is in place now, and finding out can take longer than the page waits (N-306f)
+    process.start(binary, {u"list"_s, u"--json"_s, u"--stage"_s, u"firstboot"_s, u"--no-current"_s});
     if (!process.waitForStarted(5000)) {
         error = u"could not run "_s + binary;
     } else if (!process.waitForFinished(15000)) {

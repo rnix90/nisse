@@ -140,6 +140,52 @@ def test_the_checks_assert_the_n302_subvolumes_and_compression_on_the_installed_
     assert re.search(comp.expect, "rw,relatime,compress=zstd:1,ssd,discard=async,space_cache=v2,subvolid=256,subvol=/root")
 
 
+class FakeInstallVm:
+    """A live session whose install ends at once: it records the answer file and then looks powered off."""
+
+    def __init__(self, *args, **kwargs):
+        self.files = {}
+        self.proc = self
+        FakeInstallVm.last = self
+
+    def poll(self):
+        return 0
+
+    def login(self):
+        pass
+
+    def put(self, path, data):
+        self.files[path] = data.decode()
+
+    def run(self, cmd, timeout=60):
+        return "", 0
+
+    def close(self):
+        pass
+
+
+def fake_install_world(monkeypatch):
+    monkeypatch.setattr(install_disk.livevm, "Vm", FakeInstallVm)
+    monkeypatch.setattr(install_disk, "make_disk", lambda path, size: Path(path))
+    monkeypatch.setattr(install_disk.time, "sleep", lambda s: None)
+
+
+def test_an_install_can_leave_the_first_boot_setup_to_run(monkeypatch, tmp_path):
+    # N-306f: the setup itself has to be tested, on a disk that has not been through it
+    fake_install_world(monkeypatch)
+    install_disk.install("x.iso", tmp_path, "tester", "pw12345678901234", say=lambda *a: None, wizard=True)
+    assert "touch /etc/nisse-setup-done" not in FakeInstallVm.last.files["/tmp/ks.cfg"]
+    install_disk.install("x.iso", tmp_path, "tester", "pw12345678901234", say=lambda *a: None)
+    assert "touch /etc/nisse-setup-done" in FakeInstallVm.last.files["/tmp/ks.cfg"]
+
+
+def test_with_the_wizard_left_to_run_the_disk_is_not_booted_afterwards_so_its_first_boot_stays_unused(monkeypatch, tmp_path):
+    fake_install_world(monkeypatch)
+    monkeypatch.setattr(install_disk, "boot_and_check", lambda *a, **k: pytest.fail("the disk was booted"))
+    assert install_disk.main(["x.iso", "--out", str(tmp_path), "--wizard"]) == 0
+    assert "touch /etc/nisse-setup-done" not in FakeInstallVm.last.files["/tmp/ks.cfg"]
+
+
 def test_an_unattended_install_marks_the_first_boot_wizard_done_so_nobody_has_to_click_through_it():
     # N-306d: nisse-setup runs before the login screen on a fresh install; the harness has no one to answer it
     lines = install_disk.kickstart("tester", "pw12345678901234").splitlines()

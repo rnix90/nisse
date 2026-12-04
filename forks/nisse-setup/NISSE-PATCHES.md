@@ -59,7 +59,7 @@ New files are nisse's own (GPL-2.0-or-later, `SPDX-FileCopyrightText: 2026 nisse
 | `modules/choicesutil/CMakeLists.txt` | new: the QML utility module `org.nisse.setup.choicesutil` | the page's backend |
 | `modules/choicesutil/choiceslisting.h` | new: reads `nisse-choices list --json` | the page's data |
 | `modules/choicesutil/choiceslisting.cpp` | new: the parser, which gives no choices and a reason for any bad input | the page's data |
-| `modules/choicesutil/choicesutil.h` | new: the singleton the page binds to (choices, count, error, setChoice, reload) | the page's backend |
+| `modules/choicesutil/choicesutil.h` | new: the singleton the page binds to (choices, count, error, setChoice, reload); it lists with `--no-current` (N-306f) | the page's backend |
 | `modules/choicesutil/choicesutil.cpp` | new: runs the engine to list, and the KAuth action to answer | the page's backend |
 | `modules/choices/CMakeLists.txt` | new: the page's QML module | follows the page |
 | `modules/choices/metadata.json` | new: a KDE/PlasmaSetup page `org.nisse.setup.choices`, weight 150 (after Wi-Fi, before Finished) | where the page sits in the wizard |

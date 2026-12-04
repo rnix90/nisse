@@ -106,8 +106,12 @@ PlasmaSetupComponents.SetupModule {
         id: scroll
         anchors.fill: parent
         clip: true
+        // said outright: a plain Item has no implicit size, and without these the page cannot be scrolled at all (N-306f)
+        contentWidth: availableWidth
+        contentHeight: column.implicitHeight + Kirigami.Units.gridUnit * 2
 
         Item {
+            id: body
             width: Math.min(scroll.availableWidth, Kirigami.Units.gridUnit * 38)
             height: Math.max(scroll.availableHeight, column.implicitHeight + Kirigami.Units.gridUnit * 2)
             anchors.horizontalCenter: parent.horizontalCenter

@@ -367,8 +367,18 @@ impl Engine {
         Some(ran.stdout.lines().next().unwrap_or("").trim().to_string())
     }
 
-    /// The choices for a front-end, in order.
+    /// The choices for a front-end, in order, each with what its status command says now.
     pub fn list(&self, stage: Option<Stage>) -> Vec<Listing> {
+        self.listing(stage, true)
+    }
+
+    /// The same without running any status command (`current` is empty): for a front-end that never shows it. A status command
+    /// can be slow, and the setup wizard waits only seconds for its list (N-306f).
+    pub fn list_without_current(&self, stage: Option<Stage>) -> Vec<Listing> {
+        self.listing(stage, false)
+    }
+
+    fn listing(&self, stage: Option<Stage>, with_current: bool) -> Vec<Listing> {
         self.manifests
             .iter()
             .filter(|m| stage.is_none_or(|s| m.stage == s))
@@ -383,7 +393,7 @@ impl Engine {
                 default: m.default.clone(),
                 answer: self.answers.get(&m.id).cloned(),
                 effective: self.effective(m),
-                current: self.current(m),
+                current: with_current.then(|| self.current(m)).flatten(),
                 state: self.state.get(&m.id).cloned(),
             })
             .collect()

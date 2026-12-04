@@ -5,7 +5,9 @@
 #                                the interface is moved at once, so it needs no reconnect); a connection the user put in another zone stays
 #   nisse-network-trust false    the connections that are home go back to the default zone
 #   nisse-network-trust status   true when there is at least one such connection and every one is home, else false; "pending" while the
-#                                home zone does not yet have the kdeconnect service (see below), which makes nisse-choices apply the step
+#                                home zone does not yet have the kdeconnect service (see below), which makes nisse-choices apply the step.
+#                                Only root is told "pending": reading the firewall's permanent configuration asks anyone else for an
+#                                administrator's password (N-306f), so for them it answers from the connections' zones alone.
 # Whatever the answer, the home zone always carries the kdeconnect firewall service (KDE Connect starts at every login and nisse's default zone,
 # public, does not open its ports): marking a network as home, now or later, is what opens KDE Connect there, and only there.
 # Loopback, VPN and bridge connections are never touched. With no connection (an offline install) "true" does nothing and does not fail.
@@ -50,7 +52,7 @@ case "${1-}" in
         done
         ;;
     status)
-        home_has_kdeconnect || { echo pending; exit 0; }
+        if [ "$(id -u)" = 0 ]; then home_has_kdeconnect || { echo pending; exit 0; }; fi
         found=0
         all=1
         for pair in $(active); do

@@ -5,7 +5,7 @@
 
 Name:           nisse-choices
 Version:        0.1
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        nisse install choices: manifests, answers and one engine that applies them
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -57,6 +57,9 @@ install -dm 0755 %{buildroot}%{_sharedstatedir}/nisse/choices
 %dir %{_sharedstatedir}/nisse/choices
 
 %changelog
+* Fri Dec 04 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-5
+- `list --no-current` lists without running any status command, for a front-end that never shows the current value (N-306f)
+
 * Fri Nov 27 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
 - A manifest may opt out of the boot-time apply with `[apply] boot = false`, and the boot service runs `nisse-choices apply --boot` (N-507e)
 

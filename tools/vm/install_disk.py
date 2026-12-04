@@ -18,7 +18,10 @@ Mechanism (verified in the N-303 spike, 2026-11-16):
     `dbus-run-session`. liveuser has an empty password; `sudo -S` with an empty line gets root over the serial console.
   * The login the harness uses after the install has a random password made for each run (never stored in the repo).
 
-    python tools/vm/install_disk.py ISO [--out DIR] [--size 40G] [--keep]
+    python tools/vm/install_disk.py ISO [--out DIR] [--size 40G] [--wizard]
+
+With --wizard the first-boot setup is left to run and the disk is NOT booted after the install: a first boot happens once,
+so the test that wants it boots a disposable overlay of the disk (vmserver.py).
 """
 import argparse
 import re
@@ -153,7 +156,7 @@ def asciify(text):
     return text.encode("ascii", "replace").decode("ascii")
 
 
-def install(iso, out, user, password, size="40G", timeout=3600, say=print, on_failure=None, profile=None):
+def install(iso, out, user, password, size="40G", timeout=3600, say=print, on_failure=None, profile=None, wizard=False):
     """Phase 1: boot the live ISO with an empty disk and run the installer. Returns (disk path, installer output tail)."""
     out = Path(out)
     disk = make_disk(out / "target.qcow2", size)
@@ -163,7 +166,7 @@ def install(iso, out, user, password, size="40G", timeout=3600, say=print, on_fa
         t0 = time.time()
         vm.login()
         say(f"live session up after {int(time.time() - t0)} s")
-        vm.put("/tmp/ks.cfg", kickstart(user, password).encode())
+        vm.put("/tmp/ks.cfg", kickstart(user, password, wizard=wizard).encode())
         vm.run(SUDO + " bash -c '" + anaconda_command(profile) + "'; sleep 3", 60)
         say("installer started")
         last = ""
@@ -229,11 +232,15 @@ def main(argv=None):
     ap.add_argument("--user", default="tester")
     ap.add_argument("--timeout", type=int, default=3600)
     ap.add_argument("--profile", default=None, help="force an Anaconda profile id (a stand-in until N-304 ships nisse's own)")
+    ap.add_argument("--wizard", action="store_true", help="leave the first-boot setup to run; the disk is not booted")
     args = ap.parse_args(argv)
     password = new_password()
     Path(args.out).mkdir(parents=True, exist_ok=True)
     (Path(args.out) / "harness-login.txt").write_text(f"{args.user} {password}" + chr(10))   # out/ is git-ignored; a throwaway login for poking at the disk
-    disk, _ = install(args.iso, args.out, args.user, password, args.size, args.timeout, profile=args.profile)
+    disk, _ = install(args.iso, args.out, args.user, password, args.size, args.timeout, profile=args.profile, wizard=args.wizard)
+    if args.wizard:
+        print(f"installed; the first boot of {disk} has not happened yet")
+        return 0
     results = boot_and_check(args.out, args.user, password)
     failed = [n for n, ok, _ in results if not ok]
     if failed:

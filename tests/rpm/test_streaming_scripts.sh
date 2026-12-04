@@ -45,6 +45,11 @@ case "$*" in
     *) echo "firewall-cmd $*" >> "$STUB_LOG" ;;
 esac
 EOF
+# who is asking: root (as nisse-choices applying the step) unless a test says otherwise with STUB_UID
+cat > "$bin/id" <<'EOF'
+#!/bin/sh
+case "$*" in -u) echo "${STUB_UID:-0}" ;; *) exec /usr/bin/id "$@" ;; esac
+EOF
 cat > "$bin/systemctl" <<'EOF'
 #!/bin/sh
 echo "systemctl $*" >> "$STUB_LOG"
@@ -65,6 +70,20 @@ grep -q 'firewall-cmd --permanent --zone=public' "$log" && bad "the public zone 
 rm -f "$fx/kdeconnect"; : > "$fx/fw-down"
 run sh "$trust" false; grep -q 'add-service=kdeconnect' "$log" && bad "tried the running firewall while it is down" || ok "with the firewall not running it does not fail (the next boot's apply does it)"
 rm -f "$fx/fw-down" "$fx/kdeconnect"
+
+# ---- N-306f: reading the firewall's permanent configuration asks for an administrator's password. Someone who is not root (a listing
+#      run by the setup wizard or by a user) is never asked: status answers from NetworkManager alone.
+printf '%s' home > "$fx/zone-u-eth"
+cp "$bin/firewall-cmd" "$tmp/firewall-cmd.real"
+# this stand-in records every call, the permanent query too, and says the home zone lacks kdeconnect
+printf '#!/bin/sh\necho "firewall-cmd $*" >> "$STUB_LOG"\nexit 1\n' > "$bin/firewall-cmd"
+: > "$log"; got="$(STUB_UID=978 PATH="$bin:$PATH" sh "$trust" status)"
+[ "$got" = "true" ] && ok "not root: status answers from the connections' zones" || bad "not root status: $got"
+[ ! -s "$log" ] && ok "not root: firewall-cmd is not run at all, so nobody is asked for a password" || bad "not root ran: $(cat "$log")"
+: > "$log"; got="$(PATH="$bin:$PATH" sh "$trust" status)"
+grep -q 'query-service=kdeconnect' "$log" && [ "$got" = "pending" ] && ok "root: status still checks the firewall (the apply step depends on it)" || bad "root status: $got / $(cat "$log")"
+cp "$tmp/firewall-cmd.real" "$bin/firewall-cmd"
+rm -f "$fx/zone-u-eth"
 
 # ---- network trust: the connections the computer is on now go in the home zone
 printf '%s\n' 'u-eth:802-3-ethernet:enp1s0' 'u-wifi:802-11-wireless:wlp2s0' 'u-lo:loopback:lo' 'u-vpn:vpn:tun0' 'u-br:bridge:virbr0' > "$fx/active"

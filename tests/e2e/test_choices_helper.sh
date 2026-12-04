@@ -65,7 +65,8 @@ CPP
 cat > "$work/CMakeLists.txt" <<'CMAKE'
 cmake_minimum_required(VERSION 3.20)
 project(kauthclient)
-find_package(Qt6 REQUIRED COMPONENTS Core)
+# KAuth's core library links Qt's GUI one since kf6-kauth 6.25
+find_package(Qt6 REQUIRED COMPONENTS Core Gui)
 find_package(KF6Auth REQUIRED)
 add_executable(kauthclient client.cpp)
 target_link_libraries(kauthclient Qt6::Core KF6::AuthCore)

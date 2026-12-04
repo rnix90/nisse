@@ -11,7 +11,7 @@ use std::time::Duration;
 use nisse_choices::engine::{ApplyOptions, Engine, Status, DEFAULT_TIMEOUT};
 use nisse_choices::manifest::{load_dir, Stage};
 
-const USAGE: &str = "usage: nisse-choices list [--stage firstboot|installer] [--json]
+const USAGE: &str = "usage: nisse-choices list [--stage firstboot|installer] [--json] [--no-current]
        nisse-choices set ID VALUE | unset ID
        nisse-choices apply [--stage S] [--id ID] [--force] [--boot]
        nisse-choices export [FILE] | import FILE
@@ -55,6 +55,7 @@ struct Flags {
     json: bool,
     force: bool,
     boot: bool,
+    no_current: bool,
 }
 
 fn flags(args: &[String], allowed: &[&str]) -> Option<Flags> {
@@ -64,6 +65,7 @@ fn flags(args: &[String], allowed: &[&str]) -> Option<Flags> {
         json: false,
         force: false,
         boot: false,
+        no_current: false,
     };
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -76,6 +78,7 @@ fn flags(args: &[String], allowed: &[&str]) -> Option<Flags> {
             "--json" => f.json = true,
             "--force" => f.force = true,
             "--boot" => f.boot = true,
+            "--no-current" => f.no_current = true,
             _ => return None,
         }
     }
@@ -111,14 +114,18 @@ fn main() -> ExitCode {
             }
         }
         "list" => {
-            let Some(f) = flags(rest, &["--stage", "--json"]) else {
+            let Some(f) = flags(rest, &["--stage", "--json", "--no-current"]) else {
                 return usage();
             };
             let engine = match open() {
                 Ok(e) => e,
                 Err(e) => return fail(&e),
             };
-            let listing = engine.list(f.stage);
+            let listing = if f.no_current {
+                engine.list_without_current(f.stage)
+            } else {
+                engine.list(f.stage)
+            };
             if f.json {
                 println!("{}", serde_json::to_string_pretty(&listing).unwrap_or_default());
             } else {

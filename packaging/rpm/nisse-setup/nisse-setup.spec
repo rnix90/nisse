@@ -18,7 +18,7 @@
 
 Name:           nisse-setup
 Version:        0.1
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        nisse's first-boot setup wizard (a fork of KDE Plasma Setup)
 License:        (GPL-2.0-or-later or GPL-3.0-or-later) and GPL-2.0-or-later and GPL-3.0-or-later and (LGPL-2.0-or-later or LGPL-3.0-or-later) and (LGPL-2.1-or-later or LGPL-3.0-or-later) and LGPL-2.1-or-later and BSD-2-Clause and CC0-1.0
 URL:            https://github.com/rnix90/nisse
@@ -56,6 +56,8 @@ Requires:       kf6-kauth
 # The landing page wallpaper and the look a new user gets (the two places nisse patches, forks/nisse-setup/NISSE-PATCHES.md)
 Requires:       nisse-wallpaper
 Requires:       nisse-lookandfeel
+# the choices page lists with --no-current (N-306f)
+Requires:       nisse-choices >= 0.1-5
 
 # nisse-setup replaces KDE's wizard: other packages that need plasma-setup stay satisfied
 Provides:       plasma-setup = 6.8.3
@@ -123,6 +125,10 @@ cp -p %{_vpath_srcdir}/LICENSES/* licenses/
 %{_datadir}/nisse-setup/
 
 %changelog
+* Fri Dec 04 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-7
+- The choices page lists without running status commands: one of them asked for a password, the list timed out and a fresh install showed no choices (N-306f)
+- The choices, options, boards and taskbar pages can be scrolled: everything below the first screenful was out of reach (N-306f)
+
 * Fri Nov 27 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-6
 - The development boards page (org.nisse.setup.boards, weight 155): the options page made a component (OptionsPage) that serves both the proprietary options and the board families, each with its own choice and menu of the catalog; the board families are ticked from the answer, so ESP32 starts ticked (N-514a)
 
