@@ -1,6 +1,6 @@
 # nisse-screen: eyes and hands for an agent - design
 
-Date: 2026-12-04. Status: revised the same day (passwords, eye choice, one piece of work); waiting for Bert's approval.
+Date: 2026-12-04. Status: approved by Bert 2026-12-04 (the revision with passwords and the eye choice).
 Plan: `../plans/2026-12-04-nisse-screen.md`.
 Amends `2026-10-28-nisse-os-design.md` sections 6.6 and 9 (screen capture and input no longer go through KDE portals).
 
