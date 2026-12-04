@@ -4,6 +4,7 @@
 
 pub mod eyes;
 pub mod frame;
+pub mod handler;
 pub mod hands;
 pub mod keymap;
 mod kms;

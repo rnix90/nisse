@@ -1,0 +1,486 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! The operations: one request in, one response out, with the rules of `policy` applied, the audit line written and the
+//! virtual devices kept only while they are used.
+
+use std::collections::HashMap;
+use std::io::{self, Write};
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use base64::Engine;
+
+use crate::eyes::{active_screen, caps_lock_on, capture, live_layout, System};
+use crate::frame::{changed_fraction, is_blank, png_encode, settle_loop, Frame, SettleCfg, SettleOutcome};
+use crate::hands::{perform, Device, Event};
+use crate::keymap::plan_named;
+use crate::policy::{decide, Caller, Screen, ScreenKind, State};
+use crate::proto::*;
+
+const IDLE: Duration = Duration::from_secs(30);
+const KEEP_PICTURES: usize = 20;
+const KEEP_FOR: Duration = Duration::from_secs(600);
+/// Each picture is a run of the screenshot tool, so "settled" is two alike in a row.
+const SETTLE: SettleCfg = SettleCfg {
+    poll_ms: 150,
+    stable_polls: 1,
+    max_polls: 8,
+    floor: 0.01,
+};
+const AFTER_ACT: Duration = Duration::from_millis(150);
+
+/// Where the service keeps things.
+#[derive(Debug, Clone)]
+pub struct Dirs {
+    pub pictures: PathBuf,
+    /// Screenshots in passing, written by the screen's owner.
+    pub shot: PathBuf,
+    /// One file per kill switch that is engaged.
+    pub stop: PathBuf,
+    /// One file per daemon with an approval waiting.
+    pub approvals: PathBuf,
+    pub leds: PathBuf,
+    /// Exists while Remote Screen Control is on.
+    pub remote_flag: PathBuf,
+}
+
+impl Dirs {
+    pub fn system() -> Dirs {
+        Dirs {
+            pictures: "/run/nisse-screen/pictures".into(),
+            shot: "/run/nisse-screen/shot".into(),
+            stop: "/var/lib/nisse-screen/stop".into(),
+            approvals: "/run/nisse-screen/approvals".into(),
+            leds: "/sys/class/leds".into(),
+            remote_flag: "/etc/nisse-screen/remote".into(),
+        }
+    }
+}
+
+fn any_file(dir: &Path) -> bool {
+    match std::fs::read_dir(dir) {
+        Ok(mut entries) => entries.next().is_some(),
+        // A folder that cannot be looked into may hold a stop: when in doubt, stopped.
+        Err(error) => error.kind() != io::ErrorKind::NotFound,
+    }
+}
+
+fn set_flag(dir: &Path, uid: u32, on: bool) -> io::Result<()> {
+    let flag = dir.join(uid.to_string());
+    if on {
+        std::fs::create_dir_all(dir)?;
+        std::fs::write(flag, "")
+    } else if uid == 0 {
+        // Root clears everybody's.
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            std::fs::remove_file(entry.path())?;
+        }
+        Ok(())
+    } else {
+        match std::fs::remove_file(flag) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// Records a stop or its release. Separate from the service so that it takes effect while an action is running.
+pub fn apply_stop(dirs: &Dirs, caller: &Caller, engaged: bool) -> Result<(), WireError> {
+    let nobody = Screen {
+        uid: caller.uid,
+        kind: ScreenKind::Person,
+        session: String::new(),
+        user: String::new(),
+    };
+    let state = State {
+        stopped: false,
+        approval_waiting: false,
+        remote_allowed: false,
+    };
+    decide(&Op::Stop { engaged }, caller, &nobody, &state)?;
+    set_flag(&dirs.stop, caller.uid, engaged)
+        .map_err(|e| WireError::new(ErrorKind::Failed, format!("the stop could not be recorded: {e}")))
+}
+
+/// Lets only releases through once a stop is engaged.
+struct Guarded<'a> {
+    inner: &'a mut dyn Device,
+    stop: &'a Path,
+}
+
+impl Device for Guarded<'_> {
+    fn emit(&mut self, event: Event) -> io::Result<()> {
+        let release = matches!(event, Event::Key(_, false) | Event::Button(_, false));
+        if !release && any_file(self.stop) {
+            return Err(io::Error::other("stopped"));
+        }
+        self.inner.emit(event)
+    }
+
+    fn pause(&mut self, ms: u64) {
+        self.inner.pause(ms);
+    }
+}
+
+/// What an act is, for the audit: positions and lengths, never what was typed.
+fn describe(args: &ActArgs) -> String {
+    let mut line = format!("act {}", args.kind.as_str());
+    for (name, value) in [
+        ("x", args.x),
+        ("y", args.y),
+        ("x2", args.x2),
+        ("y2", args.y2),
+        ("dx", args.dx),
+        ("dy", args.dy),
+    ] {
+        if let Some(value) = value {
+            line.push_str(&format!(" {name}={value}"));
+        }
+    }
+    if let Some(text) = &args.text {
+        line.push_str(&format!(" text_len={}", text.chars().count()));
+    }
+    if let Some(chord) = &args.key {
+        // A single character key is typing one letter at a time, so it is not written down either.
+        let shown = if plan_named(chord).is_some() {
+            chord.clone()
+        } else {
+            match chord.rsplit_once('+') {
+                Some((mods, _)) if !mods.is_empty() => format!("{mods}+<char>"),
+                _ => "<char>".into(),
+            }
+        };
+        line.push_str(&format!(" key={shown}"));
+    }
+    line
+}
+
+fn kind_name(kind: ErrorKind) -> String {
+    serde_json::to_value(kind)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_string))
+        .unwrap_or_default()
+}
+
+fn crop(frame: &Frame, region: Rect) -> Result<Frame, WireError> {
+    let fits = region.x >= 0
+        && region.y >= 0
+        && region.w > 0
+        && region.h > 0
+        && i64::from(region.x) + i64::from(region.w) <= i64::from(frame.w)
+        && i64::from(region.y) + i64::from(region.h) <= i64::from(frame.h);
+    if !fits {
+        let message = format!("That region is not inside the {}x{} screen.", frame.w, frame.h);
+        return Err(WireError::new(ErrorKind::Invalid, message));
+    }
+    let (x, y, w, h) = (
+        region.x as usize,
+        region.y as usize,
+        region.w as usize,
+        region.h as usize,
+    );
+    let rgb = frame
+        .rgb
+        .chunks(frame.w as usize * 3)
+        .skip(y)
+        .take(h)
+        .flat_map(|row| row[x * 3..(x + w) * 3].iter().copied())
+        .collect();
+    Ok(Frame {
+        w: w as u32,
+        h: h as u32,
+        rgb,
+    })
+}
+
+fn failed(message: impl Into<String>) -> WireError {
+    WireError::new(ErrorKind::Failed, message)
+}
+
+fn to_value<T: serde::Serialize>(value: &T) -> Result<serde_json::Value, WireError> {
+    serde_json::to_value(value).map_err(|e| failed(e.to_string()))
+}
+
+/// `snap-<number>.png`, the only names `read` serves.
+fn picture_number(name: &str) -> Option<u64> {
+    let digits = name.strip_prefix("snap-")?.strip_suffix(".png")?;
+    (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())).then(|| digits.parse().ok())?
+}
+
+pub type MakeDevice = Box<dyn FnMut() -> io::Result<Box<dyn Device>>>;
+
+pub struct Service {
+    system: Box<dyn System>,
+    make_device: MakeDevice,
+    device: Option<(Box<dyn Device>, Instant)>,
+    dirs: Dirs,
+    log: Box<dyn FnMut(String)>,
+    /// The size of the last picture each caller saw: what their positions refer to.
+    seen: HashMap<u32, (u32, u32)>,
+    next_picture: u64,
+}
+
+impl Service {
+    pub fn new(system: Box<dyn System>, make_device: MakeDevice, dirs: Dirs, log: Box<dyn FnMut(String)>) -> Service {
+        let next_picture = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(1, |d| d.as_millis() as u64);
+        Service {
+            system,
+            make_device,
+            device: None,
+            dirs,
+            log,
+            seen: HashMap::new(),
+            next_picture,
+        }
+    }
+
+    pub fn handle(&mut self, caller: &Caller, request: Request) -> Response {
+        let what = match &request.op {
+            Op::Ping => None,
+            Op::Observe { .. } => Some("observe".to_string()),
+            Op::Read { .. } => Some("read".to_string()),
+            Op::Act(args) => Some(describe(args)),
+            Op::Stop { engaged } => Some(format!("stop {}", if *engaged { "on" } else { "off" })),
+            Op::Approvals { waiting } => Some(format!("approvals waiting={waiting}")),
+        };
+        let result = self.run(caller, request.op);
+        if let Some(what) = what {
+            let remote = if caller.remote { " remote" } else { "" };
+            let outcome = match &result {
+                Ok(_) => String::new(),
+                Err(error) => format!(" refused={}", kind_name(error.kind)),
+            };
+            (self.log)(format!("uid={}{remote} {what}{outcome}", caller.uid));
+        }
+        match result {
+            Ok(value) => Response::ok_with(request.id, value),
+            Err(error) => Response::err(request.id, error.kind, &error.message),
+        }
+    }
+
+    /// Drops idle devices and old pictures.
+    pub fn tick(&mut self, now: Instant) {
+        if self
+            .device
+            .as_ref()
+            .is_some_and(|(_, used)| now.saturating_duration_since(*used) >= IDLE)
+        {
+            self.device = None;
+        }
+        for entry in std::fs::read_dir(&self.dirs.pictures).into_iter().flatten().flatten() {
+            prune(&entry.path(), KEEP_PICTURES);
+        }
+    }
+
+    fn state(&self) -> State {
+        State {
+            stopped: any_file(&self.dirs.stop),
+            approval_waiting: any_file(&self.dirs.approvals),
+            remote_allowed: self.dirs.remote_flag.exists(),
+        }
+    }
+
+    /// The screen the rules are about; for operations that do not touch one, a stand-in that is the caller's own.
+    fn screen_for(&self, caller: &Caller, op: &Op) -> Result<Screen, WireError> {
+        match op {
+            Op::Observe { .. } | Op::Act(_) => {
+                active_screen(self.system.as_ref()).map_err(|e| failed(format!("No screen: {e}.")))
+            }
+            _ => Ok(Screen {
+                uid: caller.uid,
+                kind: ScreenKind::Person,
+                session: String::new(),
+                user: String::new(),
+            }),
+        }
+    }
+
+    fn run(&mut self, caller: &Caller, op: Op) -> Result<serde_json::Value, WireError> {
+        if let Op::Stop { engaged } = op {
+            apply_stop(&self.dirs, caller, engaged)?;
+            if engaged {
+                self.device = None;
+            }
+            return Ok(serde_json::json!({}));
+        }
+        // A stop answers before anything is asked about the screen.
+        let state = self.state();
+        if state.stopped {
+            self.device = None;
+        }
+        let screen = self.screen_for(caller, &op)?;
+        decide(&op, caller, &screen, &state)?;
+        match op {
+            Op::Ping | Op::Stop { .. } => Ok(serde_json::json!({})),
+            Op::Approvals { waiting } => {
+                set_flag(&self.dirs.approvals, caller.uid, waiting).map_err(|e| failed(e.to_string()))?;
+                Ok(serde_json::json!({}))
+            }
+            Op::Observe { region } => self.observe(caller, &screen, region),
+            Op::Read { path } => self.read(caller, &path),
+            Op::Act(args) => self.act(caller, &screen, args),
+        }
+    }
+
+    fn picture(&self, screen: &Screen) -> Result<Frame, String> {
+        capture(self.system.as_ref(), screen, &self.dirs.shot)
+    }
+
+    fn settle(&self, screen: &Screen) -> Result<SettleOutcome, WireError> {
+        let mut next = || self.picture(screen);
+        let mut sleep = |ms| std::thread::sleep(Duration::from_millis(ms));
+        settle_loop(&mut next, &mut sleep, &SETTLE).map_err(failed)
+    }
+
+    fn observe(
+        &mut self,
+        caller: &Caller,
+        screen: &Screen,
+        region: Option<Rect>,
+    ) -> Result<serde_json::Value, WireError> {
+        let outcome = self.settle(screen)?;
+        let full = outcome.frame;
+        self.seen.insert(caller.uid, (full.w, full.h));
+        let shown = match region {
+            Some(region) => crop(&full, region)?,
+            None => full.clone(),
+        };
+        let (snapshot, path) = self
+            .save(caller.uid, &shown)
+            .map_err(|e| failed(format!("no picture saved: {e}")))?;
+        to_value(&ObserveResult {
+            snapshot,
+            settled: outcome.settled,
+            frame_change: outcome.last_change,
+            width: shown.w,
+            height: shown.h,
+            screenshot_path: path.to_string_lossy().into_owned(),
+            blank: is_blank(&full),
+        })
+    }
+
+    /// The pictures folder is the service's, so a caller cannot plant links in it; each file is the caller's alone.
+    fn save(&mut self, uid: u32, frame: &Frame) -> io::Result<(u64, PathBuf)> {
+        let folder = self.dirs.pictures.join(uid.to_string());
+        std::fs::create_dir_all(&folder)?;
+        std::fs::set_permissions(&self.dirs.pictures, std::fs::Permissions::from_mode(0o755))?;
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o711))?;
+        prune(&folder, KEEP_PICTURES - 1);
+        self.next_picture += 1;
+        let path = folder.join(format!("snap-{}.png", self.next_picture));
+        let bytes = png_encode(frame).map_err(io::Error::other)?;
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o400)
+            .open(&path)?;
+        file.write_all(&bytes)?;
+        std::os::unix::fs::fchown(&file, Some(uid), None)?;
+        Ok((self.next_picture, path))
+    }
+
+    fn read(&self, caller: &Caller, name: &str) -> Result<serde_json::Value, WireError> {
+        let no_such = || WireError::new(ErrorKind::Invalid, "There is no such picture.");
+        let name = name.rsplit_once('/').map_or(Some(name), |(folder, file)| {
+            // The full path `observe` returned is accepted; any other path is not.
+            (Path::new(folder) == self.dirs.pictures.join(caller.uid.to_string())).then_some(file)
+        });
+        let name = name.filter(|n| picture_number(n).is_some()).ok_or_else(no_such)?;
+        let path = self.dirs.pictures.join(caller.uid.to_string()).join(name);
+        let bytes = std::fs::read(path).map_err(|_| no_such())?;
+        Ok(serde_json::json!({ "data_base64": base64::engine::general_purpose::STANDARD.encode(bytes) }))
+    }
+
+    fn device(&mut self) -> Result<&mut (Box<dyn Device>, Instant), WireError> {
+        if self.device.is_none() {
+            let made = (self.make_device)().map_err(|e| failed(format!("no virtual device: {e}")))?;
+            self.device = Some((made, Instant::now()));
+        }
+        self.device.as_mut().ok_or_else(|| failed("no virtual device"))
+    }
+
+    fn act(&mut self, caller: &Caller, screen: &Screen, args: ActArgs) -> Result<serde_json::Value, WireError> {
+        let positional = args.x.is_some() || args.y.is_some();
+        let seen = self.seen.get(&caller.uid).copied();
+        if positional && seen.is_none() {
+            return Err(WireError::new(
+                ErrorKind::Invalid,
+                "Observe first, so there is a picture to point at.",
+            ));
+        }
+        if args.kind == ActKind::WaitSettled {
+            let outcome = self.settle(screen)?;
+            return to_value(&ActResult {
+                resolved_x: 0,
+                resolved_y: 0,
+                settled: outcome.settled,
+                frame_change: outcome.last_change,
+                no_effect: false,
+                modifiers: vec![],
+            });
+        }
+        if args.kind == ActKind::Type && caps_lock_on(&self.dirs.leds) {
+            let message = "Caps Lock is on, so nothing was typed. Press the Caps_Lock key first.";
+            return Err(WireError::new(ErrorKind::Invalid, message));
+        }
+        let before = self.picture(screen).map_err(failed)?;
+        let size = (before.w, before.h);
+        let layout = match args.kind {
+            ActKind::Type | ActKind::Key => live_layout(self.system.as_ref(), screen).ok(),
+            _ => None,
+        };
+        let stop = self.dirs.stop.clone();
+        let (device, used) = self.device()?;
+        let mut guarded = Guarded {
+            inner: device.as_mut(),
+            stop: &stop,
+        };
+        let done = perform(&mut guarded, &args, size, seen.unwrap_or(size), layout.as_ref());
+        *used = Instant::now();
+        let (x, y) = match done {
+            Ok(point) => point,
+            Err(error) => {
+                if any_file(&stop) {
+                    self.device = None;
+                    return Err(WireError::new(ErrorKind::Stopped, "All AI activity is stopped."));
+                }
+                if error.kind == ErrorKind::Failed {
+                    self.device = None;
+                }
+                return Err(error);
+            }
+        };
+        std::thread::sleep(AFTER_ACT);
+        let after = self.settle(screen)?;
+        let changed = changed_fraction(&before, &after.frame);
+        to_value(&ActResult {
+            resolved_x: x,
+            resolved_y: y,
+            settled: after.settled,
+            frame_change: changed,
+            no_effect: changed == 0.0,
+            modifiers: args.modifiers,
+        })
+    }
+}
+
+/// Keeps the newest `keep` pictures of a folder, and none older than the limit.
+fn prune(folder: &Path, keep: usize) {
+    let mut pictures: Vec<(u64, PathBuf)> = std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| Some((picture_number(e.file_name().to_str()?)?, e.path())))
+        .collect();
+    pictures.sort_by_key(|(number, _)| std::cmp::Reverse(*number));
+    for (index, (_, path)) in pictures.iter().enumerate() {
+        let old = std::fs::metadata(path)
+            .and_then(|m| m.modified())
+            .is_ok_and(|at| at.elapsed().is_ok_and(|age| age > KEEP_FOR));
+        if index >= keep || old {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}

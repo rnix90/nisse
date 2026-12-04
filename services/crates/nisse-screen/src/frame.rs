@@ -111,6 +111,8 @@ impl Default for SettleCfg {
 pub struct SettleOutcome {
     pub settled: bool,
     pub frame: Frame,
+    /// The share of pixels that changed between the last two pictures.
+    pub last_change: f64,
 }
 
 /// Takes pictures until the screen is quiet. One or two failed captures are tolerated; three in a row are an error, never
@@ -122,7 +124,7 @@ pub fn settle_loop(
 ) -> Result<SettleOutcome, String> {
     const MAX_FAILURES: u32 = 3;
     let mut previous: Option<Frame> = None;
-    let (mut stable, mut failures) = (0, 0);
+    let (mut stable, mut failures, mut last_change) = (0, 0, 0.0);
     for poll in 0..cfg.max_polls {
         if poll > 0 {
             sleep(cfg.poll_ms);
@@ -131,16 +133,14 @@ pub fn settle_loop(
             Ok(current) => {
                 failures = 0;
                 if let Some(before) = &previous {
-                    stable = if changed_fraction(before, &current) < cfg.floor {
-                        stable + 1
-                    } else {
-                        0
-                    };
+                    last_change = changed_fraction(before, &current);
+                    stable = if last_change < cfg.floor { stable + 1 } else { 0 };
                 }
                 if stable >= cfg.stable_polls {
                     return Ok(SettleOutcome {
                         settled: true,
                         frame: current,
+                        last_change,
                     });
                 }
                 previous = Some(current);
@@ -155,7 +155,11 @@ pub fn settle_loop(
         }
     }
     match previous {
-        Some(frame) => Ok(SettleOutcome { settled: false, frame }),
+        Some(frame) => Ok(SettleOutcome {
+            settled: false,
+            frame,
+            last_change,
+        }),
         None => Err("the screen could not be captured".into()),
     }
 }

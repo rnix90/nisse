@@ -12,3 +12,4 @@ serde_json.workspace = true
 xkbcommon = { version = "0.8", default-features = false }
 libc = "0.2"
 png = "0.17"
+base64 = "0.22"
