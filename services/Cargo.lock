@@ -531,6 +531,7 @@ dependencies = [
  "nisse-audit",
  "nisse-config",
  "nisse-proto",
+ "nisse-screen",
  "serde",
  "serde_json",
  "tokio",

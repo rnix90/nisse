@@ -104,6 +104,8 @@ struct Core {
     usage: Arc<UsageTracker>,
     /// "AI activity is stopped" (N-215): while on, nothing new runs.
     kill: Arc<KillSwitch>,
+    /// The screen service's socket (N-621); `None` when the daemon was built without it.
+    screen_socket: Option<PathBuf>,
     /// What the first-boot fetch of Claude Code last said (N-218).
     fetch_status: PathBuf,
     /// What happened in each session, numbered per session, so a client that dropped off can catch up (N-220).
@@ -124,6 +126,21 @@ struct Core {
 }
 
 impl Core {
+    /// Passes the kill switch on to the screen service. A failure does not hold up the rest of the switch; it is
+    /// written to the audit log and the journal.
+    async fn tell_screen(&self, engaged: bool) {
+        let Some(socket) = &self.screen_socket else { return };
+        if let Err(error) = crate::screen::tell_stop(socket, engaged).await {
+            eprintln!("nisse-daemon: screen control was not told of the kill switch: {error}");
+            self.audit(
+                None,
+                "daemon",
+                "screen-stop",
+                serde_json::json!({ "engaged": engaged, "error": error }),
+            );
+        }
+    }
+
     fn audit(&self, session: Option<&str>, actor: &str, kind: &str, detail: serde_json::Value) {
         let record = AuditRecord {
             changed: None,
@@ -342,6 +359,7 @@ impl Daemon {
                 )),
                 usage: Arc::new(UsageTracker::in_memory()),
                 kill: Arc::new(KillSwitch::in_memory()),
+                screen_socket: None,
                 fetch_status: crate::state::default_fetch_status_path(),
                 events: Arc::new(EventLog::in_memory()),
                 devices: Arc::new(DeviceRegistry::in_memory()),
@@ -465,6 +483,17 @@ impl Daemon {
                 .audit(None, "daemon", "state-warning", serde_json::json!({ "error": warning }));
         }
         self
+    }
+
+    /// Where the screen service listens, so that the kill switch reaches it too (N-621).
+    pub fn with_screen_socket(mut self, path: PathBuf) -> Daemon {
+        self.core.screen_socket = Some(path);
+        self
+    }
+
+    /// Tells the screen service how the kill switch stands. Call at start: the switch is kept across restarts.
+    pub async fn sync_screen_stop(&self) {
+        self.core.tell_screen(self.core.kill.is_engaged()).await;
     }
 
     /// The kill switch, for the code that forwards its changes and starts the remote server at boot.
@@ -1527,6 +1556,8 @@ impl Daemon {
                 remote.stop_for_exit().await;
             }
         }
+        // Even when it was already on: a service that missed it the first time is put right.
+        self.core.tell_screen(true).await;
         Ok(self.core.kill.status().to_json())
     }
 
@@ -1543,6 +1574,7 @@ impl Daemon {
                 remote.resume().await;
             }
         }
+        self.core.tell_screen(false).await;
         Ok(self.core.kill.status().to_json())
     }
 

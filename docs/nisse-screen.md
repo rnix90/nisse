@@ -43,6 +43,12 @@ person has a remote login open.
 While a stop is engaged nothing is seen or pressed, and an action already running presses nothing more. While one of
 nisse's approvals is waiting, the AI can look but not act.
 
+## The kill switch
+
+nisse's daemon tells the service when the switch is turned on or off, and how it stands when the daemon starts. While it
+is on, the service refuses to look and to act. The service keeps its own record, so it stays stopped across a restart of
+the computer. If the daemon cannot tell the service, the audit log says so (`screen-stop`).
+
 ## What is recorded
 
 One journal line for every request (`journalctl -u nisse-screen`): the account, what was asked, positions, and for

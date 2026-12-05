@@ -54,6 +54,8 @@ async fn main() -> zbus::Result<()> {
             std::path::Path::new(nisse_daemon::undo::DEFAULT_ASKPASS),
         )));
     }
+    daemon = daemon.with_screen_socket(nisse_daemon::screen::SOCKET.into());
+    daemon.sync_screen_stop().await;
     daemon.sweep_orphan_events().await;
     let approvals = daemon.approvals();
     let usage = daemon.usage();
