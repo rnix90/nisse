@@ -10,8 +10,11 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use serde_json::{json, Value};
 
-/// Long enough to load the model on the first request.
-const MAX_SECONDS: &str = "180";
+/// Long enough to load the model on the first request and to answer on a computer without a graphics card the model can
+/// use (about a minute for a new screen on eight cores).
+const MAX_SECONDS: &str = "300";
+/// Room for a model that thinks before it answers: the thinking counts against this.
+const ANSWER_TOKENS: u32 = 4000;
 
 const DESCRIBE_PROMPT: &str =
     "Describe what is on this screen in two short sentences. Name the application, any dialog \
@@ -100,12 +103,12 @@ impl OllamaEye {
         OllamaEye { url, model }
     }
 
-    fn chat(&self, prompt: &str, png: &[u8], tokens: u32) -> Result<String, String> {
+    fn chat(&self, prompt: &str, png: &[u8]) -> Result<String, String> {
         let body = json!({
             "model": self.model,
             "stream": false,
             "think": false,
-            "options": { "temperature": 0, "num_ctx": 8192, "num_predict": tokens },
+            "options": { "temperature": 0, "num_ctx": 8192, "num_predict": ANSWER_TOKENS },
             "messages": [{ "role": "user", "content": prompt, "images": [STANDARD.encode(png)] }],
         })
         .to_string();
@@ -128,7 +131,7 @@ impl OllamaEye {
     }
 
     pub fn describe(&self, png: &[u8]) -> Result<String, String> {
-        self.chat(DESCRIBE_PROMPT, png, 160)
+        self.chat(DESCRIBE_PROMPT, png)
     }
 
     pub fn locate(&self, png: &[u8], w: u32, h: u32, what: &str) -> Result<Located, LocateError> {
@@ -142,7 +145,7 @@ impl OllamaEye {
             "Locate this on the screen: {what}. If it is not visible, reply: none. Otherwise output only its bounding \
              box as [x1, y1, x2, y2] with coordinates relative to the image on a 0-1000 scale."
         );
-        let said = self.chat(&prompt, png, 60).map_err(LocateError::Unavailable)?;
+        let said = self.chat(&prompt, png).map_err(LocateError::Unavailable)?;
         let bbox @ (x1, y1, x2, y2) = parse_box(&said, w, h).ok_or_else(|| LocateError::NotFound(said.clone()))?;
         Ok(Located {
             x: (x1 + x2 + 1) / 2,

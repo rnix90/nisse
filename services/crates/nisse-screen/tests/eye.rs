@@ -80,6 +80,18 @@ fn locate_names_what_is_looked_for_and_gives_a_point() {
     assert!(prompt.contains("the 'Next' button"), "{prompt}");
 }
 
+/// The model that works on this system thinks before it answers, and its thinking counts against the answer's budget:
+/// with a small one the answer comes back empty.
+#[test]
+fn a_model_that_thinks_first_is_given_room_to_answer() {
+    let server = stand_in(|_| said("[400, 450, 600, 550]"));
+    eye(&server.url).locate(b"png", 1280, 800, "x").unwrap();
+    eye(&server.url).describe(b"png").unwrap();
+    for request in server.seen.lock().unwrap().iter() {
+        assert!(request.body["options"]["num_predict"].as_u64().unwrap() >= 2000);
+    }
+}
+
 #[test]
 fn not_there_and_not_reachable_are_told_apart() {
     let server = stand_in(|_| said("none"));
