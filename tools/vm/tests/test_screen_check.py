@@ -74,6 +74,19 @@ def test_nothing_is_done_after_a_stage_that_did_not_pass():
     assert said == ["stage done: setup", "stage failed: login"]
 
 
+def test_a_stage_that_times_out_is_a_named_failure_without_the_console():
+    def times_out():
+        raise TimeoutError("command timed out: 'x'; tail: 'what the console showed'")
+
+    ran, said, facts = [], [], {"steps": [], "user": "someone"}
+    sc.run_stages([("setup", times_out, lambda facts: True), ("login", lambda: ran.append(1), lambda facts: True)],
+                  facts, said.append)
+    assert not ran
+    assert said == ["stage failed: setup (TimeoutError: command timed out: 'x')"]
+    broke = [p for p in sc.judge(facts) if "setup" in p and "TimeoutError" in p]
+    assert broke and "console" not in broke[0], "the console tail can hold what was typed at the login"
+
+
 def test_each_stage_knows_when_it_passed():
     assert list(sc.PASSED) == ["setup", "login", "lock", "typing"]
     for name, passed in sc.PASSED.items():

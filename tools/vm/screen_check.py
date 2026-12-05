@@ -86,6 +86,8 @@ def reply(output):
 def judge(facts):
     """The problems of a run (empty when it passed). Anything a run did not get to is a problem, never a pass."""
     problems = []
+    if facts.get("broke"):
+        problems.append("stage " + facts["broke"])
     steps = facts.get("steps", [])
     for name, answer in steps:
         if answer is None:
@@ -133,7 +135,13 @@ def run_stages(stages, facts, say=print):
     """Runs (name, do, passed) in order and stops after the first that did not pass: what follows would act on the
     wrong screen, and could type a password into it."""
     for name, do, passed in stages:
-        do()
+        try:
+            do()
+        except Exception as error:        # a stage that breaks is a result of the check, not a crash of it
+            # without the console's tail: it can hold what was typed at the login
+            facts["broke"] = f"{name} ({type(error).__name__}: {str(error).split('; tail:')[0]})"
+            say(f"stage failed: {facts['broke']}")
+            return
         if not passed(facts):
             say(f"stage failed: {name}")
             return
