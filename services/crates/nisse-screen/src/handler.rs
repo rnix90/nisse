@@ -12,8 +12,9 @@ use base64::Engine;
 
 use crate::eyes::{active_screen, caps_lock_on, capture, live_layout, System};
 use crate::frame::{changed_fraction, is_blank, png_encode, settle_loop, Frame, SettleCfg, SettleOutcome};
-use crate::hands::{perform, Device, Event};
+use crate::hands::{perform, type_password, Device, Event};
 use crate::keymap::plan_named;
+use crate::passwords::{valid_name, Store};
 use crate::person::Person;
 use crate::policy::{decide, Caller, Screen, ScreenKind, State};
 use crate::proto::*;
@@ -45,6 +46,8 @@ pub struct Dirs {
     pub remote_flag: PathBuf,
     /// One file per account whose screen an AI is using, touched as it does.
     pub active: PathBuf,
+    /// Saved passwords, a folder for each account, for root alone.
+    pub passwords: PathBuf,
 }
 
 impl Dirs {
@@ -57,6 +60,7 @@ impl Dirs {
             leds: "/sys/class/leds".into(),
             remote_flag: "/etc/nisse-screen/remote".into(),
             active: "/run/nisse-screen/active".into(),
+            passwords: "/var/lib/nisse-screen/passwords".into(),
         }
     }
 }
@@ -200,6 +204,9 @@ fn describe(args: &ActArgs) -> String {
     if let Some(text) = &args.text {
         line.push_str(&format!(" text_len={}", text.chars().count()));
     }
+    if let Some(name) = &args.name {
+        line.push_str(&format!(" name={}", shown_name(name)));
+    }
     if let Some(chord) = &args.key {
         // A single character key is typing one letter at a time, so it is not written down either.
         let shown = if plan_named(chord).is_some() {
@@ -231,6 +238,18 @@ pub fn audit_what(op: &Op) -> Option<String> {
         Op::Act(args) => Some(describe(args)),
         Op::Stop { engaged } => Some(format!("stop {}", if *engaged { "on" } else { "off" })),
         Op::Approvals { waiting } => Some(format!("approvals waiting={waiting}")),
+        Op::PasswordSet { name, .. } => Some(format!("password set name={}", shown_name(name))),
+        Op::PasswordList => Some("password list".to_string()),
+        Op::PasswordRemove { name } => Some(format!("password remove name={}", shown_name(name))),
+    }
+}
+
+/// A name as it is recorded: something that is not a name may be a password put in the wrong place.
+fn shown_name(name: &str) -> &str {
+    if valid_name(name) {
+        name
+    } else {
+        "<invalid>"
     }
 }
 
@@ -398,7 +417,20 @@ impl Service {
             Op::Observe { region } => self.observe(caller, &screen, region),
             Op::Read { path } => self.read(caller, &path),
             Op::Act(args) => self.act(caller, &screen, args),
+            Op::PasswordSet { name, value } => {
+                self.passwords().set(caller.uid, &name, &value)?;
+                Ok(serde_json::json!({}))
+            }
+            Op::PasswordList => Ok(serde_json::json!({ "names": self.passwords().list(caller.uid)? })),
+            Op::PasswordRemove { name } => {
+                self.passwords().remove(caller.uid, &name)?;
+                Ok(serde_json::json!({}))
+            }
         }
+    }
+
+    fn passwords(&self) -> Store {
+        Store::new(self.dirs.passwords.clone())
     }
 
     fn picture(&self, screen: &Screen) -> Result<Frame, String> {
@@ -504,14 +536,29 @@ impl Service {
                 modifiers: vec![],
             });
         }
+        if args.kind == ActKind::Password {
+            let only_a_name = ActArgs {
+                name: args.name.clone(),
+                ..ActArgs::new(ActKind::Password)
+            };
+            if args.name.is_none() || args != only_a_name {
+                let message = "A password action takes a name and nothing else.";
+                return Err(WireError::new(ErrorKind::Invalid, message));
+            }
+        }
         self.person.refresh();
         if person_here(self.person.as_mut()) {
             return Err(person_active());
         }
-        if args.kind == ActKind::Type && caps_lock_on(&self.dirs.leds) {
+        if matches!(args.kind, ActKind::Type | ActKind::Password) && caps_lock_on(&self.dirs.leds) {
             let message = "Caps Lock is on, so nothing was typed. Press the Caps_Lock key first.";
             return Err(WireError::new(ErrorKind::Invalid, message));
         }
+        // Looked up under the caller's own account, and before anything shows on the screen.
+        let secret = match (&args.kind, &args.name) {
+            (ActKind::Password, Some(name)) => Some(self.passwords().get(caller.uid, name)?),
+            _ => None,
+        };
         // The indicator is part of the screen: it has to be up before the picture the action is judged against, or its
         // coming would look like the action's effect.
         let shown = marked_within(&self.dirs.active, screen.uid, STILL_SHOWN);
@@ -522,7 +569,7 @@ impl Service {
         let before = self.picture(screen).map_err(failed)?;
         let size = (before.w, before.h);
         let layout = match args.kind {
-            ActKind::Type | ActKind::Key => live_layout(self.system.as_ref(), screen).ok(),
+            ActKind::Type | ActKind::Key | ActKind::Password => live_layout(self.system.as_ref(), screen).ok(),
             _ => None,
         };
         let stop = self.dirs.stop.clone();
@@ -536,7 +583,11 @@ impl Service {
             uid: screen.uid,
             marked: None,
         };
-        let done = perform(&mut guarded, &args, size, seen.unwrap_or(size), layout.as_ref());
+        let done = match &secret {
+            // The keys and Return go out together; the next picture is taken after them.
+            Some(secret) => type_password(&mut guarded, secret.reveal(), layout.as_ref()).map(|()| (0, 0)),
+            None => perform(&mut guarded, &args, size, seen.unwrap_or(size), layout.as_ref()),
+        };
         *used = Instant::now();
         let (x, y) = match done {
             Ok(point) => point,

@@ -9,7 +9,7 @@ use std::time::{Duration, SystemTime};
 
 use futures_util::StreamExt;
 use nisse_daemon::approvals::{ApprovalQueue, NewApproval};
-use nisse_daemon::dbus::{forward_screen_approvals, forward_screen_use, Daemon};
+use nisse_daemon::dbus::{end_screen_approvals, forward_screen_approvals, forward_screen_use, Daemon};
 use nisse_daemon::runner::FakeRunner;
 use nisse_screen::proto::{decode_line, encode_line, ErrorKind, Op, Request, Response};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -174,4 +174,14 @@ async fn the_screen_is_in_use_for_a_few_seconds_after_the_service_marks_it() {
     assert!(in_use().await);
     touched(&mark, Duration::from_secs(60));
     assert!(!next(&mut changes).await);
+}
+
+#[tokio::test]
+async fn a_daemon_that_is_stopping_takes_back_its_waiting_approval() {
+    // Left behind it would keep the AI from pressing anything, the login screen included.
+    let dir = scratch("stopping");
+    let socket = dir.join("sock");
+    let heard = fake_service(&socket);
+    end_screen_approvals(&socket).await;
+    heard_becomes(&heard, &[waiting(false)]).await;
 }

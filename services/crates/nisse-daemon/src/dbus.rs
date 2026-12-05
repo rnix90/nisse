@@ -805,6 +805,14 @@ pub fn forward_screen_approvals(queue: Arc<ApprovalQueue>, socket: PathBuf) {
     });
 }
 
+/// Takes back what was said about a waiting approval, as the daemon stops: nobody is left to answer it, and a "waiting"
+/// left behind would keep the AI from pressing anything, the login screen included.
+pub async fn end_screen_approvals(socket: &std::path::Path) {
+    if let Err(error) = crate::screen::tell_approvals(socket, false).await {
+        eprintln!("nisse-daemon: screen control was not told the approvals are gone: {error}");
+    }
+}
+
 /// Emits `ScreenUseChanged` when the AI starts or stops using the screen (N-621). Call once after the daemon is served.
 pub async fn forward_screen_use(connection: &zbus::Connection, mark: PathBuf) -> zbus::Result<()> {
     let iface = connection

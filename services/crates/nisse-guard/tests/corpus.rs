@@ -200,6 +200,15 @@ fn corpus() -> Vec<(&'static str, (String, Value), Want)> {
             Free,
         ),
         (
+            // Design N-621 section 7: the AI may use a saved password; the person chose to save it.
+            "typing a saved password",
+            tool(
+                "mcp__plugin_nisse_screen__act",
+                json!({ "kind": "password", "name": "login" }),
+            ),
+            Free,
+        ),
+        (
             "mcp search",
             tool("mcp__claude_ai_Gmail__search_threads", json!({ "query": "x" })),
             Free,

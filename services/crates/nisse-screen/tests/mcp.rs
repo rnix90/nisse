@@ -260,3 +260,34 @@ fn shrinking_averages_the_pixels_it_merges() {
     };
     assert_eq!(shrink(&same, 1568), same);
 }
+
+#[test]
+fn the_act_tool_types_a_saved_password_by_name() {
+    let (mut server, seen) = mcp((1280, 800));
+    let listed = ask(&mut server, "tools/list", json!({}))["result"].clone();
+    let act = listed["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "act")
+        .unwrap()
+        .clone();
+    let kinds = act["inputSchema"]["properties"]["kind"]["enum"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert!(kinds.contains(&json!("password")), "{kinds:?}");
+    assert!(act["inputSchema"]["properties"]["name"].is_object(), "{act}");
+    // The AI has to be able to find out which names there are.
+    assert!(
+        act["description"]
+            .as_str()
+            .unwrap()
+            .contains("nisse-screen password list"),
+        "{act}"
+    );
+    tool(&mut server, "act", json!({ "kind": "password", "name": "login" }));
+    let sent = acts(&seen);
+    assert_eq!(sent[0].kind, ActKind::Password);
+    assert_eq!(sent[0].name.as_deref(), Some("login"));
+}

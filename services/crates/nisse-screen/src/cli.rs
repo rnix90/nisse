@@ -6,8 +6,11 @@ use crate::proto::*;
 pub const USAGE: &str = "usage: nisse-screen observe [--region X,Y,W,H]
        nisse-screen read NAME
        nisse-screen act KIND [X Y [X2 Y2]] [--key CHORD] [--dx N] [--dy N] [--mod ctrl|shift|alt] [--text-stdin]
-         KIND: click double_click right_click move type key scroll drag wait_settled
-         Text to type comes from standard input, with --text-stdin.
+         KIND: click double_click right_click move type key scroll drag wait_settled password
+         Text to type comes from standard input, with --text-stdin. A saved password: act password --name NAME.
+       nisse-screen password set NAME      (the password is asked for, or read from standard input)
+       nisse-screen password list
+       nisse-screen password remove NAME
        nisse-screen stop on|off
        nisse-screen ping";
 
@@ -15,6 +18,10 @@ pub const USAGE: &str = "usage: nisse-screen observe [--region X,Y,W,H]
 pub enum Command {
     /// Run the service (systemd does this).
     Serve,
+    /// The password is asked for or read from standard input, never taken from the command line.
+    SavePassword {
+        name: String,
+    },
     Send {
         op: Op,
         text_from_stdin: bool,
@@ -59,6 +66,7 @@ fn act(args: &[String]) -> Result<Command, String> {
             "--dy" => act.dy = Some(number(value()?)?),
             "--mod" => act.modifiers.push(named(value()?, "modifier")?),
             "--text-stdin" => text_from_stdin = true,
+            "--name" => act.name = Some(value()?.clone()),
             option if option.starts_with("--") => return Err(USAGE.into()),
             position => positions.push(number(position)?),
         }
@@ -92,6 +100,9 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
         ("stop", ["on"]) => send(Op::Stop { engaged: true }),
         ("stop", ["off"]) => send(Op::Stop { engaged: false }),
         ("act", _) => act(rest),
+        ("password", ["set", name]) => Ok(Command::SavePassword { name: (*name).into() }),
+        ("password", ["list"]) => send(Op::PasswordList),
+        ("password", ["remove", name]) => send(Op::PasswordRemove { name: (*name).into() }),
         _ => Err(USAGE.into()),
     }
 }

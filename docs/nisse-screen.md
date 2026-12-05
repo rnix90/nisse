@@ -37,12 +37,30 @@ nisse-screen act click 640 400
 nisse-screen act key --key ctrl+a
 printf '%s' "hello" | nisse-screen act type --text-stdin
 nisse-screen act drag 10 10 200 200 --mod ctrl
+nisse-screen password set unlock
+nisse-screen act password --name unlock
 nisse-screen stop on
 ```
 
 Every command prints one line of JSON and exits 1 on a refusal. Positions are pixels of the last picture, so observe
 first. Pictures are in `/run/nisse-screen/pictures/<your uid>/`, readable by you alone, the last 20 for at most ten
 minutes. Text to type is read from standard input, never taken as an argument.
+
+## Saved passwords
+
+A password saved under a name can be typed by that name: the service types it where the cursor is and presses Return in
+one step. Save one with `nisse-screen password set NAME` (asked for without echo, or read from standard input) or under
+"Saved Passwords" in nisse's settings; `password list` shows names, `password remove NAME` forgets one. Values are never
+shown again. Names are 1 to 40 of a to z, digits and hyphens.
+
+**The AI can read a saved password.** No screen can be trusted to hide one: the login screen's "Other..." Username box
+is plain text, and its show-password button reveals the box after a failed login. So there is no screen limit, and
+saving says: "The AI could read it and approve administrator actions."
+
+The store is `/var/lib/nisse-screen/passwords/<uid>/`, readable by root alone, one folder for each account. The panel
+and the command line talk to the service's socket directly, so a value never crosses the session bus.
+
+![Saved Passwords in the settings](screenshots/n-621-passwords.png)
 
 ## Who may use it
 
@@ -90,12 +108,12 @@ up before it takes the picture an action is judged against, so the indicator its
 ## Approvals
 
 The daemon tells the service while one of its approvals is waiting, and says "none" when it starts, so that a daemon that
-died does not leave the AI's hands tied.
+died does not leave the AI's hands tied. A daemon that is stopped (as at sign-out) says "none" too.
 
 ## What is recorded
 
 One journal line for every request (`journalctl -u nisse-screen`): the account, what was asked, positions, and for
-typing only the number of characters.
+typing only the number of characters. A saved password is recorded by name, never by value or length.
 
 nisse's audit log records each use of the tools as it does any tool, but what was typed only as its length (a single
 key only as `<char>`) and no pictures. In Supervised mode the approval for typing shows the length too, not the text,
@@ -113,6 +131,7 @@ because approvals are saved and logged.
 - The checks stop mistakes and casual misuse. They are not a wall against software running as you: such a program can
   imitate nisse's daemon, and a remote login that holds your account can reach the screen by way of your own services
   or by asking your AI.
+- A password stopped partway (the person, the kill switch) leaves what was typed so far in the box, without Return.
 - Typing needs the keyboard layout to be known and Caps Lock to be off, and refuses text the layout cannot produce.
 - The fallback that reads the graphics card works only for untiled pictures.
 - With keyboard navigation turned on for the on-screen keyboard, text with capitals or shifted signs can arrive wrong,
@@ -130,5 +149,5 @@ because approvals are saved and logged.
 - Package: `tools/rpm/build-rpm.sh nisse-screen && bash tests/rpm/test_nisse_screen.sh`.
 - The patched keyboard: `tools/rpm/mock-build.sh plasma-keyboard && bash tests/rpm/test_plasma_keyboard.sh`.
 - A real machine: `tools/vm/screen_check.py` walks the first-boot setup, logs in, unlocks, reads back typed text and
-  kills the service while a key is held, lets a second mouse stand in for the person, and reads the tray's indicator
+  kills the service while a key is held, lets a second mouse stand in for the person, unlocks with a saved password, and reads the tray's indicator
   (see its docstring).

@@ -242,23 +242,22 @@ the four image lists, `docs/nisse-screen.md`.
 
 ### Task 11: Store, typing, settings
 
-**Files:** `passwords.rs`, `proto.rs`, `policy.rs`, the CLI, `panel/qml/ConfigView.qml` and the daemon's client for it,
-`tools/vm/screen_check.py`.
+**Files:** `passwords.rs`, `proto.rs`, `policy.rs`, `handler.rs`, the CLI, the MCP schema, `panel/qml/ConfigView.qml`
+with its own client of the service's socket, `tools/vm/screen_check.py`.
 
 **Interfaces - Produces:**
-- `Op::{PasswordSet { name, value, apps: bool }, PasswordList, PasswordRemove { name }}`; `ActKind::Password` with
-  `ActArgs.name`; `Debug` of the value prints `<secret>`; `ErrorKind::NotHere` (not a login or lock screen).
-- store `/var/lib/nisse-screen/passwords/<caller uid>/<name>`, 0600 root; names `[a-z0-9-]{1,40}`; value 1 to 200 characters.
-- CLI `password set NAME [--apps]` (hidden prompt, or stdin when not a terminal), `password list`, `password remove NAME`.
-- Settings: "Saved Passwords" (add with name, password, "Also in Apps" and its warning "The AI can then read it and approve
-  administrator actions."; remove).
+- `Op::{PasswordSet { name, value }, PasswordList, PasswordRemove { name }}`; `ActKind::Password` with `ActArgs.name`;
+  the value has its own type whose `Debug` prints `<secret>`.
+- store `/var/lib/nisse-screen/passwords/<caller uid>/<name>`, 0600 root; names `[a-z0-9-]{1,40}`, checked on set,
+  remove and act; value 1 to 200 characters, no control characters.
+- CLI `password set NAME` (hidden prompt, or stdin when not a terminal), `password list`, `password remove NAME`.
+- Settings: "Saved Passwords" (add with name and password and the warning "The AI could read it and approve
+  administrator actions."; remove). The panel talks to the socket itself, so the value never crosses the session bus.
 
-- [ ] **Spike first:** pick the strongest lock screen check. `LockedHint` can be set by the person's own programs; compare
-  it with the screen locker's own process and bus answer in a VM, and write down what each can be faked by.
+- [x] **Spike:** done 2026-12-05. No screen hides a typed password from an AI set on reading it; Bert chose "AI-readable".
 - [ ] **Failing tests:** a list never holds values; another person's names are not visible; typing sends the strokes then
-  Return with no capture between; an unreachable character -> `Invalid` that does not contain the character; on an unlocked
-  desktop without `apps` -> `NotHere` and nothing emitted; on login, on lock, and with `apps` it types; the audit line
-  holds the name only.
+  Return with no capture between; an unreachable character -> `Invalid` that does not contain the character; a password
+  act takes only a name; Caps Lock refuses; the audit line holds the name only.
 - [ ] Implement, pass; add the saved-password unlock to `screen_check.py`; panel test and screenshot. Commit.
 
 ## The eye

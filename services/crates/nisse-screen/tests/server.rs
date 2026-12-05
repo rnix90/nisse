@@ -83,6 +83,7 @@ fn start(name: &str) -> (PathBuf, Arc<Mutex<Vec<Event>>>, Log) {
         leds: root.join("leds"),
         remote_flag: root.join("remote"),
         active: root.join("active"),
+        passwords: root.join("passwords"),
     };
     let events: Arc<Mutex<Vec<Event>>> = Arc::default();
     let log: Log = Arc::default();

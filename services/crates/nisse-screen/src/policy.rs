@@ -50,6 +50,17 @@ fn refuse(kind: ErrorKind, message: &str) -> Result<(), Refusal> {
     Err(WireError::new(kind, message))
 }
 
+/// Who may use screen control at all.
+fn may_use(caller: &Caller, state: &State) -> Result<(), Refusal> {
+    if caller.remote && !state.remote_allowed {
+        return refuse(ErrorKind::NotAllowed, "Remote Screen Control is off.");
+    }
+    if caller.uid != 0 && !caller.wheel {
+        return refuse(ErrorKind::NotAllowed, "Screen control needs an administrator account.");
+    }
+    Ok(())
+}
+
 pub fn decide(op: &Op, caller: &Caller, screen: &Screen, state: &State) -> Result<(), Refusal> {
     let root = caller.uid == 0;
     match op {
@@ -64,16 +75,13 @@ pub fn decide(op: &Op, caller: &Caller, screen: &Screen, state: &State) -> Resul
                 refuse(ErrorKind::NotAllowed, "Only nisse itself can do that.")
             }
         }
+        // Managing the saved list is not acting on the screen, so a stop or a waiting approval does not hold it.
+        Op::PasswordSet { .. } | Op::PasswordList | Op::PasswordRemove { .. } => may_use(caller, state),
         Op::Observe { .. } | Op::Read { .. } | Op::Act(_) => {
             if state.stopped {
                 return refuse(ErrorKind::Stopped, "All AI activity is stopped.");
             }
-            if caller.remote && !state.remote_allowed {
-                return refuse(ErrorKind::NotAllowed, "Remote Screen Control is off.");
-            }
-            if !root && !caller.wheel {
-                return refuse(ErrorKind::NotAllowed, "Screen control needs an administrator account.");
-            }
+            may_use(caller, state)?;
             if !root && screen.kind == ScreenKind::Person && screen.uid != caller.uid {
                 return refuse(ErrorKind::NotAllowed, "Another person's session is on the screen.");
             }

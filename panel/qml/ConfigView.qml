@@ -9,6 +9,8 @@ import QtQuick.Layouts
 Item {
     id: root
     property var client
+    // The saved passwords (N-621): the screen service holds them, not the daemon.
+    property var passwords
     // How many chats have a turn in progress (the undo list is disabled while any does, N-311).
     property int chatsWorking: 0
 
@@ -412,6 +414,12 @@ Item {
             DevicesView {
                 Layout.fillWidth: true
                 client: root.client
+            }
+            Label { text: "Saved Passwords"; font.bold: true }
+            SavedPasswords {
+                objectName: "savedPasswords"
+                Layout.fillWidth: true
+                store: root.passwords
             }
             Label { text: "Kill Switch"; font.bold: true }
             KillSwitchBar {

@@ -4,7 +4,7 @@ project(nisse-panel VERSION 0.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 DBus QuickTest Test)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 DBus Network QuickTest Test)
 find_package(LayerShellQt REQUIRED) # the sidebar is a layer-shell surface (N-415a); layer-shell-qt-devel in the build VM
 qt_standard_project_setup(REQUIRES 6.5)
 
@@ -12,13 +12,13 @@ qt_add_executable(nisse-panel src/main.cpp)
 qt_add_qml_module(nisse-panel
     URI Nisse.Panel
     VERSION 1.0
-    QML_FILES qml/Main.qml qml/ChatView.qml qml/AuditView.qml qml/StatusBar.qml qml/ApprovalsView.qml qml/SessionTabs.qml qml/RemoteSwitch.qml qml/KillSwitchBar.qml qml/ConfigView.qml qml/ConnectionBanner.qml qml/DevicesView.qml qml/UndoView.qml
+    QML_FILES qml/Main.qml qml/ChatView.qml qml/AuditView.qml qml/StatusBar.qml qml/ApprovalsView.qml qml/SessionTabs.qml qml/RemoteSwitch.qml qml/KillSwitchBar.qml qml/ConfigView.qml qml/ConnectionBanner.qml qml/DevicesView.qml qml/UndoView.qml qml/SavedPasswords.qml
     SOURCES src/DaemonClient.h src/DaemonClient.cpp src/ApprovalNotifier.h src/ApprovalNotifier.cpp
             src/MicWatcher.h src/MicWatcher.cpp src/DesktopNotify.h src/DesktopNotify.cpp src/LauncherBadge.h src/LauncherBadge.cpp
             src/Sidebar.h src/Sidebar.cpp src/PanelService.h src/PanelService.cpp src/LayerShellDock.h src/LayerShellDock.cpp
-            src/TrayState.h src/TrayState.cpp src/TrayItem.h src/TrayItem.cpp src/TrayCounts.h
+            src/TrayState.h src/TrayState.cpp src/TrayItem.h src/TrayItem.cpp src/TrayCounts.h src/PasswordStore.h src/PasswordStore.cpp
 )
-target_link_libraries(nisse-panel PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus LayerShellQt::Interface)
+target_link_libraries(nisse-panel PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Network LayerShellQt::Interface)
 install(TARGETS nisse-panel RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 enable_testing()
@@ -76,3 +76,10 @@ target_include_directories(tst_panelservice PRIVATE src)
 target_link_libraries(tst_panelservice PRIVATE Qt6::Test Qt6::Core Qt6::DBus)
 add_test(NAME tst_panelservice COMMAND tst_panelservice)
 set_tests_properties(tst_panelservice PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Saved passwords go straight to the screen service's socket (N-621).
+add_executable(tst_passwordstore tests/tst_passwordstore.cpp src/PasswordStore.cpp)
+target_include_directories(tst_passwordstore PRIVATE src)
+target_link_libraries(tst_passwordstore PRIVATE Qt6::Test Qt6::Core Qt6::Network)
+add_test(NAME tst_passwordstore COMMAND tst_passwordstore)
+set_tests_properties(tst_passwordstore PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

@@ -50,10 +50,22 @@ TestCase {
         function refreshUsage() {}
     }
 
+    QtObject {
+        id: passwordStub
+        property var names: []
+        property string error: ""
+        property int asked: 0
+        signal saved()
+        function refresh() { asked++ }
+        function save(name, value) {}
+        function remove(name) {}
+    }
+
     ConfigView {
         id: view
         anchors.fill: parent
         client: stub
+        passwords: passwordStub
     }
 
     function init() {
@@ -61,6 +73,13 @@ TestCase {
         stub.saved = []
         stub.failWith = ""
         view.load()
+    }
+
+    function test_saved_passwords_are_part_of_the_settings() {
+        var saved = findChild(view, "savedPasswords")
+        verify(saved)
+        compare(saved.store, passwordStub)
+        verify(passwordStub.asked > 0)
     }
 
     function test_it_shows_what_the_daemon_is_using() {

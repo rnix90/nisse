@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The messages: one JSON object per line, a request with an `op` and an `id`, a response with the same `id`.
 
+use crate::passwords::valid_name;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
@@ -24,6 +25,8 @@ pub enum ActKind {
     Scroll,
     Drag,
     WaitSettled,
+    /// Types a saved password, by name, and Return.
+    Password,
 }
 
 impl ActKind {
@@ -38,7 +41,29 @@ impl ActKind {
             ActKind::Scroll => "scroll",
             ActKind::Drag => "drag",
             ActKind::WaitSettled => "wait_settled",
+            ActKind::Password => "password",
         }
+    }
+}
+
+/// A saved password on its way in. `Debug` never shows it.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Secret(String);
+
+impl Secret {
+    pub fn new(value: impl Into<String>) -> Secret {
+        Secret(value.into())
+    }
+
+    pub fn reveal(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("<secret>")
     }
 }
 
@@ -74,6 +99,9 @@ pub struct ActArgs {
     /// Keys held during a pointer action; released afterwards whatever happened.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub modifiers: Vec<Modifier>,
+    /// Which saved password.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 impl ActArgs {
@@ -89,6 +117,7 @@ impl ActArgs {
             dx: None,
             dy: None,
             modifiers: vec![],
+            name: None,
         }
     }
 }
@@ -110,6 +139,14 @@ impl std::fmt::Debug for ActArgs {
             .field("dx", &self.dx)
             .field("dy", &self.dy)
             .field("modifiers", &self.modifiers)
+            // A value put where the name belongs is not printed either.
+            .field(
+                "name",
+                &self
+                    .name
+                    .as_deref()
+                    .map(|n| if valid_name(n) { n } else { "<invalid>" }),
+            )
             .finish()
     }
 }
@@ -134,6 +171,15 @@ pub enum Op {
     /// Whether one of nisse's approval requests is waiting for an answer.
     Approvals {
         waiting: bool,
+    },
+    /// Saves a password under a name, for the caller's account.
+    PasswordSet {
+        name: String,
+        value: Secret,
+    },
+    PasswordList,
+    PasswordRemove {
+        name: String,
     },
 }
 

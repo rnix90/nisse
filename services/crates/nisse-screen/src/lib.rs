@@ -10,6 +10,7 @@ pub mod hands;
 pub mod keymap;
 mod kms;
 pub mod mcp;
+pub mod passwords;
 pub mod person;
 pub mod policy;
 pub mod proto;

@@ -92,14 +92,15 @@ acceptance test.
 - The person saves a password under a name (`nisse-screen password set NAME`, or "Saved Passwords" in nisse's settings),
   and removes or lists names the same way. Values are never shown again.
 - Kept root-only on the computer, separately for each person.
-- The AI asks for `password NAME`. The service types it and presses Return in one step, taking no picture in between. A
-  character the layout cannot type is refused without naming it.
-- **Typed only on the login and lock screens** unless that password was saved with **Also in Apps**. That mark can only be
-  set while saving, which needs the password itself. Saving with it says: "The AI can then read it and approve
+- The AI asks for `password NAME`. The service types it where the cursor is and presses Return in one step, taking no
+  picture in between. A character the layout cannot type is refused without naming it.
+- **The AI can read a saved password** (Bert, 2026-12-05). A spike showed that no screen can be trusted to hide it: the
+  login screen's "Other..." Username box is plain text, and its show-password button reveals the box after a failed
+  login. So there is no screen limit and no "Also in Apps" mark. Saving says: "The AI could read it and approve
   administrator actions."
-- Honest limits (these correct "the AI never sees it"): with **Also in Apps** the AI can type the password into a box it
-  can read. The login screen check is solid; the lock screen check (a spike picks the strongest one) guards against
-  mistakes, not an AI set on faking a lock. Under "All Passwordless" the AI has root and can read the store.
+- What it still does: the value stays out of the AI's requests, the logs and the audit record, so it reaches a
+  transcript only if the AI sets out to read it. Other people on the computer cannot use or read it. Under "All
+  Passwordless" the AI has root and can read the store.
 
 ## 8. Who may use it, and when
 

@@ -97,13 +97,16 @@ fn tools() -> Value {
         {
             "name": "act",
             "description": "Use the mouse or keyboard: click, double_click, right_click, move, type, key, scroll, \
-                            drag or wait_settled. Positions are pixels of the last picture. Before you click or press \
-                            anything that would Send, Buy or Delete, ask the person and wait for their answer.",
+                            drag, wait_settled or password. Positions are pixels of the last picture. password types a \
+                            saved password, by name, where the cursor is and presses Return; `nisse-screen password \
+                            list` shows the names. Before you click or press anything that would Send, Buy or Delete, \
+                            ask the person and wait for their answer.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "kind": { "type": "string", "enum": ["click", "double_click", "right_click", "move", "type",
-                                                          "key", "scroll", "drag", "wait_settled"] },
+                                                          "key", "scroll", "drag", "wait_settled", "password"] },
+                    "name": { "type": "string", "description": "The saved password to type." },
                     "x": { "type": "integer" }, "y": { "type": "integer" },
                     "x2": { "type": "integer", "description": "Where a drag ends." }, "y2": { "type": "integer" },
                     "text": { "type": "string", "description": "What to type." },

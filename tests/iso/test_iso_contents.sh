@@ -744,6 +744,10 @@ plugin = os.path.join(folder, market["plugins"][0]["source"])
 for server in json.load(open(plugin + "/.mcp.json"))["mcpServers"].values():
     assert os.access(root + server["command"], os.X_OK), server["command"]
 PY
+# Remote Screen Control is offered and ships off, and no password comes with the image.
+[ -f "$root/usr/share/nisse/choices.d/61-screen-remote.toml" ] && [ -x "$root/usr/libexec/nisse/nisse-screen-remote" ] || fail "the Remote Screen Control choice is not in the image (N-621)"
+[ ! -e "$root/etc/nisse-screen/remote" ] || fail "the image ships Remote Screen Control switched on (N-621)"
+[ ! -e "$root/var/lib/nisse-screen/passwords" ] || fail "the image ships saved passwords (N-621)"
 # That file would take the person's own servers away (and --mcp-config with them).
 [ ! -e "$root/etc/claude-code/managed-mcp.json" ] || fail "managed-mcp.json would remove the person's own servers (N-621)"
 pk="$(rpm --root "$root" -q --qf '%{RELEASE}' plasma-keyboard 2>/dev/null || true)"

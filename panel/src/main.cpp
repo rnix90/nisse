@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "DaemonClient.h"
+#include "PasswordStore.h"
 #include "LauncherBadge.h"
 #include "LayerShellDock.h"
 #include "PanelService.h"
@@ -454,6 +455,8 @@ int main(int argc, char *argv[])
 
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("daemon"), &client);
+    PasswordStore savedPasswords;
+    engine.rootContext()->setContextProperty(QStringLiteral("savedPasswords"), &savedPasswords);
     engine.rootContext()->setContextProperty(QStringLiteral("sidebar"), &sidebar);
     engine.rootContext()->setContextProperty(QStringLiteral("trayCounts"), &trayCounts);
     engine.rootContext()->setContextProperty(QStringLiteral("sidebarDocked"), docked);

@@ -21,6 +21,7 @@ GOOD = {
     "ctrl_held_at_kill": True,
     "after_kill": "a",
     "denials": "<no matches>",
+    "saved": {"names": ["unlock"], "act": "ok", "store": "600 root", "leak": "no", "audit": "yes", "panel": "yes"},
     "tools_listed": ["observe", "look", "act"],
     "tools_picture": [1280, 800],
     "stopped_said": "stopped: All AI activity is stopped.",
@@ -28,7 +29,7 @@ GOOD = {
     "remote_open": True,
     "after_release": [1280, 800],
     "person": {"before": "ok", "during": "person_active", "looking": "ok", "after": "ok"},
-    "approval": {"acting": "approval_waiting", "looking": "ok", "after": "ok"},
+    "approval": {"acting": "approval_waiting", "looking": "ok", "after": "ok", "daemon_gone": "ok"},
     "remote": {"off": "not_allowed", "forward_off": "not_allowed", "on": "ok", "forward_on": "ok", "status": "true"},
     "indicator": {"use": True, "tooltip": '(sa(iiay)ss) "" 0 "nisse" "AI Is Using the Screen"', "idle": False},
 }
@@ -143,6 +144,7 @@ def test_the_person_the_approvals_and_the_indicator_are_judged():
     only(problems(**changed("approval", "acting", "ok")), "waiting approval did not stop")
     only(problems(**changed("approval", "looking", "approval_waiting")), "look while an approval")
     only(problems(**changed("approval", "after", "approval_waiting")), "after the answer")
+    only(problems(**changed("approval", "daemon_gone", "approval_waiting")), "stopped with one waiting")
     only(problems(**changed("indicator", "use", False)), "daemon did not say")
     only(problems(**changed("indicator", "tooltip", '"Ready"')), "tray did not say")
     only(problems(**changed("indicator", "idle", True)), "still said")
@@ -182,3 +184,12 @@ def test_only_the_log_only_lines_of_the_forwarded_socket_are_expected():
     only(problems(denials=SSHD_CONNECT.replace("nisse-screen/sock", "other/sock")), "SELinux")
     only(problems(denials=""), "SELinux")
     only(problems(denials="ausearch: command not found"), "SELinux")
+
+
+def test_the_saved_password_is_judged():
+    only(problems(**changed("saved", "names", [])), "not listed")
+    only(problems(**changed("saved", "act", "person_active")), "was not typed")
+    only(problems(**changed("saved", "store", "644 root")), "not root's alone")
+    only(problems(**changed("saved", "leak", "yes")), "in the service's log")
+    only(problems(**changed("saved", "audit", "no")), "does not name")
+    only(problems(**changed("saved", "panel", "no")), "settings did not ask")

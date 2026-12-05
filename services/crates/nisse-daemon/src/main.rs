@@ -95,6 +95,7 @@ async fn main() -> zbus::Result<()> {
         _ = term.recv() => {}
         _ = tokio::signal::ctrl_c() => {}
     }
+    nisse_daemon::dbus::end_screen_approvals(std::path::Path::new(nisse_daemon::screen::SOCKET)).await;
     if let Some(remote) = remote {
         remote.stop_for_exit().await;
     }

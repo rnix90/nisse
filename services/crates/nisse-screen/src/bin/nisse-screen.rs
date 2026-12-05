@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `nisse-screen`: the screen service (`serve`, started by its socket) and the command line that asks it.
 
-use std::io::Read;
+use std::io::{self, BufRead, IsTerminal, Read};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -10,7 +10,7 @@ use nisse_screen::eyes::Os;
 use nisse_screen::handler::{Dirs, Service};
 use nisse_screen::hands::{Device, Uinput};
 use nisse_screen::person::Evdev;
-use nisse_screen::proto::{encode_line, Op};
+use nisse_screen::proto::{encode_line, Op, Secret};
 use nisse_screen::server::{call, identify, serve, systemd_listener, SOCKET};
 
 fn run_service() -> std::io::Result<()> {
@@ -39,6 +39,16 @@ fn main() -> ExitCode {
         }
     };
     match command {
+        Command::SavePassword { name } => {
+            eprintln!("The AI could read it and approve administrator actions.");
+            match read_password() {
+                Ok(value) => send(Op::PasswordSet { name, value }),
+                Err(error) => {
+                    eprintln!("The password could not be read ({error}).");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         Command::Serve => match run_service() {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
@@ -64,20 +74,57 @@ fn main() -> ExitCode {
                     act.text = Some(text);
                 }
             }
-            match call(Path::new(SOCKET), op) {
-                Ok(response) => {
-                    print!("{}", encode_line(&response));
-                    if response.ok {
-                        ExitCode::SUCCESS
-                    } else {
-                        ExitCode::FAILURE
-                    }
-                }
-                Err(error) => {
-                    eprintln!("The screen service cannot be reached ({error}).");
-                    ExitCode::FAILURE
-                }
-            }
+            send(op)
         }
     }
+}
+
+fn send(op: Op) -> ExitCode {
+    match call(Path::new(SOCKET), op) {
+        Ok(response) => {
+            print!("{}", encode_line(&response));
+            if response.ok {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
+        Err(error) => {
+            eprintln!("The screen service cannot be reached ({error}).");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// From a terminal: asked for, and not shown as it is typed. Otherwise all of standard input, without the newline a
+/// pipe adds.
+fn read_password() -> io::Result<Secret> {
+    let stdin = io::stdin();
+    let mut value = String::new();
+    if !stdin.is_terminal() {
+        stdin.lock().read_to_string(&mut value)?;
+    } else {
+        // SAFETY: a termios is plain data, filled by tcgetattr before it is used.
+        let mut settings: libc::termios = unsafe { std::mem::zeroed() };
+        // SAFETY: standard input is open and `settings` is writable.
+        if unsafe { libc::tcgetattr(libc::STDIN_FILENO, &mut settings) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let mut quiet = settings;
+        quiet.c_lflag &= !libc::ECHO;
+        // SAFETY: both settings are the terminal's own, one with the echo off.
+        if unsafe { libc::tcsetattr(libc::STDIN_FILENO, libc::TCSAFLUSH, &quiet) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        eprint!("Password: ");
+        let read = stdin.lock().read_line(&mut value);
+        // SAFETY: as above; this puts back what was there.
+        unsafe { libc::tcsetattr(libc::STDIN_FILENO, libc::TCSAFLUSH, &settings) };
+        eprintln!();
+        read?;
+    }
+    if value.ends_with('\n') {
+        value.pop();
+    }
+    Ok(Secret::new(value))
 }

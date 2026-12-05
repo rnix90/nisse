@@ -175,6 +175,16 @@ pub fn type_strokes(dev: &mut dyn Device, strokes: &[Stroke]) -> Result<(), Wire
     Ok(())
 }
 
+/// Types a saved password and Return. All of it is planned before the first key, and a refusal says nothing about it.
+pub fn type_password(dev: &mut dyn Device, value: &str, layout: Option<&Layout>) -> Result<(), WireError> {
+    let layout = layout.ok_or_else(|| invalid(UNKNOWN_LAYOUT))?;
+    let strokes = plan_text(layout, value)
+        .map_err(|_| invalid("The keyboard layout cannot type that password; nothing was typed."))?;
+    let enter = plan_named("Return").ok_or_else(|| invalid("There is no Return key."))?;
+    type_strokes(dev, &strokes)?;
+    press(dev, &enter).map_err(failed)
+}
+
 /// Does one action. `screen` is the size now, `seen` the size of the picture the positions came from. Returns the
 /// position acted on, or (0, 0) for an action without one.
 pub fn perform(
@@ -201,6 +211,8 @@ pub fn perform(
         .collect();
     match args.kind {
         ActKind::WaitSettled => Ok((0, 0)),
+        // The service looks the name up and types it with `type_password`; here there is no value to type.
+        ActKind::Password => Err(invalid("A saved password is typed by its name.")),
         ActKind::Type => {
             let text = args.text.as_deref().ok_or_else(|| invalid("This action needs text."))?;
             let strokes = strokes_for(text, layout)?;
