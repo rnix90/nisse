@@ -12,11 +12,11 @@ qt_add_executable(nisse-panel src/main.cpp)
 qt_add_qml_module(nisse-panel
     URI Nisse.Panel
     VERSION 1.0
-    QML_FILES qml/Main.qml qml/ChatView.qml qml/AuditView.qml qml/StatusBar.qml qml/ApprovalsView.qml qml/SessionTabs.qml qml/RemoteSwitch.qml qml/KillSwitchBar.qml qml/ConfigView.qml qml/ConnectionBanner.qml qml/DevicesView.qml qml/UndoView.qml qml/SavedPasswords.qml
+    QML_FILES qml/Main.qml qml/ChatView.qml qml/AuditView.qml qml/StatusBar.qml qml/ApprovalsView.qml qml/SessionTabs.qml qml/RemoteSwitch.qml qml/KillSwitchBar.qml qml/ConfigView.qml qml/ConnectionBanner.qml qml/DevicesView.qml qml/UndoView.qml qml/SavedPasswords.qml qml/ChoicesView.qml
     SOURCES src/DaemonClient.h src/DaemonClient.cpp src/ApprovalNotifier.h src/ApprovalNotifier.cpp
             src/MicWatcher.h src/MicWatcher.cpp src/DesktopNotify.h src/DesktopNotify.cpp src/LauncherBadge.h src/LauncherBadge.cpp
             src/Sidebar.h src/Sidebar.cpp src/PanelService.h src/PanelService.cpp src/LayerShellDock.h src/LayerShellDock.cpp
-            src/TrayState.h src/TrayState.cpp src/TrayItem.h src/TrayItem.cpp src/TrayCounts.h src/PasswordStore.h src/PasswordStore.cpp
+            src/TrayState.h src/TrayState.cpp src/TrayItem.h src/TrayItem.cpp src/TrayCounts.h src/PasswordStore.h src/PasswordStore.cpp src/ChoiceStore.h src/ChoiceStore.cpp
 )
 target_link_libraries(nisse-panel PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Network LayerShellQt::Interface)
 install(TARGETS nisse-panel RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
@@ -27,6 +27,12 @@ target_compile_definitions(tst_chat PRIVATE QUICK_TEST_SOURCE_DIR="${CMAKE_CURRE
 target_link_libraries(tst_chat PRIVATE Qt6::QuickTest Qt6::Quick)
 add_test(NAME tst_chat COMMAND tst_chat)
 set_tests_properties(tst_chat PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The install choices as Settings reads and changes them (N-306h): scripts stand in for the programs.
+add_executable(tst_choicestore tests/tst_choicestore.cpp src/ChoiceStore.cpp)
+target_include_directories(tst_choicestore PRIVATE src)
+target_link_libraries(tst_choicestore PRIVATE Qt6::Test Qt6::Core)
+add_test(NAME tst_choicestore COMMAND tst_choicestore)
 
 # The notification policy and the microphone check (plain Qt Test, no window).
 add_executable(tst_notifier tests/tst_notifier.cpp src/ApprovalNotifier.cpp src/MicWatcher.cpp)

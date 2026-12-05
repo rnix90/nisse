@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Read};
+use std::os::unix::fs::OpenOptionsExt;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -270,6 +271,8 @@ impl Engine {
         let lock = fs::File::options()
             .create(true)
             .append(true)
+            // whoever can open it can hold it
+            .mode(0o600)
             .open(self.dir.join(LOCK_FILE))
             .map_err(|e| format!("cannot open {LOCK_FILE}: {e}"))?;
         lock.try_lock().map_err(|_| "another change is being made")?;

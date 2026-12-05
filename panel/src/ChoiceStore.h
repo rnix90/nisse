@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#pragma once
+
+#include <QObject>
+#include <QPointer>
+#include <QProcess>
+#include <QString>
+#include <functional>
+
+// The install choices as Settings reads and changes them (N-306h). Listing is done as the person. A change goes through
+// pkexec, which asks for an administrator's password in the system's own box and runs `nisse-choices change` and nothing
+// else. One change at a time.
+class ChoiceStore : public QObject
+{
+    Q_OBJECT
+    // The output of `nisse-choices list --json` and of `nisse-extras list`, as they came; empty when there is none.
+    Q_PROPERTY(QString choices READ choices NOTIFY changed)
+    Q_PROPERTY(QString extras READ extras NOTIFY changed)
+    // A listing program is there and did not give a usable list.
+    Q_PROPERTY(bool failed READ failed NOTIFY changed)
+    // The id being changed; empty when nothing is.
+    Q_PROPERTY(QString busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(QString errorId READ errorId NOTIFY errorChanged)
+    Q_PROPERTY(QString error READ error NOTIFY errorChanged)
+
+public:
+    explicit ChoiceStore(const QString &choices = QStringLiteral("/usr/bin/nisse-choices"),
+                         const QString &extras = QStringLiteral("/usr/bin/nisse-extras"),
+                         const QString &elevate = QStringLiteral("/usr/bin/pkexec"), QObject *parent = nullptr);
+    ~ChoiceStore() override;
+
+    QString choices() const { return m_choices; }
+    QString extras() const { return m_extras; }
+    bool failed() const { return m_choicesFailed || m_extrasFailed; }
+    QString busy() const { return m_busy; }
+    QString errorId() const { return m_errorId; }
+    QString error() const { return m_error; }
+
+    Q_INVOKABLE void refresh();
+    Q_INVOKABLE void change(const QString &id, const QString &value);
+
+signals:
+    void changed();
+    void busyChanged();
+    void errorChanged();
+
+private:
+    // Runs a listing; `done` gets what it printed, and whether a program that is there gave nothing usable.
+    void list(const QString &program, const QStringList &arguments, std::function<void(const QByteArray &, bool)> done);
+    void setError(const QString &id, const QString &error);
+
+    QString m_choicesProgram;
+    QString m_extrasProgram;
+    QString m_elevateProgram;
+    QString m_choices;
+    QString m_extras;
+    bool m_choicesFailed = false;
+    bool m_extrasFailed = false;
+    QString m_busy;
+    QPointer<QProcess> m_changing;
+    QString m_errorId;
+    QString m_error;
+};

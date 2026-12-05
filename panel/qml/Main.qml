@@ -117,6 +117,7 @@ ApplicationWindow {
         ConfigView {
             client: daemon
             passwords: savedPasswords
+            choiceStore: choices
             chatsWorking: tabs.workingCount
         }
     }

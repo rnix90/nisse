@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        26%{?dist}
+Release:        27%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -24,6 +24,9 @@ Requires:       nisse-branding >= 0.2-6
 Requires:       hicolor-icon-theme
 # The desktop notice for a waiting approval is held back while a microphone is in use; that is read with pw-dump.
 Requires:       pipewire-utils
+# Settings changes a setup choice through pkexec and nisse-choices (N-306h)
+Requires:       /usr/bin/pkexec
+Recommends:     nisse-choices >= 0.1-7
 # the setup banner's Open Setup button starts nisse-welcome (N-515c)
 Recommends:     nisse-welcome
 
@@ -70,6 +73,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-27
+- Settings has a Choices section: what setup asked can be changed later, after an administrator's password (N-306h)
+
 * Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-26
 - The device name hint names nobody
 

@@ -31,6 +31,8 @@ rpm -qp --requires "$rpmf" | grep -q 'qt6-qtdeclarative' || fail "RPM must requi
 rpm -qp --requires "$rpmf" | grep -qE '^nisse-branding >= 0\.2-6' || fail "RPM must require nisse-branding >= 0.2-6 (the tray item's icons)"
 # N-205: the microphone check runs pw-dump, so the package must pull it in.
 rpm -qp --requires "$rpmf" | grep -qx 'pipewire-utils' || fail "RPM must require pipewire-utils (the notice is held back while a microphone is in use)"
+# N-306h: Settings changes a choice through pkexec
+rpm -qp --requires "$rpmf" | grep -qx '/usr/bin/pkexec' || fail "RPM must require pkexec (the Choices section of Settings)"
 [ "$(rpm -qp --qf '%{LICENSE}' "$rpmf")" = "GPL-2.0-or-later" ] || fail "License must be GPL-2.0-or-later"
 # N-415a: the panel is a docked sidebar that runs from login. It needs the layer-shell plugin at run time (loaded, not linked, so
 # only an explicit Requires finds it) and an autostart entry that starts it closed.

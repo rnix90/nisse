@@ -347,3 +347,37 @@ fn a_second_change_while_one_runs_is_refused() {
         "the lock is free again"
     );
 }
+
+// The panel sends a checklist with nothing ticked as one empty argument.
+#[test]
+fn a_change_to_an_empty_list_applies_an_empty_list() {
+    let e = Env::new("change-empty");
+    fs::write(
+        e.dir.join("choices.d").join("30-kit.toml"),
+        format!(
+            "id = \"kit\"\ntitle = \"Kit\"\ndescription = \"D\"\nstage = \"firstboot\"\norder = 30\nkind = \"multi\"\ndefault = [\"one\"]\n\n[apply]\ncommand = [\"{}\", \"apply\", \"{{value}}\"]\n",
+            e.dir.join("tool").display()
+        ),
+    )
+    .unwrap();
+    let o = e.run(&["change", "kit", ""]);
+    assert!(o.status.success(), "{}", said(&o));
+    assert_eq!(e.log(), ["apply "]);
+    assert!(
+        out(&e.run(&["export"])).contains("kit = []"),
+        "{}",
+        out(&e.run(&["export"]))
+    );
+}
+
+// Anyone who can open the lock can hold it, so only its owner may.
+#[test]
+fn only_the_owner_can_open_the_change_lock() {
+    let e = Env::new("change-lock");
+    assert!(e.run(&["change", "mode", "limited"]).status.success());
+    let mode = fs::metadata(e.dir.join("state").join("change.lock"))
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o600, "{mode:o}");
+}

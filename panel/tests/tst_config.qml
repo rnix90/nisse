@@ -61,11 +61,25 @@ TestCase {
         function remove(name) {}
     }
 
+    QtObject {
+        id: choiceStub
+        property string choices: ""
+        property string extras: ""
+        property bool failed: false
+        property string busy: ""
+        property string errorId: ""
+        property string error: ""
+        property int asked: 0
+        function refresh() { asked++ }
+        function change(id, value) {}
+    }
+
     ConfigView {
         id: view
         anchors.fill: parent
         client: stub
         passwords: passwordStub
+        choiceStore: choiceStub
     }
 
     function init() {
@@ -80,6 +94,19 @@ TestCase {
         verify(saved)
         compare(saved.store, passwordStub)
         verify(passwordStub.asked > 0)
+    }
+
+    // N-306h: the section is there when there is something to choose, under its heading.
+    function test_the_choices_are_part_of_the_settings() {
+        var choices = findChild(view, "choicesView")
+        verify(choices)
+        compare(choices.store, choiceStub)
+        verify(choiceStub.asked > 0)
+        compare(findChild(view, "choicesHeading").visible, false)
+        choiceStub.choices = JSON.stringify([{id: "ssh", title: "Enable SSH Login", kind: "bool", options: [], effective: false}])
+        compare(findChild(view, "choicesHeading").visible, true)
+        compare(findChild(view, "choicesHeading").text, "Choices")
+        choiceStub.choices = ""
     }
 
     function test_it_shows_what_the_daemon_is_using() {

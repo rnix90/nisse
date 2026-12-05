@@ -11,6 +11,8 @@ Item {
     property var client
     // The saved passwords (N-621): the screen service holds them, not the daemon.
     property var passwords
+    // The setup choices (N-306h), listed as the person and changed with an administrator's password.
+    property var choiceStore
     // How many chats have a turn in progress (the undo list is disabled while any does, N-311).
     property int chatsWorking: 0
 
@@ -443,6 +445,18 @@ Item {
                 objectName: "savedPasswords"
                 Layout.fillWidth: true
                 store: root.passwords
+            }
+            Label {
+                objectName: "choicesHeading"
+                visible: choicesView.hasContent
+                text: "Choices"
+                font.bold: true
+            }
+            ChoicesView {
+                id: choicesView
+                objectName: "choicesView"
+                Layout.fillWidth: true
+                store: root.choiceStore
             }
             Label { text: "Kill Switch"; font.bold: true }
             KillSwitchBar {

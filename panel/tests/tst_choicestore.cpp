@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The install choices as Settings reads and changes them (N-306h): shell scripts stand in for the three programs.
+#include "ChoiceStore.h"
+
+#include <QFile>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QtTest>
+
+class TstChoiceStore : public QObject
+{
+    Q_OBJECT
+
+private:
+    QTemporaryDir m_dir;
+
+    QString script(const QString &name, const QByteArray &body)
+    {
+        const QString path = m_dir.filePath(name);
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly))
+            qFatal("cannot write the script");
+        file.write("#!/bin/sh\n" + body + "\n");
+        file.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        return path;
+    }
+
+    QByteArray said(const QString &name)
+    {
+        QFile file(m_dir.filePath(name));
+        return file.open(QIODevice::ReadOnly) ? file.readAll().trimmed() : QByteArray();
+    }
+
+    // `elevate` records what it was asked to run, then does as told.
+    QString elevate(const QByteArray &then)
+    {
+        return script("elevate", "echo \"$@\" >> '" + m_dir.path().toUtf8() + "/ran'\n" + then);
+    }
+
+    QString choices(const QByteArray &body = "echo '[{\"id\":\"ssh\"}]'")
+    {
+        return script("choices", "echo \"$@\" >> '" + m_dir.path().toUtf8() + "/listed'\n" + body);
+    }
+
+    QString extras(const QByteArray &body = "echo '{\"items\":[],\"reboot\":false}'") { return script("extras", body); }
+
+private slots:
+    void init()
+    {
+        QFile::remove(m_dir.filePath("ran"));
+        QFile::remove(m_dir.filePath("listed"));
+    }
+
+    void a_listing_is_handed_on_as_it_came()
+    {
+        ChoiceStore store(choices(), extras(), elevate("exit 0"));
+        store.refresh();
+        QTRY_COMPARE(store.choices(), QStringLiteral("[{\"id\":\"ssh\"}]\n"));
+        QTRY_COMPARE(store.extras(), QStringLiteral("{\"items\":[],\"reboot\":false}\n"));
+        QVERIFY(!store.failed());
+        QCOMPARE(said("listed"), QByteArray("list --json --stage firstboot"));
+    }
+
+    void a_listing_that_fails_or_makes_no_sense_is_a_failure()
+    {
+        for (const char *body : {"exit 1", "echo nonsense", "echo '{}'"}) {
+            ChoiceStore store(choices(body), extras(), elevate("exit 0"));
+            store.refresh();
+            QTRY_VERIFY2(store.failed(), body);
+            QCOMPARE(store.choices(), QString());
+        }
+        ChoiceStore store(choices(), extras("exit 1"), elevate("exit 0"));
+        store.refresh();
+        QTRY_VERIFY(store.failed());
+        // and a later good listing clears it
+        extras();
+        store.refresh();
+        QTRY_VERIFY(!store.failed());
+    }
+
+    void without_the_programs_there_is_nothing_and_no_failure()
+    {
+        ChoiceStore store(m_dir.filePath("absent"), m_dir.filePath("absent too"), elevate("exit 0"));
+        QSignalSpy changed(&store, &ChoiceStore::changed);
+        store.refresh();
+        QTRY_VERIFY(changed.count() > 0);
+        QCOMPARE(store.choices(), QString());
+        QVERIFY(!store.failed());
+    }
+
+    void a_change_asks_for_exactly_that_command_and_lists_again()
+    {
+        const QString engine = choices();
+        ChoiceStore store(engine, extras(), elevate("sleep 0.3"));
+        store.change("ssh", "true");
+        QCOMPARE(store.busy(), QStringLiteral("ssh"));
+        // one at a time
+        store.change("sunshine", "true");
+        QCOMPARE(store.busy(), QStringLiteral("ssh"));
+        QTRY_COMPARE(store.busy(), QString());
+        QCOMPARE(said("ran"), (engine + " change ssh true").toUtf8());
+        QTRY_VERIFY(!said("listed").isEmpty());
+        QCOMPARE(store.error(), QString());
+    }
+
+    void an_empty_list_is_sent_as_one_empty_argument()
+    {
+        ChoiceStore store(choices(), extras(), elevate("echo \"$#\" > '" + m_dir.path().toUtf8() + "/count'"));
+        store.change("extras", "");
+        QTRY_COMPARE(store.busy(), QString());
+        QCOMPARE(said("count"), QByteArray("4"));
+    }
+
+    void a_dismissed_or_refused_password_box_says_not_changed()
+    {
+        for (const char *code : {"exit 126", "exit 127"}) {
+            ChoiceStore store(choices(), extras(), elevate(code));
+            store.change("ssh", "true");
+            QTRY_COMPARE(store.busy(), QString());
+            QCOMPARE(store.errorId(), QStringLiteral("ssh"));
+            QCOMPARE(store.error(), QStringLiteral("Not changed."));
+        }
+    }
+
+    void a_change_that_fails_says_what_the_engine_said()
+    {
+        ChoiceStore store(choices(), extras(), elevate("echo noise >&2; echo 'error: it went wrong' >&2; exit 1"));
+        store.change("ssh", "true");
+        QTRY_COMPARE(store.error(), QStringLiteral("it went wrong"));
+        QCOMPARE(store.errorId(), QStringLiteral("ssh"));
+        QTRY_VERIFY(!said("listed").isEmpty());
+        // trying again starts clean
+        elevate("exit 0");
+        store.change("ssh", "true");
+        QCOMPARE(store.error(), QString());
+    }
+
+    // The panel may be closed or restarted during a long install: what is running as root goes on, and nothing waits.
+    void a_change_goes_on_after_the_store_is_gone()
+    {
+        auto *store = new ChoiceStore(choices(), extras(), elevate("sleep 1; : > '" + m_dir.path().toUtf8() + "/done'"));
+        store->change("ssh", "true");
+        QTRY_VERIFY(!said("ran").isEmpty());
+        QElapsedTimer taken;
+        taken.start();
+        delete store;
+        QVERIFY2(taken.elapsed() < 500, "closing waited for the change");
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(m_dir.filePath("done")), 5000);
+    }
+
+    void a_password_program_that_is_missing_is_said()
+    {
+        ChoiceStore store(choices(), extras(), m_dir.filePath("absent"));
+        store.change("ssh", "true");
+        QTRY_COMPARE(store.busy(), QString());
+        QCOMPARE(store.error(), QStringLiteral("Not changed."));
+    }
+};
+
+QTEST_GUILESS_MAIN(TstChoiceStore)
+#include "tst_choicestore.moc"

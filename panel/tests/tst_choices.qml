@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+import QtQuick
+import QtTest
+import "../qml"
+
+// The Choices section of Settings (N-306h) over a stand-in store.
+TestCase {
+    id: tc
+    name: "choices"
+    when: windowShown
+    width: 520
+    height: 1600
+    visible: true
+
+    function listing() {
+        return [
+            {id: "sudo-mode", title: "Administrator Rights for the AI", kind: "enum", effective: "full", current: "full",
+             options: [{value: "full", title: "All Passwordless"}, {value: "limited", title: "Limited, Ask Me"}]},
+            {id: "ssh", title: "Enable SSH Login", kind: "bool", options: [], effective: false, current: "false"},
+            {id: "web-ui", title: "Settings Page", kind: "enum", effective: "lan", current: null,
+             options: [{value: "this-pc", title: "This Computer Only"}, {value: "lan", title: "Local Network"}]},
+            {id: "eye", title: "Eye", kind: "enum", effective: "claude", current: "claude",
+             options: [{value: "claude", title: "Claude"}, {value: "local", title: "Local Model", terms: "What it is: Ollama."}]},
+            {id: "boards", title: "Development Boards", kind: "multi", effective: ["esp32"], current: ""},
+            {id: "extras", title: "Proprietary and Third-Party Options", kind: "multi", effective: [], current: ""},
+            {id: "taskbar-pins", title: "Taskbar Apps", kind: "multi", effective: [], current: ""}
+        ]
+    }
+
+    function catalog(reboot) {
+        function item(id, group, installed, accept) {
+            return {id: id, title: "T " + id, summary: "S " + id, source: "src", license: "lic", group: group,
+                    installed: installed, accept: accept, terms: accept ? "Terms of " + id : "", warning: ""}
+        }
+        return {items: [item("esp32", "boards", false, false), item("arduino", "boards", true, false),
+                        item("codecs", "extras", false, false), item("chrome", "extras", false, true)], reboot: reboot === true}
+    }
+
+    QtObject {
+        id: stub
+        property string choices: ""
+        property string extras: ""
+        property bool failed: false
+        property string busy: ""
+        property string errorId: ""
+        property string error: ""
+        property var changes: []
+        property int refreshed: 0
+        function refresh() { refreshed += 1 }
+        function change(id, value) { changes.push([id, value]) }
+    }
+
+    ChoicesView {
+        id: view
+        width: parent.width
+        store: stub
+    }
+
+    function part(name) { return findChild(view, name) }
+    function sent() { return JSON.stringify(stub.changes) }
+
+    function init() {
+        view.visible = true
+        stub.failed = false
+        stub.busy = ""
+        stub.errorId = ""
+        stub.error = ""
+        stub.choices = ""
+        stub.extras = ""
+        stub.choices = JSON.stringify(listing())
+        stub.extras = JSON.stringify(catalog(false))
+        stub.changes = []
+        part("termsDialog").close()
+        part("removeDialog").close()
+        tryVerify(function () { return part("switch_ssh") !== null })
+        wait(20)
+    }
+
+    function test_a_switch_asks_for_the_change_and_keeps_showing_what_is_in_place() {
+        var s = part("switch_ssh")
+        compare(s.checked, false)
+        mouseClick(s)
+        compare(sent(), '[["ssh","true"]]')
+        compare(part("switch_ssh").checked, false)
+        var now = listing()
+        now[1].current = "true"
+        stub.choices = JSON.stringify(now)
+        tryCompare(part("switch_ssh"), "checked", true)
+    }
+
+    function test_a_pick_one_choice_asks_and_keeps_showing_what_is_in_place() {
+        var c = part("combo_sudo-mode")
+        compare(c.currentText, "All Passwordless")
+        c.currentIndex = 1
+        c.activated(1)
+        compare(sent(), '[["sudo-mode","limited"]]')
+        compare(c.currentText, "All Passwordless")
+        // with nothing to ask what is in place, the answer is shown
+        compare(part("combo_web-ui").currentText, "Local Network")
+    }
+
+    function test_an_option_with_terms_is_asked_about_first() {
+        var c = part("combo_eye")
+        c.currentIndex = 1
+        c.activated(1)
+        tryCompare(part("termsDialog"), "opened", true)
+        compare(sent(), "[]")
+        compare(part("termsText").text, "What it is: Ollama.")
+        part("termsDialog").reject()
+        tryCompare(part("termsDialog"), "visible", false)
+        compare(sent(), "[]")
+        compare(c.currentText, "Claude")
+        c.currentIndex = 1
+        c.activated(1)
+        tryCompare(part("termsDialog"), "opened", true)
+        part("termsDialog").accept()
+        compare(sent(), '[["eye","local"]]')
+    }
+
+    function test_a_checklist_shows_what_is_installed_and_changes_nothing_until_apply() {
+        compare(part("box_arduino").checked, true)
+        compare(part("box_esp32").checked, false)
+        compare(part("apply_boards").enabled, false)
+        mouseClick(part("box_esp32"))
+        compare(part("box_esp32").checked, true)
+        compare(sent(), "[]")
+        compare(part("apply_boards").enabled, true)
+        mouseClick(part("apply_boards"))
+        compare(sent(), '[["boards","esp32,arduino"]]')
+    }
+
+    function test_an_item_with_a_license_is_ticked_only_after_accept() {
+        mouseClick(part("box_chrome"))
+        tryCompare(part("termsDialog"), "opened", true)
+        compare(part("box_chrome").checked, false)
+        part("termsDialog").reject()
+        tryCompare(part("termsDialog"), "visible", false)
+        compare(part("box_chrome").checked, false)
+        compare(part("apply_extras").enabled, false)
+        mouseClick(part("box_chrome"))
+        tryCompare(part("termsDialog"), "opened", true)
+        part("termsDialog").accept()
+        compare(part("box_chrome").checked, true)
+        mouseClick(part("apply_extras"))
+        compare(sent(), '[["extras","chrome"]]')
+    }
+
+    function test_an_apply_that_removes_something_asks_first() {
+        mouseClick(part("box_arduino"))
+        mouseClick(part("apply_boards"))
+        tryCompare(part("removeDialog"), "opened", true)
+        compare(sent(), "[]")
+        compare(part("removeText").text, "Remove T arduino?")
+        part("removeDialog").reject()
+        tryCompare(part("removeDialog"), "visible", false)
+        compare(sent(), "[]")
+        mouseClick(part("apply_boards"))
+        tryCompare(part("removeDialog"), "opened", true)
+        part("removeDialog").accept()
+        compare(sent(), '[["boards",""]]')
+    }
+
+    function test_while_a_change_runs_nothing_else_can_be_touched() {
+        compare(part("choicesBusy").visible, false)
+        mouseClick(part("box_esp32"))
+        stub.busy = "ssh"
+        compare(part("choicesBusy").visible, true)
+        compare(part("choicesBusy").text, "Working...")
+        for (var name of ["switch_ssh", "combo_sudo-mode", "box_esp32", "apply_boards"])
+            compare(part(name).enabled, false, name)
+        mouseClick(part("switch_ssh"))
+        compare(sent(), "[]")
+    }
+
+    function test_a_listing_that_failed_says_so_and_can_be_tried_again() {
+        compare(part("choicesFailed").visible, false)
+        stub.choices = ""
+        stub.extras = ""
+        stub.failed = true
+        compare(part("choicesFailed").visible, true)
+        compare(part("choicesFailed").text, "Choices couldn't load.")
+        var before = stub.refreshed
+        compare(part("choicesRetry").text, "Try Again")
+        mouseClick(part("choicesRetry"))
+        compare(stub.refreshed, before + 1)
+    }
+
+    function test_a_failed_change_says_why_under_its_choice() {
+        stub.errorId = "ssh"
+        stub.error = "it went wrong"
+        compare(part("choiceError_ssh").visible, true)
+        compare(part("choiceError_ssh").text, "it went wrong")
+        compare(part("choiceError_sudo-mode").visible, false)
+    }
+
+    function test_taskbar_apps_are_not_here_and_a_restart_is_said() {
+        compare(part("choice_taskbar-pins"), null)
+        compare(part("choicesReboot").visible, false)
+        stub.extras = JSON.stringify(catalog(true))
+        compare(part("choicesReboot").visible, true)
+        compare(part("choicesReboot").text, "Restart to finish.")
+    }
+
+    function test_it_asks_again_when_shown_and_says_whether_there_is_anything() {
+        compare(view.hasContent, true)
+        view.visible = false
+        var before = stub.refreshed
+        view.visible = true
+        compare(stub.refreshed, before + 1)
+        stub.choices = ""
+        stub.extras = ""
+        compare(view.hasContent, false)
+        stub.failed = true
+        compare(view.hasContent, true)
+    }
+}

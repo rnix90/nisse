@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "DaemonClient.h"
+#include "ChoiceStore.h"
 #include "PasswordStore.h"
 #include "LauncherBadge.h"
 #include "LayerShellDock.h"
@@ -457,6 +458,8 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("daemon"), &client);
     PasswordStore savedPasswords;
     engine.rootContext()->setContextProperty(QStringLiteral("savedPasswords"), &savedPasswords);
+    ChoiceStore choiceStore;
+    engine.rootContext()->setContextProperty(QStringLiteral("choices"), &choiceStore);
     engine.rootContext()->setContextProperty(QStringLiteral("sidebar"), &sidebar);
     engine.rootContext()->setContextProperty(QStringLiteral("trayCounts"), &trayCounts);
     engine.rootContext()->setContextProperty(QStringLiteral("sidebarDocked"), docked);
