@@ -83,6 +83,7 @@ kind = "enum"                     # bool, enum, text or multi (a list)
 default = "full"                  # bool: true or false; enum: one of the options; text: a valid string
 
 [[options]]                       # enum only, at least two, values unique, lowercase letters, digits and dashes
+# terms = """..."""                 # optional: shown with Accept before this option is applied (N-621); never on the default
 value = "full"
 title = "All Passwordless"
 description = "..."

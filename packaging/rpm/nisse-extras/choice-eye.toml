@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Who looks at the screen for the AI (ledger N-621, design section 9). After the proprietary options (order 80), where the
+# NVIDIA driver is ticked, and before the browser and the taskbar pins. Local Model carries terms, so setup asks for
+# Accept first; the install itself runs afterwards in the background (nisse-eye-install.service).
+id = "eye"
+title = "Eye"
+description = "Who looks at the screen when the AI uses it."
+stage = "firstboot"
+order = 82
+kind = "enum"
+default = "claude"
+
+[[options]]
+value = "claude"
+title = "Claude"
+description = "Claude looks itself."
+
+[[options]]
+value = "local"
+title = "Local Model"
+description = "Needs a capable graphics card. Downloads about 8 GB in the background."
+terms = """
+What it is: Ollama, a program that runs AI models on this computer, and the Qwen3-VL vision model, which reads the screen.
+
+NVIDIA software: Ollama includes NVIDIA's CUDA libraries. They are proprietary, under NVIDIA's CUDA Toolkit license (https://docs.nvidia.com/cuda/eula/). Accepting means you agree to it.
+
+Other licenses: Ollama is MIT, and the libraries it bundles carry their own. The model is Apache-2.0.
+
+What this changes: about 8 GB is downloaded in the background (9 with an AMD card) and takes 10 GB or more of disk space. While it looks it uses about 8 GB of memory. nisse tells you when it is ready. An NVIDIA card also needs the NVIDIA Graphics Driver. Choosing Claude later removes it all.
+"""
+
+[apply]
+command = ["/usr/libexec/nisse/nisse-eye-setup", "{value}"]
+status = ["/usr/libexec/nisse/nisse-eye-setup", "status"]

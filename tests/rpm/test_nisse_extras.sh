@@ -14,7 +14,7 @@ files="$(rpm -qlp "$rpm_path")"
 for f in /usr/bin/nisse-extras /usr/share/nisse/choices.d/80-extras.toml; do
     printf '%s\n' "$files" | grep -qxF "$f" || fail "nisse-extras lacks $f"
 done
-for f in /usr/libexec/nisse/nisse-extras-retry /usr/lib/systemd/system/nisse-extras-retry.service /usr/lib/systemd/system-preset/85-nisse-extras.preset /usr/libexec/nisse/nisse-fetch-board /usr/share/nisse/choices.d/70-boards.toml /etc/profile.d/nisse-boards.sh /usr/share/nisse/extras.d/boards.pins /usr/libexec/nisse/nisse-browser-setup /usr/share/nisse/choices.d/85-browser.toml /etc/xdg/mimeapps.list; do
+for f in /usr/libexec/nisse/nisse-extras-retry /usr/lib/systemd/system/nisse-extras-retry.service /usr/lib/systemd/system-preset/85-nisse-extras.preset /usr/libexec/nisse/nisse-fetch-board /usr/share/nisse/choices.d/70-boards.toml /etc/profile.d/nisse-boards.sh /usr/share/nisse/extras.d/boards.pins /usr/libexec/nisse/nisse-browser-setup /usr/share/nisse/choices.d/85-browser.toml /etc/xdg/mimeapps.list /usr/libexec/nisse/nisse-fetch-ollama /usr/libexec/nisse/nisse-eye-setup /usr/share/nisse/choices.d/82-eye.toml /usr/share/nisse/extras.d/ollama.pins /usr/lib/systemd/system/nisse-ollama.service /usr/lib/sysusers.d/nisse-ollama.conf /usr/lib/systemd/system/nisse-eye-install.service; do
     printf '%s'$'
 ' "$files" | grep -qxF "$f" || fail "nisse-extras lacks $f"
 done
@@ -35,7 +35,7 @@ done
 echo "ok   it requires dnf, rpm, curl, gnupg2, distribution-gpg-keys, runuser and notify-send"
 
 # nothing third-party is shipped in the package itself: only manifests and the command
-bad="$(printf '%s\n' "$files" | grep -v -E '^/usr/(bin/nisse-extras|share/(nisse/(choices|extras)\.d(/.*)?|licenses/.*))$|^/var/lib/nisse(/extras)?$|^/usr/share/nisse$|^/usr/libexec/nisse(/nisse-extras-retry)?$|^/usr/lib/systemd/system/nisse-extras-retry.service$|^/usr/lib/systemd/system-preset/85-nisse-extras.preset$|^/usr/libexec/nisse/nisse-fetch-board$|^/etc/profile.d/nisse-boards.sh$|^/usr/libexec/nisse/nisse-browser-setup$|^/etc/xdg/mimeapps.list$' || true)"
+bad="$(printf '%s\n' "$files" | grep -v -E '^/usr/(bin/nisse-extras|share/(nisse/(choices|extras)\.d(/.*)?|licenses/.*))$|^/var/lib/nisse(/extras)?$|^/usr/share/nisse$|^/usr/libexec/nisse(/nisse-extras-retry)?$|^/usr/lib/systemd/system/nisse-extras-retry.service$|^/usr/lib/systemd/system-preset/85-nisse-extras.preset$|^/usr/libexec/nisse/nisse-fetch-board$|^/etc/profile.d/nisse-boards.sh$|^/usr/libexec/nisse/nisse-browser-setup$|^/etc/xdg/mimeapps.list$|^/usr/libexec/nisse/nisse-(fetch-ollama|eye-setup)$|^/usr/lib/systemd/system/nisse-(ollama|eye-install).service$|^/usr/lib/sysusers.d/nisse-ollama.conf$' || true)"
 [ -z "$bad" ] || fail "unexpected files in the package: $bad"
 echo "ok   the package holds only the command and manifests"
 

@@ -1,0 +1,97 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Installs the local eye (ledger N-621, docs/nisse-screen.md): Ollama's own build, because Fedora's package cannot use an
+# NVIDIA card or run the model. Run as root by nisse-eye-setup, from nisse-eye-install.service:
+#   nisse-fetch-ollama install
+# The program goes to /opt/ollama, pinned by version and sha256 (extras.d/ollama.pins) and checked BEFORE it is unpacked;
+# the model is fetched through its own service into /opt/ollama-models. Only when the model is there does
+# /etc/nisse/eye.toml name it as the system's eye. NISSE_ROOT (a prefix for the folders) and NISSE_OLLAMA_PINS are for tests.
+set -u
+umask 022
+root="${NISSE_ROOT:-}"
+pins="${NISSE_OLLAMA_PINS:-/usr/share/nisse/extras.d/ollama.pins}"
+dest="$root/opt/ollama"
+models="$root/opt/ollama-models"
+eye="$root/etc/nisse/eye.toml"
+host=127.0.0.1:11434
+work=""
+cleanup() { [ -z "$work" ] || rm -rf "$work"; }
+trap cleanup EXIT
+
+pin() { sed -n "s/^$1=//p" "$pins" | head -1; }
+die() { echo "nisse: $*" >&2; exit 1; }
+
+# download URL to NAME in the work folder, refused unless its sha256 is the pinned one
+fetch() { # url sha name
+    curl -fsSL --retry 3 --max-time 7200 -o "$work/$3" "$1" || die "could not download $1. Check the network connection and try again."
+    [ "$(sha256sum "$work/$3" | cut -d' ' -f1)" = "$2" ] || die "the checksum of $1 does not match the pinned one: refusing it."
+}
+
+unpack() { # name
+    tar --zstd -xf "$work/$1" -C "$work/tree" || die "$1 could not be unpacked. There may be too little free space."
+    rm -f "$work/$1"
+}
+
+has_amd_card() {
+    for vendor in "$root"/sys/class/drm/card*/device/vendor; do
+        [ -r "$vendor" ] && [ "$(cat "$vendor")" = 0x1002 ] && return 0
+    done
+    return 1
+}
+
+program() {
+    version="$(pin OLLAMA_VERSION)"
+    if [ -x "$dest/bin/ollama" ] && [ "$(cat "$dest/.nisse-version" 2>/dev/null)" = "$version" ]; then
+        return 0
+    fi
+    mkdir -p "$root/opt"
+    # what an earlier try left behind if it was killed
+    rm -rf "$root"/opt/ollama.??????
+    work="$(mktemp -d "$root/opt/ollama.XXXXXX")" || die "no room to work in /opt."
+    mkdir "$work/tree"
+    fetch "$(pin OLLAMA_URL)" "$(pin OLLAMA_SHA256)" ollama.tar.zst
+    unpack ollama.tar.zst
+    if has_amd_card; then
+        fetch "$(pin OLLAMA_ROCM_URL)" "$(pin OLLAMA_ROCM_SHA256)" rocm.tar.zst
+        unpack rocm.tar.zst
+    fi
+    echo "$version" > "$work/tree/.nisse-version"
+    rm -rf "$dest"
+    mv "$work/tree" "$dest" || die "Ollama could not be put in $dest."
+    rm -rf "$work"
+}
+
+model() {
+    name="$(pin OLLAMA_MODEL)"
+    mkdir -p "$models"
+    # the service's own account writes the models
+    [ -n "$root" ] || chown -R nisse-ollama:nisse-ollama "$models" || die "the model folder could not be handed to its service."
+    systemctl enable --now nisse-ollama.service >&2 || die "the local model service could not be started."
+    tries=0
+    until curl -fs --max-time 5 -o /dev/null "http://$host/api/version"; do
+        tries=$((tries + 1))
+        [ "$tries" -lt 60 ] || die "the local model service did not answer."
+        sleep 2
+    done
+    # Ollama's command wants a HOME, which a system service does not have
+    # its progress is not shown: only its own error line is worth passing on
+    work="$(mktemp -d)" || die "no room to work."
+    if ! HOME="$work" OLLAMA_HOST="$host" "$dest/bin/ollama" pull "$name" > "$work/pull" 2>&1; then
+        grep -a '^Error' "$work/pull" | tail -1 >&2
+        die "could not download the model $name. Check the network connection and try again."
+    fi
+    mkdir -p "$(dirname "$eye")"
+    printf 'kind = "ollama"\nbase_url = "http://%s"\nmodel = "%s"\n' "$host" "$name" > "$eye.new" && mv "$eye.new" "$eye" ||
+        die "the eye setting could not be written."
+}
+
+case "${1-}" in
+    install)
+        program
+        model
+        ;;
+    *)
+        echo "usage: nisse-fetch-ollama install" >&2
+        exit 2
+        ;;
+esac

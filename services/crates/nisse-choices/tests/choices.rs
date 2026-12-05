@@ -112,6 +112,39 @@ fn bad_manifests_are_rejected_with_a_reason() {
 }
 
 #[test]
+fn an_option_may_carry_terms_to_accept_but_never_the_default() {
+    let plain = parse_manifest(ENUM).unwrap();
+    assert!(plain.options.iter().all(|o| o.terms.is_empty()));
+    let with = |value: &str, terms: &str| {
+        ENUM.replace(
+            &format!("value = \"{value}\"\n"),
+            &format!("value = \"{value}\"\nterms = {terms}\n"),
+        )
+    };
+    let other = plain
+        .options
+        .iter()
+        .map(|o| o.value.clone())
+        .find(|v| Value::Str(v.clone()) != plain.default)
+        .unwrap();
+    let default = plain.default.to_arg();
+    let m = parse_manifest(&with(&other, "\"\"\"\nWhat it is.\n\nLicense: theirs.\n\"\"\"")).unwrap();
+    let option = m.options.iter().find(|o| o.value == other).unwrap();
+    assert_eq!(option.terms, "What it is.\n\nLicense: theirs.");
+    // an option nobody picked is applied without anyone having been asked
+    assert!(parse_manifest(&with(&default, "\"Something.\""))
+        .unwrap_err()
+        .contains("terms"));
+    assert!(parse_manifest(&with(&other, "\"\"")).unwrap_err().contains("terms"));
+    assert!(parse_manifest(&with(&other, "\"caf\u{e9}\""))
+        .unwrap_err()
+        .contains("terms"));
+    assert!(parse_manifest(&with(&other, "\"a\\u0007b\""))
+        .unwrap_err()
+        .contains("terms"));
+}
+
+#[test]
 fn enum_options_are_checked() {
     let one = ENUM.replace(
         "[[options]]\nvalue = \"limited\"\ntitle = \"Limited\"\ndescription = \"A popup asks.\"\n",

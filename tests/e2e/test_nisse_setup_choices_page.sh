@@ -94,4 +94,18 @@ measure extras 200 n306f-extras-page.png
 measure boards 200 n306f-boards-page.png
 measure taskbar 200 n306f-taskbar-page.png
 
+# N-621: an option with terms asks for Accept first; Cancel changes nothing, Accept applies it
+page="$s/usr/share/plasma/packages/org.nisse.setup.choices/contents/ui/main.qml"
+sed -e "s|@PAGE@|$page|" -e "s|@OUT@|$PWD/out/screens/n621-eye-terms.png|" tests/e2e/choices_accept_harness.qml > "$s/accept.qml"
+XDG_RUNTIME_DIR="$s/run" QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$s/stub:$s/usr/lib64/qt6/qml"     QT_PLUGIN_PATH="$s/usr/lib64/qt6/plugins" XDG_DATA_HOME="$s/home" NISSE_CHOICES_COMMAND="$s/engine"     dbus-run-session -- timeout 60 "$qmlbin" "$s/accept.qml" > "$s/accept.txt" 2>&1
+cp "$s/accept.txt" out/screens/n621-eye-accept.log
+line() { grep "$1 local=" "$s/accept.txt" | head -1; }
+case "$(line A1)" in *"local=false claude=true dialog=false"*) ok "accept: Claude is chosen to begin with" ;; *) bad "accept start: $(line A1) $(tail -3 "$s/accept.txt")" ;; esac
+case "$(line A2)" in *"local=false claude=true dialog=true title=Local Model"*) ok "accept: picking Local Model shows its terms and does not pick it yet" ;; *) bad "accept ask: $(line A2)" ;; esac
+case "$(line A3)" in *"local=false claude=true dialog=false"*) ok "accept: Cancel leaves Claude chosen" ;; *) bad "accept cancel: $(line A3)" ;; esac
+before="$(sed '/ACCEPTING/q' "$s/accept.txt" | grep -c 'Could not set "eye"')"
+after="$(sed -n '/ACCEPTING/,$p' "$s/accept.txt" | grep -c 'Could not set "eye"')"
+# there is no root helper here, so the answer that Accept sends is refused: that it was sent is what counts
+[ "$before" = 0 ] && [ "$after" = 1 ] && ok "accept: the answer is sent only after Accept" || bad "accept send: before=$before after=$after"
+
 [ "$failures" -eq 0 ] && { echo "PASS: the choices, options, boards and taskbar pages scroll to their ends"; exit 0; } || { echo "$failures failure(s)"; exit 1; }

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# What the local eye fetches (ledger N-621, docs/nisse-screen.md), checked by nisse-fetch-ollama before it is unpacked.
+# Read from the publisher's release on 2026-12-05 (the digests GitHub lists for its assets). To update, change the
+# version, both addresses and both checksums, then run the live check.
+OLLAMA_VERSION=v0.40.21
+OLLAMA_URL=https://github.com/ollama/ollama/releases/download/v0.40.21/ollama-linux-amd64.tar.zst
+OLLAMA_SHA256=cd138f8e33433ad7d5c227859e7dc04f6333e69fb1ad1729da5d972602064d7b
+OLLAMA_ROCM_URL=https://github.com/ollama/ollama/releases/download/v0.40.21/ollama-linux-amd64-rocm.tar.zst
+OLLAMA_ROCM_SHA256=84e990b5d562ae4dee488353e5fa3de92e8a4e7ab9da92380b3211598e83c304
+OLLAMA_MODEL=qwen3-vl:8b-instruct

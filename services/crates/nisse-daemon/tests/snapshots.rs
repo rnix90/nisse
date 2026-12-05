@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! N-306: a snapshot pair around every AI turn, and what is written to the audit log about it.
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -81,12 +80,21 @@ fn fake_script(name: &str, body: &str) -> (PathBuf, PathBuf) {
     let dir = scratch(name);
     let path = dir.join("batch");
     let args = dir.join("args");
-    fs::write(
-        &path,
-        format!("#!/bin/sh\necho \"$@\" >> '{}'\n{body}\n", args.display()),
-    )
-    .unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    let script = format!(
+        "#!/bin/sh
+echo \"$@\" >> '{}'
+{body}
+",
+        args.display()
+    );
+    // another process writes it: while this one holds a file open for writing, a script that a parallel test starts
+    // inherits it, and running ours then fails with "Text file busy"
+    let written = std::process::Command::new("/bin/sh")
+        .args(["-c", "printf %s \"$1\" > \"$2\" && chmod 755 \"$2\"", "sh", &script])
+        .arg(&path)
+        .status()
+        .unwrap();
+    assert!(written.success());
     (path, args)
 }
 

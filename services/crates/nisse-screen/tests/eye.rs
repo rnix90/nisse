@@ -80,8 +80,8 @@ fn locate_names_what_is_looked_for_and_gives_a_point() {
     assert!(prompt.contains("the 'Next' button"), "{prompt}");
 }
 
-/// The model that works on this system thinks before it answers, and its thinking counts against the answer's budget:
-/// with a small one the answer comes back empty.
+/// Some vision models a person may point the eye at think before they answer, even when asked not to, and the thinking
+/// counts against the answer's budget: with a small one the answer comes back empty.
 #[test]
 fn a_model_that_thinks_first_is_given_room_to_answer() {
     let server = stand_in(|_| said("[400, 450, 600, 550]"));

@@ -97,6 +97,8 @@ QVariantList parseListing(const QByteArray &json, QString *error)
                         {QStringLiteral("value"), oo.value(QLatin1String("value")).toString()},
                         {QStringLiteral("title"), oo.value(QLatin1String("title")).toString()},
                         {QStringLiteral("description"), oo.value(QLatin1String("description")).toString()},
+                        // what the person accepts before the option is applied; the engine leaves it out when there is none
+                        {QStringLiteral("terms"), oo.value(QLatin1String("terms")).toString()},
                     });
                 }
             }

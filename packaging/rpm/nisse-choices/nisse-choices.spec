@@ -5,7 +5,7 @@
 
 Name:           nisse-choices
 Version:        0.1
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        nisse install choices: manifests, answers and one engine that applies them
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -57,6 +57,9 @@ install -dm 0755 %{buildroot}%{_sharedstatedir}/nisse/choices
 %dir %{_sharedstatedir}/nisse/choices
 
 %changelog
+* Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-6
+- An option may carry `terms`, shown and accepted before it is applied; the default option may not (N-621)
+
 * Fri Dec 04 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-5
 - `list --no-current` lists without running any status command, for a front-end that never shows the current value (N-306f)
 

@@ -19,7 +19,7 @@ static const char *SAMPLE = R"JSON([
     "kind": "enum",
     "options": [
       {"value": "full", "title": "All passwordless", "description": "No prompts."},
-      {"value": "limited", "title": "Limited, ask me", "description": "A window asks."}
+      {"value": "limited", "title": "Limited, ask me", "description": "A window asks.", "terms": "What you accept."}
     ],
     "default": "full",
     "answer": null,
@@ -87,6 +87,9 @@ private Q_SLOTS:
         QCOMPARE(options.size(), 2);
         QCOMPARE(options.at(1).toMap().value(QStringLiteral("value")).toString(), QStringLiteral("limited"));
         QCOMPARE(options.at(1).toMap().value(QStringLiteral("title")).toString(), QStringLiteral("Limited, ask me"));
+        // an option that carries terms is asked about before it is applied (N-621)
+        QCOMPARE(options.at(0).toMap().value(QStringLiteral("terms")).toString(), QString());
+        QCOMPARE(options.at(1).toMap().value(QStringLiteral("terms")).toString(), QStringLiteral("What you accept."));
 
         const QVariantMap flag = list.at(1).toMap();
         QCOMPARE(flag.value(QStringLiteral("kind")).toString(), QStringLiteral("bool"));

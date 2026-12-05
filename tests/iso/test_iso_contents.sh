@@ -427,6 +427,8 @@ done < <(cat "$presets/80-nisse-desktop.preset" "$presets/85-display-manager.pre
 echo "presets: $checked enabled units checked in the image; not installed, skipped:${skipped:- none}" | fold -w 150
 
 # N-507e: the options retry service is enabled by its preset
+state="$(sudo systemctl --root="$merged" is-enabled nisse-eye-install.service 2>/dev/null || true)"
+case "$state" in enabled | enabled-runtime) ;; *) fail "nisse-eye-install.service is '$state' after the image applies its presets, expected enabled (N-621)" ;; esac
 state="$(sudo systemctl --root="$merged" is-enabled nisse-extras-retry.service 2>/dev/null || true)"
 case "$state" in enabled | enabled-runtime) ;; *) fail "nisse-extras-retry.service is '$state' after the image applies its presets, expected enabled (N-507e)" ;; esac
 
@@ -730,6 +732,12 @@ if grep -qE 'menuentry "(Start nisse"|Test this media)|Troubleshooting' "$cfg"; 
 [ -x "$root/usr/libexec/nisse/nisse-ssh-setup" ] || fail "nisse-ssh-setup is not in the image or not executable (N-517)"
 [ -x "$root/usr/sbin/sshd" ] || [ -x "$root/usr/bin/sshd" ] || fail "openssh-server is not in the image (N-517)"
 [ ! -e "$root/etc/ssh/sshd_config.d/10-nisse.conf" ] || fail "the image ships the nisse sshd drop-in, so SSH would already be set up (N-517)"
+
+# The eye (N-621): the choice and its installer are in the image, and no model or eye setting comes with it.
+[ -f "$root/usr/share/nisse/choices.d/82-eye.toml" ] && [ -x "$root/usr/libexec/nisse/nisse-fetch-ollama" ] && [ -x "$root/usr/libexec/nisse/nisse-eye-setup" ] || fail "the Eye choice is not in the image (N-621)"
+[ ! -e "$root/etc/nisse/eye.toml" ] && [ ! -e "$root/opt/ollama" ] || fail "the image ships a local eye already set up (N-621)"
+grep -q '^nisse-ollama:' "$root/etc/passwd" || fail "the local model's account is not in the image (N-621)"
+[ -f "$root/usr/lib/systemd/system/nisse-eye-install.service" ] || fail "the local eye's background install is not in the image (N-621)"
 
 # Screen control (N-621): the service is in the image, its socket is enabled, and nothing runs until asked.
 [ -x "$root/usr/bin/nisse-screen" ] || fail "the nisse-screen command is missing from the image (N-621)"

@@ -62,6 +62,33 @@ and the command line talk to the service's socket directly, so a value never cro
 
 ![Saved Passwords in the settings](screenshots/n-621-passwords.png)
 
+## The eye
+
+Which model looks is the "Eye" row of nisse's settings (the `vision` route; `docs/backends-config.md`). With Claude as
+the eye, `observe` hands the session the picture. With a local model, `observe` returns its description, `locate "the
+Next button"` returns a position and a crop to check it, and `look` still returns the picture, unless "Never Send
+Pictures to Claude" is on.
+
+First-boot setup asks: **Claude** (preselected) or **Local Model**. Local Model first shows its terms with Accept, because
+Ollama's build carries NVIDIA's CUDA libraries (proprietary; Bert, 2026-12-05). After Accept, setup carries on and
+`nisse-eye-install.service` does the install in the background:
+
+1. `nisse-fetch-ollama` puts Ollama's own build in `/opt/ollama`, pinned by version and sha256 in
+   `extras.d/ollama.pins` (the AMD add-on only with an AMD card).
+2. It starts `nisse-ollama.service` (its own account, this computer only) and fetches `qwen3-vl:8b-instruct` into
+   `/opt/ollama-models`.
+3. Only then does `/etc/nisse/eye.toml` name it as the system's eye, and the person gets a notice.
+
+While it has not succeeded it runs again at each start. Until then the eye is Claude. Choosing Claude stops it and
+removes all of it. About 8 GB of downloads. Setup is the only screen that offers this; later it is
+`sudo nisse-choices set eye local && sudo nisse-choices apply --id eye`, which asks for nothing.
+
+Fedora's `ollama` package is not used: 0.12.11 drives AMD cards or the CPU only and cannot load this model.
+
+Measured 2026-12-05 in a virtual machine, CPU only (8 cores), on a 1280x800 screen of nisse: six known buttons all
+found; about 80 s for a new screen, under 10 s for a further question about the same one; about 8 GB of memory while the
+model is loaded. Not measured on a graphics card.
+
 ## Who may use it
 
 | Caller | May |
@@ -139,6 +166,10 @@ because approvals are saved and logged.
 - Fedora's `plasma-keyboard` takes those keys always. With it, a login screen that followed a sign-out refused a typed
   password in 1 of 5 tries (30 ms waits). nisse ships a rebuild (`packaging/rpm/plasma-keyboard`): 12 of 12 logins with
   no waits, and its on-screen keyboard still appears on touch and types into the password box (virtual touchscreen).
+- The local model answers any program on this computer, and its model files are not pinned: Ollama checks them
+  against its registry.
+- A newer pinned version does not reinstall by itself: choose Claude, then Local Model again.
+- The local eye was installed for real only on a virtual machine with SELinux permissive (no denials recorded).
 - Tested on a virtual machine with one screen. Real graphics cards and several screens are not proven yet.
 - Text typed through the command line in a shell command is part of that command, which the audit log records. Claude
   Code also keeps what its tools were given in its own transcripts.
@@ -147,6 +178,7 @@ because approvals are saved and logged.
 
 - Unit tests: `cargo test -p nisse-screen` (in the build VM).
 - Package: `tools/rpm/build-rpm.sh nisse-screen && bash tests/rpm/test_nisse_screen.sh`.
+- The local eye's installer: `bash tests/rpm/test_fetch_ollama.sh`.
 - The patched keyboard: `tools/rpm/mock-build.sh plasma-keyboard && bash tests/rpm/test_plasma_keyboard.sh`.
 - A real machine: `tools/vm/screen_check.py` walks the first-boot setup, logs in, unlocks, reads back typed text and
   kills the service while a key is held, lets a second mouse stand in for the person, unlocks with a saved password, and reads the tray's indicator

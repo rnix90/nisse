@@ -211,9 +211,10 @@ async fn a_denial_is_answered_deny_with_who_and_why() {
 
 #[tokio::test]
 async fn an_approval_nobody_answers_expires_and_is_answered_deny() {
+    // two seconds: times are whole seconds, so a one-second wait can run out before the approval is seen waiting
     let (bin, dir) = asks_once("expire");
     let queue = Arc::new(ApprovalQueue::in_memory());
-    let events = start(runner(bin), supervised(Some(hook(&queue, 1))));
+    let events = start(runner(bin), supervised(Some(hook(&queue, 2))));
     let a = pending(&queue, 1).await.remove(0);
     finish(events).await;
 

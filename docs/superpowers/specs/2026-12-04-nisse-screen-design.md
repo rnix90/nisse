@@ -65,7 +65,7 @@ computer without the person having switched it on.
 
 Not proven: real graphics cards (a raw read is expected to fail on tiled pictures), more than one monitor, running as a
 confined SELinux service, characters that need compose or dead keys, the local eye with a real model on a real card
-(NVIDIA in particular: Fedora's `ollama` package is built for AMD's ROCm), asking KDE for the layout on the login and
+(NVIDIA and AMD alike: only a virtual machine's CPU has run it), asking KDE for the layout on the login and
 setup screens.
 
 ## 6. The service
@@ -150,9 +150,12 @@ system default; each person can change it later, including to a model on another
   If the eye cannot be reached, the tool fails and does not fall back to Claude. Honest limit: this governs nisse's screen
   tool; an AI with a shell could take a screenshot itself.
 - A local eye with the switch off that cannot be reached: `observe` says so, `look` still works.
-- The local model is Ollama from Fedora plus a vision model (the earlier project's, `qwen3-vl:8b-instruct`, to be
-  verified), downloaded after setup like the other optional software, never part of the image. Setup says it needs a
-  capable graphics card.
+- The local model is Ollama's own build plus a vision model (the earlier project's, `qwen3-vl:8b-instruct`), downloaded
+  after setup like the other optional software, never part of the image, both parts of the program pinned by sha256.
+  Setup says it needs a capable graphics card. (Bert, 2026-12-05, after a test: Fedora 44's `ollama` 0.12.11 uses only
+  AMD cards or the CPU and cannot load this model.)
+- Ollama's build carries NVIDIA's proprietary CUDA libraries, so choosing the local model shows terms with Accept first
+  (Bert, 2026-12-05). The install runs in the background after setup's answer, with a notice, retried at each start.
 
 ## 10. Testing
 

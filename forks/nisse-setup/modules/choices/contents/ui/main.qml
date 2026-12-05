@@ -15,7 +15,9 @@ import org.nisse.setup.choicesutil
 
 /**
  * The install choices (N-306e): one block per choice that an installed package declares for the first boot (nisse-choices
- * list), with its title and description. An answer is recorded and applied at once. With no choices the page is not shown.
+ * list), with its title and description. An answer is recorded and applied at once, except for an option that carries terms
+ * (the local eye model, N-621): those are shown first, and the answer is sent only on Accept. With no choices the page is
+ * not shown.
  * A `multi` choice (a list of apps: the taskbar pins, N-508c) is not here: it has a page of its own after this one, so what the
  * choices above install is in its list.
  */
@@ -26,6 +28,24 @@ PlasmaSetupComponents.SetupModule {
     readonly property var shown: ChoicesUtil.choices.filter(c => c.kind !== "multi")
 
     available: shown.length > 0
+    /** The option whose terms are being asked about, with the id of its choice; null while nothing is asked. */
+    property var asking: null
+    /** Counted up when a click is not an answer yet, so that the radio buttons show the answer again. */
+    property int redraw: 0
+
+    function pick(choice, option) {
+        if (option.terms.length > 0 && option.value !== choice.effective) {
+            root.asking = {id: choice.id, value: option.value, title: option.title, terms: option.terms};
+            root.redraw++;
+            termsDialog.open();
+            return;
+        }
+        ChoicesUtil.setChoice(choice.id, option.value);
+    }
+    // `redraw` is read only so that the binding runs again when it changes
+    function isAnswer(choice, option, redraw) {
+        return choice.effective === option.value;
+    }
 
     contentItem: ScrollView {
         id: scroll
@@ -110,8 +130,8 @@ PlasmaSetupComponents.SetupModule {
                                     RadioButton {
                                         ButtonGroup.group: optionGroup
                                         text: option.modelData.title
-                                        checked: choice.modelData.effective === option.modelData.value
-                                        onClicked: ChoicesUtil.setChoice(choice.modelData.id, option.modelData.value)
+                                        checked: root.isAnswer(choice.modelData, option.modelData, root.redraw)
+                                        onClicked: root.pick(choice.modelData, option.modelData)
                                     }
 
                                     Label {
@@ -144,5 +164,46 @@ PlasmaSetupComponents.SetupModule {
                 }
             }
         }
+    }
+
+    Dialog {
+        id: termsDialog
+        objectName: "termsDialog"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(parent.width - Kirigami.Units.gridUnit * 2, Kirigami.Units.gridUnit * 34)
+        height: Math.min(parent.height - Kirigami.Units.gridUnit * 2, Kirigami.Units.gridUnit * 28)
+        modal: true
+        title: root.asking?.title ?? ""
+
+        footer: DialogButtonBox {
+            Button {
+                text: i18nc("@action:button", "Accept")
+                highlighted: true
+                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+            }
+            Button {
+                text: i18nc("@action:button", "Cancel")
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+            }
+        }
+
+        contentItem: ScrollView {
+            clip: true
+
+            Label {
+                width: termsDialog.width - Kirigami.Units.gridUnit * 3
+                wrapMode: Text.Wrap
+                text: root.asking?.terms ?? ""
+            }
+        }
+
+        onAccepted: {
+            if (root.asking !== null) {
+                ChoicesUtil.setChoice(root.asking.id, root.asking.value);
+            }
+            root.asking = null;
+        }
+        onClosed: root.asking = null
     }
 }

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Installs the local eye model chosen in setup (ledger N-621), in the background; while that has not succeeded it runs
+# again at each start. Type=exec, so neither the boot nor the choice that starts it waits for an 8 GB download.
+[Unit]
+Description=Install the local eye model chosen in setup
+After=network-online.target
+Wants=network-online.target
+ConditionKernelCommandLine=!rd.live.image
+ConditionPathExists=/var/lib/nisse/eye.pending
+
+[Service]
+Type=exec
+ExecStart=/usr/libexec/nisse/nisse-eye-setup install
+RuntimeMaxSec=21600
+
+[Install]
+WantedBy=multi-user.target

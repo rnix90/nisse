@@ -11,7 +11,7 @@ use base64::Engine;
 use serde_json::{json, Value};
 
 /// Long enough to load the model on the first request and to answer on a computer without a graphics card the model can
-/// use (about a minute for a new screen on eight cores).
+/// use (the shipped model: about 80 s for a new screen on eight cores).
 const MAX_SECONDS: &str = "300";
 /// Room for a model that thinks before it answers: the thinking counts against this.
 const ANSWER_TOKENS: u32 = 4000;

@@ -1,1 +1,2 @@
 enable nisse-extras-retry.service
+enable nisse-eye-install.service

@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 
 pub const ID_MAX: usize = 40;
 pub const TEXT_MAX_DEFAULT: usize = 64;
+/// The longest terms an option may put before the person.
+pub const TERMS_MAX: usize = 4000;
 /// A `multi` choice: the most items a list may have unless the manifest says less, the most it may say, and the longest item.
 pub const MULTI_MAX_DEFAULT: usize = 64;
 pub const MULTI_MAX_LIMIT: usize = 256;
@@ -72,6 +74,9 @@ pub struct ChoiceOption {
     pub value: String,
     pub title: String,
     pub description: String,
+    /// Text a front-end shows, and the person accepts, before this option is applied; empty when there is none.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub terms: String,
 }
 
 #[derive(Debug, Clone)]
@@ -121,6 +126,7 @@ struct RawOption {
     value: String,
     title: String,
     description: String,
+    terms: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -159,6 +165,21 @@ fn ascii_text(what: &str, s: &str) -> Result<(), String> {
         return Err(format!("{what} must be plain ASCII on one line"));
     }
     Ok(())
+}
+
+/// An option's terms: plain ASCII, as many lines as they need.
+fn terms_text(terms: Option<String>) -> Result<String, String> {
+    let Some(text) = terms else {
+        return Ok(String::new());
+    };
+    let text = text.trim_end();
+    let plain = text.is_ascii() && !text.chars().any(|c| c != '\n' && c.is_ascii_control());
+    if text.is_empty() || text.len() > TERMS_MAX || !plain {
+        return Err(format!(
+            "option terms must be plain ASCII text of 1 to {TERMS_MAX} characters"
+        ));
+    }
+    Ok(text.to_string())
 }
 
 /// One item of a `multi` answer: a launcher or a launcher URL such as `applications:org.kde.kate.desktop` or `preferred://browser`.
@@ -254,6 +275,7 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, String> {
                     value: o.value,
                     title: o.title,
                     description: o.description,
+                    terms: terms_text(o.terms)?,
                 });
             }
         }
@@ -330,6 +352,15 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, String> {
     manifest
         .check_value(&manifest.default.clone())
         .map_err(|e| format!("default is not valid: {e}"))?;
+    // the default is applied without anyone having picked it, so there is no moment to ask
+    let default = manifest.default.to_arg();
+    if manifest
+        .options
+        .iter()
+        .any(|o| o.value == default && !o.terms.is_empty())
+    {
+        return Err("the default option cannot have terms".into());
+    }
     check_command("apply.command", &manifest.apply, true)?;
     if let Some(status) = &manifest.status {
         check_command("apply.status", status, false)?;

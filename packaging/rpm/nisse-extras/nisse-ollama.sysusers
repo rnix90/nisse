@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+u nisse-ollama - "nisse Local Model" /var/lib/nisse-ollama
+m nisse-ollama video
+m nisse-ollama render

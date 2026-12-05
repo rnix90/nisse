@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// N-621: on the wizard's choices page an option that carries terms (the Eye choice's Local Model) asks for Accept before
+// it is applied (tests/e2e/test_nisse_setup_choices_page.sh fills in the two placeholders).
+import QtQuick
+import QtQuick.Window
+import QtQuick.Controls
+
+Window {
+    id: win
+    width: 640
+    height: 560
+    visible: true
+
+    property int step: 0
+
+    Rectangle {
+        anchors.fill: parent
+        color: "#ece8df"
+
+        Loader {
+            id: loader
+            anchors.fill: parent
+            source: "file://@PAGE@"
+        }
+    }
+
+    function radio(item, text) {
+        if (!item) {
+            return null;
+        }
+        if (item.text === text && typeof item.checked === "boolean") {
+            return item;
+        }
+        for (var i = 0; i < item.children.length; ++i) {
+            var found = radio(item.children[i], text);
+            if (found) {
+                return found;
+            }
+        }
+        return null;
+    }
+    function dialog() {
+        for (var i = 0; i < loader.item.data.length; ++i) {
+            if (loader.item.data[i].objectName === "termsDialog") {
+                return loader.item.data[i];
+            }
+        }
+        return null;
+    }
+    function state(tag) {
+        var flick = loader.item.contentItem.contentItem.contentItem;
+        var d = dialog();
+        console.warn(tag + " local=" + radio(flick, "Local Model").checked + " claude=" + radio(flick, "Claude").checked
+                     + " dialog=" + (d ? d.visible : "none") + " title=" + (d ? d.title : ""));
+    }
+    function press(text) {
+        radio(loader.item.contentItem.contentItem.contentItem, text).click();
+    }
+
+    Timer {
+        interval: 1500
+        running: true
+        repeat: true
+        onTriggered: {
+            switch (win.step++) {
+            case 1:
+                win.state("A1");
+                win.press("Local Model");
+                break;
+            case 2:
+                win.state("A2");
+                if (win.dialog()) {
+                    var shot = win.dialog().contentItem;
+                    shot.grabToImage(function (r) {
+                        r.saveToFile("@OUT@");
+                    });
+                }
+                break;
+            case 3:
+                if (win.dialog()) {
+                    win.dialog().reject();
+                }
+                break;
+            case 4:
+                win.state("A3");
+                win.press("Local Model");
+                break;
+            case 5:
+                console.warn("ACCEPTING");
+                if (win.dialog()) {
+                    win.dialog().accept();
+                }
+                break;
+            case 6:
+                win.state("A4");
+                Qt.quit();
+                break;
+            }
+        }
+    }
+}

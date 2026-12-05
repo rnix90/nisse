@@ -100,6 +100,8 @@ New files are nisse's own (GPL-2.0-or-later, `SPDX-FileCopyrightText: 2026 nisse
 | `modules/boards/contents/ui/main.qml` | new (N-514a): the options page component with the boards choice and menu | the development board families |
 | `modules/extras/contents/ui/OptionsPage.qml` | new (N-514a): the options page of N-507d as a component for one choice and one menu of the catalog (`choiceId`, `group`) | one component for both menus |
 | `modules/extras/contents/ui/main.qml` | N-514a: now only the options page component with the extras choice and menu | one component for both menus |
+| `modules/choices/contents/ui/main.qml` | N-621: an option that carries terms is shown with an Accept dialog before it is applied | the local eye model includes proprietary libraries |
+| `modules/choicesutil/choiceslisting.cpp` | N-621: reads an option's terms | the Accept dialog |
 | `modules/extras/contents/ui/extras.js` | N-514a: `initial`, `installedIds` and `inGroup`, so a page starts from the answer (ESP32 ticked) and shows one menu | one component for both menus |
 | `modules/choicesutil/extraslisting.cpp` | N-514a: reads the `group` of each option (extras when absent) | one component for both menus |
 | `modules/choicesutil/extraslisting.h` | N-514a: documents `group` | one component for both menus |

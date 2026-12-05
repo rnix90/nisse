@@ -18,7 +18,7 @@
 
 Name:           nisse-setup
 Version:        0.1
-Release:        8%{?dist}
+Release:        9%{?dist}
 Summary:        nisse's first-boot setup wizard (a fork of KDE Plasma Setup)
 License:        (GPL-2.0-or-later or GPL-3.0-or-later) and GPL-2.0-or-later and GPL-3.0-or-later and (LGPL-2.0-or-later or LGPL-3.0-or-later) and (LGPL-2.1-or-later or LGPL-3.0-or-later) and LGPL-2.1-or-later and BSD-2-Clause and CC0-1.0
 URL:            https://github.com/rnix90/nisse
@@ -125,6 +125,9 @@ cp -p %{_vpath_srcdir}/LICENSES/* licenses/
 %{_datadir}/nisse-setup/
 
 %changelog
+* Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-9
+- The choices page asks for Accept before applying an option that carries terms, the local eye model (N-621)
+
 * Fri Dec 04 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-8
 - The setup's temporary account starts nothing meant for a person: no nisse autostart or service, no Claude Code download, no KDE Connect, no update notifier (N-306g)
 

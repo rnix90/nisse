@@ -5,7 +5,7 @@
 
 Name:           nisse-extras
 Version:        0.1
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        The menu of proprietary and third-party options in the first-boot wizard
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -23,8 +23,12 @@ Requires:       tar
 Requires:       python3
 # the signing keys of RPM Fusion ship here, so none is downloaded for them
 Requires:       distribution-gpg-keys
-# the manifest key `boot` and `apply --boot` arrive in nisse-choices 0.1-4
-Requires:       nisse-choices >= 0.1-4
+# the local eye: Ollama's archive is zstd
+Requires:       zstd
+# the manifest key `terms` of an option arrives in nisse-choices 0.1-6; an older engine rejects the whole manifest
+Requires:       nisse-choices >= 0.1-6
+# a setup program older than 0.1-9 would apply an option with terms without asking
+Conflicts:      nisse-setup < 0.1-9
 # the retry notice: runuser (util-linux), notify-send (libnotify), loginctl (systemd)
 Requires:       util-linux
 Requires:       /usr/bin/notify-send
@@ -40,6 +44,12 @@ Source7:        nisse-boards.sh
 Source8:        nisse-browser-setup
 Source9:        choice-browser.toml
 Source10:       mimeapps.list
+Source11:       nisse-fetch-ollama
+Source12:       nisse-eye-setup
+Source13:       choice-eye.toml
+Source14:       nisse-ollama.service
+Source15:       nisse-ollama.sysusers
+Source16:       nisse-eye-install.service
 
 %description
 Software that is not part of nisse or Fedora, offered as a list of options the
@@ -80,12 +90,19 @@ install -Dpm 0644 %{SOURCE10} %{buildroot}%{_sysconfdir}/xdg/mimeapps.list
 install -Dpm 0755 %{SOURCE2} %{buildroot}%{_libexecdir}/nisse/nisse-extras-retry
 install -Dpm 0644 %{SOURCE3} %{buildroot}%{_unitdir}/nisse-extras-retry.service
 install -Dpm 0644 %{SOURCE4} %{buildroot}%{_presetdir}/85-nisse-extras.preset
+install -pm 0644 %{nisse_root}/packaging/rpm/nisse-extras/extras.d/ollama.pins %{buildroot}%{_datadir}/nisse/extras.d/ollama.pins
+install -Dpm 0755 %{SOURCE11} %{buildroot}%{_libexecdir}/nisse/nisse-fetch-ollama
+install -Dpm 0755 %{SOURCE12} %{buildroot}%{_libexecdir}/nisse/nisse-eye-setup
+install -Dpm 0644 %{SOURCE13} %{buildroot}%{_datadir}/nisse/choices.d/82-eye.toml
+install -Dpm 0644 %{SOURCE14} %{buildroot}%{_unitdir}/nisse-ollama.service
+install -Dpm 0644 %{SOURCE15} %{buildroot}%{_sysusersdir}/nisse-ollama.conf
+install -Dpm 0644 %{SOURCE16} %{buildroot}%{_unitdir}/nisse-eye-install.service
 
 %post
-%systemd_post nisse-extras-retry.service
+%systemd_post nisse-extras-retry.service nisse-eye-install.service
 
 %preun
-%systemd_preun nisse-extras-retry.service
+%systemd_preun nisse-extras-retry.service nisse-eye-install.service
 
 %files
 %license licenses/LICENSE
@@ -106,8 +123,17 @@ install -Dpm 0644 %{SOURCE4} %{buildroot}%{_presetdir}/85-nisse-extras.preset
 %config(noreplace) %{_sysconfdir}/profile.d/nisse-boards.sh
 %{_unitdir}/nisse-extras-retry.service
 %{_presetdir}/85-nisse-extras.preset
+%{_libexecdir}/nisse/nisse-fetch-ollama
+%{_libexecdir}/nisse/nisse-eye-setup
+%{_datadir}/nisse/choices.d/82-eye.toml
+%{_unitdir}/nisse-ollama.service
+%{_sysusersdir}/nisse-ollama.conf
+%{_unitdir}/nisse-eye-install.service
 
 %changelog
+* Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-5
+- The Eye choice at first boot: Claude, or a local model from Ollama's own build, accepted in setup and installed in the background (N-621)
+
 * Sat Nov 28 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
 - The default web browser choice (Chromium, Firefox or Google Chrome, order 85): Firefox joins the catalog, `nisse-extras ensure` installs one option without touching the others, `nisse-browser-setup` installs the pick and makes it the default in /etc/xdg/mimeapps.list, which ships with Chromium as the default (N-507b)
 
