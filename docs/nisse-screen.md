@@ -5,10 +5,28 @@ and lock screens. The design is `docs/superpowers/specs/2026-12-04-nisse-screen-
 
 ## Parts
 
-- `nisse-screen.socket` listens on `/run/nisse-screen/sock`. `nisse-screen.service` starts when something first asks.
+- `nisse-screen.socket` listens on `/run/nisse-screen/sock`. `nisse-screen.service` starts when something first asks
+  (on a computer where a person is signed in that is at once: nisse's daemon tells it how the kill switch stands).
 - The service runs as root: it takes pictures with Spectacle as the owner of whatever is on the screen (reading the
   graphics card directly if that fails) and drives its own virtual pointer and keyboard.
 - `nisse-screen` is also the command line that asks it.
+- `nisse-screen-mcp` offers the same to Claude Code as tools.
+
+## The AI's tools
+
+| Tool | Does |
+|---|---|
+| `observe` | wait for the screen to stop changing, return a picture of all of it |
+| `look` | a picture, or one region of the last one, to read it more closely |
+| `act` | click, double click, right click, move, type, press a key, scroll, drag, wait |
+
+Pictures are shrunk to at most 1568 pixels on the longer edge, and positions are pixels of the last picture. `act`'s
+description tells the AI to ask the person before anything that would Send, Buy or Delete; nothing enforces that.
+
+Every Claude Code session on the computer has them (terminal, nisse's panel, remote access): the machine-wide settings
+(`/etc/claude-code/managed-settings.json`) turn on a plugin in `/usr/share/nisse/claude-plugins`. Claude Code calls
+them `mcp__plugin_nisse_screen__observe`, `...look` and `...act`. A person's own servers and plugins are untouched.
+In Supervised mode each use is asked about, like any tool.
 
 ## Command line
 
@@ -54,6 +72,10 @@ the computer. If the daemon cannot tell the service, the audit log says so (`scr
 One journal line for every request (`journalctl -u nisse-screen`): the account, what was asked, positions, and for
 typing only the number of characters.
 
+nisse's audit log records each use of the tools as it does any tool, but what was typed only as its length (a single
+key only as `<char>`) and no pictures. In Supervised mode the approval for typing shows the length too, not the text,
+because approvals are saved and logged.
+
 ## Limits
 
 - The checks stop mistakes and casual misuse. They are not a wall against software running as you: such a program can
@@ -67,6 +89,8 @@ typing only the number of characters.
   password in 1 of 5 tries (30 ms waits). nisse ships a rebuild (`packaging/rpm/plasma-keyboard`): 12 of 12 logins with
   no waits, and its on-screen keyboard still appears on touch and types into the password box (virtual touchscreen).
 - Tested on a virtual machine with one screen. Real graphics cards and several screens are not proven yet.
+- Text typed through the command line in a shell command is part of that command, which the audit log records. Claude
+  Code also keeps what its tools were given in its own transcripts.
 
 ## Checking it
 

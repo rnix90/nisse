@@ -18,6 +18,16 @@ done
 grep -qxE '/usr/(s)?bin/nisse-screen' <<< "$files" || fail "RPM lacks the nisse-screen command"
 echo "ok   the command, the units and the preset are in the package"
 
+# The AI's tools: the program Claude Code starts, run as shipped.
+grep -qxF /usr/bin/nisse-screen-mcp <<< "$files" || fail "RPM lacks /usr/bin/nisse-screen-mcp"
+tools_dir="$(mktemp -d)"
+member usr/bin/nisse-screen-mcp > "$tools_dir/mcp" && chmod +x "$tools_dir/mcp"
+said="$(printf '%s
+' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | timeout 10 "$tools_dir/mcp" || true)"
+rm -rf "$tools_dir"
+python3 -c 'import json,sys; assert [t["name"] for t in json.loads(sys.argv[1])["result"]["tools"]] == ["observe","look","act"]' "$said"     || fail "the shipped nisse-screen-mcp does not offer observe, look and act: $said"
+echo "ok   the AI's tools answer"
+
 socket="$(member usr/lib/systemd/system/nisse-screen.socket)"
 for want in 'ListenStream=/run/nisse-screen/sock' 'SocketMode=0666' 'WantedBy=sockets.target'; do
     grep -qx "$want" <<< "$socket" || fail "nisse-screen.socket lacks: $want"

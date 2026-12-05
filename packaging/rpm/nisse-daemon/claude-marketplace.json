@@ -1,0 +1,7 @@
+{
+  "name": "nisse",
+  "owner": { "name": "nisse" },
+  "plugins": [
+    { "name": "nisse", "source": "./screen", "description": "Eyes and hands: see and use this computer's screen." }
+  ]
+}

@@ -9,6 +9,7 @@ pub mod handler;
 pub mod hands;
 pub mod keymap;
 mod kms;
+pub mod mcp;
 pub mod policy;
 pub mod proto;
 pub mod server;

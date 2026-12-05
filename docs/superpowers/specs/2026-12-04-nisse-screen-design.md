@@ -128,6 +128,9 @@ acceptance test.
 
 ## 9. The AI's tool and the eye
 
+Answer (checked 2026-12-04, `docs/claude-cli-notes.md`): a plugin turned on by the managed settings does it, for every
+kind of session, so there is no separate `--mcp-config` registration.
+
 An MCP server, `nisse-screen-mcp`. Registered for the Claude sessions nisse starts, and for terminal sessions if Claude
 Code offers a machine-wide way that does not stop the person adding their own servers (to be verified, not assumed).
 

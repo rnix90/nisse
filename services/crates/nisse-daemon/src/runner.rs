@@ -512,6 +512,9 @@ impl HostSession {
         if let Some(map) = detail.as_object_mut() {
             map.remove("subtype");
         }
+        // The approval is saved and logged, and what is typed on the screen is in neither (N-621). The tool is still
+        // answered with the input as it came.
+        nisse_audit::hide_screen_input(&mut detail, &mut Default::default());
         let approval = self
             .hook
             .queue
@@ -519,7 +522,7 @@ impl HostSession {
                 NewApproval {
                     session: Some(self.session.clone()),
                     asked_by: self.hook.asked_by.clone(),
-                    summary: approval_summary(&tool, request),
+                    summary: approval_summary(&tool, &detail),
                     tool,
                     detail,
                 },

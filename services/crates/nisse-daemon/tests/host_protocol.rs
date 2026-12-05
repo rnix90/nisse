@@ -558,3 +558,43 @@ async fn the_one_shot_path_still_shows_the_cli_own_permission_denied_event() {
     let events = finish(start(runner(bin), supervised(None))).await;
     assert_eq!(not_allowed_lines(&events).len(), 1, "{events:?}");
 }
+
+#[tokio::test]
+async fn what_the_screen_tool_would_type_is_not_written_down_with_its_approval() {
+    // Typed text is never logged, and an approval is both saved and logged (N-621). The tool still gets the real text.
+    let ask = r#"printf '%s
+' '{"type":"control_request","request_id":"r7","request":{"subtype":"can_use_tool","tool_name":"mcp__plugin_nisse_screen__act","input":{"kind":"type","text":"correct horse battery"},"tool_use_id":"t7"}}'"#;
+    let (bin, dir) = fake_claude(
+        "typing",
+        &format!(
+            "d=\"$(dirname \"$0\")\"
+read -r first
+{INIT}
+{ask}
+read -r answer
+echo \"$answer\" > \"$d/answer.txt\"
+{RESULT}
+cat > /dev/null"
+        ),
+    );
+    let (queue, warning) = ApprovalQueue::open(dir.join("approvals.json"), Some(dir.join("audit.jsonl")));
+    assert_eq!(warning, None);
+    let queue = Arc::new(queue);
+    let events = start(runner(bin), supervised(Some(hook(&queue, 900))));
+    let a = pending(&queue, 1).await.remove(0);
+    assert!(a.summary.contains("<21 characters>"), "{}", a.summary);
+    assert_eq!(a.detail["input"]["text"], "<21 characters>");
+    queue.decide(&a.id, true, "phone", "").await.unwrap();
+    finish(events).await;
+
+    let answer = json(&read(&dir, "answer.txt"));
+    assert_eq!(
+        answer["response"]["response"]["updatedInput"]["text"],
+        "correct horse battery"
+    );
+    for file in ["approvals.json", "audit.jsonl"] {
+        let written = read(&dir, file);
+        assert!(written.contains("characters"), "{file}: {written}");
+        assert!(!written.contains("horse"), "{file}: {written}");
+    }
+}

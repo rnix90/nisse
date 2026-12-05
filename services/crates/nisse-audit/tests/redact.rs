@@ -568,3 +568,68 @@ fn a_hook_payload_that_is_not_json_is_redacted_too() {
     assert!(!text.contains(&secret), "{text}");
     assert!(text.contains("[redacted: api-key]"));
 }
+
+/// What the hook is given for a call of nisse's screen tool, before and after it ran (ledger N-621).
+fn screen_call(input: Value, response: Value) -> Value {
+    json!({ "hook_event_name": "PostToolUse", "tool_name": "mcp__plugin_nisse_screen__act", "tool_input": input,
+            "tool_response": response })
+}
+
+#[test]
+fn what_the_screen_tool_types_is_recorded_as_its_length_only() {
+    let typed = "correct horse battery";
+    let rec = sanitize(&record(screen_call(
+        json!({ "kind": "type", "text": typed }),
+        json!({}),
+    )));
+    assert_eq!(rec.detail["tool_input"]["text"], "<21 characters>");
+    assert!(!serde_json::to_string(&rec).unwrap().contains("horse"));
+    // The approval's shape names the same things differently.
+    let asked = sanitize(&record(json!({ "tool_name": "mcp__plugin_nisse_screen__act",
+                                          "input": { "kind": "type", "text": typed } })));
+    assert_eq!(asked.detail["input"]["text"], "<21 characters>");
+}
+
+#[test]
+fn a_single_typed_character_is_not_recorded_but_a_named_key_is() {
+    for (key, shown) in [
+        ("a", "<char>"),
+        ("shift+a", "shift+<char>"),
+        ("Return", "Return"),
+        ("ctrl+l", "ctrl+<char>"),
+    ] {
+        let rec = sanitize(&record(screen_call(json!({ "kind": "key", "key": key }), json!({}))));
+        assert_eq!(rec.detail["tool_input"]["key"], shown, "{key}");
+    }
+}
+
+#[test]
+fn a_password_is_recorded_by_its_name() {
+    let rec = sanitize(&record(screen_call(
+        json!({ "kind": "password", "name": "email" }),
+        json!({}),
+    )));
+    assert_eq!(rec.detail["tool_input"], json!({ "kind": "password", "name": "email" }));
+}
+
+#[test]
+fn pictures_of_the_screen_are_not_written_to_the_log() {
+    let data = body(ALNUM, 4000);
+    for response in [
+        json!([{ "type": "text", "text": "Picture 10x10." }, { "type": "image", "data": data, "mimeType": "image/png" }]),
+        json!({ "content": [{ "type": "image", "source": { "type": "base64", "data": data } }] }),
+    ] {
+        let rec = sanitize(&record(
+            json!({ "tool_name": "mcp__plugin_nisse_screen__look", "tool_response": response }),
+        ));
+        let written = serde_json::to_string(&rec).unwrap();
+        assert!(written.contains("[picture]"), "{written}");
+        assert!(!written.contains(&data[..40]), "{written}");
+    }
+}
+
+#[test]
+fn other_tools_that_take_text_are_left_as_they_were() {
+    let original = record(json!({ "tool_name": "mcp__notes__add", "tool_input": { "text": "buy milk" } }));
+    assert_eq!(sanitize(&original), original);
+}

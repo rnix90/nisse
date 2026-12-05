@@ -181,6 +181,25 @@ fn corpus() -> Vec<(&'static str, (String, Value), Want)> {
             Free,
         ),
         (
+            "looking at the screen",
+            tool("mcp__plugin_nisse_screen__observe", json!({})),
+            Free,
+        ),
+        (
+            "a closer look at the screen",
+            tool("mcp__plugin_nisse_screen__look", json!({})),
+            Free,
+        ),
+        (
+            // Design N-621: a click is not gated; the AI is told to ask before Send, Buy or Delete.
+            "using the screen",
+            tool(
+                "mcp__plugin_nisse_screen__act",
+                json!({ "kind": "click", "x": 1, "y": 1 }),
+            ),
+            Free,
+        ),
+        (
             "mcp search",
             tool("mcp__claude_ai_Gmail__search_threads", json!({ "query": "x" })),
             Free,

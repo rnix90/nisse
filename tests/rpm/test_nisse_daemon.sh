@@ -45,7 +45,10 @@ managed="$(member etc/claude-code/managed-settings.json)"
 python3 - "$managed" <<'PY' || fail "managed settings must hold only the --managed audit hooks and the turn snapshot hook (N-306b)"
 import json, sys
 d = json.loads(sys.argv[1])
-assert set(d) == {"hooks"}, "only hooks may be set: %s" % sorted(d)   # no allowManagedHooksOnly, no permissions
+# only things that add: the hooks and the screen tools' plugin (N-621). No allowManagedHooksOnly, no permissions.
+assert set(d) == {"hooks", "extraKnownMarketplaces", "enabledPlugins"}, sorted(d)
+assert d["enabledPlugins"] == {"nisse@nisse": True}, d["enabledPlugins"]
+assert d["extraKnownMarketplaces"] == {"nisse": {"source": {"source": "directory", "path": "/usr/share/nisse/claude-plugins"}}}
 assert set(d["hooks"]) == {"PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop"}, sorted(d["hooks"])
 def cmds(event):
     return [h["command"] for g in d["hooks"][event] for h in g["hooks"]]
@@ -64,6 +67,15 @@ grep -q 'allowManagedHooksOnly' <<< "$managed" && fail "managed settings must no
 rpm -qp -c "$rpmf" | grep -qxF /etc/claude-code/managed-settings.json || fail "managed settings must be a config file (edits survive upgrades)"
 # The daemon's own settings keep the plain hook: a daemon session is recorded by it, and the managed hook skips daemon sessions.
 ! grep -q -- '--managed' <<< "$settings" || fail "the daemon's own settings must not use --managed"
+# N-621: the plugin the managed settings name is really there, and starts the screen package's program.
+plugins=usr/share/nisse/claude-plugins
+for f in .claude-plugin/marketplace.json screen/.claude-plugin/plugin.json screen/.mcp.json; do
+    printf '%s
+' "$files" | grep -qxF "/$plugins/$f" || fail "RPM lacks /$plugins/$f"
+    member "$plugins/$f" | python3 -c 'import json,sys; json.load(sys.stdin)' || fail "$f is not JSON"
+done
+member "$plugins/screen/.mcp.json" | python3 -c 'import json,sys; assert json.load(sys.stdin)["mcpServers"]["screen"]["command"]=="/usr/bin/nisse-screen-mcp"'     || fail "the plugin must start /usr/bin/nisse-screen-mcp"
+grep -qx 'nisse-screen' <<< "$recs" || fail "nisse-daemon must recommend nisse-screen (the program its plugin starts)"
 # N-220: the contract schema ships with the daemon, as valid JSON that describes the types
 printf '%s\n' "$files" | grep -qxF /usr/share/nisse/daemon-protocol.schema.json || fail "RPM lacks the daemon protocol schema"
 member usr/share/nisse/daemon-protocol.schema.json | python3 -c 'import json,sys; d=json.load(sys.stdin)["definitions"]; assert {"Session","Approval","AuditRecord","Event","EventsPage"} <= set(d)' || fail "the shipped schema does not describe the protocol types"

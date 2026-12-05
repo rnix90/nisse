@@ -21,6 +21,12 @@ GOOD = {
     "ctrl_held_at_kill": True,
     "after_kill": "a",
     "denials": "<no matches>",
+    "tools_listed": ["observe", "look", "act"],
+    "tools_picture": [1280, 800],
+    "stopped_said": "stopped: All AI activity is stopped.",
+    "person_release": "not_allowed",
+    "remote_open": True,
+    "after_release": [1280, 800],
 }
 
 
@@ -88,10 +94,10 @@ def test_a_stage_that_times_out_is_a_named_failure_without_the_console():
 
 
 def test_each_stage_knows_when_it_passed():
-    assert list(sc.PASSED) == ["setup", "login", "lock", "typing"]
+    assert list(sc.PASSED) == ["setup", "login", "lock", "typing", "tools"]
     for name, passed in sc.PASSED.items():
         assert passed(copy.deepcopy(GOOD)), name
-        if name != "typing":
+        if name not in ("typing", "tools"):
             assert not passed({"steps": [], "user": "someone"}), name
 
 
@@ -104,3 +110,18 @@ def test_the_setup_walk_ends_with_finish_and_unticks_the_download():
     names = [name for name, _ in sc.SETUP_STEPS]
     assert names[0] == "welcome" and names[-1] == "finish"
     assert "boards-untick" in names
+
+
+def test_the_ai_tools_and_the_kill_switch_are_judged():
+    only(problems(tools_listed=None), "tools were not listed")
+    only(problems(tools_picture=None), "got no picture")
+    only(problems(stopped_said="Picture 1280x800."), "did not stop the tools")
+    only(problems(person_release=None), "release the stop themselves")
+    only(problems(remote_open=False), "remote login")
+    only(problems(after_release=None), "after the release")
+
+
+def test_the_tools_client_line_is_found_among_the_consoles_noise():
+    out = "\n".join(["prompt$ x", 'MCP {"tools": ["observe"], "picture": [2, 3]}', "more"])
+    assert sc.mcp_answer(out) == {"tools": ["observe"], "picture": [2, 3]}
+    assert sc.mcp_answer("Traceback ...") == {}

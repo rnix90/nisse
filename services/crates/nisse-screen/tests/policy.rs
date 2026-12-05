@@ -208,3 +208,15 @@ fn a_waiting_approval_refuses_input_and_still_lets_it_look() {
         "waiting for the screen presses nothing"
     );
 }
+
+#[test]
+fn the_daemon_releases_a_stop_while_its_person_also_has_a_remote_login() {
+    // The daemon is a user service: with an SSH login open anywhere for that person it counts as remote.
+    let caller = Caller {
+        daemon: true,
+        remote: true,
+        ..person(1000)
+    };
+    let own = screen(1000, ScreenKind::Person);
+    assert_eq!(decide(&Op::Stop { engaged: false }, &caller, &own, &FREE), Ok(()));
+}

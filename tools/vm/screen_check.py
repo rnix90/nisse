@@ -8,7 +8,8 @@
 
 Everything on the screen is done by `nisse-screen` inside the guest, asked over the serial console. It clicks the first-boot setup
 to the end, logs in by typing the password, locks and unlocks, reads back what it typed from a real input box, and kills the
-service while Ctrl is held in a drag, after which a plain `a` must arrive as `a`. The click positions are for the 1280x800 screen
+service while Ctrl is held in a drag, after which a plain `a` must arrive as `a`. Last, it starts the AI's tools as the plugin
+says, takes a picture, and turns the kill switch on and off again (with a remote login of the person open). The click positions are for the 1280x800 screen
 of the test machine and for the setup's pages as they are: a changed page makes the check say which step did nothing. W must be
 on a local disk. A screenshot of every page is saved there. Exit 0 when everything passes, 1 when not.
 """
@@ -71,6 +72,57 @@ print("HELD" if held else "NOT-HELD")
 """
 
 
+# Run as the person: starts the AI's tools exactly as the plugin says and asks what the AI would.
+MCP_CLIENT = r"""import base64, json, struct, subprocess
+config = json.load(open("/usr/share/nisse/claude-plugins/screen/.mcp.json"))
+server = next(iter(config["mcpServers"].values()))
+tools = subprocess.Popen([server["command"]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+
+
+def ask(number, method, params):
+    tools.stdin.write(json.dumps({"jsonrpc": "2.0", "id": number, "method": method, "params": params}) + chr(10))
+    tools.stdin.flush()
+    return json.loads(tools.stdout.readline())["result"]
+
+
+ask(1, "initialize", {})
+out = {"tools": [t["name"] for t in ask(2, "tools/list", {})["tools"]]}
+for part in ask(3, "tools/call", {"name": "observe", "arguments": {}})["content"]:
+    if part["type"] == "image":
+        out["picture"] = list(struct.unpack(">II", base64.b64decode(part["data"])[16:24]))
+    else:
+        out["said"] = part["text"]
+print("MCP " + json.dumps(out))
+tools.stdin.close()
+tools.wait(10)
+"""
+
+# A real remote login of the person (to the machine's own address: logind does not count one to localhost as remote).
+REMOTE_LOGIN = r"""systemctl start sshd
+H=/home/$NAME
+U mkdir -p -m 700 $H/.ssh
+U ssh-keygen -q -t ed25519 -N '' -f $H/.ssh/check </dev/null
+U sh -c "cat $H/.ssh/check.pub >> $H/.ssh/authorized_keys; chmod 600 $H/.ssh/authorized_keys"
+ADDRESS=$(ip -4 -o addr show scope global | awk '{print $4}' | cut -d/ -f1 | head -1)
+U ssh -f -n -i $H/.ssh/check -o StrictHostKeyChecking=no -o BatchMode=yes $NAME@$ADDRESS sleep 180
+sleep 3
+for s in $(loginctl show-user $(id -u $NAME) -p Sessions --value); do
+    echo "REMOTE $(loginctl show-session $s -p Remote --value)"
+done"""
+SWITCH = "U busctl --user call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1"
+
+
+def mcp_answer(output):
+    """What the tools client printed, or nothing."""
+    for line in output.splitlines():
+        if line.startswith("MCP {"):
+            try:
+                return json.loads(line[4:])
+            except ValueError:
+                break
+    return {}
+
+
 def reply(output):
     """The service's reply among what the console printed, or None."""
     for line in output.splitlines():
@@ -116,6 +168,18 @@ def judge(facts):
         problems.append("the service was not killed while Ctrl was held, so held keys are unchecked")
     if facts.get("after_kill") != "a":
         problems.append(f"after the kill a plain a arrived as {facts.get('after_kill')!r}")
+    if facts.get("tools_listed") != ["observe", "look", "act"]:
+        problems.append(f"the AI's tools were not listed: {facts.get('tools_listed')}")
+    if facts.get("tools_picture") != [1280, 800]:
+        problems.append(f"the AI's observe got no picture of the screen: {facts.get('tools_picture')}")
+    if "stopped" not in (facts.get("stopped_said") or ""):
+        problems.append(f"the kill switch did not stop the tools: {facts.get('stopped_said')!r}")
+    if facts.get("person_release") != "not_allowed":
+        problems.append("the person's own program was able to release the stop themselves (or was not answered)")
+    if not facts.get("remote_open"):
+        problems.append("no remote login was open at the release, so that case is unchecked")
+    if facts.get("after_release") != [1280, 800]:
+        problems.append("the tools could not see again after the release")
     if "<no matches>" not in facts.get("denials", ""):
         problems.append("SELinux denials (or the search did not run): " + facts.get("denials", "")[-300:])
     return problems
@@ -128,6 +192,7 @@ PASSED = {
     "login": lambda facts: (facts.get("login") or {}).get("Class") == "user",
     "lock": lambda facts: facts.get("locked_before") == "yes" and facts.get("locked_after") == "no",
     "typing": lambda facts: True,
+    "tools": lambda facts: True,
 }
 
 
@@ -235,6 +300,24 @@ def type_and_kill(guest, facts):
     facts["ctrl_held_at_kill"] = held.endswith("HELD") and not held.endswith("NOT-HELD")
     facts["after_kill"] = guest.marked("box; printf a | nisse-screen act type --text-stdin >/dev/null; "
                                        "nisse-screen act key --key Return >/dev/null; sleep 3; cat /tmp/box.out")
+
+
+def use_tools(guest, facts):
+    """The AI's tools in the person's session, and the kill switch over them."""
+    guest.vm.put("/tmp/mcp.py", MCP_CLIENT.encode())
+
+    def client():
+        return mcp_answer(guest.run("U python3 /tmp/mcp.py"))
+
+    first = client()
+    facts["tools_listed"], facts["tools_picture"] = first.get("tools"), first.get("picture")
+    guest.run(f"{SWITCH} EngageKillSwitch ss desktop check")
+    facts["stopped_said"] = client().get("said")
+    refusal = reply(guest.run("U nisse-screen stop off")) or {}
+    facts["person_release"] = refusal.get("error", {}).get("kind")
+    facts["remote_open"] = "REMOTE yes" in guest.run(REMOTE_LOGIN).splitlines()
+    guest.run(f"{SWITCH} ReleaseKillSwitch s desktop")
+    facts["after_release"] = client().get("picture")
     facts["denials"] = guest.marked("ausearch -m avc -ts boot 2>&1 | tail -5")
 
 
@@ -271,7 +354,8 @@ def main(argv=None):
         guest = Guest(vm, user, password)
         time.sleep(30)              # the setup is still starting when the console is ready
         stages = {"setup": lambda: walk(guest, facts, say), "login": lambda: log_in(guest, facts),
-                  "lock": lambda: lock_and_unlock(guest, facts), "typing": lambda: type_and_kill(guest, facts)}
+                  "lock": lambda: lock_and_unlock(guest, facts), "typing": lambda: type_and_kill(guest, facts),
+                  "tools": lambda: use_tools(guest, facts)}
         run_stages([(name, do, PASSED[name]) for name, do in stages.items()], facts, say)
     finally:
         vm.close()
@@ -280,7 +364,8 @@ def main(argv=None):
         print("FAIL: " + problem)
     if problems:
         return 1
-    print("PASS: nisse-screen walked the setup, logged in, unlocked, typed exactly and left no key held")
+    print("PASS: nisse-screen walked the setup, logged in, unlocked, typed exactly and left no key held; the AI's tools "
+          "saw the screen and the kill switch stopped them")
     return 0
 
 

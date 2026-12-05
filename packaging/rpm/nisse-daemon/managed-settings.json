@@ -1,4 +1,8 @@
 {
+  "extraKnownMarketplaces": {
+    "nisse": { "source": { "source": "directory", "path": "/usr/share/nisse/claude-plugins" } }
+  },
+  "enabledPlugins": { "nisse@nisse": true },
   "hooks": {
     "UserPromptSubmit": [
       {

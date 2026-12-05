@@ -5,6 +5,9 @@
 //! No regular-expression crate: the hook runs on every tool call, so the scanner is small, linear and allocation-light.
 //! The shapes below are the public formats of well known keys and tokens; they are a list to keep up to date, not a promise
 //! to catch every secret (a password with no `password=` around it cannot be told from any other word).
+//!
+//! nisse's screen tools are a case of their own (ledger N-621): what was typed is written as its length, and pictures of
+//! the screen are not written at all.
 
 use std::collections::BTreeMap;
 
@@ -20,6 +23,11 @@ const BEARER: &str = "bearer-token";
 const PRIVATE_KEY: &str = "private-key";
 const URL_CREDENTIALS: &str = "url-credentials";
 const CREDENTIAL: &str = "credential";
+const TYPED: &str = "typed-text";
+const PICTURE: &str = "picture";
+
+/// The tools of nisse's screen server, as Claude Code names them (a server `screen` in the plugin `nisse`).
+pub const SCREEN_TOOLS: &str = "mcp__plugin_nisse_screen__";
 
 /// Names (the end of an identifier, any case) whose value is a secret: `password=`, `API_TOKEN:`, `"client_secret":`.
 const SECRET_NAMES: &[&str] = &[
@@ -46,11 +54,81 @@ type Hits = BTreeMap<&'static str, u32>;
 pub fn sanitize(rec: &AuditRecord) -> AuditRecord {
     let mut out = rec.clone();
     let mut changes = AuditChanges::default();
+    hide_screen_input(&mut out.detail, &mut changes);
     walk(&mut out.detail, "detail", &mut changes);
     if !changes.redacted.is_empty() || !changes.cut.is_empty() {
         out.changed = Some(changes);
     }
     out
+}
+
+/// A call of a screen tool, in the hook's shape (`tool_name`, `tool_input`) or an approval's (`input`): what was typed
+/// becomes its length and pictures are dropped. Anything else is left alone. The audit log does this to every record; the
+/// daemon also does it to an approval before it is saved.
+pub fn hide_screen_input(detail: &mut Value, changes: &mut AuditChanges) {
+    let ours = ["tool_name", "tool"]
+        .iter()
+        .any(|key| detail[*key].as_str().is_some_and(|n| n.starts_with(SCREEN_TOOLS)));
+    if !ours {
+        return;
+    }
+    for input in ["tool_input", "input"] {
+        let Some(map) = detail.get_mut(input).and_then(Value::as_object_mut) else {
+            continue;
+        };
+        let mut hide = |name: &str, shown: fn(&str) -> Option<String>| {
+            if let Some(Value::String(value)) = map.get_mut(name) {
+                if let Some(instead) = shown(value) {
+                    *value = instead;
+                    note(changes, format!("detail.{input}.{name}"), TYPED);
+                }
+            }
+        };
+        hide("text", |t| Some(format!("<{} characters>", t.chars().count())));
+        hide("key", hidden_key);
+    }
+    pictures(detail, "detail", changes);
+}
+
+/// A single character is typing one letter at a time, so only named keys are written.
+fn hidden_key(chord: &str) -> Option<String> {
+    let (mods, last) = match chord.rsplit_once('+') {
+        Some((mods, last)) if !mods.is_empty() => (Some(mods), last),
+        _ => (None, chord),
+    };
+    if last.chars().count() > 1 {
+        return None;
+    }
+    Some(mods.map_or_else(|| "<char>".to_string(), |mods| format!("{mods}+<char>")))
+}
+
+/// Every picture block of a tool's answer, however it is nested.
+fn pictures(v: &mut Value, path: &str, changes: &mut AuditChanges) {
+    match v {
+        Value::Object(map) if map.get("type").and_then(Value::as_str) == Some("image") => {
+            *v = Value::String("[picture]".into());
+            note(changes, path.to_string(), PICTURE);
+        }
+        Value::Object(map) => {
+            for (key, item) in map.iter_mut() {
+                pictures(item, &format!("{path}.{key}"), changes);
+            }
+        }
+        Value::Array(items) => {
+            for (i, item) in items.iter_mut().enumerate() {
+                pictures(item, &format!("{path}[{i}]"), changes);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn note(changes: &mut AuditChanges, field: String, kind: &str) {
+    changes.redacted.push(RedactedField {
+        field,
+        kind: kind.into(),
+        count: 1,
+    });
 }
 
 fn walk(v: &mut Value, path: &str, changes: &mut AuditChanges) {

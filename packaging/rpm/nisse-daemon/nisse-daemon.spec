@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        25%{?dist}
+Release:        26%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -17,11 +17,15 @@ Recommends:     nisse-snapshots
 Recommends:     sudo
 Recommends:     nisse-sudo
 Recommends:     nisse-update
+Recommends:     nisse-screen
 
 Source1:        nisse-daemon.service
 Source2:        org.nisse.Daemon1.service
 Source3:        claude-settings.json
 Source4:        managed-settings.json
+Source5:        claude-marketplace.json
+Source6:        claude-plugin.json
+Source7:        claude-plugin-mcp.json
 
 %description
 A user service on the session bus (org.nisse.Daemon1) that runs Claude Code
@@ -37,8 +41,10 @@ tool call, marked as coming from a terminal). A second hook takes a system
 snapshot before each message of such a session and another after it if the
 session changed anything, so a bad change can be rolled back (it does nothing
 where there is no snapshot support). The hooks only record and snapshot: they
-never block or change a call, and the log stays on this computer. Remove the
-file to stop both for terminal sessions.
+never block or change a call, and the log stays on this computer. The same file
+turns on a plugin that gives every Claude Code session the screen tools of
+nisse-screen, beside whatever servers a person adds themselves. Remove the
+file to stop all three for terminal sessions.
 
 %prep
 
@@ -57,6 +63,10 @@ install -Dpm 0644 %{SOURCE1} %{buildroot}%{_userunitdir}/nisse-daemon.service
 install -Dpm 0644 %{SOURCE2} %{buildroot}%{_datadir}/dbus-1/services/org.nisse.Daemon1.service
 install -Dpm 0644 %{SOURCE3} %{buildroot}%{_datadir}/nisse/claude-settings.json
 install -Dpm 0644 %{SOURCE4} %{buildroot}%{_sysconfdir}/claude-code/managed-settings.json
+plugins=%{buildroot}%{_datadir}/nisse/claude-plugins
+install -Dpm 0644 %{SOURCE5} $plugins/.claude-plugin/marketplace.json
+install -Dpm 0644 %{SOURCE6} $plugins/screen/.claude-plugin/plugin.json
+install -Dpm 0644 %{SOURCE7} $plugins/screen/.mcp.json
 install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protocol.schema.json %{buildroot}%{_datadir}/nisse/daemon-protocol.schema.json
 
 %files
@@ -68,11 +78,15 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %{_userunitdir}/nisse-daemon.service
 %{_datadir}/dbus-1/services/org.nisse.Daemon1.service
 %{_datadir}/nisse/claude-settings.json
+%{_datadir}/nisse/claude-plugins/
 %{_datadir}/nisse/daemon-protocol.schema.json
 %dir %{_sysconfdir}/claude-code
 %config(noreplace) %{_sysconfdir}/claude-code/managed-settings.json
 
 %changelog
+* Fri Dec 04 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-26
+- Every Claude Code session gets the screen tools, through a plugin the machine-wide settings turn on; looking at the screen is not a change for snapshots; what is typed there is not written to approvals or the audit log (N-621)
+
 * Fri Dec 04 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-25
 - The kill switch reaches screen control: the daemon tells the screen service when it is turned on or off, and how it stands at start (N-621)
 

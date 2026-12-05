@@ -58,7 +58,7 @@ done
 python3 - "$root/etc/claude-code/managed-settings.json" "$root/usr/share/nisse/claude-settings.json" "$root/usr/share/nisse/daemon-protocol.schema.json" <<'PY' || fail "the AI core settings in the ISO are not what N-204, N-226 and N-220 say"
 import json, sys
 managed, daemon, schema = (json.load(open(p)) for p in sys.argv[1:4])
-assert set(managed) == {"hooks"}, "managed settings hold only hooks"
+assert set(managed) == {"hooks", "extraKnownMarketplaces", "enabledPlugins"}, sorted(managed)
 for e in ("PreToolUse", "PostToolUse"):
     cmds = [h["command"] for g in managed["hooks"][e] for h in g["hooks"]]
     assert cmds[0] == "/usr/bin/nisse-audit-hook --managed", cmds   # N-306b added the turn snapshot hook after it on PreToolUse
@@ -733,6 +733,19 @@ if grep -qE 'menuentry "(Start nisse"|Test this media)|Troubleshooting' "$cfg"; 
 
 # Screen control (N-621): the service is in the image, its socket is enabled, and nothing runs until asked.
 [ -x "$root/usr/bin/nisse-screen" ] || fail "the nisse-screen command is missing from the image (N-621)"
+# The AI's tools: the machine-wide settings name a plugin folder, whose server must be a program that is there.
+python3 - "$root" <<'PY' || fail "the screen tools' plugin does not lead to a program in the image (N-621)"
+import json, os, sys
+root = sys.argv[1]
+managed = json.load(open(root + "/etc/claude-code/managed-settings.json"))
+folder = root + managed["extraKnownMarketplaces"]["nisse"]["source"]["path"]
+market = json.load(open(folder + "/.claude-plugin/marketplace.json"))
+plugin = os.path.join(folder, market["plugins"][0]["source"])
+for server in json.load(open(plugin + "/.mcp.json"))["mcpServers"].values():
+    assert os.access(root + server["command"], os.X_OK), server["command"]
+PY
+# That file would take the person's own servers away (and --mcp-config with them).
+[ ! -e "$root/etc/claude-code/managed-mcp.json" ] || fail "managed-mcp.json would remove the person's own servers (N-621)"
 pk="$(rpm --root "$root" -q --qf '%{RELEASE}' plasma-keyboard 2>/dev/null || true)"
 case "$pk" in *nisse*) ;; *) fail "the image's plasma-keyboard is '$pk', not nisse's rebuild: typed Shift can go astray at login (N-621)" ;; esac
 [ -x "$root/usr/bin/spectacle" ] || fail "spectacle is missing, so screen control cannot take pictures (N-621)"

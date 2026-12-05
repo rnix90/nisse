@@ -59,6 +59,40 @@ pub fn png_encode(frame: &Frame) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+/// The picture scaled down so that neither edge is longer than `edge`, each new pixel the average of the ones it covers.
+/// A picture that already fits comes back as it is.
+pub fn shrink(frame: &Frame, edge: u32) -> Frame {
+    let long = frame.w.max(frame.h);
+    if long <= edge || edge == 0 {
+        return frame.clone();
+    }
+    let scaled = |v: u32| ((u64::from(v) * u64::from(edge) + u64::from(long) / 2) / u64::from(long)).max(1) as u32;
+    let (w, h) = (scaled(frame.w), scaled(frame.h));
+    // The old pixels the new pixel `i` of `new` covers: at least one.
+    let span = |i: u32, new: u32, old: u32| {
+        let from = u64::from(i) * u64::from(old) / u64::from(new);
+        let to = (u64::from(i) + 1) * u64::from(old) / u64::from(new);
+        from as usize..(to as usize).max(from as usize + 1)
+    };
+    let mut rgb = Vec::with_capacity(w as usize * h as usize * 3);
+    for y in 0..h {
+        for x in 0..w {
+            let (mut sum, mut count) = ([0u64; 3], 0u64);
+            for row in span(y, h, frame.h) {
+                for column in span(x, w, frame.w) {
+                    let at = (row * frame.w as usize + column) * 3;
+                    for (total, value) in sum.iter_mut().zip(&frame.rgb[at..at + 3]) {
+                        *total += u64::from(*value);
+                    }
+                    count += 1;
+                }
+            }
+            rgb.extend(sum.map(|total| (total / count) as u8));
+        }
+    }
+    Frame { w, h, rgb }
+}
+
 /// The largest picture accepted: twice an 8K screen.
 const MAX_PIXELS: u64 = 7680 * 4320 * 2;
 

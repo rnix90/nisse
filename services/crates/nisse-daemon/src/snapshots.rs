@@ -41,6 +41,10 @@ pub trait SnapshotTool: Send + Sync {
 /// Tools that cannot change the computer. Everything else counts as mutating, `Bash` included (it can be `ls` or
 /// `rm -rf`), and so do tools this list has never heard of: a wrong guess only keeps a snapshot pair.
 pub fn is_read_only_tool(name: &str) -> bool {
+    // nisse's screen tools that only look; `act` uses the mouse and keyboard, so it counts.
+    if let Some(screen) = name.strip_prefix(nisse_audit::SCREEN_TOOLS) {
+        return matches!(screen, "observe" | "look");
+    }
     matches!(
         name,
         "Read" | "Glob" | "Grep" | "LS" | "WebFetch" | "WebSearch" | "TodoWrite" | "ToolSearch" | "AskUserQuestion"

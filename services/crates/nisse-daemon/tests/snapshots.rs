@@ -39,6 +39,9 @@ fn reading_tools_are_read_only_and_everything_else_is_not() {
         "TodoWrite",
         "ToolSearch",
         "AskUserQuestion",
+        // nisse's screen tools that only look (N-621).
+        "mcp__plugin_nisse_screen__observe",
+        "mcp__plugin_nisse_screen__look",
     ] {
         assert!(is_read_only_tool(tool), "{tool}");
     }
@@ -50,6 +53,7 @@ fn reading_tools_are_read_only_and_everything_else_is_not() {
         "NotebookEdit",
         "Task",
         "mcp__x__y",
+        "mcp__plugin_nisse_screen__act",
         "SomethingNew",
         "",
     ] {

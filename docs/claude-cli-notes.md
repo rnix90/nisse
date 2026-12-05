@@ -25,6 +25,26 @@ the permission experiments (each run is a real prompt, a few seconds, a few cent
   `--remote-control-session-name-prefix`, `--add-dir`, `--allowedTools`, `--disallowedTools`.
 - With stdin attached the CLI waits 3 seconds for piped data. The daemon gives it a closed stdin.
 
+## Giving every session an MCP server (verified 2026-12-04, CLI 2.1.325 on Fedora 44, ledger N-621)
+
+Wanted: nisse's screen tools in terminal, daemon and remote access sessions, without taking the person's own away.
+
+- `managedMcpServers` (docs "managed-mcp", needs 2.1.259) takes only `https` servers, so a local program cannot go there.
+- `/etc/claude-code/managed-mcp.json` takes a local program but is exclusive: it also blocks the person's servers and
+  `--mcp-config`. nisse must not ship it (the ISO test checks).
+- `claude remote-control` has no `--mcp-config` option.
+- A plugin works: managed settings with `extraKnownMarketplaces` (`{"source":"directory","path":...}`) and
+  `enabledPlugins`. A new configuration folder, not signed in, had the server connected on the first `claude mcp list`
+  and in `claude -p`; the person's own user server stayed listed. The tools are `mcp__plugin_<plugin>_<server>__<tool>`.
+- One route only. nisse does not also pass `--mcp-config`: the plugin already reaches daemon sessions.
+
+Not verified:
+- an interactive (TUI) session: it may ask for trust before starting a plugin's server;
+- a signed-in session actually calling a tool and taking the picture in;
+- a session started by `claude remote-control`;
+- any CLI newer than 2.1.325 (an installed computer fetches the latest);
+- the settings naming a folder that is not there (they are `nisse-daemon`'s, the program is `nisse-screen`'s).
+
 ## stream-json output (one JSON object per line)
 
 - `{"type":"system","subtype":"hook_started"|"hook_response"|"init", ...}`: setup noise, ignored.
