@@ -3,6 +3,7 @@
 //! and the rules about who may use them.
 
 pub mod cli;
+pub mod eye;
 pub mod eyes;
 pub mod frame;
 pub mod handler;

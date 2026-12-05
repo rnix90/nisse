@@ -2,7 +2,9 @@
 use std::fs;
 use std::path::PathBuf;
 
-use nisse_config::{claude_env, config_path_from, load, Authority, Backend, BackendKind, Config, ConfigError};
+use nisse_config::{
+    claude_env, config_path_from, load, load_eye, Authority, Backend, BackendKind, Config, ConfigError, Eye, EyeSetting,
+};
 
 const SAMPLE: &str = r#"
 main = "max"
@@ -645,4 +647,112 @@ fn the_panel_may_leave_optional_fields_out() {
 fn authority_in_json_follows_the_fail_closed_rule() {
     let v = serde_json::json!({"main": "a", "backends": [{"name": "a", "kind": "max"}], "authority": "AUTONOMOUS"});
     assert_eq!(Config::from_json(&v).unwrap().authority, Authority::Supervised);
+}
+
+// The eye (N-621): which model looks at the screen for the AI.
+
+const EYE_FILE: &str = "kind = \"ollama\"\nbase_url = \"http://127.0.0.1:11434\"\nmodel = \"seeing:8b\"\n";
+
+fn eye_files(name: &str, user: Option<&str>, system: Option<&str>) -> (PathBuf, PathBuf) {
+    let dir = std::env::temp_dir().join(format!("nisse-eye-{}-{name}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let (u, s) = (dir.join("backends.toml"), dir.join("eye.toml"));
+    if let Some(text) = user {
+        fs::write(&u, text).unwrap();
+    }
+    if let Some(text) = system {
+        fs::write(&s, text).unwrap();
+    }
+    (u, s)
+}
+
+fn eye_of(name: &str, user: Option<&str>, system: Option<&str>) -> Result<EyeSetting, ConfigError> {
+    let (u, s) = eye_files(name, user, system);
+    load_eye(&u, &s)
+}
+
+fn model(setting: &EyeSetting) -> (&str, &str) {
+    match &setting.eye {
+        Eye::Model(b) => (b.base_url.as_deref().unwrap(), b.model.as_deref().unwrap()),
+        Eye::Claude => panic!("expected a model eye"),
+    }
+}
+
+#[test]
+fn with_nothing_set_the_eye_is_claude() {
+    let setting = eye_of("none", None, None).unwrap();
+    assert_eq!(setting.eye, Eye::Claude);
+    assert!(setting.pictures);
+}
+
+#[test]
+fn the_vision_route_is_the_eye() {
+    let setting = eye_of("route", Some(SAMPLE), None).unwrap();
+    assert_eq!(model(&setting), ("http://192.0.2.10:11434", "gpt-oss:20b"));
+}
+
+#[test]
+fn without_a_vision_route_the_system_eye_applies_and_not_the_main_backend() {
+    let local_main = "main = \"l\"\n[[backends]]\nname = \"l\"\nkind = \"ollama\"\nbase_url = \"http://127.0.0.1:1\"\nmodel = \"m\"\n";
+    assert_eq!(eye_of("main", Some(local_main), None).unwrap().eye, Eye::Claude);
+    let setting = eye_of("system", Some(local_main), Some(EYE_FILE)).unwrap();
+    assert_eq!(model(&setting), ("http://127.0.0.1:11434", "seeing:8b"));
+    assert_eq!(
+        model(&eye_of("system-only", None, Some(EYE_FILE)).unwrap()).1,
+        "seeing:8b"
+    );
+}
+
+#[test]
+fn a_vision_route_to_the_max_account_beats_a_system_model() {
+    let chosen = "main = \"max\"\n[[backends]]\nname = \"max\"\nkind = \"max\"\n[routes]\nvision = \"max\"\n";
+    assert_eq!(eye_of("max", Some(chosen), Some(EYE_FILE)).unwrap().eye, Eye::Claude);
+}
+
+#[test]
+fn never_sending_pictures_is_read() {
+    let off = format!("eye_pictures = false\n{SAMPLE}");
+    assert!(!eye_of("off", Some(&off), None).unwrap().pictures);
+}
+
+#[test]
+fn a_broken_eye_setting_is_an_error_and_never_claude() {
+    for (name, user, system) in [
+        ("user", Some("main = "), None),
+        ("user-over-system", Some("main = "), Some(EYE_FILE)),
+        ("system", None, Some("kind = ")),
+        (
+            "no-model",
+            None,
+            Some("kind = \"ollama\"\nbase_url = \"http://127.0.0.1:11434\"\n"),
+        ),
+        (
+            "bad-url",
+            None,
+            Some("kind = \"ollama\"\nbase_url = \"file:///etc\"\nmodel = \"m\"\n"),
+        ),
+        (
+            "word",
+            Some("eye_pictures = \"no\"\nmain = \"max\"\n[[backends]]\nname = \"max\"\nkind = \"max\"\n"),
+            None,
+        ),
+    ] {
+        assert!(eye_of(name, user, system).is_err(), "{name}");
+    }
+}
+
+#[test]
+fn never_sending_pictures_survives_a_save_from_the_panel() {
+    let off = format!("eye_pictures = false\n{SAMPLE}");
+    let cfg = nisse_config::parse(&off).unwrap();
+    assert!(!nisse_config::parse(&cfg.to_toml()).unwrap().eye_pictures);
+    assert_eq!(cfg.to_json()["eye_pictures"], serde_json::json!(false));
+    assert!(!Config::from_json(&cfg.to_json()).unwrap().eye_pictures);
+    // and the ordinary case writes nothing new into the file
+    let plain = nisse_config::parse(SAMPLE).unwrap();
+    assert!(plain.eye_pictures && !plain.to_toml().contains("eye_pictures"));
+    let mut v = plain.to_json();
+    v["eye_pictures"] = serde_json::json!("no");
+    assert!(Config::from_json(&v).is_err());
 }

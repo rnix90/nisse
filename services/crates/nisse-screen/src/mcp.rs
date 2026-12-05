@@ -4,9 +4,11 @@
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use nisse_config::{Backend, Eye, EyeSetting};
 use serde_json::{json, Value};
 
-use crate::frame::{png_decode, png_encode, shrink};
+use crate::eye::{LocateError, OllamaEye};
+use crate::frame::{crop, png_decode, png_encode, shrink, Frame};
 use crate::proto::{ActArgs, ActResult, ErrorKind, ObserveResult, Op, Rect, WireError};
 
 /// The name the server gives itself. (Claude Code names its tools after the plugin that starts it:
@@ -51,8 +53,16 @@ impl View {
     }
 }
 
+/// Who looks at the screen, asked again at every call so that a change applies at once. An error shows nothing.
+pub type Eyes = Box<dyn FnMut() -> Result<EyeSetting, String>>;
+
+/// Room left around what was located, and the smallest crop, in pixels.
+const AROUND: i32 = 60;
+const LEAST: (i32, i32) = (320, 160);
+
 pub struct Mcp<S: Screen> {
     screen: S,
+    eyes: Eyes,
     view: Option<View>,
 }
 
@@ -65,7 +75,7 @@ fn bad_arguments() -> WireError {
     WireError::new(ErrorKind::Invalid, "The arguments do not make sense.")
 }
 
-fn failed(what: &str) -> WireError {
+fn failed(what: impl Into<String>) -> WireError {
     WireError::new(ErrorKind::Failed, what)
 }
 
@@ -73,7 +83,19 @@ fn text(content: impl Into<String>) -> Value {
     json!({ "type": "text", "text": content.into() })
 }
 
-fn tools() -> Value {
+/// The eye model, for a backend that is one. Its fallback is never followed.
+fn eye(backend: &Backend) -> OllamaEye {
+    OllamaEye::new(
+        backend.base_url.clone().unwrap_or_default(),
+        backend.model.clone().unwrap_or_default(),
+    )
+}
+
+fn no_answer(error: &str) -> WireError {
+    failed(format!("The eye did not answer ({error})."))
+}
+
+fn tools(model_eye: bool) -> Value {
     let region = json!({
         "type": "object",
         "description": "A part of the last picture.",
@@ -81,7 +103,7 @@ fn tools() -> Value {
                         "w": { "type": "integer" }, "h": { "type": "integer" } },
         "required": ["x", "y", "w", "h"]
     });
-    json!([
+    let mut list = json!([
         {
             "name": "observe",
             "description": "Wait for the screen to stop changing, then return a picture of the whole screen. This is \
@@ -118,12 +140,35 @@ fn tools() -> Value {
                 "required": ["kind"]
             }
         }
-    ])
+    ]);
+    if model_eye {
+        list[0]["description"] = json!(
+            "Wait for the screen to stop changing, then describe it in words: a local model, the eye, does the \
+             seeing. This is the screen of the person's own computer."
+        );
+        if let Some(list) = list.as_array_mut() {
+            list.push(json!({
+                "name": "locate",
+                "description": "Ask the eye for the position of one thing on the screen, such as \"the Next button\". \
+                                Returns a position to give to act.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": { "what": { "type": "string" } },
+                    "required": ["what"]
+                }
+            }));
+        }
+    }
+    list
 }
 
 impl<S: Screen> Mcp<S> {
-    pub fn new(screen: S) -> Mcp<S> {
-        Mcp { screen, view: None }
+    pub fn new(screen: S, eyes: Eyes) -> Mcp<S> {
+        Mcp {
+            screen,
+            eyes,
+            view: None,
+        }
     }
 
     /// One incoming line; None when nothing is to be answered (a notification).
@@ -140,7 +185,10 @@ impl<S: Screen> Mcp<S> {
                 "serverInfo": { "name": NAME, "version": env!("CARGO_PKG_VERSION") }
             }),
             "ping" => json!({}),
-            "tools/list" => json!({ "tools": tools() }),
+            "tools/list" => {
+                let model = matches!((self.eyes)(), Ok(EyeSetting { eye: Eye::Model(_), .. }));
+                json!({ "tools": tools(model) })
+            }
             "tools/call" => {
                 let (content, is_error) = match self.tool(params["name"].as_str(), &params["arguments"]) {
                     Ok(content) => (content, false),
@@ -161,21 +209,104 @@ impl<S: Screen> Mcp<S> {
 
     fn tool(&mut self, name: Option<&str>, arguments: &Value) -> Result<Vec<Value>, WireError> {
         match name {
-            Some("observe") => self.picture(None),
-            Some("look") => match arguments.get("region").filter(|r| !r.is_null()) {
-                Some(region) => {
-                    let region: Rect = serde_json::from_value(region.clone()).map_err(|_| bad_arguments())?;
-                    let view = self.view.ok_or_else(observe_first)?;
-                    self.picture(Some(view.rect(region)))
+            Some("observe") => match self.setting()? {
+                EyeSetting { eye: Eye::Claude, .. } => self.picture(None),
+                EyeSetting {
+                    eye: Eye::Model(backend),
+                    pictures,
+                } => self.describe(&backend, pictures),
+            },
+            Some("look") => {
+                let setting = self.setting()?;
+                if matches!(setting.eye, Eye::Model(_)) && !setting.pictures {
+                    return Err(WireError::new(
+                        ErrorKind::NotAllowed,
+                        "Pictures are not sent to Claude. Use observe or locate.",
+                    ));
                 }
-                None => self.picture(None),
+                match arguments.get("region").filter(|r| !r.is_null()) {
+                    Some(region) => {
+                        let region: Rect = serde_json::from_value(region.clone()).map_err(|_| bad_arguments())?;
+                        let view = self.view.ok_or_else(observe_first)?;
+                        self.picture(Some(view.rect(region)))
+                    }
+                    None => self.picture(None),
+                }
+            }
+            Some("locate") => match self.setting()? {
+                EyeSetting { eye: Eye::Claude, .. } => Err(WireError::new(
+                    ErrorKind::Invalid,
+                    "There is no eye model here. Observe and look at the picture.",
+                )),
+                EyeSetting {
+                    eye: Eye::Model(backend),
+                    pictures,
+                } => self.locate(&backend, pictures, arguments),
             },
             Some("act") => self.act(arguments),
             _ => Err(WireError::new(ErrorKind::Invalid, "There is no such tool.")),
         }
     }
 
+    fn setting(&mut self) -> Result<EyeSetting, WireError> {
+        (self.eyes)().map_err(|e| failed(format!("No picture was taken: the eye setting cannot be read ({e}).")))
+    }
+
+    fn describe(&mut self, backend: &Backend, pictures: bool) -> Result<Vec<Value>, WireError> {
+        let (small, png, notes) = self.capture(None)?;
+        let seen = eye(backend).describe(&png).map_err(|e| {
+            let mut error = no_answer(&e);
+            if pictures {
+                error.message.push_str(" Use look to see the picture yourself.");
+            }
+            error
+        })?;
+        Ok(vec![text(format!("Screen {}x{}.{notes} {seen}", small.w, small.h))])
+    }
+
+    fn locate(&mut self, backend: &Backend, pictures: bool, arguments: &Value) -> Result<Vec<Value>, WireError> {
+        let what = arguments["what"]
+            .as_str()
+            .filter(|w| !w.trim().is_empty())
+            .ok_or_else(bad_arguments)?;
+        let (small, png, notes) = self.capture(None)?;
+        let found = eye(backend).locate(&png, small.w, small.h, what).map_err(|e| match e {
+            LocateError::Unavailable(e) => no_answer(&e),
+            LocateError::NotFound(_) => failed("The eye did not find that on the screen."),
+        })?;
+        let said = format!("At {}, {}.{notes}", found.x, found.y);
+        if !pictures {
+            return Ok(vec![text(said)]);
+        }
+        let (x1, y1, x2, y2) = found.bbox;
+        let (w, h) = ((x2 - x1 + 2 * AROUND).max(LEAST.0), (y2 - y1 + 2 * AROUND).max(LEAST.1));
+        let part = crop(
+            &small,
+            Rect {
+                x: found.x - w / 2,
+                y: found.y - h / 2,
+                w,
+                h,
+            },
+        );
+        let part = png_encode(&part).map_err(|_| failed("The picture could not be written."))?;
+        Ok(vec![
+            text(format!("{said} The picture is the part around it, to check.")),
+            image(&part),
+        ])
+    }
+
     fn picture(&mut self, region: Option<Rect>) -> Result<Vec<Value>, WireError> {
+        let (small, png, notes) = self.capture(region)?;
+        Ok(vec![
+            text(format!("Picture {}x{}.{notes}", small.w, small.h)),
+            image(&png),
+        ])
+    }
+
+    /// Takes a picture, shrinks it to what a model takes in, and remembers where it lies so positions can be mapped
+    /// back. Returns it, its PNG and what is worth saying about it.
+    fn capture(&mut self, region: Option<Rect>) -> Result<(Frame, Vec<u8>, String), WireError> {
         let seen: ObserveResult = serde_json::from_value(self.screen.call(Op::Observe { region })?)
             .map_err(|_| failed("The screen service's answer makes no sense."))?;
         let read = self.screen.call(Op::Read {
@@ -195,17 +326,14 @@ impl<S: Screen> Mcp<S> {
             screen: (full.w.into(), full.h.into()),
             picture: (small.w.into(), small.h.into()),
         });
-        let mut said = format!("Picture {}x{}.", small.w, small.h);
+        let mut notes = String::new();
         if !seen.settled {
-            said.push_str(" The screen is still changing.");
+            notes.push_str(" The screen is still changing.");
         }
         if seen.blank {
-            said.push_str(" The display is blank, so this is not what the screen would show.");
+            notes.push_str(" The display is blank, so this is not what the screen would show.");
         }
-        Ok(vec![
-            text(said),
-            json!({ "type": "image", "data": STANDARD.encode(png), "mimeType": "image/png" }),
-        ])
+        Ok((small, png, notes))
     }
 
     fn act(&mut self, arguments: &Value) -> Result<Vec<Value>, WireError> {
@@ -231,6 +359,10 @@ impl<S: Screen> Mcp<S> {
         }
         Ok(vec![text(said)])
     }
+}
+
+fn image(png: &[u8]) -> Value {
+    json!({ "type": "image", "data": STANDARD.encode(png), "mimeType": "image/png" })
 }
 
 fn error(id: Value, code: i64, message: &str) -> String {

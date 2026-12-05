@@ -217,6 +217,93 @@ pub struct Config {
     /// expires (and counts as denied). Fifteen minutes when absent; zero is refused.
     #[serde(default = "default_approval_expiry_secs")]
     pub approval_expiry_secs: u64,
+    /// `eye_pictures = false` is "Never Send Pictures to Claude" (N-621): with a model eye, no picture of the screen
+    /// reaches the session. Strictly a boolean, so a mistyped value is an error and not a quiet "send them".
+    #[serde(default = "default_eye_pictures")]
+    pub eye_pictures: bool,
+}
+
+fn default_eye_pictures() -> bool {
+    true
+}
+
+/// The system's default eye, written by first-boot setup.
+pub const EYE_DEFAULT: &str = "/etc/nisse/eye.toml";
+
+/// Who looks at the screen for the AI (N-621).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Eye {
+    /// The session's own model is given the picture.
+    Claude,
+    /// A model that describes the screen and finds things on it. Its fallback is never followed.
+    Model(Backend),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EyeSetting {
+    pub eye: Eye,
+    /// Whether pictures may still reach the session when the eye is a model.
+    pub pictures: bool,
+}
+
+/// `eye.toml`: one backend, without a name.
+#[derive(Deserialize)]
+struct SystemEye {
+    kind: BackendKind,
+    base_url: Option<String>,
+    model: Option<String>,
+}
+
+fn load_system_eye(path: &Path) -> Result<Option<Backend>, ConfigError> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(ConfigError::Io(e)),
+    };
+    let file: SystemEye = toml::from_str(&text).map_err(ConfigError::Parse)?;
+    let backend = Backend {
+        name: "eye".into(),
+        kind: file.kind,
+        base_url: file.base_url,
+        model: file.model,
+        fallback: None,
+    };
+    if backend.kind == BackendKind::Ollama {
+        let missing = |field| ConfigError::MissingField {
+            backend: "eye".into(),
+            field,
+        };
+        let url = backend.base_url.clone().ok_or_else(|| missing("base_url"))?;
+        if backend.endpoint().is_none() {
+            return Err(ConfigError::BadUrl {
+                backend: "eye".into(),
+                url,
+            });
+        }
+        if backend.model.as_deref().unwrap_or_default().is_empty() {
+            return Err(missing("model"));
+        }
+    }
+    Ok(Some(backend))
+}
+
+/// The eye as it stands now, from the person's settings and the system's default. A file that is missing means its
+/// default; a file that cannot be read or understood is an error, so that a mistake never sends pictures to Claude.
+pub fn load_eye(user: &Path, system: &Path) -> Result<EyeSetting, ConfigError> {
+    let config = match load(user) {
+        Ok(config) => config,
+        Err(ConfigError::NotFound) => Config::default_max(),
+        Err(e) => return Err(e),
+    };
+    // The system's default matters only when the person has not chosen an eye of their own.
+    let default = match config.routes.contains_key(Category::Vision.as_str()) {
+        true => None,
+        false => load_system_eye(system)?,
+    };
+    Ok(EyeSetting {
+        eye: config.eye(default.as_ref()),
+        pictures: config.eye_pictures,
+    })
 }
 
 fn default_approval_expiry_secs() -> u64 {
@@ -273,6 +360,20 @@ impl Config {
             fallback_enabled: true,
             authority: Authority::Autonomous,
             approval_expiry_secs: default_approval_expiry_secs(),
+            eye_pictures: true,
+        }
+    }
+
+    /// Who looks at the screen: the "vision" route, else the system's default, else Claude. Unlike other kinds of work
+    /// a missing route does not mean the main backend.
+    pub fn eye(&self, system: Option<&Backend>) -> Eye {
+        let routed = self
+            .routes
+            .get(Category::Vision.as_str())
+            .and_then(|name| self.backends.iter().find(|b| &b.name == name));
+        match routed.or(system) {
+            Some(backend) if backend.kind == BackendKind::Ollama => Eye::Model(backend.clone()),
+            _ => Eye::Claude,
         }
     }
 
@@ -320,6 +421,9 @@ impl Config {
             text(if self.fallback_enabled { "on" } else { "off" }),
         );
         top.insert("main".into(), text(&self.main));
+        if !self.eye_pictures {
+            top.insert("eye_pictures".into(), Value::Boolean(false));
+        }
         let backends: Vec<Value> = self
             .backends
             .iter()
@@ -381,6 +485,7 @@ impl Config {
             "authority": self.authority.as_str(),
             "approval_expiry_secs": self.approval_expiry_secs,
             "fallback": self.fallback_enabled,
+            "eye_pictures": self.eye_pictures,
             "main": self.main,
             "backends": backends,
             "routes": self.routes,
@@ -454,6 +559,10 @@ impl Config {
             None | Some(serde_json::Value::Null) => true,
             Some(f) => f.as_bool().ok_or_else(|| bad("fallback is true or false"))?,
         };
+        let eye_pictures = match obj.get("eye_pictures") {
+            None | Some(serde_json::Value::Null) => true,
+            Some(f) => f.as_bool().ok_or_else(|| bad("eye_pictures is true or false"))?,
+        };
         Config {
             main,
             backends,
@@ -461,6 +570,7 @@ impl Config {
             fallback_enabled,
             authority,
             approval_expiry_secs,
+            eye_pictures,
         }
         .validate()
     }

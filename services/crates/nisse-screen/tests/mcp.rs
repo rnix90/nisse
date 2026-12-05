@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The AI's tools (MCP over standard input and output), against a fake screen service.
 
+mod common;
+
 use std::cell::RefCell;
 use std::rc::Rc;
 
 use base64::Engine;
+use common::{dead_url, said, stand_in, StandIn};
+use nisse_config::{Backend, BackendKind, Eye, EyeSetting};
 use nisse_screen::frame::{png_decode, png_encode, shrink, Frame};
 use nisse_screen::mcp::{Mcp, Screen, MAX_EDGE};
 use nisse_screen::proto::{ActKind, ErrorKind, Op, Rect, WireError};
@@ -55,7 +59,73 @@ fn mcp(size: (u32, u32)) -> (Mcp<Fake>, Seen) {
         seen: Rc::clone(&seen),
         refuse: None,
     };
-    (Mcp::new(fake), seen)
+    (Mcp::new(fake, Box::new(|| Ok(claude()))), seen)
+}
+
+fn claude() -> EyeSetting {
+    EyeSetting {
+        eye: Eye::Claude,
+        pictures: true,
+    }
+}
+
+fn model_eye(url: &str, pictures: bool) -> EyeSetting {
+    EyeSetting {
+        eye: Eye::Model(Backend {
+            name: "desk".into(),
+            kind: BackendKind::Ollama,
+            base_url: Some(url.to_string()),
+            model: Some("seeing:8b".into()),
+            fallback: Some("max".into()),
+        }),
+        pictures,
+    }
+}
+
+/// The setting as the test holds it.
+type Held = Rc<RefCell<Result<EyeSetting, String>>>;
+
+/// A screen whose eye setting the test can change between calls.
+fn with_eye(size: (u32, u32), setting: Result<EyeSetting, String>) -> (Mcp<Fake>, Seen, Held) {
+    let seen = Seen::default();
+    let fake = Fake {
+        size,
+        shown: size,
+        seen: Rc::clone(&seen),
+        refuse: None,
+    };
+    let held = Rc::new(RefCell::new(setting));
+    let read = Rc::clone(&held);
+    (Mcp::new(fake, Box::new(move || read.borrow().clone())), seen, held)
+}
+
+/// A model that describes any picture and finds anything at the middle.
+fn sees() -> StandIn {
+    stand_in(|body| {
+        if body["messages"][0]["content"].as_str().unwrap().starts_with("Locate") {
+            said("[400, 450, 600, 550]")
+        } else {
+            said("A settings window.")
+        }
+    })
+}
+
+fn words(result: &Value) -> String {
+    result["content"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|c| c["text"].as_str())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn has_image(result: &Value) -> bool {
+    result["content"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c["type"] != "text")
 }
 
 fn ask(server: &mut Mcp<Fake>, method: &str, params: Value) -> Value {
@@ -217,12 +287,15 @@ fn pointing_before_having_seen_a_picture_is_refused() {
 #[test]
 fn a_refusal_is_a_tool_error_that_says_why_and_never_repeats_typed_text() {
     let seen = Seen::default();
-    let mut server = Mcp::new(Fake {
-        size: (10, 10),
-        shown: (10, 10),
-        seen,
-        refuse: Some(ErrorKind::Stopped),
-    });
+    let mut server = Mcp::new(
+        Fake {
+            size: (10, 10),
+            shown: (10, 10),
+            seen,
+            refuse: Some(ErrorKind::Stopped),
+        },
+        Box::new(|| Ok(claude())),
+    );
     for (name, arguments) in [
         ("observe", json!({})),
         ("act", json!({ "kind": "type", "text": "s3cret-words" })),
@@ -290,4 +363,130 @@ fn the_act_tool_types_a_saved_password_by_name() {
     let sent = acts(&seen);
     assert_eq!(sent[0].kind, ActKind::Password);
     assert_eq!(sent[0].name.as_deref(), Some("login"));
+}
+
+// The eye (N-621).
+
+fn listed(server: &mut Mcp<Fake>) -> Vec<String> {
+    ask(server, "tools/list", json!({}))["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[test]
+fn with_claude_as_the_eye_there_is_no_locate_and_no_model_is_asked() {
+    let model = sees();
+    let (mut server, _, _) = with_eye((1280, 800), Ok(claude()));
+    assert_eq!(listed(&mut server), ["observe", "look", "act"]);
+    assert!(has_image(&tool(&mut server, "observe", json!({}))));
+    let refused = tool(&mut server, "locate", json!({ "what": "the Next button" }));
+    assert_eq!(refused["isError"], true);
+    assert!(model.seen.lock().unwrap().is_empty());
+}
+
+#[test]
+fn with_a_model_as_the_eye_observe_is_words_and_locate_is_a_point_with_a_crop() {
+    let model = sees();
+    let (mut server, seen, _) = with_eye((1280, 800), Ok(model_eye(&model.url, true)));
+    assert_eq!(listed(&mut server), ["observe", "look", "act", "locate"]);
+    let observed = tool(&mut server, "observe", json!({}));
+    assert_eq!(observed["isError"], false);
+    assert!(!has_image(&observed));
+    assert!(words(&observed).contains("A settings window.") && words(&observed).contains("1280x800"));
+    // what observe saw can be pointed at
+    tool(&mut server, "act", json!({ "kind": "click", "x": 10, "y": 20 }));
+    assert_eq!((acts(&seen)[0].x, acts(&seen)[0].y), (Some(10), Some(20)));
+
+    let located = tool(&mut server, "locate", json!({ "what": "the Next button" }));
+    assert_eq!(located["isError"], false);
+    assert!(words(&located).contains("640, 400"), "{}", words(&located));
+    let crop = picture(&located);
+    assert!(
+        crop.w < 1280 && crop.h < 800 && crop.w >= 256 && crop.h >= 80,
+        "{}x{}",
+        crop.w,
+        crop.h
+    );
+    // look still gives the picture itself
+    assert_eq!(picture(&tool(&mut server, "look", json!({}))).w, 1280);
+}
+
+#[test]
+fn a_located_point_is_in_the_pixels_act_takes_on_a_large_screen() {
+    let model = sees();
+    let (mut server, seen, _) = with_eye((3840, 2160), Ok(model_eye(&model.url, true)));
+    let located = tool(&mut server, "locate", json!({ "what": "x" }));
+    let said = words(&located);
+    let at: Vec<i32> = said
+        .split(|c: char| !c.is_ascii_digit())
+        .filter_map(|n| n.parse().ok())
+        .take(2)
+        .collect();
+    assert_eq!(at, [784, 441], "{said}");
+    tool(&mut server, "act", json!({ "kind": "click", "x": at[0], "y": at[1] }));
+    assert_eq!((acts(&seen)[0].x, acts(&seen)[0].y), (Some(1920), Some(1080)));
+}
+
+#[test]
+fn with_pictures_off_no_reply_ever_holds_a_picture() {
+    let model = sees();
+    let (mut server, _, _) = with_eye((1280, 800), Ok(model_eye(&model.url, false)));
+    for (name, arguments) in [
+        ("observe", json!({})),
+        ("locate", json!({ "what": "the Next button" })),
+        ("look", json!({})),
+        ("look", json!({ "region": { "x": 1, "y": 1, "w": 10, "h": 10 } })),
+        ("act", json!({ "kind": "click", "x": 10, "y": 20 })),
+        ("act", json!({ "kind": "wait_settled" })),
+        ("act", json!({ "kind": "nonsense" })),
+        ("locate", json!({})),
+        ("nonsense", json!({})),
+    ] {
+        let result = tool(&mut server, name, arguments);
+        assert!(!has_image(&result), "{name}: {result}");
+        assert!(!words(&result).contains("/run/"), "{name}: {result}");
+    }
+    let looked = tool(&mut server, "look", json!({}));
+    assert_eq!(looked["isError"], true);
+    assert!(words(&looked).contains("not_allowed"), "{}", words(&looked));
+    assert!(words(&tool(&mut server, "locate", json!({ "what": "x" }))).contains("640, 400"));
+}
+
+#[test]
+fn an_eye_that_cannot_be_reached_never_falls_back_to_claude() {
+    let away = dead_url();
+    let (mut server, _, setting) = with_eye((1280, 800), Ok(model_eye(&away, false)));
+    for name in ["observe", "locate", "look"] {
+        let result = tool(&mut server, name, json!({ "what": "x" }));
+        assert_eq!(result["isError"], true, "{name}");
+        assert!(!has_image(&result), "{name}");
+    }
+    // with pictures allowed, observe says so and look still works
+    *setting.borrow_mut() = Ok(model_eye(&away, true));
+    let observed = tool(&mut server, "observe", json!({}));
+    assert_eq!(observed["isError"], true);
+    assert!(!has_image(&observed));
+    assert!(words(&observed).contains("look"), "{}", words(&observed));
+    assert!(has_image(&tool(&mut server, "look", json!({}))));
+}
+
+#[test]
+fn the_setting_is_read_at_every_call_and_a_broken_one_shows_nothing() {
+    let model = sees();
+    let (mut server, seen, setting) = with_eye((1280, 800), Ok(claude()));
+    assert!(has_image(&tool(&mut server, "look", json!({}))));
+    *setting.borrow_mut() = Ok(model_eye(&model.url, false));
+    assert_eq!(tool(&mut server, "look", json!({}))["isError"], true);
+    *setting.borrow_mut() = Err("invalid config".into());
+    let before = seen.borrow().len();
+    for name in ["observe", "look", "locate"] {
+        let result = tool(&mut server, name, json!({ "what": "x" }));
+        assert_eq!(result["isError"], true, "{name}");
+        assert!(!has_image(&result), "{name}");
+        assert!(words(&result).contains("invalid config"), "{name}: {}", words(&result));
+    }
+    assert_eq!(seen.borrow().len(), before, "no picture is even taken");
 }

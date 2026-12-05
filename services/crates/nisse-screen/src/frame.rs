@@ -97,6 +97,26 @@ pub fn shrink(frame: &Frame, edge: u32) -> Frame {
 const MAX_PIXELS: u64 = 7680 * 4320 * 2;
 
 /// Reads an 8-bit RGB or RGBA PNG.
+pub fn crop(frame: &Frame, part: crate::proto::Rect) -> Frame {
+    let within = |at: i32, len: i32, size: u32| {
+        let len = i64::from(len).clamp(1, i64::from(size));
+        let at = i64::from(at).clamp(0, i64::from(size) - len);
+        (at as usize, len as usize)
+    };
+    let (x, w) = within(part.x, part.w, frame.w);
+    let (y, h) = within(part.y, part.h, frame.h);
+    let row = frame.w as usize * 3;
+    let rgb = (y..y + h)
+        .flat_map(|line| &frame.rgb[line * row + x * 3..line * row + (x + w) * 3])
+        .copied()
+        .collect();
+    Frame {
+        w: w as u32,
+        h: h as u32,
+        rgb,
+    }
+}
+
 pub fn png_decode(bytes: &[u8]) -> Result<Frame, String> {
     let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
     decoder.set_transformations(png::Transformations::normalize_to_color8());

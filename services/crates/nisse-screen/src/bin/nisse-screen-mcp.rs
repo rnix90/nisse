@@ -5,6 +5,7 @@
 use std::io::{BufRead, Write};
 use std::path::Path;
 
+use nisse_config::{default_config_path, load_eye, EYE_DEFAULT};
 use nisse_screen::mcp::{Mcp, Screen};
 use nisse_screen::proto::{ErrorKind, Op, WireError};
 use nisse_screen::server::{call, SOCKET};
@@ -23,7 +24,8 @@ impl Screen for Service {
 }
 
 fn main() -> std::io::Result<()> {
-    let mut server = Mcp::new(Service);
+    let eyes = || load_eye(&default_config_path(), Path::new(EYE_DEFAULT)).map_err(|e| e.to_string());
+    let mut server = Mcp::new(Service, Box::new(eyes));
     let mut out = std::io::stdout().lock();
     for line in std::io::stdin().lock().lines() {
         let line = line?;
