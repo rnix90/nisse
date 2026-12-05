@@ -144,6 +144,10 @@ conditions, but both machines remain in scope.
   everything."
 - GUI control: structured first (D-Bus, KDE config interfaces, accessibility tree, keyboard
   shortcuts), vision (screenshot and click) only as a fallback.
+  AMENDED 2026-12-04 (Bert, N-621): seeing and clicking is built now, not left as a late fallback.
+  `nisse-screen` (design `2026-12-04-nisse-screen-design.md`) lets an administrator's AI see the
+  screen and use the pointer and keyboard, including on the first-boot, login and lock screens.
+  Structured control is still preferred where it exists.
 
 ### 6.7 Self-maintenance
 - v1: updates with a safe-apply routine (snapshot, update packages and hardware kernel, verify
@@ -223,3 +227,7 @@ conditions, but both machines remain in scope.
 - Each Fedora release upgrade is a porting job for kernel patches and Plasma integrations.
 - Wayland screen capture and input go through KDE portals that can show permission prompts,
   which limits the vision fallback.
+  AMENDED 2026-12-04 (N-621): the screen tool uses no portals (a root service takes pictures as
+  the screen's owner and drives its own virtual input devices). The risk is now the opposite one:
+  an AI with this tool can do what a person at the keyboard can. The design limits it with a
+  caller check, a stop, a pause while the person is using the computer, and a record.

@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+import copy
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import screen_check as sc  # noqa: E402
+
+# One reply as the guest printed it, with the console's noise around it.
+CLICKED = '{"id":1,"ok":true,"result":{"frame_change":0.3006,"no_effect":false,"resolved_x":640,"resolved_y":396,"settled":true}}'
+GOOD = {
+    "steps": [(name, {"ok": True, "result": {"no_effect": False}}) for name, _ in sc.SETUP_STEPS],
+    "setup_done": True,
+    "after_setup": "greeter",
+    "login": {"Class": "user", "Type": "wayland", "Name": "someone"},
+    "user": "someone",
+    "locked_before": "yes",
+    "locked_after": "no",
+    "sent": sc.TYPED,
+    "typed": sc.TYPED,
+    "ctrl_held_at_kill": True,
+    "after_kill": "a",
+    "denials": "<no matches>",
+}
+
+
+def problems(**changes):
+    facts = copy.deepcopy(GOOD)
+    facts.update(changes)
+    return sc.judge(facts)
+
+
+def only(found, word):
+    assert len(found) == 1 and word in found[0], found
+
+
+def test_a_run_with_everything_passes():
+    assert sc.judge(copy.deepcopy(GOOD)) == []
+
+
+def test_each_stage_is_named_when_it_fails():
+    steps = copy.deepcopy(GOOD["steps"])
+    steps[3] = (steps[3][0], {"ok": True, "result": {"no_effect": True}})
+    only(problems(steps=steps), steps[3][0])
+    steps[3] = (steps[3][0], {"ok": False, "error": {"kind": "stale", "message": "x"}})
+    only(problems(steps=steps), "stale")
+    steps[3] = (steps[3][0], None)
+    only(problems(steps=steps), steps[3][0])
+    only(problems(steps=GOOD["steps"][:4]), "setup stopped")
+    only(problems(setup_done=False), "not marked done")
+    only(problems(after_setup="user"), "login screen")
+    only(problems(login=None), "login")
+    only(problems(login={"Class": "greeter", "Type": "wayland", "Name": "plasmalogin"}), "login")
+    only(problems(locked_before="no"), "did not lock")
+    only(problems(locked_after="yes"), "unlock")
+    only(problems(typed="Hello"), "typed")
+    only(problems(ctrl_held_at_kill=False), "Ctrl")
+    only(problems(after_kill=""), "after the kill")
+    only(problems(denials="type=AVC msg=audit(1): avc:  denied  { read }"), "SELinux")
+
+
+def test_a_run_that_stopped_early_names_what_is_missing():
+    found = sc.judge({"steps": [], "user": "someone"})
+    for word in ("setup stopped", "not marked done", "login", "did not lock", "typed", "Ctrl", "SELinux"):
+        assert any(word in p for p in found), (word, found)
+
+
+def test_nothing_is_done_after_a_stage_that_did_not_pass():
+    ran, said = [], []
+    stages = [(name, lambda name=name: ran.append(name), lambda facts, ok=ok: ok)
+              for name, ok in (("setup", True), ("login", False), ("lock", True))]
+    sc.run_stages(stages, {}, said.append)
+    assert ran == ["setup", "login"], "what follows a failed stage would act on the wrong screen"
+    assert said == ["stage done: setup", "stage failed: login"]
+
+
+def test_each_stage_knows_when_it_passed():
+    assert list(sc.PASSED) == ["setup", "login", "lock", "typing"]
+    for name, passed in sc.PASSED.items():
+        assert passed(copy.deepcopy(GOOD)), name
+        if name != "typing":
+            assert not passed({"steps": [], "user": "someone"}), name
+
+
+def test_the_reply_is_found_among_the_console_noise():
+    assert sc.reply(f"echo __D1__$?__\n{CLICKED}\n[root@nisse ~]# ")["result"]["no_effect"] is False
+    assert sc.reply("The screen service cannot be reached (x).") is None
+
+
+def test_the_setup_walk_ends_with_finish_and_unticks_the_download():
+    names = [name for name, _ in sc.SETUP_STEPS]
+    assert names[0] == "welcome" and names[-1] == "finish"
+    assert "boards-untick" in names

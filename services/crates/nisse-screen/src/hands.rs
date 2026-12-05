@@ -109,11 +109,26 @@ fn holding(
     result
 }
 
+/// Time around every change of a held modifier. The login screen runs an on-screen keyboard that takes the physical keys
+/// and passes them on, and Shift can then land on the wrong letters (measured: every time without waits, never without
+/// that program). These waits make it rare, not impossible.
+const MODIFIER_SETTLE_MS: u64 = 30;
+
 fn press(dev: &mut dyn Device, stroke: &Stroke) -> io::Result<()> {
     let mods: Vec<Event> = stroke.mods.iter().map(|&code| Event::Key(code, true)).collect();
+    let settle = |dev: &mut dyn Device| {
+        if !mods.is_empty() {
+            dev.pause(MODIFIER_SETTLE_MS);
+        }
+    };
+    settle(dev);
     holding(dev, &mods, |dev| {
-        holding(dev, &[Event::Key(stroke.key, true)], |_| Ok(()))
+        settle(dev);
+        let pressed = holding(dev, &[Event::Key(stroke.key, true)], |_| Ok(()));
+        settle(dev);
+        pressed
     })?;
+    settle(dev);
     dev.pause(8);
     Ok(())
 }

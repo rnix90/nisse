@@ -55,9 +55,13 @@ typing only the number of characters.
   or by asking your AI.
 - Typing needs the keyboard layout to be known and Caps Lock to be off, and refuses text the layout cannot produce.
 - The fallback that reads the graphics card works only for untiled pictures.
+- On the login screen, text with capitals or shifted signs can still arrive wrong now and then: its on-screen keyboard
+  takes the physical keys and passes them on. Waits around Shift make it rare. Not yet fixed (N-621).
 - Tested on a virtual machine with one screen. Real graphics cards and several screens are not proven yet.
 
 ## Checking it
 
 - Unit tests: `cargo test -p nisse-screen` (in the build VM).
 - Package: `tools/rpm/build-rpm.sh nisse-screen && bash tests/rpm/test_nisse_screen.sh`.
+- A real machine: `tools/vm/screen_check.py` walks the first-boot setup, logs in, unlocks, reads back typed text and
+  kills the service while a key is held (see its docstring).

@@ -13,6 +13,8 @@ const RIGHT: u16 = 0x111;
 struct Fake {
     seen: Vec<Event>,
     breaks: fn(&Event) -> bool,
+    /// (how many events had gone out, how long the pause was)
+    pauses: Vec<(usize, u64)>,
 }
 
 impl Fake {
@@ -20,6 +22,7 @@ impl Fake {
         Fake {
             seen: vec![],
             breaks: |_| false,
+            pauses: vec![],
         }
     }
 }
@@ -31,6 +34,10 @@ impl Device for Fake {
         }
         self.seen.push(event);
         Ok(())
+    }
+
+    fn pause(&mut self, ms: u64) {
+        self.pauses.push((self.seen.len(), ms));
     }
 }
 
@@ -215,4 +222,25 @@ fn waiting_for_the_screen_presses_nothing() {
     let mut fake = Fake::new();
     run(&mut fake, &ActArgs::new(ActKind::WaitSettled)).unwrap();
     assert_eq!(fake.seen, []);
+}
+
+/// Measured on the login screen, whose on-screen keyboard passes the physical keys on: without waits Shift lands on the
+/// wrong letters. Every change of a held modifier gets a wait on both sides.
+#[test]
+fn a_change_of_modifier_waits_for_the_keys_before_it_and_before_the_keys_after_it() {
+    let mut fake = Fake::new();
+    run(&mut fake, &typing("aBCd")).unwrap();
+    let shift = [Event::Key(42, true), Event::Key(42, false)];
+    for (index, event) in fake.seen.iter().enumerate() {
+        if shift.contains(event) {
+            for side in [index, index + 1] {
+                let waited = fake.pauses.iter().any(|&(after, ms)| after == side && ms >= 20);
+                assert!(
+                    waited,
+                    "no pause around {event:?} (event {index}, side {side}): {:?}",
+                    fake.pauses
+                );
+            }
+        }
+    }
 }
