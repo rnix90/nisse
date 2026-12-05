@@ -18,7 +18,7 @@ impl Env {
         fs::write(
             &tool,
             format!(
-                "#!/bin/sh\ncase \"$1\" in\n  fail) echo 'it went wrong' >&2; exit 3 ;;\n  *) echo \"$@\" >> '{d}/log'; echo \"$2\" > '{d}/current' ;;\nesac\n",
+                "#!/bin/sh\ncase \"$1\" in\n  fail) echo 'it went wrong' >&2; exit 3 ;;\n  slow) echo \"$@\" >> '{d}/log'; : > '{d}/started'; sleep 3 ;;\n  *) echo \"$@\" >> '{d}/log'; echo \"$2\" > '{d}/current' ;;\nesac\n",
                 d = dir.display()
             ),
         )
@@ -279,4 +279,71 @@ fn apply_boot_skips_the_choices_that_opt_out() {
     assert!(e.log().iter().any(|l| l.starts_with("slow")), "{:?}", e.log());
     // the flag is in the usage text
     assert!(err(&e.run(&["bogus"])).contains("--boot"));
+}
+
+// N-306h: `change` is what the panel runs as root: one answer, recorded and applied, one at a time.
+
+fn said(o: &Output) -> String {
+    String::from_utf8_lossy(&o.stderr).into_owned()
+}
+
+#[test]
+fn change_records_and_applies_one_choice() {
+    let e = Env::new("change");
+    let o = e.run(&["change", "mode", "limited"]);
+    assert!(o.status.success(), "{}", said(&o));
+    assert_eq!(e.log(), ["apply limited"], "only that choice's command runs");
+    assert!(out(&e.run(&["export"])).contains("mode = \"limited\""));
+}
+
+#[test]
+fn a_change_that_fails_says_why_and_the_answer_stays() {
+    let e = Env::new("change-fail");
+    e.manifest("10-mode.toml", "mode", 10, "firstboot", "fail");
+    let o = e.run(&["change", "mode", "limited"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(said(&o).starts_with("error: "), "{}", said(&o));
+    assert!(said(&o).contains("it went wrong"), "{}", said(&o));
+    assert!(out(&e.run(&["export"])).contains("mode = \"limited\""));
+}
+
+#[test]
+fn a_change_with_a_bad_value_writes_nothing() {
+    let e = Env::new("change-bad");
+    for args in [["change", "mode", "none"], ["change", "nothing", "true"]] {
+        let o = e.run(&args);
+        assert_eq!(o.status.code(), Some(1), "{args:?}");
+        assert!(said(&o).starts_with("error: "), "{}", said(&o));
+    }
+    assert!(e.log().is_empty());
+    assert!(!out(&e.run(&["export"])).contains("mode ="));
+}
+
+#[test]
+fn a_second_change_while_one_runs_is_refused() {
+    let e = Env::new("change-twice");
+    e.manifest("10-mode.toml", "mode", 10, "firstboot", "slow");
+    std::thread::scope(|s| {
+        let first = s.spawn(|| e.run(&["change", "mode", "limited"]));
+        for _ in 0..200 {
+            if e.dir.join("started").exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(e.dir.join("started").exists(), "the first change did not start");
+        let second = e.run(&["change", "flag", "true"]);
+        assert_eq!(second.status.code(), Some(1));
+        assert!(said(&second).contains("another change"), "{}", said(&second));
+        assert!(first.join().unwrap().status.success());
+    });
+    assert_eq!(e.log(), ["slow limited"]);
+    assert!(
+        !out(&e.run(&["export"])).contains("flag ="),
+        "a refused change writes nothing"
+    );
+    assert!(
+        e.run(&["change", "flag", "true"]).status.success(),
+        "the lock is free again"
+    );
 }

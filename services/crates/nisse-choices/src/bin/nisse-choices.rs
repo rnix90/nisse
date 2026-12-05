@@ -12,7 +12,7 @@ use nisse_choices::engine::{ApplyOptions, Engine, Status, DEFAULT_TIMEOUT};
 use nisse_choices::manifest::{load_dir, Stage};
 
 const USAGE: &str = "usage: nisse-choices list [--stage firstboot|installer] [--json] [--no-current]
-       nisse-choices set ID VALUE | unset ID
+       nisse-choices set ID VALUE | unset ID | change ID VALUE
        nisse-choices apply [--stage S] [--id ID] [--force] [--boot]
        nisse-choices export [FILE] | import FILE
        nisse-choices validate [DIR]";
@@ -149,6 +149,13 @@ fn main() -> ExitCode {
         "set" => {
             let [id, value] = rest else { return usage() };
             match open().and_then(|mut e| e.set(id, value)) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => fail(&e),
+            }
+        }
+        "change" => {
+            let [id, value] = rest else { return usage() };
+            match open().and_then(|mut e| e.change(id, value)) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(e) => fail(&e),
             }

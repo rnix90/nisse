@@ -55,6 +55,23 @@ if ls out/rpmbuild/RPMS/noarch/nisse-sudo-[0-9]*.rpm >/dev/null 2>&1; then
     NISSE_CHOICES_MANIFESTS="$all" NISSE_CHOICES_DIR="$scratch/state" "$bin" list | grep -q '^sudo-mode ' || fail "the engine does not list sudo-mode"
 fi
 
+# N-306h: the one way the person's own programs reach the engine as root: `change`, after an administrator's password.
+policy=usr/share/polkit-1/actions/org.nisse.choices.policy
+grep -qxF "/$policy" <<< "$files" || fail "RPM lacks /$policy"
+member "$policy" > "$scratch/choices.policy"
+python3 - "$scratch/choices.policy" <<'PY' || fail "the polkit action is not as it should be"
+import sys, xml.etree.ElementTree as ET
+actions = ET.parse(sys.argv[1]).getroot().findall("action")
+assert [a.get("id") for a in actions] == ["org.nisse.choices.change"], "one action"
+a = actions[0]
+may = {c.tag: c.text for c in a.find("defaults")}
+assert may == {"allow_any": "no", "allow_inactive": "no", "allow_active": "auth_admin"}, may
+says = {n.get("key"): n.text for n in a.findall("annotate")}
+assert says == {"org.freedesktop.policykit.exec.path": "/usr/bin/nisse-choices", "org.freedesktop.policykit.exec.argv1": "change"}, says
+assert a.findtext("message"), "no message for the password box"
+PY
+rpm -qp --requires "$rpmf" | grep -qx 'polkit' || fail "the package must require polkit"
+
 [ "$(rpm -qp --qf '%{LICENSE}' "$rpmf")" = "GPL-2.0-or-later" ] || fail "License must be GPL-2.0-or-later"
 out="$(rpmlint "$rpmf" 2>&1 || true)"
 echo "$out" | tail -3

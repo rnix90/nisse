@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<!-- N-306h: the one way the person's own programs reach the choices engine as root. `change ID VALUE` records one
+     answer, checked against its manifest, and applies that choice. For the person at the computer, after an
+     administrator's password, every time. -->
+<policyconfig>
+  <vendor>nisse</vendor>
+  <action id="org.nisse.choices.change">
+    <description>Change a nisse choice</description>
+    <message>Changing a nisse choice needs an administrator's password.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/nisse-choices</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">change</annotate>
+  </action>
+</policyconfig>

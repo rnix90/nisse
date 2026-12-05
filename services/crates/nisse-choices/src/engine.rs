@@ -17,6 +17,7 @@ use crate::manifest::{load_dir, ChoiceOption, Kind, Manifest, Stage, Value};
 
 pub const ANSWERS_FILE: &str = "answers.toml";
 pub const STATE_FILE: &str = "state.json";
+const LOCK_FILE: &str = "change.lock";
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
 const COMMAND_PATH: &str = "/usr/sbin:/usr/bin:/sbin:/bin";
 
@@ -234,6 +235,13 @@ impl Engine {
             answers: BTreeMap::new(),
             state: BTreeMap::new(),
         };
+        engine.load()?;
+        Ok(engine)
+    }
+
+    /// Reads what was answered and applied so far.
+    fn load(&mut self) -> Result<(), String> {
+        let engine = self;
         if let Ok(text) = fs::read_to_string(engine.dir.join(ANSWERS_FILE)) {
             let raw = parse_answers_text(&text).map_err(|e| format!("{ANSWERS_FILE}: {}", e.join("; ")))?;
             for (id, v) in raw {
@@ -252,7 +260,30 @@ impl Engine {
         if let Ok(bytes) = fs::read(engine.dir.join(STATE_FILE)) {
             engine.state = serde_json::from_slice(&bytes).unwrap_or_default();
         }
-        Ok(engine)
+        Ok(())
+    }
+
+    /// Records one answer and applies that choice: what a front-end runs as root (N-306h). One at a time: whatever
+    /// installs for an answer goes on after the window that asked for it is gone.
+    pub fn change(&mut self, id: &str, raw: &str) -> Result<(), String> {
+        fs::create_dir_all(&self.dir).map_err(|e| format!("cannot make {}: {e}", self.dir.display()))?;
+        let lock = fs::File::options()
+            .create(true)
+            .append(true)
+            .open(self.dir.join(LOCK_FILE))
+            .map_err(|e| format!("cannot open {LOCK_FILE}: {e}"))?;
+        lock.try_lock().map_err(|_| "another change is being made")?;
+        // as things stand now that nobody else is changing them
+        self.load()?;
+        self.set(id, raw)?;
+        let outcomes = self.apply(&ApplyOptions {
+            id: Some(id.to_string()),
+            ..ApplyOptions::default()
+        });
+        match outcomes.into_iter().next().map(|o| o.status) {
+            Some(Status::Failed(why)) => Err(why),
+            _ => Ok(()),
+        }
     }
 
     pub fn with_timeout(mut self, timeout: Duration) -> Engine {

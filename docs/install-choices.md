@@ -139,6 +139,7 @@ order below the pins choice's 90 and finish installing when it is answered). Wha
 |---|---|
 | `list [--stage S] [--json] [--no-current]` | the choices in order with title, description, options, default, the answer, the effective value, the state of the last apply and the current value (status command; `--no-current` runs none and leaves it empty, which is how the setup wizard lists); the JSON is what front-ends read |
 | `set ID VALUE` / `unset ID` | validates against the manifest and writes the answers file atomically |
+| `change ID VALUE` | `set` and `apply --id` as one step, under a lock: a second change is refused while one runs. A polkit action (`org.nisse.choices.change`) lets the person at the computer run exactly this as root after an administrator's password, every time (N-306h) |
 | `apply [--stage S] [--id ID] [--force]` | for each choice in order: skip if the status command or the state says the effective value is already in place, else run the command (no shell, a minimal environment, 120 s limit), record the result; exit 1 if any failed (the others still run) |
 | `export [FILE]` / `import FILE` | portable answers; import is all-or-nothing (every id and value validated first), merging into the existing answers |
 | `validate [DIR]` | lints manifests (used by the RPM tests of every package that ships one) |
