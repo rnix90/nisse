@@ -30,13 +30,14 @@ stubdir="$s/stub/org/kde/plasmasetup/components"; mkdir -p "$stubdir"
 printf 'module org.kde.plasmasetup.components\nSetupModule 1.0 SetupModule.qml\n' > "$stubdir/qmldir"
 cat > "$stubdir/SetupModule.qml" <<'QML'
 import QtQuick
-Item {
+// like the real one, a plain object: the harness puts only contentItem in the window (as Wizard.qml does), so what a
+// page declares beside it is in none
+QtObject {
     id: module
     property bool available: true
     property bool nextEnabled: true
     property Item contentItem
-    anchors.fill: parent
-    onContentItemChanged: if (contentItem) { contentItem.parent = module; }
+    default property list<QtObject> beside
     function i18nc(context, text, a, b, c) { return text.replace("%1", a).replace("%2", b).replace("%3", c); }
     function i18ncp(context, singular, plural, n) { return (n === 1 ? singular : plural).replace("%1", n); }
 }
@@ -102,6 +103,7 @@ cp "$s/accept.txt" out/screens/n621-eye-accept.log
 line() { grep "$1 local=" "$s/accept.txt" | head -1; }
 case "$(line A1)" in *"local=false claude=true dialog=false"*) ok "accept: Claude is chosen to begin with" ;; *) bad "accept start: $(line A1) $(tail -3 "$s/accept.txt")" ;; esac
 case "$(line A2)" in *"local=false claude=true dialog=true title=Local Model"*) ok "accept: picking Local Model shows its terms and does not pick it yet" ;; *) bad "accept ask: $(line A2)" ;; esac
+case "$(line A2)" in *" over=0"* | *" over=-"*) ok "accept: the terms wrap to the width of their box" ;; *) bad "accept: the terms box scrolls sideways: $(line A2)" ;; esac
 case "$(line A3)" in *"local=false claude=true dialog=false"*) ok "accept: Cancel leaves Claude chosen" ;; *) bad "accept cancel: $(line A3)" ;; esac
 before="$(sed '/ACCEPTING/q' "$s/accept.txt" | grep -c 'Could not set "eye"')"
 after="$(sed -n '/ACCEPTING/,$p' "$s/accept.txt" | grep -c 'Could not set "eye"')"

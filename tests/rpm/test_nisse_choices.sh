@@ -69,6 +69,7 @@ assert may == {"allow_any": "no", "allow_inactive": "no", "allow_active": "auth_
 says = {n.get("key"): n.text for n in a.findall("annotate")}
 assert says == {"org.freedesktop.policykit.exec.path": "/usr/bin/nisse-choices", "org.freedesktop.policykit.exec.argv1": "change"}, says
 assert a.findtext("message"), "no message for the password box"
+assert a.findtext("description") == "Change a nisse Choice", a.findtext("description")
 PY
 rpm -qp --requires "$rpmf" | grep -qx 'polkit' || fail "the package must require polkit"
 

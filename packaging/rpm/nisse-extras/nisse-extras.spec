@@ -5,7 +5,7 @@
 
 Name:           nisse-extras
 Version:        0.1
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        The menu of proprietary and third-party options in the first-boot wizard
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -133,6 +133,9 @@ install -Dpm 0644 %{SOURCE16} %{buildroot}%{_unitdir}/nisse-eye-install.service
 %{_unitdir}/nisse-eye-install.service
 
 %changelog
+* Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-7
+- One install or removal at a time (N-306h)
+
 * Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-6
 - The local eye is only switched on when its own service answers; somebody's own Ollama is left alone (N-621)
 

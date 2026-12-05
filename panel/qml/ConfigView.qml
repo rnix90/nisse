@@ -13,6 +13,8 @@ Item {
     property var passwords
     // The setup choices (N-306h), listed as the person and changed with an administrator's password.
     property var choiceStore
+    /** False while nobody can see this page: the sidebar is away. */
+    property bool viewing: true
     // How many chats have a turn in progress (the undo list is disabled while any does, N-311).
     property int chatsWorking: 0
 
@@ -458,6 +460,7 @@ Item {
                 objectName: "choicesView"
                 Layout.fillWidth: true
                 store: root.choiceStore
+                viewing: root.viewing
             }
             Label { text: "Kill Switch"; font.bold: true }
             KillSwitchBar {

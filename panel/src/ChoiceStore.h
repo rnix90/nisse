@@ -46,6 +46,8 @@ signals:
     void changed();
     void busyChanged();
     void askingChanged();
+    // The list of options has just been read (or failed).
+    void extrasListed();
     void errorChanged();
 
 private:

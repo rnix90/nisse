@@ -267,14 +267,7 @@ impl Engine {
     /// Records one answer and applies that choice: what a front-end runs as root (N-306h). One at a time: whatever
     /// installs for an answer goes on after the window that asked for it is gone.
     pub fn change(&mut self, id: &str, raw: &str, begun: impl FnOnce()) -> Result<(), String> {
-        fs::create_dir_all(&self.dir).map_err(|e| format!("cannot make {}: {e}", self.dir.display()))?;
-        let lock = fs::File::options()
-            .create(true)
-            .append(true)
-            // whoever can open it can hold it
-            .mode(0o600)
-            .open(self.dir.join(LOCK_FILE))
-            .map_err(|e| format!("cannot open {LOCK_FILE}: {e}"))?;
+        let lock = self.lock_file()?;
         lock.try_lock().map_err(|_| "another change is being made")?;
         // as things stand now that nobody else is changing them
         self.load()?;
@@ -288,6 +281,26 @@ impl Engine {
             Some(Status::Failed(why)) => Err(why),
             _ => Ok(()),
         }
+    }
+
+    /// Waits while a change or another apply is under way, then reads the answers as they stand: for the boot-time
+    /// applies, which nobody is watching. Held until the file is dropped.
+    pub fn wait_for_turn(&mut self) -> Result<fs::File, String> {
+        let lock = self.lock_file()?;
+        lock.lock().map_err(|e| format!("cannot lock {LOCK_FILE}: {e}"))?;
+        self.load()?;
+        Ok(lock)
+    }
+
+    fn lock_file(&self) -> Result<fs::File, String> {
+        fs::create_dir_all(&self.dir).map_err(|e| format!("cannot make {}: {e}", self.dir.display()))?;
+        fs::File::options()
+            .create(true)
+            .append(true)
+            // whoever can open it can hold it
+            .mode(0o600)
+            .open(self.dir.join(LOCK_FILE))
+            .map_err(|e| format!("cannot open {LOCK_FILE}: {e}"))
     }
 
     pub fn with_timeout(mut self, timeout: Duration) -> Engine {

@@ -3,7 +3,7 @@
 
 Name:           nisse-ssh
 Version:        0.1
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        The SSH install choice
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -50,6 +50,9 @@ install -Dpm 0644 %{SOURCE3} %{buildroot}%{_presetdir}/84-nisse-ssh.preset
 %{_presetdir}/84-nisse-ssh.preset
 
 %changelog
+* Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
+- A start that failed leaves SSH off, and the recorded answer is always readable (N-306h)
+
 * Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
 - Asked by a person rather than root, status no longer says SSH login is off when it is on: the drop-in's folder is root's alone (N-306h)
 

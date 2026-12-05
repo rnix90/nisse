@@ -44,6 +44,7 @@ PlasmaSetupComponents.SetupModule {
     Component.onCompleted: refresh()
 
     Choices.FocusFollower {
+        parent: root.contentItem // the page object is in no window
         view: scroll
     }
 

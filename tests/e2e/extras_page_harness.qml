@@ -25,10 +25,15 @@ ApplicationWindow {
         anchors.fill: parent
         color: "#ece8df"
 
-        Loader {
+        Item {
             id: loader
             anchors.fill: parent
-            source: "file://@PAGE@"
+            property var item: null
+            // as the wizard does it: the page object is made with no parent, and only its contentItem goes on screen
+            Component.onCompleted: {
+                item = Qt.createComponent("file://@PAGE@").createObject(null);
+                item.contentItem.parent = loader;
+            }
         }
     }
 
@@ -45,17 +50,17 @@ ApplicationWindow {
         return out;
     }
     function boxes() {
-        return find(loader.item, "optionBox", []);
+        return find(loader.item.contentItem, "optionBox", []);
     }
     function one(name) {
-        var r = find(loader.item, name, []);
+        var r = find(loader.item.contentItem, name, []);
         return r.length > 0 ? r[0] : null;
     }
     function dialog() {
         // the dialog is a child of the module, not of an item
-        for (var i = 0; i < loader.item.data.length; ++i) {
-            if (loader.item.data[i].objectName === "termsDialog") {
-                return loader.item.data[i];
+        for (var i = 0; i < loader.item.beside.length; ++i) {
+            if (loader.item.beside[i].objectName === "termsDialog") {
+                return loader.item.beside[i];
             }
         }
         return null;
@@ -93,6 +98,8 @@ ApplicationWindow {
             case 4:
                 console.info("STATE3 asking=" + (p.asking ? p.asking.id : "none") + " tickedHasChrome=" + (p.ticked.indexOf("chrome") >= 0)
                              + " dialogVisible=" + win.dialog().visible + " title=" + win.dialog().title + " boxChecked=" + b[3].checked);
+                // the terms wrap to the box: nothing to scroll sideways
+                console.info("FIT3 over=" + Math.ceil(win.dialog().contentItem.contentWidth - win.dialog().contentItem.availableWidth));
                 win.snap("@TERMS@", win.dialog().contentItem);
                 break;
             case 5:

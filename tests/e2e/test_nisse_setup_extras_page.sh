@@ -40,13 +40,14 @@ SetupModule 1.0 SetupModule.qml
 ' > "$stubdir/qmldir"
 cat > "$stubdir/SetupModule.qml" <<'QML'
 import QtQuick
-Item {
+// like the real one, a plain object: the harness puts only contentItem in the window (as Wizard.qml does), so what a
+// page declares beside it is in none
+QtObject {
     id: module
     property bool available: true
     property bool nextEnabled: true
     property Item contentItem
-    anchors.fill: parent
-    onContentItemChanged: if (contentItem) { contentItem.parent = module; }
+    default property list<QtObject> beside
     function i18nc(context, text, a, b, c) { return text.replace("%1", a).replace("%2", b).replace("%3", c); }
     function i18ncp(context, singular, plural, n) { return (n === 1 ? singular : plural).replace("%1", n); }
 }
@@ -99,6 +100,7 @@ case "$(st STATE4)" in *"tickedHasChrome=true"*"boxChecked=true"*"dialogVisible=
 case "$(st STATE5)" in *"asking=nvidia"*"warning="[1-9]*) ok "ticking the NVIDIA driver asks too, and the item carries its Secure Boot warning" ;; *) bad "state 5: $(st STATE5)" ;; esac
 case "$(st STATE6)" in *"tickedHasNvidia=false"*"boxChecked=false"*"dialogVisible=false"*) ok "cancelling leaves the NVIDIA driver unticked" ;; *) bad "state 6: $(st STATE6)" ;; esac
 case "$(st STATE7)" in *"reading=codecs"*"dialogVisible=true"*"tickedHasCodecs=true"*) ok "Read Terms shows the terms of an option without asking for acceptance" ;; *) bad "state 7: $(st STATE7)" ;; esac
+case "$(st FIT3)" in *"over=0"* | *"over=-"*) ok "the terms wrap to the width of their box" ;; *) bad "the terms box scrolls sideways: $(st FIT3)" ;; esac
 case "$(st STATE9)" in *"installing=false"*"failed=true"*"pending=false"*"next=true"*"progressItems=3"*"finished=true"*) ok "with no helper the answer fails: the page says so, shows the progress list, and lets the person go on" ;; *) bad "state 9: $(st STATE9)" ;; esac
 [ -s "$png" ] && [ -s "$terms" ] && ok "pictures were saved (out/screens/n507d-extras-page.png, n507d-extras-terms.png)" || bad "no pictures"
 

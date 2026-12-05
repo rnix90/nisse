@@ -59,6 +59,7 @@ void ChoiceStore::refresh()
         m_extrasFailed = failed || (!out.isEmpty() && !usable);
         m_extras = usable ? QString::fromUtf8(out) : QString();
         emit changed();
+        emit extrasListed();
     });
 }
 
@@ -111,6 +112,8 @@ void ChoiceStore::change(const QString &id, const QString &value)
             if (line.startsWith("error: "))
                 why = QString::fromUtf8(line.mid(7)).trimmed();
         }
+        if (why == QLatin1String("another change is being made"))
+            why = tr("Another change is running.");
         done(why.isEmpty() ? tr("Not changed.") : why);
     });
     connect(process, &QProcess::errorOccurred, this, [this, done](QProcess::ProcessError error) {

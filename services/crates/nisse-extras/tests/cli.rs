@@ -235,3 +235,27 @@ fn firefox_comes_from_fedora_with_no_repository_of_its_own_and_no_terms_to_accep
     let repos = fs::read_dir(e.dir.join("root/etc/yum.repos.d")).map(|d| d.count()).unwrap_or(0);
     assert_eq!(repos, 0, "no repository file is made for a package Fedora already has");
 }
+
+// A retry at boot and a change from Settings can both reach the packages: one waits for the other (N-306h).
+#[test]
+fn apply_and_ensure_wait_while_another_holds_the_lock() {
+    let e = Env::new("lock");
+    let dir = e.dir.join("root/var/lib/nisse/extras");
+    fs::create_dir_all(&dir).unwrap();
+    for args in [["apply", ""], ["ensure", "chrome"]] {
+        let held = fs::File::options().create(true).append(true).open(dir.join("lock")).unwrap();
+        held.lock().unwrap();
+        let mut child = Command::new(env!("CARGO_BIN_EXE_nisse-extras"))
+            .args(args)
+            .env("NISSE_EXTRAS_DIR", Env::catalog())
+            .env("NISSE_EXTRAS_ROOT", e.dir.join("root"))
+            .env("NISSE_EXTRAS_BIN", e.dir.join("bin"))
+            .env("NISSE_LOG", e.dir.join("log"))
+            .spawn()
+            .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(800));
+        assert!(child.try_wait().unwrap().is_none(), "{args:?} ran beside another");
+        drop(held);
+        assert!(child.wait().unwrap().code().is_some());
+    }
+}

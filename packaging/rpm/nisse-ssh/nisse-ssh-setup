@@ -20,7 +20,8 @@ case "${1-}" in
         folder="$(dirname "$dropin")"
         if [ -f "$dropin" ]; then echo true
         # not allowed to look is not "off": the panel asks as the person (N-306h)
-        elif [ -d "$folder" ] && [ ! -x "$folder" ] && [ "$(cat "$state" 2>/dev/null)" = true ]             && systemctl is-enabled --quiet sshd.service; then echo true
+        elif [ -d "$folder" ] && [ ! -x "$folder" ] && [ "$(cat "$state" 2>/dev/null)" = true ] &&
+            systemctl is-enabled --quiet sshd.service; then echo true
         elif [ -f "$state" ]; then echo false
         else echo unset
         fi
@@ -33,6 +34,8 @@ case "${1-}" in
         ;;
 esac
 
+# whoever runs this, the recorded answer stays readable: the panel asks as the person
+umask 022
 mkdir -p "$(dirname "$state")"
 echo "$1" > "$state"
 
@@ -47,7 +50,13 @@ AuthenticationMethods publickey
 CONF
     chmod 0644 "$dropin.tmp$$"
     mv -f "$dropin.tmp$$" "$dropin"
-    systemctl enable --now sshd.service || { echo "nisse-ssh-setup: sshd would not start" >&2; exit 1; }
+    if ! systemctl enable --now sshd.service; then
+        # half done must not read as on
+        systemctl disable --now sshd.service || true
+        rm -f "$dropin"
+        echo "nisse-ssh-setup: sshd would not start" >&2
+        exit 1
+    fi
     action=--add-service=ssh
 else
     rm -f "$dropin"

@@ -21,7 +21,10 @@ export STUB_FX="$fx" STUB_LOG="$log"
 cat > "$bin/systemctl" <<'STUB'
 #!/bin/sh
 echo "systemctl $*" >> "$STUB_LOG"
-case "$1" in is-enabled) [ -e "$STUB_FX/sshd-on" ] ;; esac
+case "$1" in
+    is-enabled) [ -e "$STUB_FX/sshd-on" ] ;;
+    enable) [ ! -e "$STUB_FX/sshd-down" ] ;;
+esac
 STUB
 cat > "$bin/firewall-cmd" <<'STUB'
 #!/bin/sh
@@ -68,6 +71,20 @@ run sh "$setup" true; grep -q 'firewall-offline-cmd --zone=home --add-service=ss
 rm -f "$fx/fw-down"
 
 run sh "$setup" maybe 2>/dev/null; [ "$?" = 2 ] && ok "a bad argument exits 2" || bad "bad argument not refused"
+
+# N-306h: sshd that was asked for and did not start is left off, not shown as on.
+: > "$fx/sshd-down"
+run sh "$setup" true 2>/dev/null && bad "a start that failed was reported as done" || ok "a start that failed is reported"
+grep -q 'systemctl disable --now sshd.service' "$log" && ! grep -q 'add-service' "$log" && ok "a failed start leaves sshd disabled and the firewall closed" || bad "after a failed start: $(cat "$log")"
+[ "$(run sh "$setup" status)" = "false" ] && ok "status says false after a failed start" || bad "after a failed start status: $(run sh "$setup" status)"
+rm -f "$fx/sshd-down"
+# whoever runs it (the panel's password box passes on the person's umask), the recorded answer stays readable
+rm -f "$root/var/lib/nisse/ssh.state"
+(umask 077; run sh "$setup" false)
+if [ "$(uname)" != Linux ]; then echo "note: no Unix modes here"
+elif [ "$(stat -c %a "$root/var/lib/nisse/ssh.state")" = 644 ]; then ok "the recorded answer is readable by everyone"
+else bad "state mode: $(stat -c %a "$root/var/lib/nisse/ssh.state")"
+fi
 
 # N-306h: the drop-in folder is root's alone on Fedora (0700), and the panel asks as the person: status must not read
 # "I may not look" as "off".

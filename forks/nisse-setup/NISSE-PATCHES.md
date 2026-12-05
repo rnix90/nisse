@@ -110,6 +110,12 @@ New files are nisse's own (GPL-2.0-or-later, `SPDX-FileCopyrightText: 2026 nisse
 | `modules/choicesutil/extraslisting.h` | N-514a: documents `group` | one component for both menus |
 | `CMakeLists.txt` | the minimum versions are the release repository's Qt 6.10 and Frameworks 6.25 (upstream: 6.11 and 6.30) | the image is Fedora 44 release only; it builds and links on those (2026-11-19). Re-check the first-boot run at the ISO gate |
 
+## A page object is in no window (N-306h)
+
+`SetupModule` is a plain object: the wizard shows only its `contentItem`, so anything a page declares beside it is in no
+window. A dialog or an item of a nisse page names its parent under `root.contentItem`. The stand-ins in
+`tests/e2e` make page objects the same way, so a page that forgets this fails there.
+
 ## The setup account runs nothing meant for a person (N-306g)
 
 `files/nisse-setup-tmpfiles.conf.in` hides, in the setup account's home only, the autostart entries of nisse, KDE Connect and

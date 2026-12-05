@@ -43,13 +43,14 @@ SetupModule 1.0 SetupModule.qml
 ' > "$stubdir/qmldir"
 cat > "$stubdir/SetupModule.qml" <<'QML'
 import QtQuick
-Item {
+// like the real one, a plain object: the harness puts only contentItem in the window (as Wizard.qml does), so what a
+// page declares beside it is in none
+QtObject {
     id: module
     property bool available: true
     property bool nextEnabled: true
     property Item contentItem
-    anchors.fill: parent
-    onContentItemChanged: if (contentItem) { contentItem.parent = module; }
+    default property list<QtObject> beside
     // the wizard gives its pages KDE's translation functions; here they hand the text back
     function i18nc(context, text) { return text; }
     function i18ncp(context, singular, plural, n) { return (n === 1 ? singular : plural).replace("%1", n); }

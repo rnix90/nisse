@@ -100,6 +100,13 @@ fn main() -> ExitCode {
                     return ExitCode::from(2);
                 }
             };
+            let _turn = match paths.wait_for_turn() {
+                Ok(lock) => lock,
+                Err(e) => {
+                    eprintln!("nisse-extras: {e}");
+                    return ExitCode::from(1);
+                }
+            };
             match apply_group(&cat, &paths, &mut SystemRunner, &want, &group) {
                 Err(e) => {
                     eprintln!("nisse-extras: {e}");
@@ -119,6 +126,13 @@ fn main() -> ExitCode {
             let Some(item) = cat.items().iter().find(|i| &i.id == id) else {
                 eprintln!("nisse-extras: no such option: {id}");
                 return ExitCode::from(2);
+            };
+            let _turn = match paths.wait_for_turn() {
+                Ok(lock) => lock,
+                Err(e) => {
+                    eprintln!("nisse-extras: {e}");
+                    return ExitCode::from(1);
+                }
             };
             // the options of its menu that are installed now, plus this one: apply installs what is missing and removes nothing
             let current = status_group(&cat, &paths, &item.group);

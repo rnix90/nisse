@@ -172,6 +172,23 @@ private slots:
         }
     }
 
+    void a_refusal_because_another_change_runs_is_a_sentence()
+    {
+        ChoiceStore store(choices(), extras(), elevate("echo 'error: another change is being made' >&2; exit 1"));
+        store.change("ssh", "true");
+        QTRY_COMPARE(store.error(), QStringLiteral("Another change is running."));
+    }
+
+    // Apply waits for this before it says what goes.
+    void it_says_when_the_list_of_options_is_in()
+    {
+        ChoiceStore store(choices(), extras(), elevate("exit 0"));
+        QSignalSpy listed(&store, &ChoiceStore::extrasListed);
+        store.refresh();
+        QTRY_COMPARE(listed.count(), 1);
+        QVERIFY(!store.extras().isEmpty());
+    }
+
     void a_password_program_that_is_missing_is_said()
     {
         ChoiceStore store(choices(), extras(), m_dir.filePath("absent"));

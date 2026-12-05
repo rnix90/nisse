@@ -16,10 +16,15 @@ Window {
         anchors.fill: parent
         color: "#ece8df"
 
-        Loader {
+        Item {
             id: loader
             anchors.fill: parent
-            source: "file://@PAGE@"
+            property var item: null
+            // as the wizard does it: the page object is made with no parent, and only its contentItem goes on screen
+            Component.onCompleted: {
+                item = Qt.createComponent("file://@PAGE@").createObject(null);
+                item.contentItem.parent = loader;
+            }
         }
     }
 

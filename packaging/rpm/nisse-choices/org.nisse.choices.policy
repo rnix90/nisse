@@ -8,7 +8,7 @@
 <policyconfig>
   <vendor>nisse</vendor>
   <action id="org.nisse.choices.change">
-    <description>Change a nisse choice</description>
+    <description>Change a nisse Choice</description>
     <message>Changing a nisse choice needs an administrator's password.</message>
     <defaults>
       <allow_any>no</allow_any>

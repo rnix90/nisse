@@ -23,6 +23,7 @@ TestCase {
         property string errorId: ""
         property string error: ""
         property var changes: []
+        signal extrasListed()
         function refresh() {}
         function change(id, value) { changes.push([id, value]) }
     }
@@ -39,6 +40,29 @@ TestCase {
             width: page.width
             store: stub
         }
+    }
+
+    // The arrow keys are the wheel's twin: on a closed drop-down they open it rather than change the choice.
+    function test_arrow_keys_on_a_closed_choice_open_it_and_ask_for_nothing() {
+        var combo = findChild(view, "combo_start")
+        verify(combo)
+        stub.changes = []
+        combo.forceActiveFocus()
+        for (var key of [Qt.Key_Down, Qt.Key_Up, Qt.Key_End, Qt.Key_Home]) {
+            keyClick(key)
+            tryCompare(combo.popup, "visible", true)
+            compare(JSON.stringify(stub.changes), "[]")
+            compare(combo.currentIndex, 0)
+            combo.popup.close()
+            tryCompare(combo.popup, "visible", false)
+        }
+        // typing picks as the arrows do
+        keyClick(Qt.Key_B)
+        tryCompare(combo.popup, "visible", true)
+        compare(JSON.stringify(stub.changes), "[]")
+        compare(combo.currentIndex, 0)
+        combo.popup.close()
+        tryCompare(combo.popup, "visible", false)
     }
 
     function test_the_wheel_over_a_choice_asks_for_nothing() {

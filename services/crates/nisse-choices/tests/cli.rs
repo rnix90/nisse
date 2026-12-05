@@ -404,3 +404,28 @@ fn change_says_it_has_begun_before_it_applies() {
     assert!(child.try_wait().unwrap().is_none(), "said only once it was over");
     assert!(child.wait().unwrap().success());
 }
+
+// The boot-time retry applies while a person may be changing a choice: it waits its turn (N-306h).
+#[test]
+fn apply_waits_for_a_change_to_end() {
+    let e = Env::new("apply-waits");
+    e.manifest("10-mode.toml", "mode", 10, "firstboot", "slow");
+    std::thread::scope(|s| {
+        let first = s.spawn(|| e.run(&["change", "mode", "limited"]));
+        for _ in 0..200 {
+            if e.dir.join("started").exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(e.dir.join("started").exists(), "the change did not start");
+        let waited = std::time::Instant::now();
+        let o = e.run(&["apply", "--id", "flag"]);
+        assert!(o.status.success(), "{}", err(&o));
+        assert!(
+            waited.elapsed() >= std::time::Duration::from_secs(2),
+            "apply ran beside the change"
+        );
+        assert!(first.join().unwrap().status.success());
+    });
+}

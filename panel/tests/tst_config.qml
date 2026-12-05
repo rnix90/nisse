@@ -70,6 +70,7 @@ TestCase {
         property string errorId: ""
         property string error: ""
         property int asked: 0
+        signal extrasListed()
         function refresh() { asked++ }
         function change(id, value) {}
     }
@@ -87,6 +88,13 @@ TestCase {
         stub.saved = []
         stub.failWith = ""
         view.load()
+    }
+
+    function test_looking_at_settings_again_asks_for_the_choices_again() {
+        view.viewing = false
+        var before = choiceStub.asked
+        view.viewing = true
+        compare(choiceStub.asked, before + 1)
     }
 
     function test_saved_passwords_are_part_of_the_settings() {

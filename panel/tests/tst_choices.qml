@@ -46,7 +46,22 @@ TestCase {
         property string error: ""
         property var changes: []
         property int refreshed: 0
-        function refresh() { refreshed += 1 }
+        // what the next listing will find, and whether it will fail
+        property string next: ""
+        property bool nextFails: false
+        signal extrasListed()
+        function refresh() {
+            refreshed += 1
+            if (nextFails) {
+                nextFails = false
+                extras = ""
+                failed = true
+            } else if (next) {
+                extras = next
+                next = ""
+            }
+            extrasListed()
+        }
         function change(id, value) { changes.push([id, value]) }
     }
 
@@ -61,6 +76,10 @@ TestCase {
 
     function init() {
         view.visible = true
+        view.viewing = true
+        stub.next = ""
+        stub.nextFails = false
+        view.ticks = ({})
         stub.failed = false
         stub.busy = ""
         stub.errorId = ""
@@ -199,6 +218,82 @@ TestCase {
         stub.extras = JSON.stringify(catalog(true))
         compare(part("choicesReboot").visible, true)
         compare(part("choicesReboot").text, "Restart to finish.")
+    }
+
+    // Something may have been installed since the list was shown: Apply looks again before it says what goes.
+    function test_apply_goes_by_what_is_installed_now() {
+        mouseClick(part("box_codecs"))
+        var now = catalog(false)
+        now.items[3].installed = true
+        stub.next = JSON.stringify(now)
+        mouseClick(part("apply_extras"))
+        compare(part("removeDialog").opened, false)
+        compare(sent(), '[["extras","codecs,chrome"]]')
+    }
+
+    function test_with_no_fresh_list_nothing_is_applied() {
+        mouseClick(part("box_esp32"))
+        stub.nextFails = true
+        mouseClick(part("apply_boards"))
+        wait(20)
+        compare(sent(), "[]")
+        compare(part("removeDialog").opened, false)
+        compare(part("choicesFailed").visible, true)
+    }
+
+    function test_a_new_listing_keeps_the_ticks_not_yet_applied() {
+        mouseClick(part("box_esp32"))
+        stub.extras = JSON.stringify(catalog(true))
+        tryVerify(function () { return part("box_esp32") !== null })
+        wait(20)
+        compare(part("box_esp32").checked, true)
+        compare(part("apply_boards").enabled, true)
+    }
+
+    function test_a_tick_that_has_come_true_is_forgotten() {
+        mouseClick(part("box_esp32"))
+        var now = catalog(false)
+        now.items[0].installed = true
+        stub.extras = JSON.stringify(now)
+        tryCompare(part("apply_boards"), "enabled", false)
+        // removed again from elsewhere: the old tick does not come back
+        stub.extras = JSON.stringify(catalog(false))
+        tryVerify(function () { return part("box_esp32") !== null && part("box_esp32").checked === false })
+        compare(part("apply_boards").enabled, false)
+    }
+
+    // The sidebar can be closed and opened again with Settings still its page: nothing becomes invisible then.
+    function test_it_asks_again_when_looked_at_again() {
+        view.viewing = false
+        var before = stub.refreshed
+        view.viewing = true
+        compare(stub.refreshed, before + 1)
+    }
+
+    function test_a_box_left_unanswered_is_not_drawn_as_an_error() {
+        stub.errorId = "ssh"
+        stub.error = "Not changed."
+        verify(!Qt.colorEqual(part("choiceError_ssh").color, "#e0623f"))
+        stub.error = "it went wrong"
+        verify(Qt.colorEqual(part("choiceError_ssh").color, "#e0623f"))
+    }
+
+    function test_a_question_has_the_keyboard_and_escape_says_no() {
+        mouseClick(part("box_arduino"))
+        mouseClick(part("apply_boards"))
+        tryCompare(part("removeDialog"), "opened", true)
+        compare(part("removeDialog").activeFocus, true)
+        keyClick(Qt.Key_Escape)
+        tryCompare(part("removeDialog"), "visible", false)
+        compare(sent(), "[]")
+        var c = part("combo_eye")
+        c.currentIndex = 1
+        c.activated(1)
+        tryCompare(part("termsDialog"), "opened", true)
+        compare(part("termsDialog").activeFocus, true)
+        keyClick(Qt.Key_Escape)
+        tryCompare(part("termsDialog"), "visible", false)
+        compare(sent(), "[]")
     }
 
     function test_it_asks_again_when_shown_and_says_whether_there_is_anything() {

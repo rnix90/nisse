@@ -22,17 +22,47 @@ ColumnLayout {
     readonly property bool working: store ? store.busy !== "" : false
     readonly property bool hasContent: shown.length > 0 || failed
 
-    /** The ticks of a checklist the person has touched, by choice; one not here shows what is installed. */
+    /** False while nobody can see the page, though it may still count as visible: the sidebar is away. */
+    property bool viewing: true
+    /** The ticks that differ from what is installed: {choice: {option: wanted}}. */
     property var ticks: ({})
+    /** The checklist whose Apply waits for a fresh list. */
+    property string pending: ""
     /** What the open dialog is about. */
     property var asking: null
 
     spacing: 8
 
-    onCatalogChanged: ticks = ({})
+    // A tick that has come true is forgotten; the others wait for Apply. A list that failed says nothing about them.
+    onCatalogChanged: {
+        if (!catalog.items.length)
+            return
+        var left = {}
+        for (var id in ticks) {
+            var now = installed(id)
+            for (var item in ticks[id]) {
+                if (ticks[id][item] !== (now.indexOf(item) >= 0)) {
+                    left[id] = left[id] || {}
+                    left[id][item] = ticks[id][item]
+                }
+            }
+        }
+        ticks = left
+    }
     Component.onCompleted: if (visible) refresh()
     // It may have been changed from the command line since it was last shown.
     onVisibleChanged: if (visible) refresh()
+    onViewingChanged: if (viewing && visible) refresh()
+
+    Connections {
+        target: root.store
+        function onExtrasListed() {
+            var id = root.pending
+            root.pending = ""
+            if (id)
+                root.send(id)
+        }
+    }
 
     function refresh() {
         if (store)
@@ -65,8 +95,11 @@ ColumnLayout {
         return itemsOf(id).filter(function (i) { return i.installed }).map(function (i) { return i.id })
     }
 
+    // what is installed, with what the person has ticked and unticked on top, in the list's order
     function ticked(id) {
-        return ticks[id] !== undefined ? ticks[id] : installed(id)
+        var mine = ticks[id] || {}
+        return itemsOf(id).filter(function (i) { return mine[i.id] !== undefined ? mine[i.id] : i.installed })
+            .map(function (i) { return i.id })
     }
 
     function changed(id) {
@@ -74,11 +107,12 @@ ColumnLayout {
     }
 
     function tick(id, item, on) {
-        var next = ticked(id).filter(function (x) { return x !== item })
-        if (on)
-            next.push(item)
         var all = Object.assign({}, ticks)
-        all[id] = next
+        all[id] = Object.assign({}, all[id])
+        if (on === (installed(id).indexOf(item) >= 0))
+            delete all[id][item]
+        else
+            all[id][item] = on
         ticks = all
     }
 
@@ -87,10 +121,17 @@ ColumnLayout {
         termsDialog.open()
     }
 
+    // Something may have been installed since the list was read: what goes is said from a fresh one.
     function apply(id) {
+        pending = id
+        refresh()
+    }
+
+    function send(id) {
         var wanted = ticked(id)
-        var value = itemsOf(id).filter(function (i) { return wanted.indexOf(i.id) >= 0 })
-            .map(function (i) { return i.id }).join(",")
+        if (!itemsOf(id).length || !changed(id))
+            return
+        var value = wanted.join(",")
         var gone = itemsOf(id).filter(function (i) { return i.installed && wanted.indexOf(i.id) < 0 })
         if (gone.length === 0) {
             store.change(id, value)
@@ -238,7 +279,7 @@ ColumnLayout {
             Button {
                 objectName: "apply_" + choice.modelData.id
                 visible: choice.modelData.kind === "multi"
-                enabled: !root.working && choice.modelData.kind === "multi" && root.changed(choice.modelData.id)
+                enabled: !root.working && root.pending === "" && choice.modelData.kind === "multi" && root.changed(choice.modelData.id)
                 text: "Apply"
                 onClicked: root.apply(choice.modelData.id)
             }
@@ -247,7 +288,8 @@ ColumnLayout {
                 objectName: "choiceError_" + choice.modelData.id
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                color: "#e0623f"
+                // a box left unanswered is not a fault
+                color: text === "Not changed." ? palette.windowText : "#e0623f"
                 visible: root.store ? root.store.errorId === choice.modelData.id : false
                 text: visible ? root.store.error : ""
             }

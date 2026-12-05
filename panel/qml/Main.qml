@@ -118,6 +118,7 @@ ApplicationWindow {
             client: daemon
             passwords: savedPasswords
             choiceStore: choices
+            viewing: sidebarDocked ? sidebar.open : window.active
             chatsWorking: tabs.workingCount
         }
     }

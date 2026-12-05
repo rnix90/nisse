@@ -182,16 +182,17 @@ PlasmaSetupComponents.SetupModule {
     }
 
     FocusFollower {
+        parent: root.contentItem // the page object is in no window
         view: scroll
     }
 
     Dialog {
         id: termsDialog
         objectName: "termsDialog"
-        parent: Overlay.overlay
+        parent: root.contentItem.Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(parent.width - Kirigami.Units.gridUnit * 2, Kirigami.Units.gridUnit * 34)
-        height: Math.min(parent.height - Kirigami.Units.gridUnit * 2, Kirigami.Units.gridUnit * 28)
+        width: Math.min((parent?.width ?? 0) - Kirigami.Units.gridUnit * 2, Kirigami.Units.gridUnit * 34)
+        height: Math.min((parent?.height ?? 0) - Kirigami.Units.gridUnit * 2, Kirigami.Units.gridUnit * 28)
         modal: true
         title: root.asking?.title ?? ""
 
@@ -208,10 +209,12 @@ PlasmaSetupComponents.SetupModule {
         }
 
         contentItem: ScrollView {
+            id: termsScroll
             clip: true
+            contentWidth: availableWidth
 
             Label {
-                width: termsDialog.width - Kirigami.Units.gridUnit * 3
+                width: termsScroll.availableWidth
                 wrapMode: Text.Wrap
                 text: root.asking?.terms ?? ""
             }

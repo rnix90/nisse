@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -85,6 +85,23 @@ impl Paths {
     pub fn key_file(&self, id: &str) -> PathBuf {
         self.root.join(format!("etc/pki/rpm-gpg/nisse-extras-{id}"))
     }
+    /// Waits until no other nisse-extras is installing or removing. Held until the file is dropped.
+    pub fn wait_for_turn(&self) -> Result<fs::File, String> {
+        let path = self.state_file().with_file_name("lock");
+        let failed = |e: std::io::Error| format!("{}: {e}", path.display());
+        if let Some(dir) = path.parent() {
+            fs::create_dir_all(dir).map_err(failed)?;
+        }
+        let lock = fs::File::options()
+            .create(true)
+            .append(true)
+            // whoever can open it can hold it
+            .mode(0o600)
+            .open(&path)
+            .map_err(failed)?;
+        lock.lock().map_err(failed)?;
+        Ok(lock)
+    }
     pub fn state_file(&self) -> PathBuf {
         self.root.join("var/lib/nisse/extras/state.json")
     }
@@ -142,7 +159,8 @@ fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
-    let tmp = path.with_extension("tmp");
+    // a name of this process alone
+    let tmp = path.with_extension(format!("tmp{}", std::process::id()));
     let mut f = fs::File::create(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
     f.write_all(text.as_bytes())
         .map_err(|e| format!("{}: {e}", tmp.display()))?;

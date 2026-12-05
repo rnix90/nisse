@@ -17,10 +17,15 @@ Window {
         anchors.fill: parent
         color: "#ece8df"
 
-        Loader {
+        Item {
             id: loader
             anchors.fill: parent
-            source: "file://@PAGE@"
+            property var item: null
+            // as the wizard does it: the page object is made with no parent, and only its contentItem goes on screen
+            Component.onCompleted: {
+                item = Qt.createComponent("file://@PAGE@").createObject(null);
+                item.contentItem.parent = loader;
+            }
         }
     }
 
@@ -40,9 +45,9 @@ Window {
         return null;
     }
     function dialog() {
-        for (var i = 0; i < loader.item.data.length; ++i) {
-            if (loader.item.data[i].objectName === "termsDialog") {
-                return loader.item.data[i];
+        for (var i = 0; i < loader.item.beside.length; ++i) {
+            if (loader.item.beside[i].objectName === "termsDialog") {
+                return loader.item.beside[i];
             }
         }
         return null;
@@ -51,7 +56,9 @@ Window {
         var flick = loader.item.contentItem.contentItem.contentItem;
         var d = dialog();
         console.warn(tag + " local=" + radio(flick, "Local Model").checked + " claude=" + radio(flick, "Claude").checked
-                     + " dialog=" + (d ? d.visible : "none") + " title=" + (d ? d.title : ""));
+                     + " dialog=" + (d ? d.visible : "none") + " title=" + (d ? d.title : "")
+                     // the terms wrap to the box: nothing to scroll sideways
+                     + " over=" + (d && d.visible ? Math.ceil(d.contentItem.contentWidth - d.contentItem.availableWidth) : 0));
     }
     function press(text) {
         radio(loader.item.contentItem.contentItem.contentItem, text).click();

@@ -181,6 +181,10 @@ fn main() -> ExitCode {
                 Ok(e) => e,
                 Err(e) => return fail(&e),
             };
+            let _turn = match engine.wait_for_turn() {
+                Ok(lock) => lock,
+                Err(e) => return fail(&e),
+            };
             let outcomes = engine.apply(&ApplyOptions {
                 stage: f.stage,
                 id: f.id,
