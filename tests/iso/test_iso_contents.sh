@@ -733,6 +733,10 @@ if grep -qE 'menuentry "(Start nisse"|Test this media)|Troubleshooting' "$cfg"; 
 [ -x "$root/usr/sbin/sshd" ] || [ -x "$root/usr/bin/sshd" ] || fail "openssh-server is not in the image (N-517)"
 [ ! -e "$root/etc/ssh/sshd_config.d/10-nisse.conf" ] || fail "the image ships the nisse sshd drop-in, so SSH would already be set up (N-517)"
 
+# Choices in Settings (N-306h): the one action a change goes through is in the image, with what asks for it.
+grep -q 'id="org.nisse.choices.change"' "$root/usr/share/polkit-1/actions/org.nisse.choices.policy" 2>/dev/null || fail "the action for changing a choice from Settings is missing (N-306h)"
+[ -x "$root/usr/bin/pkexec" ] && [ -x "$root/usr/bin/nisse-choices" ] || fail "pkexec or nisse-choices is missing, so Settings cannot change a choice (N-306h)"
+
 # The eye (N-621): the choice and its installer are in the image, and no model or eye setting comes with it.
 [ -f "$root/usr/share/nisse/choices.d/82-eye.toml" ] && [ -x "$root/usr/libexec/nisse/nisse-fetch-ollama" ] && [ -x "$root/usr/libexec/nisse/nisse-eye-setup" ] || fail "the Eye choice is not in the image (N-621)"
 [ ! -e "$root/etc/nisse/eye.toml" ] && [ ! -e "$root/opt/ollama" ] || fail "the image ships a local eye already set up (N-621)"

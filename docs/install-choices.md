@@ -137,6 +137,23 @@ file manager, default web browser) first. It is a page of its own, after the cho
 includes what the earlier choices installed (a different browser): Bert's requirement of 2026-11-27 (N-507b's browser choice must have an
 order below the pins choice's 90 and finish installing when it is answered). What is chosen keeps its order; a newly ticked app goes to the end.
 
+### Choices in Settings (N-306h)
+
+The panel's Settings has a Choices section: everything setup asks except the taskbar apps. It shows what is in place (the status
+command, run as the person), asks for an administrator's password for every change in the system's own box, then applies it
+(`pkexec nisse-choices change ID VALUE`). Options and items with terms show them first, removing something from a list asks again,
+and a failed change keeps showing what is really there.
+
+Found on an installed disk, and held by `tools/vm/choices_check.py`:
+
+| Finding | What is done |
+|---|---|
+| The sidebar covered the password box on a 1280 wide screen | `change` prints `changing` once it runs; until then the sidebar sits behind windows |
+| Scrolling changed the drop-down under the pointer, which asked for a password | Plasma's Breeze style adds its own wheel handler to every drop-down, which `wheelEnabled` does not govern; the panel's drop-downs are all `PageComboBox`, which switches it off (`tests/repo/test_panel_wheel.sh`, `tst_wheel_breeze`) |
+| SSH login read as off when it was on | the folder of sshd's drop-ins is root's alone: as the person, `status` reads the recorded answer and whether sshd is enabled |
+
+A status command must therefore answer truthfully for a person who is not root, as well as never ask for a password.
+
 ### The engine (`nisse-choices`, root)
 
 | Command | What it does |
@@ -160,4 +177,6 @@ path. A kickstart `%post` calls `nisse-choices set` (the engine writes the answe
 | `services/crates/nisse-choices/tests` | build VM (cargo) | manifest validation, answer validation per kind, apply order, skip and re-apply rules, failure handling, atomic writes, export and import round trip, the JSON list |
 | `tests/rpm/test_nisse_choices.sh` | build VM | the package, the unit, `validate` of every shipped manifest |
 | `tests/e2e/test_choices_sudo.sh` | build VM (sudo) | the real engine with the real `nisse-sudo-mode`: no answer ends in full, `limited` ends in limited and `sudo -n` then needs a password |
+| `panel/tests/tst_choicestore.cpp`, `tst_choices.qml`, `tst_wheel.qml` | build VM (ctest) | the Choices section: what is shown, terms, removal, failures, one change at a time, the wheel |
+| `tools/vm/choices_check.py` | an installed disk | a change from Settings with the password in the system's box, Escape in both sudo modes, the wheel |
 | install-to-disk run | ISO rebuild (queued) | an answers file placed by the harness ends in the matching mode on an installed system |
