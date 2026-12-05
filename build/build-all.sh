@@ -15,6 +15,13 @@ for pkg in nisse-release nisse-branding nisse-fonts-nunito nisse-theme nisse-wal
         exit 1
     }
 done
+# nisse's patched rebuild of Fedora's plasma-keyboard (N-621). It is built every time: Fedora has one of its own, so a
+# missing or old build would not fail the image, it would silently take theirs.
+echo "== building plasma-keyboard"
+tools/rpm/mock-build.sh plasma-keyboard > out/build-plasma-keyboard.log 2>&1 < /dev/null || {
+    echo "build of plasma-keyboard failed; see out/build-plasma-keyboard.log" >&2
+    exit 1
+}
 echo "== indexing the local repo"
 tools/rpm/make-repo.sh
 echo "== checking every package installs from the image repositories (release only, plus out/repo)"

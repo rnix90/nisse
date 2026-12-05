@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Findings that come from upstream's own files, not from nisse's rebuild (checked by tests/rpm/test_plasma_keyboard.sh).
+# The empty *.fallback files are upstream's markers in its keyboard layouts.
+addFilter(r"zero-length /usr/share/plasma/keyboard/layouts/.*\.fallback")
+# upstream's license texts, shipped as they are
+addFilter(r"incorrect-fsf-address /usr/share/licenses/plasma-keyboard/")

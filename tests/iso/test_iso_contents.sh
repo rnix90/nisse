@@ -733,6 +733,8 @@ if grep -qE 'menuentry "(Start nisse"|Test this media)|Troubleshooting' "$cfg"; 
 
 # Screen control (N-621): the service is in the image, its socket is enabled, and nothing runs until asked.
 [ -x "$root/usr/bin/nisse-screen" ] || fail "the nisse-screen command is missing from the image (N-621)"
+pk="$(rpm --root "$root" -q --qf '%{RELEASE}' plasma-keyboard 2>/dev/null || true)"
+case "$pk" in *nisse*) ;; *) fail "the image's plasma-keyboard is '$pk', not nisse's rebuild: typed Shift can go astray at login (N-621)" ;; esac
 [ -x "$root/usr/bin/spectacle" ] || fail "spectacle is missing, so screen control cannot take pictures (N-621)"
 state="$(sudo systemctl --root="$merged" is-enabled nisse-screen.socket 2>/dev/null || true)"
 case "$state" in enabled | enabled-runtime) ;; *) fail "nisse-screen.socket is '$state' after the image applies its presets, expected enabled (N-621)" ;; esac

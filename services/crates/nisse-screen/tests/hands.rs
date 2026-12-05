@@ -224,7 +224,7 @@ fn waiting_for_the_screen_presses_nothing() {
     assert_eq!(fake.seen, []);
 }
 
-/// Measured on the login screen, whose on-screen keyboard passes the physical keys on: without waits Shift lands on the
+/// Measured on a login screen whose on-screen keyboard passed the physical keys on: without waits Shift landed on the
 /// wrong letters. Every change of a held modifier gets a wait on both sides.
 #[test]
 fn a_change_of_modifier_waits_for_the_keys_before_it_and_before_the_keys_after_it() {

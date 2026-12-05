@@ -1,0 +1,13 @@
+--- a/src/inputlisteneritem.cpp
++++ b/src/inputlisteneritem.cpp
+@@ -41,8 +41,8 @@
+ InputListenerItem::InputListenerItem()
+     : m_input(&(*s_im))
+ {
+-    // Grab and listen to physical keyboard input
+-    m_input.setGrabbing(true);
++    // nisse: take the physical keys only for keyboard navigation (see packaging/rpm/plasma-keyboard in nisse)
++    m_input.setGrabbing(PlasmaKeyboardSettings::self()->keyboardNavigationEnabled());
+ 
+     connect(&m_input, &InputPlugin::contextChanged, this, [this] {
+         if (m_input.hasContext()) {

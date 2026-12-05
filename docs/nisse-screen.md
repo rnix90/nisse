@@ -55,13 +55,17 @@ typing only the number of characters.
   or by asking your AI.
 - Typing needs the keyboard layout to be known and Caps Lock to be off, and refuses text the layout cannot produce.
 - The fallback that reads the graphics card works only for untiled pictures.
-- On the login screen, text with capitals or shifted signs can still arrive wrong now and then: its on-screen keyboard
-  takes the physical keys and passes them on. Waits around Shift make it rare. Not yet fixed (N-621).
+- With keyboard navigation turned on for the on-screen keyboard, text with capitals or shifted signs can arrive wrong,
+  because the keyboard then takes the physical keys and passes them on. It is off unless someone turns it on.
+- Fedora's `plasma-keyboard` takes those keys always. With it, a login screen that followed a sign-out refused a typed
+  password in 1 of 5 tries (30 ms waits). nisse ships a rebuild (`packaging/rpm/plasma-keyboard`): 12 of 12 logins with
+  no waits, and its on-screen keyboard still appears on touch and types into the password box (virtual touchscreen).
 - Tested on a virtual machine with one screen. Real graphics cards and several screens are not proven yet.
 
 ## Checking it
 
 - Unit tests: `cargo test -p nisse-screen` (in the build VM).
 - Package: `tools/rpm/build-rpm.sh nisse-screen && bash tests/rpm/test_nisse_screen.sh`.
+- The patched keyboard: `tools/rpm/mock-build.sh plasma-keyboard && bash tests/rpm/test_plasma_keyboard.sh`.
 - A real machine: `tools/vm/screen_check.py` walks the first-boot setup, logs in, unlocks, reads back typed text and
   kills the service while a key is held (see its docstring).

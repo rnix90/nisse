@@ -109,9 +109,10 @@ fn holding(
     result
 }
 
-/// Time around every change of a held modifier. The login screen runs an on-screen keyboard that takes the physical keys
-/// and passes them on, and Shift can then land on the wrong letters (measured: every time without waits, never without
-/// that program). These waits make it rare, not impossible.
+/// Time around every change of a held modifier. An on-screen keyboard that takes the physical keys and passes them on can
+/// put Shift on the wrong letters (measured on the login screen with Fedora's plasma-keyboard: every time without waits).
+/// nisse's rebuild of it takes the keys only when keyboard navigation is on; these waits are for that case, where they
+/// make the fault rarer, not impossible.
 const MODIFIER_SETTLE_MS: u64 = 30;
 
 fn press(dev: &mut dyn Device, stroke: &Stroke) -> io::Result<()> {
