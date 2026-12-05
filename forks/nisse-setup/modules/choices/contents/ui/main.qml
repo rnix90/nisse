@@ -27,7 +27,7 @@ PlasmaSetupComponents.SetupModule {
     /** Every choice but the `multi` ones, which the taskbar page shows. */
     readonly property var shown: ChoicesUtil.choices.filter(c => c.kind !== "multi")
 
-    available: shown.length > 0
+    available: shown.length > 0 || ChoicesUtil.listingFailed
     /** The option whose terms are being asked about, with the id of its choice; null while nothing is asked. */
     property var asking: null
     /** Counted up when a click is not an answer yet, so that the radio buttons show the answer again. */
@@ -72,6 +72,21 @@ PlasmaSetupComponents.SetupModule {
                     wrapMode: Text.Wrap
                     horizontalAlignment: Text.AlignHCenter
                     text: i18nc("@info:usagetip", "A few choices about how nisse works for you. You can change them later.")
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    horizontalAlignment: Text.AlignHCenter
+                    visible: ChoicesUtil.listingFailed
+                    text: i18nc("@info", "Choices couldn't load.")
+                }
+
+                Button {
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: ChoicesUtil.listingFailed
+                    text: i18nc("@action:button", "Try Again")
+                    onClicked: ChoicesUtil.reload()
                 }
 
                 Kirigami.InlineMessage {
@@ -164,6 +179,10 @@ PlasmaSetupComponents.SetupModule {
                 }
             }
         }
+    }
+
+    FocusFollower {
+        view: scroll
     }
 
     Dialog {

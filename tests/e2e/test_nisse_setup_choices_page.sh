@@ -108,4 +108,64 @@ after="$(sed -n '/ACCEPTING/,$p' "$s/accept.txt" | grep -c 'Could not set "eye"'
 # there is no root helper here, so the answer that Accept sends is refused: that it was sent is what counts
 [ "$before" = 0 ] && [ "$after" = 1 ] && ok "accept: the answer is sent only after Accept" || bad "accept send: before=$before after=$after"
 
-[ "$failures" -eq 0 ] && { echo "PASS: the choices, options, boards and taskbar pages scroll to their ends"; exit 0; } || { echo "$failures failure(s)"; exit 1; }
+# N-306h: a list that fails to load says so and can be asked for again; a program that is not there says nothing.
+# once NAME COMMAND: a stand-in that fails the first time it is asked and is COMMAND after that
+once() {
+    printf '#!/bin/sh\nif [ -e "%s" ]; then rm "%s"; exit 1; fi\nexec "%s" "$@"\n' "$s/$1.fail" "$s/$1.fail" "$2" > "$s/$1"
+    chmod 755 "$s/$1"
+    : > "$s/$1.fail"
+}
+# load NAME OUTPUT HARNESS CHOICES_COMMAND EXTRAS_COMMAND [HEIGHT]: a page of the wizard in one of the harnesses
+load() {
+    local name="$1" out="$2" harness="$3" choices="$4" extras="$5" height="${6:-415}" page
+    page="$s/usr/share/plasma/packages/org.nisse.setup.$name/contents/ui/main.qml"
+    sed -e "s|@PAGE@|$page|" -e "s|@OUT@|$PWD/out/screens/n306h-$out.png|" -e "s|@HEIGHT@|$height|" "$harness" > "$s/$out.qml"
+    XDG_RUNTIME_DIR="$s/run" QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$s/stub:$s/usr/lib64/qt6/qml" \
+        QT_PLUGIN_PATH="$s/usr/lib64/qt6/plugins" XDG_DATA_HOME="$s/home" NISSE_CHOICES_COMMAND="$choices" NISSE_EXTRAS_COMMAND="$extras" \
+        NISSE_EXTRAS_PROGRESS="$s/no-progress.json" dbus-run-session -- timeout 60 "$qmlbin" "$s/$out.qml" > "$s/$out.txt" 2>&1
+    cp "$s/$out.txt" "out/screens/n306h-$out.log"
+    if grep -qiE 'is not a type|cannot load|referenceerror|is not defined|typeerror|is not installed|binding loop' "$s/$out.txt"; then
+        bad "$out: QML errors: $(grep -iE 'not a type|cannot|not defined|typeerror|not installed|binding loop' "$s/$out.txt" | head -3)"
+    fi
+}
+said() { grep "$2 " "$s/$1.txt" | head -1; }
+couldnt="Choices couldn't load."
+
+once engine-once "$s/engine"
+load choices failed-choices tests/e2e/choices_failed_harness.qml "$s/engine-once" "$s/extras-cmd"
+f1="$(said failed-choices F1)"; f2="$(said failed-choices F2)"
+case "$f1" in *"available=true next=true again=true"*"$couldnt"*) ok "failed: the choices page stays, says so, offers Try Again and lets Next pass" ;; *) bad "failed choices page: ${f1:-$(tail -3 "$s/failed-choices.txt")}" ;; esac
+case "$f2" in *"$couldnt"*) bad "failed: still says so after Try Again: $f2" ;; *"available=true"*"again=false"*"Enable SSH Login"*) ok "failed: Try Again shows the choices" ;; *) bad "failed choices retry: $f2" ;; esac
+
+for name in extras boards; do
+    once "extras-once-$name" "$s/extras-cmd"
+    load "$name" "failed-$name" tests/e2e/choices_failed_harness.qml "$s/engine" "$s/extras-once-$name"
+    f1="$(said "failed-$name" F1)"; f2="$(said "failed-$name" F2)"
+    case "$f1" in *"available=true next=true again=true"*"$couldnt"*) ok "failed: the $name page stays and says so" ;; *) bad "failed $name page: ${f1:-$(tail -3 "$s/failed-$name.txt")}" ;; esac
+    case "$f2" in *"$couldnt"*) bad "failed: $name still says so after Try Again: $f2" ;; *"available=true"*"again=false"*"From: "*) ok "failed: Try Again shows the $name options" ;; *) bad "failed $name retry: $f2" ;; esac
+done
+
+load choices absent-choices tests/e2e/choices_failed_harness.qml "$s/no-such-engine" "$s/extras-cmd"
+case "$(said absent-choices F1)" in *"available=false"*) ok "absent: with no engine there is no choices page" ;; *) bad "absent engine: $(said absent-choices F1)" ;; esac
+load extras absent-extras tests/e2e/choices_failed_harness.qml "$s/engine" "$s/no-such-command"
+case "$(said absent-extras F1)" in *"available=false"*) ok "absent: with no options program there is no options page" ;; *) bad "absent options: $(said absent-extras F1)" ;; esac
+once engine-once-taskbar "$s/engine"
+load taskbar failed-taskbar tests/e2e/choices_failed_harness.qml "$s/engine-once-taskbar" "$s/extras-cmd"
+case "$(said failed-taskbar F1)" in *"available=false"*) ok "failed: the taskbar page stays hidden" ;; *) bad "failed taskbar: $(said failed-taskbar F1)" ;; esac
+
+# N-306h: tabbing keeps the focused control in view
+for spec in choices:415 extras:200 boards:200 taskbar:200; do
+    name="${spec%:*}"
+    load "$name" "focus-$name" tests/e2e/choices_focus_harness.qml "$s/engine" "$s/extras-cmd" "${spec#*:}"
+    for end in LAST FIRST; do
+        line="$(said "focus-$name" "$end")"
+        [ -n "$line" ] || { bad "focus $name: nothing measured: $(tail -3 "$s/focus-$name.txt")"; continue; }
+        view="$(num "$line" view)"; top="$(num "$line" top)"; bottom="$(num "$line" bottom)"
+        case "$line" in *"focused=true"*) ;; *) bad "focus $name: the $end control did not take the focus: $line"; continue ;; esac
+        [ "$top" -ge 0 ] && [ "$bottom" -le "$view" ] && ok "focus $name: the $end control is in view ($line)" || bad "focus $name: the $end control is out of view: $line"
+    done
+    last="$(said "focus-$name" LAST)"
+    [ -n "$last" ] && [ "$(num "$last" at)" -gt "$(num "$last" view)" ] && ok "focus $name: its last control starts out of view, so this means something" || echo "     focus $name: everything Tab stops at fits without scrolling"
+done
+
+[ "$failures" -eq 0 ] && { echo "PASS: the choices, options, boards and taskbar pages scroll to their ends, say when a list fails and follow the keyboard"; exit 0; } || { echo "$failures failure(s)"; exit 1; }

@@ -102,6 +102,9 @@ New files are nisse's own (GPL-2.0-or-later, `SPDX-FileCopyrightText: 2026 nisse
 | `modules/extras/contents/ui/main.qml` | N-514a: now only the options page component with the extras choice and menu | one component for both menus |
 | `modules/choices/contents/ui/main.qml` | N-621: an option that carries terms is shown with an Accept dialog before it is applied | the local eye model includes proprietary libraries |
 | `modules/choicesutil/choiceslisting.cpp` | N-621: reads an option's terms | the Accept dialog |
+| `modules/choicesutil/choicesutil.h`, `choicesutil.cpp` | N-306h: `listingFailed` and `extrasFailed`: the program is there and did not give a usable list | a failed list is said, not hidden |
+| `modules/choices/contents/ui/main.qml`, `modules/extras/contents/ui/OptionsPage.qml` | N-306h: a failed list shows "Choices couldn't load." and Try Again, and Next passes | the person learns that something was not asked |
+| `modules/choices/contents/ui/FocusFollower.qml` | new (N-306h): scrolls a page to whatever has the keyboard focus; used by the choices, options, boards and taskbar pages | Tab moved the focus out of sight |
 | `modules/extras/contents/ui/extras.js` | N-514a: `initial`, `installedIds` and `inGroup`, so a page starts from the answer (ESP32 ticked) and shows one menu | one component for both menus |
 | `modules/choicesutil/extraslisting.cpp` | N-514a: reads the `group` of each option (extras when absent) | one component for both menus |
 | `modules/choicesutil/extraslisting.h` | N-514a: documents `group` | one component for both menus |

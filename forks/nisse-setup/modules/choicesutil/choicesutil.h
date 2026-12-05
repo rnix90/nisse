@@ -33,6 +33,9 @@ class ChoicesUtil : public QObject
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     /** The proprietary and third-party options (N-507d): the `items` of `nisse-extras list`, see extraslisting.h. */
     Q_PROPERTY(QVariantList extras READ extras NOTIFY extrasChanged)
+    /** True when the choices engine, or the options command, is there and did not give a usable list (N-306h). */
+    Q_PROPERTY(bool listingFailed READ listingFailed NOTIFY choicesChanged)
+    Q_PROPERTY(bool extrasFailed READ extrasFailed NOTIFY extrasChanged)
     /** True while an answer is being applied in the background (see applyChoice). */
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
 
@@ -44,6 +47,8 @@ public:
     QString error() const;
     QVariantList extras() const;
     bool busy() const;
+    bool listingFailed() const;
+    bool extrasFailed() const;
 
     /** Reads the choices again. */
     Q_INVOKABLE void reload();
@@ -89,4 +94,6 @@ private:
     QString m_error;
     QVariantList m_extras;
     bool m_busy = false;
+    bool m_listingFailed = false;
+    bool m_extrasFailed = false;
 };

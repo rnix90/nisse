@@ -26,6 +26,16 @@ ChoicesUtil::ChoicesUtil(QObject *parent)
     reloadExtras();
 }
 
+bool ChoicesUtil::listingFailed() const
+{
+    return m_listingFailed;
+}
+
+bool ChoicesUtil::extrasFailed() const
+{
+    return m_extrasFailed;
+}
+
 QVariantList ChoicesUtil::extras() const
 {
     return m_extras;
@@ -69,6 +79,8 @@ void ChoicesUtil::reloadExtras()
     if (!error.isEmpty()) {
         qCWarning(PlasmaSetupChoicesUtil) << "No proprietary options:" << error;
     }
+    // a command that is simply not there is nothing to report
+    m_extrasFailed = !error.isEmpty() && QFile::exists(binary);
     m_extras = items;
     Q_EMIT extrasChanged();
 }
@@ -138,6 +150,7 @@ void ChoicesUtil::reload()
         qCWarning(PlasmaSetupChoicesUtil) << "No install choices:" << error;
     }
     qCInfo(PlasmaSetupChoicesUtil) << "loaded" << choices.size() << "choices";
+    m_listingFailed = !error.isEmpty() && QFile::exists(binary);
     m_choices = choices;
     Q_EMIT choicesChanged();
     // an engine that is simply not there is not worth an error message in a hidden page

@@ -127,6 +127,10 @@ takes minutes. The catalog, the command and the proof are in `docs/proprietary-o
 
 ### The taskbar page (N-508c)
 
+A list that fails to load (the program is there and gives nothing usable) keeps its page, which says "Choices couldn't load.",
+offers Try Again and lets Next pass; with no program at all the page is not shown (N-306h). Every page scrolls to whatever has the
+keyboard focus.
+
 The choices page (weight 150) shows every choice except the `multi` ones. Those get a page of their own, `org.nisse.setup.taskbar`
 (weight 170, before Finished): a search field and one checkbox per installed app that a menu would show, the two default entries (default
 file manager, default web browser) first. It is a page of its own, after the choices page, so that the list it builds each time it opens

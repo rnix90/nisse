@@ -14,6 +14,7 @@ import org.kde.plasmasetup.components as PlasmaSetupComponents
 import org.nisse.setup.choicesutil
 
 import "pins.js" as Pins
+import "../../../org.nisse.setup.choices/contents/ui" as Choices
 
 /**
  * The taskbar apps (N-508c, docs/taskbar-pins-spike.md): one checkbox per app installed on this computer, for each `multi` choice an
@@ -41,6 +42,10 @@ PlasmaSetupComponents.SetupModule {
     }
 
     Component.onCompleted: refresh()
+
+    Choices.FocusFollower {
+        view: scroll
+    }
 
     contentItem: ScrollView {
         id: scroll

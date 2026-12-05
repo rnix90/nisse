@@ -14,6 +14,7 @@ import org.kde.plasmasetup.components as PlasmaSetupComponents
 import org.nisse.setup.choicesutil
 
 import "extras.js" as Extras
+import "../../../org.nisse.setup.choices/contents/ui" as Choices
 
 /**
  * The options page (N-507d, N-514a, docs/proprietary-options.md): one checkbox per option of one menu of the catalog that nisse-extras lists
@@ -46,9 +47,10 @@ PlasmaSetupComponents.SetupModule {
 
     readonly property bool pending: !Extras.same(root.ticked, root.attempted)
 
-    available: root.choice !== undefined && root.items.length > 0
+    available: (root.choice !== undefined && root.items.length > 0) || ChoicesUtil.extrasFailed
     // a change has to be installed (or undone) before moving on; after an attempt, even a failed one, the person may go on (it is tried again at the next start)
-    nextEnabled: !root.installing && !root.pending
+    // with no list there is nothing to decide
+    nextEnabled: !root.installing && (!root.pending || ChoicesUtil.extrasFailed)
 
     function refresh(): void {
         // ticked: what the answer says (a menu's default counts until an answer is given: ESP32 is ticked from the start); attempted: what the machine has
@@ -58,10 +60,14 @@ PlasmaSetupComponents.SetupModule {
         root.failed = false;
     }
 
-    function onPageActivated(): void {
+    function retry(): void {
         ChoicesUtil.reload();
         ChoicesUtil.reloadExtras();
         root.refresh();
+    }
+
+    function onPageActivated(): void {
+        root.retry();
     }
 
     function showTerms(item: var, ask: bool): void {
@@ -134,6 +140,21 @@ PlasmaSetupComponents.SetupModule {
                     wrapMode: Text.Wrap
                     opacity: 0.7
                     text: root.choice ? root.choice.description : ""
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    horizontalAlignment: Text.AlignHCenter
+                    visible: ChoicesUtil.extrasFailed
+                    text: i18nc("@info", "Choices couldn't load.")
+                }
+
+                Button {
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: ChoicesUtil.extrasFailed
+                    text: i18nc("@action:button", "Try Again")
+                    onClicked: root.retry()
                 }
 
                 Repeater {
@@ -255,6 +276,7 @@ PlasmaSetupComponents.SetupModule {
                     objectName: "installButton"
                     Layout.alignment: Qt.AlignHCenter
                     highlighted: true
+                    visible: !ChoicesUtil.extrasFailed
                     enabled: root.pending && !root.installing
                     text: root.installing ? i18nc("@action:button", "Installing...") : i18nc("@action:button", "Install Selected")
                     onClicked: root.install()
@@ -265,11 +287,15 @@ PlasmaSetupComponents.SetupModule {
                     wrapMode: Text.Wrap
                     horizontalAlignment: Text.AlignHCenter
                     opacity: 0.7
-                    visible: root.pending && !root.installing
+                    visible: root.pending && !root.installing && !ChoicesUtil.extrasFailed
                     text: i18nc("@info", "Press Install Selected to apply your choices before going on. Installing needs an internet connection.")
                 }
             }
         }
+    }
+
+    Choices.FocusFollower {
+        view: scroll
     }
 
     Dialog {
