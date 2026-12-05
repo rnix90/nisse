@@ -44,6 +44,7 @@ DaemonClient::DaemonClient(QObject *parent)
     bus.connect(kService, kPath, kInterface, QStringLiteral("DevicesChanged"), this, SLOT(onDevicesChanged()));
     bus.connect(kService, kPath, kInterface, QStringLiteral("KillSwitchChanged"), this,
                 SLOT(onKillSwitchChanged(QString)));
+    bus.connect(kService, kPath, kInterface, QStringLiteral("ScreenUseChanged"), this, SLOT(onScreenUseChanged(bool)));
     bus.connect(kService, kPath, kInterface, QStringLiteral("RemoteAccessChanged"), this,
                 SLOT(onRemoteAccessChanged(QString)));
     bus.connect(kService, kPath, kInterface, QStringLiteral("ApprovalChanged"), this,
@@ -104,6 +105,8 @@ void DaemonClient::setConnected(bool connected)
     } else {
         m_setupTimer.stop();
         m_retry.start();
+        // Without the daemon nothing says when the AI stops, so the mark must not stay up.
+        onScreenUseChanged(false);
         emit connectionChanged();
     }
 }
@@ -118,6 +121,9 @@ void DaemonClient::reload()
     const QDBusReply<QString> kill = invoke(QStringLiteral("GetKillSwitch"));
     if (kill.isValid())
         onKillSwitchChanged(kill.value());
+    const QDBusReply<bool> screen = invoke(QStringLiteral("GetScreenUse"));
+    if (screen.isValid())
+        onScreenUseChanged(screen.value());
 }
 
 void DaemonClient::onServiceOwnerChanged(const QString &, const QString &, const QString &newOwner)
@@ -529,6 +535,14 @@ void DaemonClient::onKillSwitchChanged(const QString &json)
         return;
     m_killSwitchJson = json;
     emit killSwitchChanged();
+}
+
+void DaemonClient::onScreenUseChanged(bool inUse)
+{
+    if (inUse == m_screenInUse)
+        return;
+    m_screenInUse = inUse;
+    emit screenUseChanged();
 }
 
 void DaemonClient::refreshUsage()

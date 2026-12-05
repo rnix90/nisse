@@ -27,6 +27,9 @@ GOOD = {
     "person_release": "not_allowed",
     "remote_open": True,
     "after_release": [1280, 800],
+    "person": {"before": "ok", "during": "person_active", "looking": "ok", "after": "ok"},
+    "approval": {"acting": "approval_waiting", "looking": "ok", "after": "ok"},
+    "indicator": {"use": True, "tooltip": '(sa(iiay)ss) "" 0 "nisse" "AI Is Using the Screen"', "idle": False},
 }
 
 
@@ -94,10 +97,10 @@ def test_a_stage_that_times_out_is_a_named_failure_without_the_console():
 
 
 def test_each_stage_knows_when_it_passed():
-    assert list(sc.PASSED) == ["setup", "login", "lock", "typing", "tools"]
+    assert list(sc.PASSED) == ["setup", "login", "lock", "typing", "tools", "person"]
     for name, passed in sc.PASSED.items():
         assert passed(copy.deepcopy(GOOD)), name
-        if name not in ("typing", "tools"):
+        if name not in ("typing", "tools", "person"):
             assert not passed({"steps": [], "user": "someone"}), name
 
 
@@ -125,3 +128,29 @@ def test_the_tools_client_line_is_found_among_the_consoles_noise():
     out = "\n".join(["prompt$ x", 'MCP {"tools": ["observe"], "picture": [2, 3]}', "more"])
     assert sc.mcp_answer(out) == {"tools": ["observe"], "picture": [2, 3]}
     assert sc.mcp_answer("Traceback ...") == {}
+
+
+def changed(fact, key, value):
+    return {fact: dict(GOOD[fact], **{key: value})}
+
+
+def test_the_person_the_approvals_and_the_indicator_are_judged():
+    only(problems(**changed("person", "before", "stopped")), "before the stand-in person")
+    only(problems(**changed("person", "during", "ok")), "did not pause")
+    only(problems(**changed("person", "looking", "person_active")), "could not look")
+    only(problems(**changed("person", "after", "person_active")), "not let back")
+    only(problems(**changed("approval", "acting", "ok")), "waiting approval did not stop")
+    only(problems(**changed("approval", "looking", "approval_waiting")), "look while an approval")
+    only(problems(**changed("approval", "after", "approval_waiting")), "after the answer")
+    only(problems(**changed("indicator", "use", False)), "daemon did not say")
+    only(problems(**changed("indicator", "tooltip", '"Ready"')), "tray did not say")
+    only(problems(**changed("indicator", "idle", True)), "still said")
+
+
+def test_what_the_guest_printed_is_found_by_its_tag():
+    assert sc.printed("\n".join(["x", 'PERSON {"before": "ok"}', "y"]), "PERSON") == {"before": "ok"}
+    assert sc.printed("PERSON {broken", "PERSON") == {}
+    assert sc.act_result(sc.reply(CLICKED)) == "ok"
+    assert sc.act_result({"id": 1, "ok": False, "error": {"kind": "person_active"}}) == "person_active"
+    assert sc.act_result(None) is None
+

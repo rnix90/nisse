@@ -14,6 +14,7 @@ TestCase {
     QtObject {
         id: stub
         property string killSwitchJson: JSON.stringify({ engaged: false, by: null, reason: null, since: null })
+        property bool screenInUse: false
         property var engaged: []
         property int released: 0
         property string failWith: ""
@@ -44,6 +45,7 @@ TestCase {
         stub.engaged = []
         stub.released = 0
         stub.failWith = ""
+        stub.screenInUse = false
         bar.errorText = ""
     }
 
@@ -107,5 +109,15 @@ TestCase {
         verify(!bar.engaged)
         stub.killSwitchJson = JSON.stringify({ engaged: true, by: "phone", reason: null, since: 1 })
         verify(bar.engaged)
+    }
+
+    function test_it_says_when_the_ai_is_using_the_screen_beside_the_stop_button() {
+        verify(!findChild(bar, "screenUse").visible)
+        stub.screenInUse = true
+        verify(findChild(bar, "screenUse").visible)
+        compare(findChild(bar, "screenUse").text, "AI Is Using the Screen")
+        verify(findChild(bar, "killButton").visible, "the way to stop it is right there")
+        stub.screenInUse = false
+        verify(!findChild(bar, "screenUse").visible)
     }
 }

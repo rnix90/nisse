@@ -9,6 +9,7 @@ use nisse_screen::cli::{parse, Command};
 use nisse_screen::eyes::Os;
 use nisse_screen::handler::{Dirs, Service};
 use nisse_screen::hands::{Device, Uinput};
+use nisse_screen::person::Evdev;
 use nisse_screen::proto::{encode_line, Op};
 use nisse_screen::server::{call, identify, serve, systemd_listener, SOCKET};
 
@@ -18,6 +19,7 @@ fn run_service() -> std::io::Result<()> {
         Service::new(
             Box::new(Os),
             Box::new(|| Uinput::new().map(|d| Box::new(d) as Box<dyn Device>)),
+            Box::new(Evdev::system()),
             Dirs::system(),
             Box::new(|line| eprintln!("{line}")),
         )

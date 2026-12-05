@@ -9,6 +9,7 @@ use nisse_screen::eyes::{Account, Cmd, Output, System};
 use nisse_screen::frame::Frame;
 use nisse_screen::handler::{Dirs, Service};
 use nisse_screen::hands::{Device, Event};
+use nisse_screen::person::Person;
 use nisse_screen::policy::Caller;
 use nisse_screen::proto::*;
 use nisse_screen::server::{call, remote_from, serve};
@@ -81,6 +82,7 @@ fn start(name: &str) -> (PathBuf, Arc<Mutex<Vec<Event>>>, Log) {
         approvals: root.join("approvals"),
         leds: root.join("leds"),
         remote_flag: root.join("remote"),
+        active: root.join("active"),
     };
     let events: Arc<Mutex<Vec<Event>>> = Arc::default();
     let log: Log = Arc::default();
@@ -91,6 +93,7 @@ fn start(name: &str) -> (PathBuf, Arc<Mutex<Vec<Event>>>, Log) {
             Service::new(
                 Box::new(FakeSystem),
                 Box::new(move || Ok(Box::new(SlowDevice(for_device.clone())) as Box<dyn Device>)),
+                Box::new(NoOne),
                 service_dirs,
                 Box::new(move |line| log.lock().unwrap().push(line)),
             )
@@ -109,6 +112,15 @@ fn start(name: &str) -> (PathBuf, Arc<Mutex<Vec<Event>>>, Log) {
         .unwrap();
     });
     (socket, events, log)
+}
+
+/// Nobody is at this computer.
+struct NoOne;
+
+impl Person for NoOne {
+    fn idle(&mut self) -> Option<std::time::Duration> {
+        None
+    }
 }
 
 fn typing(text: &str) -> Op {

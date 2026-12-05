@@ -23,9 +23,11 @@ QString approvals(int n)
 }
 } // namespace
 
-TrayState::Inputs TrayState::inputsFrom(const QString &connectionState, int pending, const QString &killSwitchJson, int working, int unread)
+TrayState::Inputs TrayState::inputsFrom(const QString &connectionState, int pending, const QString &killSwitchJson, int working, int unread,
+                                        bool screenInUse)
 {
     Inputs in;
+    in.screenInUse = screenInUse;
     in.connected = connectionState == QLatin1String("connected");
     in.pending = qMax(0, pending);
     in.working = qMax(0, working);
@@ -69,7 +71,7 @@ TrayState::State TrayState::of(const Inputs &in)
         return State::NeedsYou;
     if (in.paused)
         return State::Paused;
-    if (in.working > 0)
+    if (in.working > 0 || in.screenInUse)
         return State::Busy;
     if (in.unread > 0)
         return State::Unread;
@@ -117,6 +119,8 @@ QString TrayState::tooltip(const Inputs &in)
         parts << approvals(in.pending);
     if (in.paused)
         parts << QStringLiteral("AI Paused");
+    if (in.screenInUse)
+        parts << QStringLiteral("AI Is Using the Screen");
     if (in.working > 0)
         parts << QStringLiteral("Working");
     if (in.unread > 0)

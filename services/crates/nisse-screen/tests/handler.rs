@@ -9,6 +9,7 @@ use nisse_screen::eyes::{Account, Cmd, Output, System};
 use nisse_screen::frame::{png_decode, Frame};
 use nisse_screen::handler::*;
 use nisse_screen::hands::{Device, Event};
+use nisse_screen::person::Person;
 use nisse_screen::policy::Caller;
 use nisse_screen::proto::*;
 
@@ -46,6 +47,22 @@ struct World {
     log: Rc<RefCell<Vec<String>>>,
     /// A stop flag another connection writes once two keys' worth of events have gone out.
     stop_after_two: Rc<RefCell<Option<PathBuf>>>,
+    /// How long ago the person last touched a real keyboard or mouse.
+    person: Rc<RefCell<Option<Duration>>>,
+    /// Set to watch the indicator's mark: how old it is at each picture, and each picture then ages it a minute, as if
+    /// taking it had taken that long.
+    mark: Rc<RefCell<Option<PathBuf>>>,
+    mark_ages: Rc<RefCell<Vec<Option<Duration>>>>,
+    /// The person touches the mouse once two keys' worth of events have gone out.
+    person_after_two: Rc<RefCell<bool>>,
+}
+
+struct FakePerson(World);
+
+impl Person for FakePerson {
+    fn idle(&mut self) -> Option<Duration> {
+        *self.0.person.borrow()
+    }
 }
 
 struct FakeSystem(World);
@@ -81,6 +98,16 @@ impl System for FakeSystem {
     }
 
     fn raw_capture(&self) -> Result<Frame, String> {
+        if let Some(mark) = self.0.mark.borrow().as_ref() {
+            let file = std::fs::OpenOptions::new().write(true).open(mark).ok();
+            let age = file
+                .as_ref()
+                .and_then(|f| f.metadata().ok()?.modified().ok()?.elapsed().ok());
+            self.0.mark_ages.borrow_mut().push(age);
+            if let Some(file) = file {
+                let _ = file.set_modified(std::time::SystemTime::now() - Duration::from_secs(60));
+            }
+        }
         Ok(self.0.frame.borrow().clone())
     }
 }
@@ -90,6 +117,9 @@ struct FakeDevice(World);
 impl Device for FakeDevice {
     fn emit(&mut self, event: Event) -> io::Result<()> {
         self.0.events.borrow_mut().push(event);
+        if self.0.events.borrow().len() == 2 && *self.0.person_after_two.borrow() {
+            *self.0.person.borrow_mut() = Some(Duration::ZERO);
+        }
         if self.0.events.borrow().len() == 2 {
             if let Some(flag) = self.0.stop_after_two.borrow().as_ref() {
                 std::fs::write(flag, "")?;
@@ -115,6 +145,7 @@ fn setup(name: &str) -> (Service, World, Dirs) {
         approvals: root.join("approvals"),
         leds: root.join("leds"),
         remote_flag: root.join("remote"),
+        active: root.join("active"),
     };
     let world = World {
         frame: Rc::new(RefCell::new(Frame {
@@ -128,6 +159,10 @@ fn setup(name: &str) -> (Service, World, Dirs) {
         dropped: Rc::default(),
         log: Rc::default(),
         stop_after_two: Rc::default(),
+        person: Rc::default(),
+        person_after_two: Rc::default(),
+        mark: Rc::default(),
+        mark_ages: Rc::default(),
     };
     let (for_device, for_log) = (world.clone(), world.log.clone());
     let service = Service::new(
@@ -136,6 +171,7 @@ fn setup(name: &str) -> (Service, World, Dirs) {
             *for_device.devices.borrow_mut() += 1;
             Ok(Box::new(FakeDevice(for_device.clone())) as Box<dyn Device>)
         }),
+        Box::new(FakePerson(world.clone())),
         dirs.clone(),
         Box::new(move |line| for_log.borrow_mut().push(line)),
     );
@@ -426,4 +462,105 @@ fn a_stop_recorded_by_another_connection_removes_the_devices_at_the_next_tick() 
     apply_stop(&dirs, &caller(), true).unwrap();
     service.tick(Instant::now());
     assert_eq!(*world.dropped.borrow(), 1);
+}
+
+#[test]
+fn the_person_comes_first() {
+    let (mut service, world, _) = setup("person");
+    ok(&mut service, &caller(), observe());
+    *world.person.borrow_mut() = Some(Duration::from_secs(1));
+    let refused = err(&mut service, &caller(), click(1, 1));
+    assert_eq!(refused.kind, ErrorKind::PersonActive);
+    assert!(world.events.borrow().is_empty(), "nothing was pressed");
+    // Looking and waiting go on.
+    ok(&mut service, &caller(), observe());
+    ok(&mut service, &caller(), Op::Act(ActArgs::new(ActKind::WaitSettled)));
+    // A few seconds after the last touch the AI may act again.
+    *world.person.borrow_mut() = Some(Duration::from_secs(4));
+    ok(&mut service, &caller(), click(1, 1));
+}
+
+#[test]
+fn the_person_stops_an_action_already_running_and_nothing_stays_pressed() {
+    let (mut service, world, _) = setup("person-mid");
+    ok(&mut service, &caller(), observe());
+    *world.person_after_two.borrow_mut() = true;
+    let refused = err(&mut service, &caller(), typing("abcdef"));
+    assert_eq!(refused.kind, ErrorKind::PersonActive);
+    let events = world.events.borrow();
+    let held = events.iter().fold(0i32, |n, event| match event {
+        Event::Key(_, true) | Event::Button(_, true) => n + 1,
+        Event::Key(_, false) | Event::Button(_, false) => n - 1,
+        _ => n,
+    });
+    assert!(held <= 0, "a key stayed down: {events:?}");
+    assert!(events.len() < 6, "the rest was not typed: {events:?}");
+}
+
+#[test]
+fn an_act_leaves_a_mark_the_indicator_can_read_and_a_look_does_not() {
+    use std::os::unix::fs::PermissionsExt;
+    let (mut service, _, dirs) = setup("mark");
+    let mark = dirs.active.join(me().to_string());
+    ok(&mut service, &caller(), observe());
+    ok(&mut service, &caller(), Op::Act(ActArgs::new(ActKind::WaitSettled)));
+    assert!(!mark.exists());
+    ok(&mut service, &caller(), click(1, 1));
+    let written = std::fs::metadata(&mark).unwrap();
+    assert!(written.modified().unwrap().elapsed().unwrap() < Duration::from_secs(5));
+    assert_eq!(
+        written.permissions().mode() & 0o777,
+        0o644,
+        "the person's daemon reads it"
+    );
+}
+
+#[test]
+fn the_mark_is_for_whose_screen_it_is_not_for_who_asked() {
+    let (mut service, _, dirs) = setup("mark-owner");
+    // A key needs no picture first, and a test cannot save one for root.
+    let key = Op::Act(ActArgs {
+        key: Some("Return".into()),
+        ..ActArgs::new(ActKind::Key)
+    });
+    ok(&mut service, &root(), key);
+    assert!(
+        dirs.active.join(me().to_string()).exists(),
+        "the person looking at the screen is the one to tell"
+    );
+    assert!(!dirs.active.join("0").exists());
+}
+
+#[test]
+fn the_indicator_is_up_before_the_picture_an_act_is_judged_against_and_until_the_last() {
+    // The indicator is on the screen too: if it came or went between the two pictures, an act that did nothing would
+    // look as if it had.
+    let (mut service, world, dirs) = setup("mark-first");
+    ok(&mut service, &caller(), observe());
+    *world.mark.borrow_mut() = Some(dirs.active.join(me().to_string()));
+    ok(&mut service, &caller(), click(1, 1));
+    let ages = world.mark_ages.borrow().clone();
+    assert!(ages.len() >= 2, "{ages:?}");
+    let first = ages[0].expect("marked before the first picture");
+    assert!(
+        first >= Duration::from_millis(700),
+        "no time for the indicator to show: {first:?}"
+    );
+    for age in &ages[1..] {
+        assert!(
+            age.is_some_and(|a| a < Duration::from_secs(3)),
+            "the indicator could have gone before this picture: {ages:?}"
+        );
+    }
+}
+
+#[test]
+fn acts_in_a_row_do_not_wait_for_an_indicator_that_is_already_up() {
+    let (mut service, world, dirs) = setup("mark-again");
+    ok(&mut service, &caller(), observe());
+    ok(&mut service, &caller(), click(1, 1));
+    *world.mark.borrow_mut() = Some(dirs.active.join(me().to_string()));
+    ok(&mut service, &caller(), click(1, 1));
+    let first = world.mark_ages.borrow()[0].expect("marked");
+    assert!(first < Duration::from_millis(700), "waited again: {first:?}");
 }

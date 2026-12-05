@@ -67,6 +67,26 @@ nisse's daemon tells the service when the switch is turned on or off, and how it
 is on, the service refuses to look and to act. The service keeps its own record, so it stays stopped across a restart of
 the computer. If the daemon cannot tell the service, the audit log says so (`screen-stop`).
 
+## The person comes first
+
+Input on a real keyboard, mouse, touchpad or touchscreen pauses the AI: for 3 seconds after it, nothing is clicked or
+typed (`person_active`), and an action already running presses nothing more. Looking goes on. The service's own virtual
+devices do not count.
+
+## The indicator
+
+While an AI clicks or types, the service touches `/run/nisse-screen/active/<uid>` for whose screen it is. That person's
+nisse daemon reports it (`GetScreenUse`, `ScreenUseChanged`) for 5 seconds after the last touch, and the panel shows
+"AI Is Using the Screen": in the tray (which turns to its busy icon) and beside Stop All AI. The service puts the mark
+up before it takes the picture an action is judged against, so the indicator itself is not taken for the action's effect.
+
+![The indicator in the sidebar](screenshots/n-621-indicator.png)
+
+## Approvals
+
+The daemon tells the service while one of its approvals is waiting, and says "none" when it starts, so that a daemon that
+died does not leave the AI's hands tied.
+
 ## What is recorded
 
 One journal line for every request (`journalctl -u nisse-screen`): the account, what was asked, positions, and for
@@ -78,6 +98,10 @@ because approvals are saved and logged.
 
 ## Limits
 
+- "The person comes first" sees input devices. A remote desktop that puts input straight into the desktop is not seen.
+- The indicator needs the daemon and the panel of the person whose screen it is: nothing shows it on the login screen or
+  during the first-boot setup.
+- Approvals that are not nisse's (password boxes, a terminal Claude's own questions) do not stop the AI's hands.
 - The checks stop mistakes and casual misuse. They are not a wall against software running as you: such a program can
   imitate nisse's daemon, and a remote login that holds your account can reach the screen by way of your own services
   or by asking your AI.
@@ -98,4 +122,5 @@ because approvals are saved and logged.
 - Package: `tools/rpm/build-rpm.sh nisse-screen && bash tests/rpm/test_nisse_screen.sh`.
 - The patched keyboard: `tools/rpm/mock-build.sh plasma-keyboard && bash tests/rpm/test_plasma_keyboard.sh`.
 - A real machine: `tools/vm/screen_check.py` walks the first-boot setup, logs in, unlocks, reads back typed text and
-  kills the service while a key is held (see its docstring).
+  kills the service while a key is held, lets a second mouse stand in for the person, and reads the tray's indicator
+  (see its docstring).

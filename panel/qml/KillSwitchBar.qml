@@ -44,6 +44,12 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.margins: 4
         visible: !root.engaged
+        Label {
+            objectName: "screenUse"
+            text: "AI Is Using the Screen"
+            color: "#e0623f"
+            visible: root.client ? root.client.screenInUse === true : false
+        }
         Item { Layout.fillWidth: true }
         Button {
             objectName: "killButton"

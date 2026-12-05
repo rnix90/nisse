@@ -37,3 +37,5 @@ tools/art/boot_mocks.py | Logout, restart and shut down (N-504), dark | a captio
 packaging/rpm/nisse-boot/nisse-boot | Start nisse in Rescue Mode | a boot menu entry
 assets/theme/lookandfeel/logout/Logout.qml | Install Updates and Restart | a button label (headline case), not a sentence
 assets/theme/lookandfeel/logout/Logout.qml | Install Updates and Shut Down | a button label (headline case), not a sentence
+panel/qml/KillSwitchBar.qml | AI Is Using the Screen | a status label beside the Stop All AI button, in headline case
+panel/src/TrayState.cpp | AI Is Using the Screen | a status label in the tray tooltip, in headline case

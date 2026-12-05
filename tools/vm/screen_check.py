@@ -9,7 +9,9 @@
 Everything on the screen is done by `nisse-screen` inside the guest, asked over the serial console. It clicks the first-boot setup
 to the end, logs in by typing the password, locks and unlocks, reads back what it typed from a real input box, and kills the
 service while Ctrl is held in a drag, after which a plain `a` must arrive as `a`. Last, it starts the AI's tools as the plugin
-says, takes a picture, and turns the kill switch on and off again (with a remote login of the person open). The click positions are for the 1280x800 screen
+says, takes a picture, and turns the kill switch on and off again (with a remote login of the person open). A second virtual
+mouse then stands in for the person (who must come first), an approval is left waiting (no clicking until it is answered),
+and the tray must say when the AI is using the screen. The click positions are for the 1280x800 screen
 of the test machine and for the setup's pages as they are: a changed page makes the check say which step did nothing. W must be
 on a local disk. A screenshot of every page is saved there. Exit 0 when everything passes, 1 when not.
 """
@@ -110,17 +112,68 @@ for s in $(loginctl show-user $(id -u $NAME) -p Sessions --value); do
     echo "REMOTE $(loginctl show-session $s -p Remote --value)"
 done"""
 SWITCH = "U busctl --user call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1"
+TRAY_TIP = "U busctl --user get-property org.nisse.Panel /StatusNotifierItem org.kde.StatusNotifierItem ToolTip"
+
+# A second virtual mouse stands in for the person: the service must let it come first, and only it (not its own devices).
+STAND_IN = r"""import fcntl, json, os, struct, subprocess, time
+
+
+def control(direction, number, size):
+    return (direction << 30) | (size << 16) | (ord("U") << 8) | number
+
+
+mouse = os.open("/dev/uinput", os.O_WRONLY)
+# event types, the left button, and relative x and y: what makes it a mouse
+for number, value in ((100, 1), (101, 0x110), (100, 2), (102, 0), (102, 1)):
+    fcntl.ioctl(mouse, control(1, number, 4), value)
+fcntl.ioctl(mouse, control(1, 3, 92), struct.pack("HHHH80sI", 3, 1, 1, 1, b"Stand-in Person Mouse", 0))
+fcntl.ioctl(mouse, control(0, 1, 0))
+
+
+def screen(*args):
+    out = subprocess.run(["nisse-screen", *args], capture_output=True, text=True).stdout
+    for line in out.splitlines():
+        if line.startswith('{"id":'):
+            reply = json.loads(line)
+            return "ok" if reply["ok"] else reply["error"]["kind"]
+    return None
+
+
+screen("observe")
+time.sleep(5)                       # the new device is there, and the service looks for new ones
+found = {"before": screen("act", "move", "600", "400")}
+for _ in range(5):
+    os.write(mouse, struct.pack("llHHi", 0, 0, 2, 0, 3) + struct.pack("llHHi", 0, 0, 0, 0, 0))
+    time.sleep(0.1)
+found["during"] = screen("act", "move", "500", "400")
+found["looking"] = screen("observe")
+time.sleep(4)
+found["after"] = screen("act", "move", "600", "400")
+print("PERSON " + json.dumps(found))
+"""
+
+
+def printed(output, tag):
+    """The JSON a guest script printed on its `tag` line, or nothing."""
+    for line in output.splitlines():
+        if line.startswith(tag + " {"):
+            try:
+                return json.loads(line[len(tag) + 1:])
+            except ValueError:
+                break
+    return {}
 
 
 def mcp_answer(output):
     """What the tools client printed, or nothing."""
-    for line in output.splitlines():
-        if line.startswith("MCP {"):
-            try:
-                return json.loads(line[4:])
-            except ValueError:
-                break
-    return {}
+    return printed(output, "MCP")
+
+
+def act_result(answer):
+    """"ok", the kind of refusal, or None when the service gave no answer."""
+    if answer is None:
+        return None
+    return "ok" if answer.get("ok") else answer.get("error", {}).get("kind")
 
 
 def reply(output):
@@ -180,6 +233,29 @@ def judge(facts):
         problems.append("no remote login was open at the release, so that case is unchecked")
     if facts.get("after_release") != [1280, 800]:
         problems.append("the tools could not see again after the release")
+    person = facts.get("person") or {}
+    if person.get("before") != "ok":
+        problems.append(f"the AI could not act before the stand-in person moved: {person.get('before')}")
+    if person.get("during") != "person_active":
+        problems.append(f"input from a second device did not pause the AI: {person.get('during')}")
+    if person.get("looking") != "ok":
+        problems.append(f"the AI could not look while the person was active: {person.get('looking')}")
+    if person.get("after") != "ok":
+        problems.append(f"the AI was not let back after the person stopped: {person.get('after')}")
+    approval = facts.get("approval") or {}
+    if approval.get("acting") != "approval_waiting":
+        problems.append(f"a waiting approval did not stop the AI from clicking: {approval.get('acting')}")
+    if approval.get("looking") != "ok":
+        problems.append(f"the AI could not look while an approval waited: {approval.get('looking')}")
+    if approval.get("after") != "ok":
+        problems.append(f"the AI was not let back after the answer to the approval: {approval.get('after')}")
+    indicator = facts.get("indicator") or {}
+    if indicator.get("use") is not True:
+        problems.append("the daemon did not say the screen was in use")
+    if "AI Is Using the Screen" not in (indicator.get("tooltip") or ""):
+        problems.append(f"the tray did not say the AI was using the screen: {indicator.get('tooltip')!r}")
+    if indicator.get("idle") is not False:
+        problems.append("the screen was still said to be in use well after the AI stopped")
     if "<no matches>" not in facts.get("denials", ""):
         problems.append("SELinux denials (or the search did not run): " + facts.get("denials", "")[-300:])
     return problems
@@ -193,6 +269,7 @@ PASSED = {
     "lock": lambda facts: facts.get("locked_before") == "yes" and facts.get("locked_after") == "no",
     "typing": lambda facts: True,
     "tools": lambda facts: True,
+    "person": lambda facts: True,
 }
 
 
@@ -318,6 +395,36 @@ def use_tools(guest, facts):
     facts["remote_open"] = "REMOTE yes" in guest.run(REMOTE_LOGIN).splitlines()
     guest.run(f"{SWITCH} ReleaseKillSwitch s desktop")
     facts["after_release"] = client().get("picture")
+
+
+def first_come(guest, facts):
+    """The person before the AI, no pressing while an approval waits, and the indicator while the AI acts."""
+    guest.vm.put("/tmp/stand_in.py", STAND_IN.encode())
+    facts["person"] = printed(guest.run("python3 /tmp/stand_in.py"), "PERSON")
+
+    def act(x):
+        return act_result(guest.screen(f"act move {x} 400"))
+
+    asked = guest.marked(f'{SWITCH} RequestApproval sssss "" check Bash "screen check" ""')
+    ident = asked.split('"')[1] if asked.count('"') >= 2 else ""
+    time.sleep(2)
+    approval = {"acting": act(500), "looking": act_result(guest.screen("observe"))}
+    guest.run(f"{SWITCH} Deny sss {ident} desktop check")
+    time.sleep(2)
+    approval["after"] = act(600)
+    facts["approval"] = approval
+
+    guest.run("U busctl --user call org.nisse.Panel /org/nisse/Panel org.nisse.Panel Show")
+    time.sleep(8)                    # the sidebar is open, and the last act's mark has run out
+    act(700)
+    use = guest.marked(f"{SWITCH} GetScreenUse")
+    tooltip = guest.marked(TRAY_TIP)
+    guest.screen("act move 400 400")
+    guest.vm.shot("50-indicator.png")
+    time.sleep(8)
+    idle = guest.marked(f"{SWITCH} GetScreenUse")
+    said = {"b true": True, "b false": False}
+    facts["indicator"] = {"use": said.get(use.strip()), "tooltip": tooltip.strip(), "idle": said.get(idle.strip())}
     facts["denials"] = guest.marked("ausearch -m avc -ts boot 2>&1 | tail -5")
 
 
@@ -355,7 +462,7 @@ def main(argv=None):
         time.sleep(30)              # the setup is still starting when the console is ready
         stages = {"setup": lambda: walk(guest, facts, say), "login": lambda: log_in(guest, facts),
                   "lock": lambda: lock_and_unlock(guest, facts), "typing": lambda: type_and_kill(guest, facts),
-                  "tools": lambda: use_tools(guest, facts)}
+                  "tools": lambda: use_tools(guest, facts), "person": lambda: first_come(guest, facts)}
         run_stages([(name, do, PASSED[name]) for name, do in stages.items()], facts, say)
     finally:
         vm.close()
@@ -365,7 +472,8 @@ def main(argv=None):
     if problems:
         return 1
     print("PASS: nisse-screen walked the setup, logged in, unlocked, typed exactly and left no key held; the AI's tools "
-          "saw the screen and the kill switch stopped them")
+          "saw the screen and the kill switch stopped them; the person and a waiting approval came first, and the tray said "
+          "when the screen was in use")
     return 0
 
 

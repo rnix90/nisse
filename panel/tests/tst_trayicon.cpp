@@ -217,6 +217,21 @@ private slots:
         QCOMPARE(TrayState::of(in), S::Idle);
     }
 
+    void theAiUsingTheScreenShowsAsBusyAndSaysSo()
+    {
+        const auto in = TrayState::inputsFrom(QStringLiteral("connected"), 0, QString(), 0, 0, true);
+        QVERIFY(in.screenInUse);
+        QCOMPARE(TrayState::of(in), S::Busy);
+        QCOMPARE(TrayState::tooltip(in), QStringLiteral("AI Is Using the Screen"));
+        QVERIFY(!TrayState::inputsFrom(QStringLiteral("connected"), 0, QString(), 0, 0).screenInUse);
+        // with a conversation working at the same time, both are said, the screen first
+        const auto both = TrayState::inputsFrom(QStringLiteral("connected"), 0, QString(), 1, 0, true);
+        QCOMPARE(TrayState::tooltip(both), QStringLiteral("AI Is Using the Screen - Working"));
+        // what needs the person, and being offline, still come first
+        QCOMPARE(TrayState::of(TrayState::inputsFrom(QStringLiteral("connected"), 1, QString(), 0, 0, true)), S::NeedsYou);
+        QCOMPARE(TrayState::of(TrayState::inputsFrom(QStringLiteral("restarting"), 0, QString(), 0, 0, true)), S::Offline);
+    }
+
     void theDemoOptionParsesStateAndCount_data()
     {
         QTest::addColumn<QString>("text");

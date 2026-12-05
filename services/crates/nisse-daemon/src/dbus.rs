@@ -106,6 +106,8 @@ struct Core {
     kill: Arc<KillSwitch>,
     /// The screen service's socket (N-621); `None` when the daemon was built without it.
     screen_socket: Option<PathBuf>,
+    /// Touched by the screen service while this account's AI uses the screen.
+    screen_mark: Option<PathBuf>,
     /// What the first-boot fetch of Claude Code last said (N-218).
     fetch_status: PathBuf,
     /// What happened in each session, numbered per session, so a client that dropped off can catch up (N-220).
@@ -360,6 +362,7 @@ impl Daemon {
                 usage: Arc::new(UsageTracker::in_memory()),
                 kill: Arc::new(KillSwitch::in_memory()),
                 screen_socket: None,
+                screen_mark: None,
                 fetch_status: crate::state::default_fetch_status_path(),
                 events: Arc::new(EventLog::in_memory()),
                 devices: Arc::new(DeviceRegistry::in_memory()),
@@ -482,6 +485,12 @@ impl Daemon {
             self.core
                 .audit(None, "daemon", "state-warning", serde_json::json!({ "error": warning }));
         }
+        self
+    }
+
+    /// The file the screen service touches while this account's AI uses the screen (N-621).
+    pub fn with_screen_mark(mut self, path: PathBuf) -> Daemon {
+        self.core.screen_mark = Some(path);
         self
     }
 
@@ -759,6 +768,59 @@ pub async fn forward_killswitch_signals(connection: &zbus::Connection, kill: Arc
     tokio::spawn(async move {
         while changes.changed().await.is_ok() {
             let _ = Daemon::kill_switch_changed(&emitter, &kill.status().to_json()).await;
+        }
+    });
+    Ok(())
+}
+
+const SAY_AGAIN: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Tells the screen service whether an approval is waiting: once at the start, then at every change of that, and again
+/// after a moment for as long as the service did not take it (N-621).
+pub fn forward_screen_approvals(queue: Arc<ApprovalQueue>, socket: PathBuf) {
+    // Subscribed before the first look, so that nothing slips between.
+    let mut changes = queue.subscribe();
+    tokio::spawn(async move {
+        let mut told = None;
+        loop {
+            let waiting = !queue.list(Some(ApprovalState::Pending)).await.is_empty();
+            if told != Some(waiting) {
+                match crate::screen::tell_approvals(&socket, waiting).await {
+                    Ok(()) => told = Some(waiting),
+                    Err(error) => eprintln!("nisse-daemon: screen control was not told about approvals: {error}"),
+                }
+            }
+            let change = if told == Some(waiting) {
+                changes.recv().await
+            } else {
+                match tokio::time::timeout(SAY_AGAIN, changes.recv()).await {
+                    Ok(change) => change,
+                    Err(_) => continue,
+                }
+            };
+            if matches!(change, Err(tokio::sync::broadcast::error::RecvError::Closed)) {
+                return;
+            }
+        }
+    });
+}
+
+/// Emits `ScreenUseChanged` when the AI starts or stops using the screen (N-621). Call once after the daemon is served.
+pub async fn forward_screen_use(connection: &zbus::Connection, mark: PathBuf) -> zbus::Result<()> {
+    let iface = connection
+        .object_server()
+        .interface::<_, Daemon>("/org/nisse/Daemon1")
+        .await?;
+    let emitter = iface.signal_emitter().to_owned();
+    tokio::spawn(async move {
+        let mut said = false;
+        loop {
+            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+            let now = crate::screen::in_use(&mark);
+            if now != said {
+                said = now;
+                let _ = Daemon::screen_use_changed(&emitter, now).await;
+            }
         }
     });
     Ok(())
@@ -1502,6 +1564,11 @@ impl Daemon {
         Ok(serde_json::json!({ "snapshot": snapshot, "restarting": true }).to_string())
     }
 
+    /// Whether the AI used the screen in the last few seconds (N-621).
+    async fn get_screen_use(&self) -> bool {
+        self.core.screen_mark.as_deref().is_some_and(crate::screen::in_use)
+    }
+
     /// Whether the kill switch is on, as JSON: `engaged`, `by` (the device), `reason`, `since` (unix seconds).
     async fn get_kill_switch(&self) -> String {
         self.core.kill.status().to_json()
@@ -1891,6 +1958,10 @@ impl Daemon {
     /// One event of a session (the protocol's `Event` as JSON, with its number): the live form of `EventsSince`.
     #[zbus(signal)]
     async fn session_event(emitter: &SignalEmitter<'_>, session_id: &str, event_json: &str) -> zbus::Result<()>;
+
+    /// The AI started or stopped using the screen; the argument is the same as `GetScreenUse`.
+    #[zbus(signal)]
+    async fn screen_use_changed(emitter: &SignalEmitter<'_>, in_use: bool) -> zbus::Result<()>;
 
     /// The kill switch was turned on or off: the argument is the same JSON as `GetKillSwitch`.
     #[zbus(signal)]

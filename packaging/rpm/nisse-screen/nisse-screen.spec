@@ -5,7 +5,7 @@
 
 Name:           nisse-screen
 Version:        0.1
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        nisse screen control: an AI can see the screen and use the pointer and keyboard
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -63,6 +63,9 @@ install -Dpm 0644 %{SOURCE3} %{buildroot}%{_presetdir}/84-nisse-screen.preset
 %{_presetdir}/84-nisse-screen.preset
 
 %changelog
+* Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
+- Input on a real keyboard, mouse or touchscreen pauses the AI; it marks when an AI is using the screen and puts that mark up before judging an action (N-621)
+
 * Fri Dec 04 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-2
 - nisse-screen-mcp: the observe, look and act tools for Claude Code (N-621)
 

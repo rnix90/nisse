@@ -14,6 +14,7 @@ use crate::eyes::{active_screen, caps_lock_on, capture, live_layout, System};
 use crate::frame::{changed_fraction, is_blank, png_encode, settle_loop, Frame, SettleCfg, SettleOutcome};
 use crate::hands::{perform, Device, Event};
 use crate::keymap::plan_named;
+use crate::person::Person;
 use crate::policy::{decide, Caller, Screen, ScreenKind, State};
 use crate::proto::*;
 
@@ -42,6 +43,8 @@ pub struct Dirs {
     pub leds: PathBuf,
     /// Exists while Remote Screen Control is on.
     pub remote_flag: PathBuf,
+    /// One file per account whose screen an AI is using, touched as it does.
+    pub active: PathBuf,
 }
 
 impl Dirs {
@@ -53,6 +56,7 @@ impl Dirs {
             approvals: "/run/nisse-screen/approvals".into(),
             leds: "/sys/class/leds".into(),
             remote_flag: "/etc/nisse-screen/remote".into(),
+            active: "/run/nisse-screen/active".into(),
         }
     }
 }
@@ -102,17 +106,73 @@ pub fn apply_stop(dirs: &Dirs, caller: &Caller, engaged: bool) -> Result<(), Wir
         .map_err(|e| WireError::new(ErrorKind::Failed, format!("the stop could not be recorded: {e}")))
 }
 
-/// Lets only releases through once a stop is engaged.
+/// How long after the person's last input the AI keeps its hands off.
+const PERSON_PAUSE: Duration = Duration::from_secs(3);
+/// How often a running action says it is still using the screen.
+const MARK_EVERY: Duration = Duration::from_secs(1);
+/// A mark this fresh means the indicator is up and will stay up past the next picture (it goes after 5 seconds).
+const STILL_SHOWN: Duration = Duration::from_secs(3);
+/// How long nisse takes to put its indicator on the screen.
+const TO_SHOW: Duration = Duration::from_millis(800);
+
+fn person_here(person: &mut dyn Person) -> bool {
+    person.idle().is_some_and(|idle| idle < PERSON_PAUSE)
+}
+
+fn person_active() -> WireError {
+    WireError::new(
+        ErrorKind::PersonActive,
+        "Someone is using the computer. Try again in a few seconds.",
+    )
+}
+
+/// Says that an AI is using the screen of `uid` now, for the indicator. Not saying it must not stop the action.
+fn mark_active(folder: &Path, uid: u32) {
+    let write = || -> io::Result<()> {
+        std::fs::create_dir_all(folder)?;
+        std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o755))?;
+        let file = std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(folder.join(uid.to_string()))?;
+        file.set_permissions(std::fs::Permissions::from_mode(0o644))?;
+        file.set_modified(SystemTime::now())
+    };
+    let _ = write();
+}
+
+fn marked_within(folder: &Path, uid: u32, age: Duration) -> bool {
+    std::fs::metadata(folder.join(uid.to_string()))
+        .and_then(|mark| mark.modified())
+        .is_ok_and(|at| at.elapsed().is_ok_and(|ago| ago < age))
+}
+
+/// Lets only releases through once a stop is engaged or the person has touched the computer, and marks the screen as in
+/// use while it lets presses through.
 struct Guarded<'a> {
     inner: &'a mut dyn Device,
     stop: &'a Path,
+    person: &'a mut dyn Person,
+    active: &'a Path,
+    uid: u32,
+    marked: Option<Instant>,
 }
 
 impl Device for Guarded<'_> {
     fn emit(&mut self, event: Event) -> io::Result<()> {
         let release = matches!(event, Event::Key(_, false) | Event::Button(_, false));
-        if !release && any_file(self.stop) {
-            return Err(io::Error::other("stopped"));
+        if !release {
+            if any_file(self.stop) {
+                return Err(io::Error::other("stopped"));
+            }
+            if person_here(self.person) {
+                return Err(io::Error::other("the person is active"));
+            }
+            if self.marked.is_none_or(|at| at.elapsed() >= MARK_EVERY) {
+                mark_active(self.active, self.uid);
+                self.marked = Some(Instant::now());
+            }
         }
         self.inner.emit(event)
     }
@@ -232,6 +292,7 @@ pub struct Service {
     system: Box<dyn System>,
     make_device: MakeDevice,
     device: Option<(Box<dyn Device>, Instant)>,
+    person: Box<dyn Person>,
     dirs: Dirs,
     log: Box<dyn FnMut(String)>,
     /// The size of the last picture each caller saw: what their positions refer to.
@@ -240,7 +301,15 @@ pub struct Service {
 }
 
 impl Service {
-    pub fn new(system: Box<dyn System>, make_device: MakeDevice, dirs: Dirs, log: Box<dyn FnMut(String)>) -> Service {
+    pub fn new(
+        system: Box<dyn System>,
+        make_device: MakeDevice,
+        mut person: Box<dyn Person>,
+        dirs: Dirs,
+        log: Box<dyn FnMut(String)>,
+    ) -> Service {
+        // Watching from the start, so that what the person does before the first action is known.
+        person.refresh();
         let next_picture = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(1, |d| d.as_millis() as u64);
@@ -248,6 +317,7 @@ impl Service {
             system,
             make_device,
             device: None,
+            person,
             dirs,
             log,
             seen: HashMap::new(),
@@ -272,6 +342,7 @@ impl Service {
         let idle = |used: &Instant| now.saturating_duration_since(*used) >= IDLE;
         // A stop is recorded by the connection that brought it, so the devices are let go here.
         let stopped = any_file(&self.dirs.stop);
+        self.person.refresh();
         if self.device.as_ref().is_some_and(|(_, used)| stopped || idle(used)) {
             self.device = None;
         }
@@ -334,8 +405,14 @@ impl Service {
         capture(self.system.as_ref(), screen, &self.dirs.shot)
     }
 
-    fn settle(&self, screen: &Screen) -> Result<SettleOutcome, WireError> {
-        let mut next = || self.picture(screen);
+    /// `acting` keeps the indicator up while an action's effect is waited for.
+    fn settle(&self, screen: &Screen, acting: bool) -> Result<SettleOutcome, WireError> {
+        let mut next = || {
+            if acting {
+                mark_active(&self.dirs.active, screen.uid);
+            }
+            self.picture(screen)
+        };
         let mut sleep = |ms| std::thread::sleep(Duration::from_millis(ms));
         settle_loop(&mut next, &mut sleep, &SETTLE).map_err(failed)
     }
@@ -346,7 +423,7 @@ impl Service {
         screen: &Screen,
         region: Option<Rect>,
     ) -> Result<serde_json::Value, WireError> {
-        let outcome = self.settle(screen)?;
+        let outcome = self.settle(screen, false)?;
         let full = outcome.frame;
         self.seen.insert(caller.uid, (full.w, full.h));
         let shown = match region {
@@ -417,7 +494,7 @@ impl Service {
             ));
         }
         if args.kind == ActKind::WaitSettled {
-            let outcome = self.settle(screen)?;
+            let outcome = self.settle(screen, false)?;
             return to_value(&ActResult {
                 resolved_x: 0,
                 resolved_y: 0,
@@ -427,9 +504,20 @@ impl Service {
                 modifiers: vec![],
             });
         }
+        self.person.refresh();
+        if person_here(self.person.as_mut()) {
+            return Err(person_active());
+        }
         if args.kind == ActKind::Type && caps_lock_on(&self.dirs.leds) {
             let message = "Caps Lock is on, so nothing was typed. Press the Caps_Lock key first.";
             return Err(WireError::new(ErrorKind::Invalid, message));
+        }
+        // The indicator is part of the screen: it has to be up before the picture the action is judged against, or its
+        // coming would look like the action's effect.
+        let shown = marked_within(&self.dirs.active, screen.uid, STILL_SHOWN);
+        mark_active(&self.dirs.active, screen.uid);
+        if !shown {
+            std::thread::sleep(TO_SHOW);
         }
         let before = self.picture(screen).map_err(failed)?;
         let size = (before.w, before.h);
@@ -438,10 +526,15 @@ impl Service {
             _ => None,
         };
         let stop = self.dirs.stop.clone();
-        let (device, used) = self.device()?;
+        self.device()?;
+        let (device, used) = self.device.as_mut().ok_or_else(|| failed("no virtual device"))?;
         let mut guarded = Guarded {
             inner: device.as_mut(),
             stop: &stop,
+            person: self.person.as_mut(),
+            active: &self.dirs.active,
+            uid: screen.uid,
+            marked: None,
         };
         let done = perform(&mut guarded, &args, size, seen.unwrap_or(size), layout.as_ref());
         *used = Instant::now();
@@ -452,6 +545,9 @@ impl Service {
                     self.device = None;
                     return Err(WireError::new(ErrorKind::Stopped, "All AI activity is stopped."));
                 }
+                if person_here(self.person.as_mut()) {
+                    return Err(person_active());
+                }
                 if error.kind == ErrorKind::Failed {
                     self.device = None;
                 }
@@ -459,7 +555,7 @@ impl Service {
             }
         };
         std::thread::sleep(AFTER_ACT);
-        let after = self.settle(screen)?;
+        let after = self.settle(screen, true)?;
         let changed = changed_fraction(&before, &after.frame);
         to_value(&ActResult {
             resolved_x: x,

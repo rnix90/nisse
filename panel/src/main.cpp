@@ -421,10 +421,11 @@ int main(int argc, char *argv[])
     auto refreshTray = [&] {
         tray.setInputs(trayForced ? forcedTray
                                   : TrayState::inputsFrom(client.connectionState(), client.pendingCount(), client.killSwitchJson(),
-                                                          trayCounts.working(), trayCounts.unread()));
+                                                          trayCounts.working(), trayCounts.unread(), client.screenInUse()));
     };
     QObject::connect(&client, &DaemonClient::pendingCountChanged, &app, refreshTray);
     QObject::connect(&client, &DaemonClient::killSwitchChanged, &app, refreshTray);
+    QObject::connect(&client, &DaemonClient::screenUseChanged, &app, refreshTray);
     QObject::connect(&client, &DaemonClient::connectionChanged, &app, refreshTray);
     QObject::connect(&trayCounts, &TrayCounts::changed, &app, refreshTray);
     QObject::connect(&tray, &TrayItem::activationTokenProvided, &service, &PanelService::SetActivationToken);

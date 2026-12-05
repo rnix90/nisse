@@ -28,6 +28,8 @@ class DaemonClient : public QObject
     Q_PROPERTY(QString usageJson READ usageJson NOTIFY usageChanged)
     // The kill switch as the daemon's JSON ({engaged, by, reason, since}) (N-215).
     Q_PROPERTY(QString killSwitchJson READ killSwitchJson NOTIFY killSwitchChanged)
+    // Whether an AI used the screen in the last few seconds (N-621).
+    Q_PROPERTY(bool screenInUse READ screenInUse NOTIFY screenUseChanged)
     // Whether the daemon is there (N-218): "connected", "waiting" (never seen since the panel started) or "restarting"
     // (it was there and went away), and the sentence for the person; empty when connected.
     Q_PROPERTY(QString connectionState READ connectionState NOTIFY connectionChanged)
@@ -112,6 +114,7 @@ public:
     int pendingCount() const { return m_pendingCount; }
     QString usageJson() const { return m_usageJson; }
     QString killSwitchJson() const { return m_killSwitchJson; }
+    bool screenInUse() const { return m_screenInUse; }
     QString connectionState() const;
     QString connectionText() const;
     QString setupText() const { return m_setupText; }
@@ -139,6 +142,7 @@ signals:
     void sessionsChanged();
     void usageChanged();
     void killSwitchChanged();
+    void screenUseChanged();
     void connectionChanged();
     // A device was paired or revoked.
     void devicesChanged();
@@ -161,6 +165,7 @@ private slots:
     void onSessionEvent(const QString &session, const QString &eventJson);
     void onUsageChanged(const QString &json);
     void onKillSwitchChanged(const QString &json);
+    void onScreenUseChanged(bool inUse);
     void onDevicesChanged();
     void onServiceOwnerChanged(const QString &name, const QString &oldOwner, const QString &newOwner);
     void tryConnect();
@@ -197,6 +202,7 @@ private:
     int m_pendingCount = 0;
     QString m_usageJson;
     QString m_killSwitchJson;
+    bool m_screenInUse = false;
     std::unique_ptr<ApprovalNotifier> m_notifier;
     std::unique_ptr<DesktopNotify> m_desktop;
 

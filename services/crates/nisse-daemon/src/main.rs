@@ -55,6 +55,10 @@ async fn main() -> zbus::Result<()> {
         )));
     }
     daemon = daemon.with_screen_socket(nisse_daemon::screen::SOCKET.into());
+    let screen_mark = nisse_daemon::screen::mark_path();
+    if let Some(mark) = &screen_mark {
+        daemon = daemon.with_screen_mark(mark.clone());
+    }
     daemon.sync_screen_stop().await;
     daemon.sweep_orphan_events().await;
     let approvals = daemon.approvals();
@@ -67,7 +71,11 @@ async fn main() -> zbus::Result<()> {
         .serve_at("/org/nisse/Daemon1", daemon)?
         .build()
         .await?;
-    nisse_daemon::dbus::forward_approval_signals(&connection, approvals).await?;
+    nisse_daemon::dbus::forward_approval_signals(&connection, Arc::clone(&approvals)).await?;
+    nisse_daemon::dbus::forward_screen_approvals(approvals, nisse_daemon::screen::SOCKET.into());
+    if let Some(mark) = screen_mark {
+        nisse_daemon::dbus::forward_screen_use(&connection, mark).await?;
+    }
     nisse_daemon::dbus::forward_usage_signals(&connection, usage).await?;
     nisse_daemon::dbus::forward_killswitch_signals(&connection, Arc::clone(&kill)).await?;
     // The limits are only known after a turn; read them once now so a status bar has something to show.
