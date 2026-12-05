@@ -39,3 +39,4 @@ assets/theme/lookandfeel/logout/Logout.qml | Install Updates and Restart | a but
 assets/theme/lookandfeel/logout/Logout.qml | Install Updates and Shut Down | a button label (headline case), not a sentence
 panel/qml/KillSwitchBar.qml | AI Is Using the Screen | a status label beside the Stop All AI button, in headline case
 panel/src/TrayState.cpp | AI Is Using the Screen | a status label in the tray tooltip, in headline case
+panel/qml/ConfigView.qml | Never Send Pictures to Claude | a switch label (headline case), not a sentence

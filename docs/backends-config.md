@@ -30,7 +30,8 @@ model = "gpt-oss:20b"                  # required
 fallback = "max"      # optional: where to step up to when this one is not reachable
 
 # Per-category routes. Categories: "chat" (conversation and code), "vision" (looking at images) and
-# "background" (jobs nobody is waiting on). A category with no entry uses `main`. Anything else is refused.
+# "background" (jobs nobody is waiting on). A category with no entry uses `main`, except "vision" (see The Eye below).
+# Anything else is refused.
 [routes]
 vision = "desk"
 ```
@@ -44,6 +45,24 @@ Each backend is one of three targets, read from its kind and address:
 | `max-account` | `kind = "max"` |
 | `local-ollama` | `kind = "ollama"` and the host is `localhost`, `127.x.x.x` or `::1` |
 | `remote-ollama` | `kind = "ollama"` and any other host (the machine may be away; see N-212 and N-213) |
+
+## The Eye (N-621)
+
+The eye is the model that looks at the screen for the AI (nisse's screen tools, `docs/nisse-screen.md`). It is the
+`vision` route; with no such route it is the system's default in `/etc/nisse/eye.toml`, and with neither it is Claude,
+the session's own model. A missing route never means `main` here.
+
+```toml
+# /etc/nisse/eye.toml: one backend without a name
+kind = "ollama"
+base_url = "http://127.0.0.1:11434"
+model = "qwen3-vl:2b"
+```
+
+`eye_pictures = false`, at the top of `backends.toml`, is "Never Send Pictures to Claude": with a model eye the screen
+tools hand the session words and positions only, and never fall back to Claude when the eye cannot be reached. It governs
+those tools; an AI with a shell could still take a screenshot itself. The eye's `fallback` is never followed. A
+`backends.toml` or `eye.toml` that cannot be understood makes the picture tools refuse.
 
 ## What is refused
 
@@ -84,6 +103,7 @@ device and the names of the backends (no addresses). It takes effect on the next
 every time. A file the daemon cannot use shows in the panel with the reason, and saving replaces it.
 
 The panel edits: authority, how long an approval waits (seconds), whether fallbacks are on, the backends (name, kind, address,
-model, fallback; renaming and removing follow every reference), the main backend and the three routes. Not edited there: the
+model, fallback; renaming and removing follow every reference), the main backend and the three routes (the "vision" one is the row "Eye", with "Never Send Pictures to
+Claude"). Not edited there: the
 CLI hang limit (still `NISSE_CLI_HUNG_SECS` in the daemon's environment, default 10 minutes) and the guardrail hold (derived
 from the approval wait, capped at 1100 seconds).
