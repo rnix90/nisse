@@ -77,7 +77,7 @@ print("HELD" if held else "NOT-HELD")
 
 
 # Run as the person: starts the AI's tools exactly as the plugin says and asks what the AI would.
-MCP_CLIENT = r"""import base64, json, struct, subprocess
+MCP_CLIENT = r"""import base64, json, struct, subprocess, sys
 config = json.load(open("/usr/share/nisse/claude-plugins/screen/.mcp.json"))
 server = next(iter(config["mcpServers"].values()))
 tools = subprocess.Popen([server["command"]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
@@ -96,10 +96,59 @@ for part in ask(3, "tools/call", {"name": "observe", "arguments": {}})["content"
         out["picture"] = list(struct.unpack(">II", base64.b64decode(part["data"])[16:24]))
     else:
         out["said"] = part["text"]
+if len(sys.argv) > 1:
+    seen = ask(4, "tools/call", {"name": "look", "arguments": {}})["content"]
+    out["looked"] = "picture" if any(p["type"] == "image" for p in seen) else seen[0]["text"]
 print("MCP " + json.dumps(out))
 tools.stdin.close()
 tools.wait(10)
 """
+
+# A stand-in for the local eye model: it answers every question the same way, so what is checked is that the AI's tools
+# ask it and hand on its words instead of a picture. Run as root, which names it the system's eye.
+STAND_IN_EYE = r"""import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+
+class Eye(BaseHTTPRequestHandler):
+    def do_POST(self):
+        self.rfile.read(int(self.headers["Content-Length"]))
+        body = json.dumps({"message": {"content": "A stand-in screen."}, "done": True}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+HTTPServer(("127.0.0.1", 11435), Eye).serve_forever()
+"""
+# the system's eye is the stand-in, and the person keeps pictures to themselves
+EYE_ON = r"""python3 /tmp/standin_eye.py >/dev/null 2>&1 &
+echo $! > /tmp/standin_eye.pid
+mkdir -p /etc/nisse
+printf 'kind = "ollama"
+base_url = "http://127.0.0.1:11435"
+model = "stand-in"
+' > /etc/nisse/eye.toml
+H=/home/$NAME
+U mkdir -p $H/.config/nisse
+[ ! -f $H/.config/nisse/backends.toml ] || cp -p $H/.config/nisse/backends.toml /tmp/backends.keep
+printf 'main = "max"
+eye_pictures = false
+
+[[backends]]
+name = "max"
+kind = "max"
+' | U tee $H/.config/nisse/backends.toml >/dev/null
+sleep 1"""
+EYE_OFF = r"""kill $(cat /tmp/standin_eye.pid)
+rm -f /etc/nisse/eye.toml
+H=/home/$NAME
+if [ -f /tmp/backends.keep ]; then cp -p /tmp/backends.keep $H/.config/nisse/backends.toml; else rm -f $H/.config/nisse/backends.toml; fi"""
 
 # A real remote login of the person (to the machine's own address: logind does not count one to localhost as remote).
 REMOTE_LOGIN = r"""systemctl start sshd
@@ -304,6 +353,16 @@ def judge(facts):
         problems.append("no remote login was open at the release, so that case is unchecked")
     if facts.get("after_release") != [1280, 800]:
         problems.append("the tools could not see again after the release")
+    eye = facts.get("eye") or {}
+    if not eye:
+        problems.append("the local eye was not asked")
+    else:
+        if "locate" not in (eye.get("tools") or []):
+            problems.append(f"the AI was not offered locate with a local eye: {eye.get('tools')}")
+        if "A stand-in screen." not in (eye.get("said") or "") or eye.get("picture"):
+            problems.append(f"with a local eye, observe did not answer with its description alone: {eye.get('said')!r}")
+        if "not_allowed" not in (eye.get("looked") or ""):
+            problems.append(f"with pictures off, look was not refused: {eye.get('looked')!r}")
     person = facts.get("person") or {}
     if person.get("before") != "ok":
         problems.append(f"the AI could not act before the stand-in person moved: {person.get('before')}")
@@ -496,6 +555,11 @@ def use_tools(guest, facts):
     facts["remote_open"] = "REMOTE yes" in guest.run(REMOTE_LOGIN).splitlines()
     guest.run(f"{SWITCH} ReleaseKillSwitch s desktop")
     facts["after_release"] = client().get("picture")
+    # a local eye: the same tools, answering with its words
+    guest.vm.put("/tmp/standin_eye.py", STAND_IN_EYE.encode())
+    guest.run(EYE_ON)
+    facts["eye"] = mcp_answer(guest.run("U python3 /tmp/mcp.py look"))
+    guest.run(EYE_OFF)
 
 
 def first_come(guest, facts):

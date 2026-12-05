@@ -116,6 +116,8 @@ fresh
 status_is claude && ok "choice: Claude is what there is before any answer, so setup has nothing to do for it" || bad "status: $(cat "$s/out")"
 run "$setup" local
 [ "$(rc)" = 0 ] && [ -f "$pending" ] && grep -qx 'systemctl start --no-block nisse-eye-install.service' "$s/calls" && ! grep -q '^fetch' "$s/calls" && ok "choice: Local Model starts the install in the background and returns" || bad "local: rc $(rc) $(cat "$s/calls")"
+# an upgraded system never had the unit preset, so the retry at the next start must not depend on it
+grep -qx 'systemctl enable nisse-eye-install.service' "$s/calls" && ok "choice: Local Model switches the retry on itself" || bad "enable: $(cat "$s/calls")"
 status_is local && ok "choice: status says local" || bad "status: $(cat "$s/out")"
 
 : > "$s/calls"; run "$setup" install

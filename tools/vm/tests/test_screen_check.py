@@ -28,6 +28,8 @@ GOOD = {
     "person_release": "not_allowed",
     "remote_open": True,
     "after_release": [1280, 800],
+    "eye": {"tools": ["observe", "look", "locate", "act"], "said": "The eye says: A stand-in screen.", "picture": None,
+            "looked": "not_allowed: Pictures are not sent to Claude."},
     "person": {"before": "ok", "during": "person_active", "looking": "ok", "after": "ok"},
     "approval": {"acting": "approval_waiting", "looking": "ok", "after": "ok", "daemon_gone": "ok"},
     "remote": {"off": "not_allowed", "forward_off": "not_allowed", "on": "ok", "forward_on": "ok", "status": "true"},
@@ -124,6 +126,14 @@ def test_the_ai_tools_and_the_kill_switch_are_judged():
     only(problems(person_release=None), "release the stop themselves")
     only(problems(remote_open=False), "remote login")
     only(problems(after_release=None), "after the release")
+
+
+def test_the_local_eye_is_judged():
+    only(problems(eye={**GOOD["eye"], "tools": ["observe", "look", "act"]}), "locate")
+    only(problems(eye={**GOOD["eye"], "said": "Picture 1280x800."}), "description")
+    only(problems(eye={**GOOD["eye"], "picture": [1280, 800]}), "description")
+    only(problems(eye={**GOOD["eye"], "looked": "picture"}), "pictures off")
+    assert any("local eye" in p for p in problems(eye=None))
 
 
 def test_the_tools_client_line_is_found_among_the_consoles_noise():

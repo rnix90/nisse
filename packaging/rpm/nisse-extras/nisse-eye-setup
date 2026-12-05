@@ -55,6 +55,8 @@ case "${1-}" in
         ;;
     local)
         mkdir -p "$(dirname "$state")" && echo local > "$state" && : > "$pending" || exit 1
+        # enabled here too: an upgraded system never had it preset, and a failed install is retried at the next start
+        systemctl enable nisse-eye-install.service || exit 1
         systemctl start --no-block nisse-eye-install.service || exit 1
         ;;
     claude)

@@ -80,13 +80,7 @@ fn fake_script(name: &str, body: &str) -> (PathBuf, PathBuf) {
     let dir = scratch(name);
     let path = dir.join("batch");
     let args = dir.join("args");
-    let script = format!(
-        "#!/bin/sh
-echo \"$@\" >> '{}'
-{body}
-",
-        args.display()
-    );
+    let script = format!("#!/bin/sh\necho \"$@\" >> '{}'\n{body}\n", args.display());
     // another process writes it: while this one holds a file open for writing, a script that a parallel test starts
     // inherits it, and running ours then fails with "Text file busy"
     let written = std::process::Command::new("/bin/sh")
