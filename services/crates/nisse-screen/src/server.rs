@@ -2,17 +2,19 @@
 //! The socket: who is calling, one thread per connection, one thread that does the work. A stop is recorded by the
 //! connection that brings it, so that it takes effect while the worker is in the middle of an action.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::os::fd::{AsRawFd, FromRawFd};
+use std::net::Shutdown;
+use std::os::fd::{AsRawFd, FromRawFd, RawFd};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use crate::handler::{apply_stop, audit_line, audit_what, Dirs, Service};
+use crate::handler::{apply_approvals, apply_stop, audit_line, audit_what, Dirs, Service};
 use crate::policy::Caller;
 use crate::proto::*;
 
@@ -21,13 +23,19 @@ pub const SOCKET: &str = "/run/nisse-screen/sock";
 const MAX_LINE: u64 = 64 * 1024;
 /// So that one account cannot take every connection and keep the others' kill switch out.
 const MAX_PER_USER: u32 = 8;
+/// Past that, this many of its connections at a time may still bring a kill switch or a waiting approval.
+const MAX_OVER: usize = 4;
+const OVER_WAIT: Duration = Duration::from_secs(2);
+/// How often a connection that waits for its answer looks whether its caller is still there.
+const LOOK_EVERY: Duration = Duration::from_millis(100);
 const IDLE: Duration = Duration::from_secs(30);
 const TICK: Duration = Duration::from_secs(5);
 /// The longest an action can take: several screenshots, each with its own time limit.
 const REPLY_WAIT: Duration = Duration::from_secs(300);
 const DAEMON: &str = "/usr/bin/nisse-daemon";
 
-type Job = (Caller, Request, Sender<Response>);
+/// The last part is set once the caller has gone, so that what has not started is not done.
+type Job = (Caller, Request, Sender<Response>, Arc<AtomicBool>);
 
 /// The listening socket systemd hands over.
 pub fn systemd_listener() -> io::Result<UnixListener> {
@@ -39,8 +47,19 @@ pub fn systemd_listener() -> io::Result<UnixListener> {
     if !ours || count == 0 {
         return Err(io::Error::other("nisse-screen serve is started by its systemd socket"));
     }
-    // SAFETY: systemd passes the first socket as descriptor 3, and nothing else here uses it.
-    Ok(unsafe { UnixListener::from_raw_fd(3) })
+    // systemd passes the first socket as descriptor 3, and nothing else here uses it.
+    adopt(3)
+}
+
+/// Takes over a listening socket that was handed over by number.
+pub fn adopt(fd: RawFd) -> io::Result<UnixListener> {
+    // Not for the programs this service starts: they run as other accounts, and whoever holds it can answer as it.
+    // SAFETY: only sets a flag; a number that is not open is an error.
+    if unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) } < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: the descriptor is the caller's to give away.
+    Ok(unsafe { UnixListener::from_raw_fd(fd) })
 }
 
 /// A session's id when the process is in a login session: `/user.slice/user-N.slice/session-ID.scope` exactly. Units a
@@ -61,11 +80,11 @@ fn session_scope(cgroup: &str) -> Option<&str> {
 pub fn remote_from(
     cgroup: &str,
     remote: impl Fn(&str) -> Option<bool>,
-    user_sessions: impl Fn() -> Vec<String>,
+    user_sessions: impl Fn() -> Option<Vec<String>>,
 ) -> bool {
     match session_scope(cgroup) {
         Some(id) => remote(id).unwrap_or(true),
-        None => user_sessions().iter().any(|id| remote(id).unwrap_or(true)),
+        None => user_sessions().is_none_or(|ids| ids.iter().any(|id| remote(id).unwrap_or(true))),
     }
 }
 
@@ -145,7 +164,7 @@ pub fn identify(stream: &UnixStream) -> io::Result<Caller> {
             |id| loginctl(&["show-session", id, "-p", "Remote", "--value"]).map(|v| v != "no"),
             || {
                 loginctl(&["show-user", &uid.to_string(), "-p", "Sessions", "--value"])
-                    .map_or_else(Vec::new, |ids| ids.split_whitespace().map(str::to_string).collect())
+                    .map(|ids| ids.split_whitespace().map(str::to_string).collect())
             },
         ),
         Err(_) => true,
@@ -184,9 +203,11 @@ pub fn serve(
         let mut service = make();
         loop {
             match queue.recv_timeout(TICK) {
-                Ok((caller, request, reply)) => {
-                    // The caller may have gone away; the action is still done and recorded.
-                    let _ = reply.send(service.handle(&caller, request));
+                Ok((caller, request, reply, gone)) => {
+                    if !gone.load(Ordering::Relaxed) {
+                        // The caller may go away meanwhile; the action is still done and recorded.
+                        let _ = reply.send(service.handle(&caller, request));
+                    }
                 }
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return,
@@ -194,33 +215,121 @@ pub fn serve(
             service.tick(Instant::now());
         }
     });
-    let shared = Arc::new((dirs, identify, log, Mutex::new(HashMap::<u32, u32>::new())));
-    for stream in listener.incoming() {
+    let shared = Arc::new((dirs, identify, log, Mutex::new(HashMap::<u32, Held>::new())));
+    for (number, stream) in listener.incoming().enumerate() {
         let stream = stream?;
         let (shared, jobs) = (shared.clone(), jobs.clone());
         std::thread::spawn(move || {
-            let (dirs, identify, log, open) = &*shared;
+            let (dirs, identify, log, held) = &*shared;
             let Ok(caller) = identify(&stream) else {
                 return;
             };
-            {
-                let Ok(mut open) = open.lock() else { return };
-                let count = open.entry(caller.uid).or_insert(0);
-                if caller.uid != 0 && *count >= MAX_PER_USER {
-                    return;
+            let over = {
+                let Ok(mut held) = held.lock() else { return };
+                let account = held.entry(caller.uid).or_default();
+                let over = caller.uid != 0 && account.open >= MAX_PER_USER;
+                if over {
+                    let Ok(handle) = stream.try_clone() else { return };
+                    // The newest gets in. The oldest can still answer what it has already received.
+                    if account.over.len() >= MAX_OVER {
+                        if let Some((_, oldest)) = account.over.pop_front() {
+                            let _ = oldest.shutdown(Shutdown::Read);
+                        }
+                    }
+                    account.over.push_back((number, handle));
+                } else {
+                    account.open += 1;
                 }
-                *count += 1;
-            }
+                over
+            };
             // A dropped connection is the caller's business.
-            let _ = connection(&stream, &caller, &jobs, dirs, log);
-            if let Ok(mut open) = open.lock() {
-                if let Some(count) = open.get_mut(&caller.uid) {
-                    *count = count.saturating_sub(1);
+            let _ = if over {
+                urgent(&stream, &caller, dirs, log)
+            } else {
+                connection(&stream, &caller, &jobs, dirs, log)
+            };
+            if let Ok(mut held) = held.lock() {
+                if let Some(account) = held.get_mut(&caller.uid) {
+                    if over {
+                        account.over.retain(|(n, _)| *n != number);
+                    } else {
+                        account.open = account.open.saturating_sub(1);
+                    }
                 }
             }
         });
     }
     Ok(())
+}
+
+/// One account's connections.
+#[derive(Default)]
+struct Held {
+    open: u32,
+    over: VecDeque<(usize, UnixStream)>,
+}
+
+/// One line from the caller: None at the end, or when it is longer than any request.
+fn read_line(reader: &mut BufReader<&UnixStream>) -> io::Result<Option<Vec<u8>>> {
+    let mut line = Vec::new();
+    reader.by_ref().take(MAX_LINE + 1).read_until(b'\n', &mut line)?;
+    Ok((!line.is_empty()).then_some(line))
+}
+
+fn parse_line(line: &[u8]) -> Result<Request, String> {
+    std::str::from_utf8(line)
+        .map_err(|_| "bad line: not text".to_string())
+        .and_then(decode_line::<Request>)
+}
+
+/// A stop or word of an approval is recorded by the connection that brings it, so that it takes effect while the worker
+/// is in the middle of an action. None for everything else, which waits its turn.
+fn at_once(dirs: &Dirs, caller: &Caller, request: &Request, log: &impl Fn(String)) -> Option<Response> {
+    let result = match request.op {
+        Op::Stop { engaged } => apply_stop(dirs, caller, engaged),
+        Op::Approvals { waiting } => apply_approvals(dirs, caller, waiting),
+        _ => return None,
+    };
+    if let Some(what) = audit_what(&request.op) {
+        log(audit_line(caller, &what, result.as_ref().err()));
+    }
+    Some(match result {
+        Ok(()) => Response::ok_with(request.id, serde_json::json!({})),
+        Err(error) => Response::err(request.id, error.kind, &error.message),
+    })
+}
+
+/// A connection past its account's share: only what holds the AI back is taken.
+fn urgent(stream: &UnixStream, caller: &Caller, dirs: &Dirs, log: &impl Fn(String)) -> io::Result<()> {
+    stream.set_read_timeout(Some(OVER_WAIT))?;
+    stream.set_write_timeout(Some(OVER_WAIT))?;
+    let Some(line) = read_line(&mut BufReader::new(stream))? else {
+        return Ok(());
+    };
+    let holds_back = |op: &Op| matches!(op, Op::Stop { engaged: true } | Op::Approvals { waiting: true });
+    let response = parse_line(&line)
+        .ok()
+        .filter(|request| holds_back(&request.op))
+        .and_then(|request| at_once(dirs, caller, &request, log));
+    match response {
+        Some(response) => {
+            let mut writer = stream;
+            writer.write_all(encode_line(&response).as_bytes())
+        }
+        None => Ok(()),
+    }
+}
+
+/// Whether the caller has closed its end (not merely finished sending).
+fn hung_up(stream: &UnixStream) -> bool {
+    let mut look = libc::pollfd {
+        fd: stream.as_raw_fd(),
+        events: 0,
+        revents: 0,
+    };
+    // SAFETY: one entry, and the call returns at once.
+    let ready = unsafe { libc::poll(&mut look, 1, 0) };
+    ready > 0 && look.revents & (libc::POLLHUP | libc::POLLERR) != 0
 }
 
 fn connection(
@@ -234,45 +343,40 @@ fn connection(
     stream.set_write_timeout(Some(IDLE))?;
     let mut reader = BufReader::new(stream);
     let mut writer = stream;
-    loop {
-        let mut line = Vec::new();
-        reader.by_ref().take(MAX_LINE + 1).read_until(b'\n', &mut line)?;
-        if line.is_empty() {
-            return Ok(());
-        }
+    while let Some(line) = read_line(&mut reader)? {
         if line.len() as u64 > MAX_LINE {
             let response = Response::err(0, ErrorKind::Invalid, "That request is too long.");
             return writer.write_all(encode_line(&response).as_bytes());
         }
-        let request = std::str::from_utf8(&line)
-            .map_err(|_| "bad line: not text".to_string())
-            .and_then(decode_line::<Request>);
-        let response = match request {
+        let response = match parse_line(&line) {
             Err(error) => Response::err(0, ErrorKind::Invalid, &error),
-            Ok(Request {
-                id,
-                op: op @ Op::Stop { engaged },
-            }) => {
-                let result = apply_stop(dirs, caller, engaged);
-                if let Some(what) = audit_what(&op) {
-                    log(audit_line(caller, &what, result.as_ref().err()));
+            Ok(request) => match at_once(dirs, caller, &request, log) {
+                Some(response) => response,
+                None => {
+                    let id = request.id;
+                    let (reply, answer) = mpsc::channel();
+                    let gone = Arc::new(AtomicBool::new(false));
+                    jobs.send((*caller, request, reply, gone.clone())).ok();
+                    let asked = Instant::now();
+                    loop {
+                        match answer.recv_timeout(LOOK_EVERY) {
+                            Ok(response) => break response,
+                            Err(RecvTimeoutError::Timeout) if hung_up(stream) => {
+                                gone.store(true, Ordering::Relaxed);
+                                return Ok(());
+                            }
+                            Err(RecvTimeoutError::Timeout) if asked.elapsed() < REPLY_WAIT => {}
+                            Err(_) => {
+                                break Response::err(id, ErrorKind::Timeout, "The screen service did not answer.")
+                            }
+                        }
+                    }
                 }
-                match result {
-                    Ok(()) => Response::ok_with(id, serde_json::json!({})),
-                    Err(error) => Response::err(id, error.kind, &error.message),
-                }
-            }
-            Ok(request) => {
-                let id = request.id;
-                let (reply, answer) = mpsc::channel();
-                jobs.send((*caller, request, reply)).ok();
-                answer
-                    .recv_timeout(REPLY_WAIT)
-                    .unwrap_or_else(|_| Response::err(id, ErrorKind::Timeout, "The screen service did not answer."))
-            }
+            },
         };
         writer.write_all(encode_line(&response).as_bytes())?;
     }
+    Ok(())
 }
 
 /// One request to the service and its answer.

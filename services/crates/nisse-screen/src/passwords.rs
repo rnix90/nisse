@@ -4,7 +4,7 @@
 
 use std::io::{self, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::proto::{ErrorKind, Secret, WireError};
 
@@ -51,6 +51,37 @@ impl Store {
         Ok(self.folder(uid).join(name))
     }
 
+    /// Makes sure the folder of `uid` is the one of the account called `account`. Numbers are used again after an account
+    /// is deleted, so a folder saved under another name, or under none, goes with everything in it.
+    pub fn claim(&self, uid: u32, account: &str) -> Result<(), WireError> {
+        let folder = self.folder(uid);
+        // A name cannot start with a dot, so this is never mistaken for a password.
+        let owner = folder.join(".owner");
+        match std::fs::read_to_string(&owner) {
+            Ok(name) if name == account => return Ok(()),
+            Ok(_) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(failed(error)),
+        }
+        match std::fs::remove_dir_all(&folder) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(failed(error)),
+        }
+        self.make(&folder)?;
+        std::fs::write(owner, account).map_err(failed)
+    }
+
+    /// The folder and the one above it, for root alone.
+    fn make(&self, folder: &Path) -> Result<(), WireError> {
+        let mut folders = std::fs::DirBuilder::new();
+        folders.recursive(true).mode(0o700).create(folder).map_err(failed)?;
+        for dir in [self.root.as_path(), folder] {
+            std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).map_err(failed)?;
+        }
+        Ok(())
+    }
+
     pub fn set(&self, uid: u32, name: &str, value: &Secret) -> Result<(), WireError> {
         let path = self.path(uid, name)?;
         let text = value.reveal();
@@ -61,11 +92,7 @@ impl Store {
             ));
         }
         let folder = self.folder(uid);
-        let mut folders = std::fs::DirBuilder::new();
-        folders.recursive(true).mode(0o700).create(&folder).map_err(failed)?;
-        for dir in [&self.root, &folder] {
-            std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).map_err(failed)?;
-        }
+        self.make(&folder)?;
         // Written beside it and renamed over, so a name never holds half a value. A name cannot start with a dot.
         let new = folder.join(format!(".{name}.new"));
         let _ = std::fs::remove_file(&new);

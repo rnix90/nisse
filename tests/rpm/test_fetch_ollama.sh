@@ -44,11 +44,24 @@ esac
 url=""; out=""
 while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift ;; https:*) url="$1" ;; esac; shift; done
 case "$url" in *rocm*) cp "$S/rocm.tar.zst" "$out" ;; *) cp "$S/main.tar.zst" "$out" ;; esac'
-stub systemctl 'echo "systemctl $*" >> "$S/calls"; exit 0'
+stub systemctl 'echo "systemctl $*" >> "$S/calls"
+case "$1" in
+  is-active) [ -f "$S/inactive" ] && exit 3 ;;
+  show) echo 4242 ;;
+esac
+exit 0'
+# who listens on the model port: its own service, unless a test says another program took it (from the start, or once the
+# model has been fetched)
+stub ss 'echo "ss $*" >> "$S/calls"
+pid=4242
+[ -f "$S/squatter" ] && pid=999
+[ -f "$S/squatter-late" ] && grep -q "^ollama pull" "$S/calls" && pid=999
+echo "LISTEN 0 4096 127.0.0.1:11434 0.0.0.0:* users:((\"ollama\",pid=$pid,fd=3))"'
+stub tar 'echo "tar $*" >> "$S/calls"; exec /usr/bin/tar "$@"'
 stub sleep 'exit 0'
 
 export S="$s" PATH="$s/bin:$PATH" NISSE_ROOT="$s/root" NISSE_OLLAMA_PINS="$s/pins/ollama.pins"
-reset() { rm -rf "$s/root" "$s/pullfails" "$s/curlfails" "$s/serverdown"; mkdir -p "$s/root/sys/class/drm"; : > "$s/calls"; }
+reset() { rm -rf "$s/root" "$s/pullfails" "$s/curlfails" "$s/serverdown" "$s/inactive" "$s/squatter" "$s/squatter-late"; mkdir -p "$s/root/sys/class/drm"; : > "$s/calls"; }
 card() { mkdir -p "$s/root/sys/class/drm/card$1/device"; echo "$2" > "$s/root/sys/class/drm/card$1/device/vendor"; }
 run() { "$@" > "$s/out" 2> "$s/err"; echo $? > "$s/rc"; }
 rc() { cat "$s/rc"; }
@@ -93,9 +106,30 @@ run "$script" install
 [ "$(rc)" = 1 ] && grep -qi 'model' "$s/err" && [ ! -e "$eye" ] && ok "install: without its model the eye is not switched to it" || bad "pull failure: rc $(rc) $(cat "$s/err")"
 grep -q 'file does not exist' "$s/err" && ! grep -q 'progress junk' "$s/err" && ok "install: Ollama's own reason is passed on, without its progress output" || bad "pull reason: $(cat "$s/err")"
 
-reset; mkdir -p "$s/root/opt/ollama.Ab12Cd/tree" "$s/root/opt/other"
+reset; mkdir -p "$s/root/opt/nisse-ollama.Ab12Cd/tree" "$s/root/opt/other" "$s/root/opt/ollama.backup"
 run "$script" install
-[ "$(rc)" = 0 ] && [ ! -e "$s/root/opt/ollama.Ab12Cd" ] && [ -d "$s/root/opt/other" ] && ok "install: what a killed earlier try left behind is cleared" || bad "leftovers: $(ls "$s/root/opt")"
+[ "$(rc)" = 0 ] && [ ! -e "$s/root/opt/nisse-ollama.Ab12Cd" ] && [ -d "$s/root/opt/other" ] && ok "install: what a killed earlier try left behind is cleared" || bad "leftovers: $(ls "$s/root/opt")"
+[ -d "$s/root/opt/ollama.backup" ] && ok "install: someone's own folder is not taken for a leftover" || bad "backup removed: $(ls "$s/root/opt")"
+grep -q '^tar .*--no-same-owner' "$s/calls" && grep -q '^tar .*--no-same-permissions' "$s/calls" && ok "install: the archive does not decide who owns the files or what they may do" || bad "tar: $(grep '^tar' "$s/calls")"
+
+# an Ollama somebody put there themselves
+reset; mkdir -p "$s/root/opt/ollama/bin"; echo mine > "$s/root/opt/ollama/bin/ollama"
+run "$script" install
+[ "$(rc)" = 1 ] && grep -q '/opt/ollama' "$s/err" && [ "$(cat "$s/root/opt/ollama/bin/ollama")" = mine ] && [ ! -e "$eye" ] && ! grep -q 'github.com\|systemctl' "$s/calls" && ok "install: somebody's own Ollama is left alone and said" || bad "foreign program: rc $(rc) $(cat "$s/err")"
+reset; mkdir -p "$s/root/opt/ollama-models"; echo mine > "$s/root/opt/ollama-models/model"
+run "$script" install
+[ "$(rc)" = 1 ] && grep -q '/opt/ollama-models' "$s/err" && [ -f "$s/root/opt/ollama-models/model" ] && ! grep -q 'github.com' "$s/calls" && ok "install: and so are somebody's own models" || bad "foreign models: rc $(rc) $(cat "$s/err")"
+
+# only nisse's own service may answer for the model
+reset; touch "$s/squatter"
+run "$script" install
+[ "$(rc)" = 1 ] && grep -q 'port 11434' "$s/err" && [ ! -e "$eye" ] && ! grep -q '^ollama pull' "$s/calls" && ok "install: another program on the port is not asked for a model or made the eye" || bad "squatter: rc $(rc) $(cat "$s/err")"
+reset; touch "$s/squatter-late"
+run "$script" install
+[ "$(rc)" = 1 ] && grep -q 'port 11434' "$s/err" && [ ! -e "$eye" ] && ok "install: nor one that takes the port while the model is fetched" || bad "late squatter: rc $(rc) $(cat "$s/err")"
+reset; touch "$s/inactive"
+run "$script" install
+[ "$(rc)" = 1 ] && [ ! -e "$eye" ] && ! grep -q '^ollama pull' "$s/calls" && ok "install: an answer with the service not running is not trusted" || bad "inactive: rc $(rc) $(cat "$s/err")"
 
 reset; touch "$s/serverdown"
 run "$script" install
@@ -136,12 +170,15 @@ grep -q 'notify-send .*could not be installed: the installer stopped\. nisse wil
 fresh; run "$setup" local; : > "$s/calls"; touch "$s/offline"; run "$setup" install
 [ "$(rc)" = 0 ] && [ -f "$pending" ] && ! grep -q '^fetch\|^notify-send' "$s/calls" && grep -qi 'no network' "$s/out" "$s/err" && ok "install: without a network it waits quietly" || bad "offline: $(cat "$s/calls")"
 
-fresh; run "$setup" local; run "$script" install; mkdir -p "$s/root/opt/ollama.Zz99Yy"; : > "$s/calls"
+fresh; run "$setup" local; run "$script" install; mkdir -p "$s/root/opt/nisse-ollama.Zz99Yy"; : > "$s/calls"
 run "$setup" claude
 [ "$(rc)" = 0 ] && [ ! -e "$eye" ] && [ ! -e "$pending" ] && [ -z "$(ls "$s/root/opt")" ] && ok "choice: Claude removes the local model, its setting and anything half-done" || bad "claude: rc $(rc) $(ls "$s/root/opt") $(cat "$s/err")"
 stop="$(grep -n 'systemctl stop nisse-eye-install.service' "$s/calls" | cut -d: -f1)"
 grep -q 'systemctl disable --now nisse-ollama.service' "$s/calls" && [ -n "$stop" ] && ok "choice: a running install is stopped, and the model service switched off" || bad "services: $(cat "$s/calls")"
 status_is claude && ok "choice: status says claude" || bad "status: $(cat "$s/out")"
+fresh; mkdir -p "$s/root/opt/ollama/bin" "$s/root/opt/ollama-models"; echo mine > "$s/root/opt/ollama/bin/ollama"; echo mine > "$s/root/opt/ollama-models/model"
+run "$setup" claude
+[ "$(rc)" = 0 ] && [ -f "$s/root/opt/ollama/bin/ollama" ] && [ -f "$s/root/opt/ollama-models/model" ] && ok "choice: Claude does not delete an Ollama nisse did not install" || bad "claude over foreign: rc $(rc) $(ls "$s/root/opt")"
 run "$setup" nonsense; [ "$(rc)" = 2 ] && ok "choice: anything else is refused" || bad "nonsense: rc $(rc)"
 
 # what ships with it

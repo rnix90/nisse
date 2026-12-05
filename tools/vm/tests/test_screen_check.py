@@ -18,6 +18,10 @@ GOOD = {
     "locked_after": "no",
     "sent": sc.TYPED,
     "typed": sc.TYPED,
+    "layouts": 'a(sss) 1 "us" "" "English (Dvorak)"',
+    "socket_cloexec": True,
+    "midway": "approval_waiting",
+    "full": {"held": True, "stopped": True},
     "ctrl_held_at_kill": True,
     "after_kill": "a",
     "denials": "<no matches>",
@@ -203,3 +207,15 @@ def test_the_saved_password_is_judged():
     only(problems(**changed("saved", "leak", "yes")), "in the service's log")
     only(problems(**changed("saved", "audit", "no")), "does not name")
     only(problems(**changed("saved", "panel", "no")), "settings did not ask")
+
+
+def test_what_the_final_review_found_is_judged_on_the_machine():
+    only(problems(layouts='a(sss) 1 "us" "" "English (US)"'), "variant layout")
+    only(problems(layouts=None), "variant layout")
+    only(problems(socket_cloexec=False), "socket")
+    only(problems(midway="ok"), "while the AI was typing")
+    only(problems(midway=None), "while the AI was typing")
+    only(problems(full={"held": True, "stopped": False}), "kill switch")
+    only(problems(full={"held": False, "stopped": True}), "kill switch")
+    only(problems(full=None), "kill switch")
+

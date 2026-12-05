@@ -47,6 +47,14 @@ SETUP_STEPS = [
 # Capitals in a row and shifted signs: what the login screen got wrong without waits around Shift.
 TYPED = 'Hello World! ABcdEF (aAbB) 123 ~|\\ "q" `x` $y {Z} <K>'
 
+# The person's desktop uses a layout that moves nearly every key, so exact typing shows the desktop's own keymap is used.
+# The login screen keeps the system's layout.
+VARIANT = r"""H=/home/$NAME
+U mkdir -p $H/.config
+U kwriteconfig6 --file kxkbrc --group Layout --key LayoutList us
+U kwriteconfig6 --file kxkbrc --group Layout --key VariantList dvorak
+U kwriteconfig6 --file kxkbrc --group Layout --key Use true"""
+
 # Run as root in the guest. U runs a command inside the person's desktop session.
 GUEST = r"""export SYSTEMD_PAGER=cat PAGER=cat
 SESSION() { loginctl show-seat seat0 -p ActiveSession --value; }
@@ -203,6 +211,19 @@ found["after"] = screen("act", "move", "600", "400")
 print("PERSON " + json.dumps(found))
 """
 
+# Run as the person: takes every connection the account may hold and sits on them.
+HOLD = r"""import socket, time
+held = []
+for _ in range(8):
+    s = socket.socket(socket.AF_UNIX)
+    s.connect("/run/nisse-screen/sock")
+    s.sendall(b'{"id":1,"op":"ping"}' + bytes([10]))
+    if s.recv(200):
+        held.append(s)
+print("HELD" if len(held) == 8 else "NOT-HELD", flush=True)
+time.sleep(25)
+"""
+
 # Asks the screen service for a picture through whatever socket it is given: here one forwarded over SSH.
 ASK = r"""import socket, sys
 s = socket.socket(socket.AF_UNIX)
@@ -311,6 +332,14 @@ def line_after(output, tag):
 def judge(facts):
     """The problems of a run (empty when it passed). Anything a run did not get to is a problem, never a pass."""
     problems = []
+    if "Dvorak" not in (facts.get("layouts") or ""):
+        problems.append(f"the desktop did not take the variant layout, so typing under it is unchecked: {facts.get('layouts')}")
+    if facts.get("socket_cloexec") is not True:
+        problems.append("the programs the service starts are handed its socket, or that was not looked at")
+    if facts.get("midway") != "approval_waiting":
+        problems.append(f"an approval asked while the AI was typing did not stop it: {facts.get('midway')}")
+    if facts.get("full") != {"held": True, "stopped": True}:
+        problems.append(f"the kill switch did not get in with every connection of the account taken: {facts.get('full')}")
     if facts.get("broke"):
         problems.append("stage " + facts["broke"])
     steps = facts.get("steps", [])
@@ -499,6 +528,7 @@ def walk(guest, facts, say):
 
 
 def log_in(guest, facts):
+    guest.run(VARIANT)
     guest.screen("observe")
     guest.screen("act click 640 400")        # the clock gives way to the password box
     time.sleep(3)
@@ -508,6 +538,7 @@ def log_in(guest, facts):
     time.sleep(40)
     facts["login"] = guest.active()
     guest.vm.shot("21-desktop.png")
+    facts["layouts"] = guest.marked("U busctl --user call org.kde.keyboard /Layouts org.kde.KeyboardLayouts getLayoutsList")
 
 
 def lock_and_unlock(guest, facts):
@@ -541,6 +572,9 @@ def type_and_kill(guest, facts):
 
 def use_tools(guest, facts):
     """The AI's tools in the person's session, and the kill switch over them."""
+    # the service is running by now: the socket systemd handed it must close in whatever it starts (0o2000000)
+    flags = guest.marked("grep ^flags: /proc/$(systemctl show -p MainPID --value nisse-screen)/fdinfo/3 | awk '{print $2}'")
+    facts["socket_cloexec"] = bool(int(flags.strip() or "0", 8) & 0o2000000)
     guest.vm.put("/tmp/mcp.py", MCP_CLIENT.encode())
 
     def client():
@@ -587,6 +621,33 @@ def first_come(guest, facts):
     guest.run(f"U systemctl --user start nisse-daemon; sleep 2; {SWITCH} Deny sss {left} desktop check")
     time.sleep(3)
     facts["approval"] = approval
+
+    # one asked while the AI is typing: capitals in turns are slow to type, so it arrives in the middle
+    guest.vm.put("/tmp/long", ("aA" * 250).encode())
+    said = guest.run(f"""box
+nisse-screen act type --text-stdin </tmp/long >/tmp/midway & TYPING=$!
+sleep 3
+{SWITCH} RequestApproval sssss "" check Bash "screen check" "" >/tmp/asked
+# the input box is a job of this script too, and does not end by itself
+wait $TYPING
+cat /tmp/midway
+pkill kdialog
+{SWITCH} Deny sss "$(cut -d'"' -f2 /tmp/asked)" desktop check""")
+    facts["midway"] = act_result(reply(said))
+    time.sleep(2)
+
+    # the daemon's word of the kill switch, with the account's own connections all taken
+    guest.vm.put("/tmp/hold.py", HOLD.encode())
+    said = guest.run(f"""U python3 /tmp/hold.py >/tmp/held & sleep 4
+cat /tmp/held
+{SWITCH} EngageKillSwitch ss desktop check
+sleep 1
+[ -e /var/lib/nisse-screen/stop/$(id -u $NAME) ] && echo STOPPED
+wait
+{SWITCH} ReleaseKillSwitch s desktop
+sleep 3""")
+    lines = said.split()
+    facts["full"] = {"held": "HELD" in lines, "stopped": "STOPPED" in lines}
 
     guest.run("U busctl --user call org.nisse.Panel /org/nisse/Panel org.nisse.Panel Show")
     time.sleep(8)                    # the sidebar is open, and the last act's mark has run out
@@ -661,8 +722,8 @@ def main(argv=None):
         print("FAIL: " + problem)
     if problems:
         return 1
-    print("PASS: nisse-screen walked the setup, logged in, unlocked with a saved password, typed exactly and left no key held; the AI's tools "
-          "saw the screen and the kill switch stopped them; the person and a waiting approval came first, and the tray said "
+    print("PASS: nisse-screen walked the setup, logged in, unlocked with a saved password, typed exactly under a variant layout and left no key held; the AI's tools "
+          "saw the screen and the kill switch stopped them; the person and a waiting approval came first (even mid-typing and with every connection taken), the tray said "
           "when the screen was in use; remote use only with Remote Screen Control on")
     return 0
 

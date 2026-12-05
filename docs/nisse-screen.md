@@ -57,7 +57,9 @@ shown again. Names are 1 to 40 of a to z, digits and hyphens.
 is plain text, and its show-password button reveals the box after a failed login. So there is no screen limit, and
 saving says: "The AI could read it and approve administrator actions."
 
-The store is `/var/lib/nisse-screen/passwords/<uid>/`, readable by root alone, one folder for each account. The panel
+The store is `/var/lib/nisse-screen/passwords/<uid>/`, readable by root alone, one folder for each account. The folder
+belongs to the account's name too: a new account that gets a deleted one's number finds nothing, and renaming an account
+forgets its saved passwords. A new account with the old name and number does find them. The panel
 and the command line talk to the service's socket directly, so a value never crosses the session bus.
 
 ![Saved Passwords in the settings](screenshots/n-621-passwords.png)
@@ -69,6 +71,9 @@ the eye, `observe` hands the session the picture. With a local model, `observe` 
 Next button"` returns a position and a crop to check it, and `look` still returns the picture, unless "Never Send
 Pictures to Claude" is on.
 
+"Never Send Pictures to Claude" governs the AI's tools only. The `nisse-screen` command still gives pictures to whoever
+may use screen control, and an AI that can run commands can use it and open the picture.
+
 First-boot setup asks: **Claude** (preselected) or **Local Model**. Local Model first shows its terms with Accept, because
 Ollama's build carries NVIDIA's CUDA libraries (proprietary; Bert, 2026-12-05). After Accept, setup carries on and
 `nisse-eye-install.service` does the install in the background:
@@ -77,7 +82,10 @@ Ollama's build carries NVIDIA's CUDA libraries (proprietary; Bert, 2026-12-05). 
    `extras.d/ollama.pins` (the AMD add-on only with an AMD card).
 2. It starts `nisse-ollama.service` (its own account, this computer only) and fetches `qwen3-vl:8b-instruct` into
    `/opt/ollama-models`.
-3. Only then does `/etc/nisse/eye.toml` name it as the system's eye, and the person gets a notice.
+3. Only then, and only if that service is what answers on its port, does `/etc/nisse/eye.toml` name it as the system's
+   eye, and the person gets a notice.
+
+An Ollama that nisse did not put in those two folders is never replaced or removed: the install says it is there.
 
 While it has not succeeded it runs again at each start. Until then the eye is Claude. Choosing Claude stops it and
 removes all of it. About 8 GB of downloads. Setup is the only screen that offers this; later it is
@@ -109,13 +117,17 @@ A caller counts as remote when it is inside a remote login, or, outside any logi
 person has a remote login open.
 
 While a stop is engaged nothing is seen or pressed, and an action already running presses nothing more. While one of
-nisse's approvals is waiting, the AI can look but not act.
+nisse's approvals is waiting, the AI can look but not act, and an action already running presses nothing more.
+
+One account can hold 8 connections. Past that, only a kill switch or a waiting approval is still taken.
 
 ## The kill switch
 
 nisse's daemon tells the service when the switch is turned on or off, and how it stands when the daemon starts. While it
 is on, the service refuses to look and to act. The service keeps its own record, so it stays stopped across a restart of
-the computer. If the daemon cannot tell the service, the audit log says so (`screen-stop`).
+the computer. If the daemon cannot tell the service, the audit log says so (`screen-stop`) and the daemon keeps saying it
+until it is taken. A stop set with `nisse-screen stop on` lasts until the nisse daemon next starts or the switch is
+released.
 
 ## The person comes first
 
@@ -159,7 +171,9 @@ because approvals are saved and logged.
   imitate nisse's daemon, and a remote login that holds your account can reach the screen by way of your own services
   or by asking your AI.
 - A password stopped partway (the person, the kill switch) leaves what was typed so far in the box, without Return.
-- Typing needs the keyboard layout to be known and Caps Lock to be off, and refuses text the layout cannot produce.
+- Typing needs the keyboard layout to be known and Caps Lock to be off, and refuses text the layout cannot produce. The
+  keys come from the keymap the desktop on the screen is using (`xkbcli`, run as its owner), variants and options
+  included. Only Shift and AltGr are used, so characters that need a dead key or another level are refused.
 - The fallback that reads the graphics card works only for untiled pictures.
 - With keyboard navigation turned on for the on-screen keyboard, text with capitals or shifted signs can arrive wrong,
   because the keyboard then takes the physical keys and passes them on. It is off unless someone turns it on.
@@ -167,7 +181,7 @@ because approvals are saved and logged.
   password in 1 of 5 tries (30 ms waits). nisse ships a rebuild (`packaging/rpm/plasma-keyboard`): 12 of 12 logins with
   no waits, and its on-screen keyboard still appears on touch and types into the password box (virtual touchscreen).
 - The local model answers any program on this computer, and its model files are not pinned: Ollama checks them
-  against its registry.
+  against its registry. Who answers on the port is checked at install, not at each look.
 - A newer pinned version does not reinstall by itself: choose Claude, then Local Model again.
 - The local eye was installed for real only on a virtual machine with SELinux permissive (no denials recorded).
 - Tested on a virtual machine with one screen. Real graphics cards and several screens are not proven yet.

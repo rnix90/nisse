@@ -5,7 +5,7 @@
 
 Name:           nisse-extras
 Version:        0.1
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        The menu of proprietary and third-party options in the first-boot wizard
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -25,6 +25,8 @@ Requires:       python3
 Requires:       distribution-gpg-keys
 # the local eye: Ollama's archive is zstd
 Requires:       zstd
+# ss, to see that the local model's own service is what answers on its port
+Requires:       iproute
 # the manifest key `terms` of an option arrives in nisse-choices 0.1-6; an older engine rejects the whole manifest
 Requires:       nisse-choices >= 0.1-6
 # a setup program older than 0.1-9 would apply an option with terms without asking
@@ -131,6 +133,9 @@ install -Dpm 0644 %{SOURCE16} %{buildroot}%{_unitdir}/nisse-eye-install.service
 %{_unitdir}/nisse-eye-install.service
 
 %changelog
+* Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-6
+- The local eye is only switched on when its own service answers; somebody's own Ollama is left alone (N-621)
+
 * Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-5
 - The Eye choice at first boot: Claude, or a local model from Ollama's own build, accepted in setup and installed in the background (N-621)
 

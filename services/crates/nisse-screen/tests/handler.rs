@@ -9,6 +9,7 @@ use nisse_screen::eyes::{Account, Cmd, Output, System};
 use nisse_screen::frame::{png_decode, Frame};
 use nisse_screen::handler::*;
 use nisse_screen::hands::{Device, Event};
+use nisse_screen::keymap::KeyTable;
 use nisse_screen::person::Person;
 use nisse_screen::policy::Caller;
 use nisse_screen::proto::*;
@@ -57,6 +58,12 @@ struct World {
     person_after_two: Rc<RefCell<bool>>,
     /// How many events had gone out at each picture.
     captured_at: Rc<RefCell<Vec<usize>>>,
+    /// The session on the screen.
+    session: Rc<RefCell<&'static str>>,
+    /// Another session takes the screen as the next picture is taken.
+    switch_at_picture: Rc<RefCell<bool>>,
+    /// The name of the account with the caller's number.
+    account: Rc<RefCell<&'static str>>,
 }
 
 struct FakePerson(World);
@@ -73,12 +80,12 @@ impl System for FakeSystem {
     fn run(&self, cmd: &Cmd) -> io::Result<Output> {
         let line = cmd.argv.join(" ");
         let (code, stdout) = if line.contains("show-seat") {
-            (0, "1\n".to_string())
+            (0, format!("{}\n", self.0.session.borrow()))
         } else if line.contains("show-session") {
             (0, format!("User={}\nName=someone\nClass=user\n", me()))
-        } else if line.contains("getLayoutsList") {
+        } else if line.contains("key-table") {
             match *self.0.layout.borrow() {
-                Some(name) => (0, format!(r#"{{"type":"a(sss)","data":[[["{name}","","x"]]]}}"#)),
+                Some(name) => (0, KeyTable::from_names(name, "").unwrap().to_json()),
                 None => (1, String::new()),
             }
         } else if line.contains("getLayout") {
@@ -94,13 +101,16 @@ impl System for FakeSystem {
         Some(Account {
             uid,
             gid: uid,
-            name: "someone".into(),
+            name: self.0.account.borrow().to_string(),
             home: "/home/someone".into(),
         })
     }
 
     fn raw_capture(&self) -> Result<Frame, String> {
         self.0.captured_at.borrow_mut().push(self.0.events.borrow().len());
+        if *self.0.switch_at_picture.borrow() {
+            *self.0.session.borrow_mut() = "2";
+        }
         if let Some(mark) = self.0.mark.borrow().as_ref() {
             let file = std::fs::OpenOptions::new().write(true).open(mark).ok();
             let age = file
@@ -168,6 +178,9 @@ fn setup(name: &str) -> (Service, World, Dirs) {
         mark: Rc::default(),
         mark_ages: Rc::default(),
         captured_at: Rc::default(),
+        session: Rc::new(RefCell::new("1")),
+        switch_at_picture: Rc::default(),
+        account: Rc::new(RefCell::new("someone")),
     };
     let (for_device, for_log) = (world.clone(), world.log.clone());
     let service = Service::new(
@@ -736,4 +749,51 @@ fn the_audit_names_a_password_and_never_its_value() {
         assert!(log.contains(wanted), "{wanted}: {log}");
     }
     assert!(!log.contains("Secretive") && !log.contains("text_len"), "{log}");
+}
+
+#[test]
+fn a_position_from_another_sessions_picture_is_stale() {
+    let (mut service, world, _) = setup("other-session");
+    ok(&mut service, &caller(), observe());
+    *world.session.borrow_mut() = "2";
+    assert_eq!(err(&mut service, &caller(), click(1, 1)).kind, ErrorKind::Stale);
+    assert!(world.events.borrow().is_empty());
+}
+
+#[test]
+fn nothing_is_pressed_when_the_screen_changes_hands_during_an_action() {
+    let (mut service, world, _) = setup("switch-midway");
+    ok(&mut service, &caller(), observe());
+    *world.switch_at_picture.borrow_mut() = true;
+    assert_eq!(err(&mut service, &caller(), typing("abc")).kind, ErrorKind::Stale);
+    assert!(world.events.borrow().is_empty());
+}
+
+#[test]
+fn saved_passwords_do_not_pass_to_a_new_account_with_the_same_number() {
+    let (mut service, world, _) = setup("new-owner");
+    ok(&mut service, &caller(), save("login", "abc"));
+    *world.account.borrow_mut() = "newcomer";
+    let listed = ok(&mut service, &caller(), Op::PasswordList);
+    assert_eq!(listed["names"].as_array().unwrap().len(), 0, "{listed}");
+    ok(&mut service, &caller(), observe());
+    assert_eq!(err(&mut service, &caller(), password("login")).kind, ErrorKind::Invalid);
+}
+
+#[test]
+fn a_key_that_is_not_one_is_not_written_down() {
+    let (mut service, world, _) = setup("bad-chord");
+    ok(&mut service, &caller(), observe());
+    for chord in ["hunter2+x", "ctrl+swordfish+y", "sesame"] {
+        let key = ActArgs {
+            key: Some(chord.into()),
+            ..ActArgs::new(ActKind::Key)
+        };
+        err(&mut service, &caller(), Op::Act(key));
+    }
+    let log = world.log.borrow().join("\n");
+    for secret in ["hunter2", "swordfish", "sesame"] {
+        assert!(!log.contains(secret), "{log}");
+    }
+    assert!(log.contains("key=ctrl+<other>+<char>"), "{log}");
 }

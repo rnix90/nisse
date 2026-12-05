@@ -2,7 +2,7 @@
 use std::io;
 
 use nisse_screen::hands::*;
-use nisse_screen::keymap::Layout;
+use nisse_screen::keymap::KeyTable;
 use nisse_screen::proto::*;
 
 const SCREEN: (u32, u32) = (1280, 800);
@@ -41,11 +41,8 @@ impl Device for Fake {
     }
 }
 
-fn us() -> Layout {
-    Layout {
-        layout: "us".into(),
-        variant: String::new(),
-    }
+fn us() -> KeyTable {
+    KeyTable::from_names("us", "").unwrap()
 }
 
 fn at(kind: ActKind, x: i32, y: i32) -> ActArgs {

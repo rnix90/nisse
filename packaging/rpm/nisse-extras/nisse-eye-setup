@@ -65,8 +65,14 @@ case "${1-}" in
         systemctl stop nisse-eye-install.service >/dev/null 2>&1
         systemctl disable --now nisse-ollama.service >/dev/null 2>&1
         rm -f "$root/etc/nisse/eye.toml"
-        rm -rf "$root/opt/ollama" "$root/opt/ollama-models" "$root"/opt/ollama.??????
-        [ ! -e "$root/opt/ollama" ] || exit 1
+        rm -rf "$root"/opt/nisse-ollama.??????
+        # only what nisse put there (its marks are described in nisse-fetch-ollama)
+        if [ -f "$root/opt/ollama/.nisse-version" ]; then
+            rm -rf "$root/opt/ollama" || exit 1
+        fi
+        if [ -f "$root/opt/ollama-models/.nisse" ]; then
+            rm -rf "$root/opt/ollama-models" || exit 1
+        fi
         mkdir -p "$(dirname "$state")" && echo claude > "$state" || exit 1
         ;;
     install)

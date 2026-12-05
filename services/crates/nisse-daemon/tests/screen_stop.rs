@@ -24,6 +24,11 @@ fn scratch(name: &str) -> PathBuf {
 
 /// Listens like the screen service, records what it is told and answers yes, or refuses.
 fn fake_service(socket: &Path, refuse: bool) -> Arc<Mutex<Vec<Op>>> {
+    refusing(socket, if refuse { usize::MAX } else { 0 })
+}
+
+/// The same, refusing only the first `refusals` requests.
+fn refusing(socket: &Path, mut refusals: usize) -> Arc<Mutex<Vec<Op>>> {
     let heard = Arc::new(Mutex::new(Vec::new()));
     let listener = tokio::net::UnixListener::bind(socket).unwrap();
     let record = Arc::clone(&heard);
@@ -34,7 +39,8 @@ fn fake_service(socket: &Path, refuse: bool) -> Arc<Mutex<Vec<Op>>> {
             BufReader::new(read).read_line(&mut line).await.unwrap();
             let request: Request = decode_line(&line).unwrap();
             record.lock().unwrap().push(request.op);
-            let answer = if refuse {
+            let answer = if refusals > 0 {
+                refusals -= 1;
                 Response::err(request.id, ErrorKind::NotAllowed, "no")
             } else {
                 Response::ok_with(request.id, serde_json::json!({}))
@@ -153,4 +159,20 @@ async fn a_service_that_does_not_take_it_is_written_to_the_audit_log() {
         "the rest of the switch still works"
     );
     assert!(audit(&dir).contains("screen-stop"), "{}", audit(&dir));
+}
+
+#[tokio::test]
+async fn a_stop_the_service_did_not_take_is_said_again() {
+    let dir = scratch("retry");
+    let socket = dir.join("sock");
+    let heard = refusing(&socket, 1);
+    let client = serve(daemon(&dir, &socket)).await;
+    engage(&client).await;
+    for _ in 0..80 {
+        if heard.lock().unwrap().len() >= 2 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    assert_eq!(*heard.lock().unwrap(), [stop(true), stop(true)]);
 }

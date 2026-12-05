@@ -258,7 +258,7 @@ pub struct ObserveResult {
     pub width: u32,
     pub height: u32,
     pub screenshot_path: String,
-    /// The picture is black: the display is blanked, so this is not what the screen would show.
+    /// The picture is almost all black: the display may be off, or the screen really is that dark.
     pub blank: bool,
 }
 

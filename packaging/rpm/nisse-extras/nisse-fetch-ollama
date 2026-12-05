@@ -4,8 +4,9 @@
 # NVIDIA card or run the model. Run as root by nisse-eye-setup, from nisse-eye-install.service:
 #   nisse-fetch-ollama install
 # The program goes to /opt/ollama, pinned by version and sha256 (extras.d/ollama.pins) and checked BEFORE it is unpacked;
-# the model is fetched through its own service into /opt/ollama-models. Only when the model is there does
-# /etc/nisse/eye.toml name it as the system's eye. NISSE_ROOT (a prefix for the folders) and NISSE_OLLAMA_PINS are for tests.
+# the model is fetched through its own service into /opt/ollama-models. Only when the model is there, and its own service
+# is what answers on the model's port, does /etc/nisse/eye.toml name it as the system's eye. An Ollama nisse did not put
+# in those folders is left alone. NISSE_ROOT (a prefix for the folders) and NISSE_OLLAMA_PINS are for tests.
 set -u
 umask 022
 root="${NISSE_ROOT:-}"
@@ -13,7 +14,9 @@ pins="${NISSE_OLLAMA_PINS:-/usr/share/nisse/extras.d/ollama.pins}"
 dest="$root/opt/ollama"
 models="$root/opt/ollama-models"
 eye="$root/etc/nisse/eye.toml"
-host=127.0.0.1:11434
+port=11434
+host=127.0.0.1:$port
+service=nisse-ollama.service
 work=""
 cleanup() { [ -z "$work" ] || rm -rf "$work"; }
 trap cleanup EXIT
@@ -28,7 +31,7 @@ fetch() { # url sha name
 }
 
 unpack() { # name
-    tar --zstd -xf "$work/$1" -C "$work/tree" || die "$1 could not be unpacked. There may be too little free space."
+    tar --zstd --no-same-owner --no-same-permissions -xf "$work/$1" -C "$work/tree" || die "$1 could not be unpacked. There may be too little free space."
     rm -f "$work/$1"
 }
 
@@ -39,6 +42,25 @@ has_amd_card() {
     return 1
 }
 
+# Nothing of someone else's is replaced or deleted. nisse's mark: the version file with the program, .nisse with the models.
+not_over_someone_elses() {
+    if [ -e "$dest" ] && [ ! -f "$dest/.nisse-version" ]; then
+        die "there is already an Ollama in /opt/ollama that nisse did not put there. Move it away, then try again."
+    fi
+    if [ -n "$(ls -A "$models" 2>/dev/null)" ] && [ ! -f "$models/.nisse" ]; then
+        die "there are already models in /opt/ollama-models that nisse did not put there. Move them away, then try again."
+    fi
+}
+
+# Whether what answers on the port is nisse's own service: any program on this computer can take a free port.
+ours() {
+    systemctl is-active --quiet "$service" || return 1
+    pid="$(systemctl show -p MainPID --value "$service")"
+    [ -n "$pid" ] && [ "$pid" != 0 ] && ss -Hltnp "src $host" 2>/dev/null | grep -q "pid=$pid,"
+}
+
+taken="another program is answering on port $port, so the local model was not set up. Stop it, then try again."
+
 program() {
     version="$(pin OLLAMA_VERSION)"
     if [ -x "$dest/bin/ollama" ] && [ "$(cat "$dest/.nisse-version" 2>/dev/null)" = "$version" ]; then
@@ -46,8 +68,8 @@ program() {
     fi
     mkdir -p "$root/opt"
     # what an earlier try left behind if it was killed
-    rm -rf "$root"/opt/ollama.??????
-    work="$(mktemp -d "$root/opt/ollama.XXXXXX")" || die "no room to work in /opt."
+    rm -rf "$root"/opt/nisse-ollama.??????
+    work="$(mktemp -d "$root/opt/nisse-ollama.XXXXXX")" || die "no room to work in /opt."
     mkdir "$work/tree"
     fetch "$(pin OLLAMA_URL)" "$(pin OLLAMA_SHA256)" ollama.tar.zst
     unpack ollama.tar.zst
@@ -64,13 +86,17 @@ program() {
 model() {
     name="$(pin OLLAMA_MODEL)"
     mkdir -p "$models"
+    : > "$models/.nisse"
     # the service's own account writes the models
     [ -n "$root" ] || chown -R nisse-ollama:nisse-ollama "$models" || die "the model folder could not be handed to its service."
-    systemctl enable --now nisse-ollama.service >&2 || die "the local model service could not be started."
+    systemctl enable --now "$service" >&2 || die "the local model service could not be started."
     tries=0
-    until curl -fs --max-time 5 -o /dev/null "http://$host/api/version"; do
+    until curl -fs --max-time 5 -o /dev/null "http://$host/api/version" && ours; do
         tries=$((tries + 1))
-        [ "$tries" -lt 60 ] || die "the local model service did not answer."
+        if [ "$tries" -ge 60 ]; then
+            curl -fs --max-time 5 -o /dev/null "http://$host/api/version" && die "$taken"
+            die "the local model service did not answer."
+        fi
         sleep 2
     done
     # Ollama's command wants a HOME, which a system service does not have
@@ -80,6 +106,8 @@ model() {
         grep -a '^Error' "$work/pull" | tail -1 >&2
         die "could not download the model $name. Check the network connection and try again."
     fi
+    # a model takes long to fetch: look again before the eye is pointed there
+    ours || die "$taken"
     mkdir -p "$(dirname "$eye")"
     printf 'kind = "ollama"\nbase_url = "http://%s"\nmodel = "%s"\n' "$host" "$name" > "$eye.new" && mv "$eye.new" "$eye" ||
         die "the eye setting could not be written."
@@ -87,6 +115,7 @@ model() {
 
 case "${1-}" in
     install)
+        not_over_someone_elses
         program
         model
         ;;

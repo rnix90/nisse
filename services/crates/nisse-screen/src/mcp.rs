@@ -331,7 +331,7 @@ impl<S: Screen> Mcp<S> {
             notes.push_str(" The screen is still changing.");
         }
         if seen.blank {
-            notes.push_str(" The display is blank, so this is not what the screen would show.");
+            notes.push_str(" The picture is almost all black: the display may be off.");
         }
         Ok((small, png, notes))
     }

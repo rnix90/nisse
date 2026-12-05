@@ -5,7 +5,7 @@
 
 Name:           nisse-screen
 Version:        0.1
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        nisse screen control: an AI can see the screen and use the pointer and keyboard
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -16,6 +16,8 @@ Requires:       libdrm
 Requires:       spectacle
 Requires:       systemd
 Requires:       xkeyboard-config
+# xkbcli, which prints the keymap the desktop types with
+Requires:       libxkbcommon-utils
 # the AI tool asks a local eye model through it
 Requires:       curl
 %{?systemd_requires}
@@ -77,6 +79,11 @@ install -dm 0755 %{buildroot}%{_sysconfdir}/nisse-screen
 %dir %{_sysconfdir}/nisse-screen
 
 %changelog
+* Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-7
+- Programs the service starts no longer hold its socket; a kill switch and a waiting approval get in and take effect
+  while the AI is busy (N-621)
+- Typing follows the keymap the desktop is using, variants included; saved passwords belong to the account's name
+
 * Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-6
 - The AI tool can use a local model as its eye, which it asks through curl (N-621)
 

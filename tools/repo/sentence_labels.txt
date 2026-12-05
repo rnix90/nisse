@@ -20,7 +20,7 @@ panel/qml/ConfigView.qml | Model, for example gpt-oss:20b | the placeholder that
 panel/qml/ConfigView.qml | Step up to a fallback when a backend is away | the label of a check box
 panel/qml/ConfigView.qml | Which Backend Does Which Work | a settings heading
 panel/qml/ConfigView.qml | Main (everything without its own choice) | the label of a choice in a list
-panel/qml/DevicesView.qml | Device name, for example Bert's phone | the placeholder that names a text field with an example
+panel/qml/DevicesView.qml | Device name, for example my phone | the placeholder that names a text field with an example
 panel/qml/Main.qml | nisse panel window active= | a debug line for the developer log, never shown on screen
 panel/qml/Main.qml | nisse sidebar: Escape handled, docked= | a debug line for the developer log, never shown on screen
 panel/qml/StatusBar.qml | Usage of the Max Account | the heading of a tooltip, followed by figures

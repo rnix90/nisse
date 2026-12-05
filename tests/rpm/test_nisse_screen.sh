@@ -53,7 +53,7 @@ grep -E '^Listen' <<< "$socket" | grep -vqx 'ListenStream=/run/nisse-screen/sock
 echo "ok   one local socket and nothing else"
 
 service="$(member usr/lib/systemd/system/nisse-screen.service)"
-for want in 'ExecStart=/usr/bin/nisse-screen serve' 'StateDirectory=nisse-screen' 'LimitCORE=0'; do
+for want in 'ExecStart=/usr/bin/nisse-screen serve' 'StateDirectory=nisse-screen' 'LimitCORE=0' 'ProtectKernelModules=yes' 'ProtectControlGroups=yes' 'RestrictAddressFamilies=AF_UNIX AF_NETLINK'; do
     grep -qx "$want" <<< "$service" || fail "nisse-screen.service lacks: $want"
 done
 # A runtime directory would be removed with the service, and the socket in it too.
@@ -73,7 +73,7 @@ if command -v systemd-analyze >/dev/null 2>&1; then
 fi
 
 req="$(rpm -qp --requires "$rpmf")"
-for dep in spectacle libdrm xkeyboard-config curl; do
+for dep in spectacle libdrm xkeyboard-config curl libxkbcommon-utils; do
     grep -qxE "$dep( .*)?" <<< "$req" || fail "nisse-screen must require $dep"
 done
 out="$(rpmlint -r tests/rpm/nisse-screen.rpmlintrc "$rpmf" 2>&1 || true)"

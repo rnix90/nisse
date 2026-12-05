@@ -170,7 +170,7 @@ ColumnLayout {
             id: nameField
             objectName: "deviceName"
             Layout.fillWidth: true
-            placeholderText: "Device name, for example Bert's phone"
+            placeholderText: "Device name, for example my phone"
         }
         CheckBox {
             id: approverOnly

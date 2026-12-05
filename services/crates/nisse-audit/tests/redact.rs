@@ -597,6 +597,12 @@ fn a_single_typed_character_is_not_recorded_but_a_named_key_is() {
         ("shift+a", "shift+<char>"),
         ("Return", "Return"),
         ("ctrl+l", "ctrl+<char>"),
+        ("ctrl+shift+Tab", "ctrl+shift+Tab"),
+        ("F5", "F5"),
+        // what is not a key may be something typed in the wrong place
+        ("sesame", "<char>"),
+        ("hunter2+x", "<other>+<char>"),
+        ("ctrl+swordfish+y", "ctrl+<other>+<char>"),
     ] {
         let rec = sanitize(&record(screen_call(json!({ "kind": "key", "key": key }), json!({}))));
         assert_eq!(rec.detail["tool_input"]["key"], shown, "{key}");

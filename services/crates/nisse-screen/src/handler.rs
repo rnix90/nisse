@@ -10,10 +10,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use base64::Engine;
 
-use crate::eyes::{active_screen, caps_lock_on, capture, live_layout, System};
+use crate::eyes::{active_screen, caps_lock_on, capture, live_keys, System};
 use crate::frame::{changed_fraction, is_blank, png_encode, settle_loop, Frame, SettleCfg, SettleOutcome};
 use crate::hands::{perform, type_password, Device, Event};
-use crate::keymap::plan_named;
+use crate::keymap::shown_chord;
 use crate::passwords::{valid_name, Store};
 use crate::person::Person;
 use crate::policy::{decide, Caller, Screen, ScreenKind, State};
@@ -110,6 +110,29 @@ pub fn apply_stop(dirs: &Dirs, caller: &Caller, engaged: bool) -> Result<(), Wir
         .map_err(|e| WireError::new(ErrorKind::Failed, format!("the stop could not be recorded: {e}")))
 }
 
+/// Records that one of this account's approvals is waiting, or that none is. Also separate from the service: an approval
+/// that arrives while the AI is typing has to stop it.
+pub fn apply_approvals(dirs: &Dirs, caller: &Caller, waiting: bool) -> Result<(), WireError> {
+    let nobody = Screen {
+        uid: caller.uid,
+        kind: ScreenKind::Person,
+        session: String::new(),
+        user: String::new(),
+    };
+    let state = State {
+        stopped: false,
+        approval_waiting: false,
+        remote_allowed: false,
+    };
+    decide(&Op::Approvals { waiting }, caller, &nobody, &state)?;
+    set_flag(&dirs.approvals, caller.uid, waiting)
+        .map_err(|e| WireError::new(ErrorKind::Failed, format!("the approval could not be recorded: {e}")))
+}
+
+fn approval_waiting() -> WireError {
+    WireError::new(ErrorKind::ApprovalWaiting, "An approval is waiting for your answer.")
+}
+
 /// How long after the person's last input the AI keeps its hands off.
 const PERSON_PAUSE: Duration = Duration::from_secs(3);
 /// How often a running action says it is still using the screen.
@@ -152,11 +175,12 @@ fn marked_within(folder: &Path, uid: u32, age: Duration) -> bool {
         .is_ok_and(|at| at.elapsed().is_ok_and(|ago| ago < age))
 }
 
-/// Lets only releases through once a stop is engaged or the person has touched the computer, and marks the screen as in
-/// use while it lets presses through.
+/// Lets only releases through once a stop is engaged, an approval waits or the person has touched the computer, and marks
+/// the screen as in use while it lets presses through.
 struct Guarded<'a> {
     inner: &'a mut dyn Device,
     stop: &'a Path,
+    approvals: &'a Path,
     person: &'a mut dyn Person,
     active: &'a Path,
     uid: u32,
@@ -169,6 +193,9 @@ impl Device for Guarded<'_> {
         if !release {
             if any_file(self.stop) {
                 return Err(io::Error::other("stopped"));
+            }
+            if any_file(self.approvals) {
+                return Err(io::Error::other("an approval is waiting"));
             }
             if person_here(self.person) {
                 return Err(io::Error::other("the person is active"));
@@ -209,15 +236,7 @@ fn describe(args: &ActArgs) -> String {
     }
     if let Some(chord) = &args.key {
         // A single character key is typing one letter at a time, so it is not written down either.
-        let shown = if plan_named(chord).is_some() {
-            chord.clone()
-        } else {
-            match chord.rsplit_once('+') {
-                Some((mods, _)) if !mods.is_empty() => format!("{mods}+<char>"),
-                _ => "<char>".into(),
-            }
-        };
-        line.push_str(&format!(" key={shown}"));
+        line.push_str(&format!(" key={}", shown_chord(chord)));
     }
     line
 }
@@ -314,8 +333,8 @@ pub struct Service {
     person: Box<dyn Person>,
     dirs: Dirs,
     log: Box<dyn FnMut(String)>,
-    /// The size of the last picture each caller saw: what their positions refer to.
-    seen: HashMap<u32, (u32, u32)>,
+    /// The session and size of the last picture each caller saw: what their positions refer to.
+    seen: HashMap<u32, (String, u32, u32)>,
     next_picture: u64,
 }
 
@@ -411,26 +430,33 @@ impl Service {
         match op {
             Op::Ping | Op::Stop { .. } => Ok(serde_json::json!({})),
             Op::Approvals { waiting } => {
-                set_flag(&self.dirs.approvals, caller.uid, waiting).map_err(|e| failed(e.to_string()))?;
+                apply_approvals(&self.dirs, caller, waiting)?;
                 Ok(serde_json::json!({}))
             }
             Op::Observe { region } => self.observe(caller, &screen, region),
             Op::Read { path } => self.read(caller, &path),
             Op::Act(args) => self.act(caller, &screen, args),
             Op::PasswordSet { name, value } => {
-                self.passwords().set(caller.uid, &name, &value)?;
+                self.passwords(caller.uid)?.set(caller.uid, &name, &value)?;
                 Ok(serde_json::json!({}))
             }
-            Op::PasswordList => Ok(serde_json::json!({ "names": self.passwords().list(caller.uid)? })),
+            Op::PasswordList => Ok(serde_json::json!({ "names": self.passwords(caller.uid)?.list(caller.uid)? })),
             Op::PasswordRemove { name } => {
-                self.passwords().remove(caller.uid, &name)?;
+                self.passwords(caller.uid)?.remove(caller.uid, &name)?;
                 Ok(serde_json::json!({}))
             }
         }
     }
 
-    fn passwords(&self) -> Store {
-        Store::new(self.dirs.passwords.clone())
+    /// The saved passwords, with this caller's folder made the one of the account that has their number now.
+    fn passwords(&self, uid: u32) -> Result<Store, WireError> {
+        let account = self
+            .system
+            .account(uid)
+            .ok_or_else(|| failed("There is no account for you."))?;
+        let store = Store::new(self.dirs.passwords.clone());
+        store.claim(uid, &account.name)?;
+        Ok(store)
     }
 
     fn picture(&self, screen: &Screen) -> Result<Frame, String> {
@@ -457,7 +483,7 @@ impl Service {
     ) -> Result<serde_json::Value, WireError> {
         let outcome = self.settle(screen, false)?;
         let full = outcome.frame;
-        self.seen.insert(caller.uid, (full.w, full.h));
+        self.seen.insert(caller.uid, (screen.session.clone(), full.w, full.h));
         let shown = match region {
             Some(region) => crop(&full, region)?,
             None => full.clone(),
@@ -518,11 +544,20 @@ impl Service {
 
     fn act(&mut self, caller: &Caller, screen: &Screen, args: ActArgs) -> Result<serde_json::Value, WireError> {
         let positional = args.x.is_some() || args.y.is_some();
-        let seen = self.seen.get(&caller.uid).copied();
+        let seen = self.seen.get(&caller.uid);
         if positional && seen.is_none() {
             return Err(WireError::new(
                 ErrorKind::Invalid,
                 "Observe first, so there is a picture to point at.",
+            ));
+        }
+        let seen = seen
+            .filter(|(session, _, _)| *session == screen.session)
+            .map(|&(_, w, h)| (w, h));
+        if positional && seen.is_none() {
+            return Err(WireError::new(
+                ErrorKind::Stale,
+                "That picture was of another session. Observe again.",
             ));
         }
         if args.kind == ActKind::WaitSettled {
@@ -556,7 +591,7 @@ impl Service {
         }
         // Looked up under the caller's own account, and before anything shows on the screen.
         let secret = match (&args.kind, &args.name) {
-            (ActKind::Password, Some(name)) => Some(self.passwords().get(caller.uid, name)?),
+            (ActKind::Password, Some(name)) => Some(self.passwords(caller.uid)?.get(caller.uid, name)?),
             _ => None,
         };
         // The indicator is part of the screen: it has to be up before the picture the action is judged against, or its
@@ -569,15 +604,22 @@ impl Service {
         let before = self.picture(screen).map_err(failed)?;
         let size = (before.w, before.h);
         let layout = match args.kind {
-            ActKind::Type | ActKind::Key | ActKind::Password => live_layout(self.system.as_ref(), screen).ok(),
+            ActKind::Type | ActKind::Key | ActKind::Password => live_keys(self.system.as_ref(), screen).ok(),
             _ => None,
         };
+        // The screen may have changed hands while the picture was taken.
+        let now = active_screen(self.system.as_ref()).map_err(|e| failed(format!("No screen: {e}.")))?;
+        if (now.session, now.uid) != (screen.session.clone(), screen.uid) {
+            let message = "Another session took the screen, so nothing was done. Observe again.";
+            return Err(WireError::new(ErrorKind::Stale, message));
+        }
         let stop = self.dirs.stop.clone();
         self.device()?;
         let (device, used) = self.device.as_mut().ok_or_else(|| failed("no virtual device"))?;
         let mut guarded = Guarded {
             inner: device.as_mut(),
             stop: &stop,
+            approvals: &self.dirs.approvals,
             person: self.person.as_mut(),
             active: &self.dirs.active,
             uid: screen.uid,
@@ -595,6 +637,9 @@ impl Service {
                 if any_file(&stop) {
                     self.device = None;
                     return Err(WireError::new(ErrorKind::Stopped, "All AI activity is stopped."));
+                }
+                if any_file(&self.dirs.approvals) {
+                    return Err(approval_waiting());
                 }
                 if person_here(self.person.as_mut()) {
                     return Err(person_active());

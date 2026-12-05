@@ -9,7 +9,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use crate::frame::{png_decode, Frame};
-use crate::keymap::Layout;
+use crate::keymap::KeyTable;
 use crate::policy::{Screen, ScreenKind};
 
 const SETUP_USER: &str = "nisse-setup";
@@ -202,20 +202,16 @@ fn bus_call(system: &dyn System, screen: &Screen, method: &str) -> Result<serde_
     serde_json::from_str(output.trim()).map_err(|e| format!("unexpected answer from {method}: {e}"))
 }
 
-/// The layout in use on the screen now, as KDE there says. Never a guess.
-pub fn live_layout(system: &dyn System, screen: &Screen) -> Result<Layout, String> {
-    let list = bus_call(system, screen, "getLayoutsList")?;
+/// The keys of the layout in use on the screen now. Never a guess: KDE there says which layout, and the table is made
+/// from the compositor's own keymap by a program run as the screen's owner, so that root does not read that file.
+pub fn live_keys(system: &dyn System, screen: &Screen) -> Result<KeyTable, String> {
     let index = bus_call(system, screen, "getLayout")?["data"][0]
         .as_u64()
-        .ok_or("no current layout")?;
-    let entry = &list["data"][0][usize::try_from(index).map_err(|_| "no current layout")?];
-    match (entry[0].as_str(), entry[1].as_str()) {
-        (Some(layout), Some(variant)) if !layout.is_empty() => Ok(Layout {
-            layout: layout.into(),
-            variant: variant.into(),
-        }),
-        _ => Err("no current layout".into()),
-    }
+        .ok_or("no current layout")?
+        .to_string();
+    let argv = ["timeout", "10", "/usr/bin/nisse-screen", "key-table", &index];
+    let table = stdout_of(system, &in_session(system, screen, &argv)?)?;
+    KeyTable::from_json(&table).map_err(|_| "the keyboard layout could not be read".into())
 }
 
 /// Reads the picture the screen's owner wrote. Their folder is not trusted: no links, their own regular file only.

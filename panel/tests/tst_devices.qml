@@ -85,6 +85,10 @@ TestCase {
         verify(view.canRevoke(dev("d2", "x", "full", {})))
     }
 
+    function test_the_name_hint_names_nobody() {
+        compare(findChild(view, "deviceName").placeholderText, "Device name, for example my phone")
+    }
+
     function test_pairing_needs_a_name() {
         view.pair("   ", false)
         compare(stub.started.length, 0)

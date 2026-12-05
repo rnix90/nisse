@@ -14,3 +14,7 @@ xkbcommon = { version = "0.8", default-features = false }
 libc = "0.2"
 png = "0.17"
 base64 = "0.22"
+
+[dev-dependencies]
+# its list of key names must agree with this crate's
+nisse-audit = { path = "../nisse-audit" }

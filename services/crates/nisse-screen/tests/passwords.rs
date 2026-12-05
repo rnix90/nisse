@@ -89,3 +89,16 @@ fn a_value_that_is_empty_long_or_holds_a_line_break_is_refused_unnamed() {
     }
     store.set(1000, "login", &Secret::new("q".repeat(200))).unwrap();
 }
+
+#[test]
+fn a_deleted_accounts_passwords_are_not_the_next_ones_with_its_number() {
+    let (store, root) = store("heir");
+    store.claim(1000, "anna").unwrap();
+    store.set(1000, "login", &Secret::new("one")).unwrap();
+    store.claim(1000, "anna").unwrap();
+    assert_eq!(store.list(1000).unwrap(), ["login"]);
+    store.claim(1000, "ben").unwrap();
+    assert_eq!(store.list(1000).unwrap(), Vec::<String>::new());
+    assert_eq!(store.get(1000, "login").unwrap_err().kind, ErrorKind::Invalid);
+    assert_eq!(mode(root.join("1000")), 0o700);
+}

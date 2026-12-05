@@ -12,7 +12,7 @@ pub use nisse_proto::AuditRecord;
 pub use nisse_proto::{AuditChanges, CutField, RedactedField};
 
 mod redact;
-pub use redact::{hide_screen_input, sanitize, FIELD_LIMIT, SCREEN_TOOLS};
+pub use redact::{hidden_key, hide_screen_input, sanitize, FIELD_LIMIT, SCREEN_TOOLS};
 
 pub struct AuditLog {
     path: PathBuf,

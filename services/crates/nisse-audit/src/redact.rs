@@ -90,16 +90,66 @@ pub fn hide_screen_input(detail: &mut Value, changes: &mut AuditChanges) {
     pictures(detail, "detail", changes);
 }
 
-/// A single character is typing one letter at a time, so only named keys are written.
-fn hidden_key(chord: &str) -> Option<String> {
-    let (mods, last) = match chord.rsplit_once('+') {
-        Some((mods, last)) if !mods.is_empty() => (Some(mods), last),
-        _ => (None, chord),
-    };
-    if last.chars().count() > 1 {
+/// The names the screen service accepts for modifiers and for keys (its tests check that these lists agree with it).
+const MODIFIERS: &[&str] = &["ctrl", "control", "shift", "alt", "altgr", "super", "meta"];
+const KEYS: &[&str] = &[
+    "return",
+    "enter",
+    "tab",
+    "escape",
+    "esc",
+    "backspace",
+    "delete",
+    "insert",
+    "space",
+    "up",
+    "down",
+    "left",
+    "right",
+    "home",
+    "end",
+    "page_up",
+    "pageup",
+    "prior",
+    "page_down",
+    "pagedown",
+    "next",
+    "menu",
+    "caps_lock",
+    "capslock",
+    "f1",
+    "f2",
+    "f3",
+    "f4",
+    "f5",
+    "f6",
+    "f7",
+    "f8",
+    "f9",
+    "f10",
+    "f11",
+    "f12",
+];
+
+fn listed(list: &[&str], name: &str) -> bool {
+    list.iter().any(|known| known.eq_ignore_ascii_case(name))
+}
+
+/// A key chord as it may be written down, when that is not the chord itself. A single character is typing one letter at a
+/// time, and what is not a key may be something typed in the wrong place: only modifiers and named keys are written.
+pub fn hidden_key(chord: &str) -> Option<String> {
+    let (head, last) = chord.rsplit_once('+').unwrap_or(("", chord));
+    let mods: Vec<&str> = head.split('+').filter(|part| !part.is_empty()).collect();
+    let named = listed(MODIFIERS, last) || listed(KEYS, last);
+    if named && mods.iter().all(|part| listed(MODIFIERS, part)) {
         return None;
     }
-    Some(mods.map_or_else(|| "<char>".to_string(), |mods| format!("{mods}+<char>")))
+    let mut shown: Vec<&str> = mods
+        .iter()
+        .map(|&part| if listed(MODIFIERS, part) { part } else { "<other>" })
+        .collect();
+    shown.push("<char>");
+    Some(shown.join("+"))
 }
 
 /// Every picture block of a tool's answer, however it is nested.

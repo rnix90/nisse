@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use nisse_screen::eyes::*;
 use nisse_screen::frame::{png_encode, Frame};
-use nisse_screen::keymap::Layout;
+use nisse_screen::keymap::KeyTable;
 use nisse_screen::policy::{Screen, ScreenKind};
 
 fn me() -> u32 {
@@ -135,31 +135,33 @@ fn no_active_session_is_an_error() {
 }
 
 #[test]
-fn the_layout_is_the_one_in_use_now() {
-    let list = r#"{"type":"a(sss)","data":[[["us","","English (US)"],["de","nodeadkeys","German"]]]}"#;
+fn the_keys_come_from_the_compositors_keymap_for_the_layout_in_use() {
+    let dvorak = KeyTable::from_names("us", "dvorak").unwrap();
     let system = Fake::new()
-        .answer("getLayoutsList", list)
-        .answer("getLayout", r#"{"type":"u","data":[1]}"#);
-    let layout = live_layout(&system, &screen(981)).unwrap();
-    assert_eq!(
-        layout,
-        Layout {
-            layout: "de".into(),
-            variant: "nodeadkeys".into()
-        }
-    );
-    let asked = system.ran.borrow()[0].clone();
+        .answer("getLayout", r#"{"type":"u","data":[1]}"#)
+        .answer("key-table", &dvorak.to_json());
+    assert_eq!(live_keys(&system, &screen(981)).unwrap(), dvorak);
+    // asked of the screen's owner, in their session, for the layout in use
+    let asked = system.ran.borrow()[1].clone();
     assert_eq!(asked.as_uid, Some(981));
+    assert_eq!(
+        asked.argv[asked.argv.len() - 3..],
+        ["/usr/bin/nisse-screen", "key-table", "1"]
+    );
     assert!(asked
         .env
         .iter()
-        .any(|(k, v)| k == "DBUS_SESSION_BUS_ADDRESS" && v == "unix:path=/run/user/981/bus"));
+        .any(|(k, v)| k == "WAYLAND_DISPLAY" && v == "wayland-0"));
 }
 
 #[test]
 fn no_layout_answer_is_an_error() {
-    let system = Fake::new().fail("getLayoutsList", 1);
-    assert!(live_layout(&system, &screen(981)).is_err());
+    let system = Fake::new().fail("getLayout", 1);
+    assert!(live_keys(&system, &screen(981)).is_err());
+    let system = Fake::new()
+        .answer("getLayout", r#"{"type":"u","data":[0]}"#)
+        .fail("key-table", 1);
+    assert!(live_keys(&system, &screen(981)).is_err());
 }
 
 #[test]

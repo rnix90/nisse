@@ -18,6 +18,10 @@ pub const USAGE: &str = "usage: nisse-screen observe [--region X,Y,W,H]
 pub enum Command {
     /// Run the service (systemd does this).
     Serve,
+    /// Print the keys of one layout of the running compositor (the service does this, as the screen's owner).
+    KeyTable {
+        group: u32,
+    },
     /// The password is asked for or read from standard input, never taken from the command line.
     SavePassword {
         name: String,
@@ -91,6 +95,9 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
     let words: Vec<&str> = rest.iter().map(String::as_str).collect();
     match (command.as_str(), words.as_slice()) {
         ("serve", []) => Ok(Command::Serve),
+        ("key-table", [group]) => Ok(Command::KeyTable {
+            group: group.parse().map_err(|_| USAGE.to_string())?,
+        }),
         ("ping", []) => send(Op::Ping),
         ("observe", []) => send(Op::Observe { region: None }),
         ("observe", ["--region", text]) => send(Op::Observe {

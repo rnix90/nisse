@@ -9,7 +9,7 @@ use std::os::fd::AsRawFd;
 use std::os::unix::fs::OpenOptionsExt;
 use std::time::Duration;
 
-use crate::keymap::{plan_key, plan_named, plan_text, Layout, PlanError, Stroke};
+use crate::keymap::{plan_key, plan_named, plan_text, KeyTable, PlanError, Stroke};
 use crate::proto::{ActArgs, ActKind, ErrorKind, Modifier, WireError};
 
 pub const BUTTON_LEFT: u16 = 0x110;
@@ -159,7 +159,7 @@ fn text_error(error: PlanError) -> WireError {
 const UNKNOWN_LAYOUT: &str = "The keyboard layout is unknown, so nothing was typed.";
 
 /// The strokes for `text`, checked as `perform` would check them.
-pub fn strokes_for(text: &str, layout: Option<&Layout>) -> Result<Vec<Stroke>, WireError> {
+pub fn strokes_for(text: &str, layout: Option<&KeyTable>) -> Result<Vec<Stroke>, WireError> {
     if text.chars().count() > MAX_TEXT {
         return Err(invalid(format!("One action types at most {MAX_TEXT} characters.")));
     }
@@ -176,7 +176,7 @@ pub fn type_strokes(dev: &mut dyn Device, strokes: &[Stroke]) -> Result<(), Wire
 }
 
 /// Types a saved password and Return. All of it is planned before the first key, and a refusal says nothing about it.
-pub fn type_password(dev: &mut dyn Device, value: &str, layout: Option<&Layout>) -> Result<(), WireError> {
+pub fn type_password(dev: &mut dyn Device, value: &str, layout: Option<&KeyTable>) -> Result<(), WireError> {
     let layout = layout.ok_or_else(|| invalid(UNKNOWN_LAYOUT))?;
     let strokes = plan_text(layout, value)
         .map_err(|_| invalid("The keyboard layout cannot type that password; nothing was typed."))?;
@@ -192,7 +192,7 @@ pub fn perform(
     args: &ActArgs,
     screen: (u32, u32),
     seen: (u32, u32),
-    layout: Option<&Layout>,
+    layout: Option<&KeyTable>,
 ) -> Result<(i32, i32), WireError> {
     let positional = matches!(
         args.kind,

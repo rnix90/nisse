@@ -184,3 +184,10 @@ fn a_password_typed_at_a_terminal_is_not_echoed() {
     );
     drop(theirs);
 }
+
+#[test]
+fn the_key_table_is_asked_for_one_layout() {
+    assert_eq!(parse(&args("key-table 1")).unwrap(), Command::KeyTable { group: 1 });
+    assert!(parse(&args("key-table")).is_err());
+    assert!(parse(&args("key-table x")).is_err());
+}
