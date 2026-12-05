@@ -29,7 +29,14 @@ fn run(args: &[&str], nisse_session: Option<&str>, log: &std::path::Path, stdin:
         cmd.env("NISSE_SESSION", id);
     }
     let mut child = cmd.spawn().unwrap();
-    child.stdin.take().unwrap().write_all(stdin.as_bytes()).unwrap();
+    // The hook that stands aside for a daemon session exits without reading, so the pipe may already be closed here.
+    if let Err(error) = child.stdin.take().unwrap().write_all(stdin.as_bytes()) {
+        assert_eq!(
+            error.kind(),
+            std::io::ErrorKind::BrokenPipe,
+            "writing to the hook: {error}"
+        );
+    }
     child.wait_with_output().unwrap()
 }
 
