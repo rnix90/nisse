@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Screen control from a remote login as an install choice (ledger N-621, design section 8). Off by default.
+id = "screen-remote"
+title = "Remote Screen Control"
+description = "Programs signed in over SSH may see this screen and use the mouse and keyboard. It needs Enable SSH Login."
+stage = "firstboot"
+order = 61
+kind = "bool"
+default = false
+
+[apply]
+command = ["/usr/libexec/nisse/nisse-screen-remote", "{value}"]
+status = ["/usr/libexec/nisse/nisse-screen-remote", "status"]

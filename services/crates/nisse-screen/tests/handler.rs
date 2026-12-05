@@ -564,3 +564,18 @@ fn acts_in_a_row_do_not_wait_for_an_indicator_that_is_already_up() {
     let first = world.mark_ages.borrow()[0].expect("marked");
     assert!(first < Duration::from_millis(700), "waited again: {first:?}");
 }
+
+#[test]
+fn a_remote_caller_sees_nothing_until_the_choice_s_file_is_there() {
+    let (mut service, _, dirs) = setup("remote");
+    let remote = Caller {
+        remote: true,
+        ..caller()
+    };
+    assert_eq!(err(&mut service, &remote, observe()).kind, ErrorKind::NotAllowed);
+    std::fs::create_dir_all(dirs.remote_flag.parent().unwrap()).unwrap();
+    std::fs::write(&dirs.remote_flag, "").unwrap();
+    ok(&mut service, &remote, observe());
+    std::fs::remove_file(&dirs.remote_flag).unwrap();
+    assert_eq!(err(&mut service, &remote, observe()).kind, ErrorKind::NotAllowed);
+}

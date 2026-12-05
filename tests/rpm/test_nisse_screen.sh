@@ -18,6 +18,22 @@ done
 grep -qxE '/usr/(s)?bin/nisse-screen' <<< "$files" || fail "RPM lacks the nisse-screen command"
 echo "ok   the command, the units and the preset are in the package"
 
+# Remote Screen Control: the choice, its script, and nothing switched on by installing.
+grep -qxF /usr/share/nisse/choices.d/61-screen-remote.toml <<< "$files" || fail "RPM lacks the Remote Screen Control choice"
+grep -qxF /usr/libexec/nisse/nisse-screen-remote <<< "$files" || fail "RPM lacks nisse-screen-remote"
+grep -qxF /etc/nisse-screen/remote <<< "$files" && fail "the package ships the flag: remote use would be on from the start"
+choice_dir="$(mktemp -d)"
+rpm2cpio "$rpmf" | (cd "$choice_dir" && cpio -idm --quiet 2>/dev/null)
+[ -x "$choice_dir/usr/libexec/nisse/nisse-screen-remote" ] || fail "nisse-screen-remote is not executable"
+# rpm rewrites the first line (the interpreter's path).
+cmp -s <(tail -n +2 "$choice_dir/usr/libexec/nisse/nisse-screen-remote") <(tail -n +2 packaging/rpm/nisse-screen/nisse-screen-remote) || fail "the script differs from its source"
+engine="$(ls services/target/debug/nisse-choices services/target/release/nisse-choices 2>/dev/null | head -1 || true)"
+if [ -n "$engine" ]; then
+    "$engine" validate "$choice_dir/usr/share/nisse/choices.d" >/dev/null || fail "nisse-choices validate rejects the shipped manifest"
+fi
+rm -rf "$choice_dir"
+echo "ok   Remote Screen Control is offered and off"
+
 # The AI's tools: the program Claude Code starts, run as shipped.
 grep -qxF /usr/bin/nisse-screen-mcp <<< "$files" || fail "RPM lacks /usr/bin/nisse-screen-mcp"
 tools_dir="$(mktemp -d)"

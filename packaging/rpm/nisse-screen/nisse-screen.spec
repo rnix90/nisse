@@ -5,7 +5,7 @@
 
 Name:           nisse-screen
 Version:        0.1
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        nisse screen control: an AI can see the screen and use the pointer and keyboard
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -17,10 +17,13 @@ Requires:       spectacle
 Requires:       systemd
 Requires:       xkeyboard-config
 %{?systemd_requires}
+Recommends:     nisse-choices
 
 Source1:        nisse-screen.socket
 Source2:        nisse-screen.service
 Source3:        84-nisse-screen.preset
+Source4:        choice-screen-remote.toml
+Source5:        nisse-screen-remote
 
 %description
 A small service that lets an administrator's AI see what is on the computer's
@@ -44,6 +47,9 @@ install -Dpm 0755 %{nisse_root}/services/target/release/nisse-screen-mcp %{build
 install -Dpm 0644 %{SOURCE1} %{buildroot}%{_unitdir}/nisse-screen.socket
 install -Dpm 0644 %{SOURCE2} %{buildroot}%{_unitdir}/nisse-screen.service
 install -Dpm 0644 %{SOURCE3} %{buildroot}%{_presetdir}/84-nisse-screen.preset
+install -Dpm 0644 %{SOURCE4} %{buildroot}%{_datadir}/nisse/choices.d/61-screen-remote.toml
+install -Dpm 0755 %{SOURCE5} %{buildroot}%{_libexecdir}/nisse/nisse-screen-remote
+install -dm 0755 %{buildroot}%{_sysconfdir}/nisse-screen
 
 %post
 %systemd_post nisse-screen.socket nisse-screen.service
@@ -61,8 +67,17 @@ install -Dpm 0644 %{SOURCE3} %{buildroot}%{_presetdir}/84-nisse-screen.preset
 %{_unitdir}/nisse-screen.socket
 %{_unitdir}/nisse-screen.service
 %{_presetdir}/84-nisse-screen.preset
+%dir %{_datadir}/nisse
+%dir %{_datadir}/nisse/choices.d
+%{_datadir}/nisse/choices.d/61-screen-remote.toml
+%dir %{_libexecdir}/nisse
+%{_libexecdir}/nisse/nisse-screen-remote
+%dir %{_sysconfdir}/nisse-screen
 
 %changelog
+* Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
+- Remote Screen Control as an install choice, off unless chosen (N-621)
+
 * Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
 - Input on a real keyboard, mouse or touchscreen pauses the AI; it marks when an AI is using the screen and puts that mark up before judging an action (N-621)
 

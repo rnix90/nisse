@@ -55,6 +55,11 @@ minutes. Text to type is read from standard input, never taken as an argument.
 | Root | release every stop |
 | nisse's daemon | release its person's stop; say whether an approval is waiting |
 
+**Remote Screen Control** is an install choice, off unless chosen, and can be changed later:
+`sudo nisse-choices set screen-remote true`, then `sudo nisse-choices apply --id screen-remote`. It
+only writes or removes `/etc/nisse-screen/remote`. Remote use goes over SSH, which is its own choice; nisse adds no
+network listener. The socket can be forwarded over SSH like any local socket (`ssh -L`).
+
 A caller counts as remote when it is inside a remote login, or, outside any login session (a user service), while its
 person has a remote login open.
 
@@ -98,6 +103,9 @@ because approvals are saved and logged.
 
 ## Limits
 
+- The forwarded socket (`ssh -L`) works because Fedora 44 only logs, and does not block, what its `sshd-session`
+  SELinux domain does. If Fedora starts enforcing it, forwarding stops working; running the commands over SSH
+  (`ssh host nisse-screen ...`) does not depend on it. The machine check notices.
 - "The person comes first" sees input devices. A remote desktop that puts input straight into the desktop is not seen.
 - The indicator needs the daemon and the panel of the person whose screen it is: nothing shows it on the login screen or
   during the first-boot setup.

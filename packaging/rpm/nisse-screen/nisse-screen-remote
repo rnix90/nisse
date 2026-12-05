@@ -1,0 +1,36 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The Remote Screen Control choice (ledger N-621). nisse-choices runs it as root:
+#   nisse-screen-remote true     a program in a remote login may see the screen and use the pointer and keyboard
+#   nisse-screen-remote false    only programs at the computer may
+#   nisse-screen-remote status   true, false, or unset before any answer; reads only, so anyone can run it
+# The screen service looks for the flag file at every request, so nothing needs restarting. NISSE_ROOT is a prefix for tests.
+set -u
+root="${NISSE_ROOT:-}"
+flag="$root/etc/nisse-screen/remote"
+state="$root/var/lib/nisse/screen-remote.state"
+
+case "${1-}" in
+    status)
+        if [ -f "$flag" ]; then echo true
+        elif [ -f "$state" ]; then echo false
+        else echo unset
+        fi
+        exit 0
+        ;;
+    true | false) ;;
+    *)
+        echo "usage: nisse-screen-remote true | false | status" >&2
+        exit 2
+        ;;
+esac
+
+umask 022
+mkdir -p "$(dirname "$state")" "$(dirname "$flag")" || exit 1
+echo "$1" > "$state" || exit 1
+if [ "$1" = true ]; then
+    : > "$flag" || exit 1
+    chmod 0644 "$flag"
+else
+    rm -f "$flag" || exit 1
+fi

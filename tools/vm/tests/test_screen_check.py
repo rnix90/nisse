@@ -29,6 +29,7 @@ GOOD = {
     "after_release": [1280, 800],
     "person": {"before": "ok", "during": "person_active", "looking": "ok", "after": "ok"},
     "approval": {"acting": "approval_waiting", "looking": "ok", "after": "ok"},
+    "remote": {"off": "not_allowed", "forward_off": "not_allowed", "on": "ok", "forward_on": "ok", "status": "true"},
     "indicator": {"use": True, "tooltip": '(sa(iiay)ss) "" 0 "nisse" "AI Is Using the Screen"', "idle": False},
 }
 
@@ -97,10 +98,10 @@ def test_a_stage_that_times_out_is_a_named_failure_without_the_console():
 
 
 def test_each_stage_knows_when_it_passed():
-    assert list(sc.PASSED) == ["setup", "login", "lock", "typing", "tools", "person"]
+    assert list(sc.PASSED) == ["setup", "login", "lock", "typing", "tools", "person", "remote"]
     for name, passed in sc.PASSED.items():
         assert passed(copy.deepcopy(GOOD)), name
-        if name not in ("typing", "tools", "person"):
+        if name not in ("typing", "tools", "person", "remote"):
             assert not passed({"steps": [], "user": "someone"}), name
 
 
@@ -147,6 +148,14 @@ def test_the_person_the_approvals_and_the_indicator_are_judged():
     only(problems(**changed("indicator", "idle", True)), "still said")
 
 
+def test_remote_screen_control_is_judged():
+    only(problems(**changed("remote", "off", "ok")), "with Remote Screen Control off")
+    only(problems(**changed("remote", "forward_off", "ok")), "forwarded socket got in")
+    only(problems(**changed("remote", "on", "not_allowed")), "refused with the choice on")
+    only(problems(**changed("remote", "forward_on", None)), "forwarded socket did not work")
+    only(problems(**changed("remote", "status", "unset")), "status")
+
+
 def test_what_the_guest_printed_is_found_by_its_tag():
     assert sc.printed("\n".join(["x", 'PERSON {"before": "ok"}', "y"]), "PERSON") == {"before": "ok"}
     assert sc.printed("PERSON {broken", "PERSON") == {}
@@ -154,3 +163,22 @@ def test_what_the_guest_printed_is_found_by_its_tag():
     assert sc.act_result({"id": 1, "ok": False, "error": {"kind": "person_active"}}) == "person_active"
     assert sc.act_result(None) is None
 
+
+# What the forwarded socket logs on Fedora 44: its sshd domain only logs, so nothing is blocked.
+SSHD_SOCK = ('type=AVC msg=audit(1.4:447): avc:  denied  { write } for  pid=1 comm="sshd-session" name="sock" '
+             'dev="tmpfs" ino=1803 scontext=system_u:system_r:sshd_session_t:s0 tcontext=system_u:object_r:var_run_t:s0 '
+             'tclass=sock_file permissive=1')
+SSHD_CONNECT = ('type=AVC msg=audit(1.4:448): avc:  denied  { connectto } for  pid=1 comm="sshd-session" '
+                'path="/run/nisse-screen/sock" scontext=system_u:system_r:sshd_session_t:s0 '
+                'tcontext=system_u:system_r:unconfined_service_t:s0 tclass=unix_stream_socket permissive=1')
+
+
+def test_only_the_log_only_lines_of_the_forwarded_socket_are_expected():
+    assert problems(denials=SSHD_SOCK + chr(10) + SSHD_CONNECT) == []
+    other = 'type=AVC msg=audit(2.0:9): avc:  denied  { read } comm="nisse-screen" permissive=0'
+    only(problems(denials=SSHD_SOCK + chr(10) + other), "SELinux")
+    # the same access once it is enforced would break the forwarded socket
+    only(problems(denials=SSHD_CONNECT.replace("permissive=1", "permissive=0")), "SELinux")
+    only(problems(denials=SSHD_CONNECT.replace("nisse-screen/sock", "other/sock")), "SELinux")
+    only(problems(denials=""), "SELinux")
+    only(problems(denials="ausearch: command not found"), "SELinux")

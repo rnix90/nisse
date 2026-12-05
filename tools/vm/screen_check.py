@@ -11,7 +11,8 @@ to the end, logs in by typing the password, locks and unlocks, reads back what i
 service while Ctrl is held in a drag, after which a plain `a` must arrive as `a`. Last, it starts the AI's tools as the plugin
 says, takes a picture, and turns the kill switch on and off again (with a remote login of the person open). A second virtual
 mouse then stands in for the person (who must come first), an approval is left waiting (no clicking until it is answered),
-and the tray must say when the AI is using the screen. The click positions are for the 1280x800 screen
+and the tray must say when the AI is using the screen. A real SSH login and a forwarded socket are refused while Remote
+Screen Control is off and answered once it is on. The click positions are for the 1280x800 screen
 of the test machine and for the setup's pages as they are: a changed page makes the check say which step did nothing. W must be
 on a local disk. A screenshot of every page is saved there. Exit 0 when everything passes, 1 when not.
 """
@@ -152,6 +153,29 @@ found["after"] = screen("act", "move", "600", "400")
 print("PERSON " + json.dumps(found))
 """
 
+# Asks the screen service for a picture through whatever socket it is given: here one forwarded over SSH.
+ASK = r"""import socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(60)
+s.connect(sys.argv[1])
+s.sendall(b'{"id":1,"op":"observe"}' + bytes([10]))
+print(s.makefile().readline().strip())
+"""
+
+# Sets up OVER (a command in a real remote login of the person) and FORWARDED (the socket forwarded over SSH). The key
+# is the one REMOTE_LOGIN made.
+SSH = r"""H=/home/$NAME
+ADDRESS=$(ip -4 -o addr show scope global | awk '{print $4}' | cut -d/ -f1 | head -1)
+SSH_AS="ssh -i $H/.ssh/check -o StrictHostKeyChecking=no -o BatchMode=yes"
+OVER() { U $SSH_AS -n $NAME@$ADDRESS "$@"; }
+FORWARDED() {
+    rm -f /tmp/fwd.sock
+    U $SSH_AS -f -n -o ExitOnForwardFailure=yes -L /tmp/fwd.sock:/run/nisse-screen/sock $NAME@$ADDRESS sleep 40
+    sleep 2
+    U python3 /tmp/ask.py /tmp/fwd.sock
+}
+"""
+
 
 def printed(output, tag):
     """The JSON a guest script printed on its `tag` line, or nothing."""
@@ -186,6 +210,23 @@ def reply(output):
             except ValueError:
                 continue
     return None
+
+
+def forwarded_socket_log(line):
+    """A line the forwarded socket leaves on Fedora 44: sshd's domain only logs there (permissive=1), nothing is blocked.
+    Once Fedora enforces it the forwarded socket stops working, and the check says so."""
+    ours = 'path="/run/nisse-screen/sock"' in line or ('name="sock"' in line and "tclass=sock_file" in line)
+    return ours and "sshd_session_t" in line and "permissive=1" in line
+
+
+def unexpected_denials(text):
+    """The denials that should not be there; the whole text when it does not look like a search that ran."""
+    if "<no matches>" in text:
+        return ""
+    denials = [line for line in text.splitlines() if "avc:" in line]
+    if not denials:
+        return text or "no answer"
+    return chr(10).join(line for line in denials if not forwarded_socket_log(line))
 
 
 def judge(facts):
@@ -249,6 +290,17 @@ def judge(facts):
         problems.append(f"the AI could not look while an approval waited: {approval.get('looking')}")
     if approval.get("after") != "ok":
         problems.append(f"the AI was not let back after the answer to the approval: {approval.get('after')}")
+    remote = facts.get("remote") or {}
+    if remote.get("off") != "not_allowed":
+        problems.append(f"a remote login with Remote Screen Control off got: {remote.get('off')}")
+    if remote.get("forward_off") != "not_allowed":
+        problems.append(f"a forwarded socket got in with the choice off: {remote.get('forward_off')}")
+    if remote.get("on") != "ok":
+        problems.append(f"a remote login was refused with the choice on: {remote.get('on')}")
+    if remote.get("forward_on") != "ok":
+        problems.append(f"the forwarded socket did not work with the choice on: {remote.get('forward_on')}")
+    if remote.get("status") != "true":
+        problems.append(f"the choice's status, asked by the person, said: {remote.get('status')}")
     indicator = facts.get("indicator") or {}
     if indicator.get("use") is not True:
         problems.append("the daemon did not say the screen was in use")
@@ -256,8 +308,9 @@ def judge(facts):
         problems.append(f"the tray did not say the AI was using the screen: {indicator.get('tooltip')!r}")
     if indicator.get("idle") is not False:
         problems.append("the screen was still said to be in use well after the AI stopped")
-    if "<no matches>" not in facts.get("denials", ""):
-        problems.append("SELinux denials (or the search did not run): " + facts.get("denials", "")[-300:])
+    denied = unexpected_denials(facts.get("denials", ""))
+    if denied:
+        problems.append("SELinux denials (or the search did not run): " + denied[-300:])
     return problems
 
 
@@ -270,6 +323,7 @@ PASSED = {
     "typing": lambda facts: True,
     "tools": lambda facts: True,
     "person": lambda facts: True,
+    "remote": lambda facts: True,
 }
 
 
@@ -425,7 +479,22 @@ def first_come(guest, facts):
     idle = guest.marked(f"{SWITCH} GetScreenUse")
     said = {"b true": True, "b false": False}
     facts["indicator"] = {"use": said.get(use.strip()), "tooltip": tooltip.strip(), "idle": said.get(idle.strip())}
-    facts["denials"] = guest.marked("ausearch -m avc -ts boot 2>&1 | tail -5")
+
+
+def from_afar(guest, facts):
+    """Remote Screen Control over a real SSH login and a forwarded socket: off, then on."""
+    guest.vm.put("/tmp/ask.py", ASK.encode())
+
+    def asked(script):
+        return act_result(reply(guest.run(SSH + script)))
+
+    remote = {"off": asked("OVER nisse-screen observe"), "forward_off": asked("FORWARDED")}
+    guest.run("nisse-choices set screen-remote true && nisse-choices apply --id screen-remote")
+    remote["on"] = asked("OVER nisse-screen observe")
+    remote["forward_on"] = asked("FORWARDED")
+    remote["status"] = guest.marked("U /usr/libexec/nisse/nisse-screen-remote status").strip()
+    facts["remote"] = remote
+    facts["denials"] = guest.marked("ausearch -m avc -ts boot 2>&1 | grep -E 'avc:|<no matches>' | tail -30")
 
 
 def main(argv=None):
@@ -462,7 +531,8 @@ def main(argv=None):
         time.sleep(30)              # the setup is still starting when the console is ready
         stages = {"setup": lambda: walk(guest, facts, say), "login": lambda: log_in(guest, facts),
                   "lock": lambda: lock_and_unlock(guest, facts), "typing": lambda: type_and_kill(guest, facts),
-                  "tools": lambda: use_tools(guest, facts), "person": lambda: first_come(guest, facts)}
+                  "tools": lambda: use_tools(guest, facts), "person": lambda: first_come(guest, facts),
+                  "remote": lambda: from_afar(guest, facts)}
         run_stages([(name, do, PASSED[name]) for name, do in stages.items()], facts, say)
     finally:
         vm.close()
@@ -473,7 +543,7 @@ def main(argv=None):
         return 1
     print("PASS: nisse-screen walked the setup, logged in, unlocked, typed exactly and left no key held; the AI's tools "
           "saw the screen and the kill switch stopped them; the person and a waiting approval came first, and the tray said "
-          "when the screen was in use")
+          "when the screen was in use; remote use only with Remote Screen Control on")
     return 0
 
 
