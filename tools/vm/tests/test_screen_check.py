@@ -20,6 +20,7 @@ GOOD = {
     "typed": sc.TYPED,
     "layouts": 'a(sss) 1 "us" "" "English (Dvorak)"',
     "socket_cloexec": True,
+    "second": {"group": "u 1", "typed": "yz@"},
     "midway": "approval_waiting",
     "full": {"held": True, "stopped": True},
     "ctrl_held_at_kill": True,
@@ -213,6 +214,9 @@ def test_what_the_final_review_found_is_judged_on_the_machine():
     only(problems(layouts='a(sss) 1 "us" "" "English (US)"'), "variant layout")
     only(problems(layouts=None), "variant layout")
     only(problems(socket_cloexec=False), "socket")
+    only(problems(second={"group": "u 0", "typed": "yz@"}), "second layout")
+    only(problems(second={"group": "u 1", "typed": "zy\""}), "second layout")
+    only(problems(second=None), "second layout")
     only(problems(midway="ok"), "while the AI was typing")
     only(problems(midway=None), "while the AI was typing")
     only(problems(full={"held": True, "stopped": False}), "kill switch")

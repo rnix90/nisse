@@ -47,12 +47,12 @@ SETUP_STEPS = [
 # Capitals in a row and shifted signs: what the login screen got wrong without waits around Shift.
 TYPED = 'Hello World! ABcdEF (aAbB) 123 ~|\\ "q" `x` $y {Z} <K>'
 
-# The person's desktop uses a layout that moves nearly every key, so exact typing shows the desktop's own keymap is used.
-# The login screen keeps the system's layout.
+# The person's desktop uses a layout that moves nearly every key, so exact typing shows the desktop's own keymap is used,
+# and has a second one to switch to. The login screen keeps the system's layout.
 VARIANT = r"""H=/home/$NAME
 U mkdir -p $H/.config
-U kwriteconfig6 --file kxkbrc --group Layout --key LayoutList us
-U kwriteconfig6 --file kxkbrc --group Layout --key VariantList dvorak
+U kwriteconfig6 --file kxkbrc --group Layout --key LayoutList us,de
+U kwriteconfig6 --file kxkbrc --group Layout --key VariantList dvorak,
 U kwriteconfig6 --file kxkbrc --group Layout --key Use true"""
 
 # Run as root in the guest. U runs a command inside the person's desktop session.
@@ -224,6 +224,17 @@ print("HELD" if len(held) == 8 else "NOT-HELD", flush=True)
 time.sleep(25)
 """
 
+# Switched to the second layout (German), characters that sit elsewhere than on the first must still arrive.
+SECOND = r"""K="U busctl --user call org.kde.keyboard /Layouts org.kde.KeyboardLayouts"
+$K setLayout u 1 >/dev/null
+echo "GROUP $($K getLayout)"
+box
+printf 'yz@' | nisse-screen act type --text-stdin >/dev/null
+nisse-screen act key --key Return >/dev/null
+sleep 3
+echo "TYPED $(cat /tmp/box.out)"
+$K setLayout u 0 >/dev/null"""
+
 # Asks the screen service for a picture through whatever socket it is given: here one forwarded over SSH.
 ASK = r"""import socket, sys
 s = socket.socket(socket.AF_UNIX)
@@ -334,6 +345,8 @@ def judge(facts):
     problems = []
     if "Dvorak" not in (facts.get("layouts") or ""):
         problems.append(f"the desktop did not take the variant layout, so typing under it is unchecked: {facts.get('layouts')}")
+    if facts.get("second") != {"group": "u 1", "typed": "yz@"}:
+        problems.append(f"typing under the second layout of two was wrong or not reached: {facts.get('second')}")
     if facts.get("socket_cloexec") is not True:
         problems.append("the programs the service starts are handed its socket, or that was not looked at")
     if facts.get("midway") != "approval_waiting":
@@ -563,6 +576,8 @@ def type_and_kill(guest, facts):
     facts["typed"] = guest.marked("box; nisse-screen act type --text-stdin </tmp/sent >/dev/null; "
                                   "nisse-screen act key --key Return >/dev/null; sleep 3; cat /tmp/box.out")
     guest.vm.shot("40-typed.png")
+    said = guest.run(SECOND)
+    facts["second"] = {"group": line_after(said, "GROUP"), "typed": line_after(said, "TYPED")}
     # A first act makes the devices exist, so that the watcher can open the keyboard before the drag.
     held = guest.marked("nisse-screen observe >/dev/null; nisse-screen act move 640 400 >/dev/null; python3 /tmp/kill.py")
     facts["ctrl_held_at_kill"] = held.endswith("HELD") and not held.endswith("NOT-HELD")
@@ -722,7 +737,7 @@ def main(argv=None):
         print("FAIL: " + problem)
     if problems:
         return 1
-    print("PASS: nisse-screen walked the setup, logged in, unlocked with a saved password, typed exactly under a variant layout and left no key held; the AI's tools "
+    print("PASS: nisse-screen walked the setup, logged in, unlocked with a saved password, typed exactly under a variant layout and a second one and left no key held; the AI's tools "
           "saw the screen and the kill switch stopped them; the person and a waiting approval came first (even mid-typing and with every connection taken), the tray said "
           "when the screen was in use; remote use only with Remote Screen Control on")
     return 0

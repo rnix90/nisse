@@ -183,7 +183,8 @@ because approvals are saved and logged.
 - The local model answers any program on this computer, and its model files are not pinned: Ollama checks them
   against its registry. Who answers on the port is checked at install, not at each look.
 - A newer pinned version does not reinstall by itself: choose Claude, then Local Model again.
-- The local eye was installed for real only on a virtual machine with SELinux permissive (no denials recorded).
+- The local eye was installed from start to finish only on a virtual machine with SELinux permissive (no denials
+  recorded). The installer's check of who answers its port was added later and tried on its own with the same Ollama.
 - Tested on a virtual machine with one screen. Real graphics cards and several screens are not proven yet.
 - Text typed through the command line in a shell command is part of that command, which the audit log records. Claude
   Code also keeps what its tools were given in its own transcripts.
