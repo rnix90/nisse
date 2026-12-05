@@ -156,6 +156,7 @@ ColumnLayout {
             }
 
             ComboBox {
+                wheelEnabled: false // scrolling the page changes nothing
                 id: combo
                 objectName: "combo_" + choice.modelData.id
                 Layout.fillWidth: true

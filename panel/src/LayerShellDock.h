@@ -17,6 +17,10 @@ void dockSidebar(QWindow *window, int width);
 
 // Slide it: the margin on the docked edge, 0 fully shown, minus its width out of sight.
 void setMargin(QWindow *window, int margin);
+
+// Step behind other windows (still shown where nothing covers it), or float over them again: for the time a system
+// dialog the panel asked for would be hidden under it (N-306h).
+void setBehind(QWindow *window, bool behind);
 }
 
 // A thin, almost invisible strip on the right screen edge that reports the pointer pushing against the edge; it opens the sidebar

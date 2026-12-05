@@ -28,6 +28,10 @@ target_link_libraries(tst_chat PRIVATE Qt6::QuickTest Qt6::Quick)
 add_test(NAME tst_chat COMMAND tst_chat)
 set_tests_properties(tst_chat PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# The wheel under the desktop's own style, as on an installed system (N-306h): that style turns wheel changes on.
+add_test(NAME tst_wheel_desktop COMMAND tst_chat -input ${CMAKE_CURRENT_SOURCE_DIR}/tests/tst_wheel.qml)
+set_tests_properties(tst_wheel_desktop PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_CONTROLS_STYLE=org.kde.desktop")
+
 # The install choices as Settings reads and changes them (N-306h): scripts stand in for the programs.
 add_executable(tst_choicestore tests/tst_choicestore.cpp src/ChoiceStore.cpp)
 target_include_directories(tst_choicestore PRIVATE src)

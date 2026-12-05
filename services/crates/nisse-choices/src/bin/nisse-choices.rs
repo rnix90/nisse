@@ -4,6 +4,7 @@
 //! Environment (tests and unusual layouts): `NISSE_CHOICES_MANIFESTS` (default /usr/share/nisse/choices.d),
 //! `NISSE_CHOICES_DIR` (default /var/lib/nisse/choices), `NISSE_CHOICES_TIMEOUT_SECS` (default 120).
 
+use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
@@ -155,7 +156,12 @@ fn main() -> ExitCode {
         }
         "change" => {
             let [id, value] = rest else { return usage() };
-            match open().and_then(|mut e| e.change(id, value)) {
+            // said once the answer is taken: whoever asked knows the password box is behind it. Not println!, which
+            // panics when whoever asked has gone.
+            let begun = || {
+                let _ = writeln!(std::io::stdout(), "changing");
+            };
+            match open().and_then(|mut e| e.change(id, value, begun)) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(e) => fail(&e),
             }

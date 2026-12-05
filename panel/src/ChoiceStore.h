@@ -20,6 +20,8 @@ class ChoiceStore : public QObject
     Q_PROPERTY(bool failed READ failed NOTIFY changed)
     // The id being changed; empty when nothing is.
     Q_PROPERTY(QString busy READ busy NOTIFY busyChanged)
+    // True from asking for a change until the engine says it has begun: the password box may be up.
+    Q_PROPERTY(bool asking READ asking NOTIFY askingChanged)
     Q_PROPERTY(QString errorId READ errorId NOTIFY errorChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
 
@@ -33,6 +35,7 @@ public:
     QString extras() const { return m_extras; }
     bool failed() const { return m_choicesFailed || m_extrasFailed; }
     QString busy() const { return m_busy; }
+    bool asking() const { return m_asking; }
     QString errorId() const { return m_errorId; }
     QString error() const { return m_error; }
 
@@ -42,12 +45,14 @@ public:
 signals:
     void changed();
     void busyChanged();
+    void askingChanged();
     void errorChanged();
 
 private:
     // Runs a listing; `done` gets what it printed, and whether a program that is there gave nothing usable.
     void list(const QString &program, const QStringList &arguments, std::function<void(const QByteArray &, bool)> done);
     void setError(const QString &id, const QString &error);
+    void setAsking(bool asking);
 
     QString m_choicesProgram;
     QString m_extrasProgram;
@@ -57,6 +62,7 @@ private:
     bool m_choicesFailed = false;
     bool m_extrasFailed = false;
     QString m_busy;
+    bool m_asking = false;
     QPointer<QProcess> m_changing;
     QString m_errorId;
     QString m_error;

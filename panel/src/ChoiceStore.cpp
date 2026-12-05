@@ -71,6 +71,14 @@ void ChoiceStore::setError(const QString &id, const QString &error)
     emit errorChanged();
 }
 
+void ChoiceStore::setAsking(bool asking)
+{
+    if (asking == m_asking)
+        return;
+    m_asking = asking;
+    emit askingChanged();
+}
+
 void ChoiceStore::change(const QString &id, const QString &value)
 {
     if (!m_busy.isEmpty())
@@ -78,12 +86,14 @@ void ChoiceStore::change(const QString &id, const QString &value)
     m_busy = id;
     emit busyChanged();
     setError({}, {});
+    setAsking(true);
 
     auto *process = new QProcess(this);
     m_changing = process;
     auto done = [this, process, id](const QString &error) {
         if (!error.isEmpty())
             setError(id, error);
+        setAsking(false);
         m_busy.clear();
         emit busyChanged();
         refresh();
@@ -107,6 +117,8 @@ void ChoiceStore::change(const QString &id, const QString &value)
         if (error == QProcess::FailedToStart)
             done(tr("Not changed."));
     });
+    // the engine's first words: it is running as root, so the box has been answered
+    connect(process, &QProcess::readyReadStandardOutput, this, [this] { setAsking(false); });
     // no time limit: an answer may install software
     process->start(m_elevateProgram, {m_choicesProgram, "change", id, value});
 }

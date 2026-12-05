@@ -148,6 +148,30 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(m_dir.filePath("done")), 5000);
     }
 
+    // The sidebar gets out of the password box's way until the engine says it is running.
+    void it_is_asking_until_the_engine_says_it_has_begun()
+    {
+        ChoiceStore store(choices(), extras(), elevate("sleep 0.5; echo changing; sleep 1"));
+        QVERIFY(!store.asking());
+        QSignalSpy asked(&store, &ChoiceStore::askingChanged);
+        store.change("ssh", "true");
+        QVERIFY(store.asking());
+        QTRY_VERIFY_WITH_TIMEOUT(!store.asking(), 5000);
+        QCOMPARE(store.busy(), QStringLiteral("ssh"));
+        QTRY_COMPARE_WITH_TIMEOUT(store.busy(), QString(), 5000);
+        QCOMPARE(asked.count(), 2);
+    }
+
+    void a_box_that_is_left_is_no_longer_asking()
+    {
+        for (const QString &program : {elevate("exit 127"), m_dir.filePath("absent")}) {
+            ChoiceStore store(choices(), extras(), program);
+            store.change("ssh", "true");
+            QTRY_COMPARE(store.busy(), QString());
+            QVERIFY(!store.asking());
+        }
+    }
+
     void a_password_program_that_is_missing_is_said()
     {
         ChoiceStore store(choices(), extras(), m_dir.filePath("absent"));

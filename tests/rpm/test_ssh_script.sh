@@ -21,6 +21,7 @@ export STUB_FX="$fx" STUB_LOG="$log"
 cat > "$bin/systemctl" <<'STUB'
 #!/bin/sh
 echo "systemctl $*" >> "$STUB_LOG"
+case "$1" in is-enabled) [ -e "$STUB_FX/sshd-on" ] ;; esac
 STUB
 cat > "$bin/firewall-cmd" <<'STUB'
 #!/bin/sh
@@ -67,6 +68,27 @@ run sh "$setup" true; grep -q 'firewall-offline-cmd --zone=home --add-service=ss
 rm -f "$fx/fw-down"
 
 run sh "$setup" maybe 2>/dev/null; [ "$?" = 2 ] && ok "a bad argument exits 2" || bad "bad argument not refused"
+
+# N-306h: the drop-in folder is root's alone on Fedora (0700), and the panel asks as the person: status must not read
+# "I may not look" as "off".
+folder="$(dirname "$conf")"
+if [ "$(id -u)" != 0 ] && mkdir -p "$folder" && chmod 000 "$folder" && [ ! -x "$folder" ]; then
+    chmod 700 "$folder"
+    run sh "$setup" true; : > "$fx/sshd-on"
+    chmod 000 "$folder"
+    [ "$(run sh "$setup" status)" = "true" ] && ok "as the person: status says true when SSH login is on" || bad "person, on: $(run sh "$setup" status)"
+    rm -f "$fx/sshd-on"
+    [ "$(run sh "$setup" status)" = "false" ] && ok "as the person: asked for but sshd not enabled says false" || bad "person, not enabled: $(run sh "$setup" status)"
+    chmod 700 "$folder"
+    run sh "$setup" false; : > "$fx/sshd-on"
+    chmod 000 "$folder"
+    [ "$(run sh "$setup" status)" = "false" ] && ok "as the person: status says false after an answer of no" || bad "person, off: $(run sh "$setup" status)"
+    rm -f "$fx/sshd-on" "$root/var/lib/nisse/ssh.state"
+    [ "$(run sh "$setup" status)" = "unset" ] && ok "as the person: status is unset before any answer" || bad "person, unset: $(run sh "$setup" status)"
+    chmod 700 "$folder"
+else
+    echo "note: this system cannot shut a folder to its owner: the person's status was not checked"
+fi
 
 # the preset: Fedora's 90-default.preset enables sshd.service, so the package ships a lower-numbered preset that disables it
 pre="$dir/84-nisse-ssh.preset"

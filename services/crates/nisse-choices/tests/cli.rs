@@ -381,3 +381,26 @@ fn only_the_owner_can_open_the_change_lock() {
         .mode();
     assert_eq!(mode & 0o777, 0o600, "{mode:o}");
 }
+
+// The panel steps out of the password box's way until the engine says it is running (N-306h).
+#[test]
+fn change_says_it_has_begun_before_it_applies() {
+    use std::io::{BufRead, BufReader};
+    let e = Env::new("change-begins");
+    e.manifest("10-mode.toml", "mode", 10, "firstboot", "slow");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_nisse-choices"))
+        .args(["change", "mode", "limited"])
+        .env("NISSE_CHOICES_MANIFESTS", e.dir.join("choices.d"))
+        .env("NISSE_CHOICES_DIR", e.dir.join("state"))
+        .env("NISSE_CHOICES_TIMEOUT_SECS", "5")
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut said = String::new();
+    BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut said)
+        .unwrap();
+    assert_eq!(said, "changing\n");
+    assert!(child.try_wait().unwrap().is_none(), "said only once it was over");
+    assert!(child.wait().unwrap().success());
+}

@@ -248,6 +248,7 @@ Item {
             // ---- authority and timeouts
             Label { text: "How much the AI may do"; font.bold: true }
             ComboBox {
+                wheelEnabled: false // scrolling the page changes nothing
                 id: authorityPicker
                 objectName: "authorityPicker"
                 Layout.fillWidth: true
@@ -260,6 +261,7 @@ Item {
                 Layout.fillWidth: true
                 Label { text: "An approval waits" }
                 SpinBox {
+                    wheelEnabled: false // scrolling the page changes nothing
                     id: expiryBox
                     objectName: "expiryBox"
                     from: 1
@@ -291,6 +293,7 @@ Item {
                                 onEditingFinished: root.renameBackend(frame.index, text)
                             }
                             ComboBox {
+                                wheelEnabled: false // scrolling the page changes nothing
                                 objectName: "kind-" + frame.index
                                 model: ["max", "ollama"]
                                 currentIndex: root.backendField(frame.index, "kind") === "ollama" ? 1 : 0
@@ -326,6 +329,7 @@ Item {
                         RowLayout {
                             Label { text: "If away, use" }
                             ComboBox {
+                                wheelEnabled: false // scrolling the page changes nothing
                                 objectName: "fallback-" + frame.index
                                 Layout.fillWidth: true
                                 model: ["nothing (fail)"].concat(root.backendNames().filter(function (n) { return n !== root.backendField(frame.index, "name") }))
@@ -358,6 +362,7 @@ Item {
                 Layout.fillWidth: true
                 Label { text: "Main (everything without its own choice)"; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 ComboBox {
+                    wheelEnabled: false // scrolling the page changes nothing
                     objectName: "mainPicker"
                     model: root.backendNames()
                     currentIndex: Math.max(0, model.indexOf(root.mainBackend))
@@ -376,6 +381,7 @@ Item {
                         text: modelData === "chat" ? "Chat and Code" : (modelData === "vision" ? "Eye" : "Background Jobs")
                     }
                     ComboBox {
+                        wheelEnabled: false // scrolling the page changes nothing
                         objectName: "route-" + routeRow.modelData
                         // with no choice of its own the eye is the system's, and other work goes to the main backend
                         model: [routeRow.modelData === "vision" ? "default" : "main"].concat(root.backendNames())

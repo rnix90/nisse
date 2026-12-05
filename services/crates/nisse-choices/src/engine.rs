@@ -266,7 +266,7 @@ impl Engine {
 
     /// Records one answer and applies that choice: what a front-end runs as root (N-306h). One at a time: whatever
     /// installs for an answer goes on after the window that asked for it is gone.
-    pub fn change(&mut self, id: &str, raw: &str) -> Result<(), String> {
+    pub fn change(&mut self, id: &str, raw: &str, begun: impl FnOnce()) -> Result<(), String> {
         fs::create_dir_all(&self.dir).map_err(|e| format!("cannot make {}: {e}", self.dir.display()))?;
         let lock = fs::File::options()
             .create(true)
@@ -279,6 +279,7 @@ impl Engine {
         // as things stand now that nobody else is changing them
         self.load()?;
         self.set(id, raw)?;
+        begun();
         let outcomes = self.apply(&ApplyOptions {
             id: Some(id.to_string()),
             ..ApplyOptions::default()

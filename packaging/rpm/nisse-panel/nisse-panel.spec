@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        27%{?dist}
+Release:        28%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -26,7 +26,7 @@ Requires:       hicolor-icon-theme
 Requires:       pipewire-utils
 # Settings changes a setup choice through pkexec and nisse-choices (N-306h)
 Requires:       /usr/bin/pkexec
-Recommends:     nisse-choices >= 0.1-7
+Recommends:     nisse-choices >= 0.1-8
 # the setup banner's Open Setup button starts nisse-welcome (N-515c)
 Recommends:     nisse-welcome
 
@@ -73,6 +73,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-28
+- Scrolling no longer changes a drop-down or number box under the pointer, and the sidebar steps behind the password box of a choice change (N-306h)
+
 * Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-27
 - Settings has a Choices section: what setup asked can be changed later, after an administrator's password (N-306h)
 

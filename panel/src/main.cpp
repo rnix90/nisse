@@ -472,6 +472,9 @@ int main(int argc, char *argv[])
     std::unique_ptr<EdgeStrip> strip;
     if (docked && panelWindow) {
         LayerShellDock::dockSidebar(panelWindow, kSidebarWidth); // before the first show: that is what makes it a layer surface
+        // the password box of a choice change must not be under the sidebar (N-306h)
+        QObject::connect(&choiceStore, &ChoiceStore::askingChanged, panelWindow,
+                         [&choiceStore, panelWindow] { LayerShellDock::setBehind(panelWindow, choiceStore.asking()); });
         // Closed means UNMAPPED, and every open maps the surface fresh: KWin activates a layer surface when it is shown, but did not
         // honor a later activation request (live check 2026-11-19, Wayland trace: one keyboard enter at the first map, no key after).
         QObject::connect(&sidebar, &Sidebar::mapRequested, panelWindow, [&] { panelWindow->show(); });

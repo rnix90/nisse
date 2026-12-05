@@ -4,7 +4,8 @@
 #   nisse-ssh-setup true     sshd is enabled and started, set to key-only login (no password, no root), and the ssh firewall service is
 #                            opened in the HOME zone only (a connection is home only when the person said it is a trustworthy network)
 #   nisse-ssh-setup false    sshd is stopped and disabled, the nisse drop-in is removed and the firewall service leaves the home zone
-#   nisse-ssh-setup status   true while the drop-in is there, false after an answer of no, unset before any answer
+#   nisse-ssh-setup status   true while the drop-in is there, false after an answer of no, unset before any answer. The drop-in's
+#                            folder is root's alone: for anyone else, true is "yes was answered and sshd is enabled"
 # The stock firewall puts the ssh service in the public zone (nisse's default) as well as in home, which would open port 22 on every network
 # the moment sshd runs. So either answer takes ssh out of the public zone: it is only ever open on connections marked as home.
 # The login rules live in /etc/ssh/sshd_config.d/10-nisse.conf: Fedora's sshd_config reads that folder first and the first value wins, so
@@ -16,7 +17,10 @@ state="$root/var/lib/nisse/ssh.state"
 
 case "${1-}" in
     status)
+        folder="$(dirname "$dropin")"
         if [ -f "$dropin" ]; then echo true
+        # not allowed to look is not "off": the panel asks as the person (N-306h)
+        elif [ -d "$folder" ] && [ ! -x "$folder" ] && [ "$(cat "$state" 2>/dev/null)" = true ]             && systemctl is-enabled --quiet sshd.service; then echo true
         elif [ -f "$state" ]; then echo false
         else echo unset
         fi

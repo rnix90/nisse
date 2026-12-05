@@ -36,6 +36,12 @@ void dockSidebar(QWindow *window, int width)
     lw->setMargins(QMargins(0, 0, -width, 0)); // start out of sight
 }
 
+void setBehind(QWindow *window, bool behind)
+{
+    LayerShellQt::Window::get(window)->setLayer(behind ? LayerShellQt::Window::LayerBottom : LayerShellQt::Window::LayerTop);
+    window->requestUpdate(); // the new layer takes effect with the next frame
+}
+
 void setMargin(QWindow *window, int margin)
 {
     LayerShellQt::Window::get(window)->setMargins(QMargins(0, 0, margin, 0));
