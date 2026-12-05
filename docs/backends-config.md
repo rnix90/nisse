@@ -56,7 +56,7 @@ the session's own model. A missing route never means `main` here.
 # /etc/nisse/eye.toml: one backend without a name
 kind = "ollama"
 base_url = "http://127.0.0.1:11434"
-model = "qwen3-vl:2b"
+model = "qwen3-vl:8b-instruct"
 ```
 
 `eye_pictures = false`, at the top of `backends.toml`, is "Never Send Pictures to Claude": with a model eye the screen

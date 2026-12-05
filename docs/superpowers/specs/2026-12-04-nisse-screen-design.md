@@ -151,7 +151,7 @@ system default; each person can change it later, including to a model on another
   tool; an AI with a shell could take a screenshot itself.
 - A local eye with the switch off that cannot be reached: `observe` says so, `look` still works.
 - The local model is Ollama's own build plus a vision model (the earlier project's, `qwen3-vl:8b-instruct`), downloaded
-  after setup like the other optional software, never part of the image, both parts of the program pinned by sha256.
+  after setup, never part of the image: both parts of the program pinned by sha256, the model by its name only.
   Setup says it needs a capable graphics card. (Bert, 2026-12-05, after a test: Fedora 44's `ollama` 0.12.11 uses only
   AMD cards or the CPU and cannot load this model.)
 - Ollama's build carries NVIDIA's proprietary CUDA libraries, so choosing the local model shows terms with Accept first
