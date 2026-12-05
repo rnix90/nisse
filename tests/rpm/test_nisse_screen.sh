@@ -73,7 +73,7 @@ if command -v systemd-analyze >/dev/null 2>&1; then
 fi
 
 req="$(rpm -qp --requires "$rpmf")"
-for dep in spectacle libdrm xkeyboard-config; do
+for dep in spectacle libdrm xkeyboard-config curl; do
     grep -qxE "$dep( .*)?" <<< "$req" || fail "nisse-screen must require $dep"
 done
 out="$(rpmlint -r tests/rpm/nisse-screen.rpmlintrc "$rpmf" 2>&1 || true)"
