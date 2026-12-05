@@ -115,6 +115,7 @@ tools.wait(10)
 # A stand-in for the local eye model: it answers every question the same way, so what is checked is that the AI's tools
 # ask it and hand on its words instead of a picture. Run as root, which names it the system's eye.
 STAND_IN_EYE = r"""import json
+import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 
@@ -132,7 +133,7 @@ class Eye(BaseHTTPRequestHandler):
         pass
 
 
-HTTPServer(("127.0.0.1", 11435), Eye).serve_forever()
+HTTPServer(("127.0.0.1", int(sys.argv[1]) if len(sys.argv) > 1 else 11435), Eye).serve_forever()
 """
 # the system's eye is the stand-in, and the person keeps pictures to themselves
 EYE_ON = r"""python3 /tmp/standin_eye.py >/dev/null 2>&1 &
@@ -153,6 +154,19 @@ name = "max"
 kind = "max"
 ' | U tee $H/.config/nisse/backends.toml >/dev/null
 sleep 1"""
+# nisse's own model server: with its mark in place, only the service's account may answer on its port. Run as root,
+# after EYE_ON, once with the person's program on the port and once with the service's account there.
+OWN_EYE = r"""mkdir -p /opt/ollama
+echo check >/opt/ollama/.nisse-version
+chmod -R a+rX /opt/ollama /tmp/standin_eye.py /etc/nisse/eye.toml
+sed -i 's/11435/11434/' /etc/nisse/eye.toml
+on_port() { ss -Hltnp "src 127.0.0.1:11434" | grep -o 'pid=[0-9]*' | cut -d= -f2; }
+asked() { sleep 2; U python3 /tmp/mcp.py; kill $(on_port); sleep 1; }
+AS python3 /tmp/standin_eye.py 11434 >/dev/null 2>&1 &
+asked
+[ "$WHO" = last ] && rm -rf /opt/ollama
+true"""
+
 EYE_OFF = r"""kill $(cat /tmp/standin_eye.pid)
 rm -f /etc/nisse/eye.toml
 H=/home/$NAME
@@ -347,6 +361,9 @@ def judge(facts):
         problems.append(f"the desktop did not take the variant layout, so typing under it is unchecked: {facts.get('layouts')}")
     if facts.get("second") != {"group": "u 1", "typed": "yz@"}:
         problems.append(f"typing under the second layout of two was wrong or not reached: {facts.get('second')}")
+    own = facts.get("own_eye") or {}
+    if "another program" not in (own.get("squatter") or "") or "A stand-in screen." not in (own.get("service") or ""):
+        problems.append(f"nisse's own eye was not told apart from another program on its port: {own}")
     if facts.get("socket_cloexec") is not True:
         problems.append("the programs the service starts are handed its socket, or that was not looked at")
     if facts.get("midway") != "approval_waiting":
@@ -608,6 +625,11 @@ def use_tools(guest, facts):
     guest.vm.put("/tmp/standin_eye.py", STAND_IN_EYE.encode())
     guest.run(EYE_ON)
     facts["eye"] = mcp_answer(guest.run("U python3 /tmp/mcp.py look"))
+    service = "setpriv --reuid=nisse-ollama --regid=nisse-ollama --clear-groups"
+    facts["own_eye"] = {
+        who: mcp_answer(guest.run(f"WHO={when}\n" + OWN_EYE.replace("AS ", f"{account} "))).get("said")
+        for who, account, when in (("squatter", "U", "first"), ("service", service, "last"))
+    }
     guest.run(EYE_OFF)
 
 

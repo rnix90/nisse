@@ -5,7 +5,7 @@
 
 Name:           nisse-screen
 Version:        0.1
-Release:        7%{?dist}
+Release:        8%{?dist}
 Summary:        nisse screen control: an AI can see the screen and use the pointer and keyboard
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -79,6 +79,9 @@ install -dm 0755 %{buildroot}%{_sysconfdir}/nisse-screen
 %dir %{_sysconfdir}/nisse-screen
 
 %changelog
+* Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-8
+- The local model is asked only while nisse's own service holds its port.
+
 * Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-7
 - Programs the service starts no longer hold its socket; a kill switch and a waiting approval get in and take effect
   while the AI is busy (N-621)

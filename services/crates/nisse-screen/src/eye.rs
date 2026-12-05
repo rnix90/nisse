@@ -4,6 +4,8 @@
 //! The request goes through `curl`, which uses the system's certificates and needs no HTTP library here.
 
 use std::io::Write;
+use std::net::IpAddr;
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 use base64::engine::general_purpose::STANDARD;
@@ -92,15 +94,107 @@ pub fn parse_box(text: &str, w: u32, h: u32) -> Option<(i32, i32, i32, i32)> {
     (area * 2 <= i64::from(w) * i64::from(h)).then_some((x1, y1, x2, y2))
 }
 
+/// nisse's own model server. It is checked for before and after each question (Bert, 2026-12-05): its port is one any
+/// program on this computer can take while the service is down, and who takes it would speak for the screen.
+#[derive(Debug, Clone)]
+pub struct Own {
+    pub port: u16,
+    /// The service's account; None when there is no such account.
+    pub owner: Option<u32>,
+    /// Present once nisse has put its model server on this computer.
+    pub mark: PathBuf,
+}
+
+impl Own {
+    /// As nisse's packages set it up (nisse-ollama.service, nisse-fetch-ollama).
+    pub fn system() -> Own {
+        Own {
+            port: 11434,
+            owner: std::fs::read_to_string("/etc/passwd")
+                .ok()
+                .and_then(|accounts| uid_of(&accounts, "nisse-ollama")),
+            mark: "/opt/ollama/.nisse-version".into(),
+        }
+    }
+
+    /// Whether `url` means nisse's own server: it is installed, and the address is its port on this computer.
+    fn is_meant_by(&self, url: &str) -> bool {
+        // not knowing counts as installed
+        if matches!(self.mark.metadata(), Err(e) if e.kind() == std::io::ErrorKind::NotFound) {
+            return false;
+        }
+        let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+        let address = rest.split(['/', '?', '#']).next().unwrap_or_default();
+        let Some((host, port)) = address.rsplit_once(':') else {
+            return false;
+        };
+        let host = host.trim_start_matches('[').trim_end_matches(']');
+        let here = host.eq_ignore_ascii_case("localhost")
+            || host
+                .parse::<IpAddr>()
+                .is_ok_and(|ip| ip.is_loopback() || ip.is_unspecified());
+        here && port.parse() == Ok(self.port)
+    }
+
+    /// Whether the service's account is the one listening. The kernel's table says whose each socket is, to anyone.
+    fn held(&self) -> Result<(), String> {
+        let table = std::fs::read_to_string("/proc/net/tcp")
+            .map_err(|_| "who answers for nisse's local model cannot be seen")?;
+        // 127.0.0.1 as the table writes it; state 0A is listening
+        let address = format!("0100007F:{:04X}", self.port);
+        let owners: Vec<Option<u32>> = table
+            .lines()
+            .map(|line| line.split_whitespace().collect::<Vec<_>>())
+            .filter(|field| field.len() > 7 && field[1] == address && field[3] == "0A")
+            .map(|field| field[7].parse().ok())
+            .collect();
+        if owners.is_empty() {
+            // an address for every interface takes this computer's own too
+            let any = format!(":{:04X}", self.port);
+            let taken = table.lines().any(|line| {
+                let field: Vec<_> = line.split_whitespace().collect();
+                field.len() > 3 && field[1].ends_with(&any) && field[3] == "0A"
+            });
+            return Err(if taken {
+                IMPOSTOR.into()
+            } else {
+                "nisse's local model is not running".into()
+            });
+        }
+        match self.owner {
+            Some(owner) if owners.iter().all(|o| *o == Some(owner)) => Ok(()),
+            _ => Err(IMPOSTOR.into()),
+        }
+    }
+}
+
+const IMPOSTOR: &str = "another program is answering for nisse's local model";
+
+/// The number of `name` in the text of /etc/passwd.
+fn uid_of(accounts: &str, name: &str) -> Option<u32> {
+    accounts.lines().find_map(|line| {
+        let mut field = line.split(':');
+        (field.next() == Some(name)).then(|| field.nth(1)?.parse().ok())?
+    })
+}
+
 #[derive(Debug, Clone)]
 pub struct OllamaEye {
     url: String,
     model: String,
+    own: Own,
 }
 
 impl OllamaEye {
     pub fn new(url: String, model: String) -> OllamaEye {
-        OllamaEye { url, model }
+        let own = Own::system();
+        OllamaEye { url, model, own }
+    }
+
+    /// The same eye, with nisse's own server described as given.
+    pub fn holding(mut self, own: Own) -> OllamaEye {
+        self.own = own;
+        self
     }
 
     fn chat(&self, prompt: &str, png: &[u8]) -> Result<String, String> {
@@ -112,7 +206,19 @@ impl OllamaEye {
             "messages": [{ "role": "user", "content": prompt, "images": [STANDARD.encode(png)] }],
         })
         .to_string();
-        let (status, reply) = post(&format!("{}/api/chat", self.url.trim_end_matches('/')), body.as_bytes())?;
+        // nisse's own server is asked where it listens, whatever name was used for this computer
+        let own = self.own.is_meant_by(&self.url);
+        let url = if own {
+            self.own.held()?;
+            format!("http://127.0.0.1:{}", self.own.port)
+        } else {
+            self.url.trim_end_matches('/').to_string()
+        };
+        let (status, reply) = post(&format!("{url}/api/chat"), body.as_bytes())?;
+        if own {
+            // an answer made while the port changed hands is nobody's to trust
+            self.own.held()?;
+        }
         let reply: Value = serde_json::from_str(&reply).unwrap_or(Value::Null);
         if let Some(error) = reply["error"].as_str() {
             return Err(error.to_string());

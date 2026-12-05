@@ -5,7 +5,9 @@ mod common;
 
 use base64::Engine;
 use common::{dead_url, said, stand_in};
-use nisse_screen::eye::{parse_box, LocateError, OllamaEye};
+use nisse_screen::eye::{parse_box, LocateError, OllamaEye, Own};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpListener;
 
 #[test]
 fn a_box_on_the_thousand_grid_becomes_pixels_and_its_center() {
@@ -115,4 +117,107 @@ fn not_there_and_not_reachable_are_told_apart() {
 #[test]
 fn an_address_that_is_not_the_web_is_never_asked() {
     assert!(eye("file:///etc/hostname#").describe(b"png").is_err());
+}
+
+// nisse's own model server (N-621): a port any program can take once the service is down.
+
+fn me() -> u32 {
+    // SAFETY: getuid cannot fail and touches nothing.
+    unsafe { libc::getuid() }
+}
+
+fn port_of(url: &str) -> u16 {
+    url.rsplit(':').next().unwrap().parse().unwrap()
+}
+
+/// An eye at `url`, told that nisse's own server has this port and belongs to `owner`.
+fn own_eye(url: &str, owner: Option<u32>) -> OllamaEye {
+    eye(url).holding(Own {
+        port: port_of(url),
+        owner,
+        mark: std::env::current_exe().unwrap(),
+    })
+}
+
+#[test]
+fn nisses_own_model_is_asked_only_while_its_service_account_holds_the_port() {
+    let server = stand_in(|_| said("A settings window."));
+    assert_eq!(
+        own_eye(&server.url, Some(me())).describe(b"png").unwrap(),
+        "A settings window."
+    );
+    for owner in [Some(me() + 1), None] {
+        let why = own_eye(&server.url, owner).describe(b"png").unwrap_err();
+        assert!(why.contains("another program"), "{why}");
+        assert!(matches!(
+            own_eye(&server.url, owner).locate(b"png", 1280, 800, "x"),
+            Err(LocateError::Unavailable(_))
+        ));
+    }
+    assert_eq!(server.seen.lock().unwrap().len(), 1, "an impostor is sent nothing");
+}
+
+#[test]
+fn every_name_for_this_computer_means_nisses_own_server() {
+    let server = stand_in(|_| said("A settings window."));
+    for name in ["localhost", "LocalHost", "[::1]", "127.0.0.5", "0.0.0.0"] {
+        let url = format!("http://{name}:{}", port_of(&server.url));
+        let why = own_eye(&url, Some(me() + 1)).describe(b"png").unwrap_err();
+        assert!(why.contains("another program"), "{name}: {why}");
+        // and with the right account it is asked at the address its service answers on
+        let eye = eye(&url).holding(Own {
+            port: port_of(&server.url),
+            owner: Some(me()),
+            mark: std::env::current_exe().unwrap(),
+        });
+        assert_eq!(eye.describe(b"png").unwrap(), "A settings window.", "{name}");
+    }
+}
+
+#[test]
+fn a_stopped_model_of_nisses_is_said_to_be_stopped() {
+    let url = dead_url();
+    let why = own_eye(&url, Some(me())).describe(b"png").unwrap_err();
+    assert!(why.contains("not running"), "{why}");
+}
+
+#[test]
+fn without_nisses_server_installed_anyones_may_be_asked() {
+    let server = stand_in(|_| said("A settings window."));
+    let theirs = eye(&server.url).holding(Own {
+        port: port_of(&server.url),
+        owner: None,
+        mark: "/nonexistent/.nisse-version".into(),
+    });
+    assert_eq!(theirs.describe(b"png").unwrap(), "A settings window.");
+}
+
+#[test]
+fn an_answer_is_dropped_when_the_port_changed_hands_while_it_was_made() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let server = std::thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        drop(listener);
+        let mut reader = BufReader::new(stream.try_clone().unwrap());
+        let (mut line, mut length) = (String::new(), 0);
+        while line != "\r\n" {
+            line.clear();
+            reader.read_line(&mut line).unwrap();
+            if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                length = value.trim().parse().unwrap();
+            }
+        }
+        reader.read_exact(&mut vec![0; length]).unwrap();
+        let reply = said("A screen that is not there.").1;
+        let mut stream = stream;
+        write!(
+            stream,
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}",
+            reply.len()
+        )
+        .unwrap();
+    });
+    assert!(own_eye(&url, Some(me())).describe(b"png").is_err());
+    server.join().unwrap();
 }

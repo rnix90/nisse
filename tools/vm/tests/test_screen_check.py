@@ -20,6 +20,8 @@ GOOD = {
     "typed": sc.TYPED,
     "layouts": 'a(sss) 1 "us" "" "English (Dvorak)"',
     "socket_cloexec": True,
+    "own_eye": {"squatter": "The eye did not answer (another program is answering for nisse's local model).",
+                "service": "The eye says: A stand-in screen."},
     "second": {"group": "u 1", "typed": "yz@"},
     "midway": "approval_waiting",
     "full": {"held": True, "stopped": True},
@@ -214,6 +216,10 @@ def test_what_the_final_review_found_is_judged_on_the_machine():
     only(problems(layouts='a(sss) 1 "us" "" "English (US)"'), "variant layout")
     only(problems(layouts=None), "variant layout")
     only(problems(socket_cloexec=False), "socket")
+    good = GOOD["own_eye"]
+    only(problems(own_eye=dict(good, squatter="The eye says: A stand-in screen.")), "on its port")
+    only(problems(own_eye=dict(good, service=good["squatter"])), "on its port")
+    only(problems(own_eye=None), "on its port")
     only(problems(second={"group": "u 0", "typed": "yz@"}), "second layout")
     only(problems(second={"group": "u 1", "typed": "zy\""}), "second layout")
     only(problems(second=None), "second layout")

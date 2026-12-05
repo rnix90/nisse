@@ -97,6 +97,11 @@ Measured 2026-12-05 in a virtual machine, CPU only (8 cores), on a 1280x800 scre
 found; about 80 s for a new screen, under 10 s for a further question about the same one; about 8 GB of memory while the
 model is loaded. Not measured on a graphics card.
 
+Once nisse has put its model server on a computer, the tools ask this computer's port 11434 only while the service's own
+account is the one listening there, and look again before they believe the answer (Bert, 2026-12-05). Otherwise the eye
+does not answer, and says whether the service is stopped or another program is there. Any name for this computer at that
+port counts. An eye on another port or another computer is not checked.
+
 ## Who may use it
 
 | Caller | May |
@@ -180,8 +185,10 @@ because approvals are saved and logged.
 - Fedora's `plasma-keyboard` takes those keys always. With it, a login screen that followed a sign-out refused a typed
   password in 1 of 5 tries (30 ms waits). nisse ships a rebuild (`packaging/rpm/plasma-keyboard`): 12 of 12 logins with
   no waits, and its on-screen keyboard still appears on touch and types into the password box (virtual touchscreen).
-- The local model answers any program on this computer, and its model files are not pinned: Ollama checks them
-  against its registry. Who answers on the port is checked at install, not at each look.
+- The local model answers any program on this computer, so such a program can replace the model; its model files are
+  not pinned: Ollama checks them against its registry.
+- The check of who holds the model's port looks before and after each question, not at the connection itself: a program
+  that took over in between and had left again before the answer was read would go unnoticed.
 - A newer pinned version does not reinstall by itself: choose Claude, then Local Model again.
 - The local eye was installed from start to finish only on a virtual machine with SELinux permissive (no denials
   recorded). The installer's check of who answers its port was added later and tried on its own with the same Ollama.
@@ -196,5 +203,6 @@ because approvals are saved and logged.
 - The local eye's installer: `bash tests/rpm/test_fetch_ollama.sh`.
 - The patched keyboard: `tools/rpm/mock-build.sh plasma-keyboard && bash tests/rpm/test_plasma_keyboard.sh`.
 - A real machine: `tools/vm/screen_check.py` walks the first-boot setup, logs in, unlocks, reads back typed text and
-  kills the service while a key is held, lets a second mouse stand in for the person, unlocks with a saved password, and reads the tray's indicator
+  kills the service while a key is held, lets a second mouse stand in for the person, unlocks with a saved password, tries a
+  stranger on the local model's port, and reads the tray's indicator
   (see its docstring).
