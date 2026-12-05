@@ -12,7 +12,7 @@ qt_add_executable(nisse-panel src/main.cpp)
 qt_add_qml_module(nisse-panel
     URI Nisse.Panel
     VERSION 1.0
-    QML_FILES qml/Main.qml qml/ChatView.qml qml/AuditView.qml qml/StatusBar.qml qml/ApprovalsView.qml qml/SessionTabs.qml qml/RemoteSwitch.qml qml/KillSwitchBar.qml qml/ConfigView.qml qml/ConnectionBanner.qml qml/DevicesView.qml qml/UndoView.qml qml/SavedPasswords.qml qml/ChoicesView.qml
+    QML_FILES qml/Main.qml qml/ChatView.qml qml/AuditView.qml qml/StatusBar.qml qml/ApprovalsView.qml qml/SessionTabs.qml qml/RemoteSwitch.qml qml/KillSwitchBar.qml qml/ConfigView.qml qml/ConnectionBanner.qml qml/DevicesView.qml qml/UndoView.qml qml/SavedPasswords.qml qml/ChoicesView.qml qml/PageComboBox.qml
     SOURCES src/DaemonClient.h src/DaemonClient.cpp src/ApprovalNotifier.h src/ApprovalNotifier.cpp
             src/MicWatcher.h src/MicWatcher.cpp src/DesktopNotify.h src/DesktopNotify.cpp src/LauncherBadge.h src/LauncherBadge.cpp
             src/Sidebar.h src/Sidebar.cpp src/PanelService.h src/PanelService.cpp src/LayerShellDock.h src/LayerShellDock.cpp
@@ -28,9 +28,12 @@ target_link_libraries(tst_chat PRIVATE Qt6::QuickTest Qt6::Quick)
 add_test(NAME tst_chat COMMAND tst_chat)
 set_tests_properties(tst_chat PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-# The wheel under the desktop's own style, as on an installed system (N-306h): that style turns wheel changes on.
-add_test(NAME tst_wheel_desktop COMMAND tst_chat -input ${CMAKE_CURRENT_SOURCE_DIR}/tests/tst_wheel.qml)
-set_tests_properties(tst_wheel_desktop PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_CONTROLS_STYLE=org.kde.desktop")
+# The wheel under the styles an installed system can give the panel (N-306h): Plasma's Breeze, which is what it gets, adds
+# a wheel handler to every drop-down; the desktop style turns wheelEnabled on.
+foreach(style breeze desktop)
+    add_test(NAME tst_wheel_${style} COMMAND tst_chat -input ${CMAKE_CURRENT_SOURCE_DIR}/tests/tst_wheel.qml)
+    set_tests_properties(tst_wheel_${style} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_CONTROLS_STYLE=org.kde.${style}")
+endforeach()
 
 # The install choices as Settings reads and changes them (N-306h): scripts stand in for the programs.
 add_executable(tst_choicestore tests/tst_choicestore.cpp src/ChoiceStore.cpp)

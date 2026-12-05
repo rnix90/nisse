@@ -27,10 +27,18 @@ TestCase {
         function change(id, value) { changes.push([id, value]) }
     }
 
-    ChoicesView {
-        id: view
-        width: parent.width
-        store: stub
+    Flickable {
+        id: page
+        anchors.fill: parent
+        contentWidth: width
+        contentHeight: view.height + 800
+        clip: true
+
+        ChoicesView {
+            id: view
+            width: page.width
+            store: stub
+        }
     }
 
     function test_the_wheel_over_a_choice_asks_for_nothing() {
@@ -42,5 +50,7 @@ TestCase {
         wait(50)
         compare(JSON.stringify(stub.changes), "[]")
         compare(combo.currentIndex, 0)
+        // and the page still scrolls with the pointer over it
+        tryVerify(function () { return page.contentY > 0 })
     }
 }

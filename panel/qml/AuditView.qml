@@ -194,16 +194,14 @@ Item {
         }
         RowLayout {
             Layout.fillWidth: true
-            ComboBox {
-                wheelEnabled: false // scrolling the page changes nothing
+            PageComboBox {
                 objectName: "sourceBox"
                 Layout.fillWidth: true
                 model: ["Any Source", "Daemon Sessions", "Terminal Sessions"]
                 currentIndex: root.sourceFilter === "terminal" ? 2 : (root.sourceFilter === "daemon" ? 1 : 0)
                 onActivated: { root.sourceFilter = currentIndex === 2 ? "terminal" : (currentIndex === 1 ? "daemon" : ""); root.search() }
             }
-            ComboBox {
-                wheelEnabled: false // scrolling the page changes nothing
+            PageComboBox {
                 objectName: "rangeBox"
                 Layout.fillWidth: true
                 model: ["Any Time", "Last Hour", "Last 24 Hours", "Last 7 Days"]
@@ -212,8 +210,7 @@ Item {
         }
         RowLayout {
             Layout.fillWidth: true
-            ComboBox {
-                wheelEnabled: false // scrolling the page changes nothing
+            PageComboBox {
                 objectName: "sessionBox"
                 Layout.fillWidth: true
                 textRole: "text"
@@ -221,8 +218,7 @@ Item {
                 model: root.sessionChoices
                 onActivated: { root.sessionFilter = root.sessionChoices[currentIndex].value; root.search() }
             }
-            ComboBox {
-                wheelEnabled: false // scrolling the page changes nothing
+            PageComboBox {
                 objectName: "kindBox"
                 Layout.fillWidth: true
                 model: root.kinds.map(function (k) { return k === "" ? "Any Kind" : k })

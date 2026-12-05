@@ -499,8 +499,7 @@ Item {
             Layout.margins: 4
             visible: root.selectedId !== "" && root.backendChoices.length > 0
             Label { text: "Backend:" }
-            ComboBox {
-                wheelEnabled: false // scrolling the page changes nothing
+            PageComboBox {
                 id: backendPicker
                 objectName: "backendPicker"
                 Layout.fillWidth: true
