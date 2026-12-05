@@ -18,6 +18,8 @@ Item {
 
     property var draft: ({ authority: "autonomous", approval_expiry_secs: 900, fallback: true, main: "", backends: [], routes: ({}) })
     property var targets: ({})
+    /// The eye of a person who chose none is a model (set at first boot).
+    property bool systemEyeModel: false
     property string original: ""
     property string source: "file"
     property string loadError: ""
@@ -30,6 +32,15 @@ Item {
     readonly property bool fallbackOn: draft.fallback === true
     readonly property string mainBackend: draft.main
     readonly property bool dirty: JSON.stringify(draft) !== original
+    readonly property bool modelEye: {
+        var chosen = draft.routes ? draft.routes.vision : undefined
+        if (!chosen)
+            return systemEyeModel
+        for (var i = 0; i < draft.backends.length; ++i)
+            if (draft.backends[i].name === chosen)
+                return draft.backends[i].kind === "ollama"
+        return false
+    }
 
     // ---- loading and saving
 
@@ -44,6 +55,7 @@ Item {
             errorText = "The settings could not be read from the daemon."
             return
         }
+        systemEyeModel = reply.system_eye_model === true
         var cfg = JSON.parse(JSON.stringify(reply.config))
         targets = cfg.targets ? cfg.targets : ({})
         delete cfg.targets
@@ -93,6 +105,7 @@ Item {
     function setAuthority(a) { var d = copy(); d.authority = a; draft = d }
     function setExpiry(secs) { var d = copy(); d.approval_expiry_secs = secs; draft = d }
     function setFallback(on) { var d = copy(); d.fallback = on; draft = d }
+    function setNeverSendPictures(never) { var d = copy(); d.eye_pictures = !never; draft = d }
     function setMain(name) { var d = copy(); d.main = name; draft = d }
 
     function setRoute(category, name) {
@@ -356,16 +369,26 @@ Item {
                     required property string modelData
                     Layout.fillWidth: true
                     Label {
+                        objectName: "routeName-" + routeRow.modelData
                         Layout.fillWidth: true
-                        text: modelData === "chat" ? "Chat and Code" : (modelData === "vision" ? "Looking at Images" : "Background Jobs")
+                        text: modelData === "chat" ? "Chat and Code" : (modelData === "vision" ? "Eye" : "Background Jobs")
                     }
                     ComboBox {
                         objectName: "route-" + routeRow.modelData
-                        model: ["main"].concat(root.backendNames())
-                        currentIndex: Math.max(0, model.indexOf(root.routeOf(routeRow.modelData) === "" ? "main" : root.routeOf(routeRow.modelData)))
+                        // with no choice of its own the eye is the system's, and other work goes to the main backend
+                        model: [routeRow.modelData === "vision" ? "default" : "main"].concat(root.backendNames())
+                        currentIndex: root.routeOf(routeRow.modelData) === "" ? 0 : root.backendNames().indexOf(root.routeOf(routeRow.modelData)) + 1
                         onActivated: root.setRoute(routeRow.modelData, currentIndex === 0 ? "" : model[currentIndex])
                     }
                 }
+            }
+
+            Switch {
+                objectName: "neverSendPictures"
+                text: "Never Send Pictures to Claude"
+                visible: root.modelEye
+                checked: root.draft.eye_pictures === false
+                onToggled: root.setNeverSendPictures(checked)
             }
 
             // ---- save

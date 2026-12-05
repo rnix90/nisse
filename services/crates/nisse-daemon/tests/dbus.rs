@@ -2003,7 +2003,7 @@ mod kill_switch {
         let _: String = r.s.proxy.call("SetRemoteAccess", &(false,)).await.unwrap();
     }
 
-    async fn start_daemon(daemon: Daemon) -> Proxy<'static> {
+    pub(super) async fn start_daemon(daemon: Daemon) -> Proxy<'static> {
         let (a, b) = tokio::net::UnixStream::pair().unwrap();
         let server = zbus::connection::Builder::unix_stream(a)
             .server(zbus::Guid::generate())
@@ -2029,6 +2029,33 @@ mod config_api {
     async fn get(s: &Setup) -> serde_json::Value {
         let text: String = s.proxy.call("GetConfig", &()).await.unwrap();
         serde_json::from_str(&text).unwrap()
+    }
+
+    /// The panel offers "Never Send Pictures to Claude" when the eye is a model, which it may be without any route of
+    /// the person's own (N-621).
+    #[tokio::test]
+    async fn it_says_whether_the_system_default_eye_is_a_model() {
+        let dir = scratch("cfg-eye");
+        let eye = dir.join("eye.toml");
+        let daemon = Daemon::new(Arc::new(FakeRunner), dir.join("backends.toml"), dir.join("audit.jsonl"))
+            .with_system_eye_file(eye.clone());
+        let proxy = super::kill_switch::start_daemon(daemon).await;
+        let ask = || async {
+            let text: String = proxy.call("GetConfig", &()).await.unwrap();
+            serde_json::from_str::<serde_json::Value>(&text).unwrap()
+        };
+        assert_eq!(ask().await["system_eye_model"], false);
+        std::fs::write(
+            &eye,
+            "kind = \"ollama\"
+base_url = \"http://127.0.0.1:11434\"
+model = \"m\"
+",
+        )
+        .unwrap();
+        assert_eq!(ask().await["system_eye_model"], true);
+        std::fs::write(&eye, "kind = ").unwrap();
+        assert_eq!(ask().await["system_eye_model"], false);
     }
 
     #[tokio::test]

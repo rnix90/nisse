@@ -205,6 +205,34 @@ TestCase {
         compare(stub.saved[0].main, "here")
     }
 
+    // The eye (N-621): its row is the "vision" route, and with no route it is the system's default, not the main backend.
+    function test_the_eye_row_is_named_and_defaults_to_the_system_choice() {
+        compare(findChild(view, "routeName-vision").text, "Eye")
+        var picker = findChild(view, "route-vision")
+        compare(picker.model[0], "default")
+        compare(picker.model[picker.currentIndex], "here")
+        compare(findChild(view, "route-chat").model[0], "main")
+    }
+
+    function test_never_send_pictures_is_offered_for_a_model_eye_only_and_saved() {
+        var toggle = findChild(view, "neverSendPictures")
+        compare(toggle.text, "Never Send Pictures to Claude")
+        verify(toggle.visible, "the eye is the model here")
+        verify(!toggle.checked)
+        mouseClick(toggle)
+        mouseClick(findChild(view, "saveButton"))
+        compare(stub.saved[0].eye_pictures, false)
+        verify(toggle.checked, "kept after the reload")
+        view.setRoute("vision", "max")
+        verify(!toggle.visible, "Claude is the eye")
+        view.setRoute("vision", "")
+        verify(!toggle.visible, "no route and the system's eye is Claude")
+        stub.reply = { config: baseConfig(), source: "file", error: null, path: "p", system_eye_model: true }
+        view.load()
+        view.setRoute("vision", "")
+        verify(toggle.visible, "no route and the system's eye is a model")
+    }
+
     function test_a_route_set_to_nothing_is_left_out_of_what_is_saved() {
         view.setRoute("vision", "")
         mouseClick(findChild(view, "saveButton"))

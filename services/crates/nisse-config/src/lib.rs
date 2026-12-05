@@ -254,7 +254,8 @@ struct SystemEye {
     model: Option<String>,
 }
 
-fn load_system_eye(path: &Path) -> Result<Option<Backend>, ConfigError> {
+/// The system's default eye; None when there is no such file.
+pub fn load_system_eye(path: &Path) -> Result<Option<Backend>, ConfigError> {
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),

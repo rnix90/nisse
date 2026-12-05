@@ -91,6 +91,8 @@ impl Drop for Batch {
 struct Core {
     runner: Arc<dyn AgentRunner>,
     config_path: PathBuf,
+    /// The system's default eye, set at first boot (N-621).
+    system_eye: PathBuf,
     audit_path: PathBuf,
     /// session id -> whether Claude Code has started it (later messages resume instead of starting)
     sessions: Arc<SessionStore>,
@@ -351,6 +353,7 @@ impl Daemon {
             core: Core {
                 runner,
                 config_path,
+                system_eye: nisse_config::EYE_DEFAULT.into(),
                 audit_path: audit_path.clone(),
                 sessions: Arc::new(SessionStore::in_memory()),
                 approvals: Arc::new(ApprovalQueue::in_memory().with_audit(audit_path)),
@@ -404,6 +407,11 @@ impl Daemon {
     ///
     /// This is a daemon start, so each session gets what its keep level says (N-208): `always` stays an open tab,
     /// `library` closes its tab but stays listed, `drop` is forgotten. What was done is audited as `sessions-at-boot`.
+    pub fn with_system_eye_file(mut self, path: PathBuf) -> Daemon {
+        self.core.system_eye = path;
+        self
+    }
+
     pub fn with_state_file(mut self, path: PathBuf) -> Daemon {
         let (store, warning, report) = SessionStore::open_at_boot(path);
         self.core.sessions = Arc::new(store);
@@ -1266,7 +1274,8 @@ impl Daemon {
     /// The settings the daemon is using, for the settings panel, as JSON: `config` (authority, approval_expiry_secs,
     /// fallback, main, backends, routes, and each backend's `targets` entry), `source` ("file", "default" when there is no
     /// file, or "broken" when the file cannot be used, in which case `config` is what the daemon really uses: the safe
-    /// default), `error` (why a broken file is broken) and `path`.
+    /// default), `error` (why a broken file is broken), `path` and `system_eye_model` (whether the eye of a person who
+    /// chose none is a model, N-621).
     async fn get_config(&self) -> String {
         let (config, source, error) = match load(&self.core.config_path) {
             Ok(config) => (config, "file", None),
@@ -1278,6 +1287,10 @@ impl Daemon {
             "source": source,
             "error": error,
             "path": self.core.config_path.to_string_lossy(),
+            "system_eye_model": matches!(
+                nisse_config::load_system_eye(&self.core.system_eye),
+                Ok(Some(backend)) if backend.kind == BackendKind::Ollama
+            ),
         })
         .to_string()
     }
