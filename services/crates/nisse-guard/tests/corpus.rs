@@ -177,7 +177,7 @@ fn corpus() -> Vec<(&'static str, (String, Value), Want)> {
         ),
         (
             "a remote-desktop tool is not outbound",
-            tool("mcp__claw-box__act", json!({})),
+            tool("mcp__remote-desktop__act", json!({})),
             Free,
         ),
         (

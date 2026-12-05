@@ -70,8 +70,8 @@ Window {
             case 2:
                 win.state("A2");
                 if (win.dialog()) {
-                    var shot = win.dialog().contentItem;
-                    shot.grabToImage(function (r) {
+                    // the whole window, so that the title, Accept and Cancel are in the picture
+                    win.contentItem.grabToImage(function (r) {
                         r.saveToFile("@OUT@");
                     });
                 }
