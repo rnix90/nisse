@@ -23,6 +23,9 @@ for id in org.nisse.desktop org.nisse.desktop.light; do
 done
 printf '%s\n' "$files" | grep -qxF /etc/xdg/kdeglobals || fail "look-and-feel RPM lacks /etc/xdg/kdeglobals (the system default)"
 echo "ok   both look-and-feel packages and the system default are in the package"
+# N-515e: KWallet is told its first-use wizard is done, so that the login password makes and opens the wallet by itself
+printf '%s\n' "$files" | grep -qxF /etc/xdg/kwalletrc || fail "look-and-feel RPM lacks /etc/xdg/kwalletrc (without it the first browser start opens KWallet's wizard)"
+echo "ok   the wallet default is in the package"
 
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
@@ -32,6 +35,18 @@ rpm2cpio "$rpm_path" | (cd "$scratch" && cpio -idm --quiet 2>/dev/null)
 # but it must never be our default or be copied into ours)
 if grep -rqi "org.fedoraproject" "$scratch"; then fail "the package refers to a Fedora look-and-feel id"; fi
 echo "ok   no Fedora look-and-feel id anywhere in the package"
+
+# the wallet default, exactly the answers that make kwalletd create kdewallet from the login password and open it without the wizard
+python3 - "$scratch/etc/xdg/kwalletrc" <<'PY' || fail "/etc/xdg/kwalletrc does not say what it should"
+import configparser, sys
+c = configparser.ConfigParser()
+c.optionxform = str
+c.read(sys.argv[1])
+assert c.sections() == ["Wallet"], c.sections()
+assert dict(c["Wallet"]) == {"Enabled": "true", "First Use": "false", "Use One Wallet": "true", "Default Wallet": "kdewallet",
+                             "Close When Idle": "false"}, dict(c["Wallet"])
+PY
+echo "ok   it names one wallet, kdewallet, and says first use is done"
 
 # metadata ids match their folders (Plasma ignores a package whose id and folder differ)
 for id in org.nisse.desktop org.nisse.desktop.light; do

@@ -25,7 +25,14 @@ echo "# edited by the person" >> "$tmp/live/Desktop/nisse-install-claude-code.de
 HOME="$tmp/live" NISSE_CMDLINE="rd.live.image" NISSE_LIVE_LAUNCHERS="$tmp/launchers" sh "$script"
 tail -1 "$tmp/live/Desktop/nisse-install-claude-code.desktop" | grep -q 'edited by the person' && ok "a launcher that is already there is not overwritten" || bad "overwritten"
 
+# N-515e: the live person has no password, so no wallet can be opened for them: it is switched off, or the first browser start opens its wizard
+grep -qx 'Enabled=false' "$tmp/live/.config/kwalletrc" && ok "on live media the wallet is switched off for the live person" || bad "no wallet setting on live media"
+printf '[Wallet]\nEnabled=true\n' >"$tmp/live/.config/kwalletrc"
+HOME="$tmp/live" NISSE_CMDLINE="rd.live.image" NISSE_LIVE_LAUNCHERS="$tmp/launchers" sh "$script"
+grep -qx 'Enabled=true' "$tmp/live/.config/kwalletrc" && ok "a wallet setting that is already there is left alone" || bad "wallet setting overwritten"
+
 HOME="$tmp/installed" NISSE_CMDLINE="ro quiet" NISSE_LIVE_LAUNCHERS="$tmp/launchers" sh "$script"
+[ ! -e "$tmp/installed/.config/kwalletrc" ] && ok "on an installed system the wallet is left as it is" || bad "wrote a wallet setting on an installed system"
 [ ! -e "$tmp/installed/Desktop" ] && ok "on an installed system it does nothing" || bad "created a desktop on an installed system"
 
 grep -qx 'Exec=nisse-welcome --claude --auto' "$d/nisse-claude-setup-autostart.desktop" && ok "the login autostart uses --auto (the policy: once, never live, only when needed)" || bad "autostart exec"

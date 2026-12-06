@@ -6,6 +6,12 @@
 set -u
 cmdline="${NISSE_CMDLINE:-$(cat /proc/cmdline 2>/dev/null)}"
 case " $cmdline " in *" rd.live.image "*) ;; *) exit 0 ;; esac
+# The live person has no password, so no wallet can be made and opened for them, and the first browser start would open KWallet's
+# setup wizard (N-515e). An installed system makes the wallet from the login password instead (/etc/xdg/kwalletrc).
+if [ ! -e "$HOME/.config/kwalletrc" ]; then
+    mkdir -p "$HOME/.config"
+    printf '[Wallet]\nEnabled=false\n' > "$HOME/.config/kwalletrc"
+fi
 src="${NISSE_LIVE_LAUNCHERS:-/usr/share/nisse/live}"
 desk="$HOME/Desktop"
 mkdir -p "$desk"

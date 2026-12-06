@@ -3,7 +3,7 @@
 
 Name:           nisse-lookandfeel
 Version:        0.2
-Release:        11%{?dist}
+Release:        12%{?dist}
 Summary:        The nisse global themes and the system defaults for new users
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -69,6 +69,7 @@ install -d %{buildroot}%{_sysconfdir}/xdg
 install -pm 0644 %{nisse_root}/assets/theme/xdg/kdeglobals %{buildroot}%{_sysconfdir}/xdg/kdeglobals
 install -pm 0644 %{nisse_root}/assets/theme/xdg/kscreenlockerrc %{buildroot}%{_sysconfdir}/xdg/kscreenlockerrc
 install -pm 0644 %{nisse_root}/assets/theme/xdg/ksplashrc %{buildroot}%{_sysconfdir}/xdg/ksplashrc
+install -pm 0644 %{nisse_root}/assets/theme/xdg/kwalletrc %{buildroot}%{_sysconfdir}/xdg/kwalletrc
 # the taskbar pins choice (N-508c)
 install -Dpm 0644 %{SOURCE1} %{buildroot}%{_datadir}/nisse/choices.d/90-taskbar-pins.toml
 install -Dpm 0755 %{SOURCE2} %{buildroot}%{_libexecdir}/nisse/nisse-taskbar-pins
@@ -84,6 +85,7 @@ install -pm 0644 %{nisse_root}/assets/theme/plasmalogin/defaults.conf %{buildroo
 %config(noreplace) %{_sysconfdir}/xdg/kdeglobals
 %config(noreplace) %{_sysconfdir}/xdg/kscreenlockerrc
 %config(noreplace) %{_sysconfdir}/xdg/ksplashrc
+%config(noreplace) %{_sysconfdir}/xdg/kwalletrc
 %{_prefix}/lib/plasmalogin/defaults.conf
 %dir %{_datadir}/nisse
 %dir %{_datadir}/nisse/choices.d
@@ -94,6 +96,9 @@ install -pm 0644 %{nisse_root}/assets/theme/plasmalogin/defaults.conf %{buildroo
 %{_sysconfdir}/xdg/autostart/nisse-taskbar-pins.desktop
 
 %changelog
+* Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.2-12
+- /etc/xdg/kwalletrc: KWallet's first-use wizard is done, so the login password makes and opens the wallet and the first browser start asks nothing (N-515e)
+
 * Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.2-11
 - replaces every version of kde-settings-plasmalogin, not just those before 44: Fedora's 44.0 shipped the same defaults.conf and stopped the update of an installed system (N-308a)
 

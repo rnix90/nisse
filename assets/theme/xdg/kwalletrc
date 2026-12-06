@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# KWallet's answers for a new person (ledger N-515e). With "First Use=false" the wallet service does not open its setup wizard:
+# at the first login it makes the wallet kdewallet (KDE's own Blowfish encryption) from the login password and opens it with
+# that password, so the first browser start asks nothing. The live session has no password and switches the wallet off for
+# the live person instead (nisse-live-desktop).
+[Wallet]
+Close When Idle=false
+Default Wallet=kdewallet
+Enabled=true
+First Use=false
+Use One Wallet=true
