@@ -149,8 +149,9 @@ installed meanwhile is not removed without being named. The list is read again e
 One thing in Settings is not a choice: the downloaded local model is kept when Claude is chosen again, and **Remove Local
 Model** deletes it through its own polkit action (`org.nisse.eye.remove`, [nisse-screen.md](nisse-screen.md)).
 
-A change runs in a root session of its own (seen on an installed disk: pkexec's session scope under root's user slice),
-so it carries on if the person logs out. Shutting down ends it; the next start applies again.
+A change runs in a root session of its own (pkexec's session scope under root's user slice). Tried on an installed disk
+with a change a minute long: it finished and was recorded as done after the panel was ended, and again after a Plasma
+logout. A shutdown ends it, and the next start applies again (not tried).
 
 Found on an installed disk, and held by `tools/vm/choices_check.py`:
 
