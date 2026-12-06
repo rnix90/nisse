@@ -10,9 +10,13 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import choices_check  # noqa: E402
 
 
+MESSAGE = "  message:           Changing a nisse choice needs an administrator's password.<br>$(command_line)\n"
+
+
 def good():
     return {
-        "action": "org.nisse.choices.change:\n  implicit any:      no\n  implicit inactive: no\n  implicit active:   auth_admin\n",
+        "action": "org.nisse.choices.change:\n" + MESSAGE + "  implicit any:      no\n  implicit inactive: no\n  implicit active:   auth_admin\n",
+        "formatted": "refused",
         "before": "false",
         "box": True,
         "after": "true",
@@ -35,7 +39,8 @@ def test_a_change_made_with_the_password_and_kept_after_escape_passes():
 
 def test_each_thing_that_can_go_wrong_is_said():
     wrong = {
-        "action": "",
+        "action": MESSAGE,
+        "formatted": "a box was shown",
         "before": "true",
         "box": False,
         "after": "false",
@@ -56,6 +61,13 @@ def test_each_thing_that_can_go_wrong_is_said():
     for key, value in wrong.items():
         problems = choices_check.judge({**good(), key: value})
         assert len(problems) == 1, (key, problems)
+
+
+def test_a_message_polkit_read_only_the_last_line_of_fails():
+    # what polkit made of a message written over two lines
+    action = good()["action"].replace(MESSAGE, "  message:           $(command_line)\n")
+    problems = choices_check.judge({**good(), "action": action})
+    assert len(problems) == 1, problems
 
 
 def test_an_action_that_lets_an_active_person_keep_the_right_fails():

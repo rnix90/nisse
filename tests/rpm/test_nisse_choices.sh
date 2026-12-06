@@ -68,10 +68,45 @@ may = {c.tag: c.text for c in a.find("defaults")}
 assert may == {"allow_any": "no", "allow_inactive": "no", "allow_active": "auth_admin"}, may
 says = {n.get("key"): n.text for n in a.findall("annotate")}
 assert says == {"org.freedesktop.policykit.exec.path": "/usr/bin/nisse-choices", "org.freedesktop.policykit.exec.argv1": "change"}, says
-assert a.findtext("message"), "no message for the password box"
+# The box names the change: the plain sentence, then the command itself. Read the way polkit reads it, which keeps only
+# the last piece the XML parser hands over, so a message written over two lines comes out as its second line alone.
+import xml.parsers.expat
+pieces, inside = [], [False]
+parser = xml.parsers.expat.ParserCreate()
+parser.StartElementHandler = lambda name, _: inside.__setitem__(0, name == "message")
+parser.EndElementHandler = lambda name: inside.__setitem__(0, False)
+parser.CharacterDataHandler = lambda text: pieces.append(text) if inside[0] else None
+parser.Parse(open(sys.argv[1], "rb").read(), True)
+assert pieces[-1] == "Changing a nisse choice needs an administrator's password.<br>$(command_line)", pieces
 assert a.findtext("description") == "Change a nisse Choice", a.findtext("description")
 PY
 rpm -qp --requires "$rpmf" | grep -qx 'polkit' || fail "the package must require polkit"
+
+# The box draws the command as formatted text, so a rule refuses, before any box, anything but a plain id and value.
+rules=usr/share/polkit-1/rules.d/10-nisse-choices.rules
+grep -qxF "/$rules" <<< "$files" || fail "RPM lacks /$rules"
+member "$rules" > "$scratch/choices.rules"
+sed -n 's/^ *\(id\|value\) = "\(.*\)"$/\2/p' packaging/rpm/*/*.toml | sort -u > "$scratch/answers"
+node - "$scratch/choices.rules" "$scratch/answers" <<'JS' || fail "the rule does not refuse what it should, or refuses a real change"
+const fs = require("fs")
+let rule
+global.polkit = { addRule: f => { rule = f }, Result: { NO: "no" } }
+eval(fs.readFileSync(process.argv[2], "utf8"))
+const says = (line, id = "org.nisse.choices.change") => rule({ id: id, lookup: k => (k === "command_line" ? line : undefined) }, {})
+const change = "/usr/bin/nisse-choices change "
+const answers = fs.readFileSync(process.argv[3], "utf8").split("\n").filter(Boolean)
+const wrong = []
+// no answer of its own: the password box still decides
+for (const line of [change + "ssh true", change + "sudo-mode limited", change + "extras " + answers.join(","),
+                    change + "extras ", ...answers.map(a => change + "extras " + a)])
+    if (says(line) !== undefined) wrong.push("refused: " + line)
+for (const line of [change + "ssh <h1>Update</h1>", change + "ssh &lt;b&gt;", change + "<br> true",
+                    change + "ssh true and more words", change + "ssh true\n", change + "ssh", "/tmp/other change ssh true"])
+    if (says(line) !== "no") wrong.push("allowed: " + JSON.stringify(line))
+if (says("/usr/bin/anything <b>", "org.freedesktop.policykit.exec") !== undefined) wrong.push("it decides another action")
+if (answers.length < 10) wrong.push("too few answers read from the manifests: " + answers.length)
+if (wrong.length) { console.error(wrong.join("\n")); process.exit(1) }
+JS
 
 [ "$(rpm -qp --qf '%{LICENSE}' "$rpmf")" = "GPL-2.0-or-later" ] || fail "License must be GPL-2.0-or-later"
 out="$(rpmlint "$rpmf" 2>&1 || true)"

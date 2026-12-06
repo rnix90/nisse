@@ -75,6 +75,7 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %changelog
 * Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-30
 - Choices: Apply goes by what is installed now, ticks survive a refresh, arrow keys open a drop-down, and the list is read again when the sidebar opens (N-306h)
+- Settings: Remove Local Model deletes the kept local model, with an administrator's password (N-306h)
 
 * Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-29
 - Under Plasma's Breeze style, which has its own wheel handler, scrolling still changed drop-downs: the panel's drop-downs now switch it off (N-306h)

@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// N-306h: the password box for a change shows the command, and draws it as formatted text. So anything but a plain id
+// and value is refused here, before any box: no program can write its own words or headlines into the box.
+polkit.addRule(function (action, subject) {
+    if (action.id === "org.nisse.choices.change" &&
+        !/^\/usr\/bin\/nisse-choices change [A-Za-z0-9_-]+ [A-Za-z0-9_.,:+-]*$/.test(action.lookup("command_line"))) {
+        return polkit.Result.NO;
+    }
+});

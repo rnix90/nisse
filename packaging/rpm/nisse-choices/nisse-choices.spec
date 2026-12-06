@@ -5,7 +5,7 @@
 
 Name:           nisse-choices
 Version:        0.1
-Release:        9%{?dist}
+Release:        10%{?dist}
 Summary:        nisse install choices: manifests, answers and one engine that applies them
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -17,6 +17,7 @@ Requires:       polkit
 Source1:        nisse-choices-apply.service
 Source2:        84-nisse-choices.preset
 Source3:        org.nisse.choices.policy
+Source4:        10-nisse-choices.rules
 
 %description
 The framework behind the choices a person makes while installing nisse: how
@@ -41,6 +42,7 @@ install -Dpm 0755 %{nisse_root}/services/target/release/nisse-choices %{buildroo
 install -Dpm 0644 %{SOURCE1} %{buildroot}%{_unitdir}/nisse-choices-apply.service
 install -Dpm 0644 %{SOURCE2} %{buildroot}%{_presetdir}/84-nisse-choices.preset
 install -Dpm 0644 %{SOURCE3} %{buildroot}%{_datadir}/polkit-1/actions/org.nisse.choices.policy
+install -Dpm 0644 %{SOURCE4} %{buildroot}%{_datadir}/polkit-1/rules.d/10-nisse-choices.rules
 install -dm 0755 %{buildroot}%{_datadir}/nisse/choices.d
 install -dm 0755 %{buildroot}%{_sharedstatedir}/nisse/choices
 
@@ -56,11 +58,15 @@ install -dm 0755 %{buildroot}%{_sharedstatedir}/nisse/choices
 %{_unitdir}/nisse-choices-apply.service
 %{_presetdir}/84-nisse-choices.preset
 %{_datadir}/polkit-1/actions/org.nisse.choices.policy
+%{_datadir}/polkit-1/rules.d/10-nisse-choices.rules
 %dir %{_datadir}/nisse/choices.d
 %dir %{_sharedstatedir}/nisse
 %dir %{_sharedstatedir}/nisse/choices
 
 %changelog
+* Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-10
+- The password box shows the command that is being approved; anything but a plain id and value is refused (N-306h)
+
 * Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-9
 - An apply waits for a change under way instead of running beside it (N-306h)
 

@@ -34,6 +34,13 @@ LABELS = Path(__file__).resolve().parent / "choices_labels"
 # What polkit was asked, off the bus: the first action id named after a CheckAuthorization call.
 ASKED = """awk '/Member=CheckAuthorization/{on=1} on && /STRING "org\\./{print; exit}' /tmp/pk.log | cut -d'"' -f2"""
 
+MESSAGE = "Changing a nisse choice needs an administrator's password.<br>$(command_line)"
+# Asked from the person's own session, as any program of theirs would. What it prints: the boxes up, then pkexec's answer.
+FORMATTED = r"""U systemd-run --user --collect --pipe --wait sh -c "pkexec /usr/bin/nisse-choices change ssh '<b>x</b>'; echo rc=\$?" >/tmp/refused.log 2>&1 &
+sleep 10
+pgrep -cf '^pkexec /usr/bin/nisse-choices change' || true
+grep -ao 'rc=[0-9]*' /tmp/refused.log || true"""
+
 
 def judge(facts):
     """What is wrong with a run, one line each; empty when it passed."""
@@ -48,6 +55,10 @@ def judge(facts):
     defaults = dict(re.findall(r"implicit (any|inactive|active):\s*(\S+)", facts.get("action", "")))
     need(defaults == {"any": "no", "inactive": "no", "active": "auth_admin"},
          f"the choices action is not installed as it should be: {defaults or 'not there'}")
+    # polkit's own reading of it: it keeps only the last line of a message written over several
+    message = re.search(r"message:[ \t]*(.*)", facts.get("action", ""))
+    need(message and message.group(1).strip() == MESSAGE,
+         f"the password box does not say what it should: {message.group(1) if message else 'no message'}")
     need(facts.get("before") == "false", f"SSH login was not off to begin with: {facts.get('before')}")
     need(facts.get("box"), "no password box was asked for")
     need(facts.get("after") == "true", f"after the password SSH login is not on: {facts.get('after')}")
@@ -61,6 +72,8 @@ def judge(facts):
     need(facts.get("limited_box"), "in limited mode the change did not ask")
     need(facts.get("after_limited") == "true", f"in limited mode Escape changed SSH login: {facts.get('after_limited')}")
     need(facts.get("limited_closed"), "in limited mode Escape did not close the password box")
+    # the box draws the command as formatted text, so such a request must never get a box
+    need(facts.get("formatted") == "refused", f"a change with formatting in it: {facts.get('formatted') or 'not tried'}")
     need(facts.get("wheel") == "nothing", f"scrolling over a drop-down: {facts.get('wheel')}")
     return problems
 
@@ -166,6 +179,12 @@ def drive(guest, facts, say):
     facts["limited_closed"] = leave()
     facts["after_limited"] = status()
 
+    said = guest.marked(FORMATTED).split()
+    asking("after a request with formatting in it")
+    facts["formatted"] = "refused" if said == ["0", "rc=127"] else f"not refused before a box: {said}"
+    if said[:1] != ["0"]:
+        leave()
+
     # a drop-down that followed the wheel would ask for a password; the page scrolls instead
     before = guest.marked("/usr/libexec/nisse/nisse-sunshine-setup status start").strip()
     asking("before the wheel")
@@ -229,7 +248,8 @@ def main(argv=None):
     if problems:
         return 1
     print("PASS: the Choices section in Settings turned SSH login on with the password in the system's box (the choices action), "
-          "showed it on as the person, left it alone on Escape in both sudo modes, and scrolling changed nothing")
+          "showed it on as the person, left it alone on Escape in both sudo modes, refused a request with formatting in "
+          "it before any box, and scrolling changed nothing")
     return 0
 
 

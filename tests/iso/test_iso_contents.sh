@@ -735,6 +735,7 @@ if grep -qE 'menuentry "(Start nisse"|Test this media)|Troubleshooting' "$cfg"; 
 
 # Choices in Settings (N-306h): the one action a change goes through is in the image, with what asks for it.
 grep -q 'id="org.nisse.choices.change"' "$root/usr/share/polkit-1/actions/org.nisse.choices.policy" 2>/dev/null || fail "the action for changing a choice from Settings is missing (N-306h)"
+grep -q 'org.nisse.choices.change' "$root/usr/share/polkit-1/rules.d/10-nisse-choices.rules" 2>/dev/null || fail "the rule that keeps the password box honest is missing (N-306h)"
 grep -q 'id="org.nisse.eye.remove"' "$root/usr/share/polkit-1/actions/org.nisse.eye.policy" 2>/dev/null || fail "the action for removing the local model from Settings is missing (N-306h)"
 [ -x "$root/usr/bin/pkexec" ] && [ -x "$root/usr/bin/nisse-choices" ] || fail "pkexec or nisse-choices is missing, so Settings cannot change a choice (N-306h)"
 

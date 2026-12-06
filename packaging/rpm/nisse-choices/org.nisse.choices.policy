@@ -4,12 +4,15 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!-- N-306h: the one way the person's own programs reach the choices engine as root. `change ID VALUE` records one
      answer, checked against its manifest, and applies that choice. For the person at the computer, after an
-     administrator's password, every time. -->
+     administrator's password, every time. The box shows the command under the plain sentence, so what is being approved
+     is on screen whoever raised it. The message must stay on one line (polkit keeps only the last line of a longer one),
+     so the break is <br>; that makes the box read formatting, and 10-nisse-choices.rules refuses any command with more
+     than a plain id and value in it. -->
 <policyconfig>
   <vendor>nisse</vendor>
   <action id="org.nisse.choices.change">
     <description>Change a nisse Choice</description>
-    <message>Changing a nisse choice needs an administrator's password.</message>
+    <message><![CDATA[Changing a nisse choice needs an administrator's password.<br>$(command_line)]]></message>
     <defaults>
       <allow_any>no</allow_any>
       <allow_inactive>no</allow_inactive>

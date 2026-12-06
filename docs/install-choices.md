@@ -140,9 +140,17 @@ order below the pins choice's 90 and finish installing when it is answered). Wha
 ### Choices in Settings (N-306h)
 
 The panel's Settings has a Choices section: everything setup asks except the taskbar apps. It shows what is in place (the status
-command, run as the person), asks for an administrator's password for every change in the system's own box, then applies it
+command, run as the person), asks for an administrator's password for every change in the system's own box (which shows the command under its plain
+sentence), then applies it
 (`pkexec nisse-choices change ID VALUE`). Options and items with terms show them first, removing something from a list asks again,
-and a failed change keeps showing what is really there.
+and a failed change keeps showing what is really there. Apply reads the list again before it says what goes, so something
+installed meanwhile is not removed without being named. The list is read again each time the sidebar opens.
+
+One thing in Settings is not a choice: the downloaded local model is kept when Claude is chosen again, and **Remove Local
+Model** deletes it through its own polkit action (`org.nisse.eye.remove`, [nisse-screen.md](nisse-screen.md)).
+
+A change runs in a root session of its own (seen on an installed disk: pkexec's session scope under root's user slice),
+so it carries on if the person logs out. Shutting down ends it; the next start applies again.
 
 Found on an installed disk, and held by `tools/vm/choices_check.py`:
 
@@ -151,6 +159,9 @@ Found on an installed disk, and held by `tools/vm/choices_check.py`:
 | The sidebar covered the password box on a 1280 wide screen | `change` prints `changing` once it runs; until then the sidebar sits behind windows |
 | Scrolling changed the drop-down under the pointer, which asked for a password | Plasma's Breeze style adds its own wheel handler to every drop-down, which `wheelEnabled` does not govern; the panel's drop-downs are all `PageComboBox`, which switches it off (`tests/repo/test_panel_wheel.sh`, `tst_wheel_breeze`) |
 | SSH login read as off when it was on | the folder of sshd's drop-ins is root's alone: as the person, `status` reads the recorded answer and whether sshd is enabled |
+| A password message over two lines showed its second line alone | polkit keeps only the last line: the message is one line with `<br>` |
+| With the command in the message, the box drew whatever formatting the arguments held | `10-nisse-choices.rules` refuses anything but a plain id and value, before any box |
+| The check broke off after dark | Night Light tints the screen: the check matches its label pictures without color |
 
 A status command must therefore answer truthfully for a person who is not root, as well as never ask for a password.
 
@@ -160,7 +171,7 @@ A status command must therefore answer truthfully for a person who is not root, 
 |---|---|
 | `list [--stage S] [--json] [--no-current]` | the choices in order with title, description, options, default, the answer, the effective value, the state of the last apply and the current value (status command; `--no-current` runs none and leaves it empty, which is how the setup wizard lists); the JSON is what front-ends read |
 | `set ID VALUE` / `unset ID` | validates against the manifest and writes the answers file atomically |
-| `change ID VALUE` | `set` and `apply --id` as one step, under a lock: a second change is refused while one runs. It prints `changing` once it has taken the answer. A polkit action (`org.nisse.choices.change`) lets the person at the computer run exactly this as root after an administrator's password, every time (N-306h) |
+| `change ID VALUE` | `set` and `apply --id` as one step, under a lock: a second change is refused while one runs, and `apply` waits for it (as `nisse-extras` does for another of its own). It prints `changing` once it has taken the answer. A polkit action (`org.nisse.choices.change`) lets the person at the computer run exactly this as root after an administrator's password, every time (N-306h) |
 | `apply [--stage S] [--id ID] [--force]` | for each choice in order: skip if the status command or the state says the effective value is already in place, else run the command (no shell, a minimal environment, 120 s limit), record the result; exit 1 if any failed (the others still run) |
 | `export [FILE]` / `import FILE` | portable answers; import is all-or-nothing (every id and value validated first), merging into the existing answers |
 | `validate [DIR]` | lints manifests (used by the RPM tests of every package that ships one) |
@@ -178,5 +189,6 @@ path. A kickstart `%post` calls `nisse-choices set` (the engine writes the answe
 | `tests/rpm/test_nisse_choices.sh` | build VM | the package, the unit, `validate` of every shipped manifest |
 | `tests/e2e/test_choices_sudo.sh` | build VM (sudo) | the real engine with the real `nisse-sudo-mode`: no answer ends in full, `limited` ends in limited and `sudo -n` then needs a password |
 | `panel/tests/tst_choicestore.cpp`, `tst_choices.qml`, `tst_wheel.qml` | build VM (ctest) | the Choices section: what is shown, terms, removal, failures, one change at a time, the wheel |
+| `tests/rpm/test_fetch_ollama.sh` | build VM | the local model is kept on Claude and removed only when asked, never somebody else's |
 | `tools/vm/choices_check.py` | an installed disk | a change from Settings with the password in the system's box, Escape in both sudo modes, the wheel |
 | install-to-disk run | ISO rebuild (queued) | an answers file placed by the harness ends in the matching mode on an installed system |
