@@ -87,9 +87,12 @@ Ollama's build carries NVIDIA's CUDA libraries (proprietary; Bert, 2026-12-05). 
 
 An Ollama that nisse did not put in those two folders is never replaced or removed: the install says it is there.
 
-While it has not succeeded it runs again at each start. Until then the eye is Claude. Choosing Claude stops it and
-removes all of it. About 8 GB of downloads. Setup is the only screen that offers this; later it is
-`sudo nisse-choices set eye local && sudo nisse-choices apply --id eye`, which asks for nothing.
+While it has not succeeded it runs again at each start. Until then the eye is Claude. About 8 GB of downloads.
+
+Choosing Claude stops the local model and keeps what was downloaded. While it is kept and Claude is the eye, Settings
+shows **Remove Local Model** under Eye: after a yes and an administrator's password, `nisse-eye-setup remove` deletes
+nisse's two folders (polkit action `org.nisse.eye.remove`). Setup and Settings both offer the Eye choice; at a command
+line, `sudo nisse-choices set eye local && sudo nisse-choices apply --id eye` asks for nothing.
 
 Fedora's `ollama` package is not used: 0.12.11 drives AMD cards or the CPU only and cannot load this model.
 

@@ -1,7 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
 # The Eye choice (ledger N-621, docs/nisse-screen.md): who looks at the screen for the AI. nisse-choices runs it as root:
-#   nisse-eye-setup claude    the AI looks itself; a local model, whole or half installed, is removed
+#   nisse-eye-setup claude    the AI looks itself; a local model is switched off, and what was downloaded stays
+#   nisse-eye-setup files     kept while nisse's downloaded program or model is here, none otherwise
+#   nisse-eye-setup remove    delete them, once Claude is the eye (Settings runs it with an administrator's password)
 #   nisse-eye-setup local     have the local model installed: nisse-eye-install.service does it in the background
 #   nisse-eye-setup status    local or claude
 # and nisse-eye-install.service runs:
@@ -30,6 +32,20 @@ notify() { # title body
             "$bin/notify-send" --app-name=nisse --icon=nisse "$1" "$2" >/dev/null 2>&1 || true
     done
 }
+
+# the local model switched off: no pending install, no running one, no service, no setting, nothing half done
+switch_off() {
+    rm -f "$pending"
+    # not there unless it was chosen before
+    systemctl stop nisse-eye-install.service >/dev/null 2>&1
+    systemctl disable --now nisse-ollama.service >/dev/null 2>&1
+    rm -f "$root/etc/nisse/eye.toml"
+    rm -rf "$root"/opt/nisse-ollama.??????
+}
+
+# only what nisse put there (its marks are described in nisse-fetch-ollama)
+program_is_ours() { [ -f "$root/opt/ollama/.nisse-version" ]; }
+models_are_ours() { [ -f "$root/opt/ollama-models/.nisse" ]; }
 
 install_pending() {
     [ -f "$pending" ] || return 0
@@ -60,26 +76,32 @@ case "${1-}" in
         systemctl start --no-block nisse-eye-install.service || exit 1
         ;;
     claude)
-        rm -f "$pending"
-        # not there unless it was chosen before
-        systemctl stop nisse-eye-install.service >/dev/null 2>&1
-        systemctl disable --now nisse-ollama.service >/dev/null 2>&1
-        rm -f "$root/etc/nisse/eye.toml"
-        rm -rf "$root"/opt/nisse-ollama.??????
-        # only what nisse put there (its marks are described in nisse-fetch-ollama)
-        if [ -f "$root/opt/ollama/.nisse-version" ]; then
+        switch_off
+        mkdir -p "$(dirname "$state")" && echo claude > "$state" || exit 1
+        ;;
+    files)
+        if program_is_ours || models_are_ours; then echo kept; else echo none; fi
+        ;;
+    remove)
+        if [ "$(cat "$state" 2>/dev/null)" = local ]; then
+            echo "error: choose Claude first" >&2
+            exit 1
+        fi
+        # whoever asked knows the password box is behind it
+        echo removing
+        switch_off
+        if program_is_ours; then
             rm -rf "$root/opt/ollama" || exit 1
         fi
-        if [ -f "$root/opt/ollama-models/.nisse" ]; then
+        if models_are_ours; then
             rm -rf "$root/opt/ollama-models" || exit 1
         fi
-        mkdir -p "$(dirname "$state")" && echo claude > "$state" || exit 1
         ;;
     install)
         install_pending
         ;;
     *)
-        echo "usage: nisse-eye-setup claude | local | status | install" >&2
+        echo "usage: nisse-eye-setup claude | local | status | files | remove | install" >&2
         exit 2
         ;;
 esac

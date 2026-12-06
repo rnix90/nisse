@@ -9,7 +9,7 @@
 
 // The install choices as Settings reads and changes them (N-306h). Listing is done as the person. A change goes through
 // pkexec, which asks for an administrator's password in the system's own box and runs `nisse-choices change` and nothing
-// else. One change at a time.
+// else. Removing the kept local model is the one other thing it asks root for. One change at a time.
 class ChoiceStore : public QObject
 {
     Q_OBJECT
@@ -18,6 +18,8 @@ class ChoiceStore : public QObject
     Q_PROPERTY(QString extras READ extras NOTIFY changed)
     // A listing program is there and did not give a usable list.
     Q_PROPERTY(bool failed READ failed NOTIFY changed)
+    // The downloaded local model is on this computer, whether or not it is the eye.
+    Q_PROPERTY(bool eyeKept READ eyeKept NOTIFY changed)
     // The id being changed; empty when nothing is.
     Q_PROPERTY(QString busy READ busy NOTIFY busyChanged)
     // True from asking for a change until the engine says it has begun: the password box may be up.
@@ -28,12 +30,14 @@ class ChoiceStore : public QObject
 public:
     explicit ChoiceStore(const QString &choices = QStringLiteral("/usr/bin/nisse-choices"),
                          const QString &extras = QStringLiteral("/usr/bin/nisse-extras"),
-                         const QString &elevate = QStringLiteral("/usr/bin/pkexec"), QObject *parent = nullptr);
+                         const QString &elevate = QStringLiteral("/usr/bin/pkexec"),
+                         const QString &eye = QStringLiteral("/usr/libexec/nisse/nisse-eye-setup"), QObject *parent = nullptr);
     ~ChoiceStore() override;
 
     QString choices() const { return m_choices; }
     QString extras() const { return m_extras; }
     bool failed() const { return m_choicesFailed || m_extrasFailed; }
+    bool eyeKept() const { return m_eyeKept; }
     QString busy() const { return m_busy; }
     bool asking() const { return m_asking; }
     QString errorId() const { return m_errorId; }
@@ -41,6 +45,7 @@ public:
 
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void change(const QString &id, const QString &value);
+    Q_INVOKABLE void removeEye();
 
 signals:
     void changed();
@@ -55,10 +60,14 @@ private:
     void list(const QString &program, const QStringList &arguments, std::function<void(const QByteArray &, bool)> done);
     void setError(const QString &id, const QString &error);
     void setAsking(bool asking);
+    // Runs `arguments` as root through the password box, reporting under choice `id`.
+    void elevated(const QString &id, const QStringList &arguments);
 
     QString m_choicesProgram;
     QString m_extrasProgram;
     QString m_elevateProgram;
+    QString m_eyeProgram;
+    bool m_eyeKept = false;
     QString m_choices;
     QString m_extras;
     bool m_choicesFailed = false;

@@ -25,6 +25,8 @@ Requires:       python3
 Requires:       distribution-gpg-keys
 # the local eye: Ollama's archive is zstd
 Requires:       zstd
+# Settings deletes the kept local model through pkexec
+Requires:       polkit
 # ss, to see that the local model's own service is what answers on its port
 Requires:       iproute
 # the manifest key `terms` of an option arrives in nisse-choices 0.1-6; an older engine rejects the whole manifest
@@ -52,6 +54,7 @@ Source13:       choice-eye.toml
 Source14:       nisse-ollama.service
 Source15:       nisse-ollama.sysusers
 Source16:       nisse-eye-install.service
+Source17:       org.nisse.eye.policy
 
 %description
 Software that is not part of nisse or Fedora, offered as a list of options the
@@ -99,6 +102,7 @@ install -Dpm 0644 %{SOURCE13} %{buildroot}%{_datadir}/nisse/choices.d/82-eye.tom
 install -Dpm 0644 %{SOURCE14} %{buildroot}%{_unitdir}/nisse-ollama.service
 install -Dpm 0644 %{SOURCE15} %{buildroot}%{_sysusersdir}/nisse-ollama.conf
 install -Dpm 0644 %{SOURCE16} %{buildroot}%{_unitdir}/nisse-eye-install.service
+install -Dpm 0644 %{SOURCE17} %{buildroot}%{_datadir}/polkit-1/actions/org.nisse.eye.policy
 
 %post
 %systemd_post nisse-extras-retry.service nisse-eye-install.service
@@ -131,10 +135,12 @@ install -Dpm 0644 %{SOURCE16} %{buildroot}%{_unitdir}/nisse-eye-install.service
 %{_unitdir}/nisse-ollama.service
 %{_sysusersdir}/nisse-ollama.conf
 %{_unitdir}/nisse-eye-install.service
+%{_datadir}/polkit-1/actions/org.nisse.eye.policy
 
 %changelog
 * Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-7
 - One install or removal at a time (N-306h)
+- Choosing Claude keeps the downloaded local model; Settings can remove it, with an administrator's password (N-306h)
 
 * Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-6
 - The local eye is only switched on when its own service answers; somebody's own Ollama is left alone (N-621)

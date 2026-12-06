@@ -35,7 +35,7 @@ done
 echo "ok   it requires dnf, rpm, curl, gnupg2, distribution-gpg-keys, runuser and notify-send"
 
 # nothing third-party is shipped in the package itself: only manifests and the command
-bad="$(printf '%s\n' "$files" | grep -v -E '^/usr/(bin/nisse-extras|share/(nisse/(choices|extras)\.d(/.*)?|licenses/.*))$|^/var/lib/nisse(/extras)?$|^/usr/share/nisse$|^/usr/libexec/nisse(/nisse-extras-retry)?$|^/usr/lib/systemd/system/nisse-extras-retry.service$|^/usr/lib/systemd/system-preset/85-nisse-extras.preset$|^/usr/libexec/nisse/nisse-fetch-board$|^/etc/profile.d/nisse-boards.sh$|^/usr/libexec/nisse/nisse-browser-setup$|^/etc/xdg/mimeapps.list$|^/usr/libexec/nisse/nisse-(fetch-ollama|eye-setup)$|^/usr/lib/systemd/system/nisse-(ollama|eye-install).service$|^/usr/lib/sysusers.d/nisse-ollama.conf$' || true)"
+bad="$(printf '%s\n' "$files" | grep -v -E '^/usr/(bin/nisse-extras|share/(nisse/(choices|extras)\.d(/.*)?|licenses/.*))$|^/var/lib/nisse(/extras)?$|^/usr/share/nisse$|^/usr/libexec/nisse(/nisse-extras-retry)?$|^/usr/lib/systemd/system/nisse-extras-retry.service$|^/usr/lib/systemd/system-preset/85-nisse-extras.preset$|^/usr/libexec/nisse/nisse-fetch-board$|^/etc/profile.d/nisse-boards.sh$|^/usr/libexec/nisse/nisse-browser-setup$|^/etc/xdg/mimeapps.list$|^/usr/libexec/nisse/nisse-(fetch-ollama|eye-setup)$|^/usr/lib/systemd/system/nisse-(ollama|eye-install).service$|^/usr/lib/sysusers.d/nisse-ollama.conf$|^/usr/share/polkit-1/actions/org.nisse.eye.policy$' || true)"
 [ -z "$bad" ] || fail "unexpected files in the package: $bad"
 echo "ok   the package holds only the command and manifests"
 
@@ -64,6 +64,23 @@ cmp -s "$scratch/usr/share/nisse/choices.d/70-boards.toml" packaging/rpm/nisse-e
 cmp -s <(tail -n +2 "$scratch/usr/libexec/nisse/nisse-fetch-board") <(tail -n +2 packaging/rpm/nisse-extras/nisse-fetch-board) || fail "nisse-fetch-board differs from its source"
 [ "$order" -lt 90 ] || fail "the extras choice (order $order) must come before the taskbar pins (90)"
 echo "ok   the extras choice is ordered before the taskbar pins"
+
+# the one way Settings deletes the kept local model: its own action, an administrator's password every time (N-306h)
+python3 - "$scratch/usr/share/polkit-1/actions/org.nisse.eye.policy" <<'PY' || fail "the polkit action for removing the local model is not as it should be"
+import sys, xml.etree.ElementTree as ET
+actions = ET.parse(sys.argv[1]).getroot().findall("action")
+assert [a.get("id") for a in actions] == ["org.nisse.eye.remove"], "one action"
+a = actions[0]
+may = {c.tag: c.text for c in a.find("defaults")}
+assert may == {"allow_any": "no", "allow_inactive": "no", "allow_active": "auth_admin"}, may
+says = {n.get("key"): n.text for n in a.findall("annotate")}
+assert says == {"org.freedesktop.policykit.exec.path": "/usr/libexec/nisse/nisse-eye-setup", "org.freedesktop.policykit.exec.argv1": "remove"}, says
+assert a.findtext("description") == "Remove the Local Model", a.findtext("description")
+assert a.findtext("message") == "Removing the local model needs an administrator's password.", a.findtext("message")
+PY
+printf '%s
+' "$reqs" | grep -qx 'polkit' || fail "nisse-extras does not require polkit"
+echo "ok   removing the local model has its own password-protected action"
 
 command -v rpmlint >/dev/null && { rpmlint "$rpm_path" 2>&1 | tail -5; }
 echo "PASS: nisse-extras"

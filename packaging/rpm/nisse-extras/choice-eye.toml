@@ -26,7 +26,7 @@ NVIDIA software: Ollama includes NVIDIA's CUDA libraries. They are proprietary, 
 
 Other licenses: Ollama is MIT, and the libraries it bundles carry their own. The model is Apache-2.0.
 
-What this changes: about 8 GB is downloaded in the background (9 with an AMD card) and takes 10 GB or more of disk space. While it looks it uses about 8 GB of memory. nisse tells you when it is ready. An NVIDIA card also needs the NVIDIA Graphics Driver. Choosing Claude later removes it all.
+What this changes: about 8 GB is downloaded in the background (9 with an AMD card) and takes 10 GB or more of disk space. While it looks it uses about 8 GB of memory. nisse tells you when it is ready. An NVIDIA card also needs the NVIDIA Graphics Driver. Choosing Claude later keeps it; Settings can remove it.
 """
 
 [apply]

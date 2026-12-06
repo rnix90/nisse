@@ -8,8 +8,9 @@
 // A listing runs every status command of every choice; one that takes this long is stuck.
 static constexpr int LIST_MS = 30000;
 
-ChoiceStore::ChoiceStore(const QString &choices, const QString &extras, const QString &elevate, QObject *parent)
-    : QObject(parent), m_choicesProgram(choices), m_extrasProgram(extras), m_elevateProgram(elevate)
+ChoiceStore::ChoiceStore(const QString &choices, const QString &extras, const QString &elevate, const QString &eye,
+                         QObject *parent)
+    : QObject(parent), m_choicesProgram(choices), m_extrasProgram(extras), m_elevateProgram(elevate), m_eyeProgram(eye)
 {
 }
 
@@ -61,6 +62,10 @@ void ChoiceStore::refresh()
         emit changed();
         emit extrasListed();
     });
+    list(m_eyeProgram, {"files"}, [this](const QByteArray &out, bool) {
+        m_eyeKept = out.trimmed() == "kept";
+        emit changed();
+    });
 }
 
 void ChoiceStore::setError(const QString &id, const QString &error)
@@ -81,6 +86,16 @@ void ChoiceStore::setAsking(bool asking)
 }
 
 void ChoiceStore::change(const QString &id, const QString &value)
+{
+    elevated(id, {m_choicesProgram, "change", id, value});
+}
+
+void ChoiceStore::removeEye()
+{
+    elevated(QStringLiteral("eye"), {m_eyeProgram, "remove"});
+}
+
+void ChoiceStore::elevated(const QString &id, const QStringList &arguments)
 {
     if (!m_busy.isEmpty())
         return;
@@ -120,8 +135,8 @@ void ChoiceStore::change(const QString &id, const QString &value)
         if (error == QProcess::FailedToStart)
             done(tr("Not changed."));
     });
-    // the engine's first words: it is running as root, so the box has been answered
+    // the program's first words: it is running as root, so the box has been answered
     connect(process, &QProcess::readyReadStandardOutput, this, [this] { setAsking(false); });
     // no time limit: an answer may install software
-    process->start(m_elevateProgram, {m_choicesProgram, "change", id, value});
+    process->start(m_elevateProgram, arguments);
 }

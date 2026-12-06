@@ -140,7 +140,11 @@ stub fetch 'echo "fetch $*" >> "$S/calls"; [ -f "$S/fetchfails" ] && { echo "cur
 stub loginctl 'case "$1" in list-sessions) echo "2 1000 alice seat0 -" ;; show-session) printf "Type=wayland\nActive=yes\n" ;; esac'
 stub runuser 'while [ $# -gt 0 ]; do [ "$1" = "--" ] && { shift; break; }; shift; done; exec "$@"'
 stub notify-send 'echo "notify-send $*" >> "$S/calls"'
+cp "$s/bin/curl" "$s/curl.downloads"
 stub curl 'echo "curl $*" >> "$S/calls"; [ -f "$S/offline" ] && exit 6; exit 0'
+cp "$s/bin/curl" "$s/curl.reach"
+# a real install into the stand-in folders, then back to the curl that only answers
+installed() { cp "$s/curl.downloads" "$s/bin/curl"; run "$script" install; cp "$s/curl.reach" "$s/bin/curl"; [ -x "$s/root/opt/ollama/bin/ollama" ] || bad "the stand-in install did not install: $(cat "$s/err")"; }
 export NISSE_FETCH="$s/bin/fetch" NISSE_NOTIFY_BIN="$s/bin"
 pending="$s/root/var/lib/nisse/eye.pending"
 status_is() { run "$setup" status; [ "$(rc)" = 0 ] && [ "$(cat "$s/out")" = "$1" ]; }
@@ -170,15 +174,27 @@ grep -q 'notify-send .*could not be installed: the installer stopped\. nisse wil
 fresh; run "$setup" local; : > "$s/calls"; touch "$s/offline"; run "$setup" install
 [ "$(rc)" = 0 ] && [ -f "$pending" ] && ! grep -q '^fetch\|^notify-send' "$s/calls" && grep -qi 'no network' "$s/out" "$s/err" && ok "install: without a network it waits quietly" || bad "offline: $(cat "$s/calls")"
 
-fresh; run "$setup" local; run "$script" install; mkdir -p "$s/root/opt/nisse-ollama.Zz99Yy"; : > "$s/calls"
+fresh; run "$setup" local; installed; mkdir -p "$s/root/opt/nisse-ollama.Zz99Yy"; : > "$s/calls"
 run "$setup" claude
-[ "$(rc)" = 0 ] && [ ! -e "$eye" ] && [ ! -e "$pending" ] && [ -z "$(ls "$s/root/opt")" ] && ok "choice: Claude removes the local model, its setting and anything half-done" || bad "claude: rc $(rc) $(ls "$s/root/opt") $(cat "$s/err")"
+[ "$(rc)" = 0 ] && [ ! -e "$eye" ] && [ ! -e "$pending" ] && [ ! -e "$s/root/opt/nisse-ollama.Zz99Yy" ] && ok "choice: Claude removes the setting and anything half-done" || bad "claude: rc $(rc) $(ls "$s/root/opt") $(cat "$s/err")"
+# the download is long: choosing Claude keeps it, and it goes only when asked for (N-306h)
+[ -x "$s/root/opt/ollama/bin/ollama" ] && [ -f "$s/root/opt/ollama-models/.nisse" ] && ok "choice: Claude keeps the downloaded model" || bad "kept: $(ls "$s/root/opt")"
 stop="$(grep -n 'systemctl stop nisse-eye-install.service' "$s/calls" | cut -d: -f1)"
 grep -q 'systemctl disable --now nisse-ollama.service' "$s/calls" && [ -n "$stop" ] && ok "choice: a running install is stopped, and the model service switched off" || bad "services: $(cat "$s/calls")"
 status_is claude && ok "choice: status says claude" || bad "status: $(cat "$s/out")"
+run "$setup" files; [ "$(cat "$s/out")" = kept ] && ok "files: says the model is still here" || bad "files: $(cat "$s/out")"
+: > "$s/calls"; run "$setup" remove
+[ "$(rc)" = 0 ] && [ "$(head -1 "$s/out")" = removing ] && [ -z "$(ls "$s/root/opt")" ] && ok "remove: says it has begun, then deletes the program and the model" || bad "remove: rc $(rc) $(cat "$s/out") $(ls "$s/root/opt") $(cat "$s/err")"
+grep -q 'systemctl disable --now nisse-ollama.service' "$s/calls" && ok "remove: the model service is off first" || bad "remove services: $(cat "$s/calls")"
+run "$setup" files; [ "$(cat "$s/out")" = none ] && ok "files: nothing is left" || bad "files after remove: $(cat "$s/out")"
+fresh; run "$setup" local; installed; run "$setup" remove
+[ "$(rc)" = 1 ] && [ -x "$s/root/opt/ollama/bin/ollama" ] && grep -q 'choose Claude first' "$s/err" && ok "remove: refused while the local model is the eye" || bad "remove in use: rc $(rc) $(cat "$s/err")"
 fresh; mkdir -p "$s/root/opt/ollama/bin" "$s/root/opt/ollama-models"; echo mine > "$s/root/opt/ollama/bin/ollama"; echo mine > "$s/root/opt/ollama-models/model"
 run "$setup" claude
 [ "$(rc)" = 0 ] && [ -f "$s/root/opt/ollama/bin/ollama" ] && [ -f "$s/root/opt/ollama-models/model" ] && ok "choice: Claude does not delete an Ollama nisse did not install" || bad "claude over foreign: rc $(rc) $(ls "$s/root/opt")"
+run "$setup" files; [ "$(cat "$s/out")" = none ] && ok "files: an Ollama nisse did not install is not offered for removal" || bad "files foreign: $(cat "$s/out")"
+run "$setup" remove
+[ -f "$s/root/opt/ollama/bin/ollama" ] && [ -f "$s/root/opt/ollama-models/model" ] && ok "remove: leaves an Ollama nisse did not install" || bad "remove over foreign: $(ls "$s/root/opt")"
 run "$setup" nonsense; [ "$(rc)" = 2 ] && ok "choice: anything else is refused" || bad "nonsense: rc $(rc)"
 
 # what ships with it
@@ -194,6 +210,7 @@ o = {x['value']: x for x in m['options']}
 assert m['default'] == 'claude' and 'terms' not in o['claude']
 t = o['local']['terms']
 assert 'https://docs.nvidia.com/cuda/eula/' in t and 'MIT' in t and 'Apache-2.0' in t
+assert 'Choosing Claude later keeps it; Settings can remove it.' in t and 'removes it all' not in t, t[-200:]
 PY
 
 [ "$failures" = 0 ] && echo "PASS: the local eye's installer and choice" || { echo "$failures failed"; exit 1; }

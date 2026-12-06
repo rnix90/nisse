@@ -11,7 +11,7 @@ import sys
 import time
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image, ImageChops, ImageOps, ImageStat
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -65,14 +65,19 @@ def judge(facts):
     return problems
 
 
+def plain(image):
+    """IMAGE without its colors: gray, stretched from its darkest to its brightest, so that a tint does not count."""
+    return ImageOps.autocontrast(image.convert("L"))
+
+
 def locate(screen, label):
     """The height of the middle of LABEL (a picture of it) on SCREEN, or None."""
-    screen, label = screen.convert("RGB"), label.convert("RGB")
     width, height = label.size
+    label, screen = plain(label), screen.convert("L")
     best = None
     for y in range(screen.height - height):
-        difference = ImageChops.difference(screen.crop((LABEL_X, y, LABEL_X + width, y + height)), label)
-        off = sum(ImageStat.Stat(difference).mean) / 3
+        difference = ImageChops.difference(plain(screen.crop((LABEL_X, y, LABEL_X + width, y + height))), label)
+        off = ImageStat.Stat(difference).mean[0]
         if best is None or off < best[0]:
             best = (off, y)
     return best[1] + height // 2 if best and best[0] < 8 else None

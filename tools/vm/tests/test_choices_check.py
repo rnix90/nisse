@@ -83,3 +83,12 @@ def test_a_label_is_found_wherever_the_page_stopped():
     for at in (130, 561, 640):
         assert choices_check.locate(picture(text_at=at), label) == at + 8
     assert choices_check.locate(picture(), label) is None
+
+
+# at night the desktop's Night Light warms every color on the screen (a run broke off on it)
+def test_a_label_is_found_under_night_light():
+    label = picture(text_at=300).crop((choices_check.LABEL_X, 300, choices_check.LABEL_X + 98, 317))
+    red, green, blue = picture(text_at=410).split()
+    warm = Image.merge("RGB", (red, green.point(lambda v: v * 82 // 100), blue.point(lambda v: v * 60 // 100)))
+    assert choices_check.locate(warm, label) == 418
+    assert choices_check.locate(Image.new("RGB", (1280, 800), (27, 28, 29)), label) is None

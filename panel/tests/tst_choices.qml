@@ -49,6 +49,9 @@ TestCase {
         // what the next listing will find, and whether it will fail
         property string next: ""
         property bool nextFails: false
+        property bool eyeKept: false
+        property int removed: 0
+        function removeEye() { removed += 1 }
         signal extrasListed()
         function refresh() {
             refreshed += 1
@@ -63,6 +66,13 @@ TestCase {
             extrasListed()
         }
         function change(id, value) { changes.push([id, value]) }
+    }
+
+    // the sidebar's own Escape, as Main.qml has it: a question must take the key before it
+    property int escapes: 0
+    Shortcut {
+        sequence: "Escape"
+        onActivated: tc.escapes += 1
     }
 
     ChoicesView {
@@ -80,6 +90,8 @@ TestCase {
         stub.next = ""
         stub.nextFails = false
         view.ticks = ({})
+        stub.eyeKept = false
+        stub.removed = 0
         stub.failed = false
         stub.busy = ""
         stub.errorId = ""
@@ -279,6 +291,7 @@ TestCase {
     }
 
     function test_a_question_has_the_keyboard_and_escape_says_no() {
+        tc.escapes = 0
         mouseClick(part("box_arduino"))
         mouseClick(part("apply_boards"))
         tryCompare(part("removeDialog"), "opened", true)
@@ -294,6 +307,37 @@ TestCase {
         keyClick(Qt.Key_Escape)
         tryCompare(part("termsDialog"), "visible", false)
         compare(sent(), "[]")
+        compare(tc.escapes, 0, "the sidebar did not get the key")
+        // and the shortcut is a live one: with no question up it does get it
+        keyClick(Qt.Key_Escape)
+        compare(tc.escapes, 1)
+    }
+
+    // Choosing Claude keeps the download; it goes only from here, and only after a yes.
+    function test_a_kept_local_model_can_be_removed() {
+        compare(part("removeEye").visible, false)
+        stub.eyeKept = true
+        var button = part("removeEye")
+        compare(button.visible, true)
+        compare(button.text, "Remove Local Model")
+        mouseClick(button)
+        tryCompare(part("removeDialog"), "opened", true)
+        compare(part("removeText").text, "Remove the local model?")
+        part("removeDialog").reject()
+        tryCompare(part("removeDialog"), "visible", false)
+        compare(stub.removed, 0)
+        mouseClick(button)
+        tryCompare(part("removeDialog"), "opened", true)
+        part("removeDialog").accept()
+        compare(stub.removed, 1)
+        stub.busy = "eye"
+        compare(button.enabled, false)
+        stub.busy = ""
+        // while it is the eye it cannot be removed
+        var now = listing()
+        now[3].current = "local"
+        stub.choices = JSON.stringify(now)
+        tryVerify(function () { return part("removeEye") !== null && part("removeEye").visible === false })
     }
 
     function test_it_asks_again_when_shown_and_says_whether_there_is_anything() {

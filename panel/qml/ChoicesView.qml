@@ -233,6 +233,19 @@ ColumnLayout {
                 }
             }
 
+            // choosing Claude keeps the download: this is where it goes
+            Button {
+                objectName: choice.modelData.id === "eye" ? "removeEye" : ""
+                visible: choice.modelData.id === "eye" && root.inPlace(choice.modelData) === "claude"
+                         && root.store !== null && root.store.eyeKept === true
+                enabled: !root.working
+                text: "Remove Local Model"
+                onClicked: {
+                    root.asking = { title: "", text: "Remove the local model?", accepted: function () { root.store.removeEye() } }
+                    removeDialog.open()
+                }
+            }
+
             Repeater {
                 model: choice.modelData.kind === "multi" ? root.itemsOf(choice.modelData.id) : []
 

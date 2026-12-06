@@ -189,6 +189,37 @@ private slots:
         QVERIFY(!store.extras().isEmpty());
     }
 
+    // the local model stays when Claude is chosen again, until it is removed from here
+    void it_says_whether_the_local_model_is_kept()
+    {
+        ChoiceStore kept(choices(), extras(), elevate("exit 0"), script("eye", "[ \"$1\" = files ] && echo kept"));
+        kept.refresh();
+        QTRY_VERIFY(kept.eyeKept());
+        ChoiceStore none(choices(), extras(), elevate("exit 0"), script("eye", "echo none"));
+        QSignalSpy changed(&none, &ChoiceStore::changed);
+        none.refresh();
+        QTRY_VERIFY(changed.count() >= 3);
+        QVERIFY(!none.eyeKept());
+        ChoiceStore absent(choices(), extras(), elevate("exit 0"), m_dir.filePath("no eye here"));
+        absent.refresh();
+        QTRY_VERIFY(!absent.choices().isEmpty());
+        QVERIFY(!absent.eyeKept());
+        QVERIFY(!absent.failed());
+    }
+
+    void removing_the_local_model_asks_for_a_password_for_its_one_action()
+    {
+        const QString eye = script("eye", "echo kept");
+        ChoiceStore store(choices(), extras(), elevate("echo 'error: choose Claude first' >&2; exit 1"), eye);
+        store.removeEye();
+        QCOMPARE(store.busy(), QStringLiteral("eye"));
+        QVERIFY(store.asking());
+        QTRY_COMPARE(store.busy(), QString());
+        QCOMPARE(said("ran"), eye.toUtf8() + " remove");
+        QCOMPARE(store.errorId(), QStringLiteral("eye"));
+        QCOMPARE(store.error(), QStringLiteral("choose Claude first"));
+    }
+
     void a_password_program_that_is_missing_is_said()
     {
         ChoiceStore store(choices(), extras(), m_dir.filePath("absent"));
