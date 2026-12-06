@@ -94,6 +94,24 @@ def test_an_installed_disk_may_reach_the_desktop_with_no_splash():
     assert bbc.gap(["menu", "dark", "dark", "other"], ends) == (2, 2)
 
 
+def test_a_long_black_screen_between_the_splash_and_the_desktop_fails():
+    """N-502e: as shipped, the screen was black for 21 photos between Plymouth's splash and the desktop's own splash on the
+    installed disk; with the handover, 6 (KWin's own start). The limit sits between."""
+    before = ["dark", "menu", "dark"] + ["splash"] * 19 + ["dark"] * 21 + ["other"] * 11 + ["dark"] + ["other"] * 5
+    after = ["dark", "menu", "dark"] + ["splash"] * 43 + ["dark"] * 6 + ["other"] * 10 + ["dark"] + ["other"] * 5
+    problems = bbc.judge_handover(before)
+    assert problems and "21" in problems[0]
+    assert bbc.judge_handover(after) == []
+    assert bbc.HANDOVER_LIMIT < 21 and bbc.HANDOVER_LIMIT >= 6
+
+
+def test_a_handover_with_no_splash_or_no_desktop_fails():
+    assert bbc.judge_handover(["dark", "menu", "dark", "other"])               # the splash never showed
+    assert bbc.judge_handover(["dark", "splash", "splash", "dark", "dark"])    # nothing drew after it
+    assert bbc.judge_handover([])
+    assert bbc.judge_handover(["splash", "dark", "other"]) == []
+
+
 def test_the_time_between_menu_and_splash_is_counted():
     assert bbc.gap(["menu", "menu", "dark", "other", "dark", "splash", "dark"]) == (3, 2)
     assert bbc.gap(["menu", "box", "splash"]) == (1, 0)

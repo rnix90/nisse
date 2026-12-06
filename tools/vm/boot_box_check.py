@@ -15,6 +15,10 @@ second from the menu to the splash, and judges every photo.
                                                            an installed disk (on a throwaway overlay; the RPMs installed first):
                                                            the menu shown once, Enter, then the splash or the desktop (no splash
                                                            showed on the installed disk under QEMU) and never a box
+    boot_box_check.py handover --iso ISO | --install-dir DIR --work DIR [--rpms DIR]
+                                                           N-502e: from power-on to the login screen or the desktop, the boot
+                                                           splash stays until something else draws (at most HANDOVER_LIMIT black
+                                                           photos between); on an installed disk the kernel line gets TEST_CMDLINE
     boot_box_check.py judge SHOT [SHOT ...]                judge photos taken elsewhere, in order
 
 A box is a photo with black and Ink side by side; a screen that is dark all over is not one. The photos stay in DIR/shots.
@@ -44,6 +48,10 @@ EVERY = 0.5          # seconds between photos
 SAID = {"menu": "the menu", "box": "a black box over the boot screen", "dark": "a dark screen", "text": "light text on a dark screen",
         "splash": "the boot splash", "other": "something else (the desktop)", None: "nothing"}
 INSTALLED_ENDS = ("splash", "other")
+# N-502e: the most photos (two a second) that may be black between the boot splash and the login screen or the desktop. KWin's own
+# start stays black (about 6 photos on the installed disk under QEMU); as shipped it was 21 there, because Plymouth quit first.
+HANDOVER_LIMIT = 10
+TEST_CMDLINE = "rhgb quiet plymouth.ignore-serial-consoles"    # what the harness's installed disk lacks for the splash to draw
 KEY_STEPS = (("editor", "e", "text"), ("menu after the editor", "esc", "menu"), ("command line", "c", "text"),
              ("menu after the command line", "esc", "menu"), ("submenu", "m", "menu"))
 
@@ -103,6 +111,23 @@ def gap(kinds, ends=("splash",)):
     last_menu = max(i for i, k in enumerate(kinds) if k == "menu")
     between = kinds[last_menu + 1:end]
     return len(between), between.count("dark")
+
+
+def judge_handover(kinds, limit=None):
+    """N-502e: what is wrong with the photos from power-on to the desktop; empty when it passed. After the boot splash at most
+    LIMIT photos may be black before the login screen or the desktop's own splash draws (KWin's own start stays black)."""
+    limit = HANDOVER_LIMIT if limit is None else limit
+    if "splash" not in kinds:
+        return ["no photo shows the boot splash"]
+    first = kinds.index("splash")
+    after = next((i for i in range(first, len(kinds)) if kinds[i] not in ("splash", "dark")), None)
+    if after is None:
+        return ["nothing drew after the boot splash"]
+    last_splash = max(i for i in range(first, after) if kinds[i] == "splash")
+    black = after - last_splash - 1
+    if black > limit:
+        return [f"the screen was black for {black} photos (more than {limit}) between the boot splash and the login screen or desktop"]
+    return []
 
 
 def judge_keys(seen):
@@ -340,6 +365,85 @@ def installed(args, work):
                                                          "the boot screen")
 
 
+def film_handover(film, seconds=240):
+    """Photograph from power-on until something other than the splash or a black screen follows the boot splash (then 4 more)."""
+    end = time.time() + seconds
+    while time.time() < end:
+        began = time.time()
+        film.take()
+        if "splash" in film.kinds and any(k not in ("splash", "dark") for k in film.kinds[film.kinds.index("splash"):]):
+            for _ in range(4):
+                time.sleep(EVERY)
+                film.take()
+            return
+        time.sleep(max(0.0, EVERY - (time.time() - began)))
+
+
+def handover(args, work):
+    """N-502e: from power-on to the login screen or the desktop, the boot splash stays until something else draws."""
+    mon, broke, film = None, None, None
+    if args.iso:
+        proc, port = start_iso(args.iso, work)
+        try:
+            mon = Monitor(port)
+            film = Film(mon, work / "shots")
+            film_handover(film)
+        except Exception as e:     # noqa: BLE001
+            broke = f"{type(e).__name__}: {str(e)[:200]}"
+        finally:
+            if mon:
+                mon.close()
+            stop(proc)
+    else:
+        install = Path(args.install_dir)
+        user, password = (install / "harness-login.txt").read_text().split()
+        overlay = vmserver.make_overlay(install / "target.qcow2", work / "overlay.qcow2")
+        (work / "OVMF_VARS.fd").write_bytes((install / "install" / "OVMF_VARS.fd").read_bytes())
+        video = ["-vga", "none", "-device", "virtio-vga,xres=1920,yres=1080"]     # as on the live ISO: the splash at 1920 x 1080
+
+        def start():
+            return livevm.Vm(None, work, mem=args.mem, disks=[overlay], fresh_vars=False, extra_args=video)
+
+        vm = start()
+        try:
+            firstboot_check.login(vm, user, password)
+            if args.rpms:
+                firstboot_check.install_rpms(vm, args.rpms)
+            # the harness's install leaves rhgb, quiet and plymouth.ignore-serial-consoles out, so no splash draws: put them on (this
+            # overlay only) and write the menu again
+            vm.run(f"S grubby --update-kernel=ALL --args='{TEST_CMDLINE}'; S nisse-boot menu >/dev/null 2>&1; sync", 120)
+            print("next kernel line: " + live_claude_check.ask(vm, "a", "S grubby --info=DEFAULT | sed -n 's/^args=//p'", 60), flush=True)
+            print("splash packages: " + live_claude_check.ask(
+                vm, "h", "rpm -q nisse-plymouth nisse-grub-theme; ls /usr/lib/systemd/system/plasmalogin.service.d/ 2>&1", 30), flush=True)
+            vm.close()                 # a guest restart hangs under WHPX (N-307): power-cycle
+            time.sleep(3)
+            vm = start()
+            mon = Monitor(vm.mon_port)
+            film = Film(mon, work / "shots")
+            film_handover(film)
+            mon.close()
+            mon = None
+            firstboot_check.login(vm, user, password)
+            print("after the boot (plymouthd running, login manager, splash wait, handover): " + live_claude_check.ask(
+                vm, "s", "pgrep -c plymouthd; systemctl is-active plasmalogin plymouth-quit-wait; "
+                         "systemctl show -p Result -p ExecMainStatus nisse-splash-handover", 30), flush=True)
+            print("the handover said: " + live_claude_check.ask(
+                vm, "j", "S journalctl -b -u nisse-splash-handover -o cat --no-pager | tail -3", 60), flush=True)
+            print("screen masters: " + live_claude_check.ask(vm, "c", "S sh -c 'cat /sys/kernel/debug/dri/*/clients' | tail -4", 30), flush=True)
+        except Exception as e:     # noqa: BLE001
+            broke = f"{type(e).__name__}: {str(e).split('; tail:')[0][:200]}"
+        finally:
+            if mon:
+                mon.close()
+            vm.close()
+    if broke:
+        return finish([f"the check broke off: {broke}"], "")
+    print("photos: " + runs(film.kinds), flush=True)
+    (film.folder / "kinds.txt").write_text("".join(f"{i:03d} {k}\n" for i, k in enumerate(film.kinds)), encoding="ascii")
+    return finish(judge_handover(film.kinds), f"the boot splash stayed until the login screen or the desktop drew (at most "
+                                              f"{HANDOVER_LIMIT} black photos between)")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -354,6 +458,13 @@ def main(argv=None):
     p.add_argument("--work", required=True, help="a local folder for the overlay and the photos")
     p.add_argument("--rpms", help="a folder of RPMs to install first (nisse-grub-theme)")
     p.add_argument("--mem", type=int, default=4096)
+    p = sub.add_parser("handover")
+    where = p.add_mutually_exclusive_group(required=True)
+    where.add_argument("--iso")
+    where.add_argument("--install-dir", help="the --out folder of install_disk.py (target.qcow2, harness-login.txt)")
+    p.add_argument("--work", required=True, help="a local folder for the overlay and the photos")
+    p.add_argument("--rpms", help="a folder of RPMs to install first (installed disk only)")
+    p.add_argument("--mem", type=int, default=4096)
     p = sub.add_parser("judge")
     p.add_argument("shots", nargs="+")
     args = ap.parse_args(argv)
@@ -365,7 +476,7 @@ def main(argv=None):
     if vmserver.is_network_path(work):
         sys.exit(f"boot_box_check: the work folder {work} is on a network drive; use a local one")
     work.mkdir(parents=True, exist_ok=True)
-    return {"live": live, "keys": keys, "installed": installed}[args.cmd](args, work)
+    return {"live": live, "keys": keys, "installed": installed, "handover": handover}[args.cmd](args, work)
 
 
 if __name__ == "__main__":

@@ -73,6 +73,22 @@ it: the pictures are drawn by `tools/art/plymouth_theme.py` from the same pieces
 - **After the next ISO rebuild:** `tests/iso/test_iso_contents.sh` (the boot screen block), then
   `tools/vm/plymouth_overlay.sh ISO DIR --plain`, `tools/vm/plymouth_boot.sh` and `tools/vm/plymouth_check.py boot` on the rebuilt ISO's
   own initramfs, and the same initramfs check (`tests/iso/plymouth_initrd_check.sh`) on an installed disk's initramfs.
+- **The splash stays until the login screen draws (N-502e).** Fedora's `plasmalogin.service` is ordered after `plymouth-quit.service`,
+  so Plymouth was quit, and its picture went with it, before the login manager even started; the screen then stayed black until KWin
+  and the desktop's own splash drew (about 18 s from the live disc and 10 s on an installed disk, under QEMU; the journal: live, the quit
+  at 27.1 s, KWin at 36.8 s, the desktop splash at about 45.9 s). Plasma Login Manager has no Plymouth handover of its own. Tried on an
+  installed disk with real boots: `plymouth quit --retain-splash` before the login manager does not help on this display (the picture
+  goes when Plymouth exits); `plymouth deactivate` keeps it (Plymouth gives up the screen and its picture stays until KWin takes the
+  screen). So `nisse-plymouth` does what GDM does: a drop-in, `plasmalogin.service.d/50-nisse-splash-handover.conf`, sets Plymouth's
+  own quit aside (`Conflicts=`, and `OnFailure=` so a failed login manager still ends the splash), deactivates Plymouth before the
+  login manager starts, and starts `nisse-splash-handover`, which quits Plymouth (`--retain-splash`) once a picture made by a program
+  other than plymouthd is on a plane of the screen (debugfs `dri/*/state` names the maker of each plane's picture), at most 60 s.
+  Waiting for another DRM master was tried first and is too early: systemd-logind is the master for KWin as soon as KWin opens the
+  screen, before it draws (12 black photos instead of 6). It is a service of its own because a wait in the login manager's start step
+  would leave it "activating" (the health check reads it). **What stays black:** KWin's own start, from when it takes the
+  screen to its first frame (about 3 s under QEMU's software rendering); only KWin could change that. `tools/vm/boot_box_check.py
+  handover` photographs power-on to the desktop and allows at most 10 black photos (5 s) after the splash; the harness's installed disk
+  needs `rhgb quiet plymouth.ignore-serial-consoles` put on its kernel line for any splash to draw (the check does that on its overlay).
 
 ## GRUB: built (N-502)
 

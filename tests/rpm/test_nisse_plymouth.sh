@@ -33,8 +33,18 @@ for f in /usr/lib/dracut/modules.d/46nisse-plymouth/module-setup.sh /usr/lib/dra
          /usr/share/licenses/nisse-plymouth/OFL.txt; do
     printf '%s\n' "$files" | grep -qxF "$f" || fail "RPM lacks $f"
 done
-extra="$(printf '%s\n' "$files" | grep -vxF "$base" | grep -vF "$base/" | grep -v '^/usr/share/licenses/' | grep -v '^/usr/lib/dracut/' || true)"
-[ -z "$extra" ] || fail "the RPM owns more than the theme folder: $extra"
+# the handover from the splash to the login screen (N-502e): the login manager's drop-in, the service it starts, and the script
+handover="/usr/lib/systemd/system/plasmalogin.service.d/50-nisse-splash-handover.conf
+/usr/lib/systemd/system/nisse-splash-handover.service
+/usr/libexec/nisse/nisse-splash-handover"
+while read -r f; do
+    printf '%s\n' "$files" | grep -qxF "$f" || fail "RPM lacks $f"
+done <<< "$handover"
+rpm -qlvp "$rpmf" | grep -E ' /usr/libexec/nisse/nisse-splash-handover$' | grep -q '^-rwxr-xr-x' || fail "nisse-splash-handover is not executable"
+extra="$(printf '%s\n' "$files" | grep -vxF "$base" | grep -vF "$base/" | grep -v '^/usr/share/licenses/' | grep -v '^/usr/lib/dracut/' \
+    | grep -vxF "$handover" | grep -vxF /usr/lib/systemd/system/plasmalogin.service.d || true)"
+[ -z "$extra" ] || fail "the RPM owns more than the theme folder and the handover: $extra"
+echo "ok   the splash handover (drop-in, service, script) is in the package"
 printf '%s\n' "$files" | grep -qx '/usr/share/plymouth/themes' && fail "must not own /usr/share/plymouth/themes"
 echo "ok   all $n theme files are in the package and nothing else"
 

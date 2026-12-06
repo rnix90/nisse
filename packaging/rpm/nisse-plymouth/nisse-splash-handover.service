@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# nisse (ledger N-502e): quit the deactivated boot splash once the login screen or the desktop has the screen. Started by the login
+# manager's nisse drop-in (plasmalogin.service.d/50-nisse-splash-handover.conf).
+[Unit]
+Description=nisse: end the boot splash once the login screen has the screen
+After=plasmalogin.service
+
+[Service]
+Type=exec
+ExecStart=/usr/libexec/nisse/nisse-splash-handover

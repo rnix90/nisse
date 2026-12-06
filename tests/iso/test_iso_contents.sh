@@ -696,7 +696,15 @@ if printf '%s\n' "$kernel_lines" | grep 'console=ttyS' | grep -qv 'plymouth.igno
     fail "a menu entry puts a serial console on the kernel line without plymouth.ignore-serial-consoles: Plymouth would force its text theme (N-501)"
 fi
 printf '%s\n' "$kernel_lines" | grep -q 'rhgb' || fail "the menu's kernel line lacks rhgb: Plymouth would not show a splash (N-501)"
-echo "boot screen: nisse is the default Plymouth theme in the image and the initramfs, with its script plugin; the kernel line lets it draw"
+# N-502e: the splash stays until the login screen or the desktop takes the screen (the login manager deactivates Plymouth instead
+# of waiting for plymouth-quit, and nisse-splash-handover quits it)
+drop="$root/usr/lib/systemd/system/plasmalogin.service.d/50-nisse-splash-handover.conf"
+for line in 'Conflicts=plymouth-quit.service' 'ExecStartPre=-/usr/bin/plymouth deactivate' 'Wants=nisse-splash-handover.service'; do
+    grep -qxF "$line" "$drop" 2>/dev/null || fail "the login manager's splash handover lacks $line: the screen would go black before the desktop draws (N-502e)"
+done
+[ -f "$root/usr/lib/systemd/system/nisse-splash-handover.service" ] && [ -x "$root/usr/libexec/nisse/nisse-splash-handover" ] \
+    || fail "nisse-splash-handover (its service or script) is not in the image (N-502e)"
+echo "boot screen: nisse is the default Plymouth theme in the image and the initramfs, with its script plugin; the kernel line lets it draw; it stays until the login screen takes over"
 
 # The boot menu (ledger N-502): the nisse GRUB theme is in the image and on the ISO's boot area (BIOS and UEFI read it from there), the
 # menu is nisse's own (plain words, nisse the default), and the fonts and pictures theme.txt names are all there.
