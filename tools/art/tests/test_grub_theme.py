@@ -322,3 +322,30 @@ def test_the_font_sizes_are_the_ones_the_layout_was_made_for():
     assert grub_theme.ITEM_SIZE == 28 and grub_theme.COUNTDOWN_SIZE == 22 and grub_theme.HINT_SIZE == 18
     for w in ("Regular", "SemiBold"):
         assert grub_theme.advance(" ", w) == 7, "the selected row's space must equal the others' (padding means the same in both)"
+
+
+# ---- N-502d: no black box over the menu while nisse loads
+
+def top_level(text):
+    """The global 'key: "value"' lines of theme.txt (the ones outside the '+ kind { ... }' blocks)."""
+    outside = re.sub(r"^\+ \w+ \{.*?^\}", "", text, flags=re.S | re.M)
+    return {k: v for k, v in re.findall(r'^([\w-]+):\s*"([^"]*)"\s*$', outside, re.M)}
+
+
+def test_grubs_terminal_window_is_the_whole_screen_so_starting_nisse_leaves_no_box():
+    """GRUB clears its terminal window just before it runs the chosen entry, and clears it in black: only the gfxterm_background
+    module can change that color, and the UEFI GRUB has it neither built in nor on the disc (seen 2026-12-06). GRUB's own window is
+    the middle 70% of the screen, so starting nisse left a black box over the menu until the splash (N-502d). As the whole screen,
+    the clearing makes the screen dark instead, and the editor (E) and the command line (C) fill the screen. No border: on a small
+    screen GRUB shrinks the window by six borders and a frame would come back."""
+    keys = top_level(theme_text())
+    assert (keys.get("terminal-left"), keys.get("terminal-top")) == ("0", "0"), keys
+    assert (keys.get("terminal-width"), keys.get("terminal-height")) == ("100%", "100%"), keys
+    assert keys.get("terminal-border") == "0", keys
+    assert keys.get("terminal-font") == grub_theme.TERMINAL_FONT
+
+
+def test_the_editor_and_command_line_get_their_80_by_24_characters_at_every_size():
+    """GRUB keeps the window at least 80 columns and 24 lines of the terminal font (Unifont, 8 x 16) or it re-centers a smaller one."""
+    for W, H in SIZES:
+        assert 80 * 8 <= W and 24 * 16 <= H, (W, H)

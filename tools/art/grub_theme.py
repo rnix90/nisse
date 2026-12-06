@@ -133,6 +133,13 @@ def theme_text():
 title-text: ""
 desktop-color: "{_hex("base")}"
 terminal-font: "{TERMINAL_FONT}"
+# GRUB's editor and command line fill the screen. GRUB clears this window in black just before it starts nisse, and as the middle
+# 70% of the screen (GRUB's own size) that left a black box over the menu until the splash (N-502d); as the whole screen it goes dark.
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: "0"
 
 + image {{
     left = 50%-{LOGO_W // 2}

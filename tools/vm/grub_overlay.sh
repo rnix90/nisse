@@ -9,8 +9,12 @@
 # NISSE_GFXMODE=1366x768 asks GRUB for that mode instead of the template's list (a test of the menu on a screen the emulated firmware does not
 # have: the layout must fit what a laptop's own mode gives).
 # --plain adds nothing: it only trims the ISO, to photograph the menu a rebuilt ISO really has.
+# --boot keeps the kernel and the initrd (about 250 MB), so the machine starts nisse as far as the boot splash (N-502d: what the screen
+# shows between the menu and the splash; without the root image it stops there).
 set -euo pipefail
-iso="${1:?usage: grub_overlay.sh ISO OUT.iso [--plain]}"; out="${2:?}"; mode="${3:-}"
+iso="${1:?usage: grub_overlay.sh ISO OUT.iso [--plain | --boot]}"; out="${2:?}"; mode="${3:-}"
+drop=(/LiveOS /boot/x86_64)
+[ "$mode" = "--boot" ] && drop=(/LiveOS)
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 w="$(mktemp -d)"; trap 'rm -rf "$w"' EXIT
 rm -f "$out"
@@ -38,5 +42,5 @@ PY
     rpm2cpio "$rpmf" | (cd "$w/pkg" && cpio -idm --quiet)
     maps=(-map "$w/grub.cfg" /boot/grub2/grub.cfg -map "$w/pkg/usr/share/grub/themes/nisse" /boot/grub2/themes/nisse)
 fi
-xorriso -indev "$iso" -outdev "$out" -boot_image any replay -rm_r /LiveOS /boot/x86_64 -- "${maps[@]}" -commit >/dev/null 2>&1
+xorriso -indev "$iso" -outdev "$out" -boot_image any replay -rm_r "${drop[@]}" -- "${maps[@]}" -commit >/dev/null 2>&1
 ls -la "$out"

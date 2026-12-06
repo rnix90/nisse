@@ -111,6 +111,20 @@ line (C). `grub_check.py` judges photos against the mock (where the words are, i
   firmware's own list is overridden with `NISSE_GFXMODE` in `grub_overlay.sh`): `docs/screenshots/n502b-grub-uefi-1920x1080.png`,
   `-1280x720.png`, `-1024x768.png`; each passes `grub_check.py` at its own size. QEMU's display draws a 1366-wide mode as 1360 with a
   broken stride, so 1366 x 768 itself could not be photographed (the layout depends only on the height).
+- **No black box while nisse loads (N-502d).** GRUB clears its terminal window just before it runs the chosen entry (`show_menu` calls
+  `grub_cls`, whether the countdown ran out or a key was pressed), and the window is black: only the `gfxterm_background` module
+  (`background_color`) can change that, and the UEFI GRUB has it neither built in nor on the disc (`can't find command` and
+  `gfxterm_background.mod not found`, seen 2026-12-06; the source read was rhboot's fedora-40 branch of GRUB 2.12). GRUB's own window is
+  the middle 70% of the screen, so a black box covered the menu from the end of the countdown until the splash (about 10 s from the live
+  disc, seen in the hand test of 2026-12-04 and in QEMU). `theme.txt` now makes the window the whole screen with no border
+  (`terminal-left`/`-top` 0, `-width`/`-height` 100%; a border would bring a frame back on a small screen, where GRUB shrinks the window by
+  six borders): the screen goes dark until the splash, and the editor (E) and the command line (C) fill the screen in Unifont, light
+  on black. `tools/vm/boot_box_check.py` photographs the screen twice a second from the menu to the splash and fails any photo with
+  black and Ink side by side (`live`, `keys`: E, Esc, C, Esc, m and s, `installed`), and `grub_overlay.sh --boot` makes a quick ISO that
+  starts as far as the splash. Plymouth's own fallback to its grey text theme under this emulator (below) shows as "no splash": run again.
+  Measured on 2026-12-06 (QEMU): the screen is dark for 14 s from the live disc under UEFI and 11.5 s under BIOS, and 28.6 s on the
+  harness's installed disk, where no splash shows at all (its kernel line has `console=ttyS0` and no `rhgb quiet`, see ledger N-918a), so
+  the box there had stayed until the desktop.
 
 **The live ISO's menu** is nisse's own template (`build/kiwi/nisse/grub-x86.cfg.iso-template`; Fedora's vendored one stays as
 published): nisse (the default, starts at once), Computer Settings (UEFI only), More Ways to Start (check the media, basic graphics, and

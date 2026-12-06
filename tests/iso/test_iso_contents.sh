@@ -718,6 +718,10 @@ for name in re.findall(r'"([\w*.-]+\.png)"', text):
 for font in re.findall(r'(?:font|item_font|selected_item_font)\s*[:=]\s*"(Nunito [A-Za-z]+ \d+)"', text):
     assert (d / (font.lower().replace(" ", "-") + ".pf2")).is_file(), font
 PY
+# N-502d: GRUB's terminal window is the whole screen (GRUB clears it in black before it starts nisse; its own 70% window was a box)
+for kv in 'terminal-left: "0"' 'terminal-top: "0"' 'terminal-width: "100%"' 'terminal-height: "100%"' 'terminal-border: "0"'; do
+    grep -qxF "$kv" "$theme/theme.txt" || { rm -rf "$grub_dir"; fail "the ISO's GRUB theme lacks $kv: a black box would cover the menu while nisse loads (N-502d)"; }
+done
 cfg="$grub_dir/grub2/grub.cfg"
 [ -f "$cfg" ] || { rm -rf "$grub_dir"; fail "no /boot/grub2/grub.cfg on the ISO (N-502)"; }
 for entry in 'menuentry " *nisse" ' 'submenu " *More Ways to Start"' 'menuentry " *Check This Media and Start nisse"' 'menuentry " *Start nisse in Basic Graphics Mode"'; do

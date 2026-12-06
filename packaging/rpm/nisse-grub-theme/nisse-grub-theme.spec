@@ -3,7 +3,7 @@
 
 Name:           nisse-grub-theme
 Version:        0.1
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        The nisse GRUB boot menu theme
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -62,6 +62,9 @@ install -Dpm 0755 %{SOURCE2} %{buildroot}%{_libexecdir}/nisse/nisse-grub-theme-i
 %{_libexecdir}/nisse/nisse-grub-theme-install
 
 %changelog
+* Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
+- GRUB's terminal window is the whole screen: no black box over the menu while nisse loads, the editor and command line fill the screen (N-502d)
+
 * Thu Nov 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-2
 - Installed systems (N-502): a grub.d snippet turns the theme on (the serial console stays), an install step copies the theme to the boot partition
 
