@@ -767,6 +767,26 @@ PY
 pk="$(rpm --root "$root" -q --qf '%{RELEASE}' plasma-keyboard 2>/dev/null || true)"
 case "$pk" in *nisse*) ;; *) fail "the image's plasma-keyboard is '$pk', not nisse's rebuild: typed Shift can go astray at login (N-621)" ;; esac
 [ -x "$root/usr/bin/spectacle" ] || fail "spectacle is missing, so screen control cannot take pictures (N-621)"
+# N-308a: an installed nisse holds Qt and Plasma and takes the other updates. The list is written out by hand, so every
+# Qt and Plasma package of this image must be on it: one that is not would move alone, or stop what needs it.
+pinfile="$root/usr/share/dnf5/repos.override.d/90-nisse-pin.repo"
+[ -f "$pinfile" ] && [ -f "$root/usr/share/dnf5/libdnf.conf.d/90-nisse-updates.conf" ] || fail "the image lacks the pin of Qt and Plasma (N-308a)"
+held="$(sed -n 's/^excludepkgs=//p' "$pinfile" | tr ',' '\n')"
+[ -n "$held" ] || fail "the pin of Qt and Plasma holds nothing (N-308a)"
+plasma="$(rpm --root "$root" -q --qf '%{VERSION}' plasma-workspace)"
+loose=""
+while read -r name version source; do
+    # Plasma is what shares plasma-workspace's version; psacct only happens to
+    case "$source" in qt6-*) ;; *) [ "$version" = "$plasma" ] && [ "$name" != psacct ] || continue ;; esac
+    covered=no
+    while read -r pattern; do
+        # shellcheck disable=SC2254  # the list holds patterns
+        case "$name" in $pattern) covered=yes; break ;; esac
+    done <<< "$held"
+    [ "$covered" = yes ] || loose="$loose $name"
+done < <(rpm --root "$root" -qa --qf '%{NAME} %{VERSION} %{SOURCERPM}\n')
+[ -z "$loose" ] || fail "the image has Qt or Plasma packages the pin does not hold (N-308a):$loose"
+echo "ok   every Qt and Plasma package is held at the version nisse was built with"
 state="$(sudo systemctl --root="$merged" is-enabled nisse-screen.socket 2>/dev/null || true)"
 case "$state" in enabled | enabled-runtime) ;; *) fail "nisse-screen.socket is '$state' after the image applies its presets, expected enabled (N-621)" ;; esac
 [ ! -e "$root/etc/systemd/system/multi-user.target.wants/sshd.service" ] || fail "sshd is enabled in the image (N-517)"

@@ -3,7 +3,7 @@
 
 Name:           nisse-lookandfeel
 Version:        0.2
-Release:        10%{?dist}
+Release:        11%{?dist}
 Summary:        The nisse global themes and the system defaults for new users
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -22,10 +22,11 @@ Source2:        nisse-taskbar-pins
 Source3:        nisse-apply-taskbar-pins
 Source4:        nisse-taskbar-pins.desktop
 
-# Fedora's kde-settings-plasmalogin ships the same /usr/lib/plasmalogin/defaults.conf (naming Fedora's wallpaper) and plasma-login-manager
-# recommends it: nisse-lookandfeel replaces it, so the two never collide and an update never brings it back
+# Fedora's kde-settings-plasmalogin ships the same /usr/lib/plasmalogin/defaults.conf (naming Fedora's wallpaper) and is
+# installed beside plasma-login-manager by itself: nisse-lookandfeel replaces it, so the two never collide and an update never brings it back.
+# Every version: "< 44" let Fedora's 44.0 through, and the update of an installed nisse failed on the file (N-308a).
 Provides:       kde-settings-plasmalogin = 43.101
-Obsoletes:      kde-settings-plasmalogin < 44
+Obsoletes:      kde-settings-plasmalogin
 
 %description
 The nisse global themes for Plasma: nisse (the Ember dark desktop, the default)
@@ -93,6 +94,9 @@ install -pm 0644 %{nisse_root}/assets/theme/plasmalogin/defaults.conf %{buildroo
 %{_sysconfdir}/xdg/autostart/nisse-taskbar-pins.desktop
 
 %changelog
+* Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.2-11
+- replaces every version of kde-settings-plasmalogin, not just those before 44: Fedora's 44.0 shipped the same defaults.conf and stopped the update of an installed system (N-308a)
+
 * Fri Nov 27 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.2-10
 - the taskbar pins choice (N-508c): a nisse-choices manifest (a list, shown last by the first-boot wizard), its root-side apply step, and a
   once-per-user first-login step that sets the Task Manager's pins through Plasma's scripting

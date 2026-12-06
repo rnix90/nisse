@@ -97,8 +97,9 @@ want "$lg" 'Greeter][Wallpaper][org.kde.image][General' PreviewImage file:///usr
 [ -f assets/art/wallpaper/package/nisse/metadata.json ] || fail "the login screen names the wallpaper nisse, which nisse-wallpaper does not ship"
 if grep -v '^#' "$lg" | grep -qiE 'fedora|/f4[0-9]|default[.]jx'; then fail "the login screen default names a Fedora wallpaper"; fi
 echo "ok   the login screen shows the nisse wallpaper (Plasma Login defaults file)"
-# Fedora's kde-settings-plasmalogin ships the same path (its wallpaper is Fedora's): the package must replace it, not collide with it
-rpm -qp --obsoletes "$rpm_path" | grep -q '^kde-settings-plasmalogin' || fail "nisse-lookandfeel must obsolete kde-settings-plasmalogin (it ships the same defaults.conf)"
+# Fedora's kde-settings-plasmalogin ships the same path (its wallpaper is Fedora's): the package must replace it, not collide with it.
+# Whatever its version: "< 44" let Fedora's 44.0 through, and an installed nisse's update then failed on the file (N-308a).
+rpm -qp --obsoletes "$rpm_path" | grep -qx 'kde-settings-plasmalogin' || fail "nisse-lookandfeel must obsolete every version of kde-settings-plasmalogin (it ships the same defaults.conf)"
 rpm -qp --provides "$rpm_path" | grep -q '^kde-settings-plasmalogin' || fail "nisse-lookandfeel must provide kde-settings-plasmalogin (Plasma Login Manager recommends it)"
 echo "ok   the package replaces Fedora's kde-settings-plasmalogin (same file)"
 

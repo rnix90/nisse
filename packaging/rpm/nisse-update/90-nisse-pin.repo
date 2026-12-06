@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# nisse stays on the Qt and Plasma it was built with and takes Fedora's other updates (N-308a). nisse's own programs use
+# Qt's private interface of that version, and the on-screen keyboard is a patched build. What needs the newer Qt is left
+# behind by itself (see 90-nisse-updates.conf). To let Qt and Plasma move anyway, put "excludepkgs=" under [updates] in a
+# file of the same name in /etc/dnf/repos.override.d.
+[updates]
+excludepkgs=qt6-*,plasma-*,aurorae,bluedevil,breeze-cursor-theme,breeze-gtk-common,breeze-gtk-gtk3,breeze-gtk-gtk4,flatpak-kcm,kactivitymanagerd,kate-krunner-plugin,kcm-plasma-keyboard,kcm-plasmalogin,kde-cli-tools,kde-gtk-config,kdecoration,kdeplasma-addons,kdesu,kglobalacceld,kinfocenter,kmenuedit,knighttime,kpipewire,krdp,krdp-libs,kscreen,kscreenlocker,ksshaskpass,ksystemstats,kwayland,kwin,kwin-common,kwin-libs,kwrited,layer-shell-qt,libkscreen,libksysguard,libksysguard-common,libkworkspace6,libplasma,ocean-sound-theme,pam-kwallet,plasma5support,polkit-kde,powerdevil,qqc2-breeze-style,spectacle,xdg-desktop-portal-kde

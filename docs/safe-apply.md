@@ -22,6 +22,35 @@ snapshots (`docs/snapshots.md`) and on the boot fallback (`docs/boot-recovery.md
 A failure at any step records `state=failed` with a one-line `message=`, arms nothing, and never reboots, even with
 `--reboot`: an update that could not be armed has no way back by itself. The snapshot number is in the state.
 
+## What stays: Qt and Plasma (N-308a)
+
+nisse's own programs are built on Qt's private interface, and its on-screen keyboard is a patched build, both against the
+Fedora release the image is built from. Without help `dnf upgrade` on an installed system failed as a whole once Fedora's
+`updates` repository moved to a newer Qt. Decided (Bert, 2026-12-05): hold Qt and Plasma and take the other updates.
+
+| File | What it does |
+|---|---|
+| `/usr/share/dnf5/repos.override.d/90-nisse-pin.repo` | leaves Qt and Plasma out of Fedora's `updates` repository |
+| `/usr/share/dnf5/libdnf.conf.d/90-nisse-updates.conf` | `best=False`: an update that needs the newer Qt is skipped instead of stopping the rest |
+
+- **Much more than Qt and Plasma stays behind.** Whatever is built for the newer Qt waits too: measured 2026-12-05, about
+  170 other source packages, among them all of KDE Frameworks, KDE's applications (Dolphin, Konsole, Okular), KDE
+  Connect, and gpgme, appstream, gstreamer1-plugins-good, poppler and vlc. **Their fixes, security fixes included, do not
+  arrive** until nisse is built on a newer Fedora set or has its own update server.
+- **`best=False` also covers what you run yourself.** `dnf install` and `dnf upgrade` pick an older version, or skip, and
+  no longer stop to say that the newest one cannot be installed.
+- Discover asks the same package library: its list of updates held no Qt or Plasma package, and was empty after a
+  real update. Applying an update from Discover has not been tried.
+- **A change at Fedora can break the pin.** The first real run (2026-12-05) stopped on a new Fedora package that shipped a
+  file nisse ships too (the Obsoletes of nisse-lookandfeel stopped at 43). The update fails safe: nothing is installed, the
+  snapshot is kept and `state=failed` says why. A fix can only reach an installed system by hand until nisse has an
+  update server. `tools/vm/update_check.py` runs the real update, and is part of GATE 3.
+- A rolled-back update is held off while dnf offers the same set (below). The held packages are part of what it offers,
+  so a new version of one of them also lets the update be tried again.
+- To let Qt and Plasma move anyway: a file named `90-nisse-pin.repo` in `/etc/dnf/repos.override.d/` with an empty
+  `excludepkgs=` under `[updates]` (not tried).
+- `tests/iso/test_iso_contents.sh` fails an image with a Qt or Plasma package that is not on the list.
+
 ## The state file (`/var/lib/nisse/update/state`, key=value lines)
 
 | Key | Meaning |
@@ -160,7 +189,8 @@ fingerprint and the update goes ahead. If dnf cannot say, there is no fingerprin
 | `tests/shell/test_nisse_apply_updates.sh` | anywhere | the flow, its order (snapshot, hardware, dnf, post snapshot, arm), every refusal, each failure arming nothing and rebooting nothing, nothing-to-update, status, verified, reboot, against fakes |
 | `tests/shell/test_snapshot_scripts.sh` | anywhere | the dnf hook stands aside when safe-apply is running |
 | `tests/shell/test_nisse_health.sh` | anywhere | each of the four checks, healthy and broken, and the runner (retries, a hanging check, no checks, nothing pending, --force), against fakes |
-| `tests/rpm/test_nisse_update.sh` | build VM | the package contents and requirements, the checks executable, the unit, rpmlint |
+| `tests/rpm/test_nisse_update.sh` | build VM | the package contents and requirements, the checks executable, the unit, what the pin holds, rpmlint |
+| `tools/vm/update_check.py` | host (QEMU, installed disk) | Fedora's real updates of the day: taken, verified after the restart, Qt, Plasma and the patched keyboard unchanged, sign-ins, a second run changing nothing |
 | `tests/e2e/test_health_check.sh` | host (QEMU, installed disk) | the REAL checks on the healthy machine, the display and services checks failing when the login manager or polkit is stopped, a healthy update verifying itself after the reboot, an idle boot touching nothing, an update with a masked NetworkManager staying pending with the reasons recorded |
 | `tests/e2e/test_apply_updates.sh` | host (QEMU, installed disk) | the real dnf, snapper and GRUB: an update from a local file repository ends pending-verify with GRUB armed on the before snapshot, the packages really changed, the machine survives the reboot, and `verified` finishes it; a failing update arms nothing |
 | `tests/shell/test_nisse_rollback.sh` | anywhere | the swap on a directory standing in for the top level: the copy, the record in it, `.snapshots` moved, the failed root kept (only the newest), GRUB disarmed only after the swap, the default boot entry, every refusal leaving the top level as it was, a crashed run's leftover, a run from a snapshot boot |

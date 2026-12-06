@@ -3,7 +3,7 @@
 
 Name:           nisse-update
 Version:        0.1
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        Update the system with a way back: snapshot, update, verify
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -28,6 +28,8 @@ Source10:       nisse-update-watchdog
 Source11:       nisse-update-notice
 Source12:       nisse-update-watchdog.service
 Source13:       nisse-update-notice.desktop
+Source14:       90-nisse-pin.repo
+Source15:       90-nisse-updates.conf
 
 %description
 The safe-apply flow. nisse-apply-updates takes a snapshot of the root file
@@ -51,6 +53,10 @@ work on this layout), keeps the replaced root for inspection, and restarts.
 The same command is the undo button's engine. An update that was rolled back is
 not tried again until the repositories offer different versions.
 
+Qt and Plasma stay at the versions the system was built with: they are left out
+of Fedora's updates repository, and an update that needs the newer ones is
+skipped instead of stopping the rest.
+
 %prep
 
 %build
@@ -72,6 +78,8 @@ install -Dpm 0755 %{SOURCE10} %{buildroot}%{_bindir}/nisse-update-watchdog
 install -Dpm 0755 %{SOURCE11} %{buildroot}%{_bindir}/nisse-update-notice
 install -Dpm 0644 %{SOURCE12} %{buildroot}%{_unitdir}/nisse-update-watchdog.service
 install -Dpm 0644 %{SOURCE13} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-update-notice.desktop
+install -Dpm 0644 %{SOURCE14} %{buildroot}%{_datadir}/dnf5/repos.override.d/90-nisse-pin.repo
+install -Dpm 0644 %{SOURCE15} %{buildroot}%{_datadir}/dnf5/libdnf.conf.d/90-nisse-updates.conf
 install -Dpm 0644 %{nisse_root}/docs/safe-apply.md %{buildroot}%{_docdir}/nisse-update/safe-apply.md
 install -d %{buildroot}%{_sharedstatedir}/nisse/update
 
@@ -85,6 +93,8 @@ install -d %{buildroot}%{_sharedstatedir}/nisse/update
 %license licenses/LICENSE
 %doc %{_docdir}/nisse-update/safe-apply.md
 %{_bindir}/nisse-apply-updates
+%{_datadir}/dnf5/repos.override.d/90-nisse-pin.repo
+%{_datadir}/dnf5/libdnf.conf.d/90-nisse-updates.conf
 %{_bindir}/nisse-health-check
 %{_bindir}/nisse-rollback
 %{_bindir}/nisse-update-watchdog
@@ -101,6 +111,9 @@ install -d %{buildroot}%{_sharedstatedir}/nisse/update
 %dir %{_sharedstatedir}/nisse/update
 
 %changelog
+* Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-6
+- An installed nisse can update: Qt and Plasma are held at the versions it was built with, and what needs the newer ones is skipped instead of stopping the whole upgrade (N-308a)
+
 * Sat Nov 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-5
 - nisse-rollback carries every subvolume nested in the root across to the restored system, and says so; one it cannot place is left in the kept old root and named (N-312)
 

@@ -13,6 +13,7 @@ for f in /usr/bin/nisse-apply-updates /usr/bin/nisse-health-check /usr/share/doc
          /usr/bin/nisse-rollback /usr/bin/nisse-update-watchdog /usr/bin/nisse-update-notice \
          /usr/lib/systemd/system/nisse-update-watchdog.service /etc/xdg/autostart/nisse-update-notice.desktop \
          /usr/lib/nisse/health.d/10-boot /usr/lib/nisse/health.d/20-network /usr/lib/nisse/health.d/30-services /usr/lib/nisse/health.d/40-display \
+         /usr/share/dnf5/repos.override.d/90-nisse-pin.repo /usr/share/dnf5/libdnf.conf.d/90-nisse-updates.conf \
          /usr/share/nisse/health/services.d/00-core.list /usr/lib/systemd/system/nisse-health-check.service /usr/lib/systemd/system-preset/85-nisse-update.preset; do
     grep -qxF "$f" <<< "$files" || fail "RPM lacks $f"
 done
@@ -31,6 +32,30 @@ done
 
 scratch="$(mktemp -d)"; trap 'rm -rf "$scratch"' EXIT
 rpm2cpio "$rpmf" | (cd "$scratch" && cpio -idm --quiet 2>/dev/null)
+# N-308a: an installed nisse takes Fedora's updates while Qt and Plasma stay as built (Bert, 2026-12-05). Without the
+# exclusion nisse's own programs, built on Qt's private interface, stop the whole upgrade; without best=False the updates
+# that need the newer Qt do.
+pin="$scratch/usr/share/dnf5/repos.override.d/90-nisse-pin.repo"
+best="$scratch/usr/share/dnf5/libdnf.conf.d/90-nisse-updates.conf"
+[ -f "$pin" ] || fail "the pin of Qt and Plasma is not in the package"
+[ -f "$best" ] || fail "the best=False drop-in is not in the package"
+python3 - "$pin" "$best" <<'PY' || fail "the pin does not hold what it should"
+import configparser, fnmatch, sys
+pin, best = configparser.ConfigParser(), configparser.ConfigParser()
+pin.read(sys.argv[1])
+best.read(sys.argv[2])
+assert pin.sections() == ["updates"], "only Fedora's updates repository is held: %s" % pin.sections()
+assert list(pin["updates"]) == ["excludepkgs"], list(pin["updates"])
+held = [x.strip() for x in pin["updates"]["excludepkgs"].split(",") if x.strip()]
+must = ["qt6-qtbase", "qt6-qtdeclarative", "plasma-workspace", "plasma-keyboard", "kcm-plasma-keyboard", "kwin", "kwin-libs",
+        "libplasma", "layer-shell-qt", "polkit-kde", "xdg-desktop-portal-kde", "breeze-gtk-gtk3", "spectacle"]
+may = ["kernel", "kernel-core", "systemd", "openssl-libs", "chromium", "mesa-dri-drivers", "selinux-policy", "sudo",
+       "NetworkManager", "kf6-kio-core", "konsole", "dolphin", "psacct"]
+covers = lambda name: any(fnmatch.fnmatchcase(name, pat) for pat in held)
+assert [n for n in must if not covers(n)] == [], "not held: %s" % [n for n in must if not covers(n)]
+assert [n for n in may if covers(n)] == [], "held but must not be: %s" % [n for n in may if covers(n)]
+assert best.sections() == ["main"] and dict(best["main"]) == {"best": "False"}, dict(best["main"])
+PY
 sh -n "$scratch/usr/bin/nisse-apply-updates" || fail "nisse-apply-updates has a syntax error"
 # it must use the state directory the RPM creates, and the tools the requirements bring
 grep -q 'state_dir="${NISSE_STATE_DIR:-/var/lib/nisse/update}"' "$scratch/usr/bin/nisse-apply-updates" || fail "the state directory does not match the RPM's"
