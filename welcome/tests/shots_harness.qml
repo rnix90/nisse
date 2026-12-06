@@ -35,6 +35,7 @@ ApplicationWindow {
         {state: "missing", step: 1},
         {state: "installing", stage: "downloading", step: 1},
         {state: "no-network", step: 1, message: "There is no network connection yet. Connect, then try again."},
+        {state: "no-room", step: 1, message: "Claude Code needs about 900 MB of free space, and only 310 MB is free."},
         {state: "signed-out", step: 2},
         {state: "signing-in", step: 2, signInUrl: "https://claude.com/cai/oauth/authorize?code=true&client_id=abc"},
         {state: "wrong-code", step: 2, signInUrl: "https://claude.com/cai/oauth/authorize?code=true&client_id=abc", message: "That code did not work. Copy the whole code from the sign-in page and paste it again."},

@@ -104,6 +104,8 @@ Rectangle {
                             return root.stageText(root.setup.stage);
                         case "no-network":
                             return "No network connection.";
+                        case "no-room":
+                            return "Not enough free space.";
                         case "failed":
                             return "Something went wrong.";
                         case "signed-out":
@@ -269,7 +271,7 @@ Rectangle {
                     }
                     EmberButton {
                         objectName: "retryButton"
-                        visible: root.state === "no-network" || root.state === "failed"
+                        visible: root.state === "no-network" || root.state === "no-room" || root.state === "failed"
                         text: "Try Again"
                         primary: true
                         onClicked: root.setup.step === 1 ? root.setup.install() : root.setup.refresh()

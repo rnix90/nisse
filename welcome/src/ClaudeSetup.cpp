@@ -170,6 +170,11 @@ void ClaudeSetup::install()
             refresh();
         } else if (code == 75) {
             setState(QStringLiteral("no-network"), tr("There is no network connection yet. Connect, then try again."));
+        } else if (code == 73) {
+            // nisse-fetch-claude checked the room before downloading and said what it needs in its last line (N-515d)
+            const QStringList lines = m_fetchLog.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+            const QString said = lines.isEmpty() ? QString() : lines.last().trimmed();
+            setState(QStringLiteral("no-room"), said.isEmpty() ? tr("There is not enough free space to install Claude Code.") : said);
         } else {
             const QStringList lines = m_fetchLog.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
             setState(QStringLiteral("failed"), tr("The installer did not finish."), lines.mid(qMax(0, lines.size() - 6)).join(QLatin1Char('\n')));

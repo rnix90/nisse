@@ -26,6 +26,7 @@ done
 member usr/lib/systemd/system-preset/82-nisse-flatpak.preset | grep -qx 'enable nisse-flatpak-remotes.service' || fail "system preset must enable nisse-flatpak-remotes.service"
 rpm -qp --requires "$rpmf" | grep -qx 'flatpak' || fail "RPM must require flatpak"
 rpm -qp --requires "$rpmf" | grep -qx 'curl' || fail "RPM must require curl"
+rpm -qp --requires "$rpmf" | grep -qx 'coreutils' || fail "RPM must require coreutils (df and mktemp for the room check, N-515d)"
 printf '%s\n' "$files" | grep -qE '(^|/)claude$' && fail "Claude Code itself must not be in this package"
 [ "$(rpm -qp --qf '%{LICENSE}' "$rpmf")" = "GPL-2.0-or-later" ] || fail "License must be GPL-2.0-or-later"
 

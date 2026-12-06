@@ -3,13 +3,15 @@
 
 Name:           nisse-firstboot
 Version:        0.1
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        First-boot jobs: fetch Claude Code, add the Flathub remote
 License:        GPL-2.0-or-later
 BuildArch:      noarch
 BuildRequires:  systemd-rpm-macros
 Requires:       curl
 Requires:       flatpak
+# nisse-fetch-claude: df (the room check), mktemp
+Requires:       coreutils
 %{?systemd_requires}
 
 Source0:        nisse-fetch-claude
@@ -57,6 +59,9 @@ install -Dpm 0644 %{SOURCE5} %{buildroot}%{_presetdir}/82-nisse-flatpak.preset
 %{_presetdir}/82-nisse-flatpak.preset
 
 %changelog
+* Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
+- nisse-fetch-claude checks the free space against the size in Anthropic's release manifest before downloading, and says what it needs (exit 73, status no-room); a live session gives the installer's cache to TMPDIR, so Claude Code fits beside the small home disk (N-515d)
+
 * Mon Nov 02 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
 - nisse-flatpak-remotes fetches the real .flatpakrepo to check connectivity, so a captive portal means retry later
 

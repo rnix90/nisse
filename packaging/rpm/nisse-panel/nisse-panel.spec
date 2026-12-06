@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        30%{?dist}
+Release:        31%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -73,6 +73,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-31
+- The setup sentence says when Claude Code is not installed yet for lack of free space (N-515d)
+
 * Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-30
 - Choices: Apply goes by what is installed now, ticks survive a refresh, arrow keys open a drop-down, and the list is read again when the sidebar opens (N-306h)
 - Settings: Remove Local Model deletes the kept local model, with an administrator's password (N-306h)

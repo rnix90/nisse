@@ -61,9 +61,35 @@ The signed-in or signed-out state stays visible afterwards (the window's reopen 
 ## What was built (N-515c, N-515a)
 
 `welcome/` (package `nisse-welcome`): a Qt Quick program, `nisse-welcome --claude`. `ClaudeSetup` is the logic (states: checking,
-missing, no-network, installing, failed, signed-out, signing-in, wrong-code, signed-in; it runs `nisse-fetch-claude` and `claude`),
+missing, no-network, no-room, installing, failed, signed-out, signing-in, wrong-code, signed-in; it runs `nisse-fetch-claude` and `claude`),
 `ClaudeSetupView.qml` the window, `Policy` the rule for opening at login (`--auto`: never on live media, never twice, only while
 missing or signed out; a marker `claude-setup-shown` in the state folder). The panel's Claude Code banner has an Open Setup button.
 The live desktop gets an Install Claude Code icon from an autostart script. Tests: `welcome/tests` (3 programs, 31 checks),
 `tests/e2e/test_welcome_window.sh` (the real program started the way the autostart starts it, and a picture of every state in
 `docs/screenshots/n515c-claude-setup-states.png`), `tests/rpm/test_nisse_welcome.sh`, `tests/rpm/test_live_desktop.sh`.
+
+## Room to install (N-515d)
+
+Found in the hand test of 2026-12-04: in a live session with 6 GB the install stopped with "no space left on device". The live
+session keeps the home folder on a memory disk of about a fifth of RAM (1.2 GB there).
+
+Measured in the build VM on 2026-12-06 (Claude Code 2.1.337, linux-x64 binary 428,306,920 bytes, a 1.2 GB memory disk as the
+home folder): Anthropic's installer keeps one copy in `~/.claude/downloads` and one in `~/.local/share/claude/versions`, and
+stages a third in its cache, `~/.cache/claude/staging`. With the cache in `/tmp` (through `XDG_CACHE_HOME`, which the installer
+honors) the install finished; the home folder peaked at 837 MB and `/tmp` at 418 MB, and the cache was empty afterwards. The
+installer reads the binary's size from `https://downloads.claude.ai/claude-code-releases/<version>/manifest.json`.
+
+What `nisse-fetch-claude` does (package `nisse-firstboot` 0.1-4):
+
+- On live media (`rd.live.image`), the installer's cache is a fresh folder in `TMPDIR` (else `/tmp`), removed afterwards.
+- Before downloading it reads the size from the same manifest (a fixed 428,306,920 bytes when it cannot) and checks the free
+  space: twice the size plus 64 MB in the home folder and once the size plus 64 MB where the cache is, or three times the
+  size plus 64 MB when both are on one disk. Too little: exit 73, status `no-room`, and one sentence as the last line, for
+  example "Claude Code needs about 900 MB of free space, and only 310 MB is free."
+- The window (state `no-room`, headline "Not enough free space.") shows that sentence and offers Try Again. On an installed
+  system the user service tries again every 2 minutes, and the panel says Claude Code is not installed yet for lack of free
+  space (the daemon reports `no-room`).
+
+Tests: `tests/shell/test_fetch_claude.sh` (a fake installer and manifest), `welcome/tests` (the `no-room` state and view),
+`panel/tests/tst_setuptext.cpp`, the daemon's `setup_status` tests, and on the live ISO `tools/vm/live_claude_check.py`
+(`--expect fits` with 6 GB: installs by itself; `--expect small --mem 3072`: the sentence, exit 73, nothing downloaded).

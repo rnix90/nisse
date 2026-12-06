@@ -20,6 +20,7 @@ echo "ok   the program, the menu entry, the two autostart entries, the live laun
 
 req="$(rpm -qp --requires "$rpm_path")"
 printf '%s\n' "$req" | grep -qxE "nisse-firstboot( .*)?" || fail "nisse-welcome must require nisse-firstboot (the install step runs nisse-fetch-claude)"
+printf '%s\n' "$req" | grep -qx "nisse-firstboot >= 0.1-4" || fail "nisse-welcome must require nisse-firstboot >= 0.1-4 (its room check, exit 73, N-515d)"
 printf '%s\n' "$req" | grep -qxE "nisse-avatars( .*)?" || fail "nisse-welcome must require nisse-avatars (the tour's sticker)"
 [ "$(rpm -qp --qf '%{LICENSE}' "$rpm_path")" = "GPL-2.0-or-later" ] || fail "License must be GPL-2.0-or-later"
 echo "ok   requires nisse-firstboot, GPL-2.0-or-later"

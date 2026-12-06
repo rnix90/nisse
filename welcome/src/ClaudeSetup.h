@@ -12,7 +12,7 @@ class QTimer;
 class ClaudeSetup : public QObject
 {
     Q_OBJECT
-    // checking, missing, no-network, installing, failed, signed-out, signing-in, wrong-code, signed-in
+    // checking, missing, no-network, no-room, installing, failed, signed-out, signing-in, wrong-code, signed-in
     Q_PROPERTY(QString state READ state NOTIFY stateChanged)
     // while installing: checking, downloading or finishing (the installer prints stage lines and no numbers, so there is no percentage)
     Q_PROPERTY(QString stage READ stage NOTIFY stageChanged)

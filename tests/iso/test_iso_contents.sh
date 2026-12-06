@@ -813,6 +813,16 @@ grep -qx 'Exec=nisse-welcome --tour --auto' "$root/etc/xdg/autostart/nisse-welco
 [ -f "$root/usr/share/applications/nisse-welcome-tour.desktop" ] && [ -f "$root/usr/share/nisse/art-replacements/fedora-loves-kde.svg" ] || fail "the welcome tour's menu entry or its sticker is not in the image (N-515)"
 echo "ok   the Claude Code setup window, the welcome tour and the live desktop launcher are in the image"
 
+# N-515d: the fetch of Claude Code checks the room before downloading, and on live media gives its cache to TMPDIR.
+grep -q 'exit 73' "$root/usr/bin/nisse-fetch-claude" && grep -q 'rd.live.image' "$root/usr/bin/nisse-fetch-claude" \
+    && grep -q 'XDG_CACHE_HOME' "$root/usr/bin/nisse-fetch-claude" \
+    || fail "nisse-fetch-claude in the image lacks the room check or the live cache move (N-515d)"
+# N-515e: KWallet's first-use wizard is done for new people, and the live session switches the wallet off for the live person.
+grep -qx 'First Use=false' "$root/etc/xdg/kwalletrc" 2>/dev/null && grep -qx 'Default Wallet=kdewallet' "$root/etc/xdg/kwalletrc" \
+    || fail "the system wallet default (/etc/xdg/kwalletrc) is missing or wrong (N-515e)"
+grep -q 'Enabled=false' "$root/usr/libexec/nisse/nisse-live-desktop" || fail "the live script does not switch the wallet off (N-515e)"
+echo "ok   the fetch of Claude Code checks the room, and the wallet default is in place (N-515d, N-515e)"
+
 # The default web browser choice (N-507b): the manifest is before the taskbar pins, the script is there, Chromium is the default for web links in the
 # shipped mimeapps.list, and the Firefox option is in the catalog.
 [ -f "$root/usr/share/nisse/choices.d/85-browser.toml" ] && [ -x "$root/usr/libexec/nisse/nisse-browser-setup" ] || fail "the browser choice is not in the image (N-507b)"

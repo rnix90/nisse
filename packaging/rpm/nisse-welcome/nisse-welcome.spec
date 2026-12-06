@@ -5,7 +5,7 @@
 
 Name:           nisse-welcome
 Version:        0.1
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        The welcome tour and the Claude Code setup window
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -16,7 +16,7 @@ BuildRequires:  qt6-qtbase-devel
 BuildRequires:  qt6-qtdeclarative-devel
 Requires:       qt6-qtdeclarative
 # the install step runs nisse-fetch-claude
-Requires:       nisse-firstboot
+Requires:       nisse-firstboot >= 0.1-4
 # the tour's first page shows the nisse loves KDE sticker from here
 Requires:       nisse-avatars
 Recommends:     nisse-panel
@@ -70,6 +70,9 @@ install -Dpm 0644 %{SOURCE7} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-welc
 %{_libexecdir}/nisse/nisse-live-desktop
 
 %changelog
+* Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-5
+- The Claude Code window says when there is not enough free space, before downloading, and offers Try Again (N-515d)
+
 * Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
 - The live session switches the wallet off for the live person, who has no password, so the first browser start opens no wallet wizard (N-515e)
 

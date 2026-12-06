@@ -1520,14 +1520,16 @@ impl Daemon {
     }
 
     /// How the first-boot setup stands, as JSON: `claude` is "installed", "waiting-for-network" (the fetch of Claude Code
-    /// tries again every two minutes), "failed" (it tries again too), "not-started" (no status yet) or "unknown". Read from
-    /// the file `nisse-fetch-claude` writes, every time.
+    /// tries again every two minutes), "failed" (it tries again too), "no-room" (too little free space, found before downloading;
+    /// it tries again too, N-515d), "not-started" (no status yet) or "unknown". Read from the file `nisse-fetch-claude` writes,
+    /// every time.
     async fn get_setup_status(&self) -> String {
         let claude = match std::fs::read_to_string(&self.core.fetch_status) {
             Ok(text) => match text.trim() {
                 "installed" => "installed",
                 "waiting-for-network" => "waiting-for-network",
                 "failed" => "failed",
+                "no-room" => "no-room",
                 _ => "unknown",
             },
             Err(_) => "not-started",

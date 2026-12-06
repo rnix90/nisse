@@ -109,6 +109,18 @@ private Q_SLOTS:
         QVERIFY(s.message().endsWith(QLatin1Char('.')));
     }
 
+    void tooLittleRoomIsItsOwnStateAndSaysTheRoomNeeded()
+    {
+        // N-515d: nisse-fetch-claude checks the room before downloading and says it in its last line
+        qputenv("FAKE_FETCH", "noroom");
+        ClaudeSetup s;
+        s.install();
+        QTRY_COMPARE(s.state(), QStringLiteral("no-room"));
+        QCOMPARE(s.message(), QStringLiteral("Claude Code needs about 900 MB of free space, and only 310 MB is free."));
+        QCOMPARE(s.step(), 1);
+        QVERIFY(!s.busy());
+    }
+
     void aFailedInstallSaysSoAndKeepsTheInstallersLastWords()
     {
         qputenv("FAKE_FETCH", "fail");

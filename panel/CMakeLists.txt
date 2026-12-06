@@ -17,6 +17,7 @@ qt_add_qml_module(nisse-panel
             src/MicWatcher.h src/MicWatcher.cpp src/DesktopNotify.h src/DesktopNotify.cpp src/LauncherBadge.h src/LauncherBadge.cpp
             src/Sidebar.h src/Sidebar.cpp src/PanelService.h src/PanelService.cpp src/LayerShellDock.h src/LayerShellDock.cpp
             src/TrayState.h src/TrayState.cpp src/TrayItem.h src/TrayItem.cpp src/TrayCounts.h src/PasswordStore.h src/PasswordStore.cpp src/ChoiceStore.h src/ChoiceStore.cpp
+            src/SetupText.h src/SetupText.cpp
 )
 target_link_libraries(nisse-panel PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Network LayerShellQt::Interface)
 install(TARGETS nisse-panel RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
@@ -40,6 +41,12 @@ add_executable(tst_choicestore tests/tst_choicestore.cpp src/ChoiceStore.cpp)
 target_include_directories(tst_choicestore PRIVATE src)
 target_link_libraries(tst_choicestore PRIVATE Qt6::Test Qt6::Core)
 add_test(NAME tst_choicestore COMMAND tst_choicestore)
+
+# The sentence about the first-boot fetch of Claude Code, for each state the daemon reports (N-515d).
+add_executable(tst_setuptext tests/tst_setuptext.cpp src/SetupText.cpp)
+target_include_directories(tst_setuptext PRIVATE src)
+target_link_libraries(tst_setuptext PRIVATE Qt6::Test Qt6::Core)
+add_test(NAME tst_setuptext COMMAND tst_setuptext)
 
 # The notification policy and the microphone check (plain Qt Test, no window).
 add_executable(tst_notifier tests/tst_notifier.cpp src/ApprovalNotifier.cpp src/MicWatcher.cpp)

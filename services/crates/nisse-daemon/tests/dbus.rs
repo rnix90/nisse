@@ -2378,6 +2378,7 @@ mod setup_status {
         for (text, want) in [
             ("waiting-for-network\n", "waiting-for-network"),
             ("failed\n", "failed"),
+            ("no-room\n", "no-room"),
             ("installed\n", "installed"),
             ("  installed  ", "installed"),
             ("something-new\n", "unknown"),

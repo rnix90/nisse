@@ -101,6 +101,15 @@ TestCase {
         compare(find(f.v, "detail").text, "boom");
     }
 
+    function test_too_little_room_says_so_and_offers_try_again() {
+        var o = make({state: "no-room", step: 1, message: "Claude Code needs about 900 MB of free space, and only 310 MB is free."});
+        compare(find(o.v, "headline").text, "Not enough free space.");
+        compare(find(o.v, "message").text, "Claude Code needs about 900 MB of free space, and only 310 MB is free.");
+        verify(shown(o.v, "retryButton"));
+        find(o.v, "retryButton").clicked();
+        compare(o.s.calls, ["install"]);
+    }
+
     function test_signed_out_offers_sign_in() {
         var o = make({state: "signed-out", step: 2});
         compare(find(o.v, "headline").text, "Claude Code is installed. You are not signed in.");

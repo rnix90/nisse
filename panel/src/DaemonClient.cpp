@@ -6,6 +6,7 @@
 #include "ApprovalNotifier.h"
 #include "DesktopNotify.h"
 #include "MicWatcher.h"
+#include "SetupText.h"
 
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
@@ -156,10 +157,7 @@ void DaemonClient::refreshSetup()
         if (reply.isValid()) {
             const QString claude = QJsonDocument::fromJson(reply.value().toUtf8()).object().value(QStringLiteral("claude")).toString();
             installed = claude == QLatin1String("installed");
-            if (claude == QLatin1String("waiting-for-network"))
-                text = tr("Claude Code is not installed yet: waiting for a network connection. nisse tries again every 2 minutes.");
-            else if (claude == QLatin1String("failed"))
-                text = tr("Claude Code could not be installed yet. nisse keeps trying; check the network connection.");
+            text = setupSentence(claude);
         }
         if (text != m_setupText) {
             m_setupText = text;
