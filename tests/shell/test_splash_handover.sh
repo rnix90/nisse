@@ -50,7 +50,7 @@ if [ "$rc" = 0 ] && ! grep -q '^quit' "$work/calls" && [ "$took" -le 1 ]; then o
 
 fresh; { plane 33 43 kwin_wayland; off 34; } > "$work/dri/1/state"; plane 33 46 kwin_wayland > "$work/dri/128/state"; run
 if [ "$rc" = 0 ] && grep -qx 'quit --retain-splash' "$work/calls" && [ "$took" -le 1 ]; then ok "the compositor's picture is on the screen: Plymouth ends at once, keeping its picture"; else bad "compositor picture: rc $rc, calls $(calls), $took s"; fi
-grep -qi 'has the screen' "$work/out" && ok "it says why it ended Plymouth" || bad "no word of why: $(cat "$work/out")"
+grep -qi 'no boot splash picture' "$work/out" && ok "it says no splash picture was left to keep" || bad "no word of why: $(cat "$work/out")"
 
 # what the screen held on the installed disk when the compositor had opened the screen but drawn nothing yet (systemd-logind is the
 # master for it then): still Plymouth's picture, so it waits
@@ -62,9 +62,16 @@ fresh; { plane 33 41 plymouthd; off 34; } > "$work/dri/1/state"
 ( sleep 1; { plane 33 43 kwin_wayland; off 34; } > "$work/dri/1/state.new"; mv "$work/dri/1/state.new" "$work/dri/1/state" ) &
 run; wait
 if grep -qx 'quit --retain-splash' "$work/calls" && [ "$took" -ge 1 ] && [ "$took" -le 2 ]; then ok "the compositor draws a moment later: Plymouth ends then, not at the limit"; else bad "late compositor: calls $(calls), $took s"; fi
+grep -qi 'has the screen' "$work/out" && ok "it says the login screen or the desktop took over" || bad "no word of the takeover: $(cat "$work/out")"
 
+# a boot with no picture of Plymouth's on the screen (no rhgb, or a serial console forcing its text mode; seen on the harness's
+# installed disk, where waiting for the desktop held the text logins back 6 to 10 s): nothing to keep, so it ends Plymouth at once
+fresh; { off 33; off 34; } > "$work/dri/1/state"; run
+if [ "$rc" = 0 ] && grep -qx 'quit --retain-splash' "$work/calls" && [ "$took" -le 1 ]; then ok "no splash picture on the screen: Plymouth ends at once"; else bad "no splash picture: rc $rc, calls $(calls), $took s"; fi
+
+# no debugfs to read (it could be locked down): it cannot tell, so it ends Plymouth at once, as Fedora does, rather than hold the boot
 fresh; export NISSE_DRM_DEBUG="$work/no-debugfs"; run
-if [ "$rc" = 0 ] && grep -qx 'quit --retain-splash' "$work/calls" && [ "$took" -ge 3 ] && [ "$took" -le 5 ]; then ok "no debugfs to read: it waits the limit, then ends Plymouth"; else bad "no debugfs: rc $rc, calls $(calls), $took s"; fi
+if [ "$rc" = 0 ] && grep -qx 'quit --retain-splash' "$work/calls" && [ "$took" -le 1 ]; then ok "no debugfs to read: Plymouth ends at once"; else bad "no debugfs: rc $rc, calls $(calls), $took s"; fi
 
 fresh; plane 33 43 kwin_wayland > "$work/dri/1/state"; echo 1 > "$work/quit"; run
 [ "$rc" = 0 ] && ok "a failing quit is not a failed service" || bad "a failing quit made it exit $rc"

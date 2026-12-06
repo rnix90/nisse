@@ -1,15 +1,16 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
-# nisse-splash-handover (ledger N-502e): end the boot splash once the login screen or the desktop has drawn.
+# nisse-splash-handover (ledger N-502e): end the boot splash once the login screen or the desktop has drawn over it.
 #
 # Fedora quits Plymouth before the login manager starts, and Plymouth's quit takes its picture with it, so the screen stayed black
 # until the desktop drew (about 10 s on an installed disk and 18 s from the live disc, under QEMU). nisse's drop-in for the login
 # manager deactivates Plymouth instead (it gives up the screen and leaves its picture there, as GDM does) and starts this, which
-# waits until a picture made by a program other than plymouthd is on a plane of the screen (debugfs: dri/*/state names the maker of
-# every plane's picture), at most NISSE_SPLASH_WAIT seconds, and then quits Plymouth keeping its picture. Waiting for the compositor
-# to become the screen's master is too early: systemd-logind is the master for it as soon as it opens the screen, before it draws,
-# and quitting then left 12 black photos on the installed disk instead of 6. It never fails: a Plymouth that will not quit is no
-# reason to mark the boot failed.
+# waits while a picture made by plymouthd is still on a plane of the screen (debugfs: dri/*/state names the maker of every plane's
+# picture), at most NISSE_SPLASH_WAIT seconds, and then quits Plymouth keeping its picture. When no picture of Plymouth's is on the
+# screen (a text-mode boot) or debugfs cannot be read, there is nothing to keep and it quits Plymouth at once, as Fedora does:
+# waiting there held the text logins back. Waiting for another DRM master instead is too early: systemd-logind is the master for
+# the compositor as soon as it opens the screen, before it draws. It never fails: a Plymouth that will not quit is no reason to
+# mark the boot failed.
 #
 # Test overrides (never set in production): NISSE_PLYMOUTH, NISSE_DRM_DEBUG, NISSE_SPLASH_WAIT.
 plymouth="${NISSE_PLYMOUTH:-/usr/bin/plymouth}"
@@ -18,21 +19,23 @@ limit="${NISSE_SPLASH_WAIT:-60}"
 
 "$plymouth" --ping 2>/dev/null || exit 0
 
-drawn() {   # true when a plane shows a picture that plymouthd did not make
-    cat "$debug"/*/state 2>/dev/null | awk -F' = ' '/allocated by = / && $2 != "plymouthd" { found = 1 } END { exit !found }'
+showing() {   # true while a plane of the screen shows a picture that plymouthd made
+    cat "$debug"/*/state 2>/dev/null | awk -F' = ' '/allocated by = / && $2 == "plymouthd" { found = 1 } END { exit !found }'
 }
 
-tries=$((limit * 2))
-waited=0
-while ! drawn; do
-    if [ "$tries" -le 0 ]; then
-        echo "Waited $limit s and nothing else drew on the screen: the boot splash ends anyway."
-        waited=1
-        break
-    fi
-    sleep 0.5
-    tries=$((tries - 1))
-done
-[ "$waited" = 0 ] && echo "The login screen or the desktop has the screen: the boot splash ends."
+if ! showing; then
+    echo "No boot splash picture is on the screen: Plymouth ends now."
+else
+    tries=$((limit * 2))
+    while showing; do
+        if [ "$tries" -le 0 ]; then
+            echo "Waited $limit s and nothing else drew on the screen: the boot splash ends anyway."
+            break
+        fi
+        sleep 0.5
+        tries=$((tries - 1))
+    done
+    showing || echo "The login screen or the desktop has the screen: the boot splash ends."
+fi
 "$plymouth" quit --retain-splash || echo "Plymouth did not quit."
 exit 0

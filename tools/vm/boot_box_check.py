@@ -49,7 +49,7 @@ SAID = {"menu": "the menu", "box": "a black box over the boot screen", "dark": "
         "splash": "the boot splash", "other": "something else (the desktop)", None: "nothing"}
 INSTALLED_ENDS = ("splash", "other")
 # N-502e: the most photos (two a second) that may be black between the boot splash and the login screen or the desktop. KWin's own
-# start stays black (about 6 photos on the installed disk under QEMU); as shipped it was 21 there, because Plymouth quit first.
+# start stays black (5 to 8 photos on the installed disk under QEMU); as shipped it was 21 there, because Plymouth quit first.
 HANDOVER_LIMIT = 10
 TEST_CMDLINE = "rhgb quiet plymouth.ignore-serial-consoles"    # what the harness's installed disk lacks for the splash to draw
 KEY_STEPS = (("editor", "e", "text"), ("menu after the editor", "esc", "menu"), ("command line", "c", "text"),
