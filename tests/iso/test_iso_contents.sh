@@ -593,6 +593,10 @@ done
 state="$(sudo systemctl --root="$merged" is-enabled nisse-update-watchdog.service 2>/dev/null || true)"
 case "$state" in enabled | enabled-runtime) ;; *) fail "nisse-update-watchdog.service is '$state' after the image applies its presets, expected enabled" ;; esac
 echo "watchdog rollback: nisse-rollback, the watchdog, the after-rollback notice, notify-send and the unit are in the image, the unit is enabled"
+# N-311a: the image's nisse-rollback keeps the history of undos that System History marks the undone changes from, and lists it
+grep -q '"\$nu/rollbacks"' "$root/usr/bin/nisse-rollback" && grep -q 'undo;%s;%s;%s;%s' "$root/usr/bin/nisse-rollback" \
+    || fail "the image's nisse-rollback keeps or lists no history of undos: System History could not mark what was undone (N-311a)"
+echo "undo history: nisse-rollback keeps the history of undos and lists it"
 
 # Undo in the panel (ledger N-311): the list command the daemon runs, the limited-mode rule that lets it run without a password box
 # (and no passwordless rollback), and the guard binary that holds nisse-rollback for the AI are in the image.

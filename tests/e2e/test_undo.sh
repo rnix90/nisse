@@ -78,7 +78,7 @@ bash tools/build/vm.sh ssh 'cd ~/nisse && bash tests/e2e/data/make_probe_repos.s
 rm -f "$pulled/probe-repos.tgz"
 bash tools/build/vm.sh pull out/e2e/probe-repos.tgz "$pulled/" >/dev/null 2>&1
 [ -s "$pulled/probe-repos.tgz" ] || { echo "FAIL: could not build the probe repositories"; exit 2; }
-case "$(ls "$pulled"/nisse-update-[0-9]*.rpm | tail -1)" in *"-0.1-"[4-9]* | *"-0.2-"*) ;; *) echo "FAIL: the nisse-update RPM is older than 0.1-4 (no rollback list in it)"; exit 2 ;; esac
+case "$(ls "$pulled"/nisse-update-[0-9]*.rpm | tail -1)" in *"-0.1-"[7-9].* | *"-0.1-"[1-9][0-9].* | *"-0.2-"*) ;; *) echo "FAIL: the nisse-update RPM is older than 0.1-7 (no history of undos in it, N-311a)"; exit 2 ;; esac
 python -m http.server "$httpport" --bind 127.0.0.1 --directory "$pulled" > "$work/http.log" 2>&1 &
 httppid=$!
 
