@@ -18,6 +18,8 @@ BuildRequires:  layer-shell-qt-devel
 # the undone changes and the undo rows of System History come from the daemon (N-311a)
 Requires:       nisse-daemon >= 0.1-32
 Requires:       qt6-qtdeclarative
+# the help buttons beside the names in Settings are Kirigami's ContextualHelpButton (N-518a)
+Requires:       kf6-kirigami
 # the layer-shell plugin is loaded at run time, not linked, so it is not found by the automatic dependencies
 Requires:       layer-shell-qt
 # the tray item's six state icons (nisse-tray-<state>-symbolic) are installed by nisse-branding from 0.2-6 (N-415)
@@ -76,6 +78,7 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %changelog
 * Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-33
 - The "nisse needs you" notice closes once every approval it announced was answered or expired (N-205a)
+- Settings shows each name with a help button for its explanation instead of a paragraph; shorter empty notes (N-518a)
 
 * Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-32
 - System History keeps an undone change, dimmed and marked Undone with no Undo button, and shows a row for each undo (N-311a)

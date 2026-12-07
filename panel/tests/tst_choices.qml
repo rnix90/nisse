@@ -107,6 +107,43 @@ TestCase {
         wait(20)
     }
 
+    // ---- N-518a (Bert, 2026-12-06): on screen the name; the explanation behind a help button beside it
+    function shownTexts(item, out) {
+        if (!item)
+            return out
+        if (item.visible && typeof item.text === "string" && item.text.length > 0)
+            out.push(item.text)
+        for (var i = 0; i < item.children.length; ++i)
+            shownTexts(item.children[i], out)
+        return out
+    }
+
+    function test_an_explanation_is_behind_a_help_button_not_a_line() {
+        var now = listing()
+        now[1].description = "SSH lets you open a terminal here from another computer."
+        now[0].options[0].description = "The AI runs administrator commands without asking."
+        stub.choices = JSON.stringify(now)
+        tryVerify(function () { return part("help_ssh") !== null && part("help_ssh").toolTipText !== "" })
+        compare(part("help_ssh").toolTipText, now[1].description)
+        verify(part("help_ssh").visible)
+        compare(part("help_sudo-mode").toolTipText, now[0].options[0].description, "a pick-one choice explains the option in place")
+        var help = part("help_item_esp32")
+        verify(help !== null && help.visible)
+        verify(help.toolTipText.indexOf("S esp32") >= 0 && help.toolTipText.indexOf("From: src. License: lic.") >= 0, help.toolTipText)
+        var shown = shownTexts(view, []).join("|")
+        verify(shown.indexOf(now[1].description) < 0, "the explanation is not a line")
+        verify(shown.indexOf(now[0].options[0].description) < 0)
+        verify(shown.indexOf("S esp32") < 0 && shown.indexOf("From: src") < 0, shown)
+        compare(part("help_eye").visible, false, "a choice with nothing to explain has no help button")
+    }
+
+    function test_a_warning_stays_on_screen() {
+        var c = catalog(false)
+        c.items[0].warning = "Large download."
+        stub.extras = JSON.stringify(c)
+        tryVerify(function () { return shownTexts(view, []).join("|").indexOf("Large download.") >= 0 })
+    }
+
     function test_a_switch_asks_for_the_change_and_keeps_showing_what_is_in_place() {
         var s = part("switch_ssh")
         compare(s.checked, false)

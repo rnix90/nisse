@@ -5,7 +5,7 @@
 
 Name:           nisse-welcome
 Version:        0.1
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        The welcome tour and the Claude Code setup window
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -70,6 +70,9 @@ install -Dpm 0644 %{SOURCE7} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-welc
 %{_libexecdir}/nisse/nisse-live-desktop
 
 %changelog
+* Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-6
+- The welcome tour shows one short line per page; the rest is behind More Info (N-518a)
+
 * Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-5
 - The Claude Code window says when there is not enough free space, before downloading, and offers Try Again (N-515d)
 

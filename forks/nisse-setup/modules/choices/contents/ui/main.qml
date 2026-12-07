@@ -15,7 +15,7 @@ import org.nisse.setup.choicesutil
 
 /**
  * The install choices (N-306e): one block per choice that an installed package declares for the first boot (nisse-choices
- * list), with its title and description. An answer is recorded and applied at once, except for an option that carries terms
+ * list), with its title and, behind a help button, its description (N-518a). An answer is recorded and applied at once, except for an option that carries terms
  * (the local eye model, N-621): those are shown first, and the answer is sent only on Accept. With no choices the page is
  * not shown.
  * A `multi` choice (a list of apps: the taskbar pins, N-508c) is not here: it has a page of its own after this one, so what the
@@ -107,21 +107,31 @@ PlasmaSetupComponents.SetupModule {
                         Layout.fillWidth: true
                         spacing: Kirigami.Units.smallSpacing
 
-                        Kirigami.Heading {
+                        // the name on screen; the explanation behind the help button beside it (N-518a, Bert 2026-12-06: shown on
+                        // hover, and on click, tap or the keyboard)
+                        RowLayout {
                             Layout.fillWidth: true
-                            level: 3
-                            wrapMode: Text.Wrap
-                            text: choice.modelData.title
+                            spacing: Kirigami.Units.smallSpacing
+
+                            Kirigami.Heading {
+                                // as wide as its words, so the help button sits right after them; a long title wraps
+                                Layout.maximumWidth: choice.width - Kirigami.Units.gridUnit * 3
+                                level: 3
+                                wrapMode: Text.Wrap
+                                text: choice.modelData.title
+                            }
+
+                            Kirigami.ContextualHelpButton {
+                                visible: (choice.modelData.description ?? "").length > 0
+                                toolTipText: choice.modelData.description ?? ""
+                            }
+
+                            Item {
+                                Layout.fillWidth: true
+                            }
                         }
 
-                        Label {
-                            Layout.fillWidth: true
-                            wrapMode: Text.Wrap
-                            opacity: 0.7
-                            text: choice.modelData.description
-                        }
-
-                        // an enum: one radio button per option, each with its own description
+                        // an enum: one radio button per option, each with its own help button
                         ColumnLayout {
                             visible: choice.modelData.kind === "enum"
                             Layout.fillWidth: true
@@ -134,13 +144,13 @@ PlasmaSetupComponents.SetupModule {
                             Repeater {
                                 model: choice.modelData.kind === "enum" ? choice.modelData.options : []
 
-                                delegate: ColumnLayout {
+                                delegate: RowLayout {
                                     id: option
 
                                     required property var modelData
 
                                     Layout.fillWidth: true
-                                    spacing: 0
+                                    spacing: Kirigami.Units.smallSpacing
 
                                     RadioButton {
                                         ButtonGroup.group: optionGroup
@@ -149,12 +159,13 @@ PlasmaSetupComponents.SetupModule {
                                         onClicked: root.pick(choice.modelData, option.modelData)
                                     }
 
-                                    Label {
+                                    Kirigami.ContextualHelpButton {
+                                        visible: (option.modelData.description ?? "").length > 0
+                                        toolTipText: option.modelData.description ?? ""
+                                    }
+
+                                    Item {
                                         Layout.fillWidth: true
-                                        Layout.leftMargin: Kirigami.Units.gridUnit * 2
-                                        wrapMode: Text.Wrap
-                                        opacity: 0.7
-                                        text: option.modelData.description
                                     }
                                 }
                             }

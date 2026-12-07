@@ -32,17 +32,18 @@ reason="$(value reason | tr -cd 'A-Za-z0-9 ._:,;+/()=-' | cut -c1-300)"
 case "$reason" in
     "undone from the panel")
         title="Your undo is done"
-        body="The system is back as it was before the change you picked. Your files were not changed."
+        body="The system is back as it was before the change you picked; your files were not changed."
         ;;
     "rolled back")
         title="nisse went back to a snapshot"
-        body="The system was put back to an earlier snapshot. Your files were not changed."
+        body="The system was put back to an earlier snapshot; your files were not changed."
         ;;
     *)
         title="nisse undid the last update"
-        body="The update did not pass its checks after restarting"
+        # one short sentence (N-518a): what happened, why, and that the files are safe
+        body="It failed its checks"
         [ -n "$reason" ] && body="$body ($reason)"
-        body="$body, so nisse undid it and the system is back as it was before. Your files were not changed. nisse tries again when newer versions are available."
+        body="$body, so nisse undid it; your files were not changed."
         ;;
 esac
 

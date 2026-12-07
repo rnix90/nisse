@@ -92,7 +92,8 @@ TestCase {
     }
 
     function test_the_plain_words_say_whose_sessions_these_are() {
-        var note = findChild(remote, "remoteNote").text
+        compare(findChild(remote, "remoteNote"), null, "N-518a: not a paragraph any more; Settings shows it behind a help button")
+        var note = remote.explanation
         verify(note.indexOf("Claude's own") >= 0, note)
         verify(note.indexOf("approvals") >= 0, note)
         verify(note.indexOf("not tabs") >= 0 || note.indexOf("do not appear") >= 0, note)

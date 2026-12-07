@@ -150,7 +150,8 @@ TestCase {
     }
 
     function test_the_plain_words_say_what_pairing_means() {
-        var note = findChild(view, "devicesNote").text
+        compare(findChild(view, "devicesNote"), null, "N-518a: not a paragraph any more; Settings shows it behind a help button")
+        var note = view.explanation
         verify(note.indexOf("full access") >= 0, note)
         verify(note.indexOf("revoke") >= 0, note)
     }

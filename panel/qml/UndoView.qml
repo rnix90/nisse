@@ -198,13 +198,7 @@ ColumnLayout {
         function onDone(session) { if (root.visible && !root.confirming && !root.restarting) root.refresh() }
     }
 
-    Label {
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
-        opacity: 0.8
-        text: root.intro
-        visible: !root.confirming
-    }
+    // root.intro is shown behind the help button beside "System History" in Settings (N-518a)
 
     Label {
         objectName: "errorNote"
@@ -228,7 +222,7 @@ ColumnLayout {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         opacity: 0.8
-        text: "Nothing to undo yet. nisse keeps a snapshot before each change the AI makes and each update or package change."
+        text: "Nothing to undo yet."
         visible: root.rows.length === 0 && root.errorText === "" && !root.restarting
     }
 

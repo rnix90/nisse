@@ -89,18 +89,26 @@ PlasmaSetupComponents.SetupModule {
                         Layout.fillWidth: true
                         spacing: Kirigami.Units.smallSpacing
 
-                        Kirigami.Heading {
+                        // the name on screen, the explanation behind the help button (N-518a)
+                        RowLayout {
                             Layout.fillWidth: true
-                            level: 3
-                            wrapMode: Text.Wrap
-                            text: choice.modelData.title
-                        }
+                            spacing: Kirigami.Units.smallSpacing
 
-                        Label {
-                            Layout.fillWidth: true
-                            wrapMode: Text.Wrap
-                            opacity: 0.7
-                            text: choice.modelData.description
+                            Kirigami.Heading {
+                                Layout.maximumWidth: choice.width - Kirigami.Units.gridUnit * 3
+                                level: 3
+                                wrapMode: Text.Wrap
+                                text: choice.modelData.title
+                            }
+
+                            Kirigami.ContextualHelpButton {
+                                visible: (choice.modelData.description ?? "").length > 0
+                                toolTipText: choice.modelData.description ?? ""
+                            }
+
+                            Item {
+                                Layout.fillWidth: true
+                            }
                         }
 
                         TextField {

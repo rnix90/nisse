@@ -121,3 +121,7 @@ window. A dialog or an item of a nisse page names its parent under `root.content
 `files/nisse-setup-tmpfiles.conf.in` hides, in the setup account's home only, the autostart entries of nisse, KDE Connect and
 Discover's update notifier, and masks nisse's user services. Upstream has no such lines. A new nisse autostart entry or user
 service needs a line there: `tests/repo/test_setup_account_quiet.sh` says so.
+
+## Explanations behind help buttons (N-518a)
+
+Bert, 2026-12-06: on screen just a good name or question, the explanation in a tooltip or behind More Info. On nisse's own pages (`modules/choices`, `modules/extras/contents/ui/OptionsPage.qml`, used by the options and boards pages, and `modules/taskbar`) a choice's, an option's and an item's description is no longer a line under its name: it is the `toolTipText` of a `Kirigami.ContextualHelpButton` beside the name, shown on hover and on click, tap or the keyboard, and read by a screen reader. The warnings and the Read Terms buttons stay on screen. Upstream's pages are unchanged. `tests/e2e/test_nisse_setup_choices_page.sh` checks that every description is behind a help button and none is a line.

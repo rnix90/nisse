@@ -2,6 +2,7 @@
 .pragma library
 
 // The welcome tour's pages (N-515), kept out of the QML so that a test can read them. Titles are in headline case, the text is sentences.
+// N-518a (Bert, 2026-12-06): a page shows its title and one short line; the body is behind More Info.
 // Nothing here promises more than the system does: the panel's four tabs are Chat, Approvals, Settings and Audit Log, and the SSH page says
 // what the first setup's choice means without claiming to know the answer.
 var pages = [
@@ -9,33 +10,39 @@ var pages = [
         id: "welcome",
         title: "Welcome to nisse",
         body: "nisse is a computer that looks after itself with you. It is Fedora Linux with the KDE Plasma desktop, and an AI assistant built in that can help you use it and take care of it.",
+        line: "A computer that looks after itself, with you.",
         sticker: true
     },
     {
         id: "panel",
         title: "The Assistant Panel",
-        body: "Press Meta+N, or click the nisse star in the system tray, and the panel slides out from the right edge of the screen. Chat with the assistant there, answer its questions under Approvals, change its options under Settings, and read everything it has done under Audit Log."
+        body: "Press Meta+N, or click the nisse star in the system tray, and the panel slides out from the right edge of the screen. Chat with the assistant there, answer its questions under Approvals, change its options under Settings, and read everything it has done under Audit Log.",
+        line: "Press Meta+N to open the assistant panel."
     },
     {
         id: "claude",
         title: "Sign In to Claude",
         body: "The assistant runs on Claude Code, which comes from Anthropic and is not part of nisse. A small setup window installs it and signs you in with your own Claude account. You can do it now or later.",
+        line: "The assistant needs Claude Code and your Claude account.",
         action: "Open Claude Code Setup"
     },
     {
         id: "backend",
         title: "Where the Assistant Runs",
-        body: "By default the assistant uses your Claude account. In the panel's Settings you can point it at another backend instead, such as a model on this computer or on another computer, and choose how much it may do without asking."
+        body: "By default the assistant uses your Claude account. In the panel's Settings you can point it at another backend instead, such as a model on this computer or on another computer, and choose how much it may do without asking.",
+        line: "The assistant can also run on another model."
     },
     {
         id: "remote",
         title: "Remote Login",
-        body: "Remote login over SSH is off unless you turned it on in the first setup. When it is on it accepts only a key, never a password: put your public key in the file .ssh/authorized_keys in your home folder."
+        body: "Remote login over SSH is off unless you turned it on in the first setup. When it is on it accepts only a key, never a password: put your public key in the file .ssh/authorized_keys in your home folder.",
+        line: "Remote login is off unless you turned it on."
     },
     {
         id: "done",
         title: "You Are Ready",
-        body: "That is all. The panel is one keypress away, and this tour will not open again by itself."
+        body: "That is all. The panel is one keypress away, and this tour will not open again by itself.",
+        line: "The panel is one keypress away."
     }
 ];
 

@@ -13,6 +13,10 @@ ColumnLayout {
     property int restarts: 0
     property string reason: ""
     property string errorText: ""
+    // what remote sessions are; Settings shows it behind the help button beside "Remote Access" (N-518a)
+    readonly property string explanation: "Sessions started from the phone or claude.ai are Claude's own: they do not appear as tabs "
+        + "here, and their approvals are not in the approvals list. In supervised mode they ask on the phone. Whether the guardrail "
+        + "covers them has not been confirmed yet."
 
     spacing: 4
 
@@ -88,13 +92,4 @@ ColumnLayout {
         text: root.errorText
     }
 
-    Label {
-        objectName: "remoteNote"
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
-        opacity: 0.7
-        text: "Sessions started from the phone or claude.ai are Claude's own: they do not appear as tabs here, and "
-            + "their approvals are not in the approvals list. In supervised mode they ask on the phone. Whether the guardrail "
-            + "covers them has not been confirmed yet."
-    }
 }

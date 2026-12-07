@@ -604,7 +604,7 @@ Item {
             Label {
                 visible: root.library.length === 0
                 opacity: 0.7
-                text: "Nothing here. Sessions kept in the library after a reboot show up here."
+                text: "Nothing here yet."
                 wrapMode: Text.Wrap
                 Layout.fillWidth: true
             }

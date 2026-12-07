@@ -14,6 +14,9 @@ Rectangle {
     signal openClaudeSetupRequested
 
     readonly property var page: Tour.pages[Tour.clamp(index)]
+    // the page's paragraph is open; every page starts short
+    property bool more: false
+    onIndexChanged: more = false
 
     color: "#1b2330"
     implicitWidth: 620
@@ -57,16 +60,38 @@ Rectangle {
             font.pixelSize: 28
             font.bold: true
         }
+        // one short line on screen; the rest behind More Info (N-518a, Bert 2026-12-06)
+        Text {
+            objectName: "line"
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            text: root.page.line
+            color: "#f6f2e9"
+            font.pixelSize: 18
+        }
         Text {
             objectName: "body"
             Layout.fillWidth: true
             Layout.fillHeight: true
+            visible: root.more
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             text: root.page.body
             color: "#aab1bd"
-            font.pixelSize: 17
+            font.pixelSize: 16
             lineHeight: 1.15
+        }
+        Item {
+            // keeps the buttons where they are while the paragraph is closed
+            Layout.fillHeight: true
+            visible: !root.more
+        }
+        EmberButton {
+            objectName: "moreButton"
+            Layout.alignment: Qt.AlignHCenter
+            text: root.more ? "Less Info" : "More Info"
+            onClicked: root.more = !root.more
         }
         EmberButton {
             objectName: "actionButton"

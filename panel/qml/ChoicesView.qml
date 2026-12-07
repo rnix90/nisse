@@ -2,6 +2,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
 
 // The choices setup asked, to be changed later (N-306h): every switch and pick-one choice, and the two checklists. A
 // control shows what is in place; asking for something else goes to the store, which gets an administrator's password.
@@ -179,9 +180,24 @@ ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
                 Label {
-                    Layout.fillWidth: true
+                    Layout.maximumWidth: choice.width - 120
                     wrapMode: Text.Wrap
                     text: choice.modelData.title
+                }
+                // the explanation of the choice, or of the option in place, behind a help button (N-518a)
+                Kirigami.ContextualHelpButton {
+                    objectName: "help_" + choice.modelData.id
+                    visible: toolTipText !== ""
+                    toolTipText: {
+                        if (choice.modelData.kind === "enum") {
+                            var option = choice.modelData.options[root.optionIndex(choice.modelData)]
+                            return option && option.description ? option.description : ""
+                        }
+                        return choice.modelData.description ? choice.modelData.description : ""
+                    }
+                }
+                Item {
+                    Layout.fillWidth: true
                 }
                 Switch {
                     objectName: "switch_" + choice.modelData.id
@@ -219,20 +235,6 @@ ColumnLayout {
                 }
             }
 
-            Label {
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                opacity: 0.7
-                visible: text !== ""
-                text: {
-                    if (choice.modelData.kind === "enum") {
-                        var option = choice.modelData.options[root.optionIndex(choice.modelData)]
-                        return option && option.description ? option.description : ""
-                    }
-                    return choice.modelData.description ? choice.modelData.description : ""
-                }
-            }
-
             // choosing Claude keeps the download: this is where it goes
             Button {
                 objectName: choice.modelData.id === "eye" ? "removeEye" : ""
@@ -255,36 +257,41 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 0
 
-                    CheckBox {
-                        objectName: "box_" + entry.modelData.id
+                    RowLayout {
                         Layout.fillWidth: true
-                        enabled: !root.working
-                        text: entry.modelData.title
-                        checked: root.ticked(choice.modelData.id).indexOf(entry.modelData.id) >= 0
-                        onClicked: {
-                            var id = choice.modelData.id
-                            var item = entry.modelData
-                            var want = checked
-                            checked = Qt.binding(function () { return root.ticked(id).indexOf(item.id) >= 0 })
-                            if (want && item.accept && !item.installed)
-                                root.askTerms(item.title, item.terms, function () { root.tick(id, item.id, true) })
-                            else
-                                root.tick(id, item.id, want)
+                        CheckBox {
+                            objectName: "box_" + entry.modelData.id
+                            enabled: !root.working
+                            text: entry.modelData.title
+                            checked: root.ticked(choice.modelData.id).indexOf(entry.modelData.id) >= 0
+                            onClicked: {
+                                var id = choice.modelData.id
+                                var item = entry.modelData
+                                var want = checked
+                                checked = Qt.binding(function () { return root.ticked(id).indexOf(item.id) >= 0 })
+                                if (want && item.accept && !item.installed)
+                                    root.askTerms(item.title, item.terms, function () { root.tick(id, item.id, true) })
+                                else
+                                    root.tick(id, item.id, want)
+                            }
+                        }
+                        // what it is and where it comes from, behind the help button (N-518a)
+                        Kirigami.ContextualHelpButton {
+                            objectName: "help_item_" + entry.modelData.id
+                            toolTipText: entry.modelData.summary + "\n\nFrom: " + entry.modelData.source + ". License: "
+                                         + entry.modelData.license + "."
+                        }
+                        Item {
+                            Layout.fillWidth: true
                         }
                     }
+                    // a warning stays on screen
                     Label {
                         Layout.fillWidth: true
                         Layout.leftMargin: 28
                         wrapMode: Text.Wrap
-                        opacity: 0.7
-                        text: entry.modelData.summary + (entry.modelData.warning ? " " + entry.modelData.warning : "")
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        Layout.leftMargin: 28
-                        wrapMode: Text.Wrap
-                        opacity: 0.7
-                        text: "From: " + entry.modelData.source + ". License: " + entry.modelData.license + "."
+                        visible: text !== ""
+                        text: entry.modelData.warning ? entry.modelData.warning : ""
                     }
                 }
             }

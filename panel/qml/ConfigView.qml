@@ -433,13 +433,15 @@ Item {
                 Layout.fillWidth: true
                 client: root.client
             }
-            Label { text: "Remote Access"; font.bold: true }
+            SectionHeading { text: "Remote Access"; helpName: "help_remote"; help: remoteSwitchView.explanation }
             RemoteSwitch {
+                id: remoteSwitchView
                 Layout.fillWidth: true
                 client: root.client
             }
-            Label { text: "Paired Devices"; font.bold: true }
+            SectionHeading { text: "Paired Devices"; helpName: "help_devices"; help: devicesView.explanation }
             DevicesView {
+                id: devicesView
                 Layout.fillWidth: true
                 client: root.client
             }
@@ -469,21 +471,19 @@ Item {
             }
 
             // ---- going back (N-311)
-            Label { text: "System History"; font.bold: true }
+            SectionHeading { text: "System History"; helpName: "help_history"; help: undoView.intro }
             UndoView {
+                id: undoView
                 objectName: "undoView"
                 Layout.fillWidth: true
                 client: root.client
                 chatsWorking: root.chatsWorking
             }
 
-            Label { text: "Terminal Sessions"; font.bold: true }
-            Label {
-                objectName: "terminalNote"
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                opacity: 0.8
-                text: "Claude Code sessions you start yourself in a terminal on this computer are recorded in the local audit log "
+            SectionHeading {
+                text: "Terminal Sessions"
+                helpName: "terminalNote"
+                help: "Claude Code sessions you start yourself in a terminal on this computer are recorded in the local audit log "
                     + "(marked as terminal), and the system is snapshotted before each of your messages so a bad change can be rolled "
                     + "back, but they are never limited or held. To stop both, delete "
                     + "/etc/claude-code/managed-settings.json (it holds only nisse's audit and snapshot hooks)."

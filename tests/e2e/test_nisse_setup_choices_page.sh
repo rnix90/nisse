@@ -21,6 +21,11 @@ s="$(mktemp -d)"
 trap 'rm -rf "$s"' EXIT
 for r in "$setup_rpm" "$choices_rpm" "$extras_rpm"; do (cd "$s" && rpm2cpio "$OLDPWD/$r" | cpio -idm --quiet 2>/dev/null); done
 mkdir -p out/screens "$s/run" "$s/manifests" "$s/state"
+# Qt here has no desktop's icon theme and falls back to hicolor; a hicolor that inherits Breeze (in this test's own data folder)
+# makes the pictures show the icons the real system shows, such as the help buttons' (N-518a)
+[ -n "${PAGE_STYLE:-}" ] && export QT_QUICK_CONTROLS_STYLE="$PAGE_STYLE"   # e.g. org.kde.desktop, the style the real wizard runs in
+mkdir -p "$s/home/icons/hicolor"
+printf '[Icon Theme]\nName=hicolor\nInherits=breeze\nDirectories=\n' > "$s/home/icons/hicolor/index.theme"
 chmod 700 "$s/run"
 n=0
 for f in packaging/rpm/*/choice-*.toml; do cp "$f" "$s/manifests/$n-$(basename "$f")"; n=$((n + 1)); done
@@ -90,10 +95,41 @@ measure choices 415 n306f-choices-page.png
 missing=""
 while IFS= read -r title; do case "$top" in *"$title"*) ;; *) missing="$missing [$title]" ;; esac; done <<< "$titles"
 [ -z "$missing" ] && ok "choices: every choice's title is on the page" || bad "choices: not on the page:$missing"
+# N-518a (Bert, 2026-12-06): on screen just a good name or question; the explanation is behind a help button beside it
+python3 - "$s/list.json" "$top" <<'PY' && ok "choices: every description (of a choice and of an option) is behind a help button, none is shown as a line" || bad "choices: a description is still shown, or has no help button (see above)"
+import json, sys
+top = sys.argv[2]
+shown = top.split(" texts=", 1)[1].split(" helps=", 1)[0].split("|") if " texts=" in top else []
+helps = top.split(" helps=", 1)[1].split("|") if " helps=" in top else []
+bad = 0
+for c in json.load(open(sys.argv[1])):
+    if c["kind"] == "multi":
+        continue
+    for d in [c.get("description", "")] + [o.get("description", "") for o in c.get("options", []) or []]:
+        if d and d in shown:
+            print("     shown as a line:", d[:80]); bad = 1
+        if d and d not in helps:
+            print("     no help button:", d[:80]); bad = 1
+sys.exit(bad)
+PY
 # these lists are shorter: a low page makes them overflow
+# helped PAGE CHOICE-ID: the page's own description (a multi choice's) is behind a help button and not shown as a line (N-518a)
+helped() {
+    python3 - "$s/list.json" "$2" "$top" <<'PY' && ok "$1: its description is behind a help button" || bad "$1: its description is shown, or has no help button"
+import json, sys
+top = sys.argv[3]
+shown = top.split(" texts=", 1)[1].split(" helps=", 1)[0].split("|") if " texts=" in top else []
+helps = top.split(" helps=", 1)[1].split("|") if " helps=" in top else []
+d = next((c.get("description", "") for c in json.load(open(sys.argv[1])) if c["id"] == sys.argv[2]), "")
+sys.exit(0 if d and d in helps and d not in shown else 1)
+PY
+}
 measure extras 200 n306f-extras-page.png
+helped extras extras
 measure boards 200 n306f-boards-page.png
+helped boards boards
 measure taskbar 200 n306f-taskbar-page.png
+helped taskbar taskbar-pins
 
 # N-621: an option with terms asks for Accept first; Cancel changes nothing, Accept applies it
 page="$s/usr/share/plasma/packages/org.nisse.setup.choices/contents/ui/main.qml"
@@ -144,7 +180,7 @@ for name in extras boards; do
     load "$name" "failed-$name" tests/e2e/choices_failed_harness.qml "$s/engine" "$s/extras-once-$name"
     f1="$(said "failed-$name" F1)"; f2="$(said "failed-$name" F2)"
     case "$f1" in *"available=true next=true again=true"*"$couldnt"*) ok "failed: the $name page stays and says so" ;; *) bad "failed $name page: ${f1:-$(tail -3 "$s/failed-$name.txt")}" ;; esac
-    case "$f2" in *"$couldnt"*) bad "failed: $name still says so after Try Again: $f2" ;; *"available=true"*"again=false"*"From: "*) ok "failed: Try Again shows the $name options" ;; *) bad "failed $name retry: $f2" ;; esac
+    case "$f2" in *"$couldnt"*) bad "failed: $name still says so after Try Again: $f2" ;; *"available=true"*"again=false"*"Read Terms"*) ok "failed: Try Again shows the $name options (each has its Read Terms)" ;; *) bad "failed $name retry: $f2" ;; esac
 done
 
 load choices absent-choices tests/e2e/choices_failed_harness.qml "$s/no-such-engine" "$s/extras-cmd"

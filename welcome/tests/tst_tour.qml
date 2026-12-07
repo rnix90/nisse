@@ -55,6 +55,33 @@ TestCase {
         }
     }
 
+    // N-518a (Bert, 2026-12-06): on screen one short line; the rest behind More Info
+    function test_every_page_has_one_short_line_ending_with_punctuation() {
+        for (var i = 0; i < Tour.pages.length; ++i) {
+            var p = Tour.pages[i];
+            verify(p.line && p.line.length <= 70, p.id + " line: " + p.line);
+            verify(/[.?!:]$/.test(p.line), p.id + " line ends with punctuation");
+            verify(!/[^\x20-\x7e]/.test(p.line), p.id + " line is ASCII");
+            verify(p.body.length > p.line.length, p.id + ": More Info adds something");
+        }
+    }
+
+    function test_the_paragraph_is_behind_more_info_and_closes_again_on_the_next_page() {
+        var v = createTemporaryObject(viewComp, tc);
+        compare(find(v, "line").text, Tour.pages[0].line);
+        verify(!find(v, "body").visible, "the paragraph is not shown at first");
+        var more = find(v, "moreButton");
+        verify(more.visible);
+        compare(more.text, "More Info");
+        mouseClick(more);
+        verify(find(v, "body").visible);
+        compare(find(v, "body").text, Tour.pages[0].body);
+        compare(more.text, "Less Info");
+        mouseClick(find(v, "nextButton"));
+        compare(find(v, "line").text, Tour.pages[1].line);
+        verify(!find(v, "body").visible, "a new page starts short again");
+    }
+
     function test_the_panels_tabs_are_named_as_the_panel_names_them() {
         var panel = Tour.pages[1].body;
         verify(panel.indexOf("Approvals") >= 0 && panel.indexOf("Settings") >= 0 && panel.indexOf("Audit Log") >= 0);

@@ -7,6 +7,9 @@ import QtQuick.Layouts
 // and revoke one. The daemon checks every call a device makes; this only starts a pairing and shows the list.
 ColumnLayout {
     id: root
+    // what pairing means; Settings shows it behind the help button beside "Paired Devices" (N-518a)
+    readonly property string explanation: "A paired device (your phone) gets full access: it can do what this panel does, except "
+        + "pair or revoke devices. Each device has its own key and the daemon checks every call it makes. If one is lost, revoke it here."
     property var client
     // The clock in unix seconds; a property so tests can set it.
     property real nowSecs: Math.floor(Date.now() / 1000)
@@ -128,14 +131,6 @@ ColumnLayout {
         onTriggered: { root.nowSecs = Math.floor(Date.now() / 1000); root.tick() }
     }
 
-    Label {
-        objectName: "devicesNote"
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
-        opacity: 0.8
-        text: "A paired device (your phone) gets full access: it can do what this panel does, except pair or revoke devices. "
-            + "Each device has its own key and the daemon checks every call it makes. If one is lost, revoke it here."
-    }
 
     Label {
         objectName: "noDevices"

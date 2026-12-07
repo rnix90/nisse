@@ -128,18 +128,26 @@ PlasmaSetupComponents.SetupModule {
                 width: parent.width - Kirigami.Units.gridUnit * 2
                 spacing: Kirigami.Units.largeSpacing
 
-                Kirigami.Heading {
+                // the name on screen, the explanation behind the help button (N-518a)
+                RowLayout {
                     Layout.fillWidth: true
-                    level: 2
-                    wrapMode: Text.Wrap
-                    text: root.choice ? root.choice.title : ""
-                }
+                    spacing: Kirigami.Units.smallSpacing
 
-                Label {
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    opacity: 0.7
-                    text: root.choice ? root.choice.description : ""
+                    Kirigami.Heading {
+                        Layout.maximumWidth: column.width - Kirigami.Units.gridUnit * 3
+                        level: 2
+                        wrapMode: Text.Wrap
+                        text: root.choice ? root.choice.title : ""
+                    }
+
+                    Kirigami.ContextualHelpButton {
+                        visible: toolTipText.length > 0
+                        toolTipText: root.choice ? (root.choice.description ?? "") : ""
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                    }
                 }
 
                 Label {
@@ -173,37 +181,37 @@ PlasmaSetupComponents.SetupModule {
                         contentItem: ColumnLayout {
                             spacing: Kirigami.Units.smallSpacing
 
-                            CheckBox {
-                                id: box
-                                objectName: "optionBox"
+                            RowLayout {
                                 Layout.fillWidth: true
-                                text: card.modelData.title
-                                font.bold: true
-                                checked: root.ticked.indexOf(card.modelData.id) >= 0
-                                onToggled: {
-                                    if (box.checked && card.modelData.accept) {
-                                        // not ticked until the terms are accepted: the new array makes the binding on `checked` give it back
-                                        root.ticked = root.ticked.slice();
-                                        root.showTerms(card.modelData, true);
-                                    } else {
-                                        root.ticked = Extras.toggled(root.ticked, card.modelData.id, box.checked);
+                                spacing: Kirigami.Units.smallSpacing
+
+                                CheckBox {
+                                    id: box
+                                    objectName: "optionBox"
+                                    text: card.modelData.title
+                                    font.bold: true
+                                    checked: root.ticked.indexOf(card.modelData.id) >= 0
+                                    onToggled: {
+                                        if (box.checked && card.modelData.accept) {
+                                            // not ticked until the terms are accepted: the new array makes the binding on `checked` give it back
+                                            root.ticked = root.ticked.slice();
+                                            root.showTerms(card.modelData, true);
+                                        } else {
+                                            root.ticked = Extras.toggled(root.ticked, card.modelData.id, box.checked);
+                                        }
                                     }
                                 }
-                            }
 
-                            Label {
-                                Layout.fillWidth: true
-                                Layout.leftMargin: Kirigami.Units.gridUnit * 2
-                                wrapMode: Text.Wrap
-                                text: card.modelData.summary
-                            }
+                                // what it is and where it comes from, behind the help button (N-518a); the warning and Read Terms
+                                // stay on screen
+                                Kirigami.ContextualHelpButton {
+                                    toolTipText: card.modelData.summary + "\n\n"
+                                                 + i18nc("@info", "From: %1. License: %2.", card.modelData.source, card.modelData.license)
+                                }
 
-                            Label {
-                                Layout.fillWidth: true
-                                Layout.leftMargin: Kirigami.Units.gridUnit * 2
-                                wrapMode: Text.Wrap
-                                opacity: 0.7
-                                text: i18nc("@info", "From: %1. License: %2.", card.modelData.source, card.modelData.license)
+                                Item {
+                                    Layout.fillWidth: true
+                                }
                             }
 
                             Kirigami.InlineMessage {

@@ -113,6 +113,7 @@ install -d %{buildroot}%{_sharedstatedir}/nisse/update
 %changelog
 * Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-8
 - The notice after a rollback says what really happened: a person's own undo, a rollback by hand, or a failed update undone (N-311b)
+- Each of those notices is one short sentence (N-518a)
 
 * Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-7
 - nisse-rollback keeps a history of its rollbacks (when, to which snapshot, the newest snapshot then, why), carried into the restored root, and list prints it, so System History marks what each undo undid (N-311a)

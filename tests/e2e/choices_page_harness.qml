@@ -45,6 +45,19 @@ Window {
         }
         return out;
     }
+    // the explanations behind help buttons (N-518a: Kirigami.ContextualHelpButton's toolTipText), visible buttons only
+    function helps(item, out) {
+        if (!item) {
+            return out;
+        }
+        if (typeof item.toolTipText === "string" && item.toolTipText.length > 0 && item.visible) {
+            out.push(item.toolTipText);
+        }
+        for (var i = 0; i < item.children.length; ++i) {
+            helps(item.children[i], out);
+        }
+        return out;
+    }
     function report(tag) {
         var f = flickable();
         var all = texts(f.contentItem, []);
@@ -55,7 +68,7 @@ Window {
             names.push(all[i].text);
         }
         console.warn(tag + " view=" + Math.round(f.height) + " content=" + Math.round(f.contentHeight) + " bottom=" + Math.round(bottom)
-                    + " y=" + Math.round(f.contentY) + " texts=" + names.join("|"));
+                    + " y=" + Math.round(f.contentY) + " texts=" + names.join("|") + " helps=" + helps(f.contentItem, []).join("|"));
     }
 
     Timer {

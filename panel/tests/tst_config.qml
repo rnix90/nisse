@@ -295,10 +295,26 @@ TestCase {
     }
 
     function test_the_plain_words_about_terminal_sessions_say_how_to_stop_the_recording() {
-        var text = findChild(view, "terminalNote").text
+        // N-518a: behind the help button beside the section's name, not a paragraph
+        var help = findChild(view, "terminalNote")
+        verify(help.visible && help.toolTipText !== undefined, "a help button")
+        var text = help.toolTipText
         verify(text.indexOf("terminal") >= 0, text)
         verify(text.indexOf("audit log") >= 0, text)
         verify(text.indexOf("/etc/claude-code/managed-settings.json") >= 0, text)
+    }
+
+    function test_each_section_explains_itself_behind_a_help_button() {
+        // N-518a (Bert, 2026-12-06): the section's name on screen, its explanation behind the help button beside it
+        var names = ["help_remote", "help_devices", "help_history", "terminalNote"]
+        for (var i = 0; i < names.length; ++i) {
+            var h = findChild(view, names[i])
+            verify(h !== null, names[i])
+            verify(h.visible && h.toolTipText.length > 20, names[i] + ": " + h.toolTipText)
+        }
+        verify(findChild(view, "help_remote").toolTipText.indexOf("Claude's own") >= 0, "the remote access section explains whose sessions")
+        verify(findChild(view, "help_devices").toolTipText.indexOf("full access") >= 0)
+        verify(findChild(view, "help_history").toolTipText.indexOf("Go back") >= 0)
     }
 
     function test_the_other_switches_are_here_too() {
