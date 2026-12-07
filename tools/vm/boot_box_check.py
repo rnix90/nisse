@@ -61,13 +61,19 @@ def kind(img):
     screen size will do."""
     a = np.asarray(img.convert("RGB"), dtype=np.int16)
     h, w, _ = a.shape
+    drawn = _drawn_rows(a.max(axis=2) < 10)
+    if drawn < h:
+        # A frame caught while it was copied in from the top down: judge the part already drawn, in the whole screen's places
+        # (a QEMU screendump can land mid-copy; GRUB's old box was a window in the middle, never a band to the bottom edge).
+        a = a[:drawn]
     black = a.max(axis=2) < 10
     ink = (np.abs(a - np.array(INK)) <= 6).all(axis=2)
     ember = (np.abs(a - np.array(EMBER)) <= 40).all(axis=2)
     light = a.min(axis=2) > 140
 
     def share(mask, top, bottom, left, right):
-        return mask[int(h * top):int(h * bottom), int(w * left):int(w * right)].mean()
+        part = mask[int(h * top):int(h * bottom), int(w * left):int(w * right)]
+        return part.mean() if part.size else 0.0
 
     if black.mean() >= 0.08 and ink.mean() >= 0.08:
         return "box"
@@ -79,6 +85,21 @@ def kind(img):
         if share(light, 0.15, 0.60, 0.35, 0.65) >= 0.01:      # the logo in the middle of the screen
             return "splash"
     return "other"
+
+
+def _drawn_rows(black):
+    """How many rows from the top a frame had drawn when it was photographed: the whole height, unless the screen ends in a band of
+    all-black rows (and at most one partly drawn row above it) under a top part that is mostly not black. A screen that is dark all
+    over, or black in the middle only, keeps its whole height."""
+    h = black.shape[0]
+    full = black.mean(axis=1) >= 0.99
+    r = h
+    while r > 0 and full[r - 1]:
+        r -= 1
+    if r == h or r < h * 0.3:
+        return h
+    top = r - 1 if black[r - 1].mean() > 0.01 else r   # the row being drawn when the photo was taken
+    return top if black[:top].mean() < 0.05 else h
 
 
 def _end(kinds, ends):

@@ -62,6 +62,22 @@ def test_each_screen_is_told_apart():
     assert bbc.kind(screen((0x20, 0x21, 0x24))) == "other"     # the desktop's own splash, after the boot splash
 
 
+def test_a_splash_still_being_drawn_is_the_splash_not_a_box():
+    """A photo taken while the first splash frame was being copied in, from the top down (box-keys run, 2026-12-07): the
+    finished splash above, full-width black rows below, the last row only partly drawn."""
+    im = splash()
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 660, W - 1, H - 1), fill=(0, 0, 0))
+    d.rectangle((0, 659, 500, 659), fill=(0, 0, 0))
+    assert bbc.kind(im) == "splash"
+
+
+def test_a_menu_still_being_drawn_is_the_menu():
+    im = menu()
+    ImageDraw.Draw(im).rectangle((0, 700, W - 1, H - 1), fill=(0, 0, 0))
+    assert bbc.kind(im) == "menu"
+
+
 def test_the_editor_drawn_in_grubs_old_window_is_a_box_too():
     im = menu()
     im.paste(editor().crop((0, 0, 896, 560)), (192, 120))
