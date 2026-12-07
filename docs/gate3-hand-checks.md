@@ -9,7 +9,7 @@ the host's speakers):
 
 - **LIVE** boots the ISO itself: a fresh desktop, nothing installed. Used for the sidebar, the tray, the sound theme and the badge.
 
-      tools/vm/run-vm.sh D:/nisse-build-vm/handcheck/live.qcow2 --iso D:/nisse-build-vm/out/nisse-live.iso --audio
+      tools/vm/run-vm.sh D:/nisse-build-vm/handcheck-1207b/live.qcow2 --iso D:/nisse-build-vm/out/nisse-live.iso --audio
 
 - **HISTORY** is a copy of the disk the install-to-disk test made, with two real package changes in its history. Used for System
   history and Undo (steps 15 to 19).
