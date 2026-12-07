@@ -8,9 +8,17 @@ cmdline="${NISSE_CMDLINE:-$(cat /proc/cmdline 2>/dev/null)}"
 case " $cmdline " in *" rd.live.image "*) ;; *) exit 0 ;; esac
 # The live person has no password, so no wallet can be made and opened for them, and the first browser start would open KWallet's
 # setup wizard (N-515e). An installed system makes the wallet from the login password instead (/etc/xdg/kwalletrc).
-if [ ! -e "$HOME/.config/kwalletrc" ]; then
-    mkdir -p "$HOME/.config"
-    printf '[Wallet]\nEnabled=false\n' > "$HOME/.config/kwalletrc"
+# KDE writes a kwalletrc of its own ([Migration]) at login, so a file that is there but does not say Enabled is completed, not skipped.
+rc="$HOME/.config/kwalletrc"
+mkdir -p "$HOME/.config"
+if [ ! -e "$rc" ]; then
+    printf '[Wallet]\nEnabled=false\n' > "$rc"
+elif ! sed -n '/^\[Wallet\]$/,/^\[/p' "$rc" | grep -q '^Enabled='; then
+    if grep -qx '\[Wallet\]' "$rc"; then
+        sed -i '/^\[Wallet\]$/a Enabled=false' "$rc"
+    else
+        printf '\n[Wallet]\nEnabled=false\n' >> "$rc"
+    fi
 fi
 src="${NISSE_LIVE_LAUNCHERS:-/usr/share/nisse/live}"
 desk="$HOME/Desktop"

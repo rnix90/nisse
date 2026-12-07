@@ -30,6 +30,16 @@ grep -qx 'Enabled=false' "$tmp/live/.config/kwalletrc" && ok "on live media the 
 printf '[Wallet]\nEnabled=true\n' >"$tmp/live/.config/kwalletrc"
 HOME="$tmp/live" NISSE_CMDLINE="rd.live.image" NISSE_LIVE_LAUNCHERS="$tmp/launchers" sh "$script"
 grep -qx 'Enabled=true' "$tmp/live/.config/kwalletrc" && ok "a wallet setting that is already there is left alone" || bad "wallet setting overwritten"
+# KDE writes its own kwalletrc ([Migration] alreadyMigrated=true) before this script runs (seen in a live session, 2026-12-07): a file
+# that does not say Enabled still gets the wallet switched off, and KDE's own group stays
+printf '[Migration]\nalreadyMigrated=true\n' >"$tmp/live/.config/kwalletrc"
+HOME="$tmp/live" NISSE_CMDLINE="rd.live.image" NISSE_LIVE_LAUNCHERS="$tmp/launchers" sh "$script"
+grep -qx 'Enabled=false' "$tmp/live/.config/kwalletrc" && grep -qx 'alreadyMigrated=true' "$tmp/live/.config/kwalletrc" \
+    && ok "a kwalletrc KDE already wrote still gets the wallet switched off" || bad "KDE's own kwalletrc stopped the switch-off: $(tr '\n' ' ' <"$tmp/live/.config/kwalletrc")"
+printf '[Migration]\nalreadyMigrated=true\n\n[Wallet]\nFirst Use=false\n' >"$tmp/live/.config/kwalletrc"
+HOME="$tmp/live" NISSE_CMDLINE="rd.live.image" NISSE_LIVE_LAUNCHERS="$tmp/launchers" sh "$script"
+[ "$(grep -c '^\[Wallet\]$' "$tmp/live/.config/kwalletrc")" = 1 ] && sed -n '/^\[Wallet\]$/,/^\[/p' "$tmp/live/.config/kwalletrc" | grep -qx 'Enabled=false' \
+    && ok "a [Wallet] group without Enabled gets it, in that group" || bad "Enabled=false is not in the one [Wallet] group: $(tr '\n' ' ' <"$tmp/live/.config/kwalletrc")"
 
 HOME="$tmp/installed" NISSE_CMDLINE="ro quiet" NISSE_LIVE_LAUNCHERS="$tmp/launchers" sh "$script"
 [ ! -e "$tmp/installed/.config/kwalletrc" ] && ok "on an installed system the wallet is left as it is" || bad "wrote a wallet setting on an installed system"
