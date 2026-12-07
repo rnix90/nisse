@@ -4,7 +4,7 @@ Everything here needs a real mouse, a real keyboard or an ear, so no harness can
 virtual machines. The automated parts of the gate (ISO contents, screenshot regression, install-to-disk, the six real-machine tests,
 the panel and daemon tests) are reported in the ledger entry of N-313.
 
-Three machines are used. LIVE runs the newest ISO; HISTORY and BROKEN are older installed disks until they are remade (N-313a) (from Git Bash in the repo; each opens a window; `--audio` plays the sounds through
+Three machines are used. LIVE runs the newest ISO; HISTORY and BROKEN are installed disks of the same ISO, made by `tools/vm/handcheck_prepare.sh` (from Git Bash in the repo; each opens a window; `--audio` plays the sounds through
 the host's speakers):
 
 - **LIVE** boots the ISO itself: a fresh desktop, nothing installed. Used for the sidebar, the tray, the sound theme and the badge.
@@ -14,16 +14,17 @@ the host's speakers):
 - **HISTORY** is a copy of the disk the install-to-disk test made, with two real package changes in its history. Used for System
   history and Undo (steps 15 to 19).
 
-      tools/vm/run-vm.sh D:/nisse-build-vm/handcheck/history.qcow2 --audio
+      tools/vm/run-vm.sh D:/nisse-build-vm/handcheck-1207/history.qcow2 --audio
 
 - **BROKEN** is the same disk with an update applied that fails its own health check after the restart. Used for the watchdog's
   countdown notice (steps 20 to 23). Boot it, then log in within about three minutes (see that section).
 
-      tools/vm/run-vm.sh D:/nisse-build-vm/handcheck/broken.qcow2 --audio
+      tools/vm/run-vm.sh D:/nisse-build-vm/handcheck-1207/broken.qcow2 --audio
 
-On the two installed machines log in as the user the harness made (the name and password are in `out/install/run/harness-login.txt`;
+On the two installed machines log in as the user the harness made (the name and password are in `D:/nisse-build-vm/inst-1207/harness-login.txt`;
 a throwaway virtual machine). The disks are copies: closing a window and starting again from the same file continues where it
-left off, so keep a pristine copy of `history.qcow2` and `broken.qcow2` if you want to repeat a step from the start.
+left off. To repeat a step from the start, copy both files of that machine back from `D:/nisse-build-vm/handcheck-1207/pristine/`.
+Both disks are layers on `D:/nisse-build-vm/inst-1207/target.qcow2`, so that file has to stay where it is.
 
 A mouse that is captured by a VM window is released with Ctrl+Alt+G.
 

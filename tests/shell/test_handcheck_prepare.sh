@@ -21,6 +21,12 @@ case "$said" in *"$work/no-such-install/target.qcow2"*) ok "it names the disk it
 said="$(NISSE_INSTALL_RUN="$work/x" bash tools/vm/handcheck_prepare.sh "T:/somewhere" 2>&1)"
 [ $? = 2 ] && ok "a network drive as the output folder is refused" || bad "a network drive was accepted: $said"
 
+# run-vm.sh boots DISK.qcow2 with the firmware variables beside it in DISK.OVMF_VARS.fd (and makes blank ones when there are none),
+# so each disk's own variables have to be copied to that name
+vars_name="$(grep -o 'vars="${disk%.qcow2}[^"]*"' tools/vm/run-vm.sh | sed 's/.*}//; s/"$//')"
+grep -q "\$out/\$name$vars_name\"" tools/vm/handcheck_prepare.sh && ok "the firmware variables are copied to the name run-vm.sh boots with ($vars_name)" \
+    || bad "handcheck_prepare.sh does not copy the variables to \$out/\$name$vars_name, the name run-vm.sh looks for"
+
 [ "$failures" = 0 ] && { echo "PASS: handcheck_prepare"; exit 0; }
 echo "FAIL: handcheck_prepare ($failures)"
 exit 1

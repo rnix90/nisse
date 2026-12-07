@@ -4,7 +4,7 @@
 #   history  two real package changes (the probe package 1.0, then 2.0), so Settings, System history has rows to undo
 #   broken   an update that installs fine and fails its own health check after the restart, applied and waiting: the first boot of
 #            this machine runs the real watchdog (180 s of health check, then the 60 s countdown notice)
-# Each result is a copy of the disk's overlay and firmware variables in $OUT (a LOCAL folder), booted by hand with
+# Each result is a copy of the disk's overlay and firmware variables in $OUT (NAME.qcow2 and NAME.OVMF_VARS.fd, the names run-vm.sh boots) (a LOCAL folder), booted by hand with
 # tools/vm/run-vm.sh. The installed disk itself is never written; the copies are overlays on it, so it has to stay where it is.
 # Needs an installed disk (NISSE_INSTALL_RUN, the folder of an install_disk.py run: target.qcow2, install/OVMF_VARS.fd,
 # harness-login.txt; default the harness's own out/install/run) and the probe repositories (out/install/undo-e2e/probe-repos.tgz,
@@ -43,7 +43,7 @@ prepare() { # name, then the guest commands to run as root after the probe repos
     sleep 25
     V quit >/dev/null 2>&1
     sleep 3
-    cp "$work/overlay.qcow2" "$out/$name.qcow2" && cp "$work/OVMF_VARS.fd" "$out/$name-vars.fd" && echo "ok   $name: $out/$name.qcow2"
+    cp "$work/overlay.qcow2" "$out/$name.qcow2" && cp "$work/OVMF_VARS.fd" "$out/$name.OVMF_VARS.fd" && echo "ok   $name: $out/$name.qcow2"
 }
 
 [ "${ONLY:-history}" = history ] && prepare history 'S dnf install -y --disablerepo=updates /var/lib/e2e/probe-1.0.rpm >/dev/null 2>&1; sleep 5; S dnf install -y --disablerepo=updates /var/lib/e2e/repo-good/nisse-e2e-probe-2.0-1.noarch.rpm >/dev/null 2>&1; sleep 5'
