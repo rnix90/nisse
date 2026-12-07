@@ -3,7 +3,7 @@
 
 Name:           nisse-defaults
 Version:        0.2
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        The approved nisse desktop defaults for new users
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -36,6 +36,7 @@ install -pm 0644 %{nisse_root}/assets/defaults/xdg/kwinrc %{buildroot}%{_sysconf
 install -d %{buildroot}%{_datadir}/kde-settings/kde-profile/default/xdg
 install -pm 0644 %{nisse_root}/assets/defaults/xdg/konsolerc %{buildroot}%{_datadir}/kde-settings/kde-profile/default/xdg/konsolerc
 install -pm 0644 %{nisse_root}/assets/defaults/xdg/kalendaracrc %{buildroot}%{_sysconfdir}/xdg/kalendaracrc
+install -pm 0644 %{nisse_root}/assets/defaults/xdg/kmail2rc %{buildroot}%{_sysconfdir}/xdg/kmail2rc
 install -Dpm 0644 %{nisse_root}/assets/defaults/hidden-launchers.txt %{buildroot}%{_datadir}/nisse/hidden-launchers.txt
 install -Dpm 0755 %{SOURCE1} %{buildroot}%{_libexecdir}/nisse-hide-launchers
 
@@ -46,11 +47,15 @@ install -Dpm 0755 %{SOURCE1} %{buildroot}%{_libexecdir}/nisse-hide-launchers
 %license licenses/LICENSE
 %config(noreplace) %{_sysconfdir}/xdg/kwinrc
 %config(noreplace) %{_sysconfdir}/xdg/kalendaracrc
+%config(noreplace) %{_sysconfdir}/xdg/kmail2rc
 %{_datadir}/nisse/hidden-launchers.txt
 %{_libexecdir}/nisse-hide-launchers
 %config(noreplace) %{_datadir}/kde-settings/kde-profile/default/xdg/konsolerc
 
 %changelog
+* Mon Dec 07 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.2-3
+- N-510: KMail reads mail in the light Ember scheme (system kmail2rc, ColorScheme=NisseEmberLight)
+
 * Thu Nov 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.2-2
 - N-508: Calendar Reminders does not autostart (system kalendaracrc); a file trigger hides launcher entries of kept packages
 

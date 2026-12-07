@@ -169,6 +169,7 @@ while IFS='|' read -r kind pkg app entries; do
 done < "$(dirname "$0")/../../build/default-apps.txt"
 # the mail suite's one autostart is turned off by the system default, and nothing else of it autostarts
 awk '$0=="[General]"{s=1;next} /^\[/{s=0} s&&$1=="Autostart=false"{f=1} END{exit !f}' "$root/etc/xdg/kalendaracrc" || fail "/etc/xdg/kalendaracrc does not turn Calendar Reminders off (N-508)"
+awk '$0=="[UiSettings]"{s=1;next} /^\[/{s=0} s&&$1=="ColorScheme=NisseEmberLight"{f=1} END{exit !f}' "$root/etc/xdg/kmail2rc" || fail "/etc/xdg/kmail2rc does not give KMail the light Ember scheme (N-510)"
 pim_auto="$(ls "$root/etc/xdg/autostart" | grep -iE 'akonadi|kmail|kontact|korganizer|kalarm|kaddressbook|merkuro' || true)"
 [ -z "$pim_auto" ] || fail "a mail suite program has an autostart entry: $pim_auto (N-508)"
 echo "ok   the default apps: $apps_n packages checked (dropped out, added in, hidden hidden), the mail suite wired to nothing"
@@ -378,6 +379,12 @@ for t in nisse_icons:breeze nisse_icons_dark:breeze-dark; do
     [ -d "$root/usr/share/icons/${t##*:}" ] || fail "the base icon theme ${t##*:} is missing"
 done
 grep -qx 'Theme=nisse_icons_dark' "$root/usr/share/plasma/look-and-feel/org.nisse.desktop/contents/defaults" || fail "the dark look does not default to nisse_icons_dark"
+# N-516b: the running installer is slitherer, which names itself org.fedoraproject.AnacondaInstaller (its desktop file name and window
+# icon); the taskbar shows that icon (live run 2026-12-07), so the name must stay the one liveinst.desktop and nisse's icon use.
+strings "$root/usr/bin/slitherer" | grep -qx 'org.fedoraproject.AnacondaInstaller' || fail "slitherer no longer names itself org.fedoraproject.AnacondaInstaller: the installer's taskbar icon would change (N-516b)"
+grep -qx 'Icon=org.fedoraproject.AnacondaInstaller' "$root/usr/share/applications/liveinst.desktop" || fail "liveinst.desktop does not ask for the installer icon (N-516b)"
+[ "$(rpm --root "$root" -qf --qf '%{NAME}' /usr/share/icons/hicolor/scalable/apps/org.fedoraproject.AnacondaInstaller.svg 2>/dev/null)" = nisse-branding ] \
+    || fail "the installer icon org.fedoraproject.AnacondaInstaller is not nisse's (N-516b)"
 grep -qx 'Theme=nisse_icons' "$root/usr/share/plasma/look-and-feel/org.nisse.desktop.light/contents/defaults" || fail "the light look does not default to nisse_icons"
 grep -qx 'Theme=nisse_icons_dark' "$root/etc/xdg/kdeglobals" || fail "/etc/xdg/kdeglobals does not default to nisse_icons_dark"
 grep -q 'id="drive"' "$root/usr/share/icons/hicolor/scalable/apps/anaconda.svg" || fail "the anaconda icon is not the logo on a disk"
