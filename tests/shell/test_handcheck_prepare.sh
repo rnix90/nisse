@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-313a: tools/vm/handcheck_prepare.sh makes the HISTORY and BROKEN hand-test disks from the installed disk in NISSE_INSTALL_RUN
+# (a fresh install_disk.py folder), not only from the harness's own out/install/run. Runs on the Windows host, from Git Bash. Only
+# the checks before any VM starts are tried here.
+set -u
+cd "$(dirname "$0")/../.."
+failures=0
+ok() { echo "ok   $*"; }
+bad() { echo "FAIL $*"; failures=$((failures + 1)); }
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+said="$(NISSE_INSTALL_RUN="$work/no-such-install" bash tools/vm/handcheck_prepare.sh "$work/out" 2>&1)"
+rc=$?
+[ "$rc" = 2 ] && ok "a missing installed disk stops it before a VM starts" || bad "exit $rc: $said"
+case "$said" in *"$work/no-such-install/target.qcow2"*) ok "it names the disk it looked for in NISSE_INSTALL_RUN" ;;
+    *) bad "the message does not name NISSE_INSTALL_RUN's disk: $said" ;; esac
+
+said="$(NISSE_INSTALL_RUN="$work/x" bash tools/vm/handcheck_prepare.sh "T:/somewhere" 2>&1)"
+[ $? = 2 ] && ok "a network drive as the output folder is refused" || bad "a network drive was accepted: $said"
+
+[ "$failures" = 0 ] && { echo "PASS: handcheck_prepare"; exit 0; }
+echo "FAIL: handcheck_prepare ($failures)"
+exit 1

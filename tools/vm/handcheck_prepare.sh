@@ -5,19 +5,23 @@
 #   broken   an update that installs fine and fails its own health check after the restart, applied and waiting: the first boot of
 #            this machine runs the real watchdog (180 s of health check, then the 60 s countdown notice)
 # Each result is a copy of the disk's overlay and firmware variables in $OUT (a LOCAL folder), booted by hand with
-# tools/vm/run-vm.sh. The installed disk itself is never written. Needs out/install/run (the install-to-disk run) and the probe
-# repositories (out/install/undo-e2e/probe-repos.tgz, made by tests/e2e/test_undo.sh).
-#   bash tools/vm/handcheck_prepare.sh OUTDIR          (ONLY=broken or ONLY=history prepares just one)
+# tools/vm/run-vm.sh. The installed disk itself is never written; the copies are overlays on it, so it has to stay where it is.
+# Needs an installed disk (NISSE_INSTALL_RUN, the folder of an install_disk.py run: target.qcow2, install/OVMF_VARS.fd,
+# harness-login.txt; default the harness's own out/install/run) and the probe repositories (out/install/undo-e2e/probe-repos.tgz,
+# made by tests/e2e/test_undo.sh).
+#   NISSE_INSTALL_RUN=D:/nisse-build-vm/inst-1207 bash tools/vm/handcheck_prepare.sh OUTDIR   (ONLY=broken or ONLY=history: one)
 set -u
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/../.."
+export NISSE_INSTALL_RUN="${NISSE_INSTALL_RUN:-out/install/run}"
 out="${1:?usage: handcheck_prepare.sh OUTDIR (a local folder)}"
 case "$out" in //* | [T-Zt-z]:*) echo "FAIL: $out looks like a network drive"; exit 2 ;; esac
-mkdir -p "$out"
-disk=out/install/run/target.qcow2
-vars=out/install/run/install/OVMF_VARS.fd
+disk="$NISSE_INSTALL_RUN/target.qcow2"
+vars="$NISSE_INSTALL_RUN/install/OVMF_VARS.fd"
 repos=out/install/undo-e2e
-[ -f "$disk" ] && [ -f "$vars" ] && [ -s "$repos/probe-repos.tgz" ] || { echo "FAIL: missing the installed disk or the probe repositories"; exit 2; }
+[ -f "$disk" ] && [ -f "$vars" ] || { echo "FAIL: no installed disk at $disk (or no $vars)"; exit 2; }
+[ -s "$repos/probe-repos.tgz" ] || { echo "FAIL: no probe repositories at $repos/probe-repos.tgz (run tests/e2e/test_undo.sh first)"; exit 2; }
+mkdir -p "$out"
 port=24730; httpport=24731
 V() { python tools/vm/vmserver.py call "$port" "$@"; }
 login() { bash tools/vm/vmlogin.sh "$port" >/dev/null; }
