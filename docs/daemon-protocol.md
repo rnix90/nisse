@@ -107,6 +107,7 @@ arguments name the client device (required where listed); the pairing in N-221 w
 | `GetRemoteAccess` | whether remote access is on and its server is up |
 | `SetRemoteAccess(enabled)` | turns remote access on or off |
 | `GetKillSwitch` | whether all AI activity is stopped |
+| `GetScreenUse` | whether the AI used the screen in the last few seconds (N-621) |
 | `EngageKillSwitch(by, reason)` | stops everything at once |
 | `ReleaseKillSwitch(by)` | lets work start again |
 | `RequestApproval(session, asked_by, tool, summary, detail_json)` | files an approval, returns its id |
@@ -133,6 +134,7 @@ arguments name the client device (required where listed); the pairing in N-221 w
 | `SessionsChanged` | a session was made, renamed, closed, reopened or re-pointed |
 | `ApprovalChanged(id, state)` | an approval was requested or decided |
 | `KillSwitchChanged(status_json)` | the kill switch was turned on or off |
+| `ScreenUseChanged(in_use)` | the AI started or stopped using the screen (N-621) |
 | `UsageChanged(usage_json)` | usage numbers changed |
 | `RemoteAccessChanged(status_json)` | the remote access status changed |
 | `DevicesChanged` | a device was paired or revoked |
