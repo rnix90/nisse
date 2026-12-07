@@ -50,6 +50,11 @@ Read from those answers (rulings, marked in `accepted.toml`): Breeze color schem
 own wallpaper Next count as part of the Plasma theme; Dolphin's and LibreOffice's icons count as part of the icons.
 The keyboard layout picture of Plymouth's spinner theme is accepted by name: Bert marked it keep.
 
+Where these rulings overrule a verdict on the page: Bert marked redraw or new variant on the splash pieces and previews of KDE's
+Breeze global themes (`boot/usr-share-plasma-look-and-feel-org-kde-breeze-desktop-*`, owned by plasma-workspace) and of Fedora's
+three themes. Fedora's were then kept and accepted by Bert outright; the Breeze ones are accepted by the ruling above, so they
+stay as KDE ships them. nisse's own splash (N-505) is what nisse shows; these are only the other themes offered in Settings.
+
 Two avatar-group files, `mascot_konqi_3rdparty.svg` and `fedora-loves-kde.svg`, left the image with the Welcome Center
 packages (N-508); they are out of `surfaces.toml`.
 
