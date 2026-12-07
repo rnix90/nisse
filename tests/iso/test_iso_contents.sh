@@ -93,7 +93,7 @@ gnomes="$(ls "$av" | grep -c ' gnome\.png$' || true)"
 [ -f "$av/nisse.png" ] || fail "the plain gnome user picture nisse.png is missing"
 [ -d "$av/photos" ] || fail "the photo avatars were removed"
 # N-416 (Bert, 2026-12-07): KDE's own wallpaper collection (plasma-workspace-wallpapers) is left out. Next stays: plasma-breeze-common owns it.
-extra="$(ls "$root/usr/share/wallpapers" | grep -v -x -e nisse -e Next | head -5 | tr '\n' ',')"
+extra="$(ls "$root/usr/share/wallpapers" | { grep -v -x -e nisse -e Next || true; } | head -5 | tr '\n' ',')"   # grep finds nothing on a good image
 [ -z "$extra" ] || fail "wallpapers other than nisse's are in the image: $extra (plasma-workspace-wallpapers should be left out)"
 rep="$root/usr/share/nisse/art-replacements"
 # (the "Fedora loves KDE" sticker, fedora-loves-kde.svg, came from plasma-welcome-fedora, which went with the Welcome Center in N-508)
@@ -381,7 +381,7 @@ done
 grep -qx 'Theme=nisse_icons_dark' "$root/usr/share/plasma/look-and-feel/org.nisse.desktop/contents/defaults" || fail "the dark look does not default to nisse_icons_dark"
 # N-516b: the running installer is slitherer, which names itself org.fedoraproject.AnacondaInstaller (its desktop file name and window
 # icon); the taskbar shows that icon (live run 2026-12-07), so the name must stay the one liveinst.desktop and nisse's icon use.
-strings "$root/usr/bin/slitherer" | grep -qx 'org.fedoraproject.AnacondaInstaller' || fail "slitherer no longer names itself org.fedoraproject.AnacondaInstaller: the installer's taskbar icon would change (N-516b)"
+strings "$root/usr/bin/slitherer" | grep -x 'org.fedoraproject.AnacondaInstaller' >/dev/null || fail "slitherer no longer names itself org.fedoraproject.AnacondaInstaller: the installer's taskbar icon would change (N-516b)"
 grep -qx 'Icon=org.fedoraproject.AnacondaInstaller' "$root/usr/share/applications/liveinst.desktop" || fail "liveinst.desktop does not ask for the installer icon (N-516b)"
 [ "$(rpm --root "$root" -qf --qf '%{NAME}' /usr/share/icons/hicolor/scalable/apps/org.fedoraproject.AnacondaInstaller.svg 2>/dev/null)" = nisse-branding ] \
     || fail "the installer icon org.fedoraproject.AnacondaInstaller is not nisse's (N-516b)"
