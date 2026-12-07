@@ -37,8 +37,9 @@ SETUP_STEPS = [
     ("hostname", NEXT),
     ("time", NEXT),
     ("choices", NEXT),
-    # ESP32 comes ticked and would be downloaded; with nothing ticked the page lets one go on.
-    ("boards-untick", "act click 418 304"),
+    # ESP32 comes ticked and would be downloaded; with nothing ticked the page lets one go on. Its box is at y 241 since its summary
+    # went behind a help button (N-518a; it was 304).
+    ("boards-untick", "act click 418 241"),
     ("boards", NEXT),
     ("third-party", NEXT),
     ("taskbar", NEXT),
