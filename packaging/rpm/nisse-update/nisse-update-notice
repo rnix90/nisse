@@ -26,13 +26,29 @@ at="$(value rolled-back-at)"
 [ "$(cat "$marker" 2>/dev/null)" = "$at" ] && exit 0
 
 reason="$(value reason | tr -cd 'A-Za-z0-9 ._:,;+/()=-' | cut -c1-300)"
-body="The update did not pass its checks after restarting"
-[ -n "$reason" ] && body="$body ($reason)"
-body="$body, so nisse undid it and the system is back as it was before. Your files were not changed. nisse tries again when newer versions are available."
+# Who made the rollback (N-311b): the panel's undo passes "undone from the panel" (it may not be an update, nor the last change, and
+# nothing failed); nisse-rollback run with no --reason says "rolled back" (by hand); anything else is the watchdog undoing a failed
+# update, with its reason.
+case "$reason" in
+    "undone from the panel")
+        title="Your undo is done"
+        body="The system is back as it was before the change you picked. Your files were not changed."
+        ;;
+    "rolled back")
+        title="nisse went back to a snapshot"
+        body="The system was put back to an earlier snapshot. Your files were not changed."
+        ;;
+    *)
+        title="nisse undid the last update"
+        body="The update did not pass its checks after restarting"
+        [ -n "$reason" ] && body="$body ($reason)"
+        body="$body, so nisse undid it and the system is back as it was before. Your files were not changed. nisse tries again when newer versions are available."
+        ;;
+esac
 
 tries=0
 while [ "$tries" -lt 20 ]; do
-    if "$notify" --app-name=nisse -- "nisse undid the last update" "$body" >/dev/null 2>&1; then
+    if "$notify" --app-name=nisse -- "$title" "$body" >/dev/null 2>&1; then
         mkdir -p "$marker_dir" && printf '%s\n' "$at" > "$marker"
         exit 0
     fi

@@ -9,6 +9,8 @@ packaging/rpm/nisse-update/health.d/20-network | NetworkManager is running but d
 packaging/rpm/nisse-update/nisse-rollback | THE SWAP STOPPED HALFWAY: the running root is now '$failed' and the new root is '$prefix.rollback-new'. From a rescue shell, mount the top level (mount -o subvolid=5) and run: mv $prefix.rollback-new $prefix | a rescue instruction that ends in a command to copy, so a full stop would sit on the command
 packaging/rpm/nisse-update/nisse-update-notice | The update did not pass its checks after restarting | the first piece of the notice body; the finished body ends with a full stop
 packaging/rpm/nisse-update/nisse-update-notice | nisse undid the last update | a notification title
+packaging/rpm/nisse-update/nisse-update-notice | Your undo is done | a notification title
+packaging/rpm/nisse-update/nisse-update-notice | nisse went back to a snapshot | a notification title
 packaging/rpm/nisse-update/nisse-update-watchdog | nisse is undoing the last update | a notification title
 panel/qml/ApprovalsView.qml | Reason (optional, sent with a denial) | the placeholder that names a text field
 panel/qml/AuditView.qml | Search what was said or run | the placeholder that names the search field

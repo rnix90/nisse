@@ -5,6 +5,7 @@
 forks/nisse-setup/modules/choicesutil/choicesutil.cpp | Could not set | the start of an error sentence that is built from pieces ("Could not set X: reason.")
 packaging/rpm/nisse-update/health.d/20-network | NetworkManager is not running | a failure reason that the update notice puts inside parentheses
 packaging/rpm/nisse-update/nisse-update-notice | nisse undid the last update | a notification title (Bert 2026-11-26: titles stay as they are)
+packaging/rpm/nisse-update/nisse-update-notice | Your undo is done | a notification title (Bert 2026-11-26: titles stay as they are)
 panel/qml/AuditView.qml | MMM d, HH:mm | a date format, not text
 panel/qml/AuditView.qml | MMM d HH:mm:ss | a date format, not text
 panel/qml/ConfigView.qml | Max account | a value that sits inside a sentence ("This session runs on Max account"), like "this computer"

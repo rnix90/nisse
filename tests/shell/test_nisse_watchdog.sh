@@ -256,6 +256,22 @@ fresh
 rm -f "$work/state/state"
 out="$(sh "$notice" 2>&1)"; rc=$?
 [ "$rc" = 0 ] && ! has_call '^notify-send' && ok "after-boot notice: silent with no state file" || bad "after-boot notice: no state rc=$rc"
+# N-311b: an undo the person made in the panel is not a failed update (it may not be an update, nor the last change): its own words
+fresh
+printf 'state=idle\nlast=rolled-back\nrolled-back-at=99000\nsnapshot=41\nreason=undone from the panel\n' > "$work/state/state"
+out="$(sh "$notice" 2>&1)"; rc=$?
+[ "$rc" = 0 ] && has_call 'notify-send .*Your undo is done' && ok "undo from the panel: the notice says the person's undo is done" || bad "panel undo notice: $(grep notify-send "$work/calls")"
+has_call 'notify-send .*the change you picked' && has_call 'notify-send .*files were not changed' && ok "undo from the panel: back to before the change they picked, files not changed" || bad "panel undo body: $(grep notify-send "$work/calls")"
+grep notify-send "$work/calls" | grep -qi 'update\|did not pass\|tries again' && bad "undo from the panel: speaks of a failed update: $(grep notify-send "$work/calls")" || ok "undo from the panel: no word of an update or a failure"
+fresh
+printf 'state=idle\nlast=rolled-back\nrolled-back-at=99000\nsnapshot=41\nreason=rolled back\n' > "$work/state/state"
+out="$(sh "$notice" 2>&1)"; rc=$?
+[ "$rc" = 0 ] && has_call 'notify-send .*went back to a snapshot' && ok "a rollback run by hand: the notice says the system went back to a snapshot" || bad "hand rollback notice: $(grep notify-send "$work/calls")"
+grep notify-send "$work/calls" | grep -qi 'update\|did not pass\|tries again' && bad "a rollback by hand: speaks of a failed update" || ok "a rollback by hand: no word of an update or a failure"
+fresh
+printf 'state=idle\nlast=rolled-back\nrolled-back-at=99000\nsnapshot=41\nreason=the system did not finish starting\n' > "$work/state/state"
+out="$(sh "$notice" 2>&1)"
+has_call 'notify-send .*nisse undid the last update' && has_call 'notify-send .*did not finish starting' && ok "the watchdog's undo keeps the failed-update words and its reason" || bad "watchdog notice: $(grep notify-send "$work/calls")"
 
 # ---- plain ASCII only
 fresh
