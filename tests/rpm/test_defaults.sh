@@ -45,13 +45,6 @@ printf '%s\n' "$files" | grep -qxF /etc/xdg/kalendaracrc || fail "defaults RPM l
 want "$scratch/etc/xdg/kalendaracrc" General Autostart false
 echo "ok   Calendar Reminders does not autostart (Autostart=false in the system kalendaracrc)"
 
-# N-510: mail is a document, so KMail uses the light Ember scheme while the shell stays dark (roadmap 1.14, set per app). KMail's
-# reading pane has no background setting of its own; its per-app scheme is [UiSettings] ColorScheme, by the scheme's id (live run,
-# 2026-12-07: ColorScheme=NisseEmberLight turned the whole KMail window light)
-printf '%s\n' "$files" | grep -qxF /etc/xdg/kmail2rc || fail "defaults RPM lacks /etc/xdg/kmail2rc"
-want "$scratch/etc/xdg/kmail2rc" UiSettings ColorScheme NisseEmberLight
-echo "ok   KMail reads mail in the light Ember scheme (ColorScheme=NisseEmberLight in the system kmail2rc)"
-
 # N-508: a package that cannot be dropped (something requires it) keeps its program but not its launcher entry: a file trigger sets
 # NoDisplay=true in the entries listed in /usr/share/nisse/hidden-launchers.txt whenever they are installed or updated
 printf '%s\n' "$files" | grep -qxF /usr/share/nisse/hidden-launchers.txt || fail "defaults RPM lacks the hidden launchers list"

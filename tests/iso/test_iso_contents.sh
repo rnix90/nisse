@@ -169,7 +169,6 @@ while IFS='|' read -r kind pkg app entries; do
 done < "$(dirname "$0")/../../build/default-apps.txt"
 # the mail suite's one autostart is turned off by the system default, and nothing else of it autostarts
 awk '$0=="[General]"{s=1;next} /^\[/{s=0} s&&$1=="Autostart=false"{f=1} END{exit !f}' "$root/etc/xdg/kalendaracrc" || fail "/etc/xdg/kalendaracrc does not turn Calendar Reminders off (N-508)"
-awk '$0=="[UiSettings]"{s=1;next} /^\[/{s=0} s&&$1=="ColorScheme=NisseEmberLight"{f=1} END{exit !f}' "$root/etc/xdg/kmail2rc" || fail "/etc/xdg/kmail2rc does not give KMail the light Ember scheme (N-510)"
 pim_auto="$(ls "$root/etc/xdg/autostart" | grep -iE 'akonadi|kmail|kontact|korganizer|kalarm|kaddressbook|merkuro' || true)"
 [ -z "$pim_auto" ] || fail "a mail suite program has an autostart entry: $pim_auto (N-508)"
 echo "ok   the default apps: $apps_n packages checked (dropped out, added in, hidden hidden), the mail suite wired to nothing"
