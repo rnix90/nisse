@@ -6,7 +6,9 @@ import QtQuick.Layouts
 // System history (N-311): the changes nisse made to the system (an AI turn, an update, a package change), newest first and grouped
 // by day, each with an Undo button. Going back to one means going back to how the system was BEFORE it, which undoes everything
 // made after it too; the confirmation lists those and says that home and data are not covered and that the computer restarts at
-// once. The list and the undo itself live in the daemon (ListUndo, Undo); this view shows them and asks.
+// once. The list and the undo itself live in the daemon (ListUndo, Undo); this view shows them and asks. N-311a (decided with
+// Bert): a change an undo undid stays in the list, dimmed and marked Undone with no Undo button, and every undo has a row of its own
+// at the time it was made: "Undo" (or "Automatic Undo" when nisse undid a failed update itself) and how many changes it undid.
 ColumnLayout {
     id: root
     property var client
@@ -59,6 +61,26 @@ ColumnLayout {
 
     function timeOf(e) {
         return Qt.formatTime(new Date(e.at), "HH:mm")
+    }
+
+    // ---- what has been undone (N-311a): the daemon marks an undone change with undone_at and lists each undo as a row of its own
+    // (kind "undo", with the number of changes it undid)
+    function isUndo(e) {
+        return e !== undefined && e !== null && e.kind === "undo"
+    }
+
+    function isUndone(e) {
+        return e !== undefined && e !== null && !isUndo(e) && e.undone_at !== undefined && e.undone_at !== null
+    }
+
+    function undoLabelOf(u) {
+        return u.automatic === true ? "Automatic Undo" : "Undo"
+    }
+
+    function undoDetailOf(u) {
+        if (!(u.count > 0))
+            return "Changes Undone"
+        return u.count === 1 ? "1 Change Undone" : u.count + " Changes Undone"
     }
 
     function dayOf(ms) {
@@ -115,16 +137,18 @@ ColumnLayout {
     }
 
     function canUndo(e) {
-        return !restarting && chatsWorking === 0 && e.bootable === true
+        return !restarting && chatsWorking === 0 && !isUndo(e) && !isUndone(e) && e.bootable === true
     }
 
     // ---- the question
+    // the changes after E that the undo would undo now: not the undo rows, and not what an earlier undo undid already
     function laterChanges(e) {
         var out = []
         for (var i = 0; i < entries.length; ++i) {
-            if (entries[i].id === e.id)
+            if (!isUndo(entries[i]) && entries[i].id === e.id)
                 break
-            out.push(entries[i])
+            if (!isUndo(entries[i]) && !isUndone(entries[i]))
+                out.push(entries[i])
         }
         return out
     }
@@ -238,13 +262,48 @@ ColumnLayout {
                     text: modelData.header !== undefined ? modelData.header : ""
                 }
 
+                // an undo (N-311a): when it was made, and how many changes it undid; nothing to press
                 RowLayout {
-                    visible: modelData.entry !== undefined
+                    visible: root.isUndo(modelData.entry)
                     width: parent.width
                     spacing: 8
 
                     Label {
-                        objectName: modelData.entry ? "undoTime-" + modelData.entry.id : ""
+                        objectName: root.isUndo(modelData.entry) ? "undoEventTime-" + modelData.entry.at : ""
+                        Layout.alignment: Qt.AlignTop
+                        opacity: 0.7
+                        text: root.isUndo(modelData.entry) ? root.timeOf(modelData.entry) : ""
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Label {
+                            objectName: root.isUndo(modelData.entry) ? "undoEventLabel-" + modelData.entry.at : ""
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            font.bold: true
+                            text: root.isUndo(modelData.entry) ? root.undoLabelOf(modelData.entry) : ""
+                        }
+                        Label {
+                            objectName: root.isUndo(modelData.entry) ? "undoEventDetail-" + modelData.entry.at : ""
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            opacity: 0.7
+                            text: root.isUndo(modelData.entry) ? root.undoDetailOf(modelData.entry) : ""
+                        }
+                    }
+                }
+
+                // a change; dimmed and marked Undone once an undo undid it (N-311a)
+                RowLayout {
+                    objectName: modelData.entry && !root.isUndo(modelData.entry) ? "undoRow-" + modelData.entry.id : ""
+                    visible: modelData.entry !== undefined && !root.isUndo(modelData.entry)
+                    width: parent.width
+                    spacing: 8
+                    opacity: root.isUndone(modelData.entry) ? 0.5 : 1
+
+                    Label {
+                        objectName: modelData.entry && !root.isUndo(modelData.entry) ? "undoTime-" + modelData.entry.id : ""
                         Layout.alignment: Qt.AlignTop
                         opacity: 0.7
                         text: modelData.entry ? root.timeOf(modelData.entry) : ""
@@ -253,32 +312,40 @@ ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
                         Label {
-                            objectName: modelData.entry ? "undoLabel-" + modelData.entry.id : ""
+                            objectName: modelData.entry && !root.isUndo(modelData.entry) ? "undoLabel-" + modelData.entry.id : ""
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             text: modelData.entry ? root.labelOf(modelData.entry) : ""
                         }
                         Label {
-                            objectName: modelData.entry ? "undoDetail-" + modelData.entry.id : ""
+                            objectName: modelData.entry && !root.isUndo(modelData.entry) ? "undoDetail-" + modelData.entry.id : ""
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             opacity: 0.7
                             text: modelData.entry ? root.detailOf(modelData.entry) : ""
                         }
                         Label {
-                            objectName: modelData.entry ? "undoWhy-" + modelData.entry.id : ""
+                            objectName: modelData.entry && !root.isUndo(modelData.entry) ? "undoWhy-" + modelData.entry.id : ""
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             color: "#c0392b"
-                            visible: modelData.entry !== undefined && modelData.entry.bootable !== true
+                            visible: modelData.entry !== undefined && !root.isUndo(modelData.entry) && !root.isUndone(modelData.entry)
+                                     && modelData.entry.bootable !== true
                             text: modelData.entry && modelData.entry.bootable !== true
                                 ? "Cannot be undone any more: " + (modelData.entry.reason ? modelData.entry.reason : "its snapshot cannot boot")
                                 : ""
                         }
                     }
-                    Button {
-                        objectName: modelData.entry ? "undoButton-" + modelData.entry.id : ""
+                    Label {
+                        objectName: modelData.entry && !root.isUndo(modelData.entry) ? "undoneMark-" + modelData.entry.id : ""
                         Layout.alignment: Qt.AlignTop
+                        visible: root.isUndone(modelData.entry)
+                        text: "Undone"
+                    }
+                    Button {
+                        objectName: modelData.entry && !root.isUndo(modelData.entry) ? "undoButton-" + modelData.entry.id : ""
+                        Layout.alignment: Qt.AlignTop
+                        visible: !root.isUndone(modelData.entry)
                         text: "Undo"
                         enabled: modelData.entry !== undefined && root.canUndo(modelData.entry)
                         onClicked: root.ask(modelData.entry)

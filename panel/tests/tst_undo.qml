@@ -271,6 +271,83 @@ TestCase {
         compare(view.rows.length, 7)
     }
 
+    // ---- N-311a: what has been undone (decided with Bert: the undone rows stay, dimmed, marked Undone with no Undo button, and the
+    // undo has a row of its own: "Undo" or "Automatic Undo" and how many changes it undid)
+
+    function undoneAt() { return ms(2026, 10, 21, 13, 10) }
+
+    // today 13:10 an undo went back to before yesterday's update, undoing it and the AI turn of 11:05; the turn of 14:32 came after
+    function undoneSample() {
+        return [
+            make(50, "ai-turn", ms(2026, 10, 21, 14, 32), { session: "s1", title: "Downloads cleanup", undone_at: null }),
+            { kind: "undo", at: undoneAt(), to: 43, count: 2, automatic: false },
+            make(46, "ai-turn", ms(2026, 10, 21, 11, 5), { session: "s2", undone_at: undoneAt() }),
+            make(43, "update", ms(2026, 10, 20, 21, 40), { undone_at: undoneAt() }),
+            make(30, "package", ms(2026, 10, 18, 7, 0), { undone_at: null })
+        ]
+    }
+
+    function test_an_undone_change_stays_dimmed_marked_undone_with_no_undo_button() {
+        stub.entries = undoneSample()
+        view.refresh()
+        var mark = findChild(view, "undoneMark-43")
+        verify(mark !== null && mark.visible, "the Undone mark")
+        compare(mark.text, "Undone")
+        verify(!findChild(view, "undoButton-43").visible, "no Undo button on an undone change")
+        verify(findChild(view, "undoRow-43").opacity < 1, "the row is dimmed")
+        compare(findChild(view, "undoLabel-43").text, "System Update")
+        // a change that was not undone keeps its button and its full strength
+        verify(findChild(view, "undoButton-30").visible && findChild(view, "undoButton-30").enabled)
+        compare(findChild(view, "undoRow-30").opacity, 1)
+        verify(!findChild(view, "undoneMark-30").visible)
+        verify(!view.canUndo(stub.entries[3]))
+    }
+
+    function test_the_undo_has_its_own_row_in_its_place_saying_how_many_changes_it_undid() {
+        stub.entries = undoneSample()
+        view.refresh()
+        var r = view.rows
+        compare(r[0].header, "Today")
+        compare(r[1].entry.id, 50)
+        compare(r[2].entry.kind, "undo")
+        compare(r[3].entry.id, 46)
+        compare(r[4].header, "Yesterday")
+        var at = undoneAt()
+        compare(findChild(view, "undoEventTime-" + at).text, Qt.formatTime(new Date(at), "HH:mm"))
+        compare(findChild(view, "undoEventLabel-" + at).text, "Undo")
+        compare(findChild(view, "undoEventDetail-" + at).text, "2 Changes Undone")
+        verify(findChild(view, "undoButton-undefined") === null || !findChild(view, "undoButton-undefined").visible, "an undo row has no button")
+    }
+
+    function test_an_undo_nisse_made_itself_and_an_undo_of_one_change_read_right() {
+        var at = ms(2026, 10, 21, 9, 12)
+        stub.entries = [{ kind: "undo", at: at, to: 43, count: 1, automatic: true },
+                        make(43, "update", ms(2026, 10, 21, 9, 1), { undone_at: at })]
+        view.refresh()
+        compare(findChild(view, "undoEventLabel-" + at).text, "Automatic Undo")
+        compare(findChild(view, "undoEventDetail-" + at).text, "1 Change Undone")
+    }
+
+    function test_an_undo_whose_changes_are_no_longer_listed_still_reads_right() {
+        var at = ms(2026, 10, 21, 9, 12)
+        stub.entries = [{ kind: "undo", at: at, to: 12, count: 0, automatic: false }]
+        view.refresh()
+        compare(findChild(view, "undoEventDetail-" + at).text, "Changes Undone")
+        verify(!findChild(view, "emptyNote").visible)
+    }
+
+    function test_the_confirmation_counts_only_the_later_changes_not_undone_yet() {
+        stub.entries = undoneSample()
+        view.refresh()
+        view.ask(stub.entries[4])            // the package change of Nov 18: after it came 43 and 46 (undone already) and 50
+        var later = findChild(view, "confirmLater").text
+        verify(later.indexOf("1 later change") >= 0, later)
+        verify(later.indexOf("Downloads cleanup") >= 0, later)
+        verify(later.indexOf("System Update") < 0, later)
+        verify(later.indexOf("Untitled Chat") < 0, later)
+        verify(later.indexOf("Undo") < 0, "the undo row is not a change: " + later)
+    }
+
     function test_every_word_is_plain_ascii() {
         stub.entries = sample()
         view.refresh()

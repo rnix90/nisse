@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        31%{?dist}
+Release:        32%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -15,7 +15,8 @@ BuildRequires:  qt6-qtbase-devel
 BuildRequires:  qt6-qtdeclarative-devel
 # the sidebar is a layer-shell surface (N-415a)
 BuildRequires:  layer-shell-qt-devel
-Requires:       nisse-daemon
+# the undone changes and the undo rows of System History come from the daemon (N-311a)
+Requires:       nisse-daemon >= 0.1-32
 Requires:       qt6-qtdeclarative
 # the layer-shell plugin is loaded at run time, not linked, so it is not found by the automatic dependencies
 Requires:       layer-shell-qt
@@ -73,6 +74,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-32
+- System History keeps an undone change, dimmed and marked Undone with no Undo button, and shows a row for each undo (N-311a)
+
 * Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-31
 - The setup sentence says when Claude Code is not installed yet for lack of free space (N-515d)
 

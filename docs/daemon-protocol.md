@@ -124,8 +124,8 @@ arguments name the client device (required where listed); the pairing in N-221 w
 | `ListDevices` | the paired devices (`Device` per string), revoked ones included |
 | `RevokeDevice(id, by)` | revokes a device at once |
 | `DeviceCall(request_json)` | a signed call from a paired device (see above) |
-| `ListUndo` | the changes nisse made that a person can go back to (N-311), newest first, one `UndoEntry` JSON per string (see below); empty without the undo tool; a failing tool is an error in words |
-| `Undo(snapshot, by)` | goes back to the state BEFORE the change `snapshot` (an entry's `id`) and restarts the computer at once; refused, in words, while any chat is working, for a number `ListUndo` does not list and for a snapshot that cannot boot; the audit record `rollback` is written first |
+| `ListUndo` | the changes nisse made that a person can go back to (N-311), newest first, one `UndoEntry` JSON per string, with the undos made so far among them (N-311a; see below); empty without the undo tool; a failing tool is an error in words |
+| `Undo(snapshot, by)` | goes back to the state BEFORE the change `snapshot` (an entry's `id`) and restarts the computer at once; refused, in words, while any chat is working, for a number `ListUndo` does not list, for a change that was undone already and for a snapshot that cannot boot; the audit record `rollback` is written first |
 
 | Signal | When |
 |---|---|
@@ -153,6 +153,13 @@ back to its BEFORE snapshot, so it also undoes everything made after it.
 | `session`, `title` | for an AI turn, the chat and what the person called it (`null` when untitled or no longer known) |
 | `post` | the AFTER snapshot, `null` when it was never taken |
 | `bootable`, `reason` | false (with the reason) when the snapshot's kernel has left `/boot`, so it cannot be rolled back to |
+| `undone_at` | when the first undo that undid this change was made (unix ms), `null` when none did (N-311a) |
+
+Each undo is a line of its own among them, in its place by time (N-311a), from the history `nisse-rollback list` prints after the
+rows (`undo;AT;SNAPSHOT;UPTO;REASON`): `kind` `undo`, `at` (unix ms), `to` (the snapshot it went back to), `count` (how many of the
+listed changes it undid; a change two undos covered counts for the first) and `automatic` (true when it was not undone from the
+panel, as when the watchdog undid a failed update). An undo undid the changes whose before snapshot is from `to` to the newest
+snapshot there was then and that were made before it. `Undo` refuses a change that was undone already.
 
 An AI turn that is still running is not listed (its before snapshot is not a change yet). `Undo` runs `nisse-rollback run SNAPSHOT
 --reason ... --reboot` through `sudo -A` (full mode needs no password; limited mode opens nisse's password popup) and answers

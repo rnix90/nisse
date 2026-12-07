@@ -28,7 +28,7 @@
 #
 # Test overrides (never set in production): NISSE_TOP_DIR (a directory instead of the mounted btrfs top level), NISSE_BTRFS, NISSE_MV,
 # NISSE_BOOT_DIR, NISSE_BOOT_TOOL, NISSE_GRUB_EDITENV, NISSE_SYSTEMCTL, NISSE_ROOT_FSTYPE, NISSE_ROOT_DEVICE, NISSE_FSROOT,
-# NISSE_CMDLINE_FILE, NISSE_NOW; for list: NISSE_SNAPPER, NISSE_SNAPPER_CONFDIR, NISSE_SNAPSHOTS_ROOT.
+# NISSE_CMDLINE_FILE, NISSE_NOW; for list: NISSE_SNAPPER, NISSE_SNAPPER_CONFDIR, NISSE_SNAPSHOTS_ROOT, NISSE_UPDATE_DIR.
 set -u
 
 boot="${NISSE_BOOT_DIR:-/boot}"
@@ -175,6 +175,9 @@ cmd_run() {
     failed="$prefix.failed-$now"
     [ -d "$cur" ] || die "the root subvolume '$prefix' is not at the top level of the file system"
     [ -d "$snapdir" ] || die "there is no snapshot $snap"
+    # the newest snapshot there is: the changes from $snap up to it are the ones this undoes (the history below, N-311a)
+    upto="$(ls -1 "$cur/.snapshots" 2>/dev/null | grep -E '^[0-9]+$' | sort -n | tail -n 1)"
+    [ -n "$upto" ] || upto="$snap"
 
     # a snapshot is only bootable with the kernel whose modules it holds
     kver="$(kernel_for "$snapdir")" || die "snapshot $snap has no kernel that is still in $boot, so it could not boot (a newer kernel against its older modules ends in emergency mode)"
@@ -209,6 +212,12 @@ cmd_run() {
             echo "blocked-fingerprint=$fp"
         fi
     } > "$nu/state" || die "cannot write the state into the new root, nothing was changed"
+    # the history of rollbacks (N-311a; the state above holds only the last): the running root's lines, at most 19, then this one,
+    # AT;SNAPSHOT;UPTO;REASON. System History reads it (through list) to mark what each undo undid.
+    {
+        [ -f "$old/rollbacks" ] && tail -n 19 "$old/rollbacks"
+        echo "$now;$snap;$upto;$reason"
+    } > "$nu/rollbacks" || die "cannot write the history of rollbacks into the new root, nothing was changed"
     [ -f "$old/changed.txt" ] && cp -f "$old/changed.txt" "$nu/failed-changed.txt"
     [ -f "$old/health" ] && cp -f "$old/health" "$nu/failed-health"
     if [ -f "$cur/$boot_state_dir/armed" ]; then
@@ -302,8 +311,9 @@ EOF
 # TYPE is pre, post or single; PRE is the number of the pre snapshot a post one pairs with (empty otherwise); EPOCH is the time in
 # seconds; BOOTABLE is yes, or no:REASON when the snapshot cannot be rolled back to (its kernel has left /boot, see cmd_run);
 # USERDATA is snapper's own "nisse=KIND, session=ID" text. Only snapshots tagged nisse=ai-batch, safe-apply or
-# package-transaction are listed, never the running system (0) or one a person made by hand. Empty (and exit 0) on live media, on a
-# root that is not btrfs and before snapper has its root config. Needs root, like everything here that reads snapper.
+# package-transaction are listed, never the running system (0) or one a person made by hand. Then one line per rollback of the
+# history (N-311a): undo;AT;SNAPSHOT;UPTO;REASON. Empty (and exit 0) on live media, on a root that is not btrfs and before snapper
+# has its root config. Needs root, like everything here that reads snapper.
 cmd_list() {
     [ $# = 0 ] || {
         echo "usage: nisse-rollback list" >&2
@@ -327,6 +337,16 @@ cmd_list() {
         user="$(printf '%s' "$user" | tr ';' ',' | tr -cd 'A-Za-z0-9 =,._:/-' | cut -c1-200)"
         printf '%s;%s;%s;%s;%s;%s\n' "$num" "$type" "$pre" "$epoch" "$bootable" "$user"
     done
+    # the undos (N-311a), from the history cmd_run keeps: undo;AT;SNAPSHOT;UPTO;REASON. They do not start with a number, so a daemon
+    # that predates them skips them. A damaged line is skipped too.
+    history="${NISSE_UPDATE_DIR:-/$update_dir}/rollbacks"
+    [ -f "$history" ] || return 0
+    while IFS=';' read -r at to upto why; do
+        is_number "$at" && is_number "$to" && is_number "$upto" || continue
+        why="$(printf '%s' "$why" | tr -cd 'A-Za-z0-9 =,._:/()-' | cut -c1-200)"
+        printf 'undo;%s;%s;%s;%s\n' "$at" "$to" "$upto" "$why"
+    done < "$history"
+    return 0
 }
 
 case "${1:-}" in

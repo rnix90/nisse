@@ -88,6 +88,49 @@ pub fn parse_list(output: &str) -> Vec<SnapshotRow> {
     output.lines().filter_map(parse_row).collect()
 }
 
+/// The reason the panel's undo passes; any other is an undo nisse made itself (the watchdog after a failed update).
+pub const PANEL_REASON: &str = "undone from the panel";
+
+/// One undo of the history `nisse-rollback list` prints after the rows (N-311a): `undo;AT;SNAPSHOT;UPTO;REASON`. It undid the
+/// changes whose before snapshot is from `to` to `upto` (the newest snapshot there was) and that were made before `at`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UndoRecord {
+    /// Unix seconds.
+    pub at: i64,
+    pub to: u64,
+    pub upto: u64,
+    pub reason: String,
+}
+
+fn parse_undo(line: &str) -> Option<UndoRecord> {
+    let mut fields = line.trim().strip_prefix("undo;")?.splitn(4, ';');
+    Some(UndoRecord {
+        at: fields.next()?.parse().ok()?,
+        to: fields.next()?.parse().ok()?,
+        upto: fields.next()?.parse().ok()?,
+        reason: plain(fields.next().unwrap_or("").trim(), 200),
+    })
+}
+
+/// The undos in what `nisse-rollback list` printed, oldest first as the history keeps them. A damaged line is skipped.
+pub fn parse_undos(output: &str) -> Vec<UndoRecord> {
+    output.lines().filter_map(parse_undo).collect()
+}
+
+/// Everything `nisse-rollback list` printed: the snapshot rows and the undos.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Listing {
+    pub rows: Vec<SnapshotRow>,
+    pub undos: Vec<UndoRecord>,
+}
+
+pub fn parse_listing(output: &str) -> Listing {
+    Listing {
+        rows: parse_list(output),
+        undos: parse_undos(output),
+    }
+}
+
 /// A change a person can go back to, as the panel reads it (JSON).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct UndoEntry {
@@ -107,6 +150,53 @@ pub struct UndoEntry {
     pub bootable: bool,
     /// Why not.
     pub reason: Option<String>,
+    /// When the first undo that undid this change was made (unix ms), else `None` (N-311a, see `apply_undos`).
+    pub undone_at: Option<i64>,
+}
+
+/// The row of System History for an undo (N-311a), as the panel reads it (JSON).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct UndoRow {
+    /// Always `undo`, which tells it from a change.
+    pub kind: String,
+    /// When the undo was made, unix ms.
+    pub at: i64,
+    /// The snapshot it went back to.
+    pub to: u64,
+    /// How many of the listed changes this undo undid (a change undone twice counts for the first undo).
+    pub count: usize,
+    /// True for an undo nisse made itself (after a failed update), false for one a person made from the panel.
+    pub automatic: bool,
+}
+
+/// Marks every change each undo undid (`undone_at`) and returns one row per undo, newest first. An undo undid the changes whose
+/// before snapshot is from its `to` to its `upto` and that were made before it: the time also keeps out a later change that got a
+/// number again (snapper numbers a new snapshot after the highest one left, so cleaned-up numbers come back).
+pub fn apply_undos(entries: &mut [UndoEntry], undos: &[UndoRecord]) -> Vec<UndoRow> {
+    let mut ordered: Vec<&UndoRecord> = undos.iter().collect();
+    ordered.sort_by_key(|u| u.at);
+    let mut rows: Vec<UndoRow> = ordered
+        .into_iter()
+        .map(|u| {
+            let at = u.at.saturating_mul(1000);
+            let mut count = 0;
+            for e in entries.iter_mut() {
+                if e.undone_at.is_none() && (u.to..=u.upto).contains(&e.id) && e.at <= at {
+                    e.undone_at = Some(at);
+                    count += 1;
+                }
+            }
+            UndoRow {
+                kind: "undo".into(),
+                at,
+                to: u.to,
+                count,
+                automatic: u.reason != PANEL_REASON,
+            }
+        })
+        .collect();
+    rows.sort_by_key(|r| std::cmp::Reverse(r.at));
+    rows
 }
 
 /// The kind and the chat of a snapshot nisse made, from its userdata ("nisse=ai-batch, session=ID"); `None` for any other.
@@ -162,6 +252,7 @@ pub fn build_entries(
                 post,
                 bootable: pre.bootable.is_ok(),
                 reason: pre.bootable.clone().err(),
+                undone_at: None,
             })
         })
         .collect();
@@ -171,8 +262,8 @@ pub fn build_entries(
 
 #[async_trait]
 pub trait UndoTool: Send + Sync {
-    /// The snapshots nisse made.
-    async fn list(&self) -> Result<Vec<SnapshotRow>, String>;
+    /// The snapshots nisse made, and the undos made so far.
+    async fn list(&self) -> Result<Listing, String>;
     /// Puts the system back to `snapshot` and restarts the computer. Returns when the tool has done its part.
     async fn rollback(&self, snapshot: u64, reason: &str) -> Result<(), String>;
 }
@@ -287,14 +378,14 @@ fn failure(stderr: &str, code: i32) -> String {
 
 #[async_trait]
 impl UndoTool for ScriptUndo {
-    async fn list(&self) -> Result<Vec<SnapshotRow>, String> {
+    async fn list(&self) -> Result<Listing, String> {
         let (code, out, err) = self
             .run(&self.list_prefix, &["list".to_string()], self.list_timeout)
             .await?;
         if code != 0 {
             return Err(failure(&err, code));
         }
-        Ok(parse_list(&out))
+        Ok(parse_listing(&out))
     }
 
     async fn rollback(&self, snapshot: u64, reason: &str) -> Result<(), String> {

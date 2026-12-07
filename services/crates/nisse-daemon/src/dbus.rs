@@ -25,7 +25,7 @@ use crate::remote::{RemoteAccess, RemoteOptions};
 use crate::runner::{AgentRunner, ApprovalHook, RunEvent, RunRequest};
 use crate::snapshots::{close_turn, is_read_only_tool, no_snapshot_notice, NoSnapshot, SnapshotTool};
 use crate::state::{Keep, SessionStore};
-use crate::undo::{build_entries, UndoTool};
+use crate::undo::{apply_undos, build_entries, UndoTool};
 use crate::usage::{parse_usage_text, UsageTracker};
 use nisse_proto::{EventKind, Session};
 
@@ -1541,17 +1541,28 @@ impl Daemon {
     /// number `Undo` takes), `kind` (`ai-turn`, `update` or `package`), `at` (unix ms), `session` and `title` of the chat of an AI
     /// turn, `post`, `bootable` and, when not, `reason`. An AI turn still running is not listed. Empty when this daemon was built
     /// without the undo tool (live media and a root that is not btrfs have nothing to list either); a tool that fails is an error
-    /// in words, not an empty list.
+    /// in words, not an empty list. N-311a: a change an undo undid has `undone_at` (unix ms, else null), and each undo is a line of
+    /// its own in its place among them, `UndoRow` JSON: `kind` `undo`, `at`, `to`, `count` (the changes it undid) and `automatic`.
     async fn list_undo(&self) -> zbus::fdo::Result<Vec<String>> {
         let Some(tool) = self.core.undo.clone() else {
             return Ok(Vec::new());
         };
-        let rows = tool.list().await.map_err(zbus::fdo::Error::Failed)?;
+        let listing = tool.list().await.map_err(zbus::fdo::Error::Failed)?;
         let (titles, running) = self.core.undo_context().await;
-        Ok(build_entries(&rows, &titles, &running)
+        let mut entries = build_entries(&listing.rows, &titles, &running);
+        let undos = apply_undos(&mut entries, &listing.undos);
+        let mut lines: Vec<(i64, bool, String)> = entries
             .iter()
-            .filter_map(|e| serde_json::to_string(e).ok())
-            .collect())
+            .filter_map(|e| serde_json::to_string(e).ok().map(|j| (e.at, false, j)))
+            .chain(
+                undos
+                    .iter()
+                    .filter_map(|u| serde_json::to_string(u).ok().map(|j| (u.at, true, j))),
+            )
+            .collect();
+        // newest first (a stable sort, so the changes keep their own order); at the same moment the undo comes first, it came last
+        lines.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)));
+        Ok(lines.into_iter().map(|(_, _, j)| j).collect())
     }
 
     /// Puts the system back to the state BEFORE the change `snapshot` (an `id` of `ListUndo`) and restarts the computer at once.
@@ -1574,13 +1585,19 @@ impl Daemon {
                 "a chat is still working: stop it first, because the restart would cut it off".into(),
             ));
         }
-        let rows = tool.list().await.map_err(zbus::fdo::Error::Failed)?;
-        let entries = build_entries(&rows, &titles, &running);
+        let listing = tool.list().await.map_err(zbus::fdo::Error::Failed)?;
+        let mut entries = build_entries(&listing.rows, &titles, &running);
+        apply_undos(&mut entries, &listing.undos);
         let Some(entry) = entries.iter().find(|e| e.id == snapshot) else {
             return Err(zbus::fdo::Error::Failed(
                 "that is not a change nisse can undo (it may be gone already: look at the list again)".into(),
             ));
         };
+        if entry.undone_at.is_some() {
+            return Err(zbus::fdo::Error::Failed(
+                "that change was undone already: look at the list again".into(),
+            ));
+        }
         if !entry.bootable {
             return Err(zbus::fdo::Error::Failed(format!(
                 "that change cannot be undone any more: {}",

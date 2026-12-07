@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Log in on the serial console of a vmserver.py machine (port $1, default 24680) and define the root helper S in its shell.
-# The harness login is read from out/install/run/harness-login.txt (a throwaway, never committed); the file has a CRLF.
+# The harness login is read from harness-login.txt in NISSE_INSTALL_RUN (default out/install/run; a throwaway, never committed);
+# the file has a CRLF.
 cd "$(dirname "$0")/../.."
 port="${1:-24680}"
 V="python tools/vm/vmserver.py call $port"
-read -r u p < <(tr -d '\r' < out/install/run/harness-login.txt)
+read -r u p < <(tr -d '\r' < "${NISSE_INSTALL_RUN:-out/install/run}/harness-login.txt")
 $V send "\n" >/dev/null
 $V expect "login:" 120 >/dev/null || exit 1
 $V send "$u\n" >/dev/null

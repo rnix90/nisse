@@ -3,7 +3,7 @@
 
 Name:           nisse-update
 Version:        0.1
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        Update the system with a way back: snapshot, update, verify
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -111,6 +111,9 @@ install -d %{buildroot}%{_sharedstatedir}/nisse/update
 %dir %{_sharedstatedir}/nisse/update
 
 %changelog
+* Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-7
+- nisse-rollback keeps a history of its rollbacks (when, to which snapshot, the newest snapshot then, why), carried into the restored root, and list prints it, so System History marks what each undo undid (N-311a)
+
 * Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-6
 - An installed nisse can update: Qt and Plasma are held at the versions it was built with, and what needs the newer ones is skipped instead of stopping the whole upgrade (N-308a)
 

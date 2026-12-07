@@ -394,6 +394,40 @@ out="$(run list extra 2>&1)"; rc=$?
 [ "$rc" = 2 ] && ok "list: takes no arguments" || bad "list with an argument: rc=$rc"
 ! grep -q 'mount\|btrfs' "$work/calls" && ok "list: needs no top-level mount and runs no btrfs command" || bad "list ran btrfs"
 
+# ---- the history of undos (N-311a): System History marks what an undo undid, also after a second undo, but the state record holds
+# only the last rollback. Every rollback adds one line, AT;SNAPSHOT;UPTO;REASON (UPTO is the newest snapshot there was: the changes
+# from SNAPSHOT to UPTO are the ones it undid), to var/lib/nisse/update/rollbacks, carried into the restored root like the record.
+hist() { cat "$top/root/var/lib/nisse/update/rollbacks" 2>/dev/null; }
+fresh
+run run 41 --reason "the network check failed" >/dev/null
+[ "$(hist)" = "1700000000;41;42;the network check failed" ] && ok "history: a rollback writes when, to which snapshot, the newest snapshot there was, and why" || bad "history: '$(hist)'"
+fresh
+mkdir -p "$top/root/.snapshots/57/snapshot"
+printf '1690000000;12;20;undone from the panel\n1695000000;25;30;the update failed its checks\n' > "$top/root/var/lib/nisse/update/rollbacks"
+run run 41 --reason "undone from the panel" >/dev/null
+[ "$(hist | wc -l)" = 3 ] && [ "$(hist | head -1)" = "1690000000;12;20;undone from the panel" ] && ok "history: the running root's earlier lines are carried into the restored root" || bad "history carried: '$(hist)'"
+[ "$(hist | tail -1)" = "1700000000;41;57;undone from the panel" ] && ok "history: UPTO is the newest snapshot of all (57), not the one gone back to" || bad "history: last line '$(hist | tail -1)'"
+fresh
+for i in $(seq 1 25); do echo "16000000$((10 + i));$i;$i;undone from the panel"; done > "$top/root/var/lib/nisse/update/rollbacks"
+run run 41 --reason "undone from the panel" >/dev/null
+[ "$(hist | wc -l)" = 20 ] && [ "$(hist | tail -1 | cut -d';' -f1)" = 1700000000 ] && [ "$(hist | head -1 | cut -d';' -f2)" = 7 ] && ok "history: keeps the last 20 rollbacks, the newest last" || bad "history cap: $(hist | wc -l) lines, first '$(hist | head -1)'"
+fresh
+printf '1690000000;12;20;undone from the panel\n' > "$top/root/var/lib/nisse/update/rollbacks"
+export BTRFS_FAIL=1
+run run 41 >/dev/null
+unset BTRFS_FAIL
+[ "$(hist)" = "1690000000;12;20;undone from the panel" ] && ok "history: a refused rollback adds nothing" || bad "history after a refusal: '$(hist)'"
+
+list_fresh
+printf '1690000000;41;47;undone from the panel\nnot a line\n1695000000;x;47;bad number\n1696000000;46;47;the update failed; its checks \xc3\xa9\n' > "$top/root/var/lib/nisse/update/rollbacks"
+export NISSE_UPDATE_DIR="$top/root/var/lib/nisse/update"
+out="$(run list)"; rc=$?
+unset NISSE_UPDATE_DIR
+[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qx 'undo;1690000000;41;47;undone from the panel' && ok "list: each undo of the history is a line undo;AT;SNAPSHOT;UPTO;REASON" || bad "list: undo lines: $(printf '%s\n' "$out" | grep '^undo')"
+[ "$(printf '%s\n' "$out" | grep -c '^undo;')" = 2 ] && ok "list: a damaged history line is skipped, never fatal" || bad "list: $(printf '%s\n' "$out" | grep -c '^undo;') undo lines"
+printf '%s\n' "$out" | grep '^undo;1696000000;46;47;' | grep -q -P '^[\x20-\x7E]+$' && ok "list: the reason of an undo line is plain ASCII" || bad "list: reason: $(printf '%s\n' "$out" | grep '^undo;1696')"
+[ "$(printf '%s\n' "$out" | grep -c '^[0-9]')" = 6 ] && ok "list: the snapshot rows are as before (the undo lines do not start with a number, so an older daemon skips them)" || bad "list: rows: $out"
+
 # ---- a reason is plain ASCII, one line, and cut
 fresh
 long="$(printf 'x%.0s' $(seq 1 400))"

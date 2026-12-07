@@ -11,7 +11,10 @@ use std::time::Duration;
 use async_trait::async_trait;
 use nisse_daemon::dbus::Daemon;
 use nisse_daemon::runner::{AgentRunner, RunEvent, RunRequest};
-use nisse_daemon::undo::{build_entries, parse_list, RowKind, ScriptUndo, SnapshotRow, UndoTool};
+use nisse_daemon::undo::{
+    apply_undos, build_entries, parse_list, parse_listing, Listing, RowKind, ScriptUndo, SnapshotRow, UndoRecord,
+    UndoTool, PANEL_REASON,
+};
 use tokio::sync::mpsc::Sender;
 use zbus::{Connection, Proxy};
 
@@ -225,7 +228,142 @@ fn the_entry_serialises_with_the_names_the_panel_reads() {
     ];
     let e = &build_entries(&rows, &titles(&[("s-one", Some("A"))]), &HashSet::new())[0];
     let v: serde_json::Value = serde_json::to_value(e).unwrap();
-    for key in ["id", "kind", "at", "session", "title", "post", "bootable", "reason"] {
+    for key in [
+        "id",
+        "kind",
+        "at",
+        "session",
+        "title",
+        "post",
+        "bootable",
+        "reason",
+        "undone_at",
+    ] {
+        assert!(v.get(key).is_some(), "missing {key}: {v}");
+    }
+}
+
+// ---- what has been undone (N-311a): the history of undos `nisse-rollback list` prints after the rows
+
+fn undo(at: i64, to: u64, upto: u64, reason: &str) -> UndoRecord {
+    UndoRecord {
+        at,
+        to,
+        upto,
+        reason: reason.into(),
+    }
+}
+
+fn package(pre: u64, at: i64) -> Vec<SnapshotRow> {
+    vec![
+        row(pre, RowKind::Pre, None, at, "nisse=package-transaction"),
+        row(pre + 1, RowKind::Post, Some(pre), at + 20, "nisse=package-transaction"),
+    ]
+}
+
+#[test]
+fn the_undo_lines_of_the_list_become_undo_records_and_are_not_rows() {
+    let out = "41;pre;;1000;yes;nisse=package-transaction\n\
+               undo;5000;41;46;undone from the panel\n\
+               undo;x;41;46;damaged\n\
+               undo;6000;47;52;the update failed its checks\n";
+    assert_eq!(parse_list(out).len(), 1, "an undo line is never a row");
+    let listing = parse_listing(out);
+    assert_eq!(listing.rows.len(), 1);
+    assert_eq!(
+        listing.undos,
+        vec![
+            undo(5000, 41, 46, "undone from the panel"),
+            undo(6000, 47, 52, "the update failed its checks")
+        ]
+    );
+}
+
+#[test]
+fn an_undo_marks_the_changes_from_its_snapshot_to_the_newest_then_and_counts_them() {
+    let mut rows = package(10, 1000);
+    rows.extend(package(20, 2000));
+    rows.extend(package(30, 3000));
+    let mut entries = build_entries(&rows, &HashMap::new(), &HashSet::new());
+    let made = apply_undos(&mut entries, &[undo(3500, 20, 31, PANEL_REASON)]);
+    let undone: Vec<(u64, Option<i64>)> = entries.iter().map(|e| (e.id, e.undone_at)).collect();
+    assert_eq!(undone, vec![(30, Some(3_500_000)), (20, Some(3_500_000)), (10, None)]);
+    assert_eq!(made.len(), 1);
+    assert_eq!(
+        (made[0].kind.as_str(), made[0].at, made[0].count, made[0].automatic),
+        ("undo", 3_500_000, 2, false)
+    );
+}
+
+#[test]
+fn a_change_made_after_an_undo_is_not_undone_by_it_even_with_a_reused_number() {
+    // snapper numbers the next snapshot after the highest one left, so once the newest snapshots are cleaned up a number can come
+    // back: the time tells them apart
+    let mut rows = package(10, 1000);
+    rows.extend(package(20, 5000));
+    let mut entries = build_entries(&rows, &HashMap::new(), &HashSet::new());
+    let made = apply_undos(&mut entries, &[undo(3000, 10, 25, PANEL_REASON)]);
+    assert_eq!(entries.iter().find(|e| e.id == 20).unwrap().undone_at, None);
+    assert_eq!(entries.iter().find(|e| e.id == 10).unwrap().undone_at, Some(3_000_000));
+    assert_eq!(made[0].count, 1);
+}
+
+#[test]
+fn a_second_undo_marks_its_own_changes_and_a_change_counts_for_the_first_undo_that_undid_it() {
+    let mut rows = package(10, 1000);
+    rows.extend(package(20, 2000));
+    rows.extend(package(30, 4000)); // made after the first undo
+    let mut entries = build_entries(&rows, &HashMap::new(), &HashSet::new());
+    let made = apply_undos(
+        &mut entries,
+        &[undo(3000, 20, 21, PANEL_REASON), undo(5000, 10, 31, PANEL_REASON)],
+    );
+    let at = |id: u64| entries.iter().find(|e| e.id == id).unwrap().undone_at;
+    assert_eq!(
+        (at(20), at(10), at(30)),
+        (Some(3_000_000), Some(5_000_000), Some(5_000_000))
+    );
+    let counts: Vec<(i64, usize)> = made.iter().map(|u| (u.at, u.count)).collect();
+    assert_eq!(
+        counts,
+        vec![(5_000_000, 2), (3_000_000, 1)],
+        "newest first; 20 counts for the first undo only"
+    );
+}
+
+#[test]
+fn an_undo_nisse_made_itself_after_a_failed_update_is_automatic() {
+    let mut entries = build_entries(&package(10, 1000), &HashMap::new(), &HashSet::new());
+    let made = apply_undos(&mut entries, &[undo(2000, 10, 11, "the network check failed")]);
+    assert!(made[0].automatic);
+    assert_eq!(made[0].count, 1);
+}
+
+#[test]
+fn the_real_list_after_two_undos_marks_both_changes_and_lists_both_undos() {
+    // Captured by tests/e2e/test_undo.sh (N-311a) from a real installed disk with the real nisse-rollback: three package changes
+    // (the install of the nisse packages, the probe's install, its upgrade), then the upgrade undone, then the probe's install.
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/real_nisse_rollback_list_after_undos.txt");
+    let listing = parse_listing(&fs::read_to_string(path).unwrap());
+    assert_eq!((listing.rows.len(), listing.undos.len()), (6, 2));
+    let mut entries = build_entries(&listing.rows, &HashMap::new(), &HashSet::new());
+    let undos = apply_undos(&mut entries, &listing.undos);
+    let marks: Vec<(u64, bool)> = entries.iter().map(|e| (e.id, e.undone_at.is_some())).collect();
+    assert_eq!(marks, vec![(5, true), (3, true), (1, false)]);
+    let rows: Vec<(u64, usize, bool)> = undos.iter().map(|u| (u.to, u.count, u.automatic)).collect();
+    assert_eq!(
+        rows,
+        vec![(3, 1, false), (5, 1, false)],
+        "newest first, one change each, both from the panel"
+    );
+}
+
+#[test]
+fn an_undo_row_serialises_with_the_names_the_panel_reads() {
+    let mut entries = build_entries(&package(10, 1000), &HashMap::new(), &HashSet::new());
+    let made = apply_undos(&mut entries, &[undo(2000, 10, 11, PANEL_REASON)]);
+    let v: serde_json::Value = serde_json::to_value(&made[0]).unwrap();
+    for key in ["kind", "at", "to", "count", "automatic"] {
         assert!(v.get(key).is_some(), "missing {key}: {v}");
     }
 }
@@ -264,10 +402,15 @@ fn listing_asks_with_sudo_n_and_the_rollback_with_sudo_a_by_default() {
 async fn list_runs_the_helpers_list_and_parses_its_rows() {
     let (path, args) = fake_script(
         "list",
-        "echo '41;pre;;1795262400;yes;nisse=ai-batch, session=s-one'; echo '42;post;41;1795262490;yes;nisse=ai-batch, session=s-one'",
+        "echo '41;pre;;1795262400;yes;nisse=ai-batch, session=s-one'; echo '42;post;41;1795262490;yes;nisse=ai-batch, session=s-one'; \
+         echo 'undo;1795263000;41;42;undone from the panel'",
     );
-    let rows = tool(&path).list().await.unwrap();
-    assert_eq!(rows.len(), 2);
+    let listing = tool(&path).list().await.unwrap();
+    assert_eq!(listing.rows.len(), 2);
+    assert_eq!(
+        listing.undos,
+        vec![undo(1_795_263_000, 41, 42, "undone from the panel")]
+    );
     assert_eq!(fs::read_to_string(args).unwrap().trim(), "list");
 }
 
@@ -353,14 +496,16 @@ type Log = Arc<Mutex<Vec<String>>>;
 struct FakeUndo {
     log: Log,
     rows: Mutex<Result<Vec<SnapshotRow>, String>>,
+    undos: Mutex<Vec<UndoRecord>>,
     rollback_result: Mutex<Result<(), String>>,
     audit: PathBuf,
 }
 
 #[async_trait]
 impl UndoTool for FakeUndo {
-    async fn list(&self) -> Result<Vec<SnapshotRow>, String> {
-        self.rows.lock().unwrap().clone()
+    async fn list(&self) -> Result<Listing, String> {
+        let undos = self.undos.lock().unwrap().clone();
+        self.rows.lock().unwrap().clone().map(|rows| Listing { rows, undos })
     }
     async fn rollback(&self, snapshot: u64, reason: &str) -> Result<(), String> {
         // the audit record must already be on disk: the machine restarts as the call ends
@@ -409,6 +554,7 @@ async fn start(name: &str, with_tool: bool) -> Setup {
     let fake = Arc::new(FakeUndo {
         log: Arc::clone(&log),
         rows: Mutex::new(Ok(vec![])),
+        undos: Mutex::new(vec![]),
         rollback_result: Mutex::new(Ok(())),
         audit: dir.join("audit.jsonl"),
     });
@@ -440,6 +586,9 @@ async fn start(name: &str, with_tool: bool) -> Setup {
 impl Setup {
     fn set_rows(&self, rows: Vec<SnapshotRow>) {
         *self.fake.as_ref().unwrap().rows.lock().unwrap() = Ok(rows);
+    }
+    fn set_undos(&self, undos: Vec<UndoRecord>) {
+        *self.fake.as_ref().unwrap().undos.lock().unwrap() = undos;
     }
     async fn entries(&self) -> Vec<serde_json::Value> {
         let lines: Vec<String> = self.proxy.call("ListUndo", &()).await.unwrap();
@@ -485,6 +634,51 @@ async fn list_undo_returns_the_entries_with_the_title_of_the_chat() {
     assert_eq!(entries[1]["id"], 41);
     assert_eq!(entries[1]["title"], "Downloads cleanup");
     assert_eq!(entries[1]["session"], id.as_str());
+}
+
+#[tokio::test]
+async fn list_undo_marks_what_was_undone_and_lists_each_undo_in_its_place() {
+    let s = start("list-undone", true).await;
+    let mut rows = package(10, 1000);
+    rows.extend(package(20, 2000));
+    s.set_rows(rows);
+    s.set_undos(vec![undo(3000, 20, 21, PANEL_REASON)]);
+    let lines = s.entries().await;
+    assert_eq!(lines.len(), 3, "{lines:?}");
+    assert_eq!(lines[0]["kind"], "undo", "the undo is the newest");
+    assert_eq!(
+        (lines[0]["at"].as_i64(), lines[0]["count"].as_u64()),
+        (Some(3_000_000), Some(1))
+    );
+    assert_eq!(lines[0]["automatic"], false);
+    assert_eq!(
+        (lines[1]["id"].as_u64(), lines[1]["undone_at"].as_i64()),
+        (Some(20), Some(3_000_000))
+    );
+    assert_eq!(lines[2]["id"], 10);
+    assert!(lines[2]["undone_at"].is_null(), "the older change was not undone");
+}
+
+#[tokio::test]
+async fn undo_refuses_a_change_that_was_undone_already() {
+    let s = start("undo-undone", true).await;
+    let mut rows = package(10, 1000);
+    rows.extend(package(20, 2000));
+    s.set_rows(rows);
+    s.set_undos(vec![undo(3000, 20, 21, PANEL_REASON)]);
+    let err = s
+        .proxy
+        .call::<_, _, String>("Undo", &(20u64, "desktop"))
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("undone already"), "{err}");
+    assert!(s.log.lock().unwrap().is_empty(), "nothing was rolled back");
+    let _: String = s.proxy.call("Undo", &(10u64, "desktop")).await.unwrap();
+    assert_eq!(
+        s.log.lock().unwrap().len(),
+        1,
+        "an older change that was not undone still can be"
+    );
 }
 
 #[tokio::test]

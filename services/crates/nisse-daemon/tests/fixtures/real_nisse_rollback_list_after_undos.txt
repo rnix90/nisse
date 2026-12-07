@@ -1,0 +1,8 @@
+1;pre;;1796604307;yes;nisse=package-transaction
+2;post;1;1796604314;yes;nisse=package-transaction
+3;pre;;1796604319;yes;nisse=package-transaction
+4;post;3;1796604320;yes;nisse=package-transaction
+5;pre;;1796604325;yes;nisse=package-transaction
+6;post;5;1796604326;yes;nisse=package-transaction
+undo;1796604337;5;6;undone from the panel
+undo;1796604389;3;6;undone from the panel

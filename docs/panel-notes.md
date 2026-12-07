@@ -240,3 +240,14 @@ Decision (Bert): three levels with a click-cycle toggle, default "keep in librar
   The AI cannot run `nisse-rollback` itself: the guardrail holds it for approval, and a paired phone cannot call either method.
 - Tests: `panel/tests/tst_undo.qml` (the view against a stand-in daemon, mutation-checked), `services/crates/nisse-daemon/tests/undo.rs`,
   `tests/e2e/test_undo.sh` (a real package install undone on a real installed disk). The look in the real sidebar is a GATE 3 hand check.
+- **What has been undone (N-311a).** Found in the hand test of 2026-12-04: after an undo the list looked exactly as before, because
+  the snapshots stay. Decided with Bert: an undone change stays in the list, dimmed, marked "Undone" where its Undo button was, and
+  every undo has a row of its own at the time it was made: "Undo" (or "Automatic Undo" when nisse undid a failed update itself) and
+  how many changes it undid ("2 Changes Undone", "1 Change Undone"). How it is known: `nisse-rollback run` keeps a history of its
+  rollbacks (`/var/lib/nisse/update/rollbacks`, one line each: when, the snapshot it went back to, the newest snapshot there was, and
+  why; the last 20), carried into the restored system like the state record, because the state record holds only the last rollback;
+  `nisse-rollback list` prints it after the rows (`undo;AT;SNAPSHOT;UPTO;REASON`). The daemon marks a change undone when its before
+  snapshot is from SNAPSHOT to UPTO and it was made before the undo (the time guards against a number snapper gives out again after a
+  cleanup); a change two undos covered counts for the first. `ListUndo` gives the change `undone_at` and lists each undo as a line of
+  its own (`kind` `undo`, `at`, `to`, `count`, `automatic`); `Undo` refuses a change that was undone already, and the confirmation's
+  "This also undoes N later changes" counts only the ones not undone yet.

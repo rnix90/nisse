@@ -3,8 +3,9 @@
 # N-311: undo from the panel's side, on an installed nisse disk with the REAL btrfs, snapper, dnf, sudo, systemd and GRUB and the
 # REAL nisse daemon on the session bus: a package install (a real dnf transaction, which the dnf hook wraps in a snapshot pair) is
 # listed by ListUndo, undone by Undo (nisse-rollback through sudo -A, then the machine restarts), and the packages are back as they
-# were; then an older change, the FIRST install of the probe package, is undone too, and the package is gone. The panel's own look
-# is the ctest of panel/tests/tst_undo.qml; this is everything under it.
+# were; then an older change, the FIRST install of the probe package, is undone too, and the package is gone. N-311a: after each
+# undo, ListUndo marks the changes it undid and lists the undo itself, also after the second; undoing an undone change is refused.
+# The panel's own look is the ctest of panel/tests/tst_undo.qml; this is everything under it.
 # About 35 minutes (two real restarts). Runs on the Windows host (QEMU with WHPX), from Git Bash. Needs the installed disk of the
 # N-303 harness and the RPMs built in the build VM (nisse-update 0.1-4, nisse-boot, nisse-snapshots, nisse-sudo 0.1-3, nisse-daemon
 # 0.1-23):
@@ -23,8 +24,10 @@ bad() { echo "FAIL $*"; failures=$((failures + 1)); }
 
 port=24698
 httpport=24699
-disk=out/install/run/target.qcow2
-vars=out/install/run/install/OVMF_VARS.fd
+# NISSE_INSTALL_RUN: the folder of an installed disk (target.qcow2, install/OVMF_VARS.fd, harness-login.txt), default the harness's own
+export NISSE_INSTALL_RUN="${NISSE_INSTALL_RUN:-out/install/run}"
+disk="$NISSE_INSTALL_RUN/target.qcow2"
+vars="$NISSE_INSTALL_RUN/install/OVMF_VARS.fd"
 [ -f "$disk" ] && [ -f "$vars" ] || { echo "FAIL: no installed disk (run tests/e2e/test_install_to_disk.sh first)"; exit 2; }
 work="$(cygpath -m "$(mktemp -d)")"
 case "$work" in //* | [T-Zt-z]:*) echo "FAIL: the work folder $work looks like a network drive: the machine would crawl"; exit 2 ;; esac
@@ -45,9 +48,13 @@ state_of() { g "echo \"RES: \$(sed -n 's/^$1=//p' /var/lib/nisse/update/state 2>
 which_root() { g 'echo "RES: $(findmnt -no OPTIONS / | grep -o "subvol=[^,]*")"' 30; }
 # the daemon's answers, as JSON on one line (busctl prints {"type":"as","data":[[...]]} / {"type":"s","data":["..."]})
 dbus() { g "echo \"RES: \$(busctl --user --json=short call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1 $1 2>&1 | tr -d '\\n')\"" "${2:-90}"; }
-# the entries of ListUndo, one 'id kind bootable' per line, newest first
+# the entries of ListUndo, one 'id kind bootable' per line, newest first (the undo rows of N-311a left out)
 entries() {
-    V run 'busctl --user --json=short call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1 ListUndo > /tmp/undo.json 2>&1; python3 -c "import json;d=json.load(open(\"/tmp/undo.json\"));print(\"RES: \"+\"|\".join(\"%d %s %s\"%(e[\"id\"],e[\"kind\"],e[\"bootable\"]) for e in map(json.loads,d[\"data\"][0])))"' 90 | tr -d '\r' | sed -n 's/^RES: //p' | tail -1
+    V run 'busctl --user --json=short call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1 ListUndo > /tmp/undo.json 2>&1; python3 -c "import json;d=json.load(open(\"/tmp/undo.json\"));print(\"RES: \"+\"|\".join(\"%d %s %s\"%(e[\"id\"],e[\"kind\"],e[\"bootable\"]) for e in map(json.loads,d[\"data\"][0]) if e.get(\"kind\")!=\"undo\"))"' 90 | tr -d '\r' | sed -n 's/^RES: //p' | tail -1
+}
+# N-311a: ListUndo as System History shows it, newest first: 'undo COUNT panel|auto' for an undo, 'ID undone|open' for a change
+history() {
+    V run 'busctl --user --json=short call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1 ListUndo > /tmp/undo.json 2>&1; python3 -c "import json;d=json.load(open(\"/tmp/undo.json\"));print(\"RES: \"+\"|\".join((\"undo %d %s\"%(e[\"count\"],\"auto\" if e[\"automatic\"] else \"panel\")) if e.get(\"kind\")==\"undo\" else (\"%d %s\"%(e[\"id\"],\"undone\" if e.get(\"undone_at\") else \"open\")) for e in map(json.loads,d[\"data\"][0])))"' 90 | tr -d '\r' | sed -n 's/^RES: //p' | tail -1
 }
 # Starts Undo in the guest and does NOT wait for the reply: when it works the machine restarts within a second and takes the console
 # (and the reply) with it. What it said is left in /tmp/undo.out for the failure message.
@@ -111,7 +118,9 @@ ent="$(entries)"
 echo "     (ListUndo: $ent)"
 case "$ent" in *" package True"*"|"*" package True"*) ok "ListUndo through the real daemon: the package changes, newest first, bootable ($ent)" ;; *) bad "ListUndo: '$ent'" ;; esac
 newest="${ent%% *}"
-older="$(printf '%s' "$ent" | tr '|' '\n' | grep ' package ' | tail -1 | cut -d' ' -f1)"
+# the second newest: the first install of the probe (on a disk that already has nisse-snapshots, the install of the nisse packages
+# above is a change of its own, older still; undoing that would put the older nisse packages back)
+older="$(printf '%s' "$ent" | tr '|' '\n' | grep ' package ' | sed -n 2p | cut -d' ' -f1)"
 [ -n "$newest" ] && [ -n "$older" ] && [ "$newest" != "$older" ] && ok "two different changes: the upgrade to 2.0 ($newest) and an older one ($older)" || bad "could not tell two changes apart: newest=$newest older=$older"
 
 # ---- Undo refuses what it should, in words
@@ -131,6 +140,15 @@ guest_reboots 300 && ok "Undo $newest: the daemon ran the rollback through sudo 
 r="$(dbus 'AuditTail u 50' 90)"
 case "$r" in *'\"kind\":\"rollback\"'*"$newest"*) ok "the audit log has the rollback record (written before the restart, in home, so it survived)" ;; *) bad "no rollback audit record: $(echo "$r" | cut -c1-300)" ;; esac
 
+# ---- N-311a: System History marks what the undo undid, and lists the undo itself
+h1="$(history)"
+echo "     (System History after the first undo: $h1)"
+case "$h1" in "undo 1 panel|$newest undone|"*) ok "the undo is the newest row (1 change undone, from the panel), and the upgrade is marked undone" ;; *) bad "history after the first undo: '$h1'" ;; esac
+case "|$h1|" in *"|$older open|"*) ok "the older change ($older) is not marked: it was not undone" ;; *) bad "the older change: '$h1'" ;; esac
+r="$(dbus 'Undo ts '"$newest"' desktop')"
+case "$r" in *"undone already"*) ok "Undo of the change that was undone already is refused in words (no restart)" ;; *) bad "Undo $newest again: $r" ;; esac
+[ "$(probe)" = 1.0 ] && ok "and nothing changed" || bad "the refused undo changed the system: probe is $(probe)"
+
 # ---- now the older change: undo the FIRST install, and the package is gone altogether
 ent2="$(entries)"
 echo "     (ListUndo after the restart: $ent2)"
@@ -141,6 +159,19 @@ guest_reboots 300 && ok "Undo $older (the first install): the guest restarted by
 [ "$(g 'echo "RES: $(rpm -q nisse-e2e-probe 2>&1 | head -1)"' 30)" = "package nisse-e2e-probe is not installed" ] && ok "rpm agrees" || bad "rpm -q: $(g 'echo "RES: $(rpm -q nisse-e2e-probe 2>&1 | head -1)"' 30)"
 [ "$(g 'echo "RES: $(rpm -q nisse-daemon nisse-update >/dev/null 2>&1 && echo installed)"' 30)" = installed ] && ok "the nisse packages, installed before those snapshots, are still there" || bad "the nisse packages are gone"
 [ "$(which_root)" = "subvol=/root" ] && [ "$(g 'echo "RES: $(S touch /e2e-write-test 2>&1 && echo writable || echo read-only)"; S rm -f /e2e-write-test' 30)" = writable ] && ok "the restored root is writable" || bad "root after the second undo: $(which_root)"
+
+# ---- N-311a after the SECOND undo: both undos are rows, and every change either undid is marked
+h2="$(history)"
+echo "     (System History after the second undo: $h2)"
+case "$h2" in "undo "[1-9]*" panel|"*) ok "the second undo is the newest row" ;; *) bad "history after the second undo: '$h2'" ;; esac
+[ "$(printf '%s' "$h2" | tr '|' '\n' | grep -c '^undo ')" = 2 ] && ok "both undos are listed (the history was carried into the restored system twice)" || bad "undo rows: '$h2'"
+case "|$h2|" in *"|$older undone|"*) ok "the first install ($older) is marked undone now" ;; *) bad "the older change after the second undo: '$h2'" ;; esac
+case "|$h2|" in *"|$newest undone|"*) ok "the upgrade ($newest) is still marked undone" ;; *) bad "the upgrade after the second undo: '$h2'" ;; esac
+printf '%s' "$h2" | tr '|' '\n' | grep -v '^undo ' | awk -v o="$older" '$1 >= o && $2 == "open" { b = 1 } END { exit !b }' \
+    && bad "a change the undos covered is not marked: '$h2'" || ok "no change the undos covered is left unmarked"
+# the real list with its undo lines, for the parser's fixture (services/crates/nisse-daemon/tests/fixtures)
+V run 'S nisse-rollback list' 120 | tr -d '\r' | grep -E '^([0-9]+|undo);' > "$pulled/real_list_after_undos.txt"
+[ "$(grep -c '^undo;' "$pulled/real_list_after_undos.txt")" = 2 ] && ok "nisse-rollback list prints the two undos (kept in $pulled/real_list_after_undos.txt)" || bad "undo lines: $(grep '^undo' "$pulled/real_list_after_undos.txt")"
 
 echo
 [ "$failures" = 0 ] && echo "PASS: undo from the daemon on the real machine" || { echo "$failures failed"; exit 1; }
