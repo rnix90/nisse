@@ -1,6 +1,6 @@
 # Brand art review page
 
-A local page that shows every graphic nisse inherits from Fedora and KDE (505 items in 12 groups), with a verdict,
+A local page that shows every graphic nisse inherits from Fedora and KDE (512 items in 12 groups in the 2026-12-06 image), with a verdict,
 priority and comment per item, and exports one brief of what to draw.
 
 ## Run it
@@ -34,3 +34,31 @@ of the originals marked redraw or new variant. The first submission is `docs/bra
 The 0.2 image replaced the Fedora hot dog sources, so a few ids changed. Comments on these ids no longer match an item:
 `installer/anaconda-apps` and `-2` (now nisse-branding art), `logos/distributor-logo-nisse-apps*` (renamed), `boot/charge`.
 They are listed under "Comments on items no longer in this image" in the next export.
+
+## Re-extraction from the 2026-12-06 image (N-416)
+
+512 items in 12 groups. Every graphic nisse inherits is now either replaced (a nisse package owns it) or accepted in
+`tools/brandart/accepted.toml`. `tools/brandart/accepted.py` checks that; `extract_in_vm.sh` runs it after each
+re-extraction and fails with a list if anything is left. Bert decided on 2026-12-07:
+
+- KDE's Breeze icons, Plasma theme, Breeze cursors and Ocean sounds are accepted as whole sets.
+- KDE's own wallpaper collection (`plasma-workspace-wallpapers`, 36 wallpapers) is left out of the image instead. Until
+  the next build, the check lists those 36; nothing else is left.
+- Fedora's three global themes (`plasma-lookandfeel-fedora`) stay and are accepted: `plasma-workspace` requires them.
+
+Read from those answers (rulings, marked in `accepted.toml`): Breeze color schemes, Breeze's global themes and Breeze's
+own wallpaper Next count as part of the Plasma theme; Dolphin's and LibreOffice's icons count as part of the icons.
+The keyboard layout picture of Plymouth's spinner theme is accepted by name: Bert marked it keep.
+
+Two avatar-group files, `mascot_konqi_3rdparty.svg` and `fedora-loves-kde.svg`, left the image with the Welcome Center
+packages (N-508); they are out of `surfaces.toml`.
+
+Nine comments no longer match an item. Where their subjects went:
+
+| Comment id | Where it went |
+|---|---|
+| `logos/distributor-logo-nisse-apps`, `-2`, `-3`, `-4` | The same four files, now ids by size (`logos/distributor-logo-nisse-512x512`, `-256x256`, `-48x48`, `-16x16`), all owned by nisse-branding. |
+| `installer/anaconda-apps`, `-2` | `installer/anaconda-49x49` and `installer/anaconda-96x96`, owned by nisse-branding. |
+| `boot/charge` | Plymouth's charge theme is not in the image; nisse's own Plymouth theme replaced it. |
+| `installer/gnome-splash` | `/usr/share/pixmaps/splash/gnome-splash.png` is not in the image. |
+| `avatars/fedora-loves-kde` | Left with plasma-welcome-fedora (N-508); nisse's sticker is in the nisse-avatars package. |

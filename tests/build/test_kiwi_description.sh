@@ -155,6 +155,9 @@ if command -v kiwi-ng >/dev/null 2>&1; then
     for p in fedora-release-kde fedora-release generic-logos fedora-logos plasma-setup kde-settings-plasmalogin; do
         if grep -q "<package name=\"$p\"/>" "$live"; then bad "Nisse-Live installs $p"; else ok "Nisse-Live does not install $p"; fi
     done
+    # N-416 (Bert, 2026-12-07): KDE's own wallpaper collection is dropped, so only nisse's wallpapers ship (nothing requires it)
+    grep -q '<ignore name="plasma-workspace-wallpapers"/>' "$live" && ok "KDE's wallpaper collection is left out" \
+        || bad "plasma-workspace-wallpapers is not ignored in nisse-live.xml: KDE's 36 wallpapers would ship"
 
     # N-508: dnf5 refuses to install a package it is told to exclude, so no dropped app may also be listed by name (Fedora's own lists
     # name mediawriter): render-kiwi.sh takes those lines out of the rendered copy, and each drop is ignored.

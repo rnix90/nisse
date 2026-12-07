@@ -41,11 +41,10 @@ requests = [
 [[group]]
 id = "avatars"
 title = "Avatars and mascots"
-seen = "User picture at login and in the user settings; the Konqi mascot art KDE ships"
+seen = "User picture at login and in the user settings"
+# mascot_konqi_3rdparty.svg and fedora-loves-kde.svg left the image with the Welcome Center packages (N-508).
 patterns = [
   "usr/share/plasma/avatars/*.png",
-  "usr/share/icons/hicolor/scalable/apps/mascot_konqi_3rdparty.svg",
-  "usr/share/icons/hicolor/scalable/apps/fedora-loves-kde.svg",
 ]
 requests = [
   { title = "A nisse default user avatar set", seen = "Login screen and first-run user setup", shipped = "/usr/share/plasma/avatars/" },

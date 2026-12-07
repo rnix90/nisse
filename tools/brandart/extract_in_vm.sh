@@ -34,3 +34,5 @@ mkdir -p out/brandart-stage
 $vm pull out/brandart-stage.tgz out/brandart-stage.tgz </dev/null
 tar -C out/brandart-stage -xzf out/brandart-stage.tgz
 "$py" tools/brandart/inventory.py build out/brandart-stage --out out/brandart --iso "$iso_name" --built "$built" --sha256 "$sha"
+# N-416: every inherited graphic is replaced by a nisse package or accepted in tools/brandart/accepted.toml (exit 1 and a list if not)
+"$py" tools/brandart/accepted.py out/brandart/inventory.json

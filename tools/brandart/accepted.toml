@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-416: the inherited graphics nisse ships on purpose, by inventory group and owning package. Everything else nisse inherits must
+# be replaced by a nisse package (tools/brandart/accepted.py checks each re-extraction). Decided by Bert, 2026-12-07: KDE's icon,
+# Plasma theme, cursor and sound sets are accepted whole; KDE's wallpaper collection is left out of the image instead; Fedora's
+# three global themes are kept and accepted. Entries marked "ruling" are read from those answers and can be revisited.
+
+[[set]]
+group = "icons"
+package = "breeze-icon-theme"
+why = "KDE's Breeze icons, accepted as a set"
+
+[[set]]
+group = "appicons"
+package = "breeze-icon-theme"
+why = "KDE's Breeze icons, accepted as a set"
+
+[[set]]
+group = "appicons"
+package = "dolphin"
+why = "an app's own icon (ruling: part of the accepted icons)"
+
+[[set]]
+group = "appicons"
+package = "libreoffice-data"
+why = "an app's own icon (ruling: part of the accepted icons)"
+
+[[set]]
+group = "plasmatheme"
+package = "libplasma"
+why = "KDE's Plasma theme, accepted as a set"
+
+[[set]]
+group = "plasmatheme"
+package = "kdeplasma-addons"
+why = "KDE's Plasma theme, accepted as a set"
+
+[[set]]
+group = "colors"
+package = "plasma-breeze-common"
+why = "Breeze color schemes (ruling: part of the accepted Plasma theme)"
+
+[[set]]
+group = "cursors"
+package = "breeze-cursor-theme"
+why = "KDE's Breeze cursors, accepted as a set"
+
+[[set]]
+group = "sounds"
+package = "ocean-sound-theme"
+why = "KDE's Ocean sounds, accepted as a set"
+
+[[set]]
+group = "wallpapers"
+package = "plasma-breeze-common"
+why = "Next, Breeze's own wallpaper (ruling: part of the accepted Plasma theme, not of the dropped wallpaper collection)"
+
+[[set]]
+group = "boot"
+package = "plasma-lookandfeel-fedora"
+why = "Fedora's three global themes, kept and accepted (plasma-workspace requires the package)"
+
+[[set]]
+group = "lookandfeel"
+package = "plasma-lookandfeel-fedora"
+why = "Fedora's three global themes, kept and accepted (plasma-workspace requires the package)"
+
+[[set]]
+group = "boot"
+package = "plasma-workspace"
+why = "KDE's Breeze global themes (ruling: part of the accepted Plasma theme)"
+
+[[set]]
+group = "lookandfeel"
+package = "plasma-workspace"
+why = "KDE's Breeze global themes (ruling: part of the accepted Plasma theme)"
+
+# Single graphics Bert kept on the brand art page (verdict "keep") that no nisse package owns.
+[[keep]]
+id = "boot/spinner"
+why = "the keyboard layout picture of Plymouth's spinner theme, kept by Bert on the brand art page"

@@ -92,6 +92,8 @@
     <ignore name="khelpcenter"/>
     <ignore name="plasma-welcome"/>
     <ignore name="plasma-welcome-fedora"/>
+    <!-- N-416 (Bert, 2026-12-07): only nisse's wallpapers ship; KDE's own collection is left out (nothing requires it) -->
+    <ignore name="plasma-workspace-wallpapers"/>
     <package name="vlc"/>
     <package name="xournalpp"/>
     <package name="gparted"/>
