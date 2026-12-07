@@ -29,6 +29,9 @@ PY
 [ "$n" -ge 15 ] || fail "expected at least 15 sizes, found $n"
 printf '%s\n' "$files" | grep -qx '/usr/share/wallpapers' && fail "must not own /usr/share/wallpapers"
 [ "$(rpm -qp --qf '%{LICENSE}' "$rpmf")" = "GPL-2.0-or-later" ] || fail "License must be GPL-2.0-or-later"
+# N-416: Fedora's wallpaper packages are left out of the image; kde-settings-plasma requires system-backgrounds-kde, so nisse's
+# wallpaper provides it in their place
+rpm -qp --provides "$rpmf" | grep -q '^system-backgrounds-kde' || fail "nisse-wallpaper does not provide system-backgrounds-kde (kde-settings-plasma needs it once Fedora's backgrounds are gone)"
 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 rpm2cpio "$rpmf" | (cd "$tmp" && cpio -idm --quiet)

@@ -55,6 +55,11 @@ Breeze global themes (`boot/usr-share-plasma-look-and-feel-org-kde-breeze-deskto
 three themes. Fedora's were then kept and accepted by Bert outright; the Breeze ones are accepted by the ruling above, so they
 stay as KDE ships them. nisse's own splash (N-505) is what nisse shows; these are only the other themes offered in Settings.
 
+Fedora's own wallpaper (F44, with the links Default and Fedora) was in the image too and the inventory did not list it: its
+pictures are `.jxl` files, which the wallpaper patterns do not match. The image test (`tests/iso/test_iso_contents.sh`) found it
+by allowing no wallpaper folder but nisse's and Next. Its packages are left out like KDE's collection (desktop-backgrounds-kde,
+f44-backgrounds-kde, f44-backgrounds-base); nisse-wallpaper provides `system-backgrounds-kde`, which kde-settings-plasma requires.
+
 Two avatar-group files, `mascot_konqi_3rdparty.svg` and `fedora-loves-kde.svg`, left the image with the Welcome Center
 packages (N-508); they are out of `surfaces.toml`.
 
