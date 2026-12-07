@@ -89,6 +89,13 @@ def css(pal):
     --pf-t--global--text--color--regular: {l("text")};
     --pf-t--global--text--color--subtle: {l("text-muted")};
     --pf-t--global--border--color--default: {l("outline")};
+    /* a switched-off field, like the page's panels and dimmed (N-516a) */
+    --pf-t--global--background--color--disabled--default: {l("paper")};
+    --pf-t--global--text--color--disabled: {l("text-muted")};
+    --pf-t--global--text--color--on-disabled: {l("text-muted")};
+    --pf-t--global--icon--color--disabled: {l("text-muted")};
+    --pf-t--global--icon--color--on-disabled: {l("text-muted")};
+    --pf-t--global--border--color--disabled: {l("outline")};
 }}
 
 /* dark look: the desktop's colors; an Ember fill carries Ink text */
@@ -113,6 +120,13 @@ def css(pal):
     --pf-t--global--text--color--regular: {d("text")};
     --pf-t--global--text--color--subtle: {d("text-muted")};
     --pf-t--global--border--color--default: {d("outline")};
+    /* a switched-off field (Date and Time with Automatically ticked): dark like the page's panels and dimmed, not mid-grey (N-516a) */
+    --pf-t--global--background--color--disabled--default: {d("surface")};
+    --pf-t--global--text--color--disabled: {d("text-muted")};
+    --pf-t--global--text--color--on-disabled: {d("text-muted")};
+    --pf-t--global--icon--color--disabled: {d("text-muted")};
+    --pf-t--global--icon--color--on-disabled: {d("text-muted")};
+    --pf-t--global--border--color--disabled: {d("outline")};
 }}
 
 /* the header band: the installer paints it from --brand-default-light to --brand-default with white text; this out-ranks

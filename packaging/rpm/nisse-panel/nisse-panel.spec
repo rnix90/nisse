@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        32%{?dist}
+Release:        33%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -74,6 +74,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-33
+- The "nisse needs you" notice closes once every approval it announced was answered or expired (N-205a)
+
 * Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-32
 - System History keeps an undone change, dimmed and marked Undone with no Undo button, and shows a row for each undo (N-311a)
 

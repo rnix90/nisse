@@ -88,6 +88,22 @@ def test_light_look_uses_the_light_palette_tokens():
     assert LIGHT["--pf-t--global--border--color--default"].lower() == pal("light.outline").lower()
 
 
+def test_switched_off_fields_are_dark_and_dimmed_like_the_panels():
+    """N-516a (Bert's hand test, 2026-12-04): a switched-off field (Date and Time with both Automatically boxes ticked) was mid-grey
+    with faint text. Decided with Bert: dark and dimmed like the page's panels, not white. PatternFly draws a disabled field from
+    these tokens: in the installer's own CSS (anaconda-webui 68) a switched-off text field reads its background from
+    background--color--disabled--default and its text from text--color--on-disabled (checked 2026-12-06)."""
+    assert DARK["--pf-t--global--background--color--disabled--default"].lower() == pal("dark.surface").lower()
+    for token in ("text--color--disabled", "text--color--on-disabled", "icon--color--disabled", "icon--color--on-disabled"):
+        assert DARK[f"--pf-t--global--{token}"].lower() == pal("dark.text-muted").lower(), token
+        assert LIGHT[f"--pf-t--global--{token}"].lower() == pal("light.text-muted").lower(), token
+    assert DARK["--pf-t--global--text--color--disabled"].lower() == pal("dark.text-muted").lower()
+    assert DARK["--pf-t--global--border--color--disabled"].lower() == pal("dark.outline").lower()
+    assert LIGHT["--pf-t--global--background--color--disabled--default"].lower() == pal("light.paper").lower()
+    assert LIGHT["--pf-t--global--text--color--disabled"].lower() == pal("light.text-muted").lower()
+    assert LIGHT["--pf-t--global--border--color--disabled"].lower() == pal("light.outline").lower()
+
+
 def test_a_fill_carries_the_text_the_palette_says():
     """Paper on Ember is only 3.1:1, so an Ember fill carries Ink (dark look); the light look's darker accent carries Paper."""
     for tok in ("default", "hover", "clicked"):
@@ -101,7 +117,7 @@ def test_a_fill_carries_the_text_the_palette_says():
     ("dark.on-accent", "dark.accent", 4.5), ("dark.on-accent", "dark.accent-hover", 4.5),
     ("dark.text", "dark.base", 4.5), ("dark.text", "dark.surface", 4.5), ("dark.text", "dark.surface-2", 4.5),
     ("dark.text-muted", "dark.base", 4.5), ("dark.accent-text", "dark.base", 4.5), ("dark.accent-text", "dark.surface-2", 4.5),
-    ("dark.outline", "dark.base", 3.0),
+    ("dark.outline", "dark.base", 3.0), ("dark.text-muted", "dark.surface", 4.5), ("light.text-muted", "light.paper", 4.5),
     ("light.on-accent", "light.accent", 4.5), ("light.text", "light.page", 4.5), ("light.text", "light.paper", 4.5),
     ("light.text-muted", "light.page", 4.5), ("light.accent", "light.page", 4.5), ("light.outline", "light.page", 3.0),
 ])

@@ -19,11 +19,16 @@ struct Fakes {
     bool windowActive = false;
     bool micInUse = false;
     QList<QPair<QString, QString>> shown;
+    QList<int> closed; // the keys of the notices that were closed (a notice's key is its place in `shown`)
     ApprovalNotifier notifier;
 
     Fakes()
         : notifier(ApprovalNotifier::Hooks{[this] { return windowActive; }, [this] { return micInUse; },
-                                           [this](const QString &t, const QString &b) { shown.append({t, b}); }})
+                                           [this](const QString &t, const QString &b) {
+                                               shown.append({t, b});
+                                               return int(shown.size() - 1);
+                                           },
+                                           [this](int key) { closed.append(key); }})
     {
     }
 };
@@ -42,6 +47,48 @@ private slots:
         QVERIFY(f.shown[0].second.contains(QStringLiteral("git push origin main")));
         f.notifier.pending(QStringLiteral("a1"), QStringLiteral("Bash: git push origin main"));
         QCOMPARE(f.shown.size(), 1); // the same approval is never announced twice
+    }
+
+    // N-205a: a notice was sent as urgent and never closed, so it stayed up after the approval was answered
+    void aNoticeClosesWhenItsApprovalIsAnswered()
+    {
+        Fakes f;
+        f.notifier.pending(QStringLiteral("a1"), QStringLiteral("Bash: git push"));
+        f.notifier.pending(QStringLiteral("a2"), QStringLiteral("Bash: rm -rf build"));
+        QCOMPARE(f.shown.size(), 2);
+        QVERIFY(f.closed.isEmpty());
+        f.notifier.resolved(QStringLiteral("a2"));
+        QCOMPARE(f.closed, QList<int>{1}); // only the notice that announced a2
+        f.notifier.resolved(QStringLiteral("a1"));
+        QCOMPARE(f.closed, (QList<int>{1, 0}));
+        f.notifier.resolved(QStringLiteral("a1"));
+        QCOMPARE(f.closed.size(), 2); // a second answer closes nothing more
+    }
+
+    void aCombinedNoticeClosesOnlyWhenEveryApprovalItAnnouncedIsAnswered()
+    {
+        Fakes f;
+        f.micInUse = true;
+        f.notifier.pending(QStringLiteral("a1"), QStringLiteral("x"));
+        f.notifier.pending(QStringLiteral("a2"), QStringLiteral("y"));
+        f.micInUse = false;
+        f.notifier.recheck();
+        QCOMPARE(f.shown.size(), 1);
+        QVERIFY(f.shown[0].second.contains(QStringLiteral("2 approvals")));
+        f.notifier.resolved(QStringLiteral("a1"));
+        QVERIFY(f.closed.isEmpty()); // a2 still waits
+        f.notifier.resolved(QStringLiteral("a2"));
+        QCOMPARE(f.closed, QList<int>{0});
+    }
+
+    void anApprovalThatWasNeverAnnouncedClosesNothing()
+    {
+        Fakes f;
+        f.windowActive = true;
+        f.notifier.pending(QStringLiteral("a1"), QStringLiteral("x"));
+        f.notifier.resolved(QStringLiteral("a1"));
+        QVERIFY(f.shown.isEmpty());
+        QVERIFY(f.closed.isEmpty());
     }
 
     void activeWindowShowsNothingAndHoldsNothing()

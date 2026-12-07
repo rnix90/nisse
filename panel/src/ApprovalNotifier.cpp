@@ -35,7 +35,15 @@ void ApprovalNotifier::pending(const QString &id, const QString &summary)
         m_timer.start();
         return;
     }
-    m_hooks.notify(kTitle, shorten(summary));
+    announce(shorten(summary), {id});
+}
+
+void ApprovalNotifier::announce(const QString &body, const QStringList &ids)
+{
+    const int key = m_hooks.notify(kTitle, body);
+    for (const QString &id : ids)
+        m_noticeOf.insert(id, key);
+    m_stillWaiting.insert(key, ids.size());
 }
 
 void ApprovalNotifier::resolved(const QString &id)
@@ -43,6 +51,15 @@ void ApprovalNotifier::resolved(const QString &id)
     m_held.remove(id);
     if (m_held.isEmpty())
         m_timer.stop();
+    // the notice that announced it closes once none of its approvals waits any more (N-205a)
+    if (!m_noticeOf.contains(id))
+        return;
+    const int key = m_noticeOf.take(id);
+    if (--m_stillWaiting[key] <= 0) {
+        m_stillWaiting.remove(key);
+        if (m_hooks.close)
+            m_hooks.close(key);
+    }
 }
 
 void ApprovalNotifier::recheck()
@@ -60,7 +77,8 @@ void ApprovalNotifier::recheck()
         return;
     const QString body = m_held.size() == 1 ? shorten(m_held.first())
                                             : QStringLiteral("%1 approvals are waiting.").arg(m_held.size());
+    const QStringList ids = m_held.keys();
     m_held.clear();
     m_timer.stop();
-    m_hooks.notify(kTitle, body);
+    announce(body, ids);
 }

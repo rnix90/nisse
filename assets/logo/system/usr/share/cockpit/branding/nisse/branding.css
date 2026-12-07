@@ -44,6 +44,13 @@
     --pf-t--global--text--color--regular: #1b2330;
     --pf-t--global--text--color--subtle: #5d6573;
     --pf-t--global--border--color--default: #7b8494;
+    /* a switched-off field, like the page's panels and dimmed (N-516a) */
+    --pf-t--global--background--color--disabled--default: #f6f2e9;
+    --pf-t--global--text--color--disabled: #5d6573;
+    --pf-t--global--text--color--on-disabled: #5d6573;
+    --pf-t--global--icon--color--disabled: #5d6573;
+    --pf-t--global--icon--color--on-disabled: #5d6573;
+    --pf-t--global--border--color--disabled: #7b8494;
 }
 
 /* dark look: the desktop's colors; an Ember fill carries Ink text */
@@ -68,6 +75,13 @@
     --pf-t--global--text--color--regular: #f6f2e9;
     --pf-t--global--text--color--subtle: #aab1bd;
     --pf-t--global--border--color--default: #7a8699;
+    /* a switched-off field (Date and Time with Automatically ticked): dark like the page's panels and dimmed, not mid-grey (N-516a) */
+    --pf-t--global--background--color--disabled--default: #222c3b;
+    --pf-t--global--text--color--disabled: #aab1bd;
+    --pf-t--global--text--color--on-disabled: #aab1bd;
+    --pf-t--global--icon--color--disabled: #aab1bd;
+    --pf-t--global--icon--color--on-disabled: #aab1bd;
+    --pf-t--global--border--color--disabled: #7a8699;
 }
 
 /* the header band: the installer paints it from --brand-default-light to --brand-default with white text; this out-ranks

@@ -15,6 +15,7 @@ const QString kPath = QStringLiteral("/org/freedesktop/Notifications");
 
 DesktopNotify::DesktopNotify(QObject *parent)
     : QObject(parent)
+    , m_send([](const QDBusMessage &m) { QDBusConnection::sessionBus().send(m); })
 {
     QDBusConnection::sessionBus().connect(kService, kPath, kService, QStringLiteral("ActionInvoked"), this,
                                           SLOT(onActionInvoked(uint, QString)));
@@ -37,15 +38,50 @@ QDBusMessage DesktopNotify::message(const QString &title, const QString &body)
     return message;
 }
 
-void DesktopNotify::show(const QString &title, const QString &body)
+QDBusMessage DesktopNotify::closeMessage(uint id)
 {
+    QDBusMessage message = QDBusMessage::createMethodCall(kService, kPath, kService, QStringLiteral("CloseNotification"));
+    message << id;
+    return message;
+}
+
+int DesktopNotify::show(const QString &title, const QString &body)
+{
+    const int key = ++m_next;
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message(title, body)), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, key](QDBusPendingCallWatcher *w) {
         const QDBusPendingReply<uint> reply = *w;
-        if (reply.isValid())
-            m_ours.insert(reply.value()); // an error (no notification service) just means no notice
+        if (reply.isValid()) {
+            m_ours.insert(reply.value());
+            shown(key, reply.value());
+        } else {
+            m_closeWhenKnown.remove(key); // an error (no notification service) just means no notice, so nothing to close
+        }
         w->deleteLater();
     });
+    return key;
+}
+
+void DesktopNotify::shown(int key, uint id)
+{
+    if (m_closeWhenKnown.remove(key)) {
+        m_closed.insert(key);
+        m_send(closeMessage(id));
+        return;
+    }
+    m_ids.insert(key, id);
+}
+
+void DesktopNotify::close(int key)
+{
+    if (m_closed.contains(key))
+        return;
+    if (m_ids.contains(key)) {
+        m_closed.insert(key);
+        m_send(closeMessage(m_ids.take(key)));
+        return;
+    }
+    m_closeWhenKnown.insert(key);
 }
 
 void DesktopNotify::onActionInvoked(uint id, const QString &action)

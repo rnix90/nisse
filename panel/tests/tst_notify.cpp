@@ -44,6 +44,35 @@ private slots:
         QCOMPARE(h.value(QStringLiteral("urgency")).value<uchar>(), uchar(2));
         QCOMPARE(m.arguments().at(5).toStringList(), (QStringList{QStringLiteral("default"), QStringLiteral("Open")}));
     }
+
+    // N-205a: a notice is closed once nothing it announced is still waiting
+    void closingIsAFreedesktopCloseNotificationCallWithTheServersId()
+    {
+        const QDBusMessage m = DesktopNotify::closeMessage(42);
+        QCOMPARE(m.service(), QStringLiteral("org.freedesktop.Notifications"));
+        QCOMPARE(m.member(), QStringLiteral("CloseNotification"));
+        QCOMPARE(m.arguments().size(), 1);
+        QCOMPARE(m.arguments().at(0).value<uint>(), uint(42));
+    }
+
+    void aCloseBeforeTheServerAnsweredIsDoneWhenItAnswers()
+    {
+        DesktopNotify d;
+        QList<QDBusMessage> sent;
+        d.setSender([&sent](const QDBusMessage &m) { sent.append(m); });
+        d.close(7); // the server has not said which id notice 7 got yet
+        QVERIFY(sent.isEmpty());
+        d.shown(7, 99);
+        QCOMPARE(sent.size(), 1);
+        QCOMPARE(sent[0].member(), QStringLiteral("CloseNotification"));
+        QCOMPARE(sent[0].arguments().at(0).value<uint>(), uint(99));
+        d.shown(8, 100);
+        d.close(8); // known already: closed at once
+        QCOMPARE(sent.size(), 2);
+        QCOMPARE(sent[1].arguments().at(0).value<uint>(), uint(100));
+        d.close(8);
+        QCOMPARE(sent.size(), 2); // never closed twice
+    }
 };
 
 QTEST_GUILESS_MAIN(NotifyTest)

@@ -470,7 +470,8 @@ void DaemonClient::enableNotifications(std::function<bool()> windowActive)
     DesktopNotify *desktop = m_desktop.get();
     m_notifier = std::make_unique<ApprovalNotifier>(ApprovalNotifier::Hooks{
         std::move(windowActive), [] { return Mic::inUseNow(); },
-        [desktop](const QString &title, const QString &body) { desktop->show(title, body); }});
+        [desktop](const QString &title, const QString &body) { return desktop->show(title, body); },
+        [desktop](int key) { desktop->close(key); }});
 }
 
 void DaemonClient::onRemoteAccessChanged(const QString &json)

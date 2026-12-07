@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 # N-502: boot an ISO's GRUB menu headless under QEMU on the Windows host and photograph the screen at chosen seconds, to see the
-# nisse GRUB theme. BIOS (SeaBIOS) by default, --efi for UEFI (the host QEMU's edk2 firmware), --secure for UEFI with Secure Boot on.
+# nisse GRUB theme. BIOS (SeaBIOS) by default, --efi for UEFI (the host QEMU's edk2 firmware). There is no Secure Boot mode: the host
+# QEMU's firmware has no keys enrolled, so it could not test Secure Boot (and its secure build never reached GRUB here, N-313a);
+# Secure Boot is checked on real machines (N-909).
 # Run from Git Bash.
 #
-#   tools/vm/grub_boot.sh ISO OUTDIR [--efi | --secure] [--res 1920x1080] [--at "3 6"] [--keys "4:down,ret"]
+#   tools/vm/grub_boot.sh ISO OUTDIR [--efi] [--res 1920x1080] [--at "3 6"] [--keys "4:down,ret"]
 # --keys SECONDS:key,key sends those keys (QEMU key names) at that second, to move through the menu.
 #
 # Writes OUTDIR/shot-<seconds>.png (QEMU's own screendump) and OUTDIR/serial.log. The ISO may be a trimmed one made by
@@ -15,7 +17,6 @@ mode=bios res="1920x1080" at="3 6" keys=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --efi) mode=efi; shift ;;
-        --secure) mode=secure; shift ;;
         --res) res="$2"; shift 2 ;;
         --at) at="$2"; shift 2 ;;
         --keys) keys="$2"; shift 2 ;;
@@ -30,8 +31,8 @@ mkdir -p "$out"; log="$out/serial.log"; pidfile="$out/qemu.pid"; : > "$log"; rm 
 w() { cygpath -m "$1"; }
 fw=()
 case "$mode" in
-    efi|secure)
-        code="edk2-x86_64-code.fd"; [ "$mode" = secure ] && code="edk2-x86_64-secure-code.fd"
+    efi)
+        code="edk2-x86_64-code.fd"
         vars="$out/vars.fd"; cp "$qemu_dir/share/edk2-i386-vars.fd" "$vars"
         fw=(-drive "if=pflash,format=raw,readonly=on,file=$(w "$qemu_dir/share/$code")" -drive "if=pflash,format=raw,file=$(w "$vars")") ;;
 esac
