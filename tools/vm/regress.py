@@ -41,16 +41,88 @@ exec sleep 600
 """
 
 
+# N-519: real documents for the document apps (N-510, N-511). Plain ASCII, nothing that changes between runs.
+LETTER = """<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+<office:body><office:text>
+<text:h text:outline-level="1">A Letter About the Garden</text:h>
+<text:p>Dear neighbor, the spring planting starts on Saturday morning. Please bring gloves, a trowel and anything you would like to plant.</text:p>
+<text:p>We will start at the north beds, where the soil is ready, and move to the herb spiral after lunch.</text:p>
+<text:p>Kind regards, the garden group</text:p>
+</office:text></office:body></office:document>
+"""
+BUDGET = """<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+ office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.spreadsheet">
+<office:body><office:spreadsheet><table:table table:name="Budget">
+""" + "".join(
+    f'<table:table-row><table:table-cell office:value-type="string"><text:p>{a}</text:p></table:table-cell>'
+    f'<table:table-cell office:value-type="float" office:value="{b}"><text:p>{b}</text:p></table:table-cell></table:table-row>\n'
+    for a, b in (("Seeds", 24), ("Soil", 60), ("Tools", 45), ("Tea", 12))) + """
+</table:table></office:spreadsheet></office:body></office:document>
+"""
+NOTES = """<!DOCTYPE html><html><head><meta charset="utf-8"><title>Garden Notes</title></head><body>
+<h1>Garden Notes</h1><p>The spring planting starts on Saturday morning. Bring gloves and a trowel.</p>
+<ul><li>Seeds</li><li>Soil</li><li>Tools</li></ul></body></html>
+"""
+MAIL = """From: Garden Group <garden@example.org>
+To: Neighbor <neighbor@example.org>
+Subject: Spring planting on Saturday
+Date: Mon, 07 Dec 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=us-ascii
+
+Dear neighbor,
+
+the spring planting starts on Saturday morning. Please bring gloves and a trowel.
+
+Kind regards,
+the garden group
+"""
+GARDEN = """# The garden planner: how much soil each bed needs.
+BEDS = {"north": (4.0, 1.2), "herbs": (2.5, 2.5), "south": (6.0, 1.0)}
+
+
+def soil_liters(length, width, depth=0.2):
+    return round(length * width * depth * 1000)
+
+
+for name, (length, width) in BEDS.items():
+    print(f"{name}: {soil_liters(length, width)} liters")
+"""
+DOCS = (("/tmp/regress/letter.fodt", LETTER), ("/tmp/regress/budget.fods", BUDGET), ("/tmp/regress/notes.html", NOTES),
+        ("/tmp/regress/mail.eml", MAIL), ("/tmp/regress/garden.py", GARDEN))
+# The taskbar and tray at the bottom differ between runs (tray icons come and go), and the panel has its own screen.
+PANEL_STRIP = (0.0, 0.93, 1.0, 1.0)
+APP_MASKS = (PANEL_STRIP,)
+# The lock screen's big clock and date, centered near the top (x 445-835, y 70-252 of 1280x800 on the 2026-12-06 ISO), with room for
+# longer times and dates.
+LOCK_CLOCK = (0.25, 0.06, 0.75, 0.34)
+# Every program a screen starts; closed between screens so no window is left behind the next one.
+CLOSE = ("pkill -x konsole; pkill -x systemsettings; pkill -f plasma-welcome; pkill -x dolphin; pkill -x soffice.bin; "
+         "pkill -x okular; pkill -x xournalpp; pkill -f chromium-browser; pkill -x kmail; pkill -f accountwizard; "
+         "pkill -x akonadi_control; pkill -x kate; sleep 2; pkill -9 -x kmail; true")
+# a process name is cut to 15 characters ("chromium-browse"), hence -f for the browser; KMail can outlive its first pkill
+# The lock screen is locked as Plasma locks it, and unlocked by typing the keys lock_logout_check.py unlocks it with.
+LOCK = "busctl --user call org.freedesktop.ScreenSaver /ScreenSaver org.freedesktop.ScreenSaver Lock 2>&1; true"
+UNLOCK_KEYS = ("n", "i", "s", "s", "e", "ret")
+
+
 @dataclass(frozen=True)
 class Screen:
     name: str
     masks: tuple = (CLOCK,)         # fractions of this screen that are ignored when comparing
     launch: str = None              # program started in the guest before the shot
-    action: str = None              # or a named step ("launcher")
+    action: str = None              # or a named step ("launcher", "lock")
     wait: int = 8                   # seconds to let it draw
     files: tuple = ()               # (guest path, text) pairs put on the guest first
     crop_of: str = None             # this screen is cut from another screen's shot
     crop: tuple = None              # fractions (left, top, right, bottom) of that shot
+    prep: str = None                # shell command run in the guest before the launch (e.g. making a PDF)
+    after: str = None               # shell command run once it has drawn, before the keys (e.g. closing a wizard)
+    keys: tuple = ()                # QEMU key names sent after that (sendkey), two seconds apart
 
 
 SCREENS = [
@@ -60,6 +132,22 @@ SCREENS = [
     Screen("settings", launch="systemsettings kcm_colors", wait=14),
     Screen("terminal", launch="konsole -e bash /tmp/regress-terminal.sh", wait=10,
            files=(("/tmp/regress-terminal.sh", TERMINAL_SCRIPT),)),
+    # N-519
+    Screen("lock", action="lock", wait=14, masks=(LOCK_CLOCK,)),
+    Screen("writer", launch="libreoffice --writer --norestore /tmp/regress/letter.fodt", wait=25, keys=("esc",),
+           masks=APP_MASKS, files=DOCS),
+    Screen("calc", launch="libreoffice --calc --norestore /tmp/regress/budget.fods", wait=20, keys=("esc",), masks=APP_MASKS,
+           files=DOCS),
+    Screen("okular", launch="okular /tmp/regress/letter.pdf", wait=12, masks=APP_MASKS, files=DOCS,
+           prep="cd /tmp/regress && [ -s letter.pdf ] || soffice --headless --convert-to pdf letter.fodt >/dev/null 2>&1; true"),
+    Screen("xournalpp", launch="xournalpp /tmp/regress/letter.pdf", wait=15, masks=APP_MASKS, files=DOCS,
+           prep="cd /tmp/regress && [ -s letter.pdf ] || soffice --headless --convert-to pdf letter.fodt >/dev/null 2>&1; true"),
+    Screen("chromium", launch="chromium-browser --no-first-run file:///tmp/regress/notes.html", wait=20, masks=APP_MASKS, files=DOCS),
+    Screen("kmail", launch="kmail --view file:///tmp/regress/mail.eml", wait=20, masks=APP_MASKS, files=DOCS,
+           after="pkill -f accountwizard; true", keys=("meta_l-pgup",)),
+    Screen("kate", launch="kate /tmp/regress/garden.py", wait=12, masks=APP_MASKS, files=DOCS),
+    # the installer's first page (the others are reached only by clicking, which does not land in these VMs); last, as it runs as root
+    Screen("installer", launch="liveinst", wait=60, masks=()),
 ]
 BY_NAME = {s.name: s for s in SCREENS}
 
@@ -139,26 +227,43 @@ def capture(vm, out_dir, only=None):
     out_dir.mkdir(parents=True, exist_ok=True)
     want = set(only) if only else set(names())
     want |= {s.crop_of for s in SCREENS if s.name in want and s.crop_of}
-    close = "pkill -x konsole; pkill -x systemsettings; pkill -f plasma-welcome; pkill -x dolphin; true"
     toggle = ("dbus-send --session --dest=org.kde.plasmashell --type=method_call /PlasmaShell "
               "org.kde.PlasmaShell.activateLauncherMenu")
     raw = {}
+    put = set()
     for s in SCREENS:
         if s.crop_of or s.name not in want:
             continue
-        vm.sh(close, 20)
-        _t.sleep(1)
+        vm.sh(CLOSE, 30)
+        _t.sleep(2)
         for path, text in s.files:
-            vm.put(path, text.encode())
+            if path not in put:
+                vm.sh(f"mkdir -p {Path(path).parent.as_posix()}", 20)
+                vm.put(path, text.encode())
+                put.add(path)
+        if s.prep:
+            vm.sh(s.prep, 180)
         if s.launch:
             vm.bg(s.launch)
         elif s.action == "launcher":
             vm.sh(toggle, 20)
+        elif s.action == "lock":
+            vm.sh(LOCK, 30)
         _t.sleep(s.wait)
+        if s.after:
+            vm.sh(s.after, 30)
+            _t.sleep(2)
+        for key in s.keys:
+            vm.monitor(f"sendkey {key}")
+            _t.sleep(2)
         raw[s.name] = Image.open(vm.shot(f"raw_{s.name}.png")).convert("RGB")
         if s.action == "launcher":
             vm.sh(toggle, 20)
-    vm.sh(close, 20)
+        elif s.action == "lock":
+            for key in UNLOCK_KEYS:
+                vm.monitor(f"sendkey {key}")
+            _t.sleep(5)
+    vm.sh(CLOSE, 30)
     for name, img in build_screens(raw).items():
         img.save(out_dir / f"{name}.png")
 
