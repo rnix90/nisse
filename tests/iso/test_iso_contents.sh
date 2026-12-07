@@ -93,8 +93,14 @@ gnomes="$(ls "$av" | grep -c ' gnome\.png$' || true)"
 [ -f "$av/nisse.png" ] || fail "the plain gnome user picture nisse.png is missing"
 [ -d "$av/photos" ] || fail "the photo avatars were removed"
 # N-416 (Bert, 2026-12-07): KDE's own wallpaper collection (plasma-workspace-wallpapers) is left out. Next stays: plasma-breeze-common owns it.
-extra="$(ls "$root/usr/share/wallpapers" | { grep -v -x -e nisse -e Next || true; } | head -5 | tr '\n' ',')"   # grep finds nothing on a good image
-[ -z "$extra" ] || fail "wallpapers other than nisse's are in the image: $extra (plasma-workspace-wallpapers should be left out)"
+# Fedora's own wallpaper (F44 and the link Default) is left out too. kde-settings-plasma, which stays, owns the link Fedora -> Default:
+# it leads nowhere, so it is no wallpaper and is not counted.
+extra=""
+for w in "$root"/usr/share/wallpapers/*; do
+    [ -e "$w" ] || continue
+    case "$(basename "$w")" in nisse | Next) ;; *) extra="$extra$(basename "$w")," ;; esac
+done
+[ -z "$extra" ] || fail "wallpapers other than nisse's are in the image: $extra (KDE's and Fedora's wallpaper packages should be left out)"
 rep="$root/usr/share/nisse/art-replacements"
 # (the "Fedora loves KDE" sticker, fedora-loves-kde.svg, came from plasma-welcome-fedora, which went with the Welcome Center in N-508)
 [ ! -e "$root/usr/share/icons/hicolor/scalable/apps/fedora-loves-kde.svg" ] || fail "fedora-loves-kde.svg is in the image: plasma-welcome-fedora should be gone (N-508)"
