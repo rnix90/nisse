@@ -37,7 +37,7 @@ private Q_SLOTS:
     void init()
     {
         QVERIFY(dir.isValid());
-        for (const char *n : {"loggedin", "status-broken", "login-cannot-start", "claude-calls", "fetch-calls"})
+        for (const char *n : {"loggedin", "status-broken", "login-cannot-start", "old-wording", "login-dies", "claude-calls", "fetch-calls"})
             untouch(QString::fromLatin1(n));
         QFile::remove(claudePath());
         qputenv("FAKE_DIR", dir.path().toUtf8());
@@ -155,6 +155,50 @@ private Q_SLOTS:
         s.submitCode(QStringLiteral("  goodcode \n"));
         QTRY_COMPARE_WITH_TIMEOUT(s.state(), QStringLiteral("signed-in"), 10000);
         QCOMPARE(s.account(), QStringLiteral("person@example.test"));
+    }
+
+    void theEarlierWordingOfAWrongCodeIsStillUnderstood()
+    {
+        installFakeClaude();
+        touch(QStringLiteral("old-wording"));
+        ClaudeSetup s;
+        s.startSignIn();
+        QTRY_COMPARE(s.state(), QStringLiteral("signing-in"));
+        s.submitCode(QStringLiteral("nope"));
+        QTRY_COMPARE(s.state(), QStringLiteral("wrong-code"));
+    }
+
+    void aRefusedCodeEndsTheSignInAndSaysSo()
+    {
+        // N-515f, hand test 2026-12-07: the CLI ends the login when the service refuses a whole code, and the window went back
+        // to "not signed in" without a word
+        installFakeClaude();
+        ClaudeSetup s;
+        s.startSignIn();
+        QTRY_COMPARE(s.state(), QStringLiteral("signing-in"));
+        s.submitCode(QStringLiteral("bad#code"));
+        QTRY_COMPARE_WITH_TIMEOUT(s.state(), QStringLiteral("signed-out"), 5000);
+        QCOMPARE(s.message(), QStringLiteral("That code was not accepted. Press Sign In to get a new code."));
+        QVERIFY(s.signInUrl().isEmpty());
+        QCOMPARE(s.step(), 2);
+        s.startSignIn();
+        QTRY_COMPARE(s.state(), QStringLiteral("signing-in"));
+        QVERIFY(s.message().isEmpty());
+        s.submitCode(QStringLiteral("good#code"));
+        QTRY_COMPARE_WITH_TIMEOUT(s.state(), QStringLiteral("signed-in"), 10000);
+    }
+
+    void aSignInThatEndsUnexpectedlyIsAFailureWithTheLastWords()
+    {
+        installFakeClaude();
+        touch(QStringLiteral("login-dies"));
+        ClaudeSetup s;
+        s.startSignIn();
+        QTRY_COMPARE(s.state(), QStringLiteral("signing-in"));
+        s.submitCode(QStringLiteral("whatever"));
+        QTRY_COMPARE_WITH_TIMEOUT(s.state(), QStringLiteral("failed"), 5000);
+        QCOMPARE(s.message(), QStringLiteral("The sign-in did not finish."));
+        QVERIFY2(s.detail().contains(QStringLiteral("something unexpected happened")), qPrintable(s.detail()));
     }
 
     void anEmptyCodeIsIgnored()

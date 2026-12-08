@@ -63,6 +63,14 @@ rc="$(NISSE_CMDLINE="ro quiet" trun)"
 [ "$rc" = 0 ] && ok "tour: the second login does not open it" || bad "tour second: rc=$rc"
 rc="$(NISSE_CMDLINE="rd.live.image" timeout 4 "$b/nisse-welcome" --tour >/dev/null 2>&1; echo $?)"
 [ "$rc" = 124 ] && ok "tour: opened by hand it always opens" || bad "tour by hand: rc=$rc"
+# N-515g: in the boot the tour was shown in, the setup window stays away even though it decides after the tour wrote its marker
+install -m 0755 "$fx/fake-claude" "$w/claude"; rm -f "$w/state/nisse/claude-setup-shown"
+grep -qxF "$(cat /proc/sys/kernel/random/boot_id)" "$w/state/nisse/welcome-tour-shown" && ok "tour: the marker holds this boot's id" || bad "tour marker: $(cat "$w/state/nisse/welcome-tour-shown")"
+rc="$(NISSE_CMDLINE="ro quiet" run)"
+[ "$rc" = 0 ] && [ ! -e "$w/state/nisse/claude-setup-shown" ] && ok "the setup window stays away in the boot the tour was shown in" || bad "setup window beside the tour: rc=$rc"
+echo some-earlier-boot > "$w/state/nisse/welcome-tour-shown"
+rc="$(NISSE_CMDLINE="ro quiet" run)"
+[ "$rc" = 124 ] && ok "a later boot shows the setup window" || bad "later boot: rc=$rc"
 "$b/nisse-welcome" >/dev/null 2>&1; [ "$?" = 1 ] && ok "no mode given: it shows its help and exits 1" || bad "no mode"
 
 # opened by hand it ignores the policy, even on live media

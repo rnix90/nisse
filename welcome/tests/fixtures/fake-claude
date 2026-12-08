@@ -18,9 +18,16 @@ case "$1 $2" in
     "auth login")
         [ -e "$d/login-cannot-start" ] && { echo "login is not available" >&2; exit 4; }
         printf 'Opening browser to sign in...\nIf the browser did not open, visit: https://example.test/oauth/authorize?code=true&state=abc123\nPaste code here if prompted > '
+        # The wording of the CLI measured 2026-12-07 (N-515f): a code without the # in the middle is refused and asked again; a
+        # code with it that the service refuses ends the login. "old-wording" gives the earlier CLI's single answer.
         while IFS= read -r line; do
-            if [ "$line" = "goodcode" ]; then : > "$d/loggedin"; echo "Login successful."; exit 0; fi
-            printf 'Invalid code. Please make sure the full code was copied.\n'
+            if [ "$line" = "goodcode" ] || [ "$line" = "good#code" ]; then : > "$d/loggedin"; echo "Login successful."; exit 0; fi
+            if [ -e "$d/old-wording" ]; then printf 'Invalid code. Please make sure the full code was copied.\n'; continue; fi
+            if [ -e "$d/login-dies" ]; then echo "something unexpected happened"; exit 2; fi
+            case "$line" in
+                *"#"*) printf "Couldn't log in: That code wasn't accepted. It may be incomplete, expired, already used, or from an earlier sign-in attempt. Sign in again to get a new code.\n"; exit 1 ;;
+                *) printf "That doesn't look like the full code. Copy all of it, including the # in the middle.\nPaste code here if prompted > " ;;
+            esac
         done
         exit 1
         ;;

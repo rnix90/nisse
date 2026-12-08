@@ -49,12 +49,12 @@ bool tourShown(const QString &dir)
     return QFile::exists(tourMarker(dir));
 }
 
-void markTourShown(const QString &dir)
+void markTourShown(const QString &dir, const QString &boot)
 {
     QDir().mkpath(dir);
     QFile f(tourMarker(dir));
     if (f.open(QIODevice::WriteOnly)) {
-        f.write("shown\n");
+        f.write(boot.isEmpty() ? QByteArray("shown\n") : boot.toLatin1() + '\n');
     }
 }
 
@@ -63,10 +63,25 @@ bool tourWanted(const QString &cmdline, const QString &dir)
     return !isLive(cmdline) && !tourShown(dir);
 }
 
-bool openAtLogin(const QString &cmdline, const QString &dir, const QString &claudeState)
+QString bootId()
+{
+    QFile f(QStringLiteral("/proc/sys/kernel/random/boot_id"));
+    return f.open(QIODevice::ReadOnly) ? QString::fromLatin1(f.readAll()).trimmed() : QString();
+}
+
+static QString tourBoot(const QString &dir)
+{
+    QFile f(tourMarker(dir));
+    return f.open(QIODevice::ReadOnly) ? QString::fromLatin1(f.readAll()).trimmed() : QString();
+}
+
+bool openAtLogin(const QString &cmdline, const QString &dir, const QString &claudeState, const QString &boot)
 {
     if (isLive(cmdline) || dismissed(dir) || !tourShown(dir)) {
         return false;
+    }
+    if (!boot.isEmpty() && tourBoot(dir) == boot) {
+        return false;   // the tour was shown in this boot: it covers Claude Code itself (N-515g)
     }
     return claudeState == QLatin1String("missing") || claudeState == QLatin1String("signed-out");
 }

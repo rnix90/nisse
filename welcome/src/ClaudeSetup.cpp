@@ -222,13 +222,24 @@ void ClaudeSetup::startSignIn()
             setState(QStringLiteral("failed"), tr("Could not start the sign-in."));
         }
     });
-    connect(m_login, &QProcess::finished, this, [this] {
+    connect(m_login, &QProcess::finished, this, [this](int code, QProcess::ExitStatus status) {
         readLoginOutput();
+        const QStringList lines = m_loginLog.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        const QString lastWords = lines.mid(qMax(0, lines.size() - 4)).join(QLatin1Char('\n'));
         if (m_cancelled) {
             refresh();
         } else if (m_url.isEmpty()) {
-            const QStringList lines = m_loginLog.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
-            setState(QStringLiteral("failed"), tr("The sign-in could not start."), lines.mid(qMax(0, lines.size() - 4)).join(QLatin1Char('\n')));
+            setState(QStringLiteral("failed"), tr("The sign-in could not start."), lastWords);
+        } else if (m_loginLog.contains(QLatin1String("wasn't accepted")) || m_loginLog.contains(QLatin1String("Couldn't log in"))) {
+            // N-515f: the CLI ends the login when the service refuses a whole code; a new code needs a new sign-in
+            m_url.clear();
+            Q_EMIT signInUrlChanged();
+            setState(QStringLiteral("signed-out"), tr("That code was not accepted. Press Sign In to get a new code."));
+        } else if (status != QProcess::NormalExit || code != 0) {
+            // any other end is said, with the CLI's own last words, so a change of its wording is never silent (N-515f)
+            m_url.clear();
+            Q_EMIT signInUrlChanged();
+            setState(QStringLiteral("failed"), tr("The sign-in did not finish."), lastWords);
         } else {
             refresh();
         }
@@ -251,7 +262,8 @@ void ClaudeSetup::readLoginOutput()
             setState(QStringLiteral("signing-in"));
         }
     }
-    const int invalid = m_loginLog.count(QLatin1String("Invalid code"));
+    // the CLI's two wordings for a code it will not try (N-515f): the earlier one, and the current one for a code without its # part
+    const int invalid = m_loginLog.count(QLatin1String("Invalid code")) + m_loginLog.count(QLatin1String("doesn't look like the full code"));
     if (invalid > m_invalidSeen) {
         m_invalidSeen = invalid;
         setState(QStringLiteral("wrong-code"), tr("That code did not work. Copy the whole code from the sign-in page and paste it again."));

@@ -2,6 +2,7 @@
 // When the Claude Code setup window opens at login (N-515c).
 #include "Policy.h"
 
+#include <QFile>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -38,6 +39,27 @@ private Q_SLOTS:
         QVERIFY(!Policy::openAtLogin(QStringLiteral("ro"), d.path(), QStringLiteral("missing")));
         Policy::markTourShown(d.path());
         QVERIFY(Policy::openAtLogin(QStringLiteral("ro"), d.path(), QStringLiteral("missing")));
+    }
+
+    void theSetupWindowNeverOpensInTheBootTheTourWasShownIn()
+    {
+        // N-515g, hand test 2026-12-07: both autostarts start together; the tour wrote its marker first and the setup window,
+        // deciding later, opened beside it. The marker now says which boot wrote it.
+        QTemporaryDir d;
+        const QString boot = QStringLiteral("2b0c-boot-one");
+        Policy::markTourShown(d.path(), boot);
+        QVERIFY(Policy::tourShown(d.path()));
+        QVERIFY(!Policy::openAtLogin(QStringLiteral("ro"), d.path(), QStringLiteral("missing"), boot));
+        QVERIFY(Policy::openAtLogin(QStringLiteral("ro"), d.path(), QStringLiteral("missing"), QStringLiteral("2b0c-boot-two")));
+    }
+
+    void theBootIdIsReadFromTheKernel()
+    {
+        const QString id = Policy::bootId();
+        QFile f(QStringLiteral("/proc/sys/kernel/random/boot_id"));
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(id, QString::fromLatin1(f.readAll()).trimmed());
+        QVERIFY(!id.isEmpty());
     }
 
     void theTourOpensOnceAndNeverOnLiveMedia()

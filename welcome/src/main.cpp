@@ -79,7 +79,7 @@ int main(int argc, char *argv[])
             if (!Policy::tourWanted(cmdline, stateDir)) {
                 return 0;
             }
-            Policy::markTourShown(stateDir);
+            Policy::markTourShown(stateDir, Policy::bootId());
             window->setProperty("visible", true);
         }
         return app.exec();
@@ -93,7 +93,7 @@ int main(int argc, char *argv[])
             if (setup.busy()) {
                 return;
             }
-            if (Policy::openAtLogin(cmdline, stateDir, setup.state())) {
+            if (Policy::openAtLogin(cmdline, stateDir, setup.state(), Policy::bootId())) {
                 Policy::markDismissed(stateDir);
                 window->setProperty("visible", true);
             } else {

@@ -139,6 +139,15 @@ TestCase {
         compare(find(o.v, "message").text.indexOf("That code did not work."), 0);
     }
 
+    function test_a_refused_code_says_so_and_offers_sign_in_again() {
+        // N-515f: the CLI ended the login, so there is no box to keep; the sentence is an alert and Sign In starts over
+        var o = make({state: "signed-out", step: 2, message: "That code was not accepted. Press Sign In to get a new code."});
+        verify(shown(o.v, "message"));
+        compare(find(o.v, "message").color, o.v.alertText);
+        verify(shown(o.v, "signInButton"));
+        verify(!shown(o.v, "codeField"));
+    }
+
     function test_the_links_buttons_pass_the_link_on() {
         var o = make({state: "signing-in", step: 2, signInUrl: "https://example.test/a"});
         var got = [];

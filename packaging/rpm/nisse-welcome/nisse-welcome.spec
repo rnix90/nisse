@@ -5,7 +5,7 @@
 
 Name:           nisse-welcome
 Version:        0.1
-Release:        7%{?dist}
+Release:        8%{?dist}
 Summary:        The welcome tour and the Claude Code setup window
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -70,6 +70,10 @@ install -Dpm 0644 %{SOURCE7} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-welc
 %{_libexecdir}/nisse/nisse-live-desktop
 
 %changelog
+* Mon Dec 07 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-8
+- A wrong or refused sign-in code says so, in the current Claude Code CLI's wording too (N-515f)
+- The setup window does not open beside the welcome tour at the first login (N-515g)
+
 * Mon Dec 07 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-7
 - The live session switches the wallet off even when KDE has already written its own kwalletrc (N-515e)
 

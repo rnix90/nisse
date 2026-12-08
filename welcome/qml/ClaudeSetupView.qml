@@ -127,7 +127,8 @@ Rectangle {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     visible: text.length > 0
-                    color: root.state === "wrong-code" || root.state === "failed" ? root.alertText : root.muted
+                    // signed-out carries a sentence only when a code was refused (N-515f), and that is an alert too
+                    color: root.state === "wrong-code" || root.state === "failed" || root.state === "signed-out" ? root.alertText : root.muted
                     font.pixelSize: 14
                     text: root.setup ? root.setup.message : ""
                 }
