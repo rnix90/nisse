@@ -45,6 +45,14 @@ printf '%s\n' "$files" | grep -qxF /etc/xdg/kalendaracrc || fail "defaults RPM l
 want "$scratch/etc/xdg/kalendaracrc" General Autostart false
 echo "ok   Calendar Reminders does not autostart (Autostart=false in the system kalendaracrc)"
 
+# N-510a: KMail reads mail on a light page (the Ember light scheme; its icons follow it since the nisse icon themes say
+# FollowsColorScheme=true), and it does not nag that it is older than six months (nisse updates it; the key is the one KMail's own
+# "Disable version check" button writes, seen in a live session)
+printf '%s\n' "$files" | grep -qxF /etc/xdg/kmail2rc || fail "defaults RPM lacks /etc/xdg/kmail2rc"
+want "$scratch/etc/xdg/kmail2rc" UiSettings ColorScheme NisseEmberLight
+want "$scratch/etc/xdg/kmail2rc" 'Check Version' checkerVersionEnabled false
+echo "ok   KMail is light and does not nag about its version"
+
 # N-508: a package that cannot be dropped (something requires it) keeps its program but not its launcher entry: a file trigger sets
 # NoDisplay=true in the entries listed in /usr/share/nisse/hidden-launchers.txt whenever they are installed or updated
 printf '%s\n' "$files" | grep -qxF /usr/share/nisse/hidden-launchers.txt || fail "defaults RPM lacks the hidden launchers list"

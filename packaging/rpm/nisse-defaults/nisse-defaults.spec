@@ -3,7 +3,7 @@
 
 Name:           nisse-defaults
 Version:        0.2
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        The approved nisse desktop defaults for new users
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -38,6 +38,7 @@ install -pm 0644 %{nisse_root}/assets/defaults/xdg/kwinrc %{buildroot}%{_sysconf
 install -d %{buildroot}%{_datadir}/kde-settings/kde-profile/default/xdg
 install -pm 0644 %{nisse_root}/assets/defaults/xdg/konsolerc %{buildroot}%{_datadir}/kde-settings/kde-profile/default/xdg/konsolerc
 install -pm 0644 %{nisse_root}/assets/defaults/xdg/kalendaracrc %{buildroot}%{_sysconfdir}/xdg/kalendaracrc
+install -pm 0644 %{nisse_root}/assets/defaults/xdg/kmail2rc %{buildroot}%{_sysconfdir}/xdg/kmail2rc
 install -Dpm 0644 %{nisse_root}/assets/defaults/hidden-launchers.txt %{buildroot}%{_datadir}/nisse/hidden-launchers.txt
 install -Dpm 0755 %{SOURCE1} %{buildroot}%{_libexecdir}/nisse-hide-launchers
 install -Dpm 0644 %{nisse_root}/assets/defaults/rebrand.txt %{buildroot}%{_datadir}/nisse/rebrand.txt
@@ -58,6 +59,7 @@ rm -f "$list"
 %license licenses/LICENSE
 %config(noreplace) %{_sysconfdir}/xdg/kwinrc
 %config(noreplace) %{_sysconfdir}/xdg/kalendaracrc
+%config(noreplace) %{_sysconfdir}/xdg/kmail2rc
 %{_datadir}/nisse/hidden-launchers.txt
 %{_libexecdir}/nisse-hide-launchers
 %{_datadir}/nisse/rebrand.txt
@@ -65,6 +67,9 @@ rm -f "$list"
 %config(noreplace) %{_datadir}/kde-settings/kde-profile/default/xdg/konsolerc
 
 %changelog
+* Tue Dec 08 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.2-6
+- KMail reads mail in the light Ember scheme again, its icons now readable, and without the version nag (N-510a)
+
 * Tue Dec 08 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.2-5
 - Seven upstream texts that read as the system's own name are reworded by a file trigger (N-516c)
 

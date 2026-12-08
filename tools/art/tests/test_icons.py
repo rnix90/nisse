@@ -101,6 +101,9 @@ def test_the_two_overlay_themes_inherit_breeze_and_carry_only_these_icons():
         cp = configparser.ConfigParser(interpolation=None)
         cp.read(root / "index.theme", encoding="ascii")
         assert cp["Icon Theme"]["Inherits"] == base
+        # N-510a: as in Breeze's own index.theme, so an app with another color scheme (KMail in the light one) gets its icons
+        # recolored to fit; without it the dark theme's near-white icons stayed near-white on light (seen in a live session)
+        assert cp["Icon Theme"]["FollowsColorScheme"] == "true"
         assert cp["Icon Theme"]["Directories"] == "scalable/apps,scalable/places"
         files = sorted(str(p.relative_to(root)).replace("\\", "/") for p in root.rglob("*") if p.is_file())
         assert files == ["index.theme", "scalable/apps/org.fedoraproject.AnacondaInstaller.svg", "scalable/apps/preferences-system.svg",

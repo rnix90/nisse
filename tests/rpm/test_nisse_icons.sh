@@ -22,6 +22,8 @@ tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 rpm2cpio "$rpmf" | (cd "$tmp" && cpio -idm --quiet)
 grep -qx 'Inherits=breeze' "$tmp/usr/share/icons/nisse_icons/index.theme" || fail "nisse_icons must inherit breeze"
 grep -qx 'Inherits=breeze-dark' "$tmp/usr/share/icons/nisse_icons_dark/index.theme" || fail "nisse_icons_dark must inherit breeze-dark"
+# N-510a: an app in another color scheme gets its icons recolored (as Breeze itself does)
+for t in nisse_icons nisse_icons_dark; do grep -qx 'FollowsColorScheme=true' "$tmp/usr/share/icons/$t/index.theme" || fail "$t must say FollowsColorScheme=true"; done
 grep -q 'color:#1b2330' "$tmp/usr/share/icons/nisse_icons/scalable/places/start-here-kde-plasma.svg" || fail "the light start icon must default to Ink"
 grep -q 'color:#f6f2e9' "$tmp/usr/share/icons/nisse_icons_dark/scalable/places/start-here-kde-plasma.svg" || fail "the dark start icon must default to Paper"
 out="$(rpmlint "$rpmf" 2>&1 || true)"

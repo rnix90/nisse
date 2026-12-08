@@ -3,7 +3,7 @@
 
 Name:           nisse-icons
 Version:        0.1
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        The nisse icon themes
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -34,6 +34,9 @@ find %{buildroot}%{_datadir}/icons -type d -exec chmod 0755 {} +
 %{_datadir}/icons/nisse_icons_dark
 
 %changelog
+* Tue Dec 08 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
+- Both icon themes say FollowsColorScheme=true, as Breeze does, so icons fit an app's own color scheme (N-510a)
+
 * Wed Nov 18 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-2
 - Add the installer launcher icon (org.fedoraproject.AnacondaInstaller, the Plunge pickaxe): tile-less in the dark theme, on the Ink tile in the light one
 

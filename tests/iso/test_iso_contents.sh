@@ -178,6 +178,13 @@ awk '$0=="[General]"{s=1;next} /^\[/{s=0} s&&$1=="Autostart=false"{f=1} END{exit
 pim_auto="$(ls "$root/etc/xdg/autostart" | grep -iE 'akonadi|kmail|kontact|korganizer|kalarm|kaddressbook|merkuro' || true)"
 [ -z "$pim_auto" ] || fail "a mail suite program has an autostart entry: $pim_auto (N-508)"
 echo "ok   the default apps: $apps_n packages checked (dropped out, added in, hidden hidden), the mail suite wired to nothing"
+# N-510a: KMail reads light with icons that follow its scheme, and does not nag about its version
+grep -qx 'ColorScheme=NisseEmberLight' "$root/etc/xdg/kmail2rc" 2>/dev/null || fail "/etc/xdg/kmail2rc does not give KMail the light Ember scheme (N-510a)"
+grep -qx 'checkerVersionEnabled=false' "$root/etc/xdg/kmail2rc" || fail "/etc/xdg/kmail2rc leaves KMail's version nag on (N-510a)"
+for t in nisse_icons nisse_icons_dark; do
+    grep -qx 'FollowsColorScheme=true' "$root/usr/share/icons/$t/index.theme" || fail "$t does not follow an app's color scheme, so KMail's light toolbar keeps white icons (N-510a)"
+done
+echo "ok   KMail is light with readable icons and no version nag"
 
 # Discover and the update path (N-508b, docs/discover-spike.md): no RPM backend, so nothing in Discover can apply an RPM update outside
 # nisse-update; the Flatpak backend and Discover itself are in. (The package-level checks are the drop and add lines above.)

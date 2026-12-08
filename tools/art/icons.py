@@ -138,6 +138,7 @@ INDEX = """# SPDX-License-Identifier: GPL-2.0-or-later
 Name={name}
 Comment=The nisse gear, terminal and start icons over {base_name}; every other icon is {base_name}'s
 Inherits={base}
+FollowsColorScheme=true
 Directories=scalable/apps,scalable/places
 
 [scalable/apps]

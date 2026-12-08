@@ -3,6 +3,7 @@
 Name=nisse icons
 Comment=The nisse gear, terminal and start icons over Breeze; every other icon is Breeze's
 Inherits=breeze
+FollowsColorScheme=true
 Directories=scalable/apps,scalable/places
 
 [scalable/apps]

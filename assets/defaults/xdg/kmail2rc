@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# nisse system default for KMail: N-510, N-510a. Mail is a document, so KMail uses the light Ember scheme while the shell stays dark
+# (roadmap 1.14, set per app). KMail's reading pane has no background setting of its own; this is KDE's per-app color scheme, by
+# the scheme's id. Its toolbar icons follow the scheme because the nisse icon themes say FollowsColorScheme=true (N-510a). A person
+# can pick another in KMail's Settings, Window Color Scheme. KMail's "older than 6 months" banner is off: nisse updates KMail, and
+# this is the key KMail's own "Disable version check" button writes. Installed as /etc/xdg/kmail2rc.
+[UiSettings]
+ColorScheme=NisseEmberLight
+
+[Check Version]
+checkerVersionEnabled=false
