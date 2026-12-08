@@ -27,6 +27,14 @@ vars_name="$(grep -o 'vars="${disk%.qcow2}[^"]*"' tools/vm/run-vm.sh | sed 's/.*
 grep -q "\$out/\$name$vars_name\"" tools/vm/handcheck_prepare.sh && ok "the firmware variables are copied to the name run-vm.sh boots with ($vars_name)" \
     || bad "handcheck_prepare.sh does not copy the variables to \$out/\$name$vars_name, the name run-vm.sh looks for"
 
+# N-313b (hand test 2026-12-07): the disks were changed before their first boot, so every undo also went back before the first-boot
+# setup (which then ran again) and on BROKEN the setup used up the countdown. The first boot is marked done, the way the setup marks
+# it, before the changes, so the snapshots the changes make already have it.
+mark="$(grep -n 'nisse-setup-done' tools/vm/handcheck_prepare.sh | head -1 | cut -d: -f1)"
+change="$(grep -n 'V run "\$\*"' tools/vm/handcheck_prepare.sh | head -1 | cut -d: -f1)"
+[ -n "$mark" ] && [ -n "$change" ] && [ "$mark" -lt "$change" ] && ok "the first boot is marked done before the package changes" \
+    || bad "handcheck_prepare.sh does not write /etc/nisse-setup-done before the changes (marker line ${mark:-none}, changes line ${change:-none})"
+
 [ "$failures" = 0 ] && { echo "PASS: handcheck_prepare"; exit 0; }
 echo "FAIL: handcheck_prepare ($failures)"
 exit 1

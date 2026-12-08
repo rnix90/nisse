@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # GATE 3 (N-313): prepare the two INSTALLED machines of docs/gate3-hand-checks.md from the disk the install-to-disk test made.
 #   history  two real package changes (the probe package 1.0, then 2.0), so Settings, System history has rows to undo
-#   broken   an update that installs fine and fails its own health check after the restart, applied and waiting: the first boot of
-#            this machine runs the real watchdog (180 s of health check, then the 60 s countdown notice)
+#   broken   an update that installs fine and fails its own health check after the restart, applied and waiting: the next boot of
+#            this machine runs the real watchdog (its check fails about 23 s after power-on, then the 60 s countdown notice)
 # Each result is a copy of the disk's overlay and firmware variables in $OUT (NAME.qcow2 and NAME.OVMF_VARS.fd, the names run-vm.sh boots) (a LOCAL folder), booted by hand with
 # tools/vm/run-vm.sh. The installed disk itself is never written; the copies are overlays on it, so it has to stay where it is.
 # Needs an installed disk (NISSE_INSTALL_RUN, the folder of an install_disk.py run: target.qcow2, install/OVMF_VARS.fd,
@@ -38,6 +38,9 @@ prepare() { # name, then the guest commands to run as root after the probe repos
     V expect "login:" 420 >/dev/null || { echo "FAIL: $name did not reach a login"; return 1; }
     login
     V run "curl -fsS -o /tmp/probe-repos.tgz http://10.0.2.2:$httpport/probe-repos.tgz && S mkdir -p /var/lib/e2e && S tar -C /var/lib/e2e -xzf /tmp/probe-repos.tgz && echo \"RES: repos\"" 300 | grep -q "RES: repos" || { echo "FAIL: $name: no probe repositories"; return 1; }
+    # the first boot is done before the changes (N-313b), marked the way the setup marks it, so an undo lands on the login screen and not
+    # on the first-boot setup, and BROKEN's countdown is not spent on the setup
+    V run 'S touch /etc/nisse-setup-done && echo "RES: setup done"' 60 | grep -q "RES: setup done" || { echo "FAIL: $name: could not mark the first boot done"; return 1; }
     V run "$*" 900 >/dev/null
     V run 'S sync; S systemctl poweroff' 60 >/dev/null 2>&1
     sleep 25
