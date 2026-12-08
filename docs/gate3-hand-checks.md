@@ -100,8 +100,18 @@ installed machine (install with the installer, then go through the first-boot se
 | 30 | Start the installed machine with `tools/vm/run-vm.sh DISK.qcow2 --ssh 2222`. In the first-boot setup tick Enable SSH Login and mark the network as trusted (SSH only listens on a trusted network), finish, and put your public key in `~/.ssh/authorized_keys` in the guest (`tools/vm/serve_scripts.sh` can hand it a short script). Then on this computer try `ssh -p 2222 NAME@127.0.0.1` with the key, and with `-o PubkeyAuthentication=no` | the key works, the password is refused |
 | 31 | On the LIVE machine open Install to Hard Drive and go through every page of the installer (language, date and time, installation method, storage, account, review), and watch the taskbar while it runs | every page is dark with the Ember orange header and no stock blue anywhere; the running installer has an icon on the taskbar (if it has none, say so: that is N-516b) |
 | 32 | In the first-boot setup, on the choices page, pick Firefox under Web Browser and wait | the page waits while Firefox downloads, then goes on; on the desktop Firefox is installed and a web link (for example from Konsole: xdg-open https://example.org) opens in it |
-| 33 | On the Extra Software page tick Cisco OpenH264 and press Install Selected; on the Development Boards page leave ESP32 ticked and press Install Selected | the progress list moves item by item; both pages let you go on when done; afterwards `idf.py --version` works in a new terminal |
+| 33 | On the Extra Software page tick Cisco OpenH264 and press Install Selected; on the Development Boards page leave ESP32 ticked and press Install Selected | the progress list moves item by item; both pages let you go on when done; afterwards, in a new terminal, `get_idf` then `idf.py --version` works |
 | 34 | After the first login | the Welcome to nisse tour opens once, its Sign In to Claude page has a button that opens the setup window, and nothing else opens at the same time |
+
+## Results, 2026-12-08 (live ISO of 2026-12-08; a fresh install from it), by nisse-screen
+
+| Steps | Result | Note |
+|---|---|---|
+| 27 | ok | a short code: "That code did not work." and the box stays; a refused full code: back to Sign In with "That code was not accepted. Press Sign In to get a new code." (N-515f) |
+| 31 | ok | the last page has no Fedora feedback block (N-516d) |
+| 32 | ok | Firefox was installed by the Web Browser choice (N-306i); then the options page held Next for a pending removal of it (N-306j, fixed after) |
+| 33 | ok | ESP32 installed from the boards page; `get_idf` then `idf.py --version` says ESP-IDF v5.5.6 |
+| 34 | ok | the tour alone at the first login (N-515g) |
 
 ## Results, 2026-12-07 (live ISO of 2026-12-07; HISTORY and BROKEN from handcheck-1207b)
 

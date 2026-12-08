@@ -18,7 +18,7 @@
 
 Name:           nisse-setup
 Version:        0.1
-Release:        14%{?dist}
+Release:        15%{?dist}
 Summary:        nisse's first-boot setup wizard (a fork of KDE Plasma Setup)
 License:        (GPL-2.0-or-later or GPL-3.0-or-later) and GPL-2.0-or-later and GPL-3.0-or-later and (LGPL-2.0-or-later or LGPL-3.0-or-later) and (LGPL-2.1-or-later or LGPL-3.0-or-later) and LGPL-2.1-or-later and BSD-2-Clause and CC0-1.0
 URL:            https://github.com/rnix90/nisse
@@ -125,6 +125,9 @@ cp -p %{_vpath_srcdir}/LICENSES/* licenses/
 %{_datadir}/nisse-setup/
 
 %changelog
+* Tue Dec 08 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-15
+- An option the machine already has starts ticked, so the browser chosen earlier in setup is not a pending removal (N-306j)
+
 * Mon Dec 07 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-14
 - The setup account's hidden autostart entries are plain 0644 files (N-310a)
 

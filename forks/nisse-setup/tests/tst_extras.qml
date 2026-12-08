@@ -65,6 +65,15 @@ TestCase {
         compare(Extras.initial(undefined, shown), []);
     }
 
+    function test_what_the_machine_already_has_starts_ticked() {
+        // N-306j (seen 2026-12-08): the Web Browser choice installs Firefox through nisse-extras, so the options page found it
+        // installed but not in its answer; Next stayed off, and Install Selected would have removed the browser just chosen
+        const shown = [{id: "chrome", installed: false}, {id: "firefox", installed: true}, {id: "steam", installed: false}];
+        compare(Extras.initial([], shown), ["firefox"]);
+        compare(Extras.initial(["steam"], shown), ["firefox", "steam"]);
+        compare(Extras.initial(undefined, shown), ["firefox"]);
+    }
+
     function test_what_is_installed_is_what_the_machine_has() {
         compare(Extras.installedIds([{id: "a", installed: true}, {id: "b", installed: false}, {id: "c", installed: true}]), ["a", "c"]);
     }

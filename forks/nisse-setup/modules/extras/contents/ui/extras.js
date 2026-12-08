@@ -57,10 +57,12 @@ function titleOf(items, id) {
     return found ? found.title : id;
 }
 
-// The ticks a page starts from: what the answer says (the choice's default is the answer until one is given), among the options it shows.
+// The ticks a page starts from: what the answer says (the choice's default is the answer until one is given), and what the machine already
+// has (N-306j: the Web Browser choice installs Firefox or Chrome through nisse-extras too, and an unticked installed option would be a
+// pending removal), among the options it shows, in their order.
 function initial(effective, items) {
     const wanted = effective || [];
-    return items.filter(i => wanted.indexOf(i.id) >= 0).map(i => i.id);
+    return items.filter(i => wanted.indexOf(i.id) >= 0 || i.installed).map(i => i.id);
 }
 
 function installedIds(items) {
