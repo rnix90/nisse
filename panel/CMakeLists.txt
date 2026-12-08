@@ -34,10 +34,8 @@ set_tests_properties(tst_chat PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
 foreach(style breeze desktop)
     add_test(NAME tst_wheel_${style} COMMAND tst_chat -input ${CMAKE_CURRENT_SOURCE_DIR}/tests/tst_wheel.qml)
     set_tests_properties(tst_wheel_${style} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_CONTROLS_STYLE=org.kde.${style}")
-    # the help buttons under the styles the panel really runs in (N-518b); only that test for now: three other choices tests lose
-    # their clicks under these styles (N-518c)
-    add_test(NAME tst_choices_${style} COMMAND tst_chat -input ${CMAKE_CURRENT_SOURCE_DIR}/tests/tst_choices.qml
-             choices::test_every_help_button_shows_its_icon_at_a_real_size)
+    # the Choices section under the styles the panel really runs in (N-518b, N-518c: their dialogs fade out, so the test waits)
+    add_test(NAME tst_choices_${style} COMMAND tst_chat -input ${CMAKE_CURRENT_SOURCE_DIR}/tests/tst_choices.qml)
     set_tests_properties(tst_choices_${style} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_CONTROLS_STYLE=org.kde.${style}")
 endforeach()
 

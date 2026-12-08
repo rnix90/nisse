@@ -84,7 +84,22 @@ TestCase {
     function part(name) { return findChild(view, name) }
     function sent() { return JSON.stringify(stub.changes) }
 
+    // Under Plasma's styles a dialog fades out: until it is gone its overlay takes the clicks (N-518c). Answer, then wait.
+    function answer(dialog, yes) {
+        if (yes)
+            dialog.accept()
+        else
+            dialog.reject()
+        tryCompare(dialog, "visible", false)
+    }
+
     function init() {
+        for (var d of ["termsDialog", "removeDialog"]) {
+            if (part(d) !== null && part(d).visible) {
+                part(d).close()
+                tryCompare(part(d), "visible", false)
+            }
+        }
         view.visible = true
         view.viewing = true
         stub.next = ""
@@ -191,14 +206,14 @@ TestCase {
         tryCompare(part("termsDialog"), "opened", true)
         compare(sent(), "[]")
         compare(part("termsText").text, "What it is: Ollama.")
-        part("termsDialog").reject()
+        answer(part("termsDialog"), false)
         tryCompare(part("termsDialog"), "visible", false)
         compare(sent(), "[]")
         compare(c.currentText, "Claude")
         c.currentIndex = 1
         c.activated(1)
         tryCompare(part("termsDialog"), "opened", true)
-        part("termsDialog").accept()
+        answer(part("termsDialog"), true)
         compare(sent(), '[["eye","local"]]')
     }
 
@@ -218,13 +233,13 @@ TestCase {
         mouseClick(part("box_chrome"))
         tryCompare(part("termsDialog"), "opened", true)
         compare(part("box_chrome").checked, false)
-        part("termsDialog").reject()
+        answer(part("termsDialog"), false)
         tryCompare(part("termsDialog"), "visible", false)
         compare(part("box_chrome").checked, false)
         compare(part("apply_extras").enabled, false)
         mouseClick(part("box_chrome"))
         tryCompare(part("termsDialog"), "opened", true)
-        part("termsDialog").accept()
+        answer(part("termsDialog"), true)
         compare(part("box_chrome").checked, true)
         mouseClick(part("apply_extras"))
         compare(sent(), '[["extras","chrome"]]')
@@ -236,12 +251,12 @@ TestCase {
         tryCompare(part("removeDialog"), "opened", true)
         compare(sent(), "[]")
         compare(part("removeText").text, "Remove T arduino?")
-        part("removeDialog").reject()
+        answer(part("removeDialog"), false)
         tryCompare(part("removeDialog"), "visible", false)
         compare(sent(), "[]")
         mouseClick(part("apply_boards"))
         tryCompare(part("removeDialog"), "opened", true)
-        part("removeDialog").accept()
+        answer(part("removeDialog"), true)
         compare(sent(), '[["boards",""]]')
     }
 
@@ -377,12 +392,12 @@ TestCase {
         mouseClick(button)
         tryCompare(part("removeDialog"), "opened", true)
         compare(part("removeText").text, "Remove the local model?")
-        part("removeDialog").reject()
+        answer(part("removeDialog"), false)
         tryCompare(part("removeDialog"), "visible", false)
         compare(stub.removed, 0)
         mouseClick(button)
         tryCompare(part("removeDialog"), "opened", true)
-        part("removeDialog").accept()
+        answer(part("removeDialog"), true)
         compare(stub.removed, 1)
         stub.busy = "eye"
         compare(button.enabled, false)
