@@ -9,22 +9,22 @@ the host's speakers):
 
 - **LIVE** boots the ISO itself: a fresh desktop, nothing installed. Used for the sidebar, the tray, the sound theme and the badge.
 
-      tools/vm/run-vm.sh D:/nisse-build-vm/handcheck-1207b/live.qcow2 --iso D:/nisse-build-vm/out/nisse-live.iso --audio
+      tools/vm/run-vm.sh D:/nisse-build-vm/handcheck-1208/live.qcow2 --iso D:/nisse-build-vm/out/nisse-live.iso --audio
 
 - **HISTORY** is a copy of the disk the install-to-disk test made, with two real package changes in its history. Used for System
   history and Undo (steps 15 to 19).
 
-      tools/vm/run-vm.sh D:/nisse-build-vm/handcheck-1207b/history.qcow2 --audio
+      tools/vm/run-vm.sh D:/nisse-build-vm/handcheck-1208/history.qcow2 --audio
 
 - **BROKEN** is the same disk with an update applied that fails its own health check after the restart. Used for the watchdog's
   countdown notice (steps 20 to 23). Boot it, then log in within about three minutes (see that section).
 
-      tools/vm/run-vm.sh D:/nisse-build-vm/handcheck-1207b/broken.qcow2 --audio
+      tools/vm/run-vm.sh D:/nisse-build-vm/handcheck-1208/broken.qcow2 --audio
 
-On the two installed machines log in as the user the harness made (the name and password are in `D:/nisse-build-vm/inst-1207b/harness-login.txt`;
+On the two installed machines log in as the user the harness made (the name and password are in `D:/nisse-build-vm/inst-1208/harness-login.txt`;
 a throwaway virtual machine). The disks are copies: closing a window and starting again from the same file continues where it
-left off. To repeat a step from the start, copy both files of that machine back from `D:/nisse-build-vm/handcheck-1207b/pristine/`.
-Both disks are layers on `D:/nisse-build-vm/inst-1207b/target.qcow2`, so that file has to stay where it is.
+left off. To repeat a step from the start, copy both files of that machine back from `D:/nisse-build-vm/handcheck-1208/pristine/`.
+Both disks are layers on `D:/nisse-build-vm/inst-1208/target.qcow2`, so that file has to stay where it is.
 
 A mouse that is captured by a VM window is released with Ctrl+Alt+G.
 
