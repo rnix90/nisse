@@ -147,6 +147,12 @@ def css(pal):
     --brand-default: {mix(l("accent"), 88, l("text"))};
     --brand-default-dark: {mix(l("accent"), 70, l("text"))};
 }}
+
+/* the last page's "Send us feedback" block points at Fedora's forum and has no setting (anaconda-webui 68, Feedback.jsx): not shown
+   in nisse's installer (N-516d) */
+.feedback-section {{
+    display: none !important;
+}}
 """
 
 

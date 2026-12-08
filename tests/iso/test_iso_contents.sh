@@ -499,7 +499,9 @@ for f in branding.css logo.png favicon.ico apple-touch-icon.png; do
 done
 grep -qx 'ID=nisse' "$root/etc/os-release" || grep -qx 'ID=nisse' "$root/usr/lib/os-release" || fail "os-release ID is not nisse, so cockpit would not pick the nisse branding folder"
 grep -qF '#e0623f' "$root/usr/share/cockpit/branding/nisse/branding.css" || fail "the installer branding has no Ember"
-echo "installer look: the nisse cockpit branding folder is in the image and matches the os-release ID"
+# N-516d: the last page's Fedora feedback block (QR code and forum link) is hidden
+grep -qF '.feedback-section' "$root/usr/share/cockpit/branding/nisse/branding.css" || fail "the installer still shows Fedora's feedback block (no .feedback-section rule)"
+echo "installer look: the nisse cockpit branding folder is in the image and matches the os-release ID, with no Fedora feedback block"
 
 echo "placeholder art: $replaced paths replaced by nisse-branding, $(grep -c '^D ' "$manifest") dropped, generic-logos absent"
 

@@ -152,6 +152,14 @@ def test_the_header_rule_beats_the_installers_own():
     assert "var(--nisse-header-text)" in CSS
 
 
+def test_the_fedora_feedback_block_is_hidden():
+    """N-516d: anaconda-webui 68's Feedback.jsx puts a QR code and discussion.fedoraproject.org on the last page, always, in a
+    `.feedback-section` element (read from its source map in the build VM, 2026-12-07); nisse's installer must not send people there."""
+    m = re.search(r"^\.feedback-section \{(.*?)\}", CSS, re.S | re.M)
+    assert m, "no rule for .feedback-section"
+    assert "display: none !important" in m.group(1)
+
+
 def test_the_logo_is_shown_as_the_finished_tile_not_the_installers_white_glyph():
     m = re.search(r"\.anaconda \{.*?\.logo \{(.*?)\}", CSS, re.S)
     assert m

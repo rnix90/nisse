@@ -3,7 +3,7 @@
 
 Name:           nisse-branding
 Version:        0.2
-Release:        7%{?dist}
+Release:        8%{?dist}
 Summary:        nisse logo, icons and system artwork
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -80,6 +80,9 @@ ln -s ../apps/start-here.svg %{buildroot}/usr/share/icons/hicolor/scalable/place
 /usr/share/icons/hicolor/scalable/places/start-here.svg
 
 %changelog
+* Mon Dec 07 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.2-8
+- The installer's last page no longer shows Fedora's feedback QR code and forum link (N-516d)
+
 * Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.2-7
 - The installer's switched-off fields are dark and dimmed like its panels, not mid-grey (N-516a)
 
