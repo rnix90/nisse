@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        33%{?dist}
+Release:        34%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -18,8 +18,6 @@ BuildRequires:  layer-shell-qt-devel
 # the undone changes and the undo rows of System History come from the daemon (N-311a)
 Requires:       nisse-daemon >= 0.1-32
 Requires:       qt6-qtdeclarative
-# the help buttons beside the names in Settings are Kirigami's ContextualHelpButton (N-518a)
-Requires:       kf6-kirigami
 # the layer-shell plugin is loaded at run time, not linked, so it is not found by the automatic dependencies
 Requires:       layer-shell-qt
 # the tray item's six state icons (nisse-tray-<state>-symbolic) are installed by nisse-branding from 0.2-6 (N-415)
@@ -76,6 +74,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Tue Dec 08 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-34
+- The help buttons in Settings are nisse's own, with the help icon at a set size; most of Kirigami's drew a faint dot (N-518b)
+
 * Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-33
 - The "nisse needs you" notice closes once every approval it announced was answered or expired (N-205a)
 - Settings shows each name with a help button for its explanation instead of a paragraph; shorter empty notes (N-518a)

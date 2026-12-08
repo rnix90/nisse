@@ -2,7 +2,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
 
 // The choices setup asked, to be changed later (N-306h): every switch and pick-one choice, and the two checklists. A
 // control shows what is in place; asking for something else goes to the store, which gets an administrator's password.
@@ -185,7 +184,7 @@ ColumnLayout {
                     text: choice.modelData.title
                 }
                 // the explanation of the choice, or of the option in place, behind a help button (N-518a)
-                Kirigami.ContextualHelpButton {
+                HelpButton {
                     objectName: "help_" + choice.modelData.id
                     visible: toolTipText !== ""
                     toolTipText: {
@@ -276,7 +275,7 @@ ColumnLayout {
                             }
                         }
                         // what it is and where it comes from, behind the help button (N-518a)
-                        Kirigami.ContextualHelpButton {
+                        HelpButton {
                             objectName: "help_item_" + entry.modelData.id
                             toolTipText: entry.modelData.summary + "\n\nFrom: " + entry.modelData.source + ". License: "
                                          + entry.modelData.license + "."

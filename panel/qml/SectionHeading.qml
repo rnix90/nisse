@@ -2,7 +2,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
 
 // A section's name in Settings, and its explanation behind a help button beside it (N-518a, Bert 2026-12-06: on screen just a
 // good name; the explanation shown on hover, and on click, tap or the keyboard).
@@ -20,7 +19,7 @@ RowLayout {
         font.bold: true
     }
 
-    Kirigami.ContextualHelpButton {
+    HelpButton {
         objectName: root.helpName
         visible: root.help !== ""
         toolTipText: root.help

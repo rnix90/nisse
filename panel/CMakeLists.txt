@@ -12,7 +12,7 @@ qt_add_executable(nisse-panel src/main.cpp)
 qt_add_qml_module(nisse-panel
     URI Nisse.Panel
     VERSION 1.0
-    QML_FILES qml/Main.qml qml/ChatView.qml qml/AuditView.qml qml/StatusBar.qml qml/ApprovalsView.qml qml/SessionTabs.qml qml/RemoteSwitch.qml qml/KillSwitchBar.qml qml/ConfigView.qml qml/ConnectionBanner.qml qml/DevicesView.qml qml/UndoView.qml qml/SavedPasswords.qml qml/ChoicesView.qml qml/PageComboBox.qml qml/SectionHeading.qml
+    QML_FILES qml/Main.qml qml/ChatView.qml qml/AuditView.qml qml/StatusBar.qml qml/ApprovalsView.qml qml/SessionTabs.qml qml/RemoteSwitch.qml qml/KillSwitchBar.qml qml/ConfigView.qml qml/ConnectionBanner.qml qml/DevicesView.qml qml/UndoView.qml qml/SavedPasswords.qml qml/ChoicesView.qml qml/PageComboBox.qml qml/SectionHeading.qml qml/HelpButton.qml
     SOURCES src/DaemonClient.h src/DaemonClient.cpp src/ApprovalNotifier.h src/ApprovalNotifier.cpp
             src/MicWatcher.h src/MicWatcher.cpp src/DesktopNotify.h src/DesktopNotify.cpp src/LauncherBadge.h src/LauncherBadge.cpp
             src/Sidebar.h src/Sidebar.cpp src/PanelService.h src/PanelService.cpp src/LayerShellDock.h src/LayerShellDock.cpp
@@ -34,6 +34,11 @@ set_tests_properties(tst_chat PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
 foreach(style breeze desktop)
     add_test(NAME tst_wheel_${style} COMMAND tst_chat -input ${CMAKE_CURRENT_SOURCE_DIR}/tests/tst_wheel.qml)
     set_tests_properties(tst_wheel_${style} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_CONTROLS_STYLE=org.kde.${style}")
+    # the help buttons under the styles the panel really runs in (N-518b); only that test for now: three other choices tests lose
+    # their clicks under these styles (N-518c)
+    add_test(NAME tst_choices_${style} COMMAND tst_chat -input ${CMAKE_CURRENT_SOURCE_DIR}/tests/tst_choices.qml
+             choices::test_every_help_button_shows_its_icon_at_a_real_size)
+    set_tests_properties(tst_choices_${style} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_CONTROLS_STYLE=org.kde.${style}")
 endforeach()
 
 # The install choices as Settings reads and changes them (N-306h): scripts stand in for the programs.

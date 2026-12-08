@@ -137,6 +137,23 @@ TestCase {
         compare(part("help_eye").visible, false, "a choice with nothing to explain has no help button")
     }
 
+    function test_every_help_button_shows_its_icon_at_a_real_size() {
+        // N-518b (seen 2026-12-08 under Plasma's style): Kirigami's help button beside Eye, the boards and the options drew no icon,
+        // a faint dot, while the one beside Web Browser drew its (i); each one is nisse's own HelpButton now, sized and named outright
+        var now = listing()
+        now[1].description = "SSH lets you open a terminal here from another computer."
+        now[3].options[0].description = "Claude looks itself."
+        stub.choices = JSON.stringify(now)
+        tryVerify(function () { return part("help_eye") !== null && part("help_eye").visible })
+        for (var name of ["help_ssh", "help_eye", "help_item_esp32"]) {
+            var b = part(name)
+            verify(b !== null && b.visible, name)
+            compare(b.icon.name, "help-contextual", name)
+            verify(b.width >= 16 && b.height >= 16, name + " is " + b.width + "x" + b.height)
+            verify(b.isNisseHelpButton === true, name + " is not nisse's HelpButton")
+        }
+    }
+
     function test_a_warning_stays_on_screen() {
         var c = catalog(false)
         c.items[0].warning = "Large download."
