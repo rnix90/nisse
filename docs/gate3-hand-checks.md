@@ -73,8 +73,9 @@ To raise the approval notice for steps 12 and 13, open Konsole in the LIVE machi
 
 ## INSTALLED: the watchdog's countdown notice (N-310)
 
-The machine is prepared with an update that fails its own health check. After it starts, log in **within about three minutes**:
-the health check gives up after 180 seconds and the countdown starts.
+The machine is prepared with an update that fails its own health check. The check fails at once, so the 60-second countdown
+starts about 25 seconds after power-on; a check that hangs instead is given up after 180 seconds. As of 2026-12-07 nobody can log
+in that fast, so steps 20 and 21 wait for N-310a.
 
 | # | Do | Expect |
 |---|---|---|
@@ -101,6 +102,30 @@ installed machine (install with the installer, then go through the first-boot se
 | 32 | In the first-boot setup, on the choices page, pick Firefox under Web Browser and wait | the page waits while Firefox downloads, then goes on; on the desktop Firefox is installed and a web link (for example from Konsole: xdg-open https://example.org) opens in it |
 | 33 | On the Extra Software page tick Cisco OpenH264 and press Install Selected; on the Development Boards page leave ESP32 ticked and press Install Selected | the progress list moves item by item; both pages let you go on when done; afterwards `idf.py --version` works in a new terminal |
 | 34 | After the first login | the Welcome to nisse tour opens once, its Sign In to Claude page has a button that opens the setup window, and nothing else opens at the same time |
+
+## Results, 2026-12-07 (live ISO of 2026-12-07; HISTORY and BROKEN from handcheck-1207b)
+
+Done by Claude at Bert's request, through nisse-screen inside each guest (its own pointer and keyboard, so the clicks land where
+QEMU's do not), judged from screenshots. The big flows only (Bert, 2026-12-04). Each installed disk ran on a throwaway overlay.
+
+| Steps | Result | Note |
+|---|---|---|
+| 24 | ok | the window opens on step 1 with the memory note and its own taskbar icon |
+| 25 | ok | it installed in the live session, with the moving bar (N-515d fixed) |
+| 26 | ok | one browser window, the sign-in page loaded, no wallet box and no kwalletd (N-515e fixed) |
+| 27 | wrong | a wrong code returned to "not signed in" without a word and dropped the box (N-515f); the real sign-in was not tried (Bert's account) |
+| 31 | ok | every page dark with the Ember header, switched-off fields dark (N-516a fixed), installed to an empty disk; the last page still shows Fedora's feedback QR code and link (N-516d) |
+| 32 | wrong | Firefox was not installed: nisse-extras gives dnf a "--" that dnf5 refuses, and the choices page went on without a word (N-306i) |
+| 33 | wrong | ESP32: the same dnf failure; the page said "Not everything could be installed" and blamed the network (N-306i) |
+| 34 | wrong | the tour and the Claude Code Setup window open together at the first login, a race between the two autostarts (N-515g), seen on all three disks |
+| 29 | ok | the second login opened nothing |
+| 15-18 | ok | two rows under Yesterday, the confirmation, Cancel, then Undo and Restart: the package is gone and the list shows "Undo, 2 Changes Undone" with both rows dimmed and Undone (N-311a fixed) |
+| 20-21 | wrong | cannot be seen: a failing check fails at once, so the countdown runs out about 85 seconds after power-on, before anyone can log in (N-310a) |
+| 22 | ok | after 60 seconds the update was undone and the machine restarted by itself |
+| 23 | ok | the notice was sent once at the next login (the person's marker holds the rollback time); it was gone before the first picture |
+
+Also seen: the hand test disks were made before their first boot, so every undo also goes back before the first-boot setup, which
+runs again (N-313b). Under WHPX a guest restart hangs the VM, as `tools/vm/vmserver.py` says; each restart was a power-cycle.
 
 ## Results, 2026-12-04 (live ISO of 2026-11-28; HISTORY from the 2026-11-21 install)
 
