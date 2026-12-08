@@ -1,0 +1,44 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Run by the nisse-defaults file triggers (N-516c) with the paths of files just installed under /usr/share/applications or
+# /usr/share/metainfo on stdin, one per line. For each file named in /usr/share/nisse/rebrand.txt (PATH|FIELD|TEXT) it sets that
+# field to TEXT: in a desktop file the untranslated FIELD= line of [Desktop Entry]; in a metainfo file the component's own
+# untranslated <FIELD> element (the one at the indent of its <id>, so a developer's <name> is never touched). Translations and
+# every other line stay. Running it again changes nothing. NISSE_ROOT is a path prefix for tests; it is empty on a real system.
+root="${NISSE_ROOT:-}"
+list="$root/usr/share/nisse/rebrand.txt"
+[ -f "$list" ] || exit 0
+while IFS= read -r f; do
+    [ -f "$root$f" ] || continue
+    grep -v '^#' "$list" | while IFS='|' read -r path field text; do
+        [ "$path" = "$f" ] || continue
+        tmp="$(mktemp)" || continue
+        case "$f" in
+            *.desktop)
+                awk -v k="$field" -v t="$text" '
+                    /^\[/ { group = $0 }
+                    group == "[Desktop Entry]" && index($0, k "=") == 1 { print k "=" t; next }
+                    { print }
+                ' "$root$f" > "$tmp" && cat "$tmp" > "$root$f"
+                ;;
+            *.xml)
+                awk -v k="$field" -v t="$text" '
+                    { lines[NR] = $0 }
+                    indent == "" && match($0, /^[ \t]*<id>/) { indent = substr($0, 1, RLENGTH - 4) }
+                    END {
+                        done = 0
+                        for (i = 1; i <= NR; i++) {
+                            l = lines[i]
+                            if (!done && indent != "" && index(l, indent "<" k ">") == 1 && substr(l, length(indent) + 1, 1) == "<") {
+                                print indent "<" k ">" t "</" k ">"; done = 1; continue
+                            }
+                            print l
+                        }
+                    }
+                ' "$root$f" > "$tmp" && cat "$tmp" > "$root$f"
+                ;;
+        esac
+        rm -f "$tmp"
+    done
+done
+exit 0

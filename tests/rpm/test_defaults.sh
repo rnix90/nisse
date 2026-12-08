@@ -69,6 +69,46 @@ printf '%s\n' /usr/share/applications/org.kde.kwatchgnupg.desktop | NISSE_ROOT="
 grep -qxF 'NoDisplay=true' "$apps/org.kde.kwatchgnupg.desktop" && ! grep -qxF 'NoDisplay=false' "$apps/org.kde.kwatchgnupg.desktop" || fail "an entry that said NoDisplay=false was not turned off"
 echo "ok   the launcher entries of kept-but-unwanted packages are hidden, once, and nothing else is touched"
 
+# N-516c (Bert marked the branding report 2026-12-08): seven upstream texts that read as the distro's identity are reworded by a file
+# trigger, the untranslated field only, whenever their package is installed or updated; the list is /usr/share/nisse/rebrand.txt
+printf '%s\n' "$files" | grep -qxF /usr/share/nisse/rebrand.txt || fail "defaults RPM lacks the rebrand list"
+rb="$scratch/usr/libexec/nisse-rebrand"
+[ -x "$rb" ] || fail "nisse-rebrand is not executable"
+grep -qF /usr/share/metainfo <<< "$trig" && grep -qF /usr/libexec/nisse-rebrand <<< "$trig" || fail "no file trigger on /usr/share/metainfo running nisse-rebrand"
+[ "$(grep -c '/usr/libexec/nisse-rebrand' <<< "$trig")" -ge 2 ] || fail "nisse-rebrand must run from a trigger on /usr/share/applications too"
+[ "$(grep -vc '^#\|^$' "$scratch/usr/share/nisse/rebrand.txt")" = 7 ] || fail "the rebrand list does not have the 7 marked texts"
+if grep -v '^#' "$scratch/usr/share/nisse/rebrand.txt" | LC_ALL=C grep -qP '[^\x00-\x7F]|[<&]'; then fail "the rebrand list has non-ASCII text or a < or & (it is put into XML as is)"; fi
+meta="$scratch/usr/share/metainfo"; mkdir -p "$meta"
+cat > "$meta/org.kde.plasmashell.metainfo.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<component type="desktop-application">
+  <id>org.kde.plasmashell</id>
+  <name>KDE Plasma Desktop</name>
+  <name xml:lang="de">KDE-Plasma-Arbeitsflaeche</name>
+  <summary>Plasma desktop shell</summary>
+</component>
+XML
+cat > "$apps/kdesystemsettings.desktop" <<'DESK'
+[Desktop Entry]
+Name=System Settings
+Comment=Configure KDE Plasma's behavior and appearance
+Comment[de]=Plasma einrichten
+Exec=systemsettings
+
+[Desktop Action x]
+Comment=keep me
+DESK
+printf '%s\n' /usr/share/metainfo/org.kde.plasmashell.metainfo.xml /usr/share/applications/kdesystemsettings.desktop /usr/share/applications/other.desktop | NISSE_ROOT="$scratch" "$rb"
+grep -qxF '  <name>nisse Desktop</name>' "$meta/org.kde.plasmashell.metainfo.xml" || fail "the plasmashell name was not reworded: $(grep '<name' "$meta/org.kde.plasmashell.metainfo.xml")"
+grep -qxF '  <name xml:lang="de">KDE-Plasma-Arbeitsflaeche</name>' "$meta/org.kde.plasmashell.metainfo.xml" || fail "a translated name was touched"
+grep -qxF '  <summary>Plasma desktop shell</summary>' "$meta/org.kde.plasmashell.metainfo.xml" || fail "a field not in the list was touched"
+grep -qxF 'Comment=Configure how your computer looks and behaves' "$apps/kdesystemsettings.desktop" || fail "the System Settings comment was not reworded"
+grep -qxF 'Comment[de]=Plasma einrichten' "$apps/kdesystemsettings.desktop" && grep -qxF 'Comment=keep me' "$apps/kdesystemsettings.desktop" || fail "a translated comment or another group's comment was touched"
+before="$(cat "$meta/org.kde.plasmashell.metainfo.xml" "$apps/kdesystemsettings.desktop")"
+printf '%s\n' /usr/share/metainfo/org.kde.plasmashell.metainfo.xml /usr/share/applications/kdesystemsettings.desktop | NISSE_ROOT="$scratch" "$rb"
+[ "$before" = "$(cat "$meta/org.kde.plasmashell.metainfo.xml" "$apps/kdesystemsettings.desktop")" ] || fail "a second run changed something"
+echo "ok   the marked upstream texts are reworded (untranslated field only), once, and nothing else is touched"
+
 # the lines the list keeps from Fedora must not be overridden here: this package sets only what changed
 for bad in SingleClick loginMode VirtualKeyboardEnabled; do
     if grep -rq "$bad" "$scratch/etc"; then fail "the package overrides $bad (approved line: keep Fedora's value)"; fi

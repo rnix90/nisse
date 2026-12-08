@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-516c (Bert marked docs/branding-sweep-report.md, 2026-12-08): upstream texts that read as the distro's own identity, reworded by
+# /usr/libexec/nisse-rebrand from the nisse-defaults file trigger. One line each: PATH|FIELD|NEW TEXT. FIELD is a desktop-file key
+# (only the untranslated line of [Desktop Entry]) or a metainfo element (only the component's own, untranslated one). Plain ASCII,
+# no < or & (the text goes into XML as it is).
+/usr/share/applications/kdesystemsettings.desktop|Comment|Configure how your computer looks and behaves
+/usr/share/metainfo/org.fedoraproject.fedora.metainfo.xml|name|nisse
+/usr/share/metainfo/org.fedoraproject.fedora.metainfo.xml|summary|The nisse operating system, built on Fedora Linux
+/usr/share/metainfo/org.kde.kio_audiocd.metainfo.xml|summary|Audio CDs in the file manager and other apps, with conversion to other formats
+/usr/share/metainfo/org.kde.kio_gdrive.metainfo.xml|summary|Google Drive in the file manager and other apps
+/usr/share/metainfo/org.kde.plasma.disks.metainfo.xml|summary|Hard disk health monitoring
+/usr/share/metainfo/org.kde.plasmashell.metainfo.xml|name|nisse Desktop

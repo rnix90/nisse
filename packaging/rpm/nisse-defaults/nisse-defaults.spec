@@ -3,7 +3,7 @@
 
 Name:           nisse-defaults
 Version:        0.2
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        The approved nisse desktop defaults for new users
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -13,6 +13,7 @@ Requires:       nisse-theme = %{version}
 Requires:       nisse-release-common
 
 Source1:        nisse-hide-launchers
+Source2:        nisse-rebrand
 
 %description
 The system defaults for the nisse desktop that Fedora and Plasma do not already
@@ -20,7 +21,8 @@ set: Night Light on, following the automatic day-night schedule, at 4500 K, and
 the nisse terminal profile as the default. The one mail suite program that
 starts at login (Calendar Reminders) is turned off, and a file trigger hides
 the launcher entries of packages that stay on the disk because something
-requires them.
+requires them. A second file trigger rewords a few upstream descriptions that
+read as the name of the system itself.
 Every other approved default is Fedora's or Plasma's own value, kept on purpose,
 and is checked by the image tests. The approved list is in the source tree.
 
@@ -38,9 +40,19 @@ install -pm 0644 %{nisse_root}/assets/defaults/xdg/konsolerc %{buildroot}%{_data
 install -pm 0644 %{nisse_root}/assets/defaults/xdg/kalendaracrc %{buildroot}%{_sysconfdir}/xdg/kalendaracrc
 install -Dpm 0644 %{nisse_root}/assets/defaults/hidden-launchers.txt %{buildroot}%{_datadir}/nisse/hidden-launchers.txt
 install -Dpm 0755 %{SOURCE1} %{buildroot}%{_libexecdir}/nisse-hide-launchers
+install -Dpm 0644 %{nisse_root}/assets/defaults/rebrand.txt %{buildroot}%{_datadir}/nisse/rebrand.txt
+install -Dpm 0755 %{SOURCE2} %{buildroot}%{_libexecdir}/nisse-rebrand
 
 %transfiletriggerin -- %{_datadir}/applications
-%{_libexecdir}/nisse-hide-launchers
+# both helpers read the same list of paths
+list="$(mktemp)"
+cat > "$list"
+%{_libexecdir}/nisse-hide-launchers < "$list"
+%{_libexecdir}/nisse-rebrand < "$list"
+rm -f "$list"
+
+%transfiletriggerin -- %{_datadir}/metainfo
+%{_libexecdir}/nisse-rebrand
 
 %files
 %license licenses/LICENSE
@@ -48,9 +60,14 @@ install -Dpm 0755 %{SOURCE1} %{buildroot}%{_libexecdir}/nisse-hide-launchers
 %config(noreplace) %{_sysconfdir}/xdg/kalendaracrc
 %{_datadir}/nisse/hidden-launchers.txt
 %{_libexecdir}/nisse-hide-launchers
+%{_datadir}/nisse/rebrand.txt
+%{_libexecdir}/nisse-rebrand
 %config(noreplace) %{_datadir}/kde-settings/kde-profile/default/xdg/konsolerc
 
 %changelog
+* Tue Dec 08 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.2-5
+- Seven upstream texts that read as the system's own name are reworded by a file trigger (N-516c)
+
 * Mon Dec 07 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.2-4
 - KMail's light scheme is taken out again: its toolbar icons stayed near-white on light (Bert: dark until fixed, N-510a)
 

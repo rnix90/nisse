@@ -499,6 +499,20 @@ for f in branding.css logo.png favicon.ico apple-touch-icon.png; do
 done
 grep -qx 'ID=nisse' "$root/etc/os-release" || grep -qx 'ID=nisse' "$root/usr/lib/os-release" || fail "os-release ID is not nisse, so cockpit would not pick the nisse branding folder"
 grep -qF '#e0623f' "$root/usr/share/cockpit/branding/nisse/branding.css" || fail "the installer branding has no Ember"
+# N-516c: the upstream texts Bert marked are reworded in the image (the nisse-defaults file trigger ran when the image was built)
+rebrand="$root/usr/share/nisse/rebrand.txt"
+[ -f "$rebrand" ] || fail "the image has no /usr/share/nisse/rebrand.txt"
+while IFS='|' read -r path field text; do
+    case "$path" in '#'* | '') continue ;; esac
+    [ -f "$root$path" ] || { fail "a reworded file is missing from the image: $path"; continue; }
+    case "$path" in
+        *.desktop) grep -qxF "$field=$text" "$root$path" || fail "$path still has its upstream $field (expected: $text)" ;;
+        *) grep -qF "<$field>$text</$field>" "$root$path" || fail "$path still has its upstream <$field> (expected: $text)" ;;
+    esac
+done < "$rebrand"
+grep -q '<name>KDE Plasma Desktop</name>\|<name>Fedora Linux</name>' "$root/usr/share/metainfo/org.kde.plasmashell.metainfo.xml" "$root/usr/share/metainfo/org.fedoraproject.fedora.metainfo.xml" \
+    && fail "KDE Plasma Desktop or Fedora Linux is still shown as the system's name"
+echo "branding: the marked upstream texts read as nisse (N-516c)"
 # N-516d: the last page's Fedora feedback block (QR code and forum link) is hidden
 grep -qF '.feedback-section' "$root/usr/share/cockpit/branding/nisse/branding.css" || fail "the installer still shows Fedora's feedback block (no .feedback-section rule)"
 echo "installer look: the nisse cockpit branding folder is in the image and matches the os-release ID, with no Fedora feedback block"
