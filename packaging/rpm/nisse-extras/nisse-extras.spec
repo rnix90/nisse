@@ -5,7 +5,7 @@
 
 Name:           nisse-extras
 Version:        0.1
-Release:        7%{?dist}
+Release:        8%{?dist}
 Summary:        The menu of proprietary and third-party options in the first-boot wizard
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -138,6 +138,9 @@ install -Dpm 0644 %{SOURCE17} %{buildroot}%{_datadir}/polkit-1/actions/org.nisse
 %{_datadir}/polkit-1/actions/org.nisse.eye.policy
 
 %changelog
+* Mon Dec 07 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-8
+- No "--" before the package names: dnf5 refuses it, so no option installed on a real machine (N-306i)
+
 * Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-7
 - One install or removal at a time (N-306h)
 - Choosing Claude keeps the downloaded local model; Settings can remove it, with an administrator's password (N-306h)

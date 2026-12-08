@@ -94,6 +94,8 @@ PlasmaSetupComponents.SetupModule {
                     visible: ChoicesUtil.error.length > 0
                     type: Kirigami.MessageType.Error
                     text: ChoicesUtil.error
+                    // the choice that failed is usually further down (the browser is last), so the page shows the message (N-306i)
+                    onVisibleChanged: if (visible) scroll.ScrollBar.vertical.position = 0
                 }
 
                 Repeater {

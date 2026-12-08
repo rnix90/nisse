@@ -18,7 +18,7 @@
 
 Name:           nisse-setup
 Version:        0.1
-Release:        12%{?dist}
+Release:        13%{?dist}
 Summary:        nisse's first-boot setup wizard (a fork of KDE Plasma Setup)
 License:        (GPL-2.0-or-later or GPL-3.0-or-later) and GPL-2.0-or-later and GPL-3.0-or-later and (LGPL-2.0-or-later or LGPL-3.0-or-later) and (LGPL-2.1-or-later or LGPL-3.0-or-later) and LGPL-2.1-or-later and BSD-2-Clause and CC0-1.0
 URL:            https://github.com/rnix90/nisse
@@ -125,6 +125,9 @@ cp -p %{_vpath_srcdir}/LICENSES/* licenses/
 %{_datadir}/nisse-setup/
 
 %changelog
+* Mon Dec 07 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-13
+- The choices page shows a failed choice's message where it can be seen; the options pages no longer blame the network (N-306i)
+
 * Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-12
 - The choices, options, boards and taskbar pages show each name with a help button for its explanation, not a paragraph under it (N-518a)
 

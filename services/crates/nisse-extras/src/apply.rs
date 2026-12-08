@@ -245,7 +245,8 @@ fn dnf(verb: &str, pkgs: &[String]) -> Vec<String> {
     if verb == "remove" {
         v.push("--setopt=clean_requirements_on_remove=true".into());
     }
-    v.push("--".into());
+    // No "--" before the names: dnf5 refuses it ("Unknown argument"; N-306i, found on a real machine). The catalog refuses a name that
+    // starts with "-" (catalog.rs), so a name can never be read as an option.
     v.extend(pkgs.iter().cloned());
     v
 }
@@ -392,7 +393,7 @@ fn install_item(
         .filter(|r| runner.run(&s(&["rpm", "-q", r])).is_ok())
         .collect();
     if !to_replace.is_empty() {
-        let mut fetch = s(&["dnf", "install", "--downloadonly", "-y", "--"]);
+        let mut fetch = s(&["dnf", "install", "--downloadonly", "-y"]);
         fetch.extend(item.packages.iter().cloned());
         if let Err(e) = runner.run(&fetch) {
             undo(&created, &written, &replaced, runner);

@@ -236,7 +236,7 @@ PlasmaSetupComponents.SetupModule {
                     Layout.fillWidth: true
                     visible: root.failed
                     type: Kirigami.MessageType.Error
-                    text: i18nc("@info", "Not everything could be installed. Setup can go on, and it will try the rest again at the next start when there is a network.")
+                    text: i18nc("@info", "Not everything could be installed. Setup can go on, and it will try the rest again at the next start.")
                 }
 
                 Kirigami.InlineMessage {

@@ -73,15 +73,17 @@ impl Runner for Fake {
                 }
             }
             "dnf" => {
-                // what dnf did to the package database, so the next `rpm -q` tells the truth
-                if let Some(dash) = argv.iter().position(|a| a == "--") {
-                    let pkgs = &argv[dash + 1..];
-                    if argv.contains(&"install".to_string()) && !argv.contains(&"--downloadonly".to_string()) {
-                        self.rpm_has.extend(pkgs.iter().cloned());
-                    } else if argv.contains(&"remove".to_string()) {
-                        for p in pkgs {
-                            self.rpm_has.remove(p);
-                        }
+                // dnf5 refuses a bare "--" (N-306i, found on a real machine 2026-12-07): "Unknown argument "--" for command "install""
+                if argv.iter().any(|a| a == "--") {
+                    return Err("dnf failed (2): Unknown argument \"--\" for command \"install\".".into());
+                }
+                // what dnf did to the package database, so the next `rpm -q` tells the truth: the words after the verb that are not options
+                let pkgs: Vec<String> = argv[2..].iter().filter(|a| !a.starts_with('-')).cloned().collect();
+                if argv[1] == "install" && !argv.contains(&"--downloadonly".to_string()) {
+                    self.rpm_has.extend(pkgs);
+                } else if argv[1] == "remove" {
+                    for p in &pkgs {
+                        self.rpm_has.remove(p);
                     }
                 }
                 Ok(String::new())
@@ -287,7 +289,7 @@ fn only_what_the_item_lists_is_removed() {
 fn a_failed_install_leaves_no_repo_behind_and_is_reported() {
     let e = env("fail");
     let mut f = Fake::new();
-    f.failing.insert("install -y -- pkg-a".into());
+    f.failing.insert("install -y pkg-a".into());
     let out = apply(&e.cat, &e.paths, &mut f, &want(&["fa"])).unwrap();
     assert_eq!(out.failed.len(), 1);
     assert_eq!(out.failed[0].0, "fa");
@@ -299,7 +301,7 @@ fn a_failed_install_leaves_no_repo_behind_and_is_reported() {
 fn a_failure_in_one_item_does_not_stop_the_others() {
     let e = env("others");
     let mut f = Fake::new();
-    f.failing.insert("install -y -- pkg-a".into());
+    f.failing.insert("install -y pkg-a".into());
     let out = apply(&e.cat, &e.paths, &mut f, &want(&["fa", "chrome"])).unwrap();
     assert_eq!(out.failed.len(), 1);
     assert_eq!(installed(&e.paths), vec!["chrome"]);
@@ -315,18 +317,18 @@ fn a_replacing_item_removes_what_it_replaces_first_and_puts_it_back_on_untick() 
     let remove = f
         .log
         .iter()
-        .position(|c| c.join(" ") == "dnf remove -y --setopt=clean_requirements_on_remove=true -- sunshine")
+        .position(|c| c.join(" ") == "dnf remove -y --setopt=clean_requirements_on_remove=true sunshine")
         .expect("removes the clean build");
     let install = f
         .log
         .iter()
-        .position(|c| c.join(" ") == "dnf install -y -- Sunshine")
+        .position(|c| c.join(" ") == "dnf install -y Sunshine")
         .expect("installs the full build");
     assert!(remove < install);
     apply(&e.cat, &e.paths, &mut f, &want(&[])).unwrap();
     assert_eq!(
         f.log.last().unwrap().join(" "),
-        "dnf install -y -- sunshine",
+        "dnf install -y sunshine",
         "the clean build comes back"
     );
 }
@@ -337,10 +339,10 @@ fn a_replacing_item_that_fails_puts_the_replaced_package_back() {
     let mut f = Fake::new();
     f.fingerprint = "1827C306E9944D99DF4CACF143B84301E4F68234".into();
     f.rpm_has.insert("sunshine".into());
-    f.failing.insert("install -y -- Sunshine".into());
+    f.failing.insert("install -y Sunshine".into());
     let out = apply(&e.cat, &e.paths, &mut f, &want(&["swap"])).unwrap();
     assert_eq!(out.failed.len(), 1);
-    assert_eq!(f.log.last().unwrap().join(" "), "dnf install -y -- sunshine");
+    assert_eq!(f.log.last().unwrap().join(" "), "dnf install -y sunshine");
 }
 
 #[test]
@@ -396,7 +398,7 @@ fn status_lists_the_installed_in_catalog_order() {
 fn progress_says_what_is_waiting_working_done_or_failed() {
     let e = env("progress");
     let mut f = Fake::new();
-    f.failing.insert("install -y -- pkg-a".into());
+    f.failing.insert("install -y pkg-a".into());
     apply(&e.cat, &e.paths, &mut f, &want(&["fa", "chrome"])).unwrap();
     let p: serde_json::Value = serde_json::from_str(&fs::read_to_string(e.paths.progress_file()).unwrap()).unwrap();
     assert_eq!(p["finished"], true);
@@ -520,7 +522,7 @@ fn a_file_that_was_already_there_is_left_alone() {
 fn a_preseeded_file_is_removed_when_the_install_fails() {
     let e = env("preseed-fail");
     let mut f = Fake::new();
-    f.failing.insert("install -y -- pkg-f".into());
+    f.failing.insert("install -y pkg-f".into());
     let out = apply(&e.cat, &e.paths, &mut f, &want(&["ff"])).unwrap();
     assert_eq!(out.failed.len(), 1);
     assert!(!real(&e, "/etc/default/ff").exists());
@@ -558,7 +560,7 @@ fn a_replacing_item_downloads_before_it_removes() {
     let rm = f
         .log
         .iter()
-        .position(|c| c.join(" ") == "dnf remove -y --setopt=clean_requirements_on_remove=true -- sunshine")
+        .position(|c| c.join(" ") == "dnf remove -y --setopt=clean_requirements_on_remove=true sunshine")
         .unwrap();
     assert!(dl < rm);
 }
@@ -730,11 +732,11 @@ fn a_shared_package_that_was_there_before_nisse_is_never_removed() {
 }
 
 #[test]
-fn a_package_name_that_could_act_as_an_option_never_reaches_dnf() {
-    // the catalog refuses it (tests/catalog.rs); apply also puts "--" before the names as a second line of defence
+fn the_package_names_follow_the_options_with_no_dashes_dnf5_would_refuse() {
+    // N-306i: dnf5 refuses "--"; a name that could act as an option is refused by the catalog instead (tests/catalog.rs)
     let e = env("dashdash");
     let mut f = Fake::new();
     apply(&e.cat, &e.paths, &mut f, &want(&["fa"])).unwrap();
     let install = f.log.iter().find(|c| c[0] == "dnf").unwrap();
-    assert_eq!(install.join(" "), "dnf install -y -- pkg-a");
+    assert_eq!(install.join(" "), "dnf install -y pkg-a");
 }

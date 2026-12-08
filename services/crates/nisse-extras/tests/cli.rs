@@ -26,7 +26,8 @@ impl Env {
             "gpg",
             &format!("echo 'pub:-:4096:1:AAAA:1:::-:::scESC:'; echo 'fpr:::::::::{GOOGLE_FP}:'\n"),
         );
-        e.script("dnf", "echo \"dnf $*\" >> \"$NISSE_LOG\"\n[ -n \"$NISSE_DNF_FAIL\" ] && { echo 'Failed to download metadata' >&2; exit 1; }\nexit 0\n");
+        // like dnf5 it refuses a bare "--" (N-306i)
+        e.script("dnf", "echo \"dnf $*\" >> \"$NISSE_LOG\"\nfor a in \"$@\"; do [ \"$a\" = \"--\" ] && { echo 'Unknown argument \"--\"' >&2; exit 2; }; done\n[ -n \"$NISSE_DNF_FAIL\" ] && { echo 'Failed to download metadata' >&2; exit 1; }\nexit 0\n");
         e.script("rpm", "exit 1\n");
         e
     }
@@ -99,7 +100,7 @@ fn apply_installs_then_status_reports_it_and_an_empty_list_removes_it() {
     let o = e.run(&["apply", "chrome"], false);
     assert!(o.status.success(), "{}", err(&o));
     assert!(
-        e.log().contains("dnf install -y -- google-chrome-stable"),
+        e.log().contains("dnf install -y google-chrome-stable"),
         "{}",
         e.log()
     );
@@ -109,7 +110,7 @@ fn apply_installs_then_status_reports_it_and_an_empty_list_removes_it() {
     assert!(e.run(&["apply", ""], false).status.success());
     assert!(e
         .log()
-        .contains("dnf remove -y --setopt=clean_requirements_on_remove=true -- google-chrome-stable"));
+        .contains("dnf remove -y --setopt=clean_requirements_on_remove=true google-chrome-stable"));
     assert_eq!(out(&e.run(&["status"], false)), "");
     assert!(!e
         .dir
@@ -159,7 +160,7 @@ fn the_group_is_in_the_listing_and_in_apply_and_status() {
     // a board family: apply it with its group
     let o = e.run(&["apply", "--group", "boards", "stm32"], false);
     assert!(o.status.success(), "{}", err(&o));
-    assert!(e.log().contains("dnf install -y -- arm-none-eabi-gcc-cs arm-none-eabi-gcc-cs-c++ arm-none-eabi-newlib openocd stlink dfu-util"), "{}", e.log());
+    assert!(e.log().contains("dnf install -y arm-none-eabi-gcc-cs arm-none-eabi-gcc-cs-c++ arm-none-eabi-newlib openocd stlink dfu-util"), "{}", e.log());
     assert_eq!(out(&e.run(&["status", "--group", "boards"], false)), "stm32");
     assert_eq!(out(&e.run(&["status"], false)), "", "the plain status is the extras group");
     // the other group's apply leaves it alone
@@ -194,7 +195,7 @@ fn ensure_installs_one_option_and_leaves_what_is_installed_alone() {
     assert!(e.run(&["apply", "steam"], false).status.success());
     let o = e.run(&["ensure", "firefox"], false);
     assert!(o.status.success(), "{}", err(&o));
-    assert!(e.log().contains("dnf install -y -- firefox"), "{}", e.log());
+    assert!(e.log().contains("dnf install -y firefox"), "{}", e.log());
     assert_eq!(out(&e.run(&["status"], false)), "firefox,steam", "steam is still there");
     assert!(
         !e.log().contains("dnf remove"),
