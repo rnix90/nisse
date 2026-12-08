@@ -74,13 +74,13 @@ To raise the approval notice for steps 12 and 13, open Konsole in the LIVE machi
 ## INSTALLED: the watchdog's countdown notice (N-310)
 
 The machine is prepared with an update that fails its own health check. The check fails at once, so the 60-second countdown
-starts about 25 seconds after power-on; a check that hangs instead is given up after 180 seconds. As of 2026-12-07 nobody can log
-in that fast, so steps 20 and 21 wait for N-310a.
+starts about 25 seconds after power-on; a check that hangs instead is given up after 180 seconds. Since N-310a a failed update is always
+undone, so step 20 is seen only by someone already logged in.
 
 | # | Do | Expect |
 |---|---|---|
-| 20 | Log in and wait | a critical notice: the update failed its checks, undone in 60 seconds, with a **Keep the update** button |
-| 21 | Click **Keep the update** | the notice goes away and nothing is undone this boot |
+| 20 | Log in at once and wait (or watch with nisse-screen) | if logged in in time: a critical warning that the update failed its checks and is undone in 60 seconds, save your work, with no button (N-310a) |
+| 21 | (dropped by N-310a: there is no Keep the Update button) | |
 | 22 | Restart the machine, log in, and this time do not click | after 60 seconds the machine undoes the update and restarts |
 | 23 | Log in again | one notice, once: nisse undid the last update, why, and that your files were not changed |
 

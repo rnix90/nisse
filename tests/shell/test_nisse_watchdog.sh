@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
-# N-310: tests nisse-update-watchdog (when to undo an update, the countdown notice with its Cancel button, the hang limit, the
+# N-310: tests nisse-update-watchdog (when to undo an update, the countdown warning (no button since N-310a), the hang limit, the
 # fallback boot) and nisse-update-notice (the one plain notice after a rollback) against fakes for nisse-rollback, nisse-boot,
 # loginctl, runuser, notify-send and sleep. The fake sleep moves a fake clock and the fake uptime, so a ten-minute limit takes
 # no time. The real rollback on a real disk is tests/e2e/test_rollback.sh.
@@ -141,27 +141,24 @@ n="$(call_line '^runuser')"; r="$(call_line '^rollback')"
 [ -n "$n" ] && [ "$n" -lt "$r" ] && ok "unhealthy: the notice comes before the rollback" || bad "unhealthy: order notice=$n rollback=$r"
 has_call 'runuser -u tester -- env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus' && ok "notice: sent to the user's own session bus as that user" || bad "notice: $(grep runuser "$work/calls")"
 has_call '^runuser .*--expire-time=5000' && ok "notice: stays for the whole countdown (5 s in this test, 60 s in production)" || bad "notice: expire-time: $(grep runuser "$work/calls")"
-has_call '^runuser .*--action=cancel=' && ok "notice: carries a Cancel button (action 'cancel')" || bad "notice: no action"
-has_call '^runuser .*--wait' && ok "notice: waits for the person's answer" || bad "notice: no --wait"
+# N-310a (Bert, 2026-12-07): a failed update is always undone; the notice warns and has no Keep button
+! has_call '^runuser .*--action' && ok "notice: has no button, a failed update is always undone" || bad "notice: still has a button: $(grep runuser "$work/calls")"
+! has_call '^runuser .*--wait' && ok "notice: does not wait for an answer" || bad "notice: still waits for an answer"
+has_call '^runuser .*Save your work' && ok "notice: tells the person to save their work before the restart" || bad "notice: no word on saving: $(grep runuser "$work/calls")"
+! has_call 'Keep the update' && ok "notice: no Keep the Update wording anywhere" || bad "notice: still mentions Keep the update"
 has_call '^runuser .*--urgency=critical' && ok "notice: urgent, so it is not hidden by Do Not Disturb" || bad "notice: not critical"
 has_call '^runuser .*in 5 seconds' && ok "notice: says when it will happen" || bad "notice: no time in the text: $(grep runuser "$work/calls")"
 [ "$(count_calls '^runuser')" = 1 ] && ok "notice: only the graphical user session gets it (not the greeter, not the serial login)" || bad "notice: sent $(count_calls '^runuser') times"
-grep -q 'sleep 1' "$work/calls" && [ "$(count_calls '^sleep 1')" -ge 4 ] && ok "countdown: waits out the countdown a second at a time (so a Cancel is noticed at once)" || bad "countdown: $(grep -c sleep "$work/calls") sleeps"
+grep -q 'sleep 1' "$work/calls" && [ "$(count_calls '^sleep 1')" -ge 4 ] && ok "countdown: waits out the countdown a second at a time (the time to save one's work)" || bad "countdown: $(grep -c sleep "$work/calls") sleeps"
 
-# ---- Cancel
+# ---- a person cannot stop it (N-310a): even a click on the notice does not keep the update
 fresh
 unhealthy_now
 export CLICK=1
 out="$(run run)"; rc=$?
-[ "$rc" = 0 ] && ! has_call '^rollback' && ok "cancel: the person pressed Cancel, nothing is rolled back" || bad "cancel: rc=$rc calls=$(cat "$work/calls")"
-[ -e "$work/run/cancelled" ] && ok "cancel: remembered for the rest of this boot" || bad "cancel: no flag"
-grep -qx 'state=pending-verify' "$work/state/state" && ok "cancel: the update stays pending, so GRUB's fallback still guards the next boots" || bad "cancel: state changed"
-unset CLICK; : > "$work/calls"
-out="$(run run)"; rc=$?
-[ "$rc" = 0 ] && ! has_call '^runuser' && ! has_call '^rollback' && ok "cancel: a second run in the same boot does not ask again" || bad "cancel: asked again: $(cat "$work/calls")"
-rm -f "$work/run/cancelled"; : > "$work/calls"
-out="$(run run)"; rc=$?
-has_call '^rollback' && ok "cancel: the next boot starts clean and acts again (the flag lives in /run)" || bad "cancel: next boot did not act"
+[ "$rc" = 0 ] && has_call '^rollback run 41' && ok "no keeping: a click on the notice changes nothing, the update is undone" || bad "no keeping: rc=$rc calls=$(cat "$work/calls")"
+[ ! -e "$work/run/cancelled" ] && ok "no keeping: nothing is remembered to skip a later run" || bad "no keeping: a cancelled flag was written"
+unset CLICK
 
 # ---- nobody logged in: the countdown still runs, then it rolls back
 fresh

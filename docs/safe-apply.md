@@ -156,8 +156,10 @@ root config, and fails with snapper's words if snapper fails. The daemon turns t
 ### nisse-update-watchdog: when
 
 `nisse-update-watchdog.service` runs on every boot (enabled by the preset) and ends at once when there is nothing to do. It
-acts in three cases, and in each one every person with an active graphical session gets a notice with a **Keep the update**
-button and the countdown, then `nisse-rollback run SNAPSHOT --reason ... --reboot`:
+acts in three cases, and in each one every person with an active graphical session gets a warning and the 60-second countdown
+to save their work, then `nisse-rollback run SNAPSHOT --reason ... --reboot`. There is no button to keep the update (Bert,
+2026-12-07, N-310a): a check that fails outright fails about 23 seconds after power-on, so a Keep button ran out before anyone
+could log in and see it.
 
 | Case | Trigger |
 |---|---|
@@ -165,11 +167,8 @@ button and the countdown, then `nisse-rollback run SNAPSHOT --reason ... --reboo
 | hang | the machine has been up for 600 s and the update still waits for its verdict (the boot or the checks never finished) |
 | fallback | GRUB fell back (`nisse-boot status` says `fell-back=yes`) and the running root is a snapshot: the watchdog settles it with a real rollback to that snapshot, so the machine does not stay on a read-only root |
 
-Pressing the button keeps the update for the rest of this boot (`/run/nisse-update/cancelled`): the update stays
-`pending-verify` and GRUB stays armed, so a machine that cannot boot still falls back; the next boot starts clean and asks
-again. With nobody logged in there is nobody to ask and the countdown runs anyway. The notice goes through `runuser` to each
-person's own session bus (`notify-send --wait --urgency=critical --action=cancel=...`); the login screen and text logins are
-not told. A failed rollback fails the unit and leaves the state `pending-verify`.
+With nobody logged in there is nobody to warn and the countdown runs anyway. The warning goes through `runuser` to each
+person's own session bus (`notify-send --urgency=critical`, no action); the login screen and text logins are not told. A failed rollback fails the unit and leaves the state `pending-verify`.
 
 After the reboot `nisse-update-notice` (an autostart entry at every KDE login) tells each person once, in plain words, that the
 update was undone and why, and that their files were not changed; what a person has been told is one number in their own

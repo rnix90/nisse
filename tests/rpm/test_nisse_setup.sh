@@ -47,6 +47,9 @@ grep -qE '^u nisse-setup ' <<< "$(member usr/lib/sysusers.d/nisse-setup-sysuser.
 tmp="$(member usr/lib/tmpfiles.d/nisse-setup-tmpfiles.conf)"
 grep -q '/run/nisse-setup' <<< "$tmp" && ! grep -q 'plasma-setup' <<< "$tmp" || fail "tmpfiles must use /run/nisse-setup and no plasma-setup path"
 grep -q 'nisse-setup nisse-setup' <<< "$tmp" || fail "tmpfiles must hand /run/nisse-setup to the user nisse-setup"
+# the hide entries are plain files (systemd warned at every login of the setup account that one was marked executable; N-310a)
+bad_mode="$(grep -E '^f /run/nisse-setup/\.config/autostart/' <<< "$tmp" | awk '$3 != "0644"')"
+[ -z "$bad_mode" ] || fail "an autostart hide entry has no explicit 0644 mode: $bad_mode"
 
 # polkit: only the wizard's user, only actions the helper really declares
 rules="$(member usr/share/polkit-1/rules.d/nisse-setup-polkit.rules)"

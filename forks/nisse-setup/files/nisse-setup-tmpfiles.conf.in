@@ -44,15 +44,15 @@ C+ /run/nisse-setup/.config/kglobalaccelrc - - - - ${CMAKE_INSTALL_FULL_DATADIR}
 # hides the autostart entries and masks the user services; every other account,
 # and the live session, is untouched. tests/repo/test_setup_account_quiet.sh
 # refuses a nisse package that ships one without a line here.
-f /run/nisse-setup/.config/autostart/nisse-claude-setup-autostart.desktop - - - - [Desktop Entry]\nType=Application\nHidden=true
-f /run/nisse-setup/.config/autostart/nisse-live-desktop.desktop - - - - [Desktop Entry]\nType=Application\nHidden=true
-f /run/nisse-setup/.config/autostart/nisse-panel-autostart.desktop - - - - [Desktop Entry]\nType=Application\nHidden=true
-f /run/nisse-setup/.config/autostart/nisse-sunshine-config.desktop - - - - [Desktop Entry]\nType=Application\nHidden=true
-f /run/nisse-setup/.config/autostart/nisse-taskbar-pins.desktop - - - - [Desktop Entry]\nType=Application\nHidden=true
-f /run/nisse-setup/.config/autostart/nisse-update-notice.desktop - - - - [Desktop Entry]\nType=Application\nHidden=true
-f /run/nisse-setup/.config/autostart/nisse-welcome-tour-autostart.desktop - - - - [Desktop Entry]\nType=Application\nHidden=true
-f /run/nisse-setup/.config/autostart/org.kde.kdeconnect.daemon.desktop - - - - [Desktop Entry]\nType=Application\nHidden=true
-f /run/nisse-setup/.config/autostart/org.kde.discover.notifier.desktop - - - - [Desktop Entry]\nType=Application\nHidden=true
+f /run/nisse-setup/.config/autostart/nisse-claude-setup-autostart.desktop 0644 - - - [Desktop Entry]\nType=Application\nHidden=true
+f /run/nisse-setup/.config/autostart/nisse-live-desktop.desktop 0644 - - - [Desktop Entry]\nType=Application\nHidden=true
+f /run/nisse-setup/.config/autostart/nisse-panel-autostart.desktop 0644 - - - [Desktop Entry]\nType=Application\nHidden=true
+f /run/nisse-setup/.config/autostart/nisse-sunshine-config.desktop 0644 - - - [Desktop Entry]\nType=Application\nHidden=true
+f /run/nisse-setup/.config/autostart/nisse-taskbar-pins.desktop 0644 - - - [Desktop Entry]\nType=Application\nHidden=true
+f /run/nisse-setup/.config/autostart/nisse-update-notice.desktop 0644 - - - [Desktop Entry]\nType=Application\nHidden=true
+f /run/nisse-setup/.config/autostart/nisse-welcome-tour-autostart.desktop 0644 - - - [Desktop Entry]\nType=Application\nHidden=true
+f /run/nisse-setup/.config/autostart/org.kde.kdeconnect.daemon.desktop 0644 - - - [Desktop Entry]\nType=Application\nHidden=true
+f /run/nisse-setup/.config/autostart/org.kde.discover.notifier.desktop 0644 - - - [Desktop Entry]\nType=Application\nHidden=true
 L /run/nisse-setup/.config/systemd/user/nisse-daemon.service - - - - /dev/null
 L /run/nisse-setup/.config/systemd/user/nisse-fetch-claude.service - - - - /dev/null
 

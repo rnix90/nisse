@@ -3,7 +3,7 @@
 
 Name:           nisse-update
 Version:        0.1
-Release:        8%{?dist}
+Release:        9%{?dist}
 Summary:        Update the system with a way back: snapshot, update, verify
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -111,6 +111,9 @@ install -d %{buildroot}%{_sharedstatedir}/nisse/update
 %dir %{_sharedstatedir}/nisse/update
 
 %changelog
+* Mon Dec 07 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-9
+- A failed update is always undone: the warning has no Keep the Update button and says to save one's work (N-310a)
+
 * Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-8
 - The notice after a rollback says what really happened: a person's own undo, a rollback by hand, or a failed update undone (N-311b)
 - Each of those notices is one short sentence (N-518a)
