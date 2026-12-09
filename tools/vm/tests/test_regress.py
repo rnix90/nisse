@@ -82,11 +82,24 @@ class FakeVm:
     def monitor(self, line):
         self.calls.append(("monitor", line))
 
+    def true_colors(self):
+        self.calls.append(("true_colors", None))
+
     def shot(self, name):
         self.calls.append(("shot", name))
         p = self.folder / name
         png(p)
         return p
+
+
+def test_night_light_is_off_before_the_first_picture(tmp_path, monkeypatch):
+    # 2026-12-08: a run after midnight shot every screen through Night Light's warm tint (15 to 99 percent changed); the goldens
+    # are true colors, so a capture switches it off first, whatever the time of day
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    vm = FakeVm(tmp_path)
+    regress.capture(vm, tmp_path / "out", only=["desktop"])
+    kinds = [k for k, _ in vm.calls]
+    assert "true_colors" in kinds and kinds.index("true_colors") < kinds.index("shot")
 
 
 def test_capture_puts_files_runs_prep_launches_then_sends_keys_and_shoots(tmp_path, monkeypatch):

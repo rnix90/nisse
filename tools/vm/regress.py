@@ -225,6 +225,8 @@ def capture(vm, out_dir, only=None):
     import time as _t
     out_dir = Path(out_dir)  # note: vm.shot() writes where the VM was told to (a local folder), see main()
     out_dir.mkdir(parents=True, exist_ok=True)
+    # the goldens are true colors: Night Light follows the host's clock and tints every screen at night (seen 2026-12-08 after midnight)
+    vm.true_colors()
     want = set(only) if only else set(names())
     want |= {s.crop_of for s in SCREENS if s.name in want and s.crop_of}
     toggle = ("dbus-send --session --dest=org.kde.plasmashell --type=method_call /PlasmaShell "
