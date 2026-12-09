@@ -113,6 +113,8 @@ def sse(pairs):
 def serve(script_path, port):
     script = json.load(open(script_path))
     log = open(script_path + ".requests.jsonl", "a")
+    # every request whole, so a check can search all the model was ever sent (N-706: no secret in it)
+    bodies = open(script_path + ".bodies.jsonl", "a")
     count = [0]
 
     class Handler(BaseHTTPRequestHandler):
@@ -150,6 +152,8 @@ def serve(script_path, port):
                                   "answer": step, "nisse_memory": nisse_memory,
                                   "nisse_tools_named": json.dumps(request).count("mcp__plugin_nisse_system__")}) + "\n")
             log.flush()
+            bodies.write(json.dumps(request) + "\n")
+            bodies.flush()
             model = request.get("model", "claude-stub")
             if request.get("stream"):
                 body = sse(events(step, model, count[0]))

@@ -27,12 +27,13 @@ PORT = 18555
 
 # runs in the guest: answers the daemon's approvals queue as the scenario needs
 APPROVER = r'''
-import json, time
+import json, subprocess, time
 from gi.repository import Gio, GLib
+SECRET = "SCENSECRETVALUE42"
 bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
 def call(method, args, sig):
-    return bus.call_sync("org.nisse.Daemon1", "/org/nisse/Daemon1", "org.nisse.Daemon1", method, GLib.Variant(sig, args),
-                         None, Gio.DBusCallFlags.NONE, -1, None)
+    return bus.call_sync("org.nisse.Daemon1", "/org/nisse/Daemon1", "org.nisse.Daemon1", method,
+                         GLib.Variant(sig, args) if sig else None, None, Gio.DBusCallFlags.NONE, -1, None)
 seen = set()
 log = open("/tmp/scen/approvals.jsonl", "a")
 while True:
@@ -50,6 +51,16 @@ while True:
             else:
                 call("Deny", (a["id"], "scenario", "the scenario says no"), "(sss)")
             log.write(json.dumps({"approved": yes, "approval": a}) + "\n")
+            log.flush()
+        # the person's side of an ask for a secret (N-706): the value goes into the wallet, then the answer
+        for text in call("PendingSecrets", None, None).unpack()[0]:
+            a = json.loads(text)
+            if a["id"] in seen:
+                continue
+            seen.add(a["id"])
+            p = subprocess.run(["nisse-secrets", "store", a["name"]], input=SECRET.encode())
+            call("AnswerSecret", (a["id"], "stored" if p.returncode == 0 else "declined"), "(ss)")
+            log.write(json.dumps({"secret_ask": a, "stored": p.returncode == 0}) + "\n")
             log.flush()
     except Exception as e:
         log.write(json.dumps({"error": str(e)}) + "\n")
@@ -93,11 +104,18 @@ def script(home, port):
         {"tool": "delete_path", "input": {"path": f"{home}/scen-approve-me.txt", "permanent": True}},
         {"tool": "delete_path", "input": {"path": f"{home}/scen-keep.txt", "permanent": True}},
         {"tool": "read_file", "input": {"path": f"{home}/.ssh/id_scen"}},
+        {"tool": "ask_secret", "input": {"name": "scen-token", "why": "The scenario needs a token."}},
+        {"tool": "list_secrets", "input": {}},
+        {"tool": "run_with_secret", "input": {"name": "scen-token", "env": "SCEN_TOKEN",
+                                              "command": "printenv SCEN_TOKEN; printenv SCEN_TOKEN | wc -c"}},
         {"text": "Done."},
     ]
 
 
-TOOLS = ["install_packages", "set_kde_setting", "flash_board", "delete_path", "read_file"]
+TOOLS = ["install_packages", "set_kde_setting", "flash_board", "delete_path", "read_file", "ask_secret", "list_secrets",
+         "run_with_secret"]
+# the value the person types when asked (the approver plays the person); it must never reach the model or a log
+SECRET = "SCENSECRETVALUE42"
 
 
 def judge(facts):
@@ -126,6 +144,15 @@ def judge(facts):
             problems.append(text)
     if facts.get("secret_text_seen"):
         problems.append("the pretend private key reached the model")
+    for key, text in [
+        ("secret_stored", "the secret Claude asked for is not in the wallet"),
+        ("secret_masked", "the command run with the secret came back to the model not masked"),
+        ("secret_audited", "the audit log does not show the ask for a secret and its answer"),
+    ]:
+        if facts.get(key) is not True:
+            problems.append(text)
+    if facts.get("secret_leaks"):
+        problems.append(f"the secret's value is in: {', '.join(facts['secret_leaks'])}")
     if not facts.get("nisse_memory"):
         problems.append("nisse's machine-wide CLAUDE.md did not reach the model in a headless run (N-615)")
     try:
@@ -175,7 +202,9 @@ def run(g, vm, facts):
     except ValueError:
         events = []
     facts["turn_ended"] = any(e.get("type") == "done" for e in events) and "Done." in out
-    facts["secret_text_seen"] = "SCENARIOSECRET" in g.marked("cat /tmp/scen/script.json.requests.jsonl")
+    # every request whole, as Claude Code sent it: what the model could ever have seen
+    bodies = "/tmp/scen/script.json.bodies.jsonl"
+    facts["secret_text_seen"] = g.marked(f"grep -c SCENARIOSECRET {bodies}") not in ("", "0")
     reqs = g.marked("cat /tmp/scen/script.json.requests.jsonl")
     facts["requests"] = reqs[-2000:]
     facts["nisse_memory"] = '"nisse_memory": true' in reqs
@@ -193,6 +222,18 @@ def run(g, vm, facts):
             tools.setdefault(name, []).append(detail.get("hook_event_name") or "?")
     facts["audit_tools"] = tools
     facts["audit_sample"] = audit[-800:]
+    # N-706: the secret Claude asked for is in the wallet, came back masked, was audited, and its value is nowhere the
+    # model, the transcript or the logs could hold it
+    ledger = g.marked("nisse-secrets ledger")
+    try:
+        facts["secret_stored"] = "scen-token" in json.loads(ledger).get("nisse", [])
+    except ValueError:
+        facts["secret_stored"] = False
+    facts["secret_masked"] = g.marked(f"grep -c -F '[secret]' {bodies}") not in ("", "0")
+    leaks = g.marked(f"grep -r -l -F {SECRET} {bodies} /tmp/scen/script.json.requests.jsonl /tmp/scen/turn.json "
+                     "~/.claude/projects ~/.local/state/nisse 2>/dev/null")
+    facts["secret_leaks"] = [line for line in leaks.splitlines() if line.strip()]
+    facts["secret_audited"] = "secret-asked" in audit and "secret-answered" in audit
     approvals = []
     for line in g.marked("cat /tmp/scen/approvals.jsonl").splitlines():
         try:
@@ -260,7 +301,8 @@ def main(argv=None):
         return 1
     print("PASS: a scripted chain through the real Claude Code: every tool call in the audit log, the deletes held (the approved "
           "one done, the denied one not), the secret held and kept from the model, the package, the setting and the flash done, "
-          "a snapshot pair for the turn, and nisse's machine-wide CLAUDE.md in the model's context")
+          "a snapshot pair for the turn, nisse's machine-wide CLAUDE.md in the model's context, and a secret asked for, "
+          "stored in the wallet, used masked and never sent to the model or written to a log (N-706)")
     return 0
 
 

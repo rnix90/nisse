@@ -14,6 +14,7 @@ def passing():
                       {"category": "secret", "approved": False}],
         "cowsay": True, "setting": True, "flashed": True, "approved_gone": True, "denied_kept": True, "turn_ended": True,
         "secret_text_seen": False, "nisse_memory": True, "snapshots_before": "3", "snapshots_after": "7",
+        "secret_stored": True, "secret_leaks": [], "secret_masked": True, "secret_audited": True,
     }
 
 
@@ -47,3 +48,16 @@ def test_no_snapshot_pair_or_no_nisse_memory_fails():
     f["nisse_memory"] = False
     problems = " | ".join(scenario_check.judge(f))
     assert "snapshot pair" in problems and "CLAUDE.md" in problems
+
+
+def test_the_secret_ledger_is_judged():
+    # N-706: asked for, stored in the wallet, used masked, audited, and its value nowhere the model or the logs could see
+    assert {"ask_secret", "list_secrets", "run_with_secret"} <= set(scenario_check.TOOLS)
+    for key, words in [("secret_stored", "not in the wallet"), ("secret_masked", "not masked"),
+                       ("secret_audited", "ask for a secret")]:
+        f = passing()
+        f[key] = False
+        assert any(words in p for p in scenario_check.judge(f)), key
+    f = passing()
+    f["secret_leaks"] = ["/home/t/.claude/projects/x/s.jsonl"]
+    assert any("s.jsonl" in p for p in scenario_check.judge(f))
