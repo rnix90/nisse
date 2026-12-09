@@ -11,6 +11,7 @@ in it. Any other request (a title, a summary) gets a short text. Both the stream
 requests are appended to SCRIPT.requests.jsonl for the check to read.
 """
 import json
+import re
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -29,18 +30,44 @@ def offered(request):
     return {t.get("name") for t in request.get("tools", []) if isinstance(t, dict)}
 
 
+def full_name(short, text):
+    """The full MCP name of a script tool (mcp__plugin_nisse_system__<tool>) as it is named somewhere in the request."""
+    m = re.search(r"mcp__\w+?__" + re.escape(short) + r"\b", text)
+    return m.group(0) if m else None
+
+
+def searches(messages):
+    """How many ToolSearch calls the conversation holds (their results are not script steps)."""
+    n = 0
+    for m in messages:
+        content = m.get("content")
+        if m.get("role") == "assistant" and isinstance(content, list):
+            n += sum(1 for c in content if isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") == "ToolSearch")
+    return n
+
+
 def next_step(script, request):
-    """The step to answer this request with: a tool call or a text."""
-    first = next((s["tool"] for s in script if "tool" in s), None)
-    if first is None or not any(name.endswith(first) for name in offered(request)):
+    """The step to answer this request with: a tool call or a text. Claude Code defers MCP tools (only their names are in the
+    conversation until ToolSearch loads them), so a scripted conversation whose tools are not offered yet loads them first."""
+    shorts = [s["tool"] for s in script if "tool" in s]
+    if not shorts:
         return {"text": "ok"}
-    i = tool_results(request.get("messages", []))
+    messages = request.get("messages", [])
+    text = json.dumps(messages) + json.dumps(request.get("system", ""))
+    names = offered(request)
+    loaded = {short: next((n for n in names if n.endswith("__" + short)), None) for short in shorts}
+    if all(v is None for v in loaded.values()):
+        wanted = [full_name(short, text) for short in shorts]
+        if not any(wanted) or "ToolSearch" not in names:
+            return {"text": "ok"}           # not the scripted conversation (a title, a summary)
+        unique = list(dict.fromkeys(w for w in wanted if w))
+        return {"tool": "ToolSearch", "input": {"query": "select:" + ",".join(unique)}}
+    i = tool_results(messages) - searches(messages)
     if i >= len(script):
         return {"text": "Done."}
     step = dict(script[i])
     if "tool" in step:
-        # the full name as Claude Code offered it (mcp__plugin_nisse_system__<tool>)
-        step["tool"] = next(n for n in offered(request) if n.endswith(step["tool"]))
+        step["tool"] = loaded.get(step["tool"]) or full_name(step["tool"], text) or step["tool"]
     return step
 
 
@@ -120,7 +147,8 @@ def serve(script_path, port):
             # whether nisse's machine-wide CLAUDE.md reached the model (N-615): it is part of what Claude Code sends
             nisse_memory = "This computer runs nisse" in json.dumps(request.get("system", "")) + json.dumps(request.get("messages", []))
             log.write(json.dumps({"n": count[0], "tools": sorted(offered(request)), "results": tool_results(request.get("messages", [])),
-                                  "answer": step, "nisse_memory": nisse_memory}) + "\n")
+                                  "answer": step, "nisse_memory": nisse_memory,
+                                  "nisse_tools_named": json.dumps(request).count("mcp__plugin_nisse_system__")}) + "\n")
             log.flush()
             model = request.get("model", "claude-stub")
             if request.get("stream"):

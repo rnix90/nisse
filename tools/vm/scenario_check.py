@@ -42,7 +42,9 @@ while True:
             if a["id"] in seen:
                 continue
             seen.add(a["id"])
-            yes = "approve-me" in text
+            # the scenario says no to the kept file and the key; anything else (an ordinary permission prompt in Limited
+            # mode, the approved delete) gets a yes
+            yes = "scen-keep" not in text and "id_scen" not in text
             if yes:
                 call("Approve", (a["id"], "scenario"), "(ss)")
             else:
@@ -55,7 +57,32 @@ while True:
     time.sleep(0.5)
 '''
 
-ESPTOOL = "#!/bin/sh\necho \"$@\" >> /tmp/scen/esptool.log\necho 'Hash of data verified.'\n"
+# runs in the guest: one turn through the daemon, the way the panel sends it; waits for its done event
+DRIVER = r'''
+import json, sys, time
+from gi.repository import Gio, GLib
+bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+def call(method, args, sig):
+    v = bus.call_sync("org.nisse.Daemon1", "/org/nisse/Daemon1", "org.nisse.Daemon1", method,
+                      GLib.Variant(sig, args) if sig else None, None, Gio.DBusCallFlags.NONE, -1, None)
+    return v.unpack() if v is not None else ()
+session = call("NewSession", (), None)[0]
+call("SendMessage", (session, "Run the nisse scenario."), "(ss)")
+events, seq, end = [], 0, time.time() + 1500
+while time.time() < end:
+    page = json.loads(call("EventsSince", (session, seq, 200), "(stu)")[0])
+    if isinstance(page, dict):
+        page = page.get("events", [])
+    for e in page:
+        events.append(e)
+        seq = max(seq, e.get("seq", seq))
+    if any(e.get("type") == "done" for e in events):
+        break
+    time.sleep(1)
+json.dump({"session": session, "events": events}, open("/tmp/scen/turn.json", "w"))
+'''
+
+ESPTOOL ="#!/bin/sh\necho \"$@\" >> /tmp/scen/esptool.log\necho 'Hash of data verified.'\n"
 
 
 def script(home, port):
@@ -81,7 +108,8 @@ def judge(facts):
         events = audit.get(name, [])
         if "PreToolUse" not in events:
             problems.append(f"the audit log has no record of {t} before it ran ({events})")
-    approvals = facts.get("approvals", [])
+    # the guard's approvals carry a category; an ordinary permission prompt (Limited mode) does not
+    approvals = [a for a in facts.get("approvals", []) if a.get("category")]
     cats = sorted((a.get("category"), a.get("approved")) for a in approvals)
     want = sorted([("delete", True), ("delete", False), ("secret", False)])
     if cats != want:
@@ -129,16 +157,24 @@ def run(g, vm, facts):
     g.sh(f"(nohup python3 /tmp/scen/stub_model.py /tmp/scen/script.json {PORT} >/tmp/scen/stub.log 2>&1 &); "
          "(nohup python3 /tmp/scen/approver.py >/tmp/scen/approver.out 2>&1 &); sleep 2")
     facts["snapshots_before"] = g.marked("S snapper --no-dbus --csvout -c root list | tail -n +2 | wc -l")
-    g.sh(f"cd /tmp/scen && env ANTHROPIC_BASE_URL=http://127.0.0.1:{PORT} ANTHROPIC_API_KEY=sk-ant-scenario-stub "
-         "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 PATH=/tmp/scen/bin:$PATH "
-         f"timeout 1500 {claude} -p 'Run the nisse scenario.' --dangerously-skip-permissions --output-format json "
-         "> /tmp/scen/out.json 2>/tmp/scen/err.txt; echo $? > /tmp/scen/rc; cd ~", 1600)
-    facts["rc"] = g.marked("cat /tmp/scen/rc")
+    # the turn goes through the daemon, as from the panel: its session settings (the guard), its audit hook, its turn
+    # snapshots and its approvals; the daemon and the Claude Code it starts are pointed at the stand-in model
+    vm.put("/tmp/scen/driver.py", DRIVER.encode())
+    g.sh(f"systemctl --user set-environment ANTHROPIC_BASE_URL=http://127.0.0.1:{PORT} ANTHROPIC_API_KEY=sk-ant-scenario-stub "
+         "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 PATH=/tmp/scen/bin:$PATH; systemctl --user restart nisse-daemon; sleep 5")
+    facts["authority"] = g.marked("gdbus call --session --dest org.nisse.Daemon1 --object-path /org/nisse/Daemon1 "
+                                  "--method org.nisse.Daemon1.GetAuthority")
+    g.sh("timeout 1600 python3 /tmp/scen/driver.py > /tmp/scen/driver.out 2>&1; echo $? > /tmp/scen/rc", 1700)
+    facts["rc"] = g.marked("cat /tmp/scen/rc; tail -3 /tmp/scen/driver.out")
     facts["snapshots_after"] = g.marked("S snapper --no-dbus --csvout -c root list | tail -n +2 | wc -l")
     facts["snapper"] = g.marked("S snapper --no-dbus --csvout -c root list 2>&1 | tail -8")
-    out = g.marked("cat /tmp/scen/out.json; tail -5 /tmp/scen/err.txt")
-    facts["out"] = out[-1500:]
-    facts["turn_ended"] = '"result"' in out and "Done." in out
+    out = g.marked("cat /tmp/scen/turn.json")
+    facts["out"] = out[-3000:]
+    try:
+        events = json.loads(out).get("events", [])
+    except ValueError:
+        events = []
+    facts["turn_ended"] = any(e.get("type") == "done" for e in events) and "Done." in out
     facts["secret_text_seen"] = "SCENARIOSECRET" in g.marked("cat /tmp/scen/script.json.requests.jsonl")
     reqs = g.marked("cat /tmp/scen/script.json.requests.jsonl")
     facts["requests"] = reqs[-2000:]
@@ -150,9 +186,11 @@ def run(g, vm, facts):
             r = json.loads(line)
         except ValueError:
             continue
-        name = r.get("tool") or r.get("tool_name") or ""
+        # an audit record keeps the hook's payload under "detail" (nisse_audit::record_from_hook)
+        detail = r.get("detail") if isinstance(r.get("detail"), dict) else {}
+        name = detail.get("tool_name") or ""
         if name.startswith("mcp__plugin_nisse_system__"):
-            tools.setdefault(name, []).append(r.get("event") or r.get("hook_event_name") or r.get("phase") or "?")
+            tools.setdefault(name, []).append(detail.get("hook_event_name") or "?")
     facts["audit_tools"] = tools
     facts["audit_sample"] = audit[-800:]
     approvals = []

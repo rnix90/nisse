@@ -49,3 +49,29 @@ def test_the_streamed_tool_call_carries_its_input_as_json():
 def test_the_plain_answer_ends_a_text_turn():
     m = stub_model.message({"text": "hi"}, "m", 1)
     assert m["stop_reason"] == "end_turn" and m["content"][0] == {"type": "text", "text": "hi"}
+
+
+def deferred_req(results, searched):
+    """Claude Code defers MCP tools: they are only named in the conversation until ToolSearch loads them."""
+    msgs = [{"role": "user", "content": [{"type": "text", "text": "<system-reminder>deferred: mcp__plugin_nisse_system__install_packages, "
+                                           "mcp__plugin_nisse_system__set_kde_setting</system-reminder>go"}]}]
+    if searched:
+        msgs.append({"role": "assistant", "content": [{"type": "tool_use", "id": "ts", "name": "ToolSearch", "input": {}}]})
+        msgs.append({"role": "user", "content": [{"type": "tool_result", "tool_use_id": "ts", "content": "loaded"}]})
+    for i in range(results):
+        msgs.append({"role": "assistant", "content": [{"type": "tool_use", "id": f"t{i}", "name": "x", "input": {}}]})
+        msgs.append({"role": "user", "content": [{"type": "tool_result", "tool_use_id": f"t{i}", "content": "ok"}]})
+    tools = [{"name": "Bash"}, {"name": "ToolSearch"}]
+    if searched:
+        tools += TOOLS[1:]
+    return {"model": "m", "messages": msgs, "tools": tools}
+
+
+def test_deferred_tools_are_loaded_with_tool_search_first():
+    step = stub_model.next_step(SCRIPT, deferred_req(0, False))
+    assert step["tool"] == "ToolSearch"
+    assert step["input"] == {"query": "select:mcp__plugin_nisse_system__install_packages,mcp__plugin_nisse_system__set_kde_setting"}
+    # after the search the script starts at its first step; the search's own result does not count as a step
+    assert stub_model.next_step(SCRIPT, deferred_req(0, True))["tool"] == "mcp__plugin_nisse_system__install_packages"
+    assert stub_model.next_step(SCRIPT, deferred_req(1, True))["tool"] == "mcp__plugin_nisse_system__set_kde_setting"
+    assert stub_model.next_step(SCRIPT, deferred_req(2, True)) == {"text": "All done."}
