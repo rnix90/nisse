@@ -1,5 +1,6 @@
 {
   "mcpServers": {
-    "screen": { "type": "stdio", "command": "/usr/bin/nisse-screen-mcp" }
+    "screen": { "type": "stdio", "command": "/usr/bin/nisse-screen-mcp" },
+    "system": { "type": "stdio", "command": "/usr/bin/nisse-tools-mcp" }
   }
 }

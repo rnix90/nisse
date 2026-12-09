@@ -561,3 +561,16 @@ fn the_classifier_never_panics_on_odd_input() {
         }
     }
 }
+
+// N-602: nisse's own tools (`mcp__plugin_nisse_system__*`) are classed by the tool itself, not guessed from the verb: removing
+// a package is local work with its own snapshot pair, so it is free, though "remove" would read as a change elsewhere.
+#[test]
+fn nisse_tools_are_classed_by_their_own_declaration() {
+    for name in ["remove_packages", "install_packages", "update_packages", "search_packages"] {
+        let verdict = classify(&format!("mcp__plugin_nisse_system__{name}"), &json!({"names": ["htop"]}), &cx());
+        assert_eq!(verdict, Verdict::Free, "{name}");
+    }
+    // a tool the registry does not have falls back to the verb guess
+    let verdict = classify("mcp__plugin_nisse_system__delete_everything", &json!({}), &cx());
+    assert!(matches!(verdict, Verdict::Guarded { .. }), "{verdict:?}");
+}

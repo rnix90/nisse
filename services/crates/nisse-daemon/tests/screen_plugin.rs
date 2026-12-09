@@ -19,11 +19,13 @@ fn the_plugin_gives_the_tool_names_the_rest_of_nisse_knows() {
     let plugin = packaged("claude-plugin.json");
     let servers = packaged("claude-plugin-mcp.json");
     let servers = servers["mcpServers"].as_object().unwrap();
-    assert_eq!(servers.len(), 1, "one set of screen tools");
-    let (key, server) = servers.iter().next().unwrap();
-    let prefix = format!("mcp__plugin_{}_{key}__", plugin["name"].as_str().unwrap());
-    assert_eq!(prefix, nisse_audit::SCREEN_TOOLS);
-    assert_eq!(server["command"], "/usr/bin/nisse-screen-mcp");
+    // the screen tools (N-621) and nisse's own tools (Stage 6), each under the prefix the audit and the guard know
+    assert_eq!(servers.len(), 2, "the screen tools and the system tools");
+    let prefix = |key: &str| format!("mcp__plugin_{}_{key}__", plugin["name"].as_str().unwrap());
+    assert_eq!(prefix("screen"), nisse_audit::SCREEN_TOOLS);
+    assert_eq!(servers["screen"]["command"], "/usr/bin/nisse-screen-mcp");
+    assert_eq!(prefix("system"), nisse_tools::PREFIX);
+    assert_eq!(servers["system"]["command"], "/usr/bin/nisse-tools-mcp");
     let market = packaged("claude-marketplace.json");
     assert_eq!(market["plugins"][0]["name"], plugin["name"]);
     assert_eq!(market["plugins"][0]["source"], "./screen");

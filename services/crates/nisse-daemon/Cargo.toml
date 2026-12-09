@@ -22,4 +22,6 @@ zbus = { version = "5", default-features = false, features = ["tokio", "p2p"] }
 [dev-dependencies]
 futures-util = "0.3"
 nisse-screen = { path = "../nisse-screen" }
+# the plugin's system server must give the tool names the guard reads (Stage 6)
+nisse-tools = { path = "../nisse-tools" }
 tokio = { version = "1", features = ["test-util"] }

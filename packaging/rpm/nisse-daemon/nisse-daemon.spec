@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        32%{?dist}
+Release:        33%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -59,6 +59,7 @@ install -Dpm 0755 %{nisse_root}/services/target/release/nisse-daemon %{buildroot
 install -Dpm 0755 %{nisse_root}/services/target/release/nisse-audit-hook %{buildroot}%{_bindir}/nisse-audit-hook
 install -Dpm 0755 %{nisse_root}/services/target/release/nisse-guard-hook %{buildroot}%{_bindir}/nisse-guard-hook
 install -Dpm 0755 %{nisse_root}/services/target/release/nisse-turn-hook %{buildroot}%{_bindir}/nisse-turn-hook
+install -Dpm 0755 %{nisse_root}/services/target/release/nisse-tools-mcp %{buildroot}%{_bindir}/nisse-tools-mcp
 install -Dpm 0644 %{SOURCE1} %{buildroot}%{_userunitdir}/nisse-daemon.service
 install -Dpm 0644 %{SOURCE2} %{buildroot}%{_datadir}/dbus-1/services/org.nisse.Daemon1.service
 install -Dpm 0644 %{SOURCE3} %{buildroot}%{_datadir}/nisse/claude-settings.json
@@ -75,6 +76,7 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %{_bindir}/nisse-audit-hook
 %{_bindir}/nisse-guard-hook
 %{_bindir}/nisse-turn-hook
+%{_bindir}/nisse-tools-mcp
 %{_userunitdir}/nisse-daemon.service
 %{_datadir}/dbus-1/services/org.nisse.Daemon1.service
 %{_datadir}/nisse/claude-settings.json
@@ -84,6 +86,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/managed-settings.json
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-33
+- nisse's own AI tools (Stage 6): the plugin's system server nisse-tools-mcp with the package tools; the guard reads each tool's own guardrail class (N-601 to N-603)
+
 * Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-32
 - ListUndo marks the changes an undo undid and lists each undo with how many changes it undid; Undo refuses a change that was undone already (N-311a)
 

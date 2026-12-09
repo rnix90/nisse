@@ -75,6 +75,18 @@ for f in .claude-plugin/marketplace.json screen/.claude-plugin/plugin.json scree
     member "$plugins/$f" | python3 -c 'import json,sys; json.load(sys.stdin)' || fail "$f is not JSON"
 done
 member "$plugins/screen/.mcp.json" | python3 -c 'import json,sys; assert json.load(sys.stdin)["mcpServers"]["screen"]["command"]=="/usr/bin/nisse-screen-mcp"'     || fail "the plugin must start /usr/bin/nisse-screen-mcp"
+# Stage 6 (N-601 to N-603): nisse's own tools are the plugin's "system" server, so the model sees mcp__plugin_nisse_system__*,
+# the prefix nisse-guard-hook reads each tool's own guardrail class for
+member "$plugins/screen/.mcp.json" | python3 -c 'import json,sys; assert json.load(sys.stdin)["mcpServers"]["system"]["command"]=="/usr/bin/nisse-tools-mcp"' \
+    || fail "the plugin must start /usr/bin/nisse-tools-mcp as its system server"
+printf '%s\n' "$files" | grep -qxF /usr/bin/nisse-tools-mcp || fail "RPM lacks /usr/bin/nisse-tools-mcp"
+tmcp="$(mktemp -d)"; rpm2cpio "$rpmf" | (cd "$tmcp" && cpio -idm --quiet ./usr/bin/nisse-tools-mcp 2>/dev/null)
+said="$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | timeout 10 "$tmcp/usr/bin/nisse-tools-mcp")"
+rm -rf "$tmcp"
+for t in search_packages install_packages remove_packages update_packages; do
+    grep -q "\"$t\"" <<< "$said" || fail "nisse-tools-mcp does not list $t: $said"
+done
+echo "ok   the tools server answers a real MCP handshake and lists the package tools"
 grep -qx 'nisse-screen' <<< "$recs" || fail "nisse-daemon must recommend nisse-screen (the program its plugin starts)"
 # N-220: the contract schema ships with the daemon, as valid JSON that describes the types
 printf '%s\n' "$files" | grep -qxF /usr/share/nisse/daemon-protocol.schema.json || fail "RPM lacks the daemon protocol schema"

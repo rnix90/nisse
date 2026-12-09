@@ -65,6 +65,9 @@ pub fn classify(tool: &str, input: &Value, cx: &Context) -> Verdict {
             .get("file_path")
             .and_then(Value::as_str)
             .and_then(|path| overwrite_check(path, cx, "Write replaces"))
+    } else if let Some(decl) = tool.strip_prefix(nisse_tools::PREFIX).and_then(|name| own_tool(name, input)) {
+        // nisse's own tools say what they need themselves (N-602): a removed package is local, not a change elsewhere
+        decl
     } else if let Some(rest) = tool.strip_prefix("mcp__") {
         mcp(rest)
     } else {
@@ -828,6 +831,26 @@ fn terraform(cmd: &str, args: &[&str]) -> Hit {
         return guarded(Category::Outbound, format!("{cmd} {sub} changes real infrastructure"));
     }
     None
+}
+
+// ---- nisse's own tools
+
+/// The class a nisse tool declares for this input: Some(None) when it is free, Some(Some(hit)) when held; None for a name
+/// the registry does not have (then the verb guess below decides).
+fn own_tool(name: &str, input: &Value) -> Option<Hit> {
+    match nisse_tools::registry().guard(name, input)? {
+        nisse_mcp_core::Guard::Free => Some(None),
+        nisse_mcp_core::Guard::Held { class, reason } => {
+            let category = match class {
+                "delete" => Category::Delete,
+                "overwrite" => Category::Overwrite,
+                "spend" => Category::Spend,
+                // "outbound", and any class this build does not know, is held as outbound rather than let through
+                _ => Category::Outbound,
+            };
+            Some(Some((category, reason)))
+        }
+    }
 }
 
 // ---- MCP tools

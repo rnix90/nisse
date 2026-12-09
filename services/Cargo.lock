@@ -532,6 +532,7 @@ dependencies = [
  "nisse-config",
  "nisse-proto",
  "nisse-screen",
+ "nisse-tools",
  "serde",
  "serde_json",
  "tokio",
@@ -553,6 +554,8 @@ name = "nisse-guard"
 version = "0.1.0"
 dependencies = [
  "nisse-daemon",
+ "nisse-mcp-core",
+ "nisse-tools",
  "serde_json",
  "tokio",
  "zbus",
@@ -585,6 +588,14 @@ dependencies = [
  "serde",
  "serde_json",
  "xkbcommon",
+]
+
+[[package]]
+name = "nisse-tools"
+version = "0.1.0"
+dependencies = [
+ "nisse-mcp-core",
+ "serde_json",
 ]
 
 [[package]]
