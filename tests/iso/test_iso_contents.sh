@@ -780,6 +780,17 @@ done
 grep -q '^set default="0"' "$cfg" || { rm -rf "$grub_dir"; fail "the ISO's default menu entry is not the first, nisse (N-502)"; }
 grep -q 'boot/grub2/themes/nisse' "$cfg" && grep -q 'set theme=' "$cfg" || { rm -rf "$grub_dir"; fail "the ISO's menu does not load the nisse theme (N-502)"; }
 if grep -qE 'menuentry "(Start nisse"|Test this media)|Troubleshooting' "$cfg"; then rm -rf "$grub_dir"; fail "the ISO's menu still has a stock Fedora-style entry (N-502)"; fi
+# N-918a: a release ISO (NISSE_RELEASE=1 for this test, as for its build) boots quiet with the boot screen: no serial console on
+# the nisse entry (only the Start with a Serial Console entry has one)
+if [ "${NISSE_RELEASE:-0}" = 1 ]; then
+    nisse_entry="$(awk '/--id nisse \{/ {on=1} on {print} on && /^\}/ {exit}' "$cfg")"
+    if printf '%s\n' "$nisse_entry" | grep -q 'console=ttyS'; then
+        rm -rf "$grub_dir"; fail "the release ISO's nisse entry has a serial console on its kernel line (N-918a)"
+    fi
+    printf '%s\n' "$nisse_entry" | grep -q 'rhgb' && printf '%s\n' "$nisse_entry" | grep -q 'quiet' \
+        || { rm -rf "$grub_dir"; fail "the release ISO's nisse entry is not quiet with the boot screen (N-918a)"; }
+    echo "ok   release ISO: the nisse entry boots quiet with the boot screen and no serial console (N-918a)"
+fi
 # The SSH choice (N-517): its manifest comes before the taskbar pins, the script is there, openssh-server is in the image, and nothing ships
 # switched on (no nisse drop-in, no enabled sshd).
 [ -f "$root/usr/share/nisse/choices.d/60-ssh.toml" ] || fail "the SSH choice is not in the image (N-517)"

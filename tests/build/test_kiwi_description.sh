@@ -98,6 +98,31 @@ else
     bad "render-kiwi.sh failed on odd values: $(tail -2 "$tmp/render-odd.log" | tr '\n' ' ')"
 fi
 
+# N-918a: a release build (NISSE_RELEASE=1) has no serial console on its kernel line, so the boot screen and quiet boot are what
+# a person sees (the menu's Start with a Serial Console adds it back for a developer); one asked for anyway is refused.
+r2="$tmp/render-release"
+mkdir -p "$r2/tools/build" && cp -a build "$r2/build" && cp tools/build/apply_drops.py "$r2/tools/build/"
+if NISSE_RELEASE=1 bash "$r2/build/render-kiwi.sh" >"$tmp/render-release.log" 2>&1; then
+    line="$(grep -o 'kernelcmdline="[^"]*"' "$r2/out/kiwi-description/nisse/components/nisse-live.xml" | head -1)"
+    case "$line" in
+        *console=ttyS*) bad "the release kernel line has a serial console: $line" ;;
+        *rhgb*quiet* | *quiet*rhgb*) ok "the release kernel line is quiet with the boot screen and no serial console ($line)" ;;
+        *) bad "the release kernel line lacks quiet rhgb: $line" ;;
+    esac
+else
+    bad "render-kiwi.sh failed for a release build: $(tail -2 "$tmp/render-release.log" | tr '\n' ' ')"
+fi
+if NISSE_RELEASE=1 NISSE_KERNELCMDLINE='quiet rhgb console=ttyS0' bash "$r2/build/render-kiwi.sh" >"$tmp/render-release2.log" 2>&1; then
+    bad "a release build took a serial console on its kernel line"
+else
+    grep -q 'serial console' "$tmp/render-release2.log" && ok "a release build refuses a serial console on the kernel line" \
+        || bad "the refusal does not say why: $(tail -1 "$tmp/render-release2.log")"
+fi
+r3="$tmp/render-dev"; mkdir -p "$r3/tools/build" && cp -a build "$r3/build" && cp tools/build/apply_drops.py "$r3/tools/build/"
+bash "$r3/build/render-kiwi.sh" >/dev/null 2>&1
+grep -q 'kernelcmdline="[^"]*console=ttyS0' "$r3/out/kiwi-description/nisse/components/nisse-live.xml" \
+    && ok "the development build keeps the serial console the VM tests follow" || bad "the development build lost its serial console"
+
 # Modes: three vendored files are executable upstream; Windows git drops the bit, so check the index.
 if git rev-parse --git-dir >/dev/null 2>&1; then
     for f in config.sh editbootinstall_rpilegacy.sh root/etc/fstab.script; do

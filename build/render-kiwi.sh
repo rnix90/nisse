@@ -15,7 +15,18 @@ cd "$root"
 rel="$(cat build/FEDORA_RELEASE)"
 prod="$(tr -d '[:space:]' < build/PRODUCT_VERSION)"
 repo="${NISSE_REPO_URL:-dir://$root/out/repo}"
-cmdline="${NISSE_KERNELCMDLINE:-quiet rhgb console=ttyS0 plymouth.ignore-serial-consoles systemd.log_target=console}"
+# NISSE_RELEASE=1 is a release build (N-918a): no serial console, so a person's machine boots quiet with the nisse boot
+# screen; the menu's Start with a Serial Console adds it back for a developer. A serial console asked for anyway is refused.
+if [ "${NISSE_RELEASE:-0}" = 1 ]; then
+    cmdline="${NISSE_KERNELCMDLINE:-quiet rhgb}"
+    case "$cmdline" in
+        *console=ttyS*)
+            echo "render-kiwi: a release build must not have a serial console on its kernel line: $cmdline" >&2
+            exit 1 ;;
+    esac
+else
+    cmdline="${NISSE_KERNELCMDLINE:-quiet rhgb console=ttyS0 plymouth.ignore-serial-consoles systemd.log_target=console}"
+fi
 out="$root/out/kiwi-description"
 
 rm -rf "$out"
