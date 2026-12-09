@@ -116,6 +116,8 @@ def first_login(guest, facts, say):
     facts["import_state"] = state
     guest.vm.put("/var/tmp/chromium_read.py", transfer_check.CHROMIUM_READ.encode())
     facts["app"] = guest.marked(f"rpm -q {transfer_check.APP} >/dev/null && echo yes") == "yes"
+    if not facts["app"]:
+        facts["dnf_journal"] = guest.marked(f"journalctl -b --no-pager | grep -E '{transfer_check.DNF_PARTIES}' | tail -25")
     facts["ssh_key"] = guest.marked("test -s /home/$NAME/.ssh/id_ed25519 && echo yes") == "yes"
     facts["ssh_private"] = guest.marked("stat -c '%a %U' /home/$NAME/.ssh/id_ed25519") == f"600 {guest.user}"
     facts["chromium_login"] = guest.marked("U python3 /var/tmp/chromium_read.py 2>&1") == "ana"

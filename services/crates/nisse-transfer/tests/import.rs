@@ -209,7 +209,8 @@ fn a_locked_wallet_is_tried_again_at_the_next_login() {
 }
 
 // GATE 5: at a first login dnf failed to read its own metadata cache (the system was refreshing it at the same moment) and
-// the app was lost. A failure that is not "no such package" is tried once more with fresh metadata; a gone app is not.
+// the app was lost. A failure that is not "no such package" is tried once more after dnf's generated cache is dropped; a
+// gone app is not.
 #[test]
 fn an_app_that_failed_on_the_cache_is_tried_once_more_with_fresh_metadata() {
     let root = place("apps-retry");
@@ -222,10 +223,29 @@ fn an_app_that_failed_on_the_cache_is_tried_once_more_with_fresh_metadata() {
         "",
         "Failed to load updateinfo cache for repo \"updates\": repopagestore setup failed",
     );
+    f.answer("dnf clean dbcache", 0, "", "");
     f.answer("dnf install -y --refresh cowsay", 0, "", "");
     f.answer("dnf install -y gone-app", 1, "", "No match for argument: gone-app");
     let report = install_apps(&root, &mut f).unwrap();
     assert_eq!(report.installed, ["cowsay"]);
     assert_eq!(report.missing.len(), 1);
-    assert!(!f.ran().iter().any(|l| l == "dnf install -y --refresh gone-app"), "{:?}", f.ran());
+    // --refresh alone keeps the damaged file dnf made (tools/vm/faults/dnf-cache-damaged.toml): the generated cache goes first
+    let ran = f.ran();
+    let clean = ran.iter().position(|l| l == "dnf clean dbcache").expect("the generated cache was not dropped");
+    let again = ran.iter().position(|l| l == "dnf install -y --refresh cowsay").expect("cowsay was not tried again");
+    assert!(clean < again, "{ran:?}");
+    assert!(!ran.iter().any(|l| l == "dnf install -y --refresh gone-app"), "{ran:?}");
+}
+
+#[test]
+fn the_generated_cache_is_dropped_once_however_many_apps_fail() {
+    let root = place("apps-once");
+    fs::write(root.join("apps.json"), r#"{"packages":["a","b"],"flatpaks":[]}"#).unwrap();
+    let mut f = FakeRunner::default();
+    f.answer("rpm -qa", 0, "", "");
+    f.answer("dnf install -y", 1, "", "Curl error (6): Could not resolve host");
+    f.answer("dnf clean dbcache", 0, "", "");
+    let report = install_apps(&root, &mut f).unwrap();
+    assert_eq!(report.missing.len(), 2);
+    assert_eq!(f.ran().iter().filter(|l| *l == "dnf clean dbcache").count(), 1, "{:?}", f.ran());
 }

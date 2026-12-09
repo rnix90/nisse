@@ -135,6 +135,7 @@ def machine_a(a, facts):
 
 
 KEPT = "/var/lib/nisse/import"
+DNF_PARTIES = "dnf|PackageKit|packagekit|nisse-update|makecache|nisse-import"
 
 
 def machine_b(b, blob, facts):
@@ -171,6 +172,9 @@ def machine_b(b, blob, facts):
             break
     facts["import_state"] = state
     facts["app"] = g.marked(f"rpm -q {APP} >/dev/null && echo yes") == "yes"
+    if not facts["app"]:
+        # who else used the package manager then (GATE 5: dnf's own cache failed to load at the first login)
+        facts["dnf_journal"] = g.marked(f"S journalctl -b --no-pager | grep -E '{DNF_PARTIES}' | tail -25")
     facts["ssh_key"] = g.marked("test -s ~/.ssh/id_ed25519 && echo yes") == "yes"
     facts["ssh_private"] = g.marked("stat -c '%a %U' ~/.ssh/id_ed25519") == f"600 {b.user}"
     b.vm.put("/var/tmp/chromium_read.py", CHROMIUM_READ.encode())

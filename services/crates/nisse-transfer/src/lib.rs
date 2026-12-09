@@ -320,14 +320,20 @@ pub fn install_apps(from: &Path, run: &mut dyn Runner) -> Result<Report, String>
         Ok(o) if o.status == 0 => o.stdout.lines().map(str::to_string).collect(),
         _ => Default::default(),
     };
+    let mut cleaned = false;
     for name in apps["packages"].as_array().into_iter().flatten().filter_map(Value::as_str) {
         if name.starts_with('-') || here.contains(name) {
             continue;
         }
         let tried = match run.run(&argv(&["dnf", "install", "-y", name]), None) {
-            // a failed read of dnf's own cache (GATE 5: at a first login, while the system refreshed it): once more with
-            // fresh metadata; a package that is gone is not tried again
+            // dnf's own cache failed to load (GATE 5, at a first login): drop the files dnf made from the metadata, once,
+            // and try again with fresh metadata (--refresh alone keeps a damaged file: tools/vm/faults/dnf-cache-damaged.toml);
+            // a package that is gone is not tried again
             Ok(o) if o.status != 0 && !o.stderr.contains("No match for argument") => {
+                if !cleaned {
+                    let _ = run.run(&argv(&["dnf", "clean", "dbcache"]), None);
+                    cleaned = true;
+                }
                 run.run(&argv(&["dnf", "install", "-y", "--refresh", name]), None)
             }
             other => other,

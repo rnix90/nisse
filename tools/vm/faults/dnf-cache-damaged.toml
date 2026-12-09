@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-517b, found at GATE 5: at a first login an import's `dnf install` failed with "Failed to load updateinfo cache for repo
+# updates ... repopagestore setup failed", and the app was lost. The import now drops dnf's generated cache and tries such
+# a failure once more. This scenario checks that mechanism on a machine. Needs the internet.
+name = "dnf-cache-damaged"
+description = "A damaged updateinfo cache stops a plain dnf install and one with --refresh; after dnf clean dbcache it succeeds."
+
+[[step]]
+run = "S dnf makecache >/dev/null 2>&1; ls /var/cache/libdnf5/updates-*/solv/updates-updateinfo.solvx | head -1"
+output = "updates-updateinfo.solvx"
+timeout = 600
+
+# cut the cached updateinfo in half, as an interrupted write would leave it
+[[step]]
+run = "S sh -c 'f=$(ls /var/cache/libdnf5/updates-*/solv/updates-updateinfo.solvx | head -1); truncate -s $(( $(stat -c %s $f) / 2 )) $f && echo damaged'"
+output = "damaged"
+
+[[step]]
+run = "S dnf install -y cowsay 2>&1 | tail -4"
+output = "Failed to load updateinfo cache"
+timeout = 600
+
+# --refresh alone does not mend it: the metadata is unchanged, so dnf keeps the damaged file it made from it (the first run
+# of this scenario)
+[[step]]
+run = "S dnf install -y --refresh cowsay 2>&1 | tail -4"
+output = "Failed to load updateinfo cache"
+timeout = 900
+
+# what the import does: drop the files dnf made from the metadata, then install with fresh metadata
+[[step]]
+run = "S dnf clean dbcache >/dev/null 2>&1; S dnf install -y --refresh cowsay >/dev/null 2>&1; rpm -q cowsay"
+output = "cowsay-"
+timeout = 900
