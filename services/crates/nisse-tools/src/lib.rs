@@ -6,9 +6,15 @@
 use nisse_mcp_core::{Registry, Tool};
 
 mod args;
+pub mod dev;
+pub mod devices;
 pub mod files;
+pub mod hardware;
+pub mod kde;
+pub mod network;
 pub mod packages;
 pub mod services;
+pub mod windows;
 
 /// The plugin's name for this server (the middle of the tool names the model sees).
 pub const SERVER: &str = "system";
@@ -21,5 +27,11 @@ pub fn registry() -> Registry {
     tools.extend(packages::tools());
     tools.extend(services::tools());
     tools.extend(files::tools());
+    tools.extend(network::tools());
+    tools.extend(hardware::tools());
+    tools.extend(kde::tools());
+    tools.extend(windows::tools());
+    tools.extend(dev::tools());
+    tools.extend(devices::tools());
     Registry::new(tools)
 }

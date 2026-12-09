@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Windows and the desktop (N-609), through KWin and D-Bus: list the windows (KWin's window runner), act on one by its title
+//! (a short KWin script; the title goes in as a JSON string, so it cannot break out of it), launch an app by its desktop id,
+//! switch virtual desktops, and run a global shortcut by its name. Free: they change what is on screen, nothing kept.
+
+use nisse_mcp_core::{Guard, Runner, Tool};
+use serde_json::{json, Value};
+
+use crate::args::{ok, plain, strings, text};
+
+pub fn tools() -> Vec<Box<dyn Tool>> {
+    vec![Box::new(List), Box::new(Act), Box::new(Launch), Box::new(Desktop), Box::new(Shortcut)]
+}
+
+const ACTIONS: &[&str] = &["activate", "close", "minimize", "maximize", "restore", "fullscreen"];
+
+/// The windows in `gdbus` text of krunner1.Match: entries like ('0_{uuid}', 'Title', 'icon', ...).
+fn titles(gvariant: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for part in gvariant.split("('").skip(1) {
+        // id', 'title', ...
+        let Some((id, rest)) = part.split_once("', '") else { continue };
+        if !id.contains("_{") {
+            continue;
+        }
+        let mut title = String::new();
+        let mut chars = rest.chars().peekable();
+        while let Some(c) = chars.next() {
+            match c {
+                '\\' => {
+                    if let Some(n) = chars.next() {
+                        title.push(n);
+                    }
+                }
+                '\'' => break,
+                c => title.push(c),
+            }
+        }
+        out.push(title);
+    }
+    out
+}
+
+struct List;
+impl Tool for List {
+    fn name(&self) -> &'static str {
+        "list_windows"
+    }
+    fn description(&self) -> &'static str {
+        "Lists the open windows by title."
+    }
+    fn schema(&self) -> Value {
+        json!({"type": "object", "properties": {}})
+    }
+    fn undo(&self) -> &'static str {
+        "Nothing to undo: it only reads."
+    }
+    fn guard(&self, _input: &Value) -> Guard {
+        Guard::Free
+    }
+    fn call(&self, _input: &Value, run: &mut dyn Runner) -> Result<Value, String> {
+        let argv = strings(&[
+            "gdbus", "call", "--session", "--dest", "org.kde.KWin", "--object-path", "/WindowsRunner", "--method",
+            "org.kde.krunner1.Match", "",
+        ]);
+        let out = ok("KWin window list", run.run(&argv, None)?)?;
+        Ok(json!({ "windows": titles(&out.stdout) }))
+    }
+}
+
+/// The KWin script that does `action` to the first window whose title contains `title`.
+fn script(title: &str, action: &str) -> String {
+    let what = match action {
+        "activate" => "workspace.activeWindow = w;",
+        "close" => "w.closeWindow();",
+        "minimize" => "w.minimized = true;",
+        "maximize" => "w.setMaximize(true, true);",
+        "restore" => "w.minimized = false; w.setMaximize(false, false); workspace.activeWindow = w;",
+        _ => "w.fullScreen = !w.fullScreen;",
+    };
+    let t = serde_json::to_string(title).unwrap_or_else(|_| "\"\"".into());
+    format!(
+        "const t = {t};\nfor (const w of workspace.windowList()) {{\n  if (w.normalWindow && w.caption.indexOf(t) >= 0) {{ {what} break; }}\n}}\n"
+    )
+}
+
+struct Act;
+impl Tool for Act {
+    fn name(&self) -> &'static str {
+        "window_action"
+    }
+    fn description(&self) -> &'static str {
+        "Activates, closes, minimizes, maximizes, restores or toggles full screen for the first window whose title contains \
+         the text."
+    }
+    fn schema(&self) -> Value {
+        json!({"type": "object", "properties": {"window": {"type": "string"}, "action": {"type": "string", "enum": ACTIONS}}, "required": ["window", "action"]})
+    }
+    fn undo(&self) -> &'static str {
+        "The opposite action; a closed window is opened again with launch_app."
+    }
+    fn guard(&self, _input: &Value) -> Guard {
+        Guard::Free
+    }
+    fn call(&self, input: &Value, run: &mut dyn Runner) -> Result<Value, String> {
+        let window = text(input, "window")?;
+        let action = text(input, "action")?;
+        if !ACTIONS.contains(&action) || window.is_empty() {
+            return Err(format!("Name a window and one of: {}.", ACTIONS.join(", ")));
+        }
+        let path = std::env::temp_dir().join(format!("nisse-window-{}.js", std::process::id()));
+        std::fs::write(&path, script(window, action)).map_err(|e| format!("Could not write the KWin script: {e}."))?;
+        let p = path.to_string_lossy().to_string();
+        let load = strings(&[
+            "gdbus", "call", "--session", "--dest", "org.kde.KWin", "--object-path", "/Scripting", "--method",
+            "org.kde.kwin.Scripting.loadScript", &p, "nisse-window",
+        ]);
+        let loaded = ok("KWin loadScript", run.run(&load, None)?)?;
+        let id: String = loaded.stdout.chars().filter(|c| c.is_ascii_digit()).collect();
+        let start = strings(&[
+            "gdbus", "call", "--session", "--dest", "org.kde.KWin", "--object-path", "/Scripting", "--method",
+            "org.kde.kwin.Scripting.start",
+        ]);
+        let ran = run.run(&start, None);
+        let unload = strings(&[
+            "gdbus", "call", "--session", "--dest", "org.kde.KWin", "--object-path", "/Scripting", "--method",
+            "org.kde.kwin.Scripting.unloadScript", "nisse-window",
+        ]);
+        let _ = run.run(&unload, None);
+        let _ = std::fs::remove_file(&path);
+        ok("KWin script", ran?)?;
+        Ok(json!({ "window": window, "action": action, "script": id }))
+    }
+}
+
+struct Launch;
+impl Tool for Launch {
+    fn name(&self) -> &'static str {
+        "launch_app"
+    }
+    fn description(&self) -> &'static str {
+        "Starts an app by its desktop id, for example org.kde.kate or chromium-browser."
+    }
+    fn schema(&self) -> Value {
+        json!({"type": "object", "properties": {"app": {"type": "string"}}, "required": ["app"]})
+    }
+    fn undo(&self) -> &'static str {
+        "Close it with window_action."
+    }
+    fn guard(&self, _input: &Value) -> Guard {
+        Guard::Free
+    }
+    fn call(&self, input: &Value, run: &mut dyn Runner) -> Result<Value, String> {
+        let app = text(input, "app")?;
+        let app = app.strip_suffix(".desktop").unwrap_or(app);
+        if !plain(app) {
+            return Err(format!("{app:?} is not a desktop id."));
+        }
+        ok("gtk-launch", run.run(&strings(&["gtk-launch", app]), None)?)?;
+        Ok(json!({ "launched": app }))
+    }
+}
+
+struct Desktop;
+impl Tool for Desktop {
+    fn name(&self) -> &'static str {
+        "switch_desktop"
+    }
+    fn description(&self) -> &'static str {
+        "Switches to a virtual desktop by its number (1 is the first)."
+    }
+    fn schema(&self) -> Value {
+        json!({"type": "object", "properties": {"number": {"type": "integer", "minimum": 1, "maximum": 20}}, "required": ["number"]})
+    }
+    fn undo(&self) -> &'static str {
+        "Switch back with switch_desktop."
+    }
+    fn guard(&self, _input: &Value) -> Guard {
+        Guard::Free
+    }
+    fn call(&self, input: &Value, run: &mut dyn Runner) -> Result<Value, String> {
+        let n = input["number"].as_u64().filter(|n| (1..=20).contains(n)).ok_or("number must be 1 to 20.")?;
+        let argv = strings(&[
+            "dbus-send", "--session", "--dest=org.kde.KWin", "--type=method_call", "/KWin", "org.kde.KWin.setCurrentDesktop",
+            &format!("int32:{n}"),
+        ]);
+        ok("KWin setCurrentDesktop", run.run(&argv, None)?)?;
+        Ok(json!({ "desktop": n }))
+    }
+}
+
+struct Shortcut;
+impl Tool for Shortcut {
+    fn name(&self) -> &'static str {
+        "run_shortcut"
+    }
+    fn description(&self) -> &'static str {
+        "Runs a global shortcut by its name (for example 'Show Desktop' in kwin), as if its keys were pressed."
+    }
+    fn schema(&self) -> Value {
+        json!({"type": "object", "properties": {"name": {"type": "string"}, "component": {"type": "string"}}, "required": ["name"]})
+    }
+    fn undo(&self) -> &'static str {
+        "Run it again, or the shortcut that does the opposite."
+    }
+    fn guard(&self, _input: &Value) -> Guard {
+        Guard::Free
+    }
+    fn call(&self, input: &Value, run: &mut dyn Runner) -> Result<Value, String> {
+        let name = text(input, "name")?;
+        let component = input["component"].as_str().unwrap_or("kwin");
+        if !plain(component) || name.is_empty() || name.starts_with('-') {
+            return Err("Give a shortcut name and a component like kwin.".into());
+        }
+        let argv = strings(&[
+            "gdbus", "call", "--session", "--dest", "org.kde.kglobalaccel", "--object-path", &format!("/component/{component}"),
+            "--method", "org.kde.kglobalaccel.Component.invokeShortcut", name,
+        ]);
+        ok("kglobalaccel", run.run(&argv, None)?)?;
+        Ok(json!({ "ran": name, "component": component }))
+    }
+}
