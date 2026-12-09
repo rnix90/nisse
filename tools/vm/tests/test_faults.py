@@ -33,8 +33,8 @@ class FakeMachine:
         self.log.append(("put", path))
         self.files[path] = data
 
-    def power_cycle(self):
-        self.log.append(("power_cycle",))
+    def power_cycle(self, login=True, settle=90):
+        self.log.append(("power_cycle",) if login else ("power_cycle", "no-login", settle))
 
     def guest_restart(self, timeout):
         self.log.append(("guest_restart",))
@@ -181,3 +181,42 @@ def test_output_with_no_final_newline_shares_the_markers_line_and_is_kept():
 def test_the_machine_turns_off_pagers_so_nothing_reads_the_console():
     # the second VM run: systemctl's pager read the first letters of the next line typed ("ho __D...")
     assert "SYSTEMD_PAGER=cat" in faults.QUIET_SHELL and "PAGER=cat" in faults.QUIET_SHELL
+
+
+def test_a_file_can_come_from_the_assets_folder(tmp_path):
+    # Stage 8: the probe update repositories are a binary file built in the build VM, too big for text in a scenario
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "probe.tgz").write_bytes(b"\x1f\x8b\x00binary")
+    text = 'name = "a"\ndescription = "d."\n[[step]]\nput = "/var/tmp/probe.tgz"\nasset = "probe.tgz"\n'
+    s = faults.load(write(tmp_path, "a.toml", text))
+    m = FakeMachine()
+    assert faults.run(s, m, assets=tmp_path / "assets")["result"] == "pass"
+    assert m.files["/var/tmp/probe.tgz"] == b"\x1f\x8b\x00binary"
+    r = faults.run(s, FakeMachine())
+    assert r["result"] == "fail" and "asset" in r["steps"][0]["why"]
+
+
+def test_a_put_takes_text_or_an_asset_not_both(tmp_path):
+    text = 'name = "b"\ndescription = "d."\n[[step]]\nput = "/x"\ntext = "t"\nasset = "a"\n'
+    try:
+        faults.load(write(tmp_path, "b.toml", text))
+    except faults.ScenarioError:
+        return
+    raise AssertionError("a put with both text and an asset was taken")
+
+
+def test_a_power_cycle_can_leave_a_boot_that_cannot_log_in_alone(tmp_path):
+    # N-803: a boot that is meant to fail is given time and no login; the next power cycle logs in as usual
+    text = """name = "c"
+description = "d."
+[[step]]
+power_cycle = true
+login = false
+settle = 75
+[[step]]
+power_cycle = true
+"""
+    s = faults.load(write(tmp_path, "c.toml", text))
+    m = FakeMachine()
+    assert faults.run(s, m)["result"] == "pass"
+    assert m.log == [("power_cycle", "no-login", 75), ("power_cycle",)]

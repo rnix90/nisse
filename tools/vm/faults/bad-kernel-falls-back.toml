@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-803: a kernel line that cannot boot. As safe-apply does before an update, GRUB is armed with a snapshot (nisse-boot arm
+# writes the fallback entry from the running, good command line); then the default entry gets an init that does not exist, so
+# its boots never reach the system. GRUB counts the two tries down and boots the snapshot by itself.
+name = "bad-kernel-falls-back"
+description = "A default boot entry that cannot boot is tried twice, then GRUB boots the armed snapshot by itself."
+
+[[step]]
+run = "S sh -c 'snapper -c root create -d \"fault: before the bad kernel\" --print-number > /var/tmp/snap' && cat /var/tmp/snap"
+
+[[step]]
+run = "S sh -c 'nisse-boot arm --tries 2 $(cat /var/tmp/snap)' && S nisse-boot status"
+output = "armed=yes"
+
+# the boots of the real root are counted in its journal: the broken ones must add none
+[[step]]
+run = "S sh -c 'journalctl --list-boots --no-pager | wc -l > /var/tmp/boots-before' && cat /var/tmp/boots-before"
+
+[[step]]
+run = "S grubby --update-kernel=DEFAULT --args='init=/nisse-fault-no-init rd.emergency=reboot panic=5' && S sync && echo broken"
+output = "broken"
+
+[[step]]
+power_cycle = true
+login = false
+settle = 120
+
+[[step]]
+power_cycle = true
+login = false
+settle = 120
+
+# GRUB's counter is spent: the snapshot boots
+[[step]]
+power_cycle = true
+
+[[step]]
+run = "findmnt -no OPTIONS / | grep -o 'subvol=[^,]*'"
+output = ".snapshots"
+
+[[step]]
+run = "S nisse-boot status"
+output = "fell-back=yes"
+
+[[step]]
+run = "echo $(( $(journalctl --list-boots --no-pager | wc -l) - $(cat /var/tmp/boots-before) ))"
+output = "1"

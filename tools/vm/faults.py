@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """N-801: the fault-injection framework. Scenarios run on a throwaway copy of an installed disk, one fresh overlay each.
 
-    python tools/vm/faults.py run --install-dir DIR --work W [--rpms FOLDER] SCENARIO.toml...
+    python tools/vm/faults.py run --install-dir DIR --work W [--rpms FOLDER] [--assets FOLDER] SCENARIO.toml...
     python tools/vm/faults.py check SCENARIO.toml...          (read and check the files only, no machine)
 
 A scenario is a TOML file:
@@ -18,7 +18,9 @@ A scenario is a TOML file:
       timeout = 120                               seconds
     wait = "COMMAND"                            the command again and again until it exits 0 (timeout, every: seconds)
     put = "/guest/path"  text = "..."           a file into the guest
+      or  asset = "NAME"                          the file NAME from the --assets folder (binary files)
     power_cycle = true                          a hard reset (a guest's own reboot hangs under WHPX), then the console login
+      login = false  settle = 90                  or no login: the boot is left alone for settle seconds (a boot meant to fail)
     guest_restart = true                        wait for the guest to restart by itself (a rollback, say), then the login
     graphical_login = true                      log in on the desktop too
 
@@ -36,7 +38,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 KINDS = ("run", "wait", "put", "power_cycle", "guest_restart", "graphical_login")
-OPTIONS = {"run": {"rc", "output", "timeout"}, "wait": {"timeout", "every"}, "put": {"text"}, "power_cycle": set(),
+OPTIONS = {"run": {"rc", "output", "timeout"}, "wait": {"timeout", "every"}, "put": {"text", "asset"}, "power_cycle": {"login", "settle"},
            "guest_restart": {"timeout"}, "graphical_login": set()}
 
 
@@ -81,6 +83,8 @@ def load(path):
         extra = [k for k in step if k != kinds[0] and k not in OPTIONS[kinds[0]]]
         if extra:
             raise ScenarioError(f"{path.name}: step {i} ({kinds[0]}) does not take {', '.join(extra)}")
+        if "text" in step and "asset" in step:
+            raise ScenarioError(f"{path.name}: step {i} (put) takes text or an asset, not both")
     return Scenario(name, data["description"], expect, steps, str(path))
 
 
@@ -111,7 +115,7 @@ def describe(step):
     return kind if value is True else f"{kind} {value}"
 
 
-def _step(step, machine):
+def _step(step, machine, assets=None):
     """Runs one step; returns (ok, why)."""
     if "run" in step:
         rc, out = machine.run(step["run"], step.get("timeout", 120))
@@ -131,10 +135,19 @@ def _step(step, machine):
                 return False, f"timed out; the last answer: exit {rc}: {out.strip()[-200:]}"
             time.sleep(step.get("every", 5))
     if "put" in step:
-        machine.put(step["put"], step.get("text", "").encode())
+        if "asset" in step:
+            source = Path(assets) / step["asset"] if assets else None
+            if source is None or not source.is_file():
+                return False, f"no asset {step['asset']} in the assets folder (run --assets FOLDER)"
+            machine.put(step["put"], source.read_bytes())
+        else:
+            machine.put(step["put"], step.get("text", "").encode())
         return True, ""
     if "power_cycle" in step:
-        machine.power_cycle()
+        if step.get("login", True):
+            machine.power_cycle()
+        else:
+            machine.power_cycle(login=False, settle=step.get("settle", 90))
         return True, ""
     if "guest_restart" in step:
         if machine.guest_restart(step.get("timeout", 900)):
@@ -146,7 +159,7 @@ def _step(step, machine):
     return False, "unknown step"
 
 
-def run(scenario, machine):
+def run(scenario, machine, assets=None):
     """Runs a scenario's steps in order on `machine` until one fails; the result as a dict."""
     started = time.monotonic()
     steps = []
@@ -154,7 +167,7 @@ def run(scenario, machine):
     for step in scenario.steps:
         t = time.monotonic()
         try:
-            good, why = _step(step, machine)
+            good, why = _step(step, machine, assets)
         except Exception as e:  # noqa: BLE001 - a broken machine is a failed step, said in the report
             good, why = False, f"the step broke: {e!r}"
         steps.append({"step": describe(step), "ok": good, "why": why, "seconds": round(time.monotonic() - t, 1)})
@@ -207,6 +220,7 @@ class VmMachine:
     def _login(self):
         self._fb.login(self.vm, self.user, self.password)
         self.vm.run(QUIET_SHELL, 30)
+        self._logged_in = True
 
     def _start(self):
         return self._livevm.Vm(None, self.work, mem=self.mem, disks=[self.overlay], fresh_vars=False)
@@ -218,15 +232,21 @@ class VmMachine:
     def put(self, path, data):
         self.vm.put(path, data)
 
-    def power_cycle(self):
-        try:
-            self.vm.run("S sync", 60)
-        except Exception:  # noqa: BLE001 - a hung guest is what a power cycle is for
-            pass
+    def power_cycle(self, login=True, settle=90):
+        if self._logged_in:
+            try:
+                self.vm.run("S sync", 60)
+            except Exception:  # noqa: BLE001 - a hung guest is what a power cycle is for
+                pass
         self.vm.close()
         time.sleep(3)
         self.vm = self._start()
-        self._login()
+        if login:
+            self._login()
+        else:
+            # a boot meant to fail (N-803): give it its time, and no console login
+            self._logged_in = False
+            time.sleep(settle)
 
     def guest_restart(self, timeout):
         try:
@@ -257,6 +277,7 @@ def main(argv=None):
     go.add_argument("--install-dir", required=True)
     go.add_argument("--work", required=True)
     go.add_argument("--rpms")
+    go.add_argument("--assets", help="a folder of files the scenarios put into the guest by name (put with asset)")
     go.add_argument("scenarios", nargs="+")
     args = ap.parse_args(argv)
     try:
@@ -275,7 +296,7 @@ def main(argv=None):
         machine = None
         try:
             machine = VmMachine(args.install_dir, work / s.name, args.rpms)
-            results.append(run(s, machine))
+            results.append(run(s, machine, args.assets))
         except Exception as e:  # noqa: BLE001 - a machine that never came up fails the scenario, in the report
             results.append({"name": s.name, "description": s.description, "expect": s.expect, "result": "fail",
                             "as_expected": False, "seconds": 0,
@@ -283,6 +304,9 @@ def main(argv=None):
         finally:
             if machine:
                 machine.close()
+            # the overlay is a throwaway several GB big: gone once the scenario is (they once filled C:)
+            for overlay in (work / s.name).glob("*.qcow2"):
+                overlay.unlink(missing_ok=True)
         print(f"     {results[-1]['result']} ({'as expected' if results[-1]['as_expected'] else 'NOT as expected'})", flush=True)
     md, ok = report(results)
     (work / "report.md").write_text(md)

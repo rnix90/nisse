@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-802: an update that installs fine and then fails its health check after the restart is rolled back by the watchdog, and
+# the machine boots on the old packages with a writable root (the commands of tests/e2e/test_rollback.sh, part A).
+# Needs --assets with probe-repos.tgz (built in the build VM by tests/e2e/data/make_probe_repos.sh).
+name = "failed-update-rolls-back"
+description = "A bad update fails its health check after the restart, the watchdog rolls it back and the machine boots on the old packages."
+
+[[step]]
+put = "/var/tmp/probe-repos.tgz"
+asset = "probe-repos.tgz"
+
+[[step]]
+run = "S mkdir -p /var/lib/e2e && S tar -C /var/lib/e2e -xzf /var/tmp/probe-repos.tgz && S dnf install -y /var/lib/e2e/probe-1.0.rpm >/dev/null 2>&1; cat /usr/share/nisse-e2e/version"
+output = "1.0"
+timeout = 600
+
+# short waits for the scenario, made before the update's snapshot so the restored root has them too (the production
+# countdown and deadline are covered by tests/shell/test_nisse_watchdog.sh)
+[[step]]
+run = "S mkdir -p /etc/systemd/system/nisse-update-watchdog.service.d /etc/systemd/system/nisse-health-check.service.d && S sh -c 'printf \"[Service]\\nEnvironment=NISSE_COUNTDOWN=20\\n\" > /etc/systemd/system/nisse-update-watchdog.service.d/fault.conf' && S sh -c 'printf \"[Service]\\nExecStart=\\nExecStart=/usr/bin/nisse-health-check run --deadline 40\\n\" > /etc/systemd/system/nisse-health-check.service.d/fault.conf' && S systemctl daemon-reload && echo short"
+output = "short"
+
+[[step]]
+run = "S nisse-apply-updates run --dnf-arg --repofrompath=e2e,file:///var/lib/e2e/repo-broken --dnf-arg --repo=e2e --dnf-arg --no-gpgchecks"
+timeout = 900
+
+[[step]]
+run = "cat /usr/share/nisse-e2e/version; sed -n 's/^state=//p' /var/lib/nisse/update/state"
+output = "4.0"
+
+# the update's restart; its broken health check fails, the watchdog counts down, rolls back and restarts the machine itself
+[[step]]
+power_cycle = true
+
+[[step]]
+guest_restart = true
+timeout = 600
+
+[[step]]
+run = "cat /usr/share/nisse-e2e/version"
+output = "1.0"
+
+[[step]]
+run = "sed -n 's/^last=//p' /var/lib/nisse/update/state"
+output = "rolled-back"
+
+[[step]]
+run = "S touch /nisse-fault-write-test && S rm -f /nisse-fault-write-test && echo writable"
+output = "writable"

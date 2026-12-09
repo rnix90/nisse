@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-804: a broken configuration and a deleted critical package are put back by a rollback to the snapshot taken before them
+# (nisse-rollback, the command the panel's undo runs, N-311), and the machine comes back working.
+name = "broken-config-and-package-rolled-back"
+description = "A broken dnf configuration and a removed NetworkManager are both put back by a rollback to the snapshot before them."
+
+[[step]]
+run = "S sh -c 'snapper -c root create -d \"fault: before the damage\" --print-number > /var/tmp/snap' && cat /var/tmp/snap"
+
+[[step]]
+run = "S sh -c 'echo \"this is not = a valid [line\" >> /etc/dnf/dnf.conf' && S rpm -e --nodeps NetworkManager && echo damaged"
+output = "damaged"
+timeout = 300
+
+[[step]]
+run = "rpm -q NetworkManager"
+rc = 1
+
+[[step]]
+run = "grep -c 'not = a valid' /etc/dnf/dnf.conf"
+output = "1"
+
+[[step]]
+run = "S sh -c 'nisse-rollback run $(cat /var/tmp/snap) --reason \"fault scenario\"'"
+timeout = 600
+
+[[step]]
+power_cycle = true
+
+[[step]]
+run = "rpm -q NetworkManager"
+output = "NetworkManager-"
+
+[[step]]
+run = "grep -c 'not = a valid' /etc/dnf/dnf.conf"
+rc = 1
+
+[[step]]
+wait = "systemctl is-active NetworkManager"
+timeout = 120
+
+[[step]]
+run = "S touch /nisse-fault-write-test && S rm -f /nisse-fault-write-test && echo writable"
+output = "writable"
