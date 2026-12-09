@@ -90,6 +90,9 @@ for f in /usr/bin/nisse-machine /usr/lib/systemd/system/nisse-import-wallet@.ser
          /usr/lib/systemd/system-preset/87-nisse-transfer.preset; do
     printf '%s\n' "$files" | grep -qxF "$f" || fail "RPM lacks $f (N-517b)"
 done
+# the sealed passwords' folder: entered but not listed, so the person's first-login autostart finds their own file
+rpm -qplv "$rpmf" 2>/dev/null | grep -E ' /var/lib/nisse/import$' | grep -q '^drwx--x--x' \
+    || fail "/var/lib/nisse/import must be 0711 (N-517b)"
 tmcp="$(mktemp -d)"; rpm2cpio "$rpmf" | (cd "$tmcp" && cpio -idm --quiet ./usr/bin/nisse-tools-mcp 2>/dev/null)
 said="$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | timeout 10 "$tmcp/usr/bin/nisse-tools-mcp")"
 rm -rf "$tmcp"

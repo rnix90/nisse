@@ -315,8 +315,13 @@ pub fn install_apps(from: &Path, run: &mut dyn Runner) -> Result<Report, String>
     let text = fs::read_to_string(from.join("apps.json")).map_err(|_| "The export has no list of apps.".to_string())?;
     let apps: Value = serde_json::from_str(&text).map_err(|_| "The list of apps is damaged.".to_string())?;
     let mut report = Report::default();
+    // a package already here is not asked for again (an export from a computer with no first-boot list names them all)
+    let here: std::collections::BTreeSet<String> = match run.run(&argv(&["rpm", "-qa", "--qf", "%{NAME}\n"]), None) {
+        Ok(o) if o.status == 0 => o.stdout.lines().map(str::to_string).collect(),
+        _ => Default::default(),
+    };
     for name in apps["packages"].as_array().into_iter().flatten().filter_map(Value::as_str) {
-        if name.starts_with('-') {
+        if name.starts_with('-') || here.contains(name) {
             continue;
         }
         match run.run(&argv(&["dnf", "install", "-y", name]), None) {
@@ -397,6 +402,13 @@ pub fn seal_wallet(from: &Path, cred: &Path, run: &mut dyn Runner) -> Result<(),
     )?;
     if out.status != 0 {
         return Err(format!("The passwords could not be sealed for the first login ({}).", out.stderr.trim()));
+    }
+    // systemd-creds leaves the file readable by anyone: root's alone. The folder may be entered but not listed, so the
+    // person's first-login autostart can find their own file and no one can list the others.
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(cred, fs::Permissions::from_mode(0o600)).map_err(|e| e.to_string())?;
+    if let Some(dir) = cred.parent() {
+        fs::set_permissions(dir, fs::Permissions::from_mode(0o711)).map_err(|e| e.to_string())?;
     }
     Ok(())
 }

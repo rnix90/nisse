@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        38%{?dist}
+Release:        39%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -85,7 +85,7 @@ install -Dpm 0644 %{SOURCE11} %{buildroot}%{_datadir}/polkit-1/rules.d/50-nisse-
 install -Dpm 0644 %{SOURCE12} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-import-first-login.desktop
 install -Dpm 0644 %{SOURCE13} %{buildroot}%{_unitdir}/nisse-baseline.service
 install -Dpm 0644 %{SOURCE14} %{buildroot}%{_presetdir}/87-nisse-transfer.preset
-install -d -m 0700 %{buildroot}%{_sharedstatedir}/nisse/import
+install -d -m 0711 %{buildroot}%{_sharedstatedir}/nisse/import
 install -Dpm 0644 %{SOURCE2} %{buildroot}%{_datadir}/dbus-1/services/org.nisse.Daemon1.service
 install -Dpm 0644 %{SOURCE3} %{buildroot}%{_datadir}/nisse/claude-settings.json
 # the approved preamble every setup session gets first (N-707), read by RunSetup (N-708)
@@ -119,7 +119,7 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %{_presetdir}/87-nisse-transfer.preset
 %{_datadir}/polkit-1/rules.d/50-nisse-import.rules
 %config(noreplace) %{_sysconfdir}/xdg/autostart/nisse-import-first-login.desktop
-%dir %attr(0700,root,root) %{_sharedstatedir}/nisse/import
+%dir %attr(0711,root,root) %{_sharedstatedir}/nisse/import
 %{_userunitdir}/nisse-daemon.service
 %{_datadir}/dbus-1/services/org.nisse.Daemon1.service
 %{_datadir}/nisse/claude-settings.json
@@ -131,6 +131,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-39
+- The sealed passwords' folder may be entered but not listed and the sealed file is root's alone, so the person's first-login autostart finds their own file (N-517b)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-38
 - Export and import of a machine: nisse-machine; the passwords are sealed at setup and put in the wallet at the first login; the first-boot package baseline (N-517b)
 

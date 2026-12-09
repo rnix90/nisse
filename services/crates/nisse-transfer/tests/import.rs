@@ -70,8 +70,11 @@ fn a_good_file_is_unpacked_and_a_newer_format_refused() {
 #[test]
 fn every_app_is_tried_and_one_that_is_gone_is_named() {
     let root = place("apps");
-    fs::write(root.join("apps.json"), r#"{"packages":["htop","gone-app"],"flatpaks":[{"id":"org.gimp.GIMP","origin":"flathub"}]}"#).unwrap();
+    fs::write(root.join("apps.json"), r#"{"packages":["htop","gone-app","bash"],"flatpaks":[{"id":"org.gimp.GIMP","origin":"flathub"}]}"#).unwrap();
     let mut f = FakeRunner::default();
+    // a package already on the new computer is not asked for again (an export from a computer with no first-boot list
+    // names every package; seen on an upgraded test disk, 2026-12-09)
+    f.answer("rpm -qa", 0, "bash\nkernel\n", "");
     f.answer("dnf install -y htop", 0, "", "");
     f.answer("dnf install -y gone-app", 1, "", "No match for argument: gone-app");
     f.answer("flatpak install", 0, "", "");
@@ -80,6 +83,7 @@ fn every_app_is_tried_and_one_that_is_gone_is_named() {
     assert_eq!(report.missing.len(), 1);
     assert!(report.missing[0].contains("gone-app"), "{:?}", report.missing);
     assert!(f.ran().iter().any(|l| l == "flatpak install -y --noninteractive flathub org.gimp.GIMP"), "{:?}", f.ran());
+    assert!(!f.ran().iter().any(|l| l == "dnf install -y bash"), "{:?}", f.ran());
 }
 
 #[test]
@@ -117,11 +121,21 @@ fn the_wallet_part_is_sealed_and_then_filled_from_the_unsealed_copy() {
     let mut f = FakeRunner::default();
     f.answer("systemd-creds encrypt", 0, "", "");
     let cred = root.join("import/wallet.cred");
+    // what systemd-creds leaves: a file anyone may read (seen on the installed disk, 2026-12-09)
+    use std::os::unix::fs::PermissionsExt;
+    fs::create_dir_all(cred.parent().unwrap()).unwrap();
+    fs::write(&cred, b"sealed").unwrap();
+    fs::set_permissions(&cred, fs::Permissions::from_mode(0o644)).unwrap();
+    fs::set_permissions(cred.parent().unwrap(), fs::Permissions::from_mode(0o700)).unwrap();
     seal_wallet(&root, &cred, &mut f).unwrap();
     assert_eq!(
         f.ran()[0],
         format!("systemd-creds encrypt --name=wallet --with-key=auto {} {}", root.join("wallet.json").display(), cred.display())
     );
+    // the sealed file is root's alone; the folder may be entered but not listed, so the person's first-login autostart can
+    // find their own file
+    assert_eq!(fs::metadata(&cred).unwrap().permissions().mode() & 0o777, 0o600);
+    assert_eq!(fs::metadata(cred.parent().unwrap()).unwrap().permissions().mode() & 0o777, 0o711);
     // the first login: the unsealed copy (in memory, $CREDENTIALS_DIRECTORY in real use) fills the wallet
     let text = fs::read(root.join("wallet.json")).unwrap();
     let mut w = Kept::default();
