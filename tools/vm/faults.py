@@ -84,14 +84,25 @@ def load(path):
     return Scenario(name, data["description"], expect, steps, str(path))
 
 
+# After every login: no pager, so nothing reads the console's typed-ahead input (systemctl's pager ate the first letters of
+# the marker line in the second VM run).
+QUIET_SHELL = "export SYSTEMD_PAGER=cat PAGER=cat SYSTEMD_COLORS=0"
+
+
 def clean(raw, command):
     """A command's output as the serial console gives it, without the echoed command line, the prompt and the harness's
     exit-status marker."""
     lines = raw.replace("\r", "").split("\n")
     if lines and lines[0].strip() == command.strip():
         lines = lines[1:]
-    lines = [line for line in lines if not re.search(r"\]\$ echo __D\d+__", line) and "__D" not in line]
-    return "\n".join(lines).strip()
+    kept = []
+    for line in lines:
+        # output with no final newline shares its line with the next prompt and the marker: keep what comes before them
+        line = re.sub(r"\[[^\]]*\]\$ .*$", "", line)
+        line = re.sub(r"__D\d+__\S*", "", line)
+        if line.strip():
+            kept.append(line)
+    return "\n".join(kept).strip()
 
 
 def describe(step):
@@ -186,12 +197,16 @@ class VmMachine:
         self.overlay = vmserver.make_overlay(self.install / "target.qcow2", self.work / "overlay.qcow2")
         (self.work / "OVMF_VARS.fd").write_bytes((self.install / "install" / "OVMF_VARS.fd").read_bytes())
         self.vm = self._start()
-        self._fb.login(self.vm, self.user, self.password)
+        self._login()
         if rpms:
             self._fb.install_rpms(self.vm, rpms)
         # past the first-boot setup, as every scenario starts from a set-up machine
         self.vm.run("S touch /etc/nisse-setup-done; sync", 60)
         self.power_cycle()
+
+    def _login(self):
+        self._fb.login(self.vm, self.user, self.password)
+        self.vm.run(QUIET_SHELL, 30)
 
     def _start(self):
         return self._livevm.Vm(None, self.work, mem=self.mem, disks=[self.overlay], fresh_vars=False)
@@ -211,7 +226,7 @@ class VmMachine:
         self.vm.close()
         time.sleep(3)
         self.vm = self._start()
-        self._fb.login(self.vm, self.user, self.password)
+        self._login()
 
     def guest_restart(self, timeout):
         try:
@@ -221,7 +236,7 @@ class VmMachine:
         self.vm.close()
         time.sleep(3)
         self.vm = self._start()
-        self._fb.login(self.vm, self.user, self.password)
+        self._login()
         return True
 
     def graphical_login(self):

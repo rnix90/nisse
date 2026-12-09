@@ -170,3 +170,14 @@ def test_console_noise_is_taken_out_of_a_commands_output():
     raw = "systemctl is-system-running\ndegraded\n[tester@nisse ~]$ echo __D653847__$?__\n"
     assert faults.clean(raw, "systemctl is-system-running") == "degraded"
     assert faults.clean("hello\n", "cat x") == "hello"
+
+
+def test_output_with_no_final_newline_shares_the_markers_line_and_is_kept():
+    # the second VM run: a file without a final newline put its text on the prompt's line, and the whole line was dropped
+    raw = "cat /var/tmp/nisse-fault-probe\r\nstill here[tester@nisse ~]$ echo __D714544__$?__\r\n__D714544__0__\r\n"
+    assert faults.clean(raw, "cat /var/tmp/nisse-fault-probe") == "still here"
+
+
+def test_the_machine_turns_off_pagers_so_nothing_reads_the_console():
+    # the second VM run: systemctl's pager read the first letters of the next line typed ("ho __D...")
+    assert "SYSTEMD_PAGER=cat" in faults.QUIET_SHELL and "PAGER=cat" in faults.QUIET_SHELL

@@ -27,10 +27,10 @@ import screen_check  # noqa: E402
 import transfer_check  # noqa: E402
 import vmserver  # noqa: E402
 
-# The import page at 1280x800 (seen in import-page.png of an --explore run).
-PATH_FIELD = None
-PASS_FIELD = None
-IMPORT_BUTTON = None
+# The import page at 1280x800 (seen in import-page.png of an --explore run, 2026-12-09).
+PATH_FIELD = (595, 366)
+PASS_FIELD = (640, 417)
+IMPORT_BUTTON = (640, 468)
 KEPT = transfer_check.KEPT
 
 

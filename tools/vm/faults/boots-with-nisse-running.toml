@@ -3,9 +3,11 @@
 name = "boots-with-nisse-running"
 description = "The installed system boots to a login with nisse's snapshot setup done and its update watchdog enabled."
 
-# when it is not "running", the failed units are listed in the report
+# "running", or "degraded" by mcelog.service alone: it fails in these VMs, which have no machine-check hardware
+# (docs/install-harness.md; the second run of this scenario saw it as the only failed unit). Any other failed unit fails
+# the step, and the failed units are listed in the report.
 [[step]]
-run = "s=$(systemctl is-system-running --wait); echo state=$s; systemctl --failed --no-legend --plain; [ \"$s\" = running ]"
+run = "s=$(systemctl is-system-running --wait); echo state=$s; systemctl --failed --no-legend --plain; f=$(systemctl --failed --no-legend --plain | grep -v '^mcelog[.]service '); [ \"$s\" = running ] || { [ \"$s\" = degraded ] && [ -z \"$f\" ]; }"
 timeout = 300
 
 [[step]]
