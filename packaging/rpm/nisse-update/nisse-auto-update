@@ -97,7 +97,7 @@ tick() {
     everyone_idle || return 0
     say "applying $security security updates"
     echo "$checked" > "$state_dir/auto-tried"
-    "$apply" run --dnf-arg=--security
+    "$apply" run --dnf-arg --security
 }
 
 case "${1:-}" in

@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        36%{?dist}
+Release:        37%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -30,6 +30,7 @@ Source5:        claude-marketplace.json
 Source6:        claude-plugin.json
 Source7:        claude-plugin-mcp.json
 Source8:        managed-CLAUDE.md
+Source9:        setup-preamble.md
 
 %description
 A user service on the session bus (org.nisse.Daemon1) that runs Claude Code
@@ -69,6 +70,8 @@ install -Dpm 0755 %{nisse_root}/services/target/release/nisse-secrets %{buildroo
 install -Dpm 0644 %{SOURCE1} %{buildroot}%{_userunitdir}/nisse-daemon.service
 install -Dpm 0644 %{SOURCE2} %{buildroot}%{_datadir}/dbus-1/services/org.nisse.Daemon1.service
 install -Dpm 0644 %{SOURCE3} %{buildroot}%{_datadir}/nisse/claude-settings.json
+# the approved preamble every setup session gets first (N-707), read by RunSetup (N-708)
+install -Dpm 0644 %{SOURCE9} %{buildroot}%{_datadir}/nisse/setup-preamble.md
 install -Dpm 0644 %{SOURCE4} %{buildroot}%{_sysconfdir}/claude-code/managed-settings.json
 install -Dpm 0644 %{SOURCE8} %{buildroot}%{_sysconfdir}/claude-code/CLAUDE.md
 plugins=%{buildroot}%{_datadir}/nisse/claude-plugins
@@ -89,6 +92,7 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %{_userunitdir}/nisse-daemon.service
 %{_datadir}/dbus-1/services/org.nisse.Daemon1.service
 %{_datadir}/nisse/claude-settings.json
+%{_datadir}/nisse/setup-preamble.md
 %{_datadir}/nisse/claude-plugins/
 %{_datadir}/nisse/daemon-protocol.schema.json
 %dir %{_sysconfdir}/claude-code
@@ -96,6 +100,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-37
+- Setup from the person's own description: RunSetup and GetSetupPrompt start a session titled Setup with the approved preamble first; the preamble ships here (N-707, N-708)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-36
 - The secrets ledger: nisse-secrets, the list_secrets, ask_secret and run_with_secret tools (the value never reaches the model), and the daemon's secret asks and ledger for the panel (N-706)
 

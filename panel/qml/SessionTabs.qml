@@ -46,6 +46,7 @@ Item {
 
     property bool creating: false
     property string pendingSelect: ""
+    property string pendingShow: ""
 
     ListModel { id: tabModel }
 
@@ -65,6 +66,7 @@ Item {
         unreadCount = 0
         finishedAway = false
         pendingSelect = ""
+        pendingShow = ""
     }
 
     function defaultTitle(createdMs) {
@@ -166,6 +168,11 @@ Item {
             if (next !== "")
                 select(next)
         }
+        if (pendingShow !== "" && indexOfId(pendingShow) >= 0) {
+            var shown = pendingShow
+            pendingShow = ""
+            select(shown)
+        }
         countUnread()
         updateKeep()
     }
@@ -256,6 +263,15 @@ Item {
             if (unreadMap[k] && indexOfId(k) >= 0)
                 n += 1
         unreadCount = n
+    }
+
+    // N-708: show the session `id` now, or as soon as the daemon lists it (the setup's session, say)
+    function show(id) {
+        if (indexOfId(id) >= 0) {
+            select(id)
+            return
+        }
+        pendingShow = id
     }
 
     function select(id) {

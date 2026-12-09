@@ -13,7 +13,7 @@ qt_add_executable(nisse-panel src/main.cpp)
 qt_add_qml_module(nisse-panel
     URI Nisse.Panel
     VERSION 1.0
-    QML_FILES qml/Main.qml qml/ChatView.qml qml/AuditView.qml qml/StatusBar.qml qml/ApprovalsView.qml qml/SessionTabs.qml qml/RemoteSwitch.qml qml/KillSwitchBar.qml qml/ConfigView.qml qml/ConnectionBanner.qml qml/DevicesView.qml qml/UndoView.qml qml/JobsView.qml qml/SecretsView.qml qml/SecretAsks.qml qml/ChoicesView.qml qml/PageComboBox.qml qml/SectionHeading.qml qml/HelpButton.qml
+    QML_FILES qml/Main.qml qml/ChatView.qml qml/AuditView.qml qml/StatusBar.qml qml/ApprovalsView.qml qml/SessionTabs.qml qml/RemoteSwitch.qml qml/KillSwitchBar.qml qml/ConfigView.qml qml/ConnectionBanner.qml qml/DevicesView.qml qml/UndoView.qml qml/JobsView.qml qml/SecretsView.qml qml/SecretAsks.qml qml/SetupView.qml qml/ChoicesView.qml qml/PageComboBox.qml qml/SectionHeading.qml qml/HelpButton.qml
     SOURCES src/DaemonClient.h src/DaemonClient.cpp src/ApprovalNotifier.h src/ApprovalNotifier.cpp
             src/MicWatcher.h src/MicWatcher.cpp src/DesktopNotify.h src/DesktopNotify.cpp src/LauncherBadge.h src/LauncherBadge.cpp
             src/Sidebar.h src/Sidebar.cpp src/PanelService.h src/PanelService.cpp src/LayerShellDock.h src/LayerShellDock.cpp

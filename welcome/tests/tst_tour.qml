@@ -37,7 +37,14 @@ TestCase {
 
     function test_the_pages_cover_what_the_ledger_asks_for() {
         var ids = Tour.pages.map(p => p.id);
-        compare(ids, ["welcome", "panel", "claude", "backend", "remote", "done"]);
+        compare(ids, ["welcome", "panel", "claude", "backend", "setup", "remote", "done"]);
+    }
+
+    // N-708: the first-boot way to the setup from a description; it never promises to take a password
+    function test_the_setup_page_points_to_settings_and_keeps_passwords_out() {
+        var setup = Tour.pages.filter(p => p.id === "setup")[0];
+        verify(setup.body.indexOf("Settings") >= 0, setup.body);
+        verify(setup.body.indexOf("password box") >= 0, setup.body);
     }
 
     function test_every_title_is_headline_case_and_every_body_is_sentences() {

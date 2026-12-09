@@ -109,6 +109,10 @@ public:
     Q_INVOKABLE QString removeJob(const QString &name);
     // The secrets ledger (N-706): the daemon's ListSecrets (every secret by area, no values), or {"error": "..."} in words.
     Q_INVOKABLE QString secretLedger();
+    // The person's saved setup description (N-708), or empty.
+    Q_INVOKABLE QString setupPrompt();
+    // Runs the setup from `prompt` (RunSetup): the new session's id, or "error: " and the daemon's words.
+    Q_INVOKABLE QString runSetup(const QString &prompt);
     // Removes nisse's own secret `name` (audited by the daemon). Its refusal in words, or empty when it was done.
     Q_INVOKABLE QString removeSecret(const QString &name);
     // Claude's asks for a secret still waiting, one JSON object per string (id, name, why, session, asked_at).

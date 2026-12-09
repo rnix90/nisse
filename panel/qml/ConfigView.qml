@@ -11,6 +11,8 @@ Item {
     property var client
     // Saves nisse's own secrets in the wallet (N-706): the value goes there, not through the daemon.
     property var secretStore
+    // The setup's session started (N-708): Main shows its chat.
+    signal setupStarted(string id)
     // The setup choices (N-306h), listed as the person and changed with an administrator's password.
     property var choiceStore
     /** False while nobody can see this page: the sidebar is away. */
@@ -444,6 +446,15 @@ Item {
                 id: devicesView
                 Layout.fillWidth: true
                 client: root.client
+            }
+            // ---- setup from the person's own description (N-708)
+            SectionHeading { text: "Setup"; helpName: "help_setup"; help: setupView.explanation }
+            SetupView {
+                id: setupView
+                objectName: "setupView"
+                Layout.fillWidth: true
+                client: root.client
+                onSetupStarted: function (id) { root.setupStarted(id) }
             }
             SectionHeading { text: "Secrets"; helpName: "help_secrets"; help: secretsView.explanation }
             SecretsView {

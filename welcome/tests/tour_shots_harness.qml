@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Pictures of the welcome tour's six pages (N-515). tests/e2e/test_welcome_window.sh fills in the placeholders and runs it with qml offscreen.
+// Pictures of the welcome tour's pages (N-515). tests/e2e/test_welcome_window.sh fills in the placeholders and runs it with qml offscreen.
 import QtQuick
 import QtQuick.Controls
 import "@QMLDIR@"

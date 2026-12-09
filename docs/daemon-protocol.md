@@ -135,6 +135,8 @@ arguments name the client device (required where listed); the pairing in N-221 w
 | `PendingSecrets` | the asks still waiting, oldest first, one JSON object per string: `id`, `name`, `why`, `session`, `asked_at` (unix seconds) |
 | `ListSecrets` | every secret this computer keeps, by area, without a value, as one JSON object (`nisse`, `wallet`, `wifi`, `keys`, `browser`, `errors`; `nisse_secrets::ledger`) |
 | `RemoveSecret(name)` | removes nisse's own secret `name` from the wallet; the audit record `secret-removed` (actor `person`). The six secret calls are not offered to paired devices |
+| `RunSetup(prompt)` | sets the computer up from the person's own description (N-708): keeps it in `~/.config/nisse/setup-prompt.md` (the person's alone), starts a session titled Setup and sends it the approved preamble (`/usr/share/nisse/setup-preamble.md`, N-707) and then the description; returns the session's id; the audit record `setup-run`; an empty or too long description, or a missing preamble, is refused in words |
+| `GetSetupPrompt` | the saved description, or empty. Neither setup call is offered to paired devices |
 
 | Signal | When |
 |---|---|

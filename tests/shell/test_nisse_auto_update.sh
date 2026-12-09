@@ -48,6 +48,8 @@ STUB
     cat > "$work/apply" <<'STUB'
 #!/bin/sh
 printf 'apply %s\n' "$*" >> "$STUB_DIR/calls"
+# as the real one: --dnf-arg takes its value as the next word (found on a real machine: "unknown option: --dnf-arg=--security")
+for a in "$@"; do case "$a" in --dnf-arg=*) echo "nisse-apply-updates: unknown option: $a" >&2; exit 2 ;; esac; done
 [ -n "${APPLY_FAIL:-}" ] && exit 1
 exit 0
 STUB
@@ -58,7 +60,7 @@ available() { printf 'security=%s\nother=%s\nchecked-at=1699990000\n' "$1" "$2" 
 state() { printf 'state=%s\n' "$1" > "$work/state/state"; }
 session() { echo "$1 $2 $3" >> "$work/sessions"; }
 idle_since() { mkdir -p "$work/run/$1/nisse"; echo "$2" > "$work/run/$1/nisse/idle-since"; }
-applied() { grep -q '^apply run --dnf-arg=--security$' "$work/calls"; }
+applied() { grep -q '^apply run --dnf-arg --security$' "$work/calls"; }
 
 # ---- check
 fresh

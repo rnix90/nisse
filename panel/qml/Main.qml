@@ -119,6 +119,10 @@ ApplicationWindow {
             client: daemon
             secretStore: secretStore
             choiceStore: choices
+            onSetupStarted: function (id) {
+                tabs.show(id)
+                window.page = 0
+            }
             viewing: sidebarDocked ? sidebar.open : window.active
             chatsWorking: tabs.workingCount
         }

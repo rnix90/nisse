@@ -3,7 +3,7 @@
 
 Name:           nisse-update
 Version:        0.1
-Release:        10%{?dist}
+Release:        11%{?dist}
 Summary:        Update the system with a way back: snapshot, update, verify
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -131,6 +131,9 @@ install -d %{buildroot}%{_sharedstatedir}/nisse/update
 %dir %{_sharedstatedir}/nisse/update
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-11
+- The quiet updater passes --dnf-arg and its value as two words, as safe-apply takes them (found on a real machine)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-10
 - The quiet updater: the waiting updates are counted daily, the security ones applied through safe-apply when every desktop session has been idle 15 minutes and the computer is on power; the person's Install of the rest asks through polkit (N-704)
 

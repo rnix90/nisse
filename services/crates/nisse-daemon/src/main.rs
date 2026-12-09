@@ -56,6 +56,14 @@ async fn main() -> zbus::Result<()> {
     }
     // The AI's quiet jobs (N-701): the panel lists them and stops one.
     daemon = daemon.with_jobs(nisse_jobs::Paths::from_env(), Box::new(nisse_mcp_core::SystemRunner));
+    // The setup from the person's own description (N-708): the approved preamble, and the description in their config folder.
+    let config_home = std::env::var("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".config"));
+    daemon = daemon.with_setup(
+        std::path::PathBuf::from("/usr/share/nisse/setup-preamble.md"),
+        config_home.join("nisse/setup-prompt.md"),
+    );
     // The secrets ledger for Settings (N-706).
     daemon = daemon.with_secrets(
         Box::new(nisse_mcp_core::SystemRunner),

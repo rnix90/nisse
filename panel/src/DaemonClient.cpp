@@ -328,6 +328,20 @@ QString DaemonClient::jobList()
     return QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact));
 }
 
+QString DaemonClient::setupPrompt()
+{
+    QDBusReply<QString> reply = invoke(QStringLiteral("GetSetupPrompt"));
+    return reply.isValid() ? reply.value() : QString();
+}
+
+QString DaemonClient::runSetup(const QString &prompt)
+{
+    const QDBusMessage reply = invoke(QStringLiteral("RunSetup"), prompt);
+    if (reply.type() != QDBusMessage::ReplyMessage)
+        return QStringLiteral("error: ") + reply.errorMessage();
+    return reply.arguments().value(0).toString();
+}
+
 QString DaemonClient::secretLedger()
 {
     const QDBusMessage reply = invoke(QStringLiteral("ListSecrets"));

@@ -299,7 +299,7 @@ TestCase {
 
     function test_each_section_explains_itself_behind_a_help_button() {
         // N-518a (Bert, 2026-12-06): the section's name on screen, its explanation behind the help button beside it
-        var names = ["help_remote", "help_devices", "help_secrets", "help_history", "help_jobs", "terminalNote"]
+        var names = ["help_remote", "help_devices", "help_setup", "help_secrets", "help_history", "help_jobs", "terminalNote"]
         for (var i = 0; i < names.length; ++i) {
             var h = findChild(view, names[i])
             verify(h !== null, names[i])

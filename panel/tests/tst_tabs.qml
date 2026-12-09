@@ -322,6 +322,20 @@ TestCase {
         compare(tabs.needsYouCount, 0)
     }
 
+    // N-708: the setup's session is shown as soon as it appears, even when the daemon lists it after the call that made it
+    function test_show_selects_a_session_now_or_as_soon_as_it_appears() {
+        stub.add(false); stub.add(false)
+        tabs.refresh()
+        tabs.select("s1")
+        tabs.show("s2")
+        compare(tabs.selectedId, "s2")
+        tabs.show("s3")
+        compare(tabs.selectedId, "s2", "not there yet")
+        stub.add(false, "Setup")
+        stub.sessionsChanged()
+        compare(tabs.selectedId, "s3")
+    }
+
     function test_a_session_made_by_another_client_appears_as_a_tab() {
         stub.add(false)
         tabs.refresh()

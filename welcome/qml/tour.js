@@ -33,6 +33,12 @@ var pages = [
         line: "The assistant can also run on another model."
     },
     {
+        id: "setup",
+        title: "Set Up From a Description",
+        body: "Describe what you want on this computer in your own words, such as the apps you use, your printer or your network, under Setup in the panel's Settings, and Claude sets it up in a chat called Setup. The description stays on this computer. Passwords never go in it: Claude asks for those in nisse's password box.",
+        line: "Describe what you want, and Claude sets it up."
+    },
+    {
         id: "remote",
         title: "Remote Login",
         body: "Remote login over SSH is off unless you turned it on in the first setup. When it is on it accepts only a key, never a password: put your public key in the file .ssh/authorized_keys in your home folder.",

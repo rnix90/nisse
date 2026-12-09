@@ -135,6 +135,25 @@ struct Core {
     secrets: Option<Arc<SecretsAccess>>,
     /// The AI's asks for a secret, waiting on the person (N-706).
     secret_asks: Arc<SecretAsks>,
+    /// The setup from the person's own description (N-708); `None` when the daemon was built without it.
+    setup: Option<Arc<SetupFiles>>,
+}
+
+/// The approved preamble every setup session gets first (N-707) and where the person's description is kept (N-708).
+pub struct SetupFiles {
+    preamble: PathBuf,
+    prompt: PathBuf,
+}
+
+/// Writes `text` to `path` readable by its owner alone, making the folder first.
+fn save_private(path: &std::path::Path, text: &str) -> std::io::Result<()> {
+    use std::io::Write as _;
+    use std::os::unix::fs::OpenOptionsExt as _;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let mut file = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(path)?;
+    file.write_all(text.as_bytes())
 }
 
 /// What reads the secrets ledger and removes nisse's own secrets (N-706).
@@ -457,6 +476,7 @@ impl Daemon {
                 jobs: None,
                 secrets: None,
                 secret_asks: Arc::new(SecretAsks::default()),
+                setup: None,
                 snapshot_told: Arc::new(std::sync::Mutex::new(HashSet::new())),
                 sudo_shim_dir: PathBuf::from(crate::sudo::DEFAULT_SHIM_DIR),
             },
@@ -641,6 +661,12 @@ impl Daemon {
         self
     }
 
+    /// Lets the person set the computer up from their own description (N-708): `RunSetup` and `GetSetupPrompt`.
+    pub fn with_setup(mut self, preamble: PathBuf, prompt: PathBuf) -> Daemon {
+        self.core.setup = Some(Arc::new(SetupFiles { preamble, prompt }));
+        self
+    }
+
     /// Lets Settings list every secret by area and remove nisse's own (N-706): `ListSecrets` and `RemoveSecret`.
     pub fn with_secrets(mut self, runner: Box<dyn nisse_mcp_core::Runner + Send>, home: PathBuf) -> Daemon {
         self.core.secrets = Some(Arc::new(SecretsAccess { home, runner: std::sync::Mutex::new(runner) }));
@@ -715,6 +741,8 @@ fn device_never(method: &str) -> bool {
             | "PendingSecrets"
             | "ListSecrets"
             | "RemoveSecret" // secrets are typed and kept at the computer (N-706)
+            | "RunSetup"
+            | "GetSetupPrompt" // the setup description stays on this computer (N-708)
     )
 }
 
@@ -1649,6 +1677,47 @@ impl Daemon {
         // newest first (a stable sort, so the changes keep their own order); at the same moment the undo comes first, it came last
         lines.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)));
         Ok(lines.into_iter().map(|(_, _, j)| j).collect())
+    }
+
+    /// The person's saved setup description (N-708), or empty when there is none.
+    async fn get_setup_prompt(&self) -> String {
+        self.core
+            .setup
+            .as_ref()
+            .and_then(|s| std::fs::read_to_string(&s.prompt).ok())
+            .unwrap_or_default()
+    }
+
+    /// Sets the computer up from the person's own description (N-708): keeps it on this machine only (readable by the person
+    /// alone), starts a session titled Setup and sends it the approved preamble (N-707) and then the description. The progress
+    /// is that session's chat, and its last reply is the summary. Running it again is the same call; the preamble has the AI
+    /// check each step first. Returns the session's id.
+    async fn run_setup(&self, prompt: String, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) -> zbus::fdo::Result<String> {
+        let Some(setup) = self.core.setup.clone() else {
+            return Err(zbus::fdo::Error::Failed("This daemon was built without the setup.".into()));
+        };
+        let prompt = prompt.trim().to_string();
+        if prompt.is_empty() {
+            return Err(zbus::fdo::Error::InvalidArgs("Write what you want set up first.".into()));
+        }
+        if prompt.chars().count() > 20_000 {
+            return Err(zbus::fdo::Error::InvalidArgs("That description is too long (20,000 characters at most).".into()));
+        }
+        let preamble = std::fs::read_to_string(&setup.preamble)
+            .map_err(|e| zbus::fdo::Error::Failed(format!("The setup preamble could not be read ({e}).")))?;
+        save_private(&setup.prompt, &prompt)
+            .map_err(|e| zbus::fdo::Error::Failed(format!("The description could not be saved ({e}).")))?;
+        let id = self.new_session(emitter.clone()).await;
+        self.rename_session(id.clone(), "Setup".into(), emitter.clone()).await?;
+        self.core.audit(
+            Some(&id),
+            "user",
+            "setup-run",
+            serde_json::json!({ "characters": prompt.chars().count() }),
+        );
+        let message = format!("{}\n\n# What the person wants\n\n{}\n", preamble.trim_end(), prompt);
+        self.send_message(id.clone(), message, emitter).await;
+        Ok(id)
     }
 
     /// The AI asks the person for a secret (N-706): returns the ask's id at once and sends `SecretRequested`; the panel shows a

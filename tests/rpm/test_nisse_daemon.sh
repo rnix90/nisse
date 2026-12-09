@@ -82,6 +82,7 @@ member "$plugins/screen/.mcp.json" | python3 -c 'import json,sys; assert json.lo
 printf '%s\n' "$files" | grep -qxF /usr/bin/nisse-tools-mcp || fail "RPM lacks /usr/bin/nisse-tools-mcp"
 printf '%s\n' "$files" | grep -qxF /usr/bin/nisse-jobs || fail "RPM lacks /usr/bin/nisse-jobs (N-701)"
 printf '%s\n' "$files" | grep -qxF /usr/bin/nisse-secrets || fail "RPM lacks /usr/bin/nisse-secrets (N-706)"
+printf '%s\n' "$files" | grep -qxF /usr/share/nisse/setup-preamble.md || fail "RPM lacks the setup preamble RunSetup reads (N-707, N-708)"
 tmcp="$(mktemp -d)"; rpm2cpio "$rpmf" | (cd "$tmcp" && cpio -idm --quiet ./usr/bin/nisse-tools-mcp 2>/dev/null)
 said="$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | timeout 10 "$tmcp/usr/bin/nisse-tools-mcp")"
 rm -rf "$tmcp"
