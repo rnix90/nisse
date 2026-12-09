@@ -41,3 +41,16 @@ def test_each_part_is_named_when_it_fails():
         f[key] = value
         problems = transfer_check.judge(f)
         assert len(problems) == 1 and words in problems[0], (key, problems)
+
+
+def test_offline_first_login_needs_the_app_kept_then_installed_at_the_next_login():
+    # N-517c: with the network down at the first login the app is kept for later, and the next login installs it
+    f = passing()
+    f.update({"offline": True, "app_after_first": False, "retry_kept": True, "retry_gone": True})
+    assert transfer_check.judge(f) == []
+    for key, value, words in [("app_after_first", True, "network"), ("retry_kept", False, "kept"),
+                              ("retry_gone", False, "next login"), ("app", False, "app")]:
+        g = dict(f)
+        g[key] = value
+        problems = transfer_check.judge(g)
+        assert len(problems) == 1 and words in problems[0], (key, problems)

@@ -8,7 +8,10 @@
 //!   nisse-machine finish --user NAME     root, inside nisse-import@NAME.service at the person's first login: unpack into
 //!                                        memory, the apps, the home files, the GPG keys and the wallet (as the person);
 //!                                        what was kept is deleted only when that succeeds, so it resumes at the next login
-//!   nisse-machine first-login            in the person's session (autostart): start their import if one waits
+//!   nisse-machine retry-apps --user NAME root, inside nisse-import-apps@NAME.service at a later login: the apps that
+//!                                        failed for a passing reason, tried again (N-517c)
+//!   nisse-machine first-login            in the person's session (autostart): start their import if one waits, or the
+//!                                        apps kept to try again
 //!   nisse-machine fill-wallet            as the person: the wallet part on stdin into their wallet
 //!
 //! Every command prints one line of JSON: what was done, and what was not, in words.
@@ -19,9 +22,8 @@ use std::process::ExitCode;
 
 use nisse_mcp_core::{Runner, SystemRunner};
 use nisse_transfer::{
-    fill_wallet, fill_wallet_as, gather, import_words, install_apps, keep_for_first_login, open, place_home, seal, wallet_was_locked,
-    SessionWallet,
-    Sources, KEPT_FILE, KEPT_PASSPHRASE,
+    fill_wallet, fill_wallet_as, gather, import_words, install_apps, keep_for_first_login, next_retry, open, place_home, retry_list, seal,
+    wallet_was_locked, SessionWallet, Sources, KEPT_FILE, KEPT_PASSPHRASE, MAX_TRIES,
 };
 use serde_json::json;
 
@@ -30,6 +32,8 @@ const KEPT: &str = "/var/lib/nisse/import";
 const BASELINE: &str = "/var/lib/nisse/baseline-packages";
 /// finish's report for the person's notification, in their runtime folder
 const REPORT: &str = "nisse-import.json";
+/// the apps that failed for a passing reason, kept for the next login (N-517c)
+const RETRY: &str = "retry-apps.json";
 
 fn stdin_text() -> Result<String, String> {
     let mut text = String::new();
@@ -114,10 +118,45 @@ fn stage(file: &Path) -> Result<serde_json::Value, String> {
     Ok(json!({ "manifest": manifest, "choices": choices, "rest": "at the first login" }))
 }
 
-fn finish(user: &str) -> Result<serde_json::Value, String> {
+fn account(user: &str, run: &mut dyn Runner) -> Result<(u32, u32, PathBuf), String> {
     if user.is_empty() || user.starts_with('-') || user.contains('/') {
         return Err(format!("{user:?} is not an account name."));
     }
+    let uid: u32 = run_ok(run, &["id", "-u", user], None)?.trim().parse().map_err(|_| "no such account".to_string())?;
+    let gid: u32 = run_ok(run, &["id", "-g", user], None)?.trim().parse().map_err(|_| "no such account".to_string())?;
+    let home = PathBuf::from(run_ok(run, &["getent", "passwd", user], None)?.trim().split(':').nth(5).unwrap_or("").to_string());
+    Ok((uid, gid, home))
+}
+
+/// The report for the person's notification: in their runtime folder, theirs alone.
+fn hand_report(report: &serde_json::Value, uid: u32, gid: u32) {
+    let path = PathBuf::from(format!("/run/user/{uid}")).join(REPORT);
+    if std::fs::write(&path, report.to_string()).is_ok() {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::os::unix::fs::chown(&path, Some(uid), Some(gid));
+        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    }
+}
+
+/// Keeps the apps that failed for a passing reason for the next login (N-517c), or removes the list when none is left or
+/// the last try is spent. Returns whether a list is kept.
+fn keep_retry(list: serde_json::Value, tries: u64) -> bool {
+    let path = Path::new(KEPT).join(RETRY);
+    match next_retry(list, tries) {
+        Some(retry) => {
+            use std::os::unix::fs::PermissionsExt;
+            let kept = std::fs::write(&path, retry.to_string()).is_ok();
+            let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+            kept
+        }
+        None => {
+            let _ = std::fs::remove_file(&path);
+            false
+        }
+    }
+}
+
+fn finish(user: &str) -> Result<serde_json::Value, String> {
     let kept = Path::new(KEPT).join(KEPT_FILE);
     if !kept.exists() {
         return Err("No import waits.".into());
@@ -131,14 +170,18 @@ fn finish(user: &str) -> Result<serde_json::Value, String> {
         Err(_) => passphrase()?,
     };
     let mut run = SystemRunner;
-    let uid: u32 = run_ok(&mut run, &["id", "-u", user], None)?.trim().parse().map_err(|_| "no such account".to_string())?;
-    let gid: u32 = run_ok(&mut run, &["id", "-g", user], None)?.trim().parse().map_err(|_| "no such account".to_string())?;
-    let home = PathBuf::from(run_ok(&mut run, &["getent", "passwd", user], None)?.trim().split(':').nth(5).unwrap_or("").to_string());
+    let (uid, gid, home) = account(user, &mut run)?;
     unpack(&kept, &pass, &mut run)?;
     let from = Path::new(STAGE);
     let mut said = serde_json::Map::new();
+    let apps_list: serde_json::Value =
+        std::fs::read_to_string(from.join("apps.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    let mut retry = false;
     said.insert("apps".into(), match install_apps(from, &mut run) {
-        Ok(r) => json!(r),
+        Ok(r) => {
+            retry = keep_retry(retry_list(&apps_list, &r), 1);
+            json!(r)
+        }
         Err(e) => json!(e),
     });
     said.insert("home".into(), json!(place_home(from, &home, uid, gid).err().unwrap_or_else(|| "done".into())));
@@ -164,31 +207,63 @@ fn finish(user: &str) -> Result<serde_json::Value, String> {
         let _ = std::fs::remove_file(&kept);
         let _ = std::fs::remove_file(Path::new(KEPT).join(KEPT_PASSPHRASE));
     }
-    said.insert("kept".into(), json!(if done { "deleted" } else { "kept for the next login" }));
+    // the file is kept when the wallet must be tried again; a short list when only some apps must be
+    said.insert("kept".into(), json!(if done && !retry { "deleted" } else { "kept for the next login" }));
     let report = serde_json::Value::Object(said);
-    // for the person's notification: in their runtime folder, theirs alone
-    let path = PathBuf::from(format!("/run/user/{uid}")).join(REPORT);
-    if std::fs::write(&path, report.to_string()).is_ok() {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::os::unix::fs::chown(&path, Some(uid), Some(gid));
-        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    hand_report(&report, uid, gid);
+    Ok(report)
+}
+
+/// A later login (N-517c), inside nisse-import-apps@NAME.service (no sealed passphrase is needed or left by then): the apps
+/// that failed for a passing reason, tried again until they install, are gone from their source, or the last of MAX_TRIES
+/// logins is spent.
+fn retry_apps(user: &str) -> Result<serde_json::Value, String> {
+    let mut run = SystemRunner;
+    let (uid, gid, _) = account(user, &mut run)?;
+    let path = Path::new(KEPT).join(RETRY);
+    let list: serde_json::Value =
+        std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).ok_or("The list of apps to try again is damaged.")?;
+    let tries = list["tries"].as_u64().unwrap_or(1) + 1;
+    let into = Path::new(STAGE);
+    let _ = std::fs::remove_dir_all(into);
+    std::fs::create_dir_all(into).map_err(|e| e.to_string())?;
+    std::fs::write(into.join("apps.json"), list.to_string()).map_err(|e| e.to_string())?;
+    let result = install_apps(into, &mut run);
+    let _ = std::fs::remove_dir_all(into);
+    let report = result?;
+    let left = retry_list(&list, &report);
+    let more = keep_retry(left.clone(), tries);
+    let mut said = serde_json::Map::new();
+    said.insert("apps".into(), json!(report));
+    if !more && tries >= MAX_TRIES && left != json!({ "packages": [], "flatpaks": [] }) {
+        said.insert("gave_up".into(), left);
     }
+    said.insert("kept".into(), json!(if more { "kept for the next login" } else { "deleted" }));
+    let report = serde_json::Value::Object(said);
+    hand_report(&report, uid, gid);
     Ok(report)
 }
 
 fn first_login() -> Result<serde_json::Value, String> {
-    if !Path::new(KEPT).join(KEPT_FILE).exists() {
+    if !Path::new(KEPT).join(KEPT_FILE).exists() && !Path::new(KEPT).join(RETRY).exists() {
         return Ok(json!({ "import": "nothing waits" }));
     }
     let mut run = SystemRunner;
     let user = run_ok(&mut run, &["id", "-un"], None)?.trim().to_string();
     notify(&mut run, "Import Started", "Its apps, keys, settings and passwords are coming in. This can take a while.");
-    // the person's own instance only (the polkit rule); it ends when the import does
-    let started = run_ok(&mut run, &["systemctl", "start", &format!("nisse-import@{user}.service")], None);
+    // the person's own instance only (the polkit rule); it ends when the import does. Once the file is in, only the apps
+    // kept to try again are left (N-517c): their own unit, as the sealed passphrase is gone by then
+    let unit = if Path::new(KEPT).join(KEPT_FILE).exists() { "nisse-import" } else { "nisse-import-apps" };
+    let started = run_ok(&mut run, &["systemctl", "start", &format!("{unit}@{user}.service")], None);
     let path = runtime_dir().join(REPORT);
     let report: serde_json::Value = std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     let _ = std::fs::remove_file(&path);
     match started {
+        Ok(_) if report["kept"] == "deleted" && report["gave_up"].is_object() => {
+            let words = format!("{} It stopped trying after {MAX_TRIES} logins.", import_words(&report));
+            notify(&mut run, "Import Finished", &words);
+            Ok(report)
+        }
         Ok(_) if report["kept"] == "deleted" => {
             notify(&mut run, "Import Finished", &import_words(&report));
             Ok(report)
@@ -223,10 +298,13 @@ fn main() -> ExitCode {
         ["export", "--out", file] => export(Path::new(file)),
         ["stage", "--file", file] => stage(Path::new(file)),
         ["finish", "--user", user] => finish(user),
+        ["retry-apps", "--user", user] => retry_apps(user),
         ["first-login"] => first_login(),
         ["fill-wallet"] => fill(),
         _ => {
-            eprintln!("usage: nisse-machine export --out FILE | stage --file FILE | finish --user NAME | first-login | fill-wallet");
+            eprintln!(
+                "usage: nisse-machine export --out FILE | stage --file FILE | finish --user NAME | retry-apps --user NAME | first-login | fill-wallet"
+            );
             return ExitCode::from(2);
         }
     };

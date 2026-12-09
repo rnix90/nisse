@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // N-517b: at their first login a person may start the import of their other computer (nisse-import@NAME.service for their
-// own NAME only), from a local, active session; never the setup account, and nothing else.
+// own NAME only), and at a later login the try of its apps again (nisse-import-apps@NAME.service, N-517c), from a local,
+// active session; never the setup account, and nothing else.
 polkit.addRule(function(action, subject) {
     if (action.id == "org.freedesktop.systemd1.manage-units" &&
         subject.user != "nisse-setup" &&
-        action.lookup("unit") == "nisse-import@" + subject.user + ".service" &&
+        (action.lookup("unit") == "nisse-import@" + subject.user + ".service" ||
+         action.lookup("unit") == "nisse-import-apps@" + subject.user + ".service") &&
         action.lookup("verb") == "start" && subject.local && subject.active) {
         return polkit.Result.YES;
     }

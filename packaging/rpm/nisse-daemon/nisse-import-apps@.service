@@ -1,0 +1,12 @@
+[Unit]
+Description=nisse: try %i's imported apps again (the ones that failed for a passing reason)
+Documentation=file:///usr/share/doc/nisse-daemon/
+# N-517c: only when the first-login import kept a list; the person's own session starts it at a later login
+ConditionPathExists=/var/lib/nisse/import/retry-apps.json
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/nisse-machine retry-apps --user %i
+TimeoutStartSec=2h

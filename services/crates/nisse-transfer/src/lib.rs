@@ -436,6 +436,36 @@ pub fn keep_for_first_login(file: &Path, dir: &Path, passphrase: &str, run: &mut
     }
 }
 
+/// How many logins an app that failed for a passing reason is tried at (N-517c).
+pub const MAX_TRIES: u64 = 5;
+
+/// The apps of `apps` (an apps.json) that `report` lists as failed for a passing reason, in the same shape (N-517c): no
+/// network, a mirror down. One gone from its source (dnf's "No match for argument", flatpak's "Nothing matches" or "No remote
+/// refs") is not kept.
+pub fn retry_list(apps: &Value, report: &Report) -> Value {
+    let passing = |name: &str| {
+        report.missing.iter().any(|m| {
+            m.split_once(':').is_some_and(|(n, why)| {
+                n.trim() == name
+                    && !["No match for argument", "Nothing matches", "No remote refs"].iter().any(|gone| why.contains(gone))
+            })
+        })
+    };
+    let packages: Vec<Value> = apps["packages"].as_array().into_iter().flatten().filter(|p| p.as_str().is_some_and(passing)).cloned().collect();
+    let flatpaks: Vec<Value> = apps["flatpaks"].as_array().into_iter().flatten().filter(|f| f["id"].as_str().is_some_and(passing)).cloned().collect();
+    serde_json::json!({ "packages": packages, "flatpaks": flatpaks })
+}
+
+/// The retry list to keep after the `tries`-th login that tried it, or None when nothing is left or the last try is spent.
+pub fn next_retry(mut retry: Value, tries: u64) -> Option<Value> {
+    let empty = |key: &str| retry[key].as_array().is_none_or(Vec::is_empty);
+    if (empty("packages") && empty("flatpaks")) || tries >= MAX_TRIES {
+        return None;
+    }
+    retry["tries"] = serde_json::json!(tries);
+    Some(retry)
+}
+
 /// Whether `fill-wallet`'s report says the wallet was locked: the import is then tried again at the next login (another
 /// refusal is only reported, so one item that can never go in does not repeat the import at every login).
 pub fn wallet_was_locked(report: &Value) -> bool {

@@ -911,7 +911,8 @@ for b in nisse-jobs nisse-secrets nisse-channel nisse-auto-update nisse-machine;
 done
 # Export and import (N-517b): the first-login import, its narrow polkit rule and autostart, the sealed-file folder that the
 # person may enter but not list, and setup's page right after the keyboard page
-for f in /usr/lib/systemd/system/nisse-import@.service /usr/share/polkit-1/rules.d/50-nisse-import.rules \
+for f in /usr/lib/systemd/system/nisse-import@.service /usr/lib/systemd/system/nisse-import-apps@.service \
+         /usr/share/polkit-1/rules.d/50-nisse-import.rules \
          /etc/xdg/autostart/nisse-import-first-login.desktop /usr/share/plasma/packages/org.nisse.setup.import/metadata.json; do
     [ -f "$root$f" ] || fail "$f is not in the image (N-517b)"
 done

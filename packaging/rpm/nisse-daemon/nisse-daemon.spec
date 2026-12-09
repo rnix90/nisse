@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        43%{?dist}
+Release:        44%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -42,6 +42,7 @@ Source11:       50-nisse-import.rules
 Source12:       nisse-import-first-login.desktop
 Source13:       nisse-baseline.service
 Source14:       87-nisse-transfer.preset
+Source15:       nisse-import-apps@.service
 
 %description
 A user service on the session bus (org.nisse.Daemon1) that runs Claude Code
@@ -81,6 +82,7 @@ install -Dpm 0755 %{nisse_root}/services/target/release/nisse-secrets %{buildroo
 install -Dpm 0644 %{SOURCE1} %{buildroot}%{_userunitdir}/nisse-daemon.service
 install -Dpm 0755 %{nisse_root}/services/target/release/nisse-machine %{buildroot}%{_bindir}/nisse-machine
 install -Dpm 0644 %{SOURCE10} %{buildroot}%{_unitdir}/nisse-import@.service
+install -Dpm 0644 %{SOURCE15} %{buildroot}%{_unitdir}/nisse-import-apps@.service
 install -Dpm 0644 %{SOURCE11} %{buildroot}%{_datadir}/polkit-1/rules.d/50-nisse-import.rules
 install -Dpm 0644 %{SOURCE12} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-import-first-login.desktop
 install -Dpm 0644 %{SOURCE13} %{buildroot}%{_unitdir}/nisse-baseline.service
@@ -115,6 +117,7 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %{_bindir}/nisse-secrets
 %{_bindir}/nisse-machine
 %{_unitdir}/nisse-import@.service
+%{_unitdir}/nisse-import-apps@.service
 %{_unitdir}/nisse-baseline.service
 %{_presetdir}/87-nisse-transfer.preset
 %{_datadir}/polkit-1/rules.d/50-nisse-import.rules
@@ -131,6 +134,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-44
+- Import: apps that failed for a passing reason (no network at the first login) are kept and tried again at later logins by nisse-import-apps@NAME.service, until they install, are gone from their source, or five logins are spent (N-517c)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-43
 - Import: the retry first drops dnf's generated cache (dnf clean dbcache), once; --refresh alone keeps a damaged file, as a fault scenario showed (N-517b)
 

@@ -69,6 +69,11 @@ def judge(facts):
     need(facts.get("wallet_password") is True and facts.get("chromium_key") is True,
          "the first login did not put the passwords in the wallet")
     need(facts.get("kept_gone") is True, "the kept file or its sealed passphrase was still there after the first login")
+    if facts.get("offline"):
+        need(facts.get("app_after_first") is False,
+             "with the network down at the first login the app went in anyway, so the retry was not tested")
+        need(facts.get("retry_kept") is True, "the app that failed with the network down was not kept for the next login")
+        need(facts.get("retry_gone") is True, "the next login with the network up did not finish the kept app")
     return problems
 
 
@@ -138,7 +143,7 @@ KEPT = "/var/lib/nisse/import"
 DNF_PARTIES = "dnf|PackageKit|packagekit|nisse-update|makecache|nisse-import"
 
 
-def machine_b(b, blob, facts):
+def machine_b(b, blob, facts, offline=False):
     g = b.g
     b.vm.put("/var/tmp/m.nisse", blob)
     b.vm.put("/var/tmp/xpass", PASSPHRASE.encode())
@@ -160,6 +165,10 @@ def machine_b(b, blob, facts):
     facts["kept_clear_hits"] = int(n) if n.isdigit() else 1
     facts["nothing_unpacked"] = g.marked("S test -e /run/nisse-import && echo there || echo none") == "none"
     # the first graphical login: the autostart starts the person's own import (the polkit rule); wait for it to end
+    if offline:
+        # N-517c: no network at the first login, so the app fails for a passing reason
+        facts["offline"] = True
+        g.sh("S nmcli networking off")
     b.desktop()
     g = b.g
     unit = "nisse-import@$(id -un).service"
@@ -171,6 +180,29 @@ def machine_b(b, blob, facts):
         if state.startswith("gone") or "failed" in state.split():
             break
     facts["import_state"] = state
+    if offline:
+        facts["app_after_first"] = g.marked(f"rpm -q {APP} >/dev/null && echo yes") == "yes"
+        facts["retry_kept"] = g.marked(f"S test -e {KEPT}/retry-apps.json && echo yes") == "yes"
+        facts["retry_list"] = g.marked(f"S cat {KEPT}/retry-apps.json")
+        # the network back, then the next login: the kept app is tried again (nisse-import-apps@NAME.service)
+        g.sh("S nmcli networking on")
+        time.sleep(15)
+        b.vm.close()
+        time.sleep(3)
+        b.vm = b.start()
+        firstboot_check.login(b.vm, b.user, b.password)
+        b.desktop()
+        g = b.g
+        end = time.time() + 1800
+        while time.time() < end:
+            time.sleep(20)
+            state = g.marked(f"S test -e {KEPT}/retry-apps.json && echo waiting || echo gone; "
+                             "systemctl is-failed nisse-import-apps@$(id -un).service")
+            if state.startswith("gone") or "failed" in state.split():
+                break
+        facts["retry_state"] = state
+        facts["retry_gone"] = state.startswith("gone")
+        facts["retry_journal"] = g.marked("S journalctl -b -u 'nisse-import-apps@*' --no-pager | tail -6")
     facts["app"] = g.marked(f"rpm -q {APP} >/dev/null && echo yes") == "yes"
     if not facts["app"]:
         # who else used the package manager then (GATE 5: dnf's own cache failed to load at the first login)
@@ -192,6 +224,8 @@ def main(argv=None):
     ap.add_argument("--work", required=True)
     ap.add_argument("--rpms", help="a folder of RPMs to install first; without it the image's own")
     ap.add_argument("--mem", type=int, default=6144)
+    ap.add_argument("--offline-first-login", action="store_true",
+                    help="N-517c: the network down at machine B's first login, up again for the next")
     args = ap.parse_args(argv)
     if vmserver.is_network_path(args.work):
         sys.exit(f"transfer_check: the work folder {args.work} is on a network drive; use a local one")
@@ -207,7 +241,7 @@ def main(argv=None):
             a.close()
         b = Machine(args.install_dir, work / "b", args.rpms, args.mem)
         try:
-            machine_b(b, blob, facts)
+            machine_b(b, blob, facts, offline=args.offline_first_login)
         finally:
             b.close()
     finally:

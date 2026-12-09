@@ -55,6 +55,12 @@ The folder in memory is wiped either way. The kept file and its sealed passphras
 otherwise the import runs again at your next login. A notification says when it starts and, when it ends, what did not
 come over.
 
+An app that could not be installed for a passing reason (no network at the first login, a mirror down) is kept on a short
+list, `/var/lib/nisse/import/retry-apps.json`, and tried again at each later login by `nisse-import-apps@NAME.service`
+(`nisse-machine retry-apps`; the same polkit rule allows the person's own instance), until it is installed, is gone from its
+source, or five logins have tried it; the notification says which. An app that is gone from its source is named once and not
+tried again. A failure of dnf's own cache is tried once more at once, after `dnf clean dbcache`.
+
 ## Limits
 
 - The file is as safe as its passphrase. Anyone with both can read everything in it.

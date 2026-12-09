@@ -97,6 +97,8 @@ rpm -qplv "$rpmf" 2>/dev/null | grep -E ' /var/lib/nisse/import$' | grep -q '^dr
 rule="$(member usr/share/polkit-1/rules.d/50-nisse-import.rules)"
 grep -qF '"nisse-import@" + subject.user + ".service"' <<< "$rule" || fail "the import rule must name the person's own instance (N-517b)"
 grep -qF 'subject.user != "nisse-setup"' <<< "$rule" || fail "the import rule must refuse the setup account (N-517b)"
+grep -qF '"nisse-import-apps@" + subject.user + ".service"' <<< "$rule" || fail "the import rule must name the person's own apps retry (N-517c)"
+member usr/lib/systemd/system/nisse-import-apps@.service | grep -qxF 'ExecStart=/usr/bin/nisse-machine retry-apps --user %i'     || fail "nisse-import-apps@.service must run nisse-machine retry-apps for its instance (N-517c)"
 member usr/lib/systemd/system/nisse-import@.service | grep -qxF 'ExecStart=/usr/bin/nisse-machine finish --user %i' \
     || fail "nisse-import@.service must run nisse-machine finish for its instance (N-517b)"
 tmcp="$(mktemp -d)"; rpm2cpio "$rpmf" | (cd "$tmcp" && cpio -idm --quiet ./usr/bin/nisse-tools-mcp 2>/dev/null)

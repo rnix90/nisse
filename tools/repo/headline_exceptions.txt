@@ -22,3 +22,4 @@ panel/src/main.cpp | nisse key press | a debug line for the developer log, never
 services/crates/nisse-guard/src/lib.rs | Write replaces | the start of a sentence that is built from pieces
 tools/art/boot_mocks.py | Nunito, sans-serif | a font family list, not text
 services/crates/nisse-transfer/src/lib.rs | No match for argument | dnf's own message, matched in its output, never shown by nisse
+services/crates/nisse-transfer/src/lib.rs | No remote refs | flatpak's own message, matched in its output, never shown by nisse

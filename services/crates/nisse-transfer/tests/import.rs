@@ -7,7 +7,10 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use nisse_mcp_core::FakeRunner;
-use nisse_transfer::{fill_wallet, fill_wallet_as, import_words, install_apps, keep_for_first_login, open, place_home, wallet_was_locked, Item, Wallet};
+use nisse_transfer::{
+    fill_wallet, fill_wallet_as, import_words, install_apps, keep_for_first_login, next_retry, open, place_home, retry_list, wallet_was_locked,
+    Item, Wallet,
+};
 
 fn place(test: &str) -> PathBuf {
     let p = std::env::temp_dir().join(format!("nisse-import-{test}-{}", std::process::id()));
@@ -248,4 +251,38 @@ fn the_generated_cache_is_dropped_once_however_many_apps_fail() {
     let report = install_apps(&root, &mut f).unwrap();
     assert_eq!(report.missing.len(), 2);
     assert_eq!(f.ran().iter().filter(|l| *l == "dnf clean dbcache").count(), 1, "{:?}", f.ran());
+}
+
+// N-517c: an app that failed for a passing reason (no network at the first login, a mirror down) is kept for the next login;
+// one that is gone from the repositories is not.
+#[test]
+fn apps_that_failed_for_a_passing_reason_are_kept_for_the_next_login() {
+    use serde_json::json;
+    let apps = json!({ "packages": ["cowsay", "gone-app", "htop"],
+                       "flatpaks": [{ "id": "org.gimp.GIMP", "origin": "flathub" }, { "id": "org.gone.App", "origin": "flathub" }] });
+    let report = nisse_transfer::Report {
+        installed: vec!["htop".into()],
+        missing: vec![
+            "cowsay: Curl error (6): Could not resolve host: mirrors.fedoraproject.org".into(),
+            "gone-app: No match for argument: gone-app".into(),
+            "org.gimp.GIMP: Unable to load summary from remote flathub: Could not resolve hostname".into(),
+            "org.gone.App: Nothing matches org.gone.App in remote flathub".into(),
+        ],
+    };
+    assert_eq!(
+        retry_list(&apps, &report),
+        json!({ "packages": ["cowsay"], "flatpaks": [{ "id": "org.gimp.GIMP", "origin": "flathub" }] })
+    );
+    let all_in = nisse_transfer::Report { installed: vec!["cowsay".into()], missing: vec!["gone-app: No match for argument: gone-app".into()] };
+    assert_eq!(retry_list(&apps, &all_in), json!({ "packages": [], "flatpaks": [] }));
+}
+
+#[test]
+fn the_retry_list_counts_the_logins_and_gives_up_after_five() {
+    use serde_json::json;
+    let left = json!({ "packages": ["cowsay"], "flatpaks": [] });
+    assert_eq!(next_retry(left.clone(), 1).unwrap(), json!({ "packages": ["cowsay"], "flatpaks": [], "tries": 1 }));
+    assert_eq!(next_retry(left.clone(), 4).unwrap()["tries"], 4);
+    assert!(next_retry(left, 5).is_none(), "the fifth failed login ends it");
+    assert!(next_retry(json!({ "packages": [], "flatpaks": [] }), 1).is_none(), "nothing left, nothing kept");
 }
