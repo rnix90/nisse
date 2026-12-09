@@ -36,6 +36,12 @@ pub struct Output {
 pub trait Runner {
     /// Runs `argv` (with `stdin`, when given). Err when it could not be started, or (for the fake) is not known.
     fn run(&mut self, argv: &[String], stdin: Option<&[u8]>) -> Result<Output, String>;
+
+    /// Starts `argv` and does not wait for it or its output (an app being launched hands its output pipes on to the app, so
+    /// waiting for the output would wait for the app to close). The default runs it, for runners that only record.
+    fn spawn(&mut self, argv: &[String]) -> Result<(), String> {
+        self.run(argv, None).map(|_| ())
+    }
 }
 
 /// One tool.
@@ -190,6 +196,18 @@ impl Runner for SystemRunner {
             stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
             stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
         })
+    }
+
+    fn spawn(&mut self, argv: &[String]) -> Result<(), String> {
+        let (program, args) = argv.split_first().ok_or("nothing to run")?;
+        Command::new(program)
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("could not start {program}: {e}"))
     }
 }
 

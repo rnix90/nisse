@@ -156,7 +156,8 @@ impl Tool for Launch {
         if !plain(app) {
             return Err(format!("{app:?} is not a desktop id."));
         }
-        ok("gtk-launch", run.run(&strings(&["gtk-launch", app]), None)?)?;
+        // spawned, not run: gtk-launch hands its output pipes on to the app, so waiting for them waits for the app to close
+        run.spawn(&strings(&["gtk-launch", app]))?;
         Ok(json!({ "launched": app }))
     }
 }

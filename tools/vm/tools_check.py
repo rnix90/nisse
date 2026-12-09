@@ -57,14 +57,17 @@ while True:
 class Guest:
     def __init__(self, vm):
         self.vm = vm
+        self.replies = []    # every tool reply, kept in facts.json so a failure shows why
 
     def sh(self, cmd, timeout=120):
         return self.vm.sh(cmd, timeout)[0]
 
     def marked(self, cmd, timeout=120):
         """The output of cmd between two markers, so the echo of the command line is not in it."""
+        # the console echoes the command line first, which holds the markers too: the printed ones are the last begin marker
+        # and the end marker after it
         out = self.sh(f"echo __B__; {cmd}; echo __E__", timeout)
-        return out.split("__B__", 1)[-1].split("__E__", 1)[0].strip("\r\n")
+        return out.rsplit("__B__", 1)[-1].split("__E__", 1)[0].strip("\r\n")
 
     def tool(self, name, args=None, timeout=600):
         b64 = base64.b64encode(json.dumps(args or {}).encode()).decode()
@@ -76,7 +79,9 @@ class Guest:
                     body = json.loads(r["text"])
                 except ValueError:
                     body = r["text"]
+                self.replies.append({"tool": name, "args": args, "error": r["isError"], "body": body})
                 return {"error": r["isError"], "body": body}
+        self.replies.append({"tool": name, "args": args, "error": True, "body": "no RESULT line: " + out[-300:]})
         return {"error": True, "body": "no RESULT line: " + out[-300:]}
 
 
@@ -291,7 +296,9 @@ def main(argv=None):
         vm.prepare_session()
         vm.put("/tmp/mcp.py", MCP.encode())
         vm.shot("session.png")
-        run_areas(Guest(vm), facts)
+        guest = Guest(vm)
+        run_areas(guest, facts)
+        facts["replies"] = guest.replies
     finally:
         (work / "facts.json").write_text(json.dumps(facts, indent=1))
         vm.close()

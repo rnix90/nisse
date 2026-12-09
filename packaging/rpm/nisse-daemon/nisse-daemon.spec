@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        33%{?dist}
+Release:        34%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -26,6 +26,7 @@ Source4:        managed-settings.json
 Source5:        claude-marketplace.json
 Source6:        claude-plugin.json
 Source7:        claude-plugin-mcp.json
+Source8:        managed-CLAUDE.md
 
 %description
 A user service on the session bus (org.nisse.Daemon1) that runs Claude Code
@@ -64,6 +65,7 @@ install -Dpm 0644 %{SOURCE1} %{buildroot}%{_userunitdir}/nisse-daemon.service
 install -Dpm 0644 %{SOURCE2} %{buildroot}%{_datadir}/dbus-1/services/org.nisse.Daemon1.service
 install -Dpm 0644 %{SOURCE3} %{buildroot}%{_datadir}/nisse/claude-settings.json
 install -Dpm 0644 %{SOURCE4} %{buildroot}%{_sysconfdir}/claude-code/managed-settings.json
+install -Dpm 0644 %{SOURCE8} %{buildroot}%{_sysconfdir}/claude-code/CLAUDE.md
 plugins=%{buildroot}%{_datadir}/nisse/claude-plugins
 install -Dpm 0644 %{SOURCE5} $plugins/.claude-plugin/marketplace.json
 install -Dpm 0644 %{SOURCE6} $plugins/screen/.claude-plugin/plugin.json
@@ -84,8 +86,12 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %{_datadir}/nisse/daemon-protocol.schema.json
 %dir %{_sysconfdir}/claude-code
 %config(noreplace) %{_sysconfdir}/claude-code/managed-settings.json
+%config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-34
+- The machine-wide CLAUDE.md tells every session to use nisse's tools first and not to go around a refused approval (N-615)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-33
 - nisse's own AI tools (Stage 6): the plugin's system server nisse-tools-mcp with the package tools; the guard reads each tool's own guardrail class (N-601 to N-603)
 

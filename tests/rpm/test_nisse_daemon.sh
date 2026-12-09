@@ -87,6 +87,14 @@ for t in search_packages install_packages remove_packages update_packages; do
     grep -q "\"$t\"" <<< "$said" || fail "nisse-tools-mcp does not list $t: $said"
 done
 echo "ok   the tools server answers a real MCP handshake and lists the package tools"
+# N-615 (Bert, N-614: the shell stays): every Claude session on the machine is told to use nisse's tools where one exists, and
+# not to go around a refused approval through the shell; Claude Code reads this managed memory file for all users
+printf '%s\n' "$files" | grep -qxF /etc/claude-code/CLAUDE.md || fail "RPM lacks /etc/claude-code/CLAUDE.md"
+mem="$(member etc/claude-code/CLAUDE.md)"
+grep -qF "mcp__plugin_nisse_system__" <<< "$mem" || fail "CLAUDE.md does not point at nisse's tools"
+grep -qi "refused" <<< "$mem" && grep -qi "shell" <<< "$mem" || fail "CLAUDE.md does not say a refused approval is not to be gone around through the shell"
+if LC_ALL=C grep -qP '[^\x00-\x7F]' <<< "$mem"; then fail "CLAUDE.md is not plain ASCII"; fi
+echo "ok   the machine-wide CLAUDE.md points every session at nisse's tools"
 grep -qx 'nisse-screen' <<< "$recs" || fail "nisse-daemon must recommend nisse-screen (the program its plugin starts)"
 # N-220: the contract schema ships with the daemon, as valid JSON that describes the types
 printf '%s\n' "$files" | grep -qxF /usr/share/nisse/daemon-protocol.schema.json || fail "RPM lacks the daemon protocol schema"

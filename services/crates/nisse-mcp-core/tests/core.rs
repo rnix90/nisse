@@ -172,3 +172,22 @@ fn the_fake_runner_records_what_was_run_and_refuses_what_it_does_not_know() {
     assert!(fake.run(&["rm".into()], None).is_err());
     assert_eq!(fake.ran(), vec!["dnf install x".to_string(), "rm".to_string()]);
 }
+
+// found by tools_check on a real machine: gtk-launch hands its output pipes to the app it starts, so a runner that waits for the
+// output waits for the app to close; a launched program is spawned, not waited for
+#[cfg(unix)]
+#[test]
+fn a_spawned_program_is_not_waited_for() {
+    let start = std::time::Instant::now();
+    nisse_mcp_core::SystemRunner.spawn(&["sh".into(), "-c".into(), "sleep 30 &".into()]).unwrap();
+    nisse_mcp_core::SystemRunner.spawn(&["sleep".into(), "30".into()]).unwrap();
+    assert!(start.elapsed().as_secs() < 5, "spawn waited {:?}", start.elapsed());
+}
+
+#[test]
+fn the_fake_runner_records_a_spawn() {
+    let mut fake = FakeRunner::default();
+    fake.answer("gtk-launch", 0, "", "");
+    fake.spawn(&["gtk-launch".into(), "org.kde.kate".into()]).unwrap();
+    assert_eq!(fake.ran(), ["gtk-launch org.kde.kate"]);
+}
