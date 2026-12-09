@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-801: the framework must report a failure: this expects a file that is never there, and is marked so.
+name = "deliberate-failure"
+description = "Expects a file that does not exist, so the report must show this scenario as failed."
+expect = "fail"
+
+[[step]]
+run = "test -e /nisse-this-file-does-not-exist"

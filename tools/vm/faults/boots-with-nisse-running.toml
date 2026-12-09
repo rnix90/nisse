@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-801: a trivial scenario: the installed system comes up with nisse's own services in place.
+name = "boots-with-nisse-running"
+description = "The installed system boots to a login with nisse's snapshot setup done and its update watchdog enabled."
+
+[[step]]
+run = "systemctl is-system-running --wait"
+output = "running"
+rc = 0
+timeout = 300
+
+[[step]]
+run = "S snapper --no-dbus -c root list >/dev/null && echo snapper-ok"
+output = "snapper-ok"
+
+[[step]]
+run = "systemctl is-enabled nisse-update-watchdog.service"
+output = "enabled"

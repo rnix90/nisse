@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""N-801: the fault-injection framework. Scenarios run on a throwaway copy of an installed disk, one fresh overlay each.
+
+    python tools/vm/faults.py run --install-dir DIR --work W [--rpms FOLDER] SCENARIO.toml...
+    python tools/vm/faults.py check SCENARIO.toml...          (read and check the files only, no machine)
+
+A scenario is a TOML file:
+
+    name = "file-survives-power-cycle"          (a-z, 0-9 and -)
+    description = "One sentence."
+    expect = "pass"                             (or "fail": a deliberate failure, which the report must show as failed)
+
+    [[step]]                                    each step is exactly one of:
+    run = "COMMAND"                             a shell command in the guest's console session (S runs as root); then
+      rc = 0                                      the exit status wanted (default 0)
+      output = "TEXT"                             text the output must contain
+      timeout = 120                               seconds
+    wait = "COMMAND"                            the command again and again until it exits 0 (timeout, every: seconds)
+    put = "/guest/path"  text = "..."           a file into the guest
+    power_cycle = true                          a hard reset (a guest's own reboot hangs under WHPX), then the console login
+    guest_restart = true                        wait for the guest to restart by itself (a rollback, say), then the login
+    graphical_login = true                      log in on the desktop too
+
+A step that fails stops the scenario; the report (report.md and report.json in the work folder) gives each scenario's
+result, whether that was the result expected, its time, and the failing step with why. Exit 0 when every scenario ended as
+expected.
+"""
+import argparse
+import json
+import re
+import sys
+import time
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+
+KINDS = ("run", "wait", "put", "power_cycle", "guest_restart", "graphical_login")
+OPTIONS = {"run": {"rc", "output", "timeout"}, "wait": {"timeout", "every"}, "put": {"text"}, "power_cycle": set(),
+           "guest_restart": {"timeout"}, "graphical_login": set()}
+
+
+class ScenarioError(Exception):
+    pass
+
+
+@dataclass
+class Scenario:
+    name: str
+    description: str
+    expect: str
+    steps: list = field(default_factory=list)
+    path: str = ""
+
+
+def load(path):
+    """Reads and checks one scenario file."""
+    path = Path(path)
+    try:
+        data = tomllib.loads(path.read_text())
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        raise ScenarioError(f"{path.name}: cannot be read: {e}") from e
+    name = data.get("name", "")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,59}", str(name)):
+        raise ScenarioError(f"{path.name}: the name {name!r} is not a-z, 0-9 and -")
+    if not data.get("description"):
+        raise ScenarioError(f"{path.name}: no description")
+    expect = data.get("expect", "pass")
+    if expect not in ("pass", "fail"):
+        raise ScenarioError(f"{path.name}: expect is {expect!r}, not pass or fail")
+    steps = data.get("step", [])
+    if not steps:
+        raise ScenarioError(f"{path.name}: no steps")
+    for i, step in enumerate(steps, 1):
+        kinds = [k for k in step if k in KINDS]
+        unknown = [k for k in step if k not in KINDS and not any(k in OPTIONS[x] for x in KINDS)]
+        if unknown:
+            raise ScenarioError(f"{path.name}: step {i} has {', '.join(unknown)}, which is not a step or an option")
+        if len(kinds) != 1:
+            raise ScenarioError(f"{path.name}: step {i} must be exactly one kind of step ({', '.join(KINDS)})")
+        extra = [k for k in step if k != kinds[0] and k not in OPTIONS[kinds[0]]]
+        if extra:
+            raise ScenarioError(f"{path.name}: step {i} ({kinds[0]}) does not take {', '.join(extra)}")
+    return Scenario(name, data["description"], expect, steps, str(path))
+
+
+def describe(step):
+    kind = next(k for k in step if k in KINDS)
+    value = step[kind]
+    return kind if value is True else f"{kind} {value}"
+
+
+def _step(step, machine):
+    """Runs one step; returns (ok, why)."""
+    if "run" in step:
+        rc, out = machine.run(step["run"], step.get("timeout", 120))
+        want = step.get("rc", 0)
+        if rc != want:
+            return False, f"exit {rc}, wanted {want}: {out.strip()[-300:]}"
+        if "output" in step and step["output"] not in out:
+            return False, f"the output lacks {step['output']!r}: {out.strip()[-300:]}"
+        return True, ""
+    if "wait" in step:
+        end = time.monotonic() + step.get("timeout", 120)
+        while True:
+            rc, out = machine.run(step["wait"], 60)
+            if rc == 0:
+                return True, ""
+            if time.monotonic() >= end:
+                return False, f"timed out; the last answer: exit {rc}: {out.strip()[-200:]}"
+            time.sleep(step.get("every", 5))
+    if "put" in step:
+        machine.put(step["put"], step.get("text", "").encode())
+        return True, ""
+    if "power_cycle" in step:
+        machine.power_cycle()
+        return True, ""
+    if "guest_restart" in step:
+        if machine.guest_restart(step.get("timeout", 900)):
+            return True, ""
+        return False, "the guest did not restart by itself in time"
+    if "graphical_login" in step:
+        machine.graphical_login()
+        return True, ""
+    return False, "unknown step"
+
+
+def run(scenario, machine):
+    """Runs a scenario's steps in order on `machine` until one fails; the result as a dict."""
+    started = time.monotonic()
+    steps = []
+    ok = True
+    for step in scenario.steps:
+        t = time.monotonic()
+        try:
+            good, why = _step(step, machine)
+        except Exception as e:  # noqa: BLE001 - a broken machine is a failed step, said in the report
+            good, why = False, f"the step broke: {e!r}"
+        steps.append({"step": describe(step), "ok": good, "why": why, "seconds": round(time.monotonic() - t, 1)})
+        if not good:
+            ok = False
+            break
+    result = "pass" if ok else "fail"
+    return {"name": scenario.name, "description": scenario.description, "expect": scenario.expect, "result": result,
+            "as_expected": result == scenario.expect, "seconds": round(time.monotonic() - started), "steps": steps}
+
+
+def report(results):
+    """The Markdown report and whether every scenario ended as expected."""
+    ok = all(r["as_expected"] for r in results)
+    lines = ["# Fault-injection results", "", f"Verdict: {'PASS' if ok else 'FAIL'} ({len(results)} scenarios)", "",
+             "| Scenario | Expected | Result | As expected | Seconds |", "|---|---|---|---|---|"]
+    for r in results:
+        lines.append(f"| {r['name']} | {r['expect']} | {r['result']} | {'yes' if r['as_expected'] else 'NO'} | {r['seconds']} |")
+    for r in results:
+        failed = [s for s in r["steps"] if not s["ok"]]
+        if failed:
+            lines += ["", f"## {r['name']}", "", r["description"], "", f"Failed at: {failed[0]['step']}", "",
+                      f"Why: {failed[0]['why']}"]
+    return "\n".join(lines) + "\n", ok
+
+
+class VmMachine:
+    """An installed disk on a fresh overlay, driven over its serial console (the harness of tools/vm)."""
+
+    def __init__(self, install, work, rpms=None, mem=6144):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import firstboot_check
+        import livevm
+        import tools_check
+        import vmserver
+        self._fb, self._livevm, self._tc = firstboot_check, livevm, tools_check
+        self.install, self.work, self.mem = Path(install), Path(work), mem
+        self.work.mkdir(parents=True, exist_ok=True)
+        self.user, self.password = (self.install / "harness-login.txt").read_text().split()
+        self.overlay = vmserver.make_overlay(self.install / "target.qcow2", self.work / "overlay.qcow2")
+        (self.work / "OVMF_VARS.fd").write_bytes((self.install / "install" / "OVMF_VARS.fd").read_bytes())
+        self.vm = self._start()
+        self._fb.login(self.vm, self.user, self.password)
+        if rpms:
+            self._fb.install_rpms(self.vm, rpms)
+        # past the first-boot setup, as every scenario starts from a set-up machine
+        self.vm.run("S touch /etc/nisse-setup-done; sync", 60)
+        self.power_cycle()
+
+    def _start(self):
+        return self._livevm.Vm(None, self.work, mem=self.mem, disks=[self.overlay], fresh_vars=False)
+
+    def run(self, command, timeout):
+        out, rc = self.vm.run(command, timeout)
+        return rc, out
+
+    def put(self, path, data):
+        self.vm.put(path, data)
+
+    def power_cycle(self):
+        try:
+            self.vm.run("S sync", 60)
+        except Exception:  # noqa: BLE001 - a hung guest is what a power cycle is for
+            pass
+        self.vm.close()
+        time.sleep(3)
+        self.vm = self._start()
+        self._fb.login(self.vm, self.user, self.password)
+
+    def guest_restart(self, timeout):
+        try:
+            self.vm.expect("Restarting system", timeout)
+        except Exception:  # noqa: BLE001
+            return False
+        self.vm.close()
+        time.sleep(3)
+        self.vm = self._start()
+        self._fb.login(self.vm, self.user, self.password)
+        return True
+
+    def graphical_login(self):
+        time.sleep(20)
+        self._tc.log_in_graphically(self.vm, self.password)
+        self.vm.prepare_session()
+
+    def close(self):
+        self.vm.close()
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
+    sub = ap.add_subparsers(dest="command", required=True)
+    check = sub.add_parser("check")
+    check.add_argument("scenarios", nargs="+")
+    go = sub.add_parser("run")
+    go.add_argument("--install-dir", required=True)
+    go.add_argument("--work", required=True)
+    go.add_argument("--rpms")
+    go.add_argument("scenarios", nargs="+")
+    args = ap.parse_args(argv)
+    try:
+        scenarios = [load(p) for p in args.scenarios]
+    except ScenarioError as e:
+        print(f"faults: {e}")
+        return 2
+    if args.command == "check":
+        for s in scenarios:
+            print(f"ok   {s.name}: {len(s.steps)} step{'' if len(s.steps) == 1 else 's'}, expect {s.expect}")
+        return 0
+    work = Path(args.work)
+    results = []
+    for s in scenarios:
+        print(f"running {s.name}", flush=True)
+        machine = None
+        try:
+            machine = VmMachine(args.install_dir, work / s.name, args.rpms)
+            results.append(run(s, machine))
+        except Exception as e:  # noqa: BLE001 - a machine that never came up fails the scenario, in the report
+            results.append({"name": s.name, "description": s.description, "expect": s.expect, "result": "fail",
+                            "as_expected": False, "seconds": 0,
+                            "steps": [{"step": "start the machine", "ok": False, "why": repr(e), "seconds": 0}]})
+        finally:
+            if machine:
+                machine.close()
+        print(f"     {results[-1]['result']} ({'as expected' if results[-1]['as_expected'] else 'NOT as expected'})", flush=True)
+    md, ok = report(results)
+    (work / "report.md").write_text(md)
+    (work / "report.json").write_text(json.dumps(results, indent=1))
+    print(md)
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

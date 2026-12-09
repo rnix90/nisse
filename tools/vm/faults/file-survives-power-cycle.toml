@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-801: a trivial scenario: what was written and synced is still there after a hard reset.
+name = "file-survives-power-cycle"
+description = "A file written and synced survives a power cycle."
+
+[[step]]
+put = "/var/tmp/nisse-fault-probe"
+text = "still here"
+
+[[step]]
+power_cycle = true
+
+[[step]]
+run = "cat /var/tmp/nisse-fault-probe"
+output = "still here"

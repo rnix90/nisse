@@ -1,0 +1,166 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""N-801: the fault-injection framework: the scenario format, running one against a machine (a fake here), and the report."""
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import faults  # noqa: E402
+
+
+class FakeMachine:
+    """Answers commands from a table (the first key the command starts with); records everything."""
+
+    def __init__(self, answers=None):
+        self.answers = answers or {}
+        self.log = []
+        self.files = {}
+        self.waits = {}
+
+    def run(self, command, timeout):
+        self.log.append(("run", command))
+        for key, (rc, out) in self.answers.items():
+            if command.startswith(key):
+                if isinstance(rc, list):          # a sequence of answers, one per call (for waits)
+                    value = rc.pop(0) if len(rc) > 1 else rc[0]
+                    return value, out
+                return rc, out
+        return 0, ""
+
+    def put(self, path, data):
+        self.log.append(("put", path))
+        self.files[path] = data
+
+    def power_cycle(self):
+        self.log.append(("power_cycle",))
+
+    def guest_restart(self, timeout):
+        self.log.append(("guest_restart",))
+        return self.answers.get("@restart", True)
+
+    def graphical_login(self):
+        self.log.append(("graphical_login",))
+
+
+def write(tmp_path, name, text):
+    p = tmp_path / name
+    p.write_text(text)
+    return p
+
+
+GOOD = '''
+name = "file-survives"
+description = "A file written survives a power cycle."
+[[step]]
+run = "echo hello > /var/tmp/x"
+[[step]]
+power_cycle = true
+[[step]]
+run = "cat /var/tmp/x"
+output = "hello"
+'''
+
+
+def test_a_scenario_is_read_and_checked(tmp_path):
+    s = faults.load(write(tmp_path, "a.toml", GOOD))
+    assert s.name == "file-survives" and s.expect == "pass" and len(s.steps) == 3
+    for bad, words in [
+        ('name = "x"\n', "description"),
+        ('name = "x"\ndescription = "d."\n', "no steps"),
+        ('name = "x"\ndescription = "d."\n[[step]]\nfly = true\n', "fly"),
+        ('name = "x"\ndescription = "d."\nexpect = "maybe"\n[[step]]\nrun = "true"\n', "expect"),
+        ('name = "Bad Name"\ndescription = "d."\n[[step]]\nrun = "true"\n', "name"),
+        ('name = "x"\ndescription = "d."\n[[step]]\nrun = "true"\npower_cycle = true\n', "one kind"),
+    ]:
+        with pytest.raises(faults.ScenarioError) as e:
+            faults.load(write(tmp_path, "b.toml", bad))
+        assert words in str(e.value), (bad, str(e.value))
+
+
+def test_a_passing_scenario_runs_every_step_in_order(tmp_path):
+    s = faults.load(write(tmp_path, "a.toml", GOOD))
+    m = FakeMachine({"cat /var/tmp/x": (0, "hello\n")})
+    result = faults.run(s, m)
+    assert result["result"] == "pass", result
+    assert [e[0] for e in m.log] == ["run", "power_cycle", "run"]
+    assert all(st["ok"] for st in result["steps"])
+
+
+def test_a_failing_step_stops_the_scenario_and_says_why(tmp_path):
+    s = faults.load(write(tmp_path, "a.toml", GOOD))
+    m = FakeMachine({"cat /var/tmp/x": (1, "cat: /var/tmp/x: No such file\n")})
+    result = faults.run(s, m)
+    assert result["result"] == "fail"
+    failed = [st for st in result["steps"] if not st["ok"]]
+    assert len(failed) == 1 and "exit 1" in failed[0]["why"] and "No such file" in failed[0]["why"]
+    assert len(result["steps"]) == 3          # it stopped at the failing step
+
+
+def test_waits_retry_until_the_command_works_or_time_runs_out(tmp_path):
+    text = 'name = "w"\ndescription = "d."\n[[step]]\nwait = "systemctl is-active x"\ntimeout = 30\nevery = 0\n'
+    s = faults.load(write(tmp_path, "w.toml", text))
+    m = FakeMachine({"systemctl is-active x": ([3, 3, 0], "")})
+    assert faults.run(s, m)["result"] == "pass"
+    assert sum(1 for e in m.log if e[0] == "run") == 3
+    m = FakeMachine({"systemctl is-active x": ([3], "inactive")})
+    s.steps[0]["timeout"] = 0
+    r = faults.run(s, m)
+    assert r["result"] == "fail" and "timed out" in r["steps"][0]["why"]
+
+
+def test_files_restarts_and_logins_are_steps_too(tmp_path):
+    text = '''name = "k"
+description = "d."
+[[step]]
+put = "/tmp/a.sh"
+text = "echo hi"
+[[step]]
+graphical_login = true
+[[step]]
+guest_restart = true
+timeout = 60
+'''
+    s = faults.load(write(tmp_path, "k.toml", text))
+    m = FakeMachine()
+    assert faults.run(s, m)["result"] == "pass"
+    assert m.files["/tmp/a.sh"] == b"echo hi"
+    assert [e[0] for e in m.log] == ["put", "graphical_login", "guest_restart"]
+    m = FakeMachine({"@restart": False})
+    assert faults.run(s, m)["result"] == "fail"
+
+
+def test_a_deliberate_failure_is_reported_as_the_failure_it_should_be(tmp_path):
+    text = '''name = "deliberate"
+description = "Expects a file that is not there."
+expect = "fail"
+[[step]]
+run = "test -e /nonexistent"
+'''
+    s = faults.load(write(tmp_path, "d.toml", text))
+    r = faults.run(s, FakeMachine({"test -e /nonexistent": (1, "")}))
+    assert r["result"] == "fail" and r["as_expected"] is True
+    r = faults.run(s, FakeMachine({"test -e /nonexistent": (0, "")}))
+    assert r["result"] == "pass" and r["as_expected"] is False
+
+
+def test_the_report_names_every_scenario_and_the_suite_verdict(tmp_path):
+    results = [
+        {"name": "a", "description": "A.", "expect": "pass", "result": "pass", "as_expected": True, "seconds": 3, "steps": []},
+        {"name": "d", "description": "D.", "expect": "fail", "result": "fail", "as_expected": True, "seconds": 2,
+         "steps": [{"step": "run test -e /x", "ok": False, "why": "exit 1"}]},
+    ]
+    md, ok = faults.report(results)
+    assert ok is True
+    assert "| a | pass | pass |" in md and "| d | fail | fail |" in md and "exit 1" in md
+    results[0]["as_expected"] = False
+    results[0]["result"] = "fail"
+    md, ok = faults.report(results)
+    assert ok is False and "FAIL" in md
+    json.dumps(results)
+
+
+def test_the_shipped_scenarios_load():
+    names = {faults.load(p).name for p in sorted((Path(faults.__file__).parent / "faults").glob("*.toml"))}
+    assert {"boots-with-nisse-running", "file-survives-power-cycle", "deliberate-failure"} <= names

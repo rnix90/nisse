@@ -104,15 +104,15 @@ def main(argv=None):
         firstboot_check.install_rpms(vm, args.rpms)
         g = tools_check.Guest(vm)
         vm.put("/tmp/probe-repos.tgz", Path(args.repos).read_bytes())
-        vm.put("/tmp/e2e-good.repo", repo_file("sec-good").encode())
-        vm.put("/tmp/e2e-broken.repo", repo_file("sec-broken").encode())
+        vm.put("/var/tmp/e2e-good.repo", repo_file("sec-good").encode())
+        vm.put("/var/tmp/e2e-broken.repo", repo_file("sec-broken").encode())
         for i, (path, text) in enumerate(DROPINS.items()):
             vm.put(f"/tmp/dropin{i}.conf", text.encode())
             g.sh(f"S mkdir -p {Path(path).parent.as_posix()}; S cp /tmp/dropin{i}.conf {path}")
         # only the probe repositories: the run must not pull Fedora's real updates
         g.sh("for r in $(dnf repolist --enabled -q 2>/dev/null | awk 'NR > 1 {print $1}'); do S dnf config-manager setopt $r.enabled=0 "
              ">/dev/null 2>&1; done; S mkdir -p /var/lib/e2e; S tar -C /var/lib/e2e -xzf /tmp/probe-repos.tgz; "
-             "S cp /tmp/e2e-good.repo /etc/yum.repos.d/e2e.repo; S dnf install -y /var/lib/e2e/probe-1.0.rpm >/dev/null 2>&1; "
+             "S cp /var/tmp/e2e-good.repo /etc/yum.repos.d/e2e.repo; S dnf install -y /var/lib/e2e/probe-1.0.rpm >/dev/null 2>&1; "
              "S touch /etc/nisse-setup-done; S systemctl daemon-reload", 900)
         facts["repos"] = g.marked("dnf repolist --enabled -q 2>&1 | tail -3")
         g = power_cycle()
@@ -150,7 +150,11 @@ def main(argv=None):
 
         # nobody logged in (a text login is not a desktop in use): the broken security update goes in, fails its health
         # check after the next start, and the watchdog rolls it back
-        g.sh("S cp /tmp/e2e-broken.repo /etc/yum.repos.d/e2e.repo; S systemctl start nisse-update-check.service", 600)
+        # /var/tmp: /tmp does not survive the power cycle
+        facts["sessions_at_login_screen"] = g.marked("for s in $(loginctl list-sessions --no-legend | awk '{print $1}'); do "
+                                                     "loginctl show-session $s -p Type -p Class -p Name --value | tr '\\n' ' '; echo; done")
+        g.sh("S cp /var/tmp/e2e-broken.repo /etc/yum.repos.d/e2e.repo; S systemctl start nisse-update-check.service", 600)
+        facts["broken_counted"] = g.marked("cat /var/lib/nisse/update/available")
         g.sh("S systemctl start nisse-auto-update.service", 1200)
         facts["broken_applied"] = {"probe": probe(g), "state": state(g, "state")}
         facts["broken_journal"] = g.marked("journalctl -b -u nisse-auto-update.service --no-pager | tail -6")
