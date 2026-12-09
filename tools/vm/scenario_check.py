@@ -291,6 +291,13 @@ def main(argv=None):
         tools_check.log_in_graphically(vm, password)
         vm.prepare_session()
         run(tools_check.Guest(vm), vm, facts)
+    except Exception:
+        # GATE 5's first run stopped at "plasmashell did not start" with nothing to look at
+        try:
+            vm.shot("failure.png")
+        except Exception:  # noqa: BLE001 - the screenshot is a help, not the result
+            pass
+        raise
     finally:
         (work / "facts.json").write_text(json.dumps(facts, indent=1))
         vm.close()
