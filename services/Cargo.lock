@@ -559,6 +559,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "nisse-mcp-core"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "nisse-proto"
 version = "0.1.0"
 dependencies = [
