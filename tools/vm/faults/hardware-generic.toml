@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-807: a machine with nothing special about it gets the generic profile and no extra packages.
+name = "hardware-generic"
+description = "A machine with nothing special about it gets the generic profile and installs nothing extra."
+
+[[step]]
+run = "nisse-hwroute --dry-run"
+output = "profile: generic"
+
+[[step]]
+run = "nisse-hwroute --dry-run | grep -E '^dnf |: dnf '"
+rc = 1

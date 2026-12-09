@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-807: a machine that says it is a MacBook from before the T2 chip gets its Wi-Fi driver and keeps the stock kernel.
+name = "hardware-apple-pre-t2"
+description = "A machine that says it is a pre-T2 MacBook gets its Wi-Fi driver and keeps the stock kernel."
+smbios = "type=1,manufacturer=Apple Inc.,product=MacBookPro13,,1"
+
+[[step]]
+run = "nisse-hwroute --dry-run"
+output = "profile: apple-pre-t2"
+
+[[step]]
+run = "nisse-hwroute --dry-run"
+output = "broadcom-wl"
+
+[[step]]
+run = "nisse-hwroute --dry-run | grep -E 'dnf .*kernel'"
+rc = 1

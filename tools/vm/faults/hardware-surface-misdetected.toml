@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-807: wrong hardware. A QEMU machine that says it is a Surface Go: the routing picks the Surface profile (its kernel and
+# drivers), and nisse-hwroute is run for real on this machine that is not a Surface. Whatever it manages to install, or fails
+# to and gives up on (it never stops a boot), the machine must start healthy afterwards.
+name = "hardware-surface-misdetected"
+description = "A machine misdetected as a Surface runs the Surface routing for real and still boots healthy."
+smbios = "type=1,manufacturer=Microsoft Corporation,product=Surface Go,family=Surface"
+
+[[step]]
+run = "nisse-hwroute --dry-run"
+output = "profile: surface"
+
+[[step]]
+run = "nisse-hwroute --dry-run"
+output = "kernel-surface"
+
+[[step]]
+run = "S rm -f /var/lib/nisse/hwroute.done /var/lib/nisse/hw-profile.json && S nisse-hwroute > /var/tmp/hwroute.out 2>&1; echo rc=$?"
+output = "rc="
+timeout = 1800
+
+[[step]]
+power_cycle = true
+
+# healthy: running, or degraded by mcelog alone (it fails in these VMs: docs/install-harness.md)
+[[step]]
+run = "s=$(systemctl is-system-running --wait); echo state=$s; uname -r; systemctl --failed --no-legend --plain; f=$(systemctl --failed --no-legend --plain | grep -v '^mcelog[.]service '); [ \"$s\" = running ] || { [ \"$s\" = degraded ] && [ -z \"$f\" ]; }"
+timeout = 300

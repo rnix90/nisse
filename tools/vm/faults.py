@@ -9,6 +9,7 @@ A scenario is a TOML file:
 
     name = "file-survives-power-cycle"          (a-z, 0-9 and -)
     description = "One sentence."
+    smbios = "type=1,manufacturer=..."           (optional) the machine's hardware identity, QEMU's -smbios
     expect = "pass"                             (or "fail": a deliberate failure, which the report must show as failed)
 
     [[step]]                                    each step is exactly one of:
@@ -55,6 +56,8 @@ class Scenario:
     expect: str
     steps: list = field(default_factory=list)
     path: str = ""
+    # the machine's hardware identity, QEMU's -smbios (N-807); None: QEMU's own
+    smbios: str | None = None
 
 
 def load(path):
@@ -89,7 +92,10 @@ def load(path):
             raise ScenarioError(f"{path.name}: step {i} (put) takes text or an asset, not both")
         if "network" in kinds and step["network"] not in ("on", "off"):
             raise ScenarioError(f"{path.name}: step {i}: network is \"on\" or \"off\", not {step['network']!r}")
-    return Scenario(name, data["description"], expect, steps, str(path))
+    smbios = data.get("smbios")
+    if smbios is not None and not (isinstance(smbios, str) and smbios.startswith("type=")):
+        raise ScenarioError(f"{path.name}: smbios is QEMU's -smbios text, such as \"type=1,manufacturer=...\"")
+    return Scenario(name, data["description"], expect, steps, str(path), smbios)
 
 
 # After every login: no pager, so nothing reads the console's typed-ahead input (systemctl's pager ate the first letters of
@@ -219,14 +225,14 @@ def report(results):
 class VmMachine:
     """An installed disk on a fresh overlay, driven over its serial console (the harness of tools/vm)."""
 
-    def __init__(self, install, work, rpms=None, mem=6144):
+    def __init__(self, install, work, rpms=None, mem=6144, smbios=None):
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import firstboot_check
         import livevm
         import tools_check
         import vmserver
         self._fb, self._livevm, self._tc = firstboot_check, livevm, tools_check
-        self.install, self.work, self.mem = Path(install), Path(work), mem
+        self.install, self.work, self.mem, self.smbios = Path(install), Path(work), mem, smbios
         self.work.mkdir(parents=True, exist_ok=True)
         self.user, self.password = (self.install / "harness-login.txt").read_text().split()
         self.overlay = vmserver.make_overlay(self.install / "target.qcow2", self.work / "overlay.qcow2")
@@ -245,7 +251,8 @@ class VmMachine:
         self._logged_in = True
 
     def _start(self):
-        return self._livevm.Vm(None, self.work, mem=self.mem, disks=[self.overlay], fresh_vars=False)
+        extra = ("-smbios", self.smbios) if self.smbios else ()
+        return self._livevm.Vm(None, self.work, mem=self.mem, disks=[self.overlay], fresh_vars=False, extra_args=extra)
 
     def run(self, command, timeout):
         out, rc = self.vm.run(command, timeout)
@@ -325,7 +332,7 @@ def main(argv=None):
         print(f"running {s.name}", flush=True)
         machine = None
         try:
-            machine = VmMachine(args.install_dir, work / s.name, args.rpms)
+            machine = VmMachine(args.install_dir, work / s.name, args.rpms, smbios=s.smbios)
             results.append(run(s, machine, args.assets))
         except Exception as e:  # noqa: BLE001 - a machine that never came up fails the scenario, in the report
             results.append({"name": s.name, "description": s.description, "expect": s.expect, "result": "fail",

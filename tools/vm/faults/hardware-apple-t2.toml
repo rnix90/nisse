@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-807: a machine that says it is a T2 MacBook gets the T2 routing (the t2linux kernel), on an installed disk.
+name = "hardware-apple-t2"
+description = "A machine that says it is a T2 MacBook is routed to the t2linux kernel."
+smbios = "type=1,manufacturer=Apple Inc.,product=MacBookPro15,,2"
+
+[[step]]
+run = "nisse-hwroute --dry-run"
+output = "profile: apple-t2"
+
+[[step]]
+run = "nisse-hwroute --dry-run"
+output = "sharpenedblade:t2linux kernel kernel"

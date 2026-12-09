@@ -12,9 +12,10 @@ run = "S sh -c 'snapper -c root create -d \"fault: before the bad kernel\" --pri
 run = "S sh -c 'nisse-boot arm --tries 2 $(cat /var/tmp/snap)' && S nisse-boot status"
 output = "armed=yes"
 
-# the boots of the real root are counted in its journal: the broken ones must add none
+# the boots are counted in the journal (in /var/log, a subvolume of its own that the snapshot boot shares): the broken ones
+# must add none
 [[step]]
-run = "S sh -c 'journalctl --list-boots --no-pager | wc -l > /var/tmp/boots-before' && cat /var/tmp/boots-before"
+run = "S sh -c 'journalctl --list-boots --no-pager | wc -l > /var/log/nisse-fault-boots' && cat /var/log/nisse-fault-boots"
 
 [[step]]
 run = "S grubby --update-kernel=DEFAULT --args='init=/nisse-fault-no-init rd.emergency=reboot panic=5' && S sync && echo broken"
@@ -43,5 +44,5 @@ run = "S nisse-boot status"
 output = "fell-back=yes"
 
 [[step]]
-run = "echo $(( $(journalctl --list-boots --no-pager | wc -l) - $(cat /var/tmp/boots-before) ))"
+run = "S sh -c 'echo $(( $(journalctl --list-boots --no-pager | wc -l) - $(cat /var/log/nisse-fault-boots) ))'"
 output = "1"

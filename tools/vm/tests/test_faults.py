@@ -254,3 +254,16 @@ def test_the_repositorys_own_helpers_are_assets_without_a_folder(tmp_path):
     m = FakeMachine()
     assert faults.run(s, m)["result"] == "pass"
     assert b"Messages API" in m.files["/tmp/fault/stub_model.py"]
+
+
+def test_a_scenario_can_give_the_machine_a_hardware_identity(tmp_path):
+    # N-807: spoofed SMBIOS data, as tests/e2e/test_hw_in_vm.sh gives the live ISO
+    text = """name = "s"
+description = "d."
+smbios = "type=1,manufacturer=Microsoft Corporation,product=Surface Go,family=Surface"
+[[step]]
+run = "true"
+"""
+    s = faults.load(write(tmp_path, "s.toml", text))
+    assert s.smbios == "type=1,manufacturer=Microsoft Corporation,product=Surface Go,family=Surface"
+    assert faults.load(write(tmp_path, "t.toml", text.replace('smbios = "type=1,manufacturer=Microsoft Corporation,product=Surface Go,family=Surface"\n', ""))).smbios is None
