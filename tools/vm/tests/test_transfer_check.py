@@ -10,7 +10,7 @@ import transfer_check  # noqa: E402
 def passing():
     return {"baseline": 1500, "exported": True, "clear_hits": 0, "wrong_refused": True, "wrong_left_nothing": True, "app": True,
             "ssh_key": True, "ssh_private": True, "chromium_login": True, "kept": True, "kept_clear_hits": 0,
-            "nothing_unpacked": True, "choice_after": '"screen-remote": true', "wallet_password": True, "chromium_key": True,
+            "nothing_unpacked": True, "choice_after": 'screen-remote = true', "wallet_password": True, "chromium_key": True,
             "kept_gone": True}
 
 

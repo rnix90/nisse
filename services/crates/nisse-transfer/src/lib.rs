@@ -422,6 +422,12 @@ pub fn keep_for_first_login(file: &Path, dir: &Path, passphrase: &str, run: &mut
     }
 }
 
+/// Whether `fill-wallet`'s report says the wallet was locked: the import is then tried again at the next login (another
+/// refusal is only reported, so one item that can never go in does not repeat the import at every login).
+pub fn wallet_was_locked(report: &Value) -> bool {
+    report["missing"].as_array().into_iter().flatten().filter_map(Value::as_str).any(|m| m.contains(" is locked"))
+}
+
 /// What `finish` did, in words for the person's notification: everything, or what did not come over.
 pub fn import_words(report: &Value) -> String {
     let mut not: Vec<String> = Vec::new();

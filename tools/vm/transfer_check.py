@@ -152,7 +152,7 @@ def machine_b(b, blob, facts):
     # passphrase sealed, nothing unpacked
     staged = g.marked("S sh -c 'nisse-machine stage --file /var/tmp/m.nisse < /var/tmp/xpass'", 300)
     facts["stage_said"] = staged[-400:]
-    facts["choice_after"] = g.marked("""S nisse-choices export 2>&1 | grep -o '"screen-remote"[^,}]*'""")
+    facts["choice_after"] = g.marked("""S nisse-choices export 2>&1 | grep -x 'screen-remote = [a-z]*'""")
     facts["kept"] = g.marked(f"S stat -c '%a %U' {KEPT}/machine.nisse {KEPT}/passphrase.cred | sort -u") == "600 root"
     n = g.marked(f"S grep -c -a -F '{PASSPHRASE}' {KEPT}/passphrase.cred")
     facts["kept_clear_hits"] = int(n) if n.isdigit() else 1

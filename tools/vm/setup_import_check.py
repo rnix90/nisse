@@ -83,7 +83,7 @@ def through_setup(guest, facts, explore, say):
     time.sleep(30)
     vm.shot("import-done.png")
     facts["kept"] = guest.marked(f"stat -c '%a %U' {KEPT}/machine.nisse {KEPT}/passphrase.cred | sort -u") == "600 root"
-    facts["choice_after"] = guest.marked("""nisse-choices export 2>&1 | grep -o '"screen-remote"[^,}]*'""")
+    facts["choice_after"] = guest.marked("""nisse-choices export 2>&1 | grep -x 'screen-remote = [a-z]*'""")
     for number, (name, command) in enumerate(steps[at:], start=at):
         vm.shot(f"{number:02d}-{name}.png")
         answer = guest.screen(command)

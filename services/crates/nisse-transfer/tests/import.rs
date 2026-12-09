@@ -7,7 +7,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use nisse_mcp_core::FakeRunner;
-use nisse_transfer::{fill_wallet, fill_wallet_as, import_words, install_apps, keep_for_first_login, open, place_home, Item, Wallet};
+use nisse_transfer::{fill_wallet, fill_wallet_as, import_words, install_apps, keep_for_first_login, open, place_home, wallet_was_locked, Item, Wallet};
 
 fn place(test: &str) -> PathBuf {
     let p = std::env::temp_dir().join(format!("nisse-import-{test}-{}", std::process::id()));
@@ -195,4 +195,15 @@ fn the_first_login_says_what_came_over_and_what_did_not() {
     assert_eq!(import_words(&some), "Not brought over: gone-app, the settings and keys, the passwords.");
     let one = json!({ "apps": "The export has no list of apps.", "wallet": { "installed": [], "missing": ["Mail: refused"] } });
     assert_eq!(import_words(&one), "Not brought over: the apps, 1 password.");
+}
+
+// The first VM run of the new flow: the import ran 20 seconds after login, the wallet was still locked, every item failed, and
+// the kept files were deleted anyway. A locked wallet is tried again at the next login; another refusal is only reported.
+#[test]
+fn a_locked_wallet_is_tried_again_at_the_next_login() {
+    use serde_json::json;
+    let locked = json!({ "installed": [], "missing": ["Example Site: secret-error: Collection /org/freedesktop/secrets/collection/kdewallet is locked (2)"] });
+    assert!(wallet_was_locked(&locked));
+    assert!(!wallet_was_locked(&json!({ "installed": ["a"], "missing": ["b: not text: libsecret's bindings carry text secrets only"] })));
+    assert!(!wallet_was_locked(&json!({ "installed": ["a"], "missing": [] })));
 }

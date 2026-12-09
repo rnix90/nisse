@@ -8,7 +8,7 @@ import setup_import_check  # noqa: E402
 
 
 def passing():
-    return {"kept": True, "choice_after": '"screen-remote": true', "setup_done": True, "app": True, "ssh_key": True,
+    return {"kept": True, "choice_after": 'screen-remote = true', "setup_done": True, "app": True, "ssh_key": True,
             "ssh_private": True, "chromium_login": True, "wallet_password": True, "chromium_key": True, "kept_gone": True}
 
 

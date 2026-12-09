@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        40%{?dist}
+Release:        41%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -131,6 +131,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-41
+- Import: the wallet is unlocked before the passwords go in, and a wallet still locked keeps the import for the next login (N-517b)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-40
 - Import: setup creates the account only when it ends, so its import page now only checks the passphrase, applies the choices and keeps the file with its passphrase sealed; nisse-import@NAME.service brings in the apps, keys, settings and passwords at the person's first login and runs again until it succeeds (N-517b)
 

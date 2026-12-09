@@ -29,6 +29,9 @@ from gi.repository import Secret
 item = json.load(sys.stdin)
 service = Secret.Service.get_sync(Secret.ServiceFlags.OPEN_SESSION | Secret.ServiceFlags.LOAD_COLLECTIONS, None)
 collection = Secret.Collection.for_alias_sync(service, "default", Secret.CollectionFlags.NONE, None)
+# as libsecret's own store call does (and so secret-tool): a wallet still locked at login is unlocked first
+if collection.get_locked():
+    service.unlock_sync([collection], None)
 data = base64.b64decode(item["secret"])
 try:
     text = data.decode("utf-8")

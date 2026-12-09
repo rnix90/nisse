@@ -19,7 +19,8 @@ use std::process::ExitCode;
 
 use nisse_mcp_core::{Runner, SystemRunner};
 use nisse_transfer::{
-    fill_wallet, fill_wallet_as, gather, import_words, install_apps, keep_for_first_login, open, place_home, seal, SessionWallet,
+    fill_wallet, fill_wallet_as, gather, import_words, install_apps, keep_for_first_login, open, place_home, seal, wallet_was_locked,
+    SessionWallet,
     Sources, KEPT_FILE, KEPT_PASSPHRASE,
 };
 use serde_json::json;
@@ -148,16 +149,14 @@ fn finish(user: &str) -> Result<serde_json::Value, String> {
         let _ = run_ok(&mut run, &["runuser", "-u", user, "--", "gpg", "--import-ownertrust"], Some(&trust));
         said.insert("gpg".into(), json!(r.err().unwrap_or_else(|| "done".into())));
     }
-    // the wallet is open by now: this runs from the person's own session
+    // this runs from the person's own session; a wallet still locked (seen at the first VM run) is tried again next login
     let mut done = true;
     if from.join("wallet.json").exists() {
         let wallet = match fill_wallet_as(from, user, uid, &mut run) {
             Ok(report) => serde_json::from_str(&report).unwrap_or_else(|_| json!(report)),
-            Err(e) => {
-                done = false;
-                json!({ "error": e })
-            }
+            Err(e) => json!({ "error": e }),
         };
+        done = !wallet["error"].is_string() && !wallet_was_locked(&wallet);
         said.insert("wallet".into(), wallet);
     }
     let _ = std::fs::remove_dir_all(from);
@@ -190,8 +189,13 @@ fn first_login() -> Result<serde_json::Value, String> {
     let report: serde_json::Value = std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     let _ = std::fs::remove_file(&path);
     match started {
-        Ok(_) if report.is_object() => {
+        Ok(_) if report["kept"] == "deleted" => {
             notify(&mut run, "Import Finished", &import_words(&report));
+            Ok(report)
+        }
+        Ok(_) if report.is_object() => {
+            let words = format!("{} It will try again at your next login.", import_words(&report));
+            notify(&mut run, "Import Not Finished", &words);
             Ok(report)
         }
         result => {
