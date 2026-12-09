@@ -22,6 +22,17 @@ pub fn tools() -> Vec<Box<dyn Tool>> {
     ]
 }
 
+/// The power-profiles D-Bus interface: power-profiles-daemon's, and tuned's, which Fedora KDE ships (it has no powerprofilesctl).
+const PROFILES: &str = "org.freedesktop.UPower.PowerProfiles";
+
+fn profiles(rest: &[&str]) -> Vec<String> {
+    let mut argv = strings(&[
+        "gdbus", "call", "--system", "--dest", PROFILES, "--object-path", "/org/freedesktop/UPower/PowerProfiles",
+    ]);
+    argv.extend(rest.iter().map(|s| s.to_string()));
+    argv
+}
+
 fn said(out: &Output) -> Value {
     json!({ "said": out.stdout.trim() })
 }
@@ -284,8 +295,13 @@ impl Tool for Power {
     }
     fn call(&self, _input: &Value, run: &mut dyn Runner) -> Result<Value, String> {
         let up = run.run(&strings(&["upower", "-d"]), None)?;
-        let profile = run.run(&strings(&["powerprofilesctl", "get"]), None)?;
-        Ok(json!({ "upower": up.stdout.trim(), "profile": profile.stdout.trim() }))
+        let argv = profiles(&["--method", "org.freedesktop.DBus.Properties.Get", PROFILES, "ActiveProfile"]);
+        // a machine with no profile service (some VMs) has no profile: say so rather than fail
+        let profile = match run.run(&argv, None) {
+            Ok(out) if out.status == 0 => out.stdout.split('\'').nth(1).unwrap_or("unknown").to_string(),
+            _ => "unknown".into(),
+        };
+        Ok(json!({ "upower": up.stdout.trim(), "profile": profile }))
     }
 }
 
@@ -312,7 +328,9 @@ impl Tool for Profile {
         if !["power-saver", "balanced", "performance"].contains(&p) {
             return Err(format!("{p:?} is not power-saver, balanced or performance."));
         }
-        ok("powerprofilesctl", run.run(&strings(&["powerprofilesctl", "set", p]), None)?)?;
+        let value = format!("<'{p}'>");
+        let argv = profiles(&["--method", "org.freedesktop.DBus.Properties.Set", PROFILES, "ActiveProfile", &value]);
+        ok("the power profile service", run.run(&argv, None)?)?;
         Ok(json!({ "profile": p }))
     }
 }

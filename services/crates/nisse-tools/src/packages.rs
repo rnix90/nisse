@@ -51,7 +51,11 @@ impl Tool for Search {
     }
     fn call(&self, input: &Value, run: &mut dyn Runner) -> Result<Value, String> {
         let query = text(input, "query")?;
-        let out = ok("dnf search", run.run(&strings(&["dnf", "search", "--quiet", "--", query]), None)?)?;
+        // no "--": the image's dnf5 refuses it (seen on a real machine), so a query that could be an option is refused instead
+        if query.is_empty() || query.starts_with('-') {
+            return Err(format!("{query:?} is not a search word."));
+        }
+        let out = ok("dnf search", run.run(&strings(&["dnf", "search", "--quiet", query]), None)?)?;
         // lines like " htop.x86_64: Interactive process viewer"
         let packages: Vec<Value> = out
             .stdout

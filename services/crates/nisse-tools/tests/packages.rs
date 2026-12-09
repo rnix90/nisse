@@ -18,7 +18,9 @@ fn search_lists_names_and_summaries() {
     assert_eq!(out["packages"][0]["name"], "htop");
     assert_eq!(out["packages"][0]["summary"], "Interactive process viewer");
     assert_eq!(out["packages"].as_array().unwrap().len(), 2);
-    assert_eq!(fake.ran(), ["dnf search --quiet -- top"]);
+    assert_eq!(fake.ran(), ["dnf search --quiet top"]);
+    // the image's dnf5 refuses "--" (found by tools_check on a real machine), so a query that could be an option is refused
+    assert!(call("search_packages", json!({"query": "--help"}), &mut FakeRunner::default()).is_err());
 }
 
 #[test]

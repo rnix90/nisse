@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""N-619: the stand-in model plays its script by the number of tool results, answers side requests with text, and speaks the
+streamed format the Messages API uses."""
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import stub_model  # noqa: E402
+
+SCRIPT = [{"tool": "install_packages", "input": {"names": ["cowsay"]}},
+          {"tool": "set_kde_setting", "input": {"file": "kdeglobals", "group": "KDE", "key": "K", "value": "1"}},
+          {"text": "All done."}]
+TOOLS = [{"name": "Bash"}, {"name": "mcp__plugin_nisse_system__install_packages"},
+         {"name": "mcp__plugin_nisse_system__set_kde_setting"}]
+
+
+def req(results):
+    msgs = [{"role": "user", "content": "go"}]
+    for i in range(results):
+        msgs.append({"role": "assistant", "content": [{"type": "tool_use", "id": f"t{i}", "name": "x", "input": {}}]})
+        msgs.append({"role": "user", "content": [{"type": "tool_result", "tool_use_id": f"t{i}", "content": "ok"}]})
+    return {"model": "m", "messages": msgs, "tools": TOOLS}
+
+
+def test_the_script_is_played_in_order_with_the_full_tool_names():
+    assert stub_model.next_step(SCRIPT, req(0)) == {"tool": "mcp__plugin_nisse_system__install_packages",
+                                                    "input": {"names": ["cowsay"]}}
+    assert stub_model.next_step(SCRIPT, req(1))["tool"] == "mcp__plugin_nisse_system__set_kde_setting"
+    assert stub_model.next_step(SCRIPT, req(2)) == {"text": "All done."}
+    assert stub_model.next_step(SCRIPT, req(5)) == {"text": "Done."}
+
+
+def test_a_side_request_without_the_tools_gets_text():
+    assert stub_model.next_step(SCRIPT, {"messages": [{"role": "user", "content": "title?"}]}) == {"text": "ok"}
+
+
+def test_the_streamed_tool_call_carries_its_input_as_json():
+    pairs = stub_model.events({"tool": "mcp__x", "input": {"a": 1}}, "m", 3)
+    names = [e for e, _ in pairs]
+    assert names == ["message_start", "content_block_start", "content_block_delta", "content_block_stop", "message_delta",
+                     "message_stop"]
+    assert json.loads(pairs[2][1]["delta"]["partial_json"]) == {"a": 1}
+    assert pairs[4][1]["delta"]["stop_reason"] == "tool_use"
+    body = stub_model.sse(pairs).decode()
+    assert body.startswith("event: message_start\ndata: {") and body.endswith("\n\n")
+
+
+def test_the_plain_answer_ends_a_text_turn():
+    m = stub_model.message({"text": "hi"}, "m", 1)
+    assert m["stop_reason"] == "end_turn" and m["content"][0] == {"type": "text", "text": "hi"}

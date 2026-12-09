@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Network (N-606), through NetworkManager's command line: the state, a Wi-Fi scan, joining a network (the password goes to
 //! nmcli on standard input, never on a command line other users can see), DNS servers, and VPN connections. None is held:
-//! they change only this machine and are undone by the opposite call.
+//! they change only this machine and are undone by the opposite call. Changes go through sudo: NetworkManager lets only an
+//! active local session change a system connection, and a Claude session the daemon starts has none ("Insufficient
+//! privileges" on a real machine).
 
 use std::net::IpAddr;
 
@@ -129,15 +131,15 @@ impl Tool for Connect {
         name(ssid, "network name")?;
         match input["password"].as_str() {
             None => {
-                ok("nmcli", run.run(&strings(&["nmcli", "device", "wifi", "connect", ssid]), None)?)?;
+                ok("nmcli", run.run(&strings(&["sudo", "nmcli", "device", "wifi", "connect", ssid]), None)?)?;
             }
             Some(password) => {
                 let add = strings(&[
-                    "nmcli", "connection", "add", "type", "wifi", "con-name", ssid, "ssid", ssid, "wifi-sec.key-mgmt", "wpa-psk",
+                    "sudo", "nmcli", "connection", "add", "type", "wifi", "con-name", ssid, "ssid", ssid, "wifi-sec.key-mgmt", "wpa-psk",
                 ]);
                 ok("nmcli connection add", run.run(&add, None)?)?;
                 let secret = format!("802-11-wireless-security.psk:{password}\n");
-                let up = strings(&["nmcli", "connection", "up", "id", ssid, "passwd-file", "/dev/stdin"]);
+                let up = strings(&["sudo", "nmcli", "connection", "up", "id", ssid, "passwd-file", "/dev/stdin"]);
                 ok("nmcli connection up", run.run(&up, Some(secret.as_bytes()))?)?;
             }
         }
@@ -174,7 +176,7 @@ impl Tool for Dns {
                 Err(_) => return Err(format!("{s:?} is not an IP address.")),
             }
         }
-        let mut argv = strings(&["nmcli", "connection", "modify", "id", connection]);
+        let mut argv = strings(&["sudo", "nmcli", "connection", "modify", "id", connection]);
         if !v4.is_empty() {
             argv.extend(["ipv4.dns".into(), v4.join(",")]);
         }
@@ -188,7 +190,7 @@ impl Tool for Dns {
             argv.extend(strings(&["ipv6.ignore-auto-dns", "yes"]));
         }
         ok("nmcli connection modify", run.run(&argv, None)?)?;
-        ok("nmcli connection up", run.run(&strings(&["nmcli", "connection", "up", "id", connection]), None)?)?;
+        ok("nmcli connection up", run.run(&strings(&["sudo", "nmcli", "connection", "up", "id", connection]), None)?)?;
         Ok(json!({ "connection": connection, "ipv4": v4, "ipv6": v6 }))
     }
 }
@@ -222,12 +224,12 @@ impl Tool for Vpn {
                 if !["wireguard", "openvpn"].contains(&kind) {
                     return Err(format!("{kind:?} is not wireguard or openvpn."));
                 }
-                strings(&["nmcli", "connection", "import", "type", kind, "file", file])
+                strings(&["sudo", "nmcli", "connection", "import", "type", kind, "file", file])
             }
             action @ ("up" | "down") => {
                 let connection = text(input, "connection")?;
                 name(connection, "connection name")?;
-                strings(&["nmcli", "connection", action, "id", connection])
+                strings(&["sudo", "nmcli", "connection", action, "id", connection])
             }
             other => return Err(format!("{other:?} is not import, up or down.")),
         };

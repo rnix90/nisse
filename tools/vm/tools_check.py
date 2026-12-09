@@ -103,10 +103,11 @@ def run_areas(g, facts, say=print):
         removed = g.tool("remove_packages", {"names": ["cowsay"]})
         gone = g.marked("rpm -q cowsay >/dev/null && echo no || echo yes")
         after = g.marked("S snapper -c root list --columns number | tail -n +3 | wc -l")
+        raw = g.marked("S snapper -c root list 2>&1 | tail -8")
         bad = g.tool("install_packages", {"names": ["--setopt=x"]})
         return {"found": not found["error"] and any(p.get("name") == "cowsay" for p in found["body"]["packages"]),
                 "installed": not installed["error"] and present == "yes", "removed": not removed["error"] and gone == "yes",
-                "snapshots": [before, middle, after], "refused_option": bad["error"]}
+                "snapshots": [before, middle, after], "snapper": raw, "refused_option": bad["error"]}
 
     # ---- services (N-604): sshd is off on a new machine; start it, see it, stop it
     def services():

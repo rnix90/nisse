@@ -31,7 +31,7 @@ fn wifi_scan_reads_nmcli_terse_output() {
 #[test]
 fn wifi_connect_hands_the_password_on_standard_input_not_the_command_line() {
     let mut fake = FakeRunner::default();
-    fake.answer("nmcli", 0, "", "");
+    fake.answer("sudo nmcli", 0, "", "");
     call("connect_wifi", json!({"ssid": "Home", "password": "hunter2!"}), &mut fake).unwrap();
     let ran = fake.ran().join("\n");
     assert!(!ran.contains("hunter2"), "{ran}");
@@ -42,11 +42,11 @@ fn wifi_connect_hands_the_password_on_standard_input_not_the_command_line() {
 #[test]
 fn dns_is_set_on_a_connection_and_bad_addresses_are_refused() {
     let mut fake = FakeRunner::default();
-    fake.answer("nmcli", 0, "", "");
+    fake.answer("sudo nmcli", 0, "", "");
     call("set_dns", json!({"connection": "Home", "servers": ["1.1.1.1", "2606:4700::1111"]}), &mut fake).unwrap();
     assert_eq!(
         fake.ran()[0],
-        "nmcli connection modify id Home ipv4.dns 1.1.1.1 ipv6.dns 2606:4700::1111 ipv4.ignore-auto-dns yes ipv6.ignore-auto-dns yes"
+        "sudo nmcli connection modify id Home ipv4.dns 1.1.1.1 ipv6.dns 2606:4700::1111 ipv4.ignore-auto-dns yes ipv6.ignore-auto-dns yes"
     );
     let mut fake = FakeRunner::default();
     assert!(call("set_dns", json!({"connection": "Home", "servers": ["1.1.1.1; rm -rf /"]}), &mut fake).is_err());
@@ -66,10 +66,15 @@ fn volume_is_set_through_wireplumber_within_bounds() {
 
 #[test]
 fn the_power_profile_must_be_a_known_one() {
+    // through the power-profiles D-Bus interface: Fedora KDE ships tuned's service, not powerprofilesctl (found by tools_check)
     let mut fake = FakeRunner::default();
-    fake.answer("powerprofilesctl", 0, "", "");
+    fake.answer("gdbus", 0, "()\n", "");
     call("set_power_profile", json!({"profile": "power-saver"}), &mut fake).unwrap();
-    assert_eq!(fake.ran(), ["powerprofilesctl set power-saver"]);
+    assert_eq!(
+        fake.ran(),
+        ["gdbus call --system --dest org.freedesktop.UPower.PowerProfiles --object-path /org/freedesktop/UPower/PowerProfiles \
+          --method org.freedesktop.DBus.Properties.Set org.freedesktop.UPower.PowerProfiles ActiveProfile <'power-saver'>"]
+    );
     assert!(call("set_power_profile", json!({"profile": "turbo"}), &mut FakeRunner::default()).is_err());
 }
 
@@ -185,4 +190,24 @@ fn every_tool_has_a_one_sentence_undo_story() {
     for row in registry().catalogue() {
         assert!(row.undo.ends_with('.') && row.undo.len() > 10, "{}: {:?}", row.name, row.undo);
     }
+}
+
+#[test]
+fn the_network_changes_go_through_sudo_since_a_daemon_session_has_no_seat() {
+    // NetworkManager lets only an active local session change a system connection; Claude sessions started by the daemon have
+    // none ("Insufficient privileges" on a real machine), so the changes take the one root route
+    let mut fake = FakeRunner::default();
+    fake.answer("sudo nmcli", 0, "", "");
+    call("vpn", json!({"action": "import", "file": "/tmp/w.conf", "kind": "wireguard"}), &mut fake).unwrap();
+    call("vpn", json!({"action": "up", "connection": "w"}), &mut fake).unwrap();
+    assert!(fake.ran().iter().all(|l| l.starts_with("sudo nmcli ")), "{:?}", fake.ran());
+}
+
+#[test]
+fn power_status_says_unknown_when_there_is_no_profile_service() {
+    let mut fake = FakeRunner::default();
+    fake.answer("upower", 0, "Device: /org/freedesktop/UPower/devices/DisplayDevice\n", "");
+    fake.answer("gdbus", 1, "", "Error: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown\n");
+    let out = call("power_status", json!({}), &mut fake).unwrap();
+    assert_eq!(out["profile"], "unknown");
 }

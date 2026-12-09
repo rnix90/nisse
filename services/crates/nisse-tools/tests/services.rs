@@ -19,10 +19,17 @@ fn list_reads_systemctl_json() {
         r#"[{"unit":"sshd.service","load":"loaded","active":"inactive","sub":"dead","description":"OpenSSH server daemon"}]"#,
         "",
     );
+    fake.answer("systemctl list-unit-files", 0, r#"[{"unit_file":"sshd.service","state":"disabled","preset":"disabled"}]"#, "");
     let out = call("list_services", json!({}), &mut fake).unwrap();
     assert_eq!(out["services"][0]["unit"], "sshd.service");
     assert_eq!(out["services"][0]["active"], "inactive");
-    assert_eq!(fake.ran(), ["systemctl list-units --type=service --all --no-pager --output=json"]);
+    // a service that was never started is not loaded, so whether it is on at boot comes from the unit files (tools_check)
+    assert_eq!(out["unit_files"][0]["state"], "disabled");
+    assert_eq!(
+        fake.ran(),
+        ["systemctl list-units --type=service --all --no-pager --output=json",
+         "systemctl list-unit-files --type=service --no-pager --output=json"]
+    );
 }
 
 #[test]

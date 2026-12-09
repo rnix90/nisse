@@ -54,10 +54,16 @@ impl Tool for List {
         if input["scope"].as_str() == Some("user") {
             argv.push("--user".into());
         }
+        let base = argv.clone();
         argv.extend(strings(&["list-units", "--type=service", "--all", "--no-pager", "--output=json"]));
         let out = ok("systemctl list-units", run.run(&argv, None)?)?;
         let services: Value = serde_json::from_str(out.stdout.trim()).map_err(|e| format!("systemctl's list was not JSON: {e}"))?;
-        Ok(json!({ "services": services }))
+        // a service never started is not loaded, so whether it starts at boot comes from the unit files
+        let mut files = base;
+        files.extend(strings(&["list-unit-files", "--type=service", "--no-pager", "--output=json"]));
+        let out = ok("systemctl list-unit-files", run.run(&files, None)?)?;
+        let unit_files: Value = serde_json::from_str(out.stdout.trim()).map_err(|e| format!("systemctl's list was not JSON: {e}"))?;
+        Ok(json!({ "services": services, "unit_files": unit_files }))
     }
 }
 
