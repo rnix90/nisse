@@ -24,6 +24,7 @@ bad() { echo "FAIL $*"; failures=$((failures + 1)); }
 
 port=24698
 httpport=24699
+# NISSE_UNDO_RPMS (optional): the RPMs and probe-repos.tgz pulled beforehand, instead of from the running build VM
 # NISSE_INSTALL_RUN: the folder of an installed disk (target.qcow2, install/OVMF_VARS.fd, harness-login.txt), default the harness's own
 export NISSE_INSTALL_RUN="${NISSE_INSTALL_RUN:-out/install/run}"
 disk="$NISSE_INSTALL_RUN/target.qcow2"
@@ -66,6 +67,16 @@ cleanup() { V quit >/dev/null 2>&1; [ -n "${httppid:-}" ] && kill "$httppid" 2>/
 trap cleanup EXIT
 
 # ---- the packages and the probe repositories (built in the build VM)
+# NISSE_UNDO_RPMS: a folder already holding the five RPMs and probe-repos.tgz, pulled while the build VM was up, so the
+# test runs with one VM at a time (GATE 5: the build VM was off and the test stopped at once)
+if [ -n "${NISSE_UNDO_RPMS:-}" ]; then
+    for p in nisse-update nisse-boot nisse-snapshots nisse-sudo nisse-daemon; do
+        f="$(ls -v "$NISSE_UNDO_RPMS"/"$p"-[0-9]*.rpm 2>/dev/null | tail -1)"
+        [ -n "$f" ] || { echo "FAIL: no $p RPM in $NISSE_UNDO_RPMS"; exit 2; }
+        rm -f "$pulled"/"$p"-[0-9]*.rpm; cp "$f" "$pulled/"; cp "$f" "$pulled/$p.rpm"
+    done
+    cp "$NISSE_UNDO_RPMS/probe-repos.tgz" "$pulled/" 2>/dev/null || { echo "FAIL: no probe-repos.tgz in $NISSE_UNDO_RPMS"; exit 2; }
+else
 for p in nisse-update nisse-boot nisse-snapshots nisse-sudo nisse-daemon; do
     rpmname="$(bash tools/build/vm.sh ssh "ls -v ~/nisse/out/rpmbuild/RPMS/*/$p-[0-9]*.rpm | tail -1" < /dev/null 2>/dev/null | tr -d '\r' | tail -1)"
     [ -n "$rpmname" ] || { echo "FAIL: no $p RPM in the build VM"; exit 2; }
@@ -78,6 +89,7 @@ bash tools/build/vm.sh ssh 'cd ~/nisse && bash tests/e2e/data/make_probe_repos.s
 rm -f "$pulled/probe-repos.tgz"
 bash tools/build/vm.sh pull out/e2e/probe-repos.tgz "$pulled/" >/dev/null 2>&1
 [ -s "$pulled/probe-repos.tgz" ] || { echo "FAIL: could not build the probe repositories"; exit 2; }
+fi
 case "$(ls "$pulled"/nisse-update-[0-9]*.rpm | tail -1)" in *"-0.1-"[7-9].* | *"-0.1-"[1-9][0-9].* | *"-0.2-"*) ;; *) echo "FAIL: the nisse-update RPM is older than 0.1-7 (no history of undos in it, N-311a)"; exit 2 ;; esac
 python -m http.server "$httpport" --bind 127.0.0.1 --directory "$pulled" > "$work/http.log" 2>&1 &
 httppid=$!
