@@ -131,7 +131,7 @@ def main(argv=None):
     ap.add_argument("--donor-dir", help="an installed disk with setup done, for machine A when there is no --file")
     ap.add_argument("--file", help="an export transfer_check.py made (machine-a.nisse)")
     ap.add_argument("--work", required=True)
-    ap.add_argument("--rpms", required=True)
+    ap.add_argument("--rpms", help="a folder of RPMs to install first; without it the image's own")
     ap.add_argument("--explore", action="store_true", help="stop at the import page with a screenshot")
     ap.add_argument("--mem", type=int, default=6144)
     args = ap.parse_args(argv)
@@ -170,7 +170,8 @@ def main(argv=None):
         vm = start()
         try:
             firstboot_check.login(vm, user, password)
-            firstboot_check.install_rpms(vm, args.rpms)
+            if args.rpms:
+                firstboot_check.install_rpms(vm, args.rpms)
             vm.put("/var/tmp/m.nisse", blob)
             vm.run("chmod 644 /var/tmp/m.nisse; sync", 30)
             vm.close()              # a guest restart hangs under WHPX (N-307): power-cycle

@@ -81,7 +81,8 @@ class Machine:
         (self.work / "OVMF_VARS.fd").write_bytes((self.install / "install" / "OVMF_VARS.fd").read_bytes())
         self.vm = self.start()
         firstboot_check.login(self.vm, self.user, self.password)
-        firstboot_check.install_rpms(self.vm, self.rpms)
+        if self.rpms:
+            firstboot_check.install_rpms(self.vm, self.rpms)
         # the disk was installed from an older image and the RPMs upgraded, which presets no new unit: preset the first-boot
         # list as a fresh install has it, so the power cycle records the packages this system came with
         self.vm.run("S touch /etc/nisse-setup-done; S systemctl preset nisse-baseline.service; sync", 60)
@@ -185,7 +186,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
     ap.add_argument("--install-dir", required=True)
     ap.add_argument("--work", required=True)
-    ap.add_argument("--rpms", required=True)
+    ap.add_argument("--rpms", help="a folder of RPMs to install first; without it the image's own")
     ap.add_argument("--mem", type=int, default=6144)
     args = ap.parse_args(argv)
     if vmserver.is_network_path(args.work):

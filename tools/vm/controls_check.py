@@ -173,7 +173,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
     ap.add_argument("--install-dir", required=True)
     ap.add_argument("--work", required=True)
-    ap.add_argument("--rpms", required=True)
+    ap.add_argument("--rpms", help="a folder of RPMs to install first; without it the image's own")
     ap.add_argument("--mem", type=int, default=6144)
     args = ap.parse_args(argv)
     if vmserver.is_network_path(args.work):
