@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-805: a hung CLI. The stand-in model stops answering the turn's conversation once, so Claude Code shows no sign of life;
+# the daemon's watchdog (here after 60 s, NISSE_CLI_HUNG_SECS; 10 minutes in use) stops it and everything it started, says so,
+# and restarts the turn, which then finishes; the same session takes the next message as usual.
+name = "hung-cli-recovers"
+description = "A turn whose model stops answering is stopped by the daemon's watchdog and restarted, and the session goes on."
+
+[[step]]
+graphical_login = true
+
+[[step]]
+wait = "test -x $HOME/.local/bin/claude"
+timeout = 900
+every = 15
+
+[[step]]
+put = "/tmp/fault/stub_model.py"
+asset = "stub_model.py"
+
+[[step]]
+put = "/tmp/fault/ai_turn.py"
+asset = "ai_turn.py"
+
+[[step]]
+put = "/tmp/fault/script.json"
+text = "[]"
+
+[[step]]
+run = "(STUB_HANG_MARKER=nisse-fault-hang STUB_HANG_TIMES=1 STUB_HANG_SECONDS=400 nohup python3 /tmp/fault/stub_model.py /tmp/fault/script.json 8794 > /tmp/fault/stub.log 2>&1 &); sleep 2; echo up"
+output = "up"
+
+[[step]]
+run = "systemctl --user set-environment ANTHROPIC_BASE_URL=http://127.0.0.1:8794 ANTHROPIC_API_KEY=sk-ant-fault-stub CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 NISSE_CLI_HUNG_SECS=60 && systemctl --user restart nisse-daemon && sleep 5 && echo pointed"
+output = "pointed"
+
+[[step]]
+run = "python3 /tmp/fault/ai_turn.py 'nisse-fault-hang: say hello' /tmp/fault/turn1.json --timeout 600"
+output = "did not respond for 1 minute and was stopped.; restarting it"
+timeout = 700
+
+[[step]]
+run = "cat /tmp/fault/turn1.json.txt"
+output = "TURN DONE"
+
+# the same session goes on
+[[step]]
+run = "python3 /tmp/fault/ai_turn.py 'say hello again' /tmp/fault/turn2.json --same-as /tmp/fault/turn1.json --timeout 300"
+output = "TURN DONE"
+timeout = 400
+
+[[step]]
+run = "grep -c '^ERROR' /tmp/fault/turn2.json.txt"
+rc = 1
+
+# nothing of the hung CLI is left
+[[step]]
+run = "pgrep -u $(id -u) -f stream-json"
+rc = 1

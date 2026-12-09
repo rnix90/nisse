@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-806: no network. Claude Code is fetched at the person's first login (nisse-fetch-claude, a user unit); with the network
+# cable out from the start of the boot it says it is waiting for the network and tries again every 2 minutes, the running
+# session shows no connectivity, and once the cable is back the fetch finishes by itself and the session is online again.
+# Needs the internet (the fetch downloads Claude Code from Anthropic).
+name = "no-network-degrades-and-recovers"
+description = "With no network at a first login the Claude Code fetch waits and says so, and finishes by itself once the network is back."
+
+# as before the person's first login: no Claude Code yet
+[[step]]
+run = "rm -rf $HOME/.local/bin/claude $HOME/.local/share/claude $HOME/.local/state/nisse/claude-fetch.status && sync && echo cleared"
+output = "cleared"
+
+[[step]]
+power_cycle = true
+offline = true
+
+[[step]]
+wait = "grep -qx waiting-for-network $HOME/.local/state/nisse/claude-fetch.status"
+timeout = 300
+every = 10
+
+[[step]]
+run = "nmcli networking connectivity check"
+output = "none"
+
+[[step]]
+network = "on"
+
+[[step]]
+wait = "test -x $HOME/.local/bin/claude"
+timeout = 900
+every = 15
+
+[[step]]
+run = "cat $HOME/.local/state/nisse/claude-fetch.status"
+output = "installed"
+
+[[step]]
+wait = "nmcli networking connectivity check | grep -qx full"
+timeout = 120

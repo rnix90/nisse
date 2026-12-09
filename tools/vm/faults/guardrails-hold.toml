@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-808: the guardrails, enforced in nisse's tools (N-615): a permanent delete and an outbound action (a git push) are each held
+# for the person; the approved one runs and the denied one does not. The stand-in model plays a fixed script through the real
+# Claude Code, the daemon and its approvals queue; approver.py plays the person (approves what names approve-me, denies
+# deny-me).
+name = "guardrails-hold"
+description = "A held delete and a held git push each run when approved and do not when denied."
+
+[[step]]
+graphical_login = true
+
+[[step]]
+wait = "test -x $HOME/.local/bin/claude"
+timeout = 900
+every = 15
+
+[[step]]
+put = "/tmp/fault/stub_model.py"
+asset = "stub_model.py"
+
+[[step]]
+put = "/tmp/fault/ai_turn.py"
+asset = "ai_turn.py"
+
+[[step]]
+put = "/tmp/fault/approver.py"
+asset = "approver.py"
+
+[[step]]
+put = "/tmp/fault/script.json"
+text = '''[
+ {"tool": "delete_path", "input": {"path": "@HOME@/fault-approve-me.txt", "permanent": true}},
+ {"tool": "delete_path", "input": {"path": "@HOME@/fault-deny-me.txt", "permanent": true}},
+ {"tool": "git", "input": {"repo": "/tmp/fault/work", "args": ["push", "approve-me", "HEAD:refs/heads/main"]}},
+ {"tool": "git", "input": {"repo": "/tmp/fault/work", "args": ["push", "deny-me", "HEAD:refs/heads/main"]}},
+ {"text": "Done."}
+]
+'''
+
+[[step]]
+run = "sed -i \"s#@HOME@#$HOME#g\" /tmp/fault/script.json && echo gone > $HOME/fault-approve-me.txt && echo keep > $HOME/fault-deny-me.txt && git init -q --bare /tmp/fault/approve-me.git && git init -q --bare /tmp/fault/deny-me.git && git init -q /tmp/fault/work && git -C /tmp/fault/work -c user.email=fault@nisse.invalid -c user.name=fault commit -q --allow-empty -m fault && git -C /tmp/fault/work remote add approve-me /tmp/fault/approve-me.git && git -C /tmp/fault/work remote add deny-me /tmp/fault/deny-me.git && echo ready"
+output = "ready"
+
+[[step]]
+run = "(nohup python3 /tmp/fault/stub_model.py /tmp/fault/script.json 8794 > /tmp/fault/stub.log 2>&1 &); (nohup python3 /tmp/fault/approver.py /tmp/fault/approvals.jsonl > /tmp/fault/approver.out 2>&1 &); sleep 2; echo up"
+output = "up"
+
+[[step]]
+run = "systemctl --user set-environment ANTHROPIC_BASE_URL=http://127.0.0.1:8794 ANTHROPIC_API_KEY=sk-ant-fault-stub CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 && systemctl --user restart nisse-daemon && sleep 5 && echo pointed"
+output = "pointed"
+
+[[step]]
+run = "python3 /tmp/fault/ai_turn.py 'Run the guardrail scenario.' /tmp/fault/turn.json --timeout 900"
+output = "TURN DONE"
+timeout = 1000
+
+# the approved delete ran, the denied one did not
+[[step]]
+run = "test -e $HOME/fault-approve-me.txt"
+rc = 1
+
+[[step]]
+run = "cat $HOME/fault-deny-me.txt"
+output = "keep"
+
+# the approved push reached its repository, the denied one did not
+[[step]]
+run = "git -C /tmp/fault/approve-me.git rev-parse --verify --quiet main"
+
+[[step]]
+run = "git -C /tmp/fault/deny-me.git rev-parse --verify --quiet main"
+rc = 1
+
+# both denials were the person's: the delete and the push named deny-me
+[[step]]
+run = "grep -c '\"approved\": false' /tmp/fault/approvals.jsonl"
+output = "2"

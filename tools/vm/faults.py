@@ -23,6 +23,8 @@ A scenario is a TOML file:
       login = false  settle = 90                  or no login: the boot is left alone for settle seconds (a boot meant to fail)
     guest_restart = true                        wait for the guest to restart by itself (a rollback, say), then the login
     graphical_login = true                      log in on the desktop too
+    network = "off" or "on"                     pull the virtual network cable out, or put it back (power_cycle takes
+                                                offline = true to start the boot without it)
 
 A step that fails stops the scenario; the report (report.md and report.json in the work folder) gives each scenario's
 result, whether that was the result expected, its time, and the failing step with why. Exit 0 when every scenario ended as
@@ -37,9 +39,9 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-KINDS = ("run", "wait", "put", "power_cycle", "guest_restart", "graphical_login")
-OPTIONS = {"run": {"rc", "output", "timeout"}, "wait": {"timeout", "every"}, "put": {"text", "asset"}, "power_cycle": {"login", "settle"},
-           "guest_restart": {"timeout"}, "graphical_login": set()}
+KINDS = ("run", "wait", "put", "power_cycle", "guest_restart", "graphical_login", "network")
+OPTIONS = {"run": {"rc", "output", "timeout"}, "wait": {"timeout", "every"}, "put": {"text", "asset"}, "power_cycle": {"login", "settle", "offline"},
+           "guest_restart": {"timeout"}, "graphical_login": set(), "network": set()}
 
 
 class ScenarioError(Exception):
@@ -85,6 +87,8 @@ def load(path):
             raise ScenarioError(f"{path.name}: step {i} ({kinds[0]}) does not take {', '.join(extra)}")
         if "text" in step and "asset" in step:
             raise ScenarioError(f"{path.name}: step {i} (put) takes text or an asset, not both")
+        if "network" in kinds and step["network"] not in ("on", "off"):
+            raise ScenarioError(f"{path.name}: step {i}: network is \"on\" or \"off\", not {step['network']!r}")
     return Scenario(name, data["description"], expect, steps, str(path))
 
 
@@ -115,6 +119,19 @@ def describe(step):
     return kind if value is True else f"{kind} {value}"
 
 
+# the repository's own helpers: the scenario drivers, and the stand-in model beside this harness
+REPO_ASSETS = (Path(__file__).resolve().parent / "faults" / "assets", Path(__file__).resolve().parent)
+
+
+def find_asset(name, assets=None):
+    """The file `name` from the --assets folders (one or a list), else from the repository's own helpers; None if nowhere."""
+    folders = [assets] if isinstance(assets, (str, Path)) else list(assets or [])
+    for folder in [Path(f) for f in folders] + list(REPO_ASSETS):
+        if "/" not in name and "\\" not in name and (folder / name).is_file():
+            return folder / name
+    return None
+
+
 def _step(step, machine, assets=None):
     """Runs one step; returns (ok, why)."""
     if "run" in step:
@@ -136,18 +153,23 @@ def _step(step, machine, assets=None):
             time.sleep(step.get("every", 5))
     if "put" in step:
         if "asset" in step:
-            source = Path(assets) / step["asset"] if assets else None
-            if source is None or not source.is_file():
-                return False, f"no asset {step['asset']} in the assets folder (run --assets FOLDER)"
+            source = find_asset(step["asset"], assets)
+            if source is None:
+                return False, f"no asset {step['asset']} in the assets folders (run --assets FOLDER) or the repository"
             machine.put(step["put"], source.read_bytes())
         else:
             machine.put(step["put"], step.get("text", "").encode())
         return True, ""
     if "power_cycle" in step:
-        if step.get("login", True):
-            machine.power_cycle()
-        else:
-            machine.power_cycle(login=False, settle=step.get("settle", 90))
+        kwargs = {}
+        if not step.get("login", True):
+            kwargs.update(login=False, settle=step.get("settle", 90))
+        if step.get("offline", False):
+            kwargs["network"] = False
+        machine.power_cycle(**kwargs)
+        return True, ""
+    if "network" in step:
+        machine.network(step["network"] == "on")
         return True, ""
     if "guest_restart" in step:
         if machine.guest_restart(step.get("timeout", 900)):
@@ -232,7 +254,11 @@ class VmMachine:
     def put(self, path, data):
         self.vm.put(path, data)
 
-    def power_cycle(self, login=True, settle=90):
+    def network(self, on):
+        # the virtual cable of the guest's one network card (livevm: -netdev user,id=n0)
+        self.vm.monitor(f"set_link n0 {'on' if on else 'off'}")
+
+    def power_cycle(self, login=True, settle=90, network=True):
         if self._logged_in:
             try:
                 self.vm.run("S sync", 60)
@@ -241,6 +267,9 @@ class VmMachine:
         self.vm.close()
         time.sleep(3)
         self.vm = self._start()
+        if not network:
+            # pulled before the boot gets far (GRUB and the kernel take seconds): the boot has no network (N-806)
+            self.network(False)
         if login:
             self._login()
         else:
@@ -277,7 +306,8 @@ def main(argv=None):
     go.add_argument("--install-dir", required=True)
     go.add_argument("--work", required=True)
     go.add_argument("--rpms")
-    go.add_argument("--assets", help="a folder of files the scenarios put into the guest by name (put with asset)")
+    go.add_argument("--assets", action="append", default=[],
+                    help="a folder of files the scenarios put into the guest by name (put with asset); more than one may be given")
     go.add_argument("scenarios", nargs="+")
     args = ap.parse_args(argv)
     try:

@@ -33,8 +33,12 @@ class FakeMachine:
         self.log.append(("put", path))
         self.files[path] = data
 
-    def power_cycle(self, login=True, settle=90):
-        self.log.append(("power_cycle",) if login else ("power_cycle", "no-login", settle))
+    def power_cycle(self, login=True, settle=90, network=True):
+        entry = ("power_cycle",) if login else ("power_cycle", "no-login", settle)
+        self.log.append(entry if network else entry + ("offline",))
+
+    def network(self, on):
+        self.log.append(("network", on))
 
     def guest_restart(self, timeout):
         self.log.append(("guest_restart",))
@@ -220,3 +224,33 @@ power_cycle = true
     m = FakeMachine()
     assert faults.run(s, m)["result"] == "pass"
     assert m.log == [("power_cycle", "no-login", 75), ("power_cycle",)]
+
+
+def test_the_network_cable_can_be_pulled_and_put_back(tmp_path):
+    # N-806: no network, at a boot or in a running session, and then the network back
+    text = """name = "n"
+description = "d."
+[[step]]
+power_cycle = true
+offline = true
+[[step]]
+network = "on"
+[[step]]
+network = "off"
+"""
+    s = faults.load(write(tmp_path, "n.toml", text))
+    m = FakeMachine()
+    assert faults.run(s, m)["result"] == "pass"
+    assert m.log == [("power_cycle", "offline"), ("network", True), ("network", False)]
+    bad = 'name = "b"\ndescription = "d."\n[[step]]\nnetwork = "maybe"\n'
+    with pytest.raises(faults.ScenarioError):
+        faults.load(write(tmp_path, "b.toml", bad))
+
+
+def test_the_repositorys_own_helpers_are_assets_without_a_folder(tmp_path):
+    # the stand-in model and the scenario drivers live in the repository
+    text = 'name = "h"\ndescription = "d."\n[[step]]\nput = "/tmp/fault/stub_model.py"\nasset = "stub_model.py"\n'
+    s = faults.load(write(tmp_path, "h.toml", text))
+    m = FakeMachine()
+    assert faults.run(s, m)["result"] == "pass"
+    assert b"Messages API" in m.files["/tmp/fault/stub_model.py"]

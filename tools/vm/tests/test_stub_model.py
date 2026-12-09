@@ -75,3 +75,18 @@ def test_deferred_tools_are_loaded_with_tool_search_first():
     assert stub_model.next_step(SCRIPT, deferred_req(0, True))["tool"] == "mcp__plugin_nisse_system__install_packages"
     assert stub_model.next_step(SCRIPT, deferred_req(1, True))["tool"] == "mcp__plugin_nisse_system__set_kde_setting"
     assert stub_model.next_step(SCRIPT, deferred_req(2, True)) == {"text": "All done."}
+
+
+def test_a_request_with_the_hang_marker_stalls_the_first_times_only():
+    # N-805: a model that stops answering, so Claude Code shows no sign of life and the daemon's watchdog must act
+    stall = stub_model.Stall(marker="nisse-fault-hang", times=1)
+    tools = [{"name": "Bash"}]
+    asked = {"messages": [{"role": "user", "content": "nisse-fault-hang: say hello"}], "tools": tools}
+    other = {"messages": [{"role": "user", "content": "hello"}], "tools": tools}
+    title = {"messages": [{"role": "user", "content": "nisse-fault-hang: say hello"}]}
+    assert not stall.now(other)
+    assert not stall.now(title), "a title or a summary (no tools) is never held"
+
+    assert stall.now(asked)
+    assert not stall.now(asked), "only the first time"
+    assert not stub_model.Stall(marker="", times=3).now(asked), "no marker, no stall"

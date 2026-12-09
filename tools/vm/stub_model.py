@@ -11,9 +11,29 @@ in it. Any other request (a title, a summary) gets a short text. Both the stream
 requests are appended to SCRIPT.requests.jsonl for the check to read.
 """
 import json
+import os
 import re
 import sys
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+class Stall:
+    """N-805: a model that stops answering. A request whose messages hold `marker` is held for STUB_HANG_SECONDS (900) the
+    first `times` times, so Claude Code shows no sign of life and the daemon's hung watchdog must act; later ones are
+    answered. Set with STUB_HANG_MARKER and STUB_HANG_TIMES (default 1); no marker, no stall."""
+
+    def __init__(self, marker, times=1):
+        self.marker, self.left = marker, times
+
+    def now(self, request):
+        # only the conversation itself (it offers tools); a title or a summary is answered at once
+        if not self.marker or self.left <= 0 or not request.get("tools"):
+            return False
+        if self.marker not in json.dumps(request.get("messages", [])):
+            return False
+        self.left -= 1
+        return True
 
 
 def tool_results(messages):
@@ -116,6 +136,7 @@ def serve(script_path, port):
     # every request whole, so a check can search all the model was ever sent (N-706: no secret in it)
     bodies = open(script_path + ".bodies.jsonl", "a")
     count = [0]
+    stall = Stall(os.environ.get("STUB_HANG_MARKER", ""), int(os.environ.get("STUB_HANG_TIMES", "1")))
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -145,6 +166,8 @@ def serve(script_path, port):
                 self.wfile.write(body)
                 return
             count[0] += 1
+            if stall.now(request):
+                time.sleep(float(os.environ.get("STUB_HANG_SECONDS", "900")))
             step = next_step(script, request)
             # whether nisse's machine-wide CLAUDE.md reached the model (N-615): it is part of what Claude Code sends
             nisse_memory = "This computer runs nisse" in json.dumps(request.get("system", "")) + json.dumps(request.get("messages", []))

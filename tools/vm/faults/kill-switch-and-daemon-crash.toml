@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-809: the kill switch while a turn is working (the stand-in model holds it), and the daemon killed in the middle of a turn.
+# The stall is used exactly twice (the two long turns): the turn after the crash has the second one in its history.
+# The kill switch stops Claude Code and everything it started at once, ends the turn, and refuses new turns in words until it
+# is released; afterwards a turn works. A daemon killed mid-turn is started again by systemd, the turn's Claude Code does not
+# outlive it, and the session takes the next message.
+name = "kill-switch-and-daemon-crash"
+description = "The kill switch stops a working turn and refuses new ones until released, and a daemon killed mid-turn comes back."
+
+[[step]]
+graphical_login = true
+
+[[step]]
+wait = "test -x $HOME/.local/bin/claude"
+timeout = 900
+every = 15
+
+[[step]]
+put = "/tmp/fault/stub_model.py"
+asset = "stub_model.py"
+
+[[step]]
+put = "/tmp/fault/ai_turn.py"
+asset = "ai_turn.py"
+
+[[step]]
+put = "/tmp/fault/script.json"
+text = "[]"
+
+[[step]]
+run = "(STUB_HANG_MARKER=nisse-fault-busy STUB_HANG_TIMES=2 STUB_HANG_SECONDS=300 nohup python3 /tmp/fault/stub_model.py /tmp/fault/script.json 8794 > /tmp/fault/stub.log 2>&1 &); sleep 2; echo up"
+output = "up"
+
+[[step]]
+run = "systemctl --user set-environment ANTHROPIC_BASE_URL=http://127.0.0.1:8794 ANTHROPIC_API_KEY=sk-ant-fault-stub CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 && systemctl --user restart nisse-daemon && sleep 5 && echo pointed"
+output = "pointed"
+
+# ---- the kill switch under a working turn
+[[step]]
+run = "(nohup python3 /tmp/fault/ai_turn.py 'nisse-fault-busy: a long task' /tmp/fault/k1.json --timeout 400 > /tmp/fault/k1.out 2>&1 &); echo sent"
+output = "sent"
+
+# Claude Code is working (the daemon runs it with --output-format stream-json)
+[[step]]
+wait = "pgrep -u $(id -u) -f stream-json"
+timeout = 120
+
+[[step]]
+run = "busctl --user call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1 EngageKillSwitch ss desktop 'fault scenario' && echo engaged"
+output = "engaged"
+
+[[step]]
+wait = "grep -q 'TURN' /tmp/fault/k1.out"
+timeout = 60
+
+[[step]]
+wait = "! pgrep -u $(id -u) -f stream-json"
+timeout = 30
+
+[[step]]
+run = "python3 /tmp/fault/ai_turn.py 'hello while stopped' /tmp/fault/k2.json --timeout 60"
+output = "AI activity is paused: the kill switch was turned on"
+timeout = 120
+
+[[step]]
+run = "busctl --user call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1 ReleaseKillSwitch s desktop && echo released"
+output = "released"
+
+[[step]]
+run = "python3 /tmp/fault/ai_turn.py 'hello after the stop' /tmp/fault/k3.json --timeout 300"
+output = "TURN DONE"
+timeout = 400
+
+[[step]]
+run = "grep -c '^ERROR' /tmp/fault/k3.json.txt"
+rc = 1
+
+# ---- the daemon killed in the middle of a turn
+[[step]]
+run = "(nohup python3 /tmp/fault/ai_turn.py 'nisse-fault-busy: another long task' /tmp/fault/c1.json --same-as /tmp/fault/k3.json --timeout 200 > /tmp/fault/c1.out 2>&1 &); echo sent"
+output = "sent"
+
+[[step]]
+wait = "pgrep -u $(id -u) -f stream-json"
+timeout = 120
+
+[[step]]
+run = "kill -9 $(systemctl --user show -p MainPID --value nisse-daemon) && echo killed"
+output = "killed"
+
+[[step]]
+wait = "systemctl --user is-active nisse-daemon"
+timeout = 60
+
+[[step]]
+wait = "! pgrep -u $(id -u) -f stream-json"
+timeout = 60
+
+[[step]]
+run = "python3 /tmp/fault/ai_turn.py 'hello after the crash' /tmp/fault/c2.json --same-as /tmp/fault/k3.json --timeout 300"
+output = "TURN DONE"
+timeout = 400
