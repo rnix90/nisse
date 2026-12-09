@@ -41,6 +41,8 @@ for ch in stable daily; do
     repo="$(member "$common" "etc/yum.repos.d/nisse-$ch.repo")"
     printf '%s\n' "$repo" | grep -qx 'enabled=0' || fail "nisse-$ch.repo must contain enabled=0"
 done
+# N-705: the channel switch ships with the files it switches (its own test is tests/shell/test_nisse_channel.sh)
+rpm -qlp "$common" | grep -qx /usr/bin/nisse-channel || fail "common lacks /usr/bin/nisse-channel"
 
 member "$common" usr/lib/systemd/system-preset/80-nisse-desktop.preset | grep -qx 'enable plasmalogin.service'     || fail "common lacks a preset enabling plasmalogin.service (the KDE display manager)"
 member "$common" usr/lib/systemd/system-preset/80-nisse-desktop.preset | grep -qx 'enable livesys.service'          || fail "common lacks a preset enabling livesys.service (live user and autologin)"

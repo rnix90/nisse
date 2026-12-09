@@ -8,7 +8,7 @@
 
 Name:           nisse-release
 Version:        %{fedora_release}
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        nisse release files
 License:        MIT
 BuildArch:      noarch
@@ -22,6 +22,7 @@ Source5:        channel
 Source6:        nisse-stable.repo
 Source7:        nisse-daily.repo
 Source8:        80-nisse-desktop.preset
+Source9:        nisse-channel
 
 Provides:       nisse-release = %{version}-%{release}
 Provides:       nisse-release-variant = %{version}-%{release}
@@ -111,6 +112,7 @@ distribution = fedora
 releasever = %{fedora_release}
 EOF
 install -Dm0644 %{SOURCE6} %{SOURCE7} -t %{buildroot}%{_sysconfdir}/yum.repos.d/
+install -Dm0755 %{SOURCE9} %{buildroot}%{_bindir}/nisse-channel
 
 %files
 %license licenses/LICENSE
@@ -143,8 +145,12 @@ install -Dm0644 %{SOURCE6} %{SOURCE7} -t %{buildroot}%{_sysconfdir}/yum.repos.d/
 %config(noreplace) %{_sysconfdir}/dnf/plugins/copr.vendor.conf
 %config(noreplace) %{_sysconfdir}/yum.repos.d/nisse-stable.repo
 %config(noreplace) %{_sysconfdir}/yum.repos.d/nisse-daily.repo
+%{_bindir}/nisse-channel
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 44-7
+- nisse-channel switches the followed channel and its repo; a repo still at the placeholder host stays off (N-705)
+
 * Wed Nov 04 2026 Bert <266182601+rnix90@users.noreply.github.com> - 44-6
 - nisse's own product version (0.2) in os-release, fedora-release and the CPE name; VERSION_ID and the RPM Version stay the Fedora base
 

@@ -1,0 +1,69 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# nisse-channel: which nisse update channel this machine follows (N-705, design 7: daily or stable, stable by default).
+#
+#   nisse-channel get                          prints stable or daily
+#   nisse-channel set stable|daily [--base URL]   follows that channel: writes /etc/nisse/channel and turns that channel's
+#                                              repo on and the other off; --base points the channel at another address (a
+#                                              local test repo, or the real host once there is one)
+#
+# A repo whose address is still the placeholder host (REPO_HOST_TBD) is never turned on: dnf would fail on every run.
+# NISSE_ROOT is a path prefix for tests; it is empty on a real system.
+set -u
+root="${NISSE_ROOT:-}"
+chfile="$root/etc/nisse/channel"
+repos="$root/etc/yum.repos.d"
+
+say() { echo "nisse-channel: $*" >&2; }
+
+get() {
+    c=""
+    [ -f "$chfile" ] && read -r c < "$chfile"
+    case "$c" in stable | daily) echo "$c" ;; *) echo stable ;; esac
+}
+
+set_repo() { # channel enabled(0|1)
+    f="$repos/nisse-$1.repo"
+    [ -f "$f" ] || { say "$f is missing"; return 1; }
+    sed -i "s/^enabled=.*/enabled=$2/" "$f"
+}
+
+case "${1:-}" in
+    get) get ;;
+    set)
+        channel="${2:-}"
+        case "$channel" in stable | daily) ;; *) say "the channel is stable or daily, not '$channel'"; exit 2 ;; esac
+        base=""
+        if [ "${3:-}" = "--base" ]; then
+            base="${4:-}"
+            case "$base" in
+                http://* | https://* | file:///*) ;;
+                *) say "--base takes an http, https or file:/// address"; exit 2 ;;
+            esac
+            case "$base" in *[!A-Za-z0-9:/._~%+-]*) say "--base has characters an address does not need: $base"; exit 2 ;; esac
+            base="${base%/}"
+        fi
+        if [ -n "$base" ]; then
+            f="$repos/nisse-$channel.repo"
+            [ -f "$f" ] || { say "$f is missing"; exit 1; }
+            # the separator is | since the address has slashes in it
+            sed -i "s|^baseurl=.*|baseurl=$base/$channel/\$basearch|" "$f" || exit 1
+        fi
+        other=stable
+        [ "$channel" = stable ] && other=daily
+        set_repo "$other" 0 || exit 1
+        if grep -q '^baseurl=.*REPO_HOST_TBD' "$repos/nisse-$channel.repo"; then
+            set_repo "$channel" 0 || exit 1
+            say "following $channel; its repo stays off until it has a real address (nisse-channel set $channel --base URL)"
+        else
+            set_repo "$channel" 1 || exit 1
+        fi
+        mkdir -p "$(dirname "$chfile")"
+        printf '%s\n' "$channel" > "$chfile.new" && mv "$chfile.new" "$chfile"
+        echo "$channel"
+        ;;
+    *)
+        echo "usage: nisse-channel get | set stable|daily [--base URL]" >&2
+        exit 2
+        ;;
+esac
