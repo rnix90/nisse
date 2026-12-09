@@ -23,3 +23,4 @@ services/crates/nisse-guard/src/lib.rs | Write replaces | the start of a sentenc
 tools/art/boot_mocks.py | Nunito, sans-serif | a font family list, not text
 services/crates/nisse-transfer/src/lib.rs | No match for argument | dnf's own message, matched in its output, never shown by nisse
 services/crates/nisse-transfer/src/lib.rs | No remote refs | flatpak's own message, matched in its output, never shown by nisse
+services/crates/nisse-transfer/src/lib.rs | Nothing matches | flatpak's own message, matched in its output, never shown by nisse
