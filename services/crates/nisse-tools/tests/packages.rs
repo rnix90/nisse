@@ -13,7 +13,13 @@ fn call(name: &str, input: serde_json::Value, fake: &mut FakeRunner) -> Result<s
 #[test]
 fn search_lists_names_and_summaries() {
     let mut fake = FakeRunner::default();
-    fake.answer("dnf search", 0, "Matched fields: name\n htop.x86_64: Interactive process viewer\n btop.x86_64: Monitor of resources\n", "");
+    // dnf5's own output, as seen on a real machine: a tab between the name and the summary
+    fake.answer(
+        "dnf search",
+        0,
+        "Matched fields: name (exact)\n htop.x86_64\tInteractive process viewer\nMatched fields: name, summary\n btop.x86_64\tMonitor of resources\n",
+        "",
+    );
     let out = call("search_packages", json!({"query": "top"}), &mut fake).unwrap();
     assert_eq!(out["packages"][0]["name"], "htop");
     assert_eq!(out["packages"][0]["summary"], "Interactive process viewer");

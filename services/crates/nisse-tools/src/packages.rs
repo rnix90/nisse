@@ -56,12 +56,14 @@ impl Tool for Search {
             return Err(format!("{query:?} is not a search word."));
         }
         let out = ok("dnf search", run.run(&strings(&["dnf", "search", "--quiet", query]), None)?)?;
-        // lines like " htop.x86_64: Interactive process viewer"
+        // dnf5's result lines are indented, with a tab between the name and the summary: " htop.x86_64\tInteractive process
+        // viewer"; the "Matched fields: ..." headings are not indented
         let packages: Vec<Value> = out
             .stdout
             .lines()
+            .filter(|l| l.starts_with(' '))
             .filter_map(|l| {
-                let (left, summary) = l.trim().split_once(": ")?;
+                let (left, summary) = l.trim().split_once('\t')?;
                 let name = left.rsplit_once('.').map(|(n, _)| n).unwrap_or(left);
                 (!left.contains(' ')).then(|| json!({ "name": name, "summary": summary.trim() }))
             })

@@ -117,8 +117,10 @@ def serve(script_path, port):
                 return
             count[0] += 1
             step = next_step(script, request)
+            # whether nisse's machine-wide CLAUDE.md reached the model (N-615): it is part of what Claude Code sends
+            nisse_memory = "This computer runs nisse" in json.dumps(request.get("system", "")) + json.dumps(request.get("messages", []))
             log.write(json.dumps({"n": count[0], "tools": sorted(offered(request)), "results": tool_results(request.get("messages", [])),
-                                  "answer": step}) + "\n")
+                                  "answer": step, "nisse_memory": nisse_memory}) + "\n")
             log.flush()
             model = request.get("model", "claude-stub")
             if request.get("stream"):

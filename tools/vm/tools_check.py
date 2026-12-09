@@ -95,15 +95,15 @@ def run_areas(g, facts, say=print):
 
     # ---- packages: a dnf transaction, its snapshot pair, then its removal (N-603)
     def packages():
-        before = g.marked("S snapper -c root list --columns number | tail -n +3 | wc -l")
+        before = g.marked("S snapper --no-dbus --csvout -c root list | tail -n +2 | wc -l")
         found = g.tool("search_packages", {"query": "cowsay"})
         installed = g.tool("install_packages", {"names": ["cowsay"]})
         present = g.marked("rpm -q cowsay >/dev/null && echo yes || echo no")
-        middle = g.marked("S snapper -c root list --columns number | tail -n +3 | wc -l")
+        middle = g.marked("S snapper --no-dbus --csvout -c root list | tail -n +2 | wc -l")
         removed = g.tool("remove_packages", {"names": ["cowsay"]})
         gone = g.marked("rpm -q cowsay >/dev/null && echo no || echo yes")
-        after = g.marked("S snapper -c root list --columns number | tail -n +3 | wc -l")
-        raw = g.marked("S snapper -c root list 2>&1 | tail -8")
+        after = g.marked("S snapper --no-dbus --csvout -c root list | tail -n +2 | wc -l")
+        raw = g.marked("S snapper --no-dbus --csvout -c root list 2>&1 | tail -8")
         bad = g.tool("install_packages", {"names": ["--setopt=x"]})
         return {"found": not found["error"] and any(p.get("name") == "cowsay" for p in found["body"]["packages"]),
                 "installed": not installed["error"] and present == "yes", "removed": not removed["error"] and gone == "yes",
@@ -116,7 +116,9 @@ def run_areas(g, facts, say=print):
         on = g.marked("systemctl is-active sshd")
         stop = g.tool("change_service", {"unit": "sshd.service", "action": "stop"})
         off = g.marked("systemctl is-active sshd")
-        return {"listed": not listed["error"] and any(s.get("unit") == "sshd.service" for s in listed["body"]["services"]),
+        # a service never started is not loaded, so it is in the unit files rather than the loaded units
+        body = listed["body"] if isinstance(listed["body"], dict) else {}
+        return {"listed": not listed["error"] and any(s.get("unit_file") == "sshd.service" for s in body.get("unit_files", [])),
                 "started": not start["error"] and on == "active", "stopped": not stop["error"] and off != "active"}
 
     # ---- files (N-605): write, read, move, to the trash
