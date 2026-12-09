@@ -43,3 +43,4 @@ panel/qml/KillSwitchBar.qml | AI Is Using the Screen | a status label beside the
 panel/src/TrayState.cpp | AI Is Using the Screen | a status label in the tray tooltip, in headline case
 panel/qml/ConfigView.qml | Never Send Pictures to Claude | a switch label (headline case), not a sentence
 packaging/rpm/nisse-extras/nisse-eye-setup | Local Eye Not Installed | a notification title
+services/crates/nisse-transfer/src/lib.rs | No match for argument | dnf's own message, matched in its output, never shown by nisse
