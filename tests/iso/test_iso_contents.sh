@@ -472,6 +472,8 @@ case "$(rpmq -qf /usr/bin/pw-dump 2>/dev/null)" in pipewire-utils-*) ;; *) fail 
 qt="$(rpmq -q --qf '%{version}' qt6-qtbase 2>/dev/null)" || fail "qt6-qtbase is not installed in the image"
 case "$qt" in 6.10*) ;; *) fail "qt6-qtbase is $qt, expected 6.10.x (release repo only, no updates)";; esac
 if rpmq -q fedora-release-kde >/dev/null 2>&1; then fail "fedora-release-kde is installed (nisse must use nisse-release)"; fi
+# N-902: Fedora's remix rules name fedora-release-notes with fedora-logos and fedora-release as packages a remix removes
+if rpmq -q fedora-release-notes >/dev/null 2>&1; then fail "fedora-release-notes is installed: a remix replaces it (N-902, docs/remix-compliance.md)"; fi
 rpmq -q nisse-release >/dev/null 2>&1 || fail "nisse-release is not installed"
 
 # Fedora's placeholder art (generic-logos: the hot dog on the start button, About page and installer) must be gone, and
