@@ -76,7 +76,6 @@ pub fn decide(op: &Op, caller: &Caller, screen: &Screen, state: &State) -> Resul
             }
         }
         // Managing the saved list is not acting on the screen, so a stop or a waiting approval does not hold it.
-        Op::PasswordSet { .. } | Op::PasswordList | Op::PasswordRemove { .. } => may_use(caller, state),
         Op::Observe { .. } | Op::Read { .. } | Op::Act(_) => {
             if state.stopped {
                 return refuse(ErrorKind::Stopped, "All AI activity is stopped.");

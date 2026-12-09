@@ -51,7 +51,7 @@ pub fn store(run: &mut dyn Runner, name: &str, value: &[u8]) -> Result<(), Strin
     if out.status == 0 {
         Ok(())
     } else {
-        Err(format!("The wallet did not take the secret {name}: {}", out.stderr.trim()))
+        Err(format!("The wallet did not take the secret {name} ({}).", out.stderr.trim()))
     }
 }
 
@@ -73,7 +73,7 @@ pub fn remove(run: &mut dyn Runner, name: &str) -> Result<(), String> {
     if out.status == 0 {
         Ok(())
     } else {
-        Err(format!("The wallet did not remove {name}: {}", out.stderr.trim()))
+        Err(format!("The wallet did not remove {name} ({}).", out.stderr.trim()))
     }
 }
 

@@ -39,9 +39,9 @@ fn daemon(run: &mut dyn Runner, call: &[&str]) -> Result<String, String> {
     argv.extend(call.iter().map(|s| s.to_string()));
     let out = run.run(&argv, None)?;
     if out.status != 0 {
-        return Err(format!("The nisse daemon could not be asked: {}", out.stderr.trim()));
+        return Err(format!("The nisse daemon could not be asked ({}).", out.stderr.trim()));
     }
-    let reply: Value = serde_json::from_str(out.stdout.trim()).map_err(|e| format!("The daemon's answer was not JSON: {e}"))?;
+    let reply: Value = serde_json::from_str(out.stdout.trim()).map_err(|e| format!("The daemon's answer was not JSON ({e})."))?;
     reply["data"][0].as_str().map(String::from).ok_or_else(|| "The daemon gave no answer.".into())
 }
 

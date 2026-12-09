@@ -43,6 +43,8 @@ DaemonClient::DaemonClient(QObject *parent)
     bus.connect(kService, kPath, kInterface, QStringLiteral("SessionsChanged"), this, SLOT(onSessionsChanged()));
     bus.connect(kService, kPath, kInterface, QStringLiteral("UsageChanged"), this, SLOT(onUsageChanged(QString)));
     bus.connect(kService, kPath, kInterface, QStringLiteral("DevicesChanged"), this, SLOT(onDevicesChanged()));
+    bus.connect(kService, kPath, kInterface, QStringLiteral("SecretRequested"), this,
+                SIGNAL(secretRequested(QString, QString, QString, QString)));
     bus.connect(kService, kPath, kInterface, QStringLiteral("KillSwitchChanged"), this,
                 SLOT(onKillSwitchChanged(QString)));
     bus.connect(kService, kPath, kInterface, QStringLiteral("ScreenUseChanged"), this, SLOT(onScreenUseChanged(bool)));
@@ -324,6 +326,35 @@ QString DaemonClient::jobList()
     }
     out.insert(QStringLiteral("jobs"), jobs);
     return QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact));
+}
+
+QString DaemonClient::secretLedger()
+{
+    const QDBusMessage reply = invoke(QStringLiteral("ListSecrets"));
+    if (reply.type() != QDBusMessage::ReplyMessage) {
+        QJsonObject out;
+        out.insert(QStringLiteral("error"), reply.errorMessage());
+        return QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact));
+    }
+    return reply.arguments().value(0).toString();
+}
+
+QString DaemonClient::removeSecret(const QString &name)
+{
+    const QDBusMessage reply = invoke(QStringLiteral("RemoveSecret"), name);
+    return reply.type() == QDBusMessage::ReplyMessage ? QString() : reply.errorMessage();
+}
+
+QStringList DaemonClient::pendingSecrets()
+{
+    QDBusReply<QStringList> reply = invoke(QStringLiteral("PendingSecrets"));
+    return reply.isValid() ? reply.value() : QStringList();
+}
+
+QString DaemonClient::answerSecret(const QString &id, const QString &answer)
+{
+    const QDBusMessage reply = invoke(QStringLiteral("AnswerSecret"), id, answer);
+    return reply.type() == QDBusMessage::ReplyMessage ? QString() : reply.errorMessage();
 }
 
 QString DaemonClient::removeJob(const QString &name)

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "DaemonClient.h"
 #include "ChoiceStore.h"
-#include "PasswordStore.h"
+#include "SecretStore.h"
 #include "LauncherBadge.h"
 #include "LayerShellDock.h"
 #include "PanelService.h"
@@ -477,8 +477,10 @@ int main(int argc, char *argv[])
 
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("daemon"), &client);
-    PasswordStore savedPasswords;
-    engine.rootContext()->setContextProperty(QStringLiteral("savedPasswords"), &savedPasswords);
+    SecretStore secretStore;
+    engine.rootContext()->setContextProperty(QStringLiteral("secretStore"), &secretStore);
+    // Claude asks for a secret (N-706): the sidebar opens on the approvals page, where the password box is
+    QObject::connect(&client, &DaemonClient::secretRequested, &service, &PanelService::ShowApprovals);
     ChoiceStore choiceStore;
     engine.rootContext()->setContextProperty(QStringLiteral("choices"), &choiceStore);
     engine.rootContext()->setContextProperty(QStringLiteral("sidebar"), &sidebar);

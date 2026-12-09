@@ -53,7 +53,7 @@ grep -E '^Listen' <<< "$socket" | grep -vqx 'ListenStream=/run/nisse-screen/sock
 echo "ok   one local socket and nothing else"
 
 service="$(member usr/lib/systemd/system/nisse-screen.service)"
-for want in 'ExecStart=/usr/bin/nisse-screen serve' 'StateDirectory=nisse-screen' 'LimitCORE=0' 'ProtectKernelModules=yes' 'ProtectControlGroups=yes' 'RestrictAddressFamilies=AF_UNIX AF_NETLINK'; do
+for want in 'ExecStart=/usr/bin/nisse-screen serve' 'LimitCORE=0' 'ProtectKernelModules=yes' 'ProtectControlGroups=yes' 'RestrictAddressFamilies=AF_UNIX AF_NETLINK'; do
     grep -qx "$want" <<< "$service" || fail "nisse-screen.service lacks: $want"
 done
 # A runtime directory would be removed with the service, and the socket in it too.

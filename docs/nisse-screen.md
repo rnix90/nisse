@@ -37,7 +37,6 @@ nisse-screen act click 640 400
 nisse-screen act key --key ctrl+a
 printf '%s' "hello" | nisse-screen act type --text-stdin
 nisse-screen act drag 10 10 200 200 --mod ctrl
-nisse-screen password set unlock
 nisse-screen act password --name unlock
 nisse-screen stop on
 ```
@@ -48,21 +47,20 @@ minutes. Text to type is read from standard input, never taken as an argument.
 
 ## Saved passwords
 
-A password saved under a name can be typed by that name: the service types it where the cursor is and presses Return in
-one step. Save one with `nisse-screen password set NAME` (asked for without echo, or read from standard input) or under
-"Saved Passwords" in nisse's settings; `password list` shows names, `password remove NAME` forgets one. Values are never
-shown again. Names are 1 to 40 of a to z, digits and hyphens.
+A saved password is one of nisse's secrets (N-706): it lives in the person's wallet, with every other secret, and can be
+typed by its name. The screen tools (the AI's `act password`, or `nisse-screen act password --name NAME`) look the value
+up in the wallet as the person and send it with the act; the service types it where the cursor is and presses Return in
+one step, and keeps nothing. Save one under Secrets in nisse's settings (or `nisse-secrets store NAME`, the value on
+standard input); Settings lists the names and removes one. Names are 1 to 40 of a to z, digits and hyphens. The service
+refuses a password act whose name is not a name (it may be a value put in the wrong place), and records only the name.
 
 **The AI can read a saved password.** No screen can be trusted to hide one: the login screen's "Other..." Username box
 is plain text, and its show-password button reveals the box after a failed login. So there is no screen limit, and
-saving says: "The AI could read it and approve administrator actions."
+Settings says so beside the box.
 
-The store is `/var/lib/nisse-screen/passwords/<uid>/`, readable by root alone, one folder for each account. The folder
-belongs to the account's name too: a new account that gets a deleted one's number finds nothing, and renaming an account
-forgets its saved passwords. A new account with the old name and number does find them. The panel
-and the command line talk to the service's socket directly, so a value never crosses the session bus.
-
-![Saved Passwords in the settings](screenshots/n-621-passwords.png)
+Until 2026-12-09 the service kept the values itself, root-only under `/var/lib/nisse-screen/passwords/`; that store is
+gone (Bert, 2026-12-09: one ledger of every secret). Ruling: nothing is moved from it, since every machine so far is a
+fresh test install.
 
 ## The eye
 

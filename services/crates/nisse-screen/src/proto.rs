@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The messages: one JSON object per line, a request with an `op` and an `id`, a response with the same `id`.
 
-use crate::passwords::valid_name;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
@@ -25,7 +24,8 @@ pub enum ActKind {
     Scroll,
     Drag,
     WaitSettled,
-    /// Types a saved password, by name, and Return.
+    /// Types one of nisse's secrets and Return: the screen tools look the value up in the person's wallet by name and send
+    /// it with the act (N-706).
     Password,
 }
 
@@ -46,7 +46,7 @@ impl ActKind {
     }
 }
 
-/// A saved password on its way in. `Debug` never shows it.
+/// A secret's value on its way to be typed. `Debug` never shows it.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Secret(String);
@@ -99,9 +99,12 @@ pub struct ActArgs {
     /// Keys held during a pointer action; released afterwards whatever happened.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub modifiers: Vec<Modifier>,
-    /// Which saved password.
+    /// Which secret, by name (what the audit records).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// The secret's value, for a password act only: filled in from the person's wallet by the screen tools, never by the AI.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub secret: Option<Secret>,
 }
 
 impl ActArgs {
@@ -118,6 +121,7 @@ impl ActArgs {
             dy: None,
             modifiers: vec![],
             name: None,
+            secret: None,
         }
     }
 }
@@ -145,8 +149,9 @@ impl std::fmt::Debug for ActArgs {
                 &self
                     .name
                     .as_deref()
-                    .map(|n| if valid_name(n) { n } else { "<invalid>" }),
+                    .map(|n| if nisse_secrets::valid_name(n).is_ok() { n } else { "<invalid>" }),
             )
+            .field("secret", &self.secret.as_ref().map(|_| "<secret>"))
             .finish()
     }
 }
@@ -171,15 +176,6 @@ pub enum Op {
     /// Whether one of nisse's approval requests is waiting for an answer.
     Approvals {
         waiting: bool,
-    },
-    /// Saves a password under a name, for the caller's account.
-    PasswordSet {
-        name: String,
-        value: Secret,
-    },
-    PasswordList,
-    PasswordRemove {
-        name: String,
     },
 }
 

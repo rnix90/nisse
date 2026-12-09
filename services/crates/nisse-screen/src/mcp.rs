@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 
 use crate::eye::{LocateError, OllamaEye};
 use crate::frame::{crop, png_decode, png_encode, shrink, Frame};
-use crate::proto::{ActArgs, ActResult, ErrorKind, ObserveResult, Op, Rect, WireError};
+use crate::proto::{ActArgs, ActKind, ActResult, ErrorKind, ObserveResult, Op, Rect, Secret, WireError};
 
 /// The name the server gives itself. (Claude Code names its tools after the plugin that starts it:
 /// `mcp__plugin_nisse_screen__observe` and so on.)
@@ -60,10 +60,20 @@ pub type Eyes = Box<dyn FnMut() -> Result<EyeSetting, String>>;
 const AROUND: i32 = 60;
 const LEAST: (i32, i32) = (320, 160);
 
+/// Looks one of nisse's secrets up by name, in the person's wallet (N-706).
+pub type Secrets = Box<dyn FnMut(&str) -> Result<String, String>>;
+
+fn wallet() -> Secrets {
+    Box::new(|name: &str| {
+        nisse_secrets::lookup(&mut nisse_mcp_core::SystemRunner, name).map(|v| String::from_utf8_lossy(&v).into_owned())
+    })
+}
+
 pub struct Mcp<S: Screen> {
     screen: S,
     eyes: Eyes,
     view: Option<View>,
+    secrets: Secrets,
 }
 
 fn observe_first() -> WireError {
@@ -120,15 +130,15 @@ fn tools(model_eye: bool) -> Value {
             "name": "act",
             "description": "Use the mouse or keyboard: click, double_click, right_click, move, type, key, scroll, \
                             drag, wait_settled or password. Positions are pixels of the last picture. password types a \
-                            saved password, by name, where the cursor is and presses Return; `nisse-screen password \
-                            list` shows the names. Before you click or press anything that would Send, Buy or Delete, \
+                            saved password, one of nisse's secrets, by name, where the cursor is and presses Return; \
+                            list_secrets shows the names under nisse, and you never see the value. Before you click or press anything that would Send, Buy or Delete, \
                             ask the person and wait for their answer.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "kind": { "type": "string", "enum": ["click", "double_click", "right_click", "move", "type",
                                                           "key", "scroll", "drag", "wait_settled", "password"] },
-                    "name": { "type": "string", "description": "The saved password to type." },
+                    "name": { "type": "string", "description": "The secret to type, by name." },
                     "x": { "type": "integer" }, "y": { "type": "integer" },
                     "x2": { "type": "integer", "description": "Where a drag ends." }, "y2": { "type": "integer" },
                     "text": { "type": "string", "description": "What to type." },
@@ -168,7 +178,14 @@ impl<S: Screen> Mcp<S> {
             screen,
             eyes,
             view: None,
+            secrets: wallet(),
         }
+    }
+
+    /// Where a password act's value comes from (tests use a stand-in for the wallet).
+    pub fn with_secrets(mut self, secrets: Secrets) -> Mcp<S> {
+        self.secrets = secrets;
+        self
     }
 
     /// One incoming line; None when nothing is to be answered (a notification).
@@ -338,6 +355,13 @@ impl<S: Screen> Mcp<S> {
 
     fn act(&mut self, arguments: &Value) -> Result<Vec<Value>, WireError> {
         let mut args: ActArgs = serde_json::from_value(arguments.clone()).map_err(|_| bad_arguments())?;
+        // a value only ever comes from the person's wallet, by name, never from the AI (N-706)
+        args.secret = None;
+        if args.kind == ActKind::Password {
+            let name = args.name.clone().ok_or_else(|| failed("A password act needs the secret's name."))?;
+            let value = (self.secrets)(&name).map_err(failed)?;
+            args.secret = Some(Secret::new(value));
+        }
         if args.x.is_some() || args.y.is_some() || args.x2.is_some() || args.y2.is_some() {
             let view = self.view.ok_or_else(observe_first)?;
             // A lone x or y is passed on as it is, mapped: the service says what is missing.

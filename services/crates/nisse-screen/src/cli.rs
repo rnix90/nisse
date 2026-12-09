@@ -7,10 +7,7 @@ pub const USAGE: &str = "usage: nisse-screen observe [--region X,Y,W,H]
        nisse-screen read NAME
        nisse-screen act KIND [X Y [X2 Y2]] [--key CHORD] [--dx N] [--dy N] [--mod ctrl|shift|alt] [--text-stdin]
          KIND: click double_click right_click move type key scroll drag wait_settled password
-         Text to type comes from standard input, with --text-stdin. A saved password: act password --name NAME.
-       nisse-screen password set NAME      (the password is asked for, or read from standard input)
-       nisse-screen password list
-       nisse-screen password remove NAME
+         Text to type comes from standard input, with --text-stdin. One of nisse's secrets: act password --name NAME.
        nisse-screen stop on|off
        nisse-screen ping";
 
@@ -21,10 +18,6 @@ pub enum Command {
     /// Print the keys of one layout of the running compositor (the service does this, as the screen's owner).
     KeyTable {
         group: u32,
-    },
-    /// The password is asked for or read from standard input, never taken from the command line.
-    SavePassword {
-        name: String,
     },
     Send {
         op: Op,
@@ -107,9 +100,8 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
         ("stop", ["on"]) => send(Op::Stop { engaged: true }),
         ("stop", ["off"]) => send(Op::Stop { engaged: false }),
         ("act", _) => act(rest),
-        ("password", ["set", name]) => Ok(Command::SavePassword { name: (*name).into() }),
-        ("password", ["list"]) => send(Op::PasswordList),
-        ("password", ["remove", name]) => send(Op::PasswordRemove { name: (*name).into() }),
+        // N-706: saved passwords are nisse's secrets in the person's wallet; never repeat what was typed after the word
+        ("password", _) => Err("Saved passwords are kept with nisse's other secrets now: Settings, under Secrets.".into()),
         _ => Err(USAGE.into()),
     }
 }

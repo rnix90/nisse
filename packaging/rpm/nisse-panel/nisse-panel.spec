@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        35%{?dist}
+Release:        36%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -16,7 +16,7 @@ BuildRequires:  qt6-qtdeclarative-devel
 # the sidebar is a layer-shell surface (N-415a)
 BuildRequires:  layer-shell-qt-devel
 # the undone changes and the undo rows of System History come from the daemon (N-311a)
-Requires:       nisse-daemon >= 0.1-32
+Requires:       nisse-daemon >= 0.1-36
 Requires:       qt6-qtdeclarative
 # the layer-shell plugin is loaded at run time, not linked, so it is not found by the automatic dependencies
 Requires:       layer-shell-qt
@@ -74,6 +74,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-36
+- Saved Passwords became Secrets: every secret by area without a value, nisse's own added and removed there; when Claude asks for a secret the Approvals page shows a password box (N-706)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-35
 - Settings lists the AI's quiet jobs, each with its last result and a Stop button (N-701)
 

@@ -530,8 +530,11 @@ dependencies = [
  "libc",
  "nisse-audit",
  "nisse-config",
+ "nisse-jobs",
+ "nisse-mcp-core",
  "nisse-proto",
  "nisse-screen",
+ "nisse-secrets",
  "nisse-tools",
  "serde",
  "serde_json",
@@ -562,6 +565,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nisse-jobs"
+version = "0.1.0"
+dependencies = [
+ "nisse-audit",
+ "nisse-mcp-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "nisse-mcp-core"
 version = "0.1.0"
 dependencies = [
@@ -584,6 +597,8 @@ dependencies = [
  "libc",
  "nisse-audit",
  "nisse-config",
+ "nisse-mcp-core",
+ "nisse-secrets",
  "png",
  "serde",
  "serde_json",
@@ -591,10 +606,21 @@ dependencies = [
 ]
 
 [[package]]
-name = "nisse-tools"
+name = "nisse-secrets"
 version = "0.1.0"
 dependencies = [
  "nisse-mcp-core",
+ "serde_json",
+]
+
+[[package]]
+name = "nisse-tools"
+version = "0.1.0"
+dependencies = [
+ "nisse-audit",
+ "nisse-jobs",
+ "nisse-mcp-core",
+ "nisse-secrets",
  "serde_json",
 ]
 

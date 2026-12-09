@@ -110,13 +110,14 @@ ApplicationWindow {
         }
         ApprovalsView {
             client: daemon
+            secretStore: secretStore
         }
         AuditView {
             client: daemon
         }
         ConfigView {
             client: daemon
-            passwords: savedPasswords
+            secretStore: secretStore
             choiceStore: choices
             viewing: sidebarDocked ? sidebar.open : window.active
             chatsWorking: tabs.workingCount

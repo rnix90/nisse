@@ -8,6 +8,9 @@ publish.workspace = true
 
 [dependencies]
 nisse-config = { path = "../nisse-config" }
+# the saved passwords are nisse's secrets in the person's wallet (N-706)
+nisse-mcp-core = { path = "../nisse-mcp-core" }
+nisse-secrets = { path = "../nisse-secrets" }
 serde.workspace = true
 serde_json.workspace = true
 xkbcommon = { version = "0.8", default-features = false }

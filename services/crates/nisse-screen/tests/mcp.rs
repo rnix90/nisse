@@ -335,8 +335,16 @@ fn shrinking_averages_the_pixels_it_merges() {
 }
 
 #[test]
-fn the_act_tool_types_a_saved_password_by_name() {
-    let (mut server, seen) = mcp((1280, 800));
+fn the_act_tool_types_a_secret_from_the_wallet_by_name() {
+    // N-706: the screen tools look the value up in the person's wallet (here a stand-in) and hand it over with the act
+    let (server, seen) = mcp((1280, 800));
+    let mut server = server.with_secrets(Box::new(|name: &str| {
+        if name == "login" {
+            Ok("Ab1".to_string())
+        } else {
+            Err(format!("There is no secret called {name}."))
+        }
+    }));
     let listed = ask(&mut server, "tools/list", json!({}))["result"].clone();
     let act = listed["tools"]
         .as_array()
@@ -351,18 +359,24 @@ fn the_act_tool_types_a_saved_password_by_name() {
         .clone();
     assert!(kinds.contains(&json!("password")), "{kinds:?}");
     assert!(act["inputSchema"]["properties"]["name"].is_object(), "{act}");
+    assert!(act["inputSchema"]["properties"].get("secret").is_none(), "{act}");
     // The AI has to be able to find out which names there are.
-    assert!(
-        act["description"]
-            .as_str()
-            .unwrap()
-            .contains("nisse-screen password list"),
-        "{act}"
-    );
-    tool(&mut server, "act", json!({ "kind": "password", "name": "login" }));
+    assert!(act["description"].as_str().unwrap().contains("list_secrets"), "{act}");
+    let reply = tool(&mut server, "act", json!({ "kind": "password", "name": "login" }));
+    assert!(!reply.to_string().contains("Ab1"), "{reply}");
     let sent = acts(&seen);
     assert_eq!(sent[0].kind, ActKind::Password);
     assert_eq!(sent[0].name.as_deref(), Some("login"));
+    assert_eq!(sent[0].secret.as_ref().map(|s| s.reveal()), Some("Ab1"));
+
+    // the AI cannot hand in a value of its own, on a password or anything else
+    tool(&mut server, "act", json!({ "kind": "type", "text": "x", "secret": "zzz" }));
+    assert!(acts(&seen)[1].secret.is_none());
+    // a name the wallet does not have is an error, and nothing is sent
+    let missing = tool(&mut server, "act", json!({ "kind": "password", "name": "nobody" }));
+    assert_eq!(missing["isError"], true, "{missing}");
+    assert!(missing.to_string().contains("nobody"), "{missing}");
+    assert_eq!(acts(&seen).len(), 2);
 }
 
 // The eye (N-621).

@@ -97,92 +97,19 @@ fn nonsense_is_refused() {
 }
 
 #[test]
-fn passwords_are_never_taken_from_the_command_line() {
-    assert_eq!(
-        parse(&args("password set login")).unwrap(),
-        Command::SavePassword { name: "login".into() }
-    );
-    assert_eq!(send("password list").0, Op::PasswordList);
-    assert_eq!(
-        send("password remove login").0,
-        Op::PasswordRemove { name: "login".into() }
-    );
+fn a_saved_password_is_typed_by_name_and_kept_in_the_wallet() {
+    // the value is looked up in the person's wallet before the act is sent (N-706); the line names it only
     let named = ActArgs {
         name: Some("login".into()),
         ..ActArgs::new(ActKind::Password)
     };
     assert_eq!(send("act password --name login").0, Op::Act(named));
-    let error = parse(&args("password set login hunter2")).unwrap_err();
-    assert!(!error.contains("hunter2"), "{error}");
-}
-
-/// A terminal to type into: the far end for the program, ours to write to and to read what it echoes.
-fn terminal() -> (std::fs::File, std::fs::File) {
-    use std::os::fd::FromRawFd;
-    let (mut ours, mut theirs) = (0, 0);
-    // SAFETY: two writable ints and no name, settings or size.
-    let rc = unsafe {
-        libc::openpty(
-            &mut ours,
-            &mut theirs,
-            std::ptr::null_mut(),
-            std::ptr::null(),
-            std::ptr::null(),
-        )
-    };
-    assert_eq!(rc, 0);
-    // SAFETY: both were just opened and are owned by nothing else.
-    unsafe { (std::fs::File::from_raw_fd(ours), std::fs::File::from_raw_fd(theirs)) }
-}
-
-#[test]
-fn a_password_typed_at_a_terminal_is_not_echoed() {
-    use std::io::{Read, Write};
-    use std::os::fd::AsRawFd;
-    use std::process::{Command as Process, Stdio};
-
-    let (mut ours, theirs) = terminal();
-    let mut child = Process::new(env!("CARGO_BIN_EXE_nisse-screen"))
-        .args(["password", "set", "login"])
-        .stdin(theirs.try_clone().unwrap())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let mut stderr = child.stderr.take().unwrap();
-    let mut said = Vec::new();
-    let mut byte = [0];
-    while !said.ends_with(b"Password: ") {
-        assert_eq!(
-            stderr.read(&mut byte).unwrap(),
-            1,
-            "no prompt: {}",
-            String::from_utf8_lossy(&said)
-        );
-        said.push(byte[0]);
+    // saving, listing and removing are nisse's secrets now: Settings, under Secrets
+    for line in ["password set login", "password list", "password remove login", "password set login hunter2"] {
+        let error = parse(&args(line)).unwrap_err();
+        assert!(error.contains("Secrets"), "{line}: {error}");
+        assert!(!error.contains("hunter2"), "{error}");
     }
-    // The tab makes the service refuse it, so running this on a computer with nisse saves nothing.
-    ours.write_all(b"hunter2\t\n").unwrap();
-    stderr.read_to_end(&mut said).unwrap();
-    let mut out = String::new();
-    child.stdout.take().unwrap().read_to_string(&mut out).unwrap();
-    child.wait().unwrap();
-    // What the terminal showed.
-    let mut echoed = [0u8; 256];
-    // SAFETY: the descriptor is open; it only stops reads from waiting.
-    unsafe { libc::fcntl(ours.as_raw_fd(), libc::F_SETFL, libc::O_NONBLOCK) };
-    let n = ours.read(&mut echoed).unwrap_or(0);
-    let shown = format!(
-        "{}{out}{}",
-        String::from_utf8_lossy(&echoed[..n]),
-        String::from_utf8_lossy(&said)
-    );
-    assert!(!shown.contains("hunter2"), "{shown}");
-    assert!(
-        shown.contains("The AI could read it and approve administrator actions."),
-        "{shown}"
-    );
-    drop(theirs);
 }
 
 #[test]

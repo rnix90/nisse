@@ -5,7 +5,7 @@
 
 Name:           nisse-screen
 Version:        0.1
-Release:        8%{?dist}
+Release:        9%{?dist}
 Summary:        nisse screen control: an AI can see the screen and use the pointer and keyboard
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -20,6 +20,8 @@ Requires:       xkeyboard-config
 Requires:       libxkbcommon-utils
 # the AI tool asks a local eye model through it
 Requires:       curl
+# a saved password is one of nisse's secrets, looked up in the person's wallet (N-706)
+Requires:       /usr/bin/secret-tool
 %{?systemd_requires}
 Recommends:     nisse-choices
 
@@ -79,6 +81,9 @@ install -dm 0755 %{buildroot}%{_sysconfdir}/nisse-screen
 %dir %{_sysconfdir}/nisse-screen
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-9
+- Saved passwords are nisse's secrets in the person's wallet: the screen tools look the value up by name and send it with the act; the service's own root-only store and its password commands are gone (N-706)
+
 * Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-8
 - The local model is asked only while nisse's own service holds its port.
 

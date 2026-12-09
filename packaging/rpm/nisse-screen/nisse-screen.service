@@ -6,7 +6,6 @@ After=nisse-screen.socket systemd-logind.service
 
 [Service]
 ExecStart=/usr/bin/nisse-screen serve
-StateDirectory=nisse-screen
 ProtectSystem=full
 LimitCORE=0
 # It needs devices and /proc to do its work; none of these three.

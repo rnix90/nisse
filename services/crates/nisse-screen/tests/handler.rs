@@ -159,7 +159,6 @@ fn setup(name: &str) -> (Service, World, Dirs) {
         leds: root.join("leds"),
         remote_flag: root.join("remote"),
         active: root.join("active"),
-        passwords: root.join("passwords"),
     };
     let world = World {
         frame: Rc::new(RefCell::new(Frame {
@@ -598,16 +597,12 @@ fn a_remote_caller_sees_nothing_until_the_choice_s_file_is_there() {
     assert_eq!(err(&mut service, &remote, observe()).kind, ErrorKind::NotAllowed);
 }
 
-fn save(name: &str, value: &str) -> Op {
-    Op::PasswordSet {
-        name: name.into(),
-        value: Secret::new(value),
-    }
-}
-
-fn password(name: &str) -> Op {
+// N-706: a saved password is one of nisse's secrets in the person's wallet; the screen tools look it up and hand the value
+// over with the act, so the service types what it is given and keeps nothing
+fn password(name: &str, value: &str) -> Op {
     Op::Act(ActArgs {
         name: Some(name.into()),
+        secret: Some(Secret::new(value)),
         ..ActArgs::new(ActKind::Password)
     })
 }
@@ -625,8 +620,7 @@ fn a_saved_password_is_typed_with_return_in_one_go() {
 
     let (mut service, world, _) = setup("password-typed");
     ok(&mut service, &caller(), observe());
-    ok(&mut service, &caller(), save("login", "Ab1"));
-    ok(&mut service, &caller(), password("login"));
+    ok(&mut service, &caller(), password("login", "Ab1"));
     assert_eq!(*world.events.borrow(), *expected.events.borrow());
     // No picture between the first key and the last: only before anything and after everything.
     let all = world.events.borrow().len();
@@ -638,31 +632,10 @@ fn a_saved_password_is_typed_with_return_in_one_go() {
 }
 
 #[test]
-fn the_list_has_names_never_values_and_each_account_has_its_own() {
-    let (mut service, world, _) = setup("password-list");
-    ok(&mut service, &caller(), save("login", "Secretive1"));
-    let listed = ok(&mut service, &caller(), Op::PasswordList);
-    assert_eq!(listed, serde_json::json!({ "names": ["login"] }));
-    assert_eq!(
-        ok(&mut service, &root(), Op::PasswordList),
-        serde_json::json!({ "names": [] })
-    );
-    let refused = err(&mut service, &root(), password("login"));
-    assert_eq!(refused.kind, ErrorKind::Invalid);
-    assert_eq!(world.events.borrow().len(), 0);
-    ok(&mut service, &caller(), Op::PasswordRemove { name: "login".into() });
-    assert_eq!(
-        ok(&mut service, &caller(), Op::PasswordList),
-        serde_json::json!({ "names": [] })
-    );
-}
-
-#[test]
 fn a_password_the_layout_cannot_type_is_refused_without_saying_which_character() {
     let (mut service, world, _) = setup("password-unreachable");
-    ok(&mut service, &caller(), save("login", "ab\u{e9}"));
     ok(&mut service, &caller(), observe());
-    let refused = err(&mut service, &caller(), password("login"));
+    let refused = err(&mut service, &caller(), password("login", "ab\u{e9}"));
     assert_eq!(refused.kind, ErrorKind::Invalid);
     assert!(!refused.message.contains('\u{e9}'), "{}", refused.message);
     assert!(refused.message.contains("password"), "{}", refused.message);
@@ -674,12 +647,12 @@ fn a_password_the_layout_cannot_type_is_refused_without_saying_which_character()
 }
 
 #[test]
-fn a_password_act_takes_a_name_and_nothing_else() {
+fn a_password_act_takes_a_name_and_its_value_and_nothing_else() {
     let (mut service, world, _) = setup("password-only-name");
-    ok(&mut service, &caller(), save("login", "abc"));
     ok(&mut service, &caller(), observe());
     let named = || ActArgs {
         name: Some("login".into()),
+        secret: Some(Secret::new("abc")),
         ..ActArgs::new(ActKind::Password)
     };
     for extra in [
@@ -701,20 +674,31 @@ fn a_password_act_takes_a_name_and_nothing_else() {
             ..named()
         },
         ActArgs { name: None, ..named() },
+        ActArgs { secret: None, ..named() },
+        ActArgs {
+            secret: Some(Secret::new("")),
+            ..named()
+        },
     ] {
         assert_eq!(err(&mut service, &caller(), Op::Act(extra)).kind, ErrorKind::Invalid);
     }
+    // a value on any other act is refused too: it would be typed or logged where it does not belong
+    let typed = ActArgs {
+        text: Some("x".into()),
+        secret: Some(Secret::new("abc")),
+        ..ActArgs::new(ActKind::Type)
+    };
+    assert_eq!(err(&mut service, &caller(), Op::Act(typed)).kind, ErrorKind::Invalid);
     assert_eq!(world.events.borrow().len(), 0);
 }
 
 #[test]
 fn caps_lock_refuses_a_password_too() {
     let (mut service, world, dirs) = setup("password-caps");
-    ok(&mut service, &caller(), save("login", "abc"));
     ok(&mut service, &caller(), observe());
     std::fs::create_dir_all(dirs.leds.join("input1::capslock")).unwrap();
     std::fs::write(dirs.leds.join("input1::capslock/brightness"), "1\n").unwrap();
-    assert!(err(&mut service, &caller(), password("login"))
+    assert!(err(&mut service, &caller(), password("login", "abc"))
         .message
         .contains("Caps Lock"));
     assert_eq!(world.events.borrow().len(), 0);
@@ -723,29 +707,12 @@ fn caps_lock_refuses_a_password_too() {
 #[test]
 fn the_audit_names_a_password_and_never_its_value() {
     let (mut service, world, _) = setup("password-audit");
-    ok(&mut service, &caller(), save("login", "Secretive1"));
     ok(&mut service, &caller(), observe());
-    ok(&mut service, &caller(), password("login"));
-    ok(&mut service, &caller(), Op::PasswordList);
-    ok(&mut service, &caller(), Op::PasswordRemove { name: "login".into() });
+    ok(&mut service, &caller(), password("login", "Secretive1"));
     // A value put where the name belongs is not written down either.
-    err(&mut service, &caller(), password("Secretive1"));
-    err(
-        &mut service,
-        &caller(),
-        Op::PasswordRemove {
-            name: "Secretive1".into(),
-        },
-    );
+    err(&mut service, &caller(), password("Secretive1", "x"));
     let log = world.log.borrow().join("\n");
-    for wanted in [
-        "password set name=login",
-        "act password name=login",
-        "password list",
-        "password remove name=login",
-        "act password name=<invalid>",
-        "password remove name=<invalid>",
-    ] {
+    for wanted in ["act password name=login", "act password name=<invalid>"] {
         assert!(log.contains(wanted), "{wanted}: {log}");
     }
     assert!(!log.contains("Secretive") && !log.contains("text_len"), "{log}");
@@ -767,17 +734,6 @@ fn nothing_is_pressed_when_the_screen_changes_hands_during_an_action() {
     *world.switch_at_picture.borrow_mut() = true;
     assert_eq!(err(&mut service, &caller(), typing("abc")).kind, ErrorKind::Stale);
     assert!(world.events.borrow().is_empty());
-}
-
-#[test]
-fn saved_passwords_do_not_pass_to_a_new_account_with_the_same_number() {
-    let (mut service, world, _) = setup("new-owner");
-    ok(&mut service, &caller(), save("login", "abc"));
-    *world.account.borrow_mut() = "newcomer";
-    let listed = ok(&mut service, &caller(), Op::PasswordList);
-    assert_eq!(listed["names"].as_array().unwrap().len(), 0, "{listed}");
-    ok(&mut service, &caller(), observe());
-    assert_eq!(err(&mut service, &caller(), password("login")).kind, ErrorKind::Invalid);
 }
 
 #[test]

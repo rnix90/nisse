@@ -14,7 +14,6 @@ use crate::eyes::{active_screen, caps_lock_on, capture, live_keys, System};
 use crate::frame::{changed_fraction, is_blank, png_encode, settle_loop, Frame, SettleCfg, SettleOutcome};
 use crate::hands::{perform, type_password, Device, Event};
 use crate::keymap::shown_chord;
-use crate::passwords::{valid_name, Store};
 use crate::person::Person;
 use crate::policy::{decide, Caller, Screen, ScreenKind, State};
 use crate::proto::*;
@@ -46,8 +45,6 @@ pub struct Dirs {
     pub remote_flag: PathBuf,
     /// One file per account whose screen an AI is using, touched as it does.
     pub active: PathBuf,
-    /// Saved passwords, a folder for each account, for root alone.
-    pub passwords: PathBuf,
 }
 
 impl Dirs {
@@ -60,7 +57,6 @@ impl Dirs {
             leds: "/sys/class/leds".into(),
             remote_flag: "/etc/nisse-screen/remote".into(),
             active: "/run/nisse-screen/active".into(),
-            passwords: "/var/lib/nisse-screen/passwords".into(),
         }
     }
 }
@@ -257,15 +253,12 @@ pub fn audit_what(op: &Op) -> Option<String> {
         Op::Act(args) => Some(describe(args)),
         Op::Stop { engaged } => Some(format!("stop {}", if *engaged { "on" } else { "off" })),
         Op::Approvals { waiting } => Some(format!("approvals waiting={waiting}")),
-        Op::PasswordSet { name, .. } => Some(format!("password set name={}", shown_name(name))),
-        Op::PasswordList => Some("password list".to_string()),
-        Op::PasswordRemove { name } => Some(format!("password remove name={}", shown_name(name))),
     }
 }
 
 /// A name as it is recorded: something that is not a name may be a password put in the wrong place.
 fn shown_name(name: &str) -> &str {
-    if valid_name(name) {
+    if nisse_secrets::valid_name(name).is_ok() {
         name
     } else {
         "<invalid>"
@@ -436,27 +429,7 @@ impl Service {
             Op::Observe { region } => self.observe(caller, &screen, region),
             Op::Read { path } => self.read(caller, &path),
             Op::Act(args) => self.act(caller, &screen, args),
-            Op::PasswordSet { name, value } => {
-                self.passwords(caller.uid)?.set(caller.uid, &name, &value)?;
-                Ok(serde_json::json!({}))
-            }
-            Op::PasswordList => Ok(serde_json::json!({ "names": self.passwords(caller.uid)?.list(caller.uid)? })),
-            Op::PasswordRemove { name } => {
-                self.passwords(caller.uid)?.remove(caller.uid, &name)?;
-                Ok(serde_json::json!({}))
-            }
         }
-    }
-
-    /// The saved passwords, with this caller's folder made the one of the account that has their number now.
-    fn passwords(&self, uid: u32) -> Result<Store, WireError> {
-        let account = self
-            .system
-            .account(uid)
-            .ok_or_else(|| failed("There is no account for you."))?;
-        let store = Store::new(self.dirs.passwords.clone());
-        store.claim(uid, &account.name)?;
-        Ok(store)
     }
 
     fn picture(&self, screen: &Screen) -> Result<Frame, String> {
@@ -572,14 +545,22 @@ impl Service {
             });
         }
         if args.kind == ActKind::Password {
-            let only_a_name = ActArgs {
+            // the name (for the audit) and the value the screen tools looked up in the wallet (N-706), and nothing else
+            let only_these = ActArgs {
                 name: args.name.clone(),
+                secret: args.secret.clone(),
                 ..ActArgs::new(ActKind::Password)
             };
-            if args.name.is_none() || args != only_a_name {
-                let message = "A password action takes a name and nothing else.";
+            let has_value = args.secret.as_ref().is_some_and(|s| !s.reveal().is_empty());
+            // a name that is not one may be a value put in the wrong place: refused, and not written down
+            let named = args.name.as_deref().is_some_and(|n| nisse_secrets::valid_name(n).is_ok());
+            if !named || !has_value || args != only_these {
+                let message = "A password action takes a name and its value and nothing else.";
                 return Err(WireError::new(ErrorKind::Invalid, message));
             }
+        } else if args.secret.is_some() {
+            let message = "Only a password action carries a secret.";
+            return Err(WireError::new(ErrorKind::Invalid, message));
         }
         self.person.refresh();
         if person_here(self.person.as_mut()) {
@@ -589,9 +570,9 @@ impl Service {
             let message = "Caps Lock is on, so nothing was typed. Press the Caps_Lock key first.";
             return Err(WireError::new(ErrorKind::Invalid, message));
         }
-        // Looked up under the caller's own account, and before anything shows on the screen.
-        let secret = match (&args.kind, &args.name) {
-            (ActKind::Password, Some(name)) => Some(self.passwords(caller.uid)?.get(caller.uid, name)?),
+        // The value came with the act, from the person's wallet (N-706).
+        let secret = match args.kind {
+            ActKind::Password => args.secret.clone(),
             _ => None,
         };
         // The indicator is part of the screen: it has to be up before the picture the action is judged against, or its

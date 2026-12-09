@@ -5,13 +5,16 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        35%{?dist}
+Release:        36%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
 BuildRequires:  gcc
 BuildRequires:  systemd-rpm-macros
 Requires:       dbus-common
+# the secrets ledger (N-706): the wallet through secret-tool, its item list through busctl
+Requires:       /usr/bin/secret-tool
+Requires:       /usr/bin/busctl
 Requires:       nisse-release-common
 Recommends:     nisse-snapshots
 Recommends:     sudo
@@ -62,6 +65,7 @@ install -Dpm 0755 %{nisse_root}/services/target/release/nisse-guard-hook %{build
 install -Dpm 0755 %{nisse_root}/services/target/release/nisse-turn-hook %{buildroot}%{_bindir}/nisse-turn-hook
 install -Dpm 0755 %{nisse_root}/services/target/release/nisse-tools-mcp %{buildroot}%{_bindir}/nisse-tools-mcp
 install -Dpm 0755 %{nisse_root}/services/target/release/nisse-jobs %{buildroot}%{_bindir}/nisse-jobs
+install -Dpm 0755 %{nisse_root}/services/target/release/nisse-secrets %{buildroot}%{_bindir}/nisse-secrets
 install -Dpm 0644 %{SOURCE1} %{buildroot}%{_userunitdir}/nisse-daemon.service
 install -Dpm 0644 %{SOURCE2} %{buildroot}%{_datadir}/dbus-1/services/org.nisse.Daemon1.service
 install -Dpm 0644 %{SOURCE3} %{buildroot}%{_datadir}/nisse/claude-settings.json
@@ -81,6 +85,7 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %{_bindir}/nisse-turn-hook
 %{_bindir}/nisse-tools-mcp
 %{_bindir}/nisse-jobs
+%{_bindir}/nisse-secrets
 %{_userunitdir}/nisse-daemon.service
 %{_datadir}/dbus-1/services/org.nisse.Daemon1.service
 %{_datadir}/nisse/claude-settings.json
@@ -91,6 +96,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-36
+- The secrets ledger: nisse-secrets, the list_secrets, ask_secret and run_with_secret tools (the value never reaches the model), and the daemon's secret asks and ledger for the panel (N-706)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-35
 - Quiet jobs: nisse-jobs and the create_job, list_jobs, run_job and remove_job tools; the daemon's ListJobs and RemoveJob for the panel; the tools read dnf5's search output and route network changes through sudo (N-701, Stage 6 fixes)
 

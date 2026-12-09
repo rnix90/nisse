@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `nisse-screen`: the screen service (`serve`, started by its socket) and the command line that asks it.
 
-use std::io::{self, BufRead, IsTerminal, Read};
+use std::io::Read;
 use std::path::Path;
 use std::process::ExitCode;
-use std::sync::OnceLock;
 
 use nisse_screen::cli::{parse, Command};
 use nisse_screen::eyes::Os;
@@ -12,7 +11,7 @@ use nisse_screen::handler::{Dirs, Service};
 use nisse_screen::hands::{Device, Uinput};
 use nisse_screen::keymap::KeyTable;
 use nisse_screen::person::Evdev;
-use nisse_screen::proto::{encode_line, Op, Secret};
+use nisse_screen::proto::{encode_line, ActKind, Op, Secret};
 use nisse_screen::server::{call, identify, serve, systemd_listener, SOCKET};
 
 fn run_service() -> std::io::Result<()> {
@@ -56,16 +55,6 @@ fn main() -> ExitCode {
         }
     };
     match command {
-        Command::SavePassword { name } => {
-            eprintln!("The AI could read it and approve administrator actions.");
-            match read_password() {
-                Ok(value) => send(Op::PasswordSet { name, value }),
-                Err(error) => {
-                    eprintln!("The password could not be read ({error}).");
-                    ExitCode::FAILURE
-                }
-            }
-        }
         Command::KeyTable { group } => match key_table(group) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
@@ -98,6 +87,19 @@ fn main() -> ExitCode {
                     act.text = Some(text);
                 }
             }
+            // a password act: the value comes from the person's wallet, by name, here, never from the line (N-706)
+            if let Op::Act(act) = &mut op {
+                if act.kind == ActKind::Password {
+                    let name = act.name.clone().unwrap_or_default();
+                    match nisse_secrets::lookup(&mut nisse_mcp_core::SystemRunner, &name) {
+                        Ok(value) => act.secret = Some(Secret::new(String::from_utf8_lossy(&value).into_owned())),
+                        Err(error) => {
+                            eprintln!("{error}");
+                            return ExitCode::FAILURE;
+                        }
+                    }
+                }
+            }
             send(op)
         }
     }
@@ -118,60 +120,4 @@ fn send(op: Op) -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-/// The terminal as it was before the password prompt turned its echo off.
-static BEFORE: OnceLock<libc::termios> = OnceLock::new();
-
-extern "C" fn restore_and_leave(signal: libc::c_int) {
-    // SAFETY: reading a value that is already set, tcsetattr and _exit are all safe in a signal handler.
-    unsafe {
-        if let Some(before) = BEFORE.get() {
-            libc::tcsetattr(libc::STDIN_FILENO, libc::TCSAFLUSH, before);
-        }
-        libc::_exit(128 + signal);
-    }
-}
-
-/// Ctrl+C at the prompt, or the terminal closing, must not leave the echo off.
-fn echo_back_if_ended(before: libc::termios) {
-    let _ = BEFORE.set(before);
-    for signal in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP, libc::SIGQUIT] {
-        // SAFETY: the handler does only what a handler may.
-        unsafe { libc::signal(signal, restore_and_leave as *const () as libc::sighandler_t) };
-    }
-}
-
-/// From a terminal: asked for, and not shown as it is typed. Otherwise all of standard input, without the newline a
-/// pipe adds.
-fn read_password() -> io::Result<Secret> {
-    let stdin = io::stdin();
-    let mut value = String::new();
-    if !stdin.is_terminal() {
-        stdin.lock().read_to_string(&mut value)?;
-    } else {
-        // SAFETY: a termios is plain data, filled by tcgetattr before it is used.
-        let mut settings: libc::termios = unsafe { std::mem::zeroed() };
-        // SAFETY: standard input is open and `settings` is writable.
-        if unsafe { libc::tcgetattr(libc::STDIN_FILENO, &mut settings) } != 0 {
-            return Err(io::Error::last_os_error());
-        }
-        echo_back_if_ended(settings);
-        let mut quiet = settings;
-        quiet.c_lflag &= !libc::ECHO;
-        // SAFETY: both settings are the terminal's own, one with the echo off.
-        if unsafe { libc::tcsetattr(libc::STDIN_FILENO, libc::TCSAFLUSH, &quiet) } != 0 {
-            return Err(io::Error::last_os_error());
-        }
-        eprint!("Password: ");
-        let read = stdin.lock().read_line(&mut value);
-        // SAFETY: as above; this puts back what was there.
-        unsafe { libc::tcsetattr(libc::STDIN_FILENO, libc::TCSAFLUSH, &settings) };
-        eprintln!();
-        read?;
-    }
-    if value.ends_with('\n') {
-        value.pop();
-    }
-    Ok(Secret::new(value))
 }

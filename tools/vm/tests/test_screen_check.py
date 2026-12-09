@@ -28,7 +28,7 @@ GOOD = {
     "ctrl_held_at_kill": True,
     "after_kill": "a",
     "denials": "<no matches>",
-    "saved": {"names": ["unlock"], "act": "ok", "store": "600 root", "leak": "no", "audit": "yes", "panel": "yes"},
+    "saved": {"names": ["unlock"], "act": "ok", "store": "wallet", "leak": "no", "audit": "yes"},
     "tools_listed": ["observe", "look", "act"],
     "tools_picture": [1280, 800],
     "stopped_said": "stopped: All AI activity is stopped.",
@@ -206,10 +206,10 @@ def test_only_the_log_only_lines_of_the_forwarded_socket_are_expected():
 def test_the_saved_password_is_judged():
     only(problems(**changed("saved", "names", [])), "not listed")
     only(problems(**changed("saved", "act", "person_active")), "was not typed")
-    only(problems(**changed("saved", "store", "644 root")), "not root's alone")
+    # N-706: the password is in the wallet; the old root-only store must be gone
+    only(problems(**changed("saved", "store", "old")), "old root-only password store")
     only(problems(**changed("saved", "leak", "yes")), "in the service's log")
     only(problems(**changed("saved", "audit", "no")), "does not name")
-    only(problems(**changed("saved", "panel", "no")), "settings did not ask")
 
 
 def test_what_the_final_review_found_is_judged_on_the_machine():

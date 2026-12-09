@@ -84,26 +84,21 @@ fn errors_name_their_kind() {
 
 #[test]
 fn a_password_never_shows_in_debug_output() {
-    let op = Op::PasswordSet {
-        name: "login".into(),
-        value: Secret::new("hunter2"),
-    };
-    assert!(!format!("{op:?}").contains("hunter2"), "{op:?}");
-    let request = Request { id: 1, op };
-    let line = encode_line(&request);
-    assert!(
-        line.contains(r#""op":"password_set""#) && line.contains("hunter2"),
-        "{line}"
-    );
-    assert_eq!(decode_line::<Request>(&line).unwrap(), request);
+    // N-706: the value travels with the act (the screen tools looked it up in the wallet); it is on the wire, never in Debug
     let act = Op::Act(ActArgs {
         name: Some("login".into()),
+        secret: Some(Secret::new("hunter2")),
         ..ActArgs::new(ActKind::Password)
     });
+    assert!(!format!("{act:?}").contains("hunter2"), "{act:?}");
     let line = encode_line(&Request { id: 2, op: act.clone() });
     assert!(
-        line.contains(r#""kind":"password""#) && line.contains(r#""name":"login""#),
+        line.contains(r#""kind":"password""#) && line.contains(r#""name":"login""#) && line.contains("hunter2"),
         "{line}"
     );
     assert_eq!(decode_line::<Request>(&line).unwrap().op, act);
+    // the old calls for a store in the service are gone
+    for gone in [r#"{"id":1,"op":"password_list"}"#, r#"{"id":1,"op":"password_set","name":"a","value":"b"}"#] {
+        assert!(decode_line::<Request>(gone).is_err(), "{gone}");
+    }
 }

@@ -8,6 +8,8 @@ import QtQuick.Layouts
 Item {
     id: root
     property var client
+    // Saves a secret Claude asked for in the wallet (N-706).
+    property var secretStore
     // The clock in unix seconds; a property so tests can set it. Updated while the view is open.
     property real nowSecs: Math.floor(Date.now() / 1000)
 
@@ -156,6 +158,14 @@ Item {
         Label {
             text: "Waiting for You"
             font.bold: true
+        }
+
+        // Claude asks for a secret (N-706): a password box, answered here
+        SecretAsks {
+            objectName: "secretAsks"
+            Layout.fillWidth: true
+            client: root.client
+            store: root.secretStore
         }
 
         Label {

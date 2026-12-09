@@ -12,11 +12,11 @@ qt_add_executable(nisse-panel src/main.cpp)
 qt_add_qml_module(nisse-panel
     URI Nisse.Panel
     VERSION 1.0
-    QML_FILES qml/Main.qml qml/ChatView.qml qml/AuditView.qml qml/StatusBar.qml qml/ApprovalsView.qml qml/SessionTabs.qml qml/RemoteSwitch.qml qml/KillSwitchBar.qml qml/ConfigView.qml qml/ConnectionBanner.qml qml/DevicesView.qml qml/UndoView.qml qml/JobsView.qml qml/SavedPasswords.qml qml/ChoicesView.qml qml/PageComboBox.qml qml/SectionHeading.qml qml/HelpButton.qml
+    QML_FILES qml/Main.qml qml/ChatView.qml qml/AuditView.qml qml/StatusBar.qml qml/ApprovalsView.qml qml/SessionTabs.qml qml/RemoteSwitch.qml qml/KillSwitchBar.qml qml/ConfigView.qml qml/ConnectionBanner.qml qml/DevicesView.qml qml/UndoView.qml qml/JobsView.qml qml/SecretsView.qml qml/SecretAsks.qml qml/ChoicesView.qml qml/PageComboBox.qml qml/SectionHeading.qml qml/HelpButton.qml
     SOURCES src/DaemonClient.h src/DaemonClient.cpp src/ApprovalNotifier.h src/ApprovalNotifier.cpp
             src/MicWatcher.h src/MicWatcher.cpp src/DesktopNotify.h src/DesktopNotify.cpp src/LauncherBadge.h src/LauncherBadge.cpp
             src/Sidebar.h src/Sidebar.cpp src/PanelService.h src/PanelService.cpp src/LayerShellDock.h src/LayerShellDock.cpp
-            src/TrayState.h src/TrayState.cpp src/TrayItem.h src/TrayItem.cpp src/TrayCounts.h src/PasswordStore.h src/PasswordStore.cpp src/ChoiceStore.h src/ChoiceStore.cpp
+            src/TrayState.h src/TrayState.cpp src/TrayItem.h src/TrayItem.cpp src/TrayCounts.h src/SecretStore.h src/SecretStore.cpp src/ChoiceStore.h src/ChoiceStore.cpp
             src/SetupText.h src/SetupText.cpp
 )
 target_link_libraries(nisse-panel PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Network LayerShellQt::Interface)
@@ -100,9 +100,9 @@ target_link_libraries(tst_panelservice PRIVATE Qt6::Test Qt6::Core Qt6::DBus)
 add_test(NAME tst_panelservice COMMAND tst_panelservice)
 set_tests_properties(tst_panelservice PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-# Saved passwords go straight to the screen service's socket (N-621).
-add_executable(tst_passwordstore tests/tst_passwordstore.cpp src/PasswordStore.cpp)
-target_include_directories(tst_passwordstore PRIVATE src)
-target_link_libraries(tst_passwordstore PRIVATE Qt6::Test Qt6::Core Qt6::Network)
-add_test(NAME tst_passwordstore COMMAND tst_passwordstore)
-set_tests_properties(tst_passwordstore PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# A secret goes to nisse-secrets on its standard input, never through the daemon (N-706).
+add_executable(tst_secretstore tests/tst_secretstore.cpp src/SecretStore.cpp)
+target_include_directories(tst_secretstore PRIVATE src)
+target_link_libraries(tst_secretstore PRIVATE Qt6::Test Qt6::Core)
+add_test(NAME tst_secretstore COMMAND tst_secretstore)
+set_tests_properties(tst_secretstore PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

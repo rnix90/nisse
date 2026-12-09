@@ -8,7 +8,7 @@
 
 Everything on the screen is done by `nisse-screen` inside the guest, asked over the serial console. It clicks the first-boot setup
 to the end, logs in by typing the password, locks and unlocks with a password the person saved
-and the tools type by name (and opens the panel's settings, which ask for the saved names), reads back what it typed from a real input box, and kills the
+and the tools type by name (the value from the person's wallet, N-706), reads back what it typed from a real input box, and kills the
 service while Ctrl is held in a drag, after which a plain `a` must arrive as `a`. Last, it starts the AI's tools as the plugin
 says, takes a picture, and turns the kill switch on and off again (with a remote login of the person open). A second virtual
 mouse then stands in for the person (who must come first), an approval is left waiting (no clicking until it is answered),
@@ -259,25 +259,17 @@ s.sendall(b'{"id":1,"op":"observe"}' + bytes([10]))
 print(s.makefile().readline().strip())
 """
 
-# The person saves their login password under a name and the AI's tools type it by that name, both as the person. Then
-# the panel's settings are opened, which ask the service for the names themselves.
-SAVED = r"""U nisse-screen password set unlock </tmp/pw >/dev/null 2>&1
-echo "LIST $(U nisse-screen password list)"
+# The person saves their login password under a name in their wallet (N-706: nisse's secrets) and the AI's tools type it
+# by that name, both as the person; the value is looked up in the wallet by the tools, never kept by the service.
+SAVED = r"""U nisse-secrets store unlock </tmp/pw >/dev/null 2>&1
+echo "LIST $(U nisse-secrets ledger)"
 U nisse-screen observe >/dev/null
 echo "ACT $(U nisse-screen act password --name unlock)"
-echo "STORE $(stat -c '%a %U' /var/lib/nisse-screen/passwords/$(id -u $NAME)/unlock)"
+if [ -e /var/lib/nisse-screen/passwords ]; then echo "STORE old"; else echo "STORE wallet"; fi
 LOG() { journalctl -u nisse-screen -b --no-pager; }
 if LOG | grep -qF -f /tmp/pw; then echo "LEAK yes"; else echo "LEAK no"; fi
 rm -f /tmp/pw
 if LOG | grep -q 'act password name=unlock'; then echo "AUDIT yes"; else echo "AUDIT no"; fi
-sleep 10
-BEFORE=$(LOG | grep -c "uid=$(id -u $NAME) password list")
-U nisse-panel --page 3 >/dev/null 2>&1 &
-PANEL=$!
-sleep 8
-AFTER=$(LOG | grep -c "uid=$(id -u $NAME) password list")
-kill $PANEL
-if [ "$AFTER" -gt "$BEFORE" ]; then echo "PANEL yes"; else echo "PANEL no"; fi
 """
 
 # Sets up OVER (a command in a real remote login of the person) and FORWARDED (the socket forwarded over SSH). The key
@@ -446,14 +438,12 @@ def judge(facts):
         problems.append(f"the saved password was not listed: {saved.get('names')}")
     if saved.get("act") != "ok":
         problems.append(f"the saved password was not typed: {saved.get('act')}")
-    if saved.get("store") != "600 root":
-        problems.append(f"the saved password's file is not root's alone: {saved.get('store')}")
+    if saved.get("store") != "wallet":
+        problems.append(f"the old root-only password store is still there: {saved.get('store')}")
     if saved.get("leak") != "no":
         problems.append("the saved password is in the service's log, or the log was not searched")
     if saved.get("audit") != "yes":
         problems.append("the service's log does not name the saved password that was used")
-    if saved.get("panel") != "yes":
-        problems.append("the panel's settings did not ask the service for the saved passwords")
     remote = facts.get("remote") or {}
     if remote.get("off") != "not_allowed":
         problems.append(f"a remote login with Remote Screen Control off got: {remote.get('off')}")
@@ -583,9 +573,9 @@ def lock_and_unlock(guest, facts):
     guest.vm.put("/tmp/pw", guest.password.encode())
     said = guest.run(SAVED)
     facts["locked_after"] = guest.active().get("LockedHint")
-    listed = printed(said, "LIST").get("result") or {}
-    facts["saved"] = {"names": listed.get("names"), "act": act_result(printed(said, "ACT") or None),
-                      **{key: line_after(said, key.upper()) for key in ("store", "leak", "audit", "panel")}}
+    listed = printed(said, "LIST") or {}
+    facts["saved"] = {"names": listed.get("nisse"), "act": act_result(printed(said, "ACT") or None),
+                      **{key: line_after(said, key.upper()) for key in ("store", "leak", "audit")}}
 
 
 def type_and_kill(guest, facts):

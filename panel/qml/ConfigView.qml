@@ -9,8 +9,8 @@ import QtQuick.Layouts
 Item {
     id: root
     property var client
-    // The saved passwords (N-621): the screen service holds them, not the daemon.
-    property var passwords
+    // Saves nisse's own secrets in the wallet (N-706): the value goes there, not through the daemon.
+    property var secretStore
     // The setup choices (N-306h), listed as the person and changed with an administrator's password.
     property var choiceStore
     /** False while nobody can see this page: the sidebar is away. */
@@ -445,11 +445,13 @@ Item {
                 Layout.fillWidth: true
                 client: root.client
             }
-            Label { text: "Saved Passwords"; font.bold: true }
-            SavedPasswords {
-                objectName: "savedPasswords"
+            SectionHeading { text: "Secrets"; helpName: "help_secrets"; help: secretsView.explanation }
+            SecretsView {
+                id: secretsView
+                objectName: "secretsView"
                 Layout.fillWidth: true
-                store: root.passwords
+                client: root.client
+                store: root.secretStore
             }
             Label {
                 objectName: "choicesHeading"

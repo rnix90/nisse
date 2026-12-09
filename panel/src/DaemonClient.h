@@ -107,6 +107,14 @@ public:
     Q_INVOKABLE QString jobList();
     // Stops a quiet job and deletes it (the person's Stop button). The daemon's refusal in words, or empty when it was done.
     Q_INVOKABLE QString removeJob(const QString &name);
+    // The secrets ledger (N-706): the daemon's ListSecrets (every secret by area, no values), or {"error": "..."} in words.
+    Q_INVOKABLE QString secretLedger();
+    // Removes nisse's own secret `name` (audited by the daemon). Its refusal in words, or empty when it was done.
+    Q_INVOKABLE QString removeSecret(const QString &name);
+    // Claude's asks for a secret still waiting, one JSON object per string (id, name, why, session, asked_at).
+    Q_INVOKABLE QStringList pendingSecrets();
+    // Answers an ask: "stored" (the panel put the value in the wallet itself) or "declined". Refusal in words, or empty.
+    Q_INVOKABLE QString answerSecret(const QString &id, const QString &answer);
     Q_INVOKABLE void refreshBackend();
 
     // The approvals queue (N-205). `state` is pending, approved, denied or expired; empty means all. One JSON object
@@ -159,6 +167,8 @@ signals:
     void approvalChanged(const QString &id, const QString &state);
     // A desktop notice was clicked: show the approvals.
     void showApprovalsRequested();
+    // Claude asks the person for a secret (N-706): the daemon's SecretRequested.
+    void secretRequested(const QString &id, const QString &name, const QString &why, const QString &session);
 
 private slots:
     void onChunk(const QString &session, const QString &text);
