@@ -58,14 +58,17 @@ check() {
     say "waiting: $security security, $other other"
 }
 
-# 0 when every graphical session has been idle long enough (or there is none).
+# 0 when every graphical session of a person has been idle long enough (or there is none). The login screen is a graphical
+# session too (SDDM's greeter, class greeter): only class user counts.
 everyone_idle() {
     sessions="$("$loginctl" list-sessions --no-legend 2>/dev/null | awk '{print $1}')"
     for id in $sessions; do
-        props="$("$loginctl" show-session "$id" -p Type -p User 2>/dev/null)"
+        props="$("$loginctl" show-session "$id" -p Type -p User -p Class 2>/dev/null)"
         type="$(printf '%s\n' "$props" | sed -n 's/^Type=//p')"
         uid="$(printf '%s\n' "$props" | sed -n 's/^User=//p')"
+        class="$(printf '%s\n' "$props" | sed -n 's/^Class=//p')"
         case "$type" in wayland | x11) ;; *) continue ;; esac
+        [ "$class" = user ] || continue
         since="$(cat "$runtime_root/$uid/nisse/idle-since" 2>/dev/null)"
         case "$since" in '' | *[!0-9]*) say "session $id is in use"; return 1 ;; esac
         if [ $(($(now) - since)) -lt "$idle_needed" ]; then

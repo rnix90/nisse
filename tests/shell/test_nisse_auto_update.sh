@@ -42,7 +42,7 @@ case "$1" in
     show-session)
         line=$(awk -v id="$2" '$1 == id' "$STUB_DIR/sessions")
         set -- $line
-        printf 'Type=%s\nUser=%s\n' "$2" "$3" ;;
+        printf 'Type=%s\nUser=%s\nClass=%s\n' "$2" "$3" "${4:-user}" ;;
 esac
 STUB
     cat > "$work/apply" <<'STUB'
@@ -58,7 +58,7 @@ STUB
 
 available() { printf 'security=%s\nother=%s\nchecked-at=1699990000\n' "$1" "$2" > "$work/state/available"; }
 state() { printf 'state=%s\n' "$1" > "$work/state/state"; }
-session() { echo "$1 $2 $3" >> "$work/sessions"; }
+session() { echo "$1 $2 $3 ${4:-user}" >> "$work/sessions"; }
 idle_since() { mkdir -p "$work/run/$1/nisse"; echo "$2" > "$work/run/$1/nisse/idle-since"; }
 applied() { grep -q '^apply run --dnf-arg --security$' "$work/calls"; }
 
@@ -114,6 +114,11 @@ applied && bad "applied for a session that never said it was idle" || ok "a sess
 fresh; available 2 4; state idle; session 3 wayland 1000; idle_since 1000 $((NISSE_NOW - 2000)); session 5 x11 1001
 "$tool" tick >/dev/null 2>&1
 applied && bad "applied while one of two sessions was busy" || ok "every graphical session must be idle"
+
+# the login screen is a Wayland session too (SDDM's greeter, found on a real machine): only a person's own sessions count
+fresh; available 2 4; state idle; session 1 wayland 977 greeter
+"$tool" tick >/dev/null 2>&1
+applied && ok "the login screen alone does not hold the update" || bad "the greeter session blocked the update"
 
 fresh; available 2 4; state idle; session 2 tty 1000
 "$tool" tick >/dev/null 2>&1

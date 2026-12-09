@@ -153,6 +153,7 @@ def main(argv=None):
         g.sh("S cp /tmp/e2e-broken.repo /etc/yum.repos.d/e2e.repo; S systemctl start nisse-update-check.service", 600)
         g.sh("S systemctl start nisse-auto-update.service", 1200)
         facts["broken_applied"] = {"probe": probe(g), "state": state(g, "state")}
+        facts["broken_journal"] = g.marked("journalctl -b -u nisse-auto-update.service --no-pager | tail -6")
         vm.run("S sync", 60)
         vm.close()
         time.sleep(3)
