@@ -10,7 +10,8 @@ trademark guidelines could not be (see Sources), so the points that depend on th
 |---|---|---|
 | [Remix, Fedora Project Wiki](https://fedoraproject.org/wiki/Remix) | yes, 2026-12-09 | no last-updated date shown; oldid 549811 |
 | [Fedora trademark guidelines](https://docs.fedoraproject.org/en-US/legal/trademarks/) | **no** | the page answers automated readers with a bot challenge (Anubis); it was not worked around |
-| [Legal:Trademark guidelines](https://fedoraproject.org/wiki/Legal:Trademark_guidelines), [Legal:Secondary trademark usage guidelines](https://fedoraproject.org/wiki/Legal:Secondary_trademark_usage_guidelines) | **no** | refused by this session's permission check; not worked around |
+| [Legal:Trademark guidelines](https://fedoraproject.org/wiki/Legal:Trademark_guidelines) | **no** | allowed by Bert (2026-12-09); the page now redirects (HTTP 301) to the docs page above, so it holds no text of its own |
+| [Legal:Secondary trademark usage guidelines](https://fedoraproject.org/wiki/Legal:Secondary_trademark_usage_guidelines) | yes (2026-12-09) | "The Fedora Remix Design: Usage Guidelines": only how the Remix design may look (colors, backgrounds, arrangement, proportions) and that it "can be used without permission to mark content that is derived in part from Fedora"; nisse does not use that design, and the page does not address the open items below |
 | Search result summaries of the above (2026-12-09) | as leads only | secondhand: nothing below rests on them alone |
 
 ## What the Remix page says (quoted)
@@ -29,7 +30,7 @@ trademark guidelines could not be (see Sources), so the points that depend on th
 |---|---|---|
 | fedora-release replaced | `nisse-release` (Conflicts fedora-release, fedora-release-identity, generic-release and their -common; Provides system-release) | `tests/iso/test_iso_contents.sh` (nisse-release installed, fedora-release-kde absent) |
 | fedora-logos replaced | `nisse-branding` (Conflicts fedora-logos; nisse art under the file names the system looks for) | the ISO test: fedora-logos and generic-logos absent, every placeholder path replaced or dropped |
-| fedora-release-notes removed | **not asserted until now**: the ISO test refuses it from the next rebuild (GATE 5 shows whether the image has it) | the ISO test (added 2026-12-09) |
+| fedora-release-notes removed | absent: the ISO test refuses it, and passed on the 2026-12-09 ISO (GATE 5) | the ISO test (added 2026-12-09) |
 | Own name, not "Fedora" | os-release: `NAME="nisse"`, `ID=nisse`, `PRETTY_NAME="nisse ..."`, `CPE_NAME=cpe:/o:nisse:...`; `/etc/fedora-release` (kept as a file name for software that reads it) says "nisse release ..." | nisse-release spec; the ISO test |
 | No Fedora logo or artwork | the art is nisse's own (`docs/approved-art.md`, `tests/rpm/test_approved_art.sh`); the boot, login and installer art are replaced | the approved-art and placeholder tests |
 | Not called "Fedora Remix" | nisse does not use the Fedora Remix name or logo | (nothing to check) |
@@ -44,5 +45,6 @@ trademark guidelines could not be (see Sources), so the points that depend on th
 3. **Fedora artwork still in the image by name** (icons of Fedora's own apps, such as Anaconda's), if any is a Fedora mark.
 4. **The public ISO's description and download page** (N-918) must follow the same rules.
 
-To finish: the trademark guidelines page read by a person (it blocks automated readers), or this session allowed to fetch
-the two wiki legal pages; then each open item is answered here and any change is filed as a task.
+To finish: the trademark guidelines page (docs.fedoraproject.org/en-US/legal/trademarks/) read by a person, as it blocks
+automated readers and the wiki page now only redirects there; then each open item is answered here and any change is filed
+as a task.
