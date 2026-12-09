@@ -6,6 +6,7 @@
 use nisse_mcp_core::{Registry, Tool};
 
 mod args;
+pub mod files;
 pub mod packages;
 pub mod services;
 
@@ -19,5 +20,6 @@ pub fn registry() -> Registry {
     let mut tools: Vec<Box<dyn Tool>> = Vec::new();
     tools.extend(packages::tools());
     tools.extend(services::tools());
+    tools.extend(files::tools());
     Registry::new(tools)
 }

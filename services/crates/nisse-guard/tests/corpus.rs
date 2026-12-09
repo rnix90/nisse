@@ -594,3 +594,26 @@ fn a_protected_service_stop_is_held_as_protected() {
     }
     assert_eq!(Category::Secret.as_str(), "secret");
 }
+
+// N-616a (Bert: "Guard secrets with an approval box"): shell commands that read, copy or move a secret, or ask a secret store
+#[test]
+fn secrets_in_the_shell_are_held_as_secret() {
+    for cmd in [
+        "cat ~/.ssh/id_ed25519",
+        "cp -r /home/u/.gnupg /tmp/g",
+        "tar czf /tmp/k.tgz ~/.ssh/id_rsa",
+        "base64 /home/u/.local/share/kwalletd/kdewallet.kwl",
+        "kwallet-query -r bank kdewallet",
+        "secret-tool lookup service mail",
+        "gpg --export-secret-keys -a",
+        "sudo cat /var/lib/nisse-screen/passwords/1000/bank",
+    ] {
+        match classify("Bash", &json!({ "command": cmd }), &cx()) {
+            Verdict::Guarded { category: Category::Secret, .. } => {}
+            v => panic!("{cmd}: {v:?}"),
+        }
+    }
+    for cmd in ["ls -la ~/.ssh", "cat ~/.ssh/id_ed25519.pub", "cat ~/.ssh/known_hosts", "stat ~/.gnupg", "gpg --list-keys"] {
+        assert_eq!(classify("Bash", &json!({ "command": cmd }), &cx()), Verdict::Free, "{cmd}");
+    }
+}

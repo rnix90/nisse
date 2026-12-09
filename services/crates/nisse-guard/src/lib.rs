@@ -279,6 +279,9 @@ fn command(words: &[String], cx: &Context, depth: usize) -> Hit {
     }
 
     let args: Vec<&str> = rest.iter().map(String::as_str).collect();
+    if let Some(hit) = secret(cmd, &args, cx) {
+        return hit;
+    }
     match cmd {
         "rm" | "unlink" | "rmdir" => rm(&args, cx),
         "shred" => shred(&args, cx),
@@ -835,6 +838,34 @@ fn terraform(cmd: &str, args: &[&str]) -> Hit {
         "apply" | "destroy" | "import" | "taint" | "untaint" | "up" | "refresh"
     ) {
         return guarded(Category::Outbound, format!("{cmd} {sub} changes real infrastructure"));
+    }
+    None
+}
+
+// ---- secrets (N-616a)
+
+/// Bert, 2026-12-09: "Guard secrets with an approval box". A command that asks a secret store, exports secret keys, or reads,
+/// copies or moves a secret path (what a secret is comes from the files tool, so the shell and the tool agree). Commands that
+/// only look at a file's name, size or kind are left alone. Some(hit) decides the call; None lets the other rules decide.
+fn secret(cmd: &str, args: &[&str], cx: &Context) -> Option<Hit> {
+    let held = |what: String| Some(guarded(Category::Secret, what));
+    match cmd {
+        "kwallet-query" => return held("kwallet-query reads the KDE wallet".into()),
+        "secret-tool" if matches!(args.first(), Some(&"lookup") | Some(&"search")) => {
+            return held("secret-tool reads a saved secret".into())
+        }
+        "gpg" | "gpg2" if args.iter().any(|a| a.starts_with("--export-secret")) => {
+            return held(format!("{cmd} exports secret keys"))
+        }
+        "ls" | "stat" | "test" | "[" | "file" | "du" => return None,
+        _ => {}
+    }
+    for a in args.iter().filter(|a| !a.starts_with('-')) {
+        if let Some(path) = resolve(a, cx) {
+            if nisse_tools::files::classify(&path, cx.home) == nisse_tools::files::PathClass::Secret {
+                return held(format!("{cmd} reads or copies {path}, a secret"));
+            }
+        }
     }
     None
 }

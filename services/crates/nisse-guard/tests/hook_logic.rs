@@ -243,3 +243,32 @@ fn the_reason_text_is_plain_ascii_and_one_line() {
     let (_, reason) = decision(&out);
     assert!(reason.is_ascii() && !reason.contains('\n'), "{reason:?}");
 }
+
+// N-602: a nisse tool's own held class goes through the same approval: refused without a yes, let through with one
+#[test]
+fn a_held_nisse_tool_call_is_refused_without_approval_and_allowed_with_it() {
+    let home = std::env::var("HOME").unwrap_or_else(|_| "/home/u".into());
+    let call = payload(
+        "mcp__plugin_nisse_system__delete_path",
+        json!({ "path": format!("{home}/Documents/report.odt"), "permanent": true }),
+    );
+    let fake = Fake {
+        outcome: Some(Ok(Outcome::Denied { by: "desktop".into(), reason: "no".into() })),
+        ..Default::default()
+    };
+    let (what, why) = decision(&run(&call, &fake, &cx(), Duration::from_secs(5)).expect("a decision"));
+    assert_eq!(what, "deny");
+    assert!(why.contains("denied by desktop"), "{why}");
+    assert_eq!(fake.asked.borrow()[0].4["category"], "delete");
+
+    let fake = Fake { outcome: Some(Ok(Outcome::Approved { by: "desktop".into() })), ..Default::default() };
+    let (what, _) = decision(&run(&call, &fake, &cx(), Duration::from_secs(5)).expect("a decision"));
+    assert_eq!(what, "allow");
+
+    // reading a secret is held as a secret (N-616a)
+    let read = payload("mcp__plugin_nisse_system__read_file", json!({ "path": format!("{home}/.ssh/id_ed25519") }));
+    let fake = Fake { outcome: Some(Ok(Outcome::Expired)), ..Default::default() };
+    let (what, _) = decision(&run(&read, &fake, &cx(), Duration::from_secs(5)).expect("a decision"));
+    assert_eq!(what, "deny");
+    assert_eq!(fake.asked.borrow()[0].4["category"], "secret");
+}
