@@ -103,3 +103,11 @@ Guardrail classes: **delete** (gone for good, no snapshot keeps it), **overwrite
 | `list_jobs` | The jobs, with their purpose, schedule, owning session and last result. | Never. | Nothing to undo. |
 | `run_job` | Runs a job once now, in the background. | Never: the job was judged when it was made. | As the job's own work is undone. |
 | `remove_job` | Stops a job's timer and deletes it. | Never. | create_job makes it again. |
+
+## Secrets
+
+| Tool | What it does | Held when | Undo |
+|---|---|---|---|
+| `list_secrets` | Every secret this computer keeps, by area, without a value (N-706). | Never. | Nothing to undo. |
+| `ask_secret` | Asks the person for a secret in the panel; it is saved in their wallet and never seen by the AI. | Never: the person answers it. | Remove it in Settings, under Secrets. |
+| `run_with_secret` | Runs a command with a secret in an environment variable or on stdin; the value is masked in the output. | When its command would be held in the shell (a secret sent out, say). | As the command's own work is undone. |

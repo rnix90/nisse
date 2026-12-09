@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[package]
+name = "nisse-secrets"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+nisse-mcp-core = { path = "../nisse-mcp-core" }
+serde_json.workspace = true

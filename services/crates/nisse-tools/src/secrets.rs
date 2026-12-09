@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Secrets (N-706): the model never gets a value. It lists the ledger (names, no values), asks the person for a new secret
+//! through the panel (the person types it into a password box and the panel stores it in the wallet; the tool hears only
+//! whether it was stored), and runs a command with a secret by name, in an environment variable or on stdin, never on a
+//! command line; every copy of the value in the output comes back masked. The guard judges run_with_secret by its command
+//! ([`RUN`]), as it does a job's.
+
+use std::path::PathBuf;
+
+use nisse_mcp_core::{Guard, Runner, Tool};
+use serde_json::{json, Value};
+
+use crate::args::text;
+
+/// The tool that runs a command with a secret; the guard classifies its command.
+pub const RUN: &str = "run_with_secret";
+
+/// How long ask_secret waits for the person, in seconds.
+const ASK_WAIT: u32 = 900;
+
+/// Reads all of stdin into the variable named by $1, then runs $2 with stdin closed: the value never touches a command line.
+const WITH_ENV: &str = r#"v=$(cat); export "$1=$v"; exec sh -c "$2" </dev/null"#;
+
+pub fn tools() -> Vec<Box<dyn Tool>> {
+    vec![Box::new(List), Box::new(Ask), Box::new(RunWith)]
+}
+
+fn home() -> PathBuf {
+    PathBuf::from(std::env::var("HOME").unwrap_or_default())
+}
+
+/// An environment variable name: a capital or '_' first, then capitals, digits and '_', at most 64.
+fn valid_variable(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    matches!(bytes.next(), Some(b) if b.is_ascii_uppercase() || b == b'_')
+        && name.len() <= 64
+        && bytes.all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
+}
+
+struct List;
+impl Tool for List {
+    fn name(&self) -> &'static str {
+        "list_secrets"
+    }
+    fn description(&self) -> &'static str {
+        "Lists every secret this computer keeps, by area, without a value: nisse's own (which run_with_secret can use), other \
+         programs' wallet logins, Wi-Fi networks and where each keeps its password, SSH and GPG keys, and how many browser \
+         logins there are."
+    }
+    fn schema(&self) -> Value {
+        json!({"type": "object", "properties": {}})
+    }
+    fn undo(&self) -> &'static str {
+        "Nothing to undo: it only reads."
+    }
+    fn guard(&self, _input: &Value) -> Guard {
+        Guard::Free
+    }
+    fn call(&self, _input: &Value, run: &mut dyn Runner) -> Result<Value, String> {
+        Ok(nisse_secrets::ledger(run, &home()))
+    }
+}
+
+struct Ask;
+impl Tool for Ask {
+    fn name(&self) -> &'static str {
+        "ask_secret"
+    }
+    fn description(&self) -> &'static str {
+        "Asks the person for a secret (a password, a token, a key) in the nisse panel: they type it into a password box and it \
+         is saved in their wallet under the name. You never see it; use it with run_with_secret. Say in why, in one sentence, \
+         what it is for. Answers stored, declined or timed out (after 15 minutes)."
+    }
+    fn schema(&self) -> Value {
+        json!({"type": "object", "properties": {"name": {"type": "string"}, "why": {"type": "string"}}, "required": ["name", "why"]})
+    }
+    fn undo(&self) -> &'static str {
+        "The person can remove the secret in Settings, under Secrets."
+    }
+    fn guard(&self, _input: &Value) -> Guard {
+        // the person answers it themselves in the panel
+        Guard::Free
+    }
+    fn call(&self, input: &Value, run: &mut dyn Runner) -> Result<Value, String> {
+        let name = text(input, "name")?;
+        nisse_secrets::valid_name(name)?;
+        let why = text(input, "why")?;
+        let session = std::env::var("NISSE_SESSION").unwrap_or_default();
+        let timeout = format!("--timeout={ASK_WAIT}");
+        let argv: Vec<String> = [
+            "busctl", "--user", "--json=short", &timeout, "call", "org.nisse.Daemon1", "/org/nisse/Daemon1", "org.nisse.Daemon1",
+            "RequestSecret", "sss", name, why, &session,
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let out = run.run(&argv, None)?;
+        if out.status != 0 {
+            return Err(format!("The panel could not be asked: {}", out.stderr.trim()));
+        }
+        let reply: Value = serde_json::from_str(out.stdout.trim()).map_err(|e| format!("The daemon's answer was not JSON: {e}"))?;
+        let answer = reply["data"][0].as_str().unwrap_or("").to_string();
+        Ok(json!({ "name": name, "answer": answer }))
+    }
+}
+
+struct RunWith;
+impl Tool for RunWith {
+    fn name(&self) -> &'static str {
+        RUN
+    }
+    fn description(&self) -> &'static str {
+        "Runs a shell command with one of nisse's secrets, by name: in the environment variable env when given (GH_TOKEN, say), \
+         else on the command's standard input. You never see the value: every copy of it in the output is masked."
+    }
+    fn schema(&self) -> Value {
+        json!({"type": "object", "properties": {
+            "name": {"type": "string"}, "command": {"type": "string"}, "env": {"type": "string"}
+        }, "required": ["name", "command"]})
+    }
+    fn undo(&self) -> &'static str {
+        "As the command's own work is undone."
+    }
+    fn guard(&self, _input: &Value) -> Guard {
+        // the guard judges the command itself (see the module note); declared free here
+        Guard::Free
+    }
+    fn call(&self, input: &Value, run: &mut dyn Runner) -> Result<Value, String> {
+        let name = text(input, "name")?;
+        let command = text(input, "command")?;
+        if command.trim().is_empty() {
+            return Err("There is no command to run.".into());
+        }
+        let env = input.get("env").and_then(Value::as_str);
+        if let Some(var) = env {
+            if !valid_variable(var) {
+                return Err(format!("{var:?} is not an environment variable name (like GH_TOKEN)."));
+            }
+        }
+        let value = nisse_secrets::lookup(run, name)?;
+        let argv: Vec<String> = match env {
+            Some(var) => ["sh", "-c", WITH_ENV, "sh", var, command].iter().map(|s| s.to_string()).collect(),
+            None => ["sh", "-c", command].iter().map(|s| s.to_string()).collect(),
+        };
+        let out = run.run(&argv, Some(&value))?;
+        Ok(json!({
+            "exit": out.status,
+            "stdout": nisse_secrets::mask(&out.stdout, &value),
+            "stderr": nisse_secrets::mask(&out.stderr, &value),
+        }))
+    }
+}

@@ -876,8 +876,9 @@ fn secret(cmd: &str, args: &[&str], cx: &Context) -> Option<Hit> {
 /// the registry does not have (then the verb guess below decides).
 fn own_tool(name: &str, input: &Value, cx: &Context) -> Option<Hit> {
     let declared = nisse_tools::registry().guard(name, input)?;
-    if name == nisse_tools::jobs::CREATE {
-        // a job's command runs later with nobody asked: making the job is judged by its command, once (N-701)
+    if name == nisse_tools::jobs::CREATE || name == nisse_tools::secrets::RUN {
+        // a job's command runs later with nobody asked: making the job is judged by its command, once (N-701); a command run
+        // with a secret is judged the same way, so a secret sent somewhere needs the person's yes (N-706)
         return Some(input.get("command").and_then(Value::as_str).and_then(|cmd| bash(cmd, cx, 0)));
     }
     match declared {
