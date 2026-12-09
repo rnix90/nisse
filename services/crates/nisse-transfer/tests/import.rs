@@ -207,3 +207,25 @@ fn a_locked_wallet_is_tried_again_at_the_next_login() {
     assert!(!wallet_was_locked(&json!({ "installed": ["a"], "missing": ["b: not text: libsecret's bindings carry text secrets only"] })));
     assert!(!wallet_was_locked(&json!({ "installed": ["a"], "missing": [] })));
 }
+
+// GATE 5: at a first login dnf failed to read its own metadata cache (the system was refreshing it at the same moment) and
+// the app was lost. A failure that is not "no such package" is tried once more with fresh metadata; a gone app is not.
+#[test]
+fn an_app_that_failed_on_the_cache_is_tried_once_more_with_fresh_metadata() {
+    let root = place("apps-retry");
+    fs::write(root.join("apps.json"), r#"{"packages":["cowsay","gone-app"],"flatpaks":[]}"#).unwrap();
+    let mut f = FakeRunner::default();
+    f.answer("rpm -qa", 0, "bash\n", "");
+    f.answer(
+        "dnf install -y cowsay",
+        1,
+        "",
+        "Failed to load updateinfo cache for repo \"updates\": repopagestore setup failed",
+    );
+    f.answer("dnf install -y --refresh cowsay", 0, "", "");
+    f.answer("dnf install -y gone-app", 1, "", "No match for argument: gone-app");
+    let report = install_apps(&root, &mut f).unwrap();
+    assert_eq!(report.installed, ["cowsay"]);
+    assert_eq!(report.missing.len(), 1);
+    assert!(!f.ran().iter().any(|l| l == "dnf install -y --refresh gone-app"), "{:?}", f.ran());
+}

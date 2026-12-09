@@ -324,7 +324,15 @@ pub fn install_apps(from: &Path, run: &mut dyn Runner) -> Result<Report, String>
         if name.starts_with('-') || here.contains(name) {
             continue;
         }
-        match run.run(&argv(&["dnf", "install", "-y", name]), None) {
+        let tried = match run.run(&argv(&["dnf", "install", "-y", name]), None) {
+            // a failed read of dnf's own cache (GATE 5: at a first login, while the system refreshed it): once more with
+            // fresh metadata; a package that is gone is not tried again
+            Ok(o) if o.status != 0 && !o.stderr.contains("No match for argument") => {
+                run.run(&argv(&["dnf", "install", "-y", "--refresh", name]), None)
+            }
+            other => other,
+        };
+        match tried {
             Ok(o) if o.status == 0 => report.installed.push(name.to_string()),
             Ok(o) => report.missing.push(format!("{name}: {}", o.stderr.trim().lines().last().unwrap_or("could not be installed"))),
             Err(e) => report.missing.push(format!("{name}: {e}")),
