@@ -22,6 +22,10 @@ Mechanism (verified in the N-303 spike, 2026-11-16):
 
 With --wizard the first-boot setup is left to run and the disk is NOT booted after the install: a first boot happens once,
 so the test that wants it boots a disposable overlay of the disk (vmserver.py).
+
+N-810 (the full install-to-disk test): after the boot checks above, the hardware post-script's record, the first boot's
+package list, snapper, the nisse look, the SSH choice off by default and turned on and off, and a graphical login with
+nisse's panel running in the session.
 """
 import argparse
 import re
@@ -118,6 +122,22 @@ CHECKS = [
     Check("compression", "findmnt -n -o OPTIONS /", r"compress=zstd:1", "the root filesystem is compressed with zstd:1"),
     *[Check(f"subvolume-{sub}", f"findmnt -n -o FSTYPE,SOURCE {mp}", rf"(?m)^btrfs\s+\S+\[/{sub}\]\s*$",
             f"{mp} is the btrfs subvolume {sub}") for mp, sub in LAYOUT],
+    # N-810, the full install-to-disk test: what the installer and the first boot set up, and the SSH choice off and on
+    Check("hardware-route", "cat /var/lib/nisse/hw-profile.json; test -e /var/lib/nisse/hwroute.done && echo route-done",
+          r'(?s)"status": "done".*route-done', "the installer's hardware post-script routed this machine"),
+    Check("first-boot", "test -s /var/lib/nisse/baseline-packages && echo baseline-recorded", r"baseline-recorded",
+          "the first boot recorded the packages the image came with", retry=120),
+    Check("snapshots", "{sudo} snapper --no-dbus list-configs", r"(?m)^root\b", "snapper keeps snapshots of the root"),
+    Check("theme", "grep -hx 'Theme=org.nisse.desktop' /etc/xdg/ksplashrc; ls /usr/share/plasma/look-and-feel",
+          r"(?s)Theme=org\.nisse\.desktop.*org\.nisse\.desktop", "the nisse look is the system default"),
+    Check("ssh-off", "echo enabled=$(systemctl is-enabled sshd 2>&1) listening=$(ss -Hltn | grep -c ':22 ')",
+          r"enabled=(disabled|masked|not-found)\S* listening=0", "SSH login is off by default: nothing listens on port 22"),
+    Check("ssh-on", "{sudo} nisse-choices change ssh true >/dev/null 2>&1; "
+          "echo active=$(systemctl is-active sshd) listening=$(ss -Hltn | grep -c ':22 ')",
+          r"active=active listening=[1-9]", "the SSH choice turns the server on", retry=60),
+    Check("ssh-off-again", "{sudo} nisse-choices change ssh false >/dev/null 2>&1; "
+          "echo active=$(systemctl is-active sshd) listening=$(ss -Hltn | grep -c ':22 ')",
+          r"active=(inactive|failed|unknown) listening=0", "and off again", retry=60),
 ]
 
 
@@ -219,6 +239,20 @@ def boot_and_check(out, user, password, boot_timeout=900, say=print):
             say(("ok   " if ok else "FAIL ") + c.name + ": " + c.why)
             if not ok:
                 say("     output: " + output[-600:].replace("\n", " | "))
+        # N-810: the graphical login, and nisse's panel started in the person's session
+        import tools_check
+        try:
+            time.sleep(20)
+            tools_check.log_in_graphically(vm, password)
+            vm.prepare_session()
+            _, code = vm.run("pgrep -u $(id -u) -x nisse-panel >/dev/null", 30)
+            for name, ok, why in (("graphical-login", True, "the person logs in on the desktop"),
+                                  ("panel", code == 0, "nisse's panel runs in the person's session")):
+                results.append((name, ok, ""))
+                say(("ok   " if ok else "FAIL ") + name + ": " + why)
+        except Exception as e:  # noqa: BLE001 - a login that does not come up is a failed check, in the results
+            results.append(("graphical-login", False, repr(e)))
+            say("FAIL graphical-login: " + repr(e)[:300])
         return results
     finally:
         vm.close()
