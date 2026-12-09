@@ -885,6 +885,25 @@ grep -qx 'x-scheme-handler/https=chromium-browser.desktop;' "$root/etc/xdg/mimea
 [ -f "$root/usr/share/nisse/extras.d/items/45-firefox.toml" ] || fail "the Firefox option is not in the catalog (N-507b)"
 echo "ok   the browser choice is in the image, Chromium is the default for web links"
 
+# Stage 6 (system control): nisse's own tools are the plugin's system server; the machine-wide CLAUDE.md tells every session to
+# use them first (N-601 to N-619, N-615).
+[ -x "$root/usr/bin/nisse-tools-mcp" ] || fail "nisse-tools-mcp is not in the image (N-601)"
+grep -q '"/usr/bin/nisse-tools-mcp"' "$root/usr/share/nisse/claude-plugins/screen/.mcp.json" 2>/dev/null \
+    || fail "the nisse plugin does not start nisse-tools-mcp as its system server (N-601)"
+grep -q "Use nisse's tools first" "$root/etc/claude-code/CLAUDE.md" 2>/dev/null || fail "the machine-wide /etc/claude-code/CLAUDE.md is missing (N-615)"
+echo "ok   nisse's tools and the machine-wide CLAUDE.md are in the image (Stage 6)"
+# Stage 7 (personal layer): quiet jobs, the secrets ledger, the channel switch, the quiet updater, setup from a description.
+for b in nisse-jobs nisse-secrets nisse-channel nisse-auto-update; do
+    [ -x "$root/usr/bin/$b" ] || fail "$b is not in the image (Stage 7)"
+done
+[ -f "$root/usr/share/nisse/setup-preamble.md" ] || fail "the approved setup preamble is not in the image (N-707, N-708)"
+[ -f "$root/usr/share/polkit-1/actions/org.nisse.update.policy" ] || fail "the Install Updates polkit action is not in the image (N-704)"
+for t in nisse-update-check.timer nisse-auto-update.timer; do
+    [ -L "$root/etc/systemd/system/timers.target.wants/$t" ] || fail "$t is not enabled in the image (N-704)"
+done
+[ ! -e "$root/var/lib/nisse/update/available" ] || fail "the image ships a count of waiting updates (N-704)"
+echo "ok   jobs, the secrets ledger, the channel switch, the quiet updater (timers enabled) and the setup preamble are in the image (Stage 7)"
+
 rm -rf "$grub_dir"
 echo "boot menu: the nisse GRUB theme (pictures, fonts, theme.txt) is on the ISO and in the image; the menu is nisse, More Ways to Start, in plain words"
 
