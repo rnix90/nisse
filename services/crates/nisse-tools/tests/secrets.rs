@@ -25,12 +25,21 @@ fn the_ledger_is_listed_without_values() {
 fn asking_for_a_secret_goes_to_the_person_through_the_daemon() {
     std::env::set_var("NISSE_SESSION", "s-42");
     let mut fake = FakeRunner::default();
-    // busctl, not gdbus: busctl takes each argument as a plain string of the given signature, gdbus parses GVariant text
-    fake.answer("busctl --user --json=short --timeout=900 call", 0, r#"{"type":"s","data":["stored"]}"#, "");
+    // busctl, not gdbus: busctl takes each argument as a plain string of the given signature, gdbus parses GVariant text.
+    // The ask returns an id at once and the wait is in slices of a minute: one call blocking for the whole wait can be cut
+    // off by the bus (as for approvals, nisse-guard-hook)
+    let bus = "busctl --user --json=short --timeout=90 call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1";
+    fake.answer(&format!("{bus} RequestSecret"), 0, r#"{"type":"s","data":["ask-1"]}"#, "");
+    fake.answer(&format!("{bus} WaitSecret"), 0, r#"{"type":"s","data":["stored"]}"#, "");
     let out = call("ask_secret", json!({"name": "github-token", "why": "To push to your repository."}), &mut fake).unwrap();
     assert_eq!(out["answer"], "stored");
-    let ran = fake.ran().join("\n");
-    assert!(ran.contains("org.nisse.Daemon1 RequestSecret sss github-token To push to your repository. s-42"), "{ran}");
+    assert_eq!(
+        fake.ran(),
+        [
+            format!("{bus} RequestSecret sss github-token To push to your repository. s-42"),
+            format!("{bus} WaitSecret su ask-1 60")
+        ]
+    );
     assert!(call("ask_secret", json!({"name": "Bad Name", "why": "x"}), &mut FakeRunner::default()).is_err());
 }
 

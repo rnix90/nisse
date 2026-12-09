@@ -56,6 +56,11 @@ async fn main() -> zbus::Result<()> {
     }
     // The AI's quiet jobs (N-701): the panel lists them and stops one.
     daemon = daemon.with_jobs(nisse_jobs::Paths::from_env(), Box::new(nisse_mcp_core::SystemRunner));
+    // The secrets ledger for Settings (N-706).
+    daemon = daemon.with_secrets(
+        Box::new(nisse_mcp_core::SystemRunner),
+        std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default()),
+    );
     daemon = daemon.with_screen_socket(nisse_daemon::screen::SOCKET.into());
     let screen_mark = nisse_daemon::screen::mark_path();
     if let Some(mark) = &screen_mark {

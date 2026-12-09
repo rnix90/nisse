@@ -14,6 +14,7 @@ nisse-audit = { path = "../nisse-audit" }
 nisse-config = { path = "../nisse-config" }
 nisse-jobs = { path = "../nisse-jobs" }
 nisse-mcp-core = { path = "../nisse-mcp-core" }
+nisse-secrets = { path = "../nisse-secrets" }
 nisse-proto = { path = "../nisse-proto" }
 serde.workspace = true
 serde_json.workspace = true

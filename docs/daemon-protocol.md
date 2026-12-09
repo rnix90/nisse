@@ -129,11 +129,18 @@ arguments name the client device (required where listed); the pairing in N-221 w
 | `Undo(snapshot, by)` | goes back to the state BEFORE the change `snapshot` (an entry's `id`) and restarts the computer at once; refused, in words, while any chat is working, for a number `ListUndo` does not list, for a change that was undone already and for a snapshot that cannot boot; the audit record `rollback` is written first |
 | `ListJobs` | the AI's quiet jobs (N-701), sorted by name, one JSON object per string: `name`, `purpose`, `schedule`, `command`, `session`, `created` and `last` (`result` ok or failed, `exit`, `finished`, `tail`; null before the first run); empty when the daemon was built without jobs |
 | `RemoveJob(name)` | stops a quiet job's timer and deletes it, the person's Stop button (N-701); the audit record `job-removed` (actor `person`); an unknown name is an error in words. Not offered to paired devices |
+| `RequestSecret(name, why, session)` | the AI asks the person for a secret (N-706): returns the ask's id at once and sends `SecretRequested`; the audit record `secret-asked` (name and why, never a value) |
+| `WaitSecret(id, seconds)` | waits up to `seconds` (1 to 60) for the answer: `pending`, `stored`, `declined` or `timed out` (15 minutes after the ask); an unknown id is an error |
+| `AnswerSecret(id, answer)` | the panel's answer, `stored` (it put the value in the wallet itself; the daemon never sees a value) or `declined`; once only; the audit record `secret-answered` |
+| `PendingSecrets` | the asks still waiting, oldest first, one JSON object per string: `id`, `name`, `why`, `session`, `asked_at` (unix seconds) |
+| `ListSecrets` | every secret this computer keeps, by area, without a value, as one JSON object (`nisse`, `wallet`, `wifi`, `keys`, `browser`, `errors`; `nisse_secrets::ledger`) |
+| `RemoveSecret(name)` | removes nisse's own secret `name` from the wallet; the audit record `secret-removed` (actor `person`). The six secret calls are not offered to paired devices |
 
 | Signal | When |
 |---|---|
 | `SessionEvent(session, event_json)` | each event, as it is recorded |
 | `SessionsChanged` | a session was made, renamed, closed, reopened or re-pointed |
+| `SecretRequested(id, name, why, session)` | the AI asks the person for a secret: the panel shows a password box (N-706) |
 | `ApprovalChanged(id, state)` | an approval was requested or decided |
 | `KillSwitchChanged(status_json)` | the kill switch was turned on or off |
 | `ScreenUseChanged(in_use)` | the AI started or stopped using the screen (N-621) |

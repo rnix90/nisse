@@ -29,6 +29,22 @@ fn home() -> PathBuf {
     PathBuf::from(std::env::var("HOME").unwrap_or_default())
 }
 
+/// Calls the daemon with busctl (each argument a plain string of the given signature) and returns its one string answer.
+fn daemon(run: &mut dyn Runner, call: &[&str]) -> Result<String, String> {
+    let mut argv: Vec<String> = ["busctl", "--user", "--json=short", "--timeout=90", "call", "org.nisse.Daemon1", "/org/nisse/Daemon1",
+                                 "org.nisse.Daemon1"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    argv.extend(call.iter().map(|s| s.to_string()));
+    let out = run.run(&argv, None)?;
+    if out.status != 0 {
+        return Err(format!("The nisse daemon could not be asked: {}", out.stderr.trim()));
+    }
+    let reply: Value = serde_json::from_str(out.stdout.trim()).map_err(|e| format!("The daemon's answer was not JSON: {e}"))?;
+    reply["data"][0].as_str().map(String::from).ok_or_else(|| "The daemon gave no answer.".into())
+}
+
 /// An environment variable name: a capital or '_' first, then capitals, digits and '_', at most 64.
 fn valid_variable(name: &str) -> bool {
     let mut bytes = name.bytes();
@@ -86,21 +102,15 @@ impl Tool for Ask {
         nisse_secrets::valid_name(name)?;
         let why = text(input, "why")?;
         let session = std::env::var("NISSE_SESSION").unwrap_or_default();
-        let timeout = format!("--timeout={ASK_WAIT}");
-        let argv: Vec<String> = [
-            "busctl", "--user", "--json=short", &timeout, "call", "org.nisse.Daemon1", "/org/nisse/Daemon1", "org.nisse.Daemon1",
-            "RequestSecret", "sss", name, why, &session,
-        ]
-        .iter()
-        .map(|s| s.to_string())
-        .collect();
-        let out = run.run(&argv, None)?;
-        if out.status != 0 {
-            return Err(format!("The panel could not be asked: {}", out.stderr.trim()));
+        let id = daemon(run, &["RequestSecret", "sss", name, why, &session])?;
+        // a minute at a time: one call that blocks for the whole wait can be cut off by the bus (as for approvals)
+        for _ in 0..(ASK_WAIT / 60 + 1) {
+            let answer = daemon(run, &["WaitSecret", "su", &id, "60"])?;
+            if answer != "pending" {
+                return Ok(json!({ "name": name, "answer": answer }));
+            }
         }
-        let reply: Value = serde_json::from_str(out.stdout.trim()).map_err(|e| format!("The daemon's answer was not JSON: {e}"))?;
-        let answer = reply["data"][0].as_str().unwrap_or("").to_string();
-        Ok(json!({ "name": name, "answer": answer }))
+        Ok(json!({ "name": name, "answer": "timed out" }))
     }
 }
 

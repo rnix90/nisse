@@ -131,6 +131,61 @@ struct Core {
     sudo_shim_dir: PathBuf,
     /// The quiet jobs the AI made (N-701), for the panel's list and Stop; `None` when the daemon was built without them.
     jobs: Option<Arc<JobsAccess>>,
+    /// The secrets ledger for Settings (N-706); `None` when the daemon was built without it.
+    secrets: Option<Arc<SecretsAccess>>,
+    /// The AI's asks for a secret, waiting on the person (N-706).
+    secret_asks: Arc<SecretAsks>,
+}
+
+/// What reads the secrets ledger and removes nisse's own secrets (N-706).
+pub struct SecretsAccess {
+    home: PathBuf,
+    runner: std::sync::Mutex<Box<dyn nisse_mcp_core::Runner + Send>>,
+}
+
+/// How long an ask for a secret waits for the person before it times out.
+const SECRET_ASK_SECS: i64 = 900;
+
+/// One ask for a secret (N-706). The value never comes here: the panel stores it in the wallet itself and answers stored.
+#[derive(Clone, serde::Serialize)]
+struct SecretAsk {
+    id: String,
+    name: String,
+    why: String,
+    session: String,
+    asked_at: i64,
+    #[serde(skip)]
+    answer: Option<String>,
+}
+
+#[derive(Default)]
+struct SecretAsks {
+    asks: std::sync::Mutex<HashMap<String, SecretAsk>>,
+    changed: tokio::sync::Notify,
+}
+
+fn unix_now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+impl SecretAsks {
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, SecretAsk>> {
+        self.asks.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// pending, stored, declined or timed out; None for an id never asked (or long gone).
+    fn state(&self, id: &str) -> Option<String> {
+        let asks = self.lock();
+        let ask = asks.get(id)?;
+        Some(match &ask.answer {
+            Some(answer) => answer.clone(),
+            None if unix_now() - ask.asked_at > SECRET_ASK_SECS => "timed out".into(),
+            None => "pending".into(),
+        })
+    }
 }
 
 /// Where the quiet jobs live and what runs systemctl for them (N-701).
@@ -400,6 +455,8 @@ impl Daemon {
                 snapshots: None,
                 undo: None,
                 jobs: None,
+                secrets: None,
+                secret_asks: Arc::new(SecretAsks::default()),
                 snapshot_told: Arc::new(std::sync::Mutex::new(HashSet::new())),
                 sudo_shim_dir: PathBuf::from(crate::sudo::DEFAULT_SHIM_DIR),
             },
@@ -584,6 +641,12 @@ impl Daemon {
         self
     }
 
+    /// Lets Settings list every secret by area and remove nisse's own (N-706): `ListSecrets` and `RemoveSecret`.
+    pub fn with_secrets(mut self, runner: Box<dyn nisse_mcp_core::Runner + Send>, home: PathBuf) -> Daemon {
+        self.core.secrets = Some(Arc::new(SecretsAccess { home, runner: std::sync::Mutex::new(runner) }));
+        self
+    }
+
     /// Lets the panel list the AI's quiet jobs and stop one (N-701): `ListJobs` and `RemoveJob`.
     pub fn with_jobs(mut self, paths: nisse_jobs::Paths, runner: Box<dyn nisse_mcp_core::Runner + Send>) -> Daemon {
         self.core.jobs = Some(Arc::new(JobsAccess { paths, runner: std::sync::Mutex::new(runner) }));
@@ -646,6 +709,12 @@ fn device_never(method: &str) -> bool {
             | "Undo" // going back to a snapshot restarts the computer (N-311)
             | "ListJobs"
             | "RemoveJob" // the jobs are for the person at the computer (N-701)
+            | "RequestSecret"
+            | "WaitSecret"
+            | "AnswerSecret"
+            | "PendingSecrets"
+            | "ListSecrets"
+            | "RemoveSecret" // secrets are typed and kept at the computer (N-706)
     )
 }
 
@@ -1582,6 +1651,120 @@ impl Daemon {
         Ok(lines.into_iter().map(|(_, _, j)| j).collect())
     }
 
+    /// The AI asks the person for a secret (N-706): returns the ask's id at once and sends `SecretRequested`; the panel shows a
+    /// password box, stores the value in the wallet itself and calls `AnswerSecret`. The AI's tool then waits with `WaitSecret`.
+    async fn request_secret(
+        &self,
+        name: String,
+        why: String,
+        session: String,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> zbus::fdo::Result<String> {
+        nisse_secrets::valid_name(&name).map_err(zbus::fdo::Error::InvalidArgs)?;
+        let why: String = why.chars().filter(|c| !c.is_control()).take(300).collect();
+        let id = Uuid::new_v4().to_string();
+        let ask = SecretAsk { id: id.clone(), name: name.clone(), why: why.clone(), session: session.clone(), asked_at: unix_now(), answer: None };
+        {
+            let mut asks = self.core.secret_asks.lock();
+            // forget asks long over
+            asks.retain(|_, a| unix_now() - a.asked_at <= 2 * SECRET_ASK_SECS);
+            asks.insert(id.clone(), ask);
+        }
+        let session_ref = (!session.is_empty()).then_some(session.as_str());
+        self.core.audit(session_ref, "claude", "secret-asked", serde_json::json!({ "name": name, "why": why }));
+        let _ = Self::secret_requested(&emitter, &id, &name, &why, &session).await;
+        Ok(id)
+    }
+
+    /// Waits up to `seconds` (1 to 60) for the answer to an ask: pending, stored, declined or timed out (after 15 minutes).
+    async fn wait_secret(&self, id: String, seconds: u32) -> zbus::fdo::Result<String> {
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(u64::from(seconds.clamp(1, 60)));
+        loop {
+            // made before the state is read, so an answer in between still wakes it
+            let changed = self.core.secret_asks.changed.notified();
+            let state = self
+                .core
+                .secret_asks
+                .state(&id)
+                .ok_or_else(|| zbus::fdo::Error::Failed(format!("There is no ask for a secret with the id {id}.")))?;
+            if state != "pending" {
+                return Ok(state);
+            }
+            if tokio::time::timeout_at(deadline, changed).await.is_err() {
+                return Ok(self.core.secret_asks.state(&id).unwrap_or_else(|| "timed out".into()));
+            }
+        }
+    }
+
+    /// The panel's answer to an ask: stored (the value is in the wallet) or declined. Once only.
+    async fn answer_secret(&self, id: String, answer: String) -> zbus::fdo::Result<()> {
+        if answer != "stored" && answer != "declined" {
+            return Err(zbus::fdo::Error::InvalidArgs(format!("{answer:?} is not an answer: stored or declined.")));
+        }
+        let (name, session) = {
+            let mut asks = self.core.secret_asks.lock();
+            let ask = asks
+                .get_mut(&id)
+                .ok_or_else(|| zbus::fdo::Error::Failed(format!("There is no ask for a secret with the id {id}.")))?;
+            if ask.answer.is_some() || unix_now() - ask.asked_at > SECRET_ASK_SECS {
+                return Err(zbus::fdo::Error::Failed(format!("The ask for {} was already answered or timed out.", ask.name)));
+            }
+            ask.answer = Some(answer.clone());
+            (ask.name.clone(), ask.session.clone())
+        };
+        self.core.secret_asks.changed.notify_waiters();
+        let session_ref = (!session.is_empty()).then_some(session.as_str());
+        self.core.audit(session_ref, "person", "secret-answered", serde_json::json!({ "name": name, "answer": answer }));
+        Ok(())
+    }
+
+    /// The asks still waiting on the person, oldest first, one JSON object per string: `id`, `name`, `why`, `session`,
+    /// `asked_at` (unix seconds). For a panel that starts while an ask waits.
+    async fn pending_secrets(&self) -> Vec<String> {
+        let now = unix_now();
+        let mut asks: Vec<SecretAsk> = self
+            .core
+            .secret_asks
+            .lock()
+            .values()
+            .filter(|a| a.answer.is_none() && now - a.asked_at <= SECRET_ASK_SECS)
+            .cloned()
+            .collect();
+        asks.sort_by_key(|a| a.asked_at);
+        asks.iter().filter_map(|a| serde_json::to_string(a).ok()).collect()
+    }
+
+    /// Every secret this computer keeps, by area, without a value (`nisse_secrets::ledger`), as one JSON object.
+    async fn list_secrets(&self) -> zbus::fdo::Result<String> {
+        let Some(secrets) = self.core.secrets.clone() else {
+            return Err(zbus::fdo::Error::Failed("This daemon was built without the secrets ledger.".into()));
+        };
+        let ledger = tokio::task::spawn_blocking(move || {
+            let mut runner = secrets.runner.lock().unwrap_or_else(|p| p.into_inner());
+            nisse_secrets::ledger(runner.as_mut(), &secrets.home)
+        })
+        .await
+        .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))?;
+        Ok(ledger.to_string())
+    }
+
+    /// Removes nisse's own secret `name` from the wallet (Settings' Remove). Recorded in the audit log.
+    async fn remove_secret(&self, name: String) -> zbus::fdo::Result<()> {
+        let Some(secrets) = self.core.secrets.clone() else {
+            return Err(zbus::fdo::Error::Failed("This daemon was built without the secrets ledger.".into()));
+        };
+        let gone = name.clone();
+        tokio::task::spawn_blocking(move || {
+            let mut runner = secrets.runner.lock().unwrap_or_else(|p| p.into_inner());
+            nisse_secrets::remove(runner.as_mut(), &gone)
+        })
+        .await
+        .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))?
+        .map_err(zbus::fdo::Error::Failed)?;
+        self.core.audit(None, "person", "secret-removed", serde_json::json!({ "name": name }));
+        Ok(())
+    }
+
     /// The AI's quiet jobs (N-701), sorted by name, one JSON object per string: `name`, `purpose`, `schedule`, `command`,
     /// `session`, `created` and `last` (`result` ok or failed, `exit`, `finished`, `tail`; null before the first run).
     async fn list_jobs(&self) -> Vec<String> {
@@ -2048,6 +2231,10 @@ impl Daemon {
             .map_err(approval_error)?;
         Ok(approval_json(&approval))
     }
+
+    /// The AI asks the person for a secret (N-706): the panel shows a password box for `name`, saying `why`.
+    #[zbus(signal)]
+    async fn secret_requested(emitter: &SignalEmitter<'_>, id: &str, name: &str, why: &str, session: &str) -> zbus::Result<()>;
 
     /// The session list changed (made, renamed or closed): clients call `ListSessions` again.
     #[zbus(signal)]
