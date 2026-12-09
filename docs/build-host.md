@@ -125,6 +125,9 @@ the ISO build failed at its package step). The `updates` and `updates-testing` r
 (`sudo dnf config-manager setopt updates.enabled=0 updates-testing.enabled=0`), so installs come from the release repository the
 image uses. The VM was put back on the release set with `sudo dnf downgrade -y --allowerasing 'qt6-*'`.
 
+The panel needs `kf6-kidletime-devel` (N-704, installed 2026-12-09 from the release repository: `sudo dnf install -y
+kf6-kidletime-devel`).
+
 `build/build-all.sh` now runs `tools/rpm/check-installable.sh` before kiwi: it resolves every nisse package of the image against the
 Fedora release repository plus `out/repo` in an empty install root, so this kind of drift fails in seconds with the missing provides
 named (unit test: `tests/build/test_check_installable.sh`). `build/build-all.sh` rebuilds every package and the ISO in one go.

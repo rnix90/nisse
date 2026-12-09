@@ -1,0 +1,10 @@
+[Unit]
+Description=nisse: look every 15 minutes whether the security updates can go in
+Documentation=file:///usr/share/doc/nisse-update/safe-apply.md
+
+[Timer]
+OnBootSec=20min
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target

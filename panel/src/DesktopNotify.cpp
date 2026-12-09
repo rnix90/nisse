@@ -26,15 +26,16 @@ QString DesktopNotify::soundName()
     return QStringLiteral("nisse-needs-you");
 }
 
-QDBusMessage DesktopNotify::message(const QString &title, const QString &body)
+QDBusMessage DesktopNotify::message(const QString &title, const QString &body, const QStringList &choices, bool urgent)
 {
     QDBusMessage message = QDBusMessage::createMethodCall(kService, kPath, kService, QStringLiteral("Notify"));
     QVariantMap hints;
     hints.insert(QStringLiteral("desktop-entry"), QStringLiteral("nisse-panel"));
-    hints.insert(QStringLiteral("urgency"), QVariant::fromValue(static_cast<uchar>(2)));
-    hints.insert(QStringLiteral("sound-name"), soundName()); // freedesktop notification spec: a themed sound name
+    hints.insert(QStringLiteral("urgency"), QVariant::fromValue(static_cast<uchar>(urgent ? 2 : 1)));
+    if (urgent)
+        hints.insert(QStringLiteral("sound-name"), soundName()); // freedesktop notification spec: a themed sound name
     message << QStringLiteral("nisse") << uint(0) << QStringLiteral("nisse-panel") << title << body
-            << QStringList{QStringLiteral("default"), QStringLiteral("Open")} << hints << int(-1);
+            << (QStringList{QStringLiteral("default"), QStringLiteral("Open")} + choices) << hints << int(-1);
     return message;
 }
 
@@ -45,14 +46,13 @@ QDBusMessage DesktopNotify::closeMessage(uint id)
     return message;
 }
 
-int DesktopNotify::show(const QString &title, const QString &body)
+int DesktopNotify::show(const QString &title, const QString &body, const QStringList &choices, bool urgent)
 {
     const int key = ++m_next;
-    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message(title, body)), this);
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message(title, body, choices, urgent)), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, key](QDBusPendingCallWatcher *w) {
         const QDBusPendingReply<uint> reply = *w;
         if (reply.isValid()) {
-            m_ours.insert(reply.value());
             shown(key, reply.value());
         } else {
             m_closeWhenKnown.remove(key); // an error (no notification service) just means no notice, so nothing to close
@@ -64,6 +64,8 @@ int DesktopNotify::show(const QString &title, const QString &body)
 
 void DesktopNotify::shown(int key, uint id)
 {
+    m_ours.insert(id);
+    m_keys.insert(id, key);
     if (m_closeWhenKnown.remove(key)) {
         m_closed.insert(key);
         m_send(closeMessage(id));
@@ -86,6 +88,10 @@ void DesktopNotify::close(int key)
 
 void DesktopNotify::onActionInvoked(uint id, const QString &action)
 {
-    if (m_ours.contains(id) && action == QLatin1String("default"))
+    if (!m_ours.contains(id))
+        return;
+    if (action == QLatin1String("default"))
         emit activated();
+    else
+        emit actionChosen(m_keys.value(id), action);
 }

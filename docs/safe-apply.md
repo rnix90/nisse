@@ -197,6 +197,21 @@ fingerprint and the update goes ahead. If dnf cannot say, there is no fingerprin
 | `tests/e2e/test_rollback.sh` | host (QEMU, installed disk) | the real thing, twice: a broken update rolled back by the watchdog (old packages back, writable root, snapshots, GRUB disarmed, the record, home untouched, the same update skipped, a different one verified), and an update that never finishes booting, where GRUB falls back and the watchdog settles it |
 | `tests/iso/test_iso_contents.sh` | ISO rebuild (queued) | the package is in the image |
 
+## The quiet updater (N-704)
+
+Bert's N-703: security updates apply by themselves when the machine is idle and on power, everything else waits for the
+person. `nisse-auto-update` (this package) does the system's part, the panel the person's.
+
+| Piece | What it does |
+|---|---|
+| `nisse-update-check.timer` | daily (and 15 minutes after start): `nisse-auto-update check` counts the waiting updates with a dry run into `/var/lib/nisse/update/available` (`security=`, `other=`, `checked-at=`); nothing is installed |
+| `nisse-auto-update.timer` | every 15 minutes, on mains power only: `nisse-auto-update tick` runs `nisse-apply-updates run --dnf-arg=--security` when security updates wait, nothing is running or waiting to be verified, it was not tried since the last count, and every graphical session has been idle for 15 minutes (or there is none). No reboot: the update is verified at the next start, and undone by the watchdog if that fails |
+| the panel's idle file | KDE's idle detection is only seen inside the session (Plasma does not tell logind, and `GetSessionIdleTime` is not supported on Wayland: spike 2026-12-09), so the panel writes `$XDG_RUNTIME_DIR/nisse/idle-since` (when the person went idle) and removes it when they are back or the panel quits; a session without it counts as busy |
+| the panel's offer | "Updates Are Ready" with Install and Later when other updates wait, nothing is pending and it was not offered in the last day; Install runs `pkexec nisse-apply-updates run` (the polkit action `org.nisse.update.install`, an administrator's password every time); a notice says to restart when it is done |
+
+Tests: `tests/shell/test_nisse_auto_update.sh` (the counts, every condition of the tick, one try per count), the panel's
+`tst_updateoffer` and `tst_notify`, and `tools/vm/autoupdate_check.py` on an installed disk (below).
+
 ## Handed on
 
 - N-309 (done): the health check runs after the reboot and calls `nisse-apply-updates verified` when the machine is good.
@@ -210,5 +225,4 @@ fingerprint and the update goes ahead. If dnf cannot say, there is no fingerprin
   is passwordless; the rollback asks in the password popup. N-312 proves the excluded subvolumes with a data subvolume.
 - The notice's Cancel button and the after-rollback notice are checked in unit tests with a stand-in `notify-send`; a real
   click on a real Plasma notification is a GATE 3 hand check.
-- N-703/N-704 decide when it runs and when it may reboot; the panel and the AI will call it through the daemon's sudo
-  helper path.
+- N-703/N-704 (done): the quiet updater below decides when it runs; it never reboots by itself.

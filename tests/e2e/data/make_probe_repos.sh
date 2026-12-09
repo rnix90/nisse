@@ -24,5 +24,35 @@ cp "$v1" "$out/pack/probe-1.0.rpm"
 for r in none good good2 bad broken; do mkdir -p "$out/pack/repo-$r"; done
 cp "$v1" "$out/pack/repo-none/"; cp "$v2" "$out/pack/repo-good/"; cp "$v25" "$out/pack/repo-good2/"; cp "$v3" "$out/pack/repo-bad/"; cp "$v4" "$out/pack/repo-broken/"
 for r in none good good2 bad broken; do createrepo_c "$out/pack/repo-$r" >/dev/null; done
+# N-704: the same good and broken updates published as SECURITY updates (an updateinfo advisory), for the quiet updater
+#   repo-sec-good/     probe 2.0 under a security advisory
+#   repo-sec-broken/   probe 4.0 (its health check always fails) under a security advisory
+advisory() { # repo version
+    cat > "$top/updateinfo.xml" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<updates>
+  <update from="nisse-e2e" status="stable" type="security" version="1">
+    <id>NISSE-E2E-$2</id>
+    <title>nisse e2e probe security fix $2</title>
+    <issued date="2026-12-09 00:00:00"/>
+    <severity>Important</severity>
+    <description>A pretend security fix for the quiet updater's test.</description>
+    <pkglist>
+      <collection short="e2e">
+        <name>nisse e2e</name>
+        <package name="nisse-e2e-probe" version="$2" release="1" epoch="0" arch="noarch">
+          <filename>nisse-e2e-probe-$2-1.noarch.rpm</filename>
+        </package>
+      </collection>
+    </pkglist>
+  </update>
+</updates>
+EOF
+    modifyrepo_c --mdtype=updateinfo "$top/updateinfo.xml" "$out/pack/repo-$1/repodata" >/dev/null
+}
+mkdir -p "$out/pack/repo-sec-good" "$out/pack/repo-sec-broken"
+cp "$v2" "$out/pack/repo-sec-good/"; cp "$v4" "$out/pack/repo-sec-broken/"
+createrepo_c "$out/pack/repo-sec-good" >/dev/null; advisory sec-good 2.0
+createrepo_c "$out/pack/repo-sec-broken" >/dev/null; advisory sec-broken 4.0
 tar -C "$out/pack" -czf "$out/probe-repos.tgz" .
 ls -l "$out/probe-repos.tgz"

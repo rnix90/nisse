@@ -8,6 +8,9 @@
 #include "Sidebar.h"
 #include "TrayCounts.h"
 #include "TrayItem.h"
+#include "DesktopNotify.h"
+#include "IdleReporter.h"
+#include "UpdateOffer.h"
 
 #include <QCoreApplication>
 #include <QEvent>
@@ -22,6 +25,9 @@
 #include <QMap>
 #include <QTextStream>
 #include <QTimer>
+#include <QProcess>
+#include <QDateTime>
+#include <KIdleTime>
 #include <memory>
 
 // Headless check used by tests/e2e/panel_daemon.sh: one round trip through the daemon, then exit.
@@ -446,6 +452,50 @@ int main(int argc, char *argv[])
     QObject::connect(&client, &DaemonClient::connectionChanged, &app, readJobs);
     jobsTimer.start(60 * 1000);
     QTimer::singleShot(0, &app, readJobs);
+
+    // The quiet updater (N-704): the panel tells it when the person is away (KDE's idle detection is only seen inside the
+    // session) and offers the updates that wait for the person, once a day at most.
+    IdleReporter idle(IdleReporter::defaultPath());
+    KIdleTime *idleTime = KIdleTime::instance();
+    const int idleAfterMs = 60 * 1000;
+    const int idleId = idleTime->addIdleTimeout(idleAfterMs);
+    QObject::connect(idleTime, &KIdleTime::timeoutReached, &app, [&](int id, int) {
+        if (id != idleId)
+            return;
+        idle.idleSince(QDateTime::currentSecsSinceEpoch() - idleAfterMs / 1000);
+        idleTime->catchNextResumeEvent();
+    });
+    QObject::connect(idleTime, &KIdleTime::resumingFromIdle, &app, [&] { idle.active(); });
+    UpdateOffer updateOffer;
+    DesktopNotify updateNotice;
+    QTimer offerTimer;
+    auto maybeOffer = [&] {
+        if (!updateOffer.due())
+            return;
+        updateOffer.offered();
+        const int n = updateOffer.waiting();
+        updateNotice.show(QStringLiteral("Updates Are Ready"),
+                          n == 1 ? QStringLiteral("1 update is ready to install.") : QStringLiteral("%1 updates are ready to install.").arg(n),
+                          {QStringLiteral("install"), QStringLiteral("Install"), QStringLiteral("later"), QStringLiteral("Later")}, false);
+    };
+    QObject::connect(&updateNotice, &DesktopNotify::actionChosen, &app, [&](int, const QString &action) {
+        if (action != QLatin1String("install"))
+            return; // Later: asked again the next day
+        const QStringList command = UpdateOffer::installCommand();
+        auto *install = new QProcess(&app);
+        QObject::connect(install, &QProcess::finished, &app, [&, install](int code, QProcess::ExitStatus status) {
+            install->deleteLater();
+            if (status == QProcess::NormalExit && code == 0)
+                updateNotice.show(QStringLiteral("Updates Installed"), QStringLiteral("Restart the computer to finish."), {}, false);
+            else if (status != QProcess::NormalExit || (code != 126 && code != 127)) // 126, 127: the password box was closed
+                updateNotice.show(QStringLiteral("Updates Not Installed"),
+                                  QStringLiteral("The updates could not be installed, and nothing was changed."), {}, false);
+        });
+        install->start(command.first(), command.mid(1));
+    });
+    QObject::connect(&offerTimer, &QTimer::timeout, &app, maybeOffer);
+    offerTimer.start(60 * 60 * 1000);
+    QTimer::singleShot(5 * 60 * 1000, &app, maybeOffer);
     QObject::connect(&client, &DaemonClient::pendingCountChanged, &app, refreshTray);
     QObject::connect(&client, &DaemonClient::killSwitchChanged, &app, refreshTray);
     QObject::connect(&client, &DaemonClient::screenUseChanged, &app, refreshTray);

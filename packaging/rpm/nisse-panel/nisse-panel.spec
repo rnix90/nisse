@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        36%{?dist}
+Release:        37%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -15,8 +15,13 @@ BuildRequires:  qt6-qtbase-devel
 BuildRequires:  qt6-qtdeclarative-devel
 # the sidebar is a layer-shell surface (N-415a)
 BuildRequires:  layer-shell-qt-devel
+# KDE's idle detection: the panel tells the quiet updater when the person is away (N-704)
+BuildRequires:  kf6-kidletime-devel
 # the undone changes and the undo rows of System History come from the daemon (N-311a)
 Requires:       nisse-daemon >= 0.1-36
+Requires:       kf6-kidletime
+# the quiet updater's counts and the polkit action Install asks through (N-704)
+Requires:       nisse-update >= 0.1-10
 Requires:       qt6-qtdeclarative
 # the layer-shell plugin is loaded at run time, not linked, so it is not found by the automatic dependencies
 Requires:       layer-shell-qt
@@ -74,6 +79,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-37
+- The panel tells the quiet updater when the person has been away (KDE's idle detection) and offers the updates that wait for them once a day, with Install and Later (N-704)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-36
 - Saved Passwords became Secrets: every secret by area without a value, nisse's own added and removed there; when Claude asks for a secret the Approvals page shows a password box (N-706)
 

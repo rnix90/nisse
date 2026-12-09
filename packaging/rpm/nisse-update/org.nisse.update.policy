@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<!-- N-704: the person's Install in the panel's "Updates Are Ready" notice runs safe-apply for every waiting update. For the
+     person at the computer, after an administrator's password, every time (a named route like the choices one, N-602).
+     The message stays on one line (polkit keeps only the last line of a longer one). -->
+<policyconfig>
+  <vendor>nisse</vendor>
+  <action id="org.nisse.update.install">
+    <description>Install Updates</description>
+    <message><![CDATA[Installing the waiting updates needs an administrator's password.<br>$(command_line)]]></message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/nisse-apply-updates</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">run</annotate>
+  </action>
+</policyconfig>

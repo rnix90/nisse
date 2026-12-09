@@ -4,6 +4,7 @@
 #include "DesktopNotify.h"
 
 #include <QDBusMessage>
+#include <QSignalSpy>
 #include <QtTest>
 
 namespace {
@@ -72,6 +73,29 @@ private slots:
         QCOMPARE(sent[1].arguments().at(0).value<uint>(), uint(100));
         d.close(8);
         QCOMPARE(sent.size(), 2); // never closed twice
+    }
+
+    // N-704: "Updates Are Ready" offers choices (Install, Later) and is not urgent: no "needs you" sound for it
+    void aNoticeCanOfferChoicesAndSaysWhichWasPicked()
+    {
+        const QStringList choices{QStringLiteral("install"), QStringLiteral("Install"), QStringLiteral("later"), QStringLiteral("Later")};
+        const QDBusMessage m = DesktopNotify::message(QStringLiteral("Updates Are Ready"), QStringLiteral("b"), choices, false);
+        QCOMPARE(m.arguments().at(5).toStringList(), QStringList({QStringLiteral("default"), QStringLiteral("Open")}) + choices);
+        QCOMPARE(hints(m).value(QStringLiteral("urgency")).value<uchar>(), uchar(1));
+        QVERIFY(!hints(m).contains(QStringLiteral("sound-name")));
+
+        DesktopNotify d;
+        d.setSender([](const QDBusMessage &) {});
+        QSignalSpy chosen(&d, &DesktopNotify::actionChosen);
+        QSignalSpy opened(&d, &DesktopNotify::activated);
+        d.shown(7, 77);
+        QMetaObject::invokeMethod(&d, "onActionInvoked", Q_ARG(uint, 77), Q_ARG(QString, QStringLiteral("install")));
+        QCOMPARE(chosen.count(), 1);
+        QCOMPARE(chosen.at(0).at(0).toInt(), 7);
+        QCOMPARE(chosen.at(0).at(1).toString(), QStringLiteral("install"));
+        QCOMPARE(opened.count(), 0);
+        QMetaObject::invokeMethod(&d, "onActionInvoked", Q_ARG(uint, 88), Q_ARG(QString, QStringLiteral("install")));
+        QCOMPARE(chosen.count(), 1); // not one of ours
     }
 };
 

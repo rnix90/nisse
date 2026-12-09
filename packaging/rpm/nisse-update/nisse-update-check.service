@@ -1,0 +1,13 @@
+[Unit]
+Description=nisse: count the waiting updates
+Documentation=file:///usr/share/doc/nisse-update/safe-apply.md
+ConditionKernelCommandLine=!rd.live.image
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+# a dry run: nothing is installed; the security updates are applied by nisse-auto-update.service, the rest offered by the panel
+Type=oneshot
+ExecStart=/usr/bin/nisse-auto-update check
+Nice=10
+IOSchedulingClass=idle

@@ -2,3 +2,6 @@
 enable nisse-health-check.service
 # the watchdog watches that verdict and undoes a failed update (it ends at once when nothing waits)
 enable nisse-update-watchdog.service
+# the quiet updater (N-704): count the waiting updates daily; apply the security ones when idle and on power
+enable nisse-update-check.timer
+enable nisse-auto-update.timer

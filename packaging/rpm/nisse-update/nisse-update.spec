@@ -3,7 +3,7 @@
 
 Name:           nisse-update
 Version:        0.1
-Release:        9%{?dist}
+Release:        10%{?dist}
 Summary:        Update the system with a way back: snapshot, update, verify
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -15,6 +15,8 @@ Requires:       nisse-snapshots
 Requires:       util-linux-core
 Requires:       btrfs-progs
 Requires:       /usr/bin/notify-send
+# the person's Install of the waiting updates asks through polkit (N-704)
+Requires:       polkit
 Recommends:     nisse-hw
 %{?systemd_requires}
 
@@ -30,6 +32,12 @@ Source12:       nisse-update-watchdog.service
 Source13:       nisse-update-notice.desktop
 Source14:       90-nisse-pin.repo
 Source15:       90-nisse-updates.conf
+Source16:       nisse-auto-update
+Source17:       nisse-update-check.service
+Source18:       nisse-update-check.timer
+Source19:       nisse-auto-update.service
+Source20:       nisse-auto-update.timer
+Source21:       org.nisse.update.policy
 
 %description
 The safe-apply flow. nisse-apply-updates takes a snapshot of the root file
@@ -78,16 +86,22 @@ install -Dpm 0755 %{SOURCE10} %{buildroot}%{_bindir}/nisse-update-watchdog
 install -Dpm 0755 %{SOURCE11} %{buildroot}%{_bindir}/nisse-update-notice
 install -Dpm 0644 %{SOURCE12} %{buildroot}%{_unitdir}/nisse-update-watchdog.service
 install -Dpm 0644 %{SOURCE13} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-update-notice.desktop
+install -Dpm 0755 %{SOURCE16} %{buildroot}%{_bindir}/nisse-auto-update
+install -Dpm 0644 %{SOURCE17} %{buildroot}%{_unitdir}/nisse-update-check.service
+install -Dpm 0644 %{SOURCE18} %{buildroot}%{_unitdir}/nisse-update-check.timer
+install -Dpm 0644 %{SOURCE19} %{buildroot}%{_unitdir}/nisse-auto-update.service
+install -Dpm 0644 %{SOURCE20} %{buildroot}%{_unitdir}/nisse-auto-update.timer
+install -Dpm 0644 %{SOURCE21} %{buildroot}%{_datadir}/polkit-1/actions/org.nisse.update.policy
 install -Dpm 0644 %{SOURCE14} %{buildroot}%{_datadir}/dnf5/repos.override.d/90-nisse-pin.repo
 install -Dpm 0644 %{SOURCE15} %{buildroot}%{_datadir}/dnf5/libdnf.conf.d/90-nisse-updates.conf
 install -Dpm 0644 %{nisse_root}/docs/safe-apply.md %{buildroot}%{_docdir}/nisse-update/safe-apply.md
 install -d %{buildroot}%{_sharedstatedir}/nisse/update
 
 %post
-%systemd_post nisse-health-check.service nisse-update-watchdog.service
+%systemd_post nisse-health-check.service nisse-update-watchdog.service nisse-update-check.timer nisse-auto-update.timer
 
 %preun
-%systemd_preun nisse-health-check.service nisse-update-watchdog.service
+%systemd_preun nisse-health-check.service nisse-update-watchdog.service nisse-update-check.timer nisse-auto-update.timer
 
 %files
 %license licenses/LICENSE
@@ -99,6 +113,7 @@ install -d %{buildroot}%{_sharedstatedir}/nisse/update
 %{_bindir}/nisse-rollback
 %{_bindir}/nisse-update-watchdog
 %{_bindir}/nisse-update-notice
+%{_bindir}/nisse-auto-update
 %{_prefix}/lib/nisse/health.d/10-boot
 %{_prefix}/lib/nisse/health.d/20-network
 %{_prefix}/lib/nisse/health.d/30-services
@@ -106,11 +121,19 @@ install -d %{buildroot}%{_sharedstatedir}/nisse/update
 %{_datadir}/nisse/health/services.d/00-core.list
 %{_unitdir}/nisse-health-check.service
 %{_unitdir}/nisse-update-watchdog.service
+%{_unitdir}/nisse-update-check.service
+%{_unitdir}/nisse-update-check.timer
+%{_unitdir}/nisse-auto-update.service
+%{_unitdir}/nisse-auto-update.timer
+%{_datadir}/polkit-1/actions/org.nisse.update.policy
 %{_presetdir}/85-nisse-update.preset
 %config(noreplace) %{_sysconfdir}/xdg/autostart/nisse-update-notice.desktop
 %dir %{_sharedstatedir}/nisse/update
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-10
+- The quiet updater: the waiting updates are counted daily, the security ones applied through safe-apply when every desktop session has been idle 15 minutes and the computer is on power; the person's Install of the rest asks through polkit (N-704)
+
 * Mon Dec 07 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-9
 - A failed update is always undone: the warning has no Keep the Update button and says to save one's work (N-310a)
 

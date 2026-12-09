@@ -1,0 +1,16 @@
+[Unit]
+Description=nisse: apply the security updates while the computer is idle
+Documentation=file:///usr/share/doc/nisse-update/safe-apply.md
+ConditionKernelCommandLine=!rd.live.image
+# on mains power only (a computer without a battery counts as on power)
+ConditionACPower=true
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+# does nothing unless security updates wait, nothing is pending and every desktop session has been idle 15 minutes (N-704);
+# then safe-apply, with no reboot (the update is verified at the next start)
+Type=oneshot
+ExecStart=/usr/bin/nisse-auto-update tick
+Nice=10
+IOSchedulingClass=idle

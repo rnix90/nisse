@@ -5,6 +5,7 @@ project(nisse-panel VERSION 0.1 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 DBus Network QuickTest Test)
+find_package(KF6IdleTime REQUIRED) # the panel tells the quiet updater when the person is away (N-704); kf6-kidletime-devel
 find_package(LayerShellQt REQUIRED) # the sidebar is a layer-shell surface (N-415a); layer-shell-qt-devel in the build VM
 qt_standard_project_setup(REQUIRES 6.5)
 
@@ -17,9 +18,9 @@ qt_add_qml_module(nisse-panel
             src/MicWatcher.h src/MicWatcher.cpp src/DesktopNotify.h src/DesktopNotify.cpp src/LauncherBadge.h src/LauncherBadge.cpp
             src/Sidebar.h src/Sidebar.cpp src/PanelService.h src/PanelService.cpp src/LayerShellDock.h src/LayerShellDock.cpp
             src/TrayState.h src/TrayState.cpp src/TrayItem.h src/TrayItem.cpp src/TrayCounts.h src/SecretStore.h src/SecretStore.cpp src/ChoiceStore.h src/ChoiceStore.cpp
-            src/SetupText.h src/SetupText.cpp
+            src/SetupText.h src/SetupText.cpp src/UpdateOffer.h src/UpdateOffer.cpp src/IdleReporter.h src/IdleReporter.cpp
 )
-target_link_libraries(nisse-panel PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Network LayerShellQt::Interface)
+target_link_libraries(nisse-panel PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Network LayerShellQt::Interface KF6::IdleTime)
 install(TARGETS nisse-panel RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 enable_testing()
@@ -60,6 +61,13 @@ add_test(NAME tst_notifier COMMAND tst_notifier)
 set_tests_properties(tst_notifier PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # The taskbar badge message and its change-only sending (no bus needed).
+# The quiet updater's offer and the idle file (N-704).
+add_executable(tst_updateoffer tests/tst_updateoffer.cpp src/UpdateOffer.cpp src/IdleReporter.cpp)
+target_include_directories(tst_updateoffer PRIVATE src)
+target_link_libraries(tst_updateoffer PRIVATE Qt6::Test Qt6::Core)
+add_test(NAME tst_updateoffer COMMAND tst_updateoffer)
+set_tests_properties(tst_updateoffer PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 add_executable(tst_badge tests/tst_badge.cpp src/LauncherBadge.cpp)
 target_include_directories(tst_badge PRIVATE src)
 target_link_libraries(tst_badge PRIVATE Qt6::Test Qt6::Core Qt6::DBus)

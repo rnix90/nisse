@@ -1,0 +1,107 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# nisse-auto-update: the quiet updater (ledger N-704, per Bert's N-703: security updates apply by themselves when the machine
+# is idle and on power, everything else waits for the person).
+#
+#   nisse-auto-update check    count the waiting updates (a dry run, nothing installed) into $state_dir/available:
+#                              security=N  other=N  checked-at=EPOCH     (nisse-update-check.timer, daily)
+#   nisse-auto-update tick     apply the security updates through safe-apply when there are some, the update state is idle
+#                              (nothing running or waiting to be verified), and every graphical session has been idle for
+#                              15 minutes or there is none (nisse-auto-update.timer, every 15 minutes, on AC power only)
+#
+# Idle comes from the panel: in each graphical session it keeps /run/user/UID/nisse/idle-since (the time the person went
+# idle, by KDE's own idle detection; no file while they are active). A session without that file counts as busy. Plasma
+# does not tell logind (spike, 2026-12-09), so there is no system-wide idle signal to use instead.
+#
+# Safe-apply does the rest (docs/safe-apply.md): a snapshot pair, no reboot (the update is verified at the next start, and
+# rolled back by the watchdog if that fails, N-310); a set that was rolled back is not tried again until it changes. The
+# other updates are offered by the panel ("Updates Are Ready", Install and Later).
+#
+# Test overrides (never set in production): NISSE_STATE_DIR, NISSE_DNF, NISSE_LOGINCTL, NISSE_APPLY, NISSE_RUNTIME_ROOT,
+# NISSE_NOW, NISSE_IDLE_SECONDS.
+set -u
+
+state_dir="${NISSE_STATE_DIR:-/var/lib/nisse/update}"
+dnf="${NISSE_DNF:-dnf}"
+loginctl="${NISSE_LOGINCTL:-loginctl}"
+apply="${NISSE_APPLY:-/usr/bin/nisse-apply-updates}"
+runtime_root="${NISSE_RUNTIME_ROOT:-/run/user}"
+idle_needed="${NISSE_IDLE_SECONDS:-900}"
+available="$state_dir/available"
+
+say() { echo "nisse-auto-update: $*"; }
+now() { echo "${NISSE_NOW:-$(date +%s)}"; }
+value() { [ -f "$2" ] && sed -n "s/^$1=//p" "$2" | tail -n 1; }
+
+# How many packages a dry run would upgrade: the "Upgrading: N packages" of dnf's Transaction Summary, 0 for "Nothing to
+# do.", nothing (and status 1) when dnf could not tell.
+count() {
+    out="$("$dnf" upgrade --refresh --assumeno "$@" 2>&1)"
+    n="$(printf '%s\n' "$out" | sed -n 's/^ *Upgrading: *\([0-9][0-9]*\) package.*/\1/p' | head -n 1)"
+    if [ -n "$n" ]; then
+        echo "$n"
+    elif printf '%s\n' "$out" | grep -q '^Nothing to do'; then
+        echo 0
+    else
+        say "dnf could not tell what is waiting: $(printf '%s\n' "$out" | tail -n 1)" >&2
+        return 1
+    fi
+}
+
+check() {
+    security="$(count --security)" || return 1
+    all="$(count)" || return 1
+    other=$((all - security))
+    [ "$other" -ge 0 ] || other=0
+    mkdir -p "$state_dir"
+    printf 'security=%s\nother=%s\nchecked-at=%s\n' "$security" "$other" "$(now)" > "$available.new" && mv "$available.new" "$available"
+    say "waiting: $security security, $other other"
+}
+
+# 0 when every graphical session has been idle long enough (or there is none).
+everyone_idle() {
+    sessions="$("$loginctl" list-sessions --no-legend 2>/dev/null | awk '{print $1}')"
+    for id in $sessions; do
+        props="$("$loginctl" show-session "$id" -p Type -p User 2>/dev/null)"
+        type="$(printf '%s\n' "$props" | sed -n 's/^Type=//p')"
+        uid="$(printf '%s\n' "$props" | sed -n 's/^User=//p')"
+        case "$type" in wayland | x11) ;; *) continue ;; esac
+        since="$(cat "$runtime_root/$uid/nisse/idle-since" 2>/dev/null)"
+        case "$since" in '' | *[!0-9]*) say "session $id is in use"; return 1 ;; esac
+        if [ $(($(now) - since)) -lt "$idle_needed" ]; then
+            say "session $id has been idle only $(($(now) - since)) seconds"
+            return 1
+        fi
+    done
+    return 0
+}
+
+tick() {
+    security="$(value security "$available")"
+    case "$security" in '' | *[!0-9]*) say "nothing counted yet"; return 0 ;; esac
+    if [ "$security" -eq 0 ]; then
+        say "no security updates waiting"
+        return 0
+    fi
+    state="$(value state "$state_dir/state")"
+    case "${state:-idle}" in
+        idle | failed) ;;
+        *) say "an update is $state: nothing more until it is done"; return 0 ;;
+    esac
+    # one try for each count, so a failure (no network, say) is not retried every 15 minutes, only after the next check
+    checked="$(value checked-at "$available")"
+    if [ -n "$checked" ] && [ "$(cat "$state_dir/auto-tried" 2>/dev/null)" = "$checked" ]; then
+        say "already tried since the last count"
+        return 0
+    fi
+    everyone_idle || return 0
+    say "applying $security security updates"
+    echo "$checked" > "$state_dir/auto-tried"
+    "$apply" run --dnf-arg=--security
+}
+
+case "${1:-}" in
+    check) check ;;
+    tick) tick ;;
+    *) echo "usage: nisse-auto-update check | tick" >&2; exit 2 ;;
+esac

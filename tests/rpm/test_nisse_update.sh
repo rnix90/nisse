@@ -111,6 +111,26 @@ out="$(sh "$scratch/usr/bin/nisse-apply-updates" 2>&1 || true)"
 grep -q '^usage: nisse-apply-updates' <<< "$out" || fail "no usage line: $out"
 
 [ "$(rpm -qp --qf '%{LICENSE}' "$rpmf")" = "GPL-2.0-or-later" ] || fail "License must be GPL-2.0-or-later"
+# N-704: the quiet updater: the daily count and the 15-minute tick are timers the preset enables; the tick runs on mains
+# power only; the person's Install is a polkit action for safe-apply's run, asked every time
+for f in /usr/bin/nisse-auto-update /usr/lib/systemd/system/nisse-update-check.service /usr/lib/systemd/system/nisse-update-check.timer \
+         /usr/lib/systemd/system/nisse-auto-update.service /usr/lib/systemd/system/nisse-auto-update.timer \
+         /usr/share/polkit-1/actions/org.nisse.update.policy; do
+    printf '%s\n' "$files" | grep -qxF "$f" || fail "RPM lacks $f (N-704)"
+done
+for t in nisse-update-check.timer nisse-auto-update.timer; do
+    grep -qx "enable $t" "$scratch/usr/lib/systemd/system-preset/85-nisse-update.preset" || fail "the preset must enable $t"
+done
+au="$(cat "$scratch/usr/lib/systemd/system/nisse-auto-update.service")"
+for want in 'ConditionACPower=true' 'ConditionKernelCommandLine=!rd.live.image' 'ExecStart=/usr/bin/nisse-auto-update tick'; do
+    grep -qx "$want" <<< "$au" || fail "nisse-auto-update.service lacks: $want"
+done
+grep -qx 'ExecStart=/usr/bin/nisse-auto-update check' "$scratch/usr/lib/systemd/system/nisse-update-check.service" \
+    || fail "nisse-update-check.service must run nisse-auto-update check"
+grep -q 'apply="${NISSE_APPLY:-/usr/bin/nisse-apply-updates}"' "$scratch/usr/bin/nisse-auto-update" || fail "nisse-auto-update must call /usr/bin/nisse-apply-updates"
+pol="$scratch/usr/share/polkit-1/actions/org.nisse.update.policy"
+grep -q '<allow_active>auth_admin</allow_active>' "$pol" || fail "Install must ask for an administrator's password every time"
+grep -q 'exec.path">/usr/bin/nisse-apply-updates<' "$pol" || fail "the polkit action must be for nisse-apply-updates"
 out="$(rpmlint "$rpmf" 2>&1 || true)"
 echo "$out" | tail -3
 errors="$(echo "$out" | grep -oE '[0-9]+ errors' | tail -1 | cut -d' ' -f1)"
