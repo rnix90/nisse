@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[package]
+name = "nisse-jobs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+nisse-mcp-core = { path = "../nisse-mcp-core" }
+nisse-audit = { path = "../nisse-audit" }
+serde = { workspace = true }
+serde_json.workspace = true

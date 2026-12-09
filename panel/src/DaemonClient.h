@@ -103,6 +103,10 @@ public:
     // Goes back to the state before the change `snapshot` (an entry's id) and restarts the computer, as the "desktop" device.
     // Returns the daemon's refusal in words, or an empty string when it accepted it.
     Q_INVOKABLE QString undo(qulonglong snapshot);
+    // The AI's quiet jobs (N-701): the daemon's ListJobs as one JSON object {jobs: [...], error: "..."}, like undoList().
+    Q_INVOKABLE QString jobList();
+    // Stops a quiet job and deletes it (the person's Stop button). The daemon's refusal in words, or empty when it was done.
+    Q_INVOKABLE QString removeJob(const QString &name);
     Q_INVOKABLE void refreshBackend();
 
     // The approvals queue (N-205). `state` is pending, approved, denied or expired; empty means all. One JSON object

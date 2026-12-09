@@ -54,6 +54,8 @@ async fn main() -> zbus::Result<()> {
             std::path::Path::new(nisse_daemon::undo::DEFAULT_ASKPASS),
         )));
     }
+    // The AI's quiet jobs (N-701): the panel lists them and stops one.
+    daemon = daemon.with_jobs(nisse_jobs::Paths::from_env(), Box::new(nisse_mcp_core::SystemRunner));
     daemon = daemon.with_screen_socket(nisse_daemon::screen::SOCKET.into());
     let screen_mark = nisse_daemon::screen::mark_path();
     if let Some(mark) = &screen_mark {

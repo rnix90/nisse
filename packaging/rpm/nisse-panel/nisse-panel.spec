@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        34%{?dist}
+Release:        35%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -74,6 +74,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-35
+- Settings lists the AI's quiet jobs, each with its last result and a Stop button (N-701)
+
 * Tue Dec 08 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-34
 - The help buttons in Settings are nisse's own, with the help icon at a set size; most of Kirigami's drew a faint dot (N-518b)
 

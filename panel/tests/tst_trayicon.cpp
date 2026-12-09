@@ -115,6 +115,25 @@ private slots:
         QCOMPARE(TrayState::tooltip(one), QStringLiteral("3 Approvals Waiting"));
     }
 
+    // N-702: a quiet job whose last run failed needs the person, like an approval; one that worked says nothing
+    void aFailedJobNeedsYouAndSaysSo()
+    {
+        TrayState::Inputs in = only(S::Idle);
+        in.failedJobs = 1;
+        QCOMPARE(TrayState::of(in), S::NeedsYou);
+        QCOMPARE(TrayState::tooltip(in), QStringLiteral("1 Job Failed"));
+        in.failedJobs = 2;
+        in.pending = 1;
+        QCOMPARE(TrayState::tooltip(in), QStringLiteral("1 Approval Waiting - 2 Jobs Failed"));
+        const QString jobs = QStringLiteral(
+            R"({"jobs":[{"name":"a","last":{"result":"failed","exit":3}},{"name":"b","last":{"result":"ok","exit":0}},)"
+            R"({"name":"c","last":null},{"name":"d","last":{"result":"failed","exit":1}}],"error":""})");
+        QCOMPARE(TrayState::failedJobs(jobs), 2);
+        QCOMPARE(TrayState::failedJobs(QStringLiteral(R"({"jobs":[{"name":"b","last":{"result":"ok"}}],"error":""})")), 0);
+        QCOMPARE(TrayState::failedJobs(QStringLiteral("not json")), 0);
+        QCOMPARE(TrayState::inputsFrom(QStringLiteral("connected"), 0, QString(), 0, 0, false, 2).failedJobs, 2);
+    }
+
     void theTooltipSaysWhatElseIsTrueWhenItIsNotTheWinner()
     {
         TrayState::Inputs in = only(S::Paused);

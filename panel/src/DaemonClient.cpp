@@ -306,6 +306,32 @@ QString DaemonClient::undo(qulonglong snapshot)
     return reply.type() == QDBusMessage::ReplyMessage ? QString() : reply.errorMessage();
 }
 
+QString DaemonClient::jobList()
+{
+    QJsonObject out;
+    QJsonArray jobs;
+    const QDBusMessage reply = invoke(QStringLiteral("ListJobs"));
+    if (reply.type() != QDBusMessage::ReplyMessage) {
+        out.insert(QStringLiteral("error"), reply.errorMessage());
+    } else {
+        const QStringList lines = reply.arguments().value(0).toStringList();
+        for (const QString &line : lines) {
+            const QJsonDocument doc = QJsonDocument::fromJson(line.toUtf8());
+            if (doc.isObject())
+                jobs.append(doc.object()); // a damaged entry is skipped
+        }
+        out.insert(QStringLiteral("error"), QString());
+    }
+    out.insert(QStringLiteral("jobs"), jobs);
+    return QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact));
+}
+
+QString DaemonClient::removeJob(const QString &name)
+{
+    const QDBusMessage reply = invoke(QStringLiteral("RemoveJob"), name);
+    return reply.type() == QDBusMessage::ReplyMessage ? QString() : reply.errorMessage();
+}
+
 QString DaemonClient::searchAudit(const QString &queryJson)
 {
     QDBusReply<QString> reply = invoke(QStringLiteral("SearchAudit"), queryJson);

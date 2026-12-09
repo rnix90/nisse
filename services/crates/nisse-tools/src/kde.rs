@@ -114,7 +114,7 @@ impl Tool for Set {
         write(run, &file, &group, &key, Some(value))?;
         if input["reload"].as_str() == Some("kwin") {
             let argv = strings(&["dbus-send", "--session", "--dest=org.kde.KWin", "--type=method_call", "/KWin", "org.kde.KWin.reconfigure"]);
-            ok("KWin reconfigure", run.run(&argv, None)?)?;
+            ok("reloading KWin", run.run(&argv, None)?)?;
         }
         Ok(json!({ "file": file, "group": group, "key": key, "old": old, "new": value }))
     }

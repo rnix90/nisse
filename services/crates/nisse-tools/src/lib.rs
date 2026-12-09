@@ -10,6 +10,7 @@ pub mod dev;
 pub mod devices;
 pub mod files;
 pub mod hardware;
+pub mod jobs;
 pub mod kde;
 pub mod network;
 pub mod packages;
@@ -33,5 +34,6 @@ pub fn registry() -> Registry {
     tools.extend(windows::tools());
     tools.extend(dev::tools());
     tools.extend(devices::tools());
+    tools.extend(jobs::tools());
     Registry::new(tools)
 }

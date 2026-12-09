@@ -71,7 +71,7 @@ pub fn classify(tool: &str, input: &Value, cx: &Context) -> Verdict {
             .get("file_path")
             .and_then(Value::as_str)
             .and_then(|path| overwrite_check(path, cx, "Write replaces"))
-    } else if let Some(decl) = tool.strip_prefix(nisse_tools::PREFIX).and_then(|name| own_tool(name, input)) {
+    } else if let Some(decl) = tool.strip_prefix(nisse_tools::PREFIX).and_then(|name| own_tool(name, input, cx)) {
         // nisse's own tools say what they need themselves (N-602): a removed package is local, not a change elsewhere
         decl
     } else if let Some(rest) = tool.strip_prefix("mcp__") {
@@ -874,8 +874,13 @@ fn secret(cmd: &str, args: &[&str], cx: &Context) -> Option<Hit> {
 
 /// The class a nisse tool declares for this input: Some(None) when it is free, Some(Some(hit)) when held; None for a name
 /// the registry does not have (then the verb guess below decides).
-fn own_tool(name: &str, input: &Value) -> Option<Hit> {
-    match nisse_tools::registry().guard(name, input)? {
+fn own_tool(name: &str, input: &Value, cx: &Context) -> Option<Hit> {
+    let declared = nisse_tools::registry().guard(name, input)?;
+    if name == nisse_tools::jobs::CREATE {
+        // a job's command runs later with nobody asked: making the job is judged by its command, once (N-701)
+        return Some(input.get("command").and_then(Value::as_str).and_then(|cmd| bash(cmd, cx, 0)));
+    }
+    match declared {
         nisse_mcp_core::Guard::Free => Some(None),
         nisse_mcp_core::Guard::Held { class, reason } => {
             let category = match class {

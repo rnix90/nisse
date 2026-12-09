@@ -400,11 +400,19 @@ int main(int argc, char *argv[])
     // The taskbar badge follows the number of approvals waiting. --demo-badge N shows N without a daemon, for the
     // screenshot in the live image (N-207). It sits on the pinned panel launcher, which stays in the taskbar as the opener.
     LauncherBadge badge;
-    QObject::connect(&client, &DaemonClient::pendingCountChanged, &app, [&] { badge.update(client.pendingCount()); });
+    // N-702: a quiet job whose last run failed counts too, until it works again or the person stops it
+    int failedJobs = 0;
+    bool badgeForced = false;
+    QObject::connect(&client, &DaemonClient::pendingCountChanged, &app, [&] {
+        if (!badgeForced)
+            badge.update(client.pendingCount() + failedJobs);
+    });
     badge.update(client.pendingCount());
     for (int i = 1; i + 1 < argc; ++i) {
-        if (QByteArray(argv[i]) == "--demo-badge")
+        if (QByteArray(argv[i]) == "--demo-badge") {
             badge.update(QByteArray(argv[i + 1]).toInt());
+            badgeForced = true;
+        }
     }
     // The tray item (N-415b): Plasma's system tray shows it and it follows the daemon's state; a click slides the sidebar. The tabs
     // keep two of its inputs (working and unread sessions) and hand them over through `trayCounts`. --demo-tray STATE[:N] forces a
@@ -423,8 +431,21 @@ int main(int argc, char *argv[])
     auto refreshTray = [&] {
         tray.setInputs(trayForced ? forcedTray
                                   : TrayState::inputsFrom(client.connectionState(), client.pendingCount(), client.killSwitchJson(),
-                                                          trayCounts.working(), trayCounts.unread(), client.screenInUse()));
+                                                          trayCounts.working(), trayCounts.unread(), client.screenInUse(),
+                                                          failedJobs));
     };
+    // The jobs' last results (N-702), read once a minute and whenever the daemon comes back; a job that worked says nothing.
+    QTimer jobsTimer;
+    auto readJobs = [&] {
+        failedJobs = TrayState::failedJobs(client.jobList());
+        if (!badgeForced)
+            badge.update(client.pendingCount() + failedJobs);
+        refreshTray();
+    };
+    QObject::connect(&jobsTimer, &QTimer::timeout, &app, readJobs);
+    QObject::connect(&client, &DaemonClient::connectionChanged, &app, readJobs);
+    jobsTimer.start(60 * 1000);
+    QTimer::singleShot(0, &app, readJobs);
     QObject::connect(&client, &DaemonClient::pendingCountChanged, &app, refreshTray);
     QObject::connect(&client, &DaemonClient::killSwitchChanged, &app, refreshTray);
     QObject::connect(&client, &DaemonClient::screenUseChanged, &app, refreshTray);

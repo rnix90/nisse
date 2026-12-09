@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        34%{?dist}
+Release:        35%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -61,6 +61,7 @@ install -Dpm 0755 %{nisse_root}/services/target/release/nisse-audit-hook %{build
 install -Dpm 0755 %{nisse_root}/services/target/release/nisse-guard-hook %{buildroot}%{_bindir}/nisse-guard-hook
 install -Dpm 0755 %{nisse_root}/services/target/release/nisse-turn-hook %{buildroot}%{_bindir}/nisse-turn-hook
 install -Dpm 0755 %{nisse_root}/services/target/release/nisse-tools-mcp %{buildroot}%{_bindir}/nisse-tools-mcp
+install -Dpm 0755 %{nisse_root}/services/target/release/nisse-jobs %{buildroot}%{_bindir}/nisse-jobs
 install -Dpm 0644 %{SOURCE1} %{buildroot}%{_userunitdir}/nisse-daemon.service
 install -Dpm 0644 %{SOURCE2} %{buildroot}%{_datadir}/dbus-1/services/org.nisse.Daemon1.service
 install -Dpm 0644 %{SOURCE3} %{buildroot}%{_datadir}/nisse/claude-settings.json
@@ -79,6 +80,7 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %{_bindir}/nisse-guard-hook
 %{_bindir}/nisse-turn-hook
 %{_bindir}/nisse-tools-mcp
+%{_bindir}/nisse-jobs
 %{_userunitdir}/nisse-daemon.service
 %{_datadir}/dbus-1/services/org.nisse.Daemon1.service
 %{_datadir}/nisse/claude-settings.json
@@ -89,6 +91,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-35
+- Quiet jobs: nisse-jobs and the create_job, list_jobs, run_job and remove_job tools; the daemon's ListJobs and RemoveJob for the panel; the tools read dnf5's search output and route network changes through sudo (N-701, Stage 6 fixes)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-34
 - The machine-wide CLAUDE.md tells every session to use nisse's tools first and not to go around a refused approval (N-615)
 

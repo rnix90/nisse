@@ -8,4 +8,6 @@ publish.workspace = true
 
 [dependencies]
 nisse-mcp-core = { path = "../nisse-mcp-core" }
+nisse-jobs = { path = "../nisse-jobs" }
+nisse-audit = { path = "../nisse-audit" }
 serde_json.workspace = true

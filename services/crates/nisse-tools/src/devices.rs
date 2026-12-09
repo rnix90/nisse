@@ -92,7 +92,7 @@ impl Tool for Read {
         // timeout ends the read with 124, which is the normal way it ends
         let out = run.run(&strings(&["timeout", &seconds.to_string(), "cat", port]), None)?;
         if out.status != 0 && out.status != 124 {
-            return Err(format!("Reading {port} failed: {}", out.stderr.trim()));
+            return Err(format!("Reading {port} failed: {}.", out.stderr.trim().trim_end_matches('.')));
         }
         Ok(json!({ "port": port, "text": out.stdout }))
     }

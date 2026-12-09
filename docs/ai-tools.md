@@ -94,3 +94,12 @@ Guardrail classes: **delete** (gone for good, no snapshot keeps it), **overwrite
 | `list_serial_ports` | The serial ports a board can be on. | Never. | Nothing to undo. |
 | `read_serial` | What a board prints, for a few seconds. | Never. | Nothing to undo. |
 | `flash_board` | Writes a firmware file to an ESP32 with esptool. | Never: flashing a board is a normal action (N-611 ruling). | Flash the earlier firmware again, if it was kept. |
+
+## Quiet jobs
+
+| Tool | What it does | Held when | Undo |
+|---|---|---|---|
+| `create_job` | Makes a job: a shell command on a schedule, run as the person, silent when it works (N-701). | When its command would be held in the shell (a delete, something sent out, a secret read): judged once, when the job is made. | remove_job, or Stop in the panel. |
+| `list_jobs` | The jobs, with their purpose, schedule, owning session and last result. | Never. | Nothing to undo. |
+| `run_job` | Runs a job once now, in the background. | Never: the job was judged when it was made. | As the job's own work is undone. |
+| `remove_job` | Stops a job's timer and deletes it. | Never. | create_job makes it again. |

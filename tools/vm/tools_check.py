@@ -215,8 +215,43 @@ def run_areas(g, facts, say=print):
         return {"port": port, "read": not read["error"] and "hello from the board" in str(read["body"]),
                 "listed": not ports["error"]}
 
+    # ---- jobs (N-701, N-702): a job that works and one that fails, made and run through the tools; the daemon's list (what the
+    # panel shows) has both with their last result; the tray says a job failed; removing them clears it
+    def jobs():
+        made_ok = g.tool("create_job", {"name": "check-ok", "purpose": "A job that works.", "schedule": "daily",
+                                        "command": "echo all-good > /tmp/job-ok.txt"})
+        made_bad = g.tool("create_job", {"name": "check-bad", "purpose": "A job that fails.", "schedule": "weekly",
+                                         "command": "echo disk-is-full >&2; exit 4"})
+        timers = g.marked("systemctl --user list-timers --all --no-pager | grep -c nisse-job-check")
+        g.tool("run_job", {"name": "check-ok"})
+        g.tool("run_job", {"name": "check-bad"})
+        time.sleep(8)
+        listed = g.tool("list_jobs")
+        by = {j["name"]: j for j in listed["body"].get("jobs", [])} if isinstance(listed["body"], dict) else {}
+        daemon = g.marked("gdbus call --session --dest org.nisse.Daemon1 --object-path /org/nisse/Daemon1 "
+                          "--method org.nisse.Daemon1.ListJobs")
+        ran = g.marked("cat /tmp/job-ok.txt 2>/dev/null")
+        # the panel reads the jobs once a minute; then its tray item's tooltip names the failure
+        time.sleep(70)
+        tip = g.marked("for i in $(gdbus call --session --dest org.kde.StatusNotifierWatcher --object-path /StatusNotifierWatcher "
+                       "--method org.freedesktop.DBus.Properties.Get org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems "
+                       "| grep -o \"[^'\\\"]*StatusNotifierItem[^'\\\"]*\"); do s=${i%%/*}; p=/${i#*/}; [ \"$s\" = \"$i\" ] && p=/StatusNotifierItem; "
+                       "gdbus call --session --dest $s --object-path $p --method org.freedesktop.DBus.Properties.Get "
+                       "org.kde.StatusNotifierItem ToolTip 2>/dev/null; done")
+        g.tool("remove_job", {"name": "check-ok"})
+        gone = g.tool("remove_job", {"name": "check-bad"})
+        left = g.marked("systemctl --user list-timers --all --no-pager | grep -c nisse-job-check")
+        return {"made": not made_ok["error"] and not made_bad["error"] and timers == "2",
+                "ran_ok": ran == "all-good" and (by.get("check-ok", {}).get("last") or {}).get("result") == "ok",
+                "failed_seen": (by.get("check-bad", {}).get("last") or {}).get("result") == "failed"
+                               and "disk-is-full" in str(by.get("check-bad", {}).get("last")),
+                "daemon_lists": "check-ok" in daemon and "check-bad" in daemon,
+                "tray_says": "Job Failed" in tip, "tip": tip[-300:],
+                "removed": not gone["error"] and left == "0"}
+
     for name, fn in [("packages", packages), ("services", services), ("files", files), ("network", network),
-                     ("hardware", hardware), ("kde", kde), ("windows", windows), ("dev", dev), ("devices", devices)]:
+                     ("hardware", hardware), ("kde", kde), ("windows", windows), ("dev", dev), ("devices", devices),
+                     ("jobs", jobs)]:
         step(name, fn)
 
 
@@ -230,6 +265,7 @@ EXPECT = {
     "windows": ["launched", "closed", "desktop"],
     "dev": ["status", "pushed"],
     "devices": ["read", "listed"],
+    "jobs": ["made", "ran_ok", "failed_seen", "daemon_lists", "tray_says", "removed"],
 }
 
 

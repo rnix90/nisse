@@ -129,6 +129,14 @@ struct Core {
     snapshot_told: Arc<std::sync::Mutex<HashSet<String>>>,
     /// Where the nisse sudo shim lives; sessions find it first on their PATH when it is installed (N-306a).
     sudo_shim_dir: PathBuf,
+    /// The quiet jobs the AI made (N-701), for the panel's list and Stop; `None` when the daemon was built without them.
+    jobs: Option<Arc<JobsAccess>>,
+}
+
+/// Where the quiet jobs live and what runs systemctl for them (N-701).
+pub struct JobsAccess {
+    paths: nisse_jobs::Paths,
+    runner: std::sync::Mutex<Box<dyn nisse_mcp_core::Runner + Send>>,
 }
 
 impl Core {
@@ -391,6 +399,7 @@ impl Daemon {
                 config_error: Arc::new(std::sync::Mutex::new(None)),
                 snapshots: None,
                 undo: None,
+                jobs: None,
                 snapshot_told: Arc::new(std::sync::Mutex::new(HashSet::new())),
                 sudo_shim_dir: PathBuf::from(crate::sudo::DEFAULT_SHIM_DIR),
             },
@@ -575,6 +584,12 @@ impl Daemon {
         self
     }
 
+    /// Lets the panel list the AI's quiet jobs and stop one (N-701): `ListJobs` and `RemoveJob`.
+    pub fn with_jobs(mut self, paths: nisse_jobs::Paths, runner: Box<dyn nisse_mcp_core::Runner + Send>) -> Daemon {
+        self.core.jobs = Some(Arc::new(JobsAccess { paths, runner: std::sync::Mutex::new(runner) }));
+        self
+    }
+
     /// Replaces how a backend's reachability is checked (tests use a switchboard instead of the network).
     pub fn with_prober(mut self, prober: Arc<dyn Prober>) -> Daemon {
         self.core.resolver = Arc::new(Resolver::new(prober, HealthOptions::default()));
@@ -629,6 +644,8 @@ fn device_never(method: &str) -> bool {
             | "DeviceCall"
             | "ListUndo"
             | "Undo" // going back to a snapshot restarts the computer (N-311)
+            | "ListJobs"
+            | "RemoveJob" // the jobs are for the person at the computer (N-701)
     )
 }
 
@@ -1563,6 +1580,33 @@ impl Daemon {
         // newest first (a stable sort, so the changes keep their own order); at the same moment the undo comes first, it came last
         lines.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)));
         Ok(lines.into_iter().map(|(_, _, j)| j).collect())
+    }
+
+    /// The AI's quiet jobs (N-701), sorted by name, one JSON object per string: `name`, `purpose`, `schedule`, `command`,
+    /// `session`, `created` and `last` (`result` ok or failed, `exit`, `finished`, `tail`; null before the first run).
+    async fn list_jobs(&self) -> Vec<String> {
+        let Some(jobs) = self.core.jobs.clone() else {
+            return Vec::new();
+        };
+        let list = tokio::task::spawn_blocking(move || nisse_jobs::list(&jobs.paths)).await.unwrap_or_default();
+        list.iter().map(|j| j.to_string()).collect()
+    }
+
+    /// Stops a quiet job and deletes it: the person's Stop button (N-701). Recorded in the audit log.
+    async fn remove_job(&self, name: String) -> zbus::fdo::Result<()> {
+        let Some(jobs) = self.core.jobs.clone() else {
+            return Err(zbus::fdo::Error::Failed("This computer has no jobs.".into()));
+        };
+        let job = name.clone();
+        tokio::task::spawn_blocking(move || {
+            let mut runner = jobs.runner.lock().unwrap_or_else(|p| p.into_inner());
+            nisse_jobs::remove(&jobs.paths, &job, runner.as_mut())
+        })
+        .await
+        .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))?
+        .map_err(zbus::fdo::Error::Failed)?;
+        self.core.audit(None, "person", "job-removed", serde_json::json!({ "job": name }));
+        Ok(())
     }
 
     /// Puts the system back to the state BEFORE the change `snapshot` (an `id` of `ListUndo`) and restarts the computer at once.

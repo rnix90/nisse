@@ -480,6 +480,15 @@ Item {
                 chatsWorking: root.chatsWorking
             }
 
+            // ---- the AI's own scheduled work (N-701)
+            SectionHeading { text: "Quiet Jobs"; helpName: "help_jobs"; help: jobsView.intro }
+            JobsView {
+                id: jobsView
+                objectName: "jobsView"
+                Layout.fillWidth: true
+                client: root.client
+            }
+
             SectionHeading {
                 text: "Terminal Sessions"
                 helpName: "terminalNote"

@@ -306,7 +306,7 @@ TestCase {
 
     function test_each_section_explains_itself_behind_a_help_button() {
         // N-518a (Bert, 2026-12-06): the section's name on screen, its explanation behind the help button beside it
-        var names = ["help_remote", "help_devices", "help_history", "terminalNote"]
+        var names = ["help_remote", "help_devices", "help_history", "help_jobs", "terminalNote"]
         for (var i = 0; i < names.length; ++i) {
             var h = findChild(view, names[i])
             verify(h !== null, names[i])
@@ -315,6 +315,7 @@ TestCase {
         verify(findChild(view, "help_remote").toolTipText.indexOf("Claude's own") >= 0, "the remote access section explains whose sessions")
         verify(findChild(view, "help_devices").toolTipText.indexOf("full access") >= 0)
         verify(findChild(view, "help_history").toolTipText.indexOf("Go back") >= 0)
+        verify(findChild(view, "help_jobs").toolTipText.indexOf("schedule") >= 0)
     }
 
     function test_the_other_switches_are_here_too() {

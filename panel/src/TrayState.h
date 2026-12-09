@@ -20,6 +20,7 @@ public:
         int working = 0;       // sessions with a turn running
         int unread = 0;        // sessions that finished while nobody looked
         bool screenInUse = false; // an AI is looking after the mouse and keyboard right now (N-621)
+        int failedJobs = 0;    // quiet jobs whose last run failed (N-702): they need the person like an approval
     };
 
     // One right-click menu entry. `action` is what the panel does when it is chosen: open, approvals or pause (which is resume
@@ -35,7 +36,9 @@ public:
     // The inputs from what DaemonClient reports: its connectionState ("connected", "waiting" or "restarting"), the approvals count,
     // the kill switch JSON ({engaged, ...}; empty or unreadable means not paused) and the two counts the tabs keep.
     static Inputs inputsFrom(const QString &connectionState, int pending, const QString &killSwitchJson, int working, int unread,
-                             bool screenInUse = false);
+                             bool screenInUse = false, int failedJobs = 0);
+    // How many jobs in DaemonClient::jobList()'s JSON failed on their last run (N-702); 0 for anything unreadable.
+    static int failedJobs(const QString &jobListJson);
     // Forced inputs for a screenshot or a live check: "<state>" or "<state>:<approvals>" (the count applies to needs-you). False
     // for anything else.
     static bool demoInputs(const QString &text, Inputs *out);

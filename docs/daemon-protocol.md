@@ -127,6 +127,8 @@ arguments name the client device (required where listed); the pairing in N-221 w
 | `DeviceCall(request_json)` | a signed call from a paired device (see above) |
 | `ListUndo` | the changes nisse made that a person can go back to (N-311), newest first, one `UndoEntry` JSON per string, with the undos made so far among them (N-311a; see below); empty without the undo tool; a failing tool is an error in words |
 | `Undo(snapshot, by)` | goes back to the state BEFORE the change `snapshot` (an entry's `id`) and restarts the computer at once; refused, in words, while any chat is working, for a number `ListUndo` does not list, for a change that was undone already and for a snapshot that cannot boot; the audit record `rollback` is written first |
+| `ListJobs` | the AI's quiet jobs (N-701), sorted by name, one JSON object per string: `name`, `purpose`, `schedule`, `command`, `session`, `created` and `last` (`result` ok or failed, `exit`, `finished`, `tail`; null before the first run); empty when the daemon was built without jobs |
+| `RemoveJob(name)` | stops a quiet job's timer and deletes it, the person's Stop button (N-701); the audit record `job-removed` (actor `person`); an unknown name is an error in words. Not offered to paired devices |
 
 | Signal | When |
 |---|---|

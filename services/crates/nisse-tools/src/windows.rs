@@ -63,7 +63,7 @@ impl Tool for List {
             "gdbus", "call", "--session", "--dest", "org.kde.KWin", "--object-path", "/WindowsRunner", "--method",
             "org.kde.krunner1.Match", "",
         ]);
-        let out = ok("KWin window list", run.run(&argv, None)?)?;
+        let out = ok("reading the window list", run.run(&argv, None)?)?;
         Ok(json!({ "windows": titles(&out.stdout) }))
     }
 }
@@ -115,7 +115,7 @@ impl Tool for Act {
             "gdbus", "call", "--session", "--dest", "org.kde.KWin", "--object-path", "/Scripting", "--method",
             "org.kde.kwin.Scripting.loadScript", &p, "nisse-window",
         ]);
-        let loaded = ok("KWin loadScript", run.run(&load, None)?)?;
+        let loaded = ok("loading the KWin script", run.run(&load, None)?)?;
         let id: String = loaded.stdout.chars().filter(|c| c.is_ascii_digit()).collect();
         let start = strings(&[
             "gdbus", "call", "--session", "--dest", "org.kde.KWin", "--object-path", "/Scripting", "--method",
@@ -128,7 +128,7 @@ impl Tool for Act {
         ]);
         let _ = run.run(&unload, None);
         let _ = std::fs::remove_file(&path);
-        ok("KWin script", ran?)?;
+        ok("the KWin script", ran?)?;
         Ok(json!({ "window": window, "action": action, "script": id }))
     }
 }
@@ -185,7 +185,7 @@ impl Tool for Desktop {
             "dbus-send", "--session", "--dest=org.kde.KWin", "--type=method_call", "/KWin", "org.kde.KWin.setCurrentDesktop",
             &format!("int32:{n}"),
         ]);
-        ok("KWin setCurrentDesktop", run.run(&argv, None)?)?;
+        ok("switching the desktop", run.run(&argv, None)?)?;
         Ok(json!({ "desktop": n }))
     }
 }

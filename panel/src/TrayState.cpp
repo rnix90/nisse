@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "TrayState.h"
 
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
@@ -24,10 +25,11 @@ QString approvals(int n)
 } // namespace
 
 TrayState::Inputs TrayState::inputsFrom(const QString &connectionState, int pending, const QString &killSwitchJson, int working, int unread,
-                                        bool screenInUse)
+                                        bool screenInUse, int failedJobs)
 {
     Inputs in;
     in.screenInUse = screenInUse;
+    in.failedJobs = qMax(0, failedJobs);
     in.connected = connectionState == QLatin1String("connected");
     in.pending = qMax(0, pending);
     in.working = qMax(0, working);
@@ -35,6 +37,16 @@ TrayState::Inputs TrayState::inputsFrom(const QString &connectionState, int pend
     const QJsonValue engaged = QJsonDocument::fromJson(killSwitchJson.toUtf8()).object().value(QStringLiteral("engaged"));
     in.paused = engaged.isBool() && engaged.toBool();
     return in;
+}
+
+int TrayState::failedJobs(const QString &jobListJson)
+{
+    int failed = 0;
+    const QJsonArray jobs = QJsonDocument::fromJson(jobListJson.toUtf8()).object().value(QStringLiteral("jobs")).toArray();
+    for (const QJsonValue &job : jobs)
+        if (job.toObject().value(QStringLiteral("last")).toObject().value(QStringLiteral("result")).toString() == QLatin1String("failed"))
+            ++failed;
+    return failed;
 }
 
 bool TrayState::demoInputs(const QString &text, Inputs *out)
@@ -67,7 +79,7 @@ TrayState::State TrayState::of(const Inputs &in)
 {
     if (!in.connected)
         return State::Offline;
-    if (in.pending > 0)
+    if (in.pending > 0 || in.failedJobs > 0)
         return State::NeedsYou;
     if (in.paused)
         return State::Paused;
@@ -117,6 +129,8 @@ QString TrayState::tooltip(const Inputs &in)
     QStringList parts;
     if (in.pending > 0)
         parts << approvals(in.pending);
+    if (in.failedJobs > 0)
+        parts << (in.failedJobs == 1 ? QStringLiteral("1 Job Failed") : QStringLiteral("%1 Jobs Failed").arg(in.failedJobs));
     if (in.paused)
         parts << QStringLiteral("AI Paused");
     if (in.screenInUse)
