@@ -230,6 +230,11 @@ fn describe(args: &ActArgs) -> String {
     if let Some(name) = &args.name {
         line.push_str(&format!(" name={}", shown_name(name)));
     }
+    if let Some(control) = &args.control {
+        // a control's label, not a secret: written down, printable ASCII only and at most 60 characters
+        let shown: String = control.chars().take(60).map(|c| if c.is_ascii_graphic() || c == ' ' { c } else { '?' }).collect();
+        line.push_str(&format!(" control={shown}"));
+    }
     if let Some(chord) = &args.key {
         // A single character key is typing one letter at a time, so it is not written down either.
         line.push_str(&format!(" key={}", shown_chord(chord)));
@@ -562,9 +567,37 @@ impl Service {
             let message = "Only a password action carries a secret.";
             return Err(WireError::new(ErrorKind::Invalid, message));
         }
+        if args.kind == ActKind::Press {
+            // a control's name (N-612), and nothing else: the service presses nothing itself
+            let only_this = ActArgs {
+                control: args.control.clone(),
+                ..ActArgs::new(ActKind::Press)
+            };
+            let good = args.control.as_deref().is_some_and(|c| {
+                (1..=100).contains(&c.chars().count()) && !c.chars().any(char::is_control)
+            });
+            if !good || args != only_this {
+                let message = "A press action takes a control's name (at most 100 characters) and nothing else.";
+                return Err(WireError::new(ErrorKind::Invalid, message));
+            }
+        } else if args.control.is_some() {
+            let message = "Only a press action names a control.";
+            return Err(WireError::new(ErrorKind::Invalid, message));
+        }
         self.person.refresh();
         if person_here(self.person.as_mut()) {
             return Err(person_active());
+        }
+        if args.kind == ActKind::Press {
+            // allowed: the screen tools press it through the accessibility tree (N-612)
+            return to_value(&ActResult {
+                resolved_x: 0,
+                resolved_y: 0,
+                settled: true,
+                frame_change: 0.0,
+                no_effect: false,
+                modifiers: vec![],
+            });
         }
         if matches!(args.kind, ActKind::Type | ActKind::Password) && caps_lock_on(&self.dirs.leds) {
             let message = "Caps Lock is on, so nothing was typed. Press the Caps_Lock key first.";

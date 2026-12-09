@@ -213,6 +213,7 @@ pub fn perform(
         ActKind::WaitSettled => Ok((0, 0)),
         // The service looks the name up and types it with `type_password`; here there is no value to type.
         ActKind::Password => Err(invalid("A saved password is typed by its name.")),
+        ActKind::Press => Err(invalid("A control is pressed through the accessibility tree, not the keyboard.")),
         ActKind::Type => {
             let text = args.text.as_deref().ok_or_else(|| invalid("This action needs text."))?;
             let strokes = strokes_for(text, layout)?;

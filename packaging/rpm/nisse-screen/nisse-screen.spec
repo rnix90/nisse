@@ -5,7 +5,7 @@
 
 Name:           nisse-screen
 Version:        0.1
-Release:        9%{?dist}
+Release:        10%{?dist}
 Summary:        nisse screen control: an AI can see the screen and use the pointer and keyboard
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -22,6 +22,8 @@ Requires:       libxkbcommon-utils
 Requires:       curl
 # a saved password is one of nisse's secrets, looked up in the person's wallet (N-706)
 Requires:       /usr/bin/secret-tool
+# controls by name (N-612): the accessibility tree is read with GObject's D-Bus from python3
+Requires:       python3-gobject
 %{?systemd_requires}
 Recommends:     nisse-choices
 
@@ -81,6 +83,9 @@ install -dm 0755 %{buildroot}%{_sysconfdir}/nisse-screen
 %dir %{_sysconfdir}/nisse-screen
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-10
+- Controls by name: observe lists the active window's controls and act press presses one through the accessibility tree, after the screen service allows it (N-612)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-9
 - Saved passwords are nisse's secrets in the person's wallet: the screen tools look the value up by name and send it with the act; the service's own root-only store and its password commands are gone (N-706)
 

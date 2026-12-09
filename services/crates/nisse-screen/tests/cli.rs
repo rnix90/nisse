@@ -118,3 +118,9 @@ fn the_key_table_is_asked_for_one_layout() {
     assert!(parse(&args("key-table")).is_err());
     assert!(parse(&args("key-table x")).is_err());
 }
+
+#[test]
+fn a_press_belongs_to_the_screen_tools_not_the_command_line() {
+    let refused = parse(&args("act press")).unwrap_err();
+    assert!(refused.contains("screen tools"), "{refused}");
+}

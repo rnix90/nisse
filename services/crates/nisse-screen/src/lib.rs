@@ -10,6 +10,7 @@ pub mod handler;
 pub mod hands;
 pub mod keymap;
 mod kms;
+pub mod atspi;
 pub mod mcp;
 pub mod person;
 pub mod policy;

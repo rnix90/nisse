@@ -10,7 +10,7 @@ use base64::Engine;
 use common::{dead_url, said, stand_in, StandIn};
 use nisse_config::{Backend, BackendKind, Eye, EyeSetting};
 use nisse_screen::frame::{png_decode, png_encode, shrink, Frame};
-use nisse_screen::mcp::{Mcp, Screen, MAX_EDGE};
+use nisse_screen::mcp::{Controls, Mcp, Screen, MAX_EDGE};
 use nisse_screen::proto::{ActKind, ErrorKind, Op, Rect, WireError};
 use serde_json::{json, Value};
 
@@ -59,7 +59,9 @@ fn mcp(size: (u32, u32)) -> (Mcp<Fake>, Seen) {
         seen: Rc::clone(&seen),
         refuse: None,
     };
-    (Mcp::new(fake, Box::new(|| Ok(claude()))), seen)
+    // no accessibility tree in a test unless one asks for a stand-in (with_controls)
+    let server = Mcp::new(fake, Box::new(|| Ok(claude()))).with_controls(Box::new(|_: &Controls| Ok(String::new())));
+    (server, seen)
 }
 
 fn claude() -> EyeSetting {
@@ -503,4 +505,64 @@ fn the_setting_is_read_at_every_call_and_a_broken_one_shows_nothing() {
         assert!(words(&result).contains("invalid config"), "{name}: {}", words(&result));
     }
     assert_eq!(seen.borrow().len(), before, "no picture is even taken");
+}
+
+// N-612: the controls of the active window by name. observe lists them; a press is put to the screen service first (the kill
+// switch, the person at the keyboard, the audit) and only on its yes pressed through the accessibility tree.
+fn with_controls(server: Mcp<Fake>, pressed: Rc<RefCell<Vec<String>>>) -> Mcp<Fake> {
+    server.with_controls(Box::new(move |call: &Controls| match call {
+        Controls::List => Ok("push button: Yes\npush button: No".to_string()),
+        Controls::Press(name) => {
+            pressed.borrow_mut().push(name.clone());
+            if name == "Yes" {
+                Ok("Pressed Yes.".to_string())
+            } else {
+                Err(format!("There is no control called {name} in the active window."))
+            }
+        }
+    }))
+}
+
+#[test]
+fn observe_lists_the_controls_by_name() {
+    let (server, _seen) = mcp((1280, 800));
+    let mut server = with_controls(server, Rc::default());
+    let result = tool(&mut server, "observe", json!({}));
+    let text = result.to_string();
+    assert!(text.contains("push button: Yes") && text.contains("push button: No"), "{text}");
+}
+
+#[test]
+fn a_press_asks_the_screen_service_first_then_presses_by_name() {
+    let (server, seen) = mcp((1280, 800));
+    let pressed: Rc<RefCell<Vec<String>>> = Rc::default();
+    let mut server = with_controls(server, pressed.clone());
+    let listed = ask(&mut server, "tools/list", json!({}))["result"].clone();
+    let act = listed["tools"].as_array().unwrap().iter().find(|t| t["name"] == "act").unwrap().clone();
+    assert!(act["inputSchema"]["properties"]["kind"]["enum"].as_array().unwrap().contains(&json!("press")), "{act}");
+    assert!(act["inputSchema"]["properties"]["control"].is_object(), "{act}");
+    let r = tool(&mut server, "act", json!({ "kind": "press", "control": "Yes" }));
+    assert_ne!(r["isError"], true, "{r}");
+    let sent = acts(&seen);
+    assert_eq!(sent[0].kind, ActKind::Press);
+    assert_eq!(sent[0].control.as_deref(), Some("Yes"));
+    assert_eq!(*pressed.borrow(), ["Yes"]);
+    // a control that is not there: an error in words
+    let r = tool(&mut server, "act", json!({ "kind": "press", "control": "Maybe" }));
+    assert_eq!(r["isError"], true, "{r}");
+}
+
+#[test]
+fn a_press_the_screen_service_refuses_is_never_pressed() {
+    let fake = Fake {
+        size: (1280, 800),
+        shown: (1280, 800),
+        seen: Seen::default(),
+        refuse: Some(ErrorKind::Stopped),
+    };
+    let pressed: Rc<RefCell<Vec<String>>> = Rc::default();
+    let mut server = with_controls(Mcp::new(fake, Box::new(|| Ok(claude()))), pressed.clone());
+    let r = tool(&mut server, "act", json!({ "kind": "press", "control": "Yes" }));
+    assert_eq!(r["isError"], true, "{r}");
+    assert!(pressed.borrow().is_empty(), "pressed although the service said no");
 }

@@ -27,6 +27,9 @@ pub enum ActKind {
     /// Types one of nisse's secrets and Return: the screen tools look the value up in the person's wallet by name and send
     /// it with the act (N-706).
     Password,
+    /// Presses a control of the active window by its name (N-612): the service is asked first (the kill switch, the person,
+    /// the audit); the screen tools then press it through the accessibility tree.
+    Press,
 }
 
 impl ActKind {
@@ -42,6 +45,7 @@ impl ActKind {
             ActKind::Drag => "drag",
             ActKind::WaitSettled => "wait_settled",
             ActKind::Password => "password",
+            ActKind::Press => "press",
         }
     }
 }
@@ -105,6 +109,9 @@ pub struct ActArgs {
     /// The secret's value, for a password act only: filled in from the person's wallet by the screen tools, never by the AI.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub secret: Option<Secret>,
+    /// The name of the control a press act presses (N-612), as observe listed it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub control: Option<String>,
 }
 
 impl ActArgs {
@@ -122,6 +129,7 @@ impl ActArgs {
             modifiers: vec![],
             name: None,
             secret: None,
+            control: None,
         }
     }
 }
@@ -152,6 +160,7 @@ impl std::fmt::Debug for ActArgs {
                     .map(|n| if nisse_secrets::valid_name(n).is_ok() { n } else { "<invalid>" }),
             )
             .field("secret", &self.secret.as_ref().map(|_| "<secret>"))
+            .field("control", &self.control)
             .finish()
     }
 }

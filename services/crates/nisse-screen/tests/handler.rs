@@ -753,3 +753,52 @@ fn a_key_that_is_not_one_is_not_written_down() {
     }
     assert!(log.contains("key=ctrl+<other>+<char>"), "{log}");
 }
+
+// N-612: a control pressed by its name. The service is asked first, like any act: the kill switch, the person at the keyboard
+// and the audit apply; it touches no device (the screen tools press the control through the accessibility tree on its yes).
+fn press(control: &str) -> Op {
+    Op::Act(ActArgs {
+        control: Some(control.into()),
+        ..ActArgs::new(ActKind::Press)
+    })
+}
+
+#[test]
+fn a_press_is_allowed_and_recorded_by_the_controls_name_without_touching_a_device() {
+    let (mut service, world, _) = setup("press");
+    ok(&mut service, &caller(), observe());
+    ok(&mut service, &caller(), press("Save As..."));
+    assert!(world.events.borrow().is_empty(), "the service pressed nothing itself");
+    let log = world.log.borrow().join("\n");
+    assert!(log.contains("act press control=Save As..."), "{log}");
+}
+
+#[test]
+fn a_press_takes_a_controls_name_and_nothing_else() {
+    let (mut service, world, _) = setup("press-only");
+    ok(&mut service, &caller(), observe());
+    for bad in [
+        ActArgs::new(ActKind::Press),
+        ActArgs { control: Some(String::new()), ..ActArgs::new(ActKind::Press) },
+        ActArgs { control: Some("a\nb".into()), ..ActArgs::new(ActKind::Press) },
+        ActArgs { control: Some("x".repeat(101)), ..ActArgs::new(ActKind::Press) },
+        ActArgs { control: Some("Yes".into()), text: Some("x".into()), ..ActArgs::new(ActKind::Press) },
+        ActArgs { control: Some("Yes".into()), x: Some(1), y: Some(1), ..ActArgs::new(ActKind::Press) },
+        // a control's name on any other act is refused
+        ActArgs { control: Some("Yes".into()), x: Some(1), y: Some(1), ..ActArgs::new(ActKind::Click) },
+    ] {
+        assert_eq!(err(&mut service, &caller(), Op::Act(bad)).kind, ErrorKind::Invalid);
+    }
+    assert!(world.events.borrow().is_empty());
+}
+
+#[test]
+fn the_person_and_the_kill_switch_stop_a_press_too() {
+    let (mut service, world, _) = setup("press-person");
+    ok(&mut service, &caller(), observe());
+    *world.person.borrow_mut() = Some(Duration::from_secs(1));
+    assert_eq!(err(&mut service, &caller(), press("Yes")).kind, ErrorKind::PersonActive);
+    *world.person.borrow_mut() = Some(Duration::from_secs(4));
+    ok(&mut service, &caller(), Op::Stop { engaged: true });
+    assert_eq!(err(&mut service, &caller(), press("Yes")).kind, ErrorKind::Stopped);
+}

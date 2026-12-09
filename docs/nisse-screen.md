@@ -16,12 +16,24 @@ and lock screens. The design is `docs/superpowers/specs/2026-12-04-nisse-screen-
 
 | Tool | Does |
 |---|---|
-| `observe` | wait for the screen to stop changing, return a picture of all of it |
+| `observe` | wait for the screen to stop changing, return a picture of all of it and the active window's controls by name |
 | `look` | a picture, or one region of the last one, to read it more closely |
-| `act` | click, double click, right click, move, type, press a key, scroll, drag, wait |
+| `act` | click, double click, right click, move, type, press a key, scroll, drag, wait, press a control by name |
 
 Pictures are shrunk to at most 1568 pixels on the longer edge, and positions are pixels of the last picture. `act`'s
 description tells the AI to ask the person before anything that would Send, Buy or Delete; nothing enforces that.
+
+## Controls by name
+
+`observe` also lists the active window's controls (buttons, boxes, menu entries, tabs, links; at most 60, as "role: name"),
+read from the accessibility tree (AT-SPI), and `act` with `kind: press` and `control: NAME` presses one. The screen service is
+asked first, like any act: the kill switch, a waiting approval and the person at the keyboard stop it, and the journal line
+names the control. Only on its yes do the screen tools, the person's own process, press the control through its accessibility
+action, so a press does not depend on where the control is drawn (on Wayland the tree's positions are relative to the
+window). A name is matched without case and without its keyboard accelerator mark, exactly first, else as the one control
+whose name contains it; two that fit are named back. Accessibility is off on a fresh session; the screen tools turn it on the
+first time the AI observes, and it stays on for that session. A window that shows nothing to the tree lists no controls, and
+pictures and clicks still work. The command line does not press controls.
 
 Every Claude Code session on the computer has them (terminal, nisse's panel, remote access): the machine-wide settings
 (`/etc/claude-code/managed-settings.json`) turn on a plugin in `/usr/share/nisse/claude-plugins`. Claude Code calls
@@ -158,7 +170,8 @@ died does not leave the AI's hands tied. A daemon that is stopped (as at sign-ou
 ## What is recorded
 
 One journal line for every request (`journalctl -u nisse-screen`): the account, what was asked, positions, and for
-typing only the number of characters. A saved password is recorded by name, never by value or length.
+typing only the number of characters. A saved password is recorded by name, never by value or length. A pressed control is
+recorded by its name (printable ASCII, at most 60 characters).
 
 nisse's audit log records each use of the tools as it does any tool, but what was typed only as its length (a single
 key only as `<char>`) and no pictures. In Supervised mode the approval for typing shows the length too, not the text,

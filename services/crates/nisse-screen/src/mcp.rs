@@ -69,11 +69,43 @@ fn wallet() -> Secrets {
     })
 }
 
+/// The accessibility tree of the person's session (N-612): list the active window's controls, or press one by its name.
+pub enum Controls {
+    List,
+    Press(String),
+}
+
+/// Answers a [`Controls`] call: the list as lines of "role: name", or what was pressed, in words.
+pub type ControlsFn = Box<dyn FnMut(&Controls) -> Result<String, String>>;
+
+fn accessibility() -> ControlsFn {
+    Box::new(|call: &Controls| {
+        let (mode, name) = match call {
+            Controls::List => ("list", String::new()),
+            Controls::Press(name) => ("press", name.clone()),
+        };
+        let out = std::process::Command::new("python3")
+            .args(["-c", crate::atspi::HELPER, mode, &name])
+            .stdin(std::process::Stdio::null())
+            .output()
+            .map_err(|e| format!("The accessibility helper could not be started ({e})."))?;
+        let said = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        if out.status.success() {
+            Ok(said)
+        } else if said.is_empty() {
+            Err("The accessibility tree could not be read.".into())
+        } else {
+            Err(said)
+        }
+    })
+}
+
 pub struct Mcp<S: Screen> {
     screen: S,
     eyes: Eyes,
     view: Option<View>,
     secrets: Secrets,
+    controls: ControlsFn,
 }
 
 fn observe_first() -> WireError {
@@ -129,15 +161,18 @@ fn tools(model_eye: bool) -> Value {
         {
             "name": "act",
             "description": "Use the mouse or keyboard: click, double_click, right_click, move, type, key, scroll, \
-                            drag, wait_settled or password. Positions are pixels of the last picture. password types a \
+                            drag, wait_settled, password or press. Positions are pixels of the last picture. password types a \
                             saved password, one of nisse's secrets, by name, where the cursor is and presses Return; \
-                            list_secrets shows the names under nisse, and you never see the value. Before you click or press anything that would Send, Buy or Delete, \
+                            list_secrets shows the names under nisse, and you never see the value. press presses a \
+                            control of the active window by the name observe listed (control); prefer it to a click \
+                            when the control is listed. Before you click or press anything that would Send, Buy or Delete, \
                             ask the person and wait for their answer.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "kind": { "type": "string", "enum": ["click", "double_click", "right_click", "move", "type",
-                                                          "key", "scroll", "drag", "wait_settled", "password"] },
+                                                          "key", "scroll", "drag", "wait_settled", "password", "press"] },
+                    "control": { "type": "string", "description": "The name of a control to press, as observe listed it." },
                     "name": { "type": "string", "description": "The secret to type, by name." },
                     "x": { "type": "integer" }, "y": { "type": "integer" },
                     "x2": { "type": "integer", "description": "Where a drag ends." }, "y2": { "type": "integer" },
@@ -179,7 +214,14 @@ impl<S: Screen> Mcp<S> {
             eyes,
             view: None,
             secrets: wallet(),
+            controls: accessibility(),
         }
+    }
+
+    /// Where the controls come from (tests use a stand-in for the accessibility tree).
+    pub fn with_controls(mut self, controls: ControlsFn) -> Mcp<S> {
+        self.controls = controls;
+        self
     }
 
     /// Where a password act's value comes from (tests use a stand-in for the wallet).
@@ -226,13 +268,17 @@ impl<S: Screen> Mcp<S> {
 
     fn tool(&mut self, name: Option<&str>, arguments: &Value) -> Result<Vec<Value>, WireError> {
         match name {
-            Some("observe") => match self.setting()? {
-                EyeSetting { eye: Eye::Claude, .. } => self.picture(None),
-                EyeSetting {
-                    eye: Eye::Model(backend),
-                    pictures,
-                } => self.describe(&backend, pictures),
-            },
+            Some("observe") => {
+                let mut out = match self.setting()? {
+                    EyeSetting { eye: Eye::Claude, .. } => self.picture(None)?,
+                    EyeSetting {
+                        eye: Eye::Model(backend),
+                        pictures,
+                    } => self.describe(&backend, pictures)?,
+                };
+                out.extend(self.controls_text());
+                Ok(out)
+            }
             Some("look") => {
                 let setting = self.setting()?;
                 if matches!(setting.eye, Eye::Model(_)) && !setting.pictures {
@@ -321,6 +367,16 @@ impl<S: Screen> Mcp<S> {
         ])
     }
 
+    /// The active window's controls by name, for act press (N-612); nothing when the tree shows none or cannot be read
+    /// (pictures and clicks still work).
+    fn controls_text(&mut self) -> Option<Value> {
+        let list = (self.controls)(&Controls::List).ok()?;
+        let mut said = String::from("Controls in the active window (act press with the name):");
+        said.push('\n');
+        said.push_str(&list);
+        (!list.is_empty()).then(|| text(said))
+    }
+
     /// Takes a picture, shrinks it to what a model takes in, and remembers where it lies so positions can be mapped
     /// back. Returns it, its PNG and what is worth saying about it.
     fn capture(&mut self, region: Option<Rect>) -> Result<(Frame, Vec<u8>, String), WireError> {
@@ -357,6 +413,13 @@ impl<S: Screen> Mcp<S> {
         let mut args: ActArgs = serde_json::from_value(arguments.clone()).map_err(|_| bad_arguments())?;
         // a value only ever comes from the person's wallet, by name, never from the AI (N-706)
         args.secret = None;
+        if args.kind == ActKind::Press {
+            // the screen service first (the kill switch, the person, the audit), then the press itself (N-612)
+            let control = args.control.clone().unwrap_or_default();
+            self.screen.call(Op::Act(args))?;
+            let said = (self.controls)(&Controls::Press(control)).map_err(failed)?;
+            return Ok(vec![text(said)]);
+        }
         if args.kind == ActKind::Password {
             let name = args.name.clone().ok_or_else(|| failed("A password act needs the secret's name."))?;
             let value = (self.secrets)(&name).map_err(failed)?;

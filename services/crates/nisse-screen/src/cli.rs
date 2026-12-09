@@ -74,6 +74,10 @@ fn act(args: &[String]) -> Result<Command, String> {
         [x, y, x2, y2] => (act.x, act.y, act.x2, act.y2) = (Some(x), Some(y), Some(x2), Some(y2)),
         _ => return Err("Positions are X Y, or X Y X2 Y2.".into()),
     }
+    if act.kind == ActKind::Press {
+        // the service only allows a press; the screen tools then press it through the accessibility tree (N-612)
+        return Err("A control is pressed by name through the AI's screen tools, not the command line.".into());
+    }
     if (act.kind == ActKind::Type) != text_from_stdin {
         return Err("Text to type comes from standard input: act type --text-stdin.".into());
     }
