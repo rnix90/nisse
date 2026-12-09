@@ -164,3 +164,9 @@ def test_the_report_names_every_scenario_and_the_suite_verdict(tmp_path):
 def test_the_shipped_scenarios_load():
     names = {faults.load(p).name for p in sorted((Path(faults.__file__).parent / "faults").glob("*.toml"))}
     assert {"boots-with-nisse-running", "file-survives-power-cycle", "deliberate-failure"} <= names
+
+
+def test_console_noise_is_taken_out_of_a_commands_output():
+    raw = "systemctl is-system-running\ndegraded\n[tester@nisse ~]$ echo __D653847__$?__\n"
+    assert faults.clean(raw, "systemctl is-system-running") == "degraded"
+    assert faults.clean("hello\n", "cat x") == "hello"

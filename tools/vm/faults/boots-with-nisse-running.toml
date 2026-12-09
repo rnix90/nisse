@@ -3,10 +3,9 @@
 name = "boots-with-nisse-running"
 description = "The installed system boots to a login with nisse's snapshot setup done and its update watchdog enabled."
 
+# when it is not "running", the failed units are listed in the report
 [[step]]
-run = "systemctl is-system-running --wait"
-output = "running"
-rc = 0
+run = "s=$(systemctl is-system-running --wait); echo state=$s; systemctl --failed --no-legend --plain; [ \"$s\" = running ]"
 timeout = 300
 
 [[step]]

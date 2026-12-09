@@ -84,6 +84,16 @@ def load(path):
     return Scenario(name, data["description"], expect, steps, str(path))
 
 
+def clean(raw, command):
+    """A command's output as the serial console gives it, without the echoed command line, the prompt and the harness's
+    exit-status marker."""
+    lines = raw.replace("\r", "").split("\n")
+    if lines and lines[0].strip() == command.strip():
+        lines = lines[1:]
+    lines = [line for line in lines if not re.search(r"\]\$ echo __D\d+__", line) and "__D" not in line]
+    return "\n".join(lines).strip()
+
+
 def describe(step):
     kind = next(k for k in step if k in KINDS)
     value = step[kind]
@@ -188,7 +198,7 @@ class VmMachine:
 
     def run(self, command, timeout):
         out, rc = self.vm.run(command, timeout)
-        return rc, out
+        return rc, clean(out, command)
 
     def put(self, path, data):
         self.vm.put(path, data)
