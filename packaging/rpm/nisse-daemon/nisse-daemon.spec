@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        44%{?dist}
+Release:        45%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -134,6 +134,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-45
+- Import: the list of apps to try again is written whole or not at all, and one that cannot be read is dropped once instead of failing every login (N-517c)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-44
 - Import: apps that failed for a passing reason (no network at the first login) are kept and tried again at later logins by nisse-import-apps@NAME.service, until they install, are gone from their source, or five logins are spent (N-517c)
 

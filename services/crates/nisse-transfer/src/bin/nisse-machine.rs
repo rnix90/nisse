@@ -144,10 +144,18 @@ fn keep_retry(list: serde_json::Value, tries: u64) -> bool {
     let path = Path::new(KEPT).join(RETRY);
     match next_retry(list, tries) {
         Some(retry) => {
-            use std::os::unix::fs::PermissionsExt;
-            let kept = std::fs::write(&path, retry.to_string()).is_ok();
-            let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
-            kept
+            // written whole or not at all: a power cut must not leave a list that can never be read
+            use std::io::Write;
+            use std::os::unix::fs::OpenOptionsExt;
+            let next = path.with_extension("json.new");
+            let written = std::fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .mode(0o600)
+                .open(&next)
+                .and_then(|mut f| f.write_all(retry.to_string().as_bytes()).and_then(|_| f.sync_all()));
+            written.is_ok() && std::fs::rename(&next, &path).is_ok()
         }
         None => {
             let _ = std::fs::remove_file(&path);
@@ -221,8 +229,14 @@ fn retry_apps(user: &str) -> Result<serde_json::Value, String> {
     let mut run = SystemRunner;
     let (uid, gid, _) = account(user, &mut run)?;
     let path = Path::new(KEPT).join(RETRY);
-    let list: serde_json::Value =
-        std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).ok_or("The list of apps to try again is damaged.")?;
+    let list: serde_json::Value = match std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()) {
+        Some(list) => list,
+        None => {
+            // dropped once, so a damaged list does not fail every login
+            let _ = std::fs::remove_file(&path);
+            return Err("The list of apps to try again was damaged, so it was dropped.".into());
+        }
+    };
     let tries = list["tries"].as_u64().unwrap_or(1) + 1;
     let into = Path::new(STAGE);
     let _ = std::fs::remove_dir_all(into);

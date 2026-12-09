@@ -187,6 +187,8 @@ def machine_b(b, blob, facts, offline=False):
         # the network back, then the next login: the kept app is tried again (nisse-import-apps@NAME.service)
         g.sh("S nmcli networking on")
         time.sleep(15)
+        # a hard power-off loses what is not on the disk yet (the first try of this lost the key and the list)
+        g.sh("S sync", 120)
         b.vm.close()
         time.sleep(3)
         b.vm = b.start()
@@ -202,7 +204,9 @@ def machine_b(b, blob, facts, offline=False):
                 break
         facts["retry_state"] = state
         facts["retry_gone"] = state.startswith("gone")
-        facts["retry_journal"] = g.marked("S journalctl -b -u 'nisse-import-apps@*' --no-pager | tail -6")
+        facts["retry_status"] = g.marked("S systemctl status nisse-import-apps@$(id -un).service --no-pager -l 2>&1 | tail -15")
+        facts["retry_journal"] = g.marked("S journalctl -b --no-pager | grep -E 'nisse-import|nisse-machine|polkit' | tail -20")
+        facts["session_said"] = g.marked("journalctl --user -b --no-pager | grep -E 'nisse-machine|nisse-import' | tail -8")
     facts["app"] = g.marked(f"rpm -q {APP} >/dev/null && echo yes") == "yes"
     if not facts["app"]:
         # who else used the package manager then (GATE 5: dnf's own cache failed to load at the first login)
@@ -211,8 +215,9 @@ def machine_b(b, blob, facts, offline=False):
     facts["ssh_private"] = g.marked("stat -c '%a %U' ~/.ssh/id_ed25519") == f"600 {b.user}"
     b.vm.put("/var/tmp/chromium_read.py", CHROMIUM_READ.encode())
     facts["chromium_login"] = g.marked("python3 /var/tmp/chromium_read.py 2>&1") == "ana"
-    facts["wallet_password"] = g.marked("secret-tool lookup service example.org username ana") == WALLET_SECRET
-    facts["chromium_key"] = g.marked("secret-tool lookup application chromium") == CHROMIUM_KEY
+    # a wallet that asks for its password would wait for an answer: a time limit, not a hang (seen after a second login)
+    facts["wallet_password"] = g.marked("timeout 30 secret-tool lookup service example.org username ana", 60) == WALLET_SECRET
+    facts["chromium_key"] = g.marked("timeout 30 secret-tool lookup application chromium", 60) == CHROMIUM_KEY
     facts["kept_gone"] = g.marked(f"S ls -A {KEPT}") == ""
     facts["import_journal"] = g.marked(f"S journalctl -b -u {unit} --no-pager | tail -8")
     facts["first_login_said"] = g.marked("journalctl --user -b --no-pager | grep -E 'nisse-machine|nisse-import' | tail -6")
