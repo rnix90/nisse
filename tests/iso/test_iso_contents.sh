@@ -906,9 +906,19 @@ grep -q '"/usr/bin/nisse-tools-mcp"' "$root/usr/share/nisse/claude-plugins/scree
 grep -q "Use nisse's tools first" "$root/etc/claude-code/CLAUDE.md" 2>/dev/null || fail "the machine-wide /etc/claude-code/CLAUDE.md is missing (N-615)"
 echo "ok   nisse's tools and the machine-wide CLAUDE.md are in the image (Stage 6)"
 # Stage 7 (personal layer): quiet jobs, the secrets ledger, the channel switch, the quiet updater, setup from a description.
-for b in nisse-jobs nisse-secrets nisse-channel nisse-auto-update; do
+for b in nisse-jobs nisse-secrets nisse-channel nisse-auto-update nisse-machine; do
     [ -x "$root/usr/bin/$b" ] || fail "$b is not in the image (Stage 7)"
 done
+# Export and import (N-517b): the first-login import, its narrow polkit rule and autostart, the sealed-file folder that the
+# person may enter but not list, and setup's page right after the keyboard page
+for f in /usr/lib/systemd/system/nisse-import@.service /usr/share/polkit-1/rules.d/50-nisse-import.rules \
+         /etc/xdg/autostart/nisse-import-first-login.desktop /usr/share/plasma/packages/org.nisse.setup.import/metadata.json; do
+    [ -f "$root$f" ] || fail "$f is not in the image (N-517b)"
+done
+[ "$(stat -c %a "$root/var/lib/nisse/import" 2>/dev/null)" = "711" ] || fail "/var/lib/nisse/import is not 0711 in the image (N-517b)"
+iw="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["X-KDE-Weight"])' "$root/usr/share/plasma/packages/org.nisse.setup.import/metadata.json" 2>/dev/null || echo 0)"
+kw="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["X-KDE-Weight"])' "$root/usr/share/plasma/packages/org.kde.plasmasetup.keyboard/metadata.json" 2>/dev/null || echo 99)"
+[ "$iw" -gt "$kw" ] || fail "the import page (weight $iw) is not after the keyboard page ($kw) (N-517b)"
 [ -f "$root/usr/share/nisse/setup-preamble.md" ] || fail "the approved setup preamble is not in the image (N-707, N-708)"
 [ -f "$root/usr/share/polkit-1/actions/org.nisse.update.policy" ] || fail "the Install Updates polkit action is not in the image (N-704)"
 for t in nisse-update-check.timer nisse-auto-update.timer; do

@@ -387,30 +387,83 @@ pub fn place_home(from: &Path, home: &Path, uid: u32, gid: u32) -> Result<(), St
     Ok(())
 }
 
-/// Seals the wallet part for the person's first login (Bert, 2026-12-09): systemd-creds with the TPM when there is one,
-/// so nothing secret stays on the disk in the clear; the first login unseals it into memory only.
-pub fn seal_wallet(from: &Path, cred: &Path, run: &mut dyn Runner) -> Result<(), String> {
-    if let Some(dir) = cred.parent() {
-        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+/// The file setup's import page keeps for the person's first login (`machine.nisse`), and its sealed passphrase.
+pub const KEPT_FILE: &str = "machine.nisse";
+pub const KEPT_PASSPHRASE: &str = "passphrase.cred";
+
+/// Setup's import page (root, before the person's account exists): keeps the file, already encrypted, in `dir` for the
+/// first login and seals its passphrase to this computer with systemd-creds (the TPM too when there is one), the passphrase
+/// on standard input. Nothing is unpacked to the disk (ruling 2026-12-09). Both files are root's alone; the folder may be
+/// entered but not listed, so the person's autostart can find what waits.
+pub fn keep_for_first_login(file: &Path, dir: &Path, passphrase: &str, run: &mut dyn Runner) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+    let private = |p: &Path| fs::set_permissions(p, fs::Permissions::from_mode(0o600)).map_err(|e| e.to_string());
+    fs::create_dir_all(dir).map_err(|e| format!("could not make {}: {e}", dir.display()))?;
+    fs::set_permissions(dir, fs::Permissions::from_mode(0o711)).map_err(|e| e.to_string())?;
+    let kept = dir.join(KEPT_FILE);
+    let cred = dir.join(KEPT_PASSPHRASE);
+    fs::copy(file, &kept).map_err(|e| format!("The file could not be kept for the first login ({e})."))?;
+    private(&kept)?;
+    let sealed = run.run(
+        &argv(&["systemd-creds", "encrypt", "--name=passphrase", "--with-key=auto", "-", &cred.to_string_lossy()]),
+        Some(passphrase.as_bytes()),
+    );
+    match sealed {
+        Ok(o) if o.status == 0 => private(&cred),
+        failed => {
+            let why = match failed {
+                Ok(o) => o.stderr.trim().to_string(),
+                Err(e) => e,
+            };
+            let _ = fs::remove_file(&kept);
+            let _ = fs::remove_file(&cred);
+            Err(format!("The file could not be kept for the first login ({why})."))
+        }
     }
+}
+
+/// What `finish` did, in words for the person's notification: everything, or what did not come over.
+pub fn import_words(report: &Value) -> String {
+    let mut not: Vec<String> = Vec::new();
+    match &report["apps"] {
+        Value::String(_) => not.push("the apps".into()),
+        apps => {
+            for m in apps["missing"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+                not.push(m.split(':').next().unwrap_or(m).trim().to_string());
+            }
+        }
+    }
+    for (key, what) in [("home", "the settings and keys"), ("gpg", "the GPG keys")] {
+        if report[key].as_str().is_some_and(|s| s != "done") {
+            not.push(what.into());
+        }
+    }
+    if report["wallet"]["error"].is_string() {
+        not.push("the passwords".into());
+    } else if let Some(n) = report["wallet"]["missing"].as_array().map(Vec::len).filter(|n| *n > 0) {
+        not.push(if n == 1 { "1 password".into() } else { format!("{n} passwords") });
+    }
+    if not.is_empty() {
+        return "Everything from your other computer is here.".into();
+    }
+    format!("Not brought over: {}.", not.join(", "))
+}
+
+/// The first login (root, inside nisse-import@NAME.service): the wallet part goes into the person's wallet as the person,
+/// over their session bus, on standard input (`nisse-machine fill-wallet`). Returns its report.
+pub fn fill_wallet_as(from: &Path, user: &str, uid: u32, run: &mut dyn Runner) -> Result<String, String> {
+    let part = fs::read(from.join("wallet.json")).map_err(|_| "The passwords part is missing.".to_string())?;
+    let bus = format!("DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{uid}/bus");
+    let runtime = format!("XDG_RUNTIME_DIR=/run/user/{uid}");
     let out = run.run(
-        &argv(&[
-            "systemd-creds", "encrypt", "--name=wallet", "--with-key=auto", &from.join("wallet.json").to_string_lossy(),
-            &cred.to_string_lossy(),
-        ]),
-        None,
+        &argv(&["runuser", "-u", user, "--", "env", &bus, &runtime, "/usr/bin/nisse-machine", "fill-wallet"]),
+        Some(&part),
     )?;
     if out.status != 0 {
-        return Err(format!("The passwords could not be sealed for the first login ({}).", out.stderr.trim()));
+        let said = if out.stderr.trim().is_empty() { out.stdout.trim() } else { out.stderr.trim() };
+        return Err(format!("The passwords did not go into the wallet ({said})."));
     }
-    // systemd-creds leaves the file readable by anyone: root's alone. The folder may be entered but not listed, so the
-    // person's first-login autostart can find their own file and no one can list the others.
-    use std::os::unix::fs::PermissionsExt;
-    fs::set_permissions(cred, fs::Permissions::from_mode(0o600)).map_err(|e| e.to_string())?;
-    if let Some(dir) = cred.parent() {
-        fs::set_permissions(dir, fs::Permissions::from_mode(0o711)).map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    Ok(out.stdout.trim().to_string())
 }
 
 /// Fills the person's wallet from the unsealed wallet part; an item the wallet refuses is named and the rest go in.

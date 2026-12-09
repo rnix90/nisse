@@ -3,13 +3,15 @@
 
 #pragma once
 
+#include <QByteArray>
 #include <QString>
 
 /**
- * The root helper's import from another nisse (N-517b, per N-517a; docs/superpowers/plans/2026-12-09-stages-6-7.md in the nisse
- * repository). nisse-machine does the work: `stage --file FILE` with the passphrase on its standard input (a wrong passphrase
- * or a damaged file stops there and imports nothing), then `finish --user NAME` into the person's account, which the
- * installer made before this setup runs. The passwords are sealed for the person's first login (Bert, 2026-12-09).
+ * The root helper's import from another nisse (N-517b, per N-517a; docs/machine-transfer.md in the nisse repository).
+ * nisse-machine does the work: `stage --file FILE` with the passphrase on its standard input checks the passphrase (a
+ * wrong one or a damaged file stops there and imports nothing), applies the choices, and keeps the file with its
+ * passphrase sealed. Setup creates the person's account only when it ends, so everything that needs the account (the apps,
+ * the home files, the keys, the wallet) happens at the person's first login (ruling 2026-12-09).
  */
 namespace NisseImport
 {
@@ -18,17 +20,14 @@ struct Result {
     bool ok = false;
     /** Why it failed: one plain line, empty on success. */
     QString message;
-    /** What was imported and what was not, in words. */
+    /** What happens now, in words. */
     QString summary;
 };
 
-/** The person's account in `getent passwd` text: the lowest uid from 1000 below 60000 with a login shell. Empty if none. */
-QString personAccount(const QString &passwd);
+/** `stage`'s answer in words. */
+QString summary(const QByteArray &stageJson);
 
-/** `finish`'s report in words. */
-QString summary(const QByteArray &finishJson);
-
-/** Stages `file` with `passphrase`, then finishes into the person's account. */
-Result run(const QString &file, const QString &passphrase, const QString &program, const QString &passwd);
+/** Stages `file` with `passphrase` through `program` (nisse-machine). */
+Result run(const QString &file, const QString &passphrase, const QString &program);
 
 }

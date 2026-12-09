@@ -126,8 +126,8 @@ public Q_SLOTS:
 
     /**
      * Imports another nisse (N-517b): nisse-machine stages the file (the passphrase on its standard input; a wrong one
-     * imports nothing) and finishes into the person's account. Arguments: file, passphrase. On success the reply's data has
-     * `summary`, in words; a failure is one plain line.
+     * imports nothing), fills in the choices and keeps the file for the person's first login, where the rest happens.
+     * Arguments: file, passphrase. On success the reply's data has `summary`, in words; a failure is one plain line.
      */
     ActionReply importmachine(const QVariantMap &args);
 

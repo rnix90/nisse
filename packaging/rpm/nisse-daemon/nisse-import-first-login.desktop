@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=nisse Import of Passwords
-Comment=Puts the passwords from an imported machine into the wallet at the first login.
+Name=nisse Computer Import
+Comment=Brings in the other computer that setup's import page kept, at the first login.
 Exec=/usr/bin/nisse-machine first-login
 OnlyShowIn=KDE;
 NoDisplay=true

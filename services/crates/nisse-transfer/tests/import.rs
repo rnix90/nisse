@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! N-517b: importing a machine at setup. `open` checks the passphrase and unpacks; the choices, the apps, the home files and
-//! the sealed wallet part each go to their place, and a part that fails says so in words while the rest goes on.
+//! the wallet part each go to their place, and a part that fails says so in words while the rest goes on.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use nisse_mcp_core::FakeRunner;
-use nisse_transfer::{fill_wallet, install_apps, open, place_home, seal_wallet, Item, Wallet};
+use nisse_transfer::{fill_wallet, fill_wallet_as, import_words, install_apps, keep_for_first_login, open, place_home, Item, Wallet};
 
 fn place(test: &str) -> PathBuf {
     let p = std::env::temp_dir().join(format!("nisse-import-{test}-{}", std::process::id()));
@@ -114,34 +114,85 @@ extern "C" {
     fn libc_getgid() -> u32;
 }
 
+fn mode(p: &std::path::Path) -> u32 {
+    fs::metadata(p).unwrap().permissions().mode() & 0o777
+}
+
+// Setup creates the person's account only when it ends, so its import page needs none: it keeps the file (already encrypted)
+// root-only and seals just the passphrase; nothing is unpacked to the disk (ruling 2026-12-09).
 #[test]
-fn the_wallet_part_is_sealed_and_then_filled_from_the_unsealed_copy() {
-    let root = place("wallet");
-    fs::write(root.join("wallet.json"), r#"[{"label":"a","attributes":{"k":"v"},"secret":"czNjcjN0","content_type":"text/plain"},{"label":"refused","attributes":{},"secret":"eA==","content_type":"text/plain"}]"#).unwrap();
+fn setup_keeps_the_encrypted_file_and_seals_only_its_passphrase() {
+    let root = place("keep");
+    fs::write(root.join("laptop.nisse"), b"already encrypted").unwrap();
+    let dir = root.join("import");
     let mut f = FakeRunner::default();
     f.answer("systemd-creds encrypt", 0, "", "");
-    let cred = root.join("import/wallet.cred");
     // what systemd-creds leaves: a file anyone may read (seen on the installed disk, 2026-12-09)
-    use std::os::unix::fs::PermissionsExt;
-    fs::create_dir_all(cred.parent().unwrap()).unwrap();
-    fs::write(&cred, b"sealed").unwrap();
-    fs::set_permissions(&cred, fs::Permissions::from_mode(0o644)).unwrap();
-    fs::set_permissions(cred.parent().unwrap(), fs::Permissions::from_mode(0o700)).unwrap();
-    seal_wallet(&root, &cred, &mut f).unwrap();
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("passphrase.cred"), b"sealed").unwrap();
+    fs::set_permissions(dir.join("passphrase.cred"), fs::Permissions::from_mode(0o644)).unwrap();
+    keep_for_first_login(&root.join("laptop.nisse"), &dir, "correct horse", &mut f).unwrap();
+    // the passphrase goes on standard input, never on a command line
     assert_eq!(
-        f.ran()[0],
-        format!("systemd-creds encrypt --name=wallet --with-key=auto {} {}", root.join("wallet.json").display(), cred.display())
+        f.ran(),
+        [format!("systemd-creds encrypt --name=passphrase --with-key=auto - {}", dir.join("passphrase.cred").display())]
     );
-    // the sealed file is root's alone; the folder may be entered but not listed, so the person's first-login autostart can
-    // find their own file
-    assert_eq!(fs::metadata(&cred).unwrap().permissions().mode() & 0o777, 0o600);
-    assert_eq!(fs::metadata(cred.parent().unwrap()).unwrap().permissions().mode() & 0o777, 0o711);
-    // the first login: the unsealed copy (in memory, $CREDENTIALS_DIRECTORY in real use) fills the wallet
-    let text = fs::read(root.join("wallet.json")).unwrap();
+    assert_eq!(f.stdin[0].as_deref(), Some(&b"correct horse"[..]));
+    assert_eq!(fs::read(dir.join("machine.nisse")).unwrap(), b"already encrypted");
+    // both root's alone; the folder may be entered but not listed, so the person's autostart can find what waits
+    assert_eq!(mode(&dir.join("machine.nisse")), 0o600);
+    assert_eq!(mode(&dir.join("passphrase.cred")), 0o600);
+    assert_eq!(mode(&dir), 0o711);
+}
+
+#[test]
+fn a_passphrase_that_cannot_be_sealed_keeps_nothing() {
+    let root = place("keep-fail");
+    fs::write(root.join("laptop.nisse"), b"already encrypted").unwrap();
+    let dir = root.join("import");
+    let mut f = FakeRunner::default();
+    f.answer("systemd-creds encrypt", 1, "", "no key");
+    let e = keep_for_first_login(&root.join("laptop.nisse"), &dir, "correct horse", &mut f).unwrap_err();
+    assert!(e.contains("could not be kept"), "{e}");
+    assert!(!dir.join("machine.nisse").exists());
+}
+
+// At the first login, root unpacks into memory and the wallet part goes into the person's wallet as the person, over their
+// session bus, on standard input.
+#[test]
+fn the_wallet_part_is_filled_as_the_person_over_their_session_bus() {
+    let root = place("wallet");
+    let part = r#"[{"label":"a","attributes":{"k":"v"},"secret":"czNjcjN0","content_type":"text/plain"},{"label":"refused","attributes":{},"secret":"eA==","content_type":"text/plain"}]"#;
+    fs::write(root.join("wallet.json"), part).unwrap();
+    let mut f = FakeRunner::default();
+    f.answer("runuser", 0, "{\"installed\":[\"a\"],\"missing\":[]}\n", "");
+    let said = fill_wallet_as(&root, "ana", 1000, &mut f).unwrap();
+    assert!(said.contains("installed"), "{said}");
+    assert_eq!(
+        f.ran(),
+        ["runuser -u ana -- env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus XDG_RUNTIME_DIR=/run/user/1000 /usr/bin/nisse-machine fill-wallet"]
+    );
+    assert_eq!(f.stdin[0].as_deref(), Some(part.as_bytes()));
+    f.answer("runuser", 1, "", "the wallet is locked");
+    assert!(fill_wallet_as(&root, "ana", 1000, &mut f).unwrap_err().contains("the wallet is locked"));
+    // and fill-wallet, as the person, puts each item in and names one the wallet refuses
     let mut w = Kept::default();
-    let report = fill_wallet(&text, &mut w).unwrap();
+    let report = fill_wallet(part.as_bytes(), &mut w).unwrap();
     assert_eq!(w.0.len(), 1);
     assert_eq!(w.0[0].secret, b"s3cr3t");
     assert_eq!(report.missing.len(), 1);
     assert!(report.missing[0].contains("refused"));
+}
+
+#[test]
+fn the_first_login_says_what_came_over_and_what_did_not() {
+    use serde_json::json;
+    let all = json!({ "apps": { "installed": ["htop"], "missing": [] }, "home": "done", "gpg": "done",
+                      "wallet": { "installed": ["a"], "missing": [] } });
+    assert_eq!(import_words(&all), "Everything from your other computer is here.");
+    let some = json!({ "apps": { "installed": [], "missing": ["gone-app: No match for argument: gone-app"] },
+                       "home": "could not give it to the person", "wallet": { "error": "The wallet is locked." } });
+    assert_eq!(import_words(&some), "Not brought over: gone-app, the settings and keys, the passwords.");
+    let one = json!({ "apps": "The export has no list of apps.", "wallet": { "installed": [], "missing": ["Mail: refused"] } });
+    assert_eq!(import_words(&one), "Not brought over: the apps, 1 password.");
 }

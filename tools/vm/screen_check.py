@@ -33,6 +33,8 @@ SETUP_STEPS = [
     ("welcome", "act click 640 396"),
     ("language", NEXT),
     ("keyboard", NEXT),
+    # Import From Another nisse (N-517b): Next with no file is starting fresh
+    ("import", NEXT),
     ("theme", NEXT),
     ("hostname", NEXT),
     ("time", NEXT),

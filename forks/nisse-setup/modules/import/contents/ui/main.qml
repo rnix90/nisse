@@ -16,8 +16,8 @@ import org.nisse.setup.importutil
 
 /**
  * Import From Another nisse (N-517b, per N-517a): a file made by Export This Machine on another nisse and its passphrase. The
- * choices, the apps, the keys and the settings come over now; the passwords go into the wallet at the first login (Bert,
- * 2026-12-09). Skipping it is just going on. The file picker looks on a USB stick first. After the keyboard page, so the
+ * choices are filled in now; the apps, keys, settings and passwords come in at the person's first login, in the background
+ * (Bert's idea, 2026-12-09; setup creates the account only when it ends). Skipping it is just going on. The file picker looks on a USB stick first. After the keyboard page, so the
  * passphrase is typed with the person's own layout.
  */
 PlasmaSetupComponents.SetupModule {

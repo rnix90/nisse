@@ -2,11 +2,14 @@
 //! nisse-machine: export this machine to one encrypted file, and import one (N-517b).
 //!
 //!   nisse-machine export --out FILE      as the person; the passphrase on stdin. Settings' "Export This Machine".
-//!   nisse-machine stage --file FILE      root, at setup; the passphrase on stdin: check it, unpack into RAM, apply the choices
-//!   nisse-machine finish --user NAME     root, at the end of setup: the apps, the home files, the GPG keys, and the wallet
-//!                                        part sealed for the first login; the unpacked copy is wiped
-//!   nisse-machine first-login            in the person's session: start the wallet import if one waits
-//!   nisse-machine fill-wallet            inside nisse-import-wallet@NAME.service: the unsealed part into the wallet
+//!   nisse-machine stage --file FILE      root, at setup's import page; the passphrase on stdin: check it, apply the choices,
+//!                                        keep the file and seal its passphrase for the first login (nothing is unpacked to
+//!                                        the disk, and no account is needed: setup makes it only when it ends)
+//!   nisse-machine finish --user NAME     root, inside nisse-import@NAME.service at the person's first login: unpack into
+//!                                        memory, the apps, the home files, the GPG keys and the wallet (as the person);
+//!                                        what was kept is deleted only when that succeeds, so it resumes at the next login
+//!   nisse-machine first-login            in the person's session (autostart): start their import if one waits
+//!   nisse-machine fill-wallet            as the person: the wallet part on stdin into their wallet
 //!
 //! Every command prints one line of JSON: what was done, and what was not, in words.
 
@@ -15,17 +18,26 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use nisse_mcp_core::{Runner, SystemRunner};
-use nisse_transfer::{fill_wallet, gather, install_apps, open, place_home, seal, seal_wallet, SessionWallet, Sources};
+use nisse_transfer::{
+    fill_wallet, fill_wallet_as, gather, import_words, install_apps, keep_for_first_login, open, place_home, seal, SessionWallet,
+    Sources, KEPT_FILE, KEPT_PASSPHRASE,
+};
 use serde_json::json;
 
 const STAGE: &str = "/run/nisse-import";
-const SEALED: &str = "/var/lib/nisse/import";
+const KEPT: &str = "/var/lib/nisse/import";
 const BASELINE: &str = "/var/lib/nisse/baseline-packages";
+/// finish's report for the person's notification, in their runtime folder
+const REPORT: &str = "nisse-import.json";
+
+fn stdin_text() -> Result<String, String> {
+    let mut text = String::new();
+    std::io::stdin().read_to_string(&mut text).map_err(|e| format!("could not read standard input: {e}"))?;
+    Ok(text)
+}
 
 fn passphrase() -> Result<String, String> {
-    let mut text = String::new();
-    std::io::stdin().read_to_string(&mut text).map_err(|e| format!("could not read the passphrase: {e}"))?;
-    Ok(text.trim_end_matches(['\r', '\n']).to_string())
+    Ok(stdin_text()?.trim_end_matches(['\r', '\n']).to_string())
 }
 
 fn runtime_dir() -> PathBuf {
@@ -38,6 +50,10 @@ fn run_ok(run: &mut dyn Runner, argv: &[&str], stdin: Option<&[u8]>) -> Result<S
         return Err(format!("{} failed: {}", argv[0], out.stderr.trim()));
     }
     Ok(out.stdout)
+}
+
+fn notify(run: &mut dyn Runner, title: &str, body: &str) {
+    let _ = run_ok(run, &["notify-send", "--app-name=nisse", title, body], None);
 }
 
 fn export(out: &Path) -> Result<serde_json::Value, String> {
@@ -63,21 +79,27 @@ fn export(out: &Path) -> Result<serde_json::Value, String> {
     result
 }
 
-fn stage(file: &Path) -> Result<serde_json::Value, String> {
-    let pass = passphrase()?;
+/// Unpacks `file` into the root-only folder in memory; a wrong passphrase or a damaged file leaves nothing there.
+fn unpack(file: &Path, pass: &str, run: &mut dyn Runner) -> Result<serde_json::Value, String> {
     let into = Path::new(STAGE);
     let _ = std::fs::remove_dir_all(into);
     std::fs::create_dir_all(into).map_err(|e| e.to_string())?;
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(into, std::fs::Permissions::from_mode(0o700)).map_err(|e| e.to_string())?;
-    let mut run = SystemRunner;
-    let manifest = match open(file, &pass, into, &mut run) {
-        Ok(m) => m,
+    match open(file, pass, into, run) {
+        Ok(m) => Ok(json!(m)),
         Err(e) => {
             let _ = std::fs::remove_dir_all(into);
-            return Err(e);
+            Err(e)
         }
-    };
+    }
+}
+
+fn stage(file: &Path) -> Result<serde_json::Value, String> {
+    let pass = passphrase()?;
+    let mut run = SystemRunner;
+    let manifest = unpack(file, &pass, &mut run)?;
+    let into = Path::new(STAGE);
     let choices = if into.join("choices.json").exists() {
         match run_ok(&mut run, &["nisse-choices", "import", &into.join("choices.json").to_string_lossy()], None) {
             Ok(said) => json!(said.trim()),
@@ -86,21 +108,33 @@ fn stage(file: &Path) -> Result<serde_json::Value, String> {
     } else {
         json!("none in the file")
     };
-    Ok(json!({ "manifest": manifest, "choices": choices }))
+    let _ = std::fs::remove_dir_all(into);
+    keep_for_first_login(file, Path::new(KEPT), &pass, &mut run)?;
+    Ok(json!({ "manifest": manifest, "choices": choices, "rest": "at the first login" }))
 }
 
 fn finish(user: &str) -> Result<serde_json::Value, String> {
     if user.is_empty() || user.starts_with('-') || user.contains('/') {
         return Err(format!("{user:?} is not an account name."));
     }
-    let from = Path::new(STAGE);
-    if !from.join("manifest.json").exists() {
-        return Err("No import is staged.".into());
+    let kept = Path::new(KEPT).join(KEPT_FILE);
+    if !kept.exists() {
+        return Err("No import waits.".into());
     }
+    // the sealed passphrase, unsealed by systemd into this service's own memory-backed folder; by hand, on standard input
+    let pass = match std::env::var("CREDENTIALS_DIRECTORY") {
+        Ok(dir) => std::fs::read_to_string(Path::new(&dir).join("passphrase"))
+            .map_err(|e| format!("could not read the sealed passphrase: {e}"))?
+            .trim_end_matches(['\r', '\n'])
+            .to_string(),
+        Err(_) => passphrase()?,
+    };
     let mut run = SystemRunner;
     let uid: u32 = run_ok(&mut run, &["id", "-u", user], None)?.trim().parse().map_err(|_| "no such account".to_string())?;
     let gid: u32 = run_ok(&mut run, &["id", "-g", user], None)?.trim().parse().map_err(|_| "no such account".to_string())?;
     let home = PathBuf::from(run_ok(&mut run, &["getent", "passwd", user], None)?.trim().split(':').nth(5).unwrap_or("").to_string());
+    unpack(&kept, &pass, &mut run)?;
+    let from = Path::new(STAGE);
     let mut said = serde_json::Map::new();
     said.insert("apps".into(), match install_apps(from, &mut run) {
         Ok(r) => json!(r),
@@ -114,39 +148,68 @@ fn finish(user: &str) -> Result<serde_json::Value, String> {
         let _ = run_ok(&mut run, &["runuser", "-u", user, "--", "gpg", "--import-ownertrust"], Some(&trust));
         said.insert("gpg".into(), json!(r.err().unwrap_or_else(|| "done".into())));
     }
+    // the wallet is open by now: this runs from the person's own session
+    let mut done = true;
     if from.join("wallet.json").exists() {
-        let cred = Path::new(SEALED).join(format!("{user}.cred"));
-        said.insert("wallet".into(), json!(seal_wallet(from, &cred, &mut run).err().unwrap_or_else(|| "sealed for the first login".into())));
+        let wallet = match fill_wallet_as(from, user, uid, &mut run) {
+            Ok(report) => serde_json::from_str(&report).unwrap_or_else(|_| json!(report)),
+            Err(e) => {
+                done = false;
+                json!({ "error": e })
+            }
+        };
+        said.insert("wallet".into(), wallet);
     }
     let _ = std::fs::remove_dir_all(from);
-    Ok(serde_json::Value::Object(said))
+    if done {
+        let _ = std::fs::remove_file(&kept);
+        let _ = std::fs::remove_file(Path::new(KEPT).join(KEPT_PASSPHRASE));
+    }
+    said.insert("kept".into(), json!(if done { "deleted" } else { "kept for the next login" }));
+    let report = serde_json::Value::Object(said);
+    // for the person's notification: in their runtime folder, theirs alone
+    let path = PathBuf::from(format!("/run/user/{uid}")).join(REPORT);
+    if std::fs::write(&path, report.to_string()).is_ok() {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::os::unix::fs::chown(&path, Some(uid), Some(gid));
+        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    }
+    Ok(report)
 }
 
 fn first_login() -> Result<serde_json::Value, String> {
+    if !Path::new(KEPT).join(KEPT_FILE).exists() {
+        return Ok(json!({ "import": "nothing waits" }));
+    }
     let mut run = SystemRunner;
     let user = run_ok(&mut run, &["id", "-un"], None)?.trim().to_string();
-    if !Path::new(SEALED).join(format!("{user}.cred")).exists() {
-        return Ok(json!({ "wallet": "nothing waits" }));
+    notify(&mut run, "Import Started", "Its apps, keys, settings and passwords are coming in. This can take a while.");
+    // the person's own instance only (the polkit rule); it ends when the import does
+    let started = run_ok(&mut run, &["systemctl", "start", &format!("nisse-import@{user}.service")], None);
+    let path = runtime_dir().join(REPORT);
+    let report: serde_json::Value = std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    let _ = std::fs::remove_file(&path);
+    match started {
+        Ok(_) if report.is_object() => {
+            notify(&mut run, "Import Finished", &import_words(&report));
+            Ok(report)
+        }
+        result => {
+            notify(&mut run, "Import Not Finished", "It will try again at your next login.");
+            Err(result.err().unwrap_or_else(|| "the import left no report".into()))
+        }
     }
-    run_ok(&mut run, &["systemctl", "start", &format!("nisse-import-wallet@{user}.service")], None)?;
-    let _ = run_ok(
-        &mut run,
-        &["notify-send", "--app-name=nisse", "Passwords Imported", "The passwords from your other computer are in your wallet now."],
-        None,
-    );
-    Ok(json!({ "wallet": "imported" }))
 }
 
 fn fill() -> Result<serde_json::Value, String> {
-    let dir = std::env::var("CREDENTIALS_DIRECTORY").map_err(|_| "No sealed passwords were handed over.".to_string())?;
-    let text = std::fs::read(Path::new(&dir).join("wallet")).map_err(|e| format!("could not read the passwords: {e}"))?;
+    let text = stdin_text()?;
     if std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_none() {
         let mut run = SystemRunner;
         let uid = run_ok(&mut run, &["id", "-u"], None)?.trim().to_string();
         std::env::set_var("DBUS_SESSION_BUS_ADDRESS", format!("unix:path=/run/user/{uid}/bus"));
     }
     let mut run = SystemRunner;
-    let report = fill_wallet(&text, &mut SessionWallet { run: &mut run })?;
+    let report = fill_wallet(text.as_bytes(), &mut SessionWallet { run: &mut run })?;
     Ok(json!(report))
 }
 

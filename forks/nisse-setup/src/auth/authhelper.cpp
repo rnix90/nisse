@@ -733,11 +733,8 @@ ActionReply PlasmaSetupAuthHelper::setchoice(const QVariantMap &args)
 
 ActionReply PlasmaSetupAuthHelper::importmachine(const QVariantMap &args)
 {
-    QProcess getent;
-    getent.start(QStringLiteral("getent"), {QStringLiteral("passwd")});
-    getent.waitForFinished(10000);
     const NisseImport::Result result = NisseImport::run(args.value(QStringLiteral("file")).toString(), args.value(QStringLiteral("passphrase")).toString(),
-                                                        QStringLiteral("/usr/bin/nisse-machine"), QString::fromUtf8(getent.readAllStandardOutput()));
+                                                        QStringLiteral("/usr/bin/nisse-machine"));
     if (!result.ok) {
         return makeErrorReply(result.message);
     }

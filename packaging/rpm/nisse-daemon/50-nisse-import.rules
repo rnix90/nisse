@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// N-517b: at their first login a person may start the import of their own passwords (nisse-import-wallet@NAME.service
-// for their own NAME only), from a local, active session; nothing else.
+// N-517b: at their first login a person may start the import of their other computer (nisse-import@NAME.service for their
+// own NAME only), from a local, active session; never the setup account, and nothing else.
 polkit.addRule(function(action, subject) {
     if (action.id == "org.freedesktop.systemd1.manage-units" &&
-        action.lookup("unit") == "nisse-import-wallet@" + subject.user + ".service" &&
+        subject.user != "nisse-setup" &&
+        action.lookup("unit") == "nisse-import@" + subject.user + ".service" &&
         action.lookup("verb") == "start" && subject.local && subject.active) {
         return polkit.Result.YES;
     }

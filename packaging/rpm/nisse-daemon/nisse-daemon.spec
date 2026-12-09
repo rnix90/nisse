@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        39%{?dist}
+Release:        40%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -37,7 +37,7 @@ Source6:        claude-plugin.json
 Source7:        claude-plugin-mcp.json
 Source8:        managed-CLAUDE.md
 Source9:        setup-preamble.md
-Source10:       nisse-import-wallet@.service
+Source10:       nisse-import@.service
 Source11:       50-nisse-import.rules
 Source12:       nisse-import-first-login.desktop
 Source13:       nisse-baseline.service
@@ -80,7 +80,7 @@ install -Dpm 0755 %{nisse_root}/services/target/release/nisse-jobs %{buildroot}%
 install -Dpm 0755 %{nisse_root}/services/target/release/nisse-secrets %{buildroot}%{_bindir}/nisse-secrets
 install -Dpm 0644 %{SOURCE1} %{buildroot}%{_userunitdir}/nisse-daemon.service
 install -Dpm 0755 %{nisse_root}/services/target/release/nisse-machine %{buildroot}%{_bindir}/nisse-machine
-install -Dpm 0644 %{SOURCE10} %{buildroot}%{_unitdir}/nisse-import-wallet@.service
+install -Dpm 0644 %{SOURCE10} %{buildroot}%{_unitdir}/nisse-import@.service
 install -Dpm 0644 %{SOURCE11} %{buildroot}%{_datadir}/polkit-1/rules.d/50-nisse-import.rules
 install -Dpm 0644 %{SOURCE12} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-import-first-login.desktop
 install -Dpm 0644 %{SOURCE13} %{buildroot}%{_unitdir}/nisse-baseline.service
@@ -114,7 +114,7 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %{_bindir}/nisse-jobs
 %{_bindir}/nisse-secrets
 %{_bindir}/nisse-machine
-%{_unitdir}/nisse-import-wallet@.service
+%{_unitdir}/nisse-import@.service
 %{_unitdir}/nisse-baseline.service
 %{_presetdir}/87-nisse-transfer.preset
 %{_datadir}/polkit-1/rules.d/50-nisse-import.rules
@@ -131,6 +131,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-40
+- Import: setup creates the account only when it ends, so its import page now only checks the passphrase, applies the choices and keeps the file with its passphrase sealed; nisse-import@NAME.service brings in the apps, keys, settings and passwords at the person's first login and runs again until it succeeds (N-517b)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-39
 - The sealed passwords' folder may be entered but not listed and the sealed file is root's alone, so the person's first-login autostart finds their own file (N-517b)
 

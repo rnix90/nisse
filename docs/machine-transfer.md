@@ -30,27 +30,36 @@ not in it: copy those yourself.
 ## Import
 
 Setup's Import From Another nisse page comes right after the keyboard page, so the passphrase is typed with your own layout.
-Choose the file, type the passphrase and press Import. Setup's helper then runs, as root:
+Choose the file, type the passphrase and press Import. Setup's helper runs, as root,
+`nisse-machine stage --file FILE` with the passphrase on its standard input: it unpacks into a root-only folder in memory
+(`/run/nisse-import`) to check the passphrase (a wrong passphrase or a damaged file stops here, in words, and nothing is
+imported), applies the choices at once so the later pages show them, and wipes that folder. It keeps the file, still
+encrypted, as `/var/lib/nisse/import/machine.nisse` and seals its passphrase with `systemd-creds encrypt` (bound to this
+computer, and to its TPM when it has one) as `passphrase.cred`, both root's alone. Nothing is unpacked to the disk.
 
-1. `nisse-machine stage --file FILE` checks the passphrase and unpacks into a root-only folder in memory
-   (`/run/nisse-import`). A wrong passphrase or a damaged file stops here, in words, and nothing is imported. The choices are
-   applied at once.
-2. `nisse-machine finish --user NAME`, once the account exists: installs the apps one at a time (one that is gone is named
-   and the rest go on), puts the keys, settings and Chromium files in your home with your ownership and private modes,
-   imports the GPG keys as you, and seals the passwords with `systemd-creds encrypt` (bound to this computer, and to its
-   TPM when it has one) into `/var/lib/nisse/import/NAME.cred`, root's alone. The folder in memory is wiped.
+The rest waits for your first login: setup creates your account only when it ends, and the wallet only opens when you log in.
 
 ## The first login
 
-The passwords cannot go into the wallet during setup: the wallet only opens when you log in. At your first login an autostart
-entry starts `nisse-import-wallet@NAME.service`, a system service that runs as you: systemd unseals the passwords into the
-service's own memory-backed credentials folder, `nisse-machine fill-wallet` puts them in your wallet over your session bus,
-and the sealed file is deleted. A notification says when it is done. A polkit rule lets a person in an active local session
-start only their own instance of that service; the autostart does nothing when no sealed file waits.
+An autostart entry starts `nisse-import@NAME.service`, a system service for your account alone (a polkit rule lets a person
+in an active local session start only their own instance, never the setup account's). systemd unseals the passphrase into
+the service's own memory-backed credentials folder and `nisse-machine finish --user NAME` unpacks into memory again, then:
+
+1. installs the apps one at a time (one already here is skipped; one that is gone is named and the rest go on);
+2. puts the keys, settings and Chromium files in your home with your ownership and private modes;
+3. imports the GPG keys as you;
+4. puts the passwords in your wallet as you, over your session bus (`nisse-machine fill-wallet`, the passwords on its
+   standard input).
+
+The folder in memory is wiped either way. The kept file and its sealed passphrase are deleted only when the passwords are in;
+otherwise the import runs again at your next login. A notification says when it starts and, when it ends, what did not
+come over.
 
 ## Limits
 
 - The file is as safe as its passphrase. Anyone with both can read everything in it.
-- The sealed passwords can be opened only on the computer that sealed them, and only by root or the service above.
+- Until your first login the file and its sealed passphrase rest on the disk. They can be opened only on that computer and
+  only by root; without a TPM the key that seals the passphrase is on the same disk, so the disk alone could open it.
+- Whoever logs in first after setup gets the import.
 - An app that is not in the new computer's repositories is named and skipped.
 - Chromium's cookies may be refused by a site that ties a login to the old computer.

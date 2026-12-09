@@ -4,12 +4,13 @@
 
     python tools/vm/transfer_check.py --install-dir DIR --work W --rpms FOLDER
 
-Machine A gets an app installed after its first-boot baseline, a password in the wallet, Chromium's key in the wallet, an SSH
-key and a Chromium login, and exports itself with a passphrase; the file must hold none of those in the clear. Machine B, a
-fresh copy: a wrong passphrase imports nothing; the right one (nisse-machine stage, then finish, as setup's helper runs them)
-brings the app, the key and the Chromium login over and seals the passwords; the first graphical login fills the wallet
-(the person's own nisse-import-wallet service, started through the polkit rule) and the sealed file is gone. The setup page's
-own clicks are not driven here (its helper is unit-tested). Exit 0 when all pass.
+Machine A gets an app installed after its first-boot baseline, a choice set, a password in the wallet, Chromium's key in the
+wallet, an SSH key and a Chromium login, and exports itself with a passphrase; the file must hold none of those in the clear.
+Machine B, a fresh copy: a wrong passphrase imports nothing; the right one (nisse-machine stage, as setup's import page runs
+it, with no account needed) fills in the choice and keeps the file with its passphrase sealed, root's alone, nothing unpacked.
+The first graphical login then brings in the rest in the background (the person's own nisse-import service, started by the
+autostart through the polkit rule): the app, the key, the Chromium login and the passwords in the wallet, and the kept files
+are gone. The setup page's own clicks are not driven here (its helper is unit-tested). Exit 0 when all pass.
 """
 import argparse
 import base64
@@ -59,14 +60,15 @@ def judge(facts):
     need(facts.get("clear_hits") == 0, f"the export file holds a secret in the clear ({facts.get('clear_hits')} found)")
     need(facts.get("wrong_refused") is True, "a wrong passphrase was not refused in words")
     need(facts.get("wrong_left_nothing") is True, "a wrong passphrase still unpacked or installed something")
+    need(facts.get("kept") is True and facts.get("kept_clear_hits") == 0 and facts.get("nothing_unpacked") is True,
+         "setup did not keep the file and its sealed passphrase root-only, or left the passphrase or an unpacked copy")
+    need("true" in str(facts.get("choice_after", "")), "the choice set on the old computer was not filled in on the new one")
     need(facts.get("app") is True, f"the app ({APP}) installed after setup was not brought over")
     need(facts.get("ssh_key") is True and facts.get("ssh_private") is True, "the SSH key was not brought over, private to the person")
     need(facts.get("chromium_login") is True, "the Chromium login was not brought over")
-    need(facts.get("sealed") is True and facts.get("sealed_clear_hits") == 0,
-         "the passwords were not sealed for the first login, or the sealed file holds them in the clear")
     need(facts.get("wallet_password") is True and facts.get("chromium_key") is True,
          "the first login did not put the passwords in the wallet")
-    need(facts.get("cred_gone") is True, "the sealed file was still there after the first login")
+    need(facts.get("kept_gone") is True, "the kept file or its sealed passphrase was still there after the first login")
     return problems
 
 
@@ -107,6 +109,7 @@ def machine_a(a, facts):
     n = g.marked("wc -l < /var/lib/nisse/baseline-packages 2>&1")
     facts["baseline"] = int(n) if n.isdigit() else n
     g.sh(f"S dnf install -y {APP} >/dev/null 2>&1", 900)
+    g.sh("S nisse-choices set screen-remote true")
     a.desktop()
     g = a.g
     a.vm.put("/var/tmp/wpass", WALLET_SECRET.encode())
@@ -130,37 +133,52 @@ def machine_a(a, facts):
     return base64.b64decode(encoded)
 
 
+KEPT = "/var/lib/nisse/import"
+
+
 def machine_b(b, blob, facts):
     g = b.g
     b.vm.put("/var/tmp/m.nisse", blob)
     b.vm.put("/var/tmp/xpass", PASSPHRASE.encode())
     b.vm.put("/var/tmp/wrongpass", b"not the passphrase")
-    # a wrong passphrase: refused in words, nothing unpacked, nothing installed
+    # a wrong passphrase: refused in words, nothing kept, nothing unpacked, nothing installed
     wrong = g.marked("S sh -c 'nisse-machine stage --file /var/tmp/m.nisse < /var/tmp/wrongpass'", 300)
     facts["wrong_said"] = wrong[-300:]
     facts["wrong_refused"] = "passphrase is wrong" in wrong
-    facts["wrong_left_nothing"] = g.marked(f"S test -e /run/nisse-import && echo there; rpm -q {APP} >/dev/null && echo app") == ""
-    # the right one: stage, then finish into the person's account, as setup's helper does
+    facts["wrong_left_nothing"] = g.marked(
+        f"S test -e /run/nisse-import && echo there; S test -e {KEPT}/machine.nisse && echo kept; "
+        f"rpm -q {APP} >/dev/null && echo app") == ""
+    # the right one, as setup's import page runs it (no account needed): the choices filled in, the file kept, its
+    # passphrase sealed, nothing unpacked
     staged = g.marked("S sh -c 'nisse-machine stage --file /var/tmp/m.nisse < /var/tmp/xpass'", 300)
-    finished = g.marked("S nisse-machine finish --user $(id -un)", 1800)
-    facts["stage_said"], facts["finish_said"] = staged[-400:], finished[-600:]
+    facts["stage_said"] = staged[-400:]
+    facts["choice_after"] = g.marked("""S nisse-choices export 2>&1 | grep -o '"screen-remote"[^,}]*'""")
+    facts["kept"] = g.marked(f"S stat -c '%a %U' {KEPT}/machine.nisse {KEPT}/passphrase.cred | sort -u") == "600 root"
+    n = g.marked(f"S grep -c -a -F '{PASSPHRASE}' {KEPT}/passphrase.cred")
+    facts["kept_clear_hits"] = int(n) if n.isdigit() else 1
+    facts["nothing_unpacked"] = g.marked("S test -e /run/nisse-import && echo there || echo none") == "none"
+    # the first graphical login: the autostart starts the person's own import (the polkit rule); wait for it to end
+    b.desktop()
+    g = b.g
+    unit = "nisse-import@$(id -un).service"
+    state = ""
+    end = time.time() + 1800
+    while time.time() < end:
+        time.sleep(20)
+        state = g.marked(f"S test -e {KEPT}/machine.nisse && echo waiting || echo gone; systemctl is-failed {unit}")
+        if state.startswith("gone") or "failed" in state.split():
+            break
+    facts["import_state"] = state
     facts["app"] = g.marked(f"rpm -q {APP} >/dev/null && echo yes") == "yes"
     facts["ssh_key"] = g.marked("test -s ~/.ssh/id_ed25519 && echo yes") == "yes"
     facts["ssh_private"] = g.marked("stat -c '%a %U' ~/.ssh/id_ed25519") == f"600 {b.user}"
     b.vm.put("/var/tmp/chromium_read.py", CHROMIUM_READ.encode())
     facts["chromium_login"] = g.marked("python3 /var/tmp/chromium_read.py 2>&1") == "ana"
-    cred = "/var/lib/nisse/import/$(id -un).cred"
-    facts["sealed"] = g.marked(f"S test -s {cred} && echo yes") == "yes"
-    n = g.marked(f"S grep -c -a -F '{WALLET_SECRET}' {cred}")
-    facts["sealed_clear_hits"] = int(n) if n.isdigit() else 1
-    # the first graphical login: the autostart starts the person's own import service through the polkit rule
-    b.desktop()
-    g = b.g
-    time.sleep(25)
     facts["wallet_password"] = g.marked("secret-tool lookup service example.org username ana") == WALLET_SECRET
     facts["chromium_key"] = g.marked("secret-tool lookup application chromium") == CHROMIUM_KEY
-    facts["cred_gone"] = g.marked(f"S test -e {cred} && echo there || echo gone") == "gone"
-    facts["import_journal"] = g.marked("journalctl -b -u 'nisse-import-wallet@*' --no-pager | tail -6")
+    facts["kept_gone"] = g.marked(f"S ls -A {KEPT}") == ""
+    facts["import_journal"] = g.marked(f"S journalctl -b -u {unit} --no-pager | tail -8")
+    facts["first_login_said"] = g.marked("journalctl --user -b --no-pager | grep -E 'nisse-machine|nisse-import' | tail -6")
 
 
 def main(argv=None):
@@ -193,8 +211,8 @@ def main(argv=None):
     if problems:
         return 1
     print("PASS: a machine exported and imported on a fresh one: nothing in the clear, a wrong passphrase imported nothing, "
-          "the app, the SSH key and the Chromium login came over, the passwords were sealed and went into the wallet at the "
-          "first login, and the sealed file is gone")
+          "the choice was filled in at setup, the file kept with its passphrase sealed; at the first login the app, the SSH "
+          "key, the Chromium login and the passwords came over and the kept files are gone")
     return 0
 
 

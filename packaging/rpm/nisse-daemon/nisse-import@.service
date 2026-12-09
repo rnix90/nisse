@@ -1,0 +1,15 @@
+[Unit]
+Description=nisse: bring %i's other computer in (apps, keys, settings, passwords)
+Documentation=file:///usr/share/doc/nisse-daemon/
+# only when setup's import page kept a file (N-517b); the person's own session starts it at their first login, and it runs
+# again at the next login until it succeeds
+ConditionPathExists=/var/lib/nisse/import/machine.nisse
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# systemd unseals the passphrase into this service's own memory-backed credentials folder
+LoadCredentialEncrypted=passphrase:/var/lib/nisse/import/passphrase.cred
+ExecStart=/usr/bin/nisse-machine finish --user %i
+TimeoutStartSec=2h

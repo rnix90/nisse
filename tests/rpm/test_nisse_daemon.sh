@@ -85,7 +85,7 @@ printf '%s\n' "$files" | grep -qxF /usr/bin/nisse-secrets || fail "RPM lacks /us
 printf '%s\n' "$files" | grep -qxF /usr/share/nisse/setup-preamble.md || fail "RPM lacks the setup preamble RunSetup reads (N-707, N-708)"
 # N-517b: export and import: the tool, the first-login wallet import (as the person, the passwords unsealed by systemd),
 # the narrow polkit rule, the login autostart and the first-boot package baseline
-for f in /usr/bin/nisse-machine /usr/lib/systemd/system/nisse-import-wallet@.service /usr/lib/systemd/system/nisse-baseline.service \
+for f in /usr/bin/nisse-machine /usr/lib/systemd/system/nisse-import@.service /usr/lib/systemd/system/nisse-baseline.service \
          /usr/share/polkit-1/rules.d/50-nisse-import.rules /etc/xdg/autostart/nisse-import-first-login.desktop \
          /usr/lib/systemd/system-preset/87-nisse-transfer.preset; do
     printf '%s\n' "$files" | grep -qxF "$f" || fail "RPM lacks $f (N-517b)"
@@ -93,6 +93,12 @@ done
 # the sealed passwords' folder: entered but not listed, so the person's first-login autostart finds their own file
 rpm -qplv "$rpmf" 2>/dev/null | grep -E ' /var/lib/nisse/import$' | grep -q '^drwx--x--x' \
     || fail "/var/lib/nisse/import must be 0711 (N-517b)"
+# the polkit rule allows the person's own import instance only, never the setup account's; the unit runs finish for that name
+rule="$(member usr/share/polkit-1/rules.d/50-nisse-import.rules)"
+grep -qF '"nisse-import@" + subject.user + ".service"' <<< "$rule" || fail "the import rule must name the person's own instance (N-517b)"
+grep -qF 'subject.user != "nisse-setup"' <<< "$rule" || fail "the import rule must refuse the setup account (N-517b)"
+member usr/lib/systemd/system/nisse-import@.service | grep -qxF 'ExecStart=/usr/bin/nisse-machine finish --user %i' \
+    || fail "nisse-import@.service must run nisse-machine finish for its instance (N-517b)"
 tmcp="$(mktemp -d)"; rpm2cpio "$rpmf" | (cd "$tmcp" && cpio -idm --quiet ./usr/bin/nisse-tools-mcp 2>/dev/null)
 said="$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | timeout 10 "$tmcp/usr/bin/nisse-tools-mcp")"
 rm -rf "$tmcp"

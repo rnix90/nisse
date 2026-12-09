@@ -130,10 +130,10 @@ Bert, 2026-12-06: on screen just a good name or question, the explanation in a t
 
 | File | Change | Why |
 |---|---|---|
-| `src/auth/machineimport.h` | new: the person's account, `nisse-machine stage` then `finish`, the report in words | what the root helper does for the import |
+| `src/auth/machineimport.h` | new: `nisse-machine stage` (the rest happens at the person's first login, as setup creates the account only when it ends), the answer in words | what the root helper does for the import |
 | `src/auth/machineimport.cpp` | new: the implementation (the passphrase on stdin, one plain line for a failure) | the helper's logic |
 | `src/auth/authhelper.h` | declares the action `importmachine` | the helper's new action |
-| `src/auth/authhelper.cpp` | implements `importmachine` by calling `NisseImport::run` with the accounts from `getent passwd` | the helper's new action |
+| `src/auth/authhelper.cpp` | implements `importmachine` by calling `NisseImport::run` | the helper's new action |
 | `src/auth/CMakeLists.txt` | builds `machineimport.cpp` into the helper | follows the new files |
 | `src/auth/org.nisse.setup.actions` | declares `org.nisse.setup.importmachine` (Policy=no: only the polkit rule's user may use it) | KAuth needs the action |
 | `files/nisse-setup-polkit.rules` | the wizard's user may run `org.nisse.setup.importmachine` | the page must be allowed to ask |

@@ -44,8 +44,8 @@ void ImportUtil::start(const QString &file, const QString &passphrase)
     action.setParentWindow(windows.isEmpty() ? nullptr : windows.first());
     action.setHelperId(u"org.nisse.setup"_s);
     action.setArguments({{u"file"_s, file}, {u"passphrase"_s, passphrase}});
-    // installing the apps takes minutes
-    action.setTimeout(3600 * 1000);
+    // decrypting a large file takes a while; the apps come in at the first login
+    action.setTimeout(600 * 1000);
     KAuth::ExecuteJob *job = action.execute();
     connect(job, &KAuth::ExecuteJob::result, this, [this, job]() {
         if (job->error() == 0) {
