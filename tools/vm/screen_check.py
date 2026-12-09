@@ -106,7 +106,8 @@ for part in ask(3, "tools/call", {"name": "observe", "arguments": {}})["content"
     if part["type"] == "image":
         out["picture"] = list(struct.unpack(">II", base64.b64decode(part["data"])[16:24]))
     else:
-        out["said"] = part["text"]
+        # every text part: observe may add the active window's controls after the eye's description (N-612)
+        out["said"] = out["said"] + chr(10) + part["text"] if "said" in out else part["text"]
 if len(sys.argv) > 1:
     seen = ask(4, "tools/call", {"name": "look", "arguments": {}})["content"]
     out["looked"] = "picture" if any(p["type"] == "image" for p in seen) else seen[0]["text"]
