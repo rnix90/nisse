@@ -125,3 +125,25 @@ service needs a line there: `tests/repo/test_setup_account_quiet.sh` says so.
 ## Explanations behind help buttons (N-518a)
 
 Bert, 2026-12-06: on screen just a good name or question, the explanation in a tooltip or behind More Info. On nisse's own pages (`modules/choices`, `modules/extras/contents/ui/OptionsPage.qml`, used by the options and boards pages, and `modules/taskbar`) a choice's, an option's and an item's description is no longer a line under its name: it is the `toolTipText` of a `Kirigami.ContextualHelpButton` beside the name, shown on hover and on click, tap or the keyboard, and read by a screen reader. The warnings and the Read Terms buttons stay on screen. Upstream's pages are unchanged. `tests/e2e/test_nisse_setup_choices_page.sh` checks that every description is behind a help button and none is a line.
+
+## Import From Another nisse (N-517b; nisse's code, in nisse-owned files and a few hooks into upstream's)
+
+| File | Change | Why |
+|---|---|---|
+| `src/auth/machineimport.h` | new: the person's account, `nisse-machine stage` then `finish`, the report in words | what the root helper does for the import |
+| `src/auth/machineimport.cpp` | new: the implementation (the passphrase on stdin, one plain line for a failure) | the helper's logic |
+| `src/auth/authhelper.h` | declares the action `importmachine` | the helper's new action |
+| `src/auth/authhelper.cpp` | implements `importmachine` by calling `NisseImport::run` with the accounts from `getent passwd` | the helper's new action |
+| `src/auth/CMakeLists.txt` | builds `machineimport.cpp` into the helper | follows the new files |
+| `src/auth/org.nisse.setup.actions` | declares `org.nisse.setup.importmachine` (Policy=no: only the polkit rule's user may use it) | KAuth needs the action |
+| `files/nisse-setup-polkit.rules` | the wizard's user may run `org.nisse.setup.importmachine` | the page must be allowed to ask |
+| `modules/CMakeLists.txt` | builds the utility module and installs the page package `org.nisse.setup.import` | follows the new module |
+| `modules/importutil/CMakeLists.txt` | new: the QML utility module `org.nisse.setup.importutil` | the page's backend |
+| `modules/importutil/importutil.h` | new: the KAuth call, a USB stick suggested first | the page's backend |
+| `modules/importutil/importutil.cpp` | new: the implementation | the page's backend |
+| `modules/import/CMakeLists.txt` | new: the page's QML module | the page |
+| `modules/import/metadata.json` | new: the page, weight 7: after the keyboard page so the passphrase is typed with the person's layout | the page |
+| `modules/import/metadata.json.license` | new: its license | the page |
+| `modules/import/contents/ui/main.qml` | new: the file, the passphrase, Import, what was imported | the page |
+| `files/nisse-setup-tmpfiles.conf.in` | hides nisse's first-login import autostart in the setup account's home | the setup account runs nothing meant for a person |
+| `tests/machineimport_test.cpp`, `tests/CMakeLists.txt` | new test of the helper's logic | TDD |

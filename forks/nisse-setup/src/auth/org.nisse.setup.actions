@@ -686,3 +686,8 @@ Policy=no
 Name=Set an install choice
 Description=Record and apply one of nisse's install choices
 Policy=no
+
+[org.nisse.setup.importmachine]
+Name=Import From Another nisse
+Description=Unlock a nisse export and put its choices, apps, keys and passwords on this computer
+Policy=no

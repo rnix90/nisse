@@ -5,6 +5,7 @@
 #include "authhelper.h"
 #include "../usernamevalidator.h"
 #include "choiceset.h"
+#include "machineimport.h"
 
 #include "config-plasma-setup.h"
 
@@ -728,6 +729,21 @@ ActionReply PlasmaSetupAuthHelper::setchoice(const QVariantMap &args)
         return makeErrorReply(result.message);
     }
     return ActionReply::SuccessReply();
+}
+
+ActionReply PlasmaSetupAuthHelper::importmachine(const QVariantMap &args)
+{
+    QProcess getent;
+    getent.start(QStringLiteral("getent"), {QStringLiteral("passwd")});
+    getent.waitForFinished(10000);
+    const NisseImport::Result result = NisseImport::run(args.value(QStringLiteral("file")).toString(), args.value(QStringLiteral("passphrase")).toString(),
+                                                        QStringLiteral("/usr/bin/nisse-machine"), QString::fromUtf8(getent.readAllStandardOutput()));
+    if (!result.ok) {
+        return makeErrorReply(result.message);
+    }
+    ActionReply reply = ActionReply::SuccessReply();
+    reply.addData(QStringLiteral("summary"), result.summary);
+    return reply;
 }
 
 KAUTH_HELPER_MAIN("org.nisse.setup", PlasmaSetupAuthHelper)

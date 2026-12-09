@@ -13,12 +13,12 @@ qt_add_executable(nisse-panel src/main.cpp)
 qt_add_qml_module(nisse-panel
     URI Nisse.Panel
     VERSION 1.0
-    QML_FILES qml/Main.qml qml/ChatView.qml qml/AuditView.qml qml/StatusBar.qml qml/ApprovalsView.qml qml/SessionTabs.qml qml/RemoteSwitch.qml qml/KillSwitchBar.qml qml/ConfigView.qml qml/ConnectionBanner.qml qml/DevicesView.qml qml/UndoView.qml qml/JobsView.qml qml/SecretsView.qml qml/SecretAsks.qml qml/SetupView.qml qml/ChoicesView.qml qml/PageComboBox.qml qml/SectionHeading.qml qml/HelpButton.qml
+    QML_FILES qml/Main.qml qml/ChatView.qml qml/AuditView.qml qml/StatusBar.qml qml/ApprovalsView.qml qml/SessionTabs.qml qml/RemoteSwitch.qml qml/KillSwitchBar.qml qml/ConfigView.qml qml/ConnectionBanner.qml qml/DevicesView.qml qml/UndoView.qml qml/JobsView.qml qml/SecretsView.qml qml/SecretAsks.qml qml/SetupView.qml qml/ExportView.qml qml/ChoicesView.qml qml/PageComboBox.qml qml/SectionHeading.qml qml/HelpButton.qml
     SOURCES src/DaemonClient.h src/DaemonClient.cpp src/ApprovalNotifier.h src/ApprovalNotifier.cpp
             src/MicWatcher.h src/MicWatcher.cpp src/DesktopNotify.h src/DesktopNotify.cpp src/LauncherBadge.h src/LauncherBadge.cpp
             src/Sidebar.h src/Sidebar.cpp src/PanelService.h src/PanelService.cpp src/LayerShellDock.h src/LayerShellDock.cpp
             src/TrayState.h src/TrayState.cpp src/TrayItem.h src/TrayItem.cpp src/TrayCounts.h src/SecretStore.h src/SecretStore.cpp src/ChoiceStore.h src/ChoiceStore.cpp
-            src/SetupText.h src/SetupText.cpp src/UpdateOffer.h src/UpdateOffer.cpp src/IdleReporter.h src/IdleReporter.cpp
+            src/SetupText.h src/SetupText.cpp src/UpdateOffer.h src/UpdateOffer.cpp src/IdleReporter.h src/IdleReporter.cpp src/MachineExport.h src/MachineExport.cpp
 )
 target_link_libraries(nisse-panel PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Network LayerShellQt::Interface KF6::IdleTime)
 install(TARGETS nisse-panel RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
@@ -61,6 +61,13 @@ add_test(NAME tst_notifier COMMAND tst_notifier)
 set_tests_properties(tst_notifier PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # The taskbar badge message and its change-only sending (no bus needed).
+# Export This Machine (N-517b): the passphrase on stdin, a USB stick suggested first.
+add_executable(tst_machineexport tests/tst_machineexport.cpp src/MachineExport.cpp)
+target_include_directories(tst_machineexport PRIVATE src)
+target_link_libraries(tst_machineexport PRIVATE Qt6::Test Qt6::Core)
+add_test(NAME tst_machineexport COMMAND tst_machineexport)
+set_tests_properties(tst_machineexport PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # The quiet updater's offer and the idle file (N-704).
 add_executable(tst_updateoffer tests/tst_updateoffer.cpp src/UpdateOffer.cpp src/IdleReporter.cpp)
 target_include_directories(tst_updateoffer PRIVATE src)

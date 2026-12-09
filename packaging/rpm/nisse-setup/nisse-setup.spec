@@ -18,7 +18,7 @@
 
 Name:           nisse-setup
 Version:        0.1
-Release:        15%{?dist}
+Release:        16%{?dist}
 Summary:        nisse's first-boot setup wizard (a fork of KDE Plasma Setup)
 License:        (GPL-2.0-or-later or GPL-3.0-or-later) and GPL-2.0-or-later and GPL-3.0-or-later and (LGPL-2.0-or-later or LGPL-3.0-or-later) and (LGPL-2.1-or-later or LGPL-3.0-or-later) and LGPL-2.1-or-later and BSD-2-Clause and CC0-1.0
 URL:            https://github.com/rnix90/nisse
@@ -49,6 +49,8 @@ BuildRequires:  libappstream-glib
 BuildRequires:  qt6qml(org.kde.plasma.private.kcm_keyboard)
 %{?systemd_requires}
 
+# Import From Another nisse (N-517b) runs nisse-machine
+Requires:       /usr/bin/nisse-machine
 Requires:       qt6qml(org.kde.plasma.private.kcm_keyboard)
 Requires:       dbus-common
 Requires:       kf6-filesystem
@@ -125,6 +127,9 @@ cp -p %{_vpath_srcdir}/LICENSES/* licenses/
 %{_datadir}/nisse-setup/
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-16
+- Import From Another nisse: a page after the keyboard page that brings another nisse's choices, apps, keys and settings over and seals its passwords for the first login (N-517b)
+
 * Tue Dec 08 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-15
 - An option the machine already has starts ticked, so the browser chosen earlier in setup is not a pending removal (N-306j)
 

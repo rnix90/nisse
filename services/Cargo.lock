@@ -625,6 +625,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nisse-transfer"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "nisse-mcp-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "num-conv"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

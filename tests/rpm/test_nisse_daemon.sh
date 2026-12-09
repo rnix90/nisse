@@ -83,6 +83,13 @@ printf '%s\n' "$files" | grep -qxF /usr/bin/nisse-tools-mcp || fail "RPM lacks /
 printf '%s\n' "$files" | grep -qxF /usr/bin/nisse-jobs || fail "RPM lacks /usr/bin/nisse-jobs (N-701)"
 printf '%s\n' "$files" | grep -qxF /usr/bin/nisse-secrets || fail "RPM lacks /usr/bin/nisse-secrets (N-706)"
 printf '%s\n' "$files" | grep -qxF /usr/share/nisse/setup-preamble.md || fail "RPM lacks the setup preamble RunSetup reads (N-707, N-708)"
+# N-517b: export and import: the tool, the first-login wallet import (as the person, the passwords unsealed by systemd),
+# the narrow polkit rule, the login autostart and the first-boot package baseline
+for f in /usr/bin/nisse-machine /usr/lib/systemd/system/nisse-import-wallet@.service /usr/lib/systemd/system/nisse-baseline.service \
+         /usr/share/polkit-1/rules.d/50-nisse-import.rules /etc/xdg/autostart/nisse-import-first-login.desktop \
+         /usr/lib/systemd/system-preset/87-nisse-transfer.preset; do
+    printf '%s\n' "$files" | grep -qxF "$f" || fail "RPM lacks $f (N-517b)"
+done
 tmcp="$(mktemp -d)"; rpm2cpio "$rpmf" | (cd "$tmcp" && cpio -idm --quiet ./usr/bin/nisse-tools-mcp 2>/dev/null)
 said="$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | timeout 10 "$tmcp/usr/bin/nisse-tools-mcp")"
 rm -rf "$tmcp"
@@ -106,7 +113,7 @@ member usr/share/dbus-1/services/org.nisse.Daemon1.service | grep -qx 'SystemdSe
 member usr/lib/systemd/user/nisse-daemon.service | grep -qx 'BusName=org.nisse.Daemon1' || fail "unit must claim org.nisse.Daemon1"
 [ "$(rpm -qp --qf '%{LICENSE}' "$rpmf")" = "GPL-2.0-or-later" ] || fail "License must be GPL-2.0-or-later"
 
-out="$(rpmlint "$rpmf" 2>&1 || true)"
+out="$(rpmlint -r tests/rpm/nisse-daemon.rpmlintrc "$rpmf" 2>&1 || true)"
 echo "$out" | tail -3
 errors="$(echo "$out" | grep -oE '[0-9]+ errors' | tail -1 | cut -d' ' -f1)"
 [ "${errors:-0}" = "0" ] || fail "rpmlint reported $errors errors"

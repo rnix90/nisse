@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        37%{?dist}
+Release:        38%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -16,6 +16,12 @@ Requires:       dbus-common
 Requires:       /usr/bin/secret-tool
 Requires:       /usr/bin/busctl
 Requires:       nisse-release-common
+# export and import (N-517b): the file is encrypted with gpg; the passwords sealed with systemd-creds; the wallet read
+# through libsecret's Python bindings
+Requires:       gnupg2
+Requires:       tar
+Requires:       python3-gobject
+Requires:       libsecret
 Recommends:     nisse-snapshots
 Recommends:     sudo
 Recommends:     nisse-sudo
@@ -31,6 +37,11 @@ Source6:        claude-plugin.json
 Source7:        claude-plugin-mcp.json
 Source8:        managed-CLAUDE.md
 Source9:        setup-preamble.md
+Source10:       nisse-import-wallet@.service
+Source11:       50-nisse-import.rules
+Source12:       nisse-import-first-login.desktop
+Source13:       nisse-baseline.service
+Source14:       87-nisse-transfer.preset
 
 %description
 A user service on the session bus (org.nisse.Daemon1) that runs Claude Code
@@ -68,6 +79,13 @@ install -Dpm 0755 %{nisse_root}/services/target/release/nisse-tools-mcp %{buildr
 install -Dpm 0755 %{nisse_root}/services/target/release/nisse-jobs %{buildroot}%{_bindir}/nisse-jobs
 install -Dpm 0755 %{nisse_root}/services/target/release/nisse-secrets %{buildroot}%{_bindir}/nisse-secrets
 install -Dpm 0644 %{SOURCE1} %{buildroot}%{_userunitdir}/nisse-daemon.service
+install -Dpm 0755 %{nisse_root}/services/target/release/nisse-machine %{buildroot}%{_bindir}/nisse-machine
+install -Dpm 0644 %{SOURCE10} %{buildroot}%{_unitdir}/nisse-import-wallet@.service
+install -Dpm 0644 %{SOURCE11} %{buildroot}%{_datadir}/polkit-1/rules.d/50-nisse-import.rules
+install -Dpm 0644 %{SOURCE12} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-import-first-login.desktop
+install -Dpm 0644 %{SOURCE13} %{buildroot}%{_unitdir}/nisse-baseline.service
+install -Dpm 0644 %{SOURCE14} %{buildroot}%{_presetdir}/87-nisse-transfer.preset
+install -d -m 0700 %{buildroot}%{_sharedstatedir}/nisse/import
 install -Dpm 0644 %{SOURCE2} %{buildroot}%{_datadir}/dbus-1/services/org.nisse.Daemon1.service
 install -Dpm 0644 %{SOURCE3} %{buildroot}%{_datadir}/nisse/claude-settings.json
 # the approved preamble every setup session gets first (N-707), read by RunSetup (N-708)
@@ -80,6 +98,12 @@ install -Dpm 0644 %{SOURCE6} $plugins/screen/.claude-plugin/plugin.json
 install -Dpm 0644 %{SOURCE7} $plugins/screen/.mcp.json
 install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protocol.schema.json %{buildroot}%{_datadir}/nisse/daemon-protocol.schema.json
 
+%post
+%systemd_post nisse-baseline.service
+
+%preun
+%systemd_preun nisse-baseline.service
+
 %files
 %license licenses/LICENSE
 %{_bindir}/nisse-daemon
@@ -89,6 +113,13 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %{_bindir}/nisse-tools-mcp
 %{_bindir}/nisse-jobs
 %{_bindir}/nisse-secrets
+%{_bindir}/nisse-machine
+%{_unitdir}/nisse-import-wallet@.service
+%{_unitdir}/nisse-baseline.service
+%{_presetdir}/87-nisse-transfer.preset
+%{_datadir}/polkit-1/rules.d/50-nisse-import.rules
+%config(noreplace) %{_sysconfdir}/xdg/autostart/nisse-import-first-login.desktop
+%dir %attr(0700,root,root) %{_sharedstatedir}/nisse/import
 %{_userunitdir}/nisse-daemon.service
 %{_datadir}/dbus-1/services/org.nisse.Daemon1.service
 %{_datadir}/nisse/claude-settings.json
@@ -100,6 +131,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-38
+- Export and import of a machine: nisse-machine; the passwords are sealed at setup and put in the wallet at the first login; the first-boot package baseline (N-517b)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-37
 - Setup from the person's own description: RunSetup and GetSetupPrompt start a session titled Setup with the approved preamble first; the preamble ships here (N-707, N-708)
 

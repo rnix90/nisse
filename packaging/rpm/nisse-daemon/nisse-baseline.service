@@ -1,0 +1,13 @@
+[Unit]
+Description=nisse: note the packages this system came with
+Documentation=file:///usr/share/doc/nisse-daemon/
+# once, at the first boot: an export (N-517b) then lists only what the person installed after it
+ConditionPathExists=!/var/lib/nisse/baseline-packages
+ConditionKernelCommandLine=!rd.live.image
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'mkdir -p /var/lib/nisse && rpm -qa --qf "%%{NAME}\n" | sort -u > /var/lib/nisse/baseline-packages.new && mv /var/lib/nisse/baseline-packages.new /var/lib/nisse/baseline-packages'
+
+[Install]
+WantedBy=multi-user.target

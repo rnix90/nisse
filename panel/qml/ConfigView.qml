@@ -11,6 +11,9 @@ Item {
     property var client
     // Saves nisse's own secrets in the wallet (N-706): the value goes there, not through the daemon.
     property var secretStore
+    // Export This Machine (N-517b)
+    property var machineExport
+    property string exportSuggested: ""
     // The setup's session started (N-708): Main shows its chat.
     signal setupStarted(string id)
     // The setup choices (N-306h), listed as the person and changed with an administrator's password.
@@ -455,6 +458,14 @@ Item {
                 Layout.fillWidth: true
                 client: root.client
                 onSetupStarted: function (id) { root.setupStarted(id) }
+            }
+            SectionHeading { text: "Export This Machine"; helpName: "help_export"; help: exportView.explanation }
+            ExportView {
+                id: exportView
+                objectName: "exportView"
+                Layout.fillWidth: true
+                exporter: root.machineExport
+                suggested: root.exportSuggested
             }
             SectionHeading { text: "Secrets"; helpName: "help_secrets"; help: secretsView.explanation }
             SecretsView {

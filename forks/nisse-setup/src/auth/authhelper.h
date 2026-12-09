@@ -124,6 +124,13 @@ public Q_SLOTS:
      */
     ActionReply setchoice(const QVariantMap &args);
 
+    /**
+     * Imports another nisse (N-517b): nisse-machine stages the file (the passphrase on its standard input; a wrong one
+     * imports nothing) and finishes into the person's account. Arguments: file, passphrase. On success the reply's data has
+     * `summary`, in words; a failure is one plain line.
+     */
+    ActionReply importmachine(const QVariantMap &args);
+
 private:
     /**
      * Adds a user to the provided supplementary groups using usermod.

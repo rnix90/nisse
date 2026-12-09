@@ -1,0 +1,2 @@
+# nisse export and import (N-517b): note the packages the system came with, once, at the first boot
+enable nisse-baseline.service

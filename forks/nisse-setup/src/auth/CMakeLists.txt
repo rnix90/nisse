@@ -7,6 +7,8 @@ add_executable(nisse-setup-auth-helper
     authhelper.h
     choiceset.cpp
     choiceset.h
+    machineimport.cpp
+    machineimport.h
 )
 
 target_link_libraries(nisse-setup-auth-helper

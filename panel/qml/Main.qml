@@ -118,6 +118,8 @@ ApplicationWindow {
         ConfigView {
             client: daemon
             secretStore: secretStore
+            machineExport: machineExport
+            exportSuggested: exportSuggested
             choiceStore: choices
             onSetupStarted: function (id) {
                 tabs.show(id)

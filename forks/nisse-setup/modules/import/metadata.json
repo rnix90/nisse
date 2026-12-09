@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "KDE/PlasmaSetup",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "nisse"
+            }
+        ],
+        "Description": "Bring the choices, apps, keys and passwords over from another nisse, from a file its Settings exported.",
+        "Id": "org.nisse.setup.import",
+        "License": "GPL-2.0-or-later",
+        "Name": "Import From Another nisse"
+    },
+    "X-KDE-ParentApp": "org.kde.plasmasetup",
+    "X-KDE-Weight": 7
+}

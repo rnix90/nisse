@@ -12,6 +12,15 @@ target_include_directories(choiceset_test PRIVATE ${CMAKE_SOURCE_DIR}/src/auth)
 target_link_libraries(choiceset_test PRIVATE Qt6::Core Qt6::Test)
 add_test(NAME choiceset_test COMMAND choiceset_test)
 
+# N-517b: the root helper's import from another nisse
+add_executable(machineimport_test
+    machineimport_test.cpp
+    ${CMAKE_SOURCE_DIR}/src/auth/machineimport.cpp
+)
+target_include_directories(machineimport_test PRIVATE ${CMAKE_SOURCE_DIR}/src/auth)
+target_link_libraries(machineimport_test PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME machineimport_test COMMAND machineimport_test)
+
 add_executable(choiceslisting_test
     choiceslisting_test.cpp
     ${CMAKE_SOURCE_DIR}/modules/choicesutil/choiceslisting.cpp

@@ -53,6 +53,7 @@ f /run/nisse-setup/.config/autostart/nisse-update-notice.desktop 0644 - - - [Des
 f /run/nisse-setup/.config/autostart/nisse-welcome-tour-autostart.desktop 0644 - - - [Desktop Entry]\nType=Application\nHidden=true
 f /run/nisse-setup/.config/autostart/org.kde.kdeconnect.daemon.desktop 0644 - - - [Desktop Entry]\nType=Application\nHidden=true
 f /run/nisse-setup/.config/autostart/org.kde.discover.notifier.desktop 0644 - - - [Desktop Entry]\nType=Application\nHidden=true
+f /run/nisse-setup/.config/autostart/nisse-import-first-login.desktop 0644 - - - [Desktop Entry]\nType=Application\nHidden=true
 L /run/nisse-setup/.config/systemd/user/nisse-daemon.service - - - - /dev/null
 L /run/nisse-setup/.config/systemd/user/nisse-fetch-claude.service - - - - /dev/null
 

@@ -1,0 +1,415 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Export and import of a machine (N-517b, per N-517a). `gather` collects the parts into a work folder (the person's tmpfs in
+//! real use, never the disk) and `seal` packs it with tar and encrypts it with `gpg --symmetric`, the passphrase on stdin;
+//! no cryptography of nisse's own. A part that cannot be read is named in the manifest and the rest is kept.
+//!
+//! Parts: `manifest.json`; `choices.json` (nisse-choices export); `settings/` (the panel and AI settings, the setup
+//! description); `apps.json` (packages the person installed after setup: user-installed and not in the first-boot baseline,
+//! plus Flatpak apps); `wallet.json` (every item of the default collection, secrets in base64); `ssh/`; `gpg/` (the secret
+//! keys and the ownertrust); `chromium/` (logins and cookies; their key travels in the wallet).
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use nisse_mcp_core::Runner;
+use serde_json::{json, Map, Value};
+
+mod session;
+pub use session::SessionWallet;
+
+/// The format of the packed folder; an import refuses a newer one.
+pub const FORMAT: u64 = 1;
+
+/// One wallet item, with its secret.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Item {
+    pub label: String,
+    pub attributes: BTreeMap<String, String>,
+    #[serde(with = "b64")]
+    pub secret: Vec<u8>,
+    pub content_type: String,
+}
+
+mod b64 {
+    use base64::Engine as _;
+    pub fn serialize<S: serde::Serializer>(v: &[u8], s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&base64::engine::general_purpose::STANDARD.encode(v))
+    }
+    pub fn deserialize<'d, D: serde::Deserializer<'d>>(d: D) -> Result<Vec<u8>, D::Error> {
+        let text: String = serde::Deserialize::deserialize(d)?;
+        base64::engine::general_purpose::STANDARD.decode(text).map_err(serde::de::Error::custom)
+    }
+}
+
+/// The person's wallet (the Secret Service's default collection).
+pub trait Wallet {
+    fn items(&mut self) -> Result<Vec<Item>, String>;
+    fn create(&mut self, item: &Item) -> Result<(), String>;
+}
+
+/// Where the parts come from.
+pub struct Sources {
+    pub home: PathBuf,
+    /// The packages the image came with, one name a line (written at the first boot).
+    pub baseline: PathBuf,
+}
+
+fn argv(items: &[&str]) -> Vec<String> {
+    items.iter().map(|s| s.to_string()).collect()
+}
+
+fn write(path: &Path, data: &[u8]) -> Result<(), String> {
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(|e| format!("could not make {}: {e}", dir.display()))?;
+    }
+    fs::write(path, data).map_err(|e| format!("could not write {}: {e}", path.display()))
+}
+
+/// Copies a folder's regular files, keeping the tree (no links followed).
+fn copy_tree(from: &Path, to: &Path) -> Result<usize, String> {
+    let mut n = 0;
+    let entries = fs::read_dir(from).map_err(|e| format!("could not read {}: {e}", from.display()))?;
+    for entry in entries.filter_map(Result::ok) {
+        let kind = entry.file_type().map_err(|e| e.to_string())?;
+        let target = to.join(entry.file_name());
+        if kind.is_dir() {
+            n += copy_tree(&entry.path(), &target)?;
+        } else if kind.is_file() {
+            write(&target, &fs::read(entry.path()).map_err(|e| e.to_string())?)?;
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+
+fn choices(work: &Path, run: &mut dyn Runner) -> Result<(), String> {
+    let out = run.run(&argv(&["nisse-choices", "export"]), None)?;
+    if out.status != 0 {
+        return Err(out.stderr.trim().to_string());
+    }
+    write(&work.join("choices.json"), out.stdout.as_bytes())
+}
+
+fn apps(s: &Sources, work: &Path, run: &mut dyn Runner) -> Result<(), String> {
+    let baseline: std::collections::HashSet<String> =
+        fs::read_to_string(&s.baseline).unwrap_or_default().lines().map(|l| l.trim().to_string()).collect();
+    let out = run.run(&argv(&["dnf", "repoquery", "--userinstalled", "--queryformat", "%{name}\\n"]), None)?;
+    if out.status != 0 {
+        return Err(out.stderr.trim().to_string());
+    }
+    let mut packages: Vec<String> = out
+        .stdout
+        .lines()
+        .map(str::trim)
+        .filter(|n| !n.is_empty() && !baseline.contains(*n))
+        .map(String::from)
+        .collect();
+    packages.sort();
+    packages.dedup();
+    let flat = run.run(&argv(&["flatpak", "list", "--app", "--columns=application,origin"]), None);
+    let flatpaks: Vec<Value> = match flat {
+        Ok(o) if o.status == 0 => o
+            .stdout
+            .lines()
+            .filter_map(|l| {
+                let mut f = l.split('\t');
+                let id = f.next()?.trim();
+                (!id.is_empty()).then(|| json!({ "id": id, "origin": f.next().unwrap_or("").trim() }))
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    write(&work.join("apps.json"), json!({ "packages": packages, "flatpaks": flatpaks }).to_string().as_bytes())
+}
+
+fn wallet_part(work: &Path, wallet: &mut dyn Wallet) -> Result<(), String> {
+    let items = wallet.items()?;
+    write(&work.join("wallet.json"), serde_json::to_string(&items).map_err(|e| e.to_string())?.as_bytes())
+}
+
+fn ssh(s: &Sources, work: &Path) -> Result<(), String> {
+    let dir = s.home.join(".ssh");
+    if !dir.is_dir() {
+        return Err("there is no .ssh folder".into());
+    }
+    copy_tree(&dir, &work.join("ssh")).map(|_| ())
+}
+
+fn gpg(work: &Path, run: &mut dyn Runner) -> Result<(), String> {
+    let keys = run.run(&argv(&["gpg", "--export-secret-keys", "--armor"]), None)?;
+    if keys.status != 0 || keys.stdout.trim().is_empty() {
+        return Err(if keys.stderr.trim().is_empty() { "no secret keys".into() } else { keys.stderr.trim().to_string() });
+    }
+    write(&work.join("gpg/secret-keys.asc"), keys.stdout.as_bytes())?;
+    let trust = run.run(&argv(&["gpg", "--export-ownertrust"]), None)?;
+    write(&work.join("gpg/ownertrust.txt"), trust.stdout.as_bytes())
+}
+
+fn settings(s: &Sources, work: &Path) -> Result<(), String> {
+    let mut n = 0;
+    for name in ["backends.toml", "setup-prompt.md"] {
+        let from = s.home.join(".config/nisse").join(name);
+        if from.is_file() {
+            write(&work.join("settings").join(name), &fs::read(&from).map_err(|e| e.to_string())?)?;
+            n += 1;
+        }
+    }
+    if n == 0 {
+        return Err("no panel or AI settings yet".into());
+    }
+    Ok(())
+}
+
+const CHROMIUM_COPY: &str = "import shutil, sqlite3, sys, os
+src, dst = sys.argv[1], sys.argv[2]
+os.makedirs(os.path.dirname(dst), exist_ok=True)
+if sys.argv[3] == 'db':
+    s = sqlite3.connect('file:' + src + '?mode=ro', uri=True)
+    d = sqlite3.connect(dst)
+    s.backup(d)
+    d.close(); s.close()
+else:
+    shutil.copyfile(src, dst)
+";
+
+fn chromium(s: &Sources, work: &Path, run: &mut dyn Runner) -> Result<(), String> {
+    let base = s.home.join(".config/chromium");
+    if !base.is_dir() {
+        return Err("no Chromium profile".into());
+    }
+    let mut n = 0;
+    for (rel, kind) in [
+        ("Local State", "file"),
+        ("Default/Login Data", "db"),
+        ("Default/Network/Cookies", "db"),
+        ("Default/Cookies", "db"),
+        ("Default/Bookmarks", "file"),
+    ] {
+        let from = base.join(rel);
+        if !from.is_file() {
+            continue;
+        }
+        let to = work.join("chromium").join(rel);
+        let out = run.run(
+            &argv(&["python3", "-c", CHROMIUM_COPY, &from.to_string_lossy(), &to.to_string_lossy(), kind]),
+            None,
+        )?;
+        if out.status != 0 {
+            return Err(format!("could not copy {rel}: {}", out.stderr.trim()));
+        }
+        n += 1;
+    }
+    if n == 0 {
+        return Err("no Chromium logins or cookies".into());
+    }
+    Ok(())
+}
+
+/// Collects every part into `work`. Returns the manifest (also written as `manifest.json`): the format, the parts
+/// gathered and, for each part that could not be, why.
+pub fn gather(s: &Sources, work: &Path, run: &mut dyn Runner, wallet: &mut dyn Wallet) -> Result<Value, String> {
+    fs::create_dir_all(work).map_err(|e| format!("could not make the work folder: {e}"))?;
+    let mut parts = Vec::new();
+    let mut skipped = Map::new();
+    let results: Vec<(&str, Result<(), String>)> = vec![
+        ("choices", choices(work, run)),
+        ("settings", settings(s, work)),
+        ("apps", apps(s, work, run)),
+        ("wallet", wallet_part(work, wallet)),
+        ("ssh", ssh(s, work)),
+        ("gpg", gpg(work, run)),
+        ("chromium", chromium(s, work, run)),
+    ];
+    for (name, result) in results {
+        match result {
+            Ok(()) => parts.push(name),
+            Err(why) => {
+                skipped.insert(name.into(), json!(why));
+            }
+        }
+    }
+    let manifest = json!({ "format": FORMAT, "parts": parts, "skipped": skipped });
+    write(&work.join("manifest.json"), manifest.to_string().as_bytes())?;
+    Ok(manifest)
+}
+
+/// Packs `work` with tar and encrypts it with gpg into `out`; the passphrase goes to gpg on stdin, never a command line.
+pub fn seal(work: &Path, out: &Path, passphrase: &str, run: &mut dyn Runner) -> Result<(), String> {
+    if passphrase.is_empty() {
+        return Err("The passphrase cannot be empty.".into());
+    }
+    let tarball = work.with_extension("tar");
+    let t = run.run(
+        &argv(&["tar", "--create", "--file", &tarball.to_string_lossy(), "--directory", &work.to_string_lossy(), "."]),
+        None,
+    )?;
+    if t.status != 0 {
+        return Err(format!("could not pack the export: {}", t.stderr.trim()));
+    }
+    let g = run.run(
+        &argv(&[
+            "gpg", "--batch", "--yes", "--symmetric", "--cipher-algo", "AES256", "--pinentry-mode", "loopback", "--passphrase-fd",
+            "0", "--output", &out.to_string_lossy(), &tarball.to_string_lossy(),
+        ]),
+        Some(passphrase.as_bytes()),
+    );
+    let _ = fs::remove_file(&tarball);
+    let g = g?;
+    if g.status != 0 {
+        return Err(format!("could not encrypt the export: {}", g.stderr.trim()));
+    }
+    Ok(())
+}
+
+// ---- import
+
+/// What an import step did: what went in, and what did not, in words.
+#[derive(Debug, Default, Clone, PartialEq, serde::Serialize)]
+pub struct Report {
+    pub installed: Vec<String>,
+    pub missing: Vec<String>,
+}
+
+/// Checks the passphrase and unpacks `file` into `into` (a root-only tmpfs in real use). A wrong passphrase and a damaged
+/// file each say so and unpack nothing; a file from a newer nisse is refused. Returns the manifest.
+pub fn open(file: &Path, passphrase: &str, into: &Path, run: &mut dyn Runner) -> Result<Value, String> {
+    fs::create_dir_all(into).map_err(|e| format!("could not make the import folder: {e}"))?;
+    let tarball = into.with_extension("tar");
+    let g = run.run(
+        &argv(&[
+            "gpg", "--batch", "--yes", "--pinentry-mode", "loopback", "--passphrase-fd", "0", "--decrypt", "--output",
+            &tarball.to_string_lossy(), &file.to_string_lossy(),
+        ]),
+        Some(passphrase.as_bytes()),
+    )?;
+    if g.status != 0 {
+        let _ = fs::remove_file(&tarball);
+        let said = g.stderr.to_lowercase();
+        if said.contains("bad session key") || (said.contains("decryption failed") && !said.contains("no valid openpgp")) {
+            return Err("The passphrase is wrong, so nothing was imported.".into());
+        }
+        return Err("The file is damaged or is not a nisse export, so nothing was imported.".into());
+    }
+    let t = run.run(
+        &argv(&["tar", "--extract", "--file", &tarball.to_string_lossy(), "--directory", &into.to_string_lossy()]),
+        None,
+    );
+    let _ = fs::remove_file(&tarball);
+    let t = t?;
+    if t.status != 0 {
+        return Err("The file is damaged or is not a nisse export, so nothing was imported.".into());
+    }
+    let manifest: Value = fs::read_to_string(into.join("manifest.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .ok_or("The file is damaged or is not a nisse export, so nothing was imported.")?;
+    if manifest["format"].as_u64().unwrap_or(u64::MAX) > FORMAT {
+        return Err("The file was made by a newer nisse; update this one first.".into());
+    }
+    Ok(manifest)
+}
+
+/// Installs the exported apps, one at a time so that one that is gone from its source is named and the rest still go in.
+pub fn install_apps(from: &Path, run: &mut dyn Runner) -> Result<Report, String> {
+    let text = fs::read_to_string(from.join("apps.json")).map_err(|_| "The export has no list of apps.".to_string())?;
+    let apps: Value = serde_json::from_str(&text).map_err(|_| "The list of apps is damaged.".to_string())?;
+    let mut report = Report::default();
+    for name in apps["packages"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+        if name.starts_with('-') {
+            continue;
+        }
+        match run.run(&argv(&["dnf", "install", "-y", name]), None) {
+            Ok(o) if o.status == 0 => report.installed.push(name.to_string()),
+            Ok(o) => report.missing.push(format!("{name}: {}", o.stderr.trim().lines().last().unwrap_or("could not be installed"))),
+            Err(e) => report.missing.push(format!("{name}: {e}")),
+        }
+    }
+    for app in apps["flatpaks"].as_array().into_iter().flatten() {
+        let (Some(id), origin) = (app["id"].as_str(), app["origin"].as_str().unwrap_or("flathub")) else { continue };
+        if id.starts_with('-') || origin.starts_with('-') {
+            continue;
+        }
+        match run.run(&argv(&["flatpak", "install", "-y", "--noninteractive", origin, id]), None) {
+            Ok(o) if o.status == 0 => report.installed.push(id.to_string()),
+            Ok(o) => report.missing.push(format!("{id}: {}", o.stderr.trim().lines().last().unwrap_or("could not be installed"))),
+            Err(e) => report.missing.push(format!("{id}: {e}")),
+        }
+    }
+    Ok(report)
+}
+
+fn own(path: &Path, uid: u32, gid: u32, mode: u32) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+    std::os::unix::fs::chown(path, Some(uid), Some(gid)).map_err(|e| format!("could not give {} to the person: {e}", path.display()))?;
+    fs::set_permissions(path, fs::Permissions::from_mode(mode)).map_err(|e| e.to_string())
+}
+
+/// Copies a tree into the home, owned by the person, folders `dir_mode`, files `file_mode`.
+fn place_tree(from: &Path, to: &Path, uid: u32, gid: u32, dir_mode: u32, file_mode: u32) -> Result<(), String> {
+    fs::create_dir_all(to).map_err(|e| e.to_string())?;
+    own(to, uid, gid, dir_mode)?;
+    for entry in fs::read_dir(from).map_err(|e| e.to_string())?.filter_map(Result::ok) {
+        let kind = entry.file_type().map_err(|e| e.to_string())?;
+        let target = to.join(entry.file_name());
+        if kind.is_dir() {
+            place_tree(&entry.path(), &target, uid, gid, dir_mode, file_mode)?;
+        } else if kind.is_file() {
+            fs::copy(entry.path(), &target).map_err(|e| e.to_string())?;
+            own(&target, uid, gid, file_mode)?;
+        }
+    }
+    Ok(())
+}
+
+/// Puts the home parts (SSH keys, the panel and AI settings, Chromium's logins and cookies) in the person's new home, owned
+/// by them; the keys readable by them alone. The GPG keys and the wallet need the person's own tools and session.
+pub fn place_home(from: &Path, home: &Path, uid: u32, gid: u32) -> Result<(), String> {
+    let config = home.join(".config");
+    if !config.exists() {
+        fs::create_dir_all(&config).map_err(|e| e.to_string())?;
+        own(&config, uid, gid, 0o700)?;
+    }
+    if from.join("ssh").is_dir() {
+        place_tree(&from.join("ssh"), &home.join(".ssh"), uid, gid, 0o700, 0o600)?;
+    }
+    if from.join("settings").is_dir() {
+        place_tree(&from.join("settings"), &home.join(".config/nisse"), uid, gid, 0o700, 0o600)?;
+    }
+    if from.join("chromium").is_dir() {
+        place_tree(&from.join("chromium"), &home.join(".config/chromium"), uid, gid, 0o700, 0o600)?;
+    }
+    Ok(())
+}
+
+/// Seals the wallet part for the person's first login (Bert, 2026-12-09): systemd-creds with the TPM when there is one,
+/// so nothing secret stays on the disk in the clear; the first login unseals it into memory only.
+pub fn seal_wallet(from: &Path, cred: &Path, run: &mut dyn Runner) -> Result<(), String> {
+    if let Some(dir) = cred.parent() {
+        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let out = run.run(
+        &argv(&[
+            "systemd-creds", "encrypt", "--name=wallet", "--with-key=auto", &from.join("wallet.json").to_string_lossy(),
+            &cred.to_string_lossy(),
+        ]),
+        None,
+    )?;
+    if out.status != 0 {
+        return Err(format!("The passwords could not be sealed for the first login ({}).", out.stderr.trim()));
+    }
+    Ok(())
+}
+
+/// Fills the person's wallet from the unsealed wallet part; an item the wallet refuses is named and the rest go in.
+pub fn fill_wallet(json_text: &[u8], wallet: &mut dyn Wallet) -> Result<Report, String> {
+    let items: Vec<Item> = serde_json::from_slice(json_text).map_err(|_| "The passwords part is damaged.".to_string())?;
+    let mut report = Report::default();
+    for item in &items {
+        match wallet.create(item) {
+            Ok(()) => report.installed.push(item.label.clone()),
+            Err(e) => report.missing.push(format!("{}: {e}", item.label)),
+        }
+    }
+    Ok(report)
+}

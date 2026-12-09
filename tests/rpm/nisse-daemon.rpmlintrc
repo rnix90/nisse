@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# rpmlint filter for the nisse-daemon test: nisse-machine reads and fills the wallet through libsecret's GObject bindings
+# (python3 with gi, N-517b), loaded at run time, so rpm cannot find the need for libsecret by itself; it has no typelib provide to name.
+addFilter(r"explicit-lib-dependency libsecret")

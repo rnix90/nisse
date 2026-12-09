@@ -11,6 +11,7 @@
 #include "DesktopNotify.h"
 #include "IdleReporter.h"
 #include "UpdateOffer.h"
+#include "MachineExport.h"
 
 #include <QCoreApplication>
 #include <QEvent>
@@ -25,6 +26,8 @@
 #include <QMap>
 #include <QTextStream>
 #include <QTimer>
+#include <QStandardPaths>
+#include <QSysInfo>
 #include <QProcess>
 #include <QDateTime>
 #include <KIdleTime>
@@ -529,6 +532,13 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("daemon"), &client);
     SecretStore secretStore;
     engine.rootContext()->setContextProperty(QStringLiteral("secretStore"), &secretStore);
+    // Export This Machine (N-517b): a USB stick suggested first, else Documents
+    MachineExport machineExport;
+    engine.rootContext()->setContextProperty(QStringLiteral("machineExport"), &machineExport);
+    const QString exportFolder = MachineExport::suggestedFolder(
+        QStringLiteral("/run/media/") + qEnvironmentVariable("USER"), QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));
+    engine.rootContext()->setContextProperty(QStringLiteral("exportSuggested"),
+                                             exportFolder + QStringLiteral("/") + QSysInfo::machineHostName() + QStringLiteral(".nisse"));
     // Claude asks for a secret (N-706): the sidebar opens on the approvals page, where the password box is
     QObject::connect(&client, &DaemonClient::secretRequested, &service, &PanelService::ShowApprovals);
     ChoiceStore choiceStore;
