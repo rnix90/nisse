@@ -6,6 +6,7 @@
 #include "../usernamevalidator.h"
 #include "choiceset.h"
 #include "machineimport.h"
+#include "tpmunlock.h"
 
 #include "config-plasma-setup.h"
 
@@ -740,6 +741,18 @@ ActionReply PlasmaSetupAuthHelper::importmachine(const QVariantMap &args)
     }
     ActionReply reply = ActionReply::SuccessReply();
     reply.addData(QStringLiteral("summary"), result.summary);
+    return reply;
+}
+
+ActionReply PlasmaSetupAuthHelper::tpmunlock(const QVariantMap &args)
+{
+    const NisseTpm::Result result = NisseTpm::enable(args.value(QStringLiteral("passphrase")).toString(),
+                                                     QStringLiteral("/usr/libexec/nisse/nisse-tpm-unlock"));
+    if (!result.ok) {
+        return makeErrorReply(result.message);
+    }
+    ActionReply reply = ActionReply::SuccessReply();
+    reply.addData(QStringLiteral("message"), result.message);
     return reply;
 }
 

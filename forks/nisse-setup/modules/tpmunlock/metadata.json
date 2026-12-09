@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "KDE/PlasmaSetup",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "nisse"
+            }
+        ],
+        "Description": "Open the encrypted disk with this computer's security chip, so the disk passphrase is needed only when something changes.",
+        "Id": "org.nisse.setup.tpmunlock",
+        "License": "GPL-2.0-or-later",
+        "Name": "Unlock with This Computer's Chip"
+    },
+    "X-KDE-ParentApp": "org.kde.plasmasetup",
+    "X-KDE-Weight": 8
+}

@@ -9,6 +9,8 @@ add_executable(nisse-setup-auth-helper
     choiceset.h
     machineimport.cpp
     machineimport.h
+    tpmunlock.cpp
+    tpmunlock.h
 )
 
 target_link_libraries(nisse-setup-auth-helper

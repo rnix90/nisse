@@ -33,6 +33,7 @@ polkit.addRule(function (action, subject) {
         "org.nisse.setup.setnewusertempautologin", // Set temporary autologin for new user
         "org.nisse.setup.setchoice", // Record and apply one of nisse's install choices (nisse-choices)
         "org.nisse.setup.importmachine", // Import another nisse from its export (N-517b; nisse-machine)
+        "org.nisse.setup.tpmunlock", // Open the encrypted disk with the TPM 2.0 chip (N-518d; nisse-tpm-unlock)
         "org.freedesktop.timedate1.set-timezone", // Set system timezone
     ];
 

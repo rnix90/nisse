@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        39%{?dist}
+Release:        40%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -19,6 +19,8 @@ BuildRequires:  layer-shell-qt-devel
 BuildRequires:  kf6-kidletime-devel
 # the undone changes and the undo rows of System History come from the daemon (N-311a)
 Requires:       nisse-daemon >= 0.1-38
+# Settings' Unlock with This Computer's Chip (N-518d) runs nisse-tpm-unlock
+Requires:       nisse-boot >= 0.1-3
 Requires:       kf6-kidletime
 # the quiet updater's counts and the polkit action Install asks through (N-704)
 Requires:       nisse-update >= 0.1-10
@@ -79,6 +81,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-40
+- Settings: Unlock with This Computer's Chip, shown only with an encrypted disk and a TPM 2.0 chip; on and off through pkexec, the disk passphrase on the helper's standard input (N-518d)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-39
 - Export This Machine in Settings: the choices, settings, apps, passwords, keys and browser logins in one file locked with a passphrase (N-517b)
 

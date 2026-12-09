@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<!-- N-518d: Settings' Unlock with This Computer's Chip turns the TPM unlock of the encrypted disk on or off. For the person at
+     the computer, after an administrator's password, every time: it changes how the disk opens. Setup uses its own helper.
+     The message stays on one line (polkit keeps only the last line of a longer one). -->
+<policyconfig>
+  <vendor>nisse</vendor>
+  <action id="org.nisse.tpm-unlock">
+    <description>Unlock the Disk with This Computer's Chip</description>
+    <message>Changing how the disk is unlocked needs an administrator's password.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/nisse/nisse-tpm-unlock</annotate>
+  </action>
+</policyconfig>

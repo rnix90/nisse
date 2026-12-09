@@ -18,7 +18,7 @@
 
 Name:           nisse-setup
 Version:        0.1
-Release:        17%{?dist}
+Release:        18%{?dist}
 Summary:        nisse's first-boot setup wizard (a fork of KDE Plasma Setup)
 License:        (GPL-2.0-or-later or GPL-3.0-or-later) and GPL-2.0-or-later and GPL-3.0-or-later and (LGPL-2.0-or-later or LGPL-3.0-or-later) and (LGPL-2.1-or-later or LGPL-3.0-or-later) and LGPL-2.1-or-later and BSD-2-Clause and CC0-1.0
 URL:            https://github.com/rnix90/nisse
@@ -51,6 +51,8 @@ BuildRequires:  qt6qml(org.kde.plasma.private.kcm_keyboard)
 
 # Import From Another nisse (N-517b) runs nisse-machine
 Requires:       nisse-daemon >= 0.1-40
+# Unlock with This Computer's Chip (N-518d) runs nisse-tpm-unlock
+Requires:       nisse-boot >= 0.1-3
 Requires:       qt6qml(org.kde.plasma.private.kcm_keyboard)
 Requires:       dbus-common
 Requires:       kf6-filesystem
@@ -127,6 +129,9 @@ cp -p %{_vpath_srcdir}/LICENSES/* licenses/
 %{_datadir}/nisse-setup/
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-18
+- Unlock with This Computer's Chip: a page after the import page, shown only with an encrypted disk and a TPM 2.0 chip; the disk passphrase goes straight to nisse-tpm-unlock (N-518d)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-17
 - Import From Another nisse only stages the file and fills in the choices: setup creates the account only when it ends, so the apps, keys, settings and passwords come in at the person's first login (N-517b)
 

@@ -6,12 +6,12 @@ import QtQuick.Layouts
 
 // Export This Machine (N-517b, per N-517a): the setup choices, the panel and AI settings, the apps installed after setup,
 // the wallet's passwords, SSH and GPG keys and Chromium's logins and cookies, in one file encrypted with a passphrase, for
-// the first page of another nisse's setup. A USB stick is suggested first; the passphrase is asked twice and never kept.
+// another nisse's setup (the page after the keyboard page). A USB stick is suggested first; the passphrase is asked twice and never kept.
 ColumnLayout {
     id: root
     // shown behind the help button beside "Export This Machine" in Settings
     readonly property string explanation: "Saves this computer's choices, settings, apps, passwords, keys and browser logins in "
-        + "one file locked with a passphrase. On a new nisse, choose Import From Another nisse on the first page of setup."
+        + "one file locked with a passphrase. On a new nisse, choose Import From Another nisse in setup, after the keyboard page."
     property var exporter
     property string suggested: ""
     property bool busy: false

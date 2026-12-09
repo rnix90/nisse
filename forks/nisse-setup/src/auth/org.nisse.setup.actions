@@ -691,3 +691,8 @@ Policy=no
 Name=Import From Another nisse
 Description=Unlock a nisse export and put its choices, apps, keys and passwords on this computer
 Policy=no
+
+[org.nisse.setup.tpmunlock]
+Name=Unlock with This Computer's Chip
+Description=Open the encrypted disk with this computer's TPM 2.0 chip
+Policy=no

@@ -3,7 +3,7 @@
 
 Name:           nisse-boot
 Version:        0.1
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Boot a snapshot from the GRUB menu, and fall back to one when boots keep failing
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -12,6 +12,10 @@ Requires:       grub2-tools
 Requires:       grub2-tools-minimal
 Requires:       snapper
 Requires:       util-linux-core
+# nisse-tpm-unlock (N-518d): enrolls the chip, rebuilds the initramfs, and Settings runs it through pkexec
+Requires:       /usr/bin/systemd-cryptenroll
+Requires:       dracut
+Requires:       /usr/bin/pkexec
 %{?systemd_requires}
 
 Source0:        nisse-boot
@@ -29,6 +33,8 @@ Source11:       30_nisse_firmware
 Source12:       35_nisse_more_ways
 Source13:       91-nisse-boot-menu.install
 Source14:       98_nisse_menu_refresh
+Source15:       nisse-tpm-unlock
+Source16:       org.nisse.tpm-unlock.policy
 
 %description
 The backstop under nisse's rollback net. It adds a "Start from Earlier
@@ -62,6 +68,8 @@ install -Dpm 0755 %{SOURCE11} %{buildroot}%{_sysconfdir}/grub.d/30_nisse_firmwar
 install -Dpm 0755 %{SOURCE12} %{buildroot}%{_sysconfdir}/grub.d/35_nisse_more_ways
 install -Dpm 0755 %{SOURCE13} %{buildroot}%{_prefix}/lib/kernel/install.d/91-nisse-boot-menu.install
 install -Dpm 0755 %{SOURCE14} %{buildroot}%{_sysconfdir}/grub.d/98_nisse_menu_refresh
+install -Dpm 0755 %{SOURCE15} %{buildroot}%{_libexecdir}/nisse/nisse-tpm-unlock
+install -Dpm 0644 %{SOURCE16} %{buildroot}%{_datadir}/polkit-1/actions/org.nisse.tpm-unlock.policy
 install -Dpm 0644 %{SOURCE4} %{buildroot}%{_unitdir}/nisse-boot-setup.service
 install -Dpm 0644 %{SOURCE5} %{buildroot}%{_unitdir}/nisse-boot-sync.service
 install -Dpm 0644 %{SOURCE6} %{buildroot}%{_unitdir}/nisse-boot-sync.path
@@ -90,6 +98,8 @@ chmod -x %{_sysconfdir}/grub.d/30_uefi-firmware >/dev/null 2>&1 || :
 %doc %{_docdir}/nisse-boot/boot-recovery.md
 %{_bindir}/nisse-boot
 %{_libexecdir}/nisse/nisse-boot-setup
+%{_libexecdir}/nisse/nisse-tpm-unlock
+%{_datadir}/polkit-1/actions/org.nisse.tpm-unlock.policy
 %{_sysconfdir}/grub.d/09_nisse_fallback
 %{_sysconfdir}/grub.d/09_nisse_menu
 %{_sysconfdir}/grub.d/11_nisse_snapshots
@@ -106,6 +116,9 @@ chmod -x %{_sysconfdir}/grub.d/30_uefi-firmware >/dev/null 2>&1 || :
 %ghost %attr(0755,root,root) %dir /var/lib/nisse/boot
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
+- nisse-tpm-unlock: the encrypted root disk opened with the TPM 2.0 chip (systemd-cryptenroll, PCR 7), its crypttab option and the tpm2-tss initramfs module, on and off; a polkit action for Settings (N-518d)
+
 * Thu Nov 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-2
 - The themed boot menu (N-502): nisse writes the kernel rows itself (nisse-boot menu, 09_nisse_menu, 35_nisse_more_ways, 98_nisse_menu_refresh, a kernel-install plugin), "Computer Settings", "Start from Earlier Snapshots" and "Go Back to the Last Good Version"
 

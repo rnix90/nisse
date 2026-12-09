@@ -15,9 +15,15 @@ for f in /usr/bin/nisse-boot /usr/libexec/nisse/nisse-boot-setup /etc/grub.d/09_
          /usr/lib/systemd/system/nisse-boot-setup.service /usr/lib/systemd/system/nisse-boot-sync.service \
          /usr/lib/systemd/system/nisse-boot-sync.path /usr/lib/systemd/system-preset/84-nisse-boot.preset \
          /usr/lib/tmpfiles.d/nisse-boot.conf /usr/lib/systemd/user/grub-boot-success.service.d/10-nisse-armed.conf \
-         /usr/share/doc/nisse-boot/boot-recovery.md; do
+         /usr/share/doc/nisse-boot/boot-recovery.md \
+         /usr/libexec/nisse/nisse-tpm-unlock /usr/share/polkit-1/actions/org.nisse.tpm-unlock.policy; do
     grep -qxF "$f" <<< "$files" || fail "RPM lacks $f"
 done
+# N-518d: the chip unlock helper is run as root only through its polkit action (Settings) or setup's own helper
+member usr/share/polkit-1/actions/org.nisse.tpm-unlock.policy | grep -q '/usr/libexec/nisse/nisse-tpm-unlock</annotate>' \
+    || fail "the polkit action must name /usr/libexec/nisse/nisse-tpm-unlock (N-518d)"
+member usr/share/polkit-1/actions/org.nisse.tpm-unlock.policy | grep -q '<allow_active>auth_admin</allow_active>' \
+    || fail "changing how the disk is unlocked must need an administrator's password every time (N-518d)"
 
 reqs="$(rpm -qp --requires "$rpmf")"
 for r in grub2-tools grub2-tools-minimal snapper util-linux-core; do

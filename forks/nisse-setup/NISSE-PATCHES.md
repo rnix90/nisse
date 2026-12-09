@@ -147,3 +147,25 @@ Bert, 2026-12-06: on screen just a good name or question, the explanation in a t
 | `modules/import/contents/ui/main.qml` | new: the file, the passphrase, Import, what was imported | the page |
 | `files/nisse-setup-tmpfiles.conf.in` | hides nisse's first-login import autostart in the setup account's home | the setup account runs nothing meant for a person |
 | `tests/machineimport_test.cpp`, `tests/CMakeLists.txt` | new test of the helper's logic | TDD |
+
+## Unlock with This Computer's Chip (N-518d; nisse's code, in nisse-owned files and a few hooks into upstream's)
+
+| File | Change | Why |
+|---|---|---|
+| `src/auth/tpmunlock.h` | new: `nisse-tpm-unlock enable` with the disk passphrase on stdin, its answer in words | what the root helper does for the page |
+| `src/auth/tpmunlock.cpp` | new: the implementation | the helper's logic |
+| `src/auth/authhelper.h` | declares the action `tpmunlock` | the helper's new action |
+| `src/auth/authhelper.cpp` | implements `tpmunlock` by calling `NisseTpm::enable` | the helper's new action |
+| `src/auth/CMakeLists.txt` | builds `tpmunlock.cpp` into the helper | follows the new files |
+| `src/auth/org.nisse.setup.actions` | declares `org.nisse.setup.tpmunlock` (Policy=no: only the polkit rule's user may use it) | KAuth needs the action |
+| `files/nisse-setup-polkit.rules` | the wizard's user may run `org.nisse.setup.tpmunlock` | the page must be allowed to ask |
+| `modules/CMakeLists.txt` | builds the utility module and installs the page package `org.nisse.setup.tpmunlock` | follows the new module |
+| `modules/tpmutil/CMakeLists.txt` | new: the QML utility module `org.nisse.setup.tpmutil` | the page's backend |
+| `modules/tpmutil/tpmutil.h` | new: whether the page is offered (`nisse-tpm-unlock status`), the KAuth call | the page's backend |
+| `modules/tpmutil/tpmutil.cpp` | new: the implementation | the page's backend |
+| `modules/tpmunlock/CMakeLists.txt` | new: the page's QML module | the page |
+| `modules/tpmunlock/metadata.json` | new: the page, weight 8, after Import From Another nisse | the page |
+| `modules/tpmunlock/metadata.json.license` | new: its license | the page |
+| `modules/tpmunlock/contents/ui/main.qml` | new: shown only with LUKS2 and a TPM 2.0; the disk passphrase, Turn On | the page |
+| `modules/importutil/importutil.h` | its comment follows N-517b's ruling 2 (the rest at the first login) | no stale claim |
+| `tests/tpmunlock_test.cpp`, `tests/CMakeLists.txt` | new test of the helper's logic | TDD |

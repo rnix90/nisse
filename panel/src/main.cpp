@@ -12,6 +12,7 @@
 #include "IdleReporter.h"
 #include "UpdateOffer.h"
 #include "MachineExport.h"
+#include "TpmUnlock.h"
 
 #include <QCoreApplication>
 #include <QEvent>
@@ -539,6 +540,9 @@ int main(int argc, char *argv[])
         QStringLiteral("/run/media/") + qEnvironmentVariable("USER"), QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));
     engine.rootContext()->setContextProperty(QStringLiteral("exportSuggested"),
                                              exportFolder + QStringLiteral("/") + QSysInfo::machineHostName() + QStringLiteral(".nisse"));
+    // Unlock with This Computer's Chip (N-518d): the state needs no root; on and off go through pkexec
+    TpmUnlock tpmUnlock;
+    engine.rootContext()->setContextProperty(QStringLiteral("tpmUnlock"), &tpmUnlock);
     // Claude asks for a secret (N-706): the sidebar opens on the approvals page, where the password box is
     QObject::connect(&client, &DaemonClient::secretRequested, &service, &PanelService::ShowApprovals);
     ChoiceStore choiceStore;

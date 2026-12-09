@@ -21,6 +21,15 @@ target_include_directories(machineimport_test PRIVATE ${CMAKE_SOURCE_DIR}/src/au
 target_link_libraries(machineimport_test PRIVATE Qt6::Core Qt6::Test)
 add_test(NAME machineimport_test COMMAND machineimport_test)
 
+# N-518d: the root helper's Unlock with This Computer's Chip (nisse-tpm-unlock enable)
+add_executable(tpmunlock_test
+    tpmunlock_test.cpp
+    ${CMAKE_SOURCE_DIR}/src/auth/tpmunlock.cpp
+)
+target_include_directories(tpmunlock_test PRIVATE ${CMAKE_SOURCE_DIR}/src/auth)
+target_link_libraries(tpmunlock_test PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME tpmunlock_test COMMAND tpmunlock_test)
+
 add_executable(choiceslisting_test
     choiceslisting_test.cpp
     ${CMAKE_SOURCE_DIR}/modules/choicesutil/choiceslisting.cpp

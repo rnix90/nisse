@@ -1,0 +1,127 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# nisse-tpm-unlock: open the encrypted root disk with this computer's TPM 2.0 chip (N-518d; docs/encryption-spike.md).
+#
+#   nisse-tpm-unlock status     anyone: one line of JSON, {"available": bool, "on": bool, "why": "..."}
+#   nisse-tpm-unlock enable     root: the disk passphrase on standard input (never an argument); enrolls the chip in a new
+#                               key slot (systemd-cryptenroll, PCR 7: the Secure Boot state), adds tpm2-device=auto to the
+#                               root's /etc/crypttab line and rebuilds the initramfs with the tpm2-tss module
+#   nisse-tpm-unlock disable    root: wipes the chip's key slot, takes the option and the module out again
+#
+# A wrong passphrase says so and changes nothing. The passphrase is kept only in a root-only file in /run while
+# systemd-cryptenroll reads it, and is never logged.
+#
+# For the tests only (the setup helper and pkexec start this with a clean environment): NISSE_TPM_SYSFS, NISSE_TPM_ROOT
+# ("NAME DEVICE": the mapped name and the LUKS device), NISSE_CRYPTTAB, NISSE_TPM_STATE, NISSE_DRACUT_CONF, NISSE_DRACUT and
+# NISSE_TPM2_DEVICE (swtpm: instead of auto), NISSE_TPM_RUNDIR (instead of /run).
+set -u
+SYSFS=${NISSE_TPM_SYSFS:-/sys/class/tpm}
+CRYPTTAB=${NISSE_CRYPTTAB:-/etc/crypttab}
+STATE=${NISSE_TPM_STATE:-/var/lib/nisse/tpm-unlock}
+CONF=${NISSE_DRACUT_CONF:-/etc/dracut.conf.d/90-nisse-tpm2.conf}
+DRACUT=${NISSE_DRACUT:-dracut}
+TPM2_DEVICE=${NISSE_TPM2_DEVICE:-auto}
+RUNDIR=${NISSE_TPM_RUNDIR:-/run}
+
+say() { printf '%s\n' "$1"; }
+json() { printf '{"available": %s, "on": %s, "why": "%s"}\n' "$1" "$2" "$3"; }
+
+# The root file system's mapped name and its LUKS2 device, or nothing.
+root_volume() {
+    if [ -n "${NISSE_TPM_ROOT:-}" ]; then
+        printf '%s\n' "$NISSE_TPM_ROOT"
+        return
+    fi
+    local src dm uuid slave
+    src=$(findmnt -no SOURCE / 2>/dev/null | sed 's/\[.*//')
+    case "$src" in /dev/mapper/*) ;; *) return ;; esac
+    dm=$(basename "$(readlink -f "$src")")
+    uuid=$(cat "/sys/block/$dm/dm/uuid" 2>/dev/null)
+    case "$uuid" in CRYPT-LUKS2-*) ;; *) return ;; esac
+    slave=$(ls "/sys/block/$dm/slaves" 2>/dev/null | head -1)
+    [ -n "$slave" ] && printf '%s /dev/%s\n' "${src#/dev/mapper/}" "$slave"
+}
+
+tpm2() { [ "$(cat "$SYSFS/tpm0/tpm_version_major" 2>/dev/null)" = 2 ]; }
+
+status() {
+    local on=false
+    [ -e "$STATE" ] && on=true
+    if [ -z "$(root_volume)" ]; then
+        json false "$on" "The disk is not encrypted with LUKS2."
+    elif ! tpm2; then
+        json false "$on" "This computer has no TPM 2.0 chip."
+    else
+        json true "$on" ""
+    fi
+}
+
+rebuild_initramfs() {
+    "$DRACUT" -f --regenerate-all >/dev/null 2>&1
+}
+
+enable() {
+    [ "$(id -u)" = 0 ] || { say "Only root can change how the disk is unlocked."; return 1; }
+    local vol name dev pass tmp
+    vol=$(root_volume)
+    [ -n "$vol" ] || { say "The disk is not encrypted with LUKS2."; return 1; }
+    tpm2 || { say "This computer has no TPM 2.0 chip."; return 1; }
+    [ -e "$STATE" ] && { say "The chip already unlocks the disk."; return 1; }
+    name=${vol%% *}
+    dev=${vol#* }
+    grep -q "^$name[[:space:]]" "$CRYPTTAB" 2>/dev/null || { say "The disk has no line in $CRYPTTAB."; return 1; }
+    pass=$(cat)
+    [ -n "$pass" ] || { say "Type the disk passphrase."; return 1; }
+    tmp=$(umask 077; mktemp "$RUNDIR/nisse-tpm-unlock.XXXXXX") || { say "Could not make a private file."; return 1; }
+    trap 'rm -f "$tmp"' RETURN
+    printf '%s' "$pass" > "$tmp"
+    if ! systemd-cryptenroll --unlock-key-file="$tmp" --tpm2-device="$TPM2_DEVICE" --tpm2-pcrs=7 "$dev" >/dev/null 2>&1; then
+        say "The passphrase is wrong, so nothing was changed."
+        return 1
+    fi
+    rm -f "$tmp"
+    # the option on the root's line (a TCTI with a comma would break the option list: docs/encryption-spike.md)
+    awk -v n="$name" -v opt="tpm2-device=$TPM2_DEVICE" '
+        $1 == n && $0 !~ /tpm2-device=/ {
+            if (NF < 3) $3 = "none"
+            if (NF < 4 || $4 == "" || $4 == "none") $4 = opt; else $4 = $4 "," opt
+        }
+        { print }' "$CRYPTTAB" > "$CRYPTTAB.nisse-new" && cat "$CRYPTTAB.nisse-new" > "$CRYPTTAB" && rm -f "$CRYPTTAB.nisse-new"
+    mkdir -p "$(dirname "$CONF")"
+    printf '# nisse (N-518d): the initramfs opens the root disk with the TPM 2.0 chip\nadd_dracutmodules+=" tpm2-tss "\n' > "$CONF"
+    if ! rebuild_initramfs; then
+        say "The chip is enrolled, but the boot image could not be rebuilt; run dracut -f --regenerate-all."
+        return 1
+    fi
+    mkdir -p "$(dirname "$STATE")"
+    : > "$STATE"
+    say "The chip now unlocks the disk. The passphrase still works too."
+}
+
+disable() {
+    [ "$(id -u)" = 0 ] || { say "Only root can change how the disk is unlocked."; return 1; }
+    local vol name dev
+    vol=$(root_volume)
+    [ -n "$vol" ] || { say "The disk is not encrypted with LUKS2."; return 1; }
+    name=${vol%% *}
+    dev=${vol#* }
+    systemd-cryptenroll --wipe-slot=tpm2 "$dev" >/dev/null 2>&1 || { say "The chip's key slot could not be wiped."; return 1; }
+    awk -v n="$name" '
+        $1 == n {
+            k = split($4, o, ","); s = ""
+            for (i = 1; i <= k; i++) if (o[i] !~ /^tpm2-device=/) s = s (s == "" ? "" : ",") o[i]
+            if (s == "") { print $1, $2, $3; next }
+            $4 = s
+        }
+        { print }' "$CRYPTTAB" > "$CRYPTTAB.nisse-new" && cat "$CRYPTTAB.nisse-new" > "$CRYPTTAB" && rm -f "$CRYPTTAB.nisse-new"
+    rm -f "$CONF" "$STATE"
+    rebuild_initramfs || { say "The chip is off, but the boot image could not be rebuilt; run dracut -f --regenerate-all."; return 1; }
+    say "The chip no longer unlocks the disk; the passphrase does."
+}
+
+case "${1:-}" in
+    status) status ;;
+    enable) enable ;;
+    disable) disable ;;
+    *) say "usage: nisse-tpm-unlock status | enable (the passphrase on standard input) | disable"; exit 2 ;;
+esac

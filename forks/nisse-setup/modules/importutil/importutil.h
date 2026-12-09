@@ -8,9 +8,9 @@
 #include <qqmlintegration.h>
 
 /**
- * Import From Another nisse (N-517b, per N-517a): the first page of setup takes a file made by Export This Machine and its
- * passphrase, and the root helper (the KAuth action `org.nisse.setup.importmachine`) brings the choices, apps, keys and
- * settings over at once and seals the passwords for the person's first login.
+ * Import From Another nisse (N-517b, per N-517a): the page after the keyboard page takes a file made by Export This Machine and
+ * its passphrase, and the root helper (the KAuth action `org.nisse.setup.importmachine`) fills in the choices and keeps the
+ * file for the person's first login, where the apps, keys, settings and passwords come in.
  */
 class ImportUtil : public QObject
 {

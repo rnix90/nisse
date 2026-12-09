@@ -916,6 +916,11 @@ for f in /usr/lib/systemd/system/nisse-import@.service /usr/lib/systemd/system/n
          /etc/xdg/autostart/nisse-import-first-login.desktop /usr/share/plasma/packages/org.nisse.setup.import/metadata.json; do
     [ -f "$root$f" ] || fail "$f is not in the image (N-517b)"
 done
+# Unlock With This Computer's Chip (N-518d): the helper, its polkit action and setup's page
+for f in /usr/libexec/nisse/nisse-tpm-unlock /usr/share/polkit-1/actions/org.nisse.tpm-unlock.policy \
+         /usr/share/plasma/packages/org.nisse.setup.tpmunlock/metadata.json; do
+    [ -e "$root$f" ] || fail "$f is not in the image (N-518d)"
+done
 [ "$(stat -c %a "$root/var/lib/nisse/import" 2>/dev/null)" = "711" ] || fail "/var/lib/nisse/import is not 0711 in the image (N-517b)"
 iw="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["X-KDE-Weight"])' "$root/usr/share/plasma/packages/org.nisse.setup.import/metadata.json" 2>/dev/null || echo 0)"
 kw="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["X-KDE-Weight"])' "$root/usr/share/plasma/packages/org.kde.plasmasetup.keyboard/metadata.json" 2>/dev/null || echo 99)"

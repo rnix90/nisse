@@ -13,6 +13,7 @@ Item {
     property var secretStore
     // Export This Machine (N-517b)
     property var machineExport
+    property var tpmUnlock
     property string exportSuggested: ""
     // The setup's session started (N-708): Main shows its chat.
     signal setupStarted(string id)
@@ -458,6 +459,17 @@ Item {
                 Layout.fillWidth: true
                 client: root.client
                 onSetupStarted: function (id) { root.setupStarted(id) }
+            }
+            SectionHeading {
+                text: "Unlock with This Computer's Chip"; helpName: "help_tpm"; help: tpmView.explanation
+                visible: tpmView.offered
+            }
+            TpmView {
+                id: tpmView
+                objectName: "tpmView"
+                Layout.fillWidth: true
+                visible: offered
+                tpm: root.tpmUnlock
             }
             SectionHeading { text: "Export This Machine"; helpName: "help_export"; help: exportView.explanation }
             ExportView {

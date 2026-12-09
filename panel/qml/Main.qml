@@ -120,6 +120,7 @@ ApplicationWindow {
             secretStore: secretStore
             machineExport: machineExport
             exportSuggested: exportSuggested
+            tpmUnlock: tpmUnlock
             choiceStore: choices
             onSetupStarted: function (id) {
                 tabs.show(id)

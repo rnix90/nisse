@@ -13,8 +13,10 @@ kpackage_install_package(finished org.kde.plasmasetup.finished packages plasma)
 
 # nisse's first page (N-517b): import another nisse from the file its Settings exported, or go on fresh
 add_subdirectory(importutil)
+add_subdirectory(tpmutil)
 add_subdirectory(import)
 kpackage_install_package(import org.nisse.setup.import packages plasma)
+kpackage_install_package(tpmunlock org.nisse.setup.tpmunlock packages plasma)
 
 # nisse's own page (N-306e): the install choices, drawn from the manifests that packages ship
 add_subdirectory(choicesutil)
