@@ -49,6 +49,57 @@ A11Y = ("gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus "
         "--method org.freedesktop.DBus.Properties.Get org.a11y.Status IsEnabled")
 DIALOG_OPEN = "pgrep -x kdialog >/dev/null && echo open || echo closed"
 
+# Run as the person after the first observe: every app on the accessibility bus, its windows with their states and how many
+# named controls each holds, so a failure shows which window the tree calls active (the first run listed nothing although
+# the dialog had focus on the screen).
+TREE = r"""import json
+from gi.repository import Gio, GLib
+s = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+addr = s.call_sync("org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress", None, None, 0, 5000, None).unpack()[0]
+b = Gio.DBusConnection.new_for_address_sync(addr, Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, None, None)
+def call(d, p, i, m, a=None, sig=None):
+    v = b.call_sync(d, p, i, m, GLib.Variant(sig, a) if sig else None, None, 0, 3000, None)
+    return v.unpack() if v is not None else ()
+def name(d, p):
+    return call(d, p, "org.freedesktop.DBus.Properties", "Get", ("org.a11y.atspi.Accessible", "Name"), "(ss)")[0]
+def kids(d, p):
+    return call(d, p, "org.a11y.atspi.Accessible", "GetChildren")[0]
+BITS = {1: "active", 12: "focused", 25: "showing", 30: "visible", 16: "modal"}
+def count(n, depth=0):
+    if depth > 30:
+        return []
+    d, p = n
+    try:
+        role = call(d, p, "org.a11y.atspi.Accessible", "GetRoleName")[0]
+        nm = name(d, p)
+        out = [role + ": " + nm] if nm.strip() and role in ("push button", "button", "check box", "menu item", "page tab", "link") else []
+        for c in kids(d, p):
+            out += count(c, depth + 1)
+        return out
+    except Exception as e:
+        return ["error " + str(e)[:80]]
+apps = []
+for (d, p) in kids("org.a11y.atspi.Registry", "/org/a11y/atspi/accessible/root"):
+    try:
+        app = {"app": name(d, p), "windows": []}
+        for (wd, wp) in kids(d, p):
+            st = call(wd, wp, "org.a11y.atspi.Accessible", "GetState")[0]
+            bits = [w for k, w in BITS.items() if (st[k // 32] >> (k % 32)) & 1]
+            role = call(wd, wp, "org.a11y.atspi.Accessible", "GetRoleName")[0]
+            ctl = count((wd, wp))
+            app["windows"].append({"role": role, "name": name(wd, wp), "states": bits, "controls": len(ctl), "first": ctl[:4]})
+        apps.append(app)
+    except Exception as e:
+        apps.append({"error": str(e)[:120]})
+print("TREE " + json.dumps(apps))
+"""
+
+
+def helper_source():
+    """The accessibility helper as nisse-screen carries it (src/atspi.rs), to run it by hand next to the tree."""
+    text = (Path(__file__).resolve().parents[2] / "services/crates/nisse-screen/src/atspi.rs").read_text()
+    return text.split('r#"', 1)[1].split('"#;', 1)[0]
+
 
 def answer(output):
     """The client's list of tool answers, or None when it printed none."""
@@ -94,6 +145,11 @@ def run(m, facts):
     said = "\n".join(seen[0]["text"]) if seen else ""
     facts["listed"] = "push button: Yes" in said and "push button: No" in said
     facts["a11y_on"] = "true" in g.marked(A11Y)
+    m.vm.put("/tmp/ctl_tree.py", TREE.encode())
+    m.vm.put("/tmp/ctl_helper.py", helper_source().encode())
+    tree = g.marked("python3 /tmp/ctl_tree.py 2>&1", 180)
+    facts["tree"] = next((json.loads(x[5:]) for x in tree.splitlines() if x.startswith("TREE ")), tree[-800:])
+    facts["helper_list"] = g.marked("python3 /tmp/ctl_helper.py list 2>&1; echo rc=$?", 120)
     # the kill switch on: the service says no, nothing is pressed
     g.sh(f"{SWITCH} EngageKillSwitch ss desktop check")
     stopped = calls("stopped", [["act", {"kind": "press", "control": "Yes"}]])
@@ -104,7 +160,7 @@ def run(m, facts):
     time.sleep(2)
     unknown = calls("unknown", [["act", {"kind": "press", "control": "Maybe Later"}]])
     facts["unknown_refused"] = bool(unknown) and unknown[0]["error"] and g.marked(DIALOG_OPEN) == "open"
-    pressed = calls("pressed", [["act", {"kind": "press", "control": "Yes"}]])
+    pressed = calls("press_yes", [["act", {"kind": "press", "control": "Yes"}]])
     time.sleep(3)
     m.vm.shot("after.png")
     facts["dialog_rc"] = g.marked("cat /tmp/kd.rc 2>/dev/null")

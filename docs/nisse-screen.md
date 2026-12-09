@@ -32,7 +32,8 @@ names the control. Only on its yes do the screen tools, the person's own process
 action, so a press does not depend on where the control is drawn (on Wayland the tree's positions are relative to the
 window). A name is matched without case and without its keyboard accelerator mark, exactly first, else as the one control
 whose name contains it; two that fit are named back. Accessibility is off on a fresh session; the screen tools turn it on the
-first time the AI observes, and it stays on for that session. A window that shows nothing to the tree lists no controls, and
+first time the AI observes, and it stays on for that session. The active window is the one the tree calls active that has a
+title (the on-screen keyboard's surface calls itself active too), the newest app's if several do. A window that shows nothing to the tree lists no controls, and
 pictures and clicks still work. The command line does not press controls.
 
 Every Claude Code session on the computer has them (terminal, nisse's panel, remote access): the machine-wide settings

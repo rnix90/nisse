@@ -47,14 +47,17 @@ def active(dest, path):
     return bool(states[0] & (1 << 1))           # ATSPI_STATE_ACTIVE
 
 def active_window():
+    # the on-screen keyboard's surface says it is active too, without a title (seen on the installed disk, 2026-12-09): a
+    # window with a title wins, and of several the newest app's
+    found = None
     for (bus, path) in children("org.a11y.atspi.Registry", "/org/a11y/atspi/accessible/root"):
         try:
             for (b, p) in children(bus, path):
-                if active(b, p):
-                    return (b, p)
+                if active(b, p) and prop(b, p, "org.a11y.atspi.Accessible", "Name").strip():
+                    found = (b, p)
         except Exception:
             continue
-    return None
+    return found
 
 def walk(node, out, depth=0):
     if depth > 30 or len(out) >= 400:
