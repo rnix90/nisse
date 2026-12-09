@@ -20,6 +20,10 @@ pub enum Category {
     Outbound,
     /// Spends money.
     Spend,
+    /// Stops or takes away something nisse or the session depends on (a nisse tool's own class, N-604).
+    Protected,
+    /// Reads or moves a secret: the wallet, private keys, saved passwords (Bert, N-616).
+    Secret,
 }
 
 impl Category {
@@ -29,6 +33,8 @@ impl Category {
             Category::Overwrite => "overwrite",
             Category::Outbound => "outbound",
             Category::Spend => "spend",
+            Category::Protected => "protected",
+            Category::Secret => "secret",
         }
     }
 }
@@ -845,6 +851,8 @@ fn own_tool(name: &str, input: &Value) -> Option<Hit> {
                 "delete" => Category::Delete,
                 "overwrite" => Category::Overwrite,
                 "spend" => Category::Spend,
+                "protected" => Category::Protected,
+                "secret" => Category::Secret,
                 // "outbound", and any class this build does not know, is held as outbound rather than let through
                 _ => Category::Outbound,
             };

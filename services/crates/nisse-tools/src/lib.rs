@@ -7,6 +7,7 @@ use nisse_mcp_core::{Registry, Tool};
 
 mod args;
 pub mod packages;
+pub mod services;
 
 /// The plugin's name for this server (the middle of the tool names the model sees).
 pub const SERVER: &str = "system";
@@ -17,5 +18,6 @@ pub const PREFIX: &str = "mcp__plugin_nisse_system__";
 pub fn registry() -> Registry {
     let mut tools: Vec<Box<dyn Tool>> = Vec::new();
     tools.extend(packages::tools());
+    tools.extend(services::tools());
     Registry::new(tools)
 }

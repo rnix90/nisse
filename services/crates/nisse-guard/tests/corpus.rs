@@ -574,3 +574,23 @@ fn nisse_tools_are_classed_by_their_own_declaration() {
     let verdict = classify("mcp__plugin_nisse_system__delete_everything", &json!({}), &cx());
     assert!(matches!(verdict, Verdict::Guarded { .. }), "{verdict:?}");
 }
+
+// N-604 and N-616: a tool's own class "protected" (stopping what nisse or the session depends on) and "secret" are their own
+// categories, so the approval says what it is about
+#[test]
+fn a_protected_service_stop_is_held_as_protected() {
+    let v = classify(
+        "mcp__plugin_nisse_system__change_service",
+        &json!({"unit": "NetworkManager.service", "action": "stop"}),
+        &cx(),
+    );
+    match v {
+        Verdict::Guarded { category, reason } => {
+            assert_eq!(category, Category::Protected);
+            assert_eq!(category.as_str(), "protected");
+            assert!(reason.contains("NetworkManager"), "{reason}");
+        }
+        v => panic!("{v:?}"),
+    }
+    assert_eq!(Category::Secret.as_str(), "secret");
+}
