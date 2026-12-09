@@ -196,6 +196,8 @@ def main(argv=None):
         a = Machine(args.install_dir, work / "a", args.rpms, args.mem)
         try:
             blob = machine_a(a, facts)
+            # kept for setup_import_check.py, which imports it through setup's own page
+            (work / "machine-a.nisse").write_bytes(blob)
         finally:
             a.close()
         b = Machine(args.install_dir, work / "b", args.rpms, args.mem)
