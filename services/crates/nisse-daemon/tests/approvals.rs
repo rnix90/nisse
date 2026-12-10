@@ -377,3 +377,24 @@ async fn the_json_form_names_both_devices() {
     assert_eq!(v["expires_at"], 1900);
     assert_eq!(v["detail"]["command"], "git push");
 }
+
+// Second review of Milestone 2 (I7): the queue saves approvals.json and hands the list to approving devices, so a secret in the
+// tool's input is hidden before the approval is made
+#[tokio::test]
+async fn a_secret_in_what_is_asked_is_hidden_before_it_is_saved() {
+    let dir = scratch("secret-detail");
+    let path = dir.join("approvals.json");
+    let (_now, clk) = clock(1000);
+    let (q, _) = ApprovalQueue::open(path.clone(), None);
+    let q = q.with_clock(clk);
+    let mut new = ask("mcp__plugin_nisse_system__connect_wifi");
+    new.summary = "connect_wifi: {\"password\":\"Ab$12345xyz\",\"ssid\":\"home\"}".into();
+    new.detail = serde_json::json!({"input": {"ssid": "home", "password": "Ab$12345xyz"}, "command": "export DB_PASSWORD='p@ss(w0rd)!'"});
+    let a = q.request(new, 60).await;
+    let saved = fs::read_to_string(&path).unwrap();
+    for leak in ["Ab$12345xyz", "p@ss(w0rd)!"] {
+        assert!(!saved.contains(leak), "{leak} in {saved}");
+        assert!(!a.summary.contains(leak) && !a.detail.to_string().contains(leak), "{leak} in the approval");
+    }
+    assert!(saved.contains("home"));
+}

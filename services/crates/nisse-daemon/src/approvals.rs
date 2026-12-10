@@ -164,8 +164,12 @@ impl ApprovalQueue {
             session: new.session,
             asked_by: new.asked_by,
             tool: new.tool,
-            summary: new.summary,
-            detail: new.detail,
+            // what is saved in approvals.json and shown to approving devices holds no secret (second review of Milestone 2, I7)
+            summary: nisse_audit::sanitize_value(&serde_json::Value::String(new.summary))
+                .as_str()
+                .unwrap_or_default()
+                .to_string(),
+            detail: nisse_audit::sanitize_value(&new.detail),
             asked_at: now,
             expires_at: now.saturating_add(i64::try_from(expiry_secs).unwrap_or(i64::MAX)),
             state: ApprovalState::Pending,

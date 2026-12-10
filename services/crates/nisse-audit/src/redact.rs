@@ -62,6 +62,14 @@ pub fn sanitize(rec: &AuditRecord) -> AuditRecord {
     out
 }
 
+/// `value` with secrets replaced, for text that is kept or sent on outside the audit log (an approval's summary and input).
+pub fn sanitize_value(value: &Value) -> Value {
+    // only the secrets: typed screen text is hidden by whoever made the value (hiding it twice would hide its own marker)
+    let mut out = value.clone();
+    walk(&mut out, "detail", &mut AuditChanges::default());
+    out
+}
+
 /// A call of a screen tool, in the hook's shape (`tool_name`, `tool_input`) or an approval's (`input`): what was typed
 /// becomes its length and pictures are dropped. Anything else is left alone. The audit log does this to every record; the
 /// daemon also does it to an approval before it is saved.
