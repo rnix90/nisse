@@ -5,7 +5,7 @@
 
 Name:           nisse-screen
 Version:        0.1
-Release:        11%{?dist}
+Release:        12%{?dist}
 Summary:        nisse screen control: an AI can see the screen and use the pointer and keyboard
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -83,6 +83,9 @@ install -dm 0755 %{buildroot}%{_sysconfdir}/nisse-screen
 %dir %{_sysconfdir}/nisse-screen
 
 %changelog
+* Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-12
+- A saved password is typed only where the focus is a password field, when the accessibility tree can say (N-812b)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-11
 - Controls by name: the active window is one with a title (the on-screen keyboard's surface says it is active too), the newest app's of several (N-612)
 

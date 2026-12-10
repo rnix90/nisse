@@ -381,6 +381,54 @@ fn the_act_tool_types_a_secret_from_the_wallet_by_name() {
     assert_eq!(acts(&seen).len(), 2);
 }
 
+// N-812b (second review I4): a saved password is typed only where the focus is a password field. Where the accessibility tree
+// shows another control focused the value would appear in the next picture, so the act is refused before the wallet is read.
+// Where the tree cannot be read (the login and lock screens belong to no session) the act goes ahead as before.
+fn password_server(focus: Result<String, String>) -> (Mcp<Fake>, Seen, Rc<RefCell<u32>>) {
+    let (server, seen) = mcp((1280, 800));
+    let lookups = Rc::new(RefCell::new(0u32));
+    let counted = Rc::clone(&lookups);
+    let server = server
+        .with_secrets(Box::new(move |_: &str| {
+            *counted.borrow_mut() += 1;
+            Ok("Ab1".to_string())
+        }))
+        .with_controls(Box::new(move |call: &Controls| match call {
+            Controls::Focus => focus.clone(),
+            _ => Ok(String::new()),
+        }));
+    (server, seen, lookups)
+}
+
+#[test]
+fn a_password_is_not_typed_where_the_focus_is_not_a_password_field() {
+    let (mut server, seen, lookups) = password_server(Ok("text".to_string()));
+    let reply = tool(&mut server, "act", json!({ "kind": "password", "name": "login" }));
+    assert_eq!(reply["isError"], true, "{reply}");
+    assert!(words(&reply).contains("password field"), "{}", words(&reply));
+    assert!(!reply.to_string().contains("Ab1"), "{reply}");
+    assert_eq!(acts(&seen).len(), 0, "nothing reaches the screen service");
+    assert_eq!(*lookups.borrow(), 0, "the wallet is not even read");
+}
+
+#[test]
+fn a_password_is_typed_where_the_focus_is_a_password_field() {
+    let (mut server, seen, _) = password_server(Ok("password text".to_string()));
+    let reply = tool(&mut server, "act", json!({ "kind": "password", "name": "login" }));
+    assert_ne!(reply["isError"], true, "{reply}");
+    assert_eq!(acts(&seen)[0].kind, ActKind::Password);
+}
+
+#[test]
+fn a_password_goes_ahead_where_the_accessibility_tree_cannot_say() {
+    for focus in [Err("The accessibility tree could not be read.".to_string()), Ok(String::new())] {
+        let (mut server, seen, _) = password_server(focus.clone());
+        let reply = tool(&mut server, "act", json!({ "kind": "password", "name": "login" }));
+        assert_ne!(reply["isError"], true, "{focus:?}: {reply}");
+        assert_eq!(acts(&seen).len(), 1, "{focus:?}");
+    }
+}
+
 // The eye (N-621).
 
 fn listed(server: &mut Mcp<Fake>) -> Vec<String> {
@@ -512,6 +560,7 @@ fn the_setting_is_read_at_every_call_and_a_broken_one_shows_nothing() {
 fn with_controls(server: Mcp<Fake>, pressed: Rc<RefCell<Vec<String>>>) -> Mcp<Fake> {
     server.with_controls(Box::new(move |call: &Controls| match call {
         Controls::List => Ok("push button: Yes\npush button: No".to_string()),
+        Controls::Focus => Ok(String::new()),
         Controls::Press(name) => {
             pressed.borrow_mut().push(name.clone());
             if name == "Yes" {

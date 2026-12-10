@@ -150,10 +150,10 @@ async fn the_first_message_starts_a_session_and_later_ones_resume_it() {
         "--session-id sess-1",
         "--settings /etc/nisse/claude-settings.json",
         "--dangerously-skip-permissions",
-        "-- hello",
     ] {
         assert!(first.contains(want), "missing {want:?} in {first:?}");
     }
+    assert!(!first.contains("hello"), "the message is not on the command line: {first:?}");
     assert!(!first.contains("--resume"));
 
     collect(&runner, request(true)).await;
@@ -164,11 +164,28 @@ async fn the_first_message_starts_a_session_and_later_ones_resume_it() {
     );
 }
 
-// Second review of Milestone 2 (I6): a message that starts with a dash is a message, not an option of the CLI
+// Second review of Milestone 2 (I6, then N-812c): the person's message goes in on the CLI's standard input in every mode, not
+// on its command line, where any process of the machine could read it with ps. So a message that starts with a dash is a
+// message, and not an option, too.
 #[tokio::test]
-async fn the_prompt_comes_last_after_a_double_dash() {
-    let args = args_for("dashes", Authority::Autonomous).await;
-    assert!(args.trim_end().ends_with("-- hello"), "{args:?}");
+async fn the_prompt_goes_in_on_standard_input_and_not_on_the_command_line() {
+    for authority in [Authority::Autonomous, Authority::Supervised] {
+        let (bin, dir) = fake_claude(
+            "stdin-prompt",
+            "cat > \"$(dirname \"$0\")/prompt.txt\"\necho \"$@\" > \"$(dirname \"$0\")/args.txt\"",
+        );
+        let mut req = request(false);
+        req.authority = authority;
+        req.prompt = "--help me, my secret is hunter2".to_string();
+        collect(&ClaudeCliRunner::new().with_binary(bin), req).await;
+        let args = fs::read_to_string(dir.join("args.txt")).unwrap();
+        assert!(!args.contains("hunter2") && !args.contains("--help"), "{authority:?}: {args:?}");
+        assert_eq!(
+            fs::read_to_string(dir.join("prompt.txt")).unwrap(),
+            "--help me, my secret is hunter2",
+            "{authority:?}"
+        );
+    }
 }
 
 async fn args_for(name: &str, authority: Authority) -> String {
@@ -333,7 +350,7 @@ async fn a_session_that_had_started_is_resumed_with_the_continue_prompt() {
     let (bin, dir) = fake_claude(
         "resume",
         &format!(
-            "d=\"$(dirname \"$0\")\"\nif [ -e \"$d/first\" ]; then echo \"$@\" > \"$d/args2.txt\"; cat {FIXTURE}; else touch \"$d/first\"; echo '{init}'; exec sleep 30; fi"
+            "d=\"$(dirname \"$0\")\"\nif [ -e \"$d/first\" ]; then echo \"$@\" > \"$d/args2.txt\"; cat > \"$d/prompt2.txt\"; cat {FIXTURE}; else touch \"$d/first\"; echo '{init}'; exec sleep 30; fi"
         ),
     );
     let events = collect(&watchdog(bin), request(false)).await;
@@ -342,7 +359,9 @@ async fn a_session_that_had_started_is_resumed_with_the_continue_prompt() {
     let args = fs::read_to_string(dir.join("args2.txt")).unwrap();
     assert!(args.contains("--resume sess-1"), "{args:?}");
     assert!(!args.contains("--session-id"), "{args:?}");
-    assert!(args.contains(CONTINUE_PROMPT), "{args:?}");
+    // the continue prompt goes in on standard input too (N-812c)
+    assert!(!args.contains(CONTINUE_PROMPT), "{args:?}");
+    assert_eq!(fs::read_to_string(dir.join("prompt2.txt")).unwrap(), CONTINUE_PROMPT);
 }
 
 #[tokio::test]

@@ -71,6 +71,19 @@ fn the_managed_hook_records_a_terminal_call_as_terminal() {
     assert_eq!(r[0]["kind"], "tool");
 }
 
+// N-812c: NISSE_SESSION is inherited by everything the daemon's CLI starts, so a `claude -p` the AI runs inside it has the
+// variable but another session id in its payloads. Only the daemon's own session stands aside; this one is recorded.
+#[test]
+fn the_managed_hook_records_a_nested_session_that_inherited_the_daemons_variable() {
+    let log = scratch("nested");
+    let out = run(&["--managed"], Some("s-daemon"), &log, PAYLOAD);
+    assert!(out.status.success());
+    let r = records(&log);
+    assert_eq!(r.len(), 1, "{r:?}");
+    assert_eq!(r[0]["source"], "terminal");
+    assert_eq!(r[0]["session"], "s-1");
+}
+
 #[test]
 fn the_managed_hook_skips_daemon_sessions_so_they_are_not_recorded_twice() {
     let log = scratch("skip");

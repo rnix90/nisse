@@ -69,8 +69,9 @@ pub fn said(content: &str) -> (u16, String) {
     )
 }
 
-/// An address where nothing listens.
+/// An address where nothing listens. A port that was free a moment ago is not that: another test's server may take it (the
+/// eye test "a stopped model of nisse's is said to be stopped" failed that way once), so it is the first port, which no
+/// test server is given and nothing listens on.
 pub fn dead_url() -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    format!("http://{}", listener.local_addr().unwrap())
+    "http://127.0.0.1:1".to_string()
 }

@@ -83,7 +83,7 @@ async fn stub() -> (u16, Arc<Mutex<Vec<Seen>>>) {
 fn fake_claude(dir: &std::path::Path) -> PathBuf {
     let path = dir.join("claude");
     let body = r#"#!/bin/sh
-for last in "$@"; do :; done   # the prompt is the last argument, after "--"
+last=$(cat)   # the prompt arrives on standard input (N-812c)
 if [ -n "$ANTHROPIC_BASE_URL" ]; then
   curl -s -m 5 -X POST "$ANTHROPIC_BASE_URL/v1/messages" \
     -H "authorization: Bearer $ANTHROPIC_AUTH_TOKEN" \

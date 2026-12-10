@@ -669,18 +669,15 @@ impl ClaudeCliRunner {
                 cmd.args(["--permission-mode", "default"]);
             }
         }
-        if !host_mode {
-            // the prompt is last, after "--": a message that starts with a dash is a message, not an option (second review of
-            // Milestone 2, I6)
-            cmd.args(["--", &req.prompt]);
-        }
+        // The person's message is never on the command line, where any process of the machine can read it (N-812c): in host
+        // mode it goes in as a stream-json line, otherwise as the plain text of standard input, closed after it.
         cmd.envs(req.env.iter().map(|(k, v)| (k.as_str(), v.as_str())));
         // The machine-wide audit hook (managed settings, N-226) skips runs that carry this, so a daemon session is
         // recorded once, by the daemon's own hook. Set last: nothing in `req.env` may unset it.
         cmd.env("NISSE_SESSION", &req.session_id);
-        // A closed stdin: the CLI otherwise waits 3 seconds for piped data (the host protocol needs stdin open). Its
-        // own process group, so that stopping it also stops the tools it started.
-        cmd.stdin(if host_mode { Stdio::piped() } else { Stdio::null() })
+        // A pipe to the message either way; a plain run closes it after the message, so the CLI does not wait 3 seconds
+        // for more piped data. Its own process group, so that stopping it also stops the tools it started.
+        cmd.stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .process_group(0);
@@ -698,6 +695,15 @@ impl ClaudeCliRunner {
         };
         let pgid = child.id().map_or(0, |pid| pid as i32);
         let mut guard = TreeGuard((pgid > 0).then_some(pgid));
+        if !host_mode {
+            if let Some(mut stdin) = child.stdin.take() {
+                let message = req.prompt.clone();
+                // a CLI that exits without reading it is not an error here; dropping the pipe closes it
+                tokio::spawn(async move {
+                    let _ = stdin.write_all(message.as_bytes()).await;
+                });
+            }
+        }
         let mut host = match (&req.approvals, child.stdin.take()) {
             (Some(hook), Some(stdin)) if host_mode => {
                 let host = HostSession::new(

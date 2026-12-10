@@ -176,7 +176,7 @@ fn an_unknown_tool_counts_as_mutating() {
 fn a_daemon_session_is_left_to_the_daemon() {
     let e = Env::new("daemon");
     for payload in [prompt(), tool("Bash"), stop()] {
-        let o = e.run_with(&payload, &[("NISSE_SESSION", "some-daemon-session")], &[]);
+        let o = e.run_with(&payload, &[("NISSE_SESSION", SESSION)], &[]);
         assert!(o.status.success() && stdout(&o).is_empty());
     }
     assert!(
@@ -185,6 +185,17 @@ fn a_daemon_session_is_left_to_the_daemon() {
         e.calls()
     );
     assert!(e.audit().is_empty());
+}
+
+// N-812c: a `claude -p` the AI runs inside a daemon session inherits NISSE_SESSION but has a session id of its own: it is
+// not the daemon's turn, so it is snapshotted like a terminal session.
+#[test]
+fn a_nested_session_that_inherited_the_daemons_variable_is_snapshotted() {
+    let e = Env::new("nested");
+    for payload in [prompt(), tool("Bash"), stop()] {
+        e.run_with(&payload, &[("NISSE_SESSION", "some-daemon-session")], &[]);
+    }
+    assert!(!e.calls().is_empty(), "a nested session is not the daemon's turn");
 }
 
 #[test]

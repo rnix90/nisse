@@ -72,6 +72,9 @@ fn wallet() -> Secrets {
 /// The accessibility tree of the person's session (N-612): list the active window's controls, or press one by its name.
 pub enum Controls {
     List,
+    /// The role of the control that has the keyboard focus (N-812b): "password text" for a password field, empty when the
+    /// tree shows none.
+    Focus,
     Press(String),
 }
 
@@ -82,6 +85,7 @@ fn accessibility() -> ControlsFn {
     Box::new(|call: &Controls| {
         let (mode, name) = match call {
             Controls::List => ("list", String::new()),
+            Controls::Focus => ("focus", String::new()),
             Controls::Press(name) => ("press", name.clone()),
         };
         let out = std::process::Command::new("python3")
@@ -422,6 +426,16 @@ impl<S: Screen> Mcp<S> {
         }
         if args.kind == ActKind::Password {
             let name = args.name.clone().ok_or_else(|| failed("A password act needs the secret's name."))?;
+            // Typed where the focus is not a password field, the value would show in the next picture (N-812b). Refused
+            // when the tree names another control; where it cannot say (the login and lock screens belong to no session)
+            // the act goes ahead, as it must there.
+            if let Ok(role) = (self.controls)(&Controls::Focus) {
+                let role = role.trim();
+                if !role.is_empty() && role != "password text" {
+                    let message = "The focus is not on a password field, so nothing was typed. Click the password field first.";
+                    return Err(WireError::new(ErrorKind::Invalid, message));
+                }
+            }
             let value = (self.secrets)(&name).map_err(failed)?;
             args.secret = Some(Secret::new(value));
         }

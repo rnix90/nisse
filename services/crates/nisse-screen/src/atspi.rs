@@ -5,6 +5,7 @@
 //!
 //!   python3 -c HELPER list          the active window's controls, one "role: name" a line (at most 60)
 //!   python3 -c HELPER press NAME    press the control called NAME in the active window
+//!   python3 -c HELPER focus         the role of the control with the keyboard focus (N-812b), empty when none shows
 //!
 //! It turns accessibility on first when it is off; it stays on for the session. A name is matched without its keyboard
 //! accelerator mark and case, exactly first, else as the one control whose name contains it.
@@ -86,6 +87,27 @@ for _ in range(8 if just_enabled else 0):
 if window is None:
     print("No window is active, or it shows nothing to the accessibility tree.")
     sys.exit(1)
+def focused(node, depth=0):
+    # the deepest control with the keyboard focus (ATSPI_STATE_FOCUSED is bit 12), by its role
+    if depth > 30:
+        return None
+    bus, path = node
+    found = None
+    try:
+        if call(bus, path, "org.a11y.atspi.Accessible", "GetState")[0][0] & (1 << 12):
+            found = call(bus, path, "org.a11y.atspi.Accessible", "GetRoleName")[0]
+    except Exception:
+        return None
+    try:
+        for child in children(bus, path):
+            found = focused(child, depth + 1) or found
+    except Exception:
+        pass
+    return found
+
+if sys.argv[1] == "focus":
+    print(focused(window) or "")
+    sys.exit(0)
 controls = []
 walk(window, controls)
 if sys.argv[1] == "list":

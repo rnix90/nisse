@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        47%{?dist}
+Release:        48%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -134,6 +134,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-48
+- The person's message goes to the CLI on standard input in every mode; the audit and turn hooks stand aside only for the daemon's own session, not a nested one (N-812c)
+
 * Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-47
 - Second review of Milestone 2: a caller that cannot be identified is refused on the person-only methods; the guard holds the home when it is the working folder, secrets read through Read/Grep/Edit, links, relative paths and the key folder, the git and container tools like the shell, and the ways out of nisse's watch; the kill switch also stops what the AI detached; approvals and the audit log hide passwords with symbols; the prompt comes last after a double dash; an unreadable kill switch file fails closed; a named pipe in ~/.ssh no longer hangs the secrets list; session units are protected services; RunSetup is person-only
 

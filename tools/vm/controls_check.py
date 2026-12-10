@@ -8,6 +8,7 @@ A yes/no dialog (kdialog) is opened in the person's session while accessibility 
 screen tools, started as the plugin says, then observe: the answer must list the dialog's Yes and No by name, and accessibility
 is on afterwards. With the kill switch on, a press of Yes is refused and the dialog stays open; a control that is not there is
 named back as an error; then a press of Yes answers the dialog with yes, and the screen service's journal names the control.
+Last (N-812b), the focus: a text box is not a password field, so a password act is refused; a password box is one.
 Exit 0 when all pass.
 """
 import argparse
@@ -123,6 +124,11 @@ def judge(facts):
     need(facts.get("unknown_refused") is True, "a control that is not there was not named back as an error")
     need(facts.get("pressed") is True, "pressing Yes by name did not answer the dialog with yes")
     need(facts.get("recorded") is True, "the screen service's journal does not name the pressed control")
+    text = str(facts.get("focus_text", "")).splitlines()
+    need(bool(text) and text[0].strip() not in ("", "password text") and "rc=0" in text,
+         "the tree did not name a text box's focus as something other than a password field")
+    need(facts.get("password_refused") is True, "a saved password was not refused where a text box had the focus")
+    need("password text" in str(facts.get("focus_password", "")), "the tree did not call a password box's focus a password text")
     return problems
 
 
@@ -167,6 +173,16 @@ def run(m, facts):
     facts["pressed"] = bool(pressed) and not pressed[0]["error"] and facts["dialog_rc"] == "rc=0"
     facts["journal"] = g.marked("S journalctl -b -u nisse-screen --no-pager | grep -F 'act press' | tail -4")
     facts["recorded"] = "act press control=Yes" in facts["journal"]
+    # N-812b: a saved password is typed only where the focus is a password field. The real tree says which: a text box has a role
+    # of its own and a password box says "password text"; the act itself is refused before any wallet is opened.
+    g.sh("(kdialog --title 'Focus Check' --inputbox 'A name:' >/dev/null 2>&1 &); sleep 6")
+    facts["focus_text"] = g.marked("python3 /tmp/ctl_helper.py focus 2>&1; echo rc=$?", 120)
+    refused = calls("password_in_text", [["act", {"kind": "password", "name": "focus-check"}]])
+    facts["password_refused"] = bool(refused) and refused[0]["error"] and "password field" in " ".join(refused[0]["text"])
+    g.sh("pkill -x kdialog; sleep 2")
+    g.sh("(kdialog --title 'Focus Check' --password 'A secret:' >/dev/null 2>&1 &); sleep 6")
+    facts["focus_password"] = g.marked("python3 /tmp/ctl_helper.py focus 2>&1; echo rc=$?", 120)
+    g.sh("pkill -x kdialog")
 
 
 def main(argv=None):
@@ -197,7 +213,8 @@ def main(argv=None):
         return 1
     print("PASS: observe listed the dialog's controls by name and turned accessibility on; a press was refused while the kill "
           "switch was on and a missing control was named back; pressing Yes by name answered the dialog, and the journal "
-          "names the control")
+          "names the control; a saved password was refused where a text box had the focus, and the tree called a password "
+          "box's focus a password text")
     return 0
 
 

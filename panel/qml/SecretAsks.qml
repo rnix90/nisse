@@ -28,8 +28,28 @@ ColumnLayout {
         asks = out
     }
 
+    // Claude can name any secret, so saving over one that is already kept asks first (N-812c): the first press shows the
+    // warning, the second ("Replace") stores. `confirming` holds the ids that have been warned.
+    property var confirming: ({})
+
+    function exists(name) {
+        var text = client && client.secretLedger ? client.secretLedger() : ""
+        try {
+            var ledger = JSON.parse(text)
+            return Array.isArray(ledger.nisse) && ledger.nisse.indexOf(name) >= 0
+        } catch (e) {
+            return false
+        }
+    }
+
     function save(ask, value) {
         errorText = ""
+        if (!confirming[ask.id] && exists(ask.name)) {
+            var warned = Object.assign({}, confirming)
+            warned[ask.id] = true
+            confirming = warned
+            return
+        }
         var error = store.store(ask.name, value)
         if (error !== "") {
             errorText = error
@@ -70,6 +90,14 @@ ColumnLayout {
                 wrapMode: Text.Wrap
                 text: "Claude asks for the secret " + modelData.name + ". " + modelData.why
             }
+            Label {
+                objectName: "askReplace_" + modelData.id
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: "#c0392b"
+                visible: root.confirming[modelData.id] === true
+                text: "A secret called " + modelData.name + " is already saved. Replace it with this one?"
+            }
             RowLayout {
                 Layout.fillWidth: true
                 TextField {
@@ -81,7 +109,7 @@ ColumnLayout {
                 }
                 Button {
                     objectName: "askSave_" + modelData.id
-                    text: "Save"
+                    text: root.confirming[modelData.id] === true ? "Replace" : "Save"
                     enabled: value.text !== ""
                     onClicked: root.save(modelData, value.text)
                 }
