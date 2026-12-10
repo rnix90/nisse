@@ -173,7 +173,7 @@ cmd_sync() {
             kver="$(kernel_for "$num")" || continue
             opts="$(options_for "$num")" || continue
             title="#$num $(printf '%s' "$date" | cut -c1-16) $(plain "$desc")"
-            printf "menuentry '%s' --id nisse-snap-%s {\n" "$title" "$num"
+            printf "menuentry '%s' --unrestricted --id nisse-snap-%s {\n" "$title" "$num"
             printf '  insmod gzio\n'
             printf '  linux /vmlinuz-%s %s\n' "$kver" "$opts"
             printf '  initrd /initramfs-%s.img\n' "$kver"
@@ -433,7 +433,52 @@ cmd_fixenv() {
     echo "nisse-boot: removed env_block from the GRUB environment"
 }
 
+# Review of Milestone 2 (finding 8; Bert: "Lock GRUB editing"): a GRUB superuser password, so editing a boot entry or the command
+# line asks for it and booting does not (nisse's own rows are --unrestricted). Fedora's own mechanism: a hash in
+# /boot/grub2/user.cfg, read by /etc/grub.d/01_users. The password comes on standard input only. A password the person set
+# themselves (a user.cfg nisse did not make) is never touched.
+mkconfig="${NISSE_MKCONFIG:-/usr/sbin/grub2-mkconfig}"
+mkpasswd="${NISSE_MKPASSWD:-/usr/bin/grub2-mkpasswd-pbkdf2}"
+user_cfg="$boot/grub2/user.cfg"
+lock_mark="$state/lock-ours"
+
+regenerate() {
+    "$mkconfig" -o "$boot/grub2/grub.cfg" >/dev/null 2>&1 || die "could not regenerate $boot/grub2/grub.cfg"
+}
+
+cmd_lock_editing() {
+    pw="$(cat)"
+    nl="$(printf '\n.')"
+    case "$pw" in *"${nl%.}"*) die "the boot menu password is one line" ;; esac
+    [ "${#pw}" -ge 8 ] || die "use a boot menu password of at least 8 characters"
+    if [ -e "$user_cfg" ] && [ ! -e "$lock_mark" ]; then
+        echo "locked=already"
+        return 0
+    fi
+    [ -w "$boot/grub2" ] || die "only root can set the boot menu password"
+    tmp="$(umask 077; mktemp "$boot/grub2/.user.XXXXXX")" || die "cannot write to $boot/grub2"
+    # no terminal: grub2-mkpasswd-pbkdf2 flushes a terminal's typed-ahead input (seen on an installed disk)
+    hash="$(printf '%s\n%s\n' "$pw" "$pw" | setsid -w "$mkpasswd" 2>/dev/null | sed -n 's/^PBKDF2 hash of your password is //p')"
+    case "$hash" in grub.pbkdf2.*) ;; *) rm -f "$tmp"; die "could not make the boot menu password's hash" ;; esac
+    printf 'GRUB2_PASSWORD=%s\n' "$hash" > "$tmp"
+    chmod 600 "$tmp"
+    mv "$tmp" "$user_cfg" || { rm -f "$tmp"; die "cannot write $user_cfg"; }
+    mkdir -p "$state" && : > "$lock_mark"
+    regenerate
+    echo "locked=yes"
+}
+
+cmd_unlock_editing() {
+    if [ -e "$lock_mark" ]; then
+        rm -f "$user_cfg" "$lock_mark"
+        regenerate
+    fi
+    echo "locked=no"
+}
+
 case "${1:-}" in
+    lock-editing) cmd_lock_editing ;;
+    unlock-editing) cmd_unlock_editing ;;
     sync) cmd_sync ;;
     menu) cmd_menu ;;
     arm)
@@ -445,7 +490,7 @@ case "${1:-}" in
     fixenv) cmd_fixenv ;;
     reconcile) cmd_reconcile ;;
     *)
-        echo "usage: nisse-boot sync | menu | arm [--tries N] SNAPSHOT | clear | status | fixenv | reconcile" >&2
+        echo "usage: nisse-boot sync | menu | arm [--tries N] SNAPSHOT | clear | status | fixenv | reconcile | lock-editing | unlock-editing" >&2
         exit 2
         ;;
 esac

@@ -22,7 +22,7 @@ TestCase {
         property var calls: []
         property string refuse: ""
         signal finished(bool ok, string message)
-        function turnOn(pass) { calls.push(["on", pass]); return refuse }
+        function turnOn(pass, boot, again) { calls.push(["on", pass, boot, again]); return refuse }
         function turnOff() { calls.push(["off"]) }
     }
 
@@ -40,6 +40,8 @@ TestCase {
     function test_off_asks_for_the_passphrase_hidden() {
         var v = make(false)
         compare(findChild(v, "tpmPass").echoMode, TextInput.Password)
+        compare(findChild(v, "tpmBoot").echoMode, TextInput.Password)
+        compare(findChild(v, "tpmBootAgain").echoMode, TextInput.Password)
         verify(findChild(v, "tpmOn").visible)
         verify(!findChild(v, "tpmOn").enabled)
         verify(!findChild(v, "tpmOff").visible)
@@ -49,10 +51,16 @@ TestCase {
     function test_turn_on_hands_over_the_passphrase_once_and_clears_it() {
         var v = make(false)
         findChild(v, "tpmPass").text = "disk pass"
+        findChild(v, "tpmBoot").text = "boot menu pw 1"
+        findChild(v, "tpmBootAgain").text = "boot menu pw 1"
         mouseClick(findChild(v, "tpmOn"))
         compare(backend.calls.length, 1)
         compare(backend.calls[0][1], "disk pass")
+        compare(backend.calls[0][2], "boot menu pw 1")
+        compare(backend.calls[0][3], "boot menu pw 1")
         compare(findChild(v, "tpmPass").text, "")
+        compare(findChild(v, "tpmBoot").text, "")
+        compare(findChild(v, "tpmBootAgain").text, "")
         backend.finished(true, "The chip now unlocks the disk. The passphrase still works too.")
         compare(findChild(v, "tpmNote").text, "The chip now unlocks the disk. The passphrase still works too.")
     }
@@ -61,6 +69,8 @@ TestCase {
         var v = make(false)
         backend.refuse = "Type the disk passphrase."
         findChild(v, "tpmPass").text = "x"
+        findChild(v, "tpmBoot").text = "boot menu pw 1"
+        findChild(v, "tpmBootAgain").text = "boot menu pw 1"
         mouseClick(findChild(v, "tpmOn"))
         compare(findChild(v, "tpmError").text, "Type the disk passphrase.")
         backend.finished(false, "The passphrase is wrong, so nothing was changed.")
@@ -70,6 +80,8 @@ TestCase {
     function test_on_shows_turn_off_only() {
         var v = make(true)
         verify(!findChild(v, "tpmPass").visible)
+        verify(!findChild(v, "tpmBoot").visible)
+        verify(!findChild(v, "tpmBootAgain").visible)
         verify(!findChild(v, "tpmOn").visible)
         verify(findChild(v, "tpmOff").visible)
         mouseClick(findChild(v, "tpmOff"))

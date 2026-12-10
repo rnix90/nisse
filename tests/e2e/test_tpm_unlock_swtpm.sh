@@ -43,16 +43,25 @@ cat > "$t/dracut" <<EOF
 echo "\$*" >> "$t/dracut.log"
 EOF
 chmod +x "$t/dracut"
+# nisse-boot is the next test's business (tests/shell/test_nisse_boot.sh, and the lock on a real GRUB: tools/vm/faults); here it
+# only records the calls, so the VM's own /boot is left alone
+cat > "$t/nisse-boot" <<EOF
+#!/bin/sh
+echo "\$*" >> "$t/boot.log"
+[ "\$1" = lock-editing ] && cat > "$t/boot-stdin"
+exit 0
+EOF
+chmod +x "$t/nisse-boot"
 export NISSE_TPM_SYSFS="$t/sys" NISSE_TPM_ROOT="$name $loop" NISSE_CRYPTTAB="$t/crypttab" NISSE_TPM_STATE="$t/state" \
        NISSE_DRACUT_CONF="$t/dracut.conf.d/90-nisse-tpm2.conf" NISSE_DRACUT="$t/dracut" NISSE_TPM2_DEVICE="swtpm:" \
-       NISSE_TPM_RUNDIR="$t/run"
+       NISSE_TPM_RUNDIR="$t/run" NISSE_BOOT_TOOL="$t/nisse-boot"
 slots() { systemd-cryptenroll "$loop" 2>/dev/null | grep -c tpm2; }
 
-out=$(printf 'wrong' | bash "$script" enable)
+out=$(printf 'wrong\nboot menu pw 1\n' | bash "$script" enable)
 [ "$out" = "The passphrase is wrong, so nothing was changed." ] && [ "$(slots)" = 0 ] && ok "a wrong passphrase enrolls nothing" \
     || fail "wrong passphrase: $out, tpm2 slots $(slots)"
 
-out=$(printf 'right pass' | bash "$script" enable)
+out=$(printf 'right pass\nboot menu pw 1\n' | bash "$script" enable)
 [ "$out" = "The chip now unlocks the disk. The passphrase still works too." ] && ok "enable: $out" || fail "enable: $out"
 [ "$(slots)" = 1 ] && ok "a TPM key slot was added" || fail "tpm2 slots after enable: $(slots)"
 if "$cryptsetup_attach" attach "$name" "$loop" - tpm2-device=swtpm:,headless=true >/dev/null 2>&1 && [ -e "/dev/mapper/$name" ]; then
@@ -63,12 +72,14 @@ else
 fi
 cryptsetup open --test-passphrase --key-file "$t/pass" "$loop" && ok "the passphrase still opens it" || fail "the passphrase no longer opens it"
 grep -qx "$name $loop none discard,tpm2-device=swtpm:" "$t/crypttab" && ok "the crypttab line has the option" || fail "crypttab: $(cat "$t/crypttab")"
+[ "$(cat "$t/boot-stdin" 2>/dev/null)" = "boot menu pw 1" ] && ok "the boot menu is locked with the second line" || fail "no lock: $(cat "$t/boot.log" 2>&1)"
 grep -q 'tpm2-tss' "$t/dracut.conf.d/90-nisse-tpm2.conf" && grep -qx -- "-f --regenerate-all" "$t/dracut.log" \
     && ok "the initramfs is asked for with tpm2-tss" || fail "dracut: $(cat "$t/dracut.log" 2>&1)"
 ls /usr/lib/dracut/modules.d/ | grep -q 'tpm2-tss' && ok "dracut has the tpm2-tss module" || fail "no tpm2-tss dracut module"
 
 out=$(bash "$script" disable)
 [ "$out" = "The chip no longer unlocks the disk; the passphrase does." ] && ok "disable: $out" || fail "disable: $out"
+grep -qx unlock-editing "$t/boot.log" && ok "the boot menu lock is taken off again" || fail "no unlock: $(cat "$t/boot.log" 2>&1)"
 [ "$(slots)" = 0 ] && ok "the TPM key slot is wiped" || fail "tpm2 slots after disable: $(slots)"
 "$cryptsetup_attach" attach "$name" "$loop" - tpm2-device=swtpm:,headless=true >/dev/null 2>&1 \
     && { fail "the TPM still opened the volume after disable"; "$cryptsetup_attach" detach "$name" >/dev/null 2>&1; } \

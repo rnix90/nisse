@@ -8,11 +8,19 @@
 namespace NisseTpm
 {
 
-Result enable(const QString &passphrase, const QString &program, int timeoutMs)
+Result enable(const QString &passphrase, const QString &bootPassword, const QString &program, int timeoutMs)
 {
     Result r;
     if (passphrase.isEmpty()) {
         r.message = QStringLiteral("Type the disk passphrase.");
+        return r;
+    }
+    if (bootPassword.size() < 8) {
+        r.message = QStringLiteral("Choose a boot menu password of at least 8 characters.");
+        return r;
+    }
+    if (passphrase.contains(QLatin1Char('\n')) || bootPassword.contains(QLatin1Char('\n'))) {
+        r.message = QStringLiteral("A password is one line.");
         return r;
     }
     QProcess p;
@@ -21,7 +29,7 @@ Result enable(const QString &passphrase, const QString &program, int timeoutMs)
         r.message = QStringLiteral("The chip unlock helper could not be started.");
         return r;
     }
-    p.write(passphrase.toUtf8());
+    p.write(passphrase.toUtf8() + '\n' + bootPassword.toUtf8() + '\n');
     p.closeWriteChannel();
     // rebuilding the boot images takes a minute or two; cut off half way it would leave a half-made change (review of
     // Milestone 2, finding 9), so production waits to the end

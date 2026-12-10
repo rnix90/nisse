@@ -42,17 +42,17 @@ private Q_SLOTS:
     {
         const QString program = script("echo \"$@\" > '" + dir() + "/args'; cat > '" + dir() + "/pass'\n"
                                        "echo 'The chip now unlocks the disk. The passphrase still works too.'");
-        const NisseTpm::Result r = NisseTpm::enable(QStringLiteral("disk pass"), program);
+        const NisseTpm::Result r = NisseTpm::enable(QStringLiteral("disk pass"), QStringLiteral("boot menu pw 1"), program);
         QVERIFY2(r.ok, qPrintable(r.message));
         QCOMPARE(said(QStringLiteral("args")), QByteArray("enable\n"));
-        QCOMPARE(said(QStringLiteral("pass")), QByteArray("disk pass"));
+        QCOMPARE(said(QStringLiteral("pass")), QByteArray("disk pass\nboot menu pw 1\n"));
         QCOMPARE(r.message, QStringLiteral("The chip now unlocks the disk. The passphrase still works too."));
     }
 
     void aRefusalIsTheErrorInItsOwnWords()
     {
         const QString program = script("cat >/dev/null; echo 'The passphrase is wrong, so nothing was changed.'; exit 1");
-        const NisseTpm::Result r = NisseTpm::enable(QStringLiteral("nope"), program);
+        const NisseTpm::Result r = NisseTpm::enable(QStringLiteral("nope"), QStringLiteral("boot menu pw 1"), program);
         QVERIFY(!r.ok);
         QCOMPARE(r.message, QStringLiteral("The passphrase is wrong, so nothing was changed."));
     }
@@ -62,7 +62,7 @@ private Q_SLOTS:
     void aHelperThatDoesNotFinishInTimeIsNotASuccess()
     {
         const QString program = script("cat >/dev/null; sleep 5; echo 'The chip now unlocks the disk. The passphrase still works too.'");
-        const NisseTpm::Result r = NisseTpm::enable(QStringLiteral("disk pass"), program, 300);
+        const NisseTpm::Result r = NisseTpm::enable(QStringLiteral("disk pass"), QStringLiteral("boot menu pw 1"), program, 300);
         QVERIFY(!r.ok);
         QVERIFY2(r.message.contains(QStringLiteral("still running")), qPrintable(r.message));
     }
@@ -71,7 +71,12 @@ private Q_SLOTS:
     {
         QFile::remove(m_dir.filePath(QStringLiteral("args")));
         const QString program = script("echo \"$@\" > '" + dir() + "/args'");
-        QVERIFY(!NisseTpm::enable(QString(), program).ok);
+        QVERIFY(!NisseTpm::enable(QString(), QStringLiteral("boot menu pw 1"), program).ok);
+        // the boot menu password locks GRUB's editor; the chip is not turned on without one (review of Milestone 2, finding 8)
+        const NisseTpm::Result r = NisseTpm::enable(QStringLiteral("disk pass"), QStringLiteral("short"), program);
+        QVERIFY(!r.ok);
+        QCOMPARE(r.message, QStringLiteral("Choose a boot menu password of at least 8 characters."));
+        QVERIFY(!NisseTpm::enable(QStringLiteral("disk pass"), QStringLiteral("boot menu\npw 1"), program).ok);
         QVERIFY(!QFile::exists(m_dir.filePath(QStringLiteral("args"))));
     }
 };

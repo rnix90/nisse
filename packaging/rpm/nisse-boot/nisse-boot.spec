@@ -3,7 +3,7 @@
 
 Name:           nisse-boot
 Version:        0.1
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        Boot a snapshot from the GRUB menu, and fall back to one when boots keep failing
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -122,6 +122,9 @@ chmod -x %{_sysconfdir}/grub.d/30_uefi-firmware >/dev/null 2>&1 || :
 %ghost %attr(0755,root,root) %dir /var/lib/nisse/boot
 
 %changelog
+* Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-5
+- nisse-boot lock-editing and unlock-editing: a GRUB superuser password so editing a boot entry asks for it and booting does not; nisse's own boot rows are --unrestricted; the chip unlock takes the disk passphrase and a boot menu password and locks GRUB editing with it (N-518f, review of Milestone 2 finding 8)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
 - nisse-boot-menu.path refreshes the boot menu's copy of the boot entries when they change (grubby --args), not one boot late (review of Milestone 2)
 

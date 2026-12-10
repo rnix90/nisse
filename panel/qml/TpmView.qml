@@ -11,7 +11,8 @@ ColumnLayout {
     id: root
     // shown behind the help button beside the heading in Settings
     readonly property string explanation: "This computer's security chip opens the encrypted disk at start, so you type the "
-        + "disk passphrase only when something changes, such as a firmware update. The passphrase keeps working."
+        + "disk passphrase only when something changes, such as a firmware update. The passphrase keeps working. Turning it on also "
+        + "locks the boot menu: changing how the computer starts then asks for the boot menu password."
     property var tpm
     // the section shows only where the chip can unlock the disk, or already does
     readonly property bool offered: tpm ? (tpm.available || tpm.on) : false
@@ -24,8 +25,10 @@ ColumnLayout {
     function turnOn() {
         errorText = ""
         noteText = ""
-        var refused = tpm.turnOn(pass.text)
+        var refused = tpm.turnOn(pass.text, boot.text, bootAgain.text)
         pass.clear()
+        boot.clear()
+        bootAgain.clear()
         if (refused !== "")
             errorText = refused
     }
@@ -58,11 +61,32 @@ ColumnLayout {
         placeholderText: "Disk Passphrase"
     }
 
+    // the boot menu password locks GRUB's editor: without it the chip would open the disk for anyone who can edit the boot line
+    TextField {
+        id: boot
+        objectName: "tpmBoot"
+        Layout.fillWidth: true
+        visible: !(root.tpm && root.tpm.on)
+        enabled: !root.busy
+        echoMode: TextInput.Password
+        placeholderText: "Boot Menu Password"
+    }
+
+    TextField {
+        id: bootAgain
+        objectName: "tpmBootAgain"
+        Layout.fillWidth: true
+        visible: !(root.tpm && root.tpm.on)
+        enabled: !root.busy
+        echoMode: TextInput.Password
+        placeholderText: "Boot Menu Password Again"
+    }
+
     RowLayout {
         Button {
             objectName: "tpmOn"
             visible: !(root.tpm && root.tpm.on)
-            enabled: !root.busy && pass.text.length > 0
+            enabled: !root.busy && pass.text.length > 0 && boot.text.length >= 8 && boot.text === bootAgain.text
             text: root.busy ? "Turning On" : "Turn On"
             onClicked: root.turnOn()
         }

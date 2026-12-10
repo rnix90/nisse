@@ -152,7 +152,7 @@ Bert, 2026-12-06: on screen just a good name or question, the explanation in a t
 
 | File | Change | Why |
 |---|---|---|
-| `src/auth/tpmunlock.h` | new: `nisse-tpm-unlock enable` with the disk passphrase on stdin, its answer in words | what the root helper does for the page |
+| `src/auth/tpmunlock.h` | new: `nisse-tpm-unlock enable` with two lines on stdin (the disk passphrase and a boot menu password that locks GRUB's editor, N-518f), its answer in words | what the root helper does for the page |
 | `src/auth/tpmunlock.cpp` | new: the implementation | the helper's logic |
 | `src/auth/authhelper.h` | declares the action `tpmunlock` | the helper's new action |
 | `src/auth/authhelper.cpp` | implements `tpmunlock` by calling `NisseTpm::enable` | the helper's new action |
@@ -166,6 +166,6 @@ Bert, 2026-12-06: on screen just a good name or question, the explanation in a t
 | `modules/tpmunlock/CMakeLists.txt` | new: the page's QML module | the page |
 | `modules/tpmunlock/metadata.json` | new: the page, weight 8, after Import From Another nisse | the page |
 | `modules/tpmunlock/metadata.json.license` | new: its license | the page |
-| `modules/tpmunlock/contents/ui/main.qml` | new: shown only with LUKS2 and a TPM 2.0; the disk passphrase, Turn On | the page |
+| `modules/tpmunlock/contents/ui/main.qml` | new: shown only with LUKS2 and a TPM 2.0; the disk passphrase, a boot menu password typed twice, Turn On | the page |
 | `modules/importutil/importutil.h` | its comment follows N-517b's ruling 2 (the rest at the first login) | no stale claim |
 | `tests/tpmunlock_test.cpp`, `tests/CMakeLists.txt` | new test of the helper's logic | TDD |

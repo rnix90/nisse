@@ -133,7 +133,7 @@ public Q_SLOTS:
 
     /**
      * Unlock with This Computer's Chip (N-518d): nisse-tpm-unlock enable with the disk passphrase on its standard input.
-     * Argument: passphrase. On success the reply's data has `message`, in words; a failure is one plain line.
+     * Arguments: passphrase, bootpassword (locks GRUB's editor). On success the reply's data has `message`, in words; a failure is one plain line.
      */
     ActionReply tpmunlock(const QVariantMap &args);
 

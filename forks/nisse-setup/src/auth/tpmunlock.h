@@ -20,8 +20,10 @@ struct Result {
     QString message;
 };
 
-/** Turns the chip unlock on through `program` (nisse-tpm-unlock), `passphrase` on its standard input, waited for to the end
+/** Turns the chip unlock on through `program` (nisse-tpm-unlock): two lines on its standard input, the disk `passphrase` and
+ *  the `bootPassword` that locks GRUB's editor (without it the chip would open the disk for anyone who can edit the boot
+ *  line: review of Milestone 2, finding 8), waited for to the end
  *  (`timeoutMs` -1: it rebuilds the boot images and must never be cut off half way; tests give a short one). */
-Result enable(const QString &passphrase, const QString &program, int timeoutMs = -1);
+Result enable(const QString &passphrase, const QString &bootPassword, const QString &program, int timeoutMs = -1);
 
 }

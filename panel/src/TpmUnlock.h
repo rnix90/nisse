@@ -26,8 +26,8 @@ public:
 
     // Reads the state again.
     Q_INVOKABLE void refresh();
-    // Turns it on with the disk `passphrase`; a refusal before anything runs comes back at once, else "" and finished later.
-    Q_INVOKABLE QString turnOn(const QString &passphrase);
+    // Turns it on with the disk `passphrase` and a boot menu password (typed twice) that locks GRUB's editor; a refusal before anything runs comes back at once, else "" and finished later.
+    Q_INVOKABLE QString turnOn(const QString &passphrase, const QString &bootPassword, const QString &again);
     // Turns it off.
     Q_INVOKABLE void turnOff();
 

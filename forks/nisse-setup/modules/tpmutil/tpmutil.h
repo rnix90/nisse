@@ -35,8 +35,8 @@ public:
     QString error() const { return m_error; }
     QString message() const { return m_message; }
 
-    /** Turns the chip unlock on with the disk `passphrase`, in the background. */
-    Q_INVOKABLE void start(const QString &passphrase);
+    /** Turns the chip unlock on with the disk `passphrase` and the `bootPassword` that locks GRUB's editor, in the background. */
+    Q_INVOKABLE void start(const QString &passphrase, const QString &bootPassword);
 
 Q_SIGNALS:
     void changed();

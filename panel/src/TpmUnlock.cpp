@@ -30,11 +30,17 @@ void TpmUnlock::refresh()
     emit changed();
 }
 
-QString TpmUnlock::turnOn(const QString &passphrase)
+QString TpmUnlock::turnOn(const QString &passphrase, const QString &bootPassword, const QString &again)
 {
     if (passphrase.isEmpty())
         return QStringLiteral("Type the disk passphrase.");
-    run(QStringLiteral("enable"), passphrase.toUtf8());
+    if (bootPassword.size() < 8)
+        return QStringLiteral("Choose a boot menu password of at least 8 characters.");
+    if (bootPassword != again)
+        return QStringLiteral("The two boot menu passwords are not the same.");
+    if (passphrase.contains(QLatin1Char('\n')) || bootPassword.contains(QLatin1Char('\n')))
+        return QStringLiteral("A password is one line.");
+    run(QStringLiteral("enable"), passphrase.toUtf8() + '\n' + bootPassword.toUtf8() + '\n');
     return QString();
 }
 

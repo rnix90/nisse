@@ -45,7 +45,7 @@ PlasmaSetupComponents.SetupModule {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     horizontalAlignment: Text.AlignHCenter
-                    text: i18nc("@info:usagetip", "This computer's security chip can open the encrypted disk, so you type its passphrase only when something changes. Type the disk passphrase once to turn it on, or press Next.")
+                    text: i18nc("@info:usagetip", "This computer's security chip can open the encrypted disk, so you type its passphrase only when something changes. Type the disk passphrase once and choose a password for the boot menu (it stops anyone changing how the computer starts), or press Next.")
                 }
 
                 TextField {
@@ -57,14 +57,41 @@ PlasmaSetupComponents.SetupModule {
                     placeholderText: i18nc("@info:placeholder", "Disk Passphrase")
                 }
 
+                TextField {
+                    id: boot
+                    objectName: "tpmBoot"
+                    Layout.fillWidth: true
+                    enabled: !TpmUtil.busy && TpmUtil.message.length === 0
+                    echoMode: TextInput.Password
+                    placeholderText: i18nc("@info:placeholder", "Boot Menu Password")
+                }
+
+                TextField {
+                    id: bootAgain
+                    objectName: "tpmBootAgain"
+                    Layout.fillWidth: true
+                    enabled: !TpmUtil.busy && TpmUtil.message.length === 0
+                    echoMode: TextInput.Password
+                    placeholderText: i18nc("@info:placeholder", "Boot Menu Password Again")
+                }
+
+                Kirigami.InlineMessage {
+                    Layout.fillWidth: true
+                    visible: boot.text.length > 0 && (boot.text.length < 8 || boot.text !== bootAgain.text)
+                    type: Kirigami.MessageType.Information
+                    text: boot.text.length < 8 ? i18nc("@info", "Use at least 8 characters for the boot menu password.") : i18nc("@info", "The two boot menu passwords are not the same.")
+                }
+
                 Button {
                     objectName: "tpmRun"
                     Layout.alignment: Qt.AlignHCenter
-                    enabled: !TpmUtil.busy && pass.text.length > 0 && TpmUtil.message.length === 0
+                    enabled: !TpmUtil.busy && pass.text.length > 0 && boot.text.length >= 8 && boot.text === bootAgain.text && TpmUtil.message.length === 0
                     text: TpmUtil.busy ? i18nc("@action:button", "Turning On") : i18nc("@action:button", "Turn On")
                     onClicked: {
-                        TpmUtil.start(pass.text);
+                        TpmUtil.start(pass.text, boot.text);
                         pass.clear();
+                        boot.clear();
+                        bootAgain.clear();
                     }
                 }
 

@@ -26,7 +26,7 @@ TpmUtil::TpmUtil(QObject *parent)
     }
 }
 
-void TpmUtil::start(const QString &passphrase)
+void TpmUtil::start(const QString &passphrase, const QString &bootPassword)
 {
     if (m_busy)
         return;
@@ -39,7 +39,7 @@ void TpmUtil::start(const QString &passphrase)
     KAuth::Action action(u"org.nisse.setup.tpmunlock"_s);
     action.setParentWindow(windows.isEmpty() ? nullptr : windows.first());
     action.setHelperId(u"org.nisse.setup"_s);
-    action.setArguments({{u"passphrase"_s, passphrase}});
+    action.setArguments({{u"passphrase"_s, passphrase}, {u"bootpassword"_s, bootPassword}});
     // the boot images are rebuilt
     action.setTimeout(600 * 1000);
     KAuth::ExecuteJob *job = action.execute();

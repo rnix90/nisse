@@ -18,7 +18,7 @@
 
 Name:           nisse-setup
 Version:        0.1
-Release:        19%{?dist}
+Release:        20%{?dist}
 Summary:        nisse's first-boot setup wizard (a fork of KDE Plasma Setup)
 License:        (GPL-2.0-or-later or GPL-3.0-or-later) and GPL-2.0-or-later and GPL-3.0-or-later and (LGPL-2.0-or-later or LGPL-3.0-or-later) and (LGPL-2.1-or-later or LGPL-3.0-or-later) and LGPL-2.1-or-later and BSD-2-Clause and CC0-1.0
 URL:            https://github.com/rnix90/nisse
@@ -52,7 +52,7 @@ BuildRequires:  qt6qml(org.kde.plasma.private.kcm_keyboard)
 # Import From Another nisse (N-517b) runs nisse-machine
 Requires:       nisse-daemon >= 0.1-40
 # Unlock with This Computer's Chip (N-518d) runs nisse-tpm-unlock
-Requires:       nisse-boot >= 0.1-3
+Requires:       nisse-boot >= 0.1-5
 Requires:       qt6qml(org.kde.plasma.private.kcm_keyboard)
 Requires:       dbus-common
 Requires:       kf6-filesystem
@@ -129,6 +129,9 @@ cp -p %{_vpath_srcdir}/LICENSES/* licenses/
 %{_datadir}/nisse-setup/
 
 %changelog
+* Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-20
+- The chip unlock page asks for a boot menu password too, typed twice, and hands it to nisse-tpm-unlock (N-518f)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-19
 - Review of Milestone 2: the import and chip unlock helpers are waited for to the end and a wait that runs out is a failure, never a success
 

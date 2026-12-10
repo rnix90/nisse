@@ -43,7 +43,7 @@ private:
                       "d='" + dir() + "'\n"
                       "case \"$1\" in\n"
                       "status) [ -e \"$d/on\" ] && on=true || on=false; echo \"{\\\"available\\\": true, \\\"on\\\": $on, \\\"why\\\": \\\"\\\"}\" ;;\n"
-                      "enable) cat > \"$d/pass\"; [ \"$(cat \"$d/pass\")\" = 'right pass' ] || { echo 'The passphrase is wrong, so nothing was changed.'; exit 1; }\n"
+                      "enable) cat > \"$d/pass\"; [ \"$(head -n 1 \"$d/pass\")\" = 'right pass' ] || { echo 'The passphrase is wrong, so nothing was changed.'; exit 1; }\n"
                       "        touch \"$d/on\"; echo 'The chip now unlocks the disk. The passphrase still works too.' ;;\n"
                       "disable) rm -f \"$d/on\"; echo 'The chip no longer unlocks the disk; the passphrase does.' ;;\n"
                       "esac");
@@ -69,13 +69,14 @@ private slots:
         QFile::remove(m_dir.filePath(QStringLiteral("pkexec.log")));
         TpmUnlock t({pkexec(), helper()}, helper());
         QSignalSpy done(&t, &TpmUnlock::finished);
-        QCOMPARE(t.turnOn(QStringLiteral("right pass")), QString());
+        QCOMPARE(t.turnOn(QStringLiteral("right pass"), QStringLiteral("boot menu pw 1"), QStringLiteral("boot menu pw 1")), QString());
         QVERIFY(t.busy());
         QVERIFY(done.wait(10000));
         QCOMPARE(done.first().at(0).toBool(), true);
         QCOMPARE(done.first().at(1).toString(), QStringLiteral("The chip now unlocks the disk. The passphrase still works too."));
-        QCOMPARE(said(QStringLiteral("pass")), QByteArray("right pass"));
+        QCOMPARE(said(QStringLiteral("pass")), QByteArray("right pass\nboot menu pw 1\n"));
         QVERIFY2(!said(QStringLiteral("pkexec.log")).contains("right pass"), "the passphrase was on a command line");
+        QVERIFY2(!said(QStringLiteral("pkexec.log")).contains("boot menu pw 1"), "the boot menu password was on a command line");
         QVERIFY(said(QStringLiteral("pkexec.log")).endsWith("nisse-tpm-unlock enable\n"));
         QVERIFY(!t.busy());
         QVERIFY(t.on());
@@ -86,7 +87,7 @@ private slots:
         QFile::remove(m_dir.filePath(QStringLiteral("on")));
         TpmUnlock t({pkexec(), helper()}, helper());
         QSignalSpy done(&t, &TpmUnlock::finished);
-        t.turnOn(QStringLiteral("nope"));
+        t.turnOn(QStringLiteral("nope"), QStringLiteral("boot menu pw 1"), QStringLiteral("boot menu pw 1"));
         QVERIFY(done.wait(10000));
         QCOMPARE(done.first().at(0).toBool(), false);
         QCOMPARE(done.first().at(1).toString(), QStringLiteral("The passphrase is wrong, so nothing was changed."));
@@ -97,7 +98,11 @@ private slots:
     {
         QFile::remove(m_dir.filePath(QStringLiteral("pkexec.log")));
         TpmUnlock t({pkexec(), helper()}, helper());
-        QCOMPARE(t.turnOn(QString()), QStringLiteral("Type the disk passphrase."));
+        QCOMPARE(t.turnOn(QString(), QStringLiteral("boot menu pw 1"), QStringLiteral("boot menu pw 1")), QStringLiteral("Type the disk passphrase."));
+        QCOMPARE(t.turnOn(QStringLiteral("right pass"), QStringLiteral("short"), QStringLiteral("short")),
+                 QStringLiteral("Choose a boot menu password of at least 8 characters."));
+        QCOMPARE(t.turnOn(QStringLiteral("right pass"), QStringLiteral("boot menu pw 1"), QStringLiteral("boot menu pw 2")),
+                 QStringLiteral("The two boot menu passwords are not the same."));
         QVERIFY(!t.busy());
         QVERIFY(!QFile::exists(m_dir.filePath(QStringLiteral("pkexec.log"))));
     }
@@ -108,7 +113,7 @@ private slots:
     {
         TpmUnlock t({m_dir.filePath(QStringLiteral("no-such-pkexec")), helper()}, helper());
         QSignalSpy done(&t, &TpmUnlock::finished);
-        QCOMPARE(t.turnOn(QStringLiteral("right pass")), QString());
+        QCOMPARE(t.turnOn(QStringLiteral("right pass"), QStringLiteral("boot menu pw 1"), QStringLiteral("boot menu pw 1")), QString());
         QVERIFY(done.wait(10000));
         QCOMPARE(done.first().at(0).toBool(), false);
         QCOMPARE(done.first().at(1).toString(), QStringLiteral("The chip unlock helper could not be started."));

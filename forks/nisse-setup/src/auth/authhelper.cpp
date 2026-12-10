@@ -747,6 +747,7 @@ ActionReply PlasmaSetupAuthHelper::importmachine(const QVariantMap &args)
 ActionReply PlasmaSetupAuthHelper::tpmunlock(const QVariantMap &args)
 {
     const NisseTpm::Result result = NisseTpm::enable(args.value(QStringLiteral("passphrase")).toString(),
+                                                     args.value(QStringLiteral("bootpassword")).toString(),
                                                      QStringLiteral("/usr/libexec/nisse/nisse-tpm-unlock"));
     if (!result.ok) {
         return makeErrorReply(result.message);

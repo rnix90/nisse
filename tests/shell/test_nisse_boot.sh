@@ -433,5 +433,83 @@ fresh
 NISSE_ROOT_FSTYPE=ext4 sh "$setup" >/dev/null 2>&1; rc=$?
 [ "$rc" = 0 ] && ok "setup: a non-btrfs root is not an error" || bad "setup on ext4: rc=$rc"
 
+# ---- review of Milestone 2 (finding 8; Bert: "Lock GRUB editing"): lock-editing puts a GRUB superuser password in Fedora's own
+# user.cfg (read by /etc/grub.d/01_users) so editing a boot entry or the command line asks for it, and booting does not.
+# The password comes on standard input only; grub2-mkpasswd-pbkdf2 is fed it on its standard input too (spike: it takes
+# it so, and needs no terminal, with one: it flushes typed-ahead input).
+lockbox() {
+    fresh
+    export NISSE_MKPASSWD="$work/mkpasswd"
+    cat > "$work/mkpasswd" <<'STUB'
+#!/bin/sh
+echo "$@" >> "$STUB_DIR/mkpasswdargs"
+read -r a; read -r b
+[ "$a" = "$b" ] || exit 1
+printf 'Enter password: \nReenter password: \nPBKDF2 hash of your password is grub.pbkdf2.sha512.10000.HASH%s\n' "$(printf '%s' "$a" | tr -d ' ')"
+STUB
+    chmod +x "$work/mkpasswd"
+    : > "$work/mkconfigcalls"
+    cat > "$work/mkconfig" <<'STUB'
+#!/bin/sh
+echo "$@" >> "$STUB_DIR/mkconfigcalls"
+STUB
+    chmod +x "$work/mkconfig"
+}
+lockbox
+out="$(printf 'a long boot password' | sh "$tool" lock-editing 2>&1)"; rc=$?
+[ "$rc" = 0 ] && [ "$out" = "locked=yes" ] && ok "lock: says locked=yes" || bad "lock: rc=$rc out=$out"
+[ "$(cat "$work/boot/grub2/user.cfg" 2>/dev/null)" = "GRUB2_PASSWORD=grub.pbkdf2.sha512.10000.HASHalongbootpassword" ] \
+    && ok "lock: user.cfg holds the hash, in Fedora's own format" || bad "lock: user.cfg is $(cat "$work/boot/grub2/user.cfg" 2>&1)"
+[ "$(stat -c %a "$work/boot/grub2/user.cfg")" = 600 ] && ok "lock: user.cfg is root's alone (0600)" || bad "lock: mode $(stat -c %a "$work/boot/grub2/user.cfg")"
+[ -e "$work/state/lock-ours" ] && ok "lock: nisse remembers the lock is its own" || bad "lock: no lock-ours mark"
+grep -qx -- "-o $work/boot/grub2/grub.cfg" "$work/mkconfigcalls" && ok "lock: grub.cfg is regenerated" || bad "lock: mkconfig calls: $(cat "$work/mkconfigcalls")"
+grep -rq "a long boot password\|alongbootpassword" "$work/mkpasswdargs" "$work/mkconfigcalls" 2>/dev/null \
+    && bad "lock: the password was on a command line" || ok "lock: the password is never on a command line"
+ls "$work/boot/grub2" | grep -q '^\.user' && bad "lock: a temporary file was left" || ok "lock: no temporary file is left"
+
+lockbox
+out="$(printf 'short' | sh "$tool" lock-editing 2>&1)"; rc=$?
+[ "$rc" != 0 ] && [ ! -e "$work/boot/grub2/user.cfg" ] && [ ! -s "$work/mkconfigcalls" ] && ok "lock: a password under 8 characters is refused, nothing changes ($out)" \
+    || bad "lock: a short password: rc=$rc"
+out="$(printf 'abcdefghij\nklmnopqrst\n' | sh "$tool" lock-editing 2>&1)"; rc=$?
+[ "$rc" != 0 ] && [ ! -e "$work/boot/grub2/user.cfg" ] && ok "lock: a password with a line break is refused" || bad "lock: a two-line password: rc=$rc"
+out="$(printf '' | sh "$tool" lock-editing 2>&1)"; rc=$?
+[ "$rc" != 0 ] && [ ! -e "$work/boot/grub2/user.cfg" ] && ok "lock: no password is refused" || bad "lock: an empty password: rc=$rc"
+
+lockbox
+printf 'GRUB2_PASSWORD=grub.pbkdf2.sha512.10000.THEIRS\n' > "$work/boot/grub2/user.cfg"
+out="$(printf 'a long boot password' | sh "$tool" lock-editing 2>&1)"; rc=$?
+[ "$rc" = 0 ] && [ "$out" = "locked=already" ] && grep -q THEIRS "$work/boot/grub2/user.cfg" && [ ! -e "$work/mkpasswdargs" ] && [ ! -e "$work/state/lock-ours" ] \
+    && ok "lock: a password the person set themselves is left alone" || bad "lock: an existing user.cfg: rc=$rc out=$out"
+out="$(sh "$tool" unlock-editing 2>&1)"; rc=$?
+grep -q THEIRS "$work/boot/grub2/user.cfg" && ok "unlock: and left alone when taking the lock off" || bad "unlock: removed a password that was not nisse's"
+
+lockbox
+printf 'a long boot password' | sh "$tool" lock-editing >/dev/null 2>&1
+: > "$work/mkconfigcalls"
+out="$(sh "$tool" unlock-editing 2>&1)"; rc=$?
+[ "$rc" = 0 ] && [ "$out" = "locked=no" ] && [ ! -e "$work/boot/grub2/user.cfg" ] && [ ! -e "$work/state/lock-ours" ] && grep -q -- "-o " "$work/mkconfigcalls" \
+    && ok "unlock: takes nisse's lock off and regenerates grub.cfg" || bad "unlock: rc=$rc out=$out"
+
+lockbox
+cat > "$work/mkpasswd" <<'STUB'
+#!/bin/sh
+cat >/dev/null
+echo "grub2-mkpasswd-pbkdf2: failed" >&2
+exit 1
+STUB
+out="$(printf 'a long boot password' | sh "$tool" lock-editing 2>&1)"; rc=$?
+[ "$rc" != 0 ] && [ ! -e "$work/boot/grub2/user.cfg" ] && [ ! -e "$work/state/lock-ours" ] && ok "lock: a failed hash changes nothing" || bad "lock: failed hash: rc=$rc"
+
+# the boot rows nisse writes boot without the password: a restricted entry would ask for it, the automatic fallback after a
+# failed update included (spike: the kernel rows blscfg makes are unrestricted already; these are nisse's own)
+for f in 11_nisse_snapshots 35_nisse_more_ways; do
+    grep -E "^[[:space:]]*(menuentry|submenu) " "$dir/$f" | grep -vq -- "--unrestricted" \
+        && bad "$f: a boot row without --unrestricted" || ok "$f: every boot row is --unrestricted"
+done
+fresh
+{ printf 'number,date,description\n'; } > /dev/null
+grep -n "menuentry '%s'" "$tool" | grep -q -- "--unrestricted" && ok "snapshot rows: --unrestricted" || bad "nisse-boot writes snapshot rows without --unrestricted"
+
 echo
 [ "$failures" = 0 ] && echo "PASS: nisse-boot" || { echo "$failures failed"; exit 1; }
