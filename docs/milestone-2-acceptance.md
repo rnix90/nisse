@@ -2,7 +2,8 @@
 
 Milestone 2 is nisse as a daily driver run by the AI: the panel and its approvals, the rollback net, nisse's own look, the
 AI's tools over the whole machine, the personal layer (jobs, secrets, updates, setup from a description, moving to a new
-computer), and the proof of it (Stage 8). Almost all of it is checked by scripts; a few things need a person, once.
+computer), and the proof of it (Stage 8). Almost all of it is checked by scripts; what no script can judge is whether it is good to
+live with, so the last step is Bert's own trial (N-815).
 
 `ISO` is the built image (`D:/nisse-build-vm/out/nisse-live.iso`, pulled from the build VM's `out/nisse-live.iso`), `WIZ`
 a fresh `install_disk.py --wizard` disk folder, `W` a local work folder (never on the T: share), `A` a folder with the
@@ -83,21 +84,29 @@ throwaway copy and writes `W/report.md`. The deliberate failure must be reported
 | boot-menu-follows-entry-edits | a kernel argument added with grubby reaches the boot menu's copy within seconds (review of Milestone 2, finding 12) |
 | bad-kernel-falls-back-locked | the automatic fallback still boots with the boot menu password set (N-518f) |
 
-## Checklist for Bert (about 20 minutes, needs internet and the Max account)
+## Bert's trial (N-815)
 
-In a VM installed from the ISO (VirtualBox or QEMU):
+No steps to follow (Bert, 2026-12-10): install nisse the way anyone would, set it up for your own use, live in it a while,
+and judge the experience. Needs the internet and the Max account.
 
-1. [ ] Sign in to the Max account in the panel, and confirm Claude Code was fetched at the first login:
-   `cat ~/.local/state/nisse/claude-fetch.status` says `installed`.
-2. [ ] Send "hello" in the panel and get a reply.
-3. [ ] Ask for something that makes the agent use a tool (for example "Which version of htop is installed?") and see the
-   audit view list the tool call.
-4. [ ] Look at the About this System card by eye.
-5. [ ] Stop the AI from the tray menu, then let it work again from the panel: a password box asks you to confirm, your login
-   password lets it go on, and doing it again within a few minutes does not ask again (N-812a). Cancel on the box leaves the
-   AI stopped and says so.
-6. [ ] Open Settings, Secrets, and read the note under the login password: it says that a login password saved there lets
-   Claude unlock the screen and also answer the password boxes that guard approvals and settings (N-812d, finding S1; Bert's
-   call: allowed, said plainly). Judge whether the words are plain enough.
+**Start it.** From Git Bash in the repo. The disk is empty (80 GB, it grows as it fills); its window opens on this computer.
 
-Anything wrong becomes a lettered task in the ledger.
+    tools/vm/run-vm.sh D:/nisse-build-vm/trial-1210/nisse.qcow2 --iso D:/nisse-build-vm/out/nisse-live.iso --audio
+
+That boots the ISO every time. Once it is installed, close the window and boot the installed system instead:
+
+    tools/vm/run-vm.sh D:/nisse-build-vm/trial-1210/nisse.qcow2 --audio
+
+Ctrl+Alt+G lets go of a mouse the window has caught. Closing the window and starting again continues where you left off.
+
+**What a VM cannot show,** so it is not worth a note: the disk opened by the chip (no TPM here; N-518e, on a real machine),
+streaming with Sunshine (it needs a GPU encoder), and the desktop's real speed (the VM has 4 cores, 6 GB and no 3D graphics).
+Sessions started from the phone are not yet proven to be held by the guardrail; that retest is N-815a, after this.
+
+**First time on this ISO with a person:** the installer itself and the password boxes with a password you chose. Every
+scripted check installs without the installer and switches the boxes off, so these two are the trial's to judge.
+
+**Afterwards,** say what you did, what worked, what got in the way and how it felt, in your own words. Claude writes the
+verdict into N-815, files each problem as a lettered task (N-815b on), and asks one at a time about anything from earlier
+reviews you did not come across. If Claude should look inside the machine, start it with `--ssh 2222` added and turn on
+SSH in Settings.
