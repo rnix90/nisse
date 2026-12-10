@@ -80,6 +80,9 @@ fn the_ledger_lists_every_area_without_a_value() {
     fs::write(h.join(".ssh/id_ed25519"), "-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n").unwrap();
     fs::write(h.join(".ssh/id_ed25519.pub"), "ssh-ed25519 AAAA me@x\n").unwrap();
     fs::write(h.join(".ssh/known_hosts"), "host ssh-ed25519 AAAA\n").unwrap();
+    // second review of Milestone 2 (M3): a named pipe in the key folder must not hang the listing (reading it blocks for ever)
+    #[cfg(unix)]
+    assert!(std::process::Command::new("mkfifo").arg(h.join(".ssh/agent-pipe")).status().unwrap().success());
     fs::create_dir_all(h.join(".config/chromium/Default")).unwrap();
     fs::write(h.join(".config/chromium/Default/Login Data"), "sqlite").unwrap();
 

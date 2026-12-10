@@ -406,3 +406,16 @@ fn the_hung_message_names_whole_minutes() {
         "Claude Code did not respond for 1 minute and was stopped."
     );
 }
+
+// Second review of Milestone 2 (M7): close() zeroes the waiting count while a waiter that already finished can still count
+// itself out; the count must stay at zero, not wrap round and keep the hung watchdog off for the rest of the attempt
+#[test]
+fn counting_out_below_zero_stays_at_zero() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let n = AtomicUsize::new(0);
+    nisse_daemon::runner::count_out(&n);
+    assert_eq!(n.load(Ordering::SeqCst), 0);
+    n.store(2, Ordering::SeqCst);
+    nisse_daemon::runner::count_out(&n);
+    assert_eq!(n.load(Ordering::SeqCst), 1);
+}

@@ -54,7 +54,7 @@ fn only_known_actions_and_plain_unit_names_run() {
 #[test]
 fn stopping_what_nisse_or_the_session_depends_on_is_held_starting_it_is_not() {
     let reg = registry();
-    for unit in ["NetworkManager.service", "nisse-screen.service", "snapper-timeline.timer", "dbus-broker.service", "polkit.service"] {
+    for unit in ["NetworkManager.service", "nisse-screen.service", "snapper-timeline.timer", "dbus-broker.service", "polkit.service", "display-manager.service", "user@1000.service", "user-runtime-dir@1000.service", "sddm.service"] {
         for action in ["stop", "disable", "restart", "mask"] {
             match reg.guard("change_service", &json!({"unit": unit, "action": action})) {
                 Some(Guard::Held { class, reason }) => {

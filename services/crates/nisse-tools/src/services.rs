@@ -26,6 +26,13 @@ const PROTECTED: &[&str] = &[
     "polkit",
     "systemd-journald",
     "plasma-",
+    // the session itself (second review of Milestone 2, M6)
+    "display-manager",
+    "sddm",
+    "user@",
+    "user-runtime-dir@",
+    "systemd-user-sessions",
+    "systemd-logind",
 ];
 
 fn protected(unit: &str) -> bool {

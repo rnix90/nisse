@@ -235,3 +235,18 @@ async fn engaging_kills_a_running_long_command_and_everything_it_started_and_ref
         "no new CLI was started"
     );
 }
+
+// Second review of Milestone 2 (M1): only a missing file means "never engaged"; a file that cannot be read at all fails closed
+#[test]
+fn a_file_that_cannot_be_read_fails_closed_but_a_missing_one_does_not() {
+    let dir = scratch("unreadable");
+    // a directory where the file should be: reading it is an error that is not "not found"
+    let path = dir.join("killswitch.json");
+    std::fs::create_dir_all(&path).unwrap();
+    let (kill, warning) = KillSwitch::open(path);
+    assert!(kill.is_engaged());
+    assert!(warning.is_some());
+    let (kill, warning) = KillSwitch::open(dir.join("absent.json"));
+    assert!(!kill.is_engaged());
+    assert_eq!(warning, None);
+}

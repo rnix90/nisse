@@ -91,7 +91,17 @@ impl KillSwitch {
                     )
                 }
             },
-            Err(_) => (KillStatus::default(), None),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (KillStatus::default(), None),
+            // any other error (no permission, a directory, bad text): fail closed, as for a damaged file
+            Err(e) => (
+                KillStatus {
+                    engaged: true,
+                    by: Some("daemon".into()),
+                    reason: Some("the kill switch file could not be read, so the AI stays stopped".into()),
+                    since: Some(now()),
+                },
+                Some(format!("kill switch file could not be read ({e}); the switch starts on")),
+            ),
         };
         (
             KillSwitch {
@@ -169,7 +179,8 @@ fn save(path: &Path, s: &KillStatus) {
     let mut tmp = path.as_os_str().to_owned();
     tmp.push(".tmp");
     let tmp = PathBuf::from(tmp);
-    if std::fs::write(&tmp, s.to_json()).is_ok() {
-        let _ = std::fs::rename(&tmp, path);
+    // a failure to save is said in the journal: an engaged switch that does not survive a restart is something to know
+    if let Err(e) = std::fs::write(&tmp, s.to_json()).and_then(|_| std::fs::rename(&tmp, path)) {
+        eprintln!("nisse-daemon: could not save the kill switch to {}: {e}", path.display());
     }
 }

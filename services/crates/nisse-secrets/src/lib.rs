@@ -182,8 +182,15 @@ fn ssh_keys(home: &Path) -> Vec<String> {
         .map(|dir| {
             dir.filter_map(Result::ok)
                 .filter(|e| {
-                    fs::read(e.path())
-                        .map(|b| String::from_utf8_lossy(&b[..b.len().min(80)]).contains("PRIVATE KEY"))
+                    // only a regular file, and only its first 80 bytes: a named pipe would block the read for ever
+                    use std::io::Read;
+                    if !fs::metadata(e.path()).map(|m| m.is_file()).unwrap_or(false) {
+                        return false;
+                    }
+                    let mut head = Vec::new();
+                    fs::File::open(e.path())
+                        .and_then(|f| f.take(80).read_to_end(&mut head))
+                        .map(|_| String::from_utf8_lossy(&head).contains("PRIVATE KEY"))
                         .unwrap_or(false)
                 })
                 .filter_map(|e| e.file_name().to_str().map(String::from))

@@ -344,6 +344,16 @@ fn kill_if_alive(victims: &[(i32, u64)]) {
     }
 }
 
+/// One fewer approval waiting, never below zero: `close` zeroes the count, and a waiter already past its wait must not wrap it.
+pub fn count_out(waiting: &AtomicUsize) {
+    loop {
+        let n = waiting.load(Ordering::SeqCst);
+        if n == 0 || waiting.compare_exchange(n, n - 1, Ordering::SeqCst, Ordering::SeqCst).is_ok() {
+            break;
+        }
+    }
+}
+
 /// Of the processes in the daemon's unit (`in_unit`), those that are not the daemon and not descended from it: what the AI
 /// detached (setsid, a double fork) and the user manager now holds as its child. `parents` are (pid, parent pid) pairs.
 pub fn orphan_pids(in_unit: &[i32], parents: &[(i32, i32)], me: i32) -> Vec<i32> {
@@ -591,7 +601,7 @@ impl HostSession {
                         .await;
                 }
             }
-            waiting.fetch_sub(1, Ordering::SeqCst);
+            count_out(&waiting);
         });
     }
 
