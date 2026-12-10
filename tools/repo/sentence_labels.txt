@@ -46,4 +46,3 @@ packaging/rpm/nisse-extras/nisse-eye-setup | Local Eye Not Installed | a notific
 services/crates/nisse-transfer/src/lib.rs | No match for argument | dnf's own message, matched in its output, never shown by nisse
 panel/qml/ConfigView.qml | Unlock with This Computer's Chip | a section heading in Settings (headline case), not a sentence
 panel/qml/TpmView.qml | Boot Menu Password Again | a field's placeholder (headline case), not a sentence
-forks/nisse-setup/modules/tpmunlock/contents/ui/main.qml | Boot Menu Password Again | a field's placeholder (headline case), not a sentence
