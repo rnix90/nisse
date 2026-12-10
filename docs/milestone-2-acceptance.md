@@ -89,7 +89,9 @@ throwaway copy and writes `W/report.md`. The deliberate failure must be reported
 No steps to follow (Bert, 2026-12-10): install nisse the way anyone would, set it up for your own use, live in it a while,
 and judge the experience. Needs the internet and the Max account.
 
-**Start it.** From Git Bash in the repo. The disk is empty (80 GB, it grows as it fills); its window opens on this computer.
+**Start it.** With the desktop shortcuts on this computer: nisse Trial - Install boots the ISO, nisse Trial boots the installed
+system. Each runs one of these commands from Git Bash in the repo and keeps a minimized console beside the window. The disk
+is empty (80 GB, it grows as it fills).
 
     tools/vm/run-vm.sh D:/nisse-build-vm/trial-1210/nisse.qcow2 --iso D:/nisse-build-vm/out/nisse-live.iso --audio
 
@@ -108,5 +110,5 @@ scripted check installs without the installer and switches the boxes off, so the
 
 **Afterwards,** say what you did, what worked, what got in the way and how it felt, in your own words. Claude writes the
 verdict into N-815, files each problem as a lettered task (N-815b on), and asks one at a time about anything from earlier
-reviews you did not come across. If Claude should look inside the machine, start it with `--ssh 2222` added and turn on
-SSH in Settings.
+reviews you did not come across. If Claude should look inside the machine, start it with `--ssh 2223` added (the build VM
+holds 2222) and turn on SSH in Settings.
