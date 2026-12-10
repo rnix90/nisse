@@ -122,3 +122,30 @@ fn the_git_tool_holds_what_the_shell_holds() {
     assert_eq!(git(json!(["-c", "alias.p=push", "p", "origin", "main"])), Some(Category::Outbound));
     assert_eq!(git(json!(["-c", "core.sshCommand=sh -c x", "fetch"])), Some(Category::Outbound));
 }
+
+// C1: the ways the AI could leave its own cgroup or call the person-only methods, held for the person's yes
+#[test]
+fn escaping_nisses_watch_or_calling_its_person_only_methods_is_held() {
+    const P: &str = "/home/u/project";
+    for cmd in [
+        "systemd-run --user bash -c 'sleep 999'",
+        "systemctl --user restart nisse-daemon",
+        "systemctl --user start evil.service",
+        "dbus-send --session --dest=org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1.Approve string:1 string:x",
+        "busctl --user call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1 ReleaseKillSwitch",
+        "gdbus call --session --dest org.nisse.Daemon1 --object-path /org/nisse/Daemon1 --method org.nisse.Daemon1.SetConfig x",
+        "echo x > ~/.local/state/nisse/killswitch.json",
+        "sed -i s/a/b/ ~/.local/state/nisse/devices.json",
+    ] {
+        assert_eq!(bash(cmd, P), Some(Category::Protected), "{cmd}");
+    }
+    for cmd in [
+        "systemctl --user status nisse-daemon",
+        "systemctl status sshd",
+        "systemctl --user list-units",
+        "busctl --user list",
+        "cat ~/.local/state/nisse/killswitch.json",
+    ] {
+        assert_eq!(bash(cmd, P), None, "{cmd}");
+    }
+}

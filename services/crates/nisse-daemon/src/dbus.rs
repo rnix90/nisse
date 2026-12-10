@@ -732,21 +732,29 @@ pub fn is_ai_cgroup(cgroup: &str) -> bool {
     })
 }
 
-/// Refuses a call from the AI's own processes to a method that only the person may use: approving what the AI asked for,
-/// releasing the kill switch, the settings, remote access, devices, secrets and undo. Without a bus to ask (a direct
-/// connection) or a process to read, the call goes on: the check is about the AI's processes, which are on the bus.
+/// The verdict on a caller from the text of its /proc/PID/cgroup: None (it could not be read, or the caller is gone) is
+/// refused, as the AI's own processes are. Second review of Milestone 2 (C1): this used to let such a caller through, and
+/// `dbus-send` without --print-reply exits before the daemon can ask who it was.
+pub fn caller_verdict(cgroup: Option<&str>) -> Result<(), &'static str> {
+    match cgroup {
+        Some(text) if !is_ai_cgroup(text) => Ok(()),
+        Some(_) => Err("Only the person can do that, not the AI's own processes."),
+        None => Err("Only the person can do that, and this caller could not be identified."),
+    }
+}
+
+/// Refuses a call from the AI's own processes (or one that cannot be identified) to a method that only the person may use:
+/// approving what the AI asked for, releasing the kill switch, the settings, remote access, devices, secrets and undo.
+/// Without a bus (a direct connection) there is no sender to ask about, and the call goes on: the AI's processes are on the bus.
 async fn person_only(conn: &zbus::Connection, header: &zbus::message::Header<'_>) -> zbus::fdo::Result<()> {
     let Some(sender) = header.sender() else { return Ok(()) };
-    let Ok(dbus) = zbus::fdo::DBusProxy::new(conn).await else { return Ok(()) };
-    let Ok(pid) = dbus.get_connection_unix_process_id(zbus::names::BusName::Unique(sender.to_owned())).await else {
-        return Ok(());
-    };
-    match std::fs::read_to_string(format!("/proc/{pid}/cgroup")) {
-        Ok(cgroup) if is_ai_cgroup(&cgroup) => {
-            Err(zbus::fdo::Error::AccessDenied("Only the person can do that, not the AI's own processes.".into()))
-        }
-        _ => Ok(()),
+    let cgroup = async {
+        let dbus = zbus::fdo::DBusProxy::new(conn).await.ok()?;
+        let pid = dbus.get_connection_unix_process_id(zbus::names::BusName::Unique(sender.to_owned())).await.ok()?;
+        std::fs::read_to_string(format!("/proc/{pid}/cgroup")).ok()
     }
+    .await;
+    caller_verdict(cgroup.as_deref()).map_err(|why| zbus::fdo::Error::AccessDenied(why.into()))
 }
 
 fn device_never(method: &str) -> bool {

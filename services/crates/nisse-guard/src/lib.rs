@@ -217,6 +217,11 @@ fn is_assignment(word: &str) -> bool {
 fn simple_command(simple: &Simple, cx: &Context, depth: usize) -> Hit {
     // Redirections first: they act whatever the command is.
     for (append, target) in &simple.redirects {
+        if let Some(path) = resolve(target, cx) {
+            if is_nisse_state(&path, cx) {
+                return guarded(Category::Protected, format!("this redirect changes {path}, which holds what only the person may change"));
+            }
+        }
         if !append {
             if let Some(hit) = overwrite_check(target, cx, "this redirect replaces") {
                 return Some(hit);
@@ -306,6 +311,9 @@ fn command(words: &[String], cx: &Context, depth: usize) -> Hit {
 
     let args: Vec<&str> = rest.iter().map(String::as_str).collect();
     if let Some(hit) = secret(cmd, &args, cx) {
+        return hit;
+    }
+    if let Some(hit) = escape(cmd, &args, cx) {
         return hit;
     }
     match cmd {
@@ -890,6 +898,50 @@ fn secret(cmd: &str, args: &[&str], cx: &Context) -> Option<Hit> {
         if let Some(path) = resolve(a, cx) {
             if nisse_tools::files::classify(&path, cx.home) == nisse_tools::files::PathClass::Secret {
                 return held(format!("{cmd} reads or copies {path}, a secret"));
+            }
+        }
+    }
+    None
+}
+
+// ---- leaving nisse's watch (second review of Milestone 2, C1)
+
+/// Where nisse keeps what only the person may change: the kill switch, the paired devices, the settings.
+fn is_nisse_state(path: &str, cx: &Context) -> bool {
+    let home = cx.home.trim_end_matches('/');
+    within(path, &format!("{home}/.local/state/nisse")) || within(path, &format!("{home}/.config/nisse"))
+}
+
+/// The AI runs under the person's account, so it could leave its own cgroup (the daemon tells it from the person by the
+/// cgroup), call the daemon's person-only methods itself, or rewrite the files it trusts. These are held for the person's yes.
+/// This is a net, not a wall: the real fix is a separate account or a prompt the AI cannot answer (the ledger has it).
+fn escape(cmd: &str, args: &[&str], cx: &Context) -> Option<Hit> {
+    let held = |what: &str| Some(guarded(Category::Protected, what.to_string()));
+    if args.iter().any(|a| a.contains("org.nisse.Daemon1")) {
+        return held("this calls the nisse daemon's person-only methods directly");
+    }
+    match cmd {
+        "systemd-run" => return held("systemd-run starts a process where nisse cannot see or stop it"),
+        "systemctl" | "loginctl" if args.contains(&"--user") || cmd == "loginctl" => {
+            let verb = args.iter().find(|a| !a.starts_with('-')).copied().unwrap_or("");
+            const SAFE: &[&str] = &[
+                "status", "show", "list-units", "list-unit-files", "list-timers", "list-sockets", "list-jobs", "is-active",
+                "is-enabled", "is-failed", "cat", "get-default", "list-dependencies", "list-sessions", "show-session", "show-user",
+            ];
+            if !SAFE.contains(&verb) {
+                return held("this changes the user's services, which can take nisse out of the loop");
+            }
+            return None;
+        }
+        "cat" | "ls" | "stat" | "head" | "tail" | "less" | "more" | "file" | "du" | "wc" | "grep" | "diff" | "test" | "[" => {
+            return None
+        }
+        _ => {}
+    }
+    for a in args.iter().filter(|a| !a.starts_with('-')) {
+        if let Some(path) = resolve(a, cx) {
+            if is_nisse_state(&path, cx) {
+                return held(&format!("{cmd} changes {path}, which holds what only the person may change"));
             }
         }
     }

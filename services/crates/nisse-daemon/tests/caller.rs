@@ -14,3 +14,15 @@ fn the_ais_own_processes_are_told_apart_from_the_persons() {
     assert!(!is_ai_cgroup("0::/user.slice/user-1000.slice/session-3.scope\n"));
     assert!(!is_ai_cgroup(""));
 }
+
+// Milestone 2, second review (C1): a caller that cannot be identified is refused, not let through. dbus-send without a
+// reply exits before the daemon asks who sent the message, and an unreadable cgroup is not proof of a person.
+#[test]
+fn a_caller_that_cannot_be_identified_is_refused() {
+    use nisse_daemon::dbus::caller_verdict;
+    let person = "0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-nisse-panel@abc.service\n";
+    let ai = "0::/user.slice/user-1000.slice/user@1000.service/app.slice/nisse-daemon.service\n";
+    assert!(caller_verdict(Some(person)).is_ok());
+    assert!(caller_verdict(Some(ai)).is_err());
+    assert!(caller_verdict(None).is_err());
+}
