@@ -97,6 +97,20 @@ private slots:
         QMetaObject::invokeMethod(&d, "onActionInvoked", Q_ARG(uint, 88), Q_ARG(QString, QStringLiteral("install")));
         QCOMPARE(chosen.count(), 1); // not one of ours
     }
+
+    // review N-812d: Plasma sends the click's activation token (ActivationToken, just before ActionInvoked); passed on, it lets
+    // the sidebar take the keyboard. Only our own notices' tokens are passed on.
+    void aClickedNoticeHandsOnItsActivationToken()
+    {
+        DesktopNotify d;
+        d.setSender([](const QDBusMessage &) {});
+        QSignalSpy token(&d, &DesktopNotify::activationTokenProvided);
+        d.shown(1, 55);
+        QMetaObject::invokeMethod(&d, "onActivationToken", Q_ARG(uint, 55), Q_ARG(QString, QStringLiteral("tok-1")));
+        QMetaObject::invokeMethod(&d, "onActivationToken", Q_ARG(uint, 99), Q_ARG(QString, QStringLiteral("not-ours")));
+        QCOMPARE(token.count(), 1);
+        QCOMPARE(token.at(0).at(0).toString(), QStringLiteral("tok-1"));
+    }
 };
 
 QTEST_GUILESS_MAIN(NotifyTest)

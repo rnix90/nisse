@@ -19,7 +19,7 @@ trap 'rm -rf "$s"' EXIT
 bin="$s/bin"; mkdir -p "$bin"
 stub() { printf '#!/bin/sh\n%s\n' "$2" > "$bin/$1"; chmod 755 "$bin/$1"; }
 # nisse-choices prints what the test says; the other three record what they were asked
-stub nisse-choices 'cat "$S/choices-out"; exit "$(cat "$S/choices-code" 2>/dev/null || echo 0)"'
+stub nisse-choices 'echo "choices $*" >> "$S/calls"; cat "$S/choices-out"; exit "$(cat "$S/choices-code" 2>/dev/null || echo 0)"'
 stub loginctl 'case "$1" in
   list-sessions) cat "$S/sessions" ;;
   show-session) f="$S/session-$2"; case "$*" in *Type*) sed -n "s/^/Type=/p" "$f.type" ;; esac; case "$*" in *Active*) sed -n "s/^/Active=/p" "$f.active" ;; esac ;;
@@ -69,6 +69,15 @@ len="$(grep '^notify-send' "$s/calls" | wc -c)"
 run "ok   extras: applied"
 [ "$(notices)" = 0 ] && grep -q 'installed' "$s/stdout" && ok "nobody logged in: no notice, the journal says it" || bad "no session: $(cat "$s/calls")"
 
+# review N-812d: the board families are tried again too, as their messages say
+: > "$s/sessions"
+session 2 1000 alice wayland yes
+run "ok   boards: applied"
+grep -q 'choices apply --id extras' "$s/calls" && grep -q 'choices apply --id boards' "$s/calls" && ok "both menus are applied again" || bad "menus: $(cat "$s/calls")"
+[ "$(notices)" = 1 ] && grep -q 'board tools you chose in setup are now installed' "$s/calls" && ok "a board family installed late is told" || bad "boards: $(cat "$s/calls")"
+run "FAIL boards: exit status 1: nisse-extras: esp32: the download failed" 1
+grep -q 'Some board tools you chose in setup could not be installed: .*esp32' "$s/calls" && ok "a board family that failed is told" || bad "boards failed: $(cat "$s/calls")"
+
 run "" 2
 [ "$(cat "$s/rc")" = 0 ] && grep -qi 'engine' "$s/stdout" && ok "an engine that fails or says nothing is logged and does not fail the service" || bad "engine failure: rc $(cat "$s/rc") $(cat "$s/stdout")"
 
@@ -78,6 +87,10 @@ grep -q '^After=.*network-online.target' "$unit" && grep -q '^Wants=network-onli
 if grep -q 'display-manager' "$unit"; then bad "the retry service is ordered around the display manager: the login screen must not wait for it"; else ok "the retry service is not ordered before the login screen"; fi
 grep -q '^ConditionKernelCommandLine=!rd.live.image' "$unit" && ok "it does not run on live media" || bad "it would run on live media"
 grep -q 'ExecStart=/usr/libexec/nisse/nisse-extras-retry' "$unit" && ok "it runs the retry script" || bad "ExecStart"
+# review N-812d: a oneshot that multi-user.target wants holds the target (and graphical.target) until the installs finish, and the update
+# watchdog then takes a slow first boot for a hung one and rolls back a good update
+grep -qx 'Type=exec' "$unit" && ok "the boot targets do not wait for the installs" || bad "the retry service is not Type=exec: the boot targets wait for it"
+grep -q '^RuntimeMaxSec=' "$unit" && ok "a hanging retry is still stopped" || bad "no RuntimeMaxSec: a hanging retry runs for ever"
 grep -q 'ExecStart=/usr/bin/nisse-choices apply --boot' "$boot_unit" && ok "the boot service applies with --boot, so opt-out choices wait" || bad "the boot service does not pass --boot"
 grep -q '^boot = false' packaging/rpm/nisse-extras/choice-extras.toml && ok "the extras choice opts out of the boot-time apply" || bad "the extras manifest does not say boot = false"
 

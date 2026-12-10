@@ -178,6 +178,12 @@ pub fn type_strokes(dev: &mut dyn Device, strokes: &[Stroke]) -> Result<(), Wire
 /// Types a saved password and Return. All of it is planned before the first key, and a refusal says nothing about it.
 pub fn type_password(dev: &mut dyn Device, value: &str, layout: Option<&KeyTable>) -> Result<(), WireError> {
     let layout = layout.ok_or_else(|| invalid(UNKNOWN_LAYOUT))?;
+    // a value saved from `echo pw | ...` ends in a line end: one is dropped. Any other control character would press a key of its
+    // own (Return, Tab, Escape) and is refused before anything is typed (review N-812d).
+    let value = value.strip_suffix('\n').map(|v| v.strip_suffix('\r').unwrap_or(v)).unwrap_or(value);
+    if value.chars().any(char::is_control) {
+        return Err(invalid("The saved password holds a control character (a line end or a tab), so nothing was typed."));
+    }
     let strokes = plan_text(layout, value)
         .map_err(|_| invalid("The keyboard layout cannot type that password; nothing was typed."))?;
     let enter = plan_named("Return").ok_or_else(|| invalid("There is no Return key."))?;

@@ -157,7 +157,7 @@ else
 fi
 
 for line in "ConditionPathExists=!%h/.local/bin/claude" "Type=oneshot" "ExecStart=/usr/bin/nisse-fetch-claude" \
-            "Restart=on-failure" "RestartForceExitStatus=75" "RestartSec=120" \
+            "Restart=on-failure" "RestartForceExitStatus=75" "RestartSec=120" "RestartPreventExitStatus=1 73" \
             "WantedBy=default.target"; do
     if grep -qxF "$line" "$unit" 2>/dev/null; then echo "ok   unit has $line"; else echo "FAIL unit lacks $line"; failures=$((failures + 1)); fi
 done

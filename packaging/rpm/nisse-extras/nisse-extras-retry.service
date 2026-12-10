@@ -7,9 +7,12 @@ ConditionKernelCommandLine=!rd.live.image
 ConditionPathExists=/var/lib/nisse/choices/answers.toml
 
 [Service]
-Type=oneshot
+# Type=exec, not oneshot: multi-user.target waits for a oneshot it wants, and a slow install then kept the boot from being judged healthy
+# before the update watchdog's limit (review N-812d). The run is still stopped once both menus have had their own limits (an hour for the
+# options, two for the board families) and five minutes more.
+Type=exec
 ExecStart=/usr/libexec/nisse/nisse-extras-retry
-TimeoutStartSec=3900
+RuntimeMaxSec=11100
 
 [Install]
 WantedBy=multi-user.target

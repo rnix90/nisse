@@ -4,6 +4,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
+#include <QTimer>
 
 TpmUnlock::TpmUnlock(const QStringList &asRoot, const QString &statusProgram, QObject *parent)
     : QObject(parent)
@@ -15,19 +16,41 @@ TpmUnlock::TpmUnlock(const QStringList &asRoot, const QString &statusProgram, QO
 
 void TpmUnlock::refresh()
 {
-    QProcess p;
-    p.start(m_status, {QStringLiteral("status")});
-    if (p.waitForFinished(10000) && p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0) {
-        const QJsonObject s = QJsonDocument::fromJson(p.readAllStandardOutput()).object();
-        m_available = s.value(QStringLiteral("available")).toBool();
-        m_on = s.value(QStringLiteral("on")).toBool();
-        m_why = s.value(QStringLiteral("why")).toString();
-    } else {
-        m_available = false;
-        m_on = false;
-        m_why.clear();
-    }
-    emit changed();
+    refreshThen({});
+}
+
+// The status helper runs in the background (review N-812d: it waited up to ten seconds on the GUI thread at every start).
+void TpmUnlock::refreshThen(std::function<void()> then)
+{
+    auto *p = new QProcess(this);
+    auto settle = [this, p, then](bool ok) {
+        if (ok) {
+            const QJsonObject s = QJsonDocument::fromJson(p->readAllStandardOutput()).object();
+            m_available = s.value(QStringLiteral("available")).toBool();
+            m_on = s.value(QStringLiteral("on")).toBool();
+            m_why = s.value(QStringLiteral("why")).toString();
+        } else {
+            m_available = false;
+            m_on = false;
+            m_why.clear();
+        }
+        p->deleteLater();
+        emit changed();
+        if (then)
+            then();
+    };
+    auto *patience = new QTimer(p);
+    patience->setSingleShot(true);
+    connect(patience, &QTimer::timeout, p, &QProcess::kill);
+    connect(p, &QProcess::finished, this, [settle](int code, QProcess::ExitStatus status) {
+        settle(status == QProcess::NormalExit && code == 0);
+    });
+    connect(p, &QProcess::errorOccurred, this, [settle](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart)
+            settle(false);
+    });
+    patience->start(10000);
+    p->start(m_status, {QStringLiteral("status")});
 }
 
 QString TpmUnlock::turnOn(const QString &passphrase, const QString &bootPassword, const QString &again)
@@ -62,18 +85,23 @@ void TpmUnlock::run(const QString &verb, const QByteArray &input)
         if (message.isEmpty())
             message = ok ? QString() : QStringLiteral("Nothing was changed.");
         process->deleteLater();
-        m_busy = false;
-        refresh();
-        emit finished(ok, message);
+        // what the switch shows is read again before the result is said, so the two agree
+        refreshThen([this, ok, message] {
+            m_busy = false;
+            emit changed();
+            emit finished(ok, message);
+        });
     });
     // a helper that cannot start sends no finished signal: without this the switch would stay busy (review finding 14)
     connect(process, &QProcess::errorOccurred, this, [this, process](QProcess::ProcessError error) {
         if (error != QProcess::FailedToStart)
             return;
         process->deleteLater();
-        m_busy = false;
-        refresh();
-        emit finished(false, QStringLiteral("The chip unlock helper could not be started."));
+        refreshThen([this] {
+            m_busy = false;
+            emit changed();
+            emit finished(false, QStringLiteral("The chip unlock helper could not be started."));
+        });
     });
     process->start(m_asRoot.first(), m_asRoot.mid(1) << verb);
     process->write(input);

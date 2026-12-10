@@ -23,6 +23,31 @@ fn log_file() -> PathBuf {
     base.join("nisse/kde-settings-undo.jsonl")
 }
 
+/// Whether the person's own copy of `file` sets the key. kreadconfig6 reads the merged value, nisse's shipped defaults in
+/// /etc/xdg included, so a value only the defaults give is not the person's to have put back (review N-812d).
+fn own_sets(file: &str, group: &str, key: &str) -> bool {
+    let config = std::env::var("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".config"));
+    let Ok(text) = fs::read_to_string(config.join(file)) else {
+        return false;
+    };
+    let header = format!("[{group}]");
+    let mut inside = false;
+    for line in text.lines().map(str::trim) {
+        if line.starts_with('[') {
+            inside = line == header;
+        } else if inside {
+            // "key=value", or "key[$i]=value" with KDE's markers
+            let name = line.split('=').next().unwrap_or("").trim();
+            if name == key || name.strip_prefix(key).is_some_and(|rest| rest.starts_with('[')) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 /// file, group, key from the input, checked: the file is a name in the config folder, never a path.
 fn place(input: &Value) -> Result<(String, String, String), String> {
     let file = text(input, "file")?;
@@ -100,11 +125,12 @@ impl Tool for Set {
         let (file, group, key) = place(input)?;
         let value = text(input, "value")?;
         let old = read(run, &file, &group, &key)?;
+        let own = own_sets(&file, &group, &key);
         let path = log_file();
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir).map_err(|e| format!("Could not keep the old value: {e}."))?;
         }
-        let record = json!({ "file": file, "group": group, "key": key, "old": old });
+        let record = json!({ "file": file, "group": group, "key": key, "old": old, "own": own });
         let mut f = fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -145,7 +171,13 @@ impl Tool for Restore {
         let r: Value = serde_json::from_str(last).map_err(|e| format!("The record is damaged: {e}."))?;
         let (file, group, key) = place(&r)?;
         let old = r["old"].as_str().unwrap_or("");
-        write(run, &file, &group, &key, if old.is_empty() { None } else { Some(old) })?;
+        // a key the person's file did not set is deleted, so the shipped default applies again; a record from before "own"
+        // was kept treats an empty value the old way
+        let put = match r["own"].as_bool() {
+            Some(own) => own.then_some(old),
+            None => (!old.is_empty()).then_some(old),
+        };
+        write(run, &file, &group, &key, put)?;
         let rest: String = lines.iter().map(|l| format!("{l}\n")).collect();
         fs::write(&path, rest).map_err(|e| format!("Restored, but the record could not be updated: {e}."))?;
         Ok(json!({ "file": file, "group": group, "key": key, "restored": old }))

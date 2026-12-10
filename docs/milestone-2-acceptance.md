@@ -60,6 +60,7 @@ and leave a throwaway overlay in `W` that can be deleted afterwards.
 | Import through setup | `python tools/vm/setup_import_check.py --wizard-dir WIZ --file W/machine-a.nisse --work W2` | the import page of a fresh install's setup |
 | Updates | `python tools/vm/update_check.py --install-dir WIZ --work W` | Fedora's updates taken safely, verified after the restart (needs the internet) |
 | Undo | `NISSE_INSTALL_RUN=WIZ NISSE_UNDO_RPMS=FOLDER bash tests/e2e/test_undo.sh` | the panel's undo puts the machine back |
+| Password confirmation | `python tools/vm/polkit_confirm_check.py --install-dir WIZ --work W --rpms FOLDER` | the person-only calls wait for the password box; the AI's screen tools will not touch it; Escape and no answer refuse in words (N-812a) |
 | Boot menu lock | `python tools/vm/grub_lock_check.py --install-dir WIZ --work W --rpms FOLDER` | with the boot menu password set the machine boots with nobody at the keyboard, E asks for it and a wrong one is refused (screenshots to read in `W/shots`; the committed ones are `docs/screenshots/n518f-*.png`); unlocking takes it all off |
 
 ### Faults (Stage 8, QEMU on the host)
@@ -92,5 +93,8 @@ In a VM installed from the ISO (VirtualBox or QEMU):
 3. [ ] Ask for something that makes the agent use a tool (for example "Which version of htop is installed?") and see the
    audit view list the tool call.
 4. [ ] Look at the About this System card by eye.
+5. [ ] Stop the AI from the tray menu, then let it work again from the panel: a password box asks you to confirm, your login
+   password lets it go on, and doing it again within a few minutes does not ask again (N-812a). Cancel on the box leaves the
+   AI stopped and says so.
 
 Anything wrong becomes a lettered task in the ledger.

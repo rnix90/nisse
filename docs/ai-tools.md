@@ -25,16 +25,16 @@ Guardrail classes: **delete** (gone for good, no snapshot keeps it), **overwrite
 | Tool | What it does | Held when | Undo |
 |---|---|---|---|
 | `list_services` | Lists the system's (or the person's own) services and their state. | Never. | Nothing to undo. |
-| `change_service` | Starts, stops, restarts, enables, disables, masks or unmasks one service. | Stopping, restarting, disabling or masking a unit nisse or the session depends on (nisse-*, snapper, NetworkManager, logind, the login screen, D-Bus, polkit, journald, plasma-*): **protected**. | The opposite action. |
+| `change_service` | Starts, stops, restarts, enables, disables, masks or unmasks one service. | Stopping, restarting, disabling or masking a unit nisse or the session depends on (nisse-*, snapper, NetworkManager, logind, the login screen, D-Bus, polkit, journald, plasma-*), or stopping a target everything stands on (sysinit, basic, local-fs, multi-user, graphical): **protected**. Starting a target that shuts down or leaves the session (poweroff, reboot, rescue, emergency), and any change to the person's own services (scope user, which run outside nisse's watch): **protected**. | The opposite action. |
 
 ## Files
 
 | Tool | What it does | Held when | Undo |
 |---|---|---|---|
-| `read_file` | Reads a text file. | It is a secret (private SSH keys, ~/.gnupg, the KDE wallet, saved passwords, browser logins): **secret**. | Nothing to undo. |
-| `write_file` | Writes a text file; a system file through sudo with as_root. | It replaces an existing file in the home: **overwrite**; it is a secret: **secret**. | A system file: Undo in System History. A new file: delete it. |
-| `move_path` | Moves or renames a file or folder. | It moves a secret: **secret**; it lands on an existing home file: **overwrite**. | Move it back. |
-| `delete_path` | Moves to the trash; with permanent, deletes for good. | For good, in the home: **delete**; a secret: **secret**. | Restore from the trash; a system file deleted for good: Undo in System History. |
+| `read_file` | Reads a text file (a regular file only, at most max_bytes of it). | It is a secret (private SSH keys, ~/.gnupg, the KDE wallet, saved passwords, browser logins): **secret**. | Nothing to undo. |
+| `write_file` | Writes a text file; a system file through sudo with as_root. | It replaces an existing file in the home: **overwrite**; it is a secret: **secret**; it is nisse's state or the person's own units (~/.config/nisse, ~/.local/state/nisse, ~/.config/systemd/user): **protected**. | A system file: Undo in System History. A new file: delete it. |
+| `move_path` | Moves or renames a file or folder. | It moves a secret: **secret**; it moves something out of the home: **delete**; it moves nisse's state: **protected**; it lands on an existing home file: **overwrite**. | Move it back. |
+| `delete_path` | Moves to the trash; with permanent, deletes for good. | For good, in the home: **delete**; a secret: **secret**; nisse's state: **protected**. | Restore from the trash; a system file deleted for good: Undo in System History. |
 
 ## Network
 
@@ -42,7 +42,7 @@ Guardrail classes: **delete** (gone for good, no snapshot keeps it), **overwrite
 |---|---|---|---|
 | `network_status` | Each network device, its kind, state and connection. | Never. | Nothing to undo. |
 | `scan_wifi` | Scans for Wi-Fi networks. | Never. | Nothing to undo. |
-| `connect_wifi` | Joins a Wi-Fi network; the password goes to NetworkManager on standard input. | Never. | Join the earlier network, or delete the connection. |
+| `connect_wifi` | Joins a Wi-Fi network; the password goes to NetworkManager on standard input, and a known network's profile is changed rather than added again. | Never. | Join the earlier network, or delete the connection. |
 | `set_dns` | Sets a connection's DNS servers and brings it up again. | Never. | set_dns with the old servers, or back to automatic. |
 | `vpn` | Imports a WireGuard or OpenVPN file, or brings a VPN up or down. | Never. | Bring it down, or delete the connection. |
 
@@ -66,7 +66,7 @@ Guardrail classes: **delete** (gone for good, no snapshot keeps it), **overwrite
 |---|---|---|---|
 | `get_kde_setting` | Reads one setting (file, group, key). | Never. | Nothing to undo. |
 | `set_kde_setting` | Changes one setting and keeps the old value. | Never. | restore_kde_setting. |
-| `restore_kde_setting` | Puts back the setting changed last (again for the one before). | Never. | set_kde_setting with the value it had. |
+| `restore_kde_setting` | Puts back the setting changed last (again for the one before); a key the person's own file did not set is deleted, so the shipped default applies again. | Never. | set_kde_setting with the value it had. |
 
 ## Windows and the desktop
 
@@ -93,7 +93,7 @@ Guardrail classes: **delete** (gone for good, no snapshot keeps it), **overwrite
 |---|---|---|---|
 | `list_serial_ports` | The serial ports a board can be on. | Never. | Nothing to undo. |
 | `read_serial` | What a board prints, for a few seconds. | Never. | Nothing to undo. |
-| `flash_board` | Writes a firmware file to an ESP32 with esptool. | Never: flashing a board is a normal action (N-611 ruling). | Flash the earlier firmware again, if it was kept. |
+| `flash_board` | Writes a firmware file to an ESP32 with esptool. | The file is a secret: **secret**. Otherwise never: flashing a board is a normal action (N-611 ruling). | Flash the earlier firmware again, if it was kept. |
 
 ## Quiet jobs
 

@@ -142,6 +142,11 @@ struct Entry {
     reboot: bool,
     /// False while the item's `post` commands have not all succeeded; such an item is not counted as done, so the next apply finishes it.
     post_done: bool,
+    /// Installed by `ensure` for another choice (the web browser, N-306j) and not named by the menu's answer: the answer neither counts
+    /// it in the status nor removes it, so the boot retry of an answer that never named it cannot take the person's browser away (review
+    /// N-812d). An answer that names it makes it the answer's.
+    #[serde(default)]
+    kept: bool,
 }
 
 fn extras_group() -> String {
@@ -196,7 +201,7 @@ pub fn status_group(cat: &Catalog, paths: &Paths, group: &str) -> String {
     let done: Vec<&str> = cat
         .items()
         .iter()
-        .filter(|i| i.group == group && state.installed.get(&i.id).is_some_and(|e| e.post_done))
+        .filter(|i| i.group == group && state.installed.get(&i.id).is_some_and(|e| e.post_done && !e.kept))
         .map(|i| i.id.as_str())
         .collect();
     done.join(",")
@@ -431,6 +436,7 @@ fn install_item(
             files: written,
             reboot: item.reboot,
             post_done: false,
+            kept: false,
         },
     );
     save_state(paths, state)?;
@@ -524,6 +530,17 @@ pub fn apply_group(cat: &Catalog, paths: &Paths, runner: &mut dyn Runner, want: 
         }
     }
     let mut state = load_state(paths);
+    // an item kept for another choice that the answer now names is the answer's from here on
+    let mut owned = false;
+    for (id, e) in state.installed.iter_mut() {
+        if e.kept && e.group == group && want.contains(id) {
+            e.kept = false;
+            owned = true;
+        }
+    }
+    if owned {
+        save_state(paths, &state)?;
+    }
     let done_ids: Vec<String> = state
         .installed
         .iter()
@@ -538,7 +555,7 @@ pub fn apply_group(cat: &Catalog, paths: &Paths, runner: &mut dyn Runner, want: 
     let mut to_remove: Vec<String> = state
         .installed
         .iter()
-        .filter(|(k, e)| e.group == group && !want.contains(k))
+        .filter(|(k, e)| e.group == group && !e.kept && !want.contains(k))
         .map(|(k, _)| k.clone())
         .collect();
     to_remove.sort_by_key(|id| std::cmp::Reverse(cat.item(id).map(|i| i.order).unwrap_or(i64::MAX)));
@@ -606,5 +623,29 @@ pub fn apply_group(cat: &Catalog, paths: &Paths, runner: &mut dyn Runner, want: 
         }
     }
     progress.write(true);
+    Ok(out)
+}
+
+/// Installs one item for another choice (the web browser, N-306j), or finishes one whose post commands failed, and removes nothing: not
+/// the other items of its menu, finished or not (review N-812d: an NVIDIA driver whose akmods failed was removed). An item it installs is
+/// kept (see `Entry::kept`). Nothing to do when the item is installed and finished.
+pub fn ensure(cat: &Catalog, paths: &Paths, runner: &mut dyn Runner, id: &str) -> Result<Outcome, String> {
+    let item = cat.item(id).ok_or_else(|| format!("no such option: {id}"))?;
+    let mut state = load_state(paths);
+    if state.installed.get(id).is_some_and(|e| e.post_done) {
+        return Ok(Outcome::default());
+    }
+    let fresh = !state.installed.contains_key(id);
+    let mut out = Outcome::default();
+    match install_item(cat, item, paths, runner, &mut state) {
+        Ok(()) => {}
+        Err(e) => out.failed.push((id.to_string(), e)),
+    }
+    if fresh {
+        if let Some(e) = state.installed.get_mut(id) {
+            e.kept = true;
+            save_state(paths, &state)?;
+        }
+    }
     Ok(out)
 }

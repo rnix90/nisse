@@ -50,7 +50,6 @@ nisse-screen act click 640 400
 nisse-screen act key --key ctrl+a
 printf '%s' "hello" | nisse-screen act type --text-stdin
 nisse-screen act drag 10 10 200 200 --mod ctrl
-nisse-screen act password --name unlock
 nisse-screen stop on
 ```
 
@@ -61,8 +60,9 @@ minutes. Text to type is read from standard input, never taken as an argument.
 ## Saved passwords
 
 A saved password is one of nisse's secrets (N-706): it lives in the person's wallet, with every other secret, and can be
-typed by its name. The screen tools (the AI's `act password`, or `nisse-screen act password --name NAME`) look the value
-up in the wallet as the person and send it with the act; the service types it where the cursor is and presses Return in
+typed by its name. The AI's screen tools (`act password`) look the value up in the wallet as the person and send it with
+the act, once they have seen that a password field has the focus (N-812b); the command line refuses a password act, since
+it cannot check the focus (review N-812d); the service types it where the cursor is and presses Return in
 one step, and keeps nothing. Save one under Secrets in nisse's settings (or `nisse-secrets store NAME`, the value on
 standard input); Settings lists the names and removes one. Names are 1 to 40 of a to z, digits and hyphens. The service
 refuses a password act whose name is not a name (it may be a value put in the wrong place), and records only the name.

@@ -24,7 +24,7 @@ struct SetResult {
 /** The id of a choice: lowercase letters, digits and dashes, starting with a letter, at most 40 characters. */
 bool isValidId(const QString &id);
 
-/** An answer: 1 to 256 printable ASCII characters (the engine decides whether it is a valid answer for that choice). */
+/** An answer: up to 4096 printable ASCII characters, empty allowed (the engine decides whether it is a valid answer for that choice). */
 bool isValidValue(const QString &value);
 
 /**
@@ -33,9 +33,16 @@ bool isValidValue(const QString &value);
  * Applying at once matters: the wizard's service ends before the wizard even opens, so nothing else would apply the answer
  * before the first login. The program is run directly (no shell) and a hanging apply is stopped after `applyTimeoutMs`.
  */
+/**
+ * How long an apply may take before it is stopped here: longer than the engine's own longest limit (a manifest's timeout_secs, at
+ * most two hours; installs of extras take minutes), so the engine, which stops the whole process group it started, always ends
+ * a hanging apply first (review N-812d: 130 seconds cut off installs that were still running).
+ */
+constexpr int APPLY_WAIT_MS = (7200 + 60) * 1000;
+
 SetResult setAndApply(const QString &id,
                       const QString &value,
                       const QString &binary = QStringLiteral("/usr/bin/nisse-choices"),
-                      int applyTimeoutMs = 130000);
+                      int applyTimeoutMs = APPLY_WAIT_MS);
 
 }

@@ -10,6 +10,8 @@
 IdleReporter::IdleReporter(const QString &path)
     : m_path(path)
 {
+    // a panel that crashed or was killed left its file: a new one starts busy (review N-812d)
+    active();
 }
 
 IdleReporter::~IdleReporter()

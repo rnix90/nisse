@@ -5,7 +5,7 @@
 
 Name:           nisse-screen
 Version:        0.1
-Release:        13%{?dist}
+Release:        14%{?dist}
 Summary:        nisse screen control: an AI can see the screen and use the pointer and keyboard
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -83,6 +83,9 @@ install -dm 0755 %{buildroot}%{_sysconfdir}/nisse-screen
 %dir %{_sysconfdir}/nisse-screen
 
 %changelog
+* Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-14
+- Nothing is typed, pressed or clicked while a password box is up; the command line no longer types saved passwords; observe gives no picture of a session that took the screen meanwhile; one line end is dropped from a saved password and other control characters are refused; an accept error is waited out; every name for this computer counts as the local model's; the card fallback frees what it asks for and reads from the picture's offset (review N-812d)
+
 * Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-13
 - Nothing is typed, pressed or clicked while the confirmation box the daemon asks polkit for is the active window (N-812a)
 

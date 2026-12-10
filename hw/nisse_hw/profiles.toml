@@ -29,8 +29,11 @@ commands = [
 notes = ["T2 Macs need Secure Boot turned off for Linux. nisse does not change firmware settings."]
 
 [apple-pre-t2]
+# The release package is given by URL, which dnf5 does not signature-check by default (localpkg_gpgcheck = 0), and its scriptlets run as
+# root: the RPM Fusion key from distribution-gpg-keys (the one nisse-extras uses) is imported first and the check asked for (review N-812d).
 commands = [
-    ["dnf", "install", "-y", "https://mirrors.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-{release}.noarch.rpm"],
+    ["rpm", "--import", "/usr/share/distribution-gpg-keys/rpmfusion/RPM-GPG-KEY-rpmfusion-nonfree-fedora-{release}"],
+    ["dnf", "install", "-y", "--setopt=localpkg_gpgcheck=1", "https://mirrors.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-{release}.noarch.rpm"],
     ["dnf", "install", "-y", "broadcom-wl"],
 ]
 notes = ["The FaceTime HD camera needs facetimehd (DKMS module plus firmware from github.com/patjak). No RPM source is verified, so it is not installed automatically yet."]

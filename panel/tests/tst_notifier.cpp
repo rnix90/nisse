@@ -6,6 +6,8 @@
 #include "MicWatcher.h"
 
 #include <QFile>
+#include <functional>
+#include <utility>
 #include <QtTest>
 
 namespace {
@@ -18,12 +20,27 @@ QByteArray fixture(const char *name)
 struct Fakes {
     bool windowActive = false;
     bool micInUse = false;
+    // when set, a microphone check is answered later, through `answer` (the real check runs pw-dump in the background)
+    bool deferred = false;
+    QList<std::function<void(bool)>> asked;
+    void answer(bool busy)
+    {
+        const auto waiting = std::exchange(asked, {});
+        for (const auto &done : waiting)
+            done(busy);
+    }
     QList<QPair<QString, QString>> shown;
     QList<int> closed; // the keys of the notices that were closed (a notice's key is its place in `shown`)
     ApprovalNotifier notifier;
 
     Fakes()
-        : notifier(ApprovalNotifier::Hooks{[this] { return windowActive; }, [this] { return micInUse; },
+        : notifier(ApprovalNotifier::Hooks{[this] { return windowActive; },
+                                           [this](std::function<void(bool)> done) {
+                                               if (deferred)
+                                                   asked.append(std::move(done));
+                                               else
+                                                   done(micInUse);
+                                           },
                                            [this](const QString &t, const QString &b) {
                                                shown.append({t, b});
                                                return int(shown.size() - 1);
@@ -167,6 +184,43 @@ private slots:
         f.micInUse = false;
         f.notifier.recheck();
         QCOMPARE(f.shown.size(), 0);
+    }
+
+    // review N-812d: the microphone check runs in the background (pw-dump took up to two seconds on the GUI thread); nothing is
+    // announced until it answers
+    void theMicrophoneCheckDoesNotHoldUpThePanel()
+    {
+        Fakes f;
+        f.deferred = true;
+        f.notifier.pending(QStringLiteral("a1"), QStringLiteral("Bash: git push"));
+        QCOMPARE(f.shown.size(), 0);
+        QCOMPARE(f.asked.size(), 1);
+        f.answer(false);
+        QCOMPARE(f.shown.size(), 1);
+    }
+
+    void anApprovalDecidedWhileTheMicrophoneIsCheckedIsNotAnnounced()
+    {
+        Fakes f;
+        f.deferred = true;
+        f.notifier.pending(QStringLiteral("a1"), QStringLiteral("Bash: git push"));
+        f.notifier.resolved(QStringLiteral("a1"));
+        f.answer(false);
+        QCOMPARE(f.shown.size(), 0);
+        QCOMPARE(f.notifier.suppressedCount(), 0);
+    }
+
+    void aBusyAnswerHoldsTheApproval()
+    {
+        Fakes f;
+        f.deferred = true;
+        f.notifier.pending(QStringLiteral("a1"), QStringLiteral("Bash: git push"));
+        f.answer(true);
+        QCOMPARE(f.shown.size(), 0);
+        QCOMPARE(f.notifier.suppressedCount(), 1);
+        f.notifier.recheck();
+        f.answer(false);
+        QCOMPARE(f.shown.size(), 1);
     }
 
     void aLongSummaryIsShortenedInTheNotification()

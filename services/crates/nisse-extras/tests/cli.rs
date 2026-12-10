@@ -196,7 +196,8 @@ fn ensure_installs_one_option_and_leaves_what_is_installed_alone() {
     let o = e.run(&["ensure", "firefox"], false);
     assert!(o.status.success(), "{}", err(&o));
     assert!(e.log().contains("dnf install -y firefox"), "{}", e.log());
-    assert_eq!(out(&e.run(&["status"], false)), "firefox,steam", "steam is still there");
+    // the status is what the extras answer installed: a browser the browser choice installed is not part of it (review N-812d)
+    assert_eq!(out(&e.run(&["status"], false)), "steam", "steam is still there");
     assert!(
         !e.log().contains("dnf remove"),
         "ensure never removes anything: {}",
@@ -259,4 +260,41 @@ fn apply_and_ensure_wait_while_another_holds_the_lock() {
         drop(held);
         assert!(child.wait().unwrap().code().is_some());
     }
+}
+
+// review N-812d: a browser the Web Browser choice installed is not the extras answer's to remove. The answer stays "" (the options
+// page records nothing when the person only presses Next), and the boot retry applies it: Firefox must still be there.
+#[test]
+fn the_extras_answer_never_removes_the_browser_the_browser_choice_installed() {
+    let e = Env::new("ensure-kept");
+    assert!(e.run(&["ensure", "firefox"], false).status.success());
+    assert_eq!(out(&e.run(&["status"], false)), "", "the empty answer is already in place");
+    assert!(e.run(&["apply", ""], false).status.success());
+    assert!(!e.log().contains("dnf remove"), "{}", e.log());
+    let v: serde_json::Value = serde_json::from_str(&out(&e.run(&["list"], false))).unwrap();
+    let ff = v["items"].as_array().unwrap().iter().find(|i| i["id"] == "firefox").unwrap();
+    assert_eq!(ff["installed"], true, "{ff}");
+}
+
+// Ticked on the options page as well, the browser is the answer's: the status says so, and unticking it there removes it.
+#[test]
+fn a_browser_the_answer_names_belongs_to_the_answer() {
+    let e = Env::new("ensure-then-answer");
+    assert!(e.run(&["ensure", "firefox"], false).status.success());
+    assert!(e.run(&["apply", "firefox"], false).status.success());
+    assert_eq!(out(&e.run(&["status"], false)), "firefox");
+    assert!(e.run(&["apply", ""], false).status.success());
+    assert!(e.log().contains("dnf remove"), "{}", e.log());
+}
+
+// review N-812d: ensure keeps every installed option of its menu, also one whose post step failed (an NVIDIA driver whose akmods
+// failed), instead of removing it
+#[test]
+fn ensure_keeps_an_option_whose_post_step_failed() {
+    let e = Env::new("ensure-half");
+    e.script("akmods", "exit 1\n");
+    e.script("dracut", "exit 0\n");
+    assert_eq!(e.run(&["apply", "nvidia"], false).status.code(), Some(1));
+    assert!(e.run(&["ensure", "firefox"], false).status.success());
+    assert!(!e.log().contains("dnf remove"), "{}", e.log());
 }

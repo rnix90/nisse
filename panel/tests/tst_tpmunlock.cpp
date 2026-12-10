@@ -7,6 +7,7 @@
 #include <QFile>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QElapsedTimer>
 #include <QtTest>
 
 class TstTpmUnlock : public QObject
@@ -59,8 +60,20 @@ private slots:
     void theStateComesFromStatus()
     {
         TpmUnlock t({pkexec(), helper()}, helper());
-        QVERIFY(t.available());
+        QTRY_VERIFY(t.available());
         QVERIFY(!t.on());
+    }
+
+    // review N-812d: the status is read in the background, so a slow helper never holds up the panel's start
+    void aSlowStatusDoesNotHoldUpThePanel()
+    {
+        const QString slow = script(QStringLiteral("slow-status"), "sleep 3; echo '{\"available\": true, \"on\": false, \"why\": \"\"}'");
+        QElapsedTimer clock;
+        clock.start();
+        TpmUnlock t({pkexec(), slow}, slow);
+        QVERIFY2(clock.elapsed() < 1000, "the panel waited for the status helper");
+        QVERIFY(!t.available());
+        QTRY_VERIFY_WITH_TIMEOUT(t.available(), 10000);
     }
 
     void turningOnRunsTheHelperAsRootWithThePassphraseOnStdin()
@@ -126,7 +139,7 @@ private slots:
         QVERIFY(f.open(QIODevice::WriteOnly));
         f.close();
         TpmUnlock t({pkexec(), helper()}, helper());
-        QVERIFY(t.on());
+        QTRY_VERIFY(t.on());
         QSignalSpy done(&t, &TpmUnlock::finished);
         t.turnOff();
         QVERIFY(done.wait(10000));

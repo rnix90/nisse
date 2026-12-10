@@ -135,7 +135,9 @@ PlasmaSetupComponents.SetupModule {
                                 text: row.modelData.name
                                 icon.name: row.modelData.icon
                                 checked: choice.chosen.indexOf(row.modelData.id) >= 0
-                                onToggled: ChoicesUtil.setChoice(choice.modelData.id, Pins.answer(Pins.toggled(choice.chosen, row.modelData.id, checked)))
+                                // applied in the background, one at a time (review N-812d)
+                                enabled: !ChoicesUtil.busy
+                                onToggled: ChoicesUtil.applyChoice(choice.modelData.id, Pins.answer(Pins.toggled(choice.chosen, row.modelData.id, checked)))
                             }
                         }
 

@@ -291,8 +291,12 @@ public:
             if (in.connected && in.pending > 0)
                 emit m_item->approvalsRequested();
         } else if (id == TrayItem::PauseId) {
-            if (in.connected) // the daemon holds the switch: offline there is nothing to flip
-                emit m_item->pauseRequested(!in.paused);
+            if (!in.connected) // the daemon holds the switch: offline there is nothing to flip
+                return;
+            if (in.paused)
+                emit m_item->resumeRequested();
+            else
+                emit m_item->pauseRequested(true);
         }
     }
 

@@ -33,6 +33,7 @@
 #include <QDateTime>
 #include <KIdleTime>
 #include <memory>
+#include <functional>
 
 // Headless check used by tests/e2e/panel_daemon.sh: one round trip through the daemon, then exit.
 static int selfTest(int argc, char *argv[])
@@ -96,16 +97,18 @@ static int selfTestApprovals(int argc, char *argv[])
         // Give the desktop notice, sent on the same event loop, time to leave before exiting.
         QTimer::singleShot(700, &app, [&app, error] { app.exit(error.isEmpty() ? 0 : 1); });
     };
+    // decided after the notice has gone: the notifier first asks, without waiting, whether the microphone is in use (up to 2 s,
+    // review N-812d), and it sends nothing for an approval decided meanwhile
     QObject::connect(&client, &DaemonClient::approvalChanged, &app, [&](const QString &, const QString &state) {
         if (state == QLatin1String("pending"))
-            act();
+            QTimer::singleShot(2500, &app, act);
     });
     QTimer::singleShot(15000, &app, [&] {
         out << "error: timed out" << Qt::endl;
         app.exit(2);
     });
     out << "listening" << Qt::endl;
-    QTimer::singleShot(0, &app, act);
+    QTimer::singleShot(2500, &app, act);
     return app.exec();
 }
 
@@ -381,9 +384,11 @@ int main(int argc, char *argv[])
     const QStringList args = app.arguments().mid(1);
     const bool windowed = args.contains(QStringLiteral("--windowed")) || args.contains(QStringLiteral("--page"))
         || args.contains(QStringLiteral("--demo-badge"));
+    // a forced tray state (screenshots, the live check, the tray e2e) is shown beside the running panel, never handed over to it
+    const bool demoTray = args.contains(QStringLiteral("--demo-tray"));
     PanelService::Action action;
     action.run = true;
-    if (!windowed) {
+    if (!windowed && !demoTray) {
         action = PanelService::actionFor(args, PanelService::running());
         if (!action.run)
             return PanelService::callRunning(action.method, qEnvironmentVariable("XDG_ACTIVATION_TOKEN")) ? 0 : 1;
@@ -482,13 +487,21 @@ int main(int argc, char *argv[])
                           n == 1 ? QStringLiteral("1 update is ready to install.") : QStringLiteral("%1 updates are ready to install.").arg(n),
                           {QStringLiteral("install"), QStringLiteral("Install"), QStringLiteral("later"), QStringLiteral("Later")}, false);
     };
+    // a password box of the system's (a confirmed call, the chip unlock, the update install) must not be under the sidebar
+    // (N-306h, N-812d): `restack` is set once the sidebar is docked
+    bool updateInstalling = false;
+    std::function<void()> restack = [] {};
     QObject::connect(&updateNotice, &DesktopNotify::actionChosen, &app, [&](int, const QString &action) {
         if (action != QLatin1String("install"))
             return; // Later: asked again the next day
         const QStringList command = UpdateOffer::installCommand();
         auto *install = new QProcess(&app);
+        updateInstalling = true;
+        restack();
         QObject::connect(install, &QProcess::finished, &app, [&, install](int code, QProcess::ExitStatus status) {
             install->deleteLater();
+            updateInstalling = false;
+            restack();
             if (status == QProcess::NormalExit && code == 0)
                 updateNotice.show(QStringLiteral("Updates Installed"), QStringLiteral("Restart the computer to finish."), {}, false);
             else if (status != QProcess::NormalExit || (code != 126 && code != 127)) // 126, 127: the password box was closed
@@ -506,14 +519,20 @@ int main(int argc, char *argv[])
     QObject::connect(&client, &DaemonClient::connectionChanged, &app, refreshTray);
     QObject::connect(&trayCounts, &TrayCounts::changed, &app, refreshTray);
     QObject::connect(&tray, &TrayItem::activationTokenProvided, &service, &PanelService::SetActivationToken);
+    QObject::connect(&client, &DaemonClient::activationTokenProvided, &service, &PanelService::SetActivationToken);
     QObject::connect(&tray, &TrayItem::activateRequested, &service, &PanelService::Toggle);
     QObject::connect(&tray, &TrayItem::approvalsRequested, &service, &PanelService::ShowApprovals);
-    QObject::connect(&tray, &TrayItem::pauseRequested, &app, [&](bool pause) {
-        // the kill switch (N-215): the click is recorded as the desktop device; the daemon's own change signal updates the icon
-        const QString error = pause ? client.engageKillSwitch(QStringLiteral("paused from the tray")) : client.releaseKillSwitch();
-        if (!error.isEmpty())
+    QObject::connect(&tray, &TrayItem::pauseRequested, &app, [&](bool) {
+        // the kill switch (N-215): the click is recorded as the desktop device; the daemon's own change signal updates the icon.
+        // A failure opens the sidebar, whose banner and status say where things stand.
+        const QString error = client.engageKillSwitch(QStringLiteral("paused from the tray"));
+        if (!error.isEmpty()) {
             qWarning("tray: %s", qPrintable(error));
+            service.Show();
+        }
     });
+    // resuming asks for the person's password (N-812a): the banner's own button does it, never a call anyone can send the menu
+    QObject::connect(&tray, &TrayItem::resumeRequested, &service, &PanelService::Show);
     // Started once this panel owns the bus name (a second launch that hands over and exits must not show a second icon).
     auto startTray = [&] {
         refreshTray();
@@ -559,9 +578,14 @@ int main(int argc, char *argv[])
     std::unique_ptr<EdgeStrip> strip;
     if (docked && panelWindow) {
         LayerShellDock::dockSidebar(panelWindow, kSidebarWidth); // before the first show: that is what makes it a layer surface
-        // the password box of a choice change must not be under the sidebar (N-306h)
-        QObject::connect(&choiceStore, &ChoiceStore::askingChanged, panelWindow,
-                         [&choiceStore, panelWindow] { LayerShellDock::setBehind(panelWindow, choiceStore.asking()); });
+        // the password box of a choice change, a confirmed call, the chip unlock or the update install must not be under the
+        // sidebar (N-306h, N-812d)
+        restack = [&] {
+            LayerShellDock::setBehind(panelWindow, choiceStore.asking() || client.confirming() || tpmUnlock.busy() || updateInstalling);
+        };
+        QObject::connect(&choiceStore, &ChoiceStore::askingChanged, panelWindow, [&] { restack(); });
+        QObject::connect(&client, &DaemonClient::confirmingChanged, panelWindow, [&] { restack(); });
+        QObject::connect(&tpmUnlock, &TpmUnlock::changed, panelWindow, [&] { restack(); });
         // Closed means UNMAPPED, and every open maps the surface fresh: KWin activates a layer surface when it is shown, but did not
         // honor a later activation request (live check 2026-11-19, Wayland trace: one keyboard enter at the first map, no key after).
         QObject::connect(&sidebar, &Sidebar::mapRequested, panelWindow, [&] { panelWindow->show(); });
@@ -582,7 +606,7 @@ int main(int argc, char *argv[])
             panelWindow->requestActivate();
         });
         strip->show();
-        if (!service.claim()) {
+        if (!demoTray && !service.claim()) {
             // another panel took the name between the check and now: hand over to it and leave
             PanelService::callRunning(QStringLiteral("Toggle"));
             return 0;
@@ -591,7 +615,21 @@ int main(int argc, char *argv[])
         if (action.startOpen)
             QTimer::singleShot(0, &sidebar, &Sidebar::show);
     } else if (panelWindow) {
+        // a normal window (X11, tests, screenshots): the tray, the shortcut and a notice raise it, since there is no sidebar to slide
+        // in (review N-812d: their clicks did nothing)
+        QObject::connect(&sidebar, &Sidebar::activateRequested, &app, [&] {
+            panelWindow->show();
+            panelWindow->raise();
+            panelWindow->requestActivate();
+        });
         panelWindow->show();
+        if (!windowed && !demoTray) {
+            // where docking is not possible this is still the one panel: a second launch hands over to it (review N-812d)
+            if (!service.claim()) {
+                PanelService::callRunning(QStringLiteral("Show"));
+                return 0;
+            }
+        }
         if (!windowed || trayForced)
             startTray(); // a normal window where docking is not possible (X11, tests) still gets the tray item
     }

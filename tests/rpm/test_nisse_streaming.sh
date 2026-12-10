@@ -29,6 +29,14 @@ done
 cmp -s "$scratch/usr/share/nisse/choices.d/50-sunshine.toml" packaging/rpm/nisse-streaming/choice-sunshine.toml || fail "the sunshine manifest differs from its source"
 echo "ok   the scripts are executable and are the sources"
 
+# review N-812d: "Sunshine With Software Encoders" replaces the sunshine package, which owns /usr/lib/firewalld/services/sunshine.xml, so
+# the firewall service the home zone names would be gone. nisse-streaming, which nothing replaces, keeps the same definition in /etc.
+x="$scratch/etc/firewalld/services/sunshine.xml"
+[ -f "$x" ] || fail "nisse-streaming lacks /etc/firewalld/services/sunshine.xml"
+cmp -s "$x" packaging/rpm/sunshine/sunshine.xml || fail "the firewall service differs from the sunshine package's own"
+cmp -s packaging/rpm/nisse-streaming/sunshine.xml packaging/rpm/sunshine/sunshine.xml || fail "the two copies of sunshine.xml differ"
+echo "ok   the Sunshine firewall service outlives a replaced sunshine package"
+
 # the manifests pass the real engine's validation, and the order is right
 engine="$(ls services/target/debug/nisse-choices services/target/release/nisse-choices 2>/dev/null | head -1 || true)"
 if [ -n "$engine" ]; then

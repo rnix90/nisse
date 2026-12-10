@@ -24,6 +24,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import controls_check  # noqa: E402
 import firstboot_check  # noqa: E402
 import livevm  # noqa: E402
 import vmserver  # noqa: E402
@@ -267,7 +268,9 @@ print(s.makefile().readline().strip())
 SAVED = r"""U nisse-secrets store unlock </tmp/pw >/dev/null 2>&1
 echo "LIST $(U nisse-secrets ledger)"
 U nisse-screen observe >/dev/null
-echo "ACT $(U nisse-screen act password --name unlock)"
+# review N-812d: the command line refuses it (it cannot check what has the focus); the AI's screen tools type it on the lock screen
+if U nisse-screen act password --name unlock >/dev/null 2>&1; then echo "CLI ok"; else echo "CLI refused"; fi
+U python3 /tmp/ctl_mcp.py /tmp/saved.json
 if [ -e /var/lib/nisse-screen/passwords ]; then echo "STORE old"; else echo "STORE wallet"; fi
 LOG() { journalctl -u nisse-screen -b --no-pager; }
 if LOG | grep -qF -f /tmp/pw; then echo "LEAK yes"; else echo "LEAK no"; fi
@@ -304,6 +307,18 @@ def printed(output, tag):
 def mcp_answer(output):
     """What the tools client printed, or nothing."""
     return printed(output, "MCP")
+
+
+def printed_list(output, tag):
+    """The JSON list a guest script printed on its `tag` line (the AI's screen tools' answers), or None."""
+    for line in output.splitlines():
+        if line.startswith(tag + " ["):
+            try:
+                got = json.loads(line[len(tag) + 1:])
+            except ValueError:
+                return None
+            return got if got else None
+    return None
 
 
 def act_result(answer):
@@ -441,6 +456,8 @@ def judge(facts):
         problems.append(f"the saved password was not listed: {saved.get('names')}")
     if saved.get("act") != "ok":
         problems.append(f"the saved password was not typed: {saved.get('act')}")
+    if saved.get("cli") != "refused":
+        problems.append(f"the command line typed a saved password (it checks no focus): {saved.get('cli')}")
     if saved.get("store") != "wallet":
         problems.append(f"the old root-only password store is still there: {saved.get('store')}")
     if saved.get("leak") != "no":
@@ -574,11 +591,15 @@ def lock_and_unlock(guest, facts):
     time.sleep(2)
     guest.vm.shot("30-lock.png")
     guest.vm.put("/tmp/pw", guest.password.encode())
+    guest.vm.put("/tmp/ctl_mcp.py", controls_check.CLIENT.encode())
+    guest.vm.put("/tmp/saved.json", json.dumps([["observe", {}], ["act", {"kind": "password", "name": "unlock"}]]).encode())
     said = guest.run(SAVED)
     facts["locked_after"] = guest.active().get("LockedHint")
     listed = printed(said, "LIST") or {}
-    facts["saved"] = {"names": listed.get("nisse"), "act": act_result(printed(said, "ACT") or None),
-                      **{key: line_after(said, key.upper()) for key in ("store", "leak", "audit")}}
+    typed = printed_list(said, "MCP")
+    facts["saved"] = {"names": listed.get("nisse"),
+                      "act": None if typed is None else ("refused: " + " ".join(typed[-1]["text"]) if typed[-1]["error"] else "ok"),
+                      **{key: line_after(said, key.upper()) for key in ("cli", "store", "leak", "audit")}}
 
 
 def type_and_kill(guest, facts):

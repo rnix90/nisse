@@ -11,7 +11,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use nisse_extras::apply::{apply_group, installed, reboot_needed, status_group, Paths, SystemRunner};
+use nisse_extras::apply::{apply_group, ensure, installed, reboot_needed, status_group, Paths, SystemRunner};
 use nisse_extras::catalog::{valid_id, Catalog};
 
 fn usage() -> ExitCode {
@@ -123,10 +123,10 @@ fn main() -> ExitCode {
         }
         ("ensure", 1) => {
             let id = &tail[0];
-            let Some(item) = cat.items().iter().find(|i| &i.id == id) else {
+            if cat.item(id).is_none() {
                 eprintln!("nisse-extras: no such option: {id}");
                 return ExitCode::from(2);
-            };
+            }
             let _turn = match paths.wait_for_turn() {
                 Ok(lock) => lock,
                 Err(e) => {
@@ -134,14 +134,8 @@ fn main() -> ExitCode {
                     return ExitCode::from(1);
                 }
             };
-            // the options of its menu that are installed now, plus this one: apply installs what is missing and removes nothing
-            let current = status_group(&cat, &paths, &item.group);
-            let mut want: Vec<String> = current.split(',').filter(|s| !s.is_empty()).map(str::to_string).collect();
-            if want.contains(id) {
-                return ExitCode::SUCCESS;
-            }
-            want.push(id.clone());
-            match apply_group(&cat, &paths, &mut SystemRunner, &want, &item.group) {
+            // installs this one and removes nothing, not even an option of its menu whose post step failed (review N-812d)
+            match ensure(&cat, &paths, &mut SystemRunner, id) {
                 Err(e) => {
                     eprintln!("nisse-extras: {e}");
                     ExitCode::from(2)

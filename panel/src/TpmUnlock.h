@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
+
+#include <functional>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -37,6 +39,8 @@ signals:
 
 private:
     void run(const QString &verb, const QByteArray &input);
+    // reads the status in the background, then calls `then`
+    void refreshThen(std::function<void()> then);
 
     QStringList m_asRoot;
     QString m_status;

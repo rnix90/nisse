@@ -5,6 +5,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
+#include <QTimer>
 
 namespace Mic {
 
@@ -31,18 +32,26 @@ bool inUse(const QByteArray &pwDumpJson)
     return false;
 }
 
-bool inUseNow()
+void check(QObject *context, std::function<void(bool)> done)
 {
-    QProcess process;
-    process.start(QStringLiteral("pw-dump"), {});
-    if (!process.waitForFinished(2000)) {
-        process.kill();
-        process.waitForFinished(500);
-        return false;
-    }
-    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0)
-        return false;
-    return inUse(process.readAllStandardOutput());
+    auto *process = new QProcess(context);
+    auto finish = [process, done](bool ok) {
+        const bool busy = ok && inUse(process->readAllStandardOutput());
+        process->deleteLater();
+        done(busy);
+    };
+    auto *patience = new QTimer(process);
+    patience->setSingleShot(true);
+    QObject::connect(patience, &QTimer::timeout, process, &QProcess::kill);
+    QObject::connect(process, &QProcess::finished, context, [finish](int code, QProcess::ExitStatus status) {
+        finish(status == QProcess::NormalExit && code == 0);
+    });
+    QObject::connect(process, &QProcess::errorOccurred, context, [finish](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart)
+            finish(false);
+    });
+    patience->start(2000);
+    process->start(QStringLiteral("pw-dump"), {});
 }
 
 }

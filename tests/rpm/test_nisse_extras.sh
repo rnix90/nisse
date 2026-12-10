@@ -82,5 +82,10 @@ printf '%s
 ' "$reqs" | grep -qx 'polkit' || fail "nisse-extras does not require polkit"
 echo "ok   removing the local model has its own password-protected action"
 
+# review N-812d: the model server nisse-fetch-ollama enables is stopped and disabled when the package goes
+scripts="$(rpm -qp --scripts "$rpm_path")"
+printf '%s' "$scripts" | sed -n '/^preuninstall/,/^[a-z]* *scriptlet/p' | grep -q 'nisse-ollama.service' || fail "removing nisse-extras leaves nisse-ollama.service running"
+echo "ok   removing the package stops the model server"
+
 command -v rpmlint >/dev/null && { rpmlint "$rpm_path" 2>&1 | tail -5; }
 echo "PASS: nisse-extras"

@@ -93,6 +93,14 @@ TestCase {
         compare(value.echoMode, TextInput.Password)
     }
 
+    // N-812d (Bert, 2026-12-10): saving the login password stays allowed, and Settings says what it lets Claude do
+    function test_saving_the_login_password_is_explained() {
+        var v = make()
+        var warning = findChild(v, "loginWarning")
+        verify(warning !== null && warning.visible)
+        verify(warning.text.indexOf("login password") >= 0 && warning.text.indexOf("password boxes") >= 0, warning.text)
+    }
+
     function test_what_failed_is_said() {
         client.ledger = full()
         client.ledger.errors = { wallet: "The wallet is closed." }

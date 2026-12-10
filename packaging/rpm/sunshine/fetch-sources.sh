@@ -44,5 +44,8 @@ git config --file "$svt/.git/config" --unset core.worktree
 git -c safe.directory='*' -C "$svt" rev-parse --is-inside-work-tree >/dev/null
 find "$tree" -path "$svt/.git" -prune -o -name .git -prune -exec rm -rf {} +
 rm -rf "$tree/.git"
-tar -C "$tmp" -cf - "sunshine-$version" | zstd -q -T0 -10 -o "$out"
+# written beside it and moved into place once whole: a run that was stopped half way leaves no tarball that a later build takes as good
+# (review N-812d)
+tar -C "$tmp" -cf - "sunshine-$version" | zstd -q -f -T0 -10 -o "$out.partial"
+mv -f "$out.partial" "$out"
 echo "wrote $out ($(du -h "$out" | cut -f1))"

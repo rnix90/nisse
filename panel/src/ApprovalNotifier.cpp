@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "ApprovalNotifier.h"
 
+#include <QPointer>
+
 namespace {
 const QString kTitle = QStringLiteral("nisse needs you");
 constexpr int kRecheckMs = 10000;
@@ -30,12 +32,20 @@ void ApprovalNotifier::pending(const QString &id, const QString &summary)
     m_seen.insert(id);
     if (m_hooks.windowActive())
         return;
-    if (m_hooks.micInUse()) {
-        m_held.insert(id, summary);
-        m_timer.start();
-        return;
-    }
-    announce(shorten(summary), {id});
+    m_checking.insert(id, summary);
+    QPointer<ApprovalNotifier> self(this);
+    m_hooks.micInUse([self, id](bool busy) {
+        if (!self || !self->m_checking.contains(id))
+            return; // gone, or decided while the microphone was checked
+        const QString summary = self->m_checking.take(id);
+        if (busy) {
+            self->m_held.insert(id, summary);
+            self->m_timer.start();
+            return;
+        }
+        if (!self->m_hooks.windowActive())
+            self->announce(shorten(summary), {id});
+    });
 }
 
 void ApprovalNotifier::announce(const QString &body, const QStringList &ids)
@@ -48,6 +58,7 @@ void ApprovalNotifier::announce(const QString &body, const QStringList &ids)
 
 void ApprovalNotifier::resolved(const QString &id)
 {
+    m_checking.remove(id);
     m_held.remove(id);
     if (m_held.isEmpty())
         m_timer.stop();
@@ -73,12 +84,27 @@ void ApprovalNotifier::recheck()
         m_timer.stop();
         return;
     }
-    if (m_hooks.micInUse())
+    if (m_rechecking)
         return;
-    const QString body = m_held.size() == 1 ? shorten(m_held.first())
-                                            : QStringLiteral("%1 approvals are waiting.").arg(m_held.size());
-    const QStringList ids = m_held.keys();
-    m_held.clear();
-    m_timer.stop();
-    announce(body, ids);
+    m_rechecking = true;
+    QPointer<ApprovalNotifier> self(this);
+    m_hooks.micInUse([self](bool busy) {
+        if (!self)
+            return;
+        self->m_rechecking = false;
+        // what is held is read now: approvals may have been decided, or the panel opened, while the microphone was checked
+        if (busy || self->m_held.isEmpty())
+            return;
+        if (self->m_hooks.windowActive()) {
+            self->m_held.clear();
+            self->m_timer.stop();
+            return;
+        }
+        const QString body = self->m_held.size() == 1 ? shorten(self->m_held.first())
+                                                      : QStringLiteral("%1 approvals are waiting.").arg(self->m_held.size());
+        const QStringList ids = self->m_held.keys();
+        self->m_held.clear();
+        self->m_timer.stop();
+        self->announce(body, ids);
+    });
 }

@@ -134,10 +134,21 @@ impl Tool for Connect {
                 ok("nmcli", run.run(&strings(&["sudo", "nmcli", "device", "wifi", "connect", ssid]), None)?)?;
             }
             Some(password) => {
-                let add = strings(&[
-                    "sudo", "nmcli", "connection", "add", "type", "wifi", "con-name", ssid, "ssid", ssid, "wifi-sec.key-mgmt", "wpa-psk",
-                ]);
-                ok("nmcli connection add", run.run(&add, None)?)?;
+                // a line end would add lines to the passwd-file below (review N-812d)
+                if password.chars().any(char::is_control) {
+                    return Err("The password holds a control character (a line end or a tab), so nothing was done.".into());
+                }
+                // a profile of that name is changed, not added again: a retry made duplicates, and `up id` could pick the stale one
+                let known = ok("nmcli connection show", run.run(&strings(&["nmcli", "-t", "-f", "NAME", "connection", "show"]), None)?)?;
+                let exists = known.stdout.lines().any(|line| terse(line).first().is_some_and(|n| n == ssid));
+                let change = if exists {
+                    strings(&["sudo", "nmcli", "connection", "modify", "id", ssid, "wifi-sec.key-mgmt", "wpa-psk"])
+                } else {
+                    strings(&[
+                        "sudo", "nmcli", "connection", "add", "type", "wifi", "con-name", ssid, "ssid", ssid, "wifi-sec.key-mgmt", "wpa-psk",
+                    ])
+                };
+                ok("nmcli connection", run.run(&change, None)?)?;
                 let secret = format!("802-11-wireless-security.psk:{password}\n");
                 let up = strings(&["sudo", "nmcli", "connection", "up", "id", ssid, "passwd-file", "/dev/stdin"]);
                 ok("nmcli connection up", run.run(&up, Some(secret.as_bytes()))?)?;

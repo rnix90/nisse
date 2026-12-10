@@ -104,10 +104,15 @@ def run(m, facts):
     # q2 to q3: the same process asks twice; the first ask shows the agent's box
     g.sh("rm -f /tmp/twice.out; (" + USER + "python3 /tmp/pk.py twice > /tmp/twice.out 2>&1 &) ; sleep 8")
     vm.shot("box.png")
+    # N-812d: what root can see while the box is up (the screen service is root and has no accessibility tree)
+    HELPERS = ("ps -eo user,pid,ppid,lstart,args | grep -i 'polkit-agent-helper' | grep -v grep; "
+               "systemctl list-units --all 'polkit-agent-helper*' --no-legend --no-pager; ls -l /run/polkit 2>&1 | head")
+    facts["helpers_while_box"] = g.marked(HELPERS)
     facts["q2_windows"] = g.marked("nisse-screen observe 2>&1 | head -c 600")
     vm.put("/tmp/pw", m.password.encode())
     g.sh("nisse-screen act type --text-stdin </tmp/pw >/dev/null; nisse-screen act key --key Return >/dev/null; rm -f /tmp/pw; sleep 6")
     vm.shot("after-password.png")
+    facts["helpers_after"] = g.marked(HELPERS)
     facts["q2_q3_twice"] = result(g.marked("cat /tmp/twice.out", 60))
     # q4: a new process of the same user, right after
     facts["q4_other_process"] = result(g.marked(USER + "python3 /tmp/pk.py zero 2>&1", 120))

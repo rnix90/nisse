@@ -18,7 +18,7 @@
 
 Name:           nisse-setup
 Version:        0.1
-Release:        20%{?dist}
+Release:        21%{?dist}
 Summary:        nisse's first-boot setup wizard (a fork of KDE Plasma Setup)
 License:        (GPL-2.0-or-later or GPL-3.0-or-later) and GPL-2.0-or-later and GPL-3.0-or-later and (LGPL-2.0-or-later or LGPL-3.0-or-later) and (LGPL-2.1-or-later or LGPL-3.0-or-later) and LGPL-2.1-or-later and BSD-2-Clause and CC0-1.0
 URL:            https://github.com/rnix90/nisse
@@ -129,6 +129,9 @@ cp -p %{_vpath_srcdir}/LICENSES/* licenses/
 %{_datadir}/nisse-setup/
 
 %changelog
+* Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-21
+- Review N-812d: the helper waits as long as the slowest choice apply, a refused answer is not shown as chosen, and the pages show they are busy
+
 * Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-20
 - The chip unlock page asks for a boot menu password too, typed twice, and hands it to nisse-tpm-unlock (N-518f)
 

@@ -3,8 +3,9 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// Claude asks for a secret (N-706): a password box on the Approvals page. Save puts the value in the wallet first (through
-// `store`, never through the daemon) and only then answers stored; Decline answers declined. Claude never sees the value.
+// Claude asks for a secret (N-706): a password box on the Approvals page. Save asks for the person's password (N-812a), then
+// puts the value in the wallet (through `store`, never through the daemon) and only then answers stored; Decline answers
+// declined. Claude never sees the value.
 ColumnLayout {
     id: root
     property var client
@@ -50,7 +51,13 @@ ColumnLayout {
             confirming = warned
             return
         }
-        var error = store.store(ask.name, value)
+        // the password box first (N-812a), so a cancelled box leaves nothing in the wallet (N-812d)
+        var error = client.confirm ? client.confirm() : ""
+        if (error !== "") {
+            errorText = error
+            return
+        }
+        error = store.store(ask.name, value)
         if (error !== "") {
             errorText = error
             return

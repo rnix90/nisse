@@ -112,7 +112,9 @@ impl Tool for Act {
         // in the way is refused instead of followed (second review of Milestone 2, M5)
         let dir = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
         let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-        let path = dir.join(format!("nisse-window-{}-{nonce}.js", std::process::id()));
+        // the script's name is this call's own: KWin refuses a name already loaded (a failed call's, another session's)
+        let name = format!("nisse-window-{}-{nonce}", std::process::id());
+        let path = dir.join(format!("{name}.js"));
         {
             use std::io::Write;
             let mut file = std::fs::OpenOptions::new()
@@ -125,10 +127,16 @@ impl Tool for Act {
         let p = path.to_string_lossy().to_string();
         let load = strings(&[
             "gdbus", "call", "--session", "--dest", "org.kde.KWin", "--object-path", "/Scripting", "--method",
-            "org.kde.kwin.Scripting.loadScript", &p, "nisse-window",
+            "org.kde.kwin.Scripting.loadScript", &p, &name,
         ]);
-        let loaded = ok("loading the KWin script", run.run(&load, None)?)?;
-        let id: String = loaded.stdout.chars().filter(|c| c.is_ascii_digit()).collect();
+        let loaded = run.run(&load, None).and_then(|out| ok("loading the KWin script", out));
+        // gdbus prints "(7,)"; KWin says -1 when it did not load the script (review N-812d: the digits alone read that as 1)
+        let id = loaded.as_ref().ok().and_then(|out| out.stdout.trim().trim_start_matches('(').trim_end_matches(')').trim_end_matches(',').trim().parse::<i64>().ok());
+        let Some(id) = id.filter(|id| *id >= 0) else {
+            let _ = std::fs::remove_file(&path);
+            loaded?;
+            return Err("KWin did not load the window script, so nothing was done.".into());
+        };
         let start = strings(&[
             "gdbus", "call", "--session", "--dest", "org.kde.KWin", "--object-path", "/Scripting", "--method",
             "org.kde.kwin.Scripting.start",
@@ -136,7 +144,7 @@ impl Tool for Act {
         let ran = run.run(&start, None);
         let unload = strings(&[
             "gdbus", "call", "--session", "--dest", "org.kde.KWin", "--object-path", "/Scripting", "--method",
-            "org.kde.kwin.Scripting.unloadScript", "nisse-window",
+            "org.kde.kwin.Scripting.unloadScript", &name,
         ]);
         let _ = run.run(&unload, None);
         let _ = std::fs::remove_file(&path);

@@ -77,13 +77,16 @@ impl KillSwitch {
                     let mut bad = path.clone().into_os_string();
                     bad.push(".bad");
                     let _ = std::fs::rename(&path, &bad);
+                    let engaged = KillStatus {
+                        engaged: true,
+                        by: Some("daemon".into()),
+                        reason: Some("the kill switch file was unreadable, so the AI stays stopped".into()),
+                        since: Some(now()),
+                    };
+                    // saved at once (review N-812d): the jobs read the file, and take a missing one as off
+                    save(&path, &engaged);
                     (
-                        KillStatus {
-                            engaged: true,
-                            by: Some("daemon".into()),
-                            reason: Some("the kill switch file was unreadable, so the AI stays stopped".into()),
-                            since: Some(now()),
-                        },
+                        engaged,
                         Some(
                             "kill switch file unreadable; kept as killswitch.json.bad; the switch starts on"
                                 .to_string(),

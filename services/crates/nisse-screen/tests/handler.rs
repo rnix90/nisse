@@ -159,6 +159,7 @@ fn setup(name: &str) -> (Service, World, Dirs) {
         leds: root.join("leds"),
         remote_flag: root.join("remote"),
         active: root.join("active"),
+        processes: root.join("proc"),
     };
     let world = World {
         frame: Rc::new(RefCell::new(Frame {
@@ -773,6 +774,18 @@ fn a_press_is_allowed_and_recorded_by_the_controls_name_without_touching_a_devic
     assert!(log.contains("act press control=Save As..."), "{log}");
 }
 
+// N-812d (review of N-812a): a press marks the screen as in use like any act, so the daemon can tell that a click on one of the
+// panel's person-only controls came from the AI and refuse it while the person's password is still kept.
+#[test]
+fn a_press_marks_the_screen_as_in_use() {
+    let (mut service, _, dirs) = setup("press-mark");
+    ok(&mut service, &caller(), observe());
+    let mark = dirs.active.join(me().to_string());
+    let _ = std::fs::remove_file(&mark);
+    ok(&mut service, &caller(), press("Save"));
+    assert!(mark.exists(), "a press leaves no mark");
+}
+
 #[test]
 fn a_press_takes_a_controls_name_and_nothing_else() {
     let (mut service, world, _) = setup("press-only");
@@ -801,4 +814,52 @@ fn the_person_and_the_kill_switch_stop_a_press_too() {
     *world.person.borrow_mut() = Some(Duration::from_secs(4));
     ok(&mut service, &caller(), Op::Stop { engaged: true });
     assert_eq!(err(&mut service, &caller(), press("Yes")).kind, ErrorKind::Stopped);
+}
+
+// N-812d (review of N-812a, S1): while polkit's password box is up (its root helper runs, seen 2026-12-10:
+// /usr/lib/polkit-1/polkit-agent-helper-1 USER), the service types, presses and clicks nothing, whoever asks: the AI's screen
+// tools, the command line or a client of its own. The box is the person's to answer. Looking and waiting go on.
+fn password_box(dirs: &Dirs, up: bool) {
+    let proc = dirs.processes.join("4049");
+    if up {
+        std::fs::create_dir_all(&proc).unwrap();
+        std::fs::write(proc.join("cmdline"), b"/usr/lib/polkit-1/polkit-agent-helper-1\0tester\0").unwrap();
+    } else {
+        let _ = std::fs::remove_dir_all(&proc);
+    }
+}
+
+#[test]
+fn nothing_is_typed_pressed_or_clicked_while_a_password_box_is_up() {
+    let (mut service, world, dirs) = setup("password-box");
+    std::fs::create_dir_all(dirs.processes.join("1")).unwrap();
+    std::fs::write(dirs.processes.join("1").join("cmdline"), b"/usr/lib/systemd/systemd\0").unwrap();
+    ok(&mut service, &caller(), observe());
+    password_box(&dirs, true);
+    for act in [
+        ActArgs { text: Some("hunter2".into()), ..ActArgs::new(ActKind::Type) },
+        ActArgs { key: Some("Return".into()), ..ActArgs::new(ActKind::Key) },
+        ActArgs { x: Some(10), y: Some(10), ..ActArgs::new(ActKind::Click) },
+        ActArgs { control: Some("OK".into()), ..ActArgs::new(ActKind::Press) },
+    ] {
+        let refused = err(&mut service, &caller(), Op::Act(act));
+        assert_eq!(refused.kind, ErrorKind::Invalid);
+        assert!(refused.message.contains("password box"), "{}", refused.message);
+    }
+    assert!(world.events.borrow().is_empty(), "nothing reached the device");
+    ok(&mut service, &caller(), observe());
+    password_box(&dirs, false);
+    ok(&mut service, &caller(), Op::Act(ActArgs { key: Some("Return".into()), ..ActArgs::new(ActKind::Key) }));
+    assert!(!world.events.borrow().is_empty());
+}
+
+// N-812d (review, S8): observe looks at the session again once the picture is taken; one that changed hands meanwhile (another
+// person switched in) gives no picture, since the fallback reads whatever the card shows
+#[test]
+fn a_picture_taken_while_another_session_took_the_screen_is_not_given() {
+    let (mut service, world, dirs) = setup("observe-switch");
+    *world.switch_at_picture.borrow_mut() = true;
+    assert_eq!(err(&mut service, &caller(), observe()).kind, ErrorKind::Stale);
+    let saved = std::fs::read_dir(dirs.pictures.join(caller().uid.to_string())).map(|d| d.count()).unwrap_or(0);
+    assert_eq!(saved, 0, "no picture was saved for the caller");
 }

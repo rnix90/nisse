@@ -19,6 +19,9 @@ TestCase {
         property var asks: []
         property var answered: []
         property var ledger: ({})
+        property string confirmFail: ""
+        property int confirms: 0
+        function confirm() { confirms += 1; return confirmFail }
         signal reconnected()
         function secretLedger() { return JSON.stringify(ledger) }
         signal secretRequested(string id, string name, string why, string session)
@@ -46,6 +49,8 @@ TestCase {
     function make() {
         client.answered = []
         client.ledger = ({})
+        client.confirmFail = ""
+        client.confirms = 0
         store.stored = []
         store.fail = ""
         var v = createTemporaryObject(view, tc, { client: client, store: store })
@@ -71,6 +76,24 @@ TestCase {
         compare(store.stored, [["github-token", "ghp_s3cret"]])
         compare(client.answered, [["a1", "stored"]])
         compare(findChild(v, "ask_a1"), null)
+    }
+
+    // N-812d (review of N-812a): the password box comes before the wallet: a cancelled box saves nothing and answers nothing.
+    function test_the_password_box_comes_before_the_wallet() {
+        client.asks = [ask()]
+        var v = make()
+        client.confirmFail = "The confirmation was cancelled, so nothing was done."
+        findChild(v, "askValue_a1").text = "ghp_s3cret"
+        mouseClick(findChild(v, "askSave_a1"))
+        compare(client.confirms, 1)
+        compare(store.stored, [])
+        compare(client.answered, [])
+        compare(v.errorText, "The confirmation was cancelled, so nothing was done.")
+        verify(findChild(v, "ask_a1") !== null, "the ask stays")
+        client.confirmFail = ""
+        mouseClick(findChild(v, "askSave_a1"))
+        compare(store.stored, [["github-token", "ghp_s3cret"]])
+        compare(client.answered, [["a1", "stored"]])
     }
 
     // N-812c: saving over a secret of the same name asks first; the AI can name any secret, and a replaced value is gone.

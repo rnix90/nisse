@@ -153,7 +153,8 @@ pub fn create(paths: &Paths, job: &Job, run: &mut dyn Runner) -> Result<(), Stri
     if registry_file(paths, &job.name).exists() {
         return Err(format!("There is already a job called {}.", job.name));
     }
-    let check = run.run(&["systemd-analyze".into(), "calendar".into(), job.schedule.clone()], None)?;
+    // "--" first, so a schedule such as -h is judged as a schedule and not taken as an option (review N-812d)
+    let check = run.run(&["systemd-analyze".into(), "calendar".into(), "--".into(), job.schedule.clone()], None)?;
     if check.status != 0 {
         return Err(format!("{:?} is not a schedule systemd understands: {}", job.schedule, check.stderr.trim()));
     }

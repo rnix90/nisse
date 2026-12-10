@@ -6,8 +6,8 @@
 #include <QVariantAnimation>
 #include <functional>
 
-// The rules of the panel as a docked sidebar (N-415a). The sidebar is a layer-shell surface on the right screen edge that stays
-// mapped all the time; sliding it is a change of its margin: 0 is fully shown, minus its width is out of sight. This class owns
+// The rules of the panel as a docked sidebar (N-415a). The sidebar is a layer-shell surface on the right screen edge, mapped before it
+// slides in and unmapped once it has slid out; sliding it is a change of its margin: 0 is fully shown, minus its width is out of sight. This class owns
 // WHEN it is open and how it slides; a function given to it does the real margin change (layer-shell in the app, a fake in the
 // test), so the rules are tested without a compositor.
 //

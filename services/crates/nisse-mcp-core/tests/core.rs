@@ -191,3 +191,20 @@ fn the_fake_runner_records_a_spawn() {
     fake.spawn(&["gtk-launch".into(), "org.kde.kate".into()]).unwrap();
     assert_eq!(fake.ran(), ["gtk-launch org.kde.kate"]);
 }
+
+// Review N-812d (S4, S18): stdin is written while the output is read, so a command that echoes a large input (sudo tee) cannot fill
+// both pipes and hang; a command that never reads its stdin is not a failure; and nothing is left as a zombie.
+#[test]
+fn a_large_input_echoed_back_does_not_hang_and_an_unread_one_is_not_a_failure() {
+    use nisse_mcp_core::{Runner, SystemRunner};
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let big = vec![b'a'; 400_000];
+        let echoed = SystemRunner.run(&["cat".to_string()], Some(&big)).map(|o| o.stdout.len());
+        let unread = SystemRunner.run(&["true".to_string()], Some(&big)).map(|o| o.status);
+        let _ = tx.send((echoed, unread));
+    });
+    let (echoed, unread) = rx.recv_timeout(std::time::Duration::from_secs(20)).expect("the runner hung on a large input");
+    assert_eq!(echoed, Ok(400_000));
+    assert_eq!(unread, Ok(0));
+}

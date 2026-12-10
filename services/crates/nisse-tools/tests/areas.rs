@@ -32,6 +32,8 @@ fn wifi_scan_reads_nmcli_terse_output() {
 fn wifi_connect_hands_the_password_on_standard_input_not_the_command_line() {
     let mut fake = FakeRunner::default();
     fake.answer("sudo nmcli", 0, "", "");
+    // the known profiles (none here)
+    fake.answer("nmcli", 0, "", "");
     call("connect_wifi", json!({"ssid": "Home", "password": "hunter2!"}), &mut fake).unwrap();
     let ran = fake.ran().join("\n");
     assert!(!ran.contains("hunter2"), "{ran}");
@@ -93,6 +95,10 @@ fn bluetooth_takes_only_known_actions_and_a_proper_address() {
 fn a_kde_setting_change_records_the_old_value_and_can_be_put_back() {
     let state = std::env::temp_dir().join(format!("nisse-kde-{}", std::process::id()));
     std::env::set_var("XDG_STATE_HOME", &state);
+    // the person's own file sets it (review N-812d: a value only the defaults give is deleted on restore instead)
+    std::env::set_var("XDG_CONFIG_HOME", state.join("config"));
+    std::fs::create_dir_all(state.join("config")).unwrap();
+    std::fs::write(state.join("config/kdeglobals"), "[General]\nColorScheme=BreezeDark\n").unwrap();
     let mut fake = FakeRunner::default();
     fake.answer("kreadconfig6", 0, "BreezeDark\n", "");
     fake.answer("kwriteconfig6", 0, "", "");

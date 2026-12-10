@@ -8,8 +8,9 @@ import QtQuick.Layouts
 ColumnLayout {
     id: root
     // what pairing means; Settings shows it behind the help button beside "Paired Devices" (N-518a)
-    readonly property string explanation: "A paired device (your phone) gets full access: it can do what this panel does, except "
-        + "pair or revoke devices. Each device has its own key and the daemon checks every call it makes. If one is lost, revoke it here."
+    readonly property string explanation: "A paired device (your phone) gets full access, or Approving Only. Full access can do most "
+        + "of what this panel does, but never pair or revoke devices, undo, scheduled jobs, secrets or setup: those stay on this "
+        + "computer. Each device has its own key and the daemon checks every call it makes. If one is lost, revoke it here."
     property var client
     // The clock in unix seconds; a property so tests can set it.
     property real nowSecs: Math.floor(Date.now() / 1000)

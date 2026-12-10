@@ -13,17 +13,6 @@ bin="${NISSE_RETRY_BIN:-/usr/bin}"
 
 log() { echo "nisse-extras-retry: $*"; }
 
-if ! out="$("$bin/nisse-choices" apply --id extras 2>&1)"; then
-    status=failed
-else
-    status=ok
-fi
-line="$(printf '%s\n' "$out" | grep -E '^(ok|FAIL) +extras:' | head -1)"
-if [ -z "$line" ]; then
-    log "the choices engine gave no answer for extras ($status): $(printf '%s' "$out" | head -c 200 | tr -c '[:print:]' ' ')"
-    exit 0
-fi
-
 # one plain line of ASCII, no quotes, at most 220 characters: it is put in a notice, never run
 clean() { printf '%s' "$1" | tr -c 'A-Za-z0-9 .,:;()/_+-' ' ' | tr -s ' ' | head -c 220; }
 
@@ -38,21 +27,37 @@ notify() { # title body
     done
 }
 
-case "$line" in
-    *"already in place"*)
-        exit 0
-        ;;
-    *applied*)
-        log "the options you chose in setup are installed"
-        notify "Optional Software Installed" "The options you chose in setup are now installed."
-        ;;
-    FAIL*)
-        why="$(clean "${line#FAIL extras: }")"
-        log "could not install: $why"
-        case "$line" in
-            *"no network"*) ;;
-            *) notify "Optional Software Not Installed" "Some options you chose in setup could not be installed: $why. nisse will try again at the next start." ;;
-        esac
-        ;;
-esac
+# Applies one menu again and tells the person how it went. $1: the choice id; $2: what its options are called in a notice.
+retry() { # id what
+    if ! out="$("$bin/nisse-choices" apply --id "$1" 2>&1)"; then
+        status=failed
+    else
+        status=ok
+    fi
+    line="$(printf '%s\n' "$out" | grep -E "^(ok|FAIL) +$1:" | head -1)"
+    if [ -z "$line" ]; then
+        log "the choices engine gave no answer for $1 ($status): $(printf '%s' "$out" | head -c 200 | tr -c '[:print:]' ' ')"
+        return
+    fi
+    case "$line" in
+        *"already in place"*)
+            ;;
+        *applied*)
+            log "the $2 you chose in setup are installed"
+            notify "Optional Software Installed" "The $2 you chose in setup are now installed."
+            ;;
+        FAIL*)
+            why="$(clean "${line#FAIL $1: }")"
+            log "could not install the $2: $why"
+            case "$line" in
+                *"no network"*) ;;
+                *) notify "Optional Software Not Installed" "Some $2 you chose in setup could not be installed: $why. nisse will try again at the next start." ;;
+            esac
+            ;;
+    esac
+}
+
+retry extras options
+# the board families say they are tried again at the next start too (review N-812d: only the options were)
+retry boards "board tools"
 exit 0

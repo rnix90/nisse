@@ -144,6 +144,15 @@ ColumnLayout {
         opacity: 0.8
         text: "Claude could read one it types on the screen."
     }
+    // N-812d (Bert, 2026-12-10: allowed, said plainly): a saved login password lets Claude get past the password box of N-812a
+    Label {
+        objectName: "loginWarning"
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        opacity: 0.8
+        text: "Your login password saved here lets Claude unlock the screen, and also answer the password boxes that guard your "
+            + "approvals and settings."
+    }
 
     // ---- the rest, where it lives
     Label { text: "Wallet"; font.bold: true; visible: walletList.count > 0 }

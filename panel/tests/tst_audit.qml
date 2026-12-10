@@ -114,6 +114,28 @@ TestCase {
         compare(last().since, undefined)
     }
 
+    // review N-812d: the panel runs from login, so "Last Hour" is counted from the search, not from the panel's start
+    function test_the_time_range_is_counted_from_the_search() {
+        view.nowSecs = 0
+        view.rangeSeconds = 3600
+        var since = Date.parse(view.queryObject().since) / 1000
+        var expected = Date.now() / 1000 - 3600
+        verify(Math.abs(since - expected) < 60, since + " vs " + expected)
+        view.nowSecs = 1794700000
+    }
+
+    // review N-812d: Clear puts every filter box back, not only some
+    function test_clear_puts_every_filter_box_back() {
+        // picked as a person picks (the control's own setter, which emits activated); a script's assignment would drop the binding
+        findChild(view, "rangeBox").incrementCurrentIndex()
+        findChild(view, "sessionBox").incrementCurrentIndex()
+        compare(view.rangeSeconds, 3600)
+        compare(findChild(view, "sessionBox").currentIndex, 1)
+        view.clearFilters()
+        compare(findChild(view, "rangeBox").currentIndex, 0)
+        compare(findChild(view, "sessionBox").currentIndex, 0)
+    }
+
     function test_paging_asks_for_the_next_and_the_previous_page() {
         stub.reply = { records: [rec(1)], total: 250, scanned: 250, offset: 0, limit: 100 }
         view.search()

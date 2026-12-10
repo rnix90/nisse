@@ -12,13 +12,14 @@ pub fn tools() -> Vec<Box<dyn Tool>> {
     vec![Box::new(Ports), Box::new(Read), Box::new(Flash)]
 }
 
-/// A serial device: /dev/ttyUSBn, /dev/ttyACMn, /dev/ttySn, a /dev/serial/by-id link, or a pseudo-terminal (tests).
+/// A serial device: /dev/ttyUSBn, /dev/ttyACMn, /dev/ttySn or a /dev/serial/by-id link. Not a pseudo-terminal: that is the person's
+/// own terminal, which a read would break and whose typing it would hand over (review N-812d).
 fn serial(port: &str) -> bool {
     let num = |rest: &str| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_digit());
     if let Some(name) = port.strip_prefix("/dev/serial/by-id/") {
         return !name.is_empty() && !name.contains('/') && !name.starts_with('.');
     }
-    ["/dev/ttyUSB", "/dev/ttyACM", "/dev/ttyS", "/dev/pts/"].iter().any(|p| port.strip_prefix(p).is_some_and(num))
+    ["/dev/ttyUSB", "/dev/ttyACM", "/dev/ttyS"].iter().any(|p| port.strip_prefix(p).is_some_and(num))
 }
 
 struct Ports;
@@ -114,7 +115,13 @@ impl Tool for Flash {
     fn undo(&self) -> &'static str {
         "Flash the earlier firmware again, if it was kept."
     }
-    fn guard(&self, _input: &Value) -> Guard {
+    fn guard(&self, input: &Value) -> Guard {
+        // a secret written to a board leaves the computer (review N-812d): held as reading it is
+        let file = input["file"].as_str().unwrap_or("");
+        let home = std::env::var("HOME").unwrap_or_default();
+        if crate::files::classify(file, &home) == crate::files::PathClass::Secret {
+            return Guard::Held { class: "secret", reason: format!("would write {file}, a secret, to a board") };
+        }
         Guard::Free
     }
     fn call(&self, input: &Value, run: &mut dyn Runner) -> Result<Value, String> {

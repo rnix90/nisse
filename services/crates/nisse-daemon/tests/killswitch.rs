@@ -88,6 +88,10 @@ fn a_damaged_file_fails_closed_and_says_so() {
     assert!(k.status().engaged, "when in doubt the AI stays stopped");
     assert!(warning.unwrap().contains("kill switch"));
     assert!(dir.join("killswitch.json.bad").exists());
+    // review N-812d (S20): the engaged state is saved at once, so the jobs (which read the file, and take a missing one as off)
+    // stop too
+    let saved = fs::read_to_string(&path).expect("the engaged state is saved");
+    assert!(saved.contains("\"engaged\":true"), "{saved}");
     assert!(k.release("desktop", 1), "and one click releases it");
 }
 

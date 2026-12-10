@@ -241,3 +241,23 @@ fn a_change_of_modifier_waits_for_the_keys_before_it_and_before_the_keys_after_i
         }
     }
 }
+
+// Review N-812d (S11): `echo pw | nisse-secrets store x` saves the newline too. It was typed as an early Return, and then a second
+// Return was pressed, which could answer the next dialog; a tab moved the focus. One line end is dropped; any other control
+// character is refused before anything is typed.
+#[test]
+fn a_saved_password_s_line_end_is_dropped_and_other_control_characters_refused() {
+    let us = KeyTable::from_names("us", "").unwrap();
+    let mut plain = Fake::new();
+    type_password(&mut plain, "pw", Some(&us)).unwrap();
+    for saved in ["pw\n", "pw\r\n"] {
+        let mut fake = Fake::new();
+        type_password(&mut fake, saved, Some(&us)).unwrap();
+        assert_eq!(fake.seen, plain.seen, "{saved:?}");
+    }
+    for bad in ["p\tw", "pw\n\n", "p\u{1b}w"] {
+        let mut fake = Fake::new();
+        assert!(type_password(&mut fake, bad, Some(&us)).is_err(), "{bad:?}");
+        assert!(fake.seen.is_empty(), "{bad:?}");
+    }
+}

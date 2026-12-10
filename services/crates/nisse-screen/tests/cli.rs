@@ -97,13 +97,11 @@ fn nonsense_is_refused() {
 }
 
 #[test]
-fn a_saved_password_is_typed_by_name_and_kept_in_the_wallet() {
-    // the value is looked up in the person's wallet before the act is sent (N-706); the line names it only
-    let named = ActArgs {
-        name: Some("login".into()),
-        ..ActArgs::new(ActKind::Password)
-    };
-    assert_eq!(send("act password --name login").0, Op::Act(named));
+fn a_saved_password_is_typed_by_the_screen_tools_not_the_command_line() {
+    // review N-812d: the command line cannot check that a password field has the focus (N-812b), so it would type a saved password
+    // into any text box, where a picture shows it; only the AI's screen tools type one
+    let refused = parse(&args("act password --name login")).unwrap_err();
+    assert!(refused.contains("screen tools"), "{refused}");
     // saving, listing and removing are nisse's secrets now: Settings, under Secrets
     for line in ["password set login", "password list", "password remove login", "password set login hunter2"] {
         let error = parse(&args(line)).unwrap_err();

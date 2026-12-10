@@ -35,6 +35,8 @@ pub const METHODS: &[&str] = &[
     "AnswerSecret",
     "RemoveSecret",
     "RunSetup",
+    // the password box alone, before the panel puts a secret in the wallet (N-812d)
+    "Confirm",
 ];
 
 /// root's marker: where it exists the confirmation is not asked (the machines the harness installs, which have no one to type a
@@ -51,6 +53,16 @@ pub fn off(marker: bool, env: Option<&str>, debug: bool) -> bool {
 pub fn is_off() -> bool {
     let env = std::env::var("NISSE_CONFIRM").ok();
     off(std::path::Path::new(OFF_MARKER).exists(), env.as_deref(), cfg!(debug_assertions))
+}
+
+/// No confirmed method while the AI uses the screen (N-812d): the password is kept a few minutes for the panel's process, so
+/// a click on the panel's own controls then could be the AI's screen tools. The person tries again a few seconds later.
+pub fn screen_free(screen_busy: bool) -> Result<(), String> {
+    if screen_busy {
+        Err("The AI is using the screen, so nothing was done. Try again in a few seconds.".to_string())
+    } else {
+        Ok(())
+    }
 }
 
 /// The start time of a process, field 22 of `/proc/PID/stat`. polkit names a process by its pid and start time, so a pid that

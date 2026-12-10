@@ -154,5 +154,7 @@ TestCase {
         var note = view.explanation
         verify(note.indexOf("full access") >= 0, note)
         verify(note.indexOf("revoke") >= 0, note)
+        // review N-812d: it says what a device may never do, and that a device can be made an approver only
+        verify(note.indexOf("undo") >= 0 && note.indexOf("secrets") >= 0 && note.indexOf("Approving Only") >= 0, note)
     }
 }

@@ -5,7 +5,9 @@
 #   nisse-fetch-board esp-idf       ESP-IDF into /opt/esp-idf and its tools (ESP-IDF's own installer) into /opt/espressif
 #   nisse-fetch-board arduino-cli   Arduino's command line tool into /usr/local/bin
 #   nisse-fetch-board pico          the Pico SDK into /opt/pico-sdk, and picotool built and installed into /usr/local
-# Every download is pinned (a git commit, or a sha256) in extras.d/boards.pins and checked BEFORE anything is installed or run. Removal is the
+# Every download nisse makes is pinned (a git commit, or a sha256) in extras.d/boards.pins and checked BEFORE anything is installed or run.
+# What a vendor's own installer then fetches is not: ESP-IDF's install.sh downloads its tools against its own checksums and pip-installs
+# Python packages from PyPI without hashes (review N-812d). Removal is the
 # catalog's remove_paths. NISSE_BOARDS_ROOT (a prefix for the install folders), NISSE_BOARDS_BIN (where git, curl and cmake are) and
 # NISSE_BOARDS_PINS are for tests.
 set -u

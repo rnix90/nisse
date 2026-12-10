@@ -3,7 +3,7 @@
 
 Name:           nisse-hw
 Version:        0.1
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        nisse hardware detection and kernel routing
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -12,6 +12,8 @@ BuildRequires:  systemd-rpm-macros
 Requires:       python3
 Requires:       dnf5-plugins
 Requires:       nisse-release-common
+# the RPM Fusion key the pre-T2 Mac profile imports before it installs RPM Fusion's release package
+Requires:       distribution-gpg-keys
 %{?systemd_requires}
 
 Source1:        nisse-hwroute.service
@@ -67,6 +69,9 @@ install -Dpm 0644 %{SOURCE4} %{buildroot}%{_datadir}/anaconda/post-scripts/90-ni
 %{_datadir}/anaconda/post-scripts/90-nisse-hwroute.ks
 
 %changelog
+* Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
+- The pre-T2 Mac route checks RPM Fusion's signature, and hwroute no longer holds the boot targets (review N-812d)
+
 * Mon Nov 02 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
 - Stop owning /usr/share/nisse (nisse-release-common does) and require that package
 

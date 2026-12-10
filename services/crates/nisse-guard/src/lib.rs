@@ -68,9 +68,12 @@ pub fn classify(tool: &str, input: &Value, cx: &Context) -> Verdict {
             .and_then(|cmd| bash(cmd, cx, 0))
     } else if tool == "Write" || tool == "Edit" || tool == "NotebookEdit" {
         let path = input.get("file_path").or_else(|| input.get("notebook_path")).and_then(Value::as_str);
-        // an edit changes part of a file and is free (as it was); Write replaces the whole file
+        // an edit changes part of a file and is free (as it was); Write replaces the whole file. nisse's state and the person's
+        // own units are held whatever the tool (review N-812d: a job's command, the kill switch and the settings are read again later)
         path.and_then(|path| {
-            secret_path(path, cx, tool).or_else(|| if tool == "Write" { overwrite_check(path, cx, "Write replaces") } else { None })
+            secret_path(path, cx, tool)
+                .or_else(|| state_path(path, cx, tool))
+                .or_else(|| if tool == "Write" { overwrite_check(path, cx, "Write replaces") } else { None })
         })
     } else if tool == "Read" || tool == "Grep" || tool == "Glob" {
         // Milestone 2 review: the built-in tools read a secret as easily as cat does
@@ -92,20 +95,6 @@ pub fn classify(tool: &str, input: &Value, cx: &Context) -> Verdict {
 
 // ---- paths
 
-fn normalize(path: &str) -> String {
-    let mut parts: Vec<&str> = Vec::new();
-    for part in path.split('/') {
-        match part {
-            "" | "." => {}
-            ".." => {
-                parts.pop();
-            }
-            p => parts.push(p),
-        }
-    }
-    format!("/{}", parts.join("/"))
-}
-
 /// An absolute, normalized path for `word`, with `~` and `$HOME` read as the home directory. None when the word
 /// holds another variable or a substitution (the path cannot be known).
 fn resolve(word: &str, cx: &Context) -> Option<String> {
@@ -119,10 +108,12 @@ fn resolve(word: &str, cx: &Context) -> Option<String> {
     if w.contains('$') {
         return None;
     }
+    // taken in the kernel's order, links first, so a `..` after a link leaves the link's target (review N-812d); the files tool
+    // decides the same way
     if w.starts_with('/') {
-        Some(normalize(&w))
+        Some(nisse_tools::files::real(&w))
     } else {
-        Some(normalize(&format!("{}/{}", cx.cwd, w)))
+        Some(nisse_tools::files::real(&format!("{}/{}", cx.cwd, w)))
     }
 }
 
@@ -906,10 +897,19 @@ fn secret(cmd: &str, args: &[&str], cx: &Context) -> Option<Hit> {
 
 // ---- leaving nisse's watch (second review of Milestone 2, C1)
 
-/// Where nisse keeps what only the person may change: the kill switch, the paired devices, the settings.
+/// Where nisse keeps what only the person may change: the kill switch, the paired devices, the settings, the jobs; and the
+/// person's own units, which run outside nisse's watch (review N-812d).
 fn is_nisse_state(path: &str, cx: &Context) -> bool {
     let home = cx.home.trim_end_matches('/');
-    within(path, &format!("{home}/.local/state/nisse")) || within(path, &format!("{home}/.config/nisse"))
+    within(path, &format!("{home}/.local/state/nisse"))
+        || within(path, &format!("{home}/.config/nisse"))
+        || within(path, &format!("{home}/.config/systemd/user"))
+}
+
+/// Held when an editor would change nisse's state (review N-812d).
+fn state_path(path: &str, cx: &Context, who: &str) -> Hit {
+    let abs = resolve(path, cx)?;
+    is_nisse_state(&abs, cx).then(|| (Category::Protected, format!("{who} changes {abs}, which holds what only the person may change")))
 }
 
 /// The AI runs under the person's account, so it could leave its own cgroup (the daemon tells it from the person by the
@@ -922,6 +922,11 @@ fn escape(cmd: &str, args: &[&str], cx: &Context) -> Option<Hit> {
     }
     match cmd {
         "systemd-run" => return held("systemd-run starts a process where nisse cannot see or stop it"),
+        // review N-812d: the screen's command line has none of the screen tools' checks (the password box, the focus), and
+        // run_with_secret could pipe a secret into it; the AI's screen tools act on the screen
+        "nisse-screen" if args.iter().find(|a| !a.starts_with('-')) == Some(&"act") => {
+            return held("nisse-screen act acts on the screen without the screen tools' checks; use the screen tools")
+        }
         "systemctl" | "loginctl" if args.contains(&"--user") || cmd == "loginctl" => {
             let verb = args.iter().find(|a| !a.starts_with('-')).copied().unwrap_or("");
             const SAFE: &[&str] = &[
@@ -956,8 +961,10 @@ fn own_tool(name: &str, input: &Value, cx: &Context) -> Option<Hit> {
     let declared = nisse_tools::registry().guard(name, input)?;
     if name == nisse_tools::jobs::CREATE || name == nisse_tools::secrets::RUN {
         // a job's command runs later with nobody asked: making the job is judged by its command, once (N-701); a command run
-        // with a secret is judged the same way, so a secret sent somewhere needs the person's yes (N-706)
-        return Some(input.get("command").and_then(Value::as_str).and_then(|cmd| bash(cmd, cx, 0)));
+        // with a secret is judged the same way, so a secret sent somewhere needs the person's yes (N-706). Both run in the home
+        // (a user unit's folder, and the tools server's), not the session's folder, so they are judged there (review N-812d)
+        let home = Context { cwd: cx.home, home: cx.home, exists: cx.exists };
+        return Some(input.get("command").and_then(Value::as_str).and_then(|cmd| bash(cmd, &home, 0)));
     }
     if name == "git" {
         // the same rules as git in the shell, and no -c that can make git run something else (an alias can be a push)

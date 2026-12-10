@@ -131,6 +131,7 @@ arguments name the client device (required where listed); the pairing in N-221 w
 | `RemoveJob(name)` | stops a quiet job's timer and deletes it, the person's Stop button (N-701); the audit record `job-removed` (actor `person`); an unknown name is an error in words. Not offered to paired devices |
 | `RequestSecret(name, why, session)` | the AI asks the person for a secret (N-706): returns the ask's id at once and sends `SecretRequested`; the audit record `secret-asked` (name and why, never a value) |
 | `WaitSecret(id, seconds)` | waits up to `seconds` (1 to 60) for the answer: `pending`, `stored`, `declined` or `timed out` (15 minutes after the ask); an unknown id is an error |
+| `Confirm()` | the password box alone (N-812d): the panel asks it before it puts a secret in the wallet; person-only and confirmed like the methods that change something |
 | `AnswerSecret(id, answer)` | the panel's answer, `stored` (it put the value in the wallet itself; the daemon never sees a value) or `declined`; once only; the audit record `secret-answered` |
 | `PendingSecrets` | the asks still waiting, oldest first, one JSON object per string: `id`, `name`, `why`, `session`, `asked_at` (unix seconds) |
 | `ListSecrets` | every secret this computer keeps, by area, without a value, as one JSON object (`nisse`, `wallet`, `wifi`, `keys`, `browser`, `errors`; `nisse_secrets::ledger`) |

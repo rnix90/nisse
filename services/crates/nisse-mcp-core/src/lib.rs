@@ -187,10 +187,26 @@ impl Runner for SystemRunner {
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|e| format!("could not start {program}: {e}"))?;
-        if let (Some(data), Some(mut pipe)) = (stdin, child.stdin.take()) {
-            pipe.write_all(data).map_err(|e| format!("could not write to {program}: {e}"))?;
-        }
+        // stdin is written from a thread of its own while the output is read (review N-812d): a command that echoes a large input
+        // (sudo tee) otherwise fills both pipes and both sides wait for ever. A command that does not read its stdin closes the
+        // pipe early; that is not a failure of the command.
+        let writer = match (stdin, child.stdin.take()) {
+            (Some(data), Some(mut pipe)) => {
+                let data = data.to_vec();
+                Some(std::thread::spawn(move || match pipe.write_all(&data) {
+                    Err(e) if e.kind() != std::io::ErrorKind::BrokenPipe => Err(e.to_string()),
+                    _ => Ok(()),
+                }))
+            }
+            _ => None,
+        };
         let out = child.wait_with_output().map_err(|e| format!("{program} failed: {e}"))?;
+        if let Some(writer) = writer {
+            writer
+                .join()
+                .unwrap_or_else(|_| Err("the writer stopped".into()))
+                .map_err(|e| format!("could not write to {program}: {e}"))?;
+        }
         Ok(Output {
             status: out.status.code().unwrap_or(-1),
             stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -200,14 +216,18 @@ impl Runner for SystemRunner {
 
     fn spawn(&mut self, argv: &[String]) -> Result<(), String> {
         let (program, args) = argv.split_first().ok_or("nothing to run")?;
-        Command::new(program)
+        let mut child = Command::new(program)
             .args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
-            .map(|_| ())
-            .map_err(|e| format!("could not start {program}: {e}"))
+            .map_err(|e| format!("could not start {program}: {e}"))?;
+        // reaped when it ends, so a launched app leaves no zombie for the life of the server (review N-812d)
+        std::thread::spawn(move || {
+            let _ = child.wait();
+        });
+        Ok(())
     }
 }
 

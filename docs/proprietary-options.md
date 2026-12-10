@@ -122,14 +122,16 @@ the taskbar page lists the launchers.
   `application/xhtml+xml`) in `/etc/xdg/mimeapps.list`. A failed download exits 1, says so, and leaves the default as it was.
 - `nisse-extras ensure ID` is new: it installs one catalog option if it is not installed and leaves every other option as it is (`apply`
   with a list would remove what is not on it). Firefox is a catalog option of its own (`45-firefox.toml`, no repository, no Accept
-  dialog), so it also shows on the options page, ticked once installed.
+  dialog), so it also shows on the options page, ticked once installed. What ensure installs is marked kept (N-812d, K1): it belongs to
+  the browser choice, not to the options page's answer, so applying that answer (the retry at every start applies it) never removes it.
+  Ticking it on the options page makes it the answer's again; ensure never removes anything, a half-done post step included (K3).
 - The package ships `/etc/xdg/mimeapps.list` with Chromium as the default for the four keys, so a person who never chose already has
   it, and nothing is applied at boot (`boot = false`). A person's own `~/.config/mimeapps.list` still wins.
 - **Decision I made, for Bert to change:** the generic choices page has no Accept dialog, so the Google Chrome terms notice is in the
   choice's description ("picking it means you accept the Google Chrome Terms of Service at google.com/chrome/terms"), where the extras page
   opens the dialog for the same package. If Bert wants the dialog, Chrome moves out of this choice and the default-browser setting goes
   on the options page instead.
-- Limits: unticking Firefox or Chrome on the options page afterwards removes the browser but leaves it named as the default (links then
+- Limits: ticking Firefox or Chrome on the options page and unticking it afterwards removes the browser but leaves it named as the default (links then
   open in whatever else handles them); a download that failed offline is not retried at boot (the retry service only knows the options
   page's answer). What a real reader (`gio mime`, `xdg-mime`) makes of the file is not proved here: `gio mime` did not answer in a
   plain scratch environment either way, so it is an ISO-level check (the browser block in `tests/iso/test_iso_contents.sh` checks the

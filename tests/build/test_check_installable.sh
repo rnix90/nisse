@@ -37,6 +37,19 @@ echo "ok   the Qt 6.11 drift is caught with the cause named"
 if NISSE_DNF="$tmp/dnf-odd" bash tools/rpm/check-installable.sh > "$tmp/out" 2>&1; then fail "unexpected dnf output passed"; fi
 echo "ok   unexpected dnf output fails instead of passing silently"
 
+# review N-812d: nisse's own builds of moonlight-qt and sunshine are in the image too and come only from out/repo; a missing build must
+# fail here, not 20 minutes into kiwi
+cat > "$tmp/dnf-args" <<'EOF'
+#!/usr/bin/env bash
+echo "$*" > "$NISSE_ARGS"; echo "Transaction Summary:"; echo "Operation aborted by the user."; exit 1
+EOF
+chmod +x "$tmp/dnf-args"
+NISSE_ARGS="$tmp/args" NISSE_DNF="$tmp/dnf-args" bash tools/rpm/check-installable.sh > "$tmp/out" 2>&1 || fail "the args run failed: $(cat "$tmp/out")"
+for p in moonlight-qt sunshine nisse-panel; do
+    tr ' ' '\n' < "$tmp/args" | grep -qx "$p" || fail "$p is not checked: $(cat "$tmp/args")"
+done
+echo "ok   nisse's own builds of moonlight-qt and sunshine are checked too"
+
 rm -rf "$tmp/repo"
 if NISSE_DNF="$tmp/dnf-ok" bash tools/rpm/check-installable.sh > "$tmp/out" 2>&1; then fail "a missing repo passed"; fi
 echo "ok   a missing local repo fails"

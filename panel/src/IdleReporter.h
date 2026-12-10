@@ -5,8 +5,8 @@
 
 // Tells the quiet updater (nisse-auto-update tick, root) when the person went idle (N-704): KDE's own idle detection is
 // only seen inside the session (Plasma does not tell logind), so the panel keeps `$XDG_RUNTIME_DIR/nisse/idle-since`, the
-// unix time the person went idle, and removes it when they are back, or when the panel quits (a session without the file
-// counts as busy, so nothing stale is left to look idle).
+// unix time the person went idle, and removes it when they are back, when the panel quits, and when a panel starts (one that
+// crashed or was killed leaves it behind). A session without the file counts as busy.
 class IdleReporter
 {
 public:

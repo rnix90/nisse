@@ -9,7 +9,8 @@ Item {
     id: root
     property var client
     // The clock in unix seconds; a property so tests can set it.
-    property real nowSecs: Math.floor(Date.now() / 1000)
+    // 0: the clock at each search (the panel runs from login, review N-812d); a test fixes a time
+    property real nowSecs: 0
 
     // the filters
     property string sourceFilter: ""      // "", "daemon" or "terminal"
@@ -59,7 +60,7 @@ Item {
         if (sessionFilter !== "")
             q.session = sessionFilter
         if (rangeSeconds > 0)
-            q.since = new Date((nowSecs - rangeSeconds) * 1000).toISOString()
+            q.since = new Date(((nowSecs > 0 ? nowSecs : Math.floor(Date.now() / 1000)) - rangeSeconds) * 1000).toISOString()
         return q
     }
 
@@ -205,6 +206,7 @@ Item {
                 objectName: "rangeBox"
                 Layout.fillWidth: true
                 model: ["Any Time", "Last Hour", "Last 24 Hours", "Last 7 Days"]
+                currentIndex: Math.max(0, [0, 3600, 86400, 604800].indexOf(root.rangeSeconds))
                 onActivated: { root.rangeSeconds = [0, 3600, 86400, 604800][currentIndex]; root.search() }
             }
         }
@@ -216,6 +218,7 @@ Item {
                 textRole: "text"
                 valueRole: "value"
                 model: root.sessionChoices
+                currentIndex: Math.max(0, root.sessionChoices.findIndex(function (c) { return c.value === root.sessionFilter }))
                 onActivated: { root.sessionFilter = root.sessionChoices[currentIndex].value; root.search() }
             }
             PageComboBox {

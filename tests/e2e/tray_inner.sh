@@ -70,9 +70,13 @@ busctl --user call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1 GetKil
 grep -q '"kind":"kill-switch"' "$NISSE_AUDIT_LOG" || fail "the pause from the menu was not audited"
 grep -q 'desktop' "$NISSE_AUDIT_LOG" || fail "the pause from the menu was not recorded as the desktop device"
 [ "$(label)" = "Resume AI" ] || fail "while paused the menu entry should say Resume AI, says '$(label)'"
+# N-812d: Resume only opens the sidebar (resuming asks for the password); the daemon stays stopped until its banner is used
 busctl --user call "$svc" /MenuBar com.canonical.dbusmenu Event isvu 3 clicked s "" 0 >/dev/null
+sleep 1
+busctl --user call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1 GetKillSwitch | grep -q 'engaged\\":true'     || fail "the menu's Resume released the kill switch; only the sidebar's banner may"
+busctl --user call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1 ReleaseKillSwitch s desktop >/dev/null
 wait_icon "$svc" nisse-tray-idle-symbolic
-echo "ok   the menu pauses and resumes the real daemon"
+echo "ok   the menu pauses the real daemon, and its Resume leaves the release to the sidebar"
 
 # 4. the daemon goes away: offline wins; it comes back: idle again
 kill "$daemon_pid"; wait "$daemon_pid" 2>/dev/null || true

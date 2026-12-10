@@ -50,7 +50,8 @@ fn a_job_is_registered_its_units_written_and_its_timer_started() {
     assert_eq!(
         fake.ran(),
         [
-            "systemd-analyze calendar daily",
+            // review N-812d (S20): "--" first, so a schedule such as -h is judged as a schedule, not taken as an option
+            "systemd-analyze calendar -- daily",
             "systemctl --user daemon-reload",
             "systemctl --user enable --now nisse-job-backup-notes.timer"
         ]

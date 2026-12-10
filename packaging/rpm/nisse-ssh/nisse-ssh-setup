@@ -50,7 +50,8 @@ AuthenticationMethods publickey
 CONF
     chmod 0644 "$dropin.tmp$$"
     mv -f "$dropin.tmp$$" "$dropin"
-    if ! systemctl enable --now sshd.service; then
+    # restart, not enable --now: an sshd that already runs (started by hand) must read the key-only drop-in now (review N-812d)
+    if ! { systemctl enable sshd.service && systemctl restart sshd.service; }; then
         # half done must not read as on
         systemctl disable --now sshd.service || true
         rm -f "$dropin"

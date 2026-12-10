@@ -40,7 +40,7 @@ PlasmaSetupComponents.SetupModule {
             termsDialog.open();
             return;
         }
-        ChoicesUtil.setChoice(choice.id, option.value);
+        ChoicesUtil.applyChoice(choice.id, option.value);
     }
     // `redraw` is read only so that the binding runs again when it changes
     function isAnswer(choice, option, redraw) {
@@ -66,6 +66,14 @@ PlasmaSetupComponents.SetupModule {
                 anchors.centerIn: parent
                 width: parent.width - Kirigami.Units.gridUnit * 2
                 spacing: Kirigami.Units.gridUnit
+                // an answer is applied in the background (it may install software): one at a time, with a sign (review N-812d)
+                enabled: !ChoicesUtil.busy
+
+                BusyIndicator {
+                    Layout.alignment: Qt.AlignHCenter
+                    running: ChoicesUtil.busy
+                    visible: running
+                }
 
                 Label {
                     Layout.fillWidth: true
@@ -178,7 +186,7 @@ PlasmaSetupComponents.SetupModule {
                             visible: choice.modelData.kind === "bool"
                             checked: choice.modelData.effective === true
                             text: checked ? i18nc("@option:check", "On") : i18nc("@option:check", "Off")
-                            onToggled: ChoicesUtil.setChoice(choice.modelData.id, checked)
+                            onToggled: ChoicesUtil.applyChoice(choice.modelData.id, checked)
                         }
 
                         // a text: a field, applied when the person is done typing
@@ -186,7 +194,7 @@ PlasmaSetupComponents.SetupModule {
                             visible: choice.modelData.kind === "text"
                             Layout.fillWidth: true
                             text: choice.modelData.kind === "text" ? choice.modelData.effective : ""
-                            onEditingFinished: ChoicesUtil.setChoice(choice.modelData.id, text)
+                            onEditingFinished: ChoicesUtil.applyChoice(choice.modelData.id, text)
                         }
                     }
                 }
@@ -235,7 +243,7 @@ PlasmaSetupComponents.SetupModule {
 
         onAccepted: {
             if (root.asking !== null) {
-                ChoicesUtil.setChoice(root.asking.id, root.asking.value);
+                ChoicesUtil.applyChoice(root.asking.id, root.asking.value);
             }
             root.asking = null;
         }

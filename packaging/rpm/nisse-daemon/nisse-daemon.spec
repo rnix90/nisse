@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        49%{?dist}
+Release:        50%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -143,6 +143,10 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-50
+- The guard holds the screen's command line, nisse's state files under the built-in editors, moves out of the home, changes to the person's own services and shutdown targets; a job is judged where it runs; a damaged kill switch file is replaced by an engaged one at once (review N-812d)
+- The file tools follow links before `..`, read at most what they return and only regular files; write_file as root no longer hangs on a large file; a terminal is not a serial port; a secret is held before it is flashed; a saved Wi-Fi network is changed, not added again; restoring a KDE setting the person never set deletes it; a window script KWin refused is a failure (review N-812d)
+
 * Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-49
 - The methods only the person may use also ask polkit for the person's password, kept a few minutes for the asking process; a rule answers yes in the live session, and root's /etc/nisse/confirm-off turns the ask off for test machines (N-812a)
 

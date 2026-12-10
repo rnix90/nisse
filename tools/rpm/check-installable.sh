@@ -15,7 +15,8 @@ dnf="${NISSE_DNF:-sudo dnf}"
 release="$(tr -d '[:space:]' < build/FEDORA_RELEASE)"
 [ -f "$repo/repodata/repomd.xml" ] || { echo "no local repo at $repo: run tools/rpm/make-repo.sh first" >&2; exit 1; }
 
-pkgs="$(grep -o '<package name="nisse-[^"]*"' build/kiwi/nisse/components/nisse-live.xml | sed 's/.*name="//; s/"$//' | sort -u | tr '\n' ' ')"
+# nisse's own packages, and the two outside packages nisse builds itself (review N-812d: a missing build of either was found only by kiwi)
+pkgs="$(grep -oE '<package name="(nisse-[^"]*|moonlight-qt|sunshine)"' build/kiwi/nisse/components/nisse-live.xml | sed 's/.*name="//; s/"$//' | sort -u | tr '\n' ' ')"
 [ -n "$pkgs" ] || { echo "no nisse packages found in build/kiwi/nisse/components/nisse-live.xml" >&2; exit 1; }
 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp" 2>/dev/null || sudo rm -rf "$tmp" 2>/dev/null || true' EXIT

@@ -311,10 +311,13 @@ private slots:
         m_service = item.serviceName();
         item.setInputs(inputsFor(S::Paused));
         QCOMPARE(find(layout(), TrayItem::PauseId)->properties.value(QStringLiteral("label")).toString(), QStringLiteral("Resume AI"));
+        // N-812d: resuming needs the person's password (N-812a), and the menu answers anyone on the session bus, so the entry only
+        // opens the sidebar, where the kill switch banner's own button resumes
         QSignalSpy pause(&item, &TrayItem::pauseRequested);
+        QSignalSpy resume(&item, &TrayItem::resumeRequested);
         click(TrayItem::PauseId);
-        QTRY_COMPARE(pause.count(), 1);
-        QCOMPARE(pause.first().first().toBool(), false);
+        QTRY_COMPARE(resume.count(), 1);
+        QCOMPARE(pause.count(), 0);
     }
 
     void offlineTheDisabledPauseEntryDoesNothing()

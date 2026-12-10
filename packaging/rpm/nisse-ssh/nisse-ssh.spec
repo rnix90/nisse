@@ -3,7 +3,7 @@
 
 Name:           nisse-ssh
 Version:        0.1
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        The SSH install choice
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -50,6 +50,9 @@ install -Dpm 0644 %{SOURCE3} %{buildroot}%{_presetdir}/84-nisse-ssh.preset
 %{_presetdir}/84-nisse-ssh.preset
 
 %changelog
+* Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-5
+- Turning SSH login on restarts a running sshd, so the new settings apply (review N-812d)
+
 * Sat Dec 05 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
 - A start that failed leaves SSH off, and the recorded answer is always readable (N-306h)
 

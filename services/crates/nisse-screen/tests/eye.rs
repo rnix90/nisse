@@ -160,7 +160,16 @@ fn nisses_own_model_is_asked_only_while_its_service_account_holds_the_port() {
 #[test]
 fn every_name_for_this_computer_means_nisses_own_server() {
     let server = stand_in(|_| said("A settings window."));
-    for name in ["localhost", "LocalHost", "[::1]", "127.0.0.5", "0.0.0.0"] {
+    // review N-812d (S14): the short forms, the mapped form, the trailing dot and the computer's own name reach it too
+    let mut names: Vec<String> = ["localhost", "LocalHost", "[::1]", "127.0.0.5", "0.0.0.0", "127.1", "[::ffff:127.0.0.1]", "localhost."]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    let host = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default().trim().to_string();
+    if !host.is_empty() && std::net::ToSocketAddrs::to_socket_addrs(&(host.as_str(), 1)).is_ok() {
+        names.push(host);
+    }
+    for name in &names {
         let url = format!("http://{name}:{}", port_of(&server.url));
         let why = own_eye(&url, Some(me() + 1)).describe(b"png").unwrap_err();
         assert!(why.contains("another program"), "{name}: {why}");
@@ -194,7 +203,10 @@ fn without_nisses_server_installed_anyones_may_be_asked() {
 
 #[test]
 fn an_answer_is_dropped_when_the_port_changed_hands_while_it_was_made() {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    // a port below the range the other tests are given: their listeners (SO_REUSEADDR) could otherwise take this one once it is
+    // let go, as the same account, and the port would never have changed hands
+    let start = 20_000 + (std::process::id() % 5_000) as u16;
+    let listener = (0..2_000).find_map(|i| TcpListener::bind(("127.0.0.1", start + i)).ok()).unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let server = std::thread::spawn(move || {
         let (stream, _) = listener.accept().unwrap();

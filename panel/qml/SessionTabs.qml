@@ -505,7 +505,7 @@ Item {
                 Layout.fillWidth: true
                 elide: Text.ElideRight
                 opacity: 0.6
-                text: "click to change"
+                text: "Click to Change"
             }
         }
 

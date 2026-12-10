@@ -22,6 +22,8 @@ printf '%s\n' "$files" | grep -qE '/site-packages/nisse_hw/detect\.py$' || fail 
 member usr/lib/systemd/system-preset/81-nisse-hw.preset | grep -qx 'enable nisse-hwroute.service' || fail "preset must enable nisse-hwroute.service"
 member usr/lib/systemd/system/nisse-hwroute.service | grep -qx 'ConditionKernelCommandLine=!rd.live.image' || fail "unit must skip live sessions"
 member usr/lib/systemd/system/nisse-hwroute.service | grep -qx 'RestartPreventExitStatus=1' || fail "unit must not restart after nisse-hwroute gives up (exit 1)"
+# review N-812d: as a oneshot it held multi-user.target until the kernel and drivers were in, past the update watchdog's limit
+member usr/lib/systemd/system/nisse-hwroute.service | grep -qx 'Type=exec' || fail "unit must be Type=exec so the boot targets do not wait for it"
 member usr/lib/systemd/system-preset/81-nisse-hw.preset | grep -qx 'enable nisse-hwroute-report.service' || fail "preset must enable the live report unit"
 report="$(member usr/lib/systemd/system/nisse-hwroute-report.service)"
 printf '%s

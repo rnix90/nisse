@@ -39,7 +39,7 @@ fn only_an_authorized_answer_is_a_yes() {
 #[test]
 fn every_person_only_method_is_confirmed() {
     for needed in ["Approve", "ReleaseKillSwitch", "SetConfig", "SetRemoteAccess", "StartPairing", "CompletePairing",
-                   "RevokeDevice", "Undo", "AnswerSecret", "RemoveSecret", "RunSetup"] {
+                   "RevokeDevice", "Undo", "AnswerSecret", "RemoveSecret", "RunSetup", "Confirm"] {
         assert!(METHODS.contains(&needed), "{needed} is not confirmed");
     }
 }
@@ -50,7 +50,7 @@ fn every_person_only_method_is_confirmed() {
 fn every_confirmed_method_really_asks() {
     let source = include_str!("../src/dbus.rs");
     for method in METHODS {
-        let call = format!("person_confirmed(conn, &header, \"{method}\")");
+        let call = format!("person_confirmed(conn, &header, \"{method}\", screen_busy(&self.core))");
         assert!(source.contains(&call), "{method} does not ask for the confirmation");
     }
     assert!(
@@ -94,9 +94,10 @@ fn the_panel_waits_for_the_person_on_every_confirmed_method() {
         assert!(!panel.contains(&plain), "the panel calls {method} with the 5-second wait");
     }
     for method in ["Approve", "ReleaseKillSwitch", "SetConfig", "SetRemoteAccess", "StartPairing", "RevokeDevice", "Undo",
-                   "AnswerSecret", "RemoveSecret", "RunSetup"] {
+                   "AnswerSecret", "RemoveSecret", "RunSetup", "Confirm"] {
         let long = format!("confirmed(QStringLiteral(\"{method}\")");
-        assert!(panel.contains(&long), "the panel does not call {method} through its long wait");
+        let longer = format!("confirmedFor(kUndoWaitMs, QStringLiteral(\"{method}\")");
+        assert!(panel.contains(&long) || panel.contains(&longer), "the panel does not call {method} through its long wait");
     }
     let wait_ms: u64 = header
         .split("kConfirmWaitMs = ")
@@ -105,4 +106,15 @@ fn the_panel_waits_for_the_person_on_every_confirmed_method() {
         .and_then(|n| n.trim().parse().ok())
         .expect("DaemonClient.h names kConfirmWaitMs");
     assert!(wait_ms > nisse_daemon::confirm::WAIT.as_millis() as u64 + 10_000, "{wait_ms}");
+}
+
+// N-812d (review of N-812a): the password is kept a few minutes for the panel, so while it is the AI could click the panel's own
+// person-only controls with the screen tools. While the AI uses the screen (the screen service's fresh mark), a confirmed method
+// is refused in words; the person tries again a few seconds later.
+#[test]
+fn a_confirmed_method_is_refused_while_the_ai_uses_the_screen() {
+    use nisse_daemon::confirm::screen_free;
+    assert!(screen_free(false).is_ok());
+    let no = screen_free(true).unwrap_err();
+    assert!(no.contains("screen") && no.ends_with('.'), "{no}");
 }

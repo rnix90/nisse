@@ -3,7 +3,7 @@
 
 Name:           nisse-streaming
 Version:        0.1
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        The Sunshine and trustworthy network install choices
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -22,6 +22,8 @@ Source5:        nisse-network-trust
 Source6:        nisse-sunshine-setup
 Source7:        nisse-apply-sunshine-config
 Source8:        nisse-sunshine-config.desktop
+# the same file as the sunshine package's (tests/rpm/test_nisse_streaming.sh compares them)
+Source9:        sunshine.xml
 
 %description
 Four install choices for the first-boot wizard. One asks whether the computer
@@ -47,6 +49,8 @@ install -Dpm 0755 %{SOURCE5} %{buildroot}%{_libexecdir}/nisse/nisse-network-trus
 install -Dpm 0755 %{SOURCE6} %{buildroot}%{_libexecdir}/nisse/nisse-sunshine-setup
 install -Dpm 0755 %{SOURCE7} %{buildroot}%{_libexecdir}/nisse/nisse-apply-sunshine-config
 install -Dpm 0644 %{SOURCE8} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-sunshine-config.desktop
+# kept here too: the Software Encoders option replaces the sunshine package, and with it the firewall service the home zone names
+install -Dpm 0644 %{SOURCE9} %{buildroot}%{_sysconfdir}/firewalld/services/sunshine.xml
 
 %files
 %license licenses/LICENSE
@@ -61,8 +65,12 @@ install -Dpm 0644 %{SOURCE8} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-suns
 %{_libexecdir}/nisse/nisse-sunshine-setup
 %{_libexecdir}/nisse/nisse-apply-sunshine-config
 %{_sysconfdir}/xdg/autostart/nisse-sunshine-config.desktop
+%config(noreplace) %{_sysconfdir}/firewalld/services/sunshine.xml
 
 %changelog
+* Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
+- Keeps the Sunshine firewall service in /etc, so it outlives the sunshine package that Sunshine With Software Encoders replaces (review N-812d)
+
 * Fri Dec 04 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
 - The trustworthy network status no longer asks anyone but root for an administrator's password (N-306f)
 

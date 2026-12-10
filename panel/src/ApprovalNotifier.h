@@ -20,7 +20,9 @@ class ApprovalNotifier : public QObject
 public:
     struct Hooks {
         std::function<bool()> windowActive;
-        std::function<bool()> micInUse;
+        // Asks whether a microphone is in use and answers through `done`, now or later (the real check runs pw-dump in the
+        // background, review N-812d).
+        std::function<void(std::function<void(bool busy)> done)> micInUse;
         // Shows a notice; returns a key that `close` takes.
         std::function<int(const QString &title, const QString &body)> notify;
         std::function<void(int key)> close;
@@ -47,6 +49,8 @@ private:
     Hooks m_hooks;
     QSet<QString> m_seen;
     QMap<QString, QString> m_held;
+    QMap<QString, QString> m_checking; // new approvals whose microphone check has not answered yet
+    bool m_rechecking = false;
     QMap<QString, int> m_noticeOf;   // an announced approval -> the key of the notice that announced it
     QMap<int, int> m_stillWaiting;   // a notice's key -> how many of its approvals still wait
     QTimer m_timer;

@@ -3,7 +3,7 @@
 
 Name:           nisse-firstboot
 Version:        0.1
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        First-boot jobs: fetch Claude Code, add the Flathub remote
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -59,6 +59,9 @@ install -Dpm 0644 %{SOURCE5} %{buildroot}%{_presetdir}/82-nisse-flatpak.preset
 %{_presetdir}/82-nisse-flatpak.preset
 
 %changelog
+* Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-5
+- The Claude Code fetch stops retrying a failure that a retry cannot mend (exit 1 or 73) (review N-812d)
+
 * Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
 - nisse-fetch-claude checks the free space against the size in Anthropic's release manifest before downloading, and says what it needs (exit 73, status no-room); a live session gives the installer's cache to TMPDIR, so Claude Code fits beside the small home disk (N-515d)
 

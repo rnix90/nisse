@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Services (N-604): list them, and start, stop, restart, enable, disable, mask or unmask one, system-wide (through sudo) or the
 //! person's own (systemctl --user). Ruling on the protected list: stopping, restarting, disabling or masking a unit that nisse
-//! or the session depends on is held for approval; starting, enabling and unmasking never are.
+//! or the session depends on is held for approval; starting, enabling and unmasking are not, except a target that shuts the
+//! computer down or leaves the session. Every change in the person's own scope is held (review N-812d).
 
 use nisse_mcp_core::{Guard, Runner, Tool};
 use serde_json::{json, Value};
@@ -38,6 +39,36 @@ const PROTECTED: &[&str] = &[
 fn protected(unit: &str) -> bool {
     PROTECTED.iter().any(|p| unit.starts_with(p))
 }
+
+/// Targets that, started, shut the computer down or leave the session (review N-812d).
+const LEAVING: &[&str] = &[
+    "poweroff.target",
+    "reboot.target",
+    "halt.target",
+    "kexec.target",
+    "soft-reboot.target",
+    "shutdown.target",
+    "exit.target",
+    "rescue.target",
+    "emergency.target",
+    "ctrl-alt-del.target",
+    "runlevel0.target",
+    "runlevel1.target",
+    "runlevel6.target",
+];
+/// Targets that, stopped, take every service that needs them with them, nisse's and the session's included (review N-812d).
+const FOUNDATIONS: &[&str] = &[
+    "sysinit.target",
+    "basic.target",
+    "local-fs.target",
+    "sockets.target",
+    "timers.target",
+    "paths.target",
+    "multi-user.target",
+    "graphical.target",
+    "default.target",
+    "network.target",
+];
 
 struct List;
 impl Tool for List {
@@ -81,7 +112,7 @@ impl Tool for Change {
     }
     fn description(&self) -> &'static str {
         "Starts, stops, restarts, enables, disables, masks or unmasks one service. Stopping something nisse or the session \
-         depends on asks the person first."
+         depends on, starting a shutdown, and any change to the person's own services ask the person first."
     }
     fn schema(&self) -> Value {
         json!({
@@ -100,7 +131,17 @@ impl Tool for Change {
     fn guard(&self, input: &Value) -> Guard {
         let unit = input["unit"].as_str().unwrap_or("");
         let action = input["action"].as_str().unwrap_or("");
-        if TAKING.contains(&action) && protected(unit) {
+        if input["scope"].as_str() == Some("user") && ACTIONS.contains(&action) {
+            // review N-812d: a unit of the person's own can run any command outside the AI's watch (written with write_file, then
+            // started), out of reach of the kill switch; the shell holds every changing `systemctl --user` for the same reason
+            return Guard::Held {
+                class: "protected",
+                reason: format!("would {action} the person's own {unit}, which runs outside nisse's watch"),
+            };
+        }
+        if (TAKING.contains(&action) && (protected(unit) || FOUNDATIONS.contains(&unit)))
+            || (["start", "restart", "enable"].contains(&action) && LEAVING.contains(&unit))
+        {
             Guard::Held { class: "protected", reason: format!("would {action} {unit}, which nisse or the session depends on") }
         } else {
             Guard::Free

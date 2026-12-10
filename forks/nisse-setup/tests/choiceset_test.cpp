@@ -85,6 +85,13 @@ private Q_SLOTS:
         QVERIFY(!isValidValue(QString(4097, QLatin1Char('a'))));
     }
 
+    // review N-812d: an install of extras takes minutes and the engine allows an apply up to two hours; the helper must not cut
+    // it off first
+    void theHelperWaitsLongerThanTheEnginesLongestApply()
+    {
+        QVERIFY(APPLY_WAIT_MS > 7200 * 1000);
+    }
+
     void anEmptyValueIsLeftToTheEngine()
     {
         QTemporaryDir dir;

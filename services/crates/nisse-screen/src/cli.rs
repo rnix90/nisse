@@ -6,8 +6,8 @@ use crate::proto::*;
 pub const USAGE: &str = "usage: nisse-screen observe [--region X,Y,W,H]
        nisse-screen read NAME
        nisse-screen act KIND [X Y [X2 Y2]] [--key CHORD] [--dx N] [--dy N] [--mod ctrl|shift|alt] [--text-stdin]
-         KIND: click double_click right_click move type key scroll drag wait_settled password
-         Text to type comes from standard input, with --text-stdin. One of nisse's secrets: act password --name NAME.
+         KIND: click double_click right_click move type key scroll drag wait_settled
+         Text to type comes from standard input, with --text-stdin. A saved password is typed by the AI's screen tools only.
        nisse-screen stop on|off
        nisse-screen ping";
 
@@ -77,6 +77,11 @@ fn act(args: &[String]) -> Result<Command, String> {
     if act.kind == ActKind::Press {
         // the service only allows a press; the screen tools then press it through the accessibility tree (N-612)
         return Err("A control is pressed by name through the AI's screen tools, not the command line.".into());
+    }
+    if act.kind == ActKind::Password {
+        // only the screen tools check that a password field has the focus (N-812b); typed from here a saved password could land in
+        // any text box, where the next picture shows it (review N-812d)
+        return Err("A saved password is typed by name through the AI's screen tools, not the command line.".into());
     }
     if (act.kind == ActKind::Type) != text_from_stdin {
         return Err("Text to type comes from standard input: act type --text-stdin.".into());

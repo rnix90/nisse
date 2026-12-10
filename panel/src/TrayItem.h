@@ -86,7 +86,9 @@ signals:
     void activationTokenProvided(const QString &token); // Plasma's tray sends the click's xdg-activation token just before Activate
     void activateRequested();            // a left click: slide the sidebar in or out
     void approvalsRequested();           // a middle click or the Approvals entry: open it on the approvals page
-    void pauseRequested(bool pause);     // the pause entry: true = stop all AI activity, false = resume
+    void pauseRequested(bool pause);     // the pause entry while the AI works: stop all AI activity (always true)
+    void resumeRequested();              // the entry while paused: open the sidebar, whose banner resumes (N-812d: the menu
+                                         // answers anyone on the session bus, and resuming asks for the person's password)
 
 private:
     friend class SniAdaptor;

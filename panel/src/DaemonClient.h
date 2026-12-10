@@ -28,6 +28,8 @@ class DaemonClient : public QObject
     Q_PROPERTY(QString usageJson READ usageJson NOTIFY usageChanged)
     // The kill switch as the daemon's JSON ({engaged, by, reason, since}) (N-215).
     Q_PROPERTY(QString killSwitchJson READ killSwitchJson NOTIFY killSwitchChanged)
+    // A call waits for the person's password box (N-812d): the sidebar steps behind meanwhile.
+    Q_PROPERTY(bool confirming READ confirming NOTIFY confirmingChanged)
     // Whether an AI used the screen in the last few seconds (N-621).
     Q_PROPERTY(bool screenInUse READ screenInUse NOTIFY screenUseChanged)
     // Whether the daemon is there (N-218): "connected", "waiting" (never seen since the panel started) or "restarting"
@@ -119,6 +121,8 @@ public:
     Q_INVOKABLE QStringList pendingSecrets();
     // Answers an ask: "stored" (the panel put the value in the wallet itself) or "declined". Refusal in words, or empty.
     Q_INVOKABLE QString answerSecret(const QString &id, const QString &answer);
+    // The password box alone (N-812d): before a secret goes in the wallet. Empty when the person confirmed.
+    Q_INVOKABLE QString confirm();
     Q_INVOKABLE void refreshBackend();
 
     // The approvals queue (N-205). `state` is pending, approved, denied or expired; empty means all. One JSON object
@@ -145,7 +149,10 @@ public:
     // "max", or "ollama @ host" for an Ollama backend.
     static QString labelFor(const QString &kind, const QString &baseUrl);
 
+    bool confirming() const { return m_confirming > 0; }
+
 signals:
+    void confirmingChanged();
     void chunk(const QString &session, const QString &text);
     // A message another client sent into a session (the panel's own sends are not repeated here).
     void userMessage(const QString &session, const QString &text);
@@ -171,6 +178,8 @@ signals:
     void approvalChanged(const QString &id, const QString &state);
     // A desktop notice was clicked: show the approvals.
     void showApprovalsRequested();
+    // the activation token of a click on one of the panel's notices (review N-812d), for the sidebar to take the keyboard
+    void activationTokenProvided(const QString &token);
     // Claude asks the person for a secret (N-706): the daemon's SecretRequested.
     void secretRequested(const QString &id, const QString &name, const QString &why, const QString &session);
 
@@ -201,18 +210,35 @@ private:
     }
 
     // A call the daemon confirms with the person's password first (N-812a): polkit's box is up meanwhile, so it waits longer
-    // than the daemon gives the box (90 seconds), not the 5 seconds of an ordinary call.
+    // than the daemon gives the box (90 seconds), not the 5 seconds of an ordinary call. The panel keeps drawing while it waits
+    // (BlockWithGui) and `confirming` is true, so the sidebar steps behind the box (N-812d).
     static constexpr int kConfirmWaitMs = 120000;
+    // Undo also lists the snapshots and rolls back, the box's 90 seconds on top (N-812d).
+    static constexpr int kUndoWaitMs = 600000;
     template<typename... Args>
     QDBusMessage confirmed(const QString &method, Args &&...args)
     {
+        return confirmedFor(kConfirmWaitMs, method, std::forward<Args>(args)...);
+    }
+    template<typename... Args>
+    QDBusMessage confirmedFor(int waitMs, const QString &method, Args &&...args)
+    {
         if (!m_connected)
             return QDBusMessage::createError(QDBusError::ServiceUnknown, QStringLiteral("Waiting for the nisse daemon."));
-        return m_confirmIface.call(method, std::forward<Args>(args)...);
+        QDBusMessage call = QDBusMessage::createMethodCall(m_iface.service(), m_iface.path(), m_iface.interface(), method);
+        call.setArguments({QVariant::fromValue(args)...});
+        ++m_confirming;
+        if (m_confirming == 1)
+            emit confirmingChanged();
+        const QDBusMessage reply = m_iface.connection().call(call, QDBus::BlockWithGui, waitMs);
+        --m_confirming;
+        if (m_confirming == 0)
+            emit confirmingChanged();
+        return reply;
     }
 
     QDBusInterface m_iface;
-    QDBusInterface m_confirmIface;
+    int m_confirming = 0;
     QDBusServiceWatcher m_watcher;
     QTimer m_retry;
     QTimer m_setupTimer;

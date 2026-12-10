@@ -92,6 +92,21 @@ private slots:
                  QStringList({QStringLiteral("pkexec"), QStringLiteral("/usr/bin/nisse-apply-updates"), QStringLiteral("run")}));
     }
 
+    // review N-812d: a panel that crashed (or was killed) leaves its idle file behind; the next panel starts busy, so the updater
+    // never takes a stale file for a person who is away
+    void aNewPanelClearsAStaleIdleFile()
+    {
+        const QString file = path(QStringLiteral("run/nisse/stale-idle"));
+        QDir().mkpath(QFileInfo(file).path());
+        {
+            QFile f(file);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("1600000000\n");
+        }
+        IdleReporter reporter(file);
+        QVERIFY(!QFile::exists(file));
+    }
+
     void theIdleFileSaysWhenThePersonWentAwayAndGoesWhenTheyAreBack()
     {
         const QString file = path(QStringLiteral("run/nisse/idle-since"));

@@ -189,7 +189,7 @@ impl Drop for AbortOnPanic {
     }
 }
 
-/// Serves connections until the listener fails. `make` builds the service on the thread that runs it.
+/// Serves connections for good (an accept error is waited out). `make` builds the service on the thread that runs it.
 pub fn serve(
     listener: UnixListener,
     dirs: Dirs,
@@ -216,12 +216,38 @@ pub fn serve(
         }
     });
     let shared = Arc::new((dirs, identify, log, Mutex::new(HashMap::<u32, Held>::new())));
+    // How many of each account's connections are being identified (which starts loginctl), counted before it starts.
+    let identifying = Arc::new(Mutex::new(HashMap::<u32, u32>::new()));
     for (number, stream) in listener.incoming().enumerate() {
-        let stream = stream?;
-        let (shared, jobs) = (shared.clone(), jobs.clone());
+        // review N-812d: running out of descriptors (any account can open connections) is waited out; it ended the service
+        let stream = match stream {
+            Ok(stream) => stream,
+            Err(error) => {
+                eprintln!("nisse-screen: a connection could not be taken ({error}); trying again");
+                std::thread::sleep(LOOK_EVERY);
+                continue;
+            }
+        };
+        let uid = peer(&stream).map(|c| c.uid).ok().filter(|uid| *uid != 0);
+        if let Some(uid) = uid {
+            let Ok(mut busy) = identifying.lock() else { continue };
+            let count = busy.entry(uid).or_default();
+            if *count >= MAX_PER_USER + MAX_OVER as u32 {
+                // closed unanswered: that account already has as many on their way in as it may have open
+                continue;
+            }
+            *count += 1;
+        }
+        let (shared, jobs, identifying) = (shared.clone(), jobs.clone(), identifying.clone());
         std::thread::spawn(move || {
             let (dirs, identify, log, held) = &*shared;
-            let Ok(caller) = identify(&stream) else {
+            let who = identify(&stream);
+            if let (Some(uid), Ok(mut busy)) = (uid, identifying.lock()) {
+                if let Some(count) = busy.get_mut(&uid) {
+                    *count = count.saturating_sub(1);
+                }
+            }
+            let Ok(caller) = who else {
                 return;
             };
             let over = {

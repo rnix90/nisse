@@ -175,8 +175,9 @@ KAuth::ExecuteJob *ChoicesUtil::startSetChoice(const QString &id, const QVariant
         {u"value"_s, value.typeId() == QMetaType::Bool ? QVariant(value.toBool() ? u"true"_s : u"false"_s) : QVariant(value.toString())},
     });
 
-    // an answer may install software, which takes minutes: the default wait of a few seconds would cut it off
-    action.setTimeout(3600 * 1000);
+    // an answer may install software, which takes minutes: the default wait of a few seconds would cut it off. Longer than the
+    // helper's own wait (NisseChoices::APPLY_WAIT_MS, two hours and a minute), so the helper's answer always comes back
+    action.setTimeout((7200 + 120) * 1000);
     return action.execute();
 }
 
@@ -187,6 +188,8 @@ bool ChoicesUtil::setChoice(const QString &id, const QVariant &value)
         const QString why = job->errorString().isEmpty() ? u"the helper failed (code %1)"_s.arg(job->error()) : job->errorString();
         qCWarning(PlasmaSetupChoicesUtil) << "Could not set" << id << ":" << why;
         setError(why);
+        // the control that was clicked shows the refused value until the page reads the answers again (review N-812d)
+        Q_EMIT choicesChanged();
         return false;
     }
 
@@ -211,6 +214,7 @@ void ChoicesUtil::applyChoice(const QString &id, const QVariant &value)
             const QString why = job->errorString().isEmpty() ? u"the helper failed (code %1)"_s.arg(job->error()) : job->errorString();
             qCWarning(PlasmaSetupChoicesUtil) << "Could not set" << id << ":" << why;
             setError(why);
+            Q_EMIT choicesChanged();
         }
         // what is installed has changed, or been tried
         reloadExtras();

@@ -19,6 +19,8 @@ DesktopNotify::DesktopNotify(QObject *parent)
 {
     QDBusConnection::sessionBus().connect(kService, kPath, kService, QStringLiteral("ActionInvoked"), this,
                                           SLOT(onActionInvoked(uint, QString)));
+    QDBusConnection::sessionBus().connect(kService, kPath, kService, QStringLiteral("ActivationToken"), this,
+                                          SLOT(onActivationToken(uint, QString)));
 }
 
 QString DesktopNotify::soundName()
@@ -94,4 +96,10 @@ void DesktopNotify::onActionInvoked(uint id, const QString &action)
         emit activated();
     else
         emit actionChosen(m_keys.value(id), action);
+}
+
+void DesktopNotify::onActivationToken(uint id, const QString &token)
+{
+    if (m_ours.contains(id))
+        emit activationTokenProvided(token);
 }

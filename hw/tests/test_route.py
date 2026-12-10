@@ -40,6 +40,16 @@ def test_pre_t2_installs_the_broadcom_wifi_driver_and_never_a_kernel():
     assert not any("kernel" in c for c in text)
 
 
+# review N-812d: a package given by URL is not signature-checked by default (dnf5: localpkg_gpgcheck = 0), and its scriptlets run as root.
+# The RPM Fusion key comes from distribution-gpg-keys, as nisse-extras's own repository does, and the check is asked for outright.
+def test_pre_t2_checks_the_rpm_fusion_release_package_signature():
+    text = argv_strings(plan(Profile.APPLE_PRE_T2, PROFILES, release="44"))
+    key = "rpm --import /usr/share/distribution-gpg-keys/rpmfusion/RPM-GPG-KEY-rpmfusion-nonfree-fedora-44"
+    release = next(c for c in text if "rpmfusion-nonfree-release-44" in c)
+    assert key in text and text.index(key) < text.index(release)
+    assert "--setopt=localpkg_gpgcheck=1" in release
+
+
 def test_generic_has_no_commands():
     assert plan(Profile.GENERIC, PROFILES, release="44").commands == ()
 
@@ -121,7 +131,8 @@ def test_service_unit_skips_live_sessions_and_retries_until_done():
     for line in ("ConditionPathExists=!/var/lib/nisse/hwroute.done", "ConditionKernelCommandLine=!rd.live.image",
                  "After=network-online.target", "StartLimitIntervalSec=0"):
         assert line in sections["Unit"], line
-    for line in ("Type=oneshot", "Restart=on-failure", "RestartSec=300", "RestartForceExitStatus=75"):
+    # Type=exec (review N-812d): multi-user.target does not wait for it
+    for line in ("Type=exec", "Restart=on-failure", "RestartSec=300", "RestartForceExitStatus=75"):
         assert line in sections["Service"], line
     assert "StartLimitIntervalSec=0" not in sections["Service"], "systemd ignores it in [Service]"
 

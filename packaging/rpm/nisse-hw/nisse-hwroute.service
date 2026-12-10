@@ -7,7 +7,9 @@ ConditionKernelCommandLine=!rd.live.image
 StartLimitIntervalSec=0
 
 [Service]
-Type=oneshot
+# Type=exec, not oneshot: multi-user.target waits for a oneshot it wants, and installing a kernel and drivers takes longer than the update
+# watchdog gives a boot to be judged healthy (review N-812d)
+Type=exec
 ExecStart=/usr/bin/nisse-hwroute
 Restart=on-failure
 RestartForceExitStatus=75

@@ -11,7 +11,7 @@ use nisse_screen::handler::{Dirs, Service};
 use nisse_screen::hands::{Device, Uinput};
 use nisse_screen::keymap::KeyTable;
 use nisse_screen::person::Evdev;
-use nisse_screen::proto::{encode_line, ActKind, Op, Secret};
+use nisse_screen::proto::{encode_line, Op};
 use nisse_screen::server::{call, identify, serve, systemd_listener, SOCKET};
 
 fn run_service() -> std::io::Result<()> {
@@ -85,19 +85,6 @@ fn main() -> ExitCode {
                 }
                 if let Op::Act(act) = &mut op {
                     act.text = Some(text);
-                }
-            }
-            // a password act: the value comes from the person's wallet, by name, here, never from the line (N-706)
-            if let Op::Act(act) = &mut op {
-                if act.kind == ActKind::Password {
-                    let name = act.name.clone().unwrap_or_default();
-                    match nisse_secrets::lookup(&mut nisse_mcp_core::SystemRunner, &name) {
-                        Ok(value) => act.secret = Some(Secret::new(String::from_utf8_lossy(&value).into_owned())),
-                        Err(error) => {
-                            eprintln!("{error}");
-                            return ExitCode::FAILURE;
-                        }
-                    }
                 }
             }
             send(op)

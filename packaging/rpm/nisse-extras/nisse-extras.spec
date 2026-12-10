@@ -5,7 +5,7 @@
 
 Name:           nisse-extras
 Version:        0.1
-Release:        8%{?dist}
+Release:        9%{?dist}
 Summary:        The menu of proprietary and third-party options in the first-boot wizard
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -108,7 +108,11 @@ install -Dpm 0644 %{SOURCE17} %{buildroot}%{_datadir}/polkit-1/actions/org.nisse
 %systemd_post nisse-extras-retry.service nisse-eye-install.service
 
 %preun
-%systemd_preun nisse-extras-retry.service nisse-eye-install.service
+# nisse-ollama.service is enabled at run time by nisse-fetch-ollama; removing the package stops and disables it too (review N-812d)
+%systemd_preun nisse-extras-retry.service nisse-eye-install.service nisse-ollama.service
+
+%postun
+%systemd_postun_with_restart nisse-ollama.service
 
 %files
 %license licenses/LICENSE
@@ -138,6 +142,9 @@ install -Dpm 0644 %{SOURCE17} %{buildroot}%{_datadir}/polkit-1/actions/org.nisse
 %{_datadir}/polkit-1/actions/org.nisse.eye.policy
 
 %changelog
+* Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-9
+- Review N-812d: what the browser choice installs is kept, so the extras answer never removes it; ensure removes nothing; the retry no longer holds the boot targets and retries board tools too; nisse-ollama is stopped on removal
+
 * Mon Dec 07 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-8
 - No "--" before the package names: dnf5 refuses it, so no option installed on a real machine (N-306i)
 

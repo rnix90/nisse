@@ -37,9 +37,13 @@ signals:
     void activated();
     // The person picked one of a notice's choices (its action name), on notice KEY.
     void actionChosen(int key, const QString &action);
+    // The xdg-activation token of a click on one of our notices (sent just before the click itself): it lets the window that the
+    // click opens take the keyboard.
+    void activationTokenProvided(const QString &token);
 
 private slots:
     void onActionInvoked(uint id, const QString &action);
+    void onActivationToken(uint id, const QString &token);
 
 private:
     QSet<uint> m_ours;

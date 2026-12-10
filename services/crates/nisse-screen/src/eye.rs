@@ -129,11 +129,30 @@ impl Own {
             return false;
         };
         let host = host.trim_start_matches('[').trim_end_matches(']');
-        let here = host.eq_ignore_ascii_case("localhost")
-            || host
-                .parse::<IpAddr>()
-                .is_ok_and(|ip| ip.is_loopback() || ip.is_unspecified());
-        here && port.parse() == Ok(self.port)
+        let Ok(port) = port.parse::<u16>() else {
+            return false;
+        };
+        if port != self.port {
+            return false;
+        }
+        // review N-812d: 127.1, the mapped form, "localhost.", the computer's own name and its addresses reach the port too, so
+        // the name is looked up and every address it gives is judged
+        let here = |ip: IpAddr| {
+            let ip = match ip {
+                IpAddr::V6(v6) => v6.to_ipv4_mapped().map_or(IpAddr::V6(v6), IpAddr::V4),
+                v4 => v4,
+            };
+            // an address of this computer is one a socket can be bound to
+            ip.is_loopback() || ip.is_unspecified() || std::net::UdpSocket::bind((ip, 0)).is_ok()
+        };
+        if host.eq_ignore_ascii_case("localhost") {
+            return true;
+        }
+        match host.parse::<IpAddr>() {
+            Ok(ip) => here(ip),
+            Err(_) => std::net::ToSocketAddrs::to_socket_addrs(&(host, port))
+                .is_ok_and(|mut found| found.any(|address| here(address.ip()))),
+        }
     }
 
     /// Whether the service's account is the one listening. The kernel's table says whose each socket is, to anyone.

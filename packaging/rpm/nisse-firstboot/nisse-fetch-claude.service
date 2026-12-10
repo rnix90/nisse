@@ -10,6 +10,9 @@ Type=oneshot
 ExecStart=/usr/bin/nisse-fetch-claude
 Restart=on-failure
 RestartForceExitStatus=75
+# A real failure (1: the installer failed; 73: no room) waits for the next login: retried every two minutes, it downloaded about 430 MB
+# each time, for good (review N-812d). Only "no network yet" (75) is retried here.
+RestartPreventExitStatus=1 73
 RestartSec=120
 
 [Install]

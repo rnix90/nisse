@@ -23,7 +23,7 @@ cat > "$bin/systemctl" <<'STUB'
 echo "systemctl $*" >> "$STUB_LOG"
 case "$1" in
     is-enabled) [ -e "$STUB_FX/sshd-on" ] ;;
-    enable) [ ! -e "$STUB_FX/sshd-down" ] ;;
+    enable|restart) [ ! -e "$STUB_FX/sshd-down" ] ;;
 esac
 STUB
 cat > "$bin/firewall-cmd" <<'STUB'
@@ -51,13 +51,15 @@ run sh "$setup" true || bad "true failed"
 grep -qx 'PasswordAuthentication no' "$conf" && grep -qx 'KbdInteractiveAuthentication no' "$conf" && ok "on: password and keyboard-interactive login are off (key-only)" || bad "conf: $(cat "$conf" 2>/dev/null)"
 grep -qx 'PermitRootLogin no' "$conf" && ok "on: root cannot log in over ssh" || bad "root login not refused"
 grep -qx 'AuthenticationMethods publickey' "$conf" && ok "on: the only method is a public key" || bad "no AuthenticationMethods line"
-grep -q 'systemctl enable --now sshd.service' "$log" && ok "on: sshd is enabled and started" || bad "sshd not enabled: $(cat "$log")"
+grep -q 'systemctl enable sshd.service' "$log" && ok "on: sshd is enabled" || bad "sshd not enabled: $(cat "$log")"
+# review N-812d: enable --now leaves an sshd that already runs as it is, and so without the key-only drop-in just written
+grep -q 'systemctl restart sshd.service' "$log" && ok "on: sshd is (re)started, so a running one reads the key-only drop-in" || bad "sshd not restarted: $(cat "$log")"
 grep -q 'firewall-cmd --permanent --zone=home --add-service=ssh' "$log" && ok "on: the ssh firewall service is in the home zone, permanently" || bad "no firewall add: $(cat "$log")"
 grep -q 'firewall-cmd --reload' "$log" && ok "and the firewall is reloaded" || bad "no reload"
 grep -q 'firewall-cmd --permanent --zone=public --remove-service=ssh' "$log" && ok "on: the ssh firewall service is taken OUT of the public zone (the stock public zone has it, which would open port 22 on every network)" || bad "ssh left in the public zone: $(cat "$log")"
 grep -q 'zone=public --add-service' "$log" && bad "something added a service to the public zone" || ok "nothing is ever added to the public zone"
 [ "$(run sh "$setup" status)" = "true" ] && ok "status says true" || bad "status after true"
-run sh "$setup" true; [ "$(grep -c 'systemctl enable --now sshd.service' "$log")" = 1 ] && ok "saying yes again is harmless" || bad "second yes"
+run sh "$setup" true; [ "$(grep -c 'systemctl restart sshd.service' "$log")" = 1 ] && ok "saying yes again is harmless" || bad "second yes"
 
 run sh "$setup" false || bad "false failed"
 [ ! -e "$conf" ] && ok "off: the drop-in is removed" || bad "drop-in still there"

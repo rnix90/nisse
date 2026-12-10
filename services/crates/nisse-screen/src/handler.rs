@@ -45,6 +45,8 @@ pub struct Dirs {
     pub remote_flag: PathBuf,
     /// One file per account whose screen an AI is using, touched as it does.
     pub active: PathBuf,
+    /// The running processes (`/proc`): polkit's password helper among them means a password box is up (N-812d).
+    pub processes: PathBuf,
 }
 
 impl Dirs {
@@ -57,6 +59,7 @@ impl Dirs {
             leds: "/sys/class/leds".into(),
             remote_flag: "/etc/nisse-screen/remote".into(),
             active: "/run/nisse-screen/active".into(),
+            processes: "/proc".into(),
         }
     }
 }
@@ -67,6 +70,27 @@ fn any_file(dir: &Path) -> bool {
         // A folder that cannot be looked into may hold a stop: when in doubt, stopped.
         Err(error) => error.kind() != io::ErrorKind::NotFound,
     }
+}
+
+/// polkit's password box is up (N-812d): its root helper runs for as long as the box asks (seen 2026-12-10:
+/// `/usr/lib/polkit-1/polkit-agent-helper-1 USER`). The box is the person's to answer, so nothing is typed, pressed or clicked
+/// meanwhile, whoever asks. A process that only pretends to be the helper stops the AI's input and nothing else.
+fn password_box_up(processes: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(processes) else { return false };
+    entries.flatten().any(|entry| {
+        let numeric = entry.file_name().to_str().is_some_and(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()));
+        numeric
+            && std::fs::read(entry.path().join("cmdline")).is_ok_and(|cmdline| {
+                cmdline.split(|&c| c == 0).next().is_some_and(|argv0| argv0.ends_with(b"/polkit-agent-helper-1"))
+            })
+    })
+}
+
+fn password_box() -> WireError {
+    WireError::new(
+        ErrorKind::Invalid,
+        "A password box is waiting for the person, so nothing was done. Wait for them to answer it.",
+    )
 }
 
 fn set_flag(dir: &Path, uid: u32, on: bool) -> io::Result<()> {
@@ -133,6 +157,8 @@ fn approval_waiting() -> WireError {
 const PERSON_PAUSE: Duration = Duration::from_secs(3);
 /// How often a running action says it is still using the screen.
 const MARK_EVERY: Duration = Duration::from_secs(1);
+/// How often a running action looks for polkit's password box (N-812d).
+const BOX_EVERY: Duration = Duration::from_millis(200);
 /// A mark this fresh means the indicator is up and will stay up past the next picture (it goes after 5 seconds).
 const STILL_SHOWN: Duration = Duration::from_secs(3);
 /// How long nisse takes to put its indicator on the screen.
@@ -179,8 +205,10 @@ struct Guarded<'a> {
     approvals: &'a Path,
     person: &'a mut dyn Person,
     active: &'a Path,
+    processes: &'a Path,
     uid: u32,
     marked: Option<Instant>,
+    box_checked: Option<Instant>,
 }
 
 impl Device for Guarded<'_> {
@@ -195,6 +223,13 @@ impl Device for Guarded<'_> {
             }
             if person_here(self.person) {
                 return Err(io::Error::other("the person is active"));
+            }
+            // a box that comes up during a long action: looked for a few times a second, not at every key
+            if self.box_checked.is_none_or(|at| at.elapsed() >= BOX_EVERY) {
+                if password_box_up(self.processes) {
+                    return Err(io::Error::other("a password box is up"));
+                }
+                self.box_checked = Some(Instant::now());
             }
             if self.marked.is_none_or(|at| at.elapsed() >= MARK_EVERY) {
                 mark_active(self.active, self.uid);
@@ -460,6 +495,12 @@ impl Service {
         region: Option<Rect>,
     ) -> Result<serde_json::Value, WireError> {
         let outcome = self.settle(screen, false)?;
+        // the screen may have changed hands while the picture was taken, and the card's fallback reads whatever is shown: no
+        // picture of another session is given (review N-812d, as act does)
+        let now = active_screen(self.system.as_ref()).map_err(|e| failed(format!("No screen: {e}.")))?;
+        if (now.session, now.uid) != (screen.session.clone(), screen.uid) {
+            return Err(WireError::new(ErrorKind::Stale, "Another session took the screen, so no picture was taken. Observe again."));
+        }
         let full = outcome.frame;
         self.seen.insert(caller.uid, (screen.session.clone(), full.w, full.h));
         let shown = match region {
@@ -588,8 +629,13 @@ impl Service {
         if person_here(self.person.as_mut()) {
             return Err(person_active());
         }
+        if password_box_up(&self.dirs.processes) {
+            return Err(password_box());
+        }
         if args.kind == ActKind::Press {
-            // allowed: the screen tools press it through the accessibility tree (N-612)
+            // allowed: the screen tools press it through the accessibility tree (N-612). Marked like any act, so that the
+            // daemon refuses a person-only method the press may reach (N-812d).
+            mark_active(&self.dirs.active, screen.uid);
             return to_value(&ActResult {
                 resolved_x: 0,
                 resolved_y: 0,
@@ -636,8 +682,10 @@ impl Service {
             approvals: &self.dirs.approvals,
             person: self.person.as_mut(),
             active: &self.dirs.active,
+            processes: &self.dirs.processes,
             uid: screen.uid,
             marked: None,
+            box_checked: None,
         };
         let done = match &secret {
             // The keys and Return go out together; the next picture is taken after them.

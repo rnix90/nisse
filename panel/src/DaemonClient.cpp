@@ -31,11 +31,9 @@ const QString kInterface = QStringLiteral("org.nisse.Daemon1");
 DaemonClient::DaemonClient(QObject *parent)
     : QObject(parent)
     , m_iface(kService, kPath, kInterface, QDBusConnection::sessionBus())
-    , m_confirmIface(kService, kPath, kInterface, QDBusConnection::sessionBus())
     , m_watcher(kService, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForOwnerChange)
 {
     m_iface.setTimeout(5000);
-    m_confirmIface.setTimeout(kConfirmWaitMs);
     auto bus = QDBusConnection::sessionBus();
     bus.connect(kService, kPath, kInterface, QStringLiteral("MessageChunk"), this, SLOT(onChunk(QString, QString)));
     bus.connect(kService, kPath, kInterface, QStringLiteral("SessionDone"), this, SLOT(onDone(QString)));
@@ -191,8 +189,14 @@ void DaemonClient::send(const QString &session, const QString &text)
 {
     m_pendingLocal[session].append(text);
     auto *watcher = new QDBusPendingCallWatcher(m_iface.asyncCall(QStringLiteral("SendMessage"), session, text), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, session](QDBusPendingCallWatcher *w) {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, session, text](QDBusPendingCallWatcher *w) {
         if (w->isError()) {
+            // the daemon never got it, so no event will come back for it: without this every later message would show twice
+            // (review N-812d)
+            QStringList &pending = m_pendingLocal[session];
+            const qsizetype at = pending.lastIndexOf(text);
+            if (at >= 0)
+                pending.removeAt(at);
             emit failed(session, tr("Could not reach the nisse daemon: %1.").arg(w->error().message()));
             emit done(session);
         }
@@ -306,7 +310,7 @@ QString DaemonClient::undoList()
 
 QString DaemonClient::undo(qulonglong snapshot)
 {
-    const QDBusMessage reply = confirmed(QStringLiteral("Undo"), snapshot, QStringLiteral("desktop"));
+    const QDBusMessage reply = confirmedFor(kUndoWaitMs, QStringLiteral("Undo"), snapshot, QStringLiteral("desktop"));
     return reply.type() == QDBusMessage::ReplyMessage ? QString() : reply.errorMessage();
 }
 
@@ -367,6 +371,12 @@ QStringList DaemonClient::pendingSecrets()
     return reply.isValid() ? reply.value() : QStringList();
 }
 
+QString DaemonClient::confirm()
+{
+    const QDBusMessage reply = confirmed(QStringLiteral("Confirm"));
+    return reply.type() == QDBusMessage::ReplyMessage ? QString() : reply.errorMessage();
+}
+
 QString DaemonClient::answerSecret(const QString &id, const QString &answer)
 {
     const QDBusMessage reply = confirmed(QStringLiteral("AnswerSecret"), id, answer);
@@ -399,7 +409,14 @@ QString DaemonClient::exportAudit(const QString &queryJson)
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
         return QStringLiteral("error: cannot write ") + path + QStringLiteral(": ") + file.errorString();
-    file.write(reply.arguments().value(0).toString().toUtf8());
+    // a full disk must not be reported as a finished export (review N-812d)
+    const QByteArray text = reply.arguments().value(0).toString().toUtf8();
+    if (file.write(text) != text.size() || !file.flush()) {
+        const QString why = file.errorString();
+        file.close();
+        QFile::remove(path);
+        return QStringLiteral("error: cannot write ") + path + QStringLiteral(": ") + why;
+    }
     return path;
 }
 
@@ -540,9 +557,10 @@ void DaemonClient::enableNotifications(std::function<bool()> windowActive)
 {
     m_desktop = std::make_unique<DesktopNotify>();
     connect(m_desktop.get(), &DesktopNotify::activated, this, &DaemonClient::showApprovalsRequested);
+    connect(m_desktop.get(), &DesktopNotify::activationTokenProvided, this, &DaemonClient::activationTokenProvided);
     DesktopNotify *desktop = m_desktop.get();
     m_notifier = std::make_unique<ApprovalNotifier>(ApprovalNotifier::Hooks{
-        std::move(windowActive), [] { return Mic::inUseNow(); },
+        std::move(windowActive), [this](std::function<void(bool)> done) { Mic::check(this, std::move(done)); },
         [desktop](const QString &title, const QString &body) { return desktop->show(title, body); },
         [desktop](int key) { desktop->close(key); }});
 }
