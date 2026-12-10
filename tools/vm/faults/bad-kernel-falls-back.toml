@@ -19,7 +19,7 @@ output = "armed=yes"
 run = "S sh -c 'journalctl --list-boots --no-pager | wc -l > /var/log/nisse-fault-boots' && cat /var/log/nisse-fault-boots"
 
 [[step]]
-run = "S grubby --update-kernel=DEFAULT --args='root=UUID=00000000-0000-0000-0000-000000000000 rd.timeout=30 rd.emergency=reboot' && S grubby --info=DEFAULT | grep -o 'root=UUID=0*-0*-0*-0*-0*' && S sync && echo broken"
+run = "S grubby --update-kernel=DEFAULT --args='root=UUID=00000000-0000-0000-0000-000000000000 rd.timeout=30 rd.emergency=reboot' && S grep -rl '00000000-0000-0000-0000-000000000000' /boot/loader/entries | head -1 && S sync && echo broken"
 output = "broken"
 
 [[step]]

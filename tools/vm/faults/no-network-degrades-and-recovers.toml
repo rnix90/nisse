@@ -28,14 +28,15 @@ timeout = 120
 [[step]]
 network = "on"
 
+# the status is written after the program is in place; waiting on the program alone read the status too early
 [[step]]
-wait = "test -x $HOME/.local/bin/claude"
+wait = "grep -qx installed $HOME/.local/state/nisse/claude-fetch.status"
 timeout = 900
 every = 15
 
 [[step]]
-run = "cat $HOME/.local/state/nisse/claude-fetch.status"
-output = "installed"
+run = "test -x $HOME/.local/bin/claude && echo present"
+output = "present"
 
 [[step]]
 wait = "nmcli -t -f CONNECTIVITY general | grep -qx full"

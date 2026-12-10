@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# N-805: a hung CLI. The stand-in model stops answering the turn's conversation once, so Claude Code shows no sign of life;
+# N-805: a hung CLI. Claude Code is frozen mid-turn, so it shows no sign of life;
 # the daemon's watchdog (here after 60 s, NISSE_CLI_HUNG_SECS; 10 minutes in use) stops it and everything it started, says so,
 # and restarts the turn, which then finishes; the same session takes the next message as usual.
 name = "hung-cli-recovers"
@@ -33,17 +33,32 @@ output = "up"
 run = "systemctl --user set-environment ANTHROPIC_BASE_URL=http://127.0.0.1:8794 ANTHROPIC_API_KEY=sk-ant-fault-stub CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 NISSE_CLI_HUNG_SECS=60 && systemctl --user restart nisse-daemon && sleep 5 && echo pointed"
 output = "pointed"
 
+# the turn starts, and the stand-in model holds its answer so Claude Code is mid-turn; then Claude Code is frozen (SIGSTOP:
+# no output, no CPU, as a deadlocked process is). A process merely waiting on a silent model connection keeps ticking CPU
+# and is not flagged by the watchdog (the first runs of this scenario saw a turn wait out the whole stall: N-805a).
 [[step]]
-run = "python3 /tmp/fault/ai_turn.py 'nisse-fault-hang: say hello' /tmp/fault/turn1.json --timeout 600"
-timeout = 700
-
-# the watchdog's words; if they are missing, what the stand-in model was asked (each request: tools offered, the marker
-# in its messages) goes into the report
-[[step]]
-run = "grep -q 'did not respond for 1 minute and was stopped.; restarting it' /tmp/fault/turn1.json.txt || { cat /tmp/fault/turn1.json.txt; python3 -c 'import json; [print(i, len(r.get(\"tools\") or []), \"nisse-fault-hang\" in json.dumps(r.get(\"messages\")), r.get(\"model\")) for i, r in enumerate(map(json.loads, open(\"/tmp/fault/script.json.bodies.jsonl\")))]'; false; }"
+run = "(nohup python3 /tmp/fault/ai_turn.py 'nisse-fault-hang: say hello' /tmp/fault/turn1.json --timeout 600 > /tmp/fault/turn1.out 2>&1 &); echo sent"
+output = "sent"
 
 [[step]]
-run = "cat /tmp/fault/turn1.json.txt"
+wait = "pgrep -u $(id -u) -f stream-json"
+timeout = 120
+
+[[step]]
+run = "sleep 5; pgrep -u $(id -u) -f stream-json | xargs kill -STOP && echo frozen"
+output = "frozen"
+
+[[step]]
+wait = "grep -qE 'TURN (NOT )?DONE' /tmp/fault/turn1.out"
+timeout = 600
+every = 10
+
+[[step]]
+run = "cat /tmp/fault/turn1.out"
+output = "did not respond for 1 minute and was stopped.; restarting it"
+
+[[step]]
+run = "cat /tmp/fault/turn1.out"
 output = "TURN DONE"
 
 # the same session goes on
