@@ -84,7 +84,7 @@ class Disk:
 
     def type(self, text):
         for ch in text:
-            self.keys(ch, wait=0.25)
+            self.keys(ch, wait=0.5)
 
     def run(self, cmd, timeout=120):
         return self.vm.run(cmd, timeout)[0].replace("\r", "")
@@ -108,7 +108,9 @@ def main(argv=None):
         firstboot_check.install_rpms(d.vm, args.rpms)
         d.run("S touch /etc/nisse-setup-done; sync", 60)
         # the lock, as the chip unlock's helper makes it: the password on standard input
-        out = d.run(f"printf '{PASSWORD}\\n' | S nisse-boot lock-editing")
+        # the pipe is inside the root shell: S (the harness's sudo function) feeds the login password on standard input, and
+        # the first runs of this check locked the boot menu with that password
+        out = d.run("S sh -c 'printf \"" + PASSWORD + "\\n\" | nisse-boot lock-editing'")
         facts["locked"] = next((l for l in out.splitlines() if l.startswith("locked=")), out[-200:])
         # tokens are built so that the console's echo of the command does not contain them
         out = d.run("S sh -c 'grep -q \"^GRUB2_PASSWORD=grub.pbkdf2\" /boot/grub2/user.cfg && echo HAS-HA\"\"SH'")
@@ -135,22 +137,25 @@ def main(argv=None):
         d.keys("e")
         time.sleep(1.5)
         d.shot("e1-prompt.png")
+        # a wrong password first: refused (GRUB stays authenticated for the rest of the session once the right one is typed)
         d.type("root")
         d.keys("ret")
-        d.type(PASSWORD)
+        time.sleep(1.5)
+        d.type(WRONG)
         d.keys("ret")
         time.sleep(1.5)
-        d.shot("e2-editor.png")
-        d.keys("esc")
+        d.shot("e3-wrong.png")
+        d.keys("ret")                           # "press any key to continue", back to the menu
         time.sleep(1.5)
         d.keys("e")
         time.sleep(1.5)
         d.type("root")
         d.keys("ret")
-        d.type(WRONG)
+        time.sleep(1.5)                         # GRUB drops keys typed while it draws the password prompt
+        d.type(PASSWORD)
         d.keys("ret")
         time.sleep(1.5)
-        d.shot("e3-wrong.png")
+        d.shot("e2-editor.png")
 
         # unlock, from a normal boot
         d.power_cycle()
