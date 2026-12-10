@@ -2042,6 +2042,8 @@ impl Daemon {
                 self.core.emit_error(&emitter, &id, &line).await;
                 self.stop_run(&id, &emitter).await;
             }
+            // what the AI detached from its process tree (setsid, a double fork) is still in this unit
+            crate::runner::kill_detached();
             // What waits for an answer will never get one that matters.
             for approval in self.core.approvals.list(Some(ApprovalState::Pending)).await {
                 let _ = self

@@ -344,6 +344,44 @@ fn kill_if_alive(victims: &[(i32, u64)]) {
     }
 }
 
+/// Of the processes in the daemon's unit (`in_unit`), those that are not the daemon and not descended from it: what the AI
+/// detached (setsid, a double fork) and the user manager now holds as its child. `parents` are (pid, parent pid) pairs.
+pub fn orphan_pids(in_unit: &[i32], parents: &[(i32, i32)], me: i32) -> Vec<i32> {
+    let mut mine = vec![me];
+    let mut next = 0;
+    while next < mine.len() {
+        let parent = mine[next];
+        next += 1;
+        for (pid, ppid) in parents {
+            if *ppid == parent && !mine.contains(pid) {
+                mine.push(*pid);
+            }
+        }
+    }
+    in_unit.iter().copied().filter(|pid| !mine.contains(pid)).collect()
+}
+
+/// Kills what the AI detached inside this daemon's own unit (second review of Milestone 2, I5). Only acts when this really is
+/// the daemon's unit (a test or a shell has a different cgroup, and its other processes are not ours to kill).
+pub fn kill_detached() {
+    let Ok(own) = std::fs::read_to_string("/proc/self/cgroup") else { return };
+    let Some(path) = own.lines().find_map(|l| l.strip_prefix("0::")) else { return };
+    if !path.ends_with("/nisse-daemon.service") {
+        return;
+    }
+    let Ok(procs) = std::fs::read_to_string(format!("/sys/fs/cgroup{path}/cgroup.procs")) else { return };
+    let in_unit: Vec<i32> = procs.lines().filter_map(|l| l.trim().parse().ok()).collect();
+    let table = process_table();
+    let parents: Vec<(i32, i32)> = table.iter().map(|p| (p.pid, p.ppid)).collect();
+    let me = std::process::id() as i32;
+    for pid in orphan_pids(&in_unit, &parents, me) {
+        // SAFETY: kill only sends a signal; a stale id yields ESRCH, which is ignored.
+        unsafe {
+            libc::kill(pid, libc::SIGKILL);
+        }
+    }
+}
+
 /// Stops the CLI and its tree and reaps the child: SIGTERM, a grace period, then SIGKILL for whatever is left.
 pub(crate) async fn kill_tree(child: &mut tokio::process::Child, root: i32) {
     let victims = signal_tree(root, libc::SIGTERM);
