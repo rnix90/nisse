@@ -59,7 +59,8 @@ def kickstart(user, password, wizard=False):
     """The answer file. No `--type` on autopart: the scheme and subvolumes come from the product profile (N-301, N-304).
 
     An unattended install has nobody to answer the first-boot wizard (nisse-setup, N-306d), so unless `wizard` is true the
-    answer file marks setup as done."""
+    answer file marks setup as done. Nobody types into the daemon's password box either, so every harness disk carries the
+    marker that turns that box off."""
     if not USER_RE.match(user):
         raise ValueError(f"not a plain user name: {user!r}")
     if not re.fullmatch(r"[A-Za-z0-9]+", password):
@@ -77,16 +78,17 @@ def kickstart(user, password, wizard=False):
         "xconfig --startxonboot",
         'bootloader --append="console=ttyS0"',
         "poweroff",
-    ] + ([] if wizard else [
         "%post",
+    ] + ([] if wizard else [
         "# no one is there to click through the first-boot wizard",
         "touch /etc/nisse-setup-done",
-        "# nor to type a password into the box the daemon asks polkit for before the person-only methods (N-812a);",
-        "# tools/vm/polkit_confirm_check.py takes this marker away to prove the ask itself",
+    ]) + [
+        "# nor, wizard or not, to type a password into the box the daemon asks polkit for before the person-only methods",
+        "# (N-812a); tools/vm/polkit_confirm_check.py takes this marker away to prove the ask itself",
         "mkdir -p /etc/nisse",
         "touch /etc/nisse/confirm-off",
         "%end",
-    ])) + "\n"
+    ]) + "\n"
 
 
 def anaconda_command(profile=None):

@@ -129,6 +129,8 @@ def judge(facts):
          "the tree did not name a text box's focus as something other than a password field")
     need(facts.get("password_refused") is True, "a saved password was not refused where a text box had the focus")
     need("password text" in str(facts.get("focus_password", "")), "the tree did not call a password box's focus a password text")
+    need(facts.get("password_let_in") is True,
+         "the screen service refused a saved password for the focus where a password box had the focus")
     return problems
 
 
@@ -182,6 +184,11 @@ def run(m, facts):
     g.sh("pkill -x kdialog; sleep 2")
     g.sh("(kdialog --title 'Focus Check' --password 'A secret:' >/dev/null 2>&1 &); sleep 6")
     facts["focus_password"] = g.marked("python3 /tmp/ctl_helper.py focus 2>&1; echo rc=$?", 120)
+    # the installed service, not the harness's copy of the helper: a password box passes the focus check (no password is saved
+    # under this name, so the act ends there, with that said instead; Qt calls the field "text" and only its role's number
+    # says password, seen 2026-12-10)
+    let_in = calls("password_in_password", [["act", {"kind": "password", "name": "focus-check"}]])
+    facts["password_let_in"] = bool(let_in) and "password field" not in " ".join(let_in[0]["text"])
     g.sh("pkill -x kdialog")
 
 
@@ -214,7 +221,7 @@ def main(argv=None):
     print("PASS: observe listed the dialog's controls by name and turned accessibility on; a press was refused while the kill "
           "switch was on and a missing control was named back; pressing Yes by name answered the dialog, and the journal "
           "names the control; a saved password was refused where a text box had the focus, and the tree called a password "
-          "box's focus a password text")
+          "box's focus a password text and the service let a saved password through there")
     return 0
 
 

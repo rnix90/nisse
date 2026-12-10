@@ -10,7 +10,7 @@ import controls_check  # noqa: E402
 def passing():
     return {"listed": True, "a11y_on": True, "stopped_refused": True, "stopped_open": True, "unknown_refused": True,
             "pressed": True, "recorded": True, "focus_text": "text\nrc=0", "password_refused": True,
-            "focus_password": "password text\nrc=0"}
+            "focus_password": "password text\nrc=0", "password_let_in": True}
 
 
 def test_a_full_run_passes():
@@ -21,7 +21,7 @@ def test_each_part_is_named_when_it_fails():
     for key, words in [("listed", "list"), ("a11y_on", "accessibility"), ("stopped_refused", "kill switch"),
                        ("stopped_open", "kill switch"), ("unknown_refused", "not there"), ("pressed", "Yes by name"),
                        ("recorded", "journal"), ("focus_text", "text box"), ("password_refused", "refused"),
-                       ("focus_password", "password box")]:
+                       ("focus_password", "password box"), ("password_let_in", "password box had the focus")]:
         f = passing()
         f[key] = False
         problems = controls_check.judge(f)

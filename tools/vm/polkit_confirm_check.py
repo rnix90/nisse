@@ -56,6 +56,34 @@ def calls(text):
     return text[-500:]
 
 
+# The US QWERTY key (QEMU's name) that makes each letter under US Dvorak: the rows qwertyuiop, asdf..., zxcv... give
+# ',.pyfgcrl, aoeuidhtns, ;qjkxbmwvz. The digits are where US has them.
+DVORAK = dict(zip("pyfgcrlaoeuidhtnsqjkxbmwvz",
+                  ["r", "t", "y", "u", "i", "o", "p", "a", "s", "d", "f", "g", "h", "j", "k", "l", "semicolon",
+                   "x", "c", "v", "b", "n", "m", "comma", "dot", "slash"]))
+
+
+def key_names(password, dvorak=False):
+    """QEMU's names for the keys that type the password and then Return. The screen service refuses every act while the
+    password box is up (N-812d), so the person's keys come from the machine's own keyboard, as a real person's would. QEMU
+    sends key positions, so under US Dvorak (screen_check's desktop layout) each letter is made by another key."""
+    keys = []
+    for ch in password:
+        if ch.isascii() and ch.isdigit():
+            keys.append(ch)
+        elif ch.isascii() and ch.isalpha():
+            key = DVORAK[ch.lower()] if dvorak else ch.lower()
+            keys.append("shift-" + key if ch.isupper() else key)
+        else:
+            raise ValueError("only letters and digits can be typed this way")
+    return keys + ["ret"]
+
+
+def press(vm, keys):
+    for key in keys:
+        vm.monitor(f"sendkey {key}")
+
+
 def refused_by_the_screen_tools(g, m):
     """The AI's screen tools while the box is up: every one of these is refused, in words, before it reaches the screen."""
     items = [["act", {"kind": "type", "text": "hunter2"}], ["act", {"kind": "key", "key": "Return"}],
@@ -78,14 +106,15 @@ def run(m, facts):
     g.sh(f"rm -f /tmp/pk_twice.out; ({USER}python3 /tmp/pk_caller.py twice > /tmp/pk_twice.out 2>&1 &); sleep 9")
     vm.shot("box.png")
     facts["screen_tools"] = refused_by_the_screen_tools(g, m)
-    vm.put("/tmp/pw", m.password.encode())
-    g.sh("nisse-screen act type --text-stdin </tmp/pw >/dev/null; nisse-screen act key --key Return >/dev/null; rm -f /tmp/pw; sleep 10")
+    press(vm, key_names(m.password))
+    time.sleep(10)
     facts["twice"] = calls(g.marked("cat /tmp/pk_twice.out", 60))
 
     # 3: another process is asked again; Escape refuses it
     g.sh(f"rm -f /tmp/pk_esc.out; ({USER}python3 /tmp/pk_caller.py once > /tmp/pk_esc.out 2>&1 &); sleep 9")
     vm.shot("box-again.png")
-    g.sh("nisse-screen act key --key Escape >/dev/null; sleep 6")
+    press(vm, ["esc"])
+    time.sleep(6)
     facts["escaped"] = calls(g.marked("cat /tmp/pk_esc.out", 60))
 
     # 4: nobody answers

@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import firstboot_check  # noqa: E402
 import livevm  # noqa: E402
+import polkit_confirm_check  # noqa: E402
 import screen_check  # noqa: E402
 import vmserver  # noqa: E402
 
@@ -125,7 +126,8 @@ def drive(guest, facts, say):
 
     def leave():
         guest.screen("observe")
-        say(f"Escape: {guest.screen('act key --key Escape')}")
+        polkit_confirm_check.press(guest.vm, ["esc"])   # the screen tools are refused while the box is up (N-812d)
+        say("Escape pressed")
         time.sleep(6)
         return not asking("after Escape")
 
@@ -161,7 +163,9 @@ def drive(guest, facts, say):
     facts["authorized"] = guest.marked(ASKED).strip()
     if not facts["box"]:
         return                          # the password must not be typed into whatever is there instead
-    guest.type_password()
+    # the person's own keys (N-812d), under the Dvorak desktop layout screen_check.log_in gave the session
+    dvorak = "dvorak" in screen_check.VARIANT
+    polkit_confirm_check.press(guest.vm, polkit_confirm_check.key_names(guest.password, dvorak=dvorak))
     time.sleep(10)
     facts["after"] = status()
     facts["person"] = guest.marked("U /usr/libexec/nisse/nisse-ssh-setup status").strip()

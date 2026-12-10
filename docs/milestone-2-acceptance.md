@@ -96,5 +96,8 @@ In a VM installed from the ISO (VirtualBox or QEMU):
 5. [ ] Stop the AI from the tray menu, then let it work again from the panel: a password box asks you to confirm, your login
    password lets it go on, and doing it again within a few minutes does not ask again (N-812a). Cancel on the box leaves the
    AI stopped and says so.
+6. [ ] Open Settings, Secrets, and read the note under the login password: it says that a login password saved there lets
+   Claude unlock the screen and also answer the password boxes that guard approvals and settings (N-812d, finding S1; Bert's
+   call: allowed, said plainly). Judge whether the words are plain enough.
 
 Anything wrong becomes a lettered task in the ledger.

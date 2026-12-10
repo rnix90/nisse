@@ -35,3 +35,19 @@ def test_each_part_is_named_when_it_fails():
         f[key] = value
         problems = polkit_confirm_check.judge(f)
         assert len(problems) == 1 and words in problems[0], (key, problems)
+
+
+def test_the_password_is_typed_on_the_machines_own_keyboard():
+    # the screen service refuses every act while the box is up (N-812d), so the person's keys come from QEMU's keyboard
+    assert polkit_confirm_check.key_names("aZ9") == ["a", "shift-z", "9", "ret"]
+    # QEMU sends key positions; under US Dvorak (screen_check's desktop layout) the key that makes a letter is another one
+    # (seen 2026-12-10: choices_check's password arrived wrong and the box said Authentication failure)
+    assert polkit_confirm_check.key_names("aZs9eo", dvorak=True) == ["a", "shift-slash", "semicolon", "9", "d", "s", "ret"]
+    dvorak = polkit_confirm_check.key_names("abcdefghijklmnopqrstuvwxyz", dvorak=True)[:-1]
+    assert len(set(dvorak)) == 26
+    for bad in ("a b", "x-y", chr(233)):
+        try:
+            polkit_confirm_check.key_names(bad)
+        except ValueError:
+            continue
+        raise AssertionError(bad)

@@ -17,7 +17,14 @@ from gi.repository import Gio, GLib
 ROLES = {"push button", "button", "check box", "radio button", "toggle button", "menu item", "check menu item",
          "radio menu item", "link", "combo box", "page tab", "text", "entry", "password text", "spin button", "slider"}
 PRESSABLE = ("press", "click", "activate", "toggle", "jump")
-session = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+PASSWORD_TEXT = 40
+
+def role_of(number, name):
+    # Qt names a password field's role "text" and says what it is only in the number, ATSPI_ROLE_PASSWORD_TEXT (seen on the
+    # installed disk, 2026-12-10, Qt 6.10)
+    return "password text" if number == PASSWORD_TEXT else name
+
+session =Gio.bus_get_sync(Gio.BusType.SESSION, None)
 
 def sess(method, args=None, sig=None):
     v = session.call_sync("org.a11y.Bus", "/org/a11y/bus", "org.freedesktop.DBus.Properties", method,
@@ -69,7 +76,8 @@ def walk(node, out, depth=0):
         return
     bus, path = node
     try:
-        role = call(bus, path, "org.a11y.atspi.Accessible", "GetRoleName")[0]
+        role = role_of(call(bus, path, "org.a11y.atspi.Accessible", "GetRole")[0],
+                       call(bus, path, "org.a11y.atspi.Accessible", "GetRoleName")[0])
         name = prop(bus, path, "org.a11y.atspi.Accessible", "Name")
     except Exception:
         return
@@ -99,7 +107,8 @@ def focused(node, depth=0):
     found = None
     try:
         if call(bus, path, "org.a11y.atspi.Accessible", "GetState")[0][0] & (1 << 12):
-            found = call(bus, path, "org.a11y.atspi.Accessible", "GetRoleName")[0]
+            found = role_of(call(bus, path, "org.a11y.atspi.Accessible", "GetRole")[0],
+                            call(bus, path, "org.a11y.atspi.Accessible", "GetRoleName")[0])
     except Exception:
         return None
     try:

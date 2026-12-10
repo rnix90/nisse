@@ -41,7 +41,19 @@ def test_the_answer_file_gives_the_installed_system_a_serial_console_and_a_login
 def test_the_install_powers_the_machine_off_when_done_so_the_harness_can_boot_the_disk_next():
     ks = install_disk.kickstart("tester", "pw12345678901234")
     assert "poweroff" in ks.splitlines()          # a command, before the %post section
-    assert install_disk.kickstart("tester", "pw12345678901234", wizard=True).rstrip().endswith("poweroff")
+    wizard = install_disk.kickstart("tester", "pw12345678901234", wizard=True).splitlines()
+    assert "poweroff" in wizard and wizard.index("poweroff") < wizard.index("%post")
+
+
+def test_every_harness_disk_skips_the_password_confirmation_and_only_a_plain_one_skips_the_wizard():
+    # nobody types into the daemon's password box on a harness disk, wizard or not (seen 2026-12-10: screen_check's release of
+    # the kill switch waited for a box on a --wizard disk and the switch stayed on); polkit_confirm_check takes the marker away
+    plain = install_disk.kickstart("tester", "pw12345678901234").splitlines()
+    wizard = install_disk.kickstart("tester", "pw12345678901234", wizard=True).splitlines()
+    for ks in (plain, wizard):
+        assert "touch /etc/nisse/confirm-off" in ks and ks.index("%post") < ks.index("touch /etc/nisse/confirm-off")
+    assert "touch /etc/nisse-setup-done" in plain
+    assert "touch /etc/nisse-setup-done" not in wizard
 
 
 def test_the_answer_file_is_ascii_and_carries_no_stored_secret():
@@ -194,11 +206,11 @@ def test_an_unattended_install_marks_the_first_boot_wizard_done_so_nobody_has_to
     assert "touch /etc/nisse-setup-done" in post
     assert lines.index("poweroff") < lines.index("%post"), "the commands come before the sections"
     wizard = install_disk.kickstart("tester", "pw12345678901234", wizard=True).splitlines()
-    assert "%post" not in wizard and "touch /etc/nisse-setup-done" not in wizard, "wizard=True leaves the wizard to run"
+    assert "touch /etc/nisse-setup-done" not in wizard, "wizard=True leaves the wizard to run"
 
 
 def test_an_unattended_install_turns_the_confirmation_box_off_because_no_one_can_answer_it():
     # N-812a: the daemon asks polkit for the person's password before the person-only methods; the harness has no one to type it
     ks = install_disk.kickstart("tester", "pw12345678901234")
     assert "touch /etc/nisse/confirm-off" in ks
-    assert "touch /etc/nisse/confirm-off" not in install_disk.kickstart("tester", "pw12345678901234", wizard=True)
+    assert "touch /etc/nisse/confirm-off" in install_disk.kickstart("tester", "pw12345678901234", wizard=True)
