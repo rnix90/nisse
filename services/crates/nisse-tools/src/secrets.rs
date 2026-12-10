@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Secrets (N-706): the model never gets a value. It lists the ledger (names, no values), asks the person for a new secret
-//! through the panel (the person types it into a password box and the panel stores it in the wallet; the tool hears only
-//! whether it was stored), and runs a command with a secret by name, in an environment variable or on stdin, never on a
-//! command line; every copy of the value in the output comes back masked. The guard judges run_with_secret by its command
-//! ([`RUN`]), as it does a job's.
+//! Secrets (N-706): the model is never handed a value. It lists the ledger (names, no values), asks the person for a new
+//! secret through the panel (the person types it into a password box and the panel stores it in the wallet; the tool hears
+//! only whether it was stored), and runs a command with a secret by name, in an environment variable or on stdin, never on
+//! a command line; every exact copy of the value in the output comes back masked. A command that prints the value in another
+//! form (encoded, split, reversed) is not masked (review of Milestone 2, finding 11): the guard judges run_with_secret by
+//! its command ([`RUN`]), as it does a job's, and that judgment is advisory.
 
 use std::path::PathBuf;
 
@@ -19,7 +20,8 @@ pub const RUN: &str = "run_with_secret";
 const ASK_WAIT: u32 = 900;
 
 /// Reads all of stdin into the variable named by $1, then runs $2 with stdin closed: the value never touches a command line.
-const WITH_ENV: &str = r#"v=$(cat); export "$1=$v"; exec sh -c "$2" </dev/null"#;
+/// The value is read whole, trailing newlines too (`$(cat)` alone would drop them).
+pub const WITH_ENV: &str = r#"v=$(cat; printf x); v=${v%x}; export "$1=$v"; exec sh -c "$2" </dev/null"#;
 
 pub fn tools() -> Vec<Box<dyn Tool>> {
     vec![Box::new(List), Box::new(Ask), Box::new(RunWith)]
@@ -121,7 +123,8 @@ impl Tool for RunWith {
     }
     fn description(&self) -> &'static str {
         "Runs a shell command with one of nisse's secrets, by name: in the environment variable env when given (GH_TOKEN, say), \
-         else on the command's standard input. You never see the value: every copy of it in the output is masked."
+         else on the command's standard input. Every exact copy of the value in the output is masked; never print it in any \
+         other form."
     }
     fn schema(&self) -> Value {
         json!({"type": "object", "properties": {

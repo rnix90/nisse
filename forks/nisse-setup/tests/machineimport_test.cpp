@@ -72,6 +72,15 @@ private Q_SLOTS:
         QCOMPARE(said(QStringLiteral("args")), QByteArray("stage --file /x.nisse\n"));
     }
 
+    // review of Milestone 2 (finding 9): a stage that does not finish in time is a failure, not a success
+    void aStageThatDoesNotFinishInTimeFails()
+    {
+        const QString program = script("cat >/dev/null; sleep 5; echo '{\"choices\":\"imported 1 answers\"}'");
+        const NisseImport::Result r = NisseImport::run(QStringLiteral("/x.nisse"), QStringLiteral("p"), program, 300);
+        QVERIFY(!r.ok);
+        QVERIFY2(r.message.contains(QStringLiteral("did not finish")), qPrintable(r.message));
+    }
+
     void noFileIsRefused()
     {
         QVERIFY(!NisseImport::run(QString(), QStringLiteral("p"), script("exit 0")).ok);

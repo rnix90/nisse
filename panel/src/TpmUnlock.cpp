@@ -60,6 +60,15 @@ void TpmUnlock::run(const QString &verb, const QByteArray &input)
         refresh();
         emit finished(ok, message);
     });
+    // a helper that cannot start sends no finished signal: without this the switch would stay busy (review finding 14)
+    connect(process, &QProcess::errorOccurred, this, [this, process](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart)
+            return;
+        process->deleteLater();
+        m_busy = false;
+        refresh();
+        emit finished(false, QStringLiteral("The chip unlock helper could not be started."));
+    });
     process->start(m_asRoot.first(), m_asRoot.mid(1) << verb);
     process->write(input);
     process->closeWriteChannel();

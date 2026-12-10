@@ -18,7 +18,7 @@
 
 Name:           nisse-setup
 Version:        0.1
-Release:        18%{?dist}
+Release:        19%{?dist}
 Summary:        nisse's first-boot setup wizard (a fork of KDE Plasma Setup)
 License:        (GPL-2.0-or-later or GPL-3.0-or-later) and GPL-2.0-or-later and GPL-3.0-or-later and (LGPL-2.0-or-later or LGPL-3.0-or-later) and (LGPL-2.1-or-later or LGPL-3.0-or-later) and LGPL-2.1-or-later and BSD-2-Clause and CC0-1.0
 URL:            https://github.com/rnix90/nisse
@@ -129,6 +129,9 @@ cp -p %{_vpath_srcdir}/LICENSES/* licenses/
 %{_datadir}/nisse-setup/
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-19
+- Review of Milestone 2: the import and chip unlock helpers are waited for to the end and a wait that runs out is a failure, never a success
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-18
 - Unlock with This Computer's Chip: a page after the import page, shown only with an encrypted disk and a TPM 2.0 chip; the disk passphrase goes straight to nisse-tpm-unlock (N-518d)
 

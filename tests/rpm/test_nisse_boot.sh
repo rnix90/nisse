@@ -16,9 +16,14 @@ for f in /usr/bin/nisse-boot /usr/libexec/nisse/nisse-boot-setup /etc/grub.d/09_
          /usr/lib/systemd/system/nisse-boot-sync.path /usr/lib/systemd/system-preset/84-nisse-boot.preset \
          /usr/lib/tmpfiles.d/nisse-boot.conf /usr/lib/systemd/user/grub-boot-success.service.d/10-nisse-armed.conf \
          /usr/share/doc/nisse-boot/boot-recovery.md \
-         /usr/libexec/nisse/nisse-tpm-unlock /usr/share/polkit-1/actions/org.nisse.tpm-unlock.policy; do
+         /usr/libexec/nisse/nisse-tpm-unlock /usr/share/polkit-1/actions/org.nisse.tpm-unlock.policy \
+         /usr/lib/systemd/system/nisse-boot-menu.path /usr/lib/systemd/system/nisse-boot-menu.service; do
     grep -qxF "$f" <<< "$files" || fail "RPM lacks $f"
 done
+# Review of Milestone 2 (finding 12): a change of the boot entries (grubby --args) refreshes nisse's menu copy at once
+member usr/lib/systemd/system/nisse-boot-menu.path | grep -qx 'PathChanged=/boot/loader/entries' || fail "nisse-boot-menu.path must watch /boot/loader/entries"
+member usr/lib/systemd/system/nisse-boot-menu.service | grep -qx 'ExecStart=/usr/bin/nisse-boot menu' || fail "nisse-boot-menu.service must run nisse-boot menu"
+member usr/lib/systemd/system-preset/84-nisse-boot.preset | grep -qx 'enable nisse-boot-menu.path' || fail "the preset must enable nisse-boot-menu.path"
 # N-518d: the chip unlock helper is run as root only through its polkit action (Settings) or setup's own helper
 member usr/share/polkit-1/actions/org.nisse.tpm-unlock.policy | grep -q '/usr/libexec/nisse/nisse-tpm-unlock</annotate>' \
     || fail "the polkit action must name /usr/libexec/nisse/nisse-tpm-unlock (N-518d)"

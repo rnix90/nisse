@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        40%{?dist}
+Release:        41%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -81,6 +81,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-41
+- Review of Milestone 2: a chip unlock helper that cannot start ends the attempt in words, and the switch stays usable
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-40
 - Settings: Unlock with This Computer's Chip, shown only with an encrypted disk and a TPM 2.0 chip; on and off through pkexec, the disk passphrase on the helper's standard input (N-518d)
 

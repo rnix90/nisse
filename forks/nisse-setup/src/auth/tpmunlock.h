@@ -20,7 +20,8 @@ struct Result {
     QString message;
 };
 
-/** Turns the chip unlock on through `program` (nisse-tpm-unlock), `passphrase` on its standard input. */
-Result enable(const QString &passphrase, const QString &program);
+/** Turns the chip unlock on through `program` (nisse-tpm-unlock), `passphrase` on its standard input, waited for to the end
+ *  (`timeoutMs` -1: it rebuilds the boot images and must never be cut off half way; tests give a short one). */
+Result enable(const QString &passphrase, const QString &program, int timeoutMs = -1);
 
 }

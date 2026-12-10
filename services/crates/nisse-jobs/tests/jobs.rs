@@ -175,3 +175,22 @@ fn _paths_are_plain(p: &Paths) -> [&PathBuf; 4] {
 fn _runner_is_object_safe(r: &mut dyn Runner) -> &mut dyn Runner {
     r
 }
+
+// Review of Milestone 2 (finding 6): the kill switch stops all AI activity, the AI's quiet jobs too. With it on, a run
+// records "stopped" and runs nothing; the next run after it is off runs as usual.
+#[test]
+fn a_run_while_the_kill_switch_is_on_runs_nothing() {
+    let paths = place("stopped");
+    let marker = paths.state.with_file_name("ran-marker");
+    create(&paths, &job("touchy", &format!("touch {}", marker.display())), &mut systemd()).unwrap();
+    fs::create_dir_all(paths.killswitch.parent().unwrap()).unwrap();
+    fs::write(&paths.killswitch, r#"{"engaged":true,"by":"desktop","reason":null,"since":1}"#).unwrap();
+    assert_eq!(run(&paths, "touchy", "2026-12-09T11:00:00Z").unwrap(), 0);
+    assert!(!marker.exists(), "the job ran while the kill switch was on");
+    let last: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(paths.state.join("touchy.last.json")).unwrap()).unwrap();
+    assert_eq!(last["result"], "stopped");
+    fs::write(&paths.killswitch, r#"{"engaged":false,"by":null,"reason":null,"since":null}"#).unwrap();
+    run(&paths, "touchy", "2026-12-09T12:00:00Z").unwrap();
+    assert!(marker.exists(), "the job did not run after the kill switch was off");
+}

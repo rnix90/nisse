@@ -3,7 +3,7 @@
 
 Name:           nisse-update
 Version:        0.1
-Release:        12%{?dist}
+Release:        13%{?dist}
 Summary:        Update the system with a way back: snapshot, update, verify
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -38,6 +38,7 @@ Source18:       nisse-update-check.timer
 Source19:       nisse-auto-update.service
 Source20:       nisse-auto-update.timer
 Source21:       org.nisse.update.policy
+Source22:       11-nisse-update.rules
 
 %description
 The safe-apply flow. nisse-apply-updates takes a snapshot of the root file
@@ -92,6 +93,7 @@ install -Dpm 0644 %{SOURCE18} %{buildroot}%{_unitdir}/nisse-update-check.timer
 install -Dpm 0644 %{SOURCE19} %{buildroot}%{_unitdir}/nisse-auto-update.service
 install -Dpm 0644 %{SOURCE20} %{buildroot}%{_unitdir}/nisse-auto-update.timer
 install -Dpm 0644 %{SOURCE21} %{buildroot}%{_datadir}/polkit-1/actions/org.nisse.update.policy
+install -Dpm 0644 %{SOURCE22} %{buildroot}%{_datadir}/polkit-1/rules.d/11-nisse-update.rules
 install -Dpm 0644 %{SOURCE14} %{buildroot}%{_datadir}/dnf5/repos.override.d/90-nisse-pin.repo
 install -Dpm 0644 %{SOURCE15} %{buildroot}%{_datadir}/dnf5/libdnf.conf.d/90-nisse-updates.conf
 install -Dpm 0644 %{nisse_root}/docs/safe-apply.md %{buildroot}%{_docdir}/nisse-update/safe-apply.md
@@ -126,11 +128,15 @@ install -d %{buildroot}%{_sharedstatedir}/nisse/update
 %{_unitdir}/nisse-auto-update.service
 %{_unitdir}/nisse-auto-update.timer
 %{_datadir}/polkit-1/actions/org.nisse.update.policy
+%{_datadir}/polkit-1/rules.d/11-nisse-update.rules
 %{_presetdir}/85-nisse-update.preset
 %config(noreplace) %{_sysconfdir}/xdg/autostart/nisse-update-notice.desktop
 %dir %{_sharedstatedir}/nisse/update
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-13
+- A polkit rule lets only the panel's own command through to the Install Updates box: no dnf arguments, no formatted text (review of Milestone 2)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-12
 - The login screen no longer counts as a desktop in use: only a person's own sessions hold the security updates (found on a real machine)
 

@@ -197,9 +197,11 @@ pub fn default_state_dir() -> PathBuf {
     use std::os::unix::fs::MetadataExt;
     match std::env::var_os("XDG_RUNTIME_DIR").filter(|v| !v.is_empty()) {
         Some(dir) => PathBuf::from(dir).join("nisse-turns"),
+        // the same folder by its fixed name, never a guessable one in /tmp that another account could make first (review
+        // of Milestone 2, finding 13); where it does not exist the turn state is simply not kept
         None => {
             let uid = fs::metadata("/proc/self").map(|m| m.uid()).unwrap_or(0);
-            PathBuf::from(format!("/tmp/nisse-turns-{uid}"))
+            PathBuf::from(format!("/run/user/{uid}/nisse-turns"))
         }
     }
 }

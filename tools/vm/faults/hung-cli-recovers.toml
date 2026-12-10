@@ -35,8 +35,12 @@ output = "pointed"
 
 [[step]]
 run = "python3 /tmp/fault/ai_turn.py 'nisse-fault-hang: say hello' /tmp/fault/turn1.json --timeout 600"
-output = "did not respond for 1 minute and was stopped.; restarting it"
 timeout = 700
+
+# the watchdog's words; if they are missing, what the stand-in model was asked (each request: tools offered, the marker
+# in its messages) goes into the report
+[[step]]
+run = "grep -q 'did not respond for 1 minute and was stopped.; restarting it' /tmp/fault/turn1.json.txt || { cat /tmp/fault/turn1.json.txt; python3 -c 'import json; [print(i, len(r.get(\"tools\") or []), \"nisse-fault-hang\" in json.dumps(r.get(\"messages\")), r.get(\"model\")) for i, r in enumerate(map(json.loads, open(\"/tmp/fault/script.json.bodies.jsonl\")))]'; false; }"
 
 [[step]]
 run = "cat /tmp/fault/turn1.json.txt"

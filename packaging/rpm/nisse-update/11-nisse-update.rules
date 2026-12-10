@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Review of Milestone 2 (finding 4): the Install Updates password box (org.nisse.update.install) shows the command and draws
+// it as formatted text, and nisse-apply-updates hands --dnf-arg on to dnf as root. So only the command the panel's
+// "Updates Are Ready" offer sends is let through to the box; anything else is refused before any box, as for the choices
+// (10-nisse-choices.rules, N-306h).
+polkit.addRule(function (action, subject) {
+    if (action.id === "org.nisse.update.install" &&
+        action.lookup("command_line") !== "/usr/bin/nisse-apply-updates run") {
+        return polkit.Result.NO;
+    }
+});

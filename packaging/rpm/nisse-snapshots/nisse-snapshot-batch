@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
-# nisse-snapshot-batch pre SESSION | post PRE SESSION | drop PRE [POST]
+# nisse-snapshot-batch pre SESSION | post PRE SESSION | drop PRE
 # The snapshot pair around one AI turn (N-306). The nisse daemon runs it as root through sudo, once before a turn
 # starts (pre), once after it ends (post), and again to remove the snapshots when the turn only read things (drop: a lone PRE, or a PRE and its POST).
 # Because it runs as root, every argument is checked before anything else happens: numbers are digits only, the session
@@ -20,7 +20,7 @@ confdir="${NISSE_SNAPPER_CONFDIR:-/etc/snapper/configs}"
 cfg="${NISSE_SNAPSHOT_CONFIG:-root}"
 min_free="${NISSE_MIN_FREE_PERCENT:-10}"
 
-usage() { echo "usage: nisse-snapshot-batch pre SESSION | post PRE SESSION | drop PRE [POST]" >&2; exit 2; }
+usage() { echo "usage: nisse-snapshot-batch pre SESSION | post PRE SESSION | drop PRE" >&2; exit 2; }
 is_number() { case "$1" in '' | *[!0-9]*) return 1 ;; esac; [ "${#1}" -le 9 ]; }
 is_session() { case "$1" in '' | *[!A-Za-z0-9-]*) return 1 ;; esac; [ "${#1}" -le 64 ]; }
 
@@ -29,9 +29,10 @@ case "$mode" in
     pre) [ "$#" = 2 ] && is_session "$2" || usage; session="$2" ;;
     post) [ "$#" = 3 ] && is_number "$2" && is_session "$3" || usage; pre="$2"; session="$3" ;;
     drop)
+        # a lone pre only (a turn that changed nothing): a finished turn's pair is its undo point, and no caller may delete
+        # it this way, the AI's sudo in limited mode included (review of Milestone 2, finding 10)
         case "$#" in
             2) is_number "$2" || usage; pre="$2"; post="" ;;
-            3) is_number "$2" && is_number "$3" || usage; pre="$2"; post="$3" ;;
             *) usage ;;
         esac ;;
     *) usage ;;

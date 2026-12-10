@@ -91,3 +91,18 @@ fn a_bad_variable_or_an_unknown_secret_is_refused() {
 fn the_tools_are_named_for_the_guard() {
     assert_eq!(nisse_tools::secrets::RUN, "run_with_secret");
 }
+
+// Review of Milestone 2 (finding 11): the value goes into the variable exactly, trailing newlines too.
+#[test]
+fn the_secret_reaches_the_command_exactly() {
+    use std::io::Write;
+    let mut child = std::process::Command::new("sh")
+        .args(["-c", nisse_tools::secrets::WITH_ENV, "sh", "NISSE_TEST_SECRET", "printf '%s' \"$NISSE_TEST_SECRET\""])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(b"a b\n\n").unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert_eq!(out.stdout, b"a b\n\n");
+}

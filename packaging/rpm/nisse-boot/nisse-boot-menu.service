@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh the nisse boot menu from the boot entries
+RequiresMountsFor=/boot
+ConditionKernelCommandLine=!rd.live.image
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 2
+ExecStart=/usr/bin/nisse-boot menu

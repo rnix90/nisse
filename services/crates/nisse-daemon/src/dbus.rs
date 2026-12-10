@@ -722,6 +722,33 @@ fn device_method_role(method: &str) -> Option<Role> {
 }
 
 /// Methods that are never offered to a device, whatever its role: they are for the person at the computer.
+/// Review of Milestone 2 (finding 5): whether a process's cgroup (the text of /proc/PID/cgroup) is the AI's own. Claude Code
+/// and the tools it starts run under this daemon's unit; the AI's quiet jobs under nisse-job-*. The person's panel and
+/// terminals are elsewhere.
+pub fn is_ai_cgroup(cgroup: &str) -> bool {
+    cgroup.lines().any(|line| {
+        let path = line.splitn(3, ':').nth(2).unwrap_or("");
+        path.split('/').any(|unit| unit == "nisse-daemon.service" || (unit.starts_with("nisse-job-") && unit.ends_with(".service")))
+    })
+}
+
+/// Refuses a call from the AI's own processes to a method that only the person may use: approving what the AI asked for,
+/// releasing the kill switch, the settings, remote access, devices, secrets and undo. Without a bus to ask (a direct
+/// connection) or a process to read, the call goes on: the check is about the AI's processes, which are on the bus.
+async fn person_only(conn: &zbus::Connection, header: &zbus::message::Header<'_>) -> zbus::fdo::Result<()> {
+    let Some(sender) = header.sender() else { return Ok(()) };
+    let Ok(dbus) = zbus::fdo::DBusProxy::new(conn).await else { return Ok(()) };
+    let Ok(pid) = dbus.get_connection_unix_process_id(zbus::names::BusName::Unique(sender.to_owned())).await else {
+        return Ok(());
+    };
+    match std::fs::read_to_string(format!("/proc/{pid}/cgroup")) {
+        Ok(cgroup) if is_ai_cgroup(&cgroup) => {
+            Err(zbus::fdo::Error::AccessDenied("Only the person can do that, not the AI's own processes.".into()))
+        }
+        _ => Ok(()),
+    }
+}
+
 fn device_never(method: &str) -> bool {
     matches!(
         method,
@@ -810,7 +837,7 @@ impl Daemon {
             }
             "GetAuthority" => Value::String(self.get_authority().await),
             "SearchAudit" => parsed(&self.search_audit(text(0, "query_json")?).await?),
-            "Approve" => parsed(&self.approve(text(0, "id")?, name).await?),
+            "Approve" => parsed(&self.approve_inner(text(0, "id")?, name).await?),
             "Deny" => {
                 let reason = args.get(1).and_then(Value::as_str).unwrap_or("").to_string();
                 parsed(&self.deny(text(0, "id")?, name, reason).await?)
@@ -819,7 +846,7 @@ impl Daemon {
                 let reason = args.first().and_then(Value::as_str).unwrap_or("").to_string();
                 parsed(&self.engage_kill_switch(name, reason, emitter.clone()).await?)
             }
-            "ReleaseKillSwitch" => parsed(&self.release_kill_switch(name).await?),
+            "ReleaseKillSwitch" => parsed(&self.release_kill_switch_inner(name).await?),
             "NewSession" => Value::String(self.new_session(emitter.clone()).await),
             "SendMessage" => {
                 self.send_message(text(0, "session")?, text(1, "text")?, emitter.clone())
@@ -838,13 +865,13 @@ impl Daemon {
             }
             "RefreshUsage" => parsed(&self.refresh_usage().await),
             "GetConfig" => parsed(&self.get_config().await),
-            "SetConfig" => parsed(&self.set_config(text(0, "config_json")?, name).await?),
+            "SetConfig" => parsed(&self.set_config_inner(text(0, "config_json")?, name).await?),
             "GetRemoteAccess" => parsed(&self.get_remote_access().await?),
             "SetRemoteAccess" => {
                 let on = args.first().and_then(Value::as_bool).ok_or_else(|| {
                     zbus::fdo::Error::InvalidArgs("argument 1 (enabled) must be true or false".into())
                 })?;
-                parsed(&self.set_remote_access(on).await?)
+                parsed(&self.set_remote_access_inner(on).await?)
             }
             "ExportAudit" => Value::String(self.export_audit(text(0, "query_json")?).await?),
             "ListBackends" => Value::Array(self.list_backends().await.iter().map(|l| parsed(l)).collect()),
@@ -866,6 +893,85 @@ impl Daemon {
             other => return Err(zbus::fdo::Error::InvalidArgs(format!("unknown method: {other}"))),
         })
     }
+
+    pub(crate) async fn approve_inner(&self, id: String, device: String) -> zbus::fdo::Result<String> {
+        let approval = self
+            .core
+            .approvals
+            .decide(&id, true, &device, "")
+            .await
+            .map_err(approval_error)?;
+        Ok(approval_json(&approval))
+    }
+
+    pub(crate) async fn release_kill_switch_inner(&self, by: String) -> zbus::fdo::Result<String> {
+        if by.trim().is_empty() {
+            return Err(zbus::fdo::Error::InvalidArgs("by must name the device".into()));
+        }
+        if self.core.kill.release(by.trim(), now_secs()) {
+            self.core
+                .audit(None, by.trim(), "kill-switch", serde_json::json!({ "engaged": false }));
+            if let Some(remote) = &self.core.remote {
+                remote.resume().await;
+            }
+        }
+        self.core.tell_screen(false).await;
+        Ok(self.core.kill.status().to_json())
+    }
+
+    pub(crate) async fn set_config_inner(&self, config_json: String, by: String) -> zbus::fdo::Result<String> {
+        if by.trim().is_empty() {
+            return Err(zbus::fdo::Error::InvalidArgs("by must name the device".into()));
+        }
+        let value: serde_json::Value = serde_json::from_str(&config_json)
+            .map_err(|e| zbus::fdo::Error::InvalidArgs(format!("the settings are not JSON: {e}")))?;
+        let config = Config::from_json(&value).map_err(|e| zbus::fdo::Error::InvalidArgs(e.to_string()))?;
+        let path = &self.core.config_path;
+        if path.exists() {
+            let mut backup = path.clone().into_os_string();
+            backup.push(".bak");
+            let _ = std::fs::copy(path, PathBuf::from(backup));
+        }
+        if let Some(dir) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let mut tmp = path.clone().into_os_string();
+        tmp.push(".tmp");
+        let tmp = PathBuf::from(tmp);
+        std::fs::write(&tmp, config.to_toml())
+            .and_then(|_| std::fs::rename(&tmp, path))
+            .map_err(|e| zbus::fdo::Error::Failed(format!("could not save the settings: {e}")))?;
+        self.core.audit(
+            None,
+            by.trim(),
+            "config-changed",
+            serde_json::json!({
+                "authority": config.authority.as_str(),
+                "approval_expiry_secs": config.approval_expiry_secs,
+                "fallback": config.fallback_enabled,
+                "main": config.main,
+                "backends": config.backends.iter().map(|b| b.name.clone()).collect::<Vec<_>>(),
+                "routes": config.routes.keys().cloned().collect::<Vec<_>>(),
+            }),
+        );
+        Ok(self.get_config().await)
+    }
+
+    pub(crate) async fn set_remote_access_inner(&self, enabled: bool) -> zbus::fdo::Result<String> {
+        let remote = self.core.remote()?;
+        if enabled && self.core.kill.is_engaged() {
+            return Err(zbus::fdo::Error::Failed(self.core.paused_message()));
+        }
+        let status = remote.set_enabled(enabled).await;
+        self.core.audit(
+            None,
+            "user",
+            "remote-access",
+            serde_json::json!({ "enabled": status.enabled }),
+        );
+        Ok(status.to_json())
+    }
+
 }
 
 /// The audit query a client sent as JSON.
@@ -1306,19 +1412,9 @@ impl Daemon {
     /// sessions on this machine) or off. Returns the status right after; the server comes up in the background, and
     /// `RemoteAccessChanged` follows every change of it. The sessions it starts are Claude's own: they are not tabs and
     /// their approvals are not in the approvals queue.
-    async fn set_remote_access(&self, enabled: bool) -> zbus::fdo::Result<String> {
-        let remote = self.core.remote()?;
-        if enabled && self.core.kill.is_engaged() {
-            return Err(zbus::fdo::Error::Failed(self.core.paused_message()));
-        }
-        let status = remote.set_enabled(enabled).await;
-        self.core.audit(
-            None,
-            "user",
-            "remote-access",
-            serde_json::json!({ "enabled": status.enabled }),
-        );
-        Ok(status.to_json())
+    async fn set_remote_access(&self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection, enabled: bool) -> zbus::fdo::Result<String> {
+        person_only(conn, &header).await?;
+        self.set_remote_access_inner(enabled).await
     }
 
     /// Points a session at one of the configured backends (a name from `ListBackends`), or, with an empty name, back at
@@ -1433,49 +1529,17 @@ impl Daemon {
     /// are not kept. `by` names the device (required). Returns `GetConfig`'s JSON as it is now. Takes effect on the next
     /// call: the daemon reads the file every time (a remote access server already running keeps the permission mode it
     /// was started with until it restarts).
-    async fn set_config(&self, config_json: String, by: String) -> zbus::fdo::Result<String> {
-        if by.trim().is_empty() {
-            return Err(zbus::fdo::Error::InvalidArgs("by must name the device".into()));
-        }
-        let value: serde_json::Value = serde_json::from_str(&config_json)
-            .map_err(|e| zbus::fdo::Error::InvalidArgs(format!("the settings are not JSON: {e}")))?;
-        let config = Config::from_json(&value).map_err(|e| zbus::fdo::Error::InvalidArgs(e.to_string()))?;
-        let path = &self.core.config_path;
-        if path.exists() {
-            let mut backup = path.clone().into_os_string();
-            backup.push(".bak");
-            let _ = std::fs::copy(path, PathBuf::from(backup));
-        }
-        if let Some(dir) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        let mut tmp = path.clone().into_os_string();
-        tmp.push(".tmp");
-        let tmp = PathBuf::from(tmp);
-        std::fs::write(&tmp, config.to_toml())
-            .and_then(|_| std::fs::rename(&tmp, path))
-            .map_err(|e| zbus::fdo::Error::Failed(format!("could not save the settings: {e}")))?;
-        self.core.audit(
-            None,
-            by.trim(),
-            "config-changed",
-            serde_json::json!({
-                "authority": config.authority.as_str(),
-                "approval_expiry_secs": config.approval_expiry_secs,
-                "fallback": config.fallback_enabled,
-                "main": config.main,
-                "backends": config.backends.iter().map(|b| b.name.clone()).collect::<Vec<_>>(),
-                "routes": config.routes.keys().cloned().collect::<Vec<_>>(),
-            }),
-        );
-        Ok(self.get_config().await)
+    async fn set_config(&self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection, config_json: String, by: String) -> zbus::fdo::Result<String> {
+        person_only(conn, &header).await?;
+        self.set_config_inner(config_json, by).await
     }
 
     /// Starts pairing a device (from the computer: the panel shows the code). Returns JSON: `code` (8 digits, works once, for
     /// five minutes; five wrong tries cancel it), `expires_at` (unix seconds), `name` and `role`. `role` is `full`
     /// (everything the desktop panel can do except pairing and revoking devices) or `approver` (see, approve or deny, turn
     /// the kill switch ON).
-    async fn start_pairing(&self, name: String, role: String) -> zbus::fdo::Result<String> {
+    async fn start_pairing(&self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection, name: String, role: String) -> zbus::fdo::Result<String> {
+        person_only(conn, &header).await?;
         let role = Role::parse(&role)
             .ok_or_else(|| zbus::fdo::Error::InvalidArgs("role is \"full\" or \"approver\"".into()))?;
         let offer = self
@@ -1506,11 +1570,12 @@ impl Daemon {
     /// A device presents the one-time code and its own Ed25519 public key (64 hex characters). Returns the paired device as
     /// JSON (its `id` is what it puts in every signed call). Refused for a wrong or used or expired code.
     async fn complete_pairing(
-        &self,
+        &self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection,
         code: String,
         public_key_hex: String,
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> zbus::fdo::Result<String> {
+        person_only(conn, &header).await?;
         match self.core.devices.complete_pairing(&code, &public_key_hex) {
             Ok(device) => {
                 let _ = Self::devices_changed(&emitter).await;
@@ -1551,11 +1616,12 @@ impl Daemon {
 
     /// Revokes a device: its calls are refused from now on. `by` names who did it (required).
     async fn revoke_device(
-        &self,
+        &self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection,
         id: String,
         by: String,
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> zbus::fdo::Result<String> {
+        person_only(conn, &header).await?;
         if by.trim().is_empty() {
             return Err(zbus::fdo::Error::InvalidArgs("by must name the device".into()));
         }
@@ -1766,7 +1832,8 @@ impl Daemon {
     }
 
     /// The panel's answer to an ask: stored (the value is in the wallet) or declined. Once only.
-    async fn answer_secret(&self, id: String, answer: String) -> zbus::fdo::Result<()> {
+    async fn answer_secret(&self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection, id: String, answer: String) -> zbus::fdo::Result<()> {
+        person_only(conn, &header).await?;
         if answer != "stored" && answer != "declined" {
             return Err(zbus::fdo::Error::InvalidArgs(format!("{answer:?} is not an answer: stored or declined.")));
         }
@@ -1818,7 +1885,8 @@ impl Daemon {
     }
 
     /// Removes nisse's own secret `name` from the wallet (Settings' Remove). Recorded in the audit log.
-    async fn remove_secret(&self, name: String) -> zbus::fdo::Result<()> {
+    async fn remove_secret(&self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection, name: String) -> zbus::fdo::Result<()> {
+        person_only(conn, &header).await?;
         let Some(secrets) = self.core.secrets.clone() else {
             return Err(zbus::fdo::Error::Failed("This daemon was built without the secrets ledger.".into()));
         };
@@ -1866,7 +1934,8 @@ impl Daemon {
     /// Refused, in words: while any chat is working (the restart would cut it off), for a number `ListUndo` does not list, and for
     /// a snapshot that cannot boot any more. `by` names the device (required). The audit record is written BEFORE the tool runs,
     /// because the computer restarts as it ends. Returns `{"snapshot": N, "restarting": true}`.
-    async fn undo(&self, snapshot: u64, by: String) -> zbus::fdo::Result<String> {
+    async fn undo(&self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection, snapshot: u64, by: String) -> zbus::fdo::Result<String> {
+        person_only(conn, &header).await?;
         if by.trim().is_empty() {
             return Err(zbus::fdo::Error::InvalidArgs("by must name the device".into()));
         }
@@ -1979,24 +2048,23 @@ impl Daemon {
         }
         // Even when it was already on: a service that missed it the first time is put right.
         self.core.tell_screen(true).await;
+        // The AI's quiet jobs too (review of Milestone 2, finding 6): one running now is stopped; later runs read the
+        // switch's file themselves and record "stopped" (nisse-jobs run).
+        let _ = tokio::process::Command::new("systemctl")
+            .args(["--user", "stop", "nisse-job-*.service"])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .await;
         Ok(self.core.kill.status().to_json())
     }
 
     /// Turns the kill switch off: new work is accepted again, and the remote access server comes back if its switch is
     /// on. Nothing that was stopped is restarted. `by` names the device (required). Returns the status.
-    async fn release_kill_switch(&self, by: String) -> zbus::fdo::Result<String> {
-        if by.trim().is_empty() {
-            return Err(zbus::fdo::Error::InvalidArgs("by must name the device".into()));
-        }
-        if self.core.kill.release(by.trim(), now_secs()) {
-            self.core
-                .audit(None, by.trim(), "kill-switch", serde_json::json!({ "engaged": false }));
-            if let Some(remote) = &self.core.remote {
-                remote.resume().await;
-            }
-        }
-        self.core.tell_screen(false).await;
-        Ok(self.core.kill.status().to_json())
+    async fn release_kill_switch(&self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection, by: String) -> zbus::fdo::Result<String> {
+        person_only(conn, &header).await?;
+        self.release_kill_switch_inner(by).await
     }
 
     /// How much of the account's limits is used and how many tokens went where, as JSON: `max` (`five_hour` and
@@ -2280,14 +2348,9 @@ impl Daemon {
     }
 
     /// Approves `id` as `device`; returns the approval as JSON. An error if it was already decided or expired.
-    async fn approve(&self, id: String, device: String) -> zbus::fdo::Result<String> {
-        let approval = self
-            .core
-            .approvals
-            .decide(&id, true, &device, "")
-            .await
-            .map_err(approval_error)?;
-        Ok(approval_json(&approval))
+    async fn approve(&self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection, id: String, device: String) -> zbus::fdo::Result<String> {
+        person_only(conn, &header).await?;
+        self.approve_inner(id, device).await
     }
 
     /// Denies `id` as `device` with an optional reason; returns the approval as JSON.

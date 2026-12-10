@@ -8,7 +8,7 @@
 namespace NisseTpm
 {
 
-Result enable(const QString &passphrase, const QString &program)
+Result enable(const QString &passphrase, const QString &program, int timeoutMs)
 {
     Result r;
     if (passphrase.isEmpty()) {
@@ -23,8 +23,12 @@ Result enable(const QString &passphrase, const QString &program)
     }
     p.write(passphrase.toUtf8());
     p.closeWriteChannel();
-    // rebuilding the boot images takes a minute or two
-    p.waitForFinished(600 * 1000);
+    // rebuilding the boot images takes a minute or two; cut off half way it would leave a half-made change (review of
+    // Milestone 2, finding 9), so production waits to the end
+    if (!p.waitForFinished(timeoutMs)) {
+        r.message = QStringLiteral("The chip unlock is still running; nothing is known yet.");
+        return r;
+    }
     const QList<QByteArray> lines = p.readAllStandardOutput().trimmed().split('\n');
     r.message = QString::fromUtf8(lines.last()).trimmed();
     r.ok = p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0;

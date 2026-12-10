@@ -102,6 +102,19 @@ private slots:
         QVERIFY(!QFile::exists(m_dir.filePath(QStringLiteral("pkexec.log"))));
     }
 
+    // review of Milestone 2 (finding 14): a root helper that cannot be started ends the attempt in words; the switch is
+    // not left busy until the panel restarts
+    void aHelperThatCannotStartLeavesTheSwitchUsable()
+    {
+        TpmUnlock t({m_dir.filePath(QStringLiteral("no-such-pkexec")), helper()}, helper());
+        QSignalSpy done(&t, &TpmUnlock::finished);
+        QCOMPARE(t.turnOn(QStringLiteral("right pass")), QString());
+        QVERIFY(done.wait(10000));
+        QCOMPARE(done.first().at(0).toBool(), false);
+        QCOMPARE(done.first().at(1).toString(), QStringLiteral("The chip unlock helper could not be started."));
+        QVERIFY(!t.busy());
+    }
+
     void turningOffRunsDisable()
     {
         QFile f(m_dir.filePath(QStringLiteral("on")));

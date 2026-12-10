@@ -23,7 +23,7 @@ QString summary(const QByteArray &stageJson)
     return rest;
 }
 
-Result run(const QString &file, const QString &passphrase, const QString &program)
+Result run(const QString &file, const QString &passphrase, const QString &program, int timeoutMs)
 {
     Result r;
     if (file.trimmed().isEmpty()) {
@@ -38,8 +38,12 @@ Result run(const QString &file, const QString &passphrase, const QString &progra
     }
     p.write(passphrase.toUtf8());
     p.closeWriteChannel();
-    // decrypting a large file takes a while; no apps are installed here
-    p.waitForFinished(600 * 1000);
+    // decrypting a large file takes a while; no apps are installed here. Waited for to the end: a stage cut off half way
+    // could keep the file without its sealed passphrase (review of Milestone 2, finding 9)
+    if (!p.waitForFinished(timeoutMs)) {
+        r.message = QStringLiteral("The import did not finish in time.");
+        return r;
+    }
     const QByteArray out = p.readAllStandardOutput();
     if (p.exitStatus() != QProcess::NormalExit || p.exitCode() != 0) {
         r.message = QJsonDocument::fromJson(out.trimmed().split('\n').last()).object().value(QStringLiteral("error")).toString();

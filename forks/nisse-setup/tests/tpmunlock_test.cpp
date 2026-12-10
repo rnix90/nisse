@@ -57,6 +57,16 @@ private Q_SLOTS:
         QCOMPARE(r.message, QStringLiteral("The passphrase is wrong, so nothing was changed."));
     }
 
+    // review of Milestone 2 (finding 9): the helper is waited for to the end (it rebuilds the boot images), never killed
+    // half way; a wait that runs out says so instead of reporting success
+    void aHelperThatDoesNotFinishInTimeIsNotASuccess()
+    {
+        const QString program = script("cat >/dev/null; sleep 5; echo 'The chip now unlocks the disk. The passphrase still works too.'");
+        const NisseTpm::Result r = NisseTpm::enable(QStringLiteral("disk pass"), program, 300);
+        QVERIFY(!r.ok);
+        QVERIFY2(r.message.contains(QStringLiteral("still running")), qPrintable(r.message));
+    }
+
     void anEmptyPassphraseIsRefusedBeforeAnythingRuns()
     {
         QFile::remove(m_dir.filePath(QStringLiteral("args")));

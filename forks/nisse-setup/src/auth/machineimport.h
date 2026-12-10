@@ -27,7 +27,8 @@ struct Result {
 /** `stage`'s answer in words. */
 QString summary(const QByteArray &stageJson);
 
-/** Stages `file` with `passphrase` through `program` (nisse-machine). */
-Result run(const QString &file, const QString &passphrase, const QString &program);
+/** Stages `file` with `passphrase` through `program` (nisse-machine), waited for to the end (`timeoutMs` -1; tests give
+ *  a short one: a stage still running then is a failure, never a success). */
+Result run(const QString &file, const QString &passphrase, const QString &program, int timeoutMs = -1);
 
 }

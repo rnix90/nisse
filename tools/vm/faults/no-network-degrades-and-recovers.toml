@@ -20,9 +20,10 @@ wait = "grep -qx waiting-for-network $HOME/.local/state/nisse/claude-fetch.statu
 timeout = 300
 every = 10
 
+# the last state NetworkManager knows (a fresh check needs authorization from a console session)
 [[step]]
-run = "nmcli networking connectivity check"
-output = "none"
+wait = "nmcli -t -f CONNECTIVITY general | grep -qx none"
+timeout = 120
 
 [[step]]
 network = "on"
@@ -37,5 +38,5 @@ run = "cat $HOME/.local/state/nisse/claude-fetch.status"
 output = "installed"
 
 [[step]]
-wait = "nmcli networking connectivity check | grep -qx full"
-timeout = 120
+wait = "nmcli -t -f CONNECTIVITY general | grep -qx full"
+timeout = 300

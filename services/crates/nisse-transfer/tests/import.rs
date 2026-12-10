@@ -40,12 +40,12 @@ fn a_wrong_passphrase_or_a_damaged_file_says_so_and_unpacks_nothing() {
     let file = root.join("machine.nisse");
     fs::write(&file, b"x").unwrap();
     let mut f = FakeRunner::default();
-    f.answer("gpg", 2, "", "gpg: decryption failed: Bad session key\n");
+    f.answer("sh -c umask 077 && exec gpg", 2, "", "gpg: decryption failed: Bad session key\n");
     let err = open(&file, "wrong", &root.join("into"), &mut f).unwrap_err();
     assert!(err.contains("passphrase"), "{err}");
     assert!(!root.join("into/manifest.json").exists());
     let mut f = FakeRunner::default();
-    f.answer("gpg", 2, "", "gpg: no valid OpenPGP data found.\n");
+    f.answer("sh -c umask 077 && exec gpg", 2, "", "gpg: no valid OpenPGP data found.\n");
     let err = open(&file, "x", &root.join("into"), &mut f).unwrap_err();
     assert!(err.contains("damaged"), "{err}");
     assert_eq!(f.stdin.iter().flatten().last().unwrap().as_slice(), b"x", "the passphrase goes on stdin");
@@ -58,8 +58,8 @@ fn a_good_file_is_unpacked_and_a_newer_format_refused() {
     let file = root.join("machine.nisse");
     fs::write(&file, b"x").unwrap();
     let mut f = FakeRunner::default();
-    f.answer("gpg", 0, "", "");
-    f.answer("tar", 0, "", "");
+    f.answer("sh -c umask 077 && exec gpg", 0, "", "");
+    f.answer("sh -c umask 077 && exec tar", 0, "", "");
     // tar is faked: put what it would have unpacked
     fs::create_dir_all(&into).unwrap();
     fs::write(into.join("manifest.json"), r#"{"format":1,"parts":["apps"],"skipped":{}}"#).unwrap();
@@ -101,8 +101,8 @@ fn home_files_go_to_their_places_with_private_modes() {
     fs::write(from.join("chromium/Default/Login Data"), "db").unwrap();
     let home = root.join("home");
     fs::create_dir_all(&home).unwrap();
-    let me = (unsafe { libc_getuid() }, unsafe { libc_getgid() });
-    place_home(&from, &home, me.0, me.1).unwrap();
+    // run as the person (nisse-machine place-home): their own files, no change of owner, private modes
+    place_home(&from, &home).unwrap();
     assert_eq!(fs::read_to_string(home.join(".ssh/id_ed25519")).unwrap(), "KEY");
     assert_eq!(fs::metadata(home.join(".ssh")).unwrap().permissions().mode() & 0o777, 0o700);
     assert_eq!(fs::metadata(home.join(".ssh/id_ed25519")).unwrap().permissions().mode() & 0o777, 0o600);
@@ -110,12 +110,6 @@ fn home_files_go_to_their_places_with_private_modes() {
     assert_eq!(fs::read_to_string(home.join(".config/chromium/Default/Login Data")).unwrap(), "db");
 }
 
-extern "C" {
-    #[link_name = "getuid"]
-    fn libc_getuid() -> u32;
-    #[link_name = "getgid"]
-    fn libc_getgid() -> u32;
-}
 
 fn mode(p: &std::path::Path) -> u32 {
     fs::metadata(p).unwrap().permissions().mode() & 0o777

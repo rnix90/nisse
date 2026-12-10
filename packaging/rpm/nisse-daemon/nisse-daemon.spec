@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        45%{?dist}
+Release:        46%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -134,6 +134,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-46
+- Review of Milestone 2: the import writes in the person's folders only as the person, decrypts and unpacks privately and belongs to the first account; the daemon refuses its own AI processes on the person-only methods; the kill switch stops the quiet jobs; run_with_secret hands the value over exactly; no guessable folder in /tmp
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-45
 - Import: the list of apps to try again is written whole or not at all, and one that cannot be read is dropped once instead of failing every login (N-517c)
 

@@ -64,9 +64,10 @@ The nisse daemon takes the same kind of pair around each AI turn (one message th
    failure (no sudo rights, under 10% free, snapper error) is audited and the chat gets one plain line per session:
    `[No snapshot was taken, so this turn cannot be rolled back: <reason>]`.
 
-**The helper.** `nisse-snapshot-batch pre SESSION | post PRE SESSION | drop PRE [POST]` runs as root, so it checks its
-arguments before anything else (numbers are digits, the session id is letters, digits and dashes) and `drop` refuses any
-snapshot that is not a lone pre or a pre/post pair this helper made (userdata `nisse=ai-batch`). Snapshots are number-tagged
+**The helper.** `nisse-snapshot-batch pre SESSION | post PRE SESSION | drop PRE` runs as root, so it checks its
+arguments before anything else (numbers are digits, the session id is letters, digits and dashes) and `drop` takes a lone
+pre snapshot this helper made (userdata `nisse=ai-batch`, nothing paired with it) and nothing else: a finished turn's
+pre/post pair is its undo point, and no caller can delete it (review of Milestone 2). Snapshots are number-tagged
 with userdata `nisse=ai-batch,session=<id>`, so snapper's hourly cleanup, the 20-pair limit and the daily 14-day prune
 treat them like the package pairs.
 

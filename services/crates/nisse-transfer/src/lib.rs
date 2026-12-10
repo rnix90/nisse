@@ -275,11 +275,16 @@ pub struct Report {
 /// file each say so and unpack nothing; a file from a newer nisse is refused. Returns the manifest.
 pub fn open(file: &Path, passphrase: &str, into: &Path, run: &mut dyn Runner) -> Result<Value, String> {
     fs::create_dir_all(into).map_err(|e| format!("could not make the import folder: {e}"))?;
-    let tarball = into.with_extension("tar");
+    // decrypted inside the private folder, root's alone (umask 077): never beside it in /run (review of Milestone 2)
+    let tarball = into.join(".decrypted.tar");
     let g = run.run(
         &argv(&[
-            "gpg", "--batch", "--yes", "--pinentry-mode", "loopback", "--passphrase-fd", "0", "--decrypt", "--output",
-            &tarball.to_string_lossy(), &file.to_string_lossy(),
+            "sh",
+            "-c",
+            r#"umask 077 && exec gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --decrypt --output "$1" "$2""#,
+            "sh",
+            &tarball.to_string_lossy(),
+            &file.to_string_lossy(),
         ]),
         Some(passphrase.as_bytes()),
     )?;
@@ -291,8 +296,16 @@ pub fn open(file: &Path, passphrase: &str, into: &Path, run: &mut dyn Runner) ->
         }
         return Err("The file is damaged or is not a nisse export, so nothing was imported.".into());
     }
+    // not the archive's owners, modes or folder metadata: its "./" would make the private folder the exporter's, 0755
     let t = run.run(
-        &argv(&["tar", "--extract", "--file", &tarball.to_string_lossy(), "--directory", &into.to_string_lossy()]),
+        &argv(&[
+            "sh",
+            "-c",
+            r#"umask 077 && exec tar --extract --no-same-owner --no-same-permissions --no-overwrite-dir --file "$1" --directory "$2""#,
+            "sh",
+            &tarball.to_string_lossy(),
+            &into.to_string_lossy(),
+        ]),
         None,
     );
     let _ = fs::remove_file(&tarball);
@@ -358,47 +371,119 @@ pub fn install_apps(from: &Path, run: &mut dyn Runner) -> Result<Report, String>
     Ok(report)
 }
 
-fn own(path: &Path, uid: u32, gid: u32, mode: u32) -> Result<(), String> {
+fn private(path: &Path, mode: u32) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;
-    std::os::unix::fs::chown(path, Some(uid), Some(gid)).map_err(|e| format!("could not give {} to the person: {e}", path.display()))?;
     fs::set_permissions(path, fs::Permissions::from_mode(mode)).map_err(|e| e.to_string())
 }
 
-/// Copies a tree into the home, owned by the person, folders `dir_mode`, files `file_mode`.
-fn place_tree(from: &Path, to: &Path, uid: u32, gid: u32, dir_mode: u32, file_mode: u32) -> Result<(), String> {
+/// Copies a tree into the home, folders `dir_mode`, files `file_mode`.
+fn place_tree(from: &Path, to: &Path, dir_mode: u32, file_mode: u32) -> Result<(), String> {
     fs::create_dir_all(to).map_err(|e| e.to_string())?;
-    own(to, uid, gid, dir_mode)?;
+    private(to, dir_mode)?;
     for entry in fs::read_dir(from).map_err(|e| e.to_string())?.filter_map(Result::ok) {
         let kind = entry.file_type().map_err(|e| e.to_string())?;
         let target = to.join(entry.file_name());
         if kind.is_dir() {
-            place_tree(&entry.path(), &target, uid, gid, dir_mode, file_mode)?;
+            place_tree(&entry.path(), &target, dir_mode, file_mode)?;
         } else if kind.is_file() {
             fs::copy(entry.path(), &target).map_err(|e| e.to_string())?;
-            own(&target, uid, gid, file_mode)?;
+            private(&target, file_mode)?;
         }
     }
     Ok(())
 }
 
-/// Puts the home parts (SSH keys, the panel and AI settings, Chromium's logins and cookies) in the person's new home, owned
-/// by them; the keys readable by them alone. The GPG keys and the wallet need the person's own tools and session.
-pub fn place_home(from: &Path, home: &Path, uid: u32, gid: u32) -> Result<(), String> {
+/// Puts the home parts (SSH keys, the panel and AI settings, Chromium's logins and cookies) in the person's home, readable by
+/// them alone. Runs AS the person (`nisse-machine place-home`, fed by `hand_home_as`): root never follows a link in the
+/// person's folders (review of Milestone 2, finding 1). The GPG keys and the wallet need the person's own tools and session.
+pub fn place_home(from: &Path, home: &Path) -> Result<(), String> {
     let config = home.join(".config");
     if !config.exists() {
         fs::create_dir_all(&config).map_err(|e| e.to_string())?;
-        own(&config, uid, gid, 0o700)?;
+        private(&config, 0o700)?;
     }
     if from.join("ssh").is_dir() {
-        place_tree(&from.join("ssh"), &home.join(".ssh"), uid, gid, 0o700, 0o600)?;
+        place_tree(&from.join("ssh"), &home.join(".ssh"), 0o700, 0o600)?;
     }
     if from.join("settings").is_dir() {
-        place_tree(&from.join("settings"), &home.join(".config/nisse"), uid, gid, 0o700, 0o600)?;
+        place_tree(&from.join("settings"), &home.join(".config/nisse"), 0o700, 0o600)?;
     }
     if from.join("chromium").is_dir() {
-        place_tree(&from.join("chromium"), &home.join(".config/chromium"), uid, gid, 0o700, 0o600)?;
+        place_tree(&from.join("chromium"), &home.join(".config/chromium"), 0o700, 0o600)?;
     }
     Ok(())
+}
+
+/// The home parts of the unpacked import an import hands to the person.
+const HOME_PARTS: [&str; 3] = ["ssh", "settings", "chromium"];
+
+/// The report of an import for the person's notification, in their runtime folder.
+pub const REPORT_FILE: &str = "nisse-import.json";
+
+/// The first person account in `getent passwd` text: the lowest uid from 1000 below 60000 with a login shell (the account
+/// setup or the installer made). An import belongs to it alone (review of Milestone 2, finding 2).
+pub fn first_person(passwd: &str) -> Option<String> {
+    passwd
+        .lines()
+        .filter_map(|line| {
+            let f: Vec<&str> = line.split(':').collect();
+            let uid: u32 = f.get(2)?.parse().ok()?;
+            let shell = f.get(6)?.trim();
+            ((1000..60000).contains(&uid) && !shell.ends_with("nologin") && !shell.ends_with("false")).then(|| (uid, f[0].to_string()))
+        })
+        .min()
+        .map(|(_, name)| name)
+}
+
+fn as_person(user: &str, rest: &[&str]) -> Vec<String> {
+    let mut v = argv(&["runuser", "-u", user, "--"]);
+    v.extend(rest.iter().map(|s| s.to_string()));
+    v
+}
+
+fn ok_or_words(out: Result<nisse_mcp_core::Output, String>, what: &str) -> Result<(), String> {
+    match out {
+        Ok(o) if o.status == 0 => Ok(()),
+        Ok(o) => Err(format!("{what}: {}", o.stderr.trim().lines().last().unwrap_or("failed"))),
+        Err(e) => Err(format!("{what}: {e}")),
+    }
+}
+
+/// Root's side of the home parts (finding 1): packs them from the private folder and hands them, on standard input, to
+/// `nisse-machine place-home` running as the person, which puts them in place with private modes.
+pub fn hand_home_as(from: &Path, user: &str, uid: u32, home: &Path, run: &mut dyn Runner) -> Result<(), String> {
+    let parts: Vec<&str> = HOME_PARTS.iter().copied().filter(|p| from.join(p).is_dir()).collect();
+    if parts.is_empty() {
+        return Ok(());
+    }
+    let tar = from.join(".home.tar");
+    let mut pack = argv(&["tar", "--create", "--file", &tar.to_string_lossy(), "--directory", &from.to_string_lossy()]);
+    pack.extend(parts.iter().map(|p| p.to_string()));
+    ok_or_words(run.run(&pack, None), "the keys and settings could not be packed")?;
+    let bytes = fs::read(&tar).map_err(|e| format!("the keys and settings could not be read back: {e}"));
+    let _ = fs::remove_file(&tar);
+    let bytes = bytes?;
+    let home_env = format!("HOME={}", home.display());
+    let runtime = format!("XDG_RUNTIME_DIR=/run/user/{uid}");
+    let cmd = as_person(user, &["env", &home_env, &runtime, "/usr/bin/nisse-machine", "place-home"]);
+    ok_or_words(run.run(&cmd, Some(&bytes)), "the keys and settings could not be put in place")
+}
+
+/// The GPG keys and their trust into the person's own keyring, by gpg running as them, the keys on standard input.
+pub fn import_gpg_as(from: &Path, user: &str, run: &mut dyn Runner) -> Result<(), String> {
+    let keys = fs::read(from.join("gpg/secret-keys.asc")).map_err(|_| "The GPG keys part is missing.".to_string())?;
+    ok_or_words(run.run(&as_person(user, &["gpg", "--batch", "--import"]), Some(&keys)), "the GPG keys were not imported")?;
+    if let Ok(trust) = fs::read(from.join("gpg/ownertrust.txt")) {
+        let _ = run.run(&as_person(user, &["gpg", "--batch", "--import-ownertrust"]), Some(&trust));
+    }
+    Ok(())
+}
+
+/// The import's report into the person's runtime folder, written by them (root never follows a link there).
+pub fn hand_report_as(report: &str, user: &str, uid: u32, run: &mut dyn Runner) -> Result<(), String> {
+    let path = format!("/run/user/{uid}/{REPORT_FILE}");
+    let cmd = as_person(user, &["sh", "-c", r#"umask 077 && cat > "$1""#, "sh", &path]);
+    ok_or_words(run.run(&cmd, Some(report.as_bytes())), "the report could not be handed over")
 }
 
 /// The file setup's import page keeps for the person's first login (`machine.nisse`), and its sealed passphrase.

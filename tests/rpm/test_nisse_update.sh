@@ -131,6 +131,25 @@ grep -q 'apply="${NISSE_APPLY:-/usr/bin/nisse-apply-updates}"' "$scratch/usr/bin
 pol="$scratch/usr/share/polkit-1/actions/org.nisse.update.policy"
 grep -q '<allow_active>auth_admin</allow_active>' "$pol" || fail "Install must ask for an administrator's password every time"
 grep -q 'exec.path">/usr/bin/nisse-apply-updates<' "$pol" || fail "the polkit action must be for nisse-apply-updates"
+# Review of Milestone 2 (finding 4): the box takes no dnf arguments and no formatted text. A rule refuses, before any box,
+# every command line but the one the panel's offer sends.
+rule="$scratch/usr/share/polkit-1/rules.d/11-nisse-update.rules"
+[ -f "$rule" ] || fail "the package lacks the rule that limits Install Updates to the panel's command"
+node - "$rule" <<'JS' || fail "the update rule does not refuse what it should, or refuses the panel's command"
+const fs = require("fs")
+let rule
+global.polkit = { addRule: f => { rule = f }, Result: { NO: "no" } }
+eval(fs.readFileSync(process.argv[2], "utf8"))
+const says = (line, id = "org.nisse.update.install") => rule({ id: id, lookup: k => (k === "command_line" ? line : undefined) }, {})
+const wrong = []
+if (says("/usr/bin/nisse-apply-updates run") !== undefined) wrong.push("refused the panel's own command")
+for (const line of ["/usr/bin/nisse-apply-updates run --dnf-arg --repofrompath=x,https://example.invalid --dnf-arg --nogpgcheck",
+                    "/usr/bin/nisse-apply-updates run <b>Update</b>", "/usr/bin/nisse-apply-updates check",
+                    "/usr/bin/nisse-apply-updates run --reboot --dnf-arg x", "/usr/bin/nisse-apply-updates  run"])
+    if (says(line) !== "no") wrong.push("allowed: " + JSON.stringify(line))
+if (says("/usr/bin/anything", "org.freedesktop.policykit.exec") !== undefined) wrong.push("it decides another action")
+if (wrong.length) { console.error(wrong.join("\n")); process.exit(1) }
+JS
 out="$(rpmlint "$rpmf" 2>&1 || true)"
 echo "$out" | tail -3
 errors="$(echo "$out" | grep -oE '[0-9]+ errors' | tail -1 | cut -d' ' -f1)"

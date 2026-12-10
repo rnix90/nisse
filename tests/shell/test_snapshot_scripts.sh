@@ -214,8 +214,10 @@ printf 'number;type;pre-number;userdata
 41;pre;;nisse=ai-batch, session=%s
 42;post;41;nisse=ai-batch, session=%s
 ' "$sess" "$sess" > "$work/list"
+# review of Milestone 2 (finding 10): a finished turn's pair is its undo point; drop takes a lone pre only, so no caller (the
+# AI's sudo in limited mode included) can delete it
 sh "$batch" drop 41 42 >/dev/null 2>&1; rc=$?
-[ "$rc" = 0 ] && has_call ' delete 41 42' && ok "batch drop: deletes our paired snapshots" || bad "batch drop: rc=$rc calls=$(cat "$work/calls")"
+[ "$rc" != 0 ] && ! has_call ' delete ' && ok "batch drop refuses a finished turn's pair (its undo point)" || bad "batch drop deleted a pair (rc=$rc calls=$(cat "$work/calls"))"
 fresh; touch "$work/confdir/root"
 printf 'number;type;pre-number;userdata
 0;single;;
@@ -223,7 +225,7 @@ printf 'number;type;pre-number;userdata
 42;post;41;
 ' > "$work/list"
 sh "$batch" drop 41 42 >/dev/null 2>&1; rc=$?
-[ "$rc" = 1 ] && ! has_call ' delete ' && ok "batch drop refuses snapshots that are not nisse AI batches" || bad "batch drop deleted a foreign pair (rc=$rc)"
+[ "$rc" != 0 ] && ! has_call ' delete ' && ok "batch drop refuses snapshots that are not nisse AI batches" || bad "batch drop deleted a foreign pair (rc=$rc)"
 fresh; touch "$work/confdir/root"
 printf 'number;type;pre-number;userdata
 0;single;;
@@ -231,7 +233,7 @@ printf 'number;type;pre-number;userdata
 42;post;40;nisse=ai-batch
 ' > "$work/list"
 sh "$batch" drop 41 42 >/dev/null 2>&1; rc=$?
-[ "$rc" = 1 ] && ! has_call ' delete ' && ok "batch drop refuses a post that is not paired with that pre" || bad "batch drop deleted an unpaired post (rc=$rc)"
+[ "$rc" != 0 ] && ! has_call ' delete ' && ok "batch drop refuses a post that is not paired with that pre" || bad "batch drop deleted an unpaired post (rc=$rc)"
 # a read-only turn only ever has its pre snapshot: drop PRE alone removes it, if it is ours and nothing is paired with it
 fresh; touch "$work/confdir/root"
 printf 'number;type;pre-number;userdata

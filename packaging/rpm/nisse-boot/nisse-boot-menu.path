@@ -1,0 +1,11 @@
+[Unit]
+Description=Watch the boot entries to keep the nisse boot menu's copy of them current
+# Review of Milestone 2 (finding 12): grubby --args edits /boot/loader/entries directly, and nisse's menu copies them; without
+# this the next boot would use the old options
+ConditionKernelCommandLine=!rd.live.image
+
+[Path]
+PathChanged=/boot/loader/entries
+
+[Install]
+WantedBy=multi-user.target

@@ -22,6 +22,8 @@ pub struct Paths {
     pub state: PathBuf,
     /// The audit log the run records go to.
     pub audit: PathBuf,
+    /// The daemon's kill switch state (killswitch.json): while it is on, no job runs (review of Milestone 2, finding 6).
+    pub killswitch: PathBuf,
 }
 
 impl Paths {
@@ -31,6 +33,7 @@ impl Paths {
             units: root.join("units"),
             state: root.join("state"),
             audit: root.join("audit.jsonl"),
+            killswitch: root.join("killswitch.json"),
         }
     }
 
@@ -48,6 +51,11 @@ impl Paths {
             units: config.join("systemd/user"),
             state: state.join("nisse/jobs"),
             audit: nisse_audit::default_log_path(),
+            // beside the daemon's sessions file (nisse-daemon's state_path_from)
+            killswitch: match std::env::var("NISSE_STATE").ok().filter(|s| !s.is_empty()) {
+                Some(sessions) => PathBuf::from(sessions).with_file_name("killswitch.json"),
+                None => state.join("nisse/killswitch.json"),
+            },
         }
     }
 }
@@ -211,8 +219,24 @@ pub fn start(paths: &Paths, name: &str, run: &mut dyn Runner) -> Result<(), Stri
 
 /// Runs the job's command (what the service does). Keeps the output in the bounded log, writes the last result and an audit
 /// record, and returns the command's exit status.
+/// Whether the kill switch is on (its file says engaged). A file that cannot be read counts as on, as the daemon does.
+fn stopped(paths: &Paths) -> bool {
+    match fs::read_to_string(&paths.killswitch) {
+        Ok(text) => serde_json::from_str::<Value>(&text).map(|v| v["engaged"] != json!(false)).unwrap_or(true),
+        Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+    }
+}
+
 pub fn run(paths: &Paths, name: &str, now: &str) -> Result<i32, String> {
     let job = read_job(paths, name)?;
+    if stopped(paths) {
+        // the kill switch stops all AI activity: recorded, not run
+        fs::create_dir_all(&paths.state).map_err(|e| format!("could not make {}: {e}", paths.state.display()))?;
+        let last = json!({ "result": "stopped", "exit": 0, "finished": now, "tail": "The kill switch is on, so the job did not run." });
+        fs::write(paths.state.join(format!("{name}.last.json")), last.to_string())
+            .map_err(|e| format!("could not write the job's last result: {e}"))?;
+        return Ok(0);
+    }
     let out = Command::new("sh")
         .arg("-c")
         .arg(&job.command)

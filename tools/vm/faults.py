@@ -345,6 +345,8 @@ def main(argv=None):
             for overlay in (work / s.name).glob("*.qcow2"):
                 overlay.unlink(missing_ok=True)
         print(f"     {results[-1]['result']} ({'as expected' if results[-1]['as_expected'] else 'NOT as expected'})", flush=True)
+        # the report so far, so a long run never hides a failure until its end
+        (work / "report.json").write_text(json.dumps(results, indent=1))
     md, ok = report(results)
     (work / "report.md").write_text(md)
     (work / "report.json").write_text(json.dumps(results, indent=1))

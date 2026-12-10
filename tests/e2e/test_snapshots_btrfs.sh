@@ -85,9 +85,10 @@ post="${out#post=}"
 rows="$(sudo snapper --no-dbus -c "$cfg" --csvout --separator ';' list --columns number,type,pre-number,cleanup,userdata)"
 grep -q "^$pre;pre;;number;nisse=ai-batch, session=$sess\$" <<< "$rows" && grep -q "^$post;post;$pre;number;nisse=ai-batch, session=$sess\$" <<< "$rows"     && ok "batch: the pair is number-tagged and carries nisse=ai-batch and the session" || bad "batch: the pair rows are $(grep -E "^($pre|$post);" <<< "$rows")"
 [ ! -e "$mnt/.snapshots/$pre/snapshot/ai-file" ] && [ -e "$mnt/.snapshots/$post/snapshot/ai-file" ] && ok "batch: pre has no ai-file, post has it" || sudo test ! -e "$mnt/.snapshots/$pre/snapshot/ai-file" && sudo test -e "$mnt/.snapshots/$post/snapshot/ai-file" && ok "batch: pre has no ai-file, post has it" || bad "batch: the pair does not bracket the change"
-run sh "$dir/nisse-snapshot-batch" drop "$pre" "$post" >/dev/null 2>&1 && ok "batch drop: exit 0" || bad "batch drop failed"
+# review of Milestone 2 (finding 10): a finished turn's pair is its undo point, and drop refuses it
+run sh "$dir/nisse-snapshot-batch" drop "$pre" "$post" >/dev/null 2>&1 && bad "batch drop deleted a finished turn's pair" || ok "batch drop refuses a finished turn's pair"
 rows="$(sudo snapper --no-dbus -c "$cfg" --csvout list --columns number)"
-grep -qx "$pre" <<< "$rows" || grep -qx "$post" <<< "$rows" && bad "batch drop: the pair is still there" || ok "batch drop: the pair is gone"
+grep -qx "$pre" <<< "$rows" && grep -qx "$post" <<< "$rows" && ok "batch drop: the pair is still there" || bad "batch drop: the pair is gone"
 # a pair nisse did not make is refused
 fp="$(sudo snapper --no-dbus -c "$cfg" create -t pre -p -c number -d "foreign")"
 fq="$(sudo snapper --no-dbus -c "$cfg" create -t post --pre-number "$fp" -p -c number -d "foreign post")"

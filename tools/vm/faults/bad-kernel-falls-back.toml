@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # N-803: a kernel line that cannot boot. As safe-apply does before an update, GRUB is armed with a snapshot (nisse-boot arm
-# writes the fallback entry from the running, good command line); then the default entry gets an init that does not exist, so
-# its boots never reach the system. GRUB counts the two tries down and boots the snapshot by itself.
+# writes the fallback entry from the running, good command line); then the default entry names a root device that does not
+# exist, so its boots never reach the system (a missing init= was tried first: systemd boots its default init instead, and
+# the journal showed one such boot). GRUB counts the two tries down and boots the snapshot by itself.
 name = "bad-kernel-falls-back"
 description = "A default boot entry that cannot boot is tried twice, then GRUB boots the armed snapshot by itself."
 
@@ -18,7 +19,7 @@ output = "armed=yes"
 run = "S sh -c 'journalctl --list-boots --no-pager | wc -l > /var/log/nisse-fault-boots' && cat /var/log/nisse-fault-boots"
 
 [[step]]
-run = "S grubby --update-kernel=DEFAULT --args='init=/nisse-fault-no-init rd.emergency=reboot panic=5' && S sync && echo broken"
+run = "S grubby --update-kernel=DEFAULT --args='root=UUID=00000000-0000-0000-0000-000000000000 rd.timeout=30 rd.emergency=reboot' && S grubby --info=DEFAULT | grep -o 'root=UUID=0*-0*-0*-0*-0*' && S sync && echo broken"
 output = "broken"
 
 [[step]]

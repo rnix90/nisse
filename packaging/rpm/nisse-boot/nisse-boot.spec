@@ -3,7 +3,7 @@
 
 Name:           nisse-boot
 Version:        0.1
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Boot a snapshot from the GRUB menu, and fall back to one when boots keep failing
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -35,6 +35,8 @@ Source13:       91-nisse-boot-menu.install
 Source14:       98_nisse_menu_refresh
 Source15:       nisse-tpm-unlock
 Source16:       org.nisse.tpm-unlock.policy
+Source17:       nisse-boot-menu.path
+Source18:       nisse-boot-menu.service
 
 %description
 The backstop under nisse's rollback net. It adds a "Start from Earlier
@@ -73,13 +75,15 @@ install -Dpm 0644 %{SOURCE16} %{buildroot}%{_datadir}/polkit-1/actions/org.nisse
 install -Dpm 0644 %{SOURCE4} %{buildroot}%{_unitdir}/nisse-boot-setup.service
 install -Dpm 0644 %{SOURCE5} %{buildroot}%{_unitdir}/nisse-boot-sync.service
 install -Dpm 0644 %{SOURCE6} %{buildroot}%{_unitdir}/nisse-boot-sync.path
+install -Dpm 0644 %{SOURCE17} %{buildroot}%{_unitdir}/nisse-boot-menu.path
+install -Dpm 0644 %{SOURCE18} %{buildroot}%{_unitdir}/nisse-boot-menu.service
 install -Dpm 0644 %{SOURCE7} %{buildroot}%{_presetdir}/84-nisse-boot.preset
 install -Dpm 0644 %{SOURCE8} %{buildroot}%{_tmpfilesdir}/nisse-boot.conf
 install -Dpm 0644 %{SOURCE9} %{buildroot}%{_userunitdir}/grub-boot-success.service.d/10-nisse-armed.conf
 install -Dpm 0644 %{nisse_root}/docs/boot-recovery.md %{buildroot}%{_docdir}/nisse-boot/boot-recovery.md
 
 %post
-%systemd_post nisse-boot-setup.service nisse-boot-sync.path
+%systemd_post nisse-boot-setup.service nisse-boot-sync.path nisse-boot-menu.path
 systemd-tmpfiles --create %{_tmpfilesdir}/nisse-boot.conf >/dev/null 2>&1 || :
 
 # Fedora's own firmware row would be a second one beside nisse's "Computer Settings" (30_nisse_firmware): switch it off now, and
@@ -91,7 +95,7 @@ chmod -x %{_sysconfdir}/grub.d/30_uefi-firmware >/dev/null 2>&1 || :
 chmod -x %{_sysconfdir}/grub.d/30_uefi-firmware >/dev/null 2>&1 || :
 
 %preun
-%systemd_preun nisse-boot-setup.service nisse-boot-sync.path
+%systemd_preun nisse-boot-setup.service nisse-boot-sync.path nisse-boot-menu.path
 
 %files
 %license licenses/LICENSE
@@ -110,12 +114,17 @@ chmod -x %{_sysconfdir}/grub.d/30_uefi-firmware >/dev/null 2>&1 || :
 %{_unitdir}/nisse-boot-setup.service
 %{_unitdir}/nisse-boot-sync.service
 %{_unitdir}/nisse-boot-sync.path
+%{_unitdir}/nisse-boot-menu.path
+%{_unitdir}/nisse-boot-menu.service
 %{_presetdir}/84-nisse-boot.preset
 %{_tmpfilesdir}/nisse-boot.conf
 %{_userunitdir}/grub-boot-success.service.d/10-nisse-armed.conf
 %ghost %attr(0755,root,root) %dir /var/lib/nisse/boot
 
 %changelog
+* Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
+- nisse-boot-menu.path refreshes the boot menu's copy of the boot entries when they change (grubby --args), not one boot late (review of Milestone 2)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
 - nisse-tpm-unlock: the encrypted root disk opened with the TPM 2.0 chip (systemd-cryptenroll, PCR 7), its crypttab option and the tpm2-tss initramfs module, on and off; a polkit action for Settings (N-518d)
 
