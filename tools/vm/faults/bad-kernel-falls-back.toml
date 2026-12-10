@@ -45,5 +45,5 @@ run = "S nisse-boot status"
 output = "fell-back=yes"
 
 [[step]]
-run = "S sh -c 'echo $(( $(journalctl --list-boots --no-pager | wc -l) - $(cat /var/log/nisse-fault-boots) ))'"
-output = "1"
+run = "S sh -c 'b=$(( $(journalctl --list-boots --no-pager | wc -l) - $(cat /var/log/nisse-fault-boots) )); [ $b -eq 1 ] || { echo boots-added=$b; journalctl --list-boots --no-pager | cut -c1-70 | tail -4; false; }; echo boots-added=1'"
+output = "boots-added=1"
