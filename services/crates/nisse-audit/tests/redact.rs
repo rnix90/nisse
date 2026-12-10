@@ -639,3 +639,28 @@ fn other_tools_that_take_text_are_left_as_they_were() {
     let original = record(json!({ "tool_name": "mcp__notes__add", "tool_input": { "text": "buy milk" } }));
     assert_eq!(sanitize(&original), original);
 }
+
+// Second review of Milestone 2 (I7): only a real placeholder is left in place; a strong password with $ ( [ { < % in it is a secret
+#[test]
+fn a_password_with_symbols_is_redacted_and_a_real_placeholder_is_not() {
+    for input in [
+        "export DB_PASSWORD='p@ss(w0rd)!'",
+        "DB_PASSWORD=Ab$12345xyz",
+        "password=\"Tr0ub[4]dor&3\"",
+        "api_key=ab%7Bcd12345",
+        "secret=a<b>c12345678",
+    ] {
+        let out = command_of(&clean(input));
+        assert!(out.contains("[redacted: credential]"), "{input} -> {out}");
+    }
+    for input in [
+        "password=$DB_PASSWORD",
+        "password=\"${DB_PASSWORD}\"",
+        "token=$(cat /run/secrets/token)",
+        "api_key={{ api_key }}",
+        "secret=<your-secret-here>",
+        "password=%PASSWORD%",
+    ] {
+        assert_eq!(command_of(&clean(input)), input, "{input}");
+    }
+}

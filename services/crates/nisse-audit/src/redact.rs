@@ -725,7 +725,7 @@ fn assignments(s: &str, hits: &mut Hits) -> Option<String> {
             (k, end, &s[k..end])
         };
         next = value_end_at.max(next);
-        let placeholder = inner.contains(['$', '(', '[', '{', '<', '%']);
+        let placeholder = is_placeholder(inner);
         if inner.len() >= MIN_VALUE && !placeholder {
             spans.push((value_start, value_end_at, marker(CREDENTIAL)));
             *hits.entry(CREDENTIAL).or_default() += 1;
@@ -733,4 +733,39 @@ fn assignments(s: &str, hits: &mut Hits) -> Option<String> {
         i = next;
     }
     (!spans.is_empty()).then(|| splice(s, &spans))
+}
+
+/// A value that only names where the real one is: `$NAME`, `${NAME}`, `$(command)`, `{{ name }}`, `<name>`, `%NAME%`.
+/// A real password may hold any of those characters, so only the whole value in one of these forms counts (second review of
+/// Milestone 2, I7: `p@ss(w0rd)!` was left in the audit log).
+fn is_placeholder(v: &str) -> bool {
+    let ident = |s: &str| {
+        !s.is_empty()
+            && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            && !s.starts_with(|c: char| c.is_ascii_digit())
+    };
+    let enclosed = |open: &str, close: &str| v.len() > open.len() + close.len() && v.starts_with(open) && v.ends_with(close);
+    // code that fetches the value (`get_password(`, `os.environ[`; an unquoted value stops at the closing bracket) and a marker
+    // put there by an earlier pass are not secrets
+    let dotted = |s: &str| !s.is_empty() && s.split('.').all(ident);
+    if v.starts_with("[redacted:") {
+        return true;
+    }
+    if let Some(call) = v.strip_suffix('(').or_else(|| v.strip_suffix('[')) {
+        if dotted(call) {
+            return true;
+        }
+    }
+    if let Some(name) = v.strip_prefix('$') {
+        if ident(name) {
+            return true;
+        }
+    }
+    if v.len() > 2 && v.starts_with('%') && v.ends_with('%') && ident(&v[1..v.len() - 1]) {
+        return true;
+    }
+    (enclosed("${", "}") && !v[2..v.len() - 1].contains(['$', '}', '{']))
+        || (enclosed("$(", ")") && !v[2..v.len() - 1].contains(')'))
+        || (enclosed("{{", "}}") && !v[2..v.len() - 2].contains(['{', '}']))
+        || (enclosed("<", ">") && !v[1..v.len() - 1].contains(['<', '>']) && v[1..v.len() - 1].chars().any(|c| c.is_ascii_alphabetic()) && v[1..v.len() - 1].chars().all(|c| c.is_ascii_alphanumeric() || "-_ .".contains(c)))
 }

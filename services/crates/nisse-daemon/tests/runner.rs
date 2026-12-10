@@ -145,12 +145,12 @@ async fn the_first_message_starts_a_session_and_later_ones_resume_it() {
     collect(&runner, request(false)).await;
     let first = fs::read_to_string(dir.join("args.txt")).unwrap();
     for want in [
-        "-p hello",
-        "--output-format stream-json",
+        "-p --output-format stream-json",
         "--verbose",
         "--session-id sess-1",
         "--settings /etc/nisse/claude-settings.json",
         "--dangerously-skip-permissions",
+        "-- hello",
     ] {
         assert!(first.contains(want), "missing {want:?} in {first:?}");
     }
@@ -162,6 +162,13 @@ async fn the_first_message_starts_a_session_and_later_ones_resume_it() {
         second.contains("--resume sess-1") && !second.contains("--session-id"),
         "{second:?}"
     );
+}
+
+// Second review of Milestone 2 (I6): a message that starts with a dash is a message, not an option of the CLI
+#[tokio::test]
+async fn the_prompt_comes_last_after_a_double_dash() {
+    let args = args_for("dashes", Authority::Autonomous).await;
+    assert!(args.trim_end().ends_with("-- hello"), "{args:?}");
 }
 
 async fn args_for(name: &str, authority: Authority) -> String {

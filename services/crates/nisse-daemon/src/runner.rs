@@ -605,7 +605,7 @@ impl ClaudeCliRunner {
                 "stdio",
             ]);
         } else {
-            cmd.args(["-p", &req.prompt, "--output-format", "stream-json", "--verbose"]);
+            cmd.args(["-p", "--output-format", "stream-json", "--verbose"]);
         }
         let session_flag = if req.resume { "--resume" } else { "--session-id" };
         cmd.args([session_flag, &req.session_id]);
@@ -620,6 +620,11 @@ impl ClaudeCliRunner {
             Authority::Supervised => {
                 cmd.args(["--permission-mode", "default"]);
             }
+        }
+        if !host_mode {
+            // the prompt is last, after "--": a message that starts with a dash is a message, not an option (second review of
+            // Milestone 2, I6)
+            cmd.args(["--", &req.prompt]);
         }
         cmd.envs(req.env.iter().map(|(k, v)| (k.as_str(), v.as_str())));
         // The machine-wide audit hook (managed settings, N-226) skips runs that carry this, so a daemon session is
