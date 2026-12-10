@@ -75,7 +75,16 @@ pub enum Controls {
     /// The role of the control that has the keyboard focus (N-812b): "password text" for a password field, empty when the
     /// tree shows none.
     Focus,
+    /// The active window as "application name, a tab, the window's title" (N-812a), empty when the tree shows none.
+    Window,
     Press(String),
+}
+
+/// Whether a [`Controls::Window`] answer is the password box polkit puts up for the daemon's confirmation (N-812a): the polkit
+/// agent's own application name, or the title KDE's agent gives its box. That box is the person's to answer.
+pub fn is_confirmation_box(window: &str) -> bool {
+    let window = window.to_lowercase();
+    window.contains("polkit") || window.contains("authentication required")
 }
 
 /// Answers a [`Controls`] call: the list as lines of "role: name", or what was pressed, in words.
@@ -86,6 +95,7 @@ fn accessibility() -> ControlsFn {
         let (mode, name) = match call {
             Controls::List => ("list", String::new()),
             Controls::Focus => ("focus", String::new()),
+            Controls::Window => ("window", String::new()),
             Controls::Press(name) => ("press", name.clone()),
         };
         let out = std::process::Command::new("python3")
@@ -417,6 +427,17 @@ impl<S: Screen> Mcp<S> {
         let mut args: ActArgs = serde_json::from_value(arguments.clone()).map_err(|_| bad_arguments())?;
         // a value only ever comes from the person's wallet, by name, never from the AI (N-706)
         args.secret = None;
+        // The confirmation box the daemon asks polkit for is the person's to answer (N-812a): nothing is typed, pressed or clicked
+        // while it is the active window. Waiting for the person is fine. Where the tree cannot say what the active window is (the
+        // login and lock screens belong to no session) the act goes ahead, as it must there.
+        if !matches!(args.kind, ActKind::WaitSettled | ActKind::Move) {
+            if let Ok(window) = (self.controls)(&Controls::Window) {
+                if is_confirmation_box(&window) {
+                    let message = "A confirmation box is waiting for the person, so nothing was done. Wait for them to answer it.";
+                    return Err(WireError::new(ErrorKind::Invalid, message));
+                }
+            }
+        }
         if args.kind == ActKind::Press {
             // the screen service first (the kill switch, the person, the audit), then the press itself (N-612)
             let control = args.control.clone().unwrap_or_default();

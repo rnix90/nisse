@@ -429,6 +429,54 @@ fn a_password_goes_ahead_where_the_accessibility_tree_cannot_say() {
     }
 }
 
+// N-812a: the password box the daemon asks polkit for is the person's to answer. Whatever the AI would do to the screen
+// (type, key, click, press) is refused while that box is the active window, before anything reaches the screen service.
+// Where the tree cannot say what the active window is (the login and lock screens belong to no session) the act goes ahead.
+fn window_server(window: Result<String, String>) -> (Mcp<Fake>, Seen) {
+    let (server, seen) = mcp((1280, 800));
+    let server = server.with_controls(Box::new(move |call: &Controls| match call {
+        Controls::Window => window.clone(),
+        _ => Ok(String::new()),
+    }));
+    (server, seen)
+}
+
+#[test]
+fn nothing_is_done_to_the_confirmation_box() {
+    for window in [
+        "polkit-kde-authentication-agent-1	Authentication Required",
+        "plasmashell	Authentication Required",
+        "Polkit-GNOME-Authentication-Agent-1	Password",
+    ] {
+        for call in [
+            json!({ "kind": "type", "text": "hunter2" }),
+            json!({ "kind": "key", "key": "Return" }),
+            json!({ "kind": "click", "x": 10, "y": 20 }),
+            json!({ "kind": "press", "control": "OK" }),
+            json!({ "kind": "password", "name": "login" }),
+        ] {
+            let (mut server, seen) = window_server(Ok(window.to_string()));
+            tool(&mut server, "observe", json!({}));
+            let before = acts(&seen).len();
+            let reply = tool(&mut server, "act", call.clone());
+            assert_eq!(reply["isError"], true, "{window}: {call}: {reply}");
+            assert!(words(&reply).contains("confirmation"), "{}", words(&reply));
+            assert_eq!(acts(&seen).len(), before, "{window}: {call}: nothing reaches the screen service");
+        }
+    }
+}
+
+#[test]
+fn other_windows_and_an_unreadable_tree_do_not_stop_an_act() {
+    for window in [Ok("org.kde.konsole	Konsole".to_string()), Ok(String::new()), Err("The accessibility tree could not be read.".to_string())] {
+        let (mut server, seen) = window_server(window.clone());
+        tool(&mut server, "observe", json!({}));
+        let reply = tool(&mut server, "act", json!({ "kind": "key", "key": "Return" }));
+        assert_ne!(reply["isError"], true, "{window:?}: {reply}");
+        assert_eq!(acts(&seen).len(), 1, "{window:?}");
+    }
+}
+
 // The eye (N-621).
 
 fn listed(server: &mut Mcp<Fake>) -> Vec<String> {
@@ -561,6 +609,7 @@ fn with_controls(server: Mcp<Fake>, pressed: Rc<RefCell<Vec<String>>>) -> Mcp<Fa
     server.with_controls(Box::new(move |call: &Controls| match call {
         Controls::List => Ok("push button: Yes\npush button: No".to_string()),
         Controls::Focus => Ok(String::new()),
+        Controls::Window => Ok(String::new()),
         Controls::Press(name) => {
             pressed.borrow_mut().push(name.clone());
             if name == "Yes" {

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<!-- N-812a: a confirmation the AI cannot give. The daemon asks for it before approving what the AI asked for, releasing the kill
+     switch, changing the settings, pairing, undoing, answering or removing a secret and running a setup. The AI runs under the
+     person's own account, so the daemon's check of who is calling is a net; this is the wall: the desktop's password box asks the
+     person, and the authorization is kept a few minutes for the process that asked (the panel) and for no other. The message is
+     fixed: polkit takes no details from a caller that is not root. 12-nisse-confirm.rules lets the live session (no password)
+     through without a box. -->
+<policyconfig>
+  <vendor>nisse</vendor>
+  <action id="org.nisse.confirm">
+    <description>Confirm with Your Password</description>
+    <message>Confirm with your password that nisse may do what you just asked.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self_keep</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

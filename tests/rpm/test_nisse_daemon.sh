@@ -90,6 +90,17 @@ for f in /usr/bin/nisse-machine /usr/lib/systemd/system/nisse-import@.service /u
          /usr/lib/systemd/system-preset/87-nisse-transfer.preset; do
     printf '%s\n' "$files" | grep -qxF "$f" || fail "RPM lacks $f (N-517b)"
 done
+# N-812a: the password box before the person-only methods: the action (password kept for the asking process) and the rule that
+# lets the live session through without a box
+for f in /usr/share/polkit-1/actions/org.nisse.confirm.policy /usr/share/polkit-1/rules.d/12-nisse-confirm.rules; do
+    printf '%s
+' "$files" | grep -qxF "$f" || fail "RPM lacks $f (N-812a)"
+done
+member usr/share/polkit-1/actions/org.nisse.confirm.policy | grep -qF '<allow_active>auth_self_keep</allow_active>'     || fail "org.nisse.confirm must ask the person's own password and keep it (N-812a)"
+member usr/share/polkit-1/actions/org.nisse.confirm.policy | grep -qF '<allow_any>no</allow_any>' || fail "org.nisse.confirm must refuse any other caller (N-812a)"
+crule="$(member usr/share/polkit-1/rules.d/12-nisse-confirm.rules)"
+grep -qF 'rd.live.image' <<< "$crule" || fail "the confirm rule must name the live session (N-812a)"
+grep -qF 'subject.active' <<< "$crule" || fail "the confirm rule must answer only for the active session (N-812a)"
 # the sealed passwords' folder: entered but not listed, so the person's first-login autostart finds their own file
 rpm -qplv "$rpmf" 2>/dev/null | grep -E ' /var/lib/nisse/import$' | grep -q '^drwx--x--x' \
     || fail "/var/lib/nisse/import must be 0711 (N-517b)"

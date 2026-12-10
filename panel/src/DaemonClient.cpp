@@ -31,9 +31,11 @@ const QString kInterface = QStringLiteral("org.nisse.Daemon1");
 DaemonClient::DaemonClient(QObject *parent)
     : QObject(parent)
     , m_iface(kService, kPath, kInterface, QDBusConnection::sessionBus())
+    , m_confirmIface(kService, kPath, kInterface, QDBusConnection::sessionBus())
     , m_watcher(kService, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForOwnerChange)
 {
     m_iface.setTimeout(5000);
+    m_confirmIface.setTimeout(kConfirmWaitMs);
     auto bus = QDBusConnection::sessionBus();
     bus.connect(kService, kPath, kInterface, QStringLiteral("MessageChunk"), this, SLOT(onChunk(QString, QString)));
     bus.connect(kService, kPath, kInterface, QStringLiteral("SessionDone"), this, SLOT(onDone(QString)));
@@ -249,7 +251,7 @@ QString DaemonClient::remoteAccess()
 
 QString DaemonClient::setRemoteAccess(bool on)
 {
-    const QDBusMessage reply = invoke(QStringLiteral("SetRemoteAccess"), on);
+    const QDBusMessage reply = confirmed(QStringLiteral("SetRemoteAccess"), on);
     return reply.type() == QDBusMessage::ReplyMessage ? QString() : reply.errorMessage();
 }
 
@@ -273,7 +275,7 @@ QString DaemonClient::config()
 
 QString DaemonClient::saveConfig(const QString &configJson)
 {
-    const QDBusMessage reply = invoke(QStringLiteral("SetConfig"), configJson, QStringLiteral("desktop"));
+    const QDBusMessage reply = confirmed(QStringLiteral("SetConfig"), configJson, QStringLiteral("desktop"));
     if (reply.type() == QDBusMessage::ReplyMessage) {
         refreshBackend();
         return QString();
@@ -304,7 +306,7 @@ QString DaemonClient::undoList()
 
 QString DaemonClient::undo(qulonglong snapshot)
 {
-    const QDBusMessage reply = invoke(QStringLiteral("Undo"), snapshot, QStringLiteral("desktop"));
+    const QDBusMessage reply = confirmed(QStringLiteral("Undo"), snapshot, QStringLiteral("desktop"));
     return reply.type() == QDBusMessage::ReplyMessage ? QString() : reply.errorMessage();
 }
 
@@ -336,7 +338,7 @@ QString DaemonClient::setupPrompt()
 
 QString DaemonClient::runSetup(const QString &prompt)
 {
-    const QDBusMessage reply = invoke(QStringLiteral("RunSetup"), prompt);
+    const QDBusMessage reply = confirmed(QStringLiteral("RunSetup"), prompt);
     if (reply.type() != QDBusMessage::ReplyMessage)
         return QStringLiteral("error: ") + reply.errorMessage();
     return reply.arguments().value(0).toString();
@@ -355,7 +357,7 @@ QString DaemonClient::secretLedger()
 
 QString DaemonClient::removeSecret(const QString &name)
 {
-    const QDBusMessage reply = invoke(QStringLiteral("RemoveSecret"), name);
+    const QDBusMessage reply = confirmed(QStringLiteral("RemoveSecret"), name);
     return reply.type() == QDBusMessage::ReplyMessage ? QString() : reply.errorMessage();
 }
 
@@ -367,7 +369,7 @@ QStringList DaemonClient::pendingSecrets()
 
 QString DaemonClient::answerSecret(const QString &id, const QString &answer)
 {
-    const QDBusMessage reply = invoke(QStringLiteral("AnswerSecret"), id, answer);
+    const QDBusMessage reply = confirmed(QStringLiteral("AnswerSecret"), id, answer);
     return reply.type() == QDBusMessage::ReplyMessage ? QString() : reply.errorMessage();
 }
 
@@ -515,7 +517,7 @@ QStringList DaemonClient::approvals(const QString &state)
 
 QString DaemonClient::approve(const QString &id)
 {
-    const QDBusMessage reply = invoke(QStringLiteral("Approve"), id, QStringLiteral("desktop"));
+    const QDBusMessage reply = confirmed(QStringLiteral("Approve"), id, QStringLiteral("desktop"));
     return reply.type() == QDBusMessage::ReplyMessage ? QString() : reply.errorMessage();
 }
 
@@ -552,7 +554,7 @@ void DaemonClient::onRemoteAccessChanged(const QString &json)
 
 QString DaemonClient::startPairing(const QString &name, bool approverOnly)
 {
-    const QDBusMessage reply = invoke(QStringLiteral("StartPairing"), name,
+    const QDBusMessage reply = confirmed(QStringLiteral("StartPairing"), name,
                                       approverOnly ? QStringLiteral("approver") : QStringLiteral("full"));
     if (reply.type() != QDBusMessage::ReplyMessage)
         return QStringLiteral("error: ") + reply.errorMessage();
@@ -572,7 +574,7 @@ QStringList DaemonClient::devices()
 
 QString DaemonClient::revokeDevice(const QString &id)
 {
-    const QDBusMessage reply = invoke(QStringLiteral("RevokeDevice"), id, QStringLiteral("desktop"));
+    const QDBusMessage reply = confirmed(QStringLiteral("RevokeDevice"), id, QStringLiteral("desktop"));
     return reply.type() == QDBusMessage::ReplyMessage ? QString() : reply.errorMessage();
 }
 
@@ -592,7 +594,7 @@ QString DaemonClient::engageKillSwitch(const QString &reason)
 
 QString DaemonClient::releaseKillSwitch()
 {
-    const QDBusMessage reply = invoke(QStringLiteral("ReleaseKillSwitch"), QStringLiteral("desktop"));
+    const QDBusMessage reply = confirmed(QStringLiteral("ReleaseKillSwitch"), QStringLiteral("desktop"));
     if (reply.type() != QDBusMessage::ReplyMessage)
         return reply.errorMessage();
     onKillSwitchChanged(reply.arguments().value(0).toString());

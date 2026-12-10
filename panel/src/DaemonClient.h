@@ -200,7 +200,19 @@ private:
         return m_iface.call(method, std::forward<Args>(args)...);
     }
 
+    // A call the daemon confirms with the person's password first (N-812a): polkit's box is up meanwhile, so it waits longer
+    // than the daemon gives the box (90 seconds), not the 5 seconds of an ordinary call.
+    static constexpr int kConfirmWaitMs = 120000;
+    template<typename... Args>
+    QDBusMessage confirmed(const QString &method, Args &&...args)
+    {
+        if (!m_connected)
+            return QDBusMessage::createError(QDBusError::ServiceUnknown, QStringLiteral("Waiting for the nisse daemon."));
+        return m_confirmIface.call(method, std::forward<Args>(args)...);
+    }
+
     QDBusInterface m_iface;
+    QDBusInterface m_confirmIface;
     QDBusServiceWatcher m_watcher;
     QTimer m_retry;
     QTimer m_setupTimer;

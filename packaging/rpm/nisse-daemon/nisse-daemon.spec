@@ -5,13 +5,15 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        48%{?dist}
+Release:        49%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
 BuildRequires:  gcc
 BuildRequires:  systemd-rpm-macros
 Requires:       dbus-common
+# the password box before the methods only the person may use (N-812a)
+Requires:       polkit
 # the secrets ledger (N-706): the wallet through secret-tool, its item list through busctl
 Requires:       /usr/bin/secret-tool
 Requires:       /usr/bin/busctl
@@ -43,6 +45,8 @@ Source12:       nisse-import-first-login.desktop
 Source13:       nisse-baseline.service
 Source14:       87-nisse-transfer.preset
 Source15:       nisse-import-apps@.service
+Source16:       org.nisse.confirm.policy
+Source17:       12-nisse-confirm.rules
 
 %description
 A user service on the session bus (org.nisse.Daemon1) that runs Claude Code
@@ -84,6 +88,9 @@ install -Dpm 0755 %{nisse_root}/services/target/release/nisse-machine %{buildroo
 install -Dpm 0644 %{SOURCE10} %{buildroot}%{_unitdir}/nisse-import@.service
 install -Dpm 0644 %{SOURCE15} %{buildroot}%{_unitdir}/nisse-import-apps@.service
 install -Dpm 0644 %{SOURCE11} %{buildroot}%{_datadir}/polkit-1/rules.d/50-nisse-import.rules
+# the password box before the person-only methods (N-812a)
+install -Dpm 0644 %{SOURCE16} %{buildroot}%{_datadir}/polkit-1/actions/org.nisse.confirm.policy
+install -Dpm 0644 %{SOURCE17} %{buildroot}%{_datadir}/polkit-1/rules.d/12-nisse-confirm.rules
 install -Dpm 0644 %{SOURCE12} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-import-first-login.desktop
 install -Dpm 0644 %{SOURCE13} %{buildroot}%{_unitdir}/nisse-baseline.service
 install -Dpm 0644 %{SOURCE14} %{buildroot}%{_presetdir}/87-nisse-transfer.preset
@@ -121,6 +128,8 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %{_unitdir}/nisse-baseline.service
 %{_presetdir}/87-nisse-transfer.preset
 %{_datadir}/polkit-1/rules.d/50-nisse-import.rules
+%{_datadir}/polkit-1/actions/org.nisse.confirm.policy
+%{_datadir}/polkit-1/rules.d/12-nisse-confirm.rules
 %config(noreplace) %{_sysconfdir}/xdg/autostart/nisse-import-first-login.desktop
 %dir %attr(0711,root,root) %{_sharedstatedir}/nisse/import
 %{_userunitdir}/nisse-daemon.service
@@ -134,6 +143,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-49
+- The methods only the person may use also ask polkit for the person's password, kept a few minutes for the asking process; a rule answers yes in the live session, and root's /etc/nisse/confirm-off turns the ask off for test machines (N-812a)
+
 * Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-48
 - The person's message goes to the CLI on standard input in every mode; the audit and turn hooks stand aside only for the daemon's own session, not a nested one (N-812c)
 

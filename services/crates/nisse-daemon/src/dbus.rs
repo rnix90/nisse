@@ -757,6 +757,27 @@ async fn person_only(conn: &zbus::Connection, header: &zbus::message::Header<'_>
     caller_verdict(cgroup.as_deref()).map_err(|why| zbus::fdo::Error::AccessDenied(why.into()))
 }
 
+/// `person_only`, and then the confirmation the AI cannot give (N-812a): polkit has the desktop's password box ask the person, once
+/// in a few minutes for the same process. Root's /etc/nisse/confirm-off (or, in a debug build, `NISSE_CONFIRM=off`) turns the second
+/// step off; the cgroup check above stays. Without a bus there is no caller to confirm.
+async fn person_confirmed(conn: &zbus::Connection, header: &zbus::message::Header<'_>, method: &str) -> zbus::fdo::Result<()> {
+    person_only(conn, header).await?;
+    if crate::confirm::is_off() {
+        return Ok(());
+    }
+    let Some(sender) = header.sender() else { return Ok(()) };
+    let pid = async {
+        let dbus = zbus::fdo::DBusProxy::new(conn).await.ok()?;
+        dbus.get_connection_unix_process_id(zbus::names::BusName::Unique(sender.to_owned())).await.ok()
+    }
+    .await
+    .ok_or_else(|| zbus::fdo::Error::AccessDenied("This caller could not be identified, so nothing was done.".into()))?;
+    crate::confirm::ask(pid).await.map_err(|said| {
+        eprintln!("nisse-daemon: {method} was not confirmed: {said}");
+        zbus::fdo::Error::AccessDenied(said)
+    })
+}
+
 fn device_never(method: &str) -> bool {
     matches!(
         method,
@@ -1421,7 +1442,7 @@ impl Daemon {
     /// `RemoteAccessChanged` follows every change of it. The sessions it starts are Claude's own: they are not tabs and
     /// their approvals are not in the approvals queue.
     async fn set_remote_access(&self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection, enabled: bool) -> zbus::fdo::Result<String> {
-        person_only(conn, &header).await?;
+        person_confirmed(conn, &header, "SetRemoteAccess").await?;
         self.set_remote_access_inner(enabled).await
     }
 
@@ -1538,7 +1559,7 @@ impl Daemon {
     /// call: the daemon reads the file every time (a remote access server already running keeps the permission mode it
     /// was started with until it restarts).
     async fn set_config(&self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection, config_json: String, by: String) -> zbus::fdo::Result<String> {
-        person_only(conn, &header).await?;
+        person_confirmed(conn, &header, "SetConfig").await?;
         self.set_config_inner(config_json, by).await
     }
 
@@ -1547,7 +1568,7 @@ impl Daemon {
     /// (everything the desktop panel can do except pairing and revoking devices) or `approver` (see, approve or deny, turn
     /// the kill switch ON).
     async fn start_pairing(&self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection, name: String, role: String) -> zbus::fdo::Result<String> {
-        person_only(conn, &header).await?;
+        person_confirmed(conn, &header, "StartPairing").await?;
         let role = Role::parse(&role)
             .ok_or_else(|| zbus::fdo::Error::InvalidArgs("role is \"full\" or \"approver\"".into()))?;
         let offer = self
@@ -1583,7 +1604,7 @@ impl Daemon {
         public_key_hex: String,
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> zbus::fdo::Result<String> {
-        person_only(conn, &header).await?;
+        person_confirmed(conn, &header, "CompletePairing").await?;
         match self.core.devices.complete_pairing(&code, &public_key_hex) {
             Ok(device) => {
                 let _ = Self::devices_changed(&emitter).await;
@@ -1629,7 +1650,7 @@ impl Daemon {
         by: String,
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> zbus::fdo::Result<String> {
-        person_only(conn, &header).await?;
+        person_confirmed(conn, &header, "RevokeDevice").await?;
         if by.trim().is_empty() {
             return Err(zbus::fdo::Error::InvalidArgs("by must name the device".into()));
         }
@@ -1768,7 +1789,7 @@ impl Daemon {
     /// check each step first. Returns the session's id.
     async fn run_setup(&self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection, prompt: String, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) -> zbus::fdo::Result<String> {
         // the setup description is the person's: the AI may not overwrite it (second review of Milestone 2, M4)
-        person_only(conn, &header).await?;
+        person_confirmed(conn, &header, "RunSetup").await?;
         let Some(setup) = self.core.setup.clone() else {
             return Err(zbus::fdo::Error::Failed("This daemon was built without the setup.".into()));
         };
@@ -1843,7 +1864,7 @@ impl Daemon {
 
     /// The panel's answer to an ask: stored (the value is in the wallet) or declined. Once only.
     async fn answer_secret(&self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection, id: String, answer: String) -> zbus::fdo::Result<()> {
-        person_only(conn, &header).await?;
+        person_confirmed(conn, &header, "AnswerSecret").await?;
         if answer != "stored" && answer != "declined" {
             return Err(zbus::fdo::Error::InvalidArgs(format!("{answer:?} is not an answer: stored or declined.")));
         }
@@ -1896,7 +1917,7 @@ impl Daemon {
 
     /// Removes nisse's own secret `name` from the wallet (Settings' Remove). Recorded in the audit log.
     async fn remove_secret(&self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection, name: String) -> zbus::fdo::Result<()> {
-        person_only(conn, &header).await?;
+        person_confirmed(conn, &header, "RemoveSecret").await?;
         let Some(secrets) = self.core.secrets.clone() else {
             return Err(zbus::fdo::Error::Failed("This daemon was built without the secrets ledger.".into()));
         };
@@ -1945,7 +1966,7 @@ impl Daemon {
     /// a snapshot that cannot boot any more. `by` names the device (required). The audit record is written BEFORE the tool runs,
     /// because the computer restarts as it ends. Returns `{"snapshot": N, "restarting": true}`.
     async fn undo(&self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection, snapshot: u64, by: String) -> zbus::fdo::Result<String> {
-        person_only(conn, &header).await?;
+        person_confirmed(conn, &header, "Undo").await?;
         if by.trim().is_empty() {
             return Err(zbus::fdo::Error::InvalidArgs("by must name the device".into()));
         }
@@ -2075,7 +2096,7 @@ impl Daemon {
     /// Turns the kill switch off: new work is accepted again, and the remote access server comes back if its switch is
     /// on. Nothing that was stopped is restarted. `by` names the device (required). Returns the status.
     async fn release_kill_switch(&self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection, by: String) -> zbus::fdo::Result<String> {
-        person_only(conn, &header).await?;
+        person_confirmed(conn, &header, "ReleaseKillSwitch").await?;
         self.release_kill_switch_inner(by).await
     }
 
@@ -2361,7 +2382,7 @@ impl Daemon {
 
     /// Approves `id` as `device`; returns the approval as JSON. An error if it was already decided or expired.
     async fn approve(&self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection, id: String, device: String) -> zbus::fdo::Result<String> {
-        person_only(conn, &header).await?;
+        person_confirmed(conn, &header, "Approve").await?;
         self.approve_inner(id, device).await
     }
 

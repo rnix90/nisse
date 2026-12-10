@@ -3,6 +3,7 @@
 
 pub mod approvals;
 pub mod backend;
+pub mod confirm;
 pub mod dbus;
 pub mod devices;
 pub mod events;

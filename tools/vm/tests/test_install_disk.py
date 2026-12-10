@@ -195,3 +195,10 @@ def test_an_unattended_install_marks_the_first_boot_wizard_done_so_nobody_has_to
     assert lines.index("poweroff") < lines.index("%post"), "the commands come before the sections"
     wizard = install_disk.kickstart("tester", "pw12345678901234", wizard=True).splitlines()
     assert "%post" not in wizard and "touch /etc/nisse-setup-done" not in wizard, "wizard=True leaves the wizard to run"
+
+
+def test_an_unattended_install_turns_the_confirmation_box_off_because_no_one_can_answer_it():
+    # N-812a: the daemon asks polkit for the person's password before the person-only methods; the harness has no one to type it
+    ks = install_disk.kickstart("tester", "pw12345678901234")
+    assert "touch /etc/nisse/confirm-off" in ks
+    assert "touch /etc/nisse/confirm-off" not in install_disk.kickstart("tester", "pw12345678901234", wizard=True)

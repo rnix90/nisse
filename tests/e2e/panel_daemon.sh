@@ -15,7 +15,7 @@ probe=services/target/debug/examples/device_probe
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-export NISSE_FAKE_RUNNER=1 NISSE_AUDIT_LOG="$work/audit.jsonl" NISSE_CONFIG="$work/none.toml" NISSE_STATE="$work/sessions.json" QT_QPA_PLATFORM=offscreen
+export NISSE_CONFIRM=off NISSE_FAKE_RUNNER=1 NISSE_AUDIT_LOG="$work/audit.jsonl" NISSE_CONFIG="$work/none.toml" NISSE_STATE="$work/sessions.json" QT_QPA_PLATFORM=offscreen
 
 # shellcheck disable=SC2016
 dbus-run-session -- bash -c '

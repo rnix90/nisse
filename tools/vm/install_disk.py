@@ -81,6 +81,10 @@ def kickstart(user, password, wizard=False):
         "%post",
         "# no one is there to click through the first-boot wizard",
         "touch /etc/nisse-setup-done",
+        "# nor to type a password into the box the daemon asks polkit for before the person-only methods (N-812a);",
+        "# tools/vm/polkit_confirm_check.py takes this marker away to prove the ask itself",
+        "mkdir -p /etc/nisse",
+        "touch /etc/nisse/confirm-off",
         "%end",
     ])) + "\n"
 

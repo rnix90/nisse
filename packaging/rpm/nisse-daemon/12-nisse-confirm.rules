@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// N-812a: org.nisse.confirm (the password box the daemon asks for before the methods only the person may use) is answered YES, with
+// no box, for the person at the computer where a password would protect nothing: the live session (it has no password).
+// Everywhere else the action's own default stands: the person's password, kept a few minutes for the asking process. (The test
+// machines have root's /etc/nisse/confirm-off, which the daemon obeys before it asks polkit at all.)
+function nisseSucceeds(argv) {
+    try {
+        polkit.spawn(argv);
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+polkit.addRule(function (action, subject) {
+    if (action.id === "org.nisse.confirm" && subject.local && subject.active &&
+        nisseSucceeds(["/usr/bin/grep", "-qw", "rd.live.image", "/proc/cmdline"])) {
+        return polkit.Result.YES;
+    }
+});

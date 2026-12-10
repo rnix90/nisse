@@ -6,6 +6,7 @@
 //!   python3 -c HELPER list          the active window's controls, one "role: name" a line (at most 60)
 //!   python3 -c HELPER press NAME    press the control called NAME in the active window
 //!   python3 -c HELPER focus         the role of the control with the keyboard focus (N-812b), empty when none shows
+//!   python3 -c HELPER window        the active window as "application name TAB title" (N-812a)
 //!
 //! It turns accessibility on first when it is off; it stays on for the session. A name is matched without its keyboard
 //! accelerator mark and case, exactly first, else as the one control whose name contains it.
@@ -47,6 +48,8 @@ def active(dest, path):
     states = call(dest, path, "org.a11y.atspi.Accessible", "GetState")[0]
     return bool(states[0] & (1 << 1))           # ATSPI_STATE_ACTIVE
 
+APP = [""]
+
 def active_window():
     # the on-screen keyboard's surface says it is active too, without a title (seen on the installed disk, 2026-12-09): a
     # window with a title wins, and of several the newest app's
@@ -56,6 +59,7 @@ def active_window():
             for (b, p) in children(bus, path):
                 if active(b, p) and prop(b, p, "org.a11y.atspi.Accessible", "Name").strip():
                     found = (b, p)
+                    APP[0] = prop(bus, path, "org.a11y.atspi.Accessible", "Name").strip()
         except Exception:
             continue
     return found
@@ -105,6 +109,9 @@ def focused(node, depth=0):
         pass
     return found
 
+if sys.argv[1] == "window":
+    print(APP[0] + "	" + prop(window[0], window[1], "org.a11y.atspi.Accessible", "Name").strip())
+    sys.exit(0)
 if sys.argv[1] == "focus":
     print(focused(window) or "")
     sys.exit(0)

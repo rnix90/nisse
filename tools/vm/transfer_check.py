@@ -90,7 +90,9 @@ class Machine:
             firstboot_check.install_rpms(self.vm, self.rpms)
         # the disk was installed from an older image and the RPMs upgraded, which presets no new unit: preset the first-boot
         # list as a fresh install has it, so the power cycle records the packages this system came with
-        self.vm.run("S touch /etc/nisse-setup-done; S systemctl preset nisse-baseline.service; sync", 60)
+        # a disk installed before N-812a lacks the harness's marker that turns the daemon's password box off (install_disk.py)
+        self.vm.run("S touch /etc/nisse-setup-done; S mkdir -p /etc/nisse; S touch /etc/nisse/confirm-off; "
+                    "S systemctl preset nisse-baseline.service; sync", 60)
         self.vm.close()
         time.sleep(3)
         self.vm = self.start()
