@@ -102,3 +102,28 @@ fn moving_a_secret_or_onto_an_existing_home_file_is_held() {
     );
     assert_eq!(held(guard("move_path", json!({"from": "/tmp/a", "to": "/tmp/b"}))), "free");
 }
+
+// Milestone 2 review: a link to the key folder, and a path relative to where the tool runs, are judged where they lead
+#[test]
+fn a_link_and_a_relative_path_are_judged_where_they_lead() {
+    let dir = std::env::temp_dir().join(format!("nisse-files-link-{}", std::process::id()));
+    let home = dir.join("home");
+    std::fs::create_dir_all(home.join(".ssh")).unwrap();
+    std::fs::write(home.join(".ssh/id_ed25519"), "key").unwrap();
+    let home_s = home.to_str().unwrap();
+    // a link in the scratch folder to the key folder
+    let link = dir.join("s");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(home.join(".ssh"), &link).unwrap();
+    #[cfg(unix)]
+    assert_eq!(classify(link.join("id_ed25519").to_str().unwrap(), home_s), PathClass::Secret);
+    // the key folder itself, and a glob over it, reach the keys
+    assert_eq!(classify(home.join(".ssh").to_str().unwrap(), home_s), PathClass::Secret);
+    assert_eq!(classify(&format!("{home_s}/.ssh/*"), home_s), PathClass::Secret);
+    assert_eq!(classify(&format!("{home_s}/.ssh/id_ed25519.pub"), home_s), PathClass::Home);
+    // a relative path is read from the folder the tool runs in
+    std::env::set_current_dir(&home).unwrap();
+    assert_eq!(classify(".ssh/id_ed25519", home_s), PathClass::Secret);
+    assert_eq!(classify("Documents/a.odt", home_s), PathClass::Home);
+    std::fs::remove_dir_all(&dir).ok();
+}

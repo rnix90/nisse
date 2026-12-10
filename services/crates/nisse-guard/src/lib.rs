@@ -66,11 +66,16 @@ pub fn classify(tool: &str, input: &Value, cx: &Context) -> Verdict {
             .get("command")
             .and_then(Value::as_str)
             .and_then(|cmd| bash(cmd, cx, 0))
-    } else if tool == "Write" {
-        input
-            .get("file_path")
-            .and_then(Value::as_str)
-            .and_then(|path| overwrite_check(path, cx, "Write replaces"))
+    } else if tool == "Write" || tool == "Edit" || tool == "NotebookEdit" {
+        let path = input.get("file_path").or_else(|| input.get("notebook_path")).and_then(Value::as_str);
+        // an edit changes part of a file and is free (as it was); Write replaces the whole file
+        path.and_then(|path| {
+            secret_path(path, cx, tool).or_else(|| if tool == "Write" { overwrite_check(path, cx, "Write replaces") } else { None })
+        })
+    } else if tool == "Read" || tool == "Grep" || tool == "Glob" {
+        // Milestone 2 review: the built-in tools read a secret as easily as cat does
+        let path = input.get("file_path").or_else(|| input.get("path")).and_then(Value::as_str);
+        path.and_then(|path| secret_path(path, cx, tool))
     } else if let Some(decl) = tool.strip_prefix(nisse_tools::PREFIX).and_then(|name| own_tool(name, input, cx)) {
         // nisse's own tools say what they need themselves (N-602): a removed package is local, not a change elsewhere
         decl
@@ -121,6 +126,27 @@ fn resolve(word: &str, cx: &Context) -> Option<String> {
     }
 }
 
+/// Held when `path` is a secret (what is one comes from the files tool, so the shell, the built-in tools and nisse's tools agree).
+fn secret_path(path: &str, cx: &Context, who: &str) -> Hit {
+    let abs = resolve(path, cx)?;
+    if nisse_tools::files::classify(&abs, cx.home) == nisse_tools::files::PathClass::Secret {
+        return guarded(Category::Secret, format!("{who} reads or changes {abs}, a secret"));
+    }
+    None
+}
+
+/// Free to change without asking: inside the working folder. The daemon and the CLI it runs work in the person's home
+/// (a user unit has no other working folder), so a working folder that is the home, or holds it, frees nothing:
+/// the home is not in the snapshots (Milestone 2 review).
+fn in_work(path: &str, cx: &Context) -> bool {
+    let home = cx.home.trim_end_matches('/');
+    let cwd = cx.cwd.trim_end_matches('/');
+    if cwd.is_empty() || (!home.is_empty() && (cwd == home || within(home, cwd))) {
+        return false;
+    }
+    within(path, cwd)
+}
+
 fn is_scratch(path: &str) -> bool {
     ["/tmp/", "/var/tmp/", "/dev/shm/"].iter().any(|p| path.starts_with(p))
 }
@@ -146,7 +172,7 @@ fn is_regenerable(path: &str) -> bool {
 
 fn overwrite_check(path: &str, cx: &Context, what: &str) -> Hit {
     let abs = resolve(path, cx)?;
-    if abs.starts_with("/dev/") || is_scratch(&abs) || within(&abs, cx.cwd) {
+    if abs.starts_with("/dev/") || is_scratch(&abs) || in_work(&abs, cx) {
         return None;
     }
     if (cx.exists)(&abs) {
@@ -402,7 +428,7 @@ fn rm(args: &[&str], cx: &Context) -> Hit {
             }
             return guarded(Category::Delete, format!("rm -r deletes {abs} and everything in it"));
         }
-        if !within(&abs, cx.cwd) {
+        if !in_work(&abs, cx) {
             return guarded(
                 Category::Delete,
                 format!("rm deletes {abs}, outside the working folder"),
@@ -448,7 +474,7 @@ fn truncate(args: &[&str], cx: &Context) -> Hit {
         }
         if !a.starts_with('-') {
             match resolve(a, cx) {
-                Some(abs) if is_scratch(&abs) || within(&abs, cx.cwd) => {}
+                Some(abs) if is_scratch(&abs) || in_work(&abs, cx) => {}
                 _ => return guarded(Category::Delete, format!("truncate empties {a}")),
             }
         }
@@ -881,6 +907,36 @@ fn own_tool(name: &str, input: &Value, cx: &Context) -> Option<Hit> {
         // with a secret is judged the same way, so a secret sent somewhere needs the person's yes (N-706)
         return Some(input.get("command").and_then(Value::as_str).and_then(|cmd| bash(cmd, cx, 0)));
     }
+    if name == "git" {
+        // the same rules as git in the shell, and no -c that can make git run something else (an alias can be a push)
+        let args: Vec<String> = input
+            .get("args")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+            .unwrap_or_default();
+        let words: Vec<&str> = args.iter().map(String::as_str).collect();
+        let mut i = 0;
+        while i < words.len() {
+            if words[i] == "-c" {
+                let key = words.get(i + 1).map(|k| k.to_ascii_lowercase()).unwrap_or_default();
+                if ["alias.", "core.", "credential.", "url.", "protocol.", "http.", "remote."].iter().any(|p| key.starts_with(p)) {
+                    return Some(guarded(Category::Outbound, format!("git -c {key} can make git run another command")));
+                }
+            }
+            i += 1;
+        }
+        return Some(git(&words).or(declared_hit(&declared)));
+    }
+    if name == "run_in_container" {
+        // toolbox shares the home folder: the command is judged as the shell judges it
+        let words: Vec<String> = input
+            .get("command")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+            .unwrap_or_default();
+        let line = words.iter().map(|w| format!("'{}'", w.replace('\'', "'\\''"))).collect::<Vec<_>>().join(" ");
+        return Some(bash(&line, cx, 0));
+    }
     match declared {
         nisse_mcp_core::Guard::Free => Some(None),
         nisse_mcp_core::Guard::Held { class, reason } => {
@@ -894,6 +950,24 @@ fn own_tool(name: &str, input: &Value, cx: &Context) -> Option<Hit> {
                 _ => Category::Outbound,
             };
             Some(Some((category, reason)))
+        }
+    }
+}
+
+/// What a tool declared for itself, as a Hit.
+fn declared_hit(declared: &nisse_mcp_core::Guard) -> Hit {
+    match declared {
+        nisse_mcp_core::Guard::Free => None,
+        nisse_mcp_core::Guard::Held { class, reason } => {
+            let category = match *class {
+                "delete" => Category::Delete,
+                "overwrite" => Category::Overwrite,
+                "spend" => Category::Spend,
+                "protected" => Category::Protected,
+                "secret" => Category::Secret,
+                _ => Category::Outbound,
+            };
+            guarded(category, reason.clone())
         }
     }
 }

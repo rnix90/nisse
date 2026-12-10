@@ -48,12 +48,54 @@ fn under(path: &str, dir: &str) -> bool {
     !dir.is_empty() && (path == dir || path.starts_with(&format!("{dir}/")) || path.starts_with(&format!("{dir}\\")))
 }
 
+/// The path as the machine will reach it (Milestone 2 review): a relative path is read from the folder the tool runs in
+/// (the person's home, for the MCP server), and a link is followed, so a link to ~/.ssh is judged as ~/.ssh. The part of
+/// the path that does not exist yet is kept as written.
+fn real(path: &str) -> String {
+    let path = path.trim();
+    let abs = if path.starts_with('/') || path.contains(':') {
+        path.to_string()
+    } else {
+        match std::env::current_dir() {
+            Ok(cwd) => format!("{}/{}", cwd.display(), path),
+            Err(_) => return path.to_string(),
+        }
+    };
+    let lexical = normal(&abs);
+    if !lexical.starts_with('/') {
+        return lexical;
+    }
+    // the longest part that exists is made real; the rest follows it
+    let mut head = lexical.clone();
+    let mut tail: Vec<String> = Vec::new();
+    loop {
+        if let Ok(found) = std::fs::canonicalize(&head) {
+            let mut out = found.to_string_lossy().to_string();
+            for part in tail.iter().rev() {
+                out = format!("{}/{}", out.trim_end_matches('/'), part);
+            }
+            return out;
+        }
+        match head.rfind('/') {
+            Some(0) | None => return lexical,
+            Some(i) => {
+                tail.push(head[i + 1..].to_string());
+                head.truncate(i);
+            }
+        }
+    }
+}
+
 /// Where a path is, for the guardrail.
 pub fn classify(path: &str, home: &str) -> PathClass {
-    let path = normal(path);
+    let path = real(path);
+    let home = &real(home);
     let file = path.rsplit(['/', '\\']).next().unwrap_or("");
     let in_home = |rel: &str| under(&path, &format!("{home}/{rel}"));
-    let secret = (in_home(".ssh") && file.starts_with("id_") && !file.ends_with(".pub"))
+    // a glob over the key folder, or the folder itself (tar, cp -r, zip), reaches the keys
+    let ssh_dir = path == format!("{home}/.ssh") || (in_home(".ssh") && file.contains(['*', '?', '[']));
+    let secret = ssh_dir
+        || (in_home(".ssh") && file.starts_with("id_") && !file.ends_with(".pub"))
         || in_home(".gnupg")
         || in_home(".local/share/kwalletd")
         || under(&path, "/var/lib/nisse-screen/passwords")
