@@ -21,7 +21,7 @@ and leave a throwaway overlay in `W` that can be deleted afterwards.
 | Setup | `cmake -S ~/nisse/forks/nisse-setup -B /tmp/fb -DBUILD_TESTING=ON && cmake --build /tmp/fb && ctest --test-dir /tmp/fb` | the wizard's root helper: choices, import, chip unlock |
 | RPMs | `cd ~/nisse && for t in tests/rpm/test_*.sh; do bash $t; done` | every package has its files, units, presets, polkit rules and licenses |
 | Shell tools | `cd ~/nisse && for t in tests/shell/test_*.sh; do bash $t; done` | the updater, the watchdog, the chip unlock helper and the other scripts, with stand-ins |
-| Chip unlock | `cd ~/nisse && bash tests/e2e/test_tpm_unlock_swtpm.sh` | the helper against a real LUKS2 volume and a software TPM |
+| Chip unlock | `cd ~/nisse && bash tests/e2e/test_tpm_unlock_swtpm.sh` | the helper against a real LUKS2 volume and a software TPM (the boot menu lock is a stand-in here; the real one is below) |
 | Image | `cd ~/nisse && bash tests/iso/test_iso_contents.sh out/nisse-live.iso` | everything the image must carry, and nothing it must not |
 
 ### Repository (the host, seconds)
@@ -60,10 +60,11 @@ and leave a throwaway overlay in `W` that can be deleted afterwards.
 | Import through setup | `python tools/vm/setup_import_check.py --wizard-dir WIZ --file W/machine-a.nisse --work W2` | the import page of a fresh install's setup |
 | Updates | `python tools/vm/update_check.py --install-dir WIZ --work W` | Fedora's updates taken safely, verified after the restart (needs the internet) |
 | Undo | `NISSE_INSTALL_RUN=WIZ NISSE_UNDO_RPMS=FOLDER bash tests/e2e/test_undo.sh` | the panel's undo puts the machine back |
+| Boot menu lock | `python tools/vm/grub_lock_check.py --install-dir WIZ --work W --rpms FOLDER` | with the boot menu password set the machine boots with nobody at the keyboard, E asks for it and a wrong one is refused (screenshots to read in `W/shots`; the committed ones are `docs/screenshots/n518f-*.png`); unlocking takes it all off |
 
 ### Faults (Stage 8, QEMU on the host)
 
-`python tools/vm/faults.py run --install-dir WIZ --work W --assets A tools/vm/faults/*.toml` runs every scenario on its own
+`python tools/vm/faults.py run --install-dir WIZ --work W --assets A --rpms FOLDER tools/vm/faults/*.toml` runs every scenario on its own
 throwaway copy and writes `W/report.md`. The deliberate failure must be reported as failed; every other scenario passes.
 
 | Scenario | What it proves |
@@ -78,6 +79,8 @@ throwaway copy and writes `W/report.md`. The deliberate failure must be reported
 | guardrails-hold | a held delete and a held push, approved and denied (N-808) |
 | kill-switch-and-daemon-crash | the kill switch under a working turn, and the daemon killed mid-turn (N-809) |
 | dnf-cache-damaged | the import's retry mends dnf's damaged cache (N-517b) |
+| boot-menu-follows-entry-edits | a kernel argument added with grubby reaches the boot menu's copy within seconds (review of Milestone 2, finding 12) |
+| bad-kernel-falls-back-locked | the automatic fallback still boots with the boot menu password set (N-518f) |
 
 ## Checklist for Bert (about 20 minutes, needs internet and the Max account)
 
