@@ -108,8 +108,20 @@ impl Tool for Act {
         if !ACTIONS.contains(&action) || window.is_empty() {
             return Err(format!("Name a window and one of: {}.", ACTIONS.join(", ")));
         }
-        let path = std::env::temp_dir().join(format!("nisse-window-{}.js", std::process::id()));
-        std::fs::write(&path, script(window, action)).map_err(|e| format!("Could not write the KWin script: {e}."))?;
+        // the person's own runtime folder (0700) when there is one, a name nobody can guess, and create_new so that a link put
+        // in the way is refused instead of followed (second review of Milestone 2, M5)
+        let dir = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
+        let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+        let path = dir.join(format!("nisse-window-{}-{nonce}.js", std::process::id()));
+        {
+            use std::io::Write;
+            let mut file = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path)
+                .map_err(|e| format!("Could not write the KWin script: {e}."))?;
+            file.write_all(script(window, action).as_bytes()).map_err(|e| format!("Could not write the KWin script: {e}."))?;
+        }
         let p = path.to_string_lossy().to_string();
         let load = strings(&[
             "gdbus", "call", "--session", "--dest", "org.kde.KWin", "--object-path", "/Scripting", "--method",

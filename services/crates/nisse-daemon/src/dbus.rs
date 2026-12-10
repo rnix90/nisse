@@ -1766,7 +1766,9 @@ impl Daemon {
     /// alone), starts a session titled Setup and sends it the approved preamble (N-707) and then the description. The progress
     /// is that session's chat, and its last reply is the summary. Running it again is the same call; the preamble has the AI
     /// check each step first. Returns the session's id.
-    async fn run_setup(&self, prompt: String, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) -> zbus::fdo::Result<String> {
+    async fn run_setup(&self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection, prompt: String, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) -> zbus::fdo::Result<String> {
+        // the setup description is the person's: the AI may not overwrite it (second review of Milestone 2, M4)
+        person_only(conn, &header).await?;
         let Some(setup) = self.core.setup.clone() else {
             return Err(zbus::fdo::Error::Failed("This daemon was built without the setup.".into()));
         };
