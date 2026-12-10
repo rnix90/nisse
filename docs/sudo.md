@@ -31,6 +31,11 @@ Verified in the build VM (`tools/spike/sudo_modes_spike.sh`, Fedora 44, sudo 1.9
   nobody sees. A cancelled box or a wrong password fails (a wrong one is retried three times by sudo).
 - `Defaults:%wheel timestamp_type=global` makes the answer count for every caller with no terminal, so a session that needs five
   commands is asked once. The cost: for those few minutes any process of that user has root without asking.
+- **A known limit (review of Milestone 2, finding 7; Bert, 2026-12-09: "Keep and say so").** A global timestamp is one answer for
+  the user across terminals too: a password typed for `sudo` in a terminal also lets the AI's `sudo` run without the popup for the
+  next five minutes. Limited mode asks the person before the AI uses root, except in those minutes after the person has typed
+  the password somewhere. Full mode is passwordless anyway; a person who wants the strictest behavior can run `sudo -k` after a
+  terminal command, which forgets the answer.
 - `sudo -n` never opens a popup (`-n` wins), which is why the snapshot helper, called with `sudo -n`, is the one thing that stays
   passwordless in limited mode.
 
