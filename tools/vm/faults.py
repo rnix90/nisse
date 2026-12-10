@@ -129,6 +129,18 @@ def describe(step):
 REPO_ASSETS = (Path(__file__).resolve().parent / "faults" / "assets", Path(__file__).resolve().parent)
 
 
+def remove_overlays(folder):
+    """Deletes a scenario's throwaway disks. QEMU on Windows may hold one for a moment after the machine closes: retried
+    a few times, then left (a failed cleanup must never stop the run)."""
+    for overlay in Path(folder).glob("*.qcow2"):
+        for _ in range(10):
+            try:
+                overlay.unlink(missing_ok=True)
+                break
+            except OSError:
+                time.sleep(3)
+
+
 def find_asset(name, assets=None):
     """The file `name` from the --assets folders (one or a list), else from the repository's own helpers; None if nowhere."""
     folders = [assets] if isinstance(assets, (str, Path)) else list(assets or [])
@@ -342,8 +354,7 @@ def main(argv=None):
             if machine:
                 machine.close()
             # the overlay is a throwaway several GB big: gone once the scenario is (they once filled C:)
-            for overlay in (work / s.name).glob("*.qcow2"):
-                overlay.unlink(missing_ok=True)
+            remove_overlays(work / s.name)
         print(f"     {results[-1]['result']} ({'as expected' if results[-1]['as_expected'] else 'NOT as expected'})", flush=True)
         # the report so far, so a long run never hides a failure until its end
         (work / "report.json").write_text(json.dumps(results, indent=1))

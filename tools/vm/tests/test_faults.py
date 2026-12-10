@@ -267,3 +267,23 @@ run = "true"
     s = faults.load(write(tmp_path, "s.toml", text))
     assert s.smbios == "type=1,manufacturer=Microsoft Corporation,product=Surface Go,family=Surface"
     assert faults.load(write(tmp_path, "t.toml", text.replace('smbios = "type=1,manufacturer=Microsoft Corporation,product=Surface Go,family=Surface"\n', ""))).smbios is None
+
+
+def test_a_locked_overlay_does_not_stop_the_run(tmp_path, monkeypatch):
+    # QEMU on Windows may still hold the overlay for a moment after the machine closes: the cleanup retries and then lets go
+    (tmp_path / "overlay.qcow2").write_bytes(b"x")
+    calls = {"n": 0}
+    real = Path.unlink
+
+    def flaky(self, missing_ok=False):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise PermissionError("in use")
+        return real(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", flaky)
+    monkeypatch.setattr(faults.time, "sleep", lambda s: None)
+    faults.remove_overlays(tmp_path)
+    assert not (tmp_path / "overlay.qcow2").exists()
+    monkeypatch.setattr(Path, "unlink", lambda self, missing_ok=False: (_ for _ in ()).throw(PermissionError("always")))
+    faults.remove_overlays(tmp_path)   # never raises
