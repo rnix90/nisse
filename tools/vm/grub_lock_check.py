@@ -5,12 +5,12 @@
     python tools/vm/grub_lock_check.py --install-dir DIR --work W --rpms FOLDER
 
 Locks GRUB editing the way the chip unlock does (`nisse-boot lock-editing`), then:
-  1. the generated grub.cfg carries the superuser and the hash, and user.cfg is root's alone;
+  1. user.cfg holds the password hash and is root's alone (Fedora's 01_users turns it into the superuser at boot);
   2. a boot with nobody at the keyboard reaches the login (booting asks for no password);
   3. on the boot menu the key E asks for a user name and password, and the screenshots show it (E shows the prompt: e1-prompt.png;
      the right password opens the editor: e2-editor.png; a wrong one does not: e3-wrong.png): the pictures are read by a person
      (the harness has no text to read from GRUB's screen) and the steps are in the printed report;
-  4. unlock-editing takes it all off: no user.cfg, no superuser in grub.cfg, and E opens the editor at once (e4-open.png).
+  4. unlock-editing takes it all off: no user.cfg, and E opens the editor at once (e4-open.png).
 Exit 0 when the scripted parts pass; look at the screenshots in W/shots for the rest.
 """
 import argparse
@@ -37,12 +37,12 @@ def judge(facts):
             problems.append(text)
 
     need(facts.get("locked") == "locked=yes", f"nisse-boot lock-editing did not say locked=yes: {facts.get('locked')!r}")
-    need(facts.get("cfg_has_superuser") is True, "grub.cfg has no superuser and hash after the lock")
+    need(facts.get("cfg_has_superuser") is True, "user.cfg does not hold the password hash after the lock")
     need(facts.get("user_cfg_mode") == "600", f"user.cfg is not root's alone: {facts.get('user_cfg_mode')!r}")
     need(facts.get("unattended") is True, "a boot with nobody at the keyboard did not reach the login while locked")
     need(facts.get("nisse_rows_open") is True, "a boot row nisse writes lacks --unrestricted in grub.cfg")
     need(facts.get("unlocked") == "locked=no", f"nisse-boot unlock-editing did not say locked=no: {facts.get('unlocked')!r}")
-    need(facts.get("cfg_clean") is True, "grub.cfg still has the superuser after unlocking")
+    need(facts.get("cfg_clean") is True, "user.cfg is still there after unlocking (the superuser is still set)")
     need(facts.get("unattended_after") is True, "the boot after unlocking did not reach the login")
     return problems
 
@@ -77,6 +77,11 @@ class Disk:
             self.vm.monitor(f"sendkey {n}")
             time.sleep(wait)
 
+    def hold_menu(self, seconds=18):
+        """From power-on, a harmless key every second: the first one GRUB sees stops its countdown, wherever it is by then."""
+        for _ in range(seconds):
+            self.keys("up", wait=1.0)
+
     def type(self, text):
         for ch in text:
             self.keys(ch, wait=0.25)
@@ -106,8 +111,8 @@ def main(argv=None):
         out = d.run(f"printf '{PASSWORD}\\n' | S nisse-boot lock-editing")
         facts["locked"] = next((l for l in out.splitlines() if l.startswith("locked=")), out[-200:])
         # tokens are built so that the console's echo of the command does not contain them
-        out = d.run("S sh -c 'grep -q \"set superusers\" /boot/grub2/grub.cfg && grep -q password_pbkdf2 /boot/grub2/grub.cfg && echo HAS-SUPER\"\"USER'")
-        facts["cfg_has_superuser"] = "HAS-SUPERUSER" in out
+        out = d.run("S sh -c 'grep -q \"^GRUB2_PASSWORD=grub.pbkdf2\" /boot/grub2/user.cfg && echo HAS-HA\"\"SH'")
+        facts["cfg_has_superuser"] = "HAS-HASH" in out
         m = re.search(r"MODE=(\d+)", d.run("echo MODE=$(S stat -c %a /boot/grub2/user.cfg)"))
         facts["user_cfg_mode"] = m.group(1) if m else ""
         out = d.run("S awk '/^[[:space:]]*(menuentry|submenu) /{ if ($0 !~ /unrestricted/ && $0 !~ /uefi-firmware/) print \"RESTRI\" \"CTED\" }' "
@@ -125,8 +130,7 @@ def main(argv=None):
             d.shot("locked-boot.png")
         # E on the boot menu: the prompt, the right password, a wrong one
         d.power_cycle()
-        time.sleep(14)
-        d.keys("up", "up")                      # stops the countdown
+        d.hold_menu()                           # stops the countdown
         d.shot("e0-menu.png")
         d.keys("e")
         time.sleep(1.5)
@@ -153,12 +157,11 @@ def main(argv=None):
         d.login()
         out = d.run("S nisse-boot unlock-editing")
         facts["unlocked"] = next((l for l in out.splitlines() if l.startswith("locked=")), out[-200:])
-        out = d.run("S sh -c '! grep -q \"set superusers\" /boot/grub2/grub.cfg && [ ! -e /boot/grub2/user.cfg ] && echo CLEAN-O\"\"K'")
+        out = d.run("S sh -c '[ ! -e /boot/grub2/user.cfg ] && echo CLEAN-O\"\"K'")
         facts["cfg_clean"] = "CLEAN-OK" in out
         d.run("S sync", 60)
         d.power_cycle()
-        time.sleep(14)
-        d.keys("up", "up")
+        d.hold_menu()
         d.keys("e")
         time.sleep(1.5)
         d.shot("e4-open.png")

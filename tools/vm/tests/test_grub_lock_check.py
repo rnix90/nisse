@@ -17,9 +17,9 @@ def test_a_full_run_passes():
 
 
 def test_each_part_is_named_when_it_fails():
-    for key, value, words in [("locked", "error", "lock-editing"), ("cfg_has_superuser", False, "superuser"), ("user_cfg_mode", "644", "root's alone"),
+    for key, value, words in [("locked", "error", "lock-editing"), ("cfg_has_superuser", False, "password hash"), ("user_cfg_mode", "644", "root's alone"),
                               ("unattended", False, "nobody at the keyboard"), ("nisse_rows_open", False, "unrestricted"),
-                              ("unlocked", "", "unlock-editing"), ("cfg_clean", False, "still has the superuser"),
+                              ("unlocked", "", "unlock-editing"), ("cfg_clean", False, "still there after unlocking"),
                               ("unattended_after", False, "after unlocking")]:
         f = passing()
         f[key] = value

@@ -13,8 +13,8 @@ run = "S sh -c 'printf \"bootmenu1234\\n\" | nisse-boot lock-editing'"
 output = "locked=yes"
 
 [[step]]
-run = "S sh -c 'grep -q \"set superusers\" /boot/grub2/grub.cfg && echo HAS-SUPER\"\"USER'"
-output = "HAS-SUPERUSER"
+run = "S sh -c 'grep -q \"^GRUB2_PASSWORD=grub.pbkdf2\" /boot/grub2/user.cfg && echo HAS-HA\"\"SH'"
+output = "HAS-HASH"
 
 [[step]]
 run = "S sh -c 'snapper -c root create -d \"fault: before the bad kernel\" --print-number > /var/tmp/snap' && cat /var/tmp/snap"
