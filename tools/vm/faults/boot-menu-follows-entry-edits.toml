@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Review of Milestone 2 (finding 12): kernel arguments added with grubby edit /boot/loader/entries directly, and nisse's boot
+# menu holds copies of those entries (/boot/loader/nisse-main and nisse-more). nisse-boot-menu.path refreshes the copies at
+# once, so the next boot uses the new options and not the old ones.
+name = "boot-menu-follows-entry-edits"
+description = "A kernel argument added with grubby reaches nisse's copy of the boot entries within seconds."
+
+# the preset enables the unit on a fresh install; this disk was installed before it existed
+[[step]]
+run = "S systemctl enable --now nisse-boot-menu.path && systemctl is-active nisse-boot-menu.path"
+output = "active"
+
+[[step]]
+run = "S grubby --update-kernel=ALL --args=nisse.fault.marker=1 && echo added"
+output = "added"
+
+[[step]]
+wait = "S grep -rq nisse.fault.marker /boot/loader/nisse-main"
+timeout = 60
+every = 3
+
+[[step]]
+run = "S grubby --update-kernel=ALL --remove-args=nisse.fault.marker && echo removed"
+output = "removed"
+
+[[step]]
+wait = "! S grep -rq nisse.fault.marker /boot/loader/nisse-main"
+timeout = 60
+every = 3
