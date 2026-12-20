@@ -100,7 +100,7 @@ preset set is adopted except `plasma-setup.service`; Flatpak remotes are Fedora'
 
 ## Later (not in Milestone 2)
 
-- Real-hardware installs: Surface Go first (Secure Boot off for now), then MacBooks (T2 and pre-T2).
+- Real-hardware installs (order decided 2026-12-20, N-901): a small Atom-type mini PC first, then the Surface Go (Secure Boot off for now). The laptop, the desktop and the MacBooks (T2 and pre-T2) are deferred: they "may or may not" get nisse.
 - facetimehd RPM for pre-T2 MacBooks (low priority, no testing).
 - Signing, MOK enrollment, and the GitHub update channels (main stable, daily daily) with gpgcheck on the nisse repos.
 - RPMs built in a mock against the ISO's own repositories (removes the VM Qt pin; N-906). Moving the ISO to Fedora's updates repository was decided against (N-907): the ISO stays on the frozen release snapshot.
