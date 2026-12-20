@@ -9,9 +9,11 @@ spirit of Scandinavian folklore that quietly looks after the farm and the family
 
 ## Status
 
-Pre-release (product version 0.2). A branded Fedora 44 KDE live ISO built with kiwi boots to Plasma, with a Rust daemon
-and a QML panel that talk to the Claude CLI. Nothing has run on real hardware yet. The plan and task queue are in
-`docs/roadmap.md` and `docs/planning/TASK-LEDGER.md`.
+Pre-release (product version 0.2, Milestone 2 closed 2026-12-20). A branded Fedora 44 KDE ISO built with kiwi installs to
+disk and boots to Plasma, with a Rust daemon and a QML panel that run Claude Code as the machine's operator: approvals and a
+guardrail, an undo net of snapshots, jobs, secrets, updates, setup from a description and moving to a new computer. All of
+it is proven in virtual machines; nothing has run on real hardware yet, and there is no published ISO or update channel yet.
+The plan and task queue are in `docs/roadmap.md` and `docs/planning/TASK-LEDGER.md`.
 
 ## Branches
 

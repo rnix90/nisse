@@ -76,4 +76,4 @@ kernel selection. Most of it is checked by scripts. A few things need a person, 
 - Rollback and safe update (snapper), approvals queue, multiple tabs, Plasma widget, mediated root tools.
 - The ISO is built with kiwi from Fedora's vendored live-image description (`build/kiwi/fedora/`, pinned commit in
   `VENDORED.md`) plus the nisse overlay; see `docs/build-host.md`. It uses Fedora's release repository only, so it is
-  a frozen snapshot (Plasma 6.6, Qt 6.10) until the updates repository is added.
+  a frozen snapshot (Plasma 6.6, Qt 6.10); it stays that way by decision (N-907).

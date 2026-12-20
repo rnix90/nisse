@@ -10,10 +10,11 @@ below without checking the ledger.
 
 ## Where we are
 
-Milestone 1 (thin slice) and the kiwi build switch are done and on `daily`: a branded ISO built with kiwi boots to
-Plasma ("Welcome to nisse!"), hardware routing works for Surface, T2, pre-T2 and generic machines in spoofed VMs, and a
-Rust daemon plus QML panel talk to the Claude CLI with an audit log. Everything is tested in VMs; nothing has run on real
-hardware.
+Milestone 1 (thin slice) and Milestone 2 (the complete AI layer and the full nisse look and feel, proven in VMs) are done:
+Milestone 2 closed on 2026-12-20 as product version 0.2 (N-816; Bert's own trial of the installed system, N-815, found it
+"pretty stellar"). Everything is tested in VMs; nothing has run on real hardware, and there is no published ISO or update
+channel. What is left is Stage 9 of the ledger: signing and the publish pipeline, the real machines, the first public ISO.
+The sections below are the original plan and are kept for the why; the ledger is the queue.
 
 ## Milestone 2 target (Bert, 2026-11-02)
 
@@ -76,7 +77,7 @@ preset set is adopted except `plasma-setup.service`; Flatpak remotes are Fedora'
 | 2.2 | Tabs for concurrent sessions | Per-session state, badges (red = needs you, green = unread completion, count in Nunito) |
 | 2.3 | Backend routing | Config panel for Max account vs local LLM (Ollama), per session; usage status; kill switch |
 | 2.4 | Rollback and safe-apply | btrfs snapshots with snapper: snapshot, update, verify boot and services, auto-rollback; undo button in the panel |
-| 2.5 | Remote-control checkbox | Per-session choice of Claude remote control |
+| 2.5 | Remote-control checkbox | Per-session choice of Claude remote control. Changed (N-209): the CLI ignores the flag in `-p` mode, so it is one per-machine switch in the panel |
 | 2.6 | Audit view | Searchable history of messages and tool use |
 
 ## Phase 3: the AI layer, system control
@@ -95,14 +96,14 @@ preset set is adopted except `plasma-setup.service`; Flatpak remotes are Fedora'
 |---|---|---|
 | 4.1 | VM fault-injection suite | Failed update, rollback, hung CLI, no network, wrong hardware; asserts the system recovers |
 | 4.2 | Install-to-disk test in a VM | Anaconda install, first boot, hwroute post-script, panel, snapshots |
-| 4.3 | Milestone 2 acceptance checklist | Scripted proof plus a short manual checklist for Bert |
+| 4.3 | Milestone 2 acceptance | Scripted proof (`docs/milestone-2-acceptance.md`) plus Bert's own trial of an installed system; DONE 2026-12-20 (he chose a free trial over a checklist, 2026-12-10) |
 
 ## Later (not in Milestone 2)
 
 - Real-hardware installs: Surface Go first (Secure Boot off for now), then MacBooks (T2 and pre-T2).
 - facetimehd RPM for pre-T2 MacBooks (low priority, no testing).
 - Signing, MOK enrollment, and the GitHub update channels (main stable, daily daily) with gpgcheck on the nisse repos.
-- RPMs built in a mock against the ISO's Qt (removes the VM Qt pin); move the ISO to the updates repository.
+- RPMs built in a mock against the ISO's own repositories (removes the VM Qt pin; N-906). Moving the ISO to Fedora's updates repository was decided against (N-907): the ISO stays on the frozen release snapshot.
 - A terminal app using the terminal-under-cap logo; further hardware profiles.
 - First public ISO (no "alpha" label, per the 2026-11-02 naming decision).
 
@@ -115,5 +116,5 @@ then the rest of Phase 1, 2.4 to 2.6, Phase 3, and Phase 4 to close. Phases 1 an
 
 1. ~~Palette direction (1.1)~~: decided, Ember.
 2. ~~Monospace and document fonts (1.5)~~: decided, Fira Code and Literata.
-3. Default apps to keep or drop (1.11); it decides which apps 1.14 must cover.
+3. ~~Default apps to keep or drop (1.11)~~: decided 2026-11-25, `docs/default-apps.md`.
 4. Any preset item that is a real tradeoff (0.3), asked when met.
