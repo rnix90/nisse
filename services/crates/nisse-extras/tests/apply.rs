@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use nisse_extras::apply::{apply, apply_group, installed, reboot_needed, status, status_group, Paths, Runner};
 use nisse_extras::catalog::Catalog;
+use nisse_extras::live::{Event, Verdict};
 
 const GOOD_FP: &str = "EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796";
 
@@ -16,6 +17,19 @@ struct Fake {
     failing: BTreeSet<String>,
     rpm_has: BTreeSet<String>,
     qa: Vec<String>,
+    /// What the first `dnf install` shows its watcher before it runs (N-901l).
+    script: Vec<Step>,
+    /// Where the progress file is, to read it while a scripted command runs, and what it said after each step.
+    progress_path: Option<PathBuf>,
+    seen: Vec<serde_json::Value>,
+}
+
+enum Step {
+    Line(&'static str),
+    Tick(u64),
+    Sleep(u64),
+    /// The person pressed Cancel on the page: its request file appears.
+    Cancel(PathBuf),
 }
 
 impl Fake {
@@ -26,6 +40,9 @@ impl Fake {
             failing: BTreeSet::new(),
             rpm_has: BTreeSet::new(),
             qa: vec![],
+            script: vec![],
+            progress_path: None,
+            seen: vec![],
         }
     }
     fn ran(&self, needle: &[&str]) -> usize {
@@ -37,6 +54,36 @@ impl Fake {
 }
 
 impl Runner for Fake {
+    fn run_watched(&mut self, argv: &[String], watch: &mut dyn FnMut(Event) -> Verdict) -> Result<String, String> {
+        if argv[0] == "dnf" && argv[1] == "install" && !self.script.is_empty() {
+            for step in std::mem::take(&mut self.script) {
+                let verdict = match step {
+                    Step::Line(l) => watch(Event::Line(l)),
+                    Step::Tick(a) => watch(Event::Tick { activity: a }),
+                    Step::Sleep(ms) => {
+                        std::thread::sleep(std::time::Duration::from_millis(ms));
+                        Verdict::Continue
+                    }
+                    Step::Cancel(p) => {
+                        fs::create_dir_all(p.parent().unwrap()).unwrap();
+                        fs::write(p, "").unwrap();
+                        Verdict::Continue
+                    }
+                };
+                if let Some(path) = &self.progress_path {
+                    if let Ok(text) = fs::read_to_string(path) {
+                        self.seen.push(serde_json::from_str(&text).unwrap());
+                    }
+                }
+                if verdict == Verdict::Cancel {
+                    self.log.push(argv.to_vec());
+                    return Err("dnf was cancelled".into());
+                }
+            }
+        }
+        self.run(argv)
+    }
+
     fn run(&mut self, argv: &[String]) -> Result<String, String> {
         self.log.push(argv.to_vec());
         let joined = argv.join(" ");
@@ -739,4 +786,137 @@ fn the_package_names_follow_the_options_with_no_dashes_dnf5_would_refuse() {
     apply(&e.cat, &e.paths, &mut f, &want(&["fa"])).unwrap();
     let install = f.log.iter().find(|c| c[0] == "dnf").unwrap();
     assert_eq!(install.join(" "), "dnf install -y pkg-a");
+}
+
+// ---- N-901l: progress, a stall, and cancel
+
+const DNF_RUN: [&str; 6] = [
+    "Total size of inbound packages is 17 KiB. Need to download 17 KiB.",
+    "[1/1] google-chrome-stable-0:1.fc44.x86_64 100% |  38.2 KiB/s |  16.5 KiB |  00m00s",
+    "Running transaction",
+    "[1/3] Verify package files              100% | 250.0   B/s |   1.0   B |  00m00s",
+    "[2/3] Prepare transaction               100% |   4.0   B/s |   1.0   B |  00m00s",
+    "[3/3] Installing google-chrome-stable-0 100% |  49.0 KiB/s |  22.7 KiB |  00m00s",
+];
+
+fn item_of<'a>(p: &'a serde_json::Value, id: &str) -> &'a serde_json::Value {
+    p["items"].as_array().unwrap().iter().find(|i| i["id"] == id).unwrap_or_else(|| panic!("no item {id} in {p}"))
+}
+
+#[test]
+fn progress_tells_the_phase_the_amounts_and_the_time_while_an_item_installs() {
+    let e = env("live");
+    let mut f = Fake::new();
+    f.progress_path = Some(e.paths.progress_file());
+    f.script = DNF_RUN.iter().map(|l| Step::Line(l)).collect();
+    apply(&e.cat, &e.paths, &mut f, &want(&["chrome"])).unwrap();
+    let during: Vec<&serde_json::Value> = f.seen.iter().map(|p| item_of(p, "chrome")).collect();
+    // after the totals line: downloading, with the amount to fetch
+    assert_eq!(during[0]["phase"], "downloading");
+    assert_eq!(during[0]["total_bytes"], 17 * 1024);
+    assert_eq!(during[0]["done_bytes"], 0);
+    // after the package line: all of it fetched
+    assert_eq!(during[1]["done_bytes"], 16896);
+    assert_eq!(during[1]["step"], serde_json::json!([1, 1]));
+    // then installing, with its step
+    assert_eq!(during[2]["phase"], "installing");
+    assert_eq!(during[5]["step"], serde_json::json!([3, 3]));
+    assert!(during[0]["started"].as_u64().unwrap() > 1_700_000_000, "unix seconds: {}", during[0]["started"]);
+    assert!(during[0]["moved"].as_u64().unwrap() >= during[0]["started"].as_u64().unwrap());
+    assert_eq!(during[0]["state"], "working");
+    // the finished item says so, and keeps what it fetched
+    let p: serde_json::Value = serde_json::from_str(&fs::read_to_string(e.paths.progress_file()).unwrap()).unwrap();
+    let done = item_of(&p, "chrome");
+    assert_eq!(done["state"], "done");
+    assert_eq!(done["phase"], "done");
+    assert_eq!(done["done_bytes"], 16896);
+    // an item that was only waiting has no times and no amounts
+    let waiting = {
+        let e2 = env("live-waiting");
+        let mut f2 = Fake::new();
+        f2.progress_path = Some(e2.paths.progress_file());
+        f2.script = vec![Step::Tick(0)];
+        apply(&e2.cat, &e2.paths, &mut f2, &want(&["chrome", "fa"])).unwrap();
+        f2.seen[0].clone()
+    };
+    let w = item_of(&waiting, "fa");
+    assert_eq!((w["state"].as_str(), w["phase"].as_str(), w["started"].as_u64()), (Some("waiting"), Some("waiting"), Some(0)));
+    assert!(w.get("total_bytes").is_none());
+}
+
+#[test]
+fn it_says_when_it_last_moved_so_a_stall_shows() {
+    let e = env("stall");
+    let mut f = Fake::new();
+    f.progress_path = Some(e.paths.progress_file());
+    f.script = vec![
+        Step::Tick(1_000_000),
+        Step::Sleep(1100),
+        Step::Tick(1_000_000), // nothing read or written for a second: not moving
+        Step::Sleep(1100),
+        Step::Tick(1_000_000 + 50_000), // it moved
+        Step::Tick(1_000_000 + 50_000),
+    ];
+    apply(&e.cat, &e.paths, &mut f, &want(&["chrome"])).unwrap();
+    let at = |i: usize| item_of(&f.seen[i], "chrome").clone();
+    let started = at(0)["started"].as_u64().unwrap();
+    assert_eq!(at(2)["moved"].as_u64().unwrap(), at(0)["moved"].as_u64().unwrap(), "a quiet second leaves `moved` where it was");
+    assert!(at(4)["moved"].as_u64().unwrap() > at(2)["moved"].as_u64().unwrap(), "50 KB of I/O is movement");
+    assert!(at(4)["moved"].as_u64().unwrap() >= started + 2);
+}
+
+#[test]
+fn cancel_stops_this_item_undoes_it_and_goes_on_with_the_next() {
+    let e = env("cancel");
+    let mut f = Fake::new();
+    f.progress_path = Some(e.paths.progress_file());
+    // the person presses Cancel while chrome (the first item) installs; the next tick sees the request
+    f.script = vec![Step::Line(DNF_RUN[0]), Step::Cancel(e.paths.cancel_file()), Step::Tick(5)];
+    let out = apply(&e.cat, &e.paths, &mut f, &want(&["chrome", "fa"])).unwrap();
+    assert_eq!(out.cancelled, vec!["chrome".to_string()]);
+    assert!(out.failed.is_empty(), "a cancel is not a failure: {:?}", out.failed);
+    let p: serde_json::Value = serde_json::from_str(&fs::read_to_string(e.paths.progress_file()).unwrap()).unwrap();
+    assert_eq!(item_of(&p, "chrome")["state"], "cancelled");
+    assert_eq!(item_of(&p, "fa")["state"], "done", "the rest goes on");
+    assert_eq!(p["finished"], true);
+    // undone as a failure is: no repository, no key, nothing recorded as installed
+    assert!(!repo_file(&e, "google").exists(), "the repository file this attempt made is gone");
+    assert!(!e.paths.key_file("google").exists());
+    assert!(!installed(&e.paths).contains(&"chrome".to_string()));
+    assert!(installed(&e.paths).contains(&"fa".to_string()));
+    assert!(!e.paths.cancel_file().exists(), "the request is used up, or it would cancel the next item too");
+}
+
+#[test]
+fn an_old_cancel_request_does_not_cancel_a_new_install() {
+    let e = env("stale-cancel");
+    fs::create_dir_all(e.paths.cancel_file().parent().unwrap()).unwrap();
+    fs::write(e.paths.cancel_file(), "").unwrap();
+    let mut f = Fake::new();
+    f.script = vec![Step::Tick(5)];
+    let out = apply(&e.cat, &e.paths, &mut f, &want(&["chrome"])).unwrap();
+    assert!(out.cancelled.is_empty() && out.failed.is_empty());
+    assert!(installed(&e.paths).contains(&"chrome".to_string()));
+}
+
+#[test]
+fn a_cancel_while_the_packages_are_going_in_is_ignored_because_stopping_rpm_there_is_not_safe() {
+    let e = env("cancel-installing");
+    let mut f = Fake::new();
+    f.script = vec![Step::Line(DNF_RUN[0]), Step::Line(DNF_RUN[2]), Step::Cancel(e.paths.cancel_file()), Step::Tick(5)];
+    let out = apply(&e.cat, &e.paths, &mut f, &want(&["chrome"])).unwrap();
+    assert!(out.cancelled.is_empty() && out.failed.is_empty());
+    assert!(installed(&e.paths).contains(&"chrome".to_string()));
+    assert!(!e.paths.cancel_file().exists(), "the request is dropped, not kept for the next item");
+}
+
+#[test]
+fn the_last_lines_it_printed_are_kept_for_the_page_to_show() {
+    let e = env("log");
+    let mut f = Fake::new();
+    f.progress_path = Some(e.paths.progress_file());
+    f.script = (0..30).map(|_| Step::Line("Updating and loading repositories:")).collect();
+    apply(&e.cat, &e.paths, &mut f, &want(&["chrome"])).unwrap();
+    let last = item_of(f.seen.last().unwrap(), "chrome");
+    assert_eq!(last["log"].as_array().unwrap().len(), 20, "only the newest twenty");
 }

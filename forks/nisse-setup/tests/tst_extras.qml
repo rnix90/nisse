@@ -43,6 +43,55 @@ TestCase {
         compare(Extras.failures(p).map(f => f.id), ["d"]);
     }
 
+    function test_sizes_and_times_are_said_plainly() {
+        compare(Extras.formatBytes(0), "0 MB");
+        compare(Extras.formatBytes(900 * 1024), "0.9 MB");
+        compare(Extras.formatBytes(55574528), "53.0 MB");
+        compare(Extras.formatBytes(3 * 1024 * 1024 * 1024), "3.0 GB");
+        compare(Extras.formatElapsed(0), "0 s");
+        compare(Extras.formatElapsed(45), "45 s");
+        compare(Extras.formatElapsed(125), "2 min 5 s");
+        compare(Extras.formatElapsed(3720), "1 h 2 min");
+        compare(Extras.formatElapsed(-5), "0 s");
+    }
+
+    function test_a_downloading_item_shows_how_much_and_how_long() {
+        const item = {id: "a", state: "working", phase: "downloading", started: 1000, moved: 1050, totalBytes: 55574528, doneBytes: 27787264, stepN: 2, stepTotal: 46, log: []};
+        const d = Extras.describe(item, 1070);
+        compare(d.detail, "Downloading 26.5 MB of 53.0 MB (package 2 of 46)");
+        compare(d.fraction, 0.5);
+        compare(d.elapsed, "1 min 10 s");
+        compare(d.stalled, false);
+        verify(d.canCancel);
+    }
+
+    function test_nothing_moving_for_a_minute_is_a_stall_and_less_is_not() {
+        const item = {id: "a", state: "working", phase: "downloading", started: 1000, moved: 1050, totalBytes: -1, doneBytes: -1, stepN: 0, stepTotal: 0, log: []};
+        compare(Extras.describe(item, 1109).stalled, false);
+        compare(Extras.describe(item, 1110).stalled, true);
+        // a finished or waiting item is never stalled, whatever the clock says
+        compare(Extras.describe({id: "a", state: "done", phase: "done", started: 1000, moved: 1050, totalBytes: -1, doneBytes: -1, stepN: 0, stepTotal: 0, log: []}, 9999).stalled, false);
+        compare(Extras.describe({id: "a", state: "waiting", phase: "waiting", started: 0, moved: 0, totalBytes: -1, doneBytes: -1, stepN: 0, stepTotal: 0, log: []}, 9999).stalled, false);
+    }
+
+    function test_no_total_gives_a_moving_bar_and_installing_cannot_be_cancelled() {
+        const noTotal = Extras.describe({id: "a", state: "working", phase: "working", started: 10, moved: 10, totalBytes: -1, doneBytes: -1, stepN: 0, stepTotal: 0, log: []}, 12);
+        compare(noTotal.fraction, -1);
+        compare(noTotal.detail, "Working");
+        const installing = Extras.describe({id: "a", state: "working", phase: "installing", started: 10, moved: 11, totalBytes: 100, doneBytes: 100, stepN: 3, stepTotal: 6, log: []}, 12);
+        compare(installing.detail, "Installing (step 3 of 6)");
+        compare(installing.fraction, 0.5);
+        compare(installing.canCancel, false);
+        compare(Extras.describe({id: "a", state: "waiting", phase: "waiting", started: 0, moved: 0, totalBytes: -1, doneBytes: -1, stepN: 0, stepTotal: 0, log: []}, 12).canCancel, false);
+    }
+
+    function test_what_the_person_stopped_is_listed_and_unticked() {
+        const p = {finished: true, items: [{id: "a", state: "cancelled"}, {id: "b", state: "done"}, {id: "c", state: "failed"}]};
+        compare(Extras.cancelled(p), ["a"]);
+        compare(Extras.without(["a", "b"], ["a"]), ["b"]);
+        compare(Extras.stateLabel("cancelled"), "Stopped");
+    }
+
     function test_the_state_words_are_plain() {
         compare(Extras.stateLabel("waiting"), "Waiting");
         compare(Extras.stateLabel("working"), "Working");

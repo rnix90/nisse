@@ -5,6 +5,8 @@
 
 #include "extraslisting.h"
 
+#include <QFileInfo>
+#include <QTemporaryDir>
 #include <QTest>
 
 using namespace NisseChoices;
@@ -92,6 +94,40 @@ private Q_SLOTS:
         QCOMPARE(items.size(), 3);
         QCOMPARE(items.at(1).toMap().value(QStringLiteral("state")).toString(), QStringLiteral("working"));
         QCOMPARE(items.at(0).toMap().value(QStringLiteral("message")).toString(), QStringLiteral("Installed"));
+    }
+
+    void progressCarriesThePhaseAmountsTimesAndLog()
+    {
+        const QVariantMap p = parseProgress(QByteArray(R"({"finished":false,"reboot":false,"items":[
+            {"id":"a","state":"working","message":"Installing","phase":"downloading","started":1000,"moved":1030,
+             "total_bytes":55574528,"done_bytes":1048576,"step":[2,46],"log":["one","two"]},
+            {"id":"b","state":"waiting","message":"","phase":"waiting","started":0,"moved":0,"log":[]},
+            {"id":"c","state":"cancelled","message":"Cancelled","phase":"cancelled","started":5,"moved":6,"log":[]}]})"));
+        const QVariantList items = p.value(QStringLiteral("items")).toList();
+        const QVariantMap a = items.at(0).toMap();
+        QCOMPARE(a.value(QStringLiteral("phase")).toString(), QStringLiteral("downloading"));
+        QCOMPARE(a.value(QStringLiteral("started")).toLongLong(), 1000LL);
+        QCOMPARE(a.value(QStringLiteral("moved")).toLongLong(), 1030LL);
+        QCOMPARE(a.value(QStringLiteral("totalBytes")).toLongLong(), 55574528LL);
+        QCOMPARE(a.value(QStringLiteral("doneBytes")).toLongLong(), 1048576LL);
+        QCOMPARE(a.value(QStringLiteral("stepN")).toInt(), 2);
+        QCOMPARE(a.value(QStringLiteral("stepTotal")).toInt(), 46);
+        QCOMPARE(a.value(QStringLiteral("log")).toStringList(), (QStringList{QStringLiteral("one"), QStringLiteral("two")}));
+        // no amounts given: unknown (-1), not zero
+        QCOMPARE(items.at(1).toMap().value(QStringLiteral("totalBytes")).toLongLong(), -1LL);
+        QCOMPARE(items.at(1).toMap().value(QStringLiteral("stepTotal")).toInt(), 0);
+        QCOMPARE(items.at(2).toMap().value(QStringLiteral("state")).toString(), QStringLiteral("cancelled"));
+    }
+
+    void aCancelRequestIsAFileTheInstallLooksFor()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("cancel"));
+        QVERIFY(writeCancelRequest(path));
+        QVERIFY(QFileInfo::exists(path));
+        // the folder is made by the system, not by the page: without it there is nowhere to ask
+        QVERIFY(!writeCancelRequest(dir.filePath(QStringLiteral("nope/cancel"))));
     }
 
     void anUnknownProgressStateBecomesWaiting()

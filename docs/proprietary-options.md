@@ -37,7 +37,8 @@ Sunshine" in the first-boot wizard, each an opt-in the person ticks, none shippe
 /usr/share/nisse/choices.d/80-extras.toml   ONE multi choice "extras" (order 80, before the taskbar pins at 90): the ids ticked
 /usr/bin/nisse-extras   list | validate | status | apply LIST        (Rust, services/crates/nisse-extras)
 /var/lib/nisse/extras/state.json            what nisse installed, so an untick removes exactly that
-/var/lib/nisse/extras/progress.json         what apply is doing, read by the page every second
+/var/lib/nisse/extras/progress.json         what apply is doing (phase, amounts, times, log), read by the page every second: docs/install-progress.md
+/run/nisse-extras/cancel                    the page's request to stop the item being installed (docs/install-progress.md)
 ```
 
 `nisse-choices` runs `nisse-extras apply a,b,c` as root with a manifest `timeout_secs = 3600` (the engine's default of two minutes kills an

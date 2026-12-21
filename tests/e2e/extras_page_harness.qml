@@ -132,7 +132,32 @@ ApplicationWindow {
                              + " progressItems=" + p.progress.items.length + " finished=" + p.progress.finished);
                 win.snap("@OUT@", bg);
                 break;
-            case 12:
+            case 12: // N-901l: an item downloading, nothing moved for 80 seconds, one waiting
+                p.now = 5000;
+                p.progress = ({finished: false, reboot: false, items: [
+                    {id: p.items[0].id, state: "working", message: "Installing", phase: "downloading", started: 4900, moved: 4920, totalBytes: 55574528, doneBytes: 27787264,
+                     stepN: 2, stepTotal: 46, log: ["[ 2/46] mlt-0:7.36.1 100% | 1.0 MiB/s | 3.1 MiB | 00m03s", "Running transaction"]},
+                    {id: p.items[1].id, state: "waiting", message: "", phase: "waiting", started: 0, moved: 0, totalBytes: -1, doneBytes: -1, stepN: 0, stepTotal: 0, log: []}]});
+                break;
+            case 13:
+                var bar = win.one("itemBar");
+                console.info("LIVE1 bar=" + (bar && bar.visible) + " value=" + (bar ? bar.value : -1) + " indeterminate=" + (bar ? bar.indeterminate : "none")
+                             + " detail=" + win.one("itemDetail").text + " stall=" + win.one("stallRow").visible + " cancel=" + win.one("cancelButton").visible
+                             + " log=" + win.one("logText").visible);
+                win.one("logButton").clicked();
+                win.one("cancelButton").clicked();
+                break;
+            case 14:
+                console.info("LIVE2 log=" + win.one("logText").visible + " logText=" + win.one("logText").text.replace(/\n/g, " / ") + " buttonText=" + win.one("logButton").text);
+                win.snap("@LIVE@", bg);
+                break;
+            case 15: // not stuck: it moved 10 seconds ago, and it is installing, which cannot be cancelled
+                p.progress = ({finished: false, reboot: false, items: [
+                    {id: p.items[0].id, state: "working", message: "Installing", phase: "installing", started: 4900, moved: 4990, totalBytes: 100, doneBytes: 100,
+                     stepN: 3, stepTotal: 6, log: []}]});
+                break;
+            case 16:
+                console.info("LIVE3 detail=" + win.one("itemDetail").text + " stall=" + win.one("stallRow").visible + " cancel=" + win.one("cancelButton").visible);
                 Qt.quit();
                 break;
             }

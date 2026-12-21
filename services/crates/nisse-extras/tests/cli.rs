@@ -298,3 +298,57 @@ fn ensure_keeps_an_option_whose_post_step_failed() {
     assert!(e.run(&["ensure", "firefox"], false).status.success());
     assert!(!e.log().contains("dnf remove"), "{}", e.log());
 }
+
+/// N-901l, the throttled install: a dnf that fetches a little and then stalls. The progress file shows the download moving, then the person's
+/// Cancel (a request file) stops the real process group, undoes the item, and the run ends cleanly without calling it a failure.
+#[test]
+fn a_stalled_download_shows_progress_and_a_cancel_stops_it_and_leaves_nothing_behind() {
+    let e = Env::new("stall");
+    e.script(
+        "dnf",
+        "echo \"dnf $*\" >> \"$NISSE_LOG\"\n\
+         echo 'Total size of inbound packages is 53 MiB. Need to download 53 MiB.'\n\
+         echo '[ 1/46] one-0:1.fc44.x86_64 100% |   1.0 MiB/s | 210.7 KiB |  00m00s'\n\
+         sleep 120 &\nsleep 120\n",
+    );
+    let root = e.dir.join("root");
+    let progress = root.join("var/lib/nisse/extras/progress.json");
+    let cancel = root.join("run/nisse-extras/cancel");
+    fs::create_dir_all(cancel.parent().unwrap()).unwrap();
+    let started = std::time::Instant::now();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_nisse-extras"))
+        .args(["apply", "chrome"])
+        .env("NISSE_EXTRAS_DIR", Env::catalog())
+        .env("NISSE_EXTRAS_ROOT", &root)
+        .env("NISSE_EXTRAS_BIN", e.dir.join("bin"))
+        .env("NISSE_LOG", e.dir.join("log"))
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    // wait until the page would see the download
+    let mut seen = serde_json::Value::Null;
+    for _ in 0..100 {
+        if let Ok(text) = fs::read_to_string(&progress) {
+            let p: serde_json::Value = serde_json::from_str(&text).unwrap_or(serde_json::Value::Null);
+            if p["items"][0]["phase"] == "downloading" && p["items"][0]["done_bytes"].as_u64().unwrap_or(0) > 0 {
+                seen = p;
+                break;
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    assert_ne!(seen, serde_json::Value::Null, "the download shows in the progress file");
+    assert_eq!(seen["items"][0]["total_bytes"], 53 * 1024 * 1024);
+    assert_eq!(seen["items"][0]["state"], "working");
+    fs::write(&cancel, "").unwrap();
+    let status = child.wait().unwrap();
+    assert!(status.success(), "a cancel is not a failure: {status:?}");
+    assert!(started.elapsed() < std::time::Duration::from_secs(30), "the stalled dnf and its sleep were stopped, not waited for");
+    let p: serde_json::Value = serde_json::from_str(&fs::read_to_string(&progress).unwrap()).unwrap();
+    assert_eq!(p["items"][0]["state"], "cancelled");
+    assert_eq!(p["finished"], true);
+    assert!(!root.join("etc/yum.repos.d/nisse-extras-google.repo").exists(), "the repository this attempt made is gone");
+    assert!(!cancel.exists());
+    assert_eq!(out(&e.run(&["status"], false)), "", "not installed, so the answer is still unmet");
+}

@@ -14,7 +14,7 @@ files="$(rpm -qlp "$rpm_path")"
 for f in /usr/bin/nisse-extras /usr/share/nisse/choices.d/80-extras.toml; do
     printf '%s\n' "$files" | grep -qxF "$f" || fail "nisse-extras lacks $f"
 done
-for f in /usr/libexec/nisse/nisse-extras-retry /usr/lib/systemd/system/nisse-extras-retry.service /usr/lib/systemd/system-preset/85-nisse-extras.preset /usr/libexec/nisse/nisse-fetch-board /usr/share/nisse/choices.d/70-boards.toml /etc/profile.d/nisse-boards.sh /usr/share/nisse/extras.d/boards.pins /usr/libexec/nisse/nisse-browser-setup /usr/share/nisse/choices.d/85-browser.toml /etc/xdg/mimeapps.list /usr/libexec/nisse/nisse-fetch-ollama /usr/libexec/nisse/nisse-eye-setup /usr/share/nisse/choices.d/82-eye.toml /usr/share/nisse/extras.d/ollama.pins /usr/lib/systemd/system/nisse-ollama.service /usr/lib/sysusers.d/nisse-ollama.conf /usr/lib/systemd/system/nisse-eye-install.service; do
+for f in /usr/libexec/nisse/nisse-extras-retry /usr/lib/systemd/system/nisse-extras-retry.service /usr/lib/systemd/system-preset/85-nisse-extras.preset /usr/libexec/nisse/nisse-fetch-board /usr/share/nisse/choices.d/70-boards.toml /etc/profile.d/nisse-boards.sh /usr/share/nisse/extras.d/boards.pins /usr/libexec/nisse/nisse-browser-setup /usr/share/nisse/choices.d/85-browser.toml /etc/xdg/mimeapps.list /usr/libexec/nisse/nisse-fetch-ollama /usr/libexec/nisse/nisse-eye-setup /usr/share/nisse/choices.d/82-eye.toml /usr/share/nisse/extras.d/ollama.pins /usr/lib/systemd/system/nisse-ollama.service /usr/lib/sysusers.d/nisse-ollama.conf /usr/lib/systemd/system/nisse-eye-install.service /usr/lib/tmpfiles.d/nisse-extras.conf; do
     printf '%s'$'
 ' "$files" | grep -qxF "$f" || fail "nisse-extras lacks $f"
 done
@@ -35,7 +35,7 @@ done
 echo "ok   it requires dnf, rpm, curl, gnupg2, distribution-gpg-keys, runuser and notify-send"
 
 # nothing third-party is shipped in the package itself: only manifests and the command
-bad="$(printf '%s\n' "$files" | grep -v -E '^/usr/(bin/nisse-extras|share/(nisse/(choices|extras)\.d(/.*)?|licenses/.*))$|^/var/lib/nisse(/extras)?$|^/usr/share/nisse$|^/usr/libexec/nisse(/nisse-extras-retry)?$|^/usr/lib/systemd/system/nisse-extras-retry.service$|^/usr/lib/systemd/system-preset/85-nisse-extras.preset$|^/usr/libexec/nisse/nisse-fetch-board$|^/etc/profile.d/nisse-boards.sh$|^/usr/libexec/nisse/nisse-browser-setup$|^/etc/xdg/mimeapps.list$|^/usr/libexec/nisse/nisse-(fetch-ollama|eye-setup)$|^/usr/lib/systemd/system/nisse-(ollama|eye-install).service$|^/usr/lib/sysusers.d/nisse-ollama.conf$|^/usr/share/polkit-1/actions/org.nisse.eye.policy$' || true)"
+bad="$(printf '%s\n' "$files" | grep -v -E '^/usr/(bin/nisse-extras|share/(nisse/(choices|extras)\.d(/.*)?|licenses/.*))$|^/var/lib/nisse(/extras)?$|^/usr/share/nisse$|^/usr/libexec/nisse(/nisse-extras-retry)?$|^/usr/lib/systemd/system/nisse-extras-retry.service$|^/usr/lib/systemd/system-preset/85-nisse-extras.preset$|^/usr/libexec/nisse/nisse-fetch-board$|^/etc/profile.d/nisse-boards.sh$|^/usr/libexec/nisse/nisse-browser-setup$|^/etc/xdg/mimeapps.list$|^/usr/libexec/nisse/nisse-(fetch-ollama|eye-setup)$|^/usr/lib/systemd/system/nisse-(ollama|eye-install).service$|^/usr/lib/sysusers.d/nisse-ollama.conf$|^/usr/lib/tmpfiles.d/nisse-extras.conf$|^/usr/share/polkit-1/actions/org.nisse.eye.policy$' || true)"
 [ -z "$bad" ] || fail "unexpected files in the package: $bad"
 echo "ok   the package holds only the command and manifests"
 
@@ -83,6 +83,12 @@ printf '%s
 echo "ok   removing the local model has its own password-protected action"
 
 # review N-812d: the model server nisse-fetch-ollama enables is stopped and disabled when the package goes
+# N-901l: the folder the page asks Cancel through is made at every boot, open to every local person to create a file in and to nobody to remove another's
+tf="$scratch/tmpfiles"
+mkdir -p "$tf"
+(cd "$tf" && rpm2cpio "$OLDPWD/$rpm_path" | cpio -idm --quiet 2>/dev/null)
+grep -qxE 'd /run/nisse-extras 1777 root root -' "$tf/usr/lib/tmpfiles.d/nisse-extras.conf" 2>/dev/null || fail "no tmpfiles.d line makes /run/nisse-extras with the sticky bit (the Cancel request)"
+
 scripts="$(rpm -qp --scripts "$rpm_path")"
 printf '%s' "$scripts" | sed -n '/^preuninstall/,/^[a-z]* *scriptlet/p' | grep -q 'nisse-ollama.service' || fail "removing nisse-extras leaves nisse-ollama.service running"
 echo "ok   removing the package stops the model server"

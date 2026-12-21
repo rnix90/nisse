@@ -81,11 +81,12 @@ JSON
 
 png="$PWD/out/screens/n507d-extras-page.png"
 terms="$PWD/out/screens/n507d-extras-terms.png"
+live="$PWD/out/screens/n901l-extras-progress.png"
 page="$s/usr/share/plasma/packages/org.nisse.setup.extras/contents/ui/main.qml"
 NISSE_PAGE_SIZE="${NISSE_PAGE_SIZE:-780x1500}"      # NISSE_PAGE_SIZE=648x420 is the wizard card's page area on a 1024 x 600 panel (N-901i)
-sed -e "s|@PAGE@|$page|" -e "s|@OUT@|$png|" -e "s|@TERMS@|$terms|" -e "s|@W@|${NISSE_PAGE_SIZE%x*}|" -e "s|@H@|${NISSE_PAGE_SIZE#*x}|" tests/e2e/extras_page_harness.qml > "$s/harness.qml"
+sed -e "s|@PAGE@|$page|" -e "s|@OUT@|$png|" -e "s|@TERMS@|$terms|" -e "s|@LIVE@|$live|" -e "s|@W@|${NISSE_PAGE_SIZE%x*}|" -e "s|@H@|${NISSE_PAGE_SIZE#*x}|" tests/e2e/extras_page_harness.qml > "$s/harness.qml"
 XDG_RUNTIME_DIR="$s/run" QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$s/stub:$s/usr/lib64/qt6/qml" QT_PLUGIN_PATH="$s/usr/lib64/qt6/plugins" \
-    XDG_DATA_HOME="$s/home" NISSE_CHOICES_COMMAND="$s/fake-engine" NISSE_EXTRAS_COMMAND="$s/extras-cmd" NISSE_EXTRAS_PROGRESS="$s/progress.json" \
+    XDG_DATA_HOME="$s/home" NISSE_CHOICES_COMMAND="$s/fake-engine" NISSE_EXTRAS_COMMAND="$s/extras-cmd" NISSE_EXTRAS_PROGRESS="$s/progress.json" NISSE_EXTRAS_CANCEL="$s/cancel-request" \
     dbus-run-session -- timeout 60 "$qmlbin" "$s/harness.qml" > "$s/out.txt" 2>&1
 cp "$s/out.txt" out/screens/n507d-extras-page.log
 t="$s/out.txt"
@@ -103,6 +104,11 @@ case "$(st STATE6)" in *"tickedHasNvidia=false"*"boxChecked=false"*"dialogVisibl
 case "$(st STATE7)" in *"reading=codecs"*"dialogVisible=true"*"tickedHasCodecs=true"*) ok "Read Terms shows the terms of an option without asking for acceptance" ;; *) bad "state 7: $(st STATE7)" ;; esac
 case "$(st FIT3)" in *"over=0"* | *"over=-"*) ok "the terms wrap to the width of their box" ;; *) bad "the terms box scrolls sideways: $(st FIT3)" ;; esac
 case "$(st STATE9)" in *"installing=false"*"failed=true"*"pending=false"*"next=true"*"progressItems=3"*"finished=true"*) ok "with no helper the answer fails: the page says so, shows the progress list, and lets the person go on" ;; *) bad "state 9: $(st STATE9)" ;; esac
+# N-901l: progress as it is shown while an item installs, a stall, the log, and Cancel
+case "$(st LIVE1)" in *"bar=true"*"value=0.5"*"indeterminate=false"*"detail=Downloading 26.5 MB of 53.0 MB (package 2 of 46)  -  1 min 40 s"*"stall=true"*"cancel=true"*"log=false"*) ok "an item that is downloading shows a bar with how much, for how long, and the stall question after a quiet minute, with Cancel" ;; *) bad "live 1: $(st LIVE1)" ;; esac
+case "$(st LIVE2)" in *"log=true"*"Running transaction"*"buttonText=Hide Log"*) ok "Show Log shows the newest lines it printed" ;; *) bad "live 2: $(st LIVE2)" ;; esac
+[ -e "$s/cancel-request" ] && ok "Cancel asks the install to stop (the request file exists)" || bad "Cancel left no request file"
+case "$(st LIVE3)" in *"detail=Installing (step 3 of 6)"*"stall=false"*"cancel=false"*) ok "while the packages go in there is no stall question and no Cancel (stopping rpm there is not safe)" ;; *) bad "live 3: $(st LIVE3)" ;; esac
 [ -s "$png" ] && [ -s "$terms" ] && ok "pictures were saved (out/screens/n507d-extras-page.png, n507d-extras-terms.png)" || bad "no pictures"
 
 # 2b. N-901k (Bert, 2026-12-21): with the Web Browser answered Google Chrome the page opens with Chrome ticked, although it is not installed yet (the
@@ -113,7 +119,7 @@ if [ -x "$PWD/services/target/debug/nisse-choices" ]; then
     NISSE_CHOICES_MANIFESTS="$s/man" NISSE_CHOICES_DIR="$s/state" "$PWD/services/target/debug/nisse-choices" set browser chrome >/dev/null 2>&1
     printf '#!/bin/sh\nNISSE_CHOICES_MANIFESTS="%s" NISSE_CHOICES_DIR="%s" exec "%s" "$@"\n' "$s/man" "$s/state" "$PWD/services/target/debug/nisse-choices" > "$s/chrome-engine"
     chmod 755 "$s/chrome-engine"
-    sed -e "s|@PAGE@|$page|" -e "s|@OUT@|$s/chrome.png|" -e "s|@TERMS@|$s/chrome-terms.png|" -e "s|@W@|780|" -e "s|@H@|1500|" tests/e2e/extras_page_harness.qml > "$s/charness.qml"
+    sed -e "s|@PAGE@|$page|" -e "s|@OUT@|$s/chrome.png|" -e "s|@TERMS@|$s/chrome-terms.png|" -e "s|@LIVE@|$s/chrome-live.png|" -e "s|@W@|780|" -e "s|@H@|1500|" tests/e2e/extras_page_harness.qml > "$s/charness.qml"
     XDG_RUNTIME_DIR="$s/run" QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$s/stub:$s/usr/lib64/qt6/qml" QT_PLUGIN_PATH="$s/usr/lib64/qt6/plugins" \
         XDG_DATA_HOME="$s/home" NISSE_CHOICES_COMMAND="$s/chrome-engine" NISSE_EXTRAS_COMMAND="$s/extras-cmd" NISSE_EXTRAS_PROGRESS="$s/progress.json" \
         dbus-run-session -- timeout 60 "$qmlbin" "$s/charness.qml" > "$s/cout.txt" 2>&1

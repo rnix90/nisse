@@ -3,6 +3,7 @@
 
 #include "extraslisting.h"
 
+#include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -15,6 +16,15 @@ namespace NisseChoices
 
 namespace
 {
+QStringList logOf(const QJsonArray &lines)
+{
+    QStringList out;
+    for (const QJsonValue &line : lines) {
+        out.append(line.toString());
+    }
+    return out;
+}
+
 QVariantMap empty(bool reboot = false)
 {
     return {{u"items"_s, QVariantList()}, {u"reboot"_s, reboot}, {u"finished"_s, false}};
@@ -75,7 +85,7 @@ QVariantMap parseProgress(const QByteArray &json)
     if (!doc.isObject()) {
         return empty();
     }
-    static const QStringList states{u"waiting"_s, u"working"_s, u"done"_s, u"failed"_s};
+    static const QStringList states{u"waiting"_s, u"working"_s, u"done"_s, u"failed"_s, u"cancelled"_s};
     QVariantList items;
     for (const QJsonValue &value : doc.object().value(u"items"_s).toArray()) {
         const QJsonObject o = value.toObject();
@@ -84,11 +94,29 @@ QVariantMap parseProgress(const QByteArray &json)
             {u"id"_s, o.value(u"id"_s).toString()},
             {u"state"_s, states.contains(state) ? state : u"waiting"_s},
             {u"message"_s, o.value(u"message"_s).toString()},
+            {u"phase"_s, o.value(u"phase"_s).toString()},
+            {u"started"_s, o.value(u"started"_s).toVariant().toLongLong()},
+            {u"moved"_s, o.value(u"moved"_s).toVariant().toLongLong()},
+            // -1: the amount is not known (dnf says it for downloads only)
+            {u"totalBytes"_s, o.contains(u"total_bytes"_s) ? o.value(u"total_bytes"_s).toVariant().toLongLong() : -1LL},
+            {u"doneBytes"_s, o.contains(u"done_bytes"_s) ? o.value(u"done_bytes"_s).toVariant().toLongLong() : -1LL},
+            {u"stepN"_s, o.value(u"step"_s).toArray().at(0).toInt(0)},
+            {u"stepTotal"_s, o.value(u"step"_s).toArray().at(1).toInt(0)},
+            {u"log"_s, logOf(o.value(u"log"_s).toArray())},
         });
     }
     return {{u"finished"_s, doc.object().value(u"finished"_s).toBool(false)},
             {u"reboot"_s, doc.object().value(u"reboot"_s).toBool(false)},
             {u"items"_s, items}};
+}
+
+bool writeCancelRequest(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Append)) {
+        return false;
+    }
+    return true;
 }
 
 }

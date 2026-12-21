@@ -5,7 +5,7 @@
 
 Name:           nisse-extras
 Version:        0.1
-Release:        11%{?dist}
+Release:        12%{?dist}
 Summary:        The menu of proprietary and third-party options in the first-boot wizard
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -55,6 +55,7 @@ Source14:       nisse-ollama.service
 Source15:       nisse-ollama.sysusers
 Source16:       nisse-eye-install.service
 Source17:       org.nisse.eye.policy
+Source18:       nisse-extras.tmpfiles
 
 %description
 Software that is not part of nisse or Fedora, offered as a list of options the
@@ -103,9 +104,11 @@ install -Dpm 0644 %{SOURCE14} %{buildroot}%{_unitdir}/nisse-ollama.service
 install -Dpm 0644 %{SOURCE15} %{buildroot}%{_sysusersdir}/nisse-ollama.conf
 install -Dpm 0644 %{SOURCE16} %{buildroot}%{_unitdir}/nisse-eye-install.service
 install -Dpm 0644 %{SOURCE17} %{buildroot}%{_datadir}/polkit-1/actions/org.nisse.eye.policy
+install -Dpm 0644 %{SOURCE18} %{buildroot}%{_tmpfilesdir}/nisse-extras.conf
 
 %post
 %systemd_post nisse-extras-retry.service nisse-eye-install.service
+%tmpfiles_create_post
 
 %preun
 # nisse-ollama.service is enabled at run time by nisse-fetch-ollama; removing the package stops and disables it too (review N-812d)
@@ -140,8 +143,12 @@ install -Dpm 0644 %{SOURCE17} %{buildroot}%{_datadir}/polkit-1/actions/org.nisse
 %{_sysusersdir}/nisse-ollama.conf
 %{_unitdir}/nisse-eye-install.service
 %{_datadir}/polkit-1/actions/org.nisse.eye.policy
+%{_tmpfilesdir}/nisse-extras.conf
 
 %changelog
+* Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-12
+- A folder for the Options page's Cancel request; the install reports its phase, amounts and log, and stops the item being installed when asked (N-901l)
+
 * Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-11
 - The Web Browser's Firefox and Google Chrome say which catalog item they need, so the Options page ticks it (N-901k)
 

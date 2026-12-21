@@ -39,6 +39,11 @@ PlasmaSetupComponents.SetupModule {
     property var attempted: []
     property var progress: ({finished: false, reboot: false, items: []})
     property bool installing: false
+    /** Unix seconds, kept up to date while installing: how long an item has worked, and whether nothing has moved for a minute (N-901l). */
+    property double now: Date.now() / 1000
+    /** The items the person stopped, by id, and whether their answer is being taken out of the choice now. */
+    property var stopped: []
+    property bool unticking: false
     /** One of the items, while its Accept dialog is open. */
     property var asking: null
     /** One of the items, while its Read Terms dialog is open. */
@@ -59,6 +64,7 @@ PlasmaSetupComponents.SetupModule {
         root.attempted = Extras.installedIds(root.items);
         root.progress = ({finished: false, reboot: false, items: []});
         root.failed = false;
+        root.stopped = [];
     }
 
     function retry(): void {
@@ -79,6 +85,7 @@ PlasmaSetupComponents.SetupModule {
 
     function install(): void {
         root.failed = false;
+        root.stopped = [];
         root.installing = true;
         root.attempted = root.ticked.slice();
         root.progress = ({finished: false, reboot: false, items: root.progress.items});
@@ -93,10 +100,27 @@ PlasmaSetupComponents.SetupModule {
             if (id !== root.choice.id) {
                 return;
             }
+            if (root.unticking) {
+                // the second answer, the one without what was stopped: nothing to show for it
+                root.unticking = false;
+                root.installing = false;
+                root.failed = !ok;
+                return;
+            }
             poll.stop();
             root.progress = ChoicesUtil.extrasProgress();
             root.installing = false;
             root.failed = !ok;
+            const gone = Extras.cancelled(root.progress);
+            if (gone.length > 0) {
+                // what was stopped is not installed, and is taken out of the answer so it is not tried again at the next start
+                root.stopped = gone;
+                root.ticked = Extras.without(root.ticked, gone);
+                root.attempted = root.ticked.slice();
+                root.unticking = true;
+                root.installing = true;
+                ChoicesUtil.applyChoice(root.choice.id, Extras.answer(root.items, root.ticked));
+            }
         }
     }
 
@@ -104,7 +128,10 @@ PlasmaSetupComponents.SetupModule {
         id: poll
         interval: 1000
         repeat: true
-        onTriggered: root.progress = ChoicesUtil.extrasProgress()
+        onTriggered: {
+            root.now = Date.now() / 1000;
+            root.progress = ChoicesUtil.extrasProgress();
+        }
     }
 
     Component.onCompleted: root.refresh()
@@ -242,9 +269,17 @@ PlasmaSetupComponents.SetupModule {
 
                 Kirigami.InlineMessage {
                     Layout.fillWidth: true
-                    visible: root.progress.finished && !root.failed && root.progress.items.length > 0
+                    visible: root.progress.finished && !root.failed && root.progress.items.length > 0 && root.stopped.length === 0
                     type: Kirigami.MessageType.Positive
                     text: root.progress.reboot ? i18nc("@info", "Done. A restart is needed before the NVIDIA driver is used.") : i18nc("@info", "Done.")
+                }
+
+                Kirigami.InlineMessage {
+                    objectName: "stoppedMessage"
+                    Layout.fillWidth: true
+                    visible: root.stopped.length > 0
+                    type: Kirigami.MessageType.Warning
+                    text: i18nc("@info", "Stopped: %1. It was not installed, and it will not be tried again.", root.stopped.map(id => Extras.titleOf(root.items, id)).join(", "))
                 }
 
                 ColumnLayout {
@@ -257,24 +292,85 @@ PlasmaSetupComponents.SetupModule {
                     Repeater {
                         model: root.progress.items
 
-                        delegate: RowLayout {
+                        delegate: ColumnLayout {
                             id: step
 
                             required property var modelData
+                            readonly property var shown: Extras.describe(step.modelData, root.now)
+                            property bool logShown: false
 
                             Layout.fillWidth: true
+                            spacing: Kirigami.Units.smallSpacing
 
-                            Label {
-                                text: Extras.stateLabel(step.modelData.state)
-                                font.bold: step.modelData.state === "working"
-                                color: step.modelData.state === "failed" ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
-                                Layout.preferredWidth: Kirigami.Units.gridUnit * 6
+                            RowLayout {
+                                Layout.fillWidth: true
+
+                                Label {
+                                    text: Extras.stateLabel(step.modelData.state)
+                                    font.bold: step.modelData.state === "working"
+                                    color: step.modelData.state === "failed" ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
+                                    Layout.preferredWidth: Kirigami.Units.gridUnit * 6
+                                }
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.Wrap
+                                    text: Extras.titleOf(root.items, step.modelData.id) + (step.modelData.message.length > 0 ? ": " + step.modelData.message : "")
+                                }
+
+                                Button {
+                                    objectName: "cancelButton"
+                                    visible: step.shown.canCancel
+                                    text: i18nc("@action:button", "Cancel")
+                                    onClicked: ChoicesUtil.cancelInstall()
+                                }
+                            }
+
+                            ProgressBar {
+                                objectName: "itemBar"
+                                Layout.fillWidth: true
+                                visible: step.modelData.state === "working"
+                                indeterminate: step.shown.fraction < 0
+                                value: Math.max(0, step.shown.fraction)
                             }
 
                             Label {
+                                objectName: "itemDetail"
                                 Layout.fillWidth: true
                                 wrapMode: Text.Wrap
-                                text: Extras.titleOf(root.items, step.modelData.id) + (step.modelData.message.length > 0 ? ": " + step.modelData.message : "")
+                                opacity: 0.7
+                                visible: step.modelData.state === "working"
+                                text: step.shown.detail + (step.shown.elapsed.length > 0 ? "  -  " + step.shown.elapsed : "")
+                            }
+
+                            RowLayout {
+                                objectName: "stallRow"
+                                Layout.fillWidth: true
+                                visible: step.shown.stalled
+                                spacing: Kirigami.Units.smallSpacing
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.Wrap
+                                    color: Kirigami.Theme.neutralTextColor
+                                    text: i18nc("@info", "No progress for a minute. Still working, or stuck?")
+                                }
+
+                                Button {
+                                    objectName: "logButton"
+                                    text: step.logShown ? i18nc("@action:button", "Hide Log") : i18nc("@action:button", "Show Log")
+                                    onClicked: step.logShown = !step.logShown
+                                }
+                            }
+
+                            Label {
+                                objectName: "logText"
+                                Layout.fillWidth: true
+                                wrapMode: Text.WrapAnywhere
+                                font.family: "monospace"
+                                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                                visible: step.logShown && step.modelData.state === "working"
+                                text: step.modelData.log.length > 0 ? step.modelData.log.join("\n") : i18nc("@info", "Nothing has been printed yet.")
                             }
                         }
                     }

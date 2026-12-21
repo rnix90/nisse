@@ -90,6 +90,15 @@ void ChoicesUtil::reloadExtras()
     Q_EMIT extrasChanged();
 }
 
+bool ChoicesUtil::cancelInstall() const
+{
+    QString path = qEnvironmentVariable("NISSE_EXTRAS_CANCEL");
+    if (path.isEmpty()) {
+        path = u"/run/nisse-extras/cancel"_s;
+    }
+    return NisseChoices::writeCancelRequest(path);
+}
+
 QVariantMap ChoicesUtil::extrasProgress() const
 {
     QString path = qEnvironmentVariable("NISSE_EXTRAS_PROGRESS");

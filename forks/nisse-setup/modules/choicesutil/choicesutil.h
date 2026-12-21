@@ -83,6 +83,9 @@ public:
     /** What `nisse-extras apply` has done so far: finished, reboot and items (id, state, message), see extraslisting.h. */
     Q_INVOKABLE QVariantMap extrasProgress() const;
 
+    /** Asks the install that is running to stop the item it is working on and undo it (N-901l); false when there is no one to ask. */
+    Q_INVOKABLE bool cancelInstall() const;
+
 Q_SIGNALS:
     void choicesChanged();
     void errorChanged();

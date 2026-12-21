@@ -103,6 +103,12 @@ opt="$fork/modules/extras/contents/ui/OptionsPage.qml"
 sed -n '/id: termsDialog/,/footer:/p' "$opt" | grep -q 'padding: Kirigami.Units.gridUnit' && ok "the terms dialog has padding on every side" || bad "the terms dialog has no padding, so the terms touch its edges"
 sed -n '/id: termsScroll/,/onAccepted/p' "$opt" | grep -q 'rightPadding\|rightMargin\|anchors.rightMargin' && ok "the terms text keeps clear of its scroll bar" || bad "the terms text runs under its scroll bar"
 
+# N-901l: Cancel and the stall question are called, not just built
+grep -q 'ChoicesUtil.cancelInstall()' "$opt" && grep -q 'Q_INVOKABLE bool cancelInstall' "$fork/modules/choicesutil/choicesutil.h" && grep -q 'writeCancelRequest' "$fork/modules/choicesutil/choicesutil.cpp" && ok "the Cancel button asks the install to stop" || bad "nothing calls cancelInstall, or it writes no request"
+grep -q 'Extras.describe(step.modelData, root.now)' "$opt" && grep -q 'No progress for a minute. Still working, or stuck?' "$opt" && ok "each progress row is drawn from describe(), with the stall question" || bad "the progress rows do not use describe()"
+grep -q 'Extras.cancelled(root.progress)' "$opt" && grep -q 'Extras.without(root.ticked' "$opt" && ok "what was stopped is taken out of the answer" || bad "a stopped item stays in the answer, so it would be tried again"
+grep -q 'inner.run_watched' services/crates/nisse-extras/src/apply.rs && grep -q 'Watched {' services/crates/nisse-extras/src/apply.rs && ok "the apply loop runs an item's commands through the watcher" || bad "the apply loop does not use the watcher"
+
 # nothing of ours is capitalised, and our own files are ASCII (upstream's own files keep their authors' names)
 for f in UPSTREAM.md NISSE-PATCHES.md; do
     [ -f "$fork/$f" ] || continue

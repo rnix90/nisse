@@ -14,21 +14,137 @@ use serde::{Deserialize, Serialize};
 use crate::catalog::{Catalog, Item, Key, Repo};
 
 /// Runs one command as root. No shell: the arguments are exactly these strings.
+use crate::live::{Event, Verdict};
+
 pub trait Runner {
     fn run(&mut self, argv: &[String]) -> Result<String, String>;
+
+    /// Like `run`, but tells `watch` every line the command prints and, once a second, how much it has read and written; `watch` may stop it
+    /// (the whole process group, then the result is an error saying it was cancelled). A runner that cannot watch just runs the command.
+    fn run_watched(&mut self, argv: &[String], watch: &mut dyn FnMut(Event) -> Verdict) -> Result<String, String> {
+        let _ = watch;
+        self.run(argv)
+    }
 }
 
 /// The real thing. Programs are looked up in `NISSE_EXTRAS_BIN` (tests put stand-ins there) or `/usr/bin`; a program given as an absolute path is
 /// used as is.
 pub struct SystemRunner;
 
+fn program_of(argv: &[String]) -> PathBuf {
+    if argv[0].starts_with('/') {
+        PathBuf::from(&argv[0])
+    } else {
+        Path::new(&std::env::var("NISSE_EXTRAS_BIN").unwrap_or_else(|_| "/usr/bin".into())).join(&argv[0])
+    }
+}
+
+/// The last lines of what a failed command said, as the reason.
+fn failure_text(argv: &[String], code: Option<i32>, stderr: &str) -> String {
+    let tail: Vec<&str> = stderr.trim().lines().rev().take(3).collect::<Vec<_>>().into_iter().rev().collect();
+    format!("{} failed ({}): {}", argv[0], code.map_or("signal".into(), |c| c.to_string()), tail.join(" "))
+}
+
+/// Stops a command's process group: asks it to end, gives its leader a few seconds, then ends whatever is left of the group.
+fn stop_group(pgid: u32, leader: &mut std::process::Child) {
+    let signal = |sig: &str| {
+        let _ = Command::new("kill").args([sig, "--", &format!("-{pgid}")]).stderr(std::process::Stdio::null()).status();
+    };
+    signal("-TERM");
+    for _ in 0..30 {
+        if matches!(leader.try_wait(), Ok(Some(_))) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    signal("-KILL");
+}
+
 impl Runner for SystemRunner {
-    fn run(&mut self, argv: &[String]) -> Result<String, String> {
-        let prog = if argv[0].starts_with('/') {
-            PathBuf::from(&argv[0])
+    fn run_watched(&mut self, argv: &[String], watch: &mut dyn FnMut(Event) -> Verdict) -> Result<String, String> {
+        use std::io::{BufRead, BufReader};
+        use std::os::unix::process::CommandExt;
+        use std::sync::mpsc;
+        let prog = program_of(argv);
+        // its own process group, so that a cancel ends the command and everything it started
+        let mut child = Command::new(&prog)
+            .args(&argv[1..])
+            .env("LC_ALL", "C")
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .process_group(0)
+            .spawn()
+            .map_err(|e| format!("{}: {e}", prog.display()))?;
+        let pgid = child.id();
+        let (tx, rx) = mpsc::channel::<(bool, String)>();
+        let mut readers = Vec::new();
+        for (is_err, stream) in [
+            (false, child.stdout.take().map(|s| Box::new(s) as Box<dyn std::io::Read + Send>)),
+            (true, child.stderr.take().map(|s| Box::new(s) as Box<dyn std::io::Read + Send>)),
+        ] {
+            let Some(stream) = stream else { continue };
+            let tx = tx.clone();
+            readers.push(std::thread::spawn(move || {
+                for line in BufReader::new(stream).split(b'\n').map_while(Result::ok) {
+                    let line = String::from_utf8_lossy(&line).replace('\r', "\n");
+                    for piece in line.split('\n').filter(|p| !p.is_empty()) {
+                        if tx.send((is_err, piece.to_string())).is_err() {
+                            return;
+                        }
+                    }
+                }
+            }));
+        }
+        drop(tx);
+        let (mut out, mut err) = (String::new(), String::new());
+        let mut last_tick = std::time::Instant::now();
+        let mut cancelled = false;
+        loop {
+            match rx.recv_timeout(std::time::Duration::from_millis(250)) {
+                Ok((is_err, line)) => {
+                    if is_err {
+                        err.push_str(&line);
+                        err.push('\n');
+                    } else {
+                        out.push_str(&line);
+                        out.push('\n');
+                    }
+                    if watch(Event::Line(&line)) == Verdict::Cancel {
+                        cancelled = true;
+                    }
+                }
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            }
+            if last_tick.elapsed() >= std::time::Duration::from_secs(1) {
+                last_tick = std::time::Instant::now();
+                if watch(Event::Tick { activity: crate::live::group_io(pgid) }) == Verdict::Cancel {
+                    cancelled = true;
+                }
+            }
+            if cancelled {
+                stop_group(pgid, &mut child);
+                break;
+            }
+        }
+        let status = child.wait().map_err(|e| format!("{}: {e}", prog.display()))?;
+        drop(rx);
+        for r in readers {
+            let _ = r.join();
+        }
+        if cancelled {
+            return Err(format!("{} was cancelled", argv[0]));
+        }
+        if status.success() {
+            Ok(out)
         } else {
-            Path::new(&std::env::var("NISSE_EXTRAS_BIN").unwrap_or_else(|_| "/usr/bin".into())).join(&argv[0])
-        };
+            Err(failure_text(argv, status.code(), &err))
+        }
+    }
+
+    fn run(&mut self, argv: &[String]) -> Result<String, String> {
+        let prog = program_of(argv);
         let out = Command::new(&prog)
             .args(&argv[1..])
             .env("LC_ALL", "C")
@@ -81,6 +197,10 @@ impl Paths {
     }
     pub fn repo_file(&self, id: &str) -> PathBuf {
         self.root.join(format!("etc/yum.repos.d/nisse-extras-{id}.repo"))
+    }
+    /// The request to stop the item being installed: the page creates it (a folder that anyone may create files in, N-901l), the install removes it.
+    pub fn cancel_file(&self) -> PathBuf {
+        self.root.join("run/nisse-extras/cancel")
     }
     pub fn key_file(&self, id: &str) -> PathBuf {
         self.root.join(format!("etc/pki/rpm-gpg/nisse-extras-{id}"))
@@ -211,6 +331,8 @@ pub fn status_group(cat: &Catalog, paths: &Paths, group: &str) -> String {
 pub struct Outcome {
     /// (item id, why) for each item that could not be installed or removed.
     pub failed: Vec<(String, String)>,
+    /// Items the person stopped (N-901l). Not failures: they are not tried again.
+    pub cancelled: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -218,6 +340,28 @@ struct ProgressItem {
     id: String,
     state: &'static str,
     message: String,
+    /// waiting, working, downloading, installing, done, failed or cancelled
+    phase: &'static str,
+    /// Unix seconds when work on it began (0 while it waits), and when anything last moved.
+    started: u64,
+    moved: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    total_bytes: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    done_bytes: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    step: Option<(u32, u32)>,
+    /// The newest lines the commands printed, for "Show Log".
+    log: Vec<String>,
+}
+
+const LOG_LINES: usize = 20;
+
+fn now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 struct Progress<'a> {
@@ -230,6 +374,33 @@ impl Progress<'_> {
         if let Some(i) = self.items.iter_mut().find(|i| i.id == id) {
             i.state = state;
             i.message = message.to_string();
+            i.phase = match state {
+                "working" => "working",
+                other => other,
+            };
+            if state == "working" && i.started == 0 {
+                i.started = now();
+                i.moved = i.started;
+            }
+        }
+        self.write(false);
+    }
+
+    /// What a running command just showed: its phase and amounts (kept when it shows none), when it last moved, and a line for the log.
+    fn live(&mut self, id: &str, live: &crate::live::Live, moved: u64, line: Option<&str>) {
+        if let Some(i) = self.items.iter_mut().find(|i| i.id == id) {
+            i.phase = live.phase;
+            i.total_bytes = live.total_bytes;
+            i.done_bytes = live.total_bytes.map(|_| live.done_bytes);
+            i.step = live.step;
+            i.moved = moved;
+            if let Some(l) = line {
+                let ascii: String = l.chars().take(200).map(|c| if (' '..='~').contains(&c) { c } else { '?' }).collect();
+                i.log.push(ascii);
+                if i.log.len() > LOG_LINES {
+                    i.log.remove(0);
+                }
+            }
         }
         self.write(false);
     }
@@ -237,6 +408,45 @@ impl Progress<'_> {
     fn write(&self, finished: bool) {
         let doc = serde_json::json!({ "finished": finished, "reboot": reboot_needed(self.paths), "items": self.items });
         let _ = write_atomic(&self.paths.progress_file(), &doc.to_string());
+    }
+}
+
+/// Runs an item's commands through the runner's watcher: their output and I/O become the item's progress, and the person's Cancel (a request
+/// file) stops the running command, unless the packages are already going in (stopping rpm in the middle of a transaction is not safe).
+struct Watched<'a, 'b> {
+    inner: &'a mut dyn Runner,
+    progress: &'a mut Progress<'b>,
+    id: String,
+    live: crate::live::Live,
+    movement: crate::live::Movement,
+    cancelled: bool,
+}
+
+impl Runner for Watched<'_, '_> {
+    fn run(&mut self, argv: &[String]) -> Result<String, String> {
+        let Watched { inner, progress, id, live, movement, cancelled } = self;
+        let cancel = progress.paths.cancel_file();
+        inner.run_watched(argv, &mut |event| {
+            let mut line = None;
+            match event {
+                crate::live::Event::Line(l) => {
+                    live.feed(l);
+                    movement.touch(now());
+                    line = Some(l);
+                }
+                crate::live::Event::Tick { activity } => movement.observe(activity, now()),
+            }
+            let mut verdict = crate::live::Verdict::Continue;
+            if fs::symlink_metadata(&cancel).is_ok() {
+                let _ = fs::remove_file(&cancel);
+                if live.phase != "installing" {
+                    *cancelled = true;
+                    verdict = crate::live::Verdict::Cancel;
+                }
+            }
+            progress.live(id, live, movement.moved, line);
+            verdict
+        })
     }
 }
 
@@ -564,6 +774,8 @@ pub fn apply_group(cat: &Catalog, paths: &Paths, runner: &mut dyn Runner, want: 
         paths,
         items: Vec::new(),
     };
+    // a request left over from an earlier run is not this run's
+    let _ = fs::remove_file(paths.cancel_file());
     let mut order: Vec<(String, i64)> = to_add.iter().map(|i| (i.id.clone(), i.order)).collect();
     order.extend(
         to_remove
@@ -576,6 +788,13 @@ pub fn apply_group(cat: &Catalog, paths: &Paths, runner: &mut dyn Runner, want: 
             id: id.clone(),
             state: "waiting",
             message: String::new(),
+            phase: "waiting",
+            started: 0,
+            moved: 0,
+            total_bytes: None,
+            done_bytes: None,
+            step: None,
+            log: Vec::new(),
         });
     }
     progress.write(false);
@@ -614,8 +833,28 @@ pub fn apply_group(cat: &Catalog, paths: &Paths, runner: &mut dyn Runner, want: 
             continue;
         }
         progress.set(&item.id, "working", "Installing");
-        match install_item(cat, item, paths, runner, &mut state) {
+        let (result, was_cancelled) = {
+            let mut watched = Watched {
+                inner: &mut *runner,
+                progress: &mut progress,
+                id: item.id.clone(),
+                live: crate::live::Live::new(),
+                movement: crate::live::Movement::new(now()),
+                cancelled: false,
+            };
+            let r = install_item(cat, item, paths, &mut watched, &mut state);
+            (r, watched.cancelled)
+        };
+        match result {
             Ok(()) => progress.set(&item.id, "done", "Installed"),
+            Err(_) if was_cancelled => {
+                // stopped after its packages went in (during a post command): take them out again, so a cancel leaves nothing behind
+                if state.installed.contains_key(&item.id) {
+                    let _ = remove_item(&item.id, paths, runner, &mut state);
+                }
+                progress.set(&item.id, "cancelled", "Cancelled");
+                out.cancelled.push(item.id.clone());
+            }
             Err(e) => {
                 progress.set(&item.id, "failed", &e);
                 out.failed.push((item.id.clone(), e));

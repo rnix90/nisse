@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-901l: where the Options page leaves its request to stop the item being installed. Anyone may create a file here, nobody may remove another's.
+d /run/nisse-extras 1777 root root -
