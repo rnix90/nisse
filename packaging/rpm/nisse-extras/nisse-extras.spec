@@ -5,7 +5,7 @@
 
 Name:           nisse-extras
 Version:        0.1
-Release:        10%{?dist}
+Release:        11%{?dist}
 Summary:        The menu of proprietary and third-party options in the first-boot wizard
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -142,6 +142,9 @@ install -Dpm 0644 %{SOURCE17} %{buildroot}%{_datadir}/polkit-1/actions/org.nisse
 %{_datadir}/polkit-1/actions/org.nisse.eye.policy
 
 %changelog
+* Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-11
+- The Web Browser's Firefox and Google Chrome say which catalog item they need, so the Options page ticks it (N-901k)
+
 * Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-10
 - N-901j: no development board is ticked by default
 

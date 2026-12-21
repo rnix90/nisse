@@ -105,6 +105,24 @@ case "$(st FIT3)" in *"over=0"* | *"over=-"*) ok "the terms wrap to the width of
 case "$(st STATE9)" in *"installing=false"*"failed=true"*"pending=false"*"next=true"*"progressItems=3"*"finished=true"*) ok "with no helper the answer fails: the page says so, shows the progress list, and lets the person go on" ;; *) bad "state 9: $(st STATE9)" ;; esac
 [ -s "$png" ] && [ -s "$terms" ] && ok "pictures were saved (out/screens/n507d-extras-page.png, n507d-extras-terms.png)" || bad "no pictures"
 
+# 2b. N-901k (Bert, 2026-12-21): with the Web Browser answered Google Chrome the page opens with Chrome ticked, although it is not installed yet (the
+# pick installs in the background): the option says `needs = "chrome"`. The engine's list here is the REAL shipped browser manifest, through the real engine.
+if [ -x "$PWD/services/target/debug/nisse-choices" ]; then
+    mkdir -p "$s/man" "$s/state"
+    cp packaging/rpm/nisse-extras/choice-browser.toml "$s/man/85-browser.toml"; cp packaging/rpm/nisse-extras/choice-extras.toml "$s/man/80-extras.toml"
+    NISSE_CHOICES_MANIFESTS="$s/man" NISSE_CHOICES_DIR="$s/state" "$PWD/services/target/debug/nisse-choices" set browser chrome >/dev/null 2>&1
+    printf '#!/bin/sh\nNISSE_CHOICES_MANIFESTS="%s" NISSE_CHOICES_DIR="%s" exec "%s" "$@"\n' "$s/man" "$s/state" "$PWD/services/target/debug/nisse-choices" > "$s/chrome-engine"
+    chmod 755 "$s/chrome-engine"
+    sed -e "s|@PAGE@|$page|" -e "s|@OUT@|$s/chrome.png|" -e "s|@TERMS@|$s/chrome-terms.png|" -e "s|@W@|780|" -e "s|@H@|1500|" tests/e2e/extras_page_harness.qml > "$s/charness.qml"
+    XDG_RUNTIME_DIR="$s/run" QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$s/stub:$s/usr/lib64/qt6/qml" QT_PLUGIN_PATH="$s/usr/lib64/qt6/plugins" \
+        XDG_DATA_HOME="$s/home" NISSE_CHOICES_COMMAND="$s/chrome-engine" NISSE_EXTRAS_COMMAND="$s/extras-cmd" NISSE_EXTRAS_PROGRESS="$s/progress.json" \
+        dbus-run-session -- timeout 60 "$qmlbin" "$s/charness.qml" > "$s/cout.txt" 2>&1
+    c1="$(grep 'STATE1 ' "$s/cout.txt" | head -1)"
+    case "$c1" in *"pending=true"*"tickedIds=chrome"*) ok "with Google Chrome picked as the browser the page opens with Chrome ticked (not installed yet, so Install Selected is pending)" ;; *) bad "chrome pick: $c1 ($(grep -iE 'typeerror|error' "$s/cout.txt" | head -2))" ;; esac
+else
+    bad "build the engine first (cd services && cargo build -p nisse-choices): the Chrome pick check needs it"
+fi
+
 # 3. the development boards page: the same component with the boards choice and menu
 bpng="$PWD/out/screens/n514a-boards-page.png"
 bpage="$s/usr/share/plasma/packages/org.nisse.setup.boards/contents/ui/main.qml"

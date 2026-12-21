@@ -19,7 +19,7 @@ static const char *SAMPLE = R"JSON([
     "kind": "enum",
     "options": [
       {"value": "full", "title": "All passwordless", "description": "No prompts."},
-      {"value": "limited", "title": "Limited, ask me", "description": "A window asks.", "terms": "What you accept."}
+      {"value": "limited", "title": "Limited, ask me", "description": "A window asks.", "terms": "What you accept.", "needs": "chrome"}
     ],
     "default": "full",
     "answer": null,
@@ -90,6 +90,9 @@ private Q_SLOTS:
         // an option that carries terms is asked about before it is applied (N-621)
         QCOMPARE(options.at(0).toMap().value(QStringLiteral("terms")).toString(), QString());
         QCOMPARE(options.at(1).toMap().value(QStringLiteral("terms")).toString(), QStringLiteral("What you accept."));
+        // an option that needs an options-catalog item names it, so a later page ticks it (N-901k)
+        QCOMPARE(options.at(0).toMap().value(QStringLiteral("needs")).toString(), QString());
+        QCOMPARE(options.at(1).toMap().value(QStringLiteral("needs")).toString(), QStringLiteral("chrome"));
 
         const QVariantMap flag = list.at(1).toMap();
         QCOMPARE(flag.value(QStringLiteral("kind")).toString(), QStringLiteral("bool"));

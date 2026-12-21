@@ -136,3 +136,25 @@ the taskbar page lists the launchers.
   page's answer). What a real reader (`gio mime`, `xdg-mime`) makes of the file is not proved here: `gio mime` did not answer in a
   plain scratch environment either way, so it is an ISO-level check (the browser block in `tests/iso/test_iso_contents.sh` checks the
   file; a live run should ask `gio mime x-scheme-handler/https`).
+
+## What an earlier pick needs, ticked for the person (N-901k, Bert 2026-12-21)
+
+The rule: anything a previous selection requires is ticked by default on the pages after it. He picked Google Chrome as the Web Browser and the Options
+page that followed listed Chrome with its box NOT ticked, although the page says unticking removes Chrome and its repository.
+
+It is data, not a special case. An option in a choice manifest may say `needs = "ID"`, the id of the item in `extras.d/items` that it installs
+(`nisse-choices` refuses anything that is not an item id, `tests/repo/test_choice_needs.sh` that it is a real item). The engine's list carries it to
+the wizard; the Options page ticks the items that the picked options need (`Extras.needed()` in `extras.js`) even when they are not installed yet
+(the pick installs in the background, so the page can open before the install has finished: the box is ticked and Install Selected finishes it).
+
+**The audit (every choice option that needs an item or a repository, 2026-12-21):**
+
+| Choice | Option | Needs |
+|---|---|---|
+| Web Browser | Firefox | `firefox` (Fedora's repository) |
+| Web Browser | Google Chrome | `chrome` (Google's repository) |
+
+Nothing else needs one: Sunshine is on the image (the optional `sunshine-full` replaces it and is a choice of its own on this page), the Eye choice's
+local model installs itself through its own service (and the NVIDIA driver it may want depends on the hardware, so no page can tick it for the
+person; the Eye text says so), the development boards have a page and a menu of their own, and the taskbar pins and the yes or no choices install
+nothing from the catalog. A new option that does must say `needs`; the manifest test fails a `needs` that names no item.

@@ -5,7 +5,7 @@
 
 Name:           nisse-choices
 Version:        0.1
-Release:        11%{?dist}
+Release:        12%{?dist}
 Summary:        nisse install choices: manifests, answers and one engine that applies them
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -64,6 +64,9 @@ install -dm 0755 %{buildroot}%{_sharedstatedir}/nisse/choices
 %dir %{_sharedstatedir}/nisse/choices
 
 %changelog
+* Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-12
+- An option may say `needs` (the options-catalog item it installs), carried in the list for the wizard (N-901k)
+
 * Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-11
 - N-901d: a choice can have the stage settings (Settings only): the first-boot questions list firstboot and never show it
 

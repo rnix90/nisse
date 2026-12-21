@@ -74,6 +74,29 @@ TestCase {
         compare(Extras.initial(undefined, shown), ["firefox"]);
     }
 
+    function test_a_pick_that_needs_an_item_ticks_it() {
+        // N-901k (Bert, 2026-12-21): he picked Google Chrome as the Web Browser and the Options page listed Chrome with its box NOT ticked,
+        // though the page says unticking removes it. What an earlier pick needs is ticked: the option's `needs` names the catalog item.
+        const browser = {id: "browser", kind: "enum", effective: "chrome", options: [
+            {value: "chromium", needs: ""}, {value: "firefox", needs: "firefox"}, {value: "chrome", needs: "chrome"}]};
+        compare(Extras.needed([browser]), ["chrome"]);
+        compare(Extras.needed([{id: "browser", kind: "enum", effective: "chromium", options: browser.options}]), [], "an option that needs nothing");
+        compare(Extras.needed([{id: "browser", kind: "enum", effective: "firefox", options: browser.options}]), ["firefox"]);
+        const shown = [{id: "chrome", installed: false}, {id: "firefox", installed: false}, {id: "steam", installed: false}];
+        compare(Extras.initial([], shown, ["chrome"]), ["chrome"], "ticked although it is not installed (yet)");
+        compare(Extras.initial(["steam"], shown, ["chrome"]), ["chrome", "steam"], "in the catalog's order, beside what the answer says");
+        compare(Extras.initial([], shown, ["ghost"]), [], "an item this page does not show is left out");
+        compare(Extras.initial([], shown), [], "no pick, nothing needed");
+    }
+
+    function test_only_the_picked_option_of_a_choice_counts_and_other_kinds_need_nothing() {
+        const browser = {id: "browser", kind: "enum", effective: "chrome", options: [{value: "chrome", needs: "chrome"}, {value: "firefox", needs: "firefox"}]};
+        compare(Extras.needed([browser, {id: "ssh", kind: "bool", effective: true}, {id: "extras", kind: "multi", effective: ["steam"]}]), ["chrome"]);
+        compare(Extras.needed([{id: "browser", kind: "enum", effective: "ghost", options: browser.options}]), [], "a value no option has");
+        compare(Extras.needed([]), []);
+        compare(Extras.needed(undefined), []);
+    }
+
     function test_what_is_installed_is_what_the_machine_has() {
         compare(Extras.installedIds([{id: "a", installed: true}, {id: "b", installed: false}, {id: "c", installed: true}]), ["a", "c"]);
     }

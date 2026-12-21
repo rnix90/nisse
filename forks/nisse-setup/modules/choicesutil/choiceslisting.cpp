@@ -99,6 +99,8 @@ QVariantList parseListing(const QByteArray &json, QString *error)
                         {QStringLiteral("description"), oo.value(QLatin1String("description")).toString()},
                         // what the person accepts before the option is applied; the engine leaves it out when there is none
                         {QStringLiteral("terms"), oo.value(QLatin1String("terms")).toString()},
+                        // the options-catalog item this option needs, which a later page ticks (N-901k); the engine leaves it out when there is none
+                        {QStringLiteral("needs"), oo.value(QLatin1String("needs")).toString()},
                     });
                 }
             }

@@ -84,7 +84,7 @@ ApplicationWindow {
             switch (win.step++) {
             case 0:
                 console.info("STATE1 available=" + p.available + " options=" + b.length + " ticked=" + p.ticked.length + " next=" + p.nextEnabled
-                             + " pending=" + p.pending + " title=" + b[0].text);
+                             + " pending=" + p.pending + " title=" + b[0].text + " tickedIds=" + p.ticked.join("|"));
                 break;
             case 1: // an option with an open license: ticking is enough
                 b[0].click();

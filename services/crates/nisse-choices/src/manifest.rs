@@ -82,6 +82,9 @@ pub struct ChoiceOption {
     /// Text a front-end shows, and the person accepts, before this option is applied; empty when there is none.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub terms: String,
+    /// The id of the options-catalog item (nisse-extras) this option needs; a later page ticks it for the person. Empty when it needs none.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub needs: String,
 }
 
 #[derive(Debug, Clone)]
@@ -132,6 +135,7 @@ struct RawOption {
     title: String,
     description: String,
     terms: Option<String>,
+    needs: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -170,6 +174,22 @@ fn ascii_text(what: &str, s: &str) -> Result<(), String> {
         return Err(format!("{what} must be plain ASCII on one line"));
     }
     Ok(())
+}
+
+/// The catalog item an option needs: an item id (lowercase letters, digits and dashes, not starting with a dash), or nothing.
+fn needs_id(needs: Option<String>) -> Result<String, String> {
+    let Some(id) = needs else {
+        return Ok(String::new());
+    };
+    let ok = !id.is_empty()
+        && id.len() <= 40
+        && !id.starts_with('-')
+        && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+    if ok {
+        Ok(id)
+    } else {
+        Err(format!("option needs must be an options-catalog item id (lowercase letters, digits and dashes), not {id:?}"))
+    }
 }
 
 /// An option's terms: plain ASCII, as many lines as they need.
@@ -281,6 +301,7 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, String> {
                     title: o.title,
                     description: o.description,
                     terms: terms_text(o.terms)?,
+                    needs: needs_id(o.needs)?,
                 });
             }
         }

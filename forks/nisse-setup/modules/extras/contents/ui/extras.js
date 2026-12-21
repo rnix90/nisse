@@ -60,9 +60,27 @@ function titleOf(items, id) {
 // The ticks a page starts from: what the answer says (the choice's default is the answer until one is given), and what the machine already
 // has (N-306j: the Web Browser choice installs Firefox or Chrome through nisse-extras too, and an unticked installed option would be a
 // pending removal), among the options it shows, in their order.
-function initial(effective, items) {
+// and what an earlier pick needs (N-901k): the page ticks it even when it is not installed yet.
+function initial(effective, items, needed) {
     const wanted = effective || [];
-    return items.filter(i => wanted.indexOf(i.id) >= 0 || i.installed).map(i => i.id);
+    const required = needed || [];
+    return items.filter(i => wanted.indexOf(i.id) >= 0 || i.installed || required.indexOf(i.id) >= 0).map(i => i.id);
+}
+
+// The catalog items the answers already given need (N-901k, Bert 2026-12-21: anything a previous selection requires is ticked by default on the
+// following screens): for each choice with options, the picked option's `needs`. The manifests say it (choice-browser.toml: Google Chrome needs chrome).
+function needed(choices) {
+    const found = [];
+    for (const c of (choices || [])) {
+        if (c.kind !== "enum" || !c.options) {
+            continue;
+        }
+        const picked = c.options.find(o => o.value === c.effective);
+        if (picked && picked.needs && found.indexOf(picked.needs) < 0) {
+            found.push(picked.needs);
+        }
+    }
+    return found;
 }
 
 function installedIds(items) {

@@ -849,3 +849,33 @@ fn a_settings_choice_is_not_applied_by_the_first_boot_stage() {
     e.apply(&ApplyOptions { stage: Some(nisse_choices::manifest::Stage::FirstBoot), ..ApplyOptions::default() });
     assert_eq!(r.log(), ["setx a"], "the wizard's apply leaves the settings choice alone");
 }
+
+// N-901k: an option may name the extras item it needs, so a page that comes later can tick it without being told (the Web Browser's
+// Google Chrome needs the `chrome` item of the options catalog).
+#[test]
+fn an_option_may_name_the_extras_item_it_needs() {
+    let plain = parse_manifest(ENUM).unwrap();
+    assert!(plain.options.iter().all(|o| o.needs.is_empty()));
+    let other = plain
+        .options
+        .iter()
+        .map(|o| o.value.clone())
+        .find(|v| Value::Str(v.clone()) != plain.default)
+        .unwrap();
+    let with = |needs: &str| {
+        ENUM.replace(
+            &format!("value = \"{other}\"\n"),
+            &format!("value = \"{other}\"\nneeds = {needs}\n"),
+        )
+    };
+    let m = parse_manifest(&with("\"google-chrome\"")).unwrap();
+    assert_eq!(m.options.iter().find(|o| o.value == other).unwrap().needs, "google-chrome");
+    // the listing carries it for the front-end, and leaves it out when there is none
+    let json = serde_json::to_string(&m.options).unwrap();
+    assert!(json.contains("\"needs\":\"google-chrome\""), "{json}");
+    assert!(!serde_json::to_string(&plain.options).unwrap().contains("needs"));
+    // an item id is lowercase letters, digits and dashes
+    for bad in ["\"\"", "\"Chrome\"", "\"two words\"", "\"a;b\"", "\"-x\""] {
+        assert!(parse_manifest(&with(bad)).unwrap_err().contains("needs"), "{bad}");
+    }
+}

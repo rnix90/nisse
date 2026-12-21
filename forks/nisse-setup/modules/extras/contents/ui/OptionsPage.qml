@@ -54,7 +54,8 @@ PlasmaSetupComponents.SetupModule {
 
     function refresh(): void {
         // ticked: what the answer says (a menu's default counts until an answer is given: ESP32 is ticked from the start); attempted: what the machine has
-        root.ticked = Extras.initial(root.choice ? root.choice.effective : [], root.items);
+        // and what an earlier pick needs (the Web Browser's Google Chrome needs the chrome item, N-901k)
+        root.ticked = Extras.initial(root.choice ? root.choice.effective : [], root.items, Extras.needed(ChoicesUtil.choices));
         root.attempted = Extras.installedIds(root.items);
         root.progress = ({finished: false, reboot: false, items: []});
         root.failed = false;
