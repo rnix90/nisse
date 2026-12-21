@@ -776,7 +776,7 @@ for kv in 'terminal-left: "0"' 'terminal-top: "0"' 'terminal-width: "100%"' 'ter
 done
 cfg="$grub_dir/grub2/grub.cfg"
 [ -f "$cfg" ] || { rm -rf "$grub_dir"; fail "no /boot/grub2/grub.cfg on the ISO (N-502)"; }
-for entry in 'menuentry " *nisse" ' 'submenu " *More Ways to Start"' 'menuentry " *Check This Media and Start nisse"' 'menuentry " *Basic Graphics Mode"'; do
+for entry in 'menuentry " *nisse" ' 'menuentry " *Install nisse"' 'submenu " *More Ways to Start"' 'menuentry " *Check This Media and Start nisse"' 'menuentry " *Basic Graphics Mode"'; do
     grep -qE "$entry" "$cfg" || { rm -rf "$grub_dir"; fail "the ISO's menu lacks $entry (N-502)"; }
 done
 grep -q '^set default="0"' "$cfg" || { rm -rf "$grub_dir"; fail "the ISO's default menu entry is not the first, nisse (N-502)"; }

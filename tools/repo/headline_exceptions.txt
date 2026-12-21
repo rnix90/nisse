@@ -24,3 +24,4 @@ tools/art/boot_mocks.py | Nunito, sans-serif | a font family list, not text
 services/crates/nisse-transfer/src/lib.rs | No match for argument | dnf's own message, matched in its output, never shown by nisse
 services/crates/nisse-transfer/src/lib.rs | No remote refs | flatpak's own message, matched in its output, never shown by nisse
 services/crates/nisse-transfer/src/lib.rs | Nothing matches | flatpak's own message, matched in its output, never shown by nisse
+packaging/rpm/nisse-boot/nisse-gfx-notice | nisse started with basic graphics | a notification title (Bert 2026-11-26: titles stay as they are)

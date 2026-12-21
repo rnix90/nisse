@@ -3,16 +3,22 @@
 
 Name:           nisse-installer
 Version:        0.1
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        The nisse profile for the Anaconda installer
 License:        GPL-2.0-or-later
 BuildArch:      noarch
 Requires:       anaconda-core
 Requires:       gzip
 Requires:       python3
+Requires:       kwin-wayland
+BuildRequires:  systemd-rpm-macros
 
 Source1:        nisse.conf
 Source2:        nisse-installer-text
+Source3:        nisse-install-mode
+Source4:        nisse-install-session
+Source5:        nisse-install-mode.service
+Source6:        83-nisse-installer.preset
 
 %description
 The profile that makes the Anaconda installer treat nisse as itself.
@@ -23,6 +29,10 @@ file an install of nisse fell back to another layout and failed.
 It also rewrites the two phrases of the installer's page that name Fedora
 so that they say nisse.
 
+It also carries the install-only start: with nisse.install on the kernel
+line (the live ISO's Install nisse row) the live session starts one that
+runs only the installer on a bare compositor, without the Plasma desktop.
+
 %prep
 
 %build
@@ -32,6 +42,17 @@ mkdir -p licenses
 install -pm 0644 %{nisse_root}/LICENSE licenses/LICENSE
 install -Dpm 0644 %{SOURCE1} %{buildroot}%{_sysconfdir}/anaconda/profile.d/nisse.conf
 install -Dpm 0755 %{SOURCE2} %{buildroot}%{_libexecdir}/nisse/nisse-installer-text
+install -Dpm 0755 %{SOURCE3} %{buildroot}%{_libexecdir}/nisse/nisse-install-mode
+install -Dpm 0755 %{SOURCE4} %{buildroot}%{_libexecdir}/nisse/nisse-install-session
+install -Dpm 0644 %{SOURCE5} %{buildroot}%{_unitdir}/nisse-install-mode.service
+install -Dpm 0644 %{SOURCE6} %{buildroot}%{_presetdir}/83-nisse-installer.preset
+install -Dpm 0644 %{nisse_root}/docs/install-only-start.md %{buildroot}%{_docdir}/nisse-installer/install-only-start.md
+
+%post
+%systemd_post nisse-install-mode.service
+
+%preun
+%systemd_preun nisse-install-mode.service
 
 %transfiletriggerin -- /usr/share/cockpit/anaconda-webui
 %{_libexecdir}/nisse/nisse-installer-text || :
@@ -44,8 +65,16 @@ install -Dpm 0755 %{SOURCE2} %{buildroot}%{_libexecdir}/nisse/nisse-installer-te
 %config(noreplace) %{_sysconfdir}/anaconda/profile.d/nisse.conf
 %dir %{_libexecdir}/nisse
 %{_libexecdir}/nisse/nisse-installer-text
+%{_libexecdir}/nisse/nisse-install-mode
+%{_libexecdir}/nisse/nisse-install-session
+%{_unitdir}/nisse-install-mode.service
+%{_presetdir}/83-nisse-installer.preset
+%doc %{_docdir}/nisse-installer/install-only-start.md
 
 %changelog
+* Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
+- The install-only start (N-901e): with nisse.install on the kernel line, the live autologin goes to a session of only the installer on a bare compositor, with a polkit rule for the live user and that one action
+
 * Sat Nov 28 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-2
 - The installer's welcome title and disk space hint say nisse (a file trigger rewrites them in anaconda-webui's page bundle, N-516)
 

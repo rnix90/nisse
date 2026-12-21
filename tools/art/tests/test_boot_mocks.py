@@ -105,9 +105,11 @@ def test_the_grub_menus_name_their_entries_in_plain_words_with_a_clear_default()
     for words in ("nisse", "Basic Graphics Mode", "Computer Settings", "More Ways to Start", "nisse starts in 4 s.",
                   "Press E to change how nisse starts."):
         assert f">{words}<" in installed, words
-    for words in ("nisse", "Basic Graphics Mode", "Computer Settings", "More Ways to Start", "nisse starts in 4 s."):
+    for words in ("nisse", "Install nisse", "Basic Graphics Mode", "More Ways to Start", "nisse starts in 4 s."):
         assert f">{words}<" in live, words
     assert "Start from Earlier Snapshots" not in live and "Start from Earlier Snapshots" not in installed
+    # N-901e: the live ISO has Install nisse (the install-only start) in place of Computer Settings, which moved inside More Ways to Start there
+    assert ">Install nisse<" in live and ">Computer Settings<" not in live and ">Install nisse<" not in installed
     # the default is the Ember row with Ink text; nothing cryptic (no kernel versions or options) is on screen
     assert boot_mocks.d("accent") in installed and boot_mocks.d("on-accent") in installed
     assert not re.search(r"vmlinuz|rootflags|subvol|\.fc4|--id", installed + live)

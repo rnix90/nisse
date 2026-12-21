@@ -1,0 +1,13 @@
+[Unit]
+Description=nisse install-only start: log in to the installer alone
+Documentation=file:///usr/share/doc/nisse-installer/install-only-start.md
+After=livesys.service livesys-late.service
+Before=display-manager.service
+ConditionKernelCommandLine=nisse.install
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/nisse/nisse-install-mode
+
+[Install]
+WantedBy=multi-user.target

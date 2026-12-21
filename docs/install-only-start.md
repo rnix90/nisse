@@ -1,0 +1,41 @@
+# An install-only start (N-901e)
+
+Bert's note while installing on the mini PC (2026-12-21): the live ISO should offer the live session as it is now AND a second start
+that goes straight into the installer, without loading the rest of the live desktop, so a small machine installs with less memory and
+less waiting.
+
+## What the spike measured (2026-12-21, `tools/vm/installonly_spike.py`, the 2026-12-10 ISO, QEMU with 4096 MB under WHPX)
+
+| | Memory in use | Notes |
+|---|---|---|
+| A. the idle live desktop | 1556 MB of 3896 MB | power-on to the desktop 91 s (an emulated disk and CPU; not a real machine's time). The biggest: plasmashell 453 MB, plasma-keyboard 265, kwin_wayland 254, polkit-kde-authentication-agent 229, nisse-panel 160, kded6 150, kdeconnectd 125 |
+| B. with the installer open (`liveinst`) | 1840 MB (+284) | the installer is Anaconda's WebUI shown in `slitherer`, a Qt WebEngine window (408 MB) with `QtWebEngineProc` (209 MB): not Firefox |
+| C. B with the Plasma-only processes stopped | 1486 MB (-354 against B, -70 against A) | plasmashell, krunner, baloo, kdeconnectd, the panel, the daemon, kded6 and the others in the script's list; compositor, SDDM, polkit-kde-authentication-agent, plasma-keyboard and xdg-desktop-portal were NOT stopped |
+
+C is a proxy, not a session: the installer ran on a bare KWin and looked complete (picture `installer-alone.png` in the run folder), so the
+installer needs a compositor and nothing else of Plasma. A real install-only session also skips the processes C left running
+(about 450 MB more on paper), so the saving is somewhere around 350 to 800 MB of a 4 GB machine, and the start-up work Plasma does.
+
+What the spike did NOT measure, and why: the time saved on real hardware (QEMU on a fast host cannot say), and the memory pressure of
+an install itself (the copy of the image and the package work come on top of every figure here). Both need the real build on the
+real machine.
+
+## Decided and built (Bert, 2026-12-21)
+
+- The row: "Install nisse" (key i) on the live ISO, right under nisse, in place of Computer Settings, which moved inside More Ways to Start there
+  (the theme fits four rows; five overlap the countdown on screens 768 lines or less). The installed menu is unchanged.
+- The way: no second image. The row adds `nisse.install` to the kernel line. `nisse-install-mode.service` (conditional on that word, after
+  livesys and before the display manager) runs `nisse-install-mode`: it writes a session file for this start only (so no login choice exists on
+  an installed system), points the live autologin in `/etc/sddm.conf` at it, and writes one polkit rule so the live user can run `liveinst`
+  without a prompt (the bare session has no polkit agent; the rule names that one action and that one user). The session,
+  `nisse-install-session`, is `dbus-run-session -- kwin_wayland_wrapper ... --exit-with-session /usr/bin/liveinst`: a bare KWin with the
+  installer as its one client, ending when the installer does.
+- Package: `nisse-installer` 0.1-3 (files, unit, preset, this document). Tests: `tests/shell/test_install_mode.sh`, `tests/rpm/test_nisse_installer.sh`,
+  `tests/build/test_kiwi_description.sh`, the art tests of the menu.
+
+## Not proven yet
+
+Nothing here has run as a real start: the session, the polkit rule and the autologin swap are checked as files and text only. Whether SDDM
+takes `nisse-install.desktop` from `/usr/local/share/wayland-sessions`, whether `liveinst` finds its environment under a bare KWin, and what
+the install-only start really saves on the mini PC wait for the ISO rebuild and the install harness run through this start (the ledger task
+stays open for them).

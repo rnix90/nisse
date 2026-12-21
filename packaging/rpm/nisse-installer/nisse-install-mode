@@ -1,0 +1,41 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# nisse-install-mode: the install-only start (ledger N-901e, docs/install-only-start.md). Run by nisse-install-mode.service only when the
+# kernel line has nisse.install (the live ISO's "Install nisse" row), after livesys has set up the live autologin and before the display
+# manager starts. It writes a session file that exists only for this start and points the autologin at it, so the person lands in the
+# installer on a bare compositor instead of the Plasma desktop. Without an autologin section (not live media) it does nothing.
+#
+# The bare session has no polkit prompt (Plasma's agent is not running) and liveinst asks polkit through pkexec, so this also writes one rule: the
+# live user may run that one action without a prompt, for this start only (the file is on the live media's writable layer).
+#
+# Test overrides (never set in production): NISSE_SDDM_CONF, NISSE_SESSION_DIR, NISSE_POLKIT_DIR.
+set -eu
+
+conf="${NISSE_SDDM_CONF:-/etc/sddm.conf}"
+dir="${NISSE_SESSION_DIR:-/usr/local/share/wayland-sessions}"
+rules="${NISSE_POLKIT_DIR:-/etc/polkit-1/rules.d}"
+
+[ -f "$conf" ] && grep -q '^\[Autologin\]' "$conf" || exit 0
+
+mkdir -p "$dir" "$rules"
+cat > "$rules/10-nisse-install.rules" << 'RULES'
+// written by nisse-install-mode for the install-only start: the live user runs the installer without a prompt (no agent runs in this session)
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.fedoraproject.pkexec.liveinst" && subject.user == "liveuser") {
+        return polkit.Result.YES;
+    }
+});
+RULES
+cat > "$dir/nisse-install.desktop" << 'DESKTOP'
+[Desktop Entry]
+Name=nisse Installer
+Comment=Only the installer, without the desktop
+Exec=/usr/libexec/nisse/nisse-install-session
+Type=Application
+DESKTOP
+
+if grep -q '^Session=' "$conf"; then
+    sed -i 's/^Session=.*/Session=nisse-install.desktop/' "$conf"
+else
+    sed -i 's/^\[Autologin\]$/[Autologin]\nSession=nisse-install.desktop/' "$conf"
+fi

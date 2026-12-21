@@ -1,0 +1,2 @@
+# nisse install-only start (N-901e): the unit does nothing unless the kernel line has nisse.install
+enable nisse-install-mode.service

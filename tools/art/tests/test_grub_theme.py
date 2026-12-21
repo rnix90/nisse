@@ -194,7 +194,7 @@ def test_the_mock_is_what_the_theme_draws():
         assert f">{words}<" in svg, words
     assert ">Start from Earlier Snapshots<" not in svg        # N-901d: it moved inside More Ways to Start, so the menu stays four rows
     live = boot_mocks.grub_menu_svg("live")
-    assert ">Start from Earlier Snapshots<" not in live and ">More Ways to Start<" in live and ">Computer Settings<" in live and ">Basic Graphics Mode<" in live
+    assert ">Start from Earlier Snapshots<" not in live and ">More Ways to Start<" in live and ">Install nisse<" in live and ">Basic Graphics Mode<" in live
     assert f'width="{grub_theme.ROW_W}" height="{grub_theme.ROW_H}"' in svg
     # the rows are centered (N-502c): the words sit in the middle of the screen
     assert 'text-anchor="start"' not in svg
@@ -222,7 +222,7 @@ def test_the_files_are_ascii_and_the_generator_makes_the_committed_folder(tmp_pa
 # ---- N-502c: the rows are centered by padding their titles (GRUB's menu has no alignment property)
 
 FIXED_TITLES = ["nisse", "Computer Settings", "More Ways to Start", "Start from Earlier Snapshots", "Go Back to the Last Good Version",
-                "Check This Media and Start nisse", "Basic Graphics Mode", "Start nisse with a Serial Console"]
+                "Check This Media and Start nisse", "Basic Graphics Mode", "Install nisse", "Start nisse with a Serial Console"]
 
 
 def test_the_font_width_model_matches_what_freetype_draws():

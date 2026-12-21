@@ -21,6 +21,18 @@ rpm -qp --filetriggers "$rpmf" 2>/dev/null | grep -q "anaconda-webui" || fail "R
 rpm -qp --requires "$rpmf" | grep -q 'anaconda-core' || fail "RPM must require anaconda-core (it reads the profile)"
 [ "$(rpm -qp --qf '%{LICENSE}' "$rpmf")" = "GPL-2.0-or-later" ] || fail "License must be GPL-2.0-or-later"
 
+# N-901e: the install-only start (a session of its own, a unit that is conditional on nisse.install, a preset that enables it)
+for f in /usr/libexec/nisse/nisse-install-mode /usr/libexec/nisse/nisse-install-session /usr/lib/systemd/system/nisse-install-mode.service \
+         /usr/lib/systemd/system-preset/83-nisse-installer.preset /usr/share/doc/nisse-installer/install-only-start.md; do
+    printf '%s\n' "$files" | grep -qxF "$f" || fail "RPM lacks $f (N-901e)"
+done
+modes="$(rpm -qp --qf '[%{FILEMODES:perms} %{FILENAMES}\n]' "$rpmf")"
+for f in /usr/libexec/nisse/nisse-install-mode /usr/libexec/nisse/nisse-install-session; do
+    grep -q "^-rwxr-xr-x $f\$" <<< "$modes" || fail "$f must be mode 0755"
+done
+member usr/lib/systemd/system-preset/83-nisse-installer.preset | grep -qx 'enable nisse-install-mode.service' || fail "the preset must enable nisse-install-mode.service"
+printf '%s\n' "$files" | grep -q 'wayland-sessions' && fail "the install session file must not ship (it would be a login choice on an installed system); the unit writes it for one start"
+
 conf="$(member etc/anaconda/profile.d/nisse.conf)"
 printf '%s\n' "$conf" | grep -qx 'profile_id = nisse' || fail "profile_id must be nisse"
 printf '%s\n' "$conf" | grep -qx 'os_id = nisse' || fail "must be detected from os-release ID=nisse (Anaconda ignores ID_LIKE)"

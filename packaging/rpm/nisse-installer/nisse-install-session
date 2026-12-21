@@ -1,0 +1,8 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# nisse-install-session: the install-only session (ledger N-901e). A bare KWin with the installer as its one client, on its own session
+# bus (Anaconda cannot start without one); the session ends when the installer does. No panel, no tour, no daemon. SDDM starts it through
+# the session file that nisse-install-mode writes for this start.
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=KDE
+exec dbus-run-session -- kwin_wayland_wrapper --no-lockscreen --no-global-shortcuts --no-kactivities --exit-with-session /usr/bin/liveinst

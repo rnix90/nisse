@@ -149,6 +149,14 @@ basic_at="$(grep -n 'menuentry " *Basic Graphics Mode"' "$T" | head -1 | cut -d:
 more_at="$(grep -n 'submenu " *More Ways to Start"' "$T" | head -1 | cut -d: -f1)"
 [ -n "$basic_at" ] && [ -n "$more_at" ] && [ "$basic_at" -lt "$more_at" ] && ok "Basic Graphics Mode is a row of its own before More Ways to Start (not inside it)" || bad "Basic Graphics Mode is not before More Ways to Start (basic at $basic_at, more at $more_at)"
 grep 'menuentry " *Basic Graphics Mode"' "$T" | grep -q -- '--hotkey=b' && ok "the Basic Graphics Mode row has the b key" || bad "the Basic Graphics Mode row has no b key"
+# N-901e: Install nisse is a row of its own with the i key and the nisse.install kernel word (the install-only start); Computer Settings
+# moved inside More Ways to Start on the live ISO (five rows overlap the countdown on small screens)
+install_at="$(grep -n 'menuentry " *Install nisse"' "$T" | head -1 | cut -d: -f1)"
+fw_at="$(grep -n 'menuentry " *Computer Settings"' "$T" | head -1 | cut -d: -f1)"
+[ -n "$install_at" ] && [ "$install_at" -lt "$more_at" ] && ok "Install nisse is a row of its own before More Ways to Start" || bad "no Install nisse row before More Ways (install at $install_at, more at $more_at)"
+grep 'menuentry " *Install nisse"' "$T" | grep -q -- '--hotkey=i' && ok "the Install nisse row has the i key" || bad "the Install nisse row has no i key"
+sed -n "${install_at:-1},$((${install_at:-1} + 3))p" "$T" | grep -q 'nisse.install' && ok "the Install nisse row adds nisse.install to the kernel line" || bad "the Install nisse row does not add nisse.install"
+[ -n "$fw_at" ] && [ "$fw_at" -gt "$more_at" ] && ok "Computer Settings is inside More Ways to Start on the live ISO" || bad "Computer Settings is not inside More Ways (at $fw_at, more at $more_at)"
 if grep -qE 'menuentry "Start nisse"|menuentry "Test this media|submenu "Troubleshooting|-->' "$T"; then bad "the menu still has a stock Fedora-style entry or an arrow"; else ok "no stock entry names, no arrows"; fi
 grep -q 'set default="0"' "$T" && ok "the default entry is the first one, nisse" || bad "the default entry is not the first"
 grep -q -- '-f \$\${nisse_theme}/theme.txt' "$T" && ok "the theme is used only when it is on the media (else the plain text menu)" || bad "the template does not check that the theme is there"
