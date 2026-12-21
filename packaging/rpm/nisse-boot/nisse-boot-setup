@@ -33,4 +33,5 @@ fi
 
 sh "$tool" sync || echo "nisse-boot-setup: could not write the snapshot menu" >&2
 sh "$tool" menu || echo "nisse-boot-setup: could not write the kernel rows" >&2
+sh "$tool" gfx sync || echo "nisse-boot-setup: could not publish the basic graphics state" >&2
 exit 0

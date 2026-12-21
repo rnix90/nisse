@@ -150,13 +150,12 @@ def frame(body, bg, size=None):
 def grub_menu_svg(kind="installed", size=None):
     """The GRUB menu as the nisse theme draws it (N-502; the rows are centered by padding their titles, N-502c; one layout fits every
     screen size, N-502b: the pieces keep their size and the spacing follows the screen's height). The geometry is the theme's
-    (tools/art/grub_theme.py). 'installed' has the snapshots row; 'live' (the ISO) has only nisse, Computer Settings and More Ways to
-    Start. The countdown line and bar are the timeout's."""
+    (tools/art/grub_theme.py). Installed and live (the ISO) have the same four rows: nisse, Basic Graphics Mode, Computer Settings and
+    More Ways to Start (the snapshots are inside it, N-901d). The countdown line and bar are the timeout's."""
     import grub_theme as gt
     w, h = size or (W, H)
-    rows = ["nisse", "Start from Earlier Snapshots", "Computer Settings", "More Ways to Start"]
-    if kind == "live":
-        rows.remove("Start from Earlier Snapshots")
+    # N-901d: four rows installed and live; Start from Earlier Snapshots is inside More Ways to Start (the theme fits four rows)
+    rows = ["nisse", "Basic Graphics Mode", "Computer Settings", "More Ways to Start"]
     box = gt.layout(w, h, rows=len(rows))
     b = [lockup(w / 2, box["logo"][1], gt.LOGO_W)]
     x, y0 = box["rows"][0], box["rows"][1]

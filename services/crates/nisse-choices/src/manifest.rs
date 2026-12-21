@@ -37,6 +37,10 @@ pub enum Stage {
     FirstBoot,
     #[serde(rename = "installer")]
     Installer,
+    /// Only in Settings (N-901d): a choice that matters after setup, such as basic graphics. The first-boot questions list `firstboot`
+    /// only, and the panel lists every stage.
+    #[serde(rename = "settings")]
+    Settings,
 }
 
 impl Stage {
@@ -44,6 +48,7 @@ impl Stage {
         match s {
             "firstboot" => Some(Stage::FirstBoot),
             "installer" => Some(Stage::Installer),
+            "settings" => Some(Stage::Settings),
             _ => None,
         }
     }
@@ -235,7 +240,7 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, String> {
     ascii_text("title", &raw.title)?;
     ascii_text("description", &raw.description)?;
     let stage =
-        Stage::parse(&raw.stage).ok_or_else(|| format!("stage {:?} must be firstboot or installer", raw.stage))?;
+        Stage::parse(&raw.stage).ok_or_else(|| format!("stage {:?} must be firstboot, installer or settings", raw.stage))?;
     let kind = match raw.kind.as_str() {
         "bool" => Kind::Bool,
         "enum" => Kind::Enum,

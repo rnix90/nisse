@@ -90,8 +90,10 @@ case "$menu" in *"nisse|"*"Start nisse with Kernel 6.18.2-100.fc44|"*) case "$me
 case "$okrows" in 1) ok "the rows: nisse for the newest kernel, the faked older one and the rescue kernel under More Ways" ;; *) bad "unexpected rows: $menu" ;; esac
 
 # ---- the screen
-rows=3
-g 'echo "RES: $(S test -f /boot/grub2/nisse-boot.cfg && echo yes || echo no)"' 30 | grep -qx yes && rows=4
+# N-901d: four rows, installed or live: nisse, Basic Graphics Mode, Computer Settings, More Ways to Start (the snapshots are inside More Ways)
+rows=4
+snaps=no
+g 'echo "RES: $(S test -f /boot/grub2/nisse-boot.cfg && echo yes || echo no)"' 30 | grep -qx yes && snaps=yes
 start_menu
 V shot "$work/menu.png" >/dev/null       # before any key: a key stops the countdown, and the countdown line and bar go with it
 words="$(V serial | tr -d '')"
@@ -100,7 +102,7 @@ python tools/vm/grub_check.py menu --rows "$rows" "$work/menu.png" && ok "the me
 mkdir -p docs/screenshots && cp "$work/menu.png" docs/screenshots/n502-grub-installed.png 2>/dev/null
 # the words on the serial copy of the menu: nisse's rows, not Fedora's list ("nisse (6.19.10-300.fc44.x86_64) 0.2")
 case "$words" in *"nisse ("*) bad "the stock Fedora list is showing (a row titled with a kernel version), not nisse's rows" ;; *) ok "no row is titled with a kernel version" ;; esac
-for want in "Start from Earlier Snapshots" "Computer Settings" "More Ways to Start"; do
+for want in "Basic Graphics Mode" "Computer Settings" "More Ways to Start"; do
     case "$words" in *"$want"*) ok "the menu has the row: $want" ;; *) bad "the menu lacks the row: $want" ;; esac
 done
 
@@ -111,9 +113,17 @@ boot_to_login || { bad "the first row (nisse) did not boot to a login"; exit 1; 
 show_menu
 V key m >/dev/null; sleep 1.5
 V shot "$work/more.png" >/dev/null; cp "$work/more.png" docs/screenshots/n502-grub-more-ways.png 2>/dev/null
+[ "$snaps" = yes ] && { V key down >/dev/null; sleep 0.5; }      # the first row of More Ways is Start from Earlier Snapshots when there are snapshots
 V key ret >/dev/null
 boot_to_login || { bad "the More Ways row did not boot to a login"; exit 1; }
 [ "$(g 'echo "RES: $(grep -c nisse_e2e_older /proc/cmdline)"' 30)" = 1 ] && ok "the hotkey m, then the first row, booted the older kernel entry" || bad "More Ways did not boot the older entry (cmdline: $(g 'echo "RES: $(cat /proc/cmdline)"' 30); its options: $(g 'echo "RES: $(S sh -c "grep -h ^options /boot/loader/nisse-more/*.conf" | tr -s " " | tr "\n" "|")"' 30))"
+
+# ---- N-901d: the b key starts basic graphics: the same newest kernel with nomodeset (and, being a one-off choice, no change of mode)
+show_menu
+V key b >/dev/null
+boot_to_login || { bad "the Basic Graphics Mode row (b) did not boot to a login"; exit 1; }
+[ "$(g 'echo "RES: $(grep -cw nomodeset /proc/cmdline)"' 30)" = 1 ] && ok "the b key booted with nomodeset on the kernel line" || bad "b did not add nomodeset (cmdline: $(g 'echo "RES: $(cat /proc/cmdline)"' 30))"
+[ "$(g 'echo "RES: $(S nisse-boot gfx status | grep -c mode=normal)"' 30)" = 1 ] && ok "the hand-picked row did not change the mode (it stays normal)" || bad "the b row changed the mode"
 
 # ---- the fallback: without nisse's file the stock Fedora list is shown and boots
 V run 'S rm -f /boot/grub2/nisse-menu.cfg /boot/grub2/nisse-more.cfg' 30 >/dev/null

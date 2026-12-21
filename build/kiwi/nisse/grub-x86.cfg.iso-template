@@ -65,6 +65,11 @@ menuentry "                                       nisse" --class nisse --class g
 	linux ($$root)${bootpath}/${kernel_file} ${boot_options}
 	initrd ($$root)${bootpath}/${initrd_file}
 }
+# N-901d: a visible row with the b key, because GRUB 2.12 cannot hide a row and a hotkey needs one on the screen
+menuentry "                         Basic Graphics Mode" --class nisse --class gnu-linux --class os --hotkey=b --id basic {
+	linux ($$root)${bootpath}/${kernel_file} ${boot_options} $${basicgfx}
+	initrd ($$root)${bootpath}/${initrd_file}
+}
 if [ "$$grub_platform" == "efi" ]; then
 	menuentry "                           Computer Settings" --class nisse --class gnu-linux --class os --id firmware {
 		fwsetup
@@ -73,10 +78,6 @@ fi
 submenu "                          More Ways to Start" --class nisse --class gnu-linux --class os --hotkey=m --id more {
 	menuentry "              Check This Media and Start nisse" --class nisse --class gnu-linux --class os --id check {
 		linux ($$root)${bootpath}/${kernel_file} ${boot_options} rd.live.check
-		initrd ($$root)${bootpath}/${initrd_file}
-	}
-	menuentry "             Start nisse in Basic Graphics Mode" --class nisse --class gnu-linux --class os --id basic {
-		linux ($$root)${bootpath}/${kernel_file} ${boot_options} $${basicgfx}
 		initrd ($$root)${bootpath}/${initrd_file}
 	}
 	menuentry "               Start nisse with a Serial Console" --class nisse --class gnu-linux --class os --hotkey=s --id serial {

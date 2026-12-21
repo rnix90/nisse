@@ -11,7 +11,8 @@ member() { rpm2cpio "$rpmf" | cpio -i --to-stdout --quiet "./$1"; }
 
 files="$(rpm -qlp "$rpmf")"
 for f in /usr/bin/nisse-boot /usr/libexec/nisse/nisse-boot-setup /etc/grub.d/07_nisse_graphics /etc/grub.d/10_nisse_basic /etc/grub.d/09_nisse_fallback /etc/grub.d/09_nisse_menu \
-         /usr/lib/systemd/system/nisse-gfx-good.service /etc/grub.d/11_nisse_snapshots /etc/grub.d/30_nisse_firmware /etc/grub.d/35_nisse_more_ways /etc/grub.d/98_nisse_menu_refresh /usr/lib/kernel/install.d/91-nisse-boot-menu.install \
+         /usr/lib/systemd/system/nisse-gfx-good.service /usr/libexec/nisse/nisse-gfx-setup /usr/libexec/nisse/nisse-gfx-notice \
+         /etc/xdg/autostart/nisse-gfx-notice.desktop /usr/share/nisse/choices.d/95-basic-graphics.toml /etc/grub.d/11_nisse_snapshots /etc/grub.d/30_nisse_firmware /etc/grub.d/35_nisse_more_ways /etc/grub.d/98_nisse_menu_refresh /usr/lib/kernel/install.d/91-nisse-boot-menu.install \
          /usr/lib/systemd/system/nisse-boot-setup.service /usr/lib/systemd/system/nisse-boot-sync.service \
          /usr/lib/systemd/system/nisse-boot-sync.path /usr/lib/systemd/system-preset/84-nisse-boot.preset \
          /usr/lib/tmpfiles.d/nisse-boot.conf /usr/lib/systemd/user/grub-boot-success.service.d/10-nisse-armed.conf \
@@ -37,7 +38,7 @@ done
 
 # executable: the tool and the two GRUB snippets (grub2-mkconfig runs the snippets from /etc/grub.d)
 modes="$(rpm -qp --qf '[%{FILEMODES:perms} %{FILENAMES}\n]' "$rpmf")"
-for s in /usr/bin/nisse-boot /usr/libexec/nisse/nisse-boot-setup /etc/grub.d/07_nisse_graphics /etc/grub.d/10_nisse_basic /etc/grub.d/09_nisse_fallback /etc/grub.d/09_nisse_menu /etc/grub.d/11_nisse_snapshots \
+for s in /usr/bin/nisse-boot /usr/libexec/nisse/nisse-boot-setup /usr/libexec/nisse/nisse-gfx-setup /usr/libexec/nisse/nisse-gfx-notice /etc/grub.d/07_nisse_graphics /etc/grub.d/10_nisse_basic /etc/grub.d/09_nisse_fallback /etc/grub.d/09_nisse_menu /etc/grub.d/11_nisse_snapshots \
          /etc/grub.d/30_nisse_firmware /etc/grub.d/35_nisse_more_ways /etc/grub.d/98_nisse_menu_refresh /usr/lib/kernel/install.d/91-nisse-boot-menu.install; do
     grep -q "^-rwxr-xr-x $s\$" <<< "$modes" || fail "$s must be mode 0755"
 done
@@ -56,12 +57,25 @@ done
 grep -q 'save_env nisse_started nisse_cut nisse_gfx_mode nisse_gfx_why' "$scratch/07_nisse_graphics.cfg" || fail "07_nisse_graphics must save nisse's own four variables"
 grep -q 'boot_counter\|boot_success' "$scratch/07_nisse_graphics.cfg" && fail "07_nisse_graphics must not touch boot_counter or boot_success (the rollback net's)"
 grep -q 'nisse-basic.cfg' "$scratch/10_nisse_basic.cfg" && grep -q 'if \[ -f ${prefix}/nisse-basic.cfg \]' "$scratch/10_nisse_basic.cfg" || fail "10_nisse_basic must source nisse-basic.cfg only when it exists"
+cmp -s <(member usr/share/nisse/choices.d/95-basic-graphics.toml) packaging/rpm/nisse-boot/choice-basic-graphics.toml || fail "the Basic Graphics Mode manifest differs from its source"
+grep -qx 'stage = "settings"' packaging/rpm/nisse-boot/choice-basic-graphics.toml && grep -qx 'boot = false' packaging/rpm/nisse-boot/choice-basic-graphics.toml || fail "the Basic Graphics Mode choice must be Settings-only and kept out of the boot-time apply"
+engine="$(ls services/target/debug/nisse-choices services/target/release/nisse-choices 2>/dev/null | head -1 || true)"
+if [ -n "$engine" ]; then
+    mkdir -p "$scratch/choices.d" && member usr/share/nisse/choices.d/95-basic-graphics.toml > "$scratch/choices.d/95-basic-graphics.toml"
+    "$engine" validate "$scratch/choices.d" >/dev/null || fail "nisse-choices validate rejects the Basic Graphics Mode manifest"
+    echo "ok   the Basic Graphics Mode manifest passes nisse-choices validate"
+fi
+member etc/xdg/autostart/nisse-gfx-notice.desktop | grep -qx 'Exec=/usr/libexec/nisse/nisse-gfx-notice' || fail "the notice autostart must run nisse-gfx-notice"
 member usr/lib/systemd/system/nisse-gfx-good.service | grep -qx 'ExecStart=/usr/bin/nisse-boot gfx watch' || fail "nisse-gfx-good.service must run nisse-boot gfx watch"
 member usr/lib/systemd/system/nisse-gfx-good.service | grep -qx 'ConditionKernelCommandLine=!rd.live.image' || fail "nisse-gfx-good.service must not run on live media (it cannot save a variable there)"
 member usr/lib/systemd/system-preset/84-nisse-boot.preset | grep -qx 'enable nisse-gfx-good.service' || fail "the preset must enable nisse-gfx-good.service"
 grep -q '07_nisse_graphics' "$scratch/usr/libexec/nisse/nisse-boot-setup" && grep -q '10_nisse_basic' "$scratch/usr/libexec/nisse/nisse-boot-setup" || fail "nisse-boot-setup must regenerate grub.cfg when it lacks the two basic-graphics snippets"
 grep -q 'nisse_fallback' "$scratch/09_nisse_fallback.cfg" && grep -q 'boot_counter' "$scratch/09_nisse_fallback.cfg" || fail "09_nisse_fallback does not read the countdown and the fallback name"
-grep -q -- '--id nisse-snapshots' "$scratch/11_nisse_snapshots.cfg" && grep -q -- '--id nisse-rollback' "$scratch/11_nisse_snapshots.cfg" || fail "11_nisse_snapshots lacks the submenu or the rollback entry"
+grep -q -- '--id nisse-rollback' "$scratch/11_nisse_snapshots.cfg" || fail "11_nisse_snapshots lacks the rollback entry"
+# N-901d (Bert, 2026-12-21): the Earlier Snapshots submenu is inside More Ways to Start, so the menu stays four rows; the rollback entry stays top level
+grep -q -- '--id nisse-snapshots' "$scratch/11_nisse_snapshots.cfg" && fail "the Earlier Snapshots submenu must not be a top-level row any more"
+grep -q -- '--id nisse-snapshots' "$scratch/35_nisse_more_ways.cfg" && grep -q 'nisse-boot.cfg' "$scratch/35_nisse_more_ways.cfg" || fail "35_nisse_more_ways must hold the Earlier Snapshots submenu (read from nisse-boot.cfg)"
+grep -q -- '-f ${prefix}/nisse-more.cfg -o -f ${prefix}/nisse-boot.cfg' "$scratch/35_nisse_more_ways.cfg" || fail "More Ways to Start must show when either the older kernels or the snapshots exist"
 # the rollback entry's commands are in the static snippet (so GRUB's own fallback covers a missing kernel); the file only sets variables
 grep -q 'linux ${nisse_rb_linux} ${nisse_rb_options}' "$scratch/11_nisse_snapshots.cfg" || fail "the rollback entry must start the kernel from variables"
 
@@ -74,7 +88,7 @@ grep -qE "submenu ' *More Ways to Start'" "$scratch/35_nisse_more_ways.cfg" && g
 f="$scratch/30_nisse_firmware.cfg"
 grep -qE "menuentry ' *Computer Settings'" "$f" && grep -q 'fwsetup' "$f" && grep -q "'uefi-firmware'" "$f" || fail "30_nisse_firmware must offer Computer Settings (fwsetup) under Fedora's id uefi-firmware"
 grep -q "UEFI Firmware Settings" "$f" && fail "30_nisse_firmware still says UEFI Firmware Settings"
-grep -qE "submenu ' *Start from Earlier Snapshots'" "$scratch/11_nisse_snapshots.cfg" || fail "11_nisse_snapshots must name its submenu Start from Earlier Snapshots"
+grep -qE "submenu ' *Start from Earlier Snapshots'" "$scratch/35_nisse_more_ways.cfg" || fail "35_nisse_more_ways must name its submenu Start from Earlier Snapshots"
 grep -qE "menuentry ' *Go Back to the Last Good Version'" "$scratch/11_nisse_snapshots.cfg" || fail "11_nisse_snapshots must name the rollback entry Go Back to the Last Good Version"
 grep -q "nisse snapshots\|nisse rollback boot" "$scratch"/*.cfg && fail "an old menu name is still in a snippet"
 # Fedora's own firmware snippet would add a second row: the package switches it off now and after every grub2-tools update

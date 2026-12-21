@@ -337,7 +337,7 @@ inc="$work/boot/grub2/nisse-menu.cfg"; incmore="$work/boot/grub2/nisse-more.cfg"
 [ "$rc" = 0 ] && ok "menu: exit 0" || bad "menu: exit $rc: $out"
 [ "$(ls "$main" | wc -l)" = 1 ] && [ -f "$main/$MID-$K2.conf" ] && ok "menu: the main directory holds one file, the newest kernel's (by version, with the file's own name and so its own id)" || bad "menu: main dir: $(ls "$main")"
 pad39="$(n=39; while [ $n -gt 0 ]; do printf '\302\240'; n=$((n - 1)); done)"
-pad26="$(n=26; while [ $n -gt 0 ]; do printf '\302\240'; n=$((n - 1)); done)"
+pad25="$(n=25; while [ $n -gt 0 ]; do printf '\302\240'; n=$((n - 1)); done)"
 [ "$(head -1 "$main/$MID-$K2.conf")" = "title ${pad39}nisse" ] && [ "$(grep -c '^title' "$main/$MID-$K2.conf")" = 1 ] && ok "menu: the row is titled nisse, centered with 39 no-break spaces (the BLS parser strips plain ones), one title, no version, nothing from the file's own title" || bad "menu: main title: $(grep '^title' "$main/$MID-$K2.conf")"
 # N-901d: the copy differs from the file in its title and in ONE word at the end of the options line: $nisse_gfx, a GRUB variable that is empty
 # or "nomodeset" (07_nisse_graphics sets it), the way Fedora's tuned adds $tuned_params
@@ -347,7 +347,7 @@ grep -q '^options .* \$nisse_gfx$' "$more/$MID-$K1.conf" && grep -q '^options .*
 # the Basic Graphics Mode row: one file, the newest kernel, nomodeset in its options, the b key, its own id
 basic="$work/boot/loader/nisse-basic"; incbasic="$work/boot/grub2/nisse-basic.cfg"
 [ "$(ls "$basic" 2>/dev/null | wc -l)" = 1 ] && [ -f "$basic/$MID-$K2-basic.conf" ] && ok "menu: the Basic Graphics Mode directory holds one file, for the newest kernel, with an id of its own" || bad "menu: basic dir: $(ls "$basic" 2>&1)"
-[ "$(head -1 "$basic/$MID-$K2-basic.conf")" = "title ${pad26}Basic Graphics Mode" ] && [ "$(grep -c '^title' "$basic/$MID-$K2-basic.conf")" = 1 ] && ok "menu: the row is titled Basic Graphics Mode, centered with 26 no-break spaces like More Ways to Start" || bad "menu: basic title: $(grep '^title' "$basic/$MID-$K2-basic.conf" | od -c | head -3)"
+[ "$(head -1 "$basic/$MID-$K2-basic.conf")" = "title ${pad25}Basic Graphics Mode" ] && [ "$(grep -c '^title' "$basic/$MID-$K2-basic.conf")" = 1 ] && ok "menu: the row is titled Basic Graphics Mode, centered with 25 no-break spaces (the menu's titles come to 44 characters: nisse 39+5, More Ways 26+18)" || bad "menu: basic title: $(grep '^title' "$basic/$MID-$K2-basic.conf" | od -c | head -3)"
 grep -q '^options .* nomodeset$' "$basic/$MID-$K2-basic.conf" && ! grep -q 'nisse_gfx' "$basic/$MID-$K2-basic.conf" && ok "menu: the basic row's options end in nomodeset (written out, not a variable)" || bad "menu: basic options: $(grep '^options' "$basic/$MID-$K2-basic.conf")"
 grep -qx 'grub_hotkey b' "$basic/$MID-$K2-basic.conf" && [ "$(grep -c '^grub_hotkey' "$basic/$MID-$K2-basic.conf")" = 1 ] && ok "menu: the basic row has the b key (grub_hotkey)" || bad "menu: basic hotkey: $(grep '^grub_' "$basic/$MID-$K2-basic.conf")"
 grep -q '^linux /vmlinuz-'"$K2"'$' "$basic/$MID-$K2-basic.conf" && grep -q "initramfs-$K2" "$basic/$MID-$K2-basic.conf" && ok "menu: the basic row starts the newest kernel and its initramfs" || bad "menu: basic kernel lines: $(grep -E '^(linux|initrd)' "$basic/$MID-$K2-basic.conf")"
@@ -413,6 +413,41 @@ out="$(run gfx normal)"; rc=$?
 # running: what the kernel was really started with
 printf 'BOOT_IMAGE=/vmlinuz root=UUID=1 ro quiet nomodeset\n' > "$work/cmdline"
 echo "$(run gfx status)" | grep -qx 'running=basic' && ok "gfx status: running=basic when the kernel command line has nomodeset" || bad "gfx running: $(run gfx status)"
+# sync (every boot, root): publishes the state for the notice, records the answer when GRUB switched by itself, and uses the reason up
+fresh
+export NISSE_RUN_DIR="$work/run"; mkdir -p "$work/run"
+printf '#!/bin/sh\necho "$@" >> "%s/choicescalls"\n' "$work" > "$work/choices"; chmod +x "$work/choices"; export NISSE_CHOICES_TOOL="$work/choices"
+printf 'nisse_gfx_mode=basic\nnisse_gfx_why=cutshort\n' >> "$work/grubenv"
+printf 'BOOT_IMAGE=/vmlinuz root=UUID=1 ro quiet nomodeset\n' > "$work/cmdline"
+out="$(run gfx sync)"; rc=$?
+[ "$rc" = 0 ] && ok "gfx sync: exit 0" || bad "gfx sync: rc=$rc $out"
+grep -qx 'why=cutshort' "$work/run/nisse-gfx" && grep -qx 'running=basic' "$work/run/nisse-gfx" && grep -qx 'mode=basic' "$work/run/nisse-gfx" && ok "gfx sync: /run/nisse-gfx says basic, running basic, why cutshort (a file anyone can read, for the notice)" || bad "gfx sync: $(cat "$work/run/nisse-gfx" 2>&1)"
+[ "$(stat -c %a "$work/run/nisse-gfx")" = 644 ] && ok "gfx sync: the state file is world-readable" || bad "gfx sync: mode $(stat -c %a "$work/run/nisse-gfx")"
+grep -qx 'set basic-graphics true' "$work/choicescalls" && ok "gfx sync: the Settings switch's answer is recorded as on, so the choices engine does not undo what GRUB did" || bad "gfx sync: choices calls: $(cat "$work/choicescalls" 2>&1)"
+! env_has_key nisse_gfx_why && has_env "nisse_gfx_mode=basic" && ok "gfx sync: the reason is used up (so the notice shows once), the mode stays basic" || bad "gfx sync: env=$(cat "$work/grubenv")"
+: > "$work/choicescalls"; run gfx sync >/dev/null
+[ ! -s "$work/choicescalls" ] && grep -qx 'why=' "$work/run/nisse-gfx" && ok "gfx sync: the next boot has no reason, records nothing and the file says so" || bad "gfx sync (second): $(cat "$work/choicescalls") / $(cat "$work/run/nisse-gfx")"
+printf 'BOOT_IMAGE=/vmlinuz root=UUID=1 ro quiet\n' > "$work/cmdline"
+run gfx normal >/dev/null; run gfx sync >/dev/null
+grep -qx 'mode=normal' "$work/run/nisse-gfx" && grep -qx 'running=normal' "$work/run/nisse-gfx" && ok "gfx sync: normal mode is published too" || bad "gfx sync (normal): $(cat "$work/run/nisse-gfx")"
+unset NISSE_RUN_DIR NISSE_CHOICES_TOOL
+
+# the Settings switch's helper (nisse-gfx-setup): true -> basic, false -> normal, status says what the person can read without being root
+gfx="$dir/nisse-gfx-setup"
+fresh
+export NISSE_RUN_DIR="$work/run"; mkdir -p "$work/run"
+printf '#!/bin/sh\necho "$@" >> "%s/boottool"\n' "$work" > "$work/booltool"; cp "$work/booltool" "$work/nbt"; chmod +x "$work/nbt"
+NISSE_BOOT_TOOL="$work/nbt" sh "$gfx" true; grep -qx 'gfx basic' "$work/boottool" && ok "nisse-gfx-setup true: switches to basic graphics (nisse-boot gfx basic)" || bad "nisse-gfx-setup true: $(cat "$work/boottool" 2>&1)"
+NISSE_BOOT_TOOL="$work/nbt" sh "$gfx" false; grep -qx 'gfx normal' "$work/boottool" && ok "nisse-gfx-setup false: back to normal graphics (nisse-boot gfx normal)" || bad "nisse-gfx-setup false: $(cat "$work/boottool")"
+printf 'mode=basic\nrunning=basic\nwhy=\n' > "$work/run/nisse-gfx"
+[ "$(sh "$gfx" status)" = true ] && ok "nisse-gfx-setup status: true when /run/nisse-gfx says the mode is basic (readable by any user)" || bad "nisse-gfx-setup status: $(sh "$gfx" status)"
+printf 'mode=normal\nrunning=normal\nwhy=\n' > "$work/run/nisse-gfx"
+[ "$(sh "$gfx" status)" = false ] && ok "nisse-gfx-setup status: false when normal" || bad "nisse-gfx-setup status normal: $(sh "$gfx" status)"
+rm -f "$work/run/nisse-gfx"
+[ "$(sh "$gfx" status)" = false ] && ok "nisse-gfx-setup status: false with no state file (nothing has been switched)" || bad "nisse-gfx-setup status (no file): $(sh "$gfx" status)"
+sh "$gfx" maybe >/dev/null 2>&1; [ $? != 0 ] && ok "nisse-gfx-setup: an unknown word is an error" || bad "nisse-gfx-setup accepted a stray word"
+unset NISSE_RUN_DIR
+
 # watch: after the wait (here one second) the start is marked good; with a person signed in it is marked at once; a stop before either leaves it counted
 fresh
 printf 'nisse_started=1\nnisse_cut=1\n' >> "$work/grubenv"
@@ -480,6 +515,7 @@ printf '### BEGIN /etc/grub.d/09_nisse_fallback ###
 sh "$setup" >/dev/null 2>&1
 grep -q "grub.cfg" "$work/mkconfigcalls" && ok "setup: regenerates grub.cfg when it has no 09_nisse_menu (an install from before the themed menu)" || bad "setup: kept a grub.cfg without the menu snippet"
 [ -f "$work/boot/grub2/nisse-menu.cfg" ] && ok "setup: writes the kernel rows (nisse-boot menu)" || bad "setup: no kernel rows"
+grep -q 'gfx sync' "$setup" && ok "setup: runs nisse-boot gfx sync every boot" || bad "setup: no gfx sync"
 printf '### 09_nisse_fallback ###
 ### 09_nisse_menu ###
 ### 07_nisse_graphics ###

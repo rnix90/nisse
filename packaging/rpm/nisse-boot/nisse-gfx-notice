@@ -1,0 +1,41 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# nisse-gfx-notice: tells the person, once per start, why basic graphics is on (ledger N-901d). Started at every graphical login by
+# /etc/xdg/autostart/nisse-gfx-notice.desktop, as that person. /run/nisse-gfx is written at every boot by nisse-boot gfx sync (world-readable):
+# mode, running (what the kernel was really started with), why (cutshort when GRUB turned basic graphics on after two cut-short starts)
+# and boot (this start's id). What this person has been told is that id in their own state folder.
+#
+# Plasma's notification service may not be up yet at login, so a notice that cannot be sent is tried again for about a minute and is only
+# remembered once it was sent.
+#
+# Test overrides (never set in production): NISSE_RUN_DIR, NISSE_NOTIFY, NISSE_SLEEP, XDG_STATE_HOME.
+set -u
+
+state_file="${NISSE_RUN_DIR:-/run}/nisse-gfx"
+notify="${NISSE_NOTIFY:-notify-send}"
+sleeper="${NISSE_SLEEP:-sleep}"
+marker_dir="${XDG_STATE_HOME:-${HOME:-/tmp}/.local/state}/nisse"
+marker="$marker_dir/gfx-notice-seen"
+
+value() { [ -f "$state_file" ] && sed -n "s/^$1=//p" "$state_file" | tail -n 1; }
+
+[ "$(value why)" = cutshort ] || exit 0
+[ "$(value running)" = basic ] || exit 0
+boot="$(value boot)"
+[ -n "$boot" ] || boot=0
+[ "$(cat "$marker" 2>/dev/null)" = "$boot" ] && exit 0
+
+title="nisse started with basic graphics"
+# one short sentence each (N-518a): what happened, why, and where to undo it
+body="The last two starts were cut short, so nisse is using Basic Graphics Mode. To try normal graphics again, turn off Basic Graphics Mode in Settings."
+
+tries=0
+while [ "$tries" -lt 20 ]; do
+    if "$notify" --app-name=nisse -- "$title" "$body" >/dev/null 2>&1; then
+        mkdir -p "$marker_dir" && printf '%s\n' "$boot" > "$marker"
+        exit 0
+    fi
+    tries=$((tries + 1))
+    "$sleeper" 3
+done
+exit 1

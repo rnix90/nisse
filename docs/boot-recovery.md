@@ -24,7 +24,7 @@ and the snapshots are `docs/snapshots.md`.
 | Piece | What it does |
 |---|---|
 | `/etc/grub.d/09_nisse_fallback` | After Fedora's counting: when `boot_counter` is -1 (the countdown ran out), `boot_success` is 0 and `nisse_fallback` is set, `default` becomes that entry and `fallback=0` names the first entry as GRUB's own way out. |
-| `/etc/grub.d/11_nisse_snapshots` | The "Start from Earlier Snapshots" submenu (from `nisse-boot.cfg`, if it exists) and the "Go Back to the Last Good Version" entry (if `nisse-rollback.cfg` exists, so it is in the menu only while armed). Static: nothing here changes when snapshots do. |
+| `/etc/grub.d/11_nisse_snapshots` | The "Go Back to the Last Good Version" entry (if `nisse-rollback.cfg` exists, so it is in the menu only while armed). Static: nothing here changes when snapshots do. The "Start from Earlier Snapshots" submenu (from `nisse-boot.cfg`, if it exists) is inside "More Ways to Start" since N-901d (`35_nisse_more_ways`): the theme fits four rows and Basic Graphics Mode made a fifth. |
 | `/etc/grub.d/09_nisse_menu`, `35_nisse_more_ways`, `98_nisse_menu_refresh`, `30_nisse_firmware` | The themed menu's kernel rows (N-502, see `docs/boot-art.md`): `nisse-boot menu` writes copies of the BootLoaderSpec files with a plain title into `/boot/loader/nisse-main` ("nisse", the newest kernel) and `nisse-more` (the older and the rescue kernel, for "More Ways to Start") and the pointer files that set GRUB's `blsdir` to them; `09_nisse_menu` sources the pointer, so Fedora's own `blscfg` lists nisse's rows, and with no pointer file the stock list shows. A kernel-install plugin and `nisse-boot-setup` keep the rows current. Fedora's `30_uefi-firmware` is switched off in favor of "Computer Settings". |
 | `nisse-boot sync` | Writes `/boot/grub2/nisse-boot.cfg`: the 10 newest snapshots whose kernel is still in `/boot`, newest first, titled `#N date description`. Atomic, syntax-checked with `grub2-script-check`, unchanged content is not rewritten. |
 | `nisse-boot arm [--tries N] SNAPSHOT` | For N-308. Writes the rollback file, protects the snapshot from snapper cleanup, then arms GRUB last (`boot_counter=N`, `boot_success=0`, `nisse_fallback`). Default N is 3: three boots in a row that never finish, and the fourth starts the snapshot. |
@@ -73,13 +73,24 @@ a black screen) leaves it counted. The unit does not run on live media, which ca
 - `07_nisse_graphics` (the counter), `10_nisse_basic` (the row), `nisse-boot menu` (`$nisse_gfx` on every row, and the one-file
   directory `loader/nisse-basic` with `nisse-basic.cfg`), `nisse-boot gfx good | basic | normal | status | watch`.
 - The row is "Basic Graphics Mode" under "nisse", with the b key, the newest kernel and `nomodeset` written out. More Ways to Start
-  holds no copy.
+  holds no copy. The menu is four rows (nisse, Basic Graphics Mode, Computer Settings, More Ways to Start): "Start from Earlier Snapshots" is the
+  first row inside More Ways (m, then Enter), so going back is two keypresses; Bert chose this, 2026-12-21, over a five-row layout (rows would
+  overlap the countdown on screens 768 lines or less).
 - `nisse-boot-setup` regenerates `grub.cfg` once on a system that has the package but not the two new snippets.
+
+### The system side
+
+| Piece | What it does |
+|---|---|
+| `nisse-boot gfx sync` (every boot, from `nisse-boot-setup`) | writes `/run/nisse-gfx` (mode, running, why, boot id; readable by every user); when GRUB turned basic graphics on by itself it records the Settings answer as on (the choices engine enforces the answer or the default, and would otherwise turn it off again) and uses the reason up |
+| `nisse-gfx-notice` (autostart at login, as the person) | says once per start why basic graphics is on, and where to turn it off |
+| choice `basic-graphics` (stage `settings`, Settings only; `nisse-gfx-setup`) | the switch that turns basic graphics off ("try normal graphics again") or on by hand; applies at the next start; kept out of the boot-time apply |
+| stage `settings` in `nisse-choices` | keeps a choice off the first-boot questions (they list `firstboot`); the panel now lists every stage |
 
 ### Not yet (still N-901d)
 
-The notice that says why basic graphics is on, the Settings switch "Try Normal Graphics Again", the live ISO's own row and an
-installed-disk QEMU proof (two hard power-offs, the third start has `nomodeset`, the hotkey) wait for the ISO rebuild.
+An installed-disk QEMU proof (two hard power-offs, the third start has `nomodeset`, the notice, the switch, the b key: the b-key and
+menu checks are written in `tests/e2e/test_grub_menu_installed.sh` and have not been run) waits for the ISO rebuild.
 
 ## Limits, said plainly
 

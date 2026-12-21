@@ -9,10 +9,10 @@
 #   nisse-boot clear                 the system is healthy: disarm, and tell GRUB the boot succeeded
 #   nisse-boot status                what is armed (key=value lines)
 #   nisse-boot fixenv                remove env_block from the GRUB environment so GRUB can save its variables
-#   nisse-boot gfx good|basic|normal|status|watch
+#   nisse-boot gfx good|basic|normal|status|sync|watch
 #                                    basic graphics (N-901d): GRUB counts cut-short starts (07_nisse_graphics) and, after two, starts with
 #                                    nomodeset; "good" marks this start good, "basic" and "normal" switch the mode by hand, "status" says
-#                                    what is going on (key=value lines), "watch" is the boot-time service that marks a start good
+#                                    what is going on (key=value lines), "sync" (every boot) publishes it for the notice, "watch" is the boot-time service that marks a start good
 #   nisse-boot reconcile             drop an arm that GRUB no longer has (a fallback boot runs a read-only snapshot and
 #                                    cannot remove the real root's state file; nisse-boot clear there only disarms GRUB)
 #
@@ -205,7 +205,7 @@ cmd_sync() {
 # parser skips every space and tab after the key, so the padding is U+00A0 (no-break space), written here as its UTF-8 bytes to keep
 # this file ASCII. main_pad is what tools/art/grub_theme.py works out for the title (a test keeps them equal).
 main_pad=39
-basic_pad=26
+basic_pad=25
 padding() {
     n="$1"
     while [ "$n" -gt 0 ]; do
@@ -432,6 +432,24 @@ cmd_gfx() {
             echo "why=$(env_value nisse_gfx_why)"
             if grep -qw nomodeset "$cmdline_file" 2>/dev/null; then echo "running=basic"; else echo "running=normal"; fi
             ;;
+        sync)
+            # nisse-boot-setup, every boot (root): state for the notice (/run/nisse-gfx, readable by every user), and when GRUB switched to
+            # basic graphics by itself, the Settings switch's answer is recorded as on (the choices engine enforces the answer or the default,
+            # and the default is off: without this it would turn basic graphics off again) and the reason is used up, so the notice shows once
+            mode="$(env_value nisse_gfx_mode)"
+            [ "$mode" = basic ] || mode=normal
+            why="$(env_value nisse_gfx_why)"
+            if grep -qw nomodeset "$cmdline_file" 2>/dev/null; then running=basic; else running=normal; fi
+            rundir="${NISSE_RUN_DIR:-/run}"
+            if [ -d "$rundir" ]; then
+                printf 'mode=%s\nrunning=%s\nwhy=%s\nboot=%s\n' "$mode" "$running" "$why" "$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)" > "$rundir/.nisse-gfx.$$" &&
+                    chmod 644 "$rundir/.nisse-gfx.$$" && mv -f "$rundir/.nisse-gfx.$$" "$rundir/nisse-gfx"
+            fi
+            if [ "$why" = cutshort ]; then
+                "${NISSE_CHOICES_TOOL:-/usr/bin/nisse-choices}" set basic-graphics true >/dev/null 2>&1 || echo "nisse-boot: could not record the basic graphics answer" >&2
+                "$editenv" - unset nisse_gfx_why || die "grub2-editenv failed"
+            fi
+            ;;
         watch)
             # nisse-gfx-good.service: a start is good once 3 minutes have gone by or a person has signed in, whichever is first; a clean
             # shutdown before either (a person holding the power button at a black screen) leaves it counted
@@ -446,7 +464,7 @@ cmd_gfx() {
             cmd_gfx good
             ;;
         *)
-            echo "usage: nisse-boot gfx good | basic | normal | status | watch" >&2
+            echo "usage: nisse-boot gfx good | basic | normal | status | sync | watch" >&2
             exit 2
             ;;
     esac

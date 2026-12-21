@@ -596,7 +596,7 @@ echo "snapshots: nisse-snapshots, snapper and the dnf5 hook are in the image; no
 # image ships no env_block-fixing result of its own (the setup service removes env_block on every boot of an installed system).
 case "$(rpmq -q nisse-boot 2>/dev/null)" in nisse-boot-*) ;; *) fail "nisse-boot is not installed in the image" ;; esac
 for p in grub2-tools grub2-tools-minimal; do rpmq -q "$p" >/dev/null 2>&1 || fail "$p is not installed (nisse-boot needs it)"; done
-for f in /usr/bin/nisse-boot /usr/libexec/nisse/nisse-boot-setup /etc/grub.d/09_nisse_fallback /etc/grub.d/11_nisse_snapshots          /usr/lib/systemd/system/nisse-boot-setup.service /usr/lib/systemd/system/nisse-boot-sync.path /usr/lib/systemd/user/grub-boot-success.service.d/10-nisse-armed.conf; do
+for f in /usr/bin/nisse-boot /usr/libexec/nisse/nisse-boot-setup /etc/grub.d/09_nisse_fallback /etc/grub.d/11_nisse_snapshots          /etc/grub.d/07_nisse_graphics /etc/grub.d/10_nisse_basic /usr/lib/systemd/system/nisse-gfx-good.service /usr/libexec/nisse/nisse-gfx-setup /usr/libexec/nisse/nisse-gfx-notice /etc/xdg/autostart/nisse-gfx-notice.desktop /usr/share/nisse/choices.d/95-basic-graphics.toml          /usr/lib/systemd/system/nisse-boot-setup.service /usr/lib/systemd/system/nisse-boot-sync.path /usr/lib/systemd/user/grub-boot-success.service.d/10-nisse-armed.conf; do
     sudo test -e "$root$f" || fail "$f missing from the image"   # sudo: /etc/grub.d is mode 0700
 done
 sudo test -x "$root/usr/bin/nisse-boot" && sudo test -x "$root/etc/grub.d/09_nisse_fallback" && sudo test -x "$root/etc/grub.d/11_nisse_snapshots" || fail "nisse-boot or a GRUB snippet is not executable"
@@ -776,7 +776,7 @@ for kv in 'terminal-left: "0"' 'terminal-top: "0"' 'terminal-width: "100%"' 'ter
 done
 cfg="$grub_dir/grub2/grub.cfg"
 [ -f "$cfg" ] || { rm -rf "$grub_dir"; fail "no /boot/grub2/grub.cfg on the ISO (N-502)"; }
-for entry in 'menuentry " *nisse" ' 'submenu " *More Ways to Start"' 'menuentry " *Check This Media and Start nisse"' 'menuentry " *Start nisse in Basic Graphics Mode"'; do
+for entry in 'menuentry " *nisse" ' 'submenu " *More Ways to Start"' 'menuentry " *Check This Media and Start nisse"' 'menuentry " *Basic Graphics Mode"'; do
     grep -qE "$entry" "$cfg" || { rm -rf "$grub_dir"; fail "the ISO's menu lacks $entry (N-502)"; }
 done
 grep -q '^set default="0"' "$cfg" || { rm -rf "$grub_dir"; fail "the ISO's default menu entry is not the first, nisse (N-502)"; }

@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        45%{?dist}
+Release:        46%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -81,6 +81,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-46
+- N-901d: the Choices section lists every stage, so a Settings-only choice (Basic Graphics Mode) shows
+
 * Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-45
 - Review N-812d: the tray's menu no longer resumes; a press of the panel's own controls holds off confirmed calls; the password box is not covered; a secret is saved only after the box is answered; no duplicate bubbles; the audit filters and the export are right; slow checks no longer hold up the panel; windowed mode has one instance; a clicked notice hands over the keyboard; Settings says what a saved login password can answer
 

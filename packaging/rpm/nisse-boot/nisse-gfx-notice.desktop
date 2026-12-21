@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=nisse Graphics Notice
+Comment=Tells you, once per start, why nisse is using basic graphics.
+Exec=/usr/libexec/nisse/nisse-gfx-notice
+Terminal=false
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2

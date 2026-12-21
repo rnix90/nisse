@@ -91,12 +91,12 @@ picked=no
 for try in 1 2 3; do
     V run 'S grub2-editenv - set boot_success=0; S sync' 30 >/dev/null
     V powercycle >/dev/null
-    sleep 3.2; V key down; sleep 0.5; V key ret; sleep 1.2; V key ret
+    sleep 3.2; V key m; sleep 0.8; V key ret; sleep 1.2; V key ret      # N-901d: m opens More Ways to Start, whose first row is Start from Earlier Snapshots
     V expect "login:" 420 >/dev/null || continue
     login
     if [ "$(which_root)" = snapshot ]; then picked=yes; break; fi
 done
-[ "$picked" = yes ] && ok "picked Start from Earlier Snapshots (one down) then the first entry from the GRUB menu with the keyboard: that snapshot booted" || bad "the keyboard pick did not boot the snapshot"
+[ "$picked" = yes ] && ok "picked More Ways to Start (m), Start from Earlier Snapshots, then the first entry from the GRUB menu with the keyboard: that snapshot booted" || bad "the keyboard pick did not boot the snapshot"
 sub="$(g 'echo "RES: $(findmnt -no OPTIONS / | grep -o "subvol=[^,]*")"' 30)"
 [ "$sub" = "subvol=/root/.snapshots/$snapA/snapshot" ] && ok "it is snapshot $snapA's own subvolume, read-only ($sub)" || bad "unexpected subvolume: $sub"
 [ "$(g 'echo "RES: $(touch /e2e-write-test 2>&1 | grep -c Read-only)"' 30)" = 1 ] && ok "writing to the snapshot root is refused (read-only)" || bad "the snapshot root is writable"

@@ -1,0 +1,21 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# nisse-gfx-setup: the apply and status command of the "Basic Graphics Mode" choice in Settings (choice-basic-graphics.toml, ledger N-901d).
+#   nisse-gfx-setup true     switch to basic graphics: the next start uses nomodeset (nisse-boot gfx basic)
+#   nisse-gfx-setup false    back to normal graphics (nisse-boot gfx normal)
+#   nisse-gfx-setup status   true or false; it reads /run/nisse-gfx, which nisse-boot gfx sync writes at every boot for any user to read
+# Test overrides (never set in production): NISSE_BOOT_TOOL, NISSE_RUN_DIR.
+set -u
+tool="${NISSE_BOOT_TOOL:-/usr/bin/nisse-boot}"
+state="${NISSE_RUN_DIR:-/run}/nisse-gfx"
+case "${1:-}" in
+    true) exec "$tool" gfx basic ;;
+    false) exec "$tool" gfx normal ;;
+    status)
+        if [ -r "$state" ] && grep -qx 'mode=basic' "$state"; then echo true; else echo false; fi
+        ;;
+    *)
+        echo "usage: nisse-gfx-setup true | false | status" >&2
+        exit 2
+        ;;
+esac

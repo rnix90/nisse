@@ -58,7 +58,8 @@ private slots:
         QTRY_COMPARE(store.choices(), QStringLiteral("[{\"id\":\"ssh\"}]\n"));
         QTRY_COMPARE(store.extras(), QStringLiteral("{\"items\":[],\"reboot\":false}\n"));
         QVERIFY(!store.failed());
-        QCOMPARE(said("listed"), QByteArray("list --json --stage firstboot"));
+        // every stage: Settings lists what the first-boot questions do not (N-901d)
+        QCOMPARE(said("listed"), QByteArray("list --json"));
     }
 
     void a_listing_that_fails_or_makes_no_sense_is_a_failure()

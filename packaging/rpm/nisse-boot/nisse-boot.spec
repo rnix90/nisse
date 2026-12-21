@@ -3,7 +3,7 @@
 
 Name:           nisse-boot
 Version:        0.1
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        Boot a snapshot from the GRUB menu, and fall back to one when boots keep failing
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -11,6 +11,8 @@ BuildRequires:  systemd-rpm-macros
 Requires:       grub2-tools
 Requires:       grub2-tools-minimal
 Requires:       snapper
+Requires:       /usr/bin/notify-send
+Recommends:     nisse-choices
 Requires:       util-linux-core
 # nisse-tpm-unlock (N-518d): enrolls the chip, rebuilds the initramfs, and Settings runs it through pkexec
 Requires:       /usr/bin/systemd-cryptenroll
@@ -40,6 +42,10 @@ Source18:       nisse-boot-menu.service
 Source19:       07_nisse_graphics
 Source20:       10_nisse_basic
 Source21:       nisse-gfx-good.service
+Source22:       nisse-gfx-setup
+Source23:       nisse-gfx-notice
+Source24:       nisse-gfx-notice.desktop
+Source25:       choice-basic-graphics.toml
 
 %description
 The backstop under nisse's rollback net. It adds a "Start from Earlier
@@ -76,6 +82,10 @@ install -Dpm 0755 %{SOURCE14} %{buildroot}%{_sysconfdir}/grub.d/98_nisse_menu_re
 install -Dpm 0755 %{SOURCE19} %{buildroot}%{_sysconfdir}/grub.d/07_nisse_graphics
 install -Dpm 0755 %{SOURCE20} %{buildroot}%{_sysconfdir}/grub.d/10_nisse_basic
 install -Dpm 0644 %{SOURCE21} %{buildroot}%{_unitdir}/nisse-gfx-good.service
+install -Dpm 0755 %{SOURCE22} %{buildroot}%{_libexecdir}/nisse/nisse-gfx-setup
+install -Dpm 0755 %{SOURCE23} %{buildroot}%{_libexecdir}/nisse/nisse-gfx-notice
+install -Dpm 0644 %{SOURCE24} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-gfx-notice.desktop
+install -Dpm 0644 %{SOURCE25} %{buildroot}%{_datadir}/nisse/choices.d/95-basic-graphics.toml
 install -Dpm 0755 %{SOURCE15} %{buildroot}%{_libexecdir}/nisse/nisse-tpm-unlock
 install -Dpm 0644 %{SOURCE16} %{buildroot}%{_datadir}/polkit-1/actions/org.nisse.tpm-unlock.policy
 install -Dpm 0644 %{SOURCE4} %{buildroot}%{_unitdir}/nisse-boot-setup.service
@@ -109,6 +119,11 @@ chmod -x %{_sysconfdir}/grub.d/30_uefi-firmware >/dev/null 2>&1 || :
 %{_bindir}/nisse-boot
 %{_libexecdir}/nisse/nisse-boot-setup
 %{_libexecdir}/nisse/nisse-tpm-unlock
+%{_libexecdir}/nisse/nisse-gfx-setup
+%{_libexecdir}/nisse/nisse-gfx-notice
+%dir %{_datadir}/nisse/choices.d
+%{_datadir}/nisse/choices.d/95-basic-graphics.toml
+%config(noreplace) %{_sysconfdir}/xdg/autostart/nisse-gfx-notice.desktop
 %{_datadir}/polkit-1/actions/org.nisse.tpm-unlock.policy
 %{_sysconfdir}/grub.d/07_nisse_graphics
 %{_sysconfdir}/grub.d/09_nisse_fallback
@@ -131,6 +146,9 @@ chmod -x %{_sysconfdir}/grub.d/30_uefi-firmware >/dev/null 2>&1 || :
 %ghost %attr(0755,root,root) %dir /var/lib/nisse/boot
 
 %changelog
+* Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-7
+- Basic graphics (N-901d), the system side: nisse-boot gfx sync (every boot: the state for the notice, the Settings answer when GRUB switched by itself), a Settings-only choice "Basic Graphics Mode" with its helper, and a notice at login that says why; the Start from Earlier Snapshots submenu moved into More Ways to Start (the menu stays four rows with the new Basic Graphics Mode row)
+
 * Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-6
 - Basic graphics by itself (N-901d): 07_nisse_graphics counts starts that were cut short and starts the third with nomodeset; nisse-gfx-good.service marks a start good; a "Basic Graphics Mode" row with the b key (10_nisse_basic, nisse-boot menu); nisse-boot gfx
 

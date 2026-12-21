@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Basic graphics as a Settings choice (ledger N-901d, docs/boot-recovery.md). Settings only: stage "settings" keeps it off the first-boot
+# questions. Off by default. GRUB turns it on by itself after two cut-short starts (nisse-boot gfx sync then records the answer as on), and
+# turning it off here is "try normal graphics again". It is kept out of the boot-time apply: what GRUB decided is never undone at a boot.
+id = "basic-graphics"
+title = "Basic Graphics Mode"
+description = "Starts nisse with a plain screen driver (the nomodeset setting), for a screen that stays black. nisse turns it on by itself after two starts that were cut short. Turn it off to try normal graphics again; the change applies at the next start."
+stage = "settings"
+order = 95
+kind = "bool"
+default = false
+
+[apply]
+command = ["/usr/libexec/nisse/nisse-gfx-setup", "{value}"]
+status = ["/usr/libexec/nisse/nisse-gfx-setup", "status"]
+boot = false

@@ -1,11 +1,22 @@
 #!/usr/bin/sh -e
 # SPDX-License-Identifier: GPL-2.0-or-later
-# nisse: "More Ways to Start", the last row of the themed boot menu (ledger N-502): the older kernels and the rescue kernel,
-# read from /boot/grub2/nisse-more.cfg that nisse-boot menu writes (see 09_nisse_menu). No file, no row. Hotkey m opens it.
+# nisse: "More Ways to Start", the last row of the themed boot menu (ledger N-502): the older kernels and the rescue kernel, read from
+# /boot/grub2/nisse-more.cfg that nisse-boot menu writes (see 09_nisse_menu), and, since N-901d, the "Start from Earlier Snapshots" submenu,
+# read from /boot/grub2/nisse-boot.cfg that nisse-boot sync writes (it used to be a row of its own; the theme fits four rows and the Basic
+# Graphics Mode row made a fifth). Neither file, no row. Hotkey m opens it.
+# --unrestricted: with a boot menu password (nisse-boot lock-editing) every row that is not marked asks for it; a person at the keyboard
+# picking an earlier version is not a change of how nisse starts, as with the rest of the menu.
 cat << 'EOF'
-if [ -f ${prefix}/nisse-more.cfg ]; then
+if [ -f ${prefix}/nisse-more.cfg -o -f ${prefix}/nisse-boot.cfg ]; then
   submenu '                          More Ways to Start' --unrestricted --hotkey=m --id nisse-more {
-    source ${prefix}/nisse-more.cfg
+    if [ -f ${prefix}/nisse-boot.cfg ]; then
+      submenu '                  Start from Earlier Snapshots' --unrestricted --id nisse-snapshots {
+        source ${prefix}/nisse-boot.cfg
+      }
+    fi
+    if [ -f ${prefix}/nisse-more.cfg ]; then
+      source ${prefix}/nisse-more.cfg
+    fi
   }
 fi
 EOF

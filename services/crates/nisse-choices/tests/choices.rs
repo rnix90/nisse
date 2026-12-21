@@ -824,3 +824,28 @@ fn multi_answers_are_stored_applied_exported_and_imported() {
     assert_eq!(json[0]["kind"], "multi");
     assert_eq!(json[0]["effective"], serde_json::json!([]));
 }
+
+// N-901d: a choice for Settings only. The first-boot questions list `--stage firstboot`, so a "settings" choice is never on them; the panel lists every stage.
+#[test]
+fn a_settings_choice_is_listed_for_its_own_stage_and_not_for_the_first_boot_questions() {
+    let r = rig("settings-stage");
+    r.add("10-x.toml", "x", 10, "enum", "\"a\"", "setx", false, "firstboot");
+    r.add("20-gfx.toml", "gfx", 20, "bool", "false", "setgfx", false, "settings");
+    let e = r.engine();
+    let ids = |stage: Option<nisse_choices::manifest::Stage>| e.list(stage).iter().map(|l| l.id.clone()).collect::<Vec<_>>();
+    use nisse_choices::manifest::Stage;
+    assert_eq!(ids(Some(Stage::FirstBoot)), ["x"], "the first-boot questions do not show it");
+    assert_eq!(ids(Some(Stage::Settings)), ["gfx"]);
+    assert_eq!(ids(None), ["x", "gfx"], "no stage names both, which is what the panel lists");
+    assert_eq!(Stage::parse("settings"), Some(Stage::Settings));
+}
+
+#[test]
+fn a_settings_choice_is_not_applied_by_the_first_boot_stage() {
+    let r = rig("settings-apply");
+    r.add("10-x.toml", "x", 10, "enum", "\"a\"", "setx", false, "firstboot");
+    r.add("20-gfx.toml", "gfx", 20, "bool", "false", "setgfx", false, "settings");
+    let mut e = r.engine();
+    e.apply(&ApplyOptions { stage: Some(nisse_choices::manifest::Stage::FirstBoot), ..ApplyOptions::default() });
+    assert_eq!(r.log(), ["setx a"], "the wizard's apply leaves the settings choice alone");
+}

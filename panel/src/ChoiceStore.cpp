@@ -49,7 +49,8 @@ void ChoiceStore::list(const QString &program, const QStringList &arguments,
 
 void ChoiceStore::refresh()
 {
-    list(m_choicesProgram, {"list", "--json", "--stage", "firstboot"}, [this](const QByteArray &out, bool failed) {
+    // every stage (N-901d): the first-boot questions list "firstboot" only, and Settings also shows what is Settings-only
+    list(m_choicesProgram, {"list", "--json"}, [this](const QByteArray &out, bool failed) {
         const bool usable = QJsonDocument::fromJson(out).isArray();
         m_choicesFailed = failed || (!out.isEmpty() && !usable);
         m_choices = usable ? QString::fromUtf8(out) : QString();

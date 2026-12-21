@@ -99,15 +99,15 @@ def test_the_grub_countdown_fills_from_the_left_in_proportion():
 
 
 def test_the_grub_menus_name_their_entries_in_plain_words_with_a_clear_default():
-    """N-502 (Bert's answers, 2026-11-26): the installed menu is nisse, Start from Earlier Snapshots, Computer Settings and More Ways to
-    Start; the live ISO's has no snapshots row. GRUB cannot center row text, so the rows read left-aligned (the mock was redrawn)."""
+    """N-502 (Bert's answers, 2026-11-26), changed by N-901d (Bert, 2026-12-21): the menu is nisse, Basic Graphics Mode, Computer Settings and
+    More Ways to Start, installed and live; Start from Earlier Snapshots is inside More Ways to Start, so the menu stays four rows."""
     installed, live = drawn("grub-menu"), drawn("grub-menu-live")
-    for words in ("nisse", "Start from Earlier Snapshots", "Computer Settings", "More Ways to Start", "nisse starts in 4 s.",
+    for words in ("nisse", "Basic Graphics Mode", "Computer Settings", "More Ways to Start", "nisse starts in 4 s.",
                   "Press E to change how nisse starts."):
         assert f">{words}<" in installed, words
-    for words in ("nisse", "Computer Settings", "More Ways to Start", "nisse starts in 4 s."):
+    for words in ("nisse", "Basic Graphics Mode", "Computer Settings", "More Ways to Start", "nisse starts in 4 s."):
         assert f">{words}<" in live, words
-    assert "Start from Earlier Snapshots" not in live
+    assert "Start from Earlier Snapshots" not in live and "Start from Earlier Snapshots" not in installed
     # the default is the Ember row with Ink text; nothing cryptic (no kernel versions or options) is on screen
     assert boot_mocks.d("accent") in installed and boot_mocks.d("on-accent") in installed
     assert not re.search(r"vmlinuz|rootflags|subvol|\.fc4|--id", installed + live)

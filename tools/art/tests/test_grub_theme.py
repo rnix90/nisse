@@ -189,11 +189,12 @@ def test_the_fonts_are_static_nunito_regular_and_bold_and_theme_txt_asks_only_fo
 def test_the_mock_is_what_the_theme_draws():
     """The GRUB mock is redrawn for GRUB's left-aligned rows: the same geometry as theme.txt, the same words."""
     svg = boot_mocks.grub_menu_svg("installed")
-    for words in ("nisse", "Start from Earlier Snapshots", "Computer Settings", "More Ways to Start", "nisse starts in 4 s.",
+    for words in ("nisse", "Basic Graphics Mode", "Computer Settings", "More Ways to Start", "nisse starts in 4 s.",
                   "Press E to change how nisse starts."):
         assert f">{words}<" in svg, words
+    assert ">Start from Earlier Snapshots<" not in svg        # N-901d: it moved inside More Ways to Start, so the menu stays four rows
     live = boot_mocks.grub_menu_svg("live")
-    assert ">Start from Earlier Snapshots<" not in live and ">More Ways to Start<" in live and ">Computer Settings<" in live
+    assert ">Start from Earlier Snapshots<" not in live and ">More Ways to Start<" in live and ">Computer Settings<" in live and ">Basic Graphics Mode<" in live
     assert f'width="{grub_theme.ROW_W}" height="{grub_theme.ROW_H}"' in svg
     # the rows are centered (N-502c): the words sit in the middle of the screen
     assert 'text-anchor="start"' not in svg
@@ -201,7 +202,7 @@ def test_the_mock_is_what_the_theme_draws():
 
 def test_the_texts_follow_the_naming_and_wording_rules():
     texts = ["nisse", "Start from Earlier Snapshots", "Computer Settings", "More Ways to Start",
-             "Check This Media and Start nisse", "Start nisse in Basic Graphics Mode"]
+             "Check This Media and Start nisse", "Basic Graphics Mode"]
     for t in texts:
         assert CAPITAL not in t and t.isascii()
         assert grub_theme.is_headline(t), t        # short strings are headline case (N-501c)
@@ -221,7 +222,7 @@ def test_the_files_are_ascii_and_the_generator_makes_the_committed_folder(tmp_pa
 # ---- N-502c: the rows are centered by padding their titles (GRUB's menu has no alignment property)
 
 FIXED_TITLES = ["nisse", "Computer Settings", "More Ways to Start", "Start from Earlier Snapshots", "Go Back to the Last Good Version",
-                "Check This Media and Start nisse", "Start nisse in Basic Graphics Mode", "Start nisse with a Serial Console"]
+                "Check This Media and Start nisse", "Basic Graphics Mode", "Start nisse with a Serial Console"]
 
 
 def test_the_font_width_model_matches_what_freetype_draws():
@@ -261,7 +262,7 @@ def test_the_live_menu_template_uses_the_padded_titles():
 
 def test_the_installed_menu_snippets_use_the_padded_titles():
     for rel, want in (("packaging/rpm/nisse-boot/30_nisse_firmware", "Computer Settings"), ("packaging/rpm/nisse-boot/35_nisse_more_ways", "More Ways to Start"),
-                      ("packaging/rpm/nisse-boot/11_nisse_snapshots", "Start from Earlier Snapshots"),
+                      ("packaging/rpm/nisse-boot/35_nisse_more_ways", "Start from Earlier Snapshots"),
                       ("packaging/rpm/nisse-boot/11_nisse_snapshots", "Go Back to the Last Good Version")):
         text = (ROOT / rel).read_text(encoding="ascii")
         assert f"'{grub_theme.padded(want)}'" in text, f"{rel}: {want} is not centered"
@@ -349,3 +350,10 @@ def test_the_editor_and_command_line_get_their_80_by_24_characters_at_every_size
     """GRUB keeps the window at least 80 columns and 24 lines of the terminal font (Unifont, 8 x 16) or it re-centers a smaller one."""
     for W, H in SIZES:
         assert 80 * 8 <= W and 24 * 16 <= H, (W, H)
+
+
+def test_the_basic_graphics_row_is_padded_to_center_with_no_break_spaces_like_the_main_row():
+    """N-901d: the installed menu's Basic Graphics Mode row is a BLS copy too, so it is padded with U+00A0; the count is the model's."""
+    text = (ROOT / "packaging/rpm/nisse-boot/nisse-boot").read_text(encoding="ascii")
+    m = re.search(r"^basic_pad=(\d+)$", text, re.M)
+    assert m and int(m.group(1)) == grub_theme.pad_count("Basic Graphics Mode")
