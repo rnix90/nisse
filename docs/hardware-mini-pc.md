@@ -22,7 +22,10 @@ network addresses. Facts come from Bert (2026-12-21) unless marked otherwise; N-
 | Disk | mSATA SSD, size not recorded | Bert |
 | Firmware | UEFI | Bert |
 | 64-bit | Probably, because a unit ran 64-bit software (an inference, to be confirmed by `lscpu`) | Bert's notes |
-| Network | At least two Ethernet ports | Bert's notes |
+| Network | Intel 82574L Gigabit Ethernet (at least two ports on a unit used as a router) | the BIOS screen, Bert's notes |
+| Disk | Kingston UV500 series SSD (SUV500; size not shown) holding OpenWRT on the unit used so far | the BIOS screen |
+| Secure Boot and TPM | Neither has a setting in this BIOS (the Security tab has passwords only); a TPM 2.0 is unlikely | the BIOS screen |
+| Setup options | CSM Configuration exists; Advanced has OS Selection set to Android (the option to try if devices or graphics misbehave); Fast Boot is off | the BIOS screen |
 
 ## Still Unknown
 
@@ -30,9 +33,7 @@ These are read in the live session on the unit (`lscpu`, `lspci`, `lsblk`, DMI s
 
 - The CPU's graphics (Bay Trail uses Intel's i915 driver) and what `lscpu` reports.
 - The SSD size.
-- Whether Secure Boot can be switched off.
-- The Wi-Fi chip, if any, and the Ethernet chips.
-- A TPM 2.0 (needed for N-518e), and how the screen connects.
+- Whether there is Wi-Fi at all, and how the screen connects.
 
 ## Readiness (N-901b)
 
@@ -62,8 +63,7 @@ You need a USB stick of 8 GB or more. Everything on it is erased.
 balenaEtcher is an alternative: it always writes the image as it is, so it has no mode to choose.
 
 To boot the unit: plug the stick in, power on, and open the one-time boot menu with the key the unit shows at power-on
-(commonly F11, F12, Esc or Del). Pick the stick's UEFI entry. If it will not boot, try the same with Secure Boot switched
-off in the setup screen, and say which of the two worked.
+(commonly F11, F12, Esc or Del). Pick the stick's UEFI entry. If the unit still starts the disk it had before, open the Boot tab in setup (this BIOS lists legacy disks and UEFI entries together) and set the stick's `UEFI: USB DISK 3.0` entry as Boot Option #1, then F4 to save. This BIOS has no Secure Boot switch.
 
 If nisse starts but the screen stays black, restart and, at nisse's boot menu, open More Ways to Start and pick Start nisse in
 Basic Graphics Mode (it adds `nomodeset`). An installed system has no such entry yet: press E at the menu and add
