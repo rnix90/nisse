@@ -169,3 +169,5 @@ Bert, 2026-12-06: on screen just a good name or question, the explanation in a t
 | `modules/tpmunlock/contents/ui/main.qml` | new: shown only with LUKS2 and a TPM 2.0; the disk passphrase, a boot menu password typed twice, Turn On | the page |
 | `modules/importutil/importutil.h` | its comment follows N-517b's ruling 2 (the rest at the first login) | no stale claim |
 | `tests/tpmunlock_test.cpp`, `tests/CMakeLists.txt` | new test of the helper's logic | TDD |
+| `src/qml/Wizard.qml`, `src/qml/cardsize.js`, `src/CMakeLists.txt` | the page card is sized by `cardsize.js` (at least 36 x 30 grid units, one grid unit from the screen edges, upstream's 40% x 70% on a big screen) instead of a fixed 40% x 70% (N-901i) | on the mini PC's 1024 x 600 panel upstream's card was 410 x 420 px: pages clipped and text ran off the edge |
+| `tests/tst_cardsize.qml` | new (N-901i): QtTest checks of `cardsize.js`, run by `tests/e2e/test_nisse_setup_card.sh` | nisse's tests |

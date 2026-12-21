@@ -26,8 +26,28 @@ Window {
         }
     }
 
+    function find(item, name) {
+        if (!item) {
+            return null;
+        }
+        if (item.objectName === name) {
+            return item;
+        }
+        for (var i = 0; i < item.children.length; ++i) {
+            var r = find(item.children[i], name);
+            if (r) {
+                return r;
+            }
+        }
+        return null;
+    }
+    // the page's scroller: the ScrollView's own Flickable, or (N-901i) the taskbar page's one list, which fills the page under a fixed header
     function flickable() {
-        return loader.item.contentItem.contentItem;
+        var c = loader.item.contentItem;
+        if (c.contentItem && c.contentItem.contentHeight !== undefined) {
+            return c.contentItem;
+        }
+        return find(c, "appList");
     }
     function inside(item, ancestor) {
         while (item && item !== ancestor) {
@@ -44,7 +64,8 @@ Window {
         var first = win.contentItem.nextItemInFocusChain(true);
         var item = first;
         for (var i = 0; item && i < 500; ++i) {
-            if (inside(item, flickable().contentItem)) {
+            // (the taskbar page's list is itself the one Tab stop, and it scrolls to its focused row)
+            if (item === flickable() || inside(item, flickable().contentItem)) {
                 found.push(item);
             }
             item = item.nextItemInFocusChain(true);

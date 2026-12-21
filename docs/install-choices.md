@@ -204,3 +204,16 @@ path. A kickstart `%post` calls `nisse-choices set` (the engine writes the answe
 | `tests/rpm/test_fetch_ollama.sh` | build VM | the local model is kept on Claude and removed only when asked, never somebody else's |
 | `tools/vm/choices_check.py` | an installed disk | a change from Settings with the password in the system's box, Escape in both sudo modes, the wheel |
 | install-to-disk run | ISO rebuild (queued) | an answers file placed by the harness ends in the matching mode on an installed system |
+
+### The page card on a small panel (N-901i, 2026-12-21)
+
+Upstream's wizard card is 40% of the screen wide and 70% high: 410 x 420 px on the mini PC's 1024 x 600 panel, where pages clipped and the
+Google Chrome terms ran off the edge. `forks/nisse-setup/src/qml/cardsize.js` sizes it now: at least 36 x 30 grid units (648 x 540 px at the
+default font), never closer than one grid unit to a screen edge, and upstream's proportions on a big screen (768 x 756 at 1920 x 1080). Tests:
+`tests/e2e/test_nisse_setup_card.sh` (the sizing and that the wizard uses it). Pictures of the taskbar, choices, options and terms pages at the
+card's page area (648 x 420) are `docs/screenshots/n901i-1024x600-*.png` (`NISSE_PAGE_SIZE=648x420` runs the page tests at that size). The wifi,
+account, hostname, language, keyboard, time, import and finished pages are Plasma Setup's own, designed for a card this wide or narrower; their
+pictures wait for a real run on the panel.
+
+The Taskbar Apps list is one Tab stop: Up and Down move along it, Space or Enter ticks the current app (its rows take no focus of their own; before this
+fix a keyboard could not reach them).

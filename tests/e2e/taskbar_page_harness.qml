@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // A window that loads one page of the nisse-setup wizard, reports what it shows and saves a picture of it
-// (tests/e2e/test_nisse_setup_taskbar_page.sh fills in the two placeholders).
+// (tests/e2e/test_nisse_setup_taskbar_page.sh fills in the placeholders: the page, the picture's path, and the window's size, 760 x 720 unless NISSE_PAGE_SIZE=WxH asks for another: 648x420 is the page area of the wizard's card on a 1024 x 600 panel, N-901i).
 import QtQuick
 import QtQuick.Window
 import QtQuick.Controls
 
 Window {
     id: win
-    width: 760
-    height: 720
+    width: @W@
+    height: @H@
     visible: true
     color: "#ece8df"
 

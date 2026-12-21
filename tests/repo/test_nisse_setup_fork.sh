@@ -87,6 +87,12 @@ tb="$fork/modules/taskbar/contents/ui/main.qml"
 if grep -q 'ScrollView' "$tb"; then bad "the Taskbar Apps page still has a ScrollView around its list (two nested scroll bars)"; else ok "the Taskbar Apps page has one scroller: its list"; fi
 grep -A8 'objectName: "appList"' "$tb" | grep -q 'Layout.fillHeight: true' && ok "the app list fills the page height" || bad "the app list does not fill the page height (a fixed height needs a second scroller)"
 if grep -A8 'objectName: "appList"' "$tb" | grep -q 'Layout.preferredHeight'; then bad "the app list has a fixed height"; else ok "the app list has no fixed height"; fi
+# the rows take no focus (their style gives none): the list is the one Tab stop, with the arrow keys to move and Space or Enter to tick, or a keyboard
+# cannot reach the rows at all (found 2026-12-21, tests/e2e/test_nisse_setup_choices_page.sh "focus taskbar")
+sed -n '/objectName: "appList"/,/delegate:/p' "$tb" | grep -q 'activeFocusOnTab: true' && ok "the app list is a Tab stop" || bad "the app list is not a Tab stop"
+sed -n '/objectName: "appList"/,/delegate:/p' "$tb" | grep -q 'keyNavigationEnabled: true' && ok "the app list moves with the arrow keys" || bad "the app list has no arrow key navigation"
+sed -n '/objectName: "appList"/,/delegate:/p' "$tb" | grep -q 'Keys.onSpacePressed' && ok "Space ticks the current app" || bad "Space does not tick the current app"
+grep -q 'highlighted: ListView.isCurrentItem' "$tb" && ok "the current row is shown" || bad "the current row is not shown"
 opt="$fork/modules/extras/contents/ui/OptionsPage.qml"
 sed -n '/id: termsDialog/,/footer:/p' "$opt" | grep -q 'padding: Kirigami.Units.gridUnit' && ok "the terms dialog has padding on every side" || bad "the terms dialog has no padding, so the terms touch its edges"
 sed -n '/id: termsScroll/,/onAccepted/p' "$opt" | grep -q 'rightPadding\|rightMargin\|anchors.rightMargin' && ok "the terms text keeps clear of its scroll bar" || bad "the terms text runs under its scroll bar"

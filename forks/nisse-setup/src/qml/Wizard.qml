@@ -14,6 +14,8 @@ import org.kde.kirigami as Kirigami
 import org.kde.plasmasetup
 import org.kde.plasmasetup.components as PlasmaSetupComponents
 
+import "cardsize.js" as CardSize
+
 Kirigami.Page {
     id: root
 
@@ -238,8 +240,9 @@ Kirigami.Page {
                 centerIn: Kirigami.Settings.isMobile ? undefined : parent
             }
 
-            width: Kirigami.Settings.isMobile ? undefined : parent.width * 0.4
-            height: Kirigami.Settings.isMobile ? undefined : parent.height * 0.7
+            // N-901i: upstream's 40% x 70% is 410 x 420 px on a 1024 x 600 panel; see cardsize.js
+            width: Kirigami.Settings.isMobile ? undefined : CardSize.cardWidth(parent.width, Kirigami.Units.gridUnit)
+            height: Kirigami.Settings.isMobile ? undefined : CardSize.cardHeight(parent.height, Kirigami.Units.gridUnit)
 
             Behavior on height {
                 NumberAnimation {

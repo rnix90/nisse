@@ -74,9 +74,10 @@ esac
 ENGINE
 chmod 755 "$s/fake-engine"
 
+NISSE_PAGE_SIZE="${NISSE_PAGE_SIZE:-760x720}"
 run_page() { # page-name outfile  -> prints the harness output
     local page="$1" png="$2"
-    sed -e "s|@PAGE@|$s/usr/share/plasma/packages/$page/contents/ui/main.qml|" -e "s|@OUT@|$png|" tests/e2e/taskbar_page_harness.qml > "$s/harness-$page.qml"
+    sed -e "s|@PAGE@|$s/usr/share/plasma/packages/$page/contents/ui/main.qml|" -e "s|@OUT@|$png|" -e "s|@W@|${NISSE_PAGE_SIZE%x*}|" -e "s|@H@|${NISSE_PAGE_SIZE#*x}|" tests/e2e/taskbar_page_harness.qml > "$s/harness-$page.qml"
     XDG_RUNTIME_DIR="$s/run" QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$s/stub:$s/usr/lib64/qt6/qml" QT_PLUGIN_PATH="$s/usr/lib64/qt6/plugins" \
         XDG_DATA_DIRS="$s/share" XDG_DATA_HOME="$s/home" NISSE_CHOICES_COMMAND="$s/fake-engine" \
         dbus-run-session -- timeout 40 "$qmlbin" "$s/harness-$page.qml" > "$s/out-$page.txt" 2>&1 &
@@ -101,7 +102,7 @@ case "$ticks" in 4:*) ;; *) good=0 ;; esac
 case "$after" in *"rows=7"*) ok "opened again, the list is built again: the app installed meanwhile is in it" ;; *) bad "after: $after" ;; esac
 [ -s out/screens/n508c-taskbar-page.png ] && ok "a picture of the page was saved (out/screens/n508c-taskbar-page.png)" || bad "no picture"
 
-run_page org.nisse.setup.choices "$s/choices.png"
+run_page org.nisse.setup.choices "$PWD/out/screens/n508c-choices-page.png"
 c="$s/out-org.nisse.setup.choices.txt"
 grep -q 'shown=1' "$c" && ok "the choices page shows the one choice that is not a list" || bad "choices page: $(grep 'STATE available' "$c" | head -1)"
 

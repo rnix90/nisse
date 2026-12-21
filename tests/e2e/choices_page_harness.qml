@@ -28,9 +28,34 @@ Window {
         }
     }
 
-    // the ScrollView's own Flickable
+    function find(item, name) {
+        if (!item) {
+            return null;
+        }
+        if (item.objectName === name) {
+            return item;
+        }
+        for (var i = 0; i < item.children.length; ++i) {
+            var r = find(item.children[i], name);
+            if (r) {
+                return r;
+            }
+        }
+        return null;
+    }
+    // the page's scroller: the ScrollView's own Flickable, or (N-901i) the taskbar page's one list, which fills the page under a fixed header
     function flickable() {
-        return loader.item.contentItem.contentItem;
+        var c = loader.item.contentItem;
+        if (c.contentItem && c.contentItem.contentHeight !== undefined) {
+            return c.contentItem;
+        }
+        return find(c, "appList");
+    }
+    function inside(item, ancestor) {
+        while (item && item !== ancestor) {
+            item = item.parent;
+        }
+        return item === ancestor;
     }
     // every item under ITEM that shows text (headings, radio buttons, switches, labels)
     function texts(item, out) {
@@ -60,15 +85,19 @@ Window {
     }
     function report(tag) {
         var f = flickable();
-        var all = texts(f.contentItem, []);
+        // the words and the help texts of the whole page (the taskbar page keeps its heading and search above its list); the scroll
+        // measures are the scroller's own content
+        var all = texts(loader.item.contentItem, []);
         var bottom = 0;
         var names = [];
         for (var i = 0; i < all.length; ++i) {
-            bottom = Math.max(bottom, all[i].mapToItem(f.contentItem, 0, all[i].height).y);
+            if (inside(all[i], f.contentItem)) {
+                bottom = Math.max(bottom, all[i].mapToItem(f.contentItem, 0, all[i].height).y);
+            }
             names.push(all[i].text);
         }
         console.warn(tag + " view=" + Math.round(f.height) + " content=" + Math.round(f.contentHeight) + " bottom=" + Math.round(bottom)
-                    + " y=" + Math.round(f.contentY) + " texts=" + names.join("|") + " helps=" + helps(f.contentItem, []).join("|"));
+                    + " y=" + Math.round(f.contentY) + " texts=" + names.join("|") + " helps=" + helps(loader.item.contentItem, []).join("|"));
     }
 
     Timer {

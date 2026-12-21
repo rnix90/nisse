@@ -6,8 +6,8 @@ import QtQuick.Controls
 
 ApplicationWindow {
     id: win
-    width: 780
-    height: 1500
+    width: @W@
+    height: @H@
     visible: true
     color: "#ece8df"
 

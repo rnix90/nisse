@@ -82,7 +82,8 @@ JSON
 png="$PWD/out/screens/n507d-extras-page.png"
 terms="$PWD/out/screens/n507d-extras-terms.png"
 page="$s/usr/share/plasma/packages/org.nisse.setup.extras/contents/ui/main.qml"
-sed -e "s|@PAGE@|$page|" -e "s|@OUT@|$png|" -e "s|@TERMS@|$terms|" tests/e2e/extras_page_harness.qml > "$s/harness.qml"
+NISSE_PAGE_SIZE="${NISSE_PAGE_SIZE:-780x1500}"      # NISSE_PAGE_SIZE=648x420 is the wizard card's page area on a 1024 x 600 panel (N-901i)
+sed -e "s|@PAGE@|$page|" -e "s|@OUT@|$png|" -e "s|@TERMS@|$terms|" -e "s|@W@|${NISSE_PAGE_SIZE%x*}|" -e "s|@H@|${NISSE_PAGE_SIZE#*x}|" tests/e2e/extras_page_harness.qml > "$s/harness.qml"
 XDG_RUNTIME_DIR="$s/run" QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$s/stub:$s/usr/lib64/qt6/qml" QT_PLUGIN_PATH="$s/usr/lib64/qt6/plugins" \
     XDG_DATA_HOME="$s/home" NISSE_CHOICES_COMMAND="$s/fake-engine" NISSE_EXTRAS_COMMAND="$s/extras-cmd" NISSE_EXTRAS_PROGRESS="$s/progress.json" \
     dbus-run-session -- timeout 60 "$qmlbin" "$s/harness.qml" > "$s/out.txt" 2>&1

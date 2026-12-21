@@ -44,6 +44,7 @@ qt_target_qml_sources(nisse-setup
         qml/SessionMenu.qml
         qml/Wizard.qml
         qml/LandingComponent.qml
+        qml/cardsize.js
 )
 
 target_link_libraries(nisse-setup

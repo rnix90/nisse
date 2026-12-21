@@ -18,7 +18,7 @@
 
 Name:           nisse-setup
 Version:        0.1
-Release:        22%{?dist}
+Release:        23%{?dist}
 Summary:        nisse's first-boot setup wizard (a fork of KDE Plasma Setup)
 License:        (GPL-2.0-or-later or GPL-3.0-or-later) and GPL-2.0-or-later and GPL-3.0-or-later and (LGPL-2.0-or-later or LGPL-3.0-or-later) and (LGPL-2.1-or-later or LGPL-3.0-or-later) and LGPL-2.1-or-later and BSD-2-Clause and CC0-1.0
 URL:            https://github.com/rnix90/nisse
@@ -129,6 +129,9 @@ cp -p %{_vpath_srcdir}/LICENSES/* licenses/
 %{_datadir}/nisse-setup/
 
 %changelog
+* Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-23
+- N-901i: the wizard's page card is at least 36 x 30 grid units (upstream's 40% x 70% was 410 x 420 px on the mini PC's 1024 x 600 panel); the Taskbar Apps list is a Tab stop with arrow keys and Space (its rows took no focus, so a keyboard could not reach them)
+
 * Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-22
 - N-901g and N-901i: the Begin Setup button has no Plasma logo and the landing page says Powered by Fedora; the Taskbar Apps page has one scroll bar (its list fills the page) and the terms dialog has padding and keeps its text clear of the scroll bar
 

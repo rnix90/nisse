@@ -117,6 +117,13 @@ PlasmaSetupComponents.SetupModule {
                         Layout.minimumHeight: Kirigami.Units.gridUnit * 6
                         clip: true
                         model: choice.shown
+                        // the list is the one Tab stop (the rows themselves take no focus): Up and Down move along it, Space or Enter ticks the row,
+                        // and the view follows the current row, so there is no outer scroller to do it (N-901i)
+                        activeFocusOnTab: true
+                        keyNavigationEnabled: true
+                        highlightMoveDuration: 0
+                        Keys.onSpacePressed: if (list.currentItem) list.currentItem.toggle()
+                        Keys.onReturnPressed: if (list.currentItem) list.currentItem.toggle()
                         ScrollBar.vertical: ScrollBar {}
 
                         delegate: CheckDelegate {
@@ -126,16 +133,16 @@ PlasmaSetupComponents.SetupModule {
                             required property int index
 
                             width: ListView.view.width
+                            highlighted: ListView.isCurrentItem && list.activeFocus
+                            focusPolicy: Qt.NoFocus
                             text: row.modelData.name
                             icon.name: row.modelData.icon
                             checked: choice.chosen.indexOf(row.modelData.id) >= 0
                             // applied in the background, one at a time (review N-812d)
                             enabled: !ChoicesUtil.busy
                             onToggled: ChoicesUtil.applyChoice(choice.modelData.id, Pins.answer(Pins.toggled(choice.chosen, row.modelData.id, checked)))
-                            // Tab moves the focus along the list: keep the focused row in view (the page has no outer scroller to do it)
-                            onActiveFocusChanged: if (row.activeFocus) {
-                                list.positionViewAtIndex(row.index, ListView.Contain);
-                            }
+                            // a click makes this the current row, so the keys carry on from it
+                            onPressed: list.currentIndex = row.index
                         }
                     }
 
