@@ -1,7 +1,7 @@
 # The Mini PC
 
 The first real machine for nisse (ledger N-901). This file holds the model and its parts only: no serial numbers and no
-network addresses. Facts come from Bert (2026-12-21) unless marked otherwise; N-901b adds its spike results at the end.
+network addresses. Facts come from Bert (2026-12-21) unless marked otherwise; N-901b records the readiness decision and the USB steps below.
 
 ## What It Is
 
@@ -33,9 +33,33 @@ These are read in the live session on the unit (`lscpu`, `lspci`, `lsblk`, DMI s
 - The Wi-Fi chip, if any, and the Ethernet chips.
 - A TPM 2.0 (needed for N-518e), and how the screen connects.
 
-## Risks To Check In N-901b
+## Readiness (N-901b)
 
-- 4 GB of memory is small for a live session with the installer and Claude Code in it. This is the first spike
-  (the `live_claude_check.py --mem` run at 4 GB).
-- An Atom-class CPU may lack instruction sets the Rust and Qt builds expect. Try QEMU with the nearest CPU model.
-- The ISO must boot from a USB stick, and the steps to write it on Windows must be written down.
+Bert decided on 2026-12-21 that this is a normal PC and gets no readiness spikes: the memory, CPU, graphics, small-disk
+and generic-profile checks are dropped, and any problem shows in the unit's own live session at N-901c, where each
+failure becomes a lettered task. The two risks to watch there:
+
+- 4 GB of memory is small for a live session with the installer and Claude Code in it. If Claude Code does not install
+  in the live session, install nisse first and sign in afterwards.
+- An Atom-class CPU may lack instruction sets the Rust and Qt builds expect. A program that dies at start is the sign.
+
+What was checked: the ISO is a hybrid image. Its first sector carries the boot signature (55 AA) with a GPT protective
+partition, it has a GPT header, and it has an ISO 9660 volume. That was read from the file's headers; it has not been booted
+from a USB drive.
+
+## Writing The ISO To A USB Stick On Windows
+
+You need a USB stick of 8 GB or more. Everything on it is erased.
+
+1. Take the ISO from `D:\nisse-build-vm\out\nisse-live.iso` (3.6 GB).
+2. Open Rufus, pick the stick under Device, then press Select and choose the ISO.
+3. Leave Partition Scheme at GPT and Target System at UEFI (non CSM).
+4. Press Start. When Rufus asks how to write the image, choose **Write in DD Image mode**, not ISO Image mode. A hybrid
+   image written in ISO mode is rewritten file by file and may not boot.
+5. Wait for the bar to read Ready, then eject the stick.
+
+balenaEtcher is an alternative: it always writes the image as it is, so it has no mode to choose.
+
+To boot the unit: plug the stick in, power on, and open the one-time boot menu with the key the unit shows at power-on
+(commonly F11, F12, Esc or Del). Pick the stick's UEFI entry. If it will not boot, try the same with Secure Boot switched
+off in the setup screen, and say which of the two worked.
