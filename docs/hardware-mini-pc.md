@@ -33,7 +33,7 @@ These are read in the live session on the unit (`lscpu`, `lspci`, `lsblk`, DMI s
 
 - The CPU's graphics (Bay Trail uses Intel's i915 driver) and what `lscpu` reports.
 - The SSD size.
-- Whether there is Wi-Fi at all, and how the screen connects.
+- The Wi-Fi chip's name (the card works in the live session, Bert 2026-12-21), and how the screen connects.
 
 ## Readiness (N-901b)
 
