@@ -263,6 +263,7 @@ SURFACES = [
     ("grub-menu-1360x768", "GRUB Menu (N-502b), 1360 x 768", lambda: grub_menu_svg("installed", (1360, 768))),
     ("grub-menu-1280x720", "GRUB Menu (N-502b), 1280 x 720", lambda: grub_menu_svg("installed", (1280, 720))),
     ("grub-menu-1024x768", "GRUB Menu (N-502b), 1024 x 768", lambda: grub_menu_svg("installed", (1024, 768))),
+    ("grub-menu-1024x600", "GRUB Menu (N-901h), 1024 x 600", lambda: grub_menu_svg("installed", (1024, 600))),
     ("plymouth-boot", "Plymouth boot screen (N-501): the logo and the sliding-block bar", plymouth),
     ("plymouth-boot-early", "Plymouth, Earlier Frame", lambda: plymouth(0.15)),
     ("plymouth-boot-late", "Plymouth, Later Frame", lambda: plymouth(0.85)),

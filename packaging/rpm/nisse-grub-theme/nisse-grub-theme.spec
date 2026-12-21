@@ -3,7 +3,7 @@
 
 Name:           nisse-grub-theme
 Version:        0.1
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        The nisse GRUB boot menu theme
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -62,6 +62,9 @@ install -Dpm 0755 %{SOURCE2} %{buildroot}%{_libexecdir}/nisse/nisse-grub-theme-i
 %{_libexecdir}/nisse/nisse-grub-theme-install
 
 %changelog
+* Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
+- A more compact layout (logo 140 px, rows 60 apart) so the four-row menu fits the mini PC's 1024 x 600 panel (N-901h)
+
 * Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
 - GRUB's terminal window is the whole screen: no black box over the menu while nisse loads, the editor and command line fill the screen (N-502d)
 

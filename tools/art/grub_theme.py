@@ -31,15 +31,15 @@ LOGO_SRC = ROOT / "assets" / "art" / "plymouth" / "nisse" / "logo.png"   # the s
 PALETTE = json.loads((ROOT / "assets" / "palette" / "ember.json").read_text(encoding="ascii"))["dark"]
 
 SCREEN_W, SCREEN_H = 1920, 1080                            # the size the mock and the default photo are at; the layout fits every size (see layout())
-SIZES = [(1920, 1080), (1366, 768), (1360, 768), (1280, 720), (1024, 768)]   # the sizes the tests and photos cover; 1280 x 720 is the smallest the layout fits
-LOGO_W = 200
-ROW_W, ROW_H, ROW_PITCH, ROW_BORDER = 640, 60, 72, 12      # the selected row: 640 x 60, rows 72 apart, corners 12 px
+SIZES = [(1920, 1080), (1366, 768), (1360, 768), (1280, 720), (1024, 768), (1024, 600)]   # the sizes the tests and photos cover; 1024 x 600 (the mini PC's panel, N-901h) is the smallest the layout fits
+LOGO_W = 140                                               # 200 until N-901h: the 600-line panel of the mini PC needs the whole stack to be shorter
+ROW_W, ROW_H, ROW_PITCH, ROW_BORDER = 640, 60, 60, 12      # the selected row: 640 x 60, rows 60 apart (72 until N-901h), corners 12 px
 ITEM_H = ROW_H - 2 * ROW_BORDER                            # 36: the text line inside the row
 ITEM_SPACING = ROW_PITCH - ITEM_H                          # 36
 BAR_W, BAR_H, BAR_PAD = 490, 28, 6                         # GRUB makes a progress bar at least 28 px high
 # Vertical positions are fractions of the screen's height (GRUB cannot tell which mode it got, so there is one theme: the pieces keep
 # their size and the spacing between them follows the screen). The four-row menu then fits a 720-line screen with room to spare.
-LOGO_TOP_F, ROWS_TOP_F, COUNTDOWN_TOP_F, BAR_TOP_F, HINT_TOP_F = 0.05, 0.36, 0.76, 0.82, 0.93
+LOGO_TOP_F, ROWS_TOP_F, COUNTDOWN_TOP_F, BAR_TOP_F, HINT_TOP_F = 0.04, 0.31, 0.74, 0.82, 0.92
 COUNTDOWN_SIZE, HINT_SIZE, ITEM_SIZE = 22, 18, 28
 LABEL_H = {"countdown": 30, "hint": 24}                     # the room a label's line takes (its font size and a little)
 TERMINAL_FONT = "Unifont Regular 16"                       # unicode.pf2 of grub2-common, copied into the theme folder by the package

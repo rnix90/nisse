@@ -85,7 +85,8 @@ def test_the_pictures_use_palette_colors_only():
         assert top[0] in allowed, f"{p.name}: its main color {top[0]} is not a palette color"
         if p.name != "bartrack.png":
             inside = sum(1 for px in map(tuple, solid.tolist()) if px in allowed)
-            assert inside / len(solid) >= 0.85, f"{p.name}: only {inside} of {len(solid)} solid pixels are palette colors"
+            floor = 0.80 if p.name == "logo.png" else 0.85     # N-901h: at 140 px wide the stacked logo has proportionally more smoothed edge pixels than at 200
+            assert inside / len(solid) >= floor, f"{p.name}: only {inside} of {len(solid)} solid pixels are palette colors"
     track = np.asarray(Image.open(THEME / "bartrack.png").convert("RGBA"))
     assert tuple(int(x) for x in track[grub_theme.BAR_H // 2, grub_theme.BAR_W // 2, :3]) == rgb(PALETTE["dark"]["surface"]["hex"])       # the middle of the track
     assert tuple(int(x) for x in track[0, grub_theme.BAR_W // 2, :3]) == rgb(PALETTE["dark"]["outline"]["hex"])        # its top edge
@@ -115,11 +116,11 @@ def test_the_selected_row_is_a_rounded_ember_box_of_nine_pieces():
 
 
 def test_the_row_geometry_is_the_mocks():
-    """The mock's row (box 640 x 60, pitch 72) is what theme.txt makes: item height plus the box's two borders is the row."""
+    """The mock's row (box 640 x 60, pitch 60) is what theme.txt makes: item height plus the box's two borders is the row."""
     menu = [p for k, p in components(theme_text()) if k == "boot_menu"][0]
     border = Image.open(THEME / "select_nw.png").size[0]
     assert int(menu["item_height"]) + 2 * border == grub_theme.ROW_H == 60
-    assert int(menu["item_height"]) + int(menu["item_spacing"]) == grub_theme.ROW_PITCH == 72
+    assert int(menu["item_height"]) + int(menu["item_spacing"]) == grub_theme.ROW_PITCH == 60
     assert int(menu["width"]) == grub_theme.ROW_W == 640
     assert menu["left"] == "50%-320" and menu["top"] == f"{round(grub_theme.ROWS_TOP_F * 100)}%"
     assert menu["icon_width"] == "0" and menu["scrollbar"] == "false"
@@ -165,11 +166,11 @@ def test_nothing_on_screen_names_a_kernel_or_an_option():
     assert not re.search(r"vmlinuz|rootflags|subvol|\.fc4|--id|root=", text)
 
 
-def test_the_logo_is_the_stacked_logo_200_wide_above_the_menu():
+def test_the_logo_is_the_stacked_logo_140_wide_above_the_menu():
     logo = Image.open(THEME / "logo.png")
-    assert logo.size[0] == 200 and abs(logo.size[1] / 200 - 680 / 640) < 0.03
+    assert logo.size[0] == 140 and abs(logo.size[1] / 140 - 680 / 640) < 0.03
     comp = [p for k, p in components(theme_text()) if k == "image" and p.get("file") == "logo.png"][0]
-    assert comp["left"] == "50%-100" and comp["top"] == f"{round(grub_theme.LOGO_TOP_F * 100)}%"
+    assert comp["left"] == "50%-70" and comp["top"] == f"{round(grub_theme.LOGO_TOP_F * 100)}%"
 
 
 def test_the_fonts_are_static_nunito_regular_and_bold_and_theme_txt_asks_only_for_them():
@@ -317,6 +318,18 @@ def test_the_four_row_menu_fits_a_720_line_screen_with_room_to_spare():
     boxes = grub_theme.layout(1280, 720, rows=4)
     assert boxes["hint"][3] <= 720 - 12
     assert boxes["rows"][3] - boxes["rows"][1] == 3 * grub_theme.ROW_PITCH + grub_theme.ROW_H
+
+
+def test_the_four_row_menu_fits_the_mini_pcs_1024_by_600_panel_with_every_gap_clear():
+    """N-901h: the salvaged POS unit's panel is 1024 x 600. The one theme (GRUB cannot pick by size) is compact enough for it: the logo, the rows, the
+    countdown, the bar and the hint each keep at least 12 px from the next and 12 px from the bottom edge, and the logo is 140 px wide."""
+    assert (1024, 600) in SIZES
+    boxes = grub_theme.layout(1024, 600, rows=4)
+    names = ["logo", "rows", "countdown", "bar", "hint"]
+    for a, b in zip(names, names[1:]):
+        assert boxes[b][1] - boxes[a][3] >= 12, (a, b, boxes[a], boxes[b])
+    assert boxes["hint"][3] <= 600 - 12
+    assert grub_theme.LOGO_W == 140
 
 
 def test_the_font_sizes_are_the_ones_the_layout_was_made_for():
