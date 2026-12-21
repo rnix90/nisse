@@ -63,3 +63,7 @@ balenaEtcher is an alternative: it always writes the image as it is, so it has n
 To boot the unit: plug the stick in, power on, and open the one-time boot menu with the key the unit shows at power-on
 (commonly F11, F12, Esc or Del). Pick the stick's UEFI entry. If it will not boot, try the same with Secure Boot switched
 off in the setup screen, and say which of the two worked.
+
+If nisse starts but the screen stays black, restart and, at nisse's boot menu, open More Ways to Start and pick Start nisse in
+Basic Graphics Mode (it adds `nomodeset`). An installed system has no such entry yet: press E at the menu and add
+`nomodeset` to the line that starts with `linux`. Ledger N-901d makes this automatic.
