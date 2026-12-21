@@ -68,3 +68,12 @@ To boot the unit: plug the stick in, power on, and open the one-time boot menu w
 If nisse starts but the screen stays black, restart and, at nisse's boot menu, open More Ways to Start and pick Start nisse in
 Basic Graphics Mode (it adds `nomodeset`). An installed system has no such entry yet: press E at the menu and add
 `nomodeset` to the line that starts with `linux`. Ledger N-901d makes this automatic.
+
+## First Install (N-901c, 2026-12-21)
+
+Bert installed the 2026-12-10 ISO from a USB stick: full disk, no encryption, Wi-Fi connected at first boot, with Google Chrome and
+Steam picked on the Options page. The unit's first start from the stick needed one setting: the Kingston SSD was Boot Option #1
+(a legacy entry), ahead of the stick's `UEFI: USB DISK 3.0` entry, so the stick was moved to #1. No black screen came up, so
+`nomodeset` was not needed. The desktop, Wi-Fi, Bluetooth, Chrome and the AI panel on the Max account all worked, and Bert's
+verdict was "it's feeling great". Not taken: install timings, and the unit's remaining unknowns above (the SSD size, the Wi-Fi
+chip's name, how the screen connects). His findings became ledger tasks N-901d to N-901l, N-409b, N-415c and N-515h.
