@@ -25,3 +25,5 @@ services/crates/nisse-transfer/src/lib.rs | No match for argument | dnf's own me
 services/crates/nisse-transfer/src/lib.rs | No remote refs | flatpak's own message, matched in its output, never shown by nisse
 services/crates/nisse-transfer/src/lib.rs | Nothing matches | flatpak's own message, matched in its output, never shown by nisse
 packaging/rpm/nisse-boot/nisse-gfx-notice | nisse started with basic graphics | a notification title (Bert 2026-11-26: titles stay as they are)
+packaging/rpm/nisse-installer/nisse-installer-text | Reboot to installed system | upstream's own button text, kept as the stock page has it
+packaging/rpm/nisse-installer/nisse-installer-text | Exit to live desktop | upstream's own button text, kept as the stock page has it

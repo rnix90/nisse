@@ -47,3 +47,5 @@ services/crates/nisse-transfer/src/lib.rs | No match for argument | dnf's own me
 panel/qml/ConfigView.qml | Unlock with This Computer's Chip | a section heading in Settings (headline case), not a sentence
 panel/qml/TpmView.qml | Boot Menu Password Again | a field's placeholder (headline case), not a sentence
 packaging/rpm/nisse-boot/nisse-gfx-notice | nisse started with basic graphics | a notification title
+packaging/rpm/nisse-installer/nisse-installer-text | Reboot to installed system | a button label (upstream's own text)
+packaging/rpm/nisse-installer/nisse-installer-text | Exit to live desktop | a button label (upstream's own text)

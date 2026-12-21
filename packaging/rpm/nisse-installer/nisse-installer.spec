@@ -3,7 +3,7 @@
 
 Name:           nisse-installer
 Version:        0.1
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        The nisse profile for the Anaconda installer
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -28,6 +28,7 @@ Anaconda picks a profile from the system identifier only, so without this
 file an install of nisse fell back to another layout and failed.
 It also rewrites the two phrases of the installer's page that name Fedora
 so that they say nisse.
+It also gives the end page a Restart button.
 
 It also carries the install-only start: with nisse.install on the kernel
 line (the live ISO's Install nisse row) the live session starts one that
@@ -72,6 +73,9 @@ install -Dpm 0644 %{nisse_root}/docs/install-only-start.md %{buildroot}%{_docdir
 %doc %{_docdir}/nisse-installer/install-only-start.md
 
 %changelog
+* Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
+- The installer's end page offers Restart; Exit to live desktop only when the installer was opened from a live session, not from the install-only start (N-901f)
+
 * Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
 - The install-only start (N-901e): with nisse.install on the kernel line, the live autologin goes to a session of only the installer on a bare compositor, with a polkit rule for the live user and that one action
 

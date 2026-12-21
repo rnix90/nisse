@@ -33,6 +33,16 @@ real machine.
 - Package: `nisse-installer` 0.1-3 (files, unit, preset, this document). Tests: `tests/shell/test_install_mode.sh`, `tests/rpm/test_nisse_installer.sh`,
   `tests/build/test_kiwi_description.sh`, the art tests of the menu.
 
+## The end page (N-901f)
+
+The stock Anaconda WebUI success page has one button, "Exit to live desktop" (it kills the WebUI process; a boot ISO gets "Reboot to installed
+system" instead). `nisse-installer-text` (run by a file trigger when anaconda-webui is installed or updated) now swaps that button for a small
+helper added to the page bundle: **Restart** (`systemctl reboot`) always, and **Exit to live desktop** only when the installer was opened from a
+live session. The install-only start has no live desktop to return to (leaving the installer would only log in again), so it gets Restart alone;
+the helper knows it from `nisse.install` on the kernel line, read once from /proc/cmdline. Tested in `tests/rpm/test_installer_text.sh` against a
+stand-in bundle, a real node run of the helper, and (in the build VM, `REAL_BUNDLE_DIR`) the real anaconda-webui bundle, which still parses.
+Not proven: the page itself in a real install (the install harness); the install harness has no end-page check yet.
+
 ## Not proven yet
 
 Nothing here has run as a real start: the session, the polkit rule and the autologin swap are checked as files and text only. Whether SDDM

@@ -4,6 +4,7 @@
 # and the disk space hint); this rewrites them to say nisse. It runs after anaconda-webui is installed or updated (a file trigger in the package)
 # and only reads and writes index.js.gz. Never fails: if the bundle's wording changed upstream it says which phrase it did not find, on stderr,
 # and leaves the bundle as it is (tests/rpm/test_installer_text.sh with the real package finds that before a release).
+# It also patches the end page's button (N-901f, below).
 # What stays: the label "Reinstall Fedora" and the code that looks for a Fedora already on the disk name another system, not this one.
 #   nisse-installer-text [DIR]      DIR defaults to /usr/share/cockpit/anaconda-webui
 set -u
@@ -31,6 +32,37 @@ PY
         echo "nisse-installer-text: the phrase \"$old\" was not found in $f (anaconda-webui changed its wording)" >&2
     fi
 done
+
+# The end page (ledger N-901f, Bert 2026-12-21): the stock success page of a live install has one button, "Exit to live desktop". A person who has just
+# installed wants Restart, and in the install-only start (kernel word nisse.install, N-901e) there is no live desktop to return to. This swaps the
+# button for a small helper added to the bundle: Restart (systemctl reboot) always; "Exit to live desktop" only when the installer was opened from
+# a live session; a boot ISO keeps "Reboot to installed system". The names in the minified bundle change per build, so they are read from it.
+python3 - "$tmp/out.js" <<'PY'
+import re, sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+if "/*nisse-end:begin*/" in s:
+    sys.exit(0)
+btn = re.search(r'secondary:(\w+)==="success"&&([\w$.]+)\.createElement\(([\w$]+),\{onClick:([\w$]+)\},([\w$]+)\(([\w$]+)\?"Reboot to installed system":"Exit to live desktop"\)\)', s)
+ex = btn and re.search(r'var ' + re.escape(btn.group(4)) + r'=\(\)=>\{let [\w$]+=([\w$]+)\.file\("/run/anaconda/webui_script\.pid"', s)
+if not (btn and ex):
+    sys.stderr.write("nisse-installer-text: the end page's button was not found (anaconda-webui changed it)\n")
+    sys.exit(0)
+ck = ex.group(1)
+helper = ('/*nisse-end:begin*/window.__nisseEnd=function(R,B,exit,tr,bootIso,ck){'
+          'if(bootIso){return R.createElement(B,{onClick:exit},tr("Reboot to installed system"));}'
+          'var restart=R.createElement(B,{key:"nisse-restart",onClick:function(){ck.spawn(["systemctl","reboot"],{superuser:"try"}).catch(function(){});}},tr("Restart"));'
+          'if(window.__nisseInstallOnly){return restart;}'
+          'return R.createElement(R.Fragment,null,restart,R.createElement(B,{key:"nisse-live",onClick:exit},tr("Exit to live desktop")));'
+          '}/*nisse-end:end*/;'
+          'Promise.resolve().then(function(){' + ck + '.file("/proc/cmdline").read().then(function(c){'
+          'window.__nisseInstallOnly=/(^|\\s)nisse\\.install(\\s|$)/.test(c||"");}).catch(function(){});});')
+call = 'secondary:%s==="success"&&window.__nisseEnd(%s,%s,%s,%s,%s,%s)' % (btn.group(1), btn.group(2), btn.group(3), btn.group(4), btn.group(5), btn.group(6), ck)
+s = s[:btn.start()] + call + s[btn.end():]
+at = s.index("var " + btn.group(4) + "=()=>{")
+s = s[:at] + helper + s[at:]
+open(p, "w", encoding="utf-8").write(s)
+PY
 
 if [ "$(cksum < "$tmp/in.js")" != "$(cksum < "$tmp/out.js")" ]; then
     gzip -9n < "$tmp/out.js" > "$tmp/new.gz" && cat "$tmp/new.gz" > "$f"
