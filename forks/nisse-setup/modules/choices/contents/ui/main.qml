@@ -66,14 +66,8 @@ PlasmaSetupComponents.SetupModule {
                 anchors.centerIn: parent
                 width: parent.width - Kirigami.Units.gridUnit * 2
                 spacing: Kirigami.Units.gridUnit
-                // an answer is applied in the background (it may install software): one at a time, with a sign (review N-812d)
-                enabled: !ChoicesUtil.busy
-
-                BusyIndicator {
-                    Layout.alignment: Qt.AlignHCenter
-                    running: ChoicesUtil.busy
-                    visible: running
-                }
+                // an answer is applied in the background (it may install software), one at a time (review N-812d); the page stays usable:
+                // only the row being applied is marked and held, the rest takes more answers, which wait their turn (N-901j)
 
                 Label {
                     Layout.fillWidth: true
@@ -113,6 +107,8 @@ PlasmaSetupComponents.SetupModule {
                         id: choice
 
                         required property var modelData
+                        // this row's answer is being applied or waits to be: a small busy mark beside the name, and its controls held
+                        readonly property bool applying: ChoicesUtil.pending.indexOf(modelData.id) >= 0
 
                         Layout.fillWidth: true
                         spacing: Kirigami.Units.smallSpacing
@@ -136,6 +132,14 @@ PlasmaSetupComponents.SetupModule {
                                 toolTipText: choice.modelData.description ?? ""
                             }
 
+                            BusyIndicator {
+                                objectName: "rowBusy"
+                                Layout.preferredWidth: Kirigami.Units.gridUnit * 1.5
+                                Layout.preferredHeight: Kirigami.Units.gridUnit * 1.5
+                                running: choice.applying
+                                visible: choice.applying
+                            }
+
                             Item {
                                 Layout.fillWidth: true
                             }
@@ -143,6 +147,7 @@ PlasmaSetupComponents.SetupModule {
 
                         // an enum: one radio button per option, each with its own help button
                         ColumnLayout {
+                            enabled: !choice.applying
                             visible: choice.modelData.kind === "enum"
                             Layout.fillWidth: true
                             spacing: Kirigami.Units.smallSpacing
@@ -183,6 +188,7 @@ PlasmaSetupComponents.SetupModule {
 
                         // a bool: a switch
                         Switch {
+                            enabled: !choice.applying
                             visible: choice.modelData.kind === "bool"
                             checked: choice.modelData.effective === true
                             text: checked ? i18nc("@option:check", "On") : i18nc("@option:check", "Off")
@@ -191,6 +197,7 @@ PlasmaSetupComponents.SetupModule {
 
                         // a text: a field, applied when the person is done typing
                         TextField {
+                            enabled: !choice.applying
                             visible: choice.modelData.kind === "text"
                             Layout.fillWidth: true
                             text: choice.modelData.kind === "text" ? choice.modelData.effective : ""

@@ -93,6 +93,12 @@ sed -n '/objectName: "appList"/,/delegate:/p' "$tb" | grep -q 'activeFocusOnTab:
 sed -n '/objectName: "appList"/,/delegate:/p' "$tb" | grep -q 'keyNavigationEnabled: true' && ok "the app list moves with the arrow keys" || bad "the app list has no arrow key navigation"
 sed -n '/objectName: "appList"/,/delegate:/p' "$tb" | grep -q 'Keys.onSpacePressed' && ok "Space ticks the current app" || bad "Space does not tick the current app"
 grep -q 'highlighted: ListView.isCurrentItem' "$tb" && ok "the current row is shown" || bad "the current row is not shown"
+# N-901j (Bert, 2026-12-21): the questions page must not grey out while an answer is applied: answers queue (applyqueue.cpp) and only the row being
+# applied is marked and held
+ch="$fork/modules/choices/contents/ui/main.qml"
+grep -rn 'enabled: !ChoicesUtil.busy' "$fork/modules"/*/contents/ui/*.qml >/dev/null && bad "a page is still disabled as a whole while an answer applies: $(grep -rn 'enabled: !ChoicesUtil.busy' "$fork/modules"/*/contents/ui/*.qml | head -2)" || ok "no page is disabled as a whole while an answer applies"
+grep -q 'ChoicesUtil.pending.indexOf(modelData.id)' "$ch" && grep -q 'running: choice.applying' "$ch" && ok "the questions page marks only the row being applied" || bad "the questions page does not mark the row being applied"
+grep -q 'ApplyQueue m_queue' "$fork/modules/choicesutil/choicesutil.h" && grep -q 'm_queue.enqueue' "$fork/modules/choicesutil/choicesutil.cpp" && ok "applyChoice goes through the queue" || bad "applyChoice does not use ApplyQueue"
 opt="$fork/modules/extras/contents/ui/OptionsPage.qml"
 sed -n '/id: termsDialog/,/footer:/p' "$opt" | grep -q 'padding: Kirigami.Units.gridUnit' && ok "the terms dialog has padding on every side" || bad "the terms dialog has no padding, so the terms touch its edges"
 sed -n '/id: termsScroll/,/onAccepted/p' "$opt" | grep -q 'rightPadding\|rightMargin\|anchors.rightMargin' && ok "the terms text keeps clear of its scroll bar" || bad "the terms text runs under its scroll bar"

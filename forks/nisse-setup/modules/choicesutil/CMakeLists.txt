@@ -16,6 +16,8 @@ ecm_add_qml_module(plasmasetup_choicesutil
     SOURCES
         choicesutil.cpp
         choicesutil.h
+        applyqueue.cpp
+        applyqueue.h
         choiceslisting.cpp
         choiceslisting.h
         launcherlisting.cpp

@@ -139,7 +139,8 @@ PlasmaSetupComponents.SetupModule {
                             icon.name: row.modelData.icon
                             checked: choice.chosen.indexOf(row.modelData.id) >= 0
                             // applied in the background, one at a time (review N-812d)
-                            enabled: !ChoicesUtil.busy
+                            // this answer builds on the last applied one, so only this page's own answer holds the rows (N-901j)
+                            enabled: ChoicesUtil.pending.indexOf(choice.modelData.id) < 0
                             onToggled: ChoicesUtil.applyChoice(choice.modelData.id, Pins.answer(Pins.toggled(choice.chosen, row.modelData.id, checked)))
                             // a click makes this the current row, so the keys carry on from it
                             onPressed: list.currentIndex = row.index

@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "applyqueue.h"
+
 #include <QObject>
 #include <QVariantList>
 #include <qqmlintegration.h>
@@ -36,8 +38,10 @@ class ChoicesUtil : public QObject
     /** True when the choices engine, or the options command, is there and did not give a usable list (N-306h). */
     Q_PROPERTY(bool listingFailed READ listingFailed NOTIFY choicesChanged)
     Q_PROPERTY(bool extrasFailed READ extrasFailed NOTIFY extrasChanged)
-    /** True while an answer is being applied in the background (see applyChoice). */
+    /** True while any answer is being applied or waits to be (see applyChoice). */
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    /** The ids of the choices with an answer being applied or waiting: a page marks those rows and leaves the rest usable (N-901j). */
+    Q_PROPERTY(QStringList pending READ pending NOTIFY pendingChanged)
 
 public:
     explicit ChoicesUtil(QObject *parent = nullptr);
@@ -47,6 +51,7 @@ public:
     QString error() const;
     QVariantList extras() const;
     bool busy() const;
+    QStringList pending() const;
     bool listingFailed() const;
     bool extrasFailed() const;
 
@@ -67,7 +72,8 @@ public:
 
     /**
      * Like setChoice, but without blocking the window: the answer is applied in the background, `busy` is true meanwhile and
-     * `choiceApplied(id, ok)` is emitted at the end. For an answer that takes minutes, such as installing software (N-507d).
+     * `choiceApplied(id, ok)` is emitted at the end. Answers are applied one at a time, in the order given (a waiting answer to the same
+     * choice is replaced); `pending` lists the choices that have one running or waiting, so a page can mark those rows and keep the rest usable (N-901j). For an answer that takes minutes, such as installing software (N-507d).
      */
     Q_INVOKABLE void applyChoice(const QString &id, const QVariant &value);
 
@@ -82,17 +88,20 @@ Q_SIGNALS:
     void errorChanged();
     void extrasChanged();
     void busyChanged();
+    void pendingChanged();
     void choiceApplied(const QString &id, bool ok);
 
 private:
     void setError(const QString &error);
     void setBusy(bool busy);
+    void pumpQueue();
     KAuth::ExecuteJob *startSetChoice(const QString &id, const QVariant &value);
     void recordChoice(const QString &id, const QVariant &value);
 
     QVariantList m_choices;
     QString m_error;
     QVariantList m_extras;
+    ApplyQueue m_queue;
     bool m_busy = false;
     bool m_listingFailed = false;
     bool m_extrasFailed = false;

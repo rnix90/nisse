@@ -171,3 +171,7 @@ Bert, 2026-12-06: on screen just a good name or question, the explanation in a t
 | `tests/tpmunlock_test.cpp`, `tests/CMakeLists.txt` | new test of the helper's logic | TDD |
 | `src/qml/Wizard.qml`, `src/qml/cardsize.js`, `src/CMakeLists.txt` | the page card is sized by `cardsize.js` (at least 36 x 30 grid units, one grid unit from the screen edges, upstream's 40% x 70% on a big screen) instead of a fixed 40% x 70% (N-901i) | on the mini PC's 1024 x 600 panel upstream's card was 410 x 420 px: pages clipped and text ran off the edge |
 | `tests/tst_cardsize.qml` | new (N-901i): QtTest checks of `cardsize.js`, run by `tests/e2e/test_nisse_setup_card.sh` | nisse's tests |
+| `modules/choicesutil/applyqueue.cpp`, `modules/choicesutil/applyqueue.h` | new (N-901j): the queue behind `applyChoice` (one answer at a time, a waiting answer to the same choice replaced) | the questions page stays usable while an answer applies |
+| `tests/applyqueue_test.cpp`, `tests/CMakeLists.txt` | new (N-901j): QtTest checks of the queue | nisse's tests |
+| `modules/choicesutil/choicesutil.cpp`, `modules/choicesutil/choicesutil.h`, `modules/choicesutil/CMakeLists.txt` | `applyChoice` queues; new `pending` property (the choices with an answer running or waiting) (N-901j) | the page marks only the row being applied |
+| `modules/choices/contents/ui/main.qml`, `modules/taskbar/contents/ui/main.qml` | the page is no longer disabled as a whole while an answer applies: a busy mark and held controls on the one row (N-901j) | Bert: the page must never grey out |

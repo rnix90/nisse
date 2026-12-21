@@ -53,3 +53,12 @@ add_executable(extraslisting_test
 target_include_directories(extraslisting_test PRIVATE ${CMAKE_SOURCE_DIR}/modules/choicesutil)
 target_link_libraries(extraslisting_test PRIVATE Qt6::Core Qt6::Test)
 add_test(NAME extraslisting_test COMMAND extraslisting_test)
+
+# N-901j: the queue behind ChoicesUtil::applyChoice
+add_executable(applyqueue_test
+    applyqueue_test.cpp
+    ${CMAKE_SOURCE_DIR}/modules/choicesutil/applyqueue.cpp
+)
+target_include_directories(applyqueue_test PRIVATE ${CMAKE_SOURCE_DIR}/modules/choicesutil)
+target_link_libraries(applyqueue_test PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME applyqueue_test COMMAND applyqueue_test)

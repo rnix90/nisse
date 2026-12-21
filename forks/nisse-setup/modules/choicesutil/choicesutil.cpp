@@ -46,6 +46,11 @@ bool ChoicesUtil::busy() const
     return m_busy;
 }
 
+QStringList ChoicesUtil::pending() const
+{
+    return m_queue.pendingIds();
+}
+
 void ChoicesUtil::setBusy(bool busy)
 {
     if (m_busy != busy) {
@@ -202,7 +207,20 @@ bool ChoicesUtil::setChoice(const QString &id, const QVariant &value)
 
 void ChoicesUtil::applyChoice(const QString &id, const QVariant &value)
 {
+    m_queue.enqueue(id, value);
+    Q_EMIT pendingChanged();
     setBusy(true);
+    pumpQueue();
+}
+
+void ChoicesUtil::pumpQueue()
+{
+    const std::optional<ApplyQueue::Job> next = m_queue.start();
+    if (!next) {
+        return;
+    }
+    const QString id = next->id;
+    const QVariant value = next->value;
     KAuth::ExecuteJob *job = startSetChoice(id, value);
     connect(job, &KAuth::ExecuteJob::result, this, [this, job, id, value]() {
         const bool ok = job->error() == 0;
@@ -218,8 +236,11 @@ void ChoicesUtil::applyChoice(const QString &id, const QVariant &value)
         }
         // what is installed has changed, or been tried
         reloadExtras();
-        setBusy(false);
+        m_queue.finish();
+        setBusy(m_queue.busy());
+        Q_EMIT pendingChanged();
         Q_EMIT choiceApplied(id, ok);
+        pumpQueue();
     });
     job->start();
 }
