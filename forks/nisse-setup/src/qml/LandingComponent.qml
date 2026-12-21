@@ -146,7 +146,6 @@ Item {
 
                 opacity: root.contentOpacity
                 text: i18n("Begin Setup")
-                icon.name: "plasma-symbolic"
 
                 onClicked: {
                     backgroundImage.scale = scaleSteps;
@@ -181,7 +180,7 @@ Item {
                 width: parent.width
                 y: root.isNarrow ? 0 : (parent.height - height) / 2
 
-                text: i18nc("%1 is the distro name", "Powered by<br/><b>%1</b>", InitialStartUtil.distroName)
+                text: i18n("Powered by<br/><b>Fedora</b>")
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
 

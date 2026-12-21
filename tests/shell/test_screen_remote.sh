@@ -34,7 +34,7 @@ check '[ ! -e "$s/asked" ]' "nothing ever asks for a password"
 
 manifest=packaging/rpm/nisse-screen/choice-screen-remote.toml
 check 'grep -qx "id = \"screen-remote\"" "$manifest" && grep -qx "title = \"Remote Screen Control\"" "$manifest"' "the choice has its name"
-check 'grep -qx "kind = \"bool\"" "$manifest" && grep -qx "default = false" "$manifest" && grep -qx "stage = \"firstboot\"" "$manifest"' \
+check 'grep -qx "kind = \"bool\"" "$manifest" && grep -qx "default = true" "$manifest" && grep -qx "stage = \"firstboot\"" "$manifest"' \
     "it is a yes or no at first boot, off unless chosen"
 sentences="$(sed -n 's/^description = "\(.*\)"$/\1/p' "$manifest" | grep -o '[.?!]\( \|$\)' | wc -l)"
 check '[ "$sentences" -ge 1 ] && [ "$sentences" -le 2 ]' "its description is at most two sentences ($sentences)"

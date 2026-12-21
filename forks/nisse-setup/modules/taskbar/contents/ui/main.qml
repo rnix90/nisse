@@ -14,7 +14,6 @@ import org.kde.plasmasetup.components as PlasmaSetupComponents
 import org.nisse.setup.choicesutil
 
 import "pins.js" as Pins
-import "../../../org.nisse.setup.choices/contents/ui" as Choices
 
 /**
  * The taskbar apps (N-508c, docs/taskbar-pins-spike.md): one checkbox per app installed on this computer, for each `multi` choice an
@@ -43,109 +42,107 @@ PlasmaSetupComponents.SetupModule {
 
     Component.onCompleted: refresh()
 
-    Choices.FocusFollower {
-        parent: root.contentItem // the page object is in no window
-        view: scroll
-    }
-
-    contentItem: ScrollView {
-        id: scroll
+    // One scroller only (N-901i): the list of apps. The page is a plain column that fills the panel, so a small panel shows the
+    // heading, the search box and the count with the list taking what is left, and no second scroll bar wraps it.
+    contentItem: Item {
+        id: body
         anchors.fill: parent
-        clip: true
-        // said outright: a plain Item has no implicit size, and without these the page cannot be scrolled at all (N-306f)
-        contentWidth: availableWidth
-        contentHeight: column.implicitHeight + Kirigami.Units.gridUnit * 2
 
-        Item {
-            id: body
-            width: Math.min(scroll.availableWidth, Kirigami.Units.gridUnit * 36)
-            height: Math.max(scroll.availableHeight, column.implicitHeight + Kirigami.Units.gridUnit * 2)
-            anchors.horizontalCenter: parent.horizontalCenter
+        ColumnLayout {
+            anchors {
+                top: parent.top
+                bottom: parent.bottom
+                horizontalCenter: parent.horizontalCenter
+                topMargin: Kirigami.Units.gridUnit
+                bottomMargin: Kirigami.Units.gridUnit
+            }
+            width: Math.min(parent.width - Kirigami.Units.gridUnit * 2, Kirigami.Units.gridUnit * 36)
+            spacing: Kirigami.Units.smallSpacing
 
-            ColumnLayout {
-                id: column
-                anchors.centerIn: parent
-                width: parent.width - Kirigami.Units.gridUnit * 2
-                spacing: Kirigami.Units.gridUnit
+            Kirigami.InlineMessage {
+                Layout.fillWidth: true
+                visible: ChoicesUtil.error.length > 0
+                type: Kirigami.MessageType.Error
+                text: ChoicesUtil.error
+            }
 
-                Kirigami.InlineMessage {
+            Repeater {
+                model: root.lists
+
+                delegate: ColumnLayout {
+                    id: choice
+
+                    required property var modelData
+
+                    readonly property var chosen: choice.modelData.effective
+                    readonly property var shown: root.apps.filter(a => a.name.toLowerCase().indexOf(search.text.trim().toLowerCase()) >= 0)
+
                     Layout.fillWidth: true
-                    visible: ChoicesUtil.error.length > 0
-                    type: Kirigami.MessageType.Error
-                    text: ChoicesUtil.error
-                }
+                    Layout.fillHeight: true
+                    spacing: Kirigami.Units.smallSpacing
 
-                Repeater {
-                    model: root.lists
-
-                    delegate: ColumnLayout {
-                        id: choice
-
-                        required property var modelData
-
-                        readonly property var chosen: choice.modelData.effective
-                        readonly property var shown: root.apps.filter(a => a.name.toLowerCase().indexOf(search.text.trim().toLowerCase()) >= 0)
-
+                    // the name on screen, the explanation behind the help button (N-518a)
+                    RowLayout {
                         Layout.fillWidth: true
                         spacing: Kirigami.Units.smallSpacing
 
-                        // the name on screen, the explanation behind the help button (N-518a)
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Kirigami.Units.smallSpacing
-
-                            Kirigami.Heading {
-                                Layout.maximumWidth: choice.width - Kirigami.Units.gridUnit * 3
-                                level: 3
-                                wrapMode: Text.Wrap
-                                text: choice.modelData.title
-                            }
-
-                            Kirigami.ContextualHelpButton {
-                                visible: (choice.modelData.description ?? "").length > 0
-                                toolTipText: choice.modelData.description ?? ""
-                            }
-
-                            Item {
-                                Layout.fillWidth: true
-                            }
+                        Kirigami.Heading {
+                            Layout.maximumWidth: choice.width - Kirigami.Units.gridUnit * 3
+                            level: 3
+                            wrapMode: Text.Wrap
+                            text: choice.modelData.title
                         }
 
-                        TextField {
-                            id: search
-                            Layout.fillWidth: true
-                            placeholderText: i18nc("@info:placeholder", "Search apps")
+                        Kirigami.ContextualHelpButton {
+                            visible: (choice.modelData.description ?? "").length > 0
+                            toolTipText: choice.modelData.description ?? ""
                         }
 
-                        ListView {
-                            id: list
-                            objectName: "appList"
+                        Item {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: Kirigami.Units.gridUnit * 16
-                            clip: true
-                            model: choice.shown
-                            ScrollBar.vertical: ScrollBar {}
+                        }
+                    }
 
-                            delegate: CheckDelegate {
-                                id: row
+                    TextField {
+                        id: search
+                        Layout.fillWidth: true
+                        placeholderText: i18nc("@info:placeholder", "Search apps")
+                    }
 
-                                required property var modelData
+                    ListView {
+                        id: list
+                        objectName: "appList"
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: Kirigami.Units.gridUnit * 6
+                        clip: true
+                        model: choice.shown
+                        ScrollBar.vertical: ScrollBar {}
 
-                                width: ListView.view.width
-                                text: row.modelData.name
-                                icon.name: row.modelData.icon
-                                checked: choice.chosen.indexOf(row.modelData.id) >= 0
-                                // applied in the background, one at a time (review N-812d)
-                                enabled: !ChoicesUtil.busy
-                                onToggled: ChoicesUtil.applyChoice(choice.modelData.id, Pins.answer(Pins.toggled(choice.chosen, row.modelData.id, checked)))
+                        delegate: CheckDelegate {
+                            id: row
+
+                            required property var modelData
+                            required property int index
+
+                            width: ListView.view.width
+                            text: row.modelData.name
+                            icon.name: row.modelData.icon
+                            checked: choice.chosen.indexOf(row.modelData.id) >= 0
+                            // applied in the background, one at a time (review N-812d)
+                            enabled: !ChoicesUtil.busy
+                            onToggled: ChoicesUtil.applyChoice(choice.modelData.id, Pins.answer(Pins.toggled(choice.chosen, row.modelData.id, checked)))
+                            // Tab moves the focus along the list: keep the focused row in view (the page has no outer scroller to do it)
+                            onActiveFocusChanged: if (row.activeFocus) {
+                                list.positionViewAtIndex(row.index, ListView.Contain);
                             }
                         }
+                    }
 
-                        Label {
-                            Layout.fillWidth: true
-                            opacity: 0.7
-                            text: i18ncp("@info", "%1 app is pinned.", "%1 apps are pinned.", choice.chosen.length)
-                        }
+                    Label {
+                        Layout.fillWidth: true
+                        opacity: 0.7
+                        text: i18ncp("@info", "%1 app is pinned.", "%1 apps are pinned.", choice.chosen.length)
                     }
                 }
             }

@@ -24,7 +24,7 @@ With --wizard the first-boot setup is left to run and the disk is NOT booted aft
 so the test that wants it boots a disposable overlay of the disk (vmserver.py).
 
 N-810 (the full install-to-disk test): after the boot checks above, the hardware post-script's record, the first boot's
-package list, snapper, the nisse look, the SSH choice off by default and turned on and off, and a graphical login with
+package list, snapper, the nisse look, the SSH choice on by default and turned off and on, and a graphical login with
 nisse's panel running in the session.
 """
 import argparse
@@ -128,7 +128,7 @@ CHECKS = [
     Check("compression", "findmnt -n -o OPTIONS /", r"compress=zstd:1", "the root filesystem is compressed with zstd:1"),
     *[Check(f"subvolume-{sub}", f"findmnt -n -o FSTYPE,SOURCE {mp}", rf"(?m)^btrfs\s+\S+\[/{sub}\]\s*$",
             f"{mp} is the btrfs subvolume {sub}") for mp, sub in LAYOUT],
-    # N-810, the full install-to-disk test: what the installer and the first boot set up, and the SSH choice off and on
+    # N-810, the full install-to-disk test: what the installer and the first boot set up, and the SSH choice on, off and on
     Check("hardware-route", "cat /var/lib/nisse/hw-profile.json; test -e /var/lib/nisse/hwroute.done && echo route-done",
           r'(?s)"status": "done".*route-done', "the installer's hardware post-script routed this machine"),
     Check("first-boot", "test -s /var/lib/nisse/baseline-packages && echo baseline-recorded", r"baseline-recorded",
@@ -136,14 +136,15 @@ CHECKS = [
     Check("snapshots", "{sudo} snapper --no-dbus list-configs", r"(?m)^root\b", "snapper keeps snapshots of the root"),
     Check("theme", "grep -hx 'Theme=org.nisse.desktop' /etc/xdg/ksplashrc; ls /usr/share/plasma/look-and-feel",
           r"(?s)Theme=org\.nisse\.desktop.*org\.nisse\.desktop", "the nisse look is the system default"),
-    Check("ssh-off", "echo enabled=$(systemctl is-enabled sshd 2>&1) listening=$(ss -Hltn | grep -c ':22 ')",
-          r"enabled=(disabled|masked|not-found)\S* listening=0", "SSH login is off by default: nothing listens on port 22"),
-    Check("ssh-on", "{sudo} nisse-choices change ssh true >/dev/null 2>&1; "
+    # N-901j: the SSH choice starts On (the manifest default), turned on by the boot-time apply; then off and on again
+    Check("ssh-default-on", "echo enabled=$(systemctl is-enabled sshd 2>&1) active=$(systemctl is-active sshd) listening=$(ss -Hltn | grep -c ':22 ')",
+          r"enabled=enabled active=active listening=[1-9]", "SSH login starts On: sshd is enabled and listening (key-only, trusted networks only)", retry=120),
+    Check("ssh-off", "{sudo} nisse-choices change ssh false >/dev/null 2>&1; "
           "echo active=$(systemctl is-active sshd) listening=$(ss -Hltn | grep -c ':22 ')",
-          r"active=active listening=[1-9]", "the SSH choice turns the server on", retry=60),
-    Check("ssh-off-again", "{sudo} nisse-choices change ssh false >/dev/null 2>&1; "
+          r"active=(inactive|failed|unknown) listening=0", "the SSH choice turns the server off", retry=60),
+    Check("ssh-on-again", "{sudo} nisse-choices change ssh true >/dev/null 2>&1; "
           "echo active=$(systemctl is-active sshd) listening=$(ss -Hltn | grep -c ':22 ')",
-          r"active=(inactive|failed|unknown) listening=0", "and off again", retry=60),
+          r"active=active listening=[1-9]", "and on again", retry=60),
 ]
 
 

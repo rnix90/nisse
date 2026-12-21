@@ -3,7 +3,7 @@
 
 Name:           nisse-streaming
 Version:        0.1
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        The Sunshine and trustworthy network install choices
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -68,6 +68,9 @@ install -Dpm 0644 %{SOURCE9} %{buildroot}%{_sysconfdir}/firewalld/services/sunsh
 %config(noreplace) %{_sysconfdir}/firewalld/services/sunshine.xml
 
 %changelog
+* Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-5
+- N-901j: Enable Sunshine starts On (its ports still open only on networks marked trustworthy); Trustworthy Network stays Off
+
 * Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
 - Keeps the Sunshine firewall service in /etc, so it outlives the sunshine package that Sunshine With Software Encoders replaces (review N-812d)
 

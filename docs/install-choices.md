@@ -166,6 +166,17 @@ Found on an installed disk, and held by `tools/vm/choices_check.py`:
 
 A status command must therefore answer truthfully for a person who is not root, as well as never ask for a password.
 
+### Defaults that start On (N-901j, Bert 2026-12-21)
+
+Enable Sunshine, Enable SSH Login and Remote Screen Control start On; Trustworthy Network starts Off; no development board is ticked
+(`choice-boards.toml` has `default = []`). Why this is safe: SSH accepts only a key and never a password or root, and SSH and Sunshine
+listen only on the networks the person marked trustworthy, so with Trustworthy Network Off their ports stay closed; Remote Screen
+Control only works for a login over SSH. The default is the manifest's `default`, which the engine treats as the value when there is
+no answer, so `nisse-choices-apply.service` turns them on at the first boot of an installed system (not on live media). **A later
+change of a default reaches an installed machine that has no answer at its next boot**, so when the update channel exists (N-904,
+N-905) a default change is a release note, not a silent edit. The proof of the new defaults on a real install is `ssh-default-on` in
+`tools/vm/install_disk.py`, queued for the next ISO rebuild.
+
 ### The engine (`nisse-choices`, root)
 
 | Command | What it does |

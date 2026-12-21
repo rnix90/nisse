@@ -168,7 +168,7 @@ chk() { # file id kind order default
         && ok "manifest $2: $3, order $4, default $5" || bad "manifest $2 wrong: id=$(get "$f" id) kind=$(get "$f" kind) order=$(get "$f" order) default=$(get "$f" default)"
 }
 chk choice-trusted-network.toml trusted-network bool 40 false
-chk choice-sunshine.toml sunshine bool 50 false
+chk choice-sunshine.toml sunshine bool 50 true
 chk choice-sunshine-web-ui.toml sunshine-web-ui enum 51 this-pc
 chk choice-sunshine-start.toml sunshine-start enum 52 login
 grep -q '"/usr/libexec/nisse/nisse-network-trust", "{value}"' "$dir/choice-trusted-network.toml" && grep -q '"/usr/libexec/nisse/nisse-network-trust", "status"' "$dir/choice-trusted-network.toml" \

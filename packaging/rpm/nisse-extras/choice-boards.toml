@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# The board families of the first setup (ledger N-514a, docs/dev-toolchain.md): one tick per family, ESP32 ticked by default. The same catalog and
+# The board families of the first setup (ledger N-514a, docs/dev-toolchain.md): one tick per family, none ticked by default (Bert, N-901j). The same catalog and
 # command as the proprietary options (nisse-extras, group boards), a menu of its own. Before the options page (order 80) and the taskbar pins (90).
 id = "boards"
 title = "Development Boards"
@@ -7,7 +7,7 @@ description = "Tools for the boards you program: ESP32, Arduino, Raspberry Pi Pi
 stage = "firstboot"
 order = 70
 kind = "multi"
-default = ["esp32"]
+default = []
 
 [multi]
 max_items = 8

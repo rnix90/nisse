@@ -157,6 +157,9 @@ def drive(guest, facts, say):
     say("settings are open")
 
     facts["action"] = guest.marked("pkaction --action-id org.nisse.choices.change --verbose")
+    # N-901j: SSH login starts On now, so put it Off through the engine first (a harness disk has the password box switched off); the
+    # click below then turns it On and asks for the password, as before.
+    guest.run("sudo nisse-choices change ssh false >/dev/null 2>&1")
     facts["before"] = status()
     guest.run("(timeout 60 busctl monitor org.freedesktop.PolicyKit1 >/tmp/pk.log 2>&1 &); sleep 2")
     facts["box"] = asked_by_clicking("51-box.png")

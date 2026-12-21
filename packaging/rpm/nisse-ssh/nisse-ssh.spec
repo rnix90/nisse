@@ -3,7 +3,7 @@
 
 Name:           nisse-ssh
 Version:        0.1
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        The SSH install choice
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -50,6 +50,9 @@ install -Dpm 0644 %{SOURCE3} %{buildroot}%{_presetdir}/84-nisse-ssh.preset
 %{_presetdir}/84-nisse-ssh.preset
 
 %changelog
+* Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-6
+- N-901j: Enable SSH Login starts On (key-only, trusted networks only)
+
 * Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-5
 - Turning SSH login on restarts a running sshd, so the new settings apply (review N-812d)
 

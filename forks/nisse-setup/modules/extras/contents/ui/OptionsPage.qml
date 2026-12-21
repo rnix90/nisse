@@ -315,6 +315,7 @@ PlasmaSetupComponents.SetupModule {
         width: Math.min((parent?.width ?? 0) - Kirigami.Units.gridUnit * 2, Kirigami.Units.gridUnit * 34)
         height: Math.min((parent?.height ?? 0) - Kirigami.Units.gridUnit * 2, Kirigami.Units.gridUnit * 28)
         modal: true
+        padding: Kirigami.Units.gridUnit // the terms keep clear of the dialog's edges (N-901i)
         title: (root.asking ?? root.reading)?.title ?? ""
 
         // the one that asks has an extra Accept button below
@@ -337,7 +338,9 @@ PlasmaSetupComponents.SetupModule {
             contentWidth: availableWidth
 
             Label {
-                width: termsScroll.availableWidth
+                // clear of the scroll bar on the right, and wrapped inside what is left (N-901i)
+                width: termsScroll.availableWidth - Kirigami.Units.gridUnit
+                rightPadding: Kirigami.Units.smallSpacing
                 wrapMode: Text.Wrap
                 text: (root.asking ?? root.reading)?.terms ?? ""
             }

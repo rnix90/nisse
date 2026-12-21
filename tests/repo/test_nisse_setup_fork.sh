@@ -75,6 +75,22 @@ for f in src/qml/LandingComponent.qml src/qml/Main.qml src/main.cpp; do
 done
 grep -q 'nisse' "$fork/src/qml/LandingComponent.qml" && ok "the welcome text says nisse" || bad "the welcome text does not say nisse"
 
+# N-901g (Bert, 2026-12-21): the Begin Setup button has no Plasma logo, and the landing page says "Powered by Fedora", not the distro name
+land="$fork/src/qml/LandingComponent.qml"
+begin="$(grep -n 'Begin Setup' "$land" | head -1 | cut -d: -f1)"
+if [ -n "$begin" ] && sed -n "$((begin - 6)),$((begin + 3))p" "$land" | grep -q 'icon\.name'; then bad "the Begin Setup button still carries an icon (the Plasma logo)"; else ok "the Begin Setup button has no icon"; fi
+grep -q 'Powered by' "$land" && grep 'Powered by' "$land" | grep -q 'Fedora' && ok "the landing page says Powered by Fedora" || bad "the landing page does not say Powered by Fedora"
+grep 'Powered by' "$land" | grep -q 'distroName' && bad "the Powered by line still takes the distro name (nisse) from os-release" || ok "the Powered by line is fixed text"
+
+# N-901i (Bert, 2026-12-21): on a small panel the Taskbar Apps page had two nested scroll bars, and the terms pane sat against the dialog edge
+tb="$fork/modules/taskbar/contents/ui/main.qml"
+if grep -q 'ScrollView' "$tb"; then bad "the Taskbar Apps page still has a ScrollView around its list (two nested scroll bars)"; else ok "the Taskbar Apps page has one scroller: its list"; fi
+grep -A8 'objectName: "appList"' "$tb" | grep -q 'Layout.fillHeight: true' && ok "the app list fills the page height" || bad "the app list does not fill the page height (a fixed height needs a second scroller)"
+if grep -A8 'objectName: "appList"' "$tb" | grep -q 'Layout.preferredHeight'; then bad "the app list has a fixed height"; else ok "the app list has no fixed height"; fi
+opt="$fork/modules/extras/contents/ui/OptionsPage.qml"
+sed -n '/id: termsDialog/,/footer:/p' "$opt" | grep -q 'padding: Kirigami.Units.gridUnit' && ok "the terms dialog has padding on every side" || bad "the terms dialog has no padding, so the terms touch its edges"
+sed -n '/id: termsScroll/,/onAccepted/p' "$opt" | grep -q 'rightPadding\|rightMargin\|anchors.rightMargin' && ok "the terms text keeps clear of its scroll bar" || bad "the terms text runs under its scroll bar"
+
 # nothing of ours is capitalised, and our own files are ASCII (upstream's own files keep their authors' names)
 for f in UPSTREAM.md NISSE-PATCHES.md; do
     [ -f "$fork/$f" ] || continue

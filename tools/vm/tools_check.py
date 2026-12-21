@@ -109,7 +109,7 @@ def run_areas(g, facts, say=print):
                 "installed": not installed["error"] and present == "yes", "removed": not removed["error"] and gone == "yes",
                 "snapshots": [before, middle, after], "snapper": raw, "refused_option": bad["error"]}
 
-    # ---- services (N-604): sshd is off on a new machine; start it, see it, stop it
+    # ---- services (N-604): sshd is on in a new install since N-901j (the SSH choice starts On); start it (a no-op), see it, stop it
     def services():
         listed = g.tool("list_services")
         start = g.tool("change_service", {"unit": "sshd.service", "action": "start"})
