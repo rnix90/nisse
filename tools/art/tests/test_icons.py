@@ -60,6 +60,18 @@ def test_the_gear_has_eight_rounded_teeth_and_a_hole_with_an_ember_centre():
     assert 'id="hub"' in svg and "#e0623f" in svg
 
 
+def test_the_terminal_hat_keeps_clear_of_the_tiles_top_edge():
+    # N-409b (Bert, 2026-12-21): the hat came so close to the top of the tile that it touched it; it keeps a margin of at least 8 of 96 units
+    svg = icons.build_all()["utilities-terminal"]
+    m = re.search(r'<g id="cap" transform="translate\(([\d.]+) ([\d.]+)\) scale\(([\d.]+)\)"', svg)
+    assert m, "the cap has a translate and scale"
+    tx, ty, k = (float(v) for v in m.groups())
+    top = ty - mascot_final.HAT_TOP * k           # the hook's tip: HAT_TOP above the cuff's bottom edge (the cap's origin)
+    assert top >= 8, f"the hat's top is {top:.2f} units from the tile's top edge"
+    half_cuff = float(mascot_final.CUFF_W) / 2 * k
+    assert tx - half_cuff >= 8 and 96 - (tx + half_cuff) >= 8, "the cuff keeps a side margin too"
+
+
 def test_the_terminal_icon_has_the_logos_exact_hat_layered_behind_the_prompt_window_with_a_see_through_gap():
     # Bert's gate: the hat goes BEHIND the rest, separated by the same kind of transparency line as the logo's horizon
     svg = icons.build_all()["utilities-terminal"]

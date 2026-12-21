@@ -3,7 +3,7 @@
 
 Name:           nisse-icons
 Version:        0.1
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        The nisse icon themes
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -34,6 +34,9 @@ find %{buildroot}%{_datadir}/icons -type d -exec chmod 0755 {} +
 %{_datadir}/icons/nisse_icons_dark
 
 %changelog
+* Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
+- N-409b: the terminal icon's hat is smaller and keeps 10 of 96 units clear of the tile's top edge
+
 * Tue Dec 08 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
 - Both icon themes say FollowsColorScheme=true, as Breeze does, so icons fit an app's own color scheme (N-510a)
 

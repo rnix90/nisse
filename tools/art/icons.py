@@ -76,7 +76,7 @@ def preferences_system():
 def utilities_terminal():
     """The terminal-under-the-cap idea: the logo's hat stands BEHIND a prompt window, and a see-through line (a gap that shows the
     tile, like the logo's horizon line) separates them. (Bert's gate: the hat goes behind the rest.)"""
-    cap = (f'<g id="cap" transform="translate(48 56) scale(0.5)" fill="{EMBER}"><path d="{mascot_final.HAT_D}"/>'
+    cap = (f'<g id="cap" transform="translate(48 57) scale(0.42)" fill="{EMBER}"><path d="{mascot_final.HAT_D}"/>'
            f'<rect x="{mascot_final.CUFF_X}" y="{mascot_final.CUFF_Y}" width="{mascot_final.CUFF_W}" height="{mascot_final.CUFF_H}" '
            f'rx="{mascot_final.CUFF_RX}"/></g>')
     gap = f'<rect id="gap" x="9.5" y="48.5" width="77" height="41" rx="12" fill="{INK}"/>'
