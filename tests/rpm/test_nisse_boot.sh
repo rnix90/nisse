@@ -10,8 +10,8 @@ rpmf="$(ls -v out/rpmbuild/RPMS/noarch/nisse-boot-[0-9]*.rpm 2>/dev/null | tail 
 member() { rpm2cpio "$rpmf" | cpio -i --to-stdout --quiet "./$1"; }
 
 files="$(rpm -qlp "$rpmf")"
-for f in /usr/bin/nisse-boot /usr/libexec/nisse/nisse-boot-setup /etc/grub.d/09_nisse_fallback /etc/grub.d/09_nisse_menu \
-         /etc/grub.d/11_nisse_snapshots /etc/grub.d/30_nisse_firmware /etc/grub.d/35_nisse_more_ways /etc/grub.d/98_nisse_menu_refresh /usr/lib/kernel/install.d/91-nisse-boot-menu.install \
+for f in /usr/bin/nisse-boot /usr/libexec/nisse/nisse-boot-setup /etc/grub.d/07_nisse_graphics /etc/grub.d/10_nisse_basic /etc/grub.d/09_nisse_fallback /etc/grub.d/09_nisse_menu \
+         /usr/lib/systemd/system/nisse-gfx-good.service /etc/grub.d/11_nisse_snapshots /etc/grub.d/30_nisse_firmware /etc/grub.d/35_nisse_more_ways /etc/grub.d/98_nisse_menu_refresh /usr/lib/kernel/install.d/91-nisse-boot-menu.install \
          /usr/lib/systemd/system/nisse-boot-setup.service /usr/lib/systemd/system/nisse-boot-sync.service \
          /usr/lib/systemd/system/nisse-boot-sync.path /usr/lib/systemd/system-preset/84-nisse-boot.preset \
          /usr/lib/tmpfiles.d/nisse-boot.conf /usr/lib/systemd/user/grub-boot-success.service.d/10-nisse-armed.conf \
@@ -37,7 +37,7 @@ done
 
 # executable: the tool and the two GRUB snippets (grub2-mkconfig runs the snippets from /etc/grub.d)
 modes="$(rpm -qp --qf '[%{FILEMODES:perms} %{FILENAMES}\n]' "$rpmf")"
-for s in /usr/bin/nisse-boot /usr/libexec/nisse/nisse-boot-setup /etc/grub.d/09_nisse_fallback /etc/grub.d/09_nisse_menu /etc/grub.d/11_nisse_snapshots \
+for s in /usr/bin/nisse-boot /usr/libexec/nisse/nisse-boot-setup /etc/grub.d/07_nisse_graphics /etc/grub.d/10_nisse_basic /etc/grub.d/09_nisse_fallback /etc/grub.d/09_nisse_menu /etc/grub.d/11_nisse_snapshots \
          /etc/grub.d/30_nisse_firmware /etc/grub.d/35_nisse_more_ways /etc/grub.d/98_nisse_menu_refresh /usr/lib/kernel/install.d/91-nisse-boot-menu.install; do
     grep -q "^-rwxr-xr-x $s\$" <<< "$modes" || fail "$s must be mode 0755"
 done
@@ -45,13 +45,21 @@ done
 # The snippets are what grub2-mkconfig will put in grub.cfg: run them and check the output is valid GRUB script.
 scratch="$(mktemp -d)"; trap 'rm -rf "$scratch"' EXIT
 rpm2cpio "$rpmf" | (cd "$scratch" && cpio -idm --quiet 2>/dev/null)
-for s in 09_nisse_fallback 09_nisse_menu 11_nisse_snapshots 30_nisse_firmware 35_nisse_more_ways; do
+for s in 07_nisse_graphics 10_nisse_basic 09_nisse_fallback 09_nisse_menu 11_nisse_snapshots 30_nisse_firmware 35_nisse_more_ways; do
     NISSE_BOOT_TOOL=/nonexistent sh "$scratch/etc/grub.d/$s" > "$scratch/$s.cfg" || fail "$s does not run"
     [ -s "$scratch/$s.cfg" ] || fail "$s prints nothing"
     if command -v grub2-script-check >/dev/null 2>&1; then
         grub2-script-check "$scratch/$s.cfg" || fail "grub2-script-check rejects the output of $s"
     fi
 done
+# basic graphics by itself (N-901d): the counter is before the kernel rows (07 < 10), saves only nisse's own variables and never touches boot_counter
+grep -q 'save_env nisse_started nisse_cut nisse_gfx_mode nisse_gfx_why' "$scratch/07_nisse_graphics.cfg" || fail "07_nisse_graphics must save nisse's own four variables"
+grep -q 'boot_counter\|boot_success' "$scratch/07_nisse_graphics.cfg" && fail "07_nisse_graphics must not touch boot_counter or boot_success (the rollback net's)"
+grep -q 'nisse-basic.cfg' "$scratch/10_nisse_basic.cfg" && grep -q 'if \[ -f ${prefix}/nisse-basic.cfg \]' "$scratch/10_nisse_basic.cfg" || fail "10_nisse_basic must source nisse-basic.cfg only when it exists"
+member usr/lib/systemd/system/nisse-gfx-good.service | grep -qx 'ExecStart=/usr/bin/nisse-boot gfx watch' || fail "nisse-gfx-good.service must run nisse-boot gfx watch"
+member usr/lib/systemd/system/nisse-gfx-good.service | grep -qx 'ConditionKernelCommandLine=!rd.live.image' || fail "nisse-gfx-good.service must not run on live media (it cannot save a variable there)"
+member usr/lib/systemd/system-preset/84-nisse-boot.preset | grep -qx 'enable nisse-gfx-good.service' || fail "the preset must enable nisse-gfx-good.service"
+grep -q '07_nisse_graphics' "$scratch/usr/libexec/nisse/nisse-boot-setup" && grep -q '10_nisse_basic' "$scratch/usr/libexec/nisse/nisse-boot-setup" || fail "nisse-boot-setup must regenerate grub.cfg when it lacks the two basic-graphics snippets"
 grep -q 'nisse_fallback' "$scratch/09_nisse_fallback.cfg" && grep -q 'boot_counter' "$scratch/09_nisse_fallback.cfg" || fail "09_nisse_fallback does not read the countdown and the fallback name"
 grep -q -- '--id nisse-snapshots' "$scratch/11_nisse_snapshots.cfg" && grep -q -- '--id nisse-rollback' "$scratch/11_nisse_snapshots.cfg" || fail "11_nisse_snapshots lacks the submenu or the rollback entry"
 # the rollback entry's commands are in the static snippet (so GRUB's own fallback covers a missing kernel); the file only sets variables

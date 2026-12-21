@@ -9,6 +9,10 @@
 #   nisse-boot clear                 the system is healthy: disarm, and tell GRUB the boot succeeded
 #   nisse-boot status                what is armed (key=value lines)
 #   nisse-boot fixenv                remove env_block from the GRUB environment so GRUB can save its variables
+#   nisse-boot gfx good|basic|normal|status|watch
+#                                    basic graphics (N-901d): GRUB counts cut-short starts (07_nisse_graphics) and, after two, starts with
+#                                    nomodeset; "good" marks this start good, "basic" and "normal" switch the mode by hand, "status" says
+#                                    what is going on (key=value lines), "watch" is the boot-time service that marks a start good
 #   nisse-boot reconcile             drop an arm that GRUB no longer has (a fallback boot runs a read-only snapshot and
 #                                    cannot remove the real root's state file; nisse-boot clear there only disarms GRUB)
 #
@@ -43,6 +47,7 @@ default_tries=3
 menu_file="$boot/grub2/nisse-boot.cfg"
 kernel_menu_file="$boot/grub2/nisse-menu.cfg"
 more_menu_file="$boot/grub2/nisse-more.cfg"
+basic_menu_file="$boot/grub2/nisse-basic.cfg"
 bls_dir="${NISSE_BLS_DIR:-$boot/loader/entries}"
 rollback_file="$boot/grub2/nisse-rollback.cfg"
 armed_file="$state/armed"
@@ -200,6 +205,7 @@ cmd_sync() {
 # parser skips every space and tab after the key, so the padding is U+00A0 (no-break space), written here as its UTF-8 bytes to keep
 # this file ASCII. main_pad is what tools/art/grub_theme.py works out for the title (a test keeps them equal).
 main_pad=39
+basic_pad=26
 padding() {
     n="$1"
     while [ "$n" -gt 0 ]; do
@@ -209,10 +215,18 @@ padding() {
 }
 
 # The text a copy of a BootLoaderSpec file gets for its title, and the file with that title: $1 source, $2 title, $3 destination.
+# $4 is how the copy treats its options line (N-901d, basic graphics): "gfx" ends it in the GRUB variable $nisse_gfx, which is empty or
+# "nomodeset" (07_nisse_graphics sets it), the way Fedora's tuned adds $tuned_params; "basic" ends it in nomodeset written out and gives
+# the row the b key; without it the copy keeps the file's own options.
 copy_with_title() {
     {
         printf 'title %s\n' "$2"
-        sed '/^title[[:space:]]/d' "$1"
+        case "${4:-}" in
+            gfx) sed -e '/^title[[:space:]]/d' -e '/^options[[:space:]]/{/\$nisse_gfx/!s/[[:space:]]*$/ $nisse_gfx/;}' "$1" ;;
+            basic) sed -e '/^title[[:space:]]/d' -e '/^grub_hotkey[[:space:]]/d' -e '/^options[[:space:]]/s/[[:space:]]*$/ nomodeset/' "$1"
+                   printf 'grub_hotkey b\n' ;;
+            *) sed '/^title[[:space:]]/d' "$1" ;;
+        esac
     } > "$3"
 }
 
@@ -243,9 +257,10 @@ cmd_menu() {
     done
     main_dir="$boot/loader/nisse-main"
     more_dir="$boot/loader/nisse-more"
+    basic_dir="$boot/loader/nisse-basic"
     if [ ! -s "$rows" ]; then
-        rm -f "$rows" "$kernel_menu_file" "$more_menu_file"
-        rm -rf "$main_dir" "$more_dir"
+        rm -f "$rows" "$kernel_menu_file" "$more_menu_file" "$basic_menu_file"
+        rm -rf "$main_dir" "$more_dir" "$basic_dir"
         return 0
     fi
     sorted="$boot/grub2/.nisse-sorted.$$"
@@ -253,17 +268,20 @@ cmd_menu() {
     rm -f "$rows"
     new_main="$boot/loader/.nisse-main.$$"
     new_more="$boot/loader/.nisse-more.$$"
-    rm -rf "$new_main" "$new_more"
-    mkdir -p "$new_main" "$new_more" || die "cannot write to $boot/loader"
+    new_basic="$boot/loader/.nisse-basic.$$"
+    rm -rf "$new_main" "$new_more" "$new_basic"
+    mkdir -p "$new_main" "$new_more" "$new_basic" || die "cannot write to $boot/loader"
     n=0
     while IFS="$(printf '\t')" read -r rescue version id; do
         n=$((n + 1))
         if [ "$n" = 1 ]; then
-            copy_with_title "$bls_dir/$id.conf" "$(padding "$main_pad")nisse" "$new_main/$id.conf"
+            copy_with_title "$bls_dir/$id.conf" "$(padding "$main_pad")nisse" "$new_main/$id.conf" gfx
+            # the Basic Graphics Mode row (N-901d): the newest kernel again, nomodeset written out, the b key; padded like More Ways to Start
+            copy_with_title "$bls_dir/$id.conf" "$(padding "$basic_pad")Basic Graphics Mode" "$new_basic/$id-basic.conf" basic
         elif [ "$rescue" = 1 ]; then
-            copy_with_title "$bls_dir/$id.conf" "Start nisse in Rescue Mode" "$new_more/$id.conf"
+            copy_with_title "$bls_dir/$id.conf" "Start nisse in Rescue Mode" "$new_more/$id.conf" gfx
         else
-            copy_with_title "$bls_dir/$id.conf" "Start nisse with Kernel $(plain "${version%.*86_64}")" "$new_more/$id.conf"
+            copy_with_title "$bls_dir/$id.conf" "Start nisse with Kernel $(plain "${version%.*86_64}")" "$new_more/$id.conf" gfx
         fi
     done < "$sorted"
     rm -f "$sorted"
@@ -272,6 +290,7 @@ cmd_menu() {
     rel="$(bls_rel)"
     inc_main="$kernel_menu_file.new"
     inc_more="$more_menu_file.new"
+    inc_basic="$basic_menu_file.new"
     {
         echo "# written by nisse-boot - do not edit"
         echo "set blsdir=$rel/loader/nisse-main/"
@@ -281,8 +300,13 @@ cmd_menu() {
         echo "set blsdir=$rel/loader/nisse-more/"
         echo "blscfg"
     } > "$inc_more"
-    if [ -x "$check" ] && { ! "$check" "$inc_main" >/dev/null 2>&1 || ! "$check" "$inc_more" >/dev/null 2>&1; }; then
-        rm -rf "$new_main" "$new_more" "$inc_main" "$inc_more"
+    {
+        echo "# written by nisse-boot - do not edit"
+        echo "set blsdir=$rel/loader/nisse-basic/"
+        echo "blscfg"
+    } > "$inc_basic"
+    if [ -x "$check" ] && { ! "$check" "$inc_main" >/dev/null 2>&1 || ! "$check" "$inc_more" >/dev/null 2>&1 || ! "$check" "$inc_basic" >/dev/null 2>&1; }; then
+        rm -rf "$new_main" "$new_more" "$new_basic" "$inc_main" "$inc_more" "$inc_basic"
         die "the new kernel menu failed grub2-script-check, the old one stays"
     fi
     # swap the directories in (a second run with nothing new changes nothing)
@@ -296,6 +320,8 @@ cmd_menu() {
         rm -rf "$more_dir"
         mv "$new_more" "$more_dir"
     fi
+    if [ -d "$basic_dir" ] && diff -rq "$new_basic" "$basic_dir" >/dev/null 2>&1; then rm -rf "$new_basic"; else rm -rf "$basic_dir"; mv "$new_basic" "$basic_dir"; fi
+    put_in_place "$inc_basic" "$basic_menu_file" || die "cannot put the basic graphics row in place"
     put_in_place "$inc_main" "$kernel_menu_file" || die "cannot put the kernel menu in place"
     if [ -f "$inc_more" ]; then
         put_in_place "$inc_more" "$more_menu_file" || die "cannot put the More Ways menu in place"
@@ -380,6 +406,58 @@ cmd_clear() {
     else
         echo "nisse-boot: not armed; the boot is marked good"
     fi
+}
+
+# ---- basic graphics (N-901d), docs/boot-recovery.md. GRUB's variables: nisse_started (1 from the moment the menu is shown until a start
+# is called good), nisse_cut (cut-short starts in a row: 0, 1 or 2), nisse_gfx_mode (normal or basic: basic starts every row with
+# nomodeset) and nisse_gfx_why (cutshort when GRUB switched to basic by itself).
+gfx_good_after=180
+cmd_gfx() {
+    case "${1:-}" in
+        good)
+            "$editenv" - set nisse_started=0 nisse_cut=0 || die "grub2-editenv failed"
+            ;;
+        basic)
+            "$editenv" - set nisse_gfx_mode=basic || die "grub2-editenv failed"
+            ;;
+        normal)
+            "$editenv" - set nisse_gfx_mode=normal nisse_cut=0 nisse_started=0 || die "grub2-editenv failed"
+            "$editenv" - unset nisse_gfx_why || die "grub2-editenv failed"
+            ;;
+        status)
+            mode="$(env_value nisse_gfx_mode)"
+            [ "$mode" = basic ] || mode=normal
+            echo "mode=$mode"
+            echo "cut-starts=$(env_value nisse_cut | grep . || echo 0)"
+            echo "why=$(env_value nisse_gfx_why)"
+            if grep -qw nomodeset "$cmdline_file" 2>/dev/null; then echo "running=basic"; else echo "running=normal"; fi
+            ;;
+        watch)
+            # nisse-gfx-good.service: a start is good once 3 minutes have gone by or a person has signed in, whichever is first; a clean
+            # shutdown before either (a person holding the power button at a black screen) leaves it counted
+            waited=0
+            while [ "$waited" -lt "${NISSE_GFX_GOOD_AFTER:-$gfx_good_after}" ]; do
+                if gfx_person_signed_in; then
+                    break
+                fi
+                sleep "${NISSE_GFX_POLL:-5}"
+                waited=$((waited + ${NISSE_GFX_POLL:-5}))
+            done
+            cmd_gfx good
+            ;;
+        *)
+            echo "usage: nisse-boot gfx good | basic | normal | status | watch" >&2
+            exit 2
+            ;;
+    esac
+}
+
+# True when someone has signed in at a screen: a login session of class user (the greeter's is class greeter).
+gfx_person_signed_in() {
+    for id in $(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}'); do
+        [ "$(loginctl show-session "$id" -p Class --value 2>/dev/null)" = user ] && return 0
+    done
+    return 1
 }
 
 cmd_reconcile() {
@@ -489,8 +567,12 @@ case "${1:-}" in
     status) cmd_status ;;
     fixenv) cmd_fixenv ;;
     reconcile) cmd_reconcile ;;
+    gfx)
+        shift
+        cmd_gfx "$@"
+        ;;
     *)
-        echo "usage: nisse-boot sync | menu | arm [--tries N] SNAPSHOT | clear | status | fixenv | reconcile | lock-editing | unlock-editing" >&2
+        echo "usage: nisse-boot sync | menu | arm [--tries N] SNAPSHOT | clear | status | fixenv | reconcile | gfx | lock-editing | unlock-editing" >&2
         exit 2
         ;;
 esac

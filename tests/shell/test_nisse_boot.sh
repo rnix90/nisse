@@ -82,7 +82,7 @@ STUB
     cat > "$work/mkconfig" <<'STUB'
 #!/bin/sh
 echo "$@" >> "$STUB_DIR/mkconfigcalls"
-[ "$1" = "-o" ] && { printf '### BEGIN /etc/grub.d/09_nisse_fallback ###\n### BEGIN /etc/grub.d/09_nisse_menu ###\n' > "$2"; }
+[ "$1" = "-o" ] && { printf '### BEGIN /etc/grub.d/07_nisse_graphics ###\n### BEGIN /etc/grub.d/09_nisse_fallback ###\n### BEGIN /etc/grub.d/09_nisse_menu ###\n### BEGIN /etc/grub.d/10_nisse_basic ###\n' > "$2"; }
 exit 0
 STUB
     chmod +x "$work/editenv" "$work/scriptcheck" "$work/snapper" "$work/mkconfig"
@@ -337,8 +337,21 @@ inc="$work/boot/grub2/nisse-menu.cfg"; incmore="$work/boot/grub2/nisse-more.cfg"
 [ "$rc" = 0 ] && ok "menu: exit 0" || bad "menu: exit $rc: $out"
 [ "$(ls "$main" | wc -l)" = 1 ] && [ -f "$main/$MID-$K2.conf" ] && ok "menu: the main directory holds one file, the newest kernel's (by version, with the file's own name and so its own id)" || bad "menu: main dir: $(ls "$main")"
 pad39="$(n=39; while [ $n -gt 0 ]; do printf '\302\240'; n=$((n - 1)); done)"
+pad26="$(n=26; while [ $n -gt 0 ]; do printf '\302\240'; n=$((n - 1)); done)"
 [ "$(head -1 "$main/$MID-$K2.conf")" = "title ${pad39}nisse" ] && [ "$(grep -c '^title' "$main/$MID-$K2.conf")" = 1 ] && ok "menu: the row is titled nisse, centered with 39 no-break spaces (the BLS parser strips plain ones), one title, no version, nothing from the file's own title" || bad "menu: main title: $(grep '^title' "$main/$MID-$K2.conf")"
-diff <(sed '/^title/d' "$work/boot/loader/entries/$MID-$K2.conf") <(sed '/^title/d' "$main/$MID-$K2.conf") >/dev/null && ok "menu: everything but the title is the file's own (kernel, initrd with its tuned variable, options, class, args)" || bad "menu: the copy differs from the original in more than the title"
+# N-901d: the copy differs from the file in its title and in ONE word at the end of the options line: $nisse_gfx, a GRUB variable that is empty
+# or "nomodeset" (07_nisse_graphics sets it), the way Fedora's tuned adds $tuned_params
+diff <(sed '/^title/d; s/^\(options .*[^ ]\) *$/\1/' "$work/boot/loader/entries/$MID-$K2.conf") <(sed '/^title/d; s/^\(options .*\) \$nisse_gfx$/\1/' "$main/$MID-$K2.conf") >/dev/null && ok "menu: everything but the title and a trailing \$nisse_gfx on the options is the file's own (kernel, initrd with its tuned variable, options, class, args)" || bad "menu: the copy differs from the original in more than the title and \$nisse_gfx: $(diff <(sed '/^title/d' "$work/boot/loader/entries/$MID-$K2.conf") <(sed '/^title/d' "$main/$MID-$K2.conf"))"
+grep -q '^options .* \$nisse_gfx$' "$main/$MID-$K2.conf" && [ "$(grep -c 'nisse_gfx' "$main/$MID-$K2.conf")" = 1 ] && ok "menu: the main row's options end in \$nisse_gfx, once" || bad "menu: the main options: $(grep '^options' "$main/$MID-$K2.conf")"
+grep -q '^options .* \$nisse_gfx$' "$more/$MID-$K1.conf" && grep -q '^options .* \$nisse_gfx$' "$more/$MID-0-rescue.conf" && ok "menu: the More Ways rows carry \$nisse_gfx too (basic graphics reaches every kernel)" || bad "menu: more options: $(grep -h '^options' "$more"/*.conf)"
+# the Basic Graphics Mode row: one file, the newest kernel, nomodeset in its options, the b key, its own id
+basic="$work/boot/loader/nisse-basic"; incbasic="$work/boot/grub2/nisse-basic.cfg"
+[ "$(ls "$basic" 2>/dev/null | wc -l)" = 1 ] && [ -f "$basic/$MID-$K2-basic.conf" ] && ok "menu: the Basic Graphics Mode directory holds one file, for the newest kernel, with an id of its own" || bad "menu: basic dir: $(ls "$basic" 2>&1)"
+[ "$(head -1 "$basic/$MID-$K2-basic.conf")" = "title ${pad26}Basic Graphics Mode" ] && [ "$(grep -c '^title' "$basic/$MID-$K2-basic.conf")" = 1 ] && ok "menu: the row is titled Basic Graphics Mode, centered with 26 no-break spaces like More Ways to Start" || bad "menu: basic title: $(grep '^title' "$basic/$MID-$K2-basic.conf" | od -c | head -3)"
+grep -q '^options .* nomodeset$' "$basic/$MID-$K2-basic.conf" && ! grep -q 'nisse_gfx' "$basic/$MID-$K2-basic.conf" && ok "menu: the basic row's options end in nomodeset (written out, not a variable)" || bad "menu: basic options: $(grep '^options' "$basic/$MID-$K2-basic.conf")"
+grep -qx 'grub_hotkey b' "$basic/$MID-$K2-basic.conf" && [ "$(grep -c '^grub_hotkey' "$basic/$MID-$K2-basic.conf")" = 1 ] && ok "menu: the basic row has the b key (grub_hotkey)" || bad "menu: basic hotkey: $(grep '^grub_' "$basic/$MID-$K2-basic.conf")"
+grep -q '^linux /vmlinuz-'"$K2"'$' "$basic/$MID-$K2-basic.conf" && grep -q "initramfs-$K2" "$basic/$MID-$K2-basic.conf" && ok "menu: the basic row starts the newest kernel and its initramfs" || bad "menu: basic kernel lines: $(grep -E '^(linux|initrd)' "$basic/$MID-$K2-basic.conf")"
+grep -qx 'set blsdir=/loader/nisse-basic/' "$incbasic" && grep -qx 'blscfg' "$incbasic" && ok "menu: nisse-basic.cfg points blsdir at the basic directory and lists it" || bad "menu: nisse-basic.cfg: $(cat "$incbasic" 2>&1)"
 [ "$(ls "$more" | wc -l)" = 2 ] && [ ! -e "$more/$MID-$K2.conf" ] && ok "menu: the older kernel and the rescue kernel are in More Ways, the newest is not" || bad "menu: more dir: $(ls "$more")"
 [ "$(head -1 "$more/$MID-$K1.conf")" = "title Start nisse with Kernel ${K1%.x86_64}" ] && ok "menu: an older kernel is named for what it is (without the architecture)" || bad "menu: older title: $(head -1 "$more/$MID-$K1.conf")"
 [ "$(head -1 "$more/$MID-0-rescue.conf")" = "title Start nisse in Rescue Mode" ] && ok "menu: the rescue kernel is named for what it is" || bad "menu: rescue title: $(head -1 "$more/$MID-0-rescue.conf")"
@@ -348,10 +361,11 @@ grep -qx 'set blsdir=/loader/nisse-more/' "$incmore" && grep -qx 'blscfg' "$incm
 [ -s "$work/checked" ] && ok "menu: both include files are syntax-checked before they are put in place" || bad "menu: no grub2-script-check"
 ls "$work/boot/grub2" "$work/boot/loader" | grep -q '\.new$\|^\.nisse' && bad "menu: a temporary file or directory was left behind" || ok "menu: nothing temporary left"
 # a second run changes nothing
-before="$(cksum "$main"/* "$more"/* "$inc" "$incmore")"; run menu >/dev/null; after="$(cksum "$main"/* "$more"/* "$inc" "$incmore")"
+before="$(cksum "$main"/* "$more"/* "$basic"/* "$inc" "$incmore" "$incbasic")"; run menu >/dev/null; after="$(cksum "$main"/* "$more"/* "$basic"/* "$inc" "$incmore" "$incbasic")"
 [ "$before" = "$after" ] && ok "menu: a second run writes the same files" || bad "menu: not idempotent"
 # when /boot is not its own file system the path is below /boot
 NISSE_BLS_REL=/boot run menu >/dev/null
+grep -qx 'set blsdir=/boot/loader/nisse-basic/' "$incbasic" && ok "menu: the basic row's path is under /boot too" || bad "menu: basic path under /boot: $(cat "$incbasic")"
 grep -qx 'set blsdir=/boot/loader/nisse-main/' "$inc" && ok "menu: with /boot inside the root file system the path is /boot/loader/..." || bad "menu: path under /boot: $(cat "$inc")"
 export NISSE_BLS_REL=""; run menu >/dev/null
 
@@ -372,13 +386,52 @@ rm -f "$work/boot/loader/entries/$MID-9.9.9-new.conf"
 # a kernel that goes away: the rows follow, and with one kernel left there is no More Ways at all
 rm -f "$work/boot/loader/entries/$MID-$K1.conf" "$work/boot/loader/entries/$MID-0-rescue.conf"
 run menu >/dev/null
+[ -f "$basic/$MID-$K2-basic.conf" ] && [ -f "$incbasic" ] && ok "menu: with one kernel left the basic row is still there (it needs no older kernel)" || bad "menu: basic row lost with one kernel"
 [ -f "$main/$MID-$K2.conf" ] && [ ! -e "$more" ] && [ ! -e "$incmore" ] && ok "menu: with one kernel left the More Ways directory and file are gone" || bad "menu: stale More Ways left: $(ls "$work/boot/loader")"
 
 # no entries at all: nothing of nisse's is left, so the stock list is the fallback
 rm -f "$work/boot/loader/entries/"*.conf
 run menu >/dev/null; rc=$?
-[ "$rc" = 0 ] && [ ! -e "$main" ] && [ ! -e "$more" ] && [ ! -e "$inc" ] && [ ! -e "$incmore" ] && ok "menu: with no entry files nothing of nisse's is left (Fedora's own list is the fallback)" || bad "menu: stale files left (rc=$rc)"
+[ "$rc" = 0 ] && [ ! -e "$main" ] && [ ! -e "$more" ] && [ ! -e "$inc" ] && [ ! -e "$incmore" ] && [ ! -e "$basic" ] && [ ! -e "$incbasic" ] && ok "menu: with no entry files nothing of nisse's is left (Fedora's own list is the fallback)" || bad "menu: stale files left (rc=$rc)"
 unset NISSE_BLS_DIR NISSE_BLS_REL
+
+# ---- gfx: basic graphics (N-901d). GRUB counts cut-short starts in nisse_started and nisse_cut (07_nisse_graphics) and, after two,
+# turns nisse_gfx_mode to basic (nomodeset); this side marks a start good, switches the mode by hand and says what is going on.
+fresh
+out="$(run gfx status)"; rc=$?
+[ "$rc" = 0 ] && echo "$out" | grep -qx 'mode=normal' && echo "$out" | grep -qx 'cut-starts=0' && echo "$out" | grep -qx 'running=normal' && ok "gfx status: a fresh machine is in normal mode with no cut-short starts, running normally" || bad "gfx status: rc=$rc out=$out"
+printf 'nisse_started=1\nnisse_cut=1\n' >> "$work/grubenv"
+out="$(run gfx status)"; echo "$out" | grep -qx 'cut-starts=1' && ok "gfx status: reads the count GRUB saved" || bad "gfx status count: $out"
+out="$(run gfx good)"; rc=$?
+[ "$rc" = 0 ] && has_env "nisse_started=0" && has_env "nisse_cut=0" && ok "gfx good: the start is marked good (started 0, count 0)" || bad "gfx good: rc=$rc env=$(cat "$work/grubenv")"
+out="$(run gfx basic)"; rc=$?
+[ "$rc" = 0 ] && has_env "nisse_gfx_mode=basic" && ok "gfx basic: the mode is basic, the next start uses nomodeset" || bad "gfx basic: rc=$rc env=$(cat "$work/grubenv")"
+echo "$(run gfx status)" | grep -qx 'mode=basic' && ok "gfx status: says basic" || bad "gfx status after basic"
+printf 'nisse_cut=2\nnisse_gfx_why=cutshort\n' >> "$work/grubenv"
+out="$(run gfx normal)"; rc=$?
+[ "$rc" = 0 ] && has_env "nisse_gfx_mode=normal" && has_env "nisse_cut=0" && ! env_has_key nisse_gfx_why && ok "gfx normal: back to normal, the count and the reason cleared" || bad "gfx normal: rc=$rc env=$(cat "$work/grubenv")"
+# running: what the kernel was really started with
+printf 'BOOT_IMAGE=/vmlinuz root=UUID=1 ro quiet nomodeset\n' > "$work/cmdline"
+echo "$(run gfx status)" | grep -qx 'running=basic' && ok "gfx status: running=basic when the kernel command line has nomodeset" || bad "gfx running: $(run gfx status)"
+# watch: after the wait (here one second) the start is marked good; with a person signed in it is marked at once; a stop before either leaves it counted
+fresh
+printf 'nisse_started=1\nnisse_cut=1\n' >> "$work/grubenv"
+NISSE_GFX_GOOD_AFTER=1 NISSE_GFX_POLL=1 run gfx watch >/dev/null
+has_env "nisse_started=0" && has_env "nisse_cut=0" && ok "gfx watch: after the wait the start is marked good" || bad "gfx watch: env=$(cat "$work/grubenv")"
+fresh
+printf 'nisse_started=1\nnisse_cut=1\n' >> "$work/grubenv"
+mkdir -p "$work/bin"; printf '#!/bin/sh\ncase "$1" in list-sessions) echo "c1 1000 bert seat0";; show-session) echo user;; esac\n' > "$work/bin/loginctl"; chmod +x "$work/bin/loginctl"
+PATH="$work/bin:$PATH" NISSE_GFX_GOOD_AFTER=600 NISSE_GFX_POLL=1 timeout 20 sh "$tool" gfx watch >/dev/null 2>&1
+has_env "nisse_started=0" && ok "gfx watch: a person who has signed in marks the start good at once, without waiting out the three minutes" || bad "gfx watch (signed in): env=$(cat "$work/grubenv")"
+fresh
+printf 'nisse_started=1\nnisse_cut=1\n' >> "$work/grubenv"
+mkdir -p "$work/bin"; printf '#!/bin/sh\ncase "$1" in list-sessions) echo "c1 120 sddm seat0";; show-session) echo greeter;; esac\n' > "$work/bin/loginctl"; chmod +x "$work/bin/loginctl"
+NISSE_GFX_GOOD_AFTER=600 NISSE_GFX_POLL=1 PATH="$work/bin:$PATH" timeout 3 sh "$tool" gfx watch >/dev/null 2>&1
+has_env "nisse_started=1" && ok "gfx watch: only the greeter and a stop at three seconds: the start stays counted" || bad "gfx watch (greeter): env=$(cat "$work/grubenv")"
+out="$(run gfx frobnicate)"; rc=$?
+[ "$rc" != 0 ] && ok "gfx: an unknown word is an error" || bad "gfx: unknown word accepted"
+out="$(run gfx)"; rc=$?
+[ "$rc" != 0 ] && ok "gfx: no word prints usage and fails" || bad "gfx: no word accepted"
 
 # ---- unknown command
 out="$(run frobnicate)"; rc=$?
@@ -407,6 +460,11 @@ sh "$setup" >/dev/null 2>&1
 : > "$work/mkconfigcalls"
 sh "$setup" >/dev/null 2>&1
 [ ! -s "$work/mkconfigcalls" ] && ok "setup: does not regenerate grub.cfg when it already has the snippets" || bad "setup: regenerated grub.cfg again"
+# N-901d: a grub.cfg made before the basic-graphics snippets existed (it has the 09s only) is regenerated once
+printf '### BEGIN /etc/grub.d/09_nisse_fallback ###\n### BEGIN /etc/grub.d/09_nisse_menu ###\n' > "$work/boot/grub2/grub.cfg"
+: > "$work/mkconfigcalls"
+sh "$setup" >/dev/null 2>&1
+grep -q "grub.cfg" "$work/mkconfigcalls" && ok "setup: a grub.cfg without 07_nisse_graphics and 10_nisse_basic is regenerated" || bad "setup: an older grub.cfg was not regenerated"
 fresh
 rm -f "$work/boot/grub2/grub.cfg"
 out="$(sh "$setup" 2>&1)"; rc=$?
@@ -424,6 +482,8 @@ grep -q "grub.cfg" "$work/mkconfigcalls" && ok "setup: regenerates grub.cfg when
 [ -f "$work/boot/grub2/nisse-menu.cfg" ] && ok "setup: writes the kernel rows (nisse-boot menu)" || bad "setup: no kernel rows"
 printf '### 09_nisse_fallback ###
 ### 09_nisse_menu ###
+### 07_nisse_graphics ###
+### 10_nisse_basic ###
 ' > "$work/boot/grub2/grub.cfg"
 : > "$work/mkconfigcalls"
 sh "$setup" >/dev/null 2>&1

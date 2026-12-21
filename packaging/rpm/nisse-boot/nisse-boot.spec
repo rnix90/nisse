@@ -3,7 +3,7 @@
 
 Name:           nisse-boot
 Version:        0.1
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        Boot a snapshot from the GRUB menu, and fall back to one when boots keep failing
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -37,6 +37,9 @@ Source15:       nisse-tpm-unlock
 Source16:       org.nisse.tpm-unlock.policy
 Source17:       nisse-boot-menu.path
 Source18:       nisse-boot-menu.service
+Source19:       07_nisse_graphics
+Source20:       10_nisse_basic
+Source21:       nisse-gfx-good.service
 
 %description
 The backstop under nisse's rollback net. It adds a "Start from Earlier
@@ -70,6 +73,9 @@ install -Dpm 0755 %{SOURCE11} %{buildroot}%{_sysconfdir}/grub.d/30_nisse_firmwar
 install -Dpm 0755 %{SOURCE12} %{buildroot}%{_sysconfdir}/grub.d/35_nisse_more_ways
 install -Dpm 0755 %{SOURCE13} %{buildroot}%{_prefix}/lib/kernel/install.d/91-nisse-boot-menu.install
 install -Dpm 0755 %{SOURCE14} %{buildroot}%{_sysconfdir}/grub.d/98_nisse_menu_refresh
+install -Dpm 0755 %{SOURCE19} %{buildroot}%{_sysconfdir}/grub.d/07_nisse_graphics
+install -Dpm 0755 %{SOURCE20} %{buildroot}%{_sysconfdir}/grub.d/10_nisse_basic
+install -Dpm 0644 %{SOURCE21} %{buildroot}%{_unitdir}/nisse-gfx-good.service
 install -Dpm 0755 %{SOURCE15} %{buildroot}%{_libexecdir}/nisse/nisse-tpm-unlock
 install -Dpm 0644 %{SOURCE16} %{buildroot}%{_datadir}/polkit-1/actions/org.nisse.tpm-unlock.policy
 install -Dpm 0644 %{SOURCE4} %{buildroot}%{_unitdir}/nisse-boot-setup.service
@@ -83,7 +89,7 @@ install -Dpm 0644 %{SOURCE9} %{buildroot}%{_userunitdir}/grub-boot-success.servi
 install -Dpm 0644 %{nisse_root}/docs/boot-recovery.md %{buildroot}%{_docdir}/nisse-boot/boot-recovery.md
 
 %post
-%systemd_post nisse-boot-setup.service nisse-boot-sync.path nisse-boot-menu.path
+%systemd_post nisse-boot-setup.service nisse-boot-sync.path nisse-boot-menu.path nisse-gfx-good.service
 systemd-tmpfiles --create %{_tmpfilesdir}/nisse-boot.conf >/dev/null 2>&1 || :
 
 # Fedora's own firmware row would be a second one beside nisse's "Computer Settings" (30_nisse_firmware): switch it off now, and
@@ -95,7 +101,7 @@ chmod -x %{_sysconfdir}/grub.d/30_uefi-firmware >/dev/null 2>&1 || :
 chmod -x %{_sysconfdir}/grub.d/30_uefi-firmware >/dev/null 2>&1 || :
 
 %preun
-%systemd_preun nisse-boot-setup.service nisse-boot-sync.path nisse-boot-menu.path
+%systemd_preun nisse-boot-setup.service nisse-boot-sync.path nisse-boot-menu.path nisse-gfx-good.service
 
 %files
 %license licenses/LICENSE
@@ -104,8 +110,10 @@ chmod -x %{_sysconfdir}/grub.d/30_uefi-firmware >/dev/null 2>&1 || :
 %{_libexecdir}/nisse/nisse-boot-setup
 %{_libexecdir}/nisse/nisse-tpm-unlock
 %{_datadir}/polkit-1/actions/org.nisse.tpm-unlock.policy
+%{_sysconfdir}/grub.d/07_nisse_graphics
 %{_sysconfdir}/grub.d/09_nisse_fallback
 %{_sysconfdir}/grub.d/09_nisse_menu
+%{_sysconfdir}/grub.d/10_nisse_basic
 %{_sysconfdir}/grub.d/11_nisse_snapshots
 %{_sysconfdir}/grub.d/30_nisse_firmware
 %{_sysconfdir}/grub.d/35_nisse_more_ways
@@ -116,12 +124,16 @@ chmod -x %{_sysconfdir}/grub.d/30_uefi-firmware >/dev/null 2>&1 || :
 %{_unitdir}/nisse-boot-sync.path
 %{_unitdir}/nisse-boot-menu.path
 %{_unitdir}/nisse-boot-menu.service
+%{_unitdir}/nisse-gfx-good.service
 %{_presetdir}/84-nisse-boot.preset
 %{_tmpfilesdir}/nisse-boot.conf
 %{_userunitdir}/grub-boot-success.service.d/10-nisse-armed.conf
 %ghost %attr(0755,root,root) %dir /var/lib/nisse/boot
 
 %changelog
+* Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-6
+- Basic graphics by itself (N-901d): 07_nisse_graphics counts starts that were cut short and starts the third with nomodeset; nisse-gfx-good.service marks a start good; a "Basic Graphics Mode" row with the b key (10_nisse_basic, nisse-boot menu); nisse-boot gfx
+
 * Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-5
 - nisse-boot lock-editing and unlock-editing: a GRUB superuser password so editing a boot entry asks for it and booting does not; nisse's own boot rows are --unrestricted; the chip unlock takes the disk passphrase and a boot menu password and locks GRUB editing with it (N-518f, review of Milestone 2 finding 8)
 

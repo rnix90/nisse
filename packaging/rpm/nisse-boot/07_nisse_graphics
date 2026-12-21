@@ -1,0 +1,39 @@
+#!/usr/bin/sh -e
+# SPDX-License-Identifier: GPL-2.0-or-later
+# nisse: basic graphics by itself (ledger N-901d, docs/boot-recovery.md).
+#
+# A black screen looks like a healthy start to the machine (the kernel and the login service run, only the picture is missing), so the
+# only signal is the person's: they hold the power button. GRUB counts the starts that were cut short:
+#   nisse_started  is set to 1 here, every time this menu runs, and set back to 0 by the system once the start is good
+#                  (nisse-gfx-good.service: three minutes up, or a person signed in; nisse-boot gfx good)
+#   nisse_cut      starts in a row that were still marked started when the next one began: 0, 1 or 2 (it stays at 2)
+#   nisse_gfx_mode "normal" or "basic": basic switches on at two cut-short starts in a row (the third start) and stays on until the
+#                  system or Settings sets it back (nisse-boot gfx normal); a person can also choose it by hand
+#   nisse_gfx      what the kernel rows end their options with: "nomodeset" in basic mode, nothing otherwise (nisse-boot menu writes
+#                  $nisse_gfx into every row's options, the way Fedora's tuned adds $tuned_params)
+#   nisse_gfx_why  "cutshort" when GRUB switched to basic by itself, so the system can say why
+# These are nisse's own variables: boot_counter and boot_success belong to the rollback net (09_nisse_fallback) and are never touched.
+# Keep this before 10_linux, which makes the kernel rows.
+cat << 'EOF'
+if [ "${nisse_started}" = "1" ]; then
+  if [ "${nisse_cut}" = "1" ]; then
+    set nisse_cut=2
+  elif [ "${nisse_cut}" != "2" ]; then
+    set nisse_cut=1
+  fi
+fi
+if [ "${nisse_cut}" = "2" -a "${nisse_gfx_mode}" != "basic" ]; then
+  set nisse_gfx_mode=basic
+  set nisse_gfx_why=cutshort
+fi
+set nisse_started=1
+if [ "${nisse_gfx_mode}" = "basic" ]; then
+  set nisse_gfx=nomodeset
+else
+  set nisse_gfx=
+fi
+set nisse_cut="${nisse_cut}"
+set nisse_gfx_mode="${nisse_gfx_mode}"
+set nisse_gfx_why="${nisse_gfx_why}"
+save_env nisse_started nisse_cut nisse_gfx_mode nisse_gfx_why
+EOF

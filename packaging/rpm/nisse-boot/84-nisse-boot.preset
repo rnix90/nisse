@@ -3,3 +3,5 @@
 enable nisse-boot-setup.service
 enable nisse-boot-sync.path
 enable nisse-boot-menu.path
+# basic graphics by itself (N-901d): marks a start good, so only cut-short starts count
+enable nisse-gfx-good.service

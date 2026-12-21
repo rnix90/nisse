@@ -1,0 +1,11 @@
+#!/usr/bin/sh -e
+# SPDX-License-Identifier: GPL-2.0-or-later
+# nisse: the "Basic Graphics Mode" row of the boot menu (ledger N-901d), right under "nisse". GRUB 2.12 cannot hide a row and a hotkey needs
+# a visible one, so this is one small row with the b key: the same newest kernel with nomodeset, for a screen that stays black.
+# /boot/grub2/nisse-basic.cfg is written by nisse-boot menu (it points blsdir at nisse's one-file directory and lists it). No file, no row.
+# Keep it after 10_linux (which makes the "nisse" row) and before 30_nisse_firmware and 35_nisse_more_ways.
+cat << 'EOF2'
+if [ -f ${prefix}/nisse-basic.cfg ]; then
+  source ${prefix}/nisse-basic.cfg
+fi
+EOF2

@@ -38,6 +38,49 @@ and the snapshots are `docs/snapshots.md`.
 Counting, as verified: arm with `--tries 3` and the first three boots start normally (the counter goes 2, 1, 0) and the
 fourth starts the snapshot (the counter shows -1); it keeps starting the snapshot until `nisse-boot clear`.
 
+## Basic graphics by itself (N-901d)
+
+A black screen looks like a healthy start to the machine: the kernel and the login service run, only the picture is missing. So the
+only signal is the person's, who holds the power button. nisse turns that into a rule, and gives the person a way to choose it too
+(Bert, 2026-12-21: both).
+
+### What the spike found (GRUB 2.12 in `grub2-emu`, Fedora 44)
+
+| Question | Finding |
+|---|---|
+| Can a GRUB variable reach the kernel line of a BootLoaderSpec row? | Yes. A `$name` at the end of a file's `options` is expanded when the row runs, which is how Fedora's tuned adds `$tuned_params`. nisse adds `$nisse_gfx` to every row it copies (`nisse-boot menu`). |
+| Can `grub.cfg` keep a counter? | Yes, with `save_env` once `env_block` is gone (`nisse-boot fixenv`, N-307). The counter uses its own variables, never `boot_counter` or `boot_success`, which are the rollback net's. |
+| Can a menu row be hidden but still answer a hotkey? | No. GRUB 2.12 has no such option: `menuentry --hidden "x"` made a visible row titled `--hidden`. A hotkey works only on a row that is on the screen, so the by-hand way is one visible row. |
+| Does Fedora's BootLoaderSpec parser take a hotkey? | Yes: `grub_hotkey` (next to `grub_class`, `grub_users` and `grub_arg`) in the file. |
+| Can the counting be tested without a machine? | Yes, in `grub2-emu`: its host file system reads `grubenv` but cannot `save_env` ("sparse file not allowed"), so `tests/e2e/test_graphics_counter.sh` swaps that one line for a function that prints the variables and saves them with `grub2-editenv`. Every other line runs as GRUB runs it. |
+
+### The rule
+
+| Variable | Meaning |
+|---|---|
+| `nisse_started` | set to 1 every time the menu runs (`07_nisse_graphics`), back to 0 when the system calls the start good |
+| `nisse_cut` | starts in a row that were still marked started when the next one began: 0, 1 or 2 (stays at 2) |
+| `nisse_gfx_mode` | `normal` or `basic`; basic turns on at two cut-short starts in a row (so the third start), or by hand, and stays until set back |
+| `nisse_gfx` | `nomodeset` in basic mode, empty otherwise; the end of every row's options |
+| `nisse_gfx_why` | `cutshort` when GRUB switched to basic by itself |
+
+A start is good (`nisse-gfx-good.service`, `nisse-boot gfx watch`) when a person has signed in (a login session of class user, not the
+greeter's) or three minutes have gone by, whichever is first. A clean shutdown before either (a short press of the power button at
+a black screen) leaves it counted. The unit does not run on live media, which cannot save a variable.
+
+### Where it shows
+
+- `07_nisse_graphics` (the counter), `10_nisse_basic` (the row), `nisse-boot menu` (`$nisse_gfx` on every row, and the one-file
+  directory `loader/nisse-basic` with `nisse-basic.cfg`), `nisse-boot gfx good | basic | normal | status | watch`.
+- The row is "Basic Graphics Mode" under "nisse", with the b key, the newest kernel and `nomodeset` written out. More Ways to Start
+  holds no copy.
+- `nisse-boot-setup` regenerates `grub.cfg` once on a system that has the package but not the two new snippets.
+
+### Not yet (still N-901d)
+
+The notice that says why basic graphics is on, the Settings switch "Try Normal Graphics Again", the live ISO's own row and an
+installed-disk QEMU proof (two hard power-offs, the third start has `nomodeset`, the hotkey) wait for the ISO rebuild.
+
 ## Limits, said plainly
 
 - **A hung boot does not reboot itself.** The counter moves once per GRUB pass. A machine that hangs before or after the
@@ -60,6 +103,7 @@ fourth starts the snapshot (the counter shows -1); it keeps starting the snapsho
 | Test | Where it runs | What it proves |
 |---|---|---|
 | `tests/shell/test_nisse_boot.sh` | anywhere | sync, arm, clear, status, fixenv and the setup script against a fake snapper, grub2-editenv and /boot: the file formats, the 10-entry limit, kernel pinning, refusal of bad input, GRUB armed last, bad files never put in place |
+| `tests/e2e/test_graphics_counter.sh` | build VM (`grub2-emu`) | the cut-short-start counter run by GRUB itself against a real `grubenv`: two cut-short starts in a row turn `nomodeset` on for the third, a good start clears the count, normal switches back, basic stays basic |
 | `tests/rpm/test_nisse_boot.sh` | build VM | the package contents, requirements, units and presets, the snippets pass `grub2-script-check`, rpmlint |
 | `tests/e2e/test_boot_fallback.sh` | host (QEMU on an installed disk) | the real GRUB: a snapshot picked from the menu by keyboard boots; a counted failure falls back after the armed tries; the unarmed and the armed-then-cleared controls do not; the success timer is held while armed; a garbage file and a missing kernel boot normally |
 | `tests/iso/test_iso_contents.sh` | ISO rebuild (queued) | the package, the snippets, the units and the preset are in the image |

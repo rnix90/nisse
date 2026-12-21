@@ -1,0 +1,16 @@
+[Unit]
+Description=nisse basic graphics: mark this start good
+Documentation=file:///usr/share/doc/nisse-boot/boot-recovery.md
+After=local-fs.target
+RequiresMountsFor=/boot
+ConditionKernelCommandLine=!rd.live.image
+ConditionPathExists=/boot/grub2
+
+[Service]
+Type=simple
+# waits three minutes or for the first person to sign in, then tells GRUB the start was not cut short (nisse-boot gfx watch);
+# stopped before either (a clean power-off at a black screen), the start stays counted
+ExecStart=/usr/bin/nisse-boot gfx watch
+
+[Install]
+WantedBy=multi-user.target
