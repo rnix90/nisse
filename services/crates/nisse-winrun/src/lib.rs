@@ -91,6 +91,8 @@ pub struct Outcome {
     pub log: PathBuf,
     /// What cannot work, said plainly, when an advisory entry of the list matched the program and it failed (N-927f).
     pub notice: Option<String>,
+    /// The fixes of the doctor that were made and kept for this launch (verbs).
+    pub fixed: Vec<String>,
 }
 
 /// How a runner is called: the program, its arguments and the variables that point it at the prefix.
@@ -190,7 +192,116 @@ pub struct Launcher {
     retry: bool,
     quick_fail: Duration,
     cannot_list: PathBuf,
+    fixes: PathBuf,
+    doctor: bool,
+    fix_runner: Box<dyn FixRunner>,
+    audit_log: PathBuf,
 }
+
+/// One entry of `windows-fixes.toml` (N-927e): a log line that names one of `needles` and says "not found" means the prefix lacks something that `verb` installs.
+#[derive(Debug, Clone, Deserialize)]
+pub struct FixEntry {
+    pub id: String,
+    /// A `winetricks` verb: one word.
+    pub verb: String,
+    /// Lower case; looked for in the lines of the launch log.
+    pub needles: Vec<String>,
+    /// Said in the audit log and kept in the program's record.
+    pub why: String,
+}
+
+#[derive(Deserialize, Default)]
+struct FixFile {
+    #[serde(default)]
+    fix: Vec<FixEntry>,
+}
+
+/// What a log line must also say for a needle to count: the library was asked for and was not there.
+const SIGNALS: &[&str] = &["not found", "could not load", "failed to load", "cannot find"];
+
+/// The compatibility doctor (N-927e): reads a failed launch's log and names the fixes from the fixed list that fit. It decides nothing by itself beyond that: the
+/// launcher makes the fix, inside the program's own prefix and as the person, starts the program again and keeps the fix only if that worked.
+#[derive(Debug, Default)]
+pub struct Doctor {
+    fixes: Vec<FixEntry>,
+}
+
+impl Doctor {
+    /// A list that is missing or damaged is empty: the doctor then does nothing.
+    pub fn load(path: &Path) -> Doctor {
+        fs::read_to_string(path).ok().and_then(|t| Doctor::from_text(&t).ok()).unwrap_or_default()
+    }
+
+    pub fn from_text(text: &str) -> Result<Doctor, String> {
+        let file: FixFile = toml::from_str(text).map_err(|e| e.to_string())?;
+        Ok(Doctor { fixes: file.fix })
+    }
+
+    pub fn fixes(&self) -> &[FixEntry] {
+        &self.fixes
+    }
+
+    /// The fixes that fit the log, in the list's order, each verb once, leaving out those already made or tried (`already` holds their verbs).
+    pub fn diagnose(&self, log: &str, already: &[String]) -> Vec<&FixEntry> {
+        let lines: Vec<String> = log.lines().map(|l| l.to_lowercase()).collect();
+        let mut out: Vec<&FixEntry> = Vec::new();
+        for f in &self.fixes {
+            if already.iter().any(|a| *a == f.verb) || out.iter().any(|o| o.verb == f.verb) {
+                continue;
+            }
+            let hit = lines.iter().any(|l| SIGNALS.iter().any(|s| l.contains(s)) && f.needles.iter().any(|n| l.contains(n.as_str())));
+            if hit {
+                out.push(f);
+            }
+        }
+        out
+    }
+}
+
+/// Makes a fix in a prefix. `Winetricks` is the real one; tests use a stand-in.
+pub trait FixRunner {
+    fn apply(&self, prefix: &Path, verb: &str) -> Result<(), String>;
+}
+
+/// `winetricks -q VERB` in the prefix, as the person (never root). It downloads what it installs from Microsoft, so it needs the network.
+pub struct Winetricks {
+    program: PathBuf,
+}
+
+impl Winetricks {
+    pub fn new() -> Winetricks {
+        Winetricks { program: PathBuf::from("winetricks") }
+    }
+}
+
+impl Default for Winetricks {
+    fn default() -> Self {
+        Winetricks::new()
+    }
+}
+
+impl FixRunner for Winetricks {
+    fn apply(&self, prefix: &Path, verb: &str) -> Result<(), String> {
+        let out = Command::new(&self.program)
+            .args(["-q", verb])
+            .env("WINEPREFIX", prefix)
+            .env("WINEDEBUG", "-all")
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|e| format!("winetricks could not start: {e}"))?;
+        if out.status.success() {
+            Ok(())
+        } else {
+            let tail: String = String::from_utf8_lossy(&out.stderr).lines().rev().take(3).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join(" ");
+            Err(format!("winetricks {verb} failed: {tail}"))
+        }
+    }
+}
+
+/// Where the package puts the fixed list.
+pub const FIX_LIST: &str = "/usr/share/nisse/windows-fixes.toml";
+/// How many fixes one launch may try.
+pub const MAX_FIXES: usize = 2;
 
 /// Where the package puts the list of what cannot work here.
 pub const CANNOT_LIST: &str = "/usr/share/nisse/windows-cannot-work.toml";
@@ -258,6 +369,10 @@ impl Launcher {
             retry: true,
             quick_fail: QUICK_FAIL,
             cannot_list: PathBuf::from(CANNOT_LIST),
+            fixes: PathBuf::from(FIX_LIST),
+            doctor: true,
+            fix_runner: Box::new(Winetricks::new()),
+            audit_log: nisse_audit::default_log_path(),
         }
     }
 
@@ -294,6 +409,28 @@ impl Launcher {
     /// Another list of what cannot work here (the default is `CANNOT_LIST`).
     pub fn with_cannot_list(mut self, path: PathBuf) -> Launcher {
         self.cannot_list = path;
+        self
+    }
+
+    /// Another fixed list for the doctor (the default is `FIX_LIST`).
+    pub fn with_fixes(mut self, path: &Path) -> Launcher {
+        self.fixes = path.to_path_buf();
+        self
+    }
+
+    pub fn without_doctor(mut self) -> Launcher {
+        self.doctor = false;
+        self
+    }
+
+    pub fn with_fix_runner(mut self, runner: Box<dyn FixRunner>) -> Launcher {
+        self.fix_runner = runner;
+        self
+    }
+
+    /// Where the doctor's audit lines go (the default is the audit log of this person's nisse).
+    pub fn with_audit_log(mut self, path: PathBuf) -> Launcher {
+        self.audit_log = path;
         self
     }
 
@@ -390,8 +527,89 @@ impl Launcher {
                 last = second;
             }
         }
+        let mut fixed = Vec::new();
+        if !last.ok && self.doctor {
+            let runner = *tried.last().unwrap_or(&first);
+            if let Some(again) = self.doctor_pass(&canon, kind, &prefix.dir, runner, &last.log, &mut fixed) {
+                last = again;
+            }
+        }
         let notice = if last.ok { None } else { advisory };
-        Ok(Outcome { runner: *tried.last().unwrap_or(&first), tried, ok: last.ok, exit_code: last.exit_code, prefix_created: prefix.created, log: last.log, notice })
+        Ok(Outcome { runner: *tried.last().unwrap_or(&first), tried, ok: last.ok, exit_code: last.exit_code, prefix_created: prefix.created, log: last.log, notice, fixed })
+    }
+
+    /// The doctor (N-927e): for a launch that failed, the fixes from the fixed list that the log points to, made one at a time inside the program's own prefix, with the
+    /// program started again after each; a fix is kept only if the program then worked. Every step is a line in the audit log. At most `MAX_FIXES` are tried.
+    fn doctor_pass(&self, canon: &Path, kind: Kind, prefix: &Path, runner: Runner, log: &Path, fixed: &mut Vec<String>) -> Option<Attempt> {
+        let list = Doctor::load(&self.fixes);
+        if list.fixes().is_empty() {
+            return None;
+        }
+        let text = fs::read_to_string(log).unwrap_or_default();
+        let rec = self.store.record(canon);
+        let mut done: Vec<String> = rec.fixes.iter().map(|f| f.what.clone()).collect();
+        done.extend(rec.tried.iter().cloned());
+        let candidates: Vec<FixEntry> = list.diagnose(&text, &done).into_iter().take(MAX_FIXES).cloned().collect();
+        let mut result = None;
+        for fix in candidates {
+            let _ = fs::create_dir_all(&self.state_dir);
+            let _ = fs::write(self.status_path(), "fixing\n");
+            self.audit(canon, prefix, &fix, "apply", None);
+            let made = self.fix_runner.apply(prefix, &fix.verb);
+            if let Err(why) = made {
+                self.audit(canon, prefix, &fix, "result", Some(("could not be made", &why)));
+                continue;
+            }
+            match self.attempt(canon, kind, prefix, runner) {
+                Ok(again) if again.ok => {
+                    let _ = self.store.note_fix(canon, &fix.verb, &fix.why, (self.clock)());
+                    self.audit(canon, prefix, &fix, "result", Some(("kept", "the program worked after it")));
+                    fixed.push(fix.verb.clone());
+                    result = Some(again);
+                    break;
+                }
+                Ok(again) => {
+                    let _ = self.store.note_tried(canon, &fix.verb);
+                    self.audit(canon, prefix, &fix, "result", Some(("did not help", "the program still failed")));
+                    result = Some(again);
+                }
+                Err(_) => {
+                    self.audit(canon, prefix, &fix, "result", Some(("could not be made", "the program could not be started again")));
+                }
+            }
+        }
+        let _ = fs::remove_file(self.status_path());
+        result
+    }
+
+    /// One line of the audit log for a step of the doctor. Fixes of the fixed list are inside the program's own prefix, as the person: allowed by rule, so they are
+    /// recorded, not asked about (anything outside the prefix would be asked, and the list has none).
+    fn audit(&self, canon: &Path, prefix: &Path, fix: &FixEntry, step: &str, result: Option<(&str, &str)>) {
+        let mut detail = serde_json::json!({
+            "program": canon.display().to_string(),
+            "prefix": prefix.display().to_string(),
+            "verb": fix.verb,
+            "fix": fix.id,
+            "why": fix.why,
+            "step": step,
+            "guard": "allowed: inside the program's own prefix, as the person",
+        });
+        if let Some((what, more)) = result {
+            detail["result"] = serde_json::json!(what);
+            detail["note"] = serde_json::json!(more);
+        }
+        let rec = nisse_audit::AuditRecord {
+            ts: nisse_audit::now_rfc3339(),
+            session: None,
+            actor: "nisse-windows".into(),
+            kind: "windows-fix".into(),
+            source: Some("windows".into()),
+            detail,
+            changed: None,
+        };
+        if let Ok(log) = nisse_audit::AuditLog::open(self.audit_log.clone()) {
+            let _ = log.append(&rec);
+        }
     }
 
     /// Whether `runner` ever worked for the program before the run just made (which is the newest entry of the record).

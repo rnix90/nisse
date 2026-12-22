@@ -160,3 +160,24 @@ A missing or damaged list counts as empty, so it can never stop a program that h
 
 **The list is empty.** Which protections cannot run here is a matter of fact to be read from a maintained source (OVERNIGHT-QUESTIONS 14), then written with its source and date.
 Checked with stand-in markers (7 tests): the block, the one-folder-down scan and its limit, the advisory notice, the damaged list, the shipped file's format.
+
+## The compatibility doctor (N-927e, built 2026-12-22)
+
+When a launch fails (after the retry under the other runner), `nisse-win-run` reads the launch log and asks the doctor (`nisse_winrun::Doctor`) which fixes of
+`/usr/share/nisse/windows-fixes.toml` fit: a log line that says a library was "not found" (or could not be loaded) and names one of an entry's needles. The starting set has
+13 `winetricks` verbs (the Visual C++ runtimes from 6 to 2022, DirectX 9, 10 and 11 helper libraries, the Direct3D shader compilers 43 and 47, Microsoft XML 3 and 6). Every verb was
+checked against Fedora's winetricks 20260125 (`list-all`), and the needles are the DLL names its own catalog lists for the verb. .NET is NOT in the list: Wine Mono covers most
+programs and `dotnet48` is heavy and changes the Windows version; the real programs of N-927h decide.
+
+For each fitting fix (at most 2 per launch, never one the program already has or already tried): `windows.status` says `fixing`; the audit log gets an `apply` line;
+`winetricks -q VERB` runs in the program's own prefix, as the person, never root; the program is started again; the fix is kept in the record only if it then worked, else it is
+noted as tried and not made again; the audit log gets a `result` line (`kept`, `did not help` or `could not be made`). The audit lines (`kind` windows-fix, `source` windows) say
+the program, the prefix, the verb, why, and that the guard rule allowed it (inside the program's own prefix, as the person; the list has no fix outside a prefix, which would ask).
+
+Checked: 7 doctor tests with stand-in runners (the diagnosis, the fix, the audit lines, a fix that cannot be made, one that does not help, no loop, doctor off) and a mutation (keeping a fix that
+did not help is caught); with REAL Wine and REAL winetricks in the build VM: `winetricks -q d3dcompiler_43` installed into a real prefix in 6 s and replaced Wine's stand-in library
+(917 KB to 2.1 MB), and every verb of the shipped list exists in this winetricks. The fixes download from Microsoft, so they need the internet.
+
+NOT done (filed as N-927i): the AI part. When no rule fits, the Local Model (offline) or a cloud AI reads the log and proposes a fix from the same list, a cloud AI only after the plain
+notice that a log can hold file names and paths. NOT proven: a real program that fails for a listed reason (the VM has no Windows software that does), the doctor running as a daemon job
+(it runs inside `nisse-win-run`, as the person, which is where the launch is) and the panel's line (N-927g).

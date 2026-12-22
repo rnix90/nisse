@@ -1,0 +1,90 @@
+# The doctor's fixed list (ledger N-927e, docs/windows-compat.md): when a Windows program fails and its launch log says that a library "was not found" and names one
+# of an entry's needles (lower case), nisse-win-run installs the entry's `verb` with winetricks, inside that program's own prefix, as the person, starts the program again
+# and keeps the fix only if it then worked. Every step is a line in the audit log. At most two fixes are tried for a launch, and a fix is not made twice for a program.
+#
+# Every verb below was checked to exist in Fedora 44's winetricks 20260125 (`winetricks list-all`), and the DLL names are the ones its own catalog lists for the verb.
+# A starting set: real programs (N-927h) add to it and take from it.
+
+[[fix]]
+id = "vc-2015-2022"
+verb = "vcrun2022"
+needles = ["msvcp140", "vcruntime140", "concrt140", "mfc140", "vcomp140", "vccorlib140"]
+why = "The program asked for the Visual C++ 2015 to 2022 runtime, which this Windows folder did not have."
+
+[[fix]]
+id = "vc-2013"
+verb = "vcrun2013"
+needles = ["msvcp120", "msvcr120", "mfc120", "vcomp120"]
+why = "The program asked for the Visual C++ 2013 runtime, which this Windows folder did not have."
+
+[[fix]]
+id = "vc-2012"
+verb = "vcrun2012"
+needles = ["msvcp110", "msvcr110", "mfc110", "atl110", "vcomp110"]
+why = "The program asked for the Visual C++ 2012 runtime, which this Windows folder did not have."
+
+[[fix]]
+id = "vc-2010"
+verb = "vcrun2010"
+needles = ["msvcp100", "msvcr100", "mfc100"]
+why = "The program asked for the Visual C++ 2010 runtime, which this Windows folder did not have."
+
+[[fix]]
+id = "vc-2008"
+verb = "vcrun2008"
+needles = ["msvcp90", "msvcr90", "mfc90"]
+why = "The program asked for the Visual C++ 2008 runtime, which this Windows folder did not have."
+
+[[fix]]
+id = "vc-2005"
+verb = "vcrun2005"
+needles = ["msvcp80", "msvcr80", "mfc80"]
+why = "The program asked for the Visual C++ 2005 runtime, which this Windows folder did not have."
+
+[[fix]]
+id = "vc-6"
+verb = "vcrun6"
+needles = ["msvcp60", "msvcirt", "mfc42"]
+why = "The program asked for the Visual C++ 6 runtime, which this Windows folder did not have."
+
+[[fix]]
+id = "directx-9"
+verb = "d3dx9"
+needles = ["d3dx9_"]
+why = "The program asked for a DirectX 9 helper library, which this Windows folder did not have."
+
+[[fix]]
+id = "directx-10"
+verb = "d3dx10"
+needles = ["d3dx10_"]
+why = "The program asked for a DirectX 10 helper library, which this Windows folder did not have."
+
+[[fix]]
+id = "directx-11"
+verb = "d3dx11_43"
+needles = ["d3dx11_43"]
+why = "The program asked for a DirectX 11 helper library, which this Windows folder did not have."
+
+[[fix]]
+id = "shader-compiler-47"
+verb = "d3dcompiler_47"
+needles = ["d3dcompiler_47"]
+why = "The program asked for the Direct3D shader compiler 47, which this Windows folder did not have."
+
+[[fix]]
+id = "shader-compiler-43"
+verb = "d3dcompiler_43"
+needles = ["d3dcompiler_43"]
+why = "The program asked for the Direct3D shader compiler 43, which this Windows folder did not have."
+
+[[fix]]
+id = "xml-6"
+verb = "msxml6"
+needles = ["msxml6"]
+why = "The program asked for Microsoft XML 6, which this Windows folder did not have."
+
+[[fix]]
+id = "xml-3"
+verb = "msxml3"
+needles = ["msxml3"]
+why = "The program asked for Microsoft XML 3, which this Windows folder did not have."

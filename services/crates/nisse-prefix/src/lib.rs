@@ -125,6 +125,9 @@ pub struct Record {
     pub runs: Vec<Run>,
     #[serde(default)]
     pub fixes: Vec<Fix>,
+    /// Fixes that were made and did not help: not made again for this program.
+    #[serde(default)]
+    pub tried: Vec<String>,
 }
 
 pub struct Store {
@@ -382,6 +385,16 @@ impl Store {
             return Ok(());
         }
         r.fixes.push(Fix { what: what.to_string(), why: why.to_string(), at });
+        self.save(exe, &r)
+    }
+
+    /// Notes a fix that was made and did not help, so that it is not made again.
+    pub fn note_tried(&self, exe: &Path, what: &str) -> Result<(), PrefixError> {
+        let mut r = self.record(exe);
+        if r.tried.iter().any(|t| t == what) {
+            return Ok(());
+        }
+        r.tried.push(what.to_string());
         self.save(exe, &r)
     }
 

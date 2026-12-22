@@ -5,7 +5,7 @@
 
 Name:           nisse-winrun
 Version:        0.1
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Starts Windows programs with a double-click
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -13,6 +13,7 @@ BuildRequires:  cargo
 BuildRequires:  gcc
 Requires:       nisse-wine
 Requires:       libnotify
+Requires:       winetricks
 
 %description
 A double-click on a Windows program (.exe, .msi, .lnk or .bat) starts it in its own Wine folder, made from one clean copy, with nothing to ask. It remembers
@@ -30,6 +31,7 @@ install -pm 0644 %{nisse_root}/LICENSE licenses/LICENSE
 install -Dpm 0755 %{nisse_root}/services/target/release/nisse-win-run %{buildroot}%{_bindir}/nisse-win-run
 install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/nisse-win-run.desktop %{buildroot}%{_datadir}/applications/nisse-win-run.desktop
 install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/windows-cannot-work.toml %{buildroot}%{_datadir}/nisse/windows-cannot-work.toml
+install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/windows-fixes.toml %{buildroot}%{_datadir}/nisse/windows-fixes.toml
 install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/kde-mimeapps.list %{buildroot}%{_sysconfdir}/xdg/kde-mimeapps.list
 
 %files
@@ -37,9 +39,13 @@ install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/kde-mimeapps.list %{b
 %{_bindir}/nisse-win-run
 %{_datadir}/applications/nisse-win-run.desktop
 %{_datadir}/nisse/windows-cannot-work.toml
+%{_datadir}/nisse/windows-fixes.toml
 %config(noreplace) %{_sysconfdir}/xdg/kde-mimeapps.list
 
 %changelog
+* Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
+- The compatibility doctor: windows-fixes.toml (13 winetricks fixes for a library the log says was not found), made inside the program's own prefix as the person, kept only if the program then works, every step in the audit log (N-927e)
+
 * Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
 - The list of what cannot work here (windows-cannot-work.toml, empty until it is read from a maintained source): a blocking entry refuses a program with a plain sentence and starts nothing, an advisory one explains a failure (N-927f)
 

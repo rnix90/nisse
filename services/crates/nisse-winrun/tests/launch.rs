@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use nisse_prefix::{Store, TemplateMaker};
 use nisse_prefix::Run;
-use nisse_winrun::{choose, Cannot, Kind, LaunchError, Launcher, Runner};
+use nisse_winrun::{choose, Cannot, Doctor, FixRunner, Kind, LaunchError, Launcher, Runner};
 
 fn scratch(name: &str) -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("winrun-{}-{name}", std::process::id()));
@@ -456,4 +456,210 @@ fn toml_parses(text: &str) {
     // the list is read by the launcher with the same parser; here only that the text is valid TOML at all
     let r = Cannot::from_text(text);
     assert!(r.is_ok(), "{:?}", r.err());
+}
+
+// ---- N-927e: the compatibility doctor. A program that fails for a reason on the fixed list gets that one fix, inside its own prefix, as the person, and is started again.
+
+const FIXES: &str = r#"
+[[fix]]
+id = "vc2015-2022"
+verb = "vcrun2022"
+needles = ["msvcp140", "vcruntime140"]
+why = "The program asked for the Visual C++ 2015 to 2022 runtime, which this prefix did not have."
+
+[[fix]]
+id = "d3dx9"
+verb = "d3dx9"
+needles = ["d3dx9_"]
+why = "The program asked for a DirectX 9 helper library, which this prefix did not have."
+"#;
+
+const NEEDS_VC: &str = "err:module:import_dll Library MSVCP140.dll (which is needed by L\"C:\\game.exe\") not found";
+
+#[test]
+fn the_doctor_finds_the_fix_for_what_the_log_says_and_nothing_else() {
+    let d = Doctor::from_text(FIXES).unwrap();
+    let verbs = |log: &str, done: &[String]| d.diagnose(log, done).iter().map(|f| f.verb.clone()).collect::<Vec<_>>();
+    assert_eq!(verbs(NEEDS_VC, &[]), vec!["vcrun2022"]);
+    assert_eq!(verbs("err:module:import_dll Library vcruntime140.dll (needed by x) not found", &[]), vec!["vcrun2022"], "any case, any of the names");
+    assert!(verbs("loaded msvcp140.dll fine", &[]).is_empty(), "a name without a complaint is not a reason");
+    assert!(verbs("nothing to see here", &[]).is_empty());
+    let both = format!("{NEEDS_VC}\nerr:module:import_dll Library d3dx9_43.dll (needed by x) not found\n{NEEDS_VC}");
+    assert_eq!(verbs(&both, &[]), vec!["vcrun2022", "d3dx9"], "in the list's order, each fix once");
+    assert_eq!(verbs(&both, &["vcrun2022".to_string()]), vec!["d3dx9"], "a fix that was already made is not made again");
+}
+
+/// A runner that fails with a missing-library complaint until the prefix has `fixed-<verb>`.
+fn needy_wine(dir: &Path, verb: &str) {
+    let body = format!(
+        "#!/bin/sh\n{{ echo \"ARGS:$*\"; echo \"WINEPREFIX=$WINEPREFIX\"; }} > \"{d}/wine.called\"\nif [ ! -f \"$WINEPREFIX/fixed-{verb}\" ]; then echo '{need}' >&2; exit 1; fi\necho started\nexit 0\n",
+        d = dir.display(),
+        need = NEEDS_VC.replace('\'', "")
+    );
+    fs::write(dir.join("wine"), body).unwrap();
+    fs::set_permissions(dir.join("wine"), fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+/// A stand-in for winetricks: writes down what it was asked and leaves `fixed-<verb>` in the prefix (or fails).
+struct FakeTricks {
+    dir: PathBuf,
+    works: bool,
+    status: Option<PathBuf>,
+}
+
+impl FixRunner for FakeTricks {
+    fn apply(&self, prefix: &Path, verb: &str) -> Result<(), String> {
+        let said = fs::read_to_string(self.dir.join("winetricks.called")).unwrap_or_default();
+        fs::write(self.dir.join("winetricks.called"), format!("{said}{verb} in {}\n", prefix.display())).unwrap();
+        if let Some(s) = &self.status {
+            assert_eq!(fs::read_to_string(s).unwrap_or_default().trim(), "fixing", "the status says so while a fix is made");
+        }
+        if !self.works {
+            return Err("no network".into());
+        }
+        fs::write(prefix.join(format!("fixed-{verb}")), "").map_err(|e| e.to_string())
+    }
+}
+
+fn doctor_rig(name: &str, works: bool) -> (Rig, PathBuf) {
+    let r = rig(name);
+    needy_wine(&r.dir, "vcrun2022");
+    let fixes = r.dir.join("fixes.toml");
+    fs::write(&fixes, FIXES).unwrap();
+    let audit = r.dir.join("audit.jsonl");
+    let tricks = FakeTricks { dir: r.dir.clone(), works, status: Some(r.dir.join("state/windows.status")) };
+    let launcher = r.launcher.without_retry().with_fixes(&fixes).with_fix_runner(Box::new(tricks)).with_audit_log(audit.clone());
+    (Rig { launcher, ..r }, audit)
+}
+
+fn audit_records(path: &Path) -> Vec<serde_json::Value> {
+    fs::read_to_string(path).unwrap_or_default().lines().map(|l| serde_json::from_str(l).unwrap()).collect()
+}
+
+#[test]
+fn a_program_that_needs_a_missing_runtime_runs_after_one_automatic_fix_and_the_audit_log_shows_it() {
+    let (r, audit) = doctor_rig("fixok", true);
+    let exe = program(&r.dir, "needy.exe");
+    let canon = exe.canonicalize().unwrap();
+    let out = r.launcher.run(&exe).unwrap();
+    assert!(out.ok, "it runs after the fix");
+    assert_eq!(out.fixed, vec!["vcrun2022"]);
+    let prefix = r.launcher.store().prefix_for(&canon).unwrap().dir;
+    assert_eq!(fs::read_to_string(r.dir.join("winetricks.called")).unwrap(), format!("vcrun2022 in {}\n", prefix.display()), "inside the program's own prefix");
+    let rec = r.launcher.store().record(&canon);
+    assert_eq!(rec.fixes.len(), 1);
+    assert_eq!((rec.fixes[0].what.as_str(), rec.fixes[0].why.contains("Visual C++")), ("vcrun2022", true));
+    assert_eq!(rec.runs.iter().map(|x| x.ok).collect::<Vec<_>>(), vec![false, true], "the failed run and the one after the fix");
+    // the audit log says what changed, before and after
+    let recs = audit_records(&audit);
+    assert_eq!(recs.len(), 2, "{recs:?}");
+    for rec in &recs {
+        assert_eq!((rec["kind"].as_str(), rec["source"].as_str(), rec["actor"].as_str()), (Some("windows-fix"), Some("windows"), Some("nisse-windows")));
+        assert_eq!(rec["detail"]["verb"], "vcrun2022");
+        assert_eq!(rec["detail"]["prefix"], prefix.display().to_string());
+        assert!(rec["detail"]["guard"].as_str().unwrap().contains("own prefix"), "{rec}");
+    }
+    assert_eq!(recs[0]["detail"]["step"], "apply");
+    assert_eq!(recs[1]["detail"]["step"], "result");
+    assert_eq!(recs[1]["detail"]["result"], "kept");
+    assert!(!r.dir.join("state/windows.status").exists(), "nothing to say once it is done");
+}
+
+#[test]
+fn a_fix_that_cannot_be_made_leaves_the_program_failed_and_nothing_kept() {
+    let (r, audit) = doctor_rig("fixfail", false);
+    let exe = program(&r.dir, "needy.exe");
+    let out = r.launcher.run(&exe).unwrap();
+    assert!(!out.ok && out.fixed.is_empty());
+    assert!(r.launcher.store().record(&exe.canonicalize().unwrap()).fixes.is_empty());
+    let recs = audit_records(&audit);
+    assert_eq!(recs.last().unwrap()["detail"]["result"], "could not be made", "{recs:?}");
+    assert_eq!(r.launcher.store().record(&exe.canonicalize().unwrap()).runs.len(), 1, "no second run after a fix that did not happen");
+}
+
+#[test]
+fn a_fix_that_does_not_help_is_not_kept_and_is_not_made_again() {
+    let r = rig("nohelp");
+    needy_wine(&r.dir, "something-else"); // the fix leaves a different marker, so the program stays broken
+    let fixes = r.dir.join("fixes.toml");
+    fs::write(&fixes, FIXES).unwrap();
+    let launcher = r.launcher.without_retry().with_fixes(&fixes).with_fix_runner(Box::new(FakeTricks { dir: r.dir.clone(), works: true, status: None })).with_audit_log(r.dir.join("audit.jsonl"));
+    let exe = program(&r.dir, "stubborn.exe");
+    let out = launcher.run(&exe).unwrap();
+    assert!(!out.ok && out.fixed.is_empty());
+    assert!(launcher.store().record(&exe.canonicalize().unwrap()).fixes.is_empty(), "only what worked is kept");
+    assert_eq!(audit_records(&r.dir.join("audit.jsonl")).last().unwrap()["detail"]["result"], "did not help");
+    // the next launch does not make the same fix again for nothing
+    let before = fs::read_to_string(r.dir.join("winetricks.called")).unwrap();
+    launcher.run(&exe).unwrap();
+    assert_eq!(fs::read_to_string(r.dir.join("winetricks.called")).unwrap().lines().count(), before.lines().count(), "a fix that did not help is not tried a second time: {}", fs::read_to_string(r.dir.join("winetricks.called")).unwrap());
+}
+
+#[test]
+fn a_fix_is_made_once_per_program_even_if_it_keeps_failing_for_other_reasons() {
+    let (r, _) = doctor_rig("once", true);
+    let exe = program(&r.dir, "a.exe");
+    r.launcher.run(&exe).unwrap();
+    // it breaks again, but for the same named reason: the verb is already in the record
+    fs::remove_file(r.launcher.store().prefix_for(&exe.canonicalize().unwrap()).unwrap().dir.join("fixed-vcrun2022")).unwrap();
+    let out = r.launcher.run(&exe).unwrap();
+    assert!(!out.ok, "the doctor does not loop on a fix it has already made");
+    assert_eq!(fs::read_to_string(r.dir.join("winetricks.called")).unwrap().lines().count(), 1);
+}
+
+#[test]
+fn the_doctor_can_be_off_and_a_log_with_no_known_reason_gets_no_fix() {
+    let r = rig("off");
+    needy_wine(&r.dir, "vcrun2022");
+    let fixes = r.dir.join("fixes.toml");
+    fs::write(&fixes, FIXES).unwrap();
+    let launcher = r.launcher.without_retry().with_fixes(&fixes).without_doctor().with_fix_runner(Box::new(FakeTricks { dir: r.dir.clone(), works: true, status: None }));
+    let out = launcher.run(&program(&r.dir, "a.exe")).unwrap();
+    assert!(!out.ok);
+    assert!(!r.dir.join("winetricks.called").exists());
+}
+
+#[test]
+fn the_list_the_package_ships_is_well_formed_and_its_verbs_are_plain_words() {
+    let shipped = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../packaging/rpm/nisse-winrun/windows-fixes.toml");
+    let text = fs::read_to_string(&shipped).unwrap_or_else(|e| panic!("{}: {e}", shipped.display()));
+    assert!(text.is_ascii());
+    let d = Doctor::from_text(&text).unwrap();
+    assert!(d.fixes().len() >= 5, "the starting set");
+    let mut seen = std::collections::HashSet::new();
+    for f in d.fixes() {
+        assert!(seen.insert(f.id.clone()), "duplicate id {}", f.id);
+        assert!(f.verb.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_'), "{}: a verb is one word, never a command line", f.verb);
+        assert!(!f.needles.is_empty() && f.needles.iter().all(|n| *n == n.to_lowercase() && n.is_ascii()), "{}: needles are lowercase", f.id);
+        assert!(f.why.ends_with('.') && f.why.is_ascii() && f.why.len() < 200, "{}: {}", f.id, f.why);
+    }
+}
+
+/// The real thing: real Wine makes a prefix, real winetricks installs a verb from the fixed list into it (it downloads from Microsoft: the network is needed).
+/// cargo test -p nisse-winrun -- --ignored --nocapture
+#[test]
+#[ignore]
+fn real_winetricks_installs_a_verb_of_the_list_into_a_real_prefix() {
+    use nisse_prefix::WineBoot;
+    use nisse_winrun::Winetricks;
+    let dir = scratch("realtricks");
+    let store = Store::new(dir.join("store"));
+    store.ensure_template(&WineBoot::new()).unwrap();
+    let prefix = store.prefix_for(Path::new("/home/user/Downloads/real.exe")).unwrap().dir;
+    let dll = prefix.join("drive_c/windows/syswow64/d3dcompiler_43.dll");
+    let dll64 = prefix.join("drive_c/windows/system32/d3dcompiler_43.dll");
+    let size = |p: &Path| fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+    let before = (size(&dll), size(&dll64));
+    let started = std::time::Instant::now();
+    Winetricks::new().apply(&prefix, "d3dcompiler_43").unwrap();
+    let after = (size(&dll), size(&dll64));
+    eprintln!("winetricks d3dcompiler_43 took {:?}; DLL sizes (32-bit, 64-bit) before {before:?}, after {after:?}", started.elapsed());
+    // Wine ships a small stand-in of this library; the fix replaces it with Microsoft's
+    assert!(after != before && after.0.max(after.1) > 0, "the library in the prefix changed: {before:?} -> {after:?}");
+    // and every verb of the shipped list is a verb this winetricks knows
+    let list = Doctor::load(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../packaging/rpm/nisse-winrun/windows-fixes.toml"));
+    let known = String::from_utf8_lossy(&std::process::Command::new("winetricks").arg("list-all").output().unwrap().stdout).to_string();
+    for f in list.fixes() {
+        assert!(known.lines().any(|l| l.split_whitespace().next() == Some(f.verb.as_str())), "winetricks has no verb {}", f.verb);
+    }
 }
