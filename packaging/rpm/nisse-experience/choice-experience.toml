@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The experience as an install choice (ledger N-925a, docs/experiences.md). The answer is the system's default; each person may
+# choose their own later in Settings (nisse-experience set), and theirs wins. Unix-like is what nisse is without this choice.
+id = "experience"
+title = "Computer Experience"
+description = "How this computer feels. The Windows-like Experience shows your disks as drive letters and gives you an Installed Programs list. The Unix-like Experience is nisse as it is. Everyone who uses this computer can change their own in Settings."
+stage = "firstboot"
+order = 20
+kind = "enum"
+default = "unix-like"
+
+[[options]]
+value = "unix-like"
+title = "Unix-like Experience"
+description = "nisse as it is: disks and folders shown with their real names and paths."
+
+[[options]]
+value = "windows-like"
+title = "Windows-like Experience"
+description = "Disks shown as drive letters, a This PC folder, and an Installed Programs list with Uninstall."
+
+[apply]
+command = ["/usr/bin/nisse-experience", "system", "{value}"]
+status = ["/usr/bin/nisse-experience", "system-status"]

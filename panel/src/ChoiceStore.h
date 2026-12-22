@@ -31,7 +31,8 @@ public:
     explicit ChoiceStore(const QString &choices = QStringLiteral("/usr/bin/nisse-choices"),
                          const QString &extras = QStringLiteral("/usr/bin/nisse-extras"),
                          const QString &elevate = QStringLiteral("/usr/bin/pkexec"),
-                         const QString &eye = QStringLiteral("/usr/libexec/nisse/nisse-eye-setup"), QObject *parent = nullptr);
+                         const QString &eye = QStringLiteral("/usr/libexec/nisse/nisse-eye-setup"),
+                         const QString &experience = QStringLiteral("/usr/bin/nisse-experience"), QObject *parent = nullptr);
     ~ChoiceStore() override;
 
     QString choices() const { return m_choices; }
@@ -62,11 +63,19 @@ private:
     void setAsking(bool asking);
     // Runs `arguments` as root through the password box, reporting under choice `id`.
     void elevated(const QString &id, const QStringList &arguments);
+    // Runs `program` with `arguments` as the person (no password box), reporting under choice `id`: the same one-at-a-time rules.
+    void run(const QString &id, const QString &program, const QStringList &arguments);
+    // The list with the person's own experience in place of the system's answer (N-925a).
+    void compose();
 
     QString m_choicesProgram;
     QString m_extrasProgram;
     QString m_elevateProgram;
     QString m_eyeProgram;
+    QString m_experienceProgram;
+    // What the choices engine listed, as it came, and the person's own experience (empty until read or when there is no program).
+    QString m_listed;
+    QString m_ownExperience;
     bool m_eyeKept = false;
     QString m_choices;
     QString m_extras;

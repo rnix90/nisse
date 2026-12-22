@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "ChoiceStore.h"
 
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTimer>
@@ -9,8 +10,13 @@
 static constexpr int LIST_MS = 30000;
 
 ChoiceStore::ChoiceStore(const QString &choices, const QString &extras, const QString &elevate, const QString &eye,
-                         QObject *parent)
-    : QObject(parent), m_choicesProgram(choices), m_extrasProgram(extras), m_elevateProgram(elevate), m_eyeProgram(eye)
+                         const QString &experience, QObject *parent)
+    : QObject(parent)
+    , m_choicesProgram(choices)
+    , m_extrasProgram(extras)
+    , m_elevateProgram(elevate)
+    , m_eyeProgram(eye)
+    , m_experienceProgram(experience)
 {
 }
 
@@ -53,8 +59,13 @@ void ChoiceStore::refresh()
     list(m_choicesProgram, {"list", "--json"}, [this](const QByteArray &out, bool failed) {
         const bool usable = QJsonDocument::fromJson(out).isArray();
         m_choicesFailed = failed || (!out.isEmpty() && !usable);
-        m_choices = usable ? QString::fromUtf8(out) : QString();
-        emit changed();
+        m_listed = usable ? QString::fromUtf8(out) : QString();
+        compose();
+    });
+    // the experience is each person's own: what the engine lists is the system's answer (N-925a)
+    list(m_experienceProgram, {"status"}, [this](const QByteArray &out, bool) {
+        m_ownExperience = QString::fromUtf8(out).trimmed();
+        compose();
     });
     list(m_extrasProgram, {"list"}, [this](const QByteArray &out, bool failed) {
         const bool usable = QJsonDocument::fromJson(out).object().contains(QStringLiteral("items"));
@@ -67,6 +78,28 @@ void ChoiceStore::refresh()
         m_eyeKept = out.trimmed() == "kept";
         emit changed();
     });
+}
+
+void ChoiceStore::compose()
+{
+    QString text = m_listed;
+    if (!text.isEmpty() && !m_ownExperience.isEmpty()) {
+        QJsonArray array = QJsonDocument::fromJson(text.toUtf8()).array();
+        bool patched = false;
+        for (int i = 0; i < array.size(); ++i) {
+            QJsonObject entry = array[i].toObject();
+            if (entry.value(QStringLiteral("id")).toString() != QLatin1String("experience"))
+                continue;
+            entry.insert(QStringLiteral("current"), m_ownExperience);
+            entry.insert(QStringLiteral("effective"), m_ownExperience);
+            array[i] = entry;
+            patched = true;
+        }
+        if (patched)
+            text = QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::Compact));
+    }
+    m_choices = text;
+    emit changed();
 }
 
 void ChoiceStore::setError(const QString &id, const QString &error)
@@ -88,6 +121,11 @@ void ChoiceStore::setAsking(bool asking)
 
 void ChoiceStore::change(const QString &id, const QString &value)
 {
+    // the experience is the person's own: no password box, no root (N-925a)
+    if (id == QLatin1String("experience")) {
+        run(id, m_experienceProgram, {QStringLiteral("set"), value});
+        return;
+    }
     elevated(id, {m_choicesProgram, "change", id, value});
 }
 
@@ -98,12 +136,18 @@ void ChoiceStore::removeEye()
 
 void ChoiceStore::elevated(const QString &id, const QStringList &arguments)
 {
+    run(id, m_elevateProgram, arguments);
+}
+
+void ChoiceStore::run(const QString &id, const QString &program, const QStringList &arguments)
+{
     if (!m_busy.isEmpty())
         return;
     m_busy = id;
     emit busyChanged();
     setError({}, {});
-    setAsking(true);
+    // only a change through the password box can be waiting on it
+    setAsking(program == m_elevateProgram);
 
     auto *process = new QProcess(this);
     m_changing = process;
@@ -139,5 +183,5 @@ void ChoiceStore::elevated(const QString &id, const QStringList &arguments)
     // the program's first words: it is running as root, so the box has been answered
     connect(process, &QProcess::readyReadStandardOutput, this, [this] { setAsking(false); });
     // no time limit: an answer may install software
-    process->start(m_elevateProgram, arguments);
+    process->start(program, arguments);
 }

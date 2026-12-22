@@ -52,3 +52,20 @@ Recommended: B in the first build, A for Dolphin alone only if Bert still wants 
 - N-925f: paths in titles and bars (as Bert decides: B alone, or A for Dolphin).
 - N-925g: the Unix-like experience proven unchanged against today's goldens, pictures of each experience at the panel sizes of N-901i, and the ISO
   rebuild.
+
+## Built: the choice (N-925a, 2026-12-22)
+
+`nisse-experience` (Rust, `services/crates/nisse-experience`) is the one program. A person's experience is, in this order: their own file
+`~/.config/nisse/experience`, else the system's answer `/etc/nisse/experience`, else Unix-like (what nisse is without the choice). A file holds one word,
+`windows-like` or `unix-like`; a damaged or unknown word is ignored, never trusted.
+
+- The install choice: the manifest `20-experience.toml` (id `experience`, an enum, default unix-like, shown in the first-boot wizard like every firstboot choice). The engine runs
+  `nisse-experience system WORD` as root, which writes the system's answer: the default for everyone who has none of their own.
+- Settings: the panel's Settings lists the choice like the others, but its value is the PERSON's (`nisse-experience status`), and changing it runs
+  `nisse-experience set WORD` as the person, with no password box (`ChoiceStore`). Two people on one computer keep different ones.
+- At every login `/etc/xdg/autostart/nisse-experience.desktop` runs `nisse-experience apply`: it records the experience in the person's state folder and runs every executable in
+  `/usr/libexec/nisse/experience.d`, in name order, each with the experience as its argument and as `NISSE_EXPERIENCE`; a failing hook is reported and the others still run. The
+  features of N-925b to N-925f ship their hooks there (switching themselves on or off), so nothing in this task changes how nisse looks yet: today the folder is empty.
+- Checked: 11 tests of the crate (layers, damaged files, atomic writes, hooks, the program), `tests/rpm/test_nisse_experience.sh` (the built RPM; the REAL choices engine accepts and
+  lists the manifest; two people with different experiences; the login hook per person), 4 new panel tests (the person's own value in the list, the no-password change, a failure),
+  the whole panel suite. NOT checked: the wizard page and the Settings page on a screen; the ISO test (queued for the rebuild).

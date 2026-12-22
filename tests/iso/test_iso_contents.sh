@@ -927,6 +927,14 @@ grep -qx 'x-scheme-handler/https=chromium-browser.desktop;' "$root/etc/xdg/mimea
 [ -f "$root/usr/share/nisse/extras.d/items/45-firefox.toml" ] || fail "the Firefox option is not in the catalog (N-507b)"
 echo "ok   the browser choice is in the image, Chromium is the default for web links"
 
+# N-925a: the Windows-like and Unix-like experiences: the program, the install choice for the wizard, the login entry that applies a person's own
+[ -x "$root/usr/bin/nisse-experience" ] || fail "nisse-experience is not in the image (N-925a)"
+[ -f "$root/usr/share/nisse/choices.d/20-experience.toml" ] || fail "the experience install choice is not in the image (N-925a)"
+grep -q "Exec=/usr/bin/nisse-experience apply" "$root/etc/xdg/autostart/nisse-experience.desktop" 2>/dev/null || fail "nothing applies the experience at login (N-925a)"
+[ -d "$root/usr/libexec/nisse/experience.d" ] || fail "the experience hook folder is not in the image (N-925a)"
+# the default is the manifest's (unix-like), and no answer is shipped: a fresh image has no /etc/nisse/experience
+grep -q '^default = "unix-like"' "$root/usr/share/nisse/choices.d/20-experience.toml" && [ ! -e "$root/etc/nisse/experience" ] || fail "a fresh image is not Unix-like by default (N-925a)"
+echo "ok   the experience choice is in the image, Unix-like by default (N-925a)"
 # N-902a: the Fedora notice (Fedora's trademark rules, docs/fedora-trademark-rules.md) is shipped as a file, and the welcome tour says the same words
 notice="$root/usr/share/nisse/FEDORA-NOTICE"
 [ -f "$notice" ] || fail "the Fedora notice /usr/share/nisse/FEDORA-NOTICE is not in the image (N-902a)"

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Apply Experience
+Comment=Applies this person's Windows-like or Unix-like experience at login.
+Exec=/usr/bin/nisse-experience apply
+OnlyShowIn=KDE;
+NoDisplay=true
+X-KDE-autostart-phase=1

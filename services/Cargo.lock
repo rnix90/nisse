@@ -544,6 +544,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "nisse-experience"
+version = "0.1.0"
+
+[[package]]
 name = "nisse-extras"
 version = "0.1.0"
 dependencies = [

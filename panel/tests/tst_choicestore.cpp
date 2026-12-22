@@ -3,6 +3,9 @@
 #include "ChoiceStore.h"
 
 #include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -44,11 +47,18 @@ private:
 
     QString extras(const QByteArray &body = "echo '{\"items\":[],\"reboot\":false}'") { return script("extras", body); }
 
+    // N-925a: the person's own experience is read and set by a program that needs no password
+    QString experience(const QByteArray &body = "[ \"$1\" = status ] && echo windows-like")
+    {
+        return script("experience", "echo \"$@\" >> '" + m_dir.path().toUtf8() + "/experienced'\n" + body);
+    }
+
 private slots:
     void init()
     {
         QFile::remove(m_dir.filePath("ran"));
         QFile::remove(m_dir.filePath("listed"));
+        QFile::remove(m_dir.filePath("experienced"));
     }
 
     void a_listing_is_handed_on_as_it_came()
@@ -227,6 +237,48 @@ private slots:
         store.change("ssh", "true");
         QTRY_COMPARE(store.busy(), QString());
         QCOMPARE(store.error(), QStringLiteral("Not changed."));
+    }
+
+    // ---- N-925a: the experience is the person's own, so it is read and changed as the person
+
+    void the_experience_in_the_list_is_the_persons_own_not_the_systems()
+    {
+        const QString list = choices("echo '[{\"id\":\"ssh\",\"current\":\"false\"},{\"id\":\"experience\",\"current\":\"unix-like\",\"effective\":\"unix-like\"}]'");
+        ChoiceStore store(list, extras(), elevate("exit 0"), QStringLiteral("/nonexistent-eye"), experience());
+        store.refresh();
+        QTRY_VERIFY(!store.choices().isEmpty());
+        QTRY_VERIFY2(store.choices().contains(QStringLiteral("windows-like")), qPrintable(store.choices()));
+        const QJsonArray array = QJsonDocument::fromJson(store.choices().toUtf8()).array();
+        QCOMPARE(array.size(), 2);
+        QCOMPARE(array[0].toObject().value("current").toString(), QStringLiteral("false"));
+        QCOMPARE(array[1].toObject().value("current").toString(), QStringLiteral("windows-like"));
+        QCOMPARE(array[1].toObject().value("effective").toString(), QStringLiteral("windows-like"));
+    }
+
+    void a_list_without_the_experience_is_handed_on_unchanged()
+    {
+        ChoiceStore store(choices(), extras(), elevate("exit 0"), QStringLiteral("/nonexistent-eye"), experience());
+        store.refresh();
+        QTRY_COMPARE(store.choices(), QStringLiteral("[{\"id\":\"ssh\"}]\n"));
+    }
+
+    void changing_the_experience_runs_set_as_the_person_with_no_password_box()
+    {
+        ChoiceStore store(choices(), extras(), elevate("exit 0"), QStringLiteral("/nonexistent-eye"), experience("exit 0"));
+        store.change("experience", "unix-like");
+        QTRY_COMPARE(store.busy(), QString());
+        QVERIFY2(said("experienced").contains("set unix-like"), said("experienced"));
+        QVERIFY2(said("ran").isEmpty(), "the elevation program must not be asked for a personal choice");
+        QCOMPARE(store.error(), QString());
+    }
+
+    void a_personal_change_that_fails_says_not_changed()
+    {
+        ChoiceStore store(choices(), extras(), elevate("exit 0"), QStringLiteral("/nonexistent-eye"), experience("echo 'error: not an experience' >&2; exit 2"));
+        store.change("experience", "pink");
+        QTRY_COMPARE(store.busy(), QString());
+        QCOMPARE(store.errorId(), QStringLiteral("experience"));
+        QCOMPARE(store.error(), QStringLiteral("not an experience"));
     }
 };
 
