@@ -1,0 +1,84 @@
+# A local model on every install (N-922 design, 2026-12-22)
+
+Decided with Bert, one question at a time, and measured in the build VM (Fedora 44, 8 fast cores, 16 GB) with the model server held to 3 GB
+of memory and 2 CPU cores to stand in for the 4 GB mini PC. The mini PC itself was NOT measured: its CPU is not recorded in the repo, so every
+speed below is an upper bound (a desktop-class core), probably several times too fast for an Atom.
+
+## The decisions
+
+1. **The model:** a small instruct model of 1 to 3 billion parameters with an open license (Apache-2.0 or MIT preferred; the license read first).
+2. **The runtime:** a CPU-only Ollama baked into the image; the GPU parts stay the optional fetch they are today.
+3. **The job:** chat AND the Eye (vision), not chat alone.
+4. **Where the files sit:** INSIDE the base image, not in a separate package.
+5. **Routing:** no internet steps DOWN to the local model, and the panel says once, in plain words, "Working offline with the local model."
+
+Bert also said (2026-12-22) that ISO size is not a concern while the image fits a 32 GB USB stick.
+
+## What was found
+
+### The runtime: Fedora's package cannot be used, so build upstream CPU-only
+
+- Fedora 44's `ollama` is 0.12.11 (Apache-2.0 and others, 52 MB download). It depends on the ROCm stack: installing it brought 24 packages, about
+  5 GiB. With Bert's answer on size that is allowed, but it does NOT serve the Anthropic Messages endpoint: `POST /v1/messages` returned 404
+  (tested). nisse's `ollama` backend kind talks to Claude Code through that endpoint, so Fedora's package cannot be the baked-in runtime. Fedora's
+  `llama-cpp` (b6153) also depends on ROCm and is from before llama.cpp's Anthropic endpoint, so it is out too.
+- Upstream Ollama v0.40.25 built CPU-only from source in the VM with `cmake -B build && cmake --build build` (about 7 minutes on 8 cores; no GPU
+  toolchain installed, so no GPU backend). It needs Go 1.26.12 or newer: Fedora 44 ships 1.26.1, so the build must be allowed to fetch a Go toolchain
+  (`GOTOOLCHAIN=auto`) or a newer Go must be packaged. Result: the `ollama` binary (43 MB), `build/lib` (45 MB) and the llama.cpp server with its CPU
+  variants (144 MB). The CPU variants run from `sse42` (old Atoms) up to Sapphire Rapids and Zen 4, chosen at run time, so an Atom without AVX is covered.
+- It serves `/v1/messages` (tested: a 200 with a Claude-shaped answer). Qwen3 models "think" first by default, which spends tokens; the Anthropic
+  answer showed a `thinking` block.
+- The build has no version string (`0.0.0` in `/api/version`): the RPM must set it.
+
+### Models (both Apache-2.0: `ollama show --license` prints the Apache License 2.0 text for each)
+
+| Model | Pull size | Memory in use (server, 3 GB limit) | Speed on 2 fast cores |
+|---|---|---|---|
+| `qwen3:1.7b` (text) | 1.4 GB | 1.87 GB at a 4096 context | 17 to 18 tokens a second for the answer; 28 prompt tokens in 0.06 to 0.6 seconds |
+| `qwen3-vl:2b-instruct` (text and pictures) | 1.9 GB | 2.75 GB with one 800x480 picture | an 800x480 picture is about 1070 prompt tokens and took 61 seconds to read; 32 tokens of answer took 2.2 seconds (14.5 a second) |
+
+- The picture test was a drawn screen with three labels. The 2B vision model read all three correctly ("Install nisse", "Next", "Cancel").
+- One vision model can answer plain questions too, so a single 1.9 GB model could serve both jobs; two models would not fit in 4 GB at once.
+- The first measurement, with Ollama's default thread count (8) on 2 allowed cores, ran at 0.1 tokens a second: a thread count above the cores
+  that exist collapses the speed. The service must set the thread count to the machine's real cores (the Modelfile `num_thread`, or the host's CPU
+  count read at start), not leave Ollama's guess.
+
+### What Claude Code can do with a small model (measured)
+
+- Full Claude Code (tools, its own system prompt) against `qwen3:1.7b`: its first request is at least 4096 tokens, and processing them took 94
+  seconds at 44 tokens a second on 2 fast cores; the run was cut at 100 seconds without an answer. On an Atom this is minutes before the first
+  word, and the context needed (Claude Code assumes 1M for an unknown model; the server's 4096 truncates it) does not fit a 4 GB machine's memory.
+  Full agent work (tools that change the machine) is therefore NOT offered by the local model.
+- Claude Code trimmed to chat (`--tools "" --system-prompt "..." --setting-sources "" --strict-mcp-config --no-session-persistence`): a request of 471
+  tokens answered "Hello, world!" in 18 seconds (including loading the model). So offline chat through Claude Code works, without tools.
+- Claude Code prints a warning for a model name it does not know ("assumes a context window of 1m tokens"); the daemon must set the window it
+  documents for a gateway model, or the warning appears in the chat.
+
+## What this means for the design
+
+- Offline, nisse answers questions and describes pictures; it does not run machine-changing tools. The panel's one line says so in plain words next to
+  "Working offline with the local model." Bert is asked to confirm this limit (`docs/planning/OVERNIGHT-QUESTIONS.md`).
+- The baked-in files are the Ollama build and one model (the 2B vision model is the candidate for both jobs). Ollama and its libraries are about 0.2 GB,
+  the model 1.9 GB.
+- The Eye through the local model: a 61-second picture on fast cores means minutes on a 4 GB Atom, so the local Eye is for the AI's occasional look,
+  not for every step; the panel says when it is looking.
+
+## NOT measured
+
+- Anything on the mini PC (its CPU, whether it has AVX, its real memory use with the desktop running).
+- The ISO's added size (the image carries about 2.1 GB of uncompressed files; compression is measured at the first build).
+- A model other than the two above (the candidate list was not compared: Qwen3-VL 2B was picked because it is small, Apache-2.0 and reads text in
+  a picture; Llama 3.2 is out for its community license, and Phi-4-mini is 3.8 B, over the 1 to 3 B range).
+- Model quality beyond one picture and one sentence.
+
+## The build (N-923), in lettered parts
+
+- N-923a: the Ollama RPM (CPU-only from upstream source with a pinned tag, the version string set, a newer Go fetched or packaged, built in mock),
+  with the license manifest entry.
+- N-923b: the model RPM (qwen3-vl:2b-instruct) with its Apache-2.0 text, installed into the model folder, in the base image.
+- N-923c: the service (a systemd unit, the thread count from the machine's cores, loopback only, off until needed so it holds no memory).
+- N-923d: the daemon's offline step-down (no internet routes to the local backend), the one plain line in the panel, and chat through trimmed Claude
+  Code with the window set.
+- N-923e: the local Eye (the screen tools' vision route points at the baked-in model when nothing else is set).
+- N-923f: tests with a stand-in server; a QEMU run at 4 GB with the network cut; measured on the mini PC; `docs/local-model.md` updated with real numbers.
+- N-923g: the ISO rebuild and the install harness run.

@@ -28,7 +28,15 @@ patching Dolphin and `kf6-kio` and rebuilding them for every Fedora update. Choi
 the sidebar and in dialogs, This PC), titles and bars keep real paths, (C) a KWin script that rewrites window titles (the location bar is not a
 title, so it only half works). Recommended: B in the first build; A for Dolphin alone only if you still want it after seeing B. Default meanwhile: B.
 
-## 5. FYI, nothing to answer
+## 5. What the local model may do offline (N-923d)
+Measured: full Claude Code (its tools and prompt) needs at least 4096 prompt tokens before the first word, 94 seconds on fast cores and minutes on an Atom, and the
+memory for its context does not fit 4 GB; a chat-only Claude Code answers in seconds. So offline, the local model can answer questions and describe pictures, but
+it cannot run tools that change the machine. Is chat and pictures only acceptable offline? Recommended: yes, with the panel saying so in plain words. Default
+meanwhile: chat and pictures only.
+
+## 6. FYI, nothing to answer
+- N-922: please run `lscpu | head -20` on the mini PC and give me the model name and flags (or say which mini PC it is): every speed in `docs/local-model.md` is from a
+  desktop-class core and the Atom number is a guess until then.
 - N-906 (mock chroot) was proven for the panel only; the cargo packages through mock were not tried (they need the network inside the chroot).
 - Guards: three N-515h card strings were already failing the headline and sentence guards at HEAD; fixed with listed reasons.
 - Cursor was researched for N-920 and then dropped (Grok Build replaced it); the notes are kept in `docs/providers.md`.
