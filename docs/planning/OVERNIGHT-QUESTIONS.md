@@ -58,7 +58,16 @@ real question is whether a 4 GB computer running the local model needs a disk sw
 start and a swap file added only if the 4 GB measurements (N-923f) show it is needed, because swap on an SD card or eMMC wears it. Default meanwhile: nothing is built;
 N-930 waits for the 4 GB measurements.
 
-## 10. FYI, nothing to answer
+## 10. Grok Build driver (N-921e)
+Grok installs and runs here, but I cannot see its real event stream: signed out it only prints an error, and with `XAI_API_KEY` set it still said "Not signed in" in
+headless mode, so there is no way to point it at a stand-in model server as I did for Codex. A driver written from the vendor's docs alone would be guesswork that no
+test can check. Options: (a) one plain web search and read of xAI's headless-mode page to take the event shapes from their docs, flagged "from the docs, never seen
+running" (recommended; a few cents of search, and the same state Codex was in before the stand-in); (b) wait until you have a Grok account to sign the VM in once and
+I capture a real turn; (c) drop Grok Build. Default meanwhile: N-921e waits.
+
+## 11. FYI, nothing to answer
+- N-921i: Codex's installer checks the download against the release's published SHA-256; Grok's installer (`x.ai/cli/install.sh`, read in full) checks nothing but the
+  HTTPS connection. nisse runs it as is, as it runs Claude Code's. If you want a stricter rule (for example Grok only after a hash comparison we pin ourselves), say so.
 - N-922: please run `lscpu | head -20` on the mini PC and give me the model name and flags (or say which mini PC it is): every speed in `docs/local-model.md` is from a
   desktop-class core and the Atom number is a guess until then.
 - N-906 (mock chroot) was proven for the panel only; the cargo packages through mock were not tried (they need the network inside the chroot).

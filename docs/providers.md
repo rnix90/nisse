@@ -170,3 +170,14 @@ and says what a script tells it to. That makes the CLI's own output, and its hoo
   what ran, PreToolUse only for what was blocked).
 - **NOT proven:** a real sign-in, a real model, a real OpenAI answer, `file_change` and MCP items, Codex's behavior when its sign-in expires mid-turn, and
   the installed package (the managed file was installed by hand in the build VM). The install and the sign-in are N-921i.
+
+## Grok Build, run signed out in the build VM (N-921e, 2026-12-22)
+- Installed with its own installer through `nisse-fetch-provider grok`: 1.0.116, 211 MB under `~/.grok`, `grok` and `agent` in `~/.grok/bin`. The installer was read
+  in full: it downloads in chunks, edits `~/.bashrc` or `~/.zshrc` for PATH, and checks no hash (only HTTPS), unlike Codex's.
+- Signed out and headless (`grok -p hello --output-format streaming-json --no-auto-update </dev/null`): one JSON line on standard output
+  `{"type":"error","message":"Not signed in. To authenticate without a browser, run:\n  grok login --device-code\n\nAlternatively, set the XAI_API_KEY ..."}`, the same
+  text on standard error after "Error: ", and exit 1. The sign-in flag is `grok login --device-auth` (alias `--device-code`).
+- Not seen: any event of a real turn. `XAI_API_KEY` set to a key-shaped string still gave "Not signed in" in headless mode, and `XAI_BASE_URL`,
+  `XAI_API_BASE_URL`, `XAI_API_HOST` and `GROK_BASE_URL` changed nothing (a logging server saw no request), so no stand-in model server was possible.
+- It reads Claude Code's skills folder (`[claude]` entries in `grok inspect`), so a person's `~/.claude/skills` appear in Grok too.
+- The driver (N-921e) waits for a decision on where its event shapes come from: OVERNIGHT-QUESTIONS 10.
