@@ -8,7 +8,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 tag="GE-Proton11-19"
 mkdir -p "$dest"
 if (cd "$dest" && sha256sum --quiet -c "$here/sources.sha256" >/dev/null 2>&1); then
-    echo "Proton-GE sources are already in $dest"
+    echo "proton-ge sources are already in $dest"
     exit 0
 fi
 curl -sfL --retry 3 -o "$dest/$tag-x86_64.tar.gz" "https://github.com/GloriousEggroll/proton-ge-custom/releases/download/$tag/$tag-x86_64.tar.gz"
