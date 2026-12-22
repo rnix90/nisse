@@ -8,8 +8,9 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
-use nisse_prefix::{PrefixError, Store, TemplateMaker, WineBoot};
+use nisse_prefix::{PrefixError, Run, Store, TemplateMaker, WineBoot};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -76,7 +77,10 @@ impl std::error::Error for LaunchError {}
 
 #[derive(Debug)]
 pub struct Outcome {
+    /// The runner of the last try.
     pub runner: Runner,
+    /// Every runner tried for this launch, in order (two when the first one failed and the other was tried).
+    pub tried: Vec<Runner>,
     pub ok: bool,
     pub exit_code: Option<i32>,
     pub prefix_created: bool,
@@ -99,6 +103,33 @@ pub struct Launcher {
     state_dir: PathBuf,
     maker: Box<dyn TemplateMaker>,
     clock: fn() -> u64,
+    retry: bool,
+    quick_fail: Duration,
+}
+
+/// A run that fails within this long counts as a program that would not start; one that ran longer was used, and its error is the person's own business.
+pub const QUICK_FAIL: Duration = Duration::from_secs(30);
+
+/// The runner for a program from its last runs (the feedback loop of N-927d). The newest run that worked decides, as long as that runner has not failed twice in a
+/// row since; then the other one is tried. A runner that has never worked and has failed gives way to one not tried yet. With nothing to go on the rule is Wine.
+/// A run of a runner this build does not know is ignored.
+pub fn choose(runs: &[Run], proton: bool) -> Runner {
+    let runners: &[Runner] = if proton { &[Runner::Wine, Runner::ProtonGe] } else { &[Runner::Wine] };
+    let known: Vec<(&Run, Runner)> = runs.iter().filter_map(|r| Runner::from_name(&r.runner).filter(|k| runners.contains(k)).map(|k| (r, k))).collect();
+    // failures of a runner since its newest success (all of them when it never worked)
+    let fails_since_ok = |who: Runner| -> usize {
+        let mine: Vec<&Run> = known.iter().filter(|(_, k)| *k == who).map(|(r, _)| *r).collect();
+        let last_ok = mine.iter().rposition(|r| r.ok);
+        mine[last_ok.map_or(0, |i| i + 1)..].len()
+    };
+    let newest_ok = |who: Runner| known.iter().filter(|(r, k)| *k == who && r.ok).map(|(r, _)| r.at).max();
+    // the runner that worked most recently, if it has not failed twice in a row since
+    let best = runners.iter().copied().filter(|r| newest_ok(*r).is_some() && fails_since_ok(*r) < 2).max_by_key(|r| newest_ok(*r));
+    if let Some(r) = best {
+        return r;
+    }
+    // otherwise the runner with the fewest failures since it last worked; a tie is the rule's Wine
+    runners.iter().copied().min_by_key(|r| (fails_since_ok(*r), usize::from(*r != Runner::Wine))).unwrap_or(Runner::Wine)
 }
 
 fn now() -> u64 {
@@ -136,6 +167,8 @@ impl Launcher {
             state_dir: default_state_dir(),
             maker: Box::new(WineBoot::new()),
             clock: now,
+            retry: true,
+            quick_fail: QUICK_FAIL,
         }
     }
 
@@ -169,14 +202,31 @@ impl Launcher {
         self
     }
 
+    /// A launch that fails is not started again under the other runner.
+    pub fn without_retry(mut self) -> Launcher {
+        self.retry = false;
+        self
+    }
+
+    /// How long a run may last and still count as one that would not start.
+    pub fn with_quick_fail(mut self, within: Duration) -> Launcher {
+        self.quick_fail = within;
+        self
+    }
+
+    /// This computer has no Proton-GE: Wine is the only runner.
+    pub fn without_proton(mut self) -> Launcher {
+        self.proton = None;
+        self
+    }
+
     pub fn store(&self) -> &Store {
         &self.store
     }
 
-    /// The runner for a program: the one that worked last, else the rule. The rule is Wine until N-927d gives it more to go on, and a runner this build does not
-    /// know by name is ignored.
+    /// The runner for a program (see `choose`).
     pub fn runner_for(&self, exe: &Path) -> Runner {
-        self.store.last_worked(exe).and_then(|r| Runner::from_name(&r.runner)).unwrap_or(Runner::Wine)
+        choose(&self.store.record(exe).runs, self.proton.is_some())
     }
 
     /// How `runner` is called for `file` in `prefix`.
@@ -225,13 +275,32 @@ impl Launcher {
             other => LaunchError::Prepare(format!("This program's Windows folder could not be made: {}.", other.to_string().trim_end_matches('.'))),
         })?;
 
-        let mut runner = self.runner_for(&canon);
-        if runner == Runner::ProtonGe && self.proton.is_none() {
-            runner = Runner::Wine;
+        let first = self.runner_for(&canon);
+        let mut tried = vec![first];
+        let mut last = self.attempt(&canon, kind, &prefix.dir, first)?;
+        // A program that has never worked under this runner and ended quickly with an error is started again, once, under the other one. One that worked here before,
+        // or that ran for a while, is left alone: its error is the person's own business, not a reason to open a second window.
+        if !last.ok && last.started && self.retry && self.proton.is_some() && last.elapsed <= self.quick_fail && !self.worked_before(&canon, first) {
+            let other = if first == Runner::Wine { Runner::ProtonGe } else { Runner::Wine };
+            tried.push(other);
+            if let Ok(second) = self.attempt(&canon, kind, &prefix.dir, other) {
+                last = second;
+            }
         }
-        let plan = self.plan(runner, kind, &canon, &prefix.dir);
+        Ok(Outcome { runner: *tried.last().unwrap_or(&first), tried, ok: last.ok, exit_code: last.exit_code, prefix_created: prefix.created, log: last.log })
+    }
 
-        let id = Store::program_id(&canon);
+    /// Whether `runner` ever worked for the program before the run just made (which is the newest entry of the record).
+    fn worked_before(&self, exe: &Path, runner: Runner) -> bool {
+        let runs = self.store.record(exe).runs;
+        let upto = runs.len().saturating_sub(1);
+        runs[..upto].iter().any(|r| r.ok && r.runner == runner.name())
+    }
+
+    /// One try of one runner: the log, the call, the note in the record.
+    fn attempt(&self, canon: &Path, kind: Kind, prefix: &Path, runner: Runner) -> Result<Attempt, LaunchError> {
+        let plan = self.plan(runner, kind, canon, prefix);
+        let id = Store::program_id(canon);
         let log_dir = self.state_dir.join("logs");
         let _ = fs::create_dir_all(&log_dir);
         let log = log_dir.join(format!("{id}.log"));
@@ -252,16 +321,26 @@ impl Launcher {
             }
         }
         let at = (self.clock)();
+        let began = Instant::now();
         let status = match cmd.status() {
             Ok(s) => s,
             Err(_) => {
-                let _ = self.store.note_run(&canon, runner.name(), false, at);
+                let _ = self.store.note_run(canon, runner.name(), false, at);
                 let who = if runner == Runner::Wine { "Wine" } else { "Proton-GE" };
                 return Err(LaunchError::Runner(format!("{who} could not be started.")));
             }
         };
         let ok = status.success();
-        let _ = self.store.note_run(&canon, runner.name(), ok, at);
-        Ok(Outcome { runner, ok, exit_code: status.code(), prefix_created: prefix.created, log })
+        let _ = self.store.note_run(canon, runner.name(), ok, at);
+        Ok(Attempt { ok, started: true, exit_code: status.code(), elapsed: began.elapsed(), log })
     }
+}
+
+struct Attempt {
+    ok: bool,
+    /// Always true for an attempt that returns; a runner that could not start is an error instead.
+    started: bool,
+    exit_code: Option<i32>,
+    elapsed: Duration,
+    log: PathBuf,
 }

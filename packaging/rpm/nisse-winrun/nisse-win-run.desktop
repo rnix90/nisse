@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Windows Program
-Comment=Starts a Windows program in its own folder, with nothing to ask
+Comment=Starts a Windows program in its own folder, with nothing to ask.
 Exec=/usr/bin/nisse-win-run %F
 Icon=wine
 Terminal=false

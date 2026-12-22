@@ -137,3 +137,16 @@ Valve's `latest-public-beta.txt` unless `UMU_RUNTIME_UPDATE=0`, and keeps an ins
   program started in 3 s, record and log written, `gio mime` in a KDE session names nisse-win-run as the default for `.bat` and `.msi`.
 - **NOT proven:** a real `.exe` or `.msi` (the VM has no Windows software; a `.bat` is the one Windows format that can be written here), the Proton path through umu (the
   umu runtime has to be seeded into a person's home first; umu has not been run), the click in Plasma's file manager (hand check on the next ISO), `.lnk` through `start /unix`.
+
+## The runner rule and the feedback loop (N-927d, built 2026-12-22)
+
+`nisse_winrun::choose` picks the runner from a program's last runs: the runner that worked most recently, as long as it has not failed twice in a row since; then the other one;
+a runner that has never worked and has failed gives way to one not tried yet; with nothing to go on, Wine. Runs of a runner the build does not know are ignored, and with no
+Proton-GE on the computer Wine is the only runner.
+
+A launch that ends in an error within 30 seconds, under a runner that has never worked for that program, is started again once under the other runner; whichever works is
+remembered by the record and used first next time. A program that worked under that runner before, or ran longer than 30 seconds, is not started again (its error is the
+person's own, and a second window would only annoy). Both tries are noted; if both fail, the launch says so and the doctor (N-927e) takes over.
+
+Checked with stand-in runners (18 tests): the rule's cases, the retry, the remembered choice, no loop, no retry for a program that worked before or ran long or without Proton.
+NOT checked: the retry through the real umu-run (the Proton path is unproven, see above), and the 30 second window against real programs (N-927h).

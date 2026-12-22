@@ -8,7 +8,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 
 use nisse_prefix::{Store, TemplateMaker};
-use nisse_winrun::{Kind, LaunchError, Launcher, Runner};
+use nisse_prefix::Run;
+use nisse_winrun::{choose, Kind, LaunchError, Launcher, Runner};
 
 fn scratch(name: &str) -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("winrun-{}-{name}", std::process::id()));
@@ -30,7 +31,7 @@ impl TemplateMaker for Maker {
 fn runner_script(dir: &Path, name: &str) -> PathBuf {
     let path = dir.join(name);
     let body = format!(
-        "#!/bin/sh\n{{ echo \"ARGS:$*\"; echo \"WINEPREFIX=$WINEPREFIX\"; echo \"PROTONPATH=$PROTONPATH\"; echo \"GAMEID=$GAMEID\"; echo \"UMU_RUNTIME_UPDATE=$UMU_RUNTIME_UPDATE\"; }} > \"{d}/{name}.called\"\necho \"hello from {name}\"\necho \"a warning\" >&2\ncode=0; [ -f \"{d}/CODE\" ] && code=$(cat \"{d}/CODE\")\nexit $code\n",
+        "#!/bin/sh\n{{ echo \"ARGS:$*\"; echo \"WINEPREFIX=$WINEPREFIX\"; echo \"PROTONPATH=$PROTONPATH\"; echo \"GAMEID=$GAMEID\"; echo \"UMU_RUNTIME_UPDATE=$UMU_RUNTIME_UPDATE\"; }} > \"{d}/{name}.called\"\necho \"hello from {name}\"\necho \"a warning\" >&2\ncode=0; [ -f \"{d}/CODE-{name}\" ] && code=$(cat \"{d}/CODE-{name}\")\nexit $code\n",
         d = dir.display()
     );
     fs::write(&path, body).unwrap();
@@ -136,12 +137,13 @@ fn what_the_runner_printed_goes_to_a_log_the_doctor_can_read() {
 #[test]
 fn a_run_is_noted_in_the_record_worked_or_not() {
     let r = rig("record");
+    let launcher = r.launcher.without_retry();
     let exe = program(&r.dir, "a.exe");
-    r.launcher.run(&exe).unwrap();
-    fs::write(r.dir.join("CODE"), "3").unwrap();
-    let out = r.launcher.run(&exe).unwrap();
+    launcher.run(&exe).unwrap();
+    fs::write(r.dir.join("CODE-wine"), "3").unwrap();
+    let out = launcher.run(&exe).unwrap();
     assert!(!out.ok && out.exit_code == Some(3));
-    let rec = r.launcher.store().record(&exe.canonicalize().unwrap());
+    let rec = launcher.store().record(&exe.canonicalize().unwrap());
     assert_eq!(rec.runs.len(), 2);
     assert!(rec.runs[0].ok && !rec.runs[1].ok);
     assert_eq!(rec.runs[0].at, 1000);
@@ -243,4 +245,96 @@ fn a_runner_that_cannot_start_is_a_plain_error_and_a_failed_run_in_the_record() 
     }
     let rec = launcher.store().record(&exe.canonicalize().unwrap());
     assert!(rec.runs.last().is_some_and(|r| !r.ok), "a run that never started did not work: {:?}", rec.runs);
+}
+
+fn run_at(at: u64, runner: &str, ok: bool) -> Run {
+    Run { at, runner: runner.into(), ok }
+}
+
+#[test]
+fn the_rule_follows_what_worked_and_switches_after_two_failures_in_a_row() {
+    use Runner::{ProtonGe as P, Wine as W};
+    assert_eq!(choose(&[], true), W, "nothing known: Wine");
+    assert_eq!(choose(&[run_at(1, "wine", true)], true), W);
+    assert_eq!(choose(&[run_at(1, "wine", true), run_at(2, "proton-ge", true)], true), P, "the newest success wins");
+    assert_eq!(choose(&[run_at(1, "proton-ge", true), run_at(2, "wine", true)], true), W);
+    assert_eq!(choose(&[run_at(1, "wine", true), run_at(2, "wine", false)], true), W, "one failure after a success is not a reason to switch");
+    assert_eq!(choose(&[run_at(1, "wine", true), run_at(2, "wine", false), run_at(3, "wine", false)], true), P, "two in a row: the other one is tried");
+    assert_eq!(choose(&[run_at(1, "wine", false)], true), P, "a runner that never worked and failed gives way to one not yet tried");
+    assert_eq!(choose(&[run_at(1, "wine", false), run_at(2, "proton-ge", false)], true), W, "both failed once: back to the rule");
+    assert_eq!(choose(&[run_at(1, "wine", false), run_at(2, "wine", false)], false), W, "no Proton on this computer: always Wine");
+    assert_eq!(choose(&[run_at(1, "something-new", true)], true), W, "a runner this build does not know is ignored");
+    // a success after the failures starts the count again
+    assert_eq!(choose(&[run_at(1, "wine", false), run_at(2, "wine", false), run_at(3, "wine", true)], true), W);
+}
+
+#[test]
+fn a_program_that_fails_under_wine_is_started_again_under_proton_and_the_choice_is_remembered() {
+    let r = rig("retry");
+    let exe = program(&r.dir, "picky.exe");
+    let canon = exe.canonicalize().unwrap();
+    fs::write(r.dir.join("CODE-wine"), "1").unwrap();
+    let out = r.launcher.run(&exe).unwrap();
+    assert!(out.ok, "the second runner worked, so the launch worked");
+    assert_eq!(out.runner, Runner::ProtonGe);
+    assert_eq!(out.tried, vec![Runner::Wine, Runner::ProtonGe]);
+    assert!(called(&r.dir, "umu-run").contains(&format!("ARGS:{}", canon.display())));
+    let rec = r.launcher.store().record(&canon);
+    assert_eq!(rec.runs.iter().map(|x| (x.runner.as_str(), x.ok)).collect::<Vec<_>>(), vec![("wine", false), ("proton-ge", true)]);
+    // the next double-click goes straight to the one that worked, with no failed first try
+    fs::remove_file(r.dir.join("wine.called")).unwrap();
+    let again = r.launcher.run(&exe).unwrap();
+    assert_eq!(again.tried, vec![Runner::ProtonGe]);
+    assert!(!r.dir.join("wine.called").exists(), "Wine was not tried again");
+}
+
+#[test]
+fn when_both_runners_fail_it_stops_after_one_retry_and_says_so() {
+    let r = rig("bothfail");
+    let exe = program(&r.dir, "broken.exe");
+    fs::write(r.dir.join("CODE-wine"), "1").unwrap();
+    fs::write(r.dir.join("CODE-umu-run"), "2").unwrap();
+    let out = r.launcher.run(&exe).unwrap();
+    assert!(!out.ok);
+    assert_eq!(out.tried, vec![Runner::Wine, Runner::ProtonGe], "two tries, not a loop");
+    assert_eq!(r.launcher.store().record(&exe.canonicalize().unwrap()).runs.len(), 2);
+}
+
+#[test]
+fn a_program_that_worked_before_is_not_started_a_second_time_when_it_ends_with_an_error() {
+    let r = rig("noretry");
+    let exe = program(&r.dir, "fine.exe");
+    let canon = exe.canonicalize().unwrap();
+    r.launcher.run(&exe).unwrap();
+    fs::write(r.dir.join("CODE-wine"), "1").unwrap();
+    let out = r.launcher.run(&exe).unwrap();
+    assert!(!out.ok);
+    assert_eq!(out.tried, vec![Runner::Wine], "it worked under Wine before: a person who closed it with an error does not get a second window");
+    assert_eq!(r.launcher.store().record(&canon).runs.len(), 2);
+}
+
+#[test]
+fn a_program_that_ran_for_a_long_time_is_not_started_again() {
+    let r = rig("long");
+    let exe = program(&r.dir, "long.exe");
+    fs::write(r.dir.join("CODE-wine"), "1").unwrap();
+    // a quick-fail window of zero: nothing counts as having failed quickly
+    let out = r.launcher.with_quick_fail(std::time::Duration::from_millis(0)).run(&exe).unwrap();
+    assert!(!out.ok);
+    assert_eq!(out.tried, vec![Runner::Wine]);
+}
+
+#[test]
+fn without_proton_on_the_computer_there_is_no_retry() {
+    let dir = scratch("noproton");
+    let launcher = Launcher::new(Store::new(dir.join("store")))
+        .with_wine(runner_script(&dir, "wine"))
+        .with_state_dir(dir.join("state"))
+        .without_proton()
+        .with_maker(Box::new(Maker(Default::default())));
+    let exe = program(&dir, "a.exe");
+    fs::write(dir.join("CODE-wine"), "1").unwrap();
+    let out = launcher.run(&exe).unwrap();
+    assert!(!out.ok);
+    assert_eq!(out.tried, vec![Runner::Wine]);
 }
