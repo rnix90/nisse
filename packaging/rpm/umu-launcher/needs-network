@@ -1,0 +1,1 @@
+Presence of this file switches the mock chroot's network on (tools/rpm/mock-build.sh): the build compiles a Rust part whose crates cargo fetches.

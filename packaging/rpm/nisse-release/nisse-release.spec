@@ -8,7 +8,7 @@
 
 Name:           nisse-release
 Version:        %{fedora_release}
-Release:        7%{?dist}
+Release:        8%{?dist}
 Summary:        nisse release files
 License:        MIT
 BuildArch:      noarch
@@ -37,8 +37,8 @@ Conflicts:      generic-release
 Requires:       nisse-release-common = %{version}-%{release}
 
 %description
-Release files that identify the system as nisse, a Fedora-based
-distribution. This package replaces the trademarked fedora-release package.
+Release files that identify the system as nisse. nisse is built from modified Fedora Materials and is not provided or
+supported by the Fedora Project. This package replaces the trademarked fedora-release package.
 
 %package common
 Summary:        nisse release files common to every install
@@ -148,6 +148,9 @@ install -Dm0755 %{SOURCE9} %{buildroot}%{_bindir}/nisse-channel
 %{_bindir}/nisse-channel
 
 %changelog
+* Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 44-8
+- The description now says nisse is built from modified Fedora Materials and is not provided or supported by the Fedora Project (N-902)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 44-7
 - nisse-channel switches the followed channel and its repo; a repo still at the placeholder host stays off (N-705)
 

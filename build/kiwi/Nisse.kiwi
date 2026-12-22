@@ -7,7 +7,7 @@
   <description type="system">
     <author>nisse contributors</author>
     <contact>https://github.com/rnix90/nisse</contact>
-    <specification>nisse, a Fedora-based distribution</specification>
+    <specification>nisse, built from modified Fedora Materials and not supported by the Fedora Project</specification>
   </description>
   <preferences>
     <version>@RELEASE@</version>

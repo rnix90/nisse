@@ -65,7 +65,14 @@ test can check. Options: (a) one plain web search and read of xAI's headless-mod
 running" (recommended; a few cents of search, and the same state Codex was in before the stand-in); (b) wait until you have a Grok account to sign the VM in once and
 I capture a real turn; (c) drop Grok Build. Default meanwhile: N-921e waits.
 
-## 11. FYI, nothing to answer
+## 12. Saying "Fedora 44" and the compatibility names (N-902)
+Your summary of Fedora's trademark page settled most of N-902 (README, kiwi and release descriptions now say "built from modified Fedora Materials" with the not-supported
+notice and the attribution line). Two points it does not settle: (a) may nisse still name the base version, "built from Fedora 44 packages", since the summary only
+allows the Fedora mark for a derived work through the Fedora Remix marks; (b) are the compatibility names (`/etc/fedora-release`, `ID_LIKE=fedora`) fine. The summary's
+own advice for anything it does not cover is to ask the Fedora Council. Recommended: keep (b) as they are, name the base version only inside the notice sentence,
+and ask the Council once before the public ISO (a short email you send). Default meanwhile: no "Fedora 44" outside the notice, names kept.
+
+## 13. FYI, nothing to answer
 - N-921i: Codex's installer checks the download against the release's published SHA-256; Grok's installer (`x.ai/cli/install.sh`, read in full) checks nothing but the
   HTTPS connection. nisse runs it as is, as it runs Claude Code's. If you want a stricter rule (for example Grok only after a hash comparison we pin ourselves), say so.
 - N-922: please run `lscpu | head -20` on the mini PC and give me the model name and flags (or say which mini PC it is): every speed in `docs/local-model.md` is from a

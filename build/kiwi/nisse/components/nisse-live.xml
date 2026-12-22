@@ -110,6 +110,8 @@
     <package name="nisse-ollama"/>
     <package name="nisse-model-qwen3-vl"/>
     <package name="nisse-local-model"/>
+    <!-- Windows programs (N-927a): Wine, Mono, DXVK, winetricks, umu-launcher, Proton-GE and the Steam Runtime, pulled by one metapackage -->
+    <package name="nisse-wine"/>
     <ignore name="plasma-discover-packagekit"/>
     <package name="plasma-discover-flatpak"/>
   </packages>

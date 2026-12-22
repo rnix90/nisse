@@ -1,15 +1,15 @@
 # Fedora remix and trademark compliance (N-902)
 
 nisse is a public repository and will be a public ISO built from Fedora 44. This page checks the image and the repository
-against Fedora's rules for derived distributions. Status 2026-12-09: **partly done.** The Remix page was read; the current
-trademark guidelines could not be (see Sources), so the points that depend on them are open.
+against Fedora's rules for derived distributions. Status 2026-12-22: **audit done, two decisions wait on Bert.** The Remix page was read on 2026-12-09; on 2026-12-22 Bert supplied a summary of the
+current trademark guidelines (`docs/fedora-trademark-rules.md`, a condensed restatement of the Fedora Docs page, which wins over it).
 
 ## Sources
 
 | Source | Read | Notes |
 |---|---|---|
 | [Remix, Fedora Project Wiki](https://fedoraproject.org/wiki/Remix) | yes, 2026-12-09 | no last-updated date shown; oldid 549811 |
-| [Fedora trademark guidelines](https://docs.fedoraproject.org/en-US/legal/trademarks/) | **no** | the page answers automated readers with a bot challenge (Anubis); it was not worked around |
+| [Fedora trademark guidelines](https://docs.fedoraproject.org/en-US/legal/trademarks/) | **summary only** (2026-12-22) | the page blocks automated readers (Anubis; not worked around); Bert supplied a summary of it, kept as `docs/fedora-trademark-rules.md`. Nothing here was checked against the page itself |
 | [Legal:Trademark guidelines](https://fedoraproject.org/wiki/Legal:Trademark_guidelines) | **no** | allowed by Bert (2026-12-09); the page now redirects (HTTP 301) to the docs page above, so it holds no text of its own |
 | [Legal:Secondary trademark usage guidelines](https://fedoraproject.org/wiki/Legal:Secondary_trademark_usage_guidelines) | yes (2026-12-09) | "The Fedora Remix Design: Usage Guidelines": only how the Remix design may look (colors, backgrounds, arrangement, proportions) and that it "can be used without permission to mark content that is derived in part from Fedora"; nisse does not use that design, and the page does not address the open items below |
 | Search result summaries of the above (2026-12-09) | as leads only | secondhand: nothing below rests on them alone |
@@ -35,16 +35,35 @@ trademark guidelines could not be (see Sources), so the points that depend on th
 | No Fedora logo or artwork | the art is nisse's own (`docs/approved-art.md`, `tests/rpm/test_approved_art.sh`); the boot, login and installer art are replaced | the approved-art and placeholder tests |
 | Not called "Fedora Remix" | nisse does not use the Fedora Remix name or logo | (nothing to check) |
 
-## Open: needs the trademark guidelines
+## Against the trademark summary (2026-12-22)
 
-1. **Saying what nisse is built on.** The README says "A branded Fedora 44 KDE live ISO"; os-release has `ID_LIKE="fedora"`.
-   Whether this wording is allowed, and in what form ("based on Fedora", "Built on Fedora Linux"), is in the trademark
-   guidelines, not the Remix page.
-2. **Identity strings that keep Fedora's names for compatibility**: the file name `/etc/fedora-release`, `ID_LIKE=fedora`,
-   and the COPR chroot mapping in nisse-release (os-release ID nisse pointed at Fedora's chroots).
-3. **Fedora artwork still in the image by name** (icons of Fedora's own apps, such as Anaconda's), if any is a Fedora mark.
-4. **The public ISO's description and download page** (N-918) must follow the same rules.
+nisse is modified Fedora, so section 3.2 and 3.3 of the summary apply (the Remix route). The rule that mattered most: the Fedora mark may not be used "to refer to
+work that includes or derives from Fedora Materials" except with the Remix marks and their conditions.
 
-To finish: the trademark guidelines page (docs.fedoraproject.org/en-US/legal/trademarks/) read by a person, as it blocks
-automated readers and the wiki page now only redirects there; then each open item is answered here and any change is filed
-as a task.
+| Rule (summary section) | nisse | Checked by |
+|---|---|---|
+| fedora-logos, fedora-release, fedora-release-notes removed (3.2) | yes, see the table above | the ISO test |
+| Prominent notice: not provided or supported by the Fedora Project, and where official Fedora Materials are, with the link (3.2) | **README: added 2026-12-22** ("Fedora" section). The kiwi description and the nisse-release description say it in short. NOT YET in the image or on a download page: N-902a | `tests/repo/test_fedora_marks.sh` (README, kiwi, release spec) |
+| Says it contains modified Fedora Materials, and where to get unmodified ones (3.3) | README: added | the same test |
+| Own name more prominent than any Fedora Remix mark (3.3) | nisse does not use the Remix marks at all | nothing to check |
+| Not "Fedora-based", not "a Fedora ..." (3.3, section 7) | README, kiwi description and nisse-release description reworded | the same test |
+| Attribution line (7) | README: "Fedora is a trademark or registered trademark of Red Hat, Inc., ..." | the same test |
+| No Fedora trade dress, logos or product names (1) | nisse art only; no desktop entry or panel string names Fedora; the vendored Design Suite entries are only made under a profile nisse does not use | the same test, the approved-art tests |
+| Pre-release check 1: no product, domain or company name contains "Fedora" | none does | (by reading) |
+
+## Answers to the four open items
+
+1. **What nisse is built on.** Say "built from modified Fedora Materials" plus the notice; do not say "Fedora-based" or "a Fedora ...". Done in the README, the kiwi
+   description and the nisse-release description. Whether "Fedora 44" may still be named as the base version is not answered by the summary (OVERNIGHT-QUESTIONS 12).
+2. **Identity strings kept for compatibility** (`/etc/fedora-release`, `ID_LIKE=fedora`, the COPR mapping). They are identifiers software reads, not names shown to a
+   person, and nothing in the summary forbids them; but the summary does not mention them either, so this is a judgement, not a finding. Kept; the summary's own
+   advice for an uncovered use is to ask the Fedora Council (OVERNIGHT-QUESTIONS 12).
+3. **Fedora artwork by name**: the image test refuses fedora-logos and generic-logos and every placeholder path is replaced; the vendored kiwi description makes
+   Fedora Design Suite entries only under the `Design_suite` profile, which nisse does not use. Nothing left to file.
+4. **The public ISO page** (N-918) must carry the same notice, a link to https://fedoraproject.org/, the attribution line, and show the nisse name more prominently
+   than any Fedora mark: added to N-918's checklist.
+
+## Filed
+
+- N-902a: the notice inside the image (where a person sees it: the installer's welcome or the About page of the panel) and the shipped release files, with a test.
+- N-918 gets the download-page and release-note items of point 4.

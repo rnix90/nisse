@@ -1,0 +1,2 @@
+# Valve's prebuilt runtime image, installed whole and unchanged (checked by tests/rpm/test_nisse_steam_runtime.sh).
+addFilter(".*")

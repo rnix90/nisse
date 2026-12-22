@@ -1,0 +1,3 @@
+# A vendor's prebuilt tree (Proton-GE), installed whole and unchanged: rpmlint's findings about its bundled libraries, scripts and fonts are not ours to fix
+# (checked by tests/rpm/test_nisse_proton_ge.sh, which looks at the package itself).
+addFilter(".*")

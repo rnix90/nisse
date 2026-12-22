@@ -275,6 +275,14 @@ for u in nisse-local-model.socket nisse-local-model-proxy.service nisse-local-mo
 done
 [ -L "$root/etc/systemd/system/sockets.target.wants/nisse-local-model.socket" ] || [ -L "$root/usr/lib/systemd/system/sockets.target.wants/nisse-local-model.socket" ] \
     || grep -q "^enable nisse-local-model.socket" "$root"/usr/lib/systemd/system-preset/85-nisse-local-model.preset 2>/dev/null || fail "nisse-local-model.socket is not enabled (N-923c)"
+# Windows programs (N-927a): the runtime and its licenses are in the image
+for d in usr/share/nisse/proton usr/share/nisse/steam-runtime/SteamLinuxRuntime_4; do
+    [ -d "$root/$d" ] || fail "$d is not in the image (N-927a)"
+done
+ls "$root"/usr/share/nisse/proton/GE-Proton*/proton >/dev/null 2>&1 || fail "Proton-GE's proton script is not in the image (N-927a)"
+[ -x "$root/usr/bin/umu-run" ] || fail "umu-run is not in the image (N-927a)"
+[ -f "$root/usr/share/licenses/nisse-proton-ge/LICENSE" ] || fail "Proton-GE's license text is not in the image (N-927a)"
+ls "$root"/usr/bin/wine "$root"/usr/bin/winetricks >/dev/null 2>&1 || fail "wine or winetricks is not in the image (N-927a)"
 grep -q "^ListenStream=127.0.0.1:11436" "$root/usr/lib/systemd/system/nisse-local-model.socket" || fail "the local model's socket is not on loopback only (N-923c)"
 # N-923d: the system's default backends file, so that a person who set nothing up steps down to the local model with the internet away
 grep -q '^offline = "local"' "$root/etc/nisse/backends.toml" 2>/dev/null || fail "/etc/nisse/backends.toml does not name the offline backend (N-923d)"

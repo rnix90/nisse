@@ -9,11 +9,18 @@ spirit of Scandinavian folklore that quietly looks after the farm and the family
 
 ## Status
 
-Pre-release (product version 0.2, Milestone 2 closed 2026-12-20). A branded Fedora 44 KDE ISO built with kiwi installs to
+Pre-release (product version 0.2, Milestone 2 closed 2026-12-20). A branded KDE ISO built with kiwi from modified Fedora Materials installs to
 disk and boots to Plasma, with a Rust daemon and a QML panel that run Claude Code as the machine's operator: approvals and a
 guardrail, an undo net of snapshots, jobs, secrets, updates, setup from a description and moving to a new computer. All of
 it is proven in virtual machines; nothing has run on real hardware yet, and there is no published ISO or update channel yet.
 The plan and task queue are in `docs/roadmap.md` and `docs/planning/TASK-LEDGER.md`.
+
+## Fedora
+
+nisse contains modified Fedora Materials (Fedora 44's packages, with nisse's own release, logos and look in place of Fedora's). nisse is not provided or
+supported by the Fedora Project. Official Fedora Materials are available from https://fedoraproject.org/. nisse does not use the Fedora Remix marks.
+
+Fedora is a trademark or registered trademark of Red Hat, Inc., or its subsidiaries in the United States and other countries.
 
 ## Branches
 
