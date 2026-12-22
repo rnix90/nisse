@@ -114,7 +114,9 @@ impl CliDriver for CodexDriver {
             }
             Some("turn.failed") => {
                 let message = v["error"]["message"].as_str().unwrap_or("the turn failed");
-                Parsed::events(vec![RunEvent::Error(format!("Codex could not finish: {message}"))])
+                let mut said = String::from("Codex could not finish: ");
+                said.push_str(message);
+                Parsed::events(vec![RunEvent::Error(said)])
             }
             // warnings and the "Reconnecting..." notices are the CLI talking to itself; the end of a failed turn is `turn.failed`
             _ => Parsed::default(),
@@ -122,6 +124,6 @@ impl CliDriver for CodexDriver {
     }
 
     fn signed_out(&self, exit_code: Option<i32>, stderr: &str) -> bool {
-        exit_code == Some(1) && stderr.contains("Not logged in")
+        exit_code == Some(1) && stderr.contains("Not logged in.")
     }
 }
