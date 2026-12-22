@@ -1,0 +1,6 @@
+# Findings that come from upstream's build and from a package that carries its own libraries (checked by tests/rpm/test_nisse_ollama.sh).
+addFilter("spelling-error")
+addFilter("no-manual-page-for-binary")
+addFilter("binary-or-shlib-defines-rpath")
+addFilter("statically-linked-binary")
+addFilter("unstripped-binary-or-object")

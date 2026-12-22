@@ -1,0 +1,1 @@
+Presence of this file switches the mock chroot's network on (tools/rpm/mock-build.sh): the build fetches the Go toolchain the source asks for, the Go modules and the pinned llama.cpp source.
