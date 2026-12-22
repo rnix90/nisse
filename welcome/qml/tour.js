@@ -3,13 +3,14 @@
 
 // The welcome tour's pages (N-515), kept out of the QML so that a test can read them. Titles are in headline case, the text is sentences.
 // N-518a (Bert, 2026-12-06): a page shows its title and one short line; the body is behind More Info.
+// The about page carries the notice Fedora's trademark rules ask for (N-902a, docs/fedora-trademark-rules.md).
 // Nothing here promises more than the system does: the panel's four tabs are Chat, Approvals, Settings and Audit Log, and the SSH page says
 // what the first setup's choice means without claiming to know the answer.
 var pages = [
     {
         id: "welcome",
         title: "Welcome to nisse",
-        body: "nisse is a computer that looks after itself with you. It is Fedora Linux with the KDE Plasma desktop, and an AI assistant built in that can help you use it and take care of it.",
+        body: "nisse is a computer that looks after itself with you. It has the KDE Plasma desktop and an AI assistant built in, and it can help you use the computer and take care of it.",
         line: "A computer that looks after itself, with you.",
         sticker: true
     },
@@ -43,6 +44,12 @@ var pages = [
         title: "Remote Login",
         body: "Remote login over SSH is off unless you turned it on in the first setup. When it is on it accepts only a key, never a password: put your public key in the file .ssh/authorized_keys in your home folder.",
         line: "Remote login is off unless you turned it on."
+    },
+    {
+        id: "about",
+        title: "About nisse and Fedora",
+        body: "nisse contains modified Fedora Materials. It is not provided or supported by the Fedora Project. Official Fedora Materials are available from https://fedoraproject.org/. Fedora is a trademark or registered trademark of Red Hat, Inc., or its subsidiaries in the United States and other countries.",
+        line: "nisse is not provided or supported by the Fedora Project."
     },
     {
         id: "done",

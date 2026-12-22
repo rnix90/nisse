@@ -37,7 +37,24 @@ TestCase {
 
     function test_the_pages_cover_what_the_ledger_asks_for() {
         var ids = Tour.pages.map(p => p.id);
-        compare(ids, ["welcome", "panel", "claude", "backend", "setup", "remote", "done"]);
+        compare(ids, ["welcome", "panel", "claude", "backend", "setup", "remote", "about", "done"]);
+    }
+
+    // N-902a: the notice Fedora's trademark rules ask for (docs/fedora-trademark-rules.md), where a person sees it, and nowhere is nisse called a Fedora product
+    function test_the_about_page_carries_the_fedora_notice_the_link_and_the_attribution() {
+        var about = Tour.pages.filter(p => p.id === "about")[0];
+        verify(about.body.indexOf("modified Fedora Materials") >= 0, about.body);
+        verify(about.body.indexOf("not provided or supported by the Fedora Project") >= 0, about.body);
+        verify(about.body.indexOf("https://fedoraproject.org/") >= 0, about.body);
+        verify(about.body.indexOf("Red Hat, Inc.") >= 0, about.body);
+        verify(about.line.indexOf("not provided or supported by the Fedora Project") >= 0, about.line);
+    }
+
+    function test_no_page_calls_nisse_a_fedora_product() {
+        for (var i = 0; i < Tour.pages.length; ++i) {
+            var t = Tour.pages[i].title + " " + Tour.pages[i].line + " " + Tour.pages[i].body;
+            verify(!/Fedora Linux|Fedora-based|Fedora based|based on Fedora/i.test(t), Tour.pages[i].id + ": " + t);
+        }
     }
 
     // N-708: the first-boot way to the setup from a description; it never promises to take a password

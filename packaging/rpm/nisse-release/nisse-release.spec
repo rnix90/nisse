@@ -8,7 +8,7 @@
 
 Name:           nisse-release
 Version:        %{fedora_release}
-Release:        8%{?dist}
+Release:        9%{?dist}
 Summary:        nisse release files
 License:        MIT
 BuildArch:      noarch
@@ -23,6 +23,7 @@ Source6:        nisse-stable.repo
 Source7:        nisse-daily.repo
 Source8:        80-nisse-desktop.preset
 Source9:        nisse-channel
+Source10:       FEDORA-NOTICE
 
 Provides:       nisse-release = %{version}-%{release}
 Provides:       nisse-release-variant = %{version}-%{release}
@@ -103,6 +104,7 @@ install -Dm0644 %{SOURCE4} -t %{buildroot}%{_prefix}/lib/systemd/user-preset/
 install -Dm0644 %{SOURCE5} %{buildroot}%{_sysconfdir}/nisse/channel
 # Shared by nisse-hw, nisse-daemon and later packages: this package owns the directory itself.
 install -d %{buildroot}%{_datadir}/nisse
+install -pm 0644 %{SOURCE10} %{buildroot}%{_datadir}/nisse/FEDORA-NOTICE
 
 # dnf5's copr plugin derives the COPR chroot from os-release ID ("nisse-44"); point it at Fedora's chroots instead.
 install -d %{buildroot}%{_sysconfdir}/dnf/plugins
@@ -141,6 +143,7 @@ install -Dm0755 %{SOURCE9} %{buildroot}%{_bindir}/nisse-channel
 %{_prefix}/lib/systemd/system-preset/80-nisse-desktop.preset
 %dir %{_sysconfdir}/nisse
 %dir %{_datadir}/nisse
+%{_datadir}/nisse/FEDORA-NOTICE
 %config(noreplace) %{_sysconfdir}/nisse/channel
 %config(noreplace) %{_sysconfdir}/dnf/plugins/copr.vendor.conf
 %config(noreplace) %{_sysconfdir}/yum.repos.d/nisse-stable.repo
@@ -148,6 +151,9 @@ install -Dm0755 %{SOURCE9} %{buildroot}%{_bindir}/nisse-channel
 %{_bindir}/nisse-channel
 
 %changelog
+* Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 44-9
+- Ships the Fedora notice as /usr/share/nisse/FEDORA-NOTICE (the welcome tour's about page says the same words) (N-902a)
+
 * Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 44-8
 - The description now says nisse is built from modified Fedora Materials and is not provided or supported by the Fedora Project (N-902)
 

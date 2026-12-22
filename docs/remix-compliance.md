@@ -65,5 +65,5 @@ work that includes or derives from Fedora Materials" except with the Remix marks
 
 ## Filed
 
-- N-902a: the notice inside the image (where a person sees it: the installer's welcome or the About page of the panel) and the shipped release files, with a test.
+- N-902a (done 2026-12-22): the notice inside the image: the welcome tour's "About nisse and Fedora" page (the tour opens at first login and from the menu), and the same words as /usr/share/nisse/FEDORA-NOTICE in nisse-release; tests in `tests/repo/test_fedora_marks.sh`, the tour's QML tests, and `tests/iso/test_iso_contents.sh` (queued for the rebuild). The tour's first page no longer says "Fedora Linux". Not seen on a real screen yet.
 - N-918 gets the download-page and release-note items of point 4.

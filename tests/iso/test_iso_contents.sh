@@ -927,6 +927,14 @@ grep -qx 'x-scheme-handler/https=chromium-browser.desktop;' "$root/etc/xdg/mimea
 [ -f "$root/usr/share/nisse/extras.d/items/45-firefox.toml" ] || fail "the Firefox option is not in the catalog (N-507b)"
 echo "ok   the browser choice is in the image, Chromium is the default for web links"
 
+# N-902a: the Fedora notice (Fedora's trademark rules, docs/fedora-trademark-rules.md) is shipped as a file, and the welcome tour says the same words
+notice="$root/usr/share/nisse/FEDORA-NOTICE"
+[ -f "$notice" ] || fail "the Fedora notice /usr/share/nisse/FEDORA-NOTICE is not in the image (N-902a)"
+for w in "modified Fedora Materials" "not provided or supported by the Fedora Project" "https://fedoraproject.org/" "Red Hat, Inc"; do
+    tr "\n" " " < "$notice" 2>/dev/null | grep -qF "$w" || fail "the Fedora notice lacks: $w (N-902a)"
+done
+[ -x "$root/usr/bin/nisse-welcome" ] || fail "nisse-welcome (the tour with the about page) is not in the image (N-902a)"
+echo "ok   the Fedora notice is in the image (N-902a)"
 # Stage 6 (system control): nisse's own tools are the plugin's system server; the machine-wide CLAUDE.md tells every session to
 # use them first (N-601 to N-619, N-615).
 [ -x "$root/usr/bin/nisse-tools-mcp" ] || fail "nisse-tools-mcp is not in the image (N-601)"
