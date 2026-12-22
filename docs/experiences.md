@@ -1,0 +1,54 @@
+# Two experiences: Windows-like and Unix-like (N-924 design, 2026-12-22)
+
+Decided with Bert, one question at a time. The facts come from the Fedora 44 package lists and headers read in the build VM on 2026-12-22 (no
+paid tools). Nothing was run on a desktop: the build VM has no display, so everything marked UNVERIFIED must be seen in a real Plasma session
+(N-925) before it is built on.
+
+## The decisions
+
+1. **What "feels like Windows" covers in the first pass:** drive letters and This PC in the file manager and in every file dialog; the Win key; the
+   standard folders; an Installed Programs list with Uninstall; and Windows-style paths in titles and bars. NOT in the first pass: a taskbar and
+   Start layout (Bert replaced it with paths) and Control Panel wording (later).
+2. **A drive letter is a view only.** C: is the system disk, then one letter per disk in order, remembered across restarts. The real mount points
+   and the btrfs layout do not change. `/etc` and `/usr` are hidden in this view.
+3. **Chosen in the installer, changeable in Settings, kept per user:** two people on one computer can differ.
+4. **Names:** "Windows-like Experience" and "Unix-like Experience" (the word Linux is dropped).
+5. **The AI always knows the real paths and says which it means** in the Windows-like one ("C:\Users\you\Documents, which is
+   /home/you/Documents").
+
+What nisse is today is the Unix-like experience: it must stay exactly what it is (N-925 proves it with today's goldens).
+
+## What KDE offers for each item
+
+| Item | What is there (how it was checked) | What is new | Cost |
+|---|---|---|---|
+| Drive letters and This PC | Dolphin's Places panel lists drives under Devices. `KFilePlacesModel` (`kfileplacesmodel.h`, read) has `addPlace(text, url, icon)` and `editPlace(index, text, url, icon)`, so a place can carry any name and point at a mount point. Fedora 44's `kio-extras` has NO `computer:` worker (its worker plugins were listed: activities, afc, archive, filter, fish, filenamesearch, man, mtp, nfs, recentlyused, sftp, smb, thumbnail), so there is no This PC page out of the box. | A small nisse service that writes the places list of the person (`Local Disk (C:)`, `Local Disk (D:)`, a This PC entry that opens a folder of links to every drive) and keeps each disk's letter in a file of its own. Whether the file dialog uses the same places list as Dolphin: UNVERIFIED (it should: both use `KFilePlacesModel`). | medium; a service plus a udev or Solid trigger |
+| Hiding `/etc` and `/usr` in this view | A place can be hidden in `KFilePlacesModel`; a folder cannot be hidden by Dolphin's places. | The This PC folder of links shows only drives and the person's folders; the real tree is still one click away through the Root entry, which Dolphin offers anyway. The "hidden" promise therefore means "not shown in This PC", not "cannot be reached". | small |
+| The Win key | The Meta key opens Plasma's application launcher by default (UNVERIFIED on the installed image). | nothing, only a check | tiny |
+| Standard folders | `xdg-user-dirs` makes Desktop, Documents, Downloads, Music, Pictures, Videos at first login (UNVERIFIED on the installed image). | nothing, only a check | tiny |
+| Installed Programs with Uninstall | Discover (`plasma-discover`) is in Fedora; its launcher entries include `--mode update`. An installed list (`--mode installed`) is UNVERIFIED. | a launcher named Installed Programs that opens Discover on that page, or a small page of ours that lists what nisse's `nisse-extras` and dnf installed (needed because Discover only shows what AppStream knows). | small to medium |
+| Windows-style paths in titles and bars | Dolphin has two settings (`ShowFullPath` for the location bar and `ShowFullPathInTitlebar`, from its `kcfg`), but they only show the real Unix path. No setting changes how a path is written. The file dialog is `KFileWidget` in `kf6-kio`. | A translation of `/home/you/Documents` to `C:\Users\you\Documents` in two places that draw paths: Dolphin and the dialog. See the question below: this is the expensive item. | large (a patched Dolphin and a patched kio, rebuilt for every Fedora update) |
+| Per-user choice | A choice in the installer and in Settings is a `nisse-choices` entry (N-514, N-515): it already has a manifest, a Settings page and a first-boot page. | one entry, and a service that applies the files above for the person's choice at login. | small |
+| The AI's side | The AI's tools take real paths. | A line in the system prompt per experience, and a translator the panel uses when it says a path. | small |
+
+## The expensive item, and the question for Bert
+
+Paths in titles and bars have no setting in KDE. Three ways, with what each costs:
+
+- A. Patch Dolphin and the file dialog (`kf6-kio`) to write paths the Windows way when the experience is on. Works everywhere, but nisse then
+  carries two patched packages and rebuilds them for each Fedora update.
+- B. Only the places and labels (drive letters in the sidebar and in dialogs, This PC); titles and bars keep their real paths. Cheap and safe.
+- C. A KWin script that rewrites window titles. Cheap, but the location bar is not a title, so it does half of the job and is fragile.
+
+Recommended: B in the first build, A for Dolphin alone only if Bert still wants it after seeing B. Asked in `docs/planning/OVERNIGHT-QUESTIONS.md`.
+
+## Build parts (N-925)
+
+- N-925a: the choice (a `nisse-choices` manifest entry, the installer page, the Settings switch), per user.
+- N-925b: the drive-letter service (letters, the places list, This PC, the remembered letters) and its tests on a fake Solid.
+- N-925c: Installed Programs with Uninstall.
+- N-925d: the Win key and the standard folders checked (and fixed where not) on the installed image.
+- N-925e: the AI's two prompt lines and the path translator for the panel.
+- N-925f: paths in titles and bars (as Bert decides: B alone, or A for Dolphin).
+- N-925g: the Unix-like experience proven unchanged against today's goldens, pictures of each experience at the panel sizes of N-901i, and the ISO
+  rebuild.

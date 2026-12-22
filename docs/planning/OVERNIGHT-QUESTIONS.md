@@ -22,7 +22,13 @@ company with only an OpenAI-style API would need a translating gateway on the co
 this build: the list of providers that publish an Anthropic address is already long, and a gateway is one more program to patch and to trust with the
 person's key. Default meanwhile: no gateway; the key box says the company must publish an Anthropic-compatible address.
 
-## 4. FYI, nothing to answer
+## 4. Windows-style paths in titles and bars (N-925f)
+KDE has no setting for how a path is written, so showing `C:\Users\you\Documents` in Dolphin's title and location bar and in file dialogs means
+patching Dolphin and `kf6-kio` and rebuilding them for every Fedora update. Choices: (A) patch both, (B) only the places and labels (drive letters in
+the sidebar and in dialogs, This PC), titles and bars keep real paths, (C) a KWin script that rewrites window titles (the location bar is not a
+title, so it only half works). Recommended: B in the first build; A for Dolphin alone only if you still want it after seeing B. Default meanwhile: B.
+
+## 5. FYI, nothing to answer
 - N-906 (mock chroot) was proven for the panel only; the cargo packages through mock were not tried (they need the network inside the chroot).
 - Guards: three N-515h card strings were already failing the headline and sentence guards at HEAD; fixed with listed reasons.
 - Cursor was researched for N-920 and then dropped (Grok Build replaced it); the notes are kept in `docs/providers.md`.
