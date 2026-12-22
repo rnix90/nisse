@@ -9,7 +9,14 @@ Newest at the bottom.
 Everything built since the 12-10 ISO (N-901d to N-901m, N-415c, N-515h, N-920 docs) is waiting on one rebuild (about 33 minutes) and then the install harness and
 the hand checks. Bert chose on 2026-12-22 to build the Surface kernel (N-910) BEFORE that rebuild. Say "rebuild" when you want it; I did not start one.
 
-## 2. FYI, nothing to answer
+## 2. The Google provider (N-921d)
+Found in N-921a: Google ended Gemini CLI for individual Google accounts on 2026-06-18 and replaced it with Antigravity CLI (`agy`, not open source). Gemini
+CLI still works with a paid Gemini API key (and for enterprise licences); `agy` signs in with a Google account but Google's own forums disagree on whether
+another program may launch `agy -p` on a person's account. What is the Google entry on the setup page? Recommended: "Google" works through Gemini CLI with a
+Gemini API key now (the key box of N-921f's kind), and the account sign-in through `agy` is added only after the current terms page says plainly that it is
+allowed. Default meanwhile: N-921d not started; the other drivers go ahead.
+
+## 3. FYI, nothing to answer
 - N-906 (mock chroot) was proven for the panel only; the cargo packages through mock were not tried (they need the network inside the chroot).
 - Guards: three N-515h card strings were already failing the headline and sentence guards at HEAD; fixed with listed reasons.
 - Cursor was researched for N-920 and then dropped (Grok Build replaced it); the notes are kept in `docs/providers.md`.

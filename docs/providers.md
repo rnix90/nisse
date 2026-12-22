@@ -33,7 +33,7 @@ hook and the snapshot pair are built on Claude Code's hooks and managed settings
 - Limits: some features need ChatGPT sign-in (cloud features); API-key use is billed at standard API rates.
 - Hooks: yes. Events include PreToolUse, PermissionRequest, PostToolUse. Managed hooks can be set in `requirements.toml` under `[hooks]`, pinned with
   `[features].hooks = true`, and `allow_managed_hooks_only = true` ignores user, project and session hooks. So a guardrail and an audit are possible.
-- Not found: the binding terms text; how `requirements.toml` pins the sandbox and approval policy (UNVERIFIED, needs a follow-up read).
+- Not found: the binding terms text; how `requirements.toml` pins the sandbox and approval policy (read in N-921a: see the headless protocol section; the binding terms text is still not found).
 - Sources: https://developers.openai.com/codex/auth , https://developers.openai.com/codex/hooks , https://developers.openai.com/codex/quickstart
 
 ### Google Gemini CLI
@@ -48,12 +48,11 @@ hook and the snapshot pair are built on Claude Code's hooks and managed settings
 
 ### xAI Grok Build
 - Install: `curl -fsSL https://x.ai/cli/install.sh | bash` (puts `grok` and `agent` in `~/.grok/bin`).
-- Sign-in: a browser on first launch; `grok login --device-auth` for a remote machine; an API key by environment variable for scripts (the variable name is
-  `XAI_API_KEY` in the official docs and a different one in a third-party guide: UNVERIFIED). Which subscriptions qualify is unclear (UNVERIFIED).
+- Sign-in: a browser on first launch; `grok login --device-auth` for a remote machine; an API key by environment variable for scripts (the variable is `XAI_API_KEY`: confirmed by the CLI's own message, N-921a). Which subscriptions qualify is still unclear (N-921a: only an API key is confirmed; a SuperGrok plan is billed separately from the API, and browser sign-in may cover it, not confirmed; the driver offers the browser sign-in and the key and lets the vendor decide).
 - Hooks: yes, JSON files in `~/.grok/hooks/*.json` and project `.grok/hooks/*.json` (project hooks need a trust step); it also reads Claude Code and
   Cursor hook files. Permission rules, modes, hooks and an OS sandbox are independent layers. Settings cannot be overridden by the user when set in
-  `/etc/grok/requirements.toml` (the sources differ on the exact layer order: UNVERIFIED, check the enterprise page).
-- Newest of the four CLIs (version 0.1.0 at the time of the sources): expect change.
+  `/etc/grok/requirements.toml` (N-921a: the official page puts it at the top; the order below it is from third-party pages, which the driver does not need).
+- Newest of the four CLIs (version 0.1.0 at the time of the sources, 1.0.116 on 2026-12-22): expect change.
 - Sources: https://docs.x.ai/build/overview , https://docs.x.ai/build/features/hooks , https://docs.x.ai/build/enterprise , https://docs.x.ai/build/features/permissions
 
 ### Other API Key (DeepSeek as the worked example)
@@ -62,13 +61,63 @@ hook and the snapshot pair are built on Claude Code's hooks and managed settings
   the bare `/anthropic` root (Claude Code adds the path itself); a different tutorial recommends an OpenAI-style `/v1`, flagged as possibly outdated.
   Not tested against a live endpoint.
 - Other hosts (DeepInfra, for one) also publish an Anthropic-compatible address. A provider with only an OpenAI-style API needs a translating gateway
-  (UNVERIFIED which gateway nisse would ship; N-921 decides).
+  (which gateway nisse would ship is decided in N-921c to N-921h).
 - The guardrail and the audit keep working unchanged here, because Claude Code is still the harness. The cost is a key billed per use and model quirks.
 - Sources: https://api-docs.deepseek.com/quick_start/agent_integrations/claude_code/ , https://docs.deepinfra.com/integrations/anthropic.md
 
 ### Cursor (dropped)
 Researched before it was replaced: its CLI (`agent`, formerly `cursor-agent`) signs in by browser or a `CURSOR_API_KEY`, and has hooks, but the CLI had open
 reports of user-level hooks not loading and of an `ask` decision being ignored. Its terms text was not found. Recorded so the choice is not reopened blind.
+
+## The headless protocol (N-921a, 2026-12-22)
+
+Read from the vendors' pages in plain web searches, and checked by installing each CLI in the build VM and running it signed out
+(versions: Codex 0.179.0 and Gemini CLI 0.74.1 from npm, Grok 1.0.116 from the vendor's installer; the Grok page said 0.1.0, so the version moves fast).
+No CLI was run signed in: nisse has no account of its own for any of them, so a real answer was never seen. Output shapes of the events are from the
+vendors' docs, not from a run.
+
+| | Codex | Gemini CLI | Grok Build |
+|---|---|---|---|
+| Headless call | `codex exec "prompt"` | `gemini -p "prompt"` | `grok -p "prompt"` (`--single`) |
+| Stream | `--json`: JSON lines (thread.started, turn.started, item.*, turn.completed, turn.failed) | `-o stream-json`: JSON lines (init, message, tool_use, tool_result, error, result) | `--output-format streaming-json` (also json, plain, stream-json, streaming-messages-json) |
+| Resume | `codex exec resume <id>` or `--last`; the id arrives in thread.started | `--resume latest` or an index | `--resume <id or title>` |
+| Auto-approval | `--sandbox <mode>`, approval policy in config | `--approval-mode default/auto_edit/yolo/plan` | `--permission-mode`, `--always-approve` |
+| Signed-out result | exit 1: "Not logged in. Run `codex login` or set CODEX_API_KEY." | exit 41: names GEMINI_API_KEY, GOOGLE_GENAI_USE_VERTEXAI, GOOGLE_GENAI_USE_GCA | exit 1, and a JSON error line when streaming |
+| Key variable | `CODEX_API_KEY` (not OPENAI_API_KEY) | `GEMINI_API_KEY` | `XAI_API_KEY` (the CLI's own message says so; this settles the earlier doubt) |
+| Remote sign-in | `codex login` | browser only for the account route | `grok login --device-code` |
+| Needs a git repo | yes unless `--skip-git-repo-check` | no | not found |
+
+Other facts learned from running them signed out:
+- Codex warns if `CODEX_HOME` is under `/tmp`: set it to a real directory (the daemon uses the person's home). It also says "Reading additional input from stdin"
+  unless stdin is closed: the daemon must close stdin (`</dev/null`) or pass the prompt on stdin on purpose.
+- Grok headless should be started with `--no-auto-update` (its docs) so a background update cannot change the CLI under the daemon.
+- Stop: not found in any doc; the daemon owns the process and ends its process group, then keeps the session id so a later `resume` works. To be proven
+  with a stand-in CLI in N-921b.
+- Codex managed settings (the earlier UNVERIFIED): `/etc/codex/requirements.toml` takes `allowed_approval_policies` and `allowed_sandbox_modes` (and from
+  Codex 0.138 `allowed_permission_profiles`); that file is the lowest managed source and cloud-managed requirements sit above it; one translated page says
+  the `untrusted` approval policy is gone, the English page still lists it: read the English page of the day at build time.
+- Grok managed settings (the earlier UNVERIFIED): the official page puts `/etc/grok/requirements.toml` at the top, above user config, env and remote
+  settings, and shows a pin such as `[sandbox] profile = "workspace"`; the full layer list above it is from third-party pages. Whether hooks can be pinned
+  there was not found: the driver can only rely on a pinned permission and sandbox profile until that is read.
+
+### Google changed the picture (found 2026-12-22)
+
+Google announced on 2026-05-19 that Gemini CLI becomes Antigravity CLI (`agy`). Gemini CLI and Code Assist stopped serving individual users (Google AI
+Pro and Ultra, free accounts) on 2026-06-18. Gemini CLI stays usable with paid Gemini or Gemini Enterprise API keys, and for enterprise Code Assist
+licence holders. So:
+- The "sign in with a Google account" route of the earlier table is gone for a person; only an API key route is left for Gemini CLI.
+- Antigravity CLI is not open source (reported by The Register). Headless: `agy -p`, `--output-format json` or `stream-json`; it uses cached credentials from
+  one interactive sign-in; an unauthenticated run exits with an auth error. Hooks carry over from Gemini CLI, in `~/.gemini/config/hooks.json` or
+  `~/.gemini/antigravity-cli/` (the docs disagree). No managed `/etc` file was found, only cloud admin settings.
+- Open bugs reported on its tracker: `agy -p` printed nothing when stdout is a pipe, and a hang in non-TTY runs (not confirmed fixed).
+- Terms: Google's forums contain many answers that disagree on whether another program may launch `agy -p` on a person's own account (Section 6 of the
+  additional terms); one answer attributed to Google says a third-party agent calling it as a backend can lead to suspension; The New Stack reported the
+  terms were later revised in favour of headless use. Not settled: nisse must read Google's current terms page itself before offering this route.
+
+### What this means for N-921b and later
+- The three drivers need the same small interface (start with a prompt, read JSON lines, resume by id, stop, report not-signed-in by exit code), so N-921b can
+  be built with a stand-in CLI for each shape above.
+- Google needs Bert's decision (see `docs/planning/OVERNIGHT-QUESTIONS.md`).
 
 ## The guardrail and audit answer, by provider
 
@@ -85,6 +134,6 @@ Claude, or the gap is stated).
 
 ## Not decided here (left to N-921's parts)
 
-- The wire protocol between the daemon and each CLI (headless mode, JSON output, session handling): not researched in this round.
+- The wire protocol between the daemon and each CLI: researched in N-921a (above).
 - Which gateway, if any, ships for an OpenAI-only provider.
 - Whether subscriptions for each vendor can be used by a CLI on a computer that is not the vendor's own app: read each vendor's current terms at build time.
