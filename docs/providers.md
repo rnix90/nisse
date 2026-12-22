@@ -149,6 +149,20 @@ Antigravity (`agy`; antigravity.google docs headless, permissions, hooks, sandbo
 - Not found: where credentials are cached, the exact signed-out text, the tools' argument names (the guard reads `CommandLine` for `run_command`), whether `-p` takes the
   prompt as its value when the input format is stream-json (nisse does not pass `-p`), and how to install `agy` from a script.
 
+## Gateway candidates for OpenAI-style providers (N-921j, read 2026-12-22, Bert's yes to one plain search)
+
+Only what the candidates' own pages say; every NOT STATED is something the spike still has to run and see.
+- claude-code-router (github.com/musistudio/claude-code-router): MIT, needs Node.js 22 or newer, listens on `127.0.0.1:3456` by default, says it supports OpenAI Chat and
+  Responses, Anthropic Messages and Gemini protocols. NOT STATED: that it translates Messages requests to OpenAI ones with streaming and tool calls, the config file format, reading a key
+  from an environment variable, install size.
+- LiteLLM (github.com/BerriAI/litellm): Python, `litellm[proxy]`, has a `/messages` endpoint for Anthropic, with a documented Claude Code setup. NOT CONFIRMED: its license split (the page
+  mentions a "Commercial License" for enterprise features), a loopback-only setting (the quickstart binds `0.0.0.0:4000`), Fedora packaging (the package page returned 404).
+- Bifrost (github.com/maximhq/bifrost): Apache-2.0, a Go program (`npx` or Docker are the install routes on its page), an Anthropic drop-in path `/anthropic` on port 8080, provider keys
+  referenced as `env.NAME` in its configuration. NOT STATED: that the path translates to OpenAI-style providers, a loopback-only setting, install size.
+- Anthropic's own gateway page says a gateway may be any program exposing a supported API format and that Anthropic does not support routing Claude Code to non-Claude models through one.
+
+The spike (N-921j) runs each against a stand-in OpenAI-style server with a request that has tools and streaming, and comes back with one recommendation.
+
 ## The guardrail and audit answer, by provider
 
 | Provider | Hooks | Managed (cannot be switched off by the person) | Plan |

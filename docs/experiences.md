@@ -138,3 +138,28 @@ this computer?" with Yes and No), "Removing..." on the button being worked on (o
 - Checked: 8 store tests (a script stands in for nisse-programs), 9 window tests, `tests/rpm/test_nisse_installed_programs.sh` (the built RPM: the menu entry only for Windows-like and gone on switching back, the real window
   starts, stays open and asks the real `nisse-programs` for the list by itself), the whole of N-925c's real removal.
 - NOT checked: the window on a screen (look, icon theme, the question box); clicking Uninstall through a real password box.
+
+## Spike: Windows-style paths in Dolphin and file dialogs (N-925f, Bert chose A on 2026-12-22)
+
+Read in the build VM from the Fedora 44 sources (`dnf download --source`): kf6-kio 6.25.0-1.fc44 and dolphin 25.12.3-1.fc44.
+
+Where a path is drawn or typed, by package:
+- **kf6-kio, `src/filewidgets`** (the library `KF6KIOFileWidgets`, used by every KDE file dialog and by Dolphin): `kurlnavigator.cpp` (1475 lines: the breadcrumb and the edit field;
+  text to URL at `QUrl::fromUserInput` and the path box at about lines 374, 410, 1186 to 1257; URL to text at about 514, 672, 827, 956 to 989), `kurlnavigatorbutton.cpp` (each
+  breadcrumb button's label), `kfilewidget.cpp` (3088 lines: the dialog's location field, `urlFromString` at 342, the error and confirmation texts at 809 to 888 and 1058) and
+  `kfileplacesmodel.cpp` (the labels of places; N-925b already writes the drive labels into `user-places.xbel`).
+- **dolphin, `src`**: the window title and tab tooltips (`dolphintabwidget.cpp` 445 and 506, `dolphinview.cpp` 2274), the status and the properties text, and
+  `dolphinpart.cpp` 290 and 433 (the part's pretty URL).
+- Both texts go both ways: what the person types (`C:\Users\me\Documents`, `D:\`) has to become a real path again, or the location bar is useless.
+
+Shape of the patch (an estimate from reading, not yet written): one small shared Qt library, `libnisse-pathview`, with exactly two functions (real path to Windows-style text, and
+Windows-style text to real path) over the drive letters of N-925b (`letters.json`, C: always the system disk, `This PC`) and the person's experience (it does nothing for
+Unix-like); the same code is then used by the panel's `WindowsPaths`. kf6-kio and dolphin are patched at about ten call sites each to go through it. The patches are rebuilt as
+nisse packages of the same version with `.nisse1` appended to the release, so they win over Fedora's.
+
+The cost, plainly: nisse then carries two patched KDE packages. Every Fedora update of kf6-kio or dolphin has to be rebuilt with the patch (until it is, dnf prefers Fedora's higher
+release and the paths silently read as real ones again: nothing breaks), and a kf6-kio rebuild is a long build (about 10 to 20 minutes in mock). The update job needs a check that
+fails when Fedora's version moves past the patched one.
+
+Split into: N-925j (the library, tested offscreen), N-925k (the kf6-kio patch), N-925l (the dolphin patch), N-925m (build both in mock as nisse packages, install them and look at them
+in a real Dolphin and a file dialog, and the check that fails when Fedora's version has moved).
