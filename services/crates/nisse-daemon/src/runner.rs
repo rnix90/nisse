@@ -55,7 +55,7 @@ impl std::fmt::Debug for ApprovalHook {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct RunRequest {
     pub session_id: String,
     pub prompt: String,
@@ -72,6 +72,20 @@ pub struct RunRequest {
     pub kind: nisse_config::BackendKind,
     /// The backend's model, for a provider CLI that takes one; Claude Code reads it from `env`.
     pub model: Option<String>,
+}
+
+/// What a debug print of a request shows: never the environment (it can hold a provider's key, N-921f) or the message.
+impl std::fmt::Debug for RunRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RunRequest")
+            .field("session_id", &self.session_id)
+            .field("env_names", &self.env.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>())
+            .field("resume", &self.resume)
+            .field("authority", &self.authority)
+            .field("kind", &self.kind)
+            .field("model", &self.model)
+            .finish_non_exhaustive()
+    }
 }
 
 #[async_trait]

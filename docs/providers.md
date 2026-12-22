@@ -135,5 +135,5 @@ Claude, or the gap is stated).
 ## Not decided here (left to N-921's parts)
 
 - The wire protocol between the daemon and each CLI: researched in N-921a (above).
-- Which gateway, if any, ships for an OpenAI-only provider.
+- Which gateway, if any, ships for an OpenAI-only provider: N-921f ships without one (an `api` backend needs an Anthropic-compatible address); Bert is asked in `docs/planning/OVERNIGHT-QUESTIONS.md`.
 - Whether subscriptions for each vendor can be used by a CLI on a computer that is not the vendor's own app: read each vendor's current terms at build time.

@@ -51,3 +51,5 @@ packaging/rpm/nisse-installer/nisse-installer-text | Reboot to installed system 
 packaging/rpm/nisse-installer/nisse-installer-text | Exit to live desktop | a button label (upstream's own text)
 panel/src/AiSetup.cpp | Sign In to %1 | a card heading (a label), not a sentence
 panel/qml/ConfigView.qml | Model, or leave empty for the default | a placeholder hint in an empty text box, like its "Address, for example ..." sibling
+panel/qml/ConfigView.qml | Address from the provider, for example https://api.example.com/anthropic | a placeholder hint in an empty text box, like its "Address, for example ..." sibling
+panel/qml/ConfigView.qml | Key from the provider | a placeholder hint in an empty text box

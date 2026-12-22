@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use nisse_audit::{now_rfc3339, AuditLog, AuditRecord};
-use nisse_config::{claude_env, load, Authority, Backend, BackendKind, Category, Config, ConfigError};
+use nisse_config::{claude_env_with_key, load, Authority, Backend, BackendKind, Category, Config, ConfigError};
 use tokio::sync::{mpsc, Mutex};
 use tokio::task::AbortHandle;
 use uuid::Uuid;
@@ -298,6 +298,31 @@ impl Core {
         self.emit_event(emitter, session, EventKind::Chunk { text: text.to_string() })
             .await;
         let _ = Daemon::message_chunk(emitter, session, text).await;
+    }
+
+    /// The wallet's key for an `api` backend (None for every other kind). Only nisse's own code calls this: the value goes to
+    /// the turn's environment and nowhere else.
+    fn api_key_for(&self, backend: &Backend) -> Result<Option<String>, String> {
+        let Some(secret) = backend.key_secret() else { return Ok(None) };
+        let missing = || {
+            format!(
+                "The key for {} is not in the wallet yet. Add it in Settings, then send the message again.",
+                backend.name
+            )
+        };
+        let Some(access) = &self.secrets else { return Err(missing()) };
+        let mut runner = access.runner.lock().unwrap_or_else(|p| p.into_inner());
+        match nisse_secrets::lookup(runner.as_mut(), &secret) {
+            Ok(bytes) => {
+                let key = String::from_utf8_lossy(&bytes).trim().to_string();
+                if key.is_empty() {
+                    Err(missing())
+                } else {
+                    Ok(Some(key))
+                }
+            }
+            Err(_) => Err(missing()),
+        }
     }
 
     async fn emit_error(&self, emitter: &SignalEmitter<'_>, session: &str, message: &str) {
@@ -1261,6 +1286,15 @@ async fn run_turn(core: &Core, emitter: &SignalEmitter<'static>, session_id: &st
     }
     let backend = &resolved.backend;
     let backend_name = backend.name.clone();
+    // An `api` backend's key is read from the wallet now, for this turn only (N-921f): it is in no file, and the audit log and the
+    // chat never carry it.
+    let api_key = match core.api_key_for(backend) {
+        Ok(key) => key,
+        Err(message) => {
+            core.emit_error(emitter, session_id, &message).await;
+            return;
+        }
+    };
     // The rollback net (N-306): a snapshot before the AI can change anything. The turn runs whether or not one exists.
     let batch = core.begin_batch(emitter, session_id).await;
     let mutated = batch.as_ref().map(|b| Arc::clone(&b.mutated));
@@ -1270,7 +1304,7 @@ async fn run_turn(core: &Core, emitter: &SignalEmitter<'static>, session_id: &st
         kind: backend.kind,
         model: backend.model.clone(),
         env: {
-            let mut env = claude_env(backend);
+            let mut env = claude_env_with_key(backend, api_key.as_deref());
             // In nisse's limited sudo mode a session's sudo asks through a popup (N-306a): its shell finds the shim first.
             env.extend(crate::sudo::session_env(
                 &core.sudo_shim_dir,

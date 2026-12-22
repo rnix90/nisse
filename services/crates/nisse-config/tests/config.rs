@@ -839,3 +839,84 @@ fn an_unknown_kind_is_still_refused() {
     let text = "main = \"p\"\n[[backends]]\nname = \"p\"\nkind = \"cursor\"\n";
     assert!(matches!(parse(text), Err(ConfigError::Parse(_))));
 }
+
+// ---- N-921f: Other API Key (a key-only provider through Claude Code) ----
+
+const API: &str = r#"
+main = "max"
+
+[[backends]]
+name = "max"
+kind = "max"
+
+[[backends]]
+name = "deepseek"
+kind = "api"
+base_url = "https://api.deepseek.com/anthropic"
+model = "deepseek-chat"
+fallback = "max"
+"#;
+
+#[test]
+fn an_api_backend_loads_and_goes_to_a_provider_account() {
+    let cfg = parse(API).unwrap();
+    let b = &cfg.backends[1];
+    assert_eq!(b.kind, BackendKind::Api);
+    assert_eq!(b.target(), Target::ProviderAccount);
+    assert_eq!(b.endpoint(), None, "a company's web address is not probed");
+    assert!(!BackendKind::Api.is_provider_cli(), "it is driven through Claude Code, not its own CLI");
+}
+
+#[test]
+fn an_api_backend_needs_an_address_and_a_model() {
+    let no_url = "main = \"d\"\n[[backends]]\nname = \"d\"\nkind = \"api\"\nmodel = \"m\"\n";
+    assert!(matches!(parse(no_url), Err(ConfigError::MissingField { field: "base_url", .. })));
+    let no_model = "main = \"d\"\n[[backends]]\nname = \"d\"\nkind = \"api\"\nbase_url = \"https://example.invalid/anthropic\"\n";
+    assert!(matches!(parse(no_model), Err(ConfigError::MissingField { field: "model", .. })));
+    let bad_url = "main = \"d\"\n[[backends]]\nname = \"d\"\nkind = \"api\"\nbase_url = \"ftp://x\"\nmodel = \"m\"\n";
+    assert!(matches!(parse(bad_url), Err(ConfigError::BadUrl { .. })));
+}
+
+#[test]
+fn an_api_backend_points_claude_code_at_the_address_with_the_key_it_is_given() {
+    let cfg = parse(API).unwrap();
+    let b = &cfg.backends[1];
+    let env = nisse_config::claude_env_with_key(b, Some("sk-test-123"));
+    let get = |k: &str| env.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str());
+    assert_eq!(get("ANTHROPIC_BASE_URL"), Some("https://api.deepseek.com/anthropic"));
+    assert_eq!(get("ANTHROPIC_AUTH_TOKEN"), Some("sk-test-123"));
+    assert_eq!(get("ANTHROPIC_MODEL"), Some("deepseek-chat"));
+    assert_eq!(get("ANTHROPIC_API_KEY"), Some(""), "a login's own key must not be sent to another company");
+}
+
+#[test]
+fn the_key_is_never_part_of_the_config() {
+    let cfg = parse(API).unwrap();
+    let text = cfg.to_toml() + &cfg.to_json().to_string();
+    assert!(!text.contains("sk-"), "no key field exists");
+    assert!(text.contains("api"));
+    assert_eq!(parse(&cfg.to_toml()).unwrap(), cfg);
+    assert_eq!(Config::from_json(&cfg.to_json()).unwrap(), cfg);
+}
+
+#[test]
+fn the_wallet_name_of_a_key_follows_the_backend_name() {
+    let cfg = parse(API).unwrap();
+    assert_eq!(cfg.backends[1].key_secret().as_deref(), Some("api-key-deepseek"));
+    assert_eq!(cfg.backends[0].key_secret(), None, "only an api backend has a key");
+    let upper = parse(&API.replace("deepseek\"\nkind", "Deep Seek 2\"\nkind")).unwrap();
+    assert_eq!(upper.backends[1].key_secret().as_deref(), Some("api-key-deep-seek-2"));
+}
+
+#[test]
+fn the_eye_cannot_be_an_api_backend() {
+    let text = format!("{API}\n[routes]\nvision = \"deepseek\"\n");
+    assert!(matches!(parse(&text), Err(ConfigError::EyeNeedsPictureBackend(_))));
+}
+
+#[test]
+fn the_panel_is_told_each_api_keys_wallet_name_and_never_the_key() {
+    let json = parse(API).unwrap().to_json();
+    assert_eq!(json["backends"][1]["key_secret"], "api-key-deepseek");
+    assert!(json["backends"][0]["key_secret"].is_null(), "only an api backend has one");
+}

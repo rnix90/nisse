@@ -59,6 +59,8 @@ pub enum BackendKind {
     Gemini,
     /// xAI's Grok Build CLI (N-921).
     Grok,
+    /// Another company's Anthropic-compatible address, reached through Claude Code with a key kept in the wallet (N-921f).
+    Api,
 }
 
 impl BackendKind {
@@ -70,11 +72,12 @@ impl BackendKind {
             BackendKind::Codex => "codex",
             BackendKind::Gemini => "gemini",
             BackendKind::Grok => "grok",
+            BackendKind::Api => "api",
         }
     }
 
     pub fn parse(word: &str) -> Option<BackendKind> {
-        [BackendKind::Max, BackendKind::Ollama, BackendKind::Codex, BackendKind::Gemini, BackendKind::Grok]
+        [BackendKind::Max, BackendKind::Ollama, BackendKind::Codex, BackendKind::Gemini, BackendKind::Grok, BackendKind::Api]
             .into_iter()
             .find(|k| k.as_str() == word)
     }
@@ -82,6 +85,11 @@ impl BackendKind {
     /// True for a vendor's own CLI signed in as the person (not Claude Code): its work goes to that company.
     pub fn is_provider_cli(self) -> bool {
         matches!(self, BackendKind::Codex | BackendKind::Gemini | BackendKind::Grok)
+    }
+
+    /// Whether the picture tools can use it: they only talk to Claude or an Ollama model.
+    pub fn can_be_eye(self) -> bool {
+        matches!(self, BackendKind::Max | BackendKind::Ollama)
     }
 }
 
@@ -150,6 +158,27 @@ pub struct Backend {
 }
 
 impl Backend {
+    /// The wallet name of this backend's key (`api` backends only): "api-key-" and the backend's name in lowercase letters, digits
+    /// and dashes, 40 characters at most (the wallet's rule, `nisse-secrets`).
+    pub fn key_secret(&self) -> Option<String> {
+        if self.kind != BackendKind::Api {
+            return None;
+        }
+        let mut slug = String::new();
+        for c in self.name.chars().flat_map(|c| c.to_lowercase()) {
+            if c.is_ascii_alphanumeric() {
+                slug.push(c);
+            } else if !slug.ends_with('-') {
+                slug.push('-');
+            }
+        }
+        let slug = slug.trim_matches('-');
+        let slug = if slug.is_empty() { "backend" } else { slug };
+        let mut name = format!("api-key-{slug}");
+        name.truncate(40);
+        Some(name.trim_end_matches('-').to_string())
+    }
+
     /// Where to connect for an Ollama backend; `None` for the Max account or an address that is not an http(s) one.
     pub fn endpoint(&self) -> Option<Endpoint> {
         if self.kind != BackendKind::Ollama {
@@ -168,7 +197,7 @@ impl Backend {
     pub fn target(&self) -> Target {
         match self.kind {
             BackendKind::Max => Target::MaxAccount,
-            BackendKind::Codex | BackendKind::Gemini | BackendKind::Grok => Target::ProviderAccount,
+            BackendKind::Codex | BackendKind::Gemini | BackendKind::Grok | BackendKind::Api => Target::ProviderAccount,
             BackendKind::Ollama => match self.base_url.as_deref().and_then(host_of) {
                 Some(host) if is_this_machine(&host) => Target::LocalOllama,
                 _ => Target::RemoteOllama,
@@ -369,7 +398,7 @@ pub enum ConfigError {
     MaxWithAddress(String),
     #[error("backend {0:?} is a provider CLI signed in as the person and takes no base_url")]
     ProviderWithAddress(String),
-    #[error("the Eye route names {0:?}, a provider CLI: the picture tools can only use Claude or an Ollama model")]
+    #[error("the Eye route names {0:?}, a provider: the picture tools can only use Claude or an Ollama model")]
     EyeNeedsPictureBackend(String),
     #[error("backend name {0:?} is used twice")]
     DuplicateBackend(String),
@@ -509,6 +538,8 @@ impl Config {
                     "base_url": b.base_url,
                     "model": b.model,
                     "fallback": b.fallback,
+                    // derived, for the panel's key box; reading a config ignores it
+                    "key_secret": b.key_secret(),
                 })
             })
             .collect();
@@ -557,7 +588,7 @@ impl Config {
                 .to_string();
             let kind = match b.get("kind").and_then(|k| k.as_str()).and_then(BackendKind::parse) {
                 Some(kind) => kind,
-                None => return Err(bad("a backend kind is max, ollama, codex, gemini or grok")),
+                None => return Err(bad("a backend kind is max, ollama, codex, gemini, grok or api")),
             };
             backends.push(Backend {
                 name,
@@ -640,7 +671,7 @@ impl Config {
                         return Err(ConfigError::ProviderWithAddress(backend.name.clone()));
                     }
                 }
-                BackendKind::Ollama => {
+                BackendKind::Ollama | BackendKind::Api => {
                     let url = backend.base_url.as_deref().unwrap_or_default();
                     if url.is_empty() {
                         return Err(ConfigError::MissingField {
@@ -703,7 +734,7 @@ impl Config {
                     backend: backend.clone(),
                 });
             };
-            if category == Category::Vision.as_str() && found.kind.is_provider_cli() {
+            if category == Category::Vision.as_str() && !found.kind.can_be_eye() {
                 return Err(ConfigError::EyeNeedsPictureBackend(backend.clone()));
             }
         }
@@ -724,10 +755,29 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
     toml::from_str::<Config>(text).map_err(ConfigError::Parse)?.validate()
 }
 
-/// Environment that points the Claude Code CLI at `backend`. Max needs none (its own login is used).
+/// Environment that points the Claude Code CLI at `backend`. Max needs none (its own login is used). An `api` backend needs
+/// its key too: see `claude_env_with_key`.
 pub fn claude_env(backend: &Backend) -> Vec<(String, String)> {
+    claude_env_with_key(backend, None)
+}
+
+/// `claude_env` with the key of an `api` backend, read from the wallet at the moment of the turn (never from the config).
+pub fn claude_env_with_key(backend: &Backend, key: Option<&str>) -> Vec<(String, String)> {
     match backend.kind {
         BackendKind::Max | BackendKind::Codex | BackendKind::Gemini | BackendKind::Grok => Vec::new(),
+        BackendKind::Api => {
+            let mut env = vec![(
+                "ANTHROPIC_BASE_URL".to_string(),
+                backend.base_url.clone().unwrap_or_default(),
+            )];
+            if let Some(key) = key {
+                env.push(("ANTHROPIC_AUTH_TOKEN".into(), key.to_string()));
+            }
+            // an Anthropic login's own key must never go to another company
+            env.push(("ANTHROPIC_API_KEY".into(), String::new()));
+            env.push(("ANTHROPIC_MODEL".into(), backend.model.clone().unwrap_or_default()));
+            env
+        }
         BackendKind::Ollama => vec![
             (
                 "ANTHROPIC_BASE_URL".into(),

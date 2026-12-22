@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        48%{?dist}
+Release:        49%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -81,6 +81,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-49
+- N-921b and N-921f: Settings offers the provider kinds, says Provider account, and has a key box (to the wallet) and a DeepSeek address button for an API backend; the Eye route never offers a provider
+
 * Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-48
 - N-515h: a big card in the empty Chat area while Claude Code is missing or signed out, with one button that opens the setup window
 

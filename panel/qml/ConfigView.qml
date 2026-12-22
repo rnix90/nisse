@@ -149,15 +149,26 @@ Item {
         draft = d
     }
 
-    readonly property var backendKinds: ["max", "ollama", "codex", "gemini", "grok"]
+    readonly property var backendKinds: ["max", "ollama", "api", "codex", "gemini", "grok"]
 
-    // Changing the kind keeps the rest in step: a provider CLI takes no address, and Ollama needs one.
+    // DeepSeek documents one Anthropic-compatible address; its model names differ between its own pages, so the person types it.
+    function useDeepSeek(i) {
+        var d = copy()
+        d.backends[i].base_url = "https://api.deepseek.com/anthropic"
+        draft = d
+    }
+
+    // Changing the kind keeps the rest in step: a provider CLI takes no address, Ollama starts at this computer, and an
+    // api backend starts with no address for the person to give.
     function setBackendKind(i, kind) {
         var d = copy()
         d.backends[i].kind = kind
         if (kind === "ollama") {
             if (!d.backends[i].base_url)
                 d.backends[i].base_url = "http://localhost:11434"
+        } else if (kind === "api") {
+            if (d.backends[i].base_url === "http://localhost:11434")
+                d.backends[i].base_url = null
         } else {
             d.backends[i].base_url = null
         }
@@ -346,8 +357,8 @@ Item {
                         TextField {
                             objectName: "url-" + frame.index
                             Layout.fillWidth: true
-                            visible: root.backendField(frame.index, "kind") === "ollama"
-                            placeholderText: "Address, for example http://localhost:11434"
+                            visible: root.backendField(frame.index, "kind") === "ollama" || root.backendField(frame.index, "kind") === "api"
+                            placeholderText: root.backendField(frame.index, "kind") === "api" ? "Address from the provider, for example https://api.example.com/anthropic" : "Address, for example http://localhost:11434"
                             text: root.backendField(frame.index, "base_url")
                             onEditingFinished: root.setBackendField(frame.index, "base_url", text)
                         }
@@ -358,6 +369,45 @@ Item {
                             placeholderText: root.backendField(frame.index, "kind") === "ollama" ? "Model, for example gpt-oss:20b" : "Model, or leave empty for the default"
                             text: root.backendField(frame.index, "model")
                             onEditingFinished: root.setBackendField(frame.index, "model", text)
+                        }
+                        Button {
+                            objectName: "deepseek-" + frame.index
+                            visible: root.backendField(frame.index, "kind") === "api"
+                            text: "Use DeepSeek Address"
+                            onClicked: root.useDeepSeek(frame.index)
+                        }
+                        RowLayout {
+                            visible: root.backendField(frame.index, "kind") === "api"
+                            Layout.fillWidth: true
+                            TextField {
+                                id: keyBox
+                                objectName: "key-" + frame.index
+                                Layout.fillWidth: true
+                                visible: root.backendField(frame.index, "kind") === "api"
+                                echoMode: TextInput.Password
+                                placeholderText: "Key from the provider"
+                            }
+                            Button {
+                                objectName: "saveKey-" + frame.index
+                                text: "Save Key"
+                                visible: root.backendField(frame.index, "kind") === "api"
+                                enabled: !root.dirty && root.backendField(frame.index, "key_secret") !== "" && keyBox.text !== ""
+                                onClicked: {
+                                    var error = root.secretStore.store(root.backendField(frame.index, "key_secret"), keyBox.text)
+                                    if (error === "") {
+                                        keyBox.text = ""
+                                        root.errorText = ""
+                                    } else {
+                                        root.errorText = error
+                                    }
+                                }
+                            }
+                        }
+                        Label {
+                            objectName: "keyWait-" + frame.index
+                            visible: root.backendField(frame.index, "kind") === "api" && root.dirty
+                            opacity: 0.7
+                            text: "Save the settings first, then add the key. It goes to the wallet and nowhere else."
                         }
                         RowLayout {
                             Label { text: "If away, use" }

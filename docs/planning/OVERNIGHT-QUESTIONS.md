@@ -16,10 +16,17 @@ another program may launch `agy -p` on a person's account. What is the Google en
 Gemini API key now (the key box of N-921f's kind), and the account sign-in through `agy` is added only after the current terms page says plainly that it is
 allowed. Default meanwhile: N-921d not started; the other drivers go ahead.
 
-## 3. FYI, nothing to answer
+## 3. Providers with only an OpenAI-style API (N-921f)
+Other API Key reaches a company through Claude Code, which needs the company to publish an Anthropic-compatible address (DeepSeek and DeepInfra do). A
+company with only an OpenAI-style API would need a translating gateway on the computer. Do you want a gateway shipped for those? Recommended: no, not in
+this build: the list of providers that publish an Anthropic address is already long, and a gateway is one more program to patch and to trust with the
+person's key. Default meanwhile: no gateway; the key box says the company must publish an Anthropic-compatible address.
+
+## 4. FYI, nothing to answer
 - N-906 (mock chroot) was proven for the panel only; the cargo packages through mock were not tried (they need the network inside the chroot).
 - Guards: three N-515h card strings were already failing the headline and sentence guards at HEAD; fixed with listed reasons.
 - Cursor was researched for N-920 and then dropped (Grok Build replaced it); the notes are kept in `docs/providers.md`.
 - N-922: the Eye and the model files inside the base image were chosen against my recommendations; the spike will report the ISO growth and whether a 4 GB
   machine can run a vision model, and Bert decides again if the numbers are bad.
+- N-921f: DeepSeek's documentation names its models differently on different pages, so the DeepSeek button fills the address and the person types the model.
 - N-926: Proton-GE on the ISO was chosen against my recommendation; the license manifest of N-918 has to cover it.

@@ -34,3 +34,4 @@ panel/src/AiSetup.cpp | Sign In to %1 | a card heading: %1 is the product name (
 panel/src/AiSetup.cpp | Set Up %1 | a card heading and button: %1 is the product name (Claude Code), in headline case once filled in
 panel/qml/ConfigView.qml | Provider account | a value that sits inside a sentence, like "Max account" and "this computer"
 panel/qml/SessionTabs.qml | Provider account | a value that sits inside a sentence, like "Max account" and "this computer"
+panel/qml/ConfigView.qml | Key from the provider | a placeholder hint in an empty text box, not a heading

@@ -45,7 +45,7 @@ Each backend is one of four targets, read from its kind and address:
 | `max-account` | `kind = "max"` |
 | `local-ollama` | `kind = "ollama"` and the host is `localhost`, `127.x.x.x` or `::1` |
 | `remote-ollama` | `kind = "ollama"` and any other host (the machine may be away; see N-212 and N-213) |
-| `provider-account` | `kind = "codex"`, `"gemini"` or `"grok"` (N-921b): a vendor's own CLI signed in as the person |
+| `provider-account` | `kind = "codex"`, `"gemini"`, `"grok"` (N-921b: a vendor's own CLI signed in as the person) or `"api"` (N-921f: a company's Anthropic-compatible address and a key) |
 
 ## Provider CLIs (N-921b)
 
@@ -63,6 +63,26 @@ signed-out CLI is reported in plain words ("... is not signed in. Sign in from S
 not built yet answers "The ... provider is not set up in this version yet." and never falls back to Claude Code, which would send the work to a
 company the person did not pick. The drivers arrive with N-921c (Codex), N-921d (Gemini) and N-921e (Grok Build). The Eye (`vision` route)
 cannot be a provider CLI: the picture tools only use Claude or an Ollama model, so the file is refused.
+
+## Other API Key (N-921f)
+
+```toml
+[[backends]]
+name = "deepseek"
+kind = "api"
+base_url = "https://api.deepseek.com/anthropic"   # required, http or https: the company's Anthropic-compatible address
+model = "..."                                      # required: the company's own model name
+```
+
+An `api` backend is run by Claude Code, pointed at the address by its environment (`ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL`), with the key as
+`ANTHROPIC_AUTH_TOKEN`. The key lives only in the wallet, under the secret named `api-key-` and the backend's name in lowercase letters, digits
+and dashes (the daemon tells the panel the name as `key_secret`). The daemon reads it when the turn starts and hands it to that turn's process
+alone: it is in no config, audit record, session file or debug print (`tests/api_key.rs` checks each), and a turn without the key stops with
+"The key for NAME is not in the wallet yet. Add it in Settings, then send the message again." The panel's Settings has a key box per `api`
+backend (it enables once the settings are saved, because the wallet name comes from the saved settings) and a "Use DeepSeek Address" button.
+The button fills the address only: DeepSeek's own pages disagree on model names (2026-12-22: `deepseek-flash[1m]` on one,
+`deepseek-v4-pro[1m]` on another), so the person types the model. Not probed for reachability (a company's address is not a machine that may
+be away); the Eye cannot be an `api` backend. A provider that has only an OpenAI-style API is not offered yet (see `docs/providers.md`).
 
 ## The Eye (N-621)
 

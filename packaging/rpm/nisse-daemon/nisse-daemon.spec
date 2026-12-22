@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        50%{?dist}
+Release:        51%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -143,6 +143,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-51
+- N-921b and N-921f: backends of kind codex, gemini, grok (a vendor's own CLI signed in as the person) and api (another company's Anthropic-compatible address with a key kept in the wallet); a driver runner and a router that picks the runner by backend kind; a turn for an api backend reads its key from the wallet and nowhere else; a provider with no driver says so and never falls back to Claude Code
+
 * Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-50
 - The guard holds the screen's command line, nisse's state files under the built-in editors, moves out of the home, changes to the person's own services and shutdown targets; a job is judged where it runs; a damaged kill switch file is replaced by an engaged one at once (review N-812d)
 - The file tools follow links before `..`, read at most what they return and only regular files; write_file as root no longer hangs on a large file; a terminal is not a serial port; a secret is held before it is flashed; a saved Wi-Fi network is changed, not added again; restoring a KDE setting the person never set deletes it; a window script KWin refused is a failure (review N-812d)

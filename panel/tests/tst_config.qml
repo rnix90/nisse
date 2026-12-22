@@ -52,7 +52,14 @@ TestCase {
 
     QtObject {
         id: secretStub
-        function store(name, value) { return "" }
+        property var stored: []
+        property string failWith: ""
+        function store(name, value) {
+            if (failWith !== "")
+                return failWith
+            stored.push([name, value])
+            return ""
+        }
     }
 
     QtObject {
@@ -81,6 +88,8 @@ TestCase {
         stub.reply = { config: baseConfig(), source: "file", error: null, path: "/home/u/.config/nisse/backends.toml" }
         stub.saved = []
         stub.failWith = ""
+        secretStub.stored = []
+        secretStub.failWith = ""
         view.load()
     }
 
@@ -187,7 +196,7 @@ TestCase {
     }
 
     function test_the_kind_picker_offers_every_kind_the_daemon_knows() {
-        compare(view.backendKinds.join(","), "max,ollama,codex,gemini,grok")
+        compare(view.backendKinds.join(","), "max,ollama,api,codex,gemini,grok")
     }
 
     function test_going_back_to_ollama_gives_it_the_local_address_again() {
@@ -210,6 +219,71 @@ TestCase {
         compare(view.routeChoices("vision").join(","), "default,max")
         compare(view.routeChoices("chat").join(","), "main,max,here")
         compare(view.modelEye, false)
+    }
+
+    function apiConfig() {
+        var config = baseConfig()
+        config.backends.push({ name: "deepseek", kind: "api", base_url: "https://api.deepseek.com/anthropic", model: "m1",
+                               fallback: null, key_secret: "api-key-deepseek" })
+        config.targets.deepseek = "provider-account"
+        return config
+    }
+
+    function loadApi() {
+        stub.reply = { config: apiConfig(), source: "file", error: null, path: "/home/u/.config/nisse/backends.toml" }
+        view.load()
+    }
+
+    function test_an_api_backend_shows_the_address_the_model_and_a_key_box() {
+        loadApi()
+        verify(findChild(view, "url-2").visible)
+        verify(findChild(view, "model-2").visible)
+        verify(findChild(view, "key-2").visible)
+        verify(findChild(view, "saveKey-2").visible)
+        verify(!findChild(view, "key-1").visible, "an Ollama backend has no key")
+        verify(!findChild(view, "key-0").visible)
+    }
+
+    function test_the_key_goes_to_the_wallet_under_the_name_the_daemon_gave_and_is_not_kept() {
+        loadApi()
+        var box = findChild(view, "key-2")
+        box.text = "sk-secret-123"
+        mouseClick(findChild(view, "saveKey-2"))
+        compare(secretStub.stored.length, 1)
+        compare(secretStub.stored[0][0], "api-key-deepseek")
+        compare(secretStub.stored[0][1], "sk-secret-123")
+        compare(box.text, "", "the box is emptied once the wallet has it")
+        verify(JSON.stringify(view.draft).indexOf("sk-secret-123") < 0, "the key is not part of the settings")
+    }
+
+    function test_a_wallet_refusal_is_shown_and_the_key_stays_in_the_box() {
+        loadApi()
+        secretStub.failWith = "The wallet is locked."
+        var box = findChild(view, "key-2")
+        box.text = "sk-secret-123"
+        mouseClick(findChild(view, "saveKey-2"))
+        compare(view.errorText, "The wallet is locked.")
+        compare(box.text, "sk-secret-123")
+    }
+
+    function test_the_key_box_waits_until_the_settings_are_saved() {
+        loadApi()
+        verify(!findChild(view, "saveKey-2").enabled, "nothing typed yet")
+        findChild(view, "key-2").text = "sk-typed"
+        verify(findChild(view, "saveKey-2").enabled)
+        view.setBackendField(2, "model", "m2")
+        verify(!findChild(view, "saveKey-2").enabled, "the wallet name comes from the saved settings")
+        verify(findChild(view, "keyWait-2").visible)
+    }
+
+    function test_the_deepseek_preset_fills_the_address_and_leaves_the_model_to_the_person() {
+        view.addBackend()
+        view.setBackendKind(2, "api")
+        compare(view.backendField(2, "base_url"), "", "an api backend starts with no address")
+        view.setBackendField(2, "model", "")
+        view.useDeepSeek(2)
+        compare(view.backendField(2, "base_url"), "https://api.deepseek.com/anthropic")
+        compare(view.backendField(2, "model"), "", "DeepSeek's own pages disagree on model names: the person types it")
     }
 
     function test_editing_a_backend_field() {
