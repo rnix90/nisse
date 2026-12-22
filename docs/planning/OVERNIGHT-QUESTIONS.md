@@ -34,7 +34,14 @@ memory for its context does not fit 4 GB; a chat-only Claude Code answers in sec
 it cannot run tools that change the machine. Is chat and pictures only acceptable offline? Recommended: yes, with the panel saying so in plain words. Default
 meanwhile: chat and pictures only.
 
-## 6. FYI, nothing to answer
+## 6. Secure Boot for the Surface kernel (N-909, N-910b)
+The linux-surface kernels are signed with their own self-signed certificate; Fedora's shim does not trust it, so Secure Boot needs a one-time interactive
+enrollment (a reboot into the MOK manager and a password) either way. Which key do you want? (A) Enroll linux-surface's certificate and ship their kernels as they
+are. (B) Re-sign the kernel with nisse's own key and enroll that: nisse controls the key and its replacement, at the cost of re-signing every kernel update
+and holding a second signing key. Recommended: A for the first build (nothing to re-sign, one key less to guard), B only if you want nisse to own the chain
+before the first public ISO. Default meanwhile: A is assumed, nothing is built on either. `docs/surface-kernel.md` has the facts.
+
+## 7. FYI, nothing to answer
 - N-922: please run `lscpu | head -20` on the mini PC and give me the model name and flags (or say which mini PC it is): every speed in `docs/local-model.md` is from a
   desktop-class core and the Atom number is a guess until then.
 - N-906 (mock chroot) was proven for the panel only; the cargo packages through mock were not tried (they need the network inside the chroot).
@@ -42,5 +49,6 @@ meanwhile: chat and pictures only.
 - Cursor was researched for N-920 and then dropped (Grok Build replaced it); the notes are kept in `docs/providers.md`.
 - N-922: the Eye and the model files inside the base image were chosen against my recommendations; the spike will report the ISO growth and whether a 4 GB
   machine can run a vision model, and Bert decides again if the numbers are bad.
+- N-910a: I pinned the linux-surface signing key by the fingerprint of the file their repository serves (87DE FA4A B94A 99A4 C8C3 1125 56C4 64BA AC42 1453). Compare it with their project page when you can; it is the only trust anchor for the mirrored kernel.
 - N-921f: DeepSeek's documentation names its models differently on different pages, so the DeepSeek button fills the address and the person types the model.
 - N-926: Proton-GE on the ISO was chosen against my recommendation; the license manifest of N-918 has to cover it.
