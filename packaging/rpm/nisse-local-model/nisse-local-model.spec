@@ -3,7 +3,7 @@
 
 Name:           nisse-local-model
 Version:        0.1
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        The service for nisse's local model
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -14,10 +14,10 @@ Requires:       systemd
 BuildRequires:  systemd-rpm-macros
 %{?systemd_requires}
 
-Source1:        nisse-ollama.socket
-Source2:        nisse-ollama-proxy.service
-Source3:        nisse-ollama.service
-Source4:        nisse-ollama-wait
+Source1:        nisse-local-model.socket
+Source2:        nisse-local-model-proxy.service
+Source3:        nisse-local-model.service
+Source4:        nisse-local-model-wait
 Source5:        85-nisse-local-model.preset
 Source6:        backends.toml
 
@@ -32,33 +32,36 @@ memory when nobody is asking.
 %install
 mkdir -p licenses
 install -pm 0644 %{nisse_root}/LICENSE licenses/LICENSE
-install -Dpm 0644 %{SOURCE1} %{buildroot}%{_unitdir}/nisse-ollama.socket
-install -Dpm 0644 %{SOURCE2} %{buildroot}%{_unitdir}/nisse-ollama-proxy.service
-install -Dpm 0644 %{SOURCE3} %{buildroot}%{_unitdir}/nisse-ollama.service
-install -Dpm 0755 %{SOURCE4} %{buildroot}%{_libexecdir}/nisse/nisse-ollama-wait
+install -Dpm 0644 %{SOURCE1} %{buildroot}%{_unitdir}/nisse-local-model.socket
+install -Dpm 0644 %{SOURCE2} %{buildroot}%{_unitdir}/nisse-local-model-proxy.service
+install -Dpm 0644 %{SOURCE3} %{buildroot}%{_unitdir}/nisse-local-model.service
+install -Dpm 0755 %{SOURCE4} %{buildroot}%{_libexecdir}/nisse/nisse-local-model-wait
 install -Dpm 0644 %{SOURCE5} %{buildroot}%{_presetdir}/85-nisse-local-model.preset
 install -Dpm 0644 %{SOURCE6} %{buildroot}%{_sysconfdir}/nisse/backends.toml
 
 %post
-%systemd_post nisse-ollama.socket
+%systemd_post nisse-local-model.socket
 
 %preun
-%systemd_preun nisse-ollama.socket nisse-ollama-proxy.service nisse-ollama.service
+%systemd_preun nisse-local-model.socket nisse-local-model-proxy.service nisse-local-model.service
 
 %postun
-%systemd_postun_with_restart nisse-ollama.socket
+%systemd_postun_with_restart nisse-local-model.socket
 
 %files
 %license licenses/LICENSE
-%{_unitdir}/nisse-ollama.socket
-%{_unitdir}/nisse-ollama-proxy.service
-%{_unitdir}/nisse-ollama.service
+%{_unitdir}/nisse-local-model.socket
+%{_unitdir}/nisse-local-model-proxy.service
+%{_unitdir}/nisse-local-model.service
 %dir %{_libexecdir}/nisse
-%{_libexecdir}/nisse/nisse-ollama-wait
+%{_libexecdir}/nisse/nisse-local-model-wait
 %{_presetdir}/85-nisse-local-model.preset
 %config(noreplace) %{_sysconfdir}/nisse/backends.toml
 
 %changelog
+* Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
+- Units renamed nisse-local-model.* and port 11436: nisse-extras' optional GPU Local Model ships nisse-ollama.service and uses 11434, and the two could not be installed together (found by tests/rpm/test_no_file_conflicts.sh)
+
 * Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
 - Ships /etc/nisse/backends.toml: the Max account plus the local model it steps down to when the internet is away (N-923d)
 

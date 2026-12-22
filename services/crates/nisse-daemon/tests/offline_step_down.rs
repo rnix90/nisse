@@ -51,7 +51,7 @@ model = "qwen3-vl:8b"
 [[backends]]
 name = "local"
 kind = "ollama"
-base_url = "http://127.0.0.1:11434"
+base_url = "http://127.0.0.1:11436"
 model = "qwen3-vl:2b-instruct"
 "#;
 

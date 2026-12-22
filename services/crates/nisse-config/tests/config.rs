@@ -199,7 +199,7 @@ const LOCAL: &str = r#"
 [[backends]]
 name = "here"
 kind = "ollama"
-base_url = "http://127.0.0.1:11434"
+base_url = "http://127.0.0.1:11436"
 model = "gpt-oss:20b"
 "#;
 
@@ -276,7 +276,7 @@ fn the_three_targets_are_told_apart() {
 fn local_means_this_machine_in_every_spelling() {
     for url in [
         "http://localhost:11434",
-        "http://127.0.0.1:11434",
+        "http://127.0.0.1:11436",
         "http://127.1.2.3:11434",
         "http://[::1]:11434",
         "http://LOCALHOST:11434/",
@@ -385,7 +385,7 @@ kind = "max"
 [[backends]]
 name = "here"
 kind = "ollama"
-base_url = "http://127.0.0.1:11434"
+base_url = "http://127.0.0.1:11436"
 model = "gpt-oss:20b"
 fallback = "desk"
 
@@ -564,7 +564,7 @@ fn the_written_toml_is_ascii_says_who_wrote_it_and_keeps_the_top_keys_first() {
 
 #[test]
 fn awkward_text_in_names_and_models_is_escaped_and_survives() {
-    let text = "main = \"a\"\n[[backends]]\nname = \"a\"\nkind = \"ollama\"\nbase_url = \"http://127.0.0.1:11434\"\nmodel = \"quote\\\"back\\\\slash\"\n";
+    let text = "main = \"a\"\n[[backends]]\nname = \"a\"\nkind = \"ollama\"\nbase_url = \"http://127.0.0.1:11436\"\nmodel = \"quote\\\"back\\\\slash\"\n";
     let cfg = parse(text).unwrap();
     assert_eq!(cfg.backends[0].model.as_deref(), Some("quote\"back\\slash"));
     assert_eq!(parse(&cfg.to_toml()).unwrap(), cfg);
@@ -651,7 +651,7 @@ fn authority_in_json_follows_the_fail_closed_rule() {
 
 // The eye (N-621): which model looks at the screen for the AI.
 
-const EYE_FILE: &str = "kind = \"ollama\"\nbase_url = \"http://127.0.0.1:11434\"\nmodel = \"seeing:8b\"\n";
+const EYE_FILE: &str = "kind = \"ollama\"\nbase_url = \"http://127.0.0.1:11436\"\nmodel = \"seeing:8b\"\n";
 
 fn eye_files(name: &str, user: Option<&str>, system: Option<&str>) -> (PathBuf, PathBuf) {
     let dir = std::env::temp_dir().join(format!("nisse-eye-{}-{name}", std::process::id()));
@@ -697,7 +697,7 @@ fn without_a_vision_route_the_system_eye_applies_and_not_the_main_backend() {
     let local_main = "main = \"l\"\n[[backends]]\nname = \"l\"\nkind = \"ollama\"\nbase_url = \"http://127.0.0.1:1\"\nmodel = \"m\"\n";
     assert_eq!(eye_of("main", Some(local_main), None).unwrap().eye, Eye::Claude);
     let setting = eye_of("system", Some(local_main), Some(EYE_FILE)).unwrap();
-    assert_eq!(model(&setting), ("http://127.0.0.1:11434", "seeing:8b"));
+    assert_eq!(model(&setting), ("http://127.0.0.1:11436", "seeing:8b"));
     assert_eq!(
         model(&eye_of("system-only", None, Some(EYE_FILE)).unwrap()).1,
         "seeing:8b"
@@ -725,7 +725,7 @@ fn a_broken_eye_setting_is_an_error_and_never_claude() {
         (
             "no-model",
             None,
-            Some("kind = \"ollama\"\nbase_url = \"http://127.0.0.1:11434\"\n"),
+            Some("kind = \"ollama\"\nbase_url = \"http://127.0.0.1:11436\"\n"),
         ),
         (
             "bad-url",
@@ -933,7 +933,7 @@ kind = "max"
 [[backends]]
 name = "local"
 kind = "ollama"
-base_url = "http://127.0.0.1:11434"
+base_url = "http://127.0.0.1:11436"
 model = "qwen3-vl:2b-instruct"
 "#;
 
@@ -1009,7 +1009,7 @@ fn the_shipped_default_config_is_valid_and_steps_down_to_the_baked_in_model() {
     assert_eq!(cfg.main_backend().kind, BackendKind::Max);
     let local = cfg.offline_backend().expect("the shipped config names an offline backend");
     assert_eq!(local.kind, BackendKind::Ollama);
-    assert_eq!(local.base_url.as_deref(), Some("http://127.0.0.1:11434"), "the socket of the local model service");
+    assert_eq!(local.base_url.as_deref(), Some("http://127.0.0.1:11436"), "the socket of the local model service");
     assert_eq!(local.model.as_deref(), Some("qwen3-vl:2b-instruct"), "the model nisse-model-qwen3-vl installs");
 }
 

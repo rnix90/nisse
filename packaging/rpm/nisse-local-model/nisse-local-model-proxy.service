@@ -3,9 +3,9 @@
 # StopWhenUnneeded) and so frees the model's memory.
 [Unit]
 Description=nisse local model, proxy
-Requires=nisse-ollama.service
-After=nisse-ollama.service
-Requires=nisse-ollama.socket
+Requires=nisse-local-model.service
+After=nisse-local-model.service
+Requires=nisse-local-model.socket
 
 [Service]
 ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=300 127.0.0.1:11435

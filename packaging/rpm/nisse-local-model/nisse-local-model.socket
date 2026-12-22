@@ -5,9 +5,9 @@
 Description=nisse local model, front door
 
 [Socket]
-ListenStream=127.0.0.1:11434
+ListenStream=127.0.0.1:11436
 Accept=no
-Service=nisse-ollama-proxy.service
+Service=nisse-local-model-proxy.service
 
 [Install]
 WantedBy=sockets.target

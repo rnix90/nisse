@@ -8,19 +8,19 @@ StopWhenUnneeded=yes
 [Service]
 Type=simple
 Environment=OLLAMA_HOST=127.0.0.1:11435
-Environment=OLLAMA_MODELS=/var/lib/nisse-ollama/models
+Environment=OLLAMA_MODELS=/var/lib/nisse-local-model/models
 Environment=OLLAMA_NUM_PARALLEL=1
 Environment=OLLAMA_MAX_LOADED_MODELS=1
 Environment=OLLAMA_KEEP_ALIVE=2m
 Environment=OLLAMA_NOPRUNE=1
-Environment=HOME=/var/lib/nisse-ollama
+Environment=HOME=/var/lib/nisse-local-model
 # Ollama writes into its model folder (a metadata folder), and /usr is read-only: its own folder links to the baked-in files, which stay untouched
-ExecStartPre=/usr/bin/ln -sfn /usr/share/nisse/models/blobs /var/lib/nisse-ollama/models/blobs
-ExecStartPre=/usr/bin/ln -sfn /usr/share/nisse/models/manifests /var/lib/nisse-ollama/models/manifests
+ExecStartPre=/usr/bin/ln -sfn /usr/share/nisse/models/blobs /var/lib/nisse-local-model/models/blobs
+ExecStartPre=/usr/bin/ln -sfn /usr/share/nisse/models/manifests /var/lib/nisse-local-model/models/manifests
 ExecStart=/usr/bin/ollama serve
-ExecStartPost=/usr/libexec/nisse/nisse-ollama-wait
+ExecStartPost=/usr/libexec/nisse/nisse-local-model-wait
 DynamicUser=yes
-StateDirectory=nisse-ollama nisse-ollama/models
+StateDirectory=nisse-local-model nisse-local-model/models
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
-# N-923c: ExecStartPost of nisse-ollama.service. Ollama does not tell systemd when it is ready, and the proxy would close the very first connection
+# N-923c: ExecStartPost of nisse-local-model.service. Ollama does not tell systemd when it is ready, and the proxy would close the very first connection
 # if it asked too early; wait (up to 30 seconds) until the private port accepts a connection.
 for _ in $(seq 1 60); do
     if (exec 3<>/dev/tcp/127.0.0.1/11435) 2>/dev/null; then exit 0; fi
     sleep 0.5
 done
-echo "nisse-ollama-wait: the server did not open 127.0.0.1:11435 in 30 seconds" >&2
+echo "nisse-local-model-wait: the server did not open 127.0.0.1:11435 in 30 seconds" >&2
 exit 1

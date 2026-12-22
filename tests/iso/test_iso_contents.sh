@@ -270,12 +270,12 @@ echo "ok   the Sunshine and trustworthy network choices are in the image, before
 [ "$(ls "$root"/usr/share/nisse/models/blobs/ 2>/dev/null | wc -l)" -eq 5 ] || fail "the local model's five blobs are not in the image (N-923b)"
 grep -q "Apache License" "$root"/usr/share/licenses/nisse-model-qwen3-vl/LICENSE 2>/dev/null || fail "the local model's license text is not in the image (N-923b)"
 # N-923c: the on-demand service. Only the front door socket is enabled; the server and proxy start on the first connection, bound to loopback.
-for u in nisse-ollama.socket nisse-ollama-proxy.service nisse-ollama.service; do
+for u in nisse-local-model.socket nisse-local-model-proxy.service nisse-local-model.service; do
     [ -f "$root/usr/lib/systemd/system/$u" ] || fail "$u is not in the image (N-923c)"
 done
-[ -L "$root/etc/systemd/system/sockets.target.wants/nisse-ollama.socket" ] || [ -L "$root/usr/lib/systemd/system/sockets.target.wants/nisse-ollama.socket" ] \
-    || grep -q "^enable nisse-ollama.socket" "$root"/usr/lib/systemd/system-preset/85-nisse-local-model.preset 2>/dev/null || fail "nisse-ollama.socket is not enabled (N-923c)"
-grep -q "^ListenStream=127.0.0.1:11434" "$root/usr/lib/systemd/system/nisse-ollama.socket" || fail "the local model's socket is not on loopback only (N-923c)"
+[ -L "$root/etc/systemd/system/sockets.target.wants/nisse-local-model.socket" ] || [ -L "$root/usr/lib/systemd/system/sockets.target.wants/nisse-local-model.socket" ] \
+    || grep -q "^enable nisse-local-model.socket" "$root"/usr/lib/systemd/system-preset/85-nisse-local-model.preset 2>/dev/null || fail "nisse-local-model.socket is not enabled (N-923c)"
+grep -q "^ListenStream=127.0.0.1:11436" "$root/usr/lib/systemd/system/nisse-local-model.socket" || fail "the local model's socket is not on loopback only (N-923c)"
 # N-923d: the system's default backends file, so that a person who set nothing up steps down to the local model with the internet away
 grep -q '^offline = "local"' "$root/etc/nisse/backends.toml" 2>/dev/null || fail "/etc/nisse/backends.toml does not name the offline backend (N-923d)"
 grep -q 'model = "qwen3-vl:2b-instruct"' "$root/etc/nisse/backends.toml" 2>/dev/null || fail "the default config's local model is not the one the image carries (N-923d)"
