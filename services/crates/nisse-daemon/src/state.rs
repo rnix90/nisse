@@ -62,6 +62,24 @@ pub fn default_fetch_status_path() -> PathBuf {
     )
 }
 
+/// Where `nisse-win-run` writes what it is doing for Windows programs (N-927g): the same place as its own state (`windows.status` in
+/// `$XDG_STATE_HOME/nisse/windows`, else `~/.local/state/nisse/windows`).
+pub fn windows_status_path_from(xdg_state: Option<&str>, home: Option<&str>) -> PathBuf {
+    let set = |v: Option<&str>| v.filter(|s| !s.is_empty()).map(PathBuf::from);
+    if let Some(dir) = set(xdg_state) {
+        return dir.join("nisse").join("windows").join("windows.status");
+    }
+    if let Some(dir) = set(home) {
+        return dir.join(".local").join("state").join("nisse").join("windows").join("windows.status");
+    }
+    PathBuf::from("windows.status")
+}
+
+pub fn default_windows_status_path() -> PathBuf {
+    let get = |k: &str| std::env::var(k).ok();
+    windows_status_path_from(get("XDG_STATE_HOME").as_deref(), get("HOME").as_deref())
+}
+
 pub fn default_state_path() -> PathBuf {
     let get = |k: &str| std::env::var(k).ok();
     state_path_from(

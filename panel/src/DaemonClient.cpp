@@ -156,17 +156,21 @@ void DaemonClient::refreshSetup()
         const QDBusPendingReply<QString> reply = *w;
         QString text;
         bool installed = false;
+        bool windowsBusy = false;
         if (reply.isValid()) {
-            const QString claude = QJsonDocument::fromJson(reply.value().toUtf8()).object().value(QStringLiteral("claude")).toString();
+            const QJsonObject status = QJsonDocument::fromJson(reply.value().toUtf8()).object();
+            const QString claude = status.value(QStringLiteral("claude")).toString();
+            const QString windows = status.value(QStringLiteral("windows")).toString();
             installed = claude == QLatin1String("installed");
-            text = setupSentence(claude);
+            text = setupLine(claude, windows);
+            windowsBusy = !windowsSentence(windows).isEmpty();
         }
         if (text != m_setupText) {
             m_setupText = text;
             emit setupChanged();
         }
-        // keep looking while it is not done, so the sentence goes away by itself once it is
-        if (!installed && m_connected)
+        // keep looking while it is not done (or while Windows programs are being prepared), so the sentence goes away by itself once it is
+        if ((!installed || windowsBusy) && m_connected)
             m_setupTimer.start();
         else
             m_setupTimer.stop();

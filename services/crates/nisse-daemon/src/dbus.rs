@@ -118,6 +118,8 @@ struct Core {
     screen_mark: Option<PathBuf>,
     /// What the first-boot fetch of Claude Code last said (N-218).
     fetch_status: PathBuf,
+    /// What `nisse-win-run` is doing for Windows programs: one word in a file (N-927g).
+    windows_status: PathBuf,
     /// What happened in each session, numbered per session, so a client that dropped off can catch up (N-220).
     events: Arc<EventLog>,
     /// The paired devices (N-221): who may call the daemon from outside this computer, and with what.
@@ -506,6 +508,7 @@ impl Daemon {
                 screen_order: Arc::default(),
                 screen_mark: None,
                 fetch_status: crate::state::default_fetch_status_path(),
+                windows_status: crate::state::default_windows_status_path(),
                 events: Arc::new(EventLog::in_memory()),
                 devices: Arc::new(DeviceRegistry::in_memory()),
                 runs: Arc::new(Mutex::new(HashMap::new())),
@@ -624,6 +627,12 @@ impl Daemon {
     /// Where to read the first-boot fetch status from (tests point it at a scratch file).
     pub fn with_fetch_status_file(mut self, path: PathBuf) -> Daemon {
         self.core.fetch_status = path;
+        self
+    }
+
+    /// Where to read what Windows programs are doing from (tests point it at a scratch file).
+    pub fn with_windows_status_file(mut self, path: PathBuf) -> Daemon {
+        self.core.windows_status = path;
         self
     }
 
@@ -1813,8 +1822,8 @@ impl Daemon {
 
     /// How the first-boot setup stands, as JSON: `claude` is "installed", "waiting-for-network" (the fetch of Claude Code
     /// tries again every two minutes), "failed" (it tries again too), "no-room" (too little free space, found before downloading;
-    /// it tries again too, N-515d), "not-started" (no status yet) or "unknown". Read from the file `nisse-fetch-claude` writes,
-    /// every time.
+    /// it tries again too, N-515d), "not-started" (no status yet) or "unknown"; `windows` is "preparing", "fixing" or empty (N-927g). Read from the files
+    /// `nisse-fetch-claude` and `nisse-win-run` write, every time.
     async fn get_setup_status(&self) -> String {
         let claude = match std::fs::read_to_string(&self.core.fetch_status) {
             Ok(text) => match text.trim() {
@@ -1826,7 +1835,17 @@ impl Daemon {
             },
             Err(_) => "not-started",
         };
-        serde_json::json!({ "claude": claude }).to_string()
+        // `windows` is what Windows programs are waiting for right now: "preparing" (the first one builds the base Windows folder) or
+        // "fixing" (the doctor installs a library); empty when nothing is, and for a word this daemon does not know (N-927g).
+        let windows = match std::fs::read_to_string(&self.core.windows_status) {
+            Ok(text) => match text.trim() {
+                "preparing" => "preparing",
+                "fixing" => "fixing",
+                _ => "",
+            },
+            Err(_) => "",
+        };
+        serde_json::json!({ "claude": claude, "windows": windows }).to_string()
     }
 
     /// The changes a person can go back to (N-311), newest first, one `UndoEntry` JSON per string: `id` (the BEFORE snapshot, the

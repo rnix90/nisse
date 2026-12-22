@@ -2366,6 +2366,41 @@ mod setup_status {
         }
     }
 
+    // N-927g: what nisse-win-run is doing for Windows programs, from the one-word file it writes
+    async fn windows_state(s: &Setup) -> String {
+        let text: String = s.proxy.call("GetSetupStatus", &()).await.unwrap();
+        serde_json::from_str::<serde_json::Value>(&text).unwrap()["windows"].as_str().unwrap().to_string()
+    }
+
+    async fn with_windows_file(name: &str) -> (Setup, PathBuf) {
+        let dir = scratch(name);
+        let file = dir.join("windows.status");
+        let daemon = Daemon::new(Arc::new(FakeRunner), dir.join("backends.toml"), dir.join("audit.jsonl"))
+            .with_approvals_file(dir.join("approvals.json"))
+            .with_fetch_status_file(dir.join("claude-fetch.status"))
+            .with_windows_status_file(file.clone());
+        let (a, b) = tokio::net::UnixStream::pair().unwrap();
+        let server = zbus::connection::Builder::unix_stream(a).server(zbus::Guid::generate()).unwrap().p2p().serve_at(PATH, daemon).unwrap().build();
+        let client = zbus::connection::Builder::unix_stream(b).p2p().build();
+        let (server, client) = tokio::try_join!(server, client).unwrap();
+        let proxy = Proxy::new(&client, NAME, PATH, NAME).await.unwrap();
+        (Setup { _server: server, proxy, config: dir.join("backends.toml"), approvals: Arc::new(nisse_daemon::approvals::ApprovalQueue::in_memory()) }, file)
+    }
+
+    #[tokio::test]
+    async fn the_status_names_what_windows_programs_are_doing_and_is_empty_when_nothing_is() {
+        let (s, file) = with_windows_file("ss-windows").await;
+        assert_eq!(windows_state(&s).await, "", "no file: nothing to say");
+        std::fs::write(&file, "preparing\n").unwrap();
+        assert_eq!(windows_state(&s).await, "preparing");
+        std::fs::write(&file, "fixing\n").unwrap();
+        assert_eq!(windows_state(&s).await, "fixing");
+        std::fs::write(&file, "something else entirely\n").unwrap();
+        assert_eq!(windows_state(&s).await, "", "a word the daemon does not know is not passed on");
+        std::fs::remove_file(&file).unwrap();
+        assert_eq!(windows_state(&s).await, "");
+    }
+
     #[tokio::test]
     async fn with_no_status_file_the_fetch_has_not_run() {
         let s = with_status_file("ss-none").await;
@@ -2387,6 +2422,14 @@ mod setup_status {
             fs::write(status_file(&s), text).unwrap();
             assert_eq!(claude_state(&s).await, want, "{text:?}");
         }
+    }
+
+    #[tokio::test]
+    async fn the_windows_status_is_read_where_nisse_win_run_writes_it() {
+        use nisse_daemon::state::windows_status_path_from;
+        assert_eq!(windows_status_path_from(Some("/x"), Some("/h")), PathBuf::from("/x/nisse/windows/windows.status"));
+        assert_eq!(windows_status_path_from(None, Some("/h")), PathBuf::from("/h/.local/state/nisse/windows/windows.status"));
+        assert_eq!(windows_status_path_from(Some(""), Some("/h")), PathBuf::from("/h/.local/state/nisse/windows/windows.status"));
     }
 
     #[tokio::test]

@@ -13,3 +13,18 @@ QString setupSentence(const QString &claude)
         return QCoreApplication::translate("DaemonClient", "Claude Code is not installed yet: there is not enough free space. nisse tries again every 2 minutes.");
     return QString();
 }
+
+QString windowsSentence(const QString &windows)
+{
+    if (windows == QLatin1String("preparing"))
+        return QCoreApplication::translate("DaemonClient", "Getting ready for your first Windows program. This takes about a minute, once.");
+    if (windows == QLatin1String("fixing"))
+        return QCoreApplication::translate("DaemonClient", "This Windows program needs something added. nisse is adding it, then starting the program again.");
+    return QString();
+}
+
+QString setupLine(const QString &claude, const QString &windows)
+{
+    const QString c = setupSentence(claude);
+    return c.isEmpty() ? windowsSentence(windows) : c;
+}

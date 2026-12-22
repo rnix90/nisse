@@ -181,3 +181,13 @@ did not help is caught); with REAL Wine and REAL winetricks in the build VM: `wi
 NOT done (filed as N-927i): the AI part. When no rule fits, the Local Model (offline) or a cloud AI reads the log and proposes a fix from the same list, a cloud AI only after the plain
 notice that a log can hold file names and paths. NOT proven: a real program that fails for a listed reason (the VM has no Windows software that does), the doctor running as a daemon job
 (it runs inside `nisse-win-run`, as the person, which is where the launch is) and the panel's line (N-927g).
+
+## The panel line (N-927g, built 2026-12-22)
+
+`nisse-win-run` writes one word to `windows.status` in its state folder while it works: `preparing` (the first Windows program builds the base Windows folder, about a minute,
+once) and `fixing` (the doctor adds a library). The daemon's `GetSetupStatus` now carries it as `windows` (a word it does not know, or no file, is empty), read from the file every time
+like the Claude Code status. The panel shows one sentence in its existing setup banner: the Claude Code sentence when there is one, else the Windows one ("Getting ready for your first
+Windows program. This takes about a minute, once." or "This Windows program needs something added. nisse is adding it, then starting the program again."); it keeps asking every poll while
+Windows is busy and the sentence goes away by itself. Checked: daemon tests over the real D-Bus interface (the word, an unknown word, no file, the path rule), panel sentence tests; the
+whole panel and daemon suites pass in the build VM. NOT checked: the banner on a real screen with real Windows work going on (N-927h); the `cannot work here` notice comes as a desktop
+notification from `nisse-win-run`, not through the panel.
