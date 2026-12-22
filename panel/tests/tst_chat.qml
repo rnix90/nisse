@@ -47,6 +47,16 @@ TestCase {
         stub.authorityLabel = "autonomous"
     }
 
+    function test_text_typed_and_not_sent_is_a_draft() {
+        // an edge-opened sidebar stays open while there is one (N-415c)
+        var input = findChild(chat, "input")
+        compare(chat.hasDraft, false)
+        input.text = "what is"
+        compare(chat.hasDraft, true)
+        input.text = ""
+        compare(chat.hasDraft, false)
+    }
+
     function test_sending_appends_a_user_bubble() {
         chat.submit("hi")
         compare(chat.messages.count, 1)

@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        46%{?dist}
+Release:        47%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -81,6 +81,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-47
+- N-415c: a sidebar the pointer opened at the screen edge slides away half a second after the pointer leaves it, unless text is typed in the Ask box or a click gave it the keyboard; any other way of opening still stays open
+
 * Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-46
 - N-901d: the Choices section lists every stage, so a Settings-only choice (Basic Graphics Mode) shows
 

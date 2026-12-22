@@ -27,3 +27,6 @@ services/crates/nisse-transfer/src/lib.rs | Nothing matches | flatpak's own mess
 packaging/rpm/nisse-boot/nisse-gfx-notice | nisse started with basic graphics | a notification title (Bert 2026-11-26: titles stay as they are)
 packaging/rpm/nisse-installer/nisse-installer-text | Reboot to installed system | upstream's own button text, kept as the stock page has it
 packaging/rpm/nisse-installer/nisse-installer-text | Exit to live desktop | upstream's own button text, kept as the stock page has it
+services/crates/nisse-extras/src/live.rs | Running transaction | dnf5's own line, matched in its output, never shown by nisse
+services/crates/nisse-extras/src/live.rs | Verify package files | dnf5's own step name, matched in its output, never shown by nisse
+services/crates/nisse-extras/src/live.rs | Prepare transaction | dnf5's own step name, matched in its output, never shown by nisse

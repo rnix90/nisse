@@ -14,7 +14,13 @@ Sidebar::Sidebar(int width, MarginSink sink, QObject *parent)
     connect(&m_animation, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) { setMargin(v.toInt()); });
     connect(&m_animation, &QVariantAnimation::finished, this, [this] { settle(); });
     m_dwell.setSingleShot(true);
-    connect(&m_dwell, &QTimer::timeout, this, &Sidebar::reveal);
+    connect(&m_dwell, &QTimer::timeout, this, [this] { openNow(true); });
+    m_leave.setSingleShot(true);
+    connect(&m_leave, &QTimer::timeout, this, [this] {
+        // checked again: it may have been used or reached since the clock started
+        if (m_open && m_edgeOpened && !m_onEdge && !m_inPanel && !m_typing && !(m_focused && m_clicked))
+            hide();
+    });
     if (m_sink)
         m_sink(m_margin); // start fully out of sight
 }
@@ -58,16 +64,28 @@ void Sidebar::slideTo(int target)
 
 void Sidebar::reveal()
 {
+    openNow(false);
+}
+
+void Sidebar::openNow(bool fromEdge)
+{
     m_dwell.stop();
-    if (m_open)
+    if (m_open) {
+        if (!fromEdge) {
+            m_edgeOpened = false; // opened on purpose now: it stays
+            m_leave.stop();
+        }
         return;
+    }
     m_open = true;
+    m_edgeOpened = fromEdge;
     if (!m_mapped) {
         m_mapped = true;
         emit mapRequested(); // map first: KWin activates a layer surface when it is shown
     }
     slideTo(0);
     emit openChanged();
+    updateAutoClose();
 }
 
 void Sidebar::show()
@@ -79,6 +97,12 @@ void Sidebar::show()
 void Sidebar::hide()
 {
     m_dwell.stop();
+    m_leave.stop();
+    m_edgeOpened = false;
+    // the surface is unmapped when it has slid out and no leave event comes for a pointer that was over it; the next open starts clean
+    m_inPanel = false;
+    m_focused = false;
+    m_clicked = false;
     if (!m_open)
         return;
     m_open = false;
@@ -96,14 +120,61 @@ void Sidebar::toggle()
 
 void Sidebar::edgeEntered()
 {
-    if (m_open)
+    m_onEdge = true;
+    if (m_open) {
+        updateAutoClose();
         return;
+    }
     m_dwell.start(m_dwellMs);
 }
 
 void Sidebar::edgeLeft()
 {
+    m_onEdge = false;
     m_dwell.stop();
+    updateAutoClose();
+}
+
+void Sidebar::pointerEntered()
+{
+    m_inPanel = true;
+    updateAutoClose();
+}
+
+void Sidebar::pointerLeft()
+{
+    m_inPanel = false;
+    updateAutoClose();
+}
+
+void Sidebar::setTyping(bool typing)
+{
+    m_typing = typing;
+    updateAutoClose();
+}
+
+void Sidebar::panelPressed()
+{
+    m_clicked = true;
+    updateAutoClose();
+}
+
+void Sidebar::setFocused(bool focused)
+{
+    m_focused = focused;
+    if (!focused)
+        m_clicked = false; // the next time it has the keyboard, it must be by a click again
+    updateAutoClose();
+}
+
+// The clock for an edge-opened sidebar runs while the pointer is away from the edge and the panel and nothing is being typed or focused.
+void Sidebar::updateAutoClose()
+{
+    const bool away = m_open && m_edgeOpened && !m_onEdge && !m_inPanel && !m_typing && !(m_focused && m_clicked);
+    if (!away)
+        m_leave.stop();
+    else if (!m_leave.isActive())
+        m_leave.start(m_leaveMs);
 }
 
 void Sidebar::escapePressed()
@@ -113,5 +184,7 @@ void Sidebar::escapePressed()
 
 void Sidebar::focusLost()
 {
-    // Deliberately nothing: Bert chose "stay open until closed" (2026-11-19).
+    // Losing focus never closes it by itself: Bert chose "stay open until closed" (2026-11-19). For an edge-opened one the pointer decides
+    // (N-415c): it only stops counting as being used.
+    setFocused(false);
 }

@@ -353,6 +353,27 @@ public:
     }
 };
 
+// Tells the sidebar's rules when the pointer is over the panel's surface (N-415c): a sidebar the pointer opened at the edge slides away once
+// the pointer has left both the edge and the panel.
+class PointerWatcher : public QObject
+{
+public:
+    explicit PointerWatcher(Sidebar *sidebar) : m_sidebar(sidebar) {}
+    bool eventFilter(QObject *, QEvent *event) override
+    {
+        if (event->type() == QEvent::Enter)
+            m_sidebar->pointerEntered();
+        else if (event->type() == QEvent::Leave)
+            m_sidebar->pointerLeft();
+        else if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::TouchBegin)
+            m_sidebar->panelPressed();
+        return false;
+    }
+
+private:
+    Sidebar *m_sidebar;
+};
+
 int main(int argc, char *argv[])
 {
     for (int i = 1; i < argc; ++i) {
@@ -594,7 +615,16 @@ int main(int argc, char *argv[])
         strip->dock();
         QObject::connect(strip.get(), &EdgeStrip::entered, &sidebar, &Sidebar::edgeEntered);
         QObject::connect(strip.get(), &EdgeStrip::left, &sidebar, &Sidebar::edgeLeft);
-        QObject::connect(panelWindow, &QQuickWindow::activeChanged, &app, [&] { if (!panelWindow->isActive()) sidebar.focusLost(); });
+        QObject::connect(panelWindow, &QQuickWindow::activeChanged, &app, [&] {
+            if (panelWindow->isActive())
+                sidebar.setFocused(true);
+            else
+                sidebar.focusLost();
+        });
+        // the pointer over the panel keeps a pointer-opened sidebar out; leaving it (and the edge) starts the half second before it slides away
+        auto *pointerWatcher = new PointerWatcher(&sidebar);
+        pointerWatcher->setParent(&app);
+        panelWindow->installEventFilter(pointerWatcher);
         // Opened on purpose (tray, shortcut, notice, launch): ask the compositor to give the sidebar the keyboard. KWin gives an
         // on-demand layer surface the keyboard only on a click or an activation token (live check 2026-11-19: opened over D-Bus with
         // neither, the keys stayed with the window that had them), so the token of the launch that triggered this (Meta+N, a click on

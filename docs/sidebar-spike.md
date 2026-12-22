@@ -29,7 +29,7 @@ by mistake; see `docs/build-host.md` for how that broke the build VM, and why th
 - the **right edge**;
 - it opens by the **tray click** (N-415b), a **keyboard shortcut** (Meta+N), a **click on an approval notice**, and the **pointer pushing
   against the right screen edge**;
-- it **stays open until closed** (losing focus does not close it; the same triggers or Escape close it);
+- it **stays open until closed** (losing focus does not close it; the same triggers or Escape close it), EXCEPT a sidebar the pointer opened at the screen edge (N-415c, Bert 2026-12-21): that one slides away 500 ms after the pointer has left both the edge and the panel, unless text is typed in an Ask box and not sent, or a click inside gave it the keyboard (KWin also hands the keyboard to a panel that appears under the pointer, which does not count). A click inside does not pin it; opening it on purpose (tray, shortcut, notice, launcher) while it is out does, and so does any other way of opening it. The rules are in `Sidebar` (`pointerEntered/Left`, `panelPressed`, `setTyping`, `setFocused`, `edgeLeft`), 36 tests;
 - it **floats over other windows** (nothing is pushed aside).
 
 Not asked, chosen: 420 px wide, full height; the pointer must dwell about 300 ms at the edge, so a pointer passing by or a scrollbar
@@ -87,6 +87,14 @@ the right edge), where focus works as for any window, at the price of KWin rules
 D-Bus service: closed at autostart, one process, a second launch opens it, typing reaches the chat field, Escape closes, the pointer at
 the edge opens it, `ShowApprovals` opens it, a launch toggles it closed, `--show`, `--hide` and a second autostart behave. The image
 contents (the layer-shell plugin, the autostart entry) are asserted by `tests/iso/test_iso_contents.sh`.
+
+N-415c live run (2026-12-21, ISO of 2026-12-10 with the new panel binary put in the live session): the checks of the other ways of opening
+pass: a launch, `--show`, `ShowApprovals` and a second autostart open or leave it open, and a panel opened by `ShowApprovals` STAYS with the pointer
+away (6b). NOT seen live: the pointer-opened panel sliding away. In the QEMU harness the pointer pushed against the right edge never reached the edge
+strip (`IsOpen` stayed false for 3 s, with the USB tablet, with the PS/2 mouse after switching back, and with no tablet at all), and the panel
+built from the commit before N-415c behaves the same, so steps 5 and 5b fail there for a reason that is not this change, and 5e and 5f are skipped.
+The rule is proven by 36 unit tests (`panel/tests/tst_sidebar.cpp`, with each case that must stay open and each that must slide away); the live
+proof is Bert's hand test on a real build, or a harness fix for the pointer.
 
 Not yet seen: several monitors, Alt-Tab, the badge on the pinned launcher with a live daemon (N-219a goldens), an approval notice
 actually clicked. Queued for the next ISO rebuild and GATE 3.

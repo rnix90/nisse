@@ -30,6 +30,8 @@ ApplicationWindow {
     // what the tray item shows besides the daemon's own state (N-415b)
     Binding { target: trayCounts; property: "working"; value: tabs.workingCount }
     Binding { target: trayCounts; property: "unread"; value: tabs.trayUnread }
+    // the Ask box has text that was not sent: a panel the pointer opened at the edge stays while it does (N-415c)
+    Binding { target: sidebar; property: "typing"; value: tabs.hasDraft; when: sidebarDocked }
 
     // the sidebar takes the keyboard when it is opened on purpose (tray, shortcut, a notice); the pointer at the edge does not
     // Asked for at once it is ignored while the surface is still sliding in from off screen (live check 2026-11-19: the window never

@@ -12,10 +12,16 @@ taking a screenshot after each step:
     5  the pointer pushed against the right screen edge opens it after the dwell WITHOUT taking the keyboard
     6  ShowApprovals (what a clicked notice and the tray call) opens it
     7  a third launch toggles it closed again; --show opens, --hide closes
+    N-415c (Bert 2026-12-21): 5e a sidebar the pointer opened slides away after the pointer leaves; 5f one opened on purpose after the
+    pointer opened it (ShowApprovals: the tray, a notice) stays; 6b one opened that way stays with the pointer away
 
 Usage: python tools/vm/sidebar_check.py ISO OUTDIR(no spaces in the path) PANEL_BINARY LAYERSHELL_TGZ
 """
+import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -40,6 +46,31 @@ def click_in_sidebar(vm):
         vm.monitor("mouse_move -12 -9")
     vm.monitor("mouse_button 1")
     vm.monitor("mouse_button 0")
+
+
+def use_ps2(vm):
+    """Make the relative PS/2 mouse the active one again: with the tablet active mouse_move is absolute and a jump to the corner never
+    pushes against the edge the way a relative move that is clamped there does (live runs 2026-12-21: IsOpen stayed false)."""
+    info = vm.monitor_text("info mice")
+    for line in info.splitlines():
+        if "PS/2" in line and "#" in line:
+            digits = "".join(c for c in line.split("#")[1].split(":")[0] if c.isdigit())
+            if digits:
+                vm.monitor(f"mouse_set {digits}")
+                return True
+    return False
+
+
+def at_edge(vm):
+    """Relative moves, clamped by the screen: slam to the top left, then to the top right, which pushes the pointer against the edge."""
+    vm.monitor("mouse_move -4000 0")
+    time.sleep(0.5)
+    vm.monitor("mouse_move 4000 0")
+
+
+def away(vm):
+    """Back to the top left corner: well away from the right edge and from the sidebar."""
+    vm.monitor("mouse_move -4000 0")
 
 
 def input_changed(a, b):
@@ -76,7 +107,11 @@ def panels(vm):
 
 
 def main(iso, out, binary, tgz):
-    vm = livevm.Vm(iso, out, tablet=True)   # an absolute pointer, to click exactly where the test means
+    # With the USB tablet present (an absolute pointer, to click exactly where a test means) the pointer pushed against the screen edge never
+    # reached the edge strip in the live runs of 2026-12-21, old panel and new alike; NISSE_CHECK_NO_TABLET=1 leaves the tablet out, so the
+    # PS/2 mouse is the only pointer (as in the first runs of 2026-11-19).
+    notablet = os.environ.get("NISSE_CHECK_NO_TABLET") == "1"
+    vm = livevm.Vm(iso, out, tablet=not notablet)
     results = []
 
     def check(name, ok, detail=""):
@@ -87,9 +122,21 @@ def main(iso, out, binary, tgz):
         vm.login()
         vm.prepare_session()
         vm.true_colors()
-        print('tablet is the active mouse:', vm.use_tablet(), flush=True)
-        vm.put("/tmp/nisse-panel", Path(binary).read_bytes())
-        vm.put("/tmp/layershell.tgz", Path(tgz).read_bytes())
+        if not notablet:
+            print('tablet is the active mouse:', vm.use_tablet(), flush=True)
+        # Typing 3 MB through the serial console takes over an hour: the two files are served on this computer's loopback (the guest sees
+        # it as 10.0.2.2 with user networking, as tools/vm/serve_scripts.sh does) and fetched with curl.
+        served = Path(tempfile.mkdtemp(prefix="sbserve"))
+        shutil.copy(binary, served / "nisse-panel")
+        shutil.copy(tgz, served / "layershell.tgz")
+        server = subprocess.Popen([sys.executable, "-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", str(served)],
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(1)
+        try:
+            vm.sh("curl -fsS http://10.0.2.2:8765/nisse-panel -o /tmp/nisse-panel && curl -fsS http://10.0.2.2:8765/layershell.tgz -o /tmp/layershell.tgz && ls -l /tmp/nisse-panel /tmp/layershell.tgz", 180)
+        finally:
+            server.terminate()
+            shutil.rmtree(served, ignore_errors=True)
         vm.sh("mkdir -p $HOME/lsq && tar xzf /tmp/layershell.tgz -C $HOME/lsq && chmod +x /tmp/nisse-panel", 60)
         vm.shot("00-before.png")
 
@@ -124,14 +171,23 @@ def main(iso, out, binary, tgz):
         vm.sh(f"{ENV}; /tmp/nisse-panel --hide", 30)
         time.sleep(2)
 
+        if not notablet:
+            print('relative mouse is the active mouse:', use_ps2(vm), flush=True)
         # 5. the pointer pushed against the right screen edge opens it after the dwell; the pointer is then over the sidebar, and KWin
         # hands an on-demand layer surface the keyboard when it appears under the pointer: typing and Escape work from there
-        vm.monitor("mouse_move -4000 0")
+        away(vm)
         time.sleep(1)
-        vm.monitor("mouse_move 4000 0")
-        time.sleep(2.5)
+        at_edge(vm)
+        # when it opens and when it closes again: IsOpen every half second (N-415c: a pointer-opened sidebar must not slide away while the
+        # pointer is still at the edge)
+        timeline = []
+        for _ in range(6):
+            time.sleep(0.5)
+            timeline.append("1" if is_open(vm) else "0")
+        print("5 (info) IsOpen every 0.5 s after the pointer reached the edge: " + "".join(timeline), flush=True)
         vm.shot("05-pointer-at-edge.png")
-        check("5 the pointer at the right edge opens it", is_open(vm) is True, f"IsOpen={is_open(vm)}")
+        edge_works = is_open(vm) is True
+        check("5 the pointer at the right edge opens it", edge_works, f"IsOpen={is_open(vm)}")
         keys_before = key_presses(vm)
         for ch in "hi":
             vm.monitor(f"sendkey {ch}")
@@ -143,7 +199,7 @@ def main(iso, out, binary, tgz):
         time.sleep(2)
         vm.shot("05c-escape.png")
         check("5c Escape closes the sidebar", is_open(vm) is False, f"IsOpen={is_open(vm)}")
-        vm.monitor("mouse_move -4000 0")
+        away(vm)
         time.sleep(1)
         vm.sh(f"{ENV}; /tmp/nisse-panel --show", 30)
         time.sleep(2)
@@ -151,11 +207,38 @@ def main(iso, out, binary, tgz):
         time.sleep(2)
         check("5d --hide closes it", is_open(vm) is False, f"IsOpen={is_open(vm)}")
 
+        # 5e. N-415c: opened by the pointer, it slides away half a second after the pointer has left the edge and the panel. Needs the edge
+        # push to work at all: in the QEMU harness of 2026-12-21 it did not (the unchanged panel too, with or without the USB tablet), so
+        # these two steps are skipped, not failed, when step 5 did not open it. The rules are proven by the unit tests (panel/tests/tst_sidebar.cpp).
+        if edge_works:
+            at_edge(vm)
+            time.sleep(2.5)
+            check("5e the pointer at the edge opens it again", is_open(vm) is True, f"IsOpen={is_open(vm)}")
+            away(vm)
+            time.sleep(3)
+            vm.shot("05e-pointer-left.png")
+            check("5e it slides away when the pointer leaves", is_open(vm) is False, f"IsOpen={is_open(vm)}")
+
+            # 5f. opened by the pointer, then on purpose (the tray, a notice): now it stays whatever the pointer does
+            at_edge(vm)
+            time.sleep(2.5)
+            vm.sh("busctl --user call org.nisse.Panel /org/nisse/Panel org.nisse.Panel ShowApprovals 2>&1", 20)
+            time.sleep(1)
+            away(vm)
+            time.sleep(3)
+            check("5f opened on purpose after the pointer opened it: it stays", is_open(vm) is True, f"IsOpen={is_open(vm)}")
+            vm.sh(f"{ENV}; /tmp/nisse-panel --hide", 30)
+            time.sleep(2)
+        else:
+            print("5e, 5f (skipped): the pointer never reached the edge strip in this harness, so the pointer-opened rules were not seen live", flush=True)
+
         # 6. what a clicked notice and the tray call
         vm.sh("busctl --user call org.nisse.Panel /org/nisse/Panel org.nisse.Panel ShowApprovals 2>&1", 20)
         time.sleep(3)
         vm.shot("06-show-approvals.png")
         check("6 ShowApprovals opens the sidebar", is_open(vm) is True, f"IsOpen={is_open(vm)}")
+        time.sleep(3)
+        check("6b opened that way it stays with the pointer away", is_open(vm) is True, f"IsOpen={is_open(vm)}")
 
         # 7. toggling, --show, --hide
         vm.sh(f"{ENV}; /tmp/nisse-panel", 30)

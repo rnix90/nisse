@@ -145,6 +145,176 @@ private slots:
         QCOMPARE(changed.count(), 0);
     }
 
+    // ---- N-415c (Bert, 2026-12-21): a panel opened by the pointer at the edge slides away when the pointer leaves it; any other way of
+    // opening still stays open until closed. Decided: half a second to leave (here a few tens of ms), typed text and keyboard focus keep it
+    // open, a click inside does not pin it.
+    std::unique_ptr<Sidebar> makeEdgeOpened(int leaveMs = 40)
+    {
+        auto s = make(0, 20);
+        s->setLeaveMs(leaveMs);
+        s->edgeEntered();
+        for (int i = 0; i < 100 && !s->isOpen(); ++i)
+            QTest::qWait(10);
+        return s; // (an edge that did not open it makes the test that uses this fail on its own first check)
+    }
+
+    void anEdgeOpenedSidebarSlidesAwayAfterThePointerLeavesTheEdge()
+    {
+        auto s = makeEdgeOpened(60);
+        s->edgeLeft(); // the pointer moved away from the screen edge, and it is not over the panel
+        QTest::qWait(20);
+        QVERIFY2(s->isOpen(), "not at once: a slip off the edge must not close it");
+        QTRY_VERIFY_WITH_TIMEOUT(!s->isOpen(), 1000);
+    }
+
+    void itStaysWhileThePointerIsOnTheEdgeAndNeverLeavesIt()
+    {
+        auto s = makeEdgeOpened(30);
+        QTest::qWait(150);
+        QVERIFY(s->isOpen());
+    }
+
+    void comingBackWithinTheDelayKeepsItOpen()
+    {
+        auto s = makeEdgeOpened(80);
+        s->edgeLeft();
+        QTest::qWait(20);
+        s->edgeEntered();
+        QTest::qWait(200);
+        QVERIFY(s->isOpen());
+    }
+
+    void thePointerOverThePanelKeepsItOpenAndLeavingItStartsTheClock()
+    {
+        auto s = makeEdgeOpened(40);
+        s->pointerEntered();
+        s->edgeLeft(); // from the edge strip into the panel
+        QTest::qWait(150);
+        QVERIFY2(s->isOpen(), "the pointer is over the panel");
+        s->pointerLeft();
+        QTRY_VERIFY_WITH_TIMEOUT(!s->isOpen(), 1000);
+    }
+
+    void textTypedInTheAskBoxKeepsItOpenUntilItIsGone()
+    {
+        auto s = makeEdgeOpened(40);
+        s->setTyping(true);
+        s->edgeLeft();
+        QTest::qWait(150);
+        QVERIFY2(s->isOpen(), "a question being typed is not lost to a mouse move");
+        s->setTyping(false); // sent or cleared
+        QTRY_VERIFY_WITH_TIMEOUT(!s->isOpen(), 1000);
+    }
+
+    void keyboardFocusKeepsItOpenAndAClickInsideDoesNotPinIt()
+    {
+        auto s = makeEdgeOpened(40);
+        s->panelPressed(); // clicked in it, which gives it the keyboard
+        s->setFocused(true);
+        s->edgeLeft();
+        QTest::qWait(150);
+        QVERIFY2(s->isOpen(), "while it has the keyboard");
+        s->setFocused(false); // clicked elsewhere
+        QTRY_VERIFY_WITH_TIMEOUT(!s->isOpen(), 1000); // not pinned: it still slides away
+    }
+
+    void keyboardFocusThatCameWithoutAClickDoesNotKeepItOpen()
+    {
+        // live check 2026-11-19: KWin hands a layer surface the keyboard when it appears under the pointer, which is how the edge opens it.
+        // That is not use: if it counted, a panel the pointer opened would never slide away.
+        auto s = makeEdgeOpened(40);
+        s->setFocused(true);
+        s->edgeLeft();
+        QTRY_VERIFY_WITH_TIMEOUT(!s->isOpen(), 1000);
+    }
+
+    void aClickInsideThenLosingFocusForgetsTheClick()
+    {
+        auto s = makeEdgeOpened(40);
+        s->panelPressed();
+        s->setFocused(true);
+        s->setFocused(false);
+        s->setFocused(true); // focus again later without a click
+        s->edgeLeft();
+        QTRY_VERIFY_WITH_TIMEOUT(!s->isOpen(), 1000);
+    }
+
+    void aSidebarOpenedAnyOtherWayStaysOpenWhateverThePointerDoes()
+    {
+        for (int how = 0; how < 3; ++how) {
+            auto s = make(0, 20);
+            s->setLeaveMs(20);
+            if (how == 0)
+                s->show();
+            else if (how == 1)
+                s->toggle();
+            else
+                s->reveal();
+            s->pointerEntered();
+            s->pointerLeft();
+            s->edgeEntered();
+            s->edgeLeft();
+            QTest::qWait(120);
+            QVERIFY2(s->isOpen(), qPrintable(QString::number(how)));
+        }
+    }
+
+    void openingItOnPurposeWhileItIsEdgeOpenMakesItStay()
+    {
+        // the tray click, the shortcut or a notice click on a panel the pointer opened: now it is wanted, so it stays
+        auto s = makeEdgeOpened(30);
+        s->show();
+        s->edgeLeft();
+        QTest::qWait(120);
+        QVERIFY(s->isOpen());
+    }
+
+    void closingItForgetsHowItWasOpened()
+    {
+        auto s = makeEdgeOpened(30);
+        s->hide();
+        s->show(); // opened on purpose this time
+        s->edgeLeft();
+        QTest::qWait(120);
+        QVERIFY(s->isOpen());
+    }
+
+    void aSurfaceThatWasHiddenSendsNoLeaveSoClosingForgetsWhereThePointerWas()
+    {
+        auto s = makeEdgeOpened(30);
+        s->pointerEntered();
+        s->hide(); // unmapped while the pointer was over it: no leave event ever comes
+        s->edgeEntered();
+        for (int i = 0; i < 100 && !s->isOpen(); ++i)
+            QTest::qWait(10);
+        QVERIFY(s->isOpen());
+        s->edgeLeft();
+        QTRY_VERIFY_WITH_TIMEOUT(!s->isOpen(), 1000);
+    }
+
+    void typingIsAPropertySoTheQmlCanBindIt()
+    {
+        auto s = make();
+        QVERIFY(s->property("typing").isValid());
+        QVERIFY(s->setProperty("typing", true));
+        QCOMPARE(s->property("typing").toBool(), true);
+    }
+
+    void theEventsOfAClosedSidebarDoNothing()
+    {
+        auto s = make(0, 20);
+        s->setLeaveMs(10);
+        QSignalSpy changed(s.get(), &Sidebar::openChanged);
+        s->pointerLeft();
+        s->edgeLeft();
+        s->setTyping(true);
+        s->setTyping(false);
+        s->setFocused(false);
+        QTest::qWait(60);
+        QVERIFY(!s->isOpen());
+        QCOMPARE(changed.count(), 0);
+    }
+
     void escapeClosesAnOpenSidebarAndIgnoresAClosedOne()
     {
         auto s = make();

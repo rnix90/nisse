@@ -145,6 +145,19 @@ TestCase {
         return out
     }
 
+    function test_any_sessions_unsent_text_makes_the_tabs_a_draft() {
+        // the panel's sidebar rules read this (N-415c): the box of a tab that is not showing counts too
+        stub.add(true); stub.add(true)
+        tabs.refresh()
+        compare(tabs.hasDraft, false)
+        var first = findChild(tabs, "input")
+        verify(first)
+        first.text = "half a question"
+        compare(tabs.hasDraft, true)
+        first.text = ""
+        compare(tabs.hasDraft, false)
+    }
+
     function test_the_daemon_with_no_sessions_gets_one_and_it_is_selected() {
         tabs.refresh()
         compare(ids().length, 1)

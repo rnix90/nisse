@@ -13,19 +13,24 @@
 //
 // Decided with Bert (2026-11-19): right edge; opened by the tray click (N-415b), a shortcut, a click on an approval notice and the
 // pointer pushing against the right screen edge; STAYS OPEN until closed (losing focus does not close it); floats over windows.
+// Changed 2026-12-21 (N-415c): opened by the pointer at the edge ONLY, it slides away when the pointer leaves it (see pointerLeft).
 class Sidebar : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(bool open READ isOpen NOTIFY openChanged)
+    // the Ask box holds text that was not sent: the panel the pointer opened stays (N-415c); bound from the QML
+    Q_PROPERTY(bool typing READ isTyping WRITE setTyping)
 public:
     using MarginSink = std::function<void(int margin)>;
     Sidebar(int width, MarginSink sink, QObject *parent = nullptr);
 
     bool isOpen() const { return m_open; }
+    bool isTyping() const { return m_typing; }
     int margin() const { return m_margin; }
     int width() const { return m_width; }
     void setAnimationMs(int ms) { m_animationMs = ms; }
     void setDwellMs(int ms) { m_dwellMs = ms; }
+    void setLeaveMs(int ms) { m_leaveMs = ms; }
 
     // The desktop notice for an approval is held back only when the person can already see the panel: open and focused (N-205).
     bool isViewing(bool windowActive) const { return m_open && windowActive; }
@@ -37,6 +42,15 @@ public slots:
     void toggle();
     void edgeEntered();   // the pointer is against the screen edge: open after a short dwell
     void edgeLeft();
+    // A sidebar the pointer opened at the edge slides away again when the pointer has left both the edge and the panel for a short time,
+    // unless it is being used (N-415c, Bert 2026-12-21): text typed in the Ask box, or the keyboard focus a click inside it gave it (KWin
+    // also hands the keyboard to a panel that merely appears under the pointer: that is not use). A click inside does not pin it. A panel opened any other way (tray, shortcut, notice, launcher) never slides away by itself, and opening an edge-opened one
+    // on purpose makes it one of those.
+    void pointerEntered(); // the pointer is over the panel
+    void pointerLeft();
+    void setTyping(bool typing);   // the Ask box holds text that was not sent
+    void panelPressed();           // a mouse press inside the panel
+    void setFocused(bool focused); // the panel has the keyboard
     void escapePressed(); // closes an open sidebar
     void focusLost();     // does nothing: it stays open until closed
 
@@ -50,6 +64,8 @@ private:
     void slideTo(int target);
     void settle();
     void setMargin(int m);
+    void openNow(bool fromEdge);
+    void updateAutoClose();
 
     int m_width;
     MarginSink m_sink;
@@ -60,4 +76,12 @@ private:
     bool m_mapped = false;
     QVariantAnimation m_animation;
     QTimer m_dwell;
+    QTimer m_leave;
+    int m_leaveMs = 500;
+    bool m_edgeOpened = false;
+    bool m_onEdge = false;
+    bool m_inPanel = false;
+    bool m_typing = false;
+    bool m_focused = false;
+    bool m_clicked = false; // a press inside the panel gave it the keyboard: that, not the keyboard alone, is use (see panelPressed)
 };

@@ -45,6 +45,17 @@ Item {
     }
 
     property bool creating: false
+    // any session's Ask box holds text that was not sent (N-415c)
+    property bool hasDraft: false
+    function countDrafts() {
+        var any = false
+        for (var i = 0; i < chats.count; ++i) {
+            var c = chats.itemAt(i)
+            if (c && c.hasDraft)
+                any = true
+        }
+        hasDraft = any
+    }
     property string pendingSelect: ""
     property string pendingShow: ""
 
@@ -576,8 +587,11 @@ Item {
             Repeater {
                 id: chats
                 model: tabModel
+                onItemAdded: root.countDrafts()
+                onItemRemoved: root.countDrafts()
                 delegate: ChatView {
                     required property string sid
+                    onHasDraftChanged: root.countDrafts()
                     required property bool restored
                     anchors.fill: parent
                     client: root.client

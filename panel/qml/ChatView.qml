@@ -13,6 +13,8 @@ Item {
     property int replyIndex: -1
     // True from a click on Stop until the daemon's done signal arrives.
     property bool stopRequested: false
+    // text typed in the Ask box and not sent: an edge-opened sidebar stays open while there is any (N-415c)
+    readonly property bool hasDraft: field.text.length > 0
     // Set when the daemon reported an unknown session: the id is dropped when that turn's Done arrives.
     property bool forgetSessionOnDone: false
     property alias messages: model
