@@ -118,3 +118,11 @@ Recommended: B in the first build, A for Dolphin alone only if Bert still wants 
 - Checked: 2 daemon tests of the command line (windows-like appends the line, unix-like and no choice add nothing, chat-only gets none), 1 crate test, 17 translator tests (including the object with stand-in programs), a panel test that
   only assistant bubbles are translated; the whole panel (20 test programs) and runner suites pass in the build VM.
 - NOT checked: a real Claude Code turn with the appended prompt (the flag is Claude Code's own; the stand-in `claude` only records it), and the translator in a real panel window.
+
+## Checked: the Win key and the standard folders (N-925d, 2026-12-22)
+
+- The six folders: a real `xdg-user-dirs-update` in the build VM makes Desktop, Documents, Downloads, Music, Pictures and Videos (and Templates and Public); the image's user preset enables `xdg-user-dirs.service`
+  (an ISO test already checks it). Nothing to fix.
+- The Win key: nisse's taskbar starts with Plasma's own Application Launcher (kickoff), and nothing of nisse's binds the Meta key alone (its one chord is Meta+N, a different key combination, which does not trigger
+  the bare-Meta shortcut). `tests/rpm/test_experience_basics.sh` shows that, including that its own check can see a bare binding. That the Meta key really opens the launcher is KDE's default, kept inside its
+  programs, so it can only be seen in a running session: it is part of N-925g's pictures and the real-install run.
