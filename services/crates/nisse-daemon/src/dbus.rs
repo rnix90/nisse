@@ -102,6 +102,10 @@ struct Core {
     remote: Option<Arc<RemoteAccess>>,
     /// Decides which backend a turn really goes to when one may be away (N-212, N-213).
     resolver: Arc<Resolver>,
+    /// The system's default backends file, used when the person has none (N-923d); `None` in tests, so a computer's own file never leaks in.
+    system_config: Option<PathBuf>,
+    /// The sessions already told that the AI is working offline, so the line is said once per spell offline (N-923d).
+    offline_told: Arc<std::sync::Mutex<HashSet<String>>>,
     /// The account's limit windows and the tokens used per backend (N-214).
     usage: Arc<UsageTracker>,
     /// "AI activity is stopped" (N-215): while on, nothing new runs.
@@ -433,6 +437,14 @@ impl Core {
         }
     }
 
+    /// What a person with no backends file gets: the system's default when this daemon has one, else the Max account alone.
+    fn default_config(&self) -> Config {
+        match &self.system_config {
+            Some(path) => nisse_config::default_config_from(path),
+            None => Config::default_max(),
+        }
+    }
+
     /// The configured backends, or the Max default when the file is missing or broken (broken is audited).
     fn config(&self) -> Config {
         let loaded = load(&self.config_path);
@@ -455,7 +467,7 @@ impl Core {
         drop(reported);
         match loaded {
             Ok(config) => config,
-            Err(ConfigError::NotFound) => Config::default_max(),
+            Err(ConfigError::NotFound) => self.default_config(),
             Err(_) => {
                 // A file we cannot read may have said "supervised": fail closed.
                 Config {
@@ -482,10 +494,12 @@ impl Daemon {
                 sessions: Arc::new(SessionStore::in_memory()),
                 approvals: Arc::new(ApprovalQueue::in_memory().with_audit(audit_path)),
                 remote: None,
-                resolver: Arc::new(Resolver::new(
-                    Arc::new(NetworkProber::default()),
-                    HealthOptions::default(),
-                )),
+                resolver: Arc::new(
+                    Resolver::new(Arc::new(NetworkProber::default()), HealthOptions::default())
+                        .with_connectivity(Arc::new(crate::backend::NmConnectivity::default())),
+                ),
+                offline_told: Arc::default(),
+                system_config: None,
                 usage: Arc::new(UsageTracker::in_memory()),
                 kill: Arc::new(KillSwitch::in_memory()),
                 screen_socket: None,
@@ -706,7 +720,20 @@ impl Daemon {
 
     /// Replaces how a backend's reachability is checked (tests use a switchboard instead of the network).
     pub fn with_prober(mut self, prober: Arc<dyn Prober>) -> Daemon {
-        self.core.resolver = Arc::new(Resolver::new(prober, HealthOptions::default()));
+        let connectivity = Arc::new(crate::backend::NmConnectivity::default());
+        self.core.resolver = Arc::new(Resolver::new(prober, HealthOptions::default()).with_connectivity(connectivity));
+        self
+    }
+
+    /// Where the system's default backends file is (N-923d): used when the person has no `backends.toml` of their own.
+    pub fn with_system_config(mut self, path: PathBuf) -> Daemon {
+        self.core.system_config = Some(path);
+        self
+    }
+
+    /// Replaces how the daemon learns that the internet is away (tests use a switch instead of NetworkManager).
+    pub fn with_connectivity(self, connectivity: Arc<dyn crate::backend::Connectivity>) -> Daemon {
+        self.core.resolver.set_connectivity(connectivity);
         self
     }
 
@@ -1275,7 +1302,14 @@ async fn run_turn(core: &Core, emitter: &SignalEmitter<'static>, session_id: &st
             return;
         }
     };
-    if let Some(note) = &resolved.note {
+    // One line per spell offline: said on the first turn that steps down, not repeated, and said again after the internet has been back.
+    let say_note = if resolved.offline {
+        core.offline_told.lock().expect("offline_told lock").insert(session_id.to_string())
+    } else {
+        core.offline_told.lock().expect("offline_told lock").remove(session_id);
+        true
+    };
+    if let Some(note) = resolved.note.as_ref().filter(|_| say_note) {
         core.audit(
             Some(session_id),
             "daemon",
@@ -1303,6 +1337,7 @@ async fn run_turn(core: &Core, emitter: &SignalEmitter<'static>, session_id: &st
         prompt: text,
         kind: backend.kind,
         model: backend.model.clone(),
+        chat_only: resolved.offline,
         env: {
             let mut env = claude_env_with_key(backend, api_key.as_deref());
             // In nisse's limited sudo mode a session's sudo asks through a popup (N-306a): its shell finds the shim first.
@@ -1584,7 +1619,7 @@ impl Daemon {
     async fn get_config(&self) -> String {
         let (config, source, error) = match load(&self.core.config_path) {
             Ok(config) => (config, "file", None),
-            Err(ConfigError::NotFound) => (Config::default_max(), "default", None),
+            Err(ConfigError::NotFound) => (self.core.default_config(), "default", None),
             Err(e) => (self.core.config(), "broken", Some(e.to_string())),
         };
         serde_json::json!({

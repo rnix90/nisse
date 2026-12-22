@@ -215,6 +215,8 @@ Item {
         d.backends[i].name = name
         if (d.main === old)
             d.main = name
+        if (d.offline === old)
+            d.offline = name
         for (var cat in d.routes)
             if (d.routes[cat] === old)
                 d.routes[cat] = name
@@ -237,6 +239,8 @@ Item {
         }
         var d = copy()
         d.backends.splice(i, 1)
+        if (d.offline === name)
+            d.offline = null
         for (var cat in d.routes)
             if (d.routes[cat] === name)
                 delete d.routes[cat]

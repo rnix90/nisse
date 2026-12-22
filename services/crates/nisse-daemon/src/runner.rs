@@ -72,6 +72,9 @@ pub struct RunRequest {
     pub kind: nisse_config::BackendKind,
     /// The backend's model, for a provider CLI that takes one; Claude Code reads it from `env`.
     pub model: Option<String>,
+    /// The turn stepped down to the local model (N-923d): no tools, a short system prompt and no project settings, because the full agent
+    /// prompt is thousands of tokens that a small model on a small computer cannot read in a useful time.
+    pub chat_only: bool,
 }
 
 /// What a debug print of a request shows: never the environment (it can hold a provider's key, N-921f) or the message.
@@ -84,6 +87,7 @@ impl std::fmt::Debug for RunRequest {
             .field("authority", &self.authority)
             .field("kind", &self.kind)
             .field("model", &self.model)
+            .field("chat_only", &self.chat_only)
             .finish_non_exhaustive()
     }
 }
@@ -648,6 +652,11 @@ fn spawn_stdin_writer(mut stdin: tokio::process::ChildStdin) -> UnboundedSender<
     tx
 }
 
+/// What a turn that stepped down to the local model is told (N-923d). Short on purpose: a small model reads a long prompt slowly.
+const CHAT_ONLY_PROMPT: &str = "You are nisse, the assistant on this computer, answering offline with a small local model. \
+Answer questions and describe pictures, briefly and plainly. You cannot run tools or change anything on this computer right now; \
+if asked to, say so in one sentence.";
+
 impl ClaudeCliRunner {
     /// Runs the CLI once for `req` under the watchdog.
     async fn attempt(&self, req: &RunRequest, tx: &Sender<RunEvent>) -> Attempt {
@@ -678,7 +687,11 @@ impl ClaudeCliRunner {
         if let Some(settings) = &self.settings {
             cmd.arg("--settings").arg(settings);
         }
+        if req.chat_only {
+            cmd.args(["--tools", "", "--system-prompt", CHAT_ONLY_PROMPT, "--setting-sources", "", "--strict-mcp-config"]);
+        }
         match req.authority {
+            Authority::Autonomous if req.chat_only => {}
             Authority::Autonomous => {
                 cmd.arg("--dangerously-skip-permissions");
             }

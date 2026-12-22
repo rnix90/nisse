@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        51%{?dist}
+Release:        52%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -143,6 +143,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-52
+- Offline step-down (N-923d): with the internet away, a turn for a backend that needs it runs on the config's offline backend as chat only, and the chat is told once per spell offline; the system's default backends file is read when the person has none; the config gained `offline`
+
 * Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-51
 - N-921b and N-921f: backends of kind codex, gemini, grok (a vendor's own CLI signed in as the person) and api (another company's Anthropic-compatible address with a key kept in the wallet); a driver runner and a router that picks the runner by backend kind; a turn for an api backend reads its key from the wallet and nowhere else; a provider with no driver says so and never falls back to Claude Code
 

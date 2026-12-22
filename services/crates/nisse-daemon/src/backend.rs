@@ -84,6 +84,61 @@ impl Prober for NetworkProber {
     }
 }
 
+/// The line the chat gets, once per spell offline, when a turn steps down to the local model (N-923d).
+pub const OFFLINE_NOTE: &str = "Working offline with the local model.";
+
+/// Whether this computer can reach the internet right now.
+#[async_trait]
+pub trait Connectivity: Send + Sync {
+    async fn online(&self) -> bool;
+}
+
+/// NetworkManager's `Connectivity` value as online or not: 0 unknown (believed, so a machine with no NetworkManager is never cut off), 1 none,
+/// 2 behind a captive portal, 3 limited (connected to a network with no way out), 4 full.
+pub fn connectivity_is_online(value: u32) -> bool {
+    matches!(value, 0 | 4)
+}
+
+/// The real answer: NetworkManager's own periodic check, read from the system bus. Any trouble reading it counts as online, so a missing
+/// NetworkManager or bus never turns the cloud off.
+pub struct NmConnectivity {
+    timeout: Duration,
+}
+
+impl NmConnectivity {
+    pub fn new(timeout: Duration) -> NmConnectivity {
+        NmConnectivity { timeout }
+    }
+}
+
+impl Default for NmConnectivity {
+    fn default() -> Self {
+        NmConnectivity::new(Duration::from_secs(2))
+    }
+}
+
+#[async_trait]
+impl Connectivity for NmConnectivity {
+    async fn online(&self) -> bool {
+        let read = async {
+            let conn = zbus::Connection::system().await.ok()?;
+            let proxy = zbus::Proxy::new(
+                &conn,
+                "org.freedesktop.NetworkManager",
+                "/org/freedesktop/NetworkManager",
+                "org.freedesktop.NetworkManager",
+            )
+            .await
+            .ok()?;
+            proxy.get_property::<u32>("Connectivity").await.ok()
+        };
+        match tokio::time::timeout(self.timeout, read).await {
+            Ok(Some(value)) => connectivity_is_online(value),
+            _ => true,
+        }
+    }
+}
+
 /// How long a result is believed, and how much proof a backend that was down needs.
 #[derive(Debug, Clone, Copy)]
 pub struct HealthOptions {
@@ -125,6 +180,8 @@ pub struct Resolution {
     pub fell_back: bool,
     /// A line for the chat when `fell_back`.
     pub note: Option<String>,
+    /// The turn stepped down to the local model because the internet is away (N-923d): chat and pictures only, no tools.
+    pub offline: bool,
 }
 
 /// Nothing that could be tried is reachable.
@@ -161,6 +218,7 @@ pub struct Resolver {
     prober: Arc<dyn Prober>,
     opts: HealthOptions,
     entries: Mutex<HashMap<String, Entry>>,
+    connectivity: std::sync::Mutex<Option<Arc<dyn Connectivity>>>,
 }
 
 impl Resolver {
@@ -169,7 +227,20 @@ impl Resolver {
             prober,
             opts,
             entries: Mutex::new(HashMap::new()),
+            connectivity: std::sync::Mutex::new(None),
         }
+    }
+
+    /// Lets a turn for a backend that needs the internet step down to the config's offline backend while it is away. Without it
+    /// (the default) the internet is believed to be there.
+    pub fn with_connectivity(self, connectivity: Arc<dyn Connectivity>) -> Resolver {
+        self.set_connectivity(connectivity);
+        self
+    }
+
+    /// The same, for a resolver that is already shared.
+    pub fn set_connectivity(&self, connectivity: Arc<dyn Connectivity>) {
+        *self.connectivity.lock().expect("connectivity lock") = Some(connectivity);
     }
 
     /// Whether the backend can be used now. Only an Ollama backend is probed, at most once per remembered period: the Max account,
@@ -232,6 +303,27 @@ impl Resolver {
     /// The backend to use for `requested`: itself when it is reachable, else the first reachable one in its fallback
     /// chain. `Err` lists what was tried.
     pub async fn resolve(&self, config: &Config, requested: &Backend) -> Result<Resolution, Unreachable> {
+        // The internet is away and this backend needs it: the offline backend the config names, or the normal path when none is named.
+        if requested.needs_internet() {
+            let connectivity = self.connectivity.lock().expect("connectivity lock").clone();
+            if let (Some(connectivity), Some(local)) = (connectivity, config.offline_backend()) {
+                if !connectivity.online().await {
+                    if self.is_up(local).await {
+                        return Ok(Resolution {
+                            backend: local.clone(),
+                            requested: requested.name.clone(),
+                            fell_back: true,
+                            note: Some(OFFLINE_NOTE.to_string()),
+                            offline: true,
+                        });
+                    }
+                    return Err(Unreachable {
+                        tried: vec![local.name.clone()],
+                        switched_off: false,
+                    });
+                }
+            }
+        }
         let mut tried = Vec::new();
         let chain = config.fallback_chain(requested);
         for (index, candidate) in std::iter::once(requested).chain(chain.iter().copied()).enumerate() {
@@ -248,6 +340,7 @@ impl Resolver {
                     requested: requested.name.clone(),
                     fell_back,
                     note,
+                    offline: false,
                 });
             }
             tried.push(candidate.name.clone());

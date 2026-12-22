@@ -37,6 +37,7 @@ async fn main() -> zbus::Result<()> {
     )
     .with_state_file(sessions_file.clone())
     .with_approvals_file(nisse_daemon::approvals::approvals_path_beside(&sessions_file))
+    .with_system_config(nisse_config::SYSTEM_CONFIG.into())
     .with_remote_access(remote_options(&sessions_file))
     .with_usage_file(sessions_file.with_file_name("usage.json"))
     .with_killswitch_file(sessions_file.with_file_name("killswitch.json"))

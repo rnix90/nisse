@@ -145,3 +145,19 @@ model, fallback; renaming and removing follow every reference), the main backend
 Claude"). Not edited there: the
 CLI hang limit (still `NISSE_CLI_HUNG_SECS` in the daemon's environment, default 10 minutes) and the guardrail hold (derived
 from the approval wait, capped at 1100 seconds).
+
+## When the internet is away (N-923d)
+
+`offline = "NAME"` at the top of the file names the backend a turn steps down to when the computer has no way out to the internet. It must be an
+Ollama backend (the local model; the Max account and the provider CLIs need the internet themselves). While offline, a turn for the Max account, a
+provider CLI or an `api` backend (an `api` backend at a private home-network address needs no internet and is left alone) runs on the offline backend as
+chat only: Claude Code is started with no tools, a short system prompt and no project settings, because the full agent prompt is thousands of tokens that a
+small model on a small computer cannot read in a useful time (`docs/local-model.md`). The chat is told once per spell offline: "Working offline with the
+local model." It is said again after the internet has been back and goes away again. With no `offline` key nothing steps down.
+
+Whether the internet is away is NetworkManager's own connectivity check (none, behind a captive portal and limited all count as away); when NetworkManager
+or the system bus cannot be read, the internet is believed to be there, so a computer without it is never cut off from the cloud.
+
+The system's own file, `/etc/nisse/backends.toml` (shipped by `nisse-local-model`), is the config of anyone with no `backends.toml` of their own: the Max
+account as main, the local model as `local`, and `offline = "local"`. A file Settings writes takes its place. A damaged system file falls back to the Max
+account alone.

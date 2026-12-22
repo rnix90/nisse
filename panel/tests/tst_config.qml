@@ -323,6 +323,30 @@ TestCase {
         compare(view.backendField(0, "fallback"), "", "a fallback that pointed at it is cleared")
     }
 
+    // N-923d: the backend the AI steps down to offline is one of the entries, so renaming or removing it must not leave the setting pointing at nothing
+    function test_the_offline_backend_follows_a_rename_and_is_cleared_by_a_removal() {
+        var c = baseConfig()
+        c.offline = "here"
+        stub.reply = { config: c, source: "file", error: null, path: "/x" }
+        view.load()
+        view.renameBackend(1, "desk")
+        compare(view.payload().offline, "desk", "the rename is followed")
+        view.removeBackend(1)
+        verify(view.payload().offline === null || view.payload().offline === undefined, "removing it clears the setting")
+        mouseClick(findChild(view, "saveButton"))
+        verify(stub.saved[stub.saved.length - 1].offline === null || stub.saved[stub.saved.length - 1].offline === undefined)
+    }
+
+    function test_the_offline_backend_is_saved_as_it_was_read() {
+        var c = baseConfig()
+        c.offline = "here"
+        stub.reply = { config: c, source: "file", error: null, path: "/x" }
+        view.load()
+        view.setBackendField(1, "model", "qwen3-vl:8b")
+        mouseClick(findChild(view, "saveButton"))
+        compare(stub.saved[stub.saved.length - 1].offline, "here", "a save keeps the offline backend")
+    }
+
     function test_the_main_backend_cannot_be_removed() {
         view.removeBackend(0)
         compare(view.backendNames().length, 2)

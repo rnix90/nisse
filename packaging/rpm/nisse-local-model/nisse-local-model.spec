@@ -3,7 +3,7 @@
 
 Name:           nisse-local-model
 Version:        0.1
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        The service for nisse's local model
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -19,6 +19,7 @@ Source2:        nisse-ollama-proxy.service
 Source3:        nisse-ollama.service
 Source4:        nisse-ollama-wait
 Source5:        85-nisse-local-model.preset
+Source6:        backends.toml
 
 %description
 Starts nisse's local model only when something asks for it, on this computer's loopback address, and stops it after a quiet spell so it holds no
@@ -36,6 +37,7 @@ install -Dpm 0644 %{SOURCE2} %{buildroot}%{_unitdir}/nisse-ollama-proxy.service
 install -Dpm 0644 %{SOURCE3} %{buildroot}%{_unitdir}/nisse-ollama.service
 install -Dpm 0755 %{SOURCE4} %{buildroot}%{_libexecdir}/nisse/nisse-ollama-wait
 install -Dpm 0644 %{SOURCE5} %{buildroot}%{_presetdir}/85-nisse-local-model.preset
+install -Dpm 0644 %{SOURCE6} %{buildroot}%{_sysconfdir}/nisse/backends.toml
 
 %post
 %systemd_post nisse-ollama.socket
@@ -54,8 +56,12 @@ install -Dpm 0644 %{SOURCE5} %{buildroot}%{_presetdir}/85-nisse-local-model.pres
 %dir %{_libexecdir}/nisse
 %{_libexecdir}/nisse/nisse-ollama-wait
 %{_presetdir}/85-nisse-local-model.preset
+%config(noreplace) %{_sysconfdir}/nisse/backends.toml
 
 %changelog
+* Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
+- Ships /etc/nisse/backends.toml: the Max account plus the local model it steps down to when the internet is away (N-923d)
+
 * Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-2
 - The server uses its own writable model folder linked to the baked-in files: Ollama 0.40 writes a metadata folder into its model folder and /usr is read-only
 

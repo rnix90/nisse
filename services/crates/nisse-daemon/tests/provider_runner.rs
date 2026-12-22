@@ -70,6 +70,7 @@ fn request(kind: BackendKind, resume: bool) -> RunRequest {
         approvals: None,
         kind,
         model: None,
+        chat_only: false,
     }
 }
 

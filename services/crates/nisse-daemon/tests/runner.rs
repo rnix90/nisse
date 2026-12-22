@@ -39,6 +39,7 @@ fn request(resume: bool) -> RunRequest {
         approvals: None,
         kind: nisse_config::BackendKind::Max,
         model: None,
+        chat_only: false,
     }
 }
 
@@ -439,4 +440,30 @@ fn counting_out_below_zero_stays_at_zero() {
     n.store(2, Ordering::SeqCst);
     nisse_daemon::runner::count_out(&n);
     assert_eq!(n.load(Ordering::SeqCst), 1);
+}
+
+// N-923d: a turn that stepped down to the local model is chat only: no tools, no project settings, and a short system prompt, because the
+// full agent prompt is thousands of tokens and a small model on a small computer cannot read it in a useful time (docs/local-model.md).
+#[tokio::test]
+async fn a_chat_only_turn_carries_no_tools_and_a_short_system_prompt() {
+    let (bin, dir) = fake_claude("chat-only", "echo \"$@\" > \"$(dirname \"$0\")/args.txt\"");
+    let mut req = request(false);
+    req.chat_only = true;
+    collect(&ClaudeCliRunner::new().with_binary(bin), req).await;
+    let args = fs::read_to_string(dir.join("args.txt")).unwrap();
+    assert!(args.contains("--tools  --system-prompt "), "an empty tool list, then the short system prompt: {args}");
+    assert!(args.contains("--setting-sources"), "{args}");
+    assert!(args.contains("--strict-mcp-config"), "{args}");
+    assert!(!args.contains("--dangerously-skip-permissions"), "no tools, so nothing to skip permissions for: {args}");
+    assert!(args.contains("offline") && args.contains("cannot run tools"), "the prompt says what it is: {args}");
+}
+
+#[tokio::test]
+async fn a_normal_turn_has_none_of_the_chat_only_arguments() {
+    let (bin, dir) = fake_claude("not-chat-only", "echo \"$@\" > \"$(dirname \"$0\")/args.txt\"");
+    collect(&ClaudeCliRunner::new().with_binary(bin), request(false)).await;
+    let args = fs::read_to_string(dir.join("args.txt")).unwrap();
+    for flag in ["--tools", "--system-prompt", "--setting-sources", "--strict-mcp-config"] {
+        assert!(!args.contains(flag), "{flag} in {args}");
+    }
 }

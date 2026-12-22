@@ -920,3 +920,106 @@ fn the_panel_is_told_each_api_keys_wallet_name_and_never_the_key() {
     assert_eq!(json["backends"][1]["key_secret"], "api-key-deepseek");
     assert!(json["backends"][0]["key_secret"].is_null(), "only an api backend has one");
 }
+
+// N-923d: the backend the AI steps down to when the internet is away.
+const OFFLINE_SAMPLE: &str = r#"
+main = "max"
+offline = "local"
+
+[[backends]]
+name = "max"
+kind = "max"
+
+[[backends]]
+name = "local"
+kind = "ollama"
+base_url = "http://127.0.0.1:11434"
+model = "qwen3-vl:2b-instruct"
+"#;
+
+#[test]
+fn the_offline_backend_is_read_and_defaults_to_none() {
+    let cfg = load(&write("offline-on", OFFLINE_SAMPLE)).unwrap();
+    assert_eq!(cfg.offline.as_deref(), Some("local"));
+    assert_eq!(cfg.offline_backend().map(|b| b.name.as_str()), Some("local"));
+    let plain = load(&write("offline-none", SAMPLE)).unwrap();
+    assert_eq!(plain.offline, None);
+    assert!(plain.offline_backend().is_none());
+}
+
+#[test]
+fn an_offline_backend_that_does_not_exist_is_rejected() {
+    let text = OFFLINE_SAMPLE.replace("offline = \"local\"", "offline = \"nowhere\"");
+    let err = load(&write("offline-unknown", &text)).unwrap_err();
+    assert!(matches!(err, ConfigError::UnknownOffline(ref n) if n == "nowhere"), "{err:?}");
+}
+
+#[test]
+fn an_offline_backend_must_be_an_ollama_one() {
+    // the Max account needs the internet itself: stepping down to it would not help
+    let text = OFFLINE_SAMPLE.replace("offline = \"local\"", "offline = \"max\"");
+    let err = load(&write("offline-max", &text)).unwrap_err();
+    assert!(matches!(err, ConfigError::OfflineNeedsOllama(ref n) if n == "max"), "{err:?}");
+}
+
+#[test]
+fn the_offline_backend_survives_toml_and_json_round_trips() {
+    let cfg = load(&write("offline-rt", OFFLINE_SAMPLE)).unwrap();
+    let again = load(&write("offline-rt2", &cfg.to_toml())).unwrap();
+    assert_eq!(again.offline.as_deref(), Some("local"));
+    let json = Config::from_json(&cfg.to_json()).unwrap();
+    assert_eq!(json.offline.as_deref(), Some("local"));
+    // and a config with none writes no key at all
+    let plain = load(&write("offline-rt3", SAMPLE)).unwrap();
+    assert!(!plain.to_toml().contains("offline"));
+}
+
+fn api_at(url: &str) -> Backend {
+    Backend {
+        name: "x".into(),
+        kind: BackendKind::Api,
+        base_url: Some(url.into()),
+        model: Some("m".into()),
+        fallback: None,
+    }
+}
+
+#[test]
+fn which_backends_need_the_internet() {
+    let cfg = load(&write("needs-net", OFFLINE_SAMPLE)).unwrap();
+    assert!(cfg.backends[0].needs_internet(), "the Max account does");
+    assert!(!cfg.backends[1].needs_internet(), "Ollama is on this computer or the home network");
+    for url in ["https://api.deepseek.com/anthropic", "http://gateway.example:4000", "http://8.8.8.8:4000"] {
+        assert!(api_at(url).needs_internet(), "{url}");
+    }
+    for url in ["http://192.168.1.5:4000", "http://10.0.0.2:4000", "http://127.0.0.1:4000", "http://169.254.1.1:4000", "http://[::1]:4000"] {
+        assert!(!api_at(url).needs_internet(), "{url}");
+    }
+}
+
+// N-923d: the system's default config, shipped by the local model's package, is what a person who has set nothing up gets.
+fn shipped_default() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../packaging/rpm/nisse-local-model/backends.toml")
+}
+
+#[test]
+fn the_shipped_default_config_is_valid_and_steps_down_to_the_baked_in_model() {
+    let cfg = load(&shipped_default()).expect("the shipped backends.toml loads");
+    assert_eq!(cfg.main, "max");
+    assert_eq!(cfg.main_backend().kind, BackendKind::Max);
+    let local = cfg.offline_backend().expect("the shipped config names an offline backend");
+    assert_eq!(local.kind, BackendKind::Ollama);
+    assert_eq!(local.base_url.as_deref(), Some("http://127.0.0.1:11434"), "the socket of the local model service");
+    assert_eq!(local.model.as_deref(), Some("qwen3-vl:2b-instruct"), "the model nisse-model-qwen3-vl installs");
+}
+
+#[test]
+fn the_default_config_is_the_system_file_when_there_is_one_else_the_max_account() {
+    let from_file = nisse_config::default_config_from(&shipped_default());
+    assert_eq!(from_file.offline.as_deref(), Some("local"));
+    let missing = nisse_config::default_config_from(&PathBuf::from("/nonexistent/nisse/backends.toml"));
+    assert_eq!(missing.backends.len(), 1);
+    assert_eq!(missing.offline, None);
+    let broken = nisse_config::default_config_from(&write("broken-default", "main = [\n"));
+    assert_eq!(broken.backends.len(), 1, "a damaged system file must not stop the AI: it falls back to the Max account");
+}

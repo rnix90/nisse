@@ -152,6 +152,7 @@ fn a_request_never_prints_its_environment() {
         approvals: None,
         kind: nisse_config::BackendKind::Api,
         model: None,
+        chat_only: false,
     };
     let text = format!("{req:?}");
     assert!(!text.contains(KEY), "{text}");

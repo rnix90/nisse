@@ -61,6 +61,7 @@ fn supervised(hook: Option<ApprovalHook>) -> RunRequest {
         approvals: hook,
         kind: nisse_config::BackendKind::Max,
         model: None,
+        chat_only: false,
     }
 }
 

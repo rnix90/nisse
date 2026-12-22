@@ -276,6 +276,9 @@ done
 [ -L "$root/etc/systemd/system/sockets.target.wants/nisse-ollama.socket" ] || [ -L "$root/usr/lib/systemd/system/sockets.target.wants/nisse-ollama.socket" ] \
     || grep -q "^enable nisse-ollama.socket" "$root"/usr/lib/systemd/system-preset/85-nisse-local-model.preset 2>/dev/null || fail "nisse-ollama.socket is not enabled (N-923c)"
 grep -q "^ListenStream=127.0.0.1:11434" "$root/usr/lib/systemd/system/nisse-ollama.socket" || fail "the local model's socket is not on loopback only (N-923c)"
+# N-923d: the system's default backends file, so that a person who set nothing up steps down to the local model with the internet away
+grep -q '^offline = "local"' "$root/etc/nisse/backends.toml" 2>/dev/null || fail "/etc/nisse/backends.toml does not name the offline backend (N-923d)"
+grep -q 'model = "qwen3-vl:2b-instruct"' "$root/etc/nisse/backends.toml" 2>/dev/null || fail "the default config's local model is not the one the image carries (N-923d)"
 sun_unit=app-dev.lizardbyte.app.Sunshine.service
 [ -f "$root/usr/lib/systemd/user/$sun_unit" ] || fail "Sunshine's user service file is not in the image (N-507a)"
 if find "$root/etc/systemd/user" "$root/usr/lib/systemd/user" -name "$sun_unit" \( -type l -o -path '*.wants/*' -o -path '*.requires/*' \) 2>/dev/null | grep -q .; then

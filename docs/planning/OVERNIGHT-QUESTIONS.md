@@ -32,7 +32,8 @@ title, so it only half works). Recommended: B in the first build; A for Dolphin 
 Measured: full Claude Code (its tools and prompt) needs at least 4096 prompt tokens before the first word, 94 seconds on fast cores and minutes on an Atom, and the
 memory for its context does not fit 4 GB; a chat-only Claude Code answers in seconds. So offline, the local model can answer questions and describe pictures, but
 it cannot run tools that change the machine. Is chat and pictures only acceptable offline? Recommended: yes, with the panel saying so in plain words. Default
-meanwhile: chat and pictures only.
+meanwhile: chat and pictures only. This is what N-923d built: offline turns run chat only (no tools), and the chat says only "Working offline with the local
+model."; whether it should also say it cannot change the computer is the open part.
 
 ## 6. Secure Boot for the Surface kernel (N-909, N-910b)
 The linux-surface kernels are signed with their own self-signed certificate; Fedora's shim does not trust it, so Secure Boot needs a one-time interactive

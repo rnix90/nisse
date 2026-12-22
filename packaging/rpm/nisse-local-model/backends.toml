@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# nisse's default backends (N-923d), used by anyone who has no backends.toml of their own. The Max account is the main backend; with the
+# internet away, turns for it (and for every provider that needs the internet) step down to the local model, which answers questions and
+# describes pictures but runs no tools. Settings writes a person's own file, which takes the place of this one.
+main = "max"
+offline = "local"
+
+[[backends]]
+name = "max"
+kind = "max"
+
+[[backends]]
+name = "local"
+kind = "ollama"
+base_url = "http://127.0.0.1:11434"
+model = "qwen3-vl:2b-instruct"

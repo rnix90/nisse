@@ -11,7 +11,7 @@ fail=0
 ok() { echo "ok   $*"; }
 bad() { echo "FAIL $*"; fail=$((fail + 1)); }
 d=packaging/rpm/nisse-local-model
-for f in nisse-ollama.socket nisse-ollama-proxy.service nisse-ollama.service nisse-ollama-wait 85-nisse-local-model.preset nisse-local-model.spec; do
+for f in nisse-ollama.socket nisse-ollama-proxy.service nisse-ollama.service nisse-ollama-wait 85-nisse-local-model.preset backends.toml nisse-local-model.spec; do
     [ -f "$d/$f" ] && ok "$f exists" || bad "$f is missing"
 done
 [ "$fail" -eq 0 ] || { echo "FAILED: $fail"; exit 1; }
@@ -34,6 +34,8 @@ has nisse-ollama.service '^OOMScoreAdjust=[1-9]' "the kernel drops it first when
 has nisse-ollama.service '^MemoryHigh=' "the server has a memory ceiling"
 if grep -q '^WantedBy=' "$d/nisse-ollama.service" "$d/nisse-ollama-proxy.service"; then bad "a service is wanted by a target (it would start at boot)"; else ok "neither service starts at boot by itself"; fi
 has 85-nisse-local-model.preset '^enable nisse-ollama\.socket$' "the preset enables only the socket"
+has backends.toml '^offline = "local"$' "the default config steps down to the local backend when offline"
+has nisse-local-model.spec '^%config\(noreplace\) %\{_sysconfdir\}/nisse/backends\.toml$' "the default config is shipped as a config file the person's edits survive"
 bash -n "$d/nisse-ollama-wait" && ok "the wait script parses" || bad "the wait script does not parse"
 if command -v systemd-analyze >/dev/null 2>&1; then
     s="$(mktemp -d)"; cp "$d"/nisse-ollama.socket "$d"/nisse-ollama-proxy.service "$d"/nisse-ollama.service "$s"/

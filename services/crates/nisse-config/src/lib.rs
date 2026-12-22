@@ -179,6 +179,21 @@ impl Backend {
         Some(name.trim_end_matches('-').to_string())
     }
 
+    /// Whether this backend needs the internet to answer (N-923d): the Max account and the provider CLIs always do; an `api` backend does
+    /// unless its address is a loopback, private or link-local IP (a gateway at home). An Ollama backend is on this computer or the
+    /// home network. A name that is not an IP is believed to be on the internet.
+    pub fn needs_internet(&self) -> bool {
+        match self.kind {
+            BackendKind::Max | BackendKind::Codex | BackendKind::Gemini | BackendKind::Grok => true,
+            BackendKind::Ollama => false,
+            BackendKind::Api => match self.base_url.as_deref().and_then(host_of).and_then(|h| h.parse::<std::net::IpAddr>().ok()) {
+                Some(std::net::IpAddr::V4(ip)) => !(ip.is_loopback() || ip.is_private() || ip.is_link_local()),
+                Some(std::net::IpAddr::V6(ip)) => !ip.is_loopback(),
+                None => true,
+            },
+        }
+    }
+
     /// Where to connect for an Ollama backend; `None` for the Max account or an address that is not an http(s) one.
     pub fn endpoint(&self) -> Option<Endpoint> {
         if self.kind != BackendKind::Ollama {
@@ -284,10 +299,24 @@ pub struct Config {
     /// reaches the session. Strictly a boolean, so a mistyped value is an error and not a quiet "send them".
     #[serde(default = "default_eye_pictures")]
     pub eye_pictures: bool,
+    /// `offline = "NAME"` at the top of the file (N-923d): the Ollama backend the AI steps down to when the internet is away, so
+    /// that a question is still answered (chat and pictures, no tools). None when absent: nothing steps down.
+    #[serde(default)]
+    pub offline: Option<String>,
 }
 
 fn default_eye_pictures() -> bool {
     true
+}
+
+/// The system's default backends (N-923d), shipped by the local model's package: the Max account and the local model it steps down to
+/// offline. Used when a person has no `backends.toml` of their own.
+pub const SYSTEM_CONFIG: &str = "/etc/nisse/backends.toml";
+
+/// The config of a person who has set nothing up: the system's file when it loads, else the Max account alone. A damaged system file
+/// must not stop the AI, so it falls back quietly (it is a package's file, not the person's).
+pub fn default_config_from(system: &Path) -> Config {
+    load(system).unwrap_or_else(|_| Config::default_max())
 }
 
 /// The system's default eye, written by first-boot setup.
@@ -406,6 +435,10 @@ pub enum ConfigError {
     EmptyName,
     #[error("backend {backend:?} names an unknown fallback {fallback:?}")]
     UnknownFallback { backend: String, fallback: String },
+    #[error("the offline backend {0:?} is not in the configuration")]
+    UnknownOffline(String),
+    #[error("the offline backend {0:?} is not an Ollama backend: only one on this computer or the home network can answer with no internet")]
+    OfflineNeedsOllama(String),
     #[error("invalid settings: {0}")]
     Invalid(String),
     #[error("the fallbacks starting at backend {0:?} lead back to a backend already in the chain")]
@@ -429,7 +462,14 @@ impl Config {
             authority: Authority::Autonomous,
             approval_expiry_secs: default_approval_expiry_secs(),
             eye_pictures: true,
+            offline: None,
         }
+    }
+
+    /// The backend a turn steps down to when the internet is away, when one is named.
+    pub fn offline_backend(&self) -> Option<&Backend> {
+        let name = self.offline.as_deref()?;
+        self.backends.iter().find(|b| b.name == name)
     }
 
     /// Who looks at the screen: the "vision" route, else the system's default, else Claude. Unlike other kinds of work
@@ -492,6 +532,9 @@ impl Config {
         if !self.eye_pictures {
             top.insert("eye_pictures".into(), Value::Boolean(false));
         }
+        if let Some(offline) = &self.offline {
+            top.insert("offline".into(), text(offline));
+        }
         let backends: Vec<Value> = self
             .backends
             .iter()
@@ -553,6 +596,7 @@ impl Config {
             "approval_expiry_secs": self.approval_expiry_secs,
             "fallback": self.fallback_enabled,
             "eye_pictures": self.eye_pictures,
+            "offline": self.offline,
             "main": self.main,
             "backends": backends,
             "routes": self.routes,
@@ -629,6 +673,14 @@ impl Config {
             None | Some(serde_json::Value::Null) => true,
             Some(f) => f.as_bool().ok_or_else(|| bad("eye_pictures is true or false"))?,
         };
+        let offline = match obj.get("offline") {
+            None | Some(serde_json::Value::Null) => None,
+            Some(v) => match v.as_str() {
+                Some("") => None,
+                Some(name) => Some(name.to_string()),
+                None => return Err(bad("offline is a backend name")),
+            },
+        };
         Config {
             main,
             backends,
@@ -637,6 +689,7 @@ impl Config {
             authority,
             approval_expiry_secs,
             eye_pictures,
+            offline,
         }
         .validate()
     }
@@ -692,6 +745,13 @@ impl Config {
                         });
                     }
                 }
+            }
+        }
+        if let Some(offline) = &self.offline {
+            match self.backends.iter().find(|b| &b.name == offline) {
+                None => return Err(ConfigError::UnknownOffline(offline.clone())),
+                Some(b) if b.kind != BackendKind::Ollama => return Err(ConfigError::OfflineNeedsOllama(offline.clone())),
+                Some(_) => {}
             }
         }
         for backend in &self.backends {

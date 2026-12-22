@@ -77,6 +77,7 @@ fn request() -> RunRequest {
         approvals: None,
         kind: nisse_config::BackendKind::Max,
         model: None,
+        chat_only: false,
     }
 }
 
