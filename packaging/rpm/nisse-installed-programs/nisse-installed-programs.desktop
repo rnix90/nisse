@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Installed Programs
+Comment=See the programs installed on this computer and remove the ones you added.
+Exec=nisse-installed-programs
+Icon=system-software-install
+Terminal=false
+Categories=System;
+StartupWMClass=nisse-installed-programs
+NoDisplay=true

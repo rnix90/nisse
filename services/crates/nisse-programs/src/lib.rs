@@ -212,7 +212,9 @@ impl Scanner {
                 let source = if let Some((_, system)) = self.flatpak_dirs.iter().find(|(d, _)| path.starts_with(d)) {
                     Source::Flatpak { app_id: id.trim_end_matches(".desktop").to_string(), system: *system }
                 } else {
-                    match self.owners.owner(&path) {
+                    // a person's own copy of a desktop file has no package: it keeps the owner of the one it hides (the same id in a later folder)
+                    let owner = self.owners.owner(&path).or_else(|| self.dirs.iter().skip_while(|d| !path.starts_with(d)).skip(1).find_map(|d| self.owners.owner(&d.join(&id))));
+                    match owner {
                         Some(package) => Source::Rpm { package },
                         None => Source::Unknown,
                     }

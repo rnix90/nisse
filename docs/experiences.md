@@ -126,3 +126,15 @@ Recommended: B in the first build, A for Dolphin alone only if Bert still wants 
 - The Win key: nisse's taskbar starts with Plasma's own Application Launcher (kickoff), and nothing of nisse's binds the Meta key alone (its one chord is Meta+N, a different key combination, which does not trigger
   the bare-Meta shortcut). `tests/rpm/test_experience_basics.sh` shows that, including that its own check can see a bare binding. That the Meta key really opens the launcher is KDE's default, kept inside its
   programs, so it can only be seen in a running session: it is part of N-925g's pictures and the real-install run.
+
+## Built: the Installed Programs window (N-925h, 2026-12-22)
+
+`nisse-installed-programs` (Qt Quick, `programs/`): a window of its own (not the docked panel) with a search field (by name or package), one row per program with its icon, name and where it came from
+("Package: kate", "Flatpak"), an Uninstall button only where `nisse-programs` says the program can go, the refusal sentence under the programs that stay, one plain question before a removal ("Remove X from
+this computer?" with Yes and No), "Removing..." on the button being worked on (one removal at a time) and the reason under a program that could not be removed. It reads `nisse-programs list` when it opens and after every removal.
+- Only the Windows-like experience shows it: the system's menu entry is hidden (`NoDisplay`), and the experience hook `30-installed-programs` gives the person a visible copy in their own applications folder
+  (and takes it away again for the Unix-like experience). A person's copy keeps the owner of the entry it hides, so the window never lists itself as "Not a package". It is NOT in This PC (nothing of nisse's links
+  programs there; the menu is where it lives).
+- Checked: 8 store tests (a script stands in for nisse-programs), 9 window tests, `tests/rpm/test_nisse_installed_programs.sh` (the built RPM: the menu entry only for Windows-like and gone on switching back, the real window
+  starts, stays open and asks the real `nisse-programs` for the list by itself), the whole of N-925c's real removal.
+- NOT checked: the window on a screen (look, icon theme, the question box); clicking Uninstall through a real password box.

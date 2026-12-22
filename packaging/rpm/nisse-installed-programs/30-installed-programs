@@ -1,0 +1,18 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The experience hook of Installed Programs (N-925h): nisse-experience runs it at every login with the person's experience as its argument.
+# Windows-like: the person gets a visible copy of the menu entry in their own applications folder. Anything else: that copy is taken away, so Unix-like stays as it is.
+dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+name=nisse-installed-programs.desktop
+src="${NISSE_INSTALLED_PROGRAMS_DESKTOP:-/usr/share/applications/$name}"
+case "${1-}" in
+    windows-like)
+        [ -f "$src" ] || exit 0
+        mkdir -p "$dir"
+        tmp="$dir/.$name.tmp$$"
+        sed '/^NoDisplay=/d' "$src" > "$tmp" && mv -f "$tmp" "$dir/$name"
+        ;;
+    *)
+        rm -f "$dir/$name"
+        ;;
+esac

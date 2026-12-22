@@ -247,3 +247,15 @@ fn a_program_that_something_from_nisse_needs_stays_too() {
     assert!(matches!(why, Keep::NeededByNisse), "{why:?}");
     assert_eq!(why.sentence(), "Something that came with nisse needs this, so it stays.");
 }
+
+#[test]
+fn a_persons_own_copy_of_a_desktop_file_keeps_the_owner_of_the_one_it_hides() {
+    let r = rig("copy-owner");
+    let sys = desktop(&r.sys, "nisse-installed-programs.desktop", "Name=Installed Programs\nNoDisplay=true");
+    desktop(&r.user, "nisse-installed-programs.desktop", "Name=Installed Programs");
+    let s = scanner(&r.sys, &r.user, &r.fp_sys, &r.fp_user, vec![(sys, "nisse-installed-programs")], Some(&["kate"]), vec![], &[]);
+    let list = s.list();
+    assert_eq!(list.len(), 1, "the system's hidden entry is not a second program");
+    assert_eq!(list[0].source, Source::Rpm { package: "nisse-installed-programs".into() });
+    assert!(matches!(s.removal(&list[0]), Err(Keep::PartOfNisse)));
+}
