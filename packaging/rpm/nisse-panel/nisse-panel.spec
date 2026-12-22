@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        50%{?dist}
+Release:        51%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -81,6 +81,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-51
+- Settings offers Never Send Pictures to Claude when a local model is named for offline use, since it can be the eye (N-923e)
+
 * Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-50
 - Settings: renaming the backend the AI steps down to offline follows it, and removing it clears the setting (N-923d)
 

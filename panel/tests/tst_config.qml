@@ -347,6 +347,23 @@ TestCase {
         compare(stub.saved[stub.saved.length - 1].offline, "here", "a save keeps the offline backend")
     }
 
+    // N-923e: with a local model named for offline use, "Never Send Pictures to Claude" has an eye to hand the screen to on every install
+    function test_never_send_pictures_is_offered_when_the_offline_model_can_be_the_eye() {
+        var toggle = findChild(view, "neverSendPictures")
+        view.setRoute("vision", "")
+        verify(!toggle.visible, "no model eye and no offline model")
+        var c = baseConfig()
+        c.offline = "here"
+        c.routes = {}
+        stub.reply = { config: c, source: "file", error: null, path: "/x" }
+        view.load()
+        verify(toggle.visible, "the offline model is an Ollama one: it looks at the screen")
+        mouseClick(toggle)
+        mouseClick(findChild(view, "saveButton"))
+        compare(stub.saved[stub.saved.length - 1].eye_pictures, false)
+        compare(stub.saved[stub.saved.length - 1].offline, "here")
+    }
+
     function test_the_main_backend_cannot_be_removed() {
         view.removeBackend(0)
         compare(view.backendNames().length, 2)

@@ -102,6 +102,10 @@ tools hand the session words and positions only, and never fall back to Claude w
 those tools; an AI with a shell could still take a screenshot itself. The eye's `fallback` is never followed. A
 `backends.toml` or `eye.toml` that cannot be understood makes the picture tools refuse.
 
+With `eye_pictures = false` and no eye chosen anywhere (no `vision` route and no system eye), the eye is the backend named by `offline` (N-923e): the
+local model looks at the screen, so "Never Send Pictures to Claude" works on every install and not only where a person runs their own model. A person
+who has not asked for it keeps Claude as the eye, and a chosen eye (a route, or the system's) always wins.
+
 ## What is refused
 
 An Ollama backend without a `base_url` or a `model`; an address that is not an http or https web address; a Max backend

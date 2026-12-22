@@ -100,3 +100,14 @@ Bert also said (2026-12-22) that ISO size is not a concern while the image fits 
   cores, so an upper bound on speed, not a measure of the mini PC).
 - NOT done: the daemon's offline step-down and the panel line (N-923d), the local Eye (N-923e), a 4 GB QEMU run with the network cut and the mini PC (N-923f), the thread
   count on a machine where Ollama guesses wrong (it picked 8 on a 2-core limit in the spike; on a real machine its default has not been measured), and the ISO.
+
+## The Eye (N-923e, 2026-12-22)
+
+- With "Never Send Pictures to Claude" on and no eye chosen anywhere, the screen tools use the local model as the eye (`Config::eye`); the setting is offered in
+  Settings whenever a local model is named for offline use. By default the eye is still Claude: nothing changes for a person who has not asked.
+- Proved in the build VM through the sandboxed service: the 800x480 test screen was read correctly ("Install nisse", "Next", "Cancel") in 24.5 seconds including
+  loading the model (1070 prompt tokens); the service's memory peak was 3.98 GB on this 16 GB machine. That peak counts the model files held in the page cache
+  as well as the working memory, so it is not a measure of what a 4 GB computer needs: it MAY not fit there, and the first look may be slow. N-923f measures it
+  on a 4 GB machine; if it does not fit, the options are a smaller picture, the 1.7B text model for chat only, or a longer wait.
+- NOT built: the panel line that says the AI is looking (the screen service already marks its use for the panel; whether the local eye needs its own wording is
+  left to N-923f).

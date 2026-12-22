@@ -1023,3 +1023,49 @@ fn the_default_config_is_the_system_file_when_there_is_one_else_the_max_account(
     let broken = nisse_config::default_config_from(&write("broken-default", "main = [\n"));
     assert_eq!(broken.backends.len(), 1, "a damaged system file must not stop the AI: it falls back to the Max account");
 }
+
+// N-923e: the local model is the eye of a person who says pictures never go to Claude and chose no eye of their own.
+fn eye_setting(top: &str, system: &std::path::Path) -> nisse_config::EyeSetting {
+    // a top-level key has to come before the first table
+    let text = format!("{top}\n{OFFLINE_SAMPLE}");
+    nisse_config::load_eye(&write(&format!("eye-{}", top.len()), &text), system).unwrap()
+}
+
+#[test]
+fn with_pictures_never_going_to_claude_and_no_eye_chosen_the_local_model_is_the_eye() {
+    let none = PathBuf::from("/nonexistent/eye.toml");
+    let never = eye_setting("eye_pictures = false", &none);
+    assert!(!never.pictures);
+    match never.eye {
+        Eye::Model(b) => {
+            assert_eq!(b.name, "local");
+            assert_eq!(b.model.as_deref(), Some("qwen3-vl:2b-instruct"));
+        }
+        other => panic!("expected the local model, got {other:?}"),
+    }
+}
+
+#[test]
+fn by_default_the_eye_is_still_claude() {
+    let none = PathBuf::from("/nonexistent/eye.toml");
+    let default = eye_setting("", &none);
+    assert!(default.pictures);
+    assert_eq!(default.eye, Eye::Claude, "nothing changes for a person who has not asked for it");
+}
+
+#[test]
+fn a_chosen_eye_beats_the_local_model() {
+    let text = format!(
+        "eye_pictures = false\n{}\n[[backends]]\nname = \"desk\"\nkind = \"ollama\"\nbase_url = \"http://192.0.2.10:11434\"\nmodel = \"qwen3-vl:8b\"\n\n[routes]\nvision = \"desk\"\n",
+        OFFLINE_SAMPLE
+    );
+    let cfg = load(&write("eye-chosen", &text)).unwrap();
+    assert!(matches!(cfg.eye(None), Eye::Model(ref b) if b.name == "desk"));
+}
+
+#[test]
+fn with_no_offline_backend_never_sending_pictures_leaves_the_eye_as_it_was() {
+    let text = "eye_pictures = false\nmain = \"max\"\n\n[[backends]]\nname = \"max\"\nkind = \"max\"\n";
+    let cfg = load(&write("eye-no-offline", text)).unwrap();
+    assert_eq!(cfg.eye(None), Eye::Claude);
+}

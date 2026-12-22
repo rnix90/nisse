@@ -481,6 +481,9 @@ impl Config {
             .and_then(|name| self.backends.iter().find(|b| &b.name == name));
         match routed.or(system) {
             Some(backend) if backend.kind == BackendKind::Ollama => Eye::Model(backend.clone()),
+            // No eye chosen anywhere, and pictures are never to go to Claude (N-923e): the local model the offline step-down uses looks at the
+            // screen, so the setting works on every install. A person who has not asked for it keeps Claude as the eye.
+            None if !self.eye_pictures => self.offline_backend().map_or(Eye::Claude, |b| Eye::Model(b.clone())),
             _ => Eye::Claude,
         }
     }

@@ -44,8 +44,15 @@ Item {
     readonly property bool dirty: JSON.stringify(draft) !== original
     readonly property bool modelEye: {
         var chosen = draft.routes ? draft.routes.vision : undefined
-        if (!chosen)
-            return systemEyeModel
+        if (!chosen) {
+            // no eye of its own: the system's, else the model the AI steps down to offline (N-923e), which is the eye once pictures never go to Claude
+            if (systemEyeModel)
+                return true
+            for (var j = 0; j < draft.backends.length; ++j)
+                if (draft.backends[j].name === draft.offline)
+                    return draft.backends[j].kind === "ollama"
+            return false
+        }
         for (var i = 0; i < draft.backends.length; ++i)
             if (draft.backends[i].name === chosen)
                 return draft.backends[i].kind === "ollama"
