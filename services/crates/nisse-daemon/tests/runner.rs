@@ -191,6 +191,41 @@ async fn the_prompt_goes_in_on_standard_input_and_not_on_the_command_line() {
     }
 }
 
+/// The arguments one per line, with the experience files in a scratch folder: `windows` is what the person's own file says (None: no file).
+async fn lines_for(name: &str, windows: Option<&str>, chat_only: bool) -> Vec<String> {
+    let (bin, dir) = fake_claude(name, "printf '%s\\n' \"$@\" > \"$(dirname \"$0\")/args.txt\"");
+    let paths = nisse_experience::Paths { system: dir.join("etc-experience"), user: dir.join("user-experience"), state: dir.join("state"), hooks: dir.join("hooks") };
+    if let Some(word) = windows {
+        fs::write(&paths.user, format!("{word}\n")).unwrap();
+    }
+    let mut req = request(false);
+    req.chat_only = chat_only;
+    collect(&ClaudeCliRunner::new().with_binary(bin).with_experience(paths), req).await;
+    fs::read_to_string(dir.join("args.txt")).unwrap().lines().map(String::from).collect()
+}
+
+#[tokio::test]
+async fn a_person_in_the_windows_like_experience_gives_the_ai_its_line_as_an_appended_prompt() {
+    let args = lines_for("exp-windows", Some("windows-like"), false).await;
+    let at = args.iter().position(|a| a == "--append-system-prompt").unwrap_or_else(|| panic!("no appended prompt: {args:?}"));
+    assert_eq!(args[at + 1], nisse_experience::prompt_line(nisse_experience::Experience::WindowsLike).unwrap());
+}
+
+#[tokio::test]
+async fn the_unix_like_experience_and_a_person_with_no_choice_change_nothing_on_the_command_line() {
+    for (name, word) in [("exp-unix", Some("unix-like")), ("exp-none", None)] {
+        let args = lines_for(name, word, false).await;
+        assert!(!args.iter().any(|a| a == "--append-system-prompt"), "{name}: {args:?}");
+    }
+}
+
+#[tokio::test]
+async fn the_offline_chat_only_turn_keeps_its_own_short_prompt_and_gets_no_second_one() {
+    let args = lines_for("exp-chat", Some("windows-like"), true).await;
+    assert!(args.iter().any(|a| a == "--system-prompt"));
+    assert!(!args.iter().any(|a| a == "--append-system-prompt"), "a small local model reads a short prompt: {args:?}");
+}
+
 async fn args_for(name: &str, authority: Authority) -> String {
     let (bin, dir) = fake_claude(name, "echo \"$@\" > \"$(dirname \"$0\")/args.txt\"");
     let mut req = request(false);

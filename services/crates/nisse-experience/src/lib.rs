@@ -42,6 +42,18 @@ impl Experience {
     }
 }
 
+/// The line the AI is told about a person's experience (N-925e), or nothing: Unix-like is nisse as it is, so its prompt does not change. The AI always works with the real
+/// Linux paths; in the Windows-like experience it also says the Windows-style path to the person (the panel adds those too, see `panel/src/WindowsPaths.h`).
+pub fn prompt_line(e: Experience) -> Option<&'static str> {
+    match e {
+        Experience::UnixLike => None,
+        Experience::WindowsLike => Some(
+            "The person you are talking with uses nisse's Windows-like Experience: their disks have drive letters (C: is the system disk) and they see their home folder as C:\\Users\\NAME. \
+You and your tools always use the real Linux paths. When you tell the person where something is, give both, for example C:\\Users\\you\\Documents, which is /home/you/Documents.",
+        ),
+    }
+}
+
 /// Where an effective experience came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Source {

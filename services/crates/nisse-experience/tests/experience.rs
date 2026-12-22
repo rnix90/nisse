@@ -175,3 +175,17 @@ fn the_program_applies_and_says_what_it_did_in_one_line() {
     assert_eq!(code, 2);
     assert_eq!(run(&d, &[]).0, 2);
 }
+
+// ---- the AI's line (N-925e)
+
+#[test]
+fn the_unix_like_experience_adds_nothing_to_the_ai_prompt_and_the_windows_like_one_a_short_line() {
+    use nisse_experience::prompt_line;
+    assert_eq!(prompt_line(Experience::UnixLike), None, "Unix-like is nisse as it is: the prompt is unchanged");
+    let line = prompt_line(Experience::WindowsLike).unwrap();
+    assert!(line.is_ascii() && line.len() < 700, "short and ASCII: {}", line.len());
+    for must in ["drive letters", "real Linux path", "C:\\Users", "which is"] {
+        assert!(line.contains(must), "the line must say {must}: {line}");
+    }
+    assert!(line.ends_with('.'));
+}

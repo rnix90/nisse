@@ -530,6 +530,7 @@ dependencies = [
  "libc",
  "nisse-audit",
  "nisse-config",
+ "nisse-experience",
  "nisse-jobs",
  "nisse-mcp-core",
  "nisse-proto",

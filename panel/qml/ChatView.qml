@@ -20,6 +20,8 @@ Item {
     // Set when the daemon reported an unknown session: the id is dropped when that turn's Done arrives.
     property bool forgetSessionOnDone: false
     property alias messages: model
+    // Windows-style paths in the AI's replies for the Windows-like Experience (N-925e): the object is the app's `windowsPaths`; tests give their own
+    property var paths: typeof windowsPaths !== "undefined" ? windowsPaths : null
 
     ListModel { id: model }
 
@@ -205,7 +207,7 @@ Item {
                     anchors.right: parent.right
                     anchors.margins: 8
                     anchors.verticalCenter: parent.verticalCenter
-                    text: bubble.text
+                    text: bubble.role === "assistant" && root.paths ? root.paths.annotate(bubble.text) : bubble.text
                     wrapMode: Text.Wrap
                     color: "#f6f2e9"
                 }

@@ -175,6 +175,8 @@ pub struct ClaudeCliRunner {
     hung_after: Duration,
     check_in: Duration,
     usage_timeout: Duration,
+    /// Where this person's experience is read from, for the line the AI is told about it (N-925e).
+    experience: nisse_experience::Paths,
 }
 
 impl Default for ClaudeCliRunner {
@@ -191,7 +193,14 @@ impl ClaudeCliRunner {
             hung_after: DEFAULT_HUNG_AFTER,
             check_in: CHECK_IN_INTERVAL,
             usage_timeout: Duration::from_secs(30),
+            experience: nisse_experience::Paths::from_env(),
         }
+    }
+
+    /// Reads the person's experience from these files (tests).
+    pub fn with_experience(mut self, paths: nisse_experience::Paths) -> Self {
+        self.experience = paths;
+        self
     }
 
     /// How long `usage_report` waits for the CLI (30 seconds by default).
@@ -689,6 +698,9 @@ impl ClaudeCliRunner {
         }
         if req.chat_only {
             cmd.args(["--tools", "", "--system-prompt", CHAT_ONLY_PROMPT, "--setting-sources", "", "--strict-mcp-config"]);
+        } else if let Some(line) = nisse_experience::prompt_line(self.experience.effective().0) {
+            // the person's experience (N-925e): the Windows-like one is told to the AI; Unix-like adds nothing, so its runs are exactly as before
+            cmd.args(["--append-system-prompt", line]);
         }
         match req.authority {
             Authority::Autonomous if req.chat_only => {}

@@ -105,3 +105,16 @@ Recommended: B in the first build, A for Dolphin alone only if Bert still wants 
 - Checked: 14 tests on stand-in desktop files and owners; `tests/rpm/test_nisse_programs.sh` installs the built RPM for real in the build VM (the record has 1788 packages, sorted; an upgrade, a removal and a reinstall keep it), lists the VM's real programs
   (all of them part of the system, each with its sentence), installs a later test package, lists it as removable, removes it through the program (the package is really gone), and is refused for a system program.
 - NOT checked: a real extras item or flatpak removal; the `%posttrans` inside a kiwi image build (the ISO test checks the record after the rebuild); the window (N-925h).
+
+## Built: the AI's side (N-925e, 2026-12-22)
+
+- The AI is told, never the person: `nisse_experience::prompt_line` is None for the Unix-like experience (its runs are byte for byte what they were) and one short paragraph for the Windows-like one (drive letters,
+  the home folder as C:\Users\NAME, always the real Linux paths, and "give both, for example C:\Users\you\Documents, which is /home/you/Documents"). The daemon's Claude runner reads the PERSON's experience at every
+  turn (the daemon is a user service) and passes the line with `--append-system-prompt`; the offline chat-only turn keeps its own short prompt and gets none. Codex sessions do not get the line yet (N-925i).
+- What the person sees: `WindowsPaths` in the panel (C++, asked at start, whenever the panel comes out and when Settings changes the experience) translates the assistant's bubbles only (never the person's words or an
+  error). A real path is said both ways the first time ("C:\Users\you\Documents, which is /home/you/Documents") and the Windows way after; `/home/NAME` is `C:\Users\NAME`, a path under another drive's mount is that
+  letter (the longest mount wins), anything else on the system disk is `C:` plus the path. It leaves alone: URLs, `and/or` and `3/4`, fenced and inline code, a path the AI already gave both ways, a root nisse does not
+  know. A path cut by a streaming chunk is translated as far as it goes and corrected by the next chunk.
+- Checked: 2 daemon tests of the command line (windows-like appends the line, unix-like and no choice add nothing, chat-only gets none), 1 crate test, 17 translator tests (including the object with stand-in programs), a panel test that
+  only assistant bubbles are translated; the whole panel (20 test programs) and runner suites pass in the build VM.
+- NOT checked: a real Claude Code turn with the appended prompt (the flag is Claude Code's own; the stand-in `claude` only records it), and the translator in a real panel window.

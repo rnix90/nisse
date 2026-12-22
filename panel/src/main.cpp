@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "DaemonClient.h"
 #include "ChoiceStore.h"
+#include "WindowsPaths.h"
 #include "SecretStore.h"
 #include "LauncherBadge.h"
 #include "LayerShellDock.h"
@@ -588,6 +589,13 @@ int main(int argc, char *argv[])
     QObject::connect(&client, &DaemonClient::secretRequested, &service, &PanelService::ShowApprovals);
     ChoiceStore choiceStore;
     engine.rootContext()->setContextProperty(QStringLiteral("choices"), &choiceStore);
+    // Windows-style paths in the AI's replies for the Windows-like Experience (N-925e): asked at start, whenever the panel comes out and when the person
+    // changes their experience in Settings
+    WindowsPaths windowsPaths;
+    QObject::connect(&sidebar, &Sidebar::openChanged, &windowsPaths, [&] { if (sidebar.isOpen()) windowsPaths.refresh(); });
+    QObject::connect(&choiceStore, &ChoiceStore::busyChanged, &windowsPaths, [&] { if (choiceStore.busy().isEmpty()) windowsPaths.refresh(); });
+    QTimer::singleShot(0, &windowsPaths, &WindowsPaths::refresh);
+    engine.rootContext()->setContextProperty(QStringLiteral("windowsPaths"), &windowsPaths);
     // the card in the empty Chat area while Claude Code is missing or signed out (N-515h): fed by the daemon's word about the install and by the
     // backend, and it looks again whenever the panel comes out, so it is current when the person sees it
     AiSetup aiSetup;

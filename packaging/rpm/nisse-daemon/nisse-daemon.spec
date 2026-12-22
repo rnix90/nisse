@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        55%{?dist}
+Release:        56%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -147,6 +147,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-56
+- A person in the Windows-like experience has the AI told so (an appended system prompt line: real paths always, both paths when it says where something is); Unix-like adds nothing (N-925e)
+
 * Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-55
 - GetSetupStatus also says what Windows programs are waiting for (windows: preparing, fixing or empty) from the file nisse-win-run writes (N-927g)
 

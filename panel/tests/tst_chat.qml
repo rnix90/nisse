@@ -174,4 +174,30 @@ TestCase {
         compare(stub.sent.length, 2)
         compare(stub.sent[1][0], "s2")
     }
+
+    // N-925e: for the Windows-like Experience the assistant's words are drawn with Windows-style paths; the person's own words and errors are never changed
+    QtObject {
+        id: windowsStub
+        function annotate(t) { return t.replace("/home/you", "C:\\Users\\you") }
+    }
+
+    function test_assistant_text_goes_through_the_path_translator_and_nothing_else_does() {
+        chat.reset()
+        chat.paths = windowsStub
+        chat.applyEvent({ type: "user_message", text: "where is /home/you/a.txt" })
+        chat.applyEvent({ type: "chunk", text: "It is in /home/you/a.txt" })
+        chat.applyEvent({ type: "error", message: "failed on /home/you/b.txt" })
+        wait(50)
+        var labels = []
+        function walk(item) {
+            if (item.text !== undefined && item.wrapMode !== undefined) labels.push(item.text)
+            for (var k = 0; k < item.children.length; ++k) walk(item.children[k])
+        }
+        walk(chat)
+        verify(labels.indexOf("It is in C:\\Users\\you/a.txt") >= 0, JSON.stringify(labels))
+        verify(labels.indexOf("where is /home/you/a.txt") >= 0, "the person's own words stay: " + JSON.stringify(labels))
+        verify(labels.indexOf("failed on /home/you/b.txt") >= 0, "an error stays: " + JSON.stringify(labels))
+        chat.paths = null
+        chat.reset()
+    }
 }
