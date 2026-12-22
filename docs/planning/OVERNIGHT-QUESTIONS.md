@@ -41,7 +41,12 @@ are. (B) Re-sign the kernel with nisse's own key and enroll that: nisse controls
 and holding a second signing key. Recommended: A for the first build (nothing to re-sign, one key less to guard), B only if you want nisse to own the chain
 before the first public ISO. Default meanwhile: A is assumed, nothing is built on either. `docs/surface-kernel.md` has the facts.
 
-## 7. FYI, nothing to answer
+## 7. Private network in first-start setup (N-928)
+New add from you: first-start setup offers a mesh or zero-trust network such as WARP. Which services should it offer first? Recommended: Tailscale and Cloudflare
+WARP / Zero Trust (the two most common), with the rest later; skippable and changeable in Settings. Default meanwhile: nothing is built; the design task N-928 waits for
+the spike (what Fedora 44 and each vendor's repository allow on a public ISO).
+
+## 8. FYI, nothing to answer
 - N-922: please run `lscpu | head -20` on the mini PC and give me the model name and flags (or say which mini PC it is): every speed in `docs/local-model.md` is from a
   desktop-class core and the Atom number is a guess until then.
 - N-906 (mock chroot) was proven for the panel only; the cargo packages through mock were not tried (they need the network inside the chroot).
