@@ -107,7 +107,19 @@ To move to a new release or pick up fixes:
 block of `components/liveinstall.xml`; after a refresh the description test fails if that block changed, and you re-merge
 it into `nisse-live.xml` on purpose. The files are GPL-3.0 (upstream ships the GPL-3.0 text as `COPYING`, which stays with them), and `build/kiwi/nisse/components/nisse-live.xml`, which copies a block from them, is labelled GPL-3.0-only.
 
-## Build the panel against the same Qt as the ISO
+## Build RPMs in a clean chroot (mock, N-906)
+
+`tools/rpm/mock-build-rpm.sh NAME` builds `packaging/rpm/NAME` in a mock chroot made from `build/mock/nisse-f44-x86_64.cfg`: Fedora's own mock config for the
+release with the `updates` repository switched off, so the chroot sees only what the ISO is built from. Whatever the build VM carries (Qt, Plasma, glibc) no
+longer decides what an RPM is built against. The tool copies the tree into the chroot (cargo's target directory stays there, nothing is written into the
+repository), gives the spec the same defines as `tools/rpm/build-rpm.sh`, and copies the RPMs to `out/rpmbuild/RPMS/<arch>`. Needs `mock` (installed by
+`provision-vm.sh`, which also adds the user to the `mock` group; until the next login the tool uses `sudo`). The check that it works is
+`tools/rpm/mock_check.sh` (run in the VM: builds the panel in the chroot and verifies what it was built against).
+
+`tools/rpm/build-rpm.sh` (the VM's own packages) still works for quick builds and for the tests that run beside the VM's Qt; the section below is only about
+that path. A release build uses the mock tool.
+
+## Build the panel against the same Qt as the ISO (the VM path)
 
 The ISO is built from Fedora's release repository only (a frozen snapshot: no `updates` repository is configured, by
 decision of 2026-10-29), so it ships Qt 6.10 and Plasma 6.6 while a freshly updated build VM has Qt 6.11. An RPM
