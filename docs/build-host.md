@@ -116,8 +116,18 @@ repository), gives the spec the same defines as `tools/rpm/build-rpm.sh`, and co
 `provision-vm.sh`, which also adds the user to the `mock` group; until the next login the tool uses `sudo`). The check that it works is
 `tools/rpm/mock_check.sh` (run in the VM: builds the panel in the chroot and verifies what it was built against).
 
+`tools/rpm/mock-build.sh NAME` is the older sibling for packages built from upstream sources that are not in the tree (moonlight-qt, Sunshine, plasma-keyboard); it uses Fedora's stock
+mock config with `--disablerepo=updates` and is left as it is.
+
 `tools/rpm/build-rpm.sh` (the VM's own packages) still works for quick builds and for the tests that run beside the VM's Qt; the section below is only about
 that path. A release build uses the mock tool.
+
+## Sign the repository (N-904)
+
+`tools/rpm/sign-repo.sh KEYID` (on the build host, where the key lives) copies every built RPM to `out/repo-signed`, signs each package and the metadata
+(`repodata/repomd.xml.asc`) and writes the public key as `RPM-GPG-KEY-nisse`. `GNUPGHOME` names the key ring; `NISSE_SIGN_PASSFILE` names a file outside the
+repository that holds the passphrase of a protected key (otherwise gpg-agent asks). The development repository (`out/repo`, `tools/rpm/make-repo.sh`) stays
+unsigned. `tests/rpm/test_signed_repo.sh` proves it with a throwaway key.
 
 ## Build the panel against the same Qt as the ISO (the VM path)
 

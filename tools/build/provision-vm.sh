@@ -10,7 +10,7 @@ sudo dnf install -y \
     python3-devel python3-pytest systemd-rpm-macros dnf5-plugins gawk dbus-daemon \
     cargo rust clippy rustfmt gcc gcc-c++ cmake ninja-build libxkbcommon-devel \
     qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qttools qt6-qtdeclarative \
-    kiwi kiwi-systemdeps distribution-gpg-keys mock
+    kiwi kiwi-systemdeps distribution-gpg-keys mock rpm-sign
 
 # N-906: mock builds the RPMs in a clean release-only chroot (tools/rpm/mock-build-rpm.sh); the user needs the mock group (a new login to take effect;
 # until then the tool runs mock through sudo)
