@@ -262,6 +262,13 @@ echo "ok   the Sunshine and trustworthy network choices are in the image, before
 # carries no software H.264 or HEVC encoder (the clean-repo decision).
 [ -x "$root/usr/bin/moonlight" ] || fail "Moonlight is not in the image (N-507a)"
 [ -x "$root/usr/bin/sunshine" ] || fail "Sunshine is not in the image (N-507a)"
+# N-923b: the local model. nisse's own CPU-only Ollama (not Fedora's, which has no /v1/messages) and the model files, with the model's license; nothing
+# starts the server yet (N-923c adds the unit).
+[ -x "$root/usr/bin/ollama" ] || fail "ollama is not in the image (N-923a)"
+[ -d "$root/usr/lib/ollama" ] && ls "$root"/usr/lib/ollama/libggml-cpu-sse42.so >/dev/null 2>&1 || fail "Ollama's CPU libraries are not in the image (N-923a)"
+[ -f "$root/usr/share/nisse/models/manifests/registry.ollama.ai/library/qwen3-vl/2b-instruct" ] || fail "the local model's manifest is not in the image (N-923b)"
+[ "$(ls "$root"/usr/share/nisse/models/blobs/ 2>/dev/null | wc -l)" -eq 5 ] || fail "the local model's five blobs are not in the image (N-923b)"
+grep -q "Apache License" "$root"/usr/share/licenses/nisse-model-qwen3-vl/LICENSE 2>/dev/null || fail "the local model's license text is not in the image (N-923b)"
 sun_unit=app-dev.lizardbyte.app.Sunshine.service
 [ -f "$root/usr/lib/systemd/user/$sun_unit" ] || fail "Sunshine's user service file is not in the image (N-507a)"
 if find "$root/etc/systemd/user" "$root/usr/lib/systemd/user" -name "$sun_unit" \( -type l -o -path '*.wants/*' -o -path '*.requires/*' \) 2>/dev/null | grep -q .; then

@@ -1,0 +1,5 @@
+# The package is model data: large files, no program (checked by tests/rpm/test_nisse_model.sh).
+addFilter("spelling-error")
+addFilter("no-documentation")
+addFilter("no-manual-page-for-binary")
+addFilter("files-duplicate")
