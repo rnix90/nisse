@@ -6,8 +6,10 @@ Newest at the bottom.
 
 
 ## 1. ISO rebuild
-Everything built since the 12-10 ISO (N-901d to N-901m, N-415c, N-515h, N-920 docs) is waiting on one rebuild (about 33 minutes) and then the install harness and
-the hand checks. Bert chose on 2026-12-22 to build the Surface kernel (N-910) BEFORE that rebuild. Say "rebuild" when you want it; I did not start one.
+Everything built since the 12-10 ISO is waiting on one rebuild (about 33 minutes) and then the install harness and the hand checks: N-901d to N-901m, N-415c, N-515h, the
+Codex driver and fetch script (N-921c, N-921i), the local model (N-923), the Fedora notice (N-902a), Windows programs (N-927a to N-927g: Wine, Proton-GE, the launcher, the doctor,
+the panel line) and the two experiences (N-925a to N-925e, N-925h: the choice, drive letters, Installed Programs, the AI's side). Every ISO check for these is already written in
+`tests/iso/test_iso_contents.sh` and waits for the rebuild. Bert chose on 2026-12-22 to build the Surface kernel (N-910) BEFORE that rebuild. Say "rebuild" when you want it; I did not start one.
 
 ## 2. The Google provider (N-921d)
 Found in N-921a: Google ended Gemini CLI for individual Google accounts on 2026-06-18 and replaced it with Antigravity CLI (`agy`, not open source). Gemini
@@ -85,7 +87,12 @@ failure when the marker is only "may not work". The list that fills it is empty:
 vendors, and I will not write it from memory. May I read the maintained public list for it (areweanticheatyet.com and Proton's own notes) with one plain web search and fetch
 and write what they say, each entry with its source and date? Recommended: yes. Default meanwhile: the list stays empty, so nothing is refused and nothing is claimed.
 
-## 15. FYI, nothing to answer
+## 15. What Installed Programs may remove (N-925c, N-925h)
+Installed Programs lets a person remove only what they installed AFTER nisse was put on the computer; everything that came with nisse (Kate, Konsole, the whole desktop) stays, with the
+sentence "This came with nisse, so it stays." That is the safe rule: removing a desktop package can take the desktop with it. The cost is that a person who does not want Kate cannot
+remove it from there. May a person remove the apps that came with nisse (not the desktop itself and not nisse's own parts)? Recommended: no for now. Default meanwhile: what came with nisse stays.
+
+## 16. FYI, nothing to answer
 - N-921i: Codex's installer checks the download against the release's published SHA-256; Grok's installer (`x.ai/cli/install.sh`, read in full) checks nothing but the
   HTTPS connection. nisse runs it as is, as it runs Claude Code's. If you want a stricter rule (for example Grok only after a hash comparison we pin ourselves), say so.
 - N-922: please run `lscpu | head -20` on the mini PC and give me the model name and flags (or say which mini PC it is): every speed in `docs/local-model.md` is from a
