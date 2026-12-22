@@ -119,14 +119,44 @@ licence holders. So:
   be built with a stand-in CLI for each shape above.
 - Google needs Bert's decision (see `docs/planning/OVERNIGHT-QUESTIONS.md`).
 
+## Read from the vendors' documentation for the Grok and Antigravity drivers (2026-12-22)
+
+Bert approved one plain search and read for each (questions 2 and 10). Nothing here was seen from a running CLI; the drivers' fixtures are written from it and
+every file says so.
+
+Grok Build (docs.x.ai headless scripting; the grok-build repository's `14-headless-mode.md`, `10-hooks.md`, `26-config-reference.md`, `18-sandbox.md`):
+- `-p/--single PROMPT` or `--prompt-file PATH`; headless mode does NOT read piped standard input, so nisse passes `--prompt-file /dev/stdin` (UNCONFIRMED that it
+  reads the device). `--output-format plain|json|streaming-json`. `--always-approve` equals `--permission-mode bypassPermissions`; deny rules, hooks and admin locks
+  still apply. `--sandbox off|workspace|read-only|strict` (and `devbox`). `-r/--resume ID`, `-m/--model`, `--no-auto-update`.
+- `streaming-json` lines (`type`): `text` (`data`), `thought`, `tool_call` (`toolCallId`, `toolName`, `kind`, `status`, `rawInput`), `tool_call_update`, `usage`
+  (token counts), `plan`, `available_commands`, `end` (`sessionId`), `error` (`message`); not exhaustive. Exit 0 ok, 1 error, 130 and 143 signals.
+- Hooks: JSON in `~/.grok/hooks/*.json` or TOML `[[hooks.EVENT]]` in `config.toml`, `managed_config.toml` and `requirements.toml`; events include `PreToolUse`
+  and `PostToolUse`; stdin has `toolName`, `toolInput`, `sessionId`, `cwd`; a hook denies with `{"decision":"deny"}` or the canonical
+  `hookSpecificOutput.permissionDecision`, exit 2 also denies; a crash or a timeout (5 s by default) fails OPEN. Managed hooks in `/etc/grok/requirements.toml` and
+  `/etc/grok/managed_config.toml` are enforced; `fail_closed` and signatures concern the synced cache. Credentials: `~/.grok/auth.json`. The signed-out headless
+  text is NOT documented.
+
+Antigravity (`agy`; antigravity.google docs headless, permissions, hooks, sandbox, FAQ and terms):
+- Terms and FAQ (undated pages): running the unmodified `agy` through its supported interfaces, headless mode and calling it as a tool from another harness included,
+  is permitted; forbidden are using its credentials or OAuth tokens inside other software, using it as a raw model proxy for an external agent loop, and sharing or
+  reselling entitlements. This settles the terms question of N-921a for nisse's use: the daemon launches the real `agy` and never touches its tokens.
+- `agy -p`, `--output-format text|json|stream-json`, `--input-format text|stream-json` (prompts on standard input as `{"event":"user","message":{"content":...}}`),
+  `--model`, `--conversation ID`, `-c`, `--sandbox`, `--dangerously-skip-permissions`. Stream: `init`, `step_update`, `result` (see the driver's header). Headless soft-denies
+  what needs a yes (exit 0). Unauthenticated: exits with an `authentication required` error.
+- Hooks (`PreToolUse` and others) in `~/.gemini/config/hooks.json` or `.agents/hooks.json`; stdin `toolCall {id, name, args}`, `conversationId`; a hook answers
+  `{"decision":"allow|deny|ask|..."}` with exit 0. A person's own hooks fail OPEN; only organization-required ones are fail-closed, and the only managed settings are
+  cloud admin ones. So the guard on Antigravity can be removed by the person. The old non-TTY stdout bug (issue 76) is closed as fixed in 1.0.15 and 1.1.1 per the tracker.
+- Not found: where credentials are cached, the exact signed-out text, the tools' argument names (the guard reads `CommandLine` for `run_command`), whether `-p` takes the
+  prompt as its value when the input format is stream-json (nisse does not pass `-p`), and how to install `agy` from a script.
+
 ## The guardrail and audit answer, by provider
 
 | Provider | Hooks | Managed (cannot be switched off by the person) | Plan |
 |---|---|---|---|
 | Claude | yes | managed settings (built, N-204, N-226) | as built |
 | OpenAI Codex | yes | `requirements.toml` managed hooks | a Codex driver installs managed hooks that call the same guard |
-| Google Gemini | yes | `/etc/gemini-cli/settings.json` plus Policy Engine, wrapper sets the path | a Gemini driver launches through a wrapper |
-| xAI Grok Build | yes | `/etc/grok/requirements.toml` | a Grok driver pins its permission and sandbox settings |
+| Google Antigravity | yes (`~/.gemini/config/hooks.json`) | NOTHING a person cannot change: a person's own hooks fail open, and only cloud admin settings are fail-closed | the daemon keeps nisse's hooks in the file before every turn; a person can still remove them, which the setup page says |
+| xAI Grok Build | yes | `/etc/grok/requirements.toml` and `managed_config.toml` (hooks in either are enforced, per the docs) | the daemon ships the guard and audit hooks in both files (N-921e); not confirmed with a real Grok |
 | Other API Key | Claude Code's own | managed settings (built) | no new work for the guard |
 
 Where a CLI's guard cannot be pinned, the setup page says so on screen before the person picks it (the N-921 "done when": the guardrail and audit hold as for

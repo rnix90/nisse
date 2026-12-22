@@ -23,8 +23,8 @@ name = "codex"
 kind = "codex"
 
 [[backends]]
-name = "gemini"
-kind = "gemini"
+name = "antigravity"
+kind = "antigravity"
 
 [[backends]]
 name = "grok"
@@ -112,7 +112,7 @@ async fn while_online_a_cloud_backend_is_used_as_asked() {
 #[tokio::test]
 async fn offline_every_internet_kind_steps_down_to_the_named_local_backend() {
     let cfg = config(true);
-    for name in ["max", "codex", "gemini", "grok", "deepseek"] {
+    for name in ["max", "codex", "antigravity", "grok", "deepseek"] {
         let (resolver, _, _) = setup(false, true);
         let r = resolver.resolve(&cfg, &backend(&cfg, name)).await.unwrap();
         assert_eq!(r.backend.name, "local", "{name} should step down");

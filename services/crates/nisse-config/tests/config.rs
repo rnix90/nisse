@@ -757,7 +757,7 @@ fn never_sending_pictures_survives_a_save_from_the_panel() {
     assert!(Config::from_json(&v).is_err());
 }
 
-// ---- N-921b: the signed-in provider CLIs (Codex, Gemini, Grok Build) ----
+// ---- N-921b: the signed-in provider CLIs (Codex, Antigravity, Grok Build) ----
 
 const PROVIDERS: &str = r#"
 main = "max"
@@ -773,7 +773,7 @@ model = "gpt-5"
 
 [[backends]]
 name = "google"
-kind = "gemini"
+kind = "antigravity"
 
 [[backends]]
 name = "xai"
@@ -785,7 +785,7 @@ fallback = "max"
 fn the_provider_cli_kinds_load() {
     let cfg = parse(PROVIDERS).unwrap();
     let kinds: Vec<BackendKind> = cfg.backends.iter().map(|b| b.kind).collect();
-    assert_eq!(kinds, [BackendKind::Max, BackendKind::Codex, BackendKind::Gemini, BackendKind::Grok]);
+    assert_eq!(kinds, [BackendKind::Max, BackendKind::Codex, BackendKind::Antigravity, BackendKind::Grok]);
     assert_eq!(cfg.backends[1].model.as_deref(), Some("gpt-5"));
     assert_eq!(cfg.backends[2].model, None);
 }
@@ -802,7 +802,7 @@ fn a_provider_cli_is_a_cloud_account_target() {
 
 #[test]
 fn a_provider_cli_takes_no_address() {
-    for kind in ["codex", "gemini", "grok"] {
+    for kind in ["codex", "antigravity", "grok"] {
         let text = format!(
             "main = \"p\"\n[[backends]]\nname = \"p\"\nkind = \"{kind}\"\nbase_url = \"http://192.0.2.1:1\"\n"
         );

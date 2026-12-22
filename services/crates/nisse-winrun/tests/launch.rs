@@ -164,7 +164,7 @@ fn the_runner_that_worked_last_is_the_one_used_next() {
     assert!(c.contains(&format!("ARGS:{}", canon.display())), "{c}");
     assert!(c.contains(&format!("PROTONPATH={}", r.dir.join("GE-Proton-test").display())), "{c}");
     assert!(c.contains("GAMEID=umu-0"), "no database entry for a program that is not a known game: {c}");
-    assert!(c.contains("UMU_RUNTIME_UPDATE=0"), "a launch must not go and look for a newer runtime: {c}");
+    assert!(c.contains("UMU_RUNTIME_UPDATE=\n"), "the launcher leaves umu's runtime update to umu, which must fetch the Steam Runtime the first time: {c}");
     let prefix = r.launcher.store().prefix_for(&canon).unwrap().dir;
     assert!(c.contains(&format!("WINEPREFIX={}", prefix.display())), "{c}");
     assert!(called(&r.dir, "wine").is_empty(), "wine was not used");

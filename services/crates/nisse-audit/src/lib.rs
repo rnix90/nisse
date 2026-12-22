@@ -76,7 +76,11 @@ pub fn record_from_hook(payload: &str, now: &str) -> AuditRecord {
         .ok()
         .filter(|v| v.is_object());
     let (session, detail) = match parsed {
-        Some(v) => (v.get("session_id").and_then(|s| s.as_str()).map(String::from), v),
+        Some(v) => {
+            // Claude Code and Codex say `session_id`, Grok Build `sessionId`, Antigravity `conversationId`
+            let session = ["session_id", "sessionId", "conversationId"].iter().find_map(|k| v.get(k).and_then(|s| s.as_str())).map(String::from);
+            (session, v)
+        }
         None => (None, serde_json::json!({ "raw": payload })),
     };
     AuditRecord {

@@ -1,0 +1,6 @@
+{"type":"available_commands","tools":["run_terminal_command"],"commands":[]}
+{"type":"thought","data":"Thinking about the greeting."}
+{"type":"text","data":"Hello "}
+{"type":"text","data":"from Grok."}
+{"type":"usage","messageId":"resp_1","stopReason":"end_turn","usage":{"input_tokens":12,"output_tokens":6,"cache_read_input_tokens":3,"cache_creation_input_tokens":0,"reasoning_tokens":2}}
+{"type":"end","stopReason":"end_turn","sessionId":"0e1f7c52-4f55-4a0e-9c41-0f4c9a0a1b11","requestId":"req_1","num_turns":1}

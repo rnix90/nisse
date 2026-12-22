@@ -5,7 +5,7 @@
 
 Name:           nisse-winrun
 Version:        0.1
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        Starts Windows programs with a double-click
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -43,6 +43,9 @@ install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/kde-mimeapps.list %{b
 %config(noreplace) %{_sysconfdir}/xdg/kde-mimeapps.list
 
 %changelog
+* Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-5
+- A Proton launch no longer sets UMU_RUNTIME_UPDATE=0: the Steam Runtime is not shipped, umu downloads it on the first Proton launch (question 13)
+
 * Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
 - The compatibility doctor: windows-fixes.toml (13 winetricks fixes for a library the log says was not found), made inside the program's own prefix as the person, kept only if the program then works, every step in the audit log (N-927e)
 

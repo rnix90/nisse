@@ -23,7 +23,15 @@ fn main() {
         let daemon = std::env::var("NISSE_SESSION").ok().filter(|v| !v.is_empty());
         if let Some(session) = &daemon {
             if let Ok(serde_json::Value::Object(mut map)) = serde_json::from_str::<serde_json::Value>(&input) {
-                map.insert("session_id".to_string(), serde_json::Value::String(session.clone()));
+                // the session goes under the name the CLI uses (Grok Build `sessionId`, Antigravity `conversationId`, the others `session_id`)
+                let key = if map.contains_key("toolCall") {
+                    "conversationId"
+                } else if map.contains_key("toolName") {
+                    "sessionId"
+                } else {
+                    "session_id"
+                };
+                map.insert(key.to_string(), serde_json::Value::String(session.clone()));
                 input = serde_json::Value::Object(map).to_string();
             }
         }

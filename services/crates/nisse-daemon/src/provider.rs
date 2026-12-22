@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The provider CLIs (N-921b): OpenAI's Codex, Google's Gemini CLI and xAI's Grok Build, each signed in as the person.
+//! The provider CLIs (N-921b): OpenAI's Codex, Google's Antigravity CLI and xAI's Grok Build, each signed in as the person.
 //!
 //! One generic runner (`DriverRunner`) starts a vendor's CLI for a turn, hands it the message on standard input (never on the
 //! command line, N-812c), reads its JSON lines and turns them into the daemon's `RunEvent`s. What differs per CLI (its flags,
@@ -26,7 +26,7 @@ use crate::runner::{
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Parsed {
     pub events: Vec<RunEvent>,
-    /// The CLI's own id for the conversation (Codex's thread, Gemini's and Grok's session): it is what `resume` needs.
+    /// The CLI's own id for the conversation (Codex's thread, Antigravity's and Grok's session): it is what `resume` needs.
     pub session: Option<String>,
 }
 
@@ -52,6 +52,12 @@ pub trait CliDriver: Send + Sync {
     /// The arguments for one turn. `provider_session` is the CLI's own id for this conversation once a turn has given
     /// one; the message is not among the arguments (it goes on standard input).
     fn args(&self, req: &RunRequest, provider_session: Option<&str>) -> Vec<String>;
+    /// Called before every turn, for a CLI whose guard is a file in the person's home that has to be kept in place (Antigravity's hooks).
+    fn prepare(&self) {}
+    /// What goes on the CLI's standard input for this message. By default the message itself; a CLI that wants it wrapped (Antigravity's stream-json) says how.
+    fn stdin_message(&self, prompt: &str) -> String {
+        prompt.to_string()
+    }
     /// One line of the CLI's standard output.
     fn parse_line(&self, line: &str) -> Parsed;
     /// Whether this exit and this standard error mean "not signed in".
@@ -133,6 +139,7 @@ impl AgentRunner for DriverRunner {
     async fn run(&self, req: RunRequest, tx: Sender<RunEvent>) {
         let name = self.driver.name();
         let known = if req.resume { self.provider_session(&req.session_id) } else { None };
+        self.driver.prepare();
         let mut cmd = match &self.binary {
             Some(path) => Command::new(path),
             None => Command::new(self.driver.binary()),
@@ -157,7 +164,7 @@ impl AgentRunner for DriverRunner {
         let mut guard = TreeGuard((pgid > 0).then_some(pgid));
         // The message goes in on standard input and the pipe is closed after it, so the CLI never waits for more.
         if let Some(mut stdin) = child.stdin.take() {
-            let message = req.prompt.clone();
+            let message = self.driver.stdin_message(&req.prompt);
             tokio::spawn(async move {
                 let _ = stdin.write_all(message.as_bytes()).await;
             });

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! N-921b: the driver interface for the signed-in provider CLIs (Codex, Gemini, Grok Build), proven with a stand-in CLI.
+//! N-921b: the driver interface for the signed-in provider CLIs (Codex, Antigravity, Grok Build), proven with a stand-in CLI.
 //! The stand-in speaks a toy line protocol (`{"type":"session","id":..}`, `{"type":"text","text":..}`); the real
 //! protocols come with each driver (N-921c to N-921e).
 use std::fs;
@@ -146,10 +146,10 @@ async fn the_models_name_reaches_the_cli() {
     let argv = dir.join("argv");
     let body = format!("echo \"$@\" > {}\ncat >/dev/null", argv.display());
     let runner = driver(&script(&dir, &body));
-    let mut req = request(BackendKind::Gemini, false);
-    req.model = Some("gemini-3-pro".into());
+    let mut req = request(BackendKind::Antigravity, false);
+    req.model = Some("a-model".into());
     collect(&runner, req).await;
-    assert_eq!(fs::read_to_string(&argv).unwrap().trim(), "--turn --model gemini-3-pro");
+    assert_eq!(fs::read_to_string(&argv).unwrap().trim(), "--turn --model a-model");
 }
 
 #[tokio::test]
@@ -194,7 +194,7 @@ async fn a_cli_that_is_not_signed_in_says_so_plainly() {
 async fn any_other_failure_names_the_status_and_the_cli_s_own_words() {
     let dir = scratch("failed");
     let runner = driver(&script(&dir, "cat >/dev/null\necho 'quota exhausted' >&2\nexit 3"));
-    let events = collect(&runner, request(BackendKind::Gemini, false)).await;
+    let events = collect(&runner, request(BackendKind::Antigravity, false)).await;
     let [RunEvent::Error(message), RunEvent::Done] = &events[..] else { panic!("{events:?}") };
     assert!(message.contains("exited with status 3"), "{message}");
     assert!(message.contains("quota exhausted"), "{message}");

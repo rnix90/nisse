@@ -55,8 +55,8 @@ pub enum BackendKind {
     Ollama,
     /// OpenAI's Codex CLI, signed in with the person's own account (N-921).
     Codex,
-    /// Google's Gemini CLI (N-921).
-    Gemini,
+    /// Google's Antigravity CLI, `agy` (N-921d). Google ended Gemini CLI for personal accounts on 2026-06-18, so there is no `gemini` kind.
+    Antigravity,
     /// xAI's Grok Build CLI (N-921).
     Grok,
     /// Another company's Anthropic-compatible address, reached through Claude Code with a key kept in the wallet (N-921f).
@@ -70,21 +70,21 @@ impl BackendKind {
             BackendKind::Max => "max",
             BackendKind::Ollama => "ollama",
             BackendKind::Codex => "codex",
-            BackendKind::Gemini => "gemini",
+            BackendKind::Antigravity => "antigravity",
             BackendKind::Grok => "grok",
             BackendKind::Api => "api",
         }
     }
 
     pub fn parse(word: &str) -> Option<BackendKind> {
-        [BackendKind::Max, BackendKind::Ollama, BackendKind::Codex, BackendKind::Gemini, BackendKind::Grok, BackendKind::Api]
+        [BackendKind::Max, BackendKind::Ollama, BackendKind::Codex, BackendKind::Antigravity, BackendKind::Grok, BackendKind::Api]
             .into_iter()
             .find(|k| k.as_str() == word)
     }
 
     /// True for a vendor's own CLI signed in as the person (not Claude Code): its work goes to that company.
     pub fn is_provider_cli(self) -> bool {
-        matches!(self, BackendKind::Codex | BackendKind::Gemini | BackendKind::Grok)
+        matches!(self, BackendKind::Codex | BackendKind::Antigravity | BackendKind::Grok)
     }
 
     /// Whether the picture tools can use it: they only talk to Claude or an Ollama model.
@@ -130,7 +130,7 @@ pub enum Target {
     LocalOllama,
     /// Ollama on another machine (LAN or VPN); it may be away.
     RemoteOllama,
-    /// A vendor's own CLI signed in as the person (Codex, Gemini, Grok Build): the work goes to that company (N-921).
+    /// A vendor's own CLI signed in as the person (Codex, Antigravity, Grok Build): the work goes to that company (N-921).
     ProviderAccount,
 }
 
@@ -184,7 +184,7 @@ impl Backend {
     /// home network. A name that is not an IP is believed to be on the internet.
     pub fn needs_internet(&self) -> bool {
         match self.kind {
-            BackendKind::Max | BackendKind::Codex | BackendKind::Gemini | BackendKind::Grok => true,
+            BackendKind::Max | BackendKind::Codex | BackendKind::Antigravity | BackendKind::Grok => true,
             BackendKind::Ollama => false,
             BackendKind::Api => match self.base_url.as_deref().and_then(host_of).and_then(|h| h.parse::<std::net::IpAddr>().ok()) {
                 Some(std::net::IpAddr::V4(ip)) => !(ip.is_loopback() || ip.is_private() || ip.is_link_local()),
@@ -212,7 +212,7 @@ impl Backend {
     pub fn target(&self) -> Target {
         match self.kind {
             BackendKind::Max => Target::MaxAccount,
-            BackendKind::Codex | BackendKind::Gemini | BackendKind::Grok | BackendKind::Api => Target::ProviderAccount,
+            BackendKind::Codex | BackendKind::Antigravity | BackendKind::Grok | BackendKind::Api => Target::ProviderAccount,
             BackendKind::Ollama => match self.base_url.as_deref().and_then(host_of) {
                 Some(host) if is_this_machine(&host) => Target::LocalOllama,
                 _ => Target::RemoteOllama,
@@ -635,7 +635,7 @@ impl Config {
                 .to_string();
             let kind = match b.get("kind").and_then(|k| k.as_str()).and_then(BackendKind::parse) {
                 Some(kind) => kind,
-                None => return Err(bad("a backend kind is max, ollama, codex, gemini, grok or api")),
+                None => return Err(bad("a backend kind is max, ollama, codex, antigravity, grok or api")),
             };
             backends.push(Backend {
                 name,
@@ -722,7 +722,7 @@ impl Config {
                         return Err(ConfigError::MaxWithAddress(backend.name.clone()));
                     }
                 }
-                BackendKind::Codex | BackendKind::Gemini | BackendKind::Grok => {
+                BackendKind::Codex | BackendKind::Antigravity | BackendKind::Grok => {
                     if backend.base_url.as_deref().is_some_and(|u| !u.is_empty()) {
                         return Err(ConfigError::ProviderWithAddress(backend.name.clone()));
                     }
@@ -827,7 +827,7 @@ pub fn claude_env(backend: &Backend) -> Vec<(String, String)> {
 /// `claude_env` with the key of an `api` backend, read from the wallet at the moment of the turn (never from the config).
 pub fn claude_env_with_key(backend: &Backend, key: Option<&str>) -> Vec<(String, String)> {
     match backend.kind {
-        BackendKind::Max | BackendKind::Codex | BackendKind::Gemini | BackendKind::Grok => Vec::new(),
+        BackendKind::Max | BackendKind::Codex | BackendKind::Antigravity | BackendKind::Grok => Vec::new(),
         BackendKind::Api => {
             let mut env = vec![(
                 "ANTHROPIC_BASE_URL".to_string(),

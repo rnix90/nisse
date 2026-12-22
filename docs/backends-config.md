@@ -45,14 +45,14 @@ Each backend is one of four targets, read from its kind and address:
 | `max-account` | `kind = "max"` |
 | `local-ollama` | `kind = "ollama"` and the host is `localhost`, `127.x.x.x` or `::1` |
 | `remote-ollama` | `kind = "ollama"` and any other host (the machine may be away; see N-212 and N-213) |
-| `provider-account` | `kind = "codex"`, `"gemini"`, `"grok"` (N-921b: a vendor's own CLI signed in as the person) or `"api"` (N-921f: a company's Anthropic-compatible address and a key) |
+| `provider-account` | `kind = "codex"`, `"antigravity"`, `"grok"` (N-921b: a vendor's own CLI signed in as the person) or `"api"` (N-921f: a company's Anthropic-compatible address and a key) |
 
 ## Provider CLIs (N-921b)
 
 ```toml
 [[backends]]
 name = "openai"
-kind = "codex"        # or "gemini" or "grok"; takes no base_url
+kind = "codex"        # or "antigravity" or "grok"; takes no base_url
 model = "gpt-5"       # optional: the CLI's own default when left out
 ```
 
@@ -61,7 +61,7 @@ message goes to the CLI on standard input, its JSON lines become the chat, and i
 the sessions file, ids only) so a later message resumes. The daemon never probes one (its own login and network are the CLI's business), a
 signed-out CLI is reported in plain words ("... is not signed in. Sign in from Settings, then try again."), and a provider whose driver is
 not built yet answers "The ... provider is not set up in this version yet." and never falls back to Claude Code, which would send the work to a
-company the person did not pick. The drivers arrive with N-921c (Codex), N-921d (Gemini) and N-921e (Grok Build). The Eye (`vision` route)
+company the person did not pick. The drivers: Codex (N-921c, seen running against a stand-in model server), Antigravity (N-921d) and Grok Build (N-921e), the last two written from the vendors' documentation and never seen running. The Eye (`vision` route)
 cannot be a provider CLI: the picture tools only use Claude or an Ollama model, so the file is refused.
 
 ## Other API Key (N-921f)

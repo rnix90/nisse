@@ -478,8 +478,7 @@ impl Launcher {
                 env.push(("PROTONPATH".into(), self.proton.clone().unwrap_or_default().display().to_string()));
                 // a program that is not a game in umu's database
                 env.push(("GAMEID".into(), "umu-0".into()));
-                // the runtime that ships in the image is used as it is: a launch never goes looking for a newer one
-                env.push(("UMU_RUNTIME_UPDATE".into(), "0".into()));
+                // the Steam Runtime is not on the ISO (Bert, 2026-12-22): umu downloads it on the first Proton launch and keeps it up to date, so umu's own default stays
                 Plan { program: self.umu.clone(), args, env }
             }
         }

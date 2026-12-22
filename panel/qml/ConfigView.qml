@@ -156,7 +156,7 @@ Item {
         draft = d
     }
 
-    readonly property var backendKinds: ["max", "ollama", "api", "codex", "gemini", "grok"]
+    readonly property var backendKinds: ["max", "ollama", "api", "codex", "antigravity", "grok"]
 
     // DeepSeek documents one Anthropic-compatible address; its model names differ between its own pages, so the person types it.
     function useDeepSeek(i) {

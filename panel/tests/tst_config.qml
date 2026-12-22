@@ -196,7 +196,7 @@ TestCase {
     }
 
     function test_the_kind_picker_offers_every_kind_the_daemon_knows() {
-        compare(view.backendKinds.join(","), "max,ollama,api,codex,gemini,grok")
+        compare(view.backendKinds.join(","), "max,ollama,api,codex,antigravity,grok")
     }
 
     function test_going_back_to_ollama_gives_it_the_local_address_again() {

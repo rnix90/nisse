@@ -2,7 +2,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use nisse_daemon::antigravity::AntigravityDriver;
 use nisse_daemon::codex::CodexDriver;
+use nisse_daemon::grok::GrokDriver;
 use nisse_daemon::dbus::Daemon;
 use nisse_daemon::provider::{DriverRunner, RoutingRunner};
 use nisse_daemon::runner::{default_settings_path, AgentRunner, ClaudeCliRunner, FakeRunner};
@@ -28,7 +30,7 @@ async fn main() -> zbus::Result<()> {
         Arc::new(runner)
     };
     let sessions_file = nisse_daemon::state::default_state_path();
-    // Max and Ollama backends go to Claude Code; each provider CLI gets its driver here as it is built (N-921c to N-921e). A provider whose driver is
+    // Max and Ollama backends go to Claude Code; each provider CLI gets its driver here (N-921c Codex, N-921d Antigravity, N-921e Grok Build). A provider whose driver is
     // not here yet answers with a plain message and never falls back to Claude Code.
     let provider_runner = |driver: Arc<dyn nisse_daemon::provider::CliDriver>| -> Arc<dyn AgentRunner> {
         let mut r = DriverRunner::new(driver).with_state_file(sessions_file.with_file_name("provider-sessions.json"));
@@ -38,7 +40,10 @@ async fn main() -> zbus::Result<()> {
         Arc::new(r)
     };
     let runner: Arc<dyn AgentRunner> = Arc::new(
-        RoutingRunner::new(runner).with_driver(nisse_config::BackendKind::Codex, provider_runner(Arc::new(CodexDriver::new()))),
+        RoutingRunner::new(runner)
+            .with_driver(nisse_config::BackendKind::Codex, provider_runner(Arc::new(CodexDriver::new())))
+            .with_driver(nisse_config::BackendKind::Grok, provider_runner(Arc::new(GrokDriver::new())))
+            .with_driver(nisse_config::BackendKind::Antigravity, provider_runner(Arc::new(AntigravityDriver::new()))),
     );
     let mut daemon = Daemon::new(
         runner,

@@ -39,9 +39,10 @@ grep -q "NOT READ" packaging/rpm/nisse-steam-runtime/nisse-steam-runtime.spec &&
 
 w=packaging/rpm/nisse-wine/nisse-wine.spec
 [ -f "$w" ] || { bad "$w missing"; echo "FAILED: $fail"; exit 1; }
-for r in wine-core wine-mono wine-dxvk winetricks umu-launcher nisse-proton-ge nisse-steam-runtime; do
+for r in wine-core wine-mono wine-dxvk winetricks umu-launcher nisse-proton-ge; do
     grep -q "^Requires:[[:space:]]*$r\$" "$w" && ok "nisse-wine requires $r" || bad "nisse-wine does not require $r"
 done
+grep -q "^Requires:[[:space:]]*nisse-steam-runtime" "$w" && bad "nisse-wine requires the Steam Runtime, which is not shipped (question 13)" || ok "nisse-wine does not require the Steam Runtime (not shipped)"
 grep -q "^BuildArch:[[:space:]]*noarch" "$w" && ok "nisse-wine is a metapackage (noarch, no files)" || bad "nisse-wine is not noarch"
 live=build/kiwi/nisse/components/nisse-live.xml
 grep -q 'name="nisse-wine"' "$live" && ok "nisse-wine is in the image" || bad "nisse-wine is not in $live"

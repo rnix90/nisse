@@ -191,3 +191,20 @@ Windows program. This takes about a minute, once." or "This Windows program need
 Windows is busy and the sentence goes away by itself. Checked: daemon tests over the real D-Bus interface (the word, an unknown word, no file, the path rule), panel sentence tests; the
 whole panel and daemon suites pass in the build VM. NOT checked: the banner on a real screen with real Windows work going on (N-927h); the `cannot work here` notice comes as a desktop
 notification from `nisse-win-run`, not through the panel.
+
+## Changed 2026-12-22: the Steam Runtime is not shipped (Bert, question 13)
+
+The ISO carries Proton-GE but NOT the Steam Linux Runtime image. `nisse-wine` no longer requires `nisse-steam-runtime` (the package stays in the repo, unused), and a Proton
+launch no longer sets `UMU_RUNTIME_UPDATE=0`: umu downloads the runtime on the first Proton launch and keeps it up to date, so the first Proton program needs the internet.
+Wine launches are unaffected. `tests/iso/test_iso_contents.sh` now fails if the runtime is in the image. Checked: 32 winrun tests, the two nisse-wine package tests.
+
+## What the maintained anti-cheat lists say (read 2026-12-22, Bert's yes to question 14)
+
+Sources: areweanticheatyet.com (per game: Supported, Running, Planned, Broken, Denied; no page date, per-game dates only) and gamingonlinux.com/anticheat (per game and
+per vendor: Works, Broken; its updates list shows entries up to 2026-12-20).
+- Vendor level, "Broken" for every listed game: EA Javelin Anticheat (Battlefield 2042, Battlefield 6, Apex Legends; last update 2026-12-19) and RICOCHET (Call of Duty
+  titles; 2026-10-21). areweanticheatyet marks Valorant (Vanguard) and Apex Legends (Hyperion) "Denied", Rainbow Six Siege (BattlEye and FairFight) "Denied".
+- Easy Anti-Cheat and BattlEye are "Works" for many games and "Broken" for others game by game; no vendor-wide answer exists.
+- NEITHER SITE NAMES THE FILES OR FOLDERS A PROTECTION INSTALLS IN A GAME'S FOLDER, which is what `windows-cannot-work.toml` matches on. So no entry was written: a
+  marker name from memory would be an invented fact, and a vendor's status is per game, not per marker. `windows-cannot-work.toml` stays empty. See
+  `docs/planning/OVERNIGHT-QUESTIONS.md` 1 for the options.

@@ -315,3 +315,93 @@ fn in_a_daemon_session_the_approval_is_filed_under_nisses_session_not_codexs_thr
     run(&payload, &fake, &cx(), Duration::from_secs(1)).expect("a decision");
     assert_eq!(fake.asked.borrow()[0].0, "nisse-sess-7");
 }
+
+// ---- N-921d / N-921e: Antigravity's and Grok Build's hook payloads. Their shapes are from the vendors' documentation, never seen from a running CLI.
+
+fn approved() -> Fake {
+    Fake {
+        outcome: Some(Ok(Outcome::Approved { by: "phone".into() })),
+        ..Default::default()
+    }
+}
+
+fn denied() -> Fake {
+    Fake {
+        outcome: Some(Ok(Outcome::Denied { by: "desktop".into(), reason: "not yet".into() })),
+        ..Default::default()
+    }
+}
+
+fn grok(tool: &str, input: Value) -> String {
+    json!({
+        "hookEventName": "pre_tool_use",
+        "hook_event_name": "PreToolUse",
+        "sessionId": "g-1",
+        "cwd": "/home/u/project",
+        "toolName": tool,
+        "toolInput": input,
+    })
+    .to_string()
+}
+
+fn agy(tool: &str, args: Value) -> String {
+    json!({
+        "hookEventName": "PreToolUse",
+        "conversationId": "c-1",
+        "cwd": "/home/u/project",
+        "toolCall": { "id": "t1", "name": tool, "args": args },
+        "stepIdx": 4,
+    })
+    .to_string()
+}
+
+#[test]
+fn a_grok_shell_call_is_judged_as_a_shell_call_and_answered_in_the_form_grok_reads() {
+    for name in ["run_terminal_command", "run_terminal_cmd"] {
+        let fake = approved();
+        let out = run(&grok(name, json!({ "command": "git push origin main" })), &fake, &cx(), Duration::from_secs(60)).expect("held");
+        let (what, _) = decision(&out);
+        assert_eq!(what, "allow", "{name}");
+        let asked = fake.asked.borrow();
+        assert_eq!((asked[0].0.as_str(), asked[0].2.as_str()), ("g-1", "Bash"), "{name}: the session and the tool the daemon knows");
+        assert_eq!(asked[0].4["tool_input"]["command"], "git push origin main");
+    }
+    let out = run(&grok("run_terminal_command", json!({ "command": "git push origin main" })), &denied(), &cx(), Duration::from_secs(60)).unwrap();
+    assert_eq!(decision(&out).0, "deny");
+    assert!(run(&grok("run_terminal_command", json!({ "command": "ls" })), &Fake::default(), &cx(), Duration::from_secs(60)).is_none(), "a free call prints nothing");
+}
+
+#[test]
+fn an_antigravity_command_is_judged_and_answered_with_a_decision_field() {
+    let held = agy("run_command", json!({ "CommandLine": "git push origin main" }));
+    let fake = approved();
+    let out = run(&held, &fake, &cx(), Duration::from_secs(60)).expect("held");
+    let v: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(v["decision"], "allow", "{out}");
+    assert!(v["reason"].as_str().unwrap().contains("phone"));
+    let asked = fake.asked.borrow();
+    assert_eq!((asked[0].0.as_str(), asked[0].2.as_str()), ("c-1", "Bash"));
+    assert_eq!(asked[0].4["tool_input"]["command"], "git push origin main");
+
+    let v: Value = serde_json::from_str(&run(&held, &denied(), &cx(), Duration::from_secs(60)).unwrap()).unwrap();
+    assert_eq!(v["decision"], "deny", "a denial must be the hard block");
+    assert!(v["reason"].as_str().unwrap().contains("not yet"));
+    assert!(run(&agy("run_command", json!({ "CommandLine": "ls" })), &Fake::default(), &cx(), Duration::from_secs(60)).is_none());
+}
+
+#[test]
+fn an_antigravity_call_the_daemon_cannot_be_asked_about_is_denied_in_antigravitys_form() {
+    let fake = Fake { request_error: Some("no bus".into()), ..Default::default() };
+    let v: Value = serde_json::from_str(&run(&agy("run_command", json!({ "CommandLine": "git push origin main" })), &fake, &cx(), Duration::from_secs(60)).unwrap()).unwrap();
+    assert_eq!(v["decision"], "deny");
+}
+
+#[test]
+fn in_session_replaces_the_id_whatever_the_cli_calls_it() {
+    let g: Value = serde_json::from_str(&nisse_guard::hook::in_session(&grok("run_terminal_command", json!({ "command": "ls" })), "nisse-9")).unwrap();
+    assert_eq!(g["sessionId"], "nisse-9");
+    let a: Value = serde_json::from_str(&nisse_guard::hook::in_session(&agy("run_command", json!({ "CommandLine": "ls" })), "nisse-9")).unwrap();
+    assert_eq!(a["conversationId"], "nisse-9");
+    let c: Value = serde_json::from_str(&nisse_guard::hook::in_session(&payload("Bash", json!({ "command": "ls" })), "nisse-9")).unwrap();
+    assert_eq!(c["session_id"], "nisse-9");
+}

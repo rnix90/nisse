@@ -30,14 +30,15 @@ lst "$srt" | grep -q 'SteamLinuxRuntime_4/toolmanifest.vdf$' && ok "its toolmani
 lst "$srt" | grep -q 'pressure-vessel/bin/pressure-vessel-wrap$' && ok "pressure-vessel is there" || bad "no pressure-vessel"
 rpm -qp --requires "$srt" | grep -vE '^rpmlib' | grep -q . && bad "the Steam Runtime requires system libraries" || ok "the Steam Runtime requires nothing from the system"
 
-for r in wine-core wine-mono wine-dxvk winetricks umu-launcher nisse-proton-ge nisse-steam-runtime; do
+for r in wine-core wine-mono wine-dxvk winetricks umu-launcher nisse-proton-ge; do
     rpm -qp --requires "$wine" | grep -qx "$r" && ok "nisse-wine requires $r" || bad "nisse-wine does not require $r"
 done
+rpm -qp --requires "$wine" | grep -qx nisse-steam-runtime && bad "nisse-wine requires the Steam Runtime, which is not shipped" || ok "nisse-wine does not require the Steam Runtime (not shipped)"
 echo "sizes: umu $(du -h "$umu" | cut -f1), Proton-GE $(du -h "$ge" | cut -f1) (installed $(( $(rpm -qp --qf '%{SIZE}' "$ge") / 1048576 )) MB), Steam Runtime $(du -h "$srt" | cut -f1) (installed $(( $(rpm -qp --qf '%{SIZE}' "$srt") / 1048576 )) MB)"
 
 if [ "${1:-}" = "--live" ]; then
-    sudo dnf -y install "$umu" "$srt" "$ge" "$wine" >/tmp/nisse-wine-install.log 2>&1 && ok "the packages install together with Fedora's Wine parts" || { bad "the install failed: $(tail -3 /tmp/nisse-wine-install.log)"; echo "FAILED: $fail"; exit 1; }
-    rpm -V umu-launcher nisse-proton-ge nisse-steam-runtime nisse-wine >/tmp/nisse-wine-verify.log 2>&1 && ok "rpm -V is clean" || bad "rpm -V: $(head -3 /tmp/nisse-wine-verify.log)"
+    sudo dnf -y install "$umu" "$ge" "$wine" >/tmp/nisse-wine-install.log 2>&1 && ok "the packages install together with Fedora's Wine parts" || { bad "the install failed: $(tail -3 /tmp/nisse-wine-install.log)"; echo "FAILED: $fail"; exit 1; }
+    rpm -V umu-launcher nisse-proton-ge nisse-wine >/tmp/nisse-wine-verify.log 2>&1 && ok "rpm -V is clean" || bad "rpm -V: $(head -3 /tmp/nisse-wine-verify.log)"
     wine --version >/dev/null 2>&1 && ok "wine runs: $(wine --version 2>/dev/null)" || bad "wine does not run"
     winetricks --version >/dev/null 2>&1 && ok "winetricks runs" || bad "winetricks does not run"
     umu-run --help >/dev/null 2>&1 && ok "umu-run runs" || bad "umu-run does not run"

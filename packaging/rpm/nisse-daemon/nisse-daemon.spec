@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        56%{?dist}
+Release:        57%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -48,6 +48,7 @@ Source15:       nisse-import-apps@.service
 Source16:       org.nisse.confirm.policy
 Source17:       12-nisse-confirm.rules
 Source18:        codex-requirements.toml
+Source19:        grok-requirements.toml
 
 %description
 A user service on the session bus (org.nisse.Daemon1) that runs Claude Code
@@ -102,6 +103,8 @@ install -Dpm 0644 %{SOURCE3} %{buildroot}%{_datadir}/nisse/claude-settings.json
 install -Dpm 0644 %{SOURCE9} %{buildroot}%{_datadir}/nisse/setup-preamble.md
 install -Dpm 0644 %{SOURCE4} %{buildroot}%{_sysconfdir}/claude-code/managed-settings.json
 install -Dpm 0644 %{SOURCE18} %{buildroot}%{_sysconfdir}/codex/requirements.toml
+install -Dpm 0644 %{SOURCE19} %{buildroot}%{_sysconfdir}/grok/requirements.toml
+install -Dpm 0644 %{SOURCE19} %{buildroot}%{_sysconfdir}/grok/managed_config.toml
 install -Dpm 0644 %{SOURCE8} %{buildroot}%{_sysconfdir}/claude-code/CLAUDE.md
 plugins=%{buildroot}%{_datadir}/nisse/claude-plugins
 install -Dpm 0644 %{SOURCE5} $plugins/.claude-plugin/marketplace.json
@@ -144,9 +147,15 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/managed-settings.json
 %dir %{_sysconfdir}/codex
 %config(noreplace) %{_sysconfdir}/codex/requirements.toml
+%dir %{_sysconfdir}/grok
+%config(noreplace) %{_sysconfdir}/grok/requirements.toml
+%config(noreplace) %{_sysconfdir}/grok/managed_config.toml
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-57
+- Grok Build and Antigravity drivers, written from the vendors' documentation and never seen running (N-921e, N-921d): Grok's managed hooks in /etc/grok, the guard and audit hooks read Grok's and Antigravity's payloads, the backend kind gemini is now antigravity, and the daemon keeps nisse's hooks in Antigravity's hooks file before each turn
+
 * Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-56
 - A person in the Windows-like experience has the AI told so (an appended system prompt line: real paths always, both paths when it says where something is); Unix-like adds nothing (N-925e)
 

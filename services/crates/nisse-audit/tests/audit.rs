@@ -151,3 +151,12 @@ fn a_record_without_a_source_writes_no_source_key_and_old_lines_still_parse() {
     let r: AuditRecord = serde_json::from_str(old).unwrap();
     assert_eq!(r.source, None);
 }
+
+// N-921d / N-921e: Grok Build writes the session as `sessionId`, Antigravity as `conversationId`.
+#[test]
+fn a_session_is_found_under_the_name_each_cli_gives_it() {
+    let at = "2026-12-22T00:00:00Z";
+    assert_eq!(record_from_hook(r#"{"sessionId":"g-1","toolName":"run_terminal_command"}"#, at).session.as_deref(), Some("g-1"));
+    assert_eq!(record_from_hook(r#"{"conversationId":"c-1","toolCall":{"name":"run_command"}}"#, at).session.as_deref(), Some("c-1"));
+    assert_eq!(record_from_hook(r#"{"session_id":"s-1","tool_name":"Bash"}"#, at).session.as_deref(), Some("s-1"));
+}
