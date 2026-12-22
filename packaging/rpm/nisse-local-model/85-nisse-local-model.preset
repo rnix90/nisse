@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-923c: only the front door starts at boot; the server and proxy start on the first connection.
+enable nisse-ollama.socket

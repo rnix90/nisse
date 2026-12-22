@@ -82,3 +82,21 @@ Bert also said (2026-12-22) that ISO size is not a concern while the image fits 
 - N-923e: the local Eye (the screen tools' vision route points at the baked-in model when nothing else is set).
 - N-923f: tests with a stand-in server; a QEMU run at 4 GB with the network cut; measured on the mini PC; `docs/local-model.md` updated with real numbers.
 - N-923g: the ISO rebuild and the install harness run.
+
+## Built so far (2026-12-22)
+
+- N-923a, `nisse-ollama`: upstream v0.40.25, CPU only, 22 MB RPM (86 MB installed), built in mock in about 25 minutes (network needed for the Go toolchain,
+  the modules and the pinned llama.cpp). rpm refused it first because the build left its directory in the libraries' runpath; the spec rewrites it with patchelf.
+- N-923b, `nisse-model-qwen3-vl`: the model's own files (manifest and five blobs, 1.9 GB, each pinned by sha256) as a 1.7 GB RPM under `/usr/share/nisse/models`,
+  with the Apache-2.0 text as its license file. The image grows by about 1.8 GB.
+- N-923c, `nisse-local-model`: three units. A socket on 127.0.0.1:11434 is the only thing up at rest. The first connection starts a `systemd-socket-proxyd`, which
+  needs `nisse-ollama.service` (private port 11435, one request at a time, one model in memory, a throwaway user, a read-only system, a memory ceiling of 75%,
+  killed first when memory runs out). The proxy exits after 5 quiet minutes and the server stops with it (StopWhenUnneeded), so the model's memory is free again.
+  Ollama does not tell systemd when it is ready and the proxy would drop the very first connection, so the start waits for the private port.
+- Found on the way: Ollama 0.40 writes a metadata folder into its model folder, which fails on a read-only `/usr`. The service's own writable folder under
+  `/var/lib` therefore holds symlinks to the baked-in manifest and blobs; the baked-in files are never touched.
+- Proved in the build VM: at rest the server is not running; the first connection starts it and is answered; the model is listed; nothing is open beyond loopback;
+  the server stops after the idle time and a later connection starts it again; a real answer to a one-line question took 3.4 seconds with 2.5 GB resident (8 fast
+  cores, so an upper bound on speed, not a measure of the mini PC).
+- NOT done: the daemon's offline step-down and the panel line (N-923d), the local Eye (N-923e), a 4 GB QEMU run with the network cut and the mini PC (N-923f), the thread
+  count on a machine where Ollama guesses wrong (it picked 8 on a 2-core limit in the spike; on a real machine its default has not been measured), and the ISO.

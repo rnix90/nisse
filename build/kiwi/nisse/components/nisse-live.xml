@@ -109,6 +109,7 @@
     <package name="sunshine"/>
     <package name="nisse-ollama"/>
     <package name="nisse-model-qwen3-vl"/>
+    <package name="nisse-local-model"/>
     <ignore name="plasma-discover-packagekit"/>
     <package name="plasma-discover-flatpak"/>
   </packages>

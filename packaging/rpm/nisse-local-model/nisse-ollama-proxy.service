@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-923c: hands each connection on the front door to the private server, and exits after a quiet spell, which stops the server (it is
+# StopWhenUnneeded) and so frees the model's memory.
+[Unit]
+Description=nisse local model, proxy
+Requires=nisse-ollama.service
+After=nisse-ollama.service
+Requires=nisse-ollama.socket
+
+[Service]
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=300 127.0.0.1:11435
+PrivateTmp=yes
+PrivateNetwork=no
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes

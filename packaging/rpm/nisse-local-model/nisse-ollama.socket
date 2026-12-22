@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-923c: the front door of the local model. Only this socket is up at rest; the first connection starts the proxy, which starts Ollama.
+# Loopback only: nothing off this computer can reach it.
+[Unit]
+Description=nisse local model, front door
+
+[Socket]
+ListenStream=127.0.0.1:11434
+Accept=no
+Service=nisse-ollama-proxy.service
+
+[Install]
+WantedBy=sockets.target
