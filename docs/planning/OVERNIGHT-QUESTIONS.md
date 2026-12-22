@@ -46,7 +46,12 @@ New add from you: first-start setup offers a mesh or zero-trust network such as 
 WARP / Zero Trust (the two most common), with the rest later; skippable and changeable in Settings. Default meanwhile: nothing is built; the design task N-928 waits for
 the spike (what Fedora 44 and each vendor's repository allow on a public ISO).
 
-## 8. FYI, nothing to answer
+## 8. Network drive mounts and the setup file (N-929, N-928)
+New adds from you: network drive mounts with settings, and mesh networks, proxies and VPNs, all part of the setup ingestion file (the answers file that import and export use).
+Which kinds of mount first? Recommended: SMB and NFS, with a mount that fails never blocking boot (mounted on first use). Default meanwhile: nothing is built;
+N-928 and N-929 each wait for their spike. The secrets (server logins, VPN keys) would travel only in the encrypted part of an export, as the other secrets do.
+
+## 9. FYI, nothing to answer
 - N-922: please run `lscpu | head -20` on the mini PC and give me the model name and flags (or say which mini PC it is): every speed in `docs/local-model.md` is from a
   desktop-class core and the Atom number is a guess until then.
 - N-906 (mock chroot) was proven for the panel only; the cargo packages through mock were not tried (they need the network inside the chroot).
