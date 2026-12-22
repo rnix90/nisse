@@ -10,7 +10,7 @@ rpmf="$(ls -v out/rpmbuild/RPMS/noarch/nisse-firstboot-[0-9]*.rpm 2>/dev/null | 
 member() { rpm2cpio "$rpmf" | cpio -i --to-stdout --quiet "./$1"; }
 
 files="$(rpm -qlp "$rpmf")"
-for f in /usr/bin/nisse-fetch-claude /usr/lib/systemd/user/nisse-fetch-claude.service \
+for f in /usr/bin/nisse-fetch-claude /usr/bin/nisse-fetch-provider /usr/lib/systemd/user/nisse-fetch-claude.service \
          /usr/lib/systemd/user-preset/81-nisse-firstboot.preset /usr/bin/nisse-flatpak-remotes \
          /usr/lib/systemd/system/nisse-flatpak-remotes.service /usr/lib/systemd/system-preset/82-nisse-flatpak.preset; do
     printf '%s\n' "$files" | grep -qxF "$f" || fail "RPM lacks $f"

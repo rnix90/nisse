@@ -1,0 +1,85 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Fetch another AI provider's command line program from its vendor's own installer (N-921i): `nisse-fetch-provider codex|grok`. Like
+# nisse-fetch-claude, and for the same reason: these programs are the vendors' own and are never shipped inside the nisse image. Each vendor's
+# installer checks the download against its own published SHA-256 (Codex's does; read in the build VM on 2026-12-22) and puts the program in the
+# person's home folder, so nothing here needs a password.
+#
+# Exit 0: installed. Exit 75 (EX_TEMPFAIL): no network yet, or this is the live image. Exit 73 (EX_CANTCREAT): not enough free space, said in one
+# sentence as the last line printed, before anything is downloaded. Exit 1: the installer failed. Exit 2: not a provider nisse knows.
+# The state is also written to $XDG_STATE_HOME/nisse/NAME-fetch.status for the panel to show.
+#
+# NISSE_PROBE_URL, NISSE_CODEX_INSTALLER, NISSE_GROK_INSTALLER, NISSE_FETCH_NEED_KB and NISSE_CMDLINE exist for tests.
+
+name="${1:-}"
+case "$name" in
+    codex)
+        label="Codex"
+        installer="${NISSE_CODEX_INSTALLER:-curl -fsSL https://chatgpt.com/codex/install.sh | sh}"
+        probe_default="https://chatgpt.com"
+        # measured with 0.179.0 in the build VM: 489 MB in the home folder, and a second copy while it unpacks
+        need_default_kb=1048576
+        ;;
+    grok)
+        label="Grok Build"
+        installer="${NISSE_GROK_INSTALLER:-curl -fsSL https://x.ai/cli/install.sh | bash}"
+        probe_default="https://x.ai"
+        # not measured: nisse-fetch-provider is run by hand for Grok first (N-921e)
+        need_default_kb=1048576
+        ;;
+    *)
+        echo "nisse-fetch-provider: unknown provider '$name' (codex or grok)" >&2
+        exit 2
+        ;;
+esac
+# the vendor's installers are run non-interactively: nothing can answer a question here
+export CODEX_NON_INTERACTIVE=1
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/nisse"
+status_file="$state_dir/$name-fetch.status"
+probe_url="${NISSE_PROBE_URL:-$probe_default}"
+need_kb="${NISSE_FETCH_NEED_KB:-$need_default_kb}"
+cmdline="${NISSE_CMDLINE:-$(cat /proc/cmdline 2>/dev/null)}"
+
+set_status() {
+    mkdir -p "$state_dir" && printf '%s\n' "$1" > "$status_file"
+}
+
+have_it() {
+    command -v "$name" >/dev/null 2>&1 && return 0
+    [ -x "$HOME/.local/bin/$name" ] && return 0
+    # Grok's own installer uses its own folder
+    [ "$name" = grok ] && [ -x "$HOME/.grok/bin/grok" ] && return 0
+    return 1
+}
+
+if have_it; then
+    set_status installed
+    exit 0
+fi
+
+# Live media runs from RAM: do not download a provider's program there.
+case " $cmdline " in
+    *" rd.live.image "*) set_status waiting-for-install; exit 75 ;;
+esac
+
+# Any HTTP answer means we are online (no -f: some sites answer a bare HEAD request with 403).
+if ! curl -sI --max-time 10 -o /dev/null "$probe_url" 2>/dev/null; then
+    set_status waiting-for-network
+    exit 75
+fi
+
+have_kb="$(df -Pk "$HOME" 2>/dev/null | awk 'NR == 2 { print $4 }')"
+if [ -n "$have_kb" ] && [ "$have_kb" -lt "$need_kb" ]; then
+    echo "$label needs about $(((need_kb + 1023) / 1024)) MB of free space, and only $((have_kb / 1024)) MB is free."
+    set_status no-room
+    exit 73
+fi
+
+# A pipeline reports the last command's status, so also check that the program really arrived.
+if sh -c "$installer" && have_it; then
+    set_status installed
+    exit 0
+fi
+
+set_status failed
+exit 1
