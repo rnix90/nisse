@@ -1,0 +1,28 @@
+{
+   "blockdevices": [
+      {"name":"vda","type":"disk","fstype":null,"uuid":null,"label":null,"rm":false,"size":107374182400,"mountpoints":[null],
+         "children":[
+            {"name":"vda1","type":"part","fstype":"vfat","uuid":"AAAA-1111","label":null,"rm":false,"size":629145600,"mountpoints":["/boot/efi"]},
+            {"name":"vda2","type":"part","fstype":"ext4","uuid":"boot-uuid","label":"boot","rm":false,"size":1073741824,"mountpoints":["/boot"]},
+            {"name":"vda3","type":"part","fstype":"btrfs","uuid":"root-uuid","label":"nisse","rm":false,"size":105000000000,"mountpoints":["/home","/"]},
+            {"name":"vda4","type":"part","fstype":"swap","uuid":"swap-uuid","label":null,"rm":false,"size":4294967296,"mountpoints":["[SWAP]"]}
+         ]},
+      {"name":"vdb","type":"disk","fstype":"ext4","uuid":"data-uuid","label":"Data","rm":false,"size":500000000000,"mountpoints":["/mnt/data"]},
+      {"name":"sda","type":"disk","fstype":null,"uuid":null,"label":null,"rm":true,"size":32000000000,"mountpoints":[null],
+         "children":[
+            {"name":"sda1","type":"part","fstype":"vfat","uuid":"USB-2222","label":"STICK","rm":true,"size":32000000000,"mountpoints":["/run/media/bert/STICK"]}
+         ]},
+      {"name":"sdb","type":"disk","fstype":null,"uuid":null,"label":null,"rm":false,"size":2000000000000,"mountpoints":[null],
+         "children":[
+            {"name":"sdb1","type":"part","fstype":"crypto_LUKS","uuid":"luks-uuid","label":null,"rm":false,"size":2000000000000,"mountpoints":[null],
+               "children":[
+                  {"name":"luks-vault","type":"crypt","fstype":"ext4","uuid":"vault-uuid","label":null,"rm":false,"size":1999000000000,"mountpoints":["/run/media/bert/vault"]}
+               ]}
+         ]},
+      {"name":"sdc","type":"disk","fstype":null,"uuid":null,"label":null,"rm":false,"size":1000000000000,"mountpoints":[null],
+         "children":[
+            {"name":"sdc1","type":"part","fstype":"ntfs","uuid":"ntfs-uuid","label":"Old PC","rm":false,"size":1000000000000,"mountpoints":[null]}
+         ]},
+      {"name":"zram0","type":"disk","fstype":"swap","uuid":null,"label":"zram0","rm":false,"size":4000000000,"mountpoints":["[SWAP]"]}
+   ]
+}

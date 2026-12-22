@@ -544,6 +544,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nisse-drives"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "nisse-experience"
 version = "0.1.0"
 

@@ -1,0 +1,8 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The experience hook of the drive letters (N-925b): nisse-experience runs it at every login with the person's experience as its argument.
+# Windows-like: drive letters, the This PC folder and its Places lines. Anything else: all of that is taken away again, so Unix-like stays as it is.
+case "${1-}" in
+    windows-like) exec /usr/bin/nisse-drive-letters apply ;;
+    *) exec /usr/bin/nisse-drive-letters remove ;;
+esac

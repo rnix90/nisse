@@ -69,3 +69,23 @@ Recommended: B in the first build, A for Dolphin alone only if Bert still wants 
 - Checked: 11 tests of the crate (layers, damaged files, atomic writes, hooks, the program), `tests/rpm/test_nisse_experience.sh` (the built RPM; the REAL choices engine accepts and
   lists the manifest; two people with different experiences; the login hook per person), 4 new panel tests (the person's own value in the list, the no-password change, a failure),
   the whole panel suite. NOT checked: the wizard page and the Settings page on a screen; the ISO test (queued for the rebuild).
+
+## Built: the drive letters (N-925b, 2026-12-22)
+
+`nisse-drives` (Rust, `services/crates/nisse-drives`; program `nisse-drive-letters`; hook `/usr/libexec/nisse/experience.d/20-drive-letters`). At every login the experience hook runs
+`nisse-drive-letters apply` for the Windows-like experience and `remove` for any other, so the Unix-like one has none of it.
+
+- The drives: the mounted file systems `lsblk --json` lists, each once by UUID: the root (a btrfs root also mounted at `/home` is one drive), and what is mounted under `/run/media`,
+  `/media` or `/mnt`. Boot and EFI partitions, swap, zram, a locked or unmounted partition and everything under `/var` and the like are not drives.
+- The letters: C: is the system disk always; the others get the next free letter from D: in the order they were first seen, remembered by UUID in
+  `~/.local/state/nisse/drive-letters.json`. A letter stays reserved for a disk that is not plugged in, so a new disk never takes a stick's letter, and the stick has it again when it
+  returns. A and B stay unused; after Z a disk is left out. The letters are each person's own file: two people see the same internal disks in the same order, but a stick
+  plugged in by one first can get a different letter in the other's file.
+- This PC: the folder `~/This PC` with a link per drive ("Local Disk (C:)", "Data (D:)", ...) and one per existing standard folder of the person (Desktop, Documents, ...). `/etc`, `/usr` and the rest
+  of the real tree are not in it. It carries a marker file; a folder of the person's own with that name is never touched.
+- Places: `~/.local/share/user-places.xbel` gets a line for This PC and one per drive (IDs starting `nisse-`); every other line stays byte for byte, and removing gives the file back exactly.
+  If the file does not exist yet nothing is written (Dolphin makes it with its own defaults on first run; the next login adds ours).
+- Checked: 17 library tests, 6 program tests; `tests/rpm/test_nisse_drives.sh` drives the built RPM through `nisse-experience apply` on the build VM's REAL `lsblk` (Unix-like shows nothing and leaves Places exact;
+  Windows-like makes C: = `/`, This PC and the Places lines, a second login changes nothing, switching back removes all of it); and by hand with a real second file system mounted at `/mnt/second`: it was D:,
+  gone when unmounted, D: again when plugged back.
+- NOT checked: how Dolphin and a file dialog draw the Places lines (needs a real Plasma session); a disk plugged in while the person is logged in appears at the next login.

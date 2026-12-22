@@ -935,6 +935,8 @@ grep -q "Exec=/usr/bin/nisse-experience apply" "$root/etc/xdg/autostart/nisse-ex
 # the default is the manifest's (unix-like), and no answer is shipped: a fresh image has no /etc/nisse/experience
 grep -q '^default = "unix-like"' "$root/usr/share/nisse/choices.d/20-experience.toml" && [ ! -e "$root/etc/nisse/experience" ] || fail "a fresh image is not Unix-like by default (N-925a)"
 echo "ok   the experience choice is in the image, Unix-like by default (N-925a)"
+[ -x "$root/usr/bin/nisse-drive-letters" ] && [ -x "$root/usr/libexec/nisse/experience.d/20-drive-letters" ] || fail "the drive letters program or its experience hook is not in the image (N-925b)"
+echo "ok   the drive letters and their experience hook are in the image (N-925b)"
 # N-902a: the Fedora notice (Fedora's trademark rules, docs/fedora-trademark-rules.md) is shipped as a file, and the welcome tour says the same words
 notice="$root/usr/share/nisse/FEDORA-NOTICE"
 [ -f "$notice" ] || fail "the Fedora notice /usr/share/nisse/FEDORA-NOTICE is not in the image (N-902a)"
