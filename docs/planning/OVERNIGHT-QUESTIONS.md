@@ -79,7 +79,13 @@ each person; shipping it ourselves is redistribution). Options: (a) ship it and 
 it is the same file Valve serves to everyone); (b) ship nothing and let umu download it for each person on first use (first Windows program needs the internet, and
 `UMU_RUNTIME_UPDATE` stays on); (c) ask Valve. Default meanwhile: shipped, flagged "NOT READ" in the package, and nothing public until you decide.
 
-## 14. FYI, nothing to answer
+## 14. The list of what cannot work on Linux (N-927f)
+The launcher now refuses a Windows program with a plain sentence when its folder holds a known marker (a file or folder name of a protection that cannot run here), and explains a
+failure when the marker is only "may not work". The list that fills it is empty: which anti-cheat and copy-protection systems really cannot run on Linux changes with the
+vendors, and I will not write it from memory. May I read the maintained public list for it (areweanticheatyet.com and Proton's own notes) with one plain web search and fetch
+and write what they say, each entry with its source and date? Recommended: yes. Default meanwhile: the list stays empty, so nothing is refused and nothing is claimed.
+
+## 15. FYI, nothing to answer
 - N-921i: Codex's installer checks the download against the release's published SHA-256; Grok's installer (`x.ai/cli/install.sh`, read in full) checks nothing but the
   HTTPS connection. nisse runs it as is, as it runs Claude Code's. If you want a stricter rule (for example Grok only after a hash comparison we pin ourselves), say so.
 - N-922: please run `lscpu | head -20` on the mini PC and give me the model name and flags (or say which mini PC it is): every speed in `docs/local-model.md` is from a

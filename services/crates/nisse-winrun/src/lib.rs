@@ -11,6 +11,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use nisse_prefix::{PrefixError, Run, Store, TemplateMaker, WineBoot};
+use serde::Deserialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -63,12 +64,15 @@ pub enum LaunchError {
     Prepare(String),
     NoRoom(String),
     Runner(String),
+    /// A program that cannot work here (N-927f): the list's own title and sentence.
+    CannotWork { title: String, notice: String },
 }
 
 impl std::fmt::Display for LaunchError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             LaunchError::NotAProgram(m) | LaunchError::Missing(m) | LaunchError::Prepare(m) | LaunchError::NoRoom(m) | LaunchError::Runner(m) => f.write_str(m),
+            LaunchError::CannotWork { notice, .. } => f.write_str(notice),
         }
     }
 }
@@ -85,6 +89,8 @@ pub struct Outcome {
     pub exit_code: Option<i32>,
     pub prefix_created: bool,
     pub log: PathBuf,
+    /// What cannot work, said plainly, when an advisory entry of the list matched the program and it failed (N-927f).
+    pub notice: Option<String>,
 }
 
 /// How a runner is called: the program, its arguments and the variables that point it at the prefix.
@@ -93,6 +99,84 @@ pub struct Plan {
     pub program: PathBuf,
     pub args: Vec<OsString>,
     pub env: Vec<(String, String)>,
+}
+
+/// One entry of `windows-cannot-work.toml`: what a program cannot do here, found by a file or folder name next to it.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Entry {
+    pub id: String,
+    #[serde(default)]
+    pub title: String,
+    pub markers: Vec<String>,
+    /// A blocking entry refuses the program; an advisory one only explains a failure.
+    #[serde(default)]
+    pub blocks: bool,
+    pub notice: String,
+}
+
+#[derive(Deserialize, Default)]
+struct CannotFile {
+    #[serde(default)]
+    entry: Vec<Entry>,
+}
+
+/// The list of what cannot work here (N-927f).
+#[derive(Debug, Default)]
+pub struct Cannot {
+    entries: Vec<Entry>,
+}
+
+const SCAN_FILES: usize = 2000;
+const SCAN_FOLDERS: usize = 50;
+
+impl Cannot {
+    /// A list that is missing or cannot be read is empty: it must never stop a program from starting.
+    pub fn load(path: &Path) -> Cannot {
+        fs::read_to_string(path).ok().and_then(|t| Cannot::from_text(&t).ok()).unwrap_or_default()
+    }
+
+    pub fn from_text(text: &str) -> Result<Cannot, String> {
+        let file: CannotFile = toml::from_str(text).map_err(|e| e.to_string())?;
+        let entries = file
+            .entry
+            .into_iter()
+            .map(|mut e| {
+                if e.title.is_empty() {
+                    e.title = "Not Supported Here".into();
+                }
+                e
+            })
+            .collect();
+        Ok(Cannot { entries })
+    }
+
+    pub fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
+    /// The first entry with a marker in the program's own folder or one folder down (any case).
+    pub fn find(&self, exe: &Path) -> Option<&Entry> {
+        if self.entries.is_empty() {
+            return None;
+        }
+        let dir = exe.parent()?;
+        let mut names: std::collections::HashSet<String> = std::collections::HashSet::new();
+        let mut folders = Vec::new();
+        for e in fs::read_dir(dir).ok()?.filter_map(|e| e.ok()).take(SCAN_FILES) {
+            names.insert(e.file_name().to_string_lossy().to_lowercase());
+            if e.path().is_dir() && folders.len() < SCAN_FOLDERS {
+                folders.push(e.path());
+            }
+        }
+        for f in folders {
+            if let Ok(rd) = fs::read_dir(f) {
+                for e in rd.filter_map(|e| e.ok()).take(SCAN_FILES) {
+                    names.insert(e.file_name().to_string_lossy().to_lowercase());
+                }
+            }
+        }
+        self.entries.iter().find(|e| e.markers.iter().any(|m| names.contains(&m.to_lowercase())))
+    }
 }
 
 pub struct Launcher {
@@ -105,7 +189,11 @@ pub struct Launcher {
     clock: fn() -> u64,
     retry: bool,
     quick_fail: Duration,
+    cannot_list: PathBuf,
 }
+
+/// Where the package puts the list of what cannot work here.
+pub const CANNOT_LIST: &str = "/usr/share/nisse/windows-cannot-work.toml";
 
 /// A run that fails within this long counts as a program that would not start; one that ran longer was used, and its error is the person's own business.
 pub const QUICK_FAIL: Duration = Duration::from_secs(30);
@@ -169,6 +257,7 @@ impl Launcher {
             clock: now,
             retry: true,
             quick_fail: QUICK_FAIL,
+            cannot_list: PathBuf::from(CANNOT_LIST),
         }
     }
 
@@ -199,6 +288,12 @@ impl Launcher {
 
     pub fn with_clock(mut self, clock: fn() -> u64) -> Launcher {
         self.clock = clock;
+        self
+    }
+
+    /// Another list of what cannot work here (the default is `CANNOT_LIST`).
+    pub fn with_cannot_list(mut self, path: PathBuf) -> Launcher {
+        self.cannot_list = path;
         self
     }
 
@@ -262,6 +357,14 @@ impl Launcher {
         let canon = file.canonicalize().map_err(|_| LaunchError::Missing("That file is not there any more.".into()))?;
         let kind = Kind::of(&canon).ok_or_else(|| LaunchError::NotAProgram("nisse can only start Windows programs: .exe, .msi, .lnk and .bat files.".into()))?;
 
+        // what cannot work here is said before anything is prepared or started
+        let cannot = Cannot::load(&self.cannot_list);
+        let found = cannot.find(&canon);
+        if let Some(e) = found.filter(|e| e.blocks) {
+            return Err(LaunchError::CannotWork { title: e.title.clone(), notice: e.notice.clone() });
+        }
+        let advisory = found.map(|e| e.notice.clone());
+
         if !self.store.has_template() {
             let _ = fs::create_dir_all(&self.state_dir);
             let _ = fs::write(self.status_path(), "preparing\n");
@@ -287,7 +390,8 @@ impl Launcher {
                 last = second;
             }
         }
-        Ok(Outcome { runner: *tried.last().unwrap_or(&first), tried, ok: last.ok, exit_code: last.exit_code, prefix_created: prefix.created, log: last.log })
+        let notice = if last.ok { None } else { advisory };
+        Ok(Outcome { runner: *tried.last().unwrap_or(&first), tried, ok: last.ok, exit_code: last.exit_code, prefix_created: prefix.created, log: last.log, notice })
     }
 
     /// Whether `runner` ever worked for the program before the run just made (which is the newest entry of the record).

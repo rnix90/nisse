@@ -7,10 +7,10 @@ use std::process::{Command, Stdio};
 use nisse_prefix::Store;
 use nisse_winrun::Launcher;
 
-fn tell(message: &str) {
+fn tell(title: &str, message: &str) {
     eprintln!("nisse-win-run: {message}");
     let _ = Command::new("notify-send")
-        .args(["--app-name=nisse", "--icon=nisse", "Windows Program", message])
+        .args(["--app-name=nisse", "--icon=nisse", title, message])
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status();
@@ -27,12 +27,19 @@ fn main() {
     for file in files {
         match launcher.run(&file) {
             Ok(out) if !out.ok => {
-                // the program ended with an error: the doctor (N-927e) reads the log; nothing to say to the person yet
+                // the program ended with an error: the doctor (N-927e) reads the log; a protection that explains it is said plainly
+                if let Some(notice) = out.notice {
+                    tell("May Not Work Here", &notice);
+                }
                 failed = true;
             }
             Ok(_) => {}
             Err(e) => {
-                tell(&e.to_string());
+                let title = match &e {
+                    nisse_winrun::LaunchError::CannotWork { title, .. } => title.clone(),
+                    _ => "Windows Program".to_string(),
+                };
+                tell(&title, &e.to_string());
                 failed = true;
             }
         }

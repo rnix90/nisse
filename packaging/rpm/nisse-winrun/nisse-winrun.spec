@@ -5,7 +5,7 @@
 
 Name:           nisse-winrun
 Version:        0.1
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Starts Windows programs with a double-click
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -29,15 +29,20 @@ mkdir -p licenses
 install -pm 0644 %{nisse_root}/LICENSE licenses/LICENSE
 install -Dpm 0755 %{nisse_root}/services/target/release/nisse-win-run %{buildroot}%{_bindir}/nisse-win-run
 install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/nisse-win-run.desktop %{buildroot}%{_datadir}/applications/nisse-win-run.desktop
+install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/windows-cannot-work.toml %{buildroot}%{_datadir}/nisse/windows-cannot-work.toml
 install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/kde-mimeapps.list %{buildroot}%{_sysconfdir}/xdg/kde-mimeapps.list
 
 %files
 %license licenses/LICENSE
 %{_bindir}/nisse-win-run
 %{_datadir}/applications/nisse-win-run.desktop
+%{_datadir}/nisse/windows-cannot-work.toml
 %config(noreplace) %{_sysconfdir}/xdg/kde-mimeapps.list
 
 %changelog
+* Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
+- The list of what cannot work here (windows-cannot-work.toml, empty until it is read from a maintained source): a blocking entry refuses a program with a plain sentence and starts nothing, an advisory one explains a failure (N-927f)
+
 * Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-2
 - The runner rule and the feedback loop: the runner that worked last, switching after two failures in a row, and one retry under the other runner for a program that has never worked under the first (N-927d)
 

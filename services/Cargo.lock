@@ -648,6 +648,8 @@ name = "nisse-winrun"
 version = "0.1.0"
 dependencies = [
  "nisse-prefix",
+ "serde",
+ "toml",
 ]
 
 [[package]]

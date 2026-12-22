@@ -1,0 +1,13 @@
+# What cannot work here (ledger N-927f): nisse-win-run reads this file before it starts a Windows program. It looks in the program's own folder, and one folder down,
+# for any of an entry's markers (a file or folder name, in any case). A blocking entry refuses the program with its notice and starts nothing. An advisory entry
+# lets the program start and adds its notice only if the program then fails. The notice is one plain sentence and the title is in headline case.
+#
+#   [[entry]]
+#   id = "short-name"
+#   title = "Not Supported Here"
+#   markers = ["SomeFile.exe", "SomeFolder"]
+#   blocks = true
+#   notice = "One plain sentence that says what cannot work and why."
+#
+# THE LIST IS EMPTY ON PURPOSE: which protections and copy-protections really cannot run on Linux is a matter of fact that has to be read from a maintained
+# source before it is written here (docs/planning/OVERNIGHT-QUESTIONS.md, question 14), not from memory.

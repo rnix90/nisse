@@ -150,3 +150,13 @@ person's own, and a second window would only annoy). Both tries are noted; if bo
 
 Checked with stand-in runners (18 tests): the rule's cases, the retry, the remembered choice, no loop, no retry for a program that worked before or ran long or without Proton.
 NOT checked: the retry through the real umu-run (the Proton path is unproven, see above), and the 30 second window against real programs (N-927h).
+
+## What cannot work here (N-927f, mechanism built 2026-12-22)
+
+`windows-cannot-work.toml` (installed at `/usr/share/nisse/`) lists entries: `markers` (file or folder names, any case, looked for in the program's own folder and one folder down,
+at most 2000 names a folder and 50 folders), a `title` in headline case, a one-sentence `notice`, and `blocks`. A blocking entry makes `nisse-win-run` refuse the program with the
+notice before it prepares or starts anything (a desktop notice, the exit code 1). An advisory entry lets the program start, and the notice is added only if the program then fails.
+A missing or damaged list counts as empty, so it can never stop a program that has no business being stopped.
+
+**The list is empty.** Which protections cannot run here is a matter of fact to be read from a maintained source (OVERNIGHT-QUESTIONS 14), then written with its source and date.
+Checked with stand-in markers (7 tests): the block, the one-folder-down scan and its limit, the advisory notice, the damaged list, the shipped file's format.

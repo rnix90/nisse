@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use nisse_prefix::{Store, TemplateMaker};
 use nisse_prefix::Run;
-use nisse_winrun::{choose, Kind, LaunchError, Launcher, Runner};
+use nisse_winrun::{choose, Cannot, Kind, LaunchError, Launcher, Runner};
 
 fn scratch(name: &str) -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("winrun-{}-{name}", std::process::id()));
@@ -337,4 +337,123 @@ fn without_proton_on_the_computer_there_is_no_retry() {
     let out = launcher.run(&exe).unwrap();
     assert!(!out.ok);
     assert_eq!(out.tried, vec![Runner::Wine]);
+}
+
+// ---- N-927f: what cannot work here, said plainly instead of failing silently
+
+const LIST: &str = r#"
+[[entry]]
+id = "kernel-anticheat"
+title = "Not Supported Here"
+markers = ["fakevanguard.exe", "FakeShield"]
+blocks = true
+notice = "This program uses a protection that needs a driver in the computer's own core, and Windows programs cannot load one here."
+
+[[entry]]
+id = "maybe-anticheat"
+title = "May Not Work Here"
+markers = ["MaybeGuard"]
+blocks = false
+notice = "This program has a protection that only works here when its maker allows it, and it may be why the program stopped."
+"#;
+
+fn with_list(name: &str) -> (Rig, PathBuf) {
+    let r = rig(name);
+    let list = r.dir.join("cannot.toml");
+    fs::write(&list, LIST).unwrap();
+    (r, list)
+}
+
+#[test]
+fn the_list_is_read_and_a_broken_one_counts_as_empty() {
+    let r = rig("listparse");
+    let ok = r.dir.join("a.toml");
+    fs::write(&ok, LIST).unwrap();
+    let list = Cannot::load(&ok);
+    assert_eq!(list.entries().len(), 2);
+    assert!(list.entries()[0].blocks && !list.entries()[1].blocks);
+    fs::write(&ok, "this is [not toml").unwrap();
+    assert!(Cannot::load(&ok).entries().is_empty(), "a damaged list must not stop a program from starting");
+    assert!(Cannot::load(&r.dir.join("missing.toml")).entries().is_empty());
+}
+
+#[test]
+fn a_program_with_a_blocking_marker_next_to_it_is_refused_with_the_notice_and_nothing_is_started() {
+    let (r, list) = with_list("block");
+    let launcher = r.launcher.with_cannot_list(list);
+    let exe = program(&r.dir, "Game.exe");
+    fs::write(exe.parent().unwrap().join("FakeVanguard.EXE"), "x").unwrap(); // any case
+    match launcher.run(&exe) {
+        Err(LaunchError::CannotWork { title, notice }) => {
+            assert_eq!(title, "Not Supported Here");
+            assert!(notice.contains("driver") && notice.ends_with('.') && notice.is_ascii(), "{notice}");
+        }
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(r.made.load(Ordering::SeqCst), 0, "no template, no prefix");
+    assert!(called(&r.dir, "wine").is_empty() && called(&r.dir, "umu-run").is_empty(), "no runner was started");
+    assert!(launcher.store().record(&exe.canonicalize().unwrap()).runs.is_empty());
+}
+
+#[test]
+fn a_marker_one_folder_down_counts_too() {
+    let (r, list) = with_list("deeper");
+    let launcher = r.launcher.with_cannot_list(list);
+    let exe = program(&r.dir, "Game.exe");
+    fs::create_dir_all(exe.parent().unwrap().join("fakeshield")).unwrap(); // a folder, other case
+    assert!(matches!(launcher.run(&exe), Err(LaunchError::CannotWork { .. })));
+}
+
+#[test]
+fn a_marker_two_folders_down_or_beside_the_folder_is_not_looked_for() {
+    let (r, list) = with_list("far");
+    let launcher = r.launcher.with_cannot_list(list);
+    let exe = program(&r.dir, "Game.exe");
+    fs::create_dir_all(exe.parent().unwrap().join("a/b")).unwrap();
+    fs::write(exe.parent().unwrap().join("a/b/FakeVanguard.exe"), "x").unwrap();
+    fs::write(exe.parent().unwrap().parent().unwrap().join("FakeVanguard.exe"), "x").unwrap();
+    assert!(launcher.run(&exe).unwrap().ok, "the scan stays in the program's own folder and one level down");
+}
+
+#[test]
+fn an_advisory_marker_lets_the_program_start_and_adds_the_notice_only_if_it_fails() {
+    let (r, list) = with_list("advisory");
+    let launcher = r.launcher.with_cannot_list(list);
+    let exe = program(&r.dir, "Game.exe");
+    fs::create_dir_all(exe.parent().unwrap().join("MaybeGuard")).unwrap();
+    let worked = launcher.run(&exe).unwrap();
+    assert!(worked.ok && worked.notice.is_none(), "no notice when it worked");
+    fs::write(r.dir.join("CODE-wine"), "1").unwrap();
+    fs::write(r.dir.join("CODE-umu-run"), "1").unwrap();
+    let failed = launcher.run(&exe).unwrap();
+    assert!(!failed.ok);
+    let n = failed.notice.expect("a notice after a failure");
+    assert!(n.contains("protection") && n.ends_with('.'), "{n}");
+}
+
+#[test]
+fn a_program_with_no_marker_is_not_touched_by_the_list() {
+    let (r, list) = with_list("clean");
+    let launcher = r.launcher.with_cannot_list(list);
+    let out = launcher.run(&program(&r.dir, "Plain.exe")).unwrap();
+    assert!(out.ok && out.notice.is_none());
+}
+
+#[test]
+fn the_list_the_package_ships_is_well_formed() {
+    let shipped = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../packaging/rpm/nisse-winrun/windows-cannot-work.toml");
+    let text = fs::read_to_string(&shipped).unwrap_or_else(|e| panic!("{}: {e}", shipped.display()));
+    assert!(text.is_ascii());
+    toml_parses(&text);
+    for e in Cannot::load(&shipped).entries() {
+        assert!(!e.id.is_empty() && !e.markers.is_empty(), "{}", e.id);
+        assert!(e.notice.ends_with('.') && e.notice.is_ascii() && e.notice.len() < 200, "{}: {}", e.id, e.notice);
+        assert!(e.title.is_ascii() && !e.title.ends_with('.') && e.title.split(' ').all(|w| w.chars().next().is_some_and(|c| c.is_uppercase())), "headline case: {}", e.title);
+    }
+}
+
+fn toml_parses(text: &str) {
+    // the list is read by the launcher with the same parser; here only that the text is valid TOML at all
+    let r = Cannot::from_text(text);
+    assert!(r.is_ok(), "{:?}", r.err());
 }
