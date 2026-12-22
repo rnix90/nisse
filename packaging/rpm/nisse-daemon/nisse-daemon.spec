@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        53%{?dist}
+Release:        54%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -47,6 +47,7 @@ Source14:       87-nisse-transfer.preset
 Source15:       nisse-import-apps@.service
 Source16:       org.nisse.confirm.policy
 Source17:       12-nisse-confirm.rules
+Source18:        codex-requirements.toml
 
 %description
 A user service on the session bus (org.nisse.Daemon1) that runs Claude Code
@@ -100,6 +101,7 @@ install -Dpm 0644 %{SOURCE3} %{buildroot}%{_datadir}/nisse/claude-settings.json
 # the approved preamble every setup session gets first (N-707), read by RunSetup (N-708)
 install -Dpm 0644 %{SOURCE9} %{buildroot}%{_datadir}/nisse/setup-preamble.md
 install -Dpm 0644 %{SOURCE4} %{buildroot}%{_sysconfdir}/claude-code/managed-settings.json
+install -Dpm 0644 %{SOURCE18} %{buildroot}%{_sysconfdir}/codex/requirements.toml
 install -Dpm 0644 %{SOURCE8} %{buildroot}%{_sysconfdir}/claude-code/CLAUDE.md
 plugins=%{buildroot}%{_datadir}/nisse/claude-plugins
 install -Dpm 0644 %{SOURCE5} $plugins/.claude-plugin/marketplace.json
@@ -140,9 +142,14 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %{_datadir}/nisse/daemon-protocol.schema.json
 %dir %{_sysconfdir}/claude-code
 %config(noreplace) %{_sysconfdir}/claude-code/managed-settings.json
+%dir %{_sysconfdir}/codex
+%config(noreplace) %{_sysconfdir}/codex/requirements.toml
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-54
+- Codex driver (N-921c): the daemon runs `codex exec --json` for a Codex backend, with Codex's managed hooks (/etc/codex/requirements.toml) calling the same guard and audit; nisse-guard-hook --daemon-only and nisse-audit-hook --provider
+
 * Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-53
 - With pictures never sent to Claude and no eye chosen, the local model is the eye (N-923e)
 

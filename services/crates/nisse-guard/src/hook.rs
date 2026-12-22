@@ -78,6 +78,18 @@ pub fn run(payload: &str, approver: &dyn Approver, cx: &Context, max_wait: Durat
     })
 }
 
+/// The payload with its `session_id` replaced by nisse's own session id. A provider CLI writes ITS thread id there (Codex's), and the approval the
+/// person sees has to belong to the nisse session it was asked in.
+pub fn in_session(payload: &str, session: &str) -> String {
+    match serde_json::from_str::<Value>(payload) {
+        Ok(Value::Object(mut map)) => {
+            map.insert("session_id".to_string(), Value::String(session.to_string()));
+            Value::Object(map).to_string()
+        }
+        _ => payload.to_string(),
+    }
+}
+
 /// "Bash: git push origin main (git push sends commits ...)", cut to 200 characters.
 fn summary(tool: &str, reason: &str, input: &Value) -> String {
     let main = ["command", "file_path", "url"]

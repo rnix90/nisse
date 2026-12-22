@@ -171,6 +171,8 @@ impl AgentRunner for DriverRunner {
         });
         let mut lines = child.stdout.take().map(|out| BufReader::new(out).lines());
         let mut started = false;
+        // a CLI that already said what went wrong (its own error line) is not followed by a second, generic message
+        let mut reported_error = false;
         loop {
             let next = match lines.as_mut() {
                 Some(lines) => tokio::time::timeout(self.hung_after, lines.next_line()).await,
@@ -197,6 +199,7 @@ impl AgentRunner for DriverRunner {
                         }
                     }
                     for event in parsed.events {
+                        reported_error |= matches!(event, RunEvent::Error(_));
                         if tx.send(event).await.is_err() {
                             return; // nobody is listening: the guard stops the process group
                         }
@@ -222,6 +225,10 @@ impl AgentRunner for DriverRunner {
                         format!("{name} is not signed in. Sign in from Settings, then try again."),
                     )
                     .await;
+                }
+                if reported_error {
+                    let _ = tx.send(RunEvent::Done).await;
+                    return;
                 }
                 let how = status.code().map_or_else(
                     || "was killed by a signal".to_string(),

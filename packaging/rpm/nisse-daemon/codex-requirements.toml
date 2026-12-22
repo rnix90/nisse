@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# nisse's managed settings for OpenAI's Codex CLI (N-921c), read from /etc/codex/requirements.toml. They put the same guardrail and the same audit that
+# Claude Code has in front of every tool call Codex makes, and Codex cannot be told to skip them by a person's own settings. Codex's own approval prompts are
+# off in daemon sessions (the daemon starts it with approval_policy never): a call that needs a person's yes is held by the guard hook, which asks through
+# the daemon, exactly as for Claude Code. Both hooks stand aside in a terminal where there is no daemon (the guard) or record it as a terminal session
+# (the audit).
+[features]
+hooks = true
+
+[hooks]
+managed_dir = "/usr/bin"
+
+[[hooks.PreToolUse]]
+matcher = "*"
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = "/usr/bin/nisse-audit-hook --provider"
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = "/usr/bin/nisse-guard-hook --daemon-only"
+timeout = 1200
+
+[[hooks.PostToolUse]]
+matcher = "*"
+
+[[hooks.PostToolUse.hooks]]
+type = "command"
+command = "/usr/bin/nisse-audit-hook --provider"

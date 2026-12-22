@@ -166,3 +166,36 @@ fn a_key_in_a_tool_call_never_reaches_the_log_for_either_hook() {
         assert_eq!(r[0]["changed"]["cut"][0]["field"], "detail.tool_response.huge");
     }
 }
+
+// N-921c: Codex runs the machine-wide hooks too. Its payloads (captured from the real CLI) name Codex's own thread, not nisse's session, so the
+// provider mode records a daemon session under nisse's id with source daemon, and anything else as a terminal session.
+const CODEX_PRE: &str = include_str!("../../nisse-daemon/tests/fixtures/codex/hook-pre.json");
+const CODEX_POST: &str = include_str!("../../nisse-daemon/tests/fixtures/codex/hook-post.json");
+
+#[test]
+fn a_codex_call_in_a_daemon_session_is_recorded_as_daemon_under_the_nisse_session() {
+    let log = scratch("codex-daemon");
+    for payload in [CODEX_PRE, CODEX_POST] {
+        let out = run(&["--provider"], Some("nisse-sess-7"), &log, payload);
+        assert!(out.status.success());
+        assert!(out.stdout.is_empty(), "the audit hook never decides");
+    }
+    let r = records(&log);
+    assert_eq!(r.len(), 2, "{r:?}");
+    for rec in &r {
+        assert_eq!(rec["source"], "daemon");
+        assert_eq!(rec["session"], "nisse-sess-7", "not Codex's thread id");
+        assert_eq!(rec["detail"]["tool_name"], "Bash");
+    }
+}
+
+#[test]
+fn a_codex_call_in_a_terminal_is_recorded_as_terminal_under_codexs_own_thread() {
+    let log = scratch("codex-terminal");
+    let out = run(&["--provider"], None, &log, CODEX_PRE);
+    assert!(out.status.success());
+    let r = records(&log);
+    assert_eq!(r.len(), 1);
+    assert_eq!(r[0]["source"], "terminal");
+    assert_eq!(r[0]["session"], "01a29e72-061e-73f1-86d8-8446cb58c776");
+}

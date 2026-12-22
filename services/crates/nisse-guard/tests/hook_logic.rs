@@ -272,3 +272,46 @@ fn a_held_nisse_tool_call_is_refused_without_approval_and_allowed_with_it() {
     assert_eq!(what, "deny");
     assert_eq!(fake.asked.borrow()[0].4["category"], "secret");
 }
+
+// N-921c: the payload the real Codex CLI writes for its managed PreToolUse hook (a fixture captured from it).
+const CODEX_PRE: &str = include_str!("../../nisse-daemon/tests/fixtures/codex/hook-pre.json");
+
+fn codex_with_command(command: &str) -> String {
+    let mut v: Value = serde_json::from_str(CODEX_PRE).unwrap();
+    v["tool_input"]["command"] = json!(command);
+    v.to_string()
+}
+
+#[test]
+fn a_free_codex_call_prints_nothing() {
+    let fake = Fake::default();
+    assert_eq!(run(&codex_with_command("ls -la"), &fake, &cx(), Duration::from_secs(1)), None);
+    assert!(fake.asked.borrow().is_empty());
+}
+
+#[test]
+fn a_guarded_codex_call_is_filed_as_bash_and_the_answer_goes_back_in_codexs_words() {
+    let fake = Fake {
+        outcome: Some(Ok(Outcome::Denied { by: "desktop".into(), reason: "not now".into() })),
+        ..Default::default()
+    };
+    let out = run(&codex_with_command("git push origin main"), &fake, &cx(), Duration::from_secs(1)).expect("a decision");
+    let v: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(v["hookSpecificOutput"]["hookEventName"], "PreToolUse");
+    assert_eq!(v["hookSpecificOutput"]["permissionDecision"], "deny");
+    let asked = fake.asked.borrow();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].2, "Bash", "Codex says Bash for its shell tool, the same word as Claude Code");
+    assert_eq!(asked[0].4["category"], "outbound");
+}
+
+#[test]
+fn in_a_daemon_session_the_approval_is_filed_under_nisses_session_not_codexs_thread() {
+    let fake = Fake {
+        outcome: Some(Ok(Outcome::Approved { by: "desktop".into() })),
+        ..Default::default()
+    };
+    let payload = nisse_guard::hook::in_session(&codex_with_command("git push origin main"), "nisse-sess-7");
+    run(&payload, &fake, &cx(), Duration::from_secs(1)).expect("a decision");
+    assert_eq!(fake.asked.borrow()[0].0, "nisse-sess-7");
+}

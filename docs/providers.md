@@ -137,3 +137,36 @@ Claude, or the gap is stated).
 - The wire protocol between the daemon and each CLI: researched in N-921a (above).
 - Which gateway, if any, ships for an OpenAI-only provider: N-921f ships without one (an `api` backend needs an Anthropic-compatible address); Bert is asked in `docs/planning/OVERNIGHT-QUESTIONS.md`.
 - Whether subscriptions for each vendor can be used by a CLI on a computer that is not the vendor's own app: read each vendor's current terms at build time.
+
+## Codex, run for real against a stand-in model (N-921c, 2026-12-22)
+
+The real Codex CLI 0.179.0 was run (never signed in) against `tools/provider-probe/codex_stub.py`, a stand-in server that speaks the Responses API
+and says what a script tells it to. That makes the CLI's own output, and its hooks, real; only the model is not. The captured streams are in
+`services/crates/nisse-daemon/tests/fixtures/codex`.
+
+- **`codex exec --json` events seen:** `thread.started {thread_id}`, `turn.started`, `item.started` and `item.completed` for `command_execution`
+  (`command`, `aggregated_output`, `exit_code`, `status`), `item.completed` for `agent_message {text}`, `item.completed` for `error {message, severity}`
+  (a "Model metadata ... not found" warning with a custom model), `item.completed` for `tool_call {tool}` when a call was blocked before it ran,
+  `turn.completed {usage {input_tokens, cached_input_tokens, cache_write_input_tokens, output_tokens, reasoning_output_tokens}}`, and for a failed turn
+  five top-level `error` "Reconnecting... n/5" lines, a final `error`, then `turn.failed {error {message}}` and exit 1. `file_change` and `mcp_tool_call` items
+  were NOT produced (the stand-in could not make Codex write a file); their handling follows the documentation and is UNPROVEN.
+- **Resume:** `codex exec [flags] resume <thread_id> -` with the message on standard input carries the earlier turn (checked in the next request's history).
+  The first turn takes the message on standard input too (`-`).
+- **Signed out:** exit 1 and the stderr line "Error: Not logged in. Run `codex login` or set CODEX_API_KEY." (also "Reading prompt from stdin...").
+- **Managed hooks work, user hooks did not.** A hook in the person's `config.toml` did NOT run under `codex exec` (the call ran), while the same hook in
+  `/etc/codex/requirements.toml` did run: the payload has `session_id` (Codex's thread), `turn_id`, `cwd`, `hook_event_name`, `model`, `permission_mode`,
+  `tool_name: "Bash"` (for its `exec_command` tool), `tool_input {command}` and `tool_use_id`, plus `tool_response` for PostToolUse. A hook that prints
+  `{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": ...}}` blocks the call: the command did
+  not run and the model was told "Command blocked by PreToolUse hook: ...". This is the same output `nisse-guard-hook` already prints for Claude Code.
+  `allow_managed_hooks_only` was NOT needed and is not used (it would switch off a person's own hooks in their terminal). Codex also has
+  `--dangerously-bypass-hook-trust` and `--ignore-user-config`: nisse starts Codex itself, so a daemon session cannot be given them by the person.
+- **Not pinned:** `allowed_approval_policies` and `allowed_sandbox_modes` stay unset, so Codex in a person's terminal keeps its own approvals. In a daemon
+  session the daemon passes `approval_policy="never"` and a sandbox (`workspace-write`, or `danger-full-access` for autonomous), and the guard hook is what holds
+  a call that needs a person's yes. That means a daemon Codex session's protection is exactly the guard's classification, no more: the same as Claude Code
+  run autonomously.
+- **Proven live** (`tools/provider-probe/live_codex_guard.sh`: the real daemon, the real Codex CLI, the shipped `codex-requirements.toml`, the real hook
+  binaries): a guarded call was held and showed as a daemon approval under the right session with category `outbound`; approved, it ran; a second one,
+  denied, did not run; a free call needed no approval; every call is in the audit log as `daemon` under the nisse session (PreToolUse and PostToolUse for
+  what ran, PreToolUse only for what was blocked).
+- **NOT proven:** a real sign-in, a real model, a real OpenAI answer, `file_change` and MCP items, Codex's behavior when its sign-in expires mid-turn, and
+  the installed package (the managed file was installed by hand in the build VM). The install and the sign-in are N-921i.

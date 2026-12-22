@@ -1,0 +1,3 @@
+WARNING: proceeding, even though we could not create PATH aliases: Cannot create Codex helper binaries because CODEX_HOME resolves to "/home/user/work/cleanhome" under the system temporary directory "/tmp". Set CODEX_HOME to an existing writable directory outside the system temporary directory.
+Reading prompt from stdin...
+Error: Not logged in. Run `codex login` or set CODEX_API_KEY.

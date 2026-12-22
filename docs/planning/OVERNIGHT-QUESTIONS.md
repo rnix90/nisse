@@ -52,7 +52,13 @@ New adds from you: network drive mounts with settings, and mesh networks, proxie
 Which kinds of mount first? Recommended: SMB and NFS, with a mount that fails never blocking boot (mounted on first use). Default meanwhile: nothing is built;
 N-928 and N-929 each wait for their spike. The secrets (server logins, VPN keys) would travel only in the encrypted part of an export, as the other secrets do.
 
-## 9. FYI, nothing to answer
+## 9. Low-memory setup (N-930)
+New add from you: the install makes swap or a RAM disk when it sees little memory. Fedora already gives every install a compressed-RAM swap (zram, up to 8 GB), so the
+real question is whether a 4 GB computer running the local model needs a disk swap file too. Which memory counts as low? Recommended: under 6 GB, with zram only to
+start and a swap file added only if the 4 GB measurements (N-923f) show it is needed, because swap on an SD card or eMMC wears it. Default meanwhile: nothing is built;
+N-930 waits for the 4 GB measurements.
+
+## 10. FYI, nothing to answer
 - N-922: please run `lscpu | head -20` on the mini PC and give me the model name and flags (or say which mini PC it is): every speed in `docs/local-model.md` is from a
   desktop-class core and the Atom number is a guess until then.
 - N-906 (mock chroot) was proven for the panel only; the cargo packages through mock were not tried (they need the network inside the chroot).

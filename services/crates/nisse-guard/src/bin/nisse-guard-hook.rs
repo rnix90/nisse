@@ -136,9 +136,19 @@ fn main() {
 }
 
 fn real_main() {
+    // `--daemon-only` (N-921c): the machine-wide hook of Codex, which also runs in a terminal where there is no daemon to ask. It acts only in a daemon
+    // session (NISSE_SESSION is set, as the runner does for every provider CLI), and files the approval under that session.
+    let daemon_only = std::env::args().skip(1).any(|a| a == "--daemon-only");
+    let session = std::env::var("NISSE_SESSION").ok().filter(|v| !v.is_empty());
+    if daemon_only && session.is_none() {
+        return;
+    }
     let mut input = String::new();
     if std::io::stdin().read_to_string(&mut input).is_err() {
         return;
+    }
+    if let (true, Some(session)) = (daemon_only, &session) {
+        input = nisse_guard::hook::in_session(&input, session);
     }
     let payload_cwd = serde_json::from_str::<Value>(&input)
         .ok()

@@ -14,8 +14,26 @@ use std::io::Read;
 
 fn main() {
     let managed = std::env::args().skip(1).any(|a| a == "--managed");
+    // `--provider` (N-921c): Codex's machine-wide hook. Its payloads name Codex's own thread, so a daemon session (NISSE_SESSION is set) is recorded as
+    // `daemon` under nisse's session id, and anything else as a terminal session. Nothing stands aside: no other hook records a Codex session.
+    let provider = std::env::args().skip(1).any(|a| a == "--provider");
     let mut input = String::new();
     let _ = std::io::stdin().read_to_string(&mut input);
+    if provider {
+        let daemon = std::env::var("NISSE_SESSION").ok().filter(|v| !v.is_empty());
+        if let Some(session) = &daemon {
+            if let Ok(serde_json::Value::Object(mut map)) = serde_json::from_str::<serde_json::Value>(&input) {
+                map.insert("session_id".to_string(), serde_json::Value::String(session.clone()));
+                input = serde_json::Value::Object(map).to_string();
+            }
+        }
+        let source = if daemon.is_some() { "daemon" } else { "terminal" };
+        let record = nisse_audit::record_from_hook_for(&input, &nisse_audit::now_rfc3339(), source);
+        if let Ok(log) = nisse_audit::AuditLog::open(nisse_audit::default_log_path()) {
+            let _ = log.append(&record);
+        }
+        return;
+    }
     if managed {
         if let Some(daemon) = std::env::var("NISSE_SESSION").ok().filter(|v| !v.is_empty()) {
             let session = serde_json::from_str::<serde_json::Value>(&input)
