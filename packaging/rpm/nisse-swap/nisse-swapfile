@@ -1,0 +1,73 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# A disk swap file for a computer with little memory (N-930a, Bert 2026-12-22: under 6 GB). Fedora already gives every install compressed swap in memory (zram);
+# this adds a file on the disk as well, at a lower priority so zram is used first. Run at every boot by nisse-swapfile.service; it does nothing when:
+#   - the memory is 6 GiB or more,
+#   - this is live media (memory is the disk there),
+#   - the computer already has swap on a disk (a partition or a file, zram does not count),
+#   - the root is on an SD card or eMMC (swap would wear it out),
+#   - there is not room for the file and 4 GB more.
+# It never fails the boot (always exits 0) and never leaves a half-made file behind.
+#
+# NISSE_MEMINFO, NISSE_SWAP_DIR, NISSE_SWAP_BELOW_KB and NISSE_CMDLINE exist for tests.
+
+meminfo="${NISSE_MEMINFO:-/proc/meminfo}"
+dir="${NISSE_SWAP_DIR:-/swap}"
+file="$dir/swapfile"
+below_kb="${NISSE_SWAP_BELOW_KB:-6291456}"
+cmdline="${NISSE_CMDLINE:-$(cat /proc/cmdline 2>/dev/null)}"
+say() { echo "nisse-swapfile: $*"; }
+
+mem_kb="$(awk '/^MemTotal:/ { print $2 }' "$meminfo" 2>/dev/null)"
+case "$mem_kb" in ''|*[!0-9]*) say "cannot read the memory size; nothing done."; exit 0 ;; esac
+if [ "$mem_kb" -ge "$below_kb" ]; then
+    exit 0
+fi
+case " $cmdline " in
+    *" rd.live.image "*) exit 0 ;;
+esac
+
+# swap on a disk already (zram is memory, not a disk)
+if swapon --noheadings --show=NAME,TYPE 2>/dev/null | awk '$1 !~ /^\/dev\/zram/ { found = 1 } END { exit !found }'; then
+    exit 0
+fi
+
+# the file from an earlier boot: only switch it on
+if [ -e "$file" ]; then
+    swapon -p 10 "$file" 2>/dev/null && say "switched on $file." || say "could not switch on $file."
+    exit 0
+fi
+
+parent="$(dirname "$dir")"
+src="$(findmnt -no SOURCE -T "$parent" 2>/dev/null | sed 's/\[.*$//')"
+for name in "$(basename "${src:-none}")" $(lsblk -snro NAME "$src" 2>/dev/null); do
+    case "$name" in
+        mmcblk*) say "the root is on an SD card or eMMC, so no swap file is made (it would wear the card out)."; exit 0 ;;
+    esac
+done
+
+size_mb=$((mem_kb / 1024))
+[ "$size_mb" -gt 4096 ] && size_mb=4096
+have_kb="$(df -Pk "$parent" 2>/dev/null | awk 'NR == 2 { print $4 }')"
+need_kb=$((size_mb * 1024 + 4194304))
+case "$have_kb" in ''|*[!0-9]*) say "cannot tell how much room there is; nothing done."; exit 0 ;; esac
+if [ "$have_kb" -lt "$need_kb" ]; then
+    say "not enough free space for a ${size_mb} MB swap file and 4 GB to spare; none made."
+    exit 0
+fi
+
+made=1
+if [ "$(findmnt -no FSTYPE -T "$parent" 2>/dev/null)" = btrfs ]; then
+    # its own subvolume: a snapshot of the root never holds it, and btrfs makes the file without copy-on-write
+    { [ -d "$dir" ] || btrfs subvolume create "$dir" >/dev/null; } &&
+        btrfs filesystem mkswapfile --size "${size_mb}m" "$file" >/dev/null && made=0
+else
+    mkdir -p "$dir" && fallocate -l "${size_mb}M" "$file" && chmod 600 "$file" && mkswap "$file" >/dev/null && made=0
+fi
+if [ "$made" -ne 0 ]; then
+    rm -f "$file"
+    say "could not make the swap file; none used."
+    exit 0
+fi
+swapon -p 10 "$file" 2>/dev/null && say "made and switched on a ${size_mb} MB swap file." || say "made $file but could not switch it on."
+exit 0

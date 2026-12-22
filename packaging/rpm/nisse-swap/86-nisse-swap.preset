@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-930a: the swap file service runs at every boot; it does nothing on a computer with enough memory.
+enable nisse-swapfile.service

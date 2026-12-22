@@ -1,0 +1,12 @@
+[Unit]
+Description=Make a swap file on a computer with little memory
+Documentation=https://github.com/rnix90/nisse
+After=local-fs.target
+ConditionKernelCommandLine=!rd.live.image
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/nisse/nisse-swapfile
+
+[Install]
+WantedBy=multi-user.target

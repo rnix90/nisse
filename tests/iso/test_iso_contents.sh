@@ -949,6 +949,9 @@ echo "ok   Installed Programs' backend and the record of what came with nisse ar
 [ -x "$root/usr/bin/nisse-installed-programs" ] && [ -x "$root/usr/libexec/nisse/experience.d/30-installed-programs" ] || fail "the Installed Programs window or its experience hook is not in the image (N-925h)"
 grep -q '^NoDisplay=true' "$root/usr/share/applications/nisse-installed-programs.desktop" 2>/dev/null || fail "the Installed Programs menu entry is not hidden in the system folder, so the Unix-like menu changed (N-925h)"
 echo "ok   the Installed Programs window is in the image and hidden until the Windows-like experience shows it (N-925h)"
+[ -x "$root/usr/libexec/nisse/nisse-swapfile" ] && [ -f "$root/usr/lib/systemd/system/nisse-swapfile.service" ] || fail "the low-memory swap file service is not in the image (N-930a)"
+grep -q "^enable nisse-swapfile.service" "$root"/usr/lib/systemd/system-preset/86-nisse-swap.preset 2>/dev/null || fail "the swap file service is not enabled by preset (N-930a)"
+echo "ok   the swap file service for computers with little memory is in the image and enabled (N-930a)"
 # N-902a: the Fedora notice (Fedora's trademark rules, docs/fedora-trademark-rules.md) is shipped as a file, and the welcome tour says the same words
 notice="$root/usr/share/nisse/FEDORA-NOTICE"
 [ -f "$notice" ] || fail "the Fedora notice /usr/share/nisse/FEDORA-NOTICE is not in the image (N-902a)"
