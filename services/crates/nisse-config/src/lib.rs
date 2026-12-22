@@ -155,9 +155,38 @@ pub struct Backend {
     /// backend with none. Ignored when the top-level `fallback` switch is off.
     #[serde(default)]
     pub fallback: Option<String>,
+    /// Whether turns on this Ollama backend may use tools (N-923k). Not said means yes, but only for a model of at least [`TOOLS_MIN_BILLIONS`]
+    /// billion parameters: a smaller one answers questions and looks at pictures and cannot change the computer.
+    #[serde(default)]
+    pub tools: Option<bool>,
+}
+
+/// The smallest model, in billions of parameters, that the settings let run with tools (Bert, 2026-12-22).
+pub const TOOLS_MIN_BILLIONS: f64 = 7.0;
+
+/// A model's size in billions of parameters from the words Ollama uses for it ("2.3B", "7B", "566M", "1.2T").
+pub fn parameter_billions(text: &str) -> Option<f64> {
+    let text = text.trim();
+    let unit = text.chars().last()?.to_ascii_uppercase();
+    let number: f64 = text[..text.len() - 1].trim().parse().ok().filter(|n: &f64| n.is_finite() && *n > 0.0)?;
+    match unit {
+        'K' => Some(number / 1_000_000.0),
+        'M' => Some(number / 1000.0),
+        'B' => Some(number),
+        'T' => Some(number * 1000.0),
+        _ => None,
+    }
 }
 
 impl Backend {
+    /// Whether a turn on this backend may use tools, given the size of its model (None: not known). Only an Ollama model is limited by size.
+    pub fn tools_allowed(&self, billions: Option<f64>) -> bool {
+        if self.kind != BackendKind::Ollama {
+            return true;
+        }
+        self.tools.unwrap_or(true) && billions.is_some_and(|b| b >= TOOLS_MIN_BILLIONS)
+    }
+
     /// The wallet name of this backend's key (`api` backends only): "api-key-" and the backend's name in lowercase letters, digits
     /// and dashes, 40 characters at most (the wallet's rule, `nisse-secrets`).
     pub fn key_secret(&self) -> Option<String> {
@@ -360,6 +389,7 @@ pub fn load_system_eye(path: &Path) -> Result<Option<Backend>, ConfigError> {
         base_url: file.base_url,
         model: file.model,
         fallback: None,
+        tools: None,
     };
     if backend.kind == BackendKind::Ollama {
         let missing = |field| ConfigError::MissingField {
@@ -429,6 +459,8 @@ pub enum ConfigError {
     ProviderWithAddress(String),
     #[error("the Eye route names {0:?}, a provider: the picture tools can only use Claude or an Ollama model")]
     EyeNeedsPictureBackend(String),
+    #[error("backend {0:?} is not an Ollama backend, so it has no tools switch")]
+    ToolsNeedOllama(String),
     #[error("backend name {0:?} is used twice")]
     DuplicateBackend(String),
     #[error("a backend has an empty name")]
@@ -456,6 +488,7 @@ impl Config {
                 base_url: None,
                 model: None,
                 fallback: None,
+                tools: None,
             }],
             routes: BTreeMap::new(),
             fallback_enabled: true,
@@ -557,6 +590,9 @@ impl Config {
                         t.insert(key.into(), text(v));
                     }
                 }
+                if let Some(tools) = b.tools {
+                    t.insert("tools".into(), Value::Boolean(tools));
+                }
                 Value::Table(t)
             })
             .collect();
@@ -584,6 +620,7 @@ impl Config {
                     "base_url": b.base_url,
                     "model": b.model,
                     "fallback": b.fallback,
+                    "tools": b.tools,
                     // derived, for the panel's key box; reading a config ignores it
                     "key_secret": b.key_secret(),
                 })
@@ -643,6 +680,10 @@ impl Config {
                 base_url: optional(b, "base_url"),
                 model: optional(b, "model"),
                 fallback: optional(b, "fallback"),
+                tools: match b.get("tools") {
+                    None | Some(serde_json::Value::Null) => None,
+                    Some(v) => Some(v.as_bool().ok_or_else(|| bad("tools is true or false"))?),
+                },
             });
         }
         let mut routes = BTreeMap::new();
@@ -715,6 +756,9 @@ impl Config {
             }
             if !seen.insert(backend.name.as_str()) {
                 return Err(ConfigError::DuplicateBackend(backend.name.clone()));
+            }
+            if backend.tools.is_some() && backend.kind != BackendKind::Ollama {
+                return Err(ConfigError::ToolsNeedOllama(backend.name.clone()));
             }
             match backend.kind {
                 BackendKind::Max => {

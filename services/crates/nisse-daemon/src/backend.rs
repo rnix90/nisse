@@ -84,8 +84,92 @@ impl Prober for NetworkProber {
     }
 }
 
+/// How big a backend's model is, in billions of parameters (N-923k). None when it cannot be found out.
+#[async_trait]
+pub trait Sizer: Send + Sync {
+    async fn billions(&self, backend: &Backend) -> Option<f64>;
+}
+
+/// Asks an Ollama server for the model's size (`POST /api/show`, the `details.parameter_size` of the reply). An https address, a server that is not
+/// there or silent, and an answer with no size are all "not known".
+pub struct OllamaSizer {
+    timeout: Duration,
+}
+
+impl OllamaSizer {
+    pub fn new(timeout: Duration) -> OllamaSizer {
+        OllamaSizer { timeout }
+    }
+}
+
+impl Default for OllamaSizer {
+    fn default() -> Self {
+        OllamaSizer::new(Duration::from_secs(3))
+    }
+}
+
+/// The body of an HTTP response, chunked or not.
+fn http_body(raw: &[u8]) -> Option<Vec<u8>> {
+    let split = raw.windows(4).position(|w| w == b"\r\n\r\n")?;
+    let head = String::from_utf8_lossy(&raw[..split]).to_lowercase();
+    let status_ok = head.lines().next().is_some_and(|l| l.contains(" 200"));
+    if !status_ok {
+        return None;
+    }
+    let body = &raw[split + 4..];
+    if !head.contains("transfer-encoding: chunked") {
+        return Some(body.to_vec());
+    }
+    let mut out = Vec::new();
+    let mut rest = body;
+    loop {
+        let line_end = rest.windows(2).position(|w| w == b"\r\n")?;
+        let size = usize::from_str_radix(String::from_utf8_lossy(&rest[..line_end]).split(';').next()?.trim(), 16).ok()?;
+        rest = &rest[line_end + 2..];
+        if size == 0 {
+            return Some(out);
+        }
+        if rest.len() < size {
+            return None;
+        }
+        out.extend_from_slice(&rest[..size]);
+        rest = rest.get(size + 2..)?;
+    }
+}
+
+#[async_trait]
+impl Sizer for OllamaSizer {
+    async fn billions(&self, backend: &Backend) -> Option<f64> {
+        if backend.kind != nisse_config::BackendKind::Ollama {
+            return None;
+        }
+        let endpoint = backend.endpoint()?;
+        if endpoint.tls {
+            return None;
+        }
+        let model = backend.model.as_deref().filter(|m| !m.is_empty())?;
+        let attempt = async {
+            let mut stream = TcpStream::connect((endpoint.host.as_str(), endpoint.port)).await.ok()?;
+            let body = serde_json::json!({ "model": model }).to_string();
+            let request = format!(
+                "POST /api/show HTTP/1.1\r\nHost: {}\r\nUser-Agent: nisse\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                endpoint.host,
+                body.len()
+            );
+            stream.write_all(request.as_bytes()).await.ok()?;
+            let mut raw = Vec::new();
+            // the reply carries the model's details and a block of tokenizer data: read it all, but never without bound
+            stream.take(8 * 1024 * 1024).read_to_end(&mut raw).await.ok()?;
+            let body = http_body(&raw)?;
+            let v: serde_json::Value = serde_json::from_slice(&body).ok()?;
+            nisse_config::parameter_billions(v["details"]["parameter_size"].as_str()?)
+        };
+        tokio::time::timeout(self.timeout, attempt).await.ok().flatten()
+    }
+}
+
 /// The line the chat gets, once per spell offline, when a turn steps down to the local model (N-923d).
-pub const OFFLINE_NOTE: &str = "Working offline with the local model.";
+pub const OFFLINE_NOTE: &str = "Working offline with the local model. It can answer questions and look at pictures, but it cannot change this computer.";
 
 /// Whether this computer can reach the internet right now.
 #[async_trait]
@@ -219,7 +303,45 @@ pub struct Resolver {
     opts: HealthOptions,
     entries: Mutex<HashMap<String, Entry>>,
     connectivity: std::sync::Mutex<Option<Arc<dyn Connectivity>>>,
+    sizer: std::sync::Mutex<Option<Arc<dyn Sizer>>>,
+    sizes: std::sync::Mutex<HashMap<String, (Option<f64>, Instant)>>,
 }
+
+/// Whether a turn may use tools, and if not why (N-923k).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToolsState {
+    Allowed,
+    SwitchedOff,
+    TooSmall,
+    SizeUnknown,
+}
+
+impl ToolsState {
+    /// The word the settings page reads.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ToolsState::Allowed => "allowed",
+            ToolsState::SwitchedOff => "switched-off",
+            ToolsState::TooSmall => "too-small",
+            ToolsState::SizeUnknown => "unknown",
+        }
+    }
+
+    /// The line the chat gets, once per session, when a turn is chat only for this reason.
+    pub fn note(self) -> Option<&'static str> {
+        match self {
+            ToolsState::Allowed => None,
+            ToolsState::SwitchedOff => Some("Tools are switched off for this model. It can answer questions and look at pictures."),
+            ToolsState::TooSmall => Some("This model is too small to change this computer. It can answer questions and look at pictures."),
+            ToolsState::SizeUnknown => Some("nisse could not find out how big this model is, so it can only answer questions and look at pictures."),
+        }
+    }
+}
+
+/// How long a model's size is remembered: a model changes size only when the person picks another one, which is a different key.
+const SIZE_TTL: Duration = Duration::from_secs(600);
+/// A size that could not be found is asked for again sooner: the server may only be starting.
+const UNKNOWN_SIZE_TTL: Duration = Duration::from_secs(30);
 
 impl Resolver {
     pub fn new(prober: Arc<dyn Prober>, opts: HealthOptions) -> Resolver {
@@ -228,7 +350,63 @@ impl Resolver {
             opts,
             entries: Mutex::new(HashMap::new()),
             connectivity: std::sync::Mutex::new(None),
+            sizer: std::sync::Mutex::new(None),
+            sizes: std::sync::Mutex::new(HashMap::new()),
         }
+    }
+
+    /// Lets the resolver learn how big an Ollama model is, so that a model of seven billion parameters or more gets tools (N-923k). Without it (the
+    /// default) an Ollama model's size is not known and it answers chat only.
+    pub fn with_sizer(self, sizer: Arc<dyn Sizer>) -> Resolver {
+        self.set_sizer(sizer);
+        self
+    }
+
+    /// The same, for a resolver that is already shared.
+    pub fn set_sizer(&self, sizer: Arc<dyn Sizer>) {
+        *self.sizer.lock().expect("sizer lock") = Some(sizer);
+    }
+
+    /// Whether a turn on this backend may use tools (N-923k): any backend that is not Ollama, and an Ollama one whose model is big enough and not switched off.
+    pub async fn tools_allowed(&self, backend: &Backend) -> bool {
+        self.tools_state(backend).await == ToolsState::Allowed
+    }
+
+    /// Why a turn on this backend has tools or has not.
+    pub async fn tools_state(&self, backend: &Backend) -> ToolsState {
+        self.tools_info(backend).await.1
+    }
+
+    /// The model's size in billions of parameters (None: not known) and the tools state, for the settings page. A backend that is switched off
+    /// still has its size shown, so the person can see why the switch is there.
+    pub async fn tools_info(&self, backend: &Backend) -> (Option<f64>, ToolsState) {
+        if backend.kind != BackendKind::Ollama {
+            return (None, ToolsState::Allowed);
+        }
+        let key = format!("{}|{}|{}", backend.name, backend.base_url.as_deref().unwrap_or(""), backend.model.as_deref().unwrap_or(""));
+        let remembered = {
+            let sizes = self.sizes.lock().expect("sizes lock");
+            sizes.get(&key).filter(|(size, at)| at.elapsed() < if size.is_some() { SIZE_TTL } else { UNKNOWN_SIZE_TTL }).map(|(size, _)| *size)
+        };
+        let size = match remembered {
+            Some(size) => size,
+            None => {
+                let sizer = self.sizer.lock().expect("sizer lock").clone();
+                let size = match sizer {
+                    Some(sizer) => sizer.billions(backend).await,
+                    None => None,
+                };
+                self.sizes.lock().expect("sizes lock").insert(key, (size, Instant::now()));
+                size
+            }
+        };
+        let state = match size {
+            None => ToolsState::SizeUnknown,
+            Some(b) if b < nisse_config::TOOLS_MIN_BILLIONS => ToolsState::TooSmall,
+            Some(_) if backend.tools == Some(false) => ToolsState::SwitchedOff,
+            Some(_) => ToolsState::Allowed,
+        };
+        (size, state)
     }
 
     /// Lets a turn for a backend that needs the internet step down to the config's offline backend while it is away. Without it

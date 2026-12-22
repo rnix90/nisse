@@ -10,7 +10,7 @@ speed below is an upper bound (a desktop-class core), probably several times too
 2. **The runtime:** a CPU-only Ollama baked into the image; the GPU parts stay the optional fetch they are today.
 3. **The job:** chat AND the Eye (vision), not chat alone.
 4. **Where the files sit:** INSIDE the base image, not in a separate package.
-5. **Routing:** no internet steps DOWN to the local model, and the panel says once, in plain words, "Working offline with the local model."
+5. **Routing:** no internet steps DOWN to the local model, and the panel says once, in plain words, "Working offline with the local model. It can answer questions and look at pictures, but it cannot change this computer." (Bert, 2026-12-22: this limit applies to the packed-in model; N-923k gives tools to a better model the person chose as the main one)
 
 Bert also said (2026-12-22) that ISO size is not a concern while the image fits a 32 GB USB stick.
 

@@ -33,6 +33,15 @@ fn scratch(name: &str) -> PathBuf {
 /// Every backend answers its probe: these tests are about the daemon, not about the network.
 struct AllUp;
 
+struct BigModel;
+
+#[async_trait]
+impl nisse_daemon::backend::Sizer for BigModel {
+    async fn billions(&self, _: &nisse_config::Backend) -> Option<f64> {
+        Some(20.0)
+    }
+}
+
 #[async_trait]
 impl nisse_daemon::backend::Prober for AllUp {
     async fn reachable(&self, _backend: &nisse_config::Backend) -> bool {
@@ -1643,7 +1652,9 @@ model = "m"
             dir.join("audit.jsonl"),
         )
         .with_approvals_file(dir.join("approvals.json"))
-        .with_prober(Arc::clone(&board) as Arc<dyn Prober>);
+        .with_prober(Arc::clone(&board) as Arc<dyn Prober>)
+        // these tests are about where a turn goes, not about tools: the models are big enough
+        .with_sizer(Arc::new(BigModel));
         let (a, b) = tokio::net::UnixStream::pair().unwrap();
         let server = zbus::connection::Builder::unix_stream(a)
             .server(zbus::Guid::generate())

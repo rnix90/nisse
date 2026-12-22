@@ -10,10 +10,20 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::StreamExt;
+use nisse_daemon::backend::Sizer;
 use nisse_daemon::dbus::Daemon;
 use nisse_daemon::runner::ClaudeCliRunner;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
+
+struct BigModel;
+
+#[async_trait::async_trait]
+impl Sizer for BigModel {
+    async fn billions(&self, _: &nisse_config::Backend) -> Option<f64> {
+        Some(20.0)
+    }
+}
 use zbus::Proxy;
 
 const PATH: &str = "/org/nisse/Daemon1";
@@ -114,7 +124,9 @@ async fn daemon(name: &str, port: u16) -> (Proxy<'static>, zbus::Connection, Pat
     .unwrap();
     let runner = ClaudeCliRunner::new().with_binary(fake_claude(&dir));
     let d = Daemon::new(Arc::new(runner), dir.join("backends.toml"), dir.join("audit.jsonl"))
-        .with_approvals_file(dir.join("approvals.json"));
+        .with_approvals_file(dir.join("approvals.json"))
+        // this test counts what reaches the stub: the size lookup of N-923k is answered here, not by the stub
+        .with_sizer(Arc::new(BigModel));
     let (a, b) = tokio::net::UnixStream::pair().unwrap();
     let server = zbus::connection::Builder::unix_stream(a)
         .server(zbus::Guid::generate())

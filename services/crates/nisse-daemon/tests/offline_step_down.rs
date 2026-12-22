@@ -118,7 +118,7 @@ async fn offline_every_internet_kind_steps_down_to_the_named_local_backend() {
         assert_eq!(r.backend.name, "local", "{name} should step down");
         assert!(r.offline && r.fell_back, "{name}");
         assert_eq!(r.requested, name);
-        assert_eq!(r.note.as_deref(), Some("Working offline with the local model."), "{name}");
+        assert_eq!(r.note.as_deref(), Some("Working offline with the local model. It can answer questions and look at pictures, but it cannot change this computer."), "{name}");
     }
 }
 

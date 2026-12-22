@@ -176,7 +176,10 @@ impl CliDriver for AntigravityDriver {
                     }
                     other => {
                         let why = r["error"].as_str().map(String::from).unwrap_or_else(|| format!("the run ended with status {}", other.unwrap_or("unknown")));
-                        events.push(RunEvent::Error(format!("Antigravity could not finish: {why}")));
+                        // the vendor's own words follow the colon, as with Codex
+                        let mut said = String::from("Antigravity could not finish: ");
+                        said.push_str(&why);
+                        events.push(RunEvent::Error(said));
                     }
                 }
                 let u = &r["usage"];

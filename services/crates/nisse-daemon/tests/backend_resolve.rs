@@ -326,6 +326,7 @@ fn ollama_at(url: &str) -> Backend {
         base_url: Some(url.into()),
         model: Some("m".into()),
         fallback: None,
+        tools: None,
     }
 }
 

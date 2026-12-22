@@ -470,4 +470,65 @@ TestCase {
     function test_the_file_location_is_shown() {
         verify(findChild(view, "pathNote").text.indexOf("/home/u/.config/nisse/backends.toml") >= 0)
     }
+
+    // N-923k: the tools switch of an Ollama backend, greyed out under seven billion parameters
+    function withModels(models) {
+        stub.reply = { config: baseConfig(), models: models, source: "file", error: null, path: "/home/u/.config/nisse/backends.toml" }
+        view.load()
+    }
+
+    function test_the_tools_switch_is_on_for_a_big_model_and_changing_it_is_a_saved_edit() {
+        withModels({ here: { billions: 20, tools: "allowed" } })
+        var sw = findChild(view, "tools-1")
+        verify(sw.visible)
+        verify(sw.enabled)
+        verify(sw.checked)
+        sw.toggle()
+        sw.toggled()
+        compare(view.backendField(1, "tools"), false)
+        verify(view.dirty)
+        mouseClick(findChild(view, "saveButton"))
+        compare(stub.saved[0].backends[1].tools, false)
+    }
+
+    function test_the_tools_switch_is_greyed_out_under_seven_billion_and_says_why() {
+        withModels({ here: { billions: 2.3, tools: "too-small" } })
+        var sw = findChild(view, "tools-1")
+        verify(sw.visible)
+        verify(!sw.enabled)
+        verify(!sw.checked)
+        compare(findChild(view, "toolsWhy-1").text, "Tools need a model of 7 billion parameters or more. This one has 2.3 billion.")
+    }
+
+    function test_an_unknown_size_greys_it_out_and_says_so() {
+        withModels({ here: { billions: null, tools: "unknown" } })
+        verify(!findChild(view, "tools-1").enabled)
+        compare(findChild(view, "toolsWhy-1").text, "nisse could not find out how big this model is.")
+    }
+
+    function test_a_big_model_with_tools_switched_off_shows_the_switch_off_and_still_usable() {
+        var cfg = baseConfig()
+        cfg.backends[1].tools = false
+        stub.reply = { config: cfg, models: { here: { billions: 20, tools: "switched-off" } }, source: "file", error: null, path: "/p" }
+        view.load()
+        var sw = findChild(view, "tools-1")
+        verify(sw.enabled)
+        verify(!sw.checked)
+        verify(!findChild(view, "toolsWhy-1").visible, "nothing to explain: the person chose it")
+    }
+
+    function test_only_an_ollama_backend_has_the_switch() {
+        withModels({ here: { billions: 20, tools: "allowed" } })
+        verify(!findChild(view, "tools-0").visible)
+    }
+
+    function test_a_backend_that_stops_being_ollama_loses_its_tools_setting() {
+        var cfg = baseConfig()
+        cfg.backends[1].tools = false
+        stub.reply = { config: cfg, models: {}, source: "file", error: null, path: "/p" }
+        view.load()
+        view.setBackendKind(1, "codex")
+        compare(view.backendField(1, "tools"), "")
+        verify(view.payload().backends[1].tools === null || view.payload().backends[1].tools === undefined)
+    }
 }

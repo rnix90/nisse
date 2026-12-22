@@ -28,6 +28,8 @@ Item {
 
     property var draft: ({ authority: "autonomous", approval_expiry_secs: 900, fallback: true, main: "", backends: [], routes: ({}) })
     property var targets: ({})
+    /// Each Ollama model's size and whether it has tools, as the daemon found them out (N-923k): { name: { billions, tools } }.
+    property var models: ({})
     /// The eye of a person who chose none is a model (set at first boot).
     property bool systemEyeModel: false
     property string original: ""
@@ -73,6 +75,7 @@ Item {
             return
         }
         systemEyeModel = reply.system_eye_model === true
+        models = reply.models ? reply.models : ({})
         var cfg = JSON.parse(JSON.stringify(reply.config))
         targets = cfg.targets ? cfg.targets : ({})
         delete cfg.targets
@@ -179,7 +182,32 @@ Item {
         } else {
             d.backends[i].base_url = null
         }
+        // the tools switch belongs to Ollama backends only
+        if (kind !== "ollama")
+            d.backends[i].tools = null
         draft = d
+    }
+
+    // The tools switch of an Ollama backend (N-923k): on unless the person switched it off, and greyed out when the model has under seven billion parameters
+    // or its size is not known.
+    function modelInfo(i) {
+        var info = models[backendField(i, "name")]
+        return info ? info : ({ billions: null, tools: "unknown" })
+    }
+    function toolsAvailable(i) {
+        var t = modelInfo(i).tools
+        return t === "allowed" || t === "switched-off"
+    }
+    function toolsOn(i) {
+        return toolsAvailable(i) && draft.backends[i].tools !== false
+    }
+    function toolsWhy(i) {
+        var info = modelInfo(i)
+        if (info.tools === "too-small")
+            return "Tools need a model of 7 billion parameters or more. This one has " + (Math.round(info.billions * 10) / 10) + " billion."
+        if (info.tools === "unknown")
+            return "nisse could not find out how big this model is."
+        return ""
     }
 
     // The names a route may point at: the Eye can only use Claude or an Ollama model, never a provider CLI.
@@ -380,6 +408,22 @@ Item {
                             placeholderText: root.backendField(frame.index, "kind") === "ollama" ? "Model, for example gpt-oss:20b" : "Model, or leave empty for the default"
                             text: root.backendField(frame.index, "model")
                             onEditingFinished: root.setBackendField(frame.index, "model", text)
+                        }
+                        Switch {
+                            objectName: "tools-" + frame.index
+                            visible: root.backendField(frame.index, "kind") === "ollama"
+                            enabled: root.toolsAvailable(frame.index)
+                            text: "Allow Tools"
+                            checked: root.toolsOn(frame.index)
+                            onToggled: root.setBackendField(frame.index, "tools", checked ? null : false)
+                        }
+                        Label {
+                            objectName: "toolsWhy-" + frame.index
+                            visible: root.backendField(frame.index, "kind") === "ollama" && text !== ""
+                            opacity: 0.7
+                            wrapMode: Text.Wrap
+                            Layout.fillWidth: true
+                            text: root.toolsWhy(frame.index)
                         }
                         Button {
                             objectName: "deepseek-" + frame.index

@@ -62,6 +62,7 @@ fn max_env_is_empty() {
         base_url: None,
         model: None,
         fallback: None,
+        tools: None,
     };
     assert!(claude_env(&b).is_empty());
 }
@@ -491,6 +492,7 @@ fn an_ollama_address_becomes_a_host_a_port_and_whether_it_is_https() {
             base_url: Some(url.into()),
             model: Some("m".into()),
             fallback: None,
+            tools: None,
         };
         let e = b.endpoint().unwrap_or_else(|| panic!("{url} has no endpoint"));
         assert_eq!((e.host.as_str(), e.port, e.tls), (host, port, tls), "{url}");
@@ -505,6 +507,7 @@ fn a_max_backend_or_a_bad_address_has_no_endpoint() {
         base_url: None,
         model: None,
         fallback: None,
+        tools: None,
     };
     assert!(max.endpoint().is_none());
     for url in ["", "nothing", "http://", "http://host:notaport", "http://host:99999"] {
@@ -514,6 +517,7 @@ fn a_max_backend_or_a_bad_address_has_no_endpoint() {
             base_url: Some(url.into()),
             model: Some("m".into()),
             fallback: None,
+            tools: None,
         };
         assert!(b.endpoint().is_none(), "{url}");
     }
@@ -981,6 +985,7 @@ fn api_at(url: &str) -> Backend {
         base_url: Some(url.into()),
         model: Some("m".into()),
         fallback: None,
+        tools: None,
     }
 }
 
@@ -1068,4 +1073,68 @@ fn with_no_offline_backend_never_sending_pictures_leaves_the_eye_as_it_was() {
     let text = "eye_pictures = false\nmain = \"max\"\n\n[[backends]]\nname = \"max\"\nkind = \"max\"\n";
     let cfg = load(&write("eye-no-offline", text)).unwrap();
     assert_eq!(cfg.eye(None), Eye::Claude);
+}
+
+// ---- N-923k: tools for an Ollama model of 7 billion parameters or more, switchable per backend
+
+const TOOLS_FILE: &str = r#"
+main = "big"
+
+[[backends]]
+name = "big"
+kind = "ollama"
+base_url = "http://192.0.2.7:11434"
+model = "a-big-model"
+tools = false
+
+[[backends]]
+name = "other"
+kind = "ollama"
+base_url = "http://192.0.2.8:11434"
+model = "another"
+"#;
+
+#[test]
+fn the_tools_switch_is_read_kept_and_round_trips() {
+    let cfg = parse(TOOLS_FILE).unwrap();
+    assert_eq!(cfg.backends[0].tools, Some(false));
+    assert_eq!(cfg.backends[1].tools, None, "not said means the default");
+    assert_eq!(parse(&cfg.to_toml()).unwrap(), cfg);
+    assert_eq!(Config::from_json(&cfg.to_json()).unwrap(), cfg);
+    assert_eq!(cfg.to_json()["backends"][0]["tools"], false);
+    assert!(cfg.to_json()["backends"][1]["tools"].is_null());
+}
+
+#[test]
+fn tools_belong_to_ollama_backends_only() {
+    let text = "main = \"m\"\n[[backends]]\nname = \"m\"\nkind = \"max\"\ntools = true\n";
+    assert!(matches!(parse(text), Err(ConfigError::ToolsNeedOllama(name)) if name == "m"));
+}
+
+#[test]
+fn a_model_gets_tools_only_at_seven_billion_parameters_and_when_the_switch_is_not_off() {
+    let cfg = parse(TOOLS_FILE).unwrap();
+    let (off, default) = (&cfg.backends[0], &cfg.backends[1]);
+    assert!(!off.tools_allowed(Some(70.0)), "the person switched it off");
+    assert!(default.tools_allowed(Some(7.0)), "seven is enough");
+    assert!(default.tools_allowed(Some(8.0)));
+    assert!(!default.tools_allowed(Some(6.9)), "under seven stays chat only");
+    assert!(!default.tools_allowed(Some(2.3)), "the packed-in model");
+    assert!(!default.tools_allowed(None), "a size that could not be read is not trusted with tools");
+    let max = &Config::default_max().backends[0];
+    assert!(max.tools_allowed(None), "only an Ollama model is limited by its size");
+}
+
+#[test]
+fn a_parameter_size_is_read_from_ollamas_words() {
+    use nisse_config::parameter_billions;
+    assert_eq!(parameter_billions("7B"), Some(7.0));
+    assert_eq!(parameter_billions("2.3B"), Some(2.3));
+    assert_eq!(parameter_billions("8.0B"), Some(8.0));
+    assert_eq!(parameter_billions("70b"), Some(70.0));
+    assert_eq!(parameter_billions("566M"), Some(0.566));
+    assert_eq!(parameter_billions("1.2T"), Some(1200.0));
+    assert_eq!(parameter_billions(""), None);
+    assert_eq!(parameter_billions("big"), None);
+    assert_eq!(parameter_billions("-3B"), None);
 }

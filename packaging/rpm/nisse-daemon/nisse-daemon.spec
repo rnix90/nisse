@@ -155,6 +155,7 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %changelog
 * Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-57
 - Grok Build and Antigravity drivers, written from the vendors' documentation and never seen running (N-921e, N-921d): Grok's managed hooks in /etc/grok, the guard and audit hooks read Grok's and Antigravity's payloads, the backend kind gemini is now antigravity, and the daemon keeps nisse's hooks in Antigravity's hooks file before each turn
+- N-923k: an Ollama model of under 7 billion parameters (the packed-in one) answers chat only whatever the internet, one of 7 or more gets tools unless `tools = false` is set on its backend; the size is asked of Ollama and remembered; GetConfig tells the panel each model's size; the offline line now says it cannot change the computer (N-923j)
 
 * Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-56
 - A person in the Windows-like experience has the AI told so (an appended system prompt line: real paths always, both paths when it says where something is); Unix-like adds nothing (N-925e)

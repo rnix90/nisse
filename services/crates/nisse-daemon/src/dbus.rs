@@ -106,6 +106,8 @@ struct Core {
     system_config: Option<PathBuf>,
     /// The sessions already told that the AI is working offline, so the line is said once per spell offline (N-923d).
     offline_told: Arc<std::sync::Mutex<HashSet<String>>>,
+    /// The sessions already told that their model has no tools (N-923k).
+    chat_only_told: Arc<std::sync::Mutex<HashSet<String>>>,
     /// The account's limit windows and the tokens used per backend (N-214).
     usage: Arc<UsageTracker>,
     /// "AI activity is stopped" (N-215): while on, nothing new runs.
@@ -498,9 +500,11 @@ impl Daemon {
                 remote: None,
                 resolver: Arc::new(
                     Resolver::new(Arc::new(NetworkProber::default()), HealthOptions::default())
-                        .with_connectivity(Arc::new(crate::backend::NmConnectivity::default())),
+                        .with_connectivity(Arc::new(crate::backend::NmConnectivity::default()))
+                        .with_sizer(Arc::new(crate::backend::OllamaSizer::default())),
                 ),
                 offline_told: Arc::default(),
+                chat_only_told: Arc::default(),
                 system_config: None,
                 usage: Arc::new(UsageTracker::in_memory()),
                 kill: Arc::new(KillSwitch::in_memory()),
@@ -741,6 +745,12 @@ impl Daemon {
     }
 
     /// Replaces how the daemon learns that the internet is away (tests use a switch instead of NetworkManager).
+    /// Replaces how an Ollama model's size is found out (tests use a fixed answer instead of asking a server).
+    pub fn with_sizer(self, sizer: Arc<dyn crate::backend::Sizer>) -> Daemon {
+        self.core.resolver.set_sizer(sizer);
+        self
+    }
+
     pub fn with_connectivity(self, connectivity: Arc<dyn crate::backend::Connectivity>) -> Daemon {
         self.core.resolver.set_connectivity(connectivity);
         self
@@ -1329,6 +1339,16 @@ async fn run_turn(core: &Core, emitter: &SignalEmitter<'static>, session_id: &st
     }
     let backend = &resolved.backend;
     let backend_name = backend.name.clone();
+    // A model too small for tools, or with them switched off (N-923k): chat and pictures only. Said once per session, in plain words; offline has its own line.
+    let tools = core.resolver.tools_state(backend).await;
+    let tools_ok = tools == crate::backend::ToolsState::Allowed;
+    if let (Some(note), false) = (tools.note(), resolved.offline) {
+        if core.chat_only_told.lock().expect("chat_only_told lock").insert(session_id.to_string()) {
+            core.emit_chunk(emitter, session_id, &format!("{note}\n\n")).await;
+        }
+    } else if tools_ok {
+        core.chat_only_told.lock().expect("chat_only_told lock").remove(session_id);
+    }
     // An `api` backend's key is read from the wallet now, for this turn only (N-921f): it is in no file, and the audit log and the
     // chat never carry it.
     let api_key = match core.api_key_for(backend) {
@@ -1346,7 +1366,8 @@ async fn run_turn(core: &Core, emitter: &SignalEmitter<'static>, session_id: &st
         prompt: text,
         kind: backend.kind,
         model: backend.model.clone(),
-        chat_only: resolved.offline,
+        // offline, or an Ollama model that is too small for tools or has them switched off (N-923k): chat and pictures only
+        chat_only: resolved.offline || !tools_ok,
         env: {
             let mut env = claude_env_with_key(backend, api_key.as_deref());
             // In nisse's limited sudo mode a session's sudo asks through a popup (N-306a): its shell finds the shim first.
@@ -1631,8 +1652,23 @@ impl Daemon {
             Err(ConfigError::NotFound) => (self.core.default_config(), "default", None),
             Err(e) => (self.core.config(), "broken", Some(e.to_string())),
         };
+        // each Ollama model's size and whether it has tools (N-923k), for the settings page's switch; asked together, so one server that is away costs one wait
+        let mut asking = tokio::task::JoinSet::new();
+        for b in config.backends.iter().filter(|b| b.kind == BackendKind::Ollama) {
+            let (resolver, b) = (Arc::clone(&self.core.resolver), b.clone());
+            asking.spawn(async move {
+                let (billions, state) = resolver.tools_info(&b).await;
+                (b.name.clone(), serde_json::json!({ "billions": billions, "tools": state.as_str() }))
+            });
+        }
+        let mut sizes = Vec::new();
+        while let Some(done) = asking.join_next().await {
+            sizes.extend(done);
+        }
+        let models: serde_json::Map<String, serde_json::Value> = sizes.into_iter().collect();
         serde_json::json!({
             "config": config.to_json(),
+            "models": models,
             "source": source,
             "error": error,
             "path": self.core.config_path.to_string_lossy(),

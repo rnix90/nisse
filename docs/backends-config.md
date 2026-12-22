@@ -156,8 +156,13 @@ from the approval wait, capped at 1100 seconds).
 Ollama backend (the local model; the Max account and the provider CLIs need the internet themselves). While offline, a turn for the Max account, a
 provider CLI or an `api` backend (an `api` backend at a private home-network address needs no internet and is left alone) runs on the offline backend as
 chat only: Claude Code is started with no tools, a short system prompt and no project settings, because the full agent prompt is thousands of tokens that a
-small model on a small computer cannot read in a useful time (`docs/local-model.md`). The chat is told once per spell offline: "Working offline with the
-local model." It is said again after the internet has been back and goes away again. With no `offline` key nothing steps down.
+small model on a small computer cannot read in a useful time (`docs/local-model.md`). Whether an Ollama backend's turns may use tools (N-923k, Bert 2026-12-22): `tools = false` on the backend switches them off; not said means yes, but only for a model of 7 billion
+parameters or more, whose size the daemon asks Ollama for (`POST /api/show`, remembered 10 minutes). A smaller model, and one whose size cannot be found, answers chat only (no tools,
+a short system prompt), whatever the internet, and the chat is told why once per session. `tools` is refused on any other kind. The packed-in 2B model is therefore chat only; a
+bigger model the person picks as the main backend gets tools. The settings page has an Allow Tools switch on each Ollama backend, greyed out below 7 billion.
+
+The chat is told once per spell offline: "Working offline with the
+local model. It can answer questions and look at pictures, but it cannot change this computer." It is said again after the internet has been back and goes away again. With no `offline` key nothing steps down.
 
 Whether the internet is away is NetworkManager's own connectivity check (none, behind a captive portal and limited all count as away); when NetworkManager
 or the system bus cannot be read, the internet is believed to be there, so a computer without it is never cut off from the cloud.
