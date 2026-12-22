@@ -93,3 +93,23 @@ What `nisse-fetch-claude` does (package `nisse-firstboot` 0.1-4):
 Tests: `tests/shell/test_fetch_claude.sh` (a fake installer and manifest), `welcome/tests` (the `no-room` state and view),
 `panel/tests/tst_setuptext.cpp`, the daemon's `setup_status` tests, and on the live ISO `tools/vm/live_claude_check.py`
 (`--expect fits` with 6 GB: installs by itself; `--expect small --mem 3072`: the sentence, exit 73, nothing downloaded).
+
+## The card in the panel's empty Chat area (N-515h, Bert 2026-12-21)
+
+While nothing has been said in a chat and the AI is not set up, the Chat area shows a card with a headline, a sentence and one big button that opens
+this window (`nisse-welcome --claude`, the same window the banner's Open Setup button opens):
+
+| state | headline | sentence | button |
+|---|---|---|---|
+| Claude Code not installed (`claude` not found) | Set Up Claude Code | the daemon's own sentence about the first-boot fetch when there is one (waiting for the network, failed, not enough room), else "Claude Code is not installed yet. Set it up to start chatting." | Set Up Claude Code |
+| installed, signed out, and the main backend is `max` (the Claude account) | Sign In to Claude Code | Sign in with your Claude account to start chatting. | Sign In |
+| installed and signed in; or signed out on another backend (a local model needs no account); or the status cannot be read | no card | | |
+
+The panel asks `claude auth status --json` itself, as the person (`AiSetup` in `panel/src`), on start, whenever the panel comes out, every 30 seconds
+while the card is up, and as soon as the setup window closes, so the card goes away by itself. The words and the provider (name, program, sign-in
+question, window) are one entry of a table in `AiSetup.cpp`: another provider (N-920, N-921) is another entry, and nothing is guessed about those
+today. Tests: `panel/tests/tst_aisetup.cpp` (the states, the words, the button, the re-check, with a fake `claude` and a fake opener),
+`panel/tests/tst_setupcard.qml` (shown for each not-ready state, not once ready or once there is a message, the button, fits 300 px),
+`tests/repo/test_panel_setup_card.sh` (the wiring). Pictures: `docs/screenshots/n515h-missing.png`, `n515h-signed-out.png`, `n515h-ready.png`.
+Not yet seen: the card on a real installed system, and the button opening the window in the live session (needs the ISO rebuild).
+

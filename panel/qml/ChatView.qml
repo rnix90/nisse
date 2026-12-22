@@ -8,6 +8,8 @@ Item {
 
     // The object that talks to the daemon (DaemonClient in the app, a stub in tests).
     property var client
+    // the card that says what to do while the AI is not set up (N-515h); null where there is none
+    property var setup: null
     property string session: ""
     property bool busy: false
     property int replyIndex: -1
@@ -179,6 +181,14 @@ Item {
             spacing: 6
             model: model
             onCountChanged: positionViewAtEnd()
+
+            // while nothing has been said and the AI is not set up, the empty area is the way in (N-515h)
+            SetupCard {
+                parent: list
+                anchors.centerIn: parent
+                setup: root.setup
+                visible: root.setup !== null && root.setup !== undefined && root.setup.cardVisible === true && model.count === 0
+            }
 
             delegate: Rectangle {
                 id: bubble

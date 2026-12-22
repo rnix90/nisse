@@ -45,6 +45,8 @@ Item {
     }
 
     property bool creating: false
+    // the card of the empty Chat area (N-515h); null where there is none
+    property var setup: null
     // any session's Ask box holds text that was not sent (N-415c)
     property bool hasDraft: false
     function countDrafts() {
@@ -595,6 +597,7 @@ Item {
                     required property bool restored
                     anchors.fill: parent
                     client: root.client
+                    setup: root.setup
                     session: sid
                     visible: sid === root.selectedId
                     Component.onCompleted: {

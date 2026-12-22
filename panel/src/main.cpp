@@ -5,6 +5,7 @@
 #include "LauncherBadge.h"
 #include "LayerShellDock.h"
 #include "PanelService.h"
+#include "AiSetup.h"
 #include "Sidebar.h"
 #include "TrayCounts.h"
 #include "TrayItem.h"
@@ -587,6 +588,16 @@ int main(int argc, char *argv[])
     QObject::connect(&client, &DaemonClient::secretRequested, &service, &PanelService::ShowApprovals);
     ChoiceStore choiceStore;
     engine.rootContext()->setContextProperty(QStringLiteral("choices"), &choiceStore);
+    // the card in the empty Chat area while Claude Code is missing or signed out (N-515h): fed by the daemon's word about the install and by the
+    // backend, and it looks again whenever the panel comes out, so it is current when the person sees it
+    AiSetup aiSetup;
+    aiSetup.setBackend(client.backendLabel());
+    aiSetup.setInstallSentence(client.setupText());
+    QObject::connect(&client, &DaemonClient::backendLabelChanged, &aiSetup, [&] { aiSetup.setBackend(client.backendLabel()); });
+    QObject::connect(&client, &DaemonClient::setupChanged, &aiSetup, [&] { aiSetup.setInstallSentence(client.setupText()); });
+    QObject::connect(&sidebar, &Sidebar::openChanged, &aiSetup, [&] { if (sidebar.isOpen()) aiSetup.refresh(); });
+    QTimer::singleShot(0, &aiSetup, &AiSetup::refresh);
+    engine.rootContext()->setContextProperty(QStringLiteral("aiSetup"), &aiSetup);
     engine.rootContext()->setContextProperty(QStringLiteral("sidebar"), &sidebar);
     engine.rootContext()->setContextProperty(QStringLiteral("trayCounts"), &trayCounts);
     engine.rootContext()->setContextProperty(QStringLiteral("sidebarDocked"), docked);
