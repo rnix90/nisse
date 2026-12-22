@@ -56,6 +56,9 @@ impl Runner {
     }
 }
 
+/// Said when a Windows program stopped with an error and no entry of the list explains it (Bert, 2026-12-22): a hint, not a claim about any program.
+pub const GENERAL_FAILURE_NOTICE: &str = "The program stopped with an error. If it is an online game, its anti-cheat may be the reason: many anti-cheat systems do not work on Linux, and areweanticheatyet.com lists them game by game.";
+
 /// Every message is a plain sentence a person can read.
 #[derive(Debug)]
 pub enum LaunchError {

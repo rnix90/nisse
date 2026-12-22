@@ -115,7 +115,7 @@
     <package name="nisse-ollama"/>
     <package name="nisse-model-qwen3-vl"/>
     <package name="nisse-local-model"/>
-    <!-- Windows programs (N-927a): Wine, Mono, DXVK, winetricks, umu-launcher, Proton-GE and the Steam Runtime, pulled by one metapackage -->
+    <!-- Windows programs (N-927a): Wine, Mono, DXVK, winetricks, umu-launcher and Proton-GE, pulled by one metapackage (the Steam Runtime is not shipped: umu downloads it on the first Proton launch) -->
     <package name="nisse-wine"/>
     <package name="nisse-winrun"/>
     <ignore name="plasma-discover-packagekit"/>

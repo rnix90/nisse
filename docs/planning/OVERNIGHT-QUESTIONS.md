@@ -4,24 +4,11 @@ Answered 2026-12-22 and recorded in the ledger (each entry of this file was dele
 the local model (N-922), the two experiences (N-924), Windows programs (N-926), the Surface kernel order (N-909, N-910), and the whole first list: the rebuild waits until the
 questions are done, Antigravity as the Google entry, a gateway for OpenAI-style providers, Dolphin and kf6-kio patched for Windows-style paths, offline chat only with tools for
 a better chosen local model, linux-surface's own certificate for Secure Boot, the first private networks, SMB and NFS mounts, a swap file under 6 GB, the Grok docs read, no
-"Fedora 44" outside the notice, no Steam Runtime on the ISO, the anti-cheat lists read, and no removal of what came with nisse.
+"Fedora 44" outside the notice, no Steam Runtime on the ISO, the anti-cheat lists read, and no removal of what came with nisse; then the anti-cheat list stays empty with one general sentence on a failed Windows program instead, and Antigravity is offered with a plain notice on the setup page and sandboxed unless the person set Autonomous.
 Newest at the bottom.
 
 
-## 1. The anti-cheat list has no way to be filled (N-927f)
-You said yes to reading the maintained lists. I read areweanticheatyet.com and GamingOnLinux's anti-cheat pages (`docs/windows-compat.md` has what they say). They give a status
-per game, and vendor-wide only for two protections that are Broken for every game on the list (EA Javelin and RICOCHET); neither names the files a protection puts in a
-game's folder, which is what the refusal matches on, and I will not write file names from memory. Options: (a) leave the list empty and instead tell the person, when a Windows
-program fails, that anti-cheat games are unreliable on Linux and link the status page (no claim about any one game); (b) you or I read each vendor's own pages later for the
-marker names; (c) match on a game's Steam id against the list's data (needs the game to be a Steam one). Recommended: (a) now. Default meanwhile: the list stays empty.
-
-## 2. Antigravity has no guard the person cannot remove (N-921d)
-Google gives no system-wide settings file, and a person's own hooks fail open, so the nisse guard (the asks before deleting, overwriting and sending) can be removed by the
-person on Antigravity, unlike on Claude Code, Codex and Grok Build. The daemon puts it back before every turn, and the setup page (N-921g) will say so before the person picks it.
-Is that acceptable, or should Antigravity be offered only with Supervised turns (the CLI's own sandbox on, nothing outside the workspace)? Recommended: offer it, say so plainly,
-and run it sandboxed unless the person set Autonomous. Default meanwhile: as built (sandbox only when supervised; the setup page says it).
-
-## 3. FYI, nothing to answer
+## 1. FYI, nothing to answer
 - N-921i: Codex's installer checks the download against the release's published SHA-256; Grok's installer (`x.ai/cli/install.sh`, read in full) checks nothing but the
   HTTPS connection. nisse runs it as is, as it runs Claude Code's. If you want a stricter rule (for example Grok only after a hash comparison we pin ourselves), say so.
 - N-922: please run `lscpu | head -20` on the mini PC and give me the model name and flags (or say which mini PC it is): every speed in `docs/local-model.md` is from a

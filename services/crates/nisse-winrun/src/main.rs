@@ -28,8 +28,9 @@ fn main() {
         match launcher.run(&file) {
             Ok(out) if !out.ok => {
                 // the program ended with an error: the doctor (N-927e) reads the log; a protection that explains it is said plainly
-                if let Some(notice) = out.notice {
-                    tell("May Not Work Here", &notice);
+                match out.notice {
+                    Some(notice) => tell("May Not Work Here", &notice),
+                    None => tell("Windows Program Stopped", nisse_winrun::GENERAL_FAILURE_NOTICE),
                 }
                 failed = true;
             }

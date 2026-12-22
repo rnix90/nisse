@@ -663,3 +663,16 @@ fn real_winetricks_installs_a_verb_of_the_list_into_a_real_prefix() {
         assert!(known.lines().any(|l| l.split_whitespace().next() == Some(f.verb.as_str())), "winetricks has no verb {}", f.verb);
     }
 }
+
+// ---- Bert, 2026-12-22 (question 1): a program that stopped with an error and matched no list entry still gets one plain, general sentence about anti-cheat
+
+#[test]
+fn the_general_failure_sentence_names_anti_cheat_and_the_status_list_and_no_game() {
+    let s = nisse_winrun::GENERAL_FAILURE_NOTICE;
+    assert!(s.is_ascii() && s.ends_with('.') && s.len() < 260, "{s}");
+    assert!(s.contains("anti-cheat") && s.contains("areweanticheatyet.com"), "{s}");
+    assert!(s.contains("online game"), "it is only a hint for an online game: {s}");
+    for claim in ["will not", "cannot", "never works"] {
+        assert!(!s.contains(claim), "no claim that any program cannot work: {s}");
+    }
+}
