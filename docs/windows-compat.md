@@ -91,3 +91,32 @@ AI takes (the guardrail of N-204 sees a tool call; a fix inside the prefix is al
 - N-927f: the plain "this cannot work here" notices.
 - N-927g: the panel's look for it (a program that is being fixed says so in plain words).
 - N-927h: real runs on a desktop or the Surface Go with real programs, the list of common failures, and the ISO rebuild.
+
+## The runtime as RPMs (N-927a, built 2026-12-22)
+
+| Package | What | Size (RPM / installed) | Source and check |
+|---|---|---|---|
+| `nisse-wine` | metapackage: `wine-core`, `wine-mono`, `wine-dxvk`, `winetricks` (Fedora 44: Wine 11.0, mono 10.4.1, DXVK 2.7.1, winetricks 20260125) and the three below | 8 KB | none |
+| `umu-launcher` 1.4.4 | built from the pinned tag with Fedora's pyzstd and urllib3 (upstream's own spec downloads during the build) | 412 KB | tag archive, sha256 `19767e22...` (taken at the first fetch; not compared with a second source) |
+| `nisse-proton-ge` 11.19 | GE-Proton11-19, whole and unchanged, under `/usr/share/nisse/proton` | 369 MB / 1568 MB | release asset, sha256 `84f8a906...`: equal to the digest GitHub publishes for it |
+| `nisse-steam-runtime` 4.0.20261110.268882 | Steam Linux Runtime 4 (steamrt4), under `/usr/share/nisse/steam-runtime`; GE-Proton11-19's toolmanifest asks for app 4183110, which umu maps to steamrt4 | 167 MB / 679 MB | Valve's versioned image, sha256 `44ac1a89...`: equal to Valve's SHA256SUMS |
+
+Installed they add about 2.3 GB to the image before squashfs, plus Fedora's Wine parts (the dnf install pulled them; size not measured separately). On a 32 GB stick that fits;
+the exact ISO growth is measured at the next rebuild.
+
+Checked (`tests/rpm/test_nisse_wine.sh --live` in the build VM, packages built in mock): the four install together, `rpm -V` is clean, `wine`, `winetricks` and `umu-run` start,
+and a Windows command (`wine cmd /c echo`) ran in a fresh prefix. NOT checked: a Proton run through umu with a real program (needs the launcher, N-927c, and a display),
+how a person's `~/.local/share/umu` is seeded from the shipped runtime so umu does not download its own (umu looks for the runtime under the person's data folder, checks
+Valve's `latest-public-beta.txt` unless `UMU_RUNTIME_UPDATE=0`, and keeps an install marker: N-927c must prove it), and the license of the Steam Runtime image.
+
+### License manifest entries for N-918 (read 2026-12-22)
+
+- **GE-Proton11-19:** the release's `LICENSE` (Valve's Proton, BSD-3-Clause, "Copyright (c) 2018-2022, Valve Corporation") lists what it bundles: Wine (LGPL-2.1),
+  DXVK and FAudio (zlib), vkd3d-proton (LGPL-2.1), GStreamer and plugins (LGPL-2), Liberation, Source Han Sans and Noto fonts (SIL OFL 1.1, text in `LICENSE.OFL`), Ume fonts (their own
+  license), wine-mono and wine-gecko (a mix, listed in the file), orc, Rust libraries (MIT) and others. `files/share/soundfonts/GeneralUser-GS-LICENSE.txt` covers a SoundFont with its
+  own free-use license. All three license files are installed under `/usr/share/licenses/nisse-proton-ge/`. The RPM's license field says `BSD-3-Clause AND LGPL-2.1-or-later AND Zlib AND MIT
+  AND OFL-1.1 AND LicenseRef-Proton-GE-bundle`; the bundled components' sources were not checked one by one.
+- **umu-launcher:** GPL-3.0-only (upstream's spec and LICENSE file); the license text is installed.
+- **Steam Runtime 4:** a Debian-based image; each package's own copyright file is inside (`files/share/doc/*/copyright`, `share/common-licenses`). Whether Valve's terms allow putting the
+  image on an ISO was NOT read: OVERNIGHT-QUESTIONS 13.
+- **Fedora's parts** (`wine-*`, `winetricks`): Fedora's own license fields.

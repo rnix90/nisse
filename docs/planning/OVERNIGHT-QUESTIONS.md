@@ -72,7 +72,14 @@ allows the Fedora mark for a derived work through the Fedora Remix marks; (b) ar
 own advice for anything it does not cover is to ask the Fedora Council. Recommended: keep (b) as they are, name the base version only inside the notice sentence,
 and ask the Council once before the public ISO (a short email you send). Default meanwhile: no "Fedora 44" outside the notice, names kept.
 
-## 13. FYI, nothing to answer
+## 13. May the Steam Runtime image go on the ISO (N-927a)
+The ISO carries Valve's Steam Linux Runtime 4 (679 MB installed) so the first Windows program needs no internet; you chose Proton-GE on the ISO, and Proton needs this image.
+I could not find Valve's redistribution terms for the image (it is a Debian-based set of free-software packages that Valve serves publicly, and umu-launcher downloads it for
+each person; shipping it ourselves is redistribution). Options: (a) ship it and have the license manifest list it (recommended: the contents are free software and
+it is the same file Valve serves to everyone); (b) ship nothing and let umu download it for each person on first use (first Windows program needs the internet, and
+`UMU_RUNTIME_UPDATE` stays on); (c) ask Valve. Default meanwhile: shipped, flagged "NOT READ" in the package, and nothing public until you decide.
+
+## 14. FYI, nothing to answer
 - N-921i: Codex's installer checks the download against the release's published SHA-256; Grok's installer (`x.ai/cli/install.sh`, read in full) checks nothing but the
   HTTPS connection. nisse runs it as is, as it runs Claude Code's. If you want a stricter rule (for example Grok only after a hash comparison we pin ourselves), say so.
 - N-922: please run `lscpu | head -20` on the mini PC and give me the model name and flags (or say which mini PC it is): every speed in `docs/local-model.md` is from a

@@ -18,15 +18,15 @@ while read -r r; do
     # a regular file or a link only: directories are shared on purpose (rpm lists them without a trailing slash)
     rpm -qp --qf '[%{FILEMODES} %{FILENAMES}\n]' "$r" 2>/dev/null | while read -r mode f; do
         [ -n "$f" ] || continue
-        [ $((mode & 61440)) -ne 16384 ] && echo "$f $name"
+        [ $((mode & 61440)) -ne 16384 ] && printf '%s\t%s\n' "$f" "$name"
     done
 done < "$newest" | sort -u > "$list"
-dups="$(awk '{print $1}' "$list" | sort | uniq -d)"
+dups="$(awk -F'\t' '{print $1}' "$list" | sort | uniq -d)"
 n="$(wc -l < "$list")"
 if [ -n "$dups" ]; then
-    for f in $dups; do echo "FAIL $f is shipped by: $(grep -F "$f " "$list" | awk '{print $2}' | tr '\n' ' ')"; fail=$((fail + 1)); done
+    while IFS= read -r f; do echo "FAIL $f is shipped by: $(awk -F'\t' -v p="$f" '$1 == p {print $2}' "$list" | tr '\n' ' ')"; fail=$((fail + 1)); done <<< "$dups"
 else
-    echo "ok   no file path is shipped by two packages ($n files in $(awk '{print $2}' "$list" | sort -u | wc -l) packages)"
+    echo "ok   no file path is shipped by two packages ($n files in $(awk -F'\t' '{print $2}' "$list" | sort -u | wc -l) packages)"
 fi
 # two sockets on one address would make one of them fail to start at boot
 socks="$(while read -r r; do
