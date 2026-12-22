@@ -46,6 +46,16 @@ done
 # The snippets are what grub2-mkconfig will put in grub.cfg: run them and check the output is valid GRUB script.
 scratch="$(mktemp -d)"; trap 'rm -rf "$scratch"' EXIT
 rpm2cpio "$rpmf" | (cd "$scratch" && cpio -idm --quiet 2>/dev/null)
+# N-901m: the snippets read the padding helper the package ships, so the test points them at the extracted copy
+export NISSE_BOOT_PAD="$scratch/usr/libexec/nisse/nisse-boot-pad" NISSE_SECURE_BOOT=0
+[ -f "$NISSE_BOOT_PAD" ] || fail "the RPM lacks /usr/libexec/nisse/nisse-boot-pad (N-901m)"
+for s in 11_nisse_snapshots 30_nisse_firmware 35_nisse_more_ways; do
+    NISSE_SECURE_BOOT=1 NISSE_BOOT_TOOL=/nonexistent sh "$scratch/etc/grub.d/$s" > "$scratch/$s.sb.cfg" || fail "$s does not run with Secure Boot on"
+    if command -v grub2-script-check >/dev/null 2>&1; then
+        grub2-script-check "$scratch/$s.sb.cfg" || fail "grub2-script-check rejects the output of $s with Secure Boot on"
+    fi
+done
+grep -q "^  submenu '                              More Ways to Start'" "$scratch/35_nisse_more_ways.sb.cfg" || fail "35_nisse_more_ways must pad More Ways to Start with 30 spaces when Secure Boot is on (N-901m)"
 for s in 07_nisse_graphics 10_nisse_basic 09_nisse_fallback 09_nisse_menu 11_nisse_snapshots 30_nisse_firmware 35_nisse_more_ways; do
     NISSE_BOOT_TOOL=/nonexistent sh "$scratch/etc/grub.d/$s" > "$scratch/$s.cfg" || fail "$s does not run"
     [ -s "$scratch/$s.cfg" ] || fail "$s prints nothing"

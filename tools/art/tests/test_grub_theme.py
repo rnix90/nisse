@@ -253,12 +253,41 @@ def test_padded_titles_are_ascii_spaces_then_the_words_and_fit_the_row():
     assert grub_theme.pad_count("nisse") > grub_theme.pad_count("Computer Settings") > grub_theme.pad_count("More Ways to Start") - 1
 
 
+def test_the_fallback_font_is_8_px_a_character_and_its_padding_centers_each_title():
+    # N-901m: with Secure Boot on GRUB refuses every font file and draws the menu in its own fixed font, 8 px a character (measured on
+    # docs/screenshots/n901h-grub-uefi-secureboot-fonts-missing.png: "Computer Settings", 17 characters, spans 136 px); a space is 8 px too
+    assert grub_theme.FALLBACK_ADV == 8
+    for title in FIXED_TITLES:
+        n = grub_theme.fallback_pad_count(title)
+        assert n == (grub_theme.TEXT_W - 8 * len(title) + 8) // 16   # half the free room in spaces, rounded to the nearest
+        left = n * 8
+        right = grub_theme.TEXT_W - left - 8 * len(title)
+        assert abs(left - right) <= 8, (title, left, right)          # centered within one space
+        assert grub_theme.fallback_padded(title) == " " * n + title
+    # the shorter the words the more padding; the same rule as the Nunito padding
+    assert grub_theme.fallback_pad_count("nisse") > grub_theme.fallback_pad_count("Computer Settings") > grub_theme.fallback_pad_count("More Ways to Start") - 1
+
+
 def test_the_live_menu_template_uses_the_padded_titles():
+    # N-901m: every title is a variable that holds its padding; it is the Nunito padding when the theme's font loaded and the fallback padding when
+    # GRUB refused it (Secure Boot)
     text = (ROOT / "build/kiwi/nisse/grub-x86.cfg.iso-template").read_text(encoding="ascii")
     titles = re.findall(r'(?:menuentry|submenu) "([^"]*)"', text)
     assert titles
+    sets = dict(re.findall(r'^set (pad_\w+)="( *)"$', text, re.M))
+    falls = dict(re.findall(r'^[ \t]+set (pad_\w+)="( *)"$', text, re.M))
     for t in titles:
-        assert t == grub_theme.padded(t.strip()), f"title not centered: {t!r} (expected {grub_theme.padded(t.strip())!r})"
+        m = re.fullmatch(r"\$\$\{(pad_\w+)\}(.+)", t)
+        assert m, f"title is not padding variable plus words: {t!r}"
+        var, words = m.groups()
+        assert sets[var] == " " * grub_theme.pad_count(words), (var, words, "the Nunito padding")
+        assert falls[var] == " " * grub_theme.fallback_pad_count(words), (var, words, "the fallback padding")
+
+
+def test_the_live_menu_picks_the_fallback_padding_when_the_font_does_not_load():
+    text = (ROOT / "build/kiwi/nisse/grub-x86.cfg.iso-template").read_text(encoding="ascii")
+    assert re.search(r"if ! loadfont \$\$\{nisse_theme\}/nunito-regular-28\.pf2; then\s+set nisse_sb=1", text)
+    assert text.count('if [ "$$nisse_sb" = 1 ]; then') >= 1
 
 
 def test_the_installed_menu_snippets_use_the_padded_titles():
@@ -266,7 +295,17 @@ def test_the_installed_menu_snippets_use_the_padded_titles():
                       ("packaging/rpm/nisse-boot/35_nisse_more_ways", "Start from Earlier Snapshots"),
                       ("packaging/rpm/nisse-boot/11_nisse_snapshots", "Go Back to the Last Good Version")):
         text = (ROOT / rel).read_text(encoding="ascii")
-        assert f"'{grub_theme.padded(want)}'" in text, f"{rel}: {want} is not centered"
+        # N-901m: the script asks the helper for the count (the Nunito count is the argument; Secure Boot changes it) and fills a placeholder
+        m = re.search(r"nisse_pad_count '" + re.escape(want) + r"' (\d+)\)", text)
+        assert m and int(m.group(1)) == grub_theme.pad_count(want), f"{rel}: {want} is not centered"
+        assert re.search(r"['](@PAD\w*@)" + re.escape(want) + r"['] ", text), f"{rel}: the title is not a placeholder plus the words"
+
+
+def test_the_boot_menu_helper_has_the_themes_row_text_width():
+    text = (ROOT / "packaging/rpm/nisse-boot/nisse-boot-pad").read_text(encoding="ascii")
+    m = re.search(r"^nisse_text_w=(\d+)$", text, re.M)
+    assert m and int(m.group(1)) == grub_theme.TEXT_W
+    assert grub_theme.FALLBACK_ADV == 8 and "8 * ${#1} + 8) / 16" in text   # the model's rule: (TEXT_W - 8 * len + 8) // 16
 
 
 def test_the_main_kernel_row_is_padded_with_no_break_spaces_because_the_boot_loader_spec_strips_spaces():

@@ -6,11 +6,15 @@
 # Graphics Mode row made a fifth). Neither file, no row. Hotkey m opens it.
 # --unrestricted: with a boot menu password (nisse-boot lock-editing) every row that is not marked asks for it; a person at the keyboard
 # picking an earlier version is not a change of how nisse starts, as with the rest of the menu.
-cat << 'EOF'
+# N-901m: the titles are padded to center them, by the font in use (Secure Boot makes GRUB draw its own): the placeholders are filled in below
+. "${NISSE_BOOT_PAD:-/usr/libexec/nisse/nisse-boot-pad}"   # the padding that centers a title, by the font the words are drawn in (N-901m)
+pad_more="$(nisse_spaces "$(nisse_pad_count 'More Ways to Start' 26)")"
+pad_snap="$(nisse_spaces "$(nisse_pad_count 'Start from Earlier Snapshots' 18)")"
+cat << 'EOF' | sed -e "s/@PAD_MORE@/$pad_more/" -e "s/@PAD_SNAP@/$pad_snap/"
 if [ -f ${prefix}/nisse-more.cfg -o -f ${prefix}/nisse-boot.cfg ]; then
-  submenu '                          More Ways to Start' --unrestricted --hotkey=m --id nisse-more {
+  submenu '@PAD_MORE@More Ways to Start' --unrestricted --hotkey=m --id nisse-more {
     if [ -f ${prefix}/nisse-boot.cfg ]; then
-      submenu '                  Start from Earlier Snapshots' --unrestricted --id nisse-snapshots {
+      submenu '@PAD_SNAP@Start from Earlier Snapshots' --unrestricted --id nisse-snapshots {
         source ${prefix}/nisse-boot.cfg
       }
     fi

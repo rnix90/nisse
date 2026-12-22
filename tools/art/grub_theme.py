@@ -113,6 +113,19 @@ def padded(title):
     return " " * pad_count(title) + title
 
 
+FALLBACK_ADV = 8   # GRUB's own font, drawn when it refuses to load the theme's fonts (Secure Boot, N-901m): every character, a space too, is 8 px
+
+
+def fallback_pad_count(title):
+    """Spaces in front of title that center it in the row when the menu is drawn in GRUB's own 8 px font: half the free room, to the nearest space.
+    (shell, in nisse-boot-pad: n=$(( (TEXT_W - 8 * length + 8) / 16 )), the same number)"""
+    return max(0, (TEXT_W - FALLBACK_ADV * len(title) + FALLBACK_ADV) // (2 * FALLBACK_ADV))
+
+
+def fallback_padded(title):
+    return " " * fallback_pad_count(title) + title
+
+
 def center_error(title, weight="Regular"):
     """How far (px, positive is right) the padded title's center is from the row's center, in the given weight."""
     return _miss(pad_count(title), title, weight)

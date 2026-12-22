@@ -49,3 +49,4 @@ panel/qml/TpmView.qml | Boot Menu Password Again | a field's placeholder (headli
 packaging/rpm/nisse-boot/nisse-gfx-notice | nisse started with basic graphics | a notification title
 packaging/rpm/nisse-installer/nisse-installer-text | Reboot to installed system | a button label (upstream's own text)
 packaging/rpm/nisse-installer/nisse-installer-text | Exit to live desktop | a button label (upstream's own text)
+panel/src/AiSetup.cpp | Sign In to %1 | a card heading (a label), not a sentence

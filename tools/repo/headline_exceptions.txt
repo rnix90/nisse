@@ -30,3 +30,5 @@ packaging/rpm/nisse-installer/nisse-installer-text | Exit to live desktop | upst
 services/crates/nisse-extras/src/live.rs | Running transaction | dnf5's own line, matched in its output, never shown by nisse
 services/crates/nisse-extras/src/live.rs | Verify package files | dnf5's own step name, matched in its output, never shown by nisse
 services/crates/nisse-extras/src/live.rs | Prepare transaction | dnf5's own step name, matched in its output, never shown by nisse
+panel/src/AiSetup.cpp | Sign In to %1 | a card heading: %1 is the product name (Claude Code), in headline case once filled in
+panel/src/AiSetup.cpp | Set Up %1 | a card heading and button: %1 is the product name (Claude Code), in headline case once filled in

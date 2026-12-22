@@ -12,10 +12,13 @@
 # 09_nisse_menu's kernel row, so the rollback entry is listed right below nisse (the words are the approved boot menu's, N-502).
 # --unrestricted: with a boot menu password (nisse-boot lock-editing) every row that is not marked asks for it, and the
 # automatic fallback after a failed update must boot without anyone there
-cat << 'EOF'
+# N-901m: the title is padded to center it, by the font in use (Secure Boot makes GRUB draw its own): the placeholder is filled in below
+. "${NISSE_BOOT_PAD:-/usr/libexec/nisse/nisse-boot-pad}"   # the padding that centers a title, by the font the words are drawn in (N-901m)
+pad="$(nisse_spaces "$(nisse_pad_count 'Go Back to the Last Good Version' 14)")"
+cat << 'EOF' | sed "s/@PAD@/$pad/"
 if [ -f ${prefix}/nisse-rollback.cfg ]; then
   source ${prefix}/nisse-rollback.cfg
-  menuentry '              Go Back to the Last Good Version' --unrestricted --id nisse-rollback {
+  menuentry '@PAD@Go Back to the Last Good Version' --unrestricted --id nisse-rollback {
     insmod gzio
     linux ${nisse_rb_linux} ${nisse_rb_options}
     initrd ${nisse_rb_initrd}

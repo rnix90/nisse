@@ -37,6 +37,7 @@ load_video
 set gfxmode=1920x1080,auto
 set gfxpayload=keep
 
+set nisse_sb=0
 # the theme, if it is on the media; otherwise the plain text menu
 set nisse_theme=($$root)/boot/grub2/themes/nisse
 if [ -f $${nisse_theme}/theme.txt ]; then
@@ -44,8 +45,12 @@ if [ -f $${nisse_theme}/theme.txt ]; then
 	insmod gfxmenu
 	insmod png
 	insmod font
+	# N-901m: with Secure Boot on, GRUB refuses every font file (the signed GRUB checks them with the shim), so the words are drawn in its own
+	# fixed 8 px font; nisse_sb says so, and the titles then use the padding that centers them in that font
+	if ! loadfont $${nisse_theme}/nunito-regular-28.pf2; then
+		set nisse_sb=1
+	fi
 	loadfont $${nisse_theme}/unicode.pf2
-	loadfont $${nisse_theme}/nunito-regular-28.pf2
 	loadfont $${nisse_theme}/nunito-semibold-regular-28.pf2
 	loadfont $${nisse_theme}/nunito-regular-22.pf2
 	loadfont $${nisse_theme}/nunito-regular-18.pf2
@@ -58,34 +63,53 @@ else
 	terminal_output ${terminal_output}
 fi
 
+# N-901m: each title is its padding (the spaces that center it, GRUB's menu cannot align text) and its words. The first set is for the theme's Nunito
+# font, the second for GRUB's own font after a refused font file; tools/art/grub_theme.py works both out and a test keeps them equal.
+set pad_nisse="                                       "
+set pad_install="                                 "
+set pad_basic="                         "
+set pad_more="                          "
+set pad_firmware="                           "
+set pad_check="              "
+set pad_serial="               "
+if [ "$$nisse_sb" = 1 ]; then
+	set pad_nisse="                                    "
+	set pad_install="                                "
+	set pad_basic="                             "
+	set pad_more="                              "
+	set pad_firmware="                              "
+	set pad_check="                       "
+	set pad_serial="                      "
+fi
+
 set timeout=${boot_timeout}
 set timeout_style=${boot_timeout_style}
 
-menuentry "                                       nisse" --class nisse --class gnu-linux --class os --id nisse {
+menuentry "$${pad_nisse}nisse" --class nisse --class gnu-linux --class os --id nisse {
 	linux ($$root)${bootpath}/${kernel_file} ${boot_options}
 	initrd ($$root)${bootpath}/${initrd_file}
 }
 # N-901e: the install-only start: the same image, a session that runs only the installer (nisse.install; docs/install-only-start.md)
-menuentry "                                 Install nisse" --class nisse --class gnu-linux --class os --hotkey=i --id install {
+menuentry "$${pad_install}Install nisse" --class nisse --class gnu-linux --class os --hotkey=i --id install {
 	linux ($$root)${bootpath}/${kernel_file} ${boot_options} nisse.install
 	initrd ($$root)${bootpath}/${initrd_file}
 }
 # N-901d: a visible row with the b key, because GRUB 2.12 cannot hide a row and a hotkey needs one on the screen
-menuentry "                         Basic Graphics Mode" --class nisse --class gnu-linux --class os --hotkey=b --id basic {
+menuentry "$${pad_basic}Basic Graphics Mode" --class nisse --class gnu-linux --class os --hotkey=b --id basic {
 	linux ($$root)${bootpath}/${kernel_file} ${boot_options} $${basicgfx}
 	initrd ($$root)${bootpath}/${initrd_file}
 }
-submenu "                          More Ways to Start" --class nisse --class gnu-linux --class os --hotkey=m --id more {
+submenu "$${pad_more}More Ways to Start" --class nisse --class gnu-linux --class os --hotkey=m --id more {
 	if [ "$$grub_platform" == "efi" ]; then
-		menuentry "                           Computer Settings" --class nisse --class gnu-linux --class os --id firmware {
+		menuentry "$${pad_firmware}Computer Settings" --class nisse --class gnu-linux --class os --id firmware {
 			fwsetup
 		}
 	fi
-	menuentry "              Check This Media and Start nisse" --class nisse --class gnu-linux --class os --id check {
+	menuentry "$${pad_check}Check This Media and Start nisse" --class nisse --class gnu-linux --class os --id check {
 		linux ($$root)${bootpath}/${kernel_file} ${boot_options} rd.live.check
 		initrd ($$root)${bootpath}/${initrd_file}
 	}
-	menuentry "               Start nisse with a Serial Console" --class nisse --class gnu-linux --class os --hotkey=s --id serial {
+	menuentry "$${pad_serial}Start nisse with a Serial Console" --class nisse --class gnu-linux --class os --hotkey=s --id serial {
 		linux ($$root)${bootpath}/${kernel_file} ${boot_options} console=ttyS0 plymouth.ignore-serial-consoles
 		initrd ($$root)${bootpath}/${initrd_file}
 	}

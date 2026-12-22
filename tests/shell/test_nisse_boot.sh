@@ -106,6 +106,8 @@ LIST
 snapshot_with_modules() { mkdir -p "$work/snaps/$1/snapshot/usr/lib/modules/$2"; }
 has_env() { grep -q -- "^$1$" "$work/grubenv"; }
 env_has_key() { grep -q -- "^$1=" "$work/grubenv"; }
+# N-901m: the padding helper next to the tool, and Secure Boot off unless a test turns it on
+export NISSE_BOOT_PAD="$(dirname "$tool")/nisse-boot-pad" NISSE_SECURE_BOOT=0
 run() { sh "$tool" "$@" 2>&1; }
 
 # ---- sync: the "nisse snapshots" menu file
@@ -352,6 +354,14 @@ grep -q '^options .* nomodeset$' "$basic/$MID-$K2-basic.conf" && ! grep -q 'niss
 grep -qx 'grub_hotkey b' "$basic/$MID-$K2-basic.conf" && [ "$(grep -c '^grub_hotkey' "$basic/$MID-$K2-basic.conf")" = 1 ] && ok "menu: the basic row has the b key (grub_hotkey)" || bad "menu: basic hotkey: $(grep '^grub_' "$basic/$MID-$K2-basic.conf")"
 grep -q '^linux /vmlinuz-'"$K2"'$' "$basic/$MID-$K2-basic.conf" && grep -q "initramfs-$K2" "$basic/$MID-$K2-basic.conf" && ok "menu: the basic row starts the newest kernel and its initramfs" || bad "menu: basic kernel lines: $(grep -E '^(linux|initrd)' "$basic/$MID-$K2-basic.conf")"
 grep -qx 'set blsdir=/loader/nisse-basic/' "$incbasic" && grep -qx 'blscfg' "$incbasic" && ok "menu: nisse-basic.cfg points blsdir at the basic directory and lists it" || bad "menu: nisse-basic.cfg: $(cat "$incbasic" 2>&1)"
+# N-901m: with Secure Boot on, GRUB draws its own 8 px font, so the same rows get the count that centers them in that font (36 and 29 spaces)
+sbmain="$work/boot/loader/nisse-main"; sbbasic="$work/boot/loader/nisse-basic"
+NISSE_SECURE_BOOT=1 run menu >/dev/null
+pad36="$(n=36; while [ $n -gt 0 ]; do printf '\302\240'; n=$((n - 1)); done)"
+pad29="$(n=29; while [ $n -gt 0 ]; do printf '\302\240'; n=$((n - 1)); done)"
+[ "$(head -1 "$sbmain/$MID-$K2.conf")" = "title ${pad36}nisse" ] && [ "$(head -1 "$sbbasic/$MID-$K2-basic.conf")" = "title ${pad29}Basic Graphics Mode" ] && ok "menu: with Secure Boot on the rows are padded for GRUB's own font (36 and 29 no-break spaces)" || bad "menu: Secure Boot padding: $(head -1 "$sbmain/$MID-$K2.conf" | od -c | head -2)"
+run menu >/dev/null
+[ "$(head -1 "$main/$MID-$K2.conf")" = "title ${pad39}nisse" ] && ok "menu: and back to 39 once Secure Boot is off again" || bad "menu: the padding did not follow Secure Boot back off"
 [ "$(ls "$more" | wc -l)" = 2 ] && [ ! -e "$more/$MID-$K2.conf" ] && ok "menu: the older kernel and the rescue kernel are in More Ways, the newest is not" || bad "menu: more dir: $(ls "$more")"
 [ "$(head -1 "$more/$MID-$K1.conf")" = "title Start nisse with Kernel ${K1%.x86_64}" ] && ok "menu: an older kernel is named for what it is (without the architecture)" || bad "menu: older title: $(head -1 "$more/$MID-$K1.conf")"
 [ "$(head -1 "$more/$MID-0-rescue.conf")" = "title Start nisse in Rescue Mode" ] && ok "menu: the rescue kernel is named for what it is" || bad "menu: rescue title: $(head -1 "$more/$MID-0-rescue.conf")"

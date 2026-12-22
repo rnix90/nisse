@@ -22,6 +22,15 @@ theme's own picture files still load, so the menu draws, but its text falls back
 (computed from Nunito's widths) puts the titles off-center. This matches a Debian installer bug (#1034535: text menu with Secure Boot on, "prohibited by
 secure boot policy", loadfont failing). It would hit every Secure Boot machine and is untested on the unit's Secure Boot state.
 
+### Fixed (N-901m, 2026-12-21)
+
+The live menu now tries `loadfont` on the first Nunito file; when GRUB refuses it, `nisse_sb` is set and every title uses a second padding worked out for GRUB's own
+fixed 8 px font (`tools/art/grub_theme.py`: `fallback_pad_count`). The installed menu does the same at write time: `nisse-boot-pad` (a helper in nisse-boot 0.1-8) reads
+`/sys/firmware/efi/efivars/SecureBoot-*` and gives the Secure Boot count to `nisse-boot menu` (the BootLoaderSpec rows) and to the three grub.d snippets. Picture, a
+Secure Boot QEMU run of the live menu with the fonts refused: `docs/screenshots/n901m-grub-secureboot-centered.png` (all four titles on the center line). Known edge: the
+installed menu is written when grub.cfg is made, so turning Secure Boot off or on in the firmware later keeps the old padding until the next menu refresh (a kernel update
+or `nisse-boot menu`). Not proven: the installed menu under Secure Boot (needs an installed disk), and the unit's own Secure Boot state.
+
 ## Not found: why this unit showed plain text
 
 Left candidates, none confirmed (no source matches Bay Trail plus GRUB gfxterm exactly):

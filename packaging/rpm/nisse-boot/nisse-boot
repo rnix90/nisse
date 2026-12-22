@@ -206,6 +206,7 @@ cmd_sync() {
 # this file ASCII. main_pad is what tools/art/grub_theme.py works out for the title (a test keeps them equal).
 main_pad=39
 basic_pad=25
+. "${NISSE_BOOT_PAD:-/usr/libexec/nisse/nisse-boot-pad}"   # with Secure Boot on the count is the one for GRUB's own font (N-901m)
 padding() {
     n="$1"
     while [ "$n" -gt 0 ]; do
@@ -275,9 +276,9 @@ cmd_menu() {
     while IFS="$(printf '\t')" read -r rescue version id; do
         n=$((n + 1))
         if [ "$n" = 1 ]; then
-            copy_with_title "$bls_dir/$id.conf" "$(padding "$main_pad")nisse" "$new_main/$id.conf" gfx
+            copy_with_title "$bls_dir/$id.conf" "$(padding "$(nisse_pad_count nisse "$main_pad")")nisse" "$new_main/$id.conf" gfx
             # the Basic Graphics Mode row (N-901d): the newest kernel again, nomodeset written out, the b key; padded like More Ways to Start
-            copy_with_title "$bls_dir/$id.conf" "$(padding "$basic_pad")Basic Graphics Mode" "$new_basic/$id-basic.conf" basic
+            copy_with_title "$bls_dir/$id.conf" "$(padding "$(nisse_pad_count 'Basic Graphics Mode' "$basic_pad")")Basic Graphics Mode" "$new_basic/$id-basic.conf" basic
         elif [ "$rescue" = 1 ]; then
             copy_with_title "$bls_dir/$id.conf" "Start nisse in Rescue Mode" "$new_more/$id.conf" gfx
         else

@@ -141,20 +141,20 @@ live=build/kiwi/nisse/components/nisse-live.xml
 grep -q 'grub_template="nisse/grub-x86.cfg.iso-template"' "$live" && ok "nisse-live.xml uses the nisse menu template" || bad "nisse-live.xml does not use the nisse menu template"
 grep -q '<bootloader-theme>nisse</bootloader-theme>' "$live" && ok "kiwi is told to copy the nisse boot theme to the ISO" || bad "nisse-live.xml lacks <bootloader-theme>nisse</bootloader-theme>"
 grep -q '<package name="nisse-grub-theme"/>' "$live" && ok "Nisse-Live installs nisse-grub-theme" || bad "Nisse-Live lacks nisse-grub-theme"
-for entry in 'menuentry " *nisse" ' 'menuentry " *Computer Settings"' 'submenu " *More Ways to Start"' 'menuentry " *Check This Media and Start nisse"' 'menuentry " *Basic Graphics Mode"'; do
+for entry in 'menuentry "[$]*[{]pad_[a-z]*[}]nisse" ' 'menuentry "[$]*[{]pad_[a-z]*[}]Computer Settings"' 'submenu "[$]*[{]pad_[a-z]*[}]More Ways to Start"' 'menuentry "[$]*[{]pad_[a-z]*[}]Check This Media and Start nisse"' 'menuentry "[$]*[{]pad_[a-z]*[}]Basic Graphics Mode"'; do
     grep -qE "$entry" "$T" && ok "the menu has $entry (titles are padded to center them)" || bad "the menu lacks $entry"
 done
 # N-901d: Basic Graphics Mode is a visible row under nisse with the b key (GRUB 2.12 cannot hide a row), not inside More Ways to Start
-basic_at="$(grep -n 'menuentry " *Basic Graphics Mode"' "$T" | head -1 | cut -d: -f1)"
-more_at="$(grep -n 'submenu " *More Ways to Start"' "$T" | head -1 | cut -d: -f1)"
+basic_at="$(grep -n 'menuentry "[$]*[{]pad_[a-z]*[}]Basic Graphics Mode"' "$T" | head -1 | cut -d: -f1)"
+more_at="$(grep -n 'submenu "[$]*[{]pad_[a-z]*[}]More Ways to Start"' "$T" | head -1 | cut -d: -f1)"
 [ -n "$basic_at" ] && [ -n "$more_at" ] && [ "$basic_at" -lt "$more_at" ] && ok "Basic Graphics Mode is a row of its own before More Ways to Start (not inside it)" || bad "Basic Graphics Mode is not before More Ways to Start (basic at $basic_at, more at $more_at)"
-grep 'menuentry " *Basic Graphics Mode"' "$T" | grep -q -- '--hotkey=b' && ok "the Basic Graphics Mode row has the b key" || bad "the Basic Graphics Mode row has no b key"
+grep 'menuentry "[$]*[{]pad_[a-z]*[}]Basic Graphics Mode"' "$T" | grep -q -- '--hotkey=b' && ok "the Basic Graphics Mode row has the b key" || bad "the Basic Graphics Mode row has no b key"
 # N-901e: Install nisse is a row of its own with the i key and the nisse.install kernel word (the install-only start); Computer Settings
 # moved inside More Ways to Start on the live ISO (five rows overlap the countdown on small screens)
-install_at="$(grep -n 'menuentry " *Install nisse"' "$T" | head -1 | cut -d: -f1)"
-fw_at="$(grep -n 'menuentry " *Computer Settings"' "$T" | head -1 | cut -d: -f1)"
+install_at="$(grep -n 'menuentry "[$]*[{]pad_[a-z]*[}]Install nisse"' "$T" | head -1 | cut -d: -f1)"
+fw_at="$(grep -n 'menuentry "[$]*[{]pad_[a-z]*[}]Computer Settings"' "$T" | head -1 | cut -d: -f1)"
 [ -n "$install_at" ] && [ "$install_at" -lt "$more_at" ] && ok "Install nisse is a row of its own before More Ways to Start" || bad "no Install nisse row before More Ways (install at $install_at, more at $more_at)"
-grep 'menuentry " *Install nisse"' "$T" | grep -q -- '--hotkey=i' && ok "the Install nisse row has the i key" || bad "the Install nisse row has no i key"
+grep 'menuentry "[$]*[{]pad_[a-z]*[}]Install nisse"' "$T" | grep -q -- '--hotkey=i' && ok "the Install nisse row has the i key" || bad "the Install nisse row has no i key"
 sed -n "${install_at:-1},$((${install_at:-1} + 3))p" "$T" | grep -q 'nisse.install' && ok "the Install nisse row adds nisse.install to the kernel line" || bad "the Install nisse row does not add nisse.install"
 [ -n "$fw_at" ] && [ "$fw_at" -gt "$more_at" ] && ok "Computer Settings is inside More Ways to Start on the live ISO" || bad "Computer Settings is not inside More Ways (at $fw_at, more at $more_at)"
 if grep -qE 'menuentry "Start nisse"|menuentry "Test this media|submenu "Troubleshooting|-->' "$T"; then bad "the menu still has a stock Fedora-style entry or an arrow"; else ok "no stock entry names, no arrows"; fi

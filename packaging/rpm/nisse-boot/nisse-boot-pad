@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Sourced, not run (N-901m). The titles of the themed boot menu are centered by padding them in front, because GRUB's menu cannot align text. The
+# padding depends on the font the words are drawn in: the theme's Nunito, or, when GRUB refuses every font file (Secure Boot: the signed GRUB checks them
+# with the shim and they are not signed), GRUB's own fixed font, 8 px a character, a space too. So the count depends on the machine's Secure Boot state
+# when the menu is written. tools/art/grub_theme.py works both counts out and tests keep this file equal to it.
+
+# the room a title has in a row: the row's width less its two borders (grub_theme.TEXT_W)
+nisse_text_w=616
+
+# Is Secure Boot on? NISSE_SECURE_BOOT=1 or 0 forces the answer (tests); NISSE_EFIVARS is where the firmware variables are. The variable is four
+# attribute bytes and then 1 for on. No variable (BIOS, or no such firmware) counts as off.
+nisse_secure_boot() {
+    case "${NISSE_SECURE_BOOT:-}" in
+        1) return 0 ;;
+        0) return 1 ;;
+    esac
+    for f in "${NISSE_EFIVARS:-/sys/firmware/efi/efivars}"/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c; do
+        [ -f "$f" ] || continue
+        [ "$(od -An -tu1 -j4 -N1 "$f" 2>/dev/null | tr -d ' ')" = 1 ] && return 0
+    done
+    return 1
+}
+
+# nisse_pad_count WORDS NUNITO: how many spaces center WORDS now; NUNITO is the count for the theme's font (from grub_theme.py)
+nisse_pad_count() {
+    if nisse_secure_boot; then
+        n=$(( (nisse_text_w - 8 * ${#1} + 8) / 16 ))
+        [ "$n" -lt 0 ] && n=0
+        echo "$n"
+    else
+        echo "$2"
+    fi
+}
+
+# nisse_spaces N: N plain spaces
+nisse_spaces() {
+    n="$1"
+    while [ "$n" -gt 0 ]; do
+        printf ' '
+        n=$((n - 1))
+    done
+}
