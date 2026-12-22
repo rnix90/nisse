@@ -937,6 +937,14 @@ grep -q '^default = "unix-like"' "$root/usr/share/nisse/choices.d/20-experience.
 echo "ok   the experience choice is in the image, Unix-like by default (N-925a)"
 [ -x "$root/usr/bin/nisse-drive-letters" ] && [ -x "$root/usr/libexec/nisse/experience.d/20-drive-letters" ] || fail "the drive letters program or its experience hook is not in the image (N-925b)"
 echo "ok   the drive letters and their experience hook are in the image (N-925b)"
+[ -x "$root/usr/bin/nisse-programs" ] || fail "nisse-programs is not in the image (N-925c)"
+# the record of what came with nisse is written by the package's %posttrans, so it must exist in the finished image and list the system
+if [ -s "$root/var/lib/nisse/system-packages" ]; then
+    grep -qx "nisse-programs" "$root/var/lib/nisse/system-packages" && [ "$(wc -l < "$root/var/lib/nisse/system-packages")" -gt 500 ] || fail "the record of what came with nisse is too short (N-925c)"
+else
+    fail "the record of what came with nisse (/var/lib/nisse/system-packages) is empty or missing in the image (N-925c)"
+fi
+echo "ok   Installed Programs' backend and the record of what came with nisse are in the image (N-925c)"
 # N-902a: the Fedora notice (Fedora's trademark rules, docs/fedora-trademark-rules.md) is shipped as a file, and the welcome tour says the same words
 notice="$root/usr/share/nisse/FEDORA-NOTICE"
 [ -f "$notice" ] || fail "the Fedora notice /usr/share/nisse/FEDORA-NOTICE is not in the image (N-902a)"

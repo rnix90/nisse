@@ -35,7 +35,7 @@ pub fn write(folder: &Path, plan: &Plan, home: &Path) -> io::Result<()> {
         return Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("{} exists and is not nisse's", folder.display())));
     }
     fs::create_dir_all(folder)?;
-    fs::write(folder.join(MARKER), "nisse made this folder: drive letters as links. It is rewritten at every login.\n")?;
+    fs::write(folder.join(MARKER), "nisse made this folder: drive letters as links. It is rewritten at every login.")?;
     clear_links(folder)?;
     for e in &plan.entries {
         symlink(&e.target, folder.join(&e.title))?;

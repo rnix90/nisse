@@ -603,6 +603,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nisse-programs"
+version = "0.1.0"
+dependencies = [
+ "nisse-extras",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "nisse-proto"
 version = "0.1.0"
 dependencies = [

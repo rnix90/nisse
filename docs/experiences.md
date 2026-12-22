@@ -89,3 +89,19 @@ Recommended: B in the first build, A for Dolphin alone only if Bert still wants 
   Windows-like makes C: = `/`, This PC and the Places lines, a second login changes nothing, switching back removes all of it); and by hand with a real second file system mounted at `/mnt/second`: it was D:,
   gone when unmounted, D: again when plugged back.
 - NOT checked: how Dolphin and a file dialog draw the Places lines (needs a real Plasma session); a disk plugged in while the person is logged in appears at the next login.
+
+## Built: Installed Programs, the backend (N-925c, 2026-12-22)
+
+`nisse-programs` (Rust, `services/crates/nisse-programs`): `nisse-programs list` prints the programs a person can start as JSON, and `nisse-programs remove ID` removes one.
+
+- The list: every desktop file of the person's own folder, the flatpak exports (the person's and the system's) and `/usr/share/applications` that can be started (an Application with an Exec, not NoDisplay or
+  Hidden, not limited to another desktop); the first folder with an id wins; name order. Where it came from: a flatpak by its folder, otherwise `rpm -qf`.
+- What can be removed (the rule that keeps the desktop safe): Discover could not be the list (the image ignores its dnf backend, so it would show flatpaks only), so the list is ours. ONLY what the person
+  installed after nisse was put on the computer can go. What came with nisse is recorded by the package's own `%posttrans` the first time it is installed (`/var/lib/nisse/system-packages`, the names of every
+  package in that transaction; an upgrade or a reinstall never rewrites it). With no record nothing is offered. A package named `nisse-...`, a package in the record, and a package that something from the
+  record needs (`rpm -q --whatrequires`) stay, each with its own sentence. A program of the extras menu is removed by unticking it (`nisse-choices change extras LIST`; the engine would put it back otherwise).
+  A flatpak is removed with `flatpak uninstall` in its own place. Anything else with a package is `dnf remove -y`. A program nothing owns cannot be removed here.
+- Root: `remove` puts `pkexec` in front of what needs root (not for a flatpak, which asks the system itself).
+- Checked: 14 tests on stand-in desktop files and owners; `tests/rpm/test_nisse_programs.sh` installs the built RPM for real in the build VM (the record has 1788 packages, sorted; an upgrade, a removal and a reinstall keep it), lists the VM's real programs
+  (all of them part of the system, each with its sentence), installs a later test package, lists it as removable, removes it through the program (the package is really gone), and is refused for a system program.
+- NOT checked: a real extras item or flatpak removal; the `%posttrans` inside a kiwi image build (the ISO test checks the record after the rebuild); the window (N-925h).

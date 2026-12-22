@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[package]
+name = "nisse-programs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+nisse-extras = { path = "../nisse-extras" }
+serde.workspace = true
+serde_json.workspace = true
