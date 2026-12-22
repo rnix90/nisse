@@ -22,6 +22,8 @@ tools/rpm/mock-build.sh plasma-keyboard > out/build-plasma-keyboard.log 2>&1 < /
     echo "build of plasma-keyboard failed; see out/build-plasma-keyboard.log" >&2
     exit 1
 }
+echo "== checking no scriptlet carries an unexpanded macro (it would fail the image install)"
+bash tests/rpm/test_no_unexpanded_macros.sh
 echo "== indexing the local repo"
 tools/rpm/make-repo.sh
 echo "== checking every package installs from the image repositories (release only, plus out/repo)"

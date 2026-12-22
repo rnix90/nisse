@@ -5,7 +5,7 @@
 
 Name:           nisse-extras
 Version:        0.1
-Release:        12%{?dist}
+Release:        13%{?dist}
 Summary:        The menu of proprietary and third-party options in the first-boot wizard
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -108,7 +108,7 @@ install -Dpm 0644 %{SOURCE18} %{buildroot}%{_tmpfilesdir}/nisse-extras.conf
 
 %post
 %systemd_post nisse-extras-retry.service nisse-eye-install.service
-%tmpfiles_create_post
+%tmpfiles_create %{_tmpfilesdir}/nisse-extras.conf
 
 %preun
 # nisse-ollama.service is enabled at run time by nisse-fetch-ollama; removing the package stops and disables it too (review N-812d)
@@ -146,6 +146,9 @@ install -Dpm 0644 %{SOURCE18} %{buildroot}%{_tmpfilesdir}/nisse-extras.conf
 %{_tmpfilesdir}/nisse-extras.conf
 
 %changelog
+* Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-13
+- The post-install script used a macro that does not exist (%%tmpfiles_create_post), left as text: exit 1, and RPM 6 failed the whole image install; now %%tmpfiles_create with the file
+
 * Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-12
 - A folder for the Options page's Cancel request; the install reports its phase, amounts and log, and stops the item being installed when asked (N-901l)
 
