@@ -68,6 +68,10 @@ pub struct RunRequest {
     /// Every run uses it to see approvals the guardrail hook holds inside the CLI (N-204), so the hung watchdog does
     /// not kill a CLI that waits for a person.
     pub approvals: Option<ApprovalHook>,
+    /// The kind of backend this turn goes to: it picks the runner (N-921b).
+    pub kind: nisse_config::BackendKind,
+    /// The backend's model, for a provider CLI that takes one; Claude Code reads it from `env`.
+    pub model: Option<String>,
 }
 
 #[async_trait]
@@ -224,7 +228,7 @@ impl ClaudeCliRunner {
     }
 }
 
-async fn finish_with_error(tx: &Sender<RunEvent>, message: String) {
+pub(crate) async fn finish_with_error(tx: &Sender<RunEvent>, message: String) {
     let _ = tx.send(RunEvent::Error(message)).await;
     let _ = tx.send(RunEvent::Done).await;
 }
@@ -240,10 +244,10 @@ enum Attempt {
 }
 
 /// Stops the CLI and everything it started if the run future is dropped (Cancel): SIGTERM now, SIGKILL after a grace.
-struct TreeGuard(Option<i32>);
+pub(crate) struct TreeGuard(pub(crate) Option<i32>);
 
 impl TreeGuard {
-    fn disarm(&mut self) {
+    pub(crate) fn disarm(&mut self) {
         self.0 = None;
     }
 }
@@ -866,7 +870,7 @@ impl AgentRunner for ClaudeCliRunner {
 }
 
 /// The last few hundred characters of a process's stderr, for showing why it failed.
-fn tail_of(bytes: &[u8]) -> String {
+pub(crate) fn tail_of(bytes: &[u8]) -> String {
     let text = String::from_utf8_lossy(bytes);
     let text = text.trim();
     let skip = text.chars().count().saturating_sub(300);

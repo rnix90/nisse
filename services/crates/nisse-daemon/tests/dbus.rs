@@ -3112,3 +3112,74 @@ mod device_calls {
         );
     }
 }
+
+// ---- N-921b: a session that goes to a provider CLI is answered through its driver ----
+
+mod provider_backend {
+    use super::*;
+    use nisse_config::BackendKind;
+    use nisse_daemon::provider::{CliDriver, DriverRunner, Parsed, RoutingRunner};
+    use std::os::unix::fs::PermissionsExt;
+
+    struct Toy;
+
+    impl CliDriver for Toy {
+        fn name(&self) -> &'static str {
+            "Codex"
+        }
+        fn binary(&self) -> &'static str {
+            "codex"
+        }
+        fn args(&self, _req: &RunRequest, _provider_session: Option<&str>) -> Vec<String> {
+            Vec::new()
+        }
+        fn parse_line(&self, line: &str) -> Parsed {
+            let v: serde_json::Value = serde_json::from_str(line).unwrap_or_default();
+            match v["text"].as_str() {
+                Some(text) => Parsed::events(vec![RunEvent::Text(text.to_string())]),
+                None => Parsed::default(),
+            }
+        }
+        fn signed_out(&self, _exit_code: Option<i32>, _stderr: &str) -> bool {
+            false
+        }
+    }
+
+    const CODEX_CONFIG: &str = "main = \"openai\"\n[[backends]]\nname = \"openai\"\nkind = \"codex\"\n";
+
+    async fn provider_setup(name: &str) -> Setup {
+        let dir = scratch(&format!("{name}-bin"));
+        let bin = dir.join("codex");
+        fs::write(&bin, "#!/bin/sh\nread -r msg\nprintf '{\"text\":\"from the stand-in: %s\"}\\n' \"$msg\"\n").unwrap();
+        fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+        let runner = RoutingRunner::new(Arc::new(FakeRunner))
+            .with_driver(BackendKind::Codex, Arc::new(DriverRunner::new(Arc::new(Toy)).with_binary(bin)));
+        let s = setup(name, Arc::new(runner)).await;
+        fs::write(&s.config, CODEX_CONFIG).unwrap();
+        s
+    }
+
+    #[tokio::test]
+    async fn the_daemon_answers_through_the_stand_in_provider_the_config_names() {
+        let s = provider_setup("provider-turn").await;
+        let mut chunks = s.proxy.receive_signal("MessageChunk").await.unwrap();
+        let mut done = s.proxy.receive_signal("SessionDone").await.unwrap();
+        let id: String = s.proxy.call("NewSession", &()).await.unwrap();
+        let _: () = s.proxy.call("SendMessage", &(id.as_str(), "hello")).await.unwrap();
+        let (_, text): (String, String) = next_signal(&mut chunks).await.body().deserialize().unwrap();
+        assert_eq!(text, "from the stand-in: hello");
+        next_signal(&mut done).await;
+    }
+
+    #[tokio::test]
+    async fn the_panels_list_names_the_provider_and_where_work_goes() {
+        let s = provider_setup("provider-list").await;
+        let lines: Vec<String> = s.proxy.call("ListBackends", &()).await.unwrap();
+        let first: serde_json::Value = serde_json::from_str(&lines[0]).unwrap();
+        assert_eq!(first["kind"], "codex");
+        assert_eq!(first["target"], "provider-account");
+        let (name, kind, base_url, _model): (String, String, String, String) =
+            s.proxy.call("GetBackend", &()).await.unwrap();
+        assert_eq!((name.as_str(), kind.as_str(), base_url.as_str()), ("openai", "codex", ""));
+    }
+}

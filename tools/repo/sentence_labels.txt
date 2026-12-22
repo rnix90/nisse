@@ -50,3 +50,4 @@ packaging/rpm/nisse-boot/nisse-gfx-notice | nisse started with basic graphics | 
 packaging/rpm/nisse-installer/nisse-installer-text | Reboot to installed system | a button label (upstream's own text)
 packaging/rpm/nisse-installer/nisse-installer-text | Exit to live desktop | a button label (upstream's own text)
 panel/src/AiSetup.cpp | Sign In to %1 | a card heading (a label), not a sentence
+panel/qml/ConfigView.qml | Model, or leave empty for the default | a placeholder hint in an empty text box, like its "Address, for example ..." sibling

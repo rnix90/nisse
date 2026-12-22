@@ -8,6 +8,7 @@ pub mod dbus;
 pub mod devices;
 pub mod events;
 pub mod killswitch;
+pub mod provider;
 pub mod remote;
 pub mod runner;
 pub mod screen;

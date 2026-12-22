@@ -3,6 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nisse_daemon::dbus::Daemon;
+use nisse_daemon::provider::RoutingRunner;
 use nisse_daemon::runner::{default_settings_path, AgentRunner, ClaudeCliRunner, FakeRunner};
 use nisse_daemon::snapshots::ScriptSnapshots;
 use nisse_daemon::undo::ScriptUndo;
@@ -25,6 +26,9 @@ async fn main() -> zbus::Result<()> {
         }
         Arc::new(runner)
     };
+    // Max and Ollama backends go to Claude Code; each provider CLI gets its driver here as it is built (N-921c to N-921e).
+    // Until then a turn for a provider kind answers with a plain message and never falls back to Claude Code.
+    let runner: Arc<dyn AgentRunner> = Arc::new(RoutingRunner::new(runner));
     let sessions_file = nisse_daemon::state::default_state_path();
     let mut daemon = Daemon::new(
         runner,

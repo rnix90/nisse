@@ -48,11 +48,41 @@ fn lenient_authority<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Autho
     })
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum BackendKind {
     Max,
     Ollama,
+    /// OpenAI's Codex CLI, signed in with the person's own account (N-921).
+    Codex,
+    /// Google's Gemini CLI (N-921).
+    Gemini,
+    /// xAI's Grok Build CLI (N-921).
+    Grok,
+}
+
+impl BackendKind {
+    /// The word used in the file and in the panel.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            BackendKind::Max => "max",
+            BackendKind::Ollama => "ollama",
+            BackendKind::Codex => "codex",
+            BackendKind::Gemini => "gemini",
+            BackendKind::Grok => "grok",
+        }
+    }
+
+    pub fn parse(word: &str) -> Option<BackendKind> {
+        [BackendKind::Max, BackendKind::Ollama, BackendKind::Codex, BackendKind::Gemini, BackendKind::Grok]
+            .into_iter()
+            .find(|k| k.as_str() == word)
+    }
+
+    /// True for a vendor's own CLI signed in as the person (not Claude Code): its work goes to that company.
+    pub fn is_provider_cli(self) -> bool {
+        matches!(self, BackendKind::Codex | BackendKind::Gemini | BackendKind::Grok)
+    }
 }
 
 /// What kind of work a request is, for routing: each category can go to its own backend (`[routes]` in the file); a
@@ -92,6 +122,8 @@ pub enum Target {
     LocalOllama,
     /// Ollama on another machine (LAN or VPN); it may be away.
     RemoteOllama,
+    /// A vendor's own CLI signed in as the person (Codex, Gemini, Grok Build): the work goes to that company (N-921).
+    ProviderAccount,
 }
 
 impl Target {
@@ -100,6 +132,7 @@ impl Target {
             Target::MaxAccount => "max-account",
             Target::LocalOllama => "local-ollama",
             Target::RemoteOllama => "remote-ollama",
+            Target::ProviderAccount => "provider-account",
         }
     }
 }
@@ -135,6 +168,7 @@ impl Backend {
     pub fn target(&self) -> Target {
         match self.kind {
             BackendKind::Max => Target::MaxAccount,
+            BackendKind::Codex | BackendKind::Gemini | BackendKind::Grok => Target::ProviderAccount,
             BackendKind::Ollama => match self.base_url.as_deref().and_then(host_of) {
                 Some(host) if is_this_machine(&host) => Target::LocalOllama,
                 _ => Target::RemoteOllama,
@@ -333,6 +367,10 @@ pub enum ConfigError {
     BadUrl { backend: String, url: String },
     #[error("backend {0:?} is a Max backend and takes no base_url")]
     MaxWithAddress(String),
+    #[error("backend {0:?} is a provider CLI signed in as the person and takes no base_url")]
+    ProviderWithAddress(String),
+    #[error("the Eye route names {0:?}, a provider CLI: the picture tools can only use Claude or an Ollama model")]
+    EyeNeedsPictureBackend(String),
     #[error("backend name {0:?} is used twice")]
     DuplicateBackend(String),
     #[error("a backend has an empty name")]
@@ -433,10 +471,7 @@ impl Config {
                 t.insert("name".into(), text(&b.name));
                 t.insert(
                     "kind".into(),
-                    text(match b.kind {
-                        BackendKind::Max => "max",
-                        BackendKind::Ollama => "ollama",
-                    }),
+                    text(b.kind.as_str()),
                 );
                 for (key, value) in [
                     ("base_url", &b.base_url),
@@ -470,7 +505,7 @@ impl Config {
             .map(|b| {
                 json!({
                     "name": b.name,
-                    "kind": match b.kind { BackendKind::Max => "max", BackendKind::Ollama => "ollama" },
+                    "kind": b.kind.as_str(),
                     "base_url": b.base_url,
                     "model": b.model,
                     "fallback": b.fallback,
@@ -520,10 +555,9 @@ impl Config {
                 .and_then(|n| n.as_str())
                 .ok_or_else(|| bad("every backend needs a name"))?
                 .to_string();
-            let kind = match b.get("kind").and_then(|k| k.as_str()) {
-                Some("max") => BackendKind::Max,
-                Some("ollama") => BackendKind::Ollama,
-                _ => return Err(bad("a backend kind is max or ollama")),
+            let kind = match b.get("kind").and_then(|k| k.as_str()).and_then(BackendKind::parse) {
+                Some(kind) => kind,
+                None => return Err(bad("a backend kind is max, ollama, codex, gemini or grok")),
             };
             backends.push(Backend {
                 name,
@@ -601,6 +635,11 @@ impl Config {
                         return Err(ConfigError::MaxWithAddress(backend.name.clone()));
                     }
                 }
+                BackendKind::Codex | BackendKind::Gemini | BackendKind::Grok => {
+                    if backend.base_url.as_deref().is_some_and(|u| !u.is_empty()) {
+                        return Err(ConfigError::ProviderWithAddress(backend.name.clone()));
+                    }
+                }
                 BackendKind::Ollama => {
                     let url = backend.base_url.as_deref().unwrap_or_default();
                     if url.is_empty() {
@@ -658,11 +697,14 @@ impl Config {
             }
         }
         for (category, backend) in &self.routes {
-            if !self.backends.iter().any(|b| &b.name == backend) {
+            let Some(found) = self.backends.iter().find(|b| &b.name == backend) else {
                 return Err(ConfigError::UnknownRoute {
                     category: category.clone(),
                     backend: backend.clone(),
                 });
+            };
+            if category == Category::Vision.as_str() && found.kind.is_provider_cli() {
+                return Err(ConfigError::EyeNeedsPictureBackend(backend.clone()));
             }
         }
         Ok(self)
@@ -685,7 +727,7 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
 /// Environment that points the Claude Code CLI at `backend`. Max needs none (its own login is used).
 pub fn claude_env(backend: &Backend) -> Vec<(String, String)> {
     match backend.kind {
-        BackendKind::Max => Vec::new(),
+        BackendKind::Max | BackendKind::Codex | BackendKind::Gemini | BackendKind::Grok => Vec::new(),
         BackendKind::Ollama => vec![
             (
                 "ANTHROPIC_BASE_URL".into(),

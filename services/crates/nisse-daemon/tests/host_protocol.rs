@@ -59,6 +59,8 @@ fn supervised(hook: Option<ApprovalHook>) -> RunRequest {
         resume: false,
         authority: Authority::Supervised,
         approvals: hook,
+        kind: nisse_config::BackendKind::Max,
+        model: None,
     }
 }
 

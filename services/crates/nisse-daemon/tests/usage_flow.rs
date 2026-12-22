@@ -75,6 +75,8 @@ fn request() -> RunRequest {
         resume: false,
         authority: Authority::Autonomous,
         approvals: None,
+        kind: nisse_config::BackendKind::Max,
+        model: None,
     }
 }
 

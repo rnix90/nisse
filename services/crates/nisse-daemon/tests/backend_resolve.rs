@@ -121,6 +121,21 @@ async fn the_max_account_is_never_probed_and_always_resolves() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_provider_cli_is_never_probed_and_always_resolves() {
+    // N-921b: a vendor CLI signed in as the person has no address to probe; its own login and network are its business.
+    let cfg = nisse_config::parse(
+        "main = \"max\"\n[[backends]]\nname = \"max\"\nkind = \"max\"\n[[backends]]\nname = \"openai\"\nkind = \"codex\"\n",
+    )
+    .unwrap();
+    let prober = Arc::new(Scripted::default());
+    let r = resolver(&prober);
+    let got = r.resolve(&cfg, &backend(&cfg, "openai")).await.unwrap();
+    assert_eq!(got.backend.name, "openai");
+    assert!(!got.fell_back && got.note.is_none());
+    assert_eq!(prober.probes.lock().unwrap().len(), 0);
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_reachable_backend_resolves_to_itself_without_a_note() {
     let cfg = config("");
     let prober = Arc::new(Scripted::default());

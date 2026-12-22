@@ -1267,6 +1267,8 @@ async fn run_turn(core: &Core, emitter: &SignalEmitter<'static>, session_id: &st
     let request = RunRequest {
         session_id: session_id.to_string(),
         prompt: text,
+        kind: backend.kind,
+        model: backend.model.clone(),
         env: {
             let mut env = claude_env(backend);
             // In nisse's limited sudo mode a session's sudo asks through a popup (N-306a): its shell finds the shim first.
@@ -1503,7 +1505,7 @@ impl Daemon {
             .map(|b| {
                 serde_json::json!({
                     "name": b.name,
-                    "kind": match b.kind { BackendKind::Max => "max", BackendKind::Ollama => "ollama" },
+                    "kind": b.kind.as_str(),
                     "target": b.target().as_str(),
                     "model": b.model,
                     "base_url": b.base_url,
@@ -1532,7 +1534,7 @@ impl Daemon {
             "category": category.as_str(),
             "requested": resolved.requested,
             "name": resolved.backend.name,
-            "kind": match resolved.backend.kind { BackendKind::Max => "max", BackendKind::Ollama => "ollama" },
+            "kind": resolved.backend.kind.as_str(),
             "target": resolved.backend.target().as_str(),
             "fell_back": resolved.fell_back,
             "note": resolved.note,
@@ -2260,10 +2262,7 @@ impl Daemon {
     async fn get_backend(&self) -> (String, String, String, String) {
         let config = self.core.config();
         let backend = config.backend_for(Category::Chat);
-        let kind = match backend.kind {
-            BackendKind::Max => "max",
-            BackendKind::Ollama => "ollama",
-        };
+        let kind = backend.kind.as_str();
         (
             backend.name.clone(),
             kind.to_string(),

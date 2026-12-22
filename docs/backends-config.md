@@ -38,13 +38,31 @@ vision = "desk"
 
 ## Targets
 
-Each backend is one of three targets, read from its kind and address:
+Each backend is one of four targets, read from its kind and address:
 
 | Target | When |
 |---|---|
 | `max-account` | `kind = "max"` |
 | `local-ollama` | `kind = "ollama"` and the host is `localhost`, `127.x.x.x` or `::1` |
 | `remote-ollama` | `kind = "ollama"` and any other host (the machine may be away; see N-212 and N-213) |
+| `provider-account` | `kind = "codex"`, `"gemini"` or `"grok"` (N-921b): a vendor's own CLI signed in as the person |
+
+## Provider CLIs (N-921b)
+
+```toml
+[[backends]]
+name = "openai"
+kind = "codex"        # or "gemini" or "grok"; takes no base_url
+model = "gpt-5"       # optional: the CLI's own default when left out
+```
+
+A provider backend is run by its own driver (`DriverRunner` with a `CliDriver` per vendor, `docs/providers.md`), not by Claude Code: the
+message goes to the CLI on standard input, its JSON lines become the chat, and its own session id is kept (in `provider-sessions.json` beside
+the sessions file, ids only) so a later message resumes. The daemon never probes one (its own login and network are the CLI's business), a
+signed-out CLI is reported in plain words ("... is not signed in. Sign in from Settings, then try again."), and a provider whose driver is
+not built yet answers "The ... provider is not set up in this version yet." and never falls back to Claude Code, which would send the work to a
+company the person did not pick. The drivers arrive with N-921c (Codex), N-921d (Gemini) and N-921e (Grok Build). The Eye (`vision` route)
+cannot be a provider CLI: the picture tools only use Claude or an Ollama model, so the file is refused.
 
 ## The Eye (N-621)
 

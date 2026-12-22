@@ -198,7 +198,7 @@ Item {
     }
 
     function targetWords(target) {
-        return target === "local-ollama" ? "this computer" : (target === "remote-ollama" ? "another computer" : "Max account")
+        return target === "local-ollama" ? "this computer" : (target === "remote-ollama" ? "another computer" : (target === "provider-account" ? "Provider account" : "Max account"))
     }
 
     function loadBackends() {

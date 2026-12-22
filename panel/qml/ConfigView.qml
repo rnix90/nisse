@@ -149,6 +149,33 @@ Item {
         draft = d
     }
 
+    readonly property var backendKinds: ["max", "ollama", "codex", "gemini", "grok"]
+
+    // Changing the kind keeps the rest in step: a provider CLI takes no address, and Ollama needs one.
+    function setBackendKind(i, kind) {
+        var d = copy()
+        d.backends[i].kind = kind
+        if (kind === "ollama") {
+            if (!d.backends[i].base_url)
+                d.backends[i].base_url = "http://localhost:11434"
+        } else {
+            d.backends[i].base_url = null
+        }
+        draft = d
+    }
+
+    // The names a route may point at: the Eye can only use Claude or an Ollama model, never a provider CLI.
+    function routeChoices(category) {
+        var out = [category === "vision" ? "default" : "main"]
+        for (var i = 0; i < draft.backends.length; ++i) {
+            var kind = draft.backends[i].kind
+            if (category === "vision" && kind !== "max" && kind !== "ollama")
+                continue
+            out.push(draft.backends[i].name)
+        }
+        return out
+    }
+
     function addBackend() {
         var d = copy()
         var taken = backendNames()
@@ -211,7 +238,7 @@ Item {
 
     function targetWords(name) {
         var t = targets[name]
-        return t === "local-ollama" ? "this computer" : (t === "remote-ollama" ? "another computer" : (t === "max-account" ? "Max account" : ""))
+        return t === "local-ollama" ? "this computer" : (t === "remote-ollama" ? "another computer" : (t === "max-account" ? "Max account" : (t === "provider-account" ? "Provider account" : "")))
     }
 
     Component.onCompleted: load()
@@ -301,9 +328,9 @@ Item {
                             }
                             PageComboBox {
                                 objectName: "kind-" + frame.index
-                                model: ["max", "ollama"]
-                                currentIndex: root.backendField(frame.index, "kind") === "ollama" ? 1 : 0
-                                onActivated: root.setBackendField(frame.index, "kind", model[currentIndex])
+                                model: root.backendKinds
+                                currentIndex: Math.max(0, root.backendKinds.indexOf(root.backendField(frame.index, "kind")))
+                                onActivated: root.setBackendKind(frame.index, model[currentIndex])
                             }
                             Button {
                                 objectName: "remove-" + frame.index
@@ -327,8 +354,8 @@ Item {
                         TextField {
                             objectName: "model-" + frame.index
                             Layout.fillWidth: true
-                            visible: root.backendField(frame.index, "kind") === "ollama"
-                            placeholderText: "Model, for example gpt-oss:20b"
+                            visible: root.backendField(frame.index, "kind") !== "max"
+                            placeholderText: root.backendField(frame.index, "kind") === "ollama" ? "Model, for example gpt-oss:20b" : "Model, or leave empty for the default"
                             text: root.backendField(frame.index, "model")
                             onEditingFinished: root.setBackendField(frame.index, "model", text)
                         }
@@ -387,8 +414,8 @@ Item {
                     PageComboBox {
                         objectName: "route-" + routeRow.modelData
                         // with no choice of its own the eye is the system's, and other work goes to the main backend
-                        model: [routeRow.modelData === "vision" ? "default" : "main"].concat(root.backendNames())
-                        currentIndex: root.routeOf(routeRow.modelData) === "" ? 0 : root.backendNames().indexOf(root.routeOf(routeRow.modelData)) + 1
+                        model: root.routeChoices(routeRow.modelData)
+                        currentIndex: root.routeOf(routeRow.modelData) === "" ? 0 : Math.max(0, root.routeChoices(routeRow.modelData).indexOf(root.routeOf(routeRow.modelData)))
                         onActivated: root.setRoute(routeRow.modelData, currentIndex === 0 ? "" : model[currentIndex])
                     }
                 }

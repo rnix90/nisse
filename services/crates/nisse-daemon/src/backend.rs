@@ -172,10 +172,10 @@ impl Resolver {
         }
     }
 
-    /// Whether the backend can be used now. The Max account is not probed (its own login and network are the CLI's
+    /// Whether the backend can be used now. The Max account and a provider CLI are not probed (their own login and network are the CLI's
     /// business); an Ollama backend is, at most once per remembered period.
     pub async fn is_up(&self, backend: &Backend) -> bool {
-        if backend.kind == BackendKind::Max {
+        if backend.kind == BackendKind::Max || backend.kind.is_provider_cli() {
             return true;
         }
         let now = Instant::now();

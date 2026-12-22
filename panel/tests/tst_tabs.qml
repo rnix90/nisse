@@ -620,6 +620,18 @@ TestCase {
 
     // ---- the backend of a session (N-211)
 
+    function test_a_provider_cli_is_listed_as_a_provider_account() {
+        var before = stub.backendList
+        stub.backendList = before.concat([
+            { name: "openai", kind: "codex", target: "provider-account", model: null, base_url: null, "default": false }
+        ])
+        stub.add(false)
+        tabs.refresh()
+        var texts = tabs.backendChoices.map(function (c) { return c.text })
+        stub.backendList = before // the stub is shared with the other tests
+        verify(texts[texts.length - 1].indexOf("openai") >= 0 && texts[texts.length - 1].indexOf("Provider account") >= 0, texts[texts.length - 1])
+    }
+
     function test_the_picker_offers_the_default_and_every_configured_backend() {
         stub.add(false)
         tabs.refresh()

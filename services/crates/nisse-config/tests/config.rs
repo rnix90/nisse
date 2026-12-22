@@ -756,3 +756,86 @@ fn never_sending_pictures_survives_a_save_from_the_panel() {
     v["eye_pictures"] = serde_json::json!("no");
     assert!(Config::from_json(&v).is_err());
 }
+
+// ---- N-921b: the signed-in provider CLIs (Codex, Gemini, Grok Build) ----
+
+const PROVIDERS: &str = r#"
+main = "max"
+
+[[backends]]
+name = "max"
+kind = "max"
+
+[[backends]]
+name = "openai"
+kind = "codex"
+model = "gpt-5"
+
+[[backends]]
+name = "google"
+kind = "gemini"
+
+[[backends]]
+name = "xai"
+kind = "grok"
+fallback = "max"
+"#;
+
+#[test]
+fn the_provider_cli_kinds_load() {
+    let cfg = parse(PROVIDERS).unwrap();
+    let kinds: Vec<BackendKind> = cfg.backends.iter().map(|b| b.kind).collect();
+    assert_eq!(kinds, [BackendKind::Max, BackendKind::Codex, BackendKind::Gemini, BackendKind::Grok]);
+    assert_eq!(cfg.backends[1].model.as_deref(), Some("gpt-5"));
+    assert_eq!(cfg.backends[2].model, None);
+}
+
+#[test]
+fn a_provider_cli_is_a_cloud_account_target() {
+    let cfg = parse(PROVIDERS).unwrap();
+    for b in &cfg.backends[1..] {
+        assert_eq!(b.target(), Target::ProviderAccount);
+        assert_eq!(b.target().as_str(), "provider-account");
+        assert_eq!(b.endpoint(), None, "a provider CLI has no address to probe");
+    }
+}
+
+#[test]
+fn a_provider_cli_takes_no_address() {
+    for kind in ["codex", "gemini", "grok"] {
+        let text = format!(
+            "main = \"p\"\n[[backends]]\nname = \"p\"\nkind = \"{kind}\"\nbase_url = \"http://192.0.2.1:1\"\n"
+        );
+        assert!(
+            matches!(parse(&text), Err(ConfigError::ProviderWithAddress(name)) if name == "p"),
+            "{kind} must refuse a base_url"
+        );
+    }
+}
+
+#[test]
+fn a_provider_cli_is_not_pointed_at_by_claude_env() {
+    let cfg = parse(PROVIDERS).unwrap();
+    for b in &cfg.backends[1..] {
+        assert!(claude_env(b).is_empty(), "{} is not driven through Claude Code", b.name);
+    }
+}
+
+#[test]
+fn the_provider_kinds_survive_toml_and_json() {
+    let cfg = parse(PROVIDERS).unwrap();
+    assert_eq!(parse(&cfg.to_toml()).unwrap(), cfg);
+    assert_eq!(Config::from_json(&cfg.to_json()).unwrap(), cfg);
+}
+
+#[test]
+fn the_eye_cannot_be_a_provider_cli() {
+    let text = format!("{PROVIDERS}\n[routes]\nvision = \"openai\"\n");
+    assert!(matches!(parse(&text), Err(ConfigError::EyeNeedsPictureBackend(_))));
+}
+
+#[test]
+fn an_unknown_kind_is_still_refused() {
+    let text = "main = \"p\"\n[[backends]]\nname = \"p\"\nkind = \"cursor\"\n";
+    assert!(matches!(parse(text), Err(ConfigError::Parse(_))));
+}

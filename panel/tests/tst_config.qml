@@ -177,6 +177,41 @@ TestCase {
         verify(view.dirty)
     }
 
+    function test_a_provider_cli_is_picked_as_a_kind_and_takes_no_address() {
+        view.setBackendKind(1, "codex")
+        compare(view.backendField(1, "kind"), "codex")
+        compare(view.backendField(1, "base_url"), "", "a provider CLI has no address")
+        mouseClick(findChild(view, "saveButton"))
+        compare(stub.saved[0].backends[1].kind, "codex")
+        compare(stub.saved[0].backends[1].base_url, null)
+    }
+
+    function test_the_kind_picker_offers_every_kind_the_daemon_knows() {
+        compare(view.backendKinds.join(","), "max,ollama,codex,gemini,grok")
+    }
+
+    function test_going_back_to_ollama_gives_it_the_local_address_again() {
+        view.setBackendKind(1, "grok")
+        view.setBackendKind(1, "ollama")
+        compare(view.backendField(1, "base_url"), "http://localhost:11434")
+    }
+
+    function test_a_provider_account_says_where_work_goes() {
+        var config = baseConfig()
+        config.backends.push({ name: "openai", kind: "codex", base_url: null, model: null, fallback: null })
+        config.targets.openai = "provider-account"
+        stub.reply = { config: config, source: "file", error: null, path: "/home/u/.config/nisse/backends.toml" }
+        view.load()
+        compare(view.targetWords("openai"), "Provider account")
+    }
+
+    function test_the_eye_is_never_offered_a_provider_cli() {
+        view.setBackendKind(1, "codex")
+        compare(view.routeChoices("vision").join(","), "default,max")
+        compare(view.routeChoices("chat").join(","), "main,max,here")
+        compare(view.modelEye, false)
+    }
+
     function test_editing_a_backend_field() {
         view.setBackendField(1, "model", "qwen3-vl:8b")
         view.setBackendField(1, "base_url", "http://192.0.2.10:11434")
