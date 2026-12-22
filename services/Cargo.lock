@@ -582,6 +582,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nisse-prefix"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "nisse-proto"
 version = "0.1.0"
 dependencies = [
@@ -632,6 +641,13 @@ dependencies = [
  "nisse-mcp-core",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "nisse-winrun"
+version = "0.1.0"
+dependencies = [
+ "nisse-prefix",
 ]
 
 [[package]]

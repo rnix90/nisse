@@ -12,6 +12,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
@@ -129,11 +130,12 @@ pub struct Record {
 pub struct Store {
     root: PathBuf,
     max_plain: usize,
+    lock_stale: Duration,
 }
 
 impl Store {
     pub fn new(root: PathBuf) -> Store {
-        Store { root, max_plain: DEFAULT_MAX_PLAIN }
+        Store { root, max_plain: DEFAULT_MAX_PLAIN, lock_stale: Duration::from_secs(20 * 60) }
     }
 
     /// The store in the person's home.
@@ -153,6 +155,12 @@ impl Store {
 
     pub fn with_max_plain(mut self, max: usize) -> Store {
         self.max_plain = max;
+        self
+    }
+
+    /// How old the template's lock must be before it is taken for one that a crashed run left behind (the template takes about a minute to make).
+    pub fn with_lock_stale(mut self, stale: Duration) -> Store {
+        self.lock_stale = stale;
         self
     }
 
@@ -208,11 +216,37 @@ impl Store {
     }
 
     /// Makes the template if it is not there. It is made in a folder of its own and moved into place, so a template that failed or was cut short is never used.
+    /// Only one caller makes it: a second double-click on a fresh computer waits for the first one's template instead of building another.
     pub fn ensure_template(&self, maker: &dyn TemplateMaker) -> Result<(), PrefixError> {
+        fs::create_dir_all(&self.root)?;
+        let lock = self.root.join("template.lock");
+        loop {
+            if self.has_template() {
+                return Ok(());
+            }
+            match fs::create_dir(&lock) {
+                Ok(()) => break,
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+                    let age = fs::metadata(&lock).and_then(|m| m.modified()).ok().and_then(|t| SystemTime::now().duration_since(t).ok());
+                    if age.is_some_and(|a| a >= self.lock_stale) {
+                        let _ = fs::remove_dir(&lock);
+                    } else {
+                        std::thread::sleep(Duration::from_millis(100));
+                    }
+                }
+                Err(e) => return Err(e.into()),
+            }
+        }
+        let made = self.make_template(maker);
+        let _ = fs::remove_dir(&lock);
+        made
+    }
+
+    fn make_template(&self, maker: &dyn TemplateMaker) -> Result<(), PrefixError> {
+        // another caller may have finished while this one waited for the lock
         if self.has_template() {
             return Ok(());
         }
-        fs::create_dir_all(&self.root)?;
         let tmp = self.root.join("template.tmp");
         let _ = fs::remove_dir_all(&tmp);
         let _ = fs::remove_dir_all(self.template_dir());

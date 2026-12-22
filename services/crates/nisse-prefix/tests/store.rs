@@ -287,3 +287,50 @@ fn the_real_wineboot_makes_a_template_and_a_second_prefix_takes_under_a_second()
     let out = Command::new("wine").args(["cmd", "/c", "echo", "copied-prefix-works"]).env("WINEPREFIX", &b.dir).env("WINEDEBUG", "-all").output().unwrap();
     assert!(String::from_utf8_lossy(&out.stdout).contains("copied-prefix-works"), "{}", String::from_utf8_lossy(&out.stderr));
 }
+
+/// A maker that takes a while, so that a second caller really does arrive while the first is still building.
+struct Slow(std::sync::atomic::AtomicU32);
+
+impl TemplateMaker for Slow {
+    fn make(&self, dir: &Path) -> Result<(), String> {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        fs::write(dir.join("system.reg"), "WINE REGISTRY Version 2\n").map_err(|e| e.to_string())
+    }
+}
+
+#[test]
+fn two_callers_at_once_make_the_template_once() {
+    let root = scratch("race");
+    let maker = std::sync::Arc::new(Slow(Default::default()));
+    let threads: Vec<_> = (0..3)
+        .map(|_| {
+            let (root, maker) = (root.clone(), maker.clone());
+            std::thread::spawn(move || Store::new(root).ensure_template(&*maker).map_err(|e| e.to_string()))
+        })
+        .collect();
+    for t in threads {
+        t.join().unwrap().unwrap();
+    }
+    assert_eq!(maker.0.load(std::sync::atomic::Ordering::SeqCst), 1, "three double-clicks on a fresh computer build the template once");
+    assert!(Store::new(root.clone()).has_template());
+    assert!(!root.join("template.lock").exists(), "the lock is let go");
+}
+
+#[test]
+fn a_lock_left_by_a_crashed_run_is_broken_after_a_while() {
+    let root = scratch("stale");
+    fs::create_dir_all(root.join("template.lock")).unwrap();
+    let store = Store::new(root.clone()).with_lock_stale(std::time::Duration::from_millis(0));
+    store.ensure_template(&Fake::new()).unwrap();
+    assert!(store.has_template());
+    assert!(!root.join("template.lock").exists());
+}
+
+#[test]
+fn a_failed_template_lets_go_of_the_lock() {
+    let root = scratch("faillock");
+    let store = Store::new(root.clone());
+    assert!(store.ensure_template(&Fake { fail: true, ..Fake::new() }).is_err());
+    assert!(!root.join("template.lock").exists());
+}

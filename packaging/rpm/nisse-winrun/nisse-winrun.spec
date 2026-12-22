@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+%{!?nisse_root:%global nisse_root %(echo "$PWD")}
+# Rust binaries are built here with cargo (network needed); no separate debuginfo package.
+%global debug_package %{nil}
+
+Name:           nisse-winrun
+Version:        0.1
+Release:        1%{?dist}
+Summary:        Starts Windows programs with a double-click
+License:        GPL-2.0-or-later
+URL:            https://github.com/rnix90/nisse
+BuildRequires:  cargo
+BuildRequires:  gcc
+Requires:       nisse-wine
+Requires:       libnotify
+
+%description
+A double-click on a Windows program (.exe, .msi, .lnk or .bat) starts it in its own Wine folder, made from one clean copy, with nothing to ask. It remembers
+which way of running a program worked last. A problem is said in one sentence.
+
+%prep
+
+%build
+cd %{nisse_root}/services
+cargo build --release --locked -p nisse-winrun
+
+%install
+mkdir -p licenses
+install -pm 0644 %{nisse_root}/LICENSE licenses/LICENSE
+install -Dpm 0755 %{nisse_root}/services/target/release/nisse-win-run %{buildroot}%{_bindir}/nisse-win-run
+install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/nisse-win-run.desktop %{buildroot}%{_datadir}/applications/nisse-win-run.desktop
+install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/kde-mimeapps.list %{buildroot}%{_sysconfdir}/xdg/kde-mimeapps.list
+
+%files
+%license licenses/LICENSE
+%{_bindir}/nisse-win-run
+%{_datadir}/applications/nisse-win-run.desktop
+%config(noreplace) %{_sysconfdir}/xdg/kde-mimeapps.list
+
+%changelog
+* Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-1
+- First build: nisse-win-run, the default for .exe, .msi, .lnk and .bat files (N-927c)

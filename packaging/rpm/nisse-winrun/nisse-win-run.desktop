@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Windows Program
+Comment=Starts a Windows program in its own folder, with nothing to ask
+Exec=/usr/bin/nisse-win-run %F
+Icon=wine
+Terminal=false
+NoDisplay=true
+StartupNotify=false
+MimeType=application/x-msdownload;application/vnd.microsoft.portable-executable;application/x-dosexec;application/x-ms-dos-executable;application/x-msi;application/x-ms-shortcut;application/x-bat;

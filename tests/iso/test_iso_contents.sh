@@ -283,6 +283,10 @@ ls "$root"/usr/share/nisse/proton/GE-Proton*/proton >/dev/null 2>&1 || fail "Pro
 [ -x "$root/usr/bin/umu-run" ] || fail "umu-run is not in the image (N-927a)"
 [ -f "$root/usr/share/licenses/nisse-proton-ge/LICENSE" ] || fail "Proton-GE's license text is not in the image (N-927a)"
 ls "$root"/usr/bin/wine "$root"/usr/bin/winetricks >/dev/null 2>&1 || fail "wine or winetricks is not in the image (N-927a)"
+# N-927c: a double-click on a Windows program starts nisse-win-run
+[ -x "$root/usr/bin/nisse-win-run" ] || fail "nisse-win-run is not in the image (N-927c)"
+grep -q "^application/x-msi=nisse-win-run.desktop;" "$root/etc/xdg/kde-mimeapps.list" 2>/dev/null || fail "Windows programs do not open with nisse-win-run by default (N-927c)"
+grep -q "^Exec=/usr/bin/nisse-win-run" "$root/usr/share/applications/nisse-win-run.desktop" 2>/dev/null || fail "nisse-win-run.desktop is not in the image (N-927c)"
 grep -q "^ListenStream=127.0.0.1:11436" "$root/usr/lib/systemd/system/nisse-local-model.socket" || fail "the local model's socket is not on loopback only (N-923c)"
 # N-923d: the system's default backends file, so that a person who set nothing up steps down to the local model with the internet away
 grep -q '^offline = "local"' "$root/etc/nisse/backends.toml" 2>/dev/null || fail "/etc/nisse/backends.toml does not name the offline backend (N-923d)"

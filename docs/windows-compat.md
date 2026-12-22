@@ -120,3 +120,20 @@ Valve's `latest-public-beta.txt` unless `UMU_RUNTIME_UPDATE=0`, and keeps an ins
 - **Steam Runtime 4:** a Debian-based image; each package's own copyright file is inside (`files/share/doc/*/copyright`, `share/common-licenses`). Whether Valve's terms allow putting the
   image on an ISO was NOT read: OVERNIGHT-QUESTIONS 13.
 - **Fedora's parts** (`wine-*`, `winetricks`): Fedora's own license fields.
+
+## The prefix store and the launcher (N-927b and N-927c, built 2026-12-22)
+
+- **`nisse-prefix`** (Rust library): the template prefix, made once by `wineboot -u` in a folder of its own and moved into place (one caller makes it; a second
+  double-click waits; a lock a crashed run left is broken after 20 minutes); a prefix per program under `~/.local/share/nisse/windows/prefixes`, copied with
+  `cp --reflink=always` (a plain copy with a cap of 3 and a plain notice where the file system has no reflinks); a record per program (last 20 runs, fixes kept).
+  Measured with real Wine on btrfs in the build VM: template 54 s, second prefix 251 ms.
+- **`nisse-win-run`** (package `nisse-winrun`): `.exe` runs as is, `.msi` through `msiexec /i`, `.lnk` through `start /unix`, `.bat` and `.cmd` through `cmd /c`; each in its own
+  prefix; what the runner printed goes to `~/.local/state/nisse/windows/logs/<id>.log` for the doctor; while the template is made `windows.status` says `preparing`; a problem is
+  one sentence on the standard error and a desktop notice. The runner is the one that worked last for that program, else Wine (the rule of N-927d replaces "else Wine").
+  Proton-GE runs through `umu-run` with `PROTONPATH` (the shipped build), `GAMEID=umu-0`, `UMU_RUNTIME_UPDATE=0`.
+- **The default:** `/etc/xdg/kde-mimeapps.list` makes `nisse-win-run.desktop` the default for the Windows MIME types (`application/x-msdownload`,
+  `vnd.microsoft.portable-executable`, `x-dosexec`, `x-ms-dos-executable`, `x-msi`, `x-ms-shortcut`, `x-bat`); Fedora's Wine ships no handler of its own.
+- **Proven in the build VM with real Wine:** a double-click (`gio launch` of the desktop entry with a `.bat`) ran the batch file in a fresh prefix (58 s with the template), a second
+  program started in 3 s, record and log written, `gio mime` in a KDE session names nisse-win-run as the default for `.bat` and `.msi`.
+- **NOT proven:** a real `.exe` or `.msi` (the VM has no Windows software; a `.bat` is the one Windows format that can be written here), the Proton path through umu (the
+  umu runtime has to be seeded into a person's home first; umu has not been run), the click in Plasma's file manager (hand check on the next ISO), `.lnk` through `start /unix`.

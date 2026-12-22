@@ -1,0 +1,10 @@
+# nisse's default for Windows programs (ledger N-927c): a double-click on a .exe, .msi, .lnk or .bat starts it with nisse-win-run, which asks nothing. Plasma reads this
+# list after a person's own settings and before the system-wide mimeapps.list.
+[Default Applications]
+application/x-msdownload=nisse-win-run.desktop;
+application/vnd.microsoft.portable-executable=nisse-win-run.desktop;
+application/x-dosexec=nisse-win-run.desktop;
+application/x-ms-dos-executable=nisse-win-run.desktop;
+application/x-msi=nisse-win-run.desktop;
+application/x-ms-shortcut=nisse-win-run.desktop;
+application/x-bat=nisse-win-run.desktop;
