@@ -1,0 +1,254 @@
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -52,6 +52,9 @@
+ 
+ ########### next target ###############
+ 
++find_package(PkgConfig REQUIRED)
++pkg_check_modules(NISSE_PATHVIEW REQUIRED IMPORTED_TARGET nisse-pathview) # nisse (N-925l)
++
+ add_library(dolphinprivate SHARED)
+ 
+ if(NOT QT_NO_ACCESSIBILITY)
+@@ -212,6 +215,7 @@
+ 
+ target_link_libraries(
+     dolphinprivate PUBLIC
++    PkgConfig::NISSE_PATHVIEW
+     dolphinvcs
+     Qt6::Concurrent
+     Qt6::DBus
+diff --git a/src/dolphinmainwindow.cpp b/src/dolphinmainwindow.cpp
+--- a/src/dolphinmainwindow.cpp
++++ b/src/dolphinmainwindow.cpp
+@@ -7,6 +7,7 @@
+  */
+ 
+ #include "dolphinmainwindow.h"
++#include <pathview.h>
+ 
+ #include "admin/workerintegration.h"
+ #include "dolphin_generalsettings.h"
+@@ -993,7 +994,7 @@
+     if (isSearchUrl(url)) {
+         text = Search::DolphinQuery(url, QUrl{}).title();
+     } else if (urlNavigator->showFullPath()) {
+-        text = url.toDisplayString(QUrl::PreferLocalFile);
++        text = Nisse::PathView::View::instance().toWindows(url.toDisplayString(QUrl::PreferLocalFile)); // nisse
+     } else {
+         const KFilePlacesModel *placesModel = DolphinPlacesModelSingleton::instance().placesModel();
+ 
+diff --git a/src/dolphinpart.cpp b/src/dolphinpart.cpp
+--- a/src/dolphinpart.cpp
++++ b/src/dolphinpart.cpp
+@@ -5,6 +5,7 @@
+ */
+ 
+ #include "dolphinpart.h"
++#include <pathview.h>
+ 
+ #include "dolphindebug.h"
+ #include "dolphinnewfilemenu.h"
+@@ -287,7 +288,7 @@
+     if (!m_nameFilter.isEmpty()) {
+         visibleUrl.setPath(visibleUrl.path() + '/' + m_nameFilter);
+     }
+-    QString prettyUrl = visibleUrl.toDisplayString(QUrl::PreferLocalFile);
++    QString prettyUrl = Nisse::PathView::View::instance().toWindows(visibleUrl.toDisplayString(QUrl::PreferLocalFile)); // nisse
+     Q_EMIT setWindowCaption(prettyUrl);
+     Q_EMIT m_extension->setLocationBarUrl(prettyUrl);
+     Q_EMIT started(nullptr); // get the wheel to spin
+@@ -430,7 +431,7 @@
+     qCDebug(DolphinDebug) << oldUrl << newUrl << "currentUrl=" << url();
+     if (oldUrl.matches(url(), QUrl::StripTrailingSlash /* #207572 */)) {
+         KParts::ReadOnlyPart::setUrl(newUrl);
+-        const QString prettyUrl = newUrl.toDisplayString(QUrl::PreferLocalFile);
++        const QString prettyUrl = Nisse::PathView::View::instance().toWindows(newUrl.toDisplayString(QUrl::PreferLocalFile)); // nisse
+         Q_EMIT m_extension->setLocationBarUrl(prettyUrl);
+     }
+ }
+diff --git a/src/dolphintabwidget.cpp b/src/dolphintabwidget.cpp
+--- a/src/dolphintabwidget.cpp
++++ b/src/dolphintabwidget.cpp
+@@ -5,6 +5,7 @@
+  */
+ 
+ #include "dolphintabwidget.h"
++#include <pathview.h>
+ 
+ #include "dolphin_generalsettings.h"
+ #include "dolphintabbar.h"
+@@ -442,7 +443,7 @@
+     const int index = indexOf(qobject_cast<QWidget *>(sender()));
+     if (index >= 0) {
+         updateTabName(index);
+-        tabBar()->setTabToolTip(index, url.toDisplayString(QUrl::PreferLocalFile));
++        tabBar()->setTabToolTip(index, Nisse::PathView::View::instance().toWindows(url.toDisplayString(QUrl::PreferLocalFile))); // nisse
+         if (tabBar()->isVisible()) {
+             // ensure the path url ends with a slash to have proper folder icon for remote folders
+             const QUrl pathUrl = QUrl(url.adjusted(QUrl::StripTrailingSlash).toString(QUrl::FullyEncoded).append("/"));
+@@ -503,7 +504,7 @@
+                 tabBar()->setTabIcon(i, QIcon::fromTheme(KIO::iconNameForUrl(pathUrl)));
+             }
+             if (tabBar()->tabToolTip(i).isEmpty()) {
+-                tabBar()->setTabToolTip(index, url.toDisplayString(QUrl::PreferLocalFile));
++                tabBar()->setTabToolTip(index, Nisse::PathView::View::instance().toWindows(url.toDisplayString(QUrl::PreferLocalFile))); // nisse
+             }
+         }
+     }
+diff --git a/src/dolphinviewcontainer.cpp b/src/dolphinviewcontainer.cpp
+--- a/src/dolphinviewcontainer.cpp
++++ b/src/dolphinviewcontainer.cpp
+@@ -5,6 +5,7 @@
+  */
+ 
+ #include "dolphinviewcontainer.h"
++#include <pathview.h>
+ 
+ #include "admin/bar.h"
+ #include "admin/workerintegration.h"
+@@ -577,7 +578,7 @@
+         if (!url().isLocalFile()) {
+             return url().adjusted(QUrl::StripTrailingSlash).toString();
+         }
+-        return url().adjusted(QUrl::StripTrailingSlash).path();
++        return Nisse::PathView::View::instance().toWindows(url().adjusted(QUrl::StripTrailingSlash).path()); // nisse
+     } else {
+         return DolphinViewContainer::caption();
+     }
+@@ -1067,7 +1068,7 @@
+ 
+ void DolphinViewContainer::slotCurrentDirectoryRemoved()
+ {
+-    const QString location(url().toDisplayString(QUrl::PreferLocalFile));
++    const QString location(Nisse::PathView::View::instance().toWindows(url().toDisplayString(QUrl::PreferLocalFile))); // nisse
+     if (url().isLocalFile()) {
+         const QString dirPath = url().toLocalFile();
+         const QString newPath = getNearestExistingAncestorOfPath(dirPath);
+diff --git a/src/tests/CMakeLists.txt b/src/tests/CMakeLists.txt
+--- a/src/tests/CMakeLists.txt
++++ b/src/tests/CMakeLists.txt
+@@ -66,6 +66,15 @@
+ TEST_NAME dolphinmainwindowtest
+ LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)
+ 
++# nisse (N-925l): Dolphin says Windows-style paths in the Windows-like experience, and is unchanged without it
++find_package(PkgConfig REQUIRED)
++pkg_check_modules(NISSE_PATHVIEW REQUIRED IMPORTED_TARGET nisse-pathview)
++ecm_add_test(nissedolphintest.cpp ${CMAKE_SOURCE_DIR}/src/dolphin.qrc
++TEST_NAME nissedolphintest
++LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test PkgConfig::NISSE_PATHVIEW)
++add_test(NAME nissedolphintest-unix COMMAND nissedolphintest)
++set_tests_properties(nissedolphintest-unix PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;NISSE_TEST_UNIX_LIKE=1")
++
+ # DragAndDropHelperTest
+ ecm_add_test(draganddrophelpertest.cpp LINK_LIBRARIES dolphinprivate Qt6::Test)
+ 
+diff --git a/src/tests/nissedolphintest.cpp b/src/tests/nissedolphintest.cpp
+--- /dev/null
++++ b/src/tests/nissedolphintest.cpp
+@@ -0,0 +1,83 @@
++/*
++    SPDX-FileCopyrightText: 2026 nisse
++    SPDX-License-Identifier: GPL-2.0-or-later
++*/
++
++// N-925l: Dolphin's window title, tab tooltips and history entries say Windows-style paths for a person in nisse's Windows-like experience; for everyone
++// else nothing changes. The experience is read once by libnisse-pathview, so it is set before the application starts; a second run of the same binary with
++// NISSE_TEST_UNIX_LIKE set checks the Unix-like side.
++#include "dolphin_generalsettings.h"
++#include "dolphinmainwindow.h"
++#include "dolphintabwidget.h"
++#include "dolphinviewcontainer.h"
++
++#include <KLocalizedString>
++
++#include <QApplication>
++#include <QDir>
++#include <QFile>
++#include <QStandardPaths>
++#include <QTabBar>
++#include <QTemporaryDir>
++#include <QTest>
++
++class NisseDolphinTest : public QObject
++{
++    Q_OBJECT
++    static bool unixLike() { return qEnvironmentVariableIsSet("NISSE_TEST_UNIX_LIKE"); }
++    QString documents() const { return QDir::homePath() + QStringLiteral("/Documents"); }
++    QString shown() const { return unixLike() ? documents() : QStringLiteral("C:\\Users\\me\\Documents"); }
++
++private Q_SLOTS:
++    void initTestCase()
++    {
++        QStandardPaths::setTestModeEnabled(true);
++        KLocalizedString::setApplicationDomain({"dolphin"});
++        QDir().mkpath(documents());
++        GeneralSettings::self()->setShowFullPathInTitlebar(true);
++    }
++
++    void theWindowTitleShowsTheFullPathTheWayThePersonReadsIt()
++    {
++        DolphinMainWindow window;
++        window.openDirectories({QUrl::fromLocalFile(documents())}, false);
++        window.show();
++        QVERIFY(QTest::qWaitForWindowExposed(&window));
++        QCOMPARE(window.windowTitle(), shown());
++    }
++
++    void theTabTooltipShowsTheSamePathAfterGoingToAnotherFolder()
++    {
++        QDir().mkpath(QDir::homePath() + QStringLiteral("/Music"));
++        DolphinMainWindow window;
++        window.openDirectories({QUrl::fromLocalFile(documents())}, false);
++        window.show();
++        QVERIFY(QTest::qWaitForWindowExposed(&window));
++        auto *tabs = window.findChild<DolphinTabWidget *>();
++        QVERIFY(tabs);
++        window.activeViewContainer()->setUrl(QUrl::fromLocalFile(QDir::homePath() + QStringLiteral("/Music")));
++        const QString music = unixLike() ? QDir::homePath() + QStringLiteral("/Music") : QStringLiteral("C:\\Users\\me\\Music");
++        QTRY_COMPARE(tabs->tabBar()->tabToolTip(0), music);
++    }
++};
++
++int main(int argc, char **argv)
++{
++    QTemporaryDir homeParent;
++    QDir().mkpath(homeParent.path() + QStringLiteral("/me"));
++    qputenv("HOME", (homeParent.path() + QStringLiteral("/me")).toLocal8Bit());
++    QTemporaryDir state;
++    qputenv("XDG_CONFIG_HOME", (state.path() + QStringLiteral("/config")).toLocal8Bit());
++    QDir().mkpath(state.path() + QStringLiteral("/config/nisse"));
++    {
++        QFile f(state.path() + QStringLiteral("/config/nisse/experience"));
++        if (!f.open(QIODevice::WriteOnly))
++            return 1;
++        f.write(qEnvironmentVariableIsSet("NISSE_TEST_UNIX_LIKE") ? "unix-like\n" : "windows-like\n");
++    }
++    QApplication app(argc, argv);
++    NisseDolphinTest test;
++    return QTest::qExec(&test, argc, argv);
++}
++
++#include "nissedolphintest.moc"
+diff --git a/src/views/dolphinview.cpp b/src/views/dolphinview.cpp
+--- a/src/views/dolphinview.cpp
++++ b/src/views/dolphinview.cpp
+@@ -6,6 +6,7 @@
+  */
+ 
+ #include "dolphinview.h"
++#include <pathview.h>
+ 
+ #include "dolphin_detailsmodesettings.h"
+ #include "dolphin_generalsettings.h"
+@@ -2271,7 +2272,7 @@
+ void DolphinView::loadDirectory(const QUrl &url, bool reload)
+ {
+     if (!url.isValid()) {
+-        const QString location(url.toDisplayString(QUrl::PreferLocalFile));
++        const QString location(Nisse::PathView::View::instance().toWindows(url.toDisplayString(QUrl::PreferLocalFile))); // nisse
+         if (location.isEmpty()) {
+             Q_EMIT errorMessage(i18nc("@info:status", "The location is empty."), KIO::ERR_UNKNOWN);
+         } else {

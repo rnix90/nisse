@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        60%{?dist}
+Release:        61%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -81,6 +81,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-61
+- A trailing separator the person typed stays when a Windows-style path becomes a real one (the folder boxes of kf6-kio and dolphin read back what they wrote) (N-925k)
+
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-60
 - The Windows-style path translation is libnisse-pathview's, built into the panel from the same sources (N-925j)
 

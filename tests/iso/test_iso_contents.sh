@@ -871,6 +871,11 @@ PY
 [ ! -e "$root/etc/claude-code/managed-mcp.json" ] || fail "managed-mcp.json would remove the person's own servers (N-621)"
 pk="$(rpm --root "$root" -q --qf '%{RELEASE}' plasma-keyboard 2>/dev/null || true)"
 case "$pk" in *nisse*) ;; *) fail "the image's plasma-keyboard is '$pk', not nisse's rebuild: typed Shift can go astray at login (N-621)" ;; esac
+# the patched kf6-kio and dolphin (N-925k, N-925l): a Fedora build would show real paths in the Windows-like experience, silently
+for pkg in kf6-kio-file-widgets kf6-kio-widgets dolphin; do
+    rel="$(rpm --root "$root" -q --qf '%{RELEASE}' "$pkg" 2>/dev/null || true)"
+    case "$rel" in *nisse*) ;; *) fail "the image's $pkg is '$rel', not nisse's patched rebuild: paths would read as real ones in the Windows-like experience (N-925)" ;; esac
+done
 [ -x "$root/usr/bin/spectacle" ] || fail "spectacle is missing, so screen control cannot take pictures (N-621)"
 # N-308a: an installed nisse holds Qt and Plasma and takes the other updates. The list is written out by hand, so every
 # Qt and Plasma package of this image must be on it: one that is not would move alone, or stop what needs it.

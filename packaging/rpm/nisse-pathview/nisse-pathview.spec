@@ -3,7 +3,7 @@
 
 Name:           nisse-pathview
 Version:        0.1
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Real paths and Windows-style text for nisse's Windows-like experience
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -53,5 +53,8 @@ install -pm 0644 %{nisse_root}/LICENSE licenses/LICENSE
 %{_libdir}/pkgconfig/nisse-pathview.pc
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-2
+- A trailing separator the person typed stays when a Windows-style path becomes a real one (the folder boxes of kf6-kio and dolphin read back what they wrote) (N-925k)
+
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-1
 - Initial package: the shared translation between real paths and Windows-style text (N-925j)

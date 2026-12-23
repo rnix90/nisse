@@ -99,6 +99,17 @@ private slots:
         QCOMPARE(real(QStringLiteral("C:\\etc\\hosts")), QStringLiteral("/etc/hosts"));
     }
 
+    void a_trailing_separator_the_person_typed_stays()
+    {
+        // a folder box writes /home/bert/Music/ and reads it back: the slash must survive the round trip
+        QCOMPARE(real(QStringLiteral("C:\\Users\\bert\\Documents\\")), QStringLiteral("/home/bert/Documents/"));
+        QCOMPARE(real(QStringLiteral("D:\\Photos\\")), QStringLiteral("/mnt/data/Photos/"));
+        QCOMPARE(real(QStringLiteral("C:\\Users\\bert\\")), QStringLiteral("/home/bert/"));
+        QCOMPARE(real(win(QStringLiteral("/home/bert/Music/"))), QStringLiteral("/home/bert/Music/"));
+        QCOMPARE(real(QStringLiteral("D:\\")), QStringLiteral("/mnt/data"));
+        QCOMPARE(real(QStringLiteral("C:\\")), QStringLiteral("/"));
+    }
+
     void this_pc_typed_is_the_this_pc_folder()
     {
         QCOMPARE(real(QStringLiteral("This PC")), QStringLiteral("/home/bert/This PC"));

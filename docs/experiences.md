@@ -163,3 +163,21 @@ fails when Fedora's version moves past the patched one.
 
 Split into: N-925j (the library, tested offscreen), N-925k (the kf6-kio patch), N-925l (the dolphin patch), N-925m (build both in mock as nisse packages, install them and look at them
 in a real Dolphin and a file dialog, and the check that fails when Fedora's version has moved).
+
+## Built: the two patches (N-925k, N-925l, 2026-12-23)
+
+- **Where they live.** `packaging/rpm/kf6-kio-nisse/` and `packaging/rpm/dolphin-nisse/`: `BASE` (the exact Fedora name-version-release.dist the patch was written for), `0001-nisse-pathview.patch`, and the
+  offscreen test the patch carries (`nissepathviewtest.cpp`, `nissedolphintest.cpp`; also inside the patch, so a build with tests on runs them). `tools/rpm/mock-build-patched.sh NAME` fetches that exact
+  source package, adds the patch and a `BuildRequires: pkgconfig(nisse-pathview)`, appends `.nisse1` to the release (so `1.fc44.nisse1` sorts above Fedora's `1.fc44`) and builds in mock. It stops when
+  Fedora no longer has the BASE version. `build/build-all.sh` runs both after plasma-keyboard; the nisse repository has priority 90, so the patched packages win.
+- **kf6-kio (9 files).** `KUrlComboBox` (what the location box shows and `urls()` reading it back), `KUrlNavigator` (the edit field's typed text, the pasted and copied path, the middle-click paste, the history
+  tooltip), `KUrlNavigatorButton` (the root reads `C:`, `/home` reads `Users`), `KFileWidget` (a typed location and the could-not-be-found message) and the file properties page (Location).
+  `KFilePlacesModel` shows no path text (its path use is internal), so it is not patched.
+- **dolphin (5 files).** The window title (full path), tab tooltips, the history entries, the "no longer accessible" and "location is invalid" texts, and the part's pretty URL.
+- **What a person sees only in the Windows-like experience.** For Unix-like (and for anything that is not a local file) every call returns the text it was given, so nothing changes.
+- **Checked.** kf6-kio: 9 offscreen tests (drive letters in the edit field, the root and Users labels, a typed `D:\` opening its mount, the properties Location, the combo box round trip), run twice, once as
+  Windows-like and once as Unix-like (`NISSE_TEST_UNIX_LIKE=1`), all pass. dolphin: 4 offscreen tests, the same two runs, all pass; the two Windows-like ones were seen to fail before the patch.
+  libnisse-pathview kept a trailing separator the person typed (a folder box writes `/home/me/Music/` and reads it back); a library test pins it.
+- **Fedora moves on.** `tools/rpm/check-patched-current.sh` fails when Fedora has a newer kf6-kio or dolphin than the BASE (it also fails when it cannot ask the repository, or compare); the test
+  `tests/rpm/test_patched_current.sh` fakes a newer version and an unreachable repository and sees the failure. `build/build-all.sh` runs it against the release repository only (all the image carries);
+  the update job (N-909) runs it with updates too.

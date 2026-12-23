@@ -29,8 +29,12 @@ bool under(const QString &path, const QString &base)
 // "a\b/c" as "/a/b/c" pieces, without empty ones
 QString forwardSlashed(const QString &rest)
 {
-    const QStringList parts = QString(rest).replace(QLatin1Char('\\'), QLatin1Char('/')).split(QLatin1Char('/'), Qt::SkipEmptyParts);
-    return parts.isEmpty() ? QString() : QLatin1Char('/') + parts.join(QLatin1Char('/'));
+    const QString slashed = QString(rest).replace(QLatin1Char('\\'), QLatin1Char('/'));
+    const QStringList parts = slashed.split(QLatin1Char('/'), Qt::SkipEmptyParts);
+    if (parts.isEmpty())
+        return QString();
+    // a separator the person typed at the end stays: a folder box shows /home/me/Music/ and reads it back
+    return QLatin1Char('/') + parts.join(QLatin1Char('/')) + (slashed.endsWith(QLatin1Char('/')) ? QStringLiteral("/") : QString());
 }
 
 QString trimmedWord(const QString &path)
@@ -103,7 +107,9 @@ QString realPath(const QString &typed, const QString &home, const QVector<Drive>
         if (!parts.isEmpty() && parts[0].compare(QLatin1String("Users"), Qt::CaseInsensitive) == 0) {
             if (parts.size() == 1)
                 return QStringLiteral("/home");
-            const QString tail = parts.size() > 2 ? QLatin1Char('/') + parts.mid(2).join(QLatin1Char('/')) : QString();
+            QString tail = parts.size() > 2 ? QLatin1Char('/') + parts.mid(2).join(QLatin1Char('/')) : QString();
+            if (rest.endsWith(QLatin1Char('/')))
+                tail += QLatin1Char('/');
             if (!home.isEmpty() && parts[1].compare(QDir(home).dirName(), Qt::CaseInsensitive) == 0)
                 return home + tail;
             return QStringLiteral("/home/") + parts[1] + tail;

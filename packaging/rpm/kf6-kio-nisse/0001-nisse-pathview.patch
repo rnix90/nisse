@@ -1,0 +1,400 @@
+diff --git a/autotests/CMakeLists.txt b/autotests/CMakeLists.txt
+--- a/autotests/CMakeLists.txt
++++ b/autotests/CMakeLists.txt
+@@ -44,6 +44,16 @@
+ 
+ target_link_libraries(threadtest Qt6::Concurrent)
+ 
++# nisse (N-925k): the folder bar and the location combo box in the Windows-like experience, and unchanged without it
++find_package(PkgConfig REQUIRED)
++pkg_check_modules(NISSE_PATHVIEW REQUIRED IMPORTED_TARGET nisse-pathview)
++add_executable(nissepathviewtest nissepathviewtest.cpp)
++target_link_libraries(nissepathviewtest KF6::KIOFileWidgets KF6::KIOWidgets Qt6::Test Qt6::Widgets PkgConfig::NISSE_PATHVIEW)
++add_test(NAME kiofilewidgets-nissepathviewtest COMMAND nissepathviewtest)
++set_tests_properties(kiofilewidgets-nissepathviewtest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
++add_test(NAME kiofilewidgets-nissepathviewtest-unix COMMAND nissepathviewtest)
++set_tests_properties(kiofilewidgets-nissepathviewtest-unix PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;NISSE_TEST_UNIX_LIKE=1")
++
+ # disable some tests that fail on Windows ATM
+ if (NOT WIN32)
+   ecm_add_tests(
+diff --git a/autotests/nissepathviewtest.cpp b/autotests/nissepathviewtest.cpp
+--- /dev/null
++++ b/autotests/nissepathviewtest.cpp
+@@ -0,0 +1,154 @@
++/*
++    SPDX-FileCopyrightText: 2026 nisse
++    SPDX-License-Identifier: GPL-2.0-or-later
++*/
++
++// N-925k: the folder bar and the location combo box say Windows-style paths for a person in nisse's Windows-like experience, and take them back as real ones; for
++// everyone else nothing changes. The experience and the drives are set before the application starts (pathview reads them once), so a Unix-like check runs
++// in a second process (see the NISSE_TEST_UNIX_LIKE switch in main).
++#include <QApplication>
++#include <QLabel>
++#include <kpropertiesdialog.h>
++#include <QDir>
++#include <QFile>
++#include <QPushButton>
++#include <QSignalSpy>
++#include <QStandardPaths>
++#include <QTemporaryDir>
++#include <QtTestWidgets>
++
++#include "kurlcombobox.h"
++#include "kurlnavigator.h"
++
++class NissePathViewTest : public QObject
++{
++    Q_OBJECT
++    static bool unixLike() { return qEnvironmentVariableIsSet("NISSE_TEST_UNIX_LIKE"); }
++
++private Q_SLOTS:
++    void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
++
++    void theEditFieldShowsTheWindowsPath()
++    {
++        KUrlNavigator navigator(nullptr, QUrl::fromLocalFile(QDir::homePath() + QStringLiteral("/Documents")), nullptr);
++        navigator.setUrlEditable(true);
++        const QString shown = navigator.editor()->currentText();
++        if (unixLike())
++            QCOMPARE(shown, QDir::homePath() + QStringLiteral("/Documents/"));
++        else
++            QCOMPARE(shown, QStringLiteral("C:\\Users\\me\\Documents\\"));
++    }
++
++    void anotherDrivesPathGetsItsLetter()
++    {
++        KUrlNavigator navigator(nullptr, QUrl::fromLocalFile(qEnvironmentVariable("NISSE_TEST_MOUNT") + QStringLiteral("/Photos")), nullptr);
++        navigator.setUrlEditable(true);
++        if (unixLike())
++            QVERIFY(navigator.editor()->currentText().startsWith(qEnvironmentVariable("NISSE_TEST_MOUNT")));
++        else
++            QCOMPARE(navigator.editor()->currentText(), QStringLiteral("D:\\Photos\\"));
++    }
++
++    void aTypedWindowsPathIsTheRealOneInTheUncommittedUrl()
++    {
++        KUrlNavigator navigator(nullptr, QUrl::fromLocalFile(QDir::tempPath()), nullptr);
++        navigator.setUrlEditable(true);
++        navigator.editor()->setEditText(QStringLiteral("C:\\Users\\me\\Documents"));
++        if (unixLike())
++            QVERIFY(!navigator.uncommittedUrl().toLocalFile().startsWith(QDir::homePath() + QStringLiteral("/Documents")));
++        else
++            QCOMPARE(navigator.uncommittedUrl().toLocalFile(), QDir::homePath() + QStringLiteral("/Documents"));
++    }
++
++    void aTypedDriveLetterOpensItsMountWhenEnterIsPressed()
++    {
++        const QString mount = qEnvironmentVariable("NISSE_TEST_MOUNT");
++        KUrlNavigator navigator(nullptr, QUrl::fromLocalFile(QDir::tempPath()), nullptr);
++        navigator.setUrlEditable(true);
++        navigator.editor()->setEditText(QStringLiteral("D:\\"));
++        Q_EMIT navigator.editor()->returnPressed(QStringLiteral("D:\\"));
++        if (unixLike())
++            return;
++        QTRY_COMPARE(QDir::cleanPath(navigator.locationUrl().toLocalFile()), mount);
++    }
++
++    void theBreadcrumbsNameTheRootAndTheUsersFolder()
++    {
++        KUrlNavigator navigator(nullptr, QUrl::fromLocalFile(QStringLiteral("/home/me/Documents")), nullptr);
++        navigator.setShowFullPath(true);
++        navigator.resize(900, 40);
++        navigator.show();
++        QStringList labels;
++        const auto buttons = navigator.findChildren<QPushButton *>();
++        for (const QPushButton *b : buttons)
++            labels << b->text();
++        if (unixLike()) {
++            QVERIFY(labels.contains(QStringLiteral("home")));
++            QVERIFY(!labels.contains(QStringLiteral("Users")));
++        } else {
++            QVERIFY2(labels.contains(QStringLiteral("Users")), qPrintable(labels.join(QLatin1Char('|'))));
++            QVERIFY2(labels.contains(QStringLiteral("C:")), qPrintable(labels.join(QLatin1Char('|'))));
++            QVERIFY(!labels.contains(QStringLiteral("home")));
++        }
++    }
++
++    void thePropertiesDialogNamesTheLocationTheWayThePersonReadsIt()
++    {
++        QDir().mkpath(QDir::homePath() + QStringLiteral("/Documents"));
++        QFile file(QDir::homePath() + QStringLiteral("/Documents/note.txt"));
++        QVERIFY(file.open(QIODevice::WriteOnly));
++        file.write("x");
++        file.close();
++        KPropertiesDialog dialog(QUrl::fromLocalFile(file.fileName()));
++        dialog.show();
++        const QLabel *label = dialog.findChild<QLabel *>(QStringLiteral("locationLabel"));
++        QVERIFY(label);
++        if (unixLike())
++            QCOMPARE(label->text(), QDir::homePath() + QStringLiteral("/Documents"));
++        else
++            QCOMPARE(label->text(), QStringLiteral("C:\\Users\\me\\Documents"));
++    }
++
++    void theComboBoxGivesBackRealUrls()
++    {
++        KUrlComboBox combo(KUrlComboBox::Directories, true, nullptr);
++        combo.setUrl(QUrl::fromLocalFile(QDir::homePath() + QStringLiteral("/Documents")));
++        combo.addDefaultUrl(QUrl::fromLocalFile(QDir::homePath()));
++        combo.setUrls(QStringList{QUrl::fromLocalFile(QDir::homePath() + QStringLiteral("/Music")).toString()});
++        const QStringList urls = combo.urls();
++        // a directory combo box keeps the trailing slash
++        QCOMPARE(urls, QStringList{QUrl::fromLocalFile(QDir::homePath() + QStringLiteral("/Music/")).toString()});
++    }
++};
++
++int main(int argc, char **argv)
++{
++    // the person's experience and drives, read once by libnisse-pathview: set up before anything asks
++    QTemporaryDir state;
++    QTemporaryDir mount;
++    // a real folder called "me" is the home folder, so Qt and KDE can write their settings there; /home/me is how the paths below are said
++    QTemporaryDir homeParent;
++    QDir().mkpath(homeParent.path() + QStringLiteral("/me"));
++    qputenv("HOME", (homeParent.path() + QStringLiteral("/me")).toLocal8Bit());
++    qputenv("XDG_CONFIG_HOME", (state.path() + QStringLiteral("/config")).toLocal8Bit());
++    QDir().mkpath(state.path() + QStringLiteral("/config/nisse"));
++    {
++        QFile f(state.path() + QStringLiteral("/config/nisse/experience"));
++        if (!f.open(QIODevice::WriteOnly))
++            return 1;
++        f.write(qEnvironmentVariableIsSet("NISSE_TEST_UNIX_LIKE") ? "unix-like\n" : "windows-like\n");
++    }
++    QFile drives(state.path() + QStringLiteral("/drives"));
++    if (!drives.open(QIODevice::WriteOnly))
++        return 1;
++    drives.write("#!/bin/sh\nprintf 'C: Local Disk (C:) /\\nD: Data (D:) %s\\n' \"$NISSE_TEST_MOUNT\"\n");
++    drives.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
++    drives.close();
++    qputenv("NISSE_TEST_MOUNT", mount.path().toLocal8Bit());
++    qputenv("NISSE_PATHVIEW_DRIVES", drives.fileName().toLocal8Bit());
++    QApplication app(argc, argv);
++    NissePathViewTest test;
++    return QTest::qExec(&test, argc, argv);
++}
++
++#include "nissepathviewtest.moc"
+diff --git a/src/filewidgets/CMakeLists.txt b/src/filewidgets/CMakeLists.txt
+--- a/src/filewidgets/CMakeLists.txt
++++ b/src/filewidgets/CMakeLists.txt
+@@ -103,6 +103,9 @@
+ 
+ target_include_directories(KF6KIOFileWidgets INTERFACE "$<INSTALL_INTERFACE:${KDE_INSTALL_INCLUDEDIR_KF}/KIOFileWidgets>")
+ 
++find_package(PkgConfig REQUIRED)
++pkg_check_modules(NISSE_PATHVIEW REQUIRED IMPORTED_TARGET nisse-pathview) # nisse (N-925k)
++
+ target_link_libraries(KF6KIOFileWidgets
+   PUBLIC
+     KF6::KIOWidgets
+@@ -110,6 +113,7 @@
+     KF6::ItemViews     # kdirsortfilterproxymodel
+     KF6::Solid         # KFilePlacesModel/KFilePlacesView
+   PRIVATE
++    PkgConfig::NISSE_PATHVIEW
+     KF6::GuiAddons    # KIconUtils
+     KF6::IconThemes   # KIconLoader
+     KF6::IconWidgets   # KIconButton
+diff --git a/src/filewidgets/kfilewidget.cpp b/src/filewidgets/kfilewidget.cpp
+--- a/src/filewidgets/kfilewidget.cpp
++++ b/src/filewidgets/kfilewidget.cpp
+@@ -14,6 +14,8 @@
+ 
+ #include "kfilewidget.h"
+ 
++#include <pathview.h>
++
+ #include "../utils_p.h"
+ #include "kfilebookmarkhandler_p.h"
+ #include "kfilepreviewgenerator.h"
+@@ -847,7 +849,7 @@
+                 d->m_urlList << url;
+             }
+         } else {
+-            KMessageBox::error(this, i18n("The file \"%1\" could not be found", url.toDisplayString(QUrl::PreferLocalFile)), i18n("Cannot open file"));
++            KMessageBox::error(this, i18n("The file \"%1\" could not be found", Nisse::PathView::View::instance().toWindows(url.toDisplayString(QUrl::PreferLocalFile))), i18n("Cannot open file"));
+             return; // do not emit accepted() if we had ExistingOnly flag and stat failed
+         }
+ 
+@@ -3010,7 +3012,8 @@
+ 
+ QString KFileWidgetPrivate::locationEditCurrentText() const
+ {
+-    return QDir::fromNativeSeparators(m_locationEdit->currentText());
++    // nisse: a typed C:\Users\you\file is the real path (in the Windows-like experience only)
++    return QDir::fromNativeSeparators(Nisse::PathView::View::instance().toReal(m_locationEdit->currentText()));
+ }
+ 
+ QUrl KFileWidgetPrivate::mostLocalUrl(const QUrl &url)
+diff --git a/src/filewidgets/kurlnavigatorbutton.cpp b/src/filewidgets/kurlnavigatorbutton.cpp
+--- a/src/filewidgets/kurlnavigatorbutton.cpp
++++ b/src/filewidgets/kurlnavigatorbutton.cpp
+@@ -17,6 +17,8 @@
+ #include <KStringHandler>
+ 
+ #include <QCollator>
++#include <QDir>
++#include <pathview.h>
+ #include <QKeyEvent>
+ #include <QMimeData>
+ #include <QPainter>
+@@ -93,9 +95,22 @@
+     return m_url;
+ }
+ 
++// nisse: in the Windows-like experience the folder bar says C: for the root and Users for /home, as the location field does
++static QString nisseLabel(const QUrl &url, const QString &text)
++{
++    if (!url.isLocalFile() || !Nisse::PathView::View::instance().active())
++        return text;
++    const QString path = QDir::cleanPath(url.toLocalFile());
++    if (path == QLatin1String("/"))
++        return QStringLiteral("C:");
++    if (path == QLatin1String("/home"))
++        return QStringLiteral("Users");
++    return text;
++}
++
+ void KUrlNavigatorButton::setText(const QString &text)
+ {
+-    QString adjustedText = text;
++    QString adjustedText = nisseLabel(m_url, text);
+     if (adjustedText.isEmpty()) {
+         adjustedText = m_url.scheme();
+     }
+diff --git a/src/filewidgets/kurlnavigator.cpp b/src/filewidgets/kurlnavigator.cpp
+--- a/src/filewidgets/kurlnavigator.cpp
++++ b/src/filewidgets/kurlnavigator.cpp
+@@ -46,6 +46,8 @@
+ #include <algorithm>
+ #include <optional>
+ 
++#include <pathview.h>
++
+ using namespace KDEPrivate;
+ 
+ struct KUrlNavigatorData {
+@@ -371,7 +373,7 @@
+ 
+ void KUrlNavigatorPrivate::applyUncommittedUrl(ApplyUrlMethod method)
+ {
+-    const QString text = m_pathBox->currentText().trimmed();
++    const QString text = Nisse::PathView::View::instance().toReal(m_pathBox->currentText().trimmed()); // nisse: typed C:\Users\you is /home/you
+     QUrl url = q->locationUrl();
+ 
+     auto applyUrl = [this, method](const QUrl &url) {
+@@ -669,10 +671,10 @@
+     QAction *activatedAction = popup->exec(QCursor::pos());
+     if (activatedAction == copyAction) {
+         QMimeData *mimeData = new QMimeData();
+-        mimeData->setText(q->locationUrl().toDisplayString(QUrl::PreferLocalFile));
++        mimeData->setText(Nisse::PathView::View::instance().toWindows(q->locationUrl().toDisplayString(QUrl::PreferLocalFile))); // nisse: a copied path reads as the person sees it
+         clipboard->setMimeData(mimeData);
+     } else if (activatedAction == pasteAction) {
+-        q->setLocationUrl(QUrl::fromUserInput(clipboard->text()));
++        q->setLocationUrl(QUrl::fromUserInput(Nisse::PathView::View::instance().toReal(clipboard->text()))); // nisse
+     } else if (activatedAction == editAction) {
+         q->setUrlEditable(true);
+     } else if (activatedAction == navigateAction) {
+@@ -824,7 +826,7 @@
+ 
+     m_dropDownButton->setToolTip(xi18nc("@info:tooltip for button. 1 is path",
+                                         "Go to any location on the path <filename>%1</filename>",
+-                                        currentUrl.toDisplayString(QUrl::RemoveScheme | QUrl::NormalizePathSegments | QUrl::RemoveAuthority))
++                                        Nisse::PathView::View::instance().toWindows(currentUrl.toDisplayString(QUrl::RemoveScheme | QUrl::NormalizePathSegments | QUrl::RemoveAuthority)))
+                                      .replace(QStringLiteral("///"), QStringLiteral("/")));
+     updateButtonVisibility();
+ }
+@@ -1183,7 +1185,7 @@
+ 
+ QUrl KUrlNavigator::uncommittedUrl() const
+ {
+-    KUriFilterData filteredData(d->m_pathBox->currentText().trimmed());
++    KUriFilterData filteredData(Nisse::PathView::View::instance().toReal(d->m_pathBox->currentText().trimmed())); // nisse
+     filteredData.setCheckForExecutables(false);
+     if (KUriFilter::self()->filterUri(filteredData, QStringList{QStringLiteral("kshorturifilter")})) {
+         return filteredData.uri();
+@@ -1248,7 +1250,7 @@
+             QClipboard *clipboard = QApplication::clipboard();
+             const QMimeData *mimeData = clipboard->mimeData(QClipboard::Mode::Selection);
+             if (mimeData && mimeData->hasText()) {
+-                const QString text = mimeData->text();
++                const QString text = Nisse::PathView::View::instance().toReal(mimeData->text()); // nisse
+                 const auto currentUrl = d->m_coreUrlNavigator->currentLocationUrl();
+                 QString workindDirectory;
+                 if (currentUrl.isLocalFile()) {
+diff --git a/src/widgets/CMakeLists.txt b/src/widgets/CMakeLists.txt
+--- a/src/widgets/CMakeLists.txt
++++ b/src/widgets/CMakeLists.txt
+@@ -109,6 +109,9 @@
+ 
+ target_include_directories(KF6KIOWidgets INTERFACE "$<INSTALL_INTERFACE:${KDE_INSTALL_INCLUDEDIR_KF}/KIOWidgets>")
+ 
++find_package(PkgConfig REQUIRED)
++pkg_check_modules(NISSE_PATHVIEW REQUIRED IMPORTED_TARGET nisse-pathview) # nisse (N-925k)
++
+ target_link_libraries(KF6KIOWidgets
+   PUBLIC
+     KF6::KIOGui
+@@ -133,6 +136,8 @@
+     target_link_libraries(KF6KIOWidgets PRIVATE ${DBUS_LIB})
+ endif()
+ 
++target_link_libraries(KF6KIOWidgets PRIVATE PkgConfig::NISSE_PATHVIEW)
++
+ if(ACL_FOUND)
+     target_link_libraries(KF6KIOWidgets PRIVATE ${ACL_LIBS})
+ endif()
+diff --git a/src/widgets/kpropertiesdialogbuiltin_p.cpp b/src/widgets/kpropertiesdialogbuiltin_p.cpp
+--- a/src/widgets/kpropertiesdialogbuiltin_p.cpp
++++ b/src/widgets/kpropertiesdialogbuiltin_p.cpp
+@@ -7,6 +7,7 @@
+ 
+     SPDX-License-Identifier: LGPL-2.0-or-later
+ */
++#include <pathview.h>
+ #include "kpropertiesdialogbuiltin_p.h"
+ 
+ #include "../utils_p.h"
+@@ -407,7 +408,8 @@
+ 
+     // Location:
+     if (!directory.isEmpty()) {
+-        d->m_ui->locationLabel->setText(directory);
++        // nisse: C:\Users\you\Documents in the Windows-like experience, the real path otherwise
++        d->m_ui->locationLabel->setText(properties->url().isLocalFile() ? Nisse::PathView::View::instance().toWindows(directory) : directory);
+ 
+         // Layout direction for this label is always LTR; but if we are in RTL mode,
+         // align the text to the right, otherwise the text is on the wrong side of the dialog
+diff --git a/src/widgets/kurlcombobox.cpp b/src/widgets/kurlcombobox.cpp
+--- a/src/widgets/kurlcombobox.cpp
++++ b/src/widgets/kurlcombobox.cpp
+@@ -16,6 +16,7 @@
+ #include <QMouseEvent>
+ 
+ #include <KIconLoader>
++#include <pathview.h>
+ #include <KLocalizedString>
+ #include <QDebug>
+ #include <kio/global.h>
+@@ -80,7 +81,8 @@
+         url = url.adjusted(QUrl::StripTrailingSlash);
+     }
+     if (url.isLocalFile()) {
+-        return url.toLocalFile();
++        // nisse: C:\Users\you in the Windows-like experience, the real path otherwise
++        return Nisse::PathView::View::instance().toWindows(url.toLocalFile());
+     } else {
+         return url.toDisplayString();
+     }
+@@ -128,7 +130,7 @@
+     QStringList list;
+     QString url;
+     for (int i = static_cast<int>(d->defaultList.size()); i < count(); i++) {
+-        url = itemText(i);
++        url = Nisse::PathView::View::instance().toReal(itemText(i)); // nisse: what is shown is Windows-style in the Windows-like experience
+         if (!url.isEmpty()) {
+             if (Utils::isAbsoluteLocalPath(url)) {
+                 list.append(QUrl::fromLocalFile(url).toString());
