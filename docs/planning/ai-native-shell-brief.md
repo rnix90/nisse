@@ -34,7 +34,7 @@ AI Native:
 Research and the facts it rests on are in the ledger task N-940 and the spike notes (`docs/ai-native-shell-spike.md` once written). Each line is Bert's decision unless it says "proposal".
 
 1. **Base: a shell package on KWin**, loaded in place of Plasma's desktop and panel (how Plasma Mobile and Plasma Bigscreen are built). Not a C++ fork of plasma-workspace and not a new compositor.
-   If the spike finds something the QML layer cannot reach, only that piece is patched. Plasma Mobile and Bigscreen show the mechanism exists; the exact package keys in Plasma 6.6 are NOT yet verified.
+   If the spike finds something the QML layer cannot reach, only that piece is patched. Plasma Mobile and Bigscreen show the mechanism exists; VERIFIED by the spike of 2026-12-23 (`docs/ai-native-shell-spike.md`): Plasma 6.6.4 loads our package and a three-column containment, windows survive a switch, notifications reach QML in process, and the existing panel docks as the third column.
 2. **The three modes and the two experiences are independent.** The mode picks the shell; Windows-like or Unix-like still picks paths, drive letters and wording in all three.
 3. **The Actions column reads no accounts, APIs or sign-ins.** The local AI watches notifications always, and the windows of apps the person adds to a watch list (and only those). Order of preference
    (proposal, from the research): notifications, then the accessibility tree, then a picture read by the local vision model as a fallback. Everything stays on the local model, never a cloud one.
