@@ -645,6 +645,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "nisse-shellmode"
+version = "0.1.0"
+
+[[package]]
 name = "nisse-tools"
 version = "0.1.0"
 dependencies = [
