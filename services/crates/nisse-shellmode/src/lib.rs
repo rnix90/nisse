@@ -82,6 +82,8 @@ pub struct Paths {
     pub kwriteconfig: String,
     pub plasmashell: String,
     pub screen_probe: String,
+    /// Used to tell the nisse panel (org.nisse.Panel) to pin itself as the third column, or not.
+    pub busctl: String,
 }
 
 fn env_path(name: &str) -> Option<PathBuf> {
@@ -104,6 +106,7 @@ impl Paths {
             kwriteconfig: env_text("NISSE_SHELLMODE_KWRITECONFIG", "kwriteconfig6"),
             plasmashell: env_text("NISSE_SHELLMODE_PLASMASHELL", "plasmashell"),
             screen_probe: env_text("NISSE_SHELLMODE_SCREEN", "kscreen-doctor"),
+            busctl: env_text("NISSE_SHELLMODE_BUSCTL", "busctl"),
         }
     }
 
@@ -175,6 +178,9 @@ pub struct Applied {
 /// Works out the shell, writes `ShellPackage` and restarts plasmashell (`--replace`, detached) only when the package is not the one already active.
 pub fn apply(paths: &Paths) -> Applied {
     let shell = decide(&paths.effective_choice(), screen_width(paths));
+    // the panel is the third column in AI Native (pinned: always out, reserving its width) and the sidebar it was everywhere else; asked on every apply, so a panel
+    // that started after the shell switched still gets it. A panel that is not running is not an error.
+    pin_panel(paths, shell == Shell::AiNative);
     let package = shell.package();
     if paths.active_package() == package {
         return Applied { shell, changed: false };
@@ -198,4 +204,15 @@ pub fn apply(paths: &Paths) -> Applied {
         });
     }
     Applied { shell, changed: true }
+}
+
+/// Asks the running nisse panel to pin (the AI Native shell's third column) or unpin itself. False when the panel is not reachable.
+pub fn pin_panel(paths: &Paths, pinned: bool) -> bool {
+    Command::new(&paths.busctl)
+        .args(["--user", "call", "org.nisse.Panel", "/org/nisse/Panel", "org.nisse.Panel", "SetPinned", "b", if pinned { "true" } else { "false" }])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
 }

@@ -416,6 +416,70 @@ private slots:
         s->hide();
         QVERIFY(!s->isViewing(true));
     }
+
+    // N-940: in the AI Native shell the panel is the third column: pinned, always out, and it keeps its width so the columns beside it shrink.
+    void pinnedOpensItAndKeepsItOpen()
+    {
+        auto s = make();
+        QSignalSpy changed(s.get(), &Sidebar::pinnedChanged);
+        s->setPinned(true);
+        QVERIFY(s->isPinned());
+        QVERIFY(s->isOpen());
+        QCOMPARE(s->margin(), 0);
+        QCOMPARE(changed.count(), 1);
+        s->setPinned(true); // the same again says nothing
+        QCOMPARE(changed.count(), 1);
+    }
+
+    void pinnedStaysOpenOnEscapeHideToggleAndFocusLoss()
+    {
+        auto s = make();
+        s->setPinned(true);
+        s->escapePressed();
+        QVERIFY(s->isOpen());
+        s->hide();
+        QVERIFY(s->isOpen());
+        s->toggle();
+        QVERIFY(s->isOpen());
+        s->setFocused(true);
+        s->focusLost();
+        QVERIFY(s->isOpen());
+        QCOMPARE(s->margin(), 0);
+    }
+
+    void pinnedReservesItsWidthAndUnpinnedDoesNot()
+    {
+        auto s = make();
+        QCOMPARE(s->exclusiveZone(), 0);
+        s->setPinned(true);
+        QCOMPARE(s->exclusiveZone(), 420);
+        s->setPinned(false);
+        QCOMPARE(s->exclusiveZone(), 0);
+    }
+
+    void unpinnedBehavesAsBeforeAndStaysOutUntilClosed()
+    {
+        auto s = make();
+        s->setPinned(true);
+        s->setPinned(false);
+        QVERIFY(!s->isPinned());
+        QVERIFY(s->isOpen()); // it was out: it stays out, like one opened on purpose
+        s->escapePressed();
+        QVERIFY(!s->isOpen());
+        QCOMPARE(s->margin(), -420);
+    }
+
+    void pinningWhileAnEdgeOpenIsWaitingNeverSlidesItAway()
+    {
+        auto s = make(0, 20);
+        s->setLeaveMs(30);
+        s->edgeEntered();
+        QTRY_VERIFY_WITH_TIMEOUT(s->isOpen(), 1000);
+        s->edgeLeft();
+        s->setPinned(true);
+        QTest::qWait(120); // past the leave time
+        QVERIFY(s->isOpen());
+    }
 };
 
 QTEST_GUILESS_MAIN(SidebarTest)

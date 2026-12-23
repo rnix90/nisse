@@ -18,6 +18,8 @@ class Sidebar : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(bool open READ isOpen NOTIFY openChanged)
+    // N-940: in the AI Native shell the panel is the third column, pinned: always out, and it reserves its width so the columns beside it shrink
+    Q_PROPERTY(bool pinned READ isPinned NOTIFY pinnedChanged)
     // the Ask box holds text that was not sent: the panel the pointer opened stays (N-415c); bound from the QML
     Q_PROPERTY(bool typing READ isTyping WRITE setTyping)
 public:
@@ -26,6 +28,9 @@ public:
 
     bool isOpen() const { return m_open; }
     bool isTyping() const { return m_typing; }
+    bool isPinned() const { return m_pinned; }
+    // The width the layer surface reserves at the screen edge: its own width when pinned (windows and the other columns keep out of it), else 0 (it floats over them).
+    int exclusiveZone() const { return m_pinned ? m_width : 0; }
     int margin() const { return m_margin; }
     int width() const { return m_width; }
     void setAnimationMs(int ms) { m_animationMs = ms; }
@@ -36,6 +41,7 @@ public:
     bool isViewing(bool windowActive) const { return m_open && windowActive; }
 
 public slots:
+    void setPinned(bool pinned); // pinned: opens it if it is not out, and nothing closes it (hide, toggle, Escape, the pointer leaving) until it is unpinned; unpinned it stays out like one opened on purpose
     void show();      // open it AND take focus (a notice click, the tray, the shortcut); when already open it only asks for focus
     void reveal();    // open it without taking focus (the pointer at the edge must not steal what you are typing)
     void hide();
@@ -56,6 +62,7 @@ public slots:
 
 signals:
     void openChanged();
+    void pinnedChanged();
     void activateRequested(); // the window should take keyboard focus
     void mapRequested();      // the surface must be shown now (before the slide in)
     void unmapRequested();    // the slide out has finished: the surface can be hidden
@@ -70,6 +77,7 @@ private:
     int m_width;
     MarginSink m_sink;
     bool m_open = false;
+    bool m_pinned = false;
     int m_margin;
     int m_animationMs = 220;
     int m_dwellMs = 300;

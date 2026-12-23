@@ -94,8 +94,23 @@ void Sidebar::show()
     emit activateRequested();
 }
 
+void Sidebar::setPinned(bool pinned)
+{
+    if (m_pinned == pinned)
+        return;
+    m_pinned = pinned;
+    if (pinned) {
+        m_edgeOpened = false; // a pointer-opened one that is waiting to slide away is out to stay now
+        m_leave.stop();
+        reveal();
+    }
+    emit pinnedChanged();
+}
+
 void Sidebar::hide()
 {
+    if (m_pinned)
+        return; // the third column does not go away
     m_dwell.stop();
     m_leave.stop();
     m_edgeOpened = false;

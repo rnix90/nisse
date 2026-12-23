@@ -18,6 +18,9 @@ void dockSidebar(QWindow *window, int width);
 // Slide it: the margin on the docked edge, 0 fully shown, minus its width out of sight.
 void setMargin(QWindow *window, int margin);
 
+// Reserve `zone` pixels at the docked edge (the pinned panel of the AI Native shell: windows and the other columns keep out of it), or 0 to float over windows again.
+void setExclusiveZone(QWindow *window, int zone);
+
 // Step behind other windows (still shown where nothing covers it), or float over them again: for the time a system
 // dialog the panel asked for would be hidden under it (N-306h).
 void setBehind(QWindow *window, bool behind);

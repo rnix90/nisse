@@ -26,6 +26,7 @@ impl Rig {
         script(&dir.join("kscreen"), &format!("cat '{}'", dir.join("screen.json").display()));
         script(&dir.join("kwrite"), &format!("echo \"$@\" >> '{}'", dir.join("kwrite.log").display()));
         script(&dir.join("plasma"), &format!("echo \"$@\" >> '{}'", dir.join("plasma.log").display()));
+        script(&dir.join("busctl"), &format!("echo \"$@\" >> '{}'", dir.join("busctl.log").display()));
         Rig { dir }
     }
     fn paths(&self) -> Paths {
@@ -36,6 +37,7 @@ impl Rig {
             kwriteconfig: self.dir.join("kwrite").display().to_string(),
             plasmashell: self.dir.join("plasma").display().to_string(),
             screen_probe: self.dir.join("kscreen").display().to_string(),
+            busctl: self.dir.join("busctl").display().to_string(),
         }
     }
     fn log(&self, name: &str) -> String {
@@ -129,4 +131,29 @@ fn set_writes_the_user_file() {
     p.set_system_answer("handheld").unwrap();
     assert_eq!(p.system_choice().map(|c| c.base), Some(nisse_shellmode::Base::Handheld));
     assert!(p.set_system_answer("nonsense").is_err(), "an answer that is not one of the three is refused");
+}
+
+#[test]
+fn the_panel_is_pinned_in_ai_native_and_unpinned_elsewhere() {
+    let wide = Rig::new("pin-wide", &outputs(&[(1920, true, 1.0)]));
+    let p = wide.paths();
+    fs::write(p.system_dir.join("shell-mode"), "ai-native\n").unwrap();
+    apply(&p);
+    assert!(wide.log("busctl.log").contains("--user call org.nisse.Panel /org/nisse/Panel org.nisse.Panel SetPinned b true"), "{}", wide.log("busctl.log"));
+    let small = Rig::new("pin-small", &outputs(&[(1024, true, 1.0)]));
+    let q = small.paths();
+    fs::write(q.system_dir.join("shell-mode"), "ai-native\n").unwrap();
+    apply(&q);
+    assert!(small.log("busctl.log").contains("SetPinned b false"), "{}", small.log("busctl.log"));
+    assert!(!small.log("busctl.log").contains("SetPinned b true"));
+}
+
+#[test]
+fn a_panel_that_is_not_running_does_not_break_apply() {
+    let rig = Rig::new("pin-missing", &outputs(&[(1920, true, 1.0)]));
+    let mut p = rig.paths();
+    p.busctl = "/nonexistent/busctl".to_string();
+    fs::write(p.system_dir.join("shell-mode"), "ai-native\n").unwrap();
+    let a = apply(&p);
+    assert_eq!(a.shell, Shell::AiNative, "the shell still switches when the panel cannot be reached");
 }

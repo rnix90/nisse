@@ -654,6 +654,11 @@ int main(int argc, char *argv[])
                 qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
             panelWindow->requestActivate();
         });
+        // N-940: pinned (the AI Native shell's third column) reserves its width and needs no edge strip
+        QObject::connect(&sidebar, &Sidebar::pinnedChanged, panelWindow, [&] {
+            LayerShellDock::setExclusiveZone(panelWindow, sidebar.exclusiveZone());
+            strip->setVisible(!sidebar.isPinned());
+        });
         strip->show();
         if (!demoTray && !service.claim()) {
             // another panel took the name between the check and now: hand over to it and leave
@@ -663,6 +668,8 @@ int main(int argc, char *argv[])
         startTray();
         if (action.startOpen)
             QTimer::singleShot(0, &sidebar, &Sidebar::show);
+        if (action.startPinned)
+            QTimer::singleShot(0, &sidebar, [&sidebar] { sidebar.setPinned(true); });
     } else if (panelWindow) {
         // a normal window (X11, tests, screenshots): the tray, the shortcut and a notice raise it, since there is no sidebar to slide
         // in (review N-812d: their clicks did nothing)

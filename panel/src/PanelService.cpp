@@ -19,14 +19,20 @@ PanelService::Action PanelService::actionFor(const QStringList &args, bool alrea
     const bool background = args.contains(QStringLiteral("--background")); // the login autostart
     const bool hide = args.contains(QStringLiteral("--hide"));
     const bool show = args.contains(QStringLiteral("--show"));
+    const bool pinned = args.contains(QStringLiteral("--pinned"));
     Action a;
     if (!alreadyRunning) {
         a.run = true;
+        a.startPinned = pinned;
         a.startOpen = !background && !hide; // a launch by hand (icon, shortcut) opens it; the autostart and --hide do not
         return a;
     }
     if (background)
         return a; // already running: nothing to do
+    if (pinned) {
+        a.method = QStringLiteral("Pin");
+        return a;
+    }
     a.method = hide ? QStringLiteral("Hide") : show ? QStringLiteral("Show") : QStringLiteral("Toggle");
     return a;
 }
@@ -96,4 +102,19 @@ void PanelService::ShowApprovals()
 bool PanelService::IsOpen() const
 {
     return m_sidebar->isOpen();
+}
+
+void PanelService::SetPinned(bool pinned)
+{
+    m_sidebar->setPinned(pinned);
+}
+
+void PanelService::Pin()
+{
+    m_sidebar->setPinned(true);
+}
+
+bool PanelService::IsPinned() const
+{
+    return m_sidebar->isPinned();
 }

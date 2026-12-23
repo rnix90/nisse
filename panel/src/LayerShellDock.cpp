@@ -36,6 +36,12 @@ void dockSidebar(QWindow *window, int width)
     lw->setMargins(QMargins(0, 0, -width, 0)); // start out of sight
 }
 
+void setExclusiveZone(QWindow *window, int zone)
+{
+    LayerShellQt::Window::get(window)->setExclusiveZone(zone);
+    window->requestUpdate();
+}
+
 void setBehind(QWindow *window, bool behind)
 {
     LayerShellQt::Window::get(window)->setLayer(behind ? LayerShellQt::Window::LayerBottom : LayerShellQt::Window::LayerTop);

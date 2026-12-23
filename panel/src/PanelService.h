@@ -26,6 +26,7 @@ public:
     {
         bool run = false;        // become the running panel
         bool startOpen = false;  // with the sidebar already out
+        bool startPinned = false; // --pinned: the AI Native shell's third column
         QString method;          // else: the call to make on the running panel (empty = nothing)
     };
     static Action actionFor(const QStringList &args, bool alreadyRunning);
@@ -48,6 +49,9 @@ public slots:
     Q_SCRIPTABLE void SetActivationToken(const QString &token); // the XDG_ACTIVATION_TOKEN of the launch that follows
     Q_SCRIPTABLE void ShowApprovals(); // a clicked approval notice: open the sidebar on the approvals page
     Q_SCRIPTABLE bool IsOpen() const;
+    Q_SCRIPTABLE void SetPinned(bool pinned); // N-940: the mode manager pins the panel in the AI Native shell and unpins it elsewhere
+    Q_SCRIPTABLE void Pin();                  // SetPinned(true), for a second launch with --pinned
+    Q_SCRIPTABLE bool IsPinned() const;
 
 signals:
     void approvalsRequested();

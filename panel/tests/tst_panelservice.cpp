@@ -94,6 +94,35 @@ private slots:
         QCOMPARE(service.takeActivationToken(), QString()); // used once
     }
 
+    void setPinnedDrivesTheSidebarAndIsPinnedReportsIt()
+    {
+        // the mode manager (nisse-shell-mode) pins the panel in the AI Native shell and unpins it everywhere else, over D-Bus
+        Sidebar sidebar(420, [](int) {});
+        sidebar.setAnimationMs(0);
+        PanelService service(&sidebar);
+        QVERIFY(!service.IsPinned());
+        service.SetPinned(true);
+        QVERIFY(service.IsPinned());
+        QVERIFY(sidebar.isPinned());
+        QVERIFY(service.IsOpen());
+        service.Hide();
+        QVERIFY(service.IsOpen());
+        service.SetPinned(false);
+        QVERIFY(!service.IsPinned());
+        service.Hide();
+        QVERIFY(!service.IsOpen());
+    }
+
+    void theLaunchFlagPinnedStartsItPinnedOpen()
+    {
+        const auto a = PanelService::actionFor({QStringLiteral("--pinned")}, false);
+        QVERIFY(a.run);
+        QVERIFY(a.startPinned);
+        QVERIFY(!PanelService::actionFor({}, false).startPinned);
+        // a second launch with --pinned asks the running one to pin
+        QCOMPARE(PanelService::actionFor({QStringLiteral("--pinned")}, true).method, QStringLiteral("Pin"));
+    }
+
     void theBusNamesAreTheDocumentedOnes()
     {
         QCOMPARE(QString::fromLatin1(PanelService::kService), QStringLiteral("org.nisse.Panel"));

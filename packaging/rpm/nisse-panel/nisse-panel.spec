@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        55%{?dist}
+Release:        56%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -81,6 +81,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-56
+- A pinned mode for the AI Native shell: the panel stays out as the third column and reserves its width (SetPinned and Pin over D-Bus, the --pinned flag) (N-940)
+
 * Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-55
 - Settings: an Allow Tools switch on every Ollama backend, greyed out under 7 billion parameters with the reason, and the kind gemini is now antigravity (N-923k, N-921d)
 
