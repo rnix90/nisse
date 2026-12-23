@@ -1,6 +1,6 @@
 # The AI Native shell and the three modes: design
 
-Status: DRAFT for Bert's approval (ledger N-940). Nothing in this document is built. Inputs: Bert's brief and eight decisions (`docs/planning/ai-native-shell-brief.md`), the spike that
+Status: APPROVED by Bert on 2026-12-23 after a walk through every (call) item (the answers are folded in below; where it still says (call), Bert approved the choice). Nothing in this document is built yet (ledger N-940). Inputs: Bert's brief and eight decisions (`docs/planning/ai-native-shell-brief.md`), the spike that
 ran in the live session (`docs/ai-native-shell-spike.md`, screenshots in `docs/screenshots/ai-native-spike/`).
 Lines marked **(call)** are my own choices, to be checked by Bert; everything else is his decision or a verified fact.
 
@@ -44,7 +44,9 @@ Why: Bert wants the interface to follow how the AI is actually used (watching wh
   that loads the shell and reads one notification runs on every ISO.
 - The 1080-pixel rule: AI Native needs a screen at least 1080 pixels wide.
 - Rust is preferred for new services; QML for the shell; all strings follow the repo rules (punctuation, headline case, lowercase nisse, ASCII).
-- The watching uses the local model only (`docs/local-model.md`); on a machine too small for it, the watching is off and notifications still show (**call**).
+- The watching uses the local model (`docs/local-model.md`). On a machine too small for it (about 4 GB), the person is asked once whether a cloud AI they have already set up may do the watching, with a plain
+  warning that window text would leave the computer (Bert, 2026-12-23: first choice). If they refuse, windows are read slowly in the background by whatever local model the machine can run; if it can run none, New Messages shows
+  notifications only. Nothing is sent to a cloud model without that yes.
 
 ## Approaches considered
 
@@ -85,10 +87,13 @@ How it gets built: spike first, then this design, then built whole after approva
 ### Actions widgets and the watcher
 
 - The four default widgets read the item store through one QML module (`Nisse.Inbox`) and show: Automations (the daemon's jobs and automations, N-701), Schedule (events found in what was watched, plus ones the person adds), To-Do (the person's items, plus Items moved here from New Messages), New Messages.
-- New Messages row buttons: To-Do (moves the item), Archive (hides it; an undo toast), View (raises the app's window; if the app is closed, starts it), Respond (raises the window and focuses its reply field when the accessibility tree allows, otherwise just raises it). The words are the same everywhere (**call**).
+- New Messages row buttons: To-Do (moves the item), Archive (hides it; an undo toast, approved), View (raises the app's window; if the app is closed, starts it), Respond (raises the window and focuses its reply field when the accessibility tree allows, otherwise just raises it). The words are the same everywhere (**call**).
 - Notification text arrives wrapped in HTML and the model's `count` counts groups: the module strips the markup and counts rows (spike findings).
-- The Plasma toast for the same notification: the person decides in Settings whether the shell keeps, shortens or hides it; default keep (**call**).
-- The watch list: an app is added from its own window (a nisse entry in the window's title bar menu, **call**) or from Settings; a watched window shows a small marker. Nothing in an unlisted window is read.
+- The Plasma toast for the same notification (Bert, 2026-12-23): hidden while the three columns are visible, shown again whenever a window covers them. The shell needs to know whether it is covered (KWin reports window state; a builder item).
+- The watch list (Bert, 2026-12-23: all three routes): (1) every window's title bar carries an icon, a sparkle inside a magnifying glass, grey by default; a click turns it on and puts that app in the AI watch, another click turns it off;
+  (2) a "Watch an app" button at the foot of the New Messages widget lists the open windows to tick; (3) the person can ask the AI in the Activations column ("watch Teams"). Nothing in an unlisted window is read.
+  The title-bar icon is NOT something a theme or a script can add (Plasma's decoration themes offer a fixed set of buttons). It needs either a small C++ decoration plugin or one of the existing optional buttons re-drawn and
+  re-wired; neither is verified. The plan makes this its own first spike, with routes (2) and (3) built first so the feature works whichever way the spike goes.
 - The watcher never sends anything off the computer; the model is the local one; the store is encrypted at rest with the same key as the rest of the person's nisse data (**call**, via the existing encrypted export path).
 
 ### Change This
@@ -124,6 +129,8 @@ How it gets built: spike first, then this design, then built whole after approva
 - Handheld details (open point 1) and the Android project's own design (N-D08).
 
 ## Open points
+
+0. Bert's answers on 2026-12-23 are folded in above; the title-bar icon (see the watch list) is the one new unknown they created.
 
 1. Handheld: Steam's source, what returns from Big Picture, controller input, and how the session is switched (the login manager's session list, as Bazzite does with `steamos-session-select`).
 2. The watch-list gesture, and Respond's reliability across apps.
