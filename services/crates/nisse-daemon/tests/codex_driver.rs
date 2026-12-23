@@ -182,3 +182,79 @@ async fn signed_out_says_so_plainly() {
     let events = run(fake_codex(&dir, "signedout.stderr", 1, Some("signedout.stderr")), request(Authority::Supervised, None, false)).await;
     assert!(events.iter().any(|e| matches!(e, RunEvent::Error(m) if m == "Codex is not signed in. Sign in from Settings, then try again.")), "{events:?}");
 }
+
+// N-925i: the experience line reaches a Codex turn as developer instructions (`-c developer_instructions=...`; found with the real Codex CLI 0.179.0: it is
+// added as its own developer message and Codex's own instructions stay, where `instructions` would replace them).
+
+/// The value of a `-c developer_instructions=...` pair as TOML text parses it.
+fn developer_instructions(args: &[String]) -> Option<String> {
+    let at = args.windows(2).position(|w| w[0] == "-c" && w[1].starts_with("developer_instructions="))?;
+    let toml_text = args[at + 1].replacen("developer_instructions=", "value = ", 1);
+    let table: toml::Table = toml_text.parse().unwrap_or_else(|e| panic!("not TOML: {toml_text}: {e}"));
+    Some(table["value"].as_str().expect("a string").to_string())
+}
+
+#[test]
+fn a_line_for_the_ai_goes_to_codex_as_developer_instructions_that_read_back_exactly() {
+    let line = nisse_experience::prompt_line(nisse_experience::Experience::WindowsLike).unwrap();
+    let args = CodexDriver::new().args_with(&request(Authority::Supervised, None, false), None, Some(line));
+    assert_eq!(developer_instructions(&args).as_deref(), Some(line), "{args:?}");
+    // the line carries backslashes and quotes: they must survive the TOML quoting
+    let tricky = "C:\\Users\\you and \"quoted\" text\nnext line";
+    let args = CodexDriver::new().args_with(&request(Authority::Supervised, None, false), None, Some(tricky));
+    assert_eq!(developer_instructions(&args).as_deref(), Some(tricky), "{args:?}");
+    // still before the message marker and before `resume`, where Codex reads its options
+    let resumed = CodexDriver::new().args_with(&request(Authority::Supervised, None, true), Some("abc-123"), Some(line));
+    let at = resumed.iter().position(|a| a.starts_with("developer_instructions=")).unwrap();
+    assert!(at < resumed.iter().position(|a| a == "resume").unwrap(), "{resumed:?}");
+    assert_eq!(resumed.last().map(String::as_str), Some("-"));
+}
+
+#[test]
+fn no_line_means_the_arguments_are_exactly_what_they_were() {
+    let d = CodexDriver::new();
+    for resume in [false, true] {
+        let req = request(Authority::Supervised, Some("gpt-5-codex"), resume);
+        assert_eq!(d.args_with(&req, Some("abc"), None), d.args(&req, Some("abc")));
+        assert!(developer_instructions(&d.args(&req, Some("abc"))).is_none());
+    }
+}
+
+/// A stand-in `codex` that writes its arguments one per line, then answers from a fixture.
+fn args_recording_codex(dir: &PathBuf) -> PathBuf {
+    fs::create_dir_all(dir).unwrap();
+    fs::write(dir.join("out.jsonl"), fixture("text.jsonl")).unwrap();
+    let bin = dir.join("codex");
+    fs::write(&bin, format!("#!/bin/sh\nprintf '%s\\n' \"$@\" > '{0}/args.txt'\ncat > /dev/null\ncat '{0}/out.jsonl'\n", dir.display())).unwrap();
+    fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+    bin
+}
+
+async fn args_seen(name: &str, experience_word: Option<&str>) -> Vec<String> {
+    let dir = std::env::temp_dir().join(format!("nisse-codex-{}-{name}", std::process::id()));
+    let bin = args_recording_codex(&dir);
+    let paths = nisse_experience::Paths { system: dir.join("etc-experience"), user: dir.join("user-experience"), state: dir.join("state"), hooks: dir.join("hooks") };
+    if let Some(word) = experience_word {
+        fs::write(&paths.user, format!("{word}\n")).unwrap();
+    }
+    let runner = DriverRunner::new(Arc::new(CodexDriver::new())).with_binary(bin).with_experience(paths).with_hung_after(Duration::from_secs(20));
+    let (tx, mut rx) = tokio::sync::mpsc::channel(64);
+    let task = tokio::spawn(async move { runner.run(request(Authority::Supervised, None, false), tx).await });
+    while rx.recv().await.is_some() {}
+    task.await.unwrap();
+    fs::read_to_string(dir.join("args.txt")).unwrap().lines().map(String::from).collect()
+}
+
+#[tokio::test]
+async fn a_windows_like_person_gets_the_line_on_a_real_codex_turn_and_a_unix_like_one_gets_none() {
+    let windows = args_seen("exp-windows", Some("windows-like")).await;
+    assert_eq!(
+        developer_instructions(&windows).as_deref(),
+        nisse_experience::prompt_line(nisse_experience::Experience::WindowsLike),
+        "{windows:?}"
+    );
+    for (name, word) in [("exp-unix", Some("unix-like")), ("exp-none", None)] {
+        let args = args_seen(name, word).await;
+        assert!(!args.iter().any(|a| a.starts_with("developer_instructions")), "{name}: {args:?}");
+    }
+}

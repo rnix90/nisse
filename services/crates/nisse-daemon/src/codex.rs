@@ -45,6 +45,25 @@ fn tool_name(item: &Value) -> Option<String> {
     }
 }
 
+/// `text` as a TOML basic string, which is how `-c key=value` reads a value (backslashes, quotes and control characters escaped).
+fn toml_string(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push('"');
+    for c in text.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 || c as u32 == 0x7f => out.push_str(&format!("\\u{:04X}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
 impl CliDriver for CodexDriver {
     fn name(&self) -> &'static str {
         "Codex"
@@ -55,6 +74,10 @@ impl CliDriver for CodexDriver {
     }
 
     fn args(&self, req: &RunRequest, provider_session: Option<&str>) -> Vec<String> {
+        self.args_with(req, provider_session, None)
+    }
+
+    fn args_with(&self, req: &RunRequest, provider_session: Option<&str>, instructions: Option<&str>) -> Vec<String> {
         let sandbox = match req.authority {
             Authority::Autonomous => "danger-full-access",
             Authority::Supervised => "workspace-write",
@@ -65,6 +88,11 @@ impl CliDriver for CodexDriver {
             .iter()
             .map(|s| s.to_string())
             .collect();
+        // Extra instructions are `developer_instructions`: Codex adds them as a developer message of their own and keeps its own (checked with the real CLI
+        // 0.179.0; `instructions` would replace Codex's). Before `resume` and the message marker, where Codex reads its options.
+        if let Some(line) = instructions {
+            args.extend(["-c".to_string(), format!("developer_instructions={}", toml_string(line))]);
+        }
         if let Some(model) = req.model.as_deref().filter(|m| !m.is_empty()) {
             args.extend(["-m".to_string(), model.to_string()]);
         }

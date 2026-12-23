@@ -52,6 +52,11 @@ pub trait CliDriver: Send + Sync {
     /// The arguments for one turn. `provider_session` is the CLI's own id for this conversation once a turn has given
     /// one; the message is not among the arguments (it goes on standard input).
     fn args(&self, req: &RunRequest, provider_session: Option<&str>) -> Vec<String>;
+    /// The same, with a line of instructions for the AI to carry (the person's experience, N-925i) when there is one. A CLI that has a way to take extra
+    /// instructions says how; the default ignores the line, so a CLI without one runs exactly as before.
+    fn args_with(&self, req: &RunRequest, provider_session: Option<&str>, _instructions: Option<&str>) -> Vec<String> {
+        self.args(req, provider_session)
+    }
     /// Called before every turn, for a CLI whose guard is a file in the person's home that has to be kept in place (Antigravity's hooks).
     fn prepare(&self) {}
     /// What goes on the CLI's standard input for this message. By default the message itself; a CLI that wants it wrapped (Antigravity's stream-json) says how.
@@ -71,6 +76,8 @@ pub struct DriverRunner {
     hung_after: Duration,
     state_file: Option<PathBuf>,
     sessions: Mutex<HashMap<String, String>>,
+    /// Where this person's experience is read from, for the line the AI is told about it (N-925i).
+    experience: nisse_experience::Paths,
 }
 
 impl DriverRunner {
@@ -81,7 +88,14 @@ impl DriverRunner {
             hung_after: DEFAULT_HUNG_AFTER,
             state_file: None,
             sessions: Mutex::new(HashMap::new()),
+            experience: nisse_experience::Paths::from_env(),
         }
+    }
+
+    /// Reads the person's experience from these files (tests).
+    pub fn with_experience(mut self, paths: nisse_experience::Paths) -> DriverRunner {
+        self.experience = paths;
+        self
     }
 
     /// The CLI at this path instead of the one on `PATH`.
@@ -144,7 +158,9 @@ impl AgentRunner for DriverRunner {
             Some(path) => Command::new(path),
             None => Command::new(self.driver.binary()),
         };
-        cmd.args(self.driver.args(&req, known.as_deref()));
+        // the person's experience (N-925i): the Windows-like one is told to the AI as the Claude Code runs are (N-925e); Unix-like adds nothing
+        let line = nisse_experience::prompt_line(self.experience.effective().0);
+        cmd.args(self.driver.args_with(&req, known.as_deref(), line));
         cmd.envs(req.env.iter().map(|(k, v)| (k.as_str(), v.as_str())));
         // The machine-wide audit hook skips runs that carry this (N-226), as for Claude Code runs.
         cmd.env("NISSE_SESSION", &req.session_id);

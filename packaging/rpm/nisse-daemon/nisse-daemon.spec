@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        62%{?dist}
+Release:        63%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -153,6 +153,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-63
+- The Windows-like experience's line reaches a Codex turn as developer instructions; Unix-like turns are unchanged (N-925i)
+
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-62
 - The Activity signal: a plain phrase for the tool a turn has just started (N-901p)
 

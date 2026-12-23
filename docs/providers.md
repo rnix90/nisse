@@ -225,3 +225,5 @@ and says what a script tells it to. That makes the CLI's own output, and its hoo
   `XAI_API_BASE_URL`, `XAI_API_HOST` and `GROK_BASE_URL` changed nothing (a logging server saw no request), so no stand-in model server was possible.
 - It reads Claude Code's skills folder (`[claude]` entries in `grok inspect`), so a person's `~/.claude/skills` appear in Grok too.
 - The driver (N-921e) waits for a decision on where its event shapes come from: OVERNIGHT-QUESTIONS 10.
+
+- **Extra instructions (N-925i, 2026-12-23).** `codex exec -c 'developer_instructions="..."'` adds a developer message of its own to the request and keeps Codex's own instructions; `-c instructions=...` replaces them, so nisse never uses it. The value is a TOML string, so backslashes and quotes are escaped (the experience line has `C:\Users`). Seen in the request body the stand-in model logged.
