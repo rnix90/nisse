@@ -3,6 +3,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -37,6 +38,65 @@ const Provider &claudeCode()
     return p;
 }
 
+// The pick made at setup (N-921g): claude, openai, google, xai, api or local; anything else counts as claude.
+struct Pick {
+    QString name;    // the vendor's name, as the person reads it
+    QString cli;     // the program, and what its sign-in mark is called
+    QString backend; // the backend label the setup's template gives it
+};
+
+QString firstLine(const QString &path)
+{
+    QFile f(path);
+    return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readLine(64)).trimmed() : QString();
+}
+
+// The person's own pick (the AI picker writes ~/.config/nisse/provider), else what setup recorded for the whole system.
+QString chosenProvider()
+{
+    static const QStringList picks = {QStringLiteral("openai"), QStringLiteral("google"), QStringLiteral("xai"), QStringLiteral("api"), QStringLiteral("local")};
+    const QByteArray xdg = qgetenv("XDG_CONFIG_HOME");
+    const QString mine = firstLine((xdg.isEmpty() ? QDir::homePath() + QStringLiteral("/.config") : QString::fromLocal8Bit(xdg)) + QStringLiteral("/nisse/provider"));
+    if (picks.contains(mine))
+        return mine;
+    const QByteArray forced = qgetenv("NISSE_PROVIDER_FILE");
+    const QString v = firstLine(forced.isEmpty() ? QStringLiteral("/var/lib/nisse/provider") : QString::fromLocal8Bit(forced));
+    return picks.contains(v) ? v : QStringLiteral("claude");
+}
+
+// The picks that have a program of their own to install and sign in. api and local have none; claude is the table above.
+bool cloudPick(const QString &pick, Pick *out)
+{
+    if (pick == QLatin1String("openai"))
+        *out = {QStringLiteral("OpenAI"), QStringLiteral("codex"), QStringLiteral("openai")};
+    else if (pick == QLatin1String("google"))
+        *out = {QStringLiteral("Google"), QStringLiteral("agy"), QStringLiteral("google")};
+    else if (pick == QLatin1String("xai"))
+        *out = {QStringLiteral("xAI Grok Build"), QStringLiteral("grok"), QStringLiteral("xai")};
+    else
+        return false;
+    return true;
+}
+
+QString findPickProgram(const Pick &p)
+{
+    const QByteArray forced = qgetenv("NISSE_PROVIDER_BIN");
+    if (!forced.isEmpty())
+        return QFileInfo(QString::fromLocal8Bit(forced)).isExecutable() ? QString::fromLocal8Bit(forced) : QString();
+    for (const QString &d : {QDir::homePath() + QStringLiteral("/.local/bin"), QDir::homePath() + QStringLiteral("/.grok/bin")})
+        if (QFileInfo(d + QLatin1Char('/') + p.cli).isExecutable())
+            return d + QLatin1Char('/') + p.cli;
+    return QStandardPaths::findExecutable(p.cli);
+}
+
+// nisse's setup window leaves this mark when a sign-in in its terminal ended well (ProviderSetup in nisse-welcome)
+bool signedInMark(const Pick &p)
+{
+    const QByteArray state = qgetenv("XDG_STATE_HOME");
+    const QString base = state.isEmpty() ? QDir::homePath() + QStringLiteral("/.local/state") : QString::fromLocal8Bit(state);
+    return QFile::exists(base + QStringLiteral("/nisse/") + p.cli + QStringLiteral("-signed-in"));
+}
+
 QString findProgram(const Provider &p)
 {
     const QByteArray forced = qgetenv(p.envProgram.toLatin1().constData());
@@ -62,6 +122,9 @@ bool AiSetup::cardVisible() const
 {
     if (m_state == QLatin1String("missing"))
         return true;
+    Pick pick;
+    if (cloudPick(chosenProvider(), &pick))
+        return m_state == QLatin1String("signed-out") && m_backend == pick.backend;
     // signing in matters only when the work goes through the person's Claude account; a local model needs the program but no account, and
     // while the backend is not known yet there is nothing to say
     return m_state == QLatin1String("signed-out") && m_backend == claudeCode().subscriptionBackend;
@@ -69,6 +132,9 @@ bool AiSetup::cardVisible() const
 
 QString AiSetup::headline() const
 {
+    Pick pick;
+    if (cloudPick(chosenProvider(), &pick))
+        return m_state == QLatin1String("signed-out") ? tr("Sign In to %1").arg(pick.name) : tr("Set Up Your AI");
     if (m_state == QLatin1String("signed-out"))
         return tr("Sign In to %1").arg(claudeCode().name);
     return tr("Set Up %1").arg(claudeCode().name);
@@ -76,6 +142,12 @@ QString AiSetup::headline() const
 
 QString AiSetup::sentence() const
 {
+    Pick pick;
+    if (cloudPick(chosenProvider(), &pick)) {
+        if (m_state == QLatin1String("signed-out"))
+            return tr("Sign in to start chatting.");
+        return !m_installSentence.isEmpty() ? m_installSentence : tr("%1 is not installed yet. Set it up to start chatting.").arg(pick.name);
+    }
     if (m_state == QLatin1String("signed-out"))
         return tr("Sign in with your Claude account to start chatting.");
     if (!m_installSentence.isEmpty())
@@ -85,6 +157,9 @@ QString AiSetup::sentence() const
 
 QString AiSetup::button() const
 {
+    Pick pick;
+    if (cloudPick(chosenProvider(), &pick))
+        return m_state == QLatin1String("signed-out") ? tr("Sign In") : tr("Set Up Your AI");
     if (m_state == QLatin1String("signed-out"))
         return tr("Sign In");
     return tr("Set Up %1").arg(claudeCode().name);
@@ -126,6 +201,20 @@ void AiSetup::refresh()
         m_status->kill();
         m_status->deleteLater();
         m_status = nullptr;
+    }
+    // the local model and Other API Key have no program to install or sign in here; the other picks are checked by their program and the sign-in mark
+    const QString pickName = chosenProvider();
+    if (pickName == QLatin1String("local") || pickName == QLatin1String("api")) {
+        setState(QStringLiteral("ready"));
+        return;
+    }
+    Pick pick;
+    if (cloudPick(pickName, &pick)) {
+        if (findPickProgram(pick).isEmpty())
+            setState(QStringLiteral("missing"));
+        else
+            setState(signedInMark(pick) ? QStringLiteral("ready") : QStringLiteral("signed-out"));
+        return;
     }
     const QString program = findProgram(claudeCode());
     if (program.isEmpty()) {

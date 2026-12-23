@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
-# N-515a: the live desktop's "Install Claude Code" icon. Needs only sh.
+# N-515a, N-901n item 2: the live desktop's "Set Up Your AI" icon (it was "Install Claude Code"). Needs only sh.
 #   bash tests/rpm/test_live_desktop.sh
 set -u
 cd "$(dirname "$0")/../.."
@@ -18,8 +18,8 @@ mkdir -p "$tmp/launchers"; cp "$d/nisse-install-claude-code.desktop" "$tmp/launc
 HOME="$tmp/live" NISSE_CMDLINE="ro quiet rd.live.image" NISSE_LIVE_LAUNCHERS="$tmp/launchers" sh "$script"
 [ -f "$tmp/live/Desktop/nisse-install-claude-code.desktop" ] && ok "on live media the launcher is put on the desktop" || bad "no launcher on the live desktop"
 [ -x "$tmp/live/Desktop/nisse-install-claude-code.desktop" ] && ok "and it is executable (Plasma runs only trusted launchers)" || bad "not executable"
-grep -qx 'Name=Install Claude Code' "$tmp/live/Desktop/nisse-install-claude-code.desktop" && ok "it is called Install Claude Code" || bad "wrong name"
-grep -qx 'Exec=nisse-welcome --claude' "$tmp/live/Desktop/nisse-install-claude-code.desktop" && ok "it opens the setup window, without the login policy" || bad "wrong exec"
+grep -qx 'Name=Set Up Your AI' "$tmp/live/Desktop/nisse-install-claude-code.desktop" && ok "it is called Set Up Your AI, not after one provider" || bad "wrong name"
+grep -qx 'Exec=nisse-welcome --claude --pick' "$tmp/live/Desktop/nisse-install-claude-code.desktop" && ok "it opens the list of AIs to pick from, without the login policy" || bad "wrong exec"
 
 echo "# edited by the person" >> "$tmp/live/Desktop/nisse-install-claude-code.desktop"
 HOME="$tmp/live" NISSE_CMDLINE="rd.live.image" NISSE_LIVE_LAUNCHERS="$tmp/launchers" sh "$script"

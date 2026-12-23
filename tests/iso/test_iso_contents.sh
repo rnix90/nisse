@@ -840,6 +840,12 @@ grep -q 'id="org.nisse.eye.remove"' "$root/usr/share/polkit-1/actions/org.nisse.
 
 # The eye (N-621): the choice and its installer are in the image, and no model or eye setting comes with it.
 [ -f "$root/usr/share/nisse/choices.d/82-eye.toml" ] && [ -x "$root/usr/libexec/nisse/nisse-fetch-ollama" ] && [ -x "$root/usr/libexec/nisse/nisse-eye-setup" ] || fail "the Eye choice is not in the image (N-621)"
+# the AI provider choice on the setup page (N-921g): the manifest, the script that applies it, a template per pick, and the first-login window's picker
+[ -f "$root/usr/share/nisse/choices.d/79-provider.toml" ] && [ -x "$root/usr/libexec/nisse/nisse-provider-setup" ] || fail "the AI provider choice is not in the image (N-921g)"
+for pick in claude openai google xai api local; do
+    [ -f "$root/usr/share/nisse/providers/$pick.toml" ] || fail "the $pick provider template is not in the image (N-921g)"
+done
+grep -q -- '--pick' "$root/usr/share/nisse/live/nisse-install-claude-code.desktop" || fail "the live icon does not open the AI picker (N-901n item 2)"
 [ ! -e "$root/etc/nisse/eye.toml" ] && [ ! -e "$root/opt/ollama" ] || fail "the image ships a local eye already set up (N-621)"
 grep -q '^nisse-ollama:' "$root/etc/passwd" || fail "the local model's account is not in the image (N-621)"
 [ -f "$root/usr/lib/systemd/system/nisse-eye-install.service" ] || fail "the local eye's background install is not in the image (N-621)"

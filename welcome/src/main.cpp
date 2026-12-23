@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // nisse-welcome: the Claude Code setup window (N-515c) and, later, the welcome tour (N-515).
 //   nisse-welcome --tour [--auto]   the welcome tour (N-515); with --auto it opens only at the first login, never on live media
-//   nisse-welcome --claude          the Claude Code setup window, opened by hand
-//   nisse-welcome --claude --auto   the same, started at login: it opens only if Claude Code is missing or signed out, never on live media
+//   nisse-welcome --claude          the AI setup window, opened by hand: for the provider picked at setup (N-921g); Claude Code's own window when that is Claude
+//   nisse-welcome --claude --auto   the same, started at login: it opens only if the program is missing or signed out, never on live media
 //                                   and never twice (Policy.h)
 #include "ClaudeSetup.h"
 #include "Policy.h"
+#include "ProviderSetup.h"
 
 #include <QClipboard>
 #include <QCommandLineParser>
@@ -15,6 +16,8 @@
 #include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+
+#include <type_traits>
 
 class Helper : public QObject
 {
@@ -42,9 +45,11 @@ int main(int argc, char *argv[])
 
     QCommandLineParser parser;
     QCommandLineOption claude(QStringLiteral("claude"), QStringLiteral("Open the Claude Code setup window."));
+    QCommandLineOption pick(QStringLiteral("pick"), QStringLiteral("Start with the list of AIs to pick from."));
     QCommandLineOption tour(QStringLiteral("tour"), QStringLiteral("Open the welcome tour."));
     QCommandLineOption autoStart(QStringLiteral("auto"), QStringLiteral("Started at login: open only when wanted."));
     parser.addOption(claude);
+    parser.addOption(pick);
     parser.addOption(tour);
     parser.addOption(autoStart);
     parser.addHelpOption();
@@ -56,6 +61,9 @@ int main(int argc, char *argv[])
         parser.showHelp(1);
     }
     ClaudeSetup setup;
+    ProviderSetup providerSetup;
+    // Claude has its own window and checks; every other pick (N-921g) goes through ProviderSetup
+    const bool otherProvider = providerSetup.provider() != QLatin1String("claude");
     Helper helper;
     const bool automatic = parser.isSet(autoStart);
     const QString stateDir = Policy::stateDir();
@@ -63,6 +71,9 @@ int main(int argc, char *argv[])
 
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("claudeSetup"), &setup);
+    engine.rootContext()->setContextProperty(QStringLiteral("providerSetup"), &providerSetup);
+    // the picker first (the live session has no setup page); never from the login check, which is only for a pick already made
+    engine.rootContext()->setContextProperty(QStringLiteral("pickerMode"), parser.isSet(pick) && !parser.isSet(autoStart));
     engine.rootContext()->setContextProperty(QStringLiteral("helper"), &helper);
     engine.rootContext()->setContextProperty(QStringLiteral("liveSession"), Policy::isLive(cmdline));
     // a window that exists but is not shown yet, so the automatic mode can look first
@@ -89,20 +100,33 @@ int main(int argc, char *argv[])
         if (Policy::isLive(cmdline) || Policy::dismissed(stateDir)) {
             return 0;
         }
-        QObject::connect(&setup, &ClaudeSetup::stateChanged, &app, [&] {
-            if (setup.busy()) {
-                return;
-            }
-            if (Policy::openAtLogin(cmdline, stateDir, setup.state(), Policy::bootId())) {
-                Policy::markDismissed(stateDir);
-                window->setProperty("visible", true);
-            } else {
-                app.quit();
-            }
-            QObject::disconnect(&setup, &ClaudeSetup::stateChanged, nullptr, nullptr);
-        });
+        // the same decision for whichever object does the checking: wait until it is not busy, then open or quit, once
+        auto decide = [&](auto &checker) {
+            using T = std::remove_reference_t<decltype(checker)>;
+            QObject::connect(&checker, &T::stateChanged, &app, [&] {
+                if (checker.busy()) {
+                    return;
+                }
+                if (Policy::openAtLogin(cmdline, stateDir, checker.state(), Policy::bootId())) {
+                    Policy::markDismissed(stateDir);
+                    window->setProperty("visible", true);
+                } else {
+                    app.quit();
+                }
+                QObject::disconnect(&checker, &T::stateChanged, nullptr, nullptr);
+            });
+        };
+        if (otherProvider) {
+            decide(providerSetup);
+        } else {
+            decide(setup);
+        }
     }
-    setup.refresh();
+    if (otherProvider) {
+        providerSetup.refresh();
+    } else {
+        setup.refresh();
+    }
     return app.exec();
 }
 

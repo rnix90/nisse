@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Install Claude Code
-Comment=Download Claude Code and sign in to it.
-Exec=nisse-welcome --claude
+Name=Set Up Your AI
+Comment=Pick your AI, download it and sign in to it.
+Exec=nisse-welcome --claude --pick
 Icon=nisse-assistant
 Terminal=false
 Categories=Utility;

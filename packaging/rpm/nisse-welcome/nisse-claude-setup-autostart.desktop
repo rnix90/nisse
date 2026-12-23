@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Claude Code Setup
-Comment=Opens the Claude Code setup window at login, once, when Claude Code is missing or signed out.
+Name=Set Up Your AI
+Comment=Opens the AI setup window at login, once, when the AI you picked is missing or signed out.
 Exec=nisse-welcome --claude --auto
 Icon=nisse-assistant
 Terminal=false

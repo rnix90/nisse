@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# nisse-provider-template: a file made from this one may be replaced by the AI picker; a file without this line is a person's own and never is.
+# nisse's system backends when Claude was picked on the setup page (N-921g). nisse-provider-setup copies this to /etc/nisse/backends.toml. A person's own
+# backends.toml (Settings writes one) takes the place of it. With the internet away, every cloud pick steps down to the local model.
+main = "max"
+offline = "local"
+
+[[backends]]
+name = "max"
+kind = "max"
+
+[[backends]]
+name = "local"
+kind = "ollama"
+base_url = "http://127.0.0.1:11436"
+model = "qwen3-vl:2b-instruct"

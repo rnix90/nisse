@@ -15,6 +15,13 @@ for f in /usr/bin/nisse-fetch-claude /usr/bin/nisse-fetch-provider /usr/lib/syst
          /usr/lib/systemd/system/nisse-flatpak-remotes.service /usr/lib/systemd/system-preset/82-nisse-flatpak.preset; do
     printf '%s\n' "$files" | grep -qxF "$f" || fail "RPM lacks $f"
 done
+# the provider choice (N-921g): the script, the manifest setup lists, and one template per pick
+for f in /usr/libexec/nisse/nisse-provider-setup /usr/share/nisse/choices.d/79-provider.toml \
+         /usr/share/nisse/providers/claude.toml /usr/share/nisse/providers/openai.toml /usr/share/nisse/providers/google.toml \
+         /usr/share/nisse/providers/xai.toml /usr/share/nisse/providers/api.toml /usr/share/nisse/providers/local.toml; do
+    printf '%s\n' "$files" | grep -qxF "$f" || fail "RPM lacks $f"
+done
+rpm -qp --qf '[%{FILEMODES:perms} %{FILENAMES}\n]' "$rpmf" | grep -q '^-rwxr-xr-x /usr/libexec/nisse/nisse-provider-setup$' || fail "nisse-provider-setup must be executable"
 member usr/lib/systemd/user-preset/81-nisse-firstboot.preset | grep -qx 'enable nisse-fetch-claude.service' || fail "preset must enable nisse-fetch-claude.service for users"
 # A live session must not download Claude Code into RAM or add Flatpak remotes: both units skip live media.
 member usr/lib/systemd/user/nisse-fetch-claude.service | grep -qx 'ConditionKernelCommandLine=!rd.live.image' || fail "the Claude fetch unit must skip live media"

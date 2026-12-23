@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        58%{?dist}
+Release:        59%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -81,6 +81,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-59
+- The Set Up card follows the provider picked at setup (N-921g): for OpenAI, Google and xAI Grok Build it reads "Set Up Your AI" or "Sign In to NAME" and checks the program and the sign-in mark, never Claude Code; the local model and Other API Key show no card
+
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-58
 - The chat shows that the AI is working and what it is doing, keeps the newest line in view while a reply grows (unless the person scrolled up), and says when an action waits for the person's OK, with a Review button (N-901p)
 

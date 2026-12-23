@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Which company's AI works for the person (ledger N-921g, docs/providers.md). Before the Eye (order 82). Every cloud pick carries the plain notice
+# of where the person's work goes and the vendor's own terms, so setup asks for Accept first (the default, Claude, cannot carry terms: it says the same in its description); nothing is installed here: the program is fetched
+# and signed in as the person at the first login ("Set Up Your AI"). Until that is done the local model answers.
+id = "provider"
+title = "Your AI"
+description = "Which company's AI works for you. You sign in after your first login, and the local model answers until then."
+stage = "firstboot"
+order = 79
+kind = "enum"
+default = "claude"
+
+[[options]]
+value = "claude"
+title = "Claude"
+description = "Anthropic's Claude, signed in with your Claude account. What you type and the files the AI reads are sent to Anthropic. Their terms are at https://www.anthropic.com/legal/consumer-terms."
+
+[[options]]
+value = "openai"
+title = "OpenAI"
+description = "OpenAI's Codex, signed in with your ChatGPT account."
+terms = """
+Where your work goes: what you type and the files the AI reads are sent to OpenAI.
+
+What this installs: OpenAI's Codex program, from OpenAI's own installer, into your home folder at your first login. You then sign in with your ChatGPT account or an OpenAI key.
+
+Their terms: https://openai.com/policies/terms-of-use/ and the privacy policy at https://openai.com/policies/privacy-policy/. Accepting means you agree to them.
+
+The guard: nisse's guard checks each action before it runs and writes the audit log, as it does for Claude. Screenshots are described by the local model, not by OpenAI.
+"""
+
+[[options]]
+value = "google"
+title = "Google"
+description = "Google's Antigravity, signed in with your Google account."
+terms = """
+Where your work goes: what you type and the files the AI reads are sent to Google.
+
+What this installs: Google's Antigravity program, from Google's own installer, into your home folder at your first login. You then sign in with your Google account.
+
+Their terms: https://policies.google.com/terms and the privacy policy at https://policies.google.com/privacy. Accepting means you agree to them. Google's own pages disagree on whether another program may start Antigravity on your account, so read them first.
+
+The guard: nisse's guard checks each action, but Google offers no way to lock it in place, so you can remove it. nisse runs Antigravity in its sandbox unless you set the AI to Autonomous. Screenshots are described by the local model.
+"""
+
+[[options]]
+value = "xai"
+title = "xAI Grok Build"
+description = "xAI's Grok Build, signed in with your xAI account."
+terms = """
+Where your work goes: what you type and the files the AI reads are sent to xAI.
+
+What this installs: xAI's Grok Build program, from xAI's own installer, into your home folder at your first login. You then sign in with your xAI account or an xAI key.
+
+Their terms: https://x.ai/legal/terms-of-service and the privacy policy at https://x.ai/legal/privacy-policy. Accepting means you agree to them.
+
+The guard: nisse puts its guard in the files Grok reads first. That has not been confirmed with a real Grok yet. Screenshots are described by the local model.
+"""
+
+[[options]]
+value = "api"
+title = "Other API Key"
+description = "Another company's AI, such as DeepSeek, with a key you paste in."
+terms = """
+Where your work goes: what you type and the files the AI reads are sent to the company whose address and key you give. nisse cannot name it before you do.
+
+What this does: at your first login you enter the company's address, a model name and the key. The key is kept in your KDE wallet, never in a file. Claude Code is the program that talks to it.
+
+Their terms: read the terms and privacy policy of the company you choose before you use it.
+
+The guard: nisse's guard checks each action before it runs and writes the audit log, as it does for Claude.
+"""
+
+[[options]]
+value = "local"
+title = "Local Model"
+description = "A small AI that runs on this computer. Nothing leaves it."
+
+[apply]
+command = ["/usr/libexec/nisse/nisse-provider-setup", "{value}"]
+status = ["/usr/libexec/nisse/nisse-provider-setup", "status"]

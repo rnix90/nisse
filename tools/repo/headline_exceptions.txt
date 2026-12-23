@@ -35,3 +35,7 @@ panel/src/AiSetup.cpp | Set Up %1 | a card heading and button: %1 is the product
 panel/qml/ConfigView.qml | Provider account | a value that sits inside a sentence, like "Max account" and "this computer"
 panel/qml/SessionTabs.qml | Provider account | a value that sits inside a sentence, like "Max account" and "this computer"
 panel/qml/ConfigView.qml | Key from the provider | a placeholder hint in an empty text box, not a heading
+packaging/rpm/nisse-welcome/nisse-claude-setup-autostart.desktop | Set Up Your AI | a phrasal verb: Set Up keeps its capital as the wording Bert chose for the AI setup window (N-901n item 2), like Set Up %1
+packaging/rpm/nisse-welcome/nisse-claude-setup.desktop | Set Up Your AI | a phrasal verb: Set Up keeps its capital as the wording Bert chose for the AI setup window (N-901n item 2), like Set Up %1
+packaging/rpm/nisse-welcome/nisse-install-claude-code.desktop | Set Up Your AI | a phrasal verb: Set Up keeps its capital as the wording Bert chose for the AI setup window (N-901n item 2), like Set Up %1
+panel/src/AiSetup.cpp | Set Up Your AI | a phrasal verb: Set Up keeps its capital as the wording Bert chose for the AI setup window (N-901n item 2), like Set Up %1

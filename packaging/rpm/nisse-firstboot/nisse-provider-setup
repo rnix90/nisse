@@ -1,0 +1,38 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The AI provider choice on the setup page (ledger N-921g, docs/providers.md). nisse-choices runs it as root:
+#   nisse-provider-setup VALUE   claude, openai, google, xai, api or local: make that pick the system's backends
+#   nisse-provider-setup status  the pick last applied, claude when none
+# It copies the pick's template to /etc/nisse/backends.toml (what a person with no file of their own gets) and keeps the pick in
+# /var/lib/nisse/provider, which the first-login "Set Up Your AI" window reads to install and sign in the right program. It installs
+# nothing and signs nobody in: that is done as the person, after the first login. NISSE_ROOT is for tests.
+set -u
+umask 022
+root="${NISSE_ROOT:-}"
+templates="$root/usr/share/nisse/providers"
+target="$root/etc/nisse/backends.toml"
+state="$root/var/lib/nisse/provider"
+
+case "${1-}" in
+    status)
+        v="$(cat "$state" 2>/dev/null)"
+        case "$v" in claude|openai|google|xai|api|local) echo "$v" ;; *) echo claude ;; esac
+        exit 0
+        ;;
+    claude|openai|google|xai|api|local) ;;
+    *) echo "nisse-provider-setup: unknown provider" >&2; exit 2 ;;
+esac
+
+pick="$1"
+[ -f "$templates/$pick.toml" ] || { echo "nisse-provider-setup: no template for $pick" >&2; exit 1; }
+mkdir -p "$root/etc/nisse" "$root/var/lib/nisse" || exit 1
+# write beside the target, then rename, so a reader never sees half a file
+tmp="$(mktemp "$root/etc/nisse/.backends.XXXXXX")" || exit 1
+if ! cp "$templates/$pick.toml" "$tmp" || ! chmod 0644 "$tmp" || ! mv -f "$tmp" "$target"; then
+    rm -f "$tmp"
+    echo "nisse-provider-setup: could not write the backends file" >&2
+    exit 1
+fi
+tmp="$(mktemp "$root/var/lib/nisse/.provider.XXXXXX")" || exit 1
+printf '%s\n' "$pick" > "$tmp" && chmod 0644 "$tmp" && mv -f "$tmp" "$state" || { rm -f "$tmp"; exit 1; }
+echo "nisse-provider-setup: $pick"

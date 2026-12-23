@@ -3,7 +3,7 @@
 
 Name:           nisse-firstboot
 Version:        0.1
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        First-boot jobs: fetch Claude Code, add the Flathub remote
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -21,6 +21,8 @@ Source3:        nisse-flatpak-remotes
 Source4:        nisse-flatpak-remotes.service
 Source5:        82-nisse-flatpak.preset
 Source6:        nisse-fetch-provider
+Source7:        nisse-provider-setup
+Source8:        choice-provider.toml
 
 %description
 A user service that downloads Claude Code with Anthropic's own installer the
@@ -37,6 +39,11 @@ mkdir -p licenses
 install -pm 0644 %{nisse_root}/LICENSE licenses/LICENSE
 install -Dpm 0755 %{SOURCE0} %{buildroot}%{_bindir}/nisse-fetch-claude
 install -Dpm 0755 %{SOURCE6} %{buildroot}%{_bindir}/nisse-fetch-provider
+install -Dpm 0755 %{SOURCE7} %{buildroot}%{_libexecdir}/nisse/nisse-provider-setup
+install -Dpm 0644 %{SOURCE8} %{buildroot}%{_datadir}/nisse/choices.d/79-provider.toml
+for p in claude openai google xai api local; do
+    install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-firstboot/providers/$p.toml %{buildroot}%{_datadir}/nisse/providers/$p.toml
+done
 install -Dpm 0644 %{SOURCE1} %{buildroot}%{_userunitdir}/nisse-fetch-claude.service
 install -Dpm 0644 %{SOURCE2} %{buildroot}%{_userpresetdir}/81-nisse-firstboot.preset
 install -Dpm 0755 %{SOURCE3} %{buildroot}%{_bindir}/nisse-flatpak-remotes
@@ -55,6 +62,11 @@ install -Dpm 0644 %{SOURCE5} %{buildroot}%{_presetdir}/82-nisse-flatpak.preset
 %license licenses/LICENSE
 %{_bindir}/nisse-fetch-claude
 %{_bindir}/nisse-fetch-provider
+%{_libexecdir}/nisse/nisse-provider-setup
+%dir %{_datadir}/nisse
+%dir %{_datadir}/nisse/choices.d
+%{_datadir}/nisse/choices.d/79-provider.toml
+%{_datadir}/nisse/providers
 %{_userunitdir}/nisse-fetch-claude.service
 %{_userpresetdir}/81-nisse-firstboot.preset
 %{_bindir}/nisse-flatpak-remotes
@@ -62,6 +74,9 @@ install -Dpm 0644 %{SOURCE5} %{buildroot}%{_presetdir}/82-nisse-flatpak.preset
 %{_presetdir}/82-nisse-flatpak.preset
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-7
+- The setup page's AI provider choice (N-921g): nisse-provider-setup writes the pick's template as the system backends file and remembers the pick; the manifest carries each vendor's notice and terms
+
 * Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-6
 - nisse-fetch-provider codex|grok: installs another provider's program from its vendor's own installer into the person's home, with the same exit codes and status file as nisse-fetch-claude (N-921i)
 

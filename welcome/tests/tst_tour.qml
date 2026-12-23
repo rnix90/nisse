@@ -37,7 +37,7 @@ TestCase {
 
     function test_the_pages_cover_what_the_ledger_asks_for() {
         var ids = Tour.pages.map(p => p.id);
-        compare(ids, ["welcome", "panel", "claude", "backend", "setup", "remote", "about", "done"]);
+        compare(ids, ["welcome", "panel", "ai", "backend", "setup", "remote", "about", "done"]);
     }
 
     // N-902a: the notice Fedora's trademark rules ask for (docs/fedora-trademark-rules.md), where a person sees it, and nowhere is nisse called a Fedora product
@@ -54,6 +54,14 @@ TestCase {
         for (var i = 0; i < Tour.pages.length; ++i) {
             var t = Tour.pages[i].title + " " + Tour.pages[i].line + " " + Tour.pages[i].body;
             verify(!/Fedora Linux|Fedora-based|Fedora based|based on Fedora/i.test(t), Tour.pages[i].id + ": " + t);
+        }
+    }
+
+    // N-901n item 2: the tour does not assume one company's AI; Claude Code is named nowhere in it (Claude is one provider in the list)
+    function test_the_tour_does_not_assume_claude() {
+        for (var i = 0; i < Tour.pages.length; ++i) {
+            var t = Tour.pages[i].title + " " + Tour.pages[i].line + " " + Tour.pages[i].body + " " + (Tour.pages[i].action || "");
+            verify(!/Claude Code/.test(t), Tour.pages[i].id + ": " + t);
         }
     }
 
@@ -159,12 +167,12 @@ TestCase {
         compare(done, 1);
     }
 
-    function test_only_the_claude_page_has_the_setup_button_and_it_asks_for_the_window() {
+    function test_only_the_ai_page_has_the_setup_button_and_it_asks_for_the_window() {
         var v = createTemporaryObject(viewComp, tc, {index: 2});
         var asked = 0;
         v.openClaudeSetupRequested.connect(function () { asked++ });
         verify(find(v, "actionButton").visible);
-        compare(find(v, "actionButton").text, "Open Claude Code Setup");
+        compare(find(v, "actionButton").text, "Set Up Your AI");
         find(v, "actionButton").clicked();
         compare(asked, 1);
         v.index = 3;
@@ -207,7 +215,8 @@ TestCase {
         // the window never goes below what the view needs (Tour.qml: minimumHeight), and that stays a compact window
         verify(v.implicitHeight <= 500, "the view needs " + v.implicitHeight)
         v.height = Math.max(v.height, v.implicitHeight)
-        var order = ["title", "line", "body", "moreButton", "actionButton", "backButton"];
+        // the paragraph scrolls inside its box: the box is what must not meet its neighbours, not the whole text inside it
+        var order = ["title", "line", "bodyScroll", "moreButton", "actionButton", "backButton"];
         for (var page = 0; page < Tour.count(); ++page) {
             for (var more = 0; more < 2; ++more) {
                 v.index = page;

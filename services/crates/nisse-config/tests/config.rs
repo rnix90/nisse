@@ -1138,3 +1138,30 @@ fn a_parameter_size_is_read_from_ollamas_words() {
     assert_eq!(parameter_billions("big"), None);
     assert_eq!(parameter_billions("-3B"), None);
 }
+
+// N-921g: what the setup page's provider choice writes as the system's backends file. Each template is loaded by the real loader, so a template
+// the daemon would refuse (and so fall back to the Max account without a word) is caught here.
+#[test]
+fn every_provider_template_loads_and_names_its_main_backend() {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../packaging/rpm/nisse-firstboot/providers");
+    let expect = [
+        ("claude", BackendKind::Max),
+        ("openai", BackendKind::Codex),
+        ("google", BackendKind::Antigravity),
+        ("xai", BackendKind::Grok),
+        ("api", BackendKind::Ollama),
+        ("local", BackendKind::Ollama),
+    ];
+    for (name, kind) in expect {
+        let path = dir.join(format!("{name}.toml"));
+        let cfg = load(&path).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        assert_eq!(cfg.main_backend().kind, kind, "{name}: main backend");
+        // every pick keeps the Max account listed, so Settings can still switch to it, and the local model for the offline step-down
+        assert!(cfg.backends.iter().any(|b| b.kind == BackendKind::Max), "{name}: Max stays listed");
+        assert_eq!(cfg.offline.as_deref(), Some("local"), "{name}: offline step-down");
+        // pictures of the screen go to the local model for every pick but Claude: the provider CLIs cannot look at them (the terms say so)
+        if name != "claude" {
+            assert!(matches!(cfg.eye(None), Eye::Model(ref b) if b.name == "local"), "{name}: the local model is the eye");
+        }
+    }
+}

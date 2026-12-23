@@ -55,7 +55,11 @@ private:
     }
 
 private slots:
-    void initTestCase() { QVERIFY(dir.isValid()); }
+    void initTestCase()
+    {
+        QVERIFY(dir.isValid());
+        qputenv("NISSE_PROVIDER_FILE", dir.filePath("no-pick-yet").toLocal8Bit()); // nothing picked: Claude
+    }
 
     void claudeNotInstalledAsksToSetItUp()
     {
@@ -190,6 +194,124 @@ private slots:
         s->setBackend(QStringLiteral("max"));
         QVERIFY(s->cardVisible());
         QVERIFY(changed.count() >= 1);
+    }
+
+private:
+    // N-921g: the provider picked at setup. Anything but Claude is checked by its program and the sign-in mark nisse's setup window leaves, not by `claude`.
+    void pick(const QString &name)
+    {
+        QFile f(dir.filePath("provider"));
+        f.open(QIODevice::WriteOnly | QIODevice::Truncate);
+        f.write((name + "\n").toUtf8());
+        qputenv("NISSE_PROVIDER_FILE", dir.filePath("provider").toLocal8Bit());
+        qputenv("XDG_STATE_HOME", dir.filePath("state").toLocal8Bit());
+        QDir().mkpath(dir.filePath("state/nisse"));
+        QFile::remove(dir.filePath("state/nisse/codex-signed-in"));
+    }
+    void withProgram(bool there)
+    {
+        const QString path = dir.filePath("codex-program");
+        QFile::remove(path);
+        if (there)
+            script("codex-program", "exit 0");
+        qputenv("NISSE_PROVIDER_BIN", path.toLocal8Bit());
+    }
+
+private slots:
+    void anotherProviderNotInstalledAsksToSetUpTheAiNotClaude()
+    {
+        pick(QStringLiteral("openai"));
+        withProgram(false);
+        auto s = make();
+        s->setBackend(QStringLiteral("openai"));
+        s->refresh();
+        settle(*s);
+        QCOMPARE(s->state(), QStringLiteral("missing"));
+        QVERIFY(s->cardVisible());
+        QCOMPARE(s->headline(), QStringLiteral("Set Up Your AI"));
+        QCOMPARE(s->button(), QStringLiteral("Set Up Your AI"));
+        QVERIFY(!s->sentence().contains(QStringLiteral("Claude")));
+        QVERIFY(s->sentence().contains(QStringLiteral("OpenAI")));
+    }
+
+    void anotherProviderInstalledButNotSignedInAsksToSignIn()
+    {
+        pick(QStringLiteral("openai"));
+        withProgram(true);
+        auto s = make();
+        s->setBackend(QStringLiteral("openai"));
+        s->refresh();
+        settle(*s);
+        QCOMPARE(s->state(), QStringLiteral("signed-out"));
+        QVERIFY(s->cardVisible());
+        QCOMPARE(s->headline(), QStringLiteral("Sign In to OpenAI"));
+        QCOMPARE(s->button(), QStringLiteral("Sign In"));
+    }
+
+    void anotherProviderSignedInShowsNoCard()
+    {
+        pick(QStringLiteral("openai"));
+        withProgram(true);
+        QFile mark(dir.filePath("state/nisse/codex-signed-in"));
+        QVERIFY(mark.open(QIODevice::WriteOnly));
+        auto s = make();
+        s->setBackend(QStringLiteral("openai"));
+        s->refresh();
+        settle(*s);
+        QCOMPARE(s->state(), QStringLiteral("ready"));
+        QVERIFY(!s->cardVisible());
+    }
+
+    void theLocalModelAndOtherApiKeyNeverShowTheCard()
+    {
+        for (const char *n : {"local", "api"}) {
+            pick(QString::fromLatin1(n));
+            withProgram(false);
+            auto s = make();
+            s->setBackend(QStringLiteral("local"));
+            s->refresh();
+            settle(*s);
+            QCOMPARE(s->state(), QStringLiteral("ready"));
+            QVERIFY2(!s->cardVisible(), n);
+        }
+    }
+
+    void theButtonOpensTheSameWindowForAnotherProvider()
+    {
+        pick(QStringLiteral("xai"));
+        withProgram(false);
+        auto s = make();
+        s->setBackend(QStringLiteral("xai"));
+        s->refresh();
+        settle(*s);
+        s->open();
+        QTRY_VERIFY(QFile::exists(dir.filePath("opened")));
+    }
+
+    void thePersonsOwnPickBeatsWhatSetupRecorded()
+    {
+        pick(QStringLiteral("claude"));   // setup recorded Claude for the whole system
+        withProgram(false);
+        QDir().mkpath(dir.filePath("config/nisse"));
+        QFile mine(dir.filePath("config/nisse/provider"));
+        QVERIFY(mine.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        mine.write("xai\n");
+        mine.close();
+        qputenv("XDG_CONFIG_HOME", dir.filePath("config").toLocal8Bit());
+        auto s = make();
+        s->setBackend(QStringLiteral("xai"));
+        s->refresh();
+        settle(*s);
+        QCOMPARE(s->state(), QStringLiteral("missing"));
+        QCOMPARE(s->headline(), QStringLiteral("Set Up Your AI"));
+        QVERIFY(s->sentence().contains(QStringLiteral("xAI Grok Build")));
+        QFile::remove(dir.filePath("config/nisse/provider"));
+    }
+
+    void afterwardsClaudeIsTheDefaultAgain()
+    {
+        qputenv("NISSE_PROVIDER_FILE", dir.filePath("no-pick-yet").toLocal8Bit());
+        qunsetenv("NISSE_PROVIDER_BIN");
     }
 };
 

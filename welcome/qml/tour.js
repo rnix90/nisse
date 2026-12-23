@@ -21,23 +21,23 @@ var pages = [
         line: "Press Meta+N to open the assistant panel."
     },
     {
-        id: "claude",
-        title: "Sign In to Claude",
-        body: "The assistant runs on Claude Code, which comes from Anthropic and is not part of nisse. A small setup window installs it and signs you in with your own Claude account. You can do it now or later.",
-        line: "The assistant needs Claude Code and your Claude account.",
-        action: "Open Claude Code Setup"
+        id: "ai",
+        title: "Set Up Your AI",
+        body: "The assistant works with the AI you picked: Claude, OpenAI, Google, xAI, another company with a key, or the model that runs on this computer. The AI's program comes from its company and is not part of nisse. A small setup window installs it and signs you in with your own account. You can do it now or later.",
+        line: "The assistant needs the AI you picked and your account there.",
+        action: "Set Up Your AI"
     },
     {
         id: "backend",
         title: "Where the Assistant Runs",
-        body: "By default the assistant uses your Claude account. In the panel's Settings you can point it at another backend instead, such as a model on this computer or on another computer, and choose how much it may do without asking.",
+        body: "The assistant uses the AI you picked, and the model on this computer when the internet is away. In the panel's Settings you can point it at another backend instead, such as a model on another computer, and choose how much it may do without asking.",
         line: "The assistant can also run on another model."
     },
     {
         id: "setup",
         title: "Set Up From a Description",
-        body: "Describe what you want on this computer in your own words, such as the apps you use, your printer or your network, under Setup in the panel's Settings, and Claude sets it up in a chat called Setup. The description stays on this computer. Passwords never go in it: Claude asks for those in nisse's password box.",
-        line: "Describe what you want, and Claude sets it up."
+        body: "Describe what you want on this computer in your own words, such as the apps you use, your printer or your network, under Setup in the panel's Settings, and the assistant sets it up in a chat called Setup. The description stays on this computer. Passwords never go in it: the assistant asks for those in nisse's password box.",
+        line: "Describe what you want, and the assistant sets it up."
     },
     {
         id: "remote",

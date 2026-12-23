@@ -113,3 +113,16 @@ today. Tests: `panel/tests/tst_aisetup.cpp` (the states, the words, the button, 
 `tests/repo/test_panel_setup_card.sh` (the wiring). Pictures: `docs/screenshots/n515h-missing.png`, `n515h-signed-out.png`, `n515h-ready.png`.
 Not yet seen: the card on a real installed system, and the button opening the window in the live session (needs the ISO rebuild).
 
+## Other providers (N-921g)
+
+The first-boot page "Your AI" (`choice-provider.toml` in nisse-firstboot) picks Claude, OpenAI, Google, xAI Grok Build, Other API Key or the Local Model. The pick
+is applied as root by `nisse-provider-setup`, which copies the pick's template (`/usr/share/nisse/providers/NAME.toml`) to `/etc/nisse/backends.toml` and keeps the
+pick in `/var/lib/nisse/provider`. Nothing is installed during setup: setup runs as a temporary user, so the install and the sign-in happen as the person, at the
+first login (Bert's answer, 2026-12-23).
+
+`nisse-welcome --claude` (the window the desktop icon, the tour and the login check open) reads that file. Claude keeps the window described above. Every other
+pick opens "Set Up Your AI" (`ProviderSetup` and `ProviderSetupView`): the install runs `nisse-fetch-provider codex|grok`, and the sign-in opens a terminal window
+(`konsole -e PROGRAM login --device-auth`). Neither Codex nor Grok has a status command that was confirmed, so a finished sign-in (exit 0) is remembered in
+`~/.local/state/nisse/NAME-signed-in`, and a turn the daemon runs for a signed-out CLI says so in the chat. Google's Antigravity has no installer nisse knows
+of: the window says to install it by hand and opens `agy` in a terminal for the sign-in once it is there. Other API Key has no window here: its address, model
+and key go in Settings (N-921f). Every non-Claude template routes pictures of the screen to the local model, because the provider CLIs cannot look at them.

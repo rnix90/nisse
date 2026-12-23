@@ -5,7 +5,7 @@
 
 Name:           nisse-welcome
 Version:        0.1
-Release:        11%{?dist}
+Release:        12%{?dist}
 Summary:        The welcome tour and the Claude Code setup window
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -70,6 +70,9 @@ install -Dpm 0644 %{SOURCE7} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-welc
 %{_libexecdir}/nisse/nisse-live-desktop
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-12
+- The setup window follows the provider picked at setup (N-921g): Claude keeps its own window; OpenAI, xAI Grok Build and Google get "Set Up Your AI" (install through nisse-fetch-provider, sign-in in a terminal window), Other API Key and the local model say where to go
+
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-11
 - The tour's paragraph scrolls, and the window never goes below what the page needs, so More Info can no longer run into the button below it; a Paste button beside the sign-in code box (N-901o)
 

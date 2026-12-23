@@ -1,0 +1,12 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# A stand-in for nisse-fetch-provider, for tests (N-921g). It records its arguments; $FAKE_FETCH says how it ends: ok, offline (75), noroom (73) or fail (1).
+# "ok" leaves a program where NISSE_PROVIDER_BIN points, as the vendor's installer does.
+d="${FAKE_DIR:?}"
+echo "$*" >> "$d/provider-fetch-calls"
+case "${FAKE_FETCH:-ok}" in
+    offline) exit 75 ;;
+    noroom) echo "The program needs about 500 MB of free space, and only 310 MB is free."; exit 73 ;;
+    fail) echo "download failed" >&2; exit 1 ;;
+    ok) printf '#!/bin/sh\n' > "$NISSE_PROVIDER_BIN" && chmod +x "$NISSE_PROVIDER_BIN"; exit 0 ;;
+esac

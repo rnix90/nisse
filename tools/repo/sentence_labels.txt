@@ -54,3 +54,4 @@ panel/qml/ConfigView.qml | Address from the provider, for example https://api.ex
 panel/qml/ConfigView.qml | Key from the provider | a placeholder hint in an empty text box
 services/crates/nisse-winrun/src/main.rs | May Not Work Here | a notification title in headline case (a label), not a sentence
 packaging/rpm/nisse-shell/module/qml/ChangeThisBox.qml | What to Change Here | a placeholder hint in an empty text box
+panel/src/AiSetup.cpp | Set Up Your AI | a card heading and button (a label), not a sentence

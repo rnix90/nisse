@@ -29,20 +29,23 @@ Window {
         }
     }
 
-    function radio(item, text) {
+    // every radio button with this text, in page order
+    function radios(item, text, out) {
         if (!item) {
-            return null;
+            return out;
         }
         if (item.text === text && typeof item.checked === "boolean") {
-            return item;
+            out.push(item);
         }
         for (var i = 0; i < item.children.length; ++i) {
-            var found = radio(item.children[i], text);
-            if (found) {
-                return found;
-            }
+            radios(item.children[i], text, out);
         }
-        return null;
+        return out;
+    }
+    // the Eye is the last choice with a Local Model button: the AI provider choice (before it) has one too (N-921g)
+    function radio(item, text) {
+        var all = radios(item, text, []);
+        return all.length > 0 ? all[all.length - 1] : null;
     }
     function dialog() {
         for (var i = 0; i < loader.item.beside.length; ++i) {
