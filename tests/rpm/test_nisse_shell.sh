@@ -68,8 +68,14 @@ grep -q 'AppsModel' "$tmp/usr/lib64/qt6/qml/Nisse/Shell/nisse_shell.qmltypes" &&
 plugin="$tmp/usr/lib64/qt6/qml/Nisse/Shell/libnisse_shellplugin.so"
 if readelf -d "$plugin" 2>/dev/null | grep -E 'RUNPATH|RPATH' | grep -q '\$ORIGIN]'; then ok "the plugin's runpath is its own folder"; else bad "the plugin cannot find libnisse_shell.so beside it (runpath: $(readelf -d "$plugin" 2>/dev/null | grep -E 'RUNPATH|RPATH'))"; fi
 if ldd "$plugin" 2>/dev/null | grep -q 'libnisse_shell.so => not found'; then bad "ldd cannot resolve libnisse_shell.so for the plugin"; else ok "ldd resolves the library the plugin needs"; fi
-# the window count that decides the toast rule: filterMinimized shows ONLY the minimized windows (count stayed 0, no toast ever came back: live check 2026-12-23)
-if grep -E '^[[:space:]]*filterMinimized:' "$tmp/usr/share/plasma/plasmoids/org.nisse.columns/contents/ui/main.qml" >/dev/null; then bad "main.qml uses filterMinimized (it keeps ONLY minimized windows): use filterNotMinimized"; else ok "the window count skips minimized windows the right way"; fi
+# the window count that decides the toast rule: filterMinimized hides the minimized windows, filterNotMinimized keeps ONLY them (count stayed 0 live with it)
+main_qml="$tmp/usr/share/plasma/plasmoids/org.nisse.columns/contents/ui/main.qml"
+if grep -E '^[[:space:]]*filterNotMinimized:' "$main_qml" >/dev/null; then bad "main.qml uses filterNotMinimized (it keeps ONLY minimized windows)"; elif grep -E '^[[:space:]]*filterMinimized:[[:space:]]*true' "$main_qml" >/dev/null; then ok "the window count hides minimized windows"; else bad "main.qml does not set filterMinimized: true"; fi
+# the Do Not Disturb reset is an assignment: the RESET function is not callable from QML (live: TypeError, Do Not Disturb never lifted)
+if grep -E 'resetNotificationsInhibitedUntil\(' "$tmp/usr/lib64/qt6/qml/Nisse/Shell/qml/ToastRule.qml" "$tmp/usr/share/plasma/plasmoids/org.nisse.columns/contents/ui/main.qml" >/dev/null 2>&1; then bad "the toast rule calls resetNotificationsInhibitedUntil() (not a method)"; else ok "the toast rule resets by assignment"; fi
+if grep -rn 'NISSE-DIAG' "$tmp/usr" >/dev/null 2>&1; then bad "diagnostic lines left in the shipped QML"; else ok "no diagnostic lines in the shipped QML"; fi
+# the window count must not depend on the desktop or activity filters: with them set it stayed 0 on a live session and no toast ever came back
+if grep -E '^[[:space:]]*(filterByVirtualDesktop|filterByActivity|virtualDesktop|activity):' "$tmp/usr/share/plasma/plasmoids/org.nisse.columns/contents/ui/main.qml" >/dev/null; then bad "main.qml filters the window count by desktop or activity (the count stayed 0 live)"; else ok "the window count has no desktop or activity filter"; fi
 # no non-ASCII anywhere in what is shipped
 if grep -rIl -P '[^\x00-\x7F]' "$tmp" >/dev/null 2>&1; then bad "non-ASCII in shipped text"; else ok "shipped text is ASCII"; fi
 # the binary runs and refuses a bad answer

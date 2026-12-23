@@ -38,3 +38,5 @@ booted in QEMU with a 1280x800 screen, the spike shell package and containment p
 ## Next
 
 The written design (the brainstorming skill's next step), then Bert's approval, then the plan and the build. This spike changes decision 1 of the brief from "not verified" to verified for the points above.
+
+Note (2026-12-23): the throwaway spike files (`tools/vm/spike940*`) were removed once the design was built; the git history keeps them.

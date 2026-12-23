@@ -14,17 +14,13 @@ ContainmentItem {
     AppsModel { id: apps }
     WidgetLoader { id: widgets }
 
-    // The windows on this screen and desktop that are not minimized: when there is one, it covers the columns (private Plasma API, checked by
+    // The windows that are not minimized: when there is one, it covers the columns (private Plasma API, checked by
     // tests/rpm/test_shell_private_api.sh)
-    TaskManager.VirtualDesktopInfo { id: desktops }
-    TaskManager.ActivityInfo { id: activities }
+    // every window that is not minimized counts, on any desktop: with the desktop and activity filters set the count stayed 0 in the live check (a toast that shows
+    // for a window on another desktop is the safe mistake; a toast that never shows is not)
     TaskManager.TasksModel {
         id: windows
-        virtualDesktop: desktops.currentDesktop
-        activity: activities.currentActivity
-        filterByVirtualDesktop: true
-        filterByActivity: true
-        filterNotMinimized: true // filterMinimized would show ONLY the minimized windows: the count was always 0 and the toast rule never let a toast through
+        filterMinimized: true // hides the minimized windows (filterNotMinimized does the opposite and keeps ONLY the minimized ones: the live count was 0 with it)
         groupMode: TaskManager.TasksModel.GroupDisabled
     }
     // Plasma's pop-up notices stay away while the columns show (New Messages shows them), and come back when a window covers the columns

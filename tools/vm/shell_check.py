@@ -22,7 +22,7 @@ results = []
 
 def note(name, value):
     results.append((name, value))
-    print(f"[shell_check] {name}: {value}", flush=True)
+    print(f"[shell_check] {name}: {value}".encode("ascii", "backslashreplace").decode(), flush=True)
 
 
 def pid_of(vm, name):
@@ -100,7 +100,7 @@ def main(iso, out, tarball):
         note("GetWatchMode", busctl(vm, "busctl --user call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1 GetWatchMode 2>&1"))
         # the terminal covers the columns now: the toast rule lets toasts through
         # what the toast rule did, in Plasma's own settings and log (the screenshot only shows whether a toast came)
-        dnd, _ = vm.sh("grep -A3 -i donotdisturb ~/.config/plasmanotifyrc 2>&1 | head -6; echo ---; grep -i -E 'nisse-toast|columns.*(error|warn)' /tmp/ps-ai.log | tail -12", 30)
+        dnd, _ = vm.sh("grep -A3 -i donotdisturb ~/.config/plasmanotifyrc 2>&1 | head -6; echo ---; tail -4 /tmp/ps-ai.log | cut -c1-160; journalctl --user -b --no-pager 2>/dev/null | grep -a -i 'plasmashell.*qml.*\\(error\\|warn\\|TypeError\\)' | tail -6 | cut -c1-200", 30)
         note("toast rule state with a window open", " | ".join(l for l in dnd.splitlines() if l.strip() and "echo __D" not in l)[:1500])
         notify(vm, "Ana (Teams)", "Toast while a window covers the columns")
         time.sleep(4)

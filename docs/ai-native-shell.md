@@ -46,6 +46,16 @@ icon `org.nisse.modetoggle` (in the AI Native bar and in the default Traditional
 | `tests/rpm/test_shell_private_api.sh [IMAGE_ROOT]` | the private Plasma modules the shell imports (`org.kde.taskmanager`, `org.kde.notificationmanager`) and the names it uses exist in this Plasma |
 | `python tools/vm/shell_check.py ISO OUTDIR NSROOT.tgz` | the live proof: the shell loads, windows survive the switch, notifications become items, a covering window lets toasts through |
 
+## What the live check has shown (2026-12-23)
+
+Run with `tools/vm/shell_check.py` on a booted ISO with the built files copied in (pictures in `docs/screenshots/ai-native/`): the shell loads and windows survive the
+switch; the three columns are the same width (the pinned panel is a third of the screen); notifications become New Messages rows, with To-Do, Archive, View and
+Respond; the panel pins as the third column; with the columns showing there is no pop-up, and with a window over them the pop-up comes back; the accessibility reader
+reads a terminal's window title and menus. Three defects were found only by this run and are fixed with tests: the plugin's library path, the window filter of the
+toast rule (`filterNotMinimized` keeps ONLY the minimized windows), and Do Not Disturb's reset (a property reset that QML cannot call by name; assigning `undefined`
+does it). Not shown yet: Change This with a real AI, a summary of a watched app from a model, the cloud question on a really small computer, the 1024-wide fallback to
+the base shell, and the Meta key.
+
 ## Not built, and why
 
 Handheld mode, sync with a phone, the Android launcher, reading a whole window as a picture, and the title-bar icon are separate ledger tasks (N-940b to N-940f). The

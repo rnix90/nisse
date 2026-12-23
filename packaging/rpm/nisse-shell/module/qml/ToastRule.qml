@@ -36,7 +36,8 @@ Item {
         if (!settings || ownUntil === 0)
             return
         if (untilMs() === ownUntil) {
-            settings.resetNotificationsInhibitedUntil()
+            // the property has a RESET function that QML cannot call by name (it is not a method): assigning undefined is how QML resets it (found live: the call threw and Do Not Disturb never lifted)
+            settings.notificationsInhibitedUntil = undefined
             settings.save()
         }
         ownUntil = 0

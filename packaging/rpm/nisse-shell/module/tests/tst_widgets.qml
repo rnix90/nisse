@@ -312,7 +312,13 @@ TestCase {
             property var notificationsInhibitedUntil: null
             property int saves: 0
             property int resets: 0
-            function resetNotificationsInhibitedUntil() { notificationsInhibitedUntil = null; resets++ }
+            // like the real Settings: the property has a RESET function that QML cannot call by name; assigning undefined is how QML resets it
+            onNotificationsInhibitedUntilChanged: {
+                if (notificationsInhibitedUntil === undefined) {
+                    notificationsInhibitedUntil = null
+                    resets++
+                }
+            }
             function save() { saves++ }
         }
     }
