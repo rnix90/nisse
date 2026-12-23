@@ -2708,7 +2708,7 @@ impl Daemon {
         let staged = match changes.lock().map(|mut m| m.begin(section)) {
             Ok(Ok(staged)) => staged,
             Ok(Err(e)) if e.kind() == std::io::ErrorKind::AlreadyExists => return fail("Another change is waiting for your answer."),
-            Ok(Err(e)) => return fail(&format!("That section cannot be changed: {e}")),
+            Ok(Err(e)) => return fail(&format!("That section cannot be changed ({e}).")),
             Err(_) => return fail("The change service is not available."),
         };
         let id = Uuid::new_v4().to_string();
@@ -2748,7 +2748,7 @@ for Theme and the shared pieces. Keep every widget loadable: a widget that fails
                         Ok(Ok(())) => unreachable!(),
                     };
                     let _ = changes.lock().map(|mut m| m.answer(false));
-                    let _ = Daemon::change_reverted(&owned, &section, &format!("The change could not be shown: {why}")).await;
+                    let _ = Daemon::change_reverted(&owned, &section, &format!("The change could not be shown, so it was undone ({why}).")).await;
                 }
             }
             if let Ok(mut map) = core.confine.lock() {
