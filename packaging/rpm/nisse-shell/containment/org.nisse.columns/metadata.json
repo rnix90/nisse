@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{"Name": "nisse", "Email": "nobody@example.invalid"}],
+        "Category": "Containments",
+        "Description": "The AI Native shell's desktop: applications, actions and the AI in three columns.",
+        "EnabledByDefault": true,
+        "Icon": "preferences-desktop",
+        "Id": "org.nisse.columns",
+        "License": "GPL-2.0-or-later",
+        "Name": "nisse Three Columns"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-ContainmentType": "Desktop"
+}

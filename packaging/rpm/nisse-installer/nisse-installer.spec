@@ -3,7 +3,7 @@
 
 Name:           nisse-installer
 Version:        0.1
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        The nisse profile for the Anaconda installer
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -19,6 +19,7 @@ Source3:        nisse-install-mode
 Source4:        nisse-install-session
 Source5:        nisse-install-mode.service
 Source6:        83-nisse-installer.preset
+Source7:        nisse-install-client
 
 %description
 The profile that makes the Anaconda installer treat nisse as itself.
@@ -45,6 +46,7 @@ install -Dpm 0644 %{SOURCE1} %{buildroot}%{_sysconfdir}/anaconda/profile.d/nisse
 install -Dpm 0755 %{SOURCE2} %{buildroot}%{_libexecdir}/nisse/nisse-installer-text
 install -Dpm 0755 %{SOURCE3} %{buildroot}%{_libexecdir}/nisse/nisse-install-mode
 install -Dpm 0755 %{SOURCE4} %{buildroot}%{_libexecdir}/nisse/nisse-install-session
+install -Dpm 0755 %{SOURCE7} %{buildroot}%{_libexecdir}/nisse/nisse-install-client
 install -Dpm 0644 %{SOURCE5} %{buildroot}%{_unitdir}/nisse-install-mode.service
 install -Dpm 0644 %{SOURCE6} %{buildroot}%{_presetdir}/83-nisse-installer.preset
 install -Dpm 0644 %{nisse_root}/docs/install-only-start.md %{buildroot}%{_docdir}/nisse-installer/install-only-start.md
@@ -68,11 +70,15 @@ install -Dpm 0644 %{nisse_root}/docs/install-only-start.md %{buildroot}%{_docdir
 %{_libexecdir}/nisse/nisse-installer-text
 %{_libexecdir}/nisse/nisse-install-mode
 %{_libexecdir}/nisse/nisse-install-session
+%{_libexecdir}/nisse/nisse-install-client
 %{_unitdir}/nisse-install-mode.service
 %{_presetdir}/83-nisse-installer.preset
 %doc %{_docdir}/nisse-installer/install-only-start.md
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-6
+- The install-only session started the installer and ended within a second (the login manager fell back to its greeter): Anaconda's viewer script needs DISPLAY and a display in the user manager's environment. KWin now runs with Xwayland and a small client hands the display over before it starts the installer (N-901n)
+
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-5
 - The install-only start did nothing on the real image: it only knew /etc/sddm.conf and Fedora 44 uses Plasma Login Manager (/etc/plasmalogin.conf). It now changes whichever login config has the live autologin, and writes its session file to /usr/share/wayland-sessions
 

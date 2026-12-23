@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/Shell",
+    "KPlugin": {
+        "Authors": [{"Name": "nisse", "Email": "nobody@example.invalid"}],
+        "Description": "Three columns instead of a desktop: applications, actions and the AI.",
+        "Id": "org.nisse.shell",
+        "License": "GPL-2.0-or-later",
+        "Name": "nisse AI Native"
+    },
+    "X-Plasma-APIVersion": "2",
+    "X-Plasma-FallbackPackage": "org.kde.plasma.desktop"
+}

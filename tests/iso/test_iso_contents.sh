@@ -953,6 +953,10 @@ grep -q '^NoDisplay=true' "$root/usr/share/applications/nisse-installed-programs
 echo "ok   the Installed Programs window is in the image and hidden until the Windows-like experience shows it (N-925h)"
 [ -x "$root/usr/libexec/nisse/nisse-swapfile" ] && [ -f "$root/usr/lib/systemd/system/nisse-swapfile.service" ] || fail "the low-memory swap file service is not in the image (N-930a)"
 grep -q "^enable nisse-swapfile.service" "$root"/usr/lib/systemd/system-preset/86-nisse-swap.preset 2>/dev/null || fail "the swap file service is not enabled by preset (N-930a)"
+[ -x "$root/usr/bin/nisse-shell-mode" ] && [ -f "$root/usr/share/plasma/shells/org.nisse.shell/metadata.json" ] && [ -f "$root/usr/share/plasma/plasmoids/org.nisse.columns/contents/ui/main.qml" ] || fail "the AI Native shell package is not in the image (N-940)"
+grep -q "^enable nisse-shell-mode.service" "$root"/usr/lib/systemd/user-preset/86-nisse-shell.preset 2>/dev/null || fail "the shell mode unit is not enabled by preset (N-940)"
+[ -f "$root/usr/share/nisse/choices.d/25-shell-mode.toml" ] || fail "the shell mode install choice is not in the image (N-940)"
+[ -x "$root/usr/libexec/nisse/nisse-install-client" ] && grep -q -- "--xwayland" "$root/usr/libexec/nisse/nisse-install-session" || fail "the install-only session lacks Xwayland or its client (N-901n)"
 echo "ok   the swap file service for computers with little memory is in the image and enabled (N-930a)"
 # N-902a: the Fedora notice (Fedora's trademark rules, docs/fedora-trademark-rules.md) is shipped as a file, and the welcome tour says the same words
 notice="$root/usr/share/nisse/FEDORA-NOTICE"

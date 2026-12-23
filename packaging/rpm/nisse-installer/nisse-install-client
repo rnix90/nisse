@@ -1,0 +1,9 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# nisse-install-client: the one client of the install-only session (N-901n). Anaconda's viewer script starts its browser with the environment of the user's systemd
+# manager. A full Plasma session fills that environment at startup; a bare KWin session does not, so the viewer found no display and the installer ended at once
+# (the login manager then showed its greeter). The display is handed over first, then the installer replaces this process, so the session ends with it.
+set -- WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP XDG_RUNTIME_DIR
+systemctl --user import-environment "$@" 2>/dev/null
+dbus-update-activation-environment --systemd "$@" 2>/dev/null
+exec "${NISSE_LIVEINST:-/usr/bin/liveinst}"

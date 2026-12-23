@@ -1,0 +1,2 @@
+# N-940: switch the shell by screen width in every graphical session
+enable nisse-shell-mode.service

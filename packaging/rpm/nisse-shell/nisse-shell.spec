@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+%{!?nisse_root:%global nisse_root %(echo "$PWD")}
+# Rust binaries are built here with cargo (network needed); no separate debuginfo package.
+%global debug_package %{nil}
+
+Name:           nisse-shell
+Version:        0.1
+Release:        1%{?dist}
+Summary:        The AI Native shell: three columns instead of a desktop
+License:        GPL-2.0-or-later
+URL:            https://github.com/rnix90/nisse
+BuildRequires:  cargo
+BuildRequires:  gcc
+Requires:       plasma-workspace
+Requires:       kf6-kconfig
+
+%description
+A Plasma shell package for nisse: the applications, what needs the person, and the AI in three columns instead of a desktop with icons. The mode manager
+(nisse-shell-mode) picks it, or the base desktop, from the install answer, the person's own preference and the screen width (at least 1080 pixels for AI Native).
+Windows stay open while the shell is switched.
+
+%prep
+
+%build
+cd %{nisse_root}/services
+cargo build --release --locked -p nisse-shellmode
+
+%install
+mkdir -p licenses
+install -pm 0644 %{nisse_root}/LICENSE licenses/LICENSE
+install -Dpm 0755 %{nisse_root}/services/target/release/nisse-shell-mode %{buildroot}%{_bindir}/nisse-shell-mode
+shell=%{nisse_root}/packaging/rpm/nisse-shell
+install -Dpm 0644 $shell/shell/org.nisse.shell/metadata.json %{buildroot}%{_datadir}/plasma/shells/org.nisse.shell/metadata.json
+install -Dpm 0644 $shell/shell/org.nisse.shell/contents/defaults %{buildroot}%{_datadir}/plasma/shells/org.nisse.shell/contents/defaults
+install -Dpm 0644 $shell/shell/org.nisse.shell/contents/layout.js %{buildroot}%{_datadir}/plasma/shells/org.nisse.shell/contents/layout.js
+install -Dpm 0644 $shell/containment/org.nisse.columns/metadata.json %{buildroot}%{_datadir}/plasma/plasmoids/org.nisse.columns/metadata.json
+install -Dpm 0644 $shell/containment/org.nisse.columns/contents/ui/main.qml %{buildroot}%{_datadir}/plasma/plasmoids/org.nisse.columns/contents/ui/main.qml
+install -Dpm 0644 $shell/choice-shell-mode.toml %{buildroot}%{_datadir}/nisse/choices.d/25-shell-mode.toml
+install -Dpm 0644 $shell/nisse-shell-mode.service %{buildroot}%{_userunitdir}/nisse-shell-mode.service
+install -Dpm 0644 $shell/86-nisse-shell.preset %{buildroot}%{_prefix}/lib/systemd/user-preset/86-nisse-shell.preset
+
+%files
+%license licenses/LICENSE
+%{_bindir}/nisse-shell-mode
+%{_datadir}/plasma/shells/org.nisse.shell
+%{_datadir}/plasma/plasmoids/org.nisse.columns
+%dir %{_datadir}/nisse/choices.d
+%{_datadir}/nisse/choices.d/25-shell-mode.toml
+%{_userunitdir}/nisse-shell-mode.service
+%{_prefix}/lib/systemd/user-preset/86-nisse-shell.preset
+
+%changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-1
+- The AI Native shell package, its three-column containment frame, the install choice and the mode manager with its user unit (N-940)

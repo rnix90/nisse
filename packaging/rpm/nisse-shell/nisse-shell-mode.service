@@ -1,0 +1,12 @@
+[Unit]
+Description=nisse shell mode (AI Native or the base desktop, by screen width)
+ConditionEnvironment=XDG_SESSION_TYPE=wayland
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/nisse-shell-mode watch
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target

@@ -8,7 +8,7 @@ dir="packaging/rpm/nisse-installer"
 failures=0
 ok() { echo "ok   $*"; }
 bad() { echo "FAIL $*"; failures=$((failures + 1)); }
-for f in nisse-install-mode nisse-install-session nisse-install-mode.service; do [ -f "$dir/$f" ] || { echo "FAIL: $dir/$f does not exist"; exit 1; }; done
+for f in nisse-install-mode nisse-install-session nisse-install-client nisse-install-mode.service; do [ -f "$dir/$f" ] || { echo "FAIL: $dir/$f does not exist"; exit 1; }; done
 
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/sessions"
@@ -61,13 +61,34 @@ printf '[General]\nNumlock=on\n' > "$work/sddm.conf"; rm -f "$r"; run
 
 # the session: a bare compositor with the installer as its one client
 s="$dir/nisse-install-session"
-grep -q 'kwin_wayland' "$s" && grep -q -- '--exit-with-session' "$s" && grep -q 'liveinst' "$s" && ok "nisse-install-session runs KWin with liveinst as its only client and ends with it" || bad "session script: $(cat "$s")"
+grep -q 'kwin_wayland' "$s" && grep -q -- '--exit-with-session' "$s" && grep -q 'nisse-install-client' "$s" && grep -q 'liveinst' "$dir/nisse-install-client" && ok "nisse-install-session runs KWin with one client, which starts liveinst, and ends with it" || bad "session script: $(cat "$s")"
 grep -q 'plasmashell\|startplasma' "$s" && bad "the install session starts Plasma" || ok "the install session does not start Plasma"
 grep -q 'dbus-run-session\|dbus-launch' "$s" && ok "it has its own session bus (the installer needs one)" || bad "no session bus in the install session"
+
+# Found 2026-12-23 booting the real "Install nisse" row (N-901n): the session started and the installer began, then ended within a second, and the login manager
+# fell back to its greeter. Anaconda's viewer script (webui-desktop) runs under set -eu, starts the viewer with DISPLAY=$DISPLAY and the environment of the user's
+# systemd manager; a bare session sets no DISPLAY (KWin needs --xwayland) and never gives the user manager WAYLAND_DISPLAY (Plasma's startup does), so the script died at once.
+grep -q -- '--xwayland' "$s" && ok "KWin runs with Xwayland (the viewer script needs DISPLAY)" || bad "the install session has no --xwayland"
+grep -q -- '--exit-with-session /usr/libexec/nisse/nisse-install-client' "$s" && ok "the session's one client is nisse-install-client" || bad "the session does not run the client"
+c="$dir/nisse-install-client"
+grep -q '^exec ' "$c" && tail -1 "$c" | grep -q '^exec ' && ok "the client ends by exec'ing the installer (the session ends with it)" || bad "the client does not exec the installer last"
+fake="$work/fake"; mkdir -p "$fake"; : > "$work/calls"
+for cmd in systemctl dbus-update-activation-environment; do
+    printf '#!/bin/sh\necho "%s $*" >> "%s"\n' "$cmd" "$work/calls" > "$fake/$cmd"; chmod +x "$fake/$cmd"
+done
+printf '#!/bin/sh\necho "liveinst" >> "%s"\n' "$work/calls" > "$fake/liveinst"; chmod +x "$fake/liveinst"
+PATH="$fake:$PATH" NISSE_LIVEINST="$fake/liveinst" WAYLAND_DISPLAY=wayland-0 DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 sh "$c"
+[ "$(cut -d' ' -f1 "$work/calls" | tr '\n' ' ')" = "systemctl dbus-update-activation-environment liveinst " ] && ok "the client hands the display to the user manager and the bus first, then starts the installer" || bad "client calls: $(cat "$work/calls")"
+grep -q '^systemctl --user import-environment .*WAYLAND_DISPLAY' "$work/calls" && grep -q '^systemctl --user import-environment .*DISPLAY' "$work/calls" && ok "it imports WAYLAND_DISPLAY and DISPLAY into the user manager" || bad "import-environment: $(cat "$work/calls")"
+grep -q '^dbus-update-activation-environment --systemd .*WAYLAND_DISPLAY' "$work/calls" && ok "and into the bus activation environment" || bad "dbus-update-activation-environment: $(cat "$work/calls")"
+# a failing helper must not stop the installer
+printf '#!/bin/sh\nexit 1\n' > "$fake/systemctl"; : > "$work/calls"
+PATH="$fake:$PATH" NISSE_LIVEINST="$fake/liveinst" WAYLAND_DISPLAY=wayland-0 DISPLAY=:0 sh "$c"
+grep -qx 'liveinst' "$work/calls" && ok "the installer still starts when the environment handoff fails" || bad "the installer did not start after a failed handoff: $(cat "$work/calls")"
 
 # the unit
 u="$dir/nisse-install-mode.service"
 grep -qx 'ConditionKernelCommandLine=nisse.install' "$u" && grep -qx 'After=livesys.service livesys-late.service' "$u" && grep -qx 'Before=display-manager.service' "$u" && grep -qx 'ExecStart=/usr/libexec/nisse/nisse-install-mode' "$u" && ok "the unit runs only with nisse.install on the kernel line, after livesys and before the display manager" || bad "unit: $(cat "$u")"
-LC_ALL=C grep -q '[^ -~	]' "$dir"/nisse-install-mode "$dir"/nisse-install-session "$u" && bad "non-ASCII in an install-mode file" || ok "the install-mode files are ASCII"
+LC_ALL=C grep -q '[^ -~	]' "$dir"/nisse-install-mode "$dir"/nisse-install-session "$dir"/nisse-install-client "$u" && bad "non-ASCII in an install-mode file" || ok "the install-mode files are ASCII"
 
 [ "$failures" = 0 ] && { echo "PASS: install mode"; exit 0; } || { echo "$failures failed"; exit 1; }

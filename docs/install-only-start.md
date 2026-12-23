@@ -56,3 +56,12 @@ The "Install nisse" row started the live desktop. Cause: Fedora 44's image uses 
 `plasma-login-manager` is installed), and there is no `/etc/sddm.conf`; `nisse-install-mode` only knew `sddm.conf`, found no autologin section and exited without doing anything. The test only had
 an SDDM config, so it passed. `nisse-installer` 0.1-5 changes whichever of the two has an `[Autologin]` section, and the test now has the real image's `plasmalogin.conf`. Whether the bare session
 then starts under Plasma Login Manager is checked by booting the row, see the ledger (N-901n).
+
+## Found on the second real boot (2026-12-23): the session started and ended within a second
+
+With the config fixed, the row started the installer session, and then the login manager showed its greeter. The journal: Anaconda started, then `the webui-desktop script ended abruptly`, then Anaconda
+quit, so KWin (which exits with its one client) quit, and Plasma Login Manager fell back to the greeter. Cause: Anaconda's viewer script `webui-desktop` runs under `set -eu` and starts the installer's
+viewer (`slitherer`) with `DISPLAY=$DISPLAY` and the environment of the user's systemd manager. A bare KWin session had no `DISPLAY` (KWin needs `--xwayland`), and the user manager's environment held
+only the bus address, because Plasma's own startup is what fills `WAYLAND_DISPLAY` and `DISPLAY` into it. Fix (`nisse-installer` 0.1-6): `nisse-install-session` starts KWin with `--xwayland`, and its one
+client is the new `nisse-install-client`, which imports the display variables into the user manager and the bus activation environment and then `exec`s `liveinst`. Proven on the real image by patching the two
+scripts into a booted copy (the installer's Welcome page appeared alone, no desktop), and the boot check `tools/vm/install_row_check.py` now also fails if the greeter is showing.

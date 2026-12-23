@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-940 task 3: the built nisse-shell package (the AI Native shell package, its install choice, the mode manager's user unit). Run in the Fedora build VM after:
+#   tools/rpm/build-rpm.sh nisse-shell ; bash tests/rpm/test_nisse_shell.sh
+set -u
+cd "$(dirname "$0")/../.."
+fail=0
+ok() { echo "ok   $*"; }
+bad() { echo "FAIL $*"; fail=$((fail + 1)); }
+rpmf="$(ls -v out/rpmbuild/RPMS/x86_64/nisse-shell-[0-9]*.rpm 2>/dev/null | tail -1)"
+[ -n "$rpmf" ] || { echo "FAIL: build nisse-shell first (tools/rpm/build-rpm.sh nisse-shell)"; exit 1; }
+files="$(rpm -qlp "$rpmf")"
+for f in /usr/bin/nisse-shell-mode \
+         /usr/share/plasma/shells/org.nisse.shell/metadata.json \
+         /usr/share/plasma/shells/org.nisse.shell/contents/defaults \
+         /usr/share/plasma/shells/org.nisse.shell/contents/layout.js \
+         /usr/share/plasma/plasmoids/org.nisse.columns/metadata.json \
+         /usr/share/plasma/plasmoids/org.nisse.columns/contents/ui/main.qml \
+         /usr/share/nisse/choices.d/25-shell-mode.toml \
+         /usr/lib/systemd/user/nisse-shell-mode.service \
+         /usr/lib/systemd/user-preset/86-nisse-shell.preset; do
+    grep -qxF "$f" <<< "$files" && ok "the package has $f" || bad "the package lacks $f"
+done
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+(cd "$tmp" && rpm2cpio "$OLDPWD/$rpmf" | cpio -idm --quiet 2>/dev/null)
+shell="$tmp/usr/share/plasma/shells/org.nisse.shell"
+grep -q '"KPackageStructure": "Plasma/Shell"' "$shell/metadata.json" && ok "metadata says Plasma/Shell" || bad "metadata structure"
+grep -q '"Id": "org.nisse.shell"' "$shell/metadata.json" && ok "metadata id is org.nisse.shell" || bad "metadata id"
+grep -q '"X-Plasma-FallbackPackage": "org.kde.plasma.desktop"' "$shell/metadata.json" && ok "the fallback package is the stock desktop" || bad "fallback package"
+grep -q '"X-Plasma-APIVersion": "2"' "$shell/metadata.json" && ok "API version 2" || bad "API version"
+grep -qx 'Containment=org.nisse.columns' "$shell/contents/defaults" && ok "the shell's desktop is the columns containment" || bad "defaults do not name the columns containment"
+grep -q '"X-Plasma-ContainmentType": "Desktop"' "$tmp/usr/share/plasma/plasmoids/org.nisse.columns/metadata.json" && ok "the containment is a Desktop containment" || bad "containment type"
+grep -q '"Id": "org.nisse.columns"' "$tmp/usr/share/plasma/plasmoids/org.nisse.columns/metadata.json" && ok "containment id" || bad "containment id"
+# the bottom bar is nisse's own layout, not Plasma's stock default panel template
+grep -q 'loadTemplate' "$shell/contents/layout.js" && bad "layout.js loads Plasma's stock panel template" || ok "layout.js does not load the stock panel template"
+grep -q 'org.kde.plasma.systemtray' "$shell/contents/layout.js" && grep -q 'org.kde.plasma.digitalclock' "$shell/contents/layout.js" && ok "the bar has the tray and the clock" || bad "the bar lacks the tray or the clock"
+# the install choice
+choice="$tmp/usr/share/nisse/choices.d/25-shell-mode.toml"
+grep -qx 'id = "shell-mode"' "$choice" && ok "choice id" || bad "choice id"
+grep -qx 'stage = "firstboot"' "$choice" && ok "choice stage" || bad "choice stage"
+grep -qx 'default = "ai-native"' "$choice" && ok "choice default is AI Native" || bad "choice default"
+for v in ai-native traditional handheld; do grep -qx "value = \"$v\"" "$choice" && ok "option $v" || bad "option $v"; done
+for t in "AI Native" "Traditional Desktop" "Handheld"; do grep -qx "title = \"$t\"" "$choice" && ok "option titled $t" || bad "option titled $t"; done
+grep -q '"/usr/bin/nisse-shell-mode", "system", "{value}"' "$choice" && ok "the choice applies through nisse-shell-mode system" || bad "choice apply"
+grep -q '"/usr/bin/nisse-shell-mode", "system-status"' "$choice" && ok "the choice reads its status from nisse-shell-mode" || bad "choice status"
+# the user unit
+unit="$tmp/usr/lib/systemd/user/nisse-shell-mode.service"
+for want in 'ExecStart=/usr/bin/nisse-shell-mode watch' 'WantedBy=graphical-session.target' 'Restart=on-failure'; do
+    grep -qx "$want" "$unit" && ok "unit has $want" || bad "unit lacks $want"
+done
+grep -qx 'enable nisse-shell-mode.service' "$tmp/usr/lib/systemd/user-preset/86-nisse-shell.preset" && ok "the preset enables the unit" || bad "preset"
+# no non-ASCII anywhere in what is shipped
+if grep -rIl -P '[^\x00-\x7F]' "$tmp" >/dev/null 2>&1; then bad "non-ASCII in shipped text"; else ok "shipped text is ASCII"; fi
+# the binary runs and refuses a bad answer
+"$tmp/usr/bin/nisse-shell-mode" 2>&1 | grep -q '^usage:' && ok "the command prints its usage" || bad "usage"
+NISSE_SHELLMODE_SYSTEM="$tmp/sys" "$tmp/usr/bin/nisse-shell-mode" system nonsense >/dev/null 2>&1 && bad "a nonsense answer was accepted" || ok "a nonsense answer is refused"
+[ "$fail" -eq 0 ] && { echo "PASS: nisse-shell"; exit 0; } || { echo "FAILED: $fail"; exit 1; }

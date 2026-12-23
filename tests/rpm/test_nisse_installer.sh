@@ -22,12 +22,12 @@ rpm -qp --requires "$rpmf" | grep -q 'anaconda-core' || fail "RPM must require a
 [ "$(rpm -qp --qf '%{LICENSE}' "$rpmf")" = "GPL-2.0-or-later" ] || fail "License must be GPL-2.0-or-later"
 
 # N-901e: the install-only start (a session of its own, a unit that is conditional on nisse.install, a preset that enables it)
-for f in /usr/libexec/nisse/nisse-install-mode /usr/libexec/nisse/nisse-install-session /usr/lib/systemd/system/nisse-install-mode.service \
+for f in /usr/libexec/nisse/nisse-install-mode /usr/libexec/nisse/nisse-install-session /usr/libexec/nisse/nisse-install-client /usr/lib/systemd/system/nisse-install-mode.service \
          /usr/lib/systemd/system-preset/83-nisse-installer.preset /usr/share/doc/nisse-installer/install-only-start.md; do
     printf '%s\n' "$files" | grep -qxF "$f" || fail "RPM lacks $f (N-901e)"
 done
 modes="$(rpm -qp --qf '[%{FILEMODES:perms} %{FILENAMES}\n]' "$rpmf")"
-for f in /usr/libexec/nisse/nisse-install-mode /usr/libexec/nisse/nisse-install-session; do
+for f in /usr/libexec/nisse/nisse-install-mode /usr/libexec/nisse/nisse-install-session /usr/libexec/nisse/nisse-install-client; do
     grep -q "^-rwxr-xr-x $f\$" <<< "$modes" || fail "$f must be mode 0755"
 done
 member usr/lib/systemd/system-preset/83-nisse-installer.preset | grep -qx 'enable nisse-install-mode.service' || fail "the preset must enable nisse-install-mode.service"

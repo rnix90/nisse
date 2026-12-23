@@ -3,7 +3,7 @@
 
 Found 2026-12-23 on a real USB stick: the row started the live desktop, because nisse-install-mode only knew /etc/sddm.conf and the image uses Plasma Login Manager.
 This checks the real thing on a booted image: after pressing i at the boot menu and waiting for the session, plasmashell must NOT run, kwin_wayland and the installer
-(liveinst / the Anaconda WebUI) must, and a screenshot is saved for a person to look at.
+(Anaconda and its viewer, slitherer) must, the login greeter must NOT be showing (it appears when the session ends), and a screenshot is saved for a person to look at.
 
 Usage: python tools/vm/install_row_check.py ISO OUTDIR(no spaces in the path)
 """
@@ -16,8 +16,9 @@ import livevm  # noqa: E402
 
 
 def running(vm, pattern):
-    out, _ = vm.run(f"pgrep -f '{pattern}' | head -3", 20)
-    return [line.strip() for line in out.splitlines() if line.strip().isdigit()]
+    """Process lines matching an extended regex written with a bracketed first letter, e.g. '[s]litherer' (so the grep does not match itself; pgrep -f does)."""
+    out, _ = vm.run(f"ps -eo pid,cmd | grep -E '{pattern}' | cut -c1-90", 20)
+    return [line.strip() for line in out.splitlines() if line.strip()[:1].isdigit()]
 
 
 def main(iso, out):
@@ -39,13 +40,14 @@ def main(iso, out):
         print("kernel line has nisse.install:", has_word, flush=True)
         time.sleep(90)  # the installer's WebUI takes a while to come up
         vm.shot("install-row.png")
-        plasma = running(vm, "^plasmashell")
-        kwin = running(vm, "^kwin_wayland")
-        installer = running(vm, "liveinst") + running(vm, "anaconda") + running(vm, "slitherer")
+        plasma = running(vm, "[p]lasmashell")
+        kwin = running(vm, "/[k]win_wayland ")
+        greeter = running(vm, "[p]lasma-login-greeter")
+        installer = running(vm, "[s]litherer http") + running(vm, "[/]sbin/anaconda")
         sess, _ = vm.run("grep -h '^Session=' /etc/plasmalogin.conf 2>&1; ls /usr/share/wayland-sessions | tr '\\n' ' '", 20)
-        print("plasmashell:", plasma, "kwin_wayland:", kwin, "installer:", installer, flush=True)
+        print("plasmashell:", plasma, "kwin_wayland:", kwin, "greeter:", greeter, "installer:", installer, flush=True)
         print("login config session:", sess.strip().replace("\n", " | "), flush=True)
-        ok = has_word and not plasma and bool(kwin) and bool(installer)
+        ok = has_word and not plasma and not greeter and bool(kwin) and bool(installer)
         print("RESULT:", "PASS: the Install row starts the installer alone" if ok else "FAIL", flush=True)
         verdict = 0 if ok else 1
     finally:

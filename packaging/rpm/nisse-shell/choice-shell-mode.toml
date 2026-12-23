@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The mode as an install choice (ledger N-940, docs/superpowers/specs/2026-12-23-ai-native-shell-design.md). The answer is the computer's base plus whether AI Native
+# is wanted; each person can change theirs later with the toggle in the bar. AI Native needs a screen at least 1080 pixels wide: on a smaller one the base shows.
+id = "shell-mode"
+title = "How You Use This Computer"
+description = "AI Native shows three columns instead of a desktop: your applications, what needs you, and the AI. Traditional Desktop is the familiar desktop with windows and a taskbar. Handheld starts straight into Steam Big Picture. AI Native needs a screen at least 1080 pixels wide, and shows the Traditional Desktop on a smaller one."
+stage = "firstboot"
+order = 25
+kind = "enum"
+default = "ai-native"
+
+[[options]]
+value = "ai-native"
+title = "AI Native"
+description = "Three columns: applications, actions and the AI. Switch to the Traditional Desktop any time from the bar."
+
+[[options]]
+value = "traditional"
+title = "Traditional Desktop"
+description = "The familiar desktop with windows, a taskbar and a start menu."
+
+[[options]]
+value = "handheld"
+title = "Handheld"
+description = "Starts into Steam Big Picture, like a game console. Set up in Settings."
+
+[apply]
+command = ["/usr/bin/nisse-shell-mode", "system", "{value}"]
+status = ["/usr/bin/nisse-shell-mode", "system-status"]
