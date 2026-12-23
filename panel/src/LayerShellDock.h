@@ -21,6 +21,9 @@ void setMargin(QWindow *window, int margin);
 // Reserve `zone` pixels at the docked edge (the pinned panel of the AI Native shell: windows and the other columns keep out of it), or 0 to float over windows again.
 void setExclusiveZone(QWindow *window, int zone);
 
+// The sidebar's width changed (pinned as the third column or not).
+void resizeSidebar(QWindow *window, int width);
+
 // Step behind other windows (still shown where nothing covers it), or float over them again: for the time a system
 // dialog the panel asked for would be hidden under it (N-306h).
 void setBehind(QWindow *window, bool behind);

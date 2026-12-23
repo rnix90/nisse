@@ -82,7 +82,8 @@ ColumnLayout {
                 maximumLineCount: 3
                 elide: Text.ElideRight
             }
-            RowLayout {
+            Flow {
+                Layout.fillWidth: true
                 spacing: 0
                 NisseButton { text: "To-Do"; onClicked: root.inbox.toTodo(row.index) }
                 NisseButton {

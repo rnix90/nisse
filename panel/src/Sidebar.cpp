@@ -7,6 +7,7 @@
 Sidebar::Sidebar(int width, MarginSink sink, QObject *parent)
     : QObject(parent)
     , m_width(width)
+    , m_baseWidth(width)
     , m_sink(std::move(sink))
     , m_margin(-width)
 {
@@ -94,11 +95,23 @@ void Sidebar::show()
     emit activateRequested();
 }
 
+void Sidebar::applyWidth(int width)
+{
+    if (width == m_width)
+        return;
+    const bool hidden = m_margin == -m_width; // out of sight stays out of sight at the new width
+    m_width = width;
+    if (hidden)
+        setMargin(-m_width);
+    emit widthChanged();
+}
+
 void Sidebar::setPinned(bool pinned)
 {
     if (m_pinned == pinned)
         return;
     m_pinned = pinned;
+    applyWidth(pinned && m_pinnedWidth > 0 ? m_pinnedWidth : m_baseWidth);
     if (pinned) {
         m_edgeOpened = false; // a pointer-opened one that is waiting to slide away is out to stay now
         m_leave.stop();

@@ -19,6 +19,7 @@
 #include <QCoreApplication>
 #include <QEvent>
 #include <QGuiApplication>
+#include <QScreen>
 #include <QKeyEvent>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -427,6 +428,9 @@ int main(int argc, char *argv[])
         if (panelWindow)
             LayerShellDock::setMargin(panelWindow, margin);
     });
+    // pinned as the AI Native shell's third column the panel is exactly one third of the screen (the three columns are the same width, N-940)
+    if (QGuiApplication::primaryScreen())
+        sidebar.setPinnedWidth(QGuiApplication::primaryScreen()->geometry().width() / 3);
     PanelService service(&sidebar);
 
     DaemonClient client;
@@ -655,6 +659,7 @@ int main(int argc, char *argv[])
             panelWindow->requestActivate();
         });
         // N-940: pinned (the AI Native shell's third column) reserves its width and needs no edge strip
+        QObject::connect(&sidebar, &Sidebar::widthChanged, panelWindow, [&] { LayerShellDock::resizeSidebar(panelWindow, sidebar.width()); });
         QObject::connect(&sidebar, &Sidebar::pinnedChanged, panelWindow, [&] {
             LayerShellDock::setExclusiveZone(panelWindow, sidebar.exclusiveZone());
             strip->setVisible(!sidebar.isPinned());

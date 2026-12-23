@@ -457,6 +457,35 @@ private slots:
         QCOMPARE(s->exclusiveZone(), 0);
     }
 
+    // the three columns are the same width: pinned, the panel is a third of the screen; unpinned it is the slide-in sidebar again
+    void pinnedTakesTheThirdColumnWidthAndGivesItBack()
+    {
+        auto s = make();
+        QSignalSpy resized(s.get(), &Sidebar::widthChanged);
+        s->setPinnedWidth(640);
+        QCOMPARE(s->width(), 420); // not pinned yet
+        s->setPinned(true);
+        QCOMPARE(s->width(), 640);
+        QCOMPARE(s->exclusiveZone(), 640);
+        QCOMPARE(s->margin(), 0);
+        QCOMPARE(resized.count(), 1);
+        s->setPinned(false);
+        QCOMPARE(s->width(), 420);
+        QCOMPARE(s->exclusiveZone(), 0);
+        QCOMPARE(resized.count(), 2);
+    }
+
+    void aHiddenSidebarStaysOutOfSightWhenItsWidthChanges()
+    {
+        auto s = make();
+        s->setPinnedWidth(640);
+        QCOMPARE(s->margin(), -420);
+        s->setPinned(true);
+        s->setPinned(false);
+        s->hide();
+        QTRY_COMPARE_WITH_TIMEOUT(s->margin(), -420, 1000);
+    }
+
     void unpinnedBehavesAsBeforeAndStaysOutUntilClosed()
     {
         auto s = make();

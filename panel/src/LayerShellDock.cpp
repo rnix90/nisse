@@ -36,6 +36,11 @@ void dockSidebar(QWindow *window, int width)
     lw->setMargins(QMargins(0, 0, -width, 0)); // start out of sight
 }
 
+void resizeSidebar(QWindow *window, int width)
+{
+    LayerShellQt::Window::get(window)->setDesiredSize(QSize(width, 0));
+}
+
 void setExclusiveZone(QWindow *window, int zone)
 {
     LayerShellQt::Window::get(window)->setExclusiveZone(zone);

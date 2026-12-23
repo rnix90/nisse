@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! N-940 task 13: what the window reader collects from an application's accessibility tree, and which accessible application is the watched one.
-use nisse_daemon::atspi::{app_matches, collect, A11yTree, Node};
+use nisse_daemon::atspi::{app_matches, collect, find_app, A11yTree, Node};
 
 /// A small in-memory tree: (id, name, text, children).
 struct Tree(Vec<(u32, &'static str, Option<&'static str>, Vec<u32>)>);
@@ -22,6 +22,24 @@ impl A11yTree for Tree {
     }
     fn text(&self, n: &Node) -> Option<String> {
         self.0.iter().find(|e| e.0 == id_of(n)).and_then(|e| e.2.map(String::from))
+    }
+}
+
+/// Applications whose accessible name is empty (Qt apps often are) but whose process says what they are: the labels are what find_app matches.
+struct Apps(Vec<(u32, Vec<&'static str>)>);
+
+impl A11yTree for Apps {
+    fn children(&self, _: &Node) -> Vec<Node> {
+        self.0.iter().map(|e| node(e.0)).collect()
+    }
+    fn name(&self, _: &Node) -> String {
+        String::new()
+    }
+    fn text(&self, _: &Node) -> Option<String> {
+        None
+    }
+    fn app_labels(&self, n: &Node) -> Vec<String> {
+        self.0.iter().find(|e| e.0 == id_of(n)).map(|e| e.1.iter().map(|s| s.to_string()).collect()).unwrap_or_default()
     }
 }
 
@@ -80,4 +98,19 @@ fn an_application_is_not_matched_to_a_different_one() {
     assert!(!app_matches("org.kde.kmail2", ""));
     assert!(!app_matches("", "kmail2"));
     assert!(!app_matches("org.kde.kate", "kdeconnect"), "a shared prefix is not a match");
+}
+
+#[test]
+fn an_app_with_an_empty_accessible_name_is_found_by_its_process() {
+    let apps = Apps(vec![(1, vec!["", "plasmashell"]), (2, vec!["", "konsole", "konsole"]), (3, vec!["xdg-desktop-portal-gtk"])]);
+    let all = apps.children(&node(0));
+    assert_eq!(find_app(&apps, &all, "org.kde.konsole"), Some(node(2)));
+    assert_eq!(find_app(&apps, &all, "org.kde.dolphin"), None);
+    assert_eq!(find_app(&apps, &all, ""), None);
+}
+
+#[test]
+fn the_first_matching_application_wins() {
+    let apps = Apps(vec![(5, vec!["kmail2"]), (6, vec!["kmail2"])]);
+    assert_eq!(find_app(&apps, &apps.children(&node(0)), "org.kde.kmail2"), Some(node(5)));
 }

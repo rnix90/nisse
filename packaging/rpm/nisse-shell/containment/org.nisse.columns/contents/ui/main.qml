@@ -16,8 +16,12 @@ ContainmentItem {
 
     // The windows on this screen and desktop that are not minimized: when there is one, it covers the columns (private Plasma API, checked by
     // tests/rpm/test_shell_private_api.sh)
+    TaskManager.VirtualDesktopInfo { id: desktops }
+    TaskManager.ActivityInfo { id: activities }
     TaskManager.TasksModel {
         id: windows
+        virtualDesktop: desktops.currentDesktop
+        activity: activities.currentActivity
         filterByVirtualDesktop: true
         filterByActivity: true
         filterMinimized: true
@@ -53,13 +57,15 @@ ContainmentItem {
 
             ApplicationsColumn {
                 id: columnApps
-                Layout.preferredWidth: Theme.appsWidth
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1 // equal shares: the three columns are the same width
                 Layout.fillHeight: true
                 apps: apps
             }
             Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: Theme.divider }
             ActionsColumn {
                 Layout.fillWidth: true
+                Layout.preferredWidth: 1
                 Layout.fillHeight: true
                 loader: widgets
                 apps: apps
@@ -72,7 +78,8 @@ ContainmentItem {
             }
             Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: Theme.divider }
             ActivationsColumn {
-                Layout.preferredWidth: Theme.panelWidth
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
                 Layout.fillHeight: true
             }
         }

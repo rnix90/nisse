@@ -46,7 +46,8 @@ ColumnLayout {
                 maximumLineCount: 3
                 elide: Text.ElideRight
             }
-            RowLayout {
+            Flow {
+                Layout.fillWidth: true
                 spacing: 0
                 NisseButton { text: "Done"; primary: true; onClicked: root.inbox.archive(row.index) }
                 NisseButton { text: "View"; onClicked: if (root.apps) root.apps.launchByName(row.source) }

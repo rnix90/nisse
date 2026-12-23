@@ -33,6 +33,8 @@ public:
     int exclusiveZone() const { return m_pinned ? m_width : 0; }
     int margin() const { return m_margin; }
     int width() const { return m_width; }
+    // The width the panel takes while pinned (the AI Native shell's third column is a third of the screen); 0 keeps its own width. Applied on the next pin.
+    void setPinnedWidth(int width) { m_pinnedWidth = width; }
     void setAnimationMs(int ms) { m_animationMs = ms; }
     void setDwellMs(int ms) { m_dwellMs = ms; }
     void setLeaveMs(int ms) { m_leaveMs = ms; }
@@ -63,18 +65,22 @@ public slots:
 signals:
     void openChanged();
     void pinnedChanged();
+    void widthChanged(); // the layer surface must be resized (pinned and unpinned differ in width)
     void activateRequested(); // the window should take keyboard focus
     void mapRequested();      // the surface must be shown now (before the slide in)
     void unmapRequested();    // the slide out has finished: the surface can be hidden
 
 private:
     void slideTo(int target);
+    void applyWidth(int width);
     void settle();
     void setMargin(int m);
     void openNow(bool fromEdge);
     void updateAutoClose();
 
     int m_width;
+    int m_baseWidth;
+    int m_pinnedWidth = 0;
     MarginSink m_sink;
     bool m_open = false;
     bool m_pinned = false;

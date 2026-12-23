@@ -26,6 +26,4 @@ QtObject {
     readonly property int headingSize: 18
     readonly property int bodySize: 14
     readonly property int smallSize: 12
-    readonly property int panelWidth: 420 // the pinned nisse panel (the third column)
-    readonly property int appsWidth: 300
 }

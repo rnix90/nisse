@@ -16,6 +16,16 @@ pub trait A11yTree {
     fn name(&self, node: &Node) -> String;
     /// The text a text field or document holds, when the object has the Text interface.
     fn text(&self, node: &Node) -> Option<String>;
+    /// What can say which application this is: its accessible name, and (for the real tree) its process's name and command. Many Qt applications have an empty
+    /// accessible name, so the name alone cannot find them.
+    fn app_labels(&self, node: &Node) -> Vec<String> {
+        vec![self.name(node)]
+    }
+}
+
+/// The application among `apps` that is the one with desktop id `app_id`: the first whose labels match.
+pub fn find_app(tree: &dyn A11yTree, apps: &[Node], app_id: &str) -> Option<Node> {
+    apps.iter().find(|n| tree.app_labels(n).iter().any(|label| app_matches(app_id, label))).cloned()
 }
 
 /// The words under `root` in reading order, one per line, the same line only once: names and text, depth first. Limited in depth, in objects visited and in length, so a
@@ -126,6 +136,27 @@ impl A11yTree for BusTree {
         self.handle.block_on(p.get_property::<String>("Name")).unwrap_or_default()
     }
 
+    fn app_labels(&self, node: &Node) -> Vec<String> {
+        let mut labels = vec![self.name(node)];
+        // the process behind the application: its name and the program it was started as
+        let pid: Option<u32> = self.handle.block_on(async {
+            let dbus = zbus::fdo::DBusProxy::new(&self.conn).await.ok()?;
+            dbus.get_connection_unix_process_id(zbus::names::BusName::try_from(node.bus.as_str()).ok()?).await.ok()
+        });
+        if let Some(pid) = pid {
+            if let Ok(comm) = std::fs::read_to_string(format!("/proc/{pid}/comm")) {
+                labels.push(comm.trim().to_string());
+            }
+            if let Ok(cmd) = std::fs::read(format!("/proc/{pid}/cmdline")) {
+                if let Some(first) = cmd.split(|b| *b == 0).next() {
+                    let program = String::from_utf8_lossy(first);
+                    labels.push(program.rsplit('/').next().unwrap_or("").to_string());
+                }
+            }
+        }
+        labels
+    }
+
     fn text(&self, node: &Node) -> Option<String> {
         let p = self.proxy(node, TEXT)?;
         let count: i32 = self.handle.block_on(p.get_property::<i32>("CharacterCount")).ok()?;
@@ -150,7 +181,8 @@ impl AtspiReader {
 
 impl WindowReader for AtspiReader {
     fn read(&self, app_id: &str) -> Option<String> {
-        let app = self.tree.applications().into_iter().find(|n| app_matches(app_id, &self.tree.name(n)))?;
+        let apps = self.tree.applications();
+        let app = find_app(self.tree.as_ref(), &apps, app_id)?;
         let text = collect(self.tree.as_ref(), &app, 12, 400, 6000);
         if text.trim().is_empty() {
             None

@@ -32,7 +32,7 @@ async fn main() -> zbus::Result<()> {
                     let handle = tokio::runtime::Handle::current();
                     let names = tokio::task::spawn_blocking(move || {
                         use nisse_daemon::atspi::A11yTree;
-                        nisse_daemon::atspi::BusTree::new(handle).map(|t| t.applications().iter().map(|n| t.name(n)).collect::<Vec<_>>())
+                        nisse_daemon::atspi::BusTree::new(handle).map(|t| t.applications().iter().map(|n| t.app_labels(n).join("/")).collect::<Vec<_>>())
                     })
                     .await
                     .ok()
