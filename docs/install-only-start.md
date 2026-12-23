@@ -46,6 +46,13 @@ Not proven: the page itself in a real install (the install harness); the install
 ## Not proven yet
 
 Nothing here has run as a real start: the session, the polkit rule and the autologin swap are checked as files and text only. Whether SDDM
-takes `nisse-install.desktop` from `/usr/local/share/wayland-sessions`, whether `liveinst` finds its environment under a bare KWin, and what
+takes `nisse-install.desktop` from `/usr/share/wayland-sessions`, whether `liveinst` finds its environment under a bare KWin, and what
 the install-only start really saves on the mini PC wait for the ISO rebuild and the install harness run through this start (the ledger task
 stays open for them).
+
+## Found on the first real use (2026-12-23, Bert's USB stick): the row did nothing
+
+The "Install nisse" row started the live desktop. Cause: Fedora 44's image uses Plasma Login Manager, whose config is `/etc/plasmalogin.conf` (livesys writes the live autologin there when
+`plasma-login-manager` is installed), and there is no `/etc/sddm.conf`; `nisse-install-mode` only knew `sddm.conf`, found no autologin section and exited without doing anything. The test only had
+an SDDM config, so it passed. `nisse-installer` 0.1-5 changes whichever of the two has an `[Autologin]` section, and the test now has the real image's `plasmalogin.conf`. Whether the bare session
+then starts under Plasma Login Manager is checked by booting the row, see the ledger (N-901n).

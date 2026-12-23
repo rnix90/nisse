@@ -15,8 +15,32 @@ mkdir -p "$work/sessions"
 # what livesys writes for the live user (livesys-scripts' livesys-kde)
 printf '[Autologin]\nUser=liveuser\nSession=plasma\n' > "$work/sddm.conf"
 mkdir -p "$work/rules"
-run() { NISSE_SDDM_CONF="$work/sddm.conf" NISSE_SESSION_DIR="$work/sessions" NISSE_POLKIT_DIR="$work/rules" sh "$dir/nisse-install-mode" "$@"; }
+run() { NISSE_LOGIN_CONFS="$work/plasmalogin.conf $work/sddm.conf" NISSE_SESSION_DIR="$work/sessions" NISSE_POLKIT_DIR="$work/rules" sh "$dir/nisse-install-mode" "$@"; }
 
+# Found 2026-12-23 on Bert's USB stick: Fedora 44's live image uses Plasma Login Manager, whose config is /etc/plasmalogin.conf (livesys writes the autologin there when
+# plasma-login-manager is installed) and there is NO /etc/sddm.conf, so a script that only knew sddm.conf did nothing and the "Install nisse" row started the live desktop.
+rm -f "$work/sddm.conf"
+cat > "$work/plasmalogin.conf" << 'PLM'
+[Autologin]
+# Whether plasmalogin should automatically log back into sessions when they exit
+#Relogin=false
+
+# Name of session file for autologin session (if empty try last logged in)
+Session=plasma.desktop
+
+# Username for autologin session
+User=liveuser
+
+
+[General]
+# Comma-separated list of Linux namespaces for user session to enter
+#Namespaces=
+PLM
+run; rc=$?
+[ "$rc" = 0 ] && grep -qx 'Session=nisse-install.desktop' "$work/plasmalogin.conf" && grep -qx 'User=liveuser' "$work/plasmalogin.conf" && [ "$(grep -c '^Session=' "$work/plasmalogin.conf")" = 1 ] && ok "Plasma Login Manager (the real image): its autologin now starts the installer session" || bad "plasmalogin.conf was not changed: $(cat "$work/plasmalogin.conf")"
+[ ! -e "$work/sddm.conf" ] && ok "and no sddm.conf was invented" || bad "created an sddm.conf"
+rm -f "$work/plasmalogin.conf"
+printf '[Autologin]\nUser=liveuser\nSession=plasma\n' > "$work/sddm.conf"
 run; rc=$?
 [ "$rc" = 0 ] && ok "nisse-install-mode: exit 0" || bad "nisse-install-mode: rc=$rc"
 grep -qx 'Session=nisse-install.desktop' "$work/sddm.conf" && grep -qx 'User=liveuser' "$work/sddm.conf" && [ "$(grep -c '^Session=' "$work/sddm.conf")" = 1 ] && ok "the live autologin now starts the install session (the user is unchanged, one Session line)" || bad "sddm.conf: $(cat "$work/sddm.conf")"

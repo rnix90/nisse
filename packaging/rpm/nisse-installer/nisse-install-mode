@@ -8,14 +8,22 @@
 # The bare session has no polkit prompt (Plasma's agent is not running) and liveinst asks polkit through pkexec, so this also writes one rule: the
 # live user may run that one action without a prompt, for this start only (the file is on the live media's writable layer).
 #
-# Test overrides (never set in production): NISSE_SDDM_CONF, NISSE_SESSION_DIR, NISSE_POLKIT_DIR.
+# Test overrides (never set in production): NISSE_LOGIN_CONFS (a space separated list), NISSE_SESSION_DIR, NISSE_POLKIT_DIR.
 set -eu
 
-conf="${NISSE_SDDM_CONF:-/etc/sddm.conf}"
-dir="${NISSE_SESSION_DIR:-/usr/local/share/wayland-sessions}"
+# Fedora 44 uses Plasma Login Manager (/etc/plasmalogin.conf); older images and the Fedora spins that kept SDDM use /etc/sddm.conf. livesys writes the live autologin into
+# whichever one the image has, so the first of these that has an [Autologin] section is the one to change. (Found 2026-12-23: this script only knew sddm.conf, which the
+# image does not have, so it did nothing and the "Install nisse" row started the live desktop.)
+confs="${NISSE_LOGIN_CONFS:-/etc/plasmalogin.conf /etc/sddm.conf}"
+# /usr/share/wayland-sessions is a folder the login manager always scans; the live system's root is writable (livesys writes /etc too), and this runs only on the live media
+dir="${NISSE_SESSION_DIR:-/usr/share/wayland-sessions}"
 rules="${NISSE_POLKIT_DIR:-/etc/polkit-1/rules.d}"
 
-[ -f "$conf" ] && grep -q '^\[Autologin\]' "$conf" || exit 0
+conf=""
+for c in $confs; do
+    if [ -f "$c" ] && grep -q '^\[Autologin\]' "$c"; then conf="$c"; break; fi
+done
+[ -n "$conf" ] || exit 0
 
 mkdir -p "$dir" "$rules"
 cat > "$rules/10-nisse-install.rules" << 'RULES'

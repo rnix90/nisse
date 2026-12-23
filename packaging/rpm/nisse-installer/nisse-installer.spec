@@ -3,7 +3,7 @@
 
 Name:           nisse-installer
 Version:        0.1
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        The nisse profile for the Anaconda installer
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -73,6 +73,9 @@ install -Dpm 0644 %{nisse_root}/docs/install-only-start.md %{buildroot}%{_docdir
 %doc %{_docdir}/nisse-installer/install-only-start.md
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-5
+- The install-only start did nothing on the real image: it only knew /etc/sddm.conf and Fedora 44 uses Plasma Login Manager (/etc/plasmalogin.conf). It now changes whichever login config has the live autologin, and writes its session file to /usr/share/wayland-sessions
+
 * Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
 - The installer's end page offers Restart; Exit to live desktop only when the installer was opened from a live session, not from the install-only start (N-901f)
 
