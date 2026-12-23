@@ -115,7 +115,20 @@ impl BusTree {
     }
 
     fn proxy<'a>(&'a self, node: &'a Node, interface: &'a str) -> Option<zbus::Proxy<'a>> {
-        self.handle.block_on(zbus::Proxy::new(&self.conn, node.bus.as_str(), node.path.as_str(), interface)).ok()
+        // no property cache: it is filled by GetAll, which Qt's accessibility bridge answers badly, and every name then reads as empty
+        self.handle
+            .block_on(
+                zbus::proxy::Builder::<zbus::Proxy>::new(&self.conn)
+                    .destination(node.bus.as_str())
+                    .ok()?
+                    .path(node.path.as_str())
+                    .ok()?
+                    .interface(interface)
+                    .ok()?
+                    .cache_properties(zbus::proxy::CacheProperties::No)
+                    .build(),
+            )
+            .ok()
     }
 
     /// The root of the registry: its children are the running accessible applications.

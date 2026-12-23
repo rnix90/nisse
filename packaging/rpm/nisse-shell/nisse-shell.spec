@@ -77,7 +77,7 @@ install -Dpm 0644 $shell/86-nisse-shell.preset %{buildroot}%{_prefix}/lib/system
 
 %changelog
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-8
-- The three columns are the same width; the toast rule counts windows on every screen; New Messages buttons wrap instead of being cut off (N-940)
+- The window count of the toast rule skips minimized windows (it kept only the minimized ones, so no toast came back); the three columns are the same width; the toast rule counts windows on every screen; New Messages buttons wrap instead of being cut off (N-940)
 
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-7
 - The toast rule, the watch-an-app question for small computers, and the watch mode (N-940)

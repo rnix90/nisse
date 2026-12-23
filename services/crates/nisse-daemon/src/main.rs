@@ -37,6 +37,34 @@ async fn main() -> zbus::Result<()> {
                     .await
                     .ok()
                     .flatten();
+                    // and what is under the app asked for, to see where a read comes up empty
+                    let handle2 = tokio::runtime::Handle::current();
+                    let wanted2 = app.clone();
+                    let dump = tokio::task::spawn_blocking(move || {
+                        use nisse_daemon::atspi::{find_app, A11yTree};
+                        let t = nisse_daemon::atspi::BusTree::new(handle2)?;
+                        let apps = t.applications();
+                        let app = find_app(&t, &apps, &wanted2)?;
+                        let mut lines = Vec::new();
+                        let mut stack = vec![(app, 0usize)];
+                        while let Some((n, d)) = stack.pop() {
+                            if lines.len() >= 40 || d > 4 {
+                                continue;
+                            }
+                            lines.push(format!("{}{:?} text={}", "  ".repeat(d), t.name(&n), t.text(&n).map(|x| x.len()).unwrap_or(0)));
+                            for c in t.children(&n).into_iter().rev() {
+                                stack.push((c, d + 1));
+                            }
+                        }
+                        Some(lines)
+                    })
+                    .await
+                    .ok()
+                    .flatten();
+                    match dump {
+                        Some(lines) => eprintln!("under the app: {}", lines.join(" / ")),
+                        None => eprintln!("no accessible application matches {app}"),
+                    }
                     match names {
                         Some(names) => eprintln!("accessible applications: {}", names.join(", ")),
                         None => eprintln!("there is no accessibility bus"),

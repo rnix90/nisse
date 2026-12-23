@@ -68,6 +68,8 @@ grep -q 'AppsModel' "$tmp/usr/lib64/qt6/qml/Nisse/Shell/nisse_shell.qmltypes" &&
 plugin="$tmp/usr/lib64/qt6/qml/Nisse/Shell/libnisse_shellplugin.so"
 if readelf -d "$plugin" 2>/dev/null | grep -E 'RUNPATH|RPATH' | grep -q '\$ORIGIN]'; then ok "the plugin's runpath is its own folder"; else bad "the plugin cannot find libnisse_shell.so beside it (runpath: $(readelf -d "$plugin" 2>/dev/null | grep -E 'RUNPATH|RPATH'))"; fi
 if ldd "$plugin" 2>/dev/null | grep -q 'libnisse_shell.so => not found'; then bad "ldd cannot resolve libnisse_shell.so for the plugin"; else ok "ldd resolves the library the plugin needs"; fi
+# the window count that decides the toast rule: filterMinimized shows ONLY the minimized windows (count stayed 0, no toast ever came back: live check 2026-12-23)
+if grep -E '^[[:space:]]*filterMinimized:' "$tmp/usr/share/plasma/plasmoids/org.nisse.columns/contents/ui/main.qml" >/dev/null; then bad "main.qml uses filterMinimized (it keeps ONLY minimized windows): use filterNotMinimized"; else ok "the window count skips minimized windows the right way"; fi
 # no non-ASCII anywhere in what is shipped
 if grep -rIl -P '[^\x00-\x7F]' "$tmp" >/dev/null 2>&1; then bad "non-ASCII in shipped text"; else ok "shipped text is ASCII"; fi
 # the binary runs and refuses a bad answer

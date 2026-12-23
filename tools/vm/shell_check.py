@@ -90,13 +90,18 @@ def main(iso, out, tarball):
         time.sleep(2)
         vm.bg("$HOME/ns/usr/bin/nisse-daemon")
         time.sleep(5)
-        time.sleep(6)  # Qt apps turn their accessibility on when the status changes: give konsole a moment
+        # the first read turns the accessibility status on; Qt apps register themselves a moment later, so the second read is the one that can see konsole
+        vm.sh("$HOME/ns/usr/bin/nisse-daemon --read-app konsole 2>&1 | head -3", 60)
+        time.sleep(10)
         reading, _ = vm.sh("$HOME/ns/usr/bin/nisse-daemon --read-app konsole 2>&1 | head -12", 60)
-        note("reader on konsole", " | ".join(l for l in reading.splitlines() if l.strip() and "echo __D" not in l)[:400])
+        note("reader on konsole", " | ".join(l for l in reading.splitlines() if l.strip() and "echo __D" not in l)[:1500])
         note("WatchApp", busctl(vm, "busctl --user call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1 WatchApp s konsole 2>&1"))
         note("ListWatched", busctl(vm, "busctl --user call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1 ListWatched 2>&1"))
         note("GetWatchMode", busctl(vm, "busctl --user call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1 GetWatchMode 2>&1"))
         # the terminal covers the columns now: the toast rule lets toasts through
+        # what the toast rule did, in Plasma's own settings and log (the screenshot only shows whether a toast came)
+        dnd, _ = vm.sh("grep -A3 -i donotdisturb ~/.config/plasmanotifyrc 2>&1 | head -6; echo ---; grep -i -E 'nisse-toast|columns.*(error|warn)' /tmp/ps-ai.log | tail -12", 30)
+        note("toast rule state with a window open", " | ".join(l for l in dnd.splitlines() if l.strip() and "echo __D" not in l)[:1500])
         notify(vm, "Ana (Teams)", "Toast while a window covers the columns")
         time.sleep(4)
         vm.shot("2-covered-toast.png")

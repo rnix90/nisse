@@ -154,7 +154,7 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 
 %changelog
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-61
-- Reading a watched app finds Qt applications whose accessible name is empty by their process name (N-940)
+- Reading a watched app finds Qt applications whose accessible name is empty by their process name, and reads names and text without a property cache that Qt answers badly (N-940)
 
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-60
 - Reading the windows of watched apps through the accessibility bus, summarized by a local or (after one yes) a cloud model; GetWatchMode and SetCloudWatching (N-940)

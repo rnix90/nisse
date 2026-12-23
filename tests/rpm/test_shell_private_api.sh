@@ -22,7 +22,7 @@ for name in notificationsInhibitedUntil resetNotificationsInhibitedUntil; do
 done
 grep -q 'notificationmanager/Settings ' "$types_nm" 2>/dev/null && ok "the Settings type exists" || bad "no Settings type in org.kde.notificationmanager"
 grep -q '"save"' "$types_nm" 2>/dev/null && ok "Settings can be saved" || bad "Settings has no save()"
-for name in TasksModel filterByVirtualDesktop filterByScreen filterByActivity filterMinimized groupMode GroupDisabled; do
+for name in TasksModel virtualDesktop activity VirtualDesktopInfo ActivityInfo filterByVirtualDesktop filterByActivity filterNotMinimized groupMode GroupDisabled; do
     grep -q "$name" "$types_tm" 2>/dev/null && ok "TasksModel has $name" || bad "org.kde.taskmanager has no $name (the containment needs it)"
 done
 # what the shell imports must be exactly what is checked here

@@ -24,7 +24,7 @@ ContainmentItem {
         activity: activities.currentActivity
         filterByVirtualDesktop: true
         filterByActivity: true
-        filterMinimized: true
+        filterNotMinimized: true // filterMinimized would show ONLY the minimized windows: the count was always 0 and the toast rule never let a toast through
         groupMode: TaskManager.TasksModel.GroupDisabled
     }
     // Plasma's pop-up notices stay away while the columns show (New Messages shows them), and come back when a window covers the columns
