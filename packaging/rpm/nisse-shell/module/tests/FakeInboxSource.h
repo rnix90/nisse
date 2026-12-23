@@ -50,6 +50,8 @@ public:
     }
     int undoCalls = 0;
     QStringList watched;
+    QString mode = QStringLiteral("local");
+    QList<bool> cloudAnswers;
 
     void watchApp(const QString &appId, std::function<void(bool)> done) override
     {
@@ -64,6 +66,13 @@ public:
         done(true);
     }
     void listWatched(std::function<void(const QStringList &)> done) override { done(watched); }
+    void watchMode(std::function<void(const QString &)> done) override { done(mode); }
+    void setCloudWatching(bool allow, std::function<void(bool)> done) override
+    {
+        cloudAnswers << allow;
+        mode = allow ? QStringLiteral("cloud") : QStringLiteral("off");
+        done(true);
+    }
 
     // for the QML tests
     Q_INVOKABLE void clearRows() { rows.clear(); sets.clear(); undoCalls = 0; undone.clear(); }
@@ -71,7 +80,10 @@ public:
     {
         rows.append({id, sender, summary, source, state, qint64(at)});
     }
-    Q_INVOKABLE void clearWatched() { watched.clear(); }
+    Q_INVOKABLE void clearWatched() { watched.clear(); mode = QStringLiteral("local"); cloudAnswers.clear(); }
+    Q_INVOKABLE void setMode(const QString &m) { mode = m; }
+    Q_INVOKABLE int cloudAnswerCount() const { return int(cloudAnswers.size()); }
+    Q_INVOKABLE bool lastCloudAnswer() const { return !cloudAnswers.isEmpty() && cloudAnswers.last(); }
     Q_INVOKABLE QStringList watchedApps() const { return watched; }
     Q_INVOKABLE int setCount() const { return int(sets.size()); }
     Q_INVOKABLE QString lastSetId() const { return sets.isEmpty() ? QString() : sets.last().first; }

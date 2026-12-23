@@ -3,6 +3,7 @@
 
 pub mod antigravity;
 pub mod approvals;
+pub mod atspi;
 pub mod backend;
 pub mod codex;
 pub mod confirm;
@@ -22,3 +23,4 @@ pub mod sudo;
 pub mod turns;
 pub mod undo;
 pub mod usage;
+pub mod watch;

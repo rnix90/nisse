@@ -69,6 +69,12 @@ void InboxModel::refresh()
 {
     if (!m_source)
         return;
+    m_source->watchMode([this](const QString &mode) {
+        if (!mode.isEmpty() && mode != m_watchMode) {
+            m_watchMode = mode;
+            emit watchModeChanged();
+        }
+    });
     m_source->listWatched([this](const QStringList &apps) {
         if (apps != m_watched) {
             m_watched = apps;
@@ -124,4 +130,10 @@ void InboxModel::unwatchApp(const QString &appId)
 {
     if (m_source)
         m_source->unwatchApp(plainAppId(appId), [this](bool) { refresh(); });
+}
+
+void InboxModel::allowCloudWatching(bool allow)
+{
+    if (m_source)
+        m_source->setCloudWatching(allow, [this](bool) { refresh(); });
 }

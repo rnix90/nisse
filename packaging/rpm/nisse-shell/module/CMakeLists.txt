@@ -17,7 +17,7 @@ qt_add_qml_module(nisse_shell
     VERSION 1.0
     PLUGIN_TARGET nisse_shellplugin
     SOURCES ${NISSE_SHELL_SOURCES} src/AppsModel.h src/InboxModel.h src/DBusInboxSource.h src/WidgetLoader.h src/JobsModel.h src/ChangeController.h src/DBusChangeSource.h
-    QML_FILES qml/Theme.qml qml/NisseButton.qml qml/SectionHeading.qml qml/EmptyState.qml qml/ChangeThisBox.qml qml/KeepBar.qml qml/ApplicationsColumn.qml qml/ActionsColumn.qml qml/ActivationsColumn.qml
+    QML_FILES qml/Theme.qml qml/NisseButton.qml qml/SectionHeading.qml qml/EmptyState.qml qml/ChangeThisBox.qml qml/KeepBar.qml qml/ToastRule.qml qml/ApplicationsColumn.qml qml/ActionsColumn.qml qml/ActivationsColumn.qml
     OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/Nisse/Shell
 )
 target_include_directories(nisse_shell PRIVATE src)

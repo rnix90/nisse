@@ -138,6 +138,21 @@ private slots:
         m.watchApp("org.kde.kmail2.desktop"); // what the applications list calls it
         QCOMPARE(src.watched, QStringList({"org.kde.kmail2"}));
     }
+
+    void theWatchModeIsReadAndTheCloudAnswerIsSent()
+    {
+        InboxModel m;
+        src.mode = "ask";
+        m.setSource(&src);
+        QCOMPARE(m.watchMode(), QString("ask"));
+        QSignalSpy spy(&m, &InboxModel::watchModeChanged);
+        m.allowCloudWatching(true);
+        QCOMPARE(src.cloudAnswers, QList<bool>({true}));
+        QCOMPARE(m.watchMode(), QString("cloud"));
+        QVERIFY(spy.count() >= 1);
+        m.allowCloudWatching(false);
+        QCOMPARE(m.watchMode(), QString("off"));
+    }
 };
 
 QTEST_GUILESS_MAIN(InboxModelTest)

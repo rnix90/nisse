@@ -15,4 +15,6 @@ public:
     void watchApp(const QString &appId, std::function<void(bool ok)> done) override;
     void unwatchApp(const QString &appId, std::function<void(bool ok)> done) override;
     void listWatched(std::function<void(const QStringList &apps)> done) override;
+    void watchMode(std::function<void(const QString &mode)> done) override;
+    void setCloudWatching(bool allow, std::function<void(bool ok)> done) override;
 };

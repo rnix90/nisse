@@ -101,3 +101,15 @@ void DBusInboxSource::listWatched(std::function<void(const QStringList &)> done)
         done(apps);
     });
 }
+
+void DBusInboxSource::watchMode(std::function<void(const QString &)> done)
+{
+    run(this, call(QStringLiteral("GetWatchMode")), [done](const QString &mode) { done(mode); });
+}
+
+void DBusInboxSource::setCloudWatching(bool allow, std::function<void(bool)> done)
+{
+    QDBusMessage m = call(QStringLiteral("SetCloudWatching"));
+    m << allow;
+    callBool(this, m, done);
+}

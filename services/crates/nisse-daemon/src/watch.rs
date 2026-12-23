@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Reading the windows of the watched apps (N-940): every 30 seconds the daemon reads the text of each listed app's windows, and when the text changed asks a model for one
+//! line (who, and what) and adds it to New Messages. Only listed apps are read (`nisse_inbox::watchlist::read_watched`), and only while the mode below allows it.
+use std::collections::HashMap;
+
+use nisse_inbox::watchlist::{read_watched, WatchList, WindowReader};
+use nisse_inbox::{item_id, Item, State, Store};
+
+/// Turns the text of a window into the line an item shows. The real one asks a model; tests answer with the first sentence.
+pub trait Summarizer {
+    /// (sender, one line) for the text, or None when there is nothing worth an item.
+    fn summarize(&self, app_id: &str, text: &str) -> Option<(String, String)>;
+}
+
+/// What was last seen per app, so unchanged text is not read twice. A restart forgets it; the item ids (same app, sender and line on the same day) keep the store from
+/// holding the same line again.
+#[derive(Default)]
+pub struct PollState {
+    seen: HashMap<String, u64>,
+}
+
+fn fingerprint(text: &str) -> u64 {
+    // FNV-1a, enough to tell two window texts apart
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in text.bytes() {
+        h ^= u64::from(b);
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
+}
+
+const DAY_MS: u64 = 86_400_000;
+
+/// One round: reads the listed apps, summarizes the ones whose text changed and adds an item for each. Returns how many items were added.
+pub fn poll_once(list: &WatchList, reader: &dyn WindowReader, summarizer: &dyn Summarizer, store: &mut Store, state: &mut PollState, now_ms: u64) -> usize {
+    let mut added = 0;
+    for (app, text) in read_watched(list, reader) {
+        let print = fingerprint(&text);
+        if state.seen.get(&app) == Some(&print) {
+            continue;
+        }
+        state.seen.insert(app.clone(), print);
+        let Some((sender, line)) = summarizer.summarize(&app, &text) else { continue };
+        let line: String = line.chars().take(160).collect();
+        if line.trim().is_empty() {
+            continue;
+        }
+        // the id leaves out the minute, so a restart on the same day does not add the same line again
+        let id = item_id(&app, &sender, now_ms / DAY_MS, &line);
+        if store.add(Item { id, source: app, sender, summary: line, at_ms: now_ms, state: State::New }) {
+            added += 1;
+        }
+    }
+    added
+}
+
+/// How good the local model on this computer is for reading windows.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum LocalModel {
+    /// Big enough to read quickly (the same test as "this model may use tools").
+    Capable,
+    /// One runs, but it is small and slow.
+    Slow,
+    /// None is installed.
+    None,
+}
+
+/// The person's answer to "may a cloud AI read the windows you watch?", asked once.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum CloudChoice {
+    Unasked,
+    Yes,
+    No,
+}
+
+/// Which model reads, if any.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ReadMode {
+    /// The local model, every 30 seconds.
+    Local,
+    /// A cloud AI (the person said yes), every 30 seconds.
+    Cloud,
+    /// A small local model, slowly (the person said no to the cloud).
+    SlowLocal,
+    /// A small computer and the question has not been asked yet: nothing is read until it is.
+    AskFirst,
+    /// Nothing is read; notifications are all New Messages gets.
+    Off,
+}
+
+impl ReadMode {
+    pub fn reads(self) -> bool {
+        matches!(self, ReadMode::Local | ReadMode::Cloud | ReadMode::SlowLocal)
+    }
+
+    pub fn interval_secs(self) -> u64 {
+        match self {
+            ReadMode::SlowLocal => 300,
+            _ => 30,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ReadMode::Local => "local",
+            ReadMode::Cloud => "cloud",
+            ReadMode::SlowLocal => "slow-local",
+            ReadMode::AskFirst => "ask",
+            ReadMode::Off => "off",
+        }
+    }
+}
+
+/// The rule for who reads (design 2026-12-23): a capable local model always; otherwise a cloud AI only after a yes; with no answer yet, nothing until the person is asked once;
+/// after a no, whatever local model runs, slowly, and with none, notifications only.
+pub fn decide_mode(local: LocalModel, choice: CloudChoice) -> ReadMode {
+    match (local, choice) {
+        (LocalModel::Capable, _) => ReadMode::Local,
+        (_, CloudChoice::Yes) => ReadMode::Cloud,
+        (_, CloudChoice::Unasked) => ReadMode::AskFirst,
+        (LocalModel::Slow, CloudChoice::No) => ReadMode::SlowLocal,
+        (LocalModel::None, CloudChoice::No) => ReadMode::Off,
+    }
+}
+
+/// The question to the model for one window: who, and one line, or NONE. The window text is cut so a huge document costs little.
+pub fn summary_prompt(app_id: &str, text: &str) -> String {
+    let text: String = text.chars().take(6000).collect();
+    format!(
+        "Here is the text now shown in the windows of the application {app_id}. Say whether anything in it needs the person's attention (a message to answer, a request, a \
+deadline, an event). Reply with exactly one line in the form SENDER | LINE: who it is from (or the app's name) and one plain sentence of at most 20 words. If nothing needs \
+attention, reply NONE.\n\n{text}"
+    )
+}
+
+/// Reads a model's answer to `summary_prompt`: (sender, line), or None for NONE and for anything not in the form.
+pub fn parse_summary(answer: &str) -> Option<(String, String)> {
+    let line = answer.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with("```"))?;
+    let (sender, text) = line.split_once('|')?;
+    let (sender, text) = (sender.trim(), text.trim());
+    if sender.is_empty() || text.is_empty() || sender.eq_ignore_ascii_case("none") {
+        return None;
+    }
+    Some((sender.chars().take(60).collect(), text.chars().take(160).collect()))
+}
+
+/// The person's answer about cloud reading, from its file; anything but a plain yes or no is not an answer.
+pub fn read_choice(file: &std::path::Path) -> CloudChoice {
+    match std::fs::read_to_string(file).map(|t| t.trim().to_string()).as_deref() {
+        Ok("yes") => CloudChoice::Yes,
+        Ok("no") => CloudChoice::No,
+        _ => CloudChoice::Unasked,
+    }
+}
+
+pub fn write_choice(file: &std::path::Path, choice: CloudChoice) -> std::io::Result<()> {
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let word = match choice {
+        CloudChoice::Yes => "yes",
+        CloudChoice::No => "no",
+        CloudChoice::Unasked => return std::fs::remove_file(file).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) }),
+    };
+    std::fs::write(file, word)
+}

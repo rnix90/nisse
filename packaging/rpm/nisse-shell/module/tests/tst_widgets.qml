@@ -62,7 +62,7 @@ TestCase {
         var labels = ["To-Do", "Archive", "View", "Respond"]
         for (var i = 0; i < labels.length; ++i)
             compare(buttons(w, labels[i]).length, 2, labels[i] + " on both rows")
-        compare(all(w, function (it) { return it.hasOwnProperty("primary") && it.primary }).length, 2, "one filled action per row: Respond")
+        compare(all(w, function (it) { return it.hasOwnProperty("primary") && it.primary && it.text === "Respond" }).length, 2, "one filled action per row: Respond")
         w.destroy()
     }
 
@@ -160,6 +160,42 @@ TestCase {
         var w = make("new-messages", {inbox: inboxNew.createObject(tc), apps: appsComp.createObject(tc)})
         compare(fakeSource.watchedApps(), [])
         compare(buttons(w, "Stop Watching").length, 0)
+        w.destroy()
+    }
+
+    function test_a_small_computer_asks_once_before_a_cloud_ai_reads_a_watched_app() {
+        rows()
+        fakeSource.clearWatched()
+        fakeSource.setMode("ask")
+        var w = make("new-messages", {inbox: inboxNew.createObject(tc), apps: appsComp.createObject(tc)})
+        verify(!w.askingCloud, "nothing is asked while no app is watched")
+        w.inbox.watchApp("mail")
+        verify(w.askingCloud, "with an app on the list the question appears")
+        buttons(w, "Allow Cloud Reading")[0].clicked()
+        compare(fakeSource.cloudAnswerCount(), 1)
+        verify(fakeSource.lastCloudAnswer())
+        verify(!w.askingCloud, "and is not asked again")
+        w.destroy()
+    }
+
+    function test_no_thanks_is_an_answer_too() {
+        rows()
+        fakeSource.clearWatched()
+        fakeSource.setMode("ask")
+        var w = make("new-messages", {inbox: inboxNew.createObject(tc), apps: appsComp.createObject(tc)})
+        w.inbox.watchApp("mail")
+        buttons(w, "No Thanks")[0].clicked()
+        verify(!fakeSource.lastCloudAnswer())
+        verify(!w.askingCloud)
+        w.destroy()
+    }
+
+    function test_a_computer_that_can_read_locally_is_never_asked() {
+        rows()
+        fakeSource.clearWatched()
+        var w = make("new-messages", {inbox: inboxNew.createObject(tc), apps: appsComp.createObject(tc)})
+        w.inbox.watchApp("mail")
+        verify(!w.askingCloud)
         w.destroy()
     }
 
@@ -267,5 +303,70 @@ TestCase {
         fakeChange.emitReady("widgets", 15)
         compare(fakeChange.loadFailedCount(), 0)
         col.destroy()
+    }
+
+    // N-940 task 12: Plasma's toasts are held back (Do Not Disturb, for two minutes at a time) while the three columns show, and back when a window covers them
+    Component {
+        id: fakeSettingsComp
+        QtObject {
+            property var notificationsInhibitedUntil: null
+            property int saves: 0
+            property int resets: 0
+            function resetNotificationsInhibitedUntil() { notificationsInhibitedUntil = null; resets++ }
+            function save() { saves++ }
+        }
+    }
+    Component {
+        id: toastRuleComp
+        ToastRule {}
+    }
+
+    function test_toasts_are_held_back_while_the_columns_show() {
+        var fake = fakeSettingsComp.createObject(tc)
+        var rule = toastRuleComp.createObject(tc, {settings: fake, covered: false})
+        verify(fake.notificationsInhibitedUntil !== null, "Do Not Disturb is on")
+        var left = fake.notificationsInhibitedUntil.getTime() - Date.now()
+        verify(left > 60000 && left <= 125000, "for about two minutes, so a crash cannot leave it on: " + left)
+        verify(fake.saves >= 1)
+        rule.destroy()
+    }
+
+    function test_a_window_over_the_columns_lets_the_toasts_through() {
+        var fake = fakeSettingsComp.createObject(tc)
+        var rule = toastRuleComp.createObject(tc, {settings: fake, covered: false})
+        verify(fake.notificationsInhibitedUntil !== null)
+        rule.covered = true
+        compare(fake.notificationsInhibitedUntil, null, "back to normal")
+        rule.covered = false
+        verify(fake.notificationsInhibitedUntil !== null, "and held again when the columns show")
+        rule.destroy()
+    }
+
+    function test_leaving_the_shell_gives_the_toasts_back() {
+        var fake = fakeSettingsComp.createObject(tc)
+        var rule = toastRuleComp.createObject(tc, {settings: fake, covered: false})
+        verify(fake.notificationsInhibitedUntil !== null)
+        rule.release()
+        compare(fake.notificationsInhibitedUntil, null)
+        rule.destroy()
+    }
+
+    function test_the_persons_own_do_not_disturb_is_never_touched() {
+        var fake = fakeSettingsComp.createObject(tc)
+        var theirs = new Date(Date.now() + 3600 * 1000)
+        fake.notificationsInhibitedUntil = theirs
+        var rule = toastRuleComp.createObject(tc, {settings: fake, covered: false})
+        compare(fake.notificationsInhibitedUntil.getTime(), theirs.getTime(), "their hour is theirs")
+        rule.covered = true
+        compare(fake.notificationsInhibitedUntil.getTime(), theirs.getTime(), "and is not reset when a window covers the columns")
+        rule.destroy()
+        compare(fake.resets, 0)
+    }
+
+    function test_it_holds_nothing_when_the_columns_are_already_covered() {
+        var fake = fakeSettingsComp.createObject(tc)
+        var rule = toastRuleComp.createObject(tc, {settings: fake, covered: true})
+        compare(fake.notificationsInhibitedUntil, null)
+        rule.destroy()
     }
 }

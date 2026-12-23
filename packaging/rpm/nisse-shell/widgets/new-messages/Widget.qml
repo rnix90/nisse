@@ -11,6 +11,8 @@ ColumnLayout {
     property InboxModel inbox: InboxModel { states: ["new"] }
     // true while the Undo bar is offered (kept apart from the bar's own visibility, which also depends on whether the widget is on screen)
     property bool undoShown: false
+    // true when a watched app is waiting for the one question: may a cloud AI read its windows (a computer too small for a good local model)
+    readonly property bool askingCloud: inbox.watchMode === "ask" && inbox.watched.length > 0
     // true while the list of apps to watch is open
     property bool choosing: false
 
@@ -131,6 +133,25 @@ ColumnLayout {
                 onClicked: root.inbox.unwatchApp(modelData)
             }
         }
+    }
+    ColumnLayout {
+        visible: root.askingCloud
+        Layout.fillWidth: true
+        spacing: 0
+        EmptyState {
+            Layout.fillWidth: true
+            text: "This computer is too small to read your windows itself. A cloud AI can do it, and would see the text of the apps you watch. Allow that?"
+        }
+        RowLayout {
+            spacing: 0
+            NisseButton { text: "Allow Cloud Reading"; primary: true; onClicked: root.inbox.allowCloudWatching(true) }
+            NisseButton { text: "No Thanks"; onClicked: root.inbox.allowCloudWatching(false) }
+        }
+    }
+    EmptyState {
+        Layout.fillWidth: true
+        visible: root.inbox.watchMode === "off" && root.inbox.watched.length > 0
+        text: "This computer cannot read your watched apps without a cloud AI, so only notifications arrive here."
     }
     ColumnLayout {
         id: picker

@@ -21,6 +21,9 @@ public:
     virtual void watchApp(const QString &appId, std::function<void(bool ok)> done) = 0;
     virtual void unwatchApp(const QString &appId, std::function<void(bool ok)> done) = 0;
     virtual void listWatched(std::function<void(const QStringList &apps)> done) = 0;
+    // Who reads the watched windows (local, cloud, slow-local, ask or off) and the person's answer to the one question about a cloud AI
+    virtual void watchMode(std::function<void(const QString &mode)> done) = 0;
+    virtual void setCloudWatching(bool allow, std::function<void(bool ok)> done) = 0;
 signals:
     void changed(); // the daemon says items were added or changed
 };
@@ -34,6 +37,7 @@ class InboxModel : public QAbstractListModel, public QQmlParserStatus
     Q_PROPERTY(QStringList states READ states WRITE setStates NOTIFY statesChanged)
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     Q_PROPERTY(QStringList watched READ watched NOTIFY watchedChanged)
+    Q_PROPERTY(QString watchMode READ watchMode NOTIFY watchModeChanged)
     // Where the rows come from; the nisse daemon unless one is given (tests give a stand-in)
     Q_PROPERTY(InboxSource *source READ source WRITE setSource NOTIFY sourceChanged)
 public:
@@ -50,6 +54,7 @@ public:
     void setStates(const QStringList &states);
     int count() const { return int(m_rows.size()); }
     QStringList watched() const { return m_watched; }
+    QString watchMode() const { return m_watchMode; }
     // Not owned. In QML the model makes its own D-Bus source when none was given.
     void setSource(InboxSource *source);
     InboxSource *source() const { return m_source; }
@@ -62,11 +67,13 @@ public:
     // Puts an app on the watch list (an id as the applications list gives it, with or without .desktop) or takes it off
     Q_INVOKABLE void watchApp(const QString &appId);
     Q_INVOKABLE void unwatchApp(const QString &appId);
+    Q_INVOKABLE void allowCloudWatching(bool allow);
 
 signals:
     void statesChanged();
     void sourceChanged();
     void watchedChanged();
+    void watchModeChanged();
     void countChanged();
 
 private:
@@ -81,4 +88,5 @@ private:
     QStringList m_states{QStringLiteral("new")};
     QList<Row> m_rows;
     QStringList m_watched;
+    QString m_watchMode = QStringLiteral("local");
 };

@@ -119,6 +119,8 @@ arguments name the client device (required where listed); the pairing in N-221 w
 | `UndoChange(section)` | goes back one step to the version before the last kept change; person only |
 | `ChangeReady(section, seconds)` (signal) | the staged version is live; Keep? waits `seconds` (15) |
 | `ChangeReverted(section, why)` (signal) | a shown change was undone without an answer (countdown or load failure) |
+| `GetWatchMode` | who reads the watched windows: `local`, `cloud`, `slow-local`, `ask` (a small computer, the person has not been asked) or `off` (N-940) |
+| `SetCloudWatching(allow)` | the person's one answer to "may a cloud AI read the windows you watch?"; recorded as `cloud-watching` in the audit log; person only |
 | `GetKillSwitch` | whether all AI activity is stopped |
 | `GetScreenUse` | whether the AI used the screen in the last few seconds (N-621) |
 | `EngageKillSwitch(by, reason)` | stops everything at once |

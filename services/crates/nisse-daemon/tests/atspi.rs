@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! N-940 task 13: what the window reader collects from an application's accessibility tree, and which accessible application is the watched one.
+use nisse_daemon::atspi::{app_matches, collect, A11yTree, Node};
+
+/// A small in-memory tree: (id, name, text, children).
+struct Tree(Vec<(u32, &'static str, Option<&'static str>, Vec<u32>)>);
+
+fn node(id: u32) -> Node {
+    Node { bus: ":1.1".into(), path: format!("/n/{id}") }
+}
+
+fn id_of(n: &Node) -> u32 {
+    n.path.trim_start_matches("/n/").parse().unwrap()
+}
+
+impl A11yTree for Tree {
+    fn children(&self, n: &Node) -> Vec<Node> {
+        self.0.iter().find(|e| e.0 == id_of(n)).map(|e| e.3.iter().map(|c| node(*c)).collect()).unwrap_or_default()
+    }
+    fn name(&self, n: &Node) -> String {
+        self.0.iter().find(|e| e.0 == id_of(n)).map(|e| e.1.to_string()).unwrap_or_default()
+    }
+    fn text(&self, n: &Node) -> Option<String> {
+        self.0.iter().find(|e| e.0 == id_of(n)).and_then(|e| e.2.map(String::from))
+    }
+}
+
+fn mail() -> Tree {
+    Tree(vec![
+        (0, "KMail", None, vec![1, 2]),
+        (1, "Inbox", None, vec![3, 4]),
+        (2, "Send", None, vec![]),
+        (3, "", Some("Dana: can you review the deck by 3?"), vec![]),
+        (4, "Standup in 10 minutes", None, vec![]),
+    ])
+}
+
+#[test]
+fn text_and_names_are_collected_in_reading_order() {
+    let out = collect(&mail(), &node(0), 12, 1000, 8000);
+    assert_eq!(out, "KMail\nInbox\nDana: can you review the deck by 3?\nStandup in 10 minutes\nSend");
+}
+
+#[test]
+fn repeated_lines_are_kept_once() {
+    let t = Tree(vec![(0, "App", None, vec![1, 2, 3]), (1, "OK", None, vec![]), (2, "OK", None, vec![]), (3, "Cancel", None, vec![])]);
+    assert_eq!(collect(&t, &node(0), 12, 1000, 8000), "App\nOK\nCancel");
+}
+
+#[test]
+fn the_walk_stops_at_the_limits() {
+    let deep = Tree((0..30u32).map(|i| (i, "x", None, if i < 29 { vec![i + 1] } else { vec![] })).collect());
+    let by_depth = collect(&deep, &node(0), 5, 1000, 8000);
+    assert!(by_depth.len() <= 12, "depth is limited: {by_depth:?}");
+    let wide = Tree(std::iter::once((0, "root", None, (1..200).collect())).chain((1..200u32).map(|i| (i, Box::leak(format!("item{i}").into_boxed_str()) as &'static str, None, vec![]))).collect());
+    let by_nodes = collect(&wide, &node(0), 12, 50, 8000);
+    assert!(by_nodes.lines().count() <= 50, "node count is limited");
+    let by_chars = collect(&wide, &node(0), 12, 1000, 100);
+    assert!(by_chars.len() <= 100, "length is limited: {}", by_chars.len());
+}
+
+#[test]
+fn an_empty_tree_reads_as_nothing() {
+    let t = Tree(vec![(0, "", None, vec![])]);
+    assert_eq!(collect(&t, &node(0), 12, 1000, 8000), "");
+}
+
+#[test]
+fn an_accessible_application_is_matched_to_a_desktop_id() {
+    assert!(app_matches("org.kde.kmail2", "kmail2"));
+    assert!(app_matches("org.kde.kmail2", "KMail"));
+    assert!(app_matches("com.microsoft.teams", "Teams"));
+    assert!(app_matches("thunderbird", "Thunderbird"));
+    assert!(app_matches("org.mozilla.firefox", "firefox"));
+}
+
+#[test]
+fn an_application_is_not_matched_to_a_different_one() {
+    assert!(!app_matches("org.kde.kmail2", "konsole"));
+    assert!(!app_matches("org.kde.kmail2", ""));
+    assert!(!app_matches("", "kmail2"));
+    assert!(!app_matches("org.kde.kate", "kdeconnect"), "a shared prefix is not a match");
+}

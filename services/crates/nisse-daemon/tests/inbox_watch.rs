@@ -23,7 +23,7 @@ async fn rig(name: &str, with_list: bool) -> (Proxy<'static>, PathBuf) {
     let dir = scratch(name);
     let mut daemon = Daemon::new(Arc::new(FakeRunner), dir.join("backends.toml"), dir.join("audit.jsonl"));
     if with_list {
-        daemon = daemon.with_watchlist(Arc::new(Mutex::new(WatchList::open(&dir.join("inbox")).unwrap())));
+        daemon = daemon.with_watchlist(Arc::new(Mutex::new(WatchList::open(&dir.join("inbox")).unwrap()))).with_watch_choice(dir.join("inbox").join("cloud-watching"));
     }
     let (a, b) = tokio::net::UnixStream::pair().unwrap();
     let server = zbus::connection::Builder::unix_stream(a).server(zbus::Guid::generate()).unwrap().p2p().serve_at(PATH, daemon).unwrap().build();
@@ -69,4 +69,18 @@ async fn without_a_list_nothing_is_watched() {
     let (proxy, _dir) = rig("none", false).await;
     assert!(!proxy.call::<_, _, bool>("WatchApp", &("org.kde.kmail2",)).await.unwrap());
     assert!(watched(&proxy).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_small_computer_asks_once_and_the_answer_decides_who_reads() {
+    // no local model in this rig, so the computer counts as small
+    let (proxy, dir) = rig("mode", true).await;
+    assert_eq!(proxy.call::<_, _, String>("GetWatchMode", &()).await.unwrap(), "ask", "nothing is read until the person has been asked");
+    assert!(proxy.call::<_, _, bool>("SetCloudWatching", &(true,)).await.unwrap());
+    assert_eq!(proxy.call::<_, _, String>("GetWatchMode", &()).await.unwrap(), "cloud");
+    assert!(proxy.call::<_, _, bool>("SetCloudWatching", &(false,)).await.unwrap());
+    assert_eq!(proxy.call::<_, _, String>("GetWatchMode", &()).await.unwrap(), "off", "a no and no local model: notifications only");
+    assert_eq!(fs::read_to_string(dir.join("inbox/cloud-watching")).unwrap(), "no", "kept, so it is not asked again");
+    let audit = fs::read_to_string(dir.join("audit.jsonl")).unwrap();
+    assert_eq!(audit.matches("\"kind\":\"cloud-watching\"").count(), 2, "both answers are recorded");
 }

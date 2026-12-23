@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Reading what an application's windows show, through the accessibility bus (AT-SPI), for the watch list (N-940). The walk is over the `A11yTree` trait so it can be tested
+//! on an in-memory tree; `BusTree` is the real one, over D-Bus.
+use std::collections::HashSet;
+
+/// One accessible object: the bus name that owns it and its path.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Node {
+    pub bus: String,
+    pub path: String,
+}
+
+pub trait A11yTree {
+    fn children(&self, node: &Node) -> Vec<Node>;
+    /// The accessible's name (a label, a button, a title); empty when it has none.
+    fn name(&self, node: &Node) -> String;
+    /// The text a text field or document holds, when the object has the Text interface.
+    fn text(&self, node: &Node) -> Option<String>;
+}
+
+/// The words under `root` in reading order, one per line, the same line only once: names and text, depth first. Limited in depth, in objects visited and in length, so a
+/// huge document cannot make the daemon walk for long or hold much.
+pub fn collect(tree: &dyn A11yTree, root: &Node, max_depth: usize, max_nodes: usize, max_chars: usize) -> String {
+    let mut out = String::new();
+    let mut seen = HashSet::new();
+    let mut visited = 0;
+    let mut stack = vec![(root.clone(), 0usize)];
+    while let Some((node, depth)) = stack.pop() {
+        if visited >= max_nodes || out.len() >= max_chars {
+            break;
+        }
+        visited += 1;
+        for line in [Some(tree.name(&node)), tree.text(&node)].into_iter().flatten() {
+            for line in line.lines().map(str::trim).filter(|l| !l.is_empty()) {
+                if seen.insert(line.to_string()) {
+                    if !out.is_empty() {
+                        out.push('\n');
+                    }
+                    out.push_str(line);
+                }
+            }
+        }
+        if depth < max_depth {
+            // pushed in reverse so the first child is visited first
+            for child in tree.children(&node).into_iter().rev() {
+                stack.push((child, depth + 1));
+            }
+        }
+    }
+    if out.len() > max_chars {
+        let mut cut = max_chars;
+        while !out.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        out.truncate(cut);
+    }
+    out
+}
+
+/// Whether the accessible application called `accessible_name` is the app with desktop id `app_id` ("org.kde.kmail2" and "KMail" or "kmail2"): the last part of the id
+/// against the name, either containing the other, with the digits Qt apps add to their ids ignored. A shared start is not enough ("kate" and "kdeconnect").
+pub fn app_matches(app_id: &str, accessible_name: &str) -> bool {
+    let id = app_id.rsplit('.').next().unwrap_or("").to_lowercase();
+    let name = accessible_name.trim().to_lowercase();
+    let strip = |s: &str| s.trim_end_matches(|c: char| c.is_ascii_digit()).to_string();
+    let (id, name) = (strip(&id), strip(&name));
+    if id.len() < 3 || name.len() < 3 {
+        return false;
+    }
+    id == name || id.contains(&name) || name.contains(&id)
+}
+
+// ---- the real tree: the accessibility bus
+
+use nisse_inbox::watchlist::WindowReader;
+use std::sync::Arc;
+
+const REGISTRY: &str = "org.a11y.atspi.Registry";
+const ROOT: &str = "/org/a11y/atspi/accessible/root";
+const ACCESSIBLE: &str = "org.a11y.atspi.Accessible";
+const TEXT: &str = "org.a11y.atspi.Text";
+
+/// The accessibility bus (a separate bus whose address the session bus gives out), walked with blocking calls from a thread that is not one of the runtime's.
+pub struct BusTree {
+    handle: tokio::runtime::Handle,
+    conn: zbus::Connection,
+}
+
+impl BusTree {
+    /// Connects to the accessibility bus; None when there is none (no at-spi service in this session). Also asks apps to publish their trees (Qt apps do so only
+    /// when the accessibility status says it is wanted).
+    pub fn new(handle: tokio::runtime::Handle) -> Option<BusTree> {
+        let conn = handle.block_on(async {
+            let session = zbus::Connection::session().await.ok()?;
+            let reply = session.call_method(Some("org.a11y.Bus"), "/org/a11y/bus", Some("org.a11y.Bus"), "GetAddress", &()).await.ok()?;
+            let address: String = reply.body().deserialize().ok()?;
+            let conn = zbus::connection::Builder::address(address.as_str()).ok()?.build().await.ok()?;
+            // Qt and GTK turn their accessibility on when this says so
+            let _ = session
+                .call_method(Some("org.a11y.Bus"), "/org/a11y/bus", Some("org.freedesktop.DBus.Properties"), "Set", &("org.a11y.Status", "IsEnabled", zbus::zvariant::Value::from(true)))
+                .await;
+            Some(conn)
+        })?;
+        Some(BusTree { handle, conn })
+    }
+
+    fn proxy<'a>(&'a self, node: &'a Node, interface: &'a str) -> Option<zbus::Proxy<'a>> {
+        self.handle.block_on(zbus::Proxy::new(&self.conn, node.bus.as_str(), node.path.as_str(), interface)).ok()
+    }
+
+    /// The root of the registry: its children are the running accessible applications.
+    pub fn applications(&self) -> Vec<Node> {
+        self.children(&Node { bus: REGISTRY.to_string(), path: ROOT.to_string() })
+    }
+}
+
+impl A11yTree for BusTree {
+    fn children(&self, node: &Node) -> Vec<Node> {
+        let Some(p) = self.proxy(node, ACCESSIBLE) else { return Vec::new() };
+        let kids: Vec<(String, zbus::zvariant::OwnedObjectPath)> = self.handle.block_on(p.call("GetChildren", &())).unwrap_or_default();
+        kids.into_iter().map(|(bus, path)| Node { bus, path: path.to_string() }).collect()
+    }
+
+    fn name(&self, node: &Node) -> String {
+        let Some(p) = self.proxy(node, ACCESSIBLE) else { return String::new() };
+        self.handle.block_on(p.get_property::<String>("Name")).unwrap_or_default()
+    }
+
+    fn text(&self, node: &Node) -> Option<String> {
+        let p = self.proxy(node, TEXT)?;
+        let count: i32 = self.handle.block_on(p.get_property::<i32>("CharacterCount")).ok()?;
+        if count <= 0 {
+            return None;
+        }
+        self.handle.block_on(p.call("GetText", &(0i32, count.min(4000)))).ok()
+    }
+}
+
+/// The real `WindowReader`: finds the accessible application that matches the desktop id and collects the words in it.
+#[derive(Clone)]
+pub struct AtspiReader {
+    tree: Arc<BusTree>,
+}
+
+impl AtspiReader {
+    pub fn new(tree: BusTree) -> AtspiReader {
+        AtspiReader { tree: Arc::new(tree) }
+    }
+}
+
+impl WindowReader for AtspiReader {
+    fn read(&self, app_id: &str) -> Option<String> {
+        let app = self.tree.applications().into_iter().find(|n| app_matches(app_id, &self.tree.name(n)))?;
+        let text = collect(self.tree.as_ref(), &app, 12, 400, 6000);
+        if text.trim().is_empty() {
+            None
+        } else {
+            Some(text)
+        }
+    }
+}

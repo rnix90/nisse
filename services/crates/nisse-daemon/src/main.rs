@@ -112,6 +112,7 @@ async fn main() -> zbus::Result<()> {
     if let Some(store) = &inbox {
         daemon = daemon.with_inbox(Arc::clone(store));
     }
+    daemon = daemon.with_watch_choice(nisse_daemon::inbox::default_inbox_dir().join("cloud-watching"));
     match nisse_inbox::watchlist::WatchList::open(&nisse_daemon::inbox::default_inbox_dir()) {
         Ok(list) => daemon = daemon.with_watchlist(Arc::new(std::sync::Mutex::new(list))),
         Err(error) => eprintln!("nisse-daemon: the watch list could not be opened: {error}"),
@@ -125,6 +126,7 @@ async fn main() -> zbus::Result<()> {
     }
     let changes = Arc::new(std::sync::Mutex::new(nisse_inbox::change::ChangeManager::new(&sections)));
     daemon = daemon.with_changes(Arc::clone(&changes));
+    let watcher = daemon.watcher();
     let connection = zbus::connection::Builder::session()?
         .name("org.nisse.Daemon1")?
         .serve_at("/org/nisse/Daemon1", daemon)?
@@ -144,6 +146,8 @@ async fn main() -> zbus::Result<()> {
         let enabled = Arc::new(nisse_daemon::inbox::CachedFlag::new(Duration::from_secs(10), || {
             nisse_shellmode::Paths::from_env().effective_choice().ai_native
         }));
+        // the watched apps' windows are read by the same flag's say-so: nothing is read unless AI Native is on and the person put an app on the list
+        tokio::spawn(watcher.run(Arc::clone(&store), Arc::clone(&enabled), changed.clone()));
         tokio::spawn(async move {
             if let Err(error) = nisse_daemon::inbox::run_monitor(store, enabled, changed).await {
                 eprintln!("nisse-daemon: the notification monitor stopped: {error}");

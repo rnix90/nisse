@@ -4,6 +4,8 @@
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
+import org.kde.taskmanager as TaskManager
+import org.kde.notificationmanager as NotificationManager
 import Nisse.Shell
 
 ContainmentItem {
@@ -11,6 +13,22 @@ ContainmentItem {
 
     AppsModel { id: apps }
     WidgetLoader { id: widgets }
+
+    // The windows on this screen and desktop that are not minimized: when there is one, it covers the columns (private Plasma API, checked by
+    // tests/rpm/test_shell_private_api.sh)
+    TaskManager.TasksModel {
+        id: windows
+        filterByVirtualDesktop: true
+        filterByScreen: true
+        filterByActivity: true
+        filterMinimized: true
+        groupMode: TaskManager.TasksModel.GroupDisabled
+    }
+    // Plasma's pop-up notices stay away while the columns show (New Messages shows them), and come back when a window covers the columns
+    ToastRule {
+        covered: windows.count > 0
+        settings: NotificationManager.Settings {}
+    }
 
     Rectangle {
         anchors.fill: parent

@@ -123,6 +123,8 @@ struct Core {
     watch: Option<Arc<std::sync::Mutex<nisse_inbox::watchlist::WatchList>>>,
     /// The "Change This" request that is open, if any (N-940), and the folder each such session is confined to.
     changes: Option<Arc<std::sync::Mutex<nisse_inbox::change::ChangeManager>>>,
+    /// The file holding the person's answer to "may a cloud AI read the windows you watch?" (N-940).
+    watch_choice: Option<PathBuf>,
     confine: Arc<std::sync::Mutex<HashMap<String, PathBuf>>>,
     /// What the first-boot fetch of Claude Code last said (N-218).
     fetch_status: PathBuf,
@@ -447,6 +449,54 @@ impl Core {
         }
     }
 
+    /// Which model reads the watched windows (N-940): a capable local model always; a cloud AI only after the person's yes; see `watch::decide_mode`.
+    async fn watch_mode(&self) -> crate::watch::ReadMode {
+        use crate::watch::{decide_mode, read_choice, LocalModel};
+        let config = self.config();
+        let local = match config.backends.iter().find(|b| b.kind == BackendKind::Ollama) {
+            None => LocalModel::None,
+            Some(b) => match self.resolver.tools_state(b).await {
+                crate::backend::ToolsState::Allowed => LocalModel::Capable,
+                _ => LocalModel::Slow,
+            },
+        };
+        let choice = self.watch_choice.as_deref().map(read_choice).unwrap_or(crate::watch::CloudChoice::Unasked);
+        decide_mode(local, choice)
+    }
+
+    /// One short question to a model with no tools, answered in one piece (the watcher's summaries). None when it fails or says nothing.
+    async fn one_shot(&self, backend: &Backend, prompt: String) -> Option<String> {
+        let key = self.api_key_for(backend).ok()?;
+        let request = RunRequest {
+            session_id: Uuid::new_v4().to_string(),
+            prompt,
+            kind: backend.kind,
+            model: backend.model.clone(),
+            chat_only: true,
+            env: claude_env_with_key(backend, key.as_deref()),
+            resume: false,
+            authority: Authority::Supervised,
+            approvals: None,
+        };
+        let (tx, mut rx) = mpsc::channel(32);
+        let runner = Arc::clone(&self.runner);
+        let produce = async move { runner.run(request, tx).await };
+        let consume = async {
+            let mut text = String::new();
+            while let Some(event) = rx.recv().await {
+                match event {
+                    RunEvent::Text(chunk) => text.push_str(&chunk),
+                    RunEvent::Error(_) => return None,
+                    RunEvent::Done => break,
+                    _ => {}
+                }
+            }
+            Some(text)
+        };
+        let (_, text) = tokio::time::timeout(std::time::Duration::from_secs(180), async { tokio::join!(produce, consume) }).await.ok()?;
+        text.filter(|t| !t.trim().is_empty())
+    }
+
     /// What a person with no backends file gets: the system's default when this daemon has one, else the Max account alone.
     fn default_config(&self) -> Config {
         match &self.system_config {
@@ -520,6 +570,7 @@ impl Daemon {
                 inbox: None,
                 watch: None,
                 changes: None,
+                watch_choice: None,
                 confine: Arc::default(),
                 fetch_status: crate::state::default_fetch_status_path(),
                 windows_status: crate::state::default_windows_status_path(),
@@ -672,6 +723,17 @@ impl Daemon {
     pub fn with_watchlist(mut self, list: Arc<std::sync::Mutex<nisse_inbox::watchlist::WatchList>>) -> Daemon {
         self.core.watch = Some(list);
         self
+    }
+
+    /// Where the person's answer about cloud reading of watched windows is kept (N-940).
+    pub fn with_watch_choice(mut self, file: PathBuf) -> Daemon {
+        self.core.watch_choice = Some(file);
+        self
+    }
+
+    /// What reads the windows of the watched apps: the loop that `main` runs beside the bus.
+    pub fn watcher(&self) -> Watcher {
+        Watcher { core: self.core.clone() }
     }
 
     /// "Change This" (N-940): the manager of the one change that may be open, over the shell's sections folder.
@@ -882,6 +944,77 @@ async fn person_confirmed(
         eprintln!("nisse-daemon: {method} was not confirmed: {said}");
         zbus::fdo::Error::AccessDenied(said)
     })
+}
+
+/// Reads the windows of the watched apps and turns what changed into items (N-940). `run` is the loop that `main` starts.
+pub struct Watcher {
+    core: Core,
+}
+
+impl Watcher {
+    /// Every few seconds: when AI Native is on, the watch list is not empty and the mode allows reading, reads the listed apps' windows (every 30 seconds, or 5 minutes for a slow
+    /// model) and adds an item for each new line. `changed` hears about every add.
+    pub async fn run(self, store: Arc<std::sync::Mutex<nisse_inbox::Store>>, enabled: Arc<crate::inbox::CachedFlag>, changed: mpsc::UnboundedSender<()>) {
+        let Some(list) = self.core.watch.clone() else { return };
+        let handle = tokio::runtime::Handle::current();
+        let reader = match crate::atspi::BusTree::new(handle.clone()) {
+            Some(tree) => crate::atspi::AtspiReader::new(tree),
+            None => return,
+        };
+        let state = Arc::new(std::sync::Mutex::new(crate::watch::PollState::default()));
+        let mut next_due = std::time::Instant::now();
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+            if std::time::Instant::now() < next_due || !enabled.get() || self.core.kill.is_engaged() {
+                continue;
+            }
+            if list.lock().map(|l| l.list().is_empty()).unwrap_or(true) {
+                continue;
+            }
+            let mode = self.core.watch_mode().await;
+            next_due = std::time::Instant::now() + std::time::Duration::from_secs(mode.interval_secs());
+            if !mode.reads() {
+                continue;
+            }
+            let config = self.core.config();
+            let local = config.backends.iter().find(|b| b.kind == BackendKind::Ollama).cloned();
+            let cloud = {
+                let chat = config.backend_for(Category::Chat).clone();
+                if chat.kind != BackendKind::Ollama { Some(chat) } else { config.backends.iter().find(|b| b.kind != BackendKind::Ollama).cloned() }
+            };
+            let Some(backend) = (if mode == crate::watch::ReadMode::Cloud { cloud } else { local }) else { continue };
+            let summarizer = ModelSummarizer { core: self.core.clone(), backend, handle: handle.clone() };
+            let (list, store, state, reader) = (Arc::clone(&list), Arc::clone(&store), Arc::clone(&state), reader.clone());
+            let added = tokio::task::spawn_blocking(move || {
+                let list = list.lock().ok()?;
+                let mut store = store.lock().ok()?;
+                let mut state = state.lock().ok()?;
+                Some(crate::watch::poll_once(&list, &reader, &summarizer, &mut store, &mut state, now_ms() as u64))
+            })
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or(0);
+            if added > 0 {
+                let _ = changed.send(());
+            }
+        }
+    }
+}
+
+/// The real `Summarizer`: one short question to the chosen backend, with the text of a window.
+struct ModelSummarizer {
+    core: Core,
+    backend: Backend,
+    handle: tokio::runtime::Handle,
+}
+
+impl crate::watch::Summarizer for ModelSummarizer {
+    fn summarize(&self, app_id: &str, text: &str) -> Option<(String, String)> {
+        let prompt = crate::watch::summary_prompt(app_id, text);
+        let answer = self.handle.block_on(self.core.one_shot(&self.backend, prompt))?;
+        crate::watch::parse_summary(&answer)
+    }
 }
 
 /// How long Keep? waits for an answer before the old version is put back.
@@ -2814,6 +2947,24 @@ for Theme and the shared pieces. Keep every widget loadable: a widget that fails
     /// A shown change was undone without an answer (the countdown ended, or it could not load): `why` says it in words.
     #[zbus(signal)]
     async fn change_reverted(emitter: &SignalEmitter<'_>, section: &str, why: &str) -> zbus::Result<()>;
+
+    /// Which model reads the watched windows (N-940): `local`, `cloud`, `slow-local`, `ask` (a small computer, the person has not been asked yet) or `off`.
+    async fn get_watch_mode(&self) -> String {
+        self.core.watch_mode().await.as_str().to_string()
+    }
+
+    /// The person's answer to "may a cloud AI read the windows you watch?": true is yes, false is no. Asked once, on a computer too small for a good local model.
+    async fn set_cloud_watching(&self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection, allow: bool) -> bool {
+        if person_only(conn, &header).await.is_err() {
+            return false;
+        }
+        let Some(file) = &self.core.watch_choice else { return false };
+        let done = crate::watch::write_choice(file, if allow { crate::watch::CloudChoice::Yes } else { crate::watch::CloudChoice::No }).is_ok();
+        if done {
+            self.core.audit(None, "user", "cloud-watching", serde_json::json!({ "allow": allow }));
+        }
+        done
+    }
 
     /// An item was added or changed: clients call `ListItems` again.
     #[zbus(signal)]
