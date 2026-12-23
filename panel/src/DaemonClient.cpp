@@ -36,6 +36,7 @@ DaemonClient::DaemonClient(QObject *parent)
     m_iface.setTimeout(5000);
     auto bus = QDBusConnection::sessionBus();
     bus.connect(kService, kPath, kInterface, QStringLiteral("MessageChunk"), this, SLOT(onChunk(QString, QString)));
+    bus.connect(kService, kPath, kInterface, QStringLiteral("Activity"), this, SLOT(onActivity(QString, QString)));
     bus.connect(kService, kPath, kInterface, QStringLiteral("SessionDone"), this, SLOT(onDone(QString)));
     bus.connect(kService, kPath, kInterface, QStringLiteral("SessionError"), this, SLOT(onFailed(QString, QString)));
     bus.connect(kService, kPath, kInterface, QStringLiteral("SessionEvent"), this,

@@ -9,6 +9,8 @@ import QtQuick.Layouts
 // finished while you were elsewhere). Its text is kept and appears when the tab is selected.
 Item {
     id: root
+    // a chat's Review button: the window shows the approvals page (N-901p)
+    signal reviewApprovalsRequested()
     property var client
 
     // The daemon's list, as plain objects (id, title, created_at, started, running, pending_approvals).
@@ -594,6 +596,7 @@ Item {
                 delegate: ChatView {
                     required property string sid
                     onHasDraftChanged: root.countDrafts()
+                    onReviewRequested: root.reviewApprovalsRequested()
                     required property bool restored
                     anchors.fill: parent
                     client: root.client

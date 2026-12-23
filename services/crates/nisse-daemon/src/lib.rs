@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The nisse daemon: runs Claude Code sessions for the panel and exposes them over D-Bus.
 
+pub mod activity;
 pub mod antigravity;
 pub mod approvals;
 pub mod atspi;

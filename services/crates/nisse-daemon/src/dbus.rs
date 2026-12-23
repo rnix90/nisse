@@ -1631,6 +1631,7 @@ async fn run_turn(core: &Core, emitter: &SignalEmitter<'static>, session_id: &st
                 }
                 RunEvent::Done => saw_done = true,
                 RunEvent::ToolUse(name) => {
+                    let _ = Daemon::activity(emitter, session_id, &crate::activity::tool_phrase(&name)).await;
                     if !is_read_only_tool(&name) {
                         if let Some(mutated) = &mutated {
                             mutated.store(true, Ordering::SeqCst);
@@ -3005,6 +3006,10 @@ for Theme and the shared pieces. Keep every widget loadable: a widget that fails
 
     #[zbus(signal)]
     async fn approval_changed(emitter: &SignalEmitter<'_>, id: &str, state: &str) -> zbus::Result<()>;
+
+    /// What the AI is doing right now, in a plain phrase ("Reading a file..."): not kept in the event log, only for a panel that is watching (N-901p).
+    #[zbus(signal)]
+    async fn activity(emitter: &SignalEmitter<'_>, session_id: &str, text: &str) -> zbus::Result<()>;
 
     #[zbus(signal)]
     async fn message_chunk(emitter: &SignalEmitter<'_>, session_id: &str, text: &str) -> zbus::Result<()>;

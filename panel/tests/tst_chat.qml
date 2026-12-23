@@ -21,6 +21,8 @@ TestCase {
         signal chunk(string session, string text)
         signal done(string session)
         signal failed(string session, string message)
+        signal activity(string session, string text)
+        property int pendingCount: 0
         function newSession() { return nextSession }
         function send(session, text) { sent.push([session, text]) }
         function auditTail(n) { return [] }
@@ -45,6 +47,7 @@ TestCase {
         stub.cancelled = []
         stub.nextSession = "s1"
         stub.authorityLabel = "autonomous"
+        stub.pendingCount = 0
     }
 
     function test_text_typed_and_not_sent_is_a_draft() {
@@ -199,5 +202,96 @@ TestCase {
         verify(labels.indexOf("failed on /home/you/b.txt") >= 0, "an error stays: " + JSON.stringify(labels))
         chat.paths = null
         chat.reset()
+    }
+
+    // N-901p: a long wait shows that the AI is working and what it is doing, in plain words
+    function test_sending_shows_a_working_row_that_says_thinking() {
+        var row = findChild(chat, "working")
+        compare(row.visible, false)
+        chat.submit("hi")
+        compare(row.visible, true)
+        compare(findChild(chat, "workingText").text, "Thinking...")
+    }
+
+    function test_the_activity_signal_says_what_the_ai_is_doing() {
+        chat.submit("hi")
+        stub.activity("s1", "Reading a file...")
+        compare(findChild(chat, "workingText").text, "Reading a file...")
+        stub.activity("other", "Running a command...")
+        compare(findChild(chat, "workingText").text, "Reading a file...", "another session's activity is not ours")
+    }
+
+    function test_when_the_reply_starts_the_row_says_so() {
+        chat.submit("hi")
+        stub.activity("s1", "Reading a file...")
+        stub.chunk("s1", "Hel")
+        compare(findChild(chat, "workingText").text, "Writing the reply...")
+    }
+
+    function test_the_working_row_goes_when_the_turn_is_done() {
+        chat.submit("hi")
+        stub.activity("s1", "Running a command...")
+        stub.done("s1")
+        compare(findChild(chat, "working").visible, false)
+        chat.submit("again")
+        compare(findChild(chat, "workingText").text, "Thinking...", "the old step is not carried into the next turn")
+    }
+
+    // N-901p: the chat keeps the newest line in view while the reply grows, unless the person has scrolled up to read
+    function test_the_chat_follows_a_growing_reply() {
+        var list = findChild(chat, "messageList")
+        chat.submit("hi")
+        stub.chunk("s1", "start")
+        for (var i = 0; i < 40; ++i)
+            stub.chunk("s1", " more words that make the reply taller and taller, line after line")
+        tryVerify(function () { return list.contentHeight > list.height }, 2000, "the reply is taller than the view")
+        tryVerify(function () { return list.atYEnd }, 2000, "and the view is at its end")
+    }
+
+    function test_scrolling_up_stops_the_following_and_scrolling_back_resumes_it() {
+        var list = findChild(chat, "messageList")
+        chat.submit("hi")
+        stub.chunk("s1", "start")
+        for (var i = 0; i < 40; ++i)
+            stub.chunk("s1", " more words that make the reply taller and taller, line after line")
+        tryVerify(function () { return list.contentHeight > list.height }, 2000, "the reply is taller than the view")
+        list.contentY = list.originY
+        chat.noteUserScroll()
+        var y = list.contentY
+        for (var j = 0; j < 10; ++j)
+            stub.chunk("s1", " even more words to make it taller still, line after line")
+        compare(list.contentY, y, "the person is reading above: the view stays")
+        list.positionViewAtEnd()
+        chat.noteUserScroll()
+        stub.chunk("s1", " and one more line of words that makes it taller")
+        tryVerify(function () { return list.atYEnd }, 2000, "back at the end it follows again")
+    }
+
+    // N-901p: an action that needs the person's OK is said so in the chat, with the way to answer it
+    SignalSpy { id: reviewSpy; target: chat; signalName: "reviewRequested" }
+
+    function test_no_banner_when_nothing_waits_for_an_ok() {
+        compare(findChild(chat, "approvalBanner").visible, false)
+    }
+
+    function test_the_chat_says_when_an_action_waits_for_the_persons_ok() {
+        chat.submit("hi")
+        stub.pendingCount = 1
+        var banner = findChild(chat, "approvalBanner")
+        compare(banner.visible, true)
+        compare(findChild(chat, "approvalBannerText").text, "The AI needs your OK before it goes on.")
+        stub.pendingCount = 3
+        compare(findChild(chat, "approvalBannerText").text, "The AI needs your OK on 3 actions before it goes on.")
+        stub.pendingCount = 0
+        compare(banner.visible, false)
+    }
+
+    function test_the_banner_has_a_button_that_opens_the_approvals() {
+        reviewSpy.clear()
+        stub.pendingCount = 1
+        var button = findChild(chat, "approvalReview")
+        compare(button.text, "Review")
+        button.clicked()
+        compare(reviewSpy.count, 1)
     }
 }

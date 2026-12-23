@@ -154,6 +154,8 @@ public:
 signals:
     void confirmingChanged();
     void chunk(const QString &session, const QString &text);
+    // What the AI is doing right now, in a plain phrase (N-901p).
+    void activity(const QString &session, const QString &text);
     // A message another client sent into a session (the panel's own sends are not repeated here).
     void userMessage(const QString &session, const QString &text);
     void done(const QString &session);
@@ -185,6 +187,7 @@ signals:
 
 private slots:
     void onChunk(const QString &session, const QString &text);
+    void onActivity(const QString &session, const QString &text) { emit activity(session, text); }
     void onDone(const QString &session);
     void onFailed(const QString &session, const QString &message);
     void onApprovalChanged(const QString &id, const QString &state);

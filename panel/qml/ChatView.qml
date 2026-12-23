@@ -19,6 +19,14 @@ Item {
     readonly property bool hasDraft: field.text.length > 0
     // Set when the daemon reported an unknown session: the id is dropped when that turn's Done arrives.
     property bool forgetSessionOnDone: false
+    // What the AI is doing right now in plain words (the daemon's Activity signal), shown while a turn runs (N-901p)
+    property string activityText: ""
+    readonly property string workingText: activityText !== "" ? activityText : "Thinking..."
+    // the view follows the newest line unless the person has scrolled up to read (N-901p)
+    property bool following: true
+    // how many actions wait for the person's OK (the daemon's pending approvals); the chat says so and offers the way to answer (N-901p)
+    readonly property int waitingForOk: client && client.pendingCount !== undefined ? client.pendingCount : 0
+    signal reviewRequested()
     property alias messages: model
     // Windows-style paths in the AI's replies for the Windows-like Experience (N-925e): the object is the app's `windowsPaths`; tests give their own
     property var paths: typeof windowsPaths !== "undefined" ? windowsPaths : null
@@ -32,6 +40,13 @@ Item {
         replyIndex = -1
         stopRequested = false
         forgetSessionOnDone = false
+        activityText = ""
+        following = true
+    }
+
+    // The person moved the view: follow the newest line again only when they are back at its end.
+    function noteUserScroll() {
+        following = list.atYEnd
     }
 
     // ---- events (N-220): the daemon numbers what happens in a session, so a transcript can be rebuilt and a gap closed
@@ -118,16 +133,25 @@ Item {
         model.append({ role: "user", text: text })
         replyIndex = -1
         stopRequested = false
+        activityText = ""
+        following = true
         busy = true
         client.send(session, text)
     }
 
     Connections {
         target: root.client
+        ignoreUnknownSignals: true // stand-ins in tests and older daemons have no Activity signal
+
+        function onActivity(sid, text) {
+            if (sid === root.session)
+                root.activityText = text
+        }
 
         function onChunk(sid, text) {
             if (sid !== root.session)
                 return
+            root.activityText = "Writing the reply..."
             if (root.replyIndex < 0) {
                 model.append({ role: "assistant", text: text })
                 root.replyIndex = model.count - 1
@@ -158,6 +182,7 @@ Item {
             if (sid !== root.session)
                 return
             root.busy = false
+            root.activityText = ""
             root.replyIndex = -1
             if (root.forgetSessionOnDone) {
                 root.session = ""
@@ -177,12 +202,17 @@ Item {
 
         ListView {
             id: list
+            objectName: "messageList"
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
             spacing: 6
             model: model
-            onCountChanged: positionViewAtEnd()
+            onCountChanged: if (root.following) positionViewAtEnd()
+            // a growing reply changes the height, not the count
+            onContentHeightChanged: if (root.following) positionViewAtEnd()
+            onMovementEnded: root.noteUserScroll()
+            onFlickEnded: root.noteUserScroll()
 
             // while nothing has been said and the AI is not set up, the empty area is the way in (N-515h)
             SetupCard {
@@ -211,6 +241,58 @@ Item {
                     wrapMode: Text.Wrap
                     color: "#f6f2e9"
                 }
+            }
+        }
+
+        // an action needs the person's OK: said in the chat, where they are looking, with the button that opens the answer (N-901p)
+        Rectangle {
+            objectName: "approvalBanner"
+            Layout.fillWidth: true
+            visible: root.waitingForOk > 0
+            implicitHeight: bannerRow.implicitHeight + 16
+            radius: 8
+            color: "#5a3d1e"
+
+            RowLayout {
+                id: bannerRow
+                anchors.fill: parent
+                anchors.margins: 8
+                spacing: 8
+
+                Label {
+                    objectName: "approvalBannerText"
+                    Layout.fillWidth: true
+                    text: root.waitingForOk === 1 ? "The AI needs your OK before it goes on."
+                        : "The AI needs your OK on " + root.waitingForOk + " actions before it goes on."
+                    wrapMode: Text.Wrap
+                    color: "#f6f2e9"
+                }
+                Button {
+                    objectName: "approvalReview"
+                    text: "Review"
+                    onClicked: root.reviewRequested()
+                }
+            }
+        }
+
+        // while a turn runs: that the AI is at work, and on what (N-901p)
+        RowLayout {
+            objectName: "working"
+            Layout.fillWidth: true
+            spacing: 8
+            visible: root.busy
+
+            BusyIndicator {
+                implicitWidth: 20
+                implicitHeight: 20
+                running: root.busy
+            }
+            Label {
+                objectName: "workingText"
+                Layout.fillWidth: true
+                text: root.workingText
+                color: "#c9c4b8"
+                elide: Text.ElideRight
             }
         }
 

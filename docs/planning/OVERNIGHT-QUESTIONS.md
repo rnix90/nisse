@@ -23,3 +23,8 @@ Newest at the bottom.
 - N-921j: the gateway was chosen against my recommendation. The candidates found: claude-code-router (MIT, Node 22 or newer, listens on loopback by default), LiteLLM (Python; its
   license split and Fedora packaging NOT confirmed) and Bifrost (Apache-2.0, Go); Anthropic's own docs say they do not support routing Claude Code to non-Claude models through a gateway.
   The spike (N-921j) compares them and comes back with a recommendation before building.
+- N-901p (approvals): on the first real install an approval came up on the first chat message although the mode was autonomous. The rules that need an OK even
+  in autonomous mode are deleting data, overwriting outside the working folder, outbound actions, spending, protected nisse parts and secrets (`nisse-guard`).
+  What did you type in that first message, and do you remember what the approval said? Without that, I can only make sure the chat now says it needs an OK and
+  where to answer (built: the banner with a Review button). My guess is that the first message made the AI run a command the guard counts as outbound (a download
+  that posts, or installing something). Recommended: tell me the message; I then check that command against the guard rules.

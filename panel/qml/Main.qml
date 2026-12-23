@@ -110,6 +110,7 @@ ApplicationWindow {
             client: daemon
             // seen when the sidebar is out, or when the normal window is the one in front
             viewing: sidebarDocked ? sidebar.open : window.active
+            onReviewApprovalsRequested: window.page = 1
         }
         ApprovalsView {
             client: daemon

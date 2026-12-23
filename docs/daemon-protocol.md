@@ -166,6 +166,7 @@ arguments name the client device (required where listed); the pairing in N-221 w
 | `RemoteAccessChanged(status_json)` | the remote access status changed |
 | `DevicesChanged` | a device was paired or revoked |
 | `MessageChunk(session, text)`, `SessionDone(session)`, `SessionError(session, message)` | the older per-kind signals; repeats of the events |
+| `Activity(session, text)` | what the AI is doing right now in a plain phrase ("Reading a file...", "Running a command..."), sent when a turn starts a tool; not kept in the event log, so a panel that was away does not get it back (N-901p) |
 
 ### Undo (N-311)
 
