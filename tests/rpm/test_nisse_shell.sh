@@ -22,7 +22,15 @@ for f in /usr/bin/nisse-shell-mode \
          /usr/lib64/qt6/qml/Nisse/Shell/qmldir \
          /usr/lib64/qt6/qml/Nisse/Shell/nisse_shell.qmltypes \
          /usr/lib64/qt6/qml/Nisse/Shell/libnisse_shellplugin.so \
-         /usr/lib64/qt6/qml/Nisse/Shell/libnisse_shell.so; do
+         /usr/lib64/qt6/qml/Nisse/Shell/libnisse_shell.so \
+         /usr/share/plasma/plasmoids/org.nisse.columns/contents/config/main.xml \
+         /usr/share/nisse/shell/widgets/new-messages/Widget.qml \
+         /usr/share/nisse/shell/widgets/new-messages/manifest.json \
+         /usr/share/nisse/shell/widgets/todo/Widget.qml \
+         /usr/share/nisse/shell/widgets/schedule/Widget.qml \
+         /usr/share/nisse/shell/widgets/automations/Widget.qml \
+         /usr/share/plasma/plasmoids/org.nisse.modetoggle/metadata.json \
+         /usr/share/plasma/plasmoids/org.nisse.modetoggle/contents/ui/main.qml; do
     grep -qxF "$f" <<< "$files" && ok "the package has $f" || bad "the package lacks $f"
 done
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
@@ -56,6 +64,10 @@ grep -qx 'enable nisse-shell-mode.service' "$tmp/usr/lib/systemd/user-preset/86-
 # the QML module Nisse.Shell: its qmldir names the module and its plugin
 grep -q '^module Nisse.Shell' "$tmp/usr/lib64/qt6/qml/Nisse/Shell/qmldir" && ok "qmldir names the module Nisse.Shell" || bad "qmldir module name"
 grep -q 'AppsModel' "$tmp/usr/lib64/qt6/qml/Nisse/Shell/nisse_shell.qmltypes" && grep -q 'InboxModel' "$tmp/usr/lib64/qt6/qml/Nisse/Shell/nisse_shell.qmltypes" && grep -q 'WidgetLoader' "$tmp/usr/lib64/qt6/qml/Nisse/Shell/nisse_shell.qmltypes" && ok "the module registers AppsModel, InboxModel and WidgetLoader" || bad "qmltypes lacks a type"
+# the plugin finds the library beside it: a plugin that cannot load leaves the whole shell showing "error loading" (found in the live check, 2026-12-23)
+plugin="$tmp/usr/lib64/qt6/qml/Nisse/Shell/libnisse_shellplugin.so"
+if readelf -d "$plugin" 2>/dev/null | grep -E 'RUNPATH|RPATH' | grep -q '\$ORIGIN]'; then ok "the plugin's runpath is its own folder"; else bad "the plugin cannot find libnisse_shell.so beside it (runpath: $(readelf -d "$plugin" 2>/dev/null | grep -E 'RUNPATH|RPATH'))"; fi
+if ldd "$plugin" 2>/dev/null | grep -q 'libnisse_shell.so => not found'; then bad "ldd cannot resolve libnisse_shell.so for the plugin"; else ok "ldd resolves the library the plugin needs"; fi
 # no non-ASCII anywhere in what is shipped
 if grep -rIl -P '[^\x00-\x7F]' "$tmp" >/dev/null 2>&1; then bad "non-ASCII in shipped text"; else ok "shipped text is ASCII"; fi
 # the binary runs and refuses a bad answer

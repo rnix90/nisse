@@ -64,3 +64,40 @@ void DBusInboxSource::undoLast(std::function<void(const QString &)> done)
 {
     run(this, call(QStringLiteral("UndoLastItemChange")), [done](const QString &id) { done(id); });
 }
+
+namespace
+{
+void callBool(QObject *owner, QDBusMessage m, std::function<void(bool)> done)
+{
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(m, 5000), owner);
+    QObject::connect(watcher, &QDBusPendingCallWatcher::finished, owner, [watcher, done] {
+        QDBusPendingReply<bool> reply = *watcher;
+        done(!reply.isError() && reply.value());
+        watcher->deleteLater();
+    });
+}
+}
+
+void DBusInboxSource::watchApp(const QString &appId, std::function<void(bool)> done)
+{
+    QDBusMessage m = call(QStringLiteral("WatchApp"));
+    m << appId;
+    callBool(this, m, done);
+}
+
+void DBusInboxSource::unwatchApp(const QString &appId, std::function<void(bool)> done)
+{
+    QDBusMessage m = call(QStringLiteral("UnwatchApp"));
+    m << appId;
+    callBool(this, m, done);
+}
+
+void DBusInboxSource::listWatched(std::function<void(const QStringList &)> done)
+{
+    run(this, call(QStringLiteral("ListWatched")), [done](const QString &json) {
+        QStringList apps;
+        for (const QJsonValue &v : QJsonDocument::fromJson(json.toUtf8()).array())
+            apps << v.toString();
+        done(apps);
+    });
+}

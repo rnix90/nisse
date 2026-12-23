@@ -53,3 +53,4 @@ panel/qml/ConfigView.qml | Model, or leave empty for the default | a placeholder
 panel/qml/ConfigView.qml | Address from the provider, for example https://api.example.com/anthropic | a placeholder hint in an empty text box, like its "Address, for example ..." sibling
 panel/qml/ConfigView.qml | Key from the provider | a placeholder hint in an empty text box
 services/crates/nisse-winrun/src/main.rs | May Not Work Here | a notification title in headline case (a label), not a sentence
+packaging/rpm/nisse-shell/module/qml/ChangeThisBox.qml | What to Change Here | a placeholder hint in an empty text box

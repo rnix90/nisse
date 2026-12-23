@@ -13,6 +13,8 @@ class WidgetLoader : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
+    // The folders read, shipped first, the person's after (they win); tests set it
+    Q_PROPERTY(QStringList directories READ directories WRITE setDirectories NOTIFY directoriesChanged)
 public:
     explicit WidgetLoader(QObject *parent = nullptr);
 
@@ -20,9 +22,11 @@ public:
     Q_INVOKABLE QStringList problems() const { return m_problems; }
     Q_INVOKABLE void reload();
     void setDirectories(const QStringList &dirs);
+    QStringList directories() const { return m_dirs; }
 
 signals:
     void changed();
+    void directoriesChanged();
 
 private:
     QStringList m_dirs;

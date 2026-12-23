@@ -1,0 +1,7 @@
+{
+    "id": "new-messages",
+    "title": "New Messages",
+    "order": 10,
+    "enabledByDefault": true,
+    "main": "Widget.qml"
+}

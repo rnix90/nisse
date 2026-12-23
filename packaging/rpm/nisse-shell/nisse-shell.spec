@@ -5,7 +5,7 @@
 
 Name:           nisse-shell
 Version:        0.1
-Release:        3%{?dist}
+Release:        5%{?dist}
 Summary:        The AI Native shell: three columns instead of a desktop
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -20,6 +20,7 @@ BuildRequires:  kf6-kconfig-devel
 Requires:       plasma-workspace
 Requires:       kf6-kconfig
 Requires:       qt6-qtdeclarative
+Requires:       kf6-kirigami
 # the Applications column starts an entry with `gio launch`
 Requires:       glib2
 
@@ -47,7 +48,16 @@ install -Dpm 0644 $shell/shell/org.nisse.shell/contents/defaults %{buildroot}%{_
 install -Dpm 0644 $shell/shell/org.nisse.shell/contents/layout.js %{buildroot}%{_datadir}/plasma/shells/org.nisse.shell/contents/layout.js
 install -Dpm 0644 $shell/containment/org.nisse.columns/metadata.json %{buildroot}%{_datadir}/plasma/plasmoids/org.nisse.columns/metadata.json
 install -Dpm 0644 $shell/containment/org.nisse.columns/contents/ui/main.qml %{buildroot}%{_datadir}/plasma/plasmoids/org.nisse.columns/contents/ui/main.qml
+for f in metadata.json contents/ui/main.qml; do
+    install -Dpm 0644 $shell/modetoggle/org.nisse.modetoggle/$f %{buildroot}%{_datadir}/plasma/plasmoids/org.nisse.modetoggle/$f
+done
+install -Dpm 0644 $shell/containment/org.nisse.columns/contents/config/main.xml %{buildroot}%{_datadir}/plasma/plasmoids/org.nisse.columns/contents/config/main.xml
 DESTDIR=%{buildroot} cmake --install %{_builddir}/nisse-shell-module
+for w in new-messages todo schedule automations; do
+    for f in manifest.json Widget.qml; do
+        install -Dpm 0644 $shell/widgets/$w/$f %{buildroot}%{_datadir}/nisse/shell/widgets/$w/$f
+    done
+done
 install -Dpm 0644 $shell/choice-shell-mode.toml %{buildroot}%{_datadir}/nisse/choices.d/25-shell-mode.toml
 install -Dpm 0644 $shell/nisse-shell-mode.service %{buildroot}%{_userunitdir}/nisse-shell-mode.service
 install -Dpm 0644 $shell/86-nisse-shell.preset %{buildroot}%{_prefix}/lib/systemd/user-preset/86-nisse-shell.preset
@@ -57,13 +67,21 @@ install -Dpm 0644 $shell/86-nisse-shell.preset %{buildroot}%{_prefix}/lib/system
 %{_bindir}/nisse-shell-mode
 %{_datadir}/plasma/shells/org.nisse.shell
 %{_datadir}/plasma/plasmoids/org.nisse.columns
+%{_datadir}/plasma/plasmoids/org.nisse.modetoggle
 %{_libdir}/qt6/qml/Nisse/Shell
+%{_datadir}/nisse/shell/widgets
 %dir %{_datadir}/nisse/choices.d
 %{_datadir}/nisse/choices.d/25-shell-mode.toml
 %{_userunitdir}/nisse-shell-mode.service
 %{_prefix}/lib/systemd/user-preset/86-nisse-shell.preset
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-5
+- The AI Native switch: a panel icon that turns the AI Native desktop on or off (N-940)
+
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
+- The three columns: applications list, the four default widgets and the Change This icon (N-940)
+
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
 - The Nisse.Shell QML module: the applications list, the inbox rows and the widget loader (N-940)
 

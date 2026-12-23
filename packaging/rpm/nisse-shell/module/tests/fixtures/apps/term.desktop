@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal Thing
+GenericName=Terminal
+Icon=utilities-terminal
+Exec=true

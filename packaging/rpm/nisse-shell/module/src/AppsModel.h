@@ -13,6 +13,8 @@ class AppsModel : public QAbstractListModel
     QML_ELEMENT
     Q_PROPERTY(QString filter READ filter WRITE setFilter NOTIFY filterChanged)
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
+    // The folders read, the person's own first; the application folders of the desktop unless set (tests set it)
+    Q_PROPERTY(QStringList directories READ directories WRITE setDirectories NOTIFY directoriesChanged)
 public:
     enum Roles { NameRole = Qt::UserRole + 1, IconRole, DesktopIdRole, PathRole };
     explicit AppsModel(QObject *parent = nullptr);
@@ -25,13 +27,18 @@ public:
     void setFilter(const QString &filter);
     // The folders to read, the person's own first: an earlier folder wins for the same desktop id. Reads them again.
     void setDirectories(const QStringList &dirs);
+    QStringList directories() const { return m_dirs; }
     Q_INVOKABLE void reload();
     Q_INVOKABLE void launch(int row);
     // What launch(row) runs; empty for a row that does not exist.
     QStringList launchCommand(int row) const;
+    // Starts (or raises) the app a notification names: found by its name or desktop id among all apps, not only the shown ones. False when none matches.
+    Q_INVOKABLE bool launchByName(const QString &name);
+    QStringList launchCommandByName(const QString &name) const;
 
 signals:
     void filterChanged();
+    void directoriesChanged();
     void countChanged();
 
 private:

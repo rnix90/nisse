@@ -1,0 +1,7 @@
+{
+    "id": "schedule",
+    "title": "Schedule",
+    "order": 40,
+    "enabledByDefault": false,
+    "main": "Widget.qml"
+}

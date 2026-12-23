@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+import QtQuick
+import QtQuick.Controls as QQC
+import QtQuick.Layouts
+
+// The Actions column (N-940): the person's widgets stacked, each a folder found by the widget loader. `chosen` false means every widget's own default; once the person
+// picks widgets, `enabledIds` is the list and `widgetsChosen` tells the containment to remember it.
+ColumnLayout {
+    id: root
+    property var loader
+    property var apps
+    property bool chosen: false
+    property var enabledIds: []
+    property var widgetList: loader ? loader.widgets() : []
+    property string section: "actions"
+    signal widgetsChosen(var ids)
+    signal changeSubmitted(string section, string text)
+
+    function isOn(w) {
+        return chosen ? enabledIds.indexOf(w.id) >= 0 : w.enabledByDefault
+    }
+    function choose(id, on) {
+        var ids = []
+        for (var i = 0; i < widgetList.length; ++i) {
+            var w = widgetList[i]
+            var shown = w.id === id ? on : isOn(w)
+            if (shown)
+                ids.push(w.id)
+        }
+        widgetsChosen(ids)
+    }
+
+    Connections {
+        target: root.loader
+        function onChanged() { root.widgetList = root.loader.widgets() }
+    }
+
+    spacing: Theme.gap
+
+    SectionHeading {
+        Layout.fillWidth: true
+        title: "Actions"
+        onChangeRequested: box.visible ? box.closed() : box.open()
+    }
+    ChangeThisBox {
+        id: box
+        Layout.fillWidth: true
+        section: "actions"
+        onSubmitted: text => root.changeSubmitted(root.section, text)
+    }
+    NisseButton {
+        id: pick
+        text: picker.visible ? "Hide Widget List" : "Choose Widgets"
+        onClicked: picker.visible = !picker.visible
+    }
+    Flow {
+        id: picker
+        visible: false
+        Layout.fillWidth: true
+        spacing: Theme.gap
+        Repeater {
+            model: root.widgetList
+            delegate: QQC.CheckBox {
+                required property var modelData
+                text: modelData.title
+                checked: root.isOn(modelData)
+                onToggled: root.choose(modelData.id, checked)
+                contentItem: Text {
+                    leftPadding: parent.indicator.width + 8
+                    text: parent.text
+                    color: Theme.text
+                    font.pixelSize: Theme.bodySize
+                    verticalAlignment: Text.AlignVCenter
+                }
+            }
+        }
+    }
+    Flickable {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        contentWidth: width
+        contentHeight: stack.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        QQC.ScrollBar.vertical: QQC.ScrollBar {}
+        ColumnLayout {
+            id: stack
+            width: parent.width
+            spacing: Theme.margin
+            Repeater {
+                model: root.widgetList
+                delegate: Loader {
+                    id: slot
+                    required property var modelData
+                    objectName: "widget-" + modelData.id
+                    Layout.fillWidth: true
+                    active: root.isOn(modelData)
+                    visible: active
+                    source: modelData.main
+                    onLoaded: if (item && root.apps !== undefined) item.apps = root.apps
+                }
+            }
+        }
+    }
+}

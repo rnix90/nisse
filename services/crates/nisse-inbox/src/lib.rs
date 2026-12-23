@@ -4,6 +4,7 @@
 mod item;
 mod store;
 pub mod notify;
+pub mod watchlist;
 
 pub use item::{item_id, Item, State};
 pub use store::{Store, StoreError};

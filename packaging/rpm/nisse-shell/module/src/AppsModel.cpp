@@ -5,6 +5,7 @@
 #include <KDesktopFile>
 #include <QDir>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QSet>
 #include <QStandardPaths>
 
@@ -47,7 +48,10 @@ QHash<int, QByteArray> AppsModel::roleNames() const
 
 void AppsModel::setDirectories(const QStringList &dirs)
 {
+    if (m_dirs == dirs)
+        return;
     m_dirs = dirs;
+    emit directoriesChanged();
     reload();
 }
 
@@ -120,4 +124,32 @@ void AppsModel::launch(int row)
     const QStringList cmd = launchCommand(row);
     if (!cmd.isEmpty())
         QProcess::startDetached(cmd.first(), cmd.mid(1));
+}
+
+QStringList AppsModel::launchCommandByName(const QString &name) const
+{
+    const QString want = name.trimmed();
+    if (want.size() < 2)
+        return {};
+    auto cmd = [](const App &a) { return QStringList{QStringLiteral("gio"), QStringLiteral("launch"), a.path}; };
+    // the name as the app calls itself, then its desktop id (org.kde.kmail2.desktop is "kmail2"), then a name that contains it as a whole word
+    for (const App &a : m_all)
+        if (a.name.compare(want, Qt::CaseInsensitive) == 0)
+            return cmd(a);
+    for (const App &a : m_all) {
+        const QString id = a.desktopId.chopped(8).section(QLatin1Char('.'), -1); // without ".desktop" and without the reverse-domain prefix
+        if (id.compare(want, Qt::CaseInsensitive) == 0 || id.compare(want + QLatin1Char('2'), Qt::CaseInsensitive) == 0)
+            return cmd(a);
+    }
+    const QRegularExpression word(QStringLiteral("\\b") + QRegularExpression::escape(want) + QStringLiteral("\\b"), QRegularExpression::CaseInsensitiveOption);
+    for (const App &a : m_all)
+        if (word.match(a.name).hasMatch())
+            return cmd(a);
+    return {};
+}
+
+bool AppsModel::launchByName(const QString &name)
+{
+    const QStringList cmd = launchCommandByName(name);
+    return !cmd.isEmpty() && QProcess::startDetached(cmd.first(), cmd.mid(1));
 }

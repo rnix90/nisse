@@ -120,6 +120,7 @@ struct Core {
     screen_mark: Option<PathBuf>,
     /// The items of the AI Native shell's Actions column (N-940); none when the shell is not in use.
     inbox: Option<Arc<std::sync::Mutex<nisse_inbox::Store>>>,
+    watch: Option<Arc<std::sync::Mutex<nisse_inbox::watchlist::WatchList>>>,
     /// What the first-boot fetch of Claude Code last said (N-218).
     fetch_status: PathBuf,
     /// What `nisse-win-run` is doing for Windows programs: one word in a file (N-927g).
@@ -514,6 +515,7 @@ impl Daemon {
                 screen_order: Arc::default(),
                 screen_mark: None,
                 inbox: None,
+                watch: None,
                 fetch_status: crate::state::default_fetch_status_path(),
                 windows_status: crate::state::default_windows_status_path(),
                 events: Arc::new(EventLog::in_memory()),
@@ -658,6 +660,12 @@ impl Daemon {
     /// The items behind New Messages and To-Do (N-940); the notification monitor adds to the same store.
     pub fn with_inbox(mut self, store: Arc<std::sync::Mutex<nisse_inbox::Store>>) -> Daemon {
         self.core.inbox = Some(store);
+        self
+    }
+
+    /// The apps the person put on the watch list (N-940): the only ones whose windows are ever read.
+    pub fn with_watchlist(mut self, list: Arc<std::sync::Mutex<nisse_inbox::watchlist::WatchList>>) -> Daemon {
+        self.core.watch = Some(list);
         self
     }
 
@@ -2610,6 +2618,34 @@ impl Daemon {
             let _ = Self::items_changed(&emitter).await;
         }
         id
+    }
+
+    /// Puts an application on the watch list (N-940): the AI reads that app's windows from now on and turns what it finds into items. The person's button and the AI
+    /// (when the person asks it to) both call this; either is recorded in the audit log. False for an id that is not an application id, or when there is no list.
+    async fn watch_app(&self, app_id: &str) -> bool {
+        let Some(list) = &self.core.watch else { return false };
+        let done = list.lock().map(|mut l| l.add(app_id).is_ok()).unwrap_or(false);
+        if done {
+            self.core.audit(None, "caller", "watch-app", serde_json::json!({ "app": app_id }));
+        }
+        done
+    }
+
+    /// Takes an application off the watch list; it is not read again. False when there is no list.
+    async fn unwatch_app(&self, app_id: &str) -> bool {
+        let Some(list) = &self.core.watch else { return false };
+        let done = list.lock().map(|mut l| l.remove(app_id).is_ok()).unwrap_or(false);
+        if done {
+            self.core.audit(None, "caller", "unwatch-app", serde_json::json!({ "app": app_id }));
+        }
+        done
+    }
+
+    /// The watched applications as a JSON array of application ids, sorted.
+    async fn list_watched(&self) -> String {
+        let Some(list) = &self.core.watch else { return "[]".to_string() };
+        let apps = list.lock().map(|l| l.list()).unwrap_or_default();
+        serde_json::to_string(&apps).unwrap_or_else(|_| "[]".to_string())
     }
 
     /// An item was added or changed: clients call `ListItems` again.

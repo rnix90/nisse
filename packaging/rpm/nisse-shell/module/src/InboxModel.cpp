@@ -19,11 +19,14 @@ void InboxModel::componentComplete()
 
 void InboxModel::setSource(InboxSource *source)
 {
+    if (m_source == source)
+        return;
     if (m_source)
         disconnect(m_source, nullptr, this, nullptr);
     m_source = source;
     if (m_source)
         connect(m_source, &InboxSource::changed, this, &InboxModel::refresh);
+    emit sourceChanged();
     refresh();
 }
 
@@ -66,6 +69,12 @@ void InboxModel::refresh()
 {
     if (!m_source)
         return;
+    m_source->listWatched([this](const QStringList &apps) {
+        if (apps != m_watched) {
+            m_watched = apps;
+            emit watchedChanged();
+        }
+    });
     m_source->list(m_states, [this](const QString &json) {
         QList<Row> rows;
         const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
@@ -98,4 +107,21 @@ void InboxModel::undo()
 {
     if (m_source)
         m_source->undoLast([this](const QString &) { refresh(); });
+}
+
+static QString plainAppId(const QString &id)
+{
+    return id.endsWith(QLatin1String(".desktop")) ? id.chopped(8) : id;
+}
+
+void InboxModel::watchApp(const QString &appId)
+{
+    if (m_source)
+        m_source->watchApp(plainAppId(appId), [this](bool) { refresh(); });
+}
+
+void InboxModel::unwatchApp(const QString &appId)
+{
+    if (m_source)
+        m_source->unwatchApp(plainAppId(appId), [this](bool) { refresh(); });
 }

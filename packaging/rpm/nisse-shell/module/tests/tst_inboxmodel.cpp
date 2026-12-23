@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // N-940 task 8: the rows of New Messages and To-Do. The daemon is a stand-in source; the D-Bus one is checked in the live session.
+#include "FakeInboxSource.h"
 #include "InboxModel.h"
 
 #include <QJsonArray>
@@ -7,35 +8,7 @@
 #include <QJsonObject>
 #include <QtTest>
 
-class FakeSource : public InboxSource
-{
-public:
-    struct Row { QString id, sender, summary, source, state; qint64 at; };
-    QList<Row> rows;
-    QStringList lastStates;
-    QList<QPair<QString, QString>> sets;
-    QString undone;
-    bool fail = false;
-
-    void list(const QStringList &states, std::function<void(const QString &)> done) override
-    {
-        lastStates = states;
-        QJsonArray a;
-        for (const Row &r : rows)
-            if (states.contains(r.state))
-                a.append(QJsonObject{{"id", r.id}, {"sender", r.sender}, {"summary", r.summary}, {"source", r.source}, {"at_ms", r.at}, {"state", r.state}});
-        done(fail ? QStringLiteral("not json") : QString::fromUtf8(QJsonDocument(a).toJson(QJsonDocument::Compact)));
-    }
-    void setState(const QString &id, const QString &state, std::function<void(bool)> done) override
-    {
-        sets.append({id, state});
-        for (Row &r : rows)
-            if (r.id == id)
-                r.state = state;
-        done(true);
-    }
-    void undoLast(std::function<void(const QString &)> done) override { done(undone); }
-};
+using FakeSource = FakeInboxSource;
 
 class InboxModelTest : public QObject
 {
@@ -131,6 +104,39 @@ private slots:
         m.archive(0);
         QVERIFY(spy.count() >= 1);
         QCOMPARE(m.count(), 1);
+    }
+
+    void theSourceCanBeSetAsAProperty()
+    {
+        InboxModel m;
+        QSignalSpy spy(&m, &InboxModel::sourceChanged);
+        m.setProperty("source", QVariant::fromValue(static_cast<QObject *>(&src)));
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(m.rowCount(), 2);
+        QCOMPARE(m.source(), &src);
+    }
+
+    void watchingAnAppIsAskedOfTheDaemonAndTheListIsKept()
+    {
+        InboxModel m;
+        m.setSource(&src);
+        QSignalSpy spy(&m, &InboxModel::watchedChanged);
+        QVERIFY(m.watched().isEmpty());
+        m.watchApp("org.kde.kmail2");
+        m.watchApp("teams");
+        QCOMPARE(src.watched, QStringList({"org.kde.kmail2", "teams"}));
+        QCOMPARE(m.watched(), QStringList({"org.kde.kmail2", "teams"}));
+        QVERIFY(spy.count() >= 1);
+        m.unwatchApp("teams");
+        QCOMPARE(m.watched(), QStringList({"org.kde.kmail2"}));
+    }
+
+    void anIdWithTheDesktopSuffixIsWatchedWithoutIt()
+    {
+        InboxModel m;
+        m.setSource(&src);
+        m.watchApp("org.kde.kmail2.desktop"); // what the applications list calls it
+        QCOMPARE(src.watched, QStringList({"org.kde.kmail2"}));
     }
 };
 

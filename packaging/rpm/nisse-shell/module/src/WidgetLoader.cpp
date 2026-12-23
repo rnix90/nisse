@@ -20,7 +20,10 @@ WidgetLoader::WidgetLoader(QObject *parent)
 
 void WidgetLoader::setDirectories(const QStringList &dirs)
 {
+    if (m_dirs == dirs)
+        return;
     m_dirs = dirs;
+    emit directoriesChanged();
     reload();
 }
 

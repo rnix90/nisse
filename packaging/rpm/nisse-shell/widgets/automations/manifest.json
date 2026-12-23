@@ -1,0 +1,7 @@
+{
+    "id": "automations",
+    "title": "Automations",
+    "order": 30,
+    "enabledByDefault": true,
+    "main": "Widget.qml"
+}

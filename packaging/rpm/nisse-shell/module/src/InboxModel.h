@@ -11,11 +11,16 @@
 class InboxSource : public QObject
 {
     Q_OBJECT
+    QML_ANONYMOUS
 public:
     using QObject::QObject;
     virtual void list(const QStringList &states, std::function<void(const QString &json)> done) = 0;
     virtual void setState(const QString &id, const QString &state, std::function<void(bool ok)> done) = 0;
     virtual void undoLast(std::function<void(const QString &id)> done) = 0;
+    // The watch list (the apps whose windows the AI reads): the daemon's WatchApp, UnwatchApp and ListWatched
+    virtual void watchApp(const QString &appId, std::function<void(bool ok)> done) = 0;
+    virtual void unwatchApp(const QString &appId, std::function<void(bool ok)> done) = 0;
+    virtual void listWatched(std::function<void(const QStringList &apps)> done) = 0;
 signals:
     void changed(); // the daemon says items were added or changed
 };
@@ -28,6 +33,9 @@ class InboxModel : public QAbstractListModel, public QQmlParserStatus
     Q_INTERFACES(QQmlParserStatus)
     Q_PROPERTY(QStringList states READ states WRITE setStates NOTIFY statesChanged)
     Q_PROPERTY(int count READ count NOTIFY countChanged)
+    Q_PROPERTY(QStringList watched READ watched NOTIFY watchedChanged)
+    // Where the rows come from; the nisse daemon unless one is given (tests give a stand-in)
+    Q_PROPERTY(InboxSource *source READ source WRITE setSource NOTIFY sourceChanged)
 public:
     enum Roles { ItemIdRole = Qt::UserRole + 1, SenderRole, SummaryRole, SourceRole, AtMsRole, StateRole };
     explicit InboxModel(QObject *parent = nullptr);
@@ -41,17 +49,24 @@ public:
     QStringList states() const { return m_states; }
     void setStates(const QStringList &states);
     int count() const { return int(m_rows.size()); }
+    QStringList watched() const { return m_watched; }
     // Not owned. In QML the model makes its own D-Bus source when none was given.
     void setSource(InboxSource *source);
+    InboxSource *source() const { return m_source; }
 
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void archive(int row) { move(row, QStringLiteral("archived")); }
     Q_INVOKABLE void toTodo(int row) { move(row, QStringLiteral("todo")); }
     Q_INVOKABLE void answer(int row) { move(row, QStringLiteral("answered")); }
     Q_INVOKABLE void undo();
+    // Puts an app on the watch list (an id as the applications list gives it, with or without .desktop) or takes it off
+    Q_INVOKABLE void watchApp(const QString &appId);
+    Q_INVOKABLE void unwatchApp(const QString &appId);
 
 signals:
     void statesChanged();
+    void sourceChanged();
+    void watchedChanged();
     void countChanged();
 
 private:
@@ -65,4 +80,5 @@ private:
     InboxSource *m_source = nullptr;
     QStringList m_states{QStringLiteral("new")};
     QList<Row> m_rows;
+    QStringList m_watched;
 };

@@ -110,6 +110,9 @@ arguments name the client device (required where listed); the pairing in N-221 w
 | `ListItems(states_json)` | the items of the Actions column in the given states (a JSON array of state words; empty means the new ones), newest first; a JSON array of `InboxItem` (N-940) |
 | `SetItemState(id, state)` | moves an item to `todo`, `archived`, `answered` or back to `new`; false for an unknown item or state; signals `ItemsChanged` |
 | `UndoLastItemChange` | reverts the last item change made since the daemon started (the Archive undo); returns the item's id, or an empty string |
+| `WatchApp(app_id)` | puts an application on the watch list: the AI reads its windows from then on (N-940); false for an id that is not an application id; recorded in the audit log as `watch-app` |
+| `UnwatchApp(app_id)` | takes an application off the watch list; recorded as `unwatch-app` |
+| `ListWatched` | the watched application ids as a JSON array, sorted |
 | `GetKillSwitch` | whether all AI activity is stopped |
 | `GetScreenUse` | whether the AI used the screen in the last few seconds (N-621) |
 | `EngageKillSwitch(by, reason)` | stops everything at once |

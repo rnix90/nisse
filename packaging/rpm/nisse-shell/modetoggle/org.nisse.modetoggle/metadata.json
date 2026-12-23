@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{"Name": "nisse", "Email": "nobody@example.invalid"}],
+        "Category": "System Information",
+        "Description": "Switches between the AI Native desktop and the traditional desktop.",
+        "EnabledByDefault": true,
+        "Icon": "view-split-left-right",
+        "Id": "org.nisse.modetoggle",
+        "License": "GPL-2.0-or-later",
+        "Name": "AI Native Switch"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

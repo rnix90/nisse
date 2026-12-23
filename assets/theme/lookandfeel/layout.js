@@ -35,6 +35,7 @@ tasks.writeConfig("launchers", [
 ])
 
 panel.addWidget("org.kde.plasma.marginsseparator")
+panel.addWidget("org.nisse.modetoggle") // the AI Native switch, from the nisse-shell package (N-940)
 panel.addWidget("org.kde.plasma.systemtray")
 panel.addWidget("org.kde.plasma.digitalclock")
 panel.addWidget("org.kde.plasma.showdesktop")

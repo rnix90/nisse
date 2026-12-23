@@ -112,6 +112,10 @@ async fn main() -> zbus::Result<()> {
     if let Some(store) = &inbox {
         daemon = daemon.with_inbox(Arc::clone(store));
     }
+    match nisse_inbox::watchlist::WatchList::open(&nisse_daemon::inbox::default_inbox_dir()) {
+        Ok(list) => daemon = daemon.with_watchlist(Arc::new(std::sync::Mutex::new(list))),
+        Err(error) => eprintln!("nisse-daemon: the watch list could not be opened: {error}"),
+    }
     let connection = zbus::connection::Builder::session()?
         .name("org.nisse.Daemon1")?
         .serve_at("/org/nisse/Daemon1", daemon)?

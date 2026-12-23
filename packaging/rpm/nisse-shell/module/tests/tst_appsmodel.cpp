@@ -111,6 +111,27 @@ private slots:
         QCOMPARE(m.launchCommand(0), QStringList({"gio", "launch", QDir(t.path()).filePath("a.desktop")}));
         QCOMPARE(m.launchCommand(5), QStringList()); // no such row
     }
+
+    // View and Respond on a message start (or raise) the app the notification came from, which only gives its name.
+    void anAppIsFoundByTheNameANotificationGives()
+    {
+        QTemporaryDir t;
+        QDir d(t.path());
+        desktop(d, "com.microsoft.teams.desktop", "Name=Microsoft Teams\n");
+        desktop(d, "org.kde.kmail2.desktop", "Name=KMail\n");
+        desktop(d, "thunderbird.desktop", "Name=Thunderbird Mail\n");
+        desktop(d, "other.desktop", "Name=Other\n");
+        AppsModel m;
+        m.setDirectories({t.path()});
+        m.setFilter("zzz"); // the lookup is over every app, not over what is shown
+        QCOMPARE(m.launchCommandByName("KMail").last(), d.filePath("org.kde.kmail2.desktop"));
+        QCOMPARE(m.launchCommandByName("kmail").last(), d.filePath("org.kde.kmail2.desktop"));
+        QCOMPARE(m.launchCommandByName("Teams").last(), d.filePath("com.microsoft.teams.desktop"));
+        QCOMPARE(m.launchCommandByName("thunderbird").last(), d.filePath("thunderbird.desktop"));
+        QCOMPARE(m.launchCommandByName("Nothing Like It"), QStringList());
+        QCOMPARE(m.launchCommandByName(""), QStringList());
+        QCOMPARE(m.launchCommandByName("o"), QStringList()); // a one-letter name matches nothing by accident
+    }
 };
 
 QTEST_GUILESS_MAIN(AppsModelTest)

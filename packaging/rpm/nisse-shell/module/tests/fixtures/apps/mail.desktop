@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Mail
+GenericName=Email Client
+Icon=mail
+Exec=true

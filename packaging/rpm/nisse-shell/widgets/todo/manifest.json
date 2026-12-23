@@ -1,0 +1,7 @@
+{
+    "id": "todo",
+    "title": "To-Do",
+    "order": 20,
+    "enabledByDefault": true,
+    "main": "Widget.qml"
+}

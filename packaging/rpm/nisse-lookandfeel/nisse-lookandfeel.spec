@@ -3,12 +3,14 @@
 
 Name:           nisse-lookandfeel
 Version:        0.2
-Release:        12%{?dist}
+Release:        13%{?dist}
 Summary:        The nisse global themes and the system defaults for new users
 License:        GPL-2.0-or-later
 BuildArch:      noarch
 Requires:       nisse-theme = %{version}
 Requires:       plasma-workspace
+# the default panel carries the AI Native switch applet (N-940)
+Requires:       nisse-shell >= 0.1-5
 Requires:       nisse-wallpaper
 Requires:       nisse-cursors
 Requires:       nisse-icons
@@ -96,6 +98,9 @@ install -pm 0644 %{nisse_root}/assets/theme/plasmalogin/defaults.conf %{buildroo
 %{_sysconfdir}/xdg/autostart/nisse-taskbar-pins.desktop
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.2-13
+- The default panel carries the AI Native switch (N-940)
+
 * Sun Dec 06 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.2-12
 - /etc/xdg/kwalletrc: KWallet's first-use wizard is done, so the login password makes and opens the wallet and the first browser start asks nothing (N-515e)
 

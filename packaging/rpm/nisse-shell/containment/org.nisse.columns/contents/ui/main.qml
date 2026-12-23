@@ -1,38 +1,59 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The three columns (N-940). This is the frame: the content of each column arrives with the tasks that follow it in the plan.
+// The three columns of the AI Native shell (N-940): Applications on the left, the person's Actions widgets in the middle, and on the right the area the nisse panel is
+// pinned over (the panel reserves its own width, so Activations is exactly where it sits). Colors are the Ember palette.
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
+import Nisse.Shell
 
 ContainmentItem {
     id: root
 
+    AppsModel { id: apps }
+    WidgetLoader { id: widgets }
+
     Rectangle {
         anchors.fill: parent
-        color: "#1b2330"
+        color: Theme.base
+        focus: true
+
+        // typing on the desktop goes to the filter of the Applications column, so a launch needs no click first
+        Keys.onPressed: event => {
+            if (event.text.length > 0 && event.text.charCodeAt(0) >= 32 && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+                columnApps.focusFilter()
+                columnApps.typeInto(event.text)
+                event.accepted = true
+            }
+        }
 
         RowLayout {
             anchors.fill: parent
-            anchors.margins: 12
-            spacing: 12
+            anchors.margins: Theme.margin
+            spacing: Theme.margin
 
-            Rectangle {
-                Layout.preferredWidth: 300
+            ApplicationsColumn {
+                id: columnApps
+                Layout.preferredWidth: Theme.appsWidth
                 Layout.fillHeight: true
-                color: "#222c3b"
-                Text { x: 12; y: 10; text: "Applications"; color: "#f6f2e9"; font.pixelSize: 18 }
+                apps: apps
             }
-            Rectangle {
+            Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: Theme.divider }
+            ActionsColumn {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                color: "#222c3b"
-                Text { x: 12; y: 10; text: "Actions"; color: "#f6f2e9"; font.pixelSize: 18 }
+                loader: widgets
+                apps: apps
+                chosen: Plasmoid.configuration.widgetsChosen
+                enabledIds: Plasmoid.configuration.enabledWidgets
+                onWidgetsChosen: ids => {
+                    Plasmoid.configuration.enabledWidgets = ids
+                    Plasmoid.configuration.widgetsChosen = true
+                }
             }
-            Rectangle {
-                Layout.preferredWidth: 420
+            Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: Theme.divider }
+            ActivationsColumn {
+                Layout.preferredWidth: Theme.panelWidth
                 Layout.fillHeight: true
-                color: "#222c3b"
-                Text { x: 12; y: 10; text: "Activations"; color: "#f6f2e9"; font.pixelSize: 18 }
             }
         }
     }

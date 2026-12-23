@@ -185,6 +185,9 @@ if printf '%s\n' "$launchers" | grep -q -i -E 'browser|firefox|chromium|chrome|b
     fail "a browser is pinned by default (got: $launchers)"
 fi
 grep -q 'addWidget("org.kde.plasma.kickoff")' "$src" || fail "layout lacks the start button"
+# N-940: the AI Native switch is in the default panel, and the package that ships it is required
+grep -q 'addWidget("org.nisse.modetoggle")' "$src" || fail "layout lacks the AI Native switch"
+grep -q '^Requires:.*nisse-shell' packaging/rpm/nisse-lookandfeel/nisse-lookandfeel.spec || fail "nisse-lookandfeel does not require nisse-shell, which ships the switch"
 for w in systemtray digitalclock showdesktop; do grep -q "addWidget(\"org.kde.plasma.$w\")" "$src" || fail "layout lacks $w"; done
 if grep -v '^//' "$src" | grep -q -i -E 'pager|discover'; then fail "layout must not add the pager or Discover (approved N-109)"; fi
 # the pinned nisse entry must name a desktop file that nisse-panel really ships
