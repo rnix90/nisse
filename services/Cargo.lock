@@ -647,6 +647,9 @@ dependencies = [
 [[package]]
 name = "nisse-shellmode"
 version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
 
 [[package]]
 name = "nisse-tools"

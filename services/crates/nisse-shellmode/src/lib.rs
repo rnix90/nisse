@@ -59,3 +59,143 @@ pub fn parse_choice(answer: &str) -> Option<Choice> {
         _ => None,
     }
 }
+
+// ---- N-940 task 2: applying the mode -------------------------------------------------------------------------------------------------
+
+use std::fs;
+use std::io;
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+
+/// The shell package Plasma uses when nothing was written (stock Plasma).
+const STOCK_PACKAGE: &str = "org.kde.plasma.desktop";
+
+/// The files and programs the mode manager uses (tests point them at a scratch folder and stand-in scripts).
+#[derive(Debug, Clone)]
+pub struct Paths {
+    /// Holds `shell-mode`: the install's answer (`ai-native`, `traditional` or `handheld`).
+    pub system_dir: PathBuf,
+    /// Holds `ai-native`: this person's own preference, `on` or `off`; it beats the system's.
+    pub user_dir: PathBuf,
+    /// Holds `shell.active`: the package this tool last wrote, so a second apply does not restart plasmashell.
+    pub state_dir: PathBuf,
+    pub kwriteconfig: String,
+    pub plasmashell: String,
+    pub screen_probe: String,
+}
+
+fn env_path(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from)
+}
+
+fn env_text(name: &str, default: &str) -> String {
+    std::env::var(name).ok().filter(|v| !v.is_empty()).unwrap_or_else(|| default.to_string())
+}
+
+impl Paths {
+    pub fn from_env() -> Paths {
+        let home = env_path("HOME");
+        let config = env_path("XDG_CONFIG_HOME").or_else(|| home.as_ref().map(|h| h.join(".config"))).unwrap_or_else(|| PathBuf::from(".config"));
+        let state = env_path("XDG_STATE_HOME").or_else(|| home.as_ref().map(|h| h.join(".local/state"))).unwrap_or_else(|| PathBuf::from(".local/state"));
+        Paths {
+            system_dir: env_path("NISSE_SHELLMODE_SYSTEM").unwrap_or_else(|| PathBuf::from("/etc/nisse/shell")),
+            user_dir: env_path("NISSE_SHELLMODE_USER").unwrap_or_else(|| config.join("nisse/shell")),
+            state_dir: env_path("NISSE_SHELLMODE_STATE").unwrap_or_else(|| state.join("nisse")),
+            kwriteconfig: env_text("NISSE_SHELLMODE_KWRITECONFIG", "kwriteconfig6"),
+            plasmashell: env_text("NISSE_SHELLMODE_PLASMASHELL", "plasmashell"),
+            screen_probe: env_text("NISSE_SHELLMODE_SCREEN", "kscreen-doctor"),
+        }
+    }
+
+    /// The install's answer, if one is written and valid.
+    pub fn system_choice(&self) -> Option<Choice> {
+        parse_choice(&fs::read_to_string(self.system_dir.join("shell-mode")).ok()?)
+    }
+
+    /// This person's own AI Native preference, if they set one.
+    pub fn user_preference(&self) -> Option<bool> {
+        match fs::read_to_string(self.user_dir.join("ai-native")).ok()?.trim() {
+            "on" => Some(true),
+            "off" => Some(false),
+            _ => None,
+        }
+    }
+
+    /// The choice in force: the install's base, and the person's preference if they have one, else the install's.
+    pub fn effective_choice(&self) -> Choice {
+        let system = self.system_choice().unwrap_or(Choice { base: Base::Traditional, ai_native: false });
+        Choice { base: system.base, ai_native: self.user_preference().unwrap_or(system.ai_native) }
+    }
+
+    pub fn set_user_preference(&self, on: bool) -> io::Result<()> {
+        fs::create_dir_all(&self.user_dir)?;
+        fs::write(self.user_dir.join("ai-native"), if on { "on\n" } else { "off\n" })
+    }
+
+    /// Records the install's answer; anything but the three answers is refused.
+    pub fn set_system_answer(&self, answer: &str) -> io::Result<()> {
+        if parse_choice(answer).is_none() {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "the answer must be ai-native, traditional or handheld"));
+        }
+        fs::create_dir_all(&self.system_dir)?;
+        fs::write(self.system_dir.join("shell-mode"), format!("{}\n", answer.trim()))
+    }
+
+    fn active_package(&self) -> String {
+        fs::read_to_string(self.state_dir.join("shell.active")).map(|t| t.trim().to_string()).ok().filter(|t| !t.is_empty()).unwrap_or_else(|| STOCK_PACKAGE.to_string())
+    }
+}
+
+/// The width in logical pixels of the narrowest enabled output, or None when it cannot be read (no probe, bad output, no enabled output).
+pub fn screen_width(paths: &Paths) -> Option<u32> {
+    let out = Command::new(&paths.screen_probe).arg("-j").stderr(Stdio::null()).output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let json: serde_json::Value = serde_json::from_slice(&out.stdout).ok()?;
+    json.get("outputs")?
+        .as_array()?
+        .iter()
+        .filter(|o| o.get("enabled").and_then(|e| e.as_bool()).unwrap_or(false))
+        .filter_map(|o| {
+            let width = o.get("size")?.get("width")?.as_f64()?;
+            let scale = o.get("scale").and_then(|s| s.as_f64()).filter(|s| *s > 0.0).unwrap_or(1.0);
+            Some((width / scale).floor() as u32)
+        })
+        .min()
+}
+
+/// What `apply` did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Applied {
+    pub shell: Shell,
+    pub changed: bool,
+}
+
+/// Works out the shell, writes `ShellPackage` and restarts plasmashell (`--replace`, detached) only when the package is not the one already active.
+pub fn apply(paths: &Paths) -> Applied {
+    let shell = decide(&paths.effective_choice(), screen_width(paths));
+    let package = shell.package();
+    if paths.active_package() == package {
+        return Applied { shell, changed: false };
+    }
+    let wrote = Command::new(&paths.kwriteconfig)
+        .args(["--file", "plasmashellrc", "--group", "Shell", "--key", "ShellPackage", package])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    if !wrote {
+        return Applied { shell, changed: false };
+    }
+    let _ = fs::create_dir_all(&paths.state_dir);
+    let _ = fs::write(paths.state_dir.join("shell.active"), format!("{package}\n"));
+    if let Ok(mut child) = Command::new(&paths.plasmashell).arg("--replace").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
+        // reap it when it ends, so the long-running watcher leaves no zombie
+        std::thread::spawn(move || {
+            let _ = child.wait();
+        });
+    }
+    Applied { shell, changed: true }
+}

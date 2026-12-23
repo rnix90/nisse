@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// N-940 task 2: applying the mode: reading the screen, writing the shell package, restarting plasmashell only when it changed. External programs are stand-in scripts.
+#![cfg(unix)]
+use nisse_shellmode::{apply, screen_width, Paths, Shell};
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+
+struct Rig {
+    dir: PathBuf,
+}
+
+fn script(path: &Path, body: &str) {
+    fs::write(path, format!("#!/bin/sh\n{body}\n")).unwrap();
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+impl Rig {
+    fn new(name: &str, screen_json: &str) -> Rig {
+        let dir = std::env::temp_dir().join(format!("nisse-shellmode-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("system")).unwrap();
+        fs::create_dir_all(dir.join("user")).unwrap();
+        fs::create_dir_all(dir.join("state")).unwrap();
+        fs::write(dir.join("screen.json"), screen_json).unwrap();
+        script(&dir.join("kscreen"), &format!("cat '{}'", dir.join("screen.json").display()));
+        script(&dir.join("kwrite"), &format!("echo \"$@\" >> '{}'", dir.join("kwrite.log").display()));
+        script(&dir.join("plasma"), &format!("echo \"$@\" >> '{}'", dir.join("plasma.log").display()));
+        Rig { dir }
+    }
+    fn paths(&self) -> Paths {
+        Paths {
+            system_dir: self.dir.join("system"),
+            user_dir: self.dir.join("user"),
+            state_dir: self.dir.join("state"),
+            kwriteconfig: self.dir.join("kwrite").display().to_string(),
+            plasmashell: self.dir.join("plasma").display().to_string(),
+            screen_probe: self.dir.join("kscreen").display().to_string(),
+        }
+    }
+    fn log(&self, name: &str) -> String {
+        // a detached child writes the file shortly after the call returns
+        for _ in 0..50 {
+            if let Ok(t) = fs::read_to_string(self.dir.join(name)) {
+                return t;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(40));
+        }
+        String::new()
+    }
+}
+
+fn outputs(widths: &[(u32, bool, f64)]) -> String {
+    let items: Vec<String> = widths
+        .iter()
+        .map(|(w, enabled, scale)| format!("{{\"enabled\":{enabled},\"scale\":{scale},\"size\":{{\"width\":{w},\"height\":800}}}}"))
+        .collect();
+    format!("{{\"outputs\":[{}]}}", items.join(","))
+}
+
+#[test]
+fn apply_switches_and_restarts_once() {
+    let rig = Rig::new("once", &outputs(&[(1280, true, 1.0)]));
+    let p = rig.paths();
+    fs::write(p.system_dir.join("shell-mode"), "ai-native\n").unwrap();
+    let a = apply(&p);
+    assert_eq!(a.shell, Shell::AiNative);
+    assert!(a.changed);
+    assert!(rig.log("kwrite.log").contains("--file plasmashellrc --group Shell --key ShellPackage org.nisse.shell"), "{}", rig.log("kwrite.log"));
+    assert!(rig.log("plasma.log").contains("--replace"));
+    let again = apply(&p);
+    assert!(!again.changed, "a second apply changes nothing");
+    assert_eq!(fs::read_to_string(rig.dir.join("plasma.log")).unwrap().lines().count(), 1, "plasmashell is restarted once, not twice");
+}
+
+#[test]
+fn small_screen_falls_back() {
+    let rig = Rig::new("small", &outputs(&[(1024, true, 1.0)]));
+    let p = rig.paths();
+    fs::write(p.system_dir.join("shell-mode"), "ai-native\n").unwrap();
+    let a = apply(&p);
+    assert_eq!(a.shell, Shell::Traditional);
+    assert!(!a.changed, "the desktop shell was already the active one: nothing to restart");
+    assert!(!rig.dir.join("plasma.log").exists());
+}
+
+#[test]
+fn probe_failure_is_not_ai_native() {
+    let rig = Rig::new("fail", "not json");
+    let p = rig.paths();
+    fs::write(p.system_dir.join("shell-mode"), "ai-native\n").unwrap();
+    assert_eq!(screen_width(&p), None);
+    assert_eq!(apply(&p).shell, Shell::Traditional);
+}
+
+#[test]
+fn narrowest_enabled_output_decides_and_scale_counts() {
+    let rig = Rig::new("wide", &outputs(&[(1920, true, 1.0), (1366, true, 1.0), (800, false, 1.0)]));
+    assert_eq!(screen_width(&rig.paths()), Some(1366), "a disabled output is ignored; the narrowest enabled one decides");
+    let hidpi = Rig::new("hidpi", &outputs(&[(3840, true, 2.0)]));
+    assert_eq!(screen_width(&hidpi.paths()), Some(1920), "the width is in logical pixels (the size divided by the scale)");
+}
+
+#[test]
+fn person_overrides_system() {
+    let rig = Rig::new("person", &outputs(&[(1920, true, 1.0)]));
+    let p = rig.paths();
+    fs::write(p.system_dir.join("shell-mode"), "ai-native\n").unwrap();
+    fs::write(p.user_dir.join("ai-native"), "off\n").unwrap();
+    assert_eq!(apply(&p).shell, Shell::Traditional);
+    fs::write(p.user_dir.join("ai-native"), "on\n").unwrap();
+    assert_eq!(apply(&p).shell, Shell::AiNative);
+}
+
+#[test]
+fn no_system_answer_means_traditional_without_ai_native() {
+    let rig = Rig::new("none", &outputs(&[(1920, true, 1.0)]));
+    assert_eq!(apply(&rig.paths()).shell, Shell::Traditional, "without the install answer nisse is the desktop it was");
+}
+
+#[test]
+fn set_writes_the_user_file() {
+    let rig = Rig::new("set", &outputs(&[(1920, true, 1.0)]));
+    let p = rig.paths();
+    p.set_user_preference(true).unwrap();
+    assert_eq!(fs::read_to_string(p.user_dir.join("ai-native")).unwrap().trim(), "on");
+    p.set_user_preference(false).unwrap();
+    assert_eq!(fs::read_to_string(p.user_dir.join("ai-native")).unwrap().trim(), "off");
+    p.set_system_answer("handheld").unwrap();
+    assert_eq!(p.system_choice().map(|c| c.base), Some(nisse_shellmode::Base::Handheld));
+    assert!(p.set_system_answer("nonsense").is_err(), "an answer that is not one of the three is refused");
+}
