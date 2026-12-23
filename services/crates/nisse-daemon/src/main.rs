@@ -26,7 +26,22 @@ async fn main() -> zbus::Result<()> {
                 .flatten();
             match text {
                 Some(text) => println!("{text}"),
-                None => eprintln!("nothing was read for {app}"),
+                None => {
+                    eprintln!("nothing was read for {app}");
+                    // what the accessibility bus does show, so a mismatch of names is visible
+                    let handle = tokio::runtime::Handle::current();
+                    let names = tokio::task::spawn_blocking(move || {
+                        use nisse_daemon::atspi::A11yTree;
+                        nisse_daemon::atspi::BusTree::new(handle).map(|t| t.applications().iter().map(|n| t.name(n)).collect::<Vec<_>>())
+                    })
+                    .await
+                    .ok()
+                    .flatten();
+                    match names {
+                        Some(names) => eprintln!("accessible applications: {}", names.join(", ")),
+                        None => eprintln!("there is no accessibility bus"),
+                    }
+                }
             }
             return Ok(());
         }

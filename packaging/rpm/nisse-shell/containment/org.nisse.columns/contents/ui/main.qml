@@ -19,7 +19,6 @@ ContainmentItem {
     TaskManager.TasksModel {
         id: windows
         filterByVirtualDesktop: true
-        filterByScreen: true
         filterByActivity: true
         filterMinimized: true
         groupMode: TaskManager.TasksModel.GroupDisabled
@@ -31,7 +30,10 @@ ContainmentItem {
     }
 
     Rectangle {
+        // the bar along the bottom is a panel above this desktop: the columns stop where it starts
+        readonly property rect usable: Plasmoid.availableScreenRect
         anchors.fill: parent
+        anchors.bottomMargin: usable.height > 0 ? Math.max(0, root.height - (usable.y + usable.height)) : 0
         color: Theme.base
         focus: true
 

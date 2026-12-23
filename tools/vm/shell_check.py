@@ -48,6 +48,12 @@ def notify(vm, who, what):
 
 
 def main(iso, out, tarball):
+    import http.server, shutil, tempfile, threading, functools
+    serve = Path(tempfile.mkdtemp(prefix="nsserve"))
+    shutil.copy(tarball, serve / "ns.tgz")
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(serve))
+    server = http.server.ThreadingHTTPServer(("0.0.0.0", 8765), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
     vm = livevm.Vm(iso, out, mem=4096)
     try:
         vm.login()
@@ -56,10 +62,11 @@ def main(iso, out, tarball):
         time.sleep(8)
         term0 = pid_of(vm, "konsole")
         vm.shot("1-stock.png")
-        vm.put("/tmp/ns.tgz", Path(tarball).read_bytes())
+        # the tarball is several MB: the serial line is too slow for it, so the guest fetches it from a small web server on the host (QEMU's user network)
+        vm.sh("curl -sf http://10.0.2.2:8765/ns.tgz -o /tmp/ns.tgz; ls -la /tmp/ns.tgz", 180)
         vm.sh(
-            "mkdir -p ~/ns ~/.local/share/plasma ~/.local/share/nisse/shell && tar xzf /tmp/ns.tgz -C ~/ns"
-            " && cp -r ~/ns/usr/share/plasma/* ~/.local/share/plasma/ && cp -r ~/ns/usr/share/nisse/shell/widgets ~/.local/share/nisse/shell/",
+            "mkdir -p ~/ns ~/.local/share/plasma ~/.local/share/nisse/shell/sections && tar xzf /tmp/ns.tgz -C ~/ns"
+            " && cp -r ~/ns/usr/share/plasma/* ~/.local/share/plasma/ && cp -r ~/ns/usr/share/nisse/shell/widgets ~/.local/share/nisse/shell/sections/",
             60,
         )
         # the person's preference first, so the daemon keeps what arrives
@@ -83,6 +90,7 @@ def main(iso, out, tarball):
         time.sleep(2)
         vm.bg("$HOME/ns/usr/bin/nisse-daemon")
         time.sleep(5)
+        time.sleep(6)  # Qt apps turn their accessibility on when the status changes: give konsole a moment
         reading, _ = vm.sh("$HOME/ns/usr/bin/nisse-daemon --read-app konsole 2>&1 | head -12", 60)
         note("reader on konsole", " | ".join(l for l in reading.splitlines() if l.strip() and "echo __D" not in l)[:400])
         note("WatchApp", busctl(vm, "busctl --user call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1 WatchApp s konsole 2>&1"))
@@ -106,6 +114,7 @@ def main(iso, out, tarball):
         note("ListItems", " | ".join(l for l in items.splitlines() if l.strip() and "echo __D" not in l)[:600])
         note("DND while the columns show", busctl(vm, "kreadconfig6 --file plasmanotifyrc --group DoNotDisturb --key NotificationsInhibitedUntil 2>&1"))
     finally:
+        server.shutdown()
         try:
             Path(out, "shell-check-results.json").write_text(json.dumps(results, indent=1))
         finally:
