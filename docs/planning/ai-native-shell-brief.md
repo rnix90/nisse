@@ -29,6 +29,27 @@ AI Native:
   computer, so it goes through them), the snapshots (a Keep? No must really undo), the mail and calendar setup of earlier stages.
 - The Android launcher in N-D08 is a separate Kotlin app. "Foundation" can honestly mean the same three-column design, the same tokens and the same daemon contract, not shared code.
 
-## Open questions (parked in OVERNIGHT-QUESTIONS.md with a recommended default)
+## Decisions (Bert, 2026-12-22, in the design conversation after research and front-end advice)
 
-See the questions file; each has a default so work can start on the spike without waiting.
+Research and the facts it rests on are in the ledger task N-940 and the spike notes (`docs/ai-native-shell-spike.md` once written). Each line is Bert's decision unless it says "proposal".
+
+1. **Base: a shell package on KWin**, loaded in place of Plasma's desktop and panel (how Plasma Mobile and Plasma Bigscreen are built). Not a C++ fork of plasma-workspace and not a new compositor.
+   If the spike finds something the QML layer cannot reach, only that piece is patched. Plasma Mobile and Bigscreen show the mechanism exists; the exact package keys in Plasma 6.6 are NOT yet verified.
+2. **The three modes and the two experiences are independent.** The mode picks the shell; Windows-like or Unix-like still picks paths, drive letters and wording in all three.
+3. **The Actions column reads no accounts, APIs or sign-ins.** The local AI watches notifications always, and the windows of apps the person adds to a watch list (and only those). Order of preference
+   (proposal, from the research): notifications, then the accessibility tree, then a picture read by the local vision model as a fallback. Everything stays on the local model, never a cloud one.
+   Known limits: the screen tool reads only the active window today; Chromium and Electron need an accessibility flag to show their tree; X11 apps are a known gap under KDE Wayland.
+4. **Change This** edits only that section's own widgets (files in the person's home directory, never the shell's code), shown live with a Keep? Yes/No countdown that reverts by itself. It is built so that widening
+   to the column layout and look, and later to the whole shell (with a snapshot and a recovery key), is a policy change and not a rewrite.
+5. **Android: the same design as a separate native Kotlin app** (tablets and the Titan 2 Elite Pro), plus a **pairing and sync protocol** so a PC and a phone stay basically in step. Sync scope: the person's
+   setup and decisions (To-Do, schedule entries, widgets, watch list, automations, what was archived or answered) AND short message summaries (sender and one line). Full message text stays on the device that saw it.
+   The existing paired-device contract of N-220 and N-221 is the starting point.
+6. **AI Native needs a screen at least 1080 pixels wide.** Below that the shell falls back to Traditional Desktop, unless Handheld was the original choice, in which case it falls back to Handheld; AI Native
+   returns when the screen is wide enough again. No slide-over column (parked). The build VM's 1024x600 screen is under the rule, so tests use a larger virtual screen.
+7. **Proposals not yet confirmed:** a slim bottom bar with the mode toggle, tray and clock; the Meta key opens the application list with typing to filter; a Keep? prompt that shows the change live and reverts after a countdown;
+   dividers and headings between Actions widgets instead of identical rounded cards; the Ember palette; 48 dp touch targets by density mode.
+8. **Method: a throwaway spike first** (N-940a), then the written design, then the work is built whole after Bert approves the design. No step splits.
+
+## Still open (to settle in the design, after the spike)
+
+Handheld details (where Steam comes from, what returns from Big Picture, controller handling), the exact watch-list gesture, the widget file format, and what the sync protocol carries on the wire.

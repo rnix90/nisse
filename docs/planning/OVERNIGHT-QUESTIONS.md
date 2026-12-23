@@ -23,12 +23,3 @@ Newest at the bottom.
 - N-921j: the gateway was chosen against my recommendation. The candidates found: claude-code-router (MIT, Node 22 or newer, listens on loopback by default), LiteLLM (Python; its
   license split and Fedora packaging NOT confirmed) and Bifrost (Apache-2.0, Go); Anthropic's own docs say they do not support routing Claude Code to non-Claude models through a gateway.
   The spike (N-921j) compares them and comes back with a recommendation before building.
-
-## 2. N-940, the AI Native shell: five questions to answer before the spike (none blocks it; defaults given)
-Bert's brief is in `docs/planning/ai-native-shell-brief.md`. It starts after the current build and flash.
-1. What is "the KDE fork"? Recommended default: do NOT fork Plasma at first. Build the three-column shell as a new Qt/QML shell on KWin (a layer-shell surface that replaces the desktop and panel), keep Plasma
-   installed for Traditional Desktop, and fork only a specific piece if the spike shows we must. A Plasma fork means rebuilding and re-patching it for every Fedora update, the cost already met with the two Dolphin patches (N-925m).
-2. How do the modes and the two experiences (Windows-like, Unix-like) combine? Recommended default: they are independent. The mode picks the shell; the experience still picks paths, drive letters and wording, so Traditional Desktop can be either.
-3. Handheld: Steam is proprietary and not in Fedora's repositories. Recommended default: install it from RPM Fusion or Valve's own package on first use (as with Claude Code), start it in a gamescope session (the SteamOS way), and switch back to the shell when Big Picture exits.
-4. Messages and calendars in the Actions column: which accounts first? Recommended default: IMAP and CalDAV through the KDE PIM stack the image already has, and Microsoft Teams and Slack as the first team apps, each behind a "connect" step; nothing is read before the person connects it.
-5. "Change This": recommended default: each widget is a small QML file in the person's own folder, the AI edits a copy, the shell shows it live, Keep? Yes saves it and Keep? No restores the old file (no snapshot needed), every edit goes through the guard and the audit like any other change, and the three columns' own code is never editable this way.
