@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-901q (1): the partitions /boot and /boot/efi are mounted from are the computer's own; udisks does not list them as drives.
+SUBSYSTEM=="block", ENV{ID_FS_UUID}=="?*", IMPORT{program}="/usr/libexec/nisse/nisse-system-partition-hint $env{ID_FS_UUID}"

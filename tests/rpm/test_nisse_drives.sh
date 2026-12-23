@@ -13,7 +13,7 @@ rpmf="$(ls -v out/rpmbuild/RPMS/x86_64/nisse-drives-[0-9]*.rpm 2>/dev/null | tai
 erpm="$(ls -v out/rpmbuild/RPMS/x86_64/nisse-experience-[0-9]*.rpm 2>/dev/null | tail -1 || true)"
 { [ -n "$rpmf" ] && [ -n "$erpm" ]; } || { echo "FAIL: build nisse-experience and nisse-drives first"; exit 1; }
 files="$(rpm -qlp "$rpmf")"
-for f in /usr/bin/nisse-drive-letters /usr/libexec/nisse/experience.d/20-drive-letters; do
+for f in /usr/bin/nisse-drive-letters /usr/libexec/nisse/experience.d/20-drive-letters /usr/libexec/nisse/nisse-system-partition-hint /usr/lib/udev/rules.d/90-nisse-system-partitions.rules; do
     grep -qxF "$f" <<< "$files" && ok "the package has $f" || bad "the package lacks $f"
 done
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT

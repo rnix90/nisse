@@ -1,0 +1,15 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-901q (1): called by udev (90-nisse-system-partitions.rules) with a file system's UUID. A file system that /etc/fstab mounts at /boot or /boot/efi is the
+# computer's own, not a drive of the person's: it says UDISKS_IGNORE=1 so the file manager does not list it under Devices (Bert's install notes: a 2 GB
+# partition shown beside his disks). Anything else prints nothing. Without an fstab (the live system) nothing is hidden. The partition stays mounted.
+uuid="$1"
+[ -n "$uuid" ] || exit 0
+fstab="${NISSE_FSTAB:-/etc/fstab}"
+[ -r "$fstab" ] || exit 0
+awk -v want="$uuid" '
+    BEGIN { want = tolower(want) }
+    $1 ~ /^#/ { next }
+    ($2 == "/boot" || $2 == "/boot/efi") && tolower($1) == "uuid=" want { found = 1 }
+    END { if (found) print "UDISKS_IGNORE=1" }
+' "$fstab"
