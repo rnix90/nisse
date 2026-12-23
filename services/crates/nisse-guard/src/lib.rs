@@ -93,6 +93,25 @@ pub fn classify(tool: &str, input: &Value, cx: &Context) -> Verdict {
     }
 }
 
+/// The rule of a session that may only change one folder (a "Change This" request, N-940): `Some(reason)` when the call must be denied. Reading tools are left to the
+/// usual rules; Write, Edit and NotebookEdit must name a path inside `folder` (`..` and links are resolved first); any other tool, the shell included, is denied, because a
+/// shell command cannot be confined to a folder.
+pub fn confined(tool: &str, input: &Value, cx: &Context, folder: &str) -> Option<String> {
+    match tool {
+        "Read" | "Grep" | "Glob" => None,
+        "Write" | "Edit" | "NotebookEdit" => {
+            let path = input.get("file_path").or_else(|| input.get("notebook_path")).and_then(Value::as_str);
+            let inside = path.and_then(|p| resolve(p, cx)).is_some_and(|abs| within(&abs, &nisse_tools::files::real(folder)));
+            if inside {
+                None
+            } else {
+                Some(format!("This change may only write inside {folder}, nowhere else."))
+            }
+        }
+        other => Some(format!("This change may only read and write files in its own folder, so {other} is not allowed.")),
+    }
+}
+
 // ---- paths
 
 /// An absolute, normalized path for `word`, with `~` and `$HOME` read as the home directory. None when the word

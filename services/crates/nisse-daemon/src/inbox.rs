@@ -103,3 +103,8 @@ pub fn default_inbox_dir() -> std::path::PathBuf {
         .unwrap_or_else(|| std::path::PathBuf::from(".local/share"));
     base.join("nisse/inbox")
 }
+
+/// Where the AI Native shell's changeable sections live (the widgets the person has added or changed): the person's own data folder.
+pub fn default_sections_dir() -> std::path::PathBuf {
+    default_inbox_dir().with_file_name("shell/sections")
+}

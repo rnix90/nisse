@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The QML tests of the AI Native shell's columns and default widgets (N-940): the real Nisse.Shell module and the real widget files, with a stand-in for the daemon.
+#include "FakeChangeSource.h"
 #include "FakeInboxSource.h"
 
 #include <QQmlContext>
@@ -11,11 +12,14 @@ class Setup : public QObject
     Q_OBJECT
 public:
     FakeInboxSource source;
+    FakeChangeSource change;
 public slots:
     void qmlEngineAvailable(QQmlEngine *engine)
     {
         engine->addImportPath(QStringLiteral(NISSE_QML_BUILD_DIR));
         engine->rootContext()->setContextProperty(QStringLiteral("fakeSource"), &source);
+        engine->rootContext()->setContextProperty(QStringLiteral("fakeChange"), &change);
+        engine->rootContext()->setContextProperty(QStringLiteral("badWidgetsDir"), QStringLiteral(NISSE_TEST_DIR "/fixtures/widgets-bad"));
         engine->rootContext()->setContextProperty(QStringLiteral("fixtureApps"), QStringLiteral(NISSE_TEST_DIR "/fixtures/apps"));
         engine->rootContext()->setContextProperty(QStringLiteral("widgetsDir"), QStringLiteral(NISSE_WIDGETS_DIR));
     }

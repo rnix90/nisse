@@ -14,7 +14,7 @@
 WidgetLoader::WidgetLoader(QObject *parent)
     : QObject(parent)
 {
-    m_dirs = {QStringLiteral("/usr/share/nisse/shell/widgets"), QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/nisse/shell/widgets")};
+    m_dirs = {QStringLiteral("/usr/share/nisse/shell/widgets"), QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/nisse/shell/sections/widgets")};
     reload();
 }
 

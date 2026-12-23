@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::io::Read;
 use std::time::{Duration, Instant};
 
-use nisse_guard::hook::{run, Approver, Outcome};
+use nisse_guard::hook::{Approver, Outcome};
 use nisse_guard::Context;
 use serde_json::Value;
 use zbus::{Connection, Proxy};
@@ -173,7 +173,9 @@ fn real_main() {
         Ok(d) => Box::new(d),
         Err(e) => Box::new(Unavailable(e)),
     };
-    if let Some(line) = run(&input, approver.as_ref(), &cx, Duration::from_secs(max_wait)) {
+    // a "Change This" session may write only inside its staged folder (N-940): the daemon names it in the environment of the session's CLI
+    let confine = std::env::var("NISSE_CONFINE_DIR").ok().filter(|v| !v.is_empty());
+    if let Some(line) = nisse_guard::hook::run_confined(&input, approver.as_ref(), &cx, Duration::from_secs(max_wait), confine.as_deref()) {
         println!("{line}");
     }
 }

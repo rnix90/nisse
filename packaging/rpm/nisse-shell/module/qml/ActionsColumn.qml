@@ -2,6 +2,7 @@
 import QtQuick
 import QtQuick.Controls as QQC
 import QtQuick.Layouts
+import Nisse.Shell
 
 // The Actions column (N-940): the person's widgets stacked, each a folder found by the widget loader. `chosen` false means every widget's own default; once the person
 // picks widgets, `enabledIds` is the list and `widgetsChosen` tells the containment to remember it.
@@ -9,12 +10,14 @@ ColumnLayout {
     id: root
     property var loader
     property var apps
+    // The person's "Change This" requests and their Keep? prompt; the daemon's unless a test gives one
+    property ChangeController change: ChangeController {}
+    readonly property bool keepBarShown: keepBar.shown
     property bool chosen: false
     property var enabledIds: []
     property var widgetList: loader ? loader.widgets() : []
     property string section: "actions"
     signal widgetsChosen(var ids)
-    signal changeSubmitted(string section, string text)
 
     function isOn(w) {
         return chosen ? enabledIds.indexOf(w.id) >= 0 : w.enabledByDefault
@@ -34,6 +37,16 @@ ColumnLayout {
         target: root.loader
         function onChanged() { root.widgetList = root.loader.widgets() }
     }
+    Connections {
+        target: root.change
+        // the new version is live: read the folder again, and if something in it cannot be used the old version comes back at once
+        function onShown() {
+            root.loader.reload()
+            if (root.loader.problems().length > 0)
+                root.change.reportLoadProblem()
+        }
+        function onSettled() { root.loader.reload() }
+    }
 
     spacing: Theme.gap
 
@@ -46,7 +59,12 @@ ColumnLayout {
         id: box
         Layout.fillWidth: true
         section: "actions"
-        onSubmitted: text => root.changeSubmitted(root.section, text)
+        onSubmitted: text => root.change.request("widgets", text)
+    }
+    KeepBar {
+        id: keepBar
+        Layout.fillWidth: true
+        change: root.change
     }
     NisseButton {
         id: pick
@@ -98,6 +116,8 @@ ColumnLayout {
                     visible: active
                     source: modelData.main
                     onLoaded: if (item && root.apps !== undefined) item.apps = root.apps
+                    // a widget whose QML has an error is a failed change too
+                    onStatusChanged: if (status === Loader.Error) root.change.reportLoadProblem()
                 }
             }
         }

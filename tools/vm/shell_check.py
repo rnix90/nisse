@@ -61,8 +61,31 @@ def main(iso, out, tarball):
         note("plasmashell log tail", log.replace("\n", " | ")[-900:])
         note("plasmashell alive", pid_of(vm, "plasmashell") or "NO")
         vm.shot("2-shell-no-panel.png")
-        vm.bg("nisse-panel --background --pinned")
-        time.sleep(8)
+        # the terminal proved windows survive; close it so it does not cover the columns in the pictures
+        term = pid_of(vm, "konsole")
+        term1 = term
+        note("terminal survived", f"{term0}->{term1} same={term0 == term1 and bool(term1)}")
+        if term:
+            vm.sh(f"kill {term}", 20)
+        # the panel of this ISO may be older than the one built here: stop it (this is the throwaway live session) and start the built one pinned
+        old = pid_of(vm, "nisse-panel")
+        if old:
+            vm.sh(f"kill {old}", 20)
+            time.sleep(2)
+        # the daemon of this ISO is older too: the built one feeds New Messages from the notifications
+        for name in ("nisse-daemon",):
+            pid = pid_of(vm, name)
+            if pid:
+                vm.sh(f"kill {pid}", 20)
+        time.sleep(2)
+        vm.sh("kwriteconfig6 --file nisse-shell.conf --group x --key y z >/dev/null 2>&1; mkdir -p ~/.config/nisse; true", 20)
+        vm.bg("$HOME/ns/usr/bin/nisse-shell-mode set ai")
+        vm.bg("$HOME/ns/usr/bin/nisse-daemon")
+        time.sleep(4)
+        vm.bg("$HOME/ns/usr/bin/nisse-panel --background --pinned")
+        time.sleep(10)
+        out_, _ = vm.sh("busctl --user call org.nisse.Panel /org/nisse/Panel org.nisse.Panel IsPinned 2>&1", 30)
+        note("panel IsPinned reply", out_.strip().splitlines()[-1] if out_.strip() else "")
         vm.shot("3-shell-panel-pinned.png")
         for who, what in (("Ana (Teams)", "Can you review the deck by 3?"), ("Calendar", "Standup in 10 minutes")):
             vm.sh(
@@ -72,8 +95,6 @@ def main(iso, out, tarball):
             )
         time.sleep(6)
         vm.shot("4-notifications.png")
-        term1 = pid_of(vm, "konsole")
-        note("terminal survived", f"{term0}->{term1} same={term0 == term1 and bool(term1)}")
     finally:
         try:
             Path(out, "shell-check-results.json").write_text(json.dumps(results, indent=1))

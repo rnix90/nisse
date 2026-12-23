@@ -9,8 +9,6 @@ import org.kde.kirigami as Kirigami
 ColumnLayout {
     id: root
     property var apps
-    property string section: "applications"
-    signal changeSubmitted(string section, string text)
 
     function focusFilter() {
         filter.forceActiveFocus()
@@ -28,13 +26,7 @@ ColumnLayout {
     SectionHeading {
         Layout.fillWidth: true
         title: "Applications"
-        onChangeRequested: box.visible ? box.closed() : box.open()
-    }
-    ChangeThisBox {
-        id: box
-        Layout.fillWidth: true
-        section: "applications"
-        onSubmitted: text => root.changeSubmitted(root.section, text)
+        changeable: false
     }
     QQC.TextField {
         id: filter

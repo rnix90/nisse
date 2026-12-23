@@ -116,11 +116,21 @@ async fn main() -> zbus::Result<()> {
         Ok(list) => daemon = daemon.with_watchlist(Arc::new(std::sync::Mutex::new(list))),
         Err(error) => eprintln!("nisse-daemon: the watch list could not be opened: {error}"),
     }
+    // "Change This" (N-940): a preview that was live when the daemon last stopped is undone first
+    let sections = nisse_daemon::inbox::default_sections_dir();
+    match nisse_inbox::change::Change::recover(&sections) {
+        Ok(undone) if !undone.is_empty() => eprintln!("nisse-daemon: put back the old version of {} after an unfinished change", undone.join(", ")),
+        Ok(_) => {}
+        Err(error) => eprintln!("nisse-daemon: an unfinished change could not be undone: {error}"),
+    }
+    let changes = Arc::new(std::sync::Mutex::new(nisse_inbox::change::ChangeManager::new(&sections)));
+    daemon = daemon.with_changes(Arc::clone(&changes));
     let connection = zbus::connection::Builder::session()?
         .name("org.nisse.Daemon1")?
         .serve_at("/org/nisse/Daemon1", daemon)?
         .build()
         .await?;
+    nisse_daemon::dbus::run_change_countdown(&connection, changes).await?;
     nisse_daemon::dbus::forward_approval_signals(&connection, Arc::clone(&approvals)).await?;
     nisse_daemon::dbus::forward_screen_approvals(approvals, nisse_daemon::screen::SOCKET.into());
     if let Some(mark) = screen_mark {

@@ -44,8 +44,19 @@ pub const ASKED_BY: &str = "guardrail";
 /// Runs the hook for one payload (the JSON Claude Code writes on the hook's stdin). Returns the line to print, or
 /// None to print nothing (the call is free, or the payload is not one this hook understands).
 pub fn run(payload: &str, approver: &dyn Approver, cx: &Context, max_wait: Duration) -> Option<String> {
+    run_confined(payload, approver, cx, max_wait, None)
+}
+
+/// `run`, for a session that may write only inside `confine` (a "Change This" request, N-940): reading tools pass to the usual rules, writing tools must name a path
+/// inside the folder, and every other tool is denied outright. A denial is final; it is never filed as an approval.
+pub fn run_confined(payload: &str, approver: &dyn Approver, cx: &Context, max_wait: Duration, confine: Option<&str>) -> Option<String> {
     let call = read(payload)?;
     let (tool, input, session, style) = (call.tool.as_str(), call.input, call.session.as_str(), call.style);
+    if let Some(folder) = confine {
+        if let Some(why) = crate::confined(tool, &input, cx, folder) {
+            return Some(deny(style, &why));
+        }
+    }
 
     let Verdict::Guarded { category, reason } = classify(tool, &input, cx) else {
         return None;

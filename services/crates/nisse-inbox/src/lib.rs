@@ -3,6 +3,7 @@
 //! No D-Bus and no UI here; the daemon feeds it and the shell reads it (docs/superpowers/plans/2026-12-23-ai-native-shell.md).
 mod item;
 mod store;
+pub mod change;
 pub mod notify;
 pub mod watchlist;
 

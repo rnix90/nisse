@@ -194,4 +194,78 @@ TestCase {
         compare(got.sort(), ["automations", "new-messages", "schedule", "todo"])
         col.destroy()
     }
+
+    Component {
+        id: changeComp
+        ChangeController { source: fakeChange }
+    }
+    Component {
+        id: actionsWithChangeComp
+        ActionsColumn { width: 500; height: 600 }
+    }
+
+    function actionsWith(dir, change) {
+        var loader = loaderComp.createObject(tc, {directories: [dir]})
+        return actionsWithChangeComp.createObject(tc, {loader: loader, change: change})
+    }
+
+    function test_change_this_sends_the_words_to_the_daemon_for_the_widgets() {
+        fakeChange.reset()
+        var change = changeComp.createObject(tc)
+        var col = actionsWith(widgetsDir, change)
+        var send = buttons(col, "Send")[0]
+        var field = all(col, function (it) { return it.hasOwnProperty("placeholderText") && it.placeholderText === "What to Change Here" })[0]
+        verify(field)
+        field.text = "Make the clock bigger"
+        send.clicked()
+        compare(fakeChange.requestedSection(), "widgets")
+        compare(fakeChange.requestedText(), "Make the clock bigger")
+        compare(change.state, "working")
+        col.destroy()
+    }
+
+    function test_the_keep_bar_shows_the_countdown_and_yes_keeps() {
+        fakeChange.reset()
+        var change = changeComp.createObject(tc)
+        var col = actionsWith(widgetsDir, change)
+        compare(buttons(col, "Yes").length, 1, "the bar exists")
+        verify(!col.keepBarShown)
+        fakeChange.emitReady("widgets", 15)
+        verify(col.keepBarShown, "Keep? is up while the new version is live")
+        compare(change.secondsLeft, 15)
+        buttons(col, "Yes")[0].clicked()
+        compare(fakeChange.answerCount(), 1)
+        verify(fakeChange.lastAnswer())
+        verify(!col.keepBarShown)
+        col.destroy()
+    }
+
+    function test_no_answers_no() {
+        fakeChange.reset()
+        var change = changeComp.createObject(tc)
+        var col = actionsWith(widgetsDir, change)
+        fakeChange.emitReady("widgets", 15)
+        buttons(col, "No")[0].clicked()
+        compare(fakeChange.answerCount(), 1)
+        verify(!fakeChange.lastAnswer())
+        col.destroy()
+    }
+
+    function test_a_widget_the_loader_cannot_use_reverts_the_change() {
+        fakeChange.reset()
+        var change = changeComp.createObject(tc)
+        var col = actionsWith(badWidgetsDir, change)
+        fakeChange.emitReady("widgets", 15)
+        compare(fakeChange.loadFailedCount(), 1, "the broken widget was reported at once")
+        col.destroy()
+    }
+
+    function test_a_clean_change_is_not_reported_as_a_failure() {
+        fakeChange.reset()
+        var change = changeComp.createObject(tc)
+        var col = actionsWith(widgetsDir, change)
+        fakeChange.emitReady("widgets", 15)
+        compare(fakeChange.loadFailedCount(), 0)
+        col.destroy()
+    }
 }

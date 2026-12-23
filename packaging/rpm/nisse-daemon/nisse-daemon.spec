@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        58%{?dist}
+Release:        59%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -153,6 +153,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-59
+- Change This: ChangeSection, KeepChange, ChangeLoadFailed and UndoChange, the Keep? countdown, and a session confined to its staged folder (N-940)
+
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-58
 - The inbox of the AI Native shell: a notification monitor feeding items (kept only while AI Native is on), ListItems, SetItemState, UndoLastItemChange and ItemsChanged (N-940)
 

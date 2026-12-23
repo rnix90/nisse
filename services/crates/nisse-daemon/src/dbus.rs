@@ -121,6 +121,9 @@ struct Core {
     /// The items of the AI Native shell's Actions column (N-940); none when the shell is not in use.
     inbox: Option<Arc<std::sync::Mutex<nisse_inbox::Store>>>,
     watch: Option<Arc<std::sync::Mutex<nisse_inbox::watchlist::WatchList>>>,
+    /// The "Change This" request that is open, if any (N-940), and the folder each such session is confined to.
+    changes: Option<Arc<std::sync::Mutex<nisse_inbox::change::ChangeManager>>>,
+    confine: Arc<std::sync::Mutex<HashMap<String, PathBuf>>>,
     /// What the first-boot fetch of Claude Code last said (N-218).
     fetch_status: PathBuf,
     /// What `nisse-win-run` is doing for Windows programs: one word in a file (N-927g).
@@ -516,6 +519,8 @@ impl Daemon {
                 screen_mark: None,
                 inbox: None,
                 watch: None,
+                changes: None,
+                confine: Arc::default(),
                 fetch_status: crate::state::default_fetch_status_path(),
                 windows_status: crate::state::default_windows_status_path(),
                 events: Arc::new(EventLog::in_memory()),
@@ -666,6 +671,12 @@ impl Daemon {
     /// The apps the person put on the watch list (N-940): the only ones whose windows are ever read.
     pub fn with_watchlist(mut self, list: Arc<std::sync::Mutex<nisse_inbox::watchlist::WatchList>>) -> Daemon {
         self.core.watch = Some(list);
+        self
+    }
+
+    /// "Change This" (N-940): the manager of the one change that may be open, over the shell's sections folder.
+    pub fn with_changes(mut self, changes: Arc<std::sync::Mutex<nisse_inbox::change::ChangeManager>>) -> Daemon {
+        self.core.changes = Some(changes);
         self
     }
 
@@ -871,6 +882,26 @@ async fn person_confirmed(
         eprintln!("nisse-daemon: {method} was not confirmed: {said}");
         zbus::fdo::Error::AccessDenied(said)
     })
+}
+
+/// How long Keep? waits for an answer before the old version is put back.
+const CHANGE_COUNTDOWN_MS: u64 = 15_000;
+
+/// Runs the Keep? countdown: once a second, a shown change whose time is up is undone and `ChangeReverted` says so. Call once after the daemon is served.
+pub async fn run_change_countdown(connection: &zbus::Connection, changes: Arc<std::sync::Mutex<nisse_inbox::change::ChangeManager>>) -> zbus::Result<()> {
+    let iface = connection.object_server().interface::<_, Daemon>("/org/nisse/Daemon1").await?;
+    let emitter = iface.signal_emitter().to_owned();
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(std::time::Duration::from_secs(1));
+        loop {
+            tick.tick().await;
+            let reverted = changes.lock().ok().and_then(|mut m| m.tick(now_ms() as u64).ok().flatten());
+            if let Some(section) = reverted {
+                let _ = Daemon::change_reverted(&emitter, &section, "There was no answer, so the old version is back.").await;
+            }
+        }
+    });
+    Ok(())
 }
 
 /// Whether this account's AI used the screen in the last few seconds (the screen service's mark, N-621).
@@ -1425,6 +1456,10 @@ async fn run_turn(core: &Core, emitter: &SignalEmitter<'static>, session_id: &st
                 &core.sudo_shim_dir,
                 std::env::var("PATH").ok().as_deref(),
             ));
+            // a "Change This" session works in its staged folder only: the runner starts the CLI there and the guard hook reads this (N-940)
+            if let Some(dir) = core.confine.lock().ok().and_then(|m| m.get(session_id).cloned()) {
+                env.push(("NISSE_CONFINE_DIR".to_string(), dir.display().to_string()));
+            }
             env
         },
         resume: started,
@@ -2647,6 +2682,138 @@ impl Daemon {
         let apps = list.lock().map(|l| l.list()).unwrap_or_default();
         serde_json::to_string(&apps).unwrap_or_else(|_| "[]".to_string())
     }
+
+    /// "Change This" (N-940): the person asks, in words, for a change to one section of the AI Native desktop (`widgets`). The section's folder is copied to a staged
+    /// folder and a session of the active AI starts there, allowed to write only inside it (the guard rule); when it finishes the staged version is shown live and
+    /// `ChangeReady` starts a 15 second countdown for Keep? Yes or No. Returns JSON: `{"ok": true, "session": id}` or `{"ok": false, "error": words}`.
+    async fn change_section(
+        &self,
+        #[zbus(header)] header: zbus::message::Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+        section: &str,
+        request: &str,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> String {
+        let fail = |why: &str| serde_json::json!({ "ok": false, "error": why }).to_string();
+        if let Err(e) = person_only(conn, &header).await {
+            return fail(&e.to_string());
+        }
+        let Some(changes) = self.core.changes.clone() else { return fail("This computer is not using the AI Native desktop.") };
+        if request.trim().is_empty() {
+            return fail("Say what to change.");
+        }
+        if self.core.kill.is_engaged() {
+            return fail(&self.core.paused_message());
+        }
+        let staged = match changes.lock().map(|mut m| m.begin(section)) {
+            Ok(Ok(staged)) => staged,
+            Ok(Err(e)) if e.kind() == std::io::ErrorKind::AlreadyExists => return fail("Another change is waiting for your answer."),
+            Ok(Err(e)) => return fail(&format!("That section cannot be changed: {e}")),
+            Err(_) => return fail("The change service is not available."),
+        };
+        let id = Uuid::new_v4().to_string();
+        self.core.remember(&id, false).await;
+        if let Ok(problem) = self.core.sessions.set_open(&id, false).await {
+            self.core.warn_save(problem); // a throwaway session stays out of the tabs
+        }
+        if let Ok(mut map) = self.core.confine.lock() {
+            map.insert(id.clone(), staged);
+        }
+        self.core.audit(Some(&id), "user", "change-this", serde_json::json!({ "section": section, "request": request }));
+        let prompt = format!(
+            "You are changing the widgets of the nisse desktop for the person at this computer. Your working folder is a copy of the widgets folder: change files only inside it, \
+and nothing else on this computer. Each widget is a folder with a manifest.json (id, title, order, enabledByDefault, main) and a QML file, which imports Nisse.Shell \
+for Theme and the shared pieces. Keep every widget loadable: a widget that fails to load is undone at once. The person asked: {request}"
+        );
+        let core = self.core.clone();
+        let owned = emitter.to_owned();
+        let session = id.clone();
+        let mut runs = self.core.runs.lock().await;
+        let state = runs.entry(id.clone()).or_default();
+        state.running = true;
+        state.generation += 1;
+        let generation = state.generation;
+        let section = section.to_string();
+        let handle = tokio::spawn(async move {
+            drive(core.clone(), owned.clone(), session.clone(), prompt, generation).await;
+            let presented = changes.lock().map(|mut m| m.present(now_ms() as u64, CHANGE_COUNTDOWN_MS)).map_err(|e| e.to_string());
+            match presented {
+                Ok(Ok(())) => {
+                    let _ = Daemon::change_ready(&owned, &section, (CHANGE_COUNTDOWN_MS / 1000) as u32).await;
+                }
+                other => {
+                    let why = match other {
+                        Ok(Err(e)) => e.to_string(),
+                        Err(e) => e,
+                        Ok(Ok(())) => unreachable!(),
+                    };
+                    let _ = changes.lock().map(|mut m| m.answer(false));
+                    let _ = Daemon::change_reverted(&owned, &section, &format!("The change could not be shown: {why}")).await;
+                }
+            }
+            if let Ok(mut map) = core.confine.lock() {
+                map.remove(&session);
+            }
+        });
+        if let Some(state) = runs.get_mut(&id) {
+            state.abort = Some(handle.abort_handle());
+        }
+        serde_json::json!({ "ok": true, "session": id }).to_string()
+    }
+
+    /// The answer to Keep?: true keeps the shown change (the old version stays as one step of undo), false puts the old version back. False when no change is waiting.
+    async fn keep_change(&self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection, keep: bool) -> bool {
+        if person_only(conn, &header).await.is_err() {
+            return false;
+        }
+        let Some(changes) = &self.core.changes else { return false };
+        let Ok(mut m) = changes.lock() else { return false };
+        if !m.is_open() {
+            return false;
+        }
+        let section = m.section().unwrap_or_default().to_string();
+        let done = m.answer(keep).is_ok();
+        if done {
+            self.core.audit(None, "user", if keep { "change-kept" } else { "change-reverted" }, serde_json::json!({ "section": section }));
+        }
+        done
+    }
+
+    /// The shell could not load the shown version: the old one is put back at once and `ChangeReverted` follows. False when no change is waiting.
+    async fn change_load_failed(&self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) -> bool {
+        let Some(changes) = &self.core.changes else { return false };
+        let section = changes.lock().ok().and_then(|m| m.section().map(String::from));
+        let done = changes.lock().map(|mut m| m.load_failed().unwrap_or(false)).unwrap_or(false);
+        if done {
+            let section = section.unwrap_or_default();
+            self.core.audit(None, "daemon", "change-reverted", serde_json::json!({ "section": section, "why": "load-failed" }));
+            let _ = Self::change_reverted(&emitter, &section, "The new version could not load, so the old one is back.").await;
+        }
+        done
+    }
+
+    /// Goes back one step to the version before the last kept change of a section. False when there is none.
+    async fn undo_change(&self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection, section: &str) -> bool {
+        if person_only(conn, &header).await.is_err() {
+            return false;
+        }
+        let Some(changes) = &self.core.changes else { return false };
+        let root = changes.lock().map(|m| m.root().to_path_buf());
+        let Ok(root) = root else { return false };
+        let done = nisse_inbox::change::Change::undo_once(&root, section).unwrap_or(false);
+        if done {
+            self.core.audit(None, "user", "change-undone", serde_json::json!({ "section": section }));
+        }
+        done
+    }
+
+    /// A staged change is live: Keep? Yes or No, answered within `seconds` or it is undone.
+    #[zbus(signal)]
+    async fn change_ready(emitter: &SignalEmitter<'_>, section: &str, seconds: u32) -> zbus::Result<()>;
+
+    /// A shown change was undone without an answer (the countdown ended, or it could not load): `why` says it in words.
+    #[zbus(signal)]
+    async fn change_reverted(emitter: &SignalEmitter<'_>, section: &str, why: &str) -> zbus::Result<()>;
 
     /// An item was added or changed: clients call `ListItems` again.
     #[zbus(signal)]

@@ -113,6 +113,12 @@ arguments name the client device (required where listed); the pairing in N-221 w
 | `WatchApp(app_id)` | puts an application on the watch list: the AI reads its windows from then on (N-940); false for an id that is not an application id; recorded in the audit log as `watch-app` |
 | `UnwatchApp(app_id)` | takes an application off the watch list; recorded as `unwatch-app` |
 | `ListWatched` | the watched application ids as a JSON array, sorted |
+| `ChangeSection(section, request)` | "Change This" (N-940): copies the section's folder (`widgets`) to a staged folder and starts a session of the active AI that may write only there; returns `{"ok": true, "session": id}` or `{"ok": false, "error": words}`; person only |
+| `KeepChange(keep)` | the answer to Keep?: true keeps the shown change, false puts the old version back; person only |
+| `ChangeLoadFailed` | the shell could not load the shown version: the old one is back at once |
+| `UndoChange(section)` | goes back one step to the version before the last kept change; person only |
+| `ChangeReady(section, seconds)` (signal) | the staged version is live; Keep? waits `seconds` (15) |
+| `ChangeReverted(section, why)` (signal) | a shown change was undone without an answer (countdown or load failure) |
 | `GetKillSwitch` | whether all AI activity is stopped |
 | `GetScreenUse` | whether the AI used the screen in the last few seconds (N-621) |
 | `EngageKillSwitch(by, reason)` | stops everything at once |

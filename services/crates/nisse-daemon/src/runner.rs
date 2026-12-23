@@ -715,6 +715,10 @@ impl ClaudeCliRunner {
         // The person's message is never on the command line, where any process of the machine can read it (N-812c): in host
         // mode it goes in as a stream-json line, otherwise as the plain text of standard input, closed after it.
         cmd.envs(req.env.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+        // a "Change This" session (N-940) starts in the folder it is confined to
+        if let Some((_, dir)) = req.env.iter().find(|(k, _)| k == "NISSE_CONFINE_DIR") {
+            cmd.current_dir(dir);
+        }
         // The machine-wide audit hook (managed settings, N-226) skips runs that carry this, so a daemon session is
         // recorded once, by the daemon's own hook. Set last: nothing in `req.env` may unset it.
         cmd.env("NISSE_SESSION", &req.session_id);
