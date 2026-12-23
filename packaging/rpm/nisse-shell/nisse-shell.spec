@@ -5,14 +5,23 @@
 
 Name:           nisse-shell
 Version:        0.1
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        The AI Native shell: three columns instead of a desktop
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
 BuildRequires:  cargo
 BuildRequires:  gcc
+BuildRequires:  gcc-c++
+BuildRequires:  cmake
+BuildRequires:  ninja-build
+BuildRequires:  qt6-qtbase-devel
+BuildRequires:  qt6-qtdeclarative-devel
+BuildRequires:  kf6-kconfig-devel
 Requires:       plasma-workspace
 Requires:       kf6-kconfig
+Requires:       qt6-qtdeclarative
+# the Applications column starts an entry with `gio launch`
+Requires:       glib2
 
 %description
 A Plasma shell package for nisse: the applications, what needs the person, and the AI in three columns instead of a desktop with icons. The mode manager
@@ -24,6 +33,9 @@ Windows stay open while the shell is switched.
 %build
 cd %{nisse_root}/services
 cargo build --release --locked -p nisse-shellmode
+cd %{nisse_root}/packaging/rpm/nisse-shell/module
+cmake -S . -B %{_builddir}/nisse-shell-module -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=%{_prefix}
+cmake --build %{_builddir}/nisse-shell-module
 
 %install
 mkdir -p licenses
@@ -35,6 +47,7 @@ install -Dpm 0644 $shell/shell/org.nisse.shell/contents/defaults %{buildroot}%{_
 install -Dpm 0644 $shell/shell/org.nisse.shell/contents/layout.js %{buildroot}%{_datadir}/plasma/shells/org.nisse.shell/contents/layout.js
 install -Dpm 0644 $shell/containment/org.nisse.columns/metadata.json %{buildroot}%{_datadir}/plasma/plasmoids/org.nisse.columns/metadata.json
 install -Dpm 0644 $shell/containment/org.nisse.columns/contents/ui/main.qml %{buildroot}%{_datadir}/plasma/plasmoids/org.nisse.columns/contents/ui/main.qml
+DESTDIR=%{buildroot} cmake --install %{_builddir}/nisse-shell-module
 install -Dpm 0644 $shell/choice-shell-mode.toml %{buildroot}%{_datadir}/nisse/choices.d/25-shell-mode.toml
 install -Dpm 0644 $shell/nisse-shell-mode.service %{buildroot}%{_userunitdir}/nisse-shell-mode.service
 install -Dpm 0644 $shell/86-nisse-shell.preset %{buildroot}%{_prefix}/lib/systemd/user-preset/86-nisse-shell.preset
@@ -44,12 +57,16 @@ install -Dpm 0644 $shell/86-nisse-shell.preset %{buildroot}%{_prefix}/lib/system
 %{_bindir}/nisse-shell-mode
 %{_datadir}/plasma/shells/org.nisse.shell
 %{_datadir}/plasma/plasmoids/org.nisse.columns
+%{_libdir}/qt6/qml/Nisse/Shell
 %dir %{_datadir}/nisse/choices.d
 %{_datadir}/nisse/choices.d/25-shell-mode.toml
 %{_userunitdir}/nisse-shell-mode.service
 %{_prefix}/lib/systemd/user-preset/86-nisse-shell.preset
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
+- The Nisse.Shell QML module: the applications list, the inbox rows and the widget loader (N-940)
+
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-2
 - The mode manager pins the nisse panel as the third column in AI Native and unpins it everywhere else (N-940)
 

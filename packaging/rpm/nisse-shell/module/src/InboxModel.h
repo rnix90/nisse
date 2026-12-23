@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#pragma once
+
+#include <QAbstractListModel>
+#include <QJsonArray>
+#include <QQmlEngine>
+#include <QQmlParserStatus>
+#include <functional>
+
+// Where the inbox model gets its rows: the nisse daemon over D-Bus in the shell, a stand-in in the tests.
+class InboxSource : public QObject
+{
+    Q_OBJECT
+public:
+    using QObject::QObject;
+    virtual void list(const QStringList &states, std::function<void(const QString &json)> done) = 0;
+    virtual void setState(const QString &id, const QString &state, std::function<void(bool ok)> done) = 0;
+    virtual void undoLast(std::function<void(const QString &id)> done) = 0;
+signals:
+    void changed(); // the daemon says items were added or changed
+};
+
+// The rows of New Messages and To-Do (N-940): sender and one line per item, from the daemon's ListItems; the buttons of a row move it (To-Do, Archive, Respond) or undo.
+class InboxModel : public QAbstractListModel, public QQmlParserStatus
+{
+    Q_OBJECT
+    QML_ELEMENT
+    Q_INTERFACES(QQmlParserStatus)
+    Q_PROPERTY(QStringList states READ states WRITE setStates NOTIFY statesChanged)
+    Q_PROPERTY(int count READ count NOTIFY countChanged)
+public:
+    enum Roles { ItemIdRole = Qt::UserRole + 1, SenderRole, SummaryRole, SourceRole, AtMsRole, StateRole };
+    explicit InboxModel(QObject *parent = nullptr);
+
+    int rowCount(const QModelIndex &parent = QModelIndex()) const override;
+    QVariant data(const QModelIndex &index, int role) const override;
+    QHash<int, QByteArray> roleNames() const override;
+    void classBegin() override {}
+    void componentComplete() override; // in QML: connect to the daemon
+
+    QStringList states() const { return m_states; }
+    void setStates(const QStringList &states);
+    int count() const { return int(m_rows.size()); }
+    // Not owned. In QML the model makes its own D-Bus source when none was given.
+    void setSource(InboxSource *source);
+
+    Q_INVOKABLE void refresh();
+    Q_INVOKABLE void archive(int row) { move(row, QStringLiteral("archived")); }
+    Q_INVOKABLE void toTodo(int row) { move(row, QStringLiteral("todo")); }
+    Q_INVOKABLE void answer(int row) { move(row, QStringLiteral("answered")); }
+    Q_INVOKABLE void undo();
+
+signals:
+    void statesChanged();
+    void countChanged();
+
+private:
+    struct Row
+    {
+        QString id, sender, summary, source, state;
+        qint64 atMs = 0;
+    };
+    void move(int row, const QString &state);
+
+    InboxSource *m_source = nullptr;
+    QStringList m_states{QStringLiteral("new")};
+    QList<Row> m_rows;
+};

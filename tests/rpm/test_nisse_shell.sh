@@ -18,7 +18,11 @@ for f in /usr/bin/nisse-shell-mode \
          /usr/share/plasma/plasmoids/org.nisse.columns/contents/ui/main.qml \
          /usr/share/nisse/choices.d/25-shell-mode.toml \
          /usr/lib/systemd/user/nisse-shell-mode.service \
-         /usr/lib/systemd/user-preset/86-nisse-shell.preset; do
+         /usr/lib/systemd/user-preset/86-nisse-shell.preset \
+         /usr/lib64/qt6/qml/Nisse/Shell/qmldir \
+         /usr/lib64/qt6/qml/Nisse/Shell/nisse_shell.qmltypes \
+         /usr/lib64/qt6/qml/Nisse/Shell/libnisse_shellplugin.so \
+         /usr/lib64/qt6/qml/Nisse/Shell/libnisse_shell.so; do
     grep -qxF "$f" <<< "$files" && ok "the package has $f" || bad "the package lacks $f"
 done
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
@@ -49,6 +53,9 @@ for want in 'ExecStart=/usr/bin/nisse-shell-mode watch' 'WantedBy=graphical-sess
     grep -qx "$want" "$unit" && ok "unit has $want" || bad "unit lacks $want"
 done
 grep -qx 'enable nisse-shell-mode.service' "$tmp/usr/lib/systemd/user-preset/86-nisse-shell.preset" && ok "the preset enables the unit" || bad "preset"
+# the QML module Nisse.Shell: its qmldir names the module and its plugin
+grep -q '^module Nisse.Shell' "$tmp/usr/lib64/qt6/qml/Nisse/Shell/qmldir" && ok "qmldir names the module Nisse.Shell" || bad "qmldir module name"
+grep -q 'AppsModel' "$tmp/usr/lib64/qt6/qml/Nisse/Shell/nisse_shell.qmltypes" && grep -q 'InboxModel' "$tmp/usr/lib64/qt6/qml/Nisse/Shell/nisse_shell.qmltypes" && grep -q 'WidgetLoader' "$tmp/usr/lib64/qt6/qml/Nisse/Shell/nisse_shell.qmltypes" && ok "the module registers AppsModel, InboxModel and WidgetLoader" || bad "qmltypes lacks a type"
 # no non-ASCII anywhere in what is shipped
 if grep -rIl -P '[^\x00-\x7F]' "$tmp" >/dev/null 2>&1; then bad "non-ASCII in shipped text"; else ok "shipped text is ASCII"; fi
 # the binary runs and refuses a bad answer
