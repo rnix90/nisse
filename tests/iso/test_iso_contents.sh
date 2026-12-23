@@ -227,6 +227,8 @@ grep -q '^kind = "multi"' "$mf" || fail "the taskbar pins choice is not a multi 
 top=0
 for t in "$root"/usr/share/nisse/choices.d/*.toml; do
     [ "$t" = "$mf" ] && continue
+    # a settings-only choice (stage "settings", for example basic-graphics at order 95) is not a first-boot question, so it cannot put an app on the list
+    grep -q '^stage = "settings"' "$t" && continue
     o="$(sed -n 's/^order = \([0-9]*\)/\1/p' "$t")"
     [ -n "$o" ] && [ "$o" -gt "$top" ] && top="$o"
 done

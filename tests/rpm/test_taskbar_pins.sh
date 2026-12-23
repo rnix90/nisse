@@ -114,6 +114,8 @@ order="$(sed -n 's/^order = \([0-9]*\)/\1/p' "$m")"
 top=0
 for t in packaging/rpm/*/choice-*.toml; do
     [ "$t" = "$m" ] && continue
+    # a settings-only choice (stage "settings", for example basic-graphics at order 95) is not a first-boot question, so it cannot put an app on the list
+    grep -q '^stage = "settings"' "$t" && continue
     o="$(sed -n 's/^order = \([0-9]*\)/\1/p' "$t")"
     [ "$o" -gt "$top" ] && top="$o"
 done
