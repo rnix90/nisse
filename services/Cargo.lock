@@ -578,6 +578,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nisse-inbox"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "nisse-jobs"
 version = "0.1.0"
 dependencies = [
