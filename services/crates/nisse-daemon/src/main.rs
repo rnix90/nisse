@@ -13,6 +13,24 @@ use nisse_daemon::undo::ScriptUndo;
 
 #[tokio::main]
 async fn main() -> zbus::Result<()> {
+    // `nisse-daemon --read-app ID` prints what the accessibility bus shows for one application, as the watcher would read it (a check for support and the live tests)
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let [flag, app] = args.as_slice() {
+        if flag == "--read-app" {
+            use nisse_inbox::watchlist::WindowReader;
+            let handle = tokio::runtime::Handle::current();
+            let wanted = app.clone();
+            let text = tokio::task::spawn_blocking(move || nisse_daemon::atspi::BusTree::new(handle).and_then(|t| nisse_daemon::atspi::AtspiReader::new(t).read(&wanted)))
+                .await
+                .ok()
+                .flatten();
+            match text {
+                Some(text) => println!("{text}"),
+                None => eprintln!("nothing was read for {app}"),
+            }
+            return Ok(());
+        }
+    }
     let runner: Arc<dyn AgentRunner> = if std::env::var("NISSE_FAKE_RUNNER").as_deref() == Ok("1") {
         Arc::new(FakeRunner)
     } else {

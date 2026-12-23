@@ -51,7 +51,7 @@ fn a_long_body_is_cut_to_160_characters() {
 
 #[test]
 fn our_own_notifications_are_ignored() {
-    for app in ["nisse-panel", "nisse", "Nisse", "nisse-daemon"] {
+    for app in ["nisse-panel", "nisse", "NISSE", "nisse-daemon"] {
         assert!(to_item(&n(app, 0, "Needs you", "An approval is waiting"), 1).is_none(), "{app}");
     }
 }

@@ -33,6 +33,20 @@ def pid_of(vm, name):
     return ""
 
 
+def busctl(vm, text, timeout=40):
+    out, _ = vm.sh(text, timeout)
+    lines = [line for line in out.strip().splitlines() if line.strip() and "echo __D" not in line and not line.startswith("[liveuser")]
+    return lines[-1].strip() if lines else ""
+
+
+def notify(vm, who, what):
+    vm.sh(
+        "gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications "
+        f"--method org.freedesktop.Notifications.Notify Teams 0 '' '{who}' '{what}' '[]' '{{}}' 0",
+        30,
+    )
+
+
 def main(iso, out, tarball):
     vm = livevm.Vm(iso, out, mem=4096)
     try:
@@ -48,8 +62,8 @@ def main(iso, out, tarball):
             " && cp -r ~/ns/usr/share/plasma/* ~/.local/share/plasma/ && cp -r ~/ns/usr/share/nisse/shell/widgets ~/.local/share/nisse/shell/",
             60,
         )
-        listing, _ = vm.sh("ls ~/.local/share/plasma/shells ~/.local/share/plasma/plasmoids ~/.local/share/nisse/shell/widgets | tr '\\n' ' '", 20)
-        note("installed", listing)
+        # the person's preference first, so the daemon keeps what arrives
+        vm.sh("$HOME/ns/usr/bin/nisse-shell-mode set ai; true", 30)
         vm.sh("kwriteconfig6 --file plasmashellrc --group Shell --key ShellPackage org.nisse.shell", 30)
         vm.run(
             ". /tmp/env.sh; export QML_IMPORT_PATH=$HOME/ns/usr/lib64/qt6/qml QML2_IMPORT_PATH=$HOME/ns/usr/lib64/qt6/qml;"
@@ -57,44 +71,40 @@ def main(iso, out, tarball):
             30,
         )
         time.sleep(30)
-        log, _ = vm.sh("tail -30 /tmp/ps-ai.log", 20)
-        note("plasmashell log tail", log.replace("\n", " | ")[-900:])
         note("plasmashell alive", pid_of(vm, "plasmashell") or "NO")
-        vm.shot("2-shell-no-panel.png")
-        # the terminal proved windows survive; close it so it does not cover the columns in the pictures
-        term = pid_of(vm, "konsole")
-        term1 = term
-        note("terminal survived", f"{term0}->{term1} same={term0 == term1 and bool(term1)}")
-        if term:
-            vm.sh(f"kill {term}", 20)
-        # the panel of this ISO may be older than the one built here: stop it (this is the throwaway live session) and start the built one pinned
-        old = pid_of(vm, "nisse-panel")
-        if old:
-            vm.sh(f"kill {old}", 20)
-            time.sleep(2)
-        # the daemon of this ISO is older too: the built one feeds New Messages from the notifications
-        for name in ("nisse-daemon",):
+        term1 = pid_of(vm, "konsole")
+        note("terminal survived the switch", f"{term0}->{term1} same={term0 == term1 and bool(term1)}")
+        # what the accessibility reader sees of the terminal that is open now (the watcher's own reader)
+        vm.sh("kill " + term1, 20) if False else None
+        for name in ("nisse-daemon", "nisse-panel"):
             pid = pid_of(vm, name)
             if pid:
                 vm.sh(f"kill {pid}", 20)
         time.sleep(2)
-        vm.sh("kwriteconfig6 --file nisse-shell.conf --group x --key y z >/dev/null 2>&1; mkdir -p ~/.config/nisse; true", 20)
-        vm.bg("$HOME/ns/usr/bin/nisse-shell-mode set ai")
         vm.bg("$HOME/ns/usr/bin/nisse-daemon")
+        time.sleep(5)
+        reading, _ = vm.sh("$HOME/ns/usr/bin/nisse-daemon --read-app konsole 2>&1 | head -12", 60)
+        note("reader on konsole", " | ".join(l for l in reading.splitlines() if l.strip() and "echo __D" not in l)[:400])
+        note("WatchApp", busctl(vm, "busctl --user call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1 WatchApp s konsole 2>&1"))
+        note("ListWatched", busctl(vm, "busctl --user call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1 ListWatched 2>&1"))
+        note("GetWatchMode", busctl(vm, "busctl --user call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1 GetWatchMode 2>&1"))
+        # the terminal covers the columns now: the toast rule lets toasts through
+        notify(vm, "Ana (Teams)", "Toast while a window covers the columns")
+        time.sleep(4)
+        vm.shot("2-covered-toast.png")
+        if term1:
+            vm.sh(f"kill {term1}", 20)
         time.sleep(4)
         vm.bg("$HOME/ns/usr/bin/nisse-panel --background --pinned")
         time.sleep(10)
-        out_, _ = vm.sh("busctl --user call org.nisse.Panel /org/nisse/Panel org.nisse.Panel IsPinned 2>&1", 30)
-        note("panel IsPinned reply", out_.strip().splitlines()[-1] if out_.strip() else "")
-        vm.shot("3-shell-panel-pinned.png")
-        for who, what in (("Ana (Teams)", "Can you review the deck by 3?"), ("Calendar", "Standup in 10 minutes")):
-            vm.sh(
-                "gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications "
-                f"--method org.freedesktop.Notifications.Notify Teams 0 '' '{who}' '{what}' '[]' '{{}}' 0",
-                30,
-            )
-        time.sleep(6)
-        vm.shot("4-notifications.png")
+        note("panel IsPinned", busctl(vm, "busctl --user call org.nisse.Panel /org/nisse/Panel org.nisse.Panel IsPinned 2>&1"))
+        notify(vm, "Ana (Teams)", "Can you review the deck by 3?")
+        notify(vm, "Calendar", "Standup in 10 minutes")
+        time.sleep(8)
+        vm.shot("3-columns-no-toast.png")
+        items, _ = vm.sh("busctl --user call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1 ListItems s '[\\\"new\\\"]' 2>&1 | cut -c1-500", 40)
+        note("ListItems", " | ".join(l for l in items.splitlines() if l.strip() and "echo __D" not in l)[:600])
+        note("DND while the columns show", busctl(vm, "kreadconfig6 --file plasmanotifyrc --group DoNotDisturb --key NotificationsInhibitedUntil 2>&1"))
     finally:
         try:
             Path(out, "shell-check-results.json").write_text(json.dumps(results, indent=1))

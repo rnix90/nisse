@@ -1,0 +1,52 @@
+# The AI Native shell (N-940)
+
+A desktop with no icons and no desktop: three columns. Applications (every installed app, one list), Actions (the person's widgets: New Messages, To-Do, Automations and
+Schedule) and Activations (the nisse AI panel, pinned over the right-hand third). The design is `docs/superpowers/specs/2026-12-23-ai-native-shell-design.md`, the build
+plan `docs/superpowers/plans/2026-12-23-ai-native-shell.md`, the spike that proved the base `docs/ai-native-shell-spike.md`.
+
+## Which shell is running
+
+A Plasma shell package (`org.nisse.shell`) on top of KWin, switched with `plasmashell --replace` (open windows stay). The rule, in `nisse-shell-mode` (crate
+`nisse-shellmode`): AI Native only when the person wants it and the narrowest enabled screen is at least 1080 logical pixels wide; an unknown width is never AI Native.
+Otherwise the base shell (Traditional, or Handheld on a handheld install) runs. `nisse-shell-mode watch` (the user unit `nisse-shell-mode.service`) re-checks every
+5 seconds, so plugging in a small screen falls back by itself. The install question `shell-mode` has three answers (ai-native, traditional, handheld); the panel
+icon `org.nisse.modetoggle` (in the AI Native bar and in the default Traditional panel) writes the preference with `nisse-shell-mode set ai|traditional`.
+
+## The pieces
+
+| Piece | Where | What it does |
+|---|---|---|
+| Mode rule and switch | `services/crates/nisse-shellmode`, `packaging/rpm/nisse-shell` | decides, writes `ShellPackage`, restarts `plasmashell` only on a change, pins or unpins the panel |
+| Shell package and containment | `packaging/rpm/nisse-shell/{shell,containment}` | the bottom bar and the three columns |
+| `Nisse.Shell` QML module | `packaging/rpm/nisse-shell/module` | `AppsModel`, `InboxModel`, `JobsModel`, `WidgetLoader`, `ChangeController`, the columns, `Theme` (the Ember palette), `ToastRule` |
+| Widgets | `packaging/rpm/nisse-shell/widgets` | one folder each with `manifest.json` and `Widget.qml`; the person's (and what Change This makes) are in `~/.local/share/nisse/shell/sections/widgets` and win by id |
+| Items | `services/crates/nisse-inbox` | the store (append-only `items.jsonl`), notification to item, the watch list, the change folders |
+| Daemon side | `services/crates/nisse-daemon` (`inbox.rs`, `watch.rs`, `atspi.rs`, `dbus.rs`) | the notification monitor (a D-Bus bus monitor), `ListItems` and friends, the watcher, Change This sessions and their countdown; the calls are in `docs/daemon-protocol.md` |
+| Guard rule | `services/crates/nisse-guard` | a Change This session may write only inside its staged folder and may not use the shell or other tools |
+| Pinned panel | `panel/src` | `--pinned` and `SetPinned(bool)`: the panel docks as the third column and reserves its width |
+
+## How the parts behave
+
+- **Notifications** become items (sender and one line, at most 160 characters, never the full text), only while the person's AI Native preference is on. Plasma's own
+  toasts are held back (Do Not Disturb in two-minute stretches, never over the person's own) while the columns show, and come back when a window covers them.
+- **The watch list** has three routes: the "Watch an App" button, asking the AI (`WatchApp`), and a title-bar icon (not built, see `docs/ai-native-titlebar-spike.md`).
+  Only listed apps are read, through the accessibility bus; a capable local model reads every 30 seconds; a small computer asks once whether a cloud AI may; after a no, a
+  slow local model reads every 5 minutes, or nothing is read.
+- **Change This** (level 1, the widgets): the folder is copied to a staged one, a session of the active AI works there (guard-confined), the new version is shown live and
+  Keep? Yes or No counts down 15 seconds. No answer, No, or a widget that fails to load puts the old version back; a daemon that stops mid-preview puts it back at the next
+  start; one step of undo is kept.
+
+## Checks
+
+| Check | What it proves |
+|---|---|
+| `cargo test -p nisse-shellmode -p nisse-inbox -p nisse-guard -p nisse-daemon` (in the build VM) | the mode rule and apply, the store and notification mapping, the watch list, the change folders, the confinement rule, the D-Bus calls, the watcher's rules |
+| `cmake -S packaging/rpm/nisse-shell/module -B /tmp/nsm -G Ninja && cmake --build /tmp/nsm && ctest --test-dir /tmp/nsm` (in the build VM) | the C++ models and the widget QML (`tests/tst_widgets.qml` runs the real widget files against a stand-in daemon) |
+| `tests/rpm/test_nisse_shell.sh` | the package holds every file, the plugin finds its library, no non-ASCII |
+| `tests/rpm/test_shell_private_api.sh [IMAGE_ROOT]` | the private Plasma modules the shell imports (`org.kde.taskmanager`, `org.kde.notificationmanager`) and the names it uses exist in this Plasma |
+| `python tools/vm/shell_check.py ISO OUTDIR NSROOT.tgz` | the live proof: the shell loads, windows survive the switch, notifications become items, a covering window lets toasts through |
+
+## Not built, and why
+
+Handheld mode, sync with a phone, the Android launcher, reading a whole window as a picture, and the title-bar icon are separate ledger tasks (N-940b to N-940f). The
+ISO is rebuilt once, after Bert's test notes are in (the batch rule).

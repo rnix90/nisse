@@ -957,9 +957,14 @@ impl Watcher {
     pub async fn run(self, store: Arc<std::sync::Mutex<nisse_inbox::Store>>, enabled: Arc<crate::inbox::CachedFlag>, changed: mpsc::UnboundedSender<()>) {
         let Some(list) = self.core.watch.clone() else { return };
         let handle = tokio::runtime::Handle::current();
-        let reader = match crate::atspi::BusTree::new(handle.clone()) {
-            Some(tree) => crate::atspi::AtspiReader::new(tree),
-            None => return,
+        // connecting blocks on the runtime, which is not allowed on one of its own threads
+        let for_tree = handle.clone();
+        let reader = match tokio::task::spawn_blocking(move || crate::atspi::BusTree::new(for_tree)).await {
+            Ok(Some(tree)) => crate::atspi::AtspiReader::new(tree),
+            _ => {
+                eprintln!("nisse-daemon: there is no accessibility bus, so watched apps cannot be read");
+                return;
+            }
         };
         let state = Arc::new(std::sync::Mutex::new(crate::watch::PollState::default()));
         let mut next_due = std::time::Instant::now();

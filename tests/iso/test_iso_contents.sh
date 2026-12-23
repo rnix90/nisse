@@ -956,6 +956,15 @@ grep -q "^enable nisse-swapfile.service" "$root"/usr/lib/systemd/system-preset/8
 [ -x "$root/usr/bin/nisse-shell-mode" ] && [ -f "$root/usr/share/plasma/shells/org.nisse.shell/metadata.json" ] && [ -f "$root/usr/share/plasma/plasmoids/org.nisse.columns/contents/ui/main.qml" ] || fail "the AI Native shell package is not in the image (N-940)"
 grep -q "^enable nisse-shell-mode.service" "$root"/usr/lib/systemd/user-preset/86-nisse-shell.preset 2>/dev/null || fail "the shell mode unit is not enabled by preset (N-940)"
 [ -f "$root/usr/share/nisse/choices.d/25-shell-mode.toml" ] || fail "the shell mode install choice is not in the image (N-940)"
+for f in usr/lib64/qt6/qml/Nisse/Shell/qmldir usr/lib64/qt6/qml/Nisse/Shell/libnisse_shell.so usr/lib64/qt6/qml/Nisse/Shell/libnisse_shellplugin.so \
+         usr/share/nisse/shell/widgets/new-messages/Widget.qml usr/share/nisse/shell/widgets/todo/Widget.qml usr/share/nisse/shell/widgets/automations/Widget.qml \
+         usr/share/nisse/shell/widgets/schedule/Widget.qml usr/share/plasma/plasmoids/org.nisse.modetoggle/contents/ui/main.qml \
+         usr/share/plasma/plasmoids/org.nisse.columns/contents/config/main.xml; do
+    [ -f "$root/$f" ] || fail "the AI Native shell lacks /$f (N-940)"
+done
+# the default panel carries the switch, and the plugin finds its library
+grep -q 'org.nisse.modetoggle' "$root/usr/share/plasma/look-and-feel/org.nisse.desktop/contents/layouts/org.kde.plasma.desktop-layout.js" 2>/dev/null || fail "the default panel has no AI Native switch (N-940)"
+readelf -d "$root/usr/lib64/qt6/qml/Nisse/Shell/libnisse_shellplugin.so" 2>/dev/null | grep -E 'RUNPATH|RPATH' | grep -q '\$ORIGIN]' || fail "the Nisse.Shell plugin cannot find its library (N-940)"
 [ -x "$root/usr/libexec/nisse/nisse-install-client" ] && grep -q -- "--xwayland" "$root/usr/libexec/nisse/nisse-install-session" || fail "the install-only session lacks Xwayland or its client (N-901n)"
 echo "ok   the swap file service for computers with little memory is in the image and enabled (N-930a)"
 # N-902a: the Fedora notice (Fedora's trademark rules, docs/fedora-trademark-rules.md) is shipped as a file, and the welcome tour says the same words
