@@ -70,6 +70,8 @@ pub struct Listing {
     pub order: i64,
     pub kind: Kind,
     pub options: Vec<ChoiceOption>,
+    /// The id of a bool choice that has to be on for this one to apply, or empty (N-901o).
+    pub depends_on: String,
     pub default: Value,
     pub answer: Option<Value>,
     pub effective: Value,
@@ -438,6 +440,7 @@ impl Engine {
                 order: m.order,
                 kind: m.kind,
                 options: m.options.clone(),
+                depends_on: m.depends_on.clone(),
                 default: m.default.clone(),
                 answer: self.answers.get(&m.id).cloned(),
                 effective: self.effective(m),

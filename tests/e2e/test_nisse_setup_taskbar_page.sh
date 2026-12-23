@@ -49,6 +49,7 @@ QtObject {
     id: module
     property bool available: true
     property bool nextEnabled: true
+    property bool backEnabled: true
     property Item contentItem
     default property list<QtObject> beside
     // the wizard gives its pages KDE's translation functions; here they hand the text back

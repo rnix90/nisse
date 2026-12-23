@@ -186,4 +186,41 @@ TestCase {
         compare(cur, 1);
         verify(dots[3].current);
     }
+
+    // N-901o: at the window's real size (620 x 500) nothing in the view runs into its neighbour or off the bottom, on any page, with the paragraph shut or open
+    // (Bert's install notes: the More Info button overlapped the text of the button below it)
+    function boxOf(v, name) {
+        var item = find(v, name);
+        if (!item || !item.visible)
+            return null;
+        var p = item.mapToItem(v, 0, 0);
+        return {name: name, top: p.y, bottom: p.y + item.height, left: p.x, right: p.x + item.width};
+    }
+
+    function test_nothing_overlaps_at_the_windows_sizes_data() {
+        // the size it opens at, and the smallest the window lets it be
+        return [{tag: "opening size", w: 620, h: 500}, {tag: "smallest", w: 520, h: 0}];
+    }
+
+    function test_nothing_overlaps_at_the_windows_sizes(data) {
+        var v = createTemporaryObject(viewComp, tc, {width: data.w, height: data.h > 0 ? data.h : 400});
+        // the window never goes below what the view needs (Tour.qml: minimumHeight), and that stays a compact window
+        verify(v.implicitHeight <= 500, "the view needs " + v.implicitHeight)
+        v.height = Math.max(v.height, v.implicitHeight)
+        var order = ["title", "line", "body", "moreButton", "actionButton", "backButton"];
+        for (var page = 0; page < Tour.count(); ++page) {
+            for (var more = 0; more < 2; ++more) {
+                v.index = page;
+                v.more = more === 1;
+                wait(30);
+                var boxes = order.map(n => boxOf(v, n)).filter(b => b !== null);
+                for (var i = 0; i < boxes.length; ++i) {
+                    verify(boxes[i].bottom <= v.height, "page " + page + " more=" + v.more + ": " + boxes[i].name + " runs off the bottom (" + boxes[i].bottom + ")");
+                    for (var j = i + 1; j < boxes.length; ++j)
+                        verify(boxes[i].bottom <= boxes[j].top + 0.5 || boxes[j].bottom <= boxes[i].top + 0.5 || boxes[i].right <= boxes[j].left || boxes[j].right <= boxes[i].left,
+                               "page " + page + " more=" + v.more + ": " + boxes[i].name + " overlaps " + boxes[j].name);
+                }
+            }
+        }
+    }
 }

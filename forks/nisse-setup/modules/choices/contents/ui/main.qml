@@ -28,10 +28,23 @@ PlasmaSetupComponents.SetupModule {
     readonly property var shown: ChoicesUtil.choices.filter(c => c.kind !== "multi")
 
     available: shown.length > 0 || ChoicesUtil.listingFailed
+    // an answer that is being applied may install software: Next and Back wait until it is done (Bert's install notes, N-901o)
+    readonly property bool applyingAnswers: ChoicesUtil.pending.length > 0
+    nextEnabled: !root.applyingAnswers
+    backEnabled: !root.applyingAnswers
     /** The option whose terms are being asked about, with the id of its choice; null while nothing is asked. */
     property var asking: null
     /** Counted up when a click is not an answer yet, so that the radio buttons show the answer again. */
     property int redraw: 0
+
+    /** Whether a choice counts now: true unless it depends on another choice (`depends_on`) that is off (Sunshine's options while Sunshine is off, N-901o). */
+    function dependencyMet(choice) {
+        if (!choice.depends_on) {
+            return true;
+        }
+        const other = ChoicesUtil.choices.find(c => c.id === choice.depends_on);
+        return other === undefined || other.effective === true;
+    }
 
     function pick(choice, option) {
         if (option.terms.length > 0 && option.value !== choice.effective) {
@@ -109,6 +122,8 @@ PlasmaSetupComponents.SetupModule {
                         required property var modelData
                         // this row's answer is being applied or waits to be: a small busy mark beside the name, and its controls held
                         readonly property bool applying: ChoicesUtil.pending.indexOf(modelData.id) >= 0
+                        // what this choice depends on is off: its controls are greyed out (N-901o)
+                        readonly property bool blocked: !root.dependencyMet(modelData)
 
                         Layout.fillWidth: true
                         spacing: Kirigami.Units.smallSpacing
@@ -147,7 +162,7 @@ PlasmaSetupComponents.SetupModule {
 
                         // an enum: one radio button per option, each with its own help button
                         ColumnLayout {
-                            enabled: !choice.applying
+                            enabled: !choice.applying && !choice.blocked
                             visible: choice.modelData.kind === "enum"
                             Layout.fillWidth: true
                             spacing: Kirigami.Units.smallSpacing
@@ -188,7 +203,7 @@ PlasmaSetupComponents.SetupModule {
 
                         // a bool: a switch
                         Switch {
-                            enabled: !choice.applying
+                            enabled: !choice.applying && !choice.blocked
                             visible: choice.modelData.kind === "bool"
                             checked: choice.modelData.effective === true
                             text: checked ? i18nc("@option:check", "On") : i18nc("@option:check", "Off")
@@ -197,7 +212,7 @@ PlasmaSetupComponents.SetupModule {
 
                         // a text: a field, applied when the person is done typing
                         TextField {
-                            enabled: !choice.applying
+                            enabled: !choice.applying && !choice.blocked
                             visible: choice.modelData.kind === "text"
                             Layout.fillWidth: true
                             text: choice.modelData.kind === "text" ? choice.modelData.effective : ""

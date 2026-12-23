@@ -18,6 +18,8 @@ class SetupModule : public QObject
     Q_PROPERTY(bool available READ available WRITE setAvailable NOTIFY availableChanged)
     Q_PROPERTY(qreal cardWidth READ cardWidth WRITE setCardWidth NOTIFY cardWidthChanged)
     Q_PROPERTY(bool nextEnabled READ nextEnabled WRITE setNextEnabled NOTIFY nextEnabledChanged)
+    // nisse (N-901o): false while an install or download runs on the page, so Back is held with Next
+    Q_PROPERTY(bool backEnabled READ backEnabled WRITE setBackEnabled NOTIFY backEnabledChanged)
     Q_PROPERTY(QQuickItem *contentItem READ contentItem WRITE setContentItem REQUIRED NOTIFY contentItemChanged)
     Q_PROPERTY(QQmlListProperty<QObject> children READ children CONSTANT)
     Q_CLASSINFO("DefaultProperty", "children")
@@ -37,12 +39,16 @@ public:
     [[nodiscard]] bool nextEnabled() const;
     void setNextEnabled(bool nextEnabled);
 
+    [[nodiscard]] bool backEnabled() const;
+    void setBackEnabled(bool backEnabled);
+
     [[nodiscard]] QQmlListProperty<QObject> children();
 
 Q_SIGNALS:
     void availableChanged();
     void contentItemChanged();
     void nextEnabledChanged();
+    void backEnabledChanged();
     void cardWidthChanged();
     /*!
      * Emitted when the module requests the same action as clicking the Next button.
@@ -52,6 +58,7 @@ Q_SIGNALS:
 private:
     bool m_available{true};
     bool m_nextEnabled = true;
+    bool m_backEnabled = true;
     QQuickItem *m_contentItem{nullptr};
     QList<QObject *> m_children;
     qreal m_cardWidth;

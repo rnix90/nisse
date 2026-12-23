@@ -319,6 +319,9 @@ Kirigami.Page {
                         text: i18nc("@action:button", "Back")
                         icon.name: "arrow-left-symbolic"
 
+                        // nisse (N-901o): held while an install or download runs on the page, like Next
+                        enabled: root.currentModule.backEnabled
+
                         onClicked: root.requestPreviousPage()
 
                         Keys.onEnterPressed: clicked()

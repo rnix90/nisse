@@ -5,7 +5,7 @@
 
 Name:           nisse-welcome
 Version:        0.1
-Release:        10%{?dist}
+Release:        11%{?dist}
 Summary:        The welcome tour and the Claude Code setup window
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -70,6 +70,9 @@ install -Dpm 0644 %{SOURCE7} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-welc
 %{_libexecdir}/nisse/nisse-live-desktop
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-11
+- The tour's paragraph scrolls, and the window never goes below what the page needs, so More Info can no longer run into the button below it; a Paste button beside the sign-in code box (N-901o)
+
 * Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-10
 - The tour has an About nisse and Fedora page with the Fedora notice, and its first page no longer calls nisse Fedora Linux (N-902a)
 

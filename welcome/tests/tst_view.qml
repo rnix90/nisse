@@ -191,4 +191,25 @@ TestCase {
         find(o.v, "closeButton").clicked();
         compare(closed, 1);
     }
+
+    // N-901o: a dedicated Paste button beside the code field (Bert's install notes: pasting the sign-in code was not easy)
+    function test_the_code_box_has_a_paste_button() {
+        var o = make({state: "signing-in", step: 2, signInUrl: "https://example.test/a"});
+        var button = find(o.v, "pasteButton");
+        verify(button !== null, "there is a Paste button");
+        compare(button.text, "Paste");
+        verify(button.visible, "shown while the code is wanted");
+        var field = find(o.v, "codeField");
+        field.text = "";
+        field.forceActiveFocus();
+        button.clicked();
+        // the clipboard of an offscreen test run is empty or private: what matters is that the button asks the field to paste, and that the field keeps focus for it
+        verify(field.activeFocus, "the code field has the focus after Paste");
+    }
+
+    function test_the_paste_button_is_not_shown_when_no_code_is_wanted() {
+        var o = make({state: "signed-in", step: 3});
+        var button = find(o.v, "pasteButton");
+        verify(button === null || !button.visible);
+    }
 }

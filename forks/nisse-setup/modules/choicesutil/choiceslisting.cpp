@@ -125,6 +125,8 @@ QVariantList parseListing(const QByteArray &json, QString *error)
             {QStringLiteral("description"), o.value(QLatin1String("description")).toString()},
             {QStringLiteral("kind"), kind},
             {QStringLiteral("options"), options},
+            // the id of a bool choice that has to be on for this one to count (greyed out while it is off, N-901o); empty when there is none
+            {QStringLiteral("depends_on"), o.value(QLatin1String("depends_on")).toString()},
             {QStringLiteral("default"), o.value(QLatin1String("default")).toVariant()},
             {QStringLiteral("effective"), effectiveValue},
             {QStringLiteral("order"), o.value(QLatin1String("order")).toInt()},

@@ -35,6 +35,7 @@ static const char *SAMPLE = R"JSON([
     "order": 20,
     "kind": "bool",
     "options": [],
+    "depends_on": "sudo-mode",
     "default": false,
     "answer": true,
     "effective": true,
@@ -95,6 +96,9 @@ private Q_SLOTS:
         QCOMPARE(options.at(1).toMap().value(QStringLiteral("needs")).toString(), QStringLiteral("chrome"));
 
         const QVariantMap flag = list.at(1).toMap();
+        // a choice that depends on another being on is greyed out while it is off (N-901o); one that depends on none says so with an empty text
+        QCOMPARE(flag.value(QStringLiteral("depends_on")).toString(), QStringLiteral("sudo-mode"));
+        QCOMPARE(mode.value(QStringLiteral("depends_on")).toString(), QString());
         QCOMPARE(flag.value(QStringLiteral("kind")).toString(), QStringLiteral("bool"));
         QCOMPARE(flag.value(QStringLiteral("effective")).typeId(), QMetaType::Bool);
         QCOMPARE(flag.value(QStringLiteral("effective")).toBool(), true);

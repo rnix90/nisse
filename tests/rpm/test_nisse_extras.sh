@@ -93,5 +93,12 @@ scripts="$(rpm -qp --scripts "$rpm_path")"
 printf '%s' "$scripts" | sed -n '/^preuninstall/,/^[a-z]* *scriptlet/p' | grep -q 'nisse-ollama.service' || fail "removing nisse-extras leaves nisse-ollama.service running"
 echo "ok   removing the package stops the model server"
 
+# the Eye's two answers are named for what they are, not for one AI (Bert's install notes, N-901o: the AI may not be Claude)
+eye="$scratch/usr/share/nisse/choices.d/82-eye.toml"
+grep -q '^title = "Cloud Model"$' "$eye" || fail "the Eye's first answer is not called Cloud Model"
+grep -q '^title = "Local Model"$' "$eye" || fail "the Eye's second answer is not called Local Model"
+grep -q 'title = "Claude"' "$eye" && fail "the Eye still names Claude"
+echo "ok   the Eye says Cloud Model or Local Model"
+
 command -v rpmlint >/dev/null && { rpmlint "$rpm_path" 2>&1 | tail -5; }
 echo "PASS: nisse-extras"

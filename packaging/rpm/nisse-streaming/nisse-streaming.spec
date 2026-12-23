@@ -3,7 +3,7 @@
 
 Name:           nisse-streaming
 Version:        0.1
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        The Sunshine and trustworthy network install choices
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -24,6 +24,7 @@ Source7:        nisse-apply-sunshine-config
 Source8:        nisse-sunshine-config.desktop
 # the same file as the sunshine package's (tests/rpm/test_nisse_streaming.sh compares them)
 Source9:        sunshine.xml
+Source10:       sunshine-not-in-setup.conf
 
 %description
 Four install choices for the first-boot wizard. One asks whether the computer
@@ -51,6 +52,7 @@ install -Dpm 0755 %{SOURCE7} %{buildroot}%{_libexecdir}/nisse/nisse-apply-sunshi
 install -Dpm 0644 %{SOURCE8} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-sunshine-config.desktop
 # kept here too: the Software Encoders option replaces the sunshine package, and with it the firewall service the home zone names
 install -Dpm 0644 %{SOURCE9} %{buildroot}%{_sysconfdir}/firewalld/services/sunshine.xml
+install -Dpm 0644 %{SOURCE10} %{buildroot}%{_userunitdir}/app-dev.lizardbyte.app.Sunshine.service.d/10-nisse-not-in-setup.conf
 
 %files
 %license licenses/LICENSE
@@ -66,8 +68,13 @@ install -Dpm 0644 %{SOURCE9} %{buildroot}%{_sysconfdir}/firewalld/services/sunsh
 %{_libexecdir}/nisse/nisse-apply-sunshine-config
 %{_sysconfdir}/xdg/autostart/nisse-sunshine-config.desktop
 %config(noreplace) %{_sysconfdir}/firewalld/services/sunshine.xml
+%dir %{_userunitdir}/app-dev.lizardbyte.app.Sunshine.service.d
+%{_userunitdir}/app-dev.lizardbyte.app.Sunshine.service.d/10-nisse-not-in-setup.conf
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-6
+- Sunshine does not start in the first-boot setup session: its permission popup showed in front of the setup wizard (N-901o)
+
 * Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-5
 - N-901j: Enable Sunshine starts On (its ports still open only on networks marked trustworthy); Trustworthy Network stays Off
 

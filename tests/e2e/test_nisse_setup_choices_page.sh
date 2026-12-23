@@ -41,6 +41,7 @@ QtObject {
     id: module
     property bool available: true
     property bool nextEnabled: true
+    property bool backEnabled: true
     property Item contentItem
     default property list<QtObject> beside
     function i18nc(context, text, a, b, c) { return text.replace("%1", a).replace("%2", b).replace("%3", c); }

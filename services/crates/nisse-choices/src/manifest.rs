@@ -104,6 +104,9 @@ pub struct Manifest {
     pub apply: Vec<String>,
     /// Prints the current value; equal to the wanted one means there is nothing to do.
     pub status: Option<Vec<String>>,
+    /// The id of a `bool` choice that must be on for this one to mean anything (Sunshine's web UI and start options while Sunshine is off): a front-end greys
+    /// this choice out while that one is off. Empty when it depends on none (N-901o).
+    pub depends_on: String,
     /// How long the apply command may run before it is killed; none means the engine's default (two minutes). For a command that is slow on
     /// purpose, such as installing packages.
     pub apply_timeout: Option<Duration>,
@@ -125,6 +128,7 @@ struct Raw {
     options: Option<Vec<RawOption>>,
     text: Option<RawText>,
     multi: Option<RawMulti>,
+    depends_on: Option<String>,
     apply: RawApply,
 }
 
@@ -335,6 +339,12 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, String> {
         }
     }
 
+    let depends_on = match raw.depends_on {
+        None => String::new(),
+        Some(id) if word_ok(&id, true) => id,
+        Some(id) => return Err(format!("depends_on must be the id of a bool choice (lowercase letters, digits and dashes), not {id:?}")),
+    };
+
     let apply_timeout = match raw.apply.timeout_secs {
         None => None,
         Some(n) if (APPLY_TIMEOUT_MIN..=APPLY_TIMEOUT_MAX).contains(&n) => Some(Duration::from_secs(n as u64)),
@@ -358,6 +368,7 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, String> {
         multi_max_items,
         apply: raw.apply.command,
         status: raw.apply.status,
+        depends_on,
         apply_timeout,
         boot: raw.apply.boot.unwrap_or(true),
     };
@@ -493,6 +504,19 @@ pub fn load_dir(dir: &Path) -> Result<Vec<Manifest>, Vec<String>> {
                 }
             }
             Err(e) => errors.push(format!("{name}: {e}")),
+        }
+    }
+    // a dependency names a bool choice that is there (and not itself)
+    for m in &manifests {
+        if m.depends_on.is_empty() {
+            continue;
+        }
+        match manifests.iter().find(|o| o.id == m.depends_on) {
+            None => errors.push(format!("{}: depends_on names {:?}, which is not a choice here", m.id, m.depends_on)),
+            Some(o) if o.kind != Kind::Bool || o.id == m.id => {
+                errors.push(format!("{}: depends_on must name another bool choice, and {:?} is not one", m.id, m.depends_on))
+            }
+            Some(_) => {}
         }
     }
     if !errors.is_empty() {

@@ -167,6 +167,8 @@ for id in org.nisse.desktop org.nisse.desktop.light; do
             || fail "$id $p setup script differs from assets/theme/lookandfeel/start-here-icon.js"
     done
 done
+# and the layout itself writes it where the launcher is created, so nothing else has to (N-901o)
+grep -q 'kickoff.writeConfig("icon", "start-here")' assets/theme/lookandfeel/layout.js || fail "layout.js does not set the start button icon where it creates the launcher"
 grep -q 'writeConfig("icon", "start-here")' assets/theme/lookandfeel/start-here-icon.js || fail "start-here-icon.js does not set the start-here icon"
 echo "ok   start button setup scripts match the one source file"
 

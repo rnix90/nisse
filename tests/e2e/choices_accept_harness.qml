@@ -55,7 +55,7 @@ Window {
     function state(tag) {
         var flick = loader.item.contentItem.contentItem.contentItem;
         var d = dialog();
-        console.warn(tag + " local=" + radio(flick, "Local Model").checked + " claude=" + radio(flick, "Claude").checked
+        console.warn(tag + " local=" + radio(flick, "Local Model").checked + " claude=" + radio(flick, "Cloud Model").checked
                      + " dialog=" + (d ? d.visible : "none") + " title=" + (d ? d.title : "")
                      // the terms wrap to the box: nothing to scroll sideways
                      + " over=" + (d && d.visible ? Math.ceil(d.contentItem.contentWidth - d.contentItem.availableWidth) : 0));

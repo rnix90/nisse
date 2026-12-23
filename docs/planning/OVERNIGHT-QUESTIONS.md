@@ -28,3 +28,10 @@ Newest at the bottom.
   What did you type in that first message, and do you remember what the approval said? Without that, I can only make sure the chat now says it needs an OK and
   where to answer (built: the banner with a Review button). My guess is that the first message made the AI run a command the guard counts as outbound (a download
   that posts, or installing something). Recommended: tell me the message; I then check that command against the guard rules.
+- N-901o (3a, the long black screen before the Plymouth comet on first boot): this needs a trace from the real machine. When you next boot an installed nisse, please run
+  `journalctl -b -k --no-pager | head -80` and `systemd-analyze` and `systemd-analyze critical-chain plymouth-start.service` and tell me the output (or save it to a file on the desktop).
+  What I can do without it: nothing measurable in QEMU (its graphics start at once). Recommended: you send the trace; meanwhile I check that the initramfs carries the
+  Plymouth theme and the graphics drivers (so the splash is not waiting for the real driver to load late).
+- N-901o (3k, the KDE icon coming back as the launcher button after the reboot): the layout now sets the icon itself where it makes the launcher, so a fresh profile is right.
+  If it happens again on a profile that already exists, tell me; then the cause is something that rewrites the panel at restart, and I need `~/.config/plasma-org.kde.plasma.desktop-appletsrc`.
+- N-901s (dual boot on RN-LAPTOP): Bert may test there beside its Windows. Questions before building, with defaults: (1) what the third menu entry ("the other menu") opens: default = a submenu holding the snapshot entries, the recovery entry and firmware setup; (2) which entry is the default and the wait: default = nisse, 5 seconds; (3) the laptop's disk: how much free space is there to shrink Windows into, and is BitLocker on (it blocks shrinking and may ask for the recovery key after a boot change)? Default = he checks BitLocker before the install.

@@ -23,7 +23,11 @@ if (panel.formFactor === "horizontal") {
     }
 }
 
-panel.addWidget("org.kde.plasma.kickoff")
+var kickoff = panel.addWidget("org.kde.plasma.kickoff")
+// the start button shows nisse's icon from the first login on: said here, not left to the look-and-feel's setup script, which did not hold after the first
+// restart on a real install (Bert's install notes, N-901o: the KDE icon came back)
+kickoff.currentConfigGroup = ["General"]
+kickoff.writeConfig("icon", "start-here")
 
 var tasks = panel.addWidget("org.kde.plasma.icontasks")
 tasks.currentConfigGroup = ["General"]

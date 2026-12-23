@@ -12,8 +12,8 @@ default = "claude"
 
 [[options]]
 value = "claude"
-title = "Claude"
-description = "Claude looks itself."
+title = "Cloud Model"
+description = "The AI you chose looks at the screen itself."
 
 [[options]]
 value = "local"

@@ -157,7 +157,7 @@ TestCase {
         // a faint dot, while the one beside Web Browser drew its (i); each one is nisse's own HelpButton now, sized and named outright
         var now = listing()
         now[1].description = "SSH lets you open a terminal here from another computer."
-        now[3].options[0].description = "Claude looks itself."
+        now[3].options[0].description = "The AI you chose looks at the screen itself."
         stub.choices = JSON.stringify(now)
         tryVerify(function () { return part("help_eye") !== null && part("help_eye").visible })
         for (var name of ["help_ssh", "help_eye", "help_item_esp32"]) {

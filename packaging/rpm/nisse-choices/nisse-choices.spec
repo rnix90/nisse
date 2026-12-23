@@ -5,7 +5,7 @@
 
 Name:           nisse-choices
 Version:        0.1
-Release:        12%{?dist}
+Release:        13%{?dist}
 Summary:        nisse install choices: manifests, answers and one engine that applies them
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -64,6 +64,9 @@ install -dm 0755 %{buildroot}%{_sharedstatedir}/nisse/choices
 %dir %{_sharedstatedir}/nisse/choices
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-13
+- A manifest may name a bool choice it depends on (depends_on), listed for the front-ends (N-901o)
+
 * Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-12
 - An option may say `needs` (the options-catalog item it installs), carried in the list for the wizard (N-901k)
 

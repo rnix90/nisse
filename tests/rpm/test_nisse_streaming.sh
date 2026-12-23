@@ -13,7 +13,8 @@ rpm_path="$(ls -v "$RPMS"/nisse-streaming-[0-9]*.rpm 2>/dev/null | tail -1 || tr
 files="$(rpm -qlp "$rpm_path")"
 for f in /usr/share/nisse/choices.d/40-trusted-network.toml /usr/share/nisse/choices.d/50-sunshine.toml /usr/share/nisse/choices.d/51-sunshine-web-ui.toml \
          /usr/share/nisse/choices.d/52-sunshine-start.toml /usr/libexec/nisse/nisse-network-trust /usr/libexec/nisse/nisse-sunshine-setup \
-         /usr/libexec/nisse/nisse-apply-sunshine-config /etc/xdg/autostart/nisse-sunshine-config.desktop; do
+         /usr/libexec/nisse/nisse-apply-sunshine-config /etc/xdg/autostart/nisse-sunshine-config.desktop \
+         /usr/lib/systemd/user/app-dev.lizardbyte.app.Sunshine.service.d/10-nisse-not-in-setup.conf; do
     printf '%s\n' "$files" | grep -qxF "$f" || fail "nisse-streaming lacks $f"
 done
 echo "ok   the four manifests, the three scripts and the autostart entry are in the package"
@@ -58,4 +59,10 @@ out="$(rpmlint "$rpm_path" 2>&1 || true)"
 errs="$(printf '%s\n' "$out" | grep -c ': E: ' || true)"
 [ "$errs" = 0 ] || { printf '%s\n' "$out" | grep ': E: '; fail "rpmlint: $errs error(s)"; }
 echo "ok   rpmlint: 0 errors"
+# Sunshine must never start inside the first-boot setup session (user plasma-setup): it enabled itself there and its permission request popped up
+# in front of the setup wizard (Bert's first real install, N-901o)
+dropin="$scratch/usr/lib/systemd/user/app-dev.lizardbyte.app.Sunshine.service.d/10-nisse-not-in-setup.conf"
+grep -qx 'ConditionUser=!plasma-setup' "$dropin" || fail "the Sunshine drop-in does not keep it out of the setup session (ConditionUser=!plasma-setup)"
+grep -qx '\[Unit\]' "$dropin" || fail "the drop-in has no [Unit] section"
+echo "ok   Sunshine does not start in the first-boot setup session"
 echo "PASS: nisse-streaming"

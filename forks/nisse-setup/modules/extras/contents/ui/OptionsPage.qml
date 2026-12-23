@@ -56,6 +56,8 @@ PlasmaSetupComponents.SetupModule {
     // a change has to be installed (or undone) before moving on; after an attempt, even a failed one, the person may go on (it is tried again at the next start)
     // with no list there is nothing to decide
     nextEnabled: !root.installing && (!root.pending || ChoicesUtil.extrasFailed)
+    // Back waits too while the installs run (N-901o)
+    backEnabled: !root.installing
 
     function refresh(): void {
         // ticked: what the answer says (a menu's default counts until an answer is given: ESP32 is ticked from the start); attempted: what the machine has

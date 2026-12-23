@@ -199,6 +199,15 @@ Rectangle {
                         selectByMouse: true
                         onAccepted: continueButton.clicked()
                     }
+                    // one click puts the clipboard in the field: no right-click menu or key combination needed (N-901o)
+                    EmberButton {
+                        objectName: "pasteButton"
+                        text: "Paste"
+                        onClicked: {
+                            code.forceActiveFocus();
+                            code.paste();
+                        }
+                    }
                     EmberButton {
                         id: continueButton
                         objectName: "continueButton"

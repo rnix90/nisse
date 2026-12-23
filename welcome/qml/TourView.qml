@@ -20,9 +20,11 @@ Rectangle {
 
     color: "#1b2330"
     implicitWidth: 620
-    implicitHeight: 480
+    // what the content needs (the paragraph scrolls, so it adds nothing): the window never goes below it, so nothing is squeezed onto its neighbour
+    implicitHeight: layout.implicitHeight + 56
 
     ColumnLayout {
+        id: layout
         anchors.fill: parent
         anchors.margins: 28
         spacing: 16
@@ -70,17 +72,30 @@ Rectangle {
             color: "#f6f2e9"
             font.pixelSize: 18
         }
-        Text {
-            objectName: "body"
+        // the paragraph behind More Info scrolls when it does not fit, so it never runs into the buttons under it
+        Flickable {
+            id: bodyScroll
+            objectName: "bodyScroll"
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.minimumHeight: root.more ? 60 : 0
             visible: root.more
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap
-            text: root.page.body
-            color: "#aab1bd"
-            font.pixelSize: 16
-            lineHeight: 1.15
+            clip: true
+            contentWidth: width
+            contentHeight: bodyText.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+
+            Text {
+                id: bodyText
+                objectName: "body"
+                width: bodyScroll.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: root.page.body
+                color: "#aab1bd"
+                font.pixelSize: 16
+                lineHeight: 1.15
+            }
         }
         Item {
             // keeps the buttons where they are while the paragraph is closed

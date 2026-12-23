@@ -5,7 +5,7 @@
 
 Name:           nisse-extras
 Version:        0.1
-Release:        13%{?dist}
+Release:        14%{?dist}
 Summary:        The menu of proprietary and third-party options in the first-boot wizard
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -146,6 +146,9 @@ install -Dpm 0644 %{SOURCE18} %{buildroot}%{_tmpfilesdir}/nisse-extras.conf
 %{_tmpfilesdir}/nisse-extras.conf
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-14
+- The Eye's first answer reads Cloud Model (the AI may not be Claude); its stored value is unchanged (N-901o)
+
 * Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-13
 - The post-install script used a macro that does not exist (%%tmpfiles_create_post), left as text: exit 1, and RPM 6 failed the whole image install; now %%tmpfiles_create with the file
 

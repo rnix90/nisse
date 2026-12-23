@@ -6,6 +6,7 @@ description = "Who can open Sunshine's settings page, where you set its password
 stage = "firstboot"
 order = 51
 kind = "enum"
+depends_on = "sunshine"
 default = "this-pc"
 
 [[options]]

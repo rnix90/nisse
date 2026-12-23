@@ -879,3 +879,44 @@ fn an_option_may_name_the_extras_item_it_needs() {
         assert!(parse_manifest(&with(bad)).unwrap_err().contains("needs"), "{bad}");
     }
 }
+
+// N-901o: a choice may depend on another one being on (Sunshine's web UI and start options mean nothing while Sunshine itself is off), so a front-end can
+// grey it out. The id must name a bool choice that exists.
+#[test]
+fn a_choice_may_depend_on_a_bool_choice_being_on() {
+    let plain = parse_manifest(&bool_manifest("x", 10)).unwrap();
+    assert_eq!(plain.depends_on, "");
+    let with = |id: &str| bool_manifest("y", 20).replace("kind = \"bool\"", &format!("kind = \"bool\"\ndepends_on = {id}"));
+    let m = parse_manifest(&with("\"x\"")).unwrap();
+    assert_eq!(m.depends_on, "x");
+    for bad in ["\"\"", "\"X\"", "\"two words\"", "\"-x\""] {
+        assert!(parse_manifest(&with(bad)).unwrap_err().contains("depends_on"), "{bad}");
+    }
+}
+
+#[test]
+fn the_listing_carries_what_a_choice_depends_on() {
+    let r = rig("depends-list");
+    r.add("10-x.toml", "x", 10, "bool", "true", "noop", false, "firstboot");
+    let dep = bool_manifest("y", 20).replace("kind = \"bool\"", "kind = \"bool\"\ndepends_on = \"x\"");
+    fs::write(r.manifests.join("20-y.toml"), dep).unwrap();
+    let e = r.engine();
+    let all = e.list(None);
+    assert_eq!(all[0].depends_on, "");
+    assert_eq!(all[1].depends_on, "x");
+    assert!(serde_json::to_string(&all[0]).unwrap().contains("\"depends_on\":\"\""));
+}
+
+#[test]
+fn a_dependency_on_a_choice_that_is_not_there_or_not_a_bool_is_refused_when_loading() {
+    let r = rig("depends-load");
+    r.add("10-x.toml", "x", 10, "enum", "\"a\"", "setx", true, "firstboot");
+    let dep = bool_manifest("y", 20).replace("kind = \"bool\"", "kind = \"bool\"\ndepends_on = \"x\"");
+    fs::write(r.manifests.join("20-y.toml"), &dep).unwrap();
+    let errors = nisse_choices::manifest::load_dir(&r.manifests).unwrap_err();
+    assert!(errors.iter().any(|e| e.contains("depends_on") && e.contains("bool")), "{errors:?}");
+    let ghost = bool_manifest("z", 30).replace("kind = \"bool\"", "kind = \"bool\"\ndepends_on = \"nothing\"");
+    fs::write(r.manifests.join("30-z.toml"), &ghost).unwrap();
+    let errors = nisse_choices::manifest::load_dir(&r.manifests).unwrap_err();
+    assert!(errors.iter().any(|e| e.contains("nothing")), "{errors:?}");
+}

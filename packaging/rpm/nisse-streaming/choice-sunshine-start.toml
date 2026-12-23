@@ -6,6 +6,7 @@ description = "When Sunshine starts. It only matters if you turn Sunshine on."
 stage = "firstboot"
 order = 52
 kind = "enum"
+depends_on = "sunshine"
 default = "login"
 
 [[options]]

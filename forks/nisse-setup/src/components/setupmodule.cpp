@@ -23,6 +23,20 @@ void SetupModule::setNextEnabled(bool nextEnabled)
     Q_EMIT nextEnabledChanged();
 }
 
+bool SetupModule::backEnabled() const
+{
+    return m_backEnabled;
+}
+
+void SetupModule::setBackEnabled(bool backEnabled)
+{
+    if (m_backEnabled == backEnabled) {
+        return;
+    }
+    m_backEnabled = backEnabled;
+    Q_EMIT backEnabledChanged();
+}
+
 bool SetupModule::available() const
 {
     return m_available;
