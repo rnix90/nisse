@@ -64,50 +64,12 @@ QString WindowsPaths::annotate(const QString &text) const
 
 QVector<WindowsPaths::Drive> WindowsPaths::parseDrives(const QByteArray &output)
 {
-    QVector<Drive> drives;
-    for (const QString &line : QString::fromUtf8(output).split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
-        if (line.size() < 3 || !line[0].isLetter() || line[1] != QLatin1Char(':'))
-            continue;
-        // "D: Data (D:) /mnt/data": the mount is what follows "(D:) ", and it may hold spaces
-        const QString marker = QStringLiteral("(%1:) ").arg(line[0]);
-        const int at = line.indexOf(marker);
-        if (at < 0)
-            continue;
-        drives.append({line[0].toUpper(), line.mid(at + marker.size()).trimmed()});
-    }
-    return drives;
-}
-
-static QString backslashed(const QString &rest)
-{
-    QString out = rest;
-    out.replace(QLatin1Char('/'), QLatin1Char('\\'));
-    return out;
+    return Nisse::PathView::parseDrives(output);
 }
 
 QString WindowsPaths::windowsPath(const QString &path, const QString &home, const QVector<Drive> &drives)
 {
-    auto under = [&path](const QString &base) { return path == base || path.startsWith(base + QLatin1Char('/')); };
-    // the person's own home first (it may not be under /home), then any home folder
-    if (!home.isEmpty() && under(home))
-        return QStringLiteral("C:\\Users\\%1").arg(QDir(home).dirName()) + backslashed(path.mid(home.size()));
-    if (path.startsWith(QStringLiteral("/home/"))) {
-        const QString rest = path.mid(6);
-        return QStringLiteral("C:\\Users\\") + backslashed(rest);
-    }
-    // another drive: the longest mount that holds the path
-    const Drive *best = nullptr;
-    for (const Drive &d : drives) {
-        if (d.mount == QLatin1String("/") || d.mount.isEmpty() || !under(d.mount))
-            continue;
-        if (!best || d.mount.size() > best->mount.size())
-            best = &d;
-    }
-    if (best) {
-        const QString rest = path.mid(best->mount.size());
-        return QStringLiteral("%1:").arg(best->letter) + (rest.isEmpty() ? QStringLiteral("\\") : backslashed(rest));
-    }
-    return QStringLiteral("C:") + backslashed(path);
+    return Nisse::PathView::windowsPath(path, home, drives);
 }
 
 static const QRegularExpression &pathPattern()

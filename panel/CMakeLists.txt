@@ -9,6 +9,9 @@ find_package(KF6IdleTime REQUIRED) # the panel tells the quiet updater when the 
 find_package(LayerShellQt REQUIRED) # the sidebar is a layer-shell surface (N-415a); layer-shell-qt-devel in the build VM
 qt_standard_project_setup(REQUIRES 6.5)
 
+# N-925j: the Windows-style path translation is libnisse-pathview's, built into the panel from the same sources (one copy of the code)
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../pathview ${CMAKE_CURRENT_BINARY_DIR}/pathview)
+
 qt_add_executable(nisse-panel src/main.cpp)
 qt_add_qml_module(nisse-panel
     URI Nisse.Panel
@@ -20,7 +23,7 @@ qt_add_qml_module(nisse-panel
             src/TrayState.h src/TrayState.cpp src/TrayItem.h src/TrayItem.cpp src/TrayCounts.h src/SecretStore.h src/SecretStore.cpp src/ChoiceStore.h src/ChoiceStore.cpp
             src/SetupText.h src/SetupText.cpp src/WindowsPaths.h src/WindowsPaths.cpp src/AiSetup.h src/AiSetup.cpp src/UpdateOffer.h src/UpdateOffer.cpp src/IdleReporter.h src/IdleReporter.cpp src/MachineExport.h src/MachineExport.cpp src/TpmUnlock.h src/TpmUnlock.cpp
 )
-target_link_libraries(nisse-panel PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Network LayerShellQt::Interface KF6::IdleTime)
+target_link_libraries(nisse-panel PRIVATE nisse-pathview-static Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Network LayerShellQt::Interface KF6::IdleTime)
 install(TARGETS nisse-panel RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 enable_testing()
@@ -49,7 +52,7 @@ add_test(NAME tst_choicestore COMMAND tst_choicestore)
 # N-925e: Windows-style paths in the AI's replies for the Windows-like experience.
 add_executable(tst_windowspaths tests/tst_windowspaths.cpp src/WindowsPaths.cpp)
 target_include_directories(tst_windowspaths PRIVATE src)
-target_link_libraries(tst_windowspaths PRIVATE Qt6::Test Qt6::Core)
+target_link_libraries(tst_windowspaths PRIVATE nisse-pathview-static Qt6::Test Qt6::Core)
 add_test(NAME tst_windowspaths COMMAND tst_windowspaths)
 
 # The sentence about the first-boot fetch of Claude Code, for each state the daemon reports (N-515d).

@@ -47,6 +47,7 @@
     <package name="nisse-choices"/>
     <package name="nisse-experience"/>
     <package name="nisse-drives"/>
+    <package name="nisse-pathview"/>
     <package name="nisse-programs"/>
     <package name="nisse-installed-programs"/>
     <package name="nisse-swap"/>

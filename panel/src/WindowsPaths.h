@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 
+#include "pathview.h"
+
 #include <QObject>
 #include <QString>
 #include <QVector>
@@ -17,11 +19,8 @@ class WindowsPaths : public QObject
     Q_PROPERTY(bool ready READ ready NOTIFY changed)
 
 public:
-    struct Drive
-    {
-        QChar letter;
-        QString mount;
-    };
+    // the drive type and the path translation are libnisse-pathview's (N-925j); this class adds the prose around them
+    using Drive = Nisse::PathView::Drive;
 
     explicit WindowsPaths(const QString &experience = QStringLiteral("/usr/bin/nisse-experience"),
                           const QString &drives = QStringLiteral("/usr/bin/nisse-drive-letters"), const QString &home = QString(), QObject *parent = nullptr);

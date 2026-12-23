@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        59%{?dist}
+Release:        60%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -81,6 +81,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-60
+- The Windows-style path translation is libnisse-pathview's, built into the panel from the same sources (N-925j)
+
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-59
 - The Set Up card follows the provider picked at setup (N-921g): for OpenAI, Google and xAI Grok Build it reads "Set Up Your AI" or "Sign In to NAME" and checks the program and the sign-in mark, never Claude Code; the local model and Other API Key show no card
 

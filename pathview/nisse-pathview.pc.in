@@ -1,0 +1,9 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+libdir=@CMAKE_INSTALL_FULL_LIBDIR@
+includedir=@CMAKE_INSTALL_FULL_INCLUDEDIR@/nisse
+
+Name: nisse-pathview
+Description: Real paths and Windows-style text for nisse's Windows-like experience
+Version: @PROJECT_VERSION@
+Libs: -L${libdir} -lnisse-pathview
+Cflags: -I${includedir}
