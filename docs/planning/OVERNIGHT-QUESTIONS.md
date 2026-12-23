@@ -23,3 +23,8 @@ Newest at the bottom.
 - N-921j: the gateway was chosen against my recommendation. The candidates found: claude-code-router (MIT, Node 22 or newer, listens on loopback by default), LiteLLM (Python; its
   license split and Fedora packaging NOT confirmed) and Bifrost (Apache-2.0, Go); Anthropic's own docs say they do not support routing Claude Code to non-Claude models through a gateway.
   The spike (N-921j) compares them and comes back with a recommendation before building.
+
+## 2. N-940: approve the AI Native shell design (when you have time; nothing waits on it but the build)
+`docs/superpowers/specs/2026-12-23-ai-native-shell-design.md` is written from your eight decisions and the spike. Lines marked (call) are my choices for you to check, the biggest being: the panel gets a pinned mode that
+reserves its width; Archive has an undo; the Plasma toast stays by default; the watch list is added from the window's title bar menu; the install question maps to a base mode plus an AI Native preference. Recommended: read the
+Design section and the (call) lines only. Then say approved, or what to change. After approval I write the build plan and build the whole thing.
