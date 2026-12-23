@@ -118,6 +118,8 @@ struct Core {
     screen_order: Arc<tokio::sync::Mutex<()>>,
     /// Touched by the screen service while this account's AI uses the screen.
     screen_mark: Option<PathBuf>,
+    /// The items of the AI Native shell's Actions column (N-940); none when the shell is not in use.
+    inbox: Option<Arc<std::sync::Mutex<nisse_inbox::Store>>>,
     /// What the first-boot fetch of Claude Code last said (N-218).
     fetch_status: PathBuf,
     /// What `nisse-win-run` is doing for Windows programs: one word in a file (N-927g).
@@ -511,6 +513,7 @@ impl Daemon {
                 screen_socket: None,
                 screen_order: Arc::default(),
                 screen_mark: None,
+                inbox: None,
                 fetch_status: crate::state::default_fetch_status_path(),
                 windows_status: crate::state::default_windows_status_path(),
                 events: Arc::new(EventLog::in_memory()),
@@ -649,6 +652,12 @@ impl Daemon {
             self.core
                 .audit(None, "daemon", "state-warning", serde_json::json!({ "error": warning }));
         }
+        self
+    }
+
+    /// The items behind New Messages and To-Do (N-940); the notification monitor adds to the same store.
+    pub fn with_inbox(mut self, store: Arc<std::sync::Mutex<nisse_inbox::Store>>) -> Daemon {
+        self.core.inbox = Some(store);
         self
     }
 
@@ -1113,6 +1122,39 @@ fn approval_json(approval: &Approval) -> String {
 
 fn approval_error(e: DecideError) -> zbus::fdo::Error {
     zbus::fdo::Error::Failed(e.to_string())
+}
+
+fn item_state(word: &str) -> Option<nisse_inbox::State> {
+    use nisse_inbox::State;
+    match word {
+        "new" => Some(State::New),
+        "todo" => Some(State::Todo),
+        "archived" => Some(State::Archived),
+        "answered" => Some(State::Answered),
+        _ => None,
+    }
+}
+
+/// The states a `ListItems` call asks for; the new ones when the text is empty, unreadable or names none that exist.
+fn parse_item_states(json: &str) -> Vec<nisse_inbox::State> {
+    let wanted: Vec<nisse_inbox::State> = serde_json::from_str::<Vec<String>>(json).unwrap_or_default().iter().filter_map(|w| item_state(w)).collect();
+    if wanted.is_empty() {
+        vec![nisse_inbox::State::New]
+    } else {
+        wanted
+    }
+}
+
+/// Emits `ItemsChanged` whenever the notification monitor adds an item (N-940). Call once after the daemon is served.
+pub async fn forward_inbox_signals(connection: &zbus::Connection, mut changed: mpsc::UnboundedReceiver<()>) -> zbus::Result<()> {
+    let iface = connection.object_server().interface::<_, Daemon>("/org/nisse/Daemon1").await?;
+    let emitter = iface.signal_emitter().to_owned();
+    tokio::spawn(async move {
+        while changed.recv().await.is_some() {
+            let _ = Daemon::items_changed(&emitter).await;
+        }
+    });
+    Ok(())
 }
 
 /// Emits `KillSwitchChanged` whenever the switch is turned on or off. Call once after the daemon is served.
@@ -2541,6 +2583,38 @@ impl Daemon {
     /// The AI asks the person for a secret (N-706): the panel shows a password box for `name`, saying `why`.
     #[zbus(signal)]
     async fn secret_requested(emitter: &SignalEmitter<'_>, id: &str, name: &str, why: &str, session: &str) -> zbus::Result<()>;
+
+    /// New Messages and To-Do (N-940): the items in the given states as a JSON array of the protocol's `InboxItem`, newest first. `states_json` is a JSON array of
+    /// `new`, `todo`, `archived` and `answered`; empty or unreadable means the new ones. Empty when the AI Native shell is not in use.
+    async fn list_items(&self, states_json: &str) -> String {
+        let Some(inbox) = &self.core.inbox else { return "[]".to_string() };
+        let items = inbox.lock().map(|store| store.list(&parse_item_states(states_json))).unwrap_or_default();
+        serde_json::to_string(&items).unwrap_or_else(|_| "[]".to_string())
+    }
+
+    /// Moves an item to a state (`todo`, `archived`, `answered`, or `new` again). False for an unknown item or state. Signals `ItemsChanged`.
+    async fn set_item_state(&self, id: &str, state: &str, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) -> bool {
+        let (Some(inbox), Some(state)) = (&self.core.inbox, item_state(state)) else { return false };
+        let done = inbox.lock().map(|mut store| store.set_state(id, state).is_ok()).unwrap_or(false);
+        if done {
+            let _ = Self::items_changed(&emitter).await;
+        }
+        done
+    }
+
+    /// Reverts the last change made to an item since the daemon started (the Archive undo); returns that item's id, or an empty string when there was nothing to undo.
+    async fn undo_last_item_change(&self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) -> String {
+        let Some(inbox) = &self.core.inbox else { return String::new() };
+        let id = inbox.lock().ok().and_then(|mut store| store.undo_last()).unwrap_or_default();
+        if !id.is_empty() {
+            let _ = Self::items_changed(&emitter).await;
+        }
+        id
+    }
+
+    /// An item was added or changed: clients call `ListItems` again.
+    #[zbus(signal)]
+    async fn items_changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 
     /// The session list changed (made, renamed or closed): clients call `ListSessions` again.
     #[zbus(signal)]

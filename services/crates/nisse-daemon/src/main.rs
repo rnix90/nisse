@@ -101,6 +101,17 @@ async fn main() -> zbus::Result<()> {
     let kill = daemon.killswitch();
     let usage_refresher = daemon.usage_refresher();
     let remote = daemon.remote();
+    // The items of the AI Native shell's Actions column (N-940): kept in the person's data folder, fed by the notification monitor below.
+    let inbox = match nisse_inbox::Store::open(&nisse_daemon::inbox::default_inbox_dir()) {
+        Ok(store) => Some(Arc::new(std::sync::Mutex::new(store))),
+        Err(error) => {
+            eprintln!("nisse-daemon: the inbox could not be opened: {error}");
+            None
+        }
+    };
+    if let Some(store) = &inbox {
+        daemon = daemon.with_inbox(Arc::clone(store));
+    }
     let connection = zbus::connection::Builder::session()?
         .name("org.nisse.Daemon1")?
         .serve_at("/org/nisse/Daemon1", daemon)?
@@ -112,6 +123,19 @@ async fn main() -> zbus::Result<()> {
         nisse_daemon::dbus::forward_screen_use(&connection, mark).await?;
     }
     nisse_daemon::dbus::forward_usage_signals(&connection, usage).await?;
+    if let Some(store) = inbox {
+        let (changed, items_changed) = tokio::sync::mpsc::unbounded_channel();
+        nisse_daemon::dbus::forward_inbox_signals(&connection, items_changed).await?;
+        // notifications are kept only while the person has AI Native on
+        let enabled = Arc::new(nisse_daemon::inbox::CachedFlag::new(Duration::from_secs(10), || {
+            nisse_shellmode::Paths::from_env().effective_choice().ai_native
+        }));
+        tokio::spawn(async move {
+            if let Err(error) = nisse_daemon::inbox::run_monitor(store, enabled, changed).await {
+                eprintln!("nisse-daemon: the notification monitor stopped: {error}");
+            }
+        });
+    }
     nisse_daemon::dbus::forward_killswitch_signals(&connection, Arc::clone(&kill)).await?;
     // The limits are only known after a turn; read them once now so a status bar has something to show.
     tokio::spawn(async move {

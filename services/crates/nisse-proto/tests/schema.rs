@@ -8,7 +8,8 @@ use std::fs;
 use std::path::PathBuf;
 
 use nisse_proto::{
-    Approval, ApprovalState, AuditRecord, Device, Event, EventKind, EventsPage, Keep, Role, Session, SignedRequest,
+    Approval, ApprovalState, AuditRecord, Device, Event, EventKind, EventsPage, InboxItem, InboxState, Keep, Role, Session,
+    SignedRequest,
 };
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::{json, Value};
@@ -251,6 +252,24 @@ fn an_audit_record_that_was_changed_before_it_was_saved_validates_and_round_trip
     round_trip("AuditRecord", only_cut);
 }
 
+#[test]
+fn inbox_items_round_trip_and_validate() {
+    for state in [InboxState::New, InboxState::Todo, InboxState::Archived, InboxState::Answered] {
+        round_trip(
+            "InboxItem",
+            InboxItem {
+                id: "0123456789abcdef0123456789abcdef".into(),
+                source: "Teams".into(),
+                sender: "Dana".into(),
+                summary: "Standup in 10 minutes".into(),
+                at_ms: 1_794_700_000_000,
+                state,
+            },
+        );
+    }
+    assert_eq!(serde_json::to_value(InboxState::Todo).unwrap(), json!("todo"), "states are lower case words in the JSON");
+}
+
 fn device(revoked: bool) -> Device {
     Device {
         id: "0123456789abcdef0123456789abcdef".into(),
@@ -424,6 +443,8 @@ fn the_schema_describes_exactly_the_types_the_crate_exports() {
             "Device",
             "Event",
             "EventsPage",
+            "InboxItem",
+            "InboxState",
             "Keep",
             "Role",
             "Session",

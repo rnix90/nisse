@@ -242,6 +242,31 @@ pub struct Device {
     pub revoked_at: Option<i64>,
 }
 
+/// Where an item of the AI Native shell's Actions column stands (N-940).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InboxState {
+    New,
+    Todo,
+    Archived,
+    Answered,
+}
+
+/// One item of New Messages or To-Do as the daemon lists it (`ListItems`): a sender and one line, never the full text (N-940).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InboxItem {
+    /// 32 hex characters, a hash of what the item is, so two devices that saw the same thing agree on it.
+    pub id: String,
+    /// The app it came from.
+    pub source: String,
+    pub sender: String,
+    /// One line, at most 160 characters.
+    pub summary: String,
+    /// Unix milliseconds.
+    pub at_ms: u64,
+    pub state: InboxState,
+}
+
 /// A call from a paired device: what it wants, signed with its private key (`DeviceCall`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SignedRequest {

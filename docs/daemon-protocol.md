@@ -23,6 +23,7 @@ that carries it; another transport carries the same JSON.
 | `Event` | one thing that happened in a session, with a per-session number `seq` (see below): `type` is `user_message` or `chunk` (with `text`), `error` (with `message`) or `done` | `EventsSince`, the `SessionEvent` signal |
 | `EventsPage` | the answer to "events since N": `session`, `events`, `after`, `last_seq`, `gap` | `EventsSince` |
 | `Device` | a paired device: `id`, `name`, `role` (`full` or `approver`), `public_key_hex`, `created_at`, `last_seen`, `revoked_at` | `ListDevices`, `CompletePairing` |
+| `InboxItem` | one item of New Messages or To-Do in the AI Native shell (N-940): `id`, `source`, `sender`, `summary` (one line, at most 160 characters), `at_ms`, `state` (`new`, `todo`, `archived`, `answered`) | `ListItems` |
 | `SignedRequest` | a call from a paired device: `device_id`, `ts_ms`, `nonce`, `method`, `args_json`, `signature_hex` | `DeviceCall` |
 
 ## Events, and catching up
@@ -106,6 +107,9 @@ arguments name the client device (required where listed); the pairing in N-221 w
 | `RefreshUsage` | reads the limits now (no model call) and returns the same JSON plus `refreshed` |
 | `GetRemoteAccess` | whether remote access is on and its server is up |
 | `SetRemoteAccess(enabled)` | turns remote access on or off |
+| `ListItems(states_json)` | the items of the Actions column in the given states (a JSON array of state words; empty means the new ones), newest first; a JSON array of `InboxItem` (N-940) |
+| `SetItemState(id, state)` | moves an item to `todo`, `archived`, `answered` or back to `new`; false for an unknown item or state; signals `ItemsChanged` |
+| `UndoLastItemChange` | reverts the last item change made since the daemon started (the Archive undo); returns the item's id, or an empty string |
 | `GetKillSwitch` | whether all AI activity is stopped |
 | `GetScreenUse` | whether the AI used the screen in the last few seconds (N-621) |
 | `EngageKillSwitch(by, reason)` | stops everything at once |

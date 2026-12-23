@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        57%{?dist}
+Release:        58%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -153,6 +153,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-58
+- The inbox of the AI Native shell: a notification monitor feeding items (kept only while AI Native is on), ListItems, SetItemState, UndoLastItemChange and ItemsChanged (N-940)
+
 * Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-57
 - Grok Build and Antigravity drivers, written from the vendors' documentation and never seen running (N-921e, N-921d): Grok's managed hooks in /etc/grok, the guard and audit hooks read Grok's and Antigravity's payloads, the backend kind gemini is now antigravity, and the daemon keeps nisse's hooks in Antigravity's hooks file before each turn
 - N-923k: an Ollama model of under 7 billion parameters (the packed-in one) answers chat only whatever the internet, one of 7 or more gets tools unless `tools = false` is set on its backend; the size is asked of Ollama and remembered; GetConfig tells the panel each model's size; the offline line now says it cannot change the computer (N-923j)

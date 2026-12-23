@@ -23,6 +23,25 @@
         "revoked_at": {"type": ["integer", "null"]}
       }
     },
+    "InboxState": {
+      "description": "Where an item of the Actions column stands.",
+      "type": "string",
+      "enum": ["new", "todo", "archived", "answered"]
+    },
+    "InboxItem": {
+      "description": "One item of New Messages or To-Do: a sender and one line, never the full text.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "source", "sender", "summary", "at_ms", "state"],
+      "properties": {
+        "id": {"type": "string"},
+        "source": {"type": "string"},
+        "sender": {"type": "string"},
+        "summary": {"type": "string"},
+        "at_ms": {"type": "integer"},
+        "state": {"$ref": "#/definitions/InboxState"}
+      }
+    },
     "SignedRequest": {
       "description": "A call from a paired device. signature_hex signs the bytes: nisse-v1, then device_id, ts_ms, nonce, method and args_json, one per line, joined by newlines.",
       "type": "object",

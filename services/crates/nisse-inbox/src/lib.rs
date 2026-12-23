@@ -3,6 +3,7 @@
 //! No D-Bus and no UI here; the daemon feeds it and the shell reads it (docs/superpowers/plans/2026-12-23-ai-native-shell.md).
 mod item;
 mod store;
+pub mod notify;
 
 pub use item::{item_id, Item, State};
 pub use store::{Store, StoreError};

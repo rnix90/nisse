@@ -10,6 +10,7 @@ pub mod dbus;
 pub mod devices;
 pub mod events;
 pub mod grok;
+pub mod inbox;
 pub mod killswitch;
 pub mod provider;
 pub mod remote;
