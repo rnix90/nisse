@@ -265,6 +265,24 @@ pub struct InboxItem {
     /// Unix milliseconds.
     pub at_ms: u64,
     pub state: InboxState,
+    /// `message` or `task` (N-940d).
+    #[serde(default)]
+    pub kind: InboxKind,
+    /// When the person last decided something about it, Unix milliseconds; 0 when they have not.
+    #[serde(default)]
+    pub decided_ms: u64,
+    /// The app's name for people when `source` is not one: a phone sends its package name as the source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+}
+
+/// A message that arrived, or a task the person wrote (N-940d).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InboxKind {
+    #[default]
+    Message,
+    Task,
 }
 
 /// A call from a paired device: what it wants, signed with its private key (`DeviceCall`).

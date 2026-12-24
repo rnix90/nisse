@@ -18,6 +18,12 @@ pub struct WatchList {
     apps: Vec<String>,
 }
 
+/// The one spelling of an application id: a desktop file's name without its ending. The title bar, the widget and the AI name an app either way, and the window reader
+/// matches on the id's last word.
+pub fn plain_id(app_id: &str) -> &str {
+    app_id.strip_suffix(".desktop").unwrap_or(app_id)
+}
+
 fn valid(app_id: &str) -> bool {
     !app_id.is_empty() && app_id.len() <= 128 && app_id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '+'))
 }
@@ -28,6 +34,7 @@ impl WatchList {
         fs::create_dir_all(dir)?;
         let file = dir.join("watched.json");
         let mut apps: Vec<String> = fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        apps.iter_mut().for_each(|a| *a = plain_id(a).to_string()); // the title bar of 2026-12-24 wrote the ending
         apps.retain(|a| valid(a));
         apps.sort();
         apps.dedup();
@@ -44,6 +51,7 @@ impl WatchList {
 
     /// Puts an app on the list (a second add changes nothing). An id that is not a plain app id (letters, digits, dot, dash, underscore, plus) is refused.
     pub fn add(&mut self, app_id: &str) -> io::Result<()> {
+        let app_id = plain_id(app_id);
         if !valid(app_id) {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "that is not an application id"));
         }
@@ -57,6 +65,7 @@ impl WatchList {
 
     /// Takes an app off the list (nothing happens for one that is not on it).
     pub fn remove(&mut self, app_id: &str) -> io::Result<()> {
+        let app_id = plain_id(app_id);
         let before = self.apps.len();
         self.apps.retain(|a| a != app_id);
         if self.apps.len() != before {
@@ -66,7 +75,7 @@ impl WatchList {
     }
 
     pub fn contains(&self, app_id: &str) -> bool {
-        self.apps.iter().any(|a| a == app_id)
+        self.apps.iter().any(|a| a == plain_id(app_id))
     }
 
     /// The listed apps, sorted.

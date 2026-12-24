@@ -17,7 +17,7 @@ function makeWatcher(workspace, callDBus) {
         if (name === "" || !/^[A-Za-z0-9._+-]{1,120}$/.test(name)) {
             return "";
         }
-        return /\.desktop$/.test(name) ? name : name + ".desktop";
+        return name.replace(/\.desktop$/, ""); // the watch list names an app without the ending
     }
 
     function takesPart(w) {

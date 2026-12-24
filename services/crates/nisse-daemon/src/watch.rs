@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use nisse_inbox::watchlist::{read_watched, WatchList, WindowReader};
-use nisse_inbox::{item_id, Item, State, Store};
+use nisse_inbox::{day_of, item_id, Item, Kind, State, Store};
 
 /// Turns the text of a window into the line an item shows. The real one asks a model; tests answer with the first sentence.
 pub trait Summarizer {
@@ -29,8 +29,6 @@ fn fingerprint(text: &str) -> u64 {
     h
 }
 
-const DAY_MS: u64 = 86_400_000;
-
 /// One round: reads the listed apps, summarizes the ones whose text changed and adds an item for each. Returns how many items were added.
 pub fn poll_once(list: &WatchList, reader: &dyn WindowReader, summarizer: &dyn Summarizer, store: &mut Store, state: &mut PollState, now_ms: u64) -> usize {
     let mut added = 0;
@@ -46,8 +44,8 @@ pub fn poll_once(list: &WatchList, reader: &dyn WindowReader, summarizer: &dyn S
             continue;
         }
         // the id leaves out the minute, so a restart on the same day does not add the same line again
-        let id = item_id(&app, &sender, now_ms / DAY_MS, &line);
-        if store.add(Item { id, source: app, sender, summary: line, at_ms: now_ms, state: State::New }) {
+        let id = item_id(&app, &sender, day_of(now_ms), &line);
+        if store.add(Item { id, source: app, sender, summary: line, at_ms: now_ms, state: State::New, kind: Kind::Message, decided_ms: 0, label: None }) {
             added += 1;
         }
     }

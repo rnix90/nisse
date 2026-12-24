@@ -66,10 +66,10 @@ TestCase {
     function test_the_buttons_follow_the_watch_list_at_the_start() {
         var konsole = makeWindow("org.kde.konsole", true)
         var kate = makeWindow("org.kde.kate", true)
-        begin(["org.kde.konsole.desktop"], [konsole, kate])
+        begin(["org.kde.konsole"], [konsole, kate])
         verify(konsole.onAllDesktops, "a watched app's window is lit")
         verify(!kate.onAllDesktops)
-        compare(calls.indexOf("WatchApp:org.kde.konsole.desktop"), -1, "showing the state is not a press")
+        compare(calls.indexOf("WatchApp:org.kde.konsole"), -1, "showing the state is not a press")
         compare(calls.filter(function (c) { return c.indexOf("WatchApp") === 0 || c.indexOf("UnwatchApp") === 0 }).length, 0)
     }
 
@@ -77,16 +77,16 @@ TestCase {
         var kate = makeWindow("org.kde.kate", true)
         begin([], [kate])
         kate.onAllDesktops = true
-        verify(calls.indexOf("WatchApp:org.kde.kate.desktop") >= 0, calls.join())
+        verify(calls.indexOf("WatchApp:org.kde.kate") >= 0, calls.join())
         verify(kate.onAllDesktops, "it stays lit")
         compare(watchedList.length, 1)
     }
 
     function test_a_press_on_a_lit_button_stops_watching() {
         var konsole = makeWindow("org.kde.konsole", true)
-        begin(["org.kde.konsole.desktop"], [konsole])
+        begin(["org.kde.konsole"], [konsole])
         konsole.onAllDesktops = false
-        verify(calls.indexOf("UnwatchApp:org.kde.konsole.desktop") >= 0, calls.join())
+        verify(calls.indexOf("UnwatchApp:org.kde.konsole") >= 0, calls.join())
         verify(!konsole.onAllDesktops)
         compare(watchedList.length, 0)
     }
@@ -116,7 +116,7 @@ TestCase {
     }
 
     function test_a_window_opened_later_is_lit_when_its_app_is_watched() {
-        begin(["org.kde.dolphin.desktop"], [])
+        begin(["org.kde.dolphin"], [])
         var dolphin = makeWindow("org.kde.dolphin", true)
         windows = [dolphin]
         addedHandlers[0](dolphin)
@@ -125,13 +125,13 @@ TestCase {
 
     function test_a_refresh_follows_a_change_made_somewhere_else() {
         var konsole = makeWindow("org.kde.konsole", true)
-        var watcher = begin(["org.kde.konsole.desktop"], [konsole])
+        var watcher = begin(["org.kde.konsole"], [konsole])
         verify(konsole.onAllDesktops)
         watchedList = []
         watcher.refresh()
         verify(!konsole.onAllDesktops, "taken off the list by the widget: the button goes out")
         compare(calls.filter(function (c) { return c.indexOf("UnwatchApp") === 0 }).length, 0, "and that is not sent back as a press")
-        watchedList = ["org.kde.konsole.desktop"]
+        watchedList = ["org.kde.konsole"]
         watcher.refresh()
         verify(konsole.onAllDesktops)
     }

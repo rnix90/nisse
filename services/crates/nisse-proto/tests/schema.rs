@@ -8,7 +8,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use nisse_proto::{
-    Approval, ApprovalState, AuditRecord, Device, Event, EventKind, EventsPage, InboxItem, InboxState, Keep, Role, Session,
+    Approval, ApprovalState, AuditRecord, Device, Event, EventKind, EventsPage, InboxItem, InboxKind, InboxState, Keep, Role, Session,
     SignedRequest,
 };
 use serde::{de::DeserializeOwned, Serialize};
@@ -264,6 +264,9 @@ fn inbox_items_round_trip_and_validate() {
                 summary: "Standup in 10 minutes".into(),
                 at_ms: 1_794_700_000_000,
                 state,
+                kind: if state == InboxState::Todo { InboxKind::Task } else { InboxKind::Message },
+                decided_ms: 7,
+                label: (state == InboxState::New).then(|| "Teams".to_string()),
             },
         );
     }
@@ -444,6 +447,7 @@ fn the_schema_describes_exactly_the_types_the_crate_exports() {
             "Event",
             "EventsPage",
             "InboxItem",
+            "InboxKind",
             "InboxState",
             "Keep",
             "Role",

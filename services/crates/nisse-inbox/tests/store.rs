@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // N-940 task 5: the items of the Actions column (New Messages, To-Do) and where they are kept.
-use nisse_inbox::{item_id, Item, State, Store, StoreError};
+use nisse_inbox::{item_id, Item, Kind, State, Store, StoreError};
 use std::fs;
 use std::path::PathBuf;
 
@@ -12,7 +12,7 @@ fn scratch(name: &str) -> PathBuf {
 }
 
 fn item(source: &str, sender: &str, at_ms: u64, text: &str) -> Item {
-    Item { id: item_id(source, sender, at_ms, text), source: source.into(), sender: sender.into(), summary: text.into(), at_ms, state: State::New }
+    Item { id: item_id(source, sender, at_ms, text), source: source.into(), sender: sender.into(), summary: text.into(), at_ms, state: State::New, kind: Kind::Message, decided_ms: 0, label: None }
 }
 
 #[test]
@@ -40,7 +40,7 @@ fn archive_hides_from_the_new_list() {
     let it = item("Mail", "Ann", 1, "Invoice");
     let id = it.id.clone();
     s.add(it);
-    s.set_state(&id, State::Archived).unwrap();
+    s.set_state(&id, State::Archived, 100).unwrap();
     assert!(s.list(&[State::New]).is_empty());
     assert_eq!(s.list(&[State::Archived]).len(), 1);
     assert_eq!(s.list(&[State::New, State::Archived, State::Todo, State::Answered]).len(), 1);
@@ -52,13 +52,13 @@ fn undo_last_restores_the_state_before_the_last_change() {
     let it = item("Mail", "Ann", 1, "Invoice");
     let id = it.id.clone();
     s.add(it);
-    s.set_state(&id, State::Todo).unwrap();
-    s.set_state(&id, State::Archived).unwrap();
-    assert_eq!(s.undo_last(), Some(id.clone()));
+    s.set_state(&id, State::Todo, 100).unwrap();
+    s.set_state(&id, State::Archived, 100).unwrap();
+    assert_eq!(s.undo_last(200), Some(id.clone()));
     assert_eq!(s.get(&id).unwrap().state, State::Todo);
-    assert_eq!(s.undo_last(), Some(id.clone()));
+    assert_eq!(s.undo_last(200), Some(id.clone()));
     assert_eq!(s.get(&id).unwrap().state, State::New);
-    assert_eq!(s.undo_last(), None, "nothing left to undo");
+    assert_eq!(s.undo_last(200), None, "nothing left to undo");
 }
 
 #[test]
@@ -80,7 +80,7 @@ fn reopening_the_store_keeps_items_and_states() {
         let it = item("Teams", "Dana", 5, "Lunch?");
         id = it.id.clone();
         s.add(it);
-        s.set_state(&id, State::Todo).unwrap();
+        s.set_state(&id, State::Todo, 100).unwrap();
     }
     let s = Store::open(&dir).unwrap();
     assert_eq!(s.get(&id).unwrap().state, State::Todo);
@@ -105,6 +105,6 @@ fn a_corrupt_line_is_skipped_not_fatal() {
 #[test]
 fn an_unknown_id_is_an_error_not_a_panic() {
     let mut s = Store::open(&scratch("unknown")).unwrap();
-    assert!(matches!(s.set_state("nope", State::Archived), Err(StoreError::NotFound)));
+    assert!(matches!(s.set_state("nope", State::Archived, 100), Err(StoreError::NotFound)));
     assert!(s.get("nope").is_none());
 }

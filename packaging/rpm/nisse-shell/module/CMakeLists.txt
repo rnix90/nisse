@@ -9,14 +9,14 @@ include(GNUInstallDirs)
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 DBus Test QuickTest)
 find_package(KF6Config REQUIRED) # kf6-kconfig-devel: KDesktopFile reads the .desktop files
 
-set(NISSE_SHELL_SOURCES src/AppsModel.cpp src/InboxModel.cpp src/DBusInboxSource.cpp src/WidgetLoader.cpp src/JobsModel.cpp src/ChangeController.cpp src/DBusChangeSource.cpp src/LookSettings.cpp)
+set(NISSE_SHELL_SOURCES src/AppsModel.cpp src/InboxModel.cpp src/DBusInboxSource.cpp src/WidgetLoader.cpp src/JobsModel.cpp src/ChangeController.cpp src/DBusChangeSource.cpp src/LookSettings.cpp src/WidgetChoices.cpp)
 
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(nisse_shell
     URI Nisse.Shell
     VERSION 1.0
     PLUGIN_TARGET nisse_shellplugin
-    SOURCES ${NISSE_SHELL_SOURCES} src/AppsModel.h src/InboxModel.h src/DBusInboxSource.h src/WidgetLoader.h src/JobsModel.h src/ChangeController.h src/DBusChangeSource.h src/LookSettings.h
+    SOURCES ${NISSE_SHELL_SOURCES} src/AppsModel.h src/InboxModel.h src/DBusInboxSource.h src/WidgetLoader.h src/JobsModel.h src/ChangeController.h src/DBusChangeSource.h src/LookSettings.h src/WidgetChoices.h
     QML_FILES qml/Theme.qml qml/NisseButton.qml qml/SectionHeading.qml qml/EmptyState.qml qml/ChangeThisBox.qml qml/KeepBar.qml qml/ToastRule.qml qml/ApplicationsColumn.qml qml/ActionsColumn.qml qml/ActivationsColumn.qml
     OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/Nisse/Shell
 )

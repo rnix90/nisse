@@ -44,6 +44,7 @@ DaemonClient::DaemonClient(QObject *parent)
     bus.connect(kService, kPath, kInterface, QStringLiteral("SessionsChanged"), this, SLOT(onSessionsChanged()));
     bus.connect(kService, kPath, kInterface, QStringLiteral("UsageChanged"), this, SLOT(onUsageChanged(QString)));
     bus.connect(kService, kPath, kInterface, QStringLiteral("DevicesChanged"), this, SLOT(onDevicesChanged()));
+    bus.connect(kService, kPath, kInterface, QStringLiteral("SyncChanged"), this, SIGNAL(syncChanged()));
     bus.connect(kService, kPath, kInterface, QStringLiteral("SecretRequested"), this,
                 SIGNAL(secretRequested(QString, QString, QString, QString)));
     bus.connect(kService, kPath, kInterface, QStringLiteral("KillSwitchChanged"), this,
@@ -573,6 +574,18 @@ void DaemonClient::enableNotifications(std::function<bool()> windowActive)
 void DaemonClient::onRemoteAccessChanged(const QString &json)
 {
     emit remoteAccessChanged(json);
+}
+
+QString DaemonClient::sync()
+{
+    QDBusReply<QString> reply = invoke(QStringLiteral("GetSync"));
+    return reply.isValid() ? reply.value() : QString();
+}
+
+QString DaemonClient::setSync(bool on)
+{
+    const QDBusMessage reply = confirmed(QStringLiteral("SetSync"), on);
+    return reply.type() == QDBusMessage::ReplyMessage ? QString() : reply.errorMessage();
 }
 
 QString DaemonClient::startPairing(const QString &name, bool approverOnly)

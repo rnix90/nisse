@@ -13,6 +13,8 @@ ColumnLayout {
     // The person's "Change This" requests and their Keep? prompt; the daemon's unless a test gives one
     property ChangeController change: ChangeController {}
     readonly property bool keepBarShown: keepBar.shown
+    // What the daemon keeps and a paired phone shares (N-940d); it stands before the shell's own setting
+    property WidgetChoices shared: WidgetChoices {}
     property bool chosen: false
     property var enabledIds: []
     property var widgetList: loader ? loader.widgets() : []
@@ -20,7 +22,8 @@ ColumnLayout {
     signal widgetsChosen(var ids)
 
     function isOn(w) {
-        return chosen ? enabledIds.indexOf(w.id) >= 0 : w.enabledByDefault
+        var kept = shared.choices[w.id]
+        return kept !== undefined ? kept : chosen ? enabledIds.indexOf(w.id) >= 0 : w.enabledByDefault
     }
     function choose(id, on) {
         var ids = []
@@ -31,6 +34,7 @@ ColumnLayout {
                 ids.push(w.id)
         }
         widgetsChosen(ids)
+        shared.choose(id, on)
     }
 
     Connections {

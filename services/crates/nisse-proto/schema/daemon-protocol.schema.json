@@ -28,6 +28,11 @@
       "type": "string",
       "enum": ["new", "todo", "archived", "answered"]
     },
+    "InboxKind": {
+      "description": "A message that arrived, or a task the person wrote.",
+      "type": "string",
+      "enum": ["message", "task"]
+    },
     "InboxItem": {
       "description": "One item of New Messages or To-Do: a sender and one line, never the full text.",
       "type": "object",
@@ -39,7 +44,10 @@
         "sender": {"type": "string"},
         "summary": {"type": "string"},
         "at_ms": {"type": "integer"},
-        "state": {"$ref": "#/definitions/InboxState"}
+        "state": {"$ref": "#/definitions/InboxState"},
+        "kind": {"$ref": "#/definitions/InboxKind"},
+        "decided_ms": {"type": "integer"},
+        "label": {"type": "string"}
       }
     },
     "SignedRequest": {

@@ -121,6 +121,12 @@ struct Core {
     /// The items of the AI Native shell's Actions column (N-940); none when the shell is not in use.
     inbox: Option<Arc<std::sync::Mutex<nisse_inbox::Store>>>,
     watch: Option<Arc<std::sync::Mutex<nisse_inbox::watchlist::WatchList>>>,
+    /// The watch list and widget choices with the times they were made, shared with a paired phone (N-940d).
+    shared: Option<Arc<std::sync::Mutex<nisse_inbox::setup::SharedSetup>>>,
+    /// Woken whenever an item changed, so a device that waits for news gets it at once.
+    items_news: Arc<tokio::sync::Notify>,
+    /// The port paired devices use, on a private network only (N-940d).
+    sync: Option<Arc<crate::syncport::SyncPort>>,
     /// The "Change This" request that is open, if any (N-940), and the folder each such session is confined to.
     changes: Option<Arc<std::sync::Mutex<nisse_inbox::change::ChangeManager>>>,
     /// The file holding the person's answer to "may a cloud AI read the windows you watch?" (N-940).
@@ -569,6 +575,9 @@ impl Daemon {
                 screen_mark: None,
                 inbox: None,
                 watch: None,
+                shared: None,
+                items_news: Arc::default(),
+                sync: None,
                 changes: None,
                 watch_choice: None,
                 confine: Arc::default(),
@@ -725,6 +734,23 @@ impl Daemon {
         self
     }
 
+    /// The watch list and widget choices a paired phone shares (N-940d). Give it after the watch list: apps already on that list are taken over.
+    pub fn with_shared_setup(mut self, mut setup: nisse_inbox::setup::SharedSetup) -> Daemon {
+        if let Some(list) = self.core.watch.as_ref().and_then(|w| w.lock().ok()) {
+            for app in list.list() {
+                setup.found_on(&format!("{}{app}", nisse_inbox::setup::WATCH));
+            }
+        }
+        self.core.shared = Some(Arc::new(std::sync::Mutex::new(setup)));
+        self
+    }
+
+    /// The port for paired devices (N-940d); `serve_sync` runs it.
+    pub fn with_sync(mut self, sync: Arc<crate::syncport::SyncPort>) -> Daemon {
+        self.core.sync = Some(sync);
+        self
+    }
+
     /// Where the person's answer about cloud reading of watched windows is kept (N-940).
     pub fn with_watch_choice(mut self, file: PathBuf) -> Daemon {
         self.core.watch_choice = Some(file);
@@ -870,14 +896,61 @@ impl Daemon {
     }
 }
 
+fn no_items() -> zbus::fdo::Error {
+    zbus::fdo::Error::Failed("This computer has no items to share.".into())
+}
+
+/// Runs the port for paired devices (N-940d) and signals its state. Call once after the daemon is served.
+pub async fn serve_sync(connection: &zbus::Connection) -> zbus::Result<()> {
+    let iface = connection.object_server().interface::<_, Daemon>("/org/nisse/Daemon1").await?;
+    let emitter = iface.signal_emitter().to_owned();
+    let core = iface.get().await.core.clone();
+    let Some(sync) = core.sync.clone() else { return Ok(()) };
+    let mut status = sync.subscribe();
+    tokio::spawn(Arc::clone(&sync).run(Arc::new(DeviceAnswers { daemon: Daemon { core }, emitter: emitter.clone() })));
+    tokio::spawn(async move {
+        while status.changed().await.is_ok() {
+            let _ = Daemon::sync_changed(&emitter).await;
+        }
+    });
+    Ok(())
+}
+
+/// The daemon as the port sees it: pairing with the code the panel shows, and signed calls. Nothing else is reachable from the network.
+struct DeviceAnswers {
+    daemon: Daemon,
+    emitter: SignalEmitter<'static>,
+}
+
+fn in_words(e: zbus::fdo::Error) -> String {
+    match e {
+        zbus::fdo::Error::AccessDenied(w) | zbus::fdo::Error::InvalidArgs(w) | zbus::fdo::Error::Failed(w) => w,
+        other => other.to_string(),
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::syncport::Answers for DeviceAnswers {
+    async fn pair(&self, code: &str, public_key_hex: &str) -> Result<serde_json::Value, String> {
+        let device = self.daemon.complete_pairing_inner(code, public_key_hex, &self.emitter).await.map_err(in_words)?;
+        Ok(parsed(&device))
+    }
+
+    async fn call(&self, request_json: String) -> Result<serde_json::Value, String> {
+        self.daemon.device_call_inner(request_json, &self.emitter).await.map(|answer| parsed(&answer)).map_err(in_words)
+    }
+}
+
 /// The role a device needs to call a method over `DeviceCall`; `None` for a method that is not offered that way.
 fn device_method_role(method: &str) -> Option<Role> {
     match method {
         "ListSessions" | "EventsSince" | "ListApprovals" | "GetKillSwitch" | "GetUsage" | "GetBackend"
-        | "GetAuthority" | "SearchAudit" | "Approve" | "Deny" | "EngageKillSwitch" => Some(Role::Approver),
+        | "GetAuthority" | "SearchAudit" | "Approve" | "Deny" | "EngageKillSwitch" | "ItemsSince"
+        | "GetSharedSetup" => Some(Role::Approver),
         "NewSession" | "SendMessage" | "Cancel" | "RenameSession" | "CloseSession" | "ReleaseKillSwitch"
         | "RefreshUsage" | "GetConfig" | "SetConfig" | "GetRemoteAccess" | "SetRemoteAccess" | "ExportAudit"
-        | "ListBackends" | "ResolveBackend" | "SetSessionBackend" | "SetKeepMode" | "OpenSession" => Some(Role::Full),
+        | "ListBackends" | "ResolveBackend" | "SetSessionBackend" | "SetKeepMode" | "OpenSession" | "ApplyItems"
+        | "ApplySharedSetup" => Some(Role::Full),
         _ => None,
     }
 }
@@ -1056,6 +1129,7 @@ fn device_never(method: &str) -> bool {
             | "ListDevices"
             | "RevokeDevice"
             | "DeviceCall"
+            | "SetSync" // a device cannot open or close its own way in (N-940d)
             | "ListUndo"
             | "Undo" // going back to a snapshot restarts the computer (N-311)
             | "ListJobs"
@@ -1088,6 +1162,8 @@ fn device_method_writes(method: &str) -> bool {
             | "ListBackends"
             | "ResolveBackend"
             | "RefreshUsage"
+            | "ItemsSince"
+            | "GetSharedSetup"
     )
 }
 
@@ -1188,8 +1264,158 @@ impl Daemon {
                 self.open_session(text(0, "session")?, emitter.clone()).await?;
                 Value::Null
             }
+            "ItemsSince" => {
+                let number = |i: usize| args.get(i).and_then(Value::as_u64).unwrap_or(0);
+                self.items_since(number(0), number(1) as usize, number(2)).await?
+            }
+            "ApplyItems" => {
+                let Some(inbox) = &self.core.inbox else { return Err(no_items()) };
+                let sent = args.first().and_then(Value::as_array).ok_or_else(|| zbus::fdo::Error::InvalidArgs("argument 1 (items) must be a list".into()))?;
+                if sent.len() > nisse_inbox::sync::MAX_PAGE {
+                    return Err(zbus::fdo::Error::InvalidArgs(format!("at most {} items at a time", nisse_inbox::sync::MAX_PAGE)));
+                }
+                // one that is not an item is counted as refused; it does not take the others with it
+                let items: Vec<nisse_inbox::Item> =
+                    sent.iter().filter(|v| v["v"].as_u64().unwrap_or(1) == 1).filter_map(|v| serde_json::from_value(v.clone()).ok()).collect();
+                let unreadable = (sent.len() - items.len()) as u32;
+                let mut done = inbox.lock().map(|mut store| nisse_inbox::sync::apply(&mut store, items, now_ms() as u64)).map_err(|_| no_items())?;
+                done.refused += unreadable;
+                if done.changed() {
+                    self.core.items_news.notify_waiters();
+                    let _ = Self::items_changed(emitter).await;
+                }
+                serde_json::to_value(done).unwrap_or_default()
+            }
+            "GetSharedSetup" => {
+                let choices = self.core.shared.as_ref().and_then(|s| s.lock().ok().map(|s| s.choices().clone())).unwrap_or_default();
+                serde_json::json!({ "choices": choices })
+            }
+            "ApplySharedSetup" => {
+                let theirs = args
+                    .first()
+                    .cloned()
+                    .and_then(|v| serde_json::from_value(v).ok())
+                    .ok_or_else(|| zbus::fdo::Error::InvalidArgs("argument 1 (choices) must be the choices by name".into()))?;
+                let changed = self.core.shared.as_ref().and_then(|s| s.lock().ok().map(|mut s| s.merge(theirs, now_ms() as u64))).unwrap_or_default();
+                for (key, on) in &changed {
+                    if let (Some(app), Some(Ok(mut list))) = (key.strip_prefix(nisse_inbox::setup::WATCH), self.core.watch.as_ref().map(|w| w.lock())) {
+                        let _ = if *on { list.add(app) } else { list.remove(app) };
+                    }
+                }
+                if !changed.is_empty() {
+                    let _ = Self::shared_setup_changed(emitter).await;
+                }
+                serde_json::json!({ "changed": changed.len() })
+            }
             other => return Err(zbus::fdo::Error::InvalidArgs(format!("unknown method: {other}"))),
         })
+    }
+
+    /// The items changed after a revision (N-940d). When there are none and `wait_secs` is given, it waits that long (at most 50 seconds) for one.
+    async fn items_since(&self, after: u64, limit: usize, wait_secs: u64) -> zbus::fdo::Result<serde_json::Value> {
+        let Some(inbox) = &self.core.inbox else { return Err(no_items()) };
+        let until = tokio::time::Instant::now() + std::time::Duration::from_secs(wait_secs.min(50));
+        loop {
+            // registered before the look, so a change between the two is not missed
+            let news = self.core.items_news.notified();
+            tokio::pin!(news);
+            news.as_mut().enable();
+            let page = inbox.lock().map(|store| nisse_inbox::sync::changes_since(&store, after, limit)).map_err(|_| no_items())?;
+            if !page.items.is_empty() || tokio::time::timeout_at(until, news).await.is_err() {
+                return serde_json::to_value(page).map_err(|e| zbus::fdo::Error::Failed(e.to_string()));
+            }
+        }
+    }
+
+    /// Records a choice made on this computer, for the phone.
+    async fn chosen(&self, key: String, on: bool, emitter: &SignalEmitter<'_>) {
+        let changed = self.core.shared.as_ref().and_then(|s| s.lock().ok().map(|mut s| s.choose(&key, on, now_ms() as u64))).unwrap_or(false);
+        if changed {
+            let _ = Self::shared_setup_changed(emitter).await;
+        }
+    }
+
+    /// The code and the key, from the port or the bus. Over the port no password is asked: the person gave it when they started the pairing, and the code shows that this is
+    /// the device they mean.
+    async fn complete_pairing_inner(&self, code: &str, public_key_hex: &str, emitter: &SignalEmitter<'_>) -> zbus::fdo::Result<String> {
+        match self.core.devices.complete_pairing(code, public_key_hex) {
+            Ok(device) => {
+                let _ = Self::devices_changed(emitter).await;
+                self.core.audit(
+                    None,
+                    "daemon",
+                    "device-paired",
+                    serde_json::json!({ "device_id": device.id, "name": device.name, "role": device.role.as_str() }),
+                );
+                serde_json::to_string(&device).map_err(|e| zbus::fdo::Error::Failed(e.to_string()))
+            }
+            Err(e) => {
+                let kind = match &e {
+                    PairError::BadKey | PairError::BadName(_) => "bad request",
+                    _ => "pairing refused",
+                };
+                self.core.audit(
+                    None,
+                    "daemon",
+                    "device-pairing-refused",
+                    serde_json::json!({ "why": e.to_string(), "kind": kind }),
+                );
+                Err(zbus::fdo::Error::AccessDenied(e.to_string()))
+            }
+        }
+    }
+
+    async fn device_call_inner(&self, request_json: String, emitter: &SignalEmitter<'_>) -> zbus::fdo::Result<String> {
+        let request: SignedRequest = serde_json::from_str(&request_json)
+            .map_err(|e| zbus::fdo::Error::InvalidArgs(format!("the request is not a signed call: {e}")))?;
+        let (method, args_json) = (request.method.clone(), request.args_json.clone());
+        let device = match self.core.devices.authenticate(&request) {
+            Ok(device) => device,
+            Err(e) => {
+                self.core.audit(
+                    None,
+                    "daemon",
+                    "device-refused",
+                    serde_json::json!({ "device_id": request.device_id, "method": method, "why": e.to_string() }),
+                );
+                return Err(zbus::fdo::Error::AccessDenied(e.to_string()));
+            }
+        };
+        let refuse = |why: String| {
+            self.core.audit(
+                None,
+                &device.name,
+                "device-refused",
+                serde_json::json!({ "device_id": device.id, "method": method, "why": why }),
+            );
+            zbus::fdo::Error::AccessDenied(why)
+        };
+        let Some(needs) = device_method_role(&method) else {
+            return Err(refuse(if device_never(&method) {
+                format!("{method} happens on this computer and cannot be called from a device")
+            } else {
+                format!("unknown method over a device call: {method}")
+            }));
+        };
+        if needs == Role::Full && device.role != Role::Full {
+            return Err(refuse(format!(
+                "this device may not call {method}: it is paired as an approver"
+            )));
+        }
+        let args: Vec<serde_json::Value> = match serde_json::from_str(&args_json) {
+            Ok(serde_json::Value::Array(a)) => a,
+            _ => return Err(zbus::fdo::Error::InvalidArgs("args_json must be a JSON array".into())),
+        };
+        let value = self.run_device_method(&device, &method, &args, emitter).await?;
+        if device_method_writes(&method) {
+            self.core.audit(
+                None,
+                &device.name,
+                "device-call",
+                serde_json::json!({ "device_id": device.id, "name": device.name, "method": method }),
+            );
+        }
+        Ok(serde_json::json!({ "ok": value }).to_string())
     }
 
     pub(crate) async fn approve_inner(&self, id: String, device: String) -> zbus::fdo::Result<String> {
@@ -1326,8 +1552,10 @@ fn parse_item_states(json: &str) -> Vec<nisse_inbox::State> {
 pub async fn forward_inbox_signals(connection: &zbus::Connection, mut changed: mpsc::UnboundedReceiver<()>) -> zbus::Result<()> {
     let iface = connection.object_server().interface::<_, Daemon>("/org/nisse/Daemon1").await?;
     let emitter = iface.signal_emitter().to_owned();
+    let news = Arc::clone(&iface.get().await.core.items_news);
     tokio::spawn(async move {
         while changed.recv().await.is_some() {
+            news.notify_waiters();
             let _ = Daemon::items_changed(&emitter).await;
         }
     });
@@ -1955,11 +2183,15 @@ impl Daemon {
             "device-pairing-started",
             serde_json::json!({ "name": name.trim(), "role": role.as_str() }),
         );
+        // the link and its QR code are there only while the port is open: without it a device has no way to answer
+        let link = self.core.sync.as_ref().and_then(|s| s.link(&offer.code)).unwrap_or_default();
         Ok(serde_json::json!({
             "code": offer.code,
             "expires_at": offer.expires_at,
             "name": name.trim(),
             "role": role.as_str(),
+            "qr": if link.is_empty() { Vec::new() } else { crate::syncport::qr_rows(&link) },
+            "link": link,
         })
         .to_string())
     }
@@ -1978,31 +2210,7 @@ impl Daemon {
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> zbus::fdo::Result<String> {
         person_confirmed(conn, &header, "CompletePairing", screen_busy(&self.core)).await?;
-        match self.core.devices.complete_pairing(&code, &public_key_hex) {
-            Ok(device) => {
-                let _ = Self::devices_changed(&emitter).await;
-                self.core.audit(
-                    None,
-                    "daemon",
-                    "device-paired",
-                    serde_json::json!({ "device_id": device.id, "name": device.name, "role": device.role.as_str() }),
-                );
-                serde_json::to_string(&device).map_err(|e| zbus::fdo::Error::Failed(e.to_string()))
-            }
-            Err(e) => {
-                let kind = match &e {
-                    PairError::BadKey | PairError::BadName(_) => "bad request",
-                    _ => "pairing refused",
-                };
-                self.core.audit(
-                    None,
-                    "daemon",
-                    "device-pairing-refused",
-                    serde_json::json!({ "why": e.to_string(), "kind": kind }),
-                );
-                Err(zbus::fdo::Error::AccessDenied(e.to_string()))
-            }
-        }
+        self.complete_pairing_inner(&code, &public_key_hex, &emitter).await
     }
 
     /// The paired devices, one JSON object per string (`id`, `name`, `role`, `public_key_hex`, `created_at`, `last_seen`,
@@ -2049,56 +2257,7 @@ impl Daemon {
         request_json: String,
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> zbus::fdo::Result<String> {
-        let request: SignedRequest = serde_json::from_str(&request_json)
-            .map_err(|e| zbus::fdo::Error::InvalidArgs(format!("the request is not a signed call: {e}")))?;
-        let (method, args_json) = (request.method.clone(), request.args_json.clone());
-        let device = match self.core.devices.authenticate(&request) {
-            Ok(device) => device,
-            Err(e) => {
-                self.core.audit(
-                    None,
-                    "daemon",
-                    "device-refused",
-                    serde_json::json!({ "device_id": request.device_id, "method": method, "why": e.to_string() }),
-                );
-                return Err(zbus::fdo::Error::AccessDenied(e.to_string()));
-            }
-        };
-        let refuse = |why: String| {
-            self.core.audit(
-                None,
-                &device.name,
-                "device-refused",
-                serde_json::json!({ "device_id": device.id, "method": method, "why": why }),
-            );
-            zbus::fdo::Error::AccessDenied(why)
-        };
-        let Some(needs) = device_method_role(&method) else {
-            return Err(refuse(if device_never(&method) {
-                format!("{method} happens on this computer and cannot be called from a device")
-            } else {
-                format!("unknown method over a device call: {method}")
-            }));
-        };
-        if needs == Role::Full && device.role != Role::Full {
-            return Err(refuse(format!(
-                "this device may not call {method}: it is paired as an approver"
-            )));
-        }
-        let args: Vec<serde_json::Value> = match serde_json::from_str(&args_json) {
-            Ok(serde_json::Value::Array(a)) => a,
-            _ => return Err(zbus::fdo::Error::InvalidArgs("args_json must be a JSON array".into())),
-        };
-        let value = self.run_device_method(&device, &method, &args, &emitter).await?;
-        if device_method_writes(&method) {
-            self.core.audit(
-                None,
-                &device.name,
-                "device-call",
-                serde_json::json!({ "device_id": device.id, "name": device.name, "method": method }),
-            );
-        }
-        Ok(serde_json::json!({ "ok": value }).to_string())
+        self.device_call_inner(request_json, &emitter).await
     }
 
     /// How the first-boot setup stands, as JSON: `claude` is "installed", "waiting-for-network" (the fetch of Claude Code
@@ -2798,8 +2957,9 @@ impl Daemon {
     /// Moves an item to a state (`todo`, `archived`, `answered`, or `new` again). False for an unknown item or state. Signals `ItemsChanged`.
     async fn set_item_state(&self, id: &str, state: &str, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) -> bool {
         let (Some(inbox), Some(state)) = (&self.core.inbox, item_state(state)) else { return false };
-        let done = inbox.lock().map(|mut store| store.set_state(id, state).is_ok()).unwrap_or(false);
+        let done = inbox.lock().map(|mut store| store.set_state(id, state, now_ms() as u64).is_ok()).unwrap_or(false);
         if done {
+            self.core.items_news.notify_waiters();
             let _ = Self::items_changed(&emitter).await;
         }
         done
@@ -2808,8 +2968,9 @@ impl Daemon {
     /// Reverts the last change made to an item since the daemon started (the Archive undo); returns that item's id, or an empty string when there was nothing to undo.
     async fn undo_last_item_change(&self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) -> String {
         let Some(inbox) = &self.core.inbox else { return String::new() };
-        let id = inbox.lock().ok().and_then(|mut store| store.undo_last()).unwrap_or_default();
+        let id = inbox.lock().ok().and_then(|mut store| store.undo_last(now_ms() as u64)).unwrap_or_default();
         if !id.is_empty() {
+            self.core.items_news.notify_waiters();
             let _ = Self::items_changed(&emitter).await;
         }
         id
@@ -2817,21 +2978,23 @@ impl Daemon {
 
     /// Puts an application on the watch list (N-940): the AI reads that app's windows from now on and turns what it finds into items. The person's button and the AI
     /// (when the person asks it to) both call this; either is recorded in the audit log. False for an id that is not an application id, or when there is no list.
-    async fn watch_app(&self, app_id: &str) -> bool {
+    async fn watch_app(&self, app_id: &str, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) -> bool {
         let Some(list) = &self.core.watch else { return false };
         let done = list.lock().map(|mut l| l.add(app_id).is_ok()).unwrap_or(false);
         if done {
             self.core.audit(None, "caller", "watch-app", serde_json::json!({ "app": app_id }));
+            self.chosen(format!("{}{}", nisse_inbox::setup::WATCH, nisse_inbox::watchlist::plain_id(app_id)), true, &emitter).await;
         }
         done
     }
 
     /// Takes an application off the watch list; it is not read again. False when there is no list.
-    async fn unwatch_app(&self, app_id: &str) -> bool {
+    async fn unwatch_app(&self, app_id: &str, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) -> bool {
         let Some(list) = &self.core.watch else { return false };
         let done = list.lock().map(|mut l| l.remove(app_id).is_ok()).unwrap_or(false);
         if done {
             self.core.audit(None, "caller", "unwatch-app", serde_json::json!({ "app": app_id }));
+            self.chosen(format!("{}{}", nisse_inbox::setup::WATCH, nisse_inbox::watchlist::plain_id(app_id)), false, &emitter).await;
         }
         done
     }
@@ -2842,6 +3005,43 @@ impl Daemon {
         let apps = list.lock().map(|l| l.list()).unwrap_or_default();
         serde_json::to_string(&apps).unwrap_or_else(|_| "[]".to_string())
     }
+
+    /// Which widgets the person turned on or off in the Actions column, as a JSON object of widget id to true or false (N-940d). One that is not in it was never chosen and
+    /// follows its own default. A paired phone shares these; `SharedSetupChanged` says when it changed one.
+    async fn list_widget_choices(&self) -> String {
+        let choices = self.core.shared.as_ref().and_then(|s| s.lock().ok().map(|s| s.with_prefix(nisse_inbox::setup::WIDGET))).unwrap_or_default();
+        serde_json::to_string(&choices).unwrap_or_else(|_| "{}".to_string())
+    }
+
+    /// The person turned a widget on or off (N-940d). False for an id that is not a widget id.
+    async fn set_widget_shown(&self, widget: &str, shown: bool, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) -> bool {
+        let key = format!("{}{widget}", nisse_inbox::setup::WIDGET);
+        self.chosen(key.clone(), shown, &emitter).await;
+        self.core.shared.as_ref().and_then(|s| s.lock().ok().map(|s| s.choices().contains_key(&key))).unwrap_or(false)
+    }
+
+    /// The watch list or a widget choice changed, here or on a paired device (N-940d).
+    #[zbus(signal)]
+    async fn shared_setup_changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
+
+    /// Sync with paired devices (N-940d) as JSON: `enabled`, `state` (`off`, `waiting` for a private network, `on` or `failed`), `networks` it listens on and `error`.
+    async fn get_sync(&self) -> String {
+        let status = self.core.sync.as_ref().map(|s| s.status());
+        serde_json::to_string(&status).unwrap_or_default()
+    }
+
+    /// Turns the port for paired devices on or off. It opens only on Tailscale or Cloudflare WARP, never on an ordinary network. Returns the same JSON as `GetSync`.
+    async fn set_sync(&self, #[zbus(header)] header: zbus::message::Header<'_>, #[zbus(connection)] conn: &zbus::Connection, enabled: bool) -> zbus::fdo::Result<String> {
+        person_confirmed(conn, &header, "SetSync", screen_busy(&self.core)).await?;
+        let Some(sync) = &self.core.sync else { return Err(zbus::fdo::Error::Failed("This daemon was built without Sync.".into())) };
+        sync.set_enabled(enabled).map_err(|e| zbus::fdo::Error::Failed(format!("The switch could not be saved ({e}).")))?;
+        self.core.audit(None, "desktop", "sync", serde_json::json!({ "enabled": enabled }));
+        Ok(self.get_sync().await)
+    }
+
+    /// Sync was turned on or off, or a private network came or went (N-940d).
+    #[zbus(signal)]
+    async fn sync_changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 
     /// "Change This" (N-940): the person asks, in words, for a change to one section of the AI Native desktop (`widgets`). The section's folder is copied to a staged
     /// folder and a session of the active AI starts there, allowed to write only inside it (the guard rule); when it finishes the staged version is shown live and

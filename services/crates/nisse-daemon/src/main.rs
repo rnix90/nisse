@@ -178,6 +178,12 @@ async fn main() -> zbus::Result<()> {
         Ok(list) => daemon = daemon.with_watchlist(Arc::new(std::sync::Mutex::new(list))),
         Err(error) => eprintln!("nisse-daemon: the watch list could not be opened: {error}"),
     }
+    match nisse_inbox::setup::SharedSetup::open(&nisse_daemon::inbox::default_inbox_dir()) {
+        Ok(setup) => daemon = daemon.with_shared_setup(setup),
+        Err(error) => eprintln!("nisse-daemon: the shared setup could not be opened: {error}"),
+    }
+    // the port for paired phones and tablets (N-940d): off until the person turns Sync on, and then on a private network only
+    daemon = daemon.with_sync(Arc::new(nisse_daemon::syncport::SyncPort::open(nisse_daemon::inbox::default_inbox_dir().with_file_name("sync"))));
     // "Change This" (N-940): a preview that was live when the daemon last stopped is undone first
     let sections = nisse_daemon::inbox::default_sections_dir();
     match nisse_inbox::change::Change::recover(&sections) {
@@ -193,6 +199,7 @@ async fn main() -> zbus::Result<()> {
         .serve_at("/org/nisse/Daemon1", daemon)?
         .build()
         .await?;
+    nisse_daemon::dbus::serve_sync(&connection).await?;
     nisse_daemon::dbus::run_change_countdown(&connection, changes).await?;
     nisse_daemon::dbus::forward_approval_signals(&connection, Arc::clone(&approvals)).await?;
     nisse_daemon::dbus::forward_screen_approvals(approvals, nisse_daemon::screen::SOCKET.into());

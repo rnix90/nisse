@@ -876,6 +876,11 @@ for pkg in kf6-kio-file-widgets kf6-kio-widgets dolphin; do
     rel="$(rpm --root "$root" -q --qf '%{RELEASE}' "$pkg" 2>/dev/null || true)"
     case "$rel" in *nisse*) ;; *) fail "the image's $pkg is '$rel', not nisse's patched rebuild: paths would read as real ones in the Windows-like experience (N-925)" ;; esac
 done
+# Sync (N-940d): its port is open in the private networks' zone and in no other, and it is off on the image
+[ -f "$root/usr/lib/firewalld/zones/nisse-private.xml" ] && [ -f "$root/usr/lib/firewalld/services/nisse-sync.xml" ] || fail "the firewall zone for private networks is not in the image (N-940d)"
+others="$(sudo grep -rl 'nisse-sync' "$root/etc/firewalld" "$root/usr/lib/firewalld/zones" "$root/usr/lib/firewalld/policies" 2>/dev/null | grep -v '/nisse-private.xml$' || true)"
+[ -z "$others" ] || fail "the port for Sync is open outside the private zone: $others (N-940d)"
+[ -z "$(sudo find "$root/home" "$root/etc/skel" -path '*nisse/sync*' 2>/dev/null)" ] || fail "the image ships Sync switched on or with a certificate (N-940d)"
 # the patched plasma-breeze (N-940b): the title-bar pin is drawn as the watch button; Fedora's build would show a pin the KWin script turns into a watch call for nothing
 rel="$(rpm --root "$root" -q --qf '%{RELEASE}' plasma-breeze 2>/dev/null || true)"
 case "$rel" in *nisse*) ;; *) fail "the image's plasma-breeze is '$rel', not nisse's patched rebuild: the title bar has no watch button (N-940b)" ;; esac

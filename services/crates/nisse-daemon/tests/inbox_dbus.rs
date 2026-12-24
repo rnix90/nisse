@@ -8,7 +8,7 @@ use std::time::Duration;
 use futures_util::StreamExt;
 use nisse_daemon::dbus::{forward_inbox_signals, Daemon};
 use nisse_daemon::runner::FakeRunner;
-use nisse_inbox::{item_id, Item, State, Store};
+use nisse_inbox::{item_id, Item, Kind, State, Store};
 use nisse_proto::{InboxItem, InboxState};
 use zbus::Proxy;
 
@@ -23,7 +23,7 @@ fn scratch(name: &str) -> PathBuf {
 }
 
 fn item(text: &str, at_ms: u64) -> Item {
-    Item { id: item_id("Teams", "Dana", at_ms, text), source: "Teams".into(), sender: "Dana".into(), summary: text.into(), at_ms, state: State::New }
+    Item { id: item_id("Teams", "Dana", at_ms, text), source: "Teams".into(), sender: "Dana".into(), summary: text.into(), at_ms, state: State::New, kind: Kind::Message, decided_ms: 0, label: None }
 }
 
 async fn rig(name: &str, with_inbox: bool) -> (Proxy<'static>, Arc<Mutex<Store>>, tokio::sync::mpsc::UnboundedSender<()>, String) {

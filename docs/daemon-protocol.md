@@ -66,18 +66,18 @@ The desktop panel talks to the daemon over the user's own session bus, which onl
   remembered for two minutes, which is longer than a call could still look fresh. The daemon keeps only public keys, so a
   stolen state file cannot sign anything.
 - **What it can call**: `ListSessions`, `EventsSince`, `ListApprovals`, `GetKillSwitch`, `GetUsage`, `GetBackend`,
-  `GetAuthority`, `SearchAudit`, `Approve`, `Deny` and `EngageKillSwitch` (any device); and, for `full` devices, `NewSession`,
+  `GetAuthority`, `SearchAudit`, `Approve`, `Deny`, `EngageKillSwitch`, `ItemsSince` and `GetSharedSetup` (any device); and, for `full` devices, `NewSession`,
   `SendMessage`, `Cancel`, `RenameSession`, `CloseSession`, `ReleaseKillSwitch`, `RefreshUsage`, `GetConfig`, `SetConfig`,
-  `GetRemoteAccess`, `SetRemoteAccess`, `ExportAudit`, `ListBackends`, `ResolveBackend`, `SetSessionBackend`, `SetKeepMode` and
-  `OpenSession`. The answer is `{"ok": <what the method returns>}`. Pairing and revoking devices are never reachable this way.
+  `GetRemoteAccess`, `SetRemoteAccess`, `ExportAudit`, `ListBackends`, `ResolveBackend`, `SetSessionBackend`, `SetKeepMode`,
+  `OpenSession`, `ApplyItems` and `ApplySharedSetup` (the last two and their readers: `docs/sync.md`). The answer is `{"ok": <what the method returns>}`. Pairing and revoking devices are never reachable this way.
 - **Who did it**: an approval a device decides records the device's name as `decided_by`, the kill switch records it as `by`,
   and every call that changes something adds a `device-call` audit record with the device id and name. A refused call is a
   `device-refused` record with the reason; pairing and revoking are `device-pairing-started`, `device-paired` and
   `device-revoked`.
-- **Not here**: no network listener exists. The way a phone reaches the daemon (and how it is told apart from anyone else on
-  that path) is the transport choice of N-D08; this is the part that decides who may call once a transport carries the JSON.
-  The mechanism was checked by building the signature crate in the build VM and by a loopback test client that signs and sends
-  real calls over the bus (`services/crates/nisse-daemon/examples/device_probe.rs`).
+- **How it gets here**: over a port that exists only while Sync is on and only on a private network (Tailscale or Cloudflare WARP), N-940d: `docs/sync.md`. Pairing over that
+  port asks for no password: the person gave it when they started the pairing, and the code shows it is the device they mean.
+  The mechanism was checked by building the signature crate in the build VM and by a test client that signs and sends real calls, over the bus and over the network
+  (`services/crates/nisse-daemon/examples/device_probe.rs`).
 
 ## The D-Bus binding
 
@@ -113,6 +113,12 @@ arguments name the client device (required where listed); the pairing in N-221 w
 | `WatchApp(app_id)` | puts an application on the watch list: the AI reads its windows from then on (N-940); false for an id that is not an application id; recorded in the audit log as `watch-app` |
 | `UnwatchApp(app_id)` | takes an application off the watch list; recorded as `unwatch-app` |
 | `ListWatched` | the watched application ids as a JSON array, sorted |
+| `ListWidgetChoices` | the widgets the person turned on or off, a JSON object of widget id to true or false; one that is absent follows its own default (N-940d) |
+| `SetWidgetShown(widget, shown)` | turns a widget on or off, for this computer and paired devices; false for an id that is not one |
+| `SharedSetupChanged` (signal) | the watch list or a widget choice changed, here or on a paired device |
+| `GetSync` | Sync with paired devices as JSON: `enabled`, `state` (`off`, `waiting` for a private network, `on`, `failed`), `networks`, `error` (N-940d) |
+| `SetSync(enabled)` | turns Sync on or off; returns the same JSON; person only, with the password box |
+| `SyncChanged` (signal) | Sync was turned on or off, or a private network came or went |
 | `ChangeSection(section, request)` | "Change This" (N-940): copies the section's folder (`widgets` or `layout`, any other is refused) to a staged folder and starts a session of the active AI that may write only there; returns `{"ok": true, "session": id}` or `{"ok": false, "error": words}`; person only |
 | `KeepChange(keep)` | the answer to Keep?: true keeps the shown change, false puts the old version back; person only |
 | `ChangeLoadFailed` | the shell could not load the shown version: the old one is back at once |

@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        64%{?dist}
+Release:        65%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -81,6 +81,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-65
+- Sync in Settings: the switch and why it waits, and a code to scan when a phone or tablet is paired (N-940d)
+
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-64
 - Settings has a Network Drives part for the Unix-like experience: a button that opens the Map Network Drive window (N-929)
 

@@ -48,6 +48,7 @@ ColumnLayout {
             required property string summary
             required property string source
             required property double atMs
+            required property bool here // false for a message a paired phone saw: its app is there, so there is nothing to open on this computer
             Layout.fillWidth: true
             spacing: 2
             RowLayout {
@@ -62,7 +63,7 @@ ColumnLayout {
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: row.source
+                    text: row.here ? row.source : row.source + " on Another Device"
                     color: Theme.muted
                     font.pixelSize: Theme.smallSize
                     elide: Text.ElideRight
@@ -94,10 +95,11 @@ ColumnLayout {
                         root.inbox.archive(row.index)
                     }
                 }
-                NisseButton { text: "View"; onClicked: root.open(row.source) }
+                NisseButton { text: "View"; visible: row.here; onClicked: root.open(row.source) }
                 NisseButton {
                     text: "Respond"
                     primary: true
+                    visible: row.here
                     onClicked: {
                         const app = row.source // read before the move ends this row
                         root.inbox.answer(row.index)

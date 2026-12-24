@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Desktop notifications as items (N-940). The daemon watches `org.freedesktop.Notifications.Notify` calls and their replies on the session bus and feeds them here.
-use crate::item::{item_id, Item, State};
+use crate::item::{day_of, item_id, Item, Kind, State};
 use crate::store::Store;
 use std::collections::HashMap;
 
@@ -21,7 +21,7 @@ fn decode_entities(text: &str) -> String {
 
 /// Plain one-line text from a notification string: markup removed (bodies arrive wrapped as `<?xml version="1.0"?><html>...</html>`, and a line-breaking tag is a space),
 /// entities decoded, white space collapsed.
-fn clean(text: &str) -> String {
+pub(crate) fn clean(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut tag = String::new();
     let mut in_tag = false;
@@ -46,7 +46,7 @@ fn clean(text: &str) -> String {
     decode_entities(&out).split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn cut(line: &str) -> String {
+pub(crate) fn cut(line: &str) -> String {
     if line.chars().count() <= MAX_LINE {
         return line.to_string();
     }
@@ -78,7 +78,7 @@ pub fn to_item(n: &Notification, at_ms: u64) -> Option<Item> {
     };
     let line = cut(&line);
     let source = clean(&n.app);
-    Some(Item { id: item_id(&source, &sender, at_ms, &line), source, sender, summary: line, at_ms, state: State::New })
+    Some(Item { id: item_id(&source, &sender, day_of(at_ms), &line), source, sender, summary: line, at_ms, state: State::New, kind: Kind::Message, decided_ms: 0, label: None })
 }
 
 /// Pairs each `Notify` call with its reply (which carries the notification's number) so an app that updates its notification replaces the item instead of adding another.
@@ -109,10 +109,10 @@ impl Tracker {
         let id = item.id.clone();
         if let Some(old) = replaced {
             if old != id {
-                let _ = store.set_state(&old, State::Archived);
+                store.replaced(&old);
             }
         }
-        store.add(item);
+        store.arrived(item);
         self.items.insert(notification_id, id.clone());
         Some(id)
     }

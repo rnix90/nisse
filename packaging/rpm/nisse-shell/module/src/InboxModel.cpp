@@ -44,7 +44,8 @@ QVariant InboxModel::data(const QModelIndex &index, int role) const
     case ItemIdRole: return r.id;
     case SenderRole: return r.sender;
     case SummaryRole: return r.summary;
-    case SourceRole: return r.source;
+    case SourceRole: return r.label.isEmpty() ? r.source : r.label;
+    case HereRole: return r.label.isEmpty();
     case AtMsRole: return r.atMs;
     case StateRole: return r.state;
     }
@@ -53,7 +54,7 @@ QVariant InboxModel::data(const QModelIndex &index, int role) const
 
 QHash<int, QByteArray> InboxModel::roleNames() const
 {
-    return {{ItemIdRole, "itemId"}, {SenderRole, "sender"}, {SummaryRole, "summary"}, {SourceRole, "source"}, {AtMsRole, "atMs"}, {StateRole, "state"}};
+    return {{ItemIdRole, "itemId"}, {SenderRole, "sender"}, {SummaryRole, "summary"}, {SourceRole, "source"}, {AtMsRole, "atMs"}, {StateRole, "state"}, {HereRole, "here"}};
 }
 
 void InboxModel::setStates(const QStringList &states)
@@ -90,7 +91,7 @@ void InboxModel::refresh()
                 if (o.value(QStringLiteral("id")).toString().isEmpty())
                     continue;
                 rows.append({o.value(QStringLiteral("id")).toString(), o.value(QStringLiteral("sender")).toString(), o.value(QStringLiteral("summary")).toString(),
-                             o.value(QStringLiteral("source")).toString(), o.value(QStringLiteral("state")).toString(), o.value(QStringLiteral("at_ms")).toVariant().toLongLong()});
+                             o.value(QStringLiteral("source")).toString(), o.value(QStringLiteral("state")).toString(), o.value(QStringLiteral("at_ms")).toVariant().toLongLong(), o.value(QStringLiteral("label")).toString()});
             }
         }
         const int before = int(m_rows.size());

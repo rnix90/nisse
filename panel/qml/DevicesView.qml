@@ -17,6 +17,8 @@ ColumnLayout {
 
     property var devices: []
     property var pairing: null          // { code, expires_at, name, role } while a code is waiting
+    // the code can be scanned only while Sync is open on a private network (N-940d)
+    readonly property bool canScan: pairing !== null && !!pairing.link
     property string errorText: ""
     property string pairedText: ""
 
@@ -184,8 +186,24 @@ ColumnLayout {
         objectName: "pairingBox"
         Layout.fillWidth: true
         visible: root.pairing !== null
+        QrCode {
+            objectName: "pairingQr"
+            visible: root.canScan
+            rows: root.canScan ? root.pairing.qr : []
+        }
+        // for a device without a camera: the same link as text
+        TextField {
+            objectName: "pairingLink"
+            visible: root.canScan
+            Layout.fillWidth: true
+            readOnly: true
+            selectByMouse: true
+            text: root.canScan ? root.pairing.link : ""
+            Accessible.name: "Pairing Link"
+        }
         Label {
             objectName: "pairingCode"
+            visible: root.canScan
             font.pixelSize: 28
             font.bold: true
             text: root.pairing ? root.groupedCode(root.pairing.code) : ""
@@ -194,8 +212,9 @@ ColumnLayout {
             objectName: "pairingNote"
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: root.pairing ? "Enter this code on " + root.pairing.name + " within " + root.minutesLeft()
-                + ". It works once; five wrong tries cancel it." : ""
+            text: !root.pairing ? "" : root.canScan
+                ? "Scan this with nisse on " + root.pairing.name + " within " + root.minutesLeft() + ". It works once."
+                : "Turn on Sync above and connect Tailscale or Cloudflare WARP, then start the pairing again. Without them " + root.pairing.name + " cannot reach this computer."
         }
         Button {
             objectName: "cancelPairing"

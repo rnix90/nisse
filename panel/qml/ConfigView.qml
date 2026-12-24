@@ -577,6 +577,12 @@ Item {
                 Layout.fillWidth: true
                 client: root.client
             }
+            SectionHeading { text: "Sync"; helpName: "help_sync"; help: syncSwitchView.explanation }
+            SyncSwitch {
+                id: syncSwitchView
+                Layout.fillWidth: true
+                client: root.client
+            }
             SectionHeading { text: "Paired Devices"; helpName: "help_devices"; help: devicesView.explanation }
             DevicesView {
                 id: devicesView

@@ -36,6 +36,8 @@ DBusInboxSource::DBusInboxSource(QObject *parent)
 {
     auto bus = QDBusConnection::sessionBus();
     bus.connect(kService, kPath, kService, QStringLiteral("ItemsChanged"), this, SIGNAL(changed()));
+    // a phone changed the watch list or the widgets, or the title bar did (N-940d)
+    bus.connect(kService, kPath, kService, QStringLiteral("SharedSetupChanged"), this, SIGNAL(changed()));
     // a daemon that starts after the shell: ask again when it appears
     auto *watcher = new QDBusServiceWatcher(kService, bus, QDBusServiceWatcher::WatchForRegistration, this);
     connect(watcher, &QDBusServiceWatcher::serviceRegistered, this, &InboxSource::changed);
@@ -111,5 +113,17 @@ void DBusInboxSource::setCloudWatching(bool allow, std::function<void(bool)> don
 {
     QDBusMessage m = call(QStringLiteral("SetCloudWatching"));
     m << allow;
+    callBool(this, m, done);
+}
+
+void DBusInboxSource::widgetChoices(std::function<void(const QString &)> done)
+{
+    run(this, call(QStringLiteral("ListWidgetChoices")), [done](const QString &json) { done(json); });
+}
+
+void DBusInboxSource::setWidgetShown(const QString &widget, bool shown, std::function<void(bool)> done)
+{
+    QDBusMessage m = call(QStringLiteral("SetWidgetShown"));
+    m << widget << shown;
     callBool(this, m, done);
 }

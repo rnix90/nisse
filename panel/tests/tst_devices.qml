@@ -24,6 +24,7 @@ TestCase {
         property int cancelled: 0
         property var revoked: []
         property string failWith: ""
+        property string link: "nisse-pair:1?h=100.64.0.5&p=47620&f=00&c=12345678"
         signal devicesChanged()
         signal reconnected()
 
@@ -32,7 +33,7 @@ TestCase {
             started.push([name, approverOnly])
             if (failWith !== "")
                 return "error: " + failWith
-            return JSON.stringify({ code: "12345678", expires_at: 1794700300, name: name, role: approverOnly ? "approver" : "full" })
+            return JSON.stringify({ code: "12345678", expires_at: 1794700300, name: name, role: approverOnly ? "approver" : "full", link: link, qr: link === "" ? [] : ["101", "010", "111"] })
         }
         function cancelPairing() { cancelled += 1 }
         function revokeDevice(id) {
@@ -56,9 +57,28 @@ TestCase {
         stub.cancelled = 0
         stub.revoked = []
         stub.failWith = ""
+        stub.link = "nisse-pair:1?h=100.64.0.5&p=47620&f=00&c=12345678"
         view.nowSecs = 1794700000
         view.reset()
         view.refresh()
+    }
+
+    function test_a_pairing_shows_the_code_to_scan() {
+        view.pair("my tablet", false)
+        var qr = findChild(view, "pairingQr")
+        verify(qr.visible)
+        compare(qr.rows.length, 3)
+        compare(qr.width, (3 + 8) * qr.cell, "with the empty border a camera needs")
+        compare(findChild(view, "pairingLink").text, stub.link)
+        verify(findChild(view, "pairingNote").text.indexOf("Scan this") === 0)
+    }
+
+    function test_without_a_private_network_it_says_what_to_do() {
+        stub.link = ""
+        view.pair("my tablet", false)
+        verify(!findChild(view, "pairingQr").visible)
+        verify(!findChild(view, "pairingCode").visible, "a code nothing can use is not shown")
+        verify(findChild(view, "pairingNote").text.indexOf("Turn on Sync above") === 0)
     }
 
     function test_no_devices_says_so() {

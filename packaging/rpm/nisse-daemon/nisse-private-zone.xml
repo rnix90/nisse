@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<zone>
+  <short>Private Network</short>
+  <description>The interfaces of Tailscale and Cloudflare WARP. Only devices of the person's own private network reach this computer through them; the port for nisse Sync is open here and in no other zone.</description>
+  <interface name="tailscale0"/>
+  <interface name="CloudflareWARP"/>
+  <service name="nisse-sync"/>
+  <service name="dhcpv6-client"/>
+  <service name="mdns"/>
+</zone>

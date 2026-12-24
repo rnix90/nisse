@@ -21,6 +21,7 @@ pub mod screen;
 pub mod snapshots;
 pub mod state;
 pub mod sudo;
+pub mod syncport;
 pub mod turns;
 pub mod undo;
 pub mod usage;

@@ -17,4 +17,6 @@ public:
     void listWatched(std::function<void(const QStringList &apps)> done) override;
     void watchMode(std::function<void(const QString &mode)> done) override;
     void setCloudWatching(bool allow, std::function<void(bool ok)> done) override;
+    void widgetChoices(std::function<void(const QString &json)> done) override;
+    void setWidgetShown(const QString &widget, bool shown, std::function<void(bool ok)> done) override;
 };

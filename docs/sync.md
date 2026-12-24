@@ -1,0 +1,105 @@
+# Sync with a phone or tablet (N-940d)
+
+New Messages, To-Do, the watch list and the widget choices of the AI Native desktop, kept the same on this computer and on paired phones and tablets. This is the contract for the
+other side (the Android launcher, N-940e); the types are also in `services/crates/nisse-proto/schema/daemon-protocol.schema.json`.
+
+## Decided (2026-12-24)
+
+- **Private network only.** The port opens on Tailscale's or Cloudflare WARP's own interface and nowhere else: not on Wi-Fi, not on a cable. No server of anybody's is involved.
+- Off until the person turns on **Sync** in Settings (a password box confirms it).
+- Only the sender and one line of a message leave the device that saw it. Full text and pictures never do.
+
+WARP carries traffic between a person's own devices only with a Zero Trust organization that allows it (WARP-to-WARP); the free consumer app does not. Tailscale does by default.
+
+## The parts
+
+| Part | Where | What it does |
+|---|---|---|
+| Items | `nisse-inbox`: `store.rs`, `sync.rs` | a revision for every change, pages of changes, the rule for a disagreement, checks on what a device sends |
+| Shared setup | `nisse-inbox`: `setup.rs` | watch list and widget choices, a yes or no each with its time |
+| The port | `nisse-daemon`: `syncport.rs` | TLS on the private interface, frames, the pairing link and its QR code |
+| Who may call | `nisse-daemon`: `devices.rs` (N-221) | pairing codes, signatures, roles, revoking |
+| Firewall | `packaging/rpm/nisse-daemon/nisse-private-zone.xml` | the zone `nisse-private` holds `tailscale0` and `CloudflareWARP` and opens TCP 47620; no other zone does |
+| Settings | `panel/qml/SyncSwitch.qml`, `DevicesView.qml`, `QrCode.qml` | the switch with its state in words, the code to scan |
+
+## Pairing
+
+The person turns Sync on, gives the device a name and presses Pair a Device. The panel shows a QR code of this link (and the link as text):
+
+    nisse-pair:1?h=100.64.0.5,fd7a:115c:a1e0::5&p=47620&f=<64 hex>&c=<8 digits>
+
+`h` addresses to try in order, separated by commas; `p` the port; `f` the SHA-256 of the computer's certificate (DER); `c` the one-time code (five minutes, works once, five wrong
+tries cancel it). A device that does not know the number after `nisse-pair:` must say it needs an update, and ignore names it does not know.
+
+The device makes an Ed25519 key pair that never leaves it, connects, and sends `pair`. It keeps `h`, `p`, `f` and the `id` it gets back.
+
+## The connection
+
+TLS 1.3, server certificate self-signed: accept it when the SHA-256 of the DER certificate equals `f`, and only then (names and dates mean nothing here). The server name to send is
+`nisse.internal`. No client certificate.
+
+Both ways, a frame is four bytes of length (big-endian) and that many bytes of UTF-8 JSON, at most 1 MiB. One question, one answer, in order; a connection may carry many and is
+closed after 90 quiet seconds or three refusals. At most 16 connections are open at once.
+
+    {"op":"pair","code":"12345678","public_key_hex":"<64 hex>"}      -> {"ok": Device}
+    {"op":"call","request": SignedRequest}                           -> {"ok": answer}
+    anything refused                                                 -> {"error": "words for a person"}
+
+A `SignedRequest` signs `nisse-v1`, `device_id`, `ts_ms`, `nonce`, `method`, `args_json`, one per line, joined by newlines (`docs/daemon-protocol.md`). The clocks must agree within a
+minute. A new nonce for every call.
+
+## The calls
+
+All the calls a paired device may make are in `docs/daemon-protocol.md`; these are the ones for sync. The arguments are a JSON array.
+
+| Call | Role | Answer |
+|---|---|---|
+| `ItemsSince(after, limit, wait_secs)` | any | `{"book","items":[Item + rev],"next","has_more"}`. Changes after revision `after`, oldest first, each item once as it stands. `limit` 0 is 100, at most 500. With `wait_secs` (at most 50) and nothing new, it answers when something changes or the time is up |
+| `ApplyItems(items)` | full | `{"added","updated","unchanged","refused"}`. At most 500 items |
+| `GetSharedSetup()` | any | `{"choices":{"watch:<app id>":{"on","decided_ms"},"widget:<widget id>":{...}}}` |
+| `ApplySharedSetup(choices)` | full | `{"changed": n}` |
+
+**Pulling.** Keep `next` and `book`. If an answer has another `book`, the computer started over: ask again from 0. Take the page in, then ask from `next`; go on while `has_more`.
+What a device sent comes back to it on the next pull and changes nothing.
+
+**Pushing.** Send the items changed since the last push. Sending one twice is harmless.
+
+## An item, version 1
+
+    {"id":"<32 hex>","source":"com.example.chat","sender":"Sam","summary":"one line, at most 160 characters","at_ms":1798070400000,
+     "state":"new|todo|archived|answered","kind":"message|task","decided_ms":0,"label":"Chat","v":1}
+
+- `id` is `item_id(source, sender, stamp, summary)`: 128 bits from two FNV-1a passes. `stamp` is the UTC day (`at_ms / 86400000`) for a message and the exact `at_ms` for a task the
+  person wrote. The same function is in the launcher; both sides test the same known answers.
+- `source` is what the device that saw the message calls the app: the name in the notification on a computer, the package name on Android. The two are not matched to each other, so a
+  chat app that notifies both devices makes two items.
+- `label` is the app's name for people. A phone always sends it for its own items. A computer never does, and that is how each side knows where an item can be opened: here, an item with
+  a `label` shows where it came from and has no View or Respond.
+- `decided_ms` is when the person last decided something; 0 when they have not. An app that replaces its own notification archives the old item without a time, and only when the person
+  has not touched it.
+- `v`, `kind`, `decided_ms` and `label` may be absent (1, `message`, 0, none). An item with another `v`, state or kind is refused, not guessed at.
+
+**A message that comes again.** The same line from the same sender on the same day is one item. If the person has archived or answered it and it arrives again at least ten minutes after
+the last time, it is new again (`decided_ms` is the time it arrived). Inside the ten minutes it is the same notification reaching a second device late.
+
+## When two devices disagree
+
+The same rule on both sides, for an item and for a choice, so the order things arrive in does not matter (`resolve` in `sync.rs`):
+
+1. any decision beats none (`state` is not `new`, or `decided_ms` is above 0);
+2. the later `decided_ms` wins;
+3. at the same moment the stronger state does: archived, answered, to-do, new. For a choice, on beats off.
+
+The later time is kept even when both sides have the same state. Without that, three devices can end up different (`any_order_of_arrival_ends_the_same`). A time ahead of the
+receiver's clock is brought back to now, so one wrong clock cannot win for ever.
+
+## Checks
+
+| Check | What it proves |
+|---|---|
+| `cargo test -p nisse-inbox` | ids, revisions, pages, the rule, what a device sends is held to a line |
+| `cargo test -p nisse-daemon --test syncport` | a test phone over real TLS: pairing by the link alone, an archive both ways, waiting for news, roles, revoking, the pin, bad frames, the port follows the switch and the network |
+| `tools/vm/sync_check.py` | the same on a live system with real interfaces and firewalld: the port answers on `tailscale0` and not on another cable, not even for the private address |
+| `cargo run -p nisse-daemon --example device_probe` | `net-pair` and `net-call`: a phone at the command line, for work on the launcher |
+
+Not proven: a real Tailscale or WARP network, and a real phone.

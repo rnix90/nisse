@@ -112,3 +112,17 @@ fn an_app_id_that_is_not_an_app_id_is_refused() {
     }
     assert!(w.list().is_empty());
 }
+
+#[test]
+fn an_app_has_one_spelling_with_or_without_the_file_ending() {
+    let dir = scratch("spelling");
+    let mut w = WatchList::open(&dir).unwrap();
+    w.add("org.kde.konsole.desktop").unwrap();
+    w.add("org.kde.konsole").unwrap();
+    assert_eq!(w.list(), ["org.kde.konsole"], "the window reader matches on the last word of the id");
+    assert!(w.contains("org.kde.konsole.desktop"));
+    w.remove("org.kde.konsole.desktop").unwrap();
+    assert!(w.list().is_empty());
+    fs::write(dir.join("watched.json"), "[\"org.kde.kate.desktop\"]").unwrap();
+    assert_eq!(WatchList::open(&dir).unwrap().list(), ["org.kde.kate"], "a list written with the ending still works");
+}

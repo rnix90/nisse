@@ -128,6 +128,17 @@ grep -qi "refused" <<< "$mem" && grep -qi "shell" <<< "$mem" || fail "CLAUDE.md 
 if LC_ALL=C grep -qP '[^\x00-\x7F]' <<< "$mem"; then fail "CLAUDE.md is not plain ASCII"; fi
 echo "ok   the machine-wide CLAUDE.md points every session at nisse's tools"
 grep -qx 'nisse-screen' <<< "$recs" || fail "nisse-daemon must recommend nisse-screen (the program its plugin starts)"
+# N-940d: the port for Sync is open in the private networks' zone alone, and it is the port the daemon opens
+zone="$(member usr/lib/firewalld/zones/nisse-private.xml)"
+for i in tailscale0 CloudflareWARP; do
+    grep -qF "<interface name=\"$i\"/>" <<< "$zone" || fail "the private zone lacks the interface $i"
+    grep -qF "\"$i\"" services/crates/nisse-daemon/src/syncport.rs || fail "the daemon does not listen on $i"
+done
+grep -qF '<service name="nisse-sync"/>' <<< "$zone" || fail "the private zone does not open the port for Sync"
+if grep -qF '<service name="ssh"/>' <<< "$zone"; then fail "the private zone opens SSH, which has its own switch"; fi
+port="$(sed -n 's/^pub const PORT: u16 = \([0-9]*\);$/\1/p' services/crates/nisse-daemon/src/syncport.rs)"
+member usr/lib/firewalld/services/nisse-sync.xml | grep -qF "port=\"$port\"" || fail "the firewall service is not for the daemon's port ($port)"
+echo "ok   the port for Sync is open on Tailscale and Cloudflare WARP only"
 # N-220: the contract schema ships with the daemon, as valid JSON that describes the types
 printf '%s\n' "$files" | grep -qxF /usr/share/nisse/daemon-protocol.schema.json || fail "RPM lacks the daemon protocol schema"
 member usr/share/nisse/daemon-protocol.schema.json | python3 -c 'import json,sys; d=json.load(sys.stdin)["definitions"]; assert {"Session","Approval","AuditRecord","Event","EventsPage"} <= set(d)' || fail "the shipped schema does not describe the protocol types"

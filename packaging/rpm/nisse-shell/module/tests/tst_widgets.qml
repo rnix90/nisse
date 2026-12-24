@@ -305,6 +305,29 @@ TestCase {
         col.destroy()
     }
 
+    // N-940d: a phone that shares this setup turned a widget on, and off
+    Component {
+        id: choicesComp
+        WidgetChoices { source: fakeSource }
+    }
+    function shownWidgets(col) {
+        return all(col, function (it) { return it.objectName && it.objectName.indexOf("widget-") === 0 && it.active }).map(function (it) { return it.objectName.slice(7) }).sort()
+    }
+
+    function test_a_widget_chosen_on_the_phone_shows_here_and_a_choice_here_is_kept() {
+        fakeSource.clearWidgets()
+        var loader = loaderComp.createObject(tc, {directories: [widgetsDir]})
+        var col = actionsWithChangeComp.createObject(tc, {loader: loader, change: changeComp.createObject(tc), shared: choicesComp.createObject(tc)})
+        compare(shownWidgets(col), ["automations", "new-messages", "todo"])
+        fakeSource.phoneShowsWidget("schedule", true)
+        compare(shownWidgets(col), ["automations", "new-messages", "schedule", "todo"])
+        col.choose("todo", false)
+        compare(col.shared.choices["todo"], false, "the daemon keeps it")
+        compare(shownWidgets(col), ["automations", "new-messages", "schedule"])
+        fakeSource.clearWidgets()
+        col.destroy()
+    }
+
     // N-940g: Change This above level 1. The Applications heading changes the look and layout of the columns (section "layout", one look file); each column shows the
     // Keep? bar only for its own section, so one controller can serve both.
     Component {

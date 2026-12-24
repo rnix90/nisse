@@ -5,7 +5,9 @@ mod item;
 mod store;
 pub mod change;
 pub mod notify;
+pub mod setup;
+pub mod sync;
 pub mod watchlist;
 
-pub use item::{item_id, Item, State};
+pub use item::{day_of, item_id, Item, Kind, State};
 pub use store::{Store, StoreError};

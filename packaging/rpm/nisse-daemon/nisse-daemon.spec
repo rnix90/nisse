@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        66%{?dist}
+Release:        67%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -22,6 +22,8 @@ Requires:       nisse-release-common
 # through libsecret's Python bindings
 Requires:       gnupg2
 Requires:       tar
+# the zone of the private networks, where the port for Sync is open (N-940d)
+Requires:       firewalld-filesystem
 Requires:       python3-gobject
 Requires:       libsecret
 Recommends:     nisse-snapshots
@@ -49,6 +51,8 @@ Source16:       org.nisse.confirm.policy
 Source17:       12-nisse-confirm.rules
 Source18:        codex-requirements.toml
 Source19:        grok-requirements.toml
+Source20:        nisse-sync-service.xml
+Source21:        nisse-private-zone.xml
 
 %description
 A user service on the session bus (org.nisse.Daemon1) that runs Claude Code
@@ -100,6 +104,8 @@ install -d -m 0711 %{buildroot}%{_sharedstatedir}/nisse/import
 install -Dpm 0644 %{SOURCE2} %{buildroot}%{_datadir}/dbus-1/services/org.nisse.Daemon1.service
 install -Dpm 0644 %{SOURCE3} %{buildroot}%{_datadir}/nisse/claude-settings.json
 # the approved preamble every setup session gets first (N-707), read by RunSetup (N-708)
+install -Dpm 0644 %{SOURCE20} %{buildroot}%{_prefix}/lib/firewalld/services/nisse-sync.xml
+install -Dpm 0644 %{SOURCE21} %{buildroot}%{_prefix}/lib/firewalld/zones/nisse-private.xml
 install -Dpm 0644 %{SOURCE9} %{buildroot}%{_datadir}/nisse/setup-preamble.md
 install -Dpm 0644 %{SOURCE4} %{buildroot}%{_sysconfdir}/claude-code/managed-settings.json
 install -Dpm 0644 %{SOURCE18} %{buildroot}%{_sysconfdir}/codex/requirements.toml
@@ -139,6 +145,8 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %dir %attr(0711,root,root) %{_sharedstatedir}/nisse/import
 %{_userunitdir}/nisse-daemon.service
 %{_datadir}/dbus-1/services/org.nisse.Daemon1.service
+%{_prefix}/lib/firewalld/services/nisse-sync.xml
+%{_prefix}/lib/firewalld/zones/nisse-private.xml
 %{_datadir}/nisse/claude-settings.json
 %{_datadir}/nisse/setup-preamble.md
 %{_datadir}/nisse/claude-plugins/
@@ -153,6 +161,11 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-67
+- Sync with paired phones and tablets over a private network (Tailscale or Cloudflare WARP) only: the port, the firewall zone, items, the watch list and widget choices (N-940d)
+- An app watched from its title bar is read: the watch list has one spelling of an application id (N-940b)
+- A notification an app updates no longer archives an item the person moved to To-Do; the same line later in the day comes back after an archive (N-940d)
+
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-66
 - Change This has a second section, layout (the look file), with its own instructions to the AI; any other section is refused (N-940g)
 

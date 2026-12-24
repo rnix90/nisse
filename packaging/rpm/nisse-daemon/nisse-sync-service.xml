@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<service>
+  <short>nisse Sync</short>
+  <description>The port that phones and tablets paired with nisse use (N-940d). Nothing listens on it until Sync is turned on in nisse, and then only on a private network.</description>
+  <port protocol="tcp" port="47620"/>
+</service>

@@ -72,6 +72,11 @@ session by calling the same D-Bus method the key runs (`docs/screenshots/ai-nati
 them, the terminal is minimized and the filter takes the focus. The physical key press was not sent (the shortcut service is the same). Windows minimized this way come back
 from the taskbar as usual.
 
+## Sync with a phone or tablet (N-940d, built 2026-12-24)
+
+Items, the watch list and the widget choices are the same on paired devices, over a private network only: `docs/sync.md`. The widget choices are kept by the daemon since then
+(`ListWidgetChoices`); the containment's own setting is what is used for a widget the daemon knows nothing about.
+
 ## The title-bar watch button (N-940b, built 2026-12-24)
 
 Every window's title bar carries a magnifying glass with a sparkle in it: grey until the window's app is on the watch list, the Ember accent after. A click toggles it.
@@ -91,5 +96,5 @@ Every window's title bar carries a magnifying glass with a sparkle in it: grey u
 
 ## Not built, and why
 
-Sync with a phone, the Android launcher, reading a whole window as a picture and Change This level 3 are separate ledger tasks (N-940d to N-940g). Handheld mode is `docs/handheld.md`. The
+The Android launcher (a separate repository), reading a whole window as a picture and Change This level 3 are separate ledger tasks (N-940d to N-940g). Handheld mode is `docs/handheld.md`. The
 ISO is rebuilt once, after Bert's test notes are in (the batch rule).

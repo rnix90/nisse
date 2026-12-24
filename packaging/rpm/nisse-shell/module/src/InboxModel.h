@@ -24,6 +24,9 @@ public:
     // Who reads the watched windows (local, cloud, slow-local, ask or off) and the person's answer to the one question about a cloud AI
     virtual void watchMode(std::function<void(const QString &mode)> done) = 0;
     virtual void setCloudWatching(bool allow, std::function<void(bool ok)> done) = 0;
+    // The widgets the person turned on or off, as JSON {id: true or false}; a paired phone shares them (N-940d)
+    virtual void widgetChoices(std::function<void(const QString &json)> done) = 0;
+    virtual void setWidgetShown(const QString &widget, bool shown, std::function<void(bool ok)> done) = 0;
 signals:
     void changed(); // the daemon says items were added or changed
 };
@@ -41,7 +44,7 @@ class InboxModel : public QAbstractListModel, public QQmlParserStatus
     // Where the rows come from; the nisse daemon unless one is given (tests give a stand-in)
     Q_PROPERTY(InboxSource *source READ source WRITE setSource NOTIFY sourceChanged)
 public:
-    enum Roles { ItemIdRole = Qt::UserRole + 1, SenderRole, SummaryRole, SourceRole, AtMsRole, StateRole };
+    enum Roles { ItemIdRole = Qt::UserRole + 1, SenderRole, SummaryRole, SourceRole, AtMsRole, StateRole, HereRole };
     explicit InboxModel(QObject *parent = nullptr);
 
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
@@ -81,6 +84,7 @@ private:
     {
         QString id, sender, summary, source, state;
         qint64 atMs = 0;
+        QString label; // the app's name for people, given by a phone: the item was seen there
     };
     void move(int row, const QString &state);
 

@@ -28,6 +28,8 @@ pub const METHODS: &[&str] = &[
     "ReleaseKillSwitch",
     "SetConfig",
     "SetRemoteAccess",
+    // opening the port that paired devices use (N-940d)
+    "SetSync",
     "StartPairing",
     "CompletePairing",
     "RevokeDevice",

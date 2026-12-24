@@ -90,6 +90,10 @@ public:
     // Says that events up to `seq` were taken from a page (a replay or a catch-up), so the same events arriving live are not
     // delivered a second time.
     Q_INVOKABLE void markSeen(const QString &session, double seq);
+    // Sync with paired devices (N-940d): {enabled, state, networks, error} as JSON, empty if the daemon is not reachable. `setSync` returns an error text or an empty string.
+    Q_INVOKABLE QString sync();
+    Q_INVOKABLE QString setSync(bool on);
+
     // Paired devices (N-221). `startPairing` returns the daemon's JSON ({code, expires_at, name, role}) or "error: ..." in
     // words; `devices` is one JSON object per string; `revokeDevice` returns an error text or an empty string.
     Q_INVOKABLE QString startPairing(const QString &name, bool approverOnly);
@@ -169,6 +173,9 @@ signals:
     void killSwitchChanged();
     void screenUseChanged();
     void connectionChanged();
+    // Sync was turned on or off, or a private network came or went.
+    void syncChanged();
+
     // A device was paired or revoked.
     void devicesChanged();
     // The daemon is back after being away: views read their data again.

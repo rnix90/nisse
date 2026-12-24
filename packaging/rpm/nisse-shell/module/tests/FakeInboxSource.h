@@ -15,6 +15,7 @@ public:
     {
         QString id, sender, summary, source, state;
         qint64 at;
+        QString label = QString();
     };
     QList<Row> rows;
     QStringList lastStates;
@@ -28,7 +29,12 @@ public:
         QJsonArray a;
         for (const Row &r : std::as_const(rows))
             if (states.contains(r.state))
-                a.append(QJsonObject{{"id", r.id}, {"sender", r.sender}, {"summary", r.summary}, {"source", r.source}, {"at_ms", r.at}, {"state", r.state}});
+{
+                QJsonObject o{{"id", r.id}, {"sender", r.sender}, {"summary", r.summary}, {"source", r.source}, {"at_ms", r.at}, {"state", r.state}};
+                if (!r.label.isEmpty())
+                    o.insert(QStringLiteral("label"), r.label);
+                a.append(o);
+            }
         done(fail ? QStringLiteral("not json") : QString::fromUtf8(QJsonDocument(a).toJson(QJsonDocument::Compact)));
     }
     void setState(const QString &id, const QString &state, std::function<void(bool)> done) override
@@ -74,7 +80,22 @@ public:
         done(true);
     }
 
+    QJsonObject widgets;
+    void widgetChoices(std::function<void(const QString &)> done) override { done(QString::fromUtf8(QJsonDocument(widgets).toJson(QJsonDocument::Compact))); }
+    void setWidgetShown(const QString &widget, bool shown, std::function<void(bool)> done) override
+    {
+        widgets.insert(widget, shown);
+        done(true);
+    }
+
     // for the QML tests
+    Q_INVOKABLE void labelLastRow(const QString &label) { rows.last().label = label; }
+    Q_INVOKABLE void clearWidgets() { widgets = QJsonObject(); }
+    Q_INVOKABLE void phoneShowsWidget(const QString &widget, bool shown)
+    {
+        widgets.insert(widget, shown);
+        emit changed();
+    }
     Q_INVOKABLE void clearRows() { rows.clear(); sets.clear(); undoCalls = 0; undone.clear(); }
     Q_INVOKABLE void addRow(const QString &id, const QString &sender, const QString &summary, const QString &source, const QString &state, double at)
     {
