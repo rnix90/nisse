@@ -1006,6 +1006,13 @@ for f in usr/lib64/qt6/qml/Nisse/Shell/qmldir usr/lib64/qt6/qml/Nisse/Shell/libn
 done
 # the default panel carries the switch, and the plugin finds its library
 grep -q 'org.nisse.modetoggle' "$root/usr/share/plasma/look-and-feel/org.nisse.desktop/contents/layouts/org.kde.plasma.desktop-layout.js" 2>/dev/null || fail "the default panel has no AI Native switch (N-940)"
+# Change This for the desktop itself (N-940g): the recovery key works without the panel or the daemon, and the AI has the columns' sources to read
+for f in usr/share/kglobalaccel/nisse-restore-desktop.desktop usr/share/applications/nisse-restore-desktop.desktop; do
+    [ -f "$root/$f" ] || fail "the key that brings the shipped desktop back is not in the image: /$f (N-940g)"
+done
+ls "$root"/usr/share/nisse/shell/reference/*.qml >/dev/null 2>&1 || fail "the desktop's reference sources are not in the image (N-940g)"
+# the title-bar button listens for a signal KWin has (it listened for one it has not, and did nothing)
+grep -q 'w.desktopsChanged.connect' "$root/usr/share/kwin/scripts/nisse-watch-button/contents/code/main.js" || fail "the title-bar watch button does not hear its press (N-940b)"
 readelf -d "$root/usr/lib64/qt6/qml/Nisse/Shell/libnisse_shellplugin.so" 2>/dev/null | grep -E 'RUNPATH|RPATH' | grep -q '\$ORIGIN]' || fail "the Nisse.Shell plugin cannot find its library (N-940)"
 [ -x "$root/usr/libexec/nisse/nisse-install-client" ] && grep -q -- "--xwayland" "$root/usr/libexec/nisse/nisse-install-session" || fail "the install-only session lacks Xwayland or its client (N-901n)"
 echo "ok   the swap file service for computers with little memory is in the image and enabled (N-930a)"
