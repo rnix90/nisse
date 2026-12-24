@@ -115,6 +115,21 @@ private slots:
         QCOMPARE(TrayState::tooltip(one), QStringLiteral("3 Approvals Waiting"));
     }
 
+    // N-928: a private network that is down is a quiet line in the tooltip only (Bert: a quiet badge, nothing that pops up); it never changes the icon
+    void aPrivateNetworkThatIsDownSaysSoQuietly()
+    {
+        TrayState::Inputs in = only(S::Idle);
+        in.privateNetworkDown = true;
+        QCOMPARE(TrayState::of(in), S::Idle);
+        QCOMPARE(TrayState::tooltip(in), QStringLiteral("Private Network Is Down"));
+        in.pending = 1;
+        QCOMPARE(TrayState::tooltip(in), QStringLiteral("1 Approval Waiting - Private Network Is Down"));
+        QCOMPARE(TrayState::of(in), S::NeedsYou);
+        in.connected = false;
+        QCOMPARE(TrayState::tooltip(in), QStringLiteral("Daemon Not Reachable (last known: 1 Approval Waiting)"));
+        QCOMPARE(TrayState::menu(only(S::Idle)).size(), TrayState::menu(in).size());
+    }
+
     // N-702: a quiet job whose last run failed needs the person, like an approval; one that worked says nothing
     void aFailedJobNeedsYouAndSaysSo()
     {

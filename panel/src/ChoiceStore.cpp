@@ -128,6 +128,7 @@ void ChoiceStore::change(const QString &id, const QString &value)
         run(id, m_experienceProgram, {QStringLiteral("set"), value});
         return;
     }
+    m_lastValue = value;
     elevated(id, {m_choicesProgram, "change", id, value});
 }
 
@@ -135,6 +136,12 @@ void ChoiceStore::setAiOpener(const QString &program, const QStringList &argumen
 {
     m_aiOpener = program;
     m_aiOpenerArgs = arguments;
+}
+
+void ChoiceStore::setNetworkOpener(const QString &program, const QStringList &arguments)
+{
+    m_netOpener = program;
+    m_netOpenerArgs = arguments;
 }
 
 void ChoiceStore::afterAiChange()
@@ -181,6 +188,8 @@ void ChoiceStore::run(const QString &id, const QString &program, const QStringLi
             setError(id, error);
         else if (id == QLatin1String("provider"))
             afterAiChange();
+        else if (id == QLatin1String("private-network") && m_lastValue != QLatin1String("none"))
+            QProcess::startDetached(m_netOpener, m_netOpenerArgs);
         setAsking(false);
         m_busy.clear();
         emit busyChanged();

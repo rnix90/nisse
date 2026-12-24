@@ -18,14 +18,14 @@ for f in /usr/libexec/nisse/nisse-extras-retry /usr/lib/systemd/system/nisse-ext
     printf '%s'$'
 ' "$files" | grep -qxF "$f" || fail "nisse-extras lacks $f"
 done
-for id in openh264 codecs sunshine-full chrome firefox steam nvidia esp32 arduino pico stm32; do
+for id in openh264 codecs sunshine-full chrome firefox steam nvidia esp32 arduino pico stm32 tailscale warp; do
     printf '%s\n' "$files" | grep -qE "^/usr/share/nisse/extras.d/items/[0-9]+-$id\.toml$" || fail "no item manifest for $id"
     printf '%s\n' "$files" | grep -qxF "/usr/share/nisse/extras.d/terms/$id.txt" || fail "no terms text for $id"
 done
-for r in fedora-cisco-openh264 rpmfusion-free rpmfusion-nonfree lizardbyte google-chrome; do
+for r in fedora-cisco-openh264 rpmfusion-free rpmfusion-nonfree lizardbyte google-chrome cloudflare-warp; do
     printf '%s\n' "$files" | grep -qxF "/usr/share/nisse/extras.d/repos/$r.toml" || fail "no repo manifest for $r"
 done
-echo "ok   the command, the choice manifest, eleven items with terms and five repositories are in the package"
+echo "ok   the command, the choice manifest, thirteen items with terms and six repositories are in the package"
 
 # what the package needs at run time
 reqs="$(rpm -qp --requires "$rpm_path")"
@@ -46,7 +46,7 @@ rpm2cpio "$rpm_path" | (cd "$scratch" && cpio -idm --quiet 2>/dev/null)
 cmp -s "$scratch/usr/share/nisse/choices.d/80-extras.toml" packaging/rpm/nisse-extras/choice-extras.toml || fail "the choice manifest differs from its source"
 
 # the installed command accepts the installed catalog, and the engine accepts the choice manifest
-NISSE_EXTRAS_DIR="$scratch/usr/share/nisse/extras.d" "$scratch/usr/bin/nisse-extras" validate | grep -q "11 options" || fail "the shipped catalog does not validate"
+NISSE_EXTRAS_DIR="$scratch/usr/share/nisse/extras.d" "$scratch/usr/bin/nisse-extras" validate | grep -q "13 options" || fail "the shipped catalog does not validate"
 echo "ok   the installed command validates the installed catalog"
 engine="$(ls services/target/debug/nisse-choices services/target/release/nisse-choices 2>/dev/null | head -1 || true)"
 if [ -n "$engine" ]; then

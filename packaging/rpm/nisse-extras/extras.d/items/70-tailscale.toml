@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+id = "tailscale"
+title = "Tailscale"
+summary = "Tailscale's private network, installed from Fedora so that it updates with the rest of the system."
+source = "Fedora's own repository"
+license = "BSD-3-Clause"
+accept = false
+order = 70
+packages = ["tailscale"]

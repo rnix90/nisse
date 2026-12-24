@@ -1,0 +1,13 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# At login (autostart, ledger N-928): when a private network was picked at setup and it is not up, offer to bring it up once, in a terminal window the person can see
+# and type in (a sign-in prints an address to open, and the administrator's password may be asked). Asked once: the mark is left whatever the answer, and the
+# person can run "Connect to Private Network" from the menu at any time. Nothing happens when nothing was picked.
+state="${XDG_STATE_HOME:-$HOME/.local/state}/nisse"
+mark="$state/private-network-asked"
+[ -e "$mark" ] && exit 0
+pick="$(nisse-private-network pick 2>/dev/null)"
+case "$pick" in tailscale|warp|vpn) ;; *) exit 0 ;; esac
+case "$(nisse-private-network status 2>/dev/null)" in *'"state":"connected"'*) mkdir -p "$state"; : > "$mark"; exit 0 ;; esac
+mkdir -p "$state" && : > "$mark"
+exec "${NISSE_WINDOW:-/usr/libexec/nisse/nisse-private-network-window}"

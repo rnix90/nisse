@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 use crate::args::{list, ok, strings, text};
 
 pub fn tools() -> Vec<Box<dyn Tool>> {
-    vec![Box::new(Status), Box::new(Scan), Box::new(Connect), Box::new(Dns), Box::new(Vpn)]
+    vec![Box::new(Status), Box::new(Scan), Box::new(Connect), Box::new(Dns), Box::new(Vpn), Box::new(PrivateNetwork)]
 }
 
 /// A connection or network name nmcli takes as one argument: anything but empty or starting with a dash.
@@ -70,6 +70,35 @@ impl Tool for Status {
             .map(|f| json!({ "device": f[0], "type": f[1], "state": f[2], "connection": f[3] }))
             .collect();
         Ok(json!({ "devices": devices }))
+    }
+}
+
+/// The private network the person picked at setup (N-928) and whether it is up: connected, starting, signed-out, stopped, not-installed or not-picked.
+struct PrivateNetwork;
+impl Tool for PrivateNetwork {
+    fn name(&self) -> &'static str {
+        "private_network_status"
+    }
+    fn description(&self) -> &'static str {
+        "Says which private network the person picked at setup (Tailscale, Cloudflare WARP or a VPN file) and whether it is up, signed out, stopped or not installed."
+    }
+    fn schema(&self) -> Value {
+        json!({"type": "object", "properties": {}})
+    }
+    fn undo(&self) -> &'static str {
+        "Nothing to undo: it only reads."
+    }
+    fn guard(&self, _input: &Value) -> Guard {
+        free()
+    }
+    fn call(&self, _input: &Value, run: &mut dyn Runner) -> Result<Value, String> {
+        let out = ok("nisse-private-network", run.run(&strings(&["nisse-private-network", "status"]), None)?)?;
+        let v: Value = serde_json::from_str(out.stdout.trim()).map_err(|_| "The private network status could not be read.".to_string())?;
+        if v["state"].is_string() {
+            Ok(v)
+        } else {
+            Err("The private network status could not be read.".into())
+        }
     }
 }
 

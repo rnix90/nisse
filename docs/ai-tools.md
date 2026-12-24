@@ -41,6 +41,7 @@ Guardrail classes: **delete** (gone for good, no snapshot keeps it), **overwrite
 | Tool | What it does | Held when | Undo |
 |---|---|---|---|
 | `network_status` | Each network device, its kind, state and connection. | Never. | Nothing to undo. |
+| `private_network_status` | The private network picked at setup (Tailscale, Cloudflare WARP or a VPN file) and whether it is up, signed out, stopped or not installed. | Never. | Nothing to undo. |
 | `scan_wifi` | Scans for Wi-Fi networks. | Never. | Nothing to undo. |
 | `connect_wifi` | Joins a Wi-Fi network; the password goes to NetworkManager on standard input, and a known network's profile is changed rather than added again. | Never. | Join the earlier network, or delete the connection. |
 | `set_dns` | Sets a connection's DNS servers and brings it up again. | Never. | set_dns with the old servers, or back to automatic. |

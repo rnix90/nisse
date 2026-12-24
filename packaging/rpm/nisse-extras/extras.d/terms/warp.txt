@@ -1,0 +1,7 @@
+Cloudflare WARP
+
+What it is: Cloudflare's client for its WARP network and Zero Trust service. It is proprietary software that nisse installs from Cloudflare's own repository, signed with Cloudflare's key (nisse checks the key against a fingerprint it already knows).
+
+Terms: by installing and using WARP you agree to Cloudflare's Terms of Service and Privacy Policy, and, when your organization gives you its team name, to that organization's rules. Read them at https://www.cloudflare.com/application/terms/ and https://www.cloudflare.com/privacypolicy/ before you accept. This summary is not a substitute for them.
+
+What this changes: Cloudflare's repository stays configured while this is ticked, so WARP keeps getting updates. Unticking it removes WARP and the repository. Your team name is kept in your KDE wallet, never in a file.

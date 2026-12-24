@@ -9,6 +9,7 @@
 #include "AiSetup.h"
 #include "Sidebar.h"
 #include "TrayCounts.h"
+#include "PrivateNetworkWatch.h"
 #include "TrayItem.h"
 #include "DesktopNotify.h"
 #include "IdleReporter.h"
@@ -470,12 +471,18 @@ int main(int argc, char *argv[])
                 qWarning("--demo-tray: expected idle, busy, needs-you[:N], unread, paused or offline");
         }
     }
+    PrivateNetworkWatch privateNetwork;
     auto refreshTray = [&] {
-        tray.setInputs(trayForced ? forcedTray
-                                  : TrayState::inputsFrom(client.connectionState(), client.pendingCount(), client.killSwitchJson(),
-                                                          trayCounts.working(), trayCounts.unread(), client.screenInUse(),
-                                                          failedJobs));
+        TrayState::Inputs in = trayForced ? forcedTray
+                                          : TrayState::inputsFrom(client.connectionState(), client.pendingCount(), client.killSwitchJson(),
+                                                                  trayCounts.working(), trayCounts.unread(), client.screenInUse(),
+                                                                  failedJobs);
+        if (!trayForced)
+            in.privateNetworkDown = privateNetwork.down();
+        tray.setInputs(in);
     };
+    QObject::connect(&privateNetwork, &PrivateNetworkWatch::changed, &app, refreshTray);
+    QTimer::singleShot(30 * 1000, &app, [&] { privateNetwork.start(); }); // not at the very start: the login is busy enough
     // The jobs' last results (N-702), read once a minute and whenever the daemon comes back; a job that worked says nothing.
     QTimer jobsTimer;
     auto readJobs = [&] {

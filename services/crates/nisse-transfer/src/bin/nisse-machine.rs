@@ -24,7 +24,7 @@ use std::process::ExitCode;
 
 use nisse_mcp_core::{Runner, SystemRunner};
 use nisse_transfer::{
-    fill_wallet, fill_wallet_as, first_person, gather, hand_home_as, hand_report_as, import_drives, import_gpg_as, import_words, install_apps,
+    fill_wallet, fill_wallet_as, first_person, gather, hand_home_as, hand_report_as, import_drives, import_gpg_as, import_network_as, import_words, install_apps,
     keep_for_first_login, next_retry, open, place_home, retry_list, seal, wallet_was_locked, SessionWallet, Sources, KEPT_FILE,
     KEPT_PASSPHRASE, MAX_TRIES, REPORT_FILE,
 };
@@ -191,6 +191,10 @@ fn finish(user: &str) -> Result<serde_json::Value, String> {
     if from.join("drives.json").exists() {
         said.insert("drives".into(), import_drives(from, uid, gid, &mut run).unwrap_or_else(|e| json!(e)));
     }
+    // the private network is the person's own (their NetworkManager profiles and proxy file): put in place as them
+    if from.join("network.json").exists() {
+        said.insert("network".into(), import_network_as(from, user, &home, &mut run).unwrap_or_else(|e| json!(e)));
+    }
     // this runs from the person's own session; a wallet still locked (seen at the first VM run) is tried again next login
     let mut done = true;
     if from.join("wallet.json").exists() {
@@ -206,6 +210,7 @@ fn finish(user: &str) -> Result<serde_json::Value, String> {
     }
     let _ = std::fs::remove_file(from.join("wallet.json"));
     let _ = std::fs::remove_file(from.join("drives.json"));
+    let _ = std::fs::remove_file(from.join("network.json"));
     let apps_list: serde_json::Value =
         std::fs::read_to_string(from.join("apps.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     let mut retry = false;

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Private Network
+Comment=Offers to bring up the private network you picked at setup, once.
+Exec=/usr/libexec/nisse/nisse-private-network-first
+Icon=network-vpn
+Terminal=false
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-after=panel

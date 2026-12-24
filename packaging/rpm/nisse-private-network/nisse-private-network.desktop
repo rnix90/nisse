@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Connect to Private Network
+Comment=Bring up the private network you picked: Tailscale, Cloudflare WARP or your VPN.
+Exec=/usr/libexec/nisse/nisse-private-network-window
+Icon=network-vpn
+Terminal=false
+Categories=System;Network;

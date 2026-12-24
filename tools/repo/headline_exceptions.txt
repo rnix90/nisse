@@ -40,3 +40,4 @@ packaging/rpm/nisse-welcome/nisse-claude-setup.desktop | Set Up Your AI | a phra
 packaging/rpm/nisse-welcome/nisse-install-claude-code.desktop | Set Up Your AI | a phrasal verb: Set Up keeps its capital as the wording Bert chose for the AI setup window (N-901n item 2), like Set Up %1
 panel/src/AiSetup.cpp | Set Up Your AI | a phrasal verb: Set Up keeps its capital as the wording Bert chose for the AI setup window (N-901n item 2), like Set Up %1
 services/crates/nisse-transfer/src/lib.rs | 1 network drive | a fragment of a sentence (Not brought over: 1 network drive.), not a label
+services/crates/nisse-transfer/src/lib.rs | 1 VPN file | a fragment of a sentence (Not brought over: 1 VPN file.), not a label

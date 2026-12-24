@@ -1,0 +1,12 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Opens the terminal window that brings the picked private network up (ledger N-928): a sign-in prints an address to open, and the administrator's password may be
+# asked, so it has to be a window the person can see and type in. It stays open until Enter so the last words can be read.
+# A VPN with no file yet starts by asking for the file (a file chooser), so the person never lands in a window that can only say "import a file".
+pick="$(nisse-private-network pick 2>/dev/null)"
+if [ "$pick" = vpn ] && nisse-private-network status 2>/dev/null | grep -q signed-out; then
+    f="$("${NISSE_KDIALOG:-kdialog}" --title "Choose Your VPN File" --getopenfilename "$HOME" "*.conf *.ovpn|VPN files" 2>/dev/null)" || exit 0
+    [ -n "$f" ] || exit 0
+    nisse-private-network import-file "$f" >/dev/null 2>&1 || { "${NISSE_KDIALOG:-kdialog}" --error "That file could not be used. It must be a WireGuard or OpenVPN file." 2>/dev/null; exit 0; }
+fi
+exec "${NISSE_TERMINAL:-konsole}" -e sh -c 'nisse-private-network connect; echo; echo "Press Enter to close this window."; read _'

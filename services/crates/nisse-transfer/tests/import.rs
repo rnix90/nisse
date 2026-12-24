@@ -320,3 +320,35 @@ fn the_first_login_words_name_a_drive_that_did_not_come_over() {
     let err = json!({ "apps": { "installed": [], "missing": [] }, "drives": "the network drives could not be made" });
     assert_eq!(import_words(&err), "Not brought over: the network drives.");
 }
+
+// N-928: the network part is put in place AS the person (their NetworkManager profiles, their proxy file), the bundle on standard input.
+#[test]
+fn the_network_part_is_put_in_place_as_the_person_with_the_bundle_on_standard_input() {
+    let root = place("network-in");
+    let from = root.join("unpacked");
+    fs::create_dir_all(&from).unwrap();
+    fs::write(from.join("network.json"), r#"{"pick":"vpn","files":[{"name":"office","text":"[Interface]"}]}"#).unwrap();
+    let mut f = FakeRunner::default();
+    f.answer("runuser -u anna --", 0, r#"{"imported":["office"],"skipped":[],"failed":[]}"#, "");
+    let report = nisse_transfer::import_network_as(&from, "anna", std::path::Path::new("/home/anna"), &mut f).unwrap();
+    assert_eq!(report["imported"][0], "office");
+    let at = f.ran().iter().position(|c| c.contains("nisse-private-network import")).unwrap();
+    assert!(String::from_utf8_lossy(f.stdin[at].as_deref().unwrap()).contains("[Interface]"), "the bundle is standard input");
+    assert!(f.ran()[at].starts_with("runuser -u anna --") && f.ran()[at].contains("HOME=/home/anna") && f.ran()[at].contains("XDG_CONFIG_HOME=/home/anna/.config"), "{}", f.ran()[at]);
+    // no part: nothing to do; a failed command: said in words
+    let empty = root.join("none");
+    fs::create_dir_all(&empty).unwrap();
+    assert!(nisse_transfer::import_network_as(&empty, "anna", std::path::Path::new("/home/anna"), &mut f).unwrap().is_null());
+    let mut bad = FakeRunner::default();
+    bad.answer("runuser", 1, "", "nisse-private-network: that is not a private network bundle");
+    assert!(nisse_transfer::import_network_as(&from, "anna", std::path::Path::new("/home/anna"), &mut bad).unwrap_err().contains("private network"));
+}
+
+#[test]
+fn the_first_login_words_name_a_private_network_that_did_not_come_over() {
+    use serde_json::json;
+    let bad = json!({ "apps": { "installed": [], "missing": [] }, "network": { "imported": [], "skipped": [], "failed": [{"name": "office", "why": "x"}] } });
+    assert_eq!(import_words(&bad), "Not brought over: 1 VPN file.");
+    let err = json!({ "apps": { "installed": [], "missing": [] }, "network": "the private network could not be put in place" });
+    assert_eq!(import_words(&err), "Not brought over: the private network.");
+}

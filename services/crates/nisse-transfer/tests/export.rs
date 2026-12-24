@@ -142,3 +142,23 @@ fn no_drives_or_a_refused_password_prompt_is_named_and_the_rest_is_kept() {
     assert!(manifest["skipped"]["drives"].as_str().unwrap().contains("password was not given"), "{manifest}");
     assert!(root.join("work2/wallet.json").exists());
 }
+
+// N-928: the private network (the pick, the VPN files, the proxy settings) is a part of the file; the team and key are in the wallet part already.
+#[test]
+fn the_private_network_is_gathered_when_there_is_something_to_carry() {
+    let root = place("network");
+    let h = home(&root);
+    let mut f = runner();
+    f.answer("nisse-private-network export", 0, r#"{"pick":"vpn","files":[{"name":"office","kind":"wireguard","text":"[Interface]\n[Peer]\n"}]}"#, "");
+    let sources = Sources { home: h.clone(), baseline: root.join("no-baseline") };
+    let manifest = gather(&sources, &root.join("work"), &mut f, &mut wallet()).unwrap();
+    let n: serde_json::Value = serde_json::from_str(&fs::read_to_string(root.join("work/network.json")).unwrap()).unwrap();
+    assert_eq!(n["files"][0]["name"], "office");
+    assert!(manifest["parts"].as_array().unwrap().iter().any(|p| p == "network"), "{manifest}");
+    // nothing picked, no files and no proxy: nothing to carry, said in words
+    let mut g = runner();
+    g.answer("nisse-private-network export", 0, r#"{"pick":"none","files":[]}"#, "");
+    let manifest = gather(&sources, &root.join("work2"), &mut g, &mut wallet()).unwrap();
+    assert!(manifest["skipped"]["network"].as_str().unwrap().contains("no private network"), "{manifest}");
+    assert!(!root.join("work2/network.json").exists());
+}

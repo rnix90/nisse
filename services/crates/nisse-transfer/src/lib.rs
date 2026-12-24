@@ -153,6 +153,35 @@ pub fn import_drives(from: &Path, uid: u32, gid: u32, run: &mut dyn Runner) -> R
     serde_json::from_str(out.stdout.trim()).map_err(|_| "the network drives could not be made".to_string())
 }
 
+/// The private network (N-928): the pick, the VPN files the person imported and the proxy settings, from `nisse-private-network export`. The team name and key
+/// are in the wallet, so the wallet part carries them.
+fn network(work: &Path, run: &mut dyn Runner) -> Result<(), String> {
+    let out = run.run(&argv(&["nisse-private-network", "export"]), None)?;
+    if out.status != 0 {
+        return Err(if out.stderr.trim().is_empty() { "the private network could not be read".into() } else { out.stderr.trim().to_string() });
+    }
+    let bundle: Value = serde_json::from_str(out.stdout.trim()).map_err(|_| "the private network could not be read".to_string())?;
+    let nothing = bundle["pick"].as_str().unwrap_or("none") == "none" && bundle["files"].as_array().is_none_or(Vec::is_empty) && bundle["proxy"].is_null();
+    if nothing {
+        return Err("there is no private network to carry".into());
+    }
+    write(&work.join("network.json"), bundle.to_string().as_bytes())
+}
+
+/// The first login (root): the network part is put in place AS the person (their NetworkManager profiles and proxy file), the bundle on standard input. Null when
+/// the export had none.
+pub fn import_network_as(from: &Path, user: &str, home: &Path, run: &mut dyn Runner) -> Result<Value, String> {
+    let Ok(text) = fs::read(from.join("network.json")) else { return Ok(Value::Null) };
+    let home_env = format!("HOME={}", home.display());
+    let config_env = format!("XDG_CONFIG_HOME={}/.config", home.display());
+    let cmd = as_person(user, &["env", &home_env, &config_env, "nisse-private-network", "import"]);
+    let out = run.run(&cmd, Some(&text))?;
+    if out.status != 0 {
+        return Err(format!("the private network could not be put in place: {}", out.stderr.trim().lines().last().unwrap_or("failed")));
+    }
+    serde_json::from_str(out.stdout.trim()).map_err(|_| "the private network could not be put in place".to_string())
+}
+
 fn ssh(s: &Sources, work: &Path) -> Result<(), String> {
     let dir = s.home.join(".ssh");
     if !dir.is_dir() {
@@ -246,6 +275,7 @@ pub fn gather(s: &Sources, work: &Path, run: &mut dyn Runner, wallet: &mut dyn W
         ("gpg", gpg(work, run)),
         ("chromium", chromium(s, work, run)),
         ("drives", drives(work, run)),
+        ("network", network(work, run)),
     ];
     for (name, result) in results {
         match result {
@@ -603,6 +633,11 @@ pub fn import_words(report: &Value) -> String {
         not.push("the network drives".into());
     } else if let Some(n) = report["drives"]["failed"].as_array().map(Vec::len).filter(|n| *n > 0) {
         not.push(if n == 1 { "1 network drive".into() } else { format!("{n} network drives") });
+    }
+    if report["network"].is_string() {
+        not.push("the private network".into());
+    } else if let Some(n) = report["network"]["failed"].as_array().map(Vec::len).filter(|n| *n > 0) {
+        not.push(if n == 1 { "1 VPN file".into() } else { format!("{n} VPN files") });
     }
     if report["wallet"]["error"].is_string() {
         not.push("the passwords".into());

@@ -626,6 +626,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nisse-private-network"
+version = "0.1.0"
+dependencies = [
+ "nisse-mcp-core",
+ "nisse-secrets",
+ "serde_json",
+]
+
+[[package]]
 name = "nisse-programs"
 version = "0.1.0"
 dependencies = [

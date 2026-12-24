@@ -300,6 +300,36 @@ private slots:
         QVERIFY(!QFile::exists(config + "/nisse/backends.toml"));
     }
 
+    // N-928: picking a private network in Settings opens the window that brings it up (it signs in); nothing else is touched
+    void a_changed_private_network_opens_the_connect_window()
+    {
+        QFile::remove(m_dir.filePath("opened-net"));
+        ChoiceStore store(choices(), extras(), elevate("exit 0"));
+        store.setNetworkOpener(script("netopener", "echo opened >> '" + m_dir.path().toUtf8() + "/opened-net'"), {});
+        store.change("private-network", "tailscale");
+        QTRY_COMPARE(store.busy(), QString());
+        QTRY_COMPARE(said("opened-net"), QByteArray("opened"));
+    }
+
+    void a_failed_or_none_private_network_change_opens_nothing()
+    {
+        QFile::remove(m_dir.filePath("opened-net"));
+        {
+            ChoiceStore store(choices(), extras(), elevate("echo 'error: refused' >&2; exit 1"));
+            store.setNetworkOpener(script("netopener2", "echo opened >> '" + m_dir.path().toUtf8() + "/opened-net'"), {});
+            store.change("private-network", "tailscale");
+            QTRY_COMPARE(store.busy(), QString());
+        }
+        {
+            ChoiceStore store(choices(), extras(), elevate("exit 0"));
+            store.setNetworkOpener(script("netopener2", "echo opened >> '" + m_dir.path().toUtf8() + "/opened-net'"), {});
+            store.change("private-network", "none");
+            QTRY_COMPARE(store.busy(), QString());
+        }
+        QTest::qWait(300);
+        QVERIFY(!QFile::exists(m_dir.filePath("opened-net")));
+    }
+
     void a_backends_file_the_person_wrote_is_kept_when_the_ai_changes()
     {
         const QString config = m_dir.filePath("cfg2");

@@ -28,6 +28,23 @@ fn wifi_scan_reads_nmcli_terse_output() {
     assert_eq!(fake.ran(), ["nmcli -t -f SSID,SIGNAL,SECURITY,IN-USE device wifi list --rescan yes"]);
 }
 
+// N-928: the private network the person picked at setup, asked about in words (Bert: "quiet badge plus a sentence on ask")
+#[test]
+fn the_private_network_status_tool_reads_the_command_and_is_never_held() {
+    let mut fake = FakeRunner::default();
+    fake.answer("nisse-private-network status", 0, r#"{"pick":"tailscale","state":"signed-out","detail":"Tailscale needs you to sign in."}"#, "");
+    let out = call("private_network_status", json!({}), &mut fake).unwrap();
+    assert_eq!(out["pick"], "tailscale");
+    assert_eq!(out["state"], "signed-out");
+    assert_eq!(out["detail"], "Tailscale needs you to sign in.");
+    assert_eq!(fake.ran(), ["nisse-private-network status"]);
+    assert_eq!(guard("private_network_status", json!({})), Guard::Free);
+    // the command missing or answering nonsense is said in words, not a crash
+    let mut bad = FakeRunner::default();
+    bad.answer("nisse-private-network status", 0, "nonsense", "");
+    assert!(call("private_network_status", json!({}), &mut bad).unwrap_err().contains("private network"));
+}
+
 #[test]
 fn wifi_connect_hands_the_password_on_standard_input_not_the_command_line() {
     let mut fake = FakeRunner::default();

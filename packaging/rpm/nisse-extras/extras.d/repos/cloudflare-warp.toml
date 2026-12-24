@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Cloudflare's own package repository for WARP. The key is fetched and must match this fingerprint (the key "Cloudflare Package Repository", read from the live key,
+# N-928 spike; the repository answers for Fedora 43 and 44 as of 2026-12-23).
+id = "cloudflare-warp"
+name = "Cloudflare WARP"
+baseurl = "https://pkg.cloudflareclient.com/rpm/$releasever"
+key_url = "https://pkg.cloudflareclient.com/pubkey.gpg"
+key_fingerprint = "C068A2B5771775193CBE1F2F6E2DD2174FA1C3BA"

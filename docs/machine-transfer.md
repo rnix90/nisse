@@ -23,6 +23,7 @@ own. What goes in:
 | Passwords | every item in your wallet (KDE Wallet), with its label and attributes |
 | Keys | your SSH keys, your GPG secret keys and their trust |
 | Chromium | saved logins and cookies (their key travels in the wallet) |
+| Private network | the pick (Tailscale, Cloudflare WARP or a VPN file), the WireGuard and OpenVPN files imported through nisse, and KDE's proxy settings (N-928); the team name and auth key travel in the Passwords part |
 | Drives | the network drives of Map Network Drive with their user names and passwords (N-929); asking for them shows a password prompt, because the logins are in files only root can read |
 
 A part that cannot be read is skipped and named in the answer; the rest still go in. Documents, pictures and other files are
@@ -51,7 +52,8 @@ the service's own memory-backed credentials folder and `nisse-machine finish --u
 3. imports the GPG keys as you;
 4. puts the passwords in your wallet as you, over your session bus (`nisse-machine fill-wallet`, the passwords on its
    standard input);
-5. makes the network drives for you (`nisse-mounts import`, as root, the drives on its standard input): the same letters when they are free,
+5. puts the private network in place as you (`nisse-private-network import`: the pick, your VPN profiles in NetworkManager, the proxy settings); see `docs/private-network.md`;
+6. makes the network drives for you (`nisse-mounts import`, as root, the drives on its standard input): the same letters when they are free,
    the next free one when not; a drive already there is left alone. See `docs/network-mounts.md`.
 
 The folder in memory is wiped either way. The kept file and its sealed passphrase are deleted only when the passwords are in;

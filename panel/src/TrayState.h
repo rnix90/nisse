@@ -21,6 +21,7 @@ public:
         int unread = 0;        // sessions that finished while nobody looked
         bool screenInUse = false; // an AI is looking after the mouse and keyboard right now (N-621)
         int failedJobs = 0;    // quiet jobs whose last run failed (N-702): they need the person like an approval
+        bool privateNetworkDown = false; // the private network picked at setup is signed out, stopped or not installed (N-928): a tooltip line only
     };
 
     // One right-click menu entry. `action` is what the panel does when it is chosen: open, approvals or pause (which is resume

@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The private network step of first-boot setup (ledger N-928, docs/private-network.md). Skippable (None is the default), changeable later in Settings, and what it
+# picks travels in the setup migration file. Nothing is installed here: an option's `needs` names the options-catalog item the Options page ticks (Tailscale from Fedora,
+# Cloudflare WARP from Cloudflare's own repository); WireGuard and the OpenVPN, OpenConnect and VPNC plugins are on the image already. Signing in is done as the person,
+# after the first login, in a terminal window. After the AI (order 79) and before the Eye (82).
+id = "private-network"
+title = "Private Network"
+description = "Join a private network such as Tailscale or Cloudflare WARP, or bring a VPN file of your own. You sign in after your first login. Skip it and nothing changes."
+stage = "firstboot"
+order = 81
+kind = "enum"
+default = "none"
+
+[[options]]
+value = "none"
+title = "None"
+description = "No private network."
+
+[[options]]
+value = "tailscale"
+title = "Tailscale"
+description = "Tailscale's private network, from Fedora's repository. You sign in with your Tailscale account or an auth key."
+needs = "tailscale"
+
+[[options]]
+value = "warp"
+title = "Cloudflare WARP"
+description = "Cloudflare WARP, from Cloudflare's own repository, under Cloudflare's terms. You sign in with your team name."
+needs = "warp"
+
+[[options]]
+value = "vpn"
+title = "A VPN File"
+description = "A WireGuard or OpenVPN file you bring. After your first login you choose the file; it is kept private and travels with your setup file."
+
+[apply]
+command = ["/usr/libexec/nisse/nisse-private-network-setup", "{value}"]
+status = ["/usr/libexec/nisse/nisse-private-network-setup", "status"]
+boot = false

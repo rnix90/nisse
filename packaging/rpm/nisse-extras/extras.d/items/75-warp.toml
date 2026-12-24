@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+id = "warp"
+title = "Cloudflare WARP"
+summary = "The Cloudflare WARP client, installed from Cloudflare's own repository so that it keeps updating."
+source = "Cloudflare's own repository (pkg.cloudflareclient.com)"
+license = "Cloudflare's terms (proprietary)"
+accept = true
+order = 75
+repos = ["cloudflare-warp"]
+packages = ["cloudflare-warp"]

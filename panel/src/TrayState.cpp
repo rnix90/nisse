@@ -133,6 +133,8 @@ QString TrayState::tooltip(const Inputs &in)
         parts << (in.failedJobs == 1 ? QStringLiteral("1 Job Failed") : QStringLiteral("%1 Jobs Failed").arg(in.failedJobs));
     if (in.paused)
         parts << QStringLiteral("AI Paused");
+    if (in.privateNetworkDown)
+        parts << QStringLiteral("Private Network Is Down");
     if (in.screenInUse)
         parts << QStringLiteral("AI Is Using the Screen");
     if (in.working > 0)

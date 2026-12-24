@@ -320,7 +320,7 @@ echo "ok   Moonlight and Sunshine are in the image; Sunshine is off, its ports a
 [ ! -e "$root/opt/esp-idf" ] && [ ! -e "$root/opt/pico-sdk" ] && [ ! -e "$root/usr/local/bin/arduino-cli" ] && [ ! -e "$root/usr/local/bin/picotool" ] || fail "the image ships a board toolchain that is an option to tick (N-514a)"
 o="$(sed -n 's/^order = \([0-9]*\)/\1/p' "$root/usr/share/nisse/choices.d/80-extras.toml")"
 [ -n "$o" ] && [ "$o" -lt 90 ] || fail "the extras choice does not come before the taskbar pins (N-507d)"
-NISSE_EXTRAS_DIR="$root/usr/share/nisse/extras.d" "$root/usr/bin/nisse-extras" validate | grep -q '11 options' || fail "the catalog in the image does not validate (N-507d)"
+NISSE_EXTRAS_DIR="$root/usr/share/nisse/extras.d" "$root/usr/bin/nisse-extras" validate | grep -q '13 options' || fail "the catalog in the image does not validate (N-507d)"
 [ -f "$root/usr/share/plasma/packages/org.nisse.setup.extras/contents/ui/main.qml" ] || fail "the options page is not in the image (N-507d)"
 for k in rpmfusion/RPM-GPG-KEY-rpmfusion-free-fedora-44 rpmfusion/RPM-GPG-KEY-rpmfusion-nonfree-fedora-44; do
     [ -f "$root/usr/share/distribution-gpg-keys/$k" ] || fail "the signing key $k is not in the image (N-507d)"
@@ -967,6 +967,11 @@ grep -q '^NoDisplay=true' "$root/usr/share/applications/nisse-installed-programs
 [ -x "$root/usr/sbin/mount.nfs" ] || [ -x "$root/usr/bin/mount.nfs" ] || fail "mount.nfs (nfs-utils) is not in the image: an NFS share cannot be mounted (N-901q)"
 grep -q '^NoDisplay=true' "$root/usr/share/applications/nisse-netdrive.desktop" 2>/dev/null || fail "the Map Network Drive menu entry is not hidden in the system folder, so the Unix-like menu changed (N-901q)"
 [ -f "$root/usr/lib/udev/rules.d/90-nisse-system-partitions.rules" ] || fail "the rule that keeps the boot partitions out of the drive list is not in the image (N-901q)"
+# the private network step (N-928): the command, its setup choice, the VPN tools it relies on; Tailscale and WARP are fetched when picked, so they must NOT be on the image
+[ -x "$root/usr/bin/nisse-private-network" ] && [ -f "$root/usr/share/nisse/choices.d/81-private-network.toml" ] && [ -x "$root/usr/libexec/nisse/nisse-private-network-first" ] || fail "the private network command, choice or first-login offer is not in the image (N-928)"
+[ -x "$root/usr/bin/wg" ] || fail "wireguard-tools is not in the image (N-928)"
+ls "$root"/usr/lib64/NetworkManager/*/libnm-vpn-plugin-openvpn.so >/dev/null 2>&1 || ls "$root"/usr/lib64/NetworkManager/libnm-vpn-plugin-openvpn.so >/dev/null 2>&1 || fail "the NetworkManager OpenVPN plugin is not in the image (N-928)"
+[ ! -e "$root/usr/bin/tailscale" ] && [ ! -e "$root/usr/bin/warp-cli" ] || fail "Tailscale or WARP is on the image: they are fetched when picked (Bert, N-928)"
 echo "ok   the Installed Programs window is in the image and hidden until the Windows-like experience shows it (N-925h)"
 [ -x "$root/usr/libexec/nisse/nisse-swapfile" ] && [ -f "$root/usr/lib/systemd/system/nisse-swapfile.service" ] || fail "the low-memory swap file service is not in the image (N-930a)"
 grep -q "^enable nisse-swapfile.service" "$root"/usr/lib/systemd/system-preset/86-nisse-swap.preset 2>/dev/null || fail "the swap file service is not enabled by preset (N-930a)"

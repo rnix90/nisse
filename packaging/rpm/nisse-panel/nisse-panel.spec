@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        62%{?dist}
+Release:        63%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -81,6 +81,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-63
+- The tray tooltip says when the private network picked at setup is down; picking a private network in Settings opens the window that connects it (N-928)
+
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-62
 - The Set Up card asks for an Other API Key person's key until it is saved; changing Your AI in Settings clears the person's own earlier pick and opens the Set Up Your AI window (N-921g)
 

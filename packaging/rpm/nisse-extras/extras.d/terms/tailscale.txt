@@ -1,0 +1,5 @@
+Tailscale
+
+What it is: Tailscale's private network client. It is open source (BSD 3-Clause) and nisse installs it from Fedora's own repository, so it updates with the rest of the system.
+
+What this changes: the Tailscale service is installed. It does nothing until you sign in after your first login (a window opens for that), and unticking this removes it. Your sign-in with Tailscale, and any auth key you give, are between you and Tailscale; an auth key is kept in your KDE wallet, never in a file.

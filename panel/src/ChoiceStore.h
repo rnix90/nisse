@@ -49,6 +49,8 @@ public:
     Q_INVOKABLE void removeEye();
     // The window that follows a changed AI (nisse-welcome --claude by default; it follows the pick). Tests give a stand-in.
     void setAiOpener(const QString &program, const QStringList &arguments);
+    // The window that follows a picked private network: the terminal that signs in (nisse-private-network-window by default).
+    void setNetworkOpener(const QString &program, const QStringList &arguments);
 
 signals:
     void changed();
@@ -73,6 +75,9 @@ private:
     // After a changed AI: forget the person's own earlier pick (it would beat the new one) and open the setup window.
     void afterAiChange();
 
+    QString m_lastValue; // the value of the change in flight
+    QString m_netOpener = QStringLiteral("/usr/libexec/nisse/nisse-private-network-window");
+    QStringList m_netOpenerArgs;
     QString m_aiOpener = QStringLiteral("nisse-welcome");
     QStringList m_aiOpenerArgs = {QStringLiteral("--claude")};
     QString m_choicesProgram;
