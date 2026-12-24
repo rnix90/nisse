@@ -56,7 +56,17 @@ toast rule (`filterNotMinimized` keeps ONLY the minimized windows), and Do Not D
 does it). Not shown yet: Change This with a real AI, a summary of a watched app from a model, the cloud question on a really small computer, the 1024-wide fallback to
 the base shell, and the Meta key.
 
+## The Meta key (N-940h, built 2026-12-24)
+
+Plasma runs its "Activate Application Launcher" shortcut on the Meta key (`ShellCorona::activateLauncherMenu`, read from the Plasma 6.6 source): it activates the first panel
+or desktop containment, or an applet in one, whose metadata says `"X-Plasma-Provides": ["org.kde.plasma.launchermenu"]`. The columns' containment says so and answers
+`Plasmoid.onActivated` by minimizing any window that covers the columns (from the last, because minimized windows leave the model) and putting the cursor in the Applications
+filter. Nothing binds Meta itself, so Traditional Desktop keeps Plasma's launcher on the same key and the standing rule that nisse binds no bare Meta key holds. Shown in a live
+session by calling the same D-Bus method the key runs (`docs/screenshots/ai-native/meta-*.png`): with the columns showing, the filter takes the focus; with a terminal over
+them, the terminal is minimized and the filter takes the focus. The physical key press was not sent (the shortcut service is the same). Windows minimized this way come back
+from the taskbar as usual.
+
 ## Not built, and why
 
-Handheld mode, sync with a phone, the Android launcher, reading a whole window as a picture, and the title-bar icon are separate ledger tasks (N-940b to N-940f). The
+Sync with a phone, the Android launcher, reading a whole window as a picture, the title-bar icon and Change This above level 1 are separate ledger tasks (N-940b, N-940d to N-940g). Handheld mode is `docs/handheld.md`. The
 ISO is rebuilt once, after Bert's test notes are in (the batch rule).

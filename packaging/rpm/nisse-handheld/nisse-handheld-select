@@ -1,0 +1,59 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Which session the login manager starts by itself (ledger N-940c, docs/handheld.md). Runs as root, through pkexec (the polkit action org.nisse.handheld.select lets the
+# person at the computer run it without a password) or directly:
+#   nisse-handheld-select handheld   sign this person in to the Handheld session (Steam Big Picture) without asking
+#   nisse-handheld-select desktop    sign this person in to the desktop session instead, once the Handheld session has ended
+#   nisse-handheld-select off        stop signing anyone in by itself
+#   nisse-handheld-select status     handheld, desktop or off
+# The person is the one who asked (PKEXEC_UID), else the one named by NISSE_HANDHELD_USER; never root. NISSE_ROOT and NISSE_HANDHELD_DESKTOP_SESSION are for tests.
+set -u
+umask 022
+root="${NISSE_ROOT:-}"
+conf="$root/etc/sddm.conf.d/50-nisse-handheld.conf"
+desktop_session="${NISSE_HANDHELD_DESKTOP_SESSION:-plasma}"
+
+status() {
+    [ -f "$conf" ] || { echo off; return; }
+    case "$(sed -n 's/^Session=//p' "$conf")" in
+        nisse-handheld) echo handheld ;;
+        '') echo off ;;
+        *) echo desktop ;;
+    esac
+}
+
+case "${1-}" in
+    status) status; exit 0 ;;
+    off)
+        rm -f "$conf"
+        echo off
+        exit 0
+        ;;
+    handheld) session=nisse-handheld ;;
+    desktop) session="$desktop_session" ;;
+    *) echo "nisse-handheld-select: use handheld, desktop, off or status" >&2; exit 2 ;;
+esac
+
+user=""
+if [ -n "${PKEXEC_UID:-}" ]; then
+    user="$(getent passwd "$PKEXEC_UID" | cut -d: -f1)"
+elif [ -n "${NISSE_HANDHELD_USER:-}" ]; then
+    user="$NISSE_HANDHELD_USER"
+fi
+case "$user" in
+    ''|root) echo "nisse-handheld-select: no person to sign in" >&2; exit 1 ;;
+esac
+# a login name as the system allows it, and nothing else: it goes into a configuration file
+printf '%s' "$user" | grep -Eq '^[a-z_][a-z0-9_-]{0,31}$' || { echo "nisse-handheld-select: that is not a login name" >&2; exit 1; }
+case "$session" in *[!a-z0-9_.-]*|'') echo "nisse-handheld-select: that is not a session name" >&2; exit 1 ;; esac
+
+mkdir -p "$root/etc/sddm.conf.d" || exit 1
+tmp="$(mktemp "$root/etc/sddm.conf.d/.nisse-handheld.XXXXXX")" || exit 1
+{
+    echo "# Written by nisse-handheld-select (Handheld mode, docs/handheld.md). Remove it, or turn Handheld off in Settings, to be asked for a password again."
+    echo "[Autologin]"
+    echo "User=$user"
+    echo "Session=$session"
+    echo "Relogin=true"
+} > "$tmp" && chmod 0644 "$tmp" && mv -f "$tmp" "$conf" || { rm -f "$tmp"; exit 1; }
+status

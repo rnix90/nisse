@@ -117,6 +117,19 @@ def main(iso, out, tarball):
         vm.shot("3-columns-no-toast.png")
         items, _ = vm.sh("busctl --user call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1 ListItems s '[\\\"new\\\"]' 2>&1 | cut -c1-500", 40)
         note("ListItems", " | ".join(l for l in items.splitlines() if l.strip() and "echo __D" not in l)[:600])
+        # N-940h: Meta. Plasma's Activate Application Launcher shortcut (what the Meta key runs) reaches the columns' containment, which puts the cursor in the Applications filter
+        vm.sh("busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell activateLauncherMenu 2>&1", 30)
+        time.sleep(3)
+        vm.shot("4-meta-filter.png")
+        # with a window covering the columns, the same call minimizes it first
+        vm.bg("konsole")
+        time.sleep(8)
+        before = pid_of(vm, "konsole")
+        vm.shot("5a-window-covers.png")
+        vm.sh("busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell activateLauncherMenu 2>&1", 30)
+        time.sleep(3)
+        vm.shot("5-meta-over-window.png")
+        note("Meta with a window open", f"konsole {before} still running={pid_of(vm, 'konsole') == before}")
         note("DND while the columns show", busctl(vm, "kreadconfig6 --file plasmanotifyrc --group DoNotDisturb --key NotificationsInhibitedUntil 2>&1"))
     finally:
         server.shutdown()

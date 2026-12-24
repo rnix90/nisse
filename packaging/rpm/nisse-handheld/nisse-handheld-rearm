@@ -1,0 +1,7 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# At login to the desktop (autostart, ledger N-940c): when Handheld is on, the next start is Big Picture again, even if this one came from Switch to Desktop. It changes
+# only what the NEXT login starts; this session is not touched. Nothing happens when Handheld is off. NISSE_PKEXEC and NISSE_HANDHELD_STATE are for tests.
+state="${NISSE_HANDHELD_STATE:-/var/lib/nisse/handheld}"
+[ "$(cat "$state" 2>/dev/null)" = on ] || exit 0
+exec "${NISSE_PKEXEC:-pkexec}" /usr/libexec/nisse/nisse-handheld-select handheld

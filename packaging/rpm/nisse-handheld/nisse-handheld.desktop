@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Handheld
+Comment=Steam Big Picture on its own, like a game console.
+Exec=/usr/libexec/nisse/nisse-handheld-session
+TryExec=/usr/libexec/nisse/nisse-handheld-session
+DesktopNames=nisse-handheld

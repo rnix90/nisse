@@ -11,5 +11,6 @@
         "Name": "nisse Three Columns"
     },
     "X-Plasma-API-Minimum-Version": "6.0",
-    "X-Plasma-ContainmentType": "Desktop"
+    "X-Plasma-ContainmentType": "Desktop",
+    "X-Plasma-Provides": ["org.kde.plasma.launchermenu"]
 }

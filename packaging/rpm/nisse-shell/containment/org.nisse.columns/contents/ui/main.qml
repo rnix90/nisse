@@ -11,6 +11,17 @@ import Nisse.Shell
 ContainmentItem {
     id: root
 
+    // The Meta key (N-940h): Plasma's Activate Application Launcher shortcut reaches a desktop containment that provides the launcher menu (metadata.json), and this
+    // one answers by putting the cursor in the Applications filter. A window covering the columns is minimized first, so the filter can be seen.
+    Plasmoid.onActivated: {
+        // from the last: a minimized window leaves this model (it hides them), so the count shrinks as they go
+        for (let i = windows.count - 1; i >= 0; --i)
+            windows.requestToggleMinimized(windows.index(i, 0))
+        if (root.Window.window)
+            root.Window.window.requestActivate()
+        columnApps.focusFilter()
+    }
+
     AppsModel { id: apps }
     WidgetLoader { id: widgets }
 

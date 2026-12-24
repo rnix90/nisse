@@ -53,6 +53,7 @@
     <package name="nisse-mounts"/>
     <package name="nisse-netdrive"/>
     <package name="nisse-private-network"/>
+    <package name="nisse-handheld"/>
     <package name="nisse-swap"/>
     <package name="nisse-shell"/>
     <package name="nisse-streaming"/>

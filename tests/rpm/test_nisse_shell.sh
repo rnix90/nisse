@@ -43,6 +43,10 @@ grep -q '"X-Plasma-APIVersion": "2"' "$shell/metadata.json" && ok "API version 2
 grep -qx 'Containment=org.nisse.columns' "$shell/contents/defaults" && ok "the shell's desktop is the columns containment" || bad "defaults do not name the columns containment"
 grep -q '"X-Plasma-ContainmentType": "Desktop"' "$tmp/usr/share/plasma/plasmoids/org.nisse.columns/metadata.json" && ok "the containment is a Desktop containment" || bad "containment type"
 grep -q '"Id": "org.nisse.columns"' "$tmp/usr/share/plasma/plasmoids/org.nisse.columns/metadata.json" && ok "containment id" || bad "containment id"
+# N-940h: the Meta key. Plasma's "Activate Application Launcher" shortcut (Meta alone) activates the first desktop or panel containment or applet that provides the launcher menu
+# (shellcorona.cpp, ShellCorona::activateLauncherMenu), so the columns' own containment provides it and answers by focusing the Applications filter. Nothing binds Meta itself.
+grep -q '"X-Plasma-Provides": \["org.kde.plasma.launchermenu"\]' "$tmp/usr/share/plasma/plasmoids/org.nisse.columns/metadata.json" && ok "the containment provides the launcher menu, so Meta reaches it" || bad "the containment does not provide org.kde.plasma.launchermenu"
+grep -q 'Plasmoid.onActivated' "$tmp/usr/share/plasma/plasmoids/org.nisse.columns/contents/ui/main.qml" && grep -q 'columnApps.focusFilter' "$tmp/usr/share/plasma/plasmoids/org.nisse.columns/contents/ui/main.qml" && ok "activating the launcher focuses the Applications filter" || bad "the containment does not answer the launcher shortcut"
 # the bottom bar is nisse's own layout, not Plasma's stock default panel template
 grep -q 'loadTemplate' "$shell/contents/layout.js" && bad "layout.js loads Plasma's stock panel template" || ok "layout.js does not load the stock panel template"
 grep -q 'org.kde.plasma.systemtray' "$shell/contents/layout.js" && grep -q 'org.kde.plasma.digitalclock' "$shell/contents/layout.js" && ok "the bar has the tray and the clock" || bad "the bar lacks the tray or the clock"

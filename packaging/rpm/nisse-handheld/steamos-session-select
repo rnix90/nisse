@@ -1,0 +1,19 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# What Steam runs for "Switch to Desktop" (and back) in the Handheld session (ledger N-940c; SteamOS has the same command). Decided with Bert: the person lands in their
+# base desktop, and Handheld stays on, so the next start (or "Return to Handheld") is Big Picture again. NISSE_PKEXEC and NISSE_LOGINCTL are for tests.
+set -u
+pkexec="${NISSE_PKEXEC:-pkexec}"
+loginctl="${NISSE_LOGINCTL:-loginctl}"
+select=/usr/libexec/nisse/nisse-handheld-select
+case "${1-}" in
+    desktop|plasma|plasma-wayland-persistent|plasma-x11-persistent|plasma-persistent)
+        "$pkexec" "$select" desktop >/dev/null 2>&1 || { echo "steamos-session-select: the desktop could not be chosen" >&2; exit 1; }
+        ;;
+    gamescope|handheld)
+        "$pkexec" "$select" handheld >/dev/null 2>&1 || { echo "steamos-session-select: Handheld could not be chosen" >&2; exit 1; }
+        ;;
+    *) echo "steamos-session-select: use desktop or gamescope" >&2; exit 2 ;;
+esac
+# end this session; the login manager signs the person in to the session just chosen
+exec "$loginctl" terminate-session "${XDG_SESSION_ID:-self}"

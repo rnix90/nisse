@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Return to Handheld
+Comment=End this desktop and go back to Steam Big Picture.
+Exec=/usr/libexec/nisse/nisse-handheld-return
+Icon=steam
+Terminal=false
+Categories=Game;
+OnlyShowIn=KDE;

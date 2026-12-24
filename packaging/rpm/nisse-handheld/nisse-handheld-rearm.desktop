@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Handheld
+Comment=Makes the next start Steam Big Picture again when Handheld is on.
+Exec=/usr/libexec/nisse/nisse-handheld-rearm
+Terminal=false
+NoDisplay=true
+OnlyShowIn=KDE;

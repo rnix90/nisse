@@ -5,7 +5,7 @@
 
 Name:           nisse-shell
 Version:        0.1
-Release:        8%{?dist}
+Release:        9%{?dist}
 Summary:        The AI Native shell: three columns instead of a desktop
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -76,6 +76,9 @@ install -Dpm 0644 $shell/86-nisse-shell.preset %{buildroot}%{_prefix}/lib/system
 %{_prefix}/lib/systemd/user-preset/86-nisse-shell.preset
 
 %changelog
+* Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-9
+- The Meta key (Plasma's Activate Application Launcher) puts the cursor in the Applications filter, after minimizing any window that covers the columns (N-940h)
+
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-8
 - The toast rule works on a live session: the window count hides minimized windows with the right filter (the other one kept only the minimized, so the count stayed 0), and Do Not Disturb is lifted by assigning undefined (its reset function cannot be called from QML); the three columns are the same width; the toast rule counts windows on every screen; New Messages buttons wrap instead of being cut off (N-940)
 

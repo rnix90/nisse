@@ -1,0 +1,29 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The Handheld choice of Settings (ledger N-940c). nisse-choices runs it as root:
+#   nisse-handheld-setup on|off   turn Handheld on (sign the person in to Steam Big Picture at every start) or off
+#   nisse-handheld-setup status   on or off
+# Steam itself is installed by the options catalog (the option's `needs`) before this runs. NISSE_ROOT and NISSE_HANDHELD_SELECT are for tests.
+set -u
+umask 022
+root="${NISSE_ROOT:-}"
+state="$root/var/lib/nisse/handheld"
+select="${NISSE_HANDHELD_SELECT:-/usr/libexec/nisse/nisse-handheld-select}"
+
+case "${1-}" in
+    status)
+        [ "$(cat "$state" 2>/dev/null)" = on ] && echo on || echo off
+        exit 0
+        ;;
+    on)
+        command -v steam >/dev/null 2>&1 || [ -n "${NISSE_ROOT:-}" ] || { echo "nisse-handheld-setup: Steam is not installed yet" >&2; exit 1; }
+        "$select" handheld >/dev/null || exit 1
+        mkdir -p "$root/var/lib/nisse" && echo on > "$state"
+        ;;
+    off)
+        "$select" off >/dev/null || exit 1
+        mkdir -p "$root/var/lib/nisse" && echo off > "$state"
+        ;;
+    *) echo "nisse-handheld-setup: use on, off or status" >&2; exit 2 ;;
+esac
+echo "nisse-handheld-setup: $1"

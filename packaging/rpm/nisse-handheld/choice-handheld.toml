@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Handheld mode in Settings (ledger N-940c, docs/handheld.md). Settings only, off by default. Turning it on has the options page install Steam (RPM Fusion, under Valve's
+# terms) first; the apply then signs this computer's person in to Steam Big Picture at every start, with nothing but Big Picture on the screen. Steam's Switch to Desktop
+# goes to the person's base desktop, and Handheld stays on.
+id = "handheld"
+title = "Handheld Mode"
+description = "Starts straight into Steam Big Picture, like a game console, with no desktop behind it and no password at the sign-in screen (a disk password still asks at start). Steam is installed from RPM Fusion when you turn this on. Switch to Desktop in Steam's menu opens your desktop, and Return to Handheld in the menu brings Big Picture back."
+stage = "settings"
+order = 97
+kind = "enum"
+default = "off"
+
+[[options]]
+value = "off"
+title = "Off"
+description = "Starts the desktop as usual."
+
+[[options]]
+value = "on"
+title = "On"
+description = "Starts Steam Big Picture on its own."
+needs = "steam"
+
+[apply]
+command = ["/usr/libexec/nisse/nisse-handheld-setup", "{value}"]
+status = ["/usr/libexec/nisse/nisse-handheld-setup", "status"]
+timeout_secs = 3600
+boot = false

@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# "Return to Handheld" in the desktop's menu (ledger N-940c): ends this desktop session so the login manager starts Big Picture. Says why when Handheld is not on.
+# NISSE_PKEXEC, NISSE_LOGINCTL, NISSE_NOTIFY and NISSE_HANDHELD_STATE are for tests.
+state="${NISSE_HANDHELD_STATE:-/var/lib/nisse/handheld}"
+if [ "$(cat "$state" 2>/dev/null)" != on ]; then
+    "${NISSE_NOTIFY:-notify-send}" --app-name=nisse --icon=nisse "Handheld Is Off" "Turn Handheld on in Settings first." >/dev/null 2>&1
+    exit 1
+fi
+"${NISSE_PKEXEC:-pkexec}" /usr/libexec/nisse/nisse-handheld-select handheld >/dev/null 2>&1 || exit 1
+exec "${NISSE_LOGINCTL:-loginctl}" terminate-session "${XDG_SESSION_ID:-self}"

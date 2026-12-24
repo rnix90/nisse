@@ -1,0 +1,5 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The Handheld session (ledger N-940c): Steam Big Picture in gamescope, with no desktop behind it. The login manager starts this as the person's whole session; when
+# Steam ends (or Switch to Desktop is chosen, which runs steamos-session-select) the session is over. NISSE_GAMESCOPE and NISSE_STEAM are for tests.
+exec "${NISSE_GAMESCOPE:-gamescope}" -e -- "${NISSE_STEAM:-steam}" -gamepadui -steamos3
