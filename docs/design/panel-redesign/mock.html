@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<!-- N-901r: drawings of the panel redesign at its real width (420 px), in the Ember palette and Nunito. Not code that ships. -->
+<html lang="en"><head><meta charset="ascii"><title>nisse panel redesign</title>
+<style>
+@font-face{font-family:Nunito;src:url("../../../assets/fonts/Nunito/Nunito[wght].ttf");font-weight:200 1000}
+:root{--base:#1b2330;--surface:#222c3b;--raised:#2b3749;--divider:#354156;--outline:#7a8699;--text:#f6f2e9;--muted:#aab1bd;--accent:#e0623f;--accent-text:#f28463;--warn:#e5a93d;--ok:#58b983;--alert:#d0243f}
+*{box-sizing:border-box}
+body{margin:0;padding:32px;background:#0f151e;color:var(--text);font:15px/1.4 Nunito,sans-serif}
+h1{font-size:26px;font-weight:700;margin:0 0 6px}
+.lead{max-width:76ch;color:var(--muted);margin:0 0 26px}
+.row{display:flex;gap:28px;align-items:flex-start}
+figure{margin:0;width:420px}
+figcaption{margin-bottom:12px;min-height:88px}
+figcaption b{display:block;font-size:18px;font-weight:700}
+figcaption span{color:var(--muted)}
+.p{width:420px;height:760px;background:var(--base);display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--divider);position:relative}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 12px;min-height:52px}
+.title{font-weight:700;font-size:17px;flex:1;display:flex;align-items:center;gap:8px;min-width:0}
+.chev{width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translate(-2px,-2px)}
+.chev.r{transform:rotate(-45deg)} .chev.l{transform:rotate(135deg)}
+.btn{border:1px solid transparent;background:var(--raised);color:var(--text);border-radius:6px;padding:7px 14px;font:600 14px Nunito;white-space:nowrap}
+.btn.go{background:var(--accent);color:var(--base)}
+.btn.quiet{background:none;color:var(--muted);padding:7px 4px}
+.btn.stop{background:none;border-color:var(--accent);color:var(--accent-text)}
+.body{flex:1;overflow:hidden;padding:6px 14px 12px;display:flex;flex-direction:column;gap:12px}
+.me{align-self:flex-end;background:var(--raised);border-radius:12px 12px 3px 12px;padding:9px 13px;max-width:86%}
+.ai{max-width:96%}
+.card{background:var(--surface);border-left:4px solid var(--accent);border-radius:4px 10px 10px 4px;padding:13px 14px}
+.card h3{margin:0 0 4px;font-size:16px;font-weight:700}
+.card p{margin:0 0 10px;color:var(--muted)}
+.acts{display:flex;gap:8px;align-items:center}
+.ask{margin:0 12px 12px;background:var(--surface);border:1px solid var(--outline);border-radius:10px;padding:10px 12px}
+.ask .ph{color:var(--muted);padding-bottom:12px}
+.ask .under{display:flex;align-items:center;gap:6px}
+.chip{border-radius:6px;padding:4px 9px;color:var(--muted);font-size:13.5px;display:flex;gap:7px;align-items:center;background:var(--base)}
+.nav{display:flex;border-top:1px solid var(--divider)}
+.nav div{flex:1;text-align:center;padding:12px 0 13px;color:var(--muted);font-weight:600}
+.nav .on{color:var(--text);box-shadow:inset 0 3px 0 var(--accent)}
+.badge{background:var(--alert);color:var(--text);border-radius:9px;padding:0 7px;font-size:13px;margin-left:5px;font-weight:700}
+.muted{color:var(--muted)} .small{font-size:13.5px}
+.list{display:flex;flex-direction:column}
+.item{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid var(--divider)}
+.item>div:first-child{flex:1;min-width:0} .item b{font-weight:700;display:block}
+.field{background:var(--surface);border:1px solid var(--outline);border-radius:8px;padding:9px 12px;color:var(--muted)}
+.day{font-weight:700;margin-top:4px}
+.sw{width:40px;height:22px;border-radius:11px;background:var(--accent);position:relative;flex:none}
+.sw:after{content:"";position:absolute;right:3px;top:3px;width:16px;height:16px;border-radius:8px;background:var(--base)}
+.sw.off{background:var(--raised);box-shadow:inset 0 0 0 1px var(--outline)} .sw.off:after{right:auto;left:3px;background:var(--muted)}
+.dot{width:9px;height:9px;border-radius:5px;flex:none;background:var(--divider)} .dot.w{background:var(--warn)} .dot.n{background:var(--accent)} .dot.u{background:var(--ok)}
+.radio{width:18px;height:18px;border-radius:9px;border:2px solid var(--outline);flex:none} .radio.on{border:6px solid var(--accent)}
+.sheet{background:var(--surface);border-bottom:1px solid var(--divider);padding:4px 14px 12px;box-shadow:0 14px 24px #0009}
+.dim{opacity:.35}
+.tabs{display:flex;background:var(--surface);align-items:center} .tabs div{padding:9px 13px;font-weight:600;color:var(--muted)} .tabs .on{color:var(--text);box-shadow:inset 0 -3px 0 var(--accent)}
+.today{width:420px;height:665px;background:url(today.png) -437.5px 0/2170px auto no-repeat;border:1px solid var(--divider)}
+.sug{background:var(--surface);border-radius:8px;padding:11px 13px}
+</style></head><body>
+<script>
+const say=`<div class="me">What is filling up my disk?</div><div class="ai">Your disk is 71 percent full. The largest folders are Videos (38 GB) and Downloads (22 GB). Downloads holds 14 installers you have already used, about 9 GB.</div><div class="me">Clear those out please.</div>`;
+const card=`<div class="card"><h3>Move 14 installers to the trash?</h3><p>From Downloads, about 9 GB. You can get them back from the trash.</p><div class="acts"><button class="btn go">Allow</button><button class="btn">Don't Allow</button><span style="flex:1"></span><button class="btn quiet">Details</button></div></div><div class="muted small">nisse waits for your answer. After 15 minutes it counts as no.</div>`;
+const ask=`<div class="ask"><div class="ph">Ask nisse...</div><div class="under"><span class="chip">Claude<i class="chev"></i></span><span class="chip">Acts by Itself<i class="chev"></i></span><span style="flex:1"></span><button class="btn go">Send</button></div></div>`;
+const nav=(n,b)=>`<div class="nav">${["Chat","Activity","Settings"].map((t,i)=>`<div class="${i==n?"on":""}">${t}${i==0&&b?`<span class="badge">${b}</span>`:""}</div>`).join("")}</div>`;
+const head=(t)=>`<div class="bar"><div class="title">${t}<i class="chev"></i></div><button class="btn">New Chat</button><button class="btn stop">Stop AI</button></div>`;
+const fig=(t,d,h)=>`<figure><figcaption><b>${t}</b><span>${d}</span></figcaption>${h}</figure>`;
+const A=`<div class="p"><div class="bar"><div class="muted small" style="flex:1">Claude, acts by itself, 34% of 5 hours used</div><button class="btn stop">Stop AI</button></div><div class="tabs"><div class="on">Disk Space</div><div>June Photos</div><span style="flex:1"></span><div>+</div><div>Library</div></div><div class="body" style="padding-top:14px">${say}${card}</div><div class="ask"><div class="ph" style="padding:0">Ask nisse...</div></div><div class="nav">${["Chat","Approvals<span class=badge>1</span>","Settings","Audit Log"].map((t,i)=>`<div class="${i?"":"on"}">${t}</div>`).join("")}</div></div>`;
+const B=`<div class="p">${head("Disk Space")}<div class="body">${say}${card}</div>${ask}${nav(0)}</div>`;
+const C=`<div class="p"><div class="bar"><div class="title">nisse</div><button class="btn stop">Stop AI</button><button class="btn">Menu</button></div><div class="body">${say}${card}</div><div class="ask"><div class="ph">Ask nisse, or say what to change about it...</div><div class="under"><span style="flex:1"></span><button class="btn go">Send</button></div></div></div>`;
+const empty=`<div class="p">${head("New Chat")}<div class="body" style="justify-content:flex-end"><div style="font-size:21px;font-weight:700;line-height:1.25">What should this computer do for you?</div><div class="muted">nisse can look after files, settings, apps and updates here. It asks before anything that is hard to undo.</div><div class="sug">Find what is filling up my disk</div><div class="sug">Check for updates and install them</div><div class="sug">Set up my printer</div></div>${ask}${nav(0)}</div>`;
+const sw=`<div class="p">${head("Disk Space")}<div class="sheet"><div class="field" style="margin:4px 0 6px">Find a Chat</div><div class="list"><div class="item"><div><b>Disk Space</b><span class="small" style="color:var(--accent-text)">Waits for your answer</span></div><i class="dot n"></i></div><div class="item"><div><b>June Photos</b><span class="muted small">Working: moving pictures</span></div><i class="dot w"></i></div><div class="item"><div><b>Printer</b><span class="muted small">New reply, yesterday</span></div><i class="dot u"></i></div><div class="item" style="border:0"><div><b>Wi-Fi at the cabin</b><span class="muted small">Dec 12</span></div><i class="dot"></i></div></div></div><div class="body dim">${say}</div></div>`;
+const act=`<div class="p"><div class="bar"><div class="title">Activity</div><button class="btn">Filter</button><button class="btn stop">Stop AI</button></div><div class="body"><div class="field">Search what was said or done</div><div class="day">Today</div><div class="list"><div class="item"><div><b>Moved 14 installers to the trash</b><span class="muted small">7:42 PM, in Disk Space. You allowed it.</span></div></div><div class="item"><div><b>Installed 6 updates</b><span class="muted small">7:03 PM, by itself</span></div><button class="btn">Undo</button></div><div class="item"><div><b>Changed the wallpaper</b><span class="muted small">6:50 PM, in Desktop</span></div><button class="btn">Undo</button></div></div><div class="day">Yesterday</div><div class="list"><div class="item"><div><b>Wanted to delete a printer</b><span class="muted small">4:15 PM, in Printer. You did not allow it.</span></div></div><div class="item"><div><b>Weekly cleanup</b><span class="muted small">3:00 AM, automatic job</span></div></div></div></div>${nav(1,1)}</div>`;
+const g=[["Your AI","Claude. This computer's own model when offline"],["What It May Do","Acts by itself, asks before risky things"],["Devices and Sync","2 phones, sync is on"],["Passwords and Keys","3 saved"],["This Computer","Apps, drives, unlock with the chip"],["Automatic Jobs","Weekly cleanup, Sundays"],["Move or Rebuild","Export this machine, set up from a description"]];
+const set=`<div class="p"><div class="bar"><div class="title">Settings</div><button class="btn stop">Stop AI</button></div><div class="body"><div class="field">Search Settings</div><div class="list">${g.map(x=>`<div class="item"><div><b>${x[0]}</b><span class="muted small">${x[1]}</span></div><i class="chev r"></i></div>`).join("")}</div></div>${nav(2)}</div>`;
+const ai=`<div class="p"><div class="bar"><i class="chev l"></i><div class="title">Your AI</div><button class="btn stop">Stop AI</button></div><div class="body"><div class="list"><div class="item"><i class="radio on"></i><div style="flex:1"><b>Claude</b><span class="muted small">Your Max account. 34% of 5 hours used, 12% of the week</span></div></div><div class="item"><i class="radio"></i><div style="flex:1"><b>This Computer</b><span class="muted small">A small model. Works offline, nothing leaves the computer</span></div></div><div class="item" style="border:0"><button class="btn">Add an AI</button></div></div><div class="day">When Claude Cannot Be Reached</div><div class="item" style="padding-top:2px"><div>Use this computer's model</div><i class="sw"></i></div><div class="day">Reading the Screen</div><div class="item" style="padding-top:2px"><div>Never send pictures to Claude<div class="muted small">This computer's model reads them</div></div><i class="sw"></i></div><div class="item" style="border:0"><div><b>Addresses and Model Names</b><span class="muted small">For your own server or provider</span></div><i class="chev r"></i></div></div>${nav(2)}</div>`;
+document.write(location.hash=="#b"?
+`<h1>One Column, every page</h1><p class="lead">The same three places everywhere. Stop AI never moves. Each settings row says what is chosen now, so the page answers most questions without being opened.</p><div class="row">${fig("A New Chat","Says what it can do, with three things to press.",empty)}${fig("Your Chats","Press the chat's name. Replaces the tabs and the Library.",sw)}${fig("Activity","Approvals, the audit log and undo, in plain words.",act)}</div><div class="row" style="margin-top:36px">${fig("Settings","Seven rows in place of eighteen sections.",set)}${fig("Your AI","No addresses until you ask for them. Changes apply at once.",ai)}</div>`
+:`<h1>The panel, three ways</h1><p class="lead">The same moment in each: the AI wants to move files and needs an answer.</p><div class="row">${fig("Today","A real picture. Five rows before the chat, and the answer is two presses away on another page.",'<div class="today"></div>')}${fig("A. Tidy","The same four pages. The top rows fold into one, and the answer moves into the chat.",A)}${fig("B. One Column","Three places. Chats, model and freedom sit where they are used. Recommended.",B)}${fig("C. Just Talk","Only the conversation. All else is behind Menu, or asked for in words.",C)}</div>`);
+</script></body></html>
