@@ -4,6 +4,9 @@
 # a visible one, so this is one small row with the b key: the same newest kernel with nomodeset, for a screen that stays black.
 # /boot/grub2/nisse-basic.cfg is written by nisse-boot menu (it points blsdir at nisse's one-file directory and lists it). No file, no row.
 # Keep it after 10_linux (which makes the "nisse" row) and before 30_nisse_firmware and 35_nisse_more_ways.
+# Beside Windows (N-901s) the row is inside "More Ways to Start" instead: the main menu is three rows (see 20_nisse_windows).
+. "${NISSE_BOOT_DUAL:-/usr/libexec/nisse/nisse-boot-dual}"
+nisse_windows_uuid >/dev/null && exit 0
 cat << 'EOF2'
 if [ -f ${prefix}/nisse-basic.cfg ]; then
   source ${prefix}/nisse-basic.cfg

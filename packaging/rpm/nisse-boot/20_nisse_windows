@@ -1,0 +1,32 @@
+#!/usr/bin/sh -e
+# SPDX-License-Identifier: GPL-2.0-or-later
+# nisse: the Windows row, when Windows is on this computer (ledger N-901s, Bert 2026-12-23: "just Windows, nisse, and the other menu").
+# Beside Windows the main menu is three rows: nisse, Windows, and "More Ways to Start" (which then also holds Basic Graphics Mode and Computer Settings, see
+# 10_nisse_basic, 30_nisse_firmware and 35_nisse_more_ways). Windows is what starts by itself, after 5 seconds, unless /etc/nisse/dual-boot.conf says
+# default=nisse or another timeout. The row chainloads Windows Boot Manager from the EFI system partition it was found on; it is written when grub.cfg
+# is, so it is there only while Windows is. No Windows: this prints nothing and the menu is exactly what it always was.
+# The default is not set while a rollback is counting down (09_nisse_fallback has chosen the entry then), and GRUB's own fallback stays the first row (nisse).
+# Keep it after 10_linux (the "nisse" row) and before 35_nisse_more_ways.
+. "${NISSE_BOOT_DUAL:-/usr/libexec/nisse/nisse-boot-dual}"
+. "${NISSE_BOOT_PAD:-/usr/libexec/nisse/nisse-boot-pad}"
+uuid="$(nisse_windows_uuid)" || exit 0
+pad="$(nisse_spaces "$(nisse_pad_count 'Windows' 35)")"
+timeout="$(nisse_dual_timeout)"
+cat << ROW | sed "s/@PAD@/$pad/"
+menuentry '@PAD@Windows' --unrestricted --id nisse-windows {
+  insmod part_gpt
+  insmod fat
+  insmod chain
+  search --no-floppy --fs-uuid --set=nisse_windows_root $uuid
+  chainloader (\${nisse_windows_root})/EFI/Microsoft/Boot/bootmgfw.efi
+}
+set timeout=$timeout
+set timeout_style=menu
+ROW
+if [ "$(nisse_dual_default)" = windows ]; then
+    cat << 'DEF'
+if [ "${boot_counter}" != "-1" -o "${boot_success}" != "0" -o -z "${nisse_fallback}" ]; then
+  set default=nisse-windows
+fi
+DEF
+fi

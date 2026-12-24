@@ -10,7 +10,7 @@ rpmf="$(ls -v out/rpmbuild/RPMS/noarch/nisse-boot-[0-9]*.rpm 2>/dev/null | tail 
 member() { rpm2cpio "$rpmf" | cpio -i --to-stdout --quiet "./$1"; }
 
 files="$(rpm -qlp "$rpmf")"
-for f in /usr/bin/nisse-boot /usr/libexec/nisse/nisse-boot-setup /etc/grub.d/07_nisse_graphics /etc/grub.d/10_nisse_basic /etc/grub.d/09_nisse_fallback /etc/grub.d/09_nisse_menu \
+for f in /usr/bin/nisse-boot /usr/libexec/nisse/nisse-boot-setup /etc/grub.d/07_nisse_graphics /etc/grub.d/10_nisse_basic /etc/grub.d/09_nisse_fallback /etc/grub.d/09_nisse_menu /etc/grub.d/20_nisse_windows /usr/libexec/nisse/nisse-boot-dual \
          /usr/lib/systemd/system/nisse-gfx-good.service /usr/libexec/nisse/nisse-gfx-setup /usr/libexec/nisse/nisse-gfx-notice \
          /etc/xdg/autostart/nisse-gfx-notice.desktop /usr/share/nisse/choices.d/95-basic-graphics.toml /etc/grub.d/11_nisse_snapshots /etc/grub.d/30_nisse_firmware /etc/grub.d/35_nisse_more_ways /etc/grub.d/98_nisse_menu_refresh /usr/lib/kernel/install.d/91-nisse-boot-menu.install \
          /usr/lib/systemd/system/nisse-boot-setup.service /usr/lib/systemd/system/nisse-boot-sync.service \
@@ -47,7 +47,7 @@ done
 scratch="$(mktemp -d)"; trap 'rm -rf "$scratch"' EXIT
 rpm2cpio "$rpmf" | (cd "$scratch" && cpio -idm --quiet 2>/dev/null)
 # N-901m: the snippets read the padding helper the package ships, so the test points them at the extracted copy
-export NISSE_BOOT_PAD="$scratch/usr/libexec/nisse/nisse-boot-pad" NISSE_SECURE_BOOT=0
+export NISSE_BOOT_PAD="$scratch/usr/libexec/nisse/nisse-boot-pad" NISSE_BOOT_DUAL="$scratch/usr/libexec/nisse/nisse-boot-dual" NISSE_ESP="$scratch/no-esp" NISSE_SECURE_BOOT=0
 [ -f "$NISSE_BOOT_PAD" ] || fail "the RPM lacks /usr/libexec/nisse/nisse-boot-pad (N-901m)"
 for s in 11_nisse_snapshots 30_nisse_firmware 35_nisse_more_ways; do
     NISSE_SECURE_BOOT=1 NISSE_BOOT_TOOL=/nonexistent sh "$scratch/etc/grub.d/$s" > "$scratch/$s.sb.cfg" || fail "$s does not run with Secure Boot on"

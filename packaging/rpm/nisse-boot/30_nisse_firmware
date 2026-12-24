@@ -4,6 +4,9 @@
 # approved boot mock uses, and Fedora's id (uefi-firmware), so a saved choice and the tools that name that id keep working. The
 # package switches Fedora's own snippet off (it would add a second row called "UEFI Firmware Settings").
 # N-901m: the title is padded to center it, by the font in use (Secure Boot makes GRUB draw its own): the placeholder is filled in below
+# Beside Windows (N-901s) the row is inside "More Ways to Start" instead: the main menu is three rows (see 20_nisse_windows).
+. "${NISSE_BOOT_DUAL:-/usr/libexec/nisse/nisse-boot-dual}"
+nisse_windows_uuid >/dev/null && exit 0
 . "${NISSE_BOOT_PAD:-/usr/libexec/nisse/nisse-boot-pad}"   # the padding that centers a title, by the font the words are drawn in (N-901m)
 pad="$(nisse_spaces "$(nisse_pad_count 'Computer Settings' 27)")"
 cat << 'EOF' | sed "s/@PAD@/$pad/"

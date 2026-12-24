@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Sourced, not run (N-901s). Is Windows on this computer's EFI system partition, and what did the person choose for the three-row menu beside it?
+# grub2-mkconfig runs the snippets in /etc/grub.d as root, with /boot/efi mounted. The test points these at scratch folders:
+#   NISSE_ESP         where the EFI system partition is mounted (default /boot/efi)
+#   NISSE_ESP_UUID    its file system UUID, when the test cannot ask findmnt
+#   NISSE_DUAL_CONF   the person's choices (default /etc/nisse/dual-boot.conf)
+
+# The file system UUID of the EFI system partition when Windows boots from it (so GRUB can find it again by UUID at boot, whatever the disk order). Nothing, and
+# a false status, when there is no Windows boot manager there.
+nisse_windows_uuid() {
+    esp="${NISSE_ESP:-/boot/efi}"
+    [ -f "$esp/EFI/Microsoft/Boot/bootmgfw.efi" ] || return 1
+    uuid="${NISSE_ESP_UUID:-}"
+    [ -n "$uuid" ] || uuid="$(findmnt -no UUID "$esp" 2>/dev/null | head -n 1)"
+    if [ -z "$uuid" ]; then
+        src="$(findmnt -no SOURCE "$esp" 2>/dev/null | head -n 1)"
+        [ -n "$src" ] && uuid="$(blkid -s UUID -o value "$src" 2>/dev/null | head -n 1)"
+    fi
+    case "$uuid" in
+        '' | *[!A-Za-z0-9-]*) return 1 ;;
+    esac
+    printf '%s\n' "$uuid"
+}
+
+# nisse_dual_value KEY: the person's value for KEY in the choices file, or nothing.
+nisse_dual_value() {
+    sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\\([A-Za-z0-9]*\\)[[:space:]]*\$/\\1/p" "${NISSE_DUAL_CONF:-/etc/nisse/dual-boot.conf}" 2>/dev/null | tail -n 1
+}
+
+# which row starts by itself: windows (the default, Bert 2026-12-23) or nisse
+nisse_dual_default() {
+    case "$(nisse_dual_value default)" in
+        nisse) echo nisse ;;
+        *) echo windows ;;
+    esac
+}
+
+# how many seconds the menu waits: 5 unless the person chose a whole number from 1 to 60
+nisse_dual_timeout() {
+    t="$(nisse_dual_value timeout)"
+    case "$t" in
+        '' | *[!0-9]*) echo 5 ;;
+        *) if [ "$t" -ge 1 ] && [ "$t" -le 60 ]; then echo "$t"; else echo 5; fi ;;
+    esac
+}

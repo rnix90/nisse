@@ -3,7 +3,7 @@
 
 Name:           nisse-boot
 Version:        0.1
-Release:        8%{?dist}
+Release:        9%{?dist}
 Summary:        Boot a snapshot from the GRUB menu, and fall back to one when boots keep failing
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -34,6 +34,8 @@ Source10:       09_nisse_menu
 Source11:       30_nisse_firmware
 Source12:       35_nisse_more_ways
 Source26:       nisse-boot-pad
+Source27:       nisse-boot-dual
+Source28:       20_nisse_windows
 Source13:       91-nisse-boot-menu.install
 Source14:       98_nisse_menu_refresh
 Source15:       nisse-tpm-unlock
@@ -79,6 +81,8 @@ install -Dpm 0755 %{SOURCE10} %{buildroot}%{_sysconfdir}/grub.d/09_nisse_menu
 install -Dpm 0755 %{SOURCE11} %{buildroot}%{_sysconfdir}/grub.d/30_nisse_firmware
 install -Dpm 0755 %{SOURCE12} %{buildroot}%{_sysconfdir}/grub.d/35_nisse_more_ways
 install -Dpm 0644 %{SOURCE26} %{buildroot}%{_libexecdir}/nisse/nisse-boot-pad
+install -Dpm 0644 %{SOURCE27} %{buildroot}%{_libexecdir}/nisse/nisse-boot-dual
+install -Dpm 0755 %{SOURCE28} %{buildroot}%{_sysconfdir}/grub.d/20_nisse_windows
 install -Dpm 0755 %{SOURCE13} %{buildroot}%{_prefix}/lib/kernel/install.d/91-nisse-boot-menu.install
 install -Dpm 0755 %{SOURCE14} %{buildroot}%{_sysconfdir}/grub.d/98_nisse_menu_refresh
 install -Dpm 0755 %{SOURCE19} %{buildroot}%{_sysconfdir}/grub.d/07_nisse_graphics
@@ -124,6 +128,8 @@ chmod -x %{_sysconfdir}/grub.d/30_uefi-firmware >/dev/null 2>&1 || :
 %{_libexecdir}/nisse/nisse-gfx-setup
 %{_libexecdir}/nisse/nisse-gfx-notice
 %{_libexecdir}/nisse/nisse-boot-pad
+%{_libexecdir}/nisse/nisse-boot-dual
+%{_sysconfdir}/grub.d/20_nisse_windows
 %dir %{_datadir}/nisse/choices.d
 %{_datadir}/nisse/choices.d/95-basic-graphics.toml
 %config(noreplace) %{_sysconfdir}/xdg/autostart/nisse-gfx-notice.desktop
@@ -149,6 +155,9 @@ chmod -x %{_sysconfdir}/grub.d/30_uefi-firmware >/dev/null 2>&1 || :
 %ghost %attr(0755,root,root) %dir /var/lib/nisse/boot
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-9
+- Beside Windows the boot menu is three rows (nisse, Windows, More Ways to Start); Windows starts after 5 seconds unless /etc/nisse/dual-boot.conf says otherwise (N-901s)
+
 * Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-8
 - N-901m: with Secure Boot on, GRUB draws the menu in its own font, so the titles are padded to center in that font; the padding helper picks the count by the machine's Secure Boot state
 

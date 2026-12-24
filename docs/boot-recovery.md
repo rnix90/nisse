@@ -92,6 +92,20 @@ a black screen) leaves it counted. The unit does not run on live media, which ca
 An installed-disk QEMU proof (two hard power-offs, the third start has `nomodeset`, the notice, the switch, the b key: the b-key and
 menu checks are written in `tests/e2e/test_grub_menu_installed.sh` and have not been run) waits for the ISO rebuild.
 
+## Beside Windows: three rows (N-901s)
+
+Bert's ask for a test on RN-LAPTOP, which keeps its Windows: a menu of just nisse, Windows and the other menu. When `/boot/efi/EFI/Microsoft/Boot/bootmgfw.efi` exists
+when grub.cfg is written:
+
+- `/etc/grub.d/20_nisse_windows` adds the Windows row (found by the EFI partition's file system UUID, chainloaded) and sets `timeout` and `default`.
+- `10_nisse_basic` and `30_nisse_firmware` print nothing; `35_nisse_more_ways` then holds Basic Graphics Mode and Computer Settings next to the older kernels and the snapshots, and always shows.
+- Windows starts by itself after 5 seconds (Bert's answer). `/etc/nisse/dual-boot.conf` with `default=nisse` and/or `timeout=N` (1 to 60) changes that; anything else in it is ignored.
+- While a rollback countdown has ended (`09_nisse_fallback` chose its entry) the default is left alone.
+- No Windows file, no change: the menu is exactly the one above.
+- Not handled: Windows installed after nisse (grub.cfg is rewritten at the next kernel update or by `grub2-mkconfig`); the installer's partitioning beside Windows (N-901s, open).
+
+Test: `tests/shell/test_dual_boot.sh` (run in the build VM so grub2-emu checks the default and timeout).
+
 ## Limits, said plainly
 
 - **A hung boot does not reboot itself.** The counter moves once per GRUB pass. A machine that hangs before or after the

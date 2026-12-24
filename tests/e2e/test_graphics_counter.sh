@@ -7,6 +7,7 @@
 # another start, is cut short; two cut-short starts in a row turn basic graphics (nomodeset) on for the third.
 set -u
 cd "$(dirname "$0")/../.."
+export NISSE_BOOT_PAD="$PWD/packaging/rpm/nisse-boot/nisse-boot-pad"   # nisse-boot reads the padding helper (N-901m); the repo copy stands in for the installed one
 failures=0
 ok() { echo "ok   $*"; }
 bad() { echo "FAIL $*"; failures=$((failures + 1)); }

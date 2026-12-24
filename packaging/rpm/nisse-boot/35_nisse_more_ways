@@ -8,10 +8,13 @@
 # picking an earlier version is not a change of how nisse starts, as with the rest of the menu.
 # N-901m: the titles are padded to center them, by the font in use (Secure Boot makes GRUB draw its own): the placeholders are filled in below
 . "${NISSE_BOOT_PAD:-/usr/libexec/nisse/nisse-boot-pad}"   # the padding that centers a title, by the font the words are drawn in (N-901m)
+. "${NISSE_BOOT_DUAL:-/usr/libexec/nisse/nisse-boot-dual}"   # beside Windows (N-901s) this submenu also holds Basic Graphics Mode and Computer Settings
+if nisse_windows_uuid >/dev/null; then dual=1; else dual=0; fi
+pad_fw="$(nisse_spaces "$(nisse_pad_count 'Computer Settings' 27)")"
 pad_more="$(nisse_spaces "$(nisse_pad_count 'More Ways to Start' 26)")"
 pad_snap="$(nisse_spaces "$(nisse_pad_count 'Start from Earlier Snapshots' 18)")"
-cat << 'EOF' | sed -e "s/@PAD_MORE@/$pad_more/" -e "s/@PAD_SNAP@/$pad_snap/"
-if [ -f ${prefix}/nisse-more.cfg -o -f ${prefix}/nisse-boot.cfg ]; then
+cat << 'EOF' | sed -e "s/@PAD_MORE@/$pad_more/" -e "s/@PAD_SNAP@/$pad_snap/" -e "s/@PAD_FW@/$pad_fw/" -e "s/@DUAL@/$dual/"
+if [ @DUAL@ = 1 -o -f ${prefix}/nisse-more.cfg -o -f ${prefix}/nisse-boot.cfg ]; then
   submenu '@PAD_MORE@More Ways to Start' --unrestricted --hotkey=m --id nisse-more {
     if [ -f ${prefix}/nisse-boot.cfg ]; then
       submenu '@PAD_SNAP@Start from Earlier Snapshots' --unrestricted --id nisse-snapshots {
@@ -20,6 +23,18 @@ if [ -f ${prefix}/nisse-more.cfg -o -f ${prefix}/nisse-boot.cfg ]; then
     fi
     if [ -f ${prefix}/nisse-more.cfg ]; then
       source ${prefix}/nisse-more.cfg
+    fi
+    if [ @DUAL@ = 1 ]; then
+      if [ -f ${prefix}/nisse-basic.cfg ]; then
+        source ${prefix}/nisse-basic.cfg
+      fi
+      if [ "$grub_platform" = "efi" ]; then
+        if [ fwsetup --is-supported ]; then
+          menuentry '@PAD_FW@Computer Settings' $menuentry_id_option 'uefi-firmware' {
+            fwsetup
+          }
+        fi
+      fi
     fi
   }
 fi

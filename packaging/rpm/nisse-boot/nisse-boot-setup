@@ -3,7 +3,7 @@
 # nisse-boot-setup: runs on every boot of an installed system (nisse-boot-setup.service), cheap and idempotent.
 #   1. remove env_block from the GRUB environment, so GRUB can save boot_counter and boot_success (nisse-boot fixenv)
 #   2. drop an arm that GRUB no longer has (nisse-boot reconcile)
-#   3. make sure the generated grub.cfg has nisse's snippets (07_nisse_graphics, 09_nisse_fallback, 09_nisse_menu, 10_nisse_basic); if it has
+#   3. make sure the generated grub.cfg has nisse's snippets (07_nisse_graphics, 09_nisse_fallback, 09_nisse_menu, 10_nisse_basic, 20_nisse_windows); if it has
 #      not, regenerate it once. Fedora does not regenerate grub.cfg when a package adds a snippet.
 #   4. write the "Start from Earlier Snapshots" menu (nisse-boot sync) and the kernel rows (nisse-boot menu, N-502)
 # Nothing here can stop a boot: every failure is reported and the script still ends with exit 0.
@@ -27,7 +27,7 @@ sh "$tool" fixenv || echo "nisse-boot-setup: could not fix the GRUB environment"
 
 sh "$tool" reconcile || echo "nisse-boot-setup: could not reconcile the arm state" >&2
 
-if [ -f "$grubcfg" ] && { ! grep -q '09_nisse_fallback' "$grubcfg" || ! grep -q '09_nisse_menu' "$grubcfg" || ! grep -q '07_nisse_graphics' "$grubcfg" || ! grep -q '10_nisse_basic' "$grubcfg"; }; then
+if [ -f "$grubcfg" ] && { ! grep -q '09_nisse_fallback' "$grubcfg" || ! grep -q '09_nisse_menu' "$grubcfg" || ! grep -q '07_nisse_graphics' "$grubcfg" || ! grep -q '10_nisse_basic' "$grubcfg" || ! grep -q '20_nisse_windows' "$grubcfg"; }; then
     "$mkconfig" -o "$grubcfg" >/dev/null 2>&1 || echo "nisse-boot-setup: could not regenerate $grubcfg" >&2
 fi
 
