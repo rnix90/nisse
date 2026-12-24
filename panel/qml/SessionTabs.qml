@@ -604,8 +604,7 @@ Item {
                     session: sid
                     visible: sid === root.selectedId
                     Component.onCompleted: {
-                        if (restored)
-                            replay()
+                        replay(restored)
                     }
                 }
             }

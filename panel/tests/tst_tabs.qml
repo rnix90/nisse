@@ -388,6 +388,16 @@ TestCase {
         compare(tabs.chatFor(tabs.selectedId).messages.count, 0, "a new tab has nothing to replay")
     }
 
+    function test_a_conversation_with_the_local_model_is_shown_again_too() {
+        // the local model without Claude Code never makes a Claude session, so the daemon says started: false, but the conversation is kept (seen 2026-12-24 as an empty chat)
+        stub.eventsFor = { s1: [stub.ev(1, "user_message", { text: "hello" }), stub.ev(2, "chunk", { text: "Hi" }), stub.ev(3, "done", {}) ] }
+        stub.add(false)
+        tabs.refresh()
+        var chat = tabs.chatFor("s1")
+        compare(chat.messages.count, 2)
+        compare(chat.messages.get(1).text, "Hi")
+    }
+
     function test_a_restored_tab_with_nothing_kept_says_so() {
         stub.add(true)
         tabs.refresh()

@@ -44,7 +44,7 @@ def main(iso, out, tarball):
         """Until the daemon said it on the bus, and what it said."""
         end = time.time() + seconds
         while time.time() < end:
-            said = sh(f"grep -a {word} /tmp/bus.log")
+            said = sh(f"""grep -a '"type":"signal".*"member":"{word}"' /tmp/bus.log""")  # the signal itself, not the monitor's asking for it
             if said.strip():
                 return said
             time.sleep(1)

@@ -79,8 +79,9 @@ Item {
         }
     }
 
-    // A session that was already there when the panel started: show what the daemon kept of it.
-    function replay() {
+    // Shows what the daemon kept of a session. `expected`: Claude has a session of this name, so nothing kept is worth a word; a new chat, or one with the local model
+    // that was never used, stays empty without one.
+    function replay(expected) {
         if (session === "" || !client || !client.eventsSince)
             return
         var page = readPage(0)
@@ -89,7 +90,8 @@ Item {
             return
         }
         if (page.events.length === 0) {
-            model.append({ role: "note", text: "Earlier messages are not available." })
+            if (expected)
+                model.append({ role: "note", text: "Earlier messages are not available." })
             return
         }
         if (page.gap)
