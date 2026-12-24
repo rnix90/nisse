@@ -58,6 +58,23 @@ for want in 'root  .*mount=/ ' 'home  .*mount=/home ' 'var_log  .*mount=/var/log
     echo "$plan" | grep -E "^ +${want}" | grep -q 'btrfs subvolume' || fail "no planned subvolume for: $want"
 done
 
+# N-901s: the notice about a locked Windows, only there, and Not Now stops
+n="$(mktemp -d)"
+rpm2cpio "$rpmf" | (cd "$n" && cpio -idm --quiet './usr/libexec/nisse/*')
+notice="$n/usr/libexec/nisse/nisse-install-notice"
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" > %s/said\nexit $(cat %s/answer)\n' "$n" "$n" > "$n/dialog"; chmod +x "$n/dialog"
+printf '#!/bin/sh\ncat %s/kinds\n' "$n" > "$n/lsblk"; chmod +x "$n/lsblk"
+ask() { rm -f "$n/said"; echo "$1" > "$n/answer"; NISSE_LSBLK="$n/lsblk" NISSE_KDIALOG="$n/dialog" sh "$notice"; }
+printf 'vfat\n\nBitLocker\nntfs\n' > "$n/kinds"
+ask 0 && grep -q 'recovery key' "$n/said" || fail "no word about BitLocker's recovery key"
+if ask 1; then fail "Not Now does not stop the installer"; fi
+ask 254 || fail "a dialog that cannot be shown stops the install"
+printf 'vfat\nntfs\nbtrfs\n' > "$n/kinds"
+ask 1 && [ ! -e "$n/said" ] || fail "the notice speaks where nothing is locked"
+printf '[Desktop Entry]\nName=Install to Hard Drive\nExec=/usr/bin/liveinst\n' > "$n/icon.desktop"
+sh "$n/usr/libexec/nisse/nisse-installer-icon" "$n/icon.desktop"; sh "$n/usr/libexec/nisse/nisse-installer-icon" "$n/icon.desktop"
+grep -qx 'Exec=/usr/libexec/nisse/nisse-install-client' "$n/icon.desktop" || fail "the live desktop's icon does not open the installer through the notice"
+rm -rf "$n"
 out="$(rpmlint "$rpmf" 2>&1 || true)"
 echo "$out" | tail -3
 errors="$(echo "$out" | grep -oE '[0-9]+ errors' | tail -1 | cut -d' ' -f1)"

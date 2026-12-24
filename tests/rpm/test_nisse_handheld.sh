@@ -20,7 +20,7 @@ sel="$tmp/usr/libexec/nisse/nisse-handheld-select"
 setup="$tmp/usr/libexec/nisse/nisse-handheld-setup"
 bin="$tmp/bin"; mkdir -p "$bin" "$tmp/root"
 export NISSE_ROOT="$tmp/root"
-conf="$NISSE_ROOT/etc/sddm.conf.d/50-nisse-handheld.conf"
+conf="$NISSE_ROOT/etc/plasmalogin.conf.d/50-nisse-handheld.conf"
 
 # the switch writes the login manager's file for the person who asked, and only that
 [ "$(sh "$sel" status)" = off ] && ok "nothing written: off" || bad "status of nothing"

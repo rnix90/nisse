@@ -40,7 +40,17 @@ icon `org.nisse.modetoggle` (in the AI Native bar and in the default Traditional
   (compact, normal, roomy) and `accent` (`#rrggbb`, light enough to carry the dark button text). Numbers out of range are brought in; a file that is not understood is not used
   at all and the shell reports a load failure, so the old look is back at once. `Look` (`LookSettings.cpp`) reads it; `Theme` takes the accent, text sizes and spacing from it and
   the containment's grid takes the order and shares from it. The Activations column is the nisse panel, so the file has nothing for it. One controller serves both columns and each
-  shows the Keep? bar only for its own section. Level 3 (the shell itself, a snapshot and a recovery key) is not built.
+  shows the Keep? bar only for its own section.
+- **Change This level 3, the desktop itself (N-940g)**: asked for in the panel's Settings, under The Desktop Itself, while AI Native is on. The section is `shell`: a copy of the
+  containment (`org.nisse.columns`), where the AI may rebuild `main.qml` and add files of its own; the columns' sources are in `/usr/share/nisse/shell/reference` for it to read.
+  Plasma takes a package from the person's data folder before the system's, so their version is put there and Plasma's shell is started again (`own_shell.rs`, through its own
+  unit). For 12 seconds its log is read: a file QML refuses is taken back at once, with the line that was wrong. Then the panel, which is a program of its own and stays up, asks
+  Keep? for 30 seconds.
+  - *The recovery key*, Meta+Ctrl+Backspace (`nisse-shell-mode restore`): back to the shipped desktop. It needs neither the desktop nor the daemon nor the panel.
+  - *An update of nisse* that changes the shipped desktop sets the person's version aside at the next login and says so: what was made for the old one may not work with the new.
+  - `metadata.json` stays nisse's whatever the AI wrote, and a folder of somebody else's in that place is never touched.
+  - Seen on a live system with a stand-in AI (`tools/vm/own_shell_check.py`, `docs/screenshots/ai-native/own-desktop.png`). Not yet with a real AI, and the key itself was not
+    pressed: the command it runs was.
 
 ## Checks
 
@@ -107,5 +117,5 @@ Every window's title bar carries a magnifying glass with a sparkle in it: grey u
 
 ## Not built, and why
 
-The Android launcher (a separate repository), reading a whole window as a picture and Change This level 3 are separate ledger tasks (N-940d to N-940g). Handheld mode is `docs/handheld.md`. The
+The Android launcher is a separate repository (N-940e). Handheld mode is `docs/handheld.md`. The
 ISO is rebuilt once, after Bert's test notes are in (the batch rule).

@@ -44,7 +44,7 @@ terminal-border: "0"
     align = "center"
     font = "Nunito Regular 22"
     color = "#aab1bd"
-    text = "nisse starts in %d s."
+    text = "Starts by itself in %d s."
 }
 
 + progress_bar {

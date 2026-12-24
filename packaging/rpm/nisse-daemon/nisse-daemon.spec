@@ -168,6 +168,7 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 - A computer that has never been online gets answers from its local model without Claude Code, and a local model server that is still starting is waited for (N-923f)
 - A watched app that shows no text has its window looked at by the local model; the picture never leaves the computer (N-940f)
 - The gateway for a provider with only an OpenAI-style API: a port of nisse's own for the length of a turn, and the key stays in the daemon (N-921j)
+- Change This has a third section, shell: the AI Native desktop itself, started again with the change and put back when it does not load (N-940g)
 - New Messages does not wait while a model reads the watched windows (N-940)
 
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-67

@@ -126,6 +126,7 @@ ApplicationWindow {
             exportSuggested: exportSuggested
             tpmUnlock: tpmUnlock
             choiceStore: choices
+            aiNative: sidebar.pinned
             onSetupStarted: function (id) {
                 tabs.show(id)
                 window.page = 0

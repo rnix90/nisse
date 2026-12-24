@@ -1,0 +1,18 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# nisse-install-notice: what a person has to know before the installer opens beside a Windows that is locked with BitLocker (N-901s). nisse leaves that Windows as it is, but
+# the computer then starts in a new way, BitLocker sees that, and Windows asks for its recovery key once. Without the key at hand the person is locked out of their files.
+# Says nothing on any other computer. Exit 1: the person wants to stop here.
+set -u
+kinds="$(${NISSE_LSBLK:-lsblk} -nro FSTYPE 2>/dev/null)"
+printf '%s\n' "$kinds" | grep -qi '^bitlocker$' || exit 0
+${NISSE_KDIALOG:-kdialog} --title "Windows Is Locked with BitLocker" --yes-label "Continue" --no-label "Not Now" --warningyesno "Windows on this computer is encrypted with BitLocker. nisse can be installed beside it and does not touch it. But the next time Windows starts it may ask for its recovery key, because the computer starts in a new way.
+
+Before you go on, do one of these:
+- Have the recovery key at hand. It is in the Microsoft account: aka.ms/myrecoverykey
+- Or start Windows and suspend BitLocker there: Control Panel, BitLocker Drive Encryption, Suspend Protection.
+
+nisse also needs free space. If there is none, make some in Windows first: Disk Management, Shrink Volume."
+status=$?
+# 1 is the person's Not Now; a dialog that could not be shown must not stop an install
+[ "$status" -ne 1 ]

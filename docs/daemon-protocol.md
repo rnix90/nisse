@@ -119,7 +119,7 @@ arguments name the client device (required where listed); the pairing in N-221 w
 | `GetSync` | Sync with paired devices as JSON: `enabled`, `state` (`off`, `waiting` for a private network, `on`, `failed`), `networks`, `error` (N-940d) |
 | `SetSync(enabled)` | turns Sync on or off; returns the same JSON; person only, with the password box |
 | `SyncChanged` (signal) | Sync was turned on or off, or a private network came or went |
-| `ChangeSection(section, request)` | "Change This" (N-940): copies the section's folder (`widgets` or `layout`, any other is refused) to a staged folder and starts a session of the active AI that may write only there; returns `{"ok": true, "session": id}` or `{"ok": false, "error": words}`; person only |
+| `ChangeSection(section, request)` | "Change This" (N-940): copies the section's folder (`widgets`, `layout` or `shell`, the desktop itself; any other is refused) to a staged folder and starts a session of the active AI that may write only there; returns `{"ok": true, "session": id}` or `{"ok": false, "error": words}`; person only |
 | `KeepChange(keep)` | the answer to Keep?: true keeps the shown change, false puts the old version back; person only |
 | `ChangeLoadFailed` | the shell could not load the shown version: the old one is back at once |
 | `UndoChange(section)` | goes back one step to the version before the last kept change; person only |

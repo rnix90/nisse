@@ -59,3 +59,8 @@ packaging/rpm/nisse-shell/module/qml/ChangeThisBox.qml | What to Change Here | a
 packaging/rpm/nisse-shell/module/qml/ApplicationsColumn.qml | What to Change About the Look | a placeholder hint in an empty text box
 panel/src/AiSetup.cpp | Set Up Your AI | a card heading and button (a label), not a sentence
 panel/qml/NetworkDrivesView.qml | Map a Network Drive | a button label, in headline case
+packaging/rpm/nisse-hw/nisse-hw-notice | One More Step for This Surface | a window's title
+panel/qml/DesktopChange.qml | What to Change About the Desktop | a placeholder hint in an empty text box
+services/crates/nisse-shellmode/src/bin/nisse-shell-mode.rs | The Shipped Desktop Is Back | a notification's title
+services/crates/nisse-shellmode/src/own_shell.rs | Cannot assign to non-existent property | words of Qt's own that are looked for in its log
+packaging/rpm/nisse-installer/nisse-install-notice | Windows Is Locked with BitLocker | a window's title

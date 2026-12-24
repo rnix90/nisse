@@ -62,6 +62,8 @@ pub fn parse_choice(answer: &str) -> Option<Choice> {
 
 // ---- N-940 task 2: applying the mode -------------------------------------------------------------------------------------------------
 
+pub mod own_shell;
+
 use std::fs;
 use std::io;
 use std::path::PathBuf;
@@ -82,6 +84,7 @@ pub struct Paths {
     pub kwriteconfig: String,
     pub kreadconfig: String,
     pub plasmashell: String,
+    pub systemctl: String,
     pub screen_probe: String,
     /// Used to tell the nisse panel (org.nisse.Panel) to pin itself as the third column, or not.
     pub busctl: String,
@@ -107,6 +110,7 @@ impl Paths {
             kwriteconfig: env_text("NISSE_SHELLMODE_KWRITECONFIG", "kwriteconfig6"),
             kreadconfig: env_text("NISSE_SHELLMODE_KREADCONFIG", "kreadconfig6"),
             plasmashell: env_text("NISSE_SHELLMODE_PLASMASHELL", "plasmashell"),
+            systemctl: env_text("NISSE_SHELLMODE_SYSTEMCTL", "systemctl"),
             screen_probe: env_text("NISSE_SHELLMODE_SCREEN", "kscreen-doctor"),
             busctl: env_text("NISSE_SHELLMODE_BUSCTL", "busctl"),
         }
@@ -177,7 +181,7 @@ pub struct Applied {
     pub changed: bool,
 }
 
-/// Works out the shell, writes `ShellPackage` and restarts plasmashell (`--replace`, detached) only when the package is not the one already active.
+/// Works out the shell, writes `ShellPackage` and restarts plasmashell (through its own unit, or `--replace` where there is none) only when the package is not the one already active.
 pub fn apply(paths: &Paths) -> Applied {
     let shell = decide(&paths.effective_choice(), screen_width(paths));
     // the panel is the third column in AI Native (pinned: always out, reserving its width) and the sidebar it was everywhere else; asked on every apply, so a panel
@@ -200,6 +204,11 @@ pub fn apply(paths: &Paths) -> Applied {
     }
     let _ = fs::create_dir_all(&paths.state_dir);
     let _ = fs::write(paths.state_dir.join("shell.active"), format!("{package}\n"));
+    // its own unit, so it is nobody's child, its log has a place, and the unit's state is true (N-940g)
+    let unit = Command::new(&paths.systemctl).args(["--user", "restart", "plasma-plasmashell.service"]).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    if unit.is_ok_and(|s| s.success()) {
+        return Applied { shell, changed: true };
+    }
     if let Ok(mut child) = Command::new(&paths.plasmashell).arg("--replace").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
         // reap it when it ends, so the long-running watcher leaves no zombie
         std::thread::spawn(move || {

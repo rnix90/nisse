@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The recovery key of "Change This" (N-940g): back to the desktop as nisse ships it, whatever was changed. It needs neither the desktop nor the AI to work.
+[Desktop Entry]
+Type=Application
+Name=Restore the Desktop
+Comment=Brings back the desktop as nisse ships it.
+Exec=nisse-shell-mode restore
+Icon=edit-undo
+Terminal=false
+Categories=Utility;
+OnlyShowIn=KDE;
+X-KDE-Shortcuts=Meta+Ctrl+Backspace

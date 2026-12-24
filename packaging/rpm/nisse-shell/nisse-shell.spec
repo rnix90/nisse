@@ -5,7 +5,7 @@
 
 Name:           nisse-shell
 Version:        0.1
-Release:        12%{?dist}
+Release:        13%{?dist}
 Summary:        The AI Native shell: three columns instead of a desktop
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -60,6 +60,11 @@ for w in new-messages todo schedule automations; do
 done
 install -Dpm 0644 $shell/kwin/nisse-watch-button/metadata.json %{buildroot}%{_datadir}/kwin/scripts/nisse-watch-button/metadata.json
 install -Dpm 0644 $shell/kwin/nisse-watch-button/contents/code/main.js %{buildroot}%{_datadir}/kwin/scripts/nisse-watch-button/contents/code/main.js
+install -Dpm 0644 $shell/nisse-restore-desktop.desktop %{buildroot}%{_datadir}/applications/nisse-restore-desktop.desktop
+# the default global shortcut is read from the desktop file in this directory
+install -Dpm 0644 $shell/nisse-restore-desktop.desktop %{buildroot}%{_datadir}/kglobalaccel/nisse-restore-desktop.desktop
+# for the AI to read when it changes the desktop itself (N-940g): the columns are compiled into the module
+for f in $shell/module/qml/*.qml; do install -Dpm 0644 $f %{buildroot}%{_datadir}/nisse/shell/reference/$(basename $f); done
 install -Dpm 0644 $shell/choice-shell-mode.toml %{buildroot}%{_datadir}/nisse/choices.d/25-shell-mode.toml
 install -Dpm 0644 $shell/nisse-shell-mode.service %{buildroot}%{_userunitdir}/nisse-shell-mode.service
 install -Dpm 0644 $shell/86-nisse-shell.preset %{buildroot}%{_prefix}/lib/systemd/user-preset/86-nisse-shell.preset
@@ -72,6 +77,9 @@ install -Dpm 0644 $shell/86-nisse-shell.preset %{buildroot}%{_prefix}/lib/system
 %{_datadir}/plasma/plasmoids/org.nisse.modetoggle
 %{_libdir}/qt6/qml/Nisse/Shell
 %{_datadir}/nisse/shell/widgets
+%{_datadir}/nisse/shell/reference
+%{_datadir}/applications/nisse-restore-desktop.desktop
+%{_datadir}/kglobalaccel/nisse-restore-desktop.desktop
 %{_datadir}/kwin/scripts/nisse-watch-button
 %dir %{_datadir}/nisse/choices.d
 %{_datadir}/nisse/choices.d/25-shell-mode.toml
@@ -79,6 +87,10 @@ install -Dpm 0644 $shell/86-nisse-shell.preset %{buildroot}%{_prefix}/lib/system
 %{_prefix}/lib/systemd/user-preset/86-nisse-shell.preset
 
 %changelog
+* Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-13
+- Change This for the desktop itself: the person's own version of it, which does not outlive an update of nisse that it does not fit, and Meta+Ctrl+Backspace to bring the shipped one back (N-940g)
+- The mode manager starts Plasma's shell again through its own unit (N-940g)
+
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-12
 - Widget choices are kept by the daemon and shared with a paired phone; a message seen on another device says so and has no View or Respond here (N-940d)
 - The title-bar watch button names an app the way the watch list does, so its windows are read (N-940b)

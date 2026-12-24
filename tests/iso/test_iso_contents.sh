@@ -876,6 +876,7 @@ for pkg in kf6-kio-file-widgets kf6-kio-widgets dolphin; do
     rel="$(rpm --root "$root" -q --qf '%{RELEASE}' "$pkg" 2>/dev/null || true)"
     case "$rel" in *nisse*) ;; *) fail "the image's $pkg is '$rel', not nisse's patched rebuild: paths would read as real ones in the Windows-like experience (N-925)" ;; esac
 done
+grep -qx 'Exec=/usr/libexec/nisse/nisse-install-client' "$root/usr/share/applications/liveinst.desktop" || fail "the live desktop's installer icon goes past the notice about BitLocker (N-901s)"
 # N-923f: SELinux refuses a port to the socket of a service that starts systemd-socket-proxyd by name
 if sudo grep -rlE '^ExecStart=[-@+!:]*/usr/lib/systemd/systemd-socket-proxyd' "$root/usr/lib/systemd/system" 2>/dev/null | grep nisse | grep -q .; then fail "a nisse unit names systemd-socket-proxyd itself: its socket gets no port with SELinux on (N-923f)"; fi
 # Sync (N-940d): its port is open in the private networks' zone and in no other, and it is off on the image
@@ -987,7 +988,10 @@ ls "$root"/usr/lib64/NetworkManager/*/libnm-vpn-plugin-openvpn.so >/dev/null 2>&
 [ -x "$root/usr/libexec/nisse/nisse-handheld-select" ] && [ -x "$root/usr/bin/steamos-session-select" ] && [ -f "$root/usr/share/wayland-sessions/nisse-handheld.desktop" ] && [ -f "$root/usr/share/nisse/choices.d/97-handheld.toml" ] && [ -f "$root/usr/share/polkit-1/actions/org.nisse.handheld.policy" ] || fail "Handheld mode is not in the image (N-940c)"
 [ -x "$root/usr/bin/gamescope" ] || fail "gamescope is not in the image (N-940c)"
 [ ! -e "$root/usr/bin/steam" ] || fail "Steam is on the image: it is installed when Handheld is turned on (N-940c)"
-[ ! -e "$root/etc/sddm.conf.d/50-nisse-handheld.conf" ] || fail "the image signs someone in to Handheld by itself (N-940c)"
+[ ! -e "$root/etc/plasmalogin.conf.d/50-nisse-handheld.conf" ] || fail "the image signs someone in to Handheld by itself (N-940c)"
+# the login manager Handheld's autologin is written for is the one that runs (it was written for SDDM once, which the image does not have)
+readlink "$root/etc/systemd/system/display-manager.service" | grep -q plasmalogin || fail "the image's login manager is not Plasma Login Manager, which Handheld writes its autologin for (N-940c)"
+[ ! -x "$root/usr/bin/sddm" ] || fail "SDDM is on the image beside Plasma Login Manager (N-940c)"
 echo "ok   the Installed Programs window is in the image and hidden until the Windows-like experience shows it (N-925h)"
 [ -x "$root/usr/libexec/nisse/nisse-swapfile" ] && [ -f "$root/usr/lib/systemd/system/nisse-swapfile.service" ] || fail "the low-memory swap file service is not in the image (N-930a)"
 grep -q "^enable nisse-swapfile.service" "$root"/usr/lib/systemd/system-preset/86-nisse-swap.preset 2>/dev/null || fail "the swap file service is not enabled by preset (N-930a)"

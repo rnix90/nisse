@@ -1,0 +1,13 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The live desktop's Install to Hard Drive icon opens the installer through nisse-install-client, so that the notice about a locked Windows comes first there too (N-901s).
+# Run by a file trigger when anaconda-live is installed or updated. Never fails.
+#   nisse-installer-icon [FILE]
+f="${1:-/usr/share/applications/liveinst.desktop}"
+[ -f "$f" ] || exit 0
+if grep -q '^Exec=/usr/bin/liveinst' "$f"; then
+    sed -i 's#^Exec=/usr/bin/liveinst.*#Exec=/usr/libexec/nisse/nisse-install-client#' "$f"
+elif ! grep -q '^Exec=/usr/libexec/nisse/nisse-install-client' "$f"; then
+    echo "nisse-installer-icon: $f starts something else now: $(grep -m1 '^Exec=' "$f")" >&2
+fi
+exit 0

@@ -3,7 +3,7 @@
 
 Name:           nisse-grub-theme
 Version:        0.1
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        The nisse GRUB boot menu theme
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -62,6 +62,9 @@ install -Dpm 0755 %{SOURCE2} %{buildroot}%{_libexecdir}/nisse/nisse-grub-theme-i
 %{_libexecdir}/nisse/nisse-grub-theme-install
 
 %changelog
+* Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-5
+- The countdown says Starts by itself in: beside Windows it is Windows that starts (N-901s)
+
 * Mon Dec 21 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
 - A more compact layout (logo 140 px, rows 60 apart) so the four-row menu fits the mini PC's 1024 x 600 panel (N-901h)
 

@@ -114,5 +114,5 @@ def test_the_boot_mock_sentences_are_closed():
         assert want in text, want
     # the GRUB menu's two sentences are the theme's (N-502): the mock draws what tools/art/grub_theme.py says
     theme = (REPO / "tools/art/grub_theme.py").read_text(encoding="utf-8")
-    for want in ('HINT = "Press E to change how nisse starts."', 'COUNTDOWN = "nisse starts in %d s."'):
+    for want in ('HINT = "Press E to change how nisse starts."', 'COUNTDOWN = "Starts by itself in %d s."'):
         assert want in theme, want

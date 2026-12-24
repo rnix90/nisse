@@ -200,6 +200,13 @@ impl ChangeManager {
         Ok(())
     }
 
+    /// Starts the countdown again: a change that takes a while to come up (the whole desktop) is not over before the person has seen it.
+    pub fn wait_until(&mut self, deadline_ms: u64) {
+        if let Some(open) = self.open.as_mut().filter(|o| o.deadline_ms.is_some()) {
+            open.deadline_ms = Some(deadline_ms);
+        }
+    }
+
     /// Keep? Yes (true) or No (false).
     pub fn answer(&mut self, keep: bool) -> io::Result<()> {
         let Some(open) = self.open.take() else { return Ok(()) };

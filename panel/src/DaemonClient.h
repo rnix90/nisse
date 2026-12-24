@@ -90,6 +90,11 @@ public:
     // Says that events up to `seq` were taken from a page (a replay or a catch-up), so the same events arriving live are not
     // delivered a second time.
     Q_INVOKABLE void markSeen(const QString &session, double seq);
+    // "Change This" for the desktop itself (N-940g): asks the AI for a change of the section `shell`, answers Keep?, goes one step back. Each returns an error text or an empty string.
+    Q_INVOKABLE QString changeDesktop(const QString &request);
+    Q_INVOKABLE QString keepChange(bool keep);
+    Q_INVOKABLE QString undoDesktop();
+
     // Sync with paired devices (N-940d): {enabled, state, networks, error} as JSON, empty if the daemon is not reachable. `setSync` returns an error text or an empty string.
     Q_INVOKABLE QString sync();
     Q_INVOKABLE QString setSync(bool on);
@@ -173,6 +178,10 @@ signals:
     void killSwitchChanged();
     void screenUseChanged();
     void connectionChanged();
+    // The changed desktop is up and Keep? waits `seconds`, or a change was taken back and why (N-940g).
+    void changeReady(const QString &section, uint seconds);
+    void changeReverted(const QString &section, const QString &why);
+
     // Sync was turned on or off, or a private network came or went.
     void syncChanged();
 

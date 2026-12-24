@@ -27,6 +27,7 @@ impl Rig {
         script(&dir.join("kwrite"), &format!("echo \"$@\" >> '{}'", dir.join("kwrite.log").display()));
         script(&dir.join("plasma"), &format!("echo \"$@\" >> '{}'", dir.join("plasma.log").display()));
         script(&dir.join("kread"), &format!("case \"$*\" in *ButtonsOnLeft*) cat '{}' 2>/dev/null || echo MS ;; *) cat '{}' 2>/dev/null || echo IAX ;; esac", dir.join("left").display(), dir.join("layout").display()));
+        script(&dir.join("systemctl"), &format!("echo \"$@\" >> '{}'; [ ! -e '{}' ]", dir.join("systemctl.log").display(), dir.join("no-unit").display()));
         script(&dir.join("busctl"), &format!("echo \"$@\" >> '{}'", dir.join("busctl.log").display()));
         Rig { dir }
     }
@@ -37,6 +38,7 @@ impl Rig {
             state_dir: self.dir.join("state"),
             kwriteconfig: self.dir.join("kwrite").display().to_string(),
             plasmashell: self.dir.join("plasma").display().to_string(),
+            systemctl: self.dir.join("systemctl").display().to_string(),
             screen_probe: self.dir.join("kscreen").display().to_string(),
             busctl: self.dir.join("busctl").display().to_string(),
             kreadconfig: self.dir.join("kread").display().to_string(),
@@ -71,10 +73,11 @@ fn apply_switches_and_restarts_once() {
     assert_eq!(a.shell, Shell::AiNative);
     assert!(a.changed);
     assert!(rig.log("kwrite.log").contains("--file plasmashellrc --group Shell --key ShellPackage org.nisse.shell"), "{}", rig.log("kwrite.log"));
-    assert!(rig.log("plasma.log").contains("--replace"));
+    assert!(rig.log("systemctl.log").contains("--user restart plasma-plasmashell.service"));
+    assert!(!rig.dir.join("plasma.log").exists(), "not started a second time by hand");
     let again = apply(&p);
     assert!(!again.changed, "a second apply changes nothing");
-    assert_eq!(fs::read_to_string(rig.dir.join("plasma.log")).unwrap().lines().count(), 1, "plasmashell is restarted once, not twice");
+    assert_eq!(fs::read_to_string(rig.dir.join("systemctl.log")).unwrap().lines().count(), 1, "plasmashell is restarted once, not twice");
 }
 
 #[test]
@@ -223,4 +226,14 @@ fn the_desktop_never_touches_the_title_bar() {
     apply(&p);
     assert!(!rig.log("kwrite.log").contains("ButtonsOnRight"));
     assert!(!rig.log("busctl.log").contains("Scripting"));
+}
+
+#[test]
+fn without_plasmas_unit_the_shell_is_replaced_by_hand() {
+    let rig = Rig::new("nounit", &outputs(&[(1280, true, 1.0)]));
+    let p = rig.paths();
+    fs::write(rig.dir.join("no-unit"), "").unwrap();
+    fs::write(p.system_dir.join("shell-mode"), "ai-native\n").unwrap();
+    assert!(apply(&p).changed);
+    assert!(rig.log("plasma.log").contains("--replace"));
 }

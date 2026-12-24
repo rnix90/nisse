@@ -129,6 +129,8 @@ struct Core {
     sync: Option<Arc<crate::syncport::SyncPort>>,
     /// The "Change This" request that is open, if any (N-940), and the folder each such session is confined to.
     changes: Option<Arc<std::sync::Mutex<nisse_inbox::change::ChangeManager>>>,
+    /// The person's own version of the desktop, the section `shell` (N-940g); none where "Change This" may not go that far.
+    own_shell: Option<Arc<nisse_shellmode::own_shell::OwnShell>>,
     /// The file holding the person's answer to "may a cloud AI read the windows you watch?" (N-940).
     watch_choice: Option<PathBuf>,
     confine: Arc<std::sync::Mutex<HashMap<String, PathBuf>>>,
@@ -594,6 +596,7 @@ impl Daemon {
                 sync: None,
                 changes: None,
                 watch_choice: None,
+                own_shell: None,
                 confine: Arc::default(),
                 fetch_status: crate::state::default_fetch_status_path(),
                 windows_status: crate::state::default_windows_status_path(),
@@ -779,6 +782,12 @@ impl Daemon {
     /// "Change This" (N-940): the manager of the one change that may be open, over the shell's sections folder.
     pub fn with_changes(mut self, changes: Arc<std::sync::Mutex<nisse_inbox::change::ChangeManager>>) -> Daemon {
         self.core.changes = Some(changes);
+        self
+    }
+
+    /// "Change This" for the whole desktop (N-940g, level 3).
+    pub fn with_own_shell(mut self, own: nisse_shellmode::own_shell::OwnShell) -> Daemon {
+        self.core.own_shell = Some(Arc::new(own));
         self
     }
 
@@ -1160,12 +1169,14 @@ const CHANGE_COUNTDOWN_MS: u64 = 15_000;
 pub async fn run_change_countdown(connection: &zbus::Connection, changes: Arc<std::sync::Mutex<nisse_inbox::change::ChangeManager>>) -> zbus::Result<()> {
     let iface = connection.object_server().interface::<_, Daemon>("/org/nisse/Daemon1").await?;
     let emitter = iface.signal_emitter().to_owned();
+    let own = iface.get().await.core.own_shell.clone();
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(std::time::Duration::from_secs(1));
         loop {
             tick.tick().await;
             let reverted = changes.lock().ok().and_then(|mut m| m.tick(now_ms() as u64).ok().flatten());
             if let Some(section) = reverted {
+                put_shell_back(own.clone(), &section).await;
                 let _ = Daemon::change_reverted(&emitter, &section, "There was no answer, so the old version is back.").await;
             }
         }
@@ -1995,8 +2006,31 @@ textScale (0.8 to 1.5, default 1), spacing (\"compact\", \"normal\" or \"roomy\"
 Write look.json with only the keys the request needs, keeping the keys it already has. Nothing else in the folder is used. A file that is not valid is undone at once. \
 The person asked: {request}"
         )),
+        "shell" => Some(format!(
+            "You are changing the AI Native desktop of nisse itself for the person at this computer. Your working folder is a copy of the Plasma containment that draws it: change \
+files only inside it, and nothing else on this computer. contents/ui/main.qml is the desktop; it puts the columns side by side and connects them to the applications list, the \
+widgets and Plasma's windows. The columns are types of the QML module Nisse.Shell; their source is in /usr/share/nisse/shell/reference for you to read. To change a column, copy \
+its file into contents/ui under another name and use that; Nisse.Shell's own types keep their names. Keep ChangeController, both columns and Plasmoid.onActivated working, or the \
+person loses their applications and the way to ask you for changes. Do not touch metadata.json. Use only modules that main.qml or the reference files import. The desktop starts \
+again with your version; a file that does not load is undone at once. The person asked: {request}"
+        )),
         _ => None,
     }
+}
+
+/// How long Keep? waits for the whole desktop, counted from when it is up again.
+const SHELL_COUNTDOWN_MS: u64 = 30_000;
+
+/// Makes the running desktop agree with the person's version of it, after a change of the section `shell` was taken back.
+async fn put_shell_back(own: Option<Arc<nisse_shellmode::own_shell::OwnShell>>, section: &str) {
+    let (Some(own), "shell") = (own, section) else { return };
+    let _ = tokio::task::spawn_blocking(move || {
+        if let Err(e) = own.sync() {
+            eprintln!("nisse-daemon: the desktop could not be put back: {e}");
+        }
+        own.restart_plasma();
+    })
+    .await;
 }
 
 #[interface(name = "org.nisse.Daemon1")]
@@ -3134,13 +3168,19 @@ impl Daemon {
         if self.core.kill.is_engaged() {
             return fail(&self.core.paused_message());
         }
-        let Some(prompt) = change_prompt(section, request) else { return fail("That section cannot be changed.") };
+        let Some(prompt) = change_prompt(section, request).filter(|_| section != "shell" || self.core.own_shell.is_some()) else { return fail("That section cannot be changed.") };
         let staged = match changes.lock().map(|mut m| m.begin(section)) {
             Ok(Ok(staged)) => staged,
             Ok(Err(e)) if e.kind() == std::io::ErrorKind::AlreadyExists => return fail("Another change is waiting for your answer."),
             Ok(Err(e)) => return fail(&format!("That section cannot be changed ({e}).")),
             Err(_) => return fail("The change service is not available."),
         };
+        if let (Some(own), "shell") = (&self.core.own_shell, section) {
+            if let Err(e) = own.seed(&staged) {
+                let _ = changes.lock().map(|mut m| m.answer(false));
+                return fail(&format!("The desktop could not be copied ({e})."));
+            }
+        }
         let id = Uuid::new_v4().to_string();
         self.core.remember(&id, false).await;
         if let Ok(problem) = self.core.sessions.set_open(&id, false).await {
@@ -3161,10 +3201,23 @@ impl Daemon {
         let section = section.to_string();
         let handle = tokio::spawn(async move {
             drive(core.clone(), owned.clone(), session.clone(), prompt, generation).await;
-            let presented = changes.lock().map(|mut m| m.present(now_ms() as u64, CHANGE_COUNTDOWN_MS)).map_err(|e| e.to_string());
+            // the desktop takes a while to start again: until it is up the countdown is only a safety net
+            let shell = core.own_shell.clone().filter(|_| section == "shell");
+            let wait = if shell.is_some() { 4 * SHELL_COUNTDOWN_MS } else { CHANGE_COUNTDOWN_MS };
+            let mut presented = changes.lock().map(|mut m| m.present(now_ms() as u64, wait)).map_err(|e| e.to_string());
+            if let (Ok(Ok(())), Some(own)) = (&presented, shell) {
+                let tried = tokio::task::spawn_blocking(move || own.sync().map_err(|e| e.to_string()).and_then(|_| own.restart_and_watch(std::time::Duration::from_secs(12)))).await;
+                match tried.unwrap_or_else(|e| Err(e.to_string())) {
+                    Ok(()) => {
+                        let _ = changes.lock().map(|mut m| m.wait_until(now_ms() as u64 + SHELL_COUNTDOWN_MS));
+                    }
+                    Err(why) => presented = Ok(Err(std::io::Error::other(why))),
+                }
+            }
             match presented {
                 Ok(Ok(())) => {
-                    let _ = Daemon::change_ready(&owned, &section, (CHANGE_COUNTDOWN_MS / 1000) as u32).await;
+                    let seconds = if section == "shell" { SHELL_COUNTDOWN_MS } else { CHANGE_COUNTDOWN_MS } / 1000;
+                    let _ = Daemon::change_ready(&owned, &section, seconds as u32).await;
                 }
                 other => {
                     let why = match other {
@@ -3173,6 +3226,7 @@ impl Daemon {
                         Ok(Ok(())) => unreachable!(),
                     };
                     let _ = changes.lock().map(|mut m| m.answer(false));
+                    put_shell_back(core.own_shell.clone(), &section).await;
                     let _ = Daemon::change_reverted(&owned, &section, &format!("The change could not be shown, so it was undone ({why}).")).await;
                 }
             }
@@ -3192,12 +3246,14 @@ impl Daemon {
             return false;
         }
         let Some(changes) = &self.core.changes else { return false };
-        let Ok(mut m) = changes.lock() else { return false };
-        if !m.is_open() {
-            return false;
+        let settled = changes.lock().ok().and_then(|mut m| {
+            let section = m.section()?.to_string();
+            Some((section, m.answer(keep).is_ok()))
+        });
+        let Some((section, done)) = settled else { return false };
+        if done && !keep {
+            put_shell_back(self.core.own_shell.clone(), &section).await;
         }
-        let section = m.section().unwrap_or_default().to_string();
-        let done = m.answer(keep).is_ok();
         if done {
             self.core.audit(None, "user", if keep { "change-kept" } else { "change-reverted" }, serde_json::json!({ "section": section }));
         }
@@ -3223,11 +3279,11 @@ impl Daemon {
             return false;
         }
         let Some(changes) = &self.core.changes else { return false };
-        let root = changes.lock().map(|m| m.root().to_path_buf());
-        let Ok(root) = root else { return false };
+        let Some(root) = changes.lock().ok().map(|m| m.root().to_path_buf()) else { return false };
         let done = nisse_inbox::change::Change::undo_once(&root, section).unwrap_or(false);
         if done {
             self.core.audit(None, "user", "change-undone", serde_json::json!({ "section": section }));
+            put_shell_back(self.core.own_shell.clone(), section).await;
         }
         done
     }

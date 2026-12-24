@@ -10,7 +10,7 @@ person's base desktop with Handheld left on and a way back.
 |---|---|
 | Choice `handheld` (`choice-handheld.toml`, Settings only, Off or On) | On has the options page install Steam first (`needs = "steam"`, RPM Fusion nonfree, the Steam License Agreement accepted there), then runs `nisse-handheld-setup on` |
 | `nisse-handheld-setup on/off/status` (root) | turns the autologin on or off through the helper below and records `on` or `off` in `/var/lib/nisse/handheld` |
-| `nisse-handheld-select handheld/desktop/off/status` (root, polkit action `org.nisse.handheld.select`, allowed without a password for the person at the computer) | writes `/etc/sddm.conf.d/50-nisse-handheld.conf`: `[Autologin]` for the person who asked (PKEXEC_UID, never root, the name checked), `Session=nisse-handheld` or the base session `plasma`, `Relogin=true` |
+| `nisse-handheld-select handheld/desktop/off/status` (root, polkit action `org.nisse.handheld.select`, allowed without a password for the person at the computer) | writes `/etc/plasmalogin.conf.d/50-nisse-handheld.conf`: `[Autologin]` for the person who asked (PKEXEC_UID, never root, the name checked), `Session=nisse-handheld` or the base session `plasma`, `Relogin=true` |
 | Session `nisse-handheld` (`/usr/share/wayland-sessions/nisse-handheld.desktop`) | runs `gamescope -e -- steam -gamepadui -steamos3`: Big Picture as the whole session |
 | `/usr/bin/steamos-session-select` | what Steam runs for Switch to Desktop (`desktop`) and back (`gamescope`): chooses the session through pkexec, and only if that worked ends this session (`loginctl terminate-session`) so the login manager signs in to the one chosen |
 | Autostart `nisse-handheld-rearm` (KDE only) | at every desktop login, when Handheld is on, makes the NEXT start Handheld again; so Switch to Desktop is for this session only |
@@ -28,7 +28,7 @@ root or anything that is not a login name, the setup script (on needs Steam, off
 
 - A real start into Big Picture: Steam is not in the build VM and gamescope needs a real GPU session. The command line (`gamescope -e -- steam -gamepadui -steamos3`) is the
   documented one for SteamOS-style sessions, not run here.
-- That SDDM honors `Session=nisse-handheld` for an autologin on a real install, and that `Relogin=true` signs back in after Return to Handheld. Both are SDDM's documented
+- That Plasma Login Manager honors `Session=nisse-handheld` for an autologin on a real install, and that `Relogin=true` signs back in after Return to Handheld. Both are Plasma Login Manager's documented
   keys; seen only on the next install.
 - That Steam's Switch to Desktop runs `/usr/bin/steamos-session-select` on a non-SteamOS system (it does on Bazzite and ChimeraOS, which ship the same name).
 - Controller input: Steam handles its own controllers; udev rules come with RPM Fusion's `steam-devices`, which the `steam` package requires. Not tried with a controller.

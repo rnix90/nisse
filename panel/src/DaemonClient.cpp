@@ -44,6 +44,8 @@ DaemonClient::DaemonClient(QObject *parent)
     bus.connect(kService, kPath, kInterface, QStringLiteral("SessionsChanged"), this, SLOT(onSessionsChanged()));
     bus.connect(kService, kPath, kInterface, QStringLiteral("UsageChanged"), this, SLOT(onUsageChanged(QString)));
     bus.connect(kService, kPath, kInterface, QStringLiteral("DevicesChanged"), this, SLOT(onDevicesChanged()));
+    bus.connect(kService, kPath, kInterface, QStringLiteral("ChangeReady"), this, SIGNAL(changeReady(QString, uint)));
+    bus.connect(kService, kPath, kInterface, QStringLiteral("ChangeReverted"), this, SIGNAL(changeReverted(QString, QString)));
     bus.connect(kService, kPath, kInterface, QStringLiteral("SyncChanged"), this, SIGNAL(syncChanged()));
     bus.connect(kService, kPath, kInterface, QStringLiteral("SecretRequested"), this,
                 SIGNAL(secretRequested(QString, QString, QString, QString)));
@@ -574,6 +576,27 @@ void DaemonClient::enableNotifications(std::function<bool()> windowActive)
 void DaemonClient::onRemoteAccessChanged(const QString &json)
 {
     emit remoteAccessChanged(json);
+}
+
+QString DaemonClient::changeDesktop(const QString &request)
+{
+    QDBusReply<QString> reply = invoke(QStringLiteral("ChangeSection"), QStringLiteral("shell"), request);
+    if (!reply.isValid())
+        return tr("The nisse daemon did not answer.");
+    const QJsonObject o = QJsonDocument::fromJson(reply.value().toUtf8()).object();
+    return o.value(QStringLiteral("ok")).toBool() ? QString() : o.value(QStringLiteral("error")).toString(tr("The change could not be started."));
+}
+
+QString DaemonClient::keepChange(bool keep)
+{
+    QDBusReply<bool> reply = invoke(QStringLiteral("KeepChange"), keep);
+    return reply.isValid() && reply.value() ? QString() : tr("There was nothing to answer any more.");
+}
+
+QString DaemonClient::undoDesktop()
+{
+    QDBusReply<bool> reply = invoke(QStringLiteral("UndoChange"), QStringLiteral("shell"));
+    return reply.isValid() && reply.value() ? QString() : tr("There is no earlier desktop to go back to.");
 }
 
 QString DaemonClient::sync()

@@ -3,7 +3,7 @@
 
 Name:           nisse-installer
 Version:        0.1
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        The nisse profile for the Anaconda installer
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -11,6 +11,8 @@ Requires:       anaconda-core
 Requires:       gzip
 Requires:       python3
 Requires:       kwin-wayland
+Requires:       kdialog
+Requires:       util-linux
 BuildRequires:  systemd-rpm-macros
 
 Source1:        nisse.conf
@@ -20,6 +22,8 @@ Source4:        nisse-install-session
 Source5:        nisse-install-mode.service
 Source6:        83-nisse-installer.preset
 Source7:        nisse-install-client
+Source8:        nisse-install-notice
+Source9:        nisse-installer-icon
 
 %description
 The profile that makes the Anaconda installer treat nisse as itself.
@@ -47,6 +51,8 @@ install -Dpm 0755 %{SOURCE2} %{buildroot}%{_libexecdir}/nisse/nisse-installer-te
 install -Dpm 0755 %{SOURCE3} %{buildroot}%{_libexecdir}/nisse/nisse-install-mode
 install -Dpm 0755 %{SOURCE4} %{buildroot}%{_libexecdir}/nisse/nisse-install-session
 install -Dpm 0755 %{SOURCE7} %{buildroot}%{_libexecdir}/nisse/nisse-install-client
+install -Dpm 0755 %{SOURCE8} %{buildroot}%{_libexecdir}/nisse/nisse-install-notice
+install -Dpm 0755 %{SOURCE9} %{buildroot}%{_libexecdir}/nisse/nisse-installer-icon
 install -Dpm 0644 %{SOURCE5} %{buildroot}%{_unitdir}/nisse-install-mode.service
 install -Dpm 0644 %{SOURCE6} %{buildroot}%{_presetdir}/83-nisse-installer.preset
 install -Dpm 0644 %{nisse_root}/docs/install-only-start.md %{buildroot}%{_docdir}/nisse-installer/install-only-start.md
@@ -60,8 +66,12 @@ install -Dpm 0644 %{nisse_root}/docs/install-only-start.md %{buildroot}%{_docdir
 %transfiletriggerin -- /usr/share/cockpit/anaconda-webui
 %{_libexecdir}/nisse/nisse-installer-text || :
 
+%transfiletriggerin -- /usr/share/applications/liveinst.desktop
+%{_libexecdir}/nisse/nisse-installer-icon || :
+
 %posttrans
 %{_libexecdir}/nisse/nisse-installer-text || :
+%{_libexecdir}/nisse/nisse-installer-icon || :
 
 %files
 %license licenses/LICENSE
@@ -71,11 +81,16 @@ install -Dpm 0644 %{nisse_root}/docs/install-only-start.md %{buildroot}%{_docdir
 %{_libexecdir}/nisse/nisse-install-mode
 %{_libexecdir}/nisse/nisse-install-session
 %{_libexecdir}/nisse/nisse-install-client
+%{_libexecdir}/nisse/nisse-install-notice
+%{_libexecdir}/nisse/nisse-installer-icon
 %{_unitdir}/nisse-install-mode.service
 %{_presetdir}/83-nisse-installer.preset
 %doc %{_docdir}/nisse-installer/install-only-start.md
 
 %changelog
+* Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-7
+- Before the installer opens beside a Windows locked with BitLocker, a notice says that Windows will ask for its recovery key, and how to be ready (N-901s)
+
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-6
 - The install-only session started the installer and ended within a second (the login manager fell back to its greeter): Anaconda's viewer script needs DISPLAY and a display in the user manager's environment. KWin now runs with Xwayland and a small client hands the display over before it starts the installer (N-901n)
 

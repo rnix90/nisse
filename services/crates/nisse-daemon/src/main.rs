@@ -186,13 +186,19 @@ async fn main() -> zbus::Result<()> {
     daemon = daemon.with_sync(Arc::new(nisse_daemon::syncport::SyncPort::open(nisse_daemon::inbox::default_inbox_dir().with_file_name("sync"))));
     // "Change This" (N-940): a preview that was live when the daemon last stopped is undone first
     let sections = nisse_daemon::inbox::default_sections_dir();
+    let own_shell = nisse_shellmode::own_shell::OwnShell::from_env();
     match nisse_inbox::change::Change::recover(&sections) {
-        Ok(undone) if !undone.is_empty() => eprintln!("nisse-daemon: put back the old version of {} after an unfinished change", undone.join(", ")),
+        Ok(undone) if !undone.is_empty() => {
+            eprintln!("nisse-daemon: put back the old version of {} after an unfinished change", undone.join(", "));
+            if undone.iter().any(|s| s == "shell") && own_shell.sync().unwrap_or(false) {
+                own_shell.restart_plasma();
+            }
+        }
         Ok(_) => {}
         Err(error) => eprintln!("nisse-daemon: an unfinished change could not be undone: {error}"),
     }
     let changes = Arc::new(std::sync::Mutex::new(nisse_inbox::change::ChangeManager::new(&sections)));
-    daemon = daemon.with_changes(Arc::clone(&changes));
+    daemon = daemon.with_changes(Arc::clone(&changes)).with_own_shell(own_shell);
     let watcher = daemon.watcher();
     let connection = zbus::connection::Builder::session()?
         .name("org.nisse.Daemon1")?

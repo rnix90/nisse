@@ -5,9 +5,11 @@
 //!   set ai|traditional             the person's own AI Native preference (then applies it)
 //!   system ai-native|traditional|handheld   the install's answer (written by the install choice; does not restart anything)
 //!   system-status                  the install's answer
+//!   restore                        back to the shipped desktop, whatever was changed (the recovery key runs this; Meta+Ctrl+Backspace)
 //!   watch                          re-apply when the screen changes (the user unit runs this)
 use nisse_shellmode::{apply, decide, screen_width, Base, Paths, Shell};
-use std::process::ExitCode;
+use nisse_shellmode::own_shell::OwnShell;
+use std::process::{Command, ExitCode};
 use std::time::Duration;
 
 fn shell_name(s: Shell) -> &'static str {
@@ -15,6 +17,20 @@ fn shell_name(s: Shell) -> &'static str {
         Shell::AiNative => "ai-native",
         Shell::Traditional => "traditional",
         Shell::Handheld => "handheld",
+    }
+}
+
+fn notice(title: &str, words: &str) {
+    let _ = Command::new("notify-send").args(["--app-name", "nisse", "--icon", "nisse", title, words]).status();
+}
+
+fn watch(paths: &Paths) -> ! {
+    loop {
+        // a screen that cannot be read leaves the shell as it is: a probe failure must never flip a running session
+        if screen_width(paths).is_some() {
+            apply(paths);
+        }
+        std::thread::sleep(Duration::from_secs(5));
     }
 }
 
@@ -61,15 +77,36 @@ fn main() -> ExitCode {
             }
             ExitCode::SUCCESS
         }
-        ["watch"] => loop {
-            // a screen that cannot be read leaves the shell as it is: a probe failure must never flip a running session
-            if screen_width(&paths).is_some() {
-                apply(&paths);
+        ["restore"] => {
+            let own = OwnShell::from_env();
+            match own.restore() {
+                Ok(true) => {
+                    own.restart_plasma();
+                    notice("The Shipped Desktop Is Back", "Your changes to the desktop were taken away. The AI can bring them back if you ask.");
+                    println!("restored");
+                }
+                // nothing of theirs was in use: the key still starts a shell that hangs again
+                Ok(false) => {
+                    own.restart_plasma();
+                    println!("restarted");
+                }
+                Err(e) => {
+                    eprintln!("nisse-shell-mode: {e}");
+                    return ExitCode::FAILURE;
+                }
             }
-            std::thread::sleep(Duration::from_secs(5));
-        },
+            ExitCode::SUCCESS
+        }
+        ["watch"] => {
+            let own = OwnShell::from_env();
+            if own.set_aside_if_outdated() {
+                own.restart_plasma();
+                notice("The Shipped Desktop Is Back", "nisse was updated, and your changes to the desktop were made for the earlier version. Ask for them again to have them on the new one.");
+            }
+            watch(&paths)
+        }
         _ => {
-            eprintln!("usage: nisse-shell-mode status | apply | set ai|traditional | system ai-native|traditional|handheld | system-status | watch");
+            eprintln!("usage: nisse-shell-mode status | apply | set ai|traditional | system ai-native|traditional|handheld | system-status | restore | watch");
             ExitCode::from(2)
         }
     }

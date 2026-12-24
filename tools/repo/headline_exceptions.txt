@@ -41,3 +41,8 @@ packaging/rpm/nisse-welcome/nisse-install-claude-code.desktop | Set Up Your AI |
 panel/src/AiSetup.cpp | Set Up Your AI | a phrasal verb: Set Up keeps its capital as the wording Bert chose for the AI setup window (N-901n item 2), like Set Up %1
 services/crates/nisse-transfer/src/lib.rs | 1 network drive | a fragment of a sentence (Not brought over: 1 network drive.), not a label
 services/crates/nisse-transfer/src/lib.rs | 1 VPN file | a fragment of a sentence (Not brought over: 1 VPN file.), not a label
+services/crates/nisse-shellmode/src/own_shell.rs | Expected token | words of Qt's own that are looked for in its log
+services/crates/nisse-shellmode/src/own_shell.rs | Unexpected token | words of Qt's own that are looked for in its log
+services/crates/nisse-shellmode/src/own_shell.rs | Cannot assign to non-existent property | words of Qt's own that are looked for in its log
+services/crates/nisse-shellmode/src/own_shell.rs | Invalid property assignment | words of Qt's own that are looked for in its log
+services/crates/nisse-shellmode/src/own_shell.rs | Syntax error | words of Qt's own that are looked for in its log

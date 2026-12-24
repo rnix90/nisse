@@ -19,6 +19,8 @@ Item {
     signal setupStarted(string id)
     // The setup choices (N-306h), listed as the person and changed with an administrator's password.
     property var choiceStore
+    // the panel is the third column of the AI Native desktop right now (N-940g)
+    property bool aiNative: false
     /** False while nobody can see this page: the sidebar is away. */
     property bool viewing: true
     // How many chats have a turn in progress (the undo list is disabled while any does, N-311).
@@ -589,6 +591,14 @@ Item {
             RemoteSwitch {
                 id: remoteSwitchView
                 Layout.fillWidth: true
+                client: root.client
+            }
+            SectionHeading { text: "The Desktop Itself"; helpName: "help_desktop"; help: desktopChangeView.explanation; visible: desktopChangeView.visible }
+            DesktopChange {
+                id: desktopChangeView
+                Layout.fillWidth: true
+                // the AI Native desktop is the one that can be changed; there the panel is pinned as its third column
+                visible: root.aiNative
                 client: root.client
             }
             SectionHeading { text: "Sync"; helpName: "help_sync"; help: syncSwitchView.explanation }

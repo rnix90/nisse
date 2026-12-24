@@ -151,7 +151,7 @@ def test_the_frame_pieces_of_the_bar_are_invisible_and_keep_the_fill_inside_the_
 def test_the_countdown_line_is_a_closed_sentence_with_one_number_and_a_short_unit():
     comps = components(theme_text())
     label = [p for k, p in comps if k == "label" and p.get("id") == "__timeout__"][0]
-    assert label["text"] == "nisse starts in %d s."
+    assert label["text"] == "Starts by itself in %d s."
     assert label["text"].count("%d") == 1 and label["text"].rstrip()[-1] in ".!?:"
     assert label["align"] == "center"
 
@@ -190,7 +190,7 @@ def test_the_fonts_are_static_nunito_regular_and_bold_and_theme_txt_asks_only_fo
 def test_the_mock_is_what_the_theme_draws():
     """The GRUB mock is redrawn for GRUB's left-aligned rows: the same geometry as theme.txt, the same words."""
     svg = boot_mocks.grub_menu_svg("installed")
-    for words in ("nisse", "Basic Graphics Mode", "Computer Settings", "More Ways to Start", "nisse starts in 4 s.",
+    for words in ("nisse", "Basic Graphics Mode", "Computer Settings", "More Ways to Start", "Starts by itself in 4 s.",
                   "Press E to change how nisse starts."):
         assert f">{words}<" in svg, words
     assert ">Start from Earlier Snapshots<" not in svg        # N-901d: it moved inside More Ways to Start, so the menu stays four rows

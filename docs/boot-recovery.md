@@ -102,7 +102,13 @@ when grub.cfg is written:
 - Windows starts by itself after 5 seconds (Bert's answer). `/etc/nisse/dual-boot.conf` with `default=nisse` and/or `timeout=N` (1 to 60) changes that; anything else in it is ignored.
 - While a rollback countdown has ended (`09_nisse_fallback` chose its entry) the default is left alone.
 - No Windows file, no change: the menu is exactly the one above.
-- Not handled: Windows installed after nisse (grub.cfg is rewritten at the next kernel update or by `grub2-mkconfig`); the installer's partitioning beside Windows (N-901s, open).
+- **What the installer does there** (`tools/vm/dual_boot_check.py`, 2026-12-24, a stand-in Windows disk with a 100 MB EFI partition): told to use the free space, it makes its two
+  partitions in it, leaves the four of Windows where and as they were (checksums, and the files read back), and shares the one EFI partition (34 MB used, 66 free). Left alone the
+  computer starts Windows; nisse starts from its row. The installer cannot shrink Windows' partition as well as Windows can: Disk Management, Shrink Volume, first.
+- **BitLocker.** Windows then asks for its recovery key once, because the computer starts in a new way. A notice says so before the installer opens, with the two ways to be ready
+  (`nisse-install-notice`). nisse cannot test what Windows does here: there is no Windows in the tests.
+- Windows installed after nisse is found when grub.cfg is written next: at a kernel update, or `sudo grub2-mkconfig -o /boot/grub2/grub.cfg`. A big Windows update can put its own
+  boot entry first in the firmware; the computer's boot menu (F12 on a Dell or a Lenovo) still has nisse's.
 
 Test: `tests/shell/test_dual_boot.sh` (run in the build VM so grub2-emu checks the default and timeout).
 
