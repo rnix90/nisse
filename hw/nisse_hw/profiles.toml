@@ -11,15 +11,23 @@ commands = []
 notes = []
 
 [surface]
+# linux-surface's own repository, its key pinned (/usr/share/nisse/hw/surface.asc, the file of tools/rpm/surface.asc): dnf refuses anything signed by another
 commands = [
-    ["dnf", "config-manager", "addrepo", "--overwrite", "--from-repofile=https://pkg.surfacelinux.com/fedora/linux-surface.repo"],
-    ["dnf", "install", "-y", "--allowerasing", "kernel-surface", "iptsd", "libwacom-surface"],
+    ["install", "-Dm0644", "/usr/share/nisse/hw/linux-surface.repo", "/etc/yum.repos.d/linux-surface.repo"],
+    ["dnf", "install", "-y", "--allowerasing", "kernel-surface", "kernel-surface-default-watchdog", "iptsd", "libwacom-surface"],
 ]
-# The linux-surface kernel is signed with its own key, which the stock shim does not trust until that key is enrolled
-# (the surface-secureboot package, an interactive MOK step, not automated yet). As the newest kernel it would become
-# the default boot entry and the machine would not start it. So wait until Secure Boot is turned off.
-needs_secure_boot_off = true
-notes = ["Secure Boot must be off until the linux-surface key is enrolled (surface-secureboot, MOK). nisse-hwroute waits."]
+notes = ["With Secure Boot on, the person enrolls linux-surface's certificate once (MOK, a blue screen after a restart); the kernel is installed after that."]
+
+# The kernel is signed with the project's own key, which the stock shim does not trust until the person has enrolled it. As the newest kernel it becomes the default boot entry,
+# and the computer would not start it. So with Secure Boot on the certificate comes first and the kernel only when it is enrolled (decided 2026-12-22, path A).
+[surface.secure_boot_key]
+certificate = "/usr/share/surface-secureboot/surface.cer"
+password = "surface"
+# installing the package asks shim for the enrollment, with that password
+commands = [
+    ["install", "-Dm0644", "/usr/share/nisse/hw/linux-surface.repo", "/etc/yum.repos.d/linux-surface.repo"],
+    ["dnf", "install", "-y", "surface-secureboot", "mokutil"],
+]
 
 [apple-t2]
 commands = [

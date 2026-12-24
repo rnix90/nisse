@@ -1,0 +1,25 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# At login on a computer with a kernel of its own (N-910b): says what is left for the person to do. A Surface with Secure Boot on asks for one enrollment, on a blue screen that
+# explains nothing; and an installed kernel is used after a restart. Says nothing on every other computer, and nothing once it is done.
+set -u
+state="${NISSE_HW_STATE:-/var/lib/nisse/hw-profile.json}"
+kernel="${NISSE_HW_KERNEL:-$(uname -r)}"
+dialog="${NISSE_HW_DIALOG:-kdialog}"
+restart="${NISSE_HW_RESTART:-qdbus6 org.kde.Shutdown /Shutdown org.kde.Shutdown.logoutAndReboot}"
+[ -r "$state" ] || exit 0
+grep -q '"profile": "surface"' "$state" || exit 0
+ask() { "$dialog" --title "One More Step for This Surface" --yes-label "Restart Now" --no-label "Later" --yesno "$1" && $restart; }
+if grep -q '"status": "waiting-for-secure-boot-key"' "$state"; then
+    ask "This Surface needs its own kernel for touch and the pen, and Secure Boot asks you to allow it once. Keep the keyboard attached.
+
+After the restart a blue screen opens:
+1. Choose Enroll MOK, then Continue, then Yes.
+2. Type the password: surface
+3. Choose Reboot.
+
+nisse then installs the kernel by itself."
+elif grep -q '"status": "done"' "$state" && [[ "$kernel" != *surface* ]]; then
+    ask "The kernel for this Surface is installed. Restart to use touch and the pen."
+fi
+exit 0

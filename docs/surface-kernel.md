@@ -38,12 +38,41 @@ The mirrored `vmlinuz` carries one signature, by a self-signed certificate `CN=l
 Fedora's shim does not trust it, so with Secure Boot on the kernel starts only after that certificate is enrolled as a Machine Owner Key (`mokutil
 --import`, a reboot into the MOK manager, and a one-time password typed there). The enrollment is an interactive step that cannot be done silently.
 
-## Two ways to the same goal (asked of Bert)
+## How nisse does it (N-910b, built 2026-12-24; path A chosen by the owner 2026-12-22)
 
-- Trust the linux-surface certificate: enroll `surface.cer` at install. Nothing to re-sign; nisse mirrors their binaries as they are.
-- Re-sign with nisse's own key (the original N-909 design): unpack `kernel-surface-core`, sign `vmlinuz` with the nisse Machine Owner Key, rebuild the
-  package, and enroll the nisse certificate. nisse then controls the key and its replacement, at the cost of re-signing every kernel update and holding
-  a second signing key (the key of N-903 is the repo key, not necessarily the same).
+linux-surface's own certificate is enrolled and its kernel is used as it is. Nothing is re-signed.
 
-Either way the enrollment step is interactive, and the Surface Go proof (N-911) is the only real test. Until that is chosen, `nisse-hw` keeps its
-current behavior: it installs the linux-surface kernel only with Secure Boot off (`waiting-for-secure-boot-off`).
+1. **During the install** nothing is asked: with Secure Boot on, `nisse-hwroute --installing` leaves the Surface part for later. Fedora's kernel starts meanwhile.
+2. **At the first start** `nisse-hwroute` adds linux-surface's repository with its key pinned (`linux-surface.repo`, `surface.asc`), installs `surface-secureboot` and asks shim for
+   the enrollment, with the project's own password, `surface`. The kernel is not installed yet: as the newest it would be the default, and the computer would not start it.
+3. **At the login** a notice says what the blue screen will ask (Enroll MOK, Continue, Yes, the password, Reboot) and offers Restart Now. The blue screen waits for the person (`mokutil
+   --timeout -1`; it would go away after ten seconds). It needs a keyboard.
+4. **After that restart** the certificate is there, the kernel and the touch and pen packages are installed, and the notice says that one more restart uses them. A person who let the
+   blue screen go by is asked again.
+
+With Secure Boot off, steps 2 to 4 are one: the packages are installed at the first start. Turning Secure Boot on later then needs the certificate:
+`sudo dnf install surface-secureboot`, and a restart.
+
+**The packages come from linux-surface's repository, not from a copy in nisse's.** The mirror tool stays for tests and as a way out if the project ever stops. Two reasons: the kernel
+is GPL, so who hands out copies has to hand out its full source too; and a copy would get the project's security fixes later than its own users do. dnf refuses packages signed with
+any other key.
+
+## Proven, and not (N-910c, N-910d)
+
+`tools/vm/surface_secureboot.sh` (build VM, QEMU with Microsoft's keys, Fedora's signed shim and GRUB, the kernel as shipped): without the certificate GRUB refuses the kernel ("bad
+shim signature"); with it `7.3.10-1.surface.fc44` starts and says itself that Secure Boot is on. The certificate is written into the firmware's variables there; the blue screen was
+not seen.
+
+| Part | What proves it | What only the Surface Go can show (N-911) |
+|---|---|---|
+| The kernel starts with Secure Boot on | the VM test above | the blue screen on its firmware, and the enrollment surviving a firmware update |
+| The certificate before the kernel, asked again when missed | `hw/tests/test_route.py` with a stand-in `mokutil` | that the notice and the screen are understood |
+| Packages and signatures | `tests/rpm/test_nisse_hw.sh --live` resolves and checks all of them with dnf | - |
+| `iptsd` (touch and pen) | starts by itself through its udev rule, which matches the touch processor; nothing for nisse to switch on | that touch and pen work at all |
+| `libwacom-surface` | replaces `libwacom` (dnf `--allowerasing`) | the pen's buttons and pressure |
+| `kernel-surface-default-watchdog` | keeps the Surface kernel the default when Fedora ships a newer one | - |
+| `surface-dtx-daemon`, `surface-control` | not installed: the first is for the Surface Book's detachable base; the second is a command line for performance modes | - |
+| Rotation (`iio-sensor-proxy`) | in the image from Fedora, started on demand by its sensors | that the picture turns |
+| On-screen keyboard | nisse's own, in the image | that it opens by touch |
+| The cameras | nothing: UNVERIFIED | whether Fedora's libcamera is enough |
+| The panel at the Surface Go's size | 1800x1200 at 150 percent is 1200x800 for programs, above the 1024x600 of N-901i's pictures | how it feels by touch |

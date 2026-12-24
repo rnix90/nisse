@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The linux-surface project's packages for Microsoft Surface computers (N-910b). Written by nisse-hwroute on a Surface only.
+[linux-surface]
+name=linux-surface
+baseurl=https://pkg.surfacelinux.com/fedora/f$releasever/
+enabled=1
+skip_if_unavailable=1
+gpgcheck=1
+gpgkey=file:///usr/share/nisse/hw/surface.asc

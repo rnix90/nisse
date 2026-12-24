@@ -39,3 +39,7 @@ Newest at the bottom.
 ## 2026-12-24 (N-940g): the shell's buttons and the password confirmation
 
 `tests/confirm.rs` (every person-only method asks for the password) had been failing since N-940: Change This (ChangeSection, KeepChange, UndoChange) and the cloud-reading answer (SetCloudWatching) are person-only by the cgroup check only. I listed those four in the test as the shell's own buttons, with the reason, so the suite is green again. Question: should any of them ask for the password too? Default used: no (a prompt on every Keep? press would make Change This unusable; the AI cannot call them; what they can do is bounded). The one worth a second look is SetCloudWatching, a one-time privacy answer.
+
+## 2026-12-24 (N-910b): where the Surface kernel comes from
+
+The plan was to copy linux-surface's packages into nisse's own repository. Default used instead: a Surface installs them from linux-surface's own repository, with that project's key pinned, so nothing signed by anybody else is taken. Copies of a GPL kernel oblige nisse to host its full source as well (about 150 MB each time), and they would get security fixes later than the project's own users do. The cost: a Surface depends on that project's server being up when it is installed and updated. `tools/rpm/mirror-surface.sh` can still make the copy if that ever changes. Say so if you want the copy after all.

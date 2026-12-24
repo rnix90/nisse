@@ -43,7 +43,7 @@ kernel selection. Most of it is checked by scripts. A few things need a person, 
          the file; this is the end-to-end proof that Anaconda runs it from that image).
    - [ ] After network is up, `rpm -q kernel-surface` finds the package and `uname -r` after a reboot contains `surface`.
    On a real Surface, turn Secure Boot off in the firmware first. While it is on, `nisse-hwroute` installs nothing
-   and `/var/lib/nisse/hw-profile.json` says `waiting-for-secure-boot-off` (the linux-surface kernel is not trusted by
+   and `/var/lib/nisse/hw-profile.json` says `waiting-for-secure-boot-key` (`waiting-for-secure-boot-off` until 2026-12-24) (the linux-surface kernel is not trusted by
    the stock shim until its key is enrolled, and as the newest kernel it would become the default boot entry).
    The QEMU test VM has Secure Boot off, so this does not show up there.
    If the log file is missing, the first-boot service `nisse-hwroute.service` is the fallback: check

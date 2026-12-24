@@ -18,10 +18,16 @@ def argv_strings(p: Plan) -> list[str]:
 
 def test_surface_adds_the_linux_surface_repo_and_installs_its_kernel():
     cmds = plan(Profile.SURFACE, PROFILES, release="44").commands
-    assert ("dnf", "config-manager", "addrepo", "--overwrite",
-            "--from-repofile=https://pkg.surfacelinux.com/fedora/linux-surface.repo") in cmds
+    assert cmds[0][0] == "install" and cmds[0][-1] == "/etc/yum.repos.d/linux-surface.repo"
     install = next(c for c in cmds if c[:2] == ("dnf", "install"))
     assert "kernel-surface" in install and "-y" in install
+    assert "kernel-surface-default-watchdog" in install, "or the next Fedora kernel would become the default"
+
+
+def test_the_surface_repo_trusts_the_pinned_key_only():
+    repo = (UNIT.parent / "linux-surface.repo").read_text()
+    assert "gpgcheck=1" in repo and "gpgkey=file:///usr/share/nisse/hw/surface.asc" in repo
+    assert "baseurl=https://" in repo
 
 
 def test_t2_enables_the_t2linux_copr_and_swaps_in_its_kernel():
@@ -110,7 +116,7 @@ def test_cli_dry_run_prints_one_command_per_line(tmp_path, capsys):
                "--profiles", str(PROFILES), "--state-dir", str(tmp_path / "state")])
     out = capsys.readouterr().out.splitlines()
     assert rc == 0
-    assert out[0].startswith("dnf config-manager addrepo") and any("kernel-surface" in line for line in out)
+    assert "linux-surface.repo" in out[0] and any("kernel-surface" in line for line in out)
     assert not (tmp_path / "state").exists()
 
 
@@ -168,21 +174,72 @@ def test_an_empty_or_garbage_variable_is_treated_as_off(tmp_path):
     assert secure_boot_enabled(d) is False
 
 
-def test_only_the_surface_profile_needs_secure_boot_off():
-    assert plan(Profile.SURFACE, PROFILES, release="44").needs_secure_boot_off is True
+def test_only_the_surface_profile_has_a_key_to_enroll():
+    assert plan(Profile.SURFACE, PROFILES, release="44").key.password == "surface"
     for other in (Profile.GENERIC, Profile.APPLE_T2, Profile.APPLE_PRE_T2):
-        assert plan(other, PROFILES, release="44").needs_secure_boot_off is False
+        assert plan(other, PROFILES, release="44").key is None
 
 
-def test_the_surface_kernel_waits_while_secure_boot_is_on(tmp_path):
-    # linux-surface kernels are not signed for the stock shim until MOK enrollment exists; as the newest kernel
-    # it would become the default boot entry and the machine would not start it.
-    p = plan(Profile.SURFACE, PROFILES, release="44")
-    rc = execute(p, lambda argv: pytest.fail("no command may run while Secure Boot is on"), tmp_path, secure_boot=True)
-    assert rc == 75
+class Shim:
+    """Stands in for mokutil: what is enrolled and what waits for the next restart."""
+
+    def __init__(self, enrolled=False, waiting=False):
+        self.enrolled, self.waiting, self.ran = enrolled, waiting, []
+
+    def runner(self, argv):
+        self.ran.append(tuple(argv))
+        if "--import" in argv:
+            self.hash = Path(argv[argv.index("--hash-file") + 1]).read_text()
+            self.waiting = True
+        return 0
+
+    def probe(self, argv):
+        if "--test-key" in argv:
+            return f"{argv[-1]} is " + ("already enrolled" if self.enrolled else "not enrolled")
+        if "--list-new" in argv:
+            return "[key 1]" if self.waiting else ""
+        return "pbkdf-or-not-a-hash" if argv[1] == "--generate-hash=surface" else ""
+
+    def kernel(self):
+        return [c for c in self.ran if "kernel-surface" in c]
+
+
+def test_with_secure_boot_on_the_certificate_comes_first_and_the_kernel_waits(tmp_path):
+    # as the newest kernel it would become the default boot entry, and without the certificate the machine would not start it
+    p, shim = plan(Profile.SURFACE, PROFILES, release="44"), Shim()
+    assert execute(p, shim.runner, tmp_path, secure_boot=True, probe=shim.probe) == 75
+    assert any("surface-secureboot" in c for c in shim.ran) and not shim.kernel()
+    assert shim.hash.strip() == "pbkdf-or-not-a-hash", "the enrollment is guarded with the password the notice names"
+    assert ("mokutil", "--timeout", "-1") in shim.ran, "the blue screen waits for the person"
     state = json.loads((tmp_path / "hw-profile.json").read_text())
-    assert state["status"] == "waiting-for-secure-boot-off" and state["attempts"] == 1
+    assert state["status"] == "waiting-for-secure-boot-key" and state["failures"] == 0
     assert not (tmp_path / "hwroute.done").exists()
+    # looked at again five minutes later: still waiting, and not asked twice
+    shim.ran.clear()
+    assert execute(p, shim.runner, tmp_path, secure_boot=True, probe=shim.probe) == 75
+    assert not any("--import" in c for c in shim.ran) and not shim.kernel()
+
+
+def test_once_the_certificate_is_enrolled_the_kernel_is_installed(tmp_path):
+    p, shim = plan(Profile.SURFACE, PROFILES, release="44"), Shim(enrolled=True)
+    assert execute(p, shim.runner, tmp_path, secure_boot=True, probe=shim.probe) == 0
+    assert len(shim.kernel()) == 1 and not any("--import" in c for c in shim.ran)
+    assert json.loads((tmp_path / "hw-profile.json").read_text())["status"] == "done"
+
+
+def test_a_person_who_let_the_blue_screen_go_by_is_asked_again(tmp_path):
+    p, shim = plan(Profile.SURFACE, PROFILES, release="44"), Shim()
+    execute(p, shim.runner, tmp_path, secure_boot=True, probe=shim.probe)
+    shim.waiting = False  # the restart came and went with nothing enrolled
+    shim.ran.clear()
+    execute(p, shim.runner, tmp_path, secure_boot=True, probe=shim.probe)
+    assert any("--import" in c for c in shim.ran)
+
+
+def test_failures_of_both_stages_count_toward_giving_up(tmp_path):
+    p, shim = plan(Profile.SURFACE, PROFILES, release="44"), Shim()
+    results = [execute(p, lambda argv: 1, tmp_path, secure_boot=True, probe=shim.probe) for _ in range(MAX_ATTEMPTS)]
+    assert results == [75] * (MAX_ATTEMPTS - 1) + [1]
 
 
 def test_the_surface_kernel_installs_once_secure_boot_is_off(tmp_path):
@@ -198,15 +255,19 @@ def test_secure_boot_does_not_block_profiles_that_do_not_need_it_off(tmp_path):
         assert execute(plan(profile, PROFILES, release="44"), lambda argv: 0, state, secure_boot=True) == 0
 
 
-def test_cli_waits_on_a_surface_with_secure_boot_on(tmp_path):
+def surface_args(tmp_path: Path) -> list[str]:
     dmi = tmp_path / "dmi"
     dmi.mkdir()
     (dmi / "sys_vendor").write_text("Microsoft Corporation\n")
     (dmi / "product_name").write_text("Surface Go\n")
-    rc = main(["--dmi-root", str(dmi), "--pci-root", str(tmp_path / "none"), "--profiles", str(PROFILES),
-               "--efivars-root", str(efivars(tmp_path, b"\x01")), "--state-dir", str(tmp_path / "state")])
-    assert rc == 75
-    assert json.loads((tmp_path / "state" / "hw-profile.json").read_text())["status"] == "waiting-for-secure-boot-off"
+    return ["--dmi-root", str(dmi), "--pci-root", str(tmp_path / "none"), "--profiles", str(PROFILES),
+            "--efivars-root", str(efivars(tmp_path, b"\x01")), "--state-dir", str(tmp_path / "state")]
+
+
+def test_the_installer_leaves_the_enrollment_to_the_first_login(tmp_path, monkeypatch):
+    monkeypatch.setattr("nisse_hw.route.subprocess.run", lambda *a, **k: pytest.fail("the installer must not ask: nobody has explained the blue screen yet"))
+    assert main(["--installing", *surface_args(tmp_path)]) == 0
+    assert not (tmp_path / "state").exists()
 
 
 def read_state(tmp_path: Path) -> dict:
@@ -248,10 +309,10 @@ def test_a_new_boot_gets_a_fresh_attempt_budget(tmp_path):
 
 
 def test_waiting_for_secure_boot_never_uses_up_the_budget(tmp_path):
-    p = plan(Profile.SURFACE, PROFILES, release="44")
+    p, shim = plan(Profile.SURFACE, PROFILES, release="44"), Shim()
     for _ in range(MAX_ATTEMPTS + 3):
-        assert execute(p, lambda argv: pytest.fail("no command while Secure Boot is on"), tmp_path, secure_boot=True) == 75
-    assert read_state(tmp_path)["status"] == "waiting-for-secure-boot-off"
+        assert execute(p, shim.runner, tmp_path, secure_boot=True, probe=shim.probe) == 75
+    assert read_state(tmp_path)["status"] == "waiting-for-secure-boot-key"
     assert execute(p, lambda argv: 0, tmp_path, secure_boot=False) == 0
 
 

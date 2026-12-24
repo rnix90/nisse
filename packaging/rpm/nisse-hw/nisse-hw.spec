@@ -3,7 +3,7 @@
 
 Name:           nisse-hw
 Version:        0.1
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        nisse hardware detection and kernel routing
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -14,12 +14,17 @@ Requires:       dnf5-plugins
 Requires:       nisse-release-common
 # the RPM Fusion key the pre-T2 Mac profile imports before it installs RPM Fusion's release package
 Requires:       distribution-gpg-keys
+# the notice about a Secure Boot enrollment
+Requires:       kdialog
 %{?systemd_requires}
 
 Source1:        nisse-hwroute.service
 Source2:        81-nisse-hw.preset
 Source3:        nisse-hwroute-report.service
 Source4:        90-nisse-hwroute.ks
+Source5:        linux-surface.repo
+Source6:        nisse-hw-notice
+Source7:        nisse-hw-notice.desktop
 
 %description
 Detects Surface and Intel MacBook hardware from DMI and PCI data and installs
@@ -37,6 +42,10 @@ install -pm 0644 %{nisse_root}/LICENSE licenses/LICENSE
 install -d %{buildroot}%{python3_sitelib}/nisse_hw
 install -pm 0644 %{nisse_root}/hw/nisse_hw/*.py %{buildroot}%{python3_sitelib}/nisse_hw/
 install -Dpm 0644 %{nisse_root}/hw/nisse_hw/profiles.toml %{buildroot}%{_datadir}/nisse/hw/profiles.toml
+install -Dpm 0644 %{SOURCE5} %{buildroot}%{_datadir}/nisse/hw/linux-surface.repo
+install -Dpm 0644 %{nisse_root}/tools/rpm/surface.asc %{buildroot}%{_datadir}/nisse/hw/surface.asc
+install -Dpm 0755 %{SOURCE6} %{buildroot}%{_libexecdir}/nisse/nisse-hw-notice
+install -Dpm 0644 %{SOURCE7} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-hw-notice.desktop
 install -d %{buildroot}%{_bindir}
 cat > %{buildroot}%{_bindir}/nisse-hwroute <<'PY'
 #!/usr/bin/python3
@@ -63,12 +72,17 @@ install -Dpm 0644 %{SOURCE4} %{buildroot}%{_datadir}/anaconda/post-scripts/90-ni
 %{python3_sitelib}/nisse_hw/
 %{_datadir}/nisse/hw/
 %{_bindir}/nisse-hwroute
+%{_libexecdir}/nisse/nisse-hw-notice
+%config(noreplace) %{_sysconfdir}/xdg/autostart/nisse-hw-notice.desktop
 %{_unitdir}/nisse-hwroute.service
 %{_unitdir}/nisse-hwroute-report.service
 %{_presetdir}/81-nisse-hw.preset
 %{_datadir}/anaconda/post-scripts/90-nisse-hwroute.ks
 
 %changelog
+* Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-5
+- A Surface with Secure Boot on gets its kernel: the person enrolls linux-surface's certificate once, explained at the first login, and the kernel is installed after that; linux-surface's key is pinned (N-910b)
+
 * Thu Dec 10 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
 - The pre-T2 Mac route checks RPM Fusion's signature, and hwroute no longer holds the boot targets (review N-812d)
 

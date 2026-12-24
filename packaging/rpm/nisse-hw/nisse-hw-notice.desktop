@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[Desktop Entry]
+Type=Application
+Name=Hardware Setup Notice
+Exec=/usr/libexec/nisse/nisse-hw-notice
+Icon=nisse
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
