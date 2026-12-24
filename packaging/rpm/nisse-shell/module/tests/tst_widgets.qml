@@ -305,6 +305,86 @@ TestCase {
         col.destroy()
     }
 
+    // N-940g: Change This above level 1. The Applications heading changes the look and layout of the columns (section "layout", one look file); each column shows the
+    // Keep? bar only for its own section, so one controller can serve both.
+    Component {
+        id: appsWithChangeComp
+        ApplicationsColumn { width: 400; height: 600 }
+    }
+
+    function test_the_applications_change_this_asks_for_the_layout_section() {
+        fakeChange.reset()
+        var change = changeComp.createObject(tc)
+        var apps = appsComp.createObject(tc)
+        var col = appsWithChangeComp.createObject(tc, {apps: apps, change: change})
+        var field = all(col, function (it) { return it.hasOwnProperty("placeholderText") && it.placeholderText === "What to Change About the Look" })[0]
+        verify(field, "the box exists")
+        field.text = "Put Actions first and make the text bigger"
+        buttons(col, "Send")[0].clicked()
+        compare(fakeChange.requestedSection(), "layout")
+        compare(fakeChange.requestedText(), "Put Actions first and make the text bigger")
+        col.destroy()
+    }
+
+    function test_each_column_shows_the_keep_bar_only_for_its_own_section() {
+        fakeChange.reset()
+        var change = changeComp.createObject(tc)
+        var apps = appsComp.createObject(tc)
+        var appsCol = appsWithChangeComp.createObject(tc, {apps: apps, change: change})
+        var actionsCol = actionsWith(widgetsDir, change)
+        fakeChange.emitReady("layout", 15)
+        verify(appsCol.keepBarShown, "a look change asks Keep? under Applications")
+        verify(!actionsCol.keepBarShown, "and not under Actions")
+        buttons(appsCol, "No")[0].clicked()
+        verify(!appsCol.keepBarShown)
+        fakeChange.emitReady("widgets", 15)
+        verify(actionsCol.keepBarShown)
+        verify(!appsCol.keepBarShown)
+        actionsCol.destroy()
+        appsCol.destroy()
+    }
+
+    function test_a_look_file_that_cannot_be_used_reverts_the_change() {
+        fakeChange.reset()
+        var change = changeComp.createObject(tc)
+        var apps = appsComp.createObject(tc)
+        var col = appsWithChangeComp.createObject(tc, {apps: apps, change: change})
+        Look.path = lookDir + "/bad.json"
+        fakeChange.emitReady("layout", 15)
+        compare(fakeChange.loadFailedCount(), 1, "the unusable look was reported at once")
+        Look.path = lookDir + "/good.json"
+        fakeChange.reset()
+        fakeChange.emitReady("layout", 15)
+        compare(fakeChange.loadFailedCount(), 0, "a usable look is not reported")
+        Look.path = lookDir + "/none.json"
+        col.destroy()
+    }
+
+    function test_a_widget_change_does_not_depend_on_the_look_file() {
+        fakeChange.reset()
+        var change = changeComp.createObject(tc)
+        var col = actionsWith(widgetsDir, change)
+        Look.path = lookDir + "/bad.json"
+        fakeChange.emitReady("widgets", 15)
+        compare(fakeChange.loadFailedCount(), 0)
+        Look.path = lookDir + "/none.json"
+        col.destroy()
+    }
+
+    function test_the_theme_follows_the_look_file() {
+        compare(Theme.bodySize, 14)
+        compare(Theme.gap, 12)
+        compare(String(Theme.accent), "#e0623f")
+        Look.path = lookDir + "/good.json"
+        compare(Theme.bodySize, Math.round(14 * 1.2))
+        compare(Theme.headingSize, Math.round(18 * 1.2))
+        compare(Theme.gap, Math.round(12 * 1.4))
+        compare(String(Theme.accent), "#4fa3d9")
+        Look.path = lookDir + "/none.json"
+        compare(Theme.bodySize, 14)
+        compare(String(Theme.accent), "#e0623f")
+    }
+
     // N-940 task 12: Plasma's toasts are held back (Do Not Disturb, for two minutes at a time) while the three columns show, and back when a window covers them
     Component {
         id: fakeSettingsComp

@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        65%{?dist}
+Release:        66%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -153,6 +153,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-66
+- Change This has a second section, layout (the look file), with its own instructions to the AI; any other section is refused (N-940g)
+
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-65
 - The migration file carries the private network (pick, VPN files, proxy settings) and the AI has private_network_status (N-928)
 

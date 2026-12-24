@@ -1681,6 +1681,27 @@ async fn drive(core: Core, emitter: SignalEmitter<'static>, session_id: String, 
     }
 }
 
+/// The instruction a "Change This" session gets for one section (N-940, N-940g), or None for a section that is not changeable. The session works in a copy of the section's
+/// folder only; the shell loads the copy live and undoes it at once when it cannot.
+fn change_prompt(section: &str, request: &str) -> Option<String> {
+    match section {
+        "widgets" => Some(format!(
+            "You are changing the widgets of the nisse desktop for the person at this computer. Your working folder is a copy of the widgets folder: change files only inside it, \
+and nothing else on this computer. Each widget is a folder with a manifest.json (id, title, order, enabledByDefault, main) and a QML file, which imports Nisse.Shell \
+for Theme and the shared pieces. Keep every widget loadable: a widget that fails to load is undone at once. The person asked: {request}"
+        )),
+        "layout" => Some(format!(
+            "You are changing the look and layout of the columns of the nisse desktop for the person at this computer. Your working folder is a copy of the layout folder: change \
+files only inside it, and nothing else on this computer. The look is one file there, look.json, a JSON object; every key is optional and a key you leave out keeps its default: \
+order (a list with \"applications\" and \"actions\", each once, first is leftmost), applicationsShare and actionsShare (width shares, numbers from 0.5 to 2, default 1), \
+textScale (0.8 to 1.5, default 1), spacing (\"compact\", \"normal\" or \"roomy\"), accent (a color like \"#e0623f\", the default; it must be light enough to carry dark text). \
+Write look.json with only the keys the request needs, keeping the keys it already has. Nothing else in the folder is used. A file that is not valid is undone at once. \
+The person asked: {request}"
+        )),
+        _ => None,
+    }
+}
+
 #[interface(name = "org.nisse.Daemon1")]
 impl Daemon {
     async fn new_session(&self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) -> String {
@@ -2844,6 +2865,7 @@ impl Daemon {
         if self.core.kill.is_engaged() {
             return fail(&self.core.paused_message());
         }
+        let Some(prompt) = change_prompt(section, request) else { return fail("That section cannot be changed.") };
         let staged = match changes.lock().map(|mut m| m.begin(section)) {
             Ok(Ok(staged)) => staged,
             Ok(Err(e)) if e.kind() == std::io::ErrorKind::AlreadyExists => return fail("Another change is waiting for your answer."),
@@ -2859,11 +2881,6 @@ impl Daemon {
             map.insert(id.clone(), staged);
         }
         self.core.audit(Some(&id), "user", "change-this", serde_json::json!({ "section": section, "request": request }));
-        let prompt = format!(
-            "You are changing the widgets of the nisse desktop for the person at this computer. Your working folder is a copy of the widgets folder: change files only inside it, \
-and nothing else on this computer. Each widget is a folder with a manifest.json (id, title, order, enabledByDefault, main) and a QML file, which imports Nisse.Shell \
-for Theme and the shared pieces. Keep every widget loadable: a widget that fails to load is undone at once. The person asked: {request}"
-        );
         let core = self.core.clone();
         let owned = emitter.to_owned();
         let session = id.clone();

@@ -41,6 +41,8 @@ ColumnLayout {
         target: root.change
         // the new version is live: read the folder again, and if something in it cannot be used the old version comes back at once
         function onShown() {
+            if (root.change.section !== "widgets")
+                return // a change to the look is the Applications column's to check
             root.loader.reload()
             if (root.loader.problems().length > 0)
                 root.change.reportLoadProblem()
@@ -65,6 +67,7 @@ ColumnLayout {
         id: keepBar
         Layout.fillWidth: true
         change: root.change
+        sections: ["widgets"]
     }
     NisseButton {
         id: pick

@@ -21,6 +21,7 @@ public slots:
         engine->rootContext()->setContextProperty(QStringLiteral("fakeChange"), &change);
         engine->rootContext()->setContextProperty(QStringLiteral("badWidgetsDir"), QStringLiteral(NISSE_TEST_DIR "/fixtures/widgets-bad"));
         engine->rootContext()->setContextProperty(QStringLiteral("fixtureApps"), QStringLiteral(NISSE_TEST_DIR "/fixtures/apps"));
+        engine->rootContext()->setContextProperty(QStringLiteral("lookDir"), QStringLiteral(NISSE_TEST_DIR "/fixtures/look"));
         engine->rootContext()->setContextProperty(QStringLiteral("widgetsDir"), QStringLiteral(NISSE_WIDGETS_DIR));
     }
 };

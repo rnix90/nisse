@@ -151,3 +151,45 @@ async fn undo_goes_back_one_step_after_a_kept_change() {
     assert_eq!(live(&r.root), "v1");
     assert!(!r.proxy.call::<_, _, bool>("UndoChange", &("widgets",)).await.unwrap(), "only one step");
 }
+
+#[tokio::test]
+async fn the_layout_section_gets_the_look_file_instructions() {
+    let r = rig("layout").await;
+    let mut ready = r.proxy.receive_signal("ChangeReady").await.unwrap();
+    let reply: String = r.proxy.call("ChangeSection", &("layout", "Put Actions first and make the text bigger")).await.unwrap();
+    let v: serde_json::Value = serde_json::from_str(&reply).unwrap();
+    assert_eq!(v["ok"], true, "{reply}");
+    let signal = tokio::time::timeout(Duration::from_secs(5), ready.next()).await.expect("ChangeReady").unwrap();
+    let (section, _): (String, u32) = signal.body().deserialize().unwrap();
+    assert_eq!(section, "layout");
+    let seen = r.seen.lock().unwrap();
+    let prompt = &seen[0].0;
+    assert!(prompt.contains("Put Actions first and make the text bigger"));
+    for word in ["look.json", "order", "applicationsShare", "actionsShare", "textScale", "spacing", "accent", "only"] {
+        assert!(prompt.contains(word), "the instructions name {word}: {prompt}");
+    }
+    assert!(!prompt.contains("manifest.json"), "a look change is not a widget change");
+    assert!(seen[0].1.as_deref().unwrap().ends_with(".staged/layout"), "{:?}", seen[0].1);
+}
+
+#[tokio::test]
+async fn the_widgets_section_keeps_its_own_instructions() {
+    let r = rig("widgetsprompt").await;
+    let mut ready = r.proxy.receive_signal("ChangeReady").await.unwrap();
+    let _: String = r.proxy.call("ChangeSection", &("widgets", "x")).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(5), ready.next()).await.unwrap();
+    let seen = r.seen.lock().unwrap();
+    assert!(seen[0].0.contains("manifest.json"));
+    assert!(!seen[0].0.contains("look.json"));
+}
+
+#[tokio::test]
+async fn a_section_that_is_not_one_of_the_changeable_ones_is_refused() {
+    let r = rig("unknown").await;
+    let reply: String = r.proxy.call("ChangeSection", &("secrets", "x")).await.unwrap();
+    let v: serde_json::Value = serde_json::from_str(&reply).unwrap();
+    assert_eq!(v["ok"], false, "{reply}");
+    assert!(v["error"].as_str().unwrap().contains("cannot be changed"), "{reply}");
+    assert!(r.seen.lock().unwrap().is_empty());
+    assert!(!r.root.join(".staged/secrets").exists(), "nothing was staged");
+}

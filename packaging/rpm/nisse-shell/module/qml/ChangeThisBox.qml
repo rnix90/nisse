@@ -8,6 +8,7 @@ import QtQuick.Layouts
 Rectangle {
     id: root
     property string section
+    property string hint: "What to Change Here"
     signal submitted(string text)
     signal closed
 
@@ -28,7 +29,7 @@ Rectangle {
         QQC.TextField {
             id: field
             Layout.fillWidth: true
-            placeholderText: "What to Change Here"
+            placeholderText: root.hint
             color: Theme.text
             placeholderTextColor: Theme.muted
             font.pixelSize: Theme.bodySize

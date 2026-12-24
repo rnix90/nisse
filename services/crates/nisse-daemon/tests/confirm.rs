@@ -53,10 +53,17 @@ fn every_confirmed_method_really_asks() {
         let call = format!("person_confirmed(conn, &header, \"{method}\", screen_busy(&self.core))");
         assert!(source.contains(&call), "{method} does not ask for the confirmation");
     }
-    assert!(
-        !source.contains("person_only(conn, &header)"),
-        "a person-only method checks the cgroup and does not ask for the confirmation"
-    );
+    // The AI Native shell's own buttons (N-940) are person-only by the cgroup check and ask for no password: Change This (ask, Keep? Yes or No, undo one step) and the
+    // one-time answer about a cloud AI reading a watched app. A polkit prompt on each press would make them unusable; the AI cannot call them (a session in an AI cgroup is refused)
+    // and what they can do is bounded (a staged copy of one section folder, an answer, a flag). Any other method that checks the cgroup alone is a failure of this test.
+    const SHELL_BUTTONS: [&str; 4] = ["change_section", "keep_change", "undo_change", "set_cloud_watching"];
+    let mut start = 0;
+    while let Some(at) = source[start..].find("person_only(conn, &header)") {
+        let at = start + at;
+        let name = source[..at].rfind("async fn ").map(|i| source[i + 9..].split('(').next().unwrap_or("").trim().to_string()).unwrap_or_default();
+        assert!(SHELL_BUTTONS.contains(&name.as_str()), "{name} checks the cgroup and does not ask for the confirmation");
+        start = at + 1;
+    }
 }
 
 // What turns the confirmation off must not be something the AI can set: it runs under the person's account and can change

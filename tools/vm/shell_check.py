@@ -130,6 +130,19 @@ def main(iso, out, tarball):
         time.sleep(3)
         vm.shot("5-meta-over-window.png")
         note("Meta with a window open", f"konsole {before} still running={pid_of(vm, 'konsole') == before}")
+        vm.sh(f"kill {before}", 20)
+        time.sleep(3)
+        # N-940g: the look file. Actions first, roomy spacing, bigger text and a blue accent, read when the shell starts
+        vm.sh("mkdir -p ~/.local/share/nisse/shell/sections/layout && printf '%s' '{\"order\":[\"actions\",\"applications\"],\"applicationsShare\":0.8,\"actionsShare\":1.2,\"textScale\":1.2,\"spacing\":\"roomy\",\"accent\":\"#4fa3d9\"}' > ~/.local/share/nisse/shell/sections/layout/look.json; cat ~/.local/share/nisse/shell/sections/layout/look.json", 30)
+        vm.run(
+            ". /tmp/env.sh; export QML_IMPORT_PATH=$HOME/ns/usr/lib64/qt6/qml QML2_IMPORT_PATH=$HOME/ns/usr/lib64/qt6/qml;"
+            " (setsid nohup plasmashell --replace > /tmp/ps-look.log 2>&1 &) ; sleep 1",
+            30,
+        )
+        time.sleep(25)
+        vm.shot("6-look-file.png")
+        note("plasmashell alive with a look file", pid_of(vm, "plasmashell") or "NO")
+        vm.sh("rm -f ~/.local/share/nisse/shell/sections/layout/look.json", 30)
         note("DND while the columns show", busctl(vm, "kreadconfig6 --file plasmanotifyrc --group DoNotDisturb --key NotificationsInhibitedUntil 2>&1"))
     finally:
         server.shutdown()

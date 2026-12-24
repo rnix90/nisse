@@ -11,6 +11,25 @@ class ChangeControllerTest : public QObject
 {
     Q_OBJECT
 private slots:
+    void theControllerKnowsWhichSectionTheChangeIsFor()
+    {
+        FakeChanges src;
+        ChangeController c;
+        c.setSource(&src);
+        QCOMPARE(c.section(), QString());
+        QSignalSpy spy(&c, &ChangeController::sectionChanged);
+        c.request("layout", "Put Actions first");
+        QCOMPARE(c.section(), QString("layout"));
+        QCOMPARE(spy.count(), 1);
+        src.emitReady("layout", 15);
+        QCOMPARE(c.section(), QString("layout"));
+        src.emitReverted("layout", "The old version is back.");
+        QCOMPARE(c.section(), QString("layout"));
+        // a change that was started elsewhere (the daemon names its section) is shown under that section
+        src.emitReady("widgets", 15);
+        QCOMPARE(c.section(), QString("widgets"));
+    }
+
     void aRequestGoesToTheDaemonAndTheStateIsWorking()
     {
         FakeChanges src;

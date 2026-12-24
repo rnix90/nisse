@@ -7,7 +7,9 @@ import QtQuick.Layouts
 Rectangle {
     id: root
     property var change
-    readonly property bool shown: change && (change.state !== "idle" || change.message !== "")
+    // the sections whose changes this bar speaks for; empty means all. One controller serves the whole shell, and each column answers only for its own.
+    property var sections: []
+    readonly property bool shown: change && (sections.length === 0 || sections.indexOf(change.section) >= 0) && (change.state !== "idle" || change.message !== "")
 
     visible: shown
     color: Theme.surface2
@@ -30,17 +32,17 @@ Rectangle {
         NisseButton {
             text: "Yes"
             primary: true
-            visible: root.change && root.change.state === "keep"
+            visible: root.shown && root.change.state === "keep"
             onClicked: root.change.keep(true)
         }
         NisseButton {
             text: "No"
-            visible: root.change && root.change.state === "keep"
+            visible: root.shown && root.change.state === "keep"
             onClicked: root.change.keep(false)
         }
         NisseButton {
             text: "Dismiss"
-            visible: root.change && root.change.state === "idle" && root.change.message !== ""
+            visible: root.shown && root.change.state === "idle" && root.change.message !== ""
             onClicked: root.change.dismissMessage()
         }
     }

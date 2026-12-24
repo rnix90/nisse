@@ -29,7 +29,8 @@ void ChangeController::setSource(ChangeSource *source)
     emit sourceChanged();
     if (!m_source)
         return;
-    connect(m_source, &ChangeSource::ready, this, [this](const QString &, int seconds) {
+    connect(m_source, &ChangeSource::ready, this, [this](const QString &section, int seconds) {
+        setSection(section);
         m_seconds = seconds;
         emit secondsLeftChanged();
         setMessage(QString());
@@ -37,7 +38,8 @@ void ChangeController::setSource(ChangeSource *source)
         m_timer.start();
         emit shown();
     });
-    connect(m_source, &ChangeSource::reverted, this, [this](const QString &, const QString &why) {
+    connect(m_source, &ChangeSource::reverted, this, [this](const QString &section, const QString &why) {
+        setSection(section);
         m_timer.stop();
         setMessage(why);
         setState(QStringLiteral("idle"));
@@ -50,6 +52,14 @@ void ChangeController::setState(const QString &s)
     if (m_state != s) {
         m_state = s;
         emit stateChanged();
+    }
+}
+
+void ChangeController::setSection(const QString &s)
+{
+    if (!s.isEmpty() && m_section != s) {
+        m_section = s;
+        emit sectionChanged();
     }
 }
 
@@ -67,6 +77,7 @@ void ChangeController::request(const QString &section, const QString &text)
     if (!m_source || trimmed.isEmpty())
         return;
     setMessage(QString());
+    setSection(section);
     setState(QStringLiteral("working"));
     m_source->begin(section, trimmed, [this](const QString &json) {
         const QJsonObject o = QJsonDocument::fromJson(json.toUtf8()).object();

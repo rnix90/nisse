@@ -35,6 +35,12 @@ icon `org.nisse.modetoggle` (in the AI Native bar and in the default Traditional
 - **Change This** (level 1, the widgets): the folder is copied to a staged one, a session of the active AI works there (guard-confined), the new version is shown live and
   Keep? Yes or No counts down 15 seconds. No answer, No, or a widget that fails to load puts the old version back; a daemon that stops mid-preview puts it back at the next
   start; one step of undo is kept.
+- **Change This level 2, the look and layout (N-940g)**: the Applications heading's icon changes how the columns look. The section is `layout`; its folder holds one file,
+  `look.json`, with optional keys `order` (Applications and Actions, each once), `applicationsShare` and `actionsShare` (0.5 to 2), `textScale` (0.8 to 1.5), `spacing`
+  (compact, normal, roomy) and `accent` (`#rrggbb`, light enough to carry the dark button text). Numbers out of range are brought in; a file that is not understood is not used
+  at all and the shell reports a load failure, so the old look is back at once. `Look` (`LookSettings.cpp`) reads it; `Theme` takes the accent, text sizes and spacing from it and
+  the containment's grid takes the order and shares from it. The Activations column is the nisse panel, so the file has nothing for it. One controller serves both columns and each
+  shows the Keep? bar only for its own section. Level 3 (the shell itself, a snapshot and a recovery key) is not built.
 
 ## Checks
 
@@ -85,5 +91,5 @@ Every window's title bar carries a magnifying glass with a sparkle in it: grey u
 
 ## Not built, and why
 
-Sync with a phone, the Android launcher, reading a whole window as a picture, the title-bar icon and Change This above level 1 are separate ledger tasks (N-940b, N-940d to N-940g). Handheld mode is `docs/handheld.md`. The
+Sync with a phone, the Android launcher, reading a whole window as a picture and Change This level 3 are separate ledger tasks (N-940d to N-940g). Handheld mode is `docs/handheld.md`. The
 ISO is rebuilt once, after Bert's test notes are in (the batch rule).

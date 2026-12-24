@@ -5,7 +5,7 @@
 
 Name:           nisse-shell
 Version:        0.1
-Release:        10%{?dist}
+Release:        11%{?dist}
 Summary:        The AI Native shell: three columns instead of a desktop
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -79,6 +79,9 @@ install -Dpm 0644 $shell/86-nisse-shell.preset %{buildroot}%{_prefix}/lib/system
 %{_prefix}/lib/systemd/user-preset/86-nisse-shell.preset
 
 %changelog
+* Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-11
+- Change This level 2: the look file (order, width shares, text size, spacing, accent) read by the Look singleton, the Applications column's Change This icon with its own Keep? bar (N-940g)
+
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-10
 - The title-bar watch button's KWin script (a press on the pin slot becomes WatchApp or UnwatchApp, and every window's button follows the watch list); the mode manager loads it and sets the title-bar layout in AI Native (N-940b)
 

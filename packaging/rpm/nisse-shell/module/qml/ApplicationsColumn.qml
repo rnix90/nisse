@@ -3,12 +3,16 @@ import QtQuick
 import QtQuick.Controls as QQC
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import Nisse.Shell
 
 // The Applications column (N-940): every application, icon on the left and the name left-aligned, like a start menu that never closes. Type to narrow the list; Enter
 // starts the first match, Down walks the list, Enter starts the one you are on.
 ColumnLayout {
     id: root
     property var apps
+    // The person's "Change This" requests and their Keep? prompt; the daemon's unless one is given (the containment gives one to both columns)
+    property ChangeController change: ChangeController {}
+    readonly property bool keepBarShown: keepBar.shown
 
     function focusFilter() {
         filter.forceActiveFocus()
@@ -26,7 +30,33 @@ ColumnLayout {
     SectionHeading {
         Layout.fillWidth: true
         title: "Applications"
-        changeable: false
+        onChangeRequested: box.visible ? box.closed() : box.open()
+    }
+    // Level 2 of Change This (N-940g): the look and layout of the columns, one look file in the "layout" section
+    ChangeThisBox {
+        id: box
+        Layout.fillWidth: true
+        section: "the look"
+        hint: "What to Change About the Look"
+        onSubmitted: text => root.change.request("layout", text)
+    }
+    KeepBar {
+        id: keepBar
+        Layout.fillWidth: true
+        change: root.change
+        sections: ["layout"]
+    }
+    Connections {
+        target: root.change
+        // the new look is live: read the file again, and if it cannot be used the old version comes back at once
+        function onShown() {
+            if (root.change.section !== "layout")
+                return
+            Look.reload()
+            if (Look.problem !== "")
+                root.change.reportLoadProblem()
+        }
+        function onSettled() { Look.reload() }
     }
     QQC.TextField {
         id: filter

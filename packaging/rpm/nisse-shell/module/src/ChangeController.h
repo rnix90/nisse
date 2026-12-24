@@ -32,6 +32,8 @@ class ChangeController : public QObject, public QQmlParserStatus
     Q_PROPERTY(QString state READ state NOTIFY stateChanged)
     Q_PROPERTY(int secondsLeft READ secondsLeft NOTIFY secondsLeftChanged)
     Q_PROPERTY(QString message READ message NOTIFY messageChanged)
+    // the section the last request, or the change that is live, belongs to ("widgets", "layout"): each column shows the bar only for its own
+    Q_PROPERTY(QString section READ section NOTIFY sectionChanged)
     // The daemon unless one is given (tests give a stand-in)
     Q_PROPERTY(ChangeSource *source READ source WRITE setSource NOTIFY sourceChanged)
 public:
@@ -39,6 +41,7 @@ public:
     QString state() const { return m_state; }
     int secondsLeft() const { return m_seconds; }
     QString message() const { return m_message; }
+    QString section() const { return m_section; }
     void setSource(ChangeSource *source);
     ChangeSource *source() const { return m_source; }
     void classBegin() override {}
@@ -55,15 +58,18 @@ signals:
     void stateChanged();
     void secondsLeftChanged();
     void messageChanged();
+    void sectionChanged();
     void shown();   // the new version is live: reload the widgets
     void settled(); // the change was kept or undone: reload the widgets
 
 private:
     void setState(const QString &s);
     void setMessage(const QString &m);
+    void setSection(const QString &s);
     ChangeSource *m_source = nullptr;
     QString m_state = QStringLiteral("idle");
     QString m_message;
+    QString m_section;
     int m_seconds = 0;
     QTimer m_timer;
 };
