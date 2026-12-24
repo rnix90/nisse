@@ -178,9 +178,31 @@ Checked: 7 doctor tests with stand-in runners (the diagnosis, the fix, the audit
 did not help is caught); with REAL Wine and REAL winetricks in the build VM: `winetricks -q d3dcompiler_43` installed into a real prefix in 6 s and replaced Wine's stand-in library
 (917 KB to 2.1 MB), and every verb of the shipped list exists in this winetricks. The fixes download from Microsoft, so they need the internet.
 
-NOT done (filed as N-927i): the AI part. When no rule fits, the Local Model (offline) or a cloud AI reads the log and proposes a fix from the same list, a cloud AI only after the plain
-notice that a log can hold file names and paths. NOT proven: a real program that fails for a listed reason (the VM has no Windows software that does), the doctor running as a daemon job
+The AI part is below (N-927i). NOT proven: a real program that fails for a listed reason (the VM has no Windows software that does), the doctor running as a daemon job
 (it runs inside `nisse-win-run`, as the person, which is where the launch is) and the panel's line (N-927g).
+
+## The doctor's AI part (N-927i, built 2026-12-23)
+
+When no rule of the list fits, the launch ended within 30 seconds (a program that ran longer was used, and its error is the person's business) and a model is available, the doctor
+asks one (`nisse-winrun` `advisor` module):
+
+1. **The Local Model first.** The `offline` backend of `backends.toml` (the person's file, else `/etc/nisse/backends.toml`; a damaged file means no model), asked through `curl` on its own
+   address (`/api/generate`, temperature 0, JSON). Nothing leaves the computer or the home network.
+2. **A cloud AI second, only after a yes.** The Claude CLI's own sign-in (`claude -p`, the prompt on standard input, `--tools ""`), offered only when `claude` is on the path. A dialog
+   (`kdialog --yesno`) says the log goes to that company and can hold file and folder names; it is asked every time, and anything but a clear yes (a no, a closed dialog, no
+   dialog program, no way to ask) sends nothing. Other providers' CLIs are not used for this (N-921 drives them for chat only).
+3. **What a model gets.** A prompt with the ids and reasons of the list, the last 6000 bytes of the log, and an instruction to answer `{"fix": "ID"}` or `{"fix": "none"}`. The
+   person's home folder (also as Wine shows it, `Z:\home\...`) is replaced by `~`.
+4. **What is taken from the answer.** Only the id of one fix of the list that was not already made or tried, from the first JSON object in the answer or from a one-word answer. A command line, an
+   id that is not on the list, two ids, `none` and no answer are all "no fix", and nothing is made. The fix then goes through the same code as a rule's: inside the program's own
+   prefix, as the person, started again after it, kept only if the program then worked.
+5. **The audit log.** Every line has `proposed_by` (`rule`, `local model` or `cloud model`). A model adds `proposed` (which fix), `no fix` (it said none, or something not on the list,
+   or did not answer), `not sent` (no yes) or `sent` (how many bytes, with the note that the person said yes).
+
+Checked: 12 new tests (the prompt, the answer parser, the Local Model naming a fix, bad answers changing nothing, the cloud never reached without a yes, a rule keeping the models out, a
+program that ran a while not sent) and 6 for the helpers against stand-in `curl`, `claude` and `kdialog`; two mutations caught (sending without the yes; accepting an id already made).
+NOT proven: a real Local Model or a real Claude answer to a real log (the model on the image is 2B parameters: it may name nothing useful, and that is a safe answer), the
+dialog on a screen, and a real program that fails for a reason that only a model recognizes (N-927h).
 
 ## The panel line (N-927g, built 2026-12-22)
 

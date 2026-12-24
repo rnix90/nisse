@@ -15,4 +15,5 @@ nisse-prefix = { path = "../nisse-prefix" }
 serde.workspace = true
 serde_json.workspace = true
 nisse-audit = { path = "../nisse-audit" }
+nisse-config = { path = "../nisse-config" }
 toml.workspace = true

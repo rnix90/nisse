@@ -5,7 +5,7 @@
 
 Name:           nisse-winrun
 Version:        0.1
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        Starts Windows programs with a double-click
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -13,6 +13,7 @@ BuildRequires:  cargo
 BuildRequires:  gcc
 Requires:       nisse-wine
 Requires:       libnotify
+Requires:       kdialog
 Requires:       winetricks
 
 %description
@@ -43,6 +44,9 @@ install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/kde-mimeapps.list %{b
 %config(noreplace) %{_sysconfdir}/xdg/kde-mimeapps.list
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-6
+- The doctor's AI part: when no rule fits, the Local Model (else, after the person's yes, the Claude CLI) may name one fix of the list; everything else is no fix (N-927i)
+
 * Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-5
 - A Proton launch no longer sets UMU_RUNTIME_UPDATE=0: the Steam Runtime is not shipped, umu downloads it on the first Proton launch (question 13)
 - A program that stopped with an error and matched no list entry gets one general sentence about anti-cheat in its notice (question 1)

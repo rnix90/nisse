@@ -708,6 +708,7 @@ name = "nisse-winrun"
 version = "0.1.0"
 dependencies = [
  "nisse-audit",
+ "nisse-config",
  "nisse-prefix",
  "serde",
  "serde_json",

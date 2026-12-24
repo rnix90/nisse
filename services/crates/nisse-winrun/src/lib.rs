@@ -10,6 +10,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+mod advisor;
+pub use advisor::{build_prompt, local_proposer_from, parse_answer, ClaudeProposer, Consent, KdialogConsent, OllamaProposer, Proposer, CLOUD_NOTICE, LOG_TAIL_BYTES};
+
 use nisse_prefix::{PrefixError, Run, Store, TemplateMaker, WineBoot};
 use serde::Deserialize;
 
@@ -199,6 +202,11 @@ pub struct Launcher {
     doctor: bool,
     fix_runner: Box<dyn FixRunner>,
     audit_log: PathBuf,
+    /// The Local Model and a cloud AI, asked in that order when no rule fits (N-927i); neither is set unless the caller says so.
+    local: Option<Box<dyn Proposer>>,
+    cloud: Option<Box<dyn Proposer>>,
+    consent: Option<Box<dyn Consent>>,
+    home: Option<PathBuf>,
 }
 
 /// One entry of `windows-fixes.toml` (N-927e): a log line that names one of `needles` and says "not found" means the prefix lacks something that `verb` installs.
@@ -376,7 +384,34 @@ impl Launcher {
             doctor: true,
             fix_runner: Box::new(Winetricks::new()),
             audit_log: nisse_audit::default_log_path(),
+            local: None,
+            cloud: None,
+            consent: None,
+            home: std::env::var_os("HOME").map(PathBuf::from),
         }
+    }
+
+    /// The Local Model: asked first when no rule fits; its answer stays on this computer.
+    pub fn with_local_proposer(mut self, p: Box<dyn Proposer>) -> Launcher {
+        self.local = Some(p);
+        self
+    }
+
+    /// A cloud AI: asked only after `with_consent` says yes. Without a way to ask, it is never reached.
+    pub fn with_cloud_proposer(mut self, p: Box<dyn Proposer>) -> Launcher {
+        self.cloud = Some(p);
+        self
+    }
+
+    pub fn with_consent(mut self, c: Box<dyn Consent>) -> Launcher {
+        self.consent = Some(c);
+        self
+    }
+
+    /// The person's home folder, left out of what a model is sent.
+    pub fn with_home(mut self, home: PathBuf) -> Launcher {
+        self.home = Some(home);
+        self
     }
 
     pub fn with_wine(mut self, wine: PathBuf) -> Launcher {
@@ -532,7 +567,7 @@ impl Launcher {
         let mut fixed = Vec::new();
         if !last.ok && self.doctor {
             let runner = *tried.last().unwrap_or(&first);
-            if let Some(again) = self.doctor_pass(&canon, kind, &prefix.dir, runner, &last.log, &mut fixed) {
+            if let Some(again) = self.doctor_pass(&canon, kind, &prefix.dir, runner, &last.log, last.elapsed, &mut fixed) {
                 last = again;
             }
         }
@@ -542,7 +577,7 @@ impl Launcher {
 
     /// The doctor (N-927e): for a launch that failed, the fixes from the fixed list that the log points to, made one at a time inside the program's own prefix, with the
     /// program started again after each; a fix is kept only if the program then worked. Every step is a line in the audit log. At most `MAX_FIXES` are tried.
-    fn doctor_pass(&self, canon: &Path, kind: Kind, prefix: &Path, runner: Runner, log: &Path, fixed: &mut Vec<String>) -> Option<Attempt> {
+    fn doctor_pass(&self, canon: &Path, kind: Kind, prefix: &Path, runner: Runner, log: &Path, elapsed: Duration, fixed: &mut Vec<String>) -> Option<Attempt> {
         let list = Doctor::load(&self.fixes);
         if list.fixes().is_empty() {
             return None;
@@ -551,32 +586,36 @@ impl Launcher {
         let rec = self.store.record(canon);
         let mut done: Vec<String> = rec.fixes.iter().map(|f| f.what.clone()).collect();
         done.extend(rec.tried.iter().cloned());
-        let candidates: Vec<FixEntry> = list.diagnose(&text, &done).into_iter().take(MAX_FIXES).cloned().collect();
+        let mut candidates: Vec<(FixEntry, &'static str)> = list.diagnose(&text, &done).into_iter().take(MAX_FIXES).map(|f| (f.clone(), "rule")).collect();
+        // No rule fits: a program that ended quickly may be read by a model (N-927i). One that ran for a while was used, and its error is the person's own business.
+        if candidates.is_empty() && elapsed <= self.quick_fail {
+            candidates.extend(self.ask_models(canon, prefix, &list, &text, &done));
+        }
         let mut result = None;
-        for fix in candidates {
+        for (fix, by) in candidates {
             let _ = fs::create_dir_all(&self.state_dir);
             let _ = fs::write(self.status_path(), "fixing\n");
-            self.audit(canon, prefix, &fix, "apply", None);
+            self.audit(canon, prefix, Some(&fix), by, "apply", None);
             let made = self.fix_runner.apply(prefix, &fix.verb);
             if let Err(why) = made {
-                self.audit(canon, prefix, &fix, "result", Some(("could not be made", &why)));
+                self.audit(canon, prefix, Some(&fix), by, "result", Some(("could not be made", &why)));
                 continue;
             }
             match self.attempt(canon, kind, prefix, runner) {
                 Ok(again) if again.ok => {
                     let _ = self.store.note_fix(canon, &fix.verb, &fix.why, (self.clock)());
-                    self.audit(canon, prefix, &fix, "result", Some(("kept", "the program worked after it")));
+                    self.audit(canon, prefix, Some(&fix), by, "result", Some(("kept", "the program worked after it")));
                     fixed.push(fix.verb.clone());
                     result = Some(again);
                     break;
                 }
                 Ok(again) => {
                     let _ = self.store.note_tried(canon, &fix.verb);
-                    self.audit(canon, prefix, &fix, "result", Some(("did not help", "the program still failed")));
+                    self.audit(canon, prefix, Some(&fix), by, "result", Some(("did not help", "the program still failed")));
                     result = Some(again);
                 }
                 Err(_) => {
-                    self.audit(canon, prefix, &fix, "result", Some(("could not be made", "the program could not be started again")));
+                    self.audit(canon, prefix, Some(&fix), by, "result", Some(("could not be made", "the program could not be started again")));
                 }
             }
         }
@@ -586,20 +625,85 @@ impl Launcher {
 
     /// One line of the audit log for a step of the doctor. Fixes of the fixed list are inside the program's own prefix, as the person: allowed by rule, so they are
     /// recorded, not asked about (anything outside the prefix would be asked, and the list has none).
-    fn audit(&self, canon: &Path, prefix: &Path, fix: &FixEntry, step: &str, result: Option<(&str, &str)>) {
+    fn audit(&self, canon: &Path, prefix: &Path, fix: Option<&FixEntry>, by: &str, step: &str, result: Option<(&str, &str)>) {
         let mut detail = serde_json::json!({
             "program": canon.display().to_string(),
             "prefix": prefix.display().to_string(),
-            "verb": fix.verb,
-            "fix": fix.id,
-            "why": fix.why,
+            "proposed_by": by,
             "step": step,
             "guard": "allowed: inside the program's own prefix, as the person",
         });
+        if let Some(fix) = fix {
+            detail["verb"] = serde_json::json!(fix.verb);
+            detail["fix"] = serde_json::json!(fix.id);
+            detail["why"] = serde_json::json!(fix.why);
+        }
         if let Some((what, more)) = result {
             detail["result"] = serde_json::json!(what);
             detail["note"] = serde_json::json!(more);
         }
+        let rec = nisse_audit::AuditRecord {
+            ts: nisse_audit::now_rfc3339(),
+            session: None,
+            actor: "nisse-windows".into(),
+            kind: "windows-fix".into(),
+            source: Some("windows".into()),
+            detail,
+            changed: None,
+        };
+        if let Ok(log) = nisse_audit::AuditLog::open(self.audit_log.clone()) {
+            let _ = log.append(&rec);
+        }
+    }
+
+    /// The models (N-927i), for a failure no rule fits: the Local Model first, then a cloud AI if the person says yes to sending the log. Each may name one fix of the list;
+    /// whatever else it says is "no fix". Every step is a line in the audit log, with who proposed it.
+    fn ask_models(&self, canon: &Path, prefix: &Path, list: &Doctor, text: &str, done: &[String]) -> Option<(FixEntry, &'static str)> {
+        let prompt = build_prompt(list.fixes(), text, self.home.as_deref());
+        let taken = |answer: Result<String, String>, by: &'static str| -> Option<(FixEntry, &'static str)> {
+            match answer {
+                Ok(a) => match parse_answer(&a, list.fixes(), done) {
+                    Some(f) => {
+                        self.audit(canon, prefix, Some(f), by, "proposed", None);
+                        Some((f.clone(), by))
+                    }
+                    None => {
+                        self.audit(canon, prefix, None, by, "no fix", Some(("none", "the answer was none or not a fix of the list, so nothing was made")));
+                        None
+                    }
+                },
+                Err(why) => {
+                    self.audit(canon, prefix, None, by, "no fix", Some(("none", &format!("it did not answer: {why}"))));
+                    None
+                }
+            }
+        };
+        if let Some(local) = &self.local {
+            if let Some(found) = taken(local.ask(&prompt), "local model") {
+                return Some(found);
+            }
+        }
+        if let Some(cloud) = &self.cloud {
+            let by = "cloud model";
+            if !self.consent.as_ref().is_some_and(|c| c.allow_cloud(canon)) {
+                self.audit(canon, prefix, None, by, "not sent", Some(("none", "the person did not say yes to sending the log, so nothing left the computer")));
+                return None;
+            }
+            self.audit_sent(canon, prefix, by, prompt.len());
+            return taken(cloud.ask(&prompt), by);
+        }
+        None
+    }
+
+    fn audit_sent(&self, canon: &Path, prefix: &Path, by: &str, bytes: usize) {
+        let detail = serde_json::json!({
+            "program": canon.display().to_string(),
+            "prefix": prefix.display().to_string(),
+            "proposed_by": by,
+            "step": "sent",
+            "bytes": bytes,
+            "note": "the person said yes to sending the end of the launch log, with the home folder left out",
+        });
         let rec = nisse_audit::AuditRecord {
             ts: nisse_audit::now_rfc3339(),
             session: None,

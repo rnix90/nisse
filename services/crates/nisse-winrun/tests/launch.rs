@@ -6,10 +6,11 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
+use std::time::Duration;
 
 use nisse_prefix::{Store, TemplateMaker};
 use nisse_prefix::Run;
-use nisse_winrun::{choose, Cannot, Doctor, FixRunner, Kind, LaunchError, Launcher, Runner};
+use nisse_winrun::{build_prompt, choose, parse_answer, Cannot, Consent, Doctor, FixRunner, Kind, LaunchError, Launcher, Proposer, Runner};
 
 fn scratch(name: &str) -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("winrun-{}-{name}", std::process::id()));
@@ -437,6 +438,183 @@ fn a_program_with_no_marker_is_not_touched_by_the_list() {
     let launcher = r.launcher.with_cannot_list(list);
     let out = launcher.run(&program(&r.dir, "Plain.exe")).unwrap();
     assert!(out.ok && out.notice.is_none());
+}
+
+// ---- N-927i: the doctor's AI part. When no rule of the list fits, a model reads the log and may name ONE fix of the same list; nothing else is ever run.
+
+const UNCLEAR: &str = "wine: the application failed to initialize properly (0xc0000135) for C:\\Users\\bob\\game\\run.exe";
+
+/// A runner that fails with a message no rule knows until the prefix has `fixed-<verb>`.
+fn unclear_wine(dir: &Path, verb: &str) {
+    let body = format!(
+        "#!/bin/sh\nif [ ! -f \"$WINEPREFIX/fixed-{verb}\" ]; then echo '{msg}' >&2; exit 1; fi\necho started\nexit 0\n",
+        msg = UNCLEAR
+    );
+    fs::write(dir.join("wine"), body).unwrap();
+    fs::set_permissions(dir.join("wine"), fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+/// A model that answers with a fixed text and writes down what it was asked.
+struct Model {
+    answer: String,
+    asked: Arc<std::sync::Mutex<Vec<String>>>,
+}
+
+impl Proposer for Model {
+    fn ask(&self, prompt: &str) -> Result<String, String> {
+        self.asked.lock().unwrap().push(prompt.to_string());
+        if self.answer == "ERROR" {
+            return Err("it cannot be reached".into());
+        }
+        Ok(self.answer.clone())
+    }
+}
+
+struct Yes(bool, Arc<AtomicU32>);
+
+impl Consent for Yes {
+    fn allow_cloud(&self, _program: &Path) -> bool {
+        self.1.fetch_add(1, Ordering::SeqCst);
+        self.0
+    }
+}
+
+type Asked = Arc<std::sync::Mutex<Vec<String>>>;
+
+fn model(answer: &str) -> (Box<dyn Proposer>, Asked) {
+    let asked: Asked = Arc::default();
+    (Box::new(Model { answer: answer.into(), asked: asked.clone() }), asked)
+}
+
+/// A doctor rig whose program fails in a way no rule fits, until `vcrun2022` is made.
+fn ai_rig(name: &str) -> (Rig, PathBuf) {
+    let r = rig(name);
+    unclear_wine(&r.dir, "vcrun2022");
+    let fixes = r.dir.join("fixes.toml");
+    fs::write(&fixes, FIXES).unwrap();
+    let audit = r.dir.join("audit.jsonl");
+    let tricks = FakeTricks { dir: r.dir.clone(), works: true, status: None };
+    let launcher = r.launcher.without_retry().with_fixes(&fixes).with_fix_runner(Box::new(tricks)).with_audit_log(audit.clone()).with_home(PathBuf::from("C:\\Users\\bob"));
+    (Rig { launcher, ..r }, audit)
+}
+
+#[test]
+fn the_prompt_names_the_list_and_the_log_and_leaves_the_home_folder_out() {
+    let d = Doctor::from_text(FIXES).unwrap();
+    let long = format!("{}\nthe end {UNCLEAR}", "x".repeat(20000));
+    let p = build_prompt(d.fixes(), &long, Some(Path::new("C:\\Users\\bob")));
+    assert!(p.contains("vc2015-2022") && p.contains("d3dx9") && p.contains("Visual C++"), "every fix of the list, with its reason");
+    assert!(p.contains("the end"), "the end of the log is what counts");
+    assert!(!p.contains("C:\\Users\\bob"), "the person's home folder is not sent: {p}");
+    assert!(p.contains("~"), "it is said as ~");
+    assert!(p.len() < 9000, "the log is cut to its tail: {}", p.len());
+    assert!(p.contains("none"), "the model may say none");
+}
+
+#[test]
+fn only_a_fix_of_the_list_that_was_not_already_made_is_taken_from_an_answer() {
+    let d = Doctor::from_text(FIXES).unwrap();
+    let id = |a: &str, done: &[String]| parse_answer(a, d.fixes(), done).map(|f| f.id.clone());
+    assert_eq!(id(r#"{"fix":"vc2015-2022"}"#, &[]), Some("vc2015-2022".into()));
+    assert_eq!(id("  VC2015-2022\n", &[]), Some("vc2015-2022".into()), "a bare id, any case");
+    assert_eq!(id("Sure! {\"fix\": \"d3dx9\", \"reason\": \"x\"} Hope that helps.", &[]), Some("d3dx9".into()), "the first JSON object in chatty text");
+    assert_eq!(id(r#"{"fix":"none"}"#, &[]), None);
+    assert_eq!(id("none", &[]), None);
+    assert_eq!(id(r#"{"fix":"vc2015-2022; rm -rf ~"}"#, &[]), None, "a command line is not an id");
+    assert_eq!(id(r#"{"fix":"winecfg"}"#, &[]), None, "not on the list");
+    assert_eq!(id(r#"{"fix":"vc2015-2022"}"#, &["vcrun2022".to_string()]), None, "already made or tried");
+    assert_eq!(id("", &[]), None);
+    assert_eq!(id("vc2015-2022 and d3dx9", &[]), None, "more than one is not an answer");
+}
+
+#[test]
+fn when_no_rule_fits_the_local_model_names_a_fix_and_the_audit_log_says_who_proposed_it() {
+    let (r, audit) = ai_rig("ailocal");
+    let (local, asked) = model(r#"{"fix":"vc2015-2022"}"#);
+    let (cloud, cloud_asked) = model(r#"{"fix":"d3dx9"}"#);
+    let asked_consent = Arc::new(AtomicU32::new(0));
+    let launcher = r.launcher.with_local_proposer(local).with_cloud_proposer(cloud).with_consent(Box::new(Yes(true, asked_consent.clone())));
+    let exe = program(&r.dir, "game.exe");
+    let out = launcher.run(&exe).unwrap();
+    assert!(out.ok && out.fixed == vec!["vcrun2022"], "{out:?}");
+    assert_eq!(asked.lock().unwrap().len(), 1);
+    assert!(cloud_asked.lock().unwrap().is_empty(), "the cloud is not reached when the local model had the answer");
+    assert_eq!(asked_consent.load(Ordering::SeqCst), 0, "and nobody is asked");
+    let recs = audit_records(&audit);
+    let steps: Vec<_> = recs.iter().map(|x| x["detail"]["step"].as_str().unwrap().to_string()).collect();
+    assert_eq!(steps, vec!["proposed", "apply", "result"], "{recs:?}");
+    assert!(recs.iter().all(|x| x["detail"]["proposed_by"] == "local model"), "{recs:?}");
+    assert_eq!(recs[2]["detail"]["result"], "kept");
+}
+
+#[test]
+fn an_answer_that_is_not_a_fix_of_the_list_changes_nothing() {
+    for answer in [r#"{"fix":"winecfg"}"#, r#"{"fix":"vc2015-2022; rm -rf ~"}"#, "none", "I do not know.", "ERROR"] {
+        let (r, audit) = ai_rig("aibad");
+        let (local, _) = model(answer);
+        let launcher = r.launcher.with_local_proposer(local);
+        let out = launcher.run(&program(&r.dir, "game.exe")).unwrap();
+        assert!(!out.ok && out.fixed.is_empty(), "{answer}");
+        assert!(!r.dir.join("winetricks.called").exists(), "nothing was made for {answer}");
+        assert!(audit_records(&audit).iter().all(|x| x["detail"]["step"] != "apply"), "{answer}");
+    }
+}
+
+#[test]
+fn the_cloud_is_never_reached_without_a_yes_and_the_log_it_gets_has_no_home_folder() {
+    // no yes: nothing is sent, and the audit log says it was not
+    let (r, audit) = ai_rig("aino");
+    let (local, _) = model("none");
+    let (cloud, cloud_asked) = model(r#"{"fix":"vc2015-2022"}"#);
+    let n = Arc::new(AtomicU32::new(0));
+    let launcher = r.launcher.with_local_proposer(local).with_cloud_proposer(cloud).with_consent(Box::new(Yes(false, n.clone())));
+    let out = launcher.run(&program(&r.dir, "game.exe")).unwrap();
+    assert!(!out.ok);
+    assert_eq!(n.load(Ordering::SeqCst), 1, "asked once");
+    assert!(cloud_asked.lock().unwrap().is_empty(), "never sent");
+    assert!(audit_records(&audit).iter().any(|x| x["detail"]["step"] == "not sent"), "{:?}", audit_records(&audit));
+
+    // no consent given at all (no way to ask): the same as a no
+    let (r, _) = ai_rig("ainoasker");
+    let (cloud, cloud_asked) = model(r#"{"fix":"vc2015-2022"}"#);
+    let out = r.launcher.with_cloud_proposer(cloud).run(&program(&r.dir, "game.exe")).unwrap();
+    assert!(!out.ok && cloud_asked.lock().unwrap().is_empty());
+
+    // a yes: the log goes, with the home folder left out, and the fix it names is made
+    let (r, audit) = ai_rig("aiyes");
+    let (cloud, cloud_asked) = model(r#"{"fix":"vc2015-2022"}"#);
+    let launcher = r.launcher.with_cloud_proposer(cloud).with_consent(Box::new(Yes(true, Arc::default())));
+    let out = launcher.run(&program(&r.dir, "game.exe")).unwrap();
+    assert!(out.ok && out.fixed == vec!["vcrun2022"]);
+    let sent = cloud_asked.lock().unwrap().clone();
+    assert_eq!(sent.len(), 1);
+    assert!(!sent[0].contains("C:\\Users\\bob") && sent[0].contains("0xc0000135"), "{}", sent[0]);
+    let recs = audit_records(&audit);
+    let steps: Vec<_> = recs.iter().map(|x| x["detail"]["step"].as_str().unwrap().to_string()).collect();
+    assert_eq!(steps, vec!["sent", "proposed", "apply", "result"], "{recs:?}");
+    assert!(recs.iter().all(|x| x["detail"]["proposed_by"] == "cloud model"), "{recs:?}");
+    assert!(recs[0]["detail"]["bytes"].as_u64().unwrap() > 0 && recs[0]["detail"]["note"].as_str().unwrap().contains("yes"), "{}", recs[0]);
+}
+
+#[test]
+fn a_rule_that_fits_keeps_the_models_out_and_says_rule() {
+    let (r, audit) = doctor_rig("airule", true);
+    let (local, asked) = model(r#"{"fix":"d3dx9"}"#);
+    let launcher = r.launcher.with_local_proposer(local);
+    let out = launcher.run(&program(&r.dir, "needy.exe")).unwrap();
+    assert!(out.ok);
+    assert!(asked.lock().unwrap().is_empty());
+    assert!(audit_records(&audit).iter().all(|x| x["detail"]["proposed_by"] == "rule"));
+}
+
+#[test]
+fn a_program_that_ran_for_a_while_before_it_stopped_is_not_sent_to_a_model() {
+    let (r, _) = ai_rig("ailong");
+    let (local, asked) = model(r#"{"fix":"vc2015-2022"}"#);
+    let launcher = r.launcher.with_local_proposer(local).with_quick_fail(Duration::ZERO);
+    let out = launcher.run(&program(&r.dir, "game.exe")).unwrap();
+    assert!(!out.ok);
+    assert!(asked.lock().unwrap().is_empty(), "its error is the person's own business");
 }
 
 #[test]
