@@ -330,6 +330,19 @@ private slots:
         QVERIFY(!QFile::exists(m_dir.filePath("opened-net")));
     }
 
+    // N-929: the Network Drives part of Settings (Unix-like) opens the Map Network Drive window; the person's own experience says whether Settings offers it
+    void the_network_drives_button_opens_the_map_window_and_the_experience_is_the_persons_own()
+    {
+        QFile::remove(m_dir.filePath("opened-drives"));
+        ChoiceStore store(choices("echo '[]'"), extras(), elevate("exit 0"), QStringLiteral("/nonexistent-eye"), experience("[ \"$1\" = status ] && echo unix-like"));
+        store.setDriveOpener(script("driveopener", "echo opened >> '" + m_dir.path().toUtf8() + "/opened-drives'"), {});
+        QCOMPARE(store.ownExperience(), QString());
+        store.refresh();
+        QTRY_COMPARE(store.ownExperience(), QStringLiteral("unix-like"));
+        store.openNetworkDrives();
+        QTRY_COMPARE(said("opened-drives"), QByteArray("opened"));
+    }
+
     void a_backends_file_the_person_wrote_is_kept_when_the_ai_changes()
     {
         const QString config = m_dir.filePath("cfg2");

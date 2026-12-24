@@ -32,7 +32,7 @@ the export keeps it only in its encrypted part, see "Not built yet").
 ## Not built yet (N-929 stays open for these)
 
 - (Done 2026-12-23: the drives travel in the Export This Machine file, `docs/machine-transfer.md`; `nisse-mounts export` and `import`; tests in `nisse-mounts` and `nisse-transfer`.) A drive's login is read through pkexec at export, so exporting shows one password prompt when drives are mapped; not seen on a real machine.
-- A page in Settings for the Unix-like experience (a drive there is a folder under `/mnt/nisse`; the command and the window work, but nothing opens the window outside the Windows-like menus).
+- (Done 2026-12-24: Settings has a Network Drives part for the Unix-like experience only, `panel/qml/NetworkDrivesView.qml`: a sentence and a Map a Network Drive button that opens the same window, which maps a drive and lists the mapped ones with Disconnect. It is shown when the person's own experience, read by the experience program, is unix-like. Tests: `tst_netdrives.qml`, a ConfigView test and a ChoiceStore test; not seen on a real screen.)
 - The right-click action shows on every folder, not only on This PC: Dolphin's service menus have no way to say "only this folder". The taskbar action and the menu entry are exact.
 - Not seen on a real install; the pictures are the window under Xvfb. A share with a login was mounted for real only through the command line.
 - Windows-style permissions beyond "the server decides" (for example showing a read-only mark) are not built.

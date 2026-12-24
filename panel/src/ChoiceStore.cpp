@@ -138,6 +138,17 @@ void ChoiceStore::setAiOpener(const QString &program, const QStringList &argumen
     m_aiOpenerArgs = arguments;
 }
 
+void ChoiceStore::openNetworkDrives()
+{
+    QProcess::startDetached(m_driveOpener, m_driveOpenerArgs);
+}
+
+void ChoiceStore::setDriveOpener(const QString &program, const QStringList &arguments)
+{
+    m_driveOpener = program;
+    m_driveOpenerArgs = arguments;
+}
+
 void ChoiceStore::setNetworkOpener(const QString &program, const QStringList &arguments)
 {
     m_netOpener = program;

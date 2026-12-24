@@ -17,6 +17,8 @@ class ChoiceStore : public QObject
     Q_PROPERTY(QString choices READ choices NOTIFY changed)
     Q_PROPERTY(QString extras READ extras NOTIFY changed)
     // A listing program is there and did not give a usable list.
+    // The person's own experience (windows-like or unix-like), as the experience program says; empty until it has answered (N-929).
+    Q_PROPERTY(QString ownExperience READ ownExperience NOTIFY changed)
     Q_PROPERTY(bool failed READ failed NOTIFY changed)
     // The downloaded local model is on this computer, whether or not it is the eye.
     Q_PROPERTY(bool eyeKept READ eyeKept NOTIFY changed)
@@ -47,6 +49,10 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void change(const QString &id, const QString &value);
     Q_INVOKABLE void removeEye();
+    // Opens the Map Network Drive window (N-929): where Settings maps a drive in the Unix-like experience.
+    Q_INVOKABLE void openNetworkDrives();
+    void setDriveOpener(const QString &program, const QStringList &arguments);
+    QString ownExperience() const { return m_ownExperience; }
     // The window that follows a changed AI (nisse-welcome --claude by default; it follows the pick). Tests give a stand-in.
     void setAiOpener(const QString &program, const QStringList &arguments);
     // The window that follows a picked private network: the terminal that signs in (nisse-private-network-window by default).
@@ -75,6 +81,8 @@ private:
     // After a changed AI: forget the person's own earlier pick (it would beat the new one) and open the setup window.
     void afterAiChange();
 
+    QString m_driveOpener = QStringLiteral("nisse-netdrive");
+    QStringList m_driveOpenerArgs;
     QString m_lastValue; // the value of the change in flight
     QString m_netOpener = QStringLiteral("/usr/libexec/nisse/nisse-private-network-window");
     QStringList m_netOpenerArgs;

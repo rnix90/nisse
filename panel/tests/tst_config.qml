@@ -70,6 +70,7 @@ TestCase {
         property string busy: ""
         property string errorId: ""
         property string error: ""
+        property string ownExperience: ""
         property int asked: 0
         signal extrasListed()
         function refresh() { asked++ }
@@ -91,6 +92,18 @@ TestCase {
         secretStub.stored = []
         secretStub.failWith = ""
         view.load()
+    }
+
+    // N-929: Network Drives is a Settings part of the Unix-like experience only
+    function test_network_drives_shows_only_in_the_unix_like_experience() {
+        var part = findChild(view, "netDrivesView")
+        verify(part)
+        choiceStub.ownExperience = "windows-like"
+        verify(!part.visible)
+        choiceStub.ownExperience = "unix-like"
+        verify(part.visible)
+        choiceStub.ownExperience = ""
+        verify(!part.visible)
     }
 
     function test_looking_at_settings_again_asks_for_the_choices_again() {

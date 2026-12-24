@@ -611,6 +611,17 @@ Item {
                 exporter: root.machineExport
                 suggested: root.exportSuggested
             }
+            SectionHeading {
+                text: "Network Drives"; helpName: "help_netdrives"; help: netDrivesView.explanation
+                visible: netDrivesView.offered
+            }
+            NetworkDrivesView {
+                id: netDrivesView
+                objectName: "netDrivesView"
+                Layout.fillWidth: true
+                visible: offered
+                store: root.choiceStore
+            }
             SectionHeading { text: "Secrets"; helpName: "help_secrets"; help: secretsView.explanation }
             SecretsView {
                 id: secretsView
