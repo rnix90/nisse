@@ -38,7 +38,7 @@ private Q_SLOTS:
     void init()
     {
         QVERIFY(dir.isValid());
-        for (const char *n : {"provider", "provider-fetch-calls", "terminal-calls", "state/nisse/codex-signed-in", "state/nisse/grok-signed-in", "state/nisse/agy-signed-in"})
+        for (const char *n : {"provider", "provider-fetch-calls", "terminal-calls", "secrets-calls", "secrets-stdin", "state/nisse/api-key-saved", "state/nisse/codex-signed-in", "state/nisse/grok-signed-in", "state/nisse/agy-signed-in"})
             QFile::remove(dir.filePath(QString::fromLatin1(n)));
         QFile::remove(binPath());
         QDir(dir.path()).mkpath(QStringLiteral("state/nisse"));
@@ -49,6 +49,7 @@ private Q_SLOTS:
         qputenv("NISSE_PROVIDER_BIN", binPath().toUtf8());
         qputenv("NISSE_FETCH_PROVIDER", (fixtures() + QStringLiteral("/fake-provider-fetch")).toUtf8());
         qputenv("NISSE_TERMINAL", (fixtures() + QStringLiteral("/fake-terminal")).toUtf8());
+        qputenv("NISSE_SECRETS_BIN", (fixtures() + QStringLiteral("/fake-secrets")).toUtf8());
         qputenv("XDG_STATE_HOME", dir.filePath(QStringLiteral("state")).toUtf8());
         // the person's own pick and backends file, and the templates it is made from
         QDir(dir.filePath(QStringLiteral("config"))).removeRecursively();
@@ -185,18 +186,89 @@ private Q_SLOTS:
         QTRY_COMPARE(s.state(), QStringLiteral("signed-out"));
     }
 
-    void otherApiKeyAndTheLocalModelNeedNoInstallHere()
+    void theLocalModelNeedsNothingHere()
     {
-        pick(QStringLiteral("api"));
-        ProviderSetup a;
-        a.refresh();
-        QTRY_COMPARE(a.state(), QStringLiteral("elsewhere"));
-        QVERIFY(a.message().contains(QStringLiteral("Settings")));
         pick(QStringLiteral("local"));
         ProviderSetup l;
         l.refresh();
         QTRY_COMPARE(l.state(), QStringLiteral("elsewhere"));
         QVERIFY(!l.message().isEmpty());
+    }
+
+    // Other API Key (N-921g follow-up): the address, the model and the key are asked for here; the key goes to the wallet and nowhere else.
+    void otherApiKeyAsksForTheKeyUntilItIsSaved()
+    {
+        pick(QStringLiteral("api"));
+        ProviderSetup a;
+        a.refresh();
+        QTRY_COMPARE(a.state(), QStringLiteral("needs-key"));
+        QCOMPARE(a.step(), 2);
+    }
+
+    void savingTheKeyWritesTheBackendTheWalletEntryAndRemembersIt()
+    {
+        pick(QStringLiteral("api"));
+        ProviderSetup a;
+        a.refresh();
+        QCOMPARE(a.saveKey(QStringLiteral("https://api.deepseek.com/anthropic"), QStringLiteral("deepseek-chat"), QStringLiteral("sk-abc123")), QString());
+        QCOMPARE(a.state(), QStringLiteral("key-saved"));
+        QCOMPARE(a.step(), 3);
+        const QString toml = read(QStringLiteral("config/nisse/backends.toml"));
+        for (const char *want : {"# nisse-provider-template", "main = \"other\"", "offline = \"local\"", "name = \"other\"", "kind = \"api\"", "base_url = \"https://api.deepseek.com/anthropic\"",
+                                 "model = \"deepseek-chat\"", "vision = \"local\"", "name = \"local\""})
+            QVERIFY2(toml.contains(QString::fromLatin1(want)), want);
+        QVERIFY2(!toml.contains(QStringLiteral("sk-abc123")), "the key is in the wallet, never in a config file");
+        QCOMPARE(read(QStringLiteral("secrets-calls")).trimmed(), QStringLiteral("store api-key-other"));
+        QCOMPARE(read(QStringLiteral("secrets-stdin")), QStringLiteral("sk-abc123"));
+        // a later window knows
+        ProviderSetup again;
+        again.refresh();
+        QTRY_COMPARE(again.state(), QStringLiteral("key-saved"));
+    }
+
+    void anAddressOrModelThatCouldBreakTheFileOrAnEmptyKeyIsRefusedInWords()
+    {
+        pick(QStringLiteral("api"));
+        ProviderSetup a;
+        a.refresh();
+        const QString good = QStringLiteral("https://api.example.com/anthropic");
+        QVERIFY(!a.saveKey(QStringLiteral("api.example.com"), QStringLiteral("m"), QStringLiteral("k")).isEmpty());
+        QVERIFY(!a.saveKey(QStringLiteral("https://x.com/a b"), QStringLiteral("m"), QStringLiteral("k")).isEmpty());
+        QVERIFY(!a.saveKey(QStringLiteral("https://x.com/\"\nmain = \"x"), QStringLiteral("m"), QStringLiteral("k")).isEmpty());
+        QVERIFY(!a.saveKey(good, QString(), QStringLiteral("k")).isEmpty());
+        QVERIFY(!a.saveKey(good, QStringLiteral("m\"\n[[backends]]"), QStringLiteral("k")).isEmpty());
+        QVERIFY(!a.saveKey(good, QStringLiteral("m"), QString()).isEmpty());
+        QVERIFY(!a.saveKey(good, QStringLiteral("m"), QStringLiteral("k\nx")).isEmpty());
+        QVERIFY2(!QFile::exists(dir.filePath(QStringLiteral("config/nisse/backends.toml"))), "nothing is written when anything is refused");
+        QCOMPARE(read(QStringLiteral("secrets-calls")), QString());
+        QCOMPARE(a.state(), QStringLiteral("needs-key"));
+    }
+
+    void aWalletThatRefusesTheKeyLeavesNoBackendBehind()
+    {
+        pick(QStringLiteral("api"));
+        qputenv("FAKE_SECRETS_FAIL", "The wallet is locked.");
+        ProviderSetup a;
+        a.refresh();
+        const QString said = a.saveKey(QStringLiteral("https://api.example.com/anthropic"), QStringLiteral("m"), QStringLiteral("k"));
+        qunsetenv("FAKE_SECRETS_FAIL");
+        QCOMPARE(said, QStringLiteral("The wallet is locked."));
+        QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("config/nisse/backends.toml"))));
+        QCOMPARE(a.state(), QStringLiteral("needs-key"));
+    }
+
+    void aBackendsFileThePersonWroteIsNotReplacedByTheKeyWindow()
+    {
+        pick(QStringLiteral("api"));
+        QFile mine(dir.filePath(QStringLiteral("config/nisse/backends.toml")));
+        QVERIFY(mine.open(QIODevice::WriteOnly));
+        mine.write("main = \"max\"\n");
+        mine.close();
+        ProviderSetup a;
+        a.refresh();
+        QVERIFY(!a.saveKey(QStringLiteral("https://api.example.com/anthropic"), QStringLiteral("m"), QStringLiteral("k")).isEmpty());
+        QCOMPARE(read(QStringLiteral("config/nisse/backends.toml")), QStringLiteral("main = \"max\"\n"));
+        QCOMPARE(read(QStringLiteral("secrets-calls")), QString());
     }
 
     // The picker (the live session has no setup page): the person's own pick, written without a password, and the backends file made from the template.

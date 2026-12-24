@@ -1165,3 +1165,23 @@ fn every_provider_template_loads_and_names_its_main_backend() {
         }
     }
 }
+
+// The file the Set Up Your AI window writes for Other API Key (welcome/src/ProviderSetup.cpp, saveKey): the same text, loaded by the real loader. Its key
+// is looked up in the wallet as "api-key-other", the name the window stores it under.
+#[test]
+fn the_file_the_api_key_window_writes_loads_and_finds_its_key_in_the_wallet() {
+    let text = "# nisse-provider-template: a file made from this one may be replaced by the AI picker; a file without this line is a person's own and never is.\n\
+# Made by the Set Up Your AI window for Other API Key. The key is in the wallet as api-key-other, never in this file.\n\
+main = \"other\"\noffline = \"local\"\n\n[routes]\nvision = \"local\"\n\n\
+[[backends]]\nname = \"other\"\nkind = \"api\"\nbase_url = \"https://api.deepseek.com/anthropic\"\nmodel = \"deepseek-chat\"\n\n\
+[[backends]]\nname = \"max\"\nkind = \"max\"\n\n\
+[[backends]]\nname = \"local\"\nkind = \"ollama\"\nbase_url = \"http://127.0.0.1:11436\"\nmodel = \"qwen3-vl:2b-instruct\"\n";
+    let path = std::env::temp_dir().join(format!("nisse-api-window-{}.toml", std::process::id()));
+    std::fs::write(&path, text).unwrap();
+    let cfg = load(&path).unwrap();
+    let main = cfg.main_backend();
+    assert_eq!(main.kind, BackendKind::Api);
+    assert_eq!(main.key_secret().as_deref(), Some("api-key-other"));
+    assert_eq!(cfg.offline.as_deref(), Some("local"));
+    let _ = std::fs::remove_file(&path);
+}

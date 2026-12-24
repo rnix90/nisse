@@ -28,6 +28,8 @@ TestCase {
             function refresh() { calls.push("refresh") }
             function startSignIn() { calls.push("startSignIn") }
             function cancelSignIn() { calls.push("cancelSignIn") }
+            property string saveAnswer: ""
+            function saveKey(address, model, key) { calls.push("saveKey:" + address + "|" + model + "|" + key); return saveAnswer }
         }
     }
     Component {
@@ -128,7 +130,7 @@ TestCase {
         var m = make({provider: "google", title: "Google", state: "manual", message: "nisse cannot install it yet."});
         compare(find(m.v, "message").text, "nisse cannot install it yet.");
         verify(!shown(m.v, "installButton"));
-        var e = make({provider: "api", title: "Other API Key", state: "elsewhere", message: "Add it in Settings."});
+        var e = make({provider: "local", title: "Local Model", state: "elsewhere", message: "Add it in Settings."});
         compare(find(e.v, "message").text, "Add it in Settings.");
         verify(!shown(e.v, "signInButton"));
         verify(shown(e.v, "closeButton"));
@@ -140,5 +142,51 @@ TestCase {
         compare(find(o.v, "notice").text, "What you type and the files the AI reads are sent to OpenAI.");
         var l = make({provider: "local", title: "Local Model", state: "elsewhere"});
         verify(!shown(l.v, "notice"));
+    }
+
+    // Other API Key: the address, the model and the key are asked for in the window (a follow-up of N-921g)
+    function test_other_api_key_asks_for_the_address_the_model_and_the_key() {
+        var o = make({provider: "api", title: "Other API Key", state: "needs-key", step: 2});
+        compare(find(o.v, "headline").text, "Add your key.");
+        verify(shown(o.v, "addressField"));
+        verify(shown(o.v, "modelField"));
+        verify(shown(o.v, "keyField"));
+        verify(shown(o.v, "saveKeyButton"));
+        verify(!shown(o.v, "signInButton"));
+        verify(!shown(o.v, "installButton"));
+        compare(find(o.v, "keyField").echoMode, TextInput.Password);
+        verify(find(o.v, "notice").text.indexOf("address you enter") >= 0, find(o.v, "notice").text);
+    }
+
+    function test_save_is_off_until_all_three_are_filled_and_hands_them_to_setup() {
+        var o = make({provider: "api", title: "Other API Key", state: "needs-key", step: 2});
+        verify(!find(o.v, "saveKeyButton").enabled);
+        find(o.v, "addressField").text = "https://api.deepseek.com/anthropic";
+        find(o.v, "modelField").text = "deepseek-chat";
+        verify(!find(o.v, "saveKeyButton").enabled);
+        find(o.v, "keyField").text = "sk-abc";
+        verify(find(o.v, "saveKeyButton").enabled);
+        find(o.v, "saveKeyButton").clicked();
+        compare(o.s.calls[o.s.calls.length - 1], "saveKey:https://api.deepseek.com/anthropic|deepseek-chat|sk-abc");
+        compare(find(o.v, "keyField").text, "", "the key is not kept in the box after it is handed over");
+    }
+
+    function test_a_refusal_is_shown_under_the_boxes() {
+        var o = make({provider: "api", title: "Other API Key", state: "needs-key", step: 2});
+        o.s.saveAnswer = "The address must start with https://.";
+        find(o.v, "addressField").text = "x";
+        find(o.v, "modelField").text = "m";
+        find(o.v, "keyField").text = "k";
+        find(o.v, "saveKeyButton").clicked();
+        compare(find(o.v, "keyError").text, "The address must start with https://.");
+        compare(find(o.v, "keyField").text, "k", "a refusal keeps what was typed so only the wrong part is fixed");
+        verify(shown(o.v, "keyError"));
+    }
+
+    function test_a_saved_key_says_so() {
+        var o = make({provider: "api", title: "Other API Key", state: "key-saved", step: 3});
+        compare(find(o.v, "headline").text, "Your key is saved.");
+        verify(!shown(o.v, "keyField"));
+        verify(shown(o.v, "closeButton"));
     }
 }

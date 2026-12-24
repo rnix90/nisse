@@ -83,7 +83,7 @@ Rectangle {
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 20
-                spacing: 12
+                spacing: 8
 
                 Text {
                     objectName: "headline"
@@ -113,6 +113,10 @@ Rectangle {
                             return root.name + " needs a manual install.";
                         case "elsewhere":
                             return "Nothing to sign in to here.";
+                        case "needs-key":
+                            return "Add your key.";
+                        case "key-saved":
+                            return "Your key is saved.";
                         default:
                             return "Checking " + root.name + ".";
                         }
@@ -154,7 +158,50 @@ Rectangle {
                     wrapMode: Text.WordWrap
                     color: root.muted
                     font.pixelSize: 14
-                    text: "What you type and the files the AI reads are sent to " + root.name + "."
+                    text: root.setup && root.setup.provider === "api"
+                          ? (root.state === "needs-key" ? "What you type and the files the AI reads are sent to the address you enter below."
+                                                        : "What you type and the files the AI reads are sent to the address you entered.")
+                          : "What you type and the files the AI reads are sent to " + root.name + "."
+                }
+
+                // Other API Key: the address, the model and the key (the key goes to the wallet, never to a file)
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: root.state === "needs-key"
+                    spacing: 3
+                    Text { text: "Address"; color: root.muted; font.pixelSize: 13 }
+                    TextField {
+                        id: addressField
+                        objectName: "addressField"
+                        Layout.fillWidth: true
+                        placeholderText: "https://api.example.com/anthropic"
+                        inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoPredictiveText
+                    }
+                    Text { text: "Model"; color: root.muted; font.pixelSize: 13 }
+                    TextField {
+                        id: modelField
+                        objectName: "modelField"
+                        Layout.fillWidth: true
+                        placeholderText: "model-name"
+                        inputMethodHints: Qt.ImhNoPredictiveText
+                    }
+                    Text { text: "Key"; color: root.muted; font.pixelSize: 13 }
+                    TextField {
+                        id: keyField
+                        objectName: "keyField"
+                        Layout.fillWidth: true
+                        echoMode: TextInput.Password
+                        placeholderText: "Paste the key"
+                    }
+                    Text {
+                        id: keyError
+                        objectName: "keyError"
+                        Layout.fillWidth: true
+                        visible: text.length > 0
+                        wrapMode: Text.WordWrap
+                        color: root.ember
+                        font.pixelSize: 14
+                    }
                 }
 
                 BusyIndicator {
@@ -196,6 +243,18 @@ Rectangle {
                         text: "Sign In"
                         primary: true
                         onClicked: root.setup.startSignIn()
+                    }
+                    EmberButton {
+                        objectName: "saveKeyButton"
+                        visible: root.state === "needs-key"
+                        text: "Save Key"
+                        primary: true
+                        enabled: addressField.text.length > 0 && modelField.text.length > 0 && keyField.text.length > 0
+                        onClicked: {
+                            keyError.text = root.setup.saveKey(addressField.text, modelField.text, keyField.text);
+                            if (keyError.text.length === 0)
+                                keyField.text = "";
+                        }
                     }
                     EmberButton {
                         objectName: "cancelButton"

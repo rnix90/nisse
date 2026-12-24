@@ -97,6 +97,14 @@ bool signedInMark(const Pick &p)
     return QFile::exists(base + QStringLiteral("/nisse/") + p.cli + QStringLiteral("-signed-in"));
 }
 
+// nisse's setup window leaves this mark when the key of Other API Key went to the wallet (ProviderSetup::saveKey in nisse-welcome)
+bool apiKeySaved()
+{
+    const QByteArray state = qgetenv("XDG_STATE_HOME");
+    const QString base = state.isEmpty() ? QDir::homePath() + QStringLiteral("/.local/state") : QString::fromLocal8Bit(state);
+    return QFile::exists(base + QStringLiteral("/nisse/api-key-saved"));
+}
+
 QString findProgram(const Provider &p)
 {
     const QByteArray forced = qgetenv(p.envProgram.toLatin1().constData());
@@ -123,6 +131,8 @@ bool AiSetup::cardVisible() const
     if (m_state == QLatin1String("missing"))
         return true;
     Pick pick;
+    if (chosenProvider() == QLatin1String("api"))
+        return m_state == QLatin1String("needs-key");
     if (cloudPick(chosenProvider(), &pick))
         return m_state == QLatin1String("signed-out") && m_backend == pick.backend;
     // signing in matters only when the work goes through the person's Claude account; a local model needs the program but no account, and
@@ -132,6 +142,8 @@ bool AiSetup::cardVisible() const
 
 QString AiSetup::headline() const
 {
+    if (chosenProvider() == QLatin1String("api"))
+        return tr("Add Your Key");
     Pick pick;
     if (cloudPick(chosenProvider(), &pick))
         return m_state == QLatin1String("signed-out") ? tr("Sign In to %1").arg(pick.name) : tr("Set Up Your AI");
@@ -142,6 +154,8 @@ QString AiSetup::headline() const
 
 QString AiSetup::sentence() const
 {
+    if (chosenProvider() == QLatin1String("api"))
+        return tr("Add your key to start chatting.");
     Pick pick;
     if (cloudPick(chosenProvider(), &pick)) {
         if (m_state == QLatin1String("signed-out"))
@@ -157,6 +171,8 @@ QString AiSetup::sentence() const
 
 QString AiSetup::button() const
 {
+    if (chosenProvider() == QLatin1String("api"))
+        return tr("Add Your Key");
     Pick pick;
     if (cloudPick(chosenProvider(), &pick))
         return m_state == QLatin1String("signed-out") ? tr("Sign In") : tr("Set Up Your AI");
@@ -204,8 +220,13 @@ void AiSetup::refresh()
     }
     // the local model and Other API Key have no program to install or sign in here; the other picks are checked by their program and the sign-in mark
     const QString pickName = chosenProvider();
-    if (pickName == QLatin1String("local") || pickName == QLatin1String("api")) {
+    if (pickName == QLatin1String("local")) {
         setState(QStringLiteral("ready"));
+        return;
+    }
+    // Other API Key has no program, only a key in the wallet that the setup window saves
+    if (pickName == QLatin1String("api")) {
+        setState(apiKeySaved() ? QStringLiteral("ready") : QStringLiteral("needs-key"));
         return;
     }
     Pick pick;

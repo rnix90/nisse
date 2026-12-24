@@ -262,18 +262,49 @@ private slots:
         QVERIFY(!s->cardVisible());
     }
 
-    void theLocalModelAndOtherApiKeyNeverShowTheCard()
+    void theLocalModelNeverShowsTheCard()
     {
-        for (const char *n : {"local", "api"}) {
-            pick(QString::fromLatin1(n));
-            withProgram(false);
-            auto s = make();
-            s->setBackend(QStringLiteral("local"));
-            s->refresh();
-            settle(*s);
-            QCOMPARE(s->state(), QStringLiteral("ready"));
-            QVERIFY2(!s->cardVisible(), n);
-        }
+        pick(QStringLiteral("local"));
+        withProgram(false);
+        auto s = make();
+        s->setBackend(QStringLiteral("local"));
+        s->refresh();
+        settle(*s);
+        QCOMPARE(s->state(), QStringLiteral("ready"));
+        QVERIFY(!s->cardVisible());
+    }
+
+    // Other API Key asks for the address, the model and the key in the setup window until the key is saved (a follow-up of N-921g)
+    void otherApiKeyWithoutASavedKeyAsksToAddIt()
+    {
+        QFile::remove(dir.filePath("state/nisse/api-key-saved"));
+        pick(QStringLiteral("api"));
+        withProgram(false);
+        auto s = make();
+        s->refresh();
+        settle(*s);
+        QCOMPARE(s->state(), QStringLiteral("needs-key"));
+        QVERIFY(s->cardVisible());
+        QCOMPARE(s->headline(), QStringLiteral("Add Your Key"));
+        QCOMPARE(s->sentence(), QStringLiteral("Add your key to start chatting."));
+        QCOMPARE(s->button(), QStringLiteral("Add Your Key"));
+        s->open();
+        QTRY_VERIFY(QFile::exists(dir.filePath("opened")));
+    }
+
+    void otherApiKeyWithTheKeySavedShowsNoCard()
+    {
+        pick(QStringLiteral("api"));
+        withProgram(false);
+        QFile mark(dir.filePath("state/nisse/api-key-saved"));
+        QVERIFY(mark.open(QIODevice::WriteOnly));
+        mark.close();
+        auto s = make();
+        s->refresh();
+        settle(*s);
+        QCOMPARE(s->state(), QStringLiteral("ready"));
+        QVERIFY(!s->cardVisible());
+        QFile::remove(dir.filePath("state/nisse/api-key-saved"));
     }
 
     void theButtonOpensTheSameWindowForAnotherProvider()

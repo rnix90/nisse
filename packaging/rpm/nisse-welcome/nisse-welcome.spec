@@ -5,7 +5,7 @@
 
 Name:           nisse-welcome
 Version:        0.1
-Release:        12%{?dist}
+Release:        13%{?dist}
 Summary:        The welcome tour and the Claude Code setup window
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -20,6 +20,8 @@ Requires:       nisse-firstboot >= 0.1-4
 # the tour's first page shows the nisse loves KDE sticker from here
 Requires:       nisse-avatars
 Recommends:     nisse-panel
+# Other API Key: the key goes to the wallet through nisse-secrets
+Requires:       nisse-daemon
 
 Source1:        nisse-claude-setup.desktop
 Source2:        nisse-claude-setup-autostart.desktop
@@ -70,6 +72,9 @@ install -Dpm 0644 %{SOURCE7} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-welc
 %{_libexecdir}/nisse/nisse-live-desktop
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-13
+- Other API Key has its own first-login step in the Set Up Your AI window: address, model and key; the key goes to the wallet, the backend into the person's backends file (N-921g)
+
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-12
 - The setup window follows the provider picked at setup (N-921g): Claude keeps its own window; OpenAI, xAI Grok Build and Google get "Set Up Your AI" (install through nisse-fetch-provider, sign-in in a terminal window), Other API Key and the local model say where to go
 

@@ -47,6 +47,8 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void change(const QString &id, const QString &value);
     Q_INVOKABLE void removeEye();
+    // The window that follows a changed AI (nisse-welcome --claude by default; it follows the pick). Tests give a stand-in.
+    void setAiOpener(const QString &program, const QStringList &arguments);
 
 signals:
     void changed();
@@ -68,6 +70,11 @@ private:
     // The list with the person's own experience in place of the system's answer (N-925a).
     void compose();
 
+    // After a changed AI: forget the person's own earlier pick (it would beat the new one) and open the setup window.
+    void afterAiChange();
+
+    QString m_aiOpener = QStringLiteral("nisse-welcome");
+    QStringList m_aiOpenerArgs = {QStringLiteral("--claude")};
     QString m_choicesProgram;
     QString m_extrasProgram;
     QString m_elevateProgram;

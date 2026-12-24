@@ -84,6 +84,11 @@ sed -e "s|@OUT@|$png|" -e "s|@QMLDIR@|../../welcome/qml|" welcome/tests/shots_ha
 rm -f "$png"
 /usr/lib64/qt6/bin/qml "$b/shots.qml" >/dev/null 2>&1
 [ -s "$png" ] && ok "picture saved: $png" || bad "no picture"
+png3="$PWD/out/screens/n921g-provider-setup-states.png"
+sed -e "s|@OUT@|$png3|" -e "s|@QMLDIR@|../../welcome/qml|" welcome/tests/provider_shots_harness.qml > "$b/provider_shots.qml"
+rm -f "$png3"
+/usr/lib64/qt6/bin/qml "$b/provider_shots.qml" >/dev/null 2>&1
+[ -s "$png3" ] && ok "picture saved: $png3" || bad "no provider picture"
 png2="$PWD/out/screens/n515-welcome-tour-pages.png"
 sed -e "s|@OUT@|$png2|" -e "s|@QMLDIR@|../../welcome/qml|" -e "s|@STICKER@|file://$PWD/assets/art/avatars/svg/nisse-loves-kde.svg|" welcome/tests/tour_shots_harness.qml > "$b/tour_shots.qml"
 rm -f "$png2"

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "ChoiceStore.h"
 
+#include <QDir>
+#include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -129,6 +131,29 @@ void ChoiceStore::change(const QString &id, const QString &value)
     elevated(id, {m_choicesProgram, "change", id, value});
 }
 
+void ChoiceStore::setAiOpener(const QString &program, const QStringList &arguments)
+{
+    m_aiOpener = program;
+    m_aiOpenerArgs = arguments;
+}
+
+void ChoiceStore::afterAiChange()
+{
+    // the person's own pick (and the backends file the picker made from a template) beat the system's: with the system's pick just changed they would hide it.
+    // A backends file the person wrote has no template line and is never touched.
+    const QByteArray xdg = qgetenv("XDG_CONFIG_HOME");
+    const QString dir = (xdg.isEmpty() ? QDir::homePath() + QStringLiteral("/.config") : QString::fromLocal8Bit(xdg)) + QStringLiteral("/nisse");
+    QFile::remove(dir + QStringLiteral("/provider"));
+    QFile backends(dir + QStringLiteral("/backends.toml"));
+    if (backends.open(QIODevice::ReadOnly)) {
+        const bool ours = backends.readAll().contains("nisse-provider-template");
+        backends.close();
+        if (ours)
+            backends.remove();
+    }
+    QProcess::startDetached(m_aiOpener, m_aiOpenerArgs);
+}
+
 void ChoiceStore::removeEye()
 {
     elevated(QStringLiteral("eye"), {m_eyeProgram, "remove"});
@@ -154,6 +179,8 @@ void ChoiceStore::run(const QString &id, const QString &program, const QStringLi
     auto done = [this, process, id](const QString &error) {
         if (!error.isEmpty())
             setError(id, error);
+        else if (id == QLatin1String("provider"))
+            afterAiChange();
         setAsking(false);
         m_busy.clear();
         emit busyChanged();

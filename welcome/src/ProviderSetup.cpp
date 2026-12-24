@@ -4,6 +4,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QProcess>
+#include <QRegularExpression>
 #include <QStandardPaths>
 
 namespace
@@ -145,12 +147,99 @@ QString ProviderSetup::markerPath() const
     return base + QStringLiteral("/nisse/") + cliName() + QStringLiteral("-signed-in");
 }
 
+QString ProviderSetup::keyMarkerPath() const
+{
+    const QByteArray state = qgetenv("XDG_STATE_HOME");
+    const QString base = state.isEmpty() ? QDir::homePath() + QStringLiteral("/.local/state") : QString::fromLocal8Bit(state);
+    return base + QStringLiteral("/nisse/api-key-saved");
+}
+
+QString ProviderSetup::saveKey(const QString &address, const QString &model, const QString &key)
+{
+    // what goes into a TOML string is limited to characters that cannot end it or start a line of their own
+    static const QRegularExpression addressOk(QStringLiteral("^https?://[A-Za-z0-9._~:/?#@!$&'()*+,;=%\\[\\]-]+$"));
+    static const QRegularExpression modelOk(QStringLiteral("^[A-Za-z0-9._:/@+-]{1,128}$"));
+    if (m_provider != QLatin1String("api")) {
+        return tr("This is not the Other API Key choice.");
+    }
+    if (!addressOk.match(address.trimmed()).hasMatch() || address.trimmed().size() > 300) {
+        return tr("The address must start with https:// and have no spaces.");
+    }
+    if (!modelOk.match(model.trimmed()).hasMatch()) {
+        return tr("The model name can only have letters, digits and . _ : / @ + -");
+    }
+    if (key.isEmpty() || key.size() > 512 || key.contains(QLatin1Char('\n')) || key.contains(QLatin1Char('\r')) || key.contains(QChar(0))) {
+        return tr("Paste the key on one line.");
+    }
+    const QString target = configDir() + QStringLiteral("/backends.toml");
+    QFile existing(target);
+    if (existing.exists() && existing.open(QIODevice::ReadOnly) && !existing.readAll().contains("nisse-provider-template")) {
+        return tr("You have your own backends file, so add this backend there.");
+    }
+    existing.close();
+    // the wallet first: when it refuses, no backend is left pointing at a key that is not there
+    const QByteArray forced = qgetenv("NISSE_SECRETS_BIN");
+    QProcess secrets;
+    secrets.start(forced.isEmpty() ? QStringLiteral("nisse-secrets") : QString::fromLocal8Bit(forced), {QStringLiteral("store"), QStringLiteral("api-key-other")});
+    if (!secrets.waitForStarted(5000)) {
+        return tr("The secrets helper could not be started.");
+    }
+    secrets.write(key.toUtf8());
+    secrets.closeWriteChannel();
+    if (!secrets.waitForFinished(20000)) {
+        secrets.kill();
+        return tr("The wallet did not answer.");
+    }
+    if (secrets.exitStatus() != QProcess::NormalExit || secrets.exitCode() != 0) {
+        QString said = QString::fromUtf8(secrets.readAllStandardError()).trimmed();
+        if (said.startsWith(QLatin1String("nisse-secrets: "))) {
+            said = said.mid(15);
+        }
+        return said.isEmpty() ? tr("The wallet did not take the key.") : said;
+    }
+    const QString body = QStringLiteral(
+                             "# nisse-provider-template: a file made from this one may be replaced by the AI picker; a file without this line is a person's own and never is.\n"
+                             "# Made by the Set Up Your AI window for Other API Key. The key is in the wallet as api-key-other, never in this file.\n"
+                             "main = \"other\"\n"
+                             "offline = \"local\"\n\n"
+                             "[routes]\n"
+                             "vision = \"local\"\n\n"
+                             "[[backends]]\n"
+                             "name = \"other\"\n"
+                             "kind = \"api\"\n"
+                             "base_url = \"%1\"\n"
+                             "model = \"%2\"\n\n"
+                             "[[backends]]\n"
+                             "name = \"max\"\n"
+                             "kind = \"max\"\n\n"
+                             "[[backends]]\n"
+                             "name = \"local\"\n"
+                             "kind = \"ollama\"\n"
+                             "base_url = \"http://127.0.0.1:11436\"\n"
+                             "model = \"qwen3-vl:2b-instruct\"\n")
+                             .arg(address.trimmed(), model.trimmed());
+    QDir().mkpath(configDir());
+    QFile out(target);
+    if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate) || out.write(body.toUtf8()) != body.toUtf8().size()) {
+        return tr("Could not save the backend.");
+    }
+    out.close();
+    QDir().mkpath(QFileInfo(keyMarkerPath()).absolutePath());
+    QFile mark(keyMarkerPath());
+    if (mark.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        mark.write("saved\n");
+    }
+    mark.close();
+    setState(QStringLiteral("key-saved"));
+    return QString();
+}
+
 int ProviderSetup::step() const
 {
-    if (m_state == QLatin1String("signed-in")) {
+    if (m_state == QLatin1String("signed-in") || m_state == QLatin1String("key-saved")) {
         return 3;
     }
-    if (m_state == QLatin1String("signed-out") || m_state == QLatin1String("signing-in")) {
+    if (m_state == QLatin1String("signed-out") || m_state == QLatin1String("signing-in") || m_state == QLatin1String("needs-key")) {
         return 2;
     }
     if (m_state == QLatin1String("failed")) {
@@ -203,7 +292,7 @@ void ProviderSetup::killAndForget(QProcess *&p)
 void ProviderSetup::refresh()
 {
     if (m_provider == QLatin1String("api")) {
-        setState(QStringLiteral("elsewhere"), tr("Add the company's address, a model name and your key in Settings, under Backends. The local model answers until you do."));
+        setState(QFile::exists(keyMarkerPath()) ? QStringLiteral("key-saved") : QStringLiteral("needs-key"));
         return;
     }
     if (m_provider == QLatin1String("local") || m_provider == QLatin1String("claude")) {

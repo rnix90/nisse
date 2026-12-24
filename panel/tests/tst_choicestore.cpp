@@ -280,6 +280,68 @@ private slots:
         QCOMPARE(store.errorId(), QStringLiteral("experience"));
         QCOMPARE(store.error(), QStringLiteral("not an experience"));
     }
+    // Settings' friendlier "Your AI" (a follow-up of N-921g): a changed pick makes the person's own earlier pick and its template-made backends file go away
+    // (they would beat the new system pick) and opens the Set Up Your AI window; a failed change or another choice does none of that.
+    void a_changed_ai_clears_the_persons_old_pick_and_opens_the_setup_window()
+    {
+        const QString config = m_dir.filePath("cfg");
+        QDir().mkpath(config + "/nisse");
+        qputenv("XDG_CONFIG_HOME", config.toLocal8Bit());
+        auto write = [&](const QString &name, const QByteArray &body) { QFile f(config + "/nisse/" + name); QVERIFY(f.open(QIODevice::WriteOnly)); f.write(body); };
+        write("provider", "openai\n");
+        write("backends.toml", "# nisse-provider-template: made by the picker\nmain = \"openai\"\n");
+        QFile::remove(m_dir.filePath("opened-ai"));
+        ChoiceStore store(choices(), extras(), elevate("exit 0"));
+        store.setAiOpener(script("opener", "echo \"$@\" >> '" + m_dir.path().toUtf8() + "/opened-ai'"), {QStringLiteral("--claude")});
+        store.change("provider", "xai");
+        QTRY_COMPARE(store.busy(), QString());
+        QTRY_COMPARE(said("opened-ai"), QByteArray("--claude"));
+        QVERIFY(!QFile::exists(config + "/nisse/provider"));
+        QVERIFY(!QFile::exists(config + "/nisse/backends.toml"));
+    }
+
+    void a_backends_file_the_person_wrote_is_kept_when_the_ai_changes()
+    {
+        const QString config = m_dir.filePath("cfg2");
+        QDir().mkpath(config + "/nisse");
+        qputenv("XDG_CONFIG_HOME", config.toLocal8Bit());
+        QFile f(config + "/nisse/backends.toml");
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("main = \"max\"\n");
+        f.close();
+        ChoiceStore store(choices(), extras(), elevate("exit 0"));
+        store.setAiOpener(script("opener2", "exit 0"), {});
+        store.change("provider", "xai");
+        QTRY_COMPARE(store.busy(), QString());
+        QVERIFY(QFile::exists(config + "/nisse/backends.toml"));
+    }
+
+    void a_failed_ai_change_or_another_choice_opens_nothing_and_clears_nothing()
+    {
+        const QString config = m_dir.filePath("cfg3");
+        QDir().mkpath(config + "/nisse");
+        qputenv("XDG_CONFIG_HOME", config.toLocal8Bit());
+        QFile f(config + "/nisse/provider");
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("openai\n");
+        f.close();
+        QFile::remove(m_dir.filePath("opened-ai"));
+        {
+            ChoiceStore store(choices(), extras(), elevate("echo 'error: refused' >&2; exit 1"));
+            store.setAiOpener(script("opener3", "echo opened >> '" + m_dir.path().toUtf8() + "/opened-ai'"), {});
+            store.change("provider", "xai");
+            QTRY_COMPARE(store.busy(), QString());
+        }
+        {
+            ChoiceStore store(choices(), extras(), elevate("exit 0"));
+            store.setAiOpener(script("opener3", "echo opened >> '" + m_dir.path().toUtf8() + "/opened-ai'"), {});
+            store.change("ssh", "true");
+            QTRY_COMPARE(store.busy(), QString());
+        }
+        QTest::qWait(300);
+        QVERIFY(!QFile::exists(m_dir.filePath("opened-ai")));
+        QVERIFY(QFile::exists(config + "/nisse/provider"));
+    }
 };
 
 QTEST_GUILESS_MAIN(TstChoiceStore)
