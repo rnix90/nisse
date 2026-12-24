@@ -89,10 +89,6 @@ ApplicationWindow {
             Layout.fillWidth: true
             client: daemon
         }
-        StatusBar {
-            Layout.fillWidth: true
-            client: daemon
-        }
         KillSwitchBar {
             Layout.fillWidth: true
             client: daemon
@@ -120,6 +116,7 @@ ApplicationWindow {
             client: daemon
         }
         ConfigView {
+            id: settings
             client: daemon
             secretStore: secretStore
             machineExport: machineExport
@@ -156,7 +153,12 @@ ApplicationWindow {
                 objectName: "settingsTab"
                 text: "Settings"
                 checked: window.page === 3
-                onClicked: window.page = 3
+                onClicked: {
+                    // pressed while a group is open: back to the list of groups
+                    if (window.page === 3)
+                        settings.group = ""
+                    window.page = 3
+                }
             }
             Button {
                 objectName: "auditTab"

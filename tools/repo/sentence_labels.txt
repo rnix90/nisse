@@ -12,20 +12,13 @@ packaging/rpm/nisse-update/nisse-update-notice | nisse undid the last update | a
 packaging/rpm/nisse-update/nisse-update-notice | Your undo is done | a notification title
 packaging/rpm/nisse-update/nisse-update-notice | nisse went back to a snapshot | a notification title
 packaging/rpm/nisse-update/nisse-update-watchdog | nisse is undoing the last update | a notification title
-panel/qml/ApprovalsView.qml | Reason (optional, sent with a denial) | the placeholder that names a text field
 panel/qml/AuditView.qml | Search what was said or run | the placeholder that names the search field
-panel/qml/ConfigView.qml | How much the AI may do | a settings heading
-panel/qml/ConfigView.qml | Autonomous: acts without asking (risky actions still ask) | a choice in a list, a label with its short gloss
-panel/qml/ConfigView.qml | Supervised: asks about every permission prompt | a choice in a list, a label with its short gloss
 panel/qml/ConfigView.qml | Address, for example http://localhost:11434 | the placeholder that names a text field with an example
 panel/qml/ConfigView.qml | Model, for example gpt-oss:20b | the placeholder that names a text field with an example
-panel/qml/ConfigView.qml | Step up to a fallback when a backend is away | the label of a check box
-panel/qml/ConfigView.qml | Which Backend Does Which Work | a settings heading
 panel/qml/ConfigView.qml | Main (everything without its own choice) | the label of a choice in a list
 panel/qml/DevicesView.qml | Device name, for example my phone | the placeholder that names a text field with an example
 panel/qml/Main.qml | nisse panel window active= | a debug line for the developer log, never shown on screen
 panel/qml/Main.qml | nisse sidebar: Escape handled, docked= | a debug line for the developer log, never shown on screen
-panel/qml/StatusBar.qml | Usage of the Max Account | the heading of a tooltip, followed by figures
 panel/qml/UndoView.qml | Software Installed, Removed or Updated | the name of a kind of change in a list
 panel/qml/UndoView.qml | Go back to before \" | the start of a question that is built from pieces and ends with a question mark
 services/crates/nisse-audit/src/lib.rs | RFC 3339 formatting cannot fail for UTC now | an expect message for developers, never shown
@@ -64,3 +57,25 @@ panel/qml/DesktopChange.qml | What to Change About the Desktop | a placeholder h
 services/crates/nisse-shellmode/src/bin/nisse-shell-mode.rs | The Shipped Desktop Is Back | a notification's title
 services/crates/nisse-shellmode/src/own_shell.rs | Cannot assign to non-existent property | words of Qt's own that are looked for in its log
 packaging/rpm/nisse-installer/nisse-install-notice | Windows Is Locked with BitLocker | a window's title
+panel/qml/ConfigView.qml | Which AI Does Which Work | a heading
+panel/qml/ConfigView.qml | How Much of Your Account Is Used | a heading
+panel/qml/ConfigView.qml | How Free the AI Is | a heading
+panel/qml/ConfigView.qml | Acts by itself, asks before risky things | a choice in a list, and what a row says is chosen
+panel/qml/ConfigView.qml | Asks before every permission | a choice in a list, and what a row says is chosen
+panel/qml/ConfigView.qml | Set up from a Description | a heading
+panel/qml/SessionTabs.qml | The Usual One ( | a choice in a list, completed with the AI's name
+panel/qml/SessionTabs.qml | Keep in the Library | a choice in a list
+panel/qml/Words.js | The model on this computer | a name, the start of the top line
+panel/qml/Words.js | Asked for Your OK | a kind of record
+panel/qml/Words.js | Not Answered in Time | a kind of record
+panel/qml/Words.js | AI of a Chat Changed | a kind of record
+panel/qml/Words.js | Another AI Stepped In | a kind of record
+panel/qml/Words.js | Chats After a Restart | a kind of record
+panel/qml/AuditView.qml | AI may work again | the start of a sentence built from pieces; the full stop is added after the reason
+panel/qml/ConfigView.qml | What It May Do | a group's name
+panel/qml/ConfigView.qml | Go back to how the system was before one | the line under a group's name
+panel/qml/ConfigView.qml | What this computer keeps, without the values | the line under a group's name
+panel/qml/ConfigView.qml | What was chosen at setup, and drives | the line under a group's name
+panel/qml/ConfigView.qml | Export this machine, or set it up from a description | the line under a group's name
+panel/qml/ConfigView.qml | The AIs You Can Use | a heading
+panel/qml/AuditView.qml | All AI was stopped | the start of a sentence built from pieces; the full stop is added after the reason

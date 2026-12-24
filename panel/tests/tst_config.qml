@@ -92,12 +92,52 @@ TestCase {
         secretStub.stored = []
         secretStub.failWith = ""
         view.load()
+        view.group = "ai"
+    }
+
+    // ---- the groups (N-901r)
+    function test_settings_opens_on_a_list_of_groups_that_say_what_is_chosen() {
+        view.group = ""
+        compare(view.groups.length, 8)
+        for (var i = 0; i < view.groups.length; ++i) {
+            verify(findChild(view, "open-" + view.groups[i].id).visible, view.groups[i].id)
+            verify(findChild(view, "group-" + view.groups[i].id) !== null, "every row opens something: " + view.groups[i].id)
+            verify(!findChild(view, "group-" + view.groups[i].id).visible)
+        }
+        compare(findChild(view, "value-ai").text, "Claude")
+        compare(findChild(view, "value-may").text, "Acts by itself, asks before risky things")
+        compare(findChild(view, "value-devices").text, "No devices, sync is off")
+        verify(!findChild(view, "saveBar").visible)
+    }
+
+    function test_a_row_opens_its_group_and_back_returns() {
+        view.group = ""
+        waitForPolish(view)
+        wait(20)
+        mouseClick(findChild(view, "open-may"))
+        compare(view.group, "may")
+        compare(findChild(view, "groupTitle").text, "What It May Do")
+        verify(findChild(view, "authorityPicker").visible)
+        verify(!findChild(view, "addBackend").visible)
+        waitForPolish(view)
+        wait(20)
+        mouseClick(findChild(view, "backToGroups"))
+        compare(view.group, "")
+    }
+
+    function test_what_was_changed_and_not_saved_can_be_saved_from_anywhere() {
+        view.setAuthority("supervised")
+        view.group = ""
+        verify(findChild(view, "saveBar").visible)
+        view.revert()
+        verify(!findChild(view, "saveBar").visible)
     }
 
     // N-929: Network Drives is a Settings part of the Unix-like experience only
     function test_network_drives_shows_only_in_the_unix_like_experience() {
         var part = findChild(view, "netDrivesView")
         verify(part)
+        view.group = "computer"
         choiceStub.ownExperience = "windows-like"
         verify(!part.visible)
         choiceStub.ownExperience = "unix-like"
@@ -107,6 +147,7 @@ TestCase {
     }
 
     function test_looking_at_settings_again_asks_for_the_choices_again() {
+        view.group = "computer"
         view.viewing = false
         var before = choiceStub.asked
         view.viewing = true
@@ -125,6 +166,7 @@ TestCase {
         verify(choices)
         compare(choices.store, choiceStub)
         verify(choiceStub.asked > 0)
+        view.group = "computer"
         compare(findChild(view, "choicesHeading").visible, false)
         choiceStub.choices = JSON.stringify([{id: "ssh", title: "Enable SSH Login", kind: "bool", options: [], effective: false}])
         compare(findChild(view, "choicesHeading").visible, true)
@@ -210,6 +252,7 @@ TestCase {
 
     function test_the_kind_picker_offers_every_kind_the_daemon_knows() {
         compare(view.backendKinds.join(","), "max,ollama,api,codex,antigravity,grok")
+        compare(findChild(view, "kind-1").currentText, "Local Model (Ollama)", "in plain words")
     }
 
     function test_going_back_to_ollama_gives_it_the_local_address_again() {
@@ -444,11 +487,12 @@ TestCase {
         compare(Object.keys(stub.saved[0].routes).length, 0)
     }
 
-    function test_a_missing_settings_file_says_these_are_the_defaults() {
+    function test_a_missing_settings_file_is_no_warning() {
+        // N-901r: every new computer has none, and Settings opened with an orange line about it
         stub.reply = { config: baseConfig(), source: "default", error: null, path: "/p" }
         view.load()
-        verify(findChild(view, "sourceNote").visible)
-        verify(findChild(view, "sourceNote").text.indexOf("defaults") >= 0)
+        verify(!findChild(view, "sourceNote").visible)
+        verify(findChild(view, "pathNote").text.indexOf("defaults") >= 0)
     }
 
     function test_a_broken_file_says_why_and_that_saving_replaces_it() {
@@ -466,6 +510,7 @@ TestCase {
 
     function test_the_plain_words_about_terminal_sessions_say_how_to_stop_the_recording() {
         // N-518a: behind the help button beside the section's name, not a paragraph
+        view.group = "may"
         var help = findChild(view, "terminalNote")
         verify(help.visible && help.toolTipText !== undefined, "a help button")
         var text = help.toolTipText
@@ -476,11 +521,13 @@ TestCase {
 
     function test_each_section_explains_itself_behind_a_help_button() {
         // N-518a (Bert, 2026-12-06): the section's name on screen, its explanation behind the help button beside it
-        var names = ["help_remote", "help_devices", "help_setup", "help_export", "help_secrets", "help_history", "help_jobs", "terminalNote"]
-        for (var i = 0; i < names.length; ++i) {
-            var h = findChild(view, names[i])
-            verify(h !== null, names[i])
-            verify(h.visible && h.toolTipText.length > 20, names[i] + ": " + h.toolTipText)
+        var at = { help_remote: "devices", help_devices: "devices", help_setup: "move", help_export: "move", help_secrets: "keys", help_history: "undo",
+                   help_jobs: "jobs", terminalNote: "may" }
+        for (var name in at) {
+            view.group = at[name]
+            var h = findChild(view, name)
+            verify(h !== null, name)
+            verify(h.visible && h.toolTipText.length > 20, name + ": " + h.toolTipText)
         }
         verify(findChild(view, "help_remote").toolTipText.indexOf("Claude's own") >= 0, "the remote access section explains whose sessions")
         verify(findChild(view, "help_devices").toolTipText.indexOf("full access") >= 0)
@@ -490,8 +537,8 @@ TestCase {
 
     function test_the_other_switches_are_here_too() {
         verify(findChild(view, "remoteSwitch") !== null)
-        verify(findChild(view, "killButton") !== null)
-        verify(findChild(view, "usage") !== null || findChild(view, "usageLine") !== null)
+        verify(findChild(view, "usageFull").visible, "the use of the account, in full")
+        compare(findChild(view, "killButton"), null, "Stop All AI is at the top of every page already")
     }
 
     function test_the_file_location_is_shown() {

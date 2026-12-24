@@ -93,7 +93,7 @@ impl Tool for Ask {
         json!({"type": "object", "properties": {"name": {"type": "string"}, "why": {"type": "string"}}, "required": ["name", "why"]})
     }
     fn undo(&self) -> &'static str {
-        "The person can remove the secret in Settings, under Secrets."
+        "The person can remove the secret in Settings, under Passwords and Keys."
     }
     fn guard(&self, _input: &Value) -> Guard {
         // the person answers it themselves in the panel

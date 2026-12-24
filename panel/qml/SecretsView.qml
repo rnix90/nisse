@@ -8,7 +8,7 @@ import QtQuick.Layouts
 // listed where it lives. The ledger comes from the daemon (ListSecrets).
 ColumnLayout {
     id: root
-    // shown behind the help button beside "Secrets" in Settings
+    // shown behind the help button beside "Passwords and Keys" in Settings
     readonly property string explanation: "Every password, key and login this computer keeps, without the values. Claude can use "
         + "the ones under For Claude by name, without seeing them. The rest belong to other programs. Export takes them all."
     property var client

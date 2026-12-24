@@ -26,13 +26,13 @@ def good(kind="installed", size=(1920, 1080)):
 
 
 def test_the_approved_mocks_pass_their_own_check():
-    for kind, rows in (("installed", 4), ("live", 3)):
+    for kind, rows in (("installed", 4), ("live", 4)):  # Basic Graphics Mode is a row of both since N-901d
         r = gc.check_menu(good(kind), rows=rows)
         assert r.ok, (kind, r.problems)
 
 
 def test_the_number_of_rows_is_checked():
-    r = gc.check_menu(good("live"), rows=4)
+    r = gc.check_menu(good("live"), rows=3)
     assert not r.ok and any("row" in p for p in r.problems), r.problems
     r = gc.check_menu(good("installed"), rows=3)
     assert not r.ok and any("row" in p for p in r.problems), r.problems
@@ -120,7 +120,7 @@ def test_a_row_whose_words_sit_to_the_left_is_refused():
     strip = img.crop((box[0] + 20, box[1] + 10, box[2] - 20, box[3] - 10))
     ImageDraw.Draw(img).rectangle((box[0] + 20, box[1] + 10, box[2] - 20, box[3] - 10), fill=INK)
     img.paste(strip, (box[0] + 20 - 160, box[1] + 10))
-    r = gc.check_menu(img, rows=3)
+    r = gc.check_menu(img, rows=4)
     assert not r.ok and any("centered" in p for p in r.problems), r.problems
 
 
@@ -129,7 +129,7 @@ def test_a_row_with_the_words_a_few_pixels_off_is_still_accepted():
     box = gc.row_box(1)
     strip = img.crop((box[0] + 20, box[1] + 10, box[2] - 20, box[3] - 10))
     img.paste(strip, (box[0] + 20 - 10, box[1] + 10))
-    assert gc.check_menu(img, rows=3).ok
+    assert gc.check_menu(img, rows=4).ok
 
 
 

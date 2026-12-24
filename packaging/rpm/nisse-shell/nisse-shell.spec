@@ -5,7 +5,7 @@
 
 Name:           nisse-shell
 Version:        0.1
-Release:        13%{?dist}
+Release:        14%{?dist}
 Summary:        The AI Native shell: three columns instead of a desktop
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -87,6 +87,9 @@ install -Dpm 0644 $shell/86-nisse-shell.preset %{buildroot}%{_prefix}/lib/system
 %{_prefix}/lib/systemd/user-preset/86-nisse-shell.preset
 
 %changelog
+* Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-14
+- The headings of the AI Native desktop's three columns stand on one line (N-901r)
+
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-13
 - Change This for the desktop itself: the person's own version of it, which does not outlive an update of nisse that it does not fit, and Meta+Ctrl+Backspace to bring the shipped one back (N-940g)
 - The mode manager starts Plasma's shell again through its own unit (N-940g)

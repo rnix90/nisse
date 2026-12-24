@@ -40,23 +40,52 @@ ColumnLayout {
         errorText = client.releaseKillSwitch()
     }
 
+    // One row on every page (N-901r): which AI and how free it is, that it is using the screen, and the button, always in the
+    // same corner.
     RowLayout {
         Layout.fillWidth: true
-        Layout.margins: 4
+        Layout.margins: 8
+        Layout.leftMargin: 12
         visible: !root.engaged
-        Label {
-            objectName: "screenUse"
-            text: "AI Is Using the Screen"
-            color: "#e0623f"
-            visible: root.client ? root.client.screenInUse === true : false
+        spacing: 8
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 0
+            StatusBar {
+                Layout.fillWidth: true
+                client: root.client
+            }
+            Label {
+                objectName: "screenUse"
+                text: "AI Is Using the Screen"
+                color: "#f28463"
+                visible: root.client ? root.client.screenInUse === true : false
+            }
         }
-        Item { Layout.fillWidth: true }
         Button {
+            id: stopButton
             objectName: "killButton"
             text: "Stop All AI"
             visible: !root.engaged
-            palette.button: "#e0623f"
-            palette.buttonText: "#f6f2e9"
+            // drawn here: the desktop's button style takes no color from the panel, so the button that was meant to stand out
+            // was as gray as any other (N-901r)
+            leftPadding: 12
+            rightPadding: 12
+            topPadding: 6
+            bottomPadding: 6
+            contentItem: Label {
+                text: stopButton.text
+                color: stopButton.down || stopButton.hovered ? "#1b2330" : "#f28463"
+                font.bold: true
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
+            background: Rectangle {
+                radius: 6
+                color: stopButton.down ? "#bd573c" : (stopButton.hovered ? "#e37353" : "transparent")
+                border.color: stopButton.visualFocus ? "#f6f2e9" : "#e0623f"
+                border.width: stopButton.visualFocus ? 2 : 1
+            }
             onClicked: root.stop()
         }
     }

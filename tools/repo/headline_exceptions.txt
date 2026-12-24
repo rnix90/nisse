@@ -8,14 +8,9 @@ packaging/rpm/nisse-update/nisse-update-notice | nisse undid the last update | a
 packaging/rpm/nisse-update/nisse-update-notice | Your undo is done | a notification title (Bert 2026-11-26: titles stay as they are)
 packaging/rpm/nisse-update/nisse-update-notice | It failed its checks | the first piece of the notice body, a sentence built from pieces
 panel/qml/AuditView.qml | MMM d, HH:mm | a date format, not text
-panel/qml/AuditView.qml | MMM d HH:mm:ss | a date format, not text
-panel/qml/ConfigView.qml | Max account | a value that sits inside a sentence ("This session runs on Max account"), like "this computer"
-panel/qml/ConfigView.qml | An approval waits | the first piece of the sentence "An approval waits N seconds for an answer, then counts as denied"
 panel/qml/ConfigView.qml | Model, for example gpt-oss:20b | a placeholder that names a text field with an example
-panel/qml/ConfigView.qml | If away, use | the first piece of a sentence built around a choice box
 panel/qml/DevicesView.qml | MMM d, HH:mm | a date format, not text
 panel/qml/SessionTabs.qml | MMM d, HH:mm | a date format, not text
-panel/qml/SessionTabs.qml | Max account | a value that sits inside a sentence ("This session runs on Max account"), like "this computer"
 panel/qml/UndoView.qml | MMM d, yyyy | a date format, not text
 panel/src/ApprovalNotifier.cpp | nisse needs you | a notification title (Bert 2026-11-26: titles stay as they are)
 panel/src/main.cpp | nisse key press | a debug line for the developer log, never shown on screen
@@ -33,7 +28,6 @@ services/crates/nisse-extras/src/live.rs | Prepare transaction | dnf5's own step
 panel/src/AiSetup.cpp | Sign In to %1 | a card heading: %1 is the product name (Claude Code), in headline case once filled in
 panel/src/AiSetup.cpp | Set Up %1 | a card heading and button: %1 is the product name (Claude Code), in headline case once filled in
 panel/qml/ConfigView.qml | Provider account | a value that sits inside a sentence, like "Max account" and "this computer"
-panel/qml/SessionTabs.qml | Provider account | a value that sits inside a sentence, like "Max account" and "this computer"
 panel/qml/ConfigView.qml | Key from the provider | a placeholder hint in an empty text box, not a heading
 packaging/rpm/nisse-welcome/nisse-claude-setup-autostart.desktop | Set Up Your AI | a phrasal verb: Set Up keeps its capital as the wording Bert chose for the AI setup window (N-901n item 2), like Set Up %1
 packaging/rpm/nisse-welcome/nisse-claude-setup.desktop | Set Up Your AI | a phrasal verb: Set Up keeps its capital as the wording Bert chose for the AI setup window (N-901n item 2), like Set Up %1
@@ -46,3 +40,8 @@ services/crates/nisse-shellmode/src/own_shell.rs | Unexpected token | words of Q
 services/crates/nisse-shellmode/src/own_shell.rs | Cannot assign to non-existent property | words of Qt's own that are looked for in its log
 services/crates/nisse-shellmode/src/own_shell.rs | Invalid property assignment | words of Qt's own that are looked for in its log
 services/crates/nisse-shellmode/src/own_shell.rs | Syntax error | words of Qt's own that are looked for in its log
+panel/qml/AuditView.qml | All AI was stopped | the start of a sentence built from pieces
+panel/qml/AuditView.qml | AI may work again | the start of a sentence built from pieces
+panel/qml/ConfigView.qml | Asks before every permission | what a row says is chosen, in words
+panel/qml/ConfigView.qml | A question waits | the start of a sentence with a number box in it
+panel/qml/Words.js | The model on this computer | the start of a sentence built from pieces

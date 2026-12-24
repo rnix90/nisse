@@ -23,6 +23,31 @@ TestCase {
         signal failed(string session, string message)
         signal activity(string session, string text)
         property int pendingCount: 0
+        signal approvalChanged(string id, string state)
+        property var waiting: []
+        property var allowed: []
+        property var refused: []
+        property string failWith: ""
+        function approvals(state) { return waiting.map(function (a) { return JSON.stringify(a) }) }
+        function drop(id) {
+            waiting = waiting.filter(function (a) { return a.id !== id })
+            pendingCount = waiting.length
+            approvalChanged(id, "done")
+        }
+        function approve(id) {
+            if (failWith !== "")
+                return failWith
+            allowed.push(id)
+            drop(id)
+            return ""
+        }
+        function deny(id, reason) { refused.push([id, reason]); drop(id); return "" }
+        function ask(id, session, detail, summary) {
+            waiting = waiting.concat([{ id: id, session: session, asked_by: "guardrail", tool: "Bash", summary: summary || "Bash: rm -r old", detail: detail || {},
+                                        asked_at: 0, expires_at: Math.floor(Date.now() / 1000) + 890, state: "pending" }])
+            pendingCount = waiting.length
+            approvalChanged(id, "pending")
+        }
         function newSession() { return nextSession }
         function send(session, text) { sent.push([session, text]) }
         function auditTail(n) { return [] }
@@ -47,7 +72,12 @@ TestCase {
         stub.cancelled = []
         stub.nextSession = "s1"
         stub.authorityLabel = "autonomous"
+        stub.waiting = []
+        stub.allowed = []
+        stub.refused = []
+        stub.failWith = ""
         stub.pendingCount = 0
+        findChild(chat, "answerCard").settleMs = 0
     }
 
     function test_text_typed_and_not_sent_is_a_draft() {
@@ -162,10 +192,10 @@ TestCase {
     }
 
     function test_status_bar_shows_the_authority() {
-        var label = findChild(bar, "authority")
-        compare(label.text, "Authority: autonomous")
+        var label = findChild(bar, "who")
+        compare(label.text, "Claude acts by itself")
         stub.authorityLabel = "supervised"
-        compare(label.text, "Authority: supervised")
+        compare(label.text, "Claude asks first")
     }
 
     function test_an_unknown_session_error_drops_the_dead_session_id() {
@@ -274,23 +304,97 @@ TestCase {
         compare(findChild(chat, "approvalBanner").visible, false)
     }
 
-    function test_the_chat_says_when_an_action_waits_for_the_persons_ok() {
+    // ---- the answer is given in the chat (N-901r)
+
+    function test_a_request_of_this_chat_is_asked_in_plain_words_right_there() {
         chat.submit("hi")
-        stub.pendingCount = 1
+        var card = findChild(chat, "answerCard")
+        verify(!card.visible)
+        stub.ask("a1", "s1", { category: "delete", reason: "rm -r deletes a folder and everything in it", tool_input: { command: "rm -r ~/old" } })
+        verify(card.visible)
+        compare(findChild(card, "cardWants").text, "The AI wants to delete something.")
+        compare(findChild(card, "cardSubject").text, "rm -r ~/old")
+        compare(findChild(card, "cardWhy").text, "Rm -r deletes a folder and everything in it. nisse may not be able to bring it back.")
+        compare(findChild(card, "cardWait").text, "nisse waits 15 minutes for your answer. After that it counts as no.")
+        verify(!findChild(chat, "approvalBanner").visible, "nothing waits anywhere else")
+    }
+
+    function test_allow_answers_the_daemon_and_the_card_goes() {
+        chat.submit("hi")
+        stub.ask("a1", "s1")
+        mouseClick(findChild(chat, "approve"))
+        compare(stub.allowed.join(","), "a1")
+        verify(!findChild(chat, "answerCard").visible)
+    }
+
+    function test_dont_allow_sends_what_the_person_wrote_under_details() {
+        chat.submit("hi")
+        stub.ask("a1", "s1")
+        verify(!findChild(chat, "reason").visible)
+        mouseClick(findChild(chat, "cardDetails"))
+        verify(findChild(chat, "reason").visible)
+        findChild(chat, "reason").text = "keep my photos"
+        mouseClick(findChild(chat, "deny"))
+        compare(stub.refused[0][0], "a1")
+        compare(stub.refused[0][1], "keep my photos")
+    }
+
+    function test_the_next_request_cannot_be_allowed_by_the_second_half_of_a_double_click() {
+        chat.submit("hi")
+        stub.ask("a1", "s1")
+        stub.ask("a2", "s1")
+        compare(findChild(chat, "moreRequests").text, "One more question comes after this one.")
+        findChild(chat, "answerCard").settleMs = 200
+        mouseClick(findChild(chat, "approve"))
+        mouseClick(findChild(chat, "approve"))
+        compare(stub.allowed.join(","), "a1")
+        tryVerify(function () { return findChild(chat, "approve").enabled })
+        mouseClick(findChild(chat, "approve"))
+        compare(stub.allowed.join(","), "a1,a2")
+    }
+
+    function test_a_refusal_from_the_daemon_is_said_on_the_card() {
+        chat.submit("hi")
+        stub.ask("a1", "s1")
+        stub.failWith = "already answered by phone"
+        mouseClick(findChild(chat, "approve"))
+        verify(findChild(chat, "cardError").visible)
+        compare(findChild(chat, "cardError").text, "already answered by phone")
+    }
+
+    function test_a_plain_permission_prompt_claims_nothing_it_does_not_know() {
+        chat.submit("hi")
+        stub.ask("a1", "s1", { tool_name: "Read", input: { file_path: "/etc/hosts" } })
+        compare(findChild(chat, "cardWants").text, "The AI asks if it may do this.")
+        compare(findChild(chat, "cardSubject").text, "/etc/hosts")
+        verify(!findChild(chat, "cardWhy").visible)
+    }
+
+    function test_a_request_in_a_programs_own_words_is_asked_in_them() {
+        chat.submit("hi")
+        stub.ask("a1", "s1", { command: "gio trash old.rpm" }, "Move 14 installers to the trash")
+        compare(findChild(chat, "cardWants").text, "Move 14 installers to the trash.")
+        compare(findChild(chat, "cardSubject").text, "gio trash old.rpm")
+    }
+
+    function test_a_request_of_another_chat_is_said_and_shown_elsewhere() {
+        chat.submit("hi")
+        stub.ask("b1", "s9")
+        verify(!findChild(chat, "answerCard").visible)
         var banner = findChild(chat, "approvalBanner")
         compare(banner.visible, true)
-        compare(findChild(chat, "approvalBannerText").text, "The AI needs your OK before it goes on.")
-        stub.pendingCount = 3
-        compare(findChild(chat, "approvalBannerText").text, "The AI needs your OK on 3 actions before it goes on.")
-        stub.pendingCount = 0
+        compare(findChild(chat, "approvalBannerText").text, "The AI waits for your answer in another chat.")
+        stub.ask("b2", "s9")
+        compare(findChild(chat, "approvalBannerText").text, "The AI waits for 2 answers in other chats.")
+        stub.drop("b1"); stub.drop("b2")
         compare(banner.visible, false)
     }
 
     function test_the_banner_has_a_button_that_opens_the_approvals() {
         reviewSpy.clear()
-        stub.pendingCount = 1
+        stub.ask("b1", "s9")
         var button = findChild(chat, "approvalReview")
-        compare(button.text, "Review")
+        compare(button.text, "Show")
         button.clicked()
         compare(reviewSpy.count, 1)
     }

@@ -541,37 +541,57 @@ TestCase {
 
     // ---- what happens after a reboot, and the library (N-208)
 
-    function test_a_new_tab_says_it_is_kept_in_the_library_after_a_reboot() {
+    // ---- what is set once in a while is under Chat Options (N-901r): it took two rows above every conversation
+    function test_the_options_are_folded_away_until_asked_for() {
         stub.add(false)
         tabs.refresh()
-        compare(findChild(tabs, "keepToggle").text, "After a reboot: keep in library")
+        verify(!findChild(tabs, "optionsArea").visible)
+        mouseClick(findChild(tabs, "chatOptions"))
+        verify(findChild(tabs, "optionsArea").visible)
+        verify(findChild(tabs, "backendPicker").visible)
+        mouseClick(findChild(tabs, "chatOptions"))
+        verify(!findChild(tabs, "optionsArea").visible)
     }
 
-    function test_clicking_the_toggle_cycles_library_always_drop_and_tells_the_daemon() {
+    function test_rename_is_an_option_too() {
+        stub.add(false, "Taxes")
+        tabs.refresh()
+        tabs.showOptions = true
+        mouseClick(findChild(tabs, "renameButton"))
+        verify(findChild(tabs, "renameField").visible)
+        compare(findChild(tabs, "renameField").text, "Taxes")
+        tabs.cancelRename()
+    }
+
+    function test_a_new_tab_says_it_is_kept_in_the_library_after_a_restart() {
         stub.add(false)
         tabs.refresh()
-        var toggle = findChild(tabs, "keepToggle")
-        mouseClick(toggle)
+        compare(findChild(tabs, "keepPicker").currentText, "Keep in the Library")
+    }
+
+    function test_what_a_restart_does_is_picked_and_the_daemon_told() {
+        stub.add(false)
+        tabs.refresh()
+        var picker = findChild(tabs, "keepPicker")
+        tabs.setKeep("always")
         compare(stub.keepSet[0][1], "always")
-        compare(toggle.text, "After a reboot: keep open")
-        mouseClick(toggle)
+        compare(picker.currentText, "Keep Open")
+        tabs.setKeep("drop")
         compare(stub.keepSet[1][1], "drop")
-        compare(toggle.text, "After a reboot: drop")
-        mouseClick(toggle)
-        compare(stub.keepSet[2][1], "library")
-        compare(toggle.text, "After a reboot: keep in library")
-        compare(stub.keepSet[2][0], "s1")
+        compare(picker.currentText, "Delete")
+        tabs.setKeep("library")
+        compare(picker.currentText, "Keep in the Library")
     }
 
-    function test_the_toggle_follows_the_selected_tab() {
+    function test_the_picker_of_a_restart_follows_the_selected_tab() {
         stub.add(false); stub.add(false)
         stub.setKeepMode("s1", "drop")
         stub.keepSet = []
         tabs.refresh()
         tabs.select("s1")
-        compare(findChild(tabs, "keepToggle").text, "After a reboot: drop")
+        compare(findChild(tabs, "keepPicker").currentText, "Delete")
         tabs.select("s2")
-        compare(findChild(tabs, "keepToggle").text, "After a reboot: keep in library")
+        compare(findChild(tabs, "keepPicker").currentText, "Keep in the Library")
     }
 
     function test_library_sessions_are_not_tabs_but_are_listed_in_the_library() {
@@ -639,7 +659,7 @@ TestCase {
         tabs.refresh()
         var texts = tabs.backendChoices.map(function (c) { return c.text })
         stub.backendList = before // the stub is shared with the other tests
-        verify(texts[texts.length - 1].indexOf("openai") >= 0 && texts[texts.length - 1].indexOf("Provider account") >= 0, texts[texts.length - 1])
+        verify(texts[texts.length - 1].indexOf("openai") >= 0 && texts[texts.length - 1].indexOf("a provider's account") >= 0, texts[texts.length - 1])
     }
 
     function test_the_picker_offers_the_default_and_every_configured_backend() {
@@ -647,8 +667,8 @@ TestCase {
         tabs.refresh()
         var texts = tabs.backendChoices.map(function (c) { return c.text })
         compare(texts.length, 4)
-        compare(texts[0], "Default (max)")
-        verify(texts[1].indexOf("max") >= 0 && texts[1].indexOf("Max account") >= 0, texts[1])
+        compare(texts[0], "The Usual One (Claude)")
+        compare(texts[1], "Claude, your Claude account")
         verify(texts[2].indexOf("here") >= 0 && texts[2].indexOf("this computer") >= 0, texts[2])
         verify(texts[3].indexOf("desk") >= 0 && texts[3].indexOf("another computer") >= 0, texts[3])
         compare(findChild(tabs, "backendPicker").count, 4)
@@ -688,20 +708,18 @@ TestCase {
         compare(findChild(tabs, "backendPicker").currentIndex, 3)
     }
 
-    function test_a_tab_on_a_local_backend_says_so_in_its_label_row() {
+    function test_a_chat_on_another_ai_has_no_note_above_it() {
         stub.add(false)
         stub.setSessionBackend("s1", "here")
         tabs.refresh()
-        compare(tabs.backendNote, "This session runs on here (this computer).")
-        tabs.chooseBackend("")
-        compare(tabs.backendNote, "")
+        compare(tabs.backendNote, "", "Chat Options says which; a note is for what is wrong")
     }
 
     function test_a_session_pointed_at_a_backend_that_is_gone_is_shown_as_missing() {
         stub.add(false)
         stub.setSessionBackend("s1", "ghost")
         tabs.refresh()
-        verify(tabs.backendNote.indexOf("ghost") >= 0 && tabs.backendNote.indexOf("not in the configuration") >= 0, tabs.backendNote)
+        verify(tabs.backendNote.indexOf("ghost") >= 0 && tabs.backendNote.indexOf("not in Settings any more") >= 0, tabs.backendNote)
     }
 
     function test_with_the_daemon_unreachable_there_is_no_picker_to_show() {

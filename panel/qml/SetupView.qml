@@ -8,7 +8,7 @@ import QtQuick.Layouts
 // first; the progress and the summary are in that chat. Running it again after a change is the same button.
 ColumnLayout {
     id: root
-    // shown behind the help button beside "Setup" in Settings
+    // shown behind the help button beside "Set up from a Description" in Settings
     readonly property string explanation: "Describe what you want on this computer, such as the apps you use, your printer or "
         + "your network, and Claude sets it up in a chat called Setup. The description stays on this computer. Never put a "
         + "password in it: Claude asks for those in a password box."

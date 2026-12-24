@@ -13,6 +13,8 @@ RowLayout {
     signal changeRequested
 
     spacing: Theme.gap
+    // the same height with and without the button, so the columns' headings stand on one line (N-901r)
+    Layout.minimumHeight: Theme.target
     Text {
         Layout.fillWidth: true
         text: root.title

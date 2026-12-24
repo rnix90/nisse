@@ -7,7 +7,7 @@ import QtQuick.Layouts
 // it. The jobs live in the daemon (ListJobs, RemoveJob); this view shows them.
 ColumnLayout {
     id: root
-    // shown behind the help button beside "Quiet Jobs" in Settings
+    // shown behind the help button beside "Automatic Jobs" in Settings
     readonly property string intro: "Jobs Claude set up to run on a schedule, such as a weekly cleanup. They work quietly; "
         + "a failed run shows here. Stop deletes a job."
     property var client

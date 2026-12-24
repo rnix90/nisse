@@ -1,6 +1,7 @@
 # The panel redesign (N-901r): research and proposal
 
-2026-12-24. Status: PROPOSED, Bert chooses. Drawings: `options.png` (three ways), `one-column.png` (every page of the recommended one), both made from `mock.html`. `today.png` is
+2026-12-24. Status: **Bert chose A, Tidy (2026-12-24); BUILT the same day** (nisse-panel 0.1-69, nisse-shell 0.1-14), pictures from a live session in
+`built-pages.png` and `built-settings.png`; what A does and leaves out is at the end. Drawings: `options.png` (three ways), `one-column.png` (every page of the recommended one), both made from `mock.html`. `today.png` is
 the panel as it is, taken from a live session with `tools/vm/panel_shots.py`.
 
 ## What is wrong today
@@ -69,3 +70,22 @@ What does not change: the daemon's protocol for approvals, the audit log's file,
 
 Five steps, each with its own tests, all before the next ISO: the header and the chat list; the answer card and its "taken back" words from the daemon; the box and the new chat;
 Activity; Settings. Then the picture script again beside `one-column.png`.
+
+(The two sections above are B's, which was not chosen. They stay as the record of what a later step could take from.)
+
+## What was built (A)
+
+- **One row at the top of every page**: "Claude acts by itself, 34% of 5 hours used" and Stop All AI, which now is drawn by the panel and stands out. The usage is the fuller of the two
+  windows; all of it is in the tooltip and under Settings, Your AI.
+- **Chat Options** (the three dots at the end of the tabs): the chat's AI, what a restart does to it, its name. They took two rows above every conversation.
+- **The answer card**, in the chat the request belongs to and on the Approvals page: what the AI wants by the guard's category, the command or file, why, whether it can be taken back
+  where that is known, Allow, Don't Allow, Details. Requests of another chat are said in one line with Show. One request at a time; after an answer the next one takes no press for
+  0.6 seconds, so a double click cannot allow two things. A program's own words ("Move 14 installers to the trash") are the question where there are any.
+- **Settings** opens on eight groups that each say what is chosen; Save is in reach wherever something was changed. A computer without a settings file no longer opens on a warning.
+  Kill Switch and Usage left the page: both are at the top of every page.
+- **The audit log** says what a record is in plain words and never prints raw JSON in the list (press a record for all of it); its filters are behind Filter, which counts the set ones.
+- **Plain words** in one place, `panel/qml/Words.js`: AI for backend, asks first for supervised, and so on. The daemon's names and the settings file keep theirs.
+- The desktop's three column headings stand on one line.
+
+Left out, being B's: one Activity page with Undo beside each thing, the list of chats in place of the tabs, suggestions in an empty chat, Send and a taller box, changes that apply
+without Save, Search in Settings. Faults 6 and 8 of the list at the top therefore stand.

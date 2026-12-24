@@ -198,7 +198,7 @@ ColumnLayout {
         function onDone(session) { if (root.visible && !root.confirming && !root.restarting) root.refresh() }
     }
 
-    // root.intro is shown behind the help button beside "System History" in Settings (N-518a)
+    // root.intro is shown behind the help button beside "Undo System Changes" in Settings (N-518a)
 
     Label {
         objectName: "errorNote"

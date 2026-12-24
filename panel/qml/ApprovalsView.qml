@@ -2,6 +2,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Words.js" as Words
 
 // The approvals queue (N-205): what is waiting for a person, the detail of one, approve and deny, and a short history.
 // All state lives in the daemon; this view lists it and sends the decision as the "desktop" device.
@@ -103,7 +104,7 @@ Item {
         lines.push("Asked by: " + a.asked_by)
         lines.push("Tool: " + a.tool)
         if (a.session)
-            lines.push("Session: " + a.session)
+            lines.push("Chat: " + a.session)
         var d = a.detail || {}
         if (d.category)
             lines.push("Category: " + d.category)
@@ -118,21 +119,12 @@ Item {
         if (a.state === "pending")
             lines.push("Waiting: " + expiresIn(nowSecs, a.expires_at))
         else if (a.state === "approved")
-            lines.push("Approved by " + (a.decided_by || "someone"))
+            lines.push("Allowed by " + (a.decided_by || "someone"))
         else if (a.state === "denied")
-            lines.push("Denied by " + (a.decided_by || "someone") + (a.reason ? ": " + a.reason : ""))
+            lines.push("Not allowed by " + (a.decided_by || "someone") + (a.reason ? ": " + a.reason : ""))
         else
-            lines.push("This request expired.")
+            lines.push("Nobody answered in time, so it was not allowed.")
         return lines.join("\n")
-    }
-
-    function decide(approve) {
-        if (!selected || selected.state !== "pending")
-            return
-        var err = approve ? client.approve(selected.id) : client.deny(selected.id, reasonField.text)
-        reasonField.text = ""
-        refresh()
-        errorText = err
     }
 
     Component.onCompleted: refresh()
@@ -178,16 +170,25 @@ Item {
         ListView {
             objectName: "pendingList"
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(contentHeight, 160)
+            Layout.preferredHeight: Math.min(contentHeight, root.height * 0.7)
             clip: true
             visible: root.pendingTotal > 0
             model: root.pendingItems
-            delegate: ItemDelegate {
+            spacing: 8
+            delegate: AnswerCard {
                 required property var modelData
+                objectName: "card-" + modelData.id
                 width: ListView.view.width
-                highlighted: modelData.id === root.selectedId
-                text: modelData.summary + "  (" + root.expiresIn(root.nowSecs, modelData.expires_at) + ")"
-                onClicked: root.select(modelData.id)
+                client: root.client
+                approval: modelData
+                nowSecs: root.nowSecs
+                settleMs: 0 // each request keeps its own place here
+                onAnswered: {
+                    var said = errorText
+                    var view = root // the card is gone once the list is read again
+                    view.refresh()
+                    view.errorText = said
+                }
             }
         }
 
@@ -203,27 +204,6 @@ Item {
                     visible: root.selected !== null
                     wrapMode: Text.Wrap
                     text: root.describe(root.selected)
-                }
-                TextField {
-                    id: reasonField
-                    objectName: "reason"
-                    Layout.fillWidth: true
-                    placeholderText: "Reason (optional, sent with a denial)"
-                    visible: root.selected !== null && root.selected.state === "pending"
-                }
-                RowLayout {
-                    Button {
-                        objectName: "approve"
-                        text: "Approve"
-                        enabled: root.selected !== null && root.selected.state === "pending"
-                        onClicked: root.decide(true)
-                    }
-                    Button {
-                        objectName: "deny"
-                        text: "Deny"
-                        enabled: root.selected !== null && root.selected.state === "pending"
-                        onClicked: root.decide(false)
-                    }
                 }
             }
         }
@@ -253,7 +233,7 @@ Item {
                 required property var modelData
                 width: ListView.view.width
                 highlighted: modelData.id === root.selectedId
-                text: modelData.state + " by " + (modelData.decided_by || "?") + ": " + modelData.summary
+                text: Words.recordKind("approval-" + modelData.state) + ": " + modelData.summary
                 onClicked: root.select(modelData.id)
             }
         }

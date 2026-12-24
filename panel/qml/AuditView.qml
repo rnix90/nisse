@@ -2,6 +2,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Words.js" as Words
 
 // The audit log (N-217): everything the AI said and did on this computer, searchable. The daemon does the searching (any
 // other client can ask it the same way); this shows the newest records first, 100 at a time, and exports what matches.
@@ -18,6 +19,11 @@ Item {
     property string sessionFilter: ""
     property real rangeSeconds: 0         // 0 means any time
 
+    // the filters are folded away until asked for (N-901r); the button says how many are set
+    property bool filtering: false
+    readonly property int filterCount: (sourceFilter !== "" ? 1 : 0) + (kindFilter !== "" ? 1 : 0) + (sessionFilter !== "" ? 1 : 0)
+        + (rangeSeconds > 0 ? 1 : 0) + (toolText.text.trim() !== "" ? 1 : 0)
+
     property var records: []
     property int total: 0
     property int offset: 0
@@ -25,13 +31,13 @@ Item {
     property int expanded: -1
     property string errorText: ""
     property string exportText: ""
-    property var sessionChoices: [{ text: "All Sessions", value: "" }]
+    property var sessionChoices: [{ text: "All Chats", value: "" }]
 
     readonly property var kinds: ["", "message", "tool", "approval-requested", "approval-approved", "approval-denied",
         "approval-expired", "cancel", "kill-switch", "remote-access", "session-closed", "session-backend", "backend-fallback", "config-changed"]
 
     function loadSessions() {
-        var choices = [{ text: "All Sessions", value: "" }]
+        var choices = [{ text: "All Chats", value: "" }]
         var lines = client && client.sessions ? client.sessions() : []
         for (var i = 0; i < lines.length; ++i) {
             try {
@@ -123,9 +129,9 @@ Item {
         } else if (r.kind.indexOf("approval-") === 0) {
             s = d.summary ? d.summary : (d.tool ? d.tool : "")
         } else if (r.kind === "kill-switch") {
-            s = (d.engaged ? "engaged" : "released") + (d.reason ? " (" + d.reason + ")" : "")
+            s = (d.engaged ? "All AI was stopped" : "AI may work again") + (d.reason ? " (" + d.reason + ")" : "") + "."
         } else {
-            s = r.kind + " " + JSON.stringify(d)
+            s = Words.pairs(d)
         }
         return clip(s.replace(/\s+/g, " ").trim(), 200)
     }
@@ -186,19 +192,30 @@ Item {
         anchors.margins: 8
         spacing: 6
 
-        TextField {
-            id: searchText
-            objectName: "searchText"
+        RowLayout {
             Layout.fillWidth: true
-            placeholderText: "Search what was said or run"
-            onAccepted: root.search()
+            TextField {
+                id: searchText
+                objectName: "searchText"
+                Layout.fillWidth: true
+                placeholderText: "Search what was said or run"
+                onAccepted: root.search()
+            }
+            Button {
+                objectName: "filterButton"
+                checkable: true
+                checked: root.filtering
+                text: root.filterCount > 0 ? "Filter (" + root.filterCount + ")" : "Filter"
+                onToggled: root.filtering = checked
+            }
         }
         RowLayout {
             Layout.fillWidth: true
+            visible: root.filtering
             PageComboBox {
                 objectName: "sourceBox"
                 Layout.fillWidth: true
-                model: ["Any Source", "Daemon Sessions", "Terminal Sessions"]
+                model: ["Any Source", "Chats in nisse", "Terminal Sessions"]
                 currentIndex: root.sourceFilter === "terminal" ? 2 : (root.sourceFilter === "daemon" ? 1 : 0)
                 onActivated: { root.sourceFilter = currentIndex === 2 ? "terminal" : (currentIndex === 1 ? "daemon" : ""); root.search() }
             }
@@ -212,6 +229,7 @@ Item {
         }
         RowLayout {
             Layout.fillWidth: true
+            visible: root.filtering
             PageComboBox {
                 objectName: "sessionBox"
                 Layout.fillWidth: true
@@ -224,7 +242,7 @@ Item {
             PageComboBox {
                 objectName: "kindBox"
                 Layout.fillWidth: true
-                model: root.kinds.map(function (k) { return k === "" ? "Any Kind" : k })
+                model: root.kinds.map(function (k) { return k === "" ? "Any Kind" : Words.recordKind(k) })
                 currentIndex: Math.max(0, root.kinds.indexOf(root.kindFilter))
                 onActivated: { root.kindFilter = root.kinds[currentIndex]; root.search() }
             }
@@ -238,6 +256,7 @@ Item {
         }
         RowLayout {
             Layout.fillWidth: true
+            visible: root.filtering
             Button { objectName: "searchButton"; text: "Search"; highlighted: true; onClicked: root.search() }
             Button { objectName: "clearButton"; text: "Clear"; onClicked: { root.clearFilters(); root.search() } }
             Item { Layout.fillWidth: true }
@@ -293,7 +312,7 @@ Item {
                         color: "#f6f2e9"
                         opacity: 0.7
                         font.pixelSize: 11
-                        text: Qt.formatDateTime(new Date(row.modelData.ts), "MMM d HH:mm:ss") + "  " + row.modelData.actor + "  " + row.modelData.kind + "  (" + root.sourceWords(row.modelData) + ")"
+                        text: Qt.formatDateTime(new Date(row.modelData.ts), "MMM d, HH:mm") + "  " + Words.recordKind(row.modelData.kind) + (root.sourceWords(row.modelData) === "terminal" ? ", in a terminal" : "")
                     }
                     Label {
                         Layout.fillWidth: true

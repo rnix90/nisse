@@ -48,25 +48,46 @@ TestCase {
         bar.nowSecs = 1000000
     }
 
-    function test_nothing_known_says_unknown() {
-        compare(findChild(bar, "usage").text, "Usage: Unknown")
+    function test_the_line_is_one_sentence_in_plain_words() {
+        // N-901r: it was "Backend: max", "" and "Authority: autonomous"
+        compare(findChild(bar, "who").text, "Claude acts by itself")
+        compare(findChild(bar, "usage").text, "", "nothing known, nothing said")
+        stub.authorityLabel = "supervised"
+        compare(findChild(bar, "who").text, "Claude asks first")
+        stub.authorityLabel = "autonomous"
+        stub.backendLabel = "ollama @ 127.0.0.1"
+        compare(findChild(bar, "who").text, "The model on this computer acts by itself")
+        stub.backendLabel = "daemon offline"
+        compare(findChild(bar, "who").text, "Not connected.")
+        stub.backendLabel = "max"
     }
 
-    function test_the_two_windows_show_as_percentages() {
+    function test_settings_shows_the_usage_in_full() {
         stub.usageJson = windows(0.25, 0.54, 1003600, 1500000)
-        compare(findChild(bar, "usage").text, "Usage: 5h 25% | 7d 54%")
+        verify(!findChild(bar, "usageFull").visible)
+        bar.full = true
+        verify(findChild(bar, "usageFull").visible)
+        verify(findChild(bar, "usageFull").text.indexOf("5-Hour Window: 25% used") >= 0)
+        bar.full = false
     }
 
-    function test_a_window_that_has_reset_shows_a_dash_instead_of_a_stale_number() {
+    function test_the_fuller_of_the_two_windows_is_shown() {
+        stub.usageJson = windows(0.25, 0.54, 1003600, 1500000)
+        compare(findChild(bar, "usage").text, ", 54% of the week used")
+        stub.usageJson = windows(0.6, 0.54, 1003600, 1500000)
+        compare(findChild(bar, "usage").text, ", 60% of 5 hours used")
+    }
+
+    function test_a_window_that_has_reset_is_left_out_instead_of_a_stale_number() {
         var u = JSON.parse(windows(0.9, 0.5, 999999, 1500000))
         u.max.five_hour.expired = true
         stub.usageJson = JSON.stringify(u)
-        compare(findChild(bar, "usage").text, "Usage: 5h - | 7d 50%")
+        compare(findChild(bar, "usage").text, ", 50% of the week used")
     }
 
     function test_only_one_window_known() {
         stub.usageJson = windows(0.1, null, 1003600, null)
-        compare(findChild(bar, "usage").text, "Usage: 5h 10%")
+        compare(findChild(bar, "usage").text, ", 10% of 5 hours used")
     }
 
     function test_the_level_follows_the_fullest_current_window() {
@@ -134,9 +155,9 @@ TestCase {
 
     function test_damaged_data_reads_as_unknown_not_an_error() {
         stub.usageJson = "{ not json"
-        compare(findChild(bar, "usage").text, "Usage: Unknown")
+        compare(findChild(bar, "usage").text, "")
         stub.usageJson = "[]"
-        compare(findChild(bar, "usage").text, "Usage: Unknown")
+        compare(findChild(bar, "usage").text, "")
     }
 
     function test_the_bar_asks_the_daemon_for_a_fresh_reading_when_it_starts_and_on_request() {

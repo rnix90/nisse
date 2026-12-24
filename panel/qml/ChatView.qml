@@ -24,8 +24,13 @@ Item {
     readonly property string workingText: activityText !== "" ? activityText : "Thinking..."
     // the view follows the newest line unless the person has scrolled up to read (N-901p)
     property bool following: true
-    // how many actions wait for the person's OK (the daemon's pending approvals); the chat says so and offers the way to answer (N-901p)
+    // how many actions wait for the person's OK, in every chat (the daemon's pending approvals, N-901p)
     readonly property int waitingForOk: client && client.pendingCount !== undefined ? client.pendingCount : 0
+    onWaitingForOkChanged: refreshRequests()
+    onSessionChanged: refreshRequests()
+    // the requests of this chat, oldest first: the first one is answered right here (N-901r)
+    property var requests: []
+    readonly property int waitingElsewhere: Math.max(0, waitingForOk - requests.length)
     signal reviewRequested()
     property alias messages: model
     // Windows-style paths in the AI's replies for the Windows-like Experience (N-925e): the object is the app's `windowsPaths`; tests give their own
@@ -42,6 +47,22 @@ Item {
         forgetSessionOnDone = false
         activityText = ""
         following = true
+        requests = []
+    }
+
+    function refreshRequests() {
+        var mine = []
+        var lines = session !== "" && waitingForOk > 0 && client && client.approvals ? client.approvals("pending") : []
+        for (var i = 0; i < lines.length; ++i) {
+            try {
+                var a = JSON.parse(lines[i])
+                if (a.session === session)
+                    mine.push(a)
+            } catch (e) {
+                // a damaged entry is skipped
+            }
+        }
+        requests = mine
     }
 
     // The person moved the view: follow the newest line again only when they are back at its end.
@@ -145,6 +166,9 @@ Item {
         target: root.client
         ignoreUnknownSignals: true // stand-ins in tests and older daemons have no Activity signal
 
+        function onApprovalChanged() { root.refreshRequests() }
+        function onReconnected() { root.refreshRequests() }
+
         function onActivity(sid, text) {
             if (sid === root.session)
                 root.activityText = text
@@ -246,14 +270,30 @@ Item {
             }
         }
 
-        // an action needs the person's OK: said in the chat, where they are looking, with the button that opens the answer (N-901p)
+        // an action needs the person's OK: asked and answered in the chat, where they are looking (N-901p, N-901r)
+        AnswerCard {
+            objectName: "answerCard"
+            Layout.fillWidth: true
+            client: root.client
+            approval: root.requests.length > 0 ? root.requests[0] : null
+            onAnswered: root.refreshRequests()
+        }
+        Label {
+            objectName: "moreRequests"
+            Layout.fillWidth: true
+            visible: root.requests.length > 1
+            wrapMode: Text.Wrap
+            color: "#aab1bd"
+            text: root.requests.length === 2 ? "One more question comes after this one." : (root.requests.length - 1) + " more questions come after this one."
+        }
+        // one that belongs to another chat, or to none, is answered on the Approvals page
         Rectangle {
             objectName: "approvalBanner"
             Layout.fillWidth: true
-            visible: root.waitingForOk > 0
+            visible: root.waitingElsewhere > 0
             implicitHeight: bannerRow.implicitHeight + 16
             radius: 8
-            color: "#5a3d1e"
+            color: "#222c3b"
 
             RowLayout {
                 id: bannerRow
@@ -264,14 +304,14 @@ Item {
                 Label {
                     objectName: "approvalBannerText"
                     Layout.fillWidth: true
-                    text: root.waitingForOk === 1 ? "The AI needs your OK before it goes on."
-                        : "The AI needs your OK on " + root.waitingForOk + " actions before it goes on."
+                    text: root.waitingElsewhere === 1 ? "The AI waits for your answer in another chat."
+                        : "The AI waits for " + root.waitingElsewhere + " answers in other chats."
                     wrapMode: Text.Wrap
                     color: "#f6f2e9"
                 }
                 Button {
                     objectName: "approvalReview"
-                    text: "Review"
+                    text: "Show"
                     onClicked: root.reviewRequested()
                 }
             }

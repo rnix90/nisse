@@ -54,7 +54,8 @@ python3 -c 'import json,sys; print(json.dumps({"type":"assistant","message":{"co
             sh("pkill -x nisse-panel; sleep 1")
             vm.bg(f"env NISSE_CLAUDE=/tmp/claude nisse-panel --windowed --page {n}")
             time.sleep(7)
-            vm.shot(f"{name}.png")
+            if name:
+                vm.shot(f"{name}.png")
             for i, k in enumerate(keys):
                 vm.monitor(f"sendkey {k}")
                 time.sleep(1.2)
@@ -66,6 +67,12 @@ python3 -c 'import json,sys; print(json.dumps({"type":"assistant","message":{"co
         page(1, "approvals")
         page(2, "audit")
         page(3, "settings")
+        for i, name in enumerate(("ai", "may", "undo", "devices", "keys", "computer", "jobs", "move")):
+            page(3, "")
+            vm.use_tablet()
+            vm.click(600, 110 + 58 * i)
+            time.sleep(2)
+            vm.shot(f"set-{name}.png")
         print("DONE", flush=True)
         # stays up for looking: OUTDIR/cmd.txt takes `shot NAME`, `click X Y`, `key K`, `page N NAME`, `sh COMMAND`, `quit`
         cmd, done, end = Path(out, "cmd.txt"), 0, time.time() + 5400
@@ -79,7 +86,10 @@ python3 -c 'import json,sys; print(json.dumps({"type":"assistant","message":{"co
                 if verb == "shot":
                     vm.shot(rest)
                 elif verb == "click":
+                    vm.use_tablet()
                     vm.click(*(int(v) for v in rest.split()))
+                elif verb == "scroll":
+                    vm.scroll(steps=int(rest))
                 elif verb == "key":
                     vm.monitor(f"sendkey {rest}")
                 elif verb == "page":

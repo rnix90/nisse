@@ -1,16 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
+import "Words.js" as Words
 
-// The top bar: the backend, how much of the account's limits is used (N-214), and the authority.
-Rectangle {
+// The top line: which AI answers, how free it is, and how much of the account's limits is used (N-214), in one sentence
+// (N-901r). In Settings it is the whole account of the usage.
+Item {
     id: root
     property var client
     // The clock in unix seconds; a property so tests can set it.
     property real nowSecs: Math.floor(Date.now() / 1000)
 
-    implicitHeight: 32
-    color: "#1b2330"
+    // the words of the usage in full, in Settings
+    property bool full: false
+
+    implicitHeight: full ? fullText.implicitHeight : line.implicitHeight
 
     // ---- usage, from the daemon's JSON (docs/panel-notes.md)
     readonly property var usageData: parseUsage(client ? client.usageJson : "")
@@ -33,23 +38,26 @@ Rectangle {
         return Math.round(w.utilization * 100)
     }
 
-    function windowText(label, w) {
-        if (!w)
-            return ""
-        return label + " " + (w.expired ? "-" : percent(w) + "%")
-    }
-
+    // The fuller of the two windows, in words; nothing where nothing is known.
     function summary(u) {
         if (!u)
-            return "Usage: Unknown"
-        var parts = []
-        var five = windowText("5h", u.max.five_hour)
-        var seven = windowText("7d", u.max.seven_day)
-        if (five !== "")
-            parts.push(five)
-        if (seven !== "")
-            parts.push(seven)
-        return parts.length > 0 ? "Usage: " + parts.join(" | ") : "Usage: Unknown"
+            return ""
+        var five = u.max.five_hour && !u.max.five_hour.expired ? u.max.five_hour : null
+        var seven = u.max.seven_day && !u.max.seven_day.expired ? u.max.seven_day : null
+        if (!five && !seven)
+            return ""
+        if (seven && (!five || seven.utilization > five.utilization))
+            return percent(seven) + "% of the week used"
+        return percent(five) + "% of 5 hours used"
+    }
+
+    // "Claude acts by itself"
+    function who(label, authority) {
+        var name = Words.aiLabel(label)
+        if (name === "")
+            return "Not connected."
+        var free = Words.freedom(authority)
+        return free === "" ? name : name + " " + free
     }
 
     function levelOf(u) {
@@ -101,8 +109,8 @@ Rectangle {
 
     function detail(u, now) {
         if (!u)
-            return "Usage of the Max account is not known yet. It is read from Claude Code at the start of each turn."
-        var lines = ["Usage of the Max Account"]
+            return "The use of your Claude account is not known yet. It is read at the start of each message."
+        var lines = ["Your Claude Account"]
         var five = windowDetail("5-Hour Window", u.max.five_hour, now)
         var seven = windowDetail("7-Day Window", u.max.seven_day, now)
         if (five !== "")
@@ -146,36 +154,43 @@ Rectangle {
         onTriggered: root.nowSecs = Math.floor(Date.now() / 1000)
     }
 
-    Label {
-        anchors.verticalCenter: parent.verticalCenter
+    RowLayout {
+        id: line
         anchors.left: parent.left
-        anchors.leftMargin: 10
-        color: "#f6f2e9"
-        text: "Backend: " + (root.client ? root.client.backendLabel : "unknown")
-    }
-
-    Label {
-        id: usageLabel
-        objectName: "usage"
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.horizontalCenter: parent.horizontalCenter
-        readonly property string level: root.usageLevel
-        color: level === "high" ? "#e0623f" : (level === "warn" ? "#d9a441" : "#f6f2e9")
-        text: root.usageSummary
-
-        HoverHandler { id: hover }
-        TapHandler { onTapped: root.askForUsage() }
-        ToolTip.visible: hover.hovered
-        ToolTip.delay: 400
-        ToolTip.text: root.usageDetail
-    }
-
-    Label {
-        objectName: "authority"
-        anchors.verticalCenter: parent.verticalCenter
         anchors.right: parent.right
-        anchors.rightMargin: 10
-        color: "#f6f2e9"
-        text: "Authority: " + (root.client ? root.client.authorityLabel : "unknown")
+        visible: !root.full
+        spacing: 0
+
+        Label {
+            objectName: "who"
+            Layout.fillWidth: usageLabel.text === ""
+            Layout.maximumWidth: line.width - (usageLabel.text === "" ? 0 : usageLabel.implicitWidth)
+            elide: Text.ElideRight
+            color: "#aab1bd"
+            text: root.who(root.client ? root.client.backendLabel : "", root.client ? root.client.authorityLabel : "")
+        }
+        Label {
+            id: usageLabel
+            objectName: "usage"
+            Layout.fillWidth: true
+            readonly property string level: root.usageLevel
+            color: level === "high" ? "#ff7a88" : (level === "warn" ? "#e5a93d" : "#aab1bd")
+            text: root.usageSummary === "" ? "" : ", " + root.usageSummary
+
+            HoverHandler { id: hover }
+            TapHandler { onTapped: root.askForUsage() }
+            ToolTip.visible: hover.hovered && root.usageSummary !== ""
+            ToolTip.delay: 400
+            ToolTip.text: root.usageDetail
+        }
+    }
+
+    Label {
+        id: fullText
+        objectName: "usageFull"
+        width: parent.width
+        visible: root.full
+        wrapMode: Text.Wrap
+        text: root.usageDetail
     }
 }

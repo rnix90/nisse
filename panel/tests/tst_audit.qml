@@ -97,7 +97,7 @@ TestCase {
 
     function test_the_session_filter_uses_the_session_id_and_lists_names() {
         var names = view.sessionChoices.map(function (c) { return c.text })
-        compare(names[0], "All Sessions")
+        compare(names[0], "All Chats")
         compare(names[1], "Taxes")
         verify(names[2].length > 0 && names[2] !== "null")
         view.sessionFilter = "s2"
@@ -134,6 +134,19 @@ TestCase {
         view.clearFilters()
         compare(findChild(view, "rangeBox").currentIndex, 0)
         compare(findChild(view, "sessionBox").currentIndex, 0)
+    }
+
+    function test_the_filters_are_folded_away_and_the_button_counts_the_set_ones() {
+        view.filtering = false
+        verify(!findChild(view, "kindBox").visible)
+        compare(findChild(view, "filterButton").text, "Filter")
+        mouseClick(findChild(view, "filterButton"))
+        verify(findChild(view, "kindBox").visible)
+        view.kindFilter = "tool"
+        view.rangeSeconds = 3600
+        compare(findChild(view, "filterButton").text, "Filter (2)")
+        view.clearFilters()
+        compare(findChild(view, "filterButton").text, "Filter")
     }
 
     function test_paging_asks_for_the_next_and_the_previous_page() {
@@ -180,9 +193,10 @@ TestCase {
         compare(view.summarize(rec(1, { kind: "tool", actor: "claude", detail: { hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: "git push" } } })), "Bash: git push")
         compare(view.summarize(rec(1, { kind: "tool", detail: { tool_name: "Edit", tool_input: { file_path: "/tmp/x" } } })), "Edit: /tmp/x")
         compare(view.summarize(rec(1, { kind: "approval-requested", detail: { summary: "Bash: rm -r old (delete)" } })), "Bash: rm -r old (delete)")
-        compare(view.summarize(rec(1, { kind: "kill-switch", detail: { engaged: true, reason: "stop" } })), "engaged (stop)")
-        compare(view.summarize(rec(1, { kind: "kill-switch", detail: { engaged: false } })), "released")
-        verify(view.summarize(rec(1, { kind: "something-new", detail: { a: 1 } })).indexOf("something-new") >= 0)
+        compare(view.summarize(rec(1, { kind: "kill-switch", detail: { engaged: true, reason: "stop" } })), "All AI was stopped (stop).")
+        compare(view.summarize(rec(1, { kind: "kill-switch", detail: { engaged: false } })), "AI may work again.")
+        // N-901r: it was the kind and raw JSON
+        compare(view.summarize(rec(1, { kind: "sessions-at-boot", detail: { dropped: 0, to_library: 1, note: null } })), "dropped: 0, to library: 1")
         compare(view.summarize(rec(1, { kind: "tool", detail: { raw: "garbled" } })).length > 0, true)
     }
 
@@ -246,6 +260,7 @@ TestCase {
         findChild(view, "searchText").text = "needle"
         view.sourceFilter = "terminal"
         view.search()
+        view.filtering = true
         mouseClick(findChild(view, "exportButton"))
         compare(stub.exports.length, 1)
         compare(stub.exports[0].text, "needle")
@@ -257,6 +272,7 @@ TestCase {
 
     function test_an_export_that_fails_says_why() {
         stub.exportReply = "error: no space left"
+        view.filtering = true
         mouseClick(findChild(view, "exportButton"))
         verify(findChild(view, "exportNote").text.indexOf("no space left") >= 0)
         stub.exportReply = "/home/u/Documents/nisse-audit-2026-11-14.jsonl"
@@ -267,6 +283,7 @@ TestCase {
         view.sourceFilter = "terminal"
         view.kindFilter = "tool"
         stub.queries = []
+        view.filtering = true
         mouseClick(findChild(view, "clearButton"))
         compare(findChild(view, "searchText").text, "")
         compare(view.sourceFilter, "")

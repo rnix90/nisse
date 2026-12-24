@@ -6,6 +6,7 @@
 # loginctl unlock-sessions asks polkit and swallows the next typed characters, and sudo needs a password in the live
 # session (extract RPMs into the home folder instead).
 """Live-session driver: boot the nisse ISO, log in over serial, run commands, take screenshots."""
+import json
 import base64
 import random
 import re
@@ -87,6 +88,7 @@ def qemu_command(iso, vars_file, mon_port, serial_port, mem, rtc_base=RTC_BASE, 
         *[a for d in disks for a in ("-drive", f"file={Path(d).as_posix()},if=virtio,format=qcow2")],
         "-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0",
         "-monitor", f"tcp:127.0.0.1:{mon_port},server,nowait",
+        "-qmp", f"tcp:127.0.0.1:{mon_port + 1},server,nowait",
         "-serial", f"tcp:127.0.0.1:{serial_port},server,nowait",
         "-display", "none",
         # an absolute pointer (N-415a): the HMP mouse_move of the default PS/2 mouse is relative and unreliable for a precise click
@@ -163,11 +165,32 @@ class Vm:
         return False
 
     def click(self, x, y, width=1280, height=800):
-        """A click at pixel (x, y) of the screen, through the tablet (use_tablet first)."""
-        self.monitor(f"mouse_move {int(x * 32767 / width)} {int(y * 32767 / height)}")
+        """A click at pixel (x, y) of the screen, through the tablet (needs tablet=True)."""
+        self.point(x, y, width, height)
         time.sleep(0.4)
-        self.monitor("mouse_button 1")
-        self.monitor("mouse_button 0")
+        self.qmp_input({"type": "btn", "data": {"button": "left", "down": True}})
+        self.qmp_input({"type": "btn", "data": {"button": "left", "down": False}})
+
+    def point(self, x, y, width=1280, height=800):
+        """The pointer to pixel (x, y). The monitor's mouse_move is relative whatever the active mouse is, so it always ended in the corner."""
+        self.qmp_input({"type": "abs", "data": {"axis": "x", "value": int(x * 32767 / width)}}, {"type": "abs", "data": {"axis": "y", "value": int(y * 32767 / height)}})
+
+    def scroll(self, down=True, steps=5):
+        for _ in range(steps):
+            for pressed in (True, False):
+                self.qmp_input({"type": "btn", "data": {"button": "wheel-down" if down else "wheel-up", "down": pressed}})
+
+    def qmp_input(self, *events):
+        sock = self._connect(self.mon_port + 1)
+        sock.settimeout(5)
+        with sock, sock.makefile("rwb") as wire:
+            wire.readline()  # the greeting
+            for command in ({"execute": "qmp_capabilities"}, {"execute": "input-send-event", "arguments": {"events": list(events)}}):
+                wire.write(json.dumps(command).encode() + b"\n")
+                wire.flush()
+                answer = json.loads(wire.readline())
+                if "error" in answer:
+                    raise RuntimeError(f"qemu refused {command}: {answer['error']}")
 
     def keys_to_grub(self):
         """Fedora's menu defaults to the slow media check: press Up until Start nisse, then Enter."""

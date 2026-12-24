@@ -2,6 +2,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Words.js" as Words
 
 // The settings (N-216): how much the AI may do without asking, how long an approval waits, the backends and which kind
 // of work goes to which, and the switches that live in the daemon (usage, remote access, kill switch). The daemon owns
@@ -25,6 +26,29 @@ Item {
     property bool viewing: true
     // How many chats have a turn in progress (the undo list is disabled while any does, N-311).
     property int chatsWorking: 0
+
+    // Which group is open; "" is the list of them (N-901r: one page with eighteen sections was hard to find anything in).
+    property string group: ""
+    onGroupChanged: flick.contentY = 0
+    readonly property var groups: [
+        { id: "ai", title: "Your AI", value: Words.aiName(root.mainBackend) },
+        { id: "may", title: "What It May Do", value: root.authority === "supervised" ? "Asks before every permission" : "Acts by itself, asks before risky things" },
+        { id: "undo", title: "Undo System Changes", value: "Go back to how the system was before one" },
+        { id: "devices", title: "Devices and Sync", value: root.counted(devicesView.devices.length, "device") + ", sync is " + (syncSwitchView.enabled ? "on" : "off") },
+        { id: "keys", title: "Passwords and Keys", value: "What this computer keeps, without the values" },
+        { id: "computer", title: "This Computer", value: "What was chosen at setup, and drives" },
+        { id: "jobs", title: "Automatic Jobs", value: root.counted(jobsView.jobs.length, "job") },
+        { id: "move", title: "Move or Rebuild", value: "Export this machine, or set it up from a description" }
+    ]
+
+    function counted(n, word) {
+        return n === 0 ? "No " + word + "s" : (n === 1 ? "1 " + word : n + " " + word + "s")
+    }
+
+    function groupTitle(id) {
+        var g = groups.find(function (x) { return x.id === id })
+        return g ? g.title : ""
+    }
 
     readonly property var categories: ["chat", "vision", "background"]
 
@@ -245,11 +269,11 @@ Item {
         if (name === old)
             return
         if (name === "") {
-            errorText = "A backend needs a name."
+            errorText = "An AI needs a name."
             return
         }
         if (backendNames().indexOf(name) >= 0) {
-            errorText = "There is already a backend called " + name + "."
+            errorText = "There is already an AI called " + name + "."
             return
         }
         var d = copy()
@@ -270,12 +294,12 @@ Item {
 
     function removeBackend(i) {
         if (draft.backends.length <= 1) {
-            errorText = "At least one backend is needed."
+            errorText = "At least one AI is needed."
             return
         }
         var name = draft.backends[i].name
         if (name === draft.main) {
-            errorText = name + " is the main backend. Pick another main backend first."
+            errorText = name + " is the main AI. Pick another main AI first."
             return
         }
         var d = copy()
@@ -292,265 +316,508 @@ Item {
         errorText = ""
     }
 
+    function kindWords(kind) {
+        return { max: "Claude Account", ollama: "Local Model (Ollama)", api: "API Key", codex: "Codex", antigravity: "Antigravity", grok: "Grok" }[kind] || kind
+    }
+
     function targetWords(name) {
         var t = targets[name]
-        return t === "local-ollama" ? "this computer" : (t === "remote-ollama" ? "another computer" : (t === "max-account" ? "Max account" : (t === "provider-account" ? "Provider account" : "")))
+        return t === "local-ollama" ? "On This Computer" : (t === "remote-ollama" ? "On Another Computer" : (t === "max-account" ? "Your Claude Account" : (t === "provider-account" ? "Provider account" : "")))
     }
 
     Component.onCompleted: load()
+    // the list of groups says how many jobs there are now
+    onVisibleChanged: if (visible) jobsView.refresh()
 
     Connections {
         target: root.client
         function onReconnected() { if (!root.dirty) root.load() }
     }
 
-    Flickable {
+    ColumnLayout {
         anchors.fill: parent
-        contentWidth: width
-        contentHeight: column.implicitHeight + 24
-        clip: true
+        spacing: 0
 
-        ColumnLayout {
-            id: column
-            x: 12
-            y: 12
-            width: parent.width - 24
-            spacing: 10
-
-            Label {
-                objectName: "sourceNote"
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                visible: root.source !== "file"
-                color: "#e0623f"
-                text: root.source === "broken"
-                    ? "The settings file cannot be used: " + root.loadError + ". nisse is using safe defaults (supervised). Saving here replaces the file; the old one is kept next to it as .bak."
-                    : "There is no settings file yet, so these are the defaults. Saving creates it."
+        // ---- the open group's name and the way back
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.margins: 8
+            visible: root.group !== ""
+            Button {
+                objectName: "backToGroups"
+                text: "Back"
+                onClicked: root.group = ""
             }
             Label {
-                objectName: "pathNote"
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                opacity: 0.6
-                visible: root.path !== ""
-                text: "File: " + root.path + " (you can edit it by hand; comments are not kept when it is saved here)"
+                objectName: "groupTitle"
+                Layout.fillWidth: !["undo", "jobs", "keys"].includes(root.group)
+                elide: Text.ElideRight
+                font.bold: true
+                text: root.groupTitle(root.group)
             }
+            // a group of one section has its explanation here; saying the name twice helped nobody
+            HelpButton { objectName: "help_history"; visible: root.group === "undo"; toolTipText: undoView.intro }
+            HelpButton { objectName: "help_jobs"; visible: root.group === "jobs"; toolTipText: jobsView.intro }
+            HelpButton { objectName: "help_secrets"; visible: root.group === "keys"; toolTipText: secretsView.explanation }
+        }
 
-            // ---- authority and timeouts
-            Label { text: "How much the AI may do"; font.bold: true }
-            PageComboBox {
-                id: authorityPicker
-                objectName: "authorityPicker"
-                Layout.fillWidth: true
-                model: ["autonomous", "supervised"]
-                currentIndex: root.authority === "supervised" ? 1 : 0
-                displayText: currentIndex === 0 ? "Autonomous: acts without asking (risky actions still ask)" : "Supervised: asks about every permission prompt"
-                onActivated: root.setAuthority(model[currentIndex])
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                Label { text: "An approval waits" }
-                SpinBox {
-                    wheelEnabled: false // scrolling the page changes nothing
-                    id: expiryBox
-                    objectName: "expiryBox"
-                    from: 1
-                    to: 86400
-                    stepSize: 30
-                    editable: true
-                    value: root.expirySecs
-                    onValueModified: root.setExpiry(value)
-                }
-                Label { text: "seconds for an answer, then counts as denied" ; Layout.fillWidth: true; wrapMode: Text.Wrap }
-            }
+        Flickable {
+            id: flick
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            contentWidth: width
+            contentHeight: column.implicitHeight + 24
+            clip: true
 
-            // ---- backends
-            Label { text: "Backends"; font.bold: true }
-            Repeater {
-                model: root.draft.backends.length
-                delegate: Frame {
-                    id: frame
-                    required property int index
+            ColumnLayout {
+                id: column
+                x: 12
+                y: 12
+                width: parent.width - 24
+                spacing: 10
+
+                Label {
+                    objectName: "sourceNote"
                     Layout.fillWidth: true
-                    ColumnLayout {
-                        anchors.fill: parent
-                        spacing: 4
-                        RowLayout {
-                            TextField {
-                                objectName: "name-" + frame.index
+                    wrapMode: Text.Wrap
+                    visible: root.source === "broken"
+                    color: "#ff7a88"
+                    text: "The settings file cannot be used: " + root.loadError + ". nisse is using safe defaults, so it asks before every permission. "
+                        + "Saving here replaces the file; the old one is kept next to it as .bak."
+                }
+
+                // ---- the groups, each with what is chosen in it now
+                Repeater {
+                    model: root.groups
+                    delegate: ItemDelegate {
+                        id: groupRow
+                        required property var modelData
+                        objectName: "open-" + modelData.id
+                        Layout.fillWidth: true
+                        visible: root.group === ""
+                        Accessible.name: modelData.title
+                        Accessible.description: modelData.value
+                        contentItem: RowLayout {
+                            spacing: 8
+                            ColumnLayout {
                                 Layout.fillWidth: true
-                                text: root.backendField(frame.index, "name")
-                                onEditingFinished: root.renameBackend(frame.index, text)
+                                spacing: 0
+                                Label {
+                                    Layout.fillWidth: true
+                                    font.bold: true
+                                    text: groupRow.modelData.title
+                                }
+                                Label {
+                                    objectName: "value-" + groupRow.modelData.id
+                                    Layout.fillWidth: true
+                                    color: "#aab1bd"
+                                    elide: Text.ElideRight
+                                    text: groupRow.modelData.value
+                                }
                             }
-                            PageComboBox {
-                                objectName: "kind-" + frame.index
-                                model: root.backendKinds
-                                currentIndex: Math.max(0, root.backendKinds.indexOf(root.backendField(frame.index, "kind")))
-                                onActivated: root.setBackendKind(frame.index, model[currentIndex])
-                            }
-                            Button {
-                                objectName: "remove-" + frame.index
-                                text: "Remove"
-                                onClicked: root.removeBackend(frame.index)
+                            Label {
+                                text: ">"
+                                color: "#aab1bd"
                             }
                         }
-                        Label {
-                            opacity: 0.7
-                            text: root.targetWords(root.backendField(frame.index, "name"))
-                            visible: text !== ""
-                        }
-                        TextField {
-                            objectName: "url-" + frame.index
+                        onClicked: root.group = modelData.id
+                    }
+                }
+
+                ColumnLayout {
+                    objectName: "group-ai"
+                    Layout.fillWidth: true
+                    visible: root.group === "ai"
+                    spacing: 10
+                    Label { text: "The AIs You Can Use"; font.bold: true }
+                    Repeater {
+                        model: root.draft.backends.length
+                        delegate: Frame {
+                            id: frame
+                            required property int index
                             Layout.fillWidth: true
-                            visible: root.backendField(frame.index, "kind") === "ollama" || root.backendField(frame.index, "kind") === "api"
-                            placeholderText: root.backendField(frame.index, "kind") === "api" ? (root.backendField(frame.index, "style") === "openai" ? "Address from the provider, for example https://api.example.com/v1" : "Address from the provider, for example https://api.example.com/anthropic") : "Address, for example http://localhost:11434"
-                            text: root.backendField(frame.index, "base_url")
-                            onEditingFinished: root.setBackendField(frame.index, "base_url", text)
-                        }
-                        TextField {
-                            objectName: "model-" + frame.index
-                            Layout.fillWidth: true
-                            visible: root.backendField(frame.index, "kind") !== "max"
-                            placeholderText: root.backendField(frame.index, "kind") === "ollama" ? "Model, for example gpt-oss:20b" : "Model, or leave empty for the default"
-                            text: root.backendField(frame.index, "model")
-                            onEditingFinished: root.setBackendField(frame.index, "model", text)
-                        }
-                        Switch {
-                            objectName: "tools-" + frame.index
-                            visible: root.backendField(frame.index, "kind") === "ollama"
-                            enabled: root.toolsAvailable(frame.index)
-                            text: "Allow Tools"
-                            checked: root.toolsOn(frame.index)
-                            onToggled: root.setBackendField(frame.index, "tools", checked ? null : false)
-                        }
-                        Label {
-                            objectName: "toolsWhy-" + frame.index
-                            visible: root.backendField(frame.index, "kind") === "ollama" && text !== ""
-                            opacity: 0.7
-                            wrapMode: Text.Wrap
-                            Layout.fillWidth: true
-                            text: root.toolsWhy(frame.index)
-                        }
-                        CheckBox {
-                            objectName: "openai-" + frame.index
-                            visible: root.backendField(frame.index, "kind") === "api"
-                            text: "OpenAI-Style Address"
-                            checked: root.backendField(frame.index, "style") === "openai"
-                            onToggled: root.setBackendField(frame.index, "style", checked ? "openai" : null)
-                            ToolTip.visible: hovered
-                            ToolTip.delay: 500
-                            ToolTip.text: "Turn this on when the provider's page speaks of an OpenAI-compatible API and not of an Anthropic one."
-                        }
-                        Button {
-                            objectName: "deepseek-" + frame.index
-                            visible: root.backendField(frame.index, "kind") === "api"
-                            text: "Use DeepSeek Address"
-                            onClicked: root.useDeepSeek(frame.index)
-                        }
-                        RowLayout {
-                            visible: root.backendField(frame.index, "kind") === "api"
-                            Layout.fillWidth: true
-                            TextField {
-                                id: keyBox
-                                objectName: "key-" + frame.index
-                                Layout.fillWidth: true
-                                visible: root.backendField(frame.index, "kind") === "api"
-                                echoMode: TextInput.Password
-                                placeholderText: "Key from the provider"
-                            }
-                            Button {
-                                objectName: "saveKey-" + frame.index
-                                text: "Save Key"
-                                visible: root.backendField(frame.index, "kind") === "api"
-                                enabled: !root.dirty && root.backendField(frame.index, "key_secret") !== "" && keyBox.text !== ""
-                                onClicked: {
-                                    var error = root.secretStore.store(root.backendField(frame.index, "key_secret"), keyBox.text)
-                                    if (error === "") {
-                                        keyBox.text = ""
-                                        root.errorText = ""
-                                    } else {
-                                        root.errorText = error
+                            ColumnLayout {
+                                anchors.fill: parent
+                                spacing: 4
+                                RowLayout {
+                                    TextField {
+                                        objectName: "name-" + frame.index
+                                        Layout.fillWidth: true
+                                        text: root.backendField(frame.index, "name")
+                                        onEditingFinished: root.renameBackend(frame.index, text)
+                                    }
+                                    PageComboBox {
+                                        objectName: "kind-" + frame.index
+                                        model: root.backendKinds.map(root.kindWords)
+                                        currentIndex: Math.max(0, root.backendKinds.indexOf(root.backendField(frame.index, "kind")))
+                                        onActivated: root.setBackendKind(frame.index, root.backendKinds[currentIndex])
+                                    }
+                                    Button {
+                                        objectName: "remove-" + frame.index
+                                        text: "Remove"
+                                        onClicked: root.removeBackend(frame.index)
+                                    }
+                                }
+                                Label {
+                                    opacity: 0.7
+                                    text: root.targetWords(root.backendField(frame.index, "name"))
+                                    visible: text !== ""
+                                }
+                                TextField {
+                                    objectName: "url-" + frame.index
+                                    Layout.fillWidth: true
+                                    visible: root.backendField(frame.index, "kind") === "ollama" || root.backendField(frame.index, "kind") === "api"
+                                    placeholderText: root.backendField(frame.index, "kind") === "api" ? (root.backendField(frame.index, "style") === "openai" ? "Address from the provider, for example https://api.example.com/v1" : "Address from the provider, for example https://api.example.com/anthropic") : "Address, for example http://localhost:11434"
+                                    text: root.backendField(frame.index, "base_url")
+                                    onEditingFinished: root.setBackendField(frame.index, "base_url", text)
+                                }
+                                TextField {
+                                    objectName: "model-" + frame.index
+                                    Layout.fillWidth: true
+                                    visible: root.backendField(frame.index, "kind") !== "max"
+                                    placeholderText: root.backendField(frame.index, "kind") === "ollama" ? "Model, for example gpt-oss:20b" : "Model, or leave empty for the default"
+                                    text: root.backendField(frame.index, "model")
+                                    onEditingFinished: root.setBackendField(frame.index, "model", text)
+                                }
+                                Switch {
+                                    objectName: "tools-" + frame.index
+                                    visible: root.backendField(frame.index, "kind") === "ollama"
+                                    enabled: root.toolsAvailable(frame.index)
+                                    text: "Allow Tools"
+                                    checked: root.toolsOn(frame.index)
+                                    onToggled: root.setBackendField(frame.index, "tools", checked ? null : false)
+                                }
+                                Label {
+                                    objectName: "toolsWhy-" + frame.index
+                                    visible: root.backendField(frame.index, "kind") === "ollama" && text !== ""
+                                    opacity: 0.7
+                                    wrapMode: Text.Wrap
+                                    Layout.fillWidth: true
+                                    text: root.toolsWhy(frame.index)
+                                }
+                                CheckBox {
+                                    objectName: "openai-" + frame.index
+                                    visible: root.backendField(frame.index, "kind") === "api"
+                                    text: "OpenAI-Style Address"
+                                    checked: root.backendField(frame.index, "style") === "openai"
+                                    onToggled: root.setBackendField(frame.index, "style", checked ? "openai" : null)
+                                    ToolTip.visible: hovered
+                                    ToolTip.delay: 500
+                                    ToolTip.text: "Turn this on when the provider's page speaks of an OpenAI-compatible API and not of an Anthropic one."
+                                }
+                                Button {
+                                    objectName: "deepseek-" + frame.index
+                                    visible: root.backendField(frame.index, "kind") === "api"
+                                    text: "Use DeepSeek Address"
+                                    onClicked: root.useDeepSeek(frame.index)
+                                }
+                                RowLayout {
+                                    visible: root.backendField(frame.index, "kind") === "api"
+                                    Layout.fillWidth: true
+                                    TextField {
+                                        id: keyBox
+                                        objectName: "key-" + frame.index
+                                        Layout.fillWidth: true
+                                        visible: root.backendField(frame.index, "kind") === "api"
+                                        echoMode: TextInput.Password
+                                        placeholderText: "Key from the provider"
+                                    }
+                                    Button {
+                                        objectName: "saveKey-" + frame.index
+                                        text: "Save Key"
+                                        visible: root.backendField(frame.index, "kind") === "api"
+                                        enabled: !root.dirty && root.backendField(frame.index, "key_secret") !== "" && keyBox.text !== ""
+                                        onClicked: {
+                                            var error = root.secretStore.store(root.backendField(frame.index, "key_secret"), keyBox.text)
+                                            if (error === "") {
+                                                keyBox.text = ""
+                                                root.errorText = ""
+                                            } else {
+                                                root.errorText = error
+                                            }
+                                        }
+                                    }
+                                }
+                                Label {
+                                    objectName: "keyWait-" + frame.index
+                                    visible: root.backendField(frame.index, "kind") === "api" && root.dirty
+                                    opacity: 0.7
+                                    text: "Save the settings first, then add the key. It goes to the wallet and nowhere else."
+                                }
+                                RowLayout {
+                                    Label { text: "If Away, Use" }
+                                    PageComboBox {
+                                        objectName: "fallback-" + frame.index
+                                        Layout.fillWidth: true
+                                        model: ["No Other AI"].concat(root.backendNames().filter(function (n) { return n !== root.backendField(frame.index, "name") }))
+                                        currentIndex: {
+                                            var f = root.backendField(frame.index, "fallback")
+                                            var at = model.indexOf(f)
+                                            return f === "" || at < 0 ? 0 : at
+                                        }
+                                        onActivated: root.setBackendField(frame.index, "fallback", currentIndex === 0 ? "" : model[currentIndex])
                                     }
                                 }
                             }
                         }
-                        Label {
-                            objectName: "keyWait-" + frame.index
-                            visible: root.backendField(frame.index, "kind") === "api" && root.dirty
-                            opacity: 0.7
-                            text: "Save the settings first, then add the key. It goes to the wallet and nowhere else."
+                    }
+                    Button {
+                        objectName: "addBackend"
+                        text: "Add an AI"
+                        onClicked: root.addBackend()
+                    }
+                    Switch {
+                        objectName: "fallbackSwitch"
+                        text: "Use another AI when one cannot be reached."
+                        checked: root.fallbackOn
+                        onToggled: root.setFallback(checked)
+                    }
+
+                    // ---- routes
+                    Label { text: "Which AI Does Which Work"; font.bold: true }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label { text: "Main (everything without its own choice)"; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                        PageComboBox {
+                            objectName: "mainPicker"
+                            model: root.backendNames()
+                            currentIndex: Math.max(0, model.indexOf(root.mainBackend))
+                            onActivated: root.setMain(model[currentIndex])
                         }
-                        RowLayout {
-                            Label { text: "If away, use" }
-                            PageComboBox {
-                                objectName: "fallback-" + frame.index
+                    }
+                    Repeater {
+                        model: root.categories
+                        delegate: RowLayout {
+                            id: routeRow
+                            required property string modelData
+                            Layout.fillWidth: true
+                            Label {
+                                objectName: "routeName-" + routeRow.modelData
                                 Layout.fillWidth: true
-                                model: ["nothing (fail)"].concat(root.backendNames().filter(function (n) { return n !== root.backendField(frame.index, "name") }))
-                                currentIndex: {
-                                    var f = root.backendField(frame.index, "fallback")
-                                    var at = model.indexOf(f)
-                                    return f === "" || at < 0 ? 0 : at
-                                }
-                                onActivated: root.setBackendField(frame.index, "fallback", currentIndex === 0 ? "" : model[currentIndex])
+                                text: modelData === "chat" ? "Chat and Code" : (modelData === "vision" ? "Eye" : "Background Jobs")
+                            }
+                            PageComboBox {
+                                objectName: "route-" + routeRow.modelData
+                                // with no choice of its own the eye is the system's, and other work goes to the main backend
+                                model: root.routeChoices(routeRow.modelData)
+                                currentIndex: root.routeOf(routeRow.modelData) === "" ? 0 : Math.max(0, root.routeChoices(routeRow.modelData).indexOf(root.routeOf(routeRow.modelData)))
+                                onActivated: root.setRoute(routeRow.modelData, currentIndex === 0 ? "" : model[currentIndex])
                             }
                         }
                     }
-                }
-            }
-            Button {
-                objectName: "addBackend"
-                text: "Add a Backend"
-                onClicked: root.addBackend()
-            }
-            Switch {
-                objectName: "fallbackSwitch"
-                text: "Step up to a fallback when a backend is away"
-                checked: root.fallbackOn
-                onToggled: root.setFallback(checked)
-            }
 
-            // ---- routes
-            Label { text: "Which Backend Does Which Work"; font.bold: true }
-            RowLayout {
-                Layout.fillWidth: true
-                Label { text: "Main (everything without its own choice)"; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                PageComboBox {
-                    objectName: "mainPicker"
-                    model: root.backendNames()
-                    currentIndex: Math.max(0, model.indexOf(root.mainBackend))
-                    onActivated: root.setMain(model[currentIndex])
-                }
-            }
-            Repeater {
-                model: root.categories
-                delegate: RowLayout {
-                    id: routeRow
-                    required property string modelData
-                    Layout.fillWidth: true
-                    Label {
-                        objectName: "routeName-" + routeRow.modelData
+                    Switch {
+                        objectName: "neverSendPictures"
+                        text: "Never Send Pictures to Claude"
+                        visible: root.modelEye
+                        checked: root.draft.eye_pictures === false
+                        onToggled: root.setNeverSendPictures(checked)
+                    }
+                    Label { text: "How Much of Your Account Is Used"; font.bold: true }
+                    StatusBar {
                         Layout.fillWidth: true
-                        text: modelData === "chat" ? "Chat and Code" : (modelData === "vision" ? "Eye" : "Background Jobs")
+                        client: root.client
+                        full: true
                     }
+                    Label {
+                        objectName: "pathNote"
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        opacity: 0.6
+                        visible: root.path !== ""
+                        text: root.source === "default"
+                            ? "Nothing was changed yet, so these are the defaults. The first change is kept in " + root.path + "."
+                            : "These settings are kept in " + root.path + ". You can edit it by hand; comments are not kept when it is saved here."
+                    }
+                }
+
+                ColumnLayout {
+                    objectName: "group-may"
+                    Layout.fillWidth: true
+                    visible: root.group === "may"
+                    spacing: 10
+                    Label { text: "How Free the AI Is"; font.bold: true }
                     PageComboBox {
-                        objectName: "route-" + routeRow.modelData
-                        // with no choice of its own the eye is the system's, and other work goes to the main backend
-                        model: root.routeChoices(routeRow.modelData)
-                        currentIndex: root.routeOf(routeRow.modelData) === "" ? 0 : Math.max(0, root.routeChoices(routeRow.modelData).indexOf(root.routeOf(routeRow.modelData)))
-                        onActivated: root.setRoute(routeRow.modelData, currentIndex === 0 ? "" : model[currentIndex])
+                        id: authorityPicker
+                        objectName: "authorityPicker"
+                        Layout.fillWidth: true
+                        model: ["Acts by itself, asks before risky things", "Asks before every permission"]
+                        currentIndex: root.authority === "supervised" ? 1 : 0
+                        onActivated: root.setAuthority(currentIndex === 1 ? "supervised" : "autonomous")
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label { text: "A question waits" }
+                        SpinBox {
+                            wheelEnabled: false // scrolling the page changes nothing
+                            id: expiryBox
+                            objectName: "expiryBox"
+                            from: 1
+                            to: 86400
+                            stepSize: 30
+                            editable: true
+                            value: root.expirySecs
+                            onValueModified: root.setExpiry(value)
+                        }
+                        Label { text: "seconds for your answer, then it counts as no." ; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                    }
+                    SectionHeading {
+                        text: "Terminal Sessions"
+                        helpName: "terminalNote"
+                        help: "Claude Code sessions you start yourself in a terminal on this computer are recorded in the local audit log "
+                            + "(marked as terminal), and the system is snapshotted before each of your messages so a bad change can be rolled "
+                            + "back, but they are never limited or held. To stop both, delete "
+                            + "/etc/claude-code/managed-settings.json (it holds only nisse's audit and snapshot hooks)."
+                    }
+                }
+
+                ColumnLayout {
+                    objectName: "group-undo"
+                    Layout.fillWidth: true
+                    visible: root.group === "undo"
+                    spacing: 10
+                    UndoView {
+                        id: undoView
+                        objectName: "undoView"
+                        Layout.fillWidth: true
+                        client: root.client
+                        chatsWorking: root.chatsWorking
+                    }
+                }
+
+                ColumnLayout {
+                    objectName: "group-devices"
+                    Layout.fillWidth: true
+                    visible: root.group === "devices"
+                    spacing: 10
+                    SectionHeading { text: "Remote Access"; helpName: "help_remote"; help: remoteSwitchView.explanation }
+                    RemoteSwitch {
+                        id: remoteSwitchView
+                        Layout.fillWidth: true
+                        client: root.client
+                    }
+                    SectionHeading { text: "Sync"; helpName: "help_sync"; help: syncSwitchView.explanation }
+                    SyncSwitch {
+                        id: syncSwitchView
+                        Layout.fillWidth: true
+                        client: root.client
+                    }
+                    SectionHeading { text: "Paired Devices"; helpName: "help_devices"; help: devicesView.explanation }
+                    DevicesView {
+                        id: devicesView
+                        Layout.fillWidth: true
+                        client: root.client
+                    }
+                }
+
+                ColumnLayout {
+                    objectName: "group-keys"
+                    Layout.fillWidth: true
+                    visible: root.group === "keys"
+                    spacing: 10
+                    SecretsView {
+                        id: secretsView
+                        objectName: "secretsView"
+                        Layout.fillWidth: true
+                        client: root.client
+                        store: root.secretStore
+                    }
+                }
+
+                ColumnLayout {
+                    objectName: "group-computer"
+                    Layout.fillWidth: true
+                    visible: root.group === "computer"
+                    spacing: 10
+                    Label {
+                        objectName: "choicesHeading"
+                        visible: choicesView.hasContent
+                        text: "Choices"
+                        font.bold: true
+                    }
+                    ChoicesView {
+                        id: choicesView
+                        objectName: "choicesView"
+                        Layout.fillWidth: true
+                        store: root.choiceStore
+                        viewing: root.viewing
+                    }
+                    SectionHeading {
+                        text: "Network Drives"; helpName: "help_netdrives"; help: netDrivesView.explanation
+                        visible: netDrivesView.offered
+                    }
+                    NetworkDrivesView {
+                        id: netDrivesView
+                        objectName: "netDrivesView"
+                        Layout.fillWidth: true
+                        visible: offered
+                        store: root.choiceStore
+                    }
+                    SectionHeading {
+                        text: "Unlock with This Computer's Chip"; helpName: "help_tpm"; help: tpmView.explanation
+                        visible: tpmView.offered
+                    }
+                    TpmView {
+                        id: tpmView
+                        objectName: "tpmView"
+                        Layout.fillWidth: true
+                        visible: offered
+                        tpm: root.tpmUnlock
+                    }
+                    SectionHeading { text: "The Desktop Itself"; helpName: "help_desktop"; help: desktopChangeView.explanation; visible: desktopChangeView.visible }
+                    DesktopChange {
+                        id: desktopChangeView
+                        Layout.fillWidth: true
+                        // the AI Native desktop is the one that can be changed; there the panel is pinned as its third column
+                        visible: root.aiNative
+                        client: root.client
+                    }
+                }
+
+                ColumnLayout {
+                    objectName: "group-jobs"
+                    Layout.fillWidth: true
+                    visible: root.group === "jobs"
+                    spacing: 10
+                    JobsView {
+                        id: jobsView
+                        objectName: "jobsView"
+                        Layout.fillWidth: true
+                        client: root.client
+                    }
+                }
+
+                ColumnLayout {
+                    objectName: "group-move"
+                    Layout.fillWidth: true
+                    visible: root.group === "move"
+                    spacing: 10
+                    SectionHeading { text: "Export This Machine"; helpName: "help_export"; help: exportView.explanation }
+                    ExportView {
+                        id: exportView
+                        objectName: "exportView"
+                        Layout.fillWidth: true
+                        exporter: root.machineExport
+                        suggested: root.exportSuggested
+                    }
+                    SectionHeading { text: "Set up from a Description"; helpName: "help_setup"; help: setupView.explanation }
+                    SetupView {
+                        id: setupView
+                        objectName: "setupView"
+                        Layout.fillWidth: true
+                        client: root.client
+                        onSetupStarted: function (id) { root.setupStarted(id) }
                     }
                 }
             }
+        }
 
-            Switch {
-                objectName: "neverSendPictures"
-                text: "Never Send Pictures to Claude"
-                visible: root.modelEye
-                checked: root.draft.eye_pictures === false
-                onToggled: root.setNeverSendPictures(checked)
-            }
-
-            // ---- save
+        // ---- save: in reach wherever something was changed and not saved
+        ColumnLayout {
+            objectName: "saveBar"
+            Layout.fillWidth: true
+            Layout.margins: 8
+            visible: root.dirty || root.group === "ai" || root.group === "may"
             RowLayout {
                 Button {
                     objectName: "saveButton"
@@ -579,132 +846,6 @@ Item {
                 Layout.fillWidth: true
                 visible: root.savedText !== ""
                 text: root.savedText
-            }
-
-            // ---- what lives in the daemon
-            Label { text: "Usage"; font.bold: true }
-            StatusBar {
-                Layout.fillWidth: true
-                client: root.client
-            }
-            SectionHeading { text: "Remote Access"; helpName: "help_remote"; help: remoteSwitchView.explanation }
-            RemoteSwitch {
-                id: remoteSwitchView
-                Layout.fillWidth: true
-                client: root.client
-            }
-            SectionHeading { text: "The Desktop Itself"; helpName: "help_desktop"; help: desktopChangeView.explanation; visible: desktopChangeView.visible }
-            DesktopChange {
-                id: desktopChangeView
-                Layout.fillWidth: true
-                // the AI Native desktop is the one that can be changed; there the panel is pinned as its third column
-                visible: root.aiNative
-                client: root.client
-            }
-            SectionHeading { text: "Sync"; helpName: "help_sync"; help: syncSwitchView.explanation }
-            SyncSwitch {
-                id: syncSwitchView
-                Layout.fillWidth: true
-                client: root.client
-            }
-            SectionHeading { text: "Paired Devices"; helpName: "help_devices"; help: devicesView.explanation }
-            DevicesView {
-                id: devicesView
-                Layout.fillWidth: true
-                client: root.client
-            }
-            // ---- setup from the person's own description (N-708)
-            SectionHeading { text: "Setup"; helpName: "help_setup"; help: setupView.explanation }
-            SetupView {
-                id: setupView
-                objectName: "setupView"
-                Layout.fillWidth: true
-                client: root.client
-                onSetupStarted: function (id) { root.setupStarted(id) }
-            }
-            SectionHeading {
-                text: "Unlock with This Computer's Chip"; helpName: "help_tpm"; help: tpmView.explanation
-                visible: tpmView.offered
-            }
-            TpmView {
-                id: tpmView
-                objectName: "tpmView"
-                Layout.fillWidth: true
-                visible: offered
-                tpm: root.tpmUnlock
-            }
-            SectionHeading { text: "Export This Machine"; helpName: "help_export"; help: exportView.explanation }
-            ExportView {
-                id: exportView
-                objectName: "exportView"
-                Layout.fillWidth: true
-                exporter: root.machineExport
-                suggested: root.exportSuggested
-            }
-            SectionHeading {
-                text: "Network Drives"; helpName: "help_netdrives"; help: netDrivesView.explanation
-                visible: netDrivesView.offered
-            }
-            NetworkDrivesView {
-                id: netDrivesView
-                objectName: "netDrivesView"
-                Layout.fillWidth: true
-                visible: offered
-                store: root.choiceStore
-            }
-            SectionHeading { text: "Secrets"; helpName: "help_secrets"; help: secretsView.explanation }
-            SecretsView {
-                id: secretsView
-                objectName: "secretsView"
-                Layout.fillWidth: true
-                client: root.client
-                store: root.secretStore
-            }
-            Label {
-                objectName: "choicesHeading"
-                visible: choicesView.hasContent
-                text: "Choices"
-                font.bold: true
-            }
-            ChoicesView {
-                id: choicesView
-                objectName: "choicesView"
-                Layout.fillWidth: true
-                store: root.choiceStore
-                viewing: root.viewing
-            }
-            Label { text: "Kill Switch"; font.bold: true }
-            KillSwitchBar {
-                Layout.fillWidth: true
-                client: root.client
-            }
-
-            // ---- going back (N-311)
-            SectionHeading { text: "System History"; helpName: "help_history"; help: undoView.intro }
-            UndoView {
-                id: undoView
-                objectName: "undoView"
-                Layout.fillWidth: true
-                client: root.client
-                chatsWorking: root.chatsWorking
-            }
-
-            // ---- the AI's own scheduled work (N-701)
-            SectionHeading { text: "Quiet Jobs"; helpName: "help_jobs"; help: jobsView.intro }
-            JobsView {
-                id: jobsView
-                objectName: "jobsView"
-                Layout.fillWidth: true
-                client: root.client
-            }
-
-            SectionHeading {
-                text: "Terminal Sessions"
-                helpName: "terminalNote"
-                help: "Claude Code sessions you start yourself in a terminal on this computer are recorded in the local audit log "
-                    + "(marked as terminal), and the system is snapshotted before each of your messages so a bad change can be rolled "
-                    + "back, but they are never limited or held. To stop both, delete "
-                    + "/etc/claude-code/managed-settings.json (it holds only nisse's audit and snapshot hooks)."
             }
         }
     }

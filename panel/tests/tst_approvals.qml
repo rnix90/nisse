@@ -71,6 +71,13 @@ TestCase {
         return a
     }
 
+    // a click where the item is drawn: a card in the list is laid out at the next polish
+    function press(item) {
+        waitForPolish(view)
+        wait(20)
+        mouseClick(item)
+    }
+
     function init() {
         stub.items = []
         stub.approved = []
@@ -94,24 +101,24 @@ TestCase {
         compare(view.pendingTotal, 2)
     }
 
-    function test_selecting_an_item_shows_who_asked_and_why() {
+    function test_a_waiting_request_can_be_answered_without_pressing_it_first() {
+        // N-901r: Approve and Deny appeared only after the line was pressed, and nothing said so
         stub.items = [make("a1", "pending")]
         view.refresh()
-        view.select("a1")
-        var detail = findChild(view, "detail")
-        verify(detail.visible)
-        verify(detail.text.indexOf("guardrail") >= 0)
-        verify(detail.text.indexOf("outbound") >= 0)
-        verify(detail.text.indexOf("pushes commits to a remote") >= 0)
-        verify(detail.text.indexOf("git push origin main") >= 0)
-        verify(detail.text.indexOf("s1") >= 0)
+        verify(findChild(view, "approve").visible && findChild(view, "approve").enabled)
+        compare(findChild(view, "cardWants").text, "The AI wants to send or change something outside this computer.")
+        compare(findChild(view, "cardSubject").text, "git push origin main")
+        compare(findChild(view, "cardWhy").text, "Pushes commits to a remote. What is sent cannot be taken back.")
+        press(findChild(view, "cardDetails"))
+        var more = findChild(view, "cardMore")
+        verify(more.visible)
+        verify(more.text.indexOf("guardrail") >= 0 && more.text.indexOf("s1") >= 0 && more.text.indexOf("outbound") >= 0, more.text)
     }
 
     function test_approve_sends_the_id_and_moves_the_item_to_the_history() {
         stub.items = [make("a1", "pending")]
         view.refresh()
-        view.select("a1")
-        mouseClick(findChild(view, "approve"))
+        press(findChild(view, "approve"))
         compare(stub.approved.length, 1)
         compare(stub.approved[0], "a1")
         compare(findChild(view, "pendingList").count, 0)
@@ -121,9 +128,9 @@ TestCase {
     function test_deny_sends_the_id_and_the_typed_reason() {
         stub.items = [make("a1", "pending")]
         view.refresh()
-        view.select("a1")
+        press(findChild(view, "cardDetails"))
         findChild(view, "reason").text = "not today"
-        mouseClick(findChild(view, "deny"))
+        press(findChild(view, "deny"))
         compare(stub.denied.length, 1)
         compare(stub.denied[0][0], "a1")
         compare(stub.denied[0][1], "not today")
@@ -133,18 +140,16 @@ TestCase {
     function test_deny_without_a_reason_sends_an_empty_reason() {
         stub.items = [make("a1", "pending")]
         view.refresh()
-        view.select("a1")
-        mouseClick(findChild(view, "deny"))
+        press(findChild(view, "deny"))
         compare(stub.denied[0][1], "")
     }
 
-    function test_the_buttons_only_work_on_a_pending_item() {
+    function test_a_request_from_the_past_has_no_buttons() {
         stub.items = [make("a1", "expired", { decided_by: "daemon" })]
         view.refresh()
         view.select("a1")
-        verify(!findChild(view, "approve").enabled)
-        verify(!findChild(view, "deny").enabled)
-        verify(findChild(view, "detail").text.indexOf("expired") >= 0)
+        compare(findChild(view, "approve"), null)
+        verify(findChild(view, "detail").text.indexOf("Nobody answered in time") >= 0)
     }
 
     function test_a_decided_item_shows_who_decided_and_the_reason() {
@@ -167,9 +172,8 @@ TestCase {
     function test_an_error_from_the_daemon_is_shown_and_the_list_refreshes() {
         stub.items = [make("a1", "pending")]
         view.refresh()
-        view.select("a1")
         stub.failWith = "already approved by phone"
-        mouseClick(findChild(view, "approve"))
+        press(findChild(view, "approve"))
         var err = findChild(view, "error")
         verify(err.visible)
         verify(err.text.indexOf("already approved by phone") >= 0)

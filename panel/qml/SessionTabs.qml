@@ -2,6 +2,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Words.js" as Words
 
 // Several conversations at once (N-206). The daemon owns which sessions exist, their order and their names; this view
 // shows them as tabs and never invents an id. Only the selected tab shows its transcript. A background tab shows its
@@ -18,6 +19,8 @@ Item {
     // Sessions waiting in the library (not tabs): kept through a reboot, reopened on demand (N-208).
     property var library: []
     property string selectedKeep: "library"
+    // the selected chat's options are open under the tabs
+    property bool showOptions: false
     // The backends the daemon knows, as picker choices (the first is "use the default"), and the choice of the selected tab.
     property var backendChoices: []
     property string selectedBackend: ""
@@ -70,6 +73,7 @@ Item {
         tabs = []
         library = []
         selectedKeep = "library"
+        showOptions = false
         selectedBackend = ""
         backendNote = ""
         selectedId = ""
@@ -200,7 +204,8 @@ Item {
     }
 
     function targetWords(target) {
-        return target === "local-ollama" ? "this computer" : (target === "remote-ollama" ? "another computer" : (target === "provider-account" ? "Provider account" : "Max account"))
+        return target === "local-ollama" ? "on this computer" : (target === "remote-ollama" ? "on another computer"
+            : (target === "provider-account" ? "a provider's account" : "your Claude account"))
     }
 
     function loadBackends() {
@@ -221,25 +226,16 @@ Item {
             backendChoices = []
             return
         }
-        var choices = [{ text: "Default (" + defaultName + ")", value: "" }]
+        var choices = [{ text: "The Usual One (" + Words.aiName(defaultName) + ")", value: "" }]
         for (var j = 0; j < rows.length; ++j)
-            choices.push({ text: rows[j].name + " - " + targetWords(rows[j].target), value: rows[j].name })
+            choices.push({ text: Words.aiName(rows[j].name) + ", " + targetWords(rows[j].target), value: rows[j].name })
         backendChoices = choices
     }
 
+    // Said only when something is wrong: this chat is set to an AI that is not there any more.
     function updateBackendNote() {
-        if (selectedBackend === "") {
-            backendNote = ""
-            return
-        }
-        for (var i = 0; i < backendChoices.length; ++i) {
-            if (backendChoices[i].value === selectedBackend) {
-                var target = backendChoices[i].text.split(" - ")[1]
-                backendNote = "This session runs on " + selectedBackend + " (" + target + ")."
-                return
-            }
-        }
-        backendNote = "This session is set to " + selectedBackend + ", which is not in the configuration. Pick another backend."
+        var known = selectedBackend === "" || backendChoices.some(function (c) { return c.value === selectedBackend })
+        backendNote = known ? "" : "This chat is set to " + selectedBackend + ", which is not in Settings any more. Pick another AI under Chat Options."
     }
 
     function chooseBackend(name) {
@@ -249,15 +245,12 @@ Item {
         refresh()
     }
 
-    function keepText(keep) {
-        return keep === "always" ? "keep open" : (keep === "drop" ? "drop" : "keep in library")
-    }
+    readonly property var keepModes: ["library", "always", "drop"]
 
-    function cycleKeep() {
+    function setKeep(keep) {
         if (selectedId === "")
             return
-        var next = selectedKeep === "library" ? "always" : (selectedKeep === "always" ? "drop" : "library")
-        errorText = client.setKeepMode(selectedId, next)
+        errorText = client.setKeepMode(selectedId, keep)
         refresh()
     }
 
@@ -502,34 +495,36 @@ Item {
                     text: root.library.length > 0 ? "Library (" + root.library.length + ")" : "Library"
                     onClicked: libraryPopup.open()
                 }
+                // what is set once in a while for one chat; it took two rows above every conversation (N-901r)
+                ToolButton {
+                    objectName: "chatOptions"
+                    checkable: true
+                    checked: root.showOptions
+                    visible: root.selectedId !== ""
+                    display: AbstractButton.IconOnly
+                    icon.name: "overflow-menu"
+                    text: "Chat Options"
+                    Accessible.name: "Chat Options"
+                    ToolTip.text: "Chat Options"
+                    ToolTip.visible: hovered
+                    ToolTip.delay: 400
+                    onToggled: root.showOptions = checked
+                }
             }
         }
 
-        // ---- what a reboot does to the selected tab
-        RowLayout {
+        // ---- the options of the selected chat: its AI (N-211), what a restart does to it (N-208), its name
+        GridLayout {
+            objectName: "optionsArea"
             Layout.fillWidth: true
-            Layout.margins: 4
-            visible: root.selectedId !== ""
-            Button {
-                objectName: "keepToggle"
-                flat: true
-                text: "After a reboot: " + root.keepText(root.selectedKeep)
-                onClicked: root.cycleKeep()
-            }
+            Layout.margins: 12
+            visible: root.showOptions && root.selectedId !== ""
+            columns: 2
+            columnSpacing: 12
             Label {
-                Layout.fillWidth: true
-                elide: Text.ElideRight
-                opacity: 0.6
-                text: "Click to Change"
+                text: "AI"
+                visible: root.backendChoices.length > 0
             }
-        }
-
-        // ---- which backend the selected tab's turns go to (N-211)
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.margins: 4
-            visible: root.selectedId !== "" && root.backendChoices.length > 0
-            Label { text: "Backend:" }
             PageComboBox {
                 id: backendPicker
                 objectName: "backendPicker"
@@ -546,10 +541,24 @@ Item {
                 }
                 onActivated: root.chooseBackend(root.backendChoices[currentIndex].value)
             }
+            Label { text: "After a Restart" }
+            PageComboBox {
+                objectName: "keepPicker"
+                Layout.fillWidth: true
+                model: ["Keep in the Library", "Keep Open", "Delete"]
+                currentIndex: Math.max(0, root.keepModes.indexOf(root.selectedKeep))
+                onActivated: root.setKeep(root.keepModes[currentIndex])
+            }
+            Label { text: "Name" }
+            Button {
+                objectName: "renameButton"
+                text: "Rename"
+                onClicked: root.startRename(root.selectedId)
+            }
         }
         Label {
             Layout.fillWidth: true
-            Layout.margins: 4
+            Layout.margins: 8
             visible: root.backendNote !== ""
             wrapMode: Text.Wrap
             opacity: 0.8
