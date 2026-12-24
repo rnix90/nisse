@@ -110,3 +110,35 @@ fn the_file_is_packed_then_encrypted_with_the_passphrase_on_stdin() {
     assert_eq!(f.stdin.iter().flatten().last().unwrap().as_slice(), b"correct horse");
     assert!(seal(&work, &out, "", &mut FakeRunner::default()).is_err(), "an empty passphrase");
 }
+
+// N-929: network drives travel in the file (their logins inside the encrypted part, like the wallet).
+#[test]
+fn the_network_drives_are_gathered_with_their_logins() {
+    let root = place("drives");
+    let h = home(&root);
+    let mut f = runner();
+    f.answer("nisse-mounts export", 0, r#"[{"name":"photos","kind":"smb","server":"files.lan","share":"Photos","letter":"P","username":"anna","password":"pw"}]"#, "");
+    let sources = Sources { home: h, baseline: root.join("no-baseline") };
+    let manifest = gather(&sources, &root.join("work"), &mut f, &mut wallet()).unwrap();
+    let d: serde_json::Value = serde_json::from_str(&fs::read_to_string(root.join("work/drives.json")).unwrap()).unwrap();
+    assert_eq!(d[0]["name"], "photos");
+    assert_eq!(d[0]["password"], "pw");
+    assert!(manifest["parts"].as_array().unwrap().iter().any(|p| p == "drives"), "{manifest}");
+}
+
+#[test]
+fn no_drives_or_a_refused_password_prompt_is_named_and_the_rest_is_kept() {
+    let root = place("nodrives");
+    let h = home(&root);
+    let mut f = runner();
+    f.answer("nisse-mounts export", 0, "[]", "");
+    let sources = Sources { home: h.clone(), baseline: root.join("no-baseline") };
+    let manifest = gather(&sources, &root.join("work"), &mut f, &mut wallet()).unwrap();
+    assert!(manifest["skipped"]["drives"].as_str().unwrap().contains("no network drives"), "{manifest}");
+    assert!(!root.join("work/drives.json").exists());
+    let mut g = runner();
+    g.answer("nisse-mounts export", 1, "", "nisse-mounts: the password was not given, so nothing was changed.");
+    let manifest = gather(&sources, &root.join("work2"), &mut g, &mut wallet()).unwrap();
+    assert!(manifest["skipped"]["drives"].as_str().unwrap().contains("password was not given"), "{manifest}");
+    assert!(root.join("work2/wallet.json").exists());
+}

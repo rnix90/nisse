@@ -128,6 +128,31 @@ fn wallet_part(work: &Path, wallet: &mut dyn Wallet) -> Result<(), String> {
     write(&work.join("wallet.json"), serde_json::to_string(&items).map_err(|e| e.to_string())?.as_bytes())
 }
 
+/// The network drives with their logins (N-929), from `nisse-mounts export` (it asks for the person's password through pkexec, because the logins are in
+/// root's files). They sit in the part that is encrypted as a whole, like the wallet.
+fn drives(work: &Path, run: &mut dyn Runner) -> Result<(), String> {
+    let out = run.run(&argv(&["nisse-mounts", "export"]), None)?;
+    if out.status != 0 {
+        return Err(if out.stderr.trim().is_empty() { "the network drives could not be read".into() } else { out.stderr.trim().to_string() });
+    }
+    let list: Value = serde_json::from_str(out.stdout.trim()).map_err(|_| "the network drives could not be read".to_string())?;
+    if list.as_array().is_some_and(Vec::is_empty) {
+        return Err("there are no network drives".into());
+    }
+    write(&work.join("drives.json"), list.to_string().as_bytes())
+}
+
+/// The first login (root): the drives part is made for the person by `nisse-mounts import`, the part on its standard input (it holds logins, so never an
+/// argument). Null when the export had none; the command's own report otherwise.
+pub fn import_drives(from: &Path, uid: u32, gid: u32, run: &mut dyn Runner) -> Result<Value, String> {
+    let Ok(text) = fs::read(from.join("drives.json")) else { return Ok(Value::Null) };
+    let out = run.run(&argv(&["nisse-mounts", "import", "--uid", &uid.to_string(), "--gid", &gid.to_string()]), Some(&text))?;
+    if out.status != 0 {
+        return Err(format!("the network drives could not be made: {}", out.stderr.trim()));
+    }
+    serde_json::from_str(out.stdout.trim()).map_err(|_| "the network drives could not be made".to_string())
+}
+
 fn ssh(s: &Sources, work: &Path) -> Result<(), String> {
     let dir = s.home.join(".ssh");
     if !dir.is_dir() {
@@ -220,6 +245,7 @@ pub fn gather(s: &Sources, work: &Path, run: &mut dyn Runner, wallet: &mut dyn W
         ("ssh", ssh(s, work)),
         ("gpg", gpg(work, run)),
         ("chromium", chromium(s, work, run)),
+        ("drives", drives(work, run)),
     ];
     for (name, result) in results {
         match result {
@@ -572,6 +598,11 @@ pub fn import_words(report: &Value) -> String {
         if report[key].as_str().is_some_and(|s| s != "done") {
             not.push(what.into());
         }
+    }
+    if report["drives"].is_string() {
+        not.push("the network drives".into());
+    } else if let Some(n) = report["drives"]["failed"].as_array().map(Vec::len).filter(|n| *n > 0) {
+        not.push(if n == 1 { "1 network drive".into() } else { format!("{n} network drives") });
     }
     if report["wallet"]["error"].is_string() {
         not.push("the passwords".into());

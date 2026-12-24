@@ -162,3 +162,80 @@ fn a_toml_that_was_hand_edited_into_nonsense_is_skipped_not_trusted() {
     mounts.apply().unwrap();
     assert!(!r.join("etc/systemd/system/mnt-nisse-broken.mount").exists());
 }
+
+// N-929: the answers file. A drive goes out with its login (the file is encrypted as a whole by nisse-transfer) and comes back on a new computer, owned by its new person.
+#[test]
+fn an_export_carries_every_drive_with_its_login_and_an_import_recreates_them_for_the_new_person() {
+    let from = root("export-from");
+    let a = Mounts::at(&from);
+    let mut photos = smb("files.lan", "Photos");
+    photos.username = Some("anna".into());
+    photos.password = Some("s3cret pass".into());
+    photos.letter = Some('P');
+    a.add(photos).unwrap();
+    let mut media = smb("nas.lan", "/srv/media");
+    media.kind = Kind::Nfs;
+    media.read_only = true;
+    a.add(media).unwrap();
+
+    let out = a.export().unwrap();
+    assert_eq!(out.len(), 2);
+    let p = out.iter().find(|e| e.mount.name == "photos").unwrap();
+    assert_eq!(p.password.as_deref(), Some("s3cret pass"));
+    assert_eq!(p.mount.letter, Some('P'));
+    assert!(out.iter().find(|e| e.mount.name == "srv-media" || e.mount.kind == Kind::Nfs).unwrap().password.is_none());
+    // it survives the trip through JSON, which is how the transfer part holds it
+    let json = serde_json::to_string(&out).unwrap();
+
+    let to = root("export-to");
+    let b = Mounts::at(&to);
+    let back: Vec<nisse_mounts::Exported> = serde_json::from_str(&json).unwrap();
+    let report = b.import(back, 1234, 1234);
+    assert_eq!(report.imported.len(), 2, "{report:?}");
+    assert!(report.failed.is_empty() && report.skipped.is_empty(), "{report:?}");
+    let list = b.list();
+    let photos = list.iter().find(|m| m.name == "photos").unwrap();
+    assert_eq!((photos.uid, photos.gid, photos.letter, photos.username.as_deref()), (1234, 1234, Some('P'), Some("anna")), "the files belong to the new person, the letter is kept");
+    assert!(list.iter().any(|m| m.kind == Kind::Nfs && m.read_only));
+    let cred = to.join("etc/nisse/mounts.d/photos.cred");
+    assert_eq!(fs::read_to_string(&cred).unwrap(), "username=anna\npassword=s3cret pass\n");
+    assert_eq!(fs::metadata(&cred).unwrap().permissions().mode() & 0o777, 0o600);
+    assert!(to.join("etc/systemd/system/mnt-nisse-photos.automount").is_file());
+}
+
+#[test]
+fn an_import_skips_a_drive_that_is_already_there_and_names_one_it_cannot_make_without_stopping() {
+    let r = root("import-skip");
+    let m = Mounts::at(&r);
+    m.add(smb("files.lan", "Photos")).unwrap();
+    let mut bad = smb("files.lan", "Docs");
+    bad.name = Some("docs".into());
+    let items = vec![
+        nisse_mounts::Exported { mount: Mount { name: "photos".into(), kind: Kind::Smb, server: "files.lan".into(), share: "Photos".into(), uid: 1, gid: 1, letter: Some('Z'), read_only: false, username: None }, password: None },
+        // a share name that would break out of a unit file: refused, named, and the next one still goes in
+        nisse_mounts::Exported { mount: Mount { name: "evil".into(), kind: Kind::Smb, server: "files.lan".into(), share: "x\nExecStart=/bin/sh".into(), uid: 1, gid: 1, letter: None, read_only: false, username: None }, password: None },
+        nisse_mounts::Exported { mount: Mount { name: "docs".into(), kind: Kind::Smb, server: "files.lan".into(), share: "Docs".into(), uid: 1, gid: 1, letter: Some('Z'), read_only: false, username: None }, password: None },
+    ];
+    let report = m.import(items, 1000, 1000);
+    assert_eq!(report.skipped, vec!["photos".to_string()], "{report:?}");
+    assert_eq!(report.failed.len(), 1, "{report:?}");
+    assert_eq!(report.failed[0].0, "evil");
+    assert_eq!(report.imported, vec!["docs".to_string()], "{report:?}");
+    let docs = m.list().into_iter().find(|x| x.name == "docs").unwrap();
+    assert_ne!(docs.letter, Some('Z'), "Z: is taken here, so the drive gets the next free letter instead of failing");
+}
+
+#[test]
+fn an_export_with_nothing_mapped_is_an_empty_list_and_a_missing_cred_file_is_a_drive_without_a_password() {
+    let r = root("export-empty");
+    let m = Mounts::at(&r);
+    assert!(m.export().unwrap().is_empty());
+    let mut s = smb("files.lan", "Photos");
+    s.username = Some("anna".into());
+    s.password = Some("pw".into());
+    m.add(s).unwrap();
+    fs::remove_file(r.join("etc/nisse/mounts.d/photos.cred")).unwrap();
+    let out = m.export().unwrap();
+    assert_eq!(out.len(), 1);
+    assert!(out[0].password.is_none(), "a login whose file is gone goes out without a password, and is asked for again after the import");
+}

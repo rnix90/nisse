@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use nisse_mcp_core::FakeRunner;
 use nisse_transfer::{
-    fill_wallet, fill_wallet_as, import_words, install_apps, keep_for_first_login, next_retry, open, place_home, retry_list, wallet_was_locked,
+    fill_wallet, fill_wallet_as, import_drives, import_words, install_apps, keep_for_first_login, next_retry, open, place_home, retry_list, wallet_was_locked,
     Item, Wallet,
 };
 
@@ -279,4 +279,44 @@ fn the_retry_list_counts_the_logins_and_gives_up_after_five() {
     assert_eq!(next_retry(left.clone(), 4).unwrap()["tries"], 4);
     assert!(next_retry(left, 5).is_none(), "the fifth failed login ends it");
     assert!(next_retry(json!({ "packages": [], "flatpaks": [] }), 1).is_none(), "nothing left, nothing kept");
+}
+
+// N-929: the drives part is made for the person at the first login (root, inside nisse-import@NAME.service).
+#[test]
+fn the_drives_part_is_handed_to_nisse_mounts_for_the_person_and_its_answer_comes_back() {
+    let root = place("drives-in");
+    let from = root.join("unpacked");
+    fs::create_dir_all(&from).unwrap();
+    fs::write(from.join("drives.json"), r#"[{"name":"photos","kind":"smb","server":"files.lan","share":"Photos"}]"#).unwrap();
+    let mut f = FakeRunner::default();
+    f.answer("nisse-mounts import --uid 1000 --gid 1000", 0, r#"{"imported":["photos"],"skipped":[],"failed":[]}"#, "");
+    let report = import_drives(&from, 1000, 1000, &mut f).unwrap();
+    assert_eq!(report["imported"][0], "photos");
+    let at = f.ran().iter().position(|c| c.starts_with("nisse-mounts import")).unwrap();
+    assert!(String::from_utf8_lossy(f.stdin[at].as_deref().unwrap()).contains("files.lan"), "the part is the command's standard input, never an argument");
+    assert!(!f.ran()[at].contains("files.lan"));
+}
+
+#[test]
+fn a_missing_drives_part_is_not_an_error_and_a_failed_command_is_in_words() {
+    let root = place("drives-none");
+    let from = root.join("unpacked");
+    fs::create_dir_all(&from).unwrap();
+    let mut f = FakeRunner::default();
+    assert!(import_drives(&from, 1000, 1000, &mut f).unwrap().is_null());
+    fs::write(from.join("drives.json"), "[]").unwrap();
+    f.answer("nisse-mounts import", 1, "", "nisse-mounts: that is not a list of drives");
+    let e = import_drives(&from, 1000, 1000, &mut f).unwrap_err();
+    assert!(e.contains("network drives"), "{e}");
+}
+
+#[test]
+fn the_first_login_words_name_a_drive_that_did_not_come_over() {
+    use serde_json::json;
+    let ok = json!({ "apps": { "installed": [], "missing": [] }, "drives": { "imported": ["photos"], "skipped": [], "failed": [] } });
+    assert_eq!(import_words(&ok), "Everything from your other computer is here.");
+    let bad = json!({ "apps": { "installed": [], "missing": [] }, "drives": { "imported": [], "skipped": [], "failed": [{"name": "docs", "why": "x"}] } });
+    assert_eq!(import_words(&bad), "Not brought over: 1 network drive.");
+    let err = json!({ "apps": { "installed": [], "missing": [] }, "drives": "the network drives could not be made" });
+    assert_eq!(import_words(&err), "Not brought over: the network drives.");
 }

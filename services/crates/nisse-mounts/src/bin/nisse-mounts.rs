@@ -5,15 +5,17 @@
 //!                                          adds a drive; the password is read from standard input, never from the command line
 //!   nisse-mounts remove NAME               takes a drive away (its files and units; whatever is on the server is not touched)
 //!   nisse-mounts apply                     makes the units again from the mount files (after an import)
+//!   nisse-mounts export                    every drive with its login as JSON, for an answers file (root; nisse-transfer encrypts it)
+//!   nisse-mounts import [--uid U --gid G]  makes the drives of an export (JSON on standard input) for that person (default: whoever runs it)
 //! Changing anything needs root: a person's own run asks for the password through pkexec. NISSE_MOUNTS_ROOT points the files at a scratch folder (tests); with it
 //! set nothing is mounted, no systemctl is called and nothing is escalated.
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::process::{Command, ExitCode, Stdio};
 
-use nisse_mounts::{Kind, Mount, Mounts, NewMount};
+use nisse_mounts::{Exported, Kind, Mount, Mounts, NewMount};
 
-const USAGE: &str = "usage: nisse-mounts list | add --kind smb|nfs --server S --share X [--name N] [--letter L] [--read-only] [--username U --password-stdin] | remove NAME | apply";
+const USAGE: &str = "usage: nisse-mounts list | add --kind smb|nfs --server S --share X [--name N] [--letter L] [--read-only] [--username U --password-stdin] | remove NAME | apply | export | import [--uid U --gid G]";
 
 extern "C" {
     fn geteuid() -> u32;
@@ -206,6 +208,49 @@ fn main() -> ExitCode {
                 }
                 Err(e) => fail(&e.to_string()),
             }
+        }
+        Some("export") => {
+            if real && !is_root() {
+                return escalate(&args, None);
+            }
+            match mounts.export() {
+                Ok(all) => {
+                    println!("{}", serde_json::to_string(&all).unwrap_or_else(|_| "[]".into()));
+                    ExitCode::SUCCESS
+                }
+                Err(e) => fail(&e.to_string()),
+            }
+        }
+        Some("import") => {
+            let mut text = String::new();
+            if std::io::stdin().read_to_string(&mut text).is_err() {
+                return fail("could not read the drives.");
+            }
+            if real && !is_root() {
+                return escalate(&args, Some(text));
+            }
+            let items: Vec<Exported> = match serde_json::from_str(&text) {
+                Ok(v) => v,
+                Err(e) => return fail(&format!("that is not a list of drives: {e}")),
+            };
+            let uid = flag(&args, "--uid").and_then(|v| v.parse().ok()).unwrap_or_else(owner);
+            let gid = flag(&args, "--gid").and_then(|v| v.parse().ok()).unwrap_or_else(|| gid_of(uid));
+            let report = mounts.import(items, uid, gid);
+            if real {
+                if let Ok(all) = mounts.apply() {
+                    systemctl(&["daemon-reload"]);
+                    for m in &all {
+                        let _ = std::fs::create_dir_all(m.mount_point());
+                        systemctl(&["enable", "--now", &m.automount_unit()]);
+                    }
+                }
+                audit(&format!("imported network drives: {} made, {} already there, {} failed", report.imported.len(), report.skipped.len(), report.failed.len()));
+            }
+            println!(
+                "{}",
+                serde_json::json!({"imported": report.imported, "skipped": report.skipped, "failed": report.failed.iter().map(|(n, why)| serde_json::json!({"name": n, "why": why})).collect::<Vec<_>>()})
+            );
+            ExitCode::SUCCESS
         }
         _ => {
             eprintln!("{USAGE}");

@@ -24,7 +24,7 @@ use std::process::ExitCode;
 
 use nisse_mcp_core::{Runner, SystemRunner};
 use nisse_transfer::{
-    fill_wallet, fill_wallet_as, first_person, gather, hand_home_as, hand_report_as, import_gpg_as, import_words, install_apps,
+    fill_wallet, fill_wallet_as, first_person, gather, hand_home_as, hand_report_as, import_drives, import_gpg_as, import_words, install_apps,
     keep_for_first_login, next_retry, open, place_home, retry_list, seal, wallet_was_locked, SessionWallet, Sources, KEPT_FILE,
     KEPT_PASSPHRASE, MAX_TRIES, REPORT_FILE,
 };
@@ -169,7 +169,7 @@ fn finish(user: &str) -> Result<serde_json::Value, String> {
         return Err("No import waits.".into());
     }
     let mut run = SystemRunner;
-    let (uid, _gid, home) = account(user, &mut run)?;
+    let (uid, gid, home) = account(user, &mut run)?;
     // the sealed passphrase, unsealed by systemd into this service's own memory-backed folder; by hand, on standard input
     let pass = match std::env::var("CREDENTIALS_DIRECTORY") {
         Ok(dir) => std::fs::read_to_string(Path::new(&dir).join("passphrase"))
@@ -187,6 +187,10 @@ fn finish(user: &str) -> Result<serde_json::Value, String> {
     if from.join("gpg/secret-keys.asc").exists() {
         said.insert("gpg".into(), json!(import_gpg_as(from, user, &mut run).err().unwrap_or_else(|| "done".into())));
     }
+    // the network drives are root's to make (their mount files and credentials are root's), for this person
+    if from.join("drives.json").exists() {
+        said.insert("drives".into(), import_drives(from, uid, gid, &mut run).unwrap_or_else(|e| json!(e)));
+    }
     // this runs from the person's own session; a wallet still locked (seen at the first VM run) is tried again next login
     let mut done = true;
     if from.join("wallet.json").exists() {
@@ -201,6 +205,7 @@ fn finish(user: &str) -> Result<serde_json::Value, String> {
         let _ = std::fs::remove_dir_all(from.join(secret));
     }
     let _ = std::fs::remove_file(from.join("wallet.json"));
+    let _ = std::fs::remove_file(from.join("drives.json"));
     let apps_list: serde_json::Value =
         std::fs::read_to_string(from.join("apps.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     let mut retry = false;

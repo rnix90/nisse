@@ -5,7 +5,7 @@
 
 Name:           nisse-mounts
 Version:        0.1
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Network drives: Windows shares and NFS exports mounted on first use
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -42,5 +42,8 @@ install -d -m 0755 %{buildroot}/mnt/nisse
 %dir /mnt/nisse
 
 %changelog
+* Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-2
+- export and import: every drive with its login for an answers file, made again for the importing person (N-929)
+
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-1
 - Network drives: add, list, remove and apply for Windows shares and NFS exports, mounted on first use by systemd, logins in a root-only file (N-901q, N-929)

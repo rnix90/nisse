@@ -65,6 +65,65 @@ pub struct Mount {
     pub username: Option<String>,
 }
 
+/// One drive as it travels in an answers file (nisse-transfer, N-929): the mount file's content, its name and its password. The whole file is encrypted by
+/// nisse-transfer; the owner (uid, gid) is not carried, an import gives the drive to the person who is importing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Exported {
+    pub mount: Mount,
+    pub password: Option<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct ExportedWire {
+    name: String,
+    kind: Kind,
+    server: String,
+    share: String,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "letter_text")]
+    letter: Option<char>,
+    #[serde(default)]
+    read_only: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    username: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    password: Option<String>,
+}
+
+impl Serialize for Exported {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let m = &self.mount;
+        ExportedWire {
+            name: m.name.clone(),
+            kind: m.kind,
+            server: m.server.clone(),
+            share: m.share.clone(),
+            letter: m.letter,
+            read_only: m.read_only,
+            username: m.username.clone(),
+            password: self.password.clone(),
+        }
+        .serialize(s)
+    }
+}
+
+impl<'de> Deserialize<'de> for Exported {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let w = ExportedWire::deserialize(d)?;
+        Ok(Exported {
+            mount: Mount { name: w.name, kind: w.kind, server: w.server, share: w.share, uid: 0, gid: 0, letter: w.letter, read_only: w.read_only, username: w.username },
+            password: w.password,
+        })
+    }
+}
+
+/// What an import did, by drive name; a failure comes with the reason in words.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct ImportReport {
+    pub imported: Vec<String>,
+    pub skipped: Vec<String>,
+    pub failed: Vec<(String, String)>,
+}
+
 mod letter_text {
     use serde::{Deserialize, Deserializer, Serializer};
     pub fn serialize<S: Serializer>(v: &Option<char>, s: S) -> Result<S::Ok, S::Error> {
@@ -318,6 +377,52 @@ impl Mounts {
         Self::write(&self.toml_path(&m.name), &text, 0o644)?;
         self.write_units(&m)?;
         Ok(m)
+    }
+
+    /// Every drive with its login, for an answers file. Needs root to read the credentials files; a login whose file is gone goes out without a password.
+    pub fn export(&self) -> Result<Vec<Exported>, MountError> {
+        Ok(self
+            .list()
+            .into_iter()
+            .map(|m| {
+                let password = m.username.as_ref().and_then(|_| fs::read_to_string(self.cred_path(&m.name)).ok()).and_then(|t| t.lines().find_map(|l| l.strip_prefix("password=").map(String::from)));
+                Exported { mount: m, password }
+            })
+            .collect())
+    }
+
+    /// Makes the exported drives here for the person with this uid and gid. A drive already here (same kind, server and share) is skipped; one that cannot be
+    /// made is named with the reason and the rest still go in. A letter or name that is taken here is not an error: the drive gets the next free letter and a new name.
+    pub fn import(&self, items: Vec<Exported>, uid: u32, gid: u32) -> ImportReport {
+        let mut report = ImportReport::default();
+        for e in items {
+            let m = e.mount;
+            let here = self.list();
+            if here.iter().any(|x| x.kind == m.kind && x.server == m.server && x.share == m.share) {
+                report.skipped.push(m.name);
+                continue;
+            }
+            let letter = m.letter.filter(|c| !here.iter().any(|x| x.letter == Some(*c)));
+            let name = Some(m.name.clone()).filter(|n| !here.iter().any(|x| &x.name == n));
+            let has_login = m.username.is_some() && e.password.is_some();
+            let new = NewMount {
+                kind: m.kind,
+                server: m.server,
+                share: m.share,
+                name,
+                letter,
+                read_only: m.read_only,
+                username: m.username.filter(|_| has_login),
+                password: e.password.filter(|_| has_login),
+                uid,
+                gid,
+            };
+            match self.add(new) {
+                Ok(done) => report.imported.push(done.name),
+                Err(err) => report.failed.push((m.name, err.to_string())),
+            }
+        }
+        report
     }
 
     fn write_units(&self, m: &Mount) -> Result<(), MountError> {
