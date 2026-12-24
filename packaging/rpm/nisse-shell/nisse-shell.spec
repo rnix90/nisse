@@ -5,7 +5,7 @@
 
 Name:           nisse-shell
 Version:        0.1
-Release:        9%{?dist}
+Release:        10%{?dist}
 Summary:        The AI Native shell: three columns instead of a desktop
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -58,6 +58,8 @@ for w in new-messages todo schedule automations; do
         install -Dpm 0644 $shell/widgets/$w/$f %{buildroot}%{_datadir}/nisse/shell/widgets/$w/$f
     done
 done
+install -Dpm 0644 $shell/kwin/nisse-watch-button/metadata.json %{buildroot}%{_datadir}/kwin/scripts/nisse-watch-button/metadata.json
+install -Dpm 0644 $shell/kwin/nisse-watch-button/contents/code/main.js %{buildroot}%{_datadir}/kwin/scripts/nisse-watch-button/contents/code/main.js
 install -Dpm 0644 $shell/choice-shell-mode.toml %{buildroot}%{_datadir}/nisse/choices.d/25-shell-mode.toml
 install -Dpm 0644 $shell/nisse-shell-mode.service %{buildroot}%{_userunitdir}/nisse-shell-mode.service
 install -Dpm 0644 $shell/86-nisse-shell.preset %{buildroot}%{_prefix}/lib/systemd/user-preset/86-nisse-shell.preset
@@ -70,12 +72,16 @@ install -Dpm 0644 $shell/86-nisse-shell.preset %{buildroot}%{_prefix}/lib/system
 %{_datadir}/plasma/plasmoids/org.nisse.modetoggle
 %{_libdir}/qt6/qml/Nisse/Shell
 %{_datadir}/nisse/shell/widgets
+%{_datadir}/kwin/scripts/nisse-watch-button
 %dir %{_datadir}/nisse/choices.d
 %{_datadir}/nisse/choices.d/25-shell-mode.toml
 %{_userunitdir}/nisse-shell-mode.service
 %{_prefix}/lib/systemd/user-preset/86-nisse-shell.preset
 
 %changelog
+* Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-10
+- The title-bar watch button's KWin script (a press on the pin slot becomes WatchApp or UnwatchApp, and every window's button follows the watch list); the mode manager loads it and sets the title-bar layout in AI Native (N-940b)
+
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-9
 - The Meta key (Plasma's Activate Application Launcher) puts the cursor in the Applications filter, after minimizing any window that covers the columns (N-940h)
 

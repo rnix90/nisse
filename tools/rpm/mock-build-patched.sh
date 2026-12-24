@@ -35,10 +35,14 @@ s, n = re.subn(r"^(Release:\s*\S*%\{\?dist\})\s*$", r"\1.nisse1", s, count=1, fl
 assert n == 1, "the Release line is not the usual one"
 patches = sorted(os.path.basename(p) for p in glob.glob(os.path.join(d, "*.patch")))
 lines = "".join("Patch%d: %s\n" % (900 + i, p) for i, p in enumerate(patches))
-s, n = re.subn(r"^(Release:.*\n)", lambda m: m.group(1) + lines + "BuildRequires: pkgconfig(nisse-pathview)\n", s, count=1, flags=re.M)
+# only the file manager patches use nisse's path library; a patch directory with a NO_PATHVIEW file (plasma-breeze-nisse) does not
+needs = "" if os.path.exists(os.path.join(d, "NO_PATHVIEW")) else "BuildRequires: pkgconfig(nisse-pathview)\n"
+s, n = re.subn(r"^(Release:.*\n)", lambda m: m.group(1) + lines + needs, s, count=1, flags=re.M)
 assert n == 1
 when = time.strftime("%a %b %d %Y")
-entry = "* %s Bert <266182601+rnix90@users.noreply.github.com> - %s.nisse1\n- nisse: paths read Windows-style for a person in the Windows-like experience (%s)\n\n" % (when, re.search(r"^Version:\s*(\S+)", s, re.M).group(1), ", ".join(patches))
+# the changelog line: a CHANGELOG file in the patch directory says why, else the file manager's reason
+why = open(os.path.join(d, "CHANGELOG")).read().strip() if os.path.exists(os.path.join(d, "CHANGELOG")) else "nisse: paths read Windows-style for a person in the Windows-like experience"
+entry = "* %s Bert <266182601+rnix90@users.noreply.github.com> - %s.nisse1\n- %s (%s)\n\n" % (when, re.search(r"^Version:\s*(\S+)", s, re.M).group(1), why, ", ".join(patches))
 s, n = re.subn(r"^%changelog\n", "%changelog\n" + entry, s, count=1, flags=re.M)
 if n == 0:
     s += "\n%changelog\n" + entry
@@ -49,7 +53,9 @@ nsrpm="$(ls "$work"/top/SRPMS/*.src.rpm | head -1)"
 
 # nisse's own library, in a repository the chroot can see
 mkdir -p "$work/repo"
-cp "$root"/out/rpmbuild/RPMS/*/nisse-pathview-*.rpm "$work/repo/" 2>/dev/null || { echo "build nisse-pathview first: tools/rpm/build-rpm.sh nisse-pathview" >&2; exit 1; }
+if [ ! -f "$dir/NO_PATHVIEW" ]; then
+    cp "$root"/out/rpmbuild/RPMS/*/nisse-pathview-*.rpm "$work/repo/" 2>/dev/null || { echo "build nisse-pathview first: tools/rpm/build-rpm.sh nisse-pathview" >&2; exit 1; }
+fi
 createrepo_c --quiet "$work/repo"
 res="$work/result"
 mkdir -p "$res"

@@ -80,6 +80,7 @@ pub struct Paths {
     /// Holds `shell.active`: the package this tool last wrote, so a second apply does not restart plasmashell.
     pub state_dir: PathBuf,
     pub kwriteconfig: String,
+    pub kreadconfig: String,
     pub plasmashell: String,
     pub screen_probe: String,
     /// Used to tell the nisse panel (org.nisse.Panel) to pin itself as the third column, or not.
@@ -104,6 +105,7 @@ impl Paths {
             user_dir: env_path("NISSE_SHELLMODE_USER").unwrap_or_else(|| config.join("nisse/shell")),
             state_dir: env_path("NISSE_SHELLMODE_STATE").unwrap_or_else(|| state.join("nisse")),
             kwriteconfig: env_text("NISSE_SHELLMODE_KWRITECONFIG", "kwriteconfig6"),
+            kreadconfig: env_text("NISSE_SHELLMODE_KREADCONFIG", "kreadconfig6"),
             plasmashell: env_text("NISSE_SHELLMODE_PLASMASHELL", "plasmashell"),
             screen_probe: env_text("NISSE_SHELLMODE_SCREEN", "kscreen-doctor"),
             busctl: env_text("NISSE_SHELLMODE_BUSCTL", "busctl"),
@@ -181,6 +183,7 @@ pub fn apply(paths: &Paths) -> Applied {
     // the panel is the third column in AI Native (pinned: always out, reserving its width) and the sidebar it was everywhere else; asked on every apply, so a panel
     // that started after the shell switched still gets it. A panel that is not running is not an error.
     pin_panel(paths, shell == Shell::AiNative);
+    sync_watch_button(paths, shell == Shell::AiNative);
     let package = shell.package();
     if paths.active_package() == package {
         return Applied { shell, changed: false };
@@ -215,4 +218,75 @@ pub fn pin_panel(paths: &Paths, pinned: bool) -> bool {
         .status()
         .map(|s| s.success())
         .unwrap_or(false)
+}
+
+// ---- N-940b: the title-bar watch button ---------------------------------------------------------------------------------------------
+
+/// Breeze's own title-bar layout on the right, and the same with the pin slot ("S", which nisse's Breeze draws as the watch button).
+const DEFAULT_BUTTONS: &str = "IAX";
+const WATCH_BUTTONS: &str = "SIAX";
+/// The left side keeps the menu button only: Breeze's default "MS" would draw the same pin a second time.
+const DEFAULT_LEFT: &str = "MS";
+const WATCH_LEFT: &str = "M";
+const WATCH_SCRIPT_NAME: &str = "nisse-watch-button";
+const WATCH_SCRIPT_MAIN: &str = "/usr/share/kwin/scripts/nisse-watch-button/contents/code/main.js";
+
+fn kwrite(paths: &Paths, file: &str, group: &str, key: &str, value: &str) -> bool {
+    Command::new(&paths.kwriteconfig)
+        .args(["--file", file, "--group", group, "--key", key, value])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
+fn kwin_call(paths: &Paths, path: &str, interface: &str, method: &str, args: &[&str]) {
+    let _ = Command::new(&paths.busctl)
+        .args(["--user", "call", "org.kde.KWin", path, interface, method])
+        .args(args)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+}
+
+/// Puts the title bar's watch button and its KWin script in step with the shell: both on in AI Native, both off anywhere else. It acts only when that differs from what this
+/// tool last did (`watch-button` in the state folder), and never over a title-bar layout the person made: only Breeze's own layout is changed.
+pub fn sync_watch_button(paths: &Paths, on: bool) {
+    let state = paths.state_dir.join("watch-button");
+    let was_on = fs::read_to_string(&state).map(|t| t.trim() == "on").unwrap_or(false);
+    if was_on == on {
+        return;
+    }
+    let read = |key: &str, default: &str| {
+        Command::new(&paths.kreadconfig)
+            .args(["--file", "kwinrc", "--group", "org.kde.kdecoration2", "--key", key, "--default", default])
+            .stderr(Stdio::null())
+            .output()
+            .ok()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .filter(|t| !t.is_empty())
+            .unwrap_or_else(|| default.to_string())
+    };
+    let right = read("ButtonsOnRight", DEFAULT_BUTTONS);
+    let left = read("ButtonsOnLeft", DEFAULT_LEFT);
+    let (from, to) = if on { (DEFAULT_BUTTONS, WATCH_BUTTONS) } else { (WATCH_BUTTONS, DEFAULT_BUTTONS) };
+    let (left_from, left_to) = if on { (DEFAULT_LEFT, WATCH_LEFT) } else { (WATCH_LEFT, DEFAULT_LEFT) };
+    if (right != from && right != to) || (left != left_from && left != left_to) {
+        return; // their own layout: no button, no script
+    }
+    if !kwrite(paths, "kwinrc", "Plugins", "nisse-watch-buttonEnabled", if on { "true" } else { "false" }) {
+        return;
+    }
+    kwrite(paths, "kwinrc", "org.kde.kdecoration2", "ButtonsOnRight", to);
+    kwrite(paths, "kwinrc", "org.kde.kdecoration2", "ButtonsOnLeft", left_to);
+    let _ = fs::create_dir_all(&paths.state_dir);
+    let _ = fs::write(&state, if on { "on\n" } else { "off\n" });
+    kwin_call(paths, "/KWin", "org.kde.KWin", "reconfigure", &[]);
+    if on {
+        kwin_call(paths, "/Scripting", "org.kde.kwin.Scripting", "loadScript", &["ss", WATCH_SCRIPT_MAIN, WATCH_SCRIPT_NAME]);
+        kwin_call(paths, "/Scripting", "org.kde.kwin.Scripting", "start", &[]);
+    } else {
+        kwin_call(paths, "/Scripting", "org.kde.kwin.Scripting", "unloadScript", &["s", WATCH_SCRIPT_NAME]);
+    }
 }

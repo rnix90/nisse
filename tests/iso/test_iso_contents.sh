@@ -876,6 +876,10 @@ for pkg in kf6-kio-file-widgets kf6-kio-widgets dolphin; do
     rel="$(rpm --root "$root" -q --qf '%{RELEASE}' "$pkg" 2>/dev/null || true)"
     case "$rel" in *nisse*) ;; *) fail "the image's $pkg is '$rel', not nisse's patched rebuild: paths would read as real ones in the Windows-like experience (N-925)" ;; esac
 done
+# the patched plasma-breeze (N-940b): the title-bar pin is drawn as the watch button; Fedora's build would show a pin the KWin script turns into a watch call for nothing
+rel="$(rpm --root "$root" -q --qf '%{RELEASE}' plasma-breeze 2>/dev/null || true)"
+case "$rel" in *nisse*) ;; *) fail "the image's plasma-breeze is '$rel', not nisse's patched rebuild: the title bar has no watch button (N-940b)" ;; esac
+[ -f "$root/usr/share/kwin/scripts/nisse-watch-button/contents/code/main.js" ] && [ -f "$root/usr/share/kwin/scripts/nisse-watch-button/metadata.json" ] || fail "the title-bar watch button's KWin script is not in the image (N-940b)"
 [ -x "$root/usr/bin/spectacle" ] || fail "spectacle is missing, so screen control cannot take pictures (N-621)"
 # N-308a: an installed nisse holds Qt and Plasma and takes the other updates. The list is written out by hand, so every
 # Qt and Plasma package of this image must be on it: one that is not would move alone, or stop what needs it.

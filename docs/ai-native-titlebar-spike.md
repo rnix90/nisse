@@ -22,5 +22,7 @@ major Plasma releases, so a point release is a rebuild, not a port. The patch is
 
 ## Recommendation
 
+Built 2026-12-24 after Bert's yes to carry the patched Breeze: see "The title-bar watch button" in `docs/ai-native-shell.md`. What follows is the spike's own recommendation.
+
 Routes 1 and 3 already deliver the feature. Build (a) only if Bert wants the icon enough to carry the rebuild: it is filed as N-940b (a ledger task with this
 cost). Do not build (c). The decision to carry a patched system package is Bert's, so it is not started here.

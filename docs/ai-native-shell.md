@@ -66,6 +66,23 @@ session by calling the same D-Bus method the key runs (`docs/screenshots/ai-nati
 them, the terminal is minimized and the filter takes the focus. The physical key press was not sent (the shortcut service is the same). Windows minimized this way come back
 from the taskbar as usual.
 
+## The title-bar watch button (N-940b, built 2026-12-24)
+
+Every window's title bar carries a magnifying glass with a sparkle in it: grey until the window's app is on the watch list, the Ember accent after. A click toggles it.
+
+- **The glyph.** nisse carries a patched `plasma-breeze` (`packaging/rpm/plasma-breeze-nisse`, one patch, built with `tools/rpm/mock-build-patched.sh plasma-breeze`, checked against
+  Fedora's version by `tools/rpm/check-patched-current.sh` like the kf6-kio and dolphin patches). It redraws Breeze's "on all desktops" pin as the watch button and keeps it visible
+  with one desktop (KDecoration hides the pin then). The decoration needs no other change.
+- **The press.** The KWin script `nisse-watch-button` (`packaging/rpm/nisse-shell/kwin/`) hears the window go on all desktops (the pin's own effect) and calls `WatchApp` (or
+  `UnwatchApp` for a press on a lit button) on the nisse daemon with the window's desktop file name. It keeps every window in step with `ListWatched` (on start, after each press, every
+  5 seconds), so a change made in the New Messages widget shows on the buttons. A window with no desktop file name, or a dialog, has its press undone and nothing is watched.
+  When the daemon says no, the button goes back to what the list says.
+- **The switch.** `nisse-shell-mode` turns it on in AI Native only: `kwinrc` gets `nisse-watch-buttonEnabled`, `ButtonsOnRight=SIAX` and `ButtonsOnLeft=M` (so the pin is not
+  drawn twice), then KWin reconfigures and loads the script; anywhere else it undoes exactly that. A title-bar layout the person made is never touched.
+- **Side effect.** A watched app's windows are "on all desktops", which changes nothing with one desktop. There is one such button per title bar, so the pin and the watch button are the same thing.
+- **Seen.** A nested KWin in a live session with the patched plugin (`tools/vm/titlebar_check.py`): `docs/screenshots/ai-native/titlebar-watch-button.png` (the lit state, and the press itself in a
+  real KWin, are not yet seen; the script logic is tested with stand-ins in `tst_watchbutton.qml`).
+
 ## Not built, and why
 
 Sync with a phone, the Android launcher, reading a whole window as a picture, the title-bar icon and Change This above level 1 are separate ledger tasks (N-940b, N-940d to N-940g). Handheld mode is `docs/handheld.md`. The

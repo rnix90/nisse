@@ -1,0 +1,73 @@
+--- a/kdecoration/breezebutton.cpp
++++ b/kdecoration/breezebutton.cpp
+@@ -82,6 +82,13 @@
+             QObject::connect(c, &KDecoration3::DecoratedWindow::shadeableChanged, b, &Breeze::Button::setVisible);
+             break;
+ 
++        case DecorationButtonType::OnAllDesktops:
++            // nisse (N-940b): this slot is the watch button, shown with one desktop too (KDecoration hides the pin when there is only one desktop, and nisse has no use for
++            // a second one)
++            QObject::disconnect(d->settings().get(), &KDecoration3::DecorationSettings::onAllDesktopsAvailableChanged, b, &KDecoration3::DecorationButton::setVisible);
++            b->setVisible(true);
++            break;
++
+         case DecorationButtonType::Menu:
+             QObject::connect(c, &KDecoration3::DecoratedWindow::iconChanged, b, [b]() {
+                 b->update();
+@@ -200,32 +207,32 @@
+         }
+ 
+         case DecorationButtonType::OnAllDesktops: {
+-            painter->setPen(Qt::NoPen);
+-            painter->setBrush(foregroundColor);
+-
++            // nisse (N-940b): the watch button. nisse shows a magnifying glass with a four-point sparkle inside where Breeze drew the pin that puts a window on all
++            // desktops (a KWin script of nisse's turns the pin into "watch this app"; the layout of nisse's title bar has no other pin). Grey until the app is
++            // watched, then the Ember accent: "checked" is the window being on all desktops, which the script keeps in step with the watch list.
++            QColor mark = foregroundColor;
+             if (isChecked()) {
+-                // outer ring
+-                painter->drawEllipse(QRectF(3, 3, 12, 12));
+-
+-                // center dot
+-                QColor backgroundColor(this->backgroundColor());
+-                auto d = qobject_cast<Decoration *>(decoration());
+-                if (!backgroundColor.isValid() && d) {
+-                    backgroundColor = d->titleBarColor();
+-                }
+-
+-                if (backgroundColor.isValid()) {
+-                    painter->setBrush(backgroundColor);
+-                    painter->drawEllipse(QRectF(8, 8, 2, 2));
+-                }
+-
+-            } else {
+-                painter->drawPolygon(QVector<QPointF>{QPointF(6.5, 8.5), QPointF(12, 3), QPointF(15, 6), QPointF(9.5, 11.5)});
+-
+-                painter->setPen(pen);
+-                painter->drawLine(QPointF(5.5, 7.5), QPointF(10.5, 12.5));
+-                painter->drawLine(QPointF(12, 6), QPointF(4.5, 13.5));
++                mark = QColor(0xe0, 0x62, 0x3f);
++            } else if (!isHovered()) {
++                mark.setAlphaF(mark.alphaF() * 0.6);
+             }
++            QPen glass(mark);
++            glass.setCapStyle(Qt::RoundCap);
++            glass.setWidthF(pen.widthF());
++            painter->setPen(glass);
++            painter->setBrush(Qt::NoBrush);
++            painter->drawEllipse(QRectF(2.0, 2.0, 11.0, 11.0));
++            painter->drawLine(QPointF(11.4, 11.4), QPointF(15.8, 15.8));
++            painter->setPen(Qt::NoPen);
++            painter->setBrush(mark);
++            painter->drawPolygon(QVector<QPointF>{QPointF(7.5, 4.6),
++                                                  QPointF(8.4, 6.6),
++                                                  QPointF(10.4, 7.5),
++                                                  QPointF(8.4, 8.4),
++                                                  QPointF(7.5, 10.4),
++                                                  QPointF(6.6, 8.4),
++                                                  QPointF(4.6, 7.5),
++                                                  QPointF(6.6, 6.6)});
+             break;
+         }
+ 

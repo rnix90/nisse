@@ -50,3 +50,7 @@ target_link_libraries(tst_widgets PRIVATE Qt6::QuickTest Qt6::Quick Qt6::Qml Qt6
 add_dependencies(tst_widgets nisse_shellplugin)
 add_test(NAME tst_widgets COMMAND tst_widgets -input ${CMAKE_CURRENT_SOURCE_DIR}/tests/tst_widgets.qml)
 set_tests_properties(tst_widgets PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# N-940b: the title-bar watch button's KWin script, its logic run with stand-ins for KWin and the daemon
+add_test(NAME tst_watchbutton COMMAND tst_widgets -input ${CMAKE_CURRENT_SOURCE_DIR}/tests/tst_watchbutton.qml)
+set_tests_properties(tst_watchbutton PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

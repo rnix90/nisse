@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Authors": [{"Name": "nisse", "Email": "nobody@example.invalid"}],
+        "Description": "The title-bar watch button: a click puts the window's app on the watch list, and the button shows when it is on it.",
+        "EnabledByDefault": false,
+        "Icon": "view-visible",
+        "Id": "nisse-watch-button",
+        "License": "GPL-2.0-or-later",
+        "Name": "nisse Watch Button"
+    },
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}

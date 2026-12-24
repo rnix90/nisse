@@ -26,6 +26,7 @@ impl Rig {
         script(&dir.join("kscreen"), &format!("cat '{}'", dir.join("screen.json").display()));
         script(&dir.join("kwrite"), &format!("echo \"$@\" >> '{}'", dir.join("kwrite.log").display()));
         script(&dir.join("plasma"), &format!("echo \"$@\" >> '{}'", dir.join("plasma.log").display()));
+        script(&dir.join("kread"), &format!("case \"$*\" in *ButtonsOnLeft*) cat '{}' 2>/dev/null || echo MS ;; *) cat '{}' 2>/dev/null || echo IAX ;; esac", dir.join("left").display(), dir.join("layout").display()));
         script(&dir.join("busctl"), &format!("echo \"$@\" >> '{}'", dir.join("busctl.log").display()));
         Rig { dir }
     }
@@ -38,6 +39,7 @@ impl Rig {
             plasmashell: self.dir.join("plasma").display().to_string(),
             screen_probe: self.dir.join("kscreen").display().to_string(),
             busctl: self.dir.join("busctl").display().to_string(),
+            kreadconfig: self.dir.join("kread").display().to_string(),
         }
     }
     fn log(&self, name: &str) -> String {
@@ -156,4 +158,69 @@ fn a_panel_that_is_not_running_does_not_break_apply() {
     fs::write(p.system_dir.join("shell-mode"), "ai-native\n").unwrap();
     let a = apply(&p);
     assert_eq!(a.shell, Shell::AiNative, "the shell still switches when the panel cannot be reached");
+}
+
+// N-940b: the title-bar watch button. In AI Native the title bar gets the button (the pin slot, "S", added to Breeze's layout) and KWin runs the script that turns a press into
+// WatchApp; anywhere else both are taken away again. Done once per change, and never over a title-bar layout the person made.
+#[test]
+fn ai_native_turns_the_watch_button_on_once_and_the_desktop_turns_it_off() {
+    let rig = Rig::new("watchbutton", &outputs(&[(1280, true, 1.0)]));
+    let p = rig.paths();
+    fs::write(p.system_dir.join("shell-mode"), "ai-native\n").unwrap();
+    apply(&p);
+    let writes = rig.log("kwrite.log");
+    assert!(writes.contains("--file kwinrc --group Plugins --key nisse-watch-buttonEnabled true"), "{writes}");
+    assert!(writes.contains("--file kwinrc --group org.kde.kdecoration2 --key ButtonsOnRight SIAX"), "{writes}");
+    assert!(writes.contains("--file kwinrc --group org.kde.kdecoration2 --key ButtonsOnLeft M"), "the pin is not drawn twice: {writes}");
+    let calls = rig.log("busctl.log");
+    assert!(calls.contains("org.kde.KWin /KWin org.kde.KWin reconfigure"), "{calls}");
+    assert!(calls.contains("org.kde.KWin /Scripting org.kde.kwin.Scripting loadScript ss /usr/share/kwin/scripts/nisse-watch-button/contents/code/main.js nisse-watch-button"), "{calls}");
+    assert!(calls.contains("org.kde.KWin /Scripting org.kde.kwin.Scripting start"), "{calls}");
+    // a second apply changes nothing
+    apply(&p);
+    assert_eq!(rig.log("kwrite.log").matches("ButtonsOnRight").count(), 1, "the layout is written once");
+    assert_eq!(rig.log("busctl.log").matches("loadScript").count(), 1, "the script is loaded once");
+
+    // the person turns AI Native off: the button and the script go
+    p.set_user_preference(false).unwrap();
+    fs::write(rig.dir.join("layout"), "SIAX\n").unwrap();
+    fs::write(rig.dir.join("left"), "M\n").unwrap();
+    apply(&p);
+    let writes = rig.log("kwrite.log");
+    assert!(writes.contains("--key nisse-watch-buttonEnabled false"), "{writes}");
+    assert!(writes.contains("--key ButtonsOnRight IAX"), "{writes}");
+    assert!(writes.contains("--key ButtonsOnLeft MS"), "{writes}");
+    assert!(rig.log("busctl.log").contains("org.kde.kwin.Scripting unloadScript s nisse-watch-button"), "{}", rig.log("busctl.log"));
+}
+
+#[test]
+fn a_title_bar_layout_the_person_made_is_left_alone() {
+    let rig = Rig::new("watchlayout", &outputs(&[(1280, true, 1.0)]));
+    let p = rig.paths();
+    fs::write(rig.dir.join("layout"), "MFIAX\n").unwrap();
+    fs::write(p.system_dir.join("shell-mode"), "ai-native\n").unwrap();
+    apply(&p);
+    let writes = rig.log("kwrite.log");
+    assert!(!writes.contains("ButtonsOnRight"), "their layout is theirs: {writes}");
+    assert!(!rig.log("busctl.log").contains("loadScript"), "no button, so no script");
+}
+
+#[test]
+fn a_left_side_layout_the_person_made_is_left_alone_too() {
+    let rig = Rig::new("watchleft", &outputs(&[(1280, true, 1.0)]));
+    let p = rig.paths();
+    fs::write(rig.dir.join("left"), "MF\n").unwrap();
+    fs::write(p.system_dir.join("shell-mode"), "ai-native\n").unwrap();
+    apply(&p);
+    assert!(!rig.log("kwrite.log").contains("ButtonsOn"), "{}", rig.log("kwrite.log"));
+}
+
+#[test]
+fn the_desktop_never_touches_the_title_bar() {
+    let rig = Rig::new("watchdesktop", &outputs(&[(1024, true, 1.0)]));
+    let p = rig.paths();
+    fs::write(p.system_dir.join("shell-mode"), "traditional\n").unwrap();
+    apply(&p);
+    assert!(!rig.log("kwrite.log").contains("ButtonsOnRight"));
+    assert!(!rig.log("busctl.log").contains("Scripting"));
 }
