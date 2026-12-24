@@ -61,7 +61,7 @@ hook and the snapshot pair are built on Claude Code's hooks and managed settings
   the bare `/anthropic` root (Claude Code adds the path itself); a different tutorial recommends an OpenAI-style `/v1`, flagged as possibly outdated.
   Not tested against a live endpoint.
 - Other hosts (DeepInfra, for one) also publish an Anthropic-compatible address. A provider with only an OpenAI-style API needs a translating gateway
-  (which gateway nisse would ship is decided in N-921c to N-921h).
+  (nisse's own, `services/crates/nisse-gateway`, since 2026-12-24: `docs/backends-config.md`).
 - The guardrail and the audit keep working unchanged here, because Claude Code is still the harness. The cost is a key billed per use and model quirks.
 - Sources: https://api-docs.deepseek.com/quick_start/agent_integrations/claude_code/ , https://docs.deepinfra.com/integrations/anthropic.md
 

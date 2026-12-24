@@ -26,7 +26,7 @@ ApplicationWindow {
             function refresh() {}
             function startSignIn() {}
             function cancelSignIn() {}
-            function saveKey(a, m, k) { return "" }
+            function saveKey(a, m, k, o) { return "" }
         }
     }
 

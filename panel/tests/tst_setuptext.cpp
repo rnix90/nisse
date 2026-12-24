@@ -18,6 +18,7 @@ private Q_SLOTS:
     void waitingForTheNetworkSaysSo()
     {
         QVERIFY(setupSentence(QStringLiteral("waiting-for-network")).contains(QStringLiteral("waiting for a network connection")));
+        QVERIFY(setupSentence(QStringLiteral("waiting-for-network")).contains(QStringLiteral("local model")));
     }
 
     void aFailureSaysSo()

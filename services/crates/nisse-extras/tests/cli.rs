@@ -73,7 +73,7 @@ fn validate_accepts_the_shipped_catalog() {
     let e = Env::new("validate");
     let o = e.run(&["validate"], false);
     assert!(o.status.success(), "{}", err(&o));
-    assert!(out(&o).contains("11 options"), "{}", out(&o));
+    assert!(out(&o).contains("13 options"), "{}", out(&o));
 }
 
 #[test]
@@ -83,7 +83,7 @@ fn list_gives_json_with_terms_and_what_is_installed() {
     assert!(o.status.success(), "{}", err(&o));
     let v: serde_json::Value = serde_json::from_str(&out(&o)).unwrap();
     let items = v["items"].as_array().unwrap();
-    assert_eq!(items.len(), 11);
+    assert_eq!(items.len(), 13);
     assert_eq!(items[3]["id"], "chrome");
     assert_eq!(items[3]["accept"], true);
     assert!(items[3]["terms"].as_str().unwrap().contains("Terms of Service"));

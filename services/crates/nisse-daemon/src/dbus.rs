@@ -347,6 +347,19 @@ impl Core {
         }
     }
 
+    /// The environment that points Claude Code at a backend, and for an OpenAI-style provider the gateway that must stay open for as long as the turn (N-921j). With the
+    /// gateway the provider's key stays here: the turn's own processes get a password that is good for this port and this turn.
+    async fn claude_env_for(&self, backend: &Backend, key: Option<&str>) -> Result<(Vec<(String, String)>, Option<nisse_gateway::Gateway>), String> {
+        if backend.style != Some(nisse_config::ApiStyle::OpenAi) {
+            return Ok((claude_env_with_key(backend, key), None));
+        }
+        let provider = nisse_gateway::Provider::new(backend.base_url.as_deref().unwrap_or_default(), backend.model.as_deref().unwrap_or_default(), key.unwrap_or_default());
+        let password = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
+        let gateway = nisse_gateway::Gateway::open(provider, password).await.map_err(|e| format!("The gateway for {} could not be opened ({e}).", backend.name))?;
+        let here = Backend { base_url: Some(gateway.url.clone()), ..backend.clone() };
+        Ok((claude_env_with_key(&here, Some(&gateway.password)), Some(gateway)))
+    }
+
     async fn emit_error(&self, emitter: &SignalEmitter<'_>, session: &str, message: &str) {
         self.emit_event(
             emitter,
@@ -473,13 +486,14 @@ impl Core {
     /// One short question to a model with no tools, answered in one piece (the watcher's summaries). None when it fails or says nothing.
     async fn one_shot(&self, backend: &Backend, prompt: String) -> Option<String> {
         let key = self.api_key_for(backend).ok()?;
+        let (env, _gateway) = self.claude_env_for(backend, key.as_deref()).await.ok()?;
         let request = RunRequest {
             session_id: Uuid::new_v4().to_string(),
             prompt,
             kind: backend.kind,
             model: backend.model.clone(),
             chat_only: true,
-            env: claude_env_with_key(backend, key.as_deref()),
+            env,
             resume: false,
             authority: Authority::Supervised,
             approvals: None,
@@ -1040,6 +1054,9 @@ impl Watcher {
             }
         };
         let state = Arc::new(std::sync::Mutex::new(crate::watch::PollState::default()));
+        let for_camera = handle.clone();
+        let camera = tokio::task::spawn_blocking(move || crate::window_picture::KWinCamera::new(for_camera)).await.ok().flatten().map(Arc::new);
+        let mut next_picture = std::time::Instant::now();
         let mut next_due = std::time::Instant::now();
         loop {
             tokio::time::sleep(std::time::Duration::from_secs(5)).await;
@@ -1062,12 +1079,22 @@ impl Watcher {
             };
             let Some(backend) = (if mode == crate::watch::ReadMode::Cloud { cloud } else { local }) else { continue };
             let summarizer = ModelSummarizer { core: self.core.clone(), backend, handle: handle.clone() };
-            let (list, store, state, reader) = (Arc::clone(&list), Arc::clone(&store), Arc::clone(&state), reader.clone());
+            let (list, list_now, store, state, reader) = (Arc::clone(&list), Arc::clone(&list), Arc::clone(&store), Arc::clone(&state), reader.clone());
+            // the apps that show no text are looked at instead, by a model on this computer
+            let look = if next_picture <= std::time::Instant::now() { camera.clone().zip(LocalEye::from(&config)) } else { None };
+            if look.is_some() {
+                next_picture = std::time::Instant::now() + PICTURES_EVERY;
+            }
             let added = tokio::task::spawn_blocking(move || {
-                let list = list.lock().ok()?;
-                let mut store = store.lock().ok()?;
+                // copied, not held: while a model thinks, the person's clicks and the shell's lists must not wait for it
+                let list = list.lock().ok()?.clone();
                 let mut state = state.lock().ok()?;
-                Some(crate::watch::poll_once(&list, &reader, &summarizer, &mut store, &mut state, now_ms() as u64))
+                let mut found = crate::watch::read_once(&list, &reader, &summarizer, &mut state);
+                if let Some((camera, eye)) = look {
+                    found.extend(crate::watch::look_once(camera.as_ref(), &eye, &mut state));
+                }
+                let found = found.into_iter().filter(|(app, ..)| list_now.lock().is_ok_and(|l| l.contains(app))).collect();
+                Some(crate::watch::note_all(&mut *store.lock().ok()?, found, now_ms() as u64))
             })
             .await
             .ok()
@@ -1094,6 +1121,37 @@ impl crate::watch::Summarizer for ModelSummarizer {
         crate::watch::parse_summary(&answer)
     }
 }
+
+/// The eye for watched windows (N-940f): a vision model on this computer, never a cloud one, whatever the person said about cloud reading. That yes was about text.
+struct LocalEye(nisse_screen::eye::OllamaEye);
+
+impl LocalEye {
+    /// The model named as the eye when it is a local one, else the packed-in one the offline step-down uses, which can see.
+    fn from(config: &Config) -> Option<LocalEye> {
+        let system = nisse_config::load_system_eye(std::path::Path::new(nisse_config::EYE_DEFAULT)).ok().flatten();
+        let backend = match config.eye(system.as_ref()) {
+            nisse_config::Eye::Model(backend) => backend,
+            nisse_config::Eye::Claude => config.offline_backend()?.clone(),
+        };
+        let here = backend.endpoint().is_some_and(|e| e.host == "localhost" || e.host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback()));
+        here.then(|| LocalEye(nisse_screen::eye::OllamaEye::new(backend.base_url.unwrap_or_default(), backend.model.unwrap_or_default())))
+    }
+}
+
+impl crate::watch::PictureReader for LocalEye {
+    fn read_picture(&self, app_id: &str, png: &[u8]) -> Option<(String, String)> {
+        match self.0.ask(&crate::watch::picture_prompt(app_id), png) {
+            Ok(answer) => crate::watch::parse_summary(&answer),
+            Err(why) => {
+                eprintln!("nisse-daemon: the local model could not read a watched window: {why}");
+                None
+            }
+        }
+    }
+}
+
+/// How often a watched window is looked at as a picture: reading one keeps a small computer busy for a minute or more.
+const PICTURES_EVERY: std::time::Duration = std::time::Duration::from_secs(300);
 
 /// How long Keep? waits for an answer before the old version is put back.
 const CHANGE_COUNTDOWN_MS: u64 = 15_000;
@@ -1805,6 +1863,13 @@ async fn run_turn(core: &Core, emitter: &SignalEmitter<'static>, session_id: &st
             return;
         }
     };
+    let (backend_env, _gateway) = match core.claude_env_for(backend, api_key.as_deref()).await {
+        Ok(got) => got,
+        Err(message) => {
+            core.emit_error(emitter, session_id, &message).await;
+            return;
+        }
+    };
     // The rollback net (N-306): a snapshot before the AI can change anything. The turn runs whether or not one exists.
     let batch = core.begin_batch(emitter, session_id).await;
     let mutated = batch.as_ref().map(|b| Arc::clone(&b.mutated));
@@ -1816,7 +1881,7 @@ async fn run_turn(core: &Core, emitter: &SignalEmitter<'static>, session_id: &st
         // offline, or an Ollama model that is too small for tools or has them switched off (N-923k): chat and pictures only
         chat_only: resolved.offline || !tools_ok,
         env: {
-            let mut env = claude_env_with_key(backend, api_key.as_deref());
+            let mut env = backend_env;
             // In nisse's limited sudo mode a session's sudo asks through a popup (N-306a): its shell finds the shim first.
             env.extend(crate::sudo::session_env(
                 &core.sudo_shim_dir,
@@ -1839,6 +1904,10 @@ async fn run_turn(core: &Core, emitter: &SignalEmitter<'static>, session_id: &st
             asked_by: "desktop".to_string(),
         }),
     };
+    // reading the model from the disk takes minutes on a small computer, and nothing else would say that anything is happening (N-923f)
+    if backend.target() == nisse_config::Target::LocalOllama {
+        let _ = Daemon::activity(emitter, session_id, crate::activity::LOCAL_MODEL).await;
+    }
     let (tx, mut rx) = mpsc::channel(32);
     let runner = Arc::clone(&core.runner);
     // Both halves live in this future, so aborting the driver drops the runner too (kill_on_drop stops the CLI).

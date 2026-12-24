@@ -6,7 +6,7 @@
 QString setupSentence(const QString &claude)
 {
     if (claude == QLatin1String("waiting-for-network"))
-        return QCoreApplication::translate("DaemonClient", "Claude Code is not installed yet: waiting for a network connection. nisse tries again every 2 minutes.");
+        return QCoreApplication::translate("DaemonClient", "Claude Code is not installed yet: waiting for a network connection. Until then you can ask below, and the local model on this computer answers.");
     if (claude == QLatin1String("failed"))
         return QCoreApplication::translate("DaemonClient", "Claude Code could not be installed yet. nisse keeps trying; check the network connection.");
     if (claude == QLatin1String("no-room"))

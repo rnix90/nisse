@@ -177,6 +177,8 @@ pub struct ClaudeCliRunner {
     usage_timeout: Duration,
     /// Where this person's experience is read from, for the line the AI is told about it (N-925e).
     experience: nisse_experience::Paths,
+    /// Answers from the local model while there is no Claude Code (N-923f).
+    local: crate::local_chat::LocalChat,
 }
 
 impl Default for ClaudeCliRunner {
@@ -194,6 +196,7 @@ impl ClaudeCliRunner {
             check_in: CHECK_IN_INTERVAL,
             usage_timeout: Duration::from_secs(30),
             experience: nisse_experience::Paths::from_env(),
+            local: Default::default(),
         }
     }
 
@@ -887,6 +890,12 @@ impl AgentRunner for ClaudeCliRunner {
 
     async fn run(&self, req: RunRequest, tx: Sender<RunEvent>) {
         let mut req = req;
+        // a computer that has never been online has no Claude Code yet, but its packed-in model can answer (N-923f)
+        if req.chat_only && req.kind == nisse_config::BackendKind::Ollama && !self.find_binary().is_file() {
+            let address = req.env.iter().find(|(k, _)| k == "ANTHROPIC_BASE_URL").map(|(_, v)| v.clone());
+            let backend = nisse_config::Backend { base_url: address, model: req.model.clone(), name: "local".into(), kind: req.kind, fallback: None, tools: None, style: None };
+            return self.local.answer(&backend, &req.session_id, CHAT_ONLY_PROMPT, &req.prompt, &tx).await;
+        }
         for attempt in 0..2 {
             match self.attempt(&req, &tx).await {
                 Attempt::Finished | Attempt::Gone => return,

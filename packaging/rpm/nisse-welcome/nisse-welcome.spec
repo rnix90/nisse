@@ -5,7 +5,7 @@
 
 Name:           nisse-welcome
 Version:        0.1
-Release:        13%{?dist}
+Release:        14%{?dist}
 Summary:        The welcome tour and the Claude Code setup window
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -72,6 +72,9 @@ install -Dpm 0644 %{SOURCE7} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-welc
 %{_libexecdir}/nisse/nisse-live-desktop
 
 %changelog
+* Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-14
+- Other API Key takes a provider with only an OpenAI-style address (N-921j)
+
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-13
 - Other API Key has its own first-login step in the Set Up Your AI window: address, model and key; the key goes to the wallet, the backend into the person's backends file (N-921g)
 

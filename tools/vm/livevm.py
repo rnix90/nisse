@@ -229,6 +229,21 @@ class Vm:
         """Run a command with the Plasma session environment (see SESSION_ENV); needs prepare_session first."""
         return self.run(". /tmp/env.sh; " + cmd, timeout)
 
+    def detached(self, cmd, timeout=90):
+        """Like sh(), but runs away from the console and hands the whole output back through a file: for sudo (it can swallow the end marker of a command) and for output
+        that must not be mixed with what the system prints on the serial line."""
+        self.put("/tmp/c.sh", (". /tmp/env.sh\n" + cmd + "\n").encode())
+        self.run("rm -f /tmp/out.b64; (setsid sh -c 'sh /tmp/c.sh > /tmp/out.txt 2>&1; (echo START; cat /tmp/out.txt) | base64 -w0 > /tmp/out.tmp;"
+                 " echo >> /tmp/out.tmp; mv /tmp/out.tmp /tmp/out.b64' < /dev/null > /dev/null 2>&1 &)", 60)
+        end = time.time() + timeout
+        while time.time() < end:
+            text = self.run("cat /tmp/out.b64 2>/dev/null", 60)[0]
+            found = re.findall(r"^(U1RBUl[A-Za-z0-9+/]*={0,2})$", text, re.M)
+            if found:
+                return base64.b64decode(found[-1]).decode("utf-8", "replace").split("\n", 1)[1]
+            time.sleep(1)
+        raise TimeoutError(f"no answer in {timeout} s: {cmd[:120]}")
+
     def bg(self, cmd):
         """Start a graphical program detached, with the session environment."""
         self.run(f". /tmp/env.sh; nohup {cmd} >/dev/null 2>&1 &", 20)

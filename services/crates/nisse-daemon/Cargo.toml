@@ -17,9 +17,11 @@ ring = "0.17"
 nisse-audit = { path = "../nisse-audit" }
 nisse-config = { path = "../nisse-config" }
 nisse-experience = { path = "../nisse-experience" }
+nisse-gateway = { path = "../nisse-gateway" }
 nisse-inbox = { path = "../nisse-inbox" }
 nisse-jobs = { path = "../nisse-jobs" }
 nisse-mcp-core = { path = "../nisse-mcp-core" }
+nisse-screen = { path = "../nisse-screen" }
 nisse-secrets = { path = "../nisse-secrets" }
 nisse-shellmode = { path = "../nisse-shellmode" }
 nisse-proto = { path = "../nisse-proto" }
@@ -32,7 +34,6 @@ zbus = { version = "5", default-features = false, features = ["tokio", "p2p"] }
 
 [dev-dependencies]
 futures-util = "0.3"
-nisse-screen = { path = "../nisse-screen" }
 # the plugin's system server must give the tool names the guard reads (Stage 6)
 nisse-tools = { path = "../nisse-tools" }
 tokio = { version = "1", features = ["test-util"] }

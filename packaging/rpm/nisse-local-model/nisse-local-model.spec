@@ -3,7 +3,7 @@
 
 Name:           nisse-local-model
 Version:        0.1
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        The service for nisse's local model
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -20,6 +20,7 @@ Source3:        nisse-local-model.service
 Source4:        nisse-local-model-wait
 Source5:        85-nisse-local-model.preset
 Source6:        backends.toml
+Source7:        nisse-local-model-proxy
 
 %description
 Starts nisse's local model only when something asks for it, on this computer's loopback address, and stops it after a quiet spell so it holds no
@@ -36,6 +37,7 @@ install -Dpm 0644 %{SOURCE1} %{buildroot}%{_unitdir}/nisse-local-model.socket
 install -Dpm 0644 %{SOURCE2} %{buildroot}%{_unitdir}/nisse-local-model-proxy.service
 install -Dpm 0644 %{SOURCE3} %{buildroot}%{_unitdir}/nisse-local-model.service
 install -Dpm 0755 %{SOURCE4} %{buildroot}%{_libexecdir}/nisse/nisse-local-model-wait
+install -Dpm 0755 %{SOURCE7} %{buildroot}%{_libexecdir}/nisse/nisse-local-model-proxy
 install -Dpm 0644 %{SOURCE5} %{buildroot}%{_presetdir}/85-nisse-local-model.preset
 install -Dpm 0644 %{SOURCE6} %{buildroot}%{_sysconfdir}/nisse/backends.toml
 
@@ -55,10 +57,14 @@ install -Dpm 0644 %{SOURCE6} %{buildroot}%{_sysconfdir}/nisse/backends.toml
 %{_unitdir}/nisse-local-model.service
 %dir %{_libexecdir}/nisse
 %{_libexecdir}/nisse/nisse-local-model-wait
+%{_libexecdir}/nisse/nisse-local-model-proxy
 %{_presetdir}/85-nisse-local-model.preset
 %config(noreplace) %{_sysconfdir}/nisse/backends.toml
 
 %changelog
+* Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-5
+- The front door opens on a system with SELinux enforcing, which is every installed one: it was refused its port, so the local model never answered (N-923f)
+
 * Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
 - Units renamed nisse-local-model.* and port 11436: nisse-extras' optional GPU Local Model ships nisse-ollama.service and uses 11434, and the two could not be installed together (found by tests/rpm/test_no_file_conflicts.sh)
 

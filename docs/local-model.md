@@ -111,3 +111,29 @@ Bert also said (2026-12-22) that ISO size is not a concern while the image fits 
   on a 4 GB machine; if it does not fit, the options are a smaller picture, the 1.7B text model for chat only, or a longer wait.
 - NOT built: the panel line that says the AI is looking (the screen service already marks its use for the panel; whether the local eye needs its own wording is
   left to N-923f).
+
+## Measured at 4 GB with the network cut (N-923f, 2026-12-24)
+
+`tools/vm/offline_check.py`: the live system (the harder case, what it writes sits in memory) with 4096 MB, two cores of a Ryzen 7 5800X, the network cable pulled, SELinux enforcing,
+no Claude Code on it. The question goes to the nisse daemon, as the panel sends it.
+
+| | |
+|---|---|
+| At rest | 1771 MB used, 2125 MB available, the model server not running |
+| First question after a start | 269 s to the first word: nearly all of it reads the 1.9 GB model from the compressed image on a virtual CD. An installed disk was not measured |
+| Next question in the same chat | 21 s to the first word, 24 s in all; it remembered the first |
+| Speed | reads 14.7 and writes 12.3 tokens a second |
+| A picture of the screen, 800x500 | 123 s, 1086 tokens, and it read the names of both icons, the time and the date |
+| Model server | 2359 MB in use, 2559 MB at its highest |
+| Whole computer while it answers | 732 MB available, 1.3 to 1.7 GB in compressed swap; nothing was killed |
+
+So 4 GB is enough, with nothing to spare: other programs are pushed into compressed swap while the model is loaded. The mini PC is still not measured.
+
+What the check found, all fixed the same day:
+- **The local model had never answered on any image.** SELinux refused port 11436 to its socket, because systemd opens a socket under the type of the program its service names, and
+  `systemd-socket-proxyd` may open only a few ports. The build VM is permissive, so its tests passed. The unit starts a two-line script instead (nisse-local-model 0.1-5), and
+  `tests/rpm/test_nisse_local_model.sh` refuses the old form.
+- A computer that has never been online has no Claude Code, and offline chat went through Claude Code. The daemon now asks the model itself when Claude Code is not there
+  (`local_chat.rs`).
+- A server that needs more than two seconds to start counted as away. One on this computer is waited for, up to a minute.
+- A busy computer that was slow to say whether it is online was taken to be online, and the question went looking for Claude. What was known before now stands.

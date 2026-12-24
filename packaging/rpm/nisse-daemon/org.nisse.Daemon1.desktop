@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Not a program to start: KWin gives a picture of a window only to a program whose desktop file asks for it (N-940f, reading a watched window that has no text).
+[Desktop Entry]
+Type=Application
+Name=nisse Daemon
+Exec=/usr/bin/nisse-daemon
+Icon=nisse
+NoDisplay=true
+X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2

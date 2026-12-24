@@ -62,7 +62,7 @@ fn max_env_is_empty() {
         base_url: None,
         model: None,
         fallback: None,
-        tools: None,
+        tools: None, style: None,
     };
     assert!(claude_env(&b).is_empty());
 }
@@ -492,7 +492,7 @@ fn an_ollama_address_becomes_a_host_a_port_and_whether_it_is_https() {
             base_url: Some(url.into()),
             model: Some("m".into()),
             fallback: None,
-            tools: None,
+            tools: None, style: None,
         };
         let e = b.endpoint().unwrap_or_else(|| panic!("{url} has no endpoint"));
         assert_eq!((e.host.as_str(), e.port, e.tls), (host, port, tls), "{url}");
@@ -507,7 +507,7 @@ fn a_max_backend_or_a_bad_address_has_no_endpoint() {
         base_url: None,
         model: None,
         fallback: None,
-        tools: None,
+        tools: None, style: None,
     };
     assert!(max.endpoint().is_none());
     for url in ["", "nothing", "http://", "http://host:notaport", "http://host:99999"] {
@@ -517,7 +517,7 @@ fn a_max_backend_or_a_bad_address_has_no_endpoint() {
             base_url: Some(url.into()),
             model: Some("m".into()),
             fallback: None,
-            tools: None,
+            tools: None, style: None,
         };
         assert!(b.endpoint().is_none(), "{url}");
     }
@@ -985,7 +985,7 @@ fn api_at(url: &str) -> Backend {
         base_url: Some(url.into()),
         model: Some("m".into()),
         fallback: None,
-        tools: None,
+        tools: None, style: None,
     }
 }
 
@@ -1184,4 +1184,19 @@ main = \"other\"\noffline = \"local\"\n\n[routes]\nvision = \"local\"\n\n\
     assert_eq!(main.key_secret().as_deref(), Some("api-key-other"));
     assert_eq!(cfg.offline.as_deref(), Some("local"));
     let _ = std::fs::remove_file(&path);
+}
+
+// N-921j: a provider with only an OpenAI-style API.
+#[test]
+fn an_api_backend_says_how_it_is_spoken_to() {
+    let with = |kind: &str, line: &str| parse(&format!("main = \"x\"\n[[backends]]\nname = \"x\"\nkind = \"{kind}\"\nbase_url = \"https://api.example.com/v1\"\nmodel = \"m\"\n{line}\n"));
+    let c = with("api", "style = \"openai\"").unwrap();
+    assert_eq!(c.backends[0].style, Some(nisse_config::ApiStyle::OpenAi));
+    assert_eq!(with("api", "").unwrap().backends[0].style, None);
+    assert!(with("api", "style = \"other\"").is_err());
+    assert!(with("ollama", "style = \"openai\"").is_err(), "it belongs to api backends");
+    // it survives the settings page and the file
+    let back = Config::from_json(&c.to_json()).unwrap();
+    assert_eq!(back.backends[0].style, c.backends[0].style);
+    assert_eq!(parse(&back.to_toml()).unwrap().backends[0].style, c.backends[0].style);
 }

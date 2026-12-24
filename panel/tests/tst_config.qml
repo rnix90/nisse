@@ -289,6 +289,20 @@ TestCase {
         verify(findChild(view, "keyWait-2").visible)
     }
 
+    function test_an_openai_style_provider_is_marked_so() {
+        view.setBackendKind(1, "api")
+        var box = findChild(view, "openai-1")
+        verify(box !== null && !box.checked)
+        box.toggle()
+        box.toggled()
+        compare(view.backendField(1, "style"), "openai")
+        view.useDeepSeek(1)
+        verify(view.backendField(1, "style") !== "openai", "DeepSeek's address speaks Anthropic's style")
+        view.setBackendField(1, "style", "openai")
+        view.setBackendKind(1, "ollama")
+        verify(view.backendField(1, "style") !== "openai", "it belongs to a company's address")
+    }
+
     function test_the_deepseek_preset_fills_the_address_and_leaves_the_model_to_the_person() {
         view.addBackend()
         view.setBackendKind(2, "api")

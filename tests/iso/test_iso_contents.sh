@@ -876,6 +876,8 @@ for pkg in kf6-kio-file-widgets kf6-kio-widgets dolphin; do
     rel="$(rpm --root "$root" -q --qf '%{RELEASE}' "$pkg" 2>/dev/null || true)"
     case "$rel" in *nisse*) ;; *) fail "the image's $pkg is '$rel', not nisse's patched rebuild: paths would read as real ones in the Windows-like experience (N-925)" ;; esac
 done
+# N-923f: SELinux refuses a port to the socket of a service that starts systemd-socket-proxyd by name
+if sudo grep -rlE '^ExecStart=[-@+!:]*/usr/lib/systemd/systemd-socket-proxyd' "$root/usr/lib/systemd/system" 2>/dev/null | grep nisse | grep -q .; then fail "a nisse unit names systemd-socket-proxyd itself: its socket gets no port with SELinux on (N-923f)"; fi
 # Sync (N-940d): its port is open in the private networks' zone and in no other, and it is off on the image
 [ -f "$root/usr/lib/firewalld/zones/nisse-private.xml" ] && [ -f "$root/usr/lib/firewalld/services/nisse-sync.xml" ] || fail "the firewall zone for private networks is not in the image (N-940d)"
 others="$(sudo grep -rl 'nisse-sync' "$root/etc/firewalld" "$root/usr/lib/firewalld/zones" "$root/usr/lib/firewalld/policies" 2>/dev/null | grep -v '/nisse-private.xml$' || true)"

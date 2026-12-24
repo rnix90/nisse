@@ -159,6 +159,26 @@ pub struct Backend {
     /// billion parameters: a smaller one answers questions and looks at pictures and cannot change the computer.
     #[serde(default)]
     pub tools: Option<bool>,
+    /// How an `api` backend is spoken to (N-921j): `style = "openai"` for a provider with only an OpenAI-style API, which nisse's own gateway translates for. Not said
+    /// means Anthropic's style, which Claude Code speaks itself.
+    #[serde(default)]
+    pub style: Option<ApiStyle>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ApiStyle {
+    Anthropic,
+    OpenAi,
+}
+
+impl ApiStyle {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ApiStyle::Anthropic => "anthropic",
+            ApiStyle::OpenAi => "openai",
+        }
+    }
 }
 
 /// The smallest model, in billions of parameters, that the settings let run with tools (Bert, 2026-12-22).
@@ -390,6 +410,7 @@ pub fn load_system_eye(path: &Path) -> Result<Option<Backend>, ConfigError> {
         model: file.model,
         fallback: None,
         tools: None,
+        style: None,
     };
     if backend.kind == BackendKind::Ollama {
         let missing = |field| ConfigError::MissingField {
@@ -459,6 +480,8 @@ pub enum ConfigError {
     ProviderWithAddress(String),
     #[error("the Eye route names {0:?}, a provider: the picture tools can only use Claude or an Ollama model")]
     EyeNeedsPictureBackend(String),
+    #[error("backend {0:?} is not an api backend, so it has no style")]
+    StyleNeedsApi(String),
     #[error("backend {0:?} is not an Ollama backend, so it has no tools switch")]
     ToolsNeedOllama(String),
     #[error("backend name {0:?} is used twice")]
@@ -489,6 +512,7 @@ impl Config {
                 model: None,
                 fallback: None,
                 tools: None,
+                style: None,
             }],
             routes: BTreeMap::new(),
             fallback_enabled: true,
@@ -593,6 +617,9 @@ impl Config {
                 if let Some(tools) = b.tools {
                     t.insert("tools".into(), Value::Boolean(tools));
                 }
+                if let Some(style) = b.style {
+                    t.insert("style".into(), text(style.as_str()));
+                }
                 Value::Table(t)
             })
             .collect();
@@ -621,6 +648,7 @@ impl Config {
                     "model": b.model,
                     "fallback": b.fallback,
                     "tools": b.tools,
+                    "style": b.style.map(ApiStyle::as_str),
                     // derived, for the panel's key box; reading a config ignores it
                     "key_secret": b.key_secret(),
                 })
@@ -683,6 +711,10 @@ impl Config {
                 tools: match b.get("tools") {
                     None | Some(serde_json::Value::Null) => None,
                     Some(v) => Some(v.as_bool().ok_or_else(|| bad("tools is true or false"))?),
+                },
+                style: match b.get("style") {
+                    None | Some(serde_json::Value::Null) => None,
+                    Some(v) => Some(serde_json::from_value(v.clone()).map_err(|_| bad("style is anthropic or openai"))?),
                 },
             });
         }
@@ -759,6 +791,9 @@ impl Config {
             }
             if backend.tools.is_some() && backend.kind != BackendKind::Ollama {
                 return Err(ConfigError::ToolsNeedOllama(backend.name.clone()));
+            }
+            if backend.style.is_some() && backend.kind != BackendKind::Api {
+                return Err(ConfigError::StyleNeedsApi(backend.name.clone()));
             }
             match backend.kind {
                 BackendKind::Max => {

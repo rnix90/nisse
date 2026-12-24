@@ -375,7 +375,7 @@ fn the_shipped_catalog_is_valid_and_complete() {
     let ids: Vec<&str> = c.items().iter().map(|i| i.id.as_str()).collect();
     assert_eq!(
         ids,
-        ["openh264", "codecs", "sunshine-full", "chrome", "firefox", "steam", "nvidia", "esp32", "arduino", "pico", "stm32"]
+        ["openh264", "codecs", "sunshine-full", "chrome", "firefox", "steam", "nvidia", "tailscale", "warp", "esp32", "arduino", "pico", "stm32"]
     );
     // the proprietary options and the board families are two menus
     for id in ["esp32", "arduino", "pico", "stm32"] {

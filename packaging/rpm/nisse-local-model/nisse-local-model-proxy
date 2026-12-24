@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The proxy of the local model (N-923f). systemd opens a socket under the SELinux type of the program its service starts, and systemd-socket-proxyd's own type may open only a
+# few well-known ports: with that program named in the unit, port 11436 was refused on every enforcing system. Started from here, the socket and the proxy have the type of an
+# ordinary service.
+exec /usr/lib/systemd/systemd-socket-proxyd "$@"

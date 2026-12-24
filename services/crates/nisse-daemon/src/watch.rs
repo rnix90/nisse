@@ -5,6 +5,9 @@ use std::collections::HashMap;
 
 use nisse_inbox::watchlist::{read_watched, WatchList, WindowReader};
 use nisse_inbox::{day_of, item_id, Item, Kind, State, Store};
+use nisse_screen::frame::{changed_fraction, is_blank, png_encode, shrink, Frame};
+
+use crate::window_picture::Camera;
 
 /// Turns the text of a window into the line an item shows. The real one asks a model; tests answer with the first sentence.
 pub trait Summarizer {
@@ -17,7 +20,13 @@ pub trait Summarizer {
 #[derive(Default)]
 pub struct PollState {
     seen: HashMap<String, u64>,
+    /// The apps that gave no text worth reading in the last round: a picture may (N-940f).
+    wordless: Vec<String>,
+    pictures: HashMap<String, Frame>,
 }
+
+/// Less text than this is a window's title and nothing of what is in it.
+const WORTH_READING: usize = 80;
 
 fn fingerprint(text: &str) -> u64 {
     // FNV-1a, enough to tell two window texts apart
@@ -29,27 +38,81 @@ fn fingerprint(text: &str) -> u64 {
     h
 }
 
-/// One round: reads the listed apps, summarizes the ones whose text changed and adds an item for each. Returns how many items were added.
-pub fn poll_once(list: &WatchList, reader: &dyn WindowReader, summarizer: &dyn Summarizer, store: &mut Store, state: &mut PollState, now_ms: u64) -> usize {
+/// What was found in a window: the app, who, and one line.
+pub type Found = (String, String, String);
+
+/// Adds what was found as items; returns how many are new. Apart from the reading, because a model may think for minutes and the store must not be locked meanwhile (the shell
+/// waits for it).
+pub fn note_all(store: &mut Store, found: Vec<Found>, now_ms: u64) -> usize {
     let mut added = 0;
-    for (app, text) in read_watched(list, reader) {
-        let print = fingerprint(&text);
-        if state.seen.get(&app) == Some(&print) {
-            continue;
-        }
-        state.seen.insert(app.clone(), print);
-        let Some((sender, line)) = summarizer.summarize(&app, &text) else { continue };
+    for (app, sender, line) in found {
         let line: String = line.chars().take(160).collect();
         if line.trim().is_empty() {
             continue;
         }
         // the id leaves out the minute, so a restart on the same day does not add the same line again
         let id = item_id(&app, &sender, day_of(now_ms), &line);
-        if store.add(Item { id, source: app, sender, summary: line, at_ms: now_ms, state: State::New, kind: Kind::Message, decided_ms: 0, label: None }) {
-            added += 1;
-        }
+        added += usize::from(store.add(Item { id, source: app, sender, summary: line, at_ms: now_ms, state: State::New, kind: Kind::Message, decided_ms: 0, label: None }));
     }
     added
+}
+
+/// Reads a picture of a window. The real one is a vision model on this computer.
+pub trait PictureReader {
+    /// (sender, one line) for what the picture shows, or None when there is nothing worth an item.
+    fn read_picture(&self, app_id: &str, png: &[u8]) -> Option<(String, String)>;
+}
+
+/// The longer edge of the picture the model gets: small text is still legible, and a larger one costs a small computer minutes.
+const PICTURE_EDGE: u32 = 1120;
+/// The longer edge of what is kept to see whether a window changed, and the share of it that has to: one new line of a chat does, a blinking cursor does not.
+const TRACE_EDGE: u32 = 160;
+const CHANGED: f64 = 0.002;
+
+/// The second half of a round (N-940f): the apps that gave no text have their window looked at instead, when it changed since the last look.
+pub fn look_once(camera: &dyn Camera, eye: &dyn PictureReader, state: &mut PollState) -> Vec<Found> {
+    let mut found = Vec::new();
+    for app in state.wordless.clone() {
+        let Some(frame) = camera.picture(&app).filter(|f| !is_blank(f)) else { continue };
+        let trace = shrink(&frame, TRACE_EDGE);
+        if state.pictures.get(&app).is_some_and(|old| changed_fraction(old, &trace) < CHANGED) {
+            continue;
+        }
+        state.pictures.insert(app.clone(), trace);
+        let Ok(png) = png_encode(&shrink(&frame, PICTURE_EDGE)) else { continue };
+        if let Some((sender, line)) = eye.read_picture(&app, &png) {
+            found.push((app, sender, line));
+        }
+    }
+    found
+}
+
+/// The question to the model for the picture of one window; the answer has the form of `summary_prompt`'s.
+pub fn picture_prompt(app_id: &str) -> String {
+    format!(
+        "This is the window of the application {app_id}. Read it. Say whether anything in it needs the person's attention (a message to answer, a request, a deadline, an event). \
+Reply with exactly one line in the form SENDER | LINE: who it is from (or the app's name) and one plain sentence of at most 20 words. If nothing needs attention, reply NONE."
+    )
+}
+
+/// One round: reads the listed apps and summarizes the ones whose text changed.
+pub fn read_once(list: &WatchList, reader: &dyn WindowReader, summarizer: &dyn Summarizer, state: &mut PollState) -> Vec<Found> {
+    let mut found = Vec::new();
+    state.wordless = list.list();
+    for (app, text) in read_watched(list, reader) {
+        if text.chars().count() >= WORTH_READING {
+            state.wordless.retain(|a| *a != app);
+        }
+        let print = fingerprint(&text);
+        if state.seen.get(&app) == Some(&print) {
+            continue;
+        }
+        state.seen.insert(app.clone(), print);
+        if let Some((sender, line)) = summarizer.summarize(&app, &text) {
+            found.push((app, sender, line));
+        }
+    }
+    found
 }
 
 /// How good the local model on this computer is for reading windows.
@@ -134,6 +197,12 @@ attention, reply NONE.\n\n{text}"
 /// Reads a model's answer to `summary_prompt`: (sender, line), or None for NONE and for anything not in the form.
 pub fn parse_summary(answer: &str) -> Option<(String, String)> {
     let line = answer.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with("```"))?;
+    // a small model may copy the form in front of its answer (the packed-in one did, on a live system): "SENDER | LINE: Dana | ..."
+    let form = "sender | line";
+    let line = match line.get(..form.len()) {
+        Some(start) if start.eq_ignore_ascii_case(form) => line[form.len()..].trim_start_matches([':', '|', ' ']),
+        _ => line,
+    };
     let (sender, text) = line.split_once('|')?;
     let (sender, text) = (sender.trim(), text.trim());
     if sender.is_empty() || text.is_empty() || sender.eq_ignore_ascii_case("none") {

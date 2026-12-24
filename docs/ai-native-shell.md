@@ -30,7 +30,7 @@ icon `org.nisse.modetoggle` (in the AI Native bar and in the default Traditional
 - **Notifications** become items (sender and one line, at most 160 characters, never the full text), only while the person's AI Native preference is on. Plasma's own
   toasts are held back (Do Not Disturb in two-minute stretches, never over the person's own) while the columns show, and come back when a window covers them.
 - **The watch list** has three routes: the "Watch an App" button, asking the AI (`WatchApp`), and a title-bar icon (not built, see `docs/ai-native-titlebar-spike.md`).
-  Only listed apps are read, through the accessibility bus; a capable local model reads every 30 seconds; a small computer asks once whether a cloud AI may; after a no, a
+  Only listed apps are read, through the accessibility bus (an app that shows no text there is looked at as a picture, below); a capable local model reads every 30 seconds; a small computer asks once whether a cloud AI may; after a no, a
   slow local model reads every 5 minutes, or nothing is read.
 - **Change This** (level 1, the widgets): the folder is copied to a staged one, a session of the active AI works there (guard-confined), the new version is shown live and
   Keep? Yes or No counts down 15 seconds. No answer, No, or a widget that fails to load puts the old version back; a daemon that stops mid-preview puts it back at the next
@@ -71,6 +71,17 @@ filter. Nothing binds Meta itself, so Traditional Desktop keeps Plasma's launche
 session by calling the same D-Bus method the key runs (`docs/screenshots/ai-native/meta-*.png`): with the columns showing, the filter takes the focus; with a terminal over
 them, the terminal is minimized and the filter takes the focus. The physical key press was not sent (the shortcut service is the same). Windows minimized this way come back
 from the taskbar as usual.
+
+## A watched app with no text (N-940f, built 2026-12-24)
+
+Some programs tell the accessibility bus nothing: Chromium until its tree is switched on, games, toolkits of their own. When a watched app gives less than 80 characters, the
+daemon asks KWin for a picture of that app's largest window (`window_picture.rs`; of the window itself, so one that covers it does not matter; a minimized one is left alone) and
+asks a vision model the same question it asks about text.
+
+- **The picture stays on this computer.** The model is the local eye when one is chosen, else the packed-in one. A yes to cloud reading was a yes to text; pictures never go.
+- At most every five minutes, and only when the window changed: a small trace of the last look is kept in memory, the picture itself nowhere.
+- KWin gives window pictures only to a program whose desktop file asks for them: the daemon's own (`org.nisse.Daemon1.desktop`). The AI's processes cannot use it.
+- Checked with drawn windows (`cargo test -p nisse-daemon --test watch`) and on a live system with a chat page in Chromium (`tools/vm/picture_check.py`).
 
 ## Sync with a phone or tablet (N-940d, built 2026-12-24)
 

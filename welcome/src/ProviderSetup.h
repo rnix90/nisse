@@ -45,7 +45,7 @@ public Q_SLOTS:
     QString choose(const QString &pick);
     // Other API Key: the company's address, a model name and the key. The key goes to the wallet (nisse-secrets) and nowhere else; the backend is written into the
     // person's backends file. Returns an empty string, or one sentence saying why not; nothing is written when it refuses.
-    QString saveKey(const QString &address, const QString &model, const QString &key);
+    QString saveKey(const QString &address, const QString &model, const QString &key, bool openAiStyle = false);
     void refresh();
     void install();
     void startSignIn();

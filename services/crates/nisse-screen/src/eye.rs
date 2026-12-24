@@ -255,6 +255,11 @@ impl OllamaEye {
         Ok(said)
     }
 
+    /// Any question about a picture.
+    pub fn ask(&self, prompt: &str, png: &[u8]) -> Result<String, String> {
+        self.chat(prompt, png)
+    }
+
     pub fn describe(&self, png: &[u8]) -> Result<String, String> {
         self.chat(DESCRIBE_PROMPT, png)
     }

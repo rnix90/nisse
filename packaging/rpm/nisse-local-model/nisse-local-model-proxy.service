@@ -8,7 +8,8 @@ After=nisse-local-model.service
 Requires=nisse-local-model.socket
 
 [Service]
-ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=300 127.0.0.1:11435
+# not systemd-socket-proxyd itself: SELinux would refuse the socket its port (see that script)
+ExecStart=/usr/libexec/nisse/nisse-local-model-proxy --exit-idle-time=300 127.0.0.1:11435
 PrivateTmp=yes
 PrivateNetwork=no
 DynamicUser=yes

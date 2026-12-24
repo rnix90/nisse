@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        67%{?dist}
+Release:        68%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -53,6 +53,7 @@ Source18:        codex-requirements.toml
 Source19:        grok-requirements.toml
 Source20:        nisse-sync-service.xml
 Source21:        nisse-private-zone.xml
+Source22:        org.nisse.Daemon1.desktop
 
 %description
 A user service on the session bus (org.nisse.Daemon1) that runs Claude Code
@@ -104,6 +105,7 @@ install -d -m 0711 %{buildroot}%{_sharedstatedir}/nisse/import
 install -Dpm 0644 %{SOURCE2} %{buildroot}%{_datadir}/dbus-1/services/org.nisse.Daemon1.service
 install -Dpm 0644 %{SOURCE3} %{buildroot}%{_datadir}/nisse/claude-settings.json
 # the approved preamble every setup session gets first (N-707), read by RunSetup (N-708)
+install -Dpm 0644 %{SOURCE22} %{buildroot}%{_datadir}/applications/org.nisse.Daemon1.desktop
 install -Dpm 0644 %{SOURCE20} %{buildroot}%{_prefix}/lib/firewalld/services/nisse-sync.xml
 install -Dpm 0644 %{SOURCE21} %{buildroot}%{_prefix}/lib/firewalld/zones/nisse-private.xml
 install -Dpm 0644 %{SOURCE9} %{buildroot}%{_datadir}/nisse/setup-preamble.md
@@ -145,6 +147,7 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %dir %attr(0711,root,root) %{_sharedstatedir}/nisse/import
 %{_userunitdir}/nisse-daemon.service
 %{_datadir}/dbus-1/services/org.nisse.Daemon1.service
+%{_datadir}/applications/org.nisse.Daemon1.desktop
 %{_prefix}/lib/firewalld/services/nisse-sync.xml
 %{_prefix}/lib/firewalld/zones/nisse-private.xml
 %{_datadir}/nisse/claude-settings.json
@@ -161,6 +164,12 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-68
+- A computer that has never been online gets answers from its local model without Claude Code, and a local model server that is still starting is waited for (N-923f)
+- A watched app that shows no text has its window looked at by the local model; the picture never leaves the computer (N-940f)
+- The gateway for a provider with only an OpenAI-style API: a port of nisse's own for the length of a turn, and the key stays in the daemon (N-921j)
+- New Messages does not wait while a model reads the watched windows (N-940)
+
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-67
 - Sync with paired phones and tablets over a private network (Tailscale or Cloudflare WARP) only: the port, the firewall zone, items, the watch list and widget choices (N-940d)
 - An app watched from its title bar is read: the watch list has one spelling of an application id (N-940b)

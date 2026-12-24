@@ -45,7 +45,7 @@ fn ollama(port: u16, model: &str) -> Backend {
         base_url: Some(format!("http://127.0.0.1:{port}")),
         model: Some(model.into()),
         fallback: None,
-        tools: None,
+        tools: None, style: None,
     }
 }
 

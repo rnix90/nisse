@@ -74,6 +74,23 @@ base_url = "https://api.deepseek.com/anthropic"   # required, http or https: the
 model = "..."                                      # required: the company's own model name
 ```
 
+For a provider with only an OpenAI-style API (N-921j), give its address up to and without `/chat/completions` and say so:
+
+```toml
+[[backends]]
+name = "other"
+kind = "api"
+style = "openai"                           # absent: Anthropic's style
+base_url = "https://api.example.com/v1"
+model = "their-model"
+```
+
+`services/crates/nisse-gateway` translates between the two. The daemon opens it when a turn starts and closes it when the turn ends: a port of its own on 127.0.0.1 and a
+password made for that turn. Claude Code gets those; the provider's key stays in the daemon, so no process of the turn has it. Words, pictures, tools and their results, streams
+and errors are translated; a field the provider says it will not take (`max_tokens`, `stream_options` and three more) is left out and the request is asked again. What does not
+exist on the other side is dropped: thinking blocks, prompt caching marks, Anthropic's own web search. Tested against a stand-in provider (`cargo test -p nisse-gateway`), not
+against a real company.
+
 An `api` backend is run by Claude Code, pointed at the address by its environment (`ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL`), with the key as
 `ANTHROPIC_AUTH_TOKEN`. The key lives only in the wallet, under the secret named `api-key-` and the backend's name in lowercase letters, digits
 and dashes (the daemon tells the panel the name as `key_secret`). The daemon reads it when the turn starts and hands it to that turn's process
@@ -82,7 +99,8 @@ alone: it is in no config, audit record, session file or debug print (`tests/api
 backend (it enables once the settings are saved, because the wallet name comes from the saved settings) and a "Use DeepSeek Address" button.
 The button fills the address only: DeepSeek's own pages disagree on model names (2026-12-22: `deepseek-flash[1m]` on one,
 `deepseek-v4-pro[1m]` on another), so the person types the model. Not probed for reachability (a company's address is not a machine that may
-be away); the Eye cannot be an `api` backend. A provider that has only an OpenAI-style API is not offered yet (see `docs/providers.md`).
+be away); the Eye cannot be an `api` backend. A provider that has only an OpenAI-style API is reached
+through nisse's gateway: `style = "openai"`, below.
 
 ## The Eye (N-621)
 

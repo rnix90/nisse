@@ -154,7 +154,7 @@ QString ProviderSetup::keyMarkerPath() const
     return base + QStringLiteral("/nisse/api-key-saved");
 }
 
-QString ProviderSetup::saveKey(const QString &address, const QString &model, const QString &key)
+QString ProviderSetup::saveKey(const QString &address, const QString &model, const QString &key, bool openAiStyle)
 {
     // what goes into a TOML string is limited to characters that cannot end it or start a line of their own
     static const QRegularExpression addressOk(QStringLiteral("^https?://[A-Za-z0-9._~:/?#@!$&'()*+,;=%\\[\\]-]+$"));
@@ -208,7 +208,7 @@ QString ProviderSetup::saveKey(const QString &address, const QString &model, con
                              "name = \"other\"\n"
                              "kind = \"api\"\n"
                              "base_url = \"%1\"\n"
-                             "model = \"%2\"\n\n"
+                             "model = \"%2\"\n%3\n"
                              "[[backends]]\n"
                              "name = \"max\"\n"
                              "kind = \"max\"\n\n"
@@ -217,7 +217,7 @@ QString ProviderSetup::saveKey(const QString &address, const QString &model, con
                              "kind = \"ollama\"\n"
                              "base_url = \"http://127.0.0.1:11436\"\n"
                              "model = \"qwen3-vl:2b-instruct\"\n")
-                             .arg(address.trimmed(), model.trimmed());
+                             .arg(address.trimmed(), model.trimmed(), openAiStyle ? QStringLiteral("style = \"openai\"\n") : QString());
     QDir().mkpath(configDir());
     QFile out(target);
     if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate) || out.write(body.toUtf8()) != body.toUtf8().size()) {

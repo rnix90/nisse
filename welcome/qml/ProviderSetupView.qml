@@ -174,8 +174,16 @@ Rectangle {
                         id: addressField
                         objectName: "addressField"
                         Layout.fillWidth: true
-                        placeholderText: "https://api.example.com/anthropic"
+                        placeholderText: openAiBox.checked ? "https://api.example.com/v1" : "https://api.example.com/anthropic"
                         inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoPredictiveText
+                    }
+                    CheckBox {
+                        id: openAiBox
+                        objectName: "openAiBox"
+                        text: "OpenAI-Style Address"
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 500
+                        ToolTip.text: "Turn this on when the provider's page speaks of an OpenAI-compatible API and not of an Anthropic one."
                     }
                     Text { text: "Model"; color: root.muted; font.pixelSize: 13 }
                     TextField {
@@ -251,7 +259,7 @@ Rectangle {
                         primary: true
                         enabled: addressField.text.length > 0 && modelField.text.length > 0 && keyField.text.length > 0
                         onClicked: {
-                            keyError.text = root.setup.saveKey(addressField.text, modelField.text, keyField.text);
+                            keyError.text = root.setup.saveKey(addressField.text, modelField.text, keyField.text, openAiBox.checked);
                             if (keyError.text.length === 0)
                                 keyField.text = "";
                         }

@@ -226,6 +226,17 @@ private Q_SLOTS:
         QTRY_COMPARE(again.state(), QStringLiteral("key-saved"));
     }
 
+    void anOpenAiStyleProviderIsMarkedInTheFileAndAnotherIsNot()
+    {
+        pick(QStringLiteral("api"));
+        for (const bool style : {true, false}) {
+            ProviderSetup a;
+            QCOMPARE(a.saveKey(QStringLiteral("https://api.example.com/v1"), QStringLiteral("m"), QStringLiteral("k"), style), QString());
+            const QString toml = read(QStringLiteral("config/nisse/backends.toml"));
+            QCOMPARE(toml.contains(QStringLiteral("model = \"m\"\nstyle = \"openai\"\n\n[[backends]]")), style);
+        }
+    }
+
     void anAddressOrModelThatCouldBreakTheFileOrAnEmptyKeyIsRefusedInWords()
     {
         pick(QStringLiteral("api"));

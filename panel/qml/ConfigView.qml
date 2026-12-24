@@ -165,6 +165,7 @@ Item {
     function useDeepSeek(i) {
         var d = copy()
         d.backends[i].base_url = "https://api.deepseek.com/anthropic"
+        d.backends[i].style = null
         draft = d
     }
 
@@ -185,6 +186,9 @@ Item {
         // the tools switch belongs to Ollama backends only
         if (kind !== "ollama")
             d.backends[i].tools = null
+        // and the style to a company's address
+        if (kind !== "api")
+            d.backends[i].style = null
         draft = d
     }
 
@@ -397,7 +401,7 @@ Item {
                             objectName: "url-" + frame.index
                             Layout.fillWidth: true
                             visible: root.backendField(frame.index, "kind") === "ollama" || root.backendField(frame.index, "kind") === "api"
-                            placeholderText: root.backendField(frame.index, "kind") === "api" ? "Address from the provider, for example https://api.example.com/anthropic" : "Address, for example http://localhost:11434"
+                            placeholderText: root.backendField(frame.index, "kind") === "api" ? (root.backendField(frame.index, "style") === "openai" ? "Address from the provider, for example https://api.example.com/v1" : "Address from the provider, for example https://api.example.com/anthropic") : "Address, for example http://localhost:11434"
                             text: root.backendField(frame.index, "base_url")
                             onEditingFinished: root.setBackendField(frame.index, "base_url", text)
                         }
@@ -424,6 +428,16 @@ Item {
                             wrapMode: Text.Wrap
                             Layout.fillWidth: true
                             text: root.toolsWhy(frame.index)
+                        }
+                        CheckBox {
+                            objectName: "openai-" + frame.index
+                            visible: root.backendField(frame.index, "kind") === "api"
+                            text: "OpenAI-Style Address"
+                            checked: root.backendField(frame.index, "style") === "openai"
+                            onToggled: root.setBackendField(frame.index, "style", checked ? "openai" : null)
+                            ToolTip.visible: hovered
+                            ToolTip.delay: 500
+                            ToolTip.text: "Turn this on when the provider's page speaks of an OpenAI-compatible API and not of an Anthropic one."
                         }
                         Button {
                             objectName: "deepseek-" + frame.index

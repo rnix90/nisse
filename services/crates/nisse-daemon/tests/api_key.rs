@@ -49,10 +49,14 @@ struct Rig {
 
 /// A daemon whose wallet answers `secret-tool lookup` with `key` (or has no such secret when `key` is None).
 async fn rig(name: &str, key: Option<&str>) -> Rig {
+    rig_with(name, key, CONFIG).await
+}
+
+async fn rig_with(name: &str, key: Option<&str>, config: &str) -> Rig {
     let dir = std::env::temp_dir().join(format!("nisse-api-key-{}-{name}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    fs::write(dir.join("backends.toml"), CONFIG).unwrap();
+    fs::write(dir.join("backends.toml"), config).unwrap();
     let mut fake = FakeRunner::default();
     match key {
         Some(key) => fake.answer("secret-tool lookup nisse-secret api-key-deepseek", 0, key, ""),
@@ -157,4 +161,26 @@ fn a_request_never_prints_its_environment() {
     let text = format!("{req:?}");
     assert!(!text.contains(KEY), "{text}");
     assert!(!text.contains("private words"), "the message is private too: {text}");
+}
+
+// N-921j: a provider with only an OpenAI-style API. Claude Code is sent to a port of nisse's own that lives as long as the turn; the key never leaves the daemon.
+#[tokio::test]
+async fn an_openai_style_provider_is_reached_through_the_gateway_and_the_turn_never_has_the_key() {
+    let config = CONFIG.replace("https://api.deepseek.com/anthropic", "https://api.example.com/v1") + "style = \"openai\"\n";
+    let r = rig_with("gateway", Some(KEY), &config).await;
+    let mut done = r.proxy.receive_signal("SessionDone").await.unwrap();
+    let id: String = r.proxy.call("NewSession", &()).await.unwrap();
+    for _ in 0..2 {
+        let _: () = r.proxy.call("SendMessage", &(id.as_str(), "hello")).await.unwrap();
+        next(&mut done).await;
+    }
+    let seen = r.seen.lock().unwrap().clone();
+    assert!(seen.iter().flatten().all(|(_, v)| !v.contains(KEY)), "the key is in the turn's environment");
+    let url = env_value(&seen[0], "ANTHROPIC_BASE_URL").unwrap();
+    assert!(url.starts_with("http://127.0.0.1:"), "{url}");
+    let passwords: Vec<String> = seen.iter().map(|e| env_value(e, "ANTHROPIC_AUTH_TOKEN").unwrap()).collect();
+    assert!(passwords[0].len() == 64 && passwords[0] != passwords[1], "a password for each turn");
+    let addr = url.strip_prefix("http://").unwrap().to_string();
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(tokio::net::TcpStream::connect(addr).await.is_err(), "the port closed with the turn");
 }

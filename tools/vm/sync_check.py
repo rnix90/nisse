@@ -9,11 +9,9 @@ is joined to the computer by two virtual cables, one whose end here is called ta
 
 Usage: python tools/vm/sync_check.py ISO OUTDIR(no spaces) NSROOT.tgz   (the usr/ trees of nisse-daemon, nisse-shell and nisse-panel plus usr/bin/device_probe)
 """
-import base64
 import functools
 import http.server
 import json
-import re
 import shutil
 import sys
 import tempfile
@@ -41,18 +39,7 @@ def main(iso, out, tarball):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     vm = livevm.Vm(iso, out, mem=4096)
 
-    def sh(cmd, timeout=60):
-        """Runs detached from the console (sudo there can swallow the end marker of a command) and hands its output back through a file."""
-        vm.put("/tmp/c.sh", (". /tmp/env.sh\n" + cmd + "\n").encode())
-        vm.run("rm -f /tmp/out.b64; (setsid sh -c 'sh /tmp/c.sh > /tmp/out.txt 2>&1; (echo START; cat /tmp/out.txt) | base64 -w0 > /tmp/out.tmp; echo >> /tmp/out.tmp; mv /tmp/out.tmp /tmp/out.b64' < /dev/null > /dev/null 2>&1 &)", 30)
-        end = time.time() + timeout
-        while time.time() < end:
-            text = vm.run("cat /tmp/out.b64 2>/dev/null", 30)[0]
-            found = re.findall(r"^(U1RBUl[A-Za-z0-9+/]*={0,2})$", text, re.M)
-            if found:
-                return base64.b64decode(found[-1]).decode("utf-8", "replace").split("\n", 1)[1]
-            time.sleep(1)
-        raise TimeoutError(cmd)
+    sh = vm.detached
 
     def bus(call):
         text = sh(f"{BUS} {call}")

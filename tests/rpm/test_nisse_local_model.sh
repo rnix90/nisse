@@ -11,7 +11,7 @@ fail=0
 ok() { echo "ok   $*"; }
 bad() { echo "FAIL $*"; fail=$((fail + 1)); }
 d=packaging/rpm/nisse-local-model
-for f in nisse-local-model.socket nisse-local-model-proxy.service nisse-local-model.service nisse-local-model-wait 85-nisse-local-model.preset backends.toml nisse-local-model.spec; do
+for f in nisse-local-model.socket nisse-local-model-proxy.service nisse-local-model.service nisse-local-model-wait nisse-local-model-proxy 85-nisse-local-model.preset backends.toml nisse-local-model.spec; do
     [ -f "$d/$f" ] && ok "$f exists" || bad "$f is missing"
 done
 [ "$fail" -eq 0 ] || { echo "FAILED: $fail"; exit 1; }
@@ -19,7 +19,7 @@ has() { grep -qE "$2" "$d/$1" && ok "$3" || bad "$3"; }
 has nisse-local-model.socket '^ListenStream=127\.0\.0\.1:11436$' "the socket listens on loopback only, port 11436"
 if grep -qE '^ListenStream=(0\.0\.0\.0|\[::\]|[0-9]+$)' "$d/nisse-local-model.socket"; then bad "the socket listens on every address"; else ok "the socket does not listen on every address"; fi
 has nisse-local-model.socket '^Service=nisse-local-model-proxy\.service$' "the socket starts the proxy, not the server directly"
-has nisse-local-model-proxy.service 'systemd-socket-proxyd --exit-idle-time=[0-9]+ 127\.0\.0\.1:11435' "the proxy forwards to the private port and exits when idle"
+has nisse-local-model-proxy.service '^ExecStart=/usr/libexec/nisse/nisse-local-model-proxy --exit-idle-time=[0-9]+ 127\.0\.0\.1:11435' "the proxy forwards to the private port and exits when idle"
 has nisse-local-model-proxy.service '^Requires=nisse-local-model\.service' "the proxy needs the server"
 has nisse-local-model.service '^StopWhenUnneeded=yes' "the server stops when nothing needs it"
 has nisse-local-model.service '^Environment=OLLAMA_HOST=127\.0\.0\.1:11435' "the server binds the private loopback port"
@@ -37,9 +37,12 @@ has 85-nisse-local-model.preset '^enable nisse-local-model\.socket$' "the preset
 has backends.toml '^offline = "local"$' "the default config steps down to the local backend when offline"
 has nisse-local-model.spec '^%config\(noreplace\) %\{_sysconfdir\}/nisse/backends\.toml$' "the default config is shipped as a config file the person's edits survive"
 bash -n "$d/nisse-local-model-wait" && ok "the wait script parses" || bad "the wait script does not parse"
+# The build VM is permissive, so it cannot see this: a socket whose service starts systemd-socket-proxyd by name gets that program's SELinux type, which may not open our ports.
+named="$(grep -rlE '^ExecStart=[-@+!:]*/usr/lib/systemd/systemd-socket-proxyd' packaging --include='*.service' || true)"
+[ -z "$named" ] && ok "no unit names systemd-socket-proxyd itself (SELinux would refuse its socket the port)" || bad "SELinux refuses the socket of: $named"
 if command -v systemd-analyze >/dev/null 2>&1; then
     s="$(mktemp -d)"; cp "$d"/nisse-local-model.socket "$d"/nisse-local-model-proxy.service "$d"/nisse-local-model.service "$s"/
-    sed -i 's#/usr/bin/ollama#/bin/true#; s#/usr/libexec/nisse/nisse-local-model-wait#/bin/true#' "$s"/nisse-local-model.service
+    sed -i 's#/usr/bin/ollama#/bin/true#; s#/usr/libexec/nisse/nisse-local-model-wait#/bin/true#; s#/usr/libexec/nisse/nisse-local-model-proxy#/bin/true#' "$s"/nisse-local-model.service
     out="$(systemd-analyze verify "$s"/nisse-local-model.socket "$s"/nisse-local-model-proxy.service "$s"/nisse-local-model.service 2>&1 | grep -viE "not found|No such file" | grep -E "nisse-local-model.*(Unknown|Failed|invalid|not valid)" || true)"
     [ -z "$out" ] && ok "systemd-analyze verify finds no error in the units" || bad "systemd-analyze: $out"
     rm -rf "$s"

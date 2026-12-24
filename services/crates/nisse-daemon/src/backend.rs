@@ -33,17 +33,25 @@ pub trait Prober: Send + Sync {
 /// address is checked by connecting only (no TLS here).
 pub struct NetworkProber {
     timeout: Duration,
+    /// For a server on this computer: the packed-in model's starts with the first connection (N-923c), and on a small computer that takes many seconds. A port that
+    /// nothing listens on is refused at once all the same.
+    starting: Duration,
 }
 
 impl NetworkProber {
     pub fn new(timeout: Duration) -> NetworkProber {
-        NetworkProber { timeout }
+        NetworkProber { timeout, starting: timeout }
+    }
+
+    pub fn with_starting(mut self, starting: Duration) -> NetworkProber {
+        self.starting = starting;
+        self
     }
 }
 
 impl Default for NetworkProber {
     fn default() -> Self {
-        NetworkProber::new(Duration::from_secs(2))
+        NetworkProber::new(Duration::from_secs(2)).with_starting(Duration::from_secs(60))
     }
 }
 
@@ -53,6 +61,8 @@ impl Prober for NetworkProber {
         let Some(endpoint) = backend.endpoint() else {
             return false;
         };
+        let here = endpoint.host == "localhost" || endpoint.host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback());
+        let timeout = if here { self.starting } else { self.timeout };
         let attempt = async {
             let mut stream = TcpStream::connect((endpoint.host.as_str(), endpoint.port)).await.ok()?;
             if endpoint.tls {
@@ -76,7 +86,7 @@ impl Prober for NetworkProber {
             let status: u16 = text.strip_prefix("HTTP/1.")?.get(2..5)?.parse().ok()?;
             Some(status < 500)
         };
-        tokio::time::timeout(self.timeout, attempt)
+        tokio::time::timeout(timeout, attempt)
             .await
             .ok()
             .flatten()
@@ -183,15 +193,26 @@ pub fn connectivity_is_online(value: u32) -> bool {
     matches!(value, 0 | 4)
 }
 
-/// The real answer: NetworkManager's own periodic check, read from the system bus. Any trouble reading it counts as online, so a missing
-/// NetworkManager or bus never turns the cloud off.
+/// What is believed after one reading: its answer; on a computer too busy to give one in time, what was known before; and online when nothing is known (a missing
+/// NetworkManager or bus never turns the cloud off).
+pub fn connectivity_after(read: Result<Option<u32>, ()>, known: Option<bool>) -> bool {
+    match read {
+        Ok(Some(value)) => connectivity_is_online(value),
+        Ok(None) => true,
+        Err(()) => known.unwrap_or(true),
+    }
+}
+
+/// The real answer: NetworkManager's own periodic check, read from the system bus.
 pub struct NmConnectivity {
     timeout: Duration,
+    /// The last answer. A small computer with the model loaded can take seconds to answer anything (N-923f), and one late answer must not send a question to the cloud.
+    known: std::sync::Mutex<Option<bool>>,
 }
 
 impl NmConnectivity {
     pub fn new(timeout: Duration) -> NmConnectivity {
-        NmConnectivity { timeout }
+        NmConnectivity { timeout, known: std::sync::Mutex::new(None) }
     }
 }
 
@@ -216,10 +237,15 @@ impl Connectivity for NmConnectivity {
             .ok()?;
             proxy.get_property::<u32>("Connectivity").await.ok()
         };
-        match tokio::time::timeout(self.timeout, read).await {
-            Ok(Some(value)) => connectivity_is_online(value),
-            _ => true,
+        let known = self.known.lock().map(|k| *k).unwrap_or(None);
+        // the first time there is nothing to fall back on, so it gets longer
+        let patience = if known.is_some() { self.timeout } else { self.timeout * 5 };
+        let read = tokio::time::timeout(patience, read).await.map_err(|_| ());
+        let online = connectivity_after(read, known);
+        if let Ok(mut k) = self.known.lock() {
+            *k = Some(online);
         }
+        online
     }
 }
 

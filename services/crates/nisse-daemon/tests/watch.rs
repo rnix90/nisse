@@ -4,9 +4,17 @@ use std::cell::RefCell;
 use std::fs;
 use std::path::PathBuf;
 
-use nisse_daemon::watch::{decide_mode, parse_summary, poll_once, read_choice, summary_prompt, write_choice, CloudChoice, LocalModel, PollState, ReadMode, Summarizer};
+use nisse_daemon::watch::{decide_mode, parse_summary, note_all, look_once, picture_prompt, read_choice, read_once, summary_prompt, write_choice, CloudChoice, LocalModel, PictureReader, PollState, ReadMode, Summarizer};
+use nisse_daemon::window_picture::{from_raw, Camera};
 use nisse_inbox::watchlist::{WatchList, WindowReader};
 use nisse_inbox::{State, Store};
+use nisse_screen::frame::{png_decode, Frame};
+
+/// A round as the daemon runs it: read, then note.
+fn poll_once(list: &WatchList, reader: &dyn WindowReader, summarizer: &dyn Summarizer, store: &mut Store, state: &mut PollState, now_ms: u64) -> usize {
+    let found = read_once(list, reader, summarizer, state);
+    note_all(store, found, now_ms)
+}
 
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("nisse-watch-poll-{}-{name}", std::process::id()));
@@ -184,4 +192,106 @@ fn the_cloud_answer_is_kept_in_a_file() {
     assert_eq!(read_choice(&file), CloudChoice::No);
     fs::write(&file, "maybe").unwrap();
     assert_eq!(read_choice(&file), CloudChoice::Unasked, "anything else is not an answer");
+}
+
+// ---- N-940f: apps that give no text are looked at
+
+#[test]
+fn a_model_that_copies_the_form_is_still_understood() {
+    let said = |t: &str| parse_summary(t).map(|(a, b)| format!("{a}/{b}"));
+    assert_eq!(said("SENDER | LINE: Dana Reed | Send the report by 5 PM.").as_deref(), Some("Dana Reed/Send the report by 5 PM."));
+    assert_eq!(said("sender | line | Dana | Lunch?").as_deref(), Some("Dana/Lunch?"));
+    assert_eq!(said("SENDER | LINE: NONE"), None);
+    assert_eq!(said("Sender Services | Your parcel is here.").as_deref(), Some("Sender Services/Your parcel is here."));
+}
+
+/// Hands out drawn windows: a gray page with `lines` dark lines on it, or no window.
+struct Drawn(RefCell<Option<usize>>);
+
+fn page(lines: usize) -> Frame {
+    let (w, h) = (1600u32, 1000u32);
+    let mut rgb = vec![220u8; (w * h * 3) as usize];
+    for n in 0..lines {
+        for y in 40 + n * 60..40 + n * 60 + 20 {
+            for x in 100..900 {
+                rgb[(y * w as usize + x) * 3..][..3].fill(20);
+            }
+        }
+    }
+    Frame { w, h, rgb }
+}
+
+impl Camera for Drawn {
+    fn picture(&self, _: &str) -> Option<Frame> {
+        self.0.borrow().map(page)
+    }
+}
+
+/// Answers with how often it was asked, and keeps the size of what it saw.
+struct Eye(RefCell<Vec<(String, u32, u32)>>);
+
+impl PictureReader for Eye {
+    fn read_picture(&self, app_id: &str, png: &[u8]) -> Option<(String, String)> {
+        let seen = png_decode(png).unwrap();
+        self.0.borrow_mut().push((app_id.to_string(), seen.w, seen.h));
+        Some(("Sam".into(), format!("Message {}", self.0.borrow().len())))
+    }
+}
+
+#[test]
+fn an_app_without_text_is_looked_at_and_one_with_text_is_not() {
+    let (list, mut store, mut state) = setup("wordless", &["game", "titled", "mail"]);
+    let windows = Windows::new(&[("mail", &"Dana asks for the report by five. ".repeat(4)), ("titled", "Untitled - Paint")]);
+    poll_once(&list, &windows, &FirstSentence, &mut store, &mut state, 1000);
+    let eye = Eye(RefCell::new(Vec::new()));
+    let found = look_once(&Drawn(RefCell::new(Some(3))), &eye, &mut state);
+    let apps: Vec<&str> = found.iter().map(|f| f.0.as_str()).collect();
+    assert_eq!(apps, ["game", "titled"], "a window that shows its title only is as good as silent");
+    assert_eq!(eye.0.borrow()[0], ("game".into(), 1120, 700), "made smaller for a small computer");
+    assert_eq!(note_all(&mut store, found, 1000), 2);
+}
+
+#[test]
+fn a_window_is_looked_at_again_only_when_it_changed() {
+    let (list, mut store, mut state) = setup("again", &["game"]);
+    let nothing = Windows::new(&[]);
+    let (camera, eye) = (Drawn(RefCell::new(Some(3))), Eye(RefCell::new(Vec::new())));
+    let mut round = |camera: &Drawn| {
+        poll_once(&list, &nothing, &FirstSentence, &mut store, &mut state, 1000);
+        look_once(camera, &eye, &mut state).len()
+    };
+    assert_eq!(round(&camera), 1);
+    assert_eq!(round(&camera), 0, "nothing changed");
+    *camera.0.borrow_mut() = Some(4);
+    assert_eq!(round(&camera), 1, "one new line is a change");
+    *camera.0.borrow_mut() = None;
+    assert_eq!(round(&camera), 0, "no window, or a minimized one");
+}
+
+#[test]
+fn an_app_that_is_not_watched_is_never_looked_at() {
+    let (list, mut store, mut state) = setup("unwatched", &[]);
+    poll_once(&list, &Windows::new(&[]), &FirstSentence, &mut store, &mut state, 1000);
+    let eye = Eye(RefCell::new(Vec::new()));
+    assert!(look_once(&Drawn(RefCell::new(Some(3))), &eye, &mut state).is_empty());
+    assert!(eye.0.borrow().is_empty());
+}
+
+#[test]
+fn the_question_about_a_picture_wants_the_same_answer_as_the_one_about_text() {
+    let question = picture_prompt("org.example.game");
+    assert!(question.contains("org.example.game") && question.contains("SENDER | LINE") && question.contains("NONE"));
+}
+
+#[test]
+fn kwins_rows_become_a_picture() {
+    // two pixels a row and four spare bytes at its end: red, then blue; Qt's format 6 is blue, green, red, alpha
+    let row = [0, 0, 255, 255, 255, 0, 0, 255, 9, 9, 9, 9];
+    let bytes: Vec<u8> = row.iter().chain(&row).copied().collect();
+    let frame = from_raw(&bytes, 2, 2, 12, 6).unwrap();
+    assert_eq!(frame.rgb, [255, 0, 0, 0, 0, 255, 255, 0, 0, 0, 0, 255]);
+    assert_eq!(from_raw(&bytes, 2, 2, 12, 18).unwrap().rgb[..3], [0, 0, 255], "format 18 is red, green, blue, alpha");
+    assert!(from_raw(&bytes, 2, 2, 12, 24).is_none(), "a layout it does not know");
+    assert!(from_raw(&bytes[..10], 2, 2, 12, 6).is_none(), "cut short");
+    assert!(from_raw(&bytes, 2, 2, 4, 6).is_none(), "rows that overlap");
 }

@@ -79,7 +79,7 @@ fn model_eye(url: &str, pictures: bool) -> EyeSetting {
             base_url: Some(url.to_string()),
             model: Some("seeing:8b".into()),
             fallback: Some("max".into()),
-            tools: None,
+            tools: None, style: None,
         }),
         pictures,
     }

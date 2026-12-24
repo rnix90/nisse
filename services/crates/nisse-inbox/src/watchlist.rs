@@ -13,6 +13,7 @@ pub trait WindowReader {
 }
 
 /// The listed apps, kept in `watched.json` (a sorted JSON array of app ids) in the inbox folder.
+#[derive(Clone)]
 pub struct WatchList {
     file: PathBuf,
     apps: Vec<String>,

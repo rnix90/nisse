@@ -27,3 +27,6 @@ pub fn tool_phrase(name: &str) -> String {
     }
     .to_string()
 }
+
+/// Said when a turn starts on the model of this computer, whose first answer after a quiet time waits for it to load.
+pub const LOCAL_MODEL: &str = "Waking the local model. The first answer can take a few minutes.";
