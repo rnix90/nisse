@@ -59,6 +59,7 @@ All the calls a paired device may make are in `docs/daemon-protocol.md`; these a
 | `ApplyItems(items)` | full | `{"added","updated","unchanged","refused"}`. At most 500 items |
 | `GetSharedSetup()` | any | `{"choices":{"watch:<app id>":{"on","decided_ms"},"widget:<widget id>":{...}}}` |
 | `ApplySharedSetup(choices)` | full | `{"changed": n}` |
+| `SameMessages(pairs)` | full | `{"same":[true,false,...]}`, one for each pair in order: whether both messages are one piece of news. `pairs` is a list of 1 to 20 pairs of `{"sender","line"}` (at most 80 and 160 characters). It is asked of a model with no tools, one call at a time, and can take up to three minutes; nothing is kept and the audit log has the count alone. Who reads is the person's choice about watched windows: a capable model on the computer, or a cloud AI after a yes; otherwise, and while AI activity is stopped, the answer is a refusal in words |
 
 **Pulling.** Keep `next` and `book`. If an answer has another `book`, the computer started over: ask again from 0. Take the page in, then ask from `next`; go on while `has_more`.
 What a device sent comes back to it on the next pull and changes nothing.
@@ -79,6 +80,15 @@ What a device sent comes back to it on the next pull and changes nothing.
 - `decided_ms` is when the person last decided something; 0 when they have not. An app that replaces its own notification archives the old item without a time, and only when the person
   has not touched it.
 - `v`, `kind`, `decided_ms` and `label` may be absent (1, `message`, 0, none). An item with another `v`, state or kind is refused, not guessed at.
+
+**Seven days.** An item is removed for good seven days after it was archived or answered (`decided_ms`; `at_ms` for one without), on the computer and on the launcher alike (Bert,
+2026-12-24). New items and To-Do stay. `ApplyItems` counts one that is older as unchanged and does not take it. The known limit: a device that did not sync for more than seven days
+may still hold as new what was archived elsewhere meanwhile, and nobody can tell it any more.
+
+**One message on two devices.** The computer's app and the tablet's app can both see a message; those are two items (each names its own app), told apart by `label`, which only a
+phone or tablet sends. Each side shows them once and does to both what the person does to one; a copy that arrives within ten minutes of one the person has dealt with takes its
+`state` and `decided_ms`, unless it carries a time of its own. The rule for "the same message" is in `nisse-inbox/src/twin.rs` and in the launcher's `Duplicates.kt`:
+change both together.
 
 **A message that comes again.** The same line from the same sender on the same day is one item. If the person has archived or answered it and it arrives again at least ten minutes after
 the last time, it is new again (`decided_ms` is the time it arrived). Inside the ten minutes it is the same notification reaching a second device late.

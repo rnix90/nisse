@@ -69,7 +69,7 @@ The desktop panel talks to the daemon over the user's own session bus, which onl
   `GetAuthority`, `SearchAudit`, `Approve`, `Deny`, `EngageKillSwitch`, `ItemsSince` and `GetSharedSetup` (any device); and, for `full` devices, `NewSession`,
   `SendMessage`, `Cancel`, `RenameSession`, `CloseSession`, `ReleaseKillSwitch`, `RefreshUsage`, `GetConfig`, `SetConfig`,
   `GetRemoteAccess`, `SetRemoteAccess`, `ExportAudit`, `ListBackends`, `ResolveBackend`, `SetSessionBackend`, `SetKeepMode`,
-  `OpenSession`, `ApplyItems` and `ApplySharedSetup` (the last two and their readers: `docs/sync.md`). The answer is `{"ok": <what the method returns>}`. Pairing and revoking devices are never reachable this way.
+  `OpenSession`, `ApplyItems`, `ApplySharedSetup` and `SameMessages` (the last three and their readers: `docs/sync.md`). The answer is `{"ok": <what the method returns>}`. Pairing and revoking devices are never reachable this way.
 - **Who did it**: an approval a device decides records the device's name as `decided_by`, the kill switch records it as `by`,
   and every call that changes something adds a `device-call` audit record with the device id and name. A refused call is a
   `device-refused` record with the reason; pairing and revoking are `device-pairing-started`, `device-paired` and

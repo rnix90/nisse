@@ -108,3 +108,58 @@ fn an_unknown_id_is_an_error_not_a_panic() {
     assert!(matches!(s.set_state("nope", State::Archived, 100), Err(StoreError::NotFound)));
     assert!(s.get("nope").is_none());
 }
+
+const DAY: u64 = 86_400_000;
+
+#[test]
+fn what_was_dealt_with_is_gone_for_good_after_seven_days() {
+    // Bert, 2026-12-24: seven days after it was archived or answered, on the computer and on the launcher alike
+    let dir = scratch("seven");
+    let mut s = Store::open(&dir).unwrap();
+    let now = 100 * DAY;
+    for (n, text) in ["archived", "answered", "recent", "todo", "new", "replaced"].iter().enumerate() {
+        s.add(item("Teams", "Dana", now - 20 * DAY + n as u64, text));
+    }
+    let ids: Vec<String> = s.list(&[State::New]).into_iter().rev().map(|i| i.id).collect();
+    s.set_state(&ids[0], State::Archived, now - 7 * DAY).unwrap();
+    s.set_state(&ids[1], State::Answered, now - 8 * DAY).unwrap();
+    s.set_state(&ids[2], State::Archived, now - 7 * DAY + 1).unwrap();
+    s.set_state(&ids[3], State::Todo, now - 15 * DAY).unwrap();
+    s.replaced(&ids[5]); // the app took it back: no time of its own, so the day it came counts
+    let before = nisse_inbox::sync::changes_since(&s, 0, 0).next;
+
+    assert_eq!(s.forget_old(now).unwrap(), 3);
+    assert_eq!(s.forget_old(now).unwrap(), 0, "once");
+    for gone in [0, 1, 5] {
+        assert!(s.get(&ids[gone]).is_none(), "{gone}");
+    }
+    for kept in [2, 3, 4] {
+        assert!(s.get(&ids[kept]).is_some(), "{kept}");
+    }
+    let text = fs::read_to_string(dir.join("items.jsonl")).unwrap();
+    assert!(!text.contains("answered\"") || !text.contains("\"summary\":\"answered\""), "not on the disk either: {text}");
+    assert!(!text.contains("\"summary\":\"archived\""), "{text}");
+
+    // a device remembers how far it got: numbers must go on, also after a restart
+    let mut again = Store::open(&dir).unwrap();
+    assert_eq!(again.list(&[State::New, State::Todo, State::Archived]).len(), 3);
+    again.add(item("Mail", "Ann", now, "Invoice"));
+    let news = nisse_inbox::sync::changes_since(&again, before, 0);
+    assert_eq!(news.items.len(), 1, "the phone hears of the new one");
+    assert_eq!(news.items[0].item.summary, "Invoice");
+}
+
+#[test]
+fn a_device_cannot_bring_back_what_is_older_than_seven_days() {
+    let mut s = Store::open(&scratch("back")).unwrap();
+    let now = 100 * DAY;
+    let mut old = item("Teams", "Dana", now - 9 * DAY, "Standup");
+    old.state = State::Archived;
+    old.decided_ms = now - 8 * DAY;
+    let mut recent = item("Teams", "Dana", now - 9 * DAY, "Lunch");
+    recent.state = State::Archived;
+    recent.decided_ms = now - DAY;
+    let done = nisse_inbox::sync::apply(&mut s, vec![old, recent], now);
+    assert_eq!((done.added, done.unchanged, done.refused), (1, 1, 0));
+    assert_eq!(s.list(&[State::Archived]).len(), 1);
+}

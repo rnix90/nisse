@@ -167,6 +167,10 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-69
 - The AI names the parts of Settings as the panel does now: Undo System Changes, Passwords and Keys (N-901r)
 - Undoing a kept change still works after another one was refused (N-940g)
+- Messages that were archived or answered are removed for good after seven days, as on the launcher (N-940d)
+- A message seen by both the computer's app and the tablet's is one row in New Messages, and one action settles both (N-940e)
+- A paired launcher can ask whether two messages are the same news (N-940e)
+- What strangers wrote (watched windows, messages) is never given to an AI that always has tools: Codex, Grok or Antigravity (N-940)
 - The code a phone scans offers only addresses the phone can reach: never the one Cloudflare WARP gives every device (N-940d)
 
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-68

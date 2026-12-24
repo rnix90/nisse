@@ -172,6 +172,18 @@ async fn main() -> zbus::Result<()> {
     };
     if let Some(store) = &inbox {
         daemon = daemon.with_inbox(Arc::clone(store));
+        // what was archived or answered more than seven days ago goes, now and every hour
+        let store = Arc::clone(store);
+        tokio::spawn(async move {
+            let mut hour = tokio::time::interval(std::time::Duration::from_secs(3600));
+            loop {
+                hour.tick().await;
+                let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+                if let Some(Err(error)) = store.lock().ok().map(|mut s| s.forget_old(now)) {
+                    eprintln!("nisse-daemon: old messages could not be removed: {error}");
+                }
+            }
+        });
     }
     daemon = daemon.with_watch_choice(nisse_daemon::inbox::default_inbox_dir().join("cloud-watching"));
     match nisse_inbox::watchlist::WatchList::open(&nisse_daemon::inbox::default_inbox_dir()) {

@@ -7,6 +7,7 @@ pub mod change;
 pub mod notify;
 pub mod setup;
 pub mod sync;
+pub mod twin;
 pub mod watchlist;
 
 pub use item::{day_of, item_id, Item, Kind, State};

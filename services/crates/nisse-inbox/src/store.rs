@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 use crate::item::{Item, State};
+use crate::twin::{twins, CLOSE_MS};
 use serde::{Deserialize, Serialize};
 use std::collections::hash_map::RandomState;
 use std::collections::HashMap;
@@ -12,6 +13,15 @@ use std::path::{Path, PathBuf};
 pub const VERSION: u32 = 1;
 /// The same line from the same sender counts as a new message only when it comes at least this long after the last one: a phone can show a notification minutes late.
 const AGAIN_MS: u64 = 10 * 60 * 1000;
+
+/// How long an item is kept after the person archived or answered it (Bert, 2026-12-24); the launcher has the same rule.
+pub const KEPT_MS: u64 = 7 * 86_400_000;
+
+/// Whether an item was dealt with more than seven days ago. One an app took back carries no time of its own: the day it came counts.
+pub(crate) fn is_old(item: &Item, now_ms: u64) -> bool {
+    let at = if item.decided_ms > 0 { item.decided_ms } else { item.at_ms };
+    matches!(item.state, State::Archived | State::Answered) && at.saturating_add(KEPT_MS) <= now_ms
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -45,7 +55,8 @@ pub struct Store {
     revs: Vec<u64>,
     last_rev: u64,
     index: HashMap<String, usize>,
-    undo: Vec<(String, State)>,
+    /// One entry for each thing the person did: the item and, for a message seen on two devices, its other copy.
+    undo: Vec<Vec<(String, State)>>,
 }
 
 fn new_book_name() -> String {
@@ -74,6 +85,10 @@ impl Store {
         let file = dir.join("items.jsonl");
         let book = open_book(dir)?;
         let mut store = Store { file, book, items: Vec::new(), revs: Vec::new(), last_rev: 0, index: HashMap::new(), undo: Vec::new() };
+        // lines that were removed took their numbers with them; a device that got as far as those must still hear of the next change
+        store.last_rev = fs::read_to_string(dir.join("last-rev")).ok().and_then(|t| t.trim().parse().ok()).unwrap_or(0);
+        let highest = store.last_rev;
+        store.last_rev = 0;
         if let Ok(bytes) = fs::read(&store.file) {
             for line in String::from_utf8_lossy(&bytes).lines() {
                 let Ok(line) = serde_json::from_str::<Line>(line) else { continue };
@@ -88,6 +103,7 @@ impl Store {
                 OpenOptions::new().append(true).open(&store.file)?.write_all(b"\n")?;
             }
         }
+        store.last_rev = store.last_rev.max(highest);
         Ok(store)
     }
 
@@ -128,12 +144,29 @@ impl Store {
     /// A message arrived. Like `add`, except that a line the person already archived or answered comes back when the same person sends it again later that day (the id is the
     /// same all day, and a second "are you there?" must not be lost). True when New Messages has something new.
     pub fn arrived(&mut self, item: Item) -> bool {
-        let Some(old) = self.get(&item.id) else { return self.add(item) };
+        let Some(old) = self.get(&item.id) else {
+            let item = self.like_its_twin(item);
+            let new = item.state == State::New;
+            return self.add(item) && new;
+        };
         if !matches!(old.state, State::Archived | State::Answered) || item.at_ms < old.at_ms.saturating_add(AGAIN_MS) {
             return false;
         }
         let decided_ms = item.at_ms.max(old.decided_ms + 1); // the arrival is the later word, on every device
         self.write(Item { state: State::New, decided_ms, ..item }).is_ok()
+    }
+
+    /// An untouched message whose copy from the other device the person has already dealt with, in the last ten minutes: dealt with too. One they brought back (it carries a
+    /// time) is left alone.
+    pub(crate) fn like_its_twin(&self, item: Item) -> Item {
+        if item.decided() {
+            return item;
+        }
+        let done = self.items.iter().find(|i| i.state != State::New && i.decided_ms > 0 && i.at_ms.abs_diff(item.at_ms) <= CLOSE_MS && twins(i, &item));
+        match done {
+            Some(twin) => Item { state: twin.state, decided_ms: twin.decided_ms, ..item },
+            None => item,
+        }
     }
 
     /// An app updated its notification, so this item is out of date: it is archived if the person has not touched it. Not their decision, so it carries no time.
@@ -143,25 +176,58 @@ impl Store {
         }
     }
 
+    /// Removes for good what was archived or answered more than seven days ago, from the file too; returns how many.
+    pub fn forget_old(&mut self, now_ms: u64) -> io::Result<usize> {
+        let kept: Vec<(u64, Item)> = self.revs.iter().copied().zip(self.items.iter().cloned()).filter(|(_, i)| !is_old(i, now_ms)).collect();
+        let gone = self.items.len() - kept.len();
+        if gone == 0 {
+            return Ok(0);
+        }
+        let mut in_order: Vec<&(u64, Item)> = kept.iter().collect();
+        in_order.sort_by_key(|(rev, _)| *rev);
+        let mut text = String::new();
+        for (rev, item) in in_order {
+            text += &serde_json::to_string(&Line { v: VERSION, item: item.clone(), rev: *rev }).map_err(io::Error::other)?;
+            text.push('\n');
+        }
+        // the highest number first: a stop between the two leaves too much, never a number used twice
+        fs::write(self.file.with_file_name("last-rev"), format!("{}\n", self.last_rev))?;
+        let new = self.file.with_extension("new");
+        let mut out = fs::File::create(&new)?;
+        out.write_all(text.as_bytes())?;
+        out.sync_all()?;
+        fs::rename(&new, &self.file)?;
+        (self.revs, self.items) = kept.into_iter().unzip();
+        self.index = self.items.iter().enumerate().map(|(i, item)| (item.id.clone(), i)).collect();
+        self.undo.retain(|step| step.iter().all(|(id, _)| self.index.contains_key(id)));
+        Ok(gone)
+    }
+
     pub fn get(&self, id: &str) -> Option<&Item> {
         self.index.get(id).map(|&i| &self.items[i])
     }
 
-    /// The person moved an item, now.
+    /// The person moved an item, now. The copy another device saw of the same message goes with it.
     pub fn set_state(&mut self, id: &str, state: State, now_ms: u64) -> Result<(), StoreError> {
         let old = self.get(id).ok_or(StoreError::NotFound)?.clone();
         if old.state == state {
             return Ok(());
         }
-        let previous = old.state;
-        self.write(Item { state, decided_ms: now_ms.max(old.decided_ms + 1), ..old })?;
-        self.undo.push((id.to_string(), previous));
+        let copies: Vec<Item> = self.items.iter().filter(|i| i.state == old.state && twins(i, &old)).cloned().collect();
+        let mut step = Vec::new();
+        for item in std::iter::once(old).chain(copies) {
+            step.push((item.id.clone(), item.state));
+            self.write(Item { state, decided_ms: now_ms.max(item.decided_ms + 1), ..item })?;
+        }
+        self.undo.push(step);
         Ok(())
     }
 
-    /// The items in any of `states`, newest first.
+    /// The items in any of `states`, newest first. A message two devices saw is there once, as this computer's own copy.
     pub fn list(&self, states: &[State]) -> Vec<Item> {
-        let mut out: Vec<Item> = self.items.iter().filter(|i| states.contains(&i.state)).cloned().collect();
+        let (own, theirs): (Vec<&Item>, Vec<&Item>) = self.items.iter().filter(|i| states.contains(&i.state)).partition(|i| i.label.is_none());
+        let once = theirs.into_iter().filter(|t| !own.iter().any(|o| twins(o, t)));
+        let mut out: Vec<Item> = own.iter().copied().chain(once).cloned().collect();
         out.sort_by(|a, b| b.at_ms.cmp(&a.at_ms));
         out
     }
@@ -175,10 +241,13 @@ impl Store {
 
     /// Reverts the last state change made here in this run (a paired device's changes are not among them); returns the item's id.
     pub fn undo_last(&mut self, now_ms: u64) -> Option<String> {
-        let (id, previous) = self.undo.pop()?;
-        let old = self.get(&id)?.clone();
-        let decided_ms = now_ms.max(old.decided_ms + 1);
-        self.write(Item { state: previous, decided_ms, ..old }).ok()?;
+        let step = self.undo.pop()?;
+        let id = step.first()?.0.clone();
+        for (id, previous) in step {
+            let old = self.get(&id)?.clone();
+            let decided_ms = now_ms.max(old.decided_ms + 1);
+            self.write(Item { state: previous, decided_ms, ..old }).ok()?;
+        }
         Some(id)
     }
 }

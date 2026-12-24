@@ -18,6 +18,7 @@ pub mod local_chat;
 pub mod provider;
 pub mod remote;
 pub mod runner;
+pub mod same;
 pub mod screen;
 pub mod snapshots;
 pub mod state;

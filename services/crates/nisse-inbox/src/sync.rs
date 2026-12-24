@@ -3,7 +3,7 @@
 //! the same rule, so the order things arrive in does not matter. No network here: the daemon carries it (docs/sync.md). The Android launcher has the same rule.
 use crate::item::Item;
 use crate::notify::{clean, cut};
-use crate::store::Store;
+use crate::store::{is_old, Store};
 use serde::{Deserialize, Serialize};
 
 pub const MAX_PAGE: usize = 500;
@@ -82,8 +82,13 @@ pub fn apply(store: &mut Store, items: Vec<Item>, now_ms: u64) -> Applied {
             done.refused += 1;
             continue;
         };
+        // dealt with more than seven days ago: this computer has forgotten it, and takes it back from nobody
+        if is_old(&item, now_ms) {
+            done.unchanged += 1;
+            continue;
+        }
         let (next, count) = match store.get(&item.id) {
-            None => (Some(item), &mut done.added),
+            None => (Some(store.like_its_twin(item)), &mut done.added),
             Some(here) => (resolve(here, &item), &mut done.updated),
         };
         match next.map(|i| store.write(i)) {

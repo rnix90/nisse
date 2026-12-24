@@ -133,6 +133,8 @@ struct Core {
     own_shell: Option<Arc<nisse_shellmode::own_shell::OwnShell>>,
     /// The file holding the person's answer to "may a cloud AI read the windows you watch?" (N-940).
     watch_choice: Option<PathBuf>,
+    /// Held while messages are compared for a device: one at a time.
+    comparing: Arc<tokio::sync::Mutex<()>>,
     confine: Arc<std::sync::Mutex<HashMap<String, PathBuf>>>,
     /// What the first-boot fetch of Claude Code last said (N-218).
     fetch_status: PathBuf,
@@ -485,8 +487,25 @@ impl Core {
         decide_mode(local, choice)
     }
 
+    /// Who may read what other people wrote (watched windows, messages), by `watch_mode`; None while nobody may. Never an AI that cannot be run without its tools.
+    fn reader(&self, config: &Config, mode: crate::watch::ReadMode) -> Option<Backend> {
+        let local = config.backends.iter().find(|b| b.kind == BackendKind::Ollama).cloned();
+        let cloud = || {
+            let fits = |b: &&Backend| b.kind != BackendKind::Ollama && has_no_tools(b.kind);
+            Some(config.backend_for(Category::Chat)).filter(fits).or_else(|| config.backends.iter().find(fits)).cloned()
+        };
+        match mode {
+            mode if !mode.reads() => None,
+            crate::watch::ReadMode::Cloud => cloud().or(local),
+            _ => local,
+        }
+    }
+
     /// One short question to a model with no tools, answered in one piece (the watcher's summaries). None when it fails or says nothing.
     async fn one_shot(&self, backend: &Backend, prompt: String) -> Option<String> {
+        if !has_no_tools(backend.kind) {
+            return None;
+        }
         let key = self.api_key_for(backend).ok()?;
         let (env, _gateway) = self.claude_env_for(backend, key.as_deref()).await.ok()?;
         let request = RunRequest {
@@ -591,6 +610,7 @@ impl Daemon {
                 screen_mark: None,
                 inbox: None,
                 watch: None,
+                comparing: Arc::default(),
                 shared: None,
                 items_news: Arc::default(),
                 sync: None,
@@ -964,6 +984,12 @@ impl crate::syncport::Answers for DeviceAnswers {
     }
 }
 
+/// Whether an AI of this kind can be asked something with every tool off. Only Claude Code can (`chat_only`; an Ollama model and another company's address run through it
+/// too): Codex, Grok and Antigravity always bring their tools, so what strangers wrote is never given to them.
+fn has_no_tools(kind: BackendKind) -> bool {
+    matches!(kind, BackendKind::Max | BackendKind::Ollama | BackendKind::Api)
+}
+
 /// The role a device needs to call a method over `DeviceCall`; `None` for a method that is not offered that way.
 fn device_method_role(method: &str) -> Option<Role> {
     match method {
@@ -973,7 +999,7 @@ fn device_method_role(method: &str) -> Option<Role> {
         "NewSession" | "SendMessage" | "Cancel" | "RenameSession" | "CloseSession" | "ReleaseKillSwitch"
         | "RefreshUsage" | "GetConfig" | "SetConfig" | "GetRemoteAccess" | "SetRemoteAccess" | "ExportAudit"
         | "ListBackends" | "ResolveBackend" | "SetSessionBackend" | "SetKeepMode" | "OpenSession" | "ApplyItems"
-        | "ApplySharedSetup" => Some(Role::Full),
+        | "ApplySharedSetup" | "SameMessages" => Some(Role::Full),
         _ => None,
     }
 }
@@ -1081,12 +1107,7 @@ impl Watcher {
                 continue;
             }
             let config = self.core.config();
-            let local = config.backends.iter().find(|b| b.kind == BackendKind::Ollama).cloned();
-            let cloud = {
-                let chat = config.backend_for(Category::Chat).clone();
-                if chat.kind != BackendKind::Ollama { Some(chat) } else { config.backends.iter().find(|b| b.kind != BackendKind::Ollama).cloned() }
-            };
-            let Some(backend) = (if mode == crate::watch::ReadMode::Cloud { cloud } else { local }) else { continue };
+            let Some(backend) = self.core.reader(&config, mode) else { continue };
             let summarizer = ModelSummarizer { core: self.core.clone(), backend, handle: handle.clone() };
             let (list, list_now, store, state, reader) = (Arc::clone(&list), Arc::clone(&list), Arc::clone(&store), Arc::clone(&state), reader.clone());
             // the apps that show no text are looked at instead, by a model on this computer
@@ -1233,6 +1254,7 @@ fn device_method_writes(method: &str) -> bool {
             | "RefreshUsage"
             | "ItemsSince"
             | "GetSharedSetup"
+            | "SameMessages" // recorded by itself, with how many
     )
 }
 
@@ -1355,6 +1377,10 @@ impl Daemon {
                 }
                 serde_json::to_value(done).unwrap_or_default()
             }
+            "SameMessages" => {
+                let pairs = crate::same::pairs(args.first().unwrap_or(&Value::Null)).map_err(zbus::fdo::Error::InvalidArgs)?;
+                self.same_messages(&name, &pairs).await?
+            }
             "GetSharedSetup" => {
                 let choices = self.core.shared.as_ref().and_then(|s| s.lock().ok().map(|s| s.choices().clone())).unwrap_or_default();
                 serde_json::json!({ "choices": choices })
@@ -1378,6 +1404,24 @@ impl Daemon {
             }
             other => return Err(zbus::fdo::Error::InvalidArgs(format!("unknown method: {other}"))),
         })
+    }
+
+    /// Whether each pair of messages is one piece of news (N-940e), asked of a model with no tools. Whoever may read the watched windows may read these: a cloud AI only after
+    /// the person's yes.
+    async fn same_messages(&self, device: &str, pairs: &[[crate::same::Seen; 2]]) -> zbus::fdo::Result<serde_json::Value> {
+        let failed = |why: &str| zbus::fdo::Error::Failed(why.into());
+        if self.core.kill.is_engaged() {
+            return Err(failed("AI activity is stopped."));
+        }
+        let Ok(_one) = self.core.comparing.try_lock() else { return Err(failed("Another comparison is still running. Try again in a moment.")) };
+        let config = self.core.config();
+        let Some(backend) = self.core.reader(&config, self.core.watch_mode().await) else {
+            return Err(failed("No AI on the computer may read messages: it needs a local model, or a yes to a cloud AI reading them."));
+        };
+        self.core.audit(None, device, "same-messages", serde_json::json!({ "pairs": pairs.len(), "ai": backend.name }));
+        let answer = self.core.one_shot(&backend, crate::same::prompt(pairs)).await.ok_or_else(|| failed("The AI did not answer."))?;
+        let same = crate::same::parse(&answer, pairs.len()).ok_or_else(|| failed("The AI's answer could not be read."))?;
+        Ok(serde_json::json!({ "same": same }))
     }
 
     /// The items changed after a revision (N-940d). When there are none and `wait_secs` is given, it waits that long (at most 50 seconds) for one.
