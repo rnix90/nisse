@@ -368,3 +368,21 @@ fn the_link_is_a_square_code() {
 fn an_ordinary_interface_is_never_a_private_network() {
     assert!(private_addresses().iter().all(|(name, _)| name == "tailscale0" || name == "CloudflareWARP"));
 }
+
+#[test]
+fn only_addresses_another_device_can_reach_are_offered_and_the_device_address_first() {
+    // WARP puts the same 172.16.0.2 on every device's interface: a phone that tried it would talk to itself
+    let on = |name: &str, ip: &str| (name.to_string(), ip.parse::<std::net::IpAddr>().unwrap());
+    let seen = vec![
+        on("CloudflareWARP", "172.16.0.2"),
+        on("CloudflareWARP", "2606:4700:110:8a2e::5"),
+        on("CloudflareWARP", "2606:4700:cf1:1000::7"),
+        on("CloudflareWARP", "100.96.0.7"),
+        on("tailscale0", "fd7a:115c:a1e0::5"),
+        on("tailscale0", "100.64.0.5"),
+    ];
+    let offered: Vec<String> = nisse_daemon::syncport::reachable(seen).into_iter().map(|(_, ip)| ip.to_string()).collect();
+    assert_eq!(offered, ["100.96.0.7", "2606:4700:cf1:1000::7", "100.64.0.5", "fd7a:115c:a1e0::5"]);
+    assert!(nisse_daemon::syncport::reachable(vec![on("CloudflareWARP", "172.16.0.2")]).is_empty(), "the free app gives no address of its own");
+    assert_eq!(nisse_daemon::syncport::reachable(vec![on("tailscale0", "172.16.0.2")]).len(), 1, "only WARP does this");
+}

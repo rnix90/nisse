@@ -89,6 +89,8 @@ install -Dpm 0644 $shell/86-nisse-shell.preset %{buildroot}%{_prefix}/lib/system
 %changelog
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-14
 - The headings of the AI Native desktop's three columns stand on one line (N-901r)
+- The title-bar watch button works: it listened for a signal KWin does not have (N-940b)
+- It lights only when the app really is on the watch list, not when the daemon did not answer (N-940b)
 
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-13
 - Change This for the desktop itself: the person's own version of it, which does not outlive an update of nisse that it does not fit, and Meta+Ctrl+Backspace to bring the shipped one back (N-940g)

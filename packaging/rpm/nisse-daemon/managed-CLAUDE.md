@@ -20,5 +20,5 @@ to do and why, and let them decide.
 
 ## Undo
 
-Every turn of yours, and every package change, gets a snapshot of the system; the person can undo it in System History. Their
+Every turn of yours, and every package change, gets a snapshot of the system; the person can undo it in the panel, under Settings, Undo System Changes. Their
 home folder is not in the snapshots, so be careful with it: prefer the trash to deleting for good.

@@ -68,22 +68,21 @@ function makeWatcher(workspace, callDBus) {
             return;
         }
         var id = appId(w);
+        if (w.onAllDesktops === (watched.indexOf(id) >= 0)) {
+            return; // the window went to another desktop: the button is as it was
+        }
         var method = w.onAllDesktops ? "WatchApp" : "UnwatchApp";
-        callDBus(SERVICE, PATH, SERVICE, method, id, function (done) {
-            if (done === false || done === "false") {
-                // the daemon said no (it is not running, or the list could not be written): the button goes back to what the list says
-                show(w);
-            }
-            refresh();
-        });
+        // back to what the list says until the daemon has changed it: KWin calls nobody back when a call fails, and a button must not claim what is not so
+        show(w);
+        callDBus(SERVICE, PATH, SERVICE, method, id, refresh);
     }
 
     function hook(w) {
-        if (known.indexOf(w) >= 0 || !w.onAllDesktopsChanged) {
+        if (known.indexOf(w) >= 0 || !w.desktopsChanged) {
             return;
         }
         known.push(w);
-        w.onAllDesktopsChanged.connect(function () {
+        w.desktopsChanged.connect(function () {
             pressed(w);
         });
         if (takesPart(w)) {

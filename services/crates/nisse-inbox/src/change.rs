@@ -6,6 +6,7 @@
 //! <root>/<section>          the live folder the shell reads
 //! <root>/.staged/<section>  the copy the AI works in (the only place its session may write)
 //! <root>/.saved/<section>   the version before the last change: one step of undo
+//! <root>/.older/<section>   that step while the next change is a preview: a No puts it back, a Yes drops it
 //! <root>/.preview           the section whose change is live and not yet answered (read at the next start)
 //! ```
 use std::fs;
@@ -43,12 +44,23 @@ fn remove_dir(p: &Path) -> io::Result<()> {
     }
 }
 
+/// Moves a folder where it is one, and does nothing where there is none.
+fn put_aside(from: &Path, to: &Path) -> io::Result<()> {
+    if !from.is_dir() {
+        return Ok(());
+    }
+    fs::create_dir_all(to.parent().unwrap_or(Path::new(".")))?;
+    remove_dir(to)?;
+    fs::rename(from, to)
+}
+
 #[derive(Debug, Clone)]
 pub struct Change {
     pub section: String,
     pub live: PathBuf,
     pub staged: PathBuf,
     pub saved: PathBuf,
+    older: PathBuf,
     marker: PathBuf,
 }
 
@@ -63,6 +75,7 @@ impl Change {
             live: sections_root.join(section),
             staged: sections_root.join(".staged").join(section),
             saved: sections_root.join(".saved").join(section),
+            older: sections_root.join(".older").join(section),
             marker: sections_root.join(".preview"),
         };
         remove_dir(&change.staged)?;
@@ -74,11 +87,12 @@ impl Change {
         Ok(change)
     }
 
-    /// Shows the staged version: the live folder becomes the saved one (replacing an older saved version) and the staged copy becomes live. Recorded as a preview until
+    /// Shows the staged version: the live folder becomes the saved one (an older saved version waits aside for the answer) and the staged copy becomes live. Recorded as a preview until
     /// `keep` or `revert`, so a daemon that stops meanwhile puts the old version back at the next start.
     pub fn commit(&self) -> io::Result<()> {
         fs::create_dir_all(self.saved.parent().unwrap_or(Path::new(".")))?;
-        remove_dir(&self.saved)?;
+        remove_dir(&self.older)?;
+        put_aside(&self.saved, &self.older)?;
         let had_live = self.live.is_dir();
         if had_live {
             fs::rename(&self.live, &self.saved)?;
@@ -89,6 +103,7 @@ impl Change {
             if had_live {
                 let _ = fs::rename(&self.saved, &self.live);
             }
+            let _ = put_aside(&self.older, &self.saved);
             return Err(e);
         }
         fs::write(&self.marker, &self.section)
@@ -96,6 +111,7 @@ impl Change {
 
     /// The answer Yes: the new version stays; the old one is kept as the one step of undo.
     pub fn keep(&self) -> io::Result<()> {
+        remove_dir(&self.older)?;
         match fs::remove_file(&self.marker) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
             _ => Ok(()),
@@ -107,6 +123,7 @@ impl Change {
         if self.marker_names(&self.section) && self.saved.is_dir() {
             remove_dir(&self.live)?;
             fs::rename(&self.saved, &self.live)?;
+            put_aside(&self.older, &self.saved)?;
         } else {
             remove_dir(&self.staged)?;
         }
@@ -144,6 +161,7 @@ impl Change {
             if saved.is_dir() {
                 remove_dir(&live)?;
                 fs::rename(&saved, &live)?;
+                put_aside(&sections_root.join(".older").join(&section), &saved)?;
                 undone.push(section);
             }
         }

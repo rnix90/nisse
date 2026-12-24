@@ -28,7 +28,8 @@ The person turns Sync on, gives the device a name and presses Pair a Device. The
 
     nisse-pair:1?h=100.64.0.5,fd7a:115c:a1e0::5&p=47620&f=<64 hex>&c=<8 digits>
 
-`h` addresses to try in order, separated by commas; `p` the port; `f` the SHA-256 of the computer's certificate (DER); `c` the one-time code (five minutes, works once, five wrong
+`h` addresses to try in order, separated by commas (never WARP's 172.16.0.2, which every WARP device has, so a phone would reach itself; with WARP it is the device address the Zero
+Trust organization gives, by default from 100.96.0.0/12, and the device profiles must send that range through WARP); `p` the port; `f` the SHA-256 of the computer's certificate (DER); `c` the one-time code (five minutes, works once, five wrong
 tries cancel it). A device that does not know the number after `nisse-pair:` must say it needs an update, and ignore names it does not know.
 
 The device makes an Ed25519 key pair that never leaves it, connects, and sends `pair`. It keeps `h`, `p`, `f` and the `id` it gets back.

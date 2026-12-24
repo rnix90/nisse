@@ -26,15 +26,21 @@ def main(iso, out, tarball):
         vm.login()
         vm.prepare_session()
         vm.use_tablet()
-        vm.sh("curl -sf http://10.0.2.2:8766/tb.tgz -o /tmp/tb.tgz; mkdir -p ~/tb && tar xzf /tmp/tb.tgz -C ~/tb; ls ~/tb/usr", 180)
+        vm.sh("curl -sf http://10.0.2.2:8766/tb.tgz -o /tmp/tb.tgz; mkdir -p ~/tb && tar xzf /tmp/tb.tgz -C ~/tb; chmod +x ~/tb/usr/bin/*; ls ~/tb/usr", 180)
         # A second, nested KWin inside the live session, with the patched decoration first on its plugin path: the running KWin is left alone (a decoration is loaded once at its
         # start, and the patched plugin has the stock one's id). The nested session has its own bus, so the nisse daemon runs inside it too.
         vm.sh("mkdir -p ~/tbplug/org.kde.kdecoration3 ~/.local/share/kwin/scripts && cp ~/tb/usr/lib64/qt6/plugins/org.kde.kdecoration3/org.kde.breezetest.so ~/tbplug/org.kde.kdecoration3/org.kde.breeze.so"
               " && cp -r ~/tb/usr/share/kwin/scripts/nisse-watch-button ~/.local/share/kwin/scripts/ && ls ~/tbplug/org.kde.kdecoration3 ~/.local/share/kwin/scripts", 60)
         vm.sh("kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library org.kde.breeze; kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme Breeze;"
-              " kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnRight SIAX; kwriteconfig6 --file kwinrc --group Plugins --key nisse-watch-buttonEnabled true", 30)
+              " kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnRight SIAX; kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnLeft M; kwriteconfig6 --file kwinrc --group Plugins --key nisse-watch-buttonEnabled true", 30)
+        # what the script does is written to /tmp/nested.log, on lines with NW
+        vm.put("/tmp/prints.sed", b"""s/    function pressed(w) {/&print("NW pressed", guarded, w.onAllDesktops, w.desktopFileName, JSON.stringify(watched));/
+s/    function hook(w) {/&print("NW hook", w.desktopFileName);/
+s/            watched = list;/print("NW list", reply); &/
+""")
+        vm.sh("sed -i -f /tmp/prints.sed ~/.local/share/kwin/scripts/nisse-watch-button/contents/code/main.js", 20)
         nested = (
-            "#!/bin/sh\n. /tmp/env.sh\nexport QT_PLUGIN_PATH=$HOME/tbplug\n"
+            "#!/bin/sh\n. /tmp/env.sh\nexport QT_PLUGIN_PATH=$HOME/tbplug QT_LOGGING_RULES=js.debug=true\n"
             "exec dbus-run-session -- sh -c '$HOME/tb/usr/bin/nisse-daemon > /tmp/nested-daemon.log 2>&1 & sleep 3;"
             " exec kwin_wayland --width 1000 --height 640 --no-lockscreen --exit-with-session konsole'\n"
         )
@@ -63,7 +69,7 @@ def main(iso, out, tarball):
                     vm.click(int(x), int(y))
                 elif verb == "sh":
                     text, _ = vm.sh(rest, 90)
-                    Path(out, "sh-out.txt").write_text(text)
+                    Path(out, "sh-out.txt").write_text(text, encoding="utf-8")
                 print("DONE", line, flush=True)
             time.sleep(1)
     finally:

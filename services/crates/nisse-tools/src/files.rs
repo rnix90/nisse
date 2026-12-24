@@ -182,7 +182,7 @@ impl Tool for Write {
         json!({"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}, "as_root": {"type": "boolean"}}, "required": ["path", "content"]})
     }
     fn undo(&self) -> &'static str {
-        "A system file: Undo in System History (the turn's snapshot). A new file in the home: delete it."
+        "A system file: Undo System Changes in Settings (the turn's snapshot). A new file in the home: delete it."
     }
     fn guard(&self, input: &Value) -> Guard {
         write_guard(input["path"].as_str().unwrap_or(""), &home())
@@ -254,7 +254,7 @@ impl Tool for Delete {
         json!({"type": "object", "properties": {"path": {"type": "string"}, "permanent": {"type": "boolean"}}, "required": ["path"]})
     }
     fn undo(&self) -> &'static str {
-        "From the trash: restore it in Dolphin. Deleted for good: only a system file comes back, by Undo in System History."
+        "From the trash: restore it in Dolphin. Deleted for good: only a system file comes back, by Undo System Changes in Settings."
     }
     fn guard(&self, input: &Value) -> Guard {
         let path = input["path"].as_str().unwrap_or("");

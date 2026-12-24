@@ -78,13 +78,13 @@ impl Tool for Install {
         "install_packages"
     }
     fn description(&self) -> &'static str {
-        "Installs packages with dnf. The change gets its own snapshot pair, so it can be undone in System History."
+        "Installs packages with dnf. The change gets its own snapshot pair, so it can be undone under Undo System Changes in Settings."
     }
     fn schema(&self) -> Value {
         names_schema("Package names, as dnf knows them.")
     }
     fn undo(&self) -> &'static str {
-        "Undo in System History (the dnf transaction's snapshot pair), or remove_packages."
+        "Undo System Changes in Settings (the dnf transaction's snapshot pair), or remove_packages."
     }
     fn guard(&self, _input: &Value) -> Guard {
         Guard::Free
@@ -104,13 +104,13 @@ impl Tool for Remove {
         "remove_packages"
     }
     fn description(&self) -> &'static str {
-        "Removes packages with dnf. The change gets its own snapshot pair, so it can be undone in System History."
+        "Removes packages with dnf. The change gets its own snapshot pair, so it can be undone under Undo System Changes in Settings."
     }
     fn schema(&self) -> Value {
         names_schema("Package names to remove.")
     }
     fn undo(&self) -> &'static str {
-        "Undo in System History (the dnf transaction's snapshot pair), or install_packages."
+        "Undo System Changes in Settings (the dnf transaction's snapshot pair), or install_packages."
     }
     fn guard(&self, _input: &Value) -> Guard {
         Guard::Free
@@ -137,7 +137,7 @@ impl Tool for Update {
         json!({"type": "object", "properties": {}})
     }
     fn undo(&self) -> &'static str {
-        "Undone by itself when the health check after the restart fails; otherwise Undo in System History."
+        "Undone by itself when the health check after the restart fails; otherwise Undo System Changes in Settings."
     }
     fn guard(&self, _input: &Value) -> Guard {
         Guard::Free

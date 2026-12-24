@@ -50,7 +50,7 @@ icon `org.nisse.modetoggle` (in the AI Native bar and in the default Traditional
   - *An update of nisse* that changes the shipped desktop sets the person's version aside at the next login and says so: what was made for the old one may not work with the new.
   - `metadata.json` stays nisse's whatever the AI wrote, and a folder of somebody else's in that place is never touched.
   - Seen on a live system with a stand-in AI (`tools/vm/own_shell_check.py`, `docs/screenshots/ai-native/own-desktop.png`). Not yet with a real AI, and the key itself was not
-    pressed: the command it runs was.
+    pressed: the command it runs was, and the live session knows the key.
 
 ## Checks
 

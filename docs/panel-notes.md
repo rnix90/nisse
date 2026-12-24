@@ -75,11 +75,11 @@ Decision (Bert): native badge only.
 
 ## After a reboot: three levels (N-208)
 
-Decision (Bert): three levels with a click-cycle toggle, default "keep in library".
+Decision (Bert): three levels, default "keep in library".
 
 - Each session has a `keep` level: `always` (comes back as an open tab), `library` (the default: comes back in the
-  library, not as a tab, to be reopened from the Library button) and `drop` (forgotten). The panel's toggle under the tab
-  bar cycles library, always, drop and back; the daemon stores it, so every client sees the same choice.
+  library, not as a tab, to be reopened from the Library button) and `drop` (forgotten). It is picked under Chat Options, the three dots
+  at the end of the tab bar (Keep in the Library, Keep Open, Delete; N-901r); the daemon stores it, so every client sees the same choice.
 - "After a reboot" means a daemon start (the daemon starts with the user session): `Daemon::with_state_file` applies the
   levels once, saves the result, and audits `sessions-at-boot` (kept open, moved to the library, dropped). A closed tab is
   still removed for good (Close, or Delete in the library).
@@ -106,23 +106,24 @@ Decision (Bert): three levels with a click-cycle toggle, default "keep in librar
 
 ## A session on its own backend (N-211)
 
-- Each session can be pointed at one of the configured backends (`docs/backends-config.md`) from a picker under the tab
-  bar ("Default (max)" or a backend name with where it is: Max account, this computer, another computer). The daemon
+- Each session can be pointed at one of the configured backends (`docs/backends-config.md`) under Chat Options
+  ("The Usual One (Claude)" or an AI's name with where it is; N-901r). The daemon
   stores the choice with the session (`SetSessionBackend`, `ListBackends`), so it survives a restart and every client
   sees it. Its next turn goes there: the daemon gives the CLI that backend's environment for that turn.
 - With no choice, a session uses the default for chat: the `chat` route, or `main` when there is none.
 - A session pointed at a backend that has left the configuration is never sent anywhere else: the turn fails with a plain
   message ("not in the configuration any more; pick another backend"), because choosing a local backend usually means
-  keeping the work off the cloud. The picker note says the same.
+  keeping the work off the cloud. A note above the chat says the same.
 - A conversation that already started continues on the new backend (the CLI resumes it from its own file); a smaller local
   model may cope less well with a long one.
 - What happens when a remote backend is away is N-212 and N-213, not here.
 
 ## Usage in the status bar (N-214)
 
-- The middle of the top bar reads "Usage: 5h 25% | 7d 54%" from the daemon's `GetUsage` JSON: the Max account's five-hour
-  and seven-day windows. Amber from 80%, Ember red from 95% (of the fullest window that has not reset). A window whose
-  reset time has passed since it was read shows "-" (the number would be stale); nothing known reads "Usage: Unknown".
+- The top row reads "Claude acts by itself, 54% of the week used" (N-901r): which AI answers, how free it is, and the fuller of
+  the account's two windows (five hours, seven days) from the daemon's `GetUsage` JSON. Amber from 80%, red from 95%. A window
+  whose reset time has passed since it was read is left out (the number would be stale); nothing known, nothing said. Settings,
+  Your AI, shows the whole of it.
 - Hover for the detail: each window with its reset in words ("resets in 2 h 1 min"), how old the reading is when it is
   over half an hour old, and the tokens used today per backend ("here: 12.3k, max: 41.6k"; cached tokens included), so a
   local backend's use is counted too. Clicking the bar reads the limits again.
@@ -135,7 +136,8 @@ Decision (Bert): three levels with a click-cycle toggle, default "keep in librar
 
 ## Kill switch (N-215)
 
-- A red "Stop All AI" button sits under the status bar. Clicking it, or any paired device calling `EngageKillSwitch(by,
+- "Stop All AI" is at the right end of the top row of every page, drawn by the panel in Ember (the desktop's button style ignores a
+  color asked for, so until N-901r it was gray). Clicking it, or any paired device calling `EngageKillSwitch(by,
   reason)` on D-Bus, stops everything at once: every running turn and everything it started (the whole process tree), queued
   messages, approvals waiting for an answer (denied, by the device that stopped it), and the remote access server.
   New sends are refused with a line saying who stopped it and why, and nothing new can start until `ReleaseKillSwitch`.
@@ -151,16 +153,25 @@ Decision (Bert): three levels with a click-cycle toggle, default "keep in librar
 
 ## Settings tab (N-216)
 
-- One tab for everything the person can set: how much the AI may do (autonomous or supervised, in words), how long an approval
-  waits, backends and routes (see `docs/backends-config.md`), the fallback switch, and below them what lives in the daemon:
-  the usage line, the remote access switch, the kill switch. The old "Remote" tab moved in here.
-- It edits a copy and sends it back; Save is off until something changed, Revert goes back to what the daemon has, and a refusal
+- It opens on eight groups, each with what is chosen in it (N-901r): Your AI (the AIs, which does which work, usage), What It May
+  Do, Undo System Changes, Devices and Sync, Passwords and Keys, This Computer, Automatic Jobs, Move or Rebuild. A row opens its
+  group, Back or a second press of the Settings button returns. The daemon and the file say backend; the panel says AI
+  (`panel/qml/Words.js` holds every such word).
+- It edits a copy and sends it back; Save is in reach in the groups it belongs to and wherever something is not saved yet, off until something changed, Revert goes back to what the daemon has, and a refusal
   from the daemon (for example a main backend that does not exist) shows in words and keeps the edits.
-- A settings file that is missing or cannot be used is said at the top ("these are the defaults" or the reason, and that
-  saving replaces it and keeps the old one as .bak).
+- A settings file that cannot be used is said at the top of every group (the reason, and that saving replaces it and keeps the old
+  one as .bak). A missing one is normal on a new computer and is only mentioned beside the file's place, at the end of Your AI.
 - Plain words about terminal sessions: Claude Code sessions started in a terminal are recorded in the local audit log (marked
   terminal) and snapshotted before each message (N-306b) but never limited, and deleting `/etc/claude-code/managed-settings.json`
   (which holds only nisse's audit and snapshot hooks) stops both. Checked against the RPM test (N-226, N-306b).
+
+## Answering the AI (N-205, N-901p, N-901r)
+
+- A request is asked and answered in the chat it belongs to (`AnswerCard.qml`): what the AI wants by the guard's category, the
+  command or file, the reason, whether it can be taken back where that is known, Allow, Don't Allow, and Details with room for a
+  word to the AI. The Approvals page shows the same cards for every chat, and what was answered before.
+- After an answer in the chat the next request takes no press for 0.6 seconds, so a double click cannot allow two things.
+- What a card says about undoing comes from the category alone. Where nisse does not know, it says nothing.
 
 ## Audit view (N-217)
 
@@ -221,7 +232,7 @@ Decision (Bert): three levels with a click-cycle toggle, default "keep in librar
   daemon only checks that a call comes from a paired key, not what it asks for.
 - The daemon side and the signed-call rules are in `docs/daemon-protocol.md`. No network listener exists yet (N-D08).
 
-## System history: undo (N-311)
+## Undo System Changes (N-311)
 
 - The Settings tab has a System history section (decided with Bert, 2026-11-21: a section in Settings, not a tab of its own, and
   rows labeled with the chat's title and the time). It lists the changes nisse made to the system, newest first and grouped by

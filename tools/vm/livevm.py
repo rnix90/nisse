@@ -169,7 +169,9 @@ class Vm:
         self.point(x, y, width, height)
         time.sleep(0.4)
         self.qmp_input({"type": "btn", "data": {"button": "left", "down": True}})
+        time.sleep(0.12)  # as long as a person holds it: a press and a release at one moment, with a move after, were lost
         self.qmp_input({"type": "btn", "data": {"button": "left", "down": False}})
+        time.sleep(0.3)
 
     def point(self, x, y, width=1280, height=800):
         """The pointer to pixel (x, y). The monitor's mouse_move is relative whatever the active mouse is, so it always ended in the corner."""

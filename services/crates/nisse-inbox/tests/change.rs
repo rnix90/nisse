@@ -188,3 +188,59 @@ fn only_one_change_is_open_at_a_time() {
     m.begin("widgets").unwrap();
     assert!(m.begin("widgets").is_err());
 }
+
+/// Puts `text` in the section through one whole change and answers it.
+fn change_to(m: &mut ChangeManager, text: &str, keep: bool) {
+    let staged = m.begin("widgets").unwrap();
+    fs::write(staged.join("a.qml"), text).unwrap();
+    m.present(0, 10_000).unwrap();
+    m.answer(keep).unwrap();
+}
+
+#[test]
+fn a_no_to_the_next_change_leaves_the_undo_of_the_last_one() {
+    // seen 2026-12-24 on the live desktop: a kept change could not be undone any more once another one had been refused
+    let dir = scratch("no-keeps-undo");
+    let live = dir.join("widgets");
+    fs::create_dir_all(&live).unwrap();
+    fs::write(live.join("a.qml"), "shipped").unwrap();
+    let mut m = ChangeManager::new(&dir);
+    change_to(&mut m, "purple", true);
+    change_to(&mut m, "green", false);
+    assert_eq!(fs::read_to_string(live.join("a.qml")).unwrap(), "purple");
+    assert!(Change::undo_once(&dir, "widgets").unwrap());
+    assert_eq!(fs::read_to_string(live.join("a.qml")).unwrap(), "shipped");
+    assert!(!Change::undo_once(&dir, "widgets").unwrap(), "still one step only");
+}
+
+#[test]
+fn a_yes_makes_the_version_before_it_the_one_step_of_undo() {
+    let dir = scratch("yes-one-step");
+    let live = dir.join("widgets");
+    fs::create_dir_all(&live).unwrap();
+    fs::write(live.join("a.qml"), "shipped").unwrap();
+    let mut m = ChangeManager::new(&dir);
+    change_to(&mut m, "purple", true);
+    change_to(&mut m, "green", true);
+    assert!(Change::undo_once(&dir, "widgets").unwrap());
+    assert_eq!(fs::read_to_string(live.join("a.qml")).unwrap(), "purple");
+    assert!(!Change::undo_once(&dir, "widgets").unwrap());
+}
+
+#[test]
+fn a_daemon_that_stops_during_a_preview_keeps_the_undo_too() {
+    let dir = scratch("stop-keeps-undo");
+    let live = dir.join("widgets");
+    fs::create_dir_all(&live).unwrap();
+    fs::write(live.join("a.qml"), "shipped").unwrap();
+    let mut m = ChangeManager::new(&dir);
+    change_to(&mut m, "purple", true);
+    let staged = m.begin("widgets").unwrap();
+    fs::write(staged.join("a.qml"), "green").unwrap();
+    m.present(0, 10_000).unwrap();
+    drop(m);
+    assert_eq!(Change::recover(&dir).unwrap(), vec!["widgets".to_string()]);
+    assert_eq!(fs::read_to_string(live.join("a.qml")).unwrap(), "purple");
+    assert!(Change::undo_once(&dir, "widgets").unwrap());
+    assert_eq!(fs::read_to_string(live.join("a.qml")).unwrap(), "shipped");
+}

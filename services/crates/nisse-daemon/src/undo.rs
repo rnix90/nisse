@@ -154,7 +154,7 @@ pub struct UndoEntry {
     pub undone_at: Option<i64>,
 }
 
-/// The row of System History for an undo (N-311a), as the panel reads it (JSON).
+/// The row of Undo System Changes for an undo (N-311a), as the panel reads it (JSON).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct UndoRow {
     /// Always `undo`, which tells it from a change.

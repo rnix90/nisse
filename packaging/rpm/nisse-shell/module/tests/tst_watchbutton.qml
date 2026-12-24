@@ -14,9 +14,11 @@ TestCase {
     property var windows: []
     property var addedHandlers: []
 
+    // KWin 6's window: the pin is `onAllDesktops`, and what tells of it is `desktopsChanged`, which also comes when a window goes to another desktop. A stand-in with a
+    // signal KWin does not have (`onAllDesktopsChanged`) hid that the real button did nothing until 2026-12-24.
     function makeWindow(name, normal) {
         var w = {desktopFileName: name, normalWindow: normal, _all: false, handlers: []}
-        w.onAllDesktopsChanged = {connect: function (f) { w.handlers.push(f) }}
+        w.desktopsChanged = {connect: function (f) { w.handlers.push(f) }}
         Object.defineProperty(w, "onAllDesktops", {
             get: function () { return w._all },
             set: function (v) {
@@ -134,6 +136,27 @@ TestCase {
         watchedList = ["org.kde.konsole"]
         watcher.refresh()
         verify(konsole.onAllDesktops)
+    }
+
+    function test_a_window_sent_to_another_desktop_is_no_press() {
+        var kate = makeWindow("org.kde.kate", true)
+        begin([], [kate])
+        kate.handlers.forEach(function (h) { h() })
+        compare(calls.filter(function (c) { return c !== "ListWatched" }).length, 0, calls.join())
+    }
+
+    function test_a_daemon_that_does_not_answer_lights_nothing() {
+        // KWin calls nobody back when a call fails, so a button lit by the press alone would claim an app is watched (seen 2026-12-24)
+        var kate = makeWindow("org.kde.kate", true)
+        windows = [kate]
+        addedHandlers = []
+        var sent = []
+        Script.makeWatcher(workspaceStub(), function () { sent.push(arguments[3]) }).start()
+        kate.onAllDesktops = true
+        verify(sent.indexOf("WatchApp") >= 0)
+        verify(!kate.onAllDesktops)
+        kate.onAllDesktops = true
+        compare(sent.filter(function (m) { return m === "WatchApp" }).length, 2, "and it can be pressed again")
     }
 
     function test_an_unreadable_list_lights_nothing() {

@@ -88,9 +88,22 @@ pub fn private_addresses() -> Vec<(String, IpAddr)> {
         }
         libc::freeifaddrs(head);
     }
-    out.sort();
-    out.dedup();
-    out
+    reachable(out)
+}
+
+/// Those another device can reach, IPv4 before IPv6 for each network. Cloudflare WARP puts one and the same address on every device's interface (172.16.0.2) beside a
+/// tunnel address of its own; only the device address a Zero Trust organization gives (100.96.0.0/12, 2606:4700:cf1:1000::/64, or a range of its own) leads here.
+pub fn reachable(mut seen: Vec<(String, IpAddr)>) -> Vec<(String, IpAddr)> {
+    seen.retain(|(name, ip)| {
+        name != "CloudflareWARP"
+            || match ip {
+                IpAddr::V4(v4) => v4.octets() != [172, 16, 0, 2],
+                IpAddr::V6(v6) => v6.segments()[..3] != [0x2606, 0x4700, 0x110],
+            }
+    });
+    seen.sort();
+    seen.dedup();
+    seen
 }
 
 /// This computer's certificate for the port: made once, its key readable by the person alone. Devices pin its fingerprint, so if it is ever lost they pair again.

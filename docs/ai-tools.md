@@ -16,9 +16,9 @@ Guardrail classes: **delete** (gone for good, no snapshot keeps it), **overwrite
 | Tool | What it does | Held when | Undo |
 |---|---|---|---|
 | `search_packages` | Searches the repositories by name and summary. | Never. | Nothing to undo. |
-| `install_packages` | Installs packages with dnf. | Never: the dnf transaction gets its own snapshot pair. | Undo in System History, or remove_packages. |
-| `remove_packages` | Removes packages with dnf. | Never: the dnf transaction gets its own snapshot pair. | Undo in System History, or install_packages. |
-| `update_packages` | Updates through safe-apply (snapshot, update, health check after the restart). | Never. | Undone by itself if the health check fails; otherwise Undo in System History. |
+| `install_packages` | Installs packages with dnf. | Never: the dnf transaction gets its own snapshot pair. | Undo System Changes in Settings, or remove_packages. |
+| `remove_packages` | Removes packages with dnf. | Never: the dnf transaction gets its own snapshot pair. | Undo System Changes in Settings, or install_packages. |
+| `update_packages` | Updates through safe-apply (snapshot, update, health check after the restart). | Never. | Undone by itself if the health check fails; otherwise Undo System Changes in Settings. |
 
 ## Services
 
@@ -32,9 +32,9 @@ Guardrail classes: **delete** (gone for good, no snapshot keeps it), **overwrite
 | Tool | What it does | Held when | Undo |
 |---|---|---|---|
 | `read_file` | Reads a text file (a regular file only, at most max_bytes of it). | It is a secret (private SSH keys, ~/.gnupg, the KDE wallet, saved passwords, browser logins): **secret**. | Nothing to undo. |
-| `write_file` | Writes a text file; a system file through sudo with as_root. | It replaces an existing file in the home: **overwrite**; it is a secret: **secret**; it is nisse's state or the person's own units (~/.config/nisse, ~/.local/state/nisse, ~/.config/systemd/user): **protected**. | A system file: Undo in System History. A new file: delete it. |
+| `write_file` | Writes a text file; a system file through sudo with as_root. | It replaces an existing file in the home: **overwrite**; it is a secret: **secret**; it is nisse's state or the person's own units (~/.config/nisse, ~/.local/state/nisse, ~/.config/systemd/user): **protected**. | A system file: Undo System Changes in Settings. A new file: delete it. |
 | `move_path` | Moves or renames a file or folder. | It moves a secret: **secret**; it moves something out of the home: **delete**; it moves nisse's state: **protected**; it lands on an existing home file: **overwrite**. | Move it back. |
-| `delete_path` | Moves to the trash; with permanent, deletes for good. | For good, in the home: **delete**; a secret: **secret**; nisse's state: **protected**. | Restore from the trash; a system file deleted for good: Undo in System History. |
+| `delete_path` | Moves to the trash; with permanent, deletes for good. | For good, in the home: **delete**; a secret: **secret**; nisse's state: **protected**. | Restore from the trash; a system file deleted for good: Undo System Changes in Settings. |
 
 ## Network
 
@@ -110,5 +110,5 @@ Guardrail classes: **delete** (gone for good, no snapshot keeps it), **overwrite
 | Tool | What it does | Held when | Undo |
 |---|---|---|---|
 | `list_secrets` | Every secret this computer keeps, by area, without a value (N-706). | Never. | Nothing to undo. |
-| `ask_secret` | Asks the person for a secret in the panel; it is saved in their wallet and never seen by the AI. | Never: the person answers it. | Remove it in Settings, under Secrets. |
+| `ask_secret` | Asks the person for a secret in the panel; it is saved in their wallet and never seen by the AI. | Never: the person answers it. | Remove it in Settings, under Passwords and Keys. |
 | `run_with_secret` | Runs a command with a secret in an environment variable or on stdin; the value is masked in the output. | When its command would be held in the shell (a secret sent out, say). | As the command's own work is undone. |
