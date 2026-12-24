@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use nisse_drives::{parse_lsblk, places, read_drives, this_pc, Letters, Plan};
+use nisse_drives::{network_drives, parse_lsblk, places, read_drives, this_pc, Letters, Plan};
 
 const USAGE: &str = "usage: nisse-drive-letters list | apply | remove";
 
@@ -29,11 +29,20 @@ fn locate() -> Where {
     Where { letters: state.join("nisse/drive-letters.json"), places: share.join("user-places.xbel"), this_pc: home.join("This PC"), home }
 }
 
-fn drives() -> Result<Vec<nisse_drives::Fs>, String> {
-    match env_path("NISSE_DRIVES_LSBLK_FILE") {
-        Some(file) => parse_lsblk(&std::fs::read_to_string(&file).map_err(|e| e.to_string())?),
-        None => read_drives(),
+/// The disks of this computer and the mapped network drives, and the letters the network ones were mapped to (N-901q).
+fn drives() -> Result<(Vec<nisse_drives::Fs>, std::collections::BTreeMap<String, char>), String> {
+    let mut all = match env_path("NISSE_DRIVES_LSBLK_FILE") {
+        Some(file) => parse_lsblk(&std::fs::read_to_string(&file).map_err(|e| e.to_string())?)?,
+        None => read_drives()?,
+    };
+    let mut wanted = std::collections::BTreeMap::new();
+    for n in network_drives(&env_path("NISSE_MOUNTS_ROOT").unwrap_or_else(|| PathBuf::from("/"))) {
+        if let Some(letter) = n.letter {
+            wanted.insert(n.fs.uuid.clone(), letter);
+        }
+        all.push(n.fs);
     }
+    Ok((all, wanted))
 }
 
 fn main() -> ExitCode {
@@ -43,8 +52,8 @@ fn main() -> ExitCode {
         Some("list") if args.len() == 1 => {
             let mut letters = Letters::open(&w.letters);
             match drives() {
-                Ok(d) => {
-                    for e in Plan::build(&d, &mut letters).entries {
+                Ok((d, wanted)) => {
+                    for e in Plan::build_with(&d, &mut letters, &wanted).entries {
                         println!("{}: {} {}", e.letter, e.title, e.target.display());
                     }
                     ExitCode::SUCCESS
@@ -56,7 +65,7 @@ fn main() -> ExitCode {
             }
         }
         Some("apply") if args.len() == 1 => {
-            let d = match drives() {
+            let (d, wanted) = match drives() {
                 Ok(d) => d,
                 Err(e) => {
                     eprintln!("nisse-drive-letters: {e}");
@@ -64,7 +73,7 @@ fn main() -> ExitCode {
                 }
             };
             let mut letters = Letters::open(&w.letters);
-            let plan = Plan::build(&d, &mut letters);
+            let plan = Plan::build_with(&d, &mut letters, &wanted);
             if let Err(e) = letters.save() {
                 eprintln!("nisse-drive-letters: could not remember the letters: {e}");
                 return ExitCode::from(1);

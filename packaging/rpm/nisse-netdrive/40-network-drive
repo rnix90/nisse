@@ -1,0 +1,51 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The experience hook of Map Network Drive (N-901q): nisse-experience runs it at every login with the person's experience as its argument.
+# Windows-like: a visible menu entry, a right-click action on folders, and an extra action on the file manager's taskbar button (a copy of the file manager's own
+# desktop file with one more action, made again at every login so it follows the system's). Anything else: all of that is taken away, so Unix-like stays as it is.
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+apps="$data/applications"
+menu="$apps/nisse-netdrive.desktop"
+service="$data/kio/servicemenus/nisse-map-network-drive.desktop"
+fm="$apps/org.kde.dolphin.desktop"
+mark="# nisse-netdrive: made by the Map Network Drive hook; it is made again at every login"
+sys_menu="${NISSE_NETDRIVE_DESKTOP:-/usr/share/applications/nisse-netdrive.desktop}"
+sys_service="${NISSE_NETDRIVE_SERVICE:-/usr/share/nisse/netdrive/nisse-map-network-drive.desktop}"
+sys_fm="${NISSE_FILEMANAGER_DESKTOP:-/usr/share/applications/org.kde.dolphin.desktop}"
+
+# only ever touch the file manager's copy when it is ours: a copy the person made is theirs
+ours() { [ -f "$fm" ] && grep -qxF "$mark" "$fm"; }
+
+case "${1-}" in
+    windows-like)
+        if [ -f "$sys_menu" ]; then
+            mkdir -p "$apps"
+            sed '/^NoDisplay=/d' "$sys_menu" > "$menu.tmp$$" && mv -f "$menu.tmp$$" "$menu"
+        fi
+        if [ -f "$sys_service" ]; then
+            mkdir -p "${service%/*}"
+            cp -f "$sys_service" "$service.tmp$$" && mv -f "$service.tmp$$" "$service"
+        fi
+        if [ -f "$sys_fm" ] && { ours || [ ! -e "$fm" ]; }; then
+            mkdir -p "$apps"
+            # ours goes first in the main section's Actions= list (or starts one), and the action itself at the end
+            has=0; grep -q '^Actions=' "$sys_fm" && has=1
+            awk -v mark="$mark" -v has="$has" '
+                BEGIN { print mark }
+                { print }
+                /^\[Desktop Entry\]/ && !has { print "Actions=mapnetworkdrive;" }
+                END {
+                    print ""
+                    print "[Desktop Action mapnetworkdrive]"
+                    print "Name=Map Network Drive..."
+                    print "Icon=network-server"
+                    print "Exec=nisse-netdrive"
+                }' "$sys_fm" | if [ "$has" = 1 ]; then sed '0,/^Actions=/s//Actions=mapnetworkdrive;/'; else cat; fi > "$fm.tmp$$" && mv -f "$fm.tmp$$" "$fm"
+        fi
+        ;;
+    *)
+        rm -f "$menu" "$service"
+        ours && rm -f "$fm"
+        ;;
+esac
+exit 0

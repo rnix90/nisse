@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use nisse_drives::{parse_lsblk, Fs, Letters, Plan};
+use nisse_drives::{network_drives, parse_lsblk, Fs, Letters, Plan};
 
 static N: AtomicU32 = AtomicU32::new(0);
 
@@ -285,3 +285,63 @@ fn a_places_file_that_is_not_what_it_looks_like_is_left_alone() {
 
 #[allow(dead_code)]
 fn unused(_: &Path) {}
+
+// N-901q part 2: the network drives (nisse-mounts) are drives too, with the letter they were mapped to.
+fn mapped(root: &Path, kind: &str, server: &str, share: &str, letter: &str) {
+    let dir = root.join("etc/nisse/mounts.d");
+    fs::create_dir_all(&dir).unwrap();
+    let name = share.rsplit('/').next().unwrap().to_lowercase();
+    fs::write(dir.join(format!("{name}.toml")), format!("kind = \"{kind}\"\nserver = \"{server}\"\nshare = \"{share}\"\nuid = 1000\ngid = 1000\nletter = \"{letter}\"\n")).unwrap();
+}
+
+#[test]
+fn a_mapped_share_is_a_drive_at_its_letter_named_the_windows_way() {
+    let root_dir = scratch("net");
+    mapped(&root_dir, "smb", "files.lan", "Photos", "Z");
+    mapped(&root_dir, "nfs", "nas.lan", "/srv/media", "M");
+    let net = network_drives(&root_dir);
+    assert_eq!(net.len(), 2);
+    let mut disks = vec![root(), fs_("U1", Some("USBSTICK"), "/run/media/me/USBSTICK", true)];
+    let mut wanted = std::collections::BTreeMap::new();
+    for n in &net {
+        wanted.insert(n.fs.uuid.clone(), n.letter.unwrap());
+        disks.push(n.fs.clone());
+    }
+    let mut letters = Letters::open(&scratch("netletters").join("l.json"));
+    let plan = Plan::build_with(&disks, &mut letters, &wanted);
+    let titles: Vec<String> = plan.entries.iter().map(|e| format!("{}", e.title)).collect();
+    assert_eq!(
+        titles,
+        vec!["Local Disk (C:)", "USBSTICK (D:)", "media (nas.lan:/srv/media) (M:)", "Photos (\\\\files.lan\\Photos) (Z:)"],
+        "{titles:?}"
+    );
+    let photos = plan.entries.iter().find(|e| e.letter == 'Z').unwrap();
+    assert_eq!(photos.target, PathBuf::from("/mnt/nisse/photos"));
+    assert!(photos.network && !plan.entries[0].network);
+    // remembered: the same letters next time, even when the order of the disks changes
+    disks.reverse();
+    let again = Plan::build_with(&disks, &mut letters, &wanted);
+    assert_eq!(again.letter_of("net-photos"), Some('Z'));
+}
+
+#[test]
+fn a_letter_a_local_disk_already_holds_is_never_taken_away_from_it() {
+    let root_dir = scratch("netclash");
+    mapped(&root_dir, "smb", "files.lan", "Docs", "D");
+    let net = network_drives(&root_dir);
+    let mut letters = Letters::open(&scratch("clashletters").join("l.json"));
+    // the USB stick was here first and has D:
+    let usb = fs_("U1", Some("USB"), "/run/media/me/USB", true);
+    let first = Plan::build(&[root(), usb.clone()], &mut letters);
+    assert_eq!(first.letter_of("U1"), Some('D'));
+    let wanted = std::collections::BTreeMap::from([(net[0].fs.uuid.clone(), 'D')]);
+    let plan = Plan::build_with(&[root(), usb, net[0].fs.clone()], &mut letters, &wanted);
+    assert_eq!(plan.letter_of("U1"), Some('D'));
+    let got = plan.letter_of("net-docs").unwrap();
+    assert_ne!(got, 'D', "the share took the stick's letter");
+}
+
+#[test]
+fn no_mounts_means_no_network_drives() {
+    assert!(network_drives(&scratch("nonet")).is_empty());
+}

@@ -961,6 +961,12 @@ fi
 echo "ok   Installed Programs' backend and the record of what came with nisse are in the image (N-925c)"
 [ -x "$root/usr/bin/nisse-installed-programs" ] && [ -x "$root/usr/libexec/nisse/experience.d/30-installed-programs" ] || fail "the Installed Programs window or its experience hook is not in the image (N-925h)"
 grep -q '^NoDisplay=true' "$root/usr/share/applications/nisse-installed-programs.desktop" 2>/dev/null || fail "the Installed Programs menu entry is not hidden in the system folder, so the Unix-like menu changed (N-925h)"
+# network drives (N-901q part 2, N-929): the command, its mount helpers, the window and its experience hook; the window's menu entry is hidden in the system folder
+[ -x "$root/usr/bin/nisse-mounts" ] && [ -x "$root/usr/bin/nisse-netdrive" ] && [ -x "$root/usr/libexec/nisse/experience.d/40-network-drive" ] || fail "the network drive command, window or experience hook is not in the image (N-901q)"
+[ -x "$root/usr/sbin/mount.cifs" ] || [ -x "$root/usr/bin/mount.cifs" ] || fail "mount.cifs (cifs-utils) is not in the image: a Windows share cannot be mounted (N-901q)"
+[ -x "$root/usr/sbin/mount.nfs" ] || [ -x "$root/usr/bin/mount.nfs" ] || fail "mount.nfs (nfs-utils) is not in the image: an NFS share cannot be mounted (N-901q)"
+grep -q '^NoDisplay=true' "$root/usr/share/applications/nisse-netdrive.desktop" 2>/dev/null || fail "the Map Network Drive menu entry is not hidden in the system folder, so the Unix-like menu changed (N-901q)"
+[ -f "$root/usr/lib/udev/rules.d/90-nisse-system-partitions.rules" ] || fail "the rule that keeps the boot partitions out of the drive list is not in the image (N-901q)"
 echo "ok   the Installed Programs window is in the image and hidden until the Windows-like experience shows it (N-925h)"
 [ -x "$root/usr/libexec/nisse/nisse-swapfile" ] && [ -f "$root/usr/lib/systemd/system/nisse-swapfile.service" ] || fail "the low-memory swap file service is not in the image (N-930a)"
 grep -q "^enable nisse-swapfile.service" "$root"/usr/lib/systemd/system-preset/86-nisse-swap.preset 2>/dev/null || fail "the swap file service is not enabled by preset (N-930a)"

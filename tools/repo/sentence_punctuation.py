@@ -30,7 +30,7 @@ SCOPE_PREFIXES = (
     "forks/nisse-setup/src/auth/choiceset.cpp",
 )
 SCOPE_PATTERNS = (re.compile(r"^services/crates/[^/]+/src/"),)
-OUT_PATTERNS = (re.compile(r"/tests?/"), re.compile(r"(^|/)CMakeLists\.txt$"), re.compile(r"\.(png|svg|ttf|license|spec|preset|service|timer|path|conf|repo|toml|md)$"))
+OUT_PATTERNS = (re.compile(r"/tests?/"), re.compile(r"(^|/)CMakeLists\.txt$"), re.compile(r"\.(png|svg|ttf|license|spec|preset|service|timer|path|conf|repo|toml|md|patch)$"))
 
 BS = chr(92)
 LITERAL = re.compile('"((?:[^"' + BS + BS + ']|' + BS + BS + '.)*)"')

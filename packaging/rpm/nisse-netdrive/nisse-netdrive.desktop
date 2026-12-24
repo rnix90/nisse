@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Map Network Drive
+Comment=Connect a shared folder on another computer to a drive letter.
+Exec=nisse-netdrive
+Icon=network-server
+Terminal=false
+Categories=Network;
+StartupWMClass=nisse-netdrive
+NoDisplay=true

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Service
+ServiceTypes=KonqPopupMenu/Plugin
+MimeType=inode/directory;
+X-KDE-Protocols=file
+Actions=mapnetworkdrive;
+
+[Desktop Action mapnetworkdrive]
+Name=Map Network Drive...
+Icon=network-server
+Exec=nisse-netdrive

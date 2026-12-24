@@ -85,7 +85,7 @@ pub fn write(file: &Path, plan: &Plan, this_pc: &Path) -> io::Result<Done> {
     let cut = clean.rfind("</xbel>").ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "no end of the places file"))?;
     let mut ours = block("nisse-this-pc", "This PC", this_pc, "computer");
     for e in &plan.entries {
-        ours.push_str(&block(&format!("nisse-drive-{}", e.letter), &e.title, &e.target, if e.removable { "drive-removable-media" } else { "drive-harddisk" }));
+        ours.push_str(&block(&format!("nisse-drive-{}", e.letter), &e.title, &e.target, if e.network { "network-server" } else if e.removable { "drive-removable-media" } else { "drive-harddisk" }));
     }
     let out = format!("{}{}{}", &clean[..cut], ours, &clean[cut..]);
     write_atomic(file, out.as_bytes())?;

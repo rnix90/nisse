@@ -7,7 +7,7 @@
 What stays capitalised because a system fixes it: file and QML names that continue after the name (Nisse.kiwi,
 Nisse.Panel, Nisse.profile), the kiwi profile Nisse-Live, a path that ends in or
 passes through a Nisse folder, a kiwi name="Nisse" attribute (the displayname next to it is fixed), and longer
-identifiers such as NisseEmber. The ledger entry that describes this sweep quotes the old capital form and is exempt.
+identifiers such as NisseEmber and the C++ namespace Nisse::. The ledger entry that describes this sweep quotes the old capital form and is exempt.
 """
 import argparse
 import re
@@ -18,7 +18,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 
 # a capital name that is a word on its own, not part of a path, a dotted or hyphenated identifier or a longer word
-PATTERN = re.compile(r'(?<![\w/\\.@])(?<!\sname=")Nisse(?!\w|\.[A-Za-z]|-Live|[/\\])')
+PATTERN = re.compile(r'(?<![\w/\\.@])(?<!\sname=")(?<!namespace )Nisse(?!\w|\.[A-Za-z]|-Live|::|[/\\])')
 EXEMPT_LINE = re.compile(r"^- \[.\] \*\*N-115\*\*")
 EXEMPT_PATHS = {"tools/repo/lowercase_name.py", "tools/repo/tests/test_lowercase_name.py"}
 

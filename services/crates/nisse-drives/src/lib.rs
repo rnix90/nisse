@@ -93,6 +93,31 @@ pub fn read_drives() -> Result<Vec<Fs>, String> {
     parse_lsblk(&String::from_utf8_lossy(&out.stdout))
 }
 
+/// A share mapped with nisse-mounts, as a drive of this computer.
+#[derive(Debug, Clone)]
+pub struct NetworkDrive {
+    pub fs: Fs,
+    /// The letter it was mapped to.
+    pub letter: Option<char>,
+}
+
+/// The mapped network drives under this root (`/` for real). Each is mounted on first use, so the entry is always there whether the server is or not.
+/// The title the person sees is the way Windows says it: `Photos (\\server\Photos)`.
+pub fn network_drives(root: &Path) -> Vec<NetworkDrive> {
+    nisse_mounts::Mounts::at(root)
+        .list()
+        .into_iter()
+        .map(|m| {
+            let last = m.share.rsplit('/').next().unwrap_or(&m.share).to_string();
+            let label = match m.kind {
+                nisse_mounts::Kind::Smb => format!("{last} (\\\\{}\\{})", m.server, m.share.replace('/', "\\")),
+                nisse_mounts::Kind::Nfs => format!("{last} ({}:{})", m.server, m.share),
+            };
+            NetworkDrive { fs: Fs { uuid: format!("net-{}", m.name), label: Some(label), mount: m.mount_point(), removable: false }, letter: m.letter }
+        })
+        .collect()
+}
+
 /// A and B stay unused, as on Windows.
 const FIRST: u8 = b'C';
 const LAST: u8 = b'Z';
@@ -151,6 +176,20 @@ impl Letters {
         Some(c)
     }
 
+    /// The letter of a network drive: the one it was mapped to when that is free or already its own, else what `letter` would give. A letter a local disk holds is
+    /// never taken from it.
+    pub fn letter_wanted(&mut self, uuid: &str, wanted: char) -> Option<char> {
+        let wanted = wanted.to_ascii_uppercase();
+        if self.map.get(uuid) == Some(&wanted) {
+            return Some(wanted);
+        }
+        if wanted != 'C' && (FIRST..=LAST).contains(&(wanted as u8)) && !self.map.iter().any(|(k, c)| *c == wanted && k != uuid) {
+            self.map.insert(uuid.to_string(), wanted);
+            return Some(wanted);
+        }
+        self.letter(uuid, false)
+    }
+
     pub fn save(&self) -> std::io::Result<()> {
         let file = LettersFile { version: 1, letters: self.map.iter().map(|(k, v)| (k.clone(), v.to_string())).collect() };
         let body = serde_json::to_string_pretty(&file).map_err(std::io::Error::other)? + "\n";
@@ -184,6 +223,8 @@ pub struct Entry {
     pub title: String,
     pub target: PathBuf,
     pub removable: bool,
+    /// A share on another computer.
+    pub network: bool,
 }
 
 /// The drives of one moment, with their letters, C: first.
@@ -194,12 +235,18 @@ pub struct Plan {
 
 impl Plan {
     pub fn build(drives: &[Fs], letters: &mut Letters) -> Plan {
+        Plan::build_with(drives, letters, &BTreeMap::new())
+    }
+
+    /// With the letters some drives (the mapped network ones, by uuid) ask for.
+    pub fn build_with(drives: &[Fs], letters: &mut Letters, wanted: &BTreeMap<String, char>) -> Plan {
         let mut entries = Vec::new();
         // the system disk first, so that nothing else can take C:
         let ordered = drives.iter().filter(|d| d.mount == Path::new("/")).chain(drives.iter().filter(|d| d.mount != Path::new("/")));
         for d in ordered {
             let system = d.mount == Path::new("/");
-            let Some(letter) = letters.letter(&d.uuid, system) else {
+            let asked = wanted.get(&d.uuid).and_then(|w| letters.letter_wanted(&d.uuid, *w));
+            let Some(letter) = asked.or_else(|| letters.letter(&d.uuid, system)) else {
                 continue; // after Z: left out
             };
             let name = if system {
@@ -211,7 +258,7 @@ impl Plan {
             } else {
                 "Local Disk".to_string()
             };
-            entries.push(Entry { letter, uuid: d.uuid.clone(), title: format!("{name} ({letter}:)"), target: d.mount.clone(), removable: d.removable });
+            entries.push(Entry { letter, uuid: d.uuid.clone(), title: format!("{name} ({letter}:)"), target: d.mount.clone(), removable: d.removable, network: d.uuid.starts_with("net-") });
         }
         entries.sort_by_key(|e| e.letter);
         Plan { entries }

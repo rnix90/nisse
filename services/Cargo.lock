@@ -551,6 +551,7 @@ dependencies = [
 name = "nisse-drives"
 version = "0.1.0"
 dependencies = [
+ "nisse-mounts",
  "serde",
  "serde_json",
 ]
@@ -604,6 +605,15 @@ name = "nisse-mcp-core"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+]
+
+[[package]]
+name = "nisse-mounts"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "toml",
 ]
 
 [[package]]
