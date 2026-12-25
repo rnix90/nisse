@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use nisse_mcp_core::FakeRunner;
+use nisse_mcp_core::{FakeRunner, Output, Runner};
 use nisse_secrets::{ledger, lookup, mask, remove, store, valid_name};
 
 const SECRETS: &str = "busctl --user --json=short get-property org.freedesktop.secrets /org/freedesktop/secrets \
@@ -122,11 +122,11 @@ fn the_ledger_lists_every_area_without_a_value() {
 fn an_area_that_cannot_be_read_says_so_and_the_rest_is_listed() {
     let h = home("partial");
     let mut fake = FakeRunner::default();
-    fake.answer(SECRETS, 1, "", "Failed to get property: The name is not activatable");
+    fake.answer(SECRETS, 1, "", "Failed to get property: Connection reset by peer");
     fake.answer("nmcli -t -f NAME,TYPE connection show", 0, "", "");
     fake.answer("gpg", 2, "", "gpg: not found");
     let l = ledger(&mut fake, &h);
-    assert!(l["errors"]["wallet"].as_str().unwrap().contains("activatable"));
+    assert!(l["errors"]["wallet"].as_str().unwrap().contains("reset by peer"));
     assert_eq!(l["wifi"], serde_json::json!([]));
     assert_eq!(l["keys"]["ssh"], serde_json::json!([]));
 }
@@ -136,4 +136,86 @@ fn every_copy_of_the_value_is_masked() {
     assert_eq!(mask("token=ghp_s3cret ok ghp_s3cret", b"ghp_s3cret"), "token=[secret] ok [secret]");
     assert_eq!(mask("pw is hunter2\n", b"hunter2\n"), "pw is [secret]\n");
     assert_eq!(mask("nothing here", b""), "nothing here");
+}
+
+const START: &str = "busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus StartServiceByName su \
+                     org.kde.secretservicecompat 0";
+const ASLEEP: &str = "secret-tool: The name is not activatable";
+
+/// A wallet service that is not running: nothing answers until it is started, and never when the wallet is switched off.
+struct Asleep {
+    awake: FakeRunner,
+    on: bool,
+    started: bool,
+    ran: Vec<String>,
+}
+
+impl Asleep {
+    fn new(on: bool, awake: FakeRunner) -> Self {
+        Asleep { awake, on, started: false, ran: Vec::new() }
+    }
+
+    fn starts(&self) -> usize {
+        self.ran.iter().filter(|l| l.as_str() == START).count()
+    }
+}
+
+impl Runner for Asleep {
+    fn run(&mut self, argv: &[String], stdin: Option<&[u8]>) -> Result<Output, String> {
+        let line = argv.join(" ");
+        self.ran.push(line.clone());
+        if line == START {
+            self.started = self.on;
+            return Ok(Output { status: 0, stdout: "u 1\n".into(), stderr: String::new() });
+        }
+        if !self.started && (line.starts_with("secret-tool ") || line.contains("org.freedesktop.secrets")) {
+            return Ok(Output { status: 1, stdout: String::new(), stderr: ASLEEP.into() });
+        }
+        self.awake.run(argv, stdin)
+    }
+}
+
+// Found on the trial image of 2026-12-25: only a sign-in with the password starts KDE's wallet service, and no D-Bus file starts
+// it for the name the Secret Service is asked by. After an automatic or fingerprint sign-in every one of these failed.
+#[test]
+fn a_wallet_service_that_is_not_running_is_started() {
+    let awake = || {
+        let mut f = FakeRunner::default();
+        f.answer("secret-tool store", 0, "", "");
+        f.answer("secret-tool lookup nisse-secret github-token", 0, "ghp_s3cret", "");
+        f.answer("secret-tool lookup nisse-secret nobody", 1, "", "");
+        f.answer("secret-tool clear", 0, "", "");
+        f.answer(SECRETS, 0, r#"{"type":"ao","data":["/org/freedesktop/secrets/collection/kdewallet"]}"#, "");
+        f.answer(ITEMS, 0, r#"{"type":"ao","data":["/org/freedesktop/secrets/collection/kdewallet/1"]}"#, "");
+        item(&mut f, 1, "nisse: github-token", r#"{"nisse-secret":"github-token"}"#);
+        f
+    };
+    let mut w = Asleep::new(true, awake());
+    store(&mut w, "github-token", b"ghp_s3cret").unwrap();
+    assert_eq!(w.awake.stdin.last().unwrap().as_deref(), Some(&b"ghp_s3cret"[..]), "the value goes along again");
+    assert_eq!(w.starts(), 1);
+    let mut w = Asleep::new(true, awake());
+    assert_eq!(lookup(&mut w, "github-token").unwrap(), b"ghp_s3cret");
+    let mut w = Asleep::new(true, awake());
+    remove(&mut w, "github-token").unwrap();
+    let mut w = Asleep::new(true, awake());
+    let l = ledger(&mut w, &home("asleep"));
+    assert_eq!(l["nisse"], serde_json::json!(["github-token"]));
+    assert!(l["errors"].get("wallet").is_none(), "{l}");
+    // one that answers is not asked to start, and a name it does not have is no reason to
+    let mut w = Asleep { started: true, ..Asleep::new(true, awake()) };
+    assert!(lookup(&mut w, "nobody").is_err());
+    assert_eq!(w.starts(), 0);
+}
+
+#[test]
+fn a_wallet_that_is_switched_off_is_said_in_plain_words() {
+    let mut w = Asleep::new(false, FakeRunner::default());
+    let l = ledger(&mut w, &home("off"));
+    assert_eq!(l["errors"]["wallet"], "The wallet is switched off.");
+    assert_eq!(w.starts(), 1, "asked once, not for every item");
+    let said = store(&mut Asleep::new(false, FakeRunner::default()), "github-token", b"x").unwrap_err();
+    assert_eq!(said, "The wallet is switched off, so github-token was not saved.");
+    let said = lookup(&mut Asleep::new(false, FakeRunner::default()), "github-token").unwrap_err();
+    assert_eq!(said, "The wallet is switched off, so github-token could not be read.");
 }

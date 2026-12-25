@@ -5,7 +5,7 @@
 
 Name:           nisse-private-network
 Version:        0.1
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        The private network step: Tailscale, Cloudflare WARP or a VPN file
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -62,5 +62,8 @@ install -Dpm 0644 %{SOURCE5} %{buildroot}%{_sysconfdir}/xdg/autostart/nisse-priv
 %config(noreplace) %{_sysconfdir}/xdg/autostart/nisse-private-network-first.desktop
 
 %changelog
+* Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-2
+- The proxy password's wallet service is started when nobody did (an automatic or fingerprint sign-in)
+
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-1
 - The private network step: a setup choice (None, Tailscale, Cloudflare WARP, a VPN file), the command that shows and brings up the network, and the VPN files and proxy settings for the migration file (N-928)

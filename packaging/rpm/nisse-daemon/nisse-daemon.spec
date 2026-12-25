@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        69%{?dist}
+Release:        70%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -164,6 +164,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-70
+- The wallet's service is started when nobody did (an automatic or fingerprint sign-in), so saved passwords, keys and the move to a new computer work there too; a wallet that is switched off is said in plain words (N-706)
+
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-69
 - The AI names the parts of Settings as the panel does now: Undo System Changes, Passwords and Keys (N-901r)
 - Undoing a kept change still works after another one was refused (N-940g)

@@ -4,6 +4,7 @@
 //! stdin and stdout only, base64 in JSON; never a command line or a file.
 
 use nisse_mcp_core::Runner;
+use nisse_secrets::{ask, OFF};
 
 use crate::{Item, Wallet};
 
@@ -46,9 +47,17 @@ pub struct SessionWallet<'a> {
     pub run: &'a mut dyn Runner,
 }
 
+fn plain(e: String) -> String {
+    if e == OFF {
+        format!("{OFF}.")
+    } else {
+        e
+    }
+}
+
 impl Wallet for SessionWallet<'_> {
     fn items(&mut self) -> Result<Vec<Item>, String> {
-        let out = self.run.run(&["python3".into(), "-c".into(), ITEMS.into()], None)?;
+        let out = ask(self.run, &["python3".into(), "-c".into(), ITEMS.into()], None).map_err(plain)?;
         if out.status != 0 {
             return Err(format!("the wallet could not be read: {}", out.stderr.trim().lines().last().unwrap_or("")));
         }
@@ -57,7 +66,7 @@ impl Wallet for SessionWallet<'_> {
 
     fn create(&mut self, item: &Item) -> Result<(), String> {
         let text = serde_json::to_vec(item).map_err(|e| e.to_string())?;
-        let out = self.run.run(&["python3".into(), "-c".into(), CREATE.into()], Some(&text))?;
+        let out = ask(self.run, &["python3".into(), "-c".into(), CREATE.into()], Some(&text)).map_err(plain)?;
         if out.status != 0 {
             return Err(out.stderr.trim().lines().last().unwrap_or("the wallet said no").to_string());
         }

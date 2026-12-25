@@ -838,6 +838,7 @@ version = "0.1.0"
 dependencies = [
  "base64",
  "nisse-mcp-core",
+ "nisse-secrets",
  "serde",
  "serde_json",
 ]

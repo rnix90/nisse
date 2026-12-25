@@ -11,7 +11,7 @@
 use std::fs;
 use std::path::Path;
 
-use nisse_mcp_core::Runner;
+use nisse_mcp_core::{Output, Runner};
 use serde_json::{json, Map, Value};
 
 /// The wallet attribute that marks nisse's own secrets; its value is the name.
@@ -37,6 +37,35 @@ pub fn valid_name(name: &str) -> Result<(), String> {
     }
 }
 
+/// What [`ask`] says when nobody answers for the wallet, even after its service was started.
+pub const OFF: &str = "The wallet is switched off";
+
+/// Runs a command that asks the Secret Service. KDE's wallet service answers for it but is started only by a sign-in with the
+/// password, and no D-Bus file starts it for the Secret Service's own name: after an automatic or a fingerprint sign-in nobody
+/// answers. So it is started by the name it does have a file for, and the command runs again. It ends by itself when the
+/// person's wallet is switched off; the error is then [`OFF`].
+pub fn ask(run: &mut dyn Runner, command: &[String], stdin: Option<&[u8]>) -> Result<Output, String> {
+    let asleep = |out: &Output| out.status != 0 && out.stderr.contains("not activatable");
+    let mut out = run.run(command, stdin)?;
+    if !asleep(&out) {
+        return Ok(out);
+    }
+    let start = [
+        "busctl", "--user", "call", "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+        "StartServiceByName", "su", "org.kde.secretservicecompat", "0",
+    ];
+    run.run(&argv(&start), None)?;
+    // it takes its names one after the other, so the Secret Service's may come a moment later
+    for _ in 0..5 {
+        out = run.run(command, stdin)?;
+        if !asleep(&out) {
+            return Ok(out);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+    Err(OFF.into())
+}
+
 /// Saves `value` under `name` in the wallet (replacing one of that name).
 pub fn store(run: &mut dyn Runner, name: &str, value: &[u8]) -> Result<(), String> {
     valid_name(name)?;
@@ -47,7 +76,8 @@ pub fn store(run: &mut dyn Runner, name: &str, value: &[u8]) -> Result<(), Strin
         return Err("That secret is too long.".into());
     }
     let label = format!("nisse: {name}");
-    let out = run.run(&argv(&["secret-tool", "store", "--label", &label, ATTRIBUTE, name]), Some(value))?;
+    let out = ask(run, &argv(&["secret-tool", "store", "--label", &label, ATTRIBUTE, name]), Some(value))
+        .map_err(|e| if e == OFF { format!("{OFF}, so {name} was not saved.") } else { e })?;
     if out.status == 0 {
         Ok(())
     } else {
@@ -58,7 +88,8 @@ pub fn store(run: &mut dyn Runner, name: &str, value: &[u8]) -> Result<(), Strin
 /// The value of nisse's secret `name`. For nisse's own code only: never hand it to the model.
 pub fn lookup(run: &mut dyn Runner, name: &str) -> Result<Vec<u8>, String> {
     valid_name(name)?;
-    let out = run.run(&argv(&["secret-tool", "lookup", ATTRIBUTE, name]), None)?;
+    let out = ask(run, &argv(&["secret-tool", "lookup", ATTRIBUTE, name]), None)
+        .map_err(|e| if e == OFF { format!("{OFF}, so {name} could not be read.") } else { e })?;
     if out.status == 0 && !out.stdout.is_empty() {
         Ok(out.stdout.into_bytes())
     } else {
@@ -93,10 +124,12 @@ pub fn mask(text: &str, value: &[u8]) -> String {
 
 /// A Secret Service property, through busctl's JSON: `{"type": ..., "data": ...}`.
 fn property(run: &mut dyn Runner, path: &str, interface: &str, name: &str) -> Result<Value, String> {
-    let out = run.run(
+    let out = ask(
+        run,
         &argv(&["busctl", "--user", "--json=short", "get-property", "org.freedesktop.secrets", path, interface, name]),
         None,
-    )?;
+    )
+    .map_err(|e| if e == OFF { format!("{OFF}.") } else { e })?;
     if out.status != 0 {
         return Err(out.stderr.trim().to_string());
     }
