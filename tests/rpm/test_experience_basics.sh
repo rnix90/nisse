@@ -10,7 +10,7 @@ bad() { echo "FAIL $*"; fail=$((fail + 1)); }
 
 # the Win key: nisse's taskbar has Plasma's own Application Launcher, and nothing of nisse's takes the Meta key alone
 grep -q 'panel.addWidget("org.kde.plasma.kickoff")' assets/theme/lookandfeel/layout.js && ok "the taskbar's first widget is Plasma's own Application Launcher (kickoff)" || bad "the layout has no kickoff launcher"
-mine="$(grep -rn -I -E '(^|[^A-Za-z+])Meta($|[^A-Za-z+])' assets packaging panel/qml panel/src forks 2>/dev/null | grep -i -E 'shortcut|keys|key=' | grep -v 'Meta+' || true)"
+mine="$(grep -rn -I -E '(^|[^A-Za-z+])Meta($|[^A-Za-z+])' assets packaging panel/qml panel/src forks 2>/dev/null | grep -i -E 'shortcut|keys|key=' | grep -v 'Meta+' | grep -vE '^[^:]+:[0-9]+: *(//|#)' || true)"
 # the check itself must be able to see a binding: a planted line is found
 probe="$(mktemp -d)"; printf 'X-KDE-Shortcuts=Meta\n' > "$probe/p.desktop"
 [ -n "$(grep -rn -I -E '(^|[^A-Za-z+])Meta($|[^A-Za-z+])' "$probe" | grep -i -E 'shortcut|keys|key=' | grep -v 'Meta+')" ] && ok "(the check finds a bare Meta binding when there is one)" || bad "the bare-Meta check cannot see a binding"

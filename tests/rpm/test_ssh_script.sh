@@ -113,9 +113,9 @@ fi
 pre="$dir/84-nisse-ssh.preset"
 [ -f "$pre" ] && grep -qx 'disable sshd.service' "$pre" && ok "the package ships a preset that disables sshd.service (Fedora's own preset enables it)" || bad "no disabling preset"
 
-# the manifest: off by default, in the firstboot stage, applied by the script, not at boot-time retries
+# the manifest: on by default (Bert, N-901j; safe because it is key-only and listens on trustworthy networks only), in the firstboot stage, applied by the script, not at boot-time retries
 m="$dir/choice-ssh.toml"
-grep -qx 'id = "ssh"' "$m" && grep -qx 'kind = "bool"' "$m" && grep -qx 'default = false' "$m" && grep -qx 'stage = "firstboot"' "$m" && ok "the manifest is a bool choice, off by default, in the firstboot stage" || bad "manifest basics"
+grep -qx 'id = "ssh"' "$m" && grep -qx 'kind = "bool"' "$m" && grep -qx 'default = true' "$m" && grep -qx 'stage = "firstboot"' "$m" && ok "the manifest is a bool choice, on by default, in the firstboot stage" || bad "manifest basics"
 grep -q '/usr/libexec/nisse/nisse-ssh-setup' "$m" && grep -q '"{value}"' "$m" && grep -q 'status' "$m" && ok "the manifest applies and reports through the script" || bad "manifest commands"
 grep -q 'key' "$m" && ok "the description tells the person a key is needed" || bad "description does not mention a key"
 engine="$(ls services/target/debug/nisse-choices services/target/release/nisse-choices 2>/dev/null | head -1 || true)"

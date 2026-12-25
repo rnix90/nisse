@@ -8,7 +8,7 @@
 
 Name:           nisse-release
 Version:        %{fedora_release}
-Release:        9%{?dist}
+Release:        10%{?dist}
 Summary:        nisse release files
 License:        MIT
 BuildArch:      noarch
@@ -38,8 +38,9 @@ Conflicts:      generic-release
 Requires:       nisse-release-common = %{version}-%{release}
 
 %description
-Release files that identify the system as nisse. nisse is built from modified Fedora Materials and is not provided or
-supported by the Fedora Project. This package replaces the trademarked fedora-release package.
+Release files that identify the system as nisse. nisse is built from modified
+Fedora Materials and is not provided or supported by the Fedora Project. This
+package replaces the trademarked fedora-release package.
 
 %package common
 Summary:        nisse release files common to every install
@@ -151,6 +152,9 @@ install -Dm0755 %{SOURCE9} %{buildroot}%{_bindir}/nisse-channel
 %{_bindir}/nisse-channel
 
 %changelog
+* Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - %{fedora_release}-10
+- The description's lines are short enough for rpmlint
+
 * Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 44-9
 - Ships the Fedora notice as /usr/share/nisse/FEDORA-NOTICE (the welcome tour's about page says the same words) (N-902a)
 
