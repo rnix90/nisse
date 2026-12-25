@@ -3,7 +3,7 @@
 
 Name:           nisse-streaming
 Version:        0.1
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        The Sunshine and trustworthy network install choices
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -72,6 +72,9 @@ install -Dpm 0644 %{SOURCE10} %{buildroot}%{_userunitdir}/app-dev.lizardbyte.app
 %{_userunitdir}/app-dev.lizardbyte.app.Sunshine.service.d/10-nisse-not-in-setup.conf
 
 %changelog
+* Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-7
+- Sunshine really stays out of the first-boot setup: the condition named KDE's setup account, and nisse's is nisse-setup, so its permission box came back (N-901o)
+
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-6
 - Sunshine does not start in the first-boot setup session: its permission popup showed in front of the setup wizard (N-901o)
 

@@ -23,6 +23,11 @@ done
 for unit in $units; do
     masked "$unit" || bad "$unit can still start in the setup account"
 done
+# a unit kept out of the setup by a condition has to name the account the setup really runs as (Sunshine's named KDE's, and its permission box came back)
+account="$(sed -n 's/^u \([a-z-]*\) .*/\1/p' forks/nisse-setup/files/nisse-setup-sysuser.conf)"
+[ "$account" = nisse-setup ] || bad "the setup runs as '$account': this test and the conditions below name nisse-setup"
+grep -qx 'ConditionUser=!nisse-setup' packaging/rpm/nisse-streaming/sunshine-not-in-setup.conf || bad "Sunshine can start in the setup account"
+if grep -rn 'ConditionUser=!plasma-setup' packaging; then bad "a unit is kept out of plasma-setup, which is not the account of nisse's setup"; fi
 # the wizard's own entry must stay
 hidden nisse-setup.desktop && bad "the setup's own autostart entry is hidden"
 

@@ -36,10 +36,10 @@ PROCESSES = "ps -eo user:14,pid,etimes,args | grep '[p]olkit-agent-helper' | cut
 STARTED = ("journalctl -b --no-pager -o short-monotonic _UID=$(id -u nisse-setup) | grep -E 'Start(ed|ing) ' | cut -c1-300")
 RUNNING = "ps -u nisse-setup -o user:14,pid,args --no-headers | cut -c1-200"
 UNIT = re.compile(r"Start(?:ed|ing) (\S+?\.(?:service|scope))")
-NOT_FOR_THE_SETUP = ("nisse", "kdeconnect", "discover")      # in a unit's name
+NOT_FOR_THE_SETUP = ("nisse", "kdeconnect", "discover", "Sunshine")      # in a unit's name
 OF_THE_SETUP = ("app-nisse\\x2dsetup@", "org.nisse.setup")      # the wizard's own units
 PROGRAMS_OF_THE_SETUP = ("nisse-setup", "nisse-choices", "nisse-extras")
-PROGRAMS_OF_KDE = ("kdeconnectd", "DiscoverNotifier")
+OTHER_PROGRAMS = ("kdeconnectd", "DiscoverNotifier", "sunshine")
 COUNT = "grep -l '^stage = \"firstboot\"' /usr/share/nisse/choices.d/*.toml | wc -l"
 
 
@@ -56,7 +56,7 @@ def strays(started, running):
         for word in line.split()[2:]:
             name = word.rsplit("/", 1)[-1]
             wanted = name.startswith("nisse-") and not name.startswith(PROGRAMS_OF_THE_SETUP)
-            if wanted and word.startswith("/") or name in PROGRAMS_OF_KDE:
+            if wanted and word.startswith("/") or name in OTHER_PROGRAMS:
                 programs.add(name)
     return ([f"the setup account started {unit}" for unit in sorted(units)]
             + [f"{name} is running in the setup account" for name in sorted(programs)])

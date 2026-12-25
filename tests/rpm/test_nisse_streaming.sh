@@ -59,10 +59,10 @@ out="$(rpmlint "$rpm_path" 2>&1 || true)"
 errs="$(printf '%s\n' "$out" | grep -c ': E: ' || true)"
 [ "$errs" = 0 ] || { printf '%s\n' "$out" | grep ': E: '; fail "rpmlint: $errs error(s)"; }
 echo "ok   rpmlint: 0 errors"
-# Sunshine must never start inside the first-boot setup session (user plasma-setup): it enabled itself there and its permission request popped up
+# Sunshine must never start inside the first-boot setup session (user nisse-setup, not the plasma-setup of KDE's own wizard: the first try named that one and kept nobody out): it enabled itself there and its permission request popped up
 # in front of the setup wizard (Bert's first real install, N-901o)
 dropin="$scratch/usr/lib/systemd/user/app-dev.lizardbyte.app.Sunshine.service.d/10-nisse-not-in-setup.conf"
-grep -qx 'ConditionUser=!plasma-setup' "$dropin" || fail "the Sunshine drop-in does not keep it out of the setup session (ConditionUser=!plasma-setup)"
+grep -qx 'ConditionUser=!nisse-setup' "$dropin" || fail "the Sunshine drop-in does not keep it out of the setup session (ConditionUser=!nisse-setup)"
 grep -qx '\[Unit\]' "$dropin" || fail "the drop-in has no [Unit] section"
 echo "ok   Sunshine does not start in the first-boot setup session"
 echo "PASS: nisse-streaming"

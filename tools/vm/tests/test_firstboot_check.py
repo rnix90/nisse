@@ -79,6 +79,13 @@ def test_a_nisse_service_that_ran_and_exited_is_still_found_in_the_journal():
     assert len(problems) == 1 and "sunshine" in problems[0]
 
 
+def test_sunshine_in_front_of_the_setup_is_refused():
+    # its permission box covered the first page on 2026-12-23 and again on 2026-12-25, and this check had not looked for it
+    started = "[   36.100000] nisse systemd[2282]: Started app-dev.lizardbyte.app.Sunshine.service - Self-hosted game stream host for Moonlight.\n"
+    problems = firstboot_check.judge(GOOD, "", expected=10, started=WIZARD_OWN + started, running=WIZARD_PROCESSES + "nisse-setup      3400 /usr/bin/sunshine\n")
+    assert len(problems) == 2 and all("unshine" in p for p in problems)
+
+
 def test_the_download_kde_connect_and_the_update_notifier_are_refused():
     started = (
         "[   18.987985] nisse systemd[2282]: Starting nisse-fetch-claude.service - Fetch Claude Code from Anthropic...\n"
