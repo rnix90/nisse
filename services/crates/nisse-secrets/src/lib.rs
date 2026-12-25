@@ -38,7 +38,7 @@ pub fn valid_name(name: &str) -> Result<(), String> {
 }
 
 /// What [`ask`] says when nobody answers for the wallet, even after its service was started.
-pub const OFF: &str = "The wallet is switched off";
+pub const OFF: &str = "The wallet is switched off.";
 
 /// Runs a command that asks the Secret Service. KDE's wallet service answers for it but is started only by a sign-in with the
 /// password, and no D-Bus file starts it for the Secret Service's own name: after an automatic or a fingerprint sign-in nobody
@@ -77,7 +77,7 @@ pub fn store(run: &mut dyn Runner, name: &str, value: &[u8]) -> Result<(), Strin
     }
     let label = format!("nisse: {name}");
     let out = ask(run, &argv(&["secret-tool", "store", "--label", &label, ATTRIBUTE, name]), Some(value))
-        .map_err(|e| if e == OFF { format!("{OFF}, so {name} was not saved.") } else { e })?;
+        .map_err(|e| if e == OFF { format!("The wallet is switched off, so {name} was not saved.") } else { e })?;
     if out.status == 0 {
         Ok(())
     } else {
@@ -89,7 +89,7 @@ pub fn store(run: &mut dyn Runner, name: &str, value: &[u8]) -> Result<(), Strin
 pub fn lookup(run: &mut dyn Runner, name: &str) -> Result<Vec<u8>, String> {
     valid_name(name)?;
     let out = ask(run, &argv(&["secret-tool", "lookup", ATTRIBUTE, name]), None)
-        .map_err(|e| if e == OFF { format!("{OFF}, so {name} could not be read.") } else { e })?;
+        .map_err(|e| if e == OFF { format!("The wallet is switched off, so {name} could not be read.") } else { e })?;
     if out.status == 0 && !out.stdout.is_empty() {
         Ok(out.stdout.into_bytes())
     } else {
@@ -128,8 +128,7 @@ fn property(run: &mut dyn Runner, path: &str, interface: &str, name: &str) -> Re
         run,
         &argv(&["busctl", "--user", "--json=short", "get-property", "org.freedesktop.secrets", path, interface, name]),
         None,
-    )
-    .map_err(|e| if e == OFF { format!("{OFF}.") } else { e })?;
+    )?;
     if out.status != 0 {
         return Err(out.stderr.trim().to_string());
     }
