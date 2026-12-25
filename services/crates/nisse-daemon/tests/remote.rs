@@ -198,13 +198,21 @@ async fn the_backoff_grows_but_never_past_its_limit() {
         &dir,
         fake_claude(&dir, "echo start >> \"$OUT/starts\"\nexit 1"),
     ));
+    // initial 20 ms doubling to at most 80 ms, so 12 starts have 11 waits of 20 + 40 + 9 * 80 = 780 ms between them.
+    // Without the limit the same waits would add up to 41 s. How fast the computer starts a process does not matter.
+    let began = std::time::Instant::now();
     remote.set_enabled(true).await;
-    // initial 20 ms doubling to at most 80 ms: in 1.2 s there are many more starts than a fixed 200 ms wait would give
-    tokio::time::sleep(Duration::from_millis(1200)).await;
+    while read(&dir, "starts").lines().count() < 12 {
+        assert!(
+            began.elapsed() < Duration::from_secs(20),
+            "{} starts in 20 s: the limit is not applied",
+            read(&dir, "starts").lines().count()
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let took = began.elapsed();
     remote.set_enabled(false).await;
-    let starts = read(&dir, "starts").lines().count();
-    assert!(starts >= 8, "{starts} starts in 1.2 s: the cap is not applied");
-    assert!(starts <= 60, "{starts} starts in 1.2 s: no backoff");
+    assert!(took >= Duration::from_millis(780), "12 starts in {took:?}: no backoff");
 }
 
 #[tokio::test]
