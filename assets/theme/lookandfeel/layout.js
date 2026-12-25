@@ -28,6 +28,11 @@ var kickoff = panel.addWidget("org.kde.plasma.kickoff")
 // restart on a real install (Bert's install notes, N-901o: the KDE icon came back)
 kickoff.currentConfigGroup = ["General"]
 kickoff.writeConfig("icon", "start-here")
+// The menu opens tall enough for its whole list of categories and one more. At Plasma's own first size (513 pixels at 100 percent) the last one missed
+// by a pixel or two and the list got a scroll bar (found 2026-12-25). A person who resizes the menu keeps their size.
+kickoff.currentConfigGroup = []
+kickoff.writeConfig("popupHeight", gridUnit * 30)
+kickoff.writeConfig("popupWidth", gridUnit * 36)
 
 var tasks = panel.addWidget("org.kde.plasma.icontasks")
 tasks.currentConfigGroup = ["General"]

@@ -20,6 +20,14 @@ elif ! sed -n '/^\[Wallet\]$/,/^\[/p' "$rc" | grep -q '^Enabled='; then
         printf '\n[Wallet]\nEnabled=false\n' >> "$rc"
     fi
 fi
+# No password also means that a lock screen would ask for one that does not exist: the live session does not lock itself. The lock service read its
+# settings before this script ran, so it is told to read them again.
+lock="$HOME/.config/kscreenlockerrc"
+if ! grep -qs '^Autolock=' "$lock"; then
+    [ ! -s "$lock" ] || printf '\n' >> "$lock"
+    printf '[Daemon]\nAutolock=false\nLockOnResume=false\n' >> "$lock"
+    busctl --user call org.freedesktop.ScreenSaver /ScreenSaver org.kde.screensaver configure >/dev/null 2>&1 || true
+fi
 src="${NISSE_LIVE_LAUNCHERS:-/usr/share/nisse/live}"
 desk="$HOME/Desktop"
 mkdir -p "$desk"

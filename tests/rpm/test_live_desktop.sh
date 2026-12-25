@@ -41,7 +41,22 @@ HOME="$tmp/live" NISSE_CMDLINE="rd.live.image" NISSE_LIVE_LAUNCHERS="$tmp/launch
 [ "$(grep -c '^\[Wallet\]$' "$tmp/live/.config/kwalletrc")" = 1 ] && sed -n '/^\[Wallet\]$/,/^\[/p' "$tmp/live/.config/kwalletrc" | grep -qx 'Enabled=false' \
     && ok "a [Wallet] group without Enabled gets it, in that group" || bad "Enabled=false is not in the one [Wallet] group: $(tr '\n' ' ' <"$tmp/live/.config/kwalletrc")"
 
-HOME="$tmp/installed" NISSE_CMDLINE="ro quiet" NISSE_LIVE_LAUNCHERS="$tmp/launchers" sh "$script"
+# the live person has no password, so a lock screen would ask for one that does not exist (found 2026-12-25: it came after five idle minutes, and the
+# lock service only reads the setting again when it is told to)
+mkdir -p "$tmp/bin"; printf '#!/bin/sh\necho "$*" >> "%s"\n' "$tmp/bus" > "$tmp/bin/busctl"; chmod +x "$tmp/bin/busctl"
+rm -rf "$tmp/live"; PATH="$tmp/bin:$PATH" HOME="$tmp/live" NISSE_CMDLINE="rd.live.image" NISSE_LIVE_LAUNCHERS="$tmp/launchers" sh "$script"
+[ "$(grep -v '^#' "$tmp/live/.config/kscreenlockerrc" 2>/dev/null | tr '\n' ' ')" = "[Daemon] Autolock=false LockOnResume=false " ] && ok "the live session does not lock itself, idle or after sleep" || bad "the live session locks itself"
+grep -qx -- '--user call org.freedesktop.ScreenSaver /ScreenSaver org.kde.screensaver configure' "$tmp/bus" 2>/dev/null && ok "the running lock service is told" || bad "the running lock service keeps its old setting"
+printf '[Daemon]\nAutolock=true\n' > "$tmp/live/.config/kscreenlockerrc"
+PATH="$tmp/bin:$PATH" HOME="$tmp/live" NISSE_CMDLINE="rd.live.image" NISSE_LIVE_LAUNCHERS="$tmp/launchers" sh "$script"
+[ "$(tr '\n' ' ' < "$tmp/live/.config/kscreenlockerrc")" = "[Daemon] Autolock=true " ] && ok "a lock setting that is already there is left alone" || bad "lock setting overwritten"
+printf '[Greeter]\nTheme=x\n' > "$tmp/live/.config/kscreenlockerrc"
+PATH="$tmp/bin:$PATH" HOME="$tmp/live" NISSE_CMDLINE="rd.live.image" NISSE_LIVE_LAUNCHERS="$tmp/launchers" sh "$script"
+grep -qx 'Autolock=false' "$tmp/live/.config/kscreenlockerrc" && grep -qx 'Theme=x' "$tmp/live/.config/kscreenlockerrc" && ok "a file with other lock screen settings gets this one too" || bad "another program's kscreenlockerrc stopped the switch-off"
+
+rm -f "$tmp/bus"
+PATH="$tmp/bin:$PATH" HOME="$tmp/installed" NISSE_CMDLINE="ro quiet" NISSE_LIVE_LAUNCHERS="$tmp/launchers" sh "$script"
+[ ! -e "$tmp/installed/.config/kscreenlockerrc" ] && [ ! -e "$tmp/bus" ] && ok "an installed system still locks" || bad "switched the lock off on an installed system"
 [ ! -e "$tmp/installed/.config/kwalletrc" ] && ok "on an installed system the wallet is left as it is" || bad "wrote a wallet setting on an installed system"
 [ ! -e "$tmp/installed/Desktop" ] && ok "on an installed system it does nothing" || bad "created a desktop on an installed system"
 

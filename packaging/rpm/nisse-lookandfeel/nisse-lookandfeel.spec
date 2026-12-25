@@ -3,7 +3,7 @@
 
 Name:           nisse-lookandfeel
 Version:        0.2
-Release:        14%{?dist}
+Release:        15%{?dist}
 Summary:        The nisse global themes and the system defaults for new users
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -98,6 +98,9 @@ install -pm 0644 %{nisse_root}/assets/theme/plasmalogin/defaults.conf %{buildroo
 %{_sysconfdir}/xdg/autostart/nisse-taskbar-pins.desktop
 
 %changelog
+* Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.2-15
+- The app menu opens tall enough for its category list, without a scroll bar
+
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-14
 - The layout sets the start button's icon itself where it creates the launcher, so the KDE icon does not come back after a restart (N-901o)
 

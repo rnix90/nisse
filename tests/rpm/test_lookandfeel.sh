@@ -169,6 +169,7 @@ for id in org.nisse.desktop org.nisse.desktop.light; do
 done
 # and the layout itself writes it where the launcher is created, so nothing else has to (N-901o)
 grep -q 'kickoff.writeConfig("icon", "start-here")' assets/theme/lookandfeel/layout.js || fail "layout.js does not set the start button icon where it creates the launcher"
+grep -q 'kickoff.writeConfig("popupHeight", gridUnit * 30)' assets/theme/lookandfeel/layout.js || fail "the app menu opens at Plasma's own height, where its category list just misses fitting"
 grep -q 'writeConfig("icon", "start-here")' assets/theme/lookandfeel/start-here-icon.js || fail "start-here-icon.js does not set the start-here icon"
 echo "ok   start button setup scripts match the one source file"
 

@@ -2,7 +2,7 @@
 # Live-session driver (from the N-105 look spike, made a tool by N-113). Boots the nisse ISO under QEMU on the Windows
 # host with the serial console on a TCP port, logs in as liveuser (empty password), runs shell commands in the guest and
 # takes screenshots through the QEMU monitor. The screenshot regression harness (regress.py) is built on it.
-# Gotchas found with it: the live session locks itself after about 5 minutes idle (prepare_session turns Autolock off),
+# Gotchas found with it: before 2026-12-25 the live session locked itself after 5 minutes idle (now nisse-live-desktop turns that off),
 # loginctl unlock-sessions asks polkit and swallows the next typed characters, and sudo needs a password in the live
 # session (extract RPMs into the home folder instead).
 """Live-session driver: boot the nisse ISO, log in over serial, run commands, take screenshots."""
@@ -51,12 +51,13 @@ def pick_base64(console_text):
     return base64.b64decode(best) if best else b""
 
 
-# No lock screen, no dimming, no screen off while the harness takes its time.
+# No dimming and no screen off while the harness takes its time. The lock screen is not switched off here: the live session does that itself
+# (nisse-live-desktop), and a harness that did it too hid for weeks that it had not.
 QUIET_SESSION = (
-    "kwriteconfig6 --file kscreenlockerrc --group Daemon --key Autolock false; "
-    "kwriteconfig6 --file kscreenlockerrc --group Daemon --key LockOnResume false; "
     "kwriteconfig6 --file powerdevilrc --group AC --group Display --key DimDisplayWhenIdle false; "
-    "kwriteconfig6 --file powerdevilrc --group AC --group Display --key TurnOffDisplayWhenIdle false; true"
+    "kwriteconfig6 --file powerdevilrc --group AC --group Display --key TurnOffDisplayWhenIdle false; "
+    "busctl --user call org.kde.Solid.PowerManagement /org/kde/Solid/PowerManagement org.kde.Solid.PowerManagement reparseConfiguration; "
+    "busctl --user call org.kde.Solid.PowerManagement /org/kde/Solid/PowerManagement org.kde.Solid.PowerManagement refreshStatus; true"
 )
 
 QEMU_DIR = Path("C:/Program Files/qemu")
@@ -282,7 +283,7 @@ class Vm:
         self.run("export HOME=/home/liveuser; unset XDG_CONFIG_DIRS; cd ~", 30)
 
     def prepare_session(self, desktop_timeout=240):
-        """Wait for the Plasma desktop, then write the environment file and switch off lock, dim and screen off."""
+        """Wait for the Plasma desktop, then write the environment file and switch off dim and screen off."""
         self.put("/tmp/env.sh", SESSION_ENV.encode())
         end = time.time() + desktop_timeout
         while time.time() < end:
