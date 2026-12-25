@@ -8,6 +8,7 @@ is joined to the computer by two virtual cables, one whose end here is called ta
   4  the port closes when the private network goes away
 
 Usage: python tools/vm/sync_check.py ISO OUTDIR(no spaces) NSROOT.tgz   (the usr/ trees of nisse-daemon, nisse-shell and nisse-panel plus usr/bin/device_probe)
+The word own in the tarball's place judges the image's own files; the device_probe program is then the fourth word.
 """
 import functools
 import http.server
@@ -21,6 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import livevm  # noqa: E402
+import ownfiles  # noqa: E402
 
 BUS = "busctl --user --json=short call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1"
 failed = 0
@@ -32,9 +34,9 @@ def check(name, good, seen=""):
     print(f"[sync_check] {'ok  ' if good else 'FAIL'} {name} {'' if good else seen}".encode("ascii", "backslashreplace").decode(), flush=True)
 
 
-def main(iso, out, tarball):
+def main(iso, out, tarball, probe=None):
     serve = Path(tempfile.mkdtemp(prefix="syserve"))
-    shutil.copy(tarball, serve / "ns.tgz")
+    shutil.copy(ownfiles.tarball(tarball, "home", probe), serve / "ns.tgz")
     server = http.server.ThreadingHTTPServer(("0.0.0.0", 8767), functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(serve)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     vm = livevm.Vm(iso, out, mem=4096)
@@ -49,7 +51,7 @@ def main(iso, out, tarball):
             return text
 
     def phone(args, timeout=60):
-        return sh(f"sudo -n ip netns exec phone $HOME/ns/usr/bin/device_probe {args}", timeout)
+        return sh(f"sudo -n ip netns exec phone $(ls $HOME/ns/device_probe $HOME/ns/usr/bin/device_probe 2>/dev/null | head -1) {args}", timeout)
 
     try:
         vm.login()
@@ -165,5 +167,5 @@ sleep 2
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2], sys.argv[3])
+    main(*sys.argv[1:5])
     sys.exit(1 if failed else 0)

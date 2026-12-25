@@ -3,6 +3,7 @@
 memory for docs/local-model.md. The live system is the harder case: what it writes sits in memory too.
 
 Usage: python tools/vm/offline_check.py ISO OUTDIR(no spaces) NSROOT.tgz [CORES] [MEGABYTES]   (NSROOT.tgz: the usr/ trees of nisse-daemon and nisse-local-model)
+The word own in the tarball's place judges the image's own files.
 """
 import functools
 import http.server
@@ -16,6 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import livevm  # noqa: E402
+import ownfiles  # noqa: E402
 
 BUS = "busctl --user --json=short call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1"
 MEMORY = ("free -m | awk '/^Mem/{print \"used\",$3,\"available\",$7} /^Swap/{print \"swap\",$3,\"of\",$2}' | tr '\\n' ' ';"
@@ -36,7 +38,7 @@ def check(name, good, seen=""):
 
 def main(iso, out, tarball, cores="2", mem="4096"):
     serve = Path(tempfile.mkdtemp(prefix="ofserve"))
-    shutil.copy(tarball, serve / "ns.tgz")
+    shutil.copy(ownfiles.tarball(tarball, "home"), serve / "ns.tgz")
     server = http.server.ThreadingHTTPServer(("0.0.0.0", 8768), functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(serve)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     vm = livevm.Vm(iso, out, mem=int(mem), extra_args=("-smp", cores))

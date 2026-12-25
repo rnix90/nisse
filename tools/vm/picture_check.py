@@ -3,6 +3,7 @@
 the packed-in model, even with another window on top of it. And a program that is not the daemon gets no picture from KWin.
 
 Usage: python tools/vm/picture_check.py ISO OUTDIR(no spaces) NSROOT.tgz   (NSROOT.tgz: the usr/ trees of nisse-daemon and nisse-local-model)
+The word own in the tarball's place judges the image's own files.
 """
 import functools
 import http.server
@@ -16,6 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import livevm  # noqa: E402
+import ownfiles  # noqa: E402
 
 BUS = "busctl --user --json=short call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1"
 PAGE = b"""<!doctype html><meta charset=ascii><title>Chat</title>
@@ -38,7 +40,7 @@ def check(name, good, seen=""):
 
 def main(iso, out, tarball):
     serve = Path(tempfile.mkdtemp(prefix="picserve"))
-    shutil.copy(tarball, serve / "ns.tgz")
+    shutil.copy(ownfiles.tarball(tarball, "home"), serve / "ns.tgz")
     server = http.server.ThreadingHTTPServer(("0.0.0.0", 8769), functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(serve)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     vm = livevm.Vm(iso, out, mem=6144)

@@ -2,6 +2,7 @@
 """Pictures of every page of the nisse panel in a live session (N-901r), with a conversation, a waiting approval and an audit log in it, made by the daemon's stand-in AI.
 
 Usage: python tools/vm/panel_shots.py ISO OUTDIR(no spaces) NSROOT.tgz   (the usr/ trees of nisse-daemon and nisse-panel)
+The word own in the tarball's place judges the image's own files.
 """
 import functools
 import http.server
@@ -15,13 +16,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import livevm  # noqa: E402
+import ownfiles  # noqa: E402
 
 BUS = "busctl --user --json=short call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1"
 
 
 def main(iso, out, tarball):
     serve = Path(tempfile.mkdtemp(prefix="psserve"))
-    shutil.copy(tarball, serve / "ns.tgz")
+    shutil.copy(ownfiles.tarball(tarball, "root"), serve / "ns.tgz")
     server = http.server.ThreadingHTTPServer(("0.0.0.0", 8772), functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(serve)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     vm = livevm.Vm(iso, out, mem=4096, tablet=True)

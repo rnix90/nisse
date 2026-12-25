@@ -3,6 +3,7 @@
 old one back; a version with an error is taken back by itself; and the recovery key brings the shipped desktop back.
 
 Usage: python tools/vm/own_shell_check.py ISO OUTDIR(no spaces) NSROOT.tgz   (the usr/ trees of nisse-shell, nisse-daemon and nisse-panel)
+The word own in the tarball's place judges the image's own files.
 """
 import functools
 import http.server
@@ -16,6 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import livevm  # noqa: E402
+import ownfiles  # noqa: E402
 
 BUS = "busctl --user --json=short --timeout=60 call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1"
 OWN = "$HOME/.local/share/plasma/plasmoids/org.nisse.columns"
@@ -34,7 +36,7 @@ def check(name, good, seen=""):
 
 def main(iso, out, tarball):
     serve = Path(tempfile.mkdtemp(prefix="osserve"))
-    shutil.copy(tarball, serve / "ns.tgz")
+    shutil.copy(ownfiles.tarball(tarball, "root"), serve / "ns.tgz")
     server = http.server.ThreadingHTTPServer(("0.0.0.0", 8771), functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(serve)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     vm = livevm.Vm(iso, out, mem=4096)
