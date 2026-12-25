@@ -39,7 +39,7 @@ iso_tree() { # DIR : a tree where build-iso.sh gets as far as running "kiwi"
     cp "$repo/build/build-iso.sh" "$1/build/"
     : > "$1/out/repo/repodata/repomd.xml"
     printf '#!/usr/bin/env bash\nexit 0\n' > "$1/build/render-kiwi.sh"
-    printf '#!/bin/sh\nexec "$@"\n' > "$1/bin/sudo"
+    printf '#!/bin/sh\nexec env -u TMPDIR "$@"\n' > "$1/bin/sudo"   # like the real one, which drops the caller's TMPDIR
     printf '#!/bin/sh\nexit 0\n' > "$1/bin/kiwi-ng"
     printf '#!/bin/sh\nexit 0\n' > "$1/bin/findmnt"   # no mounts by default
     chmod +x "$1/bin/sudo" "$1/bin/kiwi-ng" "$1/bin/findmnt"
@@ -64,6 +64,13 @@ rc=$?
 [ "$rc" -eq 0 ] && ok "build-iso.sh succeeds when kiwi's output directory is read-only (exit $rc)" || bad "build-iso.sh failed with a read-only kiwi output directory (exit $rc)"
 [ -s "$tmp/ok/out/nisse-live.iso" ] && ok "the ISO was delivered to out/nisse-live.iso" || bad "out/nisse-live.iso missing after a successful build"
 [ ! -e "$tmp/ok/out/nisse-live.iso.partial" ] && ok "no .partial file left behind" || bad "a .partial file was left behind"
+
+# mkfs.erofs keeps gigabytes of temporary files; in RAM-backed /tmp the packing step fails with "Input/output error" at the end of a 90 minute build
+iso_tree "$tmp/td"
+printf '#!/bin/sh\necho "${TMPDIR:-unset}" > tmpdir-seen\nmkdir -p out/kiwi-build && echo iso > out/kiwi-build/Nisse.iso\n' > "$tmp/td/bin/kiwi-ng"
+(cd "$tmp/td" && PATH="$tmp/td/bin:$PATH" bash build/build-iso.sh >/dev/null 2>&1)
+seen="$(cat "$tmp/td/tmpdir-seen" 2>/dev/null)"
+[ "$seen" = /var/tmp ] && ok "kiwi keeps its temporary files on disk ($seen)" || bad "kiwi's temporary files go to '$seen', not /var/tmp"
 
 # a mount under out/kiwi-build must stop the rm -rf, even when the repo path contains regex characters
 iso_tree "$tmp/a[b"

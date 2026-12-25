@@ -25,7 +25,8 @@ if findmnt -rn -o TARGET | grep -qF -- "$root/out/kiwi-build"; then
 fi
 sudo rm -rf out/kiwi-build
 
-sudo kiwi-ng --profile Nisse-Live --type iso system build \
+# Temporary files on disk: mkfs.erofs needs gigabytes, and RAM-backed /tmp runs full ("failed to commit fragment ... Input/output error").
+sudo env TMPDIR=/var/tmp kiwi-ng --profile Nisse-Live --type iso system build \
     --description out/kiwi-description --target-dir out/kiwi-build
 
 iso="$(ls out/kiwi-build/*.iso 2>/dev/null | head -1 || true)"
