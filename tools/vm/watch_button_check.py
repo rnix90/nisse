@@ -16,7 +16,8 @@ import livevm  # noqa: E402
 from PIL import Image  # noqa: E402
 
 BUS = "busctl --user --json=short call org.nisse.Daemon1 /org/nisse/Daemon1 org.nisse.Daemon1"
-BUTTON = (38, 14)  # from the window's corner at 100 percent: the program's icon, then the button
+PIN = 38  # KDE's own place for the pin at 100 percent, from the window's left edge: the program's icon, then the pin
+WATCH = -86  # AI Native's, from the right edge: the button, then minimize, maximize and close
 IDLE = 7 * 60
 failed = 0
 
@@ -36,26 +37,26 @@ def main(iso, out):
     sh = vm.detached
     watched = lambda: json.loads(sh(f"{BUS} ListWatched"))["data"][0]
 
-    def corner():
-        """Where Konsole's window is, as KWin says."""
+    def place(offset):
+        """The middle of the button there, in Konsole's window as KWin says."""
         found = sh("busctl --user --json=short call org.kde.KWin /WindowsRunner org.kde.krunner1 Match s konsole")
         window = re.search(r"\{[0-9a-f-]{36}\}", found).group(0)
         info = json.loads(sh(f"busctl --user --json=short call org.kde.KWin /KWin org.kde.KWin getWindowInfo s '{window}'"))["data"][0]
-        return int(info["x"]["data"]), int(info["y"]["data"])
+        left, top, width = (int(info[k]["data"]) for k in ("x", "y", "width"))
+        return left + offset + (width if offset < 0 else 0), top + 14
 
-    def button(name):
+    def button(name, offset=WATCH):
         """What is drawn in the button's place: nothing, gray or lit."""
-        x, y = corner()
+        x, y = place(offset)
         vm.shot(name)
-        area = Image.open(vm.out / name).convert("RGB").crop((x + 28, y + 4, x + 49, y + 25))
+        area = Image.open(vm.out / name).convert("RGB").crop((x - 10, y - 10, x + 11, y + 11))
         colors = [c for _, c in area.getcolors(1000)]
         if any(r > 180 and b < 110 for r, _, b in colors):
             return "lit"
         return "gray" if max(sum(c) for c in colors) - min(sum(c) for c in colors) > 120 else "nothing"
 
     def press():
-        x, y = corner()
-        vm.click(x + BUTTON[0], y + BUTTON[1])
+        vm.click(*place(WATCH))
         time.sleep(4)
         vm.point(640, 500)
         time.sleep(1)
@@ -67,7 +68,7 @@ def main(iso, out):
         vm.use_tablet()
         vm.bg("konsole")
         time.sleep(10)
-        seen = button("1-ordinary.png")
+        seen = button("1-ordinary.png", PIN)
         check("the ordinary desktop has no watch button, which could only pin the window", seen == "nothing", seen)
         sh("nisse-shell-mode set ai; sleep 20", 120)
         seen = button("2-ai-native.png")
@@ -81,7 +82,7 @@ def main(iso, out):
         seen, now = button("4-again.png"), watched()
         check("a second press takes it off", "konsole" not in now and seen == "gray", (seen, now))
         sh("nisse-shell-mode set traditional; sleep 20", 120)
-        seen = button("5-ordinary-again.png")
+        seen = button("5-ordinary-again.png", PIN)
         check("back in the ordinary desktop it is gone", seen == "nothing", seen)
         say(f"left alone for {IDLE} s")
         time.sleep(IDLE)
