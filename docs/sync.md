@@ -104,6 +104,34 @@ The same rule on both sides, for an item and for a choice, so the order things a
 The later time is kept even when both sides have the same state. Without that, three devices can end up different (`any_order_of_arrival_ends_the_same`). A time ahead of the
 receiver's clock is brought back to now, so one wrong clock cannot win for ever.
 
+## Schedule entries: a DRAFT, not built (N-940i)
+
+Nothing below exists on a computer yet, and it may change until N-940i is built. No calendar account is read: an entry was seen in a watched app or added by the person.
+
+Entries have calls of their own and are not a new `kind` of item. A launcher that does not know them never asks; a computer that does not know them refuses the call, so the launcher
+keeps its entries and tries again on a later connection (once for each connection: three refusals close it). An entry sent through `ApplyItems` would be counted as refused.
+
+| Call | Role | Answer |
+|---|---|---|
+| `EntriesSince(after, limit, wait_secs)` | any | `{"book","entries":[Entry + rev],"next","has_more"}`, with the rules of `ItemsSince`; its `book` and revisions are its own |
+| `ApplyEntries(entries)` | full | `{"added","updated","unchanged","refused"}`, at most 500 |
+
+    {"v":1,"id":"<32 hex>","title":"at most 160 characters","all_day":false,"start_ms":1798470000000,"end_ms":1798473600000,"first_day":"","last_day":"",
+     "origin":"caught|person","source":"com.example.mail","app":"Mail","recurring":false,"state":"shown|hidden","decided_ms":0,"changed_ms":1798070400000}
+
+- With a time: `start_ms`, and `end_ms` (0 when the end was not seen). All day: `all_day` is true, the times are 0, and `first_day` and `last_day` are dates (`2026-12-28`, both days
+  included), so the day does not move with the time zone.
+- `origin` says whether it was caught or added. For a caught one `source` is the app and `app` its name for people, from both sides; both are empty for one the person added.
+- `id`: random for one the person added; for a caught one a hash of the source, the title and the day it starts, so seeing it again changes the entry and does not add a second one.
+- `recurring` is how it looks to the AI. It is a hint to show, not a rule.
+- `state` and `decided_ms` follow "When two devices disagree", with hidden stronger than shown, so a Hide on either device holds on both. Deleting an added entry is a Hide.
+- The other fields come from the side with the later `changed_ms`; at the same moment the entry whose JSON sorts later wins. A time ahead of the receiver's clock is brought back to now.
+- An entry is removed seven days after it ended, or after it was hidden if that is later.
+- An entry with another `v`, `origin` or `state` is refused, not guessed at. Unknown field names are ignored.
+
+**What is left out** is decided on the computer, before anything is stored or sent: a colleague's time off and blocks that are not the person's own are never entries. A recurring one is
+judged, not dropped for being recurring, and what the person hid is shown to the judge as examples.
+
 ## Checks
 
 | Check | What it proves |
