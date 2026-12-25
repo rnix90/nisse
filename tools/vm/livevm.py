@@ -99,7 +99,7 @@ def qemu_command(iso, vars_file, mon_port, serial_port, mem, rtc_base=RTC_BASE, 
 
 
 class Vm:
-    def __init__(self, iso, out, mem=6144, rtc_base=RTC_BASE, disks=(), fresh_vars=True, tablet=False, extra_args=()):
+    def __init__(self, iso, out, mem=4096, rtc_base=RTC_BASE, disks=(), fresh_vars=True, tablet=False, extra_args=()):
         self.out = Path(out)
         self.out.mkdir(parents=True, exist_ok=True)
         self.buf = ""

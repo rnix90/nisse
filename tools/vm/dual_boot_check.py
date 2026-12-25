@@ -53,7 +53,7 @@ def main(iso, out, windisk, rpm=None):
     server = http.server.ThreadingHTTPServer(("0.0.0.0", 8770), functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(serve)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
-    vm = livevm.Vm(iso, out / "vm", disks=[disk])
+    vm = livevm.Vm(iso, out / "vm", mem=4096, disks=[disk])
     try:
         vm.login()
         vm.put("/tmp/env.sh", b"true\n")
@@ -76,7 +76,7 @@ def main(iso, out, windisk, rpm=None):
         vm.close()
 
     # what the menu starts by itself: Windows, after five seconds
-    vm = livevm.Vm(None, out / "vm", disks=[disk], fresh_vars=False)
+    vm = livevm.Vm(None, out / "vm", mem=4096, disks=[disk], fresh_vars=False)
     try:
         time.sleep(4)
         vm.shot("menu.png")
@@ -89,7 +89,7 @@ def main(iso, out, windisk, rpm=None):
     finally:
         vm.close()
 
-    vm = livevm.Vm(None, out / "vm", disks=[disk], fresh_vars=False)
+    vm = livevm.Vm(None, out / "vm", mem=4096, disks=[disk], fresh_vars=False)
     try:
         for _ in range(12):  # up to the first row, nisse, while the menu is there
             vm.monitor("sendkey up")
