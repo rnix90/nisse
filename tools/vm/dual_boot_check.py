@@ -17,6 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import install_disk  # noqa: E402
 import livevm  # noqa: E402
+from PIL import Image  # noqa: E402
 
 failed = 0
 USER = "tester"
@@ -78,8 +79,13 @@ def main(iso, out, windisk, rpm=None):
     # what the menu starts by itself: Windows, after five seconds
     vm = livevm.Vm(None, out / "vm", mem=4096, disks=[disk], fresh_vars=False)
     try:
-        time.sleep(4)
-        vm.shot("menu.png")
+        for _ in range(12):  # the firmware takes a moment: until the menu's background is drawn
+            time.sleep(1)
+            vm.shot("menu.png")
+            if Image.open(vm.out / "menu.png").convert("L").getpixel((5, 400)) > 20:
+                time.sleep(0.5)
+                vm.shot("menu.png")
+                break
         try:
             vm.expect("WINDOWS-STAND-IN-STARTED", 90)
             check("left alone, Windows starts", True)
@@ -118,8 +124,8 @@ def main(iso, out, windisk, rpm=None):
         else:
             say("the Windows partition does not open (BitLocker):", sums.strip()[-120:])
         cfg = root("cat /boot/grub2/grub.cfg")
-        # nisse's own row comes from its boot entry file; the other two are written in grub.cfg
-        rows = [r.strip() for r in re.findall(r"^(?:menuentry|submenu) .([^\x27\x22]+)", cfg, re.M)]
+        # nisse's own row comes from its boot entry file; the other two are written in grub.cfg, the last one inside an if (two spaces)
+        rows = [r.strip() for r in re.findall(r"^(?:  )?(?:menuentry|submenu) .([^\x27\x22]+)", cfg, re.M)]
         entry = root("cat /boot/loader/entries/*.conf | grep ^title")
         say("rows:", entry.strip(), rows)
         check("the menu has its three rows", "nisse" in entry and rows == ["Windows", "More Ways to Start"], rows)
