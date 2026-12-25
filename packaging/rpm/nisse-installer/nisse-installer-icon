@@ -5,8 +5,8 @@
 #   nisse-installer-icon [FILE]
 f="${1:-/usr/share/applications/liveinst.desktop}"
 [ -f "$f" ] || exit 0
-if grep -q '^Exec=/usr/bin/liveinst' "$f"; then
-    sed -i 's#^Exec=/usr/bin/liveinst.*#Exec=/usr/libexec/nisse/nisse-install-client#' "$f"
+if grep -qE '^Exec=(/usr/bin/)?liveinst( |$)' "$f"; then
+    sed -i -E 's#^Exec=(/usr/bin/)?liveinst( .*)?$#Exec=/usr/libexec/nisse/nisse-install-client#' "$f"
 elif ! grep -q '^Exec=/usr/libexec/nisse/nisse-install-client' "$f"; then
     echo "nisse-installer-icon: $f starts something else now: $(grep -m1 '^Exec=' "$f")" >&2
 fi

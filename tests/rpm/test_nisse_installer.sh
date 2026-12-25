@@ -71,9 +71,12 @@ if ask 1; then fail "Not Now does not stop the installer"; fi
 ask 254 || fail "a dialog that cannot be shown stops the install"
 printf 'vfat\nntfs\nbtrfs\n' > "$n/kinds"
 ask 1 && [ ! -e "$n/said" ] || fail "the notice speaks where nothing is locked"
-printf '[Desktop Entry]\nName=Install to Hard Drive\nExec=/usr/bin/liveinst\n' > "$n/icon.desktop"
-sh "$n/usr/libexec/nisse/nisse-installer-icon" "$n/icon.desktop"; sh "$n/usr/libexec/nisse/nisse-installer-icon" "$n/icon.desktop"
-grep -qx 'Exec=/usr/libexec/nisse/nisse-install-client' "$n/icon.desktop" || fail "the live desktop's icon does not open the installer through the notice"
+# anaconda-live's own file says "Exec=liveinst"; the full path is accepted too, in case a later version writes it
+for start in liveinst /usr/bin/liveinst; do
+    printf '[Desktop Entry]\nName=Install to Hard Drive\nExec=%s\n' "$start" > "$n/icon.desktop"
+    sh "$n/usr/libexec/nisse/nisse-installer-icon" "$n/icon.desktop"; sh "$n/usr/libexec/nisse/nisse-installer-icon" "$n/icon.desktop"
+    grep -qx 'Exec=/usr/libexec/nisse/nisse-install-client' "$n/icon.desktop" || fail "the live desktop's icon does not open the installer through the notice (Exec=$start)"
+done
 rm -rf "$n"
 out="$(rpmlint "$rpmf" 2>&1 || true)"
 echo "$out" | tail -3
