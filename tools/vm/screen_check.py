@@ -29,7 +29,7 @@ import firstboot_check  # noqa: E402
 import livevm  # noqa: E402
 import vmserver  # noqa: E402
 
-NEXT = "act click 835 644"
+NEXT = "act click 870 643"
 SETUP_STEPS = [
     ("welcome", "act click 640 396"),
     ("language", NEXT),

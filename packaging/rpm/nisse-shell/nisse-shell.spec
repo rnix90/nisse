@@ -5,7 +5,7 @@
 
 Name:           nisse-shell
 Version:        0.1
-Release:        14%{?dist}
+Release:        15%{?dist}
 Summary:        The AI Native shell: three columns instead of a desktop
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -17,6 +17,7 @@ BuildRequires:  ninja-build
 BuildRequires:  qt6-qtbase-devel
 BuildRequires:  qt6-qtdeclarative-devel
 BuildRequires:  kf6-kconfig-devel
+BuildRequires:  systemd-rpm-macros
 Requires:       plasma-workspace
 Requires:       kf6-kconfig
 Requires:       qt6-qtdeclarative
@@ -69,6 +70,12 @@ install -Dpm 0644 $shell/choice-shell-mode.toml %{buildroot}%{_datadir}/nisse/ch
 install -Dpm 0644 $shell/nisse-shell-mode.service %{buildroot}%{_userunitdir}/nisse-shell-mode.service
 install -Dpm 0644 $shell/86-nisse-shell.preset %{buildroot}%{_prefix}/lib/systemd/user-preset/86-nisse-shell.preset
 
+%post
+%systemd_user_post nisse-shell-mode.service
+
+%preun
+%systemd_user_preun nisse-shell-mode.service
+
 %files
 %license licenses/LICENSE
 %{_bindir}/nisse-shell-mode
@@ -87,6 +94,9 @@ install -Dpm 0644 $shell/86-nisse-shell.preset %{buildroot}%{_prefix}/lib/system
 %{_prefix}/lib/systemd/user-preset/86-nisse-shell.preset
 
 %changelog
+* Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-15
+- AI Native starts on an installed computer: the service that follows the choice made in setup was never enabled (N-940)
+
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-14
 - The headings of the AI Native desktop's three columns stand on one line (N-901r)
 - The title-bar watch button works: it listened for a signal KWin does not have (N-940b)

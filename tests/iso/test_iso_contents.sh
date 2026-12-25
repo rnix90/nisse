@@ -499,6 +499,15 @@ for unit in wireplumber.service pipewire-pulse.socket xdg-user-dirs.service; do
     [ "$state" = enabled ] || fail "user unit $unit is '$state' in the image, expected enabled"
 done
 
+# The image as it is, not the overlay above: the first boot applies the system presets, but nothing ever applies the presets of the person's session, so a nisse unit
+# that its own package did not enable stays off for good (AI Native's was, found 2026-12-25; the overlay hid it).
+nisse_units="$(sed -n 's/^enable //p' "$root"/usr/lib/systemd/user-preset/8[1-9]-nisse*.preset)"
+[ -n "$nisse_units" ] || fail "no nisse preset for the person's session in the image"
+for unit in $nisse_units; do
+    state="$(sudo systemctl --root="$root" --global is-enabled "$unit" 2>/dev/null || true)"
+    [ "$state" = enabled ] || fail "$unit is '$state' in the image itself: no session would ever start it"
+done
+
 # Package database checks: the release-repo-only decision (Qt 6.10) and Fedora's KDE release package is gone.
 case "$(rpmq -qf /usr/bin/pw-dump 2>/dev/null)" in pipewire-utils-*) ;; *) fail "pw-dump is not from pipewire-utils" ;; esac
 qt="$(rpmq -q --qf '%{version}' qt6-qtbase 2>/dev/null)" || fail "qt6-qtbase is not installed in the image"
