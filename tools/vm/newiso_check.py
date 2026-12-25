@@ -40,9 +40,6 @@ def main(iso, out):
         check("nothing listens on port 22", "listening=0" in text, text.strip()[-80:])
 
         text, _ = vm.sh("ls ~/Desktop 2>&1", 30)
-        lock, _ = vm.sh("cat ~/.config/kscreenlockerrc; grep -h ^Exec ~/Desktop/liveinst.desktop", 30)
-        check("the live session does not lock itself (its person has no password)", "Autolock=false" in lock, lock.strip()[-120:])
-        check("the installer icon opens the notice about a locked Windows first (N-901s)", "nisse-install-client" in lock, lock.strip()[-120:])
         check("the live desktop has the Install Claude Code launcher", "nisse-install-claude-code.desktop" in text, text.strip()[-120:])
         check("and Install to Hard Drive beside it", "liveinst.desktop" in text, text.strip()[-120:])
         text, _ = vm.sh("cat ~/.config/kscreenlockerrc; grep -h ^Exec ~/Desktop/liveinst.desktop", 30)

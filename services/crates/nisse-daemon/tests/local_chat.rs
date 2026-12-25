@@ -64,12 +64,14 @@ fn request(url: &str, session: &str, prompt: &str, chat_only: bool) -> RunReques
 
 async fn run(runner: &ClaudeCliRunner, req: RunRequest) -> Vec<RunEvent> {
     let (tx, mut rx) = mpsc::channel(64);
-    tokio::time::timeout(Duration::from_secs(10), runner.run(req, tx)).await.expect("hung");
-    let mut out = Vec::new();
-    while let Some(e) = rx.recv().await {
-        out.push(e);
-    }
-    out
+    let read = async {
+        let mut out = Vec::new();
+        while let Some(e) = rx.recv().await {
+            out.push(e);
+        }
+        out
+    };
+    tokio::time::timeout(Duration::from_secs(10), async { tokio::join!(runner.run(req, tx), read).1 }).await.expect("hung")
 }
 
 fn no_claude() -> ClaudeCliRunner {
@@ -147,4 +149,49 @@ fn a_late_answer_about_the_internet_leaves_things_as_they_were() {
     assert!(connectivity_after(Ok(None), Some(false)), "no NetworkManager: online");
     assert!(!connectivity_after(Ok(Some(1)), Some(true)));
     assert!(connectivity_after(Ok(Some(4)), Some(false)));
+}
+
+fn said(events: &[RunEvent]) -> String {
+    events.iter().filter_map(|e| if let RunEvent::Text(t) = e { Some(t.as_str()) } else { None }).collect()
+}
+
+fn line(text: &str) -> String {
+    json!({ "message": { "content": text }, "done": false }).to_string() + "\n"
+}
+
+// Found on the trial image of 2026-12-25: asked to read the screen, the small model wrote "h" on line after line. Nothing would have ended that but the person.
+#[tokio::test]
+async fn a_model_that_repeats_itself_is_stopped() {
+    let body: &'static str = Box::leak((line("The words are:\n") + &line("h\n").repeat(500) + "{\"done\":true}\n").into_boxed_str());
+    let (url, asked) = ollama("200 OK", body, Duration::ZERO).await;
+    let runner = no_claude();
+    let events = run(&runner, request(&url, "loop", "Read the screen.", true)).await;
+    let text = said(&events);
+    assert!(text.starts_with("The words are:\nh\n"), "{text}");
+    assert!(text.matches("h\n").count() < 30, "{} times", text.matches("h\n").count());
+    assert!(text.ends_with("\n\nThe local model began to repeat itself, so nisse stopped it."), "{text}");
+    assert!(matches!(events.last(), Some(RunEvent::Done)));
+    // the loop is not told to the model again: it would only start over
+    run(&runner, request(&url, "loop", "And now?", true)).await;
+    let told = asked.lock().unwrap()[1]["messages"][2]["content"].as_str().unwrap().to_string();
+    assert_eq!(told, "The words are:\nh");
+}
+
+#[tokio::test]
+async fn lines_that_differ_and_short_repeats_are_an_answer() {
+    let list: String = (1..60).map(|n| line(&format!("{n}. item\n"))).collect();
+    let body: &'static str = Box::leak((list + &line("ha\n").repeat(5) + &line("\n").repeat(5) + "{\"done\":true}\n").into_boxed_str());
+    let (url, _) = ollama("200 OK", body, Duration::ZERO).await;
+    let text = said(&run(&no_claude(), request(&url, "list", "Count.", true)).await);
+    assert!(text.contains("59. item") && !text.contains("repeat itself"), "{text}");
+}
+
+#[tokio::test]
+async fn an_answer_has_a_limit_and_says_when_it_reached_it() {
+    let body: &'static str = Box::leak((line("Once upon a time") + "{\"done\":true,\"done_reason\":\"length\"}\n").into_boxed_str());
+    let (url, asked) = ollama("200 OK", body, Duration::ZERO).await;
+    let text = said(&run(&no_claude(), request(&url, "long", "Tell a story.", true)).await);
+    let limit = asked.lock().unwrap()[0]["options"]["num_predict"].as_i64().unwrap_or(-1);
+    assert!((500..4096).contains(&limit), "{limit}: without one the model may write for ever");
+    assert_eq!(text, "Once upon a time\n\nThis is as long as the local model's answers get. Ask it to go on for more.");
 }

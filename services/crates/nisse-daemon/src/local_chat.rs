@@ -20,6 +20,26 @@ const QUIET: Duration = Duration::from_secs(300);
 const MEMORY: usize = 6000;
 const SESSIONS: usize = 20;
 const CONTEXT: u32 = 4096;
+/// The longest answer, in tokens: about a thousand words. Ollama itself has no limit, and a small model can fall into a loop that never ends.
+const ANSWER: u32 = 1500;
+/// So many lines the same, one after the other, are a loop and not an answer.
+const SAME_LINES: usize = 12;
+const REPEATS: &str = "\n\nThe local model began to repeat itself, so nisse stopped it.";
+const TOO_LONG: &str = "\n\nThis is as long as the local model's answers get. Ask it to go on for more.";
+
+/// The answer without its loop, when it ends in one: the last [`SAME_LINES`] whole lines are the same and not empty.
+fn before_the_loop(answer: &str) -> Option<&str> {
+    let whole = &answer[..answer.rfind('\n')?];
+    let mut lines = whole.rsplit('\n').map(str::trim);
+    let last = lines.next().filter(|l| !l.is_empty())?;
+    let same = 1 + lines.take_while(|l| *l == last).count();
+    if same < SAME_LINES {
+        return None;
+    }
+    // up to the end of the first of them
+    let extra: usize = whole.rsplit('\n').take(same - 1).map(|l| l.len() + 1).sum();
+    Some(&whole[..whole.len() - extra])
+}
 
 /// One message and its answer.
 type Exchange = (String, String);
@@ -69,7 +89,7 @@ impl LocalChat {
             messages.push(json!({ "role": "assistant", "content": a }));
         }
         messages.push(json!({ "role": "user", "content": question }));
-        let ask = json!({ "model": backend.model, "messages": messages, "stream": true, "options": { "num_ctx": CONTEXT } });
+        let ask = json!({ "model": backend.model, "messages": messages, "stream": true, "options": { "num_ctx": CONTEXT, "num_predict": ANSWER } });
         match stream(backend, &ask.to_string(), tx).await {
             Ok(answer) => self.remember(session, question.to_string(), answer),
             Err(why) => {
@@ -111,8 +131,15 @@ async fn stream(backend: &Backend, body: &str, tx: &Sender<RunEvent>) -> Result<
             if tx.send(RunEvent::Text(text.to_string())).await.is_err() {
                 return Ok(answer); // stopped by the person: closing the connection stops the model
             }
+            if let Some(kept) = text.contains('\n').then(|| before_the_loop(&answer)).flatten() {
+                let _ = tx.send(RunEvent::Text(REPEATS.to_string())).await;
+                return Ok(kept.to_string());
+            }
         }
         if v["done"].as_bool() == Some(true) {
+            if v["done_reason"] == "length" && !answer.is_empty() {
+                let _ = tx.send(RunEvent::Text(TOO_LONG.to_string())).await;
+            }
             return if answer.is_empty() { Err("it said nothing".into()) } else { Ok(answer) };
         }
     }
