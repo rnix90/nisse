@@ -126,6 +126,9 @@ def main(iso, out, windisk, rpm=None):
         cfg = root("cat /boot/grub2/grub.cfg")
         # nisse's own row comes from its boot entry file; the other two are written in grub.cfg, the last one inside an if (two spaces)
         rows = [r.strip() for r in re.findall(r"^(?:  )?(?:menuentry|submenu) .([^\x27\x22]+)", cfg, re.M)]
+        # written always, shown only while an update is on trial (nisse-rollback.cfg is there): not one of the three
+        rows = [r for r in rows if r != "Go Back to the Last Good Version"]
+        check("no update is on trial", "none" in root("ls /boot/grub2/nisse-rollback.cfg 2>/dev/null || echo none"))
         entry = root("cat /boot/loader/entries/*.conf | grep ^title")
         say("rows:", entry.strip(), rows)
         check("the menu has its three rows", "nisse" in entry and rows == ["Windows", "More Ways to Start"], rows)
