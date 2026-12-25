@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // N-940 task 2: applying the mode: reading the screen, writing the shell package, restarting plasmashell only when it changed. External programs are stand-in scripts.
 #![cfg(unix)]
-use nisse_shellmode::{apply, screen_width, Paths, Shell};
+use nisse_shellmode::{apply, follow, prepare, screen_width, Paths, Shell};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -236,4 +236,50 @@ fn without_plasmas_unit_the_shell_is_replaced_by_hand() {
     fs::write(p.system_dir.join("shell-mode"), "ai-native\n").unwrap();
     assert!(apply(&p).changed);
     assert!(rig.log("plasma.log").contains("--replace"));
+}
+
+// Found 2026-12-25 on a fresh install: the first login started KDE's desktop, and four seconds later the mode manager started it again with the other package. It was still
+// starting, and KDE showed its crash window over the first desktop a person ever sees. The package is now written before the desktop starts (ExecStartPre of its unit).
+#[test]
+fn prepare_writes_the_package_and_starts_nothing() {
+    let rig = Rig::new("prepare", &outputs(&[(1280, true, 1.0)]));
+    let p = rig.paths();
+    fs::write(p.system_dir.join("shell-mode"), "ai-native\n").unwrap();
+    assert!(prepare(&p));
+    assert!(rig.log("kwrite.log").contains("--file plasmashellrc --group Shell --key ShellPackage org.nisse.shell"));
+    assert!(!rig.dir.join("systemctl.log").exists() && !rig.dir.join("plasma.log").exists(), "nothing is started or restarted");
+    assert!(!rig.dir.join("busctl.log").exists(), "the panel and the title bar wait for the session");
+    let a = apply(&p);
+    assert!(a.shell == Shell::AiNative && !a.changed, "the running session has nothing left to switch");
+    assert!(!rig.dir.join("systemctl.log").exists());
+    assert!(!prepare(&p), "the second time there is nothing to write");
+}
+
+#[test]
+fn prepare_leaves_a_screen_it_cannot_read_as_it_was() {
+    let rig = Rig::new("prepare-blind", "not json");
+    let p = rig.paths();
+    fs::write(p.system_dir.join("shell-mode"), "ai-native\n").unwrap();
+    fs::write(p.state_dir.join("shell.active"), "org.nisse.shell\n").unwrap();
+    assert!(!prepare(&p));
+    assert!(!rig.dir.join("kwrite.log").exists());
+}
+
+#[test]
+fn a_switch_the_start_missed_waits_until_the_desktop_has_started() {
+    let rig = Rig::new("follow", &outputs(&[(1280, true, 1.0)]));
+    let p = rig.paths();
+    fs::write(p.system_dir.join("shell-mode"), "ai-native\n").unwrap();
+    let waited = std::cell::Cell::new(0);
+    let wait = || {
+        assert!(!rig.dir.join("systemctl.log").exists(), "waited before the restart, not after");
+        waited.set(waited.get() + 1);
+    };
+    follow(&p, wait);
+    assert_eq!(waited.get(), 1);
+    assert!(rig.log("systemctl.log").contains("--user restart plasma-plasmashell.service"));
+    follow(&p, wait);
+    assert_eq!(waited.get(), 1, "with nothing to switch it does not wait: the panel is pinned at once");
+    let blind = Rig::new("follow-blind", "not json");
+    follow(&blind.paths(), || panic!("a screen that cannot be read changes nothing"));
 }

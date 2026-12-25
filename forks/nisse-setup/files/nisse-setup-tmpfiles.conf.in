@@ -62,6 +62,7 @@ f /run/nisse-setup/.config/autostart/nisse-private-network-first.desktop 0644 - 
 L /run/nisse-setup/.config/systemd/user/nisse-daemon.service - - - - /dev/null
 L /run/nisse-setup/.config/systemd/user/nisse-fetch-claude.service - - - - /dev/null
 L /run/nisse-setup/.config/systemd/user/nisse-shell-mode.service - - - - /dev/null
+L /run/nisse-setup/.config/systemd/user/plasma-plasmashell.service.d/10-nisse-shell-mode.conf - - - - /dev/null
 
 # Recursively set the ownership of the home directory
 Z /run/nisse-setup 0750 nisse-setup nisse-setup - -

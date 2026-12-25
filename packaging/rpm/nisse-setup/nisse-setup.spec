@@ -130,7 +130,7 @@ cp -p %{_vpath_srcdir}/LICENSES/* licenses/
 
 %changelog
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-28
-- The setup account starts none of the five newer programs meant for a person (experience, graphics and hardware notices, handheld, private network) nor the shell mode service
+- The setup account starts none of the five newer programs meant for a person (experience, graphics and hardware notices, handheld, private network) nor the shell mode service, and its desktop is always the plain one
 
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-27
 - Back is greyed with Next while an install or download runs; a choice that depends on another (Sunshine's options) is greyed out while that one is off (N-901o)

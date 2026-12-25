@@ -188,22 +188,9 @@ pub fn apply(paths: &Paths) -> Applied {
     // that started after the shell switched still gets it. A panel that is not running is not an error.
     pin_panel(paths, shell == Shell::AiNative);
     sync_watch_button(paths, shell == Shell::AiNative);
-    let package = shell.package();
-    if paths.active_package() == package {
+    if !write_package(paths, shell.package()) {
         return Applied { shell, changed: false };
     }
-    let wrote = Command::new(&paths.kwriteconfig)
-        .args(["--file", "plasmashellrc", "--group", "Shell", "--key", "ShellPackage", package])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false);
-    if !wrote {
-        return Applied { shell, changed: false };
-    }
-    let _ = fs::create_dir_all(&paths.state_dir);
-    let _ = fs::write(paths.state_dir.join("shell.active"), format!("{package}\n"));
     // its own unit, so it is nobody's child, its log has a place, and the unit's state is true (N-940g)
     let unit = Command::new(&paths.systemctl).args(["--user", "restart", "plasma-plasmashell.service"]).stdout(Stdio::null()).stderr(Stdio::null()).status();
     if unit.is_ok_and(|s| s.success()) {
@@ -216,6 +203,44 @@ pub fn apply(paths: &Paths) -> Applied {
         });
     }
     Applied { shell, changed: true }
+}
+
+/// Writes the shell package for the choice in force, before Plasma's shell starts (the ExecStartPre of its unit). Nothing is restarted, and a screen that cannot be read
+/// leaves what was there. True when something was written.
+pub fn prepare(paths: &Paths) -> bool {
+    let width = screen_width(paths);
+    width.is_some() && write_package(paths, decide(&paths.effective_choice(), width).package())
+}
+
+/// One look of the watcher. A switch that `prepare` did not make waits first: Plasma's shell crashes when it is started again while it is still starting.
+pub fn follow(paths: &Paths, wait: impl FnOnce()) {
+    let width = screen_width(paths);
+    if width.is_none() {
+        return; // a probe failure must never flip a running session
+    }
+    if decide(&paths.effective_choice(), width).package() != paths.active_package() {
+        wait();
+    }
+    apply(paths);
+}
+
+/// Writes `ShellPackage` and remembers it. False when it is already the one in use, or could not be written.
+fn write_package(paths: &Paths, package: &str) -> bool {
+    if paths.active_package() == package {
+        return false;
+    }
+    let wrote = Command::new(&paths.kwriteconfig)
+        .args(["--file", "plasmashellrc", "--group", "Shell", "--key", "ShellPackage", package])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    if wrote {
+        let _ = fs::create_dir_all(&paths.state_dir);
+        let _ = fs::write(paths.state_dir.join("shell.active"), format!("{package}\n"));
+    }
+    wrote
 }
 
 /// Asks the running nisse panel to pin (the AI Native shell's third column) or unpin itself. False when the panel is not reachable.

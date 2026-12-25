@@ -2,15 +2,16 @@
 //! nisse-shell-mode: which shell this computer runs (N-940). Commands:
 //!   status                         the shell in force and why
 //!   apply                          switch the shell now if it is not the right one
+//!   prepare                        write the right shell for the start that follows (Plasma's own unit runs this first; restarts nothing)
 //!   set ai|traditional             the person's own AI Native preference (then applies it)
 //!   system ai-native|traditional|handheld   the install's answer (written by the install choice; does not restart anything)
 //!   system-status                  the install's answer
 //!   restore                        back to the shipped desktop, whatever was changed (the recovery key runs this; Meta+Ctrl+Backspace)
 //!   watch                          re-apply when the screen changes (the user unit runs this)
-use nisse_shellmode::{apply, decide, screen_width, Base, Paths, Shell};
+use nisse_shellmode::{apply, decide, follow, prepare, screen_width, Base, Paths, Shell};
 use nisse_shellmode::own_shell::OwnShell;
 use std::process::{Command, ExitCode};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 fn shell_name(s: Shell) -> &'static str {
     match s {
@@ -24,12 +25,13 @@ fn notice(title: &str, words: &str) {
     let _ = Command::new("notify-send").args(["--app-name", "nisse", "--icon", "nisse", title, words]).status();
 }
 
+/// Plasma's shell has started for certain this long after the watcher did.
+const SETTLE: Duration = Duration::from_secs(20);
+
 fn watch(paths: &Paths) -> ! {
+    let started = Instant::now();
     loop {
-        // a screen that cannot be read leaves the shell as it is: a probe failure must never flip a running session
-        if screen_width(paths).is_some() {
-            apply(paths);
-        }
+        follow(paths, || std::thread::sleep(SETTLE.saturating_sub(started.elapsed())));
         std::thread::sleep(Duration::from_secs(5));
     }
 }
@@ -51,6 +53,10 @@ fn main() -> ExitCode {
         ["apply"] => {
             let a = apply(&paths);
             println!("{}{}", shell_name(a.shell), if a.changed { " (switched)" } else { "" });
+            ExitCode::SUCCESS
+        }
+        ["prepare"] => {
+            prepare(&paths);
             ExitCode::SUCCESS
         }
         ["set", which @ ("ai" | "traditional")] => {
@@ -100,13 +106,14 @@ fn main() -> ExitCode {
         ["watch"] => {
             let own = OwnShell::from_env();
             if own.set_aside_if_outdated() {
+                std::thread::sleep(SETTLE);
                 own.restart_plasma();
                 notice("The Shipped Desktop Is Back", "nisse was updated, and your changes to the desktop were made for the earlier version. Ask for them again to have them on the new one.");
             }
             watch(&paths)
         }
         _ => {
-            eprintln!("usage: nisse-shell-mode status | apply | set ai|traditional | system ai-native|traditional|handheld | system-status | restore | watch");
+            eprintln!("usage: nisse-shell-mode status | apply | prepare | set ai|traditional | system ai-native|traditional|handheld | system-status | restore | watch");
             ExitCode::from(2)
         }
     }

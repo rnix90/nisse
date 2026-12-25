@@ -68,6 +68,7 @@ install -Dpm 0644 $shell/nisse-restore-desktop.desktop %{buildroot}%{_datadir}/k
 for f in $shell/module/qml/*.qml; do install -Dpm 0644 $f %{buildroot}%{_datadir}/nisse/shell/reference/$(basename $f); done
 install -Dpm 0644 $shell/choice-shell-mode.toml %{buildroot}%{_datadir}/nisse/choices.d/25-shell-mode.toml
 install -Dpm 0644 $shell/nisse-shell-mode.service %{buildroot}%{_userunitdir}/nisse-shell-mode.service
+install -Dpm 0644 $shell/plasma-plasmashell-prepare.conf %{buildroot}%{_userunitdir}/plasma-plasmashell.service.d/10-nisse-shell-mode.conf
 install -Dpm 0644 $shell/86-nisse-shell.preset %{buildroot}%{_prefix}/lib/systemd/user-preset/86-nisse-shell.preset
 
 %post
@@ -91,11 +92,14 @@ install -Dpm 0644 $shell/86-nisse-shell.preset %{buildroot}%{_prefix}/lib/system
 %dir %{_datadir}/nisse/choices.d
 %{_datadir}/nisse/choices.d/25-shell-mode.toml
 %{_userunitdir}/nisse-shell-mode.service
+%dir %{_userunitdir}/plasma-plasmashell.service.d
+%{_userunitdir}/plasma-plasmashell.service.d/10-nisse-shell-mode.conf
 %{_prefix}/lib/systemd/user-preset/86-nisse-shell.preset
 
 %changelog
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-15
 - AI Native starts on an installed computer: the service that follows the choice made in setup was never enabled (N-940)
+- The mode is written before Plasma's shell starts: switching it at the login crashed the shell (N-940)
 
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-14
 - The headings of the AI Native desktop's three columns stand on one line (N-901r)
