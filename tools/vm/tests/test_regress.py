@@ -271,3 +271,15 @@ def test_the_lock_screens_big_clock_and_date_are_masked(tmp_path):
     seed(tmp_path / "golden", ["lock"])
     seed(tmp_path / "actual", ["lock"], block=(450, 80, 830, 250))
     assert regress.evaluate(tmp_path / "actual", tmp_path / "golden", ["lock"])[0].status == "pass"
+
+
+def test_a_program_is_waited_for_until_it_has_drawn():
+    # 2026-12-25: with an image being built beside the test, the browser, the mail program and the installer were photographed as an empty desktop
+    desktop = Image.new("RGB", SIZE, (20, 20, 30))
+    half, whole = desktop.copy(), desktop.copy()
+    half.paste((90, 90, 90), (100, 100, 900, 600))
+    whole.paste((250, 250, 250), (100, 100, 900, 600))
+    looks, slept = [desktop, desktop, half, whole, whole], []
+    assert regress.wait_until_drawn(lambda: looks.pop(0), desktop, slept.append)
+    assert looks == [] and len(slept) == 4
+    assert not regress.wait_until_drawn(lambda: desktop, desktop, slept.append, tries=3), "a program that never opens is not waited for without end"

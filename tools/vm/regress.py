@@ -252,6 +252,8 @@ def capture(vm, out_dir, only=None):
         elif s.action == "lock":
             vm.sh(LOCK, 30)
         _t.sleep(s.wait)
+        if s.launch and "desktop" in raw:
+            wait_until_drawn(lambda: Image.open(vm.shot(f"raw_{s.name}.png")).convert("RGB"), raw["desktop"], _t.sleep)
         if s.after:
             vm.sh(s.after, 30)
             _t.sleep(2)
@@ -268,6 +270,21 @@ def capture(vm, out_dir, only=None):
     vm.sh(CLOSE, 30)
     for name, img in build_screens(raw).items():
         img.save(out_dir / f"{name}.png")
+
+
+def wait_until_drawn(shoot, desktop, sleep, tries=30):
+    """Until a program's window is there and has stopped changing, for a host that is busy with something else (the fixed waits were measured on an idle one). A screen that
+    never settles is taken as it is after `tries` looks, three seconds apart."""
+    masks = [imgdiff.box_from_fractions(m, desktop.size) for m in APP_MASKS]
+    last = None
+    for _ in range(tries):
+        now = shoot()
+        opened = imgdiff.compare(now, desktop, masks=masks).fraction > 0.05
+        if opened and last is not None and imgdiff.compare(now, last, masks=masks).fraction < 0.002:
+            return True
+        last = now
+        sleep(3)
+    return False
 
 
 def report(rows, out_dir):
