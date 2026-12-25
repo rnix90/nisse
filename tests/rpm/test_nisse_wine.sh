@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../.."
 fail=0
 ok() { echo "ok   $*"; }
 bad() { echo "FAIL $*"; fail=$((fail + 1)); }
-newest() { find out/rpmbuild -name "$1-[0-9]*.rpm" ! -name '*.src.rpm' | sort -V | tail -1; }
+newest() { find out/rpmbuild/RPMS -name "$1-[0-9]*.rpm" ! -name '*.src.rpm' | sort -V | tail -1; }
 umu="$(newest umu-launcher)"; srt="$(newest nisse-steam-runtime)"; ge="$(newest nisse-proton-ge)"; wine="$(newest nisse-wine)"
 for r in "$umu" "$srt" "$ge" "$wine"; do [ -n "$r" ] && ok "built: $(basename "$r") ($(du -h "$r" | cut -f1))" || bad "a package is not built"; done
 [ -n "$umu$srt$ge$wine" ] && [ "$fail" -eq 0 ] || { echo "FAILED: $fail"; exit 1; }
