@@ -100,11 +100,12 @@ Items, the watch list and the widget choices are the same on paired devices, ove
 
 ## The title-bar watch button (N-940b, built 2026-12-24)
 
-Every window's title bar carries a magnifying glass with a sparkle in it: grey until the window's app is on the watch list, the Ember accent after. A click toggles it.
+In AI Native every window's title bar carries a magnifying glass with a sparkle in it: grey until the window's app is on the watch list, the Ember accent after. A click toggles it.
 
 - **The glyph.** nisse carries a patched `plasma-breeze` (`packaging/rpm/plasma-breeze-nisse`, one patch, built with `tools/rpm/mock-build-patched.sh plasma-breeze`, checked against
-  Fedora's version by `tools/rpm/check-patched-current.sh` like the kf6-kio and dolphin patches). It redraws Breeze's "on all desktops" pin as the watch button and keeps it visible
-  with one desktop (KDecoration hides the pin then). The decoration needs no other change.
+  Fedora's version by `tools/rpm/check-patched-current.sh` like the kf6-kio and dolphin patches). While `nisse-watch-buttonEnabled` is on in `kwinrc` it draws
+  Breeze's "on all desktops" pin as the watch button and keeps it visible with one desktop (KDecoration hides the pin then); otherwise the pin is KDE's own. The first build of the patch
+  drew the glass everywhere, so in the ordinary desktop, where the script does not run, it looked like a watch button and only pinned the window (found on the image of 2026-12-25). The decoration needs no other change.
 - **The press.** The KWin script `nisse-watch-button` (`packaging/rpm/nisse-shell/kwin/`) hears the window go on all desktops (the pin's own effect) and calls `WatchApp` (or
   `UnwatchApp` for a press on a lit button) on the nisse daemon with the window's desktop file name. It keeps every window in step with `ListWatched` (on start, after each press, every
   5 seconds), so a change made in the New Messages widget shows on the buttons. A window with no desktop file name, or a dialog, has its press undone and nothing is watched.

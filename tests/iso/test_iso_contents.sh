@@ -887,6 +887,7 @@ others="$(sudo grep -rl 'nisse-sync' "$root/etc/firewalld" "$root/usr/lib/firewa
 # the patched plasma-breeze (N-940b): the title-bar pin is drawn as the watch button; Fedora's build would show a pin the KWin script turns into a watch call for nothing
 rel="$(rpm --root "$root" -q --qf '%{RELEASE}' plasma-breeze 2>/dev/null || true)"
 case "$rel" in *nisse*) ;; *) fail "the image's plasma-breeze is '$rel', not nisse's patched rebuild: the title bar has no watch button (N-940b)" ;; esac
+sudo grep -rqaF 'nisse-watch-buttonEnabled' "$root/usr/lib64/qt6/plugins/org.kde.kdecoration3/" || fail "the title bar draws the watch button where its script does not run: it would only pin the window (N-940b)"
 [ -f "$root/usr/share/kwin/scripts/nisse-watch-button/contents/code/main.js" ] && [ -f "$root/usr/share/kwin/scripts/nisse-watch-button/metadata.json" ] || fail "the title-bar watch button's KWin script is not in the image (N-940b)"
 [ -x "$root/usr/bin/spectacle" ] || fail "spectacle is missing, so screen control cannot take pictures (N-621)"
 # N-308a: an installed nisse holds Qt and Plasma and takes the other updates. The list is written out by hand, so every
