@@ -15,7 +15,7 @@ Sources: [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-
 
 ## Doing it
 
-A test build for the daily channel, on the computer where `gh` is signed in, after the packages are built (in the build VM) and the commit is pushed:
+A test build for the daily channel, on the computer where `gh` is signed in, after the packages are in the build VM (built there, or handed over from the second computer, `docs/build-host.md`) and the commit is pushed:
 
     tools/release/daily.sh --dry-run    # says what would be sent
     tools/release/daily.sh              # public from here on

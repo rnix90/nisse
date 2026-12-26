@@ -48,6 +48,7 @@ and shape; the ledger is the queue. Check the ledger structure with `python tool
 ## Tooling notes
 
 - The ISO is built by kiwi-ng in a Fedora 44 build VM (QEMU) on the Windows host; helpers: `tools/build/vm.sh`,
-  `tools/build/build-iso.sh`; see `docs/build-host.md`. A full build is about 33 minutes.
+  `build/build-iso.sh`; see `docs/build-host.md`. A full build is about 33 minutes. Builds go to the second computer first
+  (`tools/build/runner.sh`, same document); the VM signs, publishes and is the fallback.
 - The Bash tool collapses backslashes: write files containing them with Write or Edit. Never `pkill -f` over ssh.
 - Brand art review page: `docs/brand-art.md`. Never delete its out directory by hand (it holds the comments).

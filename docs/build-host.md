@@ -21,6 +21,27 @@ on that machine and installing it needs admin rights and a reboot, so the VM was
     bash tools/build/vm.sh pull out/nisse-live.iso .     # fetch a build result
     powershell -File tools/build/build-vm.ps1 stop       # when the work is done: it holds up to 16 GB of memory
 
+## The second computer
+
+Since 2026-12-26 builds run on a second computer with the command `htpc-build` (its own project), so that the desktop stays free. The VM signs and
+publishes, because the daily key stays there, and is the fallback for builds. `tools/build/runner.sh` is the way in:
+
+    git add -A                                                       # new files come along only when they are staged
+    bash tools/build/runner.sh run -- tools/rpm/build-rpm.sh NAME    # one package, for a test build over the air
+    bash tools/build/runner.sh run --out out/nisse-live.iso -- bash build/build-all.sh     # everything and the ISO, about 47 min
+    bash tools/build/runner.sh run -- bash tests/rpm/test_NAME.sh    # a test
+    bash tools/build/runner.sh hand-over                             # VM running: gives it the packages; then tools/release/daily.sh
+
+- It waits, or freezes a running build, while somebody uses that computer, and goes on after 5 quiet minutes: run long builds in the background.
+  `htpc-build status`, `log ID`, `cancel ID` and `fetch ID FOLDER` look after a job.
+- Results land in `D:\nisse-build-vm\runner\nisse\out`; every `run` empties that folder first, so move an ISO that is to be kept.
+- `out/new` holds only what that build made. `hand-over` leaves a package alone that is published already: a full build makes all of them again,
+  and `publish.py` refuses other contents under a published version.
+- `build-all.sh` does not build seven packages the ISO needs (moonlight-qt, sunshine, nisse-ollama, nisse-model-qwen3-vl, nisse-proton-ge,
+  nisse-steam-runtime, umu-launcher). The second computer has copies; when one gets a new version, it has to be built or copied there too.
+- No key goes there: its copy is made from what git tracks. It has no SELinux and has not made an image that was started yet, so
+  **start the first ISO it builds in a VM** before it goes on a stick.
+
 ## Keep it small
 
 The disk file grows and does not shrink by itself. `build-vm.ps1 start` passes `discard=unmap`, so the VM's weekly trim lets the
