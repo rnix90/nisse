@@ -52,3 +52,4 @@ addresses as on GitHub, and tries `upload` against a stand-in `gh` and a local g
 - The updates are counted once a day and offered in "Updates Are Ready". To take them at once: "Update nisse" in the menu, or `sudo nisse-apply-updates run --reboot` (a snapshot first, checked at the next start,
   undone if that fails; `docs/safe-apply.md`).
 - Checked over the air 2026-12-26 with `tools/vm/ota_check.py`: an installed 1225c joined, took the build and Fedora's own updates (12 minutes), and its next start was verified.
+- "Update nisse" was used for real there too (the password typed on the keyboard, in AI Native at 90 %): a build of two packages was on in seconds, and the start after it was verified.
