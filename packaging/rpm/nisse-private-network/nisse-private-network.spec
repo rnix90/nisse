@@ -5,7 +5,7 @@
 
 Name:           nisse-private-network
 Version:        0.1
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        The private network step: Tailscale, Cloudflare WARP or a VPN file
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -75,6 +75,9 @@ install -Dpm 0644 %{SOURCE9} "%{buildroot}%{_prefix}/lib/systemd/user/app-com.cl
 %config(noreplace) %{_sysconfdir}/xdg/autostart/nisse-private-network-first.desktop
 
 %changelog
+* Sat Dec 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-4
+- The first login's offer comes sooner after nisse's setup window is closed
+
 * Sat Dec 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
 - The first login opens no window by itself: one notice offers the sign-in after nisse's own setup window is closed, and WARP's own window waits until it is signed in
 - WARP: the team name is asked in a box, and a team can sign in again (warp-cli has no teams-enroll any more); no password is asked for a service that already runs

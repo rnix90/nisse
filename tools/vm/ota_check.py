@@ -111,7 +111,8 @@ def main(argv=None):
                 time.sleep(10)
             facts["behind"] = guest.marked(BEHIND, 300).strip()
             facts["after"] = guest.marked(OURS)
-            facts["failed_units"] = " ".join(guest.marked("systemctl --failed --no-legend --plain | cut -d' ' -f1").split())
+            # mcelog fails in these machines, which have no machine-check hardware (docs/install-harness.md)
+            facts["failed_units"] = " ".join(guest.marked("systemctl --failed --no-legend --plain | cut -d' ' -f1 | grep -vx mcelog.service").split())
     finally:
         vm.close()
     old, new = set(facts.get("before", "").split()), set(facts.get("after", "").split())

@@ -228,7 +228,8 @@ pub fn tell_if_narrow(paths: &Paths, width: Option<u32>, again: bool, tell: impl
     let instead = if choice.base == Base::Handheld { "Handheld" } else { "the Traditional Desktop" };
     tell(
         "AI Native Can't Start on This Screen",
-        &format!("It needs {MIN_WIDTH} pixels across and this screen has {width}, so you have {instead}. AI Native starts by itself once every screen in use is wide enough. A lower Scale in the display settings also makes room."),
+        // short on purpose: on a 600 pixel high screen a longer notice leaves Plasma no room for the next one with buttons, and it stays hidden (seen 2026-12-26)
+        &format!("It needs {MIN_WIDTH} pixels across and this screen has {width}, so you have {instead}. A wider screen or a lower display Scale starts it."),
     );
     let _ = fs::create_dir_all(&paths.state_dir);
     let _ = fs::write(told, "");

@@ -85,6 +85,8 @@ def first_login(guest, facts, width, height):
         facts["offer_over_setup"] = "You picked it in setup" in guest.marked("cat /tmp/notices.txt")
         guest.run("pkill -u $NAME -x nisse-welcome")          # the person closes it
         time.sleep(12)
+        vm.shot("79-first-notice.png")
+        time.sleep(32)                  # the reason AI Native is not there comes after the private network's offer
     vm.shot("80-notices.png")
     facts["notices"] = guest.marked("grep string /tmp/notices.txt")
 

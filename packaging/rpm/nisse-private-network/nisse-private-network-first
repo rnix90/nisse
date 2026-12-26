@@ -13,8 +13,8 @@ case "$pick" in
     vpn) name="Your VPN" ;;
     *) exit 0 ;;
 esac
-sleep "${NISSE_FIRST_WAIT:-25}"
-while ${NISSE_PGREP:-pgrep} -u "$(id -u)" -x nisse-welcome >/dev/null 2>&1; do sleep "${NISSE_FIRST_POLL:-5}"; done
+sleep "${NISSE_FIRST_WAIT:-20}"
+while ${NISSE_PGREP:-pgrep} -u "$(id -u)" -x nisse-welcome >/dev/null 2>&1; do sleep "${NISSE_FIRST_POLL:-2}"; done
 now="$(nisse-private-network status 2>/dev/null)"
 mkdir -p "$state" && : > "$mark"
 case "$now" in

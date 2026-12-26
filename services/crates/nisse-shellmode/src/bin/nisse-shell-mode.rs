@@ -30,6 +30,9 @@ fn loud_notice(title: &str, words: &str) {
     let _ = Command::new("notify-send").args(["--app-name", "nisse", "--icon", "nisse-assistant", "--urgency", "critical", title, words]).status();
 }
 
+/// How long after nisse's setup window closed (or after the login, when there is none).
+const AFTER_SETUP: Duration = Duration::from_secs(30);
+
 fn setup_window_open() -> bool {
     Command::new("pgrep").args(["-u", &std::env::var("USER").unwrap_or_default(), "-x", "nisse-welcome"]).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
 }
@@ -39,11 +42,16 @@ const SETTLE: Duration = Duration::from_secs(20);
 
 fn watch(paths: &Paths) -> ! {
     let started = Instant::now();
+    let mut quiet_since = started;
     loop {
         let settle = || std::thread::sleep(SETTLE.saturating_sub(started.elapsed()));
         let width = follow(paths, settle);
-        // Plasma's shell has to be there to show the notice, and it would lie over the buttons of nisse's own first window (the tour, the AI's setup)
-        if started.elapsed() > SETTLE && !setup_window_open() {
+        // Plasma's shell has to be there to show the notice, and it would lie over the buttons of nisse's own first window (the tour, the AI's setup). When that closes, the
+        // private network's offer goes first (nisse-private-network-first)
+        if setup_window_open() {
+            quiet_since = Instant::now();
+        }
+        if started.elapsed() > SETTLE && quiet_since.elapsed() > AFTER_SETUP {
             tell_if_narrow(paths, width, false, loud_notice);
         }
         std::thread::sleep(Duration::from_secs(5));

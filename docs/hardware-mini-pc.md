@@ -17,6 +17,7 @@ network addresses. Facts come from Bert (2026-12-21) unless marked otherwise; N-
 | Part | Fact | Source |
 |------|------|--------|
 | CPU | Intel Celeron N2930, 4 cores at 1.83 GHz (Bay Trail-M, Silvermont, the Atom core of 2014: SSE4.2, no AVX) | the BIOS screen |
+| Screen | 1024 x 600: under the 1080 AI Native needs, so it shows the Traditional Desktop and says why (N-940j) | Bert, 2026-12-21 and 2026-12-26 |
 | Memory | 4096 MB DDR3L at 1333 MHz | the BIOS screen |
 | Firmware | American Megatrends Aptio Setup Utility 2.17.1249, BIOS version M05_NU91-SE dated 2017-09-22, with a TXE firmware (01.01.04.1145) | the BIOS screen |
 | Disk | mSATA SSD, size not recorded | Bert |
