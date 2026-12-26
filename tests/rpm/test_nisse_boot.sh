@@ -7,7 +7,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 
 rpmf="$(ls -v out/rpmbuild/RPMS/noarch/nisse-boot-[0-9]*.rpm 2>/dev/null | tail -1 || true)"
 [ -n "$rpmf" ] || fail "nisse-boot RPM not found (run tools/rpm/build-rpm.sh nisse-boot)"
-member() { rpm2cpio "$rpmf" | cpio -i --to-stdout --quiet "./$1"; }
+member() { local t; t="$(mktemp)"; rpm2cpio "$rpmf" | cpio -i --to-stdout --quiet "./$1" > "$t"; cat "$t"; rm -f "$t"; }   # through a file: "member | grep -q" would cut cpio off (SIGPIPE)
 
 files="$(rpm -qlp "$rpmf")"
 for f in /usr/bin/nisse-boot /usr/libexec/nisse/nisse-boot-setup /etc/grub.d/07_nisse_graphics /etc/grub.d/10_nisse_basic /etc/grub.d/09_nisse_fallback /etc/grub.d/09_nisse_menu /etc/grub.d/20_nisse_windows /usr/libexec/nisse/nisse-boot-dual \

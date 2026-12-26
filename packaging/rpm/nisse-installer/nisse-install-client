@@ -6,5 +6,6 @@
 set -- WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP XDG_RUNTIME_DIR
 systemctl --user import-environment "$@" 2>/dev/null
 dbus-update-activation-environment --systemd "$@" 2>/dev/null
-"${NISSE_INSTALL_NOTICE:-/usr/libexec/nisse/nisse-install-notice}" || exit 0
+"${NISSE_INSTALL_NOTICE:-/usr/libexec/nisse/nisse-install-notice}"
+[ $? -ne 1 ] || exit 0   # 1 is the person's Not Now; a notice that cannot run must not stop an install
 exec "${NISSE_LIVEINST:-/usr/bin/liveinst}"

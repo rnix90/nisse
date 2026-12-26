@@ -77,14 +77,24 @@ for cmd in systemctl dbus-update-activation-environment; do
     printf '#!/bin/sh\necho "%s $*" >> "%s"\n' "$cmd" "$work/calls" > "$fake/$cmd"; chmod +x "$fake/$cmd"
 done
 printf '#!/bin/sh\necho "liveinst" >> "%s"\n' "$work/calls" > "$fake/liveinst"; chmod +x "$fake/liveinst"
+notice() { printf '#!/bin/sh\necho notice >> "%s"\nexit %s\n' "$work/calls" "$1" > "$fake/notice"; chmod +x "$fake/notice"; }
+notice 0
+export NISSE_INSTALL_NOTICE="$fake/notice"
 PATH="$fake:$PATH" NISSE_LIVEINST="$fake/liveinst" WAYLAND_DISPLAY=wayland-0 DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 sh "$c"
-[ "$(cut -d' ' -f1 "$work/calls" | tr '\n' ' ')" = "systemctl dbus-update-activation-environment liveinst " ] && ok "the client hands the display to the user manager and the bus first, then starts the installer" || bad "client calls: $(cat "$work/calls")"
+[ "$(cut -d' ' -f1 "$work/calls" | tr '\n' ' ')" = "systemctl dbus-update-activation-environment notice liveinst " ] && ok "the client hands the display to the user manager and the bus first, shows the notice, then starts the installer" || bad "client calls: $(cat "$work/calls")"
 grep -q '^systemctl --user import-environment .*WAYLAND_DISPLAY' "$work/calls" && grep -q '^systemctl --user import-environment .*DISPLAY' "$work/calls" && ok "it imports WAYLAND_DISPLAY and DISPLAY into the user manager" || bad "import-environment: $(cat "$work/calls")"
 grep -q '^dbus-update-activation-environment --systemd .*WAYLAND_DISPLAY' "$work/calls" && ok "and into the bus activation environment" || bad "dbus-update-activation-environment: $(cat "$work/calls")"
 # a failing helper must not stop the installer
 printf '#!/bin/sh\nexit 1\n' > "$fake/systemctl"; : > "$work/calls"
 PATH="$fake:$PATH" NISSE_LIVEINST="$fake/liveinst" WAYLAND_DISPLAY=wayland-0 DISPLAY=:0 sh "$c"
 grep -qx 'liveinst' "$work/calls" && ok "the installer still starts when the environment handoff fails" || bad "the installer did not start after a failed handoff: $(cat "$work/calls")"
+# only the person's Not Now (exit 1) stops the installer (N-901s); a notice that is missing or breaks does not
+notice 1; : > "$work/calls"
+PATH="$fake:$PATH" NISSE_LIVEINST="$fake/liveinst" sh "$c"; rc=$?
+[ "$rc" = 0 ] && ! grep -qx 'liveinst' "$work/calls" && ok "Not Now in the notice: the installer does not start" || bad "Not Now: rc=$rc, $(cat "$work/calls")"
+rm "$fake/notice"; : > "$work/calls"
+PATH="$fake:$PATH" NISSE_LIVEINST="$fake/liveinst" sh "$c" 2>/dev/null
+grep -qx 'liveinst' "$work/calls" && ok "the installer still starts when the notice cannot run" || bad "a notice that cannot run stops the installer"
 
 # the unit
 u="$dir/nisse-install-mode.service"

@@ -3,7 +3,7 @@
 
 Name:           nisse-installer
 Version:        0.1
-Release:        8%{?dist}
+Release:        9%{?dist}
 Summary:        The nisse profile for the Anaconda installer
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -88,6 +88,9 @@ install -Dpm 0644 %{nisse_root}/docs/install-only-start.md %{buildroot}%{_docdir
 %doc %{_docdir}/nisse-installer/install-only-start.md
 
 %changelog
+* Sat Dec 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-9
+- The installer starts even when the notice about BitLocker cannot run; only Not Now stops it
+
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-8
 - The live desktop's Install to Hard Drive icon really opens the notice first: anaconda-live's file names the installer without its folder, so the rewrite never matched (N-901s)
 

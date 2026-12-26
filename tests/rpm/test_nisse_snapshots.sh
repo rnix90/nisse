@@ -7,7 +7,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 
 rpmf="$(ls -v out/rpmbuild/RPMS/noarch/nisse-snapshots-[0-9]*.rpm 2>/dev/null | tail -1 || true)"
 [ -n "$rpmf" ] || fail "nisse-snapshots RPM not found (run tools/rpm/build-rpm.sh nisse-snapshots)"
-member() { rpm2cpio "$rpmf" | cpio -i --to-stdout --quiet "./$1"; }
+member() { local t; t="$(mktemp)"; rpm2cpio "$rpmf" | cpio -i --to-stdout --quiet "./$1" > "$t"; cat "$t"; rm -f "$t"; }   # through a file: "member | grep -q" would cut cpio off (SIGPIPE)
 
 files="$(rpm -qlp "$rpmf")"
 for f in /usr/libexec/nisse/nisse-snapshot-hook /usr/libexec/nisse/nisse-snapshot-setup /usr/libexec/nisse/nisse-snapshot-prune /usr/libexec/nisse/nisse-snapshot-batch \

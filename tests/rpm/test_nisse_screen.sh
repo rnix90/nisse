@@ -8,7 +8,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 
 rpmf="$(ls -v out/rpmbuild/RPMS/x86_64/nisse-screen-[0-9]*.rpm 2>/dev/null | tail -1 || true)"
 [ -n "$rpmf" ] || fail "nisse-screen RPM not found (run tools/rpm/build-rpm.sh nisse-screen)"
-member() { rpm2cpio "$rpmf" | cpio -i --to-stdout --quiet "./$1"; }
+member() { local t; t="$(mktemp)"; rpm2cpio "$rpmf" | cpio -i --to-stdout --quiet "./$1" > "$t"; cat "$t"; rm -f "$t"; }   # through a file: "member | grep -q" would cut cpio off (SIGPIPE)
 
 files="$(rpm -qlp "$rpmf")"
 for f in /usr/lib/systemd/system/nisse-screen.socket /usr/lib/systemd/system/nisse-screen.service \

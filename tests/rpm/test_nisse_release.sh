@@ -15,7 +15,7 @@ common="$(ls -v "$RPMS"/nisse-release-common-[0-9]*.rpm 2>/dev/null | tail -1 ||
 [ -n "$main" ] || fail "nisse-release RPM not found in $RPMS (run tools/rpm/build-rpm.sh nisse-release)"
 [ -n "$common" ] || fail "nisse-release-common RPM not found in $RPMS"
 
-member() { rpm2cpio "$1" | cpio -i --to-stdout --quiet "./$2"; }
+member() { local t; t="$(mktemp)"; rpm2cpio "$1" | cpio -i --to-stdout --quiet "./$2" > "$t"; cat "$t"; rm -f "$t"; }   # through a file: "member | grep -q" would cut cpio off (SIGPIPE)
 
 osr="$(member "$main" usr/lib/os-release)"
 # The user-visible name and version are nisse's own; VERSION_ID stays the Fedora base (dnf's $releasever, COPR and %fedora need it).

@@ -82,7 +82,7 @@ STUB
     cat > "$work/mkconfig" <<'STUB'
 #!/bin/sh
 echo "$@" >> "$STUB_DIR/mkconfigcalls"
-[ "$1" = "-o" ] && { printf '### BEGIN /etc/grub.d/07_nisse_graphics ###\n### BEGIN /etc/grub.d/09_nisse_fallback ###\n### BEGIN /etc/grub.d/09_nisse_menu ###\n### BEGIN /etc/grub.d/10_nisse_basic ###\n' > "$2"; }
+[ "$1" = "-o" ] && { printf '### BEGIN /etc/grub.d/07_nisse_graphics ###\n### BEGIN /etc/grub.d/09_nisse_fallback ###\n### BEGIN /etc/grub.d/09_nisse_menu ###\n### BEGIN /etc/grub.d/10_nisse_basic ###\n### BEGIN /etc/grub.d/20_nisse_windows ###\n' > "$2"; }
 exit 0
 STUB
     chmod +x "$work/editenv" "$work/scriptcheck" "$work/snapper" "$work/mkconfig"
@@ -530,10 +530,16 @@ printf '### 09_nisse_fallback ###
 ### 09_nisse_menu ###
 ### 07_nisse_graphics ###
 ### 10_nisse_basic ###
+### 20_nisse_windows ###
 ' > "$work/boot/grub2/grub.cfg"
 : > "$work/mkconfigcalls"
 sh "$setup" >/dev/null 2>&1
 [ ! -s "$work/mkconfigcalls" ] && ok "setup: a grub.cfg that has the menu snippet is left alone" || bad "setup: regenerated a current grub.cfg"
+# N-901s: an install from before the Windows row gets it
+grep -v 20_nisse_windows "$work/boot/grub2/grub.cfg" > "$work/older.cfg"; cp "$work/older.cfg" "$work/boot/grub2/grub.cfg"
+: > "$work/mkconfigcalls"
+sh "$setup" >/dev/null 2>&1
+grep -q "grub.cfg" "$work/mkconfigcalls" && ok "setup: a grub.cfg without 20_nisse_windows is regenerated" || bad "setup: kept a grub.cfg without the Windows snippet"
 unset NISSE_BLS_DIR
 fresh
 NISSE_ROOT_FSTYPE=ext4 sh "$setup" >/dev/null 2>&1; rc=$?
@@ -608,9 +614,10 @@ out="$(printf 'a long boot password' | sh "$tool" lock-editing 2>&1)"; rc=$?
 [ "$rc" != 0 ] && [ ! -e "$work/boot/grub2/user.cfg" ] && [ ! -e "$work/state/lock-ours" ] && ok "lock: a failed hash changes nothing" || bad "lock: failed hash: rc=$rc"
 
 # the boot rows nisse writes boot without the password: a restricted entry would ask for it, the automatic fallback after a
-# failed update included (spike: the kernel rows blscfg makes are unrestricted already; these are nisse's own)
+# failed update included (spike: the kernel rows blscfg makes are unrestricted already; these are nisse's own). Computer Settings (the
+# firmware) is not a way to start nisse and asks for the password on purpose (docs/tpm-unlock.md)
 for f in 11_nisse_snapshots 35_nisse_more_ways; do
-    grep -E "^[[:space:]]*(menuentry|submenu) " "$dir/$f" | grep -vq -- "--unrestricted" \
+    grep -E "^[[:space:]]*(menuentry|submenu) " "$dir/$f" | grep -v "'uefi-firmware'" | grep -vq -- "--unrestricted" \
         && bad "$f: a boot row without --unrestricted" || ok "$f: every boot row is --unrestricted"
 done
 fresh

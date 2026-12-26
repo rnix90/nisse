@@ -7,7 +7,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 
 rpmf="$(ls -v out/rpmbuild/RPMS/noarch/nisse-hw-[0-9]*.rpm 2>/dev/null | tail -1 || true)"
 [ -n "$rpmf" ] || fail "nisse-hw RPM not found (run tools/rpm/build-rpm.sh nisse-hw)"
-member() { rpm2cpio "$rpmf" | cpio -i --to-stdout --quiet "./$1"; }
+member() { local t; t="$(mktemp)"; rpm2cpio "$rpmf" | cpio -i --to-stdout --quiet "./$1" > "$t"; cat "$t"; rm -f "$t"; }   # through a file: "member | grep -q" would cut cpio off (SIGPIPE)
 
 files="$(rpm -qlp "$rpmf")"
 for f in /usr/bin/nisse-hwroute /usr/share/nisse/hw/profiles.toml /usr/lib/systemd/system/nisse-hwroute.service \
