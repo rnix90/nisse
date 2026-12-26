@@ -59,7 +59,7 @@ pub struct Store {
     undo: Vec<Vec<(String, State)>>,
 }
 
-fn new_book_name() -> String {
+pub(crate) fn new_book_name() -> String {
     // the standard library's hasher keys are random per instance; a name that differs from other books is all that is needed
     let word = || format!("{:016x}", RandomState::new().build_hasher().finish());
     word() + &word()

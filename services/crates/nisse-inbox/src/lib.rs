@@ -5,6 +5,7 @@ mod item;
 mod store;
 pub mod change;
 pub mod notify;
+pub mod schedule;
 pub mod setup;
 pub mod sync;
 pub mod twin;

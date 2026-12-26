@@ -23,6 +23,8 @@ pub struct PollState {
     /// The apps that gave no text worth reading in the last round: a picture may (N-940f).
     wordless: Vec<String>,
     pictures: HashMap<String, Frame>,
+    /// The text of every listed app in this round, for whoever has another question about it (the Schedule box).
+    pub texts: Vec<(String, String)>,
 }
 
 /// Less text than this is a window's title and nothing of what is in it.
@@ -69,8 +71,9 @@ const PICTURE_EDGE: u32 = 1120;
 const TRACE_EDGE: u32 = 160;
 const CHANGED: f64 = 0.002;
 
-/// The second half of a round (N-940f): the apps that gave no text have their window looked at instead, when it changed since the last look.
-pub fn look_once(camera: &dyn Camera, eye: &dyn PictureReader, state: &mut PollState) -> Vec<Found> {
+/// The second half of a round (N-940f): the apps that gave no text have their window looked at instead, when it changed since the last look. `is_calendar` sees each picture
+/// first: what is planned in a calendar is for the Schedule, and a small model makes messages of it that are not there.
+pub fn look_once(camera: &dyn Camera, eye: &dyn PictureReader, state: &mut PollState, is_calendar: &mut dyn FnMut(&str, &[u8]) -> bool) -> Vec<Found> {
     let mut found = Vec::new();
     for app in state.wordless.clone() {
         let Some(frame) = camera.picture(&app).filter(|f| !is_blank(f)) else { continue };
@@ -80,6 +83,9 @@ pub fn look_once(camera: &dyn Camera, eye: &dyn PictureReader, state: &mut PollS
         }
         state.pictures.insert(app.clone(), trace);
         let Ok(png) = png_encode(&shrink(&frame, PICTURE_EDGE)) else { continue };
+        if is_calendar(&app, &png) {
+            continue;
+        }
         if let Some((sender, line)) = eye.read_picture(&app, &png) {
             found.push((app, sender, line));
         }
@@ -95,19 +101,24 @@ Reply with exactly one line in the form SENDER | LINE: who it is from (or the ap
     )
 }
 
-/// One round: reads the listed apps and summarizes the ones whose text changed.
-pub fn read_once(list: &WatchList, reader: &dyn WindowReader, summarizer: &dyn Summarizer, state: &mut PollState) -> Vec<Found> {
+/// One round: reads the listed apps and summarizes the ones whose text changed, except a calendar's.
+pub fn read_once(list: &WatchList, reader: &dyn WindowReader, summarizer: &dyn Summarizer, state: &mut PollState, is_calendar: &dyn Fn(&str) -> bool) -> Vec<Found> {
     let mut found = Vec::new();
     state.wordless = list.list();
+    state.texts.clear();
     for (app, text) in read_watched(list, reader) {
         if text.chars().count() >= WORTH_READING {
             state.wordless.retain(|a| *a != app);
         }
+        state.texts.push((app.clone(), text.clone()));
         let print = fingerprint(&text);
         if state.seen.get(&app) == Some(&print) {
             continue;
         }
         state.seen.insert(app.clone(), print);
+        if is_calendar(&text) {
+            continue;
+        }
         if let Some((sender, line)) = summarizer.summarize(&app, &text) {
             found.push((app, sender, line));
         }

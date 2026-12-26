@@ -24,6 +24,7 @@ that carries it; another transport carries the same JSON.
 | `EventsPage` | the answer to "events since N": `session`, `events`, `after`, `last_seq`, `gap` | `EventsSince` |
 | `Device` | a paired device: `id`, `name`, `role` (`full` or `approver`), `public_key_hex`, `created_at`, `last_seen`, `revoked_at` | `ListDevices`, `CompletePairing` |
 | `InboxItem` | one item of New Messages or To-Do in the AI Native shell (N-940): `id`, `source`, `sender`, `summary` (one line, at most 160 characters), `at_ms`, `state` (`new`, `todo`, `archived`, `answered`) | `ListItems` |
+| `ScheduleEntry` | one entry of the Schedule box (N-940i): `id`, `title`, `all_day`, `start_ms`, `end_ms`, `first_day`, `last_day`, `origin` (`caught`, `person`), `source`, `app`, `recurring`, `state` (`shown`, `hidden`), `decided_ms`, `changed_ms`; what each means is in `docs/sync.md` | `ListEntries` |
 | `SignedRequest` | a call from a paired device: `device_id`, `ts_ms`, `nonce`, `method`, `args_json`, `signature_hex` | `DeviceCall` |
 
 ## Events, and catching up
@@ -66,10 +67,10 @@ The desktop panel talks to the daemon over the user's own session bus, which onl
   remembered for two minutes, which is longer than a call could still look fresh. The daemon keeps only public keys, so a
   stolen state file cannot sign anything.
 - **What it can call**: `ListSessions`, `EventsSince`, `ListApprovals`, `GetKillSwitch`, `GetUsage`, `GetBackend`,
-  `GetAuthority`, `SearchAudit`, `Approve`, `Deny`, `EngageKillSwitch`, `ItemsSince` and `GetSharedSetup` (any device); and, for `full` devices, `NewSession`,
+  `GetAuthority`, `SearchAudit`, `Approve`, `Deny`, `EngageKillSwitch`, `ItemsSince`, `EntriesSince` and `GetSharedSetup` (any device); and, for `full` devices, `NewSession`,
   `SendMessage`, `Cancel`, `RenameSession`, `CloseSession`, `ReleaseKillSwitch`, `RefreshUsage`, `GetConfig`, `SetConfig`,
   `GetRemoteAccess`, `SetRemoteAccess`, `ExportAudit`, `ListBackends`, `ResolveBackend`, `SetSessionBackend`, `SetKeepMode`,
-  `OpenSession`, `ApplyItems`, `ApplySharedSetup` and `SameMessages` (the last three and their readers: `docs/sync.md`). The answer is `{"ok": <what the method returns>}`. Pairing and revoking devices are never reachable this way.
+  `OpenSession`, `ApplyItems`, `ApplyEntries`, `ApplySharedSetup` and `SameMessages` (the last four and their readers: `docs/sync.md`). The answer is `{"ok": <what the method returns>}`. Pairing and revoking devices are never reachable this way.
 - **Who did it**: an approval a device decides records the device's name as `decided_by`, the kill switch records it as `by`,
   and every call that changes something adds a `device-call` audit record with the device id and name. A refused call is a
   `device-refused` record with the reason; pairing and revoking are `device-pairing-started`, `device-paired` and
@@ -110,6 +111,10 @@ arguments name the client device (required where listed); the pairing in N-221 w
 | `ListItems(states_json)` | the items of the Actions column in the given states (a JSON array of state words; empty means the new ones), newest first; a JSON array of `InboxItem` (N-940) |
 | `SetItemState(id, state)` | moves an item to `todo`, `archived`, `answered` or back to `new`; false for an unknown item or state; signals `ItemsChanged` |
 | `UndoLastItemChange` | reverts the last item change made since the daemon started (the Archive undo); returns the item's id, or an empty string |
+| `ListEntries` | the Schedule box: what is shown and not over yet, in order, all-day ones first on their day; a JSON array of `ScheduleEntry` (N-940i) |
+| `AddEntry(title, day, start, end)` | adds one of the person's own: `day` is a date like `2026-12-28`, the times are written as people do (`15:00`, `3 PM`); no `start` means all day, `end` may be empty; returns the id, or an empty string when something cannot be read |
+| `SetEntryHidden(id, hidden)` | hides an entry or brings it back, with a repeating one all of them; false for an unknown entry |
+| `EntriesChanged` (signal) | the Schedule changed: call `ListEntries` again |
 | `WatchApp(app_id)` | puts an application on the watch list: the AI reads its windows from then on (N-940); false for an id that is not an application id; recorded in the audit log as `watch-app` |
 | `UnwatchApp(app_id)` | takes an application off the watch list; recorded as `unwatch-app` |
 | `ListWatched` | the watched application ids as a JSON array, sorted |

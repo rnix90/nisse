@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        71%{?dist}
+Release:        72%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -164,6 +164,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Fri Dec 25 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-72
+- The Schedule box: events are found in the windows of watched apps, the person adds and hides them, and a paired device has the same (N-940i)
+
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-71
 - The local model's answers have a limit, and one that repeats itself line after line is stopped: a small model in a loop wrote until somebody stopped it (N-923f)
 

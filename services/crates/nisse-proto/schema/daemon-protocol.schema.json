@@ -50,6 +50,38 @@
         "label": {"type": "string"}
       }
     },
+    "EntryOrigin": {
+      "description": "Where a Schedule entry came from: seen in a watched app, or written by the person.",
+      "type": "string",
+      "enum": ["caught", "person"]
+    },
+    "EntryState": {
+      "description": "Whether the person hid a Schedule entry.",
+      "type": "string",
+      "enum": ["shown", "hidden"]
+    },
+    "ScheduleEntry": {
+      "description": "One entry of the Schedule box. With a time it has start_ms, and end_ms unless the end is not known (0); an all-day one has dates instead.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "all_day", "start_ms", "end_ms", "first_day", "last_day", "origin", "source", "app", "recurring", "state", "decided_ms", "changed_ms"],
+      "properties": {
+        "id": {"type": "string"},
+        "title": {"type": "string"},
+        "all_day": {"type": "boolean"},
+        "start_ms": {"type": "integer"},
+        "end_ms": {"type": "integer"},
+        "first_day": {"type": "string"},
+        "last_day": {"type": "string"},
+        "origin": {"$ref": "#/definitions/EntryOrigin"},
+        "source": {"type": "string"},
+        "app": {"type": "string"},
+        "recurring": {"type": "boolean"},
+        "state": {"$ref": "#/definitions/EntryState"},
+        "decided_ms": {"type": "integer"},
+        "changed_ms": {"type": "integer"}
+      }
+    },
     "SignedRequest": {
       "description": "A call from a paired device. signature_hex signs the bytes: nisse-v1, then device_id, ts_ms, nonce, method and args_json, one per line, joined by newlines.",
       "type": "object",

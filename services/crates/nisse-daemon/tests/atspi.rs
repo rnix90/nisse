@@ -60,9 +60,38 @@ fn text_and_names_are_collected_in_reading_order() {
 }
 
 #[test]
-fn repeated_lines_are_kept_once() {
-    let t = Tree(vec![(0, "App", None, vec![1, 2, 3]), (1, "OK", None, vec![]), (2, "OK", None, vec![]), (3, "Cancel", None, vec![])]);
-    assert_eq!(collect(&t, &node(0), 12, 1000, 8000), "App\nOK\nCancel");
+fn what_a_part_repeats_of_its_whole_is_left_out_and_what_two_parts_say_is_kept() {
+    let t = Tree(vec![(0, "App", None, vec![1, 2, 4]), (1, "OK", None, vec![]), (2, "OK", None, vec![3]), (3, "OK", None, vec![]), (4, "Cancel", None, vec![])]);
+    assert_eq!(collect(&t, &node(0), 12, 1000, 8000), "App\nOK\nOK\nCancel");
+}
+
+#[test]
+fn a_calendar_keeps_the_time_of_every_event() {
+    let t = Tree(vec![(0, "Calendar", None, vec![1, 2, 3, 4, 5, 6]), (1, "Mon 28", None, vec![]), (2, "9:00 AM", None, vec![]), (3, "Standup", None, vec![]), (4, "Tue 29", None, vec![]), (5, "9:00 AM", None, vec![]), (6, "Standup", None, vec![])]);
+    assert_eq!(collect(&t, &node(0), 12, 1000, 8000), "Calendar\nMon 28\n9:00 AM\nStandup\nTue 29\n9:00 AM\nStandup");
+}
+
+/// The tree with some parts of it menus or tool bars.
+struct Furnished(Tree, Vec<u32>);
+impl A11yTree for Furnished {
+    fn children(&self, n: &Node) -> Vec<Node> {
+        self.0.children(n)
+    }
+    fn name(&self, n: &Node) -> String {
+        self.0.name(n)
+    }
+    fn text(&self, n: &Node) -> Option<String> {
+        self.0.text(n)
+    }
+    fn is_furniture(&self, n: &Node) -> bool {
+        self.1.contains(&id_of(n))
+    }
+}
+
+#[test]
+fn menus_and_tool_bars_are_not_what_a_window_shows() {
+    let t = Tree(vec![(0, "Calendar", None, vec![1, 3]), (1, "Main Toolbar", None, vec![2]), (2, "Today", None, vec![]), (3, "Mon 28", None, vec![])]);
+    assert_eq!(collect(&Furnished(t, vec![1]), &node(0), 12, 1000, 8000), "Calendar\nMon 28");
 }
 
 #[test]

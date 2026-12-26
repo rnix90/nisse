@@ -2,6 +2,7 @@
 //! Reading what an application's windows show, through the accessibility bus (AT-SPI), for the watch list (N-940). The walk is over the `A11yTree` trait so it can be tested
 //! on an in-memory tree; `BusTree` is the real one, over D-Bus.
 use std::collections::HashSet;
+use std::rc::Rc;
 
 /// One accessible object: the bus name that owns it and its path.
 #[derive(Debug, Clone, PartialEq)]
@@ -16,6 +17,10 @@ pub trait A11yTree {
     fn name(&self, node: &Node) -> String;
     /// The text a text field or document holds, when the object has the Text interface.
     fn text(&self, node: &Node) -> Option<String>;
+    /// Whether this is a menu, a tool bar or a status bar: they are the application's and not what the window shows, and a "Today" button is not a day.
+    fn is_furniture(&self, _node: &Node) -> bool {
+        false
+    }
     /// What can say which application this is: its accessible name, and (for the real tree) its process's name and command. Many Qt applications have an empty
     /// accessible name, so the name alone cannot find them.
     fn app_labels(&self, node: &Node) -> Vec<String> {
@@ -28,21 +33,25 @@ pub fn find_app(tree: &dyn A11yTree, apps: &[Node], app_id: &str) -> Option<Node
     apps.iter().find(|n| tree.app_labels(n).iter().any(|label| app_matches(app_id, label))).cloned()
 }
 
-/// The words under `root` in reading order, one per line, the same line only once: names and text, depth first. Limited in depth, in objects visited and in length, so a
+/// The words under `root` in reading order, one per line: names and text, depth first. What a part of the window repeats of the part it is in is left out (a button and the
+/// label in it); two parts that say the same are both there, because a calendar says "All day" and "9:00 AM" many times and each belongs to its event. Limited in depth, in objects visited and in length, so a
 /// huge document cannot make the daemon walk for long or hold much.
 pub fn collect(tree: &dyn A11yTree, root: &Node, max_depth: usize, max_nodes: usize, max_chars: usize) -> String {
     let mut out = String::new();
-    let mut seen = HashSet::new();
     let mut visited = 0;
-    let mut stack = vec![(root.clone(), 0usize)];
-    while let Some((node, depth)) = stack.pop() {
+    let mut stack = vec![(root.clone(), 0usize, Rc::new(HashSet::<String>::new()))];
+    while let Some((node, depth, above)) = stack.pop() {
         if visited >= max_nodes || out.len() >= max_chars {
             break;
         }
         visited += 1;
+        if depth > 0 && tree.is_furniture(&node) {
+            continue;
+        }
+        let mut said = (*above).clone();
         for line in [Some(tree.name(&node)), tree.text(&node)].into_iter().flatten() {
             for line in line.lines().map(str::trim).filter(|l| !l.is_empty()) {
-                if seen.insert(line.to_string()) {
+                if said.insert(line.to_string()) {
                     if !out.is_empty() {
                         out.push('\n');
                     }
@@ -51,9 +60,10 @@ pub fn collect(tree: &dyn A11yTree, root: &Node, max_depth: usize, max_nodes: us
             }
         }
         if depth < max_depth {
+            let said = Rc::new(said);
             // pushed in reverse so the first child is visited first
             for child in tree.children(&node).into_iter().rev() {
-                stack.push((child, depth + 1));
+                stack.push((child, depth + 1, Rc::clone(&said)));
             }
         }
     }
@@ -147,6 +157,12 @@ impl A11yTree for BusTree {
     fn name(&self, node: &Node) -> String {
         let Some(p) = self.proxy(node, ACCESSIBLE) else { return String::new() };
         self.handle.block_on(p.get_property::<String>("Name")).unwrap_or_default()
+    }
+
+    fn is_furniture(&self, node: &Node) -> bool {
+        const ROLES: [u32; 5] = [33, 34, 54, 63, 41]; // the numbers of AT-SPI's roles menu, menu bar, status bar, tool bar and popup menu
+        let Some(p) = self.proxy(node, ACCESSIBLE) else { return false };
+        self.handle.block_on(p.call::<_, _, u32>("GetRole", &())).is_ok_and(|role| ROLES.contains(&role))
     }
 
     fn app_labels(&self, node: &Node) -> Vec<String> {

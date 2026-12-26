@@ -3,7 +3,7 @@
 is joined to the computer by two virtual cables, one whose end here is called tailscale0 (the private network) and one with an ordinary name (the home network).
 
   1  nothing listens while Sync is off, and it waits while there is no private network
-  2  with tailscale0 up the phone pairs by the link and an archive goes both ways
+  2  with tailscale0 up the phone pairs by the link and an archive goes both ways, and so do the events of the Schedule
   3  the same address over the ordinary cable is not answered, and the firewall has the port open in the private zone only
   4  the port closes when the private network goes away
 
@@ -155,6 +155,22 @@ sleep 2
             bus(f"SetItemState ss {item['id']} todo")
             back = call("ItemsSince", [page["next"]])
             check("a to-do here reaches the phone", [i["state"] for i in back.get("items", [])] == ["todo"], back)
+
+        # the Schedule (N-940i): an event added here reaches the phone, a Remove there takes it away here, and one added there shows here
+        day = sh("date -d '+2 days' +%F").strip()
+        added = str(bus(f"AddEntry ssss 'Dentist' {day} '3 PM' ''"))
+        check("an event is added here", len(added) == 32, added)
+        page = call("EntriesSince", [0])
+        entry = next((e for e in page.get("entries", []) if e["id"] == added), None)
+        check("it reaches the phone", entry is not None and entry["title"] == "Dentist" and entry["v"] == 1, page)
+        if entry:
+            now = int(sh("date +%s%3N"))
+            entry["state"], entry["decided_ms"] = "hidden", now
+            own = {"v": 1, "id": "c" * 32, "title": "Trip", "all_day": True, "first_day": day, "last_day": day, "origin": "person", "state": "shown", "changed_ms": now}
+            done = call("ApplyEntries", [[entry, own]])
+            check("the phone removes it and adds another", (done.get("updated"), done.get("added")) == (1, 1), done)
+            listed = [e["title"] for e in json.loads(bus("ListEntries"))]
+            check("and the Schedule here says the same", listed == ["Trip"], listed)
 
         sh("sudo -n ip link del tailscale0")
         time.sleep(7)

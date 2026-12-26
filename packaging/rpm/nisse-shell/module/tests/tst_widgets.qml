@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import QtQuick
+import QtQuick.Layouts
 import QtTest
 import Nisse.Shell
 
@@ -199,6 +200,133 @@ TestCase {
         w.destroy()
     }
 
+    // N-940i: the Schedule box
+    Component {
+        id: scheduleComp
+        ScheduleModel { source: fakeEntries }
+    }
+    Component {
+        id: hostComp
+        Window {
+            property alias column: inside
+            visible: true
+            width: 420
+            height: 900
+            color: Theme.surface
+            ColumnLayout {
+                id: inside
+                width: 420
+            }
+        }
+    }
+    // for a look by eye: NISSE_PICTURES=folder
+    function picture(w, name) {
+        if (pictureDir !== "") {
+            wait(200)
+            grabImage(w.parent).save(pictureDir + "/" + name + ".png")
+        }
+    }
+    function at(days, hour) {
+        var d = new Date()
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, hour).getTime()
+    }
+    function texts(root) {
+        return all(root, function (it) { return it.hasOwnProperty("text") && it.visible }).map(function (it) { return String(it.text) })
+    }
+    function schedule() {
+        // a window of its own: a TestCase is not visible, and what shows matters here
+        var w = make("schedule", {schedule: scheduleComp.createObject(tc)})
+        w.parent = hostComp.createObject(tc).column
+        return w
+    }
+    function field(root, name) {
+        return all(root, function (it) { return it.hasOwnProperty("placeholderText") && it.placeholderText === name })[0]
+    }
+
+    function test_the_schedule_lists_events_by_day_with_hide_and_remove() {
+        fakeEntries.clear()
+        fakeEntries.addTimed("a", "Team sync", at(1, 9), at(1, 10), "Teams", true)
+        fakeEntries.addTimed("b", "Dentist", at(1, 15), 0, "", false)
+        var w = schedule()
+        compare(w.schedule.count, 2)
+        var seen = texts(w)
+        for (var t of ["Tomorrow", "9:00 AM", "Team sync", "Until 10:00 AM  Teams  Repeats", "3:00 PM", "Dentist"])
+            compare(seen.filter(function (s) { return s === t }).length, 1, t)
+        compare(buttons(w, "Remove").length, 1, "what the person added is removed")
+        picture(w, "schedule")
+        buttons(w, "Hide")[0].clicked()
+        compare(fakeEntries.hiddenIds(), ["a"])
+        verify(texts(w).indexOf("All of these are hidden.") >= 0, "a repeating one takes the others with it, and says so")
+        buttons(w, "Undo")[0].clicked()
+        compare(fakeEntries.hiddenIds(), [])
+        compare(w.schedule.count, 2)
+        compare(w.undoId, "")
+        w.destroy()
+    }
+
+    function test_an_empty_schedule_says_what_fills_it() {
+        fakeEntries.clear()
+        var w = schedule()
+        compare(texts(w).filter(function (s) { return s.indexOf("Nothing coming up.") === 0 }).length, 1)
+        w.destroy()
+    }
+
+    function test_a_long_schedule_is_cut_until_asked() {
+        fakeEntries.clear()
+        for (var i = 1; i <= 9; ++i)
+            fakeEntries.addTimed("e" + i, "Event " + i, at(i, 9), 0, "Mail", false)
+        var w = schedule()
+        function shown() { return texts(w).filter(function (s) { return s.indexOf("Event ") === 0 }).length }
+        compare(shown(), 6)
+        buttons(w, "Show All 9")[0].clicked()
+        compare(shown(), 9)
+        buttons(w, "Show Fewer")[0].clicked()
+        compare(shown(), 6)
+        w.destroy()
+    }
+
+    function test_the_person_adds_an_event_and_an_unreadable_time_is_said() {
+        fakeEntries.clear()
+        var w = schedule()
+        buttons(w, "Add an Event")[0].clicked()
+        verify(w.adding)
+        var add = buttons(w, "Add")[0]
+        verify(!add.enabled, "nothing to add yet")
+        field(w, "What").text = "Dentist"
+        verify(add.enabled)
+        field(w, "Start").text = "soon"
+        add.clicked()
+        verify(w.adding, "the form stays")
+        verify(texts(w).indexOf("That time cannot be read. Try 3 PM or 15:00.") >= 0)
+        picture(w, "schedule-add")
+        field(w, "Start").text = "3 PM"
+        add.clicked()
+        compare(fakeEntries.lastAdded(), ["Dentist", Qt.formatDate(new Date(), "yyyy-MM-dd"), "3 PM", ""])
+        verify(!w.adding, "the form closes")
+        compare(w.schedule.count, 1)
+        w.destroy()
+    }
+
+    function test_a_day_is_chosen_from_the_month() {
+        fakeEntries.clear()
+        var w = schedule()
+        buttons(w, "Add an Event")[0].clicked()
+        field(w, "What").text = "Trip"
+        var today = new Date()
+        buttons(w, Qt.formatDate(today, "ddd, MMM d, yyyy"))[0].clicked()
+        buttons(w, "Later")[0].clicked()
+        var next = new Date(today.getFullYear(), today.getMonth() + 1, 15)
+        verify(texts(w).indexOf(Qt.formatDate(next, "MMMM yyyy")) >= 0)
+        picture(w, "schedule-day")
+        wait(50)
+        var day = buttons(w, "15")[0]
+        verify(day.width >= 30 && day.height >= 30, "a day can be hit: " + day.width + " x " + day.height)
+        day.clicked()
+        buttons(w, "Add")[0].clicked()
+        compare(fakeEntries.lastAdded()[1], Qt.formatDate(next, "yyyy-MM-dd"))
+        w.destroy()
+    }
+
     Component {
         id: loaderComp
         WidgetLoader {}
@@ -219,15 +347,25 @@ TestCase {
         col.destroy()
     }
 
+    function test_the_scroll_bar_covers_nothing() {
+        var loader = loaderComp.createObject(tc, {directories: [widgetsDir]})
+        var col = actionsComp.createObject(tc, {loader: loader})
+        var stack = all(col, function (it) { return it.objectName === "stack" })[0]
+        var bar = all(col, function (it) { return it.hasOwnProperty("policy") && it.hasOwnProperty("orientation") && it.orientation === Qt.Vertical })[0]
+        verify(stack && bar, "both are there")
+        verify(bar.width > 0 && stack.width <= bar.x, "stack " + stack.width + ", bar at " + bar.x)
+        col.destroy()
+    }
+
     function test_default_widgets_follow_their_manifest_until_the_person_chooses() {
         var loader = loaderComp.createObject(tc, {directories: [widgetsDir]})
         var col = actionsComp.createObject(tc, {loader: loader})
         var active = all(col, function (it) { return it.objectName && it.objectName.indexOf("widget-") === 0 && it.active }).map(function (it) { return it.objectName }).sort()
-        compare(active, ["widget-automations", "widget-new-messages", "widget-todo"], "Schedule is off by default (it has no data yet)")
+        compare(active, ["widget-automations", "widget-new-messages", "widget-schedule", "widget-todo"], "all four")
         var got = []
         col.widgetsChosen.connect(function (ids) { got = ids })
-        col.choose("schedule", true)
-        compare(got.sort(), ["automations", "new-messages", "schedule", "todo"])
+        col.choose("schedule", false)
+        compare(got.sort(), ["automations", "new-messages", "todo"])
         col.destroy()
     }
 
@@ -318,12 +456,12 @@ TestCase {
         fakeSource.clearWidgets()
         var loader = loaderComp.createObject(tc, {directories: [widgetsDir]})
         var col = actionsWithChangeComp.createObject(tc, {loader: loader, change: changeComp.createObject(tc), shared: choicesComp.createObject(tc)})
-        compare(shownWidgets(col), ["automations", "new-messages", "todo"])
-        fakeSource.phoneShowsWidget("schedule", true)
         compare(shownWidgets(col), ["automations", "new-messages", "schedule", "todo"])
+        fakeSource.phoneShowsWidget("schedule", false)
+        compare(shownWidgets(col), ["automations", "new-messages", "todo"])
         col.choose("todo", false)
         compare(col.shared.choices["todo"], false, "the daemon keeps it")
-        compare(shownWidgets(col), ["automations", "new-messages", "schedule"])
+        compare(shownWidgets(col), ["automations", "new-messages"])
         fakeSource.clearWidgets()
         col.destroy()
     }

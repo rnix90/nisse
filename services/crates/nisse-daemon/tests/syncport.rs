@@ -10,9 +10,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use ed25519_dalek::{Signer, SigningKey};
-use nisse_daemon::dbus::{serve_sync, Daemon};
+use nisse_daemon::dbus::{forward_entry_signals, serve_sync, Daemon};
 use nisse_daemon::runner::{AgentRunner, FakeRunner, RunEvent, RunRequest};
 use nisse_daemon::syncport::{private_addresses, qr_rows, read_frame, write_frame, SyncPort};
+use nisse_inbox::schedule::{Caught, Schedule, When};
 use nisse_inbox::setup::SharedSetup;
 use nisse_inbox::watchlist::WatchList;
 use nisse_inbox::{day_of, item_id, Item, Kind, State, Store};
@@ -124,6 +125,7 @@ impl Phone {
 struct Pc {
     proxy: Proxy<'static>,
     store: Arc<Mutex<Store>>,
+    schedule: Arc<Mutex<Schedule>>,
     sync: Arc<SyncPort>,
     network: Arc<AtomicBool>,
     dir: PathBuf,
@@ -138,6 +140,7 @@ async fn pc_with(name: &str, runner: Arc<dyn AgentRunner>) -> Pc {
     let _ = fs::remove_dir_all(&dir);
     let inbox = dir.join("inbox");
     let store = Arc::new(Mutex::new(Store::open(&inbox).unwrap()));
+    let schedule = Arc::new(Mutex::new(Schedule::open(&inbox).unwrap()));
     let mut watch = WatchList::open(&inbox).unwrap();
     watch.add("konsole").unwrap();
     let network = Arc::new(AtomicBool::new(true));
@@ -146,6 +149,7 @@ async fn pc_with(name: &str, runner: Arc<dyn AgentRunner>) -> Pc {
     let sync = Arc::new(SyncPort::with(dir.join("sync"), 0, Arc::new(look)));
     let daemon = Daemon::new(runner, dir.join("backends.toml"), dir.join("audit.jsonl"))
         .with_inbox(Arc::clone(&store))
+        .with_schedule(Arc::clone(&schedule))
         .with_watchlist(Arc::new(Mutex::new(watch)))
         .with_shared_setup(SharedSetup::open(&inbox).unwrap())
         .with_watch_choice(inbox.join("cloud-watching"))
@@ -155,10 +159,11 @@ async fn pc_with(name: &str, runner: Arc<dyn AgentRunner>) -> Pc {
     let client = zbus::connection::Builder::unix_stream(b).p2p().build();
     let (server, client) = tokio::try_join!(server, client).unwrap();
     serve_sync(&server).await.unwrap();
+    forward_entry_signals(&server).await.unwrap();
     Box::leak(Box::new(server));
     let proxy = Proxy::new(&client, NAME, PATH, NAME).await.unwrap();
     Box::leak(Box::new(client));
-    Pc { proxy, store, sync, network, dir }
+    Pc { proxy, store, schedule, sync, network, dir }
 }
 
 impl Pc {
@@ -285,6 +290,52 @@ async fn an_archive_on_the_phone_shows_on_the_pc_and_back() {
     assert!(started.elapsed() < Duration::from_secs(10), "it did not wait out the 30 seconds");
 }
 
+fn soon(title: &str, hours: u64, recurring: bool) -> Caught {
+    let start_ms = now_ms() + hours * 3_600_000;
+    Caught { source: "mail".into(), app: "Mail".into(), title: title.into(), when: When::Time { start_ms, end_ms: start_ms + 1_800_000 }, recurring }
+}
+
+#[tokio::test]
+async fn the_schedule_is_the_same_on_both_and_a_hide_holds_on_both() {
+    let pc = pc("entries").await;
+    pc.schedule.lock().unwrap().note(vec![soon("Webinar", 24, true), soon("Webinar", 48, true), soon("Budget review", 5, false)], now_ms());
+    let mut phone = pc.with_phone("full").await;
+    let page = phone.call("EntriesSince", json!([0, 0, 0])).await["ok"].clone();
+    assert_eq!((page["entries"].as_array().unwrap().len(), page["entries"][0]["v"].as_u64()), (3, Some(1)), "{page}");
+    let next = page["next"].as_u64().unwrap();
+    // the two sets of changes are apart: a launcher from before the Schedule sees nothing new
+    assert_eq!(phone.call("ItemsSince", json!([0, 0, 0])).await["ok"]["items"], json!([]));
+
+    // hidden on the phone: the box here hears of it, and the whole series is gone
+    use futures_util::StreamExt;
+    let mut signal = pc.proxy.receive_signal("EntriesChanged").await.unwrap();
+    let mut theirs = page["entries"][0].clone();
+    theirs["state"] = json!("hidden");
+    theirs["decided_ms"] = json!(now_ms());
+    let own = json!({"v":1,"id":"c".repeat(32),"title":"Dentist","start_ms":now_ms() + 7_200_000,"origin":"person","state":"shown","changed_ms":now_ms()});
+    let later = json!({"v":2,"id":"d".repeat(32),"title":"Later","start_ms":now_ms() + 7_200_000,"origin":"person","state":"shown"});
+    let done = phone.call("ApplyEntries", json!([[theirs, own, later]])).await["ok"].clone();
+    assert_eq!(done, json!({"added":1,"updated":1,"unchanged":0,"refused":1}));
+    tokio::time::timeout(Duration::from_secs(5), signal.next()).await.expect("EntriesChanged");
+    let titles = |json: &str| serde_json::from_str::<Vec<Value>>(json).unwrap().iter().map(|e| e["title"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    let here: String = pc.proxy.call("ListEntries", &()).await.unwrap();
+    assert_eq!(titles(&here), ["Dentist", "Budget review"]);
+
+    // hidden here: a phone that waits is told at once
+    let after = phone.call("EntriesSince", json!([next, 0, 0])).await["ok"]["next"].clone();
+    let id = serde_json::from_str::<Vec<Value>>(&here).unwrap()[1]["id"].as_str().unwrap().to_string();
+    let waiting = phone.signed("EntriesSince", json!([after, 0, 30]));
+    let hide = async {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(pc.proxy.call::<_, _, bool>("SetEntryHidden", &(id.as_str(), true)).await.unwrap());
+    };
+    let started = std::time::Instant::now();
+    let (news, ()) = tokio::join!(phone.ask(waiting), hide);
+    assert_eq!((&news["ok"]["entries"][0]["title"], &news["ok"]["entries"][0]["state"]), (&json!("Budget review"), &json!("hidden")), "{news}");
+    assert!(started.elapsed() < Duration::from_secs(10));
+    assert!(phone.call("ApplyEntries", json!([5])).await["error"].is_string());
+}
+
 #[tokio::test]
 async fn the_watch_list_and_the_widgets_are_shared() {
     let pc = pc("setup").await;
@@ -309,7 +360,8 @@ async fn an_approving_only_device_can_look_but_not_change() {
     let pc = pc("approver").await;
     let mut phone = pc.with_phone("approver").await;
     assert!(phone.call("ItemsSince", json!([0])).await["ok"].is_object());
-    for method in ["ApplyItems", "ApplySharedSetup"] {
+    assert!(phone.call("EntriesSince", json!([0])).await["ok"].is_object());
+    for method in ["ApplyItems", "ApplyEntries", "ApplySharedSetup"] {
         assert!(phone.call(method, json!([[]])).await["error"].as_str().unwrap().contains("approver"), "{method}");
     }
 }

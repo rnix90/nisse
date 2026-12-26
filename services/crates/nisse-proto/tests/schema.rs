@@ -8,8 +8,8 @@ use std::fs;
 use std::path::PathBuf;
 
 use nisse_proto::{
-    Approval, ApprovalState, AuditRecord, Device, Event, EventKind, EventsPage, InboxItem, InboxKind, InboxState, Keep, Role, Session,
-    SignedRequest,
+    Approval, ApprovalState, AuditRecord, Device, EntryOrigin, EntryState, Event, EventKind, EventsPage, InboxItem, InboxKind, InboxState, Keep, Role, ScheduleEntry,
+    Session, SignedRequest,
 };
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::{json, Value};
@@ -273,6 +273,29 @@ fn inbox_items_round_trip_and_validate() {
     assert_eq!(serde_json::to_value(InboxState::Todo).unwrap(), json!("todo"), "states are lower case words in the JSON");
 }
 
+#[test]
+fn schedule_entries_round_trip_and_validate() {
+    let timed = ScheduleEntry {
+        id: "0123456789abcdef0123456789abcdef".into(),
+        title: "Budget review".into(),
+        all_day: false,
+        start_ms: 1_798_470_000_000,
+        end_ms: 0,
+        first_day: String::new(),
+        last_day: String::new(),
+        origin: EntryOrigin::Caught,
+        source: "org.example.mail".into(),
+        app: "Mail".into(),
+        recurring: true,
+        state: EntryState::Shown,
+        decided_ms: 0,
+        changed_ms: 7,
+    };
+    let days = ScheduleEntry { all_day: true, start_ms: 0, first_day: "2026-12-28".into(), last_day: "2026-12-29".into(), origin: EntryOrigin::Person, state: EntryState::Hidden, ..timed.clone() };
+    round_trip("ScheduleEntry", timed);
+    round_trip("ScheduleEntry", days);
+}
+
 fn device(revoked: bool) -> Device {
     Device {
         id: "0123456789abcdef0123456789abcdef".into(),
@@ -444,6 +467,8 @@ fn the_schema_describes_exactly_the_types_the_crate_exports() {
             "ApprovalState",
             "AuditRecord",
             "Device",
+            "EntryOrigin",
+            "EntryState",
             "Event",
             "EventsPage",
             "InboxItem",
@@ -451,6 +476,7 @@ fn the_schema_describes_exactly_the_types_the_crate_exports() {
             "InboxState",
             "Keep",
             "Role",
+            "ScheduleEntry",
             "Session",
             "SignedRequest"
         ]

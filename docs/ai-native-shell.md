@@ -18,7 +18,7 @@ icon `org.nisse.modetoggle` (in the AI Native bar and in the default Traditional
 |---|---|---|
 | Mode rule and switch | `services/crates/nisse-shellmode`, `packaging/rpm/nisse-shell` | decides, writes `ShellPackage`, restarts `plasmashell` only on a change, pins or unpins the panel |
 | Shell package and containment | `packaging/rpm/nisse-shell/{shell,containment}` | the bottom bar and the three columns |
-| `Nisse.Shell` QML module | `packaging/rpm/nisse-shell/module` | `AppsModel`, `InboxModel`, `JobsModel`, `WidgetLoader`, `ChangeController`, the columns, `Theme` (the Ember palette), `ToastRule` |
+| `Nisse.Shell` QML module | `packaging/rpm/nisse-shell/module` | `AppsModel`, `InboxModel`, `ScheduleModel`, `JobsModel`, `WidgetLoader`, `ChangeController`, the columns, `Theme` (the Ember palette), `ToastRule` |
 | Widgets | `packaging/rpm/nisse-shell/widgets` | one folder each with `manifest.json` and `Widget.qml`; the person's (and what Change This makes) are in `~/.local/share/nisse/shell/sections/widgets` and win by id |
 | Items | `services/crates/nisse-inbox` | the store (append-only `items.jsonl`), notification to item, the watch list, the change folders |
 | Daemon side | `services/crates/nisse-daemon` (`inbox.rs`, `watch.rs`, `atspi.rs`, `dbus.rs`) | the notification monitor (a D-Bus bus monitor), `ListItems` and friends, the watcher, Change This sessions and their countdown; the calls are in `docs/daemon-protocol.md` |
@@ -32,6 +32,8 @@ icon `org.nisse.modetoggle` (in the AI Native bar and in the default Traditional
 - **The watch list** has three routes: the "Watch an App" button, asking the AI (`WatchApp`), and a title-bar icon (not built, see `docs/ai-native-titlebar-spike.md`).
   Only listed apps are read, through the accessibility bus (an app that shows no text there is looked at as a picture, below); a capable local model reads every 30 seconds; a small computer asks once whether a cloud AI may; after a no, a
   slow local model reads every 5 minutes, or nothing is read.
+- **Schedule** (N-940i): the same read of a watched window also looks for events, by day, with Hide (all of a repeating one) and a form to add one's own. No calendar account is
+  read. What is asked, believed and left out, and how it syncs, is in `docs/sync.md`; the code is `schedule.rs` in `nisse-inbox` (the entries) and `schedule.rs` and `days.rs` in `nisse-daemon` (finding them).
 - **Change This** (level 1, the widgets): the folder is copied to a staged one, a session of the active AI works there (guard-confined), the new version is shown live and
   Keep? Yes or No counts down 15 seconds. No answer, No, or a widget that fails to load puts the old version back; a daemon that stops mid-preview puts it back at the next
   start; one step of undo is kept.

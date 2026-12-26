@@ -185,6 +185,24 @@ async fn main() -> zbus::Result<()> {
             }
         });
     }
+    // the entries of the Schedule box (N-940i); what ended more than seven days ago goes, now and every hour
+    match nisse_inbox::schedule::Schedule::open(&nisse_daemon::inbox::default_inbox_dir()) {
+        Ok(schedule) => {
+            let schedule = Arc::new(std::sync::Mutex::new(schedule));
+            daemon = daemon.with_schedule(Arc::clone(&schedule));
+            tokio::spawn(async move {
+                let mut hour = tokio::time::interval(std::time::Duration::from_secs(3600));
+                loop {
+                    hour.tick().await;
+                    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+                    if let Some(Err(error)) = schedule.lock().ok().map(|mut s| s.forget_old(now)) {
+                        eprintln!("nisse-daemon: old schedule entries could not be removed: {error}");
+                    }
+                }
+            });
+        }
+        Err(error) => eprintln!("nisse-daemon: the schedule could not be opened: {error}"),
+    }
     daemon = daemon.with_watch_choice(nisse_daemon::inbox::default_inbox_dir().join("cloud-watching"));
     match nisse_inbox::watchlist::WatchList::open(&nisse_daemon::inbox::default_inbox_dir()) {
         Ok(list) => daemon = daemon.with_watchlist(Arc::new(std::sync::Mutex::new(list))),
@@ -225,6 +243,7 @@ async fn main() -> zbus::Result<()> {
         nisse_daemon::dbus::forward_screen_use(&connection, mark).await?;
     }
     nisse_daemon::dbus::forward_usage_signals(&connection, usage).await?;
+    nisse_daemon::dbus::forward_entry_signals(&connection).await?;
     if let Some(store) = inbox {
         let (changed, items_changed) = tokio::sync::mpsc::unbounded_channel();
         nisse_daemon::dbus::forward_inbox_signals(&connection, items_changed).await?;

@@ -5,7 +5,7 @@
 
 Name:           nisse-shell
 Version:        0.1
-Release:        15%{?dist}
+Release:        16%{?dist}
 Summary:        The AI Native shell: three columns instead of a desktop
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -97,6 +97,9 @@ install -Dpm 0644 $shell/86-nisse-shell.preset %{buildroot}%{_prefix}/lib/system
 %{_prefix}/lib/systemd/user-preset/86-nisse-shell.preset
 
 %changelog
+* Fri Dec 25 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-16
+- The Schedule box shows what is coming up, by day, with Hide, Undo and a form to add an event; it is on by default (N-940i)
+
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-15
 - AI Native starts on an installed computer: the service that follows the choice made in setup was never enabled (N-940)
 - The mode is written before Plasma's shell starts: switching it at the login crashed the shell (N-940)

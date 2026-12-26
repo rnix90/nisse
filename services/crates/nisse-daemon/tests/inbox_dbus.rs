@@ -6,10 +6,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::StreamExt;
-use nisse_daemon::dbus::{forward_inbox_signals, Daemon};
+use nisse_daemon::dbus::{forward_entry_signals, forward_inbox_signals, Daemon};
 use nisse_daemon::runner::FakeRunner;
 use nisse_inbox::{item_id, Item, Kind, State, Store};
-use nisse_proto::{InboxItem, InboxState};
+use nisse_proto::{EntryOrigin, InboxItem, InboxState, ScheduleEntry};
 use zbus::Proxy;
 
 const PATH: &str = "/org/nisse/Daemon1";
@@ -33,7 +33,7 @@ async fn rig(name: &str, with_inbox: bool) -> (Proxy<'static>, Arc<Mutex<Store>>
     store.lock().unwrap().add(first.clone());
     let mut daemon = Daemon::new(Arc::new(FakeRunner), dir.join("backends.toml"), dir.join("audit.jsonl"));
     if with_inbox {
-        daemon = daemon.with_inbox(Arc::clone(&store));
+        daemon = daemon.with_inbox(Arc::clone(&store)).with_schedule(Arc::new(Mutex::new(nisse_inbox::schedule::Schedule::open(&dir.join("inbox")).unwrap())));
     }
     let (a, b) = tokio::net::UnixStream::pair().unwrap();
     let server = zbus::connection::Builder::unix_stream(a).server(zbus::Guid::generate()).unwrap().p2p().serve_at(PATH, daemon).unwrap().build();
@@ -41,6 +41,7 @@ async fn rig(name: &str, with_inbox: bool) -> (Proxy<'static>, Arc<Mutex<Store>>
     let (server, client) = tokio::try_join!(server, client).unwrap();
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
     forward_inbox_signals(&server, rx).await.unwrap();
+    forward_entry_signals(&server).await.unwrap();
     // keep the server connection alive for the length of the test
     Box::leak(Box::new(server));
     let proxy = Proxy::new(&client, NAME, PATH, NAME).await.unwrap();
@@ -107,4 +108,41 @@ async fn a_daemon_without_an_inbox_answers_with_nothing() {
     assert!(list(&proxy, "[\"new\"]").await.is_empty());
     let ok: bool = proxy.call("SetItemState", &(id.as_str(), "archived")).await.unwrap();
     assert!(!ok);
+}
+
+// N-940i: the Schedule box
+async fn entries(proxy: &Proxy<'_>) -> Vec<ScheduleEntry> {
+    serde_json::from_str(&proxy.call::<_, _, String>("ListEntries", &()).await.unwrap()).unwrap()
+}
+
+#[tokio::test]
+async fn the_person_adds_an_entry_hides_it_and_brings_it_back() {
+    let (proxy, _store, _tx, _id) = rig("entries", true).await;
+    assert!(entries(&proxy).await.is_empty());
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+    let day = nisse_daemon::local_time::date_of(now + 2 * 86_400_000);
+    let mut changed = proxy.receive_signal("EntriesChanged").await.unwrap();
+    let id: String = proxy.call("AddEntry", &("Dentist", day.as_str(), "3 PM", "")).await.unwrap();
+    assert_eq!(id.len(), 32);
+    tokio::time::timeout(Duration::from_secs(5), changed.next()).await.expect("no EntriesChanged").unwrap();
+    let trip: String = proxy.call("AddEntry", &("Trip", day.as_str(), "", "")).await.unwrap();
+    let all = entries(&proxy).await;
+    assert_eq!(all.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), [trip.as_str(), id.as_str()], "all day comes first");
+    assert_eq!((all[1].origin, all[1].start_ms), (EntryOrigin::Person, nisse_daemon::local_time::to_ms(&day, 15, 0).unwrap()));
+    for bad in [("", "", "3 PM"), ("Dentist", "", "soon"), ("Dentist", "x", "")] {
+        let day = if bad.1.is_empty() { day.as_str() } else { bad.1 };
+        assert_eq!(proxy.call::<_, _, String>("AddEntry", &(bad.0, day, bad.2, "")).await.unwrap(), "", "{bad:?}");
+    }
+    assert!(proxy.call::<_, _, bool>("SetEntryHidden", &(id.as_str(), true)).await.unwrap());
+    assert_eq!(entries(&proxy).await.len(), 1);
+    assert!(proxy.call::<_, _, bool>("SetEntryHidden", &(id.as_str(), false)).await.unwrap());
+    assert_eq!(entries(&proxy).await.len(), 2);
+    assert!(!proxy.call::<_, _, bool>("SetEntryHidden", &("nope", true)).await.unwrap());
+}
+
+#[tokio::test]
+async fn a_daemon_without_a_schedule_answers_with_nothing() {
+    let (proxy, _store, _tx, _id) = rig("no-entries", false).await;
+    assert!(entries(&proxy).await.is_empty());
+    assert_eq!(proxy.call::<_, _, String>("AddEntry", &("Dentist", "2099-01-01", "", "")).await.unwrap(), "");
 }

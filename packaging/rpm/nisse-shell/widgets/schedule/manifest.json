@@ -2,6 +2,6 @@
     "id": "schedule",
     "title": "Schedule",
     "order": 40,
-    "enabledByDefault": false,
+    "enabledByDefault": true,
     "main": "Widget.qml"
 }

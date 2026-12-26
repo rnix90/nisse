@@ -107,10 +107,12 @@ ColumnLayout {
         contentHeight: stack.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        QQC.ScrollBar.vertical: QQC.ScrollBar {}
+        QQC.ScrollBar.vertical: QQC.ScrollBar { id: bar }
         ColumnLayout {
             id: stack
-            width: parent.width
+            objectName: "stack"
+            // the bar has its own place at the edge: over the widgets it covered the times and the buttons at the right
+            width: parent.width - bar.width - Theme.gap / 2
             spacing: Theme.margin
             Repeater {
                 model: root.widgetList

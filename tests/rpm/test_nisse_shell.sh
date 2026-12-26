@@ -70,6 +70,7 @@ grep -qx 'enable nisse-shell-mode.service' "$tmp/usr/lib/systemd/user-preset/86-
 # the QML module Nisse.Shell: its qmldir names the module and its plugin
 grep -q '^module Nisse.Shell' "$tmp/usr/lib64/qt6/qml/Nisse/Shell/qmldir" && ok "qmldir names the module Nisse.Shell" || bad "qmldir module name"
 grep -q 'AppsModel' "$tmp/usr/lib64/qt6/qml/Nisse/Shell/nisse_shell.qmltypes" && grep -q 'InboxModel' "$tmp/usr/lib64/qt6/qml/Nisse/Shell/nisse_shell.qmltypes" && grep -q 'WidgetLoader' "$tmp/usr/lib64/qt6/qml/Nisse/Shell/nisse_shell.qmltypes" && ok "the module registers AppsModel, InboxModel and WidgetLoader" || bad "qmltypes lacks a type"
+grep -q '"ScheduleModel"' "$tmp/usr/lib64/qt6/qml/Nisse/Shell/nisse_shell.qmltypes" && grep -q '"enabledByDefault": true' "$tmp/usr/share/nisse/shell/widgets/schedule/manifest.json" && ok "the Schedule box is on and has its model" || bad "the Schedule box is off or has no model"
 # the plugin finds the library beside it: a plugin that cannot load leaves the whole shell showing "error loading" (found in the live check, 2026-12-23)
 plugin="$tmp/usr/lib64/qt6/qml/Nisse/Shell/libnisse_shellplugin.so"
 if readelf -d "$plugin" 2>/dev/null | grep -E 'RUNPATH|RPATH' | grep -q '\$ORIGIN]'; then ok "the plugin's runpath is its own folder"; else bad "the plugin cannot find libnisse_shell.so beside it (runpath: $(readelf -d "$plugin" 2>/dev/null | grep -E 'RUNPATH|RPATH'))"; fi

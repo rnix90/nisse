@@ -12,7 +12,7 @@ use nisse_screen::frame::{png_decode, Frame};
 
 /// A round as the daemon runs it: read, then note.
 fn poll_once(list: &WatchList, reader: &dyn WindowReader, summarizer: &dyn Summarizer, store: &mut Store, state: &mut PollState, now_ms: u64) -> usize {
-    let found = read_once(list, reader, summarizer, state);
+    let found = read_once(list, reader, summarizer, state, &|_| false);
     note_all(store, found, now_ms)
 }
 
@@ -244,7 +244,7 @@ fn an_app_without_text_is_looked_at_and_one_with_text_is_not() {
     let windows = Windows::new(&[("mail", &"Dana asks for the report by five. ".repeat(4)), ("titled", "Untitled - Paint")]);
     poll_once(&list, &windows, &FirstSentence, &mut store, &mut state, 1000);
     let eye = Eye(RefCell::new(Vec::new()));
-    let found = look_once(&Drawn(RefCell::new(Some(3))), &eye, &mut state);
+    let found = look_once(&Drawn(RefCell::new(Some(3))), &eye, &mut state, &mut |_, _| false);
     let apps: Vec<&str> = found.iter().map(|f| f.0.as_str()).collect();
     assert_eq!(apps, ["game", "titled"], "a window that shows its title only is as good as silent");
     assert_eq!(eye.0.borrow()[0], ("game".into(), 1120, 700), "made smaller for a small computer");
@@ -258,7 +258,7 @@ fn a_window_is_looked_at_again_only_when_it_changed() {
     let (camera, eye) = (Drawn(RefCell::new(Some(3))), Eye(RefCell::new(Vec::new())));
     let mut round = |camera: &Drawn| {
         poll_once(&list, &nothing, &FirstSentence, &mut store, &mut state, 1000);
-        look_once(camera, &eye, &mut state).len()
+        look_once(camera, &eye, &mut state, &mut |_, _| false).len()
     };
     assert_eq!(round(&camera), 1);
     assert_eq!(round(&camera), 0, "nothing changed");
@@ -273,7 +273,7 @@ fn an_app_that_is_not_watched_is_never_looked_at() {
     let (list, mut store, mut state) = setup("unwatched", &[]);
     poll_once(&list, &Windows::new(&[]), &FirstSentence, &mut store, &mut state, 1000);
     let eye = Eye(RefCell::new(Vec::new()));
-    assert!(look_once(&Drawn(RefCell::new(Some(3))), &eye, &mut state).is_empty());
+    assert!(look_once(&Drawn(RefCell::new(Some(3))), &eye, &mut state, &mut |_, _| false).is_empty());
     assert!(eye.0.borrow().is_empty());
 }
 
@@ -294,4 +294,18 @@ fn kwins_rows_become_a_picture() {
     assert!(from_raw(&bytes, 2, 2, 12, 24).is_none(), "a layout it does not know");
     assert!(from_raw(&bytes[..10], 2, 2, 12, 6).is_none(), "cut short");
     assert!(from_raw(&bytes, 2, 2, 4, 6).is_none(), "rows that overlap");
+}
+
+#[test]
+fn a_calendar_is_not_asked_for_messages() {
+    let (list, _store, mut state) = setup("calendar", &["mail", "plan"]);
+    let windows = Windows::new(&[("mail", "Dana asked for the deck. More text."), ("plan", "Mon 28. Budget review.")]);
+    let found = read_once(&list, &windows, &FirstSentence, &mut state, &|text| text.starts_with("Mon 28"));
+    assert_eq!(found.iter().map(|f| f.0.as_str()).collect::<Vec<_>>(), ["mail"]);
+    assert_eq!(state.texts.len(), 2, "its text is there for the Schedule");
+    // nor is a picture of one: plan and mail show too little text here, so both are looked at
+    let eye = Eye(RefCell::new(Vec::new()));
+    let found = look_once(&Drawn(RefCell::new(Some(3))), &eye, &mut state, &mut |app, png| app == "plan" && !png.is_empty());
+    assert_eq!(found.iter().map(|f| f.0.as_str()).collect::<Vec<_>>(), ["mail"]);
+    assert_eq!(eye.0.borrow().len(), 1);
 }

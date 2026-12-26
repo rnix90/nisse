@@ -123,6 +123,9 @@ struct Core {
     watch: Option<Arc<std::sync::Mutex<nisse_inbox::watchlist::WatchList>>>,
     /// The watch list and widget choices with the times they were made, shared with a paired phone (N-940d).
     shared: Option<Arc<std::sync::Mutex<nisse_inbox::setup::SharedSetup>>>,
+    /// The entries of the Schedule box (N-940i), and a number that goes up whenever one changes: `EntriesChanged` and a device that waits both follow it.
+    schedule: Option<Arc<std::sync::Mutex<nisse_inbox::schedule::Schedule>>>,
+    entries_news: Arc<tokio::sync::watch::Sender<u64>>,
     /// Woken whenever an item changed, so a device that waits for news gets it at once.
     items_news: Arc<tokio::sync::Notify>,
     /// The port paired devices use, on a private network only (N-940d).
@@ -487,6 +490,16 @@ impl Core {
         decide_mode(local, choice)
     }
 
+    fn entries_changed(&self) {
+        self.entries_news.send_modify(|n| *n += 1);
+    }
+
+    /// Whether events are looked for: always, unless the person turned the Schedule box off, here or on a paired device.
+    fn wants_schedule(&self) -> bool {
+        let off = |s: &nisse_inbox::setup::SharedSetup| s.with_prefix(nisse_inbox::setup::WIDGET).get("schedule") == Some(&false);
+        !self.shared.as_ref().and_then(|s| s.lock().ok().map(|s| off(&s))).unwrap_or(false)
+    }
+
     /// Who may read what other people wrote (watched windows, messages), by `watch_mode`; None while nobody may. Never an AI that cannot be run without its tools.
     fn reader(&self, config: &Config, mode: crate::watch::ReadMode) -> Option<Backend> {
         let local = config.backends.iter().find(|b| b.kind == BackendKind::Ollama).cloned();
@@ -613,6 +626,8 @@ impl Daemon {
                 comparing: Arc::default(),
                 shared: None,
                 items_news: Arc::default(),
+                schedule: None,
+                entries_news: Arc::new(tokio::sync::watch::Sender::new(0)),
                 sync: None,
                 changes: None,
                 watch_choice: None,
@@ -762,6 +777,12 @@ impl Daemon {
     /// The items behind New Messages and To-Do (N-940); the notification monitor adds to the same store.
     pub fn with_inbox(mut self, store: Arc<std::sync::Mutex<nisse_inbox::Store>>) -> Daemon {
         self.core.inbox = Some(store);
+        self
+    }
+
+    /// The entries of the Schedule box (N-940i); the watcher adds what it finds to the same store.
+    pub fn with_schedule(mut self, schedule: Arc<std::sync::Mutex<nisse_inbox::schedule::Schedule>>) -> Daemon {
+        self.core.schedule = Some(schedule);
         self
     }
 
@@ -995,11 +1016,11 @@ fn device_method_role(method: &str) -> Option<Role> {
     match method {
         "ListSessions" | "EventsSince" | "ListApprovals" | "GetKillSwitch" | "GetUsage" | "GetBackend"
         | "GetAuthority" | "SearchAudit" | "Approve" | "Deny" | "EngageKillSwitch" | "ItemsSince"
-        | "GetSharedSetup" => Some(Role::Approver),
+        | "EntriesSince" | "GetSharedSetup" => Some(Role::Approver),
         "NewSession" | "SendMessage" | "Cancel" | "RenameSession" | "CloseSession" | "ReleaseKillSwitch"
         | "RefreshUsage" | "GetConfig" | "SetConfig" | "GetRemoteAccess" | "SetRemoteAccess" | "ExportAudit"
         | "ListBackends" | "ResolveBackend" | "SetSessionBackend" | "SetKeepMode" | "OpenSession" | "ApplyItems"
-        | "ApplySharedSetup" | "SameMessages" => Some(Role::Full),
+        | "ApplyEntries" | "ApplySharedSetup" | "SameMessages" => Some(Role::Full),
         _ => None,
     }
 }
@@ -1091,6 +1112,7 @@ impl Watcher {
         let state = Arc::new(std::sync::Mutex::new(crate::watch::PollState::default()));
         let for_camera = handle.clone();
         let camera = tokio::task::spawn_blocking(move || crate::window_picture::KWinCamera::new(for_camera)).await.ok().flatten().map(Arc::new);
+        let find_state = Arc::new(std::sync::Mutex::new(crate::schedule::FindState::default()));
         let mut next_picture = std::time::Instant::now();
         let mut next_due = std::time::Instant::now();
         loop {
@@ -1108,30 +1130,60 @@ impl Watcher {
             }
             let config = self.core.config();
             let Some(backend) = self.core.reader(&config, mode) else { continue };
-            let summarizer = ModelSummarizer { core: self.core.clone(), backend, handle: handle.clone() };
-            let (list, list_now, store, state, reader) = (Arc::clone(&list), Arc::clone(&list), Arc::clone(&store), Arc::clone(&state), reader.clone());
+            let summarizer = Arc::new(ModelSummarizer { core: self.core.clone(), backend, handle: handle.clone() });
+            let judge = Arc::clone(&summarizer);
+            let watched_now = {
+                let list = Arc::clone(&list);
+                move |app: &str| list.lock().is_ok_and(|l| l.contains(app))
+            };
+            let still_watched = watched_now.clone();
+            let (list, store, state, reader) = (Arc::clone(&list), Arc::clone(&store), Arc::clone(&state), reader.clone());
             // the apps that show no text are looked at instead, by a model on this computer
             let look = if next_picture <= std::time::Instant::now() { camera.clone().zip(LocalEye::from(&config)) } else { None };
             if look.is_some() {
                 next_picture = std::time::Instant::now() + PICTURES_EVERY;
             }
-            let added = tokio::task::spawn_blocking(move || {
+            // the second question about the same windows: what in them belongs on the Schedule (N-940i)
+            let schedule = self.core.schedule.clone().filter(|_| self.core.wants_schedule());
+            let hidden = schedule.as_ref().and_then(|s| s.lock().ok().map(|s| s.hidden_titles(crate::schedule::EXAMPLES))).unwrap_or_default();
+            let (planning, hidden_too) = (schedule.is_some(), hidden.clone());
+            let read = tokio::task::spawn_blocking(move || {
                 // copied, not held: while a model thinks, the person's clicks and the shell's lists must not wait for it
                 let list = list.lock().ok()?.clone();
                 let mut state = state.lock().ok()?;
-                let mut found = crate::watch::read_once(&list, &reader, &summarizer, &mut state);
+                let mut found = crate::watch::read_once(&list, &reader, summarizer.as_ref(), &mut state, &|text| planning && crate::schedule::is_a_calendar(text, now_ms() as u64));
+                let mut events = Vec::new();
                 if let Some((camera, eye)) = look {
-                    found.extend(crate::watch::look_once(camera.as_ref(), &eye, &mut state));
+                    let mut is_calendar = |app: &str, png: &[u8]| {
+                        let seen = if planning { crate::schedule::find_in_pictures(&[(app.to_string(), png.to_vec())], &eye, &hidden_too, now_ms() as u64) } else { Vec::new() };
+                        let many = seen.len() >= crate::schedule::A_CALENDAR;
+                        events.extend(seen);
+                        many
+                    };
+                    found.extend(crate::watch::look_once(camera.as_ref(), &eye, &mut state, &mut is_calendar));
                 }
-                let found = found.into_iter().filter(|(app, ..)| list_now.lock().is_ok_and(|l| l.contains(app))).collect();
-                Some(crate::watch::note_all(&mut *store.lock().ok()?, found, now_ms() as u64))
+                let found = found.into_iter().filter(|(app, ..)| still_watched(app)).collect();
+                let added = crate::watch::note_all(&mut *store.lock().ok()?, found, now_ms() as u64);
+                Some((added, std::mem::take(&mut state.texts), events))
             })
             .await
             .ok()
-            .flatten()
-            .unwrap_or(0);
+            .flatten();
+            let Some((added, texts, mut events)) = read else { continue };
             if added > 0 {
                 let _ = changed.send(());
+            }
+            let Some(schedule) = schedule.filter(|_| !self.core.kill.is_engaged()) else { continue };
+            let find_state = Arc::clone(&find_state);
+            let every_ms = mode.interval_secs() * 1000 * ENTRIES_EVERY_ROUNDS;
+            let noted = tokio::task::spawn_blocking(move || {
+                events.extend(crate::schedule::find_in_texts(&texts, judge.as_ref(), &hidden, &mut *find_state.lock().ok()?, now_ms() as u64, every_ms));
+                events.retain(|c| watched_now(&c.source));
+                Some(schedule.lock().ok()?.note(events, now_ms() as u64))
+            })
+            .await;
+            if noted.ok().flatten().unwrap_or(0) > 0 {
+                self.core.entries_changed();
             }
         }
     }
@@ -1149,6 +1201,12 @@ impl crate::watch::Summarizer for ModelSummarizer {
         let prompt = crate::watch::summary_prompt(app_id, text);
         let answer = self.handle.block_on(self.core.one_shot(&self.backend, prompt))?;
         crate::watch::parse_summary(&answer)
+    }
+}
+
+impl crate::schedule::Judge for ModelSummarizer {
+    fn judge(&self, prompt: String) -> Option<String> {
+        self.handle.block_on(self.core.one_shot(&self.backend, prompt))
     }
 }
 
@@ -1179,6 +1237,15 @@ impl crate::watch::PictureReader for LocalEye {
         }
     }
 }
+
+impl crate::schedule::PictureJudge for LocalEye {
+    fn judge_picture(&self, prompt: &str, png: &[u8]) -> Option<String> {
+        self.0.ask(prompt, png).map_err(|why| eprintln!("nisse-daemon: the local model could not look for events in a watched window: {why}")).ok()
+    }
+}
+
+/// How many rounds pass at least before a model is asked about the events in one app again: 5 minutes, or 50 where a slow model reads.
+const ENTRIES_EVERY_ROUNDS: u64 = 10;
 
 /// How often a watched window is looked at as a picture: reading one keeps a small computer busy for a minute or more.
 const PICTURES_EVERY: std::time::Duration = std::time::Duration::from_secs(300);
@@ -1253,6 +1320,7 @@ fn device_method_writes(method: &str) -> bool {
             | "ResolveBackend"
             | "RefreshUsage"
             | "ItemsSince"
+            | "EntriesSince"
             | "GetSharedSetup"
             | "SameMessages" // recorded by itself, with how many
     )
@@ -1377,6 +1445,27 @@ impl Daemon {
                 }
                 serde_json::to_value(done).unwrap_or_default()
             }
+            "EntriesSince" => {
+                let number = |i: usize| args.get(i).and_then(Value::as_u64).unwrap_or(0);
+                self.entries_since(number(0), number(1) as usize, number(2)).await?
+            }
+            "ApplyEntries" => {
+                let Some(schedule) = &self.core.schedule else { return Err(no_items()) };
+                let sent = args.first().and_then(Value::as_array).ok_or_else(|| zbus::fdo::Error::InvalidArgs("argument 1 (entries) must be a list".into()))?;
+                if sent.len() > nisse_inbox::sync::MAX_PAGE {
+                    return Err(zbus::fdo::Error::InvalidArgs(format!("at most {} entries at a time", nisse_inbox::sync::MAX_PAGE)));
+                }
+                let version = u64::from(nisse_inbox::schedule::VERSION);
+                let entries: Vec<nisse_inbox::schedule::Entry> =
+                    sent.iter().filter(|v| v["v"].as_u64().unwrap_or(1) == version).filter_map(|v| serde_json::from_value(v.clone()).ok()).collect();
+                let unreadable = (sent.len() - entries.len()) as u32;
+                let mut done = schedule.lock().map(|mut s| s.apply(entries, now_ms() as u64)).map_err(|_| no_items())?;
+                done.refused += unreadable;
+                if done.changed() {
+                    self.core.entries_changed();
+                }
+                serde_json::to_value(done).unwrap_or_default()
+            }
             "SameMessages" => {
                 let pairs = crate::same::pairs(args.first().unwrap_or(&Value::Null)).map_err(zbus::fdo::Error::InvalidArgs)?;
                 self.same_messages(&name, &pairs).await?
@@ -1435,6 +1524,20 @@ impl Daemon {
             news.as_mut().enable();
             let page = inbox.lock().map(|store| nisse_inbox::sync::changes_since(&store, after, limit)).map_err(|_| no_items())?;
             if !page.items.is_empty() || tokio::time::timeout_at(until, news).await.is_err() {
+                return serde_json::to_value(page).map_err(|e| zbus::fdo::Error::Failed(e.to_string()));
+            }
+        }
+    }
+
+    /// The Schedule entries changed after a revision (N-940i); it waits like `items_since`.
+    async fn entries_since(&self, after: u64, limit: usize, wait_secs: u64) -> zbus::fdo::Result<serde_json::Value> {
+        let Some(schedule) = &self.core.schedule else { return Err(no_items()) };
+        let until = tokio::time::Instant::now() + std::time::Duration::from_secs(wait_secs.min(50));
+        // from before the look, so a change between the two is not missed
+        let mut news = self.core.entries_news.subscribe();
+        loop {
+            let page = schedule.lock().map(|s| s.since(after, limit)).map_err(|_| no_items())?;
+            if !page.entries.is_empty() || !matches!(tokio::time::timeout_at(until, news.changed()).await, Ok(Ok(()))) {
                 return serde_json::to_value(page).map_err(|e| zbus::fdo::Error::Failed(e.to_string()));
             }
         }
@@ -1670,6 +1773,19 @@ pub async fn forward_inbox_signals(connection: &zbus::Connection, mut changed: m
         while changed.recv().await.is_some() {
             news.notify_waiters();
             let _ = Daemon::items_changed(&emitter).await;
+        }
+    });
+    Ok(())
+}
+
+/// Emits `EntriesChanged` whenever the Schedule changed: found in a window, sent by a device, or done by the person (N-940i). Call once after the daemon is served.
+pub async fn forward_entry_signals(connection: &zbus::Connection) -> zbus::Result<()> {
+    let iface = connection.object_server().interface::<_, Daemon>("/org/nisse/Daemon1").await?;
+    let emitter = iface.signal_emitter().to_owned();
+    let mut news = iface.get().await.core.entries_news.subscribe();
+    tokio::spawn(async move {
+        while news.changed().await.is_ok() {
+            let _ = Daemon::entries_changed(&emitter).await;
         }
     });
     Ok(())
@@ -3123,6 +3239,35 @@ impl Daemon {
         id
     }
 
+    /// The Schedule box (N-940i): what is shown and not over yet, in order, as a JSON array of the protocol's `ScheduleEntry`. Empty when there is none.
+    async fn list_entries(&self) -> String {
+        let Some(schedule) = &self.core.schedule else { return "[]".to_string() };
+        let now = now_ms() as u64;
+        let entries = schedule.lock().map(|s| s.upcoming(now, &crate::local_time::date_of(now), &crate::local_time::midnight)).unwrap_or_default();
+        serde_json::to_string(&entries).unwrap_or_else(|_| "[]".to_string())
+    }
+
+    /// The person adds an entry (N-940i): `day` is a date like `2026-12-28`, `start` and `end` are times of day (`15:00`, `3 PM`). With no start it lasts all day;
+    /// `end` may be empty. Returns the new entry's id, or an empty string for a date or time that cannot be read. Signals `EntriesChanged`.
+    async fn add_entry(&self, title: &str, day: &str, start: &str, end: &str) -> String {
+        let (Some(schedule), Some(when)) = (&self.core.schedule, crate::schedule::when(day, "", start, end)) else { return String::new() };
+        let id = schedule.lock().ok().and_then(|mut s| s.add(title, when, now_ms() as u64)).unwrap_or_default();
+        if !id.is_empty() {
+            self.core.entries_changed();
+        }
+        id
+    }
+
+    /// Hides an entry or brings it back (N-940i); with one that repeats, all of them. The AI learns from what is hidden. False for an unknown entry.
+    async fn set_entry_hidden(&self, id: &str, hidden: bool) -> bool {
+        let Some(schedule) = &self.core.schedule else { return false };
+        let done = schedule.lock().map(|mut s| s.set_hidden(id, hidden, now_ms() as u64)).unwrap_or(false);
+        if done {
+            self.core.entries_changed();
+        }
+        done
+    }
+
     /// Puts an application on the watch list (N-940): the AI reads that app's windows from now on and turns what it finds into items. The person's button and the AI
     /// (when the person asks it to) both call this; either is recorded in the audit log. False for an id that is not an application id, or when there is no list.
     async fn watch_app(&self, app_id: &str, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) -> bool {
@@ -3361,6 +3506,10 @@ impl Daemon {
     /// An item was added or changed: clients call `ListItems` again.
     #[zbus(signal)]
     async fn items_changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
+
+    /// The Schedule changed: clients call `ListEntries` again.
+    #[zbus(signal)]
+    async fn entries_changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 
     /// The session list changed (made, renamed or closed): clients call `ListSessions` again.
     #[zbus(signal)]

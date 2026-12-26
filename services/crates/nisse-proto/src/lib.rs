@@ -285,6 +285,47 @@ pub enum InboxKind {
     Task,
 }
 
+/// Where a Schedule entry came from (N-940i): seen in a watched app, or written by the person.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EntryOrigin {
+    Caught,
+    Person,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EntryState {
+    Shown,
+    Hidden,
+}
+
+/// One entry of the Schedule box as the daemon lists it (`ListEntries`, N-940i).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScheduleEntry {
+    /// 32 hex characters.
+    pub id: String,
+    /// One line, at most 160 characters.
+    pub title: String,
+    pub all_day: bool,
+    /// Unix milliseconds; 0 for an all-day entry, and for an end that is not known.
+    pub start_ms: u64,
+    pub end_ms: u64,
+    /// Dates like `2026-12-28`, both included; empty for an entry with a time.
+    pub first_day: String,
+    pub last_day: String,
+    pub origin: EntryOrigin,
+    /// The app it was seen in and that app's name; empty for one the person added.
+    pub source: String,
+    pub app: String,
+    pub recurring: bool,
+    pub state: EntryState,
+    /// When the person last hid it or brought it back, Unix milliseconds; 0 when they have not.
+    pub decided_ms: u64,
+    /// When what it says last changed, Unix milliseconds.
+    pub changed_ms: u64,
+}
+
 /// A call from a paired device: what it wants, signed with its private key (`DeviceCall`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SignedRequest {

@@ -104,16 +104,16 @@ The same rule on both sides, for an item and for a choice, so the order things a
 The later time is kept even when both sides have the same state. Without that, three devices can end up different (`any_order_of_arrival_ends_the_same`). A time ahead of the
 receiver's clock is brought back to now, so one wrong clock cannot win for ever.
 
-## Schedule entries: a DRAFT, not built (N-940i)
+## Schedule entries (N-940i)
 
-Nothing below exists on a computer yet, and it may change until N-940i is built. No calendar account is read: an entry was seen in a watched app or added by the person.
+The Schedule box, the same on both. No calendar account is read on either side: an entry was seen in a watched app or added by the person. nisse-daemon has this from 0.1-72 on.
 
-Entries have calls of their own and are not a new `kind` of item. A launcher that does not know them never asks; a computer that does not know them refuses the call, so the launcher
-keeps its entries and tries again on a later connection (once for each connection: three refusals close it). An entry sent through `ApplyItems` would be counted as refused.
+Entries have calls of their own and are not a new `kind` of item. A launcher that does not know them never asks. A computer that does not know them refuses the call, so the launcher
+keeps its entries and tries again on a later connection (once for each connection: three refusals close it). Never send one through `ApplyItems`: it would be counted as refused.
 
 | Call | Role | Answer |
 |---|---|---|
-| `EntriesSince(after, limit, wait_secs)` | any | `{"book","entries":[Entry + rev],"next","has_more"}`, with the rules of `ItemsSince`; its `book` and revisions are its own |
+| `EntriesSince(after, limit, wait_secs)` | any | `{"book","entries":[Entry + v + rev],"next","has_more"}`, with the rules of `ItemsSince`; its `book` and revisions are its own |
 | `ApplyEntries(entries)` | full | `{"added","updated","unchanged","refused"}`, at most 500 |
 
     {"v":1,"id":"<32 hex>","title":"at most 160 characters","all_day":false,"start_ms":1798470000000,"end_ms":1798473600000,"first_day":"","last_day":"",
@@ -121,24 +121,47 @@ keeps its entries and tries again on a later connection (once for each connectio
 
 - With a time: `start_ms`, and `end_ms` (0 when the end was not seen). All day: `all_day` is true, the times are 0, and `first_day` and `last_day` are dates (`2026-12-28`, both days
   included), so the day does not move with the time zone.
-- `origin` says whether it was caught or added. For a caught one `source` is the app and `app` its name for people, from both sides; both are empty for one the person added.
-- `id`: random for one the person added; for a caught one a hash of the source, the title and the day it starts, so seeing it again changes the entry and does not add a second one.
-- `recurring` is how it looks to the AI. It is a hint to show, not a rule.
-- `state` and `decided_ms` follow "When two devices disagree", with hidden stronger than shown, so a Hide on either device holds on both. Deleting an added entry is a Hide.
-- The other fields come from the side with the later `changed_ms`; at the same moment the entry whose JSON sorts later wins. A time ahead of the receiver's clock is brought back to now.
-- An entry is removed seven days after it ended, or after it was hidden if that is later.
-- An entry with another `v`, `origin` or `state` is refused, not guessed at. Unknown field names are ignored.
+- `origin` says whether it was caught or added. For a caught one `source` is the app and `app` its name for people, whichever side sends it; both are empty for one the person added.
+- `id` is 32 hex digits and says nothing. The side that makes an entry makes it: at random for one the person added. Only the computer catches entries.
+- `recurring`: it looks like one that repeats.
+- `v`, `id`, `title`, `origin` and `state` are always there. The rest may be absent (false, 0 or empty). An entry with another `v`, `origin` or `state` is refused, not guessed at. Field
+  names a side does not know are ignored.
 
-**What is left out** is decided on the computer, before anything is stored or sent: a colleague's time off and blocks that are not the person's own are never entries. A recurring one is
-judged, not dropped for being recurring, and what the person hid is shown to the judge as examples.
+**Hide.** `state` and `decided_ms` are settled as for an item: any decision beats none, the later one wins, at the same moment hidden beats shown. So a Hide on either device holds on
+both. Removing an entry the person added is a Hide too. **Hide on a recurring entry hides all of them** (Bert, 2026-12-25): the ones with the same `source` and the same title, ignoring
+case, punctuation and extra spaces. The computer does it for the entries it has, with the `decided_ms` of the Hide, and never adds a later one of that series; a launcher gets them with the
+next pull and may do the same at once. Bringing one back brings all of them back.
+
+**What it says.** The other fields come from the side with the later `changed_ms`. At the same moment the greater one wins, compared field by field in this order: `title` (by code point),
+`all_day` (true is greater), `start_ms`, `end_ms`, `first_day`, `last_day`, `recurring`. `origin`, `source` and `app` stay as they first arrived. The two are settled apart: a Hide here and a
+new time from there both hold. A time ahead of the receiver's clock is brought back to now.
+
+**Seven days.** An entry is removed seven days after it ended, or after it was hidden if that is later. It ended at `end_ms`, at `start_ms` when that is 0, and for all day at midnight UTC
+after `last_day`. `ApplyEntries` counts an older one as unchanged and does not take it.
+
+**What is left out** is decided on the computer before anything is stored or sent (`nisse-daemon/src/schedule.rs`): a colleague's time off and what is not the person's own are never entries,
+nor what is over. A recurring one is judged, not dropped for being recurring, and the titles the person hid are shown to the judge as examples.
+
+**How they are found.** A model reads the windows of the watched apps, by the same rule as for New Messages (a local one, or a cloud AI after a yes; a picture only ever goes to a local
+one). It is asked only when a window shows times that changed, at most every 5 minutes for one app (50 on a small computer). Turning the Schedule box off, here or on a paired device,
+stops the looking.
+
+Small models name events well and get their dates wrong, so the model only names them and says what kind each is. The day, the times and whether an event repeats are read from the
+window's own text (`schedule.rs`, `days.rs`), and a name that is not there is not believed. Of a picture the model copies the day as it is written ("Mon 28") and the date is worked out
+here; a weekday and a number that do not go together are left out. A time that has gone by without an end is taken for the time of a message. Measured on 2026-12-25 with
+`cargo run -p nisse-daemon --example schedule_probe` on six texts and three pictures: qwen3-vl 2B (the packed-in one), 4B and 8B gave no wrong event ahead. The 2B one misses some that
+the others find (an invitation, a mail), and does not learn a sort of event from what was hidden; the hidden event and its series stay away with every model. A colleague's appointment in
+a shared calendar ("Sam: dentist") is still shown until it is hidden.
 
 ## Checks
 
 | Check | What it proves |
 |---|---|
 | `cargo test -p nisse-inbox` | ids, revisions, pages, the rule, what a device sends is held to a line |
+| `cargo test -p nisse-inbox --test schedule`, `-p nisse-daemon --test schedule` | the entries: the rule, a series, what a device sends; which windows are asked about and what of an answer is believed |
 | `cargo test -p nisse-daemon --test syncport` | a test phone over real TLS: pairing by the link alone, an archive both ways, waiting for news, roles, revoking, the pin, bad frames, the port follows the switch and the network |
 | `tools/vm/sync_check.py` | the same on a live system with real interfaces and firewalld: the port answers on `tailscale0` and not on another cable, not even for the private address |
+| `tools/vm/schedule_check.py` | the packed-in model on a live system: the events of a calendar window, from its text and from its picture, each on the right day; Hide, and one of the person's own |
 | `cargo run -p nisse-daemon --example device_probe` | `net-pair` and `net-call`: a phone at the command line, for work on the launcher |
 
 Not proven: a real Tailscale or WARP network, and a real phone.
