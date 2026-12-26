@@ -89,6 +89,8 @@ throwaway copy and writes `W/report.md`. The deliberate failure must be reported
 No steps to follow (Bert, 2026-12-10): install nisse the way anyone would, set it up for your own use, live in it a while,
 and judge the experience. Needs the internet and the Max account.
 
+**The trial is over: its VM and both desktop shortcuts were deleted on 2026-12-26 (Bert).** What follows is how it was run.
+
 **Start it.** With the desktop shortcuts on this computer: nisse Trial - Install boots the ISO, nisse Trial boots the installed
 system. Each runs one of these commands from Git Bash in the repo and keeps a minimized console beside the window. The disk
 is empty (80 GB, it grows as it fills).

@@ -4,6 +4,8 @@ Everything here needs a real mouse, a real keyboard or an ear, so no harness can
 virtual machines. The automated parts of the gate (ISO contents, screenshot regression, install-to-disk, the six real-machine tests,
 the panel and daemon tests) are reported in the ledger entry of N-313.
 
+**The three machines below were deleted on 2026-12-26 to free the disk.** `tools/vm/handcheck_prepare.sh` makes new ones from a fresh install.
+
 Three machines are used. LIVE runs the newest ISO; HISTORY and BROKEN are installed disks of the same ISO, made by `tools/vm/handcheck_prepare.sh` (from Git Bash in the repo; each opens a window; `--audio` plays the sounds through
 the host's speakers):
 

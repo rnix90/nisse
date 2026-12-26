@@ -53,7 +53,7 @@ from a USB drive.
 
 You need a USB stick of 8 GB or more. Everything on it is erased.
 
-1. Take the ISO from `D:\nisse-build-vm\out\nisse-live.iso` (3.6 GB).
+1. Take the newest ISO from `D:\nisse-build-vm\out` (5.9 GB; `nisse-live-1225c.iso` on 2026-12-26).
 2. Open Rufus, pick the stick under Device, then press Select and choose the ISO.
 3. Leave Partition Scheme at GPT and Target System at UEFI (non CSM).
 4. Press Start. When Rufus asks how to write the image, choose **Write in DD Image mode**, not ISO Image mode. A hybrid

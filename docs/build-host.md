@@ -19,7 +19,16 @@ on that machine and installing it needs admin rights and a reboot, so the VM was
     bash tools/build/vm.sh sync                          # copy this repo into ~/nisse
     bash tools/build/vm.sh ssh 'cd ~/nisse && ...'       # run something in the VM
     bash tools/build/vm.sh pull out/nisse-live.iso .     # fetch a build result
-    powershell -File tools/build/build-vm.ps1 stop
+    powershell -File tools/build/build-vm.ps1 stop       # when the work is done: it holds up to 16 GB of memory
+
+## Keep it small
+
+The disk file grows and does not shrink by itself. `build-vm.ps1 start` passes `discard=unmap`, so the VM's weekly trim lets the
+file use freed space again. To make the file itself smaller (2026-12-26: 120 GB became 33 GB):
+
+1. In the VM delete old build output (`out/kiwi-build`, old ISOs in `out/`, `services/target`), then run `sudo fstrim -av`.
+2. Stop the VM. In `D:\nisse-build-vm` run `qemu-img convert -O qcow2 nisse-build.qcow2 new.qcow2`, then `qemu-img compare` on both files.
+3. Swap the files, start the VM, and delete the old file only when the VM works.
 
 ## Check it is ready
 

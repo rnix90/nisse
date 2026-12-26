@@ -24,7 +24,7 @@ function Get-VmProcess {
 function Start-Vm([switch]$WithSeed) {
     $args = @('-machine', 'q35', '-accel', 'whpx,kernel-irqchip=off', '-cpu', 'max',
         '-smp', $Cpus, '-m', $MemMB,
-        '-drive', "file=$VmDir\nisse-build.qcow2,if=virtio,format=qcow2",
+        '-drive', "file=$VmDir\nisse-build.qcow2,if=virtio,format=qcow2,discard=unmap",
         '-netdev', "user,id=n0,hostfwd=tcp:127.0.0.1:${SshPort}-:22",
         '-device', 'virtio-net-pci,netdev=n0',
         '-display', 'none', '-serial', "file:$VmDir\serial.log", '-pidfile', $pidFile)
