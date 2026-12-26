@@ -142,16 +142,19 @@ after `last_day`. `ApplyEntries` counts an older one as unchanged and does not t
 **What is left out** is decided on the computer before anything is stored or sent (`nisse-daemon/src/schedule.rs`): a colleague's time off and what is not the person's own are never entries,
 nor what is over. A recurring one is judged, not dropped for being recurring, and the titles the person hid are shown to the judge as examples.
 
-**How they are found.** A model reads the windows of the watched apps, by the same rule as for New Messages (a local one, or a cloud AI after a yes; a picture only ever goes to a local
-one). It is asked only when a window shows times that changed, at most every 5 minutes for one app (50 on a small computer). Turning the Schedule box off, here or on a paired device,
-stops the looking.
+**How they are found.** By the same rule as New Messages: a local model reads, or a cloud AI after a yes; a picture only ever goes to a local one. Turning the Schedule box off, here or on
+a paired device, stops the looking.
 
-Small models name events well and get their dates wrong, so the model only names them and says what kind each is. The day, the times and whether an event repeats are read from the
-window's own text (`schedule.rs`, `days.rs`), and a name that is not there is not believed. Of a picture the model copies the day as it is written ("Mon 28") and the date is worked out
-here; a weekday and a number that do not go together are left out. A time that has gone by without an end is taken for the time of a message. Measured on 2026-12-25 with
-`cargo run -p nisse-daemon --example schedule_probe` on six texts and three pictures: qwen3-vl 2B (the packed-in one), 4B and 8B gave no wrong event ahead. The 2B one misses some that
-the others find (an invitation, a mail), and does not learn a sort of event from what was hidden; the hidden event and its series stay away with every model. A colleague's appointment in
-a shared calendar ("Sam: dentist") is still shown until it is hidden.
+Small models guess dates and need minutes to write a window's events down, so they do as little as possible (`schedule.rs`, `days.rs`). From a window's text the daemon itself finds the
+entries, their days, times and what repeats; the model is given the names, numbered, and says of each what kind it is. A line that names a day ahead in a mail or a chat goes to it with
+the lines around it, and it says what the event is called; a name made of words that are not there is not believed. What it said is remembered by name, so the same meeting is not asked
+about again, and one app is asked about at most every 5 minutes (50 on a small computer). A window that shows no text is read from its picture: there the model copies the day as it is
+written ("Mon 28") and the date is worked out here; a weekday and a number that do not go together are left out. A time that has gone by without an end is taken for the time of a message.
+What reads as a calendar is not asked for messages.
+
+Measured on 2026-12-25 with `cargo run -p nisse-daemon --example schedule_probe` on six texts and three pictures: qwen3-vl 2B (the packed-in one), 4B and 8B gave every event and no wrong
+one. Known limits: only the 8B learned a sort of event from what was hidden (asked more pointedly, the small ones also dropped events the person wants), but the hidden event and its series
+stay away with every model; and a colleague's appointment in a shared calendar ("Sam: dentist") is shown until it is hidden.
 
 ## Checks
 

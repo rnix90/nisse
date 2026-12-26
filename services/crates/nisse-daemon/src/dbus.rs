@@ -516,8 +516,28 @@ impl Core {
 
     /// One short question to a model with no tools, answered in one piece (the watcher's summaries). None when it fails or says nothing.
     async fn one_shot(&self, backend: &Backend, prompt: String) -> Option<String> {
+        let mut switch = self.kill.subscribe();
+        let stopped = async {
+            while !self.kill.is_engaged() {
+                if switch.changed().await.is_err() {
+                    std::future::pending::<()>().await;
+                }
+            }
+        };
+        tokio::select! {
+            answer = self.one_shot_inner(backend, prompt) => answer,
+            () = stopped => None,
+        }
+    }
+
+    async fn one_shot_inner(&self, backend: &Backend, prompt: String) -> Option<String> {
         if !has_no_tools(backend.kind) {
             return None;
+        }
+        // straight to a local model: through Claude Code it would read that program's long introduction first, minutes on a small computer
+        if backend.kind == BackendKind::Ollama && backend.endpoint().is_some_and(|e| !e.tls) {
+            let answer = tokio::time::timeout(LOCAL_ANSWER, crate::local_chat::once(backend, &prompt)).await.unwrap_or_else(|_| Err("it took too long".into()));
+            return answer.map_err(|why| eprintln!("nisse-daemon: the local model did not answer a question about a window or a message: {why}")).ok();
         }
         let key = self.api_key_for(backend).ok()?;
         let (env, _gateway) = self.claude_env_for(backend, key.as_deref()).await.ok()?;
@@ -1155,10 +1175,13 @@ impl Watcher {
                 let mut events = Vec::new();
                 if let Some((camera, eye)) = look {
                     let mut is_calendar = |app: &str, png: &[u8]| {
-                        let seen = if planning { crate::schedule::find_in_pictures(&[(app.to_string(), png.to_vec())], &eye, &hidden_too, now_ms() as u64) } else { Vec::new() };
+                        if !planning {
+                            return Some(false);
+                        }
+                        let seen = crate::schedule::find_in_picture(app, png, &eye, &hidden_too, now_ms() as u64)?;
                         let many = seen.len() >= crate::schedule::A_CALENDAR;
                         events.extend(seen);
-                        many
+                        Some(many)
                     };
                     found.extend(crate::watch::look_once(camera.as_ref(), &eye, &mut state, &mut is_calendar));
                 }
@@ -1244,7 +1267,10 @@ impl crate::schedule::PictureJudge for LocalEye {
     }
 }
 
-/// How many rounds pass at least before a model is asked about the events in one app again: 5 minutes, or 50 where a slow model reads.
+/// The longest a local model may take for one short question: on a small computer it loads for a minute and a half and then reads slowly.
+const LOCAL_ANSWER: std::time::Duration = std::time::Duration::from_secs(420);
+
+/// How many rounds pass at least before a model is asked about new events in one app again: 5 minutes, or 50 where a slow model reads.
 const ENTRIES_EVERY_ROUNDS: u64 = 10;
 
 /// How often a watched window is looked at as a picture: reading one keeps a small computer busy for a minute or more.

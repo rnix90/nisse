@@ -49,15 +49,20 @@ pub fn collect(tree: &dyn A11yTree, root: &Node, max_depth: usize, max_nodes: us
             continue;
         }
         let mut said = (*above).clone();
-        for line in [Some(tree.name(&node)), tree.text(&node)].into_iter().flatten() {
-            for line in line.lines().map(str::trim).filter(|l| !l.is_empty()) {
-                if said.insert(line.to_string()) {
-                    if !out.is_empty() {
-                        out.push('\n');
-                    }
-                    out.push_str(line);
+        let mut push = |line: &str| {
+            if !above.contains(line) {
+                if !out.is_empty() {
+                    out.push('\n');
                 }
+                out.push_str(line);
+                said.insert(line.to_string());
             }
+        };
+        let name = tree.name(&node);
+        name.lines().map(str::trim).filter(|l| !l.is_empty()).for_each(&mut push);
+        // a text that is also the name is there once; what repeats within a text is what it says
+        if let Some(text) = tree.text(&node).filter(|t| t.trim() != name.trim()) {
+            text.lines().map(str::trim).filter(|l| !l.is_empty()).for_each(&mut push);
         }
         if depth < max_depth {
             let said = Rc::new(said);

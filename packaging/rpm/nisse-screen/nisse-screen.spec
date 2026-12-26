@@ -5,7 +5,7 @@
 
 Name:           nisse-screen
 Version:        0.1
-Release:        17%{?dist}
+Release:        18%{?dist}
 Summary:        nisse screen control: an AI can see the screen and use the pointer and keyboard
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -83,6 +83,9 @@ install -dm 0755 %{buildroot}%{_sysconfdir}/nisse-screen
 %dir %{_sysconfdir}/nisse-screen
 
 %changelog
+* Fri Dec 25 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-18
+- A question about a watched window's picture has the same context size as the ones about text, so a small computer does not load its model anew each time (N-940i)
+
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-17
 - The wallet's service is started when nobody did (an automatic or fingerprint sign-in), so saved passwords, keys and the move to a new computer work there too; a wallet that is switched off is said in plain words (N-706)
 

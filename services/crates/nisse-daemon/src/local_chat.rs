@@ -19,6 +19,7 @@ const QUIET: Duration = Duration::from_secs(300);
 /// What is told again of the conversation so far, in characters: the model holds 4096 tokens, and every one is read again each turn.
 const MEMORY: usize = 6000;
 const SESSIONS: usize = 20;
+/// `OllamaEye::ask` has the same number: change both together.
 const CONTEXT: u32 = 4096;
 /// The longest answer, in tokens: about a thousand words. Ollama itself has no limit, and a small model can fall into a loop that never ends.
 const ANSWER: u32 = 1500;
@@ -98,6 +99,16 @@ impl LocalChat {
         }
         let _ = tx.send(RunEvent::Done).await;
     }
+}
+
+/// One question and its answer, with nothing remembered and the most likely words: what the watcher asks about windows. The answer is short by nature.
+pub async fn once(backend: &Backend, question: &str) -> Result<String, String> {
+    let options = json!({ "num_ctx": CONTEXT, "num_predict": 700, "temperature": 0 });
+    let ask = json!({ "model": backend.model, "messages": [{ "role": "user", "content": question }], "stream": true, "options": options }).to_string();
+    let (tx, mut rx) = tokio::sync::mpsc::channel(64);
+    let asked = async move { stream(backend, &ask, &tx).await }; // the sender ends with it, and so does the receiver
+    let (answer, ()) = tokio::join!(asked, async { while rx.recv().await.is_some() {} });
+    answer
 }
 
 async fn stream(backend: &Backend, body: &str, tx: &Sender<RunEvent>) -> Result<String, String> {

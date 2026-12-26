@@ -72,8 +72,9 @@ const TRACE_EDGE: u32 = 160;
 const CHANGED: f64 = 0.002;
 
 /// The second half of a round (N-940f): the apps that gave no text have their window looked at instead, when it changed since the last look. `is_calendar` sees each picture
-/// first: what is planned in a calendar is for the Schedule, and a small model makes messages of it that are not there.
-pub fn look_once(camera: &dyn Camera, eye: &dyn PictureReader, state: &mut PollState, is_calendar: &mut dyn FnMut(&str, &[u8]) -> bool) -> Vec<Found> {
+/// first: what is planned in a calendar is for the Schedule, and a small model makes messages of it that are not there. None is for no answer: the window is then looked at again
+/// in the next round, changed or not.
+pub fn look_once(camera: &dyn Camera, eye: &dyn PictureReader, state: &mut PollState, is_calendar: &mut dyn FnMut(&str, &[u8]) -> Option<bool>) -> Vec<Found> {
     let mut found = Vec::new();
     for app in state.wordless.clone() {
         let Some(frame) = camera.picture(&app).filter(|f| !is_blank(f)) else { continue };
@@ -83,8 +84,13 @@ pub fn look_once(camera: &dyn Camera, eye: &dyn PictureReader, state: &mut PollS
         }
         state.pictures.insert(app.clone(), trace);
         let Ok(png) = png_encode(&shrink(&frame, PICTURE_EDGE)) else { continue };
-        if is_calendar(&app, &png) {
-            continue;
+        match is_calendar(&app, &png) {
+            Some(false) => {}
+            Some(true) => continue,
+            None => {
+                state.pictures.remove(&app);
+                continue;
+            }
         }
         if let Some((sender, line)) = eye.read_picture(&app, &png) {
             found.push((app, sender, line));

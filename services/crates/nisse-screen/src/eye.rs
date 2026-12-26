@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 
 /// Long enough to load the model on the first request and to answer on a computer without a graphics card the model can
 /// use (the shipped model: about 80 s for a new screen on eight cores).
-const MAX_SECONDS: &str = "300";
+const MAX_SECONDS: u32 = 300;
 /// Room for a model that thinks before it answers: the thinking counts against this.
 const ANSWER_TOKENS: u32 = 4000;
 
@@ -217,11 +217,15 @@ impl OllamaEye {
     }
 
     fn chat(&self, prompt: &str, png: &[u8]) -> Result<String, String> {
+        self.chat_within(prompt, png, 8192, ANSWER_TOKENS, MAX_SECONDS)
+    }
+
+    fn chat_within(&self, prompt: &str, png: &[u8], context: u32, answer: u32, seconds: u32) -> Result<String, String> {
         let body = json!({
             "model": self.model,
             "stream": false,
             "think": false,
-            "options": { "temperature": 0, "num_ctx": 8192, "num_predict": ANSWER_TOKENS },
+            "options": { "temperature": 0, "num_ctx": context, "num_predict": answer },
             "messages": [{ "role": "user", "content": prompt, "images": [STANDARD.encode(png)] }],
         })
         .to_string();
@@ -233,7 +237,7 @@ impl OllamaEye {
         } else {
             self.url.trim_end_matches('/').to_string()
         };
-        let (status, reply) = post(&format!("{url}/api/chat"), body.as_bytes())?;
+        let (status, reply) = post(&format!("{url}/api/chat"), body.as_bytes(), seconds)?;
         if own {
             // an answer made while the port changed hands is nobody's to trust
             self.own.held()?;
@@ -255,9 +259,10 @@ impl OllamaEye {
         Ok(said)
     }
 
-    /// Any question about a picture.
+    /// A question about a window's picture that nobody is waiting for (the watcher's). It has the context size of the questions about text (`local_chat`): with another one Ollama
+    /// loads the model anew at every change between them, a minute and a half on a small computer. And it may take its time.
     pub fn ask(&self, prompt: &str, png: &[u8]) -> Result<String, String> {
-        self.chat(prompt, png)
+        self.chat_within(prompt, png, 4096, 1500, 600)
     }
 
     pub fn describe(&self, png: &[u8]) -> Result<String, String> {
@@ -286,11 +291,11 @@ impl OllamaEye {
 }
 
 /// The status and the reply of a POST. No redirects are followed: the picture goes to the address given or nowhere.
-fn post(url: &str, body: &[u8]) -> Result<(String, String), String> {
+fn post(url: &str, body: &[u8], seconds: u32) -> Result<(String, String), String> {
     let mut child = Command::new("curl")
         // -q first: the person's .curlrc does not apply
         .args(["-q", "--silent", "--show-error", "--proto", "=http,https"])
-        .args(["--connect-timeout", "5", "--max-time", MAX_SECONDS])
+        .args(["--connect-timeout", "5", "--max-time", &seconds.to_string()])
         .args(["--noproxy", "localhost,127.0.0.1,::1"])
         .args(["--header", "Content-Type: application/json", "--header", "Expect:"])
         .args(["--data-binary", "@-", "--write-out", "\n%{http_code}"])

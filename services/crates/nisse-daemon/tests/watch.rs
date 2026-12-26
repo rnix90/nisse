@@ -244,7 +244,7 @@ fn an_app_without_text_is_looked_at_and_one_with_text_is_not() {
     let windows = Windows::new(&[("mail", &"Dana asks for the report by five. ".repeat(4)), ("titled", "Untitled - Paint")]);
     poll_once(&list, &windows, &FirstSentence, &mut store, &mut state, 1000);
     let eye = Eye(RefCell::new(Vec::new()));
-    let found = look_once(&Drawn(RefCell::new(Some(3))), &eye, &mut state, &mut |_, _| false);
+    let found = look_once(&Drawn(RefCell::new(Some(3))), &eye, &mut state, &mut |_, _| Some(false));
     let apps: Vec<&str> = found.iter().map(|f| f.0.as_str()).collect();
     assert_eq!(apps, ["game", "titled"], "a window that shows its title only is as good as silent");
     assert_eq!(eye.0.borrow()[0], ("game".into(), 1120, 700), "made smaller for a small computer");
@@ -258,7 +258,7 @@ fn a_window_is_looked_at_again_only_when_it_changed() {
     let (camera, eye) = (Drawn(RefCell::new(Some(3))), Eye(RefCell::new(Vec::new())));
     let mut round = |camera: &Drawn| {
         poll_once(&list, &nothing, &FirstSentence, &mut store, &mut state, 1000);
-        look_once(camera, &eye, &mut state, &mut |_, _| false).len()
+        look_once(camera, &eye, &mut state, &mut |_, _| Some(false)).len()
     };
     assert_eq!(round(&camera), 1);
     assert_eq!(round(&camera), 0, "nothing changed");
@@ -273,7 +273,7 @@ fn an_app_that_is_not_watched_is_never_looked_at() {
     let (list, mut store, mut state) = setup("unwatched", &[]);
     poll_once(&list, &Windows::new(&[]), &FirstSentence, &mut store, &mut state, 1000);
     let eye = Eye(RefCell::new(Vec::new()));
-    assert!(look_once(&Drawn(RefCell::new(Some(3))), &eye, &mut state, &mut |_, _| false).is_empty());
+    assert!(look_once(&Drawn(RefCell::new(Some(3))), &eye, &mut state, &mut |_, _| Some(false)).is_empty());
     assert!(eye.0.borrow().is_empty());
 }
 
@@ -305,7 +305,17 @@ fn a_calendar_is_not_asked_for_messages() {
     assert_eq!(state.texts.len(), 2, "its text is there for the Schedule");
     // nor is a picture of one: plan and mail show too little text here, so both are looked at
     let eye = Eye(RefCell::new(Vec::new()));
-    let found = look_once(&Drawn(RefCell::new(Some(3))), &eye, &mut state, &mut |app, png| app == "plan" && !png.is_empty());
+    let found = look_once(&Drawn(RefCell::new(Some(3))), &eye, &mut state, &mut |app, png| Some(app == "plan" && !png.is_empty()));
     assert_eq!(found.iter().map(|f| f.0.as_str()).collect::<Vec<_>>(), ["mail"]);
     assert_eq!(eye.0.borrow().len(), 1);
+}
+
+#[test]
+fn a_picture_the_model_did_not_answer_about_is_looked_at_again() {
+    let (list, mut store, mut state) = setup("no-answer", &["game"]);
+    poll_once(&list, &Windows::new(&[]), &FirstSentence, &mut store, &mut state, 1000);
+    let eye = Eye(RefCell::new(Vec::new()));
+    let same = Drawn(RefCell::new(Some(3)));
+    assert!(look_once(&same, &eye, &mut state, &mut |_, _| None).is_empty());
+    assert_eq!(look_once(&same, &eye, &mut state, &mut |_, _| Some(false)).len(), 1, "though nothing changed");
 }

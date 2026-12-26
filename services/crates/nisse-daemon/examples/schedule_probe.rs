@@ -8,8 +8,8 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 use std::time::Instant;
 
-use nisse_daemon::local_time::{date_of, to_ms};
-use nisse_daemon::schedule::{parse, prompt, relevant};
+use nisse_daemon::local_time::{clock_of, date_of, to_ms};
+use nisse_daemon::schedule::{candidates, find_in_picture, find_in_texts, relevant, FindState, Judge, PictureJudge};
 use nisse_inbox::schedule::When;
 
 fn ask(url: &str, model: &str, prompt: &str, png: Option<&[u8]>) -> Option<String> {
@@ -26,12 +26,36 @@ fn ask(url: &str, model: &str, prompt: &str, png: Option<&[u8]>) -> Option<Strin
     answer["message"]["content"].as_str().map(str::to_string)
 }
 
+struct Model {
+    url: String,
+    name: String,
+}
+impl Model {
+    fn show(&self, prompt: &str, answer: Option<String>) -> Option<String> {
+        if std::env::var_os("SHOW").is_some() {
+            println!("{prompt}\n-----\n{}\n-----", answer.as_deref().unwrap_or("(no answer)"));
+        }
+        answer
+    }
+}
+impl Judge for Model {
+    fn judge(&self, prompt: String) -> Option<String> {
+        self.show(&prompt, ask(&self.url, &self.name, &prompt, None))
+    }
+}
+impl PictureJudge for Model {
+    fn judge_picture(&self, prompt: &str, png: &[u8]) -> Option<String> {
+        self.show(prompt, ask(&self.url, &self.name, prompt, Some(png)))
+    }
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
-    let (Some(url), Some(model), Some(day)) = (args.next(), args.next(), args.next()) else {
+    let (Some(url), Some(name), Some(day)) = (args.next(), args.next(), args.next()) else {
         eprintln!("usage: schedule_probe URL MODEL YYYY-MM-DD [--hidden TITLE]... FILE...");
         std::process::exit(64);
     };
+    let model = Model { url, name };
     let now = to_ms(&day, 9, 0).expect("the day is a date like 2026-12-25");
     let mut hidden = Vec::new();
     while let Some(arg) = args.next() {
@@ -41,26 +65,20 @@ fn main() {
         }
         let bytes = std::fs::read(&arg).expect(&arg);
         let start = Instant::now();
-        let (answer, found) = if arg.ends_with(".png") {
-            let answer = ask(&url, &model, &prompt("Browser", now, &hidden, None), Some(&bytes)).unwrap_or_default();
-            let found = parse(&answer, "probe", "Browser", now, None);
-            (answer, found)
+        let (of, found) = if arg.ends_with(".png") {
+            ("a picture".to_string(), find_in_picture("probe", &bytes, &model, &hidden, now).unwrap_or_default())
         } else {
-            let lines = relevant(&String::from_utf8_lossy(&bytes), now);
-            let answer = if lines.is_empty() { "(nothing to ask about)".into() } else { ask(&url, &model, &prompt("Mail", now, &hidden, Some(&lines)), None).unwrap_or_default() };
-            let found = parse(&answer, "probe", "Mail", now, Some(&lines));
-            (answer, found)
+            let text = String::from_utf8_lossy(&bytes).to_string();
+            let asked = candidates(&relevant(&text, now), now).len();
+            (format!("{asked} candidates"), find_in_texts(&[("probe".into(), text)], &model, &hidden, &mut FindState::default(), now, 0))
         };
-        println!("== {model} {arg} {:.1} s, {} listed, {} believed", start.elapsed().as_secs_f32(), answer.matches("\"title\"").count(), found.len());
+        println!("== {} {arg} {:.1} s, {of}, {} believed", model.name, start.elapsed().as_secs_f32(), found.len());
         for c in found {
             let when = match c.when {
-                When::Time { start_ms, end_ms } => format!("{} {} - {}", date_of(start_ms), nisse_daemon::local_time::clock_of(start_ms), if end_ms > 0 { nisse_daemon::local_time::clock_of(end_ms) } else { "?".into() }),
+                When::Time { start_ms, end_ms } => format!("{} {} - {}", date_of(start_ms), clock_of(start_ms), if end_ms > 0 { clock_of(end_ms) } else { "?".into() }),
                 When::Days { first, last } => format!("{first} to {last}, all day"),
             };
             println!("   {when} | {}{}", c.title, if c.recurring { " | repeats" } else { "" });
-        }
-        if std::env::var_os("SHOW").is_some() {
-            println!("{answer}");
         }
     }
 }

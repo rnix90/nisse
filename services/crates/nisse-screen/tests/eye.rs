@@ -51,6 +51,15 @@ fn eye(url: &str) -> OllamaEye {
 }
 
 #[test]
+fn a_question_nobody_waits_for_has_the_context_of_the_text_questions() {
+    let server = stand_in(|_| said("NONE"));
+    assert_eq!(eye(&server.url).ask("Any events?", b"png").unwrap(), "NONE");
+    let seen = server.seen.lock().unwrap();
+    assert_eq!(seen[0].body["options"]["num_ctx"], 4096, "another size makes Ollama load the model anew");
+    assert_eq!(seen[0].body["messages"][0]["content"], "Any events?");
+}
+
+#[test]
 fn describe_sends_the_picture_to_the_model_and_returns_what_it_says() {
     let server = stand_in(|_| said("<think>x</think> A settings window. "));
     // larger than the size at which curl would ask first before sending

@@ -91,7 +91,7 @@ def main(iso, out, tarball):
     shutil.copy(ownfiles.tarball(tarball, "home"), serve / "ns.tgz")
     server = http.server.ThreadingHTTPServer(("0.0.0.0", 8770), functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(serve)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    vm = livevm.Vm(iso, out, mem=6144)
+    vm = livevm.Vm(iso, out, mem=4096)  # what the smallest computer nisse is meant for has
     sh = vm.detached
 
     def bus(call):

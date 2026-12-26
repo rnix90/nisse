@@ -71,6 +71,12 @@ fn a_calendar_keeps_the_time_of_every_event() {
     assert_eq!(collect(&t, &node(0), 12, 1000, 8000), "Calendar\nMon 28\n9:00 AM\nStandup\nTue 29\n9:00 AM\nStandup");
 }
 
+#[test]
+fn a_text_keeps_the_lines_it_repeats_and_is_there_once_when_it_is_also_the_name() {
+    let t = Tree(vec![(0, "Plan", None, vec![1, 2]), (1, "", Some("Mon 28\nAll day\nTrip\nTue 29\nAll day\nFair"), vec![]), (2, "Notes", Some("Notes"), vec![])]);
+    assert_eq!(collect(&t, &node(0), 12, 1000, 8000), "Plan\nMon 28\nAll day\nTrip\nTue 29\nAll day\nFair\nNotes");
+}
+
 /// The tree with some parts of it menus or tool bars.
 struct Furnished(Tree, Vec<u32>);
 impl A11yTree for Furnished {
