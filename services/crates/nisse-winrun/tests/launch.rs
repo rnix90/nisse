@@ -19,11 +19,22 @@ fn scratch(name: &str) -> PathBuf {
     dir
 }
 
+/// AI Native holds ordinary notices back, and a failed double-click then said nothing at all (2026-12-26).
+#[test]
+fn a_notice_about_a_failed_program_is_one_that_shows_everywhere() {
+    let args = nisse_winrun::notice_args("Windows Program Stopped", "Why.");
+    assert!(args.contains(&"--urgency=critical".to_string()) && args.contains(&"--icon=nisse-assistant".to_string()), "{args:?}");
+    assert_eq!(args[args.len() - 2..], ["Windows Program Stopped".to_string(), "Why.".to_string()]);
+}
+
 struct Maker(Arc<AtomicU32>);
 
 impl TemplateMaker for Maker {
     fn make(&self, dir: &Path) -> Result<(), String> {
         self.0.fetch_add(1, Ordering::SeqCst);
+        for d in ["system32", "syswow64"] {
+            fs::create_dir_all(dir.join("drive_c/windows").join(d)).map_err(|e| e.to_string())?;
+        }
         fs::write(dir.join("system.reg"), "WINE REGISTRY Version 2\n").map_err(|e| e.to_string())
     }
 }
@@ -133,6 +144,47 @@ fn what_the_runner_printed_goes_to_a_log_the_doctor_can_read() {
     let log = fs::read_to_string(&out.log).unwrap();
     assert!(log.contains("hello from wine") && log.contains("a warning"), "both streams: {log}");
     assert!(out.log.starts_with(r.dir.join("state")), "{}", out.log.display());
+}
+
+/// 2026-12-26: Outlook's setup failed under Wine, was tried under Proton, and the second try's log was all that was left of the first.
+#[test]
+fn a_second_try_keeps_what_the_first_one_said() {
+    let r = rig("log-both");
+    let exe = program(&r.dir, "a.exe");
+    fs::write(r.dir.join("CODE-wine"), "1").unwrap();
+    let out = r.launcher.run(&exe).unwrap();
+    let log = fs::read_to_string(&out.log).unwrap();
+    assert!(log.contains("hello from wine") && log.contains("hello from umu-run"), "{log}");
+    fs::write(r.dir.join("CODE-wine"), "0").unwrap();
+    let again = r.launcher.run(&program(&r.dir, "b.exe")).unwrap();
+    r.launcher.run(&program(&r.dir, "b.exe")).unwrap();
+    let log = fs::read_to_string(&again.log).unwrap();
+    assert_eq!(log.matches("hello from wine").count(), 1, "a new launch starts a new log: {log}");
+}
+
+/// Wine's .NET (Mono) needs a few libraries that Fedora keeps outside every Windows folder, where Wine does not look: no .NET program started.
+#[test]
+fn the_libraries_net_needs_are_put_into_the_programs_windows_folder() {
+    let r = rig("mono");
+    let (l64, l32) = (r.dir.join("mingw64"), r.dir.join("mingw32"));
+    for (d, names) in [(&l64, ["iconv.dll", "other.dll"]), (&l32, ["libgcc_s_dw2-1.dll", "iconv.dll"])] {
+        fs::create_dir_all(d).unwrap();
+        for n in names {
+            fs::write(d.join(n), format!("{} {n}", d.file_name().unwrap().to_string_lossy())).unwrap();
+        }
+    }
+    let launcher = r.launcher.with_library_folders(l64, l32);
+    let exe = program(&r.dir, "net.exe");
+    launcher.run(&exe).unwrap();
+    let c = launcher.store().prefix_for(&exe.canonicalize().unwrap()).unwrap().dir.join("drive_c/windows");
+    assert_eq!(fs::read_to_string(c.join("system32/iconv.dll")).unwrap(), "mingw64 iconv.dll");
+    assert_eq!(fs::read_to_string(c.join("syswow64/iconv.dll")).unwrap(), "mingw32 iconv.dll");
+    assert!(c.join("syswow64/libgcc_s_dw2-1.dll").is_file());
+    assert!(!c.join("system32/other.dll").exists(), "only what .NET needs");
+    // one that a program or a fix put there stays
+    fs::write(c.join("system32/iconv.dll"), "the program's own").unwrap();
+    launcher.run(&exe).unwrap();
+    assert_eq!(fs::read_to_string(c.join("system32/iconv.dll")).unwrap(), "the program's own");
 }
 
 #[test]
@@ -653,6 +705,14 @@ why = "The program asked for a DirectX 9 helper library, which this prefix did n
 "#;
 
 const NEEDS_VC: &str = "err:module:import_dll Library MSVCP140.dll (which is needed by L\"C:\\game.exe\") not found";
+
+/// The line Outlook left (2026-12-26): Wine has its own small version of the library, and the program calls something it lacks.
+#[test]
+fn a_function_wines_own_library_lacks_counts_as_a_missing_library() {
+    let list = Doctor::load(Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../packaging/rpm/nisse-winrun/windows-fixes.toml")));
+    let log = "wine: Call from 00006FBD6730ED9C (kernelbase.dll+0004ed9c) to unimplemented function vcruntime140.dll.__C_specific_handler_noexcept, aborting";
+    assert_eq!(list.diagnose(log, &[]).iter().map(|f| f.verb.as_str()).collect::<Vec<_>>(), ["vcrun2022"]);
+}
 
 #[test]
 fn the_doctor_finds_the_fix_for_what_the_log_says_and_nothing_else() {

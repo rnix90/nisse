@@ -18,7 +18,7 @@ lst "$umu" | grep -qx /usr/bin/umu-run && ok "umu-launcher has umu-run" || bad "
 lst "$umu" | grep -q '/usr/share/licenses/umu-launcher/LICENSE' && ok "umu-launcher has its license file" || bad "no umu license"
 rpm -qp --requires "$umu" | grep -q 'python3-pyzstd' && rpm -qp --requires "$umu" | grep -q 'python3-urllib3' && ok "umu-launcher uses Fedora's pyzstd and urllib3" || bad "umu requires lack pyzstd or urllib3"
 
-lst "$ge" | grep -q '/usr/share/nisse/proton/GE-Proton[0-9-]*-x86_64/proton$' && ok "Proton-GE's proton script is installed" || bad "no proton script"
+lst "$ge" | grep -q '^/opt/nisse/proton/GE-Proton[0-9-]*-x86_64/proton$' && ok "Proton-GE's proton script is installed" || bad "no proton script"
 lst "$ge" | grep -q 'x86_64/toolmanifest.vdf$' && ok "its toolmanifest is there" || bad "no toolmanifest"
 lst "$ge" | grep -q 'x86_64/files/bin/wine$' && ok "its Wine is there" || bad "no wine"
 for f in LICENSE LICENSE.OFL GeneralUser-GS-LICENSE.txt; do lst "$ge" | grep -qx "/usr/share/licenses/nisse-proton-ge/$f" && ok "license file $f" || bad "no license file $f"; done
@@ -30,7 +30,7 @@ lst "$srt" | grep -q 'SteamLinuxRuntime_4/toolmanifest.vdf$' && ok "its toolmani
 lst "$srt" | grep -q 'pressure-vessel/bin/pressure-vessel-wrap$' && ok "pressure-vessel is there" || bad "no pressure-vessel"
 rpm -qp --requires "$srt" | grep -vE '^rpmlib' | grep -q . && bad "the Steam Runtime requires system libraries" || ok "the Steam Runtime requires nothing from the system"
 
-for r in wine-core wine-mono wine-dxvk winetricks umu-launcher nisse-proton-ge; do
+for r in wine-core wine-mono wine-dxvk winetricks umu-launcher "nisse-proton-ge >= 11.19-2" mingw64-win-iconv mingw32-win-iconv mingw32-libgcc; do
     rpm -qp --requires "$wine" | grep -qx "$r" && ok "nisse-wine requires $r" || bad "nisse-wine does not require $r"
 done
 rpm -qp --requires "$wine" | grep -qx nisse-steam-runtime && bad "nisse-wine requires the Steam Runtime, which is not shipped" || ok "nisse-wine does not require the Steam Runtime (not shipped)"
@@ -42,7 +42,7 @@ if [ "${1:-}" = "--live" ]; then
     wine --version >/dev/null 2>&1 && ok "wine runs: $(wine --version 2>/dev/null)" || bad "wine does not run"
     winetricks --version >/dev/null 2>&1 && ok "winetricks runs" || bad "winetricks does not run"
     umu-run --help >/dev/null 2>&1 && ok "umu-run runs" || bad "umu-run does not run"
-    p="$(ls -d /usr/share/nisse/proton/GE-Proton*-x86_64)"
+    p="$(ls -d /opt/nisse/proton/GE-Proton*-x86_64)"
     python3 -c "import sys; sys.exit(0 if open('$p/proton').read(200).startswith('#!') else 1)" && ok "Proton's script is a script" || bad "proton is not a script"
     # a Windows program through plain Wine, with a throwaway prefix: no display needed for a console program
     pfx="$(mktemp -d)"

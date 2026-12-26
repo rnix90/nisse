@@ -6,6 +6,7 @@
 //! that the compatibility doctor (N-927e) reads. While the template is made, a one-word status file says so, for the panel (N-927g).
 use std::ffi::OsString;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -61,6 +62,17 @@ impl Runner {
 
 /// Said when a Windows program stopped with an error and no entry of the list explains it (Bert, 2026-12-22): a hint, not a claim about any program.
 pub const GENERAL_FAILURE_NOTICE: &str = "The program stopped with an error. If it is an online game, its anti-cheat may be the reason: many anti-cheat systems do not work on Linux, and areweanticheatyet.com lists them game by game.";
+
+/// What `notify-send` is given. Critical: the person has just double-clicked something and it did not work, and AI Native holds ordinary notices back.
+pub fn notice_args(title: &str, message: &str) -> Vec<String> {
+    ["--app-name=nisse", "--icon=nisse-assistant", "--urgency=critical", title, message].map(String::from).to_vec()
+}
+
+/// Where Fedora keeps the 64-bit and the 32-bit libraries below. Wine does not look there, so .NET (Wine Mono) could not start a program.
+pub const LIBRARIES_64: &str = "/usr/x86_64-w64-mingw32/sys-root/mingw/bin";
+pub const LIBRARIES_32: &str = "/usr/i686-w64-mingw32/sys-root/mingw/bin";
+/// What Wine Mono's own libraries ask for.
+const NET_LIBRARIES: &[&str] = &["iconv.dll", "libgcc_s_seh-1.dll", "libgcc_s_dw2-1.dll", "libwinpthread-1.dll", "zlib1.dll"];
 
 /// Every message is a plain sentence a person can read.
 #[derive(Debug)]
@@ -207,6 +219,8 @@ pub struct Launcher {
     cloud: Option<Box<dyn Proposer>>,
     consent: Option<Box<dyn Consent>>,
     home: Option<PathBuf>,
+    /// Where the 64-bit and 32-bit libraries for .NET are taken from.
+    libraries: (PathBuf, PathBuf),
 }
 
 /// One entry of `windows-fixes.toml` (N-927e): a log line that names one of `needles` and says "not found" means the prefix lacks something that `verb` installs.
@@ -227,8 +241,8 @@ struct FixFile {
     fix: Vec<FixEntry>,
 }
 
-/// What a log line must also say for a needle to count: the library was asked for and was not there.
-const SIGNALS: &[&str] = &["not found", "could not load", "failed to load", "cannot find"];
+/// What a log line must also say for a needle to count: the library was asked for and was not there, or Wine's own version of it lacks what the program calls.
+const SIGNALS: &[&str] = &["not found", "could not load", "failed to load", "cannot find", "unimplemented function"];
 
 /// The compatibility doctor (N-927e): reads a failed launch's log and names the fixes from the fixed list that fit. It decides nothing by itself beyond that: the
 /// launcher makes the fix, inside the program's own prefix and as the person, starts the program again and keeps the fix only if that worked.
@@ -346,9 +360,10 @@ fn now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
-/// The Proton-GE build the image carries (`/usr/share/nisse/proton/GE-Proton...`), the newest if there are several.
+/// The Proton-GE build the image carries (`/opt/nisse/proton/GE-Proton...`), the newest if there are several. Not under /usr: Proton runs in a container that has
+/// a /usr of its own and does not see the computer's, so it could not find itself there (2026-12-26).
 fn shipped_proton() -> Option<PathBuf> {
-    let mut found: Vec<PathBuf> = fs::read_dir("/usr/share/nisse/proton")
+    let mut found: Vec<PathBuf> = fs::read_dir("/opt/nisse/proton")
         .ok()?
         .filter_map(|e| e.ok())
         .map(|e| e.path())
@@ -388,6 +403,24 @@ impl Launcher {
             cloud: None,
             consent: None,
             home: std::env::var_os("HOME").map(PathBuf::from),
+            libraries: (LIBRARIES_64.into(), LIBRARIES_32.into()),
+        }
+    }
+
+    pub fn with_library_folders(mut self, for64: PathBuf, for32: PathBuf) -> Launcher {
+        self.libraries = (for64, for32);
+        self
+    }
+
+    /// Puts the libraries .NET needs into a program's Windows folder, where the ones it starts later (from a menu entry of its own) find them too. One that is there stays.
+    fn add_net_libraries(&self, prefix: &Path) {
+        for (from, to) in [(&self.libraries.0, "system32"), (&self.libraries.1, "syswow64")] {
+            let to = prefix.join("drive_c/windows").join(to);
+            for name in NET_LIBRARIES {
+                if from.join(name).is_file() && !to.join(name).exists() {
+                    let _ = fs::copy(from.join(name), to.join(name));
+                }
+            }
         }
     }
 
@@ -522,6 +555,10 @@ impl Launcher {
         }
     }
 
+    fn log_path(&self, canon: &Path) -> PathBuf {
+        self.state_dir.join("logs").join(format!("{}.log", Store::program_id(canon)))
+    }
+
     fn status_path(&self) -> PathBuf {
         self.state_dir.join("windows.status")
     }
@@ -551,6 +588,10 @@ impl Launcher {
             PrefixError::TooManyPlainCopies { notice, .. } => LaunchError::NoRoom(notice),
             other => LaunchError::Prepare(format!("This program's Windows folder could not be made: {}.", other.to_string().trim_end_matches('.'))),
         })?;
+
+        self.add_net_libraries(&prefix.dir);
+        // every try of this launch writes to the one log, so that a second try does not hide why the first one failed
+        let _ = fs::remove_file(self.log_path(&canon));
 
         let first = self.runner_for(&canon);
         let mut tried = vec![first];
@@ -685,6 +726,9 @@ impl Launcher {
         }
         if let Some(cloud) = &self.cloud {
             let by = "cloud model";
+            if !cloud.available() {
+                return None;
+            }
             if !self.consent.as_ref().is_some_and(|c| c.allow_cloud(canon)) {
                 self.audit(canon, prefix, None, by, "not sent", Some(("none", "the person did not say yes to sending the log, so nothing left the computer")));
                 return None;
@@ -728,11 +772,12 @@ impl Launcher {
     /// One try of one runner: the log, the call, the note in the record.
     fn attempt(&self, canon: &Path, kind: Kind, prefix: &Path, runner: Runner) -> Result<Attempt, LaunchError> {
         let plan = self.plan(runner, kind, canon, prefix);
-        let id = Store::program_id(canon);
-        let log_dir = self.state_dir.join("logs");
-        let _ = fs::create_dir_all(&log_dir);
-        let log = log_dir.join(format!("{id}.log"));
-        let log_out = fs::File::create(&log).ok();
+        let log = self.log_path(canon);
+        let _ = fs::create_dir_all(self.state_dir.join("logs"));
+        let log_out = fs::File::options().create(true).append(true).open(&log).ok();
+        if let Some(f) = &log_out {
+            let _ = writeln!(&mut &*f, "== {}", runner.name());
+        }
         let log_err = log_out.as_ref().and_then(|f| f.try_clone().ok());
 
         let mut cmd = Command::new(&plan.program);

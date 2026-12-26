@@ -98,7 +98,7 @@ AI takes (the guardrail of N-204 sees a tool call; a fix inside the prefix is al
 |---|---|---|---|
 | `nisse-wine` | metapackage: `wine-core`, `wine-mono`, `wine-dxvk`, `winetricks` (Fedora 44: Wine 11.0, mono 10.4.1, DXVK 2.7.1, winetricks 20260125) and the three below | 8 KB | none |
 | `umu-launcher` 1.4.4 | built from the pinned tag with Fedora's pyzstd and urllib3 (upstream's own spec downloads during the build) | 412 KB | tag archive, sha256 `19767e22...` (taken at the first fetch; not compared with a second source) |
-| `nisse-proton-ge` 11.19 | GE-Proton11-19, whole and unchanged, under `/usr/share/nisse/proton` | 369 MB / 1568 MB | release asset, sha256 `84f8a906...`: equal to the digest GitHub publishes for it |
+| `nisse-proton-ge` 11.19 | GE-Proton11-19, whole and unchanged, under `/opt/nisse/proton` (since 11.19-2) | 369 MB / 1568 MB | release asset, sha256 `84f8a906...`: equal to the digest GitHub publishes for it |
 | `nisse-steam-runtime` 4.0.20261110.268882 | Steam Linux Runtime 4 (steamrt4), under `/usr/share/nisse/steam-runtime`; GE-Proton11-19's toolmanifest asks for app 4183110, which umu maps to steamrt4 | 167 MB / 679 MB | Valve's versioned image, sha256 `44ac1a89...`: equal to Valve's SHA256SUMS |
 
 Installed they add about 2.3 GB to the image before squashfs, plus Fedora's Wine parts (the dnf install pulled them; size not measured separately). On a 32 GB stick that fits;
@@ -230,3 +230,24 @@ per vendor: Works, Broken; its updates list shows entries up to 2026-12-20).
 - NEITHER SITE NAMES THE FILES OR FOLDERS A PROTECTION INSTALLS IN A GAME'S FOLDER, which is what `windows-cannot-work.toml` matches on. So no entry was written: a
   marker name from memory would be an invented fact, and a vendor's status is per game, not per marker. `windows-cannot-work.toml` stays empty. See
   `docs/planning/OVERNIGHT-QUESTIONS.md` 1 for the options.
+
+## The first real programs: Outlook and Teams (N-927h, run 2026-12-26)
+
+Run on an installed daily build in QEMU (Wine 11.23, 8 GB, no graphics card), with Microsoft's own installers and a double-click. Nobody was signed in.
+
+| Program | What happened |
+|---|---|
+| Outlook (classic), Microsoft 365 Apps 16.0.20326 | The installer runs and downloads 4.8 GB in about 35 minutes; its window shows no progress. It ended with error 30175 because Wine's XML library ignores what Office asks of it. With `msxml6`, `msxml3`, `riched20` and `vcrun2022` put in by hand, that stage passes, a menu entry exists and `OUTLOOK.EXE` shows its own dialog, then crashes while starting. On the way Office's licensing part stops at a function Wine lacks (`sppc.dll SLInstallLicense`). nisse does not stand in for a license check |
+| Outlook (new) 1.2026.1207 | `Setup.exe` fails, and it only hands the program to the Windows Store's package system, which Wine does not have. Unpacked by hand with the WebView2 runtime it stays running with a taskbar icon and never shows a window: WebView2's main process ends with a stack overflow, under every setting tried |
+| Teams (new) | `MSTeamsSetup.exe` fails the same way. Unpacked by hand it crashes at once in Wine, and ends with exit code 5 in Proton |
+
+So neither can be used this way today. A `.msix` file opens in the archive program.
+
+What it found in nisse, all fixed in nisse-winrun 0.1-8, nisse-wine 0.1-3 and nisse-proton-ge 11.19-2, and seen working on the same machine:
+
+- **Proton could not start anything.** It runs in a container with a `/usr` of its own, so Proton-GE under `/usr/share` was not found. It is in `/opt/nisse/proton` now.
+- **No .NET program could start.** Wine Mono asks for `iconv.dll` and, for 32-bit programs, `libgcc_s_dw2-1.dll`. Fedora keeps the first where Wine does not look and does not install the second.
+- **A failure was silent in AI Native**, which holds ordinary notices back. The notice is critical now.
+- The second try under Proton overwrote the log of the first; the log keeps both.
+- The question about sending the log to a cloud AI came although nobody was signed in to one.
+- The doctor did not act on "unimplemented function vcruntime140.dll", which its Visual C++ fix answers.

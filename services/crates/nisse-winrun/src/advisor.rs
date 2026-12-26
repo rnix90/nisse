@@ -16,6 +16,11 @@ pub const LOG_TAIL_BYTES: usize = 6000;
 /// Something that answers a prompt with text: the Local Model, or a cloud AI.
 pub trait Proposer {
     fn ask(&self, prompt: &str) -> Result<String, String>;
+
+    /// Whether asking makes sense at all: a cloud AI nobody is signed in to cannot answer, so the person is not asked about it either.
+    fn available(&self) -> bool {
+        true
+    }
 }
 
 /// The person's yes, asked before a log leaves the computer.
@@ -173,6 +178,10 @@ impl Default for ClaudeProposer {
 }
 
 impl Proposer for ClaudeProposer {
+    fn available(&self) -> bool {
+        Command::new(&self.program).args(["auth", "status"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
+    }
+
     fn ask(&self, prompt: &str) -> Result<String, String> {
         let mut child = Command::new(&self.program)
             .args(["-p", "--output-format", "text", "--tools", ""])

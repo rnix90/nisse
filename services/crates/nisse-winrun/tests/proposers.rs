@@ -70,6 +70,17 @@ fn a_cloud_helper_that_is_signed_out_or_missing_is_an_error() {
     assert!(ClaudeProposer::new().with_program(d.join("none")).ask("x").is_err());
 }
 
+/// 2026-12-26: a computer where nobody had signed in to Claude asked whether to send the log to it.
+#[test]
+fn the_cloud_helper_is_there_only_when_somebody_is_signed_in() {
+    let d = scratch("claude-status");
+    let yes = script(&d, "yes", &format!("echo \"$*\" > '{}/args'", d.display()));
+    assert!(ClaudeProposer::new().with_program(yes).available());
+    assert_eq!(fs::read_to_string(d.join("args")).unwrap().trim(), "auth status");
+    assert!(!ClaudeProposer::new().with_program(script(&d, "no", "exit 1")).available());
+    assert!(!ClaudeProposer::new().with_program(d.join("none")).available());
+}
+
 #[test]
 fn the_notice_says_where_the_log_goes_and_the_dialog_is_a_yes_only_when_it_says_yes() {
     assert!(CLOUD_NOTICE.is_ascii() && CLOUD_NOTICE.contains("company") && CLOUD_NOTICE.contains("file and folder names") && CLOUD_NOTICE.trim_end().ends_with('?'));

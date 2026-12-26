@@ -5,7 +5,7 @@
 
 Name:           nisse-winrun
 Version:        0.1
-Release:        7%{?dist}
+Release:        8%{?dist}
 Summary:        Starts Windows programs with a double-click
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -44,6 +44,12 @@ install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/kde-mimeapps.list %{b
 %config(noreplace) %{_sysconfdir}/xdg/kde-mimeapps.list
 
 %changelog
+* Sat Dec 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-8
+- The libraries .NET (Wine Mono) needs are put into a program's Windows folder: no .NET program started before (N-927h)
+- Proton-GE is taken from /opt/nisse/proton: from under /usr it could not start anything (N-927h)
+- The doctor also acts when Wine's own version of a library lacks a function the program calls
+- A failed program always says so, in AI Native too; the log keeps every try; nobody is asked to send it to a cloud AI that nobody is signed in to
+
 * Sat Dec 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-7
 - Notices have nisse's icon and not a blank page
 

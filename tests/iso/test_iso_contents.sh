@@ -278,13 +278,17 @@ done
 [ -L "$root/etc/systemd/system/sockets.target.wants/nisse-local-model.socket" ] || [ -L "$root/usr/lib/systemd/system/sockets.target.wants/nisse-local-model.socket" ] \
     || grep -q "^enable nisse-local-model.socket" "$root"/usr/lib/systemd/system-preset/85-nisse-local-model.preset 2>/dev/null || fail "nisse-local-model.socket is not enabled (N-923c)"
 # Windows programs (N-927a): the runtime and its licenses are in the image
-for d in usr/share/nisse/proton; do
+for d in opt/nisse/proton; do
     [ -d "$root/$d" ] || fail "$d is not in the image (N-927a)"
 done
 [ ! -e "$root/usr/share/nisse/steam-runtime" ] || fail "the Steam Runtime is in the image: it is not shipped, umu downloads it (question 13)"
-ls "$root"/usr/share/nisse/proton/GE-Proton*/proton >/dev/null 2>&1 || fail "Proton-GE's proton script is not in the image (N-927a)"
+ls "$root"/opt/nisse/proton/GE-Proton*/proton >/dev/null 2>&1 || fail "Proton-GE's proton script is not in the image (N-927a)"
 [ -x "$root/usr/bin/umu-run" ] || fail "umu-run is not in the image (N-927a)"
 [ -f "$root/usr/share/licenses/nisse-proton-ge/LICENSE" ] || fail "Proton-GE's license text is not in the image (N-927a)"
+# N-927h: what Wine Mono asks for, 64-bit and 32-bit; without them no .NET program starts
+for f in x86_64-w64-mingw32/sys-root/mingw/bin/iconv.dll i686-w64-mingw32/sys-root/mingw/bin/iconv.dll i686-w64-mingw32/sys-root/mingw/bin/libgcc_s_dw2-1.dll; do
+    [ -f "$root/usr/$f" ] || fail "/usr/$f is not in the image, so .NET programs cannot start (N-927h)"
+done
 ls "$root"/usr/bin/wine "$root"/usr/bin/winetricks >/dev/null 2>&1 || fail "wine or winetricks is not in the image (N-927a)"
 # N-927c: a double-click on a Windows program starts nisse-win-run
 [ -x "$root/usr/bin/nisse-win-run" ] || fail "nisse-win-run is not in the image (N-927c)"
