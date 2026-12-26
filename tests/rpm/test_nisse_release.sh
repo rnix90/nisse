@@ -36,11 +36,18 @@ rpm -qp --provides "$main" | grep -qx 'system-release' || fail "nisse-release do
 rpm -qp --conflicts "$main" | grep -qx 'fedora-release' || fail "nisse-release does not conflict with fedora-release"
 rpm -qp --conflicts "$common" | grep -qx 'fedora-release-common' || fail "common does not conflict with fedora-release-common"
 
-[ "$(member "$common" etc/nisse/channel)" = "stable" ] || fail "/etc/nisse/channel must contain exactly: stable"
+# until the first stable release every image is a test build (N-904b)
+[ "$(member "$common" etc/nisse/channel)" = "daily" ] || fail "/etc/nisse/channel must contain exactly: daily"
 for ch in stable daily; do
     repo="$(member "$common" "etc/yum.repos.d/nisse-$ch.repo")"
-    printf '%s\n' "$repo" | grep -qx 'enabled=0' || fail "nisse-$ch.repo must contain enabled=0"
+    on=0; [ "$ch" = daily ] && on=1
+    for want in "enabled=$on" 'gpgcheck=1' 'repo_gpgcheck=1' 'priority=90' 'skip_if_unavailable=1' "gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-nisse-$ch"; do
+        printf '%s\n' "$repo" | grep -qx "$want" || fail "nisse-$ch.repo must contain $want"
+    done
 done
+member "$common" etc/yum.repos.d/nisse-daily.repo | grep -q '^baseurl=https://.*github.io/nisse/daily/' || fail "nisse-daily.repo has no real address"
+member "$common" etc/pki/rpm-gpg/RPM-GPG-KEY-nisse-daily | gpg --batch --show-keys --with-colons 2>/dev/null | grep -q '^fpr' || fail "the daily channel's key is not in the package"
+member "$common" etc/pki/rpm-gpg/RPM-GPG-KEY-nisse-daily | grep -q 'PRIVATE' && fail "a PRIVATE key is in the package"
 # N-705: the channel switch ships with the files it switches (its own test is tests/shell/test_nisse_channel.sh)
 rpm -qlp "$common" | grep -qx /usr/bin/nisse-channel || fail "common lacks /usr/bin/nisse-channel"
 

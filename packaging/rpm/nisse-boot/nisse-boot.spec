@@ -3,7 +3,7 @@
 
 Name:           nisse-boot
 Version:        0.1
-Release:        9%{?dist}
+Release:        10%{?dist}
 Summary:        Boot a snapshot from the GRUB menu, and fall back to one when boots keep failing
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -155,6 +155,9 @@ chmod -x %{_sysconfdir}/grub.d/30_uefi-firmware >/dev/null 2>&1 || :
 %ghost %attr(0755,root,root) %dir /var/lib/nisse/boot
 
 %changelog
+* Sat Dec 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-10
+- The boot document names no computer of ours
+
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-9
 - Beside Windows the boot menu is three rows (nisse, Windows, More Ways to Start); Windows starts after 5 seconds unless /etc/nisse/dual-boot.conf says otherwise (N-901s)
 

@@ -8,7 +8,7 @@
 
 Name:           nisse-release
 Version:        %{fedora_release}
-Release:        10%{?dist}
+Release:        11%{?dist}
 Summary:        nisse release files
 License:        MIT
 BuildArch:      noarch
@@ -24,6 +24,7 @@ Source7:        nisse-daily.repo
 Source8:        80-nisse-desktop.preset
 Source9:        nisse-channel
 Source10:       FEDORA-NOTICE
+Source11:       RPM-GPG-KEY-nisse-daily
 
 Provides:       nisse-release = %{version}-%{release}
 Provides:       nisse-release-variant = %{version}-%{release}
@@ -116,6 +117,7 @@ releasever = %{fedora_release}
 EOF
 install -Dm0644 %{SOURCE6} %{SOURCE7} -t %{buildroot}%{_sysconfdir}/yum.repos.d/
 install -Dm0755 %{SOURCE9} %{buildroot}%{_bindir}/nisse-channel
+install -Dm0644 %{SOURCE11} %{buildroot}%{_sysconfdir}/pki/rpm-gpg/RPM-GPG-KEY-nisse-daily
 
 %files
 %license licenses/LICENSE
@@ -150,8 +152,12 @@ install -Dm0755 %{SOURCE9} %{buildroot}%{_bindir}/nisse-channel
 %config(noreplace) %{_sysconfdir}/yum.repos.d/nisse-stable.repo
 %config(noreplace) %{_sysconfdir}/yum.repos.d/nisse-daily.repo
 %{_bindir}/nisse-channel
+%{_sysconfdir}/pki/rpm-gpg/RPM-GPG-KEY-nisse-daily
 
 %changelog
+* Sat Dec 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - %{fedora_release}-11
+- The daily channel is real: its address, its key, and every signature check on; until the first stable release a computer follows daily (N-904b, N-905)
+
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - %{fedora_release}-10
 - The description's lines are short enough for rpmlint
 

@@ -15,10 +15,13 @@ Sources: [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-
 
 ## Doing it
 
-On the build host, after the packages are built and the commit is pushed:
+A test build for the daily channel, on the computer where `gh` is signed in, after the packages are built (in the build VM) and the commit is pushed:
 
-    tools/release/publish.py prepare daily KEYID      # nothing leaves the computer
-    tools/release/publish.py upload daily --yes       # public from here on
+    tools/release/daily.sh --dry-run    # says what would be sent
+    tools/release/daily.sh              # public from here on
+
+It runs `check_built.py` (no spec newer than its build) and `publish.py prepare` in the build VM, where the key is, fetches only the packages GitHub does not have yet, and runs
+`publish.py upload` here. By hand the two steps are `publish.py prepare daily KEYID` and `publish.py upload daily --yes`.
 
 `prepare` takes the newest build of every package, signs it with the package key, and lays out `out/publish/CHANNEL`. `upload` sends the packages that are not there yet and
 the index last, so the index never names a missing file. It needs `gh`, signed in.
@@ -31,8 +34,20 @@ the index last, so the index never names a missing file. It needs `gh`, signed i
 `tests/release/test_publish.sh` (in the build VM, a throwaway key) installs from what `prepare` lays out with `gpgcheck` and `repo_gpgcheck` on, the index and the packages at two
 addresses as on GitHub, and tries `upload` against a stand-in `gh` and a local git repository.
 
-## Not done: the first real one
+## The keys
 
-It needs the real package key (N-904b): made on the build host with a passphrase that only the owner knows and a copy they keep offline. Its public half then goes into `nisse-release`,
-the repo files get their address with `gpgcheck=1` and `repo_gpgcheck=1`, and GitHub Pages is switched on for the `gh-pages` branch. The ISO has to be built after that, or the
-computers installed from it know no address to update from.
+- **Daily** (`RPM-GPG-KEY-nisse-daily`, made 2026-12-26): its own key, without a passphrase, in the build VM (`~/.nisse-keys`, outside the repository), so test builds can go out
+  without anybody at the keyboard (Bert's choice). The cost: whoever gets into the build VM can sign for the computers that follow daily. A copy is kept on the build host. Bert's
+  yes covers uploads to daily, not to stable.
+- **Stable**: not made yet. It gets a passphrase only Bert knows and a copy he keeps offline (N-903). Until then `nisse-stable.repo` has no real address, and `nisse-channel` leaves
+  it off.
+
+`prepare` refuses a key that is not the one in the `nisse-release` package: computers would refuse everything it signed.
+
+## Which computers get it
+
+- An image built since 2026-12-26 follows daily by itself: every image is a test build until the first stable release. **Before that release `packaging/rpm/nisse-release/channel` goes
+  back to `stable`** (N-918).
+- One installed before: `curl -fsSL https://rnix90.github.io/nisse/join-daily.sh | sudo sh`, once.
+- The updates are counted once a day and offered in "Updates Are Ready". To take them at once: `sudo nisse-apply-updates run --reboot` (a snapshot first, checked at the next start,
+  undone if that fails; `docs/safe-apply.md`).

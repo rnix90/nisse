@@ -94,7 +94,7 @@ menu checks are written in `tests/e2e/test_grub_menu_installed.sh` and have not 
 
 ## Beside Windows: three rows (N-901s)
 
-Bert's ask for a test on RN-LAPTOP, which keeps its Windows: a menu of just nisse, Windows and the other menu. When `/boot/efi/EFI/Microsoft/Boot/bootmgfw.efi` exists
+Bert's ask for a test on a laptop that keeps its Windows: a menu of just nisse, Windows and the other menu. When `/boot/efi/EFI/Microsoft/Boot/bootmgfw.efi` exists
 when grub.cfg is written:
 
 - `/etc/grub.d/20_nisse_windows` adds the Windows row (found by the EFI partition's file system UUID, chainloaded) and sets `timeout` and `default`.

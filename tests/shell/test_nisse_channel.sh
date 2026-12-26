@@ -17,10 +17,11 @@ ch() { NISSE_ROOT="$root" bash packaging/rpm/nisse-release/nisse-channel "$@"; }
 enabled() { sed -n 's/^enabled=//p' "$root/etc/yum.repos.d/nisse-$1.repo"; }
 base() { sed -n 's/^baseurl=//p' "$root/etc/yum.repos.d/nisse-$1.repo"; }
 
-[ "$(ch get)" = stable ] && ok "a new machine follows stable" || bad "get: $(ch get)"
+# until there is a first stable release, an image is a test build and follows daily (N-904b); daily's repo is on and has a real address, stable's does not yet
+[ "$(ch get)" = daily ] && [ "$(enabled daily)" = 1 ] && [ "$(enabled stable)" = 0 ] && ok "a new machine follows daily" || bad "get: $(ch get)"
 
-ch set daily >/dev/null 2>&1
-[ "$(ch get)" = daily ] && ok "set daily writes the channel" || bad "after set daily: $(ch get)"
+ch set stable >/dev/null 2>&1
+[ "$(ch get)" = stable ] && ok "set stable writes the channel" || bad "after set stable: $(ch get)"
 [ "$(enabled daily)" = 0 ] && [ "$(enabled stable)" = 0 ] && ok "a repo still at the placeholder host stays off" || bad "placeholder enabled: daily=$(enabled daily) stable=$(enabled stable)"
 
 ch set daily --base file:///srv/nisse-test >/dev/null

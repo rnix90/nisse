@@ -1,6 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
-# nisse-channel: which nisse update channel this machine follows (N-705, design 7: daily or stable, stable by default).
+# nisse-channel: which nisse update channel this machine follows (N-705, design 7: daily or stable). Until the first stable release
+# every image is a test build and follows daily.
 #
 #   nisse-channel get                          prints stable or daily
 #   nisse-channel set stable|daily [--base URL]   follows that channel: writes /etc/nisse/channel and turns that channel's

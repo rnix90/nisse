@@ -8,7 +8,8 @@ plan `docs/superpowers/plans/2026-12-23-ai-native-shell.md`, the spike that prov
 
 A Plasma shell package (`org.nisse.shell`) on top of KWin, switched with `plasmashell --replace` (open windows stay). The rule, in `nisse-shell-mode` (crate
 `nisse-shellmode`): AI Native only when the person wants it and the narrowest enabled screen is at least 1080 logical pixels wide; an unknown width is never AI Native.
-Otherwise the base shell (Traditional, or Handheld on a handheld install) runs. `nisse-shell-mode watch` (the user unit `nisse-shell-mode.service`) re-checks every
+Otherwise the base shell (Traditional, or Handheld on a handheld install) runs, and nisse says why (Bert, 2026-12-26: "loudly announce why"): setup shows a warning under AI Native
+when the screen is too narrow, a notice that stays says it at the login, once until AI Native fits, and pressing the switch in the bar says it every time. `nisse-shell-mode watch` (the user unit `nisse-shell-mode.service`) re-checks every
 5 seconds, so plugging in a small screen falls back by itself. The install question `shell-mode` has three answers (ai-native, traditional, handheld); the panel
 icon `org.nisse.modetoggle` (in the AI Native bar and in the default Traditional panel) writes the preference with `nisse-shell-mode set ai|traditional`.
 

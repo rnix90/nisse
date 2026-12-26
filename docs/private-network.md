@@ -24,16 +24,23 @@ proxy settings; skippable (None is the default) and changeable later in Settings
 | NetworkManager and WireGuard | `nmcli connection import type wireguard file F` works; **`nmcli connection export` does not work for WireGuard** ("the connection is not VPN"), so nisse keeps a private copy of every VPN file it imports and that copy is what travels |
 | Privileges | adding a profile needs an active local session (a plain ssh login gets "Insufficient privileges"), which the person has after login |
 
-Not verified: a real sign-in to Tailscale or WARP (no account in the build VM), `warp-cli` flags on a real WARP (the commands are the documented ones: `registration new`,
-`teams-enroll TEAM`, `connect`), and the first-login window on a screen.
+Read from the real WARP on 2026-12-26 (2026.9.3927): `warp-cli registration new [ORGANIZATION]` is the sign-in, with or without a team; the old `teams-enroll` is gone, and
+nisse called it until 0.1-3, so a team could never sign in. Its package starts and enables `warp-svc` itself, and opens its own window at every login (an XDG autostart entry).
+Not verified: a real sign-in to Tailscale or WARP (no account in the build VM).
 
 ## What was built
 
 - **Setup choice** `private-network` (enum: None, Tailscale, Cloudflare WARP, A VPN File), applied by `nisse-private-network-setup` (records the pick in `/var/lib/nisse/private-network`; installs nothing). An option's `needs` has the Options page tick the catalog item: `tailscale` (Fedora) or `warp` (Cloudflare's repository, with terms and an Accept).
 - **`nisse-private-network`** (Rust, `services/crates/nisse-private-network`), as the person: `status` (JSON: connected, starting, signed-out, stopped, not-installed, not-picked), `pick`,
-  `connect` and `disconnect` (in a terminal: they may print an address to open or ask for the administrator's password), `import-file FILE` (WireGuard or OpenVPN, kind read from the content, a private copy kept
+  `connect [--team NAME]` and `disconnect` (they may print an address to open or ask for the administrator's password; a service that already runs is not asked about),
+  `warp-signed-in` (an exit code), `import-file FILE` (WireGuard or OpenVPN, kind read from the content, a private copy kept
   under `~/.config/nisse/vpn` at mode 0600, then handed to NetworkManager), `set-team` and `set-key` (value on standard input, to the wallet), `export` and `import` (the bundle below).
-- **The first login**: an autostart entry opens, once, a terminal window that brings the pick up (a VPN with no file yet asks for it with a file chooser first). "Connect to Private Network" in the menu does it again. Changing the pick in Settings opens the same window.
+- **The first login** (changed 2026-12-26 after Bert's first login on the mini PC, where a terminal, a password box and WARP's own window opened on top of each other): no window
+  opens by itself. Once nisse's own setup window is closed, one notice offers the sign-in (Sign In or Not Now), once. The button opens `nisse-private-network-window`, which asks
+  what is missing (WARP's team name, the VPN file), opens the sign-in page in the browser and says how it ended. "Connect to Private Network" in the menu and a changed pick in
+  Settings open the same. WARP's own window waits for the sign-in (`50-nisse.conf` for its autostart unit) and is only a tray icon after it.
+- **Tailscale** is started and signed in by one program run as root (`nisse-tailscale-up`), so its password box comes once and says what it is for; an auth key goes to its
+  standard input.
 - **The migration file** (`nisse-transfer`): a `network` part with the pick, every VPN file imported through nisse and the `[Proxy Settings]` group of KDE's `kioslaverc`; the team name and key go with the wallet part. At the first login the part is put in place AS the person (their NetworkManager profiles, their proxy file); a profile NetworkManager already has is skipped; a refusal is named in the notification ("Not brought over: 1 VPN file.").
 - **Status**: the panel asks `nisse-private-network status` every two minutes (after a 30 second wait at login) and adds "Private Network Is Down" to the tray tooltip when it is signed out, stopped or not installed. The AI has the tool `private_network_status`.
 - **Tests**: 10 library tests and 3 command tests (`nisse-private-network`), the drives-style round trips in `nisse-transfer`, `tst_privatenetwork` and the tray tooltip test in the panel, the Settings hook in `tst_choicestore`, the tool test, and `tests/rpm/test_nisse_private_network.sh` (files, the setup script, the engine lists the choice, the first-login offer and the file chooser with stand-in programs).
@@ -43,5 +50,5 @@ Not verified: a real sign-in to Tailscale or WARP (no account in the build VM), 
 - A VPN profile added by hand with `nmcli` or Settings (not through `nisse-private-network import-file`) is not in the migration file: NetworkManager cannot export WireGuard, so nisse only carries what it kept. OpenVPN profiles added by hand are not carried either.
 - Tailscale's own state (its machine key) is not carried: a new computer signs in again, with the auth key from the wallet when there is one.
 - Proxy settings are KDE's (System Settings, Network, Proxy). Programs that ignore KDE's proxy (most command-line ones) are not set; an `environment.d` file is not written.
-- WARP's team enrollment (`warp-cli teams-enroll`) opens the browser for the organization's sign-in: nisse cannot complete that for the person.
+- WARP's team sign-in (`warp-cli registration new TEAM`) opens the browser for the organization's sign-in: nisse cannot complete that for the person.
 - Not seen on a real install or with a real Tailscale or WARP account.
