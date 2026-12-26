@@ -79,3 +79,5 @@ panel/qml/ConfigView.qml | What was chosen at setup, and drives | the line under
 panel/qml/ConfigView.qml | Export this machine, or set it up from a description | the line under a group's name
 panel/qml/ConfigView.qml | The AIs You Can Use | a heading
 panel/qml/AuditView.qml | All AI was stopped | the start of a sentence built from pieces; the full stop is added after the reason
+packaging/rpm/nisse-private-network/nisse-private-network-window | Finish in Your Browser | a notice's title
+services/crates/nisse-shellmode/src/lib.rs | AI Native Can't Start on This Screen | a notice's title

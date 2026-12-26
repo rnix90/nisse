@@ -5,7 +5,7 @@
 
 Name:           nisse-shell
 Version:        0.1
-Release:        17%{?dist}
+Release:        18%{?dist}
 Summary:        The AI Native shell: three columns instead of a desktop
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -98,6 +98,9 @@ install -Dpm 0644 $shell/86-nisse-shell.preset %{buildroot}%{_prefix}/lib/system
 %{_prefix}/lib/systemd/user-preset/86-nisse-shell.preset
 
 %changelog
+* Sat Dec 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-18
+- The notice about a narrow screen waits until nisse's own first window is closed; notices have nisse's icon and not a blank page
+
 * Sat Dec 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-17
 - AI Native on a screen that is too narrow: a notice that stays says why the Traditional Desktop is there, at the login and when the switch is pressed; setup says it where AI Native is picked
 

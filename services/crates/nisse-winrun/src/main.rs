@@ -10,7 +10,7 @@ use nisse_winrun::{local_proposer_from, ClaudeProposer, KdialogConsent, Launcher
 fn tell(title: &str, message: &str) {
     eprintln!("nisse-win-run: {message}");
     let _ = Command::new("notify-send")
-        .args(["--app-name=nisse", "--icon=nisse", title, message])
+        .args(["--app-name=nisse", "--icon=nisse-assistant", title, message])
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status();

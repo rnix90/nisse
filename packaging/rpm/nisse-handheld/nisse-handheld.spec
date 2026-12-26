@@ -2,7 +2,7 @@
 %{!?nisse_root:%global nisse_root %(echo "$PWD")}
 Name:           nisse-handheld
 Version:        0.1
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Handheld mode: Steam Big Picture on its own, set up from Settings
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -63,6 +63,9 @@ install -Dpm 0644 %{SOURCE11} %{buildroot}%{_datadir}/nisse/choices.d/97-handhel
 %{_datadir}/nisse/choices.d/97-handheld.toml
 
 %changelog
+* Sat Dec 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-3
+- The notice has nisse's icon and not a blank page
+
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-2
 - Handheld starts by itself on the real image: its autologin was written for SDDM, and Fedora 44 signs in with Plasma Login Manager (N-940c)
 

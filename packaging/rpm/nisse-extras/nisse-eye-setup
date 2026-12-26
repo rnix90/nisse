@@ -29,7 +29,7 @@ notify() { # title body
         case "$info" in *Type=wayland*|*Type=x11*) ;; *) continue ;; esac
         case "$info" in *Active=yes*) ;; *) continue ;; esac
         "$bin/runuser" -u "$user" -- env "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus" \
-            "$bin/notify-send" --app-name=nisse --icon=nisse "$1" "$2" >/dev/null 2>&1 || true
+            "$bin/notify-send" --app-name=nisse --icon=nisse-assistant "$1" "$2" >/dev/null 2>&1 || true
     done
 }
 

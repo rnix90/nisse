@@ -5,7 +5,7 @@
 
 Name:           nisse-extras
 Version:        0.1
-Release:        15%{?dist}
+Release:        16%{?dist}
 Summary:        The menu of proprietary and third-party options in the first-boot wizard
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -146,6 +146,9 @@ install -Dpm 0644 %{SOURCE18} %{buildroot}%{_tmpfilesdir}/nisse-extras.conf
 %{_tmpfilesdir}/nisse-extras.conf
 
 %changelog
+* Sat Dec 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-16
+- Notices have nisse's icon and not a blank page
+
 * Wed Dec 23 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-15
 - Tailscale (Fedora) and Cloudflare WARP (Cloudflare's own repository) join the options catalog for the Private Network step (N-928)
 

@@ -10,7 +10,7 @@
 //!   watch                          re-apply when the screen changes (the user unit runs this)
 use nisse_shellmode::{apply, decide, follow, prepare, screen_width, tell_if_narrow, Base, Paths, Shell};
 use nisse_shellmode::own_shell::OwnShell;
-use std::process::{Command, ExitCode};
+use std::process::{Command, ExitCode, Stdio};
 use std::time::{Duration, Instant};
 
 fn shell_name(s: Shell) -> &'static str {
@@ -22,12 +22,16 @@ fn shell_name(s: Shell) -> &'static str {
 }
 
 fn notice(title: &str, words: &str) {
-    let _ = Command::new("notify-send").args(["--app-name", "nisse", "--icon", "nisse", title, words]).status();
+    let _ = Command::new("notify-send").args(["--app-name", "nisse", "--icon", "nisse-assistant", title, words]).status();
 }
 
 /// Stays on the screen until the person closes it.
 fn loud_notice(title: &str, words: &str) {
-    let _ = Command::new("notify-send").args(["--app-name", "nisse", "--icon", "nisse", "--urgency", "critical", title, words]).status();
+    let _ = Command::new("notify-send").args(["--app-name", "nisse", "--icon", "nisse-assistant", "--urgency", "critical", title, words]).status();
+}
+
+fn setup_window_open() -> bool {
+    Command::new("pgrep").args(["-u", &std::env::var("USER").unwrap_or_default(), "-x", "nisse-welcome"]).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
 }
 
 /// Plasma's shell has started for certain this long after the watcher did.
@@ -38,10 +42,10 @@ fn watch(paths: &Paths) -> ! {
     loop {
         let settle = || std::thread::sleep(SETTLE.saturating_sub(started.elapsed()));
         let width = follow(paths, settle);
-        tell_if_narrow(paths, width, false, |title, words| {
-            settle(); // the notice needs Plasma's shell to show it
-            loud_notice(title, words);
-        });
+        // Plasma's shell has to be there to show the notice, and it would lie over the buttons of nisse's own first window (the tour, the AI's setup)
+        if started.elapsed() > SETTLE && !setup_window_open() {
+            tell_if_narrow(paths, width, false, loud_notice);
+        }
         std::thread::sleep(Duration::from_secs(5));
     }
 }

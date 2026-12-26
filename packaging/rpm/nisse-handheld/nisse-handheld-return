@@ -4,7 +4,7 @@
 # NISSE_PKEXEC, NISSE_LOGINCTL, NISSE_NOTIFY and NISSE_HANDHELD_STATE are for tests.
 state="${NISSE_HANDHELD_STATE:-/var/lib/nisse/handheld}"
 if [ "$(cat "$state" 2>/dev/null)" != on ]; then
-    "${NISSE_NOTIFY:-notify-send}" --app-name=nisse --icon=nisse "Handheld Is Off" "Turn Handheld on in Settings first." >/dev/null 2>&1
+    "${NISSE_NOTIFY:-notify-send}" --app-name=nisse --icon=nisse-assistant "Handheld Is Off" "Turn Handheld on in Settings first." >/dev/null 2>&1
     exit 1
 fi
 "${NISSE_PKEXEC:-pkexec}" /usr/libexec/nisse/nisse-handheld-select handheld >/dev/null 2>&1 || exit 1
