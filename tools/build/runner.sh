@@ -33,7 +33,7 @@ case "${1:-}" in
             if grep -qxF -- "$(basename "$f" | sed 's/[^A-Za-z0-9._-]/./g')" <<< "$published"; then kept=$((kept + 1)); else send+=("$f"); fi
         done < <(cd "$here/out/new" && find rpmbuild -name '*.rpm' | sort)
         if [ ${#send[@]} -gt 0 ]; then
-            tar -C "$here/out/new" -cf - "${send[@]}" | "$vm" ssh 'mkdir -p ~/nisse/out && tar -C ~/nisse/out -xf -'
+            tar -C "$here/out/new" --transform 's|^rpmbuild/mock/[^/]*/|rpmbuild/SRPMS/|' -cf - "${send[@]}" | "$vm" ssh 'mkdir -p ~/nisse/out && tar -C ~/nisse/out -xf -'
             printf '%s\n' "${send[@]##*/}"
         fi
         echo "handed over: ${#send[@]}, published already and left as they are: $kept"

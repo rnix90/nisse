@@ -68,7 +68,7 @@ run hand-over > "$tmp/said" || fail "hand-over"
 [ "$(cat "$vm/rpmbuild/RPMS/noarch/again-1-1.noarch.rpm")" = built-here ] || fail "a published package was replaced"
 [ "$(cat "$vm/rpmbuild/SRPMS/again-1-1.src.rpm")" = built-here ] || fail "a published source package was replaced"
 [ ! -e "$vm/rpmbuild/RPMS/noarch/odd-1^git-1.noarch.rpm" ] || fail "a published package with a renamed file was handed over"
-[ -f "$vm/rpmbuild/mock/kb/kb-1-1.src.rpm" ] || fail "the mock source package did not reach the VM"
+[ -f "$vm/rpmbuild/SRPMS/kb-1-1.src.rpm" ] && [ ! -e "$vm/rpmbuild/mock" ] || fail "the mock source package has to land in SRPMS: mock's own folder is root's there"
 grep -q 'handed over: 3' "$tmp/said" || fail "it does not say how many: $(cat "$tmp/said")"
 
 # a failed build says so, and leaves nothing that could be handed over
