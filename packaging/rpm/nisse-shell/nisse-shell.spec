@@ -5,7 +5,7 @@
 
 Name:           nisse-shell
 Version:        0.1
-Release:        16%{?dist}
+Release:        17%{?dist}
 Summary:        The AI Native shell: three columns instead of a desktop
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -24,6 +24,7 @@ Requires:       qt6-qtdeclarative
 Requires:       kf6-kirigami
 # the Applications column starts an entry with `gio launch`
 Requires:       glib2
+Requires:       libnotify
 
 %description
 A Plasma shell package for nisse: the applications, what needs the person, and the AI in three columns instead of a desktop with icons. The mode manager
@@ -97,6 +98,9 @@ install -Dpm 0644 $shell/86-nisse-shell.preset %{buildroot}%{_prefix}/lib/system
 %{_prefix}/lib/systemd/user-preset/86-nisse-shell.preset
 
 %changelog
+* Sat Dec 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-17
+- AI Native on a screen that is too narrow: a notice that stays says why the Traditional Desktop is there, at the login and when the switch is pressed; setup says it where AI Native is picked
+
 * Fri Dec 25 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-16
 - The Schedule box shows what is coming up, by day, with Hide, Undo and a form to add an event; it is on by default (N-940i)
 

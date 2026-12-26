@@ -13,6 +13,8 @@ default = "ai-native"
 value = "ai-native"
 title = "AI Native"
 description = "Three columns: applications, actions and the AI. Switch to the Traditional Desktop any time from the bar."
+min_width = 1080
+narrow = "AI Native can't start on this screen. It needs 1080 pixels across and this screen has {width}, so you will get the Traditional Desktop. AI Native starts by itself once every screen in use is wide enough."
 
 [[options]]
 value = "traditional"

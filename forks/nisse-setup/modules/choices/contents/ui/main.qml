@@ -55,6 +55,14 @@ PlasmaSetupComponents.SetupModule {
         }
         ChoicesUtil.applyChoice(choice.id, option.value);
     }
+    /** What to say when the answer needs a wider screen than this one (AI Native, 2026-12-26); empty when it fits. */
+    function narrowNotice(choice, screenWidth) {
+        const picked = (choice.options ?? []).find(o => o.value === choice.effective);
+        if (!picked || !picked.min_width || screenWidth <= 0 || screenWidth >= picked.min_width) {
+            return "";
+        }
+        return picked.narrow.replace("{width}", screenWidth);
+    }
     // `redraw` is read only so that the binding runs again when it changes
     function isAnswer(choice, option, redraw) {
         return choice.effective === option.value;
@@ -199,6 +207,15 @@ PlasmaSetupComponents.SetupModule {
                                     }
                                 }
                             }
+                        }
+
+                        // the answer needs a wider screen than this one: said where it is picked, not behind a help button
+                        Kirigami.InlineMessage {
+                            objectName: "narrowNotice"
+                            Layout.fillWidth: true
+                            type: Kirigami.MessageType.Warning
+                            text: root.narrowNotice(choice.modelData, choice.Screen.width)
+                            visible: text.length > 0
                         }
 
                         // a bool: a switch

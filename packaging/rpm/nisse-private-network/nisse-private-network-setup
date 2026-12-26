@@ -3,8 +3,8 @@
 # The Private Network choice on the setup page (ledger N-928). nisse-choices runs it as root:
 #   nisse-private-network-setup VALUE   none, tailscale, warp or vpn: record the pick for the whole computer
 #   nisse-private-network-setup status  the pick last recorded, none when none
-# It installs nothing (an option's `needs` has the options page install Tailscale or WARP) and signs nobody in: that is done as the person, in the terminal window the
-# first login opens (nisse-private-network connect). NISSE_ROOT is for tests.
+# It installs nothing (an option's `needs` has the options page install Tailscale or WARP) and signs nobody in: that is done as the person, from the notice at the
+# first login (nisse-private-network-window). NISSE_ROOT is for tests.
 set -u
 umask 022
 root="${NISSE_ROOT:-}"

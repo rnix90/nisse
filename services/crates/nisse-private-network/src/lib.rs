@@ -112,6 +112,27 @@ pub fn status(pick: &str, run: &mut dyn Runner) -> Status {
     Status { pick: pick.into(), state: state.into(), detail: detail.into() }
 }
 
+/// Whether WARP is registered, which is what being signed in means to it. Just after its service starts it says no for a moment whatever the truth is ("Daemon Startup"),
+/// so a no then is asked again, `tries` times, with `pause` between.
+pub fn warp_signed_in(run: &mut dyn Runner, tries: u32, mut pause: impl FnMut()) -> bool {
+    for left in (0..tries.max(1)).rev() {
+        if run.run(&argv(&["warp-cli", "--accept-tos", "registration", "show"]), None).is_ok_and(|o| o.status == 0) {
+            return true;
+        }
+        let said = run.run(&argv(&["warp-cli", "--accept-tos", "status"]), None).map(|o| (o.stdout + &o.stderr).to_lowercase()).unwrap_or_default();
+        if left == 0 || !(said.contains("daemon startup") || said.contains("unable to connect")) {
+            return false;
+        }
+        pause();
+    }
+    false
+}
+
+/// A Zero Trust team name: letters, digits and dashes, as in TEAM.cloudflareaccess.com.
+pub fn valid_team(name: &str) -> bool {
+    !name.is_empty() && name.len() <= 63 && !name.starts_with('-') && name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+}
+
 /// What kind of VPN file this is, from what is in it: "wireguard", "openvpn", or none.
 pub fn kind_of(file_name: &str, text: &str) -> Option<&'static str> {
     let lines: Vec<&str> = text.lines().map(str::trim).collect();

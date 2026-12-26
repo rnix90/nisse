@@ -101,6 +101,9 @@ QVariantList parseListing(const QByteArray &json, QString *error)
                         {QStringLiteral("terms"), oo.value(QLatin1String("terms")).toString()},
                         // the options-catalog item this option needs, which a later page ticks (N-901k); the engine leaves it out when there is none
                         {QStringLiteral("needs"), oo.value(QLatin1String("needs")).toString()},
+                        // the narrowest screen it works on and the words for a narrower one; left out by the engine when any screen will do
+                        {QStringLiteral("min_width"), oo.value(QLatin1String("min_width")).toInt()},
+                        {QStringLiteral("narrow"), oo.value(QLatin1String("narrow")).toString()},
                     });
                 }
             }

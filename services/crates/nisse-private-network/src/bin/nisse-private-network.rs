@@ -2,7 +2,8 @@
 //! nisse-private-network: the private network step (N-928), as the person.
 //!   status                 {"pick","state","detail"} as JSON; nothing is changed
 //!   pick [NAME]            shows the person's pick, or sets it (none, tailscale, warp, vpn)
-//!   connect                brings the pick up in this terminal (it may print an address to open to sign in, or ask for the administrator's password)
+//!   connect [--team NAME]  brings the pick up (it may print an address to open to sign in, or ask for the administrator's password); an empty NAME is WARP without a team
+//!   warp-signed-in         ends well when WARP is signed in (WARP's own window waits for that at login)
 //!   disconnect             takes it down
 //!   import-file FILE [--name N]   a WireGuard or OpenVPN file the person brought
 //!   set-team NAME          the team or organization name, from standard input, to the wallet (never a file)
@@ -10,14 +11,15 @@
 //!   export                 the pick, the VPN files and the proxy settings as JSON (for the setup migration file)
 //!   import                 the same JSON on standard input, put in place for this person
 //! NISSE_PRIVATE_NETWORK_FILE overrides where setup's pick is recorded (tests).
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::PathBuf;
-use std::process::{Command, ExitCode};
+use std::process::{Command, ExitCode, Stdio};
+use std::time::{Duration, Instant};
 
 use nisse_mcp_core::SystemRunner;
-use nisse_private_network::{export_bundle, import_bundle, import_file, status, Paths, PICKS};
+use nisse_private_network::{export_bundle, import_bundle, import_file, status, valid_team, warp_signed_in, Paths, PICKS};
 
-const USAGE: &str = "usage: nisse-private-network status | pick [NAME] | connect | disconnect | import-file FILE [--name N] | set-team | set-key | export | import";
+const USAGE: &str = "usage: nisse-private-network status | pick [NAME] | connect [--team NAME] | warp-signed-in | disconnect | import-file FILE [--name N] | set-team | set-key | export | import";
 
 fn fail(text: &str) -> ExitCode {
     eprintln!("nisse-private-network: {text}");
@@ -35,35 +37,68 @@ fn here(program: &str, args: &[&str]) -> bool {
     Command::new(program).args(args).status().map(|s| s.success()).unwrap_or(false)
 }
 
+/// The same, with `input` on its standard input.
+fn with_input(program: &str, args: &[&str], input: &str) -> bool {
+    let Ok(mut child) = Command::new(program).args(args).stdin(Stdio::piped()).spawn() else { return false };
+    if let Some(mut pipe) = child.stdin.take() {
+        let _ = pipe.write_all(input.as_bytes()); // a program that never reads it is not a failure of ours
+    }
+    child.wait().map(|s| s.success()).unwrap_or(false)
+}
+
 fn secret(name: &str) -> Option<String> {
     nisse_secrets::lookup(&mut SystemRunner, name).ok().map(|v| String::from_utf8_lossy(&v).trim().to_string()).filter(|v| !v.is_empty())
 }
 
-fn connect(paths: &Paths) -> ExitCode {
-    let pick = paths.pick();
-    let ok = match pick {
-        "tailscale" => {
-            if !here("pkexec", &["systemctl", "enable", "--now", "tailscaled"]) {
-                return fail("Tailscale could not be started. Is it installed?");
-            }
-            match secret("private-network-key") {
-                Some(key) => here("pkexec", &["tailscale", "up", &format!("--auth-key={key}")]),
-                None => here("pkexec", &["tailscale", "up"]),
-            }
+/// Starts a system service. One that is already running needs nothing, and so asks for no password.
+fn start_service(unit: &str) -> bool {
+    here("systemctl", &["is-active", "--quiet", unit]) || here("pkexec", &["systemctl", "enable", "--now", unit])
+}
+
+/// How long the person has to finish a sign-in in the browser.
+fn sign_in_seconds() -> u64 {
+    std::env::var("NISSE_PRIVATE_NETWORK_WAIT").ok().and_then(|v| v.parse().ok()).unwrap_or(600)
+}
+
+/// Registers WARP. A team's sign-in is done in the browser, and the registration arrives when that is done: `warp-cli` itself returns at once.
+fn warp_sign_in(team: Option<String>) -> bool {
+    let Some(team) = team else {
+        return here("warp-cli", &["--accept-tos", "registration", "new"]);
+    };
+    if !here("warp-cli", &["--accept-tos", "registration", "new", &team]) {
+        return false;
+    }
+    let until = Instant::now() + Duration::from_secs(sign_in_seconds());
+    while Instant::now() < until {
+        std::thread::sleep(Duration::from_secs(1));
+        if warp_signed_in(&mut SystemRunner, 1, || ()) {
+            return true;
         }
+    }
+    false
+}
+
+/// `team` is what the person was asked just now (empty: no team); None takes the name in the wallet, when there is one.
+fn connect(paths: &Paths, team: Option<&str>) -> ExitCode {
+    let pick = paths.pick();
+    if status(pick, &mut SystemRunner).state == "not-installed" {
+        return fail(if pick == "warp" { "Cloudflare WARP is not installed." } else { "Tailscale is not installed." });
+    }
+    let ok = match pick {
+        // one program does both steps as root, so the password is asked once; the key goes to its standard input, where no other program can read it
+        "tailscale" => with_input("pkexec", &["/usr/libexec/nisse/nisse-tailscale-up"], &secret("private-network-key").unwrap_or_default()),
         "warp" => {
-            if !here("pkexec", &["systemctl", "enable", "--now", "warp-svc"]) {
-                return fail("Cloudflare WARP could not be started. Is it installed?");
+            // who was just asked for a team name was found signed out a moment ago: no need to give the service time to know better
+            let tries = if team.is_some() { 1 } else { 10 };
+            let team = team.map(str::to_string).or_else(|| secret("private-network-team")).filter(|t| !t.is_empty());
+            if team.as_deref().is_some_and(|t| !valid_team(t)) {
+                return fail("That is not a team name. It has only letters, digits and dashes.");
             }
-            let st = status("warp", &mut SystemRunner);
-            if st.state == "signed-out" {
-                let enrolled = match secret("private-network-team") {
-                    Some(team) => here("warp-cli", &["--accept-tos", "teams-enroll", &team]),
-                    None => here("warp-cli", &["--accept-tos", "registration", "new"]),
-                };
-                if !enrolled {
-                    return fail("The sign-in did not finish.");
-                }
+            if !start_service("warp-svc") {
+                return fail("Cloudflare WARP could not be started.");
+            }
+            if !warp_signed_in(&mut SystemRunner, tries, || std::thread::sleep(Duration::from_secs(1))) && !warp_sign_in(team) {
+                return fail("The sign-in did not finish.");
             }
             here("warp-cli", &["--accept-tos", "connect"])
         }
@@ -133,7 +168,18 @@ fn main() -> ExitCode {
             }
             Some(_) => fail("The picks are none, tailscale, warp and vpn."),
         },
-        Some("connect") => connect(&paths),
+        Some("connect") => match args.get(1).map(String::as_str) {
+            None => connect(&paths, None),
+            Some("--team") if args.len() == 3 => connect(&paths, Some(args[2].trim())),
+            _ => fail(USAGE),
+        },
+        Some("warp-signed-in") => {
+            if warp_signed_in(&mut SystemRunner, 15, || std::thread::sleep(Duration::from_secs(1))) {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::from(1)
+            }
+        }
         Some("disconnect") => disconnect(&paths),
         Some("import-file") => {
             let Some(file) = args.get(1) else { return fail(USAGE) };

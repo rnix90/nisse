@@ -1,13 +1,28 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
-# At login (autostart, ledger N-928): when a private network was picked at setup and it is not up, offer to bring it up once, in a terminal window the person can see
-# and type in (a sign-in prints an address to open, and the administrator's password may be asked). Asked once: the mark is left whatever the answer, and the
-# person can run "Connect to Private Network" from the menu at any time. Nothing happens when nothing was picked.
+# At login (autostart, ledger N-928): when a private network was picked at setup and it is not up, one notice offers the sign-in, once. No window opens by itself: the first
+# desktop had a terminal, a password box and WARP's own window on top of each other, and none said what it was for (Bert, 2026-12-26). The notice waits until nisse's own
+# setup window is closed. Whatever the answer, "Connect to Private Network" in the menu does the same at any time.
 state="${XDG_STATE_HOME:-$HOME/.local/state}/nisse"
 mark="$state/private-network-asked"
 [ -e "$mark" ] && exit 0
 pick="$(nisse-private-network pick 2>/dev/null)"
-case "$pick" in tailscale|warp|vpn) ;; *) exit 0 ;; esac
-case "$(nisse-private-network status 2>/dev/null)" in *'"state":"connected"'*) mkdir -p "$state"; : > "$mark"; exit 0 ;; esac
+case "$pick" in
+    tailscale) name="Tailscale" ;;
+    warp) name="Cloudflare WARP" ;;
+    vpn) name="Your VPN" ;;
+    *) exit 0 ;;
+esac
+sleep "${NISSE_FIRST_WAIT:-25}"
+while ${NISSE_PGREP:-pgrep} -u "$(id -u)" -x nisse-welcome >/dev/null 2>&1; do sleep "${NISSE_FIRST_POLL:-5}"; done
+now="$(nisse-private-network status 2>/dev/null)"
 mkdir -p "$state" && : > "$mark"
+case "$now" in
+    *'"state":"connected"'*) exit 0 ;;
+    *'"state":"signed-out"'*) [ "$pick" = vpn ] && { title="Add Your VPN File"; button="Choose File"; } || { title="Sign In to $name"; button="Sign In"; } ;;
+    *) title="Connect to $name"; button="Connect" ;;
+esac
+answer="$("${NISSE_NOTIFY:-notify-send}" --app-name nisse --icon network-vpn --urgency critical --action "go=$button" --action "later=Not Now" \
+    "$title" "You picked it in setup. To do it later, open Connect to Private Network in the menu." 2>/dev/null)"
+[ "$answer" = go ] || exit 0
 exec "${NISSE_WINDOW:-/usr/libexec/nisse/nisse-private-network-window}"

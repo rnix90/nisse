@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // N-940 task 2: applying the mode: reading the screen, writing the shell package, restarting plasmashell only when it changed. External programs are stand-in scripts.
 #![cfg(unix)]
-use nisse_shellmode::{apply, follow, prepare, screen_width, Paths, Shell};
+use nisse_shellmode::{apply, follow, prepare, screen_width, tell_if_narrow, Paths, Shell};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
+
+/// One rig at a time: a script being written in one test is held open by a program another test starts at that moment, and then cannot be run ("Text file busy").
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 struct Rig {
     dir: PathBuf,
+    _turn: Option<MutexGuard<'static, ()>>,
 }
 
 fn script(path: &Path, body: &str) {
@@ -17,6 +22,11 @@ fn script(path: &Path, body: &str) {
 
 impl Rig {
     fn new(name: &str, screen_json: &str) -> Rig {
+        let turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+        Rig { _turn: Some(turn), ..Rig::another(name, screen_json) }
+    }
+    /// A second rig in a test that has its turn already.
+    fn another(name: &str, screen_json: &str) -> Rig {
         let dir = std::env::temp_dir().join(format!("nisse-shellmode-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("system")).unwrap();
@@ -29,7 +39,7 @@ impl Rig {
         script(&dir.join("kread"), &format!("case \"$*\" in *ButtonsOnLeft*) cat '{}' 2>/dev/null || echo MS ;; *) cat '{}' 2>/dev/null || echo IAX ;; esac", dir.join("left").display(), dir.join("layout").display()));
         script(&dir.join("systemctl"), &format!("echo \"$@\" >> '{}'; [ ! -e '{}' ]", dir.join("systemctl.log").display(), dir.join("no-unit").display()));
         script(&dir.join("busctl"), &format!("echo \"$@\" >> '{}'", dir.join("busctl.log").display()));
-        Rig { dir }
+        Rig { dir, _turn: None }
     }
     fn paths(&self) -> Paths {
         Paths {
@@ -104,7 +114,7 @@ fn probe_failure_is_not_ai_native() {
 fn narrowest_enabled_output_decides_and_scale_counts() {
     let rig = Rig::new("wide", &outputs(&[(1920, true, 1.0), (1366, true, 1.0), (800, false, 1.0)]));
     assert_eq!(screen_width(&rig.paths()), Some(1366), "a disabled output is ignored; the narrowest enabled one decides");
-    let hidpi = Rig::new("hidpi", &outputs(&[(3840, true, 2.0)]));
+    let hidpi = Rig::another("hidpi", &outputs(&[(3840, true, 2.0)]));
     assert_eq!(screen_width(&hidpi.paths()), Some(1920), "the width is in logical pixels (the size divided by the scale)");
 }
 
@@ -145,7 +155,7 @@ fn the_panel_is_pinned_in_ai_native_and_unpinned_elsewhere() {
     fs::write(p.system_dir.join("shell-mode"), "ai-native\n").unwrap();
     apply(&p);
     assert!(wide.log("busctl.log").contains("--user call org.nisse.Panel /org/nisse/Panel org.nisse.Panel SetPinned b true"), "{}", wide.log("busctl.log"));
-    let small = Rig::new("pin-small", &outputs(&[(1024, true, 1.0)]));
+    let small = Rig::another("pin-small", &outputs(&[(1024, true, 1.0)]));
     let q = small.paths();
     fs::write(q.system_dir.join("shell-mode"), "ai-native\n").unwrap();
     apply(&q);
@@ -280,6 +290,45 @@ fn a_switch_the_start_missed_waits_until_the_desktop_has_started() {
     assert!(rig.log("systemctl.log").contains("--user restart plasma-plasmashell.service"));
     follow(&p, wait);
     assert_eq!(waited.get(), 1, "with nothing to switch it does not wait: the panel is pinned at once");
-    let blind = Rig::new("follow-blind", "not json");
+    let blind = Rig::another("follow-blind", "not json");
     follow(&blind.paths(), || panic!("a screen that cannot be read changes nothing"));
+}
+
+// Bert's mini PC, 2026-12-26: AI Native was picked at setup, the screen is 1024 wide, and the ordinary desktop came up without a word.
+#[test]
+fn a_screen_too_narrow_for_ai_native_is_said_once_with_the_reason() {
+    let rig = Rig::new("narrow", &outputs(&[(1024, true, 1.0)]));
+    let p = rig.paths();
+    fs::write(p.system_dir.join("shell-mode"), "ai-native\n").unwrap();
+    let mut said: Vec<(String, String)> = Vec::new();
+    let width = follow(&p, || ());
+    assert_eq!(width, Some(1024));
+    tell_if_narrow(&p, width, false, |t, w| said.push((t.into(), w.into())));
+    assert_eq!(said.len(), 1);
+    assert_eq!(said[0].0, "AI Native Can't Start on This Screen");
+    for part in ["1024", "1080", "Traditional Desktop"] {
+        assert!(said[0].1.contains(part), "{part}: {}", said[0].1);
+    }
+    tell_if_narrow(&p, width, false, |t, w| said.push((t.into(), w.into())));
+    assert_eq!(said.len(), 1, "the next look, and the next login, do not repeat it");
+    tell_if_narrow(&p, width, true, |t, w| said.push((t.into(), w.into())));
+    assert_eq!(said.len(), 2, "pressing the AI Native switch does");
+    tell_if_narrow(&p, None, false, |t, w| said.push((t.into(), w.into())));
+    tell_if_narrow(&p, Some(1280), false, |t, w| said.push((t.into(), w.into())));
+    assert_eq!(said.len(), 2, "a wide screen, or one that cannot be read, is not a reason to speak");
+    tell_if_narrow(&p, width, false, |t, w| said.push((t.into(), w.into())));
+    assert_eq!(said.len(), 3, "AI Native went away again, so it is said again");
+}
+
+#[test]
+fn who_did_not_ask_for_ai_native_is_told_nothing() {
+    let rig = Rig::new("narrow-off", &outputs(&[(1024, true, 1.0)]));
+    let p = rig.paths();
+    fs::write(p.system_dir.join("shell-mode"), "traditional\n").unwrap();
+    tell_if_narrow(&p, Some(1024), true, |_, _| panic!("said to a person who chose the desktop"));
+    fs::write(p.system_dir.join("shell-mode"), "handheld\n").unwrap();
+    fs::write(p.user_dir.join("ai-native"), "on\n").unwrap();
+    let mut words = String::new();
+    tell_if_narrow(&p, Some(1024), false, |_, w| words = w.into());
+    assert!(words.contains("Handheld") && !words.contains("Traditional"), "{words}");
 }

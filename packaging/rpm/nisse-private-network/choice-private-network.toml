@@ -2,7 +2,7 @@
 # The private network step of first-boot setup (ledger N-928, docs/private-network.md). Skippable (None is the default), changeable later in Settings, and what it
 # picks travels in the setup migration file. Nothing is installed here: an option's `needs` names the options-catalog item the Options page ticks (Tailscale from Fedora,
 # Cloudflare WARP from Cloudflare's own repository); WireGuard and the OpenVPN, OpenConnect and VPNC plugins are on the image already. Signing in is done as the person,
-# after the first login, in a terminal window. After the AI (order 79) and before the Eye (82).
+# after the first login, from one notice. After the AI (order 79) and before the Eye (82).
 id = "private-network"
 title = "Private Network"
 description = "Join a private network such as Tailscale or Cloudflare WARP, or bring a VPN file of your own. You sign in after your first login. Skip it and nothing changes."
@@ -25,7 +25,7 @@ needs = "tailscale"
 [[options]]
 value = "warp"
 title = "Cloudflare WARP"
-description = "Cloudflare WARP, from Cloudflare's own repository, under Cloudflare's terms. You sign in with your team name."
+description = "Cloudflare WARP, from Cloudflare's own repository, under Cloudflare's terms. You sign in with your organization's team name, or use it without a team."
 needs = "warp"
 
 [[options]]

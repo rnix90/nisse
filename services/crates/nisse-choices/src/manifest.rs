@@ -85,6 +85,16 @@ pub struct ChoiceOption {
     /// The id of the options-catalog item (nisse-extras) this option needs; a later page ticks it for the person. Empty when it needs none.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub needs: String,
+    /// The narrowest screen, in logical pixels, this option works on, with the words a front-end shows on a narrower one while this option is the answer (`{width}` is
+    /// the screen's own width). 0 and empty when any screen will do.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub min_width: u32,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub narrow: String,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 #[derive(Debug, Clone)]
@@ -140,6 +150,8 @@ struct RawOption {
     description: String,
     terms: Option<String>,
     needs: Option<String>,
+    min_width: Option<u32>,
+    narrow: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -193,6 +205,19 @@ fn needs_id(needs: Option<String>) -> Result<String, String> {
         Ok(id)
     } else {
         Err(format!("option needs must be an options-catalog item id (lowercase letters, digits and dashes), not {id:?}"))
+    }
+}
+
+/// The width an option needs and the words for a narrower screen: both, or neither.
+fn narrow_words(min_width: Option<u32>, narrow: Option<String>) -> Result<(u32, String), String> {
+    match (min_width, narrow) {
+        (None, None) => Ok((0, String::new())),
+        (Some(width), Some(words)) if (1..=10_000).contains(&width) => {
+            ascii_text("option narrow", &words)?;
+            Ok((width, words))
+        }
+        (Some(_), Some(_)) => Err("option min_width must be between 1 and 10000".into()),
+        _ => Err("an option's min_width and narrow go together".into()),
     }
 }
 
@@ -300,12 +325,15 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, String> {
                 }
                 ascii_text("option title", &o.title)?;
                 ascii_text("option description", &o.description)?;
+                let (min_width, narrow) = narrow_words(o.min_width, o.narrow)?;
                 options.push(ChoiceOption {
                     value: o.value,
                     title: o.title,
                     description: o.description,
                     terms: terms_text(o.terms)?,
                     needs: needs_id(o.needs)?,
+                    min_width,
+                    narrow,
                 });
             }
         }

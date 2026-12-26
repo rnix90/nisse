@@ -8,7 +8,7 @@
 //!   system-status                  the install's answer
 //!   restore                        back to the shipped desktop, whatever was changed (the recovery key runs this; Meta+Ctrl+Backspace)
 //!   watch                          re-apply when the screen changes (the user unit runs this)
-use nisse_shellmode::{apply, decide, follow, prepare, screen_width, Base, Paths, Shell};
+use nisse_shellmode::{apply, decide, follow, prepare, screen_width, tell_if_narrow, Base, Paths, Shell};
 use nisse_shellmode::own_shell::OwnShell;
 use std::process::{Command, ExitCode};
 use std::time::{Duration, Instant};
@@ -25,13 +25,23 @@ fn notice(title: &str, words: &str) {
     let _ = Command::new("notify-send").args(["--app-name", "nisse", "--icon", "nisse", title, words]).status();
 }
 
+/// Stays on the screen until the person closes it.
+fn loud_notice(title: &str, words: &str) {
+    let _ = Command::new("notify-send").args(["--app-name", "nisse", "--icon", "nisse", "--urgency", "critical", title, words]).status();
+}
+
 /// Plasma's shell has started for certain this long after the watcher did.
 const SETTLE: Duration = Duration::from_secs(20);
 
 fn watch(paths: &Paths) -> ! {
     let started = Instant::now();
     loop {
-        follow(paths, || std::thread::sleep(SETTLE.saturating_sub(started.elapsed())));
+        let settle = || std::thread::sleep(SETTLE.saturating_sub(started.elapsed()));
+        let width = follow(paths, settle);
+        tell_if_narrow(paths, width, false, |title, words| {
+            settle(); // the notice needs Plasma's shell to show it
+            loud_notice(title, words);
+        });
         std::thread::sleep(Duration::from_secs(5));
     }
 }
@@ -65,6 +75,7 @@ fn main() -> ExitCode {
                 return ExitCode::FAILURE;
             }
             let a = apply(&paths);
+            tell_if_narrow(&paths, screen_width(&paths), true, loud_notice);
             println!("{}{}", shell_name(a.shell), if a.changed { " (switched)" } else { "" });
             ExitCode::SUCCESS
         }

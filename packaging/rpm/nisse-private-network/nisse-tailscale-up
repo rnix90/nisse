@@ -1,0 +1,15 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Run as root through pkexec by `nisse-private-network connect` (org.nisse.tailscale.policy): starts Tailscale and signs this computer in. An auth key, when there is one, is on
+# standard input; it is passed on in a file only root can read, never as an argument. The person who asked may run Tailscale from then on without a password.
+who="$(id -nu "${PKEXEC_UID:?run through pkexec}")" || exit 1
+systemctl enable --now tailscaled || exit 1
+umask 077
+key="$(mktemp /run/nisse-tailscale.XXXXXX)" || exit 1
+trap 'rm -f "$key"' EXIT
+head -c 512 > "$key"
+if [ -s "$key" ]; then
+    tailscale up --operator="$who" --auth-key="file:$key"
+else
+    tailscale up --operator="$who"
+fi

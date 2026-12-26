@@ -113,6 +113,8 @@ for c in json.load(open(sys.argv[1])):
             print("     no help button:", d[:80]); bad = 1
 sys.exit(bad)
 PY
+# the test's screen is 800 pixels wide, and AI Native is the default: the page says it cannot start, on the page itself
+case "$top" in *"this screen has 800, so you will get the Traditional Desktop"*) ok "choices: AI Native on a narrow screen says why it can't start" ;; *) bad "choices: nothing says that AI Native needs a wider screen" ;; esac
 # these lists are shorter: a low page makes them overflow
 # helped PAGE CHOICE-ID: the page's own description (a multi choice's) is behind a help button and not shown as a line (N-518a)
 helped() {

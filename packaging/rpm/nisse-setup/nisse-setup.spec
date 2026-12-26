@@ -130,6 +130,7 @@ cp -p %{_vpath_srcdir}/LICENSES/* licenses/
 
 %changelog
 * Sat Dec 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-29
+- An option that needs a wider screen than this one says so in a warning under it (AI Native)
 - The terms box on the questions page has a margin on every side and keeps clear of its scroll bar, as the options page already did; on both the text lines up with the title (N-901t)
 
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-28

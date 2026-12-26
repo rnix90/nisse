@@ -212,16 +212,37 @@ pub fn prepare(paths: &Paths) -> bool {
     width.is_some() && write_package(paths, decide(&paths.effective_choice(), width).package())
 }
 
-/// One look of the watcher. A switch that `prepare` did not make waits first: Plasma's shell crashes when it is started again while it is still starting.
-pub fn follow(paths: &Paths, wait: impl FnOnce()) {
-    let width = screen_width(paths);
-    if width.is_none() {
-        return; // a probe failure must never flip a running session
+/// Says loudly why AI Native is not there: it is wanted, and the screen is too narrow (Bert, 2026-12-26: picked at setup, and the ordinary desktop came up without a word).
+/// Said once until AI Native fits or is turned off; `again` says it every time (the person pressed the switch). `tell` gets a title and the words.
+pub fn tell_if_narrow(paths: &Paths, width: Option<u32>, again: bool, tell: impl FnOnce(&str, &str)) {
+    let Some(width) = width else { return };
+    let told = paths.state_dir.join("narrow-told");
+    let choice = paths.effective_choice();
+    if !choice.ai_native || width >= MIN_WIDTH {
+        let _ = fs::remove_file(told);
+        return;
     }
+    if told.exists() && !again {
+        return;
+    }
+    let instead = if choice.base == Base::Handheld { "Handheld" } else { "the Traditional Desktop" };
+    tell(
+        "AI Native Can't Start on This Screen",
+        &format!("It needs {MIN_WIDTH} pixels across and this screen has {width}, so you have {instead}. AI Native starts by itself once every screen in use is wide enough. A lower Scale in the display settings also makes room."),
+    );
+    let _ = fs::create_dir_all(&paths.state_dir);
+    let _ = fs::write(told, "");
+}
+
+/// One look of the watcher, giving back the width it saw. A switch that `prepare` did not make waits first: Plasma's shell crashes when it is started again while it is still starting.
+pub fn follow(paths: &Paths, wait: impl FnOnce()) -> Option<u32> {
+    let width = screen_width(paths);
+    width?; // a probe failure must never flip a running session
     if decide(&paths.effective_choice(), width).package() != paths.active_package() {
         wait();
     }
     apply(paths);
+    width
 }
 
 /// Writes `ShellPackage` and remembers it. False when it is already the one in use, or could not be written.

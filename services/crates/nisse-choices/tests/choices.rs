@@ -920,3 +920,21 @@ fn a_dependency_on_a_choice_that_is_not_there_or_not_a_bool_is_refused_when_load
     let errors = nisse_choices::manifest::load_dir(&r.manifests).unwrap_err();
     assert!(errors.iter().any(|e| e.contains("nothing")), "{errors:?}");
 }
+
+// 2026-12-26: an option may need a screen of some width, with the words a front-end shows when the screen is narrower (AI Native).
+#[test]
+fn an_option_may_need_a_wide_screen_and_says_what_happens_without_one() {
+    let plain = parse_manifest(ENUM).unwrap();
+    assert!(plain.options.iter().all(|o| o.min_width == 0 && o.narrow.is_empty()));
+    let other = plain.options.iter().map(|o| o.value.clone()).find(|v| Value::Str(v.clone()) != plain.default).unwrap();
+    let with = |lines: &str| ENUM.replace(&format!("value = \"{other}\"\n"), &format!("value = \"{other}\"\n{lines}\n"));
+    let m = parse_manifest(&with("min_width = 1080\nnarrow = \"This screen is {width} pixels wide.\"")).unwrap();
+    let o = m.options.iter().find(|o| o.value == other).unwrap();
+    assert_eq!((o.min_width, o.narrow.as_str()), (1080, "This screen is {width} pixels wide."));
+    let json = serde_json::to_string(&m.options).unwrap();
+    assert!(json.contains("\"min_width\":1080") && json.contains("\"narrow\":"), "{json}");
+    assert!(!serde_json::to_string(&plain.options).unwrap().contains("min_width"), "left out when there is none");
+    for bad in ["min_width = 1080", "narrow = \"Too narrow.\"", "min_width = 0\nnarrow = \"x\"", "min_width = -5\nnarrow = \"x\"", "min_width = 1080\nnarrow = \"\""] {
+        assert!(parse_manifest(&with(bad)).is_err(), "{bad}");
+    }
+}

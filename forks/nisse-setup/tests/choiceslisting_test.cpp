@@ -19,7 +19,7 @@ static const char *SAMPLE = R"JSON([
     "kind": "enum",
     "options": [
       {"value": "full", "title": "All passwordless", "description": "No prompts."},
-      {"value": "limited", "title": "Limited, ask me", "description": "A window asks.", "terms": "What you accept.", "needs": "chrome"}
+      {"value": "limited", "title": "Limited, ask me", "description": "A window asks.", "terms": "What you accept.", "needs": "chrome", "min_width": 1080, "narrow": "This screen is {width} pixels wide."}
     ],
     "default": "full",
     "answer": null,
@@ -94,6 +94,10 @@ private Q_SLOTS:
         // an option that needs an options-catalog item names it, so a later page ticks it (N-901k)
         QCOMPARE(options.at(0).toMap().value(QStringLiteral("needs")).toString(), QString());
         QCOMPARE(options.at(1).toMap().value(QStringLiteral("needs")).toString(), QStringLiteral("chrome"));
+        // an option that needs a wide screen carries the width and the words for a narrower one
+        QCOMPARE(options.at(0).toMap().value(QStringLiteral("min_width")).toInt(), 0);
+        QCOMPARE(options.at(1).toMap().value(QStringLiteral("min_width")).toInt(), 1080);
+        QCOMPARE(options.at(1).toMap().value(QStringLiteral("narrow")).toString(), QStringLiteral("This screen is {width} pixels wide."));
 
         const QVariantMap flag = list.at(1).toMap();
         // a choice that depends on another being on is greyed out while it is off (N-901o); one that depends on none says so with an empty text

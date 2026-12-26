@@ -58,7 +58,7 @@ fn tailscale_is_connected_signed_out_stopped_or_not_installed() {
 
 #[test]
 fn warp_is_read_from_its_own_status_words() {
-    for (said, want) in [("Status update: Connected\n", "connected"), ("Status update: Disconnected. Reason: Manual Disconnection\n", "stopped"), ("Status update: Registration Missing\n", "signed-out"), ("Status update: Connecting\n", "starting")] {
+    for (said, want) in [("Status update: Connected\n", "connected"), ("Status update: Disconnected. Reason: Manual Disconnection\n", "stopped"), ("Status update: Registration Missing\n", "signed-out"), ("Status update: Unable\nReason: Registration Missing due to: Daemon Startup\n", "signed-out"), ("Status update: Connecting\n", "starting")] {
         let mut f = FakeRunner::default();
         f.answer("warp-cli --accept-tos status", 0, said, "");
         assert_eq!(status("warp", &mut f).state, want, "{said}");

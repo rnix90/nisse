@@ -1,12 +1,55 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Opens the terminal window that brings the picked private network up (ledger N-928): a sign-in prints an address to open, and the administrator's password may be
-# asked, so it has to be a window the person can see and type in. It stays open until Enter so the last words can be read.
-# A VPN with no file yet starts by asking for the file (a file chooser), so the person never lands in a window that can only say "import a file".
+# Brings the picked private network up from the desktop (ledger N-928), asking what is missing in boxes that say what they are for: WARP's team name, or the VPN file.
+# A sign-in itself is done in the browser. How it ended is said in a notice, or in a box with the reason.
+kd="${NISSE_KDIALOG:-kdialog}"
+notify() { "${NISSE_NOTIFY:-notify-send}" --app-name nisse --icon network-vpn "$1" "$2" >/dev/null 2>&1; }
 pick="$(nisse-private-network pick 2>/dev/null)"
-if [ "$pick" = vpn ] && nisse-private-network status 2>/dev/null | grep -q signed-out; then
-    f="$("${NISSE_KDIALOG:-kdialog}" --title "Choose Your VPN File" --getopenfilename "$HOME" "*.conf *.ovpn|VPN files" 2>/dev/null)" || exit 0
+case "$pick" in
+    tailscale) name="Tailscale" ;;
+    warp) name="Cloudflare WARP" ;;
+    vpn) name="Your VPN" ;;
+    *) exit 0 ;;
+esac
+state="$(nisse-private-network status 2>/dev/null | sed -n 's/.*"state":"\([a-z-]*\)".*/\1/p')"
+[ "$state" = connected ] && { notify "$name Is Connected" "There is nothing left to do."; exit 0; }
+
+set -- connect
+if [ "$pick" = vpn ] && [ "$state" = signed-out ]; then
+    f="$("$kd" --title "Choose Your VPN File" --getopenfilename "$HOME" "*.conf *.ovpn|VPN files" 2>/dev/null)" || exit 0
     [ -n "$f" ] || exit 0
-    nisse-private-network import-file "$f" >/dev/null 2>&1 || { "${NISSE_KDIALOG:-kdialog}" --error "That file could not be used. It must be a WireGuard or OpenVPN file." 2>/dev/null; exit 0; }
+    nisse-private-network import-file "$f" >/dev/null 2>&1 || { "$kd" --error "That file could not be used. It must be a WireGuard or OpenVPN file." 2>/dev/null; exit 0; }
+elif [ "$pick" = warp ] && [ "$state" = signed-out ]; then
+    team="$("$kd" --title "Sign In to Cloudflare WARP" --inputbox "Type your Cloudflare team name to sign in with your organization. Leave it empty to use WARP without a team." 2>/dev/null)" || exit 0
+    team="$(printf %s "$team" | tr -d '[:space:]')"
+    team="${team%.cloudflareaccess.com}"
+    [ -n "$team" ] && notify "Finish in Your Browser" "Sign in to $team there. WARP connects when you are done."
+    set -- connect --team "$team"
 fi
-exec "${NISSE_TERMINAL:-konsole}" -e sh -c 'nisse-private-network connect; echo; echo "Press Enter to close this window."; read _'
+
+out="$(mktemp)" || exit 1
+trap 'rm -f "$out"' EXIT
+nisse-private-network "$@" > "$out" 2>&1 &
+job=$!
+# Tailscale prints the address of its sign-in page and waits
+opened=""
+while kill -0 "$job" 2>/dev/null; do
+    if [ -z "$opened" ] && [ "$pick" = tailscale ]; then
+        page="$(grep -o 'https://[^[:space:]]*' "$out" | head -1)"
+        [ -n "$page" ] && { opened=1; "${NISSE_OPEN:-xdg-open}" "$page" >/dev/null 2>&1; }
+    fi
+    sleep 1
+done
+if wait "$job"; then
+    # the name of the team that worked goes to the wallet, and so to a new computer; a wallet that will not take it is no reason to fail
+    [ "$pick" = warp ] && [ -n "${team:-}" ] && printf %s "$team" | nisse-private-network set-team >/dev/null 2>&1
+    # WARP's own tray icon waited for the sign-in (warp-window.conf)
+    [ "$pick" = warp ] && systemctl --user start app-com.cloudflare.WarpTaskbar@autostart.service >/dev/null 2>&1
+    notify "$name Is Connected" "There is nothing left to do."
+else
+    why="$(grep -v '^[[:space:]]*$' "$out" | tail -3 | sed 's/^nisse-private-network: //')"
+    "$kd" --title "$name Did Not Connect" --error "${why:-It did not say why.}
+
+To try again, open Connect to Private Network in the menu." 2>/dev/null
+fi
+exit 0
