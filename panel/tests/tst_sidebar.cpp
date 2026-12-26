@@ -457,6 +457,23 @@ private slots:
         QCOMPARE(s->exclusiveZone(), 0);
     }
 
+    // the screen changes under it (another scale, another monitor): the pinned panel follows, or the column under it shows beside it (seen 2026-12-26 at 90 %)
+    void aNewScreenWidthReachesThePinnedPanel()
+    {
+        auto s = std::make_unique<Sidebar>(420, [](int) {});
+        s->setPinnedWidth(341);
+        s->setPinned(true);
+        QCOMPARE(s->width(), 341);
+        QSignalSpy changed(s.get(), &Sidebar::widthChanged);
+        s->setPinnedWidth(379);
+        QCOMPARE(s->width(), 379);
+        QCOMPARE(changed.count(), 1);
+        s->setPinned(false);
+        QCOMPARE(s->width(), 420);
+        s->setPinnedWidth(500);
+        QCOMPARE(s->width(), 420); // not pinned: nothing to follow
+    }
+
     // the three columns are the same width: pinned, the panel is a third of the screen; unpinned it is the slide-in sidebar again
     void pinnedTakesTheThirdColumnWidthAndGivesItBack()
     {

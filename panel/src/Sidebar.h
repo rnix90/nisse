@@ -34,7 +34,7 @@ public:
     int margin() const { return m_margin; }
     int width() const { return m_width; }
     // The width the panel takes while pinned (the AI Native shell's third column is a third of the screen); 0 keeps its own width. Applied on the next pin.
-    void setPinnedWidth(int width) { m_pinnedWidth = width; }
+    void setPinnedWidth(int width); // a third of the screen; at once when it is pinned
     void setAnimationMs(int ms) { m_animationMs = ms; }
     void setDwellMs(int ms) { m_dwellMs = ms; }
     void setLeaveMs(int ms) { m_leaveMs = ms; }

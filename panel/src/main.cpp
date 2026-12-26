@@ -430,8 +430,17 @@ int main(int argc, char *argv[])
             LayerShellDock::setMargin(panelWindow, margin);
     });
     // pinned as the AI Native shell's third column the panel is exactly one third of the screen (the three columns are the same width, N-940)
-    if (QGuiApplication::primaryScreen())
-        sidebar.setPinnedWidth(QGuiApplication::primaryScreen()->geometry().width() / 3);
+    auto followScreen = [&sidebar](QScreen *screen) {
+        if (!screen)
+            return;
+        sidebar.setPinnedWidth(screen->geometry().width() / 3);
+        QObject::connect(screen, &QScreen::geometryChanged, &sidebar, [&sidebar, screen](const QRect &geometry) {
+            if (screen == QGuiApplication::primaryScreen())
+                sidebar.setPinnedWidth(geometry.width() / 3);
+        });
+    };
+    followScreen(QGuiApplication::primaryScreen());
+    QObject::connect(&app, &QGuiApplication::primaryScreenChanged, &sidebar, followScreen);
     PanelService service(&sidebar);
 
     DaemonClient client;

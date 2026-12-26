@@ -3,7 +3,7 @@
 
 Name:           nisse-update
 Version:        0.1
-Release:        14%{?dist}
+Release:        15%{?dist}
 Summary:        Update the system with a way back: snapshot, update, verify
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -140,6 +140,9 @@ install -d %{buildroot}%{_sharedstatedir}/nisse/update
 %dir %{_sharedstatedir}/nisse/update
 
 %changelog
+* Sat Dec 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-15
+- "Update nisse" says when it was not allowed to, and how it ended is shown in AI Native too
+
 * Sat Dec 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-14
 - "Update nisse" in the menu looks for updates now, installs them with a way back and offers the restart (N-905)
 

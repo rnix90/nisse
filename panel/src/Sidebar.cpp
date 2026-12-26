@@ -106,6 +106,13 @@ void Sidebar::applyWidth(int width)
     emit widthChanged();
 }
 
+void Sidebar::setPinnedWidth(int width)
+{
+    m_pinnedWidth = width;
+    if (m_pinned && width > 0)
+        applyWidth(width);
+}
+
 void Sidebar::setPinned(bool pinned)
 {
     if (m_pinned == pinned)

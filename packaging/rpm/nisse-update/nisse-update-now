@@ -22,11 +22,13 @@ fi
 # one notice that changes, not three on top of each other
 id="$(say --print-id --expire-time=0 "Looking for Updates" "This takes a moment." 2>/dev/null)"
 now() { if [ -n "$id" ]; then say --replace-id="$id" "$@"; else say "$@"; fi >/dev/null 2>&1; }
+# how it ended stays until it is closed: the person asked for it, and AI Native holds ordinary notices back
+done_with() { now --urgency=critical "$@"; }
 "${NISSE_DNF:-dnf}" -q --refresh check-upgrade >/dev/null 2>&1
 case $? in
-    0) now "No Updates to Install" "This computer has the newest version."; exit 0 ;;
+    0) done_with "No Updates to Install" "This computer has the newest version."; exit 0 ;;
     100) ;;
-    *) now "Couldn't Look for Updates" "Is the computer online? Nothing was changed."; exit 1 ;;
+    *) done_with "Couldn't Look for Updates" "Is the computer online? Nothing was changed."; exit 1 ;;
 esac
 now --expire-time=0 "Installing Updates" "You can keep working. This can take a while."
 "${NISSE_PKEXEC:-pkexec}" /usr/bin/nisse-apply-updates run >/dev/null 2>&1
@@ -37,9 +39,10 @@ case "$code" in
             now --expire-time=1 "Updates Installed" "Restart the computer to finish."
             offer_restart "Updates Installed" "Restart the computer to finish. If the new version does not start well, nisse goes back to the one before by itself."
         else
-            now "No Updates to Install" "This computer has the newest version."
+            done_with "No Updates to Install" "This computer has the newest version."
         fi
         ;;
-    126 | 127) now --expire-time=1 "Nothing Was Changed" "The password box was closed." ;;
-    *) now "Updates Not Installed" "Nothing was changed. $(value message)"; exit 1 ;;
+    126) now --expire-time=1 "Nothing Was Changed" "The password box was closed." ;;
+    127) done_with "Updates Not Installed" "An administrator's password is needed. Nothing was changed."; exit 1 ;;
+    *) done_with "Updates Not Installed" "Nothing was changed. $(value message)"; exit 1 ;;
 esac
