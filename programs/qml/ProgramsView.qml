@@ -166,6 +166,7 @@ Rectangle {
         property string pendingName: ""
         title: "Remove Program"
         modal: true
+        padding: 8 // in line with the title and the buttons; the style indents only those
         anchors.centerIn: parent
         standardButtons: Dialog.Yes | Dialog.No
         onAccepted: if (root.store) root.store.remove(pendingId)

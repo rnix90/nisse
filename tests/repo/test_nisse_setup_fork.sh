@@ -100,7 +100,7 @@ grep -rn 'enabled: !ChoicesUtil.busy' "$fork/modules"/*/contents/ui/*.qml >/dev/
 grep -q 'ChoicesUtil.pending.indexOf(modelData.id)' "$ch" && grep -q 'running: choice.applying' "$ch" && ok "the questions page marks only the row being applied" || bad "the questions page does not mark the row being applied"
 grep -q 'ApplyQueue m_queue' "$fork/modules/choicesutil/choicesutil.h" && grep -q 'm_queue.enqueue' "$fork/modules/choicesutil/choicesutil.cpp" && ok "applyChoice goes through the queue" || bad "applyChoice does not use ApplyQueue"
 opt="$fork/modules/extras/contents/ui/OptionsPage.qml"
-sed -n '/id: termsDialog/,/footer:/p' "$opt" | grep -q 'padding: Kirigami.Units.gridUnit' && ok "the terms dialog has padding on every side" || bad "the terms dialog has no padding, so the terms touch its edges"
+sed -n '/id: termsDialog/,/footer:/p' "$opt" | grep -q 'padding: Kirigami.Units.largeSpacing' && ok "the terms dialog has padding on every side" || bad "the terms dialog has no padding, so the terms touch its edges"
 sed -n '/id: termsScroll/,/onAccepted/p' "$opt" | grep -q 'rightPadding\|rightMargin\|anchors.rightMargin' && ok "the terms text keeps clear of its scroll bar" || bad "the terms text runs under its scroll bar"
 
 # N-901l: Cancel and the stall question are called, not just built

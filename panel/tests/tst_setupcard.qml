@@ -110,19 +110,28 @@ TestCase {
         verify(top >= 0 && top + c.height <= list.height, "inside vertically: " + top + " + " + c.height + " of " + list.height)
     }
 
+    // Qt's save throws when the folder is not there; without it there is just no picture
+    function savePicture(path) {
+        try {
+            grabImage(tc).save(path)
+        } catch (e) {
+            console.log("no picture: " + e.message)
+        }
+    }
+
     function test_the_picture_of_each_state() {
         // pictures for the docs: saved into /tmp/pics when that folder exists (the save simply fails when it does not)
         var dir = "/tmp/pics"
         wait(50)
-        grabImage(tc).save(dir + "/n515h-missing.png")
+        savePicture(dir + "/n515h-missing.png")
         setup.state = "signed-out"
         setup.headline = "Sign In to Claude Code"
         setup.sentence = "Sign in with your Claude account to start chatting."
         setup.button = "Sign In"
         wait(50)
-        grabImage(tc).save(dir + "/n515h-signed-out.png")
+        savePicture(dir + "/n515h-signed-out.png")
         setup.cardVisible = false
         wait(50)
-        grabImage(tc).save(dir + "/n515h-ready.png")
+        savePicture(dir + "/n515h-ready.png")
     }
 }

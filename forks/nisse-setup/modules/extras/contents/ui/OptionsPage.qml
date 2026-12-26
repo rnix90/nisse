@@ -414,7 +414,7 @@ PlasmaSetupComponents.SetupModule {
         width: Math.min((parent?.width ?? 0) - Kirigami.Units.gridUnit * 2, Kirigami.Units.gridUnit * 34)
         height: Math.min((parent?.height ?? 0) - Kirigami.Units.gridUnit * 2, Kirigami.Units.gridUnit * 28)
         modal: true
-        padding: Kirigami.Units.gridUnit // the terms keep clear of the dialog's edges (N-901i)
+        padding: Kirigami.Units.largeSpacing // in line with the title and the buttons; the style indents only those (N-901i)
         title: (root.asking ?? root.reading)?.title ?? ""
 
         // the one that asks has an extra Accept button below

@@ -237,6 +237,7 @@ PlasmaSetupComponents.SetupModule {
         width: Math.min((parent?.width ?? 0) - Kirigami.Units.gridUnit * 2, Kirigami.Units.gridUnit * 34)
         height: Math.min((parent?.height ?? 0) - Kirigami.Units.gridUnit * 2, Kirigami.Units.gridUnit * 28)
         modal: true
+        padding: Kirigami.Units.largeSpacing // in line with the title and the buttons; the style indents only those
         title: root.asking?.title ?? ""
 
         footer: DialogButtonBox {
@@ -257,7 +258,7 @@ PlasmaSetupComponents.SetupModule {
             contentWidth: availableWidth
 
             Label {
-                width: termsScroll.availableWidth
+                width: termsScroll.availableWidth - Kirigami.Units.gridUnit // clear of the scroll bar
                 wrapMode: Text.Wrap
                 text: root.asking?.terms ?? ""
             }

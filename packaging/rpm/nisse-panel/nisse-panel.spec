@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        69%{?dist}
+Release:        70%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -81,6 +81,9 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Sat Dec 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-70
+- The terms and removal boxes in Settings have a margin on every side (N-901t)
+
 * Thu Dec 24 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-69
 - One line at the top of every page in place of five rows: which AI answers, how free it is, what is used, and Stop All AI, which now stands out (N-901r)
 - The AI's questions are answered in the chat they belong to, in plain words, with Allow and Don't Allow; the Approvals page shows the buttons at once

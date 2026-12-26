@@ -321,6 +321,7 @@ ColumnLayout {
         parent: Overlay.overlay
         anchors.centerIn: parent
         modal: true
+        padding: 8 // in line with the title and the buttons; the style indents only those
         width: parent ? parent.width - 24 : 400
         height: parent ? Math.min(parent.height - 24, 420) : 400
         title: root.asking ? root.asking.title : ""
@@ -331,7 +332,7 @@ ColumnLayout {
             contentWidth: availableWidth
             Label {
                 objectName: "termsText"
-                width: termsScroll.availableWidth
+                width: termsScroll.availableWidth - 12 // clear of the scroll bar
                 wrapMode: Text.Wrap
                 text: root.asking ? root.asking.text : ""
             }
@@ -355,6 +356,7 @@ ColumnLayout {
         parent: Overlay.overlay
         anchors.centerIn: parent
         modal: true
+        padding: 8 // in line with the title and the buttons; the style indents only those
         width: parent ? parent.width - 24 : 400
 
         contentItem: Label {

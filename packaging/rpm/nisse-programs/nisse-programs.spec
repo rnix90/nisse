@@ -5,7 +5,7 @@
 
 Name:           nisse-programs
 Version:        0.1
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Installed Programs: the list and what removing a program means
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -46,5 +46,8 @@ fi
 %ghost %config(noreplace) %{_sharedstatedir}/nisse/system-packages
 
 %changelog
+* Sat Dec 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-2
+- The Remove Program box has a margin on every side (N-901t)
+
 * Tue Dec 22 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-1
 - Installed Programs backend: the list of programs, where each came from, and what removing one means; what came with nisse is recorded at the first install and stays (N-925c)
