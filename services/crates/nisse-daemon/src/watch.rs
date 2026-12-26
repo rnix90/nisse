@@ -99,6 +99,23 @@ pub fn look_once(camera: &dyn Camera, eye: &dyn PictureReader, state: &mut PollS
     found
 }
 
+/// What the packed-in model needs to read a picture beside what is running, in kilobytes: 2.75 GB at its highest. With less (a 4 GB computer with a browser open, measured
+/// 2026-12-26) the computer swaps until its swap is full, and is of no use to anybody for ten minutes.
+const PICTURE_ROOM_KB: u64 = 3_000_000;
+
+/// Whether there is room to read a picture: `meminfo` is /proc/meminfo, and `model_bytes` what the model's service has already, which is free for it to use. Yes when the numbers
+/// cannot be read.
+pub fn room_for_a_picture(meminfo: &str, model_bytes: u64) -> bool {
+    let available = meminfo.lines().find_map(|l| l.strip_prefix("MemAvailable:")?.trim().strip_suffix("kB")?.trim().parse::<u64>().ok());
+    available.is_none_or(|kb| kb + model_bytes / 1024 >= PICTURE_ROOM_KB)
+}
+
+/// The same, for this computer now.
+pub fn has_room_for_a_picture() -> bool {
+    let model = std::fs::read_to_string("/sys/fs/cgroup/system.slice/nisse-local-model.service/memory.current").ok().and_then(|t| t.trim().parse().ok()).unwrap_or(0);
+    room_for_a_picture(&std::fs::read_to_string("/proc/meminfo").unwrap_or_default(), model)
+}
+
 /// The question to the model for the picture of one window; the answer has the form of `summary_prompt`'s.
 pub fn picture_prompt(app_id: &str) -> String {
     format!(
@@ -113,7 +130,8 @@ pub fn read_once(list: &WatchList, reader: &dyn WindowReader, summarizer: &dyn S
     state.wordless = list.list();
     state.texts.clear();
     for (app, text) in read_watched(list, reader) {
-        if text.chars().count() >= WORTH_READING {
+        let worth_reading = text.chars().count() >= WORTH_READING;
+        if worth_reading {
             state.wordless.retain(|a| *a != app);
         }
         state.texts.push((app.clone(), text.clone()));
@@ -122,7 +140,8 @@ pub fn read_once(list: &WatchList, reader: &dyn WindowReader, summarizer: &dyn S
             continue;
         }
         state.seen.insert(app.clone(), print);
-        if is_calendar(&text) {
+        // of a title alone a small model makes something up; the picture has more to say
+        if !worth_reading || is_calendar(&text) {
             continue;
         }
         if let Some((sender, line)) = summarizer.summarize(&app, &text) {

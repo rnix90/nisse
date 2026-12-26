@@ -338,9 +338,14 @@ fn a_pictures_days_and_times_are_made_whole() {
 
 #[test]
 fn a_window_without_text_is_read_from_its_picture() {
-    let found = find_in_picture("teams", &[1, 2, 3], &Says::new(Some(PICTURE), None), &["Weekly webinar".into()], now()).unwrap();
-    assert_eq!((found.len(), found[0].source.as_str()), (5, "teams"));
-    assert_eq!(find_in_picture("teams", &[1], &Says::new(Some("[]"), None), &[], now()), Some(Vec::new()));
+    let (found, calendar) = find_in_picture("teams", &[1, 2, 3], &Says::new(Some(PICTURE), None), &["Weekly webinar".into()], now()).unwrap();
+    assert_eq!((found.len(), found[0].source.as_str(), calendar), (5, "teams", true));
+    // seen on a live system: little of a calendar was for the Schedule, and a message was made up from the rest
+    let others = r#"[{"title":"Dana Reed - PTO","day":"Tue 29","start":"all day","kind":"time off"},{"title":"Lunch","day":"Tue 29","start":"12:00 PM","kind":"break"}]"#;
+    assert_eq!(find_in_picture("teams", &[1], &Says::new(Some(others), None), &[], now()), Some((Vec::new(), true)));
+    let invitation = r#"[{"title":"Client call","day":"December 29","start":"11:00 AM","kind":"meeting"},{"title":"Sam wrote","day":"","start":"1:20 PM","kind":"meeting"}]"#;
+    assert!(!find_in_picture("mail", &[1], &Says::new(Some(invitation), None), &[], now()).unwrap().1, "one event is an invitation, and that is a message too");
+    assert_eq!(find_in_picture("teams", &[1], &Says::new(Some("[]"), None), &[], now()), Some((Vec::new(), false)));
     assert_eq!(find_in_picture("teams", &[1], &Says::new(None, None), &[], now()), None, "no answer is not the same as nothing there");
     let asked = picture_prompt("Teams", &["Weekly webinar".into()]);
     assert!(!asked.contains("2026"), "a date it is told comes back as the day of something: {asked}");

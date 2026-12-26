@@ -93,8 +93,11 @@ pub fn is_a_calendar(text: &str, now_ms: u64) -> bool {
     lines.split(|l| l.head).filter(|day| day.first().is_some_and(|l| l.under.is_some()) && day.iter().any(|l| span(&l.text).is_some())).count() >= 2
 }
 
-/// This many events in one picture are a calendar's.
-pub const A_CALENDAR: usize = 3;
+/// Whether what a model saw in a picture is a calendar's: two entries or more on days that exist. A colleague's time off, a lunch and a birthday count here, although the Schedule
+/// does not show them.
+pub fn is_a_calendar_picture(answer: &str, now_ms: u64) -> bool {
+    objects(answer).iter().filter(|v| v["day"].as_str().is_some_and(|d| day_of(d, now_ms).is_some())).count() >= 2
+}
 
 /// Whether a title is about somebody else's time off ("Dana - PTO"). The AI is asked for the kind; this catches the plain ones it gets wrong. The words alone, or with "my", are
 /// the person's own.
@@ -458,11 +461,11 @@ pub fn find_in_texts(texts: &[(String, String)], judge: &dyn Judge, hidden: &[St
     found
 }
 
-/// The events in a picture that was just taken of a window that shows no text (N-940f); None when the model did not answer.
-pub fn find_in_picture(app: &str, png: &[u8], eye: &dyn PictureJudge, hidden: &[String], now_ms: u64) -> Option<Vec<Caught>> {
+/// The events in a picture that was just taken of a window that shows no text (N-940f), and whether it is a calendar's; None when the model did not answer.
+pub fn find_in_picture(app: &str, png: &[u8], eye: &dyn PictureJudge, hidden: &[String], now_ms: u64) -> Option<(Vec<Caught>, bool)> {
     let name = app_name(app);
     let answer = eye.judge_picture(&picture_prompt(&name, hidden), png)?;
-    Some(parse_picture(&answer, app, &name, now_ms))
+    Some((parse_picture(&answer, app, &name, now_ms), is_a_calendar_picture(&answer, now_ms)))
 }
 
 /// An application's name for people, from its launcher file; the id when there is none.

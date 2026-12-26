@@ -150,7 +150,10 @@ entries, their days, times and what repeats; the model is given the names, numbe
 the lines around it, and it says what the event is called; a name made of words that are not there is not believed. What it said is remembered by name, so the same meeting is not asked
 about again, and one app is asked about at most every 5 minutes (50 on a small computer). A window that shows no text is read from its picture: there the model copies the day as it is
 written ("Mon 28") and the date is worked out here; a weekday and a number that do not go together are left out. A time that has gone by without an end is taken for the time of a message.
-What reads as a calendar is not asked for messages.
+What reads as a calendar is not asked for messages, and neither is a window that gives its title and nothing else.
+
+A picture is read only when about 3 GB of memory are free for the model (`room_for_a_picture`): on a 4 GB computer with a browser open it swapped for ten minutes and gave no answer. The
+daemon's log says when it holds back and when it goes on. Text needs less: a calendar's text took under two minutes on the same computer, the model's start included.
 
 Measured on 2026-12-25 with `cargo run -p nisse-daemon --example schedule_probe` on six texts and three pictures: qwen3-vl 2B (the packed-in one), 4B and 8B gave every event and no wrong
 one. Known limits: only the 8B learned a sort of event from what was hidden (asked more pointedly, the small ones also dropped events the person wants), but the hidden event and its series

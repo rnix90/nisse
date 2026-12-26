@@ -1134,6 +1134,7 @@ impl Watcher {
         let camera = tokio::task::spawn_blocking(move || crate::window_picture::KWinCamera::new(for_camera)).await.ok().flatten().map(Arc::new);
         let find_state = Arc::new(std::sync::Mutex::new(crate::schedule::FindState::default()));
         let mut next_picture = std::time::Instant::now();
+        let mut had_room = true;
         let mut next_due = std::time::Instant::now();
         loop {
             tokio::time::sleep(std::time::Duration::from_secs(5)).await;
@@ -1159,7 +1160,15 @@ impl Watcher {
             let still_watched = watched_now.clone();
             let (list, store, state, reader) = (Arc::clone(&list), Arc::clone(&store), Arc::clone(&state), reader.clone());
             // the apps that show no text are looked at instead, by a model on this computer
-            let look = if next_picture <= std::time::Instant::now() { camera.clone().zip(LocalEye::from(&config)) } else { None };
+            let mut look = if next_picture <= std::time::Instant::now() { camera.clone().zip(LocalEye::from(&config)) } else { None };
+            if look.is_some() {
+                let room = crate::watch::has_room_for_a_picture();
+                if room != had_room {
+                    had_room = room;
+                    eprintln!("nisse-daemon: {}", if room { "there is memory again to read windows from their pictures" } else { "there is too little free memory to read windows from their pictures; those that give their text are still read" });
+                }
+                look = look.filter(|_| room);
+            }
             if look.is_some() {
                 next_picture = std::time::Instant::now() + PICTURES_EVERY;
             }
@@ -1178,10 +1187,9 @@ impl Watcher {
                         if !planning {
                             return Some(false);
                         }
-                        let seen = crate::schedule::find_in_picture(app, png, &eye, &hidden_too, now_ms() as u64)?;
-                        let many = seen.len() >= crate::schedule::A_CALENDAR;
+                        let (seen, calendar) = crate::schedule::find_in_picture(app, png, &eye, &hidden_too, now_ms() as u64)?;
                         events.extend(seen);
-                        Some(many)
+                        Some(calendar)
                     };
                     found.extend(crate::watch::look_once(camera.as_ref(), &eye, &mut state, &mut is_calendar));
                 }

@@ -66,7 +66,7 @@ fn main() {
         let bytes = std::fs::read(&arg).expect(&arg);
         let start = Instant::now();
         let (of, found) = if arg.ends_with(".png") {
-            ("a picture".to_string(), find_in_picture("probe", &bytes, &model, &hidden, now).unwrap_or_default())
+            ("a picture".to_string(), find_in_picture("probe", &bytes, &model, &hidden, now).unwrap_or_default().0)
         } else {
             let text = String::from_utf8_lossy(&bytes).to_string();
             let asked = candidates(&relevant(&text, now), now).len();

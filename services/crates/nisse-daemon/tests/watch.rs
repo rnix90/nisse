@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::fs;
 use std::path::PathBuf;
 
-use nisse_daemon::watch::{decide_mode, parse_summary, note_all, look_once, picture_prompt, read_choice, read_once, summary_prompt, write_choice, CloudChoice, LocalModel, PictureReader, PollState, ReadMode, Summarizer};
+use nisse_daemon::watch::{decide_mode, room_for_a_picture, parse_summary, note_all, look_once, picture_prompt, read_choice, read_once, summary_prompt, write_choice, CloudChoice, LocalModel, PictureReader, PollState, ReadMode, Summarizer};
 use nisse_daemon::window_picture::{from_raw, Camera};
 use nisse_inbox::watchlist::{WatchList, WindowReader};
 use nisse_inbox::{State, Store};
@@ -29,14 +29,23 @@ struct Windows {
     asked: RefCell<Vec<String>>,
 }
 
+/// A window with sentences has more of them than the test is about; one without (a title) stays as short as it is.
+fn as_shown(text: &str) -> String {
+    if text.ends_with('.') {
+        format!("{text} {}", "And more of the kind, as a window has. ".repeat(3))
+    } else {
+        text.to_string()
+    }
+}
+
 impl Windows {
     fn new(items: &[(&str, &str)]) -> Windows {
-        Windows { text: RefCell::new(items.iter().map(|(a, t)| (a.to_string(), t.to_string())).collect()), asked: RefCell::new(Vec::new()) }
+        Windows { text: RefCell::new(items.iter().map(|(a, t)| (a.to_string(), as_shown(t))).collect()), asked: RefCell::new(Vec::new()) }
     }
     fn set(&self, app: &str, text: &str) {
         let mut t = self.text.borrow_mut();
         t.retain(|(a, _)| a != app);
-        t.push((app.to_string(), text.to_string()));
+        t.push((app.to_string(), as_shown(text)));
     }
 }
 
@@ -303,7 +312,9 @@ fn a_calendar_is_not_asked_for_messages() {
     let found = read_once(&list, &windows, &FirstSentence, &mut state, &|text| text.starts_with("Mon 28"));
     assert_eq!(found.iter().map(|f| f.0.as_str()).collect::<Vec<_>>(), ["mail"]);
     assert_eq!(state.texts.len(), 2, "its text is there for the Schedule");
-    // nor is a picture of one: plan and mail show too little text here, so both are looked at
+    // nor is a picture of one: these two show their titles only, so both are looked at
+    let (list, _store, mut state) = setup("calendar-picture", &["mail", "plan"]);
+    read_once(&list, &Windows::new(&[("mail", "Mail"), ("plan", "Plan")]), &FirstSentence, &mut state, &|_| false);
     let eye = Eye(RefCell::new(Vec::new()));
     let found = look_once(&Drawn(RefCell::new(Some(3))), &eye, &mut state, &mut |app, png| Some(app == "plan" && !png.is_empty()));
     assert_eq!(found.iter().map(|f| f.0.as_str()).collect::<Vec<_>>(), ["mail"]);
@@ -318,4 +329,31 @@ fn a_picture_the_model_did_not_answer_about_is_looked_at_again() {
     let same = Drawn(RefCell::new(Some(3)));
     assert!(look_once(&same, &eye, &mut state, &mut |_, _| None).is_empty());
     assert_eq!(look_once(&same, &eye, &mut state, &mut |_, _| Some(false)).len(), 1, "though nothing changed");
+}
+
+/// Makes something of anything, as a small model does.
+struct Inventive;
+impl Summarizer for Inventive {
+    fn summarize(&self, _app_id: &str, text: &str) -> Option<(String, String)> {
+        Some(("Chromium".into(), format!("{text}: There is a reminder for tomorrow at 3 PM.")))
+    }
+}
+
+#[test]
+fn a_title_is_not_summarized() {
+    // seen on a live system: a browser gives its window's title and nothing else, and the model made a message of it
+    let (list, _store, mut state) = setup("title", &["chromium-browser"]);
+    let windows = Windows::new(&[("chromium-browser", "Chromium\nCalendar - Chromium")]);
+    assert!(read_once(&list, &windows, &Inventive, &mut state, &|_| false).is_empty());
+    let eye = Eye(RefCell::new(Vec::new()));
+    assert_eq!(look_once(&Drawn(RefCell::new(Some(3))), &eye, &mut state, &mut |_, _| Some(false)).len(), 1, "its picture is read instead");
+}
+
+#[test]
+fn a_picture_is_read_only_when_the_model_fits_beside_what_is_running() {
+    let with = |kb: u64| format!("MemTotal:        3989504 kB\nMemFree:          105472 kB\nMemAvailable:    {kb} kB\nBuffers:  1 kB\n");
+    assert!(!room_for_a_picture(&with(2_444_288), 0), "4 GB with a browser open: it swapped for ten minutes");
+    assert!(room_for_a_picture(&with(4_400_000), 0), "6 GB");
+    assert!(room_for_a_picture(&with(2_444_288), 1_900_000_000), "what the model holds already is its own");
+    assert!(room_for_a_picture("", 0), "nothing known is no reason to stop");
 }
