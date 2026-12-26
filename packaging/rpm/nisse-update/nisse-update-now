@@ -1,0 +1,45 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# "Update nisse" in the menu: looks for updates now, installs them through safe-apply (a snapshot first, checked at the next start, undone if that fails) and offers the
+# restart. The panel offers the same once a day by itself (N-704); this is for who does not want to wait.
+# Test overrides (never set in production): NISSE_STATE_DIR, NISSE_DNF, NISSE_PKEXEC, NISSE_NOTIFY, NISSE_BUSCTL.
+set -u
+state_file="${NISSE_STATE_DIR:-/var/lib/nisse/update}/state"
+notify="${NISSE_NOTIFY:-notify-send}"
+value() { [ -f "$state_file" ] && sed -n "s/^$1=//p" "$state_file" | tail -n 1; }
+say() { "$notify" --app-name=nisse --icon=system-software-update "$@"; }
+offer_restart() { # TITLE WORDS
+    answer="$(say --urgency=critical --action=restart="Restart Now" --action=later="Later" "$1" "$2" 2>/dev/null)"
+    [ "$answer" = restart ] || return 0
+    # through Plasma: programs with open work can ask
+    "${NISSE_BUSCTL:-busctl}" --user call org.kde.Shutdown /Shutdown org.kde.Shutdown logoutAndReboot >/dev/null 2>&1
+}
+
+if [ "$(value state)" = pending-verify ]; then
+    offer_restart "Restart to Finish" "The last update is installed. The next one has to wait until the computer has started with it."
+    exit 0
+fi
+# one notice that changes, not three on top of each other
+id="$(say --print-id --expire-time=0 "Looking for Updates" "This takes a moment." 2>/dev/null)"
+now() { if [ -n "$id" ]; then say --replace-id="$id" "$@"; else say "$@"; fi >/dev/null 2>&1; }
+"${NISSE_DNF:-dnf}" -q --refresh check-upgrade >/dev/null 2>&1
+case $? in
+    0) now "No Updates to Install" "This computer has the newest version."; exit 0 ;;
+    100) ;;
+    *) now "Couldn't Look for Updates" "Is the computer online? Nothing was changed."; exit 1 ;;
+esac
+now --expire-time=0 "Installing Updates" "You can keep working. This can take a while."
+"${NISSE_PKEXEC:-pkexec}" /usr/bin/nisse-apply-updates run >/dev/null 2>&1
+code=$?
+case "$code" in
+    0)
+        if [ "$(value state)" = pending-verify ]; then
+            now --expire-time=1 "Updates Installed" "Restart the computer to finish."
+            offer_restart "Updates Installed" "Restart the computer to finish. If the new version does not start well, nisse goes back to the one before by itself."
+        else
+            now "No Updates to Install" "This computer has the newest version."
+        fi
+        ;;
+    126 | 127) now --expire-time=1 "Nothing Was Changed" "The password box was closed." ;;
+    *) now "Updates Not Installed" "Nothing was changed. $(value message)"; exit 1 ;;
+esac

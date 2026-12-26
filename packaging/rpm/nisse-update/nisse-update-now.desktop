@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Update nisse
+Comment=Looks for updates now and installs them, with a way back.
+Exec=/usr/bin/nisse-update-now
+Icon=system-software-update
+Terminal=false
+Categories=System;
+Keywords=update;upgrade;version;new;
+OnlyShowIn=KDE;

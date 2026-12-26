@@ -81,3 +81,4 @@ panel/qml/ConfigView.qml | The AIs You Can Use | a heading
 panel/qml/AuditView.qml | All AI was stopped | the start of a sentence built from pieces; the full stop is added after the reason
 packaging/rpm/nisse-private-network/nisse-private-network-window | Finish in Your Browser | a notice's title
 services/crates/nisse-shellmode/src/lib.rs | AI Native Can't Start on This Screen | a notice's title
+packaging/rpm/nisse-update/nisse-update-now | No Updates to Install | a notice's title

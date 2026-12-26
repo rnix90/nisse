@@ -3,7 +3,7 @@
 
 Name:           nisse-update
 Version:        0.1
-Release:        13%{?dist}
+Release:        14%{?dist}
 Summary:        Update the system with a way back: snapshot, update, verify
 License:        GPL-2.0-or-later
 BuildArch:      noarch
@@ -39,6 +39,8 @@ Source19:       nisse-auto-update.service
 Source20:       nisse-auto-update.timer
 Source21:       org.nisse.update.policy
 Source22:       11-nisse-update.rules
+Source23:       nisse-update-now
+Source24:       nisse-update-now.desktop
 
 %description
 The safe-apply flow. nisse-apply-updates takes a snapshot of the root file
@@ -97,6 +99,8 @@ install -Dpm 0644 %{SOURCE22} %{buildroot}%{_datadir}/polkit-1/rules.d/11-nisse-
 install -Dpm 0644 %{SOURCE14} %{buildroot}%{_datadir}/dnf5/repos.override.d/90-nisse-pin.repo
 install -Dpm 0644 %{SOURCE15} %{buildroot}%{_datadir}/dnf5/libdnf.conf.d/90-nisse-updates.conf
 install -Dpm 0644 %{nisse_root}/docs/safe-apply.md %{buildroot}%{_docdir}/nisse-update/safe-apply.md
+install -Dpm 0755 %{SOURCE23} %{buildroot}%{_bindir}/nisse-update-now
+install -Dpm 0644 %{SOURCE24} %{buildroot}%{_datadir}/applications/nisse-update-now.desktop
 install -d %{buildroot}%{_sharedstatedir}/nisse/update
 
 %post
@@ -116,6 +120,8 @@ install -d %{buildroot}%{_sharedstatedir}/nisse/update
 %{_bindir}/nisse-update-watchdog
 %{_bindir}/nisse-update-notice
 %{_bindir}/nisse-auto-update
+%{_bindir}/nisse-update-now
+%{_datadir}/applications/nisse-update-now.desktop
 %{_prefix}/lib/nisse/health.d/10-boot
 %{_prefix}/lib/nisse/health.d/20-network
 %{_prefix}/lib/nisse/health.d/30-services
@@ -134,6 +140,9 @@ install -d %{buildroot}%{_sharedstatedir}/nisse/update
 %dir %{_sharedstatedir}/nisse/update
 
 %changelog
+* Sat Dec 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-14
+- "Update nisse" in the menu looks for updates now, installs them with a way back and offers the restart (N-905)
+
 * Wed Dec 09 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-13
 - A polkit rule lets only the panel's own command through to the Install Updates box: no dnf arguments, no formatted text (review of Milestone 2)
 

@@ -49,5 +49,6 @@ addresses as on GitHub, and tries `upload` against a stand-in `gh` and a local g
 - An image built since 2026-12-26 follows daily by itself: every image is a test build until the first stable release. **Before that release `packaging/rpm/nisse-release/channel` goes
   back to `stable`** (N-918).
 - One installed before: `curl -fsSL https://rnix90.github.io/nisse/join-daily.sh | sudo sh`, once.
-- The updates are counted once a day and offered in "Updates Are Ready". To take them at once: `sudo nisse-apply-updates run --reboot` (a snapshot first, checked at the next start,
+- The updates are counted once a day and offered in "Updates Are Ready". To take them at once: "Update nisse" in the menu, or `sudo nisse-apply-updates run --reboot` (a snapshot first, checked at the next start,
   undone if that fails; `docs/safe-apply.md`).
+- Checked over the air 2026-12-26 with `tools/vm/ota_check.py`: an installed 1225c joined, took the build and Fedora's own updates (12 minutes), and its next start was verified.
