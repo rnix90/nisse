@@ -1,6 +1,6 @@
 # nisse's own Wine and Proton: design (N-927j)
 
-Status: DRAFT, waits for Bert's approval. Nothing is built before that.
+Status: APPROVED by Bert 2026-12-27, with one change: Teams comes right after classic Outlook, before Proton.
 
 ## Why
 
@@ -15,7 +15,7 @@ The experiment (`docs/windows-compat.md`, last section) got classic Outlook to i
 2. **Games and other programs are no worse than today.**
 3. **nisse can stand behind every patch it ships:** where it came from, what it does, and why it is needed.
 
-After those: the new Outlook and Teams. They need more (see stage 5).
+After those: the new Outlook and Teams. They need more (see stage 4).
 
 ## Not goals
 
@@ -38,7 +38,7 @@ For the patches Bert picked **reviewed patches only** over taking the whole `win
 **1. `nisse-wine-engine` (new package).** The same Wine and Staging sources Fedora ships, plus nisse's patches, installed in `/opt/nisse/wine` beside Fedora's Wine. Fedora moves its
 Wine every few weeks; ours moves when our tests pass. Fedora's Wine stays as the fallback.
 
-**2. The patches: `packaging/wine/patches/`.** One file per change, small, in order. `SOURCES.toml` has an entry for each: where it is from (project, commit, author, license) or
+**2. The patches: `packaging/rpm/nisse-wine-engine/patches/`** (both engines read them from there)**.** One file per change, small, in order. `SOURCES.toml` has an entry for each: where it is from (project, commit, author, license) or
 "written for nisse", which program needs it, the test that shows it, and which engines take it (`wine`, `proton`). A repository test fails when a patch has no entry.
 
 **3. The rules for a patch.**
@@ -49,8 +49,8 @@ Wine every few weeks; ours moves when our tests pass. Fedora's Wine stays as the
   allowed sources, by somebody who works from the failure and not from that patch.
 - No sign-in token is ever kept in a shared temporary folder.
 
-**4. `nisse-proton` (later, replaces `nisse-proton-ge`).** GE-Proton's sources with the patches marked `proton`. NOT PROVEN: that it can be built on the second computer. Its makers build it in
-a container of Valve's; the first step of stage 4 is to try that. Until it works, Proton-GE stays as it is.
+**4. `nisse-proton` (last, replaces `nisse-proton-ge`).** GE-Proton's sources with the patches marked `proton`. NOT PROVEN: that it can be built on the second computer. Its makers build it in
+a container of Valve's; the first step of stage 5 is to try that. Until it works, Proton-GE stays as it is.
 
 **5. The launcher (`nisse-winrun`).**
 - It picks between `nisse-wine-engine`, Proton and Fedora's Wine, by the rule and the record it has now.
@@ -71,8 +71,9 @@ Each ends with something that can be shown, and with a stop if it does not work.
 2. **Outlook with a local mailbox.** Add patches one failure at a time until `office_check.py` passes. Known so far: the certificate race; the licensing functions that crash instead of answering;
    the security-descriptor check that answers the opposite; Office's XML pieces; one Visual C++ function; registry files that are never loaded (`RegRestoreKeyW`); the missing drawing functions.
 3. **Bert signs in**, on a machine of Bert's choosing, by hand. Mail arrives, one is sent, an hour of use. Then the daily channel.
-4. **Proton.** Try the build; add the patches that fit; compare a few games with Proton-GE before it replaces it.
-5. **The new Outlook and Teams.** Both need an identity as an installed Windows package, which Wine does not have, and WebView2 in their main window. This gets its own design.
+4. **Teams, and with it the new Outlook.** Both need an identity as an installed Windows package, which Wine does not have, and WebView2 in their main window. This gets its own design.
+   Expect a long stretch with little to show: it needs the most that Wine lacks.
+5. **Proton.** Try the build; add the patches that fit; compare a few games with Proton-GE before it replaces it.
 
 ## Keeping up
 
@@ -88,6 +89,6 @@ Every new Fedora Wine: rebuild, run the tests, move on only if they pass. A patc
 ## Calls I made (say if one is wrong)
 
 - Side by side with Fedora's Wine, not in its place.
-- Classic Outlook first, Teams last, because Teams needs the most that is missing.
+- Classic Outlook first, because it is the closest. Teams next (Bert, 2026-12-27).
 - The daily channel gets the engine only after stage 3, so the mini PC does not get a half-working one.
 - Offering our patches to the Wine project is left open; it has rules of its own.

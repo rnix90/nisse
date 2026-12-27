@@ -273,4 +273,4 @@ What it took beyond those patches, in the order it was found:
    `CreateRoundedRectangleGeometry`, which this Wine does not have. Switching hardware acceleration and animations off in Office does not avoid it. The likely next piece to write.
 
 Not tried yet: the sign-in, Teams and the new Outlook on this Wine, anything on Proton. The experiment is on the build computer in `D:\nisse-build-vm\wine-spike` (`build.sh`,
-`one-dll.sh`, `more/`, and the test machine with Office installed). Nothing of it is in nisse, on the daily channel or on an image.
+`one-dll.sh`, `more/`) and `D:\nisse-build-vm\wine-testmachine` (Office installed). Nothing of it is in nisse, on the daily channel or on an image.

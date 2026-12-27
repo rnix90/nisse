@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The record of every patch in nisse's own Wine and Proton (N-927k). tools/wine/patches.py checks it. One entry per file:
+#   [[patch]]
+#   file      = "0001-crypt32-one-chain-engine.patch"
+#   origin    = "nisse", or "ADDRESS COMMIT PATH" of the project it was taken from
+#   author    = who wrote it
+#   license   = one that Wine can take
+#   why       = what went wrong without it, in one sentence
+#   needed_by = the program that showed it
+#   test      = the test that fails without it
+#   engines   = ["wine"], ["proton"] or both
+#   reviewed  = the day every line of it was read
