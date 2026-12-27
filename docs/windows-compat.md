@@ -251,3 +251,26 @@ What it found in nisse, all fixed in nisse-winrun 0.1-8, nisse-wine 0.1-3 and ni
 - The second try under Proton overwrote the log of the first; the log keeps both.
 - The question about sending the log to a cloud AI came although nobody was signed in to one.
 - The doctor did not act on "unimplemented function vcruntime140.dll", which its Visual C++ fix answers.
+
+## nisse's own Wine, the first experiment (N-927j, 2026-12-26)
+
+Upstream Wine 11.19 with the public `wine-altars` series (578 patches, LGPL-2.1), built on the second computer (13 minutes to compile, 8 seconds for one changed
+library) and run in a throwaway test machine. **Classic Outlook 16.0.20729 opens its main window: ribbon, folders, a local mailbox without an account
+(`OUTLOOK.EXE /PIM NAME`), and Microsoft's own "Sign in or create account" page. It then crashes, so it cannot be used yet.** Nobody was signed in. The 578 patches were scanned for
+programs they start, addresses they contact and embedded data (nothing found), and the licensing ones were read; they were NOT all read line by line.
+
+What it took beyond those patches, in the order it was found:
+
+1. **Two threads checking a certificate at once crashed the program** (`crypt32`, `get_chain_engine`): both build the default engine and the loser frees its copy. Fixed with the
+   `chain.c` part of `o365-wine`'s patch 0007 (MIT).
+2. **Office's virtual registry stayed empty.** The installer logs "Registry merging (and staging) completed successfully" for 18 files after 56 ms, and
+   `HKLM\Software\Microsoft\Office\ClickToRun\REGISTRY` holds 5 to 7 keys. Loading the files by hand (23,206 keys, App-V path names filled in) ended the "class not registered"
+   errors. In Wine `RegRestoreKeyW`, `NtRestoreKey` and `RegReplaceKeyW` do nothing and report success. That the installer uses one of them is likely and NOT proven; a trace of the
+   install would tell. nisse's Wine should implement them either way.
+3. **Office needs its own `riched20` and Visual C++ libraries** (`native,builtin`): with Wine's, Outlook ends itself at "Loading Profile" with the internal code 0x013c1512. All were set
+   at once, so which one it is was not separated.
+4. **Open: the crash in the main window** (0x216cc30f, a drawing thread). Just before it Outlook asks for `Windows.UI.Composition.CompositionPath` and for
+   `CreateRoundedRectangleGeometry`, which this Wine does not have. Switching hardware acceleration and animations off in Office does not avoid it. The likely next piece to write.
+
+Not tried yet: the sign-in, Teams and the new Outlook on this Wine, anything on Proton. The experiment is on the build computer in `D:\nisse-build-vm\wine-spike` (`build.sh`,
+`one-dll.sh`, `more/`, and the test machine with Office installed). Nothing of it is in nisse, on the daily channel or on an image.
