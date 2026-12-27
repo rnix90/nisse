@@ -1,0 +1,10 @@
+plain     add 00000000 yes no no no
+office    add 00000000 yes no yes no
+one       add 00000000 yes no no no
+literal   add 00000000 no yes no
+bracket   add 00000000 yes yes yes no no
+alone     add 00000000 yes no no no no
+dot       add 00000000 no no no no
+nul       add 00000000 yes yes yes yes
+short     add 80004005
+lower     add 00000000 no no no no

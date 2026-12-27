@@ -52,6 +52,7 @@ install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/kde-mimeapps.list %{b
 - Programs start with nisse's own Wine where that is installed (N-927k)
 - What a Windows program puts into the menu starts through nisse, with the engine and the folder it was installed with (N-927k)
 - Recipes: what a few programs need before their first start; the first is Microsoft Office (N-927k)
+- An installer that was stopped halfway goes on with the same engine, not from the start with another one (N-927l)
 
 * Sat Dec 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-8
 - The libraries .NET (Wine Mono) needs are put into a program's Windows folder: no .NET program started before (N-927h)

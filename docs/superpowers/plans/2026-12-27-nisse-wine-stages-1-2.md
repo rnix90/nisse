@@ -152,12 +152,12 @@ def test_the_folder_as_it_is_has_no_problems(): assert problems(REPO_FOLDER) == 
 - Consumes: `livevm.Vm`, `screen_check.Guest`, `install_disk.py --wizard`, `nisse-win-run`.
 - Produces: `python tools/vm/office_check.py --install-dir DIR --work W --rpms FOLDER [--keep] [--from install|open]`; exit 0 only for a full pass; `judge(facts: dict) -> list[str]`.
 
-- [ ] **Step 1: Write the failing tests for `judge`:** each of these alone is a problem with its own sentence: the installer ended with an error; the registry has under 10,000 keys of Office's; no menu
+- [x] **Step 1: Write the failing tests for `judge`:** each of these alone is a problem with its own sentence: the installer ended with an error; the registry has under 10,000 keys of Office's; no menu
   entry; Outlook ended before ten minutes; "Unhandled" in the log; no window named Outlook; the message was not in Drafts after a restart. All good: `[]`.
-- [ ] **Step 2: Implement** the run: double-click `OfficeSetup.exe` in the session, poll in short calls (a long one blocks the console), open Outlook with `/PIM check`, press New Email with real
+- [x] **Step 2: Implement** the run: double-click `OfficeSetup.exe` in the session, poll in short calls (a long one blocks the console), open Outlook with `/PIM check`, press New Email with real
   clicks, type, save, close, open again. A picture every 30 seconds, kept in W. `--from open` starts at a kept machine with Office installed.
-- [ ] **Step 3:** run it with the engine and no patches. Expected: it FAILS at the installer with error 30175, as in the experiment. Write that in `docs/windows-compat.md`: the starting line.
-- [ ] **Step 4: Commit** "A test that installs Office and uses Outlook (N-927k)". Tick N-927k.
+- [x] **Step 3:** run it with the engine and no patches. Expected: it FAILS at the installer with error 30175, as in the experiment. Write that in `docs/windows-compat.md`: the starting line.
+- [x] **Step 4: Commit** "A test that installs Office and uses Outlook (N-927k)". Tick N-927k.
 
 ### Task 7: Outlook, one failure at a time (stage 2)
 

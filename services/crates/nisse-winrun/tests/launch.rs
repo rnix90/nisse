@@ -325,6 +325,21 @@ fn nisses_own_wine_is_the_first_choice_where_it_is_installed_and_a_program_that_
     assert_eq!(choose(&[run_at(1, "nisse-wine", true)], &[P, W]), W, "ours was taken off the computer: its record is ignored, and the rule is Wine");
 }
 
+/// 2026-12-27: Office's installer was stopped after a few minutes, and the next double-click began to download all of it again under Proton.
+#[test]
+fn an_installer_that_was_stopped_halfway_goes_on_where_it_was() {
+    let r = engine_rig("halfway");
+    let exe = program(&r.dir, "big.exe");
+    fs::write(r.dir.join("CODE-own-wine"), "1").unwrap();
+    // a quick-fail window of zero: this run counts as one that lasted
+    let l = r.launcher.with_quick_fail(Duration::from_millis(0));
+    for _ in 0..3 {
+        assert_eq!(l.run(&exe).unwrap().tried, vec![Runner::NisseWine]);
+    }
+    assert!(called(&r.dir, "umu-run").is_empty());
+    assert_eq!(l.store().record(&exe.canonicalize().unwrap()).engine_dirs.len(), 1, "one folder, so what has arrived is still there");
+}
+
 #[test]
 fn our_wine_is_called_with_its_own_server_and_makes_its_own_template() {
     let r = engine_rig("engine");
@@ -376,7 +391,7 @@ fn another_engine_never_opens_the_folder_a_program_works_in() {
 }
 
 fn run_at(at: u64, runner: &str, ok: bool) -> Run {
-    Run { at, runner: runner.into(), ok }
+    Run { at, runner: runner.into(), ok, lasted: false }
 }
 
 #[test]

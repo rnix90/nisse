@@ -114,6 +114,16 @@ pub struct Run {
     /// `wine` or `proton-ge`, as the runner rule names them.
     pub runner: String,
     pub ok: bool,
+    /// It ran for a while, however it ended: the program starts with this engine (N-927k).
+    #[serde(default)]
+    pub lasted: bool,
+}
+
+impl Run {
+    /// Whether the program could be used in this run, or at least got going.
+    pub fn started(&self) -> bool {
+        self.ok || self.lasted
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -238,7 +248,7 @@ impl Store {
         let id = folder.split('@').next()?;
         let text = fs::read_to_string(self.records_dir().join(format!("{id}.json"))).ok()?;
         let rec: Record = serde_json::from_str(&text).ok()?;
-        rec.engine_dirs.iter().find(|(_, dir)| *dir == folder).map(|(engine, _)| engine.clone()).or_else(|| rec.runs.iter().filter(|r| r.ok).max_by_key(|r| r.at).map(|r| r.runner.clone()))
+        rec.engine_dirs.iter().find(|(_, dir)| *dir == folder).map(|(engine, _)| engine.clone()).or_else(|| rec.runs.iter().filter(|r| r.started()).max_by_key(|r| r.at).map(|r| r.runner.clone()))
     }
 
     fn records_dir(&self) -> PathBuf {
@@ -350,7 +360,7 @@ impl Store {
         let id = Store::program_id(exe);
         let mut rec = self.record(exe);
         if rec.engine_dirs.is_empty() && self.prefixes_dir().join(&id).is_dir() {
-            let worked = rec.runs.iter().filter(|r| r.ok).max_by_key(|r| r.at).or(rec.runs.last());
+            let worked = rec.runs.iter().filter(|r| r.started()).max_by_key(|r| r.at).or(rec.runs.last());
             rec.engine_dirs.insert(worked.map_or(engine, |r| r.runner.as_str()).to_string(), id.clone());
         }
         let name = match rec.engine_dirs.get(engine) {
@@ -358,7 +368,7 @@ impl Store {
             None if rec.engine_dirs.is_empty() => id,
             None => format!("{id}@{engine}"),
         };
-        let works_in = rec.runs.iter().filter(|r| r.ok).max_by_key(|r| r.at).and_then(|r| rec.engine_dirs.get(&r.runner)).map(|n| self.prefixes_dir().join(n)).filter(|d| d.is_dir());
+        let works_in = rec.runs.iter().filter(|r| r.started()).max_by_key(|r| r.at).and_then(|r| rec.engine_dirs.get(&r.runner)).map(|n| self.prefixes_dir().join(n)).filter(|d| d.is_dir());
         let made = self.make_prefix(exe, &name, &works_in.unwrap_or_else(|| self.template_dir(engine)))?;
         // read again: making the first folder writes the record
         let mut now = self.record(exe);
@@ -441,8 +451,12 @@ impl Store {
 
     /// Notes one run: which runner, and whether the program worked. The newest `MAX_RUNS` are kept.
     pub fn note_run(&self, exe: &Path, runner: &str, ok: bool, at: u64) -> Result<(), PrefixError> {
+        self.note(exe, Run { at, runner: runner.to_string(), ok, lasted: false })
+    }
+
+    pub fn note(&self, exe: &Path, run: Run) -> Result<(), PrefixError> {
         let mut r = self.record(exe);
-        r.runs.push(Run { at, runner: runner.to_string(), ok });
+        r.runs.push(run);
         if r.runs.len() > MAX_RUNS {
             let cut = r.runs.len() - MAX_RUNS;
             r.runs.drain(..cut);

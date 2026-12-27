@@ -272,6 +272,12 @@ reflinks every copy is 1.5 GB and counts toward the three that are kept; when th
 - **The progress line.** For a recipe marked `long` the panel says how much has arrived ("A large Windows program is being installed: 1.2 GB so far."), because Office's own window stays empty.
   Found on the way: the panel stopped asking for the setup status once Claude Code was installed, so none of the lines about Windows programs (N-927g) was ever shown on a normal computer.
 
+## The starting line (N-927k, 2026-12-27)
+
+`tools/vm/office_check.py` ran from a double-click on Microsoft's `OfficeSetup.exe` to its first failure by itself, on nisse's own Wine 11.23 with no patches: 4.8 GB arrived in 38 minutes, then
+Office's error **30175 AppVISVAPIError**, as with Fedora's Wine. The installer's window is drawn better than before (its pictures and the progress bar), because the recipe puts Microsoft's own
+Visual C++ libraries first. A failed download (30183) on the way is retried by the installer and is not the end.
+
 ## nisse's own Wine, the first experiment (N-927j, 2026-12-26)
 
 Upstream Wine 11.19 with the public `wine-altars` series (578 patches, LGPL-2.1), built on the second computer (13 minutes to compile, 8 seconds for one changed

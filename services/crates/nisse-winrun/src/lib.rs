@@ -353,17 +353,17 @@ pub const CANNOT_LIST: &str = "/usr/share/nisse/windows-cannot-work.toml";
 pub const QUICK_FAIL: Duration = Duration::from_secs(30);
 
 /// The runner for a program from its last runs (the feedback loop of N-927d). The newest run that worked decides, as long as that runner has not failed twice in a
-/// row since; then another one is tried. A runner that has never worked and has failed gives way to one not tried yet. With nothing to go on the rule is nisse's own
+/// row since; then another one is tried. A run that lasted a while counts as one that worked, whatever its end: somebody closed an installer, or an old program has an odd exit code. A runner that has never worked and has failed gives way to one not tried yet. With nothing to go on the rule is nisse's own
 /// Wine, or Fedora's where ours is not installed. `runners` are the ones on this computer; a run of another one is ignored.
 pub fn choose(runs: &[Run], runners: &[Runner]) -> Runner {
     let known: Vec<(&Run, Runner)> = runs.iter().filter_map(|r| Runner::from_name(&r.runner).filter(|k| runners.contains(k)).map(|k| (r, k))).collect();
     // failures of a runner since its newest success (all of them when it never worked)
     let fails_since_ok = |who: Runner| -> usize {
         let mine: Vec<&Run> = known.iter().filter(|(_, k)| *k == who).map(|(r, _)| *r).collect();
-        let last_ok = mine.iter().rposition(|r| r.ok);
+        let last_ok = mine.iter().rposition(|r| r.started());
         mine[last_ok.map_or(0, |i| i + 1)..].len()
     };
-    let newest_ok = |who: Runner| known.iter().filter(|(r, k)| *k == who && r.ok).map(|(r, _)| r.at).max();
+    let newest_ok = |who: Runner| known.iter().filter(|(r, k)| *k == who && r.started()).map(|(r, _)| r.at).max();
     // the runner that worked most recently, if it has not failed twice in a row since
     let best = runners.iter().copied().filter(|r| newest_ok(*r).is_some() && fails_since_ok(*r) < 2).max_by_key(|r| newest_ok(*r));
     if let Some(r) = best {
@@ -1006,7 +1006,8 @@ impl Launcher {
         let plan = self.plan(runner, kind, canon, prefix);
         let done = if known.is_some_and(|r| r.long) { self.with_progress(prefix, || self.call(&plan, runner, &log)) } else { self.call(&plan, runner, &log) };
         let ok = done.as_ref().is_ok_and(|(status, _)| status.success());
-        let _ = self.store.note_run(canon, runner.name(), ok, at);
+        let lasted = done.as_ref().is_ok_and(|(_, elapsed)| *elapsed > self.quick_fail);
+        let _ = self.store.note(canon, Run { at, runner: runner.name().to_string(), ok, lasted });
         let (status, elapsed) = done?;
         Ok(Attempt { ok, started: true, exit_code: status.code(), elapsed, log })
     }

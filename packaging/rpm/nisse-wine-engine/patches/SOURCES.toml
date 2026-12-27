@@ -10,3 +10,14 @@
 #   test      = the test that fails without it
 #   engines   = ["wine"], ["proton"] or both
 #   reviewed  = the day every line of it was read
+
+[[patch]]
+file = "0001-xml2-accept-u-escapes-in-a-character-class.patch"
+origin = "nisse"
+author = "nisse"
+license = "MIT"
+why = "Office's installer ended with error 30175: the schema of its App-V package spells characters as \\uXXXX inside a class, and Wine refused the schema."
+needed_by = "Microsoft Office (installer)"
+test = "probes/schema.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-27"

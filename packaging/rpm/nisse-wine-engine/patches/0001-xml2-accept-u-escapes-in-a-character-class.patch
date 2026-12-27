@@ -1,0 +1,50 @@
+Subject: [PATCH] xml2: Accept \uXXXX inside a character class.
+
+A schema whose pattern has a range of characters written as \uXXXX was refused as
+a whole: inside [...] the escape was read as the letter u, and the range after it
+made no sense. Outside a class it was accepted already.
+
+Microsoft's App-V keeps such a pattern in the schema of its deployment
+configuration, [^\uFDD0-\uFDEF\uFFF9-\uFFFF\p{IsPrivateUse}]+, so Office's
+installer ended with error 30175.
+
+What MSXML 6 on Windows 11 answers was measured with probes/schema.c.
+---
+diff --git a/libs/xml2/xmlregexp.c b/libs/xml2/xmlregexp.c
+index f434a0c..3aaf9fe 100644
+--- a/libs/xml2/xmlregexp.c
++++ b/libs/xml2/xmlregexp.c
+@@ -4928,6 +4928,11 @@ xmlFAParseCharRange(xmlRegParserCtxtPtr ctxt) {
+ 	    case '*': case '+': case '{': case '}': case '(': case ')':
+ 	    case '[': case ']':
+ 		start = cur; break;
++	    case 'u':
++		start = parse_escaped_codepoint(ctxt);
++		if (start < 0)
++		    return;
++		break;
+ 	    default:
+ 		ERROR("Invalid escape value");
+ 		return;
+@@ -4973,6 +4978,11 @@ xmlFAParseCharRange(xmlRegParserCtxtPtr ctxt) {
+ 	    case '*': case '+': case '{': case '}': case '(': case ')':
+ 	    case '[': case ']':
+ 		end = cur; break;
++	    case 'u':
++		end = parse_escaped_codepoint(ctxt);
++		if (end < 0)
++		    return;
++		break;
+ 	    default:
+ 		ERROR("Invalid escape value");
+ 		return;
+@@ -5010,7 +5020,8 @@ xmlFAParseCharRange(xmlRegParserCtxtPtr ctxt) {
+ static void
+ xmlFAParsePosCharGroup(xmlRegParserCtxtPtr ctxt) {
+     do {
+-	if (CUR == '\\') {
++	/* \uXXXX can be the start of a range, as MSXML takes it */
++	if ((CUR == '\\') && (NXT(1) != 'u')) {
+ 	    xmlFAParseCharClassEsc(ctxt);
+ 	} else {
+ 	    xmlFAParseCharRange(ctxt);
