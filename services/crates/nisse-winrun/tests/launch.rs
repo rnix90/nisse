@@ -300,6 +300,81 @@ fn a_runner_that_cannot_start_is_a_plain_error_and_a_failed_run_in_the_record() 
     assert!(rec.runs.last().is_some_and(|r| !r.ok), "a run that never started did not work: {:?}", rec.runs);
 }
 
+// ---- N-927k: nisse's own Wine is a third engine, and every engine has its own copy of a program's folder
+
+/// The rig with nisse's own Wine on the computer as well.
+fn engine_rig(name: &str) -> Rig {
+    let r = rig(name);
+    let bin = r.dir.join("engine/bin");
+    fs::create_dir_all(&bin).unwrap();
+    let own = runner_script(&r.dir, "own-wine");
+    fs::copy(&own, bin.join("wine")).unwrap();
+    let launcher = r.launcher.with_engine(r.dir.join("engine")).with_engine_maker(Box::new(Maker(r.made.clone())));
+    Rig { launcher, ..r }
+}
+
+#[test]
+fn nisses_own_wine_is_the_first_choice_where_it_is_installed_and_a_program_that_works_elsewhere_stays_there() {
+    use Runner::{NisseWine as N, ProtonGe as P, Wine as W};
+    let all = [N, P, W];
+    assert_eq!(choose(&[], &all), N);
+    assert_eq!(choose(&[run_at(1, "wine", true)], &all), W, "it worked under Fedora's Wine before ours came: it stays");
+    assert_eq!(choose(&[run_at(1, "wine", true), run_at(2, "wine", false), run_at(3, "wine", false)], &all), N, "until it fails twice");
+    assert_eq!(choose(&[run_at(1, "nisse-wine", false)], &all), P);
+    assert_eq!(choose(&[run_at(1, "nisse-wine", false), run_at(2, "proton-ge", false)], &all), W);
+    assert_eq!(choose(&[run_at(1, "nisse-wine", true)], &[P, W]), W, "ours was taken off the computer: its record is ignored, and the rule is Wine");
+}
+
+#[test]
+fn our_wine_is_called_with_its_own_server_and_makes_its_own_template() {
+    let r = engine_rig("engine");
+    let exe = program(&r.dir, "a.exe");
+    let out = r.launcher.run(&exe).unwrap();
+    assert_eq!(out.tried, vec![Runner::NisseWine]);
+    assert!(called(&r.dir, "own-wine").contains(&format!("ARGS:{}", exe.canonicalize().unwrap().display())));
+    let plan = r.launcher.plan(Runner::NisseWine, Kind::Msi, Path::new("/x/a.msi"), Path::new("/p"));
+    assert_eq!(plan.program, r.dir.join("engine/bin/wine"));
+    assert!(plan.env.contains(&("WINESERVER".to_string(), r.dir.join("engine/bin/wineserver").display().to_string())), "{:?}", plan.env);
+    assert!(r.dir.join("store/template@nisse-wine").is_dir() && !r.dir.join("store/template").exists(), "Fedora's Wine made none");
+}
+
+#[test]
+fn a_program_that_never_worked_is_tried_once_under_every_engine_in_order() {
+    let r = engine_rig("three");
+    let exe = program(&r.dir, "picky.exe");
+    for (name, code) in [("own-wine", "1"), ("umu-run", "1"), ("wine", "1")] {
+        fs::write(r.dir.join(format!("CODE-{name}")), code).unwrap();
+    }
+    let out = r.launcher.run(&exe).unwrap();
+    assert!(!out.ok);
+    assert_eq!(out.tried, vec![Runner::NisseWine, Runner::ProtonGe, Runner::Wine]);
+    let log = fs::read_to_string(&out.log).unwrap();
+    assert!(log.contains("== nisse-wine") && log.contains("== proton-ge") && log.contains("== wine"), "{log}");
+}
+
+#[test]
+fn another_engine_never_opens_the_folder_a_program_works_in() {
+    let r = engine_rig("copy");
+    let exe = program(&r.dir, "mail.exe");
+    let canon = exe.canonicalize().unwrap();
+    r.launcher.run(&exe).unwrap();
+    let folder = |name: &str| called(&r.dir, name).lines().find_map(|l| l.strip_prefix("WINEPREFIX=").map(PathBuf::from)).unwrap();
+    let ours = folder("own-wine");
+    fs::write(ours.join("drive_c/letters.txt"), "mine").unwrap();
+    // two failures in a row: the next engine is tried, with what the program has
+    fs::write(r.dir.join("CODE-own-wine"), "1").unwrap();
+    r.launcher.run(&exe).unwrap();
+    r.launcher.run(&exe).unwrap();
+    let out = r.launcher.run(&exe).unwrap();
+    assert_eq!(out.runner, Runner::ProtonGe);
+    let theirs = folder("umu-run");
+    assert_ne!(ours, theirs);
+    assert_eq!(fs::read_to_string(theirs.join("drive_c/letters.txt")).unwrap(), "mine", "it came along");
+    fs::write(theirs.join("drive_c/letters.txt"), "changed").unwrap();
+    assert_eq!(fs::read_to_string(ours.join("drive_c/letters.txt")).unwrap(), "mine");
+    assert_eq!(r.launcher.store().record(&canon).engine_dirs.len(), 2);
+}
+
 fn run_at(at: u64, runner: &str, ok: bool) -> Run {
     Run { at, runner: runner.into(), ok }
 }
@@ -307,18 +382,18 @@ fn run_at(at: u64, runner: &str, ok: bool) -> Run {
 #[test]
 fn the_rule_follows_what_worked_and_switches_after_two_failures_in_a_row() {
     use Runner::{ProtonGe as P, Wine as W};
-    assert_eq!(choose(&[], true), W, "nothing known: Wine");
-    assert_eq!(choose(&[run_at(1, "wine", true)], true), W);
-    assert_eq!(choose(&[run_at(1, "wine", true), run_at(2, "proton-ge", true)], true), P, "the newest success wins");
-    assert_eq!(choose(&[run_at(1, "proton-ge", true), run_at(2, "wine", true)], true), W);
-    assert_eq!(choose(&[run_at(1, "wine", true), run_at(2, "wine", false)], true), W, "one failure after a success is not a reason to switch");
-    assert_eq!(choose(&[run_at(1, "wine", true), run_at(2, "wine", false), run_at(3, "wine", false)], true), P, "two in a row: the other one is tried");
-    assert_eq!(choose(&[run_at(1, "wine", false)], true), P, "a runner that never worked and failed gives way to one not yet tried");
-    assert_eq!(choose(&[run_at(1, "wine", false), run_at(2, "proton-ge", false)], true), W, "both failed once: back to the rule");
-    assert_eq!(choose(&[run_at(1, "wine", false), run_at(2, "wine", false)], false), W, "no Proton on this computer: always Wine");
-    assert_eq!(choose(&[run_at(1, "something-new", true)], true), W, "a runner this build does not know is ignored");
+    assert_eq!(choose(&[], &[W, P]), W, "nothing known: Wine");
+    assert_eq!(choose(&[run_at(1, "wine", true)], &[W, P]), W);
+    assert_eq!(choose(&[run_at(1, "wine", true), run_at(2, "proton-ge", true)], &[W, P]), P, "the newest success wins");
+    assert_eq!(choose(&[run_at(1, "proton-ge", true), run_at(2, "wine", true)], &[W, P]), W);
+    assert_eq!(choose(&[run_at(1, "wine", true), run_at(2, "wine", false)], &[W, P]), W, "one failure after a success is not a reason to switch");
+    assert_eq!(choose(&[run_at(1, "wine", true), run_at(2, "wine", false), run_at(3, "wine", false)], &[W, P]), P, "two in a row: the other one is tried");
+    assert_eq!(choose(&[run_at(1, "wine", false)], &[W, P]), P, "a runner that never worked and failed gives way to one not yet tried");
+    assert_eq!(choose(&[run_at(1, "wine", false), run_at(2, "proton-ge", false)], &[W, P]), W, "both failed once: back to the rule");
+    assert_eq!(choose(&[run_at(1, "wine", false), run_at(2, "wine", false)], &[W]), W, "no Proton on this computer: always Wine");
+    assert_eq!(choose(&[run_at(1, "something-new", true)], &[W, P]), W, "a runner this build does not know is ignored");
     // a success after the failures starts the count again
-    assert_eq!(choose(&[run_at(1, "wine", false), run_at(2, "wine", false), run_at(3, "wine", true)], true), W);
+    assert_eq!(choose(&[run_at(1, "wine", false), run_at(2, "wine", false), run_at(3, "wine", true)], &[W, P]), W);
 }
 
 #[test]
@@ -746,7 +821,7 @@ struct FakeTricks {
 }
 
 impl FixRunner for FakeTricks {
-    fn apply(&self, prefix: &Path, verb: &str) -> Result<(), String> {
+    fn apply(&self, prefix: &Path, verb: &str, _wine: &Path) -> Result<(), String> {
         let said = fs::read_to_string(self.dir.join("winetricks.called")).unwrap_or_default();
         fs::write(self.dir.join("winetricks.called"), format!("{said}{verb} in {}\n", prefix.display())).unwrap();
         if let Some(s) = &self.status {
@@ -889,7 +964,7 @@ fn real_winetricks_installs_a_verb_of_the_list_into_a_real_prefix() {
     let size = |p: &Path| fs::metadata(p).map(|m| m.len()).unwrap_or(0);
     let before = (size(&dll), size(&dll64));
     let started = std::time::Instant::now();
-    Winetricks::new().apply(&prefix, "d3dcompiler_43").unwrap();
+    Winetricks::new().apply(&prefix, "d3dcompiler_43", Path::new("wine")).unwrap();
     let after = (size(&dll), size(&dll64));
     eprintln!("winetricks d3dcompiler_43 took {:?}; DLL sizes (32-bit, 64-bit) before {before:?}, after {after:?}", started.elapsed());
     // Wine ships a small stand-in of this library; the fix replaces it with Microsoft's

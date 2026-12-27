@@ -8,6 +8,7 @@
 //!
 //! Next to each prefix is a small RECORD of what happened to the program: its last runs (which runner, did it work) and the fixes that were kept. The runner
 //! rule (N-927d) and the compatibility doctor (N-927e) read and write it; the launcher (N-927c) asks this crate for the prefix and notes each run.
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -16,6 +17,8 @@ use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
+/// The name of nisse's own Wine in a record (N-927k).
+pub const OWN_WINE: &str = "nisse-wine";
 /// How many of a program's last runs the record keeps.
 pub const MAX_RUNS: usize = 20;
 /// How many prefixes are kept on a file system without reflinks (each is a full copy).
@@ -50,6 +53,12 @@ impl WineBoot {
     pub fn new() -> WineBoot {
         WineBoot { wineboot: "wineboot".into(), wineserver: "wineserver".into() }
     }
+
+    /// The one of a Wine in a folder of its own.
+    pub fn of(engine: &Path) -> WineBoot {
+        let at = |name: &str| engine.join("bin").join(name).display().to_string();
+        WineBoot { wineboot: at("wineboot"), wineserver: at("wineserver") }
+    }
 }
 
 impl Default for WineBoot {
@@ -63,6 +72,7 @@ impl TemplateMaker for WineBoot {
         let status = Command::new(&self.wineboot)
             .arg("-u")
             .env("WINEPREFIX", dir)
+            .env("WINESERVER", &self.wineserver)
             .env("WINEDEBUG", "-all")
             // no desktop entries or menu items from a program that is only being prepared
             .env("WINEDLLOVERRIDES", "winemenubuilder.exe=d")
@@ -128,6 +138,9 @@ pub struct Record {
     /// Fixes that were made and did not help: not made again for this program.
     #[serde(default)]
     pub tried: Vec<String>,
+    /// Which folder each engine has for the program (names under `prefixes`). An engine changes a folder when it opens it, so none opens another's (N-927k).
+    #[serde(default)]
+    pub engine_dirs: BTreeMap<String, String>,
 }
 
 pub struct Store {
@@ -194,12 +207,21 @@ impl Store {
         format!("{slug}-{hash:016x}")
     }
 
-    fn template_dir(&self) -> PathBuf {
-        self.root.join("template")
+    /// nisse's own Wine makes a template of its own; Fedora's Wine and Proton share the one they always had.
+    fn template_name(engine: &str) -> &'static str {
+        if engine == OWN_WINE {
+            "template@nisse-wine"
+        } else {
+            "template"
+        }
     }
 
-    fn template_mark(&self) -> PathBuf {
-        self.root.join("template.done")
+    fn template_dir(&self, engine: &str) -> PathBuf {
+        self.root.join(Store::template_name(engine))
+    }
+
+    fn template_mark(&self, engine: &str) -> PathBuf {
+        self.root.join(format!("{}.done", Store::template_name(engine)))
     }
 
     fn prefixes_dir(&self) -> PathBuf {
@@ -215,16 +237,24 @@ impl Store {
     }
 
     pub fn has_template(&self) -> bool {
-        self.template_mark().is_file() && self.template_dir().is_dir()
+        self.has_template_for("wine")
+    }
+
+    pub fn has_template_for(&self, engine: &str) -> bool {
+        self.template_mark(engine).is_file() && self.template_dir(engine).is_dir()
     }
 
     /// Makes the template if it is not there. It is made in a folder of its own and moved into place, so a template that failed or was cut short is never used.
     /// Only one caller makes it: a second double-click on a fresh computer waits for the first one's template instead of building another.
     pub fn ensure_template(&self, maker: &dyn TemplateMaker) -> Result<(), PrefixError> {
+        self.ensure_template_for("wine", maker)
+    }
+
+    pub fn ensure_template_for(&self, engine: &str, maker: &dyn TemplateMaker) -> Result<(), PrefixError> {
         fs::create_dir_all(&self.root)?;
         let lock = self.root.join("template.lock");
         loop {
-            if self.has_template() {
+            if self.has_template_for(engine) {
                 return Ok(());
             }
             match fs::create_dir(&lock) {
@@ -240,27 +270,27 @@ impl Store {
                 Err(e) => return Err(e.into()),
             }
         }
-        let made = self.make_template(maker);
+        let made = self.make_template(engine, maker);
         let _ = fs::remove_dir(&lock);
         made
     }
 
-    fn make_template(&self, maker: &dyn TemplateMaker) -> Result<(), PrefixError> {
+    fn make_template(&self, engine: &str, maker: &dyn TemplateMaker) -> Result<(), PrefixError> {
         // another caller may have finished while this one waited for the lock
-        if self.has_template() {
+        if self.has_template_for(engine) {
             return Ok(());
         }
         let tmp = self.root.join("template.tmp");
         let _ = fs::remove_dir_all(&tmp);
-        let _ = fs::remove_dir_all(self.template_dir());
-        let _ = fs::remove_file(self.template_mark());
+        let _ = fs::remove_dir_all(self.template_dir(engine));
+        let _ = fs::remove_file(self.template_mark(engine));
         fs::create_dir_all(&tmp)?;
         if let Err(why) = maker.make(&tmp) {
             let _ = fs::remove_dir_all(&tmp);
             return Err(PrefixError::Template(why));
         }
-        fs::rename(&tmp, self.template_dir())?;
-        fs::write(self.template_mark(), "ok\n")?;
+        fs::rename(&tmp, self.template_dir(engine))?;
+        fs::write(self.template_mark(engine), "ok\n")?;
         Ok(())
     }
 
@@ -298,13 +328,42 @@ impl Store {
 
     /// The program's prefix, made from the template on first use. A program that has one keeps it.
     pub fn prefix_for(&self, exe: &Path) -> Result<Prefix, PrefixError> {
-        if !self.has_template() {
-            return Err(PrefixError::NoTemplate);
-        }
+        self.make_prefix(exe, &Store::program_id(exe), &self.template_dir("wine"))
+    }
+
+    /// The folder `engine` uses for the program. The first engine has the program's own; another one gets a copy of what the program works in, or a clean one when it
+    /// never worked (what a failed try left is no start for the next). A folder from before there were engines belongs to the engine the program worked with.
+    pub fn prefix_for_engine(&self, exe: &Path, engine: &str) -> Result<Prefix, PrefixError> {
         let id = Store::program_id(exe);
-        let dir = self.prefixes_dir().join(&id);
+        let mut rec = self.record(exe);
+        if rec.engine_dirs.is_empty() && self.prefixes_dir().join(&id).is_dir() {
+            let worked = rec.runs.iter().filter(|r| r.ok).max_by_key(|r| r.at).or(rec.runs.last());
+            rec.engine_dirs.insert(worked.map_or(engine, |r| r.runner.as_str()).to_string(), id.clone());
+        }
+        let name = match rec.engine_dirs.get(engine) {
+            Some(name) => name.clone(),
+            None if rec.engine_dirs.is_empty() => id,
+            None => format!("{id}@{engine}"),
+        };
+        let works_in = rec.runs.iter().filter(|r| r.ok).max_by_key(|r| r.at).and_then(|r| rec.engine_dirs.get(&r.runner)).map(|n| self.prefixes_dir().join(n)).filter(|d| d.is_dir());
+        let made = self.make_prefix(exe, &name, &works_in.unwrap_or_else(|| self.template_dir(engine)))?;
+        // read again: making the first folder writes the record
+        let mut now = self.record(exe);
+        rec.engine_dirs.insert(engine.to_string(), name);
+        if now.engine_dirs != rec.engine_dirs {
+            now.engine_dirs = rec.engine_dirs;
+            self.save(exe, &now)?;
+        }
+        Ok(made)
+    }
+
+    fn make_prefix(&self, exe: &Path, id: &str, from: &Path) -> Result<Prefix, PrefixError> {
+        let dir = self.prefixes_dir().join(id);
         if dir.is_dir() {
             return Ok(Prefix { dir, created: false, copy: None });
+        }
+        if !from.is_dir() {
+            return Err(PrefixError::NoTemplate);
         }
         fs::create_dir_all(self.prefixes_dir())?;
         let reflink = self.reflinks();
@@ -320,7 +379,7 @@ impl Store {
         let out = Command::new("cp")
             .arg("-a")
             .arg(if reflink { "--reflink=always" } else { "--reflink=never" })
-            .arg(self.template_dir())
+            .arg(from)
             .arg(&tmp)
             .stdout(Stdio::null())
             .output()?;
@@ -406,6 +465,9 @@ impl Store {
     /// Takes the program's prefix and record away. What is not there is fine.
     pub fn remove(&self, exe: &Path) -> Result<(), PrefixError> {
         let id = Store::program_id(exe);
+        for name in self.record(exe).engine_dirs.values() {
+            let _ = fs::remove_dir_all(self.prefixes_dir().join(name));
+        }
         let _ = fs::remove_dir_all(self.prefixes_dir().join(&id));
         let _ = fs::remove_dir_all(self.prefixes_dir().join(format!("{id}.tmp")));
         for p in [self.record_path(exe), self.record_path(exe).with_extension("json.bad")] {

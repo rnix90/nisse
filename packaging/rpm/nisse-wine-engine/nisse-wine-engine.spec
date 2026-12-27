@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# nisse's own Wine (ledger N-927k, docs/superpowers/specs/2026-12-27-nisse-wine-design.md): the Wine and Wine-Staging release Fedora 44 ships, with the patches of patches/ on top,
+# in /opt/nisse/wine beside Fedora's own. nisse-win-run starts programs with it. Every patch has its record in patches/SOURCES.toml (tools/wine/patches.py).
+%global debug_package %{nil}
+%global _build_id_links none
+%global engine /opt/nisse/wine
+# As in Fedora's wine package: its assembly code does not go through link-time optimization, and it does not run with the fortified C library
+%global _lto_cflags %{nil}
+%undefine _fortify_level
+# the Windows libraries of the tree are no libraries of this system
+%global __strip /bin/true
+%global __brp_strip_lto %{nil}
+%global __brp_strip_static_archive %{nil}
+%global __provides_exclude_from ^%{engine}/.*$
+%global __requires_exclude_from ^%{engine}/lib/wine/(i386|x86_64)-windows/.*$
+
+Name:           nisse-wine-engine
+Version:        11.23
+Release:        1%{?dist}.nisse1
+Summary:        The Wine nisse runs Windows programs with
+License:        LGPL-2.1-or-later
+URL:            https://github.com/rnix90/nisse
+Source0:        wine-%{version}.tar.xz
+Source1:        wine-staging-%{version}.tar.gz
+Source2:        nisse-patches.tar
+ExclusiveArch:  x86_64
+
+BuildRequires:  autoconf
+BuildRequires:  bison
+BuildRequires:  flex
+BuildRequires:  gcc
+BuildRequires:  gettext-devel
+BuildRequires:  make
+BuildRequires:  mingw32-gcc
+BuildRequires:  mingw64-gcc
+BuildRequires:  perl-interpreter
+BuildRequires:  python3
+BuildRequires:  alsa-lib-devel
+BuildRequires:  cups-devel
+BuildRequires:  dbus-devel
+BuildRequires:  fontconfig-devel
+BuildRequires:  freetype-devel
+BuildRequires:  gnutls-devel
+BuildRequires:  gstreamer1-devel
+BuildRequires:  gstreamer1-plugins-base-devel
+BuildRequires:  krb5-devel
+BuildRequires:  libattr-devel
+BuildRequires:  libgphoto2-devel
+BuildRequires:  libpcap-devel
+BuildRequires:  libunwind-devel
+BuildRequires:  libv4l-devel
+BuildRequires:  libva-devel
+BuildRequires:  libX11-devel
+BuildRequires:  libXcomposite-devel
+BuildRequires:  libXcursor-devel
+BuildRequires:  libXext-devel
+BuildRequires:  libXi-devel
+BuildRequires:  libXinerama-devel
+BuildRequires:  libXrandr-devel
+BuildRequires:  libXrender-devel
+BuildRequires:  libXxf86vm-devel
+BuildRequires:  libxkbcommon-devel
+BuildRequires:  mesa-libEGL-devel
+BuildRequires:  mesa-libGL-devel
+BuildRequires:  ocl-icd-devel
+BuildRequires:  opencl-headers
+BuildRequires:  pcsc-lite-devel
+BuildRequires:  pulseaudio-libs-devel
+BuildRequires:  sane-backends-devel
+BuildRequires:  SDL2-devel
+BuildRequires:  systemd-devel
+BuildRequires:  unixODBC-devel
+BuildRequires:  vulkan-headers
+BuildRequires:  vulkan-loader-devel
+BuildRequires:  wayland-devel
+BuildRequires:  pkgconfig(libusb-1.0)
+
+# opened while it runs, so rpm does not see them (the list of Fedora's wine-core)
+Requires:       cups-libs
+Requires:       fontconfig
+Requires:       freetype
+Requires:       gnutls
+Requires:       libXcomposite
+Requires:       libXcursor
+Requires:       libXinerama
+Requires:       libXrandr
+Requires:       libXrender
+Requires:       libpcap
+Requires:       libv4l
+Requires:       libva
+Requires:       SDL2
+Requires:       unixODBC
+Requires:       vulkan-loader
+# .NET programs: this Wine asks for exactly this version of Wine Mono, and takes Fedora's
+Requires:       wine-mono >= 11.3.0
+
+%description
+Wine runs Windows programs on Linux. This is nisse's own build of it, in a folder of its own beside Fedora's: the same release, with the patches that programs
+nisse is tested with need. Where every patch comes from is in %{engine}/share/nisse-patches.
+
+%prep
+%setup -q -n wine-%{version}
+tar -xzf %{SOURCE1} --strip-components=1
+staging/patchinstall.py DESTDIR="$PWD" --all
+mkdir nisse-patches
+tar -xf %{SOURCE2} -C nisse-patches
+%{python3} - nisse-patches > nisse.series <<'PY'
+import sys, tomllib
+for e in sorted(tomllib.load(open(sys.argv[1] + "/SOURCES.toml", "rb")).get("patch", []), key=lambda e: e["file"]):
+    if "wine" in e["engines"]:
+        print(e["file"])
+PY
+while read -r p; do
+    echo "nisse: $p"
+    patch -p1 -F0 -s -i "nisse-patches/$p"
+done < nisse.series
+
+%build
+export CFLAGS="-O2 -g1" LDFLAGS="-Wl,-z,now"
+mkdir -p ../wine-build
+cd ../wine-build
+../wine-%{version}/configure --prefix=%{engine} --enable-archs=i386,x86_64 --disable-tests
+%make_build
+
+%install
+cd ../wine-build
+%make_install
+# made for people who build Windows programs, not for running them
+rm -rf %{buildroot}%{engine}/include %{buildroot}%{engine}/lib/wine/*/*.a %{buildroot}%{engine}/share/man %{buildroot}%{engine}/share/applications
+rm -f %{buildroot}%{engine}/bin/{widl,winebuild,winecpp,winedump,wineg++,winegcc,winemaker,wmc,wrc,function_grep.pl}
+find %{buildroot}%{engine}/lib/wine/x86_64-unix -name '*.so' -exec /usr/bin/strip --strip-unneeded {} +
+find %{buildroot}%{engine}/lib/wine/x86_64-windows -type f -exec x86_64-w64-mingw32-strip --strip-debug {} +
+find %{buildroot}%{engine}/lib/wine/i386-windows -type f -exec i686-w64-mingw32-strip --strip-debug {} +
+# Fedora's Wine Mono, where this Wine looks for its own
+ln -s /usr/share/wine/mono %{buildroot}%{engine}/share/wine/mono
+mkdir -p %{buildroot}%{engine}/share/nisse-patches
+cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patches/
+
+%files
+%license COPYING.LIB LICENSE
+%dir /opt/nisse
+%{engine}
+
+%changelog
+* Sun Dec 27 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-1
+- First build: Wine and Wine-Staging 11.23 in /opt/nisse/wine, no patches yet (N-927k)

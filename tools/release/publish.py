@@ -87,16 +87,30 @@ def sources_for(packages, built):
     return out
 
 
+def on_hold(packages, packaging):
+    """The packages that may not go out yet, with the reason: packaging/rpm/NAME has a file HOLD that says it. NAME is the source package, so its parts are held with it."""
+    out = {}
+    for p in packages:
+        hold = packaging / p["source"].rsplit("-", 2)[0] / "HOLD"
+        if hold.exists():
+            out[p["name"]] = hold.read_text().strip()
+    return out
+
+
 def fingerprint(*what):
     listing = run("gpg", "--batch", "--with-colons", *what)
     return next(line.split(":")[9] for line in listing.splitlines() if line.startswith("fpr:"))
 
 
-def prepare(channel, key, built, out, store, assets_url, shipped_key):
+def prepare(channel, key, built, out, store, assets_url, shipped_key, packaging):
     # computers check with the key in the nisse-release package: signed with another, every one of them would refuse every update
     if not shipped_key.exists() or fingerprint("--show-keys", shipped_key) != fingerprint("--list-keys", key):
         raise Refused(f"this is not the key of the {channel} channel ({shipped_key.name})")
     packages = newest(describe(f) for f in built.joinpath("RPMS").rglob("*.rpm") if "-debuginfo-" not in f.name and "-debugsource-" not in f.name)
+    held = on_hold(packages, packaging)
+    for name, why in sorted(held.items()):
+        print(f"{name} stays here: {why}")
+    packages = [p for p in packages if p["name"] not in held]
     if not packages:
         raise Refused(f"there are no packages under {built}")
     sources = sources_for(packages, built)
@@ -233,6 +247,7 @@ def main(argv=None):
     p.add_argument("--store", type=Path, default=ROOT / "out/published")
     p.add_argument("--assets-url")
     p.add_argument("--shipped-key", type=Path, help="the public key computers have (a test's own)")
+    p.add_argument("--packaging", type=Path, default=ROOT / "packaging/rpm", help="where a package's HOLD file is")
     p.add_argument("--pages", default=f"https://github.com/{REPO}.git")
     a = p.parse_args(argv)
     out = a.out or ROOT / "out/publish" / a.channel
@@ -241,7 +256,7 @@ def main(argv=None):
             if not a.key:
                 p.error("prepare needs the id of the signing key")
             prepare(a.channel, a.key, a.built, out, a.store, a.assets_url or f"https://github.com/{REPO}/releases/download/packages-{a.channel}",
-                    a.shipped_key or ROOT / f"packaging/rpm/nisse-release/RPM-GPG-KEY-nisse-{a.channel}")
+                    a.shipped_key or ROOT / f"packaging/rpm/nisse-release/RPM-GPG-KEY-nisse-{a.channel}", a.packaging)
         elif a.step == "missing":
             print("\n".join(missing(a.channel, out)))
         elif not a.yes:

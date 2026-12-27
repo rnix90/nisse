@@ -5,7 +5,7 @@
 
 Name:           nisse-winrun
 Version:        0.1
-Release:        8%{?dist}
+Release:        9%{?dist}
 Summary:        Starts Windows programs with a double-click
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -44,6 +44,10 @@ install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/kde-mimeapps.list %{b
 %config(noreplace) %{_sysconfdir}/xdg/kde-mimeapps.list
 
 %changelog
+* Sun Dec 27 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-9
+- Every engine has its own copy of a program's Windows folder: Proton no longer changes the one a program works in under Wine (N-927k)
+- Programs start with nisse's own Wine where that is installed (N-927k)
+
 * Sat Dec 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-8
 - The libraries .NET (Wine Mono) needs are put into a program's Windows folder: no .NET program started before (N-927h)
 - Proton-GE is taken from /opt/nisse/proton: from under /usr it could not start anything (N-927h)

@@ -35,7 +35,7 @@ echo "${5:-$2-$3}" > %{buildroot}/usr/share/$1/id
 SPEC
     rpmbuild -ba --quiet --define "_topdir $w/b" "$w/b/SPECS/$1.spec" >/dev/null 2>&1 || bad "building $1"
 }
-publish() { python3 tools/release/publish.py "$@" --built "$w/b" --out "$w/out" --store "$w/store" --pages "$w/pages.git" --shipped-key "${shipped:-$w/shipped-key}" >"$w/log" 2>&1; }
+publish() { python3 tools/release/publish.py "$@" --built "$w/b" --out "$w/out" --store "$w/store" --pages "$w/pages.git" --shipped-key "${shipped:-$w/shipped-key}" --packaging "$w/packaging" >"$w/log" 2>&1; }
 prepare() { publish prepare daily "$key" --assets-url http://127.0.0.1:18081; }
 
 mkpkg nisse-one 1 1 GPL-2.0-or-later
@@ -43,10 +43,13 @@ mkpkg nisse-one 1 2 GPL-2.0-or-later
 mkpkg nisse-one 1 10 GPL-2.0-or-later
 mkpkg other '6.2.0^20261105git3f' 1.nisse1 GPL-3.0-or-later
 mkpkg free-one 2 1.nisse1 MIT
+mkpkg held-one 1 1 LGPL-2.1-or-later
+mkdir -p "$w/packaging/held-one"; echo "Not before the test." > "$w/packaging/held-one/HOLD"
 shipped=packaging/rpm/nisse-release/RPM-GPG-KEY-nisse-daily prepare && bad "signed with a key no computer has" || { grep -q "not the key of the daily channel" "$w/log" && ok "a key that computers do not have is refused" || bad "refused for another reason: $(cat "$w/log")"; }
 prepare && ok "prepare ran: $(cat "$w/log")" || bad "prepare: $(cat "$w/log")"
 files="$(ls "$w/out/assets")"
 [ "$(grep -c '^nisse-one' <<< "$files")" = 1 ] && grep -qx 'nisse-one-1-10.noarch.rpm' <<< "$files" && ok "only the newest build (10 is after 2)" || bad "builds: $files"
+! grep -q '^held-one' <<< "$files" && grep -q "held-one stays here: Not before the test." "$w/log" && ok "a package on hold stays, and it is said" || bad "a package on hold went along: $files $(cat "$w/log")"
 grep -qx 'other-6.2.0.20261105git3f-1.nisse1.noarch.rpm' <<< "$files" && ok "a name GitHub would change is changed already" || bad "names: $files"
 grep -qx 'other-6.2.0.20261105git3f-1.nisse1.src.rpm' <<< "$files" && ! grep -q 'free-one.*src' <<< "$files" && ! grep -q 'nisse-one.*src' <<< "$files" && ok "source goes along where a license asks for it" || bad "sources: $files"
 grep -q "$NISSE_COMMIT" "$w/out/notes.md" && ok "the notes name the commit nisse's own packages come from" || bad "the notes name no commit"

@@ -39,6 +39,8 @@ impl Kind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Runner {
+    /// nisse's own Wine, in a folder of its own beside Fedora's (N-927k).
+    NisseWine,
     Wine,
     ProtonGe,
 }
@@ -46,6 +48,7 @@ pub enum Runner {
 impl Runner {
     pub fn name(self) -> &'static str {
         match self {
+            Runner::NisseWine => nisse_prefix::OWN_WINE,
             Runner::Wine => "wine",
             Runner::ProtonGe => "proton-ge",
         }
@@ -53,6 +56,7 @@ impl Runner {
 
     pub fn from_name(name: &str) -> Option<Runner> {
         match name {
+            nisse_prefix::OWN_WINE => Some(Runner::NisseWine),
             "wine" => Some(Runner::Wine),
             "proton-ge" => Some(Runner::ProtonGe),
             _ => None,
@@ -204,8 +208,11 @@ pub struct Launcher {
     wine: PathBuf,
     umu: PathBuf,
     proton: Option<PathBuf>,
+    /// nisse's own Wine, where it is installed.
+    engine: Option<PathBuf>,
     state_dir: PathBuf,
     maker: Box<dyn TemplateMaker>,
+    engine_maker: Box<dyn TemplateMaker>,
     clock: fn() -> u64,
     retry: bool,
     quick_fail: Duration,
@@ -285,7 +292,8 @@ impl Doctor {
 
 /// Makes a fix in a prefix. `Winetricks` is the real one; tests use a stand-in.
 pub trait FixRunner {
-    fn apply(&self, prefix: &Path, verb: &str) -> Result<(), String>;
+    /// `wine` is the Wine whose folder it is.
+    fn apply(&self, prefix: &Path, verb: &str, wine: &Path) -> Result<(), String>;
 }
 
 /// `winetricks -q VERB` in the prefix, as the person (never root). It downloads what it installs from Microsoft, so it needs the network.
@@ -306,10 +314,13 @@ impl Default for Winetricks {
 }
 
 impl FixRunner for Winetricks {
-    fn apply(&self, prefix: &Path, verb: &str) -> Result<(), String> {
+    fn apply(&self, prefix: &Path, verb: &str, wine: &Path) -> Result<(), String> {
+        let server = wine.parent().filter(|d| !d.as_os_str().is_empty()).map(|d| d.join("wineserver")).unwrap_or_else(|| "wineserver".into());
         let out = Command::new(&self.program)
             .args(["-q", verb])
             .env("WINEPREFIX", prefix)
+            .env("WINE", wine)
+            .env("WINESERVER", server)
             .env("WINEDEBUG", "-all")
             .stdin(Stdio::null())
             .output()
@@ -323,6 +334,8 @@ impl FixRunner for Winetricks {
     }
 }
 
+/// Where nisse's own Wine is (package nisse-wine-engine).
+pub const ENGINE: &str = "/opt/nisse/wine";
 /// Where the package puts the fixed list.
 pub const FIX_LIST: &str = "/usr/share/nisse/windows-fixes.toml";
 /// How many fixes one launch may try.
@@ -335,10 +348,9 @@ pub const CANNOT_LIST: &str = "/usr/share/nisse/windows-cannot-work.toml";
 pub const QUICK_FAIL: Duration = Duration::from_secs(30);
 
 /// The runner for a program from its last runs (the feedback loop of N-927d). The newest run that worked decides, as long as that runner has not failed twice in a
-/// row since; then the other one is tried. A runner that has never worked and has failed gives way to one not tried yet. With nothing to go on the rule is Wine.
-/// A run of a runner this build does not know is ignored.
-pub fn choose(runs: &[Run], proton: bool) -> Runner {
-    let runners: &[Runner] = if proton { &[Runner::Wine, Runner::ProtonGe] } else { &[Runner::Wine] };
+/// row since; then another one is tried. A runner that has never worked and has failed gives way to one not tried yet. With nothing to go on the rule is nisse's own
+/// Wine, or Fedora's where ours is not installed. `runners` are the ones on this computer; a run of another one is ignored.
+pub fn choose(runs: &[Run], runners: &[Runner]) -> Runner {
     let known: Vec<(&Run, Runner)> = runs.iter().filter_map(|r| Runner::from_name(&r.runner).filter(|k| runners.contains(k)).map(|k| (r, k))).collect();
     // failures of a runner since its newest success (all of them when it never worked)
     let fails_since_ok = |who: Runner| -> usize {
@@ -352,8 +364,14 @@ pub fn choose(runs: &[Run], proton: bool) -> Runner {
     if let Some(r) = best {
         return r;
     }
-    // otherwise the runner with the fewest failures since it last worked; a tie is the rule's Wine
-    runners.iter().copied().min_by_key(|r| (fails_since_ok(*r), usize::from(*r != Runner::Wine))).unwrap_or(Runner::Wine)
+    // otherwise the runner with the fewest failures since it last worked; a tie goes in the order of the enum but Proton is no first choice where ours is missing
+    let place = |r: Runner| match r {
+        Runner::NisseWine => 0,
+        Runner::ProtonGe if runners.contains(&Runner::NisseWine) => 1,
+        Runner::Wine => 2,
+        Runner::ProtonGe => 3,
+    };
+    runners.iter().copied().min_by_key(|r| (fails_since_ok(*r), place(*r))).unwrap_or(Runner::Wine)
 }
 
 fn now() -> u64 {
@@ -391,6 +409,8 @@ impl Launcher {
             proton: shipped_proton(),
             state_dir: default_state_dir(),
             maker: Box::new(WineBoot::new()),
+            engine: Some(PathBuf::from(ENGINE)).filter(|e| e.join("bin/wine").is_file()),
+            engine_maker: Box::new(WineBoot::of(Path::new(ENGINE))),
             clock: now,
             retry: true,
             quick_fail: QUICK_FAIL,
@@ -462,6 +482,17 @@ impl Launcher {
         self
     }
 
+    pub fn with_engine(mut self, engine: PathBuf) -> Launcher {
+        self.engine_maker = Box::new(WineBoot::of(&engine));
+        self.engine = Some(engine);
+        self
+    }
+
+    pub fn with_engine_maker(mut self, maker: Box<dyn TemplateMaker>) -> Launcher {
+        self.engine_maker = maker;
+        self
+    }
+
     pub fn with_state_dir(mut self, dir: PathBuf) -> Launcher {
         self.state_dir = dir;
         self
@@ -529,7 +560,51 @@ impl Launcher {
 
     /// The runner for a program (see `choose`).
     pub fn runner_for(&self, exe: &Path) -> Runner {
-        choose(&self.store.record(exe).runs, self.proton.is_some())
+        choose(&self.store.record(exe).runs, &self.runners())
+    }
+
+    /// The runners on this computer, in the order a program that never worked is tried under them.
+    fn runners(&self) -> Vec<Runner> {
+        let mut out = Vec::new();
+        if self.engine.is_some() {
+            out.push(Runner::NisseWine);
+            if self.proton.is_some() {
+                out.push(Runner::ProtonGe);
+            }
+            out.push(Runner::Wine);
+        } else {
+            out.push(Runner::Wine);
+            if self.proton.is_some() {
+                out.push(Runner::ProtonGe);
+            }
+        }
+        out
+    }
+
+    /// The Wine that belongs to a runner's folder, for a fix made in it.
+    fn wine_of(&self, runner: Runner) -> PathBuf {
+        match (&self.engine, runner) {
+            (Some(e), Runner::NisseWine) => e.join("bin/wine"),
+            _ => self.wine.clone(),
+        }
+    }
+
+    /// The program's folder for a runner, made if it has none. The status file says so while the template is made, which takes about a minute.
+    fn folder(&self, canon: &Path, runner: Runner) -> Result<nisse_prefix::Prefix, LaunchError> {
+        let maker = if runner == Runner::NisseWine { &self.engine_maker } else { &self.maker };
+        if !self.store.has_template_for(runner.name()) {
+            let _ = fs::create_dir_all(&self.state_dir);
+            let _ = fs::write(self.status_path(), "preparing\n");
+        }
+        let made = self.store.ensure_template_for(runner.name(), maker.as_ref());
+        let _ = fs::remove_file(self.status_path());
+        made.map_err(|e| LaunchError::Prepare(format!("Windows programs could not be set up on this computer: {}.", e.to_string().trim_end_matches('.'))))?;
+        let prefix = self.store.prefix_for_engine(canon, runner.name()).map_err(|e| match e {
+            PrefixError::TooManyPlainCopies { notice, .. } => LaunchError::NoRoom(notice),
+            other => LaunchError::Prepare(format!("This program's Windows folder could not be made: {}.", other.to_string().trim_end_matches('.'))),
+        })?;
+        self.add_net_libraries(&prefix.dir);
+        Ok(prefix)
     }
 
     /// How `runner` is called for `file` in `prefix`.
@@ -545,6 +620,11 @@ impl Launcher {
         let mut env = vec![("WINEPREFIX".to_string(), prefix.display().to_string())];
         match runner {
             Runner::Wine => Plan { program: self.wine.clone(), args, env },
+            Runner::NisseWine => {
+                let wine = self.wine_of(runner);
+                env.push(("WINESERVER".into(), wine.with_file_name("wineserver").display().to_string()));
+                Plan { program: wine, args, env }
+            }
             Runner::ProtonGe => {
                 env.push(("PROTONPATH".into(), self.proton.clone().unwrap_or_default().display().to_string()));
                 // a program that is not a game in umu's database
@@ -576,33 +656,29 @@ impl Launcher {
         }
         let advisory = found.map(|e| e.notice.clone());
 
-        if !self.store.has_template() {
-            let _ = fs::create_dir_all(&self.state_dir);
-            let _ = fs::write(self.status_path(), "preparing\n");
-        }
-        let made = self.store.ensure_template(self.maker.as_ref());
-        let _ = fs::remove_file(self.status_path());
-        made.map_err(|e| LaunchError::Prepare(format!("Windows programs could not be set up on this computer: {}.", e.to_string().trim_end_matches('.'))))?;
-
-        let prefix = self.store.prefix_for(&canon).map_err(|e| match e {
-            PrefixError::TooManyPlainCopies { notice, .. } => LaunchError::NoRoom(notice),
-            other => LaunchError::Prepare(format!("This program's Windows folder could not be made: {}.", other.to_string().trim_end_matches('.'))),
-        })?;
-
-        self.add_net_libraries(&prefix.dir);
+        let first = self.runner_for(&canon);
+        let mut prefix = self.folder(&canon, first)?;
+        let created = prefix.created;
         // every try of this launch writes to the one log, so that a second try does not hide why the first one failed
         let _ = fs::remove_file(self.log_path(&canon));
 
-        let first = self.runner_for(&canon);
         let mut tried = vec![first];
         let mut last = self.attempt(&canon, kind, &prefix.dir, first)?;
-        // A program that has never worked under this runner and ended quickly with an error is started again, once, under the other one. One that worked here before,
+        // A program that has never worked under this runner and ended quickly with an error is started again under the others, once each. One that worked here before,
         // or that ran for a while, is left alone: its error is the person's own business, not a reason to open a second window.
-        if !last.ok && last.started && self.retry && self.proton.is_some() && last.elapsed <= self.quick_fail && !self.worked_before(&canon, first) {
-            let other = if first == Runner::Wine { Runner::ProtonGe } else { Runner::Wine };
+        for other in self.runners() {
+            if last.ok || !last.started || !self.retry || last.elapsed > self.quick_fail || self.worked_before(&canon, *tried.last().unwrap_or(&first)) {
+                break;
+            }
+            if tried.contains(&other) {
+                continue;
+            }
+            // no room for another copy on this disk: the first try's answer stands
+            let Ok(folder) = self.folder(&canon, other) else { break };
             tried.push(other);
-            if let Ok(second) = self.attempt(&canon, kind, &prefix.dir, other) {
-                last = second;
+            prefix = folder;
+            if let Ok(next) = self.attempt(&canon, kind, &prefix.dir, other) {
+                last = next;
             }
         }
         let mut fixed = Vec::new();
@@ -613,7 +689,7 @@ impl Launcher {
             }
         }
         let notice = if last.ok { None } else { advisory };
-        Ok(Outcome { runner: *tried.last().unwrap_or(&first), tried, ok: last.ok, exit_code: last.exit_code, prefix_created: prefix.created, log: last.log, notice, fixed })
+        Ok(Outcome { runner: *tried.last().unwrap_or(&first), tried, ok: last.ok, exit_code: last.exit_code, prefix_created: created, log: last.log, notice, fixed })
     }
 
     /// The doctor (N-927e): for a launch that failed, the fixes from the fixed list that the log points to, made one at a time inside the program's own prefix, with the
@@ -637,7 +713,7 @@ impl Launcher {
             let _ = fs::create_dir_all(&self.state_dir);
             let _ = fs::write(self.status_path(), "fixing\n");
             self.audit(canon, prefix, Some(&fix), by, "apply", None);
-            let made = self.fix_runner.apply(prefix, &fix.verb);
+            let made = self.fix_runner.apply(prefix, &fix.verb, &self.wine_of(runner));
             if let Err(why) = made {
                 self.audit(canon, prefix, Some(&fix), by, "result", Some(("could not be made", &why)));
                 continue;

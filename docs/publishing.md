@@ -27,6 +27,7 @@ It runs `check_built.py` (no spec newer than its build) and `publish.py prepare`
 the index last, so the index never names a missing file. It needs `gh`, signed in.
 
 - **A published package never changes.** Signed files are kept in `out/published`. A build with the same name and version and other contents is refused: raise its Release.
+- **On hold.** A package with a file `HOLD` in its packaging folder is not published; the file says why, in one sentence, and `prepare` prints it.
 - **Source.** nisse's own packages are built from this repository, and the release notes name the commit; one that is not on GitHub is refused. For programs of others under the GPL
   and its relatives (the patched KDE packages, Sunshine, Moonlight, umu-launcher, Proton) the `.src.rpm` goes along, and `prepare` stops when one is missing.
 - File names get only letters, digits, `.`, `_` and `-`: GitHub changes others by itself, and the index would then name a file that is not there.

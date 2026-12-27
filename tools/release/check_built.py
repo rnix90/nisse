@@ -25,10 +25,15 @@ def stale(specs, built):
     return out
 
 
+def specs(packaging):
+    """Name -> (version, release) of every spec that is to be published; one on hold (a file HOLD beside it, see publish.py) does not have to be built."""
+    return {s.stem: wanted(s) for s in packaging.glob("*/*.spec") if not (s.parent / "HOLD").exists()}
+
+
 def main():
     files = [str(f) for f in ROOT.joinpath("out/rpmbuild/RPMS").rglob("*.rpm")]
     said = subprocess.run(["rpm", "-qp", "--nosignature", "--qf", "%{NAME}\t%{VERSION}\t%{RELEASE}\n", *files], check=True, text=True, capture_output=True).stdout
-    problems = stale({s.stem: wanted(s) for s in ROOT.glob("packaging/rpm/*/*.spec")}, {tuple(line.split("\t")) for line in said.splitlines()})
+    problems = stale(specs(ROOT / "packaging/rpm"), {tuple(line.split("\t")) for line in said.splitlines()})
     for p in problems:
         print("check_built: " + p, file=sys.stderr)
     return 1 if problems else 0

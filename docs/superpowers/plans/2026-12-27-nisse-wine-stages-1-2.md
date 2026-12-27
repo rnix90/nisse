@@ -91,7 +91,7 @@ def test_the_folder_as_it_is_has_no_problems(): assert problems(REPO_FOLDER) == 
   `choose(runs: &[Run], here: &[Runner]) -> Runner` in place of the `proton: bool` argument;
   `Store::prefix_for_engine(&self, exe: &Path, engine: &str) -> Result<Prefix, PrefixError>`; `Record.engine_dirs: BTreeMap<String, String>`.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - with nothing to go on, the engine is chosen when it is installed, else Fedora's Wine;
   - a program whose record says Fedora's Wine worked stays with it, in the folder it has (Review Focus 1);
   - the order of tries for a program that never worked is engine, Proton, Fedora's Wine, each once;
@@ -99,10 +99,10 @@ def test_the_folder_as_it_is_has_no_problems(): assert problems(REPO_FOLDER) == 
   - without reflinks the copies count toward the cap, and the notice names the number (Review Focus 2);
   - a record from before this change still loads;
   - `plan(Runner::NisseWine, ...)` runs `/opt/nisse/wine/bin/wine` with `WINESERVER=/opt/nisse/wine/bin/wineserver`, and the template is made by the same engine.
-- [ ] **Step 2:** `runner.sh run -- bash -c 'cd services && cargo test -p nisse-winrun -p nisse-prefix'`. Expected: does not compile, no `NisseWine`.
-- [ ] **Step 3: Implement.** Folders are `prefixes/ID` for the first engine and `prefixes/ID@ENGINE` for a later one; templates are `template` (Fedora's Wine) and `template@nisse-wine`.
-- [ ] **Step 4:** the same command. Expected: all pass, the 44 launcher tests of today included.
-- [ ] **Step 5: Commit** "nisse-win-run starts programs with nisse's own Wine, and every engine has its own copy of the folder (N-927k)".
+- [x] **Step 2:** `runner.sh run -- bash -c 'cd services && cargo test -p nisse-winrun -p nisse-prefix'`. Expected: does not compile, no `NisseWine`.
+- [x] **Step 3: Implement.** Folders are `prefixes/ID` for the first engine and `prefixes/ID@ENGINE` for a later one; templates are `template` (Fedora's Wine) and `template@nisse-wine`.
+- [x] **Step 4:** the same command. Expected: all pass, the 44 launcher tests of today included.
+- [x] **Step 5: Commit** "nisse-win-run starts programs with nisse's own Wine, and every engine has its own copy of the folder (N-927k)".
 
 ### Task 4: Menu entries start through nisse
 

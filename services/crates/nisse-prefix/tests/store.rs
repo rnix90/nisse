@@ -175,6 +175,9 @@ fn without_reflinks_the_copy_is_plain_and_the_number_of_prefixes_is_capped_with_
         }
         other => panic!("{other:?}"),
     }
+    // a copy for another engine is a full copy too, and counts
+    store.note_run(&exe("a"), "wine", true, 1).unwrap();
+    assert!(matches!(store.prefix_for_engine(&exe("a"), "proton-ge"), Err(PrefixError::TooManyPlainCopies { .. })));
     // programs that have a prefix keep it
     assert!(!store.prefix_for(&exe("a")).unwrap().created);
     let _ = fs::remove_dir_all(dir);
@@ -333,4 +336,47 @@ fn a_failed_template_lets_go_of_the_lock() {
     let store = Store::new(root.clone());
     assert!(store.ensure_template(&Fake { fail: true, ..Fake::new() }).is_err());
     assert!(!root.join("template.lock").exists());
+}
+
+// ---- N-927k: a folder per engine
+
+#[test]
+fn a_folder_from_before_there_were_engines_belongs_to_the_one_the_program_worked_with() {
+    let dir = scratch("legacy");
+    let store = Store::new(dir.join("s"));
+    store.ensure_template(&Fake::new()).unwrap();
+    let e = exe("old.exe");
+    let base = store.prefix_for(&e).unwrap().dir;
+    store.note_run(&e, "wine", false, 1).unwrap();
+    store.note_run(&e, "proton-ge", true, 2).unwrap();
+    assert_eq!(store.prefix_for_engine(&e, "proton-ge").unwrap().dir, base, "the engine it works with keeps it");
+    let other = store.prefix_for_engine(&e, "wine").unwrap();
+    assert!(other.created && other.dir != base);
+    assert_eq!(store.prefix_for_engine(&e, "wine").unwrap().dir, other.dir, "and the copy is used from then on");
+    assert_eq!(store.programs().len(), 1, "one program, whatever it has folders for");
+    store.remove(&e).unwrap();
+    assert!(!base.exists() && !other.dir.exists(), "removing the program takes all of them");
+}
+
+#[test]
+fn a_program_that_never_worked_starts_clean_under_the_next_engine() {
+    let dir = scratch("clean");
+    let store = Store::new(dir.join("s"));
+    store.ensure_template(&Fake::new()).unwrap();
+    let e = exe("half.exe");
+    let first = store.prefix_for_engine(&e, "wine").unwrap().dir;
+    fs::write(first.join("half-installed"), "x").unwrap();
+    store.note_run(&e, "wine", false, 1).unwrap();
+    assert!(!store.prefix_for_engine(&e, "proton-ge").unwrap().dir.join("half-installed").exists());
+}
+
+#[test]
+fn a_record_from_before_loads_and_names_no_folders() {
+    let dir = scratch("oldrecord");
+    let store = Store::new(dir.join("s"));
+    let e = exe("r.exe");
+    fs::create_dir_all(store.record_path(&e).parent().unwrap()).unwrap();
+    fs::write(store.record_path(&e), r#"{"program":"/x/r.exe","id":"r","runs":[{"at":1,"runner":"wine","ok":true}],"fixes":[],"tried":[]}"#).unwrap();
+    let r = store.record(&e);
+    assert!(r.engine_dirs.is_empty() && r.runs.len() == 1);
 }

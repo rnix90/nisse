@@ -252,6 +252,15 @@ What it found in nisse, all fixed in nisse-winrun 0.1-8, nisse-wine 0.1-3 and ni
 - The question about sending the log to a cloud AI came although nobody was signed in to one.
 - The doctor did not act on "unimplemented function vcruntime140.dll", which its Visual C++ fix answers.
 
+## Three engines, a folder for each (N-927k, built 2026-12-27)
+
+`nisse-win-run` knows nisse's own Wine (`/opt/nisse/wine`, record name `nisse-wine`), Proton-GE and Fedora's Wine. A program that has worked stays with the engine it worked under until that
+one fails twice in a row. One that never worked is tried under each, in that order, once. Where nisse's Wine is not installed, the order is Fedora's Wine, then Proton, as before.
+
+An engine changes a Windows folder when it opens it, so each has its own: `prefixes/ID` for the first one, `prefixes/ID@ENGINE` for a later one. A program that has worked gets a copy of the folder
+it works in; one that never worked starts clean. The record's `engine_dirs` says which is whose, and a folder from before belongs to the engine the program worked with. On a disk without
+reflinks every copy is 1.5 GB and counts toward the three that are kept; when there is no room, the next engine is not tried. Removing a program removes all of its folders.
+
 ## nisse's own Wine, the first experiment (N-927j, 2026-12-26)
 
 Upstream Wine 11.19 with the public `wine-altars` series (578 patches, LGPL-2.1), built on the second computer (13 minutes to compile, 8 seconds for one changed

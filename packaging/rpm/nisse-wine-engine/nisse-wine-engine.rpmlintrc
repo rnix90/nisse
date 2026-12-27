@@ -1,0 +1,6 @@
+# Wine is a tree of its own in /opt/nisse/wine, laid out by its own build.
+addFilter("spelling-error")
+addFilter("no-manual-page-for-binary")
+addFilter("dir-or-file-in-opt")
+addFilter("missing-call-to-setgroups-before-setuid")
+addFilter("devel-file-in-non-devel-package")
