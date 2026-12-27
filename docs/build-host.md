@@ -39,8 +39,8 @@ publishes, because the daily key stays there, and is the fallback for builds. `t
   and `publish.py` refuses other contents under a published version.
 - `build-all.sh` does not build seven packages the ISO needs (moonlight-qt, sunshine, nisse-ollama, nisse-model-qwen3-vl, nisse-proton-ge,
   nisse-steam-runtime, umu-launcher). The second computer has copies; when one gets a new version, it has to be built or copied there too.
-- No key goes there: its copy is made from what git tracks. It has no SELinux and has not made an image that was started yet, so
-  **start the first ISO it builds in a VM** before it goes on a stick.
+- No key goes there: its copy is made from what git tracks.
+- Its first ISO that was used (2026-12-26) booted, installed and took an update over the air in a VM (`smoke-boot.sh`, `install_disk.py --wizard`, `ota_check.py --joined`).
 
 ## Keep it small
 
