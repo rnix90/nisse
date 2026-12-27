@@ -20,7 +20,7 @@ grep -q '^Requires:[[:space:]]*nisse-wine' $d/nisse-winrun.spec && ok "it needs 
 rpmf="$(find out/rpmbuild -name 'nisse-winrun-[0-9]*.rpm' ! -name '*.src.rpm' 2>/dev/null | sort -V | tail -1)"
 if [ -z "$rpmf" ]; then echo "(package not built: static checks only)"; [ "$fail" -eq 0 ] && { echo "PASS: nisse-winrun (static)"; exit 0; } || { echo "FAILED: $fail"; exit 1; }; fi
 files="$(rpm -qlp "$rpmf")"
-for f in /usr/bin/nisse-win-run /usr/share/applications/nisse-win-run.desktop /etc/xdg/kde-mimeapps.list; do
+for f in /usr/bin/nisse-win-run /usr/share/applications/nisse-win-run.desktop /etc/xdg/kde-mimeapps.list /usr/share/nisse/windows-fixes.toml /usr/share/nisse/windows-cannot-work.toml /usr/share/nisse/windows-recipes.toml; do
     printf '%s\n' "$files" | grep -qx "$f" && ok "the package has $f" || bad "the package lacks $f"
 done
 if [ "${1:-}" = "--live" ]; then

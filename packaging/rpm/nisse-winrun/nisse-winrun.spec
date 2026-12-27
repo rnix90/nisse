@@ -15,6 +15,7 @@ Requires:       nisse-wine
 Requires:       libnotify
 Requires:       kdialog
 Requires:       winetricks
+Requires:       curl
 
 %description
 A double-click on a Windows program (.exe, .msi, .lnk or .bat) starts it in its own Wine folder, made from one clean copy, with nothing to ask. It remembers
@@ -33,6 +34,7 @@ install -Dpm 0755 %{nisse_root}/services/target/release/nisse-win-run %{buildroo
 install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/nisse-win-run.desktop %{buildroot}%{_datadir}/applications/nisse-win-run.desktop
 install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/windows-cannot-work.toml %{buildroot}%{_datadir}/nisse/windows-cannot-work.toml
 install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/windows-fixes.toml %{buildroot}%{_datadir}/nisse/windows-fixes.toml
+install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/windows-recipes.toml %{buildroot}%{_datadir}/nisse/windows-recipes.toml
 install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/kde-mimeapps.list %{buildroot}%{_sysconfdir}/xdg/kde-mimeapps.list
 
 %files
@@ -41,12 +43,15 @@ install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/kde-mimeapps.list %{b
 %{_datadir}/applications/nisse-win-run.desktop
 %{_datadir}/nisse/windows-cannot-work.toml
 %{_datadir}/nisse/windows-fixes.toml
+%{_datadir}/nisse/windows-recipes.toml
 %config(noreplace) %{_sysconfdir}/xdg/kde-mimeapps.list
 
 %changelog
 * Sun Dec 27 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-9
 - Every engine has its own copy of a program's Windows folder: Proton no longer changes the one a program works in under Wine (N-927k)
 - Programs start with nisse's own Wine where that is installed (N-927k)
+- What a Windows program puts into the menu starts through nisse, with the engine and the folder it was installed with (N-927k)
+- Recipes: what a few programs need before their first start; the first is Microsoft Office (N-927k)
 
 * Sat Dec 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-8
 - The libraries .NET (Wine Mono) needs are put into a program's Windows folder: no .NET program started before (N-927h)

@@ -2406,6 +2406,10 @@ mod setup_status {
         assert_eq!(windows_state(&s).await, "preparing");
         std::fs::write(&file, "fixing\n").unwrap();
         assert_eq!(windows_state(&s).await, "fixing");
+        std::fs::write(&file, "installing 1234\n").unwrap();
+        assert_eq!(windows_state(&s).await, "installing 1234", "how many megabytes arrived goes along");
+        std::fs::write(&file, "installing <b>much</b>\n").unwrap();
+        assert_eq!(windows_state(&s).await, "", "only a number does");
         std::fs::write(&file, "something else entirely\n").unwrap();
         assert_eq!(windows_state(&s).await, "", "a word the daemon does not know is not passed on");
         std::fs::remove_file(&file).unwrap();

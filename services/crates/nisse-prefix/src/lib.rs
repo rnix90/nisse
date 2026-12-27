@@ -228,6 +228,19 @@ impl Store {
         self.root.join("prefixes")
     }
 
+    /// Where the programs' folders are.
+    pub fn folders(&self) -> PathBuf {
+        self.prefixes_dir()
+    }
+
+    /// The engine a program's folder belongs to, from the record of its program; None when no record names it.
+    pub fn engine_of(&self, folder: &str) -> Option<String> {
+        let id = folder.split('@').next()?;
+        let text = fs::read_to_string(self.records_dir().join(format!("{id}.json"))).ok()?;
+        let rec: Record = serde_json::from_str(&text).ok()?;
+        rec.engine_dirs.iter().find(|(_, dir)| *dir == folder).map(|(engine, _)| engine.clone()).or_else(|| rec.runs.iter().filter(|r| r.ok).max_by_key(|r| r.at).map(|r| r.runner.clone()))
+    }
+
     fn records_dir(&self) -> PathBuf {
         self.root.join("records")
     }

@@ -64,7 +64,9 @@ Item {
         }
         hist.sort(function (x, y) { return (y.decided_at || y.asked_at || 0) - (x.decided_at || x.asked_at || 0) })
         hist = hist.slice(0, historyLimit)
-        pendingItems = pend
+        // the same requests again: their cards stay, or a click that is just being made is lost
+        if (JSON.stringify(pend) !== JSON.stringify(pendingItems))
+            pendingItems = pend
         historyItems = hist
         var ids = []
         for (var j = 0; j < hist.length; ++j)

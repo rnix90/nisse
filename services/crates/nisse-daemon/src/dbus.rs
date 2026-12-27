@@ -2559,7 +2559,7 @@ impl Daemon {
 
     /// How the first-boot setup stands, as JSON: `claude` is "installed", "waiting-for-network" (the fetch of Claude Code
     /// tries again every two minutes), "failed" (it tries again too), "no-room" (too little free space, found before downloading;
-    /// it tries again too, N-515d), "not-started" (no status yet) or "unknown"; `windows` is "preparing", "fixing" or empty (N-927g). Read from the files
+    /// it tries again too, N-515d), "not-started" (no status yet) or "unknown"; `windows` is "preparing", "fixing", "installing MEGABYTES" or empty (N-927g). Read from the files
     /// `nisse-fetch-claude` and `nisse-win-run` write, every time.
     async fn get_setup_status(&self) -> String {
         let claude = match std::fs::read_to_string(&self.core.fetch_status) {
@@ -2573,14 +2573,14 @@ impl Daemon {
             Err(_) => "not-started",
         };
         // `windows` is what Windows programs are waiting for right now: "preparing" (the first one builds the base Windows folder) or
-        // "fixing" (the doctor installs a library); empty when nothing is, and for a word this daemon does not know (N-927g).
+        // "fixing" (the doctor or a recipe adds something) or "installing MEGABYTES" (a long install, N-927k); empty when nothing is, and for a word this daemon does not know (N-927g).
         let windows = match std::fs::read_to_string(&self.core.windows_status) {
             Ok(text) => match text.trim() {
-                "preparing" => "preparing",
-                "fixing" => "fixing",
-                _ => "",
+                word @ ("preparing" | "fixing") => word.to_string(),
+                word if word.strip_prefix("installing ").is_some_and(|n| n.parse::<u32>().is_ok()) => word.to_string(),
+                _ => String::new(),
             },
-            Err(_) => "",
+            Err(_) => String::new(),
         };
         serde_json::json!({ "claude": claude, "windows": windows }).to_string()
     }

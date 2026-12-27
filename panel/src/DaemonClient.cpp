@@ -59,10 +59,11 @@ DaemonClient::DaemonClient(QObject *parent)
     connect(&m_watcher, &QDBusServiceWatcher::serviceOwnerChanged, this, &DaemonClient::onServiceOwnerChanged);
     m_retry.setInterval(2000);
     connect(&m_retry, &QTimer::timeout, this, &DaemonClient::tryConnect);
-    // How often the first-boot status is looked at while Claude Code is still missing (tests shorten it).
-    m_setupTimer.setInterval(qEnvironmentVariableIntValue("NISSE_PANEL_SETUP_POLL_MS") > 0
+    // How often the setup status is looked at (tests shorten it)
+    m_setupPollBase = qEnvironmentVariableIntValue("NISSE_PANEL_SETUP_POLL_MS") > 0
                                  ? qEnvironmentVariableIntValue("NISSE_PANEL_SETUP_POLL_MS")
-                                 : 30000);
+                                 : 30000;
+    m_setupTimer.setInterval(m_setupPollBase);
     connect(&m_setupTimer, &QTimer::timeout, this, &DaemonClient::refreshSetup);
     const bool up = bus.interface() && bus.interface()->isServiceRegistered(kService);
     if (up) {
@@ -159,25 +160,24 @@ void DaemonClient::refreshSetup()
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
         const QDBusPendingReply<QString> reply = *w;
         QString text;
-        bool installed = false;
         bool windowsBusy = false;
+        bool aboutClaude = false;
         if (reply.isValid()) {
             const QJsonObject status = QJsonDocument::fromJson(reply.value().toUtf8()).object();
             const QString claude = status.value(QStringLiteral("claude")).toString();
             const QString windows = status.value(QStringLiteral("windows")).toString();
-            installed = claude == QLatin1String("installed");
             text = setupLine(claude, windows);
+            aboutClaude = !setupSentence(claude).isEmpty();
             windowsBusy = !windowsSentence(windows).isEmpty();
         }
-        if (text != m_setupText) {
+        if (text != m_setupText || aboutClaude != m_setupIsClaude) {
             m_setupText = text;
+            m_setupIsClaude = aboutClaude;
             emit setupChanged();
         }
-        // keep looking while it is not done (or while Windows programs are being prepared), so the sentence goes away by itself once it is
-        if ((!installed || windowsBusy) && m_connected)
-            m_setupTimer.start();
-        else
-            m_setupTimer.stop();
+        // keep looking, so that a sentence comes when a Windows program is started and goes away by itself
+        if (m_connected)
+            m_setupTimer.start(setupPollMs(m_setupPollBase, windowsBusy));
         w->deleteLater();
     });
 }

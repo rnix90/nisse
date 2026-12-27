@@ -12,6 +12,8 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 mod advisor;
+pub mod menu;
+pub mod recipe;
 pub use advisor::{build_prompt, local_proposer_from, parse_answer, ClaudeProposer, Consent, KdialogConsent, OllamaProposer, Proposer, CLOUD_NOTICE, LOG_TAIL_BYTES};
 
 use nisse_prefix::{PrefixError, Run, Store, TemplateMaker, WineBoot};
@@ -213,6 +215,9 @@ pub struct Launcher {
     state_dir: PathBuf,
     maker: Box<dyn TemplateMaker>,
     engine_maker: Box<dyn TemplateMaker>,
+    recipes: PathBuf,
+    curl: PathBuf,
+    progress_every: Duration,
     clock: fn() -> u64,
     retry: bool,
     quick_fail: Duration,
@@ -411,6 +416,9 @@ impl Launcher {
             maker: Box::new(WineBoot::new()),
             engine: Some(PathBuf::from(ENGINE)).filter(|e| e.join("bin/wine").is_file()),
             engine_maker: Box::new(WineBoot::of(Path::new(ENGINE))),
+            recipes: PathBuf::from(recipe::RECIPE_LIST),
+            curl: PathBuf::from("curl"),
+            progress_every: Duration::from_secs(10),
             clock: now,
             retry: true,
             quick_fail: QUICK_FAIL,
@@ -485,6 +493,26 @@ impl Launcher {
     pub fn with_engine(mut self, engine: PathBuf) -> Launcher {
         self.engine_maker = Box::new(WineBoot::of(&engine));
         self.engine = Some(engine);
+        self
+    }
+
+    pub fn without_engine(mut self) -> Launcher {
+        self.engine = None;
+        self
+    }
+
+    pub fn with_recipes(mut self, list: &Path) -> Launcher {
+        self.recipes = list.to_path_buf();
+        self
+    }
+
+    pub fn with_curl(mut self, curl: PathBuf) -> Launcher {
+        self.curl = curl;
+        self
+    }
+
+    pub fn with_progress_every(mut self, every: Duration) -> Launcher {
+        self.progress_every = every;
         self
     }
 
@@ -637,6 +665,23 @@ impl Launcher {
 
     fn log_path(&self, canon: &Path) -> PathBuf {
         self.state_dir.join("logs").join(format!("{}.log", Store::program_id(canon)))
+    }
+
+    /// What a menu entry of a Windows program starts: Wine's own arguments, in a folder that is there, with the engine it belongs to. It is not noted in the record, which
+    /// is about the installer: how a program ends every day says nothing about that.
+    pub fn run_in(&self, folder: &str, args: &[OsString]) -> Result<Outcome, LaunchError> {
+        let dir = self.store.folders().join(folder);
+        if !menu::is_folder_name(folder) || !dir.is_dir() {
+            return Err(LaunchError::Missing("This program's Windows folder is gone. Install the program again.".into()));
+        }
+        let here = self.runners();
+        let runner = self.store.engine_of(folder).and_then(|e| Runner::from_name(&e)).filter(|r| here.contains(r)).unwrap_or(Runner::Wine);
+        let mut plan = self.plan(runner, Kind::Exe, Path::new(""), &dir);
+        plan.args = args.to_vec();
+        let log = self.state_dir.join("logs").join(format!("{folder}.menu.log"));
+        let _ = fs::remove_file(&log);
+        let (status, _) = self.call(&plan, runner, &log)?;
+        Ok(Outcome { runner, tried: vec![runner], ok: status.success(), exit_code: status.code(), prefix_created: false, log, notice: None, fixed: Vec::new() })
     }
 
     fn status_path(&self) -> PathBuf {
@@ -845,12 +890,86 @@ impl Launcher {
         runs[..upto].iter().any(|r| r.ok && r.runner == runner.name())
     }
 
-    /// One try of one runner: the log, the call, the note in the record.
-    fn attempt(&self, canon: &Path, kind: Kind, prefix: &Path, runner: Runner) -> Result<Attempt, LaunchError> {
-        let plan = self.plan(runner, kind, canon, prefix);
+    /// What the list says this program needs in its folder, made before its first start there. What could not be made (no internet) is tried again at the next start; the program
+    /// starts either way.
+    fn follow_recipe(&self, r: &recipe::Recipe, canon: &Path, runner: Runner, dir: &Path) {
+        let mark = dir.join(format!(".nisse-recipe-{}", r.id));
+        if mark.exists() {
+            return;
+        }
+        let _ = fs::create_dir_all(&self.state_dir);
+        let _ = fs::write(self.status_path(), "fixing\n");
         let log = self.log_path(canon);
+        let wine = |args: Vec<OsString>| {
+            let mut plan = self.plan(runner, Kind::Exe, canon, dir);
+            plan.args = args;
+            self.call(&plan, runner, &log).is_ok_and(|(status, _)| status.success())
+        };
+        let work = dir.join("nisse-recipe");
+        let _ = fs::create_dir_all(&work);
+        let mut done = true;
+        for i in &r.install {
+            let name = i.url.rsplit('/').next().filter(|n| n.to_lowercase().ends_with(".exe")).unwrap_or("install.exe");
+            let file = work.join(name);
+            let got = Command::new(&self.curl).args(["-q", "-sSfL", "--retry", "2", "--proto", "=https", "-o"]).arg(&file).arg(&i.url).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+            let mut args = vec![file.clone().into_os_string()];
+            args.extend(i.args.iter().map(OsString::from));
+            done &= got.is_ok_and(|s| s.success()) && wine(args);
+        }
+        let reg = work.join("recipe.reg");
+        let written = fs::write(&reg, r.reg_file()).is_ok();
+        done &= written && wine(vec!["reg".into(), "import".into(), format!("Z:{}", reg.display()).replace('/', "\\").into()]);
+        let _ = fs::remove_dir_all(&work);
+        if done {
+            let _ = fs::write(&mark, "");
+        }
+        let _ = fs::remove_file(self.status_path());
+        let detail = serde_json::json!({
+            "program": canon.display().to_string(),
+            "prefix": dir.display().to_string(),
+            "step": "recipe",
+            "recipe": r.id,
+            "title": r.title,
+            "result": if done { "made" } else { "could not be made completely; tried again at the next start" },
+            "guard": "allowed: inside the program's own prefix, as the person",
+        });
+        let rec = nisse_audit::AuditRecord { ts: nisse_audit::now_rfc3339(), session: None, actor: "nisse-windows".into(), kind: "windows-fix".into(), source: Some("windows".into()), detail, changed: None };
+        if let Ok(log) = nisse_audit::AuditLog::open(self.audit_log.clone()) {
+            let _ = log.append(&rec);
+        }
+    }
+
+    /// Runs `what` and meanwhile keeps the status file saying how many megabytes arrived in the folder, until nothing has come for five minutes.
+    fn with_progress<T>(&self, dir: &Path, what: impl FnOnce() -> T) -> T {
+        let (stop, stopped) = std::sync::mpsc::channel::<()>();
+        let (status, every) = (self.status_path(), self.progress_every);
+        std::thread::scope(|scope| {
+            scope.spawn(move || {
+                let start = recipe::megabytes(&dir.join("drive_c"));
+                let (mut last, mut since) = (0, Instant::now());
+                while stopped.recv_timeout(every) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
+                    let now = recipe::megabytes(&dir.join("drive_c")).saturating_sub(start);
+                    if now != last {
+                        (last, since) = (now, Instant::now());
+                    }
+                    if now > 0 && since.elapsed() < Duration::from_secs(300) {
+                        let _ = fs::write(&status, format!("installing {now}\n"));
+                    } else {
+                        let _ = fs::remove_file(&status);
+                    }
+                }
+                let _ = fs::remove_file(&status);
+            });
+            let out = what();
+            drop(stop);
+            out
+        })
+    }
+
+    /// Starts what a plan says and waits for its end. What it prints goes to the end of the log.
+    fn call(&self, plan: &Plan, runner: Runner, log: &Path) -> Result<(std::process::ExitStatus, Duration), LaunchError> {
         let _ = fs::create_dir_all(self.state_dir.join("logs"));
-        let log_out = fs::File::options().create(true).append(true).open(&log).ok();
+        let log_out = fs::File::options().create(true).append(true).open(log).ok();
         if let Some(f) = &log_out {
             let _ = writeln!(&mut &*f, "== {}", runner.name());
         }
@@ -869,19 +988,27 @@ impl Launcher {
                 cmd.stdout(Stdio::null()).stderr(Stdio::null());
             }
         }
-        let at = (self.clock)();
         let began = Instant::now();
-        let status = match cmd.status() {
-            Ok(s) => s,
-            Err(_) => {
-                let _ = self.store.note_run(canon, runner.name(), false, at);
-                let who = if runner == Runner::Wine { "Wine" } else { "Proton-GE" };
-                return Err(LaunchError::Runner(format!("{who} could not be started.")));
-            }
-        };
-        let ok = status.success();
+        let who = if runner == Runner::ProtonGe { "Proton-GE" } else { "Wine" };
+        let status = cmd.status().map_err(|_| LaunchError::Runner(format!("{who} could not be started.")))?;
+        Ok((status, began.elapsed()))
+    }
+
+    /// One try of one runner: the log, the call, the note in the record.
+    fn attempt(&self, canon: &Path, kind: Kind, prefix: &Path, runner: Runner) -> Result<Attempt, LaunchError> {
+        let log = self.log_path(canon);
+        let list = if kind == Kind::Exe { recipe::Recipes::load(&self.recipes) } else { recipe::Recipes::default() };
+        let known = list.find(canon);
+        if let Some(r) = known {
+            self.follow_recipe(r, canon, runner, prefix);
+        }
+        let at = (self.clock)();
+        let plan = self.plan(runner, kind, canon, prefix);
+        let done = if known.is_some_and(|r| r.long) { self.with_progress(prefix, || self.call(&plan, runner, &log)) } else { self.call(&plan, runner, &log) };
+        let ok = done.as_ref().is_ok_and(|(status, _)| status.success());
         let _ = self.store.note_run(canon, runner.name(), ok, at);
-        Ok(Attempt { ok, started: true, exit_code: status.code(), elapsed: began.elapsed(), log })
+        let (status, elapsed) = done?;
+        Ok(Attempt { ok, started: true, exit_code: status.code(), elapsed, log })
     }
 }
 

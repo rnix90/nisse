@@ -261,6 +261,17 @@ An engine changes a Windows folder when it opens it, so each has its own: `prefi
 it works in; one that never worked starts clean. The record's `engine_dirs` says which is whose, and a folder from before belongs to the engine the program worked with. On a disk without
 reflinks every copy is 1.5 GB and counts toward the three that are kept; when there is no room, the next engine is not tried. Removing a program removes all of its folders.
 
+## Menu entries, recipes and the progress line (N-927k, built 2026-12-27)
+
+- **Menu entries.** Wine writes `Exec=env "WINEPREFIX=FOLDER" wine ...`, which is Fedora's Wine whatever the program was installed with. After every start `nisse-win-run` changes the entries of
+  programs in its own folders to `nisse-win-run --in FOLDER -- ...`; the record says whose folder it is. A folder that is gone gives one sentence and nothing is made. How a program ends when it
+  is used from the menu is not noted: the record is about its installer.
+- **Recipes** (`windows-recipes.toml`): what a program needs before its first start in a folder. The program is known by the product name and the original file name in its version resource, so a
+  renamed or doubled download is still known. A recipe can put the program's own libraries before Wine's, run an installer from its maker (WebView2, from Microsoft) and set registry values. It is
+  made once per folder, inside it, as the person, with a line in the audit log; what fails for want of the internet is tried again at the next start. The first and only one is Microsoft Office.
+- **The progress line.** For a recipe marked `long` the panel says how much has arrived ("A large Windows program is being installed: 1.2 GB so far."), because Office's own window stays empty.
+  Found on the way: the panel stopped asking for the setup status once Claude Code was installed, so none of the lines about Windows programs (N-927g) was ever shown on a normal computer.
+
 ## nisse's own Wine, the first experiment (N-927j, 2026-12-26)
 
 Upstream Wine 11.19 with the public `wine-altars` series (578 patches, LGPL-2.1), built on the second computer (13 minutes to compile, 8 seconds for one changed

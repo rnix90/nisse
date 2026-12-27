@@ -49,6 +49,22 @@ private Q_SLOTS:
         QVERIFY(s.endsWith(QLatin1Char('.')));
     }
 
+    // N-927k: Office's installer takes half an hour and its own window stays empty
+    void aLongInstallSaysHowMuchHasArrived()
+    {
+        const QString s = windowsSentence(QStringLiteral("installing 1234"));
+        QVERIFY2(s.contains(QStringLiteral("1.2 GB")) && s.contains(QStringLiteral("window may stay empty")), qPrintable(s));
+        QVERIFY(windowsSentence(QStringLiteral("installing 80")).contains(QStringLiteral("80 MB")));
+        QCOMPARE(windowsSentence(QStringLiteral("installing x")), QString());
+    }
+
+    // The panel used to stop asking for good once Claude Code was installed, so nothing about Windows programs was ever shown
+    void thePanelNeverStopsAsking()
+    {
+        QCOMPARE(setupPollMs(30000, false), 30000);
+        QCOMPARE(setupPollMs(30000, true), 10000);
+    }
+
     void nothingToSayWhenWindowsProgramsAreNotWaiting()
     {
         QCOMPARE(windowsSentence(QString()), QString());

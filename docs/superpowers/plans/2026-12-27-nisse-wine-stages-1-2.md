@@ -69,16 +69,16 @@ def test_the_folder_as_it_is_has_no_problems(): assert problems(REPO_FOLDER) == 
 - Consumes: `patches.py list wine`.
 - Produces: `/opt/nisse/wine/bin/{wine,wineserver,wineboot}`, version `11.23`.
 
-- [ ] **Step 1: Write the failing test.** Contents: the three programs; `lib/wine/{x86_64-windows,i386-windows,x86_64-unix}/ntdll.*`; the license text; nothing outside `/opt/nisse/wine` and
+- [x] **Step 1: Write the failing test.** Contents: the three programs; `lib/wine/{x86_64-windows,i386-windows,x86_64-unix}/ntdll.*`; the license text; nothing outside `/opt/nisse/wine` and
   `/usr/share/licenses`; provides no library to the system (`rpm -qp --provides` has no `.so`). With `--live`: installed beside Fedora's Wine, `/usr/bin/wine --version` is unchanged,
   `/opt/nisse/wine/bin/wine cmd /c echo works` prints `works`, a 32-bit program runs, and Wine Mono is found.
-- [ ] **Step 2:** `runner.sh run -- bash tests/rpm/test_nisse_wine_engine.sh`. Expected: "a package is not built".
-- [ ] **Step 3: Write the package.** `fetch-sources.sh` follows `packaging/rpm/umu-launcher/fetch-sources.sh` with the Wine and Staging 11.23 archives and pinned sha256 sums; the Wine archive's
+- [x] **Step 2:** `runner.sh run -- bash tests/rpm/test_nisse_wine_engine.sh`. Expected: "a package is not built".
+- [x] **Step 3: Write the package.** `fetch-sources.sh` follows `packaging/rpm/umu-launcher/fetch-sources.sh` with the Wine and Staging 11.23 archives and pinned sha256 sums; the Wine archive's
   signature is checked once by hand and the result noted in the file. `%prep`: unpack, Staging's `patchinstall.py --all`, then every patch of `patches.py list wine` with `patch -p1`, stopping at
   the first that does not apply. `%build`: out of tree, `--prefix=/opt/nisse/wine --enable-archs=i386,x86_64 --disable-tests`. `AutoReqProv: no` with the runtime libraries of Fedora's
   `wine-core` written out (`rpm -q --requires wine-core`). Links from `/opt/nisse/wine/share/wine/{mono,gecko}` to Fedora's, after checking that this Wine wants the versions Fedora ships.
-- [ ] **Step 4:** `runner.sh run -- bash -c 'tools/rpm/mock-build.sh nisse-wine-engine && bash tests/rpm/test_nisse_wine_engine.sh'`, then `--live` in the test machine. Expected: PASS both.
-- [ ] **Step 5: Commit** "nisse's own Wine as a package beside Fedora's (N-927k)".
+- [x] **Step 4:** `runner.sh run -- bash -c 'tools/rpm/mock-build.sh nisse-wine-engine && bash tests/rpm/test_nisse_wine_engine.sh'`, then `--live` in the test machine. Expected: PASS both.
+- [x] **Step 5: Commit** "nisse's own Wine as a package beside Fedora's (N-927k)".
 
 ### Task 3: The launcher knows the engine
 
@@ -114,12 +114,12 @@ def test_the_folder_as_it_is_has_no_problems(): assert problems(REPO_FOLDER) == 
 **Interfaces:**
 - Produces: `nisse-win-run --in ID LNK [FILE...]`; `menu::adopt(apps: &Path, prefixes: &Path) -> io::Result<Vec<PathBuf>>` (the entries it changed), called after every run.
 
-- [ ] **Step 1: Write the failing tests** with a desktop file as Wine writes it (`Exec=env WINEPREFIX="/home/x/.../prefixes/ID" wine C:\\\\...\\\\Outlook.lnk`; take a real one from the test
+- [x] **Step 1: Write the failing tests** with a desktop file as Wine writes it (`Exec=env WINEPREFIX="/home/x/.../prefixes/ID" wine C:\\\\...\\\\Outlook.lnk`; take a real one from the test
   machine first and use it as the fixture): it becomes `Exec=/usr/bin/nisse-win-run --in ID "..."`; one of another folder is left alone; a second run changes nothing; `--in` with a folder that
   is gone says "This program's Windows folder is gone. Install the program again." and makes nothing (Review Focus 4).
-- [ ] **Step 2:** run them. Expected: fail, no module `menu`.
-- [ ] **Step 3: Implement.** `--in` uses the runner of that folder's record and notes the run there.
-- [ ] **Step 4:** run them. Expected: pass. **Step 5: Commit** "Programs in the menu start with their own engine and folder (N-927k)".
+- [x] **Step 2:** run them. Expected: fail, no module `menu`.
+- [x] **Step 3: Implement.** `--in` uses the runner of that folder's record and notes the run there.
+- [x] **Step 4:** run them. Expected: pass. **Step 5: Commit** "Programs in the menu start with their own engine and folder (N-927k)".
 
 ### Task 5: Recipes, and Office's
 
@@ -129,17 +129,17 @@ def test_the_folder_as_it_is_has_no_problems(): assert problems(REPO_FOLDER) == 
 - Test: `services/crates/nisse-winrun/tests/recipe.rs`, `tests/rpm/test_nisse_winrun.sh`
 
 **Interfaces:**
-- Produces: `[[recipe]]` with `id`, `title`, `contains` (text in the program file, UTF-16 or ASCII, first 16 MiB), `overrides` (library names set to `native,builtin`), `registry`
-  (`key`, `name`, `type`, `data`), `needs` (`webview2`), `says` (the progress sentence). `Recipes::load(&Path)`, `find(&self, exe: &Path) -> Option<&Recipe>`, `apply(&self, ...)`: once per folder, before the
+- Produces: `[[recipe]]` with `id`, `title`, `product` and `file` (the version resource's product name and original file name), `overrides` (library names set to `native,builtin`), `registry`
+  (`key`, `name`, `type`, `data`), `install` (`url`, `args`), `long` (the panel shows the progress). `Recipes::load(&Path)`, `find(&self, exe: &Path) -> Option<&Recipe>`, `apply(&self, ...)`: once per folder, before the
   first start, with a line in the audit log.
 
-- [ ] **Step 1: Find what identifies the installer:** read the version resource's product and original file name of `OfficeSetup.exe`, and check that the same text is not in the installers of
+- [x] **Step 1: Find what identifies the installer:** read the version resource's product and original file name of `OfficeSetup.exe`, and check that the same text is not in the installers of
   Teams, the new Outlook, WebView2 and two unrelated programs. Write it in the file as a comment.
-- [ ] **Step 2: Write the failing tests:** a stand-in program with that text gets the recipe under any name (Review Focus 3); one without it does not; it is applied once; a damaged list is empty;
+- [x] **Step 2: Write the failing tests:** a stand-in program with that text gets the recipe under any name (Review Focus 3); one without it does not; it is applied once; a damaged list is empty;
   only known fields are taken; the shipped list parses.
-- [ ] **Step 3: Implement**, with Office's recipe: `riched20`, `msvcp140*`, `vcruntime140*`, `concrt140`, `vccorlib140`; `IsWebView2ForOneAuthEnabled` and `DisableBrokerForOneAuth` for Outlook, Word,
+- [x] **Step 3: Implement**, with Office's recipe: `riched20`, `msvcp140*`, `vcruntime140*`, `concrt140`, `vccorlib140`; `IsWebView2ForOneAuthEnabled` and `DisableBrokerForOneAuth` for Outlook, Word,
   Excel and PowerPoint; `needs = ["webview2"]` (Microsoft's own installer, downloaded from Microsoft, run silently in the folder).
-- [ ] **Step 4:** the panel's status line shows `says` while it runs, with how much has arrived when the folder grows. Test in `nisse-daemon` and the panel's sentence test.
+- [x] **Step 4:** the panel's status line shows `says` while it runs, with how much has arrived when the folder grows. Test in `nisse-daemon` and the panel's sentence test.
 - [ ] **Step 5:** separate which library setting Outlook really needs: in the kept test machine, one at a time. Keep only those. **Step 6: Commit** "Office gets the settings it needs by itself (N-927k)".
 
 ### Task 6: The Outlook test

@@ -5,7 +5,7 @@
 
 Name:           nisse-panel
 Version:        0.1
-Release:        71%{?dist}
+Release:        72%{?dist}
 Summary:        nisse panel: chat with the AI that looks after this computer
 License:        GPL-2.0-or-later
 BuildRequires:  cmake
@@ -81,6 +81,11 @@ find %{buildroot}%{_datadir}/icons/hicolor -type d -exec chmod 0755 {} +
 %{_datadir}/icons/hicolor/*/apps/nisse-assistant.*
 
 %changelog
+* Sun Dec 27 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-72
+- What Windows programs are doing is really shown: the panel stopped asking once Claude Code was installed (N-927g)
+- Approvals: the cards are no longer made anew each time the list is read, which could swallow a click on Approve
+- A long Windows install says how much has arrived, and a line about a Windows program has no Open Setup button (N-927k)
+
 * Sat Dec 26 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-71
 - In AI Native the panel follows the screen's width when the scale or the monitor changes
 

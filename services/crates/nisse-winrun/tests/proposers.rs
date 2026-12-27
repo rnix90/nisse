@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! N-927i: the three real helpers of the doctor's AI part, against stand-in programs for curl, claude and kdialog (nothing is reached over a network).
+mod common;
+
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use nisse_winrun::{local_proposer_from, ClaudeProposer, Consent, KdialogConsent, OllamaProposer, Proposer, CLOUD_NOTICE};
@@ -15,8 +16,7 @@ fn scratch(name: &str) -> PathBuf {
 
 fn script(dir: &Path, name: &str, body: &str) -> PathBuf {
     let p = dir.join(name);
-    fs::write(&p, format!("#!/bin/sh\n{body}\n")).unwrap();
-    fs::set_permissions(&p, fs::Permissions::from_mode(0o755)).unwrap();
+    common::write_program(&p, &format!("#!/bin/sh\n{body}\n"));
     p
 }
 

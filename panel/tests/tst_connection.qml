@@ -16,6 +16,7 @@ TestCase {
         property string connectionState: "connected"
         property string connectionText: ""
         property string setupText: ""
+        property bool setupIsClaude: true
         property int setupOpened: 0
         function openClaudeSetup() { setupOpened++ }
     }
@@ -73,6 +74,12 @@ TestCase {
     function test_the_missing_claude_code_line_has_an_open_setup_button() {
         // N-515c: the line says what is wrong, the button opens the setup window where it is put right
         verify(!findChild(banner, "openSetupButton").visible, "no button while nothing is missing")
+        // a line about a Windows program (N-927k) has nothing to do with Claude Code's setup window
+        stub.setupIsClaude = false
+        stub.setupText = "A large Windows program is being installed: 201 MB so far."
+        verify(findChild(banner, "setupBanner").visible)
+        verify(!findChild(banner, "openSetupButton").visible)
+        stub.setupIsClaude = true
         stub.setupText = "Claude Code could not be installed yet."
         var button = findChild(banner, "openSetupButton")
         verify(button.visible)

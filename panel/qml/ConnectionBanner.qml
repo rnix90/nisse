@@ -55,7 +55,7 @@ ColumnLayout {
             Button {
                 objectName: "openSetupButton"
                 text: "Open Setup"
-                visible: root.setupWords !== ""
+                visible: root.setupWords !== "" && root.client.setupIsClaude
                 onClicked: root.client.openClaudeSetup()
             }
         }

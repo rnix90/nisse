@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! `nisse-win-run FILE...`: what a double-click on a Windows program starts (N-927c). It asks nothing; a problem is said in one sentence, on the standard error and as
+//! `nisse-win-run FILE...`: what a double-click on a Windows program starts (N-927c). `nisse-win-run --in FOLDER -- ARGS...` is what the program's menu entries start (N-927k). It asks nothing; a problem is said in one sentence, on the standard error and as
 //! a desktop notice (a double-click has no terminal).
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -33,14 +33,54 @@ fn with_models(launcher: Launcher) -> Launcher {
     launcher
 }
 
+/// Where a person's menu entries and desktop icons are.
+fn entry_folders() -> Vec<PathBuf> {
+    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    let data = std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()).map(PathBuf::from).unwrap_or_else(|| home.join(".local/share"));
+    let desktop = Command::new("xdg-user-dir").arg("DESKTOP").output().ok().map(|o| PathBuf::from(String::from_utf8_lossy(&o.stdout).trim())).filter(|d| d.is_absolute() && *d != home);
+    [Some(data.join("applications")), desktop].into_iter().flatten().collect()
+}
+
+/// The entries Wine wrote in the meantime call nisse from now on.
+fn adopt_entries(launcher: &Launcher) {
+    for folder in entry_folders() {
+        if let Err(e) = nisse_winrun::menu::adopt(&folder, &launcher.store().folders()) {
+            eprintln!("nisse-win-run: the menu entries could not be changed: {e}");
+        }
+    }
+}
+
 fn main() {
-    let files: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
+    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    if args.first().is_some_and(|a| a == "--in") {
+        let (Some(folder), Some(dashes)) = (args.get(1), args.get(2)) else {
+            eprintln!("usage: nisse-win-run --in FOLDER -- ARGS...");
+            std::process::exit(2);
+        };
+        if dashes != "--" {
+            eprintln!("usage: nisse-win-run --in FOLDER -- ARGS...");
+            std::process::exit(2);
+        }
+        let launcher = Launcher::new(Store::in_home());
+        let done = launcher.run_in(&folder.to_string_lossy(), &args[3..]);
+        adopt_entries(&launcher);
+        match done {
+            // how it ended is the program's own business: it was used
+            Ok(out) => std::process::exit(out.exit_code.unwrap_or(1)),
+            Err(e) => {
+                tell("Windows Program", &e.to_string());
+                std::process::exit(1);
+            }
+        }
+    }
+    let files: Vec<PathBuf> = args.into_iter().map(PathBuf::from).collect();
     if files.is_empty() {
         eprintln!("usage: nisse-win-run FILE...");
         std::process::exit(2);
     }
     let launcher = with_models(Launcher::new(Store::in_home()));
     let mut failed = false;
+    adopt_entries(&launcher);
     for file in files {
         match launcher.run(&file) {
             Ok(out) if !out.ok => {
@@ -62,5 +102,6 @@ fn main() {
             }
         }
     }
+    adopt_entries(&launcher);
     std::process::exit(if failed { 1 } else { 0 });
 }

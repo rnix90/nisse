@@ -5,7 +5,7 @@
 
 Name:           nisse-daemon
 Version:        0.1
-Release:        72%{?dist}
+Release:        73%{?dist}
 Summary:        nisse daemon: AI sessions for the nisse panel
 License:        GPL-2.0-or-later
 BuildRequires:  cargo
@@ -164,6 +164,9 @@ install -Dpm 0644 %{nisse_root}/services/crates/nisse-proto/schema/daemon-protoc
 %config(noreplace) %{_sysconfdir}/claude-code/CLAUDE.md
 
 %changelog
+* Sun Dec 27 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-73
+- The setup status passes on how much of a long Windows install has arrived (N-927k)
+
 * Fri Dec 25 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-72
 - The Schedule box: events are found in the windows of watched apps, the person adds and hides them, and a paired device has the same (N-940i)
 

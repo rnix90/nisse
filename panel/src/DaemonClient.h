@@ -38,6 +38,8 @@ class DaemonClient : public QObject
     Q_PROPERTY(QString connectionText READ connectionText NOTIFY connectionChanged)
     // What the first-boot setup says is still missing (Claude Code not fetched yet); empty when nothing is.
     Q_PROPERTY(QString setupText READ setupText NOTIFY setupChanged)
+    // whether that sentence is about Claude Code (its setup window can help) and not about a Windows program
+    Q_PROPERTY(bool setupIsClaude READ setupIsClaude NOTIFY setupChanged)
 
 public:
     explicit DaemonClient(QObject *parent = nullptr);
@@ -147,6 +149,7 @@ public:
     QString connectionState() const;
     QString connectionText() const;
     QString setupText() const { return m_setupText; }
+    bool setupIsClaude() const { return m_setupIsClaude; }
     // Stops all AI activity (N-215); the click is recorded as the "desktop" device. Returns an error text, or empty.
     Q_INVOKABLE QString engageKillSwitch(const QString &reason);
     Q_INVOKABLE QString releaseKillSwitch();
@@ -261,9 +264,11 @@ private:
     QDBusServiceWatcher m_watcher;
     QTimer m_retry;
     QTimer m_setupTimer;
+    int m_setupPollBase = 0;
     bool m_connected = false;
     bool m_everConnected = false;
     QString m_setupText;
+    bool m_setupIsClaude = false;
     // The newest event number seen per session. A session in here is followed by its events; the older per-kind signals are
     // then repeats and are ignored.
     QHash<QString, qulonglong> m_lastSeq;

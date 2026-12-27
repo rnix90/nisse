@@ -78,6 +78,13 @@ TestCase {
         mouseClick(item)
     }
 
+    // the list has no height in its first frame, and its cards are made anew when it gets one
+    function settle() {
+        tryVerify(function() { return findChild(view, "pendingList").height > 0 })
+        waitForPolish(view)
+        wait(50)
+    }
+
     function init() {
         stub.items = []
         stub.approved = []
@@ -109,10 +116,25 @@ TestCase {
         compare(findChild(view, "cardWants").text, "The AI wants to send or change something outside this computer.")
         compare(findChild(view, "cardSubject").text, "git push origin main")
         compare(findChild(view, "cardWhy").text, "Pushes commits to a remote. What is sent cannot be taken back.")
+        settle()
         press(findChild(view, "cardDetails"))
         var more = findChild(view, "cardMore")
         verify(more.visible)
         verify(more.text.indexOf("guardrail") >= 0 && more.text.indexOf("s1") >= 0 && more.text.indexOf("outbound") >= 0, more.text)
+    }
+
+    function test_reading_the_same_list_again_keeps_the_cards() {
+        // a card that is made anew under the mouse loses the click on Approve
+        stub.items = [make("a1", "pending")]
+        view.refresh()
+        settle()
+        var button = findChild(view, "approve")
+        view.refresh()
+        wait(50)
+        verify(findChild(view, "approve") === button, "the same button")
+        stub.items = [make("a1", "pending"), make("a2", "pending")]
+        view.refresh()
+        compare(findChild(view, "pendingList").count, 2)
     }
 
     function test_approve_sends_the_id_and_moves_the_item_to_the_history() {

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! N-927c: the launcher. A double-click on a .exe, .msi, .lnk or .bat gives the file to `nisse-win-run`, which finds or makes the program's own prefix and runs the file
 //! in it through the runner that the record or the rule picks, and notes how it went. Here the runners are stand-in scripts that write down how they were called.
+mod common;
+
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
@@ -46,8 +47,7 @@ fn runner_script(dir: &Path, name: &str) -> PathBuf {
         "#!/bin/sh\n{{ echo \"ARGS:$*\"; echo \"WINEPREFIX=$WINEPREFIX\"; echo \"PROTONPATH=$PROTONPATH\"; echo \"GAMEID=$GAMEID\"; echo \"UMU_RUNTIME_UPDATE=$UMU_RUNTIME_UPDATE\"; }} > \"{d}/{name}.called\"\necho \"hello from {name}\"\necho \"a warning\" >&2\ncode=0; [ -f \"{d}/CODE-{name}\" ] && code=$(cat \"{d}/CODE-{name}\")\nexit $code\n",
         d = dir.display()
     );
-    fs::write(&path, body).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    common::write_program(&path, &body);
     path
 }
 
@@ -308,7 +308,7 @@ fn engine_rig(name: &str) -> Rig {
     let bin = r.dir.join("engine/bin");
     fs::create_dir_all(&bin).unwrap();
     let own = runner_script(&r.dir, "own-wine");
-    fs::copy(&own, bin.join("wine")).unwrap();
+    common::write_program(&bin.join("wine"), &fs::read_to_string(&own).unwrap());
     let launcher = r.launcher.with_engine(r.dir.join("engine")).with_engine_maker(Box::new(Maker(r.made.clone())));
     Rig { launcher, ..r }
 }
@@ -577,8 +577,7 @@ fn unclear_wine(dir: &Path, verb: &str) {
         "#!/bin/sh\nif [ ! -f \"$WINEPREFIX/fixed-{verb}\" ]; then echo '{msg}' >&2; exit 1; fi\necho started\nexit 0\n",
         msg = UNCLEAR
     );
-    fs::write(dir.join("wine"), body).unwrap();
-    fs::set_permissions(dir.join("wine"), fs::Permissions::from_mode(0o755)).unwrap();
+    common::write_program(&dir.join("wine"), &body);
 }
 
 /// A model that answers with a fixed text and writes down what it was asked.
@@ -809,8 +808,7 @@ fn needy_wine(dir: &Path, verb: &str) {
         d = dir.display(),
         need = NEEDS_VC.replace('\'', "")
     );
-    fs::write(dir.join("wine"), body).unwrap();
-    fs::set_permissions(dir.join("wine"), fs::Permissions::from_mode(0o755)).unwrap();
+    common::write_program(&dir.join("wine"), &body);
 }
 
 /// A stand-in for winetricks: writes down what it was asked and leaves `fixed-<verb>` in the prefix (or fails).
