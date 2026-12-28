@@ -182,20 +182,30 @@ What is known already, in the order it was met. Each still goes through the loop
 | Office's registry stays empty | `RegRestoreKeyW`, `NtRestoreKey` | FIRST prove with a trace that the installer calls it. Then write it: read a registry file by its public format and make its keys |
 | Crash in the main window | `dcomp`: `CompositionPath`, `CreateRoundedRectangleGeometry` | likely, not proven; may need more of that library than one function |
 
-**Where this stands (2026-12-28).** Patches 0001 to 0009 are in. Office's installer finishes by itself with success, and Outlook opens its main window and Microsoft's sign-in window on
-nisse's own Wine. None of the rows above was needed as it was expected; each fault was found by a trace and measured on Windows first (`packaging/rpm/nisse-wine-engine/probes/`: the program, and
-what Windows 11 answers in `*.windows`). What is known and still open, in the order it was met:
+**Where this stands (2026-12-28).** Patches 0001 to 0011 are in. On a computer with a real graphics card (the HTPC, on an invisible screen) Office installed from nothing in 20 minutes with
+exit code 0, and Outlook opened with all of its text, up to "Accept the license agreement". Nobody has accepted that: it is Bert's to accept, and Outlook ends without it. In the test machine
+(no graphics card) Outlook opens its main window, but its text and icons are missing. None of the rows above was needed as it was expected; each fault was found by a trace and measured on
+Windows first (`packaging/rpm/nisse-wine-engine/probes/`: the program, and what Windows 11 answers in `*.windows`).
 
-- The engine has no Gecko, so Wine asks whether to download it when Outlook wants to show a page. It has to come with the engine.
-- The text and the icons in Outlook's window and in the sign-in window are missing. Office draws them on one Direct3D device and hands the picture to another as a shared surface, and
-  Wine's own Direct3D cannot do that (`IDXGIResource::GetSharedHandle` is a stub; 214 calls in one start). Office's own setting "disable hardware graphics acceleration" makes it worse. The DXVK
-  that comes with nisse's Proton-GE (3.2.1) can: Outlook starts with it on nisse's Wine, and then crashes in the test machine only because its software Vulkan cannot export a semaphore
-  (`DxvkKeyedMutex: No fence provided`). Fedora's DXVK 2.7.1 has no such support. To decide: DXVK for this engine, or shared surfaces in Wine's own Direct3D (`wine-altars` 0018 and 0167 have it).
-- Office's service ends itself right after the folder has started, because Wine's `SamSs` and `RpcSs` cannot be started while the other services are still starting (`RpcServerRegisterAuthInfo` 0x6d3).
-  It comes up again when a program asks for it.
-- Seen, not needed by a program yet: `RetailInfo` (a finished library for it is in the workshop, `later/`), `= -1` in an XPath query, the four lists of `StagePackageOptions`.
+Decided by Bert, 2026-12-28: both ways for the graphics, DXVK first. Tests with a real card may run on the HTPC while nobody uses it, Outlook included, with an empty mailbox and no account.
+
+- DXVK: `nisse-winrun` puts the DXVK of Proton-GE into the folder where `vulkaninfo` shows a real card (`graphics.rs`), and Wine's own Direct3D back where there is none. Not yet seen on a
+  whole nisse with a card.
+- Second, and it can wait until Bert has used Outlook: shared surfaces in Wine's own Direct3D for computers without a card (`IDXGIResource::GetSharedHandle` is a stub there; `wine-altars` 0018
+  and 0167 have it). Office's own setting "disable hardware graphics acceleration" makes it worse.
+
+Still open, in the order it was met:
+
+- Office's service ends itself right after the folder has started, because Wine's `SamSs` and `RpcSs` cannot be started while the other services are still starting (`RpcServerRegisterAuthInfo`
+  0x6d3). It comes up again when a program asks for it.
+- `office_check.py` runs in the test machine, which has no card: it can judge the windows, not the text.
+- After Outlook was ended from outside it asks about safe mode at the next start.
 - A new class of Windows Runtime is known to a folder only after its update (`wineboot -u`), which Wine does by itself when the engine's `wine.inf` is newer. Check that with the package.
 - The menu: Office's shortcuts are in the folder's start menu, but no entry for Outlook has been seen in nisse's menu.
+- Seen, not needed by a program yet: `RetailInfo` (a finished library for it is in the workshop, `later/`), `= -1` in an XPath query, the four lists of `StagePackageOptions`.
+
+Learned on the way: Office's installer notes `%ProgramFiles%` as its path, and later fails with 30029, when it is started before `wineboot -u` is really finished. nisse waits for that
+(`wineserver -w` in `nisse-prefix`); a script of one's own has to do so too.
 
 **Stop and tell Bert when** a failure cannot be traced after a day of work on it, when its fix would be a project by itself, or when the only way on is a patch the rules leave out.
 
