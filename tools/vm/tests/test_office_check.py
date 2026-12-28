@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import office_check  # noqa: E402
 
 GOOD = {"installed": True, "install_said": "", "registry_keys": 14000, "menu": "wine/Programs/Outlook (classic).desktop", "menu_exec": "/usr/bin/nisse-win-run --in x -- y",
-        "minutes_open": 10.0, "unhandled": "", "windows": ["Inbox - Outlook Data File - Outlook"], "draft_after_restart": True, "engine": "nisse-wine"}
+        "minutes_open": 10.0, "unhandled": "", "windows": ["Inbox - Outlook Data File - Outlook"], "folder_opened": True, "closed": True, "asked_safe_mode": False, "opened_again": True, "engine": "nisse-wine"}
 
 
 def test_everything_that_has_to_be_so():
@@ -24,7 +24,10 @@ def test_everything_that_has_to_be_so():
     ({"minutes_open": 1.5}, "Outlook was gone after 1.5 minutes"),
     ({"unhandled": "wine: Unhandled exception 0x216cc30f"}, "it crashed: wine: Unhandled exception 0x216cc30f"),
     ({"windows": ["Program Error"]}, "no Outlook window"),
-    ({"draft_after_restart": False}, "the message was not in Drafts after a restart"),
+    ({"folder_opened": False}, "a click on a folder did not open it"),
+    ({"closed": False}, "Outlook did not end when its window was closed"),
+    ({"asked_safe_mode": True}, "it asked for safe mode at the second start"),
+    ({"opened_again": False}, "it did not open a second time"),
     ({"engine": "wine"}, "it ran with wine and not with nisse's own Wine"),
 ])
 def test_each_failure_has_its_own_sentence(change, words):
@@ -51,5 +54,22 @@ def test_a_hiccup_of_the_download_is_not_the_end():
     assert office_check.over("", ended=True, still=0)
 
 
-def test_text_is_typed_key_by_key():
-    assert office_check.keys("aB 1.") == ["a", "shift-b", "spc", "1", "dot"]
+TREE = """
+  Root window id: 0x3c7 (the root window) "KWin"
+     0x1e00009 "Accept the license agreement": ("outlook.exe" "outlook.exe")  1004x607+138+214  +138+214
+     0x1e00004 "Outlook Today - Outlook (Non-Commercial Use) (Unlicensed Product)": ("outlook.exe" "outlook.exe")  1280x1034+0+0  +0+0
+        0x1e00005 (has no name): ()  1x1+0+0  +0+0
+"""
+
+
+def test_the_windows_are_read_with_their_places():
+    found = office_check.places(TREE)
+    assert ("Accept the license agreement", 138, 214, 1004, 607) in found and len(found) == 2
+
+
+def test_microsofts_first_pages_are_clicked_through_and_no_optional_data_is_sent():
+    assert office_check.first_page(office_check.places(TREE)) == ("Accept the license agreement", 640, 636)
+    # the left button of this page sends optional data, the right one does not
+    assert office_check.first_page([("Getting better together", 140, 147, 1000, 740)]) == ("Getting better together", 938, 822)
+    assert office_check.first_page([("Outlook Today - Outlook", 0, 0, 1280, 1034)]) is None
+    assert office_check.first_page([]) is None

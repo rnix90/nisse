@@ -182,8 +182,8 @@ What is known already, in the order it was met. Each still goes through the loop
 | Office's registry stays empty | `RegRestoreKeyW`, `NtRestoreKey` | FIRST prove with a trace that the installer calls it. Then write it: read a registry file by its public format and make its keys |
 | Crash in the main window | `dcomp`: `CompositionPath`, `CreateRoundedRectangleGeometry` | likely, not proven; may need more of that library than one function |
 
-**Where this stands (2026-12-28).** Patches 0001 to 0011 are in. On a computer with a real graphics card (the HTPC, on an invisible screen) Office installed from nothing in 20 minutes with
-exit code 0, and Outlook opened with all of its text, up to "Accept the license agreement". Nobody has accepted that: it is Bert's to accept, and Outlook ends without it. In the test machine
+**Where this stands (2026-12-28).** Patches 0001 to 0013 are in. On a computer with a real graphics card (the HTPC, on an invisible screen) Office installed from nothing in 20 minutes with
+exit code 0, and Outlook opened with all of its text. Bert allowed pressing Accept in test installations (2026-12-28). In the test machine
 (no graphics card) Outlook opens its main window, but its text and icons are missing. None of the rows above was needed as it was expected; each fault was found by a trace and measured on
 Windows first (`packaging/rpm/nisse-wine-engine/probes/`: the program, and what Windows 11 answers in `*.windows`).
 
@@ -201,7 +201,12 @@ Still open, in the order it was met:
 - `office_check.py` runs in the test machine, which has no card: it can judge the windows, not the text.
 - After Outlook was ended from outside it asks about safe mode at the next start.
 - A new class of Windows Runtime is known to a folder only after its update (`wineboot -u`), which Wine does by itself when the engine's `wine.inf` is newer. Check that with the package.
-- The menu: Office's shortcuts are in the folder's start menu, but no entry for Outlook has been seen in nisse's menu.
+- On the HTPC Outlook ends a few seconds after its main window is there: the stack overflows in several threads at once. In the test machine it does not, in the same window. Being measured
+  (`stackwatch.py` in the workshop); differences are the card with DXVK, and that Wine Mono is missing there.
+- Outlook without a license opens, shows its folders, closes and opens again, but refuses to make a message ("The operation failed", and its red bar says why). So `office_check.py` no longer asks
+  for a message in Drafts; writing, sending and receiving belong to Bert's sign-in test.
+- Solved 2026-12-28, no Windows program got into nisse's menu: a message that arrived while Wine's `winemenubuilder` waited was taken for a failure (0012), and Office's service, which makes the
+  shortcuts, was not told that there is a desktop (0013). `nisse-winrun` needs nothing for it.
 - Seen, not needed by a program yet: `RetailInfo` (a finished library for it is in the workshop, `later/`), `= -1` in an XPath query, the four lists of `StagePackageOptions`.
 
 Learned on the way: Office's installer notes `%ProgramFiles%` as its path, and later fails with 30029, when it is started before `wineboot -u` is really finished. nisse waits for that

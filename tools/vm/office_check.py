@@ -5,7 +5,8 @@
     python tools/vm/install_disk.py ISO --out DIR --wizard          (once: install, and leave the first boot unused)
     python tools/vm/office_check.py --install-dir DIR --work W --rpms FOLDER [--from open] [--minutes 10]
 
-FOLDER holds the packages under test (nisse-wine-engine, nisse-winrun and what they need). The installer comes from Microsoft, and running it accepts Microsoft's terms for a test nobody signs in to.
+FOLDER holds the packages under test (nisse-wine-engine, nisse-winrun and what they need). The installer comes from Microsoft. The test presses Accept under Office's license agreement and sends no
+optional data; Bert allowed that for test installations (2026-12-28). Nobody signs in, so Outlook stays without a license and refuses to write a message: that is for the sign-in test.
 --from open goes on with the machine W has from the run before, where Office is installed. The pictures in W are to be looked at: the judge does not see an empty window.
 """
 import argparse
@@ -26,15 +27,24 @@ MIN_KEYS = 10000
 STORE = "/home/$NAME/.local/share/nisse/windows"
 FOLDER = f"ls -d {STORE}/prefixes/officesetup* 2>/dev/null | head -1"
 OUTLOOK = r"C:\Program Files\Microsoft Office\root\Office16\OUTLOOK.EXE"
-SUBJECT = "nisse check"
-NAMED = {" ": "spc", ".": "dot", ",": "comma", "-": "minus", "/": "slash", "\n": "ret", "\t": "tab"}
-# asks Outlook itself what is in Drafts (16)
-DRAFTS = 'Set o = CreateObject("Outlook.Application")\r\nFor Each m In o.GetNamespace("MAPI").GetDefaultFolder(16).Items\r\nWScript.Echo "DRAFT " & m.Subject\r\nNext\r\n'
+# a folder in the list on the left, whichever it is
+A_FOLDER = (60, 376)
+# the pages Office shows once, and where their button is in the window; "Getting better together" has two, and the right one sends no optional data
+FIRST_PAGES = {"Accept the license agreement": (502, 422), "Microsoft respects your privacy": (857, 675), "Getting better together": (798, 675), "Powering your experiences": (857, 675)}
 
 
-def keys(text):
-    """The names QEMU has for the keys that type TEXT on an American keyboard."""
-    return [NAMED.get(c) or (f"shift-{c.lower()}" if c.isupper() else c) for c in text]
+def places(tree):
+    """The named windows of `xwininfo -root -tree`: (title, x, y, width, height)."""
+    found = re.findall(r'^ *0x[0-9a-f]+ "(.*)": \("[^)]*\)\s+(\d+)x(\d+)[+-]-?\d+[+-]-?\d+\s+\+(-?\d+)\+(-?\d+)', tree, re.M)
+    return [(title, int(x), int(y), int(w), int(h)) for title, w, h, x, y in found]
+
+
+def first_page(windows):
+    """The page that waits for a click, and the click: (title, x, y)."""
+    for title, x, y, _, _ in windows:
+        if title in FIRST_PAGES:
+            return title, x + FIRST_PAGES[title][0], y + FIRST_PAGES[title][1]
+    return None
 
 
 def install_error(log):
@@ -67,8 +77,14 @@ def judge(facts):
         problems.append(f"Outlook was gone after {facts.get('minutes_open', 0):.1f} minutes")
     if not any(re.search(r"\bOutlook\b", w) for w in facts.get("windows", [])):
         problems.append("no Outlook window: " + ", ".join(facts.get("windows", [])))
-    if not facts.get("draft_after_restart"):
-        problems.append("the message was not in Drafts after a restart")
+    if not facts.get("folder_opened"):
+        problems.append("a click on a folder did not open it")
+    if not facts.get("closed"):
+        problems.append("Outlook did not end when its window was closed")
+    if facts.get("asked_safe_mode"):
+        problems.append("it asked for safe mode at the second start")
+    if not facts.get("opened_again"):
+        problems.append("it did not open a second time")
     return problems
 
 
@@ -82,11 +98,6 @@ class Run:
 
     def say(self, text):
         print(f"{(time.time() - self.began) / 60:5.1f} min  {text}", flush=True)
-
-    def type(self, text):
-        for k in keys(text):
-            self.g.vm.monitor(f"sendkey {k}")
-            time.sleep(0.15)
 
     def start(self, command):
         """COMMAND from the person's session, on its own."""
@@ -141,58 +152,69 @@ class Run:
                              " f=$(find /home/$NAME/.local/share/applications -name 'Outlook*.desktop' | head -1); echo \"$f\"; grep -m1 ^Exec= \"$f\"", 300).split("\n") + [""] * 6
         self.facts.update(outlook_there=said[0] == "there", registry_keys=int(said[1]) if said[1].isdigit() else 0, folder=said[2], engine=said[3], menu=said[4], menu_exec=said[5].removeprefix("Exec="))
 
-    def windows(self):
-        return [w for w in self.g.marked("p=$(pgrep -u $NAME -x plasmashell | head -1); eval $(tr '\\0' '\\n' < /proc/$p/environ | grep -E '^(DISPLAY|XAUTHORITY)=');"
-                                         " command -v xwininfo >/dev/null || dnf -y -q install xwininfo >/dev/null 2>&1;"
-                                         " U env DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY xwininfo -root -tree 2>/dev/null | sed -n 's/^ *0x[0-9a-f]* \"\\(.*\\)\": (\"[a-z].*/\\1/p' | sort -u", 200).split("\n") if w]
+    def places(self):
+        return places(self.g.marked("p=$(pgrep -u $NAME -x plasmashell | head -1); eval $(tr '\\0' '\\n' < /proc/$p/environ | grep -E '^(DISPLAY|XAUTHORITY)=');"
+                                    " command -v xwininfo >/dev/null || dnf -y -q install xwininfo >/dev/null 2>&1;"
+                                    " U env DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY xwininfo -root -tree 2>/dev/null | grep '\": (\"[a-z]'", 200))
 
-    def outlook(self, args, log):
+    def windows(self):
+        return sorted({w[0] for w in self.places()})
+
+    def click(self, x, y):
+        self.g.vm.click(x, y, WIDTH, HEIGHT)
+
+    def outlook(self, args):
         self.start(f"nisse-win-run --in '{self.facts['folder']}' -- '{OUTLOOK}' {args}")
         self.say("Outlook " + args)
         self.log = f"~$NAME/.local/state/nisse/windows/logs/{self.facts['folder']}.menu.log"
 
     def alive(self):
-        return self.g.marked("pgrep -f 'OUTLOOK.EXE' >/dev/null && echo yes") == "yes"
+        return self.g.marked("ps -u $NAME -o stat=,args= | grep -v '^Z' | grep -c '[O]UTLOOK.EXE /'") != "0"
 
     def crash(self):
-        return self.g.marked(f"grep -m1 -a -E 'Unhandled|unimplemented function' {self.log}")[:200]
+        return self.g.marked(f"grep -m1 -a -E 'Unhandled|unimplemented function|stack overflow' {self.log}")[:200]
 
     def close(self):
-        for combination in ("alt-f4",):
-            self.g.vm.monitor("sendkey " + combination)
-            time.sleep(20)
+        """Closes the window as a person does. True when Outlook then ends by itself."""
+        self.g.vm.monitor("sendkey alt-f4")
+        for _ in range(12):
+            time.sleep(5)
+            if not self.alive():
+                return True
         self.g.run("U env WINEPREFIX=$(" + FOLDER + ") /opt/nisse/wine/bin/wineserver -k; sleep 5")
+        return False
 
     def use(self, minutes):
         self.facts["minutes_wanted"] = minutes
-        self.outlook("/PIM check", "open")
+        self.outlook("/PIM check")
         began = time.time()
         while time.time() - began < minutes * 60:
-            time.sleep(30)
+            time.sleep(20)
             self.shot("open")
             self.facts["unhandled"] = self.crash()
             if self.facts["unhandled"] or not self.alive():
                 break
-            if 90 < time.time() - began < 125:      # it has settled: write a message with the keyboard, as a person would
-                self.g.vm.monitor("sendkey ctrl-shift-m")
-                time.sleep(12)
-                self.type("\t\t" + SUBJECT + "\tWritten in nisse.")
-                self.g.vm.monitor("sendkey ctrl-s")
-                time.sleep(4)
-                self.shot("message")
-                self.g.vm.monitor("sendkey esc")
+            there = self.places()
+            page = first_page(there)
+            if page:
+                self.say("click: " + page[0])
+                self.click(*page[1:])
+            elif not self.facts.get("folder_opened") and any(t.startswith("Outlook Today") for t, *_ in there) and time.time() - began > 90:
+                self.click(*A_FOLDER)
+                time.sleep(8)
+                self.facts["folder_opened"] = not any(t.startswith("Outlook Today") for t in self.windows())
         self.facts["minutes_open"] = (time.time() - began) / 60 + 0.01
         self.facts["windows"] = self.windows()
         self.say("windows: " + "; ".join(self.facts["windows"]))
-        self.close()
+        self.facts["closed"] = self.close()
         if self.facts["unhandled"]:
             return
-        self.outlook("/profile check", "again")
-        time.sleep(90)
+        self.outlook("/profile check")
+        time.sleep(60)
         self.shot("again")
-        self.g.vm.put("/tmp/drafts.vbs", DRAFTS.encode())
-        said = self.g.marked(f"d=$({FOLDER}); cp /tmp/drafts.vbs \"$d/drive_c/drafts.vbs\"; chmod 644 \"$d/drive_c/drafts.vbs\"; U env WINEPREFIX=\"$d\" WINEDEBUG=-all timeout 120 /opt/nisse/wine/bin/wine cscript 'C:\\drafts.vbs' 2>/dev/null | tr -d '\\r'", 200)
-        self.facts["draft_after_restart"] = f"DRAFT {SUBJECT}" in said
+        again = self.windows()
+        self.facts["asked_safe_mode"] = "Microsoft Outlook" in again
+        self.facts["opened_again"] = any(re.search(r" - Outlook\b", w) for w in again)
         self.close()
 
 
@@ -258,7 +280,7 @@ def main(argv=None):
         print("FAIL: " + problem)
     if problems:
         return 1
-    print("PASS: Office installed from a double-click, and Outlook was used, closed and opened again")
+    print("PASS: Office installed from a double-click, and Outlook was opened, used, closed and opened again")
     return 0
 
 

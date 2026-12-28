@@ -1,0 +1,40 @@
+Subject: [PATCH] services: Tell a service which desktop is running.
+
+winemenubuilder makes no menu entry when it does not know of a desktop, and a
+service was not told: the shortcuts of an installer that works from its service,
+as Office's does, never got into the menu.
+---
+diff --git a/programs/services/services.c b/programs/services/services.c
+index 127332c..dd25055 100644
+--- a/programs/services/services.c
++++ b/programs/services/services.c
+@@ -1064,13 +1064,25 @@ found:
+ 
+     if (!environment && OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY | TOKEN_DUPLICATE, &token))
+     {
+-        WCHAR val[16];
++        /* what a service cannot find in the registry: which desktop is running, and where its files are */
++        static const WCHAR *const names[] =
++        {
++            L"WINEBOOTSTRAPMODE",
++            L"WINE_HOST_XDG_CURRENT_DESKTOP",
++            L"WINE_HOST_XDG_CONFIG_HOME",
++            L"WINE_HOST_XDG_DATA_HOME",
++            L"WINE_HOST_XDG_DATA_DIRS",
++        };
++        unsigned int i;
++
+         CreateEnvironmentBlock(&environment, token, FALSE);
+-        if (GetEnvironmentVariableW( L"WINEBOOTSTRAPMODE", val, ARRAY_SIZE(val) ))
++        for (i = 0; i < ARRAY_SIZE(names); i++)
+         {
+-            UNICODE_STRING name = RTL_CONSTANT_STRING(L"WINEBOOTSTRAPMODE");
+-            UNICODE_STRING value;
++            UNICODE_STRING name, value;
++            const WCHAR *val = _wgetenv( names[i] );
+ 
++            if (!val) continue;
++            RtlInitUnicodeString( &name, names[i] );
+             RtlInitUnicodeString( &value, val );
+             RtlSetEnvironmentVariable( (WCHAR **)&environment, &name, &value );
+         }

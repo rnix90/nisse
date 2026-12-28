@@ -142,3 +142,14 @@ needed_by = "Outlook (its entry in the menu), and every other Windows program"
 test = "probes/menuentry.c"
 engines = ["wine", "proton"]
 reviewed = "2026-12-28"
+
+[[patch]]
+file = "0013-services-tell-a-service-which-desktop-is-running.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Office's installer makes its shortcuts from its service, and a service was not told that there is a desktop: no Office program got into the menu."
+needed_by = "Outlook (its entry in the menu)"
+test = "probes/menuservice.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"
