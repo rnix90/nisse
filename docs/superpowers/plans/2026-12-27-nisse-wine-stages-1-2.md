@@ -187,7 +187,10 @@ nisse's own Wine. None of the rows above was needed as it was expected; each fau
 what Windows 11 answers in `*.windows`). What is known and still open, in the order it was met:
 
 - The engine has no Gecko, so Wine asks whether to download it when Outlook wants to show a page. It has to come with the engine.
-- The text in Outlook's window and in the sign-in window is missing.
+- The text and the icons in Outlook's window and in the sign-in window are missing. Office draws them on one Direct3D device and hands the picture to another as a shared surface, and
+  Wine's own Direct3D cannot do that (`IDXGIResource::GetSharedHandle` is a stub; 214 calls in one start). Office's own setting "disable hardware graphics acceleration" makes it worse. The DXVK
+  that comes with nisse's Proton-GE (3.2.1) can: Outlook starts with it on nisse's Wine, and then crashes in the test machine only because its software Vulkan cannot export a semaphore
+  (`DxvkKeyedMutex: No fence provided`). Fedora's DXVK 2.7.1 has no such support. To decide: DXVK for this engine, or shared surfaces in Wine's own Direct3D (`wine-altars` 0018 and 0167 have it).
 - Office's service ends itself right after the folder has started, because Wine's `SamSs` and `RpcSs` cannot be started while the other services are still starting (`RpcServerRegisterAuthInfo` 0x6d3).
   It comes up again when a program asks for it.
 - Seen, not needed by a program yet: `RetailInfo` (a finished library for it is in the workshop, `later/`), `= -1` in an XPath query, the four lists of `StagePackageOptions`.
