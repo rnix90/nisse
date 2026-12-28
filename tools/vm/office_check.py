@@ -27,8 +27,8 @@ MIN_KEYS = 10000
 STORE = "/home/$NAME/.local/share/nisse/windows"
 FOLDER = f"ls -d {STORE}/prefixes/officesetup* 2>/dev/null | head -1"
 OUTLOOK = r"C:\Program Files\Microsoft Office\root\Office16\OUTLOOK.EXE"
-# a folder in the list on the left, whichever it is
-A_FOLDER = (60, 376)
+# a folder in the list on the left, whichever it is; Microsoft gives some installations the new look, with a narrow bar beside the list, and this is on the list in both
+A_FOLDER = (130, 376)
 # the pages Office shows once, and where their button is in the window; "Getting better together" has two, and the right one sends no optional data
 FIRST_PAGES = {"Accept the license agreement": (502, 422), "Microsoft respects your privacy": (857, 675), "Getting better together": (798, 675), "Powering your experiences": (857, 675)}
 
