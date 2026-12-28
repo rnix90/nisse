@@ -187,6 +187,9 @@ exit code 0, and Outlook opened with all of its text. Bert allowed pressing Acce
 (no graphics card) Outlook opens its main window, but its text and icons are missing. None of the rows above was needed as it was expected; each fault was found by a trace and measured on
 Windows first (`packaging/rpm/nisse-wine-engine/probes/`: the program, and what Windows 11 answers in `*.windows`).
 
+**`office_check.py` passed three times from nothing on 2026-12-28** with the package 11.23-2 (fifteen patches): double-click, Office installed, Outlook in the menu, eleven minutes open, a folder
+opened, closed, opened again without a question. Next is stage 3: Bert signs in. Not seen yet: anything after the password, a message written, DXVK put in place by `nisse-winrun` on a nisse with a card.
+
 Decided by Bert, 2026-12-28: both ways for the graphics, DXVK first. Tests with a real card may run on the HTPC while nobody uses it, Outlook included, with an empty mailbox and no account.
 
 - DXVK: `nisse-winrun` puts the DXVK of Proton-GE into the folder where `vulkaninfo` shows a real card (`graphics.rs`), and Wine's own Direct3D back where there is none. Not yet seen on a
