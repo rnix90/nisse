@@ -52,6 +52,9 @@ def test_a_hiccup_of_the_download_is_not_the_end():
     assert office_check.over("30183 HttpTransportError", ended=False, still=8), "nothing has come for four minutes"
     assert not office_check.over("", ended=False, still=8), "it is quiet for a while when it unpacks"
     assert office_check.over("", ended=True, still=0)
+    # its last part is quiet for five minutes and more, and a hiccup it got over long ago is still in its log
+    assert not office_check.over("30183 HttpTransportError", ended=False, still=12, there=True)
+    assert office_check.over("30183 HttpTransportError", ended=False, still=30, there=True), "a quarter of an hour is too long"
 
 
 TREE = """

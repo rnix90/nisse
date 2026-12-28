@@ -58,9 +58,10 @@ def install_error(log):
     return " ".join(found[-1]) if found else ""
 
 
-def over(error, ended, still):
-    """Whether the installer has given up. It retries a failed download by itself, so an error counts when nothing has arrived for four minutes (STILL looks of 30 seconds)."""
-    return ended or (bool(error) and still >= 8)
+def over(error, ended, still, there=False):
+    """Whether the installer has given up. It retries a failed download by itself, so an error counts when nothing has arrived for four minutes (STILL looks of 30 seconds).
+    Once Outlook is THERE only its quiet last part is left, which gets a quarter of an hour."""
+    return ended or (bool(error) and still >= (30 if there else 8))
 
 
 def judge(facts):
@@ -136,10 +137,10 @@ class Run:
                 self.say(f"{size} MB, {' '.join(said[-6:]).strip()}")
                 self.shot("install")
             error = install_error(self.log_of_office())
-            if over(error, "ended" in said, still):
+            if over(error, "ended" in said, still, "1" in said[1:3]):
                 self.facts["install_said"] = "" if "ended" in said and "1" in said[1:3] else error or "it ended"
                 break
-            if "1" in said[1:3] and still >= 10:      # everything is there and nothing has come for five minutes: its last page waits for a click
+            if "1" in said[1:3] and still >= 24:      # everything is there and nothing has come for twelve minutes: its last page waits for a click
                 break
         self.shot("installed")
         self.look()
