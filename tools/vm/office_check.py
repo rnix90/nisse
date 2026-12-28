@@ -254,7 +254,8 @@ def main(argv=None):
     try:
         guest = screen_check.Guest(vm, user, password)
         if args.start == "install":
-            guest.run("touch /etc/nisse-setup-done; sync")
+            # the setup signs itself in at the first boot and takes that back a little later: a machine turned off before then would come up in the setup once more
+            guest.run("touch /etc/nisse-setup-done; rm -f /etc/plasmalogin.conf.d/*; sync")
             vm.close()                      # a guest restart hangs under WHPX (N-307): power-cycle
             time.sleep(3)
             vm = start()
