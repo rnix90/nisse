@@ -1,0 +1,42 @@
+whole                        1
+more room                    1
+a byte short                 0
+only the header              0
+less than the header         0
+no length                    0
+all asked, all there         1
+dacl only                    1
+dacl only, dacl asked        1
+dacl only, owner asked       0
+dacl only, group asked       0
+dacl only, sacl asked        1
+owner and group              1
+no dacl, dacl asked          1
+owner only, owner asked      1
+owner only, group asked      0
+other bits asked             1
+revision 2                   0
+revision 0                   0
+not self-relative            0
+owner inside the header      0
+owner not aligned            0
+owner at the end             0
+owner far out                0
+owner sid revision 2         0
+owner sid 16 parts           0
+group sid a byte too long    0
+group sid just fits          1
+dacl at the end              0
+dacl not aligned             0
+dacl size 0                  0
+dacl size 1000               0
+dacl revision 9              0
+dacl with 9 aces             0
+dacl present, null           1
+null dacl, dacl asked        1
+dacl not marked present      1
+not present, bad offset      1
+sacl size 1000               0
+an absolute one              0
+empty, self-relative         1
+empty, owner asked           0

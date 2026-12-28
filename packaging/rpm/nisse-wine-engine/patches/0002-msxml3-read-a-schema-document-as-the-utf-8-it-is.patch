@@ -1,0 +1,25 @@
+Subject: [PATCH] msxml3: Read a schema document as the UTF-8 it is.
+
+IXMLDOMSchemaCollection::add() writes the document out as text and parses that
+again. The text is converted to UTF-8 first, but it still starts with the
+document's own declaration. With encoding="utf-16" the parser believed that and
+read UTF-8 as UTF-16, found no document, and add() returned E_INVALIDARG.
+
+Microsoft's App-V loads the schema of its deployment configuration that way, so
+Office's installer ended with error 30175.
+
+What MSXML 6 on Windows 11 answers was measured with probes/encdecl.c.
+---
+diff --git a/dlls/msxml3/schema.c b/dlls/msxml3/schema.c
+--- a/dlls/msxml3/schema.c
++++ b/dlls/msxml3/schema.c
+@@ -921,7 +921,8 @@ static xmlDocPtr create_xmldoc_for_text(BSTR xml)
+     xmlChar *str = xmlchar_from_wchar(xml);
+     xmlDocPtr doc;
+ 
+-    doc = xmlParseMemory((const char *)str, xmlStrlen(str));
++    /* the text is UTF-8 now, whatever its declaration says */
++    doc = xmlReadMemory((const char *)str, xmlStrlen(str), NULL, "UTF-8", 0);
+     free(str);
+     return doc;
+ }

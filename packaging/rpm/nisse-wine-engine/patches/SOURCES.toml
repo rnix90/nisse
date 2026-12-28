@@ -21,3 +21,25 @@ needed_by = "Microsoft Office (installer)"
 test = "probes/schema.c"
 engines = ["wine", "proton"]
 reviewed = "2026-12-27"
+
+[[patch]]
+file = "0002-msxml3-read-a-schema-document-as-the-utf-8-it-is.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Office's installer ended with error 30175: a schema that says it is UTF-16 could not be added to a schema cache."
+needed_by = "Microsoft Office (installer)"
+test = "probes/encdecl.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-27"
+
+[[patch]]
+file = "0003-ntdll-implement-RtlValidRelativeSecurityDescriptor.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Every valid descriptor was called invalid, so Office's installer took its own registry files for damaged and emptied them."
+needed_by = "Microsoft Office (installer)"
+test = "probes/sd.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-27"

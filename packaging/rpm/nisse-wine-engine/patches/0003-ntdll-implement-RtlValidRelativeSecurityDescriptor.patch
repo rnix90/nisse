@@ -1,0 +1,70 @@
+Subject: [PATCH] ntdll: Implement RtlValidRelativeSecurityDescriptor().
+
+The stub compared the BOOLEAN of RtlValidSecurityDescriptor() with
+STATUS_SUCCESS, which is 0, so it said no to every valid descriptor and yes to
+the others.
+
+Microsoft's offreg.dll, which Office brings along, asks this for each descriptor
+in a registry file. It took every file for damaged, and Office's installer wrote
+empty ones over the registry it had just downloaded.
+
+What Windows 11 answers was measured with probes/sd.c: a missing owner or group
+counts only when it is asked for, a missing DACL or SACL never does.
+---
+diff --git a/dlls/ntdll/sec.c b/dlls/ntdll/sec.c
+index 74a6337..2641d52 100644
+--- a/dlls/ntdll/sec.c
++++ b/dlls/ntdll/sec.c
+@@ -550,14 +550,50 @@ BOOLEAN WINAPI RtlValidSecurityDescriptor(PSECURITY_DESCRIPTOR descriptor)
+     return sd && sd->Revision == SECURITY_DESCRIPTOR_REVISION;
+ }
+ 
++/* whether a part of a self-relative descriptor starts behind the header, on a DWORD, with at least size bytes left */
++static BOOL is_valid_relative_part(ULONG offset, ULONG size, ULONG length)
++{
++    return offset >= sizeof(SECURITY_DESCRIPTOR_RELATIVE) && !(offset % sizeof(DWORD)) && offset <= length && length - offset >= size;
++}
++
++static BOOL is_valid_relative_sid(const SECURITY_DESCRIPTOR_RELATIVE *sd, ULONG offset, ULONG length)
++{
++    SID *sid = (SID *)((BYTE *)sd + offset);
++
++    return is_valid_relative_part(offset, RtlLengthRequiredSid(0), length) && RtlValidSid(sid)
++            && RtlLengthSid(sid) <= length - offset;
++}
++
++static BOOL is_valid_relative_acl(const SECURITY_DESCRIPTOR_RELATIVE *sd, ULONG offset, ULONG length)
++{
++    ACL *acl = (ACL *)((BYTE *)sd + offset);
++
++    return is_valid_relative_part(offset, sizeof(*acl), length) && acl->AclSize >= sizeof(*acl)
++            && acl->AclSize <= length - offset && RtlValidAcl(acl);
++}
++
+ /**************************************************************************
+  * RtlValidRelativeSecurityDescriptor		[NTDLL.@]
+  */
+ BOOLEAN WINAPI RtlValidRelativeSecurityDescriptor(PSECURITY_DESCRIPTOR descriptor,
+     ULONG length, SECURITY_INFORMATION info)
+ {
+-    FIXME("%p,%lu,%ld: semi-stub\n", descriptor, length, info);
+-    return RtlValidSecurityDescriptor(descriptor) == STATUS_SUCCESS;
++    const SECURITY_DESCRIPTOR_RELATIVE *sd = descriptor;
++
++    TRACE("%p,%lu,%#lx\n", descriptor, length, info);
++
++    if (length < sizeof(*sd) || sd->Revision != SECURITY_DESCRIPTOR_REVISION) return FALSE;
++    if (!(sd->Control & SE_SELF_RELATIVE)) return FALSE;
++
++    /* an owner and a group that are asked for have to be there; for the lists it does not matter */
++    if (!sd->Owner && (info & OWNER_SECURITY_INFORMATION)) return FALSE;
++    if (!sd->Group && (info & GROUP_SECURITY_INFORMATION)) return FALSE;
++
++    if (sd->Owner && !is_valid_relative_sid(sd, sd->Owner, length)) return FALSE;
++    if (sd->Group && !is_valid_relative_sid(sd, sd->Group, length)) return FALSE;
++    if ((sd->Control & SE_DACL_PRESENT) && sd->Dacl && !is_valid_relative_acl(sd, sd->Dacl, length)) return FALSE;
++    if ((sd->Control & SE_SACL_PRESENT) && sd->Sacl && !is_valid_relative_acl(sd, sd->Sacl, length)) return FALSE;
++    return TRUE;
+ }
+ 
+ /**************************************************************************

@@ -1,0 +1,6 @@
+none     load 00000000 xml '<xs:schema xmlns:xs="http://www.w3.org/2001/X' add 00000000 its element 00000000
+version  load 00000000 xml '<?xml version="1.0"?>' add 00000000 its element 00000000
+utf-16   load 00000000 xml '<?xml version="1.0" encoding="utf-16"?>' add 00000000 its element 00000000
+UTF-16   load 00000000 xml '<?xml version="1.0" encoding="UTF-16"?>' add 00000000 its element 00000000
+utf-8    load 00000000 xml '<?xml version="1.0"?>' add 00000000 its element 00000000
+comment  load 00000000 xml '<?xml version="1.0"?>' add 00000000 its element 00000000
