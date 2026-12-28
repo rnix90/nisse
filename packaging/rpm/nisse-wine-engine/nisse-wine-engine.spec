@@ -93,6 +93,9 @@ Requires:       unixODBC
 Requires:       vulkan-loader
 # .NET programs: this Wine asks for exactly this version of Wine Mono, and takes Fedora's
 Requires:       wine-mono >= 11.3.0
+# pages inside programs; the version is the one appwiz.cpl looks for, and without it Wine asks the person whether to download it (N-927l)
+Requires:       mingw32-wine-gecko = 2.47.4
+Requires:       mingw64-wine-gecko = 2.47.4
 
 %description
 Wine runs Windows programs on Linux. This is nisse's own build of it, in a folder of its own beside Fedora's: the same release, with the patches that programs

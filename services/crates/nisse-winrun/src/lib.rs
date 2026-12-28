@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 mod advisor;
 pub mod menu;
+pub mod graphics;
 pub mod recipe;
 pub use advisor::{build_prompt, local_proposer_from, parse_answer, ClaudeProposer, Consent, KdialogConsent, OllamaProposer, Proposer, CLOUD_NOTICE, LOG_TAIL_BYTES};
 
@@ -216,6 +217,7 @@ pub struct Launcher {
     maker: Box<dyn TemplateMaker>,
     engine_maker: Box<dyn TemplateMaker>,
     recipes: PathBuf,
+    vulkaninfo: PathBuf,
     curl: PathBuf,
     progress_every: Duration,
     clock: fn() -> u64,
@@ -417,6 +419,7 @@ impl Launcher {
             engine: Some(PathBuf::from(ENGINE)).filter(|e| e.join("bin/wine").is_file()),
             engine_maker: Box::new(WineBoot::of(Path::new(ENGINE))),
             recipes: PathBuf::from(recipe::RECIPE_LIST),
+            vulkaninfo: PathBuf::from("vulkaninfo"),
             curl: PathBuf::from("curl"),
             progress_every: Duration::from_secs(10),
             clock: now,
@@ -498,6 +501,11 @@ impl Launcher {
 
     pub fn without_engine(mut self) -> Launcher {
         self.engine = None;
+        self
+    }
+
+    pub fn with_vulkaninfo(mut self, vulkaninfo: PathBuf) -> Launcher {
+        self.vulkaninfo = vulkaninfo;
         self
     }
 
@@ -974,6 +982,20 @@ impl Launcher {
         })
     }
 
+    /// The Direct3D of the program's folder, and what the program is told about it. When DXVK cannot be put there the program starts with Wine's own.
+    fn graphics(&self, plan: &Plan) -> Vec<(&'static str, &'static str)> {
+        let (Some(engine), Some((_, prefix))) = (&self.engine, plan.env.iter().find(|(k, _)| k == "WINEPREFIX")) else { return Vec::new() };
+        let prefix = Path::new(prefix);
+        let dxvk = self.proton.as_ref().map(|p| p.join("files/lib/wine/dxvk")).filter(|d| d.is_dir());
+        if let Some(d) = dxvk.filter(|_| graphics::real_card(&self.vulkaninfo)) {
+            if graphics::put(prefix, &d).is_ok() {
+                return vec![("WINEDLLOVERRIDES", graphics::OVERRIDES), ("DXVK_LOG_LEVEL", "warn"), ("DXVK_LOG_PATH", "none")];
+            }
+        }
+        let _ = graphics::put(prefix, &engine.join("lib/wine"));
+        Vec::new()
+    }
+
     /// Starts what a plan says and waits for its end. What it prints goes to the end of the log.
     fn call(&self, plan: &Plan, runner: Runner, log: &Path) -> Result<(std::process::ExitStatus, Duration), LaunchError> {
         let _ = fs::create_dir_all(self.state_dir.join("logs"));
@@ -987,6 +1009,11 @@ impl Launcher {
         cmd.args(&plan.args).stdin(Stdio::null());
         for (k, v) in &plan.env {
             cmd.env(k, v);
+        }
+        if runner == Runner::NisseWine {
+            for (k, v) in self.graphics(plan) {
+                cmd.env(k, v);
+            }
         }
         match (log_out, log_err) {
             (Some(o), Some(e)) => {

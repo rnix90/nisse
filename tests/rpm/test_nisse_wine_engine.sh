@@ -22,6 +22,9 @@ grep -q '/usr/share/licenses/nisse-wine-engine/COPYING.LIB' <<< "$files" && ok "
 reqs="$(rpm -qp --requires "$rpmf")"
 grep -q 'libc.so.6' <<< "$reqs" && ! grep -q -i 'mingw' <<< "$reqs" && ok "it asks for Linux libraries only" || bad "requires: $(head -5 <<< "$reqs")"
 grep -q '^wine-mono >= 11.3.0' <<< "$reqs" && ok "it asks for the Wine Mono it was made for" || bad "no Wine Mono"
+for b in 32 64; do
+    grep -q "^mingw$b-wine-gecko = 2.47.4" <<< "$reqs" && ok "it asks for the $b-bit Gecko it was made for" || bad "no $b-bit Gecko: Wine would ask the person to download it"
+done
 [ -f packaging/rpm/nisse-wine-engine/HOLD ] && ok "it is on hold: not published before the sign-in test (N-927l)" || bad "it is not on hold"
 # every patch of the record is in the package that was built
 want="$(python3 tools/wine/patches.py list wine)"
