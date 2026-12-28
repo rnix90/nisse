@@ -146,7 +146,7 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 
 %changelog
 * Mon Dec 28 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-2
-- The first thirteen patches: Office installs, Outlook opens its main window, and Windows programs get their entries in the menu (N-927l)
+- The first fourteen patches: Office installs, Outlook opens its main window, and Windows programs get their entries in the menu (N-927l)
 - Needs Wine Gecko 2.47.4, which the web pages inside Windows programs use
 
 * Sun Dec 27 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-1

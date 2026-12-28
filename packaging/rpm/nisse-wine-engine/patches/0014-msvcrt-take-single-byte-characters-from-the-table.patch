@@ -1,0 +1,46 @@
+Subject: [PATCH] msvcrt: Take the other case of a single-byte character from the
+ table of the locale.
+
+Native does so too. LCMapStringW() looks in the registry for a language that is
+new to it. Office watches the registry functions of its process and compares
+names with _wcsicmp() while it does, so the two called each other until the
+stack was full, and Outlook ended.
+---
+diff --git a/dlls/msvcrt/wcs.c b/dlls/msvcrt/wcs.c
+index 9ad7181..8a7b203 100644
+--- a/dlls/msvcrt/wcs.c
++++ b/dlls/msvcrt/wcs.c
+@@ -87,6 +87,13 @@ wchar_t* CDECL _wcsdup( const wchar_t* str )
+   return ret;
+ }
+ 
++/* Native asks LCMapStringW() for other characters only. Programs that watch the
++ * functions it calls in turn, and compare names while they do, depend on that. */
++static inline BOOL case_from_table(pthreadlocinfo locinfo, wint_t c)
++{
++    return c < (locinfo->lc_codepage == CP_UTF8 ? 0x80 : 0x100);
++}
++
+ /*********************************************************************
+  *              _towlower_l (MSVCRT.@)
+  */
+@@ -106,6 +113,9 @@ wint_t CDECL _towlower_l(wint_t c, _locale_t locale)
+         return c;
+     }
+ 
++    if(case_from_table(locinfo, c))
++        return (MSVCRT__pwctype[c] & _UPPER) && !(locinfo->pctype[c] & _LEADBYTE) ? locinfo->pclmap[c] : c;
++
+     if(!LCMapStringW(locinfo->lc_handle[LC_CTYPE], LCMAP_LOWERCASE, &c, 1, &ret, 1))
+         return c;
+     return ret;
+@@ -2933,6 +2943,9 @@ wint_t CDECL _towupper_l(wint_t c, _locale_t locale)
+         return c;
+     }
+ 
++    if(case_from_table(locinfo, c))
++        return (MSVCRT__pwctype[c] & _LOWER) && !(locinfo->pctype[c] & _LEADBYTE) ? locinfo->pcumap[c] : c;
++
+     if(!LCMapStringW(locinfo->lc_handle[LC_CTYPE], LCMAP_UPPERCASE, &c, 1, &ret, 1))
+         return c;
+     return ret;

@@ -153,3 +153,14 @@ needed_by = "Outlook (its entry in the menu)"
 test = "probes/menuservice.c"
 engines = ["wine", "proton"]
 reviewed = "2026-12-28"
+
+[[patch]]
+file = "0014-msvcrt-take-single-byte-characters-from-the-table.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Outlook ended by itself, at random: comparing two names looked in the registry, and Office compares names whenever the registry is asked, until the stack was full."
+needed_by = "Outlook"
+test = "probes/casehook.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"

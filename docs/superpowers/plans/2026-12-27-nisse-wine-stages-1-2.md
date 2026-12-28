@@ -182,7 +182,7 @@ What is known already, in the order it was met. Each still goes through the loop
 | Office's registry stays empty | `RegRestoreKeyW`, `NtRestoreKey` | FIRST prove with a trace that the installer calls it. Then write it: read a registry file by its public format and make its keys |
 | Crash in the main window | `dcomp`: `CompositionPath`, `CreateRoundedRectangleGeometry` | likely, not proven; may need more of that library than one function |
 
-**Where this stands (2026-12-28).** Patches 0001 to 0013 are in. On a computer with a real graphics card (the HTPC, on an invisible screen) Office installed from nothing in 20 minutes with
+**Where this stands (2026-12-28).** Patches 0001 to 0014 are in. On a computer with a real graphics card (the HTPC, on an invisible screen) Office installed from nothing in 20 minutes with
 exit code 0, and Outlook opened with all of its text. Bert allowed pressing Accept in test installations (2026-12-28). In the test machine
 (no graphics card) Outlook opens its main window, but its text and icons are missing. None of the rows above was needed as it was expected; each fault was found by a trace and measured on
 Windows first (`packaging/rpm/nisse-wine-engine/probes/`: the program, and what Windows 11 answers in `*.windows`).
@@ -201,8 +201,10 @@ Still open, in the order it was met:
 - `office_check.py` runs in the test machine, which has no card: it can judge the windows, not the text.
 - After Outlook was ended from outside it asks about safe mode at the next start.
 - A new class of Windows Runtime is known to a folder only after its update (`wineboot -u`), which Wine does by itself when the engine's `wine.inf` is newer. Check that with the package.
-- On the HTPC Outlook ends a few seconds after its main window is there: the stack overflows in several threads at once. In the test machine it does not, in the same window. Being measured
-  (`stackwatch.py` in the workshop); differences are the card with DXVK, and that Wine Mono is missing there.
+- Solved 2026-12-28, Outlook ended by itself a few seconds after its main window was there, on the HTPC every time and in the test machine never: `_wcsicmp` asked `LCMapStringW` for every
+  character, that looks in the registry for a language that is new to it ("en"), and Office compares names with `_wcsicmp` whenever the registry is asked. The two called each other until the stack
+  was full. It depends on which thread asks first, so it could have come on any computer. Windows takes the first 256 characters from a table, measured from outside (0014, `probes/casehook.c`).
+  Two guesses before that were wrong: the language of the desktop, and that Windows does not open the registry there (it does).
 - Outlook without a license opens, shows its folders, closes and opens again, but refuses to make a message ("The operation failed", and its red bar says why). So `office_check.py` no longer asks
   for a message in Drafts; writing, sending and receiving belong to Bert's sign-in test.
 - Solved 2026-12-28, no Windows program got into nisse's menu: a message that arrived while Wine's `winemenubuilder` waited was taken for a failure (0012), and Office's service, which makes the

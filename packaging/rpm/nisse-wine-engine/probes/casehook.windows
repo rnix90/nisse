@@ -1,0 +1,170 @@
+ucrtbase, C: set
+  _wcsicmp of plain letters 0, asked 0; with a locale of its own 0, asked 0
+  0041: lower 0061 asked 0, upper 0041 asked 0
+  0069: lower 0069 asked 0, upper 0049 asked 0
+  005c: lower 005c asked 0, upper 005c asked 0
+  0080: lower 0080 asked 0, upper 0080 asked 0
+  00b5: lower 00b5 asked 0, upper 00b5 asked 0
+  00c4: lower 00c4 asked 0, upper 00c4 asked 0
+  00e4: lower 00e4 asked 0, upper 00e4 asked 0
+  00ff: lower 00ff asked 0, upper 00ff asked 0
+  0130: lower 0130 asked 0, upper 0130 asked 0
+  0141: lower 0141 asked 0, upper 0141 asked 0
+  0142: lower 0142 asked 0, upper 0142 asked 0
+  0410: lower 0410 asked 0, upper 0410 asked 0
+ucrtbase, en-US: set
+  _wcsicmp of plain letters 0, asked 0; with a locale of its own 0, asked 0
+  0041: lower 0061 asked 0, upper 0041 asked 0
+  0069: lower 0069 asked 0, upper 0049 asked 0
+  005c: lower 005c asked 0, upper 005c asked 0
+  0080: lower 0080 asked 0, upper 0080 asked 0
+  00b5: lower 00b5 asked 0, upper 00b5 asked 0
+  00c4: lower 00e4 asked 0, upper 00c4 asked 0
+  00e4: lower 00e4 asked 0, upper 00c4 asked 0
+  00ff: lower 00ff asked 0, upper 009f asked 0
+  0130: lower 0130 asked 1, upper 0130 asked 1
+  0141: lower 0142 asked 1, upper 0141 asked 1
+  0142: lower 0142 asked 1, upper 0141 asked 1
+  0410: lower 0430 asked 1, upper 0410 asked 1
+ucrtbase, English_United States.1252: set
+  _wcsicmp of plain letters 0, asked 0; with a locale of its own 0, asked 0
+  0041: lower 0061 asked 0, upper 0041 asked 0
+  0069: lower 0069 asked 0, upper 0049 asked 0
+  005c: lower 005c asked 0, upper 005c asked 0
+  0080: lower 0080 asked 0, upper 0080 asked 0
+  00b5: lower 00b5 asked 0, upper 00b5 asked 0
+  00c4: lower 00e4 asked 0, upper 00c4 asked 0
+  00e4: lower 00e4 asked 0, upper 00c4 asked 0
+  00ff: lower 00ff asked 0, upper 009f asked 0
+  0130: lower 0130 asked 1, upper 0130 asked 1
+  0141: lower 0142 asked 1, upper 0141 asked 1
+  0142: lower 0142 asked 1, upper 0141 asked 1
+  0410: lower 0430 asked 1, upper 0410 asked 1
+ucrtbase, German_Germany.1252: set
+  _wcsicmp of plain letters 0, asked 0; with a locale of its own 0, asked 0
+  0041: lower 0061 asked 0, upper 0041 asked 0
+  0069: lower 0069 asked 0, upper 0049 asked 0
+  005c: lower 005c asked 0, upper 005c asked 0
+  0080: lower 0080 asked 0, upper 0080 asked 0
+  00b5: lower 00b5 asked 0, upper 00b5 asked 0
+  00c4: lower 00e4 asked 0, upper 00c4 asked 0
+  00e4: lower 00e4 asked 0, upper 00c4 asked 0
+  00ff: lower 00ff asked 0, upper 009f asked 0
+  0130: lower 0130 asked 1, upper 0130 asked 1
+  0141: lower 0142 asked 1, upper 0141 asked 1
+  0142: lower 0142 asked 1, upper 0141 asked 1
+  0410: lower 0430 asked 1, upper 0410 asked 1
+ucrtbase, .UTF-8: set
+  _wcsicmp of plain letters 0, asked 0; with a locale of its own 0, asked 0
+  0041: lower 0061 asked 0, upper 0041 asked 0
+  0069: lower 0069 asked 0, upper 0049 asked 0
+  005c: lower 005c asked 0, upper 005c asked 0
+  0080: lower 0080 asked 1, upper 0080 asked 1
+  00b5: lower 00b5 asked 1, upper 00b5 asked 1
+  00c4: lower 00e4 asked 1, upper 00c4 asked 1
+  00e4: lower 00e4 asked 1, upper 00c4 asked 1
+  00ff: lower 00ff asked 1, upper 0178 asked 1
+  0130: lower 0130 asked 1, upper 0130 asked 1
+  0141: lower 0142 asked 1, upper 0141 asked 1
+  0142: lower 0142 asked 1, upper 0141 asked 1
+  0410: lower 0430 asked 1, upper 0410 asked 1
+ucrtbase, Russian_Russia.1251: set
+  _wcsicmp of plain letters 0, asked 0; with a locale of its own 0, asked 0
+  0041: lower 0061 asked 0, upper 0041 asked 0
+  0069: lower 0069 asked 0, upper 0049 asked 0
+  005c: lower 005c asked 0, upper 005c asked 0
+  0080: lower 0080 asked 0, upper 0080 asked 0
+  00b5: lower 00b5 asked 0, upper 00b5 asked 0
+  00c4: lower 00e4 asked 0, upper 00c4 asked 0
+  00e4: lower 00e4 asked 0, upper 00c4 asked 0
+  00ff: lower 00ff asked 0, upper 00df asked 0
+  0130: lower 0130 asked 1, upper 0130 asked 1
+  0141: lower 0142 asked 1, upper 0141 asked 1
+  0142: lower 0142 asked 1, upper 0141 asked 1
+  0410: lower 0430 asked 1, upper 0410 asked 1
+ucrtbase, Japanese_Japan.932: set
+  _wcsicmp of plain letters 0, asked 0; with a locale of its own 0, asked 0
+  0041: lower 0061 asked 0, upper 0041 asked 0
+  0069: lower 0069 asked 0, upper 0049 asked 0
+  005c: lower 005c asked 0, upper 005c asked 0
+  0080: lower 0080 asked 0, upper 0080 asked 0
+  00b5: lower 00b5 asked 0, upper 00b5 asked 0
+  00c4: lower 00c4 asked 0, upper 00c4 asked 0
+  00e4: lower 00e4 asked 0, upper 00e4 asked 0
+  00ff: lower 00ff asked 0, upper 00ff asked 0
+  0130: lower 0130 asked 1, upper 0130 asked 1
+  0141: lower 0142 asked 1, upper 0141 asked 1
+  0142: lower 0142 asked 1, upper 0141 asked 1
+  0410: lower 0430 asked 1, upper 0410 asked 1
+msvcrt, C: set
+  _wcsicmp of plain letters 0, asked 0; with a locale of its own 0, asked 0
+  0041: lower 0061 asked 0, upper 0041 asked 0
+  0069: lower 0069 asked 0, upper 0049 asked 0
+  005c: lower 005c asked 0, upper 005c asked 0
+  0080: lower 0080 asked 0, upper 0080 asked 0
+  00b5: lower 00b5 asked 0, upper 00b5 asked 0
+  00c4: lower 00c4 asked 0, upper 00c4 asked 0
+  00e4: lower 00e4 asked 0, upper 00e4 asked 0
+  00ff: lower 00ff asked 0, upper 00ff asked 0
+  0130: lower 0130 asked 0, upper 0130 asked 0
+  0141: lower 0141 asked 0, upper 0141 asked 0
+  0142: lower 0142 asked 0, upper 0142 asked 0
+  0410: lower 0410 asked 0, upper 0410 asked 0
+msvcrt, en-US: not known
+msvcrt, English_United States.1252: set
+  _wcsicmp of plain letters 0, asked 0; with a locale of its own 0, asked 0
+  0041: lower 0061 asked 0, upper 0041 asked 0
+  0069: lower 0069 asked 0, upper 0049 asked 0
+  005c: lower 005c asked 0, upper 005c asked 0
+  0080: lower 0080 asked 0, upper 0080 asked 0
+  00b5: lower 00b5 asked 0, upper 00b5 asked 0
+  00c4: lower 00e4 asked 0, upper 00c4 asked 0
+  00e4: lower 00e4 asked 0, upper 00c4 asked 0
+  00ff: lower 00ff asked 0, upper 009f asked 0
+  0130: lower 0130 asked 1, upper 0130 asked 1
+  0141: lower 0142 asked 1, upper 0141 asked 1
+  0142: lower 0142 asked 1, upper 0141 asked 1
+  0410: lower 0430 asked 1, upper 0410 asked 1
+msvcrt, German_Germany.1252: set
+  _wcsicmp of plain letters 0, asked 0; with a locale of its own 0, asked 0
+  0041: lower 0061 asked 0, upper 0041 asked 0
+  0069: lower 0069 asked 0, upper 0049 asked 0
+  005c: lower 005c asked 0, upper 005c asked 0
+  0080: lower 0080 asked 0, upper 0080 asked 0
+  00b5: lower 00b5 asked 0, upper 00b5 asked 0
+  00c4: lower 00e4 asked 0, upper 00c4 asked 0
+  00e4: lower 00e4 asked 0, upper 00c4 asked 0
+  00ff: lower 00ff asked 0, upper 009f asked 0
+  0130: lower 0130 asked 1, upper 0130 asked 1
+  0141: lower 0142 asked 1, upper 0141 asked 1
+  0142: lower 0142 asked 1, upper 0141 asked 1
+  0410: lower 0430 asked 1, upper 0410 asked 1
+msvcrt, .UTF-8: not known
+msvcrt, Russian_Russia.1251: set
+  _wcsicmp of plain letters 0, asked 0; with a locale of its own 0, asked 0
+  0041: lower 0061 asked 0, upper 0041 asked 0
+  0069: lower 0069 asked 0, upper 0049 asked 0
+  005c: lower 005c asked 0, upper 005c asked 0
+  0080: lower 0080 asked 0, upper 0080 asked 0
+  00b5: lower 00b5 asked 0, upper 00b5 asked 0
+  00c4: lower 00e4 asked 0, upper 00c4 asked 0
+  00e4: lower 00e4 asked 0, upper 00c4 asked 0
+  00ff: lower 00ff asked 0, upper 00df asked 0
+  0130: lower 0130 asked 1, upper 0130 asked 1
+  0141: lower 0142 asked 1, upper 0141 asked 1
+  0142: lower 0142 asked 1, upper 0141 asked 1
+  0410: lower 0430 asked 1, upper 0410 asked 1
+msvcrt, Japanese_Japan.932: set
+  _wcsicmp of plain letters 0, asked 0; with a locale of its own 0, asked 0
+  0041: lower 0061 asked 0, upper 0041 asked 0
+  0069: lower 0069 asked 0, upper 0049 asked 0
+  005c: lower 005c asked 0, upper 005c asked 0
+  0080: lower 0080 asked 0, upper 0080 asked 0
+  00b5: lower 00b5 asked 0, upper 00b5 asked 0
+  00c4: lower 00c4 asked 0, upper 00c4 asked 0
+  00e4: lower 00e4 asked 0, upper 0020 asked 0
+  00ff: lower 00ff asked 0, upper 00ff asked 0
+  0130: lower 0130 asked 1, upper 0130 asked 1
+  0141: lower 0142 asked 1, upper 0141 asked 1
+  0142: lower 0142 asked 1, upper 0141 asked 1
+  0410: lower 0430 asked 1, upper 0410 asked 1
