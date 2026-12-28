@@ -131,3 +131,14 @@ needed_by = "Outlook (its text and icons, with DXVK)"
 test = "probes/sharetex.c"
 engines = ["wine"]
 reviewed = "2026-12-28"
+
+[[patch]]
+file = "0012-winemenubuilder-keep-waiting-when-a-message-arrives.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "No Windows program got an entry in the menu: a message that arrived while Wine waited for its turn was taken for a failure."
+needed_by = "Outlook (its entry in the menu), and every other Windows program"
+test = "probes/menuentry.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"

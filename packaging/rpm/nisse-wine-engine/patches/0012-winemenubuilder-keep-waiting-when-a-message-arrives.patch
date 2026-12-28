@@ -1,0 +1,80 @@
+Subject: [PATCH] winemenubuilder: Keep waiting when a message arrives.
+
+A message that arrives while it waits for its turn ends the wait as well, and
+was taken for a failure: the program then got no menu entry. Under Plasma that
+happened every time, with the Wayland driver and with the X11 one.
+---
+diff --git a/programs/winemenubuilder/winemenubuilder.c b/programs/winemenubuilder/winemenubuilder.c
+index bed26d5..a5abc4e 100644
+--- a/programs/winemenubuilder/winemenubuilder.c
++++ b/programs/winemenubuilder/winemenubuilder.c
+@@ -2211,6 +2211,24 @@ static BOOL generate_associations(const WCHAR *packages_dir, const WCHAR *applic
+     return hasChanged;
+ }
+ 
++/* A message that arrives meanwhile ends the wait too, and does not mean that it failed. */
++static BOOL wait_for_object( HANDLE object )
++{
++    DWORD ret;
++    MSG msg;
++
++    while ((ret = MsgWaitForMultipleObjects( 1, &object, FALSE, INFINITE, QS_ALLINPUT )) == WAIT_OBJECT_0 + 1)
++    {
++        while (PeekMessageW( &msg, NULL, 0, 0, PM_REMOVE ))
++        {
++            TranslateMessage( &msg );
++            DispatchMessageW( &msg );
++        }
++    }
++
++    return ret == WAIT_OBJECT_0;
++}
++
+ static BOOL InvokeShellLinker( IShellLinkW *sl, LPCWSTR link, BOOL bWait )
+ {
+     WCHAR *icon_name, *link_name;
+@@ -2302,9 +2320,9 @@ static BOOL InvokeShellLinker( IShellLinkW *sl, LPCWSTR link, BOOL bWait )
+ 
+     /* building multiple menus concurrently has race conditions */
+     hsem = CreateSemaphoreA( NULL, 1, 1, "winemenubuilder_semaphore");
+-    if( WAIT_OBJECT_0 != MsgWaitForMultipleObjects( 1, &hsem, FALSE, INFINITE, QS_ALLINPUT ) )
++    if (!wait_for_object( hsem ))
+     {
+-        WINE_ERR("failed wait for semaphore\n");
++        WINE_ERR("failed wait for semaphore, error %ld\n", GetLastError());
+         goto cleanup;
+     }
+ 
+@@ -2418,9 +2436,9 @@ static BOOL InvokeShellLinkerForURL( IUniformResourceLocatorW *url, LPCWSTR link
+     }
+ 
+     hSem = CreateSemaphoreA( NULL, 1, 1, "winemenubuilder_semaphore");
+-    if( WAIT_OBJECT_0 != MsgWaitForMultipleObjects( 1, &hSem, FALSE, INFINITE, QS_ALLINPUT ) )
++    if (!wait_for_object( hSem ))
+     {
+-        WINE_ERR("failed wait for semaphore\n");
++        WINE_ERR("failed wait for semaphore, error %ld\n", GetLastError());
+         goto cleanup;
+     }
+     if (in_desktop_dir(csidl))
+@@ -2475,7 +2493,7 @@ static BOOL WaitForParentProcess( void )
+         goto done;
+     }
+ 
+-    if (MsgWaitForMultipleObjects( 1, &hprocess, FALSE, INFINITE, QS_ALLINPUT ) == WAIT_OBJECT_0)
++    if (wait_for_object( hprocess ))
+         ret = TRUE;
+     else
+         WINE_ERR("Unable to wait for parent process, error %ld\n", GetLastError());
+@@ -2612,9 +2630,9 @@ static void RefreshFileTypeAssociations(void)
+     BOOL hasChanged;
+ 
+     hSem = CreateSemaphoreA( NULL, 1, 1, "winemenubuilder_semaphore");
+-    if( WAIT_OBJECT_0 != MsgWaitForMultipleObjects( 1, &hSem, FALSE, INFINITE, QS_ALLINPUT ) )
++    if (!wait_for_object( hSem ))
+     {
+-        WINE_ERR("failed wait for semaphore\n");
++        WINE_ERR("failed wait for semaphore, error %ld\n", GetLastError());
+         CloseHandle(hSem);
+         return;
+     }
