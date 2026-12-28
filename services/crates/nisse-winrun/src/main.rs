@@ -87,7 +87,7 @@ fn main() {
                 // the program ended with an error: the doctor (N-927e) reads the log; a protection that explains it is said plainly
                 match out.notice {
                     Some(notice) => tell("May Not Work Here", &notice),
-                    None => tell("Windows Program Stopped", nisse_winrun::GENERAL_FAILURE_NOTICE),
+                    None => tell("Windows Program Stopped", &launcher.failure_notice(&file)),
                 }
                 failed = true;
             }

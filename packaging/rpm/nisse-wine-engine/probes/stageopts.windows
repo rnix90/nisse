@@ -1,0 +1,19 @@
+options 00000000
+interface 1
+name Windows.Management.Deployment.StagePackageOptions
+DependencyPackageUris        00000000 object
+TargetVolume                 00000000 null
+OptionalPackageFamilyNames   00000000 object
+OptionalPackageUris          00000000 object
+RelatedPackageUris           00000000 object
+ExternalLocationUri          00000000 null
+StubPackageOption            00000000 0
+  set to 2                   00000000 2
+  set to 9                   00000000 9
+DeveloperMode                00000000 0 set 00000000 1
+ForceUpdateFromAnyVersion    00000000 0 set 00000000 1
+InstallAllResources          00000000 0 set 00000000 1
+RequiredContentGroupOnly     00000000 0 set 00000000 1
+StageInPlace                 00000000 0 set 00000000 1
+AllowUnsigned                00000000 0 set 00000000 1
+manager 00000000 version 9 1

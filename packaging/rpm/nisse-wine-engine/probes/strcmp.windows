@@ -1,0 +1,112 @@
+--- MSXML 6
+namespaces 00000000
+ms:string-compare('a', 'a')                                    0
+ms:string-compare('a', 'b')                                    less
+ms:string-compare('b', 'a')                                    more
+ms:string-compare('a', 'A')                                    less
+ms:string-compare('A', 'a')                                    more
+ms:string-compare('A', 'b')                                    less
+ms:string-compare('a', 'B')                                    less
+ms:string-compare('a', 'A', '')                                less
+ms:string-compare('a', 'A', 'en-US')                           less
+ms:string-compare('a', 'A', 'xx-nothing')                      80004005
+ms:string-compare('a', 'A', '', 'i')                           0
+ms:string-compare('A', 'a', '', 'i')                           0
+ms:string-compare('a', 'B', '', 'i')                           less
+ms:string-compare('B', 'a', '', 'i')                           more
+ms:string-compare('a', 'A', 'en-US', 'i')                      0
+ms:string-compare('a', 'A', '', 'u')                           more
+ms:string-compare('A', 'a', '', 'u')                           less
+ms:string-compare('a', 'B', '', 'u')                           less
+ms:string-compare('b', 'A', '', 'u')                           more
+ms:string-compare('a', 'A', '', 'iu')                          80004005
+ms:string-compare('a', 'A', '', 'ui')                          80004005
+ms:string-compare('a', 'A', '', '')                            less
+ms:string-compare('a', 'A', '', 'x')                           80004005
+ms:string-compare('a', 'A', '', 'I')                           80004005
+ms:string-compare(@v, 'ROOT', '', 'i')                         0
+ms:string-compare(@none, '', '', 'i')                          0
+ms:string-compare(@none, 'x', '', 'i')                         less
+ms:string-compare(., 'text')                                   0
+ms:string-compare(1, '1')                                      0
+ms:string-compare('', '')                                      0
+ms:string-compare('', 'a')                                     less
+ms:string-compare('co-op', 'coop')                             more
+ms:string-compare('a b', 'ab')                                 less
+ms:string-compare('a\b', 'a-b')                                less
+ms:string-compare('~', 'a')                                    more
+ms:string-compare('~', 'z')                                    less
+ms:string-compare('~', 'z', 'sv-SE')                           80004005
+ms:string-compare('~', '~', '', 'i')                           0
+ms:string-compare('a', 'B', 'en')                              less
+ms:string-compare('a', 'B', 'en-GB')                           less
+ms:string-compare('a', 'B', 'EN-us')                           less
+ms:string-compare('a', 'B', 'de-DE')                           80004005
+ms:string-compare('a', 'B', 'de')                              less
+ms:string-compare('a', 'B', 'fr-FR')                           80004005
+ms:string-compare('a', 'B', 'sv-SE')                           80004005
+ms:string-compare('a', 'B', 'ja-JP')                           80004005
+ms:string-compare('a', 'B', 'zh-CN')                           less
+ms:string-compare('a', 'B', ' ')                               80004005
+ms:string-compare('a', 'B', 'en_US')                           80004005
+ms:string-compare('a')                                         80004005
+ms:string-compare('a','a','','i','x')                          80004005
+ms:nothing('a')                                                80004005
+o:string-compare('a','a')                                      80004005
+string-compare('a','a')                                        80004005
+--- MSXML 3
+namespaces 00000000
+ms:string-compare('a', 'a')                                    80004005
+ms:string-compare('a', 'b')                                    80004005
+ms:string-compare('b', 'a')                                    80004005
+ms:string-compare('a', 'A')                                    80004005
+ms:string-compare('A', 'a')                                    80004005
+ms:string-compare('A', 'b')                                    80004005
+ms:string-compare('a', 'B')                                    80004005
+ms:string-compare('a', 'A', '')                                80004005
+ms:string-compare('a', 'A', 'en-US')                           80004005
+ms:string-compare('a', 'A', 'xx-nothing')                      80004005
+ms:string-compare('a', 'A', '', 'i')                           80004005
+ms:string-compare('A', 'a', '', 'i')                           80004005
+ms:string-compare('a', 'B', '', 'i')                           80004005
+ms:string-compare('B', 'a', '', 'i')                           80004005
+ms:string-compare('a', 'A', 'en-US', 'i')                      80004005
+ms:string-compare('a', 'A', '', 'u')                           80004005
+ms:string-compare('A', 'a', '', 'u')                           80004005
+ms:string-compare('a', 'B', '', 'u')                           80004005
+ms:string-compare('b', 'A', '', 'u')                           80004005
+ms:string-compare('a', 'A', '', 'iu')                          80004005
+ms:string-compare('a', 'A', '', 'ui')                          80004005
+ms:string-compare('a', 'A', '', '')                            80004005
+ms:string-compare('a', 'A', '', 'x')                           80004005
+ms:string-compare('a', 'A', '', 'I')                           80004005
+ms:string-compare(@v, 'ROOT', '', 'i')                         80004005
+ms:string-compare(@none, '', '', 'i')                          80004005
+ms:string-compare(@none, 'x', '', 'i')                         80004005
+ms:string-compare(., 'text')                                   80004005
+ms:string-compare(1, '1')                                      80004005
+ms:string-compare('', '')                                      80004005
+ms:string-compare('', 'a')                                     80004005
+ms:string-compare('co-op', 'coop')                             80004005
+ms:string-compare('a b', 'ab')                                 80004005
+ms:string-compare('a\b', 'a-b')                                80004005
+ms:string-compare('~', 'a')                                    80004005
+ms:string-compare('~', 'z')                                    80004005
+ms:string-compare('~', 'z', 'sv-SE')                           80004005
+ms:string-compare('~', '~', '', 'i')                           80004005
+ms:string-compare('a', 'B', 'en')                              80004005
+ms:string-compare('a', 'B', 'en-GB')                           80004005
+ms:string-compare('a', 'B', 'EN-us')                           80004005
+ms:string-compare('a', 'B', 'de-DE')                           80004005
+ms:string-compare('a', 'B', 'de')                              80004005
+ms:string-compare('a', 'B', 'fr-FR')                           80004005
+ms:string-compare('a', 'B', 'sv-SE')                           80004005
+ms:string-compare('a', 'B', 'ja-JP')                           80004005
+ms:string-compare('a', 'B', 'zh-CN')                           80004005
+ms:string-compare('a', 'B', ' ')                               80004005
+ms:string-compare('a', 'B', 'en_US')                           80004005
+ms:string-compare('a')                                         80004005
+ms:string-compare('a','a','','i','x')                          80004005
+ms:nothing('a')                                                80004005
+o:string-compare('a','a')                                      80004005
+string-compare('a','a')                                        80004005

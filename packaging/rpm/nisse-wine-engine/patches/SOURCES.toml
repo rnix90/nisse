@@ -43,3 +43,69 @@ needed_by = "Microsoft Office (installer)"
 test = "probes/sd.c"
 engines = ["wine", "proton"]
 reviewed = "2026-12-27"
+
+[[patch]]
+file = "0004-sppc-answer-like-a-computer-that-knows-no-product.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "A call of a missing licensing function ended Office's installer and Outlook. The answers are the ones of a computer that knows no product: everything stays unlicensed."
+needed_by = "Microsoft Office (installer), Outlook"
+test = "probes/slquery.c, probes/license.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"
+
+[[patch]]
+file = "0005-appxdeploymentclient-add-StagePackageOptions.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Office's installer crashed when it offered its companion packages to Windows; now it is told that they cannot be installed, and finishes."
+needed_by = "Microsoft Office (installer)"
+test = "probes/stageopts.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"
+
+[[patch]]
+file = "0006-msxml3-let-an-XPath-function-have-a-prefix.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "A function with a prefix in an XPath query was taken for the name of an element, so no such function could work."
+needed_by = "Outlook (through Office's App-V)"
+test = "probes/strcmp.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"
+
+[[patch]]
+file = "0007-msxml3-add-ms-string-compare-to-XPath.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "App-V looks for folders with ms:string-compare(); without it Office's programs got no virtual environment (error 0x8b10082a)."
+needed_by = "Outlook (through Office's App-V)"
+test = "probes/strcmp.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"
+
+[[patch]]
+file = "0008-combase-implement-CoRegisterActivationFilter.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Office keeps dangerous components out of documents with an activation filter, and ends itself on purpose when it cannot have one."
+needed_by = "Outlook"
+test = "probes/actfilter.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"
+
+[[patch]]
+file = "0009-kernel32-add-SetFileShortName.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Outlook calls it while it starts, and ended because there was no such function."
+needed_by = "Outlook"
+test = "probes/shortname.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"

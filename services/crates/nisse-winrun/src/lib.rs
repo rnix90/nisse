@@ -586,6 +586,14 @@ impl Launcher {
         &self.store
     }
 
+    /// What is said when a program stopped with an error and no list explains it. A program with a recipe is known: it is named, and it is no game.
+    pub fn failure_notice(&self, file: &Path) -> String {
+        match recipe::Recipes::load(&self.recipes).find(file) {
+            Some(r) => format!("{} stopped with an error.", r.title),
+            None => GENERAL_FAILURE_NOTICE.to_string(),
+        }
+    }
+
     /// The runner for a program (see `choose`).
     pub fn runner_for(&self, exe: &Path) -> Runner {
         choose(&self.store.record(exe).runs, &self.runners())

@@ -1,0 +1,100 @@
+open                                         00000000
+list 0 of 0                                  00000000 a list of what is there
+list 1 of 0                                  c004f012 count 77 untouched
+list 2 of 0                                  c004f016 count 77 untouched
+list 3 of 0                                  c004f012 count 77 untouched
+list 4 of 0                                  c004f016 count 77 untouched
+list 5 of 0                                  c004f012 count 77 untouched
+list 6 of 0                                  c004f012 count 77 untouched
+list 7 of 0                                  c004f016 count 77 untouched
+list 8 of 0                                  80070057 count 77 untouched
+list 0 of 1                                  c004f012 count 77 untouched
+list 1 of 1                                  00000000 a list of what is there
+list 2 of 1                                  c004f016 count 77 untouched
+list 3 of 1                                  c004f012 count 77 untouched
+list 4 of 1                                  c004f012 count 77 untouched
+list 5 of 1                                  c004f016 count 77 untouched
+list 6 of 1                                  c004f016 count 77 untouched
+list 7 of 1                                  c004f016 count 77 untouched
+list 8 of 1                                  80070057 count 77 untouched
+list 0 of 2                                  c004f016 count 77 untouched
+list 1 of 2                                  c004f016 count 77 untouched
+list 2 of 2                                  c004f016 count 77 untouched
+list 3 of 2                                  c004f012 count 77 untouched
+list 4 of 2                                  c004f016 count 77 untouched
+list 5 of 2                                  c004f016 count 77 untouched
+list 6 of 2                                  c004f016 count 77 untouched
+list 7 of 2                                  c004f016 count 77 untouched
+list 8 of 2                                  80070057 count 77 untouched
+list 0 of 3                                  c004f016 count 77 untouched
+list 1 of 3                                  c004f016 count 77 untouched
+list 2 of 3                                  c004f012 count 77 untouched
+list 3 of 3                                  00000000 a list of what is there
+list 4 of 3                                  c004f016 count 77 untouched
+list 5 of 3                                  c004f016 count 77 untouched
+list 6 of 3                                  c004f016 count 77 untouched
+list 7 of 3                                  c004f016 count 77 untouched
+list 8 of 3                                  80070057 count 77 untouched
+list 0 of 4                                  c004f016 count 77 untouched
+list 1 of 4                                  c004f016 count 77 untouched
+list 2 of 4                                  c004f016 count 77 untouched
+list 3 of 4                                  c004f016 count 77 untouched
+list 4 of 4                                  c004f016 count 77 untouched
+list 5 of 4                                  c004f016 count 77 untouched
+list 6 of 4                                  c004f016 count 77 untouched
+list 7 of 4                                  c004f014 count 77 untouched
+list 8 of 4                                  80070057 count 77 untouched
+list 0 of 5                                  c004f016 count 77 untouched
+list 1 of 5                                  c004f016 count 77 untouched
+list 2 of 5                                  c004f016 count 77 untouched
+list 3 of 5                                  c004f016 count 77 untouched
+list 4 of 5                                  c004f016 count 77 untouched
+list 5 of 5                                  c004f016 count 77 untouched
+list 6 of 5                                  c004f016 count 77 untouched
+list 7 of 5                                  c004f016 count 77 untouched
+list 8 of 5                                  80070057 count 77 untouched
+list 0 of 6                                  c004f016 count 77 untouched
+list 1 of 6                                  c004f016 count 77 untouched
+list 2 of 6                                  c004f016 count 77 untouched
+list 3 of 6                                  c004f016 count 77 untouched
+list 4 of 6                                  c004f016 count 77 untouched
+list 5 of 6                                  c004f016 count 77 untouched
+list 6 of 6                                  c004f016 count 77 untouched
+list 7 of 6                                  c004f016 count 77 untouched
+list 8 of 6                                  80070057 count 77 untouched
+list 0 of 7                                  c004f016 count 77 untouched
+list 1 of 7                                  c004f016 count 77 untouched
+list 2 of 7                                  c004f016 count 77 untouched
+list 3 of 7                                  c004f016 count 77 untouched
+list 4 of 7                                  c004f016 count 77 untouched
+list 5 of 7                                  c004f016 count 77 untouched
+list 6 of 7                                  c004f016 count 77 untouched
+list 7 of 7                                  c004f012 count 77 untouched
+list 8 of 7                                  80070057 count 77 untouched
+list 0 of 8                                  80070057 count 77 untouched
+list 1 of 8                                  80070057 count 77 untouched
+list 2 of 8                                  80070057 count 77 untouched
+list 3 of 8                                  80070057 count 77 untouched
+list 4 of 8                                  80070057 count 77 untouched
+list 5 of 8                                  80070057 count 77 untouched
+list 6 of 8                                  80070057 count 77 untouched
+list 7 of 8                                  80070057 count 77 untouched
+list 8 of 8                                  80070057 count 77 untouched
+list, no count                               80070057
+list, no result                              80070057
+status of the program                        c004f015 count 77 untouched
+status of the product                        80070057 count 77 untouched
+status of both                               c004f015 count 77 untouched
+status of neither                            c004f002 count 77 untouched
+product value                                c004f012 type 77 size 77 untouched
+key value                                    c004f014 type 77 size 77 untouched
+license value                                c004f012 type 77 size 77 untouched
+license                                      c004f011 type 77 size 77 untouched
+service value nobody has                     c004f012 type 77 size 77 untouched
+policy nobody has                            c004f013 type 77 size 77 untouched
+policy number nobody has                     c004f013 77
+program value                                c004f012 type 77 size 77 untouched
+keys of the product                          c004f012 count 77 untouched
+use the program                              c004f015
+status after that                            c004f002 count 77 untouched
+policies of the program                      c004f072 untouched

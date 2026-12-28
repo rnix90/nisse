@@ -1,0 +1,345 @@
+Subject: [PATCH] sppc: Answer the licensing functions like a computer that knows no product.
+
+Most of them were missing, and a call of a missing function ends the program.
+Office's installer hands over its license files and lists what is in them, and
+its programs ask about their policies.
+
+The files are kept as they come, under an id made from their contents. Nothing is
+granted by that: there is no key and no activation here, every product stays
+unlicensed, and what cannot be done says so. The person signs in to Microsoft in
+Office's own window.
+
+What Windows 11 answers about a program it does not know was measured with
+probes/slquery.c; probes/license.c checks the store.
+---
+diff --git a/dlls/sppc/Makefile.in b/dlls/sppc/Makefile.in
+index e9209fe..e507c22 100644
+--- a/dlls/sppc/Makefile.in
++++ b/dlls/sppc/Makefile.in
+@@ -1,5 +1,6 @@
+ EXTRADEFS = -D_SLC_
+ MODULE    = sppc.dll
++IMPORTS   = bcrypt
+ 
+ EXTRADLLFLAGS = -Wb,--prefer-native
+ 
+diff --git a/dlls/sppc/sppc.c b/dlls/sppc/sppc.c
+index 6bc3526..861fd31 100644
+--- a/dlls/sppc/sppc.c
++++ b/dlls/sppc/sppc.c
+@@ -23,6 +23,7 @@
+ #include "windef.h"
+ #include "winbase.h"
+ #include "winternl.h"
++#include "bcrypt.h"
+ #include "wine/debug.h"
+ 
+ #include "slpublic.h"
+@@ -33,9 +34,14 @@ WINE_DEFAULT_DEBUG_CHANNEL(slc);
+ HRESULT WINAPI SLGetLicensingStatusInformation(HSLC handle, const SLID *app, const SLID *product,
+                                                LPCWSTR name, UINT *count, SL_LICENSING_STATUS **status)
+ {
+-    FIXME("(%p %p %p %s %p %p) stub\n", handle, app, product, debugstr_w(name), count, status );
++    FIXME("(%p %s %s %s %p %p) no product is known\n", handle, wine_dbgstr_guid(app), wine_dbgstr_guid(product),
++          debugstr_w(name), count, status);
+ 
+-    return SL_E_RIGHT_NOT_CONSUMED;
++    if (!count || !status)
++        return E_INVALIDARG;
++    if (app)
++        return SL_E_PRODUCT_SKU_NOT_INSTALLED;
++    return product ? E_INVALIDARG : SL_E_RIGHT_NOT_CONSUMED;
+ }
+ 
+ HRESULT WINAPI SLOpen(HSLC *handle)
+@@ -66,3 +72,185 @@ HRESULT WINAPI SLPersistApplicationPolicies(const SLID *app, const SLID *product
+ 
+     return S_OK;
+ }
++
++/* The licenses of a program are kept as files, each under an id made from its contents.
++ * Nothing is granted by that: there is no product key and no activation here, so every product stays unlicensed. */
++static HRESULT write_license(const WCHAR *path, const BYTE *license, UINT size)
++{
++    HRESULT hr = S_OK;
++    DWORD written;
++    HANDLE file;
++
++    file = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
++    if (file == INVALID_HANDLE_VALUE)
++        return HRESULT_FROM_WIN32(GetLastError());
++    if (!WriteFile(file, license, size, &written, NULL))
++        hr = HRESULT_FROM_WIN32(GetLastError());
++    else if (written != size)
++        hr = HRESULT_FROM_WIN32(ERROR_WRITE_FAULT);
++    CloseHandle(file);
++    if (FAILED(hr))
++        DeleteFileW(path);
++    return hr;
++}
++
++HRESULT WINAPI SLInstallLicense(HSLC handle, UINT size, const BYTE *license, SLID *file_id)
++{
++    static const WCHAR *dirs[] = { L"\\spp", L"\\store", L"\\licenses" };
++    WCHAR path[MAX_PATH + 80];
++    BYTE hash[16];
++    NTSTATUS status;
++    HRESULT hr;
++    UINT i, len;
++
++    TRACE("(%p %u %p %p)\n", handle, size, license, file_id);
++
++    if (!handle || !size || !license || !file_id)
++        return E_INVALIDARG;
++
++    status = BCryptHash(BCRYPT_MD5_ALG_HANDLE, NULL, 0, (UCHAR *)license, size, hash, sizeof(hash));
++    if (status)
++        return HRESULT_FROM_NT(status);
++
++    len = GetSystemDirectoryW(path, MAX_PATH);
++    if (!len || len >= MAX_PATH)
++        return E_FAIL;
++    for (i = 0; i < ARRAY_SIZE(dirs); i++)
++    {
++        wcscat(path, dirs[i]);
++        if (!CreateDirectoryW(path, NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
++            return HRESULT_FROM_WIN32(GetLastError());
++    }
++    wcscat(path, L"\\");
++    for (i = 0, len = wcslen(path); i < sizeof(hash); i++)
++        len += swprintf(path + len, ARRAY_SIZE(path) - len, L"%02x", hash[i]);
++    wcscpy(path + len, L".xrm-ms");
++
++    if (FAILED(hr = write_license(path, license, size)))
++        return hr;
++    memcpy(file_id, hash, sizeof(*file_id));
++    return S_OK;
++}
++
++/* which ids can be asked for an id of another kind; everything else is refused */
++static BOOL is_supported_query(SLIDTYPE from, SLIDTYPE to)
++{
++    switch (from)
++    {
++    case SL_ID_APPLICATION:
++        return to == SL_ID_APPLICATION || to == SL_ID_PRODUCT_SKU || to == SL_ID_LICENSE
++                || to == SL_ID_ALL_LICENSES || to == SL_ID_ALL_LICENSE_FILES;
++    case SL_ID_PRODUCT_SKU:
++        return to == SL_ID_APPLICATION || to == SL_ID_PRODUCT_SKU || to == SL_ID_LICENSE || to == SL_ID_PKEY;
++    case SL_ID_LICENSE_FILE:
++        return to == SL_ID_LICENSE;
++    case SL_ID_LICENSE:
++        return to == SL_ID_LICENSE_FILE || to == SL_ID_LICENSE;
++    case SL_ID_STORE_TOKEN:
++        return to == SL_ID_STORE_TOKEN;
++    default:
++        return FALSE;
++    }
++}
++
++HRESULT WINAPI SLGetSLIDList(HSLC handle, SLIDTYPE query_type, const SLID *query, SLIDTYPE type, UINT *count, SLID **ids)
++{
++    FIXME("(%p %u %s %u %p %p) no product is known\n", handle, query_type, wine_dbgstr_guid(query), type, count, ids);
++
++    if (!count || !ids || query_type >= SL_ID_LAST || type >= SL_ID_LAST)
++        return E_INVALIDARG;
++    if (query_type == SL_ID_PKEY && type == SL_ID_STORE_TOKEN)
++        return SL_E_PKEY_NOT_INSTALLED;
++    return is_supported_query(query_type, type) ? SL_E_VALUE_NOT_FOUND : SL_E_NOT_SUPPORTED;
++}
++
++HRESULT WINAPI SLGetProductSkuInformation(HSLC handle, const SLID *product, LPCWSTR name, SLDATATYPE *type, UINT *size, BYTE **value)
++{
++    FIXME("(%p %s %s %p %p %p) stub\n", handle, wine_dbgstr_guid(product), debugstr_w(name), type, size, value);
++
++    return SL_E_VALUE_NOT_FOUND;
++}
++
++HRESULT WINAPI SLGetPKeyInformation(HSLC handle, const SLID *key, LPCWSTR name, SLDATATYPE *type, UINT *size, BYTE **value)
++{
++    FIXME("(%p %s %s %p %p %p) stub\n", handle, wine_dbgstr_guid(key), debugstr_w(name), type, size, value);
++
++    return SL_E_PKEY_NOT_INSTALLED;
++}
++
++HRESULT WINAPI SLGetLicenseInformation(HSLC handle, const SLID *license, LPCWSTR name, SLDATATYPE *type, UINT *size, BYTE **value)
++{
++    FIXME("(%p %s %s %p %p %p) stub\n", handle, wine_dbgstr_guid(license), debugstr_w(name), type, size, value);
++
++    return SL_E_VALUE_NOT_FOUND;
++}
++
++HRESULT WINAPI SLGetApplicationInformation(HSLC handle, const SLID *app, LPCWSTR name, SLDATATYPE *type, UINT *size, BYTE **value)
++{
++    FIXME("(%p %s %s %p %p %p) stub\n", handle, wine_dbgstr_guid(app), debugstr_w(name), type, size, value);
++
++    return SL_E_VALUE_NOT_FOUND;
++}
++
++HRESULT WINAPI SLGetServiceInformation(HSLC handle, LPCWSTR name, SLDATATYPE *type, UINT *size, BYTE **value)
++{
++    FIXME("(%p %s %p %p %p) stub\n", handle, debugstr_w(name), type, size, value);
++
++    return SL_E_VALUE_NOT_FOUND;
++}
++
++HRESULT WINAPI SLGetPolicyInformation(HSLC handle, LPCWSTR name, SLDATATYPE *type, UINT *size, BYTE **value)
++{
++    FIXME("(%p %s %p %p %p) stub\n", handle, debugstr_w(name), type, size, value);
++
++    return SL_E_RIGHT_NOT_GRANTED;
++}
++
++HRESULT WINAPI SLGetPolicyInformationDWORD(HSLC handle, LPCWSTR name, DWORD *value)
++{
++    FIXME("(%p %s %p) stub\n", handle, debugstr_w(name), value);
++
++    return SL_E_RIGHT_NOT_GRANTED;
++}
++
++HRESULT WINAPI SLGetLicense(HSLC handle, const SLID *file_id, UINT *size, BYTE **license)
++{
++    FIXME("(%p %s %p %p) stub\n", handle, wine_dbgstr_guid(file_id), size, license);
++
++    return SL_E_LICENSE_FILE_NOT_INSTALLED;
++}
++
++HRESULT WINAPI SLGetInstalledProductKeyIds(HSLC handle, const SLID *product, UINT *count, SLID **ids)
++{
++    FIXME("(%p %s %p %p) stub\n", handle, wine_dbgstr_guid(product), count, ids);
++
++    return SL_E_VALUE_NOT_FOUND;
++}
++
++HRESULT WINAPI SLConsumeRight(HSLC handle, const SLID *app, const SLID *product, LPCWSTR name, void *reserved)
++{
++    FIXME("(%p %s %s %s %p) stub\n", handle, wine_dbgstr_guid(app), wine_dbgstr_guid(product), debugstr_w(name), reserved);
++
++    return SL_E_PRODUCT_SKU_NOT_INSTALLED;
++}
++
++HRESULT WINAPI SLLoadApplicationPolicies(const SLID *app, const SLID *product, DWORD flags, HANDLE *policies)
++{
++    FIXME("(%s %s %#lx %p) stub\n", wine_dbgstr_guid(app), wine_dbgstr_guid(product), flags, policies);
++
++    return SL_E_APPLICATION_POLICIES_MISSING;
++}
++
++HRESULT WINAPI SLSetAuthenticationData(HSLC handle, UINT size, const BYTE *data)
++{
++    FIXME("(%p %u %p) stub\n", handle, size, data);
++
++    return E_NOTIMPL;
++}
++
++HRESULT WINAPI SLGetAuthenticationResult(HSLC handle, UINT *size, BYTE **data)
++{
++    FIXME("(%p %p %p) stub\n", handle, size, data);
++
++    return E_NOTIMPL;
++}
+diff --git a/dlls/sppc/sppc.spec b/dlls/sppc/sppc.spec
+index 6926d4d..646b03d 100644
+--- a/dlls/sppc/sppc.spec
++++ b/dlls/sppc/sppc.spec
+@@ -18,7 +18,7 @@
+ @ stub SLpTriggerServiceWorker
+ @ stub SLpVLActivateProduct
+ @ stdcall SLClose(ptr)
+-@ stub SLConsumeRight
++@ stdcall SLConsumeRight(ptr ptr ptr wstr ptr)
+ @ stub SLDepositMigrationBlob
+ @ stub SLDepositOfflineConfirmationId
+ @ stub SLDepositOfflineConfirmationIdEx
+@@ -29,35 +29,35 @@
+ @ stub SLGenerateOfflineInstallationId
+ @ stub SLGenerateOfflineInstallationIdEx
+ @ stub SLGetActiveLicenseInfo
+-@ stub SLGetApplicationInformation
++@ stdcall SLGetApplicationInformation(ptr ptr wstr ptr ptr ptr)
+ @ stub SLGetApplicationPolicy
+-@ stub SLGetAuthenticationResult
++@ stdcall SLGetAuthenticationResult(ptr ptr ptr)
+ @ stub SLGetEncryptedPIDEx
+ @ stub SLGetGenuineInformation
+-@ stub SLGetInstalledProductKeyIds
+-@ stub SLGetLicense
++@ stdcall SLGetInstalledProductKeyIds(ptr ptr ptr ptr)
++@ stdcall SLGetLicense(ptr ptr ptr ptr)
+ @ stub SLGetLicenseFileId
+-@ stub SLGetLicenseInformation
++@ stdcall SLGetLicenseInformation(ptr ptr wstr ptr ptr ptr)
+ @ stdcall SLGetLicensingStatusInformation(ptr ptr ptr wstr ptr ptr)
+ @ stub SLGetPKeyId
+-@ stub SLGetPKeyInformation
+-@ stub SLGetPolicyInformation
+-@ stub SLGetPolicyInformationDWORD
+-@ stub SLGetProductSkuInformation
+-@ stub SLGetSLIDList
+-@ stub SLGetServiceInformation
+-@ stub SLInstallLicense
++@ stdcall SLGetPKeyInformation(ptr ptr wstr ptr ptr ptr)
++@ stdcall SLGetPolicyInformation(ptr wstr ptr ptr ptr)
++@ stdcall SLGetPolicyInformationDWORD(ptr wstr ptr)
++@ stdcall SLGetProductSkuInformation(ptr ptr wstr ptr ptr ptr)
++@ stdcall SLGetSLIDList(ptr long ptr long ptr ptr)
++@ stdcall SLGetServiceInformation(ptr wstr ptr ptr ptr)
++@ stdcall SLInstallLicense(ptr long ptr ptr)
+ @ stub SLInstallProofOfPurchase
+ @ stub SLInstallProofOfPurchaseEx
+ @ stub SLIsGenuineLocalEx
+-@ stub SLLoadApplicationPolicies
++@ stdcall SLLoadApplicationPolicies(ptr ptr long ptr)
+ @ stdcall SLOpen(ptr)
+ @ stdcall SLPersistApplicationPolicies(ptr ptr long)
+ @ stub SLPersistRTSPayloadOverride
+ @ stub SLReArm
+ @ stub SLRegisterEvent
+ @ stub SLRegisterPlugin
+-@ stub SLSetAuthenticationData
++@ stdcall SLSetAuthenticationData(ptr long ptr)
+ @ stub SLSetCurrentProductKey
+ @ stub SLSetGenuineInformation
+ @ stub SLUninstallLicense
+diff --git a/include/slerror.h b/include/slerror.h
+index 4980a96..9f3c4e6 100644
+--- a/include/slerror.h
++++ b/include/slerror.h
+@@ -20,8 +20,13 @@
+ #define __WINE_SLERROR_H
+ 
+ #define SL_E_RIGHT_NOT_CONSUMED       0xC004F002
++#define SL_E_LICENSE_FILE_NOT_INSTALLED 0xC004F011
+ #define SL_E_VALUE_NOT_FOUND          0xC004F012
+ #define SL_E_RIGHT_NOT_GRANTED        0xC004F013
++#define SL_E_PKEY_NOT_INSTALLED      0xC004F014
++#define SL_E_PRODUCT_SKU_NOT_INSTALLED 0xC004F015
++#define SL_E_NOT_SUPPORTED           0xC004F016
+ #define SL_E_DATATYPE_MISMATCHED      0xC004F01E
++#define SL_E_APPLICATION_POLICIES_MISSING 0xC004F072
+ 
+ #endif /* __WINE_SLERROR_H */
+diff --git a/include/slpublic.h b/include/slpublic.h
+index 97fa8c7..e373370 100644
+--- a/include/slpublic.h
++++ b/include/slpublic.h
+@@ -33,6 +33,19 @@ typedef GUID SLID;
+ 
+ typedef PVOID HSLC;
+ 
++typedef enum _tagSLIDTYPE
++{
++    SL_ID_APPLICATION,
++    SL_ID_PRODUCT_SKU,
++    SL_ID_LICENSE_FILE,
++    SL_ID_LICENSE,
++    SL_ID_PKEY,
++    SL_ID_ALL_LICENSES,
++    SL_ID_ALL_LICENSE_FILES,
++    SL_ID_STORE_TOKEN,
++    SL_ID_LAST
++} SLIDTYPE;
++
+ typedef enum _tagSLDATATYPE
+ {
+     SL_DATA_NONE     = REG_NONE,

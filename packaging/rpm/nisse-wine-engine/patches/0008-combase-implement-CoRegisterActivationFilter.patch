@@ -1,0 +1,256 @@
+Subject: [PATCH] combase: Implement CoRegisterActivationFilter().
+
+A process can have one filter that is asked about every class before COM makes
+it. It can refuse the class or name another one, and it is told whether the class
+comes from a document, a moniker or a file.
+
+Office uses it to keep dangerous components out of documents and mail, and ends
+itself when it cannot have it: Outlook crashed on purpose while it started.
+
+What Windows 11 does was measured with probes/actfilter.c.
+---
+diff --git a/dlls/combase/combase.c b/dlls/combase/combase.c
+index 94e256f..2408323 100644
+--- a/dlls/combase/combase.c
++++ b/dlls/combase/combase.c
+@@ -1579,6 +1579,15 @@ static HRESULT return_multi_qi(IUnknown *unk, DWORD count, MULTI_QI *mqi, BOOL i
+     return fetched == count ? S_OK : CO_S_NOTALLINTERFACES;
+ }
+ 
++/* tells the activation filter where the class that is asked for next comes from */
++static void com_set_activation_type(DWORD type)
++{
++    struct tlsdata *tlsdata;
++
++    if (SUCCEEDED(com_get_tlsdata(&tlsdata)))
++        tlsdata->activation_type = type;
++}
++
+ /***********************************************************************
+  *          CoGetInstanceFromFile    (combase.@)
+  */
+@@ -1611,6 +1620,7 @@ HRESULT WINAPI DECLSPEC_HOTPATCH CoGetInstanceFromFile(COSERVERINFO *server_info
+         rclsid = &clsid;
+     }
+ 
++    com_set_activation_type(ACTIVATIONTYPE_FROM_FILE);
+     hr = CoCreateInstance(rclsid, outer, cls_context, &IID_IUnknown, (void **)&obj);
+     if (hr != S_OK)
+     {
+@@ -1671,6 +1681,7 @@ HRESULT WINAPI CoGetInstanceFromIStorage(COSERVERINFO *server_info, CLSID *rclsi
+         rclsid = &stat.clsid;
+     }
+ 
++    com_set_activation_type(ACTIVATIONTYPE_FROM_STORAGE);
+     hr = CoCreateInstance(rclsid, outer, cls_context, &IID_IUnknown, (void **)&obj);
+     if (hr != S_OK)
+         return hr;
+@@ -1721,13 +1732,55 @@ HRESULT WINAPI CoCreateInstanceFromApp(REFCLSID rclsid, IUnknown *outer, DWORD c
+             count, results);
+ }
+ 
+-static HRESULT com_get_class_object(REFCLSID rclsid, DWORD clscontext,
++static IActivationFilter *activation_filter;
++
++static DWORD com_take_activation_type(void)
++{
++    struct tlsdata *tlsdata = NtCurrentTeb()->ReservedForOle;
++    DWORD type;
++
++    if (!tlsdata)
++        return ACTIVATIONTYPE_UNCATEGORIZED;
++
++    /* it is for one class only, not for what that class creates in turn */
++    type = tlsdata->activation_type;
++    tlsdata->activation_type = ACTIVATIONTYPE_UNCATEGORIZED;
++    return type;
++}
++
++/* Ask the filter of the process, which can refuse a class or name another one instead. That one is asked for as well. */
++static HRESULT com_filter_activation(DWORD type, CLSID *clsid)
++{
++    CLSID replacement;
++    HRESULT hr;
++
++    if (!activation_filter)
++        return S_OK;
++
++    for (;;)
++    {
++        replacement = GUID_NULL;
++        hr = IActivationFilter_HandleActivation(activation_filter, type, clsid, &replacement);
++        TRACE("type %#lx, class %s, replacement %s, hr %#lx\n", type, debugstr_guid(clsid), debugstr_guid(&replacement), hr);
++
++        if (FAILED(hr))
++            return E_ACCESSDENIED;
++        if (IsEqualGUID(&replacement, &GUID_NULL) || IsEqualGUID(&replacement, clsid))
++            return S_OK;
++        *clsid = replacement;
++    }
++}
++
++static HRESULT com_get_class_object(REFCLSID requested, DWORD clscontext,
+         COSERVERINFO *server_info, REFIID riid, void **obj)
+ {
++    DWORD activation_type = com_take_activation_type();
+     struct class_reg_data clsreg = { 0 };
+     HRESULT hr = E_UNEXPECTED;
+     IUnknown *registered_obj;
+     struct apartment *apt;
++    CLSID clsid = *requested;
++    const CLSID *rclsid = &clsid;
+ 
+     if (!obj)
+         return E_INVALIDARG;
+@@ -1743,6 +1796,13 @@ static HRESULT com_get_class_object(REFCLSID rclsid, DWORD clscontext,
+     if (server_info)
+         FIXME("server_info name %s, authinfo %p\n", debugstr_w(server_info->pwszName), server_info->pAuthInfo);
+ 
++    if (FAILED(hr = com_filter_activation(activation_type, &clsid)))
++    {
++        apartment_release(apt);
++        return hr;
++    }
++    hr = E_UNEXPECTED;
++
+     if (clscontext & CLSCTX_INPROC_SERVER)
+     {
+         if (IsEqualCLSID(rclsid, &CLSID_InProcFreeMarshaler) ||
+@@ -3562,9 +3622,16 @@ BOOL WINAPI CoIsOle1Class(REFCLSID clsid)
+  */
+ HRESULT WINAPI CoRegisterActivationFilter(IActivationFilter *filter)
+ {
+-    FIXME("%p stub\n", filter);
++    IActivationFilter *current;
+ 
+-    return E_NOTIMPL;
++    TRACE("%p\n", filter);
++
++    if (!filter)
++        return E_INVALIDARG;
++
++    /* there is one for the whole process and for good; COM does not take a reference */
++    current = InterlockedCompareExchangePointer((void **)&activation_filter, filter, NULL);
++    return !current || current == filter ? S_OK : CO_E_NOT_SUPPORTED;
+ }
+ 
+ static void com_cleanup_tlsdata(void)
+diff --git a/dlls/combase/combase_private.h b/dlls/combase/combase_private.h
+index 7639365..f042094 100644
+--- a/dlls/combase/combase_private.h
++++ b/dlls/combase/combase_private.h
+@@ -86,7 +86,8 @@ struct tlsdata
+     DWORD             unknown;
+     IObjContext      *context_token; /* (+38h on x86) */
+     IUnknown         *call_state;    /* current call context (+3Ch on x86) */
+-    DWORD             unknown2[46];
++    DWORD             activation_type; /* where the next class object is asked for from, ACTIVATIONTYPE_* */
++    DWORD             unknown2[45];
+     IUnknown         *cancel_object; /* cancel object set by CoSetCancelObject (+F8h on x86) */
+     IUnknown         *state;         /* see CoSetState */
+     struct list       spies;         /* Spies installed with CoRegisterInitializeSpy */
+diff --git a/dlls/ole32/classmoniker.c b/dlls/ole32/classmoniker.c
+index 4b95f57..fce2998 100644
+--- a/dlls/ole32/classmoniker.c
++++ b/dlls/ole32/classmoniker.c
+@@ -32,6 +32,7 @@
+ #include "wine/debug.h"
+ #include "ole2.h"
+ #include "moniker.h"
++#include "compobj_private.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(ole);
+ 
+@@ -246,8 +247,11 @@ static HRESULT WINAPI ClassMoniker_BindToObject(IMoniker* iface,
+     IBindCtx_GetBindOptions(pbc, (BIND_OPTS *)&bindopts);
+ 
+     if (!pmkToLeft)
++    {
++        com_set_activation_type(COM_FROM_MONIKER);
+         return CoGetClassObject(&moniker->header.clsid, bindopts.dwClassContext, NULL,
+                                 riid, ppvResult);
++    }
+     else
+     {
+         hr = IMoniker_BindToObject(pmkToLeft, pbc, NULL, &IID_IClassActivator,
+diff --git a/dlls/ole32/compobj_private.h b/dlls/ole32/compobj_private.h
+index f21c0ea..f6d4175 100644
+--- a/dlls/ole32/compobj_private.h
++++ b/dlls/ole32/compobj_private.h
+@@ -56,7 +56,8 @@ struct oletls
+     DWORD             unknown;
+     IObjContext      *context_token; /* (+38h on x86) */
+     IUnknown         *call_state;    /* current call context (+3Ch on x86) */
+-    DWORD             unknown2[46];
++    DWORD             activation_type; /* where the next class object is asked for from, ACTIVATIONTYPE_* */
++    DWORD             unknown2[45];
+     IUnknown         *cancel_object; /* cancel object set by CoSetCancelObject (+F8h on x86) */
+     IUnknown         *state;         /* see CoSetState */
+     struct list       spies;         /* Spies installed with CoRegisterInitializeSpy */
+@@ -89,6 +90,18 @@ static inline struct oletls *COM_CurrentInfo(void)
+     return NtCurrentTeb()->ReservedForOle;
+ }
+ 
++/* two of ACTIVATIONTYPE, which objidlbase.h has only with USE_COM_CONTEXT_DEF */
++#define COM_FROM_MONIKER 0x1
++#define COM_FROM_STORAGE 0x4
++
++/* tells the activation filter where the class that is asked for next comes from */
++static inline void com_set_activation_type(DWORD type)
++{
++    struct oletls *info = COM_CurrentInfo();
++
++    if (info) info->activation_type = type;
++}
++
+ #define CHARS_IN_GUID 39 /* including NULL */
+ 
+ /* from dlldata.c */
+diff --git a/dlls/ole32/filemoniker.c b/dlls/ole32/filemoniker.c
+index 9368212..18e2190 100644
+--- a/dlls/ole32/filemoniker.c
++++ b/dlls/ole32/filemoniker.c
+@@ -489,6 +489,7 @@ FileMonikerImpl_BindToObject(IMoniker* iface, IBindCtx* pbc, IMoniker* pmkToLeft
+                 res=GetClassFile(This->filePathName,&clsID);
+                 if (SUCCEEDED(res)){
+ 
++                    com_set_activation_type(COM_FROM_MONIKER);
+                     res=CoCreateInstance(&clsID,NULL,CLSCTX_SERVER,&IID_IPersistFile,(void**)&ppf);
+                     if (SUCCEEDED(res)){
+ 
+diff --git a/dlls/ole32/ole2.c b/dlls/ole32/ole2.c
+index c18a46a..1b88975 100644
+--- a/dlls/ole32/ole2.c
++++ b/dlls/ole32/ole2.c
+@@ -1238,6 +1238,7 @@ HRESULT WINAPI OleLoad(
+   /*
+    * Now, try and create the handler for the object
+    */
++  com_set_activation_type(COM_FROM_STORAGE);
+   hres = CoCreateInstance(&storageInfo.clsid,
+ 			  NULL,
+ 			  CLSCTX_INPROC_HANDLER|CLSCTX_INPROC_SERVER,
+@@ -1246,9 +1247,9 @@ HRESULT WINAPI OleLoad(
+ 
+   /*
+    * If that fails, as it will most times, load the default
+-   * OLE handler.
++   * OLE handler, unless an activation filter refused the class.
+    */
+-  if (FAILED(hres))
++  if (FAILED(hres) && hres != E_ACCESSDENIED)
+   {
+     hres = OleCreateDefaultHandler(&storageInfo.clsid,
+ 				   NULL,
+diff --git a/dlls/ole32/storage32.c b/dlls/ole32/storage32.c
+index 9397e96..2810995 100644
+--- a/dlls/ole32/storage32.c
++++ b/dlls/ole32/storage32.c
+@@ -9074,6 +9074,7 @@ HRESULT  WINAPI OleLoadFromStream(IStream *pStm,REFIID iidInterface,void** ppvOb
+     res=ReadClassStm(pStm,&clsid);
+     if (FAILED(res))
+ 	return res;
++    com_set_activation_type(COM_FROM_MONIKER);
+     res=CoCreateInstance(&clsid,NULL,CLSCTX_INPROC_SERVER,iidInterface,ppvObj);
+     if (FAILED(res))
+ 	return res;

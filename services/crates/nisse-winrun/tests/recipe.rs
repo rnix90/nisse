@@ -148,3 +148,14 @@ fn the_list_the_package_ships_is_sound() {
         assert!(x.registry.iter().all(|v| !v.key.to_lowercase().contains("licens")), "nothing that has to do with a license");
     }
 }
+
+/// 2026-12-28: "If it is an online game, its anti-cheat may be the reason", said of Office's installer.
+#[test]
+fn a_known_program_that_stopped_is_named_and_not_taken_for_a_game() {
+    let dir = scratch("notice");
+    let list = dir.join("list.toml");
+    fs::write(&list, LIST).unwrap();
+    let l = Launcher::new(Store::new(dir.join("data"))).with_recipes(&list);
+    assert_eq!(l.failure_notice(&exe(&dir.join("OfficeSetup.exe"), OFFICE)), "Microsoft Office stopped with an error.");
+    assert_eq!(l.failure_notice(&exe(&dir.join("game.exe"), &[("ProductName", "A Game")])), nisse_winrun::GENERAL_FAILURE_NOTICE);
+}

@@ -1,0 +1,8 @@
+all access               1 0
+an empty name            1 0
+a long name              0 87
+the A function           1 0
+only to read             0 5
+write and delete         1 0
+no file                  0 6
+a bad handle             0 6

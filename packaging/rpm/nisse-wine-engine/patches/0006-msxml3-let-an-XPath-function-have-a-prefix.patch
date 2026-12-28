@@ -1,0 +1,53 @@
+Subject: [PATCH] msxml3: Let the name of an XPath function have a prefix.
+
+The parser stopped at the colon, took "ms" in ms:string-compare() for the name of
+an element, and refused the query. The lookup compared the namespace only when
+there was one: without a prefix it found a function of any namespace, and with one
+it compared the built-in functions' missing namespace.
+
+What MSXML 6 on Windows 11 answers was measured with probes/strcmp.c.
+---
+diff --git a/dlls/msxml3/xpath.c b/dlls/msxml3/xpath.c
+index 79ae20e..68583e5 100644
+--- a/dlls/msxml3/xpath.c
++++ b/dlls/msxml3/xpath.c
+@@ -1829,6 +1829,18 @@ static void xpath_compile_path_expr(struct xpath_parser_context *ctxt)
+         else if (name)
+         {
+             int len = wcslen(name);
++            bool prefixed = false;
++
++            /* the name of a function can have a prefix */
++            if (ctxt->cur[len] == ':' && xml_is_ncname_startchar(ctxt->cur[len + 1]))
++            {
++                prefixed = true;
++                do
++                {
++                    ++len;
++                }
++                while (xml_is_ncnamechar(ctxt->cur[len]));
++            }
+ 
+             while (ctxt->cur[len])
+             {
+@@ -1839,7 +1851,7 @@ static void xpath_compile_path_expr(struct xpath_parser_context *ctxt)
+ 
+             location_path = true;
+             if (ctxt->cur[len] && ctxt->cur[len++] == '(')
+-                location_path = xpath_is_nodetype(name);
++                location_path = !prefixed && xpath_is_nodetype(name);
+ 
+             if (!ctxt->cur[len])
+                 location_path = true;
+@@ -4991,8 +5003,10 @@ static xpath_function_ptr xpath_lookup_function(struct xpath_context *ctxt, cons
+ {
+     for (size_t i = 0; i < ctxt->functions.count; ++i)
+     {
++        const WCHAR *func_uri = ctxt->functions.entries[i].uri;
++
+         if (wcscmp(ctxt->functions.entries[i].name, name)) continue;
+-        if (uri && wcscmp(ctxt->functions.entries[i].uri, uri)) continue;
++        if (uri ? !func_uri || wcscmp(func_uri, uri) : !!func_uri) continue;
+         return ctxt->functions.entries[i].func;
+     }
+ 

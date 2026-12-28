@@ -164,7 +164,8 @@ def test_the_folder_as_it_is_has_no_problems(): assert problems(REPO_FOLDER) == 
 Repeat this loop until `office_check.py` passes:
 
 - [ ] Run the check and read its FIRST failure. Say what Wine was asked and what it answered (`WINEDEBUG=+seh,+reg,+relay` for one library only).
-- [ ] Look for an existing fix: Wine's newer versions first (then take that commit), `wine-altars`, `o365-wine`. Read all of it. Apply the rules of the design.
+- [ ] Look for an existing fix: Wine's newer versions first (then take that commit), `wine-altars`, `o365-wine`. Read all of it. Apply the rules of the design. Measure Windows either way: twice the
+  other projects had guessed an answer that Windows does not give.
 - [ ] Write a small test that shows the fault without Office: a program of our own, or a case in Wine's own tests. It must fail before and pass after.
 - [ ] Add the patch with its record. Rebuild only that library in the experiment's tree to try it; then the package.
 - [ ] Run the check again. Commit each patch by itself.
@@ -180,6 +181,18 @@ What is known already, in the order it was met. Each still goes through the loop
 | Crash when two threads check a certificate | `crypt32/chain.c` | `o365-wine` 0007, the `chain.c` part (MIT), read and tried |
 | Office's registry stays empty | `RegRestoreKeyW`, `NtRestoreKey` | FIRST prove with a trace that the installer calls it. Then write it: read a registry file by its public format and make its keys |
 | Crash in the main window | `dcomp`: `CompositionPath`, `CreateRoundedRectangleGeometry` | likely, not proven; may need more of that library than one function |
+
+**Where this stands (2026-12-28).** Patches 0001 to 0009 are in. Office's installer finishes by itself with success, and Outlook opens its main window and Microsoft's sign-in window on
+nisse's own Wine. None of the rows above was needed as it was expected; each fault was found by a trace and measured on Windows first (`packaging/rpm/nisse-wine-engine/probes/`: the program, and
+what Windows 11 answers in `*.windows`). What is known and still open, in the order it was met:
+
+- The engine has no Gecko, so Wine asks whether to download it when Outlook wants to show a page. It has to come with the engine.
+- The text in Outlook's window and in the sign-in window is missing.
+- Office's service ends itself right after the folder has started, because Wine's `SamSs` and `RpcSs` cannot be started while the other services are still starting (`RpcServerRegisterAuthInfo` 0x6d3).
+  It comes up again when a program asks for it.
+- Seen, not needed by a program yet: `RetailInfo` (a finished library for it is in the workshop, `later/`), `= -1` in an XPath query, the four lists of `StagePackageOptions`.
+- A new class of Windows Runtime is known to a folder only after its update (`wineboot -u`), which Wine does by itself when the engine's `wine.inf` is newer. Check that with the package.
+- The menu: Office's shortcuts are in the folder's start menu, but no entry for Outlook has been seen in nisse's menu.
 
 **Stop and tell Bert when** a failure cannot be traced after a day of work on it, when its fix would be a project by itself, or when the only way on is a patch the rules leave out.
 
