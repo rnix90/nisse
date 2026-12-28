@@ -1,0 +1,24 @@
+From 82ed136ab45cbe3e6c5741711833c63db44e337e Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Sveinar=20S=C3=B8pler?= <cybermax@dexter.no>
+Date: Sat, 5 Dec 2026 14:45:29 +0100
+Subject: [PATCH] server: Release FD object on d3dkmt_sync_destroy.
+
+---
+ server/d3dkmt.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/server/d3dkmt.c b/server/d3dkmt.c
+index 845d0caa546..43cb01d1cbf 100644
+--- a/server/d3dkmt.c
++++ b/server/d3dkmt.c
+@@ -538,6 +538,7 @@ static void d3dkmt_sync_destroy( struct object *obj )
+     }
+ 
+     if (sync->base.global) free_object_handle( sync->base.global );
++    if (sync->base.fd) release_object( sync->base.fd );
+     free( sync->base.runtime );
+ }
+ 
+-- 
+GitLab
+

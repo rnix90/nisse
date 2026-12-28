@@ -1,0 +1,5 @@
+devices 00000000 00000000
+not shared   create 00000000 handle 00000000 no open 80070057
+shared       create 00000000 handle 00000000 yes open 00000000 locks 0 0 picture ffff0000 picture ff00ff00
+with a lock  create 00000000 handle 00000000 yes open 00000000 locks 1 1 take 00000000 while it is free 00000000 the wrong key 00000102 picture ffff0000 take 00000000 while it is free 00000000 the wrong key 00000102 picture ff00ff00
+NT handle    create 00000000 handle 00000000 yes open 00000000 locks 1 1 take 00000000 while it is free 00000000 the wrong key 00000102 picture ffff0000 take 00000000 while it is free 00000000 the wrong key 00000102 picture ff00ff00

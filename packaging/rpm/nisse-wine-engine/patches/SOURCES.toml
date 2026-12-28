@@ -109,3 +109,25 @@ needed_by = "Outlook"
 test = "probes/shortname.c"
 engines = ["wine", "proton"]
 reviewed = "2026-12-28"
+
+[[patch]]
+file = "0010-server-restore-missing-get_fd-for-d3dkmt_sync.patch"
+origin = "https://gitlab.winehq.org/wine/wine b58c81c3f61ba3ed49bb87ef23438d626c803736 server/d3dkmt.c"
+author = "Remi Bernon"
+license = "LGPL-2.1-or-later"
+why = "The signal that a shared picture is finished could not be handed from one graphics device to another, so DXVK crashed. In Wine since 12.0."
+needed_by = "Outlook (its text and icons, with DXVK)"
+test = "probes/sharetex.c"
+engines = ["wine"]
+reviewed = "2026-12-28"
+
+[[patch]]
+file = "0011-server-release-FD-object-on-d3dkmt_sync_destroy.patch"
+origin = "https://gitlab.winehq.org/wine/wine 82ed136ab45cbe3e6c5741711833c63db44e337e server/d3dkmt.c"
+author = "Sveinar Sopler"
+license = "LGPL-2.1-or-later"
+why = "With 0010 every such signal left an open file behind. In Wine since 12.0."
+needed_by = "Outlook (its text and icons, with DXVK)"
+test = "probes/sharetex.c"
+engines = ["wine"]
+reviewed = "2026-12-28"
