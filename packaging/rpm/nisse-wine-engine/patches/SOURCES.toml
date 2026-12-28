@@ -164,3 +164,14 @@ needed_by = "Outlook"
 test = "probes/casehook.c"
 engines = ["wine", "proton"]
 reviewed = "2026-12-28"
+
+[[patch]]
+file = "0015-user32-implement-CalculatePopupWindowPosition.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Microsoft's sign-in page inside Outlook needs it; without it the sign-in ended with 'The file USER32.dll is incompatible with Microsoft Outlook'."
+needed_by = "Outlook (signing in)"
+test = "probes/popup.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"

@@ -1,0 +1,129 @@
+Subject: [PATCH] user32: Implement CalculatePopupWindowPosition().
+
+The component that shows Microsoft's sign-in page inside Outlook asks it, and
+the sign-in ended with "The file USER32.dll is incompatible with Microsoft
+Outlook". Every position was compared with the native one, see probes/popup.c.
+---
+diff --git a/dlls/user32/user32.spec b/dlls/user32/user32.spec
+index 241b400..f38edd4 100644
+--- a/dlls/user32/user32.spec
++++ b/dlls/user32/user32.spec
+@@ -244,7 +244,7 @@
+ # @ stub BuildReasonArray
+ @ stdcall CalcChildScroll(long long)
+ @ stdcall CalcMenuBar(long long long long ptr) CalcMenuBar
+-# @ stub CalculatePopupWindowPosition
++@ stdcall CalculatePopupWindowPosition(ptr ptr long ptr ptr)
+ @ stdcall CallMsgFilter(ptr long) NtUserCallMsgFilter
+ @ stdcall CallMsgFilterA(ptr long) NtUserCallMsgFilter
+ @ stdcall CallMsgFilterW(ptr long) NtUserCallMsgFilter
+diff --git a/dlls/user32/win.c b/dlls/user32/win.c
+index bcf88ee..5381f47 100644
+--- a/dlls/user32/win.c
++++ b/dlls/user32/win.c
+@@ -1812,3 +1812,85 @@ WORD WINAPI TileChildWindows( HWND parent, UINT flags )
+ {
+     return TileWindows( parent, flags, NULL, 0, NULL );
+ }
++
++/* Move a popup of the given size to one side of the excluded range, or else to the other. */
++static BOOL popup_beside_range( LONG *pos, LONG size, LONG start, LONG end, LONG min, LONG max, BOOL before )
++{
++    BOOL fits_before = start - size >= min, fits_after = end + size <= max;
++
++    if (!fits_before && !fits_after) return FALSE;
++    if (before ? fits_before : !fits_after) *pos = start - size;
++    else *pos = end;
++    return TRUE;
++}
++
++/***********************************************************************
++ *           CalculatePopupWindowPosition   (USER32.@)
++ */
++BOOL WINAPI CalculatePopupWindowPosition( const POINT *anchor, const SIZE *size, UINT flags,
++                                          RECT *exclude, RECT *pos )
++{
++    static const UINT valid_flags = TPM_LEFTBUTTON | TPM_RIGHTBUTTON | TPM_CENTERALIGN | TPM_RIGHTALIGN |
++        TPM_VCENTERALIGN | TPM_BOTTOMALIGN | TPM_VERTICAL | TPM_NONOTIFY | TPM_RETURNCMD | TPM_HORPOSANIMATION |
++        TPM_HORNEGANIMATION | TPM_VERPOSANIMATION | TPM_VERNEGANIMATION | TPM_NOANIMATION | TPM_LAYOUTRTL |
++        TPM_WORKAREA | TPM_RECURSE;
++    MONITORINFO info = { .cbSize = sizeof(info) };
++    RECT bounds, rect, dummy;
++    LONG x, y;
++
++    TRACE( "anchor %s, size %s, flags %#x, exclude %s, pos %p\n", wine_dbgstr_point( anchor ),
++           wine_dbgstr_point( (const POINT *)size ), flags, wine_dbgstr_rect( exclude ), pos );
++
++    if (!pos)
++    {
++        SetLastError( ERROR_INVALID_PARAMETER );
++        return FALSE;
++    }
++    if (!anchor || !size) return FALSE;
++    if (size->cx < 0 || size->cy < 0)
++    {
++        SetLastError( ERROR_INVALID_PARAMETER );
++        return FALSE;
++    }
++    if (flags & ~valid_flags)
++    {
++        SetLastError( ERROR_INVALID_FLAGS );
++        return FALSE;
++    }
++
++    if (!GetMonitorInfoW( MonitorFromPoint( *anchor, MONITOR_DEFAULTTONEAREST ), &info )) return FALSE;
++    /* the taskbar may be covered only when the anchor is on it */
++    if ((flags & TPM_WORKAREA) || PtInRect( &info.rcWork, *anchor )) bounds = info.rcWork;
++    else bounds = info.rcMonitor;
++
++    x = anchor->x;
++    if (flags & TPM_CENTERALIGN) x -= size->cx / 2;
++    else if (flags & TPM_RIGHTALIGN) x -= size->cx;
++    x = max( min( x, bounds.right - size->cx ), bounds.left );
++
++    y = anchor->y;
++    if (flags & TPM_VCENTERALIGN) y -= size->cy / 2;
++    else if (flags & TPM_BOTTOMALIGN) y -= size->cy;
++    y = max( min( y, bounds.bottom - size->cy ), bounds.top );
++
++    SetRect( &rect, x, y, x + size->cx, y + size->cy );
++    if (exclude && IntersectRect( &dummy, &rect, exclude ))
++    {
++        BOOL left = !!(flags & TPM_RIGHTALIGN), above = !!(flags & TPM_BOTTOMALIGN);
++        const RECT *work = &info.rcWork;
++
++        if (flags & TPM_VERTICAL)
++        {
++            if (!popup_beside_range( &y, size->cy, exclude->top, exclude->bottom, work->top, work->bottom, above ))
++                popup_beside_range( &x, size->cx, exclude->left, exclude->right, work->left, work->right, left );
++        }
++        else
++        {
++            if (!popup_beside_range( &x, size->cx, exclude->left, exclude->right, work->left, work->right, left ))
++                popup_beside_range( &y, size->cy, exclude->top, exclude->bottom, work->top, work->bottom, above );
++        }
++    }
++
++    SetRect( pos, x, y, x + size->cx, y + size->cy );
++    return TRUE;
++}
+diff --git a/include/winuser.h b/include/winuser.h
+index d613dcc..cbe8e86 100644
+--- a/include/winuser.h
++++ b/include/winuser.h
+@@ -1653,6 +1653,7 @@ typedef struct tagACCEL
+ #define TPM_VERNEGANIMATION 0x2000
+ #define TPM_NOANIMATION     0x4000
+ #define TPM_LAYOUTRTL       0x8000
++#define TPM_WORKAREA        0x10000
+ 
+ typedef struct tagTPMPARAMS
+ {
+@@ -3916,6 +3917,7 @@ WINUSERAPI LONG        WINAPI BroadcastSystemMessageExA(DWORD,LPDWORD,UINT,WPARA
+ WINUSERAPI LONG        WINAPI BroadcastSystemMessageExW(DWORD,LPDWORD,UINT,WPARAM,LPARAM,PBSMINFO);
+ #define                       BroadcastSystemMessageEx WINELIB_NAME_AW(BroadcastSystemMessageEx)
+ WINUSERAPI void        WINAPI CalcChildScroll(HWND, INT);
++WINUSERAPI BOOL        WINAPI CalculatePopupWindowPosition(const POINT*,const SIZE*,UINT,RECT*,RECT*);
+ WINUSERAPI BOOL        WINAPI CallMsgFilterA(LPMSG,INT);
+ WINUSERAPI BOOL        WINAPI CallMsgFilterW(LPMSG,INT);
+ #define                       CallMsgFilter WINELIB_NAME_AW(CallMsgFilter)
