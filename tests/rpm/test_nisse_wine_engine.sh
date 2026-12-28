@@ -20,7 +20,7 @@ out="$(grep -v -E "^/opt/nisse(/wine(/.*)?)?$|^/usr/share/licenses/nisse-wine-en
 grep -q '/usr/share/licenses/nisse-wine-engine/COPYING.LIB' <<< "$files" && ok "the license text" || bad "no license text"
 [ "$(rpm -qp --provides "$rpmf" | grep -c -E '\.so|mingw')" = 0 ] && ok "it offers the system no libraries" || bad "it provides $(rpm -qp --provides "$rpmf" | grep -E '\.so|mingw' | head -3)"
 reqs="$(rpm -qp --requires "$rpmf")"
-grep -q 'libc.so.6' <<< "$reqs" && ! grep -q -i 'mingw' <<< "$reqs" && ok "it asks for Linux libraries only" || bad "requires: $(head -5 <<< "$reqs")"
+grep -q 'libc.so.6' <<< "$reqs" && ! grep -v '^mingw..-wine-gecko = ' <<< "$reqs" | grep -q -i 'mingw' && ok "it asks for Linux libraries only" || bad "requires: $(head -5 <<< "$reqs")"
 grep -q '^wine-mono >= 11.3.0' <<< "$reqs" && ok "it asks for the Wine Mono it was made for" || bad "no Wine Mono"
 for b in 32 64; do
     grep -q "^mingw$b-wine-gecko = 2.47.4" <<< "$reqs" && ok "it asks for the $b-bit Gecko it was made for" || bad "no $b-bit Gecko: Wine would ask the person to download it"

@@ -116,3 +116,8 @@ def test_the_boot_mock_sentences_are_closed():
     theme = (REPO / "tools/art/grub_theme.py").read_text(encoding="utf-8")
     for want in ('HINT = "Press E to change how nisse starts."', 'COUNTDOWN = "Starts by itself in %d s."'):
         assert want in theme, want
+
+
+def test_the_small_programs_that_measure_windows_are_tests_and_not_text_for_people():
+    assert not sp.in_scope("packaging/rpm/nisse-wine-engine/probes/sharetex.c")
+    assert sp.in_scope("services/crates/nisse-winrun/src/graphics.rs")
