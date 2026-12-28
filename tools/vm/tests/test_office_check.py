@@ -73,3 +73,9 @@ def test_microsofts_first_pages_are_clicked_through_and_no_optional_data_is_sent
     assert office_check.first_page([("Getting better together", 140, 147, 1000, 740)]) == ("Getting better together", 938, 822)
     assert office_check.first_page([("Outlook Today - Outlook", 0, 0, 1280, 1034)]) is None
     assert office_check.first_page([]) is None
+
+
+def test_the_question_about_safe_mode_is_a_dialog_and_not_any_window_of_that_name():
+    assert office_check.asks([("Microsoft Outlook", 448, 440, 382, 151)])
+    assert not office_check.asks([("Microsoft Outlook", 0, 0, 1, 1), ("Outlook Today - Outlook", 0, 0, 1280, 1034)])
+    assert not office_check.asks([("Microsoft Outlook", 0, 0, 1280, 1034)])

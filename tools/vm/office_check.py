@@ -47,6 +47,11 @@ def first_page(windows):
     return None
 
 
+def asks(windows):
+    """Whether one of Outlook's own questions or errors is on the screen: a small window with the bare name. It has invisible ones of that name too."""
+    return any(title == "Microsoft Outlook" and 200 < w < 800 and 80 < h < 400 for title, _, _, w, h in windows)
+
+
 def install_error(log):
     """The error Office's installer ended with; its own codes have five digits, the rest are detours."""
     found = re.findall(r'"ErrorCode": (30\d{3}), "ErrorType": "([^"]*)"', log)
@@ -123,7 +128,7 @@ class Run:
         while time.time() < end:
             time.sleep(30)
             said = self.g.marked(f"d=$({FOLDER}); du -sm \"$d/drive_c/Program Files/Microsoft Office\" 2>/dev/null | cut -f1; ls \"$d/drive_c/Program Files/Microsoft Office/root/Office16/OUTLOOK.EXE\" 2>/dev/null | wc -l;"
-                                 " pgrep -x nisse-win-run >/dev/null && echo running || echo ended; cat ~$NAME/.local/state/nisse/windows/windows.status 2>/dev/null").split("\n") + [""] * 4
+                                 " pgrep -x nisse-win-run >/dev/null && echo running || echo ended; cat /home/$NAME/.local/state/nisse/windows/windows.status 2>/dev/null").split("\n") + [""] * 4
             now = int(said[0]) if said[0].isdigit() else 0
             still = still + 1 if now == size else 0
             size = now
@@ -166,13 +171,13 @@ class Run:
     def outlook(self, args):
         self.start(f"nisse-win-run --in '{self.facts['folder']}' -- '{OUTLOOK}' {args}")
         self.say("Outlook " + args)
-        self.log = f"~$NAME/.local/state/nisse/windows/logs/{self.facts['folder']}.menu.log"
+        self.log = f"/home/$NAME/.local/state/nisse/windows/logs/{self.facts['folder']}.menu.log"
 
     def alive(self):
-        return self.g.marked("ps -u $NAME -o stat=,args= | grep -v '^Z' | grep -c '[O]UTLOOK.EXE /'") != "0"
+        return self.g.marked("ps -ww -u $NAME -o stat= -o args= | grep -v '^Z' | grep -c '[O]UTLOOK.EXE /'") != "0"
 
     def crash(self):
-        return self.g.marked(f"grep -m1 -a -E 'Unhandled|unimplemented function|stack overflow' {self.log}")[:200]
+        return self.g.marked(f"grep -m1 -a -E 'Unhandled|unimplemented function|stack overflow' {self.log} 2>/dev/null")[:200]
 
     def close(self):
         """Closes the window as a person does. True when Outlook then ends by itself."""
@@ -184,17 +189,19 @@ class Run:
         self.g.run("U env WINEPREFIX=$(" + FOLDER + ") /opt/nisse/wine/bin/wineserver -k; sleep 5")
         return False
 
-    def use(self, minutes):
+    def use(self, minutes, fresh=True):
         self.facts["minutes_wanted"] = minutes
-        self.outlook("/PIM check")
+        self.outlook("/PIM check" if fresh else "/profile check")      # /PIM makes the mailbox, and only once
         began = time.time()
         while time.time() - began < minutes * 60:
             time.sleep(20)
             self.shot("open")
             self.facts["unhandled"] = self.crash()
-            if self.facts["unhandled"] or not self.alive():
+            if self.facts["unhandled"] or (time.time() - began > 60 and not self.alive()):
                 break
             there = self.places()
+            if asks(there):
+                self.say("a small window of Outlook's own is on the screen; see the picture")
             page = first_page(there)
             if page:
                 self.say("click: " + page[0])
@@ -212,9 +219,9 @@ class Run:
         self.outlook("/profile check")
         time.sleep(60)
         self.shot("again")
-        again = self.windows()
-        self.facts["asked_safe_mode"] = "Microsoft Outlook" in again
-        self.facts["opened_again"] = any(re.search(r" - Outlook\b", w) for w in again)
+        again = self.places()
+        self.facts["asked_safe_mode"] = asks(again)
+        self.facts["opened_again"] = any(re.search(r" - Outlook\b", w[0]) for w in again)
         self.close()
 
 
@@ -227,6 +234,7 @@ def main(argv=None):
     ap.add_argument("--minutes", type=float, default=10)
     ap.add_argument("--mem", type=int, default=8192)
     args = ap.parse_args(argv)
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")     # Outlook's own titles hold characters a Windows console does not know
     if vmserver.is_network_path(args.work):
         sys.exit(f"office_check: the work folder {args.work} is on a network drive; use a local one")
     install, work = Path(args.install_dir), Path(args.work)
@@ -270,7 +278,7 @@ def main(argv=None):
             facts["installed"] = facts["outlook_there"]
         run.say(str(facts))
         if facts["installed"]:
-            run.use(args.minutes)
+            run.use(args.minutes, fresh=args.start == "install")
         guest.run("sync")
     finally:
         vm.close()
