@@ -16,7 +16,7 @@
 
 Name:           nisse-wine-engine
 Version:        11.23
-Release:        1%{?dist}.nisse1
+Release:        2%{?dist}.nisse1
 Summary:        The Wine nisse runs Windows programs with
 License:        LGPL-2.1-or-later
 URL:            https://github.com/rnix90/nisse
@@ -145,5 +145,9 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 %{engine}
 
 %changelog
+* Mon Dec 28 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-2
+- The first eleven patches: Office installs and Outlook opens its main window (N-927l)
+- Needs Wine Gecko 2.47.4, which the web pages inside Windows programs use
+
 * Sun Dec 27 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-1
 - First build: Wine and Wine-Staging 11.23 in /opt/nisse/wine, no patches yet (N-927k)

@@ -2574,10 +2574,13 @@ impl Daemon {
         };
         // `windows` is what Windows programs are waiting for right now: "preparing" (the first one builds the base Windows folder) or
         // "fixing" (the doctor or a recipe adds something) or "installing MEGABYTES" (a long install, N-927k); empty when nothing is, and for a word this daemon does not know (N-927g).
+        // A computer turned off in the middle leaves the word behind, so an old one counts as nothing: `installing` is written again every ten seconds, the others once.
+        let age = std::fs::metadata(&self.core.windows_status).and_then(|m| m.modified()).ok().and_then(|at| at.elapsed().ok());
+        let within = |seconds| age.is_some_and(|a| a < std::time::Duration::from_secs(seconds));
         let windows = match std::fs::read_to_string(&self.core.windows_status) {
             Ok(text) => match text.trim() {
-                word @ ("preparing" | "fixing") => word.to_string(),
-                word if word.strip_prefix("installing ").is_some_and(|n| n.parse::<u32>().is_ok()) => word.to_string(),
+                word @ ("preparing" | "fixing") if within(2 * 3600) => word.to_string(),
+                word if word.strip_prefix("installing ").is_some_and(|n| n.parse::<u32>().is_ok()) && within(300) => word.to_string(),
                 _ => String::new(),
             },
             Err(_) => String::new(),

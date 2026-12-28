@@ -15,7 +15,7 @@ on that machine and installing it needs admin rights and a reboot, so the VM was
 
 ## Daily use (from Git Bash in the repo root)
 
-    powershell -File tools/build/build-vm.ps1 start     # boot the VM (SSH ready in ~30 s)
+    powershell -File tools/build/build-vm.ps1 start     # boot the VM (SSH ready in ~30 s); never pipe its output (`| tail`): the VM keeps the pipe open and the call never ends
     bash tools/build/vm.sh sync                          # copy this repo into ~/nisse
     bash tools/build/vm.sh ssh 'cd ~/nisse && ...'       # run something in the VM
     bash tools/build/vm.sh pull out/nisse-live.iso .     # fetch a build result

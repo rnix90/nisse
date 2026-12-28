@@ -2416,6 +2416,27 @@ mod setup_status {
         assert_eq!(windows_state(&s).await, "");
     }
 
+    // The computer was turned off in the middle of an install: nobody takes the note away any more, and the panel said "is being installed" for days.
+    #[tokio::test]
+    async fn a_note_nobody_keeps_up_to_date_any_more_is_not_passed_on() {
+        let (s, file) = with_windows_file("ss-windows-old").await;
+        let aged = |text: &str, seconds: u64| {
+            std::fs::write(&file, text).unwrap();
+            let at = std::time::SystemTime::now() - std::time::Duration::from_secs(seconds);
+            std::fs::File::options().write(true).open(&file).unwrap().set_modified(at).unwrap();
+        };
+        aged("installing 302\n", 60);
+        assert_eq!(windows_state(&s).await, "installing 302", "a slow disk may take a while to count");
+        aged("installing 302\n", 600);
+        assert_eq!(windows_state(&s).await, "", "it is written again every few seconds while something installs");
+        aged("fixing\n", 1800);
+        assert_eq!(windows_state(&s).await, "fixing", "written once, and a large download takes its time");
+        for word in ["fixing\n", "preparing\n"] {
+            aged(word, 3 * 3600);
+            assert_eq!(windows_state(&s).await, "", "{word:?} of three hours ago");
+        }
+    }
+
     #[tokio::test]
     async fn with_no_status_file_the_fetch_has_not_run() {
         let s = with_status_file("ss-none").await;
