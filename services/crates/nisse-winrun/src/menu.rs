@@ -21,6 +21,28 @@ fn ours(line: &str, prefixes: &str) -> Option<String> {
     is_folder_name(name).then(|| format!("Exec=/usr/bin/nisse-win-run --in {name} -- {args}"))
 }
 
+/// The menu entry of a program that came as a package (N-927m), written new each time: its icon is the package's, and of its links it opens the ones the recipe names.
+pub fn write_app_entry(data: &Path, title: &str, package: &crate::recipe::Package, folder: &Path) -> io::Result<PathBuf> {
+    let (apps, icons) = (data.join("applications"), data.join("icons/hicolor/256x256/apps"));
+    fs::create_dir_all(&apps)?;
+    fs::create_dir_all(&icons)?;
+    let name = format!("nisse-app-{}", package.name);
+    let icon = icons.join(format!("{name}.png"));
+    fs::copy(folder.join(&package.icon), &icon)?;
+    let links: String = package.links.iter().map(|l| format!("x-scheme-handler/{l};")).collect();
+    let categories = if package.categories.is_empty() { "Utility;" } else { &package.categories };
+    let entry = format!(
+        "[Desktop Entry]\nType=Application\nName={title}\nExec=/usr/bin/nisse-win-run --app {} %u\nIcon={}\nTerminal=false\nCategories={categories}\nMimeType={links}\nStartupWMClass={}\n",
+        package.name,
+        icon.display(),
+        package.program
+    );
+    let (path, tmp) = (apps.join(format!("{name}.desktop")), apps.join(format!("{name}.desktop.nisse-tmp")));
+    fs::write(&tmp, entry)?;
+    fs::rename(&tmp, &path)?;
+    Ok(path)
+}
+
 /// Goes through the menu entries under `apps` and changes the ones of programs in `prefixes`. Gives back which.
 pub fn adopt(apps: &Path, prefixes: &Path) -> io::Result<Vec<PathBuf>> {
     let prefixes_text = prefixes.display().to_string();

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! `nisse-win-run FILE...`: what a double-click on a Windows program starts (N-927c). `nisse-win-run --in FOLDER -- ARGS...` is what the program's menu entries start (N-927k). It asks nothing; a problem is said in one sentence, on the standard error and as
+//! `nisse-win-run FILE...`: what a double-click on a Windows program starts (N-927c). `nisse-win-run --in FOLDER -- ARGS...` is what the program's menu entries start (N-927k), and `nisse-win-run --app NAME [LINK]` is a program that came as a package (N-927m). It asks nothing; a problem is said in one sentence, on the standard error and as
 //! a desktop notice (a double-click has no terminal).
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -66,6 +66,21 @@ fn main() {
         adopt_entries(&launcher);
         match done {
             // how it ended is the program's own business: it was used
+            Ok(out) => std::process::exit(out.exit_code.unwrap_or(1)),
+            Err(e) => {
+                tell("Windows Program", &e.to_string());
+                std::process::exit(1);
+            }
+        }
+    }
+    if args.first().is_some_and(|a| a == "--app") {
+        let Some(name) = args.get(1) else {
+            eprintln!("usage: nisse-win-run --app NAME [LINK]");
+            std::process::exit(2);
+        };
+        // a menu entry started without a link has nothing in its place, or an empty word
+        let rest: Vec<std::ffi::OsString> = args[2..].iter().filter(|a| !a.is_empty()).cloned().collect();
+        match Launcher::new(Store::in_home()).run_app(&name.to_string_lossy(), &rest) {
             Ok(out) => std::process::exit(out.exit_code.unwrap_or(1)),
             Err(e) => {
                 tell("Windows Program", &e.to_string());

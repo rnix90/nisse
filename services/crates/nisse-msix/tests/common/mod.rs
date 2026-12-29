@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Windows packages signed by a root of the test's own, made the way Microsoft's are: with the `openssl` command for the keys, certificates and the signature, and the PKCS#7 put together here
 //! (openssl would wrap the content in an octet string, which these signatures do not have). One change per package, so that a test says what it is about.
+#![allow(dead_code)] // nisse-winrun uses it too, and neither uses all of it
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};

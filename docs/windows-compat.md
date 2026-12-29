@@ -272,6 +272,21 @@ reflinks every copy is 1.5 GB and counts toward the three that are kept; when th
 - **The progress line.** For a recipe marked `long` the panel says how much has arrived ("A large Windows program is being installed: 1.2 GB so far."), because Office's own window stays empty.
   Found on the way: the panel stopped asking for the setup status once Claude Code was installed, so none of the lines about Windows programs (N-927g) was ever shown on a normal computer.
 
+## Programs that come as a package (N-927m, built 2026-12-28)
+
+Teams is given out as a Windows package (`.msix`); Microsoft's small installer only hands it to a service of Windows that Wine has not. nisse does that part itself:
+
+- **Known by what it says of itself**: the installer by its version resource, a `.msix` by the name in its manifest. A package without a recipe is refused; nisse installs no unknown ones.
+- **From the maker, and proven** (`services/crates/nisse-msix`): the signature inside leads to "Microsoft Root Certificate Authority 2011", which comes with nisse; it covers the package's block list,
+  and every 64 KB of every file is compared with that while it is unpacked. The publisher in the manifest is the one who signed. A certificate that ran out since is no fault, as with Microsoft's own
+  reader. What does not pass leaves nothing behind.
+- **One Windows folder**, whatever file was opened: its record is `packages/NAME` in the store. Each version has a folder of its own under `Program Files/WindowsApps`; `nisse-package.json` in the
+  Windows folder says which one runs.
+- **Newer versions**: a minute after the start, at most once a day, nisse asks the maker's address when the package was changed, and fetches it only when that is new. The new version runs from the
+  next start on. It is trusted when it has run for a minute; when it ends with an error twice before that, the version before comes back and the new one is not fetched again.
+- **The menu and links**: `nisse-win-run --app NAME [LINK]`. Only the links the recipe names (`msteams:`); the package also asks for `tel:`, `sip:`, `callto:` and `im:`.
+- Each of these steps is a line in the audit log (`windows-package`).
+
 ## The starting line (N-927k, 2026-12-27)
 
 `tools/vm/office_check.py` ran from a double-click on Microsoft's `OfficeSetup.exe` to its first failure by itself, on nisse's own Wine 11.23 with no patches: 4.8 GB arrived in 38 minutes, then

@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 mod advisor;
 pub mod menu;
 pub mod graphics;
+pub mod package;
 pub mod recipe;
 pub use advisor::{build_prompt, local_proposer_from, parse_answer, ClaudeProposer, Consent, KdialogConsent, OllamaProposer, Proposer, CLOUD_NOTICE, LOG_TAIL_BYTES};
 
@@ -26,6 +27,8 @@ pub enum Kind {
     Msi,
     Lnk,
     Bat,
+    /// A Windows package (N-927m): installed, not started
+    Msix,
 }
 
 impl Kind {
@@ -35,6 +38,7 @@ impl Kind {
             "msi" => Some(Kind::Msi),
             "lnk" => Some(Kind::Lnk),
             "bat" | "cmd" => Some(Kind::Bat),
+            "msix" => Some(Kind::Msix),
             _ => None,
         }
     }
@@ -235,6 +239,12 @@ pub struct Launcher {
     home: Option<PathBuf>,
     /// Where the 64-bit and 32-bit libraries for .NET are taken from.
     libraries: (PathBuf, PathBuf),
+    /// The root a package's signature has to lead to.
+    package_root: Vec<u8>,
+    /// The person's data folder, for the menu entry of a package.
+    data: PathBuf,
+    /// How long a version of a package has to run to be trusted; only then is a newer one looked for.
+    settled_after: Duration,
 }
 
 /// One entry of `windows-fixes.toml` (N-927e): a log line that names one of `needles` and says "not found" means the prefix lacks something that `verb` installs.
@@ -435,6 +445,9 @@ impl Launcher {
             consent: None,
             home: std::env::var_os("HOME").map(PathBuf::from),
             libraries: (LIBRARIES_64.into(), LIBRARIES_32.into()),
+            package_root: nisse_msix::MICROSOFT_ROOT.to_vec(),
+            data: package::data_dir(),
+            settled_after: Duration::from_secs(60),
         }
     }
 
@@ -475,6 +488,21 @@ impl Launcher {
     /// The person's home folder, left out of what a model is sent.
     pub fn with_home(mut self, home: PathBuf) -> Launcher {
         self.home = Some(home);
+        self
+    }
+
+    pub fn with_package_root(mut self, root: Vec<u8>) -> Launcher {
+        self.package_root = root;
+        self
+    }
+
+    pub fn with_data_dir(mut self, dir: PathBuf) -> Launcher {
+        self.data = dir;
+        self
+    }
+
+    pub fn with_settled_after(mut self, after: Duration) -> Launcher {
+        self.settled_after = after;
         self
     }
 
@@ -655,7 +683,7 @@ impl Launcher {
     pub fn plan(&self, runner: Runner, kind: Kind, file: &Path, prefix: &Path) -> Plan {
         let mut args: Vec<OsString> = Vec::new();
         match kind {
-            Kind::Exe => {}
+            Kind::Exe | Kind::Msix => {}
             Kind::Msi => args.extend(["msiexec".into(), "/i".into()]),
             Kind::Lnk => args.extend(["start".into(), "/unix".into()]),
             Kind::Bat => args.extend(["cmd".into(), "/c".into()]),
@@ -707,7 +735,7 @@ impl Launcher {
     /// Runs the file the way a double-click does. Blocks until the program ends.
     pub fn run(&self, file: &Path) -> Result<Outcome, LaunchError> {
         let canon = file.canonicalize().map_err(|_| LaunchError::Missing("That file is not there any more.".into()))?;
-        let kind = Kind::of(&canon).ok_or_else(|| LaunchError::NotAProgram("nisse can only start Windows programs: .exe, .msi, .lnk and .bat files.".into()))?;
+        let kind = Kind::of(&canon).ok_or_else(|| LaunchError::NotAProgram("nisse can only start Windows programs: .exe, .msi, .msix, .lnk and .bat files.".into()))?;
 
         // what cannot work here is said before anything is prepared or started
         let cannot = Cannot::load(&self.cannot_list);
@@ -716,6 +744,11 @@ impl Launcher {
             return Err(LaunchError::CannotWork { title: e.title.clone(), notice: e.notice.clone() });
         }
         let advisory = found.map(|e| e.notice.clone());
+
+        // what its maker gives out as a package is installed and opened, whichever of the two files the person has (N-927m)
+        if let Some(done) = self.package_of(&canon, kind) {
+            return done;
+        }
 
         let first = self.runner_for(&canon);
         let mut prefix = self.folder(&canon, first)?;
@@ -998,6 +1031,11 @@ impl Launcher {
 
     /// Starts what a plan says and waits for its end. What it prints goes to the end of the log.
     fn call(&self, plan: &Plan, runner: Runner, log: &Path) -> Result<(std::process::ExitStatus, Duration), LaunchError> {
+        self.call_in(plan, runner, log, None)
+    }
+
+    /// The same, started in a folder.
+    fn call_in(&self, plan: &Plan, runner: Runner, log: &Path, dir: Option<&Path>) -> Result<(std::process::ExitStatus, Duration), LaunchError> {
         let _ = fs::create_dir_all(self.state_dir.join("logs"));
         let log_out = fs::File::options().create(true).append(true).open(log).ok();
         if let Some(f) = &log_out {
@@ -1007,6 +1045,9 @@ impl Launcher {
 
         let mut cmd = Command::new(&plan.program);
         cmd.args(&plan.args).stdin(Stdio::null());
+        if let Some(d) = dir {
+            cmd.current_dir(d);
+        }
         for (k, v) in &plan.env {
             cmd.env(k, v);
         }

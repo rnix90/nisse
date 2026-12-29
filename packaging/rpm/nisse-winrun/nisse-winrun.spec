@@ -5,7 +5,7 @@
 
 Name:           nisse-winrun
 Version:        0.1
-Release:        9%{?dist}
+Release:        10%{?dist}
 Summary:        Starts Windows programs with a double-click
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -48,6 +48,10 @@ install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/kde-mimeapps.list %{b
 %config(noreplace) %{_sysconfdir}/xdg/kde-mimeapps.list
 
 %changelog
+* Mon Dec 28 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-10
+- Microsoft Teams: a double-click on its installer, or on its .msix package, installs it from Microsoft's own package, whose signature and files are checked (N-927m)
+- It is in the menu, opens meeting links, looks for a newer version once a day while it runs, and goes back to the one before when the new one does not start (N-927m)
+
 * Sun Dec 27 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-9
 - Every engine has its own copy of a program's Windows folder: Proton no longer changes the one a program works in under Wine (N-927k)
 - Programs start with nisse's own Wine where that is installed (N-927k)

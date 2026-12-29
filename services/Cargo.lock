@@ -892,10 +892,13 @@ version = "0.1.0"
 dependencies = [
  "nisse-audit",
  "nisse-config",
+ "nisse-msix",
  "nisse-prefix",
  "serde",
  "serde_json",
+ "sha2",
  "toml",
+ "zip",
 ]
 
 [[package]]

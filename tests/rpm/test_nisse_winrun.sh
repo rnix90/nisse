@@ -10,7 +10,7 @@ ok() { echo "ok   $*"; }
 bad() { echo "FAIL $*"; fail=$((fail + 1)); }
 d=packaging/rpm/nisse-winrun
 desktop=$d/nisse-win-run.desktop
-for t in application/x-msdownload application/vnd.microsoft.portable-executable application/x-msi application/x-ms-shortcut application/x-bat; do
+for t in application/x-msdownload application/vnd.microsoft.portable-executable application/x-msi application/x-ms-shortcut application/x-bat application/msix; do
     grep -q "^MimeType=.*$t;" "$desktop" && ok "the desktop entry handles $t" || bad "the desktop entry does not handle $t"
     grep -q "^$t=nisse-win-run.desktop;" $d/kde-mimeapps.list && ok "$t is the default" || bad "$t is not the default"
 done

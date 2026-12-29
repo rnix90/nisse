@@ -29,3 +29,21 @@ registry = [
   { key = 'HKEY_CURRENT_USER\Software\Microsoft\Office\16.0\Common\ExperimentConfigs\ExternalFeatureOverrides\powerpoint', name = "Microsoft.Office.Identity.FG.IsWebView2ForOneAuthEnabled", type = "string", data = "true" },
   { key = 'HKEY_CURRENT_USER\Software\Microsoft\Office\16.0\Common\ExperimentConfigs\ExternalFeatureOverrides\powerpoint', name = "Microsoft.Office.Identity.TestGate.DisableBrokerForOneAuth", type = "string", data = "true" },
 ]
+
+# Microsoft Teams (N-927m). Read on 2026-12-28 from MSTeamsSetup.exe (it calls itself "Setup.exe" of "Microsoft Teams") and from the package it installs. nisse takes the package from Microsoft
+# itself, checks Microsoft's signature and every file of it, and unpacks it: the small installer is a .NET program that hands the package to a Windows service nisse has not.
+[[recipe]]
+id = "teams"
+title = "Microsoft Teams"
+product = "Microsoft Teams"
+file = "Setup.exe"
+# Teams brings all of these along
+overrides = ["msvcp140", "msvcp140_1", "msvcp140_2", "msvcp140_atomic_wait", "msvcp140_codecvt_ids", "vcruntime140", "vcruntime140_1", "vcruntime140_threads"]
+install = [{ url = "https://go.microsoft.com/fwlink/p/?LinkId=2124703", args = ["/silent", "/install"] }]
+registry = [
+  # WebView2 under Wine, as above
+  { key = 'HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\edgeupdate', name = "Start", type = "dword", data = "3" },
+  { key = 'HKEY_CURRENT_USER\Software\Wine\AppDefaults\msedgewebview2.exe', name = "Version", type = "string", data = "win7" },
+]
+# Its package also asks for tel:, sip:, callto: and im: links. Those stay with what the person has chosen.
+package = { name = "MSTeams", url = "https://go.microsoft.com/fwlink/?linkid=2196106", program = "ms-teams.exe", icon = "Images/TeamsForWorkNewStoreLogo.scale-400.png", links = ["msteams"], categories = "Network;InstantMessaging;VideoConference;" }

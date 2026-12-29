@@ -7,4 +7,4 @@ Icon=wine
 Terminal=false
 NoDisplay=true
 StartupNotify=false
-MimeType=application/x-msdownload;application/vnd.microsoft.portable-executable;application/x-dosexec;application/x-ms-dos-executable;application/x-msi;application/x-ms-shortcut;application/x-bat;
+MimeType=application/x-msdownload;application/vnd.microsoft.portable-executable;application/x-dosexec;application/x-ms-dos-executable;application/x-msi;application/x-ms-shortcut;application/x-bat;application/msix;

@@ -81,7 +81,7 @@ The last part of the folder name is the publisher id: the first 8 bytes of the S
 - Produces:
   - in a recipe: `package = { name = "MSTeams", url = "https://go.microsoft.com/fwlink/?linkid=2196106", program = "ms-teams.exe" }`; `Recipes::for_package(&self, name: &str) -> Option<&Recipe>`
   - `Kind::Msix` for the ending `.msix`
-  - `pub struct Installed { pub current: String, pub previous: Option<String>, pub proven: bool, pub refused: Vec<String>, pub asked_at: u64 }` in `<Windows folder>/nisse-package.json`; `Installed::load(dir: &Path) -> Option<Installed>`, `save(&self, dir: &Path) -> io::Result<()>`
+  - `pub struct Installed { pub current: String, pub previous: Option<String>, pub proven: bool, pub failures: u32, pub refused: Vec<String>, pub asked_at: u64, pub changed: String }` in `<Windows folder>/nisse-package.json`; `Installed::load(dir: &Path) -> Option<Installed>`, `save(&self, dir: &Path) -> io::Result<()>`
   - `Launcher::app_path(&self, name: &str) -> PathBuf`: `<store root>/packages/<name>`, the path the store's folder and record are named after, whatever was double-clicked
   - `Launcher::install_package(&self, r: &Recipe, file: Option<&Path>) -> Result<PathBuf, LaunchError>`: the Windows folder; `file` is a `.msix` the person has, otherwise the package is fetched
 - The recipe's other parts (WebView2, registry) are made by `follow_recipe` before the package is unpacked.
@@ -96,8 +96,8 @@ The last part of the folder name is the publisher id: the first 8 bytes of the S
   - `without_nisses_own_wine_it_says_so`: `CannotWork` with "Teams needs a newer nisse."; nothing was fetched
   - `the_status_counts_what_arrives`: `windows.status` read `installing N` during the download
 - [ ] **Step 2: Run** `cargo test -p nisse-winrun --test package` -- Expected: FAIL to compile (`Kind::Msix`)
-- [ ] **Step 3: Implement.** The download goes to `<Windows folder>/drive_c/nisse-package/`, so the progress of `with_progress` counts it. MIME type of a package: `application/vnd.ms-appx` is what
-  shared-mime-info gives `.msix`; verify with `xdg-mime query filetype` in the test machine and list what it says.
+- [ ] **Step 3: Implement.** The download goes to `<Windows folder>/drive_c/nisse-package/`, so the progress of `with_progress` counts it. MIME type of a package: `application/msix` is what
+  shared-mime-info gives `.msix` (asked in the build machine).
 - [ ] **Step 4: Run** `cargo test -p nisse-winrun` -- Expected: PASS, all files
 - [ ] **Step 5: Commit** `git commit -m "Windows programs: Teams installs from a double-click, from Microsoft's own package"`
 
@@ -113,8 +113,9 @@ The last part of the folder name is the publisher id: the first 8 bytes of the S
   - `Launcher::run_app(&self, name: &str, args: &[OsString]) -> Result<Outcome, LaunchError>`: starts `current` with nisse's Wine, waits for its end
   - `Launcher::update_app(&self, name: &str) -> Result<bool, LaunchError>`: true when a newer version was unpacked for the next start
   - command line: `nisse-win-run --app NAME [ARG]`
-- A version is **proven** when a run of it lasted longer than 60 seconds or ended without an error. When an unproven one ends with an error within 60 seconds twice in a row, `current` goes back to
-  `previous`, the version is put on `refused`, and that start goes on with the one before. The folder of `previous` is deleted once `current` is proven.
+- A version is **proven** once a run of it has lasted 60 seconds. (Not when it ended without an error: a second start hands its link to the Teams that runs and ends at once, and that one can be the
+  old version.) When an unproven one ends with an error within 60 seconds twice in a row, `current` goes back to `previous`, the version is put on `refused`, and that start goes on with the one before.
+  The folder of `previous` is deleted once `current` is proven. Only the start that holds the lock file of the Windows folder judges and updates; one beside it only hands over.
 - `run_app` calls `update_app` in a thread 60 seconds after the start when `asked_at` is a day old or more. It asks with `curl --head` first and fetches only when `Last-Modified` changed since; the
   version in the package decides (greater than `current`, not on `refused`).
 

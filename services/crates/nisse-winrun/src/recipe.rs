@@ -19,6 +19,26 @@ pub struct Install {
     pub args: Vec<String>,
 }
 
+/// A program its maker gives out as a Windows package (N-927m): nisse does what the maker's small installer would do.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Package {
+    /// What the package calls itself.
+    pub name: String,
+    /// The maker's own address, which leads to the current version.
+    pub url: String,
+    /// The file in it that is started.
+    pub program: String,
+    /// The picture in it that becomes the icon.
+    pub icon: String,
+    /// The kinds of links it opens here; the others its package asks for stay with what the person has chosen.
+    #[serde(default)]
+    pub links: Vec<String>,
+    /// Where the menu puts it.
+    #[serde(default)]
+    pub categories: String,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Value {
@@ -48,6 +68,8 @@ pub struct Recipe {
     pub install: Vec<Install>,
     #[serde(default)]
     pub registry: Vec<Value>,
+    #[serde(default)]
+    pub package: Option<Package>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -69,6 +91,11 @@ impl Recipes {
 
     pub fn recipes(&self) -> &[Recipe] {
         &self.recipe
+    }
+
+    /// The recipe of a package, by the name the package has.
+    pub fn for_package(&self, name: &str) -> Option<&Recipe> {
+        self.recipe.iter().find(|r| r.package.as_ref().is_some_and(|p| p.name == name))
     }
 
     pub fn find(&self, exe: &Path) -> Option<&Recipe> {
