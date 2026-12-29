@@ -9,7 +9,7 @@ ver="26.3.3"
 mkdir -p "$dest"
 cp "$here"/patches/*.patch "$dest/"
 if (cd "$dest" && sha256sum --quiet -c "$here/sources.sha256" >/dev/null 2>&1); then
-    echo "Mesa is already in $dest"
+    echo "the Mesa sources are already in $dest"
     exit 0
 fi
 curl -sfL --retry 3 -o "$dest/mesa-$ver.tar.xz" "https://archive.mesa3d.org/mesa-$ver.tar.xz"
