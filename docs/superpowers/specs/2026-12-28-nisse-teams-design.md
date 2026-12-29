@@ -32,12 +32,20 @@ Not known: everything after the password, and calls.
 ## The parts
 
 1. **The drawing layer (`Windows.UI.Composition`).** Way B below: the one from `wine-altars`.
-2. **Installing.** The person double-clicks what Microsoft's page gives them, `MSTeamsSetup.exe`. nisse knows it (a recipe), fetches Microsoft's package from Microsoft, checks Microsoft's
-   signature, unpacks it into the Windows folder and starts it. A double-click on a `.msix` file does the same. No Store, no package service.
-3. **Updating.** Teams updates itself through Windows' package service, which is not there. nisse looks for a newer package when Teams is started, at most once a day, and unpacks it for the next
-   start. The version before stays until the new one has run.
-4. **The menu and the links.** One entry "Microsoft Teams"; links to meetings (`msteams:`) open it.
-5. **The test.** `teams_check.py`, like `office_check.py`: from the double-click to the sign-in page, open for ten minutes, closed, opened again; three times from nothing. No account.
+2. **Installing.** The person double-clicks what Microsoft's page gives them, `MSTeamsSetup.exe`, or a `MSTeams-x64.msix`. nisse knows both by what they say of themselves (a recipe with a new kind of
+   step, `package`), and does what the small installer would do:
+   - It fetches the package from Microsoft's fixed address (`https://go.microsoft.com/fwlink/?linkid=2196106`, 308 MB, which leads to the current version), with the progress in the panel.
+   - It checks the package before a file of it is used: the signature inside (`AppxSignature.p7x`) leads to a Microsoft root certificate that comes with nisse, the publisher is
+     "Microsoft Corporation", the signed checksum is that of the block list, and every file matches the block list. What does not match is thrown away, with a sentence that says so.
+   - It unpacks it into Teams' own Windows folder, under `Program Files/WindowsApps/` and the package's full name, as Windows does (392 MB), after Edge WebView2, which the Office recipe installs already.
+   Each program has its own Windows folder in nisse, so Teams does not share one with Office.
+3. **Updating.** Teams updates itself through Windows' package service, which is not there. When Teams is started, at most once a day and in the background, nisse asks the same address whether the
+   package is a newer one, fetches and checks it, and unpacks it beside the old. The next start takes the new one. The version before stays until the new one has shown its window once; when it does not,
+   nisse goes back to it and says so in the audit log.
+4. **The menu and the links.** One entry "Microsoft Teams" with its icon; `msteams:` links, which is what "Join" in a browser or a mail opens, go to it. The other addresses its package asks for (`tel:`,
+   `sip:`, `callto:`) stay with what the person has chosen for them.
+5. **The test.** `teams_check.py`, like `office_check.py`: from the double-click to the sign-in page, larger and smaller, open for ten minutes, closed into the panel, opened again; three times from
+   nothing. No account.
 6. **Bert's test.** Signing in, a chat, a call with sound, camera, sharing the screen. Sharing under Wayland is expected to need work of its own and is not part of the first version.
 
 The new Outlook has the same shape (a package with WebView2) and comes after Teams, with parts 1 to 3 already there.
