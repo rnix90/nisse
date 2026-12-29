@@ -315,3 +315,26 @@ What it took beyond those patches, in the order it was found:
 
 Not tried yet: the sign-in, Teams and the new Outlook on this Wine, anything on Proton. The experiment is on the build computer in `D:\nisse-build-vm\wine-spike` (`build.sh`,
 `one-dll.sh`, `more/`) and `D:\nisse-build-vm\wine-testmachine` (Office installed). Nothing of it is in nisse, on the daily channel or on an image.
+
+## The new Outlook, Word, Excel and PowerPoint (N-927m, 2026-12-29)
+
+**The new Outlook** (`olk.exe`) is a program of its own beside the classic one. It comes as a package like Teams, with a recipe of its own (`outlook-new`); it needed no new patch. `tools/vm/new_outlook_check.py`
+installs it with Microsoft's small `Setup.exe` and uses it up to the sign-in window. Two faults of nisse's launcher came out on the way:
+
+- That `Setup.exe` has libraries packed into it, each with a version of its own, and nisse took the first name in the file for the program's. It now reads the program's own version resource.
+- Unknown, the installer went on to Fedora's Wine, which asked for a Wine Mono in a window nobody saw, and nisse waited without end. Making a Windows folder now has a limit of five minutes, and then a second
+  try that cannot ask.
+
+**Word, Excel and PowerPoint** were tried on the second computer's graphics card, with DXVK, with a file each:
+
+| | |
+|---|---|
+| Start page, ribbon, icons, text | as on Windows |
+| Opening a file | works since patch 0032. Before, all three ended: they ask whether the file is on a mounted disk image, and Wine said yes without saying which |
+| Slide show, chart in a sheet | work |
+| "Blank workbook", typing into a document | switched off by Office: "Trial period has expired. Editing has been disabled." Nobody was signed in. nisse leaves that alone |
+
+**Without a graphics card** Office shows its pages but not most of its text (Wine's own Direct3D cannot share a picture between two devices). See N-927o for a software one.
+
+**The black title bar of Teams** is black on a real graphics card too. What Teams composes for its window is right now (a light gray, faded in; patch 0020 draws that since 11.23-5), but the page above it is
+transparent there, and Wine copies a page to its window without its transparency. WebView2's setting for the background color changes nothing, as Teams sets its own.
