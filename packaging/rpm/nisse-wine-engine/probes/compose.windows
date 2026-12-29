@@ -1,0 +1,33 @@
+b into a: 00000000
+c into b: 00000000
+b, which has a parent, into c: 80070057
+mask brush: 00000000
+class Windows.UI.Composition.CompositionMaskBrush
+mask at first: 00000000 (none)
+source at first: 00000000 (none)
+a color as mask: 80070057
+mask: 00000000 (none)
+a color as source: 00000000
+no source: 00000000
+a surface as mask: 00000000
+mask: 00000000 Windows.UI.Composition.CompositionSurfaceBrush
+a surface as source: 00000000
+a nine-grid as mask: 00000000
+a nine-grid as source: 00000000
+no mask: 00000000
+a mask brush in a nine-grid: 80070057
+a mask brush as source of another: 80070057
+a mask brush as mask of itself: 80070057
+'0.5': 00000000
+'v.Opacity * 0.5': 00000000
+'v.Size.x': 00000000
+'v == w': 80070057
+'v.Size.': 80070057
+'v == w ? 0.5 : 1': 80070057
+'(0.5': 80070057
+'': 80070057
+(0.5) times 30: 00000000
+(0.5) times 5000: 80070057
+-0.5 times 20001: 80070057
+0.1+0.1 times 60: 00000000
+v.Opacity.x times 60: 80070057

@@ -1,0 +1,13 @@
+statics 00000000
+before: 00000000 0
+create 00000000
+again 8001010e
+now: 00000000 the same 1
+start elsewhere 00000000
+ticked 1
+stop elsewhere 00000000
+running 0
+ticks after the stop 0
+start again 00000000
+ticked 1
+ticks after the release 0

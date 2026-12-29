@@ -22,10 +22,12 @@ Teams is a package (`MSTeams-x64.msix`, 300 MB): a program, 53 libraries, and it
 | "Sign in" | opens Microsoft's sign-in window; nothing was typed into it |
 
 What it took after the four functions: `Windows.UI.Composition` (0020), a dispatcher queue (0021), the application's property set (0022), a Direct2D document for SVG pictures (0023 and 0024, both from
-newer Wine) and an answer to "is this property there" (0025).
+newer Wine), an answer to "is this property there" (0025), painting under a child window that only a compositor draws (0026), and drawing the SVG pictures (0027). With them the buttons for smaller,
+larger and close are there and work; close puts Teams into the panel, as on Windows.
 
-Seen and not yet right: the title bar is black, without its picture and window buttons; Microsoft's sign-in window keeps its waiting ring and draws the prompt twice. Not known: everything after the
-password, calls, and how it looks on a real graphics card (all of this ran without one).
+Seen and not yet right: the title bar is black where Teams' own color should be seen through the page. Teams lays a page with a transparent bar over a color it composes for the main window; how to
+bring the two together depends on how the page is drawn on a real graphics card, which has not been tried (all of this ran without one). Microsoft's sign-in window keeps its waiting ring.
+Not known: everything after the password, and calls.
 
 ## The parts
 
@@ -50,8 +52,8 @@ The new Outlook has the same shape (a package with WebView2) and comes after Tea
   read and taken.
 
 **Decided: B** (Bert, 2026-12-28: "Run the 20k line piece through a haiku review and implement it if nothing obviously problematic"). Four reviewers found nothing hidden, copied or made for one
-program; they found ordinary bugs. Those are fixed before it goes into the package: a tree that contains itself, expressions without a limit, drawing while a device changes, windows of other programs
-that are restyled, effect outputs that are not checked.
+program; they found ordinary bugs. All are fixed (marked "nisse:" in the code) and measured on Windows where Windows could be asked. Two pieces were left out: screen capture of visuals, which nothing
+asks for, and a private interface for drawing into another process, whose source the project does not give.
 
 ## Not part of this
 

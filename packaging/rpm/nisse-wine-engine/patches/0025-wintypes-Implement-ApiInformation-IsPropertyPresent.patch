@@ -1,0 +1,70 @@
+From: nisse <nisse@localhost>
+Subject: [PATCH] wintypes: Implement ApiInformation.IsPropertyPresent().
+
+Teams asks whether surface brushes have SnapToPixels before it draws the
+picture of its title bar, and ended because there was no answer.
+---
+diff --git a/dlls/wintypes/main.c b/dlls/wintypes/main.c
+index 2c5d4c4..7bd85f3 100644
+--- a/dlls/wintypes/main.c
++++ b/dlls/wintypes/main.c
+@@ -43,6 +43,24 @@ static BOOLEAN is_api_contract_present( const HSTRING hname, unsigned int versio
+     return FALSE;
+ }
+ 
++/* The properties programs were seen to ask for that are there. */
++static const struct
++{
++    const WCHAR *type;
++    const WCHAR *property;
++}
++present_properties[] =
++{
++    { L"Windows.UI.Composition.CompositionSurfaceBrush", L"AnchorPoint" },
++    { L"Windows.UI.Composition.CompositionSurfaceBrush", L"CenterPoint" },
++    { L"Windows.UI.Composition.CompositionSurfaceBrush", L"Offset" },
++    { L"Windows.UI.Composition.CompositionSurfaceBrush", L"RotationAngle" },
++    { L"Windows.UI.Composition.CompositionSurfaceBrush", L"RotationAngleInDegrees" },
++    { L"Windows.UI.Composition.CompositionSurfaceBrush", L"Scale" },
++    { L"Windows.UI.Composition.CompositionSurfaceBrush", L"SnapToPixels" },
++    { L"Windows.UI.Composition.CompositionSurfaceBrush", L"TransformMatrix" },
++};
++
+ struct api_information_statics
+ {
+     IActivationFactory IActivationFactory_iface;
+@@ -196,13 +214,32 @@ static HRESULT STDMETHODCALLTYPE api_information_statics_IsEventPresent(
+ static HRESULT STDMETHODCALLTYPE api_information_statics_IsPropertyPresent(
+         IApiInformationStatics *iface, HSTRING type_name, HSTRING property_name, BOOLEAN *value)
+ {
+-    FIXME("iface %p, type_name %s, property_name %s, value %p stub!\n", iface,
++    const WCHAR *type = WindowsGetStringRawBuffer(type_name, NULL);
++    const WCHAR *property = WindowsGetStringRawBuffer(property_name, NULL);
++    unsigned int i;
++
++    TRACE("iface %p, type_name %s, property_name %s, value %p.\n", iface,
+             debugstr_hstring(type_name), debugstr_hstring(property_name), value);
+ 
++    *value = FALSE;
+     if (!type_name)
+         return E_INVALIDARG;
+ 
+-    return E_NOTIMPL;
++    /* Any other name is looked for in the program's package. */
++    if (wcsncmp(type, L"Windows.", 8))
++        return HRESULT_FROM_WIN32(APPMODEL_ERROR_NO_PACKAGE);
++
++    for (i = 0; i < ARRAY_SIZE(present_properties); ++i)
++    {
++        if (!wcscmp(type, present_properties[i].type) && !wcscmp(property, present_properties[i].property))
++        {
++            *value = TRUE;
++            return S_OK;
++        }
++    }
++
++    FIXME("%s of %s is not known, saying it is not there.\n", debugstr_w(property), debugstr_w(type));
++    return S_OK;
+ }
+ 
+ static HRESULT STDMETHODCALLTYPE api_information_statics_IsReadOnlyPropertyPresent(

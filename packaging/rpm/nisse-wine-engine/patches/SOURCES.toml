@@ -219,3 +219,91 @@ needed_by = "Teams"
 test = "probes/weradd.c"
 engines = ["wine", "proton"]
 reviewed = "2026-12-28"
+
+[[patch]]
+file = "0020-dcomp-add-Windows.UI.Composition.patch"
+origin = "https://github.com/Altars3668/wine-altars 06f43f858cc516e599886c503b9f60ea28672f0d patches/altars-up"
+author = "AltarsCN, changed by nisse"
+license = "LGPL-2.1-or-later"
+why = "Teams draws its title bar and its loading screen with Windows.UI.Composition, and ended because there was none. Four Haiku reviewers read it (Bert, 2026-12-28); what they found is fixed and marked 'nisse:'. Left out: its captures of visuals, which nothing asks for, and an undocumented interface whose source is not given."
+needed_by = "Teams"
+test = "probes/compose.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"
+
+[[patch]]
+file = "0021-coremessaging-implement-Windows.System.DispatcherQueue.patch"
+origin = "https://github.com/Altars3668/wine-altars 06f43f858cc516e599886c503b9f60ea28672f0d patches/altars-up"
+author = "AltarsCN, changed by nisse"
+license = "LGPL-2.1-or-later"
+why = "A compositor is made on a thread with a dispatcher queue, and Teams looks for the queue of its main thread."
+needed_by = "Teams"
+test = "probes/queue.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"
+
+[[patch]]
+file = "0022-twinapi.appcore-implement-ICoreApplication.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Win2D, which Teams brings with it, keeps its shared device in the property set of the application, and Teams ended because there was none."
+needed_by = "Teams"
+test = "probes/coreapp.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"
+
+[[patch]]
+file = "0023-include-Add-d2d1svg.idl-Document-and-Element.patch"
+origin = "https://gitlab.winehq.org/wine/wine 52ab8131d46c4f29aa516f788b64bf6b4fa478ea include/d2d1svg.idl"
+author = "Jeff Smith"
+license = "LGPL-2.1-or-later"
+why = "What the next patch describes its SVG document with."
+needed_by = "Teams"
+test = "Teams' window opens"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"
+
+[[patch]]
+file = "0024-d2d1-Add-basic-CreateSvgDocument-implementation.patch"
+origin = "https://gitlab.winehq.org/wine/wine c40728a3104927f0047470fc679a79c3c9e06a29 dlls/d2d1/svg.c"
+author = "Jeff Smith"
+license = "LGPL-2.1-or-later"
+why = "Teams makes a document of the picture for its title bar, and ended because it could not. Drawing it is 0027."
+needed_by = "Teams"
+test = "Teams' window opens"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"
+
+[[patch]]
+file = "0025-wintypes-Implement-ApiInformation-IsPropertyPresent.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Teams asks whether surface brushes have SnapToPixels, and ended because there was no answer."
+needed_by = "Teams"
+test = "probes/apiinfo.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"
+
+[[patch]]
+file = "0026-server-Let-windows-paint-under-a-composed-child.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "The title bar of Teams is a child window that only a compositor draws; the page under it could not be painted there."
+needed_by = "Teams"
+test = "the title bar of Teams"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"
+
+[[patch]]
+file = "0027-d2d1-Draw-the-paths-of-an-SVG-document.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "The buttons of Teams' title bar are SVG pictures: one or two paths, filled with black."
+needed_by = "Teams"
+test = "probes/svg.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"

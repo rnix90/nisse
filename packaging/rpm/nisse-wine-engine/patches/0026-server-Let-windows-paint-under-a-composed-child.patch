@@ -1,0 +1,35 @@
+From: nisse <nisse@localhost>
+Subject: [PATCH] server: Let windows paint under a child that only a compositor
+ draws.
+
+The title bar of Teams is a layered child with WS_EX_NOREDIRECTIONBITMAP over
+the page. On Windows the page is seen where nothing is composed for the child;
+here it could not even be painted there.
+---
+diff --git a/server/window.c b/server/window.c
+index 086a77b..df1c6ab 100644
+--- a/server/window.c
++++ b/server/window.c
+@@ -224,6 +224,13 @@ static bool is_layered( const struct window *win )
+     return win->shared->info.style.ex & WS_EX_LAYERED;
+ }
+ 
++/* a child that only a compositor draws, over what is under it */
++static bool is_composed( const struct window *win )
++{
++    const unsigned int flags = WS_EX_LAYERED | WS_EX_NOREDIRECTIONBITMAP;
++    return (win->shared->info.style.ex & flags) == flags;
++}
++
+ static bool is_rtl( const struct window *win )
+ {
+     return win && (win->shared->info.style.ex & WS_EX_LAYOUTRTL);
+@@ -1266,7 +1273,7 @@ static struct region *clip_children( struct window *parent, struct window *last,
+     LIST_FOR_EACH_ENTRY( ptr, &parent->children, struct window, entry )
+     {
+         if (ptr == last) break;
+-        if (!is_visible( ptr ) || is_transparent( ptr )) continue;
++        if (!is_visible( ptr ) || is_transparent( ptr ) || is_composed( ptr )) continue;
+         set_region_rect( tmp, &ptr->visible_rect );
+         if (ptr->win_region && !intersect_window_region( tmp, ptr ))
+         {

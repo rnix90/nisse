@@ -108,7 +108,9 @@ nisse is tested with need. Where every patch comes from is in %{engine}/share/ni
 %prep
 %setup -q -n wine-%{version}
 tar -xzf %{SOURCE1} --strip-components=1
-staging/patchinstall.py DESTDIR="$PWD" --all
+# patch 0020 brings a dcomp of its own; of Wine-Staging's only the part in dxgi stays
+staging/patchinstall.py DESTDIR="$PWD" --all -W dcomp-DCompositionCreateDevice2
+patch -p1 -F0 -s -i patches/dcomp-DCompositionCreateDevice2/0001-HACK-dxgi-Add-a-dxgi_factory_CreateSwapChainForComposi.patch
 mkdir nisse-patches
 tar -xf %{SOURCE2} -C nisse-patches
 %{python3} - nisse-patches > nisse.series <<'PY'
@@ -150,7 +152,7 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 
 %changelog
 * Mon Dec 28 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-3
-- Four patches for Teams: it starts, loads and asks for the sign-in, its window does not appear yet (N-927m)
+- Twelve patches for Teams: its window opens, its buttons work and "Sign in" shows Microsoft's page; the color of its title bar is missing (N-927m)
 - Needs the 32-bit libraries that Wine Mono asks for, so 32-bit .NET programs start
 
 * Mon Dec 28 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-2

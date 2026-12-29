@@ -1,0 +1,173 @@
+Subject: [PATCH] twinapi.appcore: Implement ICoreApplication.
+
+Win2D, which Teams brings with it, keeps its shared device in the property set
+of the application, and Teams ended because there was none.
+---
+diff --git a/dlls/twinapi.appcore/core_application.c b/dlls/twinapi.appcore/core_application.c
+index c332558..2b09f44 100644
+--- a/dlls/twinapi.appcore/core_application.c
++++ b/dlls/twinapi.appcore/core_application.c
+@@ -18,12 +18,14 @@
+  */
+ 
+ #include "private.h"
++#include "roapi.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(twinapi);
+ 
+ struct factory
+ {
+     IActivationFactory IActivationFactory_iface;
++    ICoreApplication ICoreApplication_iface;
+     LONG ref;
+ };
+ 
+@@ -48,6 +50,13 @@ static HRESULT WINAPI activation_factory_QueryInterface( IActivationFactory *ifa
+         return S_OK;
+     }
+ 
++    if (IsEqualGUID( iid, &IID_ICoreApplication ))
++    {
++        ICoreApplication_AddRef( &impl->ICoreApplication_iface );
++        *out = &impl->ICoreApplication_iface;
++        return S_OK;
++    }
++
+     FIXME( "%s not implemented, returning E_NOINTERFACE.\n", debugstr_guid( iid ) );
+     *out = NULL;
+     return E_NOINTERFACE;
+@@ -106,9 +115,134 @@ static const struct IActivationFactoryVtbl activation_factory_vtbl =
+     activation_factory_ActivateInstance,
+ };
+ 
++DEFINE_IINSPECTABLE( core_application, ICoreApplication, struct factory, IActivationFactory_iface )
++
++/* a desktop program has no id in a package */
++static HRESULT WINAPI core_application_get_Id( ICoreApplication *iface, HSTRING *value )
++{
++    TRACE( "iface %p, value %p.\n", iface, value );
++
++    if (!value) return E_POINTER;
++    *value = NULL;
++    return S_OK;
++}
++
++/* nothing suspends or resumes a desktop program, so its handlers are never called and need not be kept */
++static HRESULT add_unused_handler( void *handler, EventRegistrationToken *token )
++{
++    static LONG64 next_token;
++
++    if (!token) return E_POINTER;
++    token->value = 0;
++    if (!handler) return E_INVALIDARG;
++    token->value = InterlockedIncrement64( &next_token );
++    return S_OK;
++}
++
++static HRESULT WINAPI core_application_add_Suspending( ICoreApplication *iface, IEventHandler_SuspendingEventArgs *handler,
++                                                       EventRegistrationToken *token )
++{
++    TRACE( "iface %p, handler %p, token %p.\n", iface, handler, token );
++    return add_unused_handler( handler, token );
++}
++
++static HRESULT WINAPI core_application_remove_Suspending( ICoreApplication *iface, EventRegistrationToken token )
++{
++    TRACE( "iface %p, token %#I64x.\n", iface, token.value );
++    return S_OK;
++}
++
++static HRESULT WINAPI core_application_add_Resuming( ICoreApplication *iface, IEventHandler_IInspectable *handler,
++                                                     EventRegistrationToken *token )
++{
++    TRACE( "iface %p, handler %p, token %p.\n", iface, handler, token );
++    return add_unused_handler( handler, token );
++}
++
++static HRESULT WINAPI core_application_remove_Resuming( ICoreApplication *iface, EventRegistrationToken token )
++{
++    TRACE( "iface %p, token %#I64x.\n", iface, token.value );
++    return S_OK;
++}
++
++/* one set for the whole process, where its libraries leave things for each other */
++static HRESULT WINAPI core_application_get_Properties( ICoreApplication *iface, IPropertySet **value )
++{
++    const WCHAR *name = RuntimeClass_Windows_Foundation_Collections_PropertySet;
++    static IPropertySet *properties;
++    IPropertySet *created;
++    IInspectable *object;
++    HSTRING class_name;
++    HRESULT hr;
++
++    TRACE( "iface %p, value %p.\n", iface, value );
++
++    if (!value) return E_POINTER;
++    *value = NULL;
++
++    if (!properties)
++    {
++        if (FAILED(hr = WindowsCreateString( name, wcslen( name ), &class_name ))) return hr;
++        hr = RoActivateInstance( class_name, &object );
++        WindowsDeleteString( class_name );
++        if (FAILED(hr)) return hr;
++        hr = IInspectable_QueryInterface( object, &IID_IPropertySet, (void **)&created );
++        IInspectable_Release( object );
++        if (FAILED(hr)) return hr;
++        if (InterlockedCompareExchangePointer( (void **)&properties, created, NULL )) IPropertySet_Release( created );
++    }
++
++    IPropertySet_AddRef( (*value = properties) );
++    return S_OK;
++}
++
++static HRESULT WINAPI core_application_GetCurrentView( ICoreApplication *iface, ICoreApplicationView **value )
++{
++    TRACE( "iface %p, value %p.\n", iface, value );
++
++    if (!value) return E_POINTER;
++    *value = NULL;
++    /* as native answers a desktop program */
++    return HRESULT_FROM_WIN32( ERROR_NOT_FOUND );
++}
++
++static HRESULT WINAPI core_application_Run( ICoreApplication *iface, IFrameworkViewSource *view_source )
++{
++    FIXME( "iface %p, view_source %p stub!\n", iface, view_source );
++    return E_NOTIMPL;
++}
++
++static HRESULT WINAPI core_application_RunWithActivationFactories( ICoreApplication *iface, IGetActivationFactory *factory )
++{
++    FIXME( "iface %p, factory %p stub!\n", iface, factory );
++    return E_NOTIMPL;
++}
++
++static const struct ICoreApplicationVtbl core_application_vtbl =
++{
++    core_application_QueryInterface,
++    core_application_AddRef,
++    core_application_Release,
++    /* IInspectable methods */
++    core_application_GetIids,
++    core_application_GetRuntimeClassName,
++    core_application_GetTrustLevel,
++    /* ICoreApplication methods */
++    core_application_get_Id,
++    core_application_add_Suspending,
++    core_application_remove_Suspending,
++    core_application_add_Resuming,
++    core_application_remove_Resuming,
++    core_application_get_Properties,
++    core_application_GetCurrentView,
++    core_application_Run,
++    core_application_RunWithActivationFactories,
++};
++
+ static struct factory factory =
+ {
+     {&activation_factory_vtbl},
++    {&core_application_vtbl},
+     1,
+ };
+ 
