@@ -10,6 +10,7 @@ optional data; Bert allowed that for test installations (2026-12-28). Nobody sig
 --from open goes on with the machine W has from the run before, where Office is installed. The pictures in W are to be looked at: the judge does not see an empty window.
 """
 import argparse
+import contextlib
 import re
 import sys
 import time
@@ -226,18 +227,11 @@ class Run:
         self.close()
 
 
-def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--install-dir", required=True, help="the --out folder of install_disk.py --wizard")
-    ap.add_argument("--work", required=True, help="a local folder for the machine's disk and the pictures")
-    ap.add_argument("--rpms", help="the packages under test")
-    ap.add_argument("--from", dest="start", choices=("install", "open"), default="install")
-    ap.add_argument("--minutes", type=float, default=10)
-    ap.add_argument("--mem", type=int, default=8192)
-    args = ap.parse_args(argv)
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")     # Outlook's own titles hold characters a Windows console does not know
+@contextlib.contextmanager
+def machine(args, facts, kind=Run):
+    """The throwaway machine, signed in, with the packages under test in it: the KIND of run to use it with. Turned off at the end."""
     if vmserver.is_network_path(args.work):
-        sys.exit(f"office_check: the work folder {args.work} is on a network drive; use a local one")
+        sys.exit(f"the work folder {args.work} is on a network drive; use a local one")
     install, work = Path(args.install_dir), Path(args.work)
     work.mkdir(parents=True, exist_ok=True)
     user, password = (install / "harness-login.txt").read_text().split()
@@ -245,7 +239,6 @@ def main(argv=None):
     if args.start == "install":
         overlay = vmserver.make_overlay(install / "target.qcow2", overlay)
         (work / "OVMF_VARS.fd").write_bytes((install / "install" / "OVMF_VARS.fd").read_bytes())
-    facts = {}
 
     def start():
         return livevm.Vm(None, work, mem=args.mem, disks=[overlay], fresh_vars=False, rtc_base="utc", tablet=True,
@@ -261,7 +254,7 @@ def main(argv=None):
             time.sleep(3)
             vm = start()
             guest = screen_check.Guest(vm, user, password)
-        run = Run(guest, work, facts)
+        run = kind(guest, work, facts)
         if args.rpms:
             run.packages(args.rpms)
         time.sleep(20)
@@ -273,6 +266,24 @@ def main(argv=None):
         time.sleep(45)
         guest.run("pkill -u $NAME -x nisse-welcome; U systemd-run --user --collect systemd-inhibit --what=idle:sleep --who=test --why=test sleep 12h;"
                   " U kwriteconfig6 --file kscreenlockerrc --group Daemon --key Autolock --type bool false")
+        yield run
+        guest.run("sync")
+    finally:
+        vm.close()
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--install-dir", required=True, help="the --out folder of install_disk.py --wizard")
+    ap.add_argument("--work", required=True, help="a local folder for the machine's disk and the pictures")
+    ap.add_argument("--rpms", help="the packages under test")
+    ap.add_argument("--from", dest="start", choices=("install", "open"), default="install")
+    ap.add_argument("--minutes", type=float, default=10)
+    ap.add_argument("--mem", type=int, default=8192)
+    args = ap.parse_args(argv)
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")     # Outlook's own titles hold characters a Windows console does not know
+    facts = {}
+    with machine(args, facts) as run:
         if args.start == "install":
             run.install()
         else:
@@ -281,9 +292,6 @@ def main(argv=None):
         run.say(str(facts))
         if facts["installed"]:
             run.use(args.minutes, fresh=args.start == "install")
-        guest.run("sync")
-    finally:
-        vm.close()
     print("facts:", facts)
     problems = judge(facts)
     for problem in problems:
