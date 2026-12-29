@@ -222,6 +222,7 @@ pub struct Launcher {
     engine_maker: Box<dyn TemplateMaker>,
     recipes: PathBuf,
     vulkaninfo: PathBuf,
+    software_vulkan: PathBuf,
     curl: PathBuf,
     progress_every: Duration,
     clock: fn() -> u64,
@@ -430,6 +431,7 @@ impl Launcher {
             engine_maker: Box::new(WineBoot::of(Path::new(ENGINE))),
             recipes: PathBuf::from(recipe::RECIPE_LIST),
             vulkaninfo: PathBuf::from("vulkaninfo"),
+            software_vulkan: PathBuf::from(graphics::SOFTWARE),
             curl: PathBuf::from("curl"),
             progress_every: Duration::from_secs(10),
             clock: now,
@@ -534,6 +536,11 @@ impl Launcher {
 
     pub fn with_vulkaninfo(mut self, vulkaninfo: PathBuf) -> Launcher {
         self.vulkaninfo = vulkaninfo;
+        self
+    }
+
+    pub fn with_software_vulkan(mut self, driver: PathBuf) -> Launcher {
+        self.software_vulkan = driver;
         self
     }
 
@@ -1016,13 +1023,18 @@ impl Launcher {
     }
 
     /// The Direct3D of the program's folder, and what the program is told about it. When DXVK cannot be put there the program starts with Wine's own.
-    fn graphics(&self, plan: &Plan) -> Vec<(&'static str, &'static str)> {
+    fn graphics(&self, plan: &Plan) -> Vec<(&'static str, String)> {
         let (Some(engine), Some((_, prefix))) = (&self.engine, plan.env.iter().find(|(k, _)| k == "WINEPREFIX")) else { return Vec::new() };
         let prefix = Path::new(prefix);
         let dxvk = self.proton.as_ref().map(|p| p.join("files/lib/wine/dxvk")).filter(|d| d.is_dir());
-        if let Some(d) = dxvk.filter(|_| graphics::real_card(&self.vulkaninfo)) {
-            if graphics::put(prefix, &d).is_ok() {
-                return vec![("WINEDLLOVERRIDES", graphics::OVERRIDES), ("DXVK_LOG_LEVEL", "warn"), ("DXVK_LOG_PATH", "none")];
+        if let Some(d) = dxvk {
+            let card = graphics::real_card(&self.vulkaninfo);
+            if (card || self.software_vulkan.is_file()) && graphics::put(prefix, &d).is_ok() {
+                let mut told = vec![("WINEDLLOVERRIDES", graphics::OVERRIDES.to_string()), ("DXVK_LOG_LEVEL", "warn".into()), ("DXVK_LOG_PATH", "none".into())];
+                if !card {
+                    told.push(("VK_DRIVER_FILES", self.software_vulkan.display().to_string()));
+                }
+                return told;
             }
         }
         let _ = graphics::put(prefix, &engine.join("lib/wine"));
@@ -1063,7 +1075,7 @@ impl Launcher {
         }
         // a program in a folder of its own is a package's: nisse has written its menu entry
         if dir.is_some() {
-            overrides.push("winemenubuilder.exe=d");
+            overrides.push("winemenubuilder.exe=d".to_string());
         }
         if !overrides.is_empty() {
             cmd.env("WINEDLLOVERRIDES", overrides.join(";"));

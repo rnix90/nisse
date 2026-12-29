@@ -1,0 +1,22 @@
+Subject: [PATCH] lavapipe: Give render targets a function to write with.
+
+DXVK 3 puts render targets into descriptors for writing that were not created
+for storage. That is no valid use, and graphics cards do not mind. Here the
+image view had no functions for it, and writing the descriptor read a null
+pointer.
+---
+diff --git a/src/gallium/frontends/lavapipe/lvp_image.c b/src/gallium/frontends/lavapipe/lvp_image.c
+index 728c83f..784f300 100644
+--- a/src/gallium/frontends/lavapipe/lvp_image.c
++++ b/src/gallium/frontends/lavapipe/lvp_image.c
+@@ -433,7 +433,9 @@ lvp_CreateImageView(VkDevice _device,
+       VkFormat plane_format = ycbcr_info ?
+          ycbcr_info->planes[view_plane].format : view->vk.format;
+ 
+-      if (image->planes[image_plane].bo->bind & PIPE_BIND_SHADER_IMAGE) {
++      /* DXVK also writes into render targets that were not created for it */
++      if (image->planes[image_plane].bo->bind &
++          (PIPE_BIND_SHADER_IMAGE | PIPE_BIND_RENDER_TARGET)) {
+          view->planes[view_plane].iv = lvp_create_imageview(view, plane_format, image_plane);
+          view->planes[view_plane].image_handle = llvmpipe_create_image_handle(device->drv_pscreen, &view->planes[view_plane].iv);
+       }

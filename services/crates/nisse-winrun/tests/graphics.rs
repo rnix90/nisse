@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! N-927l: with a real graphics card a program on nisse's Wine draws with DXVK, which can share a picture between two devices (Office's text and icons); without one it keeps
-//! Wine's own Direct3D, because DXVK needs what a software Vulkan does not have. vulkaninfo, Wine and the libraries are stand-ins.
+//! Wine's own Direct3D, because DXVK needs what a software Vulkan does not have. N-927o: nisse's own software Vulkan has it, and where that is installed it stands in for the
+//! card. vulkaninfo, Wine and the libraries are stand-ins.
 mod common;
 
 use std::fs;
@@ -43,11 +44,11 @@ fn rig(name: &str, proton: bool) -> Rig {
         }
     }
     fs::create_dir_all(dir.join("engine/bin")).unwrap();
-    common::write_program(&dir.join("engine/bin/wine"), &format!("#!/bin/sh\necho \"$WINEPREFIX\" > '{0}/prefix'\necho \"$WINEDLLOVERRIDES|$DXVK_LOG_LEVEL\" > '{0}/env'\n", dir.display()));
+    common::write_program(&dir.join("engine/bin/wine"), &format!("#!/bin/sh\necho \"$WINEPREFIX\" > '{0}/prefix'\necho \"$WINEDLLOVERRIDES|$DXVK_LOG_LEVEL|$VK_DRIVER_FILES\" > '{0}/env'\n", dir.display()));
     common::write_program(&dir.join("vulkaninfo"), &format!("#!/bin/sh\n[ \"$1\" = --summary ] && cat '{0}/card'\n", dir.display()));
     let l = Launcher::new(Store::new(dir.join("store"))).with_engine(dir.join("engine")).with_engine_maker(Box::new(Maker)).with_maker(Box::new(Maker)).with_wine(dir.join("engine/bin/wine"));
     let l = if proton { l.with_proton(dir.join("proton")) } else { l.without_proton() };
-    let l = l.with_state_dir(dir.join("state")).with_recipes(&dir.join("none.toml")).with_audit_log(dir.join("audit.jsonl")).without_doctor().with_vulkaninfo(dir.join("vulkaninfo"));
+    let l = l.with_state_dir(dir.join("state")).with_recipes(&dir.join("none.toml")).with_audit_log(dir.join("audit.jsonl")).without_doctor().with_vulkaninfo(dir.join("vulkaninfo")).with_software_vulkan(dir.join("software.json"));
     let exe = dir.join("a.exe");
     fs::write(&exe, "MZ").unwrap();
     Rig { dir, launcher: l, exe }
@@ -98,4 +99,33 @@ fn a_menu_entry_gets_the_same() {
     fs::write(r.dir.join("card"), CARD).unwrap();
     r.launcher.run_in(&folder.file_name().unwrap().to_string_lossy(), &["x.exe".into()]).unwrap();
     assert_eq!(fs::read_to_string(folder.join("drive_c/windows/system32/dxgi.dll")).unwrap(), "dxvk x86_64-windows dxgi.dll");
+}
+
+#[test]
+fn without_a_card_nisses_software_one_stands_in_for_it() {
+    let r = rig("software", true);
+    fs::write(r.dir.join("software.json"), "{}").unwrap();
+    let (s64, s32, env) = r.run(NONE);
+    assert_eq!((s64.as_str(), s32.as_str()), ("dxvk x86_64-windows d3d11.dll", "dxvk i386-windows d3d11.dll"));
+    assert!(env.contains("d3d11,dxgi,d3d10core=n,b") && env.ends_with(&format!("|{}", r.dir.join("software.json").display())), "{env}");
+    // no Vulkan on the computer at all is the same
+    assert_eq!(r.run("").0, "dxvk x86_64-windows d3d11.dll");
+}
+
+#[test]
+fn a_real_card_is_never_left_out_for_the_software_one() {
+    let r = rig("prefers", true);
+    fs::write(r.dir.join("software.json"), "{}").unwrap();
+    let (s64, _, env) = r.run(CARD);
+    assert_eq!(s64, "dxvk x86_64-windows d3d11.dll");
+    assert!(env.ends_with('|'), "every driver of the computer stays: {env}");
+}
+
+#[test]
+fn the_software_one_is_no_use_without_dxvk() {
+    let r = rig("software-alone", false);
+    fs::write(r.dir.join("software.json"), "{}").unwrap();
+    let (s64, _, env) = r.run(NONE);
+    assert_eq!(s64, "wine x86_64-windows d3d11.dll");
+    assert!(env.ends_with('|'), "{env}");
 }
