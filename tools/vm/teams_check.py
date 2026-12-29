@@ -45,6 +45,14 @@ def button(window, name):
     return (x + w + dx if dx < 0 else x + dx), y + dy + (h // 2 if name == "sign in" else 0)
 
 
+def bar_seen_through(picture, window):
+    """Whether the title bar of WINDOW has a color on the picture of the screen. Without what lies behind Teams' page it is black."""
+    from PIL import Image
+    x, y, w, _ = window
+    with Image.open(picture) as p:
+        return max(p.convert("RGB").getpixel((x + w // 3, y + 10))) > 16
+
+
 def crashed(log):
     """The first line of a log that tells of a crash."""
     return next((line.strip()[:200] for line in log.splitlines() if CRASH.search(line)), "")
@@ -52,7 +60,8 @@ def crashed(log):
 
 FACTS = (("menu", "it has no entry in the menu"), ("window", "its window did not open"), ("sign_in_page", "Microsoft's sign-in window did not open"),
          ("larger", "its window did not become larger"), ("in_panel_after_close", "closed, it did not go on in the panel"),
-         ("opened_again_from_the_menu", "it did not open again from the menu"), ("link_opened_it", "a meeting link did not open it"))
+         ("opened_again_from_the_menu", "it did not open again from the menu"), ("link_opened_it", "a meeting link did not open it"),
+         ("bar_seen_through", "its title bar is black: what Teams composes behind its page is not seen through it"))
 
 
 def judge(facts, name="Teams", wanted=FACTS):
@@ -142,6 +151,7 @@ class Run(office_check.Run):
         self.shot("window")
         if f["window"]:
             time.sleep(20)                      # its first page is still being drawn
+            f["bar_seen_through"] = bar_seen_through(self.shot("drawn"), main_window(self.places()))
             small = self.press("larger")
             time.sleep(8)
             self.shot("larger")

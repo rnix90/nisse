@@ -11,6 +11,7 @@ import teams_check  # noqa: E402
 GOOD = {
     "installed": True, "version": "MSTeams_26334.1708.5530.6563_x64__8wekyb3d8bbwe", "engine": "nisse-wine", "menu": True, "window": True, "minutes_wanted": 10, "minutes_open": 10.2,
     "sign_in_page": True, "larger": True, "in_panel_after_close": True, "opened_again_from_the_menu": True, "link_opened_it": True, "unhandled": "",
+    "bar_seen_through": True,
 }
 
 
@@ -20,6 +21,7 @@ def test_all_there_is_no_fault():
 
 @pytest.mark.parametrize("fact, word", [
     ("window", "window"), ("sign_in_page", "sign-in"), ("larger", "larger"), ("in_panel_after_close", "panel"), ("opened_again_from_the_menu", "menu"), ("link_opened_it", "link"), ("menu", "menu"),
+    ("bar_seen_through", "title bar"),
 ])
 def test_each_thing_that_is_missing_is_one_fault(fact, word):
     found = teams_check.judge({**GOOD, fact: False})
@@ -56,3 +58,13 @@ def test_where_to_click_goes_with_the_window():
     assert teams_check.button((128, 202, 1024, 633), "sign in") == (392, 602)       # its page is in the middle
     assert teams_check.button((128, 229, 1024, 576), "larger") == (1082, 253)
     assert teams_check.button((0, 0, 1280, 1034), "close") == (1254, 24)
+
+
+def test_a_black_title_bar_is_told_from_one_with_teams_color(tmp_path):
+    from PIL import Image
+    window = (128, 202, 1024, 633)
+    for color, right in (((0, 0, 0), False), ((235, 235, 235), True), ((31, 31, 31), True)):      # the last one is Teams' dark theme
+        picture = Image.new("RGB", (1920, 1080), (30, 32, 40))
+        picture.paste(color, (132, 202, 1148, 250))
+        picture.save(tmp_path / "p.png")
+        assert teams_check.bar_seen_through(tmp_path / "p.png", window) is right, color

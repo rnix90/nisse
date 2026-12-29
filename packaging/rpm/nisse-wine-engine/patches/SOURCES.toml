@@ -362,3 +362,14 @@ needed_by = "Word, Excel and PowerPoint (opening a file)"
 test = "probes/vdisk.c"
 engines = ["wine", "proton"]
 reviewed = "2026-12-29"
+
+[[patch]]
+file = "0033-winex11-let-a-window-show-what-is-composed-behind-it.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "What a program composes behind the children of its window is to be seen where they are transparent. Wine showed a page as opaque, so Teams' title bar was black. A first piece of a real DirectComposition (N-927q)."
+needed_by = "Teams, and programs with web pages over a window of their own"
+test = "tools/vm/teams_check.py (the color of the title bar)"
+engines = ["wine", "proton"]
+reviewed = "2026-12-29"

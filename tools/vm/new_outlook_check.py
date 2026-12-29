@@ -21,7 +21,7 @@ KEYS = {"@": "shift-2", ".": "dot"}
 BAR = {"larger": (-39, -14), "close": (-17, -14)}
 # on its page, which is in the middle: from the middle of the window
 PAGE = {"address": (0, 18), "continue": (164, 234), "microsoft 365": (-80, -120)}
-FACTS = tuple(f for f in teams_check.FACTS if f[0] not in ("in_panel_after_close", "link_opened_it")) + (("closed", "it did not close"), ("link_opened_it", "a link did not open it"))
+FACTS = tuple(f for f in teams_check.FACTS if f[0] not in ("in_panel_after_close", "link_opened_it", "bar_seen_through")) + (("closed", "it did not close"), ("link_opened_it", "a link did not open it"))
 
 
 def main_window(windows):

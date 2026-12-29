@@ -101,7 +101,8 @@ class Run:
         self.began = time.time()
 
     def shot(self, name):
-        self.g.vm.shot(f"{time.strftime('%H%M%S')}-{name}.png")
+        """A picture of the screen; gives back its file."""
+        return self.g.vm.shot(f"{time.strftime('%H%M%S')}-{name}.png")
 
     def say(self, text):
         print(f"{(time.time() - self.began) / 60:5.1f} min  {text}", flush=True)

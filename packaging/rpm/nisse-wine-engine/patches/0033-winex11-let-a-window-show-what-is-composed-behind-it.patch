@@ -1,0 +1,293 @@
+Subject: [PATCH] winex11, dcomp: Let what is composed behind a window's children
+ show through them.
+
+A program can compose on its window behind the children of that. Native hides it
+behind every child that is opaque, so who does this has children that are not:
+Teams composes the color of its title bar there, and its page is transparent in
+that place. Chromium's picture has its alpha channel, but Wine gave the window
+no visual with one and copied the page over it as opaque: black.
+
+Below such a window a child gets a visual with alpha for Vulkan, and its picture
+is blended over the color dcomp tells in a property of the top-level window.
+---
+diff --git a/dlls/dcomp/picture.c b/dlls/dcomp/picture.c
+index be65850..7b4333b 100644
+--- a/dlls/dcomp/picture.c
++++ b/dlls/dcomp/picture.c
+@@ -220,11 +220,36 @@ static HRESULT picture_read( struct picture *picture, ID3D11Device *device )
+     return hr;
+ }
+ 
++/*
++ * Tells the drivers which color lies behind the children of a window, which are blended with it where
++ * their own pictures are transparent.  Only one color can be told: that of the first pixel.
++ */
++static void picture_tell( struct picture *picture )
++{
++    const DWORD *bits = (const DWORD *)picture->bits;
++    HANDLE told = GetPropW( picture->target, COMPOSED_BEHIND_PROP ), now;
++    UINT x, y;
++
++    for (x = 1; x < picture->width; x++) if (bits[x] != bits[0]) break;
++    for (y = 1; x == picture->width && y < picture->height; y++)
++        if (memcmp( bits, bits + y * picture->width, picture->width * 4 )) break;
++    if (x < picture->width || y < picture->height)
++        TRACE( "%p is of more than one color, from %u,%u: %#lx and %#lx.\n", picture->target, x, y, bits[0],
++               x < picture->width ? bits[x] : bits[y * picture->width] );
++    now = ULongToHandle( COMPOSED_BEHIND_SET | RGB( bits[0] >> 16 & 0xff, bits[0] >> 8 & 0xff, bits[0] & 0xff ) );
++    if (now == told) return;
++    TRACE( "behind the children of %p is %#lx.\n", picture->target, HandleToULong( now ) );
++    SetPropW( picture->target, COMPOSED_BEHIND_PROP, now );
++    /* what is on the children already was blended with the color before */
++    RedrawWindow( picture->target, NULL, NULL, RDW_INVALIDATE | RDW_ALLCHILDREN );
++}
++
+ /* paints what was drawn on the window itself, around its children */
+ static HRESULT picture_paint( struct picture *picture )
+ {
+     HDC dc;
+ 
++    picture_tell( picture );
+     if (!(dc = GetDCEx( picture->target, NULL, DCX_CACHE | DCX_CLIPCHILDREN | DCX_CLIPSIBLINGS ))) return E_FAIL;
+     BitBlt( dc, 0, 0, picture->width, picture->height, picture->dc, 0, 0, SRCCOPY );
+     ReleaseDC( picture->target, dc );
+diff --git a/dlls/dcomp/private.h b/dlls/dcomp/private.h
+index 2e3bf2a..6613612 100644
+--- a/dlls/dcomp/private.h
++++ b/dlls/dcomp/private.h
+@@ -587,6 +587,9 @@ struct target
+ extern HRESULT target_create( struct compositor *compositor, HWND hwnd, BOOL topmost, struct target **out );
+ extern void target_detach( struct target *target );
+ /* the layer of a window a target composes, above its children or below them, whatever API made the target */
++/* A property of a window that is composed behind its children, which the graphics drivers read: the color there. */
++#define COMPOSED_BEHIND_PROP L"__wine_composed_behind"
++#define COMPOSED_BEHIND_SET 0x1000000
+ extern BOOL target_claim_window( HWND hwnd, BOOL topmost );
+ extern void target_release_window( HWND hwnd, BOOL topmost );
+ 
+diff --git a/dlls/dcomp/target.c b/dlls/dcomp/target.c
+index 0f65e80..ddc57fe 100644
+--- a/dlls/dcomp/target.c
++++ b/dlls/dcomp/target.c
+@@ -56,6 +56,8 @@ BOOL target_claim_window( HWND hwnd, BOOL topmost )
+         window->topmost = topmost;
+         list_add_tail( &windows, &window->entry );
+         ret = TRUE;
++        /* from the start, so that the children made next can be seen through */
++        if (!topmost) SetPropW( hwnd, COMPOSED_BEHIND_PROP, ULongToHandle( COMPOSED_BEHIND_SET ) );
+     }
+ done:
+     LeaveCriticalSection( &windows_cs );
+@@ -73,6 +75,7 @@ void target_release_window( HWND hwnd, BOOL topmost )
+         if (window->hwnd != hwnd || window->topmost != topmost) continue;
+         list_remove( &window->entry );
+         free( window );
++        if (!topmost) RemovePropW( hwnd, COMPOSED_BEHIND_PROP );
+         break;
+     }
+     LeaveCriticalSection( &windows_cs );
+diff --git a/dlls/win32u/vulkan.c b/dlls/win32u/vulkan.c
+index 045a53a..2100ed5 100644
+--- a/dlls/win32u/vulkan.c
++++ b/dlls/win32u/vulkan.c
+@@ -1635,6 +1635,9 @@ static void adjust_surface_capabilities( struct vulkan_instance *instance, struc
+      */
+     if (!capabilities->maxImageCount) capabilities->maxImageCount = max( capabilities->minImageCount, 16 );
+ 
++    /* a window can always be drawn on as opaque, also one the driver has given an alpha channel */
++    capabilities->supportedCompositeAlpha |= VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
++
+     /* Update the image extents to match what the Win32 WSI would provide. */
+     /* FIXME: handle DPI scaling, somehow */
+     get_surface_rect( surface->hwnd, &client_rect, FALSE );
+@@ -1911,6 +1914,10 @@ static VkResult win32u_vkCreateSwapchainKHR( VkDevice client_device, const VkSwa
+     res = instance->p_vkGetPhysicalDeviceSurfaceCapabilitiesKHR( physical_device->host.physical_device, surface->obj.host.surface, &capabilities );
+     if (res) return res;
+ 
++    if (!(capabilities.supportedCompositeAlpha & create_info_host.compositeAlpha))
++        create_info_host.compositeAlpha = (capabilities.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR) ?
++                                          VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR : VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR;
++
+     create_info_host.imageExtent.width = max( create_info_host.imageExtent.width, capabilities.minImageExtent.width );
+     create_info_host.imageExtent.height = max( create_info_host.imageExtent.height, capabilities.minImageExtent.height );
+ 
+@@ -2069,7 +2076,13 @@ static VkResult win32u_vkQueuePresentKHR( VkQueue client_queue, const VkPresentI
+         client_surface_present( surface->client );
+ 
+         if (swapchain_res < VK_SUCCESS) continue;
+-        if (!get_surface_rect( surface->hwnd, &client_rect, FALSE ))
++        if (InterlockedCompareExchange( &surface->client->lost, 0, 0 ))
++        {
++            TRACE( "window %p needs a new surface, returning VK_ERROR_SURFACE_LOST_KHR\n", surface->hwnd );
++            if (present_info->pResults) present_info->pResults[i] = VK_ERROR_SURFACE_LOST_KHR;
++            if (res >= VK_SUCCESS) res = VK_ERROR_SURFACE_LOST_KHR;
++        }
++        else if (!get_surface_rect( surface->hwnd, &client_rect, FALSE ))
+         {
+             WARN( "Swapchain window %p is invalid, returning VK_ERROR_OUT_OF_DATE_KHR\n", surface->hwnd );
+             if (present_info->pResults) present_info->pResults[i] = VK_ERROR_OUT_OF_DATE_KHR;
+diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
+index f742cd9..de6b9ce 100644
+--- a/dlls/win32u/window.c
++++ b/dlls/win32u/window.c
+@@ -519,6 +519,7 @@ struct client_surface *get_unused_client_surface( HWND hwnd, int format, BOOL ra
+     {
+         if (surface->hwnd != hwnd || surface->format != format || surface->raw != raw) continue;
+         client_surface_update_locked( surface ); /* refresh it before creating GL/VK drawable */
++        if (surface->lost) continue;
+         list_remove( &surface->entry ); /* take over its reference */
+         list_init( &surface->entry );
+         break;
+diff --git a/dlls/winex11.drv/init.c b/dlls/winex11.drv/init.c
+index 6039202..de11fb0 100644
+--- a/dlls/winex11.drv/init.c
++++ b/dlls/winex11.drv/init.c
+@@ -369,6 +369,20 @@ static void client_surface_update_offscreen( HWND hwnd, struct x11drv_client_sur
+     }
+ }
+ 
++/* What a program composes on its window behind the children of that is there to be seen through them: where
++ * the picture of a child is transparent.  dcomp tells the color, in a property of the window. */
++static UINT_PTR composed_behind( HWND hwnd )
++{
++    static const WCHAR composed_behindW[] = {'_','_','w','i','n','e','_','c','o','m','p','o','s','e','d','_','b','e','h','i','n','d',0};
++    HWND toplevel = NtUserGetAncestor( hwnd, GA_ROOT );
++    return toplevel && toplevel != hwnd ? (UINT_PTR)NtUserGetProp( toplevel, composed_behindW ) : 0;
++}
++
++static BOOL wants_alpha( HWND hwnd, int format )
++{
++    return !format && argb_visual.visualid && default_visual.depth == 24 && composed_behind( hwnd );
++}
++
+ static void x11drv_client_surface_update( struct client_surface *client )
+ {
+     struct x11drv_client_surface *surface = impl_from_client_surface( client );
+@@ -376,6 +390,8 @@ static void x11drv_client_surface_update( struct client_surface *client )
+ 
+     client_surface_update_geometry( hwnd, surface );
+     client_surface_update_offscreen( hwnd, surface );
++    /* put into a window that is composed behind its children: only a new one can have the visual for it */
++    if (!surface->alpha && wants_alpha( hwnd, client->format )) InterlockedExchange( &client->lost, TRUE );
+ }
+ 
+ static void X11DRV_client_surface_present( struct client_surface *client, HDC hdc )
+@@ -397,6 +413,12 @@ static void X11DRV_client_surface_present( struct client_surface *client, HDC hd
+     TRACE( "hwnd %p %s to toplevel %p %s region %p\n", hwnd, wine_dbgstr_rect(&rect_src),
+            toplevel, wine_dbgstr_rect(&rect_dst), region );
+ 
++    if (surface->alpha && xrender_present_over( window, &rect_dst, surface->window, &rect_src, region, composed_behind( hwnd ) & 0xffffff ))
++    {
++        if (region) NtGdiDeleteObjectApp( region );
++        return;
++    }
++
+     if (get_dc_drawable( surface->hdc_dst, &rect ) != window || !EqualRect( &rect, &rect_dst ))
+         set_dc_drawable( surface->hdc_dst, window, &rect_dst, IncludeInferiors );
+     NtGdiExtSelectClipRgn( surface->hdc_dst, region, RGN_COPY );
+@@ -436,6 +458,7 @@ struct client_surface *X11DRV_CreateClientSurface( HWND hwnd, int format, BOOL r
+     RECT rect;
+ 
+     if (format && !visual_from_pixel_format( format, &visual )) return NULL;
++    if (wants_alpha( hwnd, format )) visual = argb_visual;
+ 
+     if (visual.visualid == default_visual.visualid) colormap = default_colormap;
+     else colormap = XCreateColormap( gdi_display, get_dummy_parent(), visual.visual, visual_class_alloc( visual.class ) );
+@@ -443,6 +466,7 @@ struct client_surface *X11DRV_CreateClientSurface( HWND hwnd, int format, BOOL r
+ 
+     if (!(surface = client_surface_create( &x11drv_client_surface_funcs, hwnd, format, raw ))) goto failed;
+     surface->colormap = colormap;
++    surface->alpha = !format && visual.visualid != default_visual.visualid;
+     rect = raw ? surface->client.monitor_rect : surface->client.virtual_rect;
+     if (!(surface->window = create_client_window( hwnd, rect, &visual, colormap ))) goto failed;
+ 
+diff --git a/dlls/winex11.drv/x11drv.h b/dlls/winex11.drv/x11drv.h
+index b1d058f..3c17d39 100644
+--- a/dlls/winex11.drv/x11drv.h
++++ b/dlls/winex11.drv/x11drv.h
+@@ -371,6 +371,7 @@ struct x11drv_client_surface
+     XWindowChanges changes;
+     Colormap colormap;
+     Window window;
++    BOOL alpha;             /* what is behind it shows where nothing is drawn */
+ 
+     HDC hdc_src;
+     HDC hdc_dst;
+@@ -381,6 +382,8 @@ extern struct x11drv_client_surface *impl_from_client_surface( struct client_sur
+ extern void set_dc_drawable( HDC hdc, Drawable drawable, const RECT *rect, int mode );
+ extern Drawable get_dc_drawable( HDC hdc, RECT *rect );
+ extern HRGN get_dc_monitor_region( HWND hwnd, HDC hdc );
++extern BOOL xrender_present_over( Drawable dst, const RECT *dst_rect, Drawable src, const RECT *src_rect,
++                                  HRGN clip, COLORREF behind );
+ 
+ /**************************************************************************
+  * X11 USER driver
+diff --git a/dlls/winex11.drv/xrender.c b/dlls/winex11.drv/xrender.c
+index 18d2dff..e137317 100644
+--- a/dlls/winex11.drv/xrender.c
++++ b/dlls/winex11.drv/xrender.c
+@@ -2256,8 +2256,52 @@ static const struct gdi_dc_funcs xrender_funcs =
+     GDI_PRIORITY_GRAPHICS_DRV + 10      /* priority */
+ };
+ 
++/* shows SRC, whose alpha is multiplied in, on a window over one color, both at once so that nothing flickers */
++BOOL xrender_present_over( Drawable dst, const RECT *dst_rect, Drawable src, const RECT *src_rect, HRGN clip, COLORREF behind )
++{
++    int width = dst_rect->right - dst_rect->left, height = dst_rect->bottom - dst_rect->top;
++    int src_width = src_rect->right - src_rect->left, src_height = src_rect->bottom - src_rect->top;
++    XRenderColor color = {GetRValue( behind ) * 257, GetGValue( behind ) * 257, GetBValue( behind ) * 257, 0xffff};
++    XRenderPictureAttributes attr = {.subwindow_mode = IncludeInferiors};
++    XGCValues values = {.subwindow_mode = IncludeInferiors, .graphics_exposures = False};
++    Picture dst_pict, src_pict;
++    RGNDATA *data = NULL;
++    Pixmap pixmap;
++    GC gc;
++
++    if (!pict_formats[WXR_FORMAT_A8R8G8B8] || !pict_formats[default_format]) return FALSE;
++    if (width <= 0 || height <= 0 || src_width <= 0 || src_height <= 0) return TRUE;
++    if (clip && !(data = X11DRV_GetRegionData( clip, 0 ))) return FALSE;
++
++    pixmap = XCreatePixmap( gdi_display, dst, width, height, default_visual.depth );
++    dst_pict = pXRenderCreatePicture( gdi_display, pixmap, pict_formats[default_format], 0, NULL );
++    src_pict = pXRenderCreatePicture( gdi_display, src, pict_formats[WXR_FORMAT_A8R8G8B8], CPSubwindowMode, &attr );
++    if (width != src_width || height != src_height)
++        set_xrender_transformation( src_pict, (double)src_width / width, (double)src_height / height, 0, 0 );
++    pXRenderFillRectangle( gdi_display, PictOpSrc, dst_pict, &color, 0, 0, width, height );
++    pXRenderComposite( gdi_display, PictOpOver, src_pict, 0, dst_pict, 0, 0, 0, 0, 0, 0, width, height );
++
++    gc = XCreateGC( gdi_display, dst, GCSubwindowMode | GCGraphicsExposures, &values );
++    if (data) XSetClipRectangles( gdi_display, gc, dst_rect->left, dst_rect->top, (XRectangle *)data->Buffer,
++                                  data->rdh.nCount, YXBanded );
++    XCopyArea( gdi_display, pixmap, dst, gc, 0, 0, width, height, dst_rect->left, dst_rect->top );
++
++    XFreeGC( gdi_display, gc );
++    pXRenderFreePicture( gdi_display, src_pict );
++    pXRenderFreePicture( gdi_display, dst_pict );
++    XFreePixmap( gdi_display, pixmap );
++    XFlush( gdi_display );
++    free( data );
++    return TRUE;
++}
++
+ #else /* SONAME_LIBXRENDER */
+ 
++BOOL xrender_present_over( Drawable dst, const RECT *dst_rect, Drawable src, const RECT *src_rect, HRGN clip, COLORREF behind )
++{
++    return FALSE;
++}
++
+ const struct gdi_dc_funcs *X11DRV_XRender_Init(void)
+ {
+     TRACE("XRender support not compiled in.\n");
+diff --git a/include/wine/gdi_driver.h b/include/wine/gdi_driver.h
+index efc43db..45da240 100644
+--- a/include/wine/gdi_driver.h
++++ b/include/wine/gdi_driver.h
+@@ -275,6 +275,7 @@ struct client_surface
+     HWND                               hwnd;           /* window the surface was created for */
+     int                                format;         /* pixel format of the surface */
+     LONG                               updated;        /* has been moved / resized / reparented */
++    LONG                               lost;           /* its window needs another kind of surface now */
+     HWND                               toplevel;       /* toplevel window of the surface */
+     LONG                               offscreen;      /* client window is offscreen */
+     RECT                               virtual_rect;   /* virtual size and position in the toplevel ancestor, relative to its visible rect */

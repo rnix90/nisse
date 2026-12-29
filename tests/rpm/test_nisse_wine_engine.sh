@@ -22,6 +22,8 @@ grep -q '/usr/share/licenses/nisse-wine-engine/COPYING.LIB' <<< "$files" && ok "
 reqs="$(rpm -qp --requires "$rpmf")"
 grep -q 'libc.so.6' <<< "$reqs" && ! grep -v -x -E 'mingw..-wine-gecko = .*|mingw(64|32)-win-iconv|mingw32-libgcc' <<< "$reqs" | grep -q -i 'mingw' && ok "it asks for Linux libraries only" || bad "requires: $(head -5 <<< "$reqs")"
 grep -q '^wine-mono >= 11.3.0' <<< "$reqs" && ok "it asks for the Wine Mono it was made for" || bad "no Wine Mono"
+grep -q '^nisse-software-vulkan' <<< "$reqs" && ok "it asks for the software graphics card" || bad "no software graphics card: Office has no text without a real one"
+grep -q '^nisse-proton-ge >= 11.19-2' <<< "$reqs" && ok "it asks for the package DXVK is in" || bad "no Proton-GE, or any: DXVK would not be found"
 for b in 32 64; do
     grep -q -x "mingw$b-win-iconv" <<< "$reqs" && ok "it asks for the $b-bit iconv that Mono loads" || bad "no $b-bit iconv: .NET programs would not start"
     grep -q "^mingw$b-wine-gecko = 2.47.4" <<< "$reqs" && ok "it asks for the $b-bit Gecko it was made for" || bad "no $b-bit Gecko: Wine would ask the person to download it"

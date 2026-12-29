@@ -16,7 +16,7 @@
 
 Name:           nisse-wine-engine
 Version:        11.23
-Release:        5%{?dist}.nisse1
+Release:        6%{?dist}.nisse1
 Summary:        The Wine nisse runs Windows programs with
 License:        LGPL-2.1-or-later
 URL:            https://github.com/rnix90/nisse
@@ -91,6 +91,10 @@ Requires:       libva
 Requires:       SDL2
 Requires:       unixODBC
 Requires:       vulkan-loader
+# DXVK, which nisse-win-run puts into a program's folder: from the package that has it where it is looked for
+Requires:       nisse-proton-ge >= 11.19-2
+# and what DXVK draws with on a computer without a graphics card (N-927o)
+Requires:       nisse-software-vulkan
 # .NET programs: this Wine asks for exactly this version of Wine Mono, and takes Fedora's
 Requires:       wine-mono >= 11.3.0
 # what Mono asks for; nisse-win-run puts them into a program's folder
@@ -151,8 +155,12 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 %{engine}
 
 %changelog
+* Tue Dec 29 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-6
+- Teams' title bar is no longer black: what a program composes behind its pages is seen through them (N-927m)
+- Needs nisse's software graphics card, so Office shows its text on a computer without a real one (N-927o)
+
 * Tue Dec 29 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-5
-- Word, Excel and PowerPoint open files from a drive, and Teams' title bar has its color (N-927m)
+- Word, Excel and PowerPoint open files from a drive, and a cross fade between two colors is drawn (N-927m)
 
 * Mon Dec 28 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-4
 - What lies under the pages of a program no longer covers them, a page stays in its place when its window is made smaller, and hidden windows paint nothing (N-927m)
