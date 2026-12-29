@@ -1,0 +1,20 @@
+plain: shown 0000ff
+plain: hidden, the context of before does not paint, box 1 0x0
+plain: hidden, a new context does not paint, box 1 0x0
+plain: hidden, one from the cache does not paint, box 1 0x0
+plain: the child is visible 0
+own: shown 0000ff
+own: hidden, the context of before does not paint, box 1 0x0
+own: hidden, a new context does not paint, box 1 0x0
+own: hidden, one from the cache does not paint, box 1 0x0
+own: the child is visible 0
+plain beside another: shown 0000ff
+plain beside another: hidden, the context of before does not paint, box 1 0x0
+plain beside another: hidden, a new context does not paint, box 1 0x0
+plain beside another: hidden, one from the cache does not paint, box 1 0x0
+plain beside another: the child is visible 0
+own beside another: shown 0000ff
+own beside another: hidden, the context of before does not paint, box 1 0x0
+own beside another: hidden, a new context does not paint, box 1 0x0
+own beside another: hidden, one from the cache does not paint, box 1 0x0
+own beside another: the child is visible 0

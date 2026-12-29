@@ -77,7 +77,7 @@ fn rig(d: &Path) -> Launcher {
     script(
         engine.join("bin/wine"),
         &format!(
-            "echo \"$*\" >> '{0}/calls'\ncase \"$1\" in *program.exe) pwd >> '{0}/where'; for v in \"{0}\"/ends-*; do case \"$1\" in *\"${{v##*/ends-}}\"*) exit $(cat \"$v\") ;; esac; done; [ -f '{0}/lasts' ] && sleep \"$(cat '{0}/lasts')\" ;; esac\nexit 0",
+            "echo \"$*\" >> '{0}/calls'\ncase \"$1\" in *program.exe) pwd >> '{0}/where'; echo \"$WINEDLLOVERRIDES\" >> '{0}/overrides'; for v in \"{0}\"/ends-*; do case \"$1\" in *\"${{v##*/ends-}}\"*) exit $(cat \"$v\") ;; esac; done; [ -f '{0}/lasts' ] && sleep \"$(cat '{0}/lasts')\" ;; esac\nexit 0",
             d.display()
         ),
     );
@@ -234,6 +234,18 @@ fn without_nisses_own_wine_it_says_so() {
     assert!(matches!(&e, LaunchError::CannotWork { title, .. } if title == "Microsoft Teams"));
     assert_eq!(e.to_string(), "Microsoft Teams needs a newer nisse.");
     assert!(lines(&d, "asked").is_empty() && !d.join("store/prefixes").exists());
+}
+
+/// Teams writes itself into Windows' start menu, and Wine would make a second entry of that.
+#[test]
+fn it_does_not_get_a_second_entry_from_wine() {
+    let d = scratch("second");
+    offer(&d, &Change::default(), "Tue");
+    let l = rig(&d);
+    l.run(&setup(&d)).unwrap();
+    l.run_app("Test.App", &[]).unwrap();
+    let told = lines(&d, "overrides");
+    assert!(!told.is_empty() && told.iter().all(|o| o.split(';').any(|x| x == "winemenubuilder.exe=d")), "{told:?}");
 }
 
 /// Installs version 1.2.3.4 and lets it run long enough to be trusted.

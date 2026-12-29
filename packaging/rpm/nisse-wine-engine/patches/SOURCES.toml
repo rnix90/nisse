@@ -307,3 +307,47 @@ needed_by = "Teams"
 test = "probes/svg.c"
 engines = ["wine", "proton"]
 reviewed = "2026-12-28"
+
+[[patch]]
+file = "0028-win32u-wined3d-Resize-the-drawable-before-the-first-frame.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "After its window was made smaller, the page of Teams stood too low by just the difference in height, and stayed so."
+needed_by = "Teams, and other programs that draw with Direct3D"
+test = "tools/vm/teams_check.py, the pictures"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"
+
+[[patch]]
+file = "0029-server-Return-1-from-is_window_visible-for-the-desktop.patch"
+origin = "https://gitlab.winehq.org/wine/wine 07e54d109efb17836fe767e225d8a9feccc6aed8 server/window.c"
+author = "Remi Bernon"
+license = "LGPL-2.1-or-later"
+why = "What 0031 needs."
+needed_by = "see 0031"
+test = "probes/hiddendc.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"
+
+[[patch]]
+file = "0030-server-Pass-window-pointer-to-is_window_visible.patch"
+origin = "https://gitlab.winehq.org/wine/wine 46ed56cb853217fcbc09d56882f6cd903960043c server/window.c"
+author = "Remi Bernon"
+license = "LGPL-2.1-or-later"
+why = "What 0031 needs."
+needed_by = "see 0031"
+test = "probes/hiddendc.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"
+
+[[patch]]
+file = "0031-server-Restore-calls-to-is_window_visible.patch"
+origin = "https://gitlab.winehq.org/wine/wine 13464a6bc356b9be973a481d77671a9f70a1537f server/window.c"
+author = "Remi Bernon"
+license = "LGPL-2.1-or-later"
+why = "A window in a hidden one still painted, a fault that came with Wine 11.23: the waiting ring of a hidden page stood over the text of Microsoft's sign-in page."
+needed_by = "Teams (signing in), and any program that hides windows"
+test = "probes/hiddendc.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"

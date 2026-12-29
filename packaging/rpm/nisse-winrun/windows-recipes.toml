@@ -44,6 +44,17 @@ registry = [
   # WebView2 under Wine, as above
   { key = 'HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\edgeupdate', name = "Start", type = "dword", data = "3" },
   { key = 'HKEY_CURRENT_USER\Software\Wine\AppDefaults\msedgewebview2.exe', name = "Version", type = "string", data = "win7" },
+  # Its pages are written in Segoe UI, which belongs to Windows; Open Sans is close to it. Microsoft's sign-in page asks for Ebrima, which has the same letters. The pages also use the font
+  # of Windows' menus and messages, which Wine has as Tahoma.
+  { key = 'HKEY_CURRENT_USER\Software\Wine\Fonts\Replacements', name = "Segoe UI", type = "string", data = "Open Sans" },
+  { key = 'HKEY_CURRENT_USER\Software\Wine\Fonts\Replacements', name = "Segoe UI Semibold", type = "string", data = "Open Sans Semibold" },
+  { key = 'HKEY_CURRENT_USER\Software\Wine\Fonts\Replacements', name = "Segoe UI Light", type = "string", data = "Open Sans Light" },
+  { key = 'HKEY_CURRENT_USER\Software\Wine\Fonts\Replacements', name = "Ebrima", type = "string", data = "Open Sans" },
+  { key = 'HKEY_CURRENT_USER\Control Panel\Desktop\WindowMetrics', name = "CaptionFont", type = "font", data = "Segoe UI" },
+  { key = 'HKEY_CURRENT_USER\Control Panel\Desktop\WindowMetrics', name = "SmCaptionFont", type = "font", data = "Segoe UI" },
+  { key = 'HKEY_CURRENT_USER\Control Panel\Desktop\WindowMetrics', name = "MenuFont", type = "font", data = "Segoe UI" },
+  { key = 'HKEY_CURRENT_USER\Control Panel\Desktop\WindowMetrics', name = "StatusFont", type = "font", data = "Segoe UI" },
+  { key = 'HKEY_CURRENT_USER\Control Panel\Desktop\WindowMetrics', name = "MessageFont", type = "font", data = "Segoe UI" },
 ]
 # Its package also asks for tel:, sip:, callto: and im: links. Those stay with what the person has chosen.
 package = { name = "MSTeams", url = "https://go.microsoft.com/fwlink/?linkid=2196106", program = "ms-teams.exe", icon = "Images/TeamsForWorkNewStoreLogo.scale-400.png", links = ["msteams"], categories = "Network;InstantMessaging;VideoConference;" }

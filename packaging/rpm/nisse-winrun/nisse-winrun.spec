@@ -17,6 +17,8 @@ Requires:       kdialog
 Requires:       winetricks
 Requires:       curl
 Requires:       vulkan-tools
+# stands in for the Segoe UI that pages in Windows programs ask for (windows-recipes.toml)
+Requires:       open-sans-fonts
 
 %description
 A double-click on a Windows program (.exe, .msi, .lnk or .bat) starts it in its own Wine folder, made from one clean copy, with nothing to ask. It remembers

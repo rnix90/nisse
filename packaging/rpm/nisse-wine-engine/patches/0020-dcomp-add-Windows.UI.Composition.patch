@@ -16733,12 +16733,12 @@ index 0000000..37987f0
 +}
 diff --git a/dlls/dcomp/picture.c b/dlls/dcomp/picture.c
 new file mode 100644
-index 0000000..b8902ed
+index 0000000..be65850
 --- /dev/null
 +++ b/dlls/dcomp/picture.c
-@@ -0,0 +1,252 @@
+@@ -0,0 +1,287 @@
 +/*
-+ * nisse: the picture of a child window that nothing but its composition draws
++ * nisse: the pictures of windows whose composition lies over or under others
 + *
 + * Copyright 2026 nisse
 + *
@@ -16773,14 +16773,18 @@ index 0000000..b8902ed
 + * a child window covers them.  So what is composed for such a child goes into
 + * a layered pop-up over it, which is owned by the top-level window and lets
 + * all input through to the child.
++ *
++ * And a target that is not topmost lies under the children of its window,
++ * which a swap chain on the window covers as well.  What is composed there is
++ * painted on the window, where none of its children is.
 + */
 +struct picture
 +{
 +    struct list entry;
 +    struct compositor *compositor;
-+    HWND target;                    /* the child it is the picture of */
++    HWND target;                    /* the window it is the picture of */
 +    HWND root;
-+    HWND window;
++    HWND window;                    /* the pop-up, or NULL to paint on the window itself */
 +    HWINEVENTHOOK hook;             /* tells when one of them moves, or is shown or hidden */
 +    ID3D11Texture2D *texture;       /* drawn on */
 +    ID3D11Texture2D *staging;       /* and read from */
@@ -16803,10 +16807,18 @@ index 0000000..b8902ed
 +
 +static const WCHAR picture_class_name[] = L"WineCompositionPicture";
 +
-+BOOL picture_wanted( HWND hwnd )
++enum picture_kind picture_wanted( HWND hwnd, BOOL topmost )
 +{
-+    return (GetWindowLongW( hwnd, GWL_STYLE ) & WS_CHILD) &&
-+           (GetWindowLongW( hwnd, GWL_EXSTYLE ) & WS_EX_NOREDIRECTIONBITMAP);
++    if ((GetWindowLongW( hwnd, GWL_STYLE ) & WS_CHILD) &&
++        (GetWindowLongW( hwnd, GWL_EXSTYLE ) & WS_EX_NOREDIRECTIONBITMAP)) return PICTURE_OVER;
++    if (!topmost && GetWindow( hwnd, GW_CHILD )) return PICTURE_UNDER;
++    return PICTURE_NONE;
++}
++
++enum picture_kind picture_kind( const struct picture *picture )
++{
++    if (!picture) return PICTURE_NONE;
++    return picture->window ? PICTURE_OVER : PICTURE_UNDER;
 +}
 +
 +static BOOL WINAPI picture_init_once( INIT_ONCE *once, void *param, void **context )
@@ -16841,8 +16853,11 @@ index 0000000..b8902ed
 +    list_remove( &picture->entry );
 +    LeaveCriticalSection( &pictures_cs );
 +    if (picture->hook) UnhookWinEvent( picture->hook );
-+    if (GetWindowThreadProcessId( picture->window, NULL ) == GetCurrentThreadId()) DestroyWindow( picture->window );
-+    else PostMessageW( picture->window, WM_CLOSE, 0, 0 );
++    if (picture->window)
++    {
++        if (GetWindowThreadProcessId( picture->window, NULL ) == GetCurrentThreadId()) DestroyWindow( picture->window );
++        else PostMessageW( picture->window, WM_CLOSE, 0, 0 );
++    }
 +    if (picture->texture) ID3D11Texture2D_Release( picture->texture );
 +    if (picture->staging) ID3D11Texture2D_Release( picture->staging );
 +    if (picture->state) ID3DDeviceContextState_Release( picture->state );
@@ -16851,8 +16866,8 @@ index 0000000..b8902ed
 +    free( picture );
 +}
 +
-+HRESULT picture_create( struct compositor *compositor, HWND target, ID3D11Device *device, UINT width, UINT height,
-+                        struct picture **out )
++HRESULT picture_create( struct compositor *compositor, HWND target, enum picture_kind kind, ID3D11Device *device,
++                        UINT width, UINT height, struct picture **out )
 +{
 +    static INIT_ONCE once = INIT_ONCE_STATIC_INIT;
 +    BITMAPINFO info = {{sizeof(info.bmiHeader)}};
@@ -16867,6 +16882,7 @@ index 0000000..b8902ed
 +    picture->root = GetAncestor( target, GA_ROOT );
 +    picture->width = width;
 +    picture->height = height;
++    if (kind == PICTURE_UNDER) goto made;
 +    picture->window = CreateWindowExW( WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
 +                                       picture_class_name, NULL, WS_POPUP | WS_DISABLED, 0, 0, width, height,
 +                                       picture->root, NULL, GetModuleHandleW( L"dcomp.dll" ), NULL );
@@ -16878,6 +16894,7 @@ index 0000000..b8902ed
 +    }
 +    picture->hook = SetWinEventHook( EVENT_OBJECT_SHOW, EVENT_OBJECT_LOCATIONCHANGE, NULL, picture_event,
 +                                     GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT );
++made:
 +    EnterCriticalSection( &pictures_cs );
 +    list_add_tail( &pictures, &picture->entry );
 +    LeaveCriticalSection( &pictures_cs );
@@ -16922,28 +16939,13 @@ index 0000000..b8902ed
 +    return ID3D11Texture2D_QueryInterface( picture->texture, &IID_IDXGISurface, (void **)surface );
 +}
 +
-+/* shows what was drawn where the child is now, as far as the child is seen itself */
-+HRESULT picture_show( struct picture *picture, ID3D11Device *device )
++static HRESULT picture_read( struct picture *picture, ID3D11Device *device )
 +{
-+    BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-+    POINT origin = {0, 0}, position = {0, 0};
-+    SIZE size = {picture->width, picture->height};
 +    ID3DDeviceContextState *prev;
 +    ID3D11DeviceContext1 *context;
 +    D3D11_MAPPED_SUBRESOURCE map;
-+    HRGN hidden, region;
-+    DWORD flags;
 +    HRESULT hr;
-+    BYTE alpha;
-+    HWND hwnd;
-+    RECT rect;
 +    UINT y;
-+
-+    if (!IsWindowVisible( picture->target ) || IsIconic( picture->root ))
-+    {
-+        ShowWindow( picture->window, SW_HIDE );
-+        return S_OK;
-+    }
 +
 +    if (!(context = begin_d3d_calls( device, &picture->state, &prev ))) return E_FAIL;
 +    ID3D11DeviceContext1_CopyResource( context, (ID3D11Resource *)picture->staging, (ID3D11Resource *)picture->texture );
@@ -16954,7 +16956,40 @@ index 0000000..b8902ed
 +        ID3D11DeviceContext1_Unmap( context, (ID3D11Resource *)picture->staging, 0 );
 +    }
 +    end_d3d_calls( context, prev );
-+    if (FAILED(hr)) return hr;
++    return hr;
++}
++
++/* paints what was drawn on the window itself, around its children */
++static HRESULT picture_paint( struct picture *picture )
++{
++    HDC dc;
++
++    if (!(dc = GetDCEx( picture->target, NULL, DCX_CACHE | DCX_CLIPCHILDREN | DCX_CLIPSIBLINGS ))) return E_FAIL;
++    BitBlt( dc, 0, 0, picture->width, picture->height, picture->dc, 0, 0, SRCCOPY );
++    ReleaseDC( picture->target, dc );
++    return S_OK;
++}
++
++/* shows what was drawn where the child is now, as far as the child is seen itself */
++HRESULT picture_show( struct picture *picture, ID3D11Device *device )
++{
++    BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
++    POINT origin = {0, 0}, position = {0, 0};
++    SIZE size = {picture->width, picture->height};
++    HRGN hidden, region;
++    DWORD flags;
++    HRESULT hr;
++    BYTE alpha;
++    HWND hwnd;
++    RECT rect;
++
++    if (!IsWindowVisible( picture->target ) || IsIconic( picture->root ))
++    {
++        if (picture->window) ShowWindow( picture->window, SW_HIDE );
++        return S_OK;
++    }
++    if (FAILED(hr = picture_read( picture, device ))) return hr;
++    if (!picture->window) return picture_paint( picture );
 +
 +    /* nothing outside of its region and of the windows it is in */
 +    ClientToScreen( picture->target, &position );
@@ -16991,10 +17026,10 @@ index 0000000..b8902ed
 +}
 diff --git a/dlls/dcomp/private.h b/dlls/dcomp/private.h
 new file mode 100644
-index 0000000..8550af6
+index 0000000..9422e3a
 --- /dev/null
 +++ b/dlls/dcomp/private.h
-@@ -0,0 +1,706 @@
+@@ -0,0 +1,713 @@
 +/*
 + * Copyright 2026 AltarsCN
 + *
@@ -17575,7 +17610,7 @@ index 0000000..8550af6
 +    ID2D1DeviceContext *context;
 +    ID2D1DeviceContext *sources;    /* what the brushes effects draw from are drawn with */
 +    ID3D11Device *device;
-+    struct picture *picture;        /* nisse: instead of a swap chain, for some child windows */
++    struct picture *picture;        /* nisse: instead of a swap chain, for some windows */
 +    struct graphics_device *graphics;   /* nisse: whose that is, if it is an application's */
 +    UINT width, height;
 +};
@@ -17623,11 +17658,18 @@ index 0000000..8550af6
 +extern void trackers_frame( struct compositor *compositor );
 +extern BOOL trackers_moving( struct compositor *compositor );
 +
-+/* nisse: the pictures of child windows without pixels of their own */
++/* nisse: the pictures of windows whose composition lies over or under others */
++enum picture_kind
++{
++    PICTURE_NONE,       /* a swap chain does */
++    PICTURE_OVER,
++    PICTURE_UNDER,
++};
 +struct picture;
-+extern BOOL picture_wanted( HWND hwnd );
-+extern HRESULT picture_create( struct compositor *compositor, HWND target, ID3D11Device *device, UINT width, UINT height,
-+                               struct picture **out );
++extern enum picture_kind picture_wanted( HWND hwnd, BOOL topmost );
++extern enum picture_kind picture_kind( const struct picture *picture );
++extern HRESULT picture_create( struct compositor *compositor, HWND target, enum picture_kind kind, ID3D11Device *device,
++                               UINT width, UINT height, struct picture **out );
 +extern HRESULT picture_get_surface( struct picture *picture, IDXGISurface **surface );
 +extern HRESULT picture_show( struct picture *picture, ID3D11Device *device );
 +extern void picture_destroy( struct picture *picture );
@@ -18154,10 +18196,10 @@ index 0000000..3f23c26
 +}
 diff --git a/dlls/dcomp/render.c b/dlls/dcomp/render.c
 new file mode 100644
-index 0000000..b6c6eb1
+index 0000000..4d57847
 --- /dev/null
 +++ b/dlls/dcomp/render.c
-@@ -0,0 +1,1052 @@
+@@ -0,0 +1,1053 @@
 +/*
 + * Windows.UI.Composition rendering: a committed tree onto its window
 + *
@@ -18377,18 +18419,19 @@ index 0000000..b6c6eb1
 +    IDXGIFactory2 *factory;
 +    IDXGIAdapter *adapter;
 +    IDXGIDevice *dxgi;
++    enum picture_kind kind;
 +    HRESULT hr;
 +
 +    /* nisse: */
-+    if (picture_wanted( target->hwnd ))
++    if ((kind = picture_wanted( target->hwnd, target->topmost )) != picture_kind( target->picture )) render_release( target );
++    if (kind != PICTURE_NONE)
 +    {
 +        if (target->picture && target->device == d3d && target->width == width && target->height == height) return S_OK;
 +        render_release( target );
-+        if (FAILED(hr = picture_create( target->base.compositor, target->hwnd, d3d, width, height, &target->picture )))
++        if (FAILED(hr = picture_create( target->base.compositor, target->hwnd, kind, d3d, width, height, &target->picture )))
 +            return hr;
 +        goto context;
 +    }
-+    if (target->picture) render_release( target );
 +
 +    if (target->swapchain && target->device == d3d)
 +    {

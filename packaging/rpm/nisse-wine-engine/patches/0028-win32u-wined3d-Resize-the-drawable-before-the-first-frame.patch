@@ -1,0 +1,66 @@
+From: nisse <nisse@localhost>
+Subject: [PATCH] win32u, wined3d: Resize the drawable before the first frame for
+ the new size.
+
+After its window was made smaller, the page of Teams stood too low by just the
+difference in height, and stayed so: the host window only got its new size with
+the swap of a frame that was drawn for it already, and a page that stands still
+has no second one.
+---
+diff --git a/dlls/win32u/opengl.c b/dlls/win32u/opengl.c
+index 1068286..ae4183d 100644
+--- a/dlls/win32u/opengl.c
++++ b/dlls/win32u/opengl.c
+@@ -437,7 +437,11 @@ static void opengl_drawable_flush( struct opengl_drawable *drawable, int interva
+     if (get_client_surface_window( drawable->client ) != NULL)
+     {
+         if (client_surface_get_size( drawable->client, &drawable->virtual_size, &drawable->monitor_size ))
++        {
+             flags |= GL_FLUSH_UPDATED;
++            /* what is drawn from here on is for the new size, so the host window has to have it */
++            client_surface_update( drawable->client );
++        }
+ 
+         if (interval != drawable->interval)
+         {
+diff --git a/dlls/wined3d/swapchain.c b/dlls/wined3d/swapchain.c
+index 4867cb0..3be9560 100644
+--- a/dlls/wined3d/swapchain.c
++++ b/dlls/wined3d/swapchain.c
+@@ -638,6 +638,7 @@ static void swapchain_gl_present(struct wined3d_swapchain *swapchain,
+     const struct wined3d_gl_info *gl_info;
+     struct wined3d_context_gl *context_gl;
+     struct wined3d_context *context;
++    RECT client_rect;
+ 
+     context = context_acquire(swapchain->device, swapchain->front_buffer, 0);
+     context_gl = wined3d_context_gl(context);
+@@ -663,6 +664,16 @@ static void swapchain_gl_present(struct wined3d_swapchain *swapchain,
+ 
+         swapchain_gl_set_swap_interval(swapchain, context_gl, swap_interval);
+ 
++        /* The drawable gets the size of a resized window when it is flushed or
++         * swapped. Until then its origin, at the bottom, is where the window
++         * ended before, and a frame drawn there is seen too low or too high. */
++        GetClientRect(swapchain->win_handle, &client_rect);
++        if (!EqualRect(&client_rect, &swapchain->presented_rect))
++        {
++            gl_info->gl_ops.gl.p_glFlush();
++            swapchain->presented_rect = client_rect;
++        }
++
+         wined3d_texture_load_location(back_buffer, 0, context, back_buffer->resource.draw_binding);
+ 
+         swapchain_blit(swapchain, context, src_rect, dst_rect);
+diff --git a/dlls/wined3d/wined3d_private.h b/dlls/wined3d/wined3d_private.h
+index febe935..dd6a5cd 100644
+--- a/dlls/wined3d/wined3d_private.h
++++ b/dlls/wined3d/wined3d_private.h
+@@ -4129,6 +4129,7 @@ struct wined3d_swapchain
+ 
+     struct wined3d_swapchain_state state;
+     HWND win_handle;
++    RECT presented_rect;
+     HDC dc;
+ };
+ 

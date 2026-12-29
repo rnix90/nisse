@@ -31,6 +31,13 @@ def test_what_was_not_installed_is_the_only_fault():
     assert teams_check.judge({}) == ["Teams was not installed: it said nothing"]
 
 
+def test_what_wine_says_all_day_is_no_crash():
+    assert teams_check.crashed("037c:err:ntdll:NtQueryInformationToken Unhandled token information class TokenSecurityAttributes\n") == ""
+    assert "0xc0000005" in teams_check.crashed("a\nwine: Unhandled exception 0xc0000005 in thread 24 at address 0\nb")
+    assert "stack overflow" in teams_check.crashed("0024:err:virtual:virtual_setup_exception stack overflow 1234 bytes")
+    assert "Aborting" in teams_check.crashed("wine: Call from 000 to unimplemented function x.dll.Y, aborting".replace("aborting", "Aborting"))
+
+
 def test_a_crash_another_engine_and_a_short_life_are_faults():
     assert "crash" in teams_check.judge({**GOOD, "unhandled": "Unhandled exception"})[0]
     assert "wine" in teams_check.judge({**GOOD, "engine": "wine"})[0]
@@ -46,5 +53,6 @@ def test_the_windows_of_teams_are_told_apart():
 
 def test_where_to_click_goes_with_the_window():
     assert teams_check.button((128, 229, 1024, 576), "sign in") == (392, 601)
+    assert teams_check.button((128, 202, 1024, 633), "sign in") == (392, 602)       # its page is in the middle
     assert teams_check.button((128, 229, 1024, 576), "larger") == (1082, 253)
     assert teams_check.button((0, 0, 1280, 1034), "close") == (1254, 24)

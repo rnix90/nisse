@@ -1,0 +1,31 @@
+From 07e54d109efb17836fe767e225d8a9feccc6aed8 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?R=C3=A9mi=20Bernon?= <rbernon@codeweavers.com>
+Date: Fri, 4 Dec 2026 09:08:27 +0100
+Subject: [PATCH] server: Return 1 from is_window_visible for visible desktop
+ windows.
+
+Fixes: 8bc4cedf9d75c81e51df021ce466a21d6ab46df5
+---
+ server/window.c | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/server/window.c b/server/window.c
+index 086a77b37e9..8ca8ad4d1f7 100644
+--- a/server/window.c
++++ b/server/window.c
+@@ -949,11 +949,10 @@ int is_window_visible( user_handle_t window )
+     for (;;)
+     {
+         if (!is_visible( win )) return 0;
+-        win = win->parent;
++        if (!(win = win->parent)) return 1;
+         /* if parent is minimized children are not visible */
+         if (is_minimized( win )) return 0;
+     }
+-    return 1;
+ }
+ 
+ int is_window_transparent( user_handle_t window )
+-- 
+GitLab
+

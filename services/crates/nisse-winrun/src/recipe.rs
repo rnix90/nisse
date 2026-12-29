@@ -44,7 +44,7 @@ pub struct Package {
 pub struct Value {
     pub key: String,
     pub name: String,
-    /// `string` or `dword`.
+    /// `string`, `dword`, or `font`: the name of a font, written as the LOGFONTW Windows keeps for menus and messages.
     #[serde(rename = "type")]
     pub kind: String,
     pub data: String,
@@ -122,6 +122,15 @@ pub fn identity(exe: &Path) -> Option<(String, String)> {
     Some((after("ProductName")?, after("OriginalFilename")?))
 }
 
+/// A LOGFONTW: 12 pixels high, of normal weight, for any language, and the name in 32 characters.
+fn logfont(face: &str) -> Vec<u8> {
+    let mut out: Vec<u8> = [-12i32, 0, 0, 0, 400].iter().flat_map(|n| n.to_le_bytes()).collect();
+    out.extend([0, 0, 0, 1, 0, 0, 0, 0]);
+    out.extend(face.encode_utf16().take(31).flat_map(u16::to_le_bytes));
+    out.resize(92, 0);
+    out
+}
+
 impl Recipe {
     /// The registry part as a file `reg import` reads.
     pub fn reg_file(&self) -> String {
@@ -134,7 +143,11 @@ impl Recipe {
             }
         }
         for v in &self.registry {
-            let data = if v.kind == "dword" { format!("dword:{:08x}", v.data.parse::<u32>().unwrap_or(0)) } else { quoted(&v.data) };
+            let data = match v.kind.as_str() {
+                "dword" => format!("dword:{:08x}", v.data.parse::<u32>().unwrap_or(0)),
+                "font" => format!("hex:{}", logfont(&v.data).iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(",")),
+                _ => quoted(&v.data),
+            };
             out += &format!("\r\n[{}]\r\n{}={data}\r\n", v.key, quoted(&v.name));
         }
         out

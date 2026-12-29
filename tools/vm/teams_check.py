@@ -9,6 +9,7 @@ FOLDER holds the packages under test (nisse-wine-engine, nisse-winrun and what t
 ever used in this machine. --from open goes on with the machine W has from the run before. The pictures in W are to be looked at: the judge does not see an empty window.
 """
 import argparse
+import re
 import sys
 import time
 from pathlib import Path
@@ -21,8 +22,9 @@ WIDTH, HEIGHT = office_check.WIDTH, office_check.HEIGHT
 STORE = office_check.STORE
 FOLDER = f"ls -d {STORE}/prefixes/msteams* 2>/dev/null | head -1"
 ENTRY = "/home/$NAME/.local/share/applications/nisse-app-MSTeams.desktop"
-# from the left and top edge, or from the right one when negative
-BUTTONS = {"sign in": (264, 372), "larger": (-70, 24), "close": (-26, 24)}
+# from the left edge, or from the right one when negative, and from the top; the one on the page is counted from the middle, where the page is
+BUTTONS = {"sign in": (264, 84), "larger": (-70, 24), "close": (-26, 24)}
+CRASH = re.compile(r"Unhandled exception|unimplemented function|stack overflow|Unhandled page fault")
 
 
 def main_window(windows):
@@ -37,9 +39,14 @@ def sign_in(windows):
 
 def button(window, name):
     """Where one of Teams' buttons is on the screen."""
-    x, y, w, _ = window
+    x, y, w, h = window
     dx, dy = BUTTONS[name]
-    return (x + w + dx if dx < 0 else x + dx), y + dy
+    return (x + w + dx if dx < 0 else x + dx), y + dy + (h // 2 if name == "sign in" else 0)
+
+
+def crashed(log):
+    """The first line of a log that tells of a crash."""
+    return next((line.strip()[:200] for line in log.splitlines() if CRASH.search(line)), "")
 
 
 def judge(facts):
@@ -91,7 +98,7 @@ class Run(office_check.Run):
         return self.g.marked("pgrep -u $NAME -f '[m]s-teams.exe' | wc -l") != "0"
 
     def crash(self):
-        return self.g.marked("cat /home/$NAME/.local/state/nisse/windows/logs/msteams*.log 2>/dev/null | grep -m1 -a -E 'Unhandled|unimplemented function|stack overflow'")[:200]
+        return crashed(self.g.marked("cat /home/$NAME/.local/state/nisse/windows/logs/msteams*.log 2>/dev/null | grep -a -E 'Unhandled|unimplemented|overflow' | head -40"))
 
     def wait_for(self, what, seconds):
         """The windows once WHAT is true of them, else None."""

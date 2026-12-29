@@ -1,0 +1,91 @@
+From 46ed56cb853217fcbc09d56882f6cd903960043c Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?R=C3=A9mi=20Bernon?= <rbernon@codeweavers.com>
+Date: Fri, 4 Dec 2026 17:50:55 +0100
+Subject: [PATCH] server: Pass window pointer to is_window_visible and
+ is_window_transparent.
+
+---
+ server/queue.c  | 7 +++++--
+ server/user.h   | 4 ++--
+ server/window.c | 9 +++------
+ 3 files changed, 10 insertions(+), 10 deletions(-)
+
+diff --git a/server/queue.c b/server/queue.c
+index 1d1a446a9ce..811c0b9cbb4 100644
+--- a/server/queue.c
++++ b/server/queue.c
+@@ -529,6 +529,7 @@ static int update_desktop_cursor_pos( struct desktop *desktop, user_handle_t win
+     desktop_shm_t *desktop_shm = desktop->shared;
+     int updated;
+     unsigned int time = get_tick_count();
++    struct window *window;
+ 
+     x = max( min( x, desktop_shm->cursor.clip.right - 1 ), desktop_shm->cursor.clip.left );
+     y = max( min( y, desktop_shm->cursor.clip.bottom - 1 ), desktop_shm->cursor.clip.top );
+@@ -542,7 +543,8 @@ static int update_desktop_cursor_pos( struct desktop *desktop, user_handle_t win
+     }
+     SHARED_WRITE_END;
+ 
+-    if (!win || !is_window_visible( win ) || is_window_transparent( win ))
++    if (!win || !(window = get_user_object( win, NTUSER_OBJ_WINDOW )) ||
++        !is_window_visible( window ) || is_window_transparent( window ))
+         win = shallow_window_from_point( desktop, x, y );
+     if (update_desktop_cursor_window( desktop, win )) updated = 1;
+ 
+@@ -1786,7 +1788,8 @@ static user_handle_t find_hardware_message_window( struct desktop *desktop, stru
+     case QS_MOUSEBUTTON:
+         if (!input || !(win = input_shm->capture))
+         {
+-            if (is_window_visible( msg->win ) && !is_window_transparent( msg->win )) win = msg->win;
++            struct window *window = get_user_object( msg->win, NTUSER_OBJ_WINDOW );
++            if (is_window_visible( window ) && !is_window_transparent( window )) win = msg->win;
+             else win = shallow_window_from_point( desktop, msg->x, msg->y );
+             *thread = window_thread_from_point( win, msg->x, msg->y );
+         }
+diff --git a/server/user.h b/server/user.h
+index b0746a1666b..3e4523b518e 100644
+--- a/server/user.h
++++ b/server/user.h
+@@ -176,8 +176,8 @@ extern void destroy_thread_windows( struct thread *thread );
+ extern int is_child_window( user_handle_t parent, user_handle_t child );
+ extern struct thread *make_window_foreground( struct desktop *desktop, user_handle_t window,
+                                               int *is_desktop, int *set_foreground );
+-extern int is_window_visible( user_handle_t window );
+-extern int is_window_transparent( user_handle_t window );
++extern int is_window_visible( struct window *win );
++extern int is_window_transparent( struct window *win );
+ extern int make_window_active( user_handle_t window );
+ extern struct thread *get_window_thread( user_handle_t handle );
+ extern user_handle_t shallow_window_from_point( struct desktop *desktop, int x, int y );
+diff --git a/server/window.c b/server/window.c
+index 8ca8ad4d1f7..dfcbdc9016f 100644
+--- a/server/window.c
++++ b/server/window.c
+@@ -943,9 +943,8 @@ static void screen_to_client( struct window *win, int *x, int *y, unsigned int d
+ }
+ 
+ /* check if window and all its ancestors are visible */
+-int is_window_visible( user_handle_t window )
++int is_window_visible( struct window *win )
+ {
+-    struct window *win = get_user_object( window, NTUSER_OBJ_WINDOW );
+     for (;;)
+     {
+         if (!is_visible( win )) return 0;
+@@ -955,11 +954,9 @@ int is_window_visible( user_handle_t window )
+     }
+ }
+ 
+-int is_window_transparent( user_handle_t window )
++int is_window_transparent( struct window *win )
+ {
+-    struct window *win = get_user_object( window, NTUSER_OBJ_WINDOW );
+-    if (!win) return 0;
+-    return is_layered( win ) && is_transparent( win );
++    return win && is_layered( win ) && is_transparent( win );
+ }
+ 
+ static bool is_window_using_parent_dc( struct window *win )
+-- 
+GitLab
+

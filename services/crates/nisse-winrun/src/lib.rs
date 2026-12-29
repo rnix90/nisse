@@ -1051,10 +1051,22 @@ impl Launcher {
         for (k, v) in &plan.env {
             cmd.env(k, v);
         }
+        let mut overrides = Vec::new();
         if runner == Runner::NisseWine {
             for (k, v) in self.graphics(plan) {
-                cmd.env(k, v);
+                if k == "WINEDLLOVERRIDES" {
+                    overrides.push(v);
+                } else {
+                    cmd.env(k, v);
+                }
             }
+        }
+        // a program in a folder of its own is a package's: nisse has written its menu entry
+        if dir.is_some() {
+            overrides.push("winemenubuilder.exe=d");
+        }
+        if !overrides.is_empty() {
+            cmd.env("WINEDLLOVERRIDES", overrides.join(";"));
         }
         match (log_out, log_err) {
             (Some(o), Some(e)) => {

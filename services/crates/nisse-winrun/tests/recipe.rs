@@ -159,3 +159,21 @@ fn a_known_program_that_stopped_is_named_and_not_taken_for_a_game() {
     assert_eq!(l.failure_notice(&exe(&dir.join("OfficeSetup.exe"), OFFICE)), "Microsoft Office stopped with an error.");
     assert_eq!(l.failure_notice(&exe(&dir.join("game.exe"), &[("ProductName", "A Game")])), nisse_winrun::GENERAL_FAILURE_NOTICE);
 }
+
+/// Windows' own font for menus and messages is Segoe UI, which is not free. A recipe names another one, and the registry wants it as a LOGFONTW.
+#[test]
+fn a_font_is_written_the_way_windows_keeps_it() {
+    let list = Recipes::from_text(
+        "[[recipe]]\nid = \"x\"\ntitle = \"X\"\nproduct = \"X\"\nfile = \"x.exe\"\nregistry = [{ key = 'HKEY_CURRENT_USER\\Control Panel\\Desktop\\WindowMetrics', name = \"MenuFont\", type = \"font\", data = \"Segoe UI\" }]\n",
+    )
+    .unwrap();
+    let reg = list.recipes()[0].reg_file();
+    let line = reg.lines().find_map(|l| l.strip_prefix("\"MenuFont\"=hex:")).expect("a binary value");
+    let bytes: Vec<u8> = line.split(',').map(|b| u8::from_str_radix(b, 16).unwrap()).collect();
+    assert_eq!(bytes.len(), 92, "the size of a LOGFONTW");
+    assert_eq!(&bytes[..4], (-12i32).to_le_bytes());
+    assert_eq!(&bytes[16..20], 400i32.to_le_bytes());
+    assert_eq!(bytes[23], 1, "any character set");
+    let face: Vec<u16> = bytes[28..].chunks(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|c| *c != 0).collect();
+    assert_eq!(String::from_utf16_lossy(&face), "Segoe UI");
+}
