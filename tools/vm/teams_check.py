@@ -22,6 +22,8 @@ WIDTH, HEIGHT = office_check.WIDTH, office_check.HEIGHT
 STORE = office_check.STORE
 FOLDER = f"ls -d {STORE}/prefixes/msteams* 2>/dev/null | head -1"
 ENTRY = "/home/$NAME/.local/share/applications/nisse-app-MSTeams.desktop"
+SEEN = ("p=$(pgrep -u $NAME -x plasmashell | head -1); eval $(tr '\\0' '\\n' < /proc/$p/environ | grep -E '^(DISPLAY|XAUTHORITY)='); command -v xwininfo >/dev/null || dnf -y -q install xwininfo >/dev/null 2>&1;"
+        " export DISPLAY XAUTHORITY; U xwininfo -root -tree 2>/dev/null | grep '\": (\"[a-z]' | while read -r line; do U xwininfo -id ${line%% *} 2>/dev/null </dev/null | grep -q IsViewable && echo \" $line\"; done")
 # from the left edge, or from the right one when negative, and from the top; the one on the page is counted from the middle, where the page is
 BUTTONS = {"sign in": (264, 84), "larger": (-70, 24), "close": (-26, 24)}
 CRASH = re.compile(r"Unhandled exception|unimplemented function|stack overflow|Unhandled page fault")
@@ -99,6 +101,10 @@ class Run(office_check.Run):
 
     def crash(self):
         return crashed(self.g.marked("cat /home/$NAME/.local/state/nisse/windows/logs/msteams*.log 2>/dev/null | grep -a -E 'Unhandled|unimplemented|overflow' | head -40"))
+
+    def places(self):
+        """The windows that are on the screen. The list of all windows has the closed one too: Teams only hides it."""
+        return office_check.places(self.g.marked(SEEN, 200))
 
     def wait_for(self, what, seconds):
         """The windows once WHAT is true of them, else None."""
