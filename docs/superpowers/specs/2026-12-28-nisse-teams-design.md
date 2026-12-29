@@ -1,6 +1,6 @@
 # Teams on nisse's own Wine: design (N-927m)
 
-Status: DRAFT; the drawing layer is decided (way B, Bert 2026-12-28), parts 2 to 6 still need Bert's approval. Written from a run of the real Teams (26334.1708.5530.6563) on nisse's own Wine, 2026-12-28.
+Status: approved (the drawing layer: way B; parts 2 to 6: "Yes, build it", Bert 2026-12-28); parts 1 to 5 built 2026-12-29. Written from a run of the real Teams (26334.1708.5530.6563) on nisse's own Wine, 2026-12-28.
 
 ## Why
 
@@ -26,8 +26,14 @@ newer Wine), an answer to "is this property there" (0025), painting under a chil
 larger and close are there and work; close puts Teams into the panel, as on Windows.
 
 Seen and not yet right: the title bar is black where Teams' own color should be seen through the page. Teams lays a page with a transparent bar over a color it composes for the main window; how to
-bring the two together depends on how the page is drawn on a real graphics card, which has not been tried (all of this ran without one). Microsoft's sign-in window keeps its waiting ring.
-Not known: everything after the password, and calls.
+bring the two together depends on how the page is drawn on a real graphics card, which has not been tried (all of this ran without one). Not known: everything after the password, and calls.
+
+Teams opens Microsoft's sign-in in the old Internet Explorer control, which is Wine Gecko here, and not in Edge as Outlook does. Its log says so ("OneAuth WebView2 enabled at startup: false"); there
+is no public switch for it, and looking for one inside Teams' files is against the rules. The page works there: typing, the button and the answer from Microsoft's server. Its prompt is drawn twice until
+one types.
+
+In the real session (X11) three more faults showed and are fixed: what a program composes for its main window covered its pages (in 0020), a page stood too low after its window was made smaller (0028),
+and hidden windows still painted, which came with Wine 11.23 itself (0029 to 0031, from newer Wine).
 
 ## The parts
 

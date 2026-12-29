@@ -54,7 +54,7 @@ there, that of `AppxMetadata/CodeIntegrity.cat`); the leaf's subject is the `Pub
 The last part of the folder name is the publisher id: the first 8 bytes of the SHA-256 of `Publisher` in UTF-16LE, in 13 groups of 5 bits (a zero bit appended), in the letters
 `0123456789abcdefghjkmnpqrstvwxyz`.
 
-- [ ] **Step 1: Write the failing tests** in `tests/package.rs`, each on a package made by `common::package(dir, &Change)`:
+- [x] **Step 1: Write the failing tests** in `tests/package.rs`, each on a package made by `common::package(dir, &Change)`:
   - `the_publisher_id_is_windows_own`: Microsoft's publisher line gives `8wekyb3d8bbwe`
   - `a_signed_package_is_unpacked_whole`: files, folders, a name with `%20`, an empty file, a file over 64 KB and one stored without compression are there with the right bytes; no `.partial` is left
   - `a_changed_file_is_refused` (one byte in a file's data): `unpack` is `Changed`, and neither the folder nor `.partial` is there
@@ -63,11 +63,11 @@ The last part of the folder name is the publisher id: the first 8 bytes of the S
   - `a_page_saved_as_a_package_is_none`: a text file is `NotAPackage`
   - `a_name_that_leaves_the_folder_is_refused`: an entry `../x` is `Changed`, and `x` is not there
   - `the_real_teams_passes` (only when `NISSE_TEAMS_MSIX` names a file): `open` passes with the root shipped, `identity().name == "MSTeams"`
-- [ ] **Step 2: Run** `cargo test -p nisse-msix` -- Expected: FAIL, the crate has no `Package`
-- [ ] **Step 3: Implement** the interfaces above. `microsoft-root-2011.der` is "Microsoft Root Certificate Authority 2011" from Microsoft's own address; its SHA-256 is
+- [x] **Step 2: Run** `cargo test -p nisse-msix` -- Expected: FAIL, the crate has no `Package`
+- [x] **Step 3: Implement** the interfaces above. `microsoft-root-2011.der` is "Microsoft Root Certificate Authority 2011" from Microsoft's own address; its SHA-256 is
   `847df6a78497943f27fc72eb93f9a637320a02b561d0a91b09e87a7807ed7c61`, which a test compares.
-- [ ] **Step 4: Run** `cargo test -p nisse-msix`, and once with `NISSE_TEAMS_MSIX=.../MSTeams-x64.msix` -- Expected: PASS
-- [ ] **Step 5: Commit** `git commit -m "nisse-msix: a Windows package that proves where it comes from"`
+- [x] **Step 4: Run** `cargo test -p nisse-msix`, and once with `NISSE_TEAMS_MSIX=.../MSTeams-x64.msix` -- Expected: PASS
+- [x] **Step 5: Commit** `git commit -m "nisse-msix: a Windows package that proves where it comes from"`
 
 ### Task 2: Installing from a double-click
 
@@ -87,7 +87,7 @@ The last part of the folder name is the publisher id: the first 8 bytes of the S
 - The recipe's other parts (WebView2, registry) are made by `follow_recipe` before the package is unpacked.
 - A failure is said as "Teams could not be installed: ..." with the sentence of `MsixError`, or "Teams could not be downloaded. Is this computer online?".
 
-- [ ] **Step 1: Write the failing tests** in `tests/package.rs` (stand-ins for Wine and curl as in `tests/recipe.rs`, packages from Task 1's helper):
+- [x] **Step 1: Write the failing tests** in `tests/package.rs` (stand-ins for Wine and curl as in `tests/recipe.rs`, packages from Task 1's helper):
   - `the_small_installer_brings_the_package`: curl was asked for the recipe's address with `--proto =https` and `--proto-redir =https`; `drive_c/Program Files/WindowsApps/<folder>/ms-teams.exe` is there; Wine was called with it and never with `MSTeamsSetup.exe`
   - `a_package_the_person_has_needs_no_internet`: curl was not called for the package
   - `the_same_program_twice_is_one_folder`: first the `.exe`, then the `.msix`: one entry in `Store::programs()`, and the second call only starts it
@@ -95,11 +95,11 @@ The last part of the folder name is the publisher id: the first 8 bytes of the S
   - `a_package_without_a_recipe_is_refused`: "nisse can only install packages it knows, and this is not one of them."
   - `without_nisses_own_wine_it_says_so`: `CannotWork` with "Teams needs a newer nisse."; nothing was fetched
   - `the_status_counts_what_arrives`: `windows.status` read `installing N` during the download
-- [ ] **Step 2: Run** `cargo test -p nisse-winrun --test package` -- Expected: FAIL to compile (`Kind::Msix`)
-- [ ] **Step 3: Implement.** The download goes to `<Windows folder>/drive_c/nisse-package/`, so the progress of `with_progress` counts it. MIME type of a package: `application/msix` is what
+- [x] **Step 2: Run** `cargo test -p nisse-winrun --test package` -- Expected: FAIL to compile (`Kind::Msix`)
+- [x] **Step 3: Implement.** The download goes to `<Windows folder>/drive_c/nisse-package/`, so the progress of `with_progress` counts it. MIME type of a package: `application/msix` is what
   shared-mime-info gives `.msix` (asked in the build machine).
-- [ ] **Step 4: Run** `cargo test -p nisse-winrun` -- Expected: PASS, all files
-- [ ] **Step 5: Commit** `git commit -m "Windows programs: Teams installs from a double-click, from Microsoft's own package"`
+- [x] **Step 4: Run** `cargo test -p nisse-winrun` -- Expected: PASS, all files
+- [x] **Step 5: Commit** `git commit -m "Windows programs: Teams installs from a double-click, from Microsoft's own package"`
 
 ### Task 3: Starting it, and newer versions
 
@@ -119,17 +119,17 @@ The last part of the folder name is the publisher id: the first 8 bytes of the S
 - `run_app` calls `update_app` in a thread 60 seconds after the start when `asked_at` is a day old or more. It asks with `curl --head` first and fetches only when `Last-Modified` changed since; the
   version in the package decides (greater than `current`, not on `refused`).
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `it_starts_the_current_version_with_the_link`: Wine got the program and `msteams:/l/meetup-join/x` as one argument
   - `a_newer_version_waits_for_the_next_start`: `update_app` is true, `current` is new, `previous` is the old one, both folders are there; an older or the same package gives false and leaves no folder
   - `the_old_version_goes_when_the_new_one_has_run`, `a_version_that_does_not_start_is_taken_back` (and `update_app` with the same package gives false afterwards)
   - `it_asks_once_a_day`: the second start within a day does not call curl; the next day it does
   - `no_internet_changes_nothing`: curl fails: `Ok(false)`, the state file is as it was but for `asked_at`
   - `each_change_is_in_the_audit_log`: `installed`, `updated`, `went back`
-- [ ] **Step 2: Run** `cargo test -p nisse-winrun --test package` -- Expected: FAIL to compile (`run_app`)
-- [ ] **Step 3: Implement**
-- [ ] **Step 4: Run** `cargo test -p nisse-winrun` -- Expected: PASS
-- [ ] **Step 5: Commit** `git commit -m "Windows programs: Teams looks for a newer version once a day, and goes back when it does not start"`
+- [x] **Step 2: Run** `cargo test -p nisse-winrun --test package` -- Expected: FAIL to compile (`run_app`)
+- [x] **Step 3: Implement**
+- [x] **Step 4: Run** `cargo test -p nisse-winrun` -- Expected: PASS
+- [x] **Step 5: Commit** `git commit -m "Windows programs: Teams looks for a newer version once a day, and goes back when it does not start"`
 
 ### Task 4: The menu entry and the links
 
@@ -141,11 +141,11 @@ The last part of the folder name is the publisher id: the first 8 bytes of the S
 - Produces: `menu::write_app_entry(apps: &Path, icons: &Path, r: &Recipe, folder: &Path) -> io::Result<PathBuf>`; in the recipe `menu = { name = "Microsoft Teams", icon = "Images/...png", links = ["msteams"] }` (the icon is chosen from the package's own pictures, the largest square one)
 - The entry is `nisse-app-MSTeams.desktop`: `Exec=/usr/bin/nisse-win-run --app MSTeams %u`, `MimeType=x-scheme-handler/msteams;`, `StartupWMClass=ms-teams.exe`, `Categories=Network;InstantMessaging;`
 
-- [ ] **Step 1: Write the failing tests:** `an_installed_package_has_one_entry` (the lines above, the icon copied, `desktop-file-validate` content rules kept), `installing_again_keeps_one_entry`, `only_the_links_of_the_recipe_are_taken` (no `tel`, `sip`, `callto`)
-- [ ] **Step 2: Run** `cargo test -p nisse-winrun --test menu` -- Expected: FAIL to compile
-- [ ] **Step 3: Implement**; `install_package` writes the entry at the end
-- [ ] **Step 4: Run** `cargo test -p nisse-winrun` -- Expected: PASS
-- [ ] **Step 5: Commit** `git commit -m "Windows programs: Teams is in the menu and opens meeting links"`
+- [x] **Step 1: Write the failing tests:** `an_installed_package_has_one_entry` (the lines above, the icon copied, `desktop-file-validate` content rules kept), `installing_again_keeps_one_entry`, `only_the_links_of_the_recipe_are_taken` (no `tel`, `sip`, `callto`)
+- [x] **Step 2: Run** `cargo test -p nisse-winrun --test menu` -- Expected: FAIL to compile
+- [x] **Step 3: Implement**; `install_package` writes the entry at the end
+- [x] **Step 4: Run** `cargo test -p nisse-winrun` -- Expected: PASS
+- [x] **Step 5: Commit** `git commit -m "Windows programs: Teams is in the menu and opens meeting links"`
 
 ### Task 5: The whole of it in the test machine
 
@@ -157,8 +157,8 @@ The last part of the folder name is the publisher id: the first 8 bytes of the S
 - Consumes: `office_check.Run` (guest, pictures, windows), the packages of Tasks 1 to 4 and `nisse-wine-engine` 11.23-3.
 - Produces: `teams_check.py --install-dir D --work W --rpms R [--minutes 10] [--from install|open]`, exit 1 with one line per problem; `judge(facts) -> list[str]`
 
-- [ ] **Step 1: Write the failing tests** for `judge`: one fact missing gives one problem each: `installed`, `window`, `sign_in_page`, `larger`, `minutes_open`, `in_panel_after_close`, `opened_again_from_the_menu`, `link_opened_it`; all there gives none
-- [ ] **Step 2: Run** `python -m pytest tools/vm/tests/test_teams_check.py` -- Expected: FAIL, no module
-- [ ] **Step 3: Implement**: a double-click on `MSTeamsSetup.exe` in Dolphin's place is `nisse-win-run FILE` as `office_check` does it; nothing is typed into the sign-in page
-- [ ] **Step 4: Run** it three times from nothing in the build host's test machine and LOOK at the pictures -- Expected: PASS three times. Then `office_check.py` once with the same packages -- Expected: PASS
-- [ ] **Step 5: Run** every test in `tests/repo` and `tests/rpm/test_nisse_winrun.sh`, update the ledger entry N-927m, commit and push
+- [x] **Step 1: Write the failing tests** for `judge`: one fact missing gives one problem each: `installed`, `window`, `sign_in_page`, `larger`, `minutes_open`, `in_panel_after_close`, `opened_again_from_the_menu`, `link_opened_it`; all there gives none
+- [x] **Step 2: Run** `python -m pytest tools/vm/tests/test_teams_check.py` -- Expected: FAIL, no module
+- [x] **Step 3: Implement**: a double-click on `MSTeamsSetup.exe` in Dolphin's place is `nisse-win-run FILE` as `office_check` does it; nothing is typed into the sign-in page
+- [x] **Step 4: Run** it three times from nothing in the build host's test machine and LOOK at the pictures -- Expected: PASS three times. Then `office_check.py` once with the same packages -- Expected: PASS
+- [x] **Step 5: Run** every test in `tests/repo` and `tests/rpm/test_nisse_winrun.sh`, update the ledger entry N-927m, commit and push
