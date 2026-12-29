@@ -1,6 +1,6 @@
 # The programs people miss most: how nisse gets them working (N-927p)
 
-Status: PROPOSAL, waits for Bert.
+Status: APPROVED by Bert 2026-12-29: way A, "with intel from" C.
 
 ## Why
 
@@ -27,7 +27,8 @@ Publisher, Pro Tools, Nuendo, Corsair iCUE, Razer Synapse, Logitech G Hub, ArcGI
 
 ## The way (A)
 
-1. **The look.** For each program: its installer from its maker, what it asks for (`tools/wine/asks.py`), then one start in the test machine, up to the first thing that stops it, with the log and a picture.
+1. **The look.** For each program: what the community found out about it (which symptom, what helped), as a lead to the gap behind it and not as a patch to take; its installer from its maker;
+   what it asks for (`tools/wine/asks.py`); then one start in the test machine, up to the first thing that stops it, with the log and a picture.
    Nothing is fixed. The result is `docs/windows-programs.md`: the gaps, how many programs wait for each, and the size of each as far as one can tell.
 2. **The order, with Bert.** The gaps that free the most programs first. This also settles how early a real DirectComposition (N-927q) comes.
 3. **Closing a gap.** A small probe of our own, measured on Windows; the behavior written from the public documentation until Wine answers the same; the probe stays as a test. Then all programs of the list
@@ -55,6 +56,5 @@ What is expected to come up several times. To be proven or thrown out by the loo
 
 ## What it needs from Bert
 
-- A yes to the way.
 - During the look: a sign-in where a maker gives out the installer or a trial only with an account. One program at a time, when it is its turn; until then the look goes on with the others.
 - After the look: the order.
