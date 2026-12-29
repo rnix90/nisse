@@ -225,7 +225,7 @@ file = "0020-dcomp-add-Windows.UI.Composition.patch"
 origin = "https://github.com/Altars3668/wine-altars 06f43f858cc516e599886c503b9f60ea28672f0d patches/altars-up"
 author = "AltarsCN, changed by nisse"
 license = "LGPL-2.1-or-later"
-why = "Teams draws its title bar and its loading screen with Windows.UI.Composition, and ended because there was none. Four Haiku reviewers read it (Bert, 2026-12-28); what they found is fixed and marked 'nisse:'. Left out: its captures of visuals, which nothing asks for, and an undocumented interface whose source is not given."
+why = "Teams draws its title bar and its loading screen with Windows.UI.Composition, and ended because there was none. Four Haiku reviewers read it (Bert, 2026-12-28); what they found is fixed and marked 'nisse:'. Left out: its captures of visuals, which nothing asks for, and an undocumented interface whose source is not given. Added on 2026-12-29: a cross fade between two brushes is drawn (its weights measured with probes/crossfade.cpp), with which Teams gives its title bar its color."
 needed_by = "Teams"
 test = "probes/compose.c"
 engines = ["wine", "proton"]
@@ -351,3 +351,14 @@ needed_by = "Teams (signing in), and any program that hides windows"
 test = "probes/hiddendc.c"
 engines = ["wine", "proton"]
 reviewed = "2026-12-28"
+
+[[patch]]
+file = "0032-virtdisk-tell-that-a-drive-is-no-disk-image.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Word, Excel and PowerPoint ask, for a file they open from a drive, whether it is on a mounted disk image. Wine said yes without saying which, and all three ended."
+needed_by = "Word, Excel and PowerPoint (opening a file)"
+test = "probes/vdisk.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-29"

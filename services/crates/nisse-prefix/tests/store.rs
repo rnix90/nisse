@@ -370,6 +370,60 @@ fn a_program_that_never_worked_starts_clean_under_the_next_engine() {
     assert!(!store.prefix_for_engine(&e, "proton-ge").unwrap().dir.join("half-installed").exists());
 }
 
+/// A Wine in a folder of its own whose `wineboot` is SCRIPT; every call of it and of its server is noted.
+#[cfg(unix)]
+fn engine(name: &str, script: &str) -> (PathBuf, nisse_prefix::WineBoot) {
+    use std::os::unix::fs::PermissionsExt;
+    let d = scratch(name);
+    fs::create_dir_all(d.join("bin")).unwrap();
+    for (file, body) in [("wineboot", script), ("wineserver", "[ \"$1\" = -k ] && touch \"$D/killed\"")] {
+        let path = d.join("bin").join(file);
+        fs::write(&path, format!("#!/bin/bash\nD='{}'; echo \"{file} $* [$WINEDLLOVERRIDES]\" >> \"$D/calls\"\n{body}\nexit 0\n", d.display())).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let boot = nisse_prefix::WineBoot::of(&d).with_limit(std::time::Duration::from_secs(1));
+    (d, boot)
+}
+
+/// Fedora's Wine asked for a Mono it did not find, in a window nobody saw, and nisse waited for the answer without end (2026-12-29).
+#[cfg(unix)]
+#[test]
+fn a_wine_that_waits_for_an_answer_is_started_again_so_that_it_cannot_ask() {
+    let (d, boot) = engine("asks", "case \"$WINEDLLOVERRIDES\" in *mscoree*) echo x > \"$WINEPREFIX/system.reg\" ;; *) touch \"$WINEPREFIX/half\"; exec sleep 60 ;; esac");
+    let dir = d.join("prefix");
+    fs::create_dir_all(&dir).unwrap();
+    let began = std::time::Instant::now();
+    boot.make(&dir).unwrap();
+    assert!(began.elapsed().as_secs() < 20);
+    assert!(dir.join("system.reg").is_file() && !dir.join("half").exists(), "what the first one left is gone");
+    let calls = fs::read_to_string(d.join("calls")).unwrap();
+    assert_eq!(calls.lines().filter(|l| l.starts_with("wineboot")).count(), 2, "{calls}");
+    assert!(d.join("killed").exists(), "its server is ended: {calls}");
+    assert!(calls.lines().filter(|l| l.starts_with("wineboot")).all(|l| l.contains("winemenubuilder.exe=d")), "{calls}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_wine_that_never_ends_is_an_error_and_not_a_wait_without_end() {
+    let (d, boot) = engine("hangs", "exec sleep 60");
+    let dir = d.join("prefix");
+    fs::create_dir_all(&dir).unwrap();
+    let e = boot.make(&dir).unwrap_err();
+    assert!(e.contains("did not finish"), "{e}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_wine_that_asks_nothing_is_started_once() {
+    let (d, boot) = engine("fine", "echo x > \"$WINEPREFIX/system.reg\"");
+    let dir = d.join("prefix");
+    fs::create_dir_all(&dir).unwrap();
+    boot.make(&dir).unwrap();
+    let calls = fs::read_to_string(d.join("calls")).unwrap();
+    assert_eq!(calls.lines().filter(|l| l.starts_with("wineboot")).count(), 1, "{calls}");
+    assert!(!calls.contains("mscoree"), "{calls}");
+}
+
 #[test]
 fn a_record_from_before_loads_and_names_no_folders() {
     let dir = scratch("oldrecord");

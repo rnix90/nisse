@@ -16,7 +16,7 @@
 
 Name:           nisse-wine-engine
 Version:        11.23
-Release:        4%{?dist}.nisse1
+Release:        5%{?dist}.nisse1
 Summary:        The Wine nisse runs Windows programs with
 License:        LGPL-2.1-or-later
 URL:            https://github.com/rnix90/nisse
@@ -151,6 +151,9 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 %{engine}
 
 %changelog
+* Tue Dec 29 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-5
+- Word, Excel and PowerPoint open files from a drive, and Teams' title bar has its color (N-927m)
+
 * Mon Dec 28 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-4
 - What lies under the pages of a program no longer covers them, a page stays in its place when its window is made smaller, and hidden windows paint nothing (N-927m)
 

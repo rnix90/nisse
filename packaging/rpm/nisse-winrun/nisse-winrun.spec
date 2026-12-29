@@ -5,7 +5,7 @@
 
 Name:           nisse-winrun
 Version:        0.1
-Release:        10%{?dist}
+Release:        11%{?dist}
 Summary:        Starts Windows programs with a double-click
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -50,6 +50,11 @@ install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/kde-mimeapps.list %{b
 %config(noreplace) %{_sysconfdir}/xdg/kde-mimeapps.list
 
 %changelog
+* Tue Dec 29 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-11
+- The new Outlook: a double-click on its installer, or on its .msix package, installs it from Microsoft's own package (N-927m)
+- A program is known by its own name, not by that of a library packed into it (N-927m)
+- A Wine that waits for an answer nobody can give no longer holds up a program without end (N-927m)
+
 * Mon Dec 28 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-10
 - Microsoft Teams: a double-click on its installer, or on its .msix package, installs it from Microsoft's own package, whose signature and files are checked (N-927m)
 - It is in the menu, opens meeting links, looks for a newer version once a day while it runs, and goes back to the one before when the new one does not start (N-927m)

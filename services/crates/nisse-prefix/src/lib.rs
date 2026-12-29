@@ -13,7 +13,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
@@ -43,21 +43,69 @@ pub trait TemplateMaker {
     fn make(&self, dir: &Path) -> Result<(), String>;
 }
 
+/// How long a folder may take to be made. It is about a minute, and more on a slow computer.
+const LIMIT: Duration = Duration::from_secs(5 * 60);
+/// No desktop entries or menu items from a program that is only being prepared.
+const QUIET: &str = "winemenubuilder.exe=d";
+/// And without .NET and Wine's own browser: what Wine asks about when it does not find the ones it wants.
+const NO_QUESTIONS: &str = "winemenubuilder.exe=d;mscoree,mshtml=";
+
 /// `wineboot -u` into the folder, then wait for its wineserver to finish.
 pub struct WineBoot {
     wineboot: String,
     wineserver: String,
+    limit: Duration,
 }
 
 impl WineBoot {
     pub fn new() -> WineBoot {
-        WineBoot { wineboot: "wineboot".into(), wineserver: "wineserver".into() }
+        WineBoot { wineboot: "wineboot".into(), wineserver: "wineserver".into(), limit: LIMIT }
     }
 
     /// The one of a Wine in a folder of its own.
     pub fn of(engine: &Path) -> WineBoot {
         let at = |name: &str| engine.join("bin").join(name).display().to_string();
-        WineBoot { wineboot: at("wineboot"), wineserver: at("wineserver") }
+        WineBoot { wineboot: at("wineboot"), wineserver: at("wineserver"), limit: LIMIT }
+    }
+
+    pub fn with_limit(mut self, limit: Duration) -> WineBoot {
+        self.limit = limit;
+        self
+    }
+
+    fn server(&self, dir: &Path, what: &str) {
+        let _ = Command::new(&self.wineserver).arg(what).env("WINEPREFIX", dir).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    }
+
+    /// Whether it came to its end within the limit; one that did not is ended.
+    fn run(&self, dir: &Path, overrides: &str) -> Result<bool, String> {
+        let mut child = Command::new(&self.wineboot)
+            .arg("-u")
+            .env("WINEPREFIX", dir)
+            .env("WINESERVER", &self.wineserver)
+            .env("WINEDEBUG", "-all")
+            .env("WINEDLLOVERRIDES", overrides)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| format!("wineboot could not start: {e}"))?;
+        let end = Instant::now() + self.limit;
+        let status = loop {
+            match child.try_wait().map_err(|e| e.to_string())? {
+                Some(status) => break status,
+                None if Instant::now() < end => std::thread::sleep(Duration::from_millis(100)),
+                None => {
+                    self.server(dir, "-k");
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Ok(false);
+                }
+            }
+        };
+        // wineboot hands over to a wineserver that lingers for a few seconds: the folder is moved only after it is gone
+        self.server(dir, "-w");
+        if status.success() { Ok(true) } else { Err(format!("wineboot exited with {status}")) }
     }
 }
 
@@ -69,22 +117,12 @@ impl Default for WineBoot {
 
 impl TemplateMaker for WineBoot {
     fn make(&self, dir: &Path) -> Result<(), String> {
-        let status = Command::new(&self.wineboot)
-            .arg("-u")
-            .env("WINEPREFIX", dir)
-            .env("WINESERVER", &self.wineserver)
-            .env("WINEDEBUG", "-all")
-            // no desktop entries or menu items from a program that is only being prepared
-            .env("WINEDLLOVERRIDES", "winemenubuilder.exe=d")
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .map_err(|e| format!("wineboot could not start: {e}"))?;
-        // wineboot hands over to a wineserver that lingers for a few seconds: the folder is moved only after it is gone
-        let _ = Command::new(&self.wineserver).arg("-w").env("WINEPREFIX", dir).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
-        if !status.success() {
-            return Err(format!("wineboot exited with {status}"));
+        if !self.run(dir, QUIET)? {
+            // Most likely it waits for an answer to a question nobody sees. Once more from nothing, so that it has none.
+            fs::remove_dir_all(dir).and_then(|_| fs::create_dir_all(dir)).map_err(|e| e.to_string())?;
+            if !self.run(dir, NO_QUESTIONS)? {
+                return Err("wineboot did not finish".into());
+            }
         }
         if !dir.join("system.reg").is_file() {
             return Err("wineboot left no registry in the prefix".into());

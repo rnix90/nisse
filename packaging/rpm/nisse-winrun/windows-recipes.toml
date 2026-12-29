@@ -58,3 +58,28 @@ registry = [
 ]
 # Its package also asks for tel:, sip:, callto: and im: links. Those stay with what the person has chosen.
 package = { name = "MSTeams", url = "https://go.microsoft.com/fwlink/?linkid=2196106", program = "ms-teams.exe", icon = "Images/TeamsForWorkNewStoreLogo.scale-400.png", links = ["msteams"], categories = "Network;InstantMessaging;VideoConference;" }
+
+# The new Outlook (N-927m), which is a program of its own beside the classic one of Office. Read on 2026-12-29 from Microsoft's small Setup.exe and from the package. It brings its window toolkit
+# along and draws its pages with WebView2; its sign-in window too.
+[[recipe]]
+id = "outlook-new"
+title = "Outlook (new)"
+product = "Microsoft Outlook Installer"
+file = "xpdBootstrapper.exe"
+install = [{ url = "https://go.microsoft.com/fwlink/p/?LinkId=2124703", args = ["/silent", "/install"] }]
+registry = [
+  # WebView2 and the fonts, as for Teams
+  { key = 'HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\edgeupdate', name = "Start", type = "dword", data = "3" },
+  { key = 'HKEY_CURRENT_USER\Software\Wine\AppDefaults\msedgewebview2.exe', name = "Version", type = "string", data = "win7" },
+  { key = 'HKEY_CURRENT_USER\Software\Wine\Fonts\Replacements', name = "Segoe UI", type = "string", data = "Open Sans" },
+  { key = 'HKEY_CURRENT_USER\Software\Wine\Fonts\Replacements', name = "Segoe UI Semibold", type = "string", data = "Open Sans Semibold" },
+  { key = 'HKEY_CURRENT_USER\Software\Wine\Fonts\Replacements', name = "Segoe UI Light", type = "string", data = "Open Sans Light" },
+  { key = 'HKEY_CURRENT_USER\Software\Wine\Fonts\Replacements', name = "Ebrima", type = "string", data = "Open Sans" },
+  { key = 'HKEY_CURRENT_USER\Control Panel\Desktop\WindowMetrics', name = "CaptionFont", type = "font", data = "Segoe UI" },
+  { key = 'HKEY_CURRENT_USER\Control Panel\Desktop\WindowMetrics', name = "SmCaptionFont", type = "font", data = "Segoe UI" },
+  { key = 'HKEY_CURRENT_USER\Control Panel\Desktop\WindowMetrics', name = "MenuFont", type = "font", data = "Segoe UI" },
+  { key = 'HKEY_CURRENT_USER\Control Panel\Desktop\WindowMetrics', name = "StatusFont", type = "font", data = "Segoe UI" },
+  { key = 'HKEY_CURRENT_USER\Control Panel\Desktop\WindowMetrics', name = "MessageFont", type = "font", data = "Segoe UI" },
+]
+# It can be chosen for mail links. Nothing changes what the person has chosen for them; nisse comes with KMail for that.
+package = { name = "Microsoft.OutlookForWindows", url = "https://go.microsoft.com/fwlink/?linkid=2195164", program = "olk.exe", icon = "assets/AppList.targetsize-256.png", links = ["ms-outlook", "mailto"], categories = "Network;Email;Calendar;" }

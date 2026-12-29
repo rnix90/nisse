@@ -401,3 +401,16 @@ fn the_recipe_that_ships_is_sound() {
     assert_eq!((p.program.as_str(), p.links.as_slice()), ("ms-teams.exe", ["msteams".to_string()].as_slice()));
     assert_eq!(p.url, "https://go.microsoft.com/fwlink/?linkid=2196106");
 }
+
+/// The new Outlook (N-927m): its own recipe, apart from the classic one's, which comes with Office. It can be chosen for mail links; the choice stays the person's.
+#[test]
+fn the_new_outlook_has_a_recipe() {
+    let all = nisse_winrun::recipe::Recipes::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../packaging/rpm/nisse-winrun/windows-recipes.toml"));
+    let r = all.for_package("Microsoft.OutlookForWindows").expect("the package");
+    assert_eq!((r.id.as_str(), r.title.as_str(), r.product.as_str()), ("outlook-new", "Outlook (new)", "Microsoft Outlook Installer"));
+    assert_eq!(r.file, "xpdBootstrapper.exe", "what Microsoft's small Setup.exe calls itself");
+    let p = r.package.as_ref().unwrap();
+    assert_eq!((p.program.as_str(), p.links.as_slice()), ("olk.exe", ["ms-outlook".to_string(), "mailto".to_string()].as_slice()));
+    assert!(p.icon.starts_with("assets/"), "the folder is written small in the package, and that matters here");
+    assert!(r.install.iter().any(|i| i.url.contains("2124703")), "WebView2");
+}

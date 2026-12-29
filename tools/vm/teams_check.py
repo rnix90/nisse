@@ -20,12 +20,11 @@ import office_check  # noqa: E402
 SETUP = "https://go.microsoft.com/fwlink/?linkid=2281613&clcid=0x409&culture=en-us&country=us"
 WIDTH, HEIGHT = office_check.WIDTH, office_check.HEIGHT
 STORE = office_check.STORE
-FOLDER = f"ls -d {STORE}/prefixes/msteams* 2>/dev/null | head -1"
-ENTRY = "/home/$NAME/.local/share/applications/nisse-app-MSTeams.desktop"
 SEEN = ("p=$(pgrep -u $NAME -x plasmashell | head -1); eval $(tr '\\0' '\\n' < /proc/$p/environ | grep -E '^(DISPLAY|XAUTHORITY)='); command -v xwininfo >/dev/null || dnf -y -q install xwininfo >/dev/null 2>&1;"
         " export DISPLAY XAUTHORITY; U xwininfo -root -tree 2>/dev/null | grep '\": (\"[a-z]' | while read -r line; do U xwininfo -id ${line%% *} 2>/dev/null </dev/null | grep -q IsViewable && echo \" $line\"; done")
 # from the left edge, or from the right one when negative, and from the top; the one on the page is counted from the middle, where the page is
 BUTTONS = {"sign in": (264, 84), "larger": (-70, 24), "close": (-26, 24)}
+PASSED = "Teams installed from a double-click, and was opened, enlarged, closed into the panel, and opened from the menu and by a link"
 CRASH = re.compile(r"Unhandled exception|unimplemented function|stack overflow|Unhandled page fault")
 
 
@@ -51,30 +50,40 @@ def crashed(log):
     return next((line.strip()[:200] for line in log.splitlines() if CRASH.search(line)), "")
 
 
-def judge(facts):
-    """What is wrong, one line each; empty when Teams works as far as one gets without an account."""
+FACTS = (("menu", "it has no entry in the menu"), ("window", "its window did not open"), ("sign_in_page", "Microsoft's sign-in window did not open"),
+         ("larger", "its window did not become larger"), ("in_panel_after_close", "closed, it did not go on in the panel"),
+         ("opened_again_from_the_menu", "it did not open again from the menu"), ("link_opened_it", "a meeting link did not open it"))
+
+
+def judge(facts, name="Teams", wanted=FACTS):
+    """What is wrong, one line each; empty when the program works as far as one gets without an account."""
     if not facts.get("installed"):
-        return ["Teams was not installed: " + (facts.get("install_said") or "it said nothing")]
+        return [f"{name} was not installed: " + (facts.get("install_said") or "it said nothing")]
     problems = []
     if facts.get("engine") != "nisse-wine":
         problems.append(f"it ran with {facts.get('engine')} and not with nisse's own Wine")
     if facts.get("unhandled"):
         problems.append("it crashed: " + facts["unhandled"])
     if facts.get("minutes_open", 0) < facts.get("minutes_wanted", 10):
-        problems.append(f"Teams was gone after {facts.get('minutes_open', 0):.1f} minutes")
-    for fact, said in (("menu", "it has no entry in the menu"), ("window", "its window did not open"), ("sign_in_page", "Microsoft's sign-in window did not open"),
-                       ("larger", "its window did not become larger"), ("in_panel_after_close", "closed, it did not go on in the panel"),
-                       ("opened_again_from_the_menu", "it did not open again from the menu"), ("link_opened_it", "a meeting link did not open it")):
+        problems.append(f"{name} was gone after {facts.get('minutes_open', 0):.1f} minutes")
+    for fact, said in wanted:
         if not facts.get(fact):
             problems.append(said)
     return problems
 
 
 class Run(office_check.Run):
+    """SETUP is Microsoft's installer, saved as INSTALLER; what it brings is PACKAGE with the program PROGRAM, in the Windows folder STEM-something."""
+    setup, installer, package, program, stem = SETUP, "MSTeamsSetup.exe", "MSTeams", "ms-teams.exe", "msteams"
+
+    @property
+    def entry(self):
+        return f"/home/$NAME/.local/share/applications/nisse-app-{self.package}.desktop"
+
     def double_click(self, minutes=40):
-        """The installer as a person starts it, until Teams' own window is there."""
-        self.g.run(f"U sh -c 'mkdir -p ~/Downloads && curl -sSL -o ~/Downloads/MSTeamsSetup.exe \"{SETUP}\"'", 300)
-        self.start('kioclient exec "$HOME/Downloads/MSTeamsSetup.exe"')
+        """The installer as a person starts it, until the program is there."""
+        self.g.run(f"U sh -c 'mkdir -p ~/Downloads && curl -sSL -o ~/Downloads/{self.installer} \"{self.setup}\"'", 300)
+        self.start(f'kioclient exec "$HOME/Downloads/{self.installer}"')
         end, seen = time.time() + minutes * 60, ""
         while time.time() < end:
             time.sleep(20)
@@ -91,16 +100,19 @@ class Run(office_check.Run):
             self.facts["install_said"] = self.g.marked("grep -h windows-package /home/$NAME/.local/state/nisse/audit.jsonl 2>/dev/null | tail -1 | cut -c1-400")
 
     def look(self):
-        said = self.g.marked(f"d=$({FOLDER}); python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[\"current\"])' \"$d/nisse-package.json\" 2>/dev/null || echo -;"
-                             f" python3 -c 'import json,sys; print(next(iter(json.load(open(sys.argv[1]))[\"engine_dirs\"]), \"none\"))' {STORE}/records/msteams*.json 2>/dev/null || echo -;"
-                             f" grep -c '^Exec=/usr/bin/nisse-win-run --app MSTeams %u$' {ENTRY} 2>/dev/null; echo end").split("\n") + [""] * 4
+        said = self.g.marked(f"d=$(ls -d {STORE}/prefixes/{self.stem}-* 2>/dev/null | head -1); python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[\"current\"])' \"$d/nisse-package.json\" 2>/dev/null || echo -;"
+                             f" python3 -c 'import json,sys; print(next(iter(json.load(open(sys.argv[1]))[\"engine_dirs\"]), \"none\"))' {STORE}/records/{self.stem}-*.json 2>/dev/null || echo -;"
+                             f" grep -c '^Exec=/usr/bin/nisse-win-run --app {self.package} %u$' {self.entry} 2>/dev/null; echo end").split("\n") + [""] * 4
         self.facts.update(installed=said[0] not in ("", "-"), version=said[0], engine=said[1], menu=said[2] == "1")
 
+    def from_the_menu(self):
+        self.start(f"kioclient exec {self.entry.replace('/home/$NAME', '$HOME')}")
+
     def alive(self):
-        return self.g.marked("pgrep -u $NAME -f '[m]s-teams.exe' | wc -l") != "0"
+        return self.g.marked(f"pgrep -u $NAME -f '[{self.program[0]}]{self.program[1:]}' | wc -l") != "0"
 
     def crash(self):
-        return crashed(self.g.marked("cat /home/$NAME/.local/state/nisse/windows/logs/msteams*.log 2>/dev/null | grep -a -E 'Unhandled|unimplemented|overflow' | head -40"))
+        return crashed(self.g.marked(f"cat /home/$NAME/.local/state/nisse/windows/logs/{self.stem}-*.log 2>/dev/null | grep -a -E 'Unhandled|unimplemented|overflow' | head -40"))
 
     def places(self):
         """The windows that are on the screen. The list of all windows has the closed one too: Teams only hides it."""
@@ -153,7 +165,7 @@ class Run(office_check.Run):
         gone = self.wait_for(lambda w: not main_window(w), 30) is not None
         f["in_panel_after_close"] = gone and self.alive()
         self.shot("closed")
-        self.start(f"kioclient exec {ENTRY.replace('/home/$NAME', '$HOME')}")
+        self.from_the_menu()
         f["opened_again_from_the_menu"] = bool(self.wait_for(main_window, 90))
         self.shot("again")
         self.press("close")
@@ -165,8 +177,8 @@ class Run(office_check.Run):
         f["unhandled"] = f.get("unhandled") or self.crash()
 
 
-def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+def main(argv=None, kind=Run, judge=judge, about=__doc__, passed=PASSED):
+    ap = argparse.ArgumentParser(description=about.split("\n")[0])
     ap.add_argument("--install-dir", required=True, help="the --out folder of install_disk.py --wizard")
     ap.add_argument("--work", required=True, help="a local folder for the machine's disk and the pictures")
     ap.add_argument("--rpms", help="the packages under test")
@@ -176,12 +188,12 @@ def main(argv=None):
     args = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     facts = {}
-    with office_check.machine(args, facts, Run) as run:
+    with office_check.machine(args, facts, kind) as run:
         if args.start == "install":
             run.double_click()
         else:
             run.look()
-            run.start(f"kioclient exec {ENTRY.replace('/home/$NAME', '$HOME')}")
+            run.from_the_menu()
         run.say(str(facts))
         if facts["installed"]:
             run.use(args.minutes)
@@ -191,7 +203,7 @@ def main(argv=None):
         print("FAIL: " + problem)
     if problems:
         return 1
-    print("PASS: Teams installed from a double-click, and was opened, enlarged, closed into the panel, and opened from the menu and by a link")
+    print("PASS: " + passed)
     return 0
 
 

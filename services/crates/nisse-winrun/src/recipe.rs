@@ -107,6 +107,48 @@ impl Recipes {
     }
 }
 
+fn u16_at(b: &[u8], at: usize) -> Option<usize> {
+    Some(u16::from_le_bytes(b.get(at..at.checked_add(2)?)?.try_into().ok()?) as usize)
+}
+
+fn u32_at(b: &[u8], at: usize) -> Option<usize> {
+    Some(u32::from_le_bytes(b.get(at..at.checked_add(4)?)?.try_into().ok()?) as usize)
+}
+
+/// Whether these are the bytes of a Windows program (not of an .msi, say).
+fn is_program(b: &[u8]) -> bool {
+    b.starts_with(b"MZ") && u32_at(b, 0x3c).and_then(|pe| b.get(pe..pe.checked_add(4)?)).is_some_and(|m| m == b"PE\0\0")
+}
+
+/// The version resource of a program itself: an installer can have other programs in it, with versions of their own.
+fn version_resource(b: &[u8]) -> Option<&[u8]> {
+    const DIRECTORY: usize = 0x8000_0000;
+    let pe = u32_at(b, 0x3c)?;
+    let (sections, optional) = (u16_at(b, pe + 6)?, pe + 24);
+    let table = optional + u16_at(b, pe + 20)?;
+    let directories = optional + if u16_at(b, optional)? == 0x20b { 112 } else { 96 };
+    let file_offset = |rva: usize| {
+        (0..sections).find_map(|i| {
+            let s = table + 40 * i;
+            let (start, size, raw) = (u32_at(b, s + 12)?, u32_at(b, s + 16)?, u32_at(b, s + 20)?);
+            (rva >= start && rva - start < size).then(|| raw + (rva - start))
+        })
+    };
+    let root = file_offset(u32_at(b, directories + 16)?)?;
+    // three levels: the type (16 is a version), the name, the language; of the last two the first there is
+    let mut at = root;
+    for level in 0..3 {
+        let entries = u16_at(b, at + 12)? + u16_at(b, at + 14)?;
+        let to = (0..entries).map(|i| at + 16 + 8 * i).find(|e| level > 0 || u32_at(b, *e) == Some(16)).and_then(|e| u32_at(b, e + 4))?;
+        if (to & DIRECTORY != 0) != (level < 2) {
+            return None;
+        }
+        at = root + (to & !DIRECTORY);
+    }
+    let start = file_offset(u32_at(b, at)?)?;
+    b.get(start..start.checked_add(u32_at(b, at + 4)?)?)
+}
+
 /// The product name and the original file name a program says of itself, from its version resource.
 pub fn identity(exe: &Path) -> Option<(String, String)> {
     if fs::metadata(exe).ok()?.len() > MAX_FILE {
@@ -114,6 +156,7 @@ pub fn identity(exe: &Path) -> Option<(String, String)> {
     }
     let bytes = fs::read(exe).ok()?;
     let mark: Vec<u8> = "VS_VERSION_INFO".encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let bytes = if is_program(&bytes) { version_resource(&bytes)? } else { &bytes[..] };
     let at = bytes.windows(mark.len()).position(|w| w == mark)?;
     let units: Vec<u16> = bytes[at..bytes.len().min(at + 8192)].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
     let texts: Vec<String> = units.split(|u| *u == 0).filter(|t| !t.is_empty()).map(String::from_utf16_lossy).collect();

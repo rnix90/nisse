@@ -9119,10 +9119,10 @@ index 2744d75..9bf9e15 100644
 +}
 diff --git a/dlls/dcomp/effect.c b/dlls/dcomp/effect.c
 new file mode 100644
-index 0000000..0adbccf
+index 0000000..61c24aa
 --- /dev/null
 +++ b/dlls/dcomp/effect.c
-@@ -0,0 +1,887 @@
+@@ -0,0 +1,928 @@
 +/*
 + * Windows.UI.Composition effects: CompositionEffectFactory, and what CompositionEffectBrush draws
 + *
@@ -9927,6 +9927,55 @@ index 0000000..0adbccf
 +    return TRUE;
 +}
 +
++/* what an animatable property is now: set on the brush or in its property set, animations and all */
++static void effect_brush_value( struct brush *brush, UINT32 index, struct value *value )
++{
++    const struct effect_animatable *animatable = &brush->factory->animatables[index];
++    struct object *properties = brush->base.properties;
++    struct value set, converted;
++
++    *value = brush->effect_values[index];
++    if (properties && properties->ops->get_property( properties, animatable->name, &set ))
++    {
++        object_animate( properties, animatable->name, &set, 0 );
++        if (value_convert( &set, value->type, &converted )) *value = converted;
++    }
++    object_animate( &brush->base, animatable->name, value, 0 );
++}
++
++/*
++ * nisse: whether all a brush draws is a cross fade between two brushes.  Direct2D here draws no effects,
++ * and this one can be drawn without it: weight times the first and the rest of the second.  A brush that
++ * was not set is NULL.  Called with the compositor locked.
++ */
++BOOL effect_brush_get_crossfade( struct brush *brush, struct brush **first, struct brush **second, float *weight )
++{
++    static const GUID crossfade = {0x12f575e8, 0x4db1, 0x485f, {0x9a, 0x84, 0x03, 0xa0, 0x7d, 0xd3, 0x82, 0x9f}};
++    const struct effect_property *property;
++    const struct effect_node *node;
++    struct value value, scalar;
++    UINT32 i;
++
++    if (brush->kind != BRUSH_EFFECT || brush->factory->node_count != 1) return FALSE;
++    node = brush->factory->nodes;
++    if (!IsEqualGUID( &node->id, &crossfade ) || node->source_count != 2) return FALSE;
++    if (!node->sources[0].parameter || !node->sources[1].parameter) return FALSE;
++
++    *weight = 0.5f;
++    if ((property = effect_node_property( node, 0 )) && property->size == sizeof(*weight))
++        memcpy( weight, property->data, sizeof(*weight) );
++    for (i = 0; i < brush->factory->animatable_count; i++)
++    {
++        if (brush->factory->animatables[i].index) continue;
++        effect_brush_value( brush, i, &value );
++        if (value_convert( &value, VALUE_SCALAR, &scalar )) value_get_scalar( &scalar, weight );
++    }
++    *weight = max( 0.0f, min( 1.0f, *weight ) );
++    *first = effect_brush_get_parameter( brush, node->sources[0].parameter );
++    *second = effect_brush_get_parameter( brush, node->sources[1].parameter );
++    return TRUE;
++}
++
 +/*
 + * The effect a brush draws with on a context, its properties and sources as
 + * they are now, and with the opacity it is drawn at; the caller draws each
@@ -9935,10 +9984,9 @@ index 0000000..0adbccf
 +ID2D1Effect *effect_brush_prepare( struct brush *brush, ID2D1DeviceContext *context, float opacity,
 +                                   ID2D1Image *(*draw_source)( void *data, struct brush *source ), void *data )
 +{
-+    struct object *properties = brush->base.properties;
 +    struct effect_factory *factory = brush->factory;
 +    const struct effect_animatable *animatable;
-+    struct value value, set, converted;
++    struct value value;
 +    const struct effect_node *node;
 +    ID2D1Image *image;
 +    D2D_VECTOR_4F k;
@@ -9946,17 +9994,10 @@ index 0000000..0adbccf
 +
 +    if (!effect_brush_make_effects( brush, context )) return NULL;
 +
-+    /* what may be animated is what it is now: set on the brush or in its property set, animations and all */
 +    for (i = 0; i < factory->animatable_count; i++)
 +    {
 +        animatable = &factory->animatables[i];
-+        value = brush->effect_values[i];
-+        if (properties && properties->ops->get_property( properties, animatable->name, &set ))
-+        {
-+            object_animate( properties, animatable->name, &set, 0 );
-+            if (value_convert( &set, value.type, &converted )) value = converted;
-+        }
-+        object_animate( &brush->base, animatable->name, &value, 0 );
++        effect_brush_value( brush, i, &value );
 +        effect_set_value( brush->effects[animatable->node], animatable->index, animatable->mapping, &value );
 +    }
 +
@@ -17026,10 +17067,10 @@ index 0000000..be65850
 +}
 diff --git a/dlls/dcomp/private.h b/dlls/dcomp/private.h
 new file mode 100644
-index 0000000..9422e3a
+index 0000000..2e3bf2a
 --- /dev/null
 +++ b/dlls/dcomp/private.h
-@@ -0,0 +1,713 @@
+@@ -0,0 +1,714 @@
 +/*
 + * Copyright 2026 AltarsCN
 + *
@@ -17498,6 +17539,7 @@ index 0000000..9422e3a
 +extern ID2D1Effect *effect_brush_prepare( struct brush *brush, ID2D1DeviceContext *context, float opacity,
 +                                          ID2D1Image *(*draw_source)( void *data, struct brush *source ), void *data );
 +extern void effect_brush_unbind( struct brush *brush );
++extern BOOL effect_brush_get_crossfade( struct brush *brush, struct brush **first, struct brush **second, float *weight );
 +
 +/* surfaces */
 +struct graphics_device
@@ -18196,10 +18238,10 @@ index 0000000..3f23c26
 +}
 diff --git a/dlls/dcomp/render.c b/dlls/dcomp/render.c
 new file mode 100644
-index 0000000..4d57847
+index 0000000..6e7c412
 --- /dev/null
 +++ b/dlls/dcomp/render.c
-@@ -0,0 +1,1053 @@
+@@ -0,0 +1,1115 @@
 +/*
 + * Windows.UI.Composition rendering: a committed tree onto its window
 + *
@@ -18619,17 +18661,22 @@ index 0000000..4d57847
 +    return c;
 +}
 +
++static void fill_color( struct render *render, const D2D1_COLOR_F *color, const D2D1_RECT_F *rect, float opacity )
++{
++    if (!render->solid &&
++        FAILED(ID2D1DeviceContext_CreateSolidColorBrush( render->context, color, NULL, &render->solid )))
++        return;
++    ID2D1SolidColorBrush_SetColor( render->solid, color );
++    ID2D1SolidColorBrush_SetOpacity( render->solid, opacity );
++    ID2D1DeviceContext_FillRectangle( render->context, rect, (ID2D1Brush *)render->solid );
++}
++
 +static void draw_color( struct render *render, const struct brush_state *brush, Vector2 size, float opacity )
 +{
 +    D2D1_COLOR_F color = color_f( brush->color );
 +    D2D1_RECT_F rect = {0.0f, 0.0f, size.X, size.Y};
 +
-+    if (!render->solid &&
-+        FAILED(ID2D1DeviceContext_CreateSolidColorBrush( render->context, &color, NULL, &render->solid )))
-+        return;
-+    ID2D1SolidColorBrush_SetColor( render->solid, &color );
-+    ID2D1SolidColorBrush_SetOpacity( render->solid, opacity );
-+    ID2D1DeviceContext_FillRectangle( render->context, &rect, (ID2D1Brush *)render->solid );
++    fill_color( render, &color, &rect, opacity );
 +}
 +
 +static D2D1_MATRIX_3X2_F matrix_2d_multiply( const D2D1_MATRIX_3X2_F *a, const D2D1_MATRIX_3X2_F *b )
@@ -19062,6 +19109,75 @@ index 0000000..4d57847
 +    ID2D1Image_Release( source );
 +}
 +
++/* nisse: the color a brush paints everywhere, with its alpha multiplied in, if it is one color */
++static BOOL brush_get_color( struct brush *brush, D2D1_COLOR_F *color, int depth )
++{
++    struct brush *first, *second;
++    struct brush_state state;
++    D2D1_COLOR_F a, b;
++    float weight;
++
++    if (!brush)
++    {
++        memset( color, 0, sizeof(*color) );
++        return TRUE;
++    }
++    if (brush->kind == BRUSH_COLOR)
++    {
++        brush_get_state( brush, &state );
++        *color = color_f( state.color );
++        color->r *= color->a;
++        color->g *= color->a;
++        color->b *= color->a;
++        return TRUE;
++    }
++    if (depth > 4 || !effect_brush_get_crossfade( brush, &first, &second, &weight )) return FALSE;
++    if (!brush_get_color( first, &a, depth + 1 ) || !brush_get_color( second, &b, depth + 1 )) return FALSE;
++    color->r = weight * a.r + (1.0f - weight) * b.r;
++    color->g = weight * a.g + (1.0f - weight) * b.g;
++    color->b = weight * a.b + (1.0f - weight) * b.b;
++    color->a = weight * a.a + (1.0f - weight) * b.a;
++    return TRUE;
++}
++
++static void draw_brush( struct render *render, struct brush *brush, Vector2 size, float opacity,
++                        const D2D1_MATRIX_3X2_F *world, int depth )
++{
++    struct brush *first, *second;
++    struct brush_state state;
++    D2D1_COLOR_F color;
++    float weight;
++
++    if (!brush || opacity <= 0.0f || depth > 4) return;
++    if (effect_brush_get_crossfade( brush, &first, &second, &weight ))
++    {
++        if (brush_get_color( brush, &color, depth ))
++        {
++            D2D1_RECT_F rect = {0.0f, 0.0f, size.X, size.Y};
++
++            if (color.a <= 0.0f) return;
++            color.r /= color.a;
++            color.g /= color.a;
++            color.b /= color.a;
++            fill_color( render, &color, &rect, opacity );
++            return;
++        }
++        /* The first over the second: what comes out is right wherever the first is opaque, and at both ends. */
++        if (weight < 1.0f) draw_brush( render, second, size, opacity, world, depth + 1 );
++        draw_brush( render, first, size, opacity * weight, world, depth + 1 );
++        return;
++    }
++    brush_get_state( brush, &state );
++    switch (brush->kind)
++    {
++    case BRUSH_COLOR: draw_color( render, &state, size, opacity ); break;
++    case BRUSH_SURFACE: draw_surface( render, brush, &state, size, opacity, world ); break;
++    case BRUSH_NINE_GRID: draw_nine_grid( render, brush, &state, size, opacity ); break;
++    case BRUSH_EFFECT: draw_effect( render, brush, size, opacity, world ); break;
++    case BRUSH_MASK: draw_mask( render, brush, size, opacity ); break;
++    }
++}
++
 +/*
 + * A drop shadow falls under what the sprite draws, moved by its offset and
 + * softened by its blur radius.  Direct2D here has no blur to do that with, so
@@ -19133,19 +19249,7 @@ index 0000000..4d57847
 +
 +    if (visual->kind == VISUAL_SPRITE && visual->shadow) draw_shadow( render, visual->shadow, size, opacity );
 +    if (visual->kind == VISUAL_SPRITE && visual->brush)
-+    {
-+        struct brush_state brush;
-+
-+        brush_get_state( visual->brush, &brush );
-+        switch (visual->brush->kind)
-+        {
-+        case BRUSH_COLOR: draw_color( render, &brush, size, opacity ); break;
-+        case BRUSH_SURFACE: draw_surface( render, visual->brush, &brush, size, opacity, &world_2d ); break;
-+        case BRUSH_NINE_GRID: draw_nine_grid( render, visual->brush, &brush, size, opacity ); break;
-+        case BRUSH_EFFECT: draw_effect( render, visual->brush, size, opacity, &world_2d ); break;
-+        case BRUSH_MASK: draw_mask( render, visual->brush, size, opacity ); break;
-+        }
-+    }
++        draw_brush( render, visual->brush, size, opacity, &world_2d, 0 );
 +
 +    LIST_FOR_EACH_ENTRY( child, &visual->children, struct visual, entry )
 +        draw_visual( render, child, &world, opacity, size, FALSE );

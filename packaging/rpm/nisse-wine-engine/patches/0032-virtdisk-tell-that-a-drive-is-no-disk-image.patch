@@ -1,0 +1,52 @@
+Subject: [PATCH] virtdisk: Tell who asks for the host volumes that there are
+ none.
+
+Word, Excel and PowerPoint ask, for a file on a drive they open, whether it is
+on a mounted disk image. Native answers with an error when it is not. Wine said
+"success" with no entry, and they read the entry that was not there and ended.
+Sizes, versions and handles are checked as native does.
+---
+diff --git a/dlls/virtdisk/virtdisk_main.c b/dlls/virtdisk/virtdisk_main.c
+index bad01a3..bd7b5a5 100644
+--- a/dlls/virtdisk/virtdisk_main.c
++++ b/dlls/virtdisk/virtdisk_main.c
+@@ -28,20 +28,31 @@ WINE_DEFAULT_DEBUG_CHANNEL(virtdisk);
+ 
+ DWORD WINAPI GetStorageDependencyInformation(HANDLE obj, GET_STORAGE_DEPENDENCY_FLAG flags, ULONG size, STORAGE_DEPENDENCY_INFO *info, ULONG *used)
+ {
+-    ULONG temp_size = sizeof(STORAGE_DEPENDENCY_INFO);
++    /* the smallest answer native takes has room for one entry of the larger kind */
++    const ULONG min_size = sizeof(STORAGE_DEPENDENCY_INFO) + sizeof(STORAGE_DEPENDENCY_INFO_TYPE_2);
++    DWORD handle_flags;
+ 
+-    FIXME("(%p, 0x%x, %lu, %p, %p): stub\n", obj, flags, size, info, used);
++    TRACE("(%p, 0x%x, %lu, %p, %p)\n", obj, flags, size, info, used);
+ 
+-    if (used) *used = temp_size;
+-
+-    if (!info || !size)
++    if (!info || size < min_size)
++        return ERROR_INVALID_PARAMETER;
++    if (info->Version != STORAGE_DEPENDENCY_INFO_VERSION_1 && info->Version != STORAGE_DEPENDENCY_INFO_VERSION_2)
++        return ERROR_INVALID_LEVEL;
++    if (flags & ~GET_STORAGE_DEPENDENCY_FLAG_HOST_VOLUMES)
++    {
++        FIXME("unsupported flags 0x%x\n", flags);
+         return ERROR_INVALID_PARAMETER;
++    }
++    if (!GetHandleInformation(obj, &handle_flags))
++        return ERROR_INVALID_HANDLE;
+ 
+-    if (size < temp_size)
+-        return ERROR_INSUFFICIENT_BUFFER;
++    /* Nothing here is on a mounted disk image. Who asks for the volumes that hold the image is told so by an
++     * error: a success would promise an entry. */
++    if (flags & GET_STORAGE_DEPENDENCY_FLAG_HOST_VOLUMES)
++        return ERROR_VIRTDISK_NOT_VIRTUAL_DISK;
+ 
+     info->NumberEntries = 0;
+-
++    if (used) *used = min_size;
+     return ERROR_SUCCESS;
+ }
+ 

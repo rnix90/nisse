@@ -177,3 +177,80 @@ fn a_font_is_written_the_way_windows_keeps_it() {
     let face: Vec<u16> = bytes[28..].chunks(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|c| *c != 0).collect();
     assert_eq!(String::from_utf16_lossy(&face), "Segoe UI");
 }
+
+/// A real program file: one section with other programs in it, as an installer has them, and one with its own resources.
+fn program_with_others_in_it(path: &Path, others: &[(&str, &str)], own: &[(&str, &str)]) {
+    let text = |pairs: &[(&str, &str)]| -> Vec<u8> {
+        let mut units: Vec<u16> = vec![0, 0, 0];
+        for t in std::iter::once("VS_VERSION_INFO").chain(pairs.iter().flat_map(|(k, v)| [*k, *v])) {
+            units.extend(t.encode_utf16().chain([0, 0]));
+        }
+        units.iter().flat_map(|u| u.to_le_bytes()).collect()
+    };
+    let (first, version) = (text(others), text(own));
+    // .rsrc: type 16 (version) -> name 1 -> language 1033 -> where the data is
+    let table = |id: u32, to: u32| [vec![0u8; 12], 0u16.to_le_bytes().to_vec(), 1u16.to_le_bytes().to_vec(), id.to_le_bytes().to_vec(), to.to_le_bytes().to_vec()].concat();
+    let mut rsrc = [table(16, 0x8000_0018), table(1, 0x8000_0030), table(1033, 72)].concat();
+    for n in [0x3000u32 + 88, version.len() as u32, 0, 0] {
+        rsrc.extend(n.to_le_bytes());
+    }
+    rsrc.extend(&version);
+    let mut b = vec![0u8; 0x400];
+    b[..2].copy_from_slice(b"MZ");
+    b[0x3c] = 0x80;
+    b[0x80..0x84].copy_from_slice(b"PE\0\0");
+    b[0x86] = 2; // sections
+    b[0x94] = 0xf0; // the optional header's size
+    b[0x98..0x9a].copy_from_slice(&0x20bu16.to_le_bytes()); // for 64 bit
+    b[0x98 + 108] = 16; // data directories
+    b[0x98 + 112 + 16..][..4].copy_from_slice(&0x3000u32.to_le_bytes());
+    b[0x98 + 112 + 20..][..4].copy_from_slice(&(rsrc.len() as u32).to_le_bytes());
+    let mut at = 0x400u32;
+    for (i, (name, rva, len)) in [(b".text\0\0\0", 0x1000u32, first.len() as u32), (b".rsrc\0\0\0", 0x3000, rsrc.len() as u32)].into_iter().enumerate() {
+        let h = 0x98 + 0xf0 + 40 * i;
+        b[h..h + 8].copy_from_slice(name);
+        for (k, n) in [len, rva, len, at].into_iter().enumerate() {
+            b[h + 8 + 4 * k..h + 12 + 4 * k].copy_from_slice(&n.to_le_bytes());
+        }
+        at += len;
+    }
+    b.extend(first);
+    b.extend(rsrc);
+    fs::write(path, b).unwrap();
+}
+
+/// Microsoft's installer of the new Outlook has libraries in it with names of their own, in front of its own name (seen 2026-12-29).
+#[test]
+fn a_program_is_what_its_own_resources_say_not_what_is_packed_into_it() {
+    let d = scratch("packed");
+    let file = d.join("Setup.exe");
+    let others = [("OriginalFilename", "Some.Library.dll"), ("ProductName", "Some .NET")];
+    program_with_others_in_it(&file, &others, &[("OriginalFilename", "xpdBootstrapper.exe"), ("ProductName", "Microsoft Outlook Installer")]);
+    assert_eq!(identity(&file), Some(("Microsoft Outlook Installer".into(), "xpdBootstrapper.exe".into())));
+    // one that says nothing of itself is not what is packed into it
+    program_with_others_in_it(&file, &others, &[("Comments", "nothing")]);
+    assert_eq!(identity(&file), None);
+    // cut off, or with tables that lead nowhere or in a circle: no answer, and no end
+    program_with_others_in_it(&file, &others, &[("ProductName", "X"), ("OriginalFilename", "x.exe")]);
+    let whole = fs::read(&file).unwrap();
+    for cut in [0x40, 0x84, 0x9a, 0x120, 0x3ff, whole.len() - 60] {
+        fs::write(&file, &whole[..cut]).unwrap();
+        let _ = identity(&file);
+    }
+    let mut wrong = whole.clone();
+    for i in (0x3c..whole.len()).step_by(97) {
+        wrong[i] = 0xff;
+    }
+    fs::write(&file, &wrong).unwrap();
+    let _ = identity(&file);
+}
+
+/// With the real things, where they are at hand: NISSE_OUTLOOK_SETUP=.../Setup.exe and so on
+#[test]
+fn the_real_installers_are_known() {
+    let r = Recipes::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../packaging/rpm/nisse-winrun/windows-recipes.toml"));
+    for (variable, id) in [("NISSE_OUTLOOK_SETUP", "outlook-new"), ("NISSE_TEAMS_SETUP", "teams"), ("NISSE_OFFICE_SETUP", "office")] {
+        let Some(file) = std::env::var_os(variable) else { continue };
+        assert_eq!(r.find(Path::new(&file)).unwrap_or_else(|| panic!("{variable}: {:?}", identity(Path::new(&file)))).id, id);
+    }
+}
