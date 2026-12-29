@@ -1,0 +1,58 @@
+# Teams on nisse's own Wine: design (N-927m)
+
+Status: DRAFT; the drawing layer is decided (way B, Bert 2026-12-28), parts 2 to 6 still need Bert's approval. Written from a run of the real Teams (26334.1708.5530.6563) on nisse's own Wine, 2026-12-28.
+
+## Why
+
+Bert, 2026-12-26: the real Windows programs on nisse, not web versions and not a hidden Windows. 2026-12-28: after Outlook, the other Office programs, Teams first.
+
+## What the run showed
+
+Teams is a package (`MSTeams-x64.msix`, 300 MB): a program, 53 libraries, and its pages. Of 7,057 functions it asks Windows for, about fifteen are missing in Wine (`tools/wine/asks.py`).
+
+| Step | Now |
+|---|---|
+| `MSTeamsSetup.exe`, the small download from Microsoft's page | fails: it is a .NET program that Wine Mono cannot load completely |
+| The package unpacked where Windows puts it | starts |
+| An identity as an installed package | not needed: Teams notices "not running packaged" and goes on |
+| Four functions Wine lacked | written and measured on Windows (patches 0016 to 0019) |
+| WebView2, Teams' pages, its component for calls | load and run |
+| The sign-in | Teams asks for it silently and finds nobody, as it should |
+| The main window | opens, with its first page, picture and buttons |
+| "Sign in" | opens Microsoft's sign-in window; nothing was typed into it |
+
+What it took after the four functions: `Windows.UI.Composition` (0020), a dispatcher queue (0021), the application's property set (0022), a Direct2D document for SVG pictures (0023 and 0024, both from
+newer Wine) and an answer to "is this property there" (0025).
+
+Seen and not yet right: the title bar is black, without its picture and window buttons; Microsoft's sign-in window keeps its waiting ring and draws the prompt twice. Not known: everything after the
+password, calls, and how it looks on a real graphics card (all of this ran without one).
+
+## The parts
+
+1. **The drawing layer (`Windows.UI.Composition`).** Way B below: the one from `wine-altars`.
+2. **Installing.** The person double-clicks what Microsoft's page gives them, `MSTeamsSetup.exe`. nisse knows it (a recipe), fetches Microsoft's package from Microsoft, checks Microsoft's
+   signature, unpacks it into the Windows folder and starts it. A double-click on a `.msix` file does the same. No Store, no package service.
+3. **Updating.** Teams updates itself through Windows' package service, which is not there. nisse looks for a newer package when Teams is started, at most once a day, and unpacks it for the next
+   start. The version before stays until the new one has run.
+4. **The menu and the links.** One entry "Microsoft Teams"; links to meetings (`msteams:`) open it.
+5. **The test.** `teams_check.py`, like `office_check.py`: from the double-click to the sign-in page, open for ten minutes, closed, opened again; three times from nothing. No account.
+6. **Bert's test.** Signing in, a chat, a call with sound, camera, sharing the screen. Sharing under Wayland is expected to need work of its own and is not part of the first version.
+
+The new Outlook has the same shape (a package with WebView2) and comes after Teams, with parts 1 to 3 already there.
+
+## The drawing layer: three ways
+
+- **A. A small one of our own.** Only what Teams asks for: a container, colored areas and the simple animations of its loading screen and its title bar. Perhaps 1,500 lines, every one read, measured on
+  Windows. Other programs that want more would need more. Whether it is enough shows only when it is there.
+- **B. The one from `wine-altars`.** Complete enough for Word: over 20,000 lines under Wine's license, drawn with Direct2D. It has to be read before it goes in, which the rules of the design of N-927j
+  ask for, and carried along with every new Wine. Its interface descriptions come from Windows' metadata files; that has to be checked against the rules.
+- **C. First B as a trial, then decide.** B is built into a trial Wine that is never shipped, only to see what comes after the window. If Teams then works, A is written with that knowledge, or B is
+  read and taken.
+
+**Decided: B** (Bert, 2026-12-28: "Run the 20k line piece through a haiku review and implement it if nothing obviously problematic"). Four reviewers found nothing hidden, copied or made for one
+program; they found ordinary bugs. Those are fixed before it goes into the package: a tree that contains itself, expressions without a limit, drawing while a device changes, windows of other programs
+that are restyled, effect outputs that are not checked.
+
+## Not part of this
+
+Signing in on behalf of anyone; answering for Microsoft's license or device checks; calls through a phone line; Teams' add-in in Outlook.

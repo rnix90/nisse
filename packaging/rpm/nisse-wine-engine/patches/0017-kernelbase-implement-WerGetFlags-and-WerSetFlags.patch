@@ -1,0 +1,68 @@
+Subject: [PATCH] kernelbase: Implement WerGetFlags() and WerSetFlags().
+
+Teams asks for the flags while it starts and gives up when the answer is an
+error. One process can read what another one set, as on native. Until something
+was set the answer is 0: native says "not found" then, but only as long as
+nothing at all in the process has registered with error reporting.
+---
+diff --git a/dlls/kernelbase/debug.c b/dlls/kernelbase/debug.c
+index 07f64bd..fe2261f 100644
+--- a/dlls/kernelbase/debug.c
++++ b/dlls/kernelbase/debug.c
+@@ -717,13 +717,40 @@ LONG WINAPI UnhandledExceptionFilter( EXCEPTION_POINTERS *epointers )
+ }
+ 
+ 
++/* what a process has told about its error reports; its PEB points to it, so that another process can read it */
++struct wer_registration
++{
++    DWORD flags;
++};
++
+ /***********************************************************************
+  *         WerGetFlags   (kernelbase.@)
+  */
+ HRESULT WINAPI /* DECLSPEC_HOTPATCH */ WerGetFlags( HANDLE process, DWORD *flags )
+ {
+-    FIXME( "(%p, %p) stub\n", process, flags );
+-    return E_NOTIMPL;
++    struct wer_registration data = {0}, *remote = NULL;
++    PROCESS_BASIC_INFORMATION info;
++    NTSTATUS status;
++
++    TRACE( "(%p, %p)\n", process, flags );
++
++    if (!process || !flags) return E_INVALIDARG;
++
++    if (process == GetCurrentProcess()) remote = NtCurrentTeb()->Peb->WerRegistrationData;
++    else
++    {
++        if ((status = NtQueryInformationProcess( process, ProcessBasicInformation, &info, sizeof(info), NULL )) ||
++            (status = NtReadVirtualMemory( process, &info.PebBaseAddress->WerRegistrationData,
++                                           &remote, sizeof(remote), NULL )))
++            return HRESULT_FROM_WIN32( RtlNtStatusToDosError( status ));
++    }
++    if (remote && (status = NtReadVirtualMemory( process, remote, &data, sizeof(data), NULL )))
++        return HRESULT_FROM_WIN32( RtlNtStatusToDosError( status ));
++
++    /* Native returns ERROR_NOT_FOUND until something in the process has registered with error reporting.
++     * The graphics drivers do, for one, so most programs with a window never see that. Nothing does here. */
++    *flags = data.flags;
++    return S_OK;
+ }
+ 
+ 
+@@ -773,7 +800,12 @@ HRESULT WINAPI /* DECLSPEC_HOTPATCH */ WerRegisterRuntimeExceptionModule( const
+  */
+ HRESULT WINAPI /* DECLSPEC_HOTPATCH */ WerSetFlags( DWORD flags )
+ {
+-    FIXME("(%ld) stub\n", flags);
++    static struct wer_registration registration;
++
++    TRACE( "(%#lx)\n", flags );
++
++    registration.flags = flags;
++    NtCurrentTeb()->Peb->WerRegistrationData = &registration;
+     return S_OK;
+ }
+ 

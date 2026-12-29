@@ -16,7 +16,7 @@
 
 Name:           nisse-wine-engine
 Version:        11.23
-Release:        2%{?dist}.nisse1
+Release:        3%{?dist}.nisse1
 Summary:        The Wine nisse runs Windows programs with
 License:        LGPL-2.1-or-later
 URL:            https://github.com/rnix90/nisse
@@ -93,6 +93,10 @@ Requires:       unixODBC
 Requires:       vulkan-loader
 # .NET programs: this Wine asks for exactly this version of Wine Mono, and takes Fedora's
 Requires:       wine-mono >= 11.3.0
+# what Mono asks for; nisse-win-run puts them into a program's folder
+Requires:       mingw64-win-iconv
+Requires:       mingw32-win-iconv
+Requires:       mingw32-libgcc
 # pages inside programs; the version is the one appwiz.cpl looks for, and without it Wine asks the person whether to download it (N-927l)
 Requires:       mingw32-wine-gecko = 2.47.4
 Requires:       mingw64-wine-gecko = 2.47.4
@@ -145,6 +149,10 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 %{engine}
 
 %changelog
+* Mon Dec 28 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-3
+- Four patches for Teams: it starts, loads and asks for the sign-in, its window does not appear yet (N-927m)
+- Needs the 32-bit libraries that Wine Mono asks for, so 32-bit .NET programs start
+
 * Mon Dec 28 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-2
 - The first fifteen patches: Office installs, Outlook opens and shows Microsoft's sign-in page, and Windows programs get their entries in the menu (N-927l)
 - Needs Wine Gecko 2.47.4, which the web pages inside Windows programs use

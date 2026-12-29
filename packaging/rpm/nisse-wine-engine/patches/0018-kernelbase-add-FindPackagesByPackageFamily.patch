@@ -1,0 +1,62 @@
+Subject: [PATCH] kernelbase: Add FindPackagesByPackageFamily().
+
+Teams calls it while it starts, and ended because there was no such function.
+There are no installed packages here, so it finds none.
+---
+diff --git a/dlls/kernel32/kernel32.spec b/dlls/kernel32/kernel32.spec
+index 46f255f..612401c 100644
+--- a/dlls/kernel32/kernel32.spec
++++ b/dlls/kernel32/kernel32.spec
+@@ -514,6 +514,7 @@
+ @ stdcall -import FindNextVolumeW(long ptr long)
+ @ stdcall -import FindNLSString(long long wstr long wstr long ptr)
+ @ stdcall -import FindNLSStringEx(wstr long wstr long wstr long ptr ptr ptr long)
++@ stdcall -import FindPackagesByPackageFamily(wstr long ptr ptr ptr ptr ptr)
+ @ stdcall FindResourceA(long str str)
+ @ stdcall FindResourceExA(long str str long)
+ @ stdcall -import FindResourceExW(long wstr wstr long)
+diff --git a/dlls/kernelbase/kernelbase.spec b/dlls/kernelbase/kernelbase.spec
+index b4c1e9e..49d6912 100644
+--- a/dlls/kernelbase/kernelbase.spec
++++ b/dlls/kernelbase/kernelbase.spec
+@@ -380,7 +380,7 @@
+ @ stdcall FindNextFileW(long ptr)
+ @ stdcall FindNextStreamW(long ptr)
+ @ stdcall FindNextVolumeW(long ptr long)
+-# @ stub FindPackagesByPackageFamily
++@ stdcall FindPackagesByPackageFamily(wstr long ptr ptr ptr ptr ptr)
+ @ stdcall FindResourceExW(long wstr wstr long)
+ @ stdcall FindResourceW(long wstr wstr)
+ @ stdcall FindStringOrdinal(long wstr long wstr long long)
+diff --git a/dlls/kernelbase/version.c b/dlls/kernelbase/version.c
+index 809577a..ddd8add 100644
+--- a/dlls/kernelbase/version.c
++++ b/dlls/kernelbase/version.c
+@@ -1622,6 +1622,27 @@ LONG WINAPI /* DECLSPEC_HOTPATCH */ GetPackageFamilyName( HANDLE process, UINT32
+     return APPMODEL_ERROR_NO_PACKAGE;
+ }
+ 
++/***********************************************************************
++ *         FindPackagesByPackageFamily   (kernelbase.@)
++ */
++LONG WINAPI FindPackagesByPackageFamily( const WCHAR *family_name, UINT32 filters, UINT32 *count,
++                                         WCHAR **full_names, UINT32 *buffer_len, WCHAR *buffer, UINT32 *properties )
++{
++    const WCHAR *id;
++
++    FIXME( "(%s %#x %p %p %p %p %p): no packages here\n", debugstr_w(family_name), filters, count, full_names,
++           buffer_len, buffer, properties );
++
++    if (!family_name || !filters || !count || !buffer_len) return ERROR_INVALID_PARAMETER;
++    if ((*count && !full_names) || (*buffer_len && !buffer)) return ERROR_INVALID_PARAMETER;
++    /* a name, and the 13 characters of the publisher */
++    if (!(id = wcsrchr( family_name, '_' )) || id == family_name || lstrlenW( id + 1 ) != 13) return ERROR_INVALID_PARAMETER;
++
++    *count = 0;
++    *buffer_len = 0;
++    return ERROR_SUCCESS;
++}
++
+ /***********************************************************************
+  *         GetPackagesByPackageFamily   (kernelbase.@)
+  */

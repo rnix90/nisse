@@ -1,0 +1,99 @@
+Subject: [PATCH] shlwapi: Add the shell counters that are known by a number.
+
+Teams increments one while it starts. The three functions are exported by
+ordinal only, and Wine had given their numbers to others: 633 was
+PathIsUNCServerW(), which took the counter's number for a pointer.
+---
+diff --git a/dlls/shlwapi/shlwapi.spec b/dlls/shlwapi/shlwapi.spec
+index 853a938..ef33319 100644
+--- a/dlls/shlwapi/shlwapi.spec
++++ b/dlls/shlwapi/shlwapi.spec
+@@ -545,6 +545,9 @@
+ 549 stdcall -noname SHCoCreateInstanceAC(ptr ptr long ptr ptr)
+ 550 stub -noname GetTemplateInfoFromHandle
+ 551 stub -noname IShellFolder_CompareIDs
++632 stdcall -noname SHGlobalCounterGetValueById(long)
++633 stdcall -noname SHGlobalCounterIncrementById(long)
++634 stdcall -noname SHGlobalCounterDecrementById(long)
+ 
+ @ stdcall AssocCreate(int128 ptr ptr)
+ @ stdcall AssocGetPerceivedType(wstr ptr ptr ptr)
+diff --git a/dlls/shlwapi/thread.c b/dlls/shlwapi/thread.c
+index ee79f73..b591a33 100644
+--- a/dlls/shlwapi/thread.c
++++ b/dlls/shlwapi/thread.c
+@@ -247,3 +247,74 @@ HANDLE WINAPI SHGlobalCounterCreate (REFGUID guid)
+   SHStringFromGUIDA(guid, szName, sizeof(szName) - 1);
+   return SHGlobalCounterCreateNamedA(szName, 0);
+ }
++
++/* The counters the shell shares with every program, known by a number: the
++ * SHGLOBALCOUNTER enumeration of the public shlwapi.h. */
++#define GLOBALCOUNTER_MAXIMUMVALUE 59
++
++static LONG *get_shell_counter( int id )
++{
++    static LONG *counters;
++    HANDLE mapping;
++    LONG *view;
++
++    if (id < 0 || id >= GLOBALCOUNTER_MAXIMUMVALUE)
++    {
++        WARN( "unknown counter %d\n", id );
++        return NULL;
++    }
++
++    if (!counters)
++    {
++        if (!(mapping = CreateFileMappingW( INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0,
++                                            GLOBALCOUNTER_MAXIMUMVALUE * sizeof(*counters),
++                                            L"__wine_shell_global_counters" ))) return NULL;
++        /* the handle stays open: without one the name would be gone, and the next program would start from zero */
++        if (!(view = MapViewOfFile( mapping, FILE_MAP_WRITE, 0, 0, 0 )))
++        {
++            CloseHandle( mapping );
++            return NULL;
++        }
++        if (InterlockedCompareExchangePointer( (void **)&counters, view, NULL ))
++        {
++            UnmapViewOfFile( view );
++            CloseHandle( mapping );
++        }
++    }
++    return &counters[id];
++}
++
++/*************************************************************************
++ *      SHGlobalCounterGetValue	[SHLWAPI.632]
++ *
++ * The function that shlwapi.h declares under this name; the one above takes a handle.
++ */
++LONG WINAPI SHGlobalCounterGetValueById( int id )
++{
++    LONG *counter = get_shell_counter( id );
++
++    TRACE( "(%d)\n", id );
++    return counter ? ReadNoFence( counter ) : 0;
++}
++
++/*************************************************************************
++ *      SHGlobalCounterIncrement	[SHLWAPI.633]
++ */
++LONG WINAPI SHGlobalCounterIncrementById( int id )
++{
++    LONG *counter = get_shell_counter( id );
++
++    TRACE( "(%d)\n", id );
++    return counter ? InterlockedIncrement( counter ) : 0;
++}
++
++/*************************************************************************
++ *      SHGlobalCounterDecrement	[SHLWAPI.634]
++ */
++LONG WINAPI SHGlobalCounterDecrementById( int id )
++{
++    LONG *counter = get_shell_counter( id );
++
++    TRACE( "(%d)\n", id );
++    return counter ? InterlockedDecrement( counter ) : 0;
++}

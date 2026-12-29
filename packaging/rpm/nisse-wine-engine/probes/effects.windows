@@ -1,0 +1,12 @@
+for windows          00000000
+before there is a queue 80070005 nothing
+a dispatcher queue   00000000
+a window             00000000 an object
+the same window      00000000 another object
+no window            00000000 touched or not
+a bad window         00000000 touched or not
+supported            00000000 yes or no
+fast                 00000000 yes or no
+its name             00000000 Windows.UI.Composition.CompositionCapabilities
+for views            00000000
+without a view       00000000

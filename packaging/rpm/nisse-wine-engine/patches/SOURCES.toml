@@ -175,3 +175,47 @@ needed_by = "Outlook (signing in)"
 test = "probes/popup.c"
 engines = ["wine", "proton"]
 reviewed = "2026-12-28"
+
+[[patch]]
+file = "0016-shlwapi-add-the-shell-counters-known-by-a-number.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Teams increments a counter of the shell by its number; Wine had another function under that number, which took it for a pointer."
+needed_by = "Teams"
+test = "probes/counters.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"
+
+[[patch]]
+file = "0017-kernelbase-implement-WerGetFlags-and-WerSetFlags.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Teams asks how its crashes are reported and gives up when the answer is an error."
+needed_by = "Teams"
+test = "probes/werflags.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"
+
+[[patch]]
+file = "0018-kernelbase-add-FindPackagesByPackageFamily.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Teams looks for installed packages while it starts, and ended because there was no such function."
+needed_by = "Teams"
+test = "probes/findpkg.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"
+
+[[patch]]
+file = "0019-kernelbase-add-WerRegisterAdditionalProcess.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Teams calls it for every process it starts, and ended because there was no such function."
+needed_by = "Teams"
+test = "probes/weradd.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-28"

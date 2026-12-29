@@ -1,0 +1,22 @@
+filter 0                 87 count 64 length 4096
+filter 1                 0 count 0 length 0
+filter 2                 0 count 0 length 0
+filter 8                 0 count 0 length 0
+filter 10                0 count 0 length 0
+filter 20                0 count 0 length 0
+filter 40                0 count 0 length 0
+filter 80                0 count 0 length 0
+filter 100               0 count 0 length 0
+filter 20000             0 count 0 length 0
+filter 40000             0 count 0 length 0
+filter 10000             0 count 0 length 0
+filter 30                0 count 0 length 0
+filter 80000000          0 count 0 length 0
+no family                87 count 64 length 4096
+no real family           87 count 64 length 4096
+no count                 87 count 64 length 4096
+no length                87 count 64 length 4096
+no names                 87 count 64 length 4096
+no buffer                87 count 64 length 4096
+no properties            0 count 0 length 0
+only asking how many     0 count 0 length 0

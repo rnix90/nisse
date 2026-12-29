@@ -1,0 +1,139 @@
+Subject: [PATCH] kernelbase: Add WerRegisterAdditionalProcess() and its opposite.
+
+Teams calls it for every process it starts, and ended because there was no such
+function.
+---
+diff --git a/dlls/kernel32/kernel32.spec b/dlls/kernel32/kernel32.spec
+index 612401c..399517e 100644
+--- a/dlls/kernel32/kernel32.spec
++++ b/dlls/kernel32/kernel32.spec
+@@ -1641,11 +1641,13 @@
+ @ stdcall WakeAllConditionVariable(ptr) NTDLL.RtlWakeAllConditionVariable
+ @ stdcall WakeConditionVariable(ptr) NTDLL.RtlWakeConditionVariable
+ @ stdcall -import WerGetFlags(ptr ptr)
++@ stdcall -import WerRegisterAdditionalProcess(long long)
+ @ stdcall -import WerRegisterCustomMetadata(wstr wstr)
+ @ stdcall -import WerRegisterFile(wstr long long)
+ @ stdcall -import WerRegisterMemoryBlock(ptr long)
+ @ stdcall -import WerRegisterRuntimeExceptionModule(wstr ptr)
+ @ stdcall -import WerSetFlags(long)
++@ stdcall -import WerUnregisterAdditionalProcess(long)
+ @ stdcall -import WerUnregisterCustomMetadata(wstr)
+ @ stdcall -import WerUnregisterFile(wstr)
+ @ stdcall -import WerUnregisterMemoryBlock(ptr)
+diff --git a/dlls/kernelbase/debug.c b/dlls/kernelbase/debug.c
+index fe2261f..3c873b1 100644
+--- a/dlls/kernelbase/debug.c
++++ b/dlls/kernelbase/debug.c
+@@ -754,6 +754,41 @@ HRESULT WINAPI /* DECLSPEC_HOTPATCH */ WerGetFlags( HANDLE process, DWORD *flags
+ }
+ 
+ 
++/* the processes that a report about this one would include; there are no reports here */
++static DWORD wer_additional_processes[4];
++
++static CRITICAL_SECTION wer_section = { NULL, -1, 0, 0, 0, 0 };
++
++/***********************************************************************
++ *         WerRegisterAdditionalProcess  (kernelbase.@)
++ */
++HRESULT WINAPI WerRegisterAdditionalProcess( DWORD pid, DWORD tid )
++{
++    HRESULT hr = HRESULT_FROM_WIN32( ERROR_INSUFFICIENT_BUFFER );
++    DWORD *entry = NULL;
++    unsigned int i;
++
++    TRACE( "(%#lx, %#lx)\n", pid, tid );
++
++    if (!pid) return E_INVALIDARG;
++
++    RtlEnterCriticalSection( &wer_section );
++    for (i = 0; i < ARRAY_SIZE(wer_additional_processes); i++)
++    {
++        if (wer_additional_processes[i] == pid) break;
++        if (!wer_additional_processes[i] && !entry) entry = &wer_additional_processes[i];
++    }
++    if (i < ARRAY_SIZE(wer_additional_processes)) hr = S_OK;
++    else if (entry)
++    {
++        *entry = pid;
++        hr = S_OK;
++    }
++    RtlLeaveCriticalSection( &wer_section );
++    return hr;
++}
++
++
+ /***********************************************************************
+  *         WerRegisterCustomMetadata  (kernelbase.@)
+  */
+@@ -810,6 +845,31 @@ HRESULT WINAPI /* DECLSPEC_HOTPATCH */ WerSetFlags( DWORD flags )
+ }
+ 
+ 
++/***********************************************************************
++ *         WerUnregisterAdditionalProcess  (kernelbase.@)
++ */
++HRESULT WINAPI WerUnregisterAdditionalProcess( DWORD pid )
++{
++    HRESULT hr = HRESULT_FROM_WIN32( ERROR_NOT_FOUND );
++    unsigned int i;
++
++    TRACE( "(%#lx)\n", pid );
++
++    if (!pid) return E_INVALIDARG;
++
++    RtlEnterCriticalSection( &wer_section );
++    for (i = 0; i < ARRAY_SIZE(wer_additional_processes); i++)
++    {
++        if (wer_additional_processes[i] != pid) continue;
++        wer_additional_processes[i] = 0;
++        hr = S_OK;
++        break;
++    }
++    RtlLeaveCriticalSection( &wer_section );
++    return hr;
++}
++
++
+ /***********************************************************************
+  *         WerUnregisterCustomMetadata  (kernelbase.@)
+  */
+diff --git a/dlls/kernelbase/kernelbase.spec b/dlls/kernelbase/kernelbase.spec
+index 49d6912..8e7b52d 100644
+--- a/dlls/kernelbase/kernelbase.spec
++++ b/dlls/kernelbase/kernelbase.spec
+@@ -1757,11 +1757,13 @@
+ @ stdcall WakeByAddressSingle(ptr) ntdll.RtlWakeAddressSingle
+ @ stdcall WakeConditionVariable(ptr) ntdll.RtlWakeConditionVariable
+ @ stdcall WerGetFlags(ptr ptr)
++@ stdcall WerRegisterAdditionalProcess(long long)
+ @ stdcall WerRegisterCustomMetadata(wstr wstr)
+ @ stdcall WerRegisterFile(wstr long long)
+ @ stdcall WerRegisterMemoryBlock(ptr long)
+ @ stdcall WerRegisterRuntimeExceptionModule(wstr ptr)
+ @ stdcall WerSetFlags(long)
++@ stdcall WerUnregisterAdditionalProcess(long)
+ @ stdcall WerUnregisterCustomMetadata(wstr)
+ @ stdcall WerUnregisterFile(wstr)
+ @ stdcall WerUnregisterMemoryBlock(ptr)
+diff --git a/include/werapi.h b/include/werapi.h
+index 344cecb..cf2e9c2 100644
+--- a/include/werapi.h
++++ b/include/werapi.h
+@@ -175,6 +175,7 @@ typedef struct _WER_EXCEPTION_INFORMATION
+ 
+ HRESULT WINAPI WerAddExcludedApplication(PCWSTR, BOOL);
+ HRESULT WINAPI WerGetFlags(HANDLE process, DWORD *flags);
++HRESULT WINAPI WerRegisterAdditionalProcess(DWORD pid, DWORD tid);
+ HRESULT WINAPI WerRegisterCustomMetadata(PCWSTR key, PCWSTR value);
+ HRESULT WINAPI WerRegisterFile(PCWSTR file, WER_REGISTER_FILE_TYPE regfiletype, DWORD flags);
+ HRESULT WINAPI WerRegisterMemoryBlock(void *block, DWORD size);
+@@ -187,6 +188,7 @@ HRESULT WINAPI WerReportSetParameter(HREPORT, DWORD, PCWSTR, PCWSTR);
+ HRESULT WINAPI WerReportSetUIOption(HREPORT, WER_REPORT_UI, PCWSTR);
+ HRESULT WINAPI WerReportSubmit(HREPORT, WER_CONSENT, DWORD, PWER_SUBMIT_RESULT);
+ HRESULT WINAPI WerSetFlags(DWORD flags);
++HRESULT WINAPI WerUnregisterAdditionalProcess(DWORD pid);
+ HRESULT WINAPI WerUnregisterCustomMetadata(PCWSTR key);
+ HRESULT WINAPI WerUnregisterFile(PCWSTR file);
+ HRESULT WINAPI WerUnregisterMemoryBlock(void *block);
