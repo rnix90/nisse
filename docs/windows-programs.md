@@ -4,31 +4,36 @@ What stops each program on Bert's list, and which gap in Wine is behind it. Desi
 
 ## Step 1: what they ask for (begun 2026-12-29)
 
-Read from the tables Windows itself reads to start a program (`tools/wine/asks.py`, 64-bit parts), compared with nisse's Wine 11.23-6. Nothing was started. What is not here cannot be seen this way: what
+Read from the tables Windows itself reads to start a program (`tools/wine/asks.py`), compared with nisse's Wine 11.23-6. Nothing was started. What is not here cannot be seen this way: what
 .NET code calls, Windows Runtime classes, and whether a function that is there does the right thing.
 
 | Program | Installer without an account | Requests | Missing | |
 |---|---|---|---|---|
-| Affinity (one program for Photo, Designer, Publisher) | yes, 927 MB | 65,095 | 19 | |
-| Power BI Desktop | yes, 653 MB | 43,997 | 42 | most of them in C++ libraries it brings itself |
-| Logitech G Hub | yes, 68 MB | 10,380 | 8 | |
-| Fusion 360 | yes, 1.6 GB | 2,668 | 4 | only the installer's part; the program itself comes packed in another way |
-| QuickBooks Desktop | yes, 1.1 GB | not yet | | |
-| Razer Synapse | a small installer that fetches the rest | not yet | | |
+| QuickBooks Desktop | yes, 1.1 GB | 262,107 | 201 | about half of them in `win32k.sys` and `gdi32`, which looks like a printer driver it brings, not the program itself |
+| Power BI Desktop | yes, 653 MB | 91,609 | 42 | most of them in C++ libraries it brings itself |
+| Affinity (one program for Photo, Designer, Publisher) | yes, 927 MB | 65,102 | 19 | |
+| Fusion 360 | yes, 1.6 GB | 93,154 | 25 | has parts of AutoCAD in it (`acdb...`), so its fixes serve that too |
+| Logitech G Hub | yes, 68 MB | 4,479 | 8 | |
+| Razer Synapse | a small installer that fetches the rest | 896 | 2 | only that installer |
 | Corsair iCUE | a small installer that fetches the rest | not yet | | |
 | Nuendo | through Steinberg's download tool | not yet | | the program needs a license |
 | LabVIEW | through NI's package manager | not yet | | |
 | Tableau Desktop, Creative Cloud | the pages refuse a plain download | not yet | | |
 | AutoCAD, SolidWorks, ArcGIS Pro, Pro Tools | with an account | not yet | | |
 
-Missing for more than one of the four, which makes them the first to close:
+Missing for more than one (`asks.py table`), which makes them the first to close:
 
 | Gap | Missing for |
 |---|---|
-| `RoTransformError`, `RoRevokeActivationFactories`, `RoUnregisterForApartmentShutdown` (Windows Runtime) | Power BI, Affinity, G Hub, Fusion 360 |
-| `_invoke_watson` through its `api-ms-win-crt` name | Power BI, Affinity, G Hub, Fusion 360 |
-| `__FrameUnwindFilter`, `__GetPlatformExceptionInfo` (C++ and .NET in one program) | Power BI, Affinity, G Hub |
-| `d2d1` numbers 1 and 2 (Direct2D) | Power BI, Affinity |
+| `RoTransformError`, `RoRevokeActivationFactories`, `RoUnregisterForApartmentShutdown` (Windows Runtime) | Affinity, Fusion 360, G Hub, Power BI, QuickBooks |
+| `__FrameUnwindFilter`, `__GetPlatformExceptionInfo` (C++ and .NET in one program) | Affinity, G Hub, Power BI; an older one also QuickBooks |
+| `_invoke_watson` through its `api-ms-win-crt` name; `_Throw_Cpp_error` and others of the C++ library | Affinity, G Hub, Power BI |
+| WinUSB: eight functions that are only pretended (direct access to USB devices) | Fusion 360, QuickBooks |
+| `d2d1` numbers 1 and 2 (Direct2D) | Affinity, Power BI |
+| `prntvpt` numbers 4 and 9 (printing) | Fusion 360, QuickBooks |
+| `DeriveAppContainerSidFromAppContainerName` | Fusion 360, QuickBooks |
+
+The C++ libraries come with the programs, so their gaps count only where a program is made to use Wine's.
 
 ## Step 2: leads from others
 
