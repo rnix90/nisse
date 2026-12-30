@@ -1,0 +1,302 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: mscoree: Answer a host that brings .NET into its own process.
+
+ICLRRuntimeInfo::IsLoadable and IsLoaded, and ICLRControl with the host's own manager for the application domain, which is made
+at the start of the runtime, sets the domain up and is handed to the host if it wants that.
+
+Power BI Desktop's analysis engine (msmdsrv.exe) asks these before anything else and ended when it got no answer.
+
+The answers of Windows are in probes/clrinfo.windows.
+---
+--- a/dlls/mscoree/corruntimehost.c
++++ b/dlls/mscoree/corruntimehost.c
+@@ -795,14 +795,93 @@
+     return ICorRuntimeHost_Release(&This->ICorRuntimeHost_iface);
+ }
+ 
++/* Make the host's manager for the default domain, let it set the domain up, and hand it to the host if it wants that */
++static HRESULT RuntimeHost_CreateDomainManager(RuntimeHost *This, MonoDomain *domain)
++{
++    MonoObject *app_domain, *manager = NULL, *setup, *flags, *dummy;
++    MonoDomain *prev_domain;
++    void *attach_cookie;
++    void *args[2];
++    char *assemblyA, *typeA;
++    IUnknown *unk;
++    HRESULT hr;
++
++    TRACE("%s %s\n", debugstr_w(This->manager_assembly), debugstr_w(This->manager_type));
++
++    assemblyA = WtoA(This->manager_assembly);
++    typeA = WtoA(This->manager_type);
++    if (!assemblyA || !typeA)
++    {
++        free(assemblyA);
++        free(typeA);
++        return E_OUTOFMEMORY;
++    }
++
++    prev_domain = mono_threads_attach_coop(domain, &attach_cookie);
++
++    hr = RuntimeHost_Invoke(This, NULL, "System", "AppDomain", "get_CurrentDomain", NULL, NULL, 0, &app_domain);
++
++    if (SUCCEEDED(hr))
++    {
++        args[0] = mono_string_new(domain, assemblyA);
++        args[1] = mono_string_new(domain, typeA);
++        hr = RuntimeHost_Invoke(This, NULL, "System", "AppDomain", "CreateInstanceAndUnwrap",
++            app_domain, args, 2, &manager);
++    }
++
++    if (SUCCEEDED(hr))
++        hr = RuntimeHost_Invoke(This, NULL, "System", "AppDomain", "get_SetupInformation",
++            app_domain, NULL, 0, &setup);
++
++    if (SUCCEEDED(hr))
++    {
++        args[0] = setup;
++        hr = RuntimeHost_VirtualInvoke(This, NULL, "System", "AppDomainManager", "InitializeNewDomain",
++            manager, args, 1, &dummy);
++    }
++
++    if (SUCCEEDED(hr))
++        hr = RuntimeHost_Invoke(This, NULL, "System", "AppDomainManager", "get_InitializationFlags",
++            manager, NULL, 0, &flags);
++
++    /* AppDomainManagerInitializationOptions.RegisterWithHost */
++    if (SUCCEEDED(hr) && This->host_control && (*(int *)mono_object_unbox(flags) & 1))
++    {
++        hr = RuntimeHost_GetIUnknownForObject(This, manager, &unk);
++        if (SUCCEEDED(hr))
++        {
++            hr = IHostControl_SetAppDomainManager(This->host_control, 1, unk);
++            IUnknown_Release(unk);
++        }
++    }
++
++    mono_threads_detach_coop(prev_domain, &attach_cookie);
++
++    free(assemblyA);
++    free(typeA);
++
++    return hr;
++}
++
+ static HRESULT WINAPI CLRRuntimeHost_Start(ICLRRuntimeHost* iface)
+ {
+     RuntimeHost *This = impl_from_ICLRRuntimeHost( iface );
+-    MonoDomain *dummy;
++    MonoDomain *domain;
++    HRESULT hr;
+ 
+     TRACE("%p\n", This);
+ 
+-    return RuntimeHost_GetDefaultDomain(This, NULL, &dummy);
++    hr = RuntimeHost_GetDefaultDomain(This, NULL, &domain);
++
++    if (SUCCEEDED(hr) && This->manager_type)
++    {
++        hr = RuntimeHost_CreateDomainManager(This, domain);
++        free(This->manager_assembly);
++        free(This->manager_type);
++        This->manager_assembly = This->manager_type = NULL;
++    }
++
++    return hr;
+ }
+ 
+ static HRESULT WINAPI CLRRuntimeHost_Stop(ICLRRuntimeHost* iface)
+@@ -814,15 +893,32 @@
+ static HRESULT WINAPI CLRRuntimeHost_SetHostControl(ICLRRuntimeHost* iface,
+     IHostControl *pHostControl)
+ {
+-    FIXME("(%p,%p)\n", iface, pHostControl);
++    RuntimeHost *This = impl_from_ICLRRuntimeHost( iface );
++
++    /* The host's own managers for memory, threads and so on are not asked for */
++    FIXME("(%p,%p): only for the manager of the application domain\n", iface, pHostControl);
++
++    if (pHostControl) IHostControl_AddRef(pHostControl);
++    if (This->host_control) IHostControl_Release(This->host_control);
++    This->host_control = pHostControl;
++
+     return S_OK;
+ }
+ 
+ static HRESULT WINAPI CLRRuntimeHost_GetCLRControl(ICLRRuntimeHost* iface,
+     ICLRControl **pCLRControl)
+ {
+-    FIXME("(%p,%p)\n", iface, pCLRControl);
+-    return E_NOTIMPL;
++    RuntimeHost *This = impl_from_ICLRRuntimeHost( iface );
++
++    TRACE("(%p,%p)\n", iface, pCLRControl);
++
++    if (!pCLRControl)
++        return E_POINTER;
++
++    *pCLRControl = &This->ICLRControl_iface;
++    ICLRControl_AddRef(*pCLRControl);
++
++    return S_OK;
+ }
+ 
+ static HRESULT WINAPI CLRRuntimeHost_UnloadAppDomain(ICLRRuntimeHost* iface,
+@@ -938,6 +1034,82 @@
+     return hr;
+ }
+ 
++static inline RuntimeHost *impl_from_ICLRControl( ICLRControl *iface )
++{
++    return CONTAINING_RECORD(iface, RuntimeHost, ICLRControl_iface);
++}
++
++static HRESULT WINAPI CLRControl_QueryInterface(ICLRControl *iface, REFIID riid, void **ppv)
++{
++    TRACE("%p %s %p\n", iface, debugstr_guid(riid), ppv);
++
++    if (!IsEqualGUID(riid, &IID_IUnknown) && !IsEqualGUID(riid, &IID_ICLRControl))
++    {
++        FIXME("Unsupported interface %s\n", debugstr_guid(riid));
++        *ppv = NULL;
++        return E_NOINTERFACE;
++    }
++
++    *ppv = iface;
++    ICLRControl_AddRef(iface);
++    return S_OK;
++}
++
++static ULONG WINAPI CLRControl_AddRef(ICLRControl *iface)
++{
++    RuntimeHost *This = impl_from_ICLRControl( iface );
++    return ICorRuntimeHost_AddRef(&This->ICorRuntimeHost_iface);
++}
++
++static ULONG WINAPI CLRControl_Release(ICLRControl *iface)
++{
++    RuntimeHost *This = impl_from_ICLRControl( iface );
++    return ICorRuntimeHost_Release(&This->ICorRuntimeHost_iface);
++}
++
++static HRESULT WINAPI CLRControl_GetCLRManager(ICLRControl *iface, REFIID riid, void **ppv)
++{
++    FIXME("(%p,%s,%p)\n", iface, debugstr_guid(riid), ppv);
++    if (ppv) *ppv = NULL;
++    return E_NOINTERFACE;
++}
++
++static HRESULT WINAPI CLRControl_SetAppDomainManagerType(ICLRControl *iface, LPCWSTR assembly, LPCWSTR type)
++{
++    RuntimeHost *This = impl_from_ICLRControl( iface );
++    WCHAR *new_assembly, *new_type;
++
++    TRACE("(%p,%s,%s)\n", iface, debugstr_w(assembly), debugstr_w(type));
++
++    if (!assembly || !type)
++        return E_POINTER;
++
++    new_assembly = wcsdup(assembly);
++    new_type = wcsdup(type);
++    if (!new_assembly || !new_type)
++    {
++        free(new_assembly);
++        free(new_type);
++        return E_OUTOFMEMORY;
++    }
++
++    free(This->manager_assembly);
++    free(This->manager_type);
++    This->manager_assembly = new_assembly;
++    This->manager_type = new_type;
++
++    return S_OK;
++}
++
++static const struct ICLRControlVtbl CLRControlVtbl =
++{
++    CLRControl_QueryInterface,
++    CLRControl_AddRef,
++    CLRControl_Release,
++    CLRControl_GetCLRManager,
++    CLRControl_SetAppDomainManagerType
++};
++
+ static const struct ICLRRuntimeHostVtbl CLRHostVtbl =
+ {
+     CLRRuntimeHost_QueryInterface,
+@@ -1574,12 +1746,13 @@
+ {
+     RuntimeHost *This;
+ 
+-    This = malloc(sizeof *This);
++    This = calloc(1, sizeof *This);
+     if ( !This )
+         return E_OUTOFMEMORY;
+ 
+     This->ICorRuntimeHost_iface.lpVtbl = &corruntimehost_vtbl;
+     This->ICLRRuntimeHost_iface.lpVtbl = &CLRHostVtbl;
++    This->ICLRControl_iface.lpVtbl = &CLRControlVtbl;
+ 
+     This->ref = 1;
+     This->version = runtime_version;
+--- a/dlls/mscoree/metahost.c
++++ b/dlls/mscoree/metahost.c
+@@ -589,9 +589,22 @@
+ static HRESULT WINAPI CLRRuntimeInfo_IsLoaded(ICLRRuntimeInfo* iface,
+     HANDLE hndProcess, BOOL *pbLoaded)
+ {
+-    FIXME("%p %p %p\n", iface, hndProcess, pbLoaded);
++    struct CLRRuntimeInfo *This = impl_from_ICLRRuntimeInfo(iface);
+ 
+-    return E_NOTIMPL;
++    TRACE("%p %p %p\n", iface, hndProcess, pbLoaded);
++
++    if (!pbLoaded)
++        return E_POINTER;
++
++    if (GetProcessId(hndProcess) != GetCurrentProcessId())
++    {
++        FIXME("Not implemented for another process\n");
++        return E_NOTIMPL;
++    }
++
++    *pbLoaded = This->loaded_runtime != NULL;
++
++    return S_OK;
+ }
+ 
+ static HRESULT WINAPI CLRRuntimeInfo_LoadErrorString(ICLRRuntimeInfo* iface,
+@@ -646,9 +659,17 @@
+ static HRESULT WINAPI CLRRuntimeInfo_IsLoadable(ICLRRuntimeInfo* iface,
+     BOOL *pbLoadable)
+ {
+-    FIXME("%p %p\n", iface, pbLoadable);
++    struct CLRRuntimeInfo *This = impl_from_ICLRRuntimeInfo(iface);
++    WCHAR mono_path[MAX_PATH];
+ 
+-    return E_NOTIMPL;
++    TRACE("%p %p\n", iface, pbLoadable);
++
++    if (!pbLoadable)
++        return E_POINTER;
++
++    *pbLoadable = This->loaded_runtime || get_mono_path(mono_path, FALSE);
++
++    return S_OK;
+ }
+ 
+ static HRESULT WINAPI CLRRuntimeInfo_SetDefaultStartupFlags(ICLRRuntimeInfo* iface,
+--- a/dlls/mscoree/mscoree_private.h
++++ b/dlls/mscoree/mscoree_private.h
+@@ -75,6 +75,10 @@
+ {
+     ICorRuntimeHost ICorRuntimeHost_iface;
+     ICLRRuntimeHost ICLRRuntimeHost_iface;
++    ICLRControl ICLRControl_iface;
++    IHostControl *host_control;
++    WCHAR *manager_assembly;
++    WCHAR *manager_type;
+     CLRRuntimeInfo *version;
+     CRITICAL_SECTION lock;
+     LONG ref;

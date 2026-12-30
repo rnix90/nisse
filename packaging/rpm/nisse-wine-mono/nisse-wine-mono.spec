@@ -28,6 +28,7 @@ Patch2:         0002-assembly-windows-runtime-types-come-from-one-library.patch
 Patch3:         0003-metadata-compare-custom-modifiers-without-loading.patch
 Patch4:         0004-corlib-the-version-of-the-sorting-rules.patch
 Patch5:         0005-corlib-impersonate-zero-stops-impersonating.patch
+Patch6:         0006-mini-call-on-a-proxy-goes-to-the-object.patch
 BuildArch:      noarch
 ExclusiveArch:  x86_64 noarch
 
@@ -73,4 +74,4 @@ find %{buildroot}%{monodir} \( -name '*.dbg' -o -name '*.pdb' -o -name '*.debug'
 %changelog
 * Tue Dec 29 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.3.0-1
 - nisse's own Wine Mono: the windows of WPF programs are drawn, an object asked for by reference arrives, programs find the types of the Windows Runtime,
-  and a program with C++ in it does not stand still at the start any more (N-927p)
+  and three faults that stopped programs with C++ in them, Affinity and Power BI Desktop, are gone (N-927p)

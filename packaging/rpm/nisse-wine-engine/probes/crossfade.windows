@@ -1,0 +1,22 @@
+effect 00000000 inputs 2
+weight at first 0.50
+first 100/1.00 second 001/1.00 weight 0.00: 00000000 r 00 g 00 b ff a ff
+first 100/1.00 second 001/1.00 weight 0.25: 00000000 r 40 g 00 b bf a ff
+first 100/1.00 second 001/1.00 weight 0.50: 00000000 r 80 g 00 b 80 a ff
+first 100/1.00 second 001/1.00 weight 1.00: 00000000 r ff g 00 b 00 a ff
+first 100/1.00 second 000/0.00 weight 0.00: 00000000 r 00 g 00 b 00 a 00
+first 100/1.00 second 000/0.00 weight 0.25: 00000000 r 40 g 00 b 00 a 40
+first 100/1.00 second 000/0.00 weight 0.50: 00000000 r 80 g 00 b 00 a 80
+first 100/1.00 second 000/0.00 weight 1.00: 00000000 r ff g 00 b 00 a ff
+first 000/0.00 second 001/1.00 weight 0.00: 00000000 r 00 g 00 b ff a ff
+first 000/0.00 second 001/1.00 weight 0.25: 00000000 r 00 g 00 b bf a bf
+first 000/0.00 second 001/1.00 weight 0.50: 00000000 r 00 g 00 b 80 a 80
+first 000/0.00 second 001/1.00 weight 1.00: 00000000 r 00 g 00 b 00 a 00
+first 100/0.50 second 001/1.00 weight 0.00: 00000000 r 00 g 00 b ff a ff
+first 100/0.50 second 001/1.00 weight 0.25: 00000000 r 40 g 00 b bf a df
+first 100/0.50 second 001/1.00 weight 0.50: 00000000 r 80 g 00 b 80 a bf
+first 100/0.50 second 001/1.00 weight 1.00: 00000000 r ff g 00 b 00 a 80
+first 100/0.50 second 001/0.50 weight 0.00: 00000000 r 00 g 00 b ff a 80
+first 100/0.50 second 001/0.50 weight 0.25: 00000000 r 40 g 00 b bf a 80
+first 100/0.50 second 001/0.50 weight 0.50: 00000000 r 80 g 00 b 80 a 80
+first 100/0.50 second 001/0.50 weight 1.00: 00000000 r ff g 00 b 00 a 80

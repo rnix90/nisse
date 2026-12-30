@@ -1,0 +1,17 @@
+before: token 0 error 1008
+bad handle 0 error 6
+impersonate 1
+open as itself 1 error 0
+open as the process 1 error 0
+user S-1-5-7 0
+group S-1-16-0 60
+owner S-1-5-7 0
+primary group S-1-5-7 0
+privileges 0:
+type 2
+level 2
+elevated 0
+integrity S-1-16-0 60
+logon 3e6
+revert 1
+after: token 0 error 1008

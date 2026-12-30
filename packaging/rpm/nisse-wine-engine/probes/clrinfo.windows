@@ -1,0 +1,19 @@
+CLRCreateInstance 00000000
+GetRuntime 00000000
+before: IsLoadable 00000000 1
+before: IsLoaded 00000000 0
+before: IsStarted 00000000 0 0
+before: GetDefaultStartupFlags 00000000 1 '' 1
+IsLoadable(NULL) 80004003
+SetDefaultStartupFlags 00000000
+GetInterface 00000000
+host: IsLoadable 00000000 1
+host: IsLoaded 00000000 1
+host: IsStarted 00000000 0 0
+host: GetDefaultStartupFlags 00000000 2 '' 1
+Start 00000000
+started: IsLoadable 00000000 1
+started: IsLoaded 00000000 1
+started: IsStarted 00000000 1 2
+started: GetDefaultStartupFlags 00000000 2 '' 1
+Start again 00000001

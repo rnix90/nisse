@@ -373,3 +373,25 @@ needed_by = "Teams, and programs with web pages over a window of their own"
 test = "tools/vm/teams_check.py (the color of the title bar)"
 engines = ["wine", "proton"]
 reviewed = "2026-12-29"
+
+[[patch]]
+file = "0034-mscoree-answer-a-host-of-the-runtime.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "A native program that runs .NET inside itself asks whether it can and brings a manager class of its own. Wine left the questions unanswered, and the database engine of Power BI ended."
+needed_by = "Power BI Desktop (its analysis engine), and other programs that host .NET"
+test = "probes/clrinfo.c (IsLoadable and IsLoaded)"
+engines = ["wine", "proton"]
+reviewed = "2026-12-29"
+
+[[patch]]
+file = "0035-ntdll-implement-NtImpersonateAnonymousToken.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "A thread could not act as the anonymous user. The database engine of Power BI does that at its start and ended with 'Invalid function'."
+needed_by = "Power BI Desktop (its analysis engine)"
+test = "probes/anontoken.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-29"

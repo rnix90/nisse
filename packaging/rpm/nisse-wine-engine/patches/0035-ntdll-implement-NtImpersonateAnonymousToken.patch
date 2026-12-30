@@ -1,0 +1,47 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: ntdll: Implement NtImpersonateAnonymousToken.
+
+The thread gets what Windows gives: a token of the anonymous user with no group and no privilege. Power BI Desktop's analysis
+engine acts as that user for a moment at its start and ended with "Invalid function" when it could not.
+
+The answers of Windows are in probes/anontoken.windows. Wine keeps no integrity level and no logon id for a token, so these two and
+the elevation differ.
+---
+--- a/dlls/ntdll/unix/security.c
++++ b/dlls/ntdll/unix/security.c
+@@ -891,8 +891,33 @@
+  */
+ NTSTATUS WINAPI NtImpersonateAnonymousToken( HANDLE thread )
+ {
+-    FIXME( "(%p): stub\n", thread );
+-    return STATUS_NOT_IMPLEMENTED;
++    /* what Windows gives: the anonymous user alone, untrusted, without a privilege */
++    SID user_sid = { SID_REVISION, 1, { SECURITY_NT_AUTHORITY }, { SECURITY_ANONYMOUS_LOGON_RID } };
++    SID label_sid = { SID_REVISION, 1, { SECURITY_MANDATORY_LABEL_AUTHORITY }, { SECURITY_MANDATORY_UNTRUSTED_RID } };
++    SECURITY_QUALITY_OF_SERVICE qos = { sizeof(qos), SecurityImpersonation, SECURITY_STATIC_TRACKING, FALSE };
++    OBJECT_ATTRIBUTES attr = { sizeof(attr) };
++    LUID auth_id = ANONYMOUS_LOGON_LUID;
++    LARGE_INTEGER expire = { .QuadPart = 0x7fffffffffffffff };
++    TOKEN_USER user = { { &user_sid, 0 } };
++    TOKEN_GROUPS groups = { 1, { { &label_sid, SE_GROUP_INTEGRITY | SE_GROUP_INTEGRITY_ENABLED } } };
++    TOKEN_PRIVILEGES privs = { 0 };
++    TOKEN_OWNER owner = { &user_sid };
++    TOKEN_PRIMARY_GROUP group = { &user_sid };
++    TOKEN_DEFAULT_DACL dacl = { NULL };
++    TOKEN_SOURCE source = { "Session" };
++    NTSTATUS status;
++    HANDLE token;
++
++    TRACE( "(%p)\n", thread );
++
++    attr.SecurityQualityOfService = &qos;
++    if ((status = NtCreateToken( &token, TOKEN_IMPERSONATE | TOKEN_QUERY, &attr, TokenImpersonation, &auth_id,
++                                 &expire, &user, &groups, &privs, &owner, &group, &dacl, &source )))
++        return status;
++
++    status = NtSetInformationThread( thread, ThreadImpersonationToken, &token, sizeof(token) );
++    NtClose( token );
++    return status;
+ }
+ 
+ 

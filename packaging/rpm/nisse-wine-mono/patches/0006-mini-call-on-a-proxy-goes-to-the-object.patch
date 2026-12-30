@@ -1,0 +1,31 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: mini: "call" on the proxy of a remote object goes to the object
+
+An object of another application domain is represented by a proxy. C# calls the methods of an object with "callvirt", and there Mono
+checks whether it has a proxy before it. C++/CLI calls every method that needs no virtual dispatch with "call", and there Mono ran
+the method right on the proxy, which has none of the object's fields. The database engine of Power BI Desktop (C++/CLI) crashed
+that way.
+
+The check is now made for "call" too, except where the object is known to be here: on "this", in constructors, and in the wrappers
+that make the direct call themselves.
+
+Checked against .NET Framework 4.8 on Windows with tools/wine/tests/net/remotecall.cs: 13 answers, of which Mono had 5 wrong.
+SPDX-License-Identifier: MIT
+---
+--- a/mono/mono/mini/calls.c
++++ b/mono/mono/mini/calls.c
+@@ -457,6 +457,14 @@
+ 		(mono_class_is_marshalbyref (method->klass) || method->klass == mono_defaults.object_class) &&
+ 		!(method->flags & METHOD_ATTRIBUTE_VIRTUAL) && (!MONO_CHECK_THIS (this_ins) || context_used);
+ 
++	/*
++	 * "call" on an object, which C++/CLI uses for every method that needs no virtual dispatch: the object can be the proxy of a remote one just as with "callvirt". Not in a constructor, whose
++	 * object is always here, and not in the wrappers, which make the direct call themselves.
++	 */
++	if (!this_ins && sig->hasthis && !context_used && !tailcall && mono_class_is_marshalbyref (method->klass) && strcmp (method->name, ".ctor") &&
++	    (cfg->method->wrapper_type == MONO_WRAPPER_NONE || cfg->method->wrapper_type == MONO_WRAPPER_DYNAMIC_METHOD) && !MONO_CHECK_THIS (args [0]))
++		might_be_remote = TRUE;
++
+ 	if (might_be_remote && context_used) {
+ 		MonoInst *addr;
+ 

@@ -86,3 +86,13 @@ def test_a_folder_with_a_problem_lists_nothing(tmp_path):
 
 def test_the_folder_as_it_is_has_no_problems():
     assert patches.problems(patches.FOLDER) == []
+
+
+def test_a_probe_that_is_named_must_be_there(tmp_path):
+    here = tmp_path / "patches"
+    here.mkdir()
+    entry = dict(GOOD, test="probes/vdisk.c")
+    assert patches.problems(folder(here, entries=(entry,))) == ["0001-a.patch: its test probes/vdisk.c is not in the repo"]
+    (tmp_path / "probes").mkdir()
+    (tmp_path / "probes" / "vdisk.c").write_text("int main(void) { return 0; }\n")
+    assert patches.problems(here) == []

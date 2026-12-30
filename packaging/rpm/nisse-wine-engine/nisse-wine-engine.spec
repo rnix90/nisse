@@ -153,6 +153,7 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 %changelog
 * Tue Dec 29 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-7
 - .NET programs run with nisse's own Wine Mono (N-927p)
+- The database engine of Power BI Desktop starts (N-927p)
 
 * Tue Dec 29 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-6
 - Teams' title bar is no longer black: what a program composes behind its pages is seen through them (N-927m)
