@@ -14,5 +14,6 @@ mkdir -p "$out"; cd "$out"
     "-r:$gac\\System.Runtime.WindowsRuntime\\v4.0_4.0.0.0__b77a5c561934e089\\System.Runtime.WindowsRuntime.dll" "-r:$(contract UniversalApiContract)" "-r:$(contract FoundationContract)" \
     "-r:$(cygpath -w "$sdk/../../UnionMetadata/Facade/Windows.WinMD")" "$(cygpath -w "$here/winrtref.cs")"
 "$csc" -nologo -platform:x64 -unsafe -langversion:latest -out:modlock.exe "$(cygpath -w "$here/modlock.cs")"
-for t in sortversion impersonate remotecall; do "$csc" -nologo -platform:x64 -out:$t.exe "$(cygpath -w "$here/$t.cs")"; done
+for t in sortversion impersonate remotecall certchain; do "$csc" -nologo -platform:x64 -out:$t.exe "$(cygpath -w "$here/$t.cs")"; done
 for t in refobj winrtref modlock sortversion impersonate remotecall; do echo "== $t"; "./$t.exe"; done
+./certchain.exe | tr -d '\r' | diff - "$here/certchain.windows" && echo "certchain: as in certchain.windows"

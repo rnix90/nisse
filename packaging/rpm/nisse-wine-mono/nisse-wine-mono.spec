@@ -29,6 +29,7 @@ Patch3:         0003-metadata-compare-custom-modifiers-without-loading.patch
 Patch4:         0004-corlib-the-version-of-the-sorting-rules.patch
 Patch5:         0005-corlib-impersonate-zero-stops-impersonating.patch
 Patch6:         0006-mini-call-on-a-proxy-goes-to-the-object.patch
+Patch7:         0007-System-let-Windows-check-chains-of-certificates.patch
 BuildArch:      noarch
 ExclusiveArch:  x86_64 noarch
 

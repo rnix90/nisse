@@ -1,0 +1,419 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: System: let Windows build and check chains of certificates
+
+X509Chain on Windows is a wrapper around CertGetCertificateChain. Mono had a check of its own, which knows no elliptic curves (much
+of today's web has those) and failed when revocation was to be checked; and for the chain that a callback gets for a connection,
+Build () always said no. A program that checks the chain itself, as Power BI Desktop does, refused every server.
+
+Now Windows' function does it, for both. The certificates that a program or a server adds are links to use and are not trusted for
+that. What was wrong comes from Windows bit by bit; whether it is allowed is decided by the policy's flags as documented.
+
+Checked against .NET Framework 4.8 on Windows with tools/wine/tests/net/certchain.cs: an unknown root, a missing one, a
+certificate out of date, a forged one and one for another purpose are refused, each with the same reasons.
+SPDX-License-Identifier: MIT
+---
+--- a/mono/mcs/class/System/Mono.Btls/X509ChainImplBtls.cs
++++ b/mono/mcs/class/System/Mono.Btls/X509ChainImplBtls.cs
+@@ -49,6 +49,8 @@
+ 		X509Certificate2[] certificates;
+ 		X509ChainPolicy policy;
+ 		List<X509ChainStatus> chainStatusList;
++		// what a program got that built the chain again itself
++		X509ChainImplWin rebuilt;
+ 
+ 		internal X509ChainImplBtls (MonoBtlsX509Chain chain)
+ 		{
+@@ -108,6 +110,8 @@
+ 		public override X509ChainElementCollection ChainElements {
+ 			get {
+ 				ThrowIfContextInvalid ();
++				if (rebuilt != null)
++					return rebuilt.ChainElements;
+ 				if (elements != null)
+ 					return elements;
+ 
+@@ -132,6 +136,8 @@
+ 
+ 		public override X509ChainStatus[] ChainStatus {
+ 			get { 
++				if (rebuilt != null)
++					return rebuilt.ChainStatus;
+ 				return chainStatusList?.ToArray() ?? new X509ChainStatus[0];
+ 			}
+ 		}
+@@ -145,11 +151,25 @@
+ 
+ 		public override bool Build (X509Certificate2 certificate)
+ 		{
+-			return false;
++			if (Environment.OSVersion.Platform != PlatformID.Win32NT)
++				return false;
++
++			// the certificates the server sent are links to use, as they are for the chain itself
++			var links = new X509Certificate2Collection (policy.ExtraStore);
++			foreach (X509ChainElement element in ChainElements)
++				links.Add (element.Certificate);
++			policy.ExtraStore = links;
++
++			var again = new X509ChainImplWin (false);
++			again.ChainPolicy = policy;
++			bool ok = again.Build (certificate);
++			rebuilt = again;
++			return ok;
+ 		}
+ 
+ 		public override void Reset ()
+ 		{
++			rebuilt = null;
+ 			if (certificates != null) {
+ 				foreach (var certificate in certificates)
+ 					certificate.Dispose ();
+--- a/mono/mcs/class/System/System.Security.Cryptography.X509Certificates/X509Helper2.cs
++++ b/mono/mcs/class/System/System.Security.Cryptography.X509Certificates/X509Helper2.cs
+@@ -67,6 +67,8 @@
+ 
+ 		internal static X509ChainImpl CreateChainImpl (bool useMachineContext)
+ 		{
++			if (Environment.OSVersion.Platform == PlatformID.Win32NT)
++				return new X509ChainImplWin (useMachineContext);
+ 			return new X509ChainImplMono (useMachineContext);
+ 		}
+ 
+--- a/mono/mcs/class/System/common.sources
++++ b/mono/mcs/class/System/common.sources
+@@ -165,6 +165,7 @@
+ System.Security.Cryptography.X509Certificates/X509ChainElementEnumerator.cs
+ System.Security.Cryptography.X509Certificates/X509ChainImpl.cs
+ System.Security.Cryptography.X509Certificates/X509ChainImplMono.cs
++System.Security.Cryptography.X509Certificates/X509ChainImplWin.cs
+ System.Security.Cryptography.X509Certificates/X509ChainPolicy.cs
+ System.Security.Cryptography.X509Certificates/X509ChainStatus.cs
+ ../../../external/corefx/src/System.Security.Cryptography.X509Certificates/src/System/Security/Cryptography/X509Certificates/X509ChainStatusFlags.cs
+--- /dev/null
++++ b/mono/mcs/class/System/System.Security.Cryptography.X509Certificates/X509ChainImplWin.cs
+@@ -0,0 +1,325 @@
++//
++// System.Security.Cryptography.X509Certificates.X509ChainImplWin
++//
++// A chain of certificates built and checked by Windows (CertGetCertificateChain), as in .NET. The status bits of Windows are those of X509ChainStatusFlags.
++//
++// SPDX-License-Identifier: MIT
++//
++
++#if SECURITY_DEP
++
++using System.Collections.Generic;
++using System.ComponentModel;
++using System.Runtime.InteropServices;
++
++namespace System.Security.Cryptography.X509Certificates
++{
++	class X509ChainImplWin : X509ChainImpl
++	{
++		const int X509_ASN_ENCODING = 1;
++		const int CERT_STORE_ADD_ALWAYS = 4;
++		const int USAGE_MATCH_TYPE_AND = 0;
++		const int HCCE_LOCAL_MACHINE = 1;
++		const uint CERT_CHAIN_REVOCATION_CHECK_END_CERT = 0x10000000;
++		const uint CERT_CHAIN_REVOCATION_CHECK_CHAIN = 0x20000000;
++		const uint CERT_CHAIN_REVOCATION_CHECK_CHAIN_EXCLUDE_ROOT = 0x40000000;
++		const uint CERT_CHAIN_REVOCATION_CHECK_CACHE_ONLY = 0x80000000;
++
++		// of its own, because it is aligned as one inside the next
++		[StructLayout (LayoutKind.Sequential)]
++		struct CTL_USAGE
++		{
++			public int cUsageIdentifier;
++			public IntPtr rgpszUsageIdentifier;
++		}
++
++		[StructLayout (LayoutKind.Sequential)]
++		struct CERT_USAGE_MATCH
++		{
++			public int dwType;
++			public CTL_USAGE Usage;
++		}
++
++		[StructLayout (LayoutKind.Sequential)]
++		struct CERT_CHAIN_PARA
++		{
++			public int cbSize;
++			public CERT_USAGE_MATCH RequestedUsage;
++			public CERT_USAGE_MATCH RequestedIssuancePolicy;
++			public int dwUrlRetrievalTimeout;
++			public int fCheckRevocationFreshnessTime;
++			public int dwRevocationFreshnessTime;
++			public IntPtr pftCacheResync;
++		}
++
++		[StructLayout (LayoutKind.Sequential)]
++		struct CERT_CONTEXT
++		{
++			public int dwCertEncodingType;
++			public IntPtr pbCertEncoded;
++			public int cbCertEncoded;
++			public IntPtr pCertInfo;
++			public IntPtr hCertStore;
++		}
++
++		// CERT_CHAIN_CONTEXT and CERT_SIMPLE_CHAIN begin alike: what is wrong, and a list of pointers
++		[StructLayout (LayoutKind.Sequential)]
++		struct CERT_CHAIN_LIST
++		{
++			public int cbSize;
++			public uint dwErrorStatus;
++			public uint dwInfoStatus;
++			public int count;
++			public IntPtr items;
++		}
++
++		[StructLayout (LayoutKind.Sequential)]
++		struct CERT_CHAIN_ELEMENT
++		{
++			public int cbSize;
++			public IntPtr pCertContext;
++			public uint dwErrorStatus;
++			public uint dwInfoStatus;
++		}
++
++		[DllImport ("crypt32.dll", SetLastError = true)]
++		static extern IntPtr CertCreateCertificateContext (int encoding, byte[] data, int size);
++
++		[DllImport ("crypt32.dll")]
++		static extern bool CertFreeCertificateContext (IntPtr context);
++
++		[DllImport ("crypt32.dll", SetLastError = true)]
++		static extern IntPtr CertOpenStore (IntPtr provider, int encoding, IntPtr cryptProv, int flags, IntPtr para);
++
++		[DllImport ("crypt32.dll")]
++		static extern bool CertCloseStore (IntPtr store, int flags);
++
++		[DllImport ("crypt32.dll", SetLastError = true)]
++		static extern bool CertAddEncodedCertificateToStore (IntPtr store, int encoding, byte[] data, int size, int disposition, IntPtr context);
++
++		[DllImport ("crypt32.dll", SetLastError = true)]
++		static extern bool CertGetCertificateChain (IntPtr engine, IntPtr context, ref long time, IntPtr store, ref CERT_CHAIN_PARA para, uint flags, IntPtr reserved, out IntPtr chain);
++
++		[DllImport ("crypt32.dll")]
++		static extern void CertFreeCertificateChain (IntPtr chain);
++
++		readonly bool useMachineContext;
++		X509ChainPolicy policy = new X509ChainPolicy ();
++		X509ChainElementCollection elements = new X509ChainElementCollection ();
++		X509ChainStatus[] status = new X509ChainStatus [0];
++
++		internal X509ChainImplWin (bool useMachineContext)
++		{
++			this.useMachineContext = useMachineContext;
++		}
++
++		public override bool IsValid {
++			get { return true; }
++		}
++
++		public override IntPtr Handle {
++			get { return IntPtr.Zero; }
++		}
++
++		public override X509ChainElementCollection ChainElements {
++			get { return elements; }
++		}
++
++		public override X509ChainPolicy ChainPolicy {
++			get { return policy; }
++			set { policy = value; }
++		}
++
++		public override X509ChainStatus[] ChainStatus {
++			get { return status; }
++		}
++
++		public override void AddStatus (X509ChainStatusFlags errorCode)
++		{
++			Array.Resize (ref status, status.Length + 1);
++			status [status.Length - 1] = new X509ChainStatus (errorCode);
++		}
++
++		public override void Reset ()
++		{
++			policy = new X509ChainPolicy ();
++			Clear ();
++		}
++
++		void Clear ()
++		{
++			elements = new X509ChainElementCollection ();
++			status = new X509ChainStatus [0];
++		}
++
++		public override bool Build (X509Certificate2 certificate)
++		{
++			byte[] data = certificate == null ? null : certificate.RawData;
++			IntPtr context = IntPtr.Zero, store = IntPtr.Zero, chain = IntPtr.Zero;
++			var strings = new List<IntPtr> ();
++
++			if (data == null || data.Length == 0)
++				throw new ArgumentException ("The certificate is invalid.", "certificate");
++
++			Clear ();
++			try {
++				context = CertCreateCertificateContext (X509_ASN_ENCODING, data, data.Length);
++				if (context == IntPtr.Zero)
++					throw new CryptographicException (Marshal.GetLastWin32Error ());
++
++				// the certificates of the program are links to use, not certificates to trust
++				if (policy.ExtraStore.Count > 0) {
++					store = CertOpenStore ((IntPtr) 2 /* CERT_STORE_PROV_MEMORY */, 0, IntPtr.Zero, 0, IntPtr.Zero);
++					if (store == IntPtr.Zero)
++						throw new CryptographicException (Marshal.GetLastWin32Error ());
++					foreach (X509Certificate2 extra in policy.ExtraStore) {
++						byte[] raw = extra.RawData;
++						if (!CertAddEncodedCertificateToStore (store, X509_ASN_ENCODING, raw, raw.Length, CERT_STORE_ADD_ALWAYS, IntPtr.Zero))
++							throw new CryptographicException (Marshal.GetLastWin32Error ());
++					}
++				}
++
++				var para = new CERT_CHAIN_PARA ();
++				para.cbSize = Marshal.SizeOf (typeof (CERT_CHAIN_PARA));
++				para.RequestedUsage = Usage (policy.ApplicationPolicy, strings);
++				para.RequestedIssuancePolicy = Usage (policy.CertificatePolicy, strings);
++				para.dwUrlRetrievalTimeout = (int) Math.Min (int.MaxValue, Math.Max (0, policy.UrlRetrievalTimeout.TotalMilliseconds));
++
++				long time = policy.VerificationTime.ToFileTime ();
++				if (!CertGetCertificateChain (useMachineContext ? (IntPtr) HCCE_LOCAL_MACHINE : IntPtr.Zero, context, ref time, store, ref para, RevocationFlags (), IntPtr.Zero, out chain))
++					throw new CryptographicException (Marshal.GetLastWin32Error ());
++
++				return Read (chain);
++			} finally {
++				if (chain != IntPtr.Zero)
++					CertFreeCertificateChain (chain);
++				if (store != IntPtr.Zero)
++					CertCloseStore (store, 0);
++				if (context != IntPtr.Zero)
++					CertFreeCertificateContext (context);
++				foreach (IntPtr s in strings)
++					Marshal.FreeHGlobal (s);
++			}
++		}
++
++		static CERT_USAGE_MATCH Usage (OidCollection oids, List<IntPtr> strings)
++		{
++			var usage = new CERT_USAGE_MATCH ();
++			if (oids == null || oids.Count == 0)
++				return usage;
++
++			usage.dwType = USAGE_MATCH_TYPE_AND;
++			usage.Usage.cUsageIdentifier = oids.Count;
++			usage.Usage.rgpszUsageIdentifier = Marshal.AllocHGlobal (IntPtr.Size * oids.Count);
++			strings.Add (usage.Usage.rgpszUsageIdentifier);
++			for (int i = 0; i < oids.Count; i++) {
++				IntPtr oid = Marshal.StringToHGlobalAnsi (oids [i].Value);
++				strings.Add (oid);
++				Marshal.WriteIntPtr (usage.Usage.rgpszUsageIdentifier, i * IntPtr.Size, oid);
++			}
++			return usage;
++		}
++
++		uint RevocationFlags ()
++		{
++			uint flags;
++
++			if (policy.RevocationMode == X509RevocationMode.NoCheck)
++				return 0;
++
++			switch (policy.RevocationFlag) {
++			case X509RevocationFlag.EndCertificateOnly:
++				flags = CERT_CHAIN_REVOCATION_CHECK_END_CERT;
++				break;
++			case X509RevocationFlag.EntireChain:
++				flags = CERT_CHAIN_REVOCATION_CHECK_CHAIN;
++				break;
++			default:
++				flags = CERT_CHAIN_REVOCATION_CHECK_CHAIN_EXCLUDE_ROOT;
++				break;
++			}
++			if (policy.RevocationMode == X509RevocationMode.Offline)
++				flags |= CERT_CHAIN_REVOCATION_CHECK_CACHE_ONLY;
++			return flags;
++		}
++
++		// Takes the first chain apart, and says whether nothing is wrong with it but what the policy allows
++		bool Read (IntPtr context)
++		{
++			var all = (CERT_CHAIN_LIST) Marshal.PtrToStructure (context, typeof (CERT_CHAIN_LIST));
++			var wrong = (X509ChainStatusFlags) all.dwErrorStatus;
++			X509ChainStatusFlags left = wrong & ~Allowed (policy.VerificationFlags);
++
++			if (all.count > 0) {
++				var first = (CERT_CHAIN_LIST) Marshal.PtrToStructure (Marshal.ReadIntPtr (all.items), typeof (CERT_CHAIN_LIST));
++
++				for (int i = 0; i < first.count; i++) {
++					var item = (CERT_CHAIN_ELEMENT) Marshal.PtrToStructure (Marshal.ReadIntPtr (first.items, i * IntPtr.Size), typeof (CERT_CHAIN_ELEMENT));
++					var cert = (CERT_CONTEXT) Marshal.PtrToStructure (item.pCertContext, typeof (CERT_CONTEXT));
++					var raw = new byte [cert.cbCertEncoded];
++
++					Marshal.Copy (cert.pbCertEncoded, raw, 0, raw.Length);
++					elements.Add (new X509Certificate2 (raw));
++					elements [i].StatusFlags = (X509ChainStatusFlags) item.dwErrorStatus;
++					elements [i].UncompressFlags ();
++
++					// whether an unknown answer about revocation is allowed depends on the place in the chain
++					if (!UnknownRevocationAllowed (i, first.count, wrong))
++						left |= (X509ChainStatusFlags) item.dwErrorStatus & UnknownRevocation;
++				}
++			} else
++				left |= X509ChainStatusFlags.PartialChain;
++
++			// the list of an element spells every bit out; so for the whole
++			var whole = new X509ChainElement (null);
++			whole.StatusFlags = wrong;
++			whole.UncompressFlags ();
++			status = whole.ChainElementStatus;
++
++			return left == X509ChainStatusFlags.NoError;
++		}
++
++		const X509ChainStatusFlags UnknownRevocation = X509ChainStatusFlags.RevocationStatusUnknown | X509ChainStatusFlags.OfflineRevocation;
++
++		bool UnknownRevocationAllowed (int place, int count, X509ChainStatusFlags wrong)
++		{
++			X509VerificationFlags needed;
++
++			if (place == 0)
++				needed = X509VerificationFlags.IgnoreEndRevocationUnknown;
++			else if (place == count - 1 && (wrong & X509ChainStatusFlags.PartialChain) == 0)
++				needed = X509VerificationFlags.IgnoreRootRevocationUnknown;
++			else
++				needed = X509VerificationFlags.IgnoreCertificateAuthorityRevocationUnknown;
++
++			return (policy.VerificationFlags & needed) != 0;
++		}
++
++		static X509ChainStatusFlags Allowed (X509VerificationFlags flags)
++		{
++			// looked at element by element
++			X509ChainStatusFlags allowed = UnknownRevocation;
++
++			if ((flags & X509VerificationFlags.IgnoreNotTimeValid) != 0)
++				allowed |= X509ChainStatusFlags.NotTimeValid;
++			if ((flags & X509VerificationFlags.IgnoreCtlNotTimeValid) != 0)
++				allowed |= X509ChainStatusFlags.CtlNotTimeValid;
++			if ((flags & X509VerificationFlags.IgnoreNotTimeNested) != 0)
++				allowed |= X509ChainStatusFlags.NotTimeNested;
++			if ((flags & X509VerificationFlags.IgnoreInvalidBasicConstraints) != 0)
++				allowed |= X509ChainStatusFlags.InvalidBasicConstraints;
++			if ((flags & X509VerificationFlags.AllowUnknownCertificateAuthority) != 0)
++				allowed |= X509ChainStatusFlags.UntrustedRoot | X509ChainStatusFlags.PartialChain;
++			if ((flags & X509VerificationFlags.IgnoreWrongUsage) != 0)
++				allowed |= X509ChainStatusFlags.NotValidForUsage | X509ChainStatusFlags.CtlNotValidForUsage;
++			if ((flags & X509VerificationFlags.IgnoreInvalidName) != 0)
++				allowed |= X509ChainStatusFlags.InvalidNameConstraints | X509ChainStatusFlags.HasNotSupportedNameConstraint | X509ChainStatusFlags.HasNotDefinedNameConstraint |
++					X509ChainStatusFlags.HasNotPermittedNameConstraint | X509ChainStatusFlags.HasExcludedNameConstraint;
++			if ((flags & X509VerificationFlags.IgnoreInvalidPolicy) != 0)
++				allowed |= X509ChainStatusFlags.InvalidPolicyConstraints | X509ChainStatusFlags.NoIssuanceChainPolicy;
++			return allowed;
++		}
++	}
++}
++
++#endif

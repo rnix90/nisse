@@ -44,5 +44,6 @@ if [ "${1:-}" = --live ]; then
         said="$(timeout 120 "$e/bin/wine" "$progs/$t.exe" 2>&1 | tr -d '\r')"
         [ "$(tail -1 <<< "$said")" = PASS ] && ok "$t: as on Windows" || bad "$t: $(grep -v '^ok' <<< "$said" | head -5)"
     done
+    said="$(timeout 120 "$e/bin/wine" "$progs/certchain.exe" 2>&1 | tr -d '\r' | diff - tools/wine/tests/net/certchain.windows)" && ok "certchain: as on Windows" || bad "certchain: $(head -5 <<< "$said")"
 fi
 [ "$fail" = 0 ] && { echo "PASS: nisse-wine-mono"; exit 0; } || { echo "FAILED: $fail"; exit 1; }
