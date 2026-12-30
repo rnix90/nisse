@@ -1,0 +1,66 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: mshtml: Send DocumentComplete after the load event of Gecko.
+
+The WebBrowser of .NET shows a text of the program (DocumentText) by loading it from its handler of DocumentComplete for about:blank.
+That handler was called from within the load event of Gecko, which then never sent the load event of the text, so the program waited for
+DocumentCompleted for ever. Now the handler is called when Gecko is done, which is also after the onload of the page, as in Internet Explorer.
+---
+--- a/dlls/mshtml/nsevents.c
++++ b/dlls/mshtml/nsevents.c
+@@ -308,6 +308,46 @@ static void handle_docobj_load(HTMLDocumentObj *doc)
+     }
+ }
+ 
++typedef struct {
++    task_t header;
++    HTMLDocumentObj *doc_obj;
++    HTMLInnerWindow *window;
++} document_complete_task_t;
++
++static void document_complete_proc(task_t *_task)
++{
++    document_complete_task_t *task = (document_complete_task_t*)_task;
++    HTMLDocumentObj *doc_obj = task->doc_obj;
++
++    if(doc_obj->doc_object_service && !is_detached_window(task->window))
++        IDocObjectService_FireDocumentComplete(doc_obj->doc_object_service,
++                &task->window->base.outer_window->base.IHTMLWindow2_iface, 0);
++}
++
++static void document_complete_destr(task_t *_task)
++{
++    document_complete_task_t *task = (document_complete_task_t*)_task;
++
++    IHTMLWindow2_Release(&task->window->base.IHTMLWindow2_iface);
++    IUnknown_Release(task->doc_obj->outer_unk);
++}
++
++/* A program may load another document from its handler (as the WebBrowser of .NET does for DocumentText).  Gecko does not send
++ * the load event of a document that is loaded from within another one, so the handler is called when that is over. */
++static void push_document_complete(HTMLDocumentObj *doc_obj, HTMLInnerWindow *window)
++{
++    document_complete_task_t *task;
++
++    if(!(task = malloc(sizeof(*task))))
++        return;
++
++    IUnknown_AddRef(doc_obj->outer_unk);
++    task->doc_obj = doc_obj;
++    IHTMLWindow2_AddRef(&window->base.IHTMLWindow2_iface);
++    task->window = window;
++    push_task(&task->header, document_complete_proc, document_complete_destr, window->task_magic);
++}
++
+ static nsresult handle_load(HTMLDocumentNode *doc, nsIDOMEvent *event)
+ {
+     HTMLDocumentObj *doc_obj = NULL;
+@@ -340,8 +380,7 @@ static nsresult handle_load(HTMLDocumentNode *doc, nsIDOMEvent *event)
+         update_title(doc_obj);
+ 
+         if(doc_obj->doc_object_service && !is_detached_window(doc->window) && !(doc->window->base.outer_window->load_flags & BINDING_REFRESH))
+-            IDocObjectService_FireDocumentComplete(doc_obj->doc_object_service,
+-                    &doc->window->base.outer_window->base.IHTMLWindow2_iface, 0);
++            push_document_complete(doc_obj, doc->window);
+ 
+         IUnknown_Release(doc_obj->outer_unk);
+     }

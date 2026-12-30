@@ -58,7 +58,7 @@ sed -i "s/version : '3.2.1'/version : '3.2.1-nisse'/" meson.build
 # the flags of rpm are for programs of Linux, and the compiler for Windows does not know them all
 unset CFLAGS CXXFLAGS FFLAGS FCFLAGS LDFLAGS LT_SYS_LIBRARY_PATH
 for a in 64 32; do
-    meson setup --cross-file build-win$a.txt --buildtype release --strip build$a
+    meson setup --cross-file build-win$a.txt --buildtype release build$a
     meson compile -C build$a %{?_smp_mflags}
 done
 
@@ -67,6 +67,9 @@ for a in 64:x86_64-windows 32:i386-windows; do
     d=%{buildroot}%{_datadir}/nisse/wine/dxvk/${a#*:}
     mkdir -p "$d"
     find build${a%%%%:*}/src -name '*.dll' -exec install -pm 0644 -t "$d" {} +
+    # meson strips only what it installs itself
+    case $a in 64:*) strip=x86_64-w64-mingw32-strip ;; *) strip=i686-w64-mingw32-strip ;; esac
+    $strip --strip-unneeded "$d"/*.dll
 done
 echo "%{version}-%{release}" > %{buildroot}%{_datadir}/nisse/wine/dxvk/version
 mkdir -p licenses

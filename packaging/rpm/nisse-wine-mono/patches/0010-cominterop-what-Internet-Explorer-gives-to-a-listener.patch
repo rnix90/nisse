@@ -1,0 +1,98 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: cominterop: Work with the control for old web pages as .NET Framework does.
+
+Internet Explorer calls its listeners for BeforeNavigate2 with the data of a form as a reference to a VARIANT that is itself a
+reference to one. CCW Invoke refused that, so the WebBrowser of .NET never told of Navigating. .NET Framework follows one such
+reference and refuses two. What a method gives back for a plain "ref object" may also be of another type than what came in.
+
+An object may have several interfaces with one ID: a program that derives from the site of the WebBrowser often has its own
+description of IDocHostUIHandler. .NET Framework gives the one of the class nearest to System.Object, Mono gave the one farthest from
+it. Power BI Desktop answers GetExternal with nothing in its own, so its pages could not talk to it.
+
+Marshal.IsTypeVisibleFromCom now knows that a class that is not public is not visible, and the WebBrowser asks it.
+
+The tests nestedvariant.cs, sameid.cs, givenback.cs and webexternal.cs in tools/wine/tests/net have the answers of .NET Framework.
+---
+--- a/mono/mono/metadata/cominterop.c
++++ b/mono/mono/metadata/cominterop.c
+@@ -2228,6 +2228,13 @@
+ 	}
+ 
+ 	MonoClass *klass = mono_class_from_mono_type_internal (MONO_HANDLE_GETVAL (rtype, type));
++
++	/* only what every assembly can see, with all the classes it is in */
++	for (MonoClass *k = klass; k; k = m_class_get_nested_in (k)) {
++		guint32 visibility = mono_class_get_flags (k) & TYPE_ATTRIBUTE_VISIBILITY_MASK;
++		if (visibility != (m_class_get_nested_in (k) ? TYPE_ATTRIBUTE_NESTED_PUBLIC : TYPE_ATTRIBUTE_PUBLIC))
++			return FALSE;
++	}
+ 	return mono_class_init_checked (klass, error) && cominterop_com_visible (klass);
+ #else
+ 	g_assert_not_reached ();
+@@ -3519,6 +3526,8 @@
+ 		return res;
+ 	}
+ #endif
++	/* Several interfaces may have this ID, as when a program derives from a class of the framework and has its own
++	 * description of what that implements. The one of the class nearest to System.Object is given, so search on. */
+ 	klass_iter = klass;
+ 	while (klass_iter && klass_iter != mono_defaults.object_class) {
+ 		ifaces = mono_class_get_implemented_interfaces (klass_iter, error);
+@@ -3535,9 +3544,6 @@
+ 			g_ptr_array_free (ifaces, TRUE);
+ 		}
+ 
+-		if (itf)
+-			break;
+-
+ 		klass_iter = m_class_get_parent (klass_iter);
+ 	}
+ 	if (itf) {
+@@ -3766,8 +3772,17 @@
+ 		VARIANT* v = &pDispParams->rgvarg [argpos];
+ 		guint32 vt = v->vt & ~VT_BYREF;
+ 		if (vt == VT_VARIANT) {
+-			if (v->vt & VT_BYREF)
++			if (v->vt & VT_BYREF) {
++				/* Internet Explorer has a reference to a reference in its events; one is taken away, and one only */
++				if (((VARIANT*)v->byref)->vt == (VT_BYREF | VT_VARIANT)) {
++					v = (VARIANT*)v->byref;
++					if ((((VARIANT*)v->byref)->vt & ~VT_BYREF) == VT_VARIANT) {
++						ret = (gint32)0x80020008; /* DISP_E_BADVARTYPE */
++						break;
++					}
++				}
+ 				vt = ((VARIANT*)v->byref)->vt & ~VT_BYREF;
++			}
+ 			if (vt == VT_VARIANT) {
+ 				ret = MONO_E_INVALIDARG;
+ 				break;
+--- a/mono/mcs/class/corlib/System.Runtime.InteropServices/Marshal.cs
++++ b/mono/mcs/class/corlib/System.Runtime.InteropServices/Marshal.cs
+@@ -2189,7 +2189,11 @@
+ 					return varg->bRecord.pvRecord != IntPtr.Zero ? PtrToStructure(varg->bRecord.pvRecord, t) : null;
+ 				}
+ 				if (t == typeof (object))
++				{
++					// what comes back may be of another type
++					asVariant = !vtbyref;
+ 					return GetObjectForNativeVariant((IntPtr)varg);
++				}
+ 				throw new ArgumentException();
+ 			}
+ 			else if (t.IsValueType)
+--- a/winforms/src/System.Windows.Forms/src/System/Windows/Forms/WebBrowser.cs
++++ b/winforms/src/System.Windows.Forms/src/System/Windows/Forms/WebBrowser.cs
+@@ -471,12 +471,10 @@
+                 if (value != null)
+                 {
+                     Type t = value.GetType();
+-#if Marshal_IsTypeVisibleFromCom
+                     if (!Marshal.IsTypeVisibleFromCom(t))
+                     {
+                         throw new ArgumentException(SR.WebBrowserObjectForScriptingComVisibleOnly);
+                     }
+-#endif
+                 }
+                 objectForScripting = value;
+             }

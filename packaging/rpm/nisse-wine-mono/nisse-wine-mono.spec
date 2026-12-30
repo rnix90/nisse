@@ -38,6 +38,7 @@ Patch6:         0006-mini-call-on-a-proxy-goes-to-the-object.patch
 Patch7:         0007-System-let-Windows-check-chains-of-certificates.patch
 Patch8:         0008-System.Data-OLE-DB-is-Microsofts-own-library.patch
 Patch9:         0009-corlib-cultures-that-are-not-in-the-table.patch
+Patch10:        0010-cominterop-what-Internet-Explorer-gives-to-a-listener.patch
 BuildArch:      noarch
 ExclusiveArch:  x86_64 noarch
 
@@ -88,6 +89,7 @@ find %{buildroot}%{monodir} \( -name '*.dbg' -o -name '*.pdb' -o -name '*.debug'
 %changelog
 * Wed Dec 30 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.3.0-2
 - All languages and countries Windows knows, 95 more than before; Power BI Desktop stopped without one of them (N-927p)
+- Programs with a web page of the old kind in them hear when it goes to another one (N-927p)
 
 * Tue Dec 29 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.3.0-1
 - nisse's own Wine Mono: the windows of WPF programs are drawn, an object asked for by reference arrives, programs find the types of the Windows Runtime, databases are reached with OLE DB,

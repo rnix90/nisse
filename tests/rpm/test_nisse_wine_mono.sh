@@ -40,10 +40,15 @@ if [ "${1:-}" = --live ]; then
     export WINEPREFIX="$w/prefix" WINEDEBUG=-all WINEDLLOVERRIDES="winemenubuilder.exe=d"
     unset DISPLAY WAYLAND_DISPLAY
     timeout 300 "$e/bin/wineboot" -i >/dev/null 2>&1
-    for t in refobj winrtref modlock sortversion impersonate remotecall oledb cultures; do
+    for t in refobj winrtref modlock sortversion impersonate remotecall oledb cultures nestedvariant sameid givenback; do
         said="$(timeout 120 "$e/bin/wine" "$progs/$t.exe" 2>&1 | tr -d '\r')"
         [ "$(tail -1 <<< "$said")" = PASS ] && ok "$t: as on Windows" || bad "$t: $(grep -v '^ok' <<< "$said" | head -5)"
     done
+    if [ -d /usr/share/wine/gecko ] && command -v Xvfb >/dev/null; then
+        Xvfb -displayfd 3 -screen 0 1280x800x24 3> "$w/display" 2>/dev/null & xvfb=$!; sleep 2
+        said="$(DISPLAY=":$(cat "$w/display")" timeout 300 "$e/bin/wine" "$progs/webexternal.exe" 2>&1 | tr -d '\r')"; kill $xvfb
+        [ "$(tail -1 <<< "$said")" = PASS ] && ok "webexternal: as on Windows" || bad "webexternal: $(grep -v '^ok' <<< "$said" | head -5)"
+    else echo "SKIP webexternal: needs Gecko in /usr/share/wine/gecko and Xvfb"; fi
     said="$(timeout 120 "$e/bin/wine" "$progs/certchain.exe" 2>&1 | tr -d '\r' | diff - tools/wine/tests/net/certchain.windows)" && ok "certchain: as on Windows" || bad "certchain: $(head -5 <<< "$said")"
 fi
 [ "$fail" = 0 ] && { echo "PASS: nisse-wine-mono"; exit 0; } || { echo "FAILED: $fail"; exit 1; }

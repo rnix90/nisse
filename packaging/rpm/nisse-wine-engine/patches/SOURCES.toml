@@ -494,3 +494,14 @@ needed_by = "programs with several web pages in one window"
 test = "probes/siblings.cpp (windows of a browser, pictures with alpha)"
 engines = ["wine", "proton"]
 reviewed = "2026-12-30"
+
+[[patch]]
+file = "0045-mshtml-DocumentComplete-after-the-load-event.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "A .NET program that shows a text of its own in the old web page control never heard that it was there."
+needed_by = "programs with the WebBrowser control of .NET"
+test = "tools/wine/tests/net/webexternal.cs"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"
