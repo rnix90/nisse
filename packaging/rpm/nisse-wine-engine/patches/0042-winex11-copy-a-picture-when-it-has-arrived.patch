@@ -1,0 +1,363 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: winex11: Copy an offscreen client surface again when its picture has arrived.
+
+The picture for a child window is drawn into a hidden window and copied from there as soon as vkQueuePresentKHR returns. Drivers bring
+it there later, from a thread of their own, so the copy was of the picture before, and the last one a program made was never seen:
+windows that draw once and then wait stayed black. The X server now tells with the Damage extension when something was drawn in the
+hidden window, and the thread that has the window copies it then.
+---
+--- a/configure
++++ b/configure
+@@ -16615,6 +16615,77 @@ esac
+ 
+ fi
+ 
++                ac_fn_c_check_header_compile "$LINENO" "X11/extensions/Xdamage.h" "ac_cv_header_X11_extensions_Xdamage_h" "$xlib_includes
++"
++if test "x$ac_cv_header_X11_extensions_Xdamage_h" = xyes
++then :
++  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for -lXdamage" >&5
++printf %s "checking for -lXdamage... " >&6; }
++if test ${ac_cv_lib_soname_Xdamage+y}
++then :
++  printf %s "(cached) " >&6
++else case e in #(
++  e) ac_check_soname_save_LIBS=$LIBS
++LIBS="-lXdamage $X_LIBS $LIBS"
++  cat confdefs.h - <<_ACEOF >conftest.$ac_ext
++/* end confdefs.h.  */
++
++/* Override any GCC internal prototype to avoid an error.
++   Use char because int might match the return type of a GCC
++   builtin and then its argument prototype would still apply.
++   The 'extern "C"' is for builds by C++ compilers;
++   although this is not generally supported in C code supporting it here
++   has little cost and some practical benefit (sr 110532).  */
++#ifdef __cplusplus
++extern "C"
++#endif
++char XDamageCreate (void);
++int
++main (void)
++{
++return XDamageCreate ();
++  ;
++  return 0;
++}
++_ACEOF
++if ac_fn_c_try_link "$LINENO"
++then :
++  case "$LIBEXT" in
++    dll) ac_cv_lib_soname_Xdamage=`$ac_cv_path_LDD conftest.exe | grep "Xdamage" | sed -e "s/dll.*/dll/"';2,$d'` ;;
++    dylib) ac_cv_lib_soname_Xdamage=`$OTOOL -L conftest$ac_exeext | grep "libXdamage\\.[0-9A-Za-z.]*dylib" | sed -e "s/^.*\/\(libXdamage\.[0-9A-Za-z.]*dylib\).*$/\1/"';2,$d'` ;;
++    *) ac_cv_lib_soname_Xdamage=`$READELF -d conftest$ac_exeext | grep "NEEDED.*libXdamage\\.$LIBEXT" | sed -e "s/^.*\\[\\(libXdamage\\.$LIBEXT[^	 ]*\\)\\].*$/\1/"';2,$d'`
++       if ${ac_cv_lib_soname_Xdamage:+false} :
++then :
++  ac_cv_lib_soname_Xdamage=`$LDD conftest$ac_exeext | grep "libXdamage\\.$LIBEXT" | sed -e "s/^.*\(libXdamage\.$LIBEXT[^	 ]*\).*$/\1/"';2,$d'`
++fi ;;
++  esac
++else case e in #(
++  e) ac_cv_lib_soname_Xdamage= ;;
++esac
++fi
++rm -f core conftest.err conftest.$ac_objext conftest.beam \
++    conftest$ac_exeext conftest.$ac_ext
++  LIBS=$ac_check_soname_save_LIBS ;;
++esac
++fi
++if ${ac_cv_lib_soname_Xdamage:+false} :
++then :
++  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: not found" >&5
++printf "%s\n" "not found" >&6; }
++
++else case e in #(
++  e) { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $ac_cv_lib_soname_Xdamage" >&5
++printf "%s\n" "$ac_cv_lib_soname_Xdamage" >&6; }
++
++printf "%s\n" "#define SONAME_LIBXDAMAGE \"$ac_cv_lib_soname_Xdamage\"" >>confdefs.h
++
++        ;;
++esac
++fi
++fi
++
++        as_fn_append wine_notices "|test "x$ac_cv_lib_soname_Xdamage" = "x""
++
+                 ac_fn_c_check_member "$LINENO" "XICCallback" "callback" "ac_cv_member_XICCallback_callback" "$xlib_includes
+ "
+ if test "x$ac_cv_member_XICCallback_callback" = xyes
+--- a/configure.ac
++++ b/configure.ac
+@@ -1411,6 +1411,13 @@ then
+         WINE_NOTICE_WITH(xcomposite,[test "x$ac_cv_lib_soname_Xcomposite" = "x"],
+                          [libxcomposite ${notice_platform}development files not found, Xcomposite won't be supported.])
+ 
++        dnl *** Check for X Damage extension
++        AC_CHECK_HEADER([X11/extensions/Xdamage.h],
++                        [WINE_CHECK_SONAME(Xdamage,XDamageCreate,,,[$X_LIBS])],,
++                        [$xlib_includes])
++        WINE_NOTICE([test "x$ac_cv_lib_soname_Xdamage" = "x"],
++                    [libxdamage ${notice_platform}development files not found, the last picture of a child window may be lost.])
++
+         dnl *** Check for XICCallback struct
+         AC_CHECK_MEMBERS([XICCallback.callback, XEvent.xcookie],,,[$xlib_includes])
+ 
+--- a/dlls/win32u/window.c
++++ b/dlls/win32u/window.c
+@@ -441,19 +441,43 @@ static void client_surface_present_locked( struct client_surface *surface )
+ 
+ void client_surface_present( struct client_surface *surface )
+ {
++    HWND hwnd = 0;
++
+     pthread_mutex_lock( &surfaces_lock );
+     if (surface->hwnd)
+     {
+         client_surface_present_locked( surface );
++        if (!surface->presented) hwnd = surface->hwnd;
+         surface->presented = TRUE;
+     }
+     pthread_mutex_unlock( &surfaces_lock );
++
++    if (hwnd)
++    {
++        /* from now on what GDI paints is behind it, and the thread of the window is to look after it too */
++        set_window_pixel_format( hwnd, -1, TRUE );
++        NtUserPostMessage( hwnd, WM_WINE_EXPOSECLIENTSURFACE, 0, 0 );
++    }
++}
++
++/* show the last pictures of a window again */
++void repeat_client_surfaces( HWND hwnd )
++{
++    struct client_surface *surface;
++
++    pthread_mutex_lock( &surfaces_lock );
++    LIST_FOR_EACH_ENTRY( surface, &client_surfaces, struct client_surface, entry )
++    {
++        if (surface->hwnd != hwnd || !surface->presented) continue;
++        TRACE( "%s\n", debugstr_client_surface( surface ) );
++        client_surface_present_locked( surface );
++    }
++    pthread_mutex_unlock( &surfaces_lock );
+ }
+ 
+ /* more or less of a window is seen than before, or somewhere else: show its last pictures again */
+ void expose_client_surfaces( HWND hwnd )
+ {
+-    struct client_surface *surface;
+     HRGN region;
+     RECT visible;
+ 
+@@ -463,15 +487,7 @@ void expose_client_surfaces( HWND hwnd )
+     /* it may be the window whose surface has what GDI painted around them */
+     update_surface_region( hwnd );
+     flush_window_surfaces( FALSE );
+-
+-    pthread_mutex_lock( &surfaces_lock );
+-    LIST_FOR_EACH_ENTRY( surface, &client_surfaces, struct client_surface, entry )
+-    {
+-        if (surface->hwnd != hwnd || !surface->presented) continue;
+-        TRACE( "%s\n", debugstr_client_surface( surface ) );
+-        client_surface_present_locked( surface );
+-    }
+-    pthread_mutex_unlock( &surfaces_lock );
++    repeat_client_surfaces( hwnd );
+ }
+ 
+ void client_surface_update( struct client_surface *surface )
+--- a/dlls/winex11.drv/init.c
++++ b/dlls/winex11.drv/init.c
+@@ -27,12 +27,16 @@
+ #include <stdarg.h>
+ #include <string.h>
+ #include <assert.h>
++#include <dlfcn.h>
+ 
+ #include "windef.h"
+ #include "winbase.h"
+ #include "winreg.h"
+ #include "x11drv.h"
+ #include "xcomposite.h"
++#ifdef SONAME_LIBXDAMAGE
++#include <X11/extensions/Xdamage.h>
++#endif
+ #include "wine/debug.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(x11drv);
+@@ -258,6 +262,91 @@ HRGN get_dc_monitor_region( HWND hwnd, HDC hdc )
+     return 0;
+ }
+ 
++/*
++ * A driver may bring a picture into the offscreen window after it has said that it is done, and then the picture
++ * before it was copied.  With a next one that is not seen, but the last one would be missing.  So the server tells
++ * the thread that has the window when something was drawn in it.
++ */
++#ifdef SONAME_LIBXDAMAGE
++
++#define MAKE_FUNCPTR(f) static typeof(f) * p##f;
++MAKE_FUNCPTR(XDamageQueryExtension)
++MAKE_FUNCPTR(XDamageCreate)
++MAKE_FUNCPTR(XDamageDestroy)
++MAKE_FUNCPTR(XDamageSubtract)
++#undef MAKE_FUNCPTR
++
++static BOOL use_xdamage;
++static XContext damage_context;
++
++static BOOL damage_notify( HWND hwnd, XEvent *xev )
++{
++    XDamageNotifyEvent *event = (XDamageNotifyEvent *)xev;
++
++    if (XFindContext( gdi_display, event->drawable, damage_context, (char **)&hwnd )) return FALSE;
++
++    /* before the copy and on the same connection, so that nothing drawn after it goes untold */
++    pXDamageSubtract( gdi_display, event->damage, None, None );
++    repeat_client_surfaces( hwnd );
++    return FALSE;
++}
++
++BOOL X11DRV_XDamage_Init(void)
++{
++    int event_base, error_base;
++    void *handle;
++
++    if (!usexcomposite || !(handle = dlopen( SONAME_LIBXDAMAGE, RTLD_NOW ))) return FALSE;
++#define LOAD_FUNCPTR(f) if (!(p##f = dlsym( handle, #f ))) goto failed
++    LOAD_FUNCPTR(XDamageQueryExtension);
++    LOAD_FUNCPTR(XDamageCreate);
++    LOAD_FUNCPTR(XDamageDestroy);
++    LOAD_FUNCPTR(XDamageSubtract);
++#undef LOAD_FUNCPTR
++    if (!pXDamageQueryExtension( gdi_display, &event_base, &error_base )) goto failed;
++    damage_context = XUniqueContext();
++    X11DRV_register_event_handler( event_base + XDamageNotify, damage_notify, "XDamageNotify" );
++    return use_xdamage = TRUE;
++
++failed:
++    TRACE( "no XDamage from %s\n", SONAME_LIBXDAMAGE );
++    dlclose( handle );
++    return FALSE;
++}
++
++static void client_surface_unwatch( struct x11drv_client_surface *surface )
++{
++    if (!surface->damage) return;
++    pXDamageDestroy( gdi_display, surface->damage );
++    XDeleteContext( gdi_display, surface->window, damage_context );
++    surface->damage = 0;
++}
++
++static void client_surface_update_watch( HWND hwnd, struct x11drv_client_surface *surface )
++{
++    struct x11drv_thread_data *data;
++
++    if (!use_xdamage) return;
++    if (!surface->client.offscreen) client_surface_unwatch( surface );
++    else if (!surface->damage && NtUserGetWindowThread( hwnd, NULL ) == GetCurrentThreadId() && (data = x11drv_init_thread_data()))
++    {
++        /* its events come to the display of the thread that creates it */
++        XSync( gdi_display, False );
++        XSaveContext( gdi_display, surface->window, damage_context, (char *)hwnd );
++        surface->damage = pXDamageCreate( data->display, surface->window, XDamageReportNonEmpty );
++        XSync( data->display, False );
++        TRACE( "%s damage %lx\n", debugstr_client_surface( &surface->client ), surface->damage );
++    }
++}
++
++#else
++
++BOOL X11DRV_XDamage_Init(void) { return FALSE; }
++static void client_surface_unwatch( struct x11drv_client_surface *surface ) {}
++static void client_surface_update_watch( HWND hwnd, struct x11drv_client_surface *surface ) {}
++
++#endif
++
+ static void x11drv_client_surface_destroy( struct client_surface *client )
+ {
+     struct x11drv_client_surface *surface = impl_from_client_surface( client );
+@@ -266,6 +355,7 @@ static void x11drv_client_surface_destroy( struct client_surface *client )
+     TRACE( "%s\n", debugstr_client_surface( client ) );
+ 
+     if (surface->colormap != default_colormap) XFreeColormap( gdi_display, surface->colormap );
++    client_surface_unwatch( surface );
+     if (surface->window) destroy_client_window( hwnd, surface->window );
+     if (surface->hdc_dst) NtGdiDeleteObjectApp( surface->hdc_dst );
+     if (surface->hdc_src) NtGdiDeleteObjectApp( surface->hdc_src );
+@@ -280,6 +370,7 @@ static void x11drv_client_surface_detach( struct client_surface *client )
+ 
+     TRACE( "%s\n", debugstr_client_surface( client ) );
+ 
++    client_surface_unwatch( surface );
+     if ((data = get_win_data( hwnd )))
+     {
+         detach_client_window( data, client_window );
+@@ -390,6 +481,7 @@ static void x11drv_client_surface_update( struct client_surface *client )
+ 
+     client_surface_update_geometry( hwnd, surface );
+     client_surface_update_offscreen( hwnd, surface );
++    client_surface_update_watch( hwnd, surface );
+     /* put into a window that is composed behind its children: only a new one can have the visual for it */
+     if (!surface->alpha && wants_alpha( hwnd, client->format )) InterlockedExchange( &client->lost, TRUE );
+ }
+@@ -403,7 +495,7 @@ static void X11DRV_client_surface_present( struct client_surface *client, HDC hd
+     HRGN region;
+ 
+     if (!hdc) return;
+-    window = X11DRV_get_whole_window( toplevel );
++    if (!(window = X11DRV_get_whole_window( toplevel ))) return;
+ 
+     /* if window is exclusive fullscreen, ignore the window region clipping rules */
+     if (hwnd == toplevel && NtUserGetPresentRect( toplevel, &rect, -1 /* raw dpi */ )) region = 0;
+--- a/dlls/winex11.drv/x11drv.h
++++ b/dlls/winex11.drv/x11drv.h
+@@ -365,6 +365,8 @@ struct x11drv_escape_get_drawable
+     RECT                     dc_rect;      /* DC rectangle relative to drawable */
+ };
+ 
++extern BOOL X11DRV_XDamage_Init(void);
++
+ struct x11drv_client_surface
+ {
+     struct client_surface client;
+@@ -372,6 +374,7 @@ struct x11drv_client_surface
+     Colormap colormap;
+     Window window;
+     BOOL alpha;             /* what is behind it shows where nothing is drawn */
++    XID damage;             /* tells when a picture has arrived in the offscreen window */
+ 
+     HDC hdc_src;
+     HDC hdc_dst;
+--- a/dlls/winex11.drv/x11drv_main.c
++++ b/dlls/winex11.drv/x11drv_main.c
+@@ -668,6 +668,7 @@ NTSTATUS __wine_unix_lib_init(void)
+ #ifdef SONAME_LIBXCOMPOSITE
+     X11DRV_XComposite_Init();
+ #endif
++    X11DRV_XDamage_Init();
+     x11drv_xinput2_load();
+ 
+     x11drv_init_keyboard( gdi_display );
+--- a/include/config.h.in
++++ b/include/config.h.in
+@@ -783,6 +783,9 @@
+ /* Define to the soname of the libXcursor library. */
+ #undef SONAME_LIBXCURSOR
+ 
++/* Define to the soname of the libXdamage library. */
++#undef SONAME_LIBXDAMAGE
++
+ /* Define to the soname of the libXext library. */
+ #undef SONAME_LIBXEXT
+ 
+--- a/include/wine/gdi_driver.h
++++ b/include/wine/gdi_driver.h
+@@ -288,6 +288,7 @@ W32KAPI void *client_surface_create( const struct client_surface_funcs *funcs, H
+ W32KAPI void client_surface_add_ref( struct client_surface *surface );
+ W32KAPI void client_surface_release( struct client_surface *surface );
+ W32KAPI void client_surface_present( struct client_surface *surface );
++W32KAPI void repeat_client_surfaces( HWND hwnd );
+ W32KAPI void update_client_surfaces( HWND hwnd );
+ W32KAPI void detach_client_surfaces( HWND hwnd );
+ 

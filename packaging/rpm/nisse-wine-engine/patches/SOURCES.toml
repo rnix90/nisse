@@ -381,7 +381,7 @@ author = "nisse"
 license = "LGPL-2.1-or-later"
 why = "A native program that runs .NET inside itself asks whether it can and brings a manager class of its own. Wine left the questions unanswered, and the database engine of Power BI ended."
 needed_by = "Power BI Desktop (its analysis engine), and other programs that host .NET"
-test = "probes/clrinfo.c (IsLoadable and IsLoaded)"
+test = "probes/clrinfo.c"
 engines = ["wine", "proton"]
 reviewed = "2026-12-29"
 
@@ -426,5 +426,71 @@ license = "LGPL-2.1-or-later"
 why = "The library with which a program hears who uses the cameras was missing, and a program that links to it did not start."
 needed_by = "Logitech G Hub"
 test = "probes/camwatch.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"
+
+[[patch]]
+file = "0039-msvcrt-floorf-and-ceilf-do-not-call-themselves.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "GCC made 32-bit floorf and ceilf out of math.h that call themselves for ever."
+needed_by = "the 32-bit dcomp.dll"
+test = "probes/dctree.cpp as a 32-bit program"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"
+
+[[patch]]
+file = "0040-dcomp-draw-trees-of-visuals.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs that put their window together with DirectComposition saw nothing, or were made to do without it."
+needed_by = "Office, Teams, new Outlook, Power BI Desktop, Logitech G Hub, browsers"
+test = "probes/dctree.cpp, probes/compose.c and probes/dcrace.cpp (a program that draws at the same time)"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"
+
+[[patch]]
+file = "0041-win32u-server-pictures-in-the-order-of-the-windows.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Windows with pictures of the graphics card did not cover each other as on Windows and were not shown again when they were uncovered."
+needed_by = "Power BI Desktop, and programs with several web pages in one window"
+test = "probes/siblings.cpp"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"
+
+[[patch]]
+file = "0042-winex11-copy-a-picture-when-it-has-arrived.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "The last picture of a child window was lost when the driver was slower than the copy."
+needed_by = "Power BI Desktop, and every program that draws a child window with the graphics card and then waits"
+test = "probes/lastframe.cpp, on a real desktop (Xvfb is never late)"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"
+
+[[patch]]
+file = "0043-win32u-tell-when-child-windows-are-put-in-another-order.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Nobody was told that child windows had changed their order."
+needed_by = "patch 0044, and programs that read the screen aloud"
+test = "probes/reorder.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"
+
+[[patch]]
+file = "0044-dcomp-see-through-pictures-in-the-order-of-the-windows.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Two see-through web pages on top of each other were shown in the wrong order."
+needed_by = "programs with several web pages in one window"
+test = "probes/siblings.cpp (windows of a browser, pictures with alpha)"
 engines = ["wine", "proton"]
 reviewed = "2026-12-30"

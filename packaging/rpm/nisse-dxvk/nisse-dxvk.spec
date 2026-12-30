@@ -55,6 +55,8 @@ unpack %{SOURCE5} subprojects/dxbc-spirv/submodules/spirv_headers
 sed -i "s/version : '3.2.1'/version : '3.2.1-nisse'/" meson.build
 
 %build
+# the flags of rpm are for programs of Linux, and the compiler for Windows does not know them all
+unset CFLAGS CXXFLAGS FFLAGS FCFLAGS LDFLAGS LT_SYS_LIBRARY_PATH
 for a in 64 32; do
     meson setup --cross-file build-win$a.txt --buildtype release --strip build$a
     meson compile -C build$a %{?_smp_mflags}

@@ -14,7 +14,7 @@
 
 Name:           nisse-wine-mono
 Version:        11.3.0
-Release:        1%{?dist}.nisse1
+Release:        2%{?dist}.nisse1
 Summary:        Runs the .NET part of Windows programs
 License:        GPL-2.0-or-later AND LGPL-2.1-only AND MIT AND BSD-4-Clause-UC AND MS-PL AND MPL-1.1
 URL:            https://gitlab.winehq.org/mono/wine-mono
@@ -37,6 +37,7 @@ Patch5:         0005-corlib-impersonate-zero-stops-impersonating.patch
 Patch6:         0006-mini-call-on-a-proxy-goes-to-the-object.patch
 Patch7:         0007-System-let-Windows-check-chains-of-certificates.patch
 Patch8:         0008-System.Data-OLE-DB-is-Microsofts-own-library.patch
+Patch9:         0009-corlib-cultures-that-are-not-in-the-table.patch
 BuildArch:      noarch
 ExclusiveArch:  x86_64 noarch
 
@@ -85,6 +86,9 @@ find %{buildroot}%{monodir} \( -name '*.dbg' -o -name '*.pdb' -o -name '*.debug'
 %{monodir}
 
 %changelog
+* Wed Dec 30 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.3.0-2
+- All languages and countries Windows knows, 95 more than before; Power BI Desktop stopped without one of them (N-927p)
+
 * Tue Dec 29 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.3.0-1
 - nisse's own Wine Mono: the windows of WPF programs are drawn, an object asked for by reference arrives, programs find the types of the Windows Runtime, databases are reached with OLE DB,
   and three faults that stopped programs with C++ in them, Affinity and Power BI Desktop, are gone (N-927p)

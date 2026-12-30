@@ -60,3 +60,10 @@ werflags	at first                     00000000 0
 
 # On purpose: DXVK does not take the buffers off the pipeline at a present as Windows does, so insisting that none is in use would hit programs that did nothing wrong.
 compswap	  with a buffer in use 00000000
+
+# GDI alone: a panel with WS_EX_TRANSPARENT that is shown again is painted last on Windows, and before its neighbor in front of it on Wine. Pictures of a graphics card are right.
+siblings	    red shown again                   rggg
+# A window in front that paints nothing at all: what was on the screen stays there on Wine, until the picture behind it is shown again. Windows has the window behind both there.
+siblings	    green made in front               rrrb
+siblings	    red painted again                 rrrb
+siblings	    green painted again               rrrb

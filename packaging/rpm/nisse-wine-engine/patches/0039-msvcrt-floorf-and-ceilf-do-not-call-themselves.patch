@@ -1,0 +1,23 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: include/msvcrt: Keep GCC from making floorf and ceilf call themselves.
+
+In a 32-bit program math.h defines floorf(x) as (float)floor(x). GCC knows that this is floorf(x), and made a function out of it that
+calls itself for ever. The 32-bit dcomp.dll hung there.
+---
+--- a/include/msvcrt/math.h
++++ b/include/msvcrt/math.h
+@@ -188,8 +188,14 @@ static inline float logf(float x) { return log(x); }
+ static inline float log10f(float x) { return log10(x); }
+ static inline float powf(float x, float y) { return pow(x, y); }
+ static inline float sqrtf(float x) { return sqrt(x); }
++#ifdef __GNUC__
++/* GCC knows that ceil() of a float is ceilf(), and would make functions of these that only call themselves */
++static inline float ceilf(float x) { double d = x; __asm__("" : "+m" (d)); return ceil(d); }
++static inline float floorf(float x) { double d = x; __asm__("" : "+m" (d)); return floor(d); }
++#else
+ static inline float ceilf(float x) { return ceil(x); }
+ static inline float floorf(float x) { return floor(x); }
++#endif
+ static inline float modff(float x, float *y) { double yd, ret = modf(x, &yd); *y = yd; return ret; }
+ static inline float fmodf(float x, float y) { return fmod(x, y); }
+ 

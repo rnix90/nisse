@@ -1,0 +1,2403 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: dcomp: Draw what a program composes with DirectComposition.
+
+IDCompositionDevice, Device2, Device3 and DesktopDevice now keep a tree of visuals and draw it at Commit() and whenever one of the
+swap chains in it gets a new picture: offsets, matrices, clips with round corners, opacity, the order of the visuals, and layers for
+what is blended as one. Office, Teams, the new Outlook, Power BI Desktop and every browser put their windows together with it.
+
+A thread of the library draws, with the Direct3D device of the program, which is protected from both using it at once. What lies in a
+swap chain comes from DXVK of nisse (IDXGIVkSwapChain, private interface IWineDXGICompositionSwapChain).
+
+NISSE_DCOMP=off in the environment turns it off for one program.
+
+Not here yet: surfaces, targets of other processes, the clock, and effects.
+---
+--- a/dlls/dcomp/Makefile.in
++++ b/dlls/dcomp/Makefile.in
+@@ -1,5 +1,6 @@
+ MODULE    = dcomp.dll
+ IMPORTS   = combase uuid user32 gdi32 d3d11 d2d1 dxgi
++DELAYIMPORTS = d3dcompiler
+ 
+ VER_PRODUCTVERSION = 10,0,14393,0
+ 
+@@ -11,6 +12,7 @@ SOURCES = \
+ 	clip.c \
+ 	compositor.c \
+ 	controller.c \
++	dcdraw.c \
+ 	dcvisual.c \
+ 	device.c \
+ 	effect.c \
+--- /dev/null
++++ b/dlls/dcomp/dcdraw.c
+@@ -0,0 +1,1379 @@
++/*
++ * DirectComposition: the committed trees drawn onto their windows
++ *
++ * Copyright 2026 Bert (nisse)
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++#include <float.h>
++#include <math.h>
++#include <stdarg.h>
++
++#define COBJMACROS
++#include "windef.h"
++#include "winbase.h"
++#include "wingdi.h"
++#include "winuser.h"
++
++#include "private.h"
++#include "d3dcompiler.h"
++#include "dxgi1_6.h"
++#include "d3d11_4.h"
++/* what the other interfaces of dxgi's own speak of, which is not for here */
++struct wined3d_device_parent;
++struct wined3d_resource;
++struct wined3d_texture;
++#include "wine/winedxgi.h"
++
++WINE_DEFAULT_DEBUG_CHANNEL(dcomp);
++
++/*
++ * A commit turns the tree of a target into a list of things to draw, the scene.  What an application changes after
++ * that is not seen before its next commit.
++ *
++ * A thread draws the scenes, and nobody else, at most once in a frame of the display: after a commit, when a swap
++ * chain in a scene has a new picture (which needs no commit, as on Windows), and when the window has another size.
++ *
++ * Locks: dc_lock() for the trees, the scenes and the list of outputs.  It is never held while something is drawn, as
++ * the application may hold the lock of its Direct3D device when it calls in here.  What only the thread uses needs
++ * no lock.
++ */
++
++/*** pictures ***/
++
++/* what visuals show: one for each object that is the content of a visual, however many show it */
++struct dc_content
++{
++    struct list entry;                  /* in contents, under contents_cs */
++    LONG ref;
++    IUnknown *object;
++    IDXGISwapChain1 *swapchain;
++    IDXGISwapChain2 *swapchain2;
++    IWineDXGICompositionSwapChain *composition;
++    struct mirror mirror;               /* on another device than its own; for the thread */
++};
++
++static struct list contents = LIST_INIT( contents );
++static CRITICAL_SECTION contents_cs;
++static CRITICAL_SECTION_DEBUG contents_cs_debug =
++{
++    0, 0, &contents_cs,
++    { &contents_cs_debug.ProcessLocksList, &contents_cs_debug.ProcessLocksList },
++      0, 0, { (DWORD_PTR)(__FILE__ ": contents_cs") }
++};
++static CRITICAL_SECTION contents_cs = { &contents_cs_debug, -1, 0, 0, 0, 0 };
++
++/* set when there may be something to draw */
++static HANDLE wake_event;
++
++/* called by the swap chain, with a lock of its own held: nothing else may be done here */
++static void WINAPI content_presented( void *context )
++{
++    if (wake_event) SetEvent( wake_event );
++}
++
++static void content_add_ref( struct dc_content *content )
++{
++    InterlockedIncrement( &content->ref );
++}
++
++void dc_content_release( struct dc_content *content )
++{
++    if (!content) return;
++    EnterCriticalSection( &contents_cs );
++    if (InterlockedDecrement( &content->ref ))
++    {
++        LeaveCriticalSection( &contents_cs );
++        return;
++    }
++    list_remove( &content->entry );
++    LeaveCriticalSection( &contents_cs );
++
++    if (content->composition)
++    {
++        IWineDXGICompositionSwapChain_remove_present_callback( content->composition, content_presented, content );
++        IWineDXGICompositionSwapChain_Release( content->composition );
++    }
++    mirror_release( &content->mirror );
++    if (content->swapchain2) IDXGISwapChain2_Release( content->swapchain2 );
++    if (content->swapchain) IDXGISwapChain1_Release( content->swapchain );
++    IUnknown_Release( content->object );
++    free( content );
++}
++
++/* The thread draws with the device of the application, which may use it at the same time.  On Windows the composition is
++ * made elsewhere, so the application sees no need to have its device protected. */
++static void protect_device( IDXGISwapChain1 *swapchain )
++{
++    ID3D11Multithread *multithread;
++    ID3D11DeviceContext *context;
++    ID3D11Device *device;
++
++    if (FAILED(IDXGISwapChain1_GetDevice( swapchain, &IID_ID3D11Device, (void **)&device ))) return;
++    ID3D11Device_GetImmediateContext( device, &context );
++    /* ID3D11Multithread has the same id */
++    if (SUCCEEDED(ID3D11DeviceContext_QueryInterface( context, &IID_ID3D10Multithread, (void **)&multithread )))
++    {
++        ID3D11Multithread_SetMultithreadProtected( multithread, TRUE );
++        ID3D11Multithread_Release( multithread );
++    }
++    else WARN( "device %p cannot be protected.\n", device );
++    ID3D11DeviceContext_Release( context );
++    ID3D11Device_Release( device );
++}
++
++HRESULT dc_content_create( IUnknown *object, struct dc_content **out )
++{
++    struct dc_content *content;
++    HRESULT hr = S_OK;
++
++    *out = NULL;
++    EnterCriticalSection( &contents_cs );
++    LIST_FOR_EACH_ENTRY( content, &contents, struct dc_content, entry )
++    {
++        if (content->object != object) continue;
++        content_add_ref( content );
++        LeaveCriticalSection( &contents_cs );
++        *out = content;
++        return S_OK;
++    }
++
++    if (!(content = calloc( 1, sizeof(*content) )))
++    {
++        LeaveCriticalSection( &contents_cs );
++        return E_OUTOFMEMORY;
++    }
++    content->ref = 1;
++    content->object = object;
++    IUnknown_AddRef( content->object );
++    list_add_tail( &contents, &content->entry );
++
++    if (dc_window_surface_hwnd( object ))
++        FIXME( "window %p is not drawn in a visual.\n", dc_window_surface_hwnd( object ) );
++    else if (SUCCEEDED(IUnknown_QueryInterface( object, &IID_IDXGISwapChain1, (void **)&content->swapchain )) &&
++             SUCCEEDED(IUnknown_QueryInterface( object, &IID_IWineDXGICompositionSwapChain, (void **)&content->composition )))
++    {
++        IUnknown_QueryInterface( object, &IID_IDXGISwapChain2, (void **)&content->swapchain2 );
++        protect_device( content->swapchain );
++        hr = IWineDXGICompositionSwapChain_add_present_callback( content->composition, content_presented, content );
++    }
++    else
++    {
++        WARN( "%p is no picture.\n", object );
++        hr = E_INVALIDARG;
++    }
++    LeaveCriticalSection( &contents_cs );
++
++    if (FAILED(hr)) dc_content_release( content );
++    else *out = content;
++    return hr;
++}
++
++/* how often it has a new picture; 0 before the first */
++static UINT content_version( struct dc_content *content )
++{
++    IDXGISurface *surface = NULL;
++    UINT version = 0;
++
++    if (!content->composition) return 0;
++    if (IWineDXGICompositionSwapChain_get_presented( content->composition, &surface, &version ) != S_OK) version = 0;
++    if (surface) IDXGISurface_Release( surface );
++    return version;
++}
++
++struct picture_info
++{
++    ID3D11ShaderResourceView *view;
++    UINT width, height, version;
++    BOOL opaque;                        /* its alpha does not count */
++    BOOL linear;                        /* numbers are light and not what the display gets */
++    D2D_MATRIX_3X2_F matrix;            /* of the swap chain itself */
++};
++
++/* the picture as a texture of the device; S_FALSE when there is none yet */
++static HRESULT content_get_picture( struct dc_content *content, ID3D11Device *device, struct picture_info *info )
++{
++    DXGI_MATRIX_3X2_F matrix;
++    DXGI_SWAP_CHAIN_DESC1 desc;
++    ID3D11Texture2D *texture, *mirror;
++    D3D11_TEXTURE2D_DESC texture_desc;
++    IDXGISurface *surface;
++    ID3D11Device *own;
++    HRESULT hr;
++
++    memset( info, 0, sizeof(*info) );
++    if (!content->composition) return S_FALSE;
++    if (IWineDXGICompositionSwapChain_get_presented( content->composition, &surface, &info->version ) != S_OK)
++        return S_FALSE;
++    hr = IDXGISurface_QueryInterface( surface, &IID_ID3D11Texture2D, (void **)&texture );
++    IDXGISurface_Release( surface );
++    if (FAILED(hr)) return hr;
++
++    ID3D11Texture2D_GetDevice( texture, &own );
++    ID3D11Device_Release( own );
++    if (own != device)
++    {
++        hr = mirror_texture( &content->mirror, texture, info->version, device, &mirror );
++        ID3D11Texture2D_Release( texture );
++        if (FAILED(hr)) return hr;
++        texture = mirror;
++        ID3D11Texture2D_AddRef( texture );
++    }
++
++    ID3D11Texture2D_GetDesc( texture, &texture_desc );
++    info->width = texture_desc.Width;
++    info->height = texture_desc.Height;
++    info->linear = texture_desc.Format == DXGI_FORMAT_R16G16B16A16_FLOAT;
++    info->opaque = FAILED(IDXGISwapChain1_GetDesc1( content->swapchain, &desc )) ||
++                   desc.AlphaMode != DXGI_ALPHA_MODE_PREMULTIPLIED;
++    info->matrix._11 = info->matrix._22 = 1.0f;
++    if (content->swapchain2 && SUCCEEDED(IDXGISwapChain2_GetMatrixTransform( content->swapchain2, &matrix )))
++        memcpy( &info->matrix, &matrix, sizeof(matrix) );
++
++    hr = ID3D11Device_CreateShaderResourceView( device, (ID3D11Resource *)texture, NULL, &info->view );
++    ID3D11Texture2D_Release( texture );
++    if (FAILED(hr)) WARN( "no view of the picture of %p, hr %#lx.\n", content->object, hr );
++    return hr;
++}
++
++/*** scenes ***/
++
++#define MAX_SHAPES 4
++
++/* a clip that is no upright rectangle on the window */
++struct clip_shape
++{
++    D2D_MATRIX_3X2_F inverse;           /* from the window to the space of the rectangle */
++    D2D_RECT_F rect;
++    float radii[8];                     /* x and y of top left, top right, bottom left, bottom right */
++};
++
++struct clip_state
++{
++    D2D_RECT_F bounds;                  /* on the window */
++    unsigned int count;
++    struct clip_shape shapes[MAX_SHAPES];
++};
++
++enum op_type
++{
++    OP_DRAW,                            /* a picture */
++    OP_PUSH_LAYER,                      /* what follows is drawn into a picture of its own */
++    OP_POP_LAYER,                       /* which is drawn with the opacity */
++};
++
++struct dc_op
++{
++    enum op_type type;
++    struct dc_content *content;
++    D2D_MATRIX_3X2_F matrix;
++    float opacity;
++    BOOL nearest;
++    struct clip_state clip;
++    UINT version;                       /* of the content when it was drawn; for the thread */
++};
++
++struct dc_scene
++{
++    LONG ref;
++    struct dc_op *ops;
++    unsigned int count, size, pictures;
++    BOOL failed;
++};
++
++static struct dc_op *scene_add( struct dc_scene *scene, enum op_type type )
++{
++    struct dc_op *op;
++
++    if (scene->count == scene->size)
++    {
++        unsigned int size = max( 8, scene->size * 2 );
++
++        if (!(op = realloc( scene->ops, size * sizeof(*op) )))
++        {
++            scene->failed = TRUE;
++            return NULL;
++        }
++        scene->ops = op;
++        scene->size = size;
++    }
++    op = &scene->ops[scene->count++];
++    memset( op, 0, sizeof(*op) );
++    op->type = type;
++    return op;
++}
++
++static void scene_release( struct dc_scene *scene )
++{
++    unsigned int i;
++
++    if (!scene || InterlockedDecrement( &scene->ref )) return;
++    for (i = 0; i < scene->count; i++) dc_content_release( scene->ops[i].content );
++    free( scene->ops );
++    free( scene );
++}
++
++/* row vectors: out = a, then b */
++static void matrix_multiply( D2D_MATRIX_3X2_F *out, const D2D_MATRIX_3X2_F *a, const D2D_MATRIX_3X2_F *b )
++{
++    D2D_MATRIX_3X2_F r;
++
++    r._11 = a->_11 * b->_11 + a->_12 * b->_21;
++    r._12 = a->_11 * b->_12 + a->_12 * b->_22;
++    r._21 = a->_21 * b->_11 + a->_22 * b->_21;
++    r._22 = a->_21 * b->_12 + a->_22 * b->_22;
++    r._31 = a->_31 * b->_11 + a->_32 * b->_21 + b->_31;
++    r._32 = a->_31 * b->_12 + a->_32 * b->_22 + b->_32;
++    *out = r;
++}
++
++static BOOL matrix_invert( D2D_MATRIX_3X2_F *out, const D2D_MATRIX_3X2_F *m )
++{
++    float det = m->_11 * m->_22 - m->_12 * m->_21;
++
++    if (fabsf( det ) < 1e-12f) return FALSE;
++    out->_11 = m->_22 / det;
++    out->_12 = -m->_12 / det;
++    out->_21 = -m->_21 / det;
++    out->_22 = m->_11 / det;
++    out->_31 = (m->_21 * m->_32 - m->_22 * m->_31) / det;
++    out->_32 = (m->_12 * m->_31 - m->_11 * m->_32) / det;
++    return TRUE;
++}
++
++/* whether an upright rectangle stays one */
++static BOOL matrix_is_upright( const D2D_MATRIX_3X2_F *m )
++{
++    return (!m->_12 && !m->_21) || (!m->_11 && !m->_22);
++}
++
++static void matrix_bounds( const D2D_MATRIX_3X2_F *m, const D2D_RECT_F *rect, D2D_RECT_F *out )
++{
++    /* a clip that clips nothing on a side has infinity there, or nearly */
++    static const float limit = 1e6f;
++    float x[2] = {max( rect->left, -limit ), min( rect->right, limit )}, px, py;
++    float y[2] = {max( rect->top, -limit ), min( rect->bottom, limit )};
++    unsigned int i;
++
++    out->left = out->top = FLT_MAX;
++    out->right = out->bottom = -FLT_MAX;
++    for (i = 0; i < 4; i++)
++    {
++        px = x[i & 1] * m->_11 + y[i >> 1] * m->_21 + m->_31;
++        py = x[i & 1] * m->_12 + y[i >> 1] * m->_22 + m->_32;
++        out->left = min( out->left, px );
++        out->right = max( out->right, px );
++        out->top = min( out->top, py );
++        out->bottom = max( out->bottom, py );
++    }
++}
++
++static BOOL clip_add( struct clip_state *clip, const D2D_MATRIX_3X2_F *matrix, const D2D_RECT_F *rect, const float *radii )
++{
++    struct clip_shape *shape;
++    BOOL round = FALSE;
++    D2D_RECT_F bounds;
++    unsigned int i;
++
++    if (!(rect->left < rect->right) || !(rect->top < rect->bottom)) return FALSE;
++    matrix_bounds( matrix, rect, &bounds );
++    clip->bounds.left = max( clip->bounds.left, bounds.left );
++    clip->bounds.top = max( clip->bounds.top, bounds.top );
++    clip->bounds.right = min( clip->bounds.right, bounds.right );
++    clip->bounds.bottom = min( clip->bounds.bottom, bounds.bottom );
++    TRACE( "%.8e,%.8e - %.8e,%.8e.\n", clip->bounds.left, clip->bounds.top, clip->bounds.right, clip->bounds.bottom );
++    if (clip->bounds.left >= clip->bounds.right || clip->bounds.top >= clip->bounds.bottom) return FALSE;
++
++    for (i = 0; radii && i < 4; i++) if (radii[2 * i] > 0.0f && radii[2 * i + 1] > 0.0f) round = TRUE;
++    if (!round && matrix_is_upright( matrix )) return TRUE;
++    if (clip->count == MAX_SHAPES)
++    {
++        FIXME( "more than %u clips in each other that are no upright rectangles.\n", MAX_SHAPES );
++        return TRUE;
++    }
++    shape = &clip->shapes[clip->count];
++    if (!matrix_invert( &shape->inverse, matrix )) return FALSE;
++    shape->rect.left = max( rect->left, -1e6f );
++    shape->rect.top = max( rect->top, -1e6f );
++    shape->rect.right = min( rect->right, 1e6f );
++    shape->rect.bottom = min( rect->bottom, 1e6f );
++    if (round) memcpy( shape->radii, radii, sizeof(shape->radii) );
++    else memset( shape->radii, 0, sizeof(shape->radii) );
++    clip->count++;
++    return TRUE;
++}
++
++/* what a visual takes from the one it is in where it says "inherit" */
++struct inherited
++{
++    float opacity;
++    BOOL nearest;
++    BOOL multiply;                      /* an opacity counts for each picture and not for all of them together */
++};
++
++/* called with dc_lock() held */
++static void scene_add_visual( struct dc_scene *scene, struct dc_visual *visual, const D2D_MATRIX_3X2_F *parent,
++                              const struct clip_state *parent_clip, struct inherited inherited )
++{
++    D2D_MATRIX_3X2_F matrix, offset = {{{1, 0, 0, 1, 0, 0}}}, effect;
++    struct clip_state clip = *parent_clip;
++    struct dc_visual *child;
++    float opacity = 1.0f, radii[8];
++    BOOL layer = FALSE;
++    struct dc_op *op;
++    D2D_RECT_F rect;
++
++    if (visual->interpolation_mode != DCOMPOSITION_BITMAP_INTERPOLATION_MODE_INHERIT)
++        inherited.nearest = visual->interpolation_mode == DCOMPOSITION_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR;
++    if (visual->opacity_mode != DCOMPOSITION_OPACITY_MODE_INHERIT)
++        inherited.multiply = visual->opacity_mode == DCOMPOSITION_OPACITY_MODE_MULTIPLY;
++    if (visual->composite_mode == DCOMPOSITION_COMPOSITE_MODE_DESTINATION_INVERT ||
++        visual->composite_mode == DCOMPOSITION_COMPOSITE_MODE_MIN_BLEND)
++        FIXME( "composite mode %#x is drawn as source over.\n", visual->composite_mode );
++
++    dc_visual_get_transform( visual, &matrix );
++    offset._31 = visual->offset_x;
++    offset._32 = visual->offset_y;
++    matrix_multiply( &matrix, &matrix, &offset );
++    if (dc_visual_get_effect( visual, &effect, &opacity )) matrix_multiply( &matrix, &matrix, &effect );
++    matrix_multiply( &matrix, &matrix, parent );
++
++    if (opacity <= 0.0f) return;
++    opacity = min( opacity, 1.0f );
++    if (dc_visual_get_clip( visual, &rect, radii ) && !clip_add( &clip, &matrix, &rect, radii )) return;
++
++    if (opacity < 1.0f)
++    {
++        layer = !inherited.multiply && !list_empty( &visual->children );
++        if (!layer) inherited.opacity *= opacity;
++        else
++        {
++            if (!(op = scene_add( scene, OP_PUSH_LAYER ))) return;
++            op->clip = clip;
++            /* what it is drawn with is told when it is done */
++        }
++    }
++    if (visual->picture && (op = scene_add( scene, OP_DRAW )))
++    {
++        content_add_ref( (op->content = visual->picture) );
++        op->matrix = matrix;
++        op->opacity = layer ? 1.0f : inherited.opacity;
++        op->nearest = inherited.nearest;
++        op->clip = clip;
++        scene->pictures++;
++    }
++    {
++        struct inherited children = inherited;
++
++        if (layer) children.opacity = 1.0f;
++        LIST_FOR_EACH_ENTRY( child, &visual->children, struct dc_visual, entry )
++            scene_add_visual( scene, child, &matrix, &clip, children );
++    }
++    if (layer && (op = scene_add( scene, OP_POP_LAYER )))
++    {
++        op->opacity = opacity * inherited.opacity;
++        op->clip.bounds = clip.bounds;  /* the shapes were applied to what is in it */
++    }
++}
++
++static struct dc_scene *scene_create( struct dc_visual *root )
++{
++    static const D2D_MATRIX_3X2_F identity = {{{1, 0, 0, 1, 0, 0}}};
++    struct clip_state clip = {{-FLT_MAX, -FLT_MAX, FLT_MAX, FLT_MAX}};
++    struct inherited inherited = {1.0f, FALSE, FALSE};
++    struct dc_scene *scene;
++
++    if (!(scene = calloc( 1, sizeof(*scene) ))) return NULL;
++    scene->ref = 1;
++    if (root) scene_add_visual( scene, root, &identity, &clip, inherited );
++    if (scene->failed)
++    {
++        scene_release( scene );
++        return NULL;
++    }
++    return scene;
++}
++
++/*** drawing ***/
++
++static const char shader_code[] =
++    "cbuffer constants : register(b0)\n"
++    "{\n"
++    "    float4 to_x, to_y;\n"          /* from the corners of the picture to the window */
++    "    float opacity, opaque, light, count;\n"
++    "    float4 shapes[20];\n"
++    "};\n"
++    "Texture2D picture : register(t0);\n"
++    "SamplerState how : register(s0);\n"
++    "struct corner { float4 position : SV_Position; float2 uv : TEXCOORD; };\n"
++    "corner vs(uint id : SV_VertexID)\n"
++    "{\n"
++    "    corner o;\n"
++    "    o.uv = float2(id == 1 || id == 3 ? 1.0 : 0.0, id == 2 || id == 3 ? 1.0 : 0.0);\n"
++    "    o.position = float4(dot(float3(o.uv, 1.0), to_x.xyz), dot(float3(o.uv, 1.0), to_y.xyz), 0.0, 1.0);\n"
++    "    return o;\n"
++    "}\n"
++    /* how much of a pixel is inside of a rectangle with round corners; a corner may be larger than half of it */
++    "float cut(float distance, float2 d, float2 r)\n"          /* d: how far it is into the corner */
++    "{\n"
++    "    if (r.x > 0.0 && r.y > 0.0 && d.x > 0.0 && d.y > 0.0)\n"
++    "        return min(distance, (1.0 - length(d / r)) * min(r.x, r.y));\n"
++    "    return distance;\n"
++    "}\n"
++    "float inside(float2 where, float4 inverse_x, float4 inverse_y, float4 rect, float4 top, float4 bottom)\n"
++    "{\n"
++    "    float2 p = float2(dot(float3(where, 1.0), inverse_x.xyz), dot(float3(where, 1.0), inverse_y.xyz));\n"
++    "    float2 a = p - rect.xy, b = rect.zw - p;\n"            /* how far it is from the sides */
++    "    float distance = min(min(a.x, a.y), min(b.x, b.y));\n"
++    "    distance = cut(distance, top.xy - a, top.xy);\n"
++    "    distance = cut(distance, float2(top.z - b.x, top.w - a.y), top.zw);\n"
++    "    distance = cut(distance, float2(bottom.x - a.x, bottom.y - b.y), bottom.xy);\n"
++    "    distance = cut(distance, bottom.zw - b, bottom.zw);\n"
++    "    return saturate(distance / max(fwidth(distance), 0.0001) + 0.5);\n"
++    "}\n"
++    "float4 ps(corner i) : SV_Target\n"
++    "{\n"
++    "    float4 color = picture.Sample(how, i.uv);\n"
++    "    float2 p = i.position.xy;\n"
++    "    if (opaque > 0.0) color.a = 1.0;\n"
++    "    if (light > 0.0)\n"
++    "    {\n"
++    "        float3 c = saturate(color.rgb / max(color.a, 0.0001));\n"
++    "        c = c <= 0.0031308 ? c * 12.92 : 1.055 * pow(abs(c), 1.0 / 2.4) - 0.055;\n"
++    "        color.rgb = c * color.a;\n"
++    "    }\n"
++    "    color *= opacity;\n"
++    "    if (count > 0.5) color *= inside(p, shapes[0], shapes[1], shapes[2], shapes[3], shapes[4]);\n"
++    "    if (count > 1.5) color *= inside(p, shapes[5], shapes[6], shapes[7], shapes[8], shapes[9]);\n"
++    "    if (count > 2.5) color *= inside(p, shapes[10], shapes[11], shapes[12], shapes[13], shapes[14]);\n"
++    "    if (count > 3.5) color *= inside(p, shapes[15], shapes[16], shapes[17], shapes[18], shapes[19]);\n"
++    "    return color;\n"
++    "}\n";
++
++struct shader_constants
++{
++    float to_x[4], to_y[4];
++    float opacity, opaque, light, count;
++    float shapes[MAX_SHAPES][5][4];
++};
++
++/* what is needed to draw with a device */
++struct drawer
++{
++    ID3D11Device *device;
++    ID3DDeviceContextState *state;
++    ID3D11VertexShader *vs;
++    ID3D11PixelShader *ps;
++    ID3D11Buffer *constants;
++    ID3D11SamplerState *linear, *nearest;
++    ID3D11BlendState *blend;
++    ID3D11RasterizerState *rasterizer;
++};
++
++struct layer
++{
++    ID3D11Texture2D *texture;
++    ID3D11RenderTargetView *target;
++    ID3D11ShaderResourceView *view;
++};
++
++#define MAX_LAYERS 8
++
++/* the window of a target, and what is drawn on it */
++struct dc_output
++{
++    LONG ref;
++    struct list entry;                  /* in outputs, under dc_lock() */
++    HWND hwnd;
++    BOOL topmost;
++    BOOL closed;                        /* the target is gone; under dc_lock() */
++    BOOL changed;                       /* it has to be drawn; under dc_lock() */
++    struct dc_scene *scene;             /* the committed one; under dc_lock() */
++
++    /* for the thread */
++    struct drawer drawer;
++    IDXGISwapChain1 *swapchain;
++    struct picture *picture;            /* instead of a swap chain, for some windows (picture.c) */
++    UINT width, height;
++    struct layer layers[MAX_LAYERS];
++    struct layer background;            /* what the application painted on the window itself */
++    HDC background_dc;                  /* and as it was when the window was not covered yet */
++    HBITMAP background_bitmap;
++    DWORD *background_bits;
++    UINT background_width, background_height;
++};
++
++static struct list outputs = LIST_INIT( outputs );
++
++/* finished commits, for WaitForCommitCompletion */
++static LONG commits_made, commits_done;
++static SRWLOCK commits_lock = SRWLOCK_INIT;
++static CONDITION_VARIABLE commits_cv = CONDITION_VARIABLE_INIT;
++
++static void layer_release( struct layer *layer )
++{
++    if (layer->view) ID3D11ShaderResourceView_Release( layer->view );
++    if (layer->target) ID3D11RenderTargetView_Release( layer->target );
++    if (layer->texture) ID3D11Texture2D_Release( layer->texture );
++    memset( layer, 0, sizeof(*layer) );
++}
++
++static HRESULT layer_create( ID3D11Device *device, UINT width, UINT height, struct layer *layer )
++{
++    D3D11_TEXTURE2D_DESC desc = {0};
++    HRESULT hr;
++
++    desc.Width = width;
++    desc.Height = height;
++    desc.MipLevels = desc.ArraySize = 1;
++    desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
++    desc.SampleDesc.Count = 1;
++    desc.Usage = D3D11_USAGE_DEFAULT;
++    desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
++    hr = ID3D11Device_CreateTexture2D( device, &desc, NULL, &layer->texture );
++    if (SUCCEEDED(hr)) hr = ID3D11Device_CreateRenderTargetView( device, (ID3D11Resource *)layer->texture, NULL, &layer->target );
++    if (SUCCEEDED(hr)) hr = ID3D11Device_CreateShaderResourceView( device, (ID3D11Resource *)layer->texture, NULL, &layer->view );
++    if (FAILED(hr)) layer_release( layer );
++    return hr;
++}
++
++static void drawer_release( struct drawer *drawer )
++{
++    if (drawer->rasterizer) ID3D11RasterizerState_Release( drawer->rasterizer );
++    if (drawer->blend) ID3D11BlendState_Release( drawer->blend );
++    if (drawer->nearest) ID3D11SamplerState_Release( drawer->nearest );
++    if (drawer->linear) ID3D11SamplerState_Release( drawer->linear );
++    if (drawer->constants) ID3D11Buffer_Release( drawer->constants );
++    if (drawer->ps) ID3D11PixelShader_Release( drawer->ps );
++    if (drawer->vs) ID3D11VertexShader_Release( drawer->vs );
++    if (drawer->state) ID3DDeviceContextState_Release( drawer->state );
++    if (drawer->device) ID3D11Device_Release( drawer->device );
++    memset( drawer, 0, sizeof(*drawer) );
++}
++
++static HRESULT get_shaders( ID3DBlob **vs, ID3DBlob **ps )
++{
++    static ID3DBlob *compiled_vs, *compiled_ps;     /* kept; only the thread comes here */
++    ID3DBlob *errors = NULL;
++    HRESULT hr = S_OK;
++
++    if (!compiled_vs) hr = D3DCompile( shader_code, sizeof(shader_code) - 1, "dcomp", NULL, NULL, "vs", "vs_4_0", 0, 0, &compiled_vs, &errors );
++    if (SUCCEEDED(hr) && !compiled_ps)
++        hr = D3DCompile( shader_code, sizeof(shader_code) - 1, "dcomp", NULL, NULL, "ps", "ps_4_0", 0, 0, &compiled_ps, &errors );
++    if (FAILED(hr)) ERR( "no shaders, hr %#lx: %s\n", hr, errors ? (char *)ID3D10Blob_GetBufferPointer( errors ) : "" );
++    if (errors) ID3D10Blob_Release( errors );
++    *vs = compiled_vs;
++    *ps = compiled_ps;
++    return hr;
++}
++
++static HRESULT drawer_create( ID3D11Device *device, struct drawer *drawer )
++{
++    D3D11_BUFFER_DESC buffer = {sizeof(struct shader_constants), D3D11_USAGE_DEFAULT, D3D11_BIND_CONSTANT_BUFFER};
++    D3D11_RASTERIZER_DESC rasterizer = {D3D11_FILL_SOLID, D3D11_CULL_NONE};
++    D3D11_SAMPLER_DESC sampler = {0};
++    D3D11_BLEND_DESC blend = {0};
++    ID3DBlob *vs, *ps;
++    HRESULT hr;
++
++    C_ASSERT( !(sizeof(struct shader_constants) & 15) );
++
++    if (FAILED(hr = get_shaders( &vs, &ps ))) return hr;
++    drawer->device = device;
++    ID3D11Device_AddRef( drawer->device );
++
++    sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
++    sampler.ComparisonFunc = D3D11_COMPARISON_NEVER;
++    sampler.MaxLOD = D3D11_FLOAT32_MAX;
++    rasterizer.ScissorEnable = TRUE;
++    rasterizer.DepthClipEnable = TRUE;
++    blend.RenderTarget[0].BlendEnable = TRUE;
++    blend.RenderTarget[0].SrcBlend = blend.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
++    blend.RenderTarget[0].DestBlend = blend.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA;
++    blend.RenderTarget[0].BlendOp = blend.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
++    blend.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
++
++    hr = ID3D11Device_CreateVertexShader( device, ID3D10Blob_GetBufferPointer( vs ), ID3D10Blob_GetBufferSize( vs ), NULL, &drawer->vs );
++    if (SUCCEEDED(hr)) hr = ID3D11Device_CreatePixelShader( device, ID3D10Blob_GetBufferPointer( ps ), ID3D10Blob_GetBufferSize( ps ), NULL, &drawer->ps );
++    if (SUCCEEDED(hr)) hr = ID3D11Device_CreateBuffer( device, &buffer, NULL, &drawer->constants );
++    sampler.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
++    if (SUCCEEDED(hr)) hr = ID3D11Device_CreateSamplerState( device, &sampler, &drawer->linear );
++    sampler.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT;
++    if (SUCCEEDED(hr)) hr = ID3D11Device_CreateSamplerState( device, &sampler, &drawer->nearest );
++    if (SUCCEEDED(hr)) hr = ID3D11Device_CreateBlendState( device, &blend, &drawer->blend );
++    if (SUCCEEDED(hr)) hr = ID3D11Device_CreateRasterizerState( device, &rasterizer, &drawer->rasterizer );
++    if (FAILED(hr))
++    {
++        WARN( "device %p cannot draw, hr %#lx.\n", device, hr );
++        drawer_release( drawer );
++    }
++    return hr;
++}
++
++/* called by the thread: the window shows again what the application paints on it */
++static void output_release_window( struct dc_output *output )
++{
++    BOOL shown = output->swapchain || output->picture;
++    unsigned int i;
++
++    for (i = 0; i < MAX_LAYERS; i++) layer_release( &output->layers[i] );
++    layer_release( &output->background );
++    if (output->background_dc) DeleteDC( output->background_dc );
++    if (output->background_bitmap) DeleteObject( output->background_bitmap );
++    output->background_dc = 0;
++    output->background_bitmap = 0;
++    output->background_width = output->background_height = 0;
++    if (output->swapchain) IDXGISwapChain1_Release( output->swapchain );
++    output->swapchain = NULL;
++    picture_destroy( output->picture );
++    output->picture = NULL;
++    drawer_release( &output->drawer );
++    output->width = output->height = 0;
++    if (shown && IsWindow( output->hwnd )) RedrawWindow( output->hwnd, NULL, 0, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME );
++}
++
++static void output_release( struct dc_output *output )
++{
++    if (InterlockedDecrement( &output->ref )) return;
++    scene_release( output->scene );
++    free( output );
++}
++
++/* What the application painted on the window is seen where the scene is transparent.  Once there is a swap chain on the
++ * window its painting cannot be read any more, so this is done before, and again only when the window was bare in between. */
++static void output_capture_background( struct dc_output *output, UINT width, UINT height )
++{
++    BITMAPINFO info = {{sizeof(info.bmiHeader)}};
++    HBITMAP bitmap;
++    HBRUSH brush;
++    DWORD *bits;
++    RECT rect;
++    HDC from, to;
++
++    if (GetWindowLongW( output->hwnd, GWL_EXSTYLE ) & WS_EX_NOREDIRECTIONBITMAP) return;
++    if (output->background_bitmap && output->background_width >= width && output->background_height >= height) return;
++
++    /* what is new of a window that became larger was not painted before it was covered */
++    width = max( width, output->background_width );
++    height = max( height, output->background_height );
++    info.bmiHeader.biWidth = width;
++    info.bmiHeader.biHeight = -(LONG)height;
++    info.bmiHeader.biPlanes = 1;
++    info.bmiHeader.biBitCount = 32;
++    info.bmiHeader.biCompression = BI_RGB;
++    to = CreateCompatibleDC( 0 );
++    if (!(bitmap = CreateDIBSection( to, &info, DIB_RGB_COLORS, (void **)&bits, NULL, 0 )))
++    {
++        DeleteDC( to );
++        return;
++    }
++    SelectObject( to, bitmap );
++    if (output->background_bitmap)
++    {
++        SetRect( &rect, 0, 0, width, height );
++        if ((brush = (HBRUSH)GetClassLongPtrW( output->hwnd, GCLP_HBRBACKGROUND ))) FillRect( to, &rect, brush );
++        BitBlt( to, 0, 0, output->background_width, output->background_height, output->background_dc, 0, 0, SRCCOPY );
++        DeleteDC( output->background_dc );
++        DeleteObject( output->background_bitmap );
++    }
++    else if ((from = GetDCEx( output->hwnd, NULL, DCX_CACHE | DCX_CLIPSIBLINGS )))
++    {
++        BitBlt( to, 0, 0, width, height, from, 0, 0, SRCCOPY );
++        ReleaseDC( output->hwnd, from );
++    }
++    GdiFlush();
++    output->background_dc = to;
++    output->background_bitmap = bitmap;
++    output->background_bits = bits;
++    output->background_width = width;
++    output->background_height = height;
++}
++
++static HRESULT output_prepare( struct dc_output *output, enum picture_kind kind, ID3D11Device *device, UINT width, UINT height )
++{
++    DXGI_SWAP_CHAIN_DESC1 desc = {0};
++    IDXGIFactory2 *factory;
++    IDXGIAdapter *adapter;
++    IDXGIDevice *dxgi;
++    HRESULT hr;
++
++    if (output->drawer.device != device || kind != picture_kind( output->picture ))
++    {
++        output_release_window( output );
++        if (FAILED(hr = drawer_create( device, &output->drawer ))) return hr;
++    }
++    if ((output->swapchain || output->picture) && output->width == width && output->height == height) return S_OK;
++
++    for (unsigned int i = 0; i < MAX_LAYERS; i++) layer_release( &output->layers[i] );
++    layer_release( &output->background );
++
++    if (kind != PICTURE_NONE)
++    {
++        picture_destroy( output->picture );
++        output->picture = NULL;
++        if (FAILED(hr = picture_create( NULL, output->hwnd, kind, device, width, height, &output->picture ))) return hr;
++        goto done;
++    }
++    output_capture_background( output, width, height );
++    if (output->swapchain)
++    {
++        if (SUCCEEDED(IDXGISwapChain1_ResizeBuffers( output->swapchain, 0, width, height, DXGI_FORMAT_UNKNOWN, 0 ))) goto done;
++        IDXGISwapChain1_Release( output->swapchain );
++        output->swapchain = NULL;
++    }
++
++    if (FAILED(hr = ID3D11Device_QueryInterface( device, &IID_IDXGIDevice, (void **)&dxgi ))) return hr;
++    hr = IDXGIDevice_GetAdapter( dxgi, &adapter );
++    IDXGIDevice_Release( dxgi );
++    if (FAILED(hr)) return hr;
++    hr = IDXGIAdapter_GetParent( adapter, &IID_IDXGIFactory2, (void **)&factory );
++    IDXGIAdapter_Release( adapter );
++    if (FAILED(hr)) return hr;
++
++    desc.Width = width;
++    desc.Height = height;
++    desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
++    desc.SampleDesc.Count = 1;
++    desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
++    desc.BufferCount = 1;
++    desc.Scaling = DXGI_SCALING_STRETCH;
++    desc.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
++    desc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
++    hr = IDXGIFactory2_CreateSwapChainForHwnd( factory, (IUnknown *)device, output->hwnd, &desc, NULL, NULL, &output->swapchain );
++    if (SUCCEEDED(hr)) IDXGIFactory2_MakeWindowAssociation( factory, output->hwnd, DXGI_MWA_NO_WINDOW_CHANGES | DXGI_MWA_NO_ALT_ENTER );
++    IDXGIFactory2_Release( factory );
++    if (FAILED(hr))
++    {
++        WARN( "no swap chain for window %p, hr %#lx.\n", output->hwnd, hr );
++        return hr;
++    }
++done:
++    output->width = width;
++    output->height = height;
++    return S_OK;
++}
++
++static LONG round_edge( float v, LONG limit )
++{
++    if (v <= 0.0f) return 0;
++    if (v >= limit) return limit;
++    return (LONG)floorf( v + 0.5f );
++}
++
++struct drawing
++{
++    struct dc_output *output;
++    ID3D11DeviceContext1 *context;
++};
++
++/* a texture stretched over the parallelogram the matrix makes of 0,0 - width,height */
++static void draw_picture( struct drawing *drawing, ID3D11ShaderResourceView *view, const D2D_MATRIX_3X2_F *matrix, float width,
++                          float height, const struct clip_state *clip, float opacity, BOOL opaque, BOOL light, BOOL nearest )
++{
++    struct dc_output *output = drawing->output;
++    struct shader_constants constants = {{0}};
++    unsigned int i, count = clip ? clip->count : 0;
++    float sx = 2.0f / output->width, sy = -2.0f / output->height;
++    D3D11_RECT scissor = {0, 0, output->width, output->height};
++
++    if (clip)
++    {
++        scissor.left = round_edge( clip->bounds.left, output->width );
++        scissor.top = round_edge( clip->bounds.top, output->height );
++        scissor.right = round_edge( clip->bounds.right, output->width );
++        scissor.bottom = round_edge( clip->bounds.bottom, output->height );
++        if (scissor.left >= scissor.right || scissor.top >= scissor.bottom) return;
++    }
++
++    constants.to_x[0] = matrix->_11 * width * sx;
++    constants.to_x[1] = matrix->_21 * height * sx;
++    constants.to_x[2] = matrix->_31 * sx - 1.0f;
++    constants.to_y[0] = matrix->_12 * width * sy;
++    constants.to_y[1] = matrix->_22 * height * sy;
++    constants.to_y[2] = matrix->_32 * sy + 1.0f;
++    constants.opacity = opacity;
++    constants.opaque = opaque;
++    constants.light = light;
++    constants.count = count;
++    for (i = 0; i < count; i++)
++    {
++        const struct clip_shape *shape = &clip->shapes[i];
++        float (*v)[4] = constants.shapes[i];
++
++        v[0][0] = shape->inverse._11;
++        v[0][1] = shape->inverse._21;
++        v[0][2] = shape->inverse._31;
++        v[1][0] = shape->inverse._12;
++        v[1][1] = shape->inverse._22;
++        v[1][2] = shape->inverse._32;
++        memcpy( v[2], &shape->rect, sizeof(v[2]) );
++        memcpy( v[3], shape->radii, 2 * sizeof(v[3]) );
++    }
++
++    ID3D11DeviceContext1_UpdateSubresource( drawing->context, (ID3D11Resource *)output->drawer.constants, 0, NULL, &constants, 0, 0 );
++    ID3D11DeviceContext1_PSSetShaderResources( drawing->context, 0, 1, &view );
++    ID3D11DeviceContext1_PSSetSamplers( drawing->context, 0, 1, nearest ? &output->drawer.nearest : &output->drawer.linear );
++    ID3D11DeviceContext1_RSSetScissorRects( drawing->context, 1, &scissor );
++    ID3D11DeviceContext1_Draw( drawing->context, 4, 0 );
++}
++
++static void draw_to( struct drawing *drawing, ID3D11RenderTargetView *target, BOOL clear )
++{
++    static ID3D11ShaderResourceView *const nothing;
++    static const float zero[4];
++
++    /* what was drawn to may be what is drawn next */
++    ID3D11DeviceContext1_PSSetShaderResources( drawing->context, 0, 1, &nothing );
++    ID3D11DeviceContext1_OMSetRenderTargets( drawing->context, 1, &target, NULL );
++    if (clear) ID3D11DeviceContext1_ClearRenderTargetView( drawing->context, target, zero );
++}
++
++/* whether nothing under a picture can be seen */
++static BOOL op_covers( const struct dc_op *op, const struct picture_info *info, const D2D_MATRIX_3X2_F *matrix, UINT width, UINT height )
++{
++    D2D_RECT_F rect = {0, 0, info->width, info->height}, bounds;
++
++    if (!info->view || !info->opaque || op->opacity < 1.0f || op->clip.count || !matrix_is_upright( matrix )) return FALSE;
++    if (op->clip.bounds.left > 0.0f || op->clip.bounds.top > 0.0f || op->clip.bounds.right < width || op->clip.bounds.bottom < height)
++        return FALSE;
++    matrix_bounds( matrix, &rect, &bounds );
++    return bounds.left <= 0.0f && bounds.top <= 0.0f && bounds.right >= width && bounds.bottom >= height;
++}
++
++/* whether it is opaque and takes most of the window */
++static BOOL op_fills( const struct picture_info *info, const D2D_MATRIX_3X2_F *matrix, UINT width, UINT height )
++{
++    D2D_RECT_F rect = {0, 0, info->width, info->height}, bounds;
++    float w, h;
++
++    if (!info->opaque || !matrix_is_upright( matrix )) return FALSE;
++    matrix_bounds( matrix, &rect, &bounds );
++    w = min( bounds.right, width ) - max( bounds.left, 0.0f );
++    h = min( bounds.bottom, height ) - max( bounds.top, 0.0f );
++    return w > 0.0f && h > 0.0f && w * h >= 0.6f * width * height;
++}
++
++static HRESULT scene_get_device( struct dc_output *output, struct dc_scene *scene, ID3D11Device **out )
++{
++    ID2D1Device *d2d;
++    unsigned int i;
++    HRESULT hr;
++
++    for (i = 0; i < scene->count; i++)
++        if (scene->ops[i].content && scene->ops[i].content->swapchain &&
++            SUCCEEDED(IDXGISwapChain1_GetDevice( scene->ops[i].content->swapchain, &IID_ID3D11Device, (void **)out )))
++            return S_OK;
++    if (output->drawer.device)
++    {
++        *out = output->drawer.device;
++        ID3D11Device_AddRef( *out );
++        return S_OK;
++    }
++    if (SUCCEEDED(hr = render_default_device( out, &d2d ))) ID2D1Device_Release( d2d );
++    return hr;
++}
++
++static HRESULT output_draw( struct dc_output *output, struct dc_scene *scene )
++{
++    static const D2D_MATRIX_3X2_F identity = {{{1, 0, 0, 1, 0, 0}}};
++    static const float factor[4];
++    ID3D11RenderTargetView *target = NULL, *targets[MAX_LAYERS + 1];
++    ID3D11ShaderResourceView *background = NULL;
++    unsigned int i, first = 0, depth = 0, too_deep = 0;
++    struct picture_info *infos = NULL;
++    ID3DDeviceContextState *prev;
++    struct drawing drawing;
++    D3D11_VIEWPORT viewport = {0};
++    BOOL covered = FALSE, filled = FALSE, fresh = FALSE;
++    enum picture_kind kind;
++    IDXGISurface *surface;
++    ID3D11Resource *buffer;
++    ID3D11Device *device;
++    RECT client;
++    HRESULT hr;
++
++    TRACE( "window %p, %u things, %u pictures.\n", output->hwnd, scene->count, scene->pictures );
++
++    if (!scene->pictures)
++    {
++        output_release_window( output );
++        return S_OK;
++    }
++    if (!GetClientRect( output->hwnd, &client ) || IsRectEmpty( &client )) return S_OK;
++    if (FAILED(hr = scene_get_device( output, scene, &device ))) return hr;
++    if (!(infos = calloc( scene->count, sizeof(*infos) )))
++    {
++        hr = E_OUTOFMEMORY;
++        goto done;
++    }
++
++    for (i = 0; i < scene->count; i++)
++    {
++        struct dc_op *op = &scene->ops[i];
++
++        if (op->type == OP_PUSH_LAYER) depth++;
++        else if (op->type == OP_POP_LAYER) depth--;
++        else
++        {
++            content_get_picture( op->content, device, &infos[i] );
++            op->version = infos[i].version;
++            TRACE( "%u: %ux%u%s at %g,%g, version %u.\n", i, infos[i].width, infos[i].height, infos[i].opaque ? ", opaque" : "",
++                   op->matrix._31, op->matrix._32, infos[i].version );
++            matrix_multiply( &infos[i].matrix, &infos[i].matrix, &op->matrix );
++            if (depth || !infos[i].view) continue;
++            if (op_covers( op, &infos[i], &infos[i].matrix, client.right, client.bottom ))
++            {
++                first = i;
++                covered = TRUE;
++            }
++            else if (op_fills( &infos[i], &infos[i].matrix, client.right, client.bottom )) filled = TRUE;
++        }
++    }
++
++    /* A swap chain on the window is the quick way, but nothing can be seen through it.  While a window gets another size
++     * its picture is a little behind, and that is no reason to go the other way for a moment. */
++    kind = picture_wanted( output->hwnd, output->topmost );
++    if (kind == PICTURE_OVER && (covered || filled)) kind = PICTURE_NONE;
++    if (FAILED(hr = output_prepare( output, kind, device, client.right, client.bottom ))) goto done;
++    if (!covered && !output->picture && output->background_bitmap)
++    {
++        fresh = !output->background.view && SUCCEEDED(layer_create( device, output->width, output->height, &output->background ));
++        background = output->background.view;
++    }
++
++    TRACE( "%ux%u, %s, from %u on%s.\n", output->width, output->height, output->picture ? "as a picture" : "with a swap chain", first,
++           background ? ", over what the window has" : "" );
++    if (output->picture) hr = picture_get_surface( output->picture, &surface );
++    else hr = IDXGISwapChain1_GetBuffer( output->swapchain, 0, &IID_IDXGISurface, (void **)&surface );
++    if (SUCCEEDED(hr))
++    {
++        hr = IDXGISurface_QueryInterface( surface, &IID_ID3D11Resource, (void **)&buffer );
++        IDXGISurface_Release( surface );
++    }
++    if (SUCCEEDED(hr))
++    {
++        hr = ID3D11Device_CreateRenderTargetView( device, buffer, NULL, &target );
++        ID3D11Resource_Release( buffer );
++    }
++    if (FAILED(hr)) goto done;
++
++    if (!(drawing.context = begin_d3d_calls( device, &output->drawer.state, &prev )))
++    {
++        hr = E_FAIL;
++        goto done;
++    }
++    drawing.output = output;
++    if (fresh)
++        ID3D11DeviceContext1_UpdateSubresource( drawing.context, (ID3D11Resource *)output->background.texture, 0, NULL,
++                                                output->background_bits, output->background_width * 4, 0 );
++
++    viewport.Width = output->width;
++    viewport.Height = output->height;
++    viewport.MaxDepth = 1.0f;
++    ID3D11DeviceContext1_IASetInputLayout( drawing.context, NULL );
++    ID3D11DeviceContext1_IASetPrimitiveTopology( drawing.context, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP );
++    ID3D11DeviceContext1_VSSetShader( drawing.context, output->drawer.vs, NULL, 0 );
++    ID3D11DeviceContext1_VSSetConstantBuffers( drawing.context, 0, 1, &output->drawer.constants );
++    ID3D11DeviceContext1_PSSetShader( drawing.context, output->drawer.ps, NULL, 0 );
++    ID3D11DeviceContext1_PSSetConstantBuffers( drawing.context, 0, 1, &output->drawer.constants );
++    ID3D11DeviceContext1_RSSetState( drawing.context, output->drawer.rasterizer );
++    ID3D11DeviceContext1_RSSetViewports( drawing.context, 1, &viewport );
++    ID3D11DeviceContext1_OMSetBlendState( drawing.context, output->drawer.blend, factor, ~0u );
++
++    targets[0] = target;
++    draw_to( &drawing, target, TRUE );
++    if (background) draw_picture( &drawing, background, &identity, output->width, output->height, NULL, 1.0f, TRUE, FALSE, TRUE );
++
++    for (i = first, depth = 0; i < scene->count; i++)
++    {
++        const struct dc_op *op = &scene->ops[i];
++
++        switch (op->type)
++        {
++        case OP_DRAW:
++            if (infos[i].view)
++                draw_picture( &drawing, infos[i].view, &infos[i].matrix, infos[i].width, infos[i].height, &op->clip,
++                              op->opacity, infos[i].opaque, infos[i].linear, op->nearest );
++            break;
++        case OP_PUSH_LAYER:
++            if (depth == MAX_LAYERS || (!output->layers[depth].texture &&
++                FAILED(layer_create( device, output->width, output->height, &output->layers[depth] ))))
++            {
++                FIXME( "no layer %u, drawn without its opacity.\n", depth );
++                too_deep++;
++                break;
++            }
++            targets[depth + 1] = output->layers[depth].target;
++            depth++;
++            draw_to( &drawing, targets[depth], TRUE );
++            break;
++        case OP_POP_LAYER:
++            if (too_deep)
++            {
++                too_deep--;
++                break;
++            }
++            depth--;
++            draw_to( &drawing, targets[depth], FALSE );
++            draw_picture( &drawing, output->layers[depth].view, &identity, output->width, output->height, &op->clip,
++                          op->opacity, FALSE, FALSE, TRUE );
++            break;
++        }
++    }
++    ID3D11DeviceContext1_ClearState( drawing.context );
++    end_d3d_calls( drawing.context, prev );
++
++    if (output->picture) hr = picture_show( output->picture, device );
++    else hr = IDXGISwapChain1_Present( output->swapchain, 0, 0 );
++
++done:
++    if (FAILED(hr)) WARN( "window %p is not drawn, hr %#lx.\n", output->hwnd, hr );
++    if (target) ID3D11RenderTargetView_Release( target );
++    for (i = 0; infos && i < scene->count; i++) if (infos[i].view) ID3D11ShaderResourceView_Release( infos[i].view );
++    free( infos );
++    ID3D11Device_Release( device );
++    return hr;
++}
++
++/*** the thread ***/
++
++static DWORD frame_period(void)
++{
++    static DWORD period, asked;
++    DWORD now = GetTickCount();
++
++    if (!period || now - asked > 2000)
++    {
++        DEVMODEW mode = {.dmSize = sizeof(mode)};
++
++        /* 0 and 1 stand for the default of the display */
++        if (!EnumDisplaySettingsW( NULL, ENUM_CURRENT_SETTINGS, &mode ) || mode.dmDisplayFrequency <= 1)
++            mode.dmDisplayFrequency = 60;
++        period = max( 1, 1000 / mode.dmDisplayFrequency );
++        asked = now;
++    }
++    return period;
++}
++
++/* a window has another size or place: its picture may have to be another one */
++static void CALLBACK window_event( HWINEVENTHOOK hook, DWORD event, HWND hwnd, LONG object, LONG child, DWORD thread, DWORD time )
++{
++    struct dc_output *output;
++    RECT rect;
++
++    if (object != OBJID_WINDOW || child) return;
++    dc_lock();
++    LIST_FOR_EACH_ENTRY( output, &outputs, struct dc_output, entry )
++    {
++        if (output->hwnd != hwnd && !(output->picture && IsChild( hwnd, output->hwnd ))) continue;
++        if (output->hwnd == hwnd && !output->picture && GetClientRect( hwnd, &rect ) && rect.right == output->width &&
++            rect.bottom == output->height) continue;
++        output->changed = TRUE;
++        SetEvent( wake_event );
++    }
++    dc_unlock();
++}
++
++/* whether a swap chain has a picture that was not drawn */
++static BOOL scene_has_news( struct dc_scene *scene )
++{
++    unsigned int i;
++
++    for (i = 0; i < scene->count; i++)
++        if (scene->ops[i].content && content_version( scene->ops[i].content ) != scene->ops[i].version) return TRUE;
++    return FALSE;
++}
++
++static void draw_outputs(void)
++{
++    struct dc_output **list = NULL, *output;
++    unsigned int count = 0, i = 0;
++
++    dc_lock();
++    LIST_FOR_EACH_ENTRY( output, &outputs, struct dc_output, entry ) count++;
++    if (count && (list = calloc( count, sizeof(*list) )))
++    {
++        LIST_FOR_EACH_ENTRY( output, &outputs, struct dc_output, entry )
++        {
++            InterlockedIncrement( &output->ref );
++            list[i++] = output;
++        }
++    }
++    else count = 0;
++    dc_unlock();
++
++    /* first those that are gone, as another one may have their window already */
++    for (i = 0; i < count; i++)
++    {
++        BOOL closed;
++
++        output = list[i];
++        dc_lock();
++        if ((closed = output->closed)) list_remove( &output->entry );
++        dc_unlock();
++        if (!closed) continue;
++        output_release_window( output );
++        output_release( output );       /* of the list of outputs */
++    }
++    for (i = 0; i < count; i++)
++    {
++        struct dc_scene *scene = NULL;
++        BOOL changed = FALSE;
++
++        output = list[i];
++        dc_lock();
++        if (!output->closed && (scene = output->scene))
++        {
++            InterlockedIncrement( &scene->ref );
++            changed = output->changed;
++            output->changed = FALSE;
++        }
++        dc_unlock();
++        if (scene && (changed || scene_has_news( scene ))) output_draw( output, scene );
++        scene_release( scene );
++        output_release( output );
++    }
++    free( list );
++}
++
++static DWORD WINAPI draw_thread( void *param )
++{
++    HWINEVENTHOOK hook;
++    DWORD last = 0, now, period, wait = INFINITE;
++    BOOL wanted = FALSE;
++    LONG commits;
++    MSG msg;
++
++    SetThreadDescription( GetCurrentThread(), L"wine_dcomp_draw" );
++    hook = SetWinEventHook( EVENT_OBJECT_SHOW, EVENT_OBJECT_LOCATIONCHANGE, NULL, window_event, GetCurrentProcessId(), 0,
++                            WINEVENT_OUTOFCONTEXT );
++    if (!hook) WARN( "changes of windows are not seen, error %lu.\n", GetLastError() );
++
++    for (;;)
++    {
++        if (MsgWaitForMultipleObjects( 1, &wake_event, FALSE, wait, QS_ALLINPUT ) == WAIT_OBJECT_0) wanted = TRUE;
++        while (PeekMessageW( &msg, NULL, 0, 0, PM_REMOVE )) DispatchMessageW( &msg );
++
++        wait = INFINITE;
++        if (!wanted) continue;
++        period = frame_period();
++        now = GetTickCount();
++        if (now - last < period)
++        {
++            wait = period - (now - last);
++            continue;
++        }
++        last = now;
++        wanted = FALSE;
++        commits = ReadAcquire( &commits_made );
++        draw_outputs();
++
++        AcquireSRWLockExclusive( &commits_lock );
++        commits_done = commits;
++        ReleaseSRWLockExclusive( &commits_lock );
++        WakeAllConditionVariable( &commits_cv );
++    }
++    return 0;
++}
++
++static BOOL WINAPI start_thread( INIT_ONCE *once, void *param, void **context )
++{
++    HMODULE module;
++    HANDLE thread;
++
++    if (!(wake_event = CreateEventW( NULL, FALSE, FALSE, NULL ))) return FALSE;
++    /* the thread never ends, so the library stays */
++    GetModuleHandleExW( GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, (const WCHAR *)draw_thread, &module );
++    if (!(thread = CreateThread( NULL, 0, draw_thread, NULL, 0, NULL ))) return FALSE;
++    CloseHandle( thread );
++    return TRUE;
++}
++
++/* for the pictures of windows (picture.c), whose place has changed */
++void dc_draw_again(void)
++{
++    struct dc_output *output;
++
++    dc_lock();
++    LIST_FOR_EACH_ENTRY( output, &outputs, struct dc_output, entry ) if (output->picture) output->changed = TRUE;
++    dc_unlock();
++    SetEvent( wake_event );
++}
++
++/*** for the targets ***/
++
++HRESULT dc_output_create( HWND hwnd, BOOL topmost, struct dc_output **out )
++{
++    static INIT_ONCE once = INIT_ONCE_STATIC_INIT;
++    struct dc_output *output;
++
++    if (!InitOnceExecuteOnce( &once, start_thread, NULL, NULL )) return E_FAIL;
++    if (!(output = calloc( 1, sizeof(*output) ))) return E_OUTOFMEMORY;
++    output->ref = 1;                    /* of the list */
++    output->hwnd = hwnd;
++    output->topmost = topmost;
++    dc_lock();
++    list_add_tail( &outputs, &output->entry );
++    dc_unlock();
++    *out = output;
++    return S_OK;
++}
++
++void dc_output_close( struct dc_output *output )
++{
++    dc_lock();
++    output->closed = TRUE;
++    dc_unlock();
++    SetEvent( wake_event );
++}
++
++/* called with dc_lock() held; the scene that is replaced is released by the caller with dc_scene_release, without it */
++struct dc_scene *dc_output_commit( struct dc_output *output, struct dc_visual *root )
++{
++    struct dc_scene *scene = scene_create( root ), *old = output->scene;
++
++    if (!scene) return NULL;
++    output->scene = scene;
++    output->changed = TRUE;
++    return old;
++}
++
++void dc_scene_release( struct dc_scene *scene )
++{
++    scene_release( scene );
++}
++
++LONG dc_commit_made(void)
++{
++    LONG commit = InterlockedIncrement( &commits_made );
++
++    if (wake_event) SetEvent( wake_event );
++    return commit;
++}
++
++void dc_commit_wait( LONG commit )
++{
++    DWORD end = GetTickCount() + 1000, now;
++
++    if (!wake_event || !commit) return;
++    AcquireSRWLockExclusive( &commits_lock );
++    while (commits_done - commit < 0)
++    {
++        now = GetTickCount();
++        if ((int)(end - now) <= 0 || !SleepConditionVariableSRW( &commits_cv, &commits_lock, end - now, 0 )) break;
++    }
++    ReleaseSRWLockExclusive( &commits_lock );
++}
+--- a/dlls/dcomp/dcvisual.c
++++ b/dlls/dcomp/dcvisual.c
+@@ -19,6 +19,7 @@
+  */
+ 
+ #include <float.h>
++#include <math.h>
+ 
+ #include "private.h"
+ 
+@@ -779,7 +780,8 @@ static HRESULT WINAPI visual_QueryInterface( IDCompositionVisual2 *iface, REFIID
+ 
+     if (IsEqualGUID( iid, &IID_IUnknown ) ||
+         IsEqualGUID( iid, &IID_IDCompositionVisual ) ||
+-        IsEqualGUID( iid, &IID_IDCompositionVisual2 ))
++        (IsEqualGUID( iid, &IID_IDCompositionVisual2 ) &&
++         dc_device_has_visual2( impl_from_IDCompositionVisual2( iface )->device )))
+     {
+         IDCompositionVisual2_AddRef( iface );
+         *out = iface;
+@@ -970,12 +972,18 @@ static HRESULT WINAPI visual_SetClip( IDCompositionVisual2 *iface, const D2D_REC
+ static HRESULT WINAPI visual_SetContent( IDCompositionVisual2 *iface, IUnknown *content )
+ {
+     struct dc_visual *impl = impl_from_IDCompositionVisual2( iface );
++    struct dc_content *picture = NULL, *old;
++    HRESULT hr;
+ 
+     TRACE( "iface %p, content %p.\n", iface, content );
+ 
+-    if (content && !dc_window_surface_hwnd( content ))
+-        FIXME( "content %p is not drawn: only windows are shown, and not in visuals.\n", content );
++    if (content && FAILED(hr = dc_content_create( content, &picture ))) return hr;
+     visual_replace( &impl->content, content );
++    dc_lock();
++    old = impl->picture;
++    impl->picture = picture;
++    dc_unlock();
++    dc_content_release( old );
+     return S_OK;
+ }
+ 
+@@ -1123,6 +1131,183 @@ static const IDCompositionVisual2Vtbl visual_vtbl =
+     visual_SetBackFaceVisibility,
+ };
+ 
++/* row vectors: out = a, then b */
++static void matrix4_multiply( float out[16], const float a[16], const float b[16] )
++{
++    float r[16];
++    unsigned int i, j, k;
++
++    for (i = 0; i < 4; i++)
++        for (j = 0; j < 4; j++)
++            for (r[4 * i + j] = 0.0f, k = 0; k < 4; k++) r[4 * i + j] += a[4 * i + k] * b[4 * k + j];
++    memcpy( out, r, sizeof(r) );
++}
++
++static void matrix4_move( float out[16], float x, float y, float z )
++{
++    static const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
++
++    memcpy( out, identity, sizeof(identity) );
++    out[12] = x;
++    out[13] = y;
++    out[14] = z;
++}
++
++/* a matrix that does something around a center instead of around 0,0,0 */
++static void matrix4_around( float matrix[16], float x, float y, float z )
++{
++    float move[16];
++
++    matrix4_move( move, -x, -y, -z );
++    matrix4_multiply( matrix, move, matrix );
++    matrix4_move( move, x, y, z );
++    matrix4_multiply( matrix, matrix, move );
++}
++
++static void transform_get_matrix( const struct dc_transform *transform, float out[16] )
++{
++    static const float degree = 3.14159265358979323846f / 180.0f;
++    const float *v = transform->values;
++    float one[16], x, y, z, s, c, length;
++    unsigned int i;
++
++    matrix4_move( out, 0, 0, 0 );
++    switch (transform->kind)
++    {
++    case TRANSFORM_TRANSLATE:
++        matrix4_move( out, v[0], v[1], 0 );
++        break;
++    case TRANSFORM_SCALE:
++        out[0] = v[0];
++        out[5] = v[1];
++        matrix4_around( out, v[2], v[3], 0 );
++        break;
++    case TRANSFORM_ROTATE:
++        s = sinf( v[0] * degree );
++        c = cosf( v[0] * degree );
++        /* so that a right angle is one */
++        if (fabsf( s ) < 1e-6f) s = 0.0f;
++        if (fabsf( c ) < 1e-6f) c = 0.0f;
++        out[0] = out[5] = c;
++        out[1] = s;
++        out[4] = -s;
++        matrix4_around( out, v[1], v[2], 0 );
++        break;
++    case TRANSFORM_SKEW:
++        out[4] = tanf( v[0] * degree );
++        out[1] = tanf( v[1] * degree );
++        matrix4_around( out, v[2], v[3], 0 );
++        break;
++    case TRANSFORM_MATRIX:
++        out[0] = v[0];
++        out[1] = v[1];
++        out[4] = v[2];
++        out[5] = v[3];
++        out[12] = v[4];
++        out[13] = v[5];
++        break;
++    case TRANSFORM_TRANSLATE_3D:
++        matrix4_move( out, v[0], v[1], v[2] );
++        break;
++    case TRANSFORM_SCALE_3D:
++        out[0] = v[0];
++        out[5] = v[1];
++        out[10] = v[2];
++        matrix4_around( out, v[3], v[4], v[5] );
++        break;
++    case TRANSFORM_ROTATE_3D:
++        if (!(length = sqrtf( v[1] * v[1] + v[2] * v[2] + v[3] * v[3] ))) break;
++        x = v[1] / length;
++        y = v[2] / length;
++        z = v[3] / length;
++        s = sinf( v[0] * degree );
++        c = cosf( v[0] * degree );
++        out[0] = c + x * x * (1 - c);
++        out[1] = x * y * (1 - c) + z * s;
++        out[2] = x * z * (1 - c) - y * s;
++        out[4] = x * y * (1 - c) - z * s;
++        out[5] = c + y * y * (1 - c);
++        out[6] = y * z * (1 - c) + x * s;
++        out[8] = x * z * (1 - c) + y * s;
++        out[9] = y * z * (1 - c) - x * s;
++        out[10] = c + z * z * (1 - c);
++        matrix4_around( out, v[4], v[5], v[6] );
++        break;
++    case TRANSFORM_MATRIX_3D:
++        memcpy( out, v, 16 * sizeof(float) );
++        break;
++    case TRANSFORM_GROUP:
++    case TRANSFORM_GROUP_3D:
++        for (i = 0; i < transform->count; i++)
++        {
++            transform_get_matrix( transform_from_iface( transform->children[i] ), one );
++            matrix4_multiply( out, out, one );
++        }
++        break;
++    case EFFECT_GROUP:
++        if (transform->children[0]) transform_get_matrix( transform_from_iface( transform->children[0] ), out );
++        break;
++    }
++}
++
++/* what the plane z = 0 becomes, seen from the front */
++static void matrix4_flatten( const float matrix[16], D2D_MATRIX_3X2_F *out )
++{
++    float w = matrix[15] ? matrix[15] : 1.0f;
++
++    if (matrix[3] || matrix[7]) FIXME( "drawn without its perspective.\n" );
++    out->_11 = matrix[0] / w;
++    out->_12 = matrix[1] / w;
++    out->_21 = matrix[4] / w;
++    out->_22 = matrix[5] / w;
++    out->_31 = matrix[12] / w;
++    out->_32 = matrix[13] / w;
++}
++
++void dc_visual_get_transform( struct dc_visual *visual, D2D_MATRIX_3X2_F *matrix )
++{
++    float full[16];
++
++    if (!visual->transform_object)
++    {
++        *matrix = visual->transform;
++        return;
++    }
++    transform_get_matrix( transform_from_iface( visual->transform_object ), full );
++    matrix4_flatten( full, matrix );
++}
++
++BOOL dc_visual_get_effect( struct dc_visual *visual, D2D_MATRIX_3X2_F *matrix, float *opacity )
++{
++    struct dc_transform *effect;
++    float full[16];
++
++    if (!visual->effect || !(effect = unsafe_transform( (IUnknown *)visual->effect ))) return FALSE;
++    if (effect->kind == EFFECT_GROUP) *opacity = effect->values[0];
++    transform_get_matrix( effect, full );
++    matrix4_flatten( full, matrix );
++    return TRUE;
++}
++
++BOOL dc_visual_get_clip( struct dc_visual *visual, D2D_RECT_F *rect, float radii[8] )
++{
++    memset( radii, 0, 8 * sizeof(*radii) );
++    if (visual->clip_object)
++    {
++        struct dc_clip *clip = impl_from_IDCompositionRectangleClip( (IDCompositionRectangleClip *)visual->clip_object );
++
++        rect->left = clip->left;
++        rect->top = clip->top;
++        rect->right = clip->right;
++        rect->bottom = clip->bottom;
++        memcpy( radii, clip->radii, sizeof(clip->radii) );
++        return TRUE;
++    }
++    if (!visual->has_clip) return FALSE;
++    *rect = visual->clip;
++    return TRUE;
++}
++
+ static void visual_destroy( struct dc_visual *visual )
+ {
+     struct dc_visual *child, *next;
+@@ -1136,6 +1321,7 @@ static void visual_destroy( struct dc_visual *visual )
+         IDCompositionVisual2_Release( &child->IDCompositionVisual2_iface );
+     }
+     if (visual->content) IUnknown_Release( visual->content );
++    dc_content_release( visual->picture );
+     if (visual->transform_object) IDCompositionTransform_Release( visual->transform_object );
+     if (visual->transform_parent) IDCompositionVisual_Release( visual->transform_parent );
+     if (visual->effect) IDCompositionEffect_Release( visual->effect );
+--- a/dlls/dcomp/device.c
++++ b/dlls/dcomp/device.c
+@@ -29,12 +29,24 @@
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(dcomp);
+ 
++/* what made the device says which interfaces it has */
++enum device_kind
++{
++    DEVICE_1 = 1,       /* DCompositionCreateDevice: IDCompositionDevice alone */
++    DEVICE_2,           /* DCompositionCreateDevice2: and IDCompositionDevice2 and IDCompositionDesktopDevice */
++    DEVICE_3,           /* DCompositionCreateDevice3: and IDCompositionDevice3 */
++};
++
+ struct dc_device
+ {
+     IDCompositionDevice IDCompositionDevice_iface;
++    IDCompositionDesktopDevice IDCompositionDesktopDevice_iface;    /* and IDCompositionDevice2 */
++    IDCompositionDevice3 IDCompositionDevice3_iface;
++    IDCompositionDeviceDebug IDCompositionDeviceDebug_iface;
+     LONG ref;
++    enum device_kind kind;
+     IUnknown *rendering_device;
+-    struct list targets;            /* under dc_lock() */
++    LONG commit;                    /* the last one, for WaitForCommitCompletion */
+ };
+ 
+ struct dc_target
+@@ -42,12 +54,15 @@ struct dc_target
+     IDCompositionTarget IDCompositionTarget_iface;
+     LONG ref;
+     struct dc_device *device;       /* that made it, with a reference */
+-    struct list entry;              /* in its device's targets */
++    struct list entry;              /* in targets */
+     HWND hwnd;                      /* the window a target was made for */
+     BOOL topmost;
+     struct dc_visual *root;         /* under dc_lock() */
++    struct dc_output *output;
+ };
+ 
++static struct list targets = LIST_INIT( targets );      /* of all devices, under dc_lock() */
++
+ /*** targets ***/
+ 
+ static inline struct dc_target *impl_from_IDCompositionTarget( IDCompositionTarget *iface )
+@@ -94,6 +109,7 @@ static ULONG WINAPI target_Release( IDCompositionTarget *iface )
+         if ((root = target->root)) root->root_of = NULL;
+         dc_unlock();
+ 
++        dc_output_close( target->output );
+         target_release_window( target->hwnd, target->topmost );
+         if (root) IDCompositionVisual2_Release( &root->IDCompositionVisual2_iface );
+         dc_device_release( target->device );
+@@ -148,8 +164,14 @@ static HRESULT dc_target_create( struct dc_device *device, HWND hwnd, BOOL topmo
+                               IDCompositionTarget **out )
+ {
+     struct dc_target *target;
++    HRESULT hr;
+ 
+     if (!(target = calloc( 1, sizeof(*target) ))) return E_OUTOFMEMORY;
++    if (FAILED(hr = dc_output_create( hwnd, topmost, &target->output )))
++    {
++        free( target );
++        return hr;
++    }
+     target->IDCompositionTarget_iface.lpVtbl = &target_vtbl;
+     target->ref = 1;
+     dc_device_add_ref( (target->device = device) );
+@@ -157,7 +179,7 @@ static HRESULT dc_target_create( struct dc_device *device, HWND hwnd, BOOL topmo
+     target->topmost = topmost;
+ 
+     dc_lock();
+-    list_add_tail( &device->targets, &target->entry );
++    list_add_tail( &targets, &target->entry );
+     dc_unlock();
+ 
+     *out = &target->IDCompositionTarget_iface;
+@@ -166,84 +188,50 @@ static HRESULT dc_target_create( struct dc_device *device, HWND hwnd, BOOL topmo
+ 
+ /*** devices ***/
+ 
+-static inline struct dc_device *impl_from_IDCompositionDevice( IDCompositionDevice *iface )
+-{
+-    return CONTAINING_RECORD( iface, struct dc_device, IDCompositionDevice_iface );
+-}
+-
+-static HRESULT WINAPI device_QueryInterface( IDCompositionDevice *iface, REFIID iid, void **out )
+-{
+-    struct dc_device *device = impl_from_IDCompositionDevice( iface );
+-
+-    TRACE( "iface %p, iid %s, out %p.\n", iface, debugstr_guid( iid ), out );
+-
+-    if (IsEqualGUID( iid, &IID_IUnknown ) || IsEqualGUID( iid, &IID_IDCompositionDevice ))
+-        *out = &device->IDCompositionDevice_iface;
+-    else
+-    {
+-        FIXME( "%s not implemented, returning E_NOINTERFACE.\n", debugstr_guid( iid ) );
+-        *out = NULL;
+-        return E_NOINTERFACE;
+-    }
+-
+-    IUnknown_AddRef( (IUnknown *)*out );
+-    return S_OK;
+-}
+-
+-void dc_device_add_ref( struct dc_device *device )
++/* whether a tree has a visual of the device */
++static BOOL tree_has_device( struct dc_visual *visual, struct dc_device *device )
+ {
+-    IDCompositionDevice_AddRef( &device->IDCompositionDevice_iface );
+-}
++    struct dc_visual *child;
+ 
+-void dc_device_release( struct dc_device *device )
+-{
+-    IDCompositionDevice_Release( &device->IDCompositionDevice_iface );
+-}
+-
+-static ULONG WINAPI device_AddRef( IDCompositionDevice *iface )
+-{
+-    struct dc_device *device = impl_from_IDCompositionDevice( iface );
+-    ULONG ref = InterlockedIncrement( &device->ref );
+-    TRACE( "iface %p, ref %lu.\n", iface, ref );
+-    return ref;
++    if (!visual) return FALSE;
++    if (visual->device == device) return TRUE;
++    LIST_FOR_EACH_ENTRY( child, &visual->children, struct dc_visual, entry )
++        if (tree_has_device( child, device )) return TRUE;
++    return FALSE;
+ }
+ 
+-static ULONG WINAPI device_Release( IDCompositionDevice *iface )
++static HRESULT dc_device_commit( struct dc_device *device )
+ {
+-    struct dc_device *device = impl_from_IDCompositionDevice( iface );
+-    ULONG ref = InterlockedDecrement( &device->ref );
++    struct dc_scene **old = NULL;
++    unsigned int count = 0, i = 0;
++    struct dc_target *target;
+ 
+-    TRACE( "iface %p, ref %lu.\n", iface, ref );
++    TRACE( "device %p.\n", device );
+ 
+-    if (!ref)
++    dc_lock();
++    LIST_FOR_EACH_ENTRY( target, &targets, struct dc_target, entry ) count++;
++    if (count && !(old = calloc( count, sizeof(*old) )))
+     {
+-        if (device->rendering_device) IUnknown_Release( device->rendering_device );
+-        free( device );
++        dc_unlock();
++        return E_OUTOFMEMORY;
+     }
+-    return ref;
+-}
++    LIST_FOR_EACH_ENTRY( target, &targets, struct dc_target, entry )
++        if (target->device == device || tree_has_device( target->root, device ))
++            old[i++] = dc_output_commit( target->output, target->root );
++    dc_unlock();
+ 
+-/* nisse: nothing is drawn of the trees yet */
+-static HRESULT WINAPI device_Commit( IDCompositionDevice *iface )
+-{
+-    FIXME( "iface %p, not drawn.\n", iface );
++    device->commit = dc_commit_made();
++    while (i) dc_scene_release( old[--i] );
++    free( old );
+     return S_OK;
+ }
+ 
+-static HRESULT WINAPI device_WaitForCommitCompletion( IDCompositionDevice *iface )
+-{
+-    TRACE( "iface %p.\n", iface );
+-    return S_OK;
+-}
+-
+-static HRESULT WINAPI device_GetFrameStatistics( IDCompositionDevice *iface, DCOMPOSITION_FRAME_STATISTICS *statistics )
++static HRESULT dc_device_get_frame_statistics( DCOMPOSITION_FRAME_STATISTICS *statistics )
+ {
+     DEVMODEW mode = {.dmSize = sizeof(mode)};
+     LARGE_INTEGER now, frequency;
+     LONGLONG period;
+ 
+-    TRACE( "iface %p, statistics %p.\n", iface, statistics );
+-
+     if (!statistics) return E_INVALIDARG;
+     QueryPerformanceCounter( &now );
+     QueryPerformanceFrequency( &frequency );
+@@ -261,14 +249,12 @@ static HRESULT WINAPI device_GetFrameStatistics( IDCompositionDevice *iface, DCO
+     return S_OK;
+ }
+ 
+-static HRESULT WINAPI device_CreateTargetForHwnd( IDCompositionDevice *iface, HWND hwnd, BOOL topmost,
+-                                                  IDCompositionTarget **target )
++static HRESULT dc_device_create_target( struct dc_device *device, HWND hwnd, BOOL topmost, IDCompositionTarget **target )
+ {
+-    struct dc_device *device = impl_from_IDCompositionDevice( iface );
+     DWORD pid;
+     HRESULT hr;
+ 
+-    TRACE( "iface %p, hwnd %p, topmost %d, target %p.\n", iface, hwnd, topmost, target );
++    TRACE( "device %p, hwnd %p, topmost %d, target %p.\n", device, hwnd, topmost, target );
+ 
+     if (!target) return E_INVALIDARG;
+     *target = NULL;
+@@ -285,45 +271,44 @@ static HRESULT WINAPI device_CreateTargetForHwnd( IDCompositionDevice *iface, HW
+     return hr;
+ }
+ 
+-static HRESULT WINAPI device_CreateVisual( IDCompositionDevice *iface, IDCompositionVisual **visual )
++static HRESULT dc_device_create_visual( struct dc_device *device, void **visual )
+ {
+-    struct dc_device *device = impl_from_IDCompositionDevice( iface );
+     struct dc_visual *object;
+     HRESULT hr;
+ 
+-    TRACE( "iface %p, visual %p.\n", iface, visual );
++    TRACE( "device %p, visual %p.\n", device, visual );
+ 
+     if (!visual) return E_INVALIDARG;
+     if (FAILED(hr = dc_visual_create( device, &object ))) return hr;
+-    *visual = (IDCompositionVisual *)&object->IDCompositionVisual2_iface;
++    *visual = &object->IDCompositionVisual2_iface;
+     return S_OK;
+ }
+ 
+-static HRESULT WINAPI device_CreateSurface( IDCompositionDevice *iface, UINT width, UINT height, DXGI_FORMAT format,
+-                                            DXGI_ALPHA_MODE alpha_mode, IDCompositionSurface **surface )
++static HRESULT dc_device_create_surface( struct dc_device *device, UINT width, UINT height, DXGI_FORMAT format,
++                                         DXGI_ALPHA_MODE alpha_mode, IDCompositionSurface **surface )
+ {
+-    FIXME( "iface %p, width %u, height %u, format %#x, alpha_mode %d, surface %p stub!\n",
+-           iface, width, height, format, alpha_mode, surface );
++    FIXME( "device %p, width %u, height %u, format %#x, alpha_mode %d, surface %p stub!\n",
++           device, width, height, format, alpha_mode, surface );
+     return E_NOTIMPL;
+ }
+ 
+-static HRESULT WINAPI device_CreateVirtualSurface( IDCompositionDevice *iface, UINT width, UINT height, DXGI_FORMAT format,
+-                                                   DXGI_ALPHA_MODE alpha_mode, IDCompositionVirtualSurface **surface )
++static HRESULT dc_device_create_virtual_surface( struct dc_device *device, UINT width, UINT height, DXGI_FORMAT format,
++                                                 DXGI_ALPHA_MODE alpha_mode, IDCompositionVirtualSurface **surface )
+ {
+-    FIXME( "iface %p, width %u, height %u, format %#x, alpha_mode %d, surface %p stub!\n",
+-           iface, width, height, format, alpha_mode, surface );
++    FIXME( "device %p, width %u, height %u, format %#x, alpha_mode %d, surface %p stub!\n",
++           device, width, height, format, alpha_mode, surface );
+     return E_NOTIMPL;
+ }
+ 
+-static HRESULT WINAPI device_CreateSurfaceFromHandle( IDCompositionDevice *iface, HANDLE handle, IUnknown **surface )
++static HRESULT dc_device_create_surface_from_handle( struct dc_device *device, HANDLE handle, IUnknown **surface )
+ {
+-    FIXME( "iface %p, handle %p, surface %p stub!\n", iface, handle, surface );
++    FIXME( "device %p, handle %p, surface %p stub!\n", device, handle, surface );
+     return E_NOTIMPL;
+ }
+ 
+-static HRESULT WINAPI device_CreateSurfaceFromHwnd( IDCompositionDevice *iface, HWND hwnd, IUnknown **surface )
++static HRESULT dc_device_create_surface_from_hwnd( struct dc_device *device, HWND hwnd, IUnknown **surface )
+ {
+-    TRACE( "iface %p, hwnd %p, surface %p.\n", iface, hwnd, surface );
++    TRACE( "device %p, hwnd %p, surface %p.\n", device, hwnd, surface );
+ 
+     if (!surface) return E_INVALIDARG;
+     *surface = NULL;
+@@ -331,48 +316,183 @@ static HRESULT WINAPI device_CreateSurfaceFromHwnd( IDCompositionDevice *iface,
+     return dc_window_surface_create( hwnd, surface );
+ }
+ 
+-#define DEVICE_CREATE( name, type, create ) \
+-    static HRESULT WINAPI device_##name( IDCompositionDevice *iface, type **out ) \
+-    { \
+-        TRACE( "iface %p, out %p.\n", iface, out ); \
+-        if (!out) return E_INVALIDARG; \
+-        return create( out ); \
+-    }
++static inline struct dc_device *impl_from_IDCompositionDevice( IDCompositionDevice *iface )
++{
++    return CONTAINING_RECORD( iface, struct dc_device, IDCompositionDevice_iface );
++}
+ 
+-DEVICE_CREATE( CreateTranslateTransform, IDCompositionTranslateTransform, dc_create_translate_transform )
+-DEVICE_CREATE( CreateScaleTransform, IDCompositionScaleTransform, dc_create_scale_transform )
+-DEVICE_CREATE( CreateRotateTransform, IDCompositionRotateTransform, dc_create_rotate_transform )
+-DEVICE_CREATE( CreateSkewTransform, IDCompositionSkewTransform, dc_create_skew_transform )
+-DEVICE_CREATE( CreateMatrixTransform, IDCompositionMatrixTransform, dc_create_matrix_transform )
+-DEVICE_CREATE( CreateTranslateTransform3D, IDCompositionTranslateTransform3D, dc_create_translate_transform_3d )
+-DEVICE_CREATE( CreateScaleTransform3D, IDCompositionScaleTransform3D, dc_create_scale_transform_3d )
+-DEVICE_CREATE( CreateRotateTransform3D, IDCompositionRotateTransform3D, dc_create_rotate_transform_3d )
+-DEVICE_CREATE( CreateMatrixTransform3D, IDCompositionMatrixTransform3D, dc_create_matrix_transform_3d )
+-DEVICE_CREATE( CreateEffectGroup, IDCompositionEffectGroup, dc_create_effect_group )
+-DEVICE_CREATE( CreateRectangleClip, IDCompositionRectangleClip, dc_rectangle_clip_create )
++static inline struct dc_device *impl_from_IDCompositionDesktopDevice( IDCompositionDesktopDevice *iface )
++{
++    return CONTAINING_RECORD( iface, struct dc_device, IDCompositionDesktopDevice_iface );
++}
+ 
+-static HRESULT WINAPI device_CreateTransformGroup( IDCompositionDevice *iface, IDCompositionTransform **transforms,
+-                                                   UINT count, IDCompositionTransform **group )
++static inline struct dc_device *impl_from_IDCompositionDevice3( IDCompositionDevice3 *iface )
+ {
+-    TRACE( "iface %p, transforms %p, count %u, group %p.\n", iface, transforms, count, group );
++    return CONTAINING_RECORD( iface, struct dc_device, IDCompositionDevice3_iface );
++}
+ 
+-    if (!group) return E_INVALIDARG;
+-    return dc_create_transform_group( (IUnknown **)transforms, count, FALSE, (void **)group );
++BOOL dc_device_has_visual2( struct dc_device *device )
++{
++    return device->kind != DEVICE_1;
+ }
+ 
+-static HRESULT WINAPI device_CreateTransform3DGroup( IDCompositionDevice *iface, IDCompositionTransform3D **transforms,
+-                                                     UINT count, IDCompositionTransform3D **group )
++static HRESULT dc_device_query_interface( struct dc_device *device, REFIID iid, void **out )
+ {
+-    TRACE( "iface %p, transforms %p, count %u, group %p.\n", iface, transforms, count, group );
++    TRACE( "device %p, iid %s, out %p.\n", device, debugstr_guid( iid ), out );
+ 
+-    if (!group) return E_INVALIDARG;
+-    return dc_create_transform_group( (IUnknown **)transforms, count, TRUE, (void **)group );
++    if (IsEqualGUID( iid, &IID_IUnknown ) || IsEqualGUID( iid, &IID_IDCompositionDevice ))
++        *out = &device->IDCompositionDevice_iface;
++    else if (device->kind >= DEVICE_2 && (IsEqualGUID( iid, &IID_IDCompositionDevice2 ) ||
++                                          IsEqualGUID( iid, &IID_IDCompositionDesktopDevice )))
++        *out = &device->IDCompositionDesktopDevice_iface;
++    else if (device->kind >= DEVICE_3 && IsEqualGUID( iid, &IID_IDCompositionDevice3 ))
++        *out = &device->IDCompositionDevice3_iface;
++    else if (device->kind >= DEVICE_2 && IsEqualGUID( iid, &IID_IDCompositionDeviceDebug ))
++        *out = &device->IDCompositionDeviceDebug_iface;
++    else
++    {
++        FIXME( "%s not implemented, returning E_NOINTERFACE.\n", debugstr_guid( iid ) );
++        *out = NULL;
++        return E_NOINTERFACE;
++    }
++    dc_device_add_ref( device );
++    return S_OK;
+ }
+ 
+-static HRESULT WINAPI device_CreateAnimation( IDCompositionDevice *iface, IDCompositionAnimation **animation )
++void dc_device_add_ref( struct dc_device *device )
+ {
+-    FIXME( "iface %p, animation %p stub!\n", iface, animation );
+-    return E_NOTIMPL;
++    InterlockedIncrement( &device->ref );
++}
++
++static ULONG dc_device_release_ref( struct dc_device *device )
++{
++    ULONG ref = InterlockedDecrement( &device->ref );
++
++    if (!ref)
++    {
++        if (device->rendering_device) IUnknown_Release( device->rendering_device );
++        free( device );
++    }
++    return ref;
++}
++
++void dc_device_release( struct dc_device *device )
++{
++    dc_device_release_ref( device );
++}
++
++#define DEVICE_CREATE( pfx, iface_type, name, type, create ) \
++    static HRESULT WINAPI pfx##_##name( iface_type *iface, type **out ) \
++    { \
++        TRACE( "iface %p, out %p.\n", iface, out ); \
++        if (!out) return E_INVALIDARG; \
++        return create( out ); \
++    }
++
++/* what the interfaces have in common, under names of their own */
++#define DEVICE_COMMON( pfx, iface_type ) \
++    static HRESULT WINAPI pfx##_QueryInterface( iface_type *iface, REFIID iid, void **out ) \
++    { \
++        return dc_device_query_interface( impl_from_##iface_type( iface ), iid, out ); \
++    } \
++    static ULONG WINAPI pfx##_AddRef( iface_type *iface ) \
++    { \
++        return InterlockedIncrement( &impl_from_##iface_type( iface )->ref ); \
++    } \
++    static ULONG WINAPI pfx##_Release( iface_type *iface ) \
++    { \
++        return dc_device_release_ref( impl_from_##iface_type( iface ) ); \
++    } \
++    static HRESULT WINAPI pfx##_Commit( iface_type *iface ) \
++    { \
++        return dc_device_commit( impl_from_##iface_type( iface ) ); \
++    } \
++    static HRESULT WINAPI pfx##_WaitForCommitCompletion( iface_type *iface ) \
++    { \
++        TRACE( "iface %p.\n", iface ); \
++        dc_commit_wait( impl_from_##iface_type( iface )->commit ); \
++        return S_OK; \
++    } \
++    static HRESULT WINAPI pfx##_GetFrameStatistics( iface_type *iface, DCOMPOSITION_FRAME_STATISTICS *statistics ) \
++    { \
++        TRACE( "iface %p, statistics %p.\n", iface, statistics ); \
++        return dc_device_get_frame_statistics( statistics ); \
++    } \
++    static HRESULT WINAPI pfx##_CreateSurface( iface_type *iface, UINT width, UINT height, DXGI_FORMAT format, \
++                                               DXGI_ALPHA_MODE alpha_mode, IDCompositionSurface **surface ) \
++    { \
++        return dc_device_create_surface( impl_from_##iface_type( iface ), width, height, format, alpha_mode, surface ); \
++    } \
++    static HRESULT WINAPI pfx##_CreateVirtualSurface( iface_type *iface, UINT width, UINT height, DXGI_FORMAT format, \
++                                                      DXGI_ALPHA_MODE alpha_mode, IDCompositionVirtualSurface **surface ) \
++    { \
++        return dc_device_create_virtual_surface( impl_from_##iface_type( iface ), width, height, format, alpha_mode, surface ); \
++    } \
++    DEVICE_CREATE( pfx, iface_type, CreateTranslateTransform, IDCompositionTranslateTransform, dc_create_translate_transform ) \
++    DEVICE_CREATE( pfx, iface_type, CreateScaleTransform, IDCompositionScaleTransform, dc_create_scale_transform ) \
++    DEVICE_CREATE( pfx, iface_type, CreateRotateTransform, IDCompositionRotateTransform, dc_create_rotate_transform ) \
++    DEVICE_CREATE( pfx, iface_type, CreateSkewTransform, IDCompositionSkewTransform, dc_create_skew_transform ) \
++    DEVICE_CREATE( pfx, iface_type, CreateMatrixTransform, IDCompositionMatrixTransform, dc_create_matrix_transform ) \
++    DEVICE_CREATE( pfx, iface_type, CreateTranslateTransform3D, IDCompositionTranslateTransform3D, dc_create_translate_transform_3d ) \
++    DEVICE_CREATE( pfx, iface_type, CreateScaleTransform3D, IDCompositionScaleTransform3D, dc_create_scale_transform_3d ) \
++    DEVICE_CREATE( pfx, iface_type, CreateRotateTransform3D, IDCompositionRotateTransform3D, dc_create_rotate_transform_3d ) \
++    DEVICE_CREATE( pfx, iface_type, CreateMatrixTransform3D, IDCompositionMatrixTransform3D, dc_create_matrix_transform_3d ) \
++    DEVICE_CREATE( pfx, iface_type, CreateEffectGroup, IDCompositionEffectGroup, dc_create_effect_group ) \
++    DEVICE_CREATE( pfx, iface_type, CreateRectangleClip, IDCompositionRectangleClip, dc_rectangle_clip_create ) \
++    static HRESULT WINAPI pfx##_CreateTransformGroup( iface_type *iface, IDCompositionTransform **transforms, UINT count, \
++                                                      IDCompositionTransform **group ) \
++    { \
++        TRACE( "iface %p, transforms %p, count %u, group %p.\n", iface, transforms, count, group ); \
++        if (!group) return E_INVALIDARG; \
++        return dc_create_transform_group( (IUnknown **)transforms, count, FALSE, (void **)group ); \
++    } \
++    static HRESULT WINAPI pfx##_CreateTransform3DGroup( iface_type *iface, IDCompositionTransform3D **transforms, UINT count, \
++                                                        IDCompositionTransform3D **group ) \
++    { \
++        TRACE( "iface %p, transforms %p, count %u, group %p.\n", iface, transforms, count, group ); \
++        if (!group) return E_INVALIDARG; \
++        return dc_create_transform_group( (IUnknown **)transforms, count, TRUE, (void **)group ); \
++    } \
++    static HRESULT WINAPI pfx##_CreateAnimation( iface_type *iface, IDCompositionAnimation **animation ) \
++    { \
++        FIXME( "iface %p, animation %p stub!\n", iface, animation ); \
++        return E_NOTIMPL; \
++    }
++
++/* what only those of a window have */
++#define DEVICE_WINDOW( pfx, iface_type ) \
++    static HRESULT WINAPI pfx##_CreateTargetForHwnd( iface_type *iface, HWND hwnd, BOOL topmost, IDCompositionTarget **target ) \
++    { \
++        return dc_device_create_target( impl_from_##iface_type( iface ), hwnd, topmost, target ); \
++    } \
++    static HRESULT WINAPI pfx##_CreateSurfaceFromHandle( iface_type *iface, HANDLE handle, IUnknown **surface ) \
++    { \
++        return dc_device_create_surface_from_handle( impl_from_##iface_type( iface ), handle, surface ); \
++    } \
++    static HRESULT WINAPI pfx##_CreateSurfaceFromHwnd( iface_type *iface, HWND hwnd, IUnknown **surface ) \
++    { \
++        return dc_device_create_surface_from_hwnd( impl_from_##iface_type( iface ), hwnd, surface ); \
++    }
++
++/* what IDCompositionDevice2 and those made from it have */
++#define DEVICE_SECOND( pfx, iface_type ) \
++    static HRESULT WINAPI pfx##_CreateVisual( iface_type *iface, IDCompositionVisual2 **visual ) \
++    { \
++        return dc_device_create_visual( impl_from_##iface_type( iface ), (void **)visual ); \
++    } \
++    static HRESULT WINAPI pfx##_CreateSurfaceFactory( iface_type *iface, IUnknown *rendering_device, \
++                                                      IDCompositionSurfaceFactory **factory ) \
++    { \
++        FIXME( "iface %p, rendering_device %p, factory %p stub!\n", iface, rendering_device, factory ); \
++        return E_NOTIMPL; \
++    }
++
++DEVICE_COMMON( device, IDCompositionDevice )
++DEVICE_WINDOW( device, IDCompositionDevice )
++
++static HRESULT WINAPI device_CreateVisual( IDCompositionDevice *iface, IDCompositionVisual **visual )
++{
++    return dc_device_create_visual( impl_from_IDCompositionDevice( iface ), (void **)visual );
+ }
+ 
+ static HRESULT WINAPI device_CheckDeviceState( IDCompositionDevice *iface, BOOL *valid )
+@@ -416,7 +536,136 @@ static const IDCompositionDeviceVtbl device_vtbl =
+     device_CheckDeviceState,
+ };
+ 
+-static HRESULT device_create( IUnknown *rendering_device, REFIID iid, void **out )
++#define DEVICE_SECOND_VTBL( pfx ) \
++    pfx##_QueryInterface, \
++    pfx##_AddRef, \
++    pfx##_Release, \
++    /* IDCompositionDevice2 methods */ \
++    pfx##_Commit, \
++    pfx##_WaitForCommitCompletion, \
++    pfx##_GetFrameStatistics, \
++    pfx##_CreateVisual, \
++    pfx##_CreateSurfaceFactory, \
++    pfx##_CreateSurface, \
++    pfx##_CreateVirtualSurface, \
++    pfx##_CreateTranslateTransform, \
++    pfx##_CreateScaleTransform, \
++    pfx##_CreateRotateTransform, \
++    pfx##_CreateSkewTransform, \
++    pfx##_CreateMatrixTransform, \
++    pfx##_CreateTransformGroup, \
++    pfx##_CreateTranslateTransform3D, \
++    pfx##_CreateScaleTransform3D, \
++    pfx##_CreateRotateTransform3D, \
++    pfx##_CreateMatrixTransform3D, \
++    pfx##_CreateTransform3DGroup, \
++    pfx##_CreateEffectGroup, \
++    pfx##_CreateRectangleClip, \
++    pfx##_CreateAnimation
++
++DEVICE_COMMON( desktop_device, IDCompositionDesktopDevice )
++DEVICE_SECOND( desktop_device, IDCompositionDesktopDevice )
++DEVICE_WINDOW( desktop_device, IDCompositionDesktopDevice )
++
++static const IDCompositionDesktopDeviceVtbl desktop_device_vtbl =
++{
++    DEVICE_SECOND_VTBL( desktop_device ),
++    /* IDCompositionDesktopDevice methods */
++    desktop_device_CreateTargetForHwnd,
++    desktop_device_CreateSurfaceFromHandle,
++    desktop_device_CreateSurfaceFromHwnd,
++};
++
++DEVICE_COMMON( device3, IDCompositionDevice3 )
++DEVICE_SECOND( device3, IDCompositionDevice3 )
++
++#define DEVICE_EFFECT( name ) \
++    static HRESULT WINAPI device3_Create##name( IDCompositionDevice3 *iface, IDComposition##name **effect ) \
++    { \
++        FIXME( "iface %p, effect %p stub!\n", iface, effect ); \
++        return E_NOTIMPL; \
++    }
++
++DEVICE_EFFECT( GaussianBlurEffect )
++DEVICE_EFFECT( BrightnessEffect )
++DEVICE_EFFECT( ColorMatrixEffect )
++DEVICE_EFFECT( ShadowEffect )
++DEVICE_EFFECT( HueRotationEffect )
++DEVICE_EFFECT( SaturationEffect )
++DEVICE_EFFECT( TurbulenceEffect )
++DEVICE_EFFECT( LinearTransferEffect )
++DEVICE_EFFECT( TableTransferEffect )
++DEVICE_EFFECT( CompositeEffect )
++DEVICE_EFFECT( BlendEffect )
++DEVICE_EFFECT( ArithmeticCompositeEffect )
++DEVICE_EFFECT( AffineTransform2DEffect )
++
++static const IDCompositionDevice3Vtbl device3_vtbl =
++{
++    DEVICE_SECOND_VTBL( device3 ),
++    /* IDCompositionDevice3 methods */
++    device3_CreateGaussianBlurEffect,
++    device3_CreateBrightnessEffect,
++    device3_CreateColorMatrixEffect,
++    device3_CreateShadowEffect,
++    device3_CreateHueRotationEffect,
++    device3_CreateSaturationEffect,
++    device3_CreateTurbulenceEffect,
++    device3_CreateLinearTransferEffect,
++    device3_CreateTableTransferEffect,
++    device3_CreateCompositeEffect,
++    device3_CreateBlendEffect,
++    device3_CreateArithmeticCompositeEffect,
++    device3_CreateAffineTransform2DEffect,
++};
++
++/* the counters would be drawn over the windows, for who writes an application */
++static HRESULT WINAPI device_debug_QueryInterface( IDCompositionDeviceDebug *iface, REFIID iid, void **out )
++{
++    return dc_device_query_interface( CONTAINING_RECORD( iface, struct dc_device, IDCompositionDeviceDebug_iface ), iid, out );
++}
++
++static ULONG WINAPI device_debug_AddRef( IDCompositionDeviceDebug *iface )
++{
++    return InterlockedIncrement( &CONTAINING_RECORD( iface, struct dc_device, IDCompositionDeviceDebug_iface )->ref );
++}
++
++static ULONG WINAPI device_debug_Release( IDCompositionDeviceDebug *iface )
++{
++    return dc_device_release_ref( CONTAINING_RECORD( iface, struct dc_device, IDCompositionDeviceDebug_iface ) );
++}
++
++static HRESULT WINAPI device_debug_EnableDebugCounters( IDCompositionDeviceDebug *iface )
++{
++    FIXME( "iface %p, no counters are shown.\n", iface );
++    return S_OK;
++}
++
++static HRESULT WINAPI device_debug_DisableDebugCounters( IDCompositionDeviceDebug *iface )
++{
++    TRACE( "iface %p.\n", iface );
++    return S_OK;
++}
++
++static const IDCompositionDeviceDebugVtbl device_debug_vtbl =
++{
++    device_debug_QueryInterface,
++    device_debug_AddRef,
++    device_debug_Release,
++    /* IDCompositionDeviceDebug methods */
++    device_debug_EnableDebugCounters,
++    device_debug_DisableDebugCounters,
++};
++
++/* As before nisse drew the trees: only the first interface.  For an application that does better with its fallback. */
++static BOOL drawing_is_off(void)
++{
++    WCHAR value[8];
++
++    return GetEnvironmentVariableW( L"NISSE_DCOMP", value, ARRAY_SIZE(value) ) && !wcscmp( value, L"off" );
++}
++
++static HRESULT device_create( enum device_kind kind, IUnknown *rendering_device, REFIID iid, void **out )
+ {
+     struct dc_device *device;
+     HRESULT hr;
+@@ -424,14 +673,25 @@ static HRESULT device_create( IUnknown *rendering_device, REFIID iid, void **out
+     if (!out) return E_INVALIDARG;
+     *out = NULL;
+ 
++    /* the others are there to be asked for, but not to be made */
++    if (!IsEqualGUID( iid, &IID_IDCompositionDevice ) &&
++        (kind == DEVICE_1 || drawing_is_off() || !IsEqualGUID( iid, &IID_IDCompositionDesktopDevice )))
++    {
++        FIXME( "%s not implemented, returning E_NOINTERFACE.\n", debugstr_guid( iid ) );
++        return E_NOINTERFACE;
++    }
++
+     if (!(device = calloc( 1, sizeof(*device) ))) return E_OUTOFMEMORY;
+     device->IDCompositionDevice_iface.lpVtbl = &device_vtbl;
++    device->IDCompositionDesktopDevice_iface.lpVtbl = &desktop_device_vtbl;
++    device->IDCompositionDevice3_iface.lpVtbl = &device3_vtbl;
++    device->IDCompositionDeviceDebug_iface.lpVtbl = &device_debug_vtbl;
+     device->ref = 1;
++    device->kind = kind;
+     if ((device->rendering_device = rendering_device)) IUnknown_AddRef( rendering_device );
+-    list_init( &device->targets );
+ 
+-    hr = IDCompositionDevice_QueryInterface( &device->IDCompositionDevice_iface, iid, out );
+-    IDCompositionDevice_Release( &device->IDCompositionDevice_iface );
++    hr = dc_device_query_interface( device, iid, out );
++    dc_device_release( device );
+     return hr;
+ }
+ 
+@@ -439,19 +699,19 @@ HRESULT WINAPI DCompositionCreateDevice( IDXGIDevice *dxgi_device, REFIID iid, v
+ {
+     TRACE( "dxgi_device %p, iid %s, device %p.\n", dxgi_device, debugstr_guid( iid ), device );
+ 
+-    return device_create( (IUnknown *)dxgi_device, iid, device );
++    return device_create( DEVICE_1, (IUnknown *)dxgi_device, iid, device );
+ }
+ 
+ HRESULT WINAPI DCompositionCreateDevice2( IUnknown *rendering_device, REFIID iid, void **device )
+ {
+     TRACE( "rendering_device %p, iid %s, device %p.\n", rendering_device, debugstr_guid( iid ), device );
+ 
+-    return device_create( rendering_device, iid, device );
++    return device_create( DEVICE_2, rendering_device, iid, device );
+ }
+ 
+ HRESULT WINAPI DCompositionCreateDevice3( IUnknown *rendering_device, REFIID iid, void **device )
+ {
+     TRACE( "rendering_device %p, iid %s, device %p.\n", rendering_device, debugstr_guid( iid ), device );
+ 
+-    return device_create( rendering_device, iid, device );
++    return device_create( DEVICE_3, rendering_device, iid, device );
+ }
+--- a/dlls/dcomp/picture.c
++++ b/dlls/dcomp/picture.c
+@@ -42,7 +42,7 @@ WINE_DEFAULT_DEBUG_CHANNEL(dcomp);
+ struct picture
+ {
+     struct list entry;
+-    struct compositor *compositor;
++    struct compositor *compositor;  /* or NULL, for a target of DirectComposition */
+     HWND target;                    /* the window it is the picture of */
+     HWND root;
+     HWND window;                    /* the pop-up, or NULL to paint on the window itself */
+@@ -102,7 +102,9 @@ static void CALLBACK picture_event( HWINEVENTHOOK hook, DWORD event, HWND hwnd,
+     LIST_FOR_EACH_ENTRY( picture, &pictures, struct picture, entry )
+     {
+         if (picture->hook != hook || hwnd == picture->window) continue;
+-        if (hwnd == picture->root || hwnd == picture->target) compositor_queue_frame( picture->compositor );
++        if (hwnd != picture->root && hwnd != picture->target) continue;
++        if (picture->compositor) compositor_queue_frame( picture->compositor );
++        else dc_draw_again();
+     }
+     LeaveCriticalSection( &pictures_cs );
+ }
+--- a/dlls/dcomp/private.h
++++ b/dlls/dcomp/private.h
+@@ -663,6 +663,9 @@ extern HRESULT render_default_device( ID3D11Device **d3d, ID2D1Device **d2d );
+ 
+ struct dc_device;
+ struct dc_target;
++struct dc_content;
++struct dc_output;
++struct dc_scene;
+ 
+ struct dc_visual
+ {
+@@ -684,6 +687,7 @@ struct dc_visual
+     D2D_RECT_F clip;
+     IDCompositionClip *clip_object;
+     IUnknown *content;
++    struct dc_content *picture;     /* what is drawn of it */
+ 
+     /* the tree, under dc_lock() */
+     struct dc_visual *parent;       /* which holds a reference to it */
+@@ -713,5 +717,23 @@ extern HRESULT dc_create_effect_group( IDCompositionEffectGroup **out );
+ extern HRESULT dc_create_transform_group( IUnknown **transforms, UINT count, BOOL with_3d, void **out );
+ extern void dc_device_add_ref( struct dc_device *device );
+ extern void dc_device_release( struct dc_device *device );
++/* whether IDCompositionVisual2 is known, which it is not to what DCompositionCreateDevice makes */
++extern BOOL dc_device_has_visual2( struct dc_device *device );
++
++/* what the drawing asks of a visual, with dc_lock() held */
++extern void dc_visual_get_transform( struct dc_visual *visual, D2D_MATRIX_3X2_F *matrix );
++extern BOOL dc_visual_get_effect( struct dc_visual *visual, D2D_MATRIX_3X2_F *matrix, float *opacity );
++extern BOOL dc_visual_get_clip( struct dc_visual *visual, D2D_RECT_F *rect, float radii[8] );
++
++/* the drawing (dcdraw.c) */
++extern HRESULT dc_content_create( IUnknown *object, struct dc_content **out );
++extern void dc_content_release( struct dc_content *content );
++extern HRESULT dc_output_create( HWND hwnd, BOOL topmost, struct dc_output **out );
++extern void dc_output_close( struct dc_output *output );
++extern struct dc_scene *dc_output_commit( struct dc_output *output, struct dc_visual *root );
++extern void dc_scene_release( struct dc_scene *scene );
++extern LONG dc_commit_made(void);
++extern void dc_commit_wait( LONG commit );
++extern void dc_draw_again(void);
+ 
+ #endif /* __WINE_DCOMP_PRIVATE_H */
+--- a/include/dcomp.idl
++++ b/include/dcomp.idl
+@@ -698,5 +698,17 @@ interface IDCompositionDesktopDevice : IDCompositionDevice2
+     HRESULT CreateSurfaceFromHwnd([in] HWND hwnd, [out] IUnknown **surface);
+ }
+ 
++[
++    object,
++    uuid(a1a3c64a-224f-4a81-9773-4f03a89d3c6c),
++    local,
++    pointer_default(unique)
++]
++interface IDCompositionDeviceDebug : IUnknown
++{
++    HRESULT EnableDebugCounters();
++    HRESULT DisableDebugCounters();
++}
++
+ cpp_quote("STDAPI DCompositionCreateDevice(IDXGIDevice *dxgi_device, REFIID iid, void **device);")
+ cpp_quote("STDAPI DCompositionCreateDevice2(IUnknown *rendering_device, REFIID iid, void **device);")

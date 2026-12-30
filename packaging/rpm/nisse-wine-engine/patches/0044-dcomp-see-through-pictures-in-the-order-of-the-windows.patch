@@ -1,0 +1,277 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: dcomp: Show see-through pictures in the order of the windows.
+
+What is composed for a child window that can be seen through is shown in a pop-up over it. The pop-ups were in the order they were
+made in, and nothing that covers the child covered them. Now they are cut where the child is not seen, by the same rule as other
+pictures (DCX_CLIENTSURFACE), and the picture of the window in front is in the pop-up in front. The pop-ups themselves stay where
+they are, since the window managers of X place them, and the pictures change places.
+---
+--- a/dlls/dcomp/picture.c
++++ b/dlls/dcomp/picture.c
+@@ -23,6 +23,7 @@
+ #include "windef.h"
+ #include "winbase.h"
+ #include "wingdi.h"
++#include "ntuser.h"
+ 
+ #include "private.h"
+ 
+@@ -47,6 +48,10 @@ struct picture
+     HWND root;
+     HWND window;                    /* the pop-up, or NULL to paint on the window itself */
+     HWINEVENTHOOK hook;             /* tells when one of them moves, or is shown or hidden */
++    HWINEVENTHOOK root_hook;        /* the same, when the top-level window is of another process */
++    BOOL shown;                     /* where and how the pop-up shows it */
++    POINT position;
++    BYTE alpha;
+     ID3D11Texture2D *texture;       /* drawn on */
+     ID3D11Texture2D *staging;       /* and read from */
+     ID3DDeviceContextState *state;
+@@ -82,6 +87,13 @@ enum picture_kind picture_kind( const struct picture *picture )
+     return picture->window ? PICTURE_OVER : PICTURE_UNDER;
+ }
+ 
++static HWND picture_create_window( const struct picture *picture )
++{
++    return CreateWindowExW( WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
++                            picture_class_name, NULL, WS_POPUP | WS_DISABLED, 0, 0, picture->width, picture->height,
++                            picture->root, NULL, GetModuleHandleW( L"dcomp.dll" ), NULL );
++}
++
+ static BOOL WINAPI picture_init_once( INIT_ONCE *once, void *param, void **context )
+ {
+     WNDCLASSW class = {0};
+@@ -92,17 +104,28 @@ static BOOL WINAPI picture_init_once( INIT_ONCE *once, void *param, void **conte
+     return RegisterClassW( &class );
+ }
+ 
++/* whether a window can change where or in which order the picture is seen: those that it is in, and their children */
++static BOOL picture_is_near( const struct picture *picture, HWND hwnd )
++{
++    HWND parent;
++
++    if (hwnd == picture->window) return FALSE;
++    if (hwnd == picture->root || hwnd == picture->target) return TRUE;
++    if (!IsChild( picture->root, hwnd )) return FALSE;
++    parent = GetAncestor( hwnd, GA_PARENT );
++    return IsChild( hwnd, picture->target ) || parent == picture->root || IsChild( parent, picture->target );
++}
++
+ static void CALLBACK picture_event( HWINEVENTHOOK hook, DWORD event, HWND hwnd, LONG object, LONG child,
+                                     DWORD thread, DWORD time )
+ {
+     struct picture *picture;
+ 
+-    if (object != OBJID_WINDOW || child) return;
++    if ((object != OBJID_WINDOW && event != EVENT_OBJECT_REORDER) || child) return;
+     EnterCriticalSection( &pictures_cs );
+     LIST_FOR_EACH_ENTRY( picture, &pictures, struct picture, entry )
+     {
+-        if (picture->hook != hook || hwnd == picture->window) continue;
+-        if (hwnd != picture->root && hwnd != picture->target) continue;
++        if ((picture->hook != hook && picture->root_hook != hook) || !picture_is_near( picture, hwnd )) continue;
+         if (picture->compositor) compositor_queue_frame( picture->compositor );
+         else dc_draw_again();
+     }
+@@ -116,6 +139,7 @@ void picture_destroy( struct picture *picture )
+     list_remove( &picture->entry );
+     LeaveCriticalSection( &pictures_cs );
+     if (picture->hook) UnhookWinEvent( picture->hook );
++    if (picture->root_hook) UnhookWinEvent( picture->root_hook );
+     if (picture->window)
+     {
+         if (GetWindowThreadProcessId( picture->window, NULL ) == GetCurrentThreadId()) DestroyWindow( picture->window );
+@@ -136,6 +160,7 @@ HRESULT picture_create( struct compositor *compositor, HWND target, enum picture
+     BITMAPINFO info = {{sizeof(info.bmiHeader)}};
+     D3D11_TEXTURE2D_DESC desc = {0};
+     struct picture *picture;
++    DWORD process;
+     HRESULT hr;
+ 
+     if (!InitOnceExecuteOnce( &once, picture_init_once, NULL, NULL )) return E_FAIL;
+@@ -146,10 +171,7 @@ HRESULT picture_create( struct compositor *compositor, HWND target, enum picture
+     picture->width = width;
+     picture->height = height;
+     if (kind == PICTURE_UNDER) goto made;
+-    picture->window = CreateWindowExW( WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+-                                       picture_class_name, NULL, WS_POPUP | WS_DISABLED, 0, 0, width, height,
+-                                       picture->root, NULL, GetModuleHandleW( L"dcomp.dll" ), NULL );
+-    if (!picture->window)
++    if (!(picture->window = picture_create_window( picture )))
+     {
+         hr = HRESULT_FROM_WIN32( GetLastError() );
+         free( picture );
+@@ -157,6 +179,10 @@ HRESULT picture_create( struct compositor *compositor, HWND target, enum picture
+     }
+     picture->hook = SetWinEventHook( EVENT_OBJECT_SHOW, EVENT_OBJECT_LOCATIONCHANGE, NULL, picture_event,
+                                      GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT );
++    GetWindowThreadProcessId( picture->root, &process );
++    if (process != GetCurrentProcessId())
++        picture->root_hook = SetWinEventHook( EVENT_OBJECT_SHOW, EVENT_OBJECT_LOCATIONCHANGE, NULL, picture_event,
++                                              process, 0, WINEVENT_OUTOFCONTEXT );
+ made:
+     EnterCriticalSection( &pictures_cs );
+     list_add_tail( &pictures, &picture->entry );
+@@ -258,43 +284,126 @@ static HRESULT picture_paint( struct picture *picture )
+     return S_OK;
+ }
+ 
++/* whether A is in front of B, both in one top-level window */
++static BOOL window_is_in_front( HWND a, HWND b )
++{
++    HWND parent, hwnd;
++
++    if (IsChild( b, a )) return TRUE;
++    if (IsChild( a, b )) return FALSE;
++    /* up to the two that have the same parent */
++    while ((parent = GetAncestor( a, GA_PARENT )) && !IsChild( parent, b )) a = parent;
++    while (GetAncestor( b, GA_PARENT ) != parent && (hwnd = GetAncestor( b, GA_PARENT ))) b = hwnd;
++    for (hwnd = a; hwnd; hwnd = GetWindow( hwnd, GW_HWNDNEXT )) if (hwnd == b) return TRUE;
++    return FALSE;
++}
++
++/*
++ * The pop-ups keep the number of when they were shown.  A new window is in front of the others, whatever the window
++ * manager of X is; for one that is only shown again that is not so, and it is replaced.
++ */
++static HRESULT picture_update_window( struct picture *picture )
++{
++    static LONG count;
++    HWND window;
++    BLENDFUNCTION blend = {AC_SRC_OVER, 0, picture->alpha, AC_SRC_ALPHA};
++    SIZE size = {picture->width, picture->height};
++    POINT origin = {0, 0};
++
++    if (!picture->shown)
++    {
++        ShowWindow( picture->window, SW_HIDE );
++        return S_OK;
++    }
++    if (!IsWindowVisible( picture->window ) && GetWindowLongPtrW( picture->window, GWLP_USERDATA ) &&
++        GetWindowThreadProcessId( picture->window, NULL ) == GetCurrentThreadId() &&
++        (window = picture_create_window( picture )))
++    {
++        DestroyWindow( picture->window );
++        picture->window = window;
++    }
++    if (!UpdateLayeredWindow( picture->window, 0, &picture->position, &size, picture->dc, &origin, 0, &blend, ULW_ALPHA ))
++    {
++        WARN( "window %p was not updated, error %lu.\n", picture->window, GetLastError() );
++        return HRESULT_FROM_WIN32( GetLastError() );
++    }
++    if (!IsWindowVisible( picture->window ))
++    {
++        ShowWindow( picture->window, SW_SHOWNA );
++        SetWindowLongPtrW( picture->window, GWLP_USERDATA, InterlockedIncrement( &count ) );
++    }
++    return S_OK;
++}
++
++/*
++ * The picture of a child window in front has to be in a pop-up in front.  The pop-ups stay where they are, as the window
++ * managers of X have their own mind about that, and the pictures change places.  Only those of this thread do.
++ */
++static void picture_put_in_order( const struct picture *picture )
++{
++    struct picture *all[64], *other, *next;
++    unsigned int count = 0, i, j;
++    HWND window, windows[64];
++    LONG_PTR number;
++
++    EnterCriticalSection( &pictures_cs );
++    LIST_FOR_EACH_ENTRY( other, &pictures, struct picture, entry )
++        if (other->window && other->shown && other->root == picture->root && count < ARRAY_SIZE(all) &&
++            GetWindowThreadProcessId( other->window, NULL ) == GetCurrentThreadId()) all[count++] = other;
++    LeaveCriticalSection( &pictures_cs );
++    if (count < 2) return;
++
++    for (i = 1; i < count; i++)
++    {
++        next = all[i];
++        for (j = i; j && window_is_in_front( next->target, all[j - 1]->target ); j--) all[j] = all[j - 1];
++        all[j] = next;
++    }
++    for (i = 0; i < count; i++)
++    {
++        window = all[i]->window;
++        number = GetWindowLongPtrW( window, GWLP_USERDATA );
++        for (j = i; j && number > GetWindowLongPtrW( windows[j - 1], GWLP_USERDATA ); j--) windows[j] = windows[j - 1];
++        windows[j] = window;
++    }
++
++    for (i = 0; i < count; i++)
++    {
++        if (all[i]->window == windows[i]) continue;
++        TRACE( "%p is shown by window %p now.\n", all[i]->target, windows[i] );
++        all[i]->window = windows[i];
++        picture_update_window( all[i] );
++    }
++}
++
+ /* shows what was drawn where the child is now, as far as the child is seen itself */
+ HRESULT picture_show( struct picture *picture, ID3D11Device *device )
+ {
+-    BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+-    POINT origin = {0, 0}, position = {0, 0};
++    POINT position = {0, 0};
+     SIZE size = {picture->width, picture->height};
+     HRGN hidden, region;
+     DWORD flags;
+     HRESULT hr;
+     BYTE alpha;
+-    HWND hwnd;
+-    RECT rect;
++    HDC dc;
+ 
+     if (!IsWindowVisible( picture->target ) || IsIconic( picture->root ))
+     {
+         if (picture->window) ShowWindow( picture->window, SW_HIDE );
++        picture->shown = FALSE;
+         return S_OK;
+     }
+     if (FAILED(hr = picture_read( picture, device ))) return hr;
+     if (!picture->window) return picture_paint( picture );
+ 
+-    /* nothing outside of its region and of the windows it is in */
++    /* nothing where the child is not seen: outside of the windows it is in, or behind others */
+     ClientToScreen( picture->target, &position );
+     hidden = CreateRectRgn( 0, 0, size.cx, size.cy );
+     region = CreateRectRgn( 0, 0, 0, 0 );
+-    if (GetWindowRgn( picture->target, region ) == ERROR) SetRectRgn( region, 0, 0, size.cx, size.cy );
+-    for (hwnd = GetAncestor( picture->target, GA_PARENT ); hwnd; hwnd = GetAncestor( hwnd, GA_PARENT ))
++    if ((dc = GetDCEx( picture->target, NULL, DCX_CACHE | DCX_CLIPSIBLINGS | DCX_CLIENTSURFACE )))
+     {
+-        HRGN client;
+-
+-        GetClientRect( hwnd, &rect );
+-        MapWindowPoints( hwnd, 0, (POINT *)&rect, 2 );
+-        OffsetRect( &rect, -position.x, -position.y );
+-        client = CreateRectRgnIndirect( &rect );
+-        CombineRgn( region, region, client, RGN_AND );
+-        DeleteObject( client );
+-        if (hwnd == picture->root) break;
++        if (GetRandomRgn( dc, region, SYSRGN ) == 1) OffsetRgn( region, -position.x, -position.y );
++        ReleaseDC( picture->target, dc );
+     }
+     if (CombineRgn( hidden, hidden, region, RGN_DIFF ) != NULLREGION)
+         FillRgn( picture->dc, hidden, GetStockObject( BLACK_BRUSH ) );      /* which clears the alpha too */
+@@ -302,13 +411,10 @@ HRESULT picture_show( struct picture *picture, ID3D11Device *device )
+     DeleteObject( hidden );
+     GdiFlush();
+ 
+-    if (GetLayeredWindowAttributes( picture->target, NULL, &alpha, &flags ) && (flags & LWA_ALPHA))
+-        blend.SourceConstantAlpha = alpha;
+-    if (!UpdateLayeredWindow( picture->window, 0, &position, &size, picture->dc, &origin, 0, &blend, ULW_ALPHA ))
+-    {
+-        WARN( "window %p was not updated, error %lu.\n", picture->window, GetLastError() );
+-        return HRESULT_FROM_WIN32( GetLastError() );
+-    }
+-    if (!IsWindowVisible( picture->window )) ShowWindow( picture->window, SW_SHOWNA );
+-    return S_OK;
++    picture->alpha = GetLayeredWindowAttributes( picture->target, NULL, &alpha, &flags ) && (flags & LWA_ALPHA) ? alpha : 255;
++    picture->position = position;
++    picture->shown = TRUE;
++    hr = picture_update_window( picture );
++    picture_put_in_order( picture );
++    return hr;
+ }

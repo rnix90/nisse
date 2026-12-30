@@ -1,0 +1,563 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: win32u, server: Show client surfaces in the order of their windows, over what GDI paints.
+
+The picture of a graphics card in a child window was copied into its top-level window with the clipping rules of GDI, and forgotten.
+So a window with WS_EX_TRANSPARENT or without WS_CLIPSIBLINGS did not cover the picture of the window behind it, a window that was
+brought to the front, shown or uncovered stayed as it was until its next picture, and erasing its background painted over all others.
+Power BI Desktop has five pages of one size on top of each other and showed one from behind.
+
+On Windows such pictures lie over all that GDI paints, in the order of the windows whatever their styles, and only windows without
+WS_EX_TRANSPARENT cover them. The server now finds that region (DCX_CLIENTSURFACE), clips the pictures out of the surface that GDI
+paints to by the same rule, and tells the windows with pictures, of all processes, when something changed around them; they show
+their last picture again. What GDI paints in a window with a picture goes to the surface below it, from the first picture on.
+---
+--- a/dlls/win32u/dce.c
++++ b/dlls/win32u/dce.c
+@@ -678,6 +678,21 @@ void window_surface_set_layered( struct window_surface *surface, COLORREF color_
+     window_surface_unlock( surface );
+ }
+ 
++/* what was clipped until now, below a client surface, has been painted but not flushed */
++static void add_unclipped_bounds( struct window_surface *surface, HRGN clip_region )
++{
++    RECT rect = surface->rect;
++    HRGN region;
++
++    if (!surface->clip_region) return;
++    OffsetRect( &rect, -rect.left, -rect.top );
++    region = NtGdiCreateRectRgn( rect.left, rect.top, rect.right, rect.bottom );
++    if (clip_region) NtGdiCombineRgn( region, region, clip_region, RGN_AND );
++    if (NtGdiCombineRgn( region, region, surface->clip_region, RGN_DIFF ) > NULLREGION &&
++        NtGdiGetRgnBox( region, &rect )) add_bounds_rect( &surface->bounds, &rect );
++    NtGdiDeleteObjectApp( region );
++}
++
+ void window_surface_set_clip( struct window_surface *surface, HRGN clip_region )
+ {
+     window_surface_lock( surface );
+@@ -687,6 +702,7 @@ void window_surface_set_clip( struct window_surface *surface, HRGN clip_region )
+         TRACE( "hwnd %p, surface %p %s, clearing clip region\n", surface->hwnd, surface,
+                wine_dbgstr_rect( &surface->rect ) );
+ 
++        add_unclipped_bounds( surface, 0 );
+         NtGdiDeleteObjectApp( surface->clip_region );
+         surface->clip_region = 0;
+         surface->funcs->set_clip( surface, NULL, 0 );
+@@ -699,6 +715,7 @@ void window_surface_set_clip( struct window_surface *surface, HRGN clip_region )
+         TRACE( "hwnd %p, surface %p %s, setting clip region %p\n", surface->hwnd, surface,
+                wine_dbgstr_rect( &surface->rect ), clip_region );
+ 
++        add_unclipped_bounds( surface, clip_region );
+         if (!surface->clip_region) surface->clip_region = NtGdiCreateRectRgn( 0, 0, 0, 0 );
+         NtGdiCombineRgn( surface->clip_region, clip_region, 0, RGN_COPY );
+ 
+@@ -868,6 +885,13 @@ static void update_visible_region( struct dce *dce )
+     if (dce->clip_rgn) NtGdiCombineRgn( vis_rgn, vis_rgn, dce->clip_rgn,
+                                         (flags & DCX_INTERSECTRGN) ? RGN_AND : RGN_DIFF );
+ 
++    /* what is painted under the pictures of D3D and Vulkan is not seen, and goes to the surface that they are clipped from */
++    if (!(flags & DCX_CLIENTSURFACE) && (win = get_win_ptr( dce->hwnd )) && win != WND_DESKTOP && win != WND_OTHER_PROCESS)
++    {
++        if (!win->pixel_format) paint_flags &= ~SET_WINPOS_PIXEL_FORMAT;
++        release_win_ptr( win );
++    }
++
+     /* don't use a surface to paint the client area of OpenGL windows */
+     if (!(paint_flags & SET_WINPOS_PIXEL_FORMAT && user_driver->dc_funcs.pPutImage) || (flags & DCX_WINDOW))
+     {
+@@ -1280,7 +1304,7 @@ static INT release_dc( HWND hwnd, HDC hdc, BOOL end_paint )
+  */
+ HDC WINAPI NtUserGetDCEx( HWND hwnd, HRGN clip_rgn, DWORD flags )
+ {
+-    const DWORD clip_flags = DCX_PARENTCLIP | DCX_CLIPSIBLINGS | DCX_CLIPCHILDREN | DCX_WINDOW;
++    const DWORD clip_flags = DCX_PARENTCLIP | DCX_CLIPSIBLINGS | DCX_CLIPCHILDREN | DCX_WINDOW | DCX_CLIENTSURFACE;
+     const DWORD user_flags = clip_flags | DCX_NORESETATTRS; /* flags that can be set by user */
+     BOOL update_vis_rgn = TRUE;
+     struct dce *dce;
+@@ -1315,6 +1339,9 @@ HDC WINAPI NtUserGetDCEx( HWND hwnd, HRGN clip_rgn, DWORD flags )
+ 
+     if (flags & DCX_WINDOW) flags &= ~DCX_CLIPCHILDREN;
+ 
++    /* pictures are seen in the order of the windows, whatever their styles say */
++    if (flags & DCX_CLIENTSURFACE) flags = (flags & ~DCX_PARENTCLIP) | DCX_CLIPSIBLINGS;
++
+     parent = NtUserGetAncestor( hwnd, GA_PARENT );
+     if (!parent || (parent == get_desktop_window()))
+         flags = (flags & ~DCX_PARENTCLIP) | DCX_CLIPSIBLINGS;
+@@ -1412,6 +1439,9 @@ HDC WINAPI NtUserGetDCEx( HWND hwnd, HRGN clip_rgn, DWORD flags )
+     /* cross-process invalidation is not supported yet, so always update the vis rgn */
+     if (!is_current_process_window( hwnd )) update_vis_rgn = TRUE;
+ 
++    /* what covers a picture may belong to another process */
++    if (flags & DCX_CLIENTSURFACE) update_vis_rgn = TRUE;
++
+     if (set_dce_flags( dce->hdc, DCHF_VALIDATEVISRGN )) update_vis_rgn = TRUE;  /* DC was dirty */
+ 
+     if (update_vis_rgn) update_visible_region( dce );
+--- a/dlls/win32u/message.c
++++ b/dlls/win32u/message.c
+@@ -2274,6 +2274,9 @@ static LRESULT handle_internal_message( HWND hwnd, UINT msg, WPARAM wparam, LPAR
+     case WM_WINE_SETPIXELFORMAT:
+         set_window_pixel_format( hwnd, wparam, lparam );
+         return 0;
++    case WM_WINE_EXPOSECLIENTSURFACE:
++        expose_client_surfaces( hwnd );
++        return 0;
+     case WM_WINE_TRACKMOUSEEVENT:
+     {
+         TRACKMOUSEEVENT info;
+--- a/dlls/win32u/spy.c
++++ b/dlls/win32u/spy.c
+@@ -1148,6 +1148,7 @@ static const char * const WINEMessageTypeNames[SPY_MAX_WINEMSGNUM + 1] =
+     "WM_WINE_SWAPCHAIN_DESTROY",
+     "WM_WINE_SWAPCHAIN_INVALIDATE",
+     "WM_WINE_SETPIXELFORMAT",
++    "WM_WINE_EXPOSECLIENTSURFACE",
+ };
+ 
+ #define SPY_MAX_WINE_DRIVER_MSGNUM (WM_WINE_SETCURSOR - WM_WINE_CLIPCURSOR)
+--- a/dlls/win32u/vulkan.c
++++ b/dlls/win32u/vulkan.c
+@@ -1574,7 +1574,8 @@ static VkResult win32u_vkCreateWin32SurfaceKHR( VkInstance client_instance, cons
+         free( surface );
+         return res;
+     }
+-    set_window_pixel_format( surface->hwnd, -1, TRUE );
++    /* until the first picture of an offscreen surface, what GDI painted is seen */
++    if (!surface->client->offscreen) set_window_pixel_format( surface->hwnd, -1, TRUE );
+ 
+     vulkan_object_init( &surface->obj.obj, host_surface );
+     surface->obj.instance = instance;
+@@ -1600,6 +1601,7 @@ static void win32u_vkDestroySurfaceKHR( VkInstance client_instance, VkSurfaceKHR
+     instance->p_vkDestroySurfaceKHR( instance->host.instance, surface->obj.host.surface, NULL /* allocator */ );
+     use_window_client_surface( surface->client, FALSE );
+     client_surface_release( surface->client );
++    reset_window_client_surfaces( surface->hwnd );
+ 
+     instance->p_remove_object( instance, &surface->obj.obj );
+ 
+--- a/dlls/win32u/win32u_private.h
++++ b/dlls/win32u/win32u_private.h
+@@ -350,6 +350,8 @@ extern HWND get_progman_window(void);
+ extern HWND get_taskman_window(void);
+ extern HWND get_client_surface_window( struct client_surface *surface );
+ extern void client_surface_update( struct client_surface *surface );
++extern void expose_client_surfaces( HWND hwnd );
++extern void reset_window_client_surfaces( HWND hwnd );
+ extern BOOL client_surface_set_color_space( struct client_surface *surface, VkColorSpaceKHR color_space );
+ extern BOOL client_surface_get_size( struct client_surface *surface, SIZE *virtual_size, SIZE *monitor_size );
+ extern void use_window_client_surface( struct client_surface *surface, BOOL use );
+--- a/dlls/win32u/window.c
++++ b/dlls/win32u/window.c
+@@ -289,6 +289,9 @@ void *free_user_handle( HANDLE handle, unsigned short type )
+     return ptr;
+ }
+ 
++static NTSTATUS get_window_region( HWND hwnd, BOOL surface, HRGN *region, RECT *visible );
++static void update_surface_region( HWND hwnd );
++
+ static pthread_mutex_t surfaces_lock = PTHREAD_MUTEX_INITIALIZER;
+ static struct list client_surfaces = LIST_INIT( client_surfaces ); /* non-owning used client surfaces */
+ static struct list unused_surfaces = LIST_INIT( unused_surfaces ); /* owning unused client surfaces */
+@@ -425,18 +428,48 @@ void client_surface_release( struct client_surface *surface )
+     pthread_mutex_unlock( &surfaces_lock );
+ }
+ 
+-void client_surface_present( struct client_surface *surface )
++static void client_surface_present_locked( struct client_surface *surface )
+ {
++    HWND hwnd = surface->hwnd;
+     HDC hdc = 0;
+-    HWND hwnd;
+ 
++    client_surface_update_locked( surface );
++    if (surface->offscreen) hdc = NtUserGetDCEx( hwnd, 0, DCX_CACHE | DCX_USESTYLE | DCX_CLIENTSURFACE );
++    surface->funcs->present( surface, hdc );
++    if (hdc) NtUserReleaseDC( hwnd, hdc );
++}
++
++void client_surface_present( struct client_surface *surface )
++{
+     pthread_mutex_lock( &surfaces_lock );
+-    if ((hwnd = surface->hwnd))
++    if (surface->hwnd)
+     {
+-        client_surface_update_locked( surface );
+-        if (surface->offscreen) hdc = NtUserGetDCEx( hwnd, 0, DCX_CACHE | DCX_USESTYLE );
+-        surface->funcs->present( surface, hdc );
+-        if (hdc) NtUserReleaseDC( hwnd, hdc );
++        client_surface_present_locked( surface );
++        surface->presented = TRUE;
++    }
++    pthread_mutex_unlock( &surfaces_lock );
++}
++
++/* more or less of a window is seen than before, or somewhere else: show its last pictures again */
++void expose_client_surfaces( HWND hwnd )
++{
++    struct client_surface *surface;
++    HRGN region;
++    RECT visible;
++
++    /* this tells the server that the window has looked, and it is told of the next change again */
++    if (!get_window_region( hwnd, TRUE, &region, &visible ) && region) NtGdiDeleteObjectApp( region );
++
++    /* it may be the window whose surface has what GDI painted around them */
++    update_surface_region( hwnd );
++    flush_window_surfaces( FALSE );
++
++    pthread_mutex_lock( &surfaces_lock );
++    LIST_FOR_EACH_ENTRY( surface, &client_surfaces, struct client_surface, entry )
++    {
++        if (surface->hwnd != hwnd || !surface->presented) continue;
++        TRACE( "%s\n", debugstr_client_surface( surface ) );
++        client_surface_present_locked( surface );
+     }
+     pthread_mutex_unlock( &surfaces_lock );
+ }
+@@ -1767,6 +1800,30 @@ BOOL set_window_pixel_format( HWND hwnd, int format, BOOL internal )
+     return TRUE;
+ }
+ 
++/* the last client surface of a window is gone; a composed window is seen through again then */
++void reset_window_client_surfaces( HWND hwnd )
++{
++    const DWORD composed = WS_EX_LAYERED | WS_EX_NOREDIRECTIONBITMAP;
++    struct client_surface *surface;
++    BOOL changed = FALSE;
++    WND *win;
++
++    pthread_mutex_lock( &surfaces_lock );
++    LIST_FOR_EACH_ENTRY( surface, &client_surfaces, struct client_surface, entry )
++        if (surface->hwnd == hwnd) break;
++    if (&surface->entry != &client_surfaces) hwnd = 0;
++    pthread_mutex_unlock( &surfaces_lock );
++
++    if (!hwnd || !(win = get_win_ptr( hwnd )) || win == WND_DESKTOP || win == WND_OTHER_PROCESS) return;
++    if ((win->dwExStyle & composed) == composed && win->clip_clients && !win->pixel_format)
++    {
++        win->clip_clients = FALSE;
++        changed = TRUE;
++    }
++    release_win_ptr( win );
++    if (changed) update_window_state( hwnd );
++}
++
+ int get_window_pixel_format( HWND hwnd )
+ {
+     WND *win = get_win_ptr( hwnd );
+--- a/include/ntuser.h
++++ b/include/ntuser.h
+@@ -623,6 +623,9 @@ enum associate_input_context_result
+     AICR_FAILED,
+ };
+ 
++/* internal DCX flag: the region where the picture of a client surface is seen */
++#define DCX_CLIENTSURFACE 0x01000000
++
+ /* internal messages codes */
+ enum wine_internal_message
+ {
+@@ -644,6 +647,7 @@ enum wine_internal_message
+     WM_WINE_SWAPCHAIN_DESTROY,
+     WM_WINE_SWAPCHAIN_INVALIDATE,
+     WM_WINE_SETPIXELFORMAT,
++    WM_WINE_EXPOSECLIENTSURFACE,
+     WM_WINE_FIRST_DRIVER_MSG = 0x80001000,  /* range of messages reserved for the USER driver */
+     WM_WINE_CLIPCURSOR = 0x80001ff0, /* internal driver notification messages */
+     WM_WINE_SETCURSOR,
+--- a/include/wine/gdi_driver.h
++++ b/include/wine/gdi_driver.h
+@@ -275,6 +275,7 @@ struct client_surface
+     HWND                               hwnd;           /* window the surface was created for */
+     int                                format;         /* pixel format of the surface */
+     LONG                               updated;        /* has been moved / resized / reparented */
++    LONG                               presented;      /* there is a picture in it */
+     LONG                               lost;           /* its window needs another kind of surface now */
+     HWND                               toplevel;       /* toplevel window of the surface */
+     LONG                               offscreen;      /* client window is offscreen */
+--- a/server/window.c
++++ b/server/window.c
+@@ -75,6 +75,7 @@ struct window
+     unsigned int     is_linked : 1;   /* is it linked into the parent z-order list? */
+     unsigned int     is_layered : 1;  /* has layered info been set? */
+     unsigned int     is_orphan : 1;   /* is window orphaned */
++    unsigned int     is_exposed : 1;  /* its client surfaces are to be shown again */
+     unsigned int     set_foreground : 1;/* has window been foreground once */
+     unsigned int     color_key;       /* color key for a layered window */
+     unsigned int     alpha;           /* alpha value for a layered window */
+@@ -749,6 +750,7 @@ static struct window *create_window( struct window *parent, struct window *owner
+     win->is_linked      = 0;
+     win->is_layered     = 0;
+     win->is_orphan      = 0;
++    win->is_exposed     = 0;
+     win->set_foreground = 0;
+     win->text           = NULL;
+     win->text_len       = 0;
+@@ -1258,9 +1260,54 @@ static inline void map_win_region_to_screen( struct window *win, struct region *
+ }
+ 
+ 
++/* subtract the client surfaces in a window that is itself no obstacle, which is all that covers another client surface there;
++ * one on a composed window is opaque, dcomp shows what can be seen through in a window of its own */
++static bool subtract_client_surfaces( struct window *win, struct region *region, const struct rectangle *clip,
++                                      int offset_x, int offset_y )
++{
++    struct rectangle rect = win->client_rect;
++    struct region *tmp;
++    struct window *ptr;
++    bool ret = true;
++
++    if (!(win->paint_flags & (PAINT_HAS_PIXEL_FORMAT | PAINT_PIXEL_FORMAT_CHILD))) return true;
++
++    offset_rect( &rect, offset_x, offset_y );
++    if (clip && !intersect_rect( &rect, &rect, clip )) return true;
++
++    if (win->paint_flags & PAINT_HAS_PIXEL_FORMAT)
++    {
++        if (!(tmp = create_empty_region())) return false;
++        set_region_rect( tmp, &win->client_rect );
++        if (win->win_region) ret = !!intersect_window_region( tmp, win );
++        offset_region( tmp, offset_x, offset_y );
++        if (ret && clip)
++        {
++            struct region *area = create_empty_region();
++            if ((ret = !!area))
++            {
++                set_region_rect( area, clip );
++                ret = !!intersect_region( tmp, tmp, area );
++                free_region( area );
++            }
++        }
++        if (ret) ret = !!subtract_region( region, region, tmp );
++        free_region( tmp );
++        return ret;
++    }
++
++    LIST_FOR_EACH_ENTRY( ptr, &win->children, struct window, entry )
++    {
++        if (!is_visible( ptr )) continue;
++        if (!subtract_client_surfaces( ptr, region, &rect, offset_x + win->client_rect.left,
++                                       offset_y + win->client_rect.top )) return false;
++    }
++    return true;
++}
++
+ /* clip all children of a given window out of the visible region */
+ static struct region *clip_children( struct window *parent, struct window *last,
+-                                     struct region *region, int offset_x, int offset_y )
++                                     struct region *region, int offset_x, int offset_y, bool surfaces )
+ {
+     struct window *ptr;
+     struct region *tmp = create_empty_region();
+@@ -1269,7 +1316,16 @@ static struct region *clip_children( struct window *parent, struct window *last,
+     LIST_FOR_EACH_ENTRY( ptr, &parent->children, struct window, entry )
+     {
+         if (ptr == last) break;
+-        if (!is_visible( ptr ) || is_transparent( ptr ) || is_composed( ptr )) continue;
++        if (!is_visible( ptr )) continue;
++        if (is_transparent( ptr ) || is_composed( ptr ))
++        {
++            if (surfaces && !subtract_client_surfaces( ptr, region, NULL, offset_x, offset_y ))
++            {
++                free_region( tmp );
++                return NULL;
++            }
++            continue;
++        }
+         set_region_rect( tmp, &ptr->visible_rect );
+         if (ptr->win_region && !intersect_window_region( tmp, ptr ))
+         {
+@@ -1355,7 +1411,7 @@ static struct region *get_visible_region( struct window *win, unsigned int flags
+ 
+     if (flags & DCX_CLIPCHILDREN)
+     {
+-        if (!clip_children( win, NULL, region, win->client_rect.left, win->client_rect.top )) goto error;
++        if (!clip_children( win, NULL, region, win->client_rect.left, win->client_rect.top, false )) goto error;
+     }
+ 
+     /* clip siblings of ancestors */
+@@ -1368,9 +1424,9 @@ static struct region *get_visible_region( struct window *win, unsigned int flags
+         while (!is_desktop_window( win->parent ))
+         {
+             /* we don't clip out top-level siblings as that's up to the native windowing system */
+-            if (has_clipsiblings( win ))
++            if (has_clipsiblings( win ) || (flags & DCX_CLIENTSURFACE))
+             {
+-                if (!clip_children( win->parent, win, region, 0, 0 )) goto error;
++                if (!clip_children( win->parent, win, region, 0, 0, !!(flags & DCX_CLIENTSURFACE) )) goto error;
+                 if (is_region_empty( region )) break;
+             }
+             /* clip to parent client area */
+@@ -1397,7 +1453,7 @@ error:
+ 
+ /* clip all children with a custom pixel format out of the visible region */
+ static struct region *clip_pixel_format_children( struct window *parent, struct region *parent_clip,
+-                                                  struct region *region, int offset_x, int offset_y )
++                                                  struct region *region, int offset_x, int offset_y, bool transparent )
+ {
+     struct window *ptr;
+     struct region *clip = create_empty_region();
+@@ -1406,13 +1462,18 @@ static struct region *clip_pixel_format_children( struct window *parent, struct
+ 
+     LIST_FOR_EACH_ENTRY_REV( ptr, &parent->children, struct window, entry )
+     {
+-        if (!is_visible( ptr ) || is_transparent( ptr )) continue;
+-        /* add the visible rect */
+-        set_region_rect( clip, &ptr->visible_rect );
+-        if (ptr->win_region && !intersect_window_region( clip, ptr )) break;
+-        offset_region( clip, offset_x, offset_y );
+-        if (!intersect_region( clip, clip, parent_clip )) break;
+-        if (!union_region( region, region, clip )) break;
++        bool see_through = transparent || is_transparent( ptr ) || is_composed( ptr );
++
++        if (!is_visible( ptr )) continue;
++        /* add the visible rect; what GDI paints in a transparent window is under the client surfaces behind it */
++        if (!see_through)
++        {
++            set_region_rect( clip, &ptr->visible_rect );
++            if (ptr->win_region && !intersect_window_region( clip, ptr )) break;
++            offset_region( clip, offset_x, offset_y );
++            if (!intersect_region( clip, clip, parent_clip )) break;
++            if (!union_region( region, region, clip )) break;
++        }
+         if (!(ptr->paint_flags & (PAINT_HAS_PIXEL_FORMAT | PAINT_PIXEL_FORMAT_CHILD))) continue;
+ 
+         /* subtract the client rect if it uses a custom pixel format */
+@@ -1424,7 +1485,7 @@ static struct region *clip_pixel_format_children( struct window *parent, struct
+             break;
+ 
+         if (!clip_pixel_format_children( ptr, clip, region, offset_x + ptr->client_rect.left,
+-                                         offset_y + ptr->client_rect.top ))
++                                         offset_y + ptr->client_rect.top, see_through ))
+             break;
+     }
+     free_region( clip );
+@@ -1459,7 +1520,7 @@ static struct region *get_surface_region( struct window *win )
+     }
+     else offset_x = offset_y = 0;
+ 
+-    if (!clip_pixel_format_children( win, clip, region, offset_x, offset_y )) goto error;
++    if (!clip_pixel_format_children( win, clip, region, offset_x, offset_y, false )) goto error;
+ 
+     free_region( clip );
+     return region;
+@@ -1925,6 +1986,39 @@ static unsigned int get_window_update_flags( struct window *win, struct window *
+ }
+ 
+ 
++/* tell the windows with client surfaces, of whatever process, that something changed around them: once, until they looked */
++static void expose_client_surfaces( struct window *win )
++{
++    struct window *ptr;
++
++    if (!(win->paint_flags & (PAINT_HAS_PIXEL_FORMAT | PAINT_PIXEL_FORMAT_CHILD))) return;
++    if ((win->paint_flags & (PAINT_HAS_PIXEL_FORMAT | PAINT_HAS_SURFACE)) && !win->is_exposed)
++    {
++        win->is_exposed = 1;
++        post_message( win->handle, WM_WINE_EXPOSECLIENTSURFACE, 0, 0 );
++    }
++    LIST_FOR_EACH_ENTRY( ptr, &win->children, struct window, entry )
++        if (is_visible( ptr )) expose_client_surfaces( ptr );
++}
++
++/* the same for all that may be covered or uncovered by a window, and for the window whose surface GDI paints to there */
++static void expose_client_surfaces_around( struct window *win )
++{
++    struct window *top;
++
++    if (win->parent && !is_desktop_window( win->parent )) win = win->parent;
++    if (!is_window_visible( win )) return;
++    if (!(win->paint_flags & (PAINT_HAS_PIXEL_FORMAT | PAINT_PIXEL_FORMAT_CHILD))) return;
++
++    top = get_top_clipping_window( win );
++    if (top != win && !top->is_exposed)
++    {
++        top->is_exposed = 1;
++        post_message( top->handle, WM_WINE_EXPOSECLIENTSURFACE, 0, 0 );
++    }
++    expose_client_surfaces( win );
++}
++
+ /* expose the areas revealed by a vis region change on the window parent */
+ /* returns the region exposed on the window itself (in client coordinates) */
+ static struct region *expose_window( struct window *win, const struct rectangle *old_window_rect,
+@@ -2157,6 +2251,10 @@ static void set_window_pos( struct window *win, struct window *previous,
+         redraw_window( win, exposed_rgn, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN, 0 );
+ 
+ done:
++    if (zorder_changed || (swp_flags & (SWP_SHOWWINDOW | SWP_HIDEWINDOW)) ||
++        memcmp( &old_window_rect, window_rect, sizeof(old_window_rect) ) ||
++        memcmp( &old_client_rect, client_rect, sizeof(old_client_rect) ))
++        expose_client_surfaces_around( win );
+     if (old_vis_rgn) free_region( old_vis_rgn );
+     if (exposed_rgn) free_region( exposed_rgn );
+     clear_error();  /* we ignore out of memory errors once the new rects have been set */
+@@ -2183,6 +2281,8 @@ static void set_window_region( struct window *win, struct region *region, int re
+         free_region( exposed_rgn );
+     }
+ 
++    if (redraw) expose_client_surfaces_around( win );
++
+     if (old_vis_rgn) free_region( old_vis_rgn );
+     clear_error();  /* we ignore out of memory errors since the region has been set */
+ }
+@@ -2806,7 +2906,7 @@ DECL_HANDLER(set_window_pos)
+     const struct rectangle *extra_rects = get_req_data();
+     struct window *previous = NULL;
+     struct window *top, *win = get_window( req->handle );
+-    unsigned int flags = req->swp_flags, old_visible;
++    unsigned int flags = req->swp_flags, old_visible, old_paint_flags;
+ 
+     if (!win) return;
+     if (!win->parent) flags |= SWP_NOZORDER;  /* no Z order for the desktop */
+@@ -2867,8 +2967,10 @@ DECL_HANDLER(set_window_pos)
+         mirror_rect( &win->parent->client_rect, &valid_rect );
+     }
+ 
++    old_paint_flags = win->paint_flags;
+     win->paint_flags = (win->paint_flags & ~PAINT_CLIENT_FLAGS) | (req->paint_flags & PAINT_CLIENT_FLAGS);
+     if (win->paint_flags & PAINT_HAS_PIXEL_FORMAT) update_pixel_format_flags( win );
++    if ((win->paint_flags ^ old_paint_flags) & PAINT_HAS_PIXEL_FORMAT) expose_client_surfaces_around( win );
+ 
+     old_visible = is_visible( win );
+     old_window = win->window_rect;
+@@ -3010,11 +3112,20 @@ DECL_HANDLER(get_visible_region)
+ {
+     struct region *region;
+     struct window *top, *win = get_window( req->window );
++    unsigned int flags = req->flags;
++    bool hidden = false;
+ 
+     if (!win) return;
+ 
++    if (!(flags & (DCX_WINDOW | DCX_CLIENTSURFACE)))
++    {
++        /* GDI has nothing to paint on in a composed window, and paints where the client surface is in others with one */
++        if (is_composed( win )) hidden = true;
++        else if (win->paint_flags & PAINT_HAS_PIXEL_FORMAT) flags |= DCX_CLIENTSURFACE;
++    }
++
+     top = get_top_clipping_window( win );
+-    if ((region = get_visible_region( win, req->flags )))
++    if ((region = hidden ? create_empty_region() : get_visible_region( win, flags )))
+     {
+         struct rectangle *data;
+         map_win_region_to_screen( win, region );
+@@ -3053,6 +3164,7 @@ DECL_HANDLER(get_window_region)
+     reply->visible_rect = win->visible_rect;
+     if (req->surface)
+     {
++        win->is_exposed = 0;
+         if (!is_window_visible( win )) return;
+ 
+         if ((region = get_surface_region( win )))
+@@ -3153,7 +3265,7 @@ DECL_HANDLER(get_update_region)
+         }
+         if ((flags & UPDATE_CLIPCHILDREN) && (has_clipchildren( win )))
+             clip_children( win, NULL, region, win->client_rect.left - win->window_rect.left,
+-                           win->client_rect.top - win->window_rect.top );
++                           win->client_rect.top - win->window_rect.top, false );
+         map_win_region_to_screen( win, region );
+         if (!(data = get_region_data_and_free( region, get_reply_max_size(),
+                                                &reply->total_size ))) return;

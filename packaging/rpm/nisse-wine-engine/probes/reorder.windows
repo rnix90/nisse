@@ -1,0 +1,22 @@
+b to the top
+    reorder of top, object -4 child 0
+b to the top, where it is
+b to the bottom
+    reorder of top, object -4 child 0
+a behind b
+    reorder of top, object -4 child 0
+nothing asked
+b, without redraw
+    reorder of top, object -4 child 0
+b hidden
+    hide of b, object 0 child 0
+b to the top, hidden
+    reorder of top, object -4 child 0
+b shown
+    show of b, object 0 child 0
+c alone
+b to the bottom and moved
+    reorder of top, object -4 child 0
+    location of b, object 0 child 0
+b with BringWindowToTop
+    reorder of top, object -4 child 0

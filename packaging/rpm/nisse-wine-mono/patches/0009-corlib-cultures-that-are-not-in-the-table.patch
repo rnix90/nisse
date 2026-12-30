@@ -1,0 +1,339 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: corlib: Take cultures that are not in the table from Windows.
+
+Mono has a table of about 340 cultures, Windows knows 95 more, and new CultureInfo() of one of those threw. Power BI Desktop makes the
+Mongolian of China (0x0850) for its number formats and got no further. What the table does not have is now asked of Windows, with
+GetLocaleInfoEx: the names, the numbers, the dates and the calendar. What the table has stays as it was.
+
+tools/wine/tests/net/cultures.cs has the answers of .NET Framework for 23 of them.
+---
+--- a/mono/mcs/class/corlib/corlib.dll.sources
++++ b/mono/mcs/class/corlib/corlib.dll.sources
+@@ -861,6 +861,7 @@
+ ReferenceSources/CalendarData.cs
+ ReferenceSources/CompatibilitySwitches.cs
+ ReferenceSources/CultureData.cs
++System.Globalization/WindowsCulture.cs
+ ReferenceSources/DefaultBinder.cs
+ ReferenceSources/Environment.cs
+ ../../../external/corefx/src/Common/src/CoreLib/System/ParseNumbers.cs
+--- a/mono/mcs/class/corlib/System.Globalization/CultureInfo.cs
++++ b/mono/mcs/class/corlib/System.Globalization/CultureInfo.cs
+@@ -638,6 +638,55 @@
+ 		[MethodImplAttribute (MethodImplOptions.InternalCall)]
+ 		private extern static CultureInfo [] internal_get_cultures (bool neutral, bool specific, bool installed);
+ 
++		// A culture that is not in the table, as Windows describes it (nisse)
++		bool ConstructFromWindows (string name, int lcid)
++		{
++			if (!WindowsCulture.Available)
++				return false;
++
++			if (name == null)
++				name = WindowsCulture.NameFromId (lcid);
++			if (name == null || (name = WindowsCulture.Text (name, 0x5C)).Length == 0)
++				return false;
++
++			// Another order of sorting is no part of the name here: 040a is es-ES, as 0c0a is
++			int sort = name.IndexOf ('_');
++			var shown = sort > 0 ? name.Substring (0, sort) : name;
++
++			// What is not told below, as how letters are made large, comes from the next culture the table has
++			var near = shown;
++			while (!construct_internal_locale_from_name (near.ToLowerInvariant ())) {
++				int dash = near.LastIndexOf ('-');
++				if (dash < 0) {
++					construct_internal_locale_from_name ("en-us");
++					break;
++				}
++				near = near.Substring (0, dash);
++			}
++
++			m_name = shown;
++			cultureID = lcid != 0 ? lcid : WindowsCulture.Number (name, 0x01, 0x1000);
++			englishname = WindowsCulture.Or (WindowsCulture.Text (name, 0x72), shown);
++			nativename = WindowsCulture.Or (WindowsCulture.Text (name, 0x73), englishname);
++			iso2lang = WindowsCulture.Or (WindowsCulture.Text (name, 0x59), shown);
++			iso3lang = WindowsCulture.Text (name, 0x67);
++			win3lang = WindowsCulture.Or (WindowsCulture.Text (name, 0x03), "ZZZ");
++			// a neutral culture is one without a country
++			territory = WindowsCulture.Number (name, 0x71, 0) != 0 ? null : WindowsCulture.Text (name, 0x5A);
++
++			var parent = WindowsCulture.Text (name, 0x6D);
++			parent_culture = parent.Length == 0 ? new CultureInfo (InvariantCultureId, false, true) : new CultureInfo (parent, false);
++			parent_lcid = parent_culture.cultureID;
++
++			int calendar = WindowsCulture.Number (name, 0x1009, 1);
++			if (calendar != (int) CalendarId.THAI && calendar != (int) CalendarId.UMALQURA)
++				calendar = (int) CalendarId.GREGORIAN;
++			default_calendar_type = calendar << CalendarTypeBits | (int) GregorianCalendarTypes.Localized;
++
++			m_cultureData = CultureData.FromWindows (shown, name, m_useUserOverride, iso2lang, calendar);
++			return true;
++		}
++
+ 		private void ConstructInvariant (bool read_only)
+ 		{
+ 			cultureID = InvariantCultureId;
+@@ -690,6 +739,9 @@
+ 			}
+ 
+ 			if (!construct_internal_locale_from_lcid (culture)) {
++				if (ConstructFromWindows (null, culture))
++					return;
++
+ 				//
+ 				// Be careful not to cause recursive CultureInfo initialization
+ 				//
+@@ -725,6 +777,9 @@
+ 			}
+ 
+ 			if (!construct_internal_locale_from_name (name.ToLowerInvariant ())) {
++				if (ConstructFromWindows (name, 0))
++					return;
++
+ 				throw CreateNotFoundException (name);
+ 			}
+ 
+--- a/mono/mcs/class/corlib/ReferenceSources/CultureData.cs
++++ b/mono/mcs/class/corlib/ReferenceSources/CultureData.cs
+@@ -74,6 +74,9 @@
+ 		bool isRightToLeft;
+ 		string sListSeparator;
+ 
++		// The name under which Windows tells the numbers of a culture that is not in the table (nisse)
++		string sWindowsName;
++
+ 		private CultureData (string name)
+ 		{
+ 			this.sRealName = name;
+@@ -150,6 +153,31 @@
+ 			return cd;
+ 		}
+ 
++		// nisse: a culture that is not in the table
++		internal static CultureData FromWindows (string cultureName, string windowsName, bool useUserOverride, string iso2lang, int calendarId)
++		{
++			var cd = new CultureData (cultureName);
++			cd.sWindowsName = windowsName;
++			cd.bUseOverrides = useUserOverride;
++			cd.calendarId = calendarId;
++			cd.sISO639Language = iso2lang;
++			cd.sAM1159 = WindowsCulture.Text (windowsName, 0x28);
++			cd.sPM2359 = WindowsCulture.Text (windowsName, 0x29);
++			cd.sTimeSeparator = WindowsCulture.Or (WindowsCulture.Text (windowsName, 0x1E), ":");
++			cd.saLongTimes = new string [] { WindowsCulture.Or (WindowsCulture.Text (windowsName, 0x1003), "HH:mm:ss") };
++			cd.saShortTimes = new string [] { WindowsCulture.Or (WindowsCulture.Text (windowsName, 0x79), "HH:mm") };
++			// Windows counts from Monday, .NET from Sunday
++			cd.iFirstDayOfWeek = (WindowsCulture.Number (windowsName, 0x100C, 6) + 1) % 7;
++			cd.iFirstWeekOfYear = WindowsCulture.Number (windowsName, 0x100D, 0);
++			cd.iDefaultAnsiCodePage = WindowsCulture.Number (windowsName, 0x1004, 1252);
++			cd.iDefaultOemCodePage = WindowsCulture.Number (windowsName, 0x0B, 437);
++			cd.iDefaultMacCodePage = WindowsCulture.Number (windowsName, 0x1011, 10000);
++			cd.iDefaultEbcdicCodePage = WindowsCulture.Number (windowsName, 0x1012, 37);
++			cd.isRightToLeft = WindowsCulture.Number (windowsName, 0x70, 0) == 1;
++			cd.sListSeparator = WindowsCulture.Or (WindowsCulture.Text (windowsName, 0x0C), ",");
++			return cd;
++		}
++
+ 		internal static CultureData GetCultureData (int culture, bool bUseUserOverride)
+ 		{
+ 			// Legacy path which we should never hit
+@@ -682,6 +710,10 @@
+ 			{
+ 				// Same as default values
+ 			}
++			else if (sWindowsName != null)
++			{
++				WindowsCulture.FillNumbers (sWindowsName, nfi);
++			}
+ 			else
+ 			{
+ 				//
+--- a/mono/mcs/class/corlib/ReferenceSources/CalendarData.cs
++++ b/mono/mcs/class/corlib/ReferenceSources/CalendarData.cs
+@@ -83,7 +83,8 @@
+ 				}
+ 				return true;
+ 			}
+-			return false;
++			// nisse: a culture that is not in the table
++			return WindowsCulture.Available && WindowsCulture.FillCalendar (localeName, data);
+ 		}
+ 
+ 		[MethodImplAttribute (MethodImplOptions.InternalCall)]
+--- /dev/null
++++ b/mono/mcs/class/corlib/System.Globalization/WindowsCulture.cs
+@@ -0,0 +1,172 @@
++// The cultures Mono's table does not have, as Windows describes them (nisse, N-927p)
++// SPDX-License-Identifier: MIT
++using System.Collections.Generic;
++using System.Runtime.InteropServices;
++using System.Text;
++
++namespace System.Globalization
++{
++	// Mono has a table of about 340 cultures, Windows knows 95 more, and programs go through all of them or use one of
++	// those: Power BI Desktop makes the Mongolian of China. What the table does not have is taken from Windows here.
++	static class WindowsCulture
++	{
++		[DllImport ("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
++		static extern int GetLocaleInfoEx (string name, uint type, [Out] char [] data, int size);
++
++		[DllImport ("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "GetLocaleInfoEx")]
++		static extern int GetLocaleNumberEx (string name, uint type, out int data, int size);
++
++		[DllImport ("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
++		static extern int LCIDToLocaleName (int lcid, [Out] char [] name, int size, uint flags);
++
++		const uint AllowNeutralNames = 0x08000000, ReturnNumber = 0x20000000, ReturnGenitiveNames = 0x10000000;
++
++		internal static bool Available {
++			get { return Environment.IsRunningOnWindows; }
++		}
++
++		internal static string NameFromId (int lcid)
++		{
++			var name = new char [85];
++			int length = LCIDToLocaleName (lcid, name, name.Length, AllowNeutralNames);
++			return length > 1 ? new string (name, 0, length - 1) : null;
++		}
++
++		internal static string Text (string name, uint type)
++		{
++			int length = GetLocaleInfoEx (name, type, null, 0);
++			if (length <= 1)
++				return "";
++			var text = new char [length];
++			length = GetLocaleInfoEx (name, type, text, text.Length);
++			return length > 1 ? new string (text, 0, length - 1) : "";
++		}
++
++		internal static int Number (string name, uint type, int otherwise)
++		{
++			int value;
++			return GetLocaleNumberEx (name, type | ReturnNumber, out value, 2) != 0 ? value : otherwise;
++		}
++
++		internal static string Or (string text, string otherwise)
++		{
++			return text.Length != 0 ? text : otherwise;
++		}
++
++		// "3;2;0" is { 3, 2 }, and "3" is { 3, 0 }: a last 0 says that the one before it goes on
++		internal static int [] Grouping (string name, uint type)
++		{
++			var text = Text (name, type);
++			if (text.Length == 0 || text == "0")
++				return new int [] { 0 };
++			var parts = new List<int> ();
++			foreach (var part in text.Split (';')) {
++				int value;
++				if (int.TryParse (part, NumberStyles.None, CultureInfo.InvariantCulture, out value) && value < 10)
++					parts.Add (value);
++			}
++			if (parts.Count == 0)
++				return new int [] { 3 };
++			if (parts.Count > 1 && parts [parts.Count - 1] == 0)
++				parts.RemoveAt (parts.Count - 1);
++			else
++				parts.Add (0);
++			return parts.ToArray ();
++		}
++
++		internal static void FillNumbers (string name, NumberFormatInfo nfi)
++		{
++			nfi.numberDecimalSeparator = Or (Text (name, 0x0E), ".");
++			nfi.numberGroupSeparator = Text (name, 0x0F);
++			nfi.numberGroupSizes = Grouping (name, 0x10);
++			nfi.numberDecimalDigits = Number (name, 0x11, 2);
++			nfi.numberNegativePattern = Number (name, 0x1010, 1);
++			nfi.currencySymbol = Text (name, 0x14);
++			nfi.currencyDecimalSeparator = Or (Text (name, 0x16), nfi.numberDecimalSeparator);
++			nfi.currencyGroupSeparator = Text (name, 0x17);
++			nfi.currencyGroupSizes = Grouping (name, 0x18);
++			nfi.currencyDecimalDigits = Number (name, 0x19, 2);
++			nfi.currencyPositivePattern = Number (name, 0x1B, 0);
++			nfi.currencyNegativePattern = Number (name, 0x1C, 0);
++			nfi.positiveSign = Or (Text (name, 0x50), "+");
++			nfi.negativeSign = Or (Text (name, 0x51), "-");
++			nfi.nanSymbol = Or (Text (name, 0x69), "NaN");
++			nfi.positiveInfinitySymbol = Or (Text (name, 0x6A), "Infinity");
++			nfi.negativeInfinitySymbol = Or (Text (name, 0x6B), "-Infinity");
++			nfi.percentSymbol = Or (Text (name, 0x76), "%");
++			nfi.perMilleSymbol = Or (Text (name, 0x77), "\u2030");
++			nfi.percentNegativePattern = Number (name, 0x74, 0);
++			nfi.percentPositivePattern = Number (name, 0x75, 0);
++			// .NET has no digits of its own for percent, they are those of numbers
++			nfi.percentDecimalDigits = nfi.numberDecimalDigits;
++			nfi.percentDecimalSeparator = nfi.numberDecimalSeparator;
++			nfi.percentGroupSeparator = nfi.numberGroupSeparator;
++			nfi.percentGroupSizes = nfi.numberGroupSizes;
++
++			var digits = Text (name, 0x13);
++			if (digits.Length == 10) {
++				var native = new string [10];
++				for (int i = 0; i < native.Length; i++)
++					native [i] = digits [i].ToString ();
++				nfi.nativeDigits = native;
++			}
++			nfi.digitSubstitution = Number (name, 0x1014, 1);
++		}
++
++		// Windows quotes nothing else and has no "K"; what .NET does differently is only the era
++		static string Pattern (string pattern)
++		{
++			return pattern.Replace ("gg", "g");
++		}
++
++		static string [] Names (string name, uint first, int count, uint flags)
++		{
++			var names = new string [count];
++			for (int i = 0; i < count; i++)
++				names [i] = Text (name, (first + (uint) i) | flags);
++			return names;
++		}
++
++		// Windows begins with Monday
++		static string [] Days (string name, uint first)
++		{
++			var names = Names (name, first, 7, 0);
++			var days = new string [7];
++			for (int i = 0; i < 7; i++)
++				days [(i + 1) % 7] = names [i];
++			return days;
++		}
++
++		static string [] Months (string name, uint first, uint thirteenth, uint flags)
++		{
++			var months = new string [13];
++			Names (name, first, 12, flags).CopyTo (months, 0);
++			months [12] = Text (name, thirteenth | flags);
++			return months;
++		}
++
++		internal static bool FillCalendar (string name, CalendarData data)
++		{
++			var date = Text (name, 0x1F);
++			if (date.Length == 0)
++				return false;
++			data.sNativeName = "";
++			data.saShortDates = new string [] { Pattern (date) };
++			data.saLongDates = new string [] { Pattern (Text (name, 0x20)) };
++			data.saYearMonths = new string [] { Pattern (Text (name, 0x1006)) };
++			data.sMonthDay = Pattern (Or (Text (name, 0x78), "MMMM dd"));
++			data.saDayNames = Days (name, 0x2A);
++			data.saAbbrevDayNames = Days (name, 0x31);
++			data.saSuperShortDayNames = Days (name, 0x60);
++			data.saMonthNames = Months (name, 0x38, 0x100E, 0);
++			data.saAbbrevMonthNames = Months (name, 0x44, 0x100F, 0);
++			data.saMonthGenitiveNames = Months (name, 0x38, 0x100E, ReturnGenitiveNames);
++			data.saAbbrevMonthGenitiveNames = Months (name, 0x44, 0x100F, ReturnGenitiveNames);
++			data.saLeapYearMonthNames = data.saMonthNames;
++			data.saEraNames = CalendarData.Invariant.saEraNames;
++			data.saAbbrevEraNames = CalendarData.Invariant.saAbbrevEraNames;
++			data.saAbbrevEnglishEraNames = CalendarData.Invariant.saAbbrevEnglishEraNames;
++			return true;
++		}
++	}
++}

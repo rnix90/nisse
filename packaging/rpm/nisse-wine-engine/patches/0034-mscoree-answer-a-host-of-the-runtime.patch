@@ -2,7 +2,8 @@ From: Bert <266182601+rnix90@users.noreply.github.com>
 Subject: mscoree: Answer a host that brings .NET into its own process.
 
 ICLRRuntimeInfo::IsLoadable and IsLoaded, and ICLRControl with the host's own manager for the application domain, which is made
-at the start of the runtime, sets the domain up and is handed to the host if it wants that.
+at the start of the runtime, sets the domain up and is handed to the host if it wants that. IsStarted and the flags and the
+configuration file a host wants the runtime to start with.
 
 Power BI Desktop's analysis engine (msmdsrv.exe) asks these before anything else and ended when it got no answer.
 
@@ -10,7 +11,22 @@ The answers of Windows are in probes/clrinfo.windows.
 ---
 --- a/dlls/mscoree/corruntimehost.c
 +++ b/dlls/mscoree/corruntimehost.c
-@@ -795,14 +795,93 @@
+@@ -596,10 +596,13 @@ static HRESULT WINAPI corruntimehost_Start(
+ {
+     RuntimeHost *This = impl_from_ICorRuntimeHost( iface );
+     MonoDomain *dummy;
++    HRESULT hr;
+ 
+     TRACE("%p\n", This);
+ 
+-    return RuntimeHost_GetDefaultDomain(This, NULL, &dummy);
++    hr = RuntimeHost_GetDefaultDomain(This, NULL, &dummy);
++    if (SUCCEEDED(hr)) This->version->started = TRUE;
++    return hr;
+ }
+ 
+ static HRESULT WINAPI corruntimehost_Stop(
+@@ -795,14 +798,94 @@ static ULONG WINAPI CLRRuntimeHost_Release(ICLRRuntimeHost* iface)
      return ICorRuntimeHost_Release(&This->ICorRuntimeHost_iface);
  }
  
@@ -101,12 +117,13 @@ The answers of Windows are in probes/clrinfo.windows.
 +        free(This->manager_type);
 +        This->manager_assembly = This->manager_type = NULL;
 +    }
++    if (hr == S_OK && InterlockedExchange((LONG *)&This->version->started, TRUE)) hr = S_FALSE;
 +
 +    return hr;
  }
  
  static HRESULT WINAPI CLRRuntimeHost_Stop(ICLRRuntimeHost* iface)
-@@ -814,15 +893,32 @@
+@@ -814,15 +897,32 @@ static HRESULT WINAPI CLRRuntimeHost_Stop(ICLRRuntimeHost* iface)
  static HRESULT WINAPI CLRRuntimeHost_SetHostControl(ICLRRuntimeHost* iface,
      IHostControl *pHostControl)
  {
@@ -142,7 +159,7 @@ The answers of Windows are in probes/clrinfo.windows.
  }
  
  static HRESULT WINAPI CLRRuntimeHost_UnloadAppDomain(ICLRRuntimeHost* iface,
-@@ -938,6 +1034,82 @@
+@@ -938,6 +1038,82 @@ static HRESULT WINAPI CLRRuntimeHost_ExecuteInDefaultAppDomain(ICLRRuntimeHost*
      return hr;
  }
  
@@ -225,7 +242,15 @@ The answers of Windows are in probes/clrinfo.windows.
  static const struct ICLRRuntimeHostVtbl CLRHostVtbl =
  {
      CLRRuntimeHost_QueryInterface,
-@@ -1574,12 +1746,13 @@
+@@ -1473,6 +1649,7 @@ __int32 WINAPI _CorExeMain(void)
+         if (SUCCEEDED(hr))
+         {
+             hr = RuntimeHost_GetDefaultDomain(host, config_file, &domain);
++            if (SUCCEEDED(hr)) host->version->started = TRUE;
+         }
+ 
+         if (SUCCEEDED(hr))
+@@ -1574,12 +1751,13 @@ HRESULT RuntimeHost_Construct(CLRRuntimeInfo *runtime_version, RuntimeHost** res
  {
      RuntimeHost *This;
  
@@ -242,7 +267,7 @@ The answers of Windows are in probes/clrinfo.windows.
      This->version = runtime_version;
 --- a/dlls/mscoree/metahost.c
 +++ b/dlls/mscoree/metahost.c
-@@ -589,9 +589,22 @@
+@@ -589,9 +589,22 @@ static HRESULT WINAPI CLRRuntimeInfo_GetRuntimeDirectory(ICLRRuntimeInfo* iface,
  static HRESULT WINAPI CLRRuntimeInfo_IsLoaded(ICLRRuntimeInfo* iface,
      HANDLE hndProcess, BOOL *pbLoaded)
  {
@@ -267,7 +292,7 @@ The answers of Windows are in probes/clrinfo.windows.
  }
  
  static HRESULT WINAPI CLRRuntimeInfo_LoadErrorString(ICLRRuntimeInfo* iface,
-@@ -646,9 +659,17 @@
+@@ -646,25 +659,71 @@ static HRESULT WINAPI CLRRuntimeInfo_GetInterface(ICLRRuntimeInfo* iface,
  static HRESULT WINAPI CLRRuntimeInfo_IsLoadable(ICLRRuntimeInfo* iface,
      BOOL *pbLoadable)
  {
@@ -287,9 +312,110 @@ The answers of Windows are in probes/clrinfo.windows.
  }
  
  static HRESULT WINAPI CLRRuntimeInfo_SetDefaultStartupFlags(ICLRRuntimeInfo* iface,
+     DWORD dwStartupFlags, LPCWSTR pwzHostConfigFile)
+ {
+-    FIXME("%p %lx %s\n", iface, dwStartupFlags, debugstr_w(pwzHostConfigFile));
++    struct CLRRuntimeInfo *This = impl_from_ICLRRuntimeInfo(iface);
++    WCHAR *file = NULL, *old;
+ 
+-    return E_NOTIMPL;
++    TRACE("%p %lx %s\n", iface, dwStartupFlags, debugstr_w(pwzHostConfigFile));
++
++    if (pwzHostConfigFile && !(file = wcsdup(pwzHostConfigFile)))
++        return E_OUTOFMEMORY;
++
++    if (dwStartupFlags & ~(STARTUP_CONCURRENT_GC | STARTUP_LOADER_OPTIMIZATION_MASK))
++        FIXME("flags %lx have no effect\n", dwStartupFlags);
++
++    EnterCriticalSection(&runtime_list_cs);
++    old = This->config_file;
++    This->config_file = file;
++    This->startup_flags = dwStartupFlags;
++    This->has_startup_flags = TRUE;
++    LeaveCriticalSection(&runtime_list_cs);
++    free(old);
++
++    return S_OK;
+ }
+ 
+ static HRESULT WINAPI CLRRuntimeInfo_GetDefaultStartupFlags(ICLRRuntimeInfo* iface,
+     DWORD *pdwStartupFlags, LPWSTR pwzHostConfigFile, DWORD *pcchHostConfigFile)
+ {
+-    FIXME("%p %p %p %p\n", iface, pdwStartupFlags, pwzHostConfigFile, pcchHostConfigFile);
++    struct CLRRuntimeInfo *This = impl_from_ICLRRuntimeInfo(iface);
++    const WCHAR *file;
++    HRESULT hr = S_OK;
++    DWORD len;
+ 
+-    return E_NOTIMPL;
++    TRACE("%p %p %p %p\n", iface, pdwStartupFlags, pwzHostConfigFile, pcchHostConfigFile);
++
++    EnterCriticalSection(&runtime_list_cs);
++    if (pdwStartupFlags)
++        *pdwStartupFlags = This->has_startup_flags ? This->startup_flags : STARTUP_CONCURRENT_GC;
++    if (pcchHostConfigFile)
++    {
++        file = This->config_file ? This->config_file : L"";
++        len = wcslen(file) + 1;
++        if (pwzHostConfigFile)
++        {
++            if (*pcchHostConfigFile < len) hr = HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER);
++            else memcpy(pwzHostConfigFile, file, len * sizeof(WCHAR));
++        }
++        *pcchHostConfigFile = len;
++    }
++    LeaveCriticalSection(&runtime_list_cs);
++
++    return hr;
+ }
+ 
+ static HRESULT WINAPI CLRRuntimeInfo_BindAsLegacyV2Runtime(ICLRRuntimeInfo* iface)
+@@ -677,9 +736,19 @@ static HRESULT WINAPI CLRRuntimeInfo_BindAsLegacyV2Runtime(ICLRRuntimeInfo* ifac
+ static HRESULT WINAPI CLRRuntimeInfo_IsStarted(ICLRRuntimeInfo* iface,
+     BOOL *pbStarted, DWORD *pdwStartupFlags)
+ {
+-    FIXME("%p %p %p\n", iface, pbStarted, pdwStartupFlags);
++    struct CLRRuntimeInfo *This = impl_from_ICLRRuntimeInfo(iface);
+ 
+-    return E_NOTIMPL;
++    TRACE("%p %p %p\n", iface, pbStarted, pdwStartupFlags);
++
++    if (!pbStarted || !pdwStartupFlags)
++        return E_POINTER;
++
++    *pbStarted = This->started;
++    *pdwStartupFlags = 0;
++    if (This->started)
++        *pdwStartupFlags = This->has_startup_flags ? This->startup_flags : STARTUP_CONCURRENT_GC;
++
++    return S_OK;
+ }
+ 
+ static const struct ICLRRuntimeInfoVtbl CLRRuntimeInfoVtbl = {
 --- a/dlls/mscoree/mscoree_private.h
 +++ b/dlls/mscoree/mscoree_private.h
-@@ -75,6 +75,10 @@
+@@ -62,6 +62,10 @@ typedef struct _MonoThread MonoThread;
+ 
+ typedef struct RuntimeHost RuntimeHost;
+ 
++/* STARTUP_FLAGS */
++#define STARTUP_CONCURRENT_GC            0x1
++#define STARTUP_LOADER_OPTIMIZATION_MASK 0x6
++
+ typedef struct CLRRuntimeInfo
+ {
+     ICLRRuntimeInfo ICLRRuntimeInfo_iface;
+@@ -69,12 +73,20 @@ typedef struct CLRRuntimeInfo
+     DWORD minor;
+     DWORD build;
+     struct RuntimeHost *loaded_runtime;
++    BOOL started;
++    BOOL has_startup_flags;
++    DWORD startup_flags;
++    WCHAR *config_file;
+ } CLRRuntimeInfo;
+ 
+ struct RuntimeHost
  {
      ICorRuntimeHost ICorRuntimeHost_iface;
      ICLRRuntimeHost ICLRRuntimeHost_iface;

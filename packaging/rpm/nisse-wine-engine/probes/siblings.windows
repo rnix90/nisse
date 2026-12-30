@@ -1,0 +1,312 @@
+a composition target, clipped
+    green made in front               rggg
+    red painted again                 rggg
+    green painted again               rggg
+    red moved to the front            rrrg
+    green painted, now behind         rrrg
+    red hidden                        bggg
+    red painted, hidden               bggg
+    red shown again                   rrrg
+a flip swap chain, clipped
+    green made in front               rggg
+    red painted again                 rggg
+    green painted again               rggg
+    red moved to the front            rrrg
+    green painted, now behind         rrrg
+    red hidden                        bggg
+    red painted, hidden               bggg
+    red shown again                   rrrg
+GDI, clipped
+    green made in front               rggg
+    red painted again                 rggg
+    green painted again               rggg
+    red moved to the front            rrrg
+    green painted, now behind         rrrg
+    red hidden                        bggg
+    red painted, hidden               bggg
+    red shown again                   rrrg
+a composition target, the panels WS_EX_TRANSPARENT, clipped
+    green made in front               rggg
+    red painted again                 rggg
+    green painted again               rggg
+    red moved to the front            rrrg
+    green painted, now behind         rrrg
+    red hidden                        bggg
+    red painted, hidden               bggg
+    red shown again                   rrrg
+a flip swap chain, the panels WS_EX_TRANSPARENT, clipped
+    green made in front               rggg
+    red painted again                 rggg
+    green painted again               rggg
+    red moved to the front            rrrg
+    green painted, now behind         rrrg
+    red hidden                        bggg
+    red painted, hidden               bggg
+    red shown again                   rrrg
+GDI, the panels WS_EX_TRANSPARENT, clipped
+    green made in front               brrb
+    red painted again                 rrrb
+    green painted again               rggg
+    red moved to the front            rggg
+    green painted, now behind         rggg
+    red hidden                        bggg
+    red painted, hidden               bggg
+    red shown again                   rrrg
+a composition target, not clipped
+    green made in front               rggg
+    red painted again                 rggg
+    green painted again               rggg
+    red moved to the front            rrrg
+    green painted, now behind         rrrg
+    red hidden                        bggg
+    red painted, hidden               bggg
+    red shown again                   rrrg
+a flip swap chain, not clipped
+    green made in front               rggg
+    red painted again                 rggg
+    green painted again               rggg
+    red moved to the front            rrrg
+    green painted, now behind         rrrg
+    red hidden                        bggg
+    red painted, hidden               bggg
+    red shown again                   rrrg
+GDI, not clipped
+    green made in front               rrrg
+    red painted again                 rrrg
+    green painted again               rggg
+    red moved to the front            rggg
+    green painted, now behind         rggg
+    red hidden                        bggg
+    red painted, hidden               bggg
+    red shown again                   rggg
+a composition target, the panels WS_EX_TRANSPARENT, not clipped
+    green made in front               rggg
+    red painted again                 rggg
+    green painted again               rggg
+    red moved to the front            rrrg
+    green painted, now behind         rrrg
+    red hidden                        bggg
+    red painted, hidden               bggg
+    red shown again                   rrrg
+a flip swap chain, the panels WS_EX_TRANSPARENT, not clipped
+    green made in front               rggg
+    red painted again                 rggg
+    green painted again               rggg
+    red moved to the front            rrrg
+    green painted, now behind         rrrg
+    red hidden                        bggg
+    red painted, hidden               bggg
+    red shown again                   rrrg
+GDI, the panels WS_EX_TRANSPARENT, not clipped
+    green made in front               brrb
+    red painted again                 rrrb
+    green painted again               rggg
+    red moved to the front            rggg
+    green painted, now behind         rggg
+    red hidden                        bggg
+    red painted, hidden               bggg
+    red shown again                   rggg
+windows of a browser, opaque pictures
+    green made in front               rggg
+    red painted again                 rggg
+    green painted again               rggg
+    red moved to the front            rrrg
+    green painted, now behind         rrrg
+    red hidden                        bggg
+    red shown again                   rrrg
+windows of a browser, pictures with alpha, all of it 1
+    green made in front               rggg
+    red painted again                 rggg
+    green painted again               rggg
+    red moved to the front            rrrg
+    green painted, now behind         rrrg
+    red hidden                        bggg
+    red shown again                   rrrg
+windows of a browser, a front with alpha 0
+    green made in front               rbbb
+    red painted again                 rbbb
+    green painted again               rbbb
+    red moved to the front            rrrb
+    green painted, now behind         rrrb
+    red hidden                        bbbb
+    red shown again                   rrrb
+windows of a browser, opaque pictures, the panels WS_EX_TRANSPARENT
+    green made in front               rggg
+    red painted again                 rggg
+    green painted again               rggg
+    red moved to the front            rrrg
+    green painted, now behind         rrrg
+    red hidden                        bggg
+    red shown again                   rrrg
+windows of a browser, pictures with alpha, all of it 1, the panels WS_EX_TRANSPARENT
+    green made in front               rggg
+    red painted again                 rggg
+    green painted again               rggg
+    red moved to the front            rrrg
+    green painted, now behind         rrrg
+    red hidden                        bggg
+    red shown again                   rrrg
+windows of a browser, a front with alpha 0, the panels WS_EX_TRANSPARENT
+    green made in front               rrrb
+    red painted again                 rrrb
+    green painted again               rrrb
+    red moved to the front            rrrb
+    green painted, now behind         rrrb
+    red hidden                        bbbb
+    red shown again                   rrrb
+a browser's windows, erased
+    green made in front               rggg
+    red erased                        rggg
+    red painted again                 rggg
+    green erased                      rggg
+    green painted again               rggg
+a browser's windows, erased, the panels WS_EX_TRANSPARENT
+    green made in front               rggg
+    red erased                        rggg
+    red painted again                 rggg
+    green erased                      rggg
+    green painted again               rggg
+a composition target, erased
+    green made in front               rggg
+    red erased                        rggg
+    red painted again                 rggg
+    green erased                      rggg
+    green painted again               rggg
+a composition target, erased, the panels WS_EX_TRANSPARENT
+    green made in front               rggg
+    red erased                        rggg
+    red painted again                 rggg
+    green erased                      rggg
+    green painted again               rggg
+a flip swap chain, erased
+    green made in front               rggg
+    red erased                        rggg
+    red painted again                 rggg
+    green erased                      rggg
+    green painted again               rggg
+a flip swap chain, erased, the panels WS_EX_TRANSPARENT
+    green made in front               rggg
+    red erased                        rggg
+    red painted again                 rggg
+    green erased                      rggg
+    green painted again               rggg
+a composition target behind GDI
+    green made in front               rggg
+    red painted again                 rggg
+    green painted again               rggg
+    red moved to the front            rrrg
+    red hidden                        bggg
+    red shown again                   rrrg
+    red made narrower                 rggg
+    red made wide again               rrrg
+    red painted again                 rrrg
+a composition target in front of GDI
+    green made in front               rggg
+    red painted again                 rggg
+    green painted again               rggg
+    red moved to the front            rrrg
+    red hidden                        bggg
+    red shown again                   rrrg
+    red made narrower                 rggg
+    red made wide again               rrrg
+    red painted again                 rrrg
+a composition target behind a window that paints nothing
+    green made in front               rbbb
+    red painted again                 rbbb
+    green painted again               rbbb
+    red moved to the front            rrrb
+    red hidden                        bbbb
+    red shown again                   rrrb
+    red made narrower                 rbbb
+    red made wide again               rrrb
+    red painted again                 rrrb
+a flip swap chain behind GDI
+    green made in front               rggg
+    red painted again                 rggg
+    green painted again               rggg
+    red moved to the front            rrrg
+    red hidden                        bggg
+    red shown again                   rrrg
+    red made narrower                 rggg
+    red made wide again               rrrg
+    red painted again                 rrrg
+a flip swap chain in front of GDI
+    green made in front               rggg
+    red painted again                 rggg
+    green painted again               rggg
+    red moved to the front            rrrg
+    red hidden                        bggg
+    red shown again                   rrrg
+    red made narrower                 rggg
+    red made wide again               rrrg
+    red painted again                 rrrg
+a flip swap chain behind a window that paints nothing
+    green made in front               rbbb
+    red painted again                 rbbb
+    green painted again               rbbb
+    red moved to the front            rrrb
+    red hidden                        bbbb
+    red shown again                   rrrb
+    red made narrower                 rbbb
+    red made wide again               rrrb
+    red painted again                 rrrb
+a composition target behind GDI, the panels WS_EX_TRANSPARENT
+    green made in front               rrrb
+    red painted again                 rrrb
+    green painted again               rrrg
+    red moved to the front            rrrg
+    red hidden                        bggg
+    red shown again                   rrrg
+    red made narrower                 rggg
+    red made wide again               rrrg
+    red painted again                 rrrg
+a composition target in front of GDI, the panels WS_EX_TRANSPARENT
+    green made in front               bggg
+    red painted again                 rggg
+    green painted again               rggg
+    red moved to the front            rggg
+    red hidden                        bggg
+    red shown again                   rggg
+    red made narrower                 rggg
+    red made wide again               rggg
+    red painted again                 rggg
+a composition target behind a window that paints nothing, the panels WS_EX_TRANSPARENT
+    green made in front               rrrb
+    red painted again                 rrrb
+    green painted again               rrrb
+    red moved to the front            rrrb
+    red hidden                        bbbb
+    red shown again                   rrrb
+    red made narrower                 rbbb
+    red made wide again               rrrb
+    red painted again                 rrrb
+a flip swap chain behind GDI, the panels WS_EX_TRANSPARENT
+    green made in front               rrrb
+    red painted again                 rrrb
+    green painted again               rrrg
+    red moved to the front            rrrg
+    red hidden                        bggg
+    red shown again                   rrrg
+    red made narrower                 rggg
+    red made wide again               rrrg
+    red painted again                 rrrg
+a flip swap chain in front of GDI, the panels WS_EX_TRANSPARENT
+    green made in front               bggg
+    red painted again                 rggg
+    green painted again               rggg
+    red moved to the front            rggg
+    red hidden                        bggg
+    red shown again                   rggg
+    red made narrower                 rggg
+    red made wide again               rggg
+    red painted again                 rggg
+a flip swap chain behind a window that paints nothing, the panels WS_EX_TRANSPARENT
+    green made in front               rrrb
+    red painted again                 rrrb
+    green painted again               rrrb
+    red moved to the front            rrrb
+    red hidden                        bbbb
+    red shown again                   rrrb
+    red made narrower                 rbbb
+    red made wide again               rrrb
+    red painted again                 rrrb

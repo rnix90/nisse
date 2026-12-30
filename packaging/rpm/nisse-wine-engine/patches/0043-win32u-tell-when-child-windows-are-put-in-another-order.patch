@@ -1,0 +1,39 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: win32u: Send EVENT_OBJECT_REORDER when child windows are put into another order.
+
+Windows tells the listeners of events (SetWinEventHook) that the order of the windows in a window changed, before it tells of a new
+place, and only when it did change. The answers of Windows are in probes/reorder.windows.
+---
+--- a/dlls/win32u/window.c
++++ b/dlls/win32u/window.c
+@@ -4201,6 +4201,7 @@ done:
+ /* NtUserSetWindowPos implementation */
+ BOOL set_window_pos( WINDOWPOS *winpos, int parent_x, int parent_y )
+ {
++    HWND parent = 0, prev = 0;
+     RECT valid_rects[2], surface_rect;
+     struct window_surface *surface;
+     struct window_rects old_rects, new_rects;
+@@ -4209,6 +4210,13 @@ BOOL set_window_pos( WINDOWPOS *winpos, int parent_x, int parent_y )
+ 
+     orig_flags = winpos->flags;
+ 
++    /* only the order of child windows is told, that of the others belongs to the desktop */
++    if (!(winpos->flags & SWP_NOZORDER) && (parent = NtUserGetAncestor( winpos->hwnd, GA_PARENT )))
++    {
++        if (parent == get_desktop_window()) parent = 0;
++        else prev = NtUserGetWindowRelative( winpos->hwnd, GW_HWNDPREV );
++    }
++
+     /* First, check z-order arguments.  */
+     if (!(winpos->flags & SWP_NOZORDER))
+     {
+@@ -4334,6 +4342,8 @@ BOOL set_window_pos( WINDOWPOS *winpos, int parent_x, int parent_y )
+         send_message( winpos->hwnd, WM_WINDOWPOSCHANGED, 0, (LPARAM)winpos );
+     }
+ 
++    if (parent && NtUserGetWindowRelative( winpos->hwnd, GW_HWNDPREV ) != prev)
++        NtUserNotifyWinEvent( EVENT_OBJECT_REORDER, parent, OBJID_CLIENT, 0 );
+     if ((winpos->flags & (SWP_NOSIZE|SWP_NOMOVE|SWP_FRAMECHANGED)) != (SWP_NOSIZE|SWP_NOMOVE))
+         NtUserNotifyWinEvent( EVENT_OBJECT_LOCATIONCHANGE, winpos->hwnd, OBJID_WINDOW, 0 );
+ 
