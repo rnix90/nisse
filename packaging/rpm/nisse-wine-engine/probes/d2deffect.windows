@@ -1,0 +1,127 @@
+2DAffineTransform 2=1.5,0,0,0.5,2,3: as Windows makes it
+2DAffineTransform 0=0 2=2,0,0,2,-8,-8: as Windows makes it
+2DAffineTransform 1=1 2=1,0.25,0,1,0,0: as Windows makes it
+3DTransform 2=1,0,0,0,0,1,0,0,0,0,1,0,3,2,0,1: as Windows makes it
+3DPerspectiveTransform 2=100 3=8,8 7=0,45,0: as Windows makes it
+3DPerspectiveTransform 2=50 3=8,8 4=1,2,3 5=4,0,-5 6=8,8,0 7=20,30,10: as Windows makes it
+ArithmeticComposite 0=0.5,0.25,0.5,0.1: as Windows makes it
+ArithmeticComposite 0=0,1,-1,0 1=1: as Windows makes it
+AlphaMask : as Windows makes it
+Atlas 0=2,2,10,10: as Windows makes it
+Blend 0=0: as Windows makes it
+Blend 0=1: as Windows makes it
+Blend 0=2: as Windows makes it
+Blend 0=3: as Windows makes it
+Blend 0=5: as Windows makes it
+Blend 0=6: as Windows makes it
+Blend 0=7: as Windows makes it
+Blend 0=8: as Windows makes it
+Blend 0=9: as Windows makes it
+Blend 0=10: as Windows makes it
+Blend 0=11: as Windows makes it
+Blend 0=12: as Windows makes it
+Blend 0=13: as Windows makes it
+Blend 0=14: as Windows makes it
+Blend 0=15: as Windows makes it
+Blend 0=16: as Windows makes it
+Blend 0=17: as Windows makes it
+Blend 0=18: as Windows makes it
+Blend 0=19: as Windows makes it
+Blend 0=20: as Windows makes it
+Blend 0=21: as Windows makes it
+Blend 0=22: as Windows makes it
+Blend 0=23: as Windows makes it
+Blend 0=24: as Windows makes it
+Blend 0=25: as Windows makes it
+Border 0=0 1=0: as Windows makes it
+Border 0=1 1=2: as Windows makes it
+Brightness 0=0.8,1 1=0.2,0.1: as Windows makes it
+ChromaKey 0=1,0,0 1=0.2: as Windows makes it
+ChromaKey 0=0,1,0 1=0.3 2=1 3=1: as Windows makes it
+ColorManagement : as Windows makes it
+ColorMatrix 0=0.5,0,0,0,0.25,1,0,0,0,0,0.5,0,0,0,0,1,0.1,0,0.2,0: as Windows makes it
+ColorMatrix 0=0,0,1,0,0,1,0,0,1,0,0,0,0,0,0,0.5,0,0,0,0.25 1=2 2=1: as Windows makes it
+Composite 0=0: as Windows makes it
+Composite 0=1: as Windows makes it
+Composite 0=2: as Windows makes it
+Composite 0=3: as Windows makes it
+Composite 0=4: as Windows makes it
+Composite 0=5: as Windows makes it
+Composite 0=6: as Windows makes it
+Composite 0=7: as Windows makes it
+Composite 0=8: as Windows makes it
+Composite 0=9: as Windows makes it
+Composite 0=10: as Windows makes it
+Composite 0=11: as Windows makes it
+Composite 0=12: as Windows makes it
+Contrast 0=0.5: as Windows makes it
+Contrast 0=-0.5 1=1: as Windows makes it
+ConvolveMatrix 4=0,-1,0,-1,5,-1,0,-1,0: as Windows makes it
+ConvolveMatrix 4=1,1,1,1,1,1,1,1,1 5=9 8=1: as Windows makes it
+Crop 0=3,4,11,13: as Windows makes it
+Crop 0=3.5,4.5,11.5,12.5 1=0: as Windows makes it
+CrossFade 0=0.3: as Windows makes it
+DirectionalBlur 0=2 1=0: as Windows makes it
+DirectionalBlur 0=1.5 1=45 3=1: as Windows makes it
+DiscreteTransfer 0=0,0.5,1 2=1,0: as Windows makes it
+DisplacementMap 0=8 1=0 2=1: as Windows makes it
+DistantDiffuse 0=45 1=60 2=1 3=4: as Windows makes it
+DistantSpecular 0=45 1=60 2=5 3=1 4=4: as Windows makes it
+PointDiffuse 0=8,8,20 2=4: as Windows makes it
+PointSpecular 0=8,8,20 1=5 3=4: as Windows makes it
+SpotDiffuse 0=0,0,20 1=12,12,0 5=4: as Windows makes it
+SpotSpecular 0=0,0,20 1=12,12,0 6=4: as Windows makes it
+DpiCompensation : as Windows makes it
+EdgeDetection 0=0.5 1=0: as Windows makes it
+EdgeDetection 0=0.8 1=0 2=1 3=1: as Windows makes it
+Emboss 0=1 1=0: as Windows makes it
+Exposure 0=1: as Windows makes it
+Exposure 0=-0.7: as Windows makes it
+Flood 0=0.2,0.4,0.6,0.8: as Windows makes it
+GammaTransfer 0=1 1=0.5 2=0 4=0.8 5=2 6=0.1: as Windows makes it
+GaussianBlur 0=1: as Windows makes it
+GaussianBlur 0=3 2=1: as Windows makes it
+GaussianBlur 0=0: as Windows makes it
+Grayscale : as Windows makes it
+HighlightsShadows 0=0.5 1=0.3 2=0.2: as Windows makes it
+HueRotation 0=90: as Windows makes it
+HueRotation 0=200: as Windows makes it
+HueToRgb : as Windows makes it
+HueToRgb 0=1: as Windows makes it
+RgbToHue : as Windows makes it
+RgbToHue 0=1: as Windows makes it
+Invert : as Windows makes it
+LinearTransfer 0=0.2 1=0.5 3=0 4=2: as Windows makes it
+LuminanceToAlpha : as Windows makes it
+Morphology 0=0 1=3 2=1: as Windows makes it
+Morphology 0=1 1=3 2=5: as Windows makes it
+Opacity 0=0.4: as Windows makes it
+OpacityMetadata : as Windows makes it
+Posterize 0=3 1=2 2=4: as Windows makes it
+Premultiply : as Windows makes it
+UnPremultiply : as Windows makes it
+Saturation 0=0.3: as Windows makes it
+Saturation 0=1: as Windows makes it
+Scale 0=0.5,2 2=0: as Windows makes it
+Scale 0=1.5,1.5 1=8,8 2=1: as Windows makes it
+Sepia 0=0.5: as Windows makes it
+Sepia 0=0.8 1=1: as Windows makes it
+Shadow 0=2 1=0.1,0.2,0.5,0.8: as Windows makes it
+Sharpen 0=2 1=0.1: as Windows makes it
+Straighten 0=10: as Windows makes it
+TableTransfer 0=0,1,0.5 4=1,0,1,0.25: as Windows makes it
+TemperatureTint 0=0.5 1=-0.3: as Windows makes it
+Tile 0=2,2,9,9: as Windows makes it
+Tint 0=0.5,1,0.8,1: as Windows makes it
+Turbulence 0=0,0 1=32,32 2=0.1,0.1 3=2 4=0 5=0: as Windows makes it
+Turbulence 1=16,16 2=0.2,0.05 3=1 4=3 5=1 6=1: as Windows makes it
+Vignette 1=1 2=0.25: as Windows makes it
+Morphology 0=1 1=2 2=4: as Windows makes it
+ConvolveMatrix 4=1,2,3,4,5,6,7,8,9 5=45 6=0.1 7=1,-1 9=1: as Windows makes it
+Turbulence 0=3,5 1=20,30 2=0.13,0.1 3=3 6=1: as Windows makes it
+Straighten 0=-20 1=1: as Windows makes it
+Scale 0=2,1.25 2=2 3=1: as Windows makes it
+Atlas 0=4,5,12,16: as Windows makes it
+YCbCr : as Windows makes it
+Vignette 0=0.2,0,0,1 1=0.3 2=0.5: as Windows makes it
+WhiteLevelAdjustment 0=80 1=160: as Windows makes it

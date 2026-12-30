@@ -615,3 +615,25 @@ needed_by = "browsers and WebView2"
 test = "packaging/rpm/nisse-wine-engine/probes/dctree.cpp"
 engines = ["wine", "proton"]
 reviewed = "2026-12-30"
+
+[[patch]]
+file = "0056-d2d1-draw-what-programs-draw.patch"
+origin = "https://github.com/Altars3668/wine-altars 06f43f858cc516e599886c503b9f60ea28672f0d patches/altars-up"
+author = "AltarsCN, changed by nisse"
+license = "LGPL-2.1-or-later"
+why = "Direct2D drew hard edges, no dashes and no effects, and a command list only played back in part. Four Haiku reviewers read it (Bert, 2026-12-30); 13 of the points they found were real and are fixed, each compared with Windows where it shows."
+needed_by = "Office, Affinity, programs with DirectComposition"
+test = "packaging/rpm/nisse-wine-engine/probes/d2dedge.cpp"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"
+
+[[patch]]
+file = "0057-d2d1-all-the-effects.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Two of three effects of Direct2D could not be made, and a program that asks for one ends or stays empty."
+needed_by = "programs with DirectComposition, picture editors"
+test = "packaging/rpm/nisse-wine-engine/probes/d2deffect.cpp"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"

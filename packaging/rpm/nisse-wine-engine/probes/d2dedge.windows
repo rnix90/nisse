@@ -1,0 +1,27 @@
+dashes to see: 00000000, part of the line is drawn, full
+a hundredth: 00000000, all of the line is drawn, half
+next to nothing: 00000000, all of the line is drawn, half
+next to nothing, round: 00000000, all of the line is drawn, in a color between
+a line of next to no width: 00000000, none of the line is drawn, nothing
+dashes unlike each other: 00000000, part of the line is drawn, full
+where they are: rr..........rrrrrrrrrr..rr......
+a gap of next to nothing: 00000000, all of the line is drawn, full
+closed while drawn to: 88990016, target none
+the end of the drawing: 88990001
+and the next: 88990001
+closed with nothing pushed: 00000000, target none, the end 88990001
+pushed and never popped: the end 88990016, closed 88990016
+no target, nothing drawn: 00000000
+no target: 88990001
+00000000 a list that clears to nothing: bbbbbbbb..................rr....
+00000000 one that clears to half black: kkkkkkkk++++++++++++++++++rr++++
+00000000 one that clears within a clip: bbbbrrrrrrrrbbbbrrrrrrrr..rr....
+00000000 one that never clears: bbbbrrrrrrrrrrrrrrrrrrrr..rr....
+00000000 one that clears to nothing within a clip: bbbbrrrrrrrr....rrrrrrrr..rr....
+an effect within itself: 00000000 00000000, drawn 8899001e
+00000000 00000000 00000000, 8 wide, a picture of WIC's: bbbb++++........................
+00000000 00000000 00000000, 16 wide, twice as wide
+asked for it again: 00000000 the same
+held no longer: yes
+a device of level 10.0: 00000000 with a context
+back at the picture: 00000000, all of the line is drawn, full

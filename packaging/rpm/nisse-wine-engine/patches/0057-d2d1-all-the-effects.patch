@@ -1,0 +1,4320 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: d2d1: Have all the effects of Windows.
+
+Of the 66 effects of Direct2D a program could make 20, and 10 of those were drawn. These are 56, most of them a small shader each. Their names,
+types and defaults are what Windows tells of them through ID2D1Properties; what they draw is the W3C's "Filter Effects" and "Compositing and
+Blending" where those have it, and what was measured of pictures on Windows where not. Color management, HDR tone mapping, tables of three
+dimensions and histograms give their input as it is.
+
+Flood took its color for straight, and the inverting mode of Composite left the colors of the source out. Compared with Windows in 127 pictures
+(probe d2deffect): Brightness and HighlightsShadows are close, and blurs up to 9 of 255 off, as Windows takes a cheaper kernel than the true one;
+all others are the same.
+---
+--- a/dlls/d2d1/Makefile.in
++++ b/dlls/d2d1/Makefile.in
+@@ -14,6 +14,7 @@ SOURCES = \
+ 	dc_render_target.c \
+ 	device.c \
+ 	effect.c \
++	effect_builtin.c \
+ 	effect_render.c \
+ 	factory.c \
+ 	geometry.c \
+--- a/dlls/d2d1/d2d1_private.h
++++ b/dlls/d2d1/d2d1_private.h
+@@ -1128,10 +1128,98 @@ struct d2d_transform_graph
+ 
+     bool passthrough;
+     unsigned int passthrough_input;
++    /* what is passed through instead of an input */
++    ID2D1Image *image;
+ 
+     struct list nodes;
+ };
+ 
++/* The transforms our own effects draw with: a pixel shader each, and a way of mapping rectangles. */
++struct d2d_effect_transform;
++
++struct d2d_effect_transform_ops
++{
++    void (*map_output_rect_to_input_rects)(struct d2d_effect_transform *transform,
++            const D2D1_RECT_L *output_rect, D2D1_RECT_L *input_rects);
++    void (*map_input_rects_to_output_rect)(struct d2d_effect_transform *transform,
++            const D2D1_RECT_L *input_rects, D2D1_RECT_L *output_rect);
++};
++
++struct d2d_effect_transform
++{
++    ID2D1DrawTransform ID2D1DrawTransform_iface;
++    LONG refcount;
++
++    const struct d2d_effect_transform_ops *ops;
++    UINT32 input_count;
++    const GUID *shader_id;
++    ID2D1DrawInfo *draw_info;
++    D2D1_FILTER filter;
++    enum d2d_effect_address address;
++
++    /* what rectangles are mapped with, as the ops take them */
++    D2D1_RECT_L rect;
++    LONG radius_x, radius_y;
++    D2D1_MATRIX_3X2_F matrix, inverse;
++    BOOL singular;
++    BOOL hard;
++
++    /* how much further than the output the input is wanted, and the output goes than the input */
++    D2D1_RECT_L reach, growth;
++    struct d2d_effect_impl *effect;
++    GUID own_shader_id;
++
++    BYTE *constants;
++    UINT32 constants_size;
++};
++
++struct d2d_effect_impl;
++
++struct d2d_effect_impl_ops
++{
++    /* sets up the transforms and the graph, for as many inputs as the graph has */
++    HRESULT (*init)(struct d2d_effect_impl *effect);
++    /* hands the properties on to the transforms */
++    HRESULT (*prepare)(struct d2d_effect_impl *effect);
++    /* gives back what the properties hold */
++    void (*cleanup)(struct d2d_effect_impl *effect);
++};
++
++struct d2d_effect_impl
++{
++    ID2D1EffectImpl ID2D1EffectImpl_iface;
++    LONG refcount;
++
++    const struct d2d_effect_impl_ops *ops;
++    ID2D1EffectContext *effect_context;
++    ID2D1TransformGraph *graph;
++    struct d2d_effect_transform **transforms;
++    size_t transforms_size;
++    size_t transform_count;
++
++    /* Followed by properties block, its size and format depends on particular effect. */
++};
++
++static inline struct d2d_effect_impl *impl_from_ID2D1EffectImpl(ID2D1EffectImpl *iface)
++{
++    return CONTAINING_RECORD(iface, struct d2d_effect_impl, ID2D1EffectImpl_iface);
++}
++
++HRESULT d2d_effect_transform_set_constants(struct d2d_effect_transform *transform, const void *constants, UINT32 size);
++HRESULT d2d_effect_transform_update_constants(struct d2d_effect_transform *transform, const void *constants, UINT32 size);
++void d2d_effect_transform_set_sampling(struct d2d_effect_transform *transform, D2D1_FILTER filter,
++        enum d2d_effect_address address);
++HRESULT d2d_effect_impl_add_transform(struct d2d_effect_impl *effect, UINT32 input_count,
++        const struct d2d_effect_transform_ops *ops, const GUID *shader_id, const char *shader_code,
++        struct d2d_effect_transform **transform);
++HRESULT d2d_effect_create_impl(IUnknown **effect_impl, const struct d2d_effect_impl_ops *ops,
++        const void *props, size_t props_size);
++void d2d_effect_impl_get_scale(struct d2d_effect_impl *effect, float *scale_x, float *scale_y);
++void d2d_transform_graph_set_image(ID2D1TransformGraph *iface, ID2D1Image *image);
++HRESULT d2d_effect_context_create_bitmap(ID2D1EffectContext *iface, IWICBitmapSource *source,
++        const D2D1_BITMAP_PROPERTIES1 *desc, ID2D1Bitmap1 **bitmap);
++void d2d_shader_effects_init(struct d2d_factory *factory);
++
+ struct d2d_effect
+ {
+     ID2D1Effect ID2D1Effect_iface;
+--- a/dlls/d2d1/effect.c
++++ b/dlls/d2d1/effect.c
+@@ -749,6 +749,8 @@ static ULONG STDMETHODCALLTYPE d2d_transform_graph_Release(ID2D1TransformGraph *
+ 
+     if (!refcount)
+     {
++        if (graph->image)
++            ID2D1Image_Release(graph->image);
+         d2d_transform_graph_clear(graph);
+         free(graph->inputs);
+         free(graph);
+@@ -956,40 +958,6 @@ static HRESULT d2d_transform_graph_create(UINT32 input_count, struct d2d_transfo
+     return S_OK;
+ }
+ 
+-/* The transforms our own effects draw with: a pixel shader each, and a way of mapping rectangles. */
+-struct d2d_effect_transform;
+-
+-struct d2d_effect_transform_ops
+-{
+-    void (*map_output_rect_to_input_rects)(struct d2d_effect_transform *transform,
+-            const D2D1_RECT_L *output_rect, D2D1_RECT_L *input_rects);
+-    void (*map_input_rects_to_output_rect)(struct d2d_effect_transform *transform,
+-            const D2D1_RECT_L *input_rects, D2D1_RECT_L *output_rect);
+-};
+-
+-struct d2d_effect_transform
+-{
+-    ID2D1DrawTransform ID2D1DrawTransform_iface;
+-    LONG refcount;
+-
+-    const struct d2d_effect_transform_ops *ops;
+-    UINT32 input_count;
+-    const GUID *shader_id;
+-    ID2D1DrawInfo *draw_info;
+-    D2D1_FILTER filter;
+-    enum d2d_effect_address address;
+-
+-    /* what rectangles are mapped with, as the ops take them */
+-    D2D1_RECT_L rect;
+-    LONG radius_x, radius_y;
+-    D2D1_MATRIX_3X2_F matrix, inverse;
+-    BOOL singular;
+-    BOOL hard;
+-
+-    BYTE constants[128];
+-    UINT32 constants_size;
+-};
+-
+ static inline struct d2d_effect_transform *impl_from_ID2D1DrawTransform(ID2D1DrawTransform *iface)
+ {
+     return CONTAINING_RECORD(iface, struct d2d_effect_transform, ID2D1DrawTransform_iface);
+@@ -1030,6 +998,7 @@ static ULONG STDMETHODCALLTYPE d2d_effect_transform_Release(ID2D1DrawTransform *
+     {
+         if (transform->draw_info)
+             ID2D1DrawInfo_Release(transform->draw_info);
++        free(transform->constants);
+         free(transform);
+     }
+ 
+@@ -1141,18 +1110,38 @@ static const ID2D1DrawTransformVtbl d2d_effect_transform_vtbl =
+     d2d_effect_transform_SetDrawInfo,
+ };
+ 
+-static HRESULT d2d_effect_transform_set_constants(struct d2d_effect_transform *transform,
+-        const void *constants, UINT32 size)
++/* Changes the first of the constants. */
++HRESULT d2d_effect_transform_update_constants(struct d2d_effect_transform *transform, const void *constants, UINT32 size)
+ {
+-    assert(size <= sizeof(transform->constants));
++    assert(size <= transform->constants_size);
++    if (!memcmp(transform->constants, constants, size))
++        return S_OK;
++    memcpy(transform->constants, constants, size);
++    if (!transform->draw_info)
++        return S_OK;
++    return ID2D1DrawInfo_SetPixelShaderConstantBuffer(transform->draw_info, transform->constants,
++            transform->constants_size);
++}
++
++HRESULT d2d_effect_transform_set_constants(struct d2d_effect_transform *transform, const void *constants, UINT32 size)
++{
++    BYTE *data;
++
++    if (size != transform->constants_size)
++    {
++        if (!(data = malloc(size)))
++            return E_OUTOFMEMORY;
++        free(transform->constants);
++        transform->constants = data;
++        transform->constants_size = size;
++    }
+     memcpy(transform->constants, constants, size);
+-    transform->constants_size = size;
+     if (!transform->draw_info)
+         return S_OK;
+     return ID2D1DrawInfo_SetPixelShaderConstantBuffer(transform->draw_info, transform->constants, size);
+ }
+ 
+-static void d2d_effect_transform_set_sampling(struct d2d_effect_transform *transform, D2D1_FILTER filter,
++void d2d_effect_transform_set_sampling(struct d2d_effect_transform *transform, D2D1_FILTER filter,
+         enum d2d_effect_address address)
+ {
+     transform->filter = filter;
+@@ -1187,36 +1176,6 @@ static const struct d2d_effect_transform_ops d2d_effect_transform_union_ops =
+     d2d_effect_transform_union_map_input_rects,
+ };
+ 
+-struct d2d_effect_impl;
+-
+-struct d2d_effect_impl_ops
+-{
+-    /* sets up the transforms and the graph, for as many inputs as the graph has */
+-    HRESULT (*init)(struct d2d_effect_impl *effect);
+-    /* hands the properties on to the transforms */
+-    HRESULT (*prepare)(struct d2d_effect_impl *effect);
+-};
+-
+-struct d2d_effect_impl
+-{
+-    ID2D1EffectImpl ID2D1EffectImpl_iface;
+-    LONG refcount;
+-
+-    const struct d2d_effect_impl_ops *ops;
+-    ID2D1EffectContext *effect_context;
+-    ID2D1TransformGraph *graph;
+-    struct d2d_effect_transform **transforms;
+-    size_t transforms_size;
+-    size_t transform_count;
+-
+-    /* Followed by properties block, its size and format depends on particular effect. */
+-};
+-
+-static inline struct d2d_effect_impl *impl_from_ID2D1EffectImpl(ID2D1EffectImpl *iface)
+-{
+-    return CONTAINING_RECORD(iface, struct d2d_effect_impl, ID2D1EffectImpl_iface);
+-}
+-
+ static void d2d_effect_impl_clear_transforms(struct d2d_effect_impl *effect)
+ {
+     size_t i;
+@@ -1228,7 +1187,7 @@ static void d2d_effect_impl_clear_transforms(struct d2d_effect_impl *effect)
+ 
+ static HRESULT d2d_effect_load_shader(ID2D1EffectContext *context, const GUID *id, const char *code);
+ 
+-static HRESULT d2d_effect_impl_add_transform(struct d2d_effect_impl *effect, UINT32 input_count,
++HRESULT d2d_effect_impl_add_transform(struct d2d_effect_impl *effect, UINT32 input_count,
+         const struct d2d_effect_transform_ops *ops, const GUID *shader_id, const char *shader_code,
+         struct d2d_effect_transform **transform)
+ {
+@@ -1302,6 +1261,8 @@ static ULONG STDMETHODCALLTYPE d2d_effect_impl_Release(ID2D1EffectImpl *iface)
+     {
+         d2d_effect_impl_clear_transforms(effect);
+         free(effect->transforms);
++        if (effect->ops && effect->ops->cleanup)
++            effect->ops->cleanup(effect);
+         if (effect->graph)
+             ID2D1TransformGraph_Release(effect->graph);
+         if (effect->effect_context)
+@@ -1366,7 +1327,7 @@ static const ID2D1EffectImplVtbl d2d_effect_impl_vtbl =
+     d2d_effect_impl_SetGraph,
+ };
+ 
+-static HRESULT d2d_effect_create_impl(IUnknown **effect_impl, const struct d2d_effect_impl_ops *ops,
++HRESULT d2d_effect_create_impl(IUnknown **effect_impl, const struct d2d_effect_impl_ops *ops,
+         const void *props, size_t props_size)
+ {
+     struct d2d_effect_impl *object;
+@@ -1385,7 +1346,7 @@ static HRESULT d2d_effect_create_impl(IUnknown **effect_impl, const struct d2d_e
+ }
+ 
+ /* The pixels of the effect's space for a DIP. */
+-static void d2d_effect_impl_get_scale(struct d2d_effect_impl *effect, float *scale_x, float *scale_y)
++void d2d_effect_impl_get_scale(struct d2d_effect_impl *effect, float *scale_x, float *scale_y)
+ {
+     float dpi_x, dpi_y;
+ 
+@@ -1469,279 +1430,6 @@ static HRESULT effect_impl_prop_set_helper(void *prop_data, D2D1_PROPERTY_TYPE p
+ 
+ #define BINDING_RW(name, prop) name##_##prop##_set, name##_##prop##_get
+ 
+-static const WCHAR _2d_affine_transform_description[] =
+-L"<?xml version='1.0'?>                                                      \
+-  <Effect>                                                                   \
+-    <Property name='DisplayName' type='string' value='2D Affine Transform'/> \
+-    <Property name='Author'      type='string' value='The Wine Project'/>    \
+-    <Property name='Category'    type='string' value='Stub'/>                \
+-    <Property name='Description' type='string' value='2D Affine Transform'/> \
+-    <Inputs>                                                                 \
+-      <Input name='Source'/>                                                 \
+-    </Inputs>                                                                \
+-    <Property name='InterpolationMode' type='enum' />                        \
+-    <Property name='BorderMode' type='enum' />                               \
+-    <Property name='TransformMatrix' type='matrix3x2' />                     \
+-    <Property name='Sharpness' type='float' />                               \
+-  </Effect>";
+-
+-struct _2d_affine_transform_properties
+-{
+-    D2D1_2DAFFINETRANSFORM_INTERPOLATION_MODE interpolation_mode;
+-    D2D1_BORDER_MODE border_mode;
+-    D2D1_MATRIX_3X2_F transform_matrix;
+-    float sharpness;
+-};
+-
+-EFFECT_PROPERTY_RW(_2d_affine_transform, interpolation_mode, ENUM)
+-EFFECT_PROPERTY_RW(_2d_affine_transform, border_mode, ENUM)
+-EFFECT_PROPERTY_RW(_2d_affine_transform, transform_matrix, MATRIX_3X2)
+-EFFECT_PROPERTY_RW(_2d_affine_transform, sharpness, FLOAT)
+-
+-static const D2D1_PROPERTY_BINDING _2d_affine_transform_bindings[] =
+-{
+-    { L"InterpolationMode", BINDING_RW(_2d_affine_transform, interpolation_mode) },
+-    { L"BorderMode", BINDING_RW(_2d_affine_transform, border_mode) },
+-    { L"TransformMatrix", BINDING_RW(_2d_affine_transform, transform_matrix) },
+-    { L"Sharpness", BINDING_RW(_2d_affine_transform, sharpness) },
+-};
+-
+-/* {0e7e1213-0b55-4050-950d-abc96293a2bd} */
+-static const GUID d2d_2d_affine_transform_shader =
+-        {0x0e7e1213, 0x0b55, 0x4050, {0x95, 0x0d, 0xab, 0xc9, 0x62, 0x93, 0xa2, 0xbd}};
+-
+-/* Each pixel takes the input from where the inverse of the matrix puts it. */
+-static const char _2d_affine_transform_ps_code[] =
+-    "cbuffer constants : register(b0)\n"
+-    "{\n"
+-    "    float4 row0;\n"
+-    "    float4 row1;\n"
+-    "};\n"
+-    "\n"
+-    "Texture2D t0 : register(t0);\n"
+-    "SamplerState s0 : register(s0);\n"
+-    "\n"
+-    "float4 main(float4 position : SV_POSITION, float4 scene : SCENE_POSITION,\n"
+-    "        float4 uv0 : TEXCOORD0) : SV_Target\n"
+-    "{\n"
+-    "    float2 p = float2(dot(float3(scene.xy, 1.0f), row0.xyz), dot(float3(scene.xy, 1.0f), row1.xyz));\n"
+-    "\n"
+-    "    return t0.SampleLevel(s0, uv0.xy + (p - scene.xy) * uv0.zw, 0.0f);\n"
+-    "}\n";
+-
+-static void d2d_transform_rect_bounds(const D2D1_MATRIX_3X2_F *m, double left, double top, double right,
+-        double bottom, double *min_x, double *min_y, double *max_x, double *max_y)
+-{
+-    double x[4] = {left, right, left, right}, y[4] = {top, top, bottom, bottom}, tx, ty;
+-    unsigned int i;
+-
+-    *min_x = *min_y = INFINITY;
+-    *max_x = *max_y = -INFINITY;
+-    for (i = 0; i < 4; ++i)
+-    {
+-        tx = x[i] * m->_11 + y[i] * m->_21 + m->_31;
+-        ty = x[i] * m->_12 + y[i] * m->_22 + m->_32;
+-        *min_x = min(*min_x, tx);
+-        *min_y = min(*min_y, ty);
+-        *max_x = max(*max_x, tx);
+-        *max_y = max(*max_y, ty);
+-    }
+-}
+-
+-/* As on Windows, the output has every pixel whose centre the input, grown by half a pixel, is taken to. */
+-static void _2d_affine_transform_map_input_rects(struct d2d_effect_transform *transform,
+-        const D2D1_RECT_L *input_rects, D2D1_RECT_L *output_rect)
+-{
+-    const D2D1_RECT_L *r = &input_rects[0];
+-    double min_x, min_y, max_x, max_y;
+-
+-    if (transform->singular || d2d_rect_l_is_empty(r))
+-    {
+-        d2d_rect_l_set(output_rect, 0, 0, 0, 0);
+-        return;
+-    }
+-    if (d2d_rect_l_is_infinite(r))
+-    {
+-        d2d_rect_l_set_infinite(output_rect);
+-        return;
+-    }
+-
+-    d2d_transform_rect_bounds(&transform->matrix, r->left - 0.5, r->top - 0.5, r->right + 0.5, r->bottom + 0.5,
+-            &min_x, &min_y, &max_x, &max_y);
+-    d2d_rect_l_set(output_rect, d2d_long_ceil(min_x - 0.5), d2d_long_ceil(min_y - 0.5),
+-            d2d_long_add(d2d_long_floor(max_x - 0.5), 1), d2d_long_add(d2d_long_floor(max_y - 0.5), 1));
+-    if (d2d_rect_l_is_empty(output_rect))
+-        d2d_rect_l_set(output_rect, 0, 0, 0, 0);
+-}
+-
+-/* The input is wanted where the output is taken back to, and a pixel more for filtering. */
+-static void _2d_affine_transform_map_output_rect(struct d2d_effect_transform *transform,
+-        const D2D1_RECT_L *output_rect, D2D1_RECT_L *input_rects)
+-{
+-    double min_x, min_y, max_x, max_y;
+-
+-    if (transform->singular || d2d_rect_l_is_empty(output_rect))
+-    {
+-        d2d_rect_l_set(&input_rects[0], 0, 0, 0, 0);
+-        return;
+-    }
+-    if (d2d_rect_l_is_infinite(output_rect))
+-    {
+-        d2d_rect_l_set_infinite(&input_rects[0]);
+-        return;
+-    }
+-
+-    d2d_transform_rect_bounds(&transform->inverse, output_rect->left, output_rect->top, output_rect->right,
+-            output_rect->bottom, &min_x, &min_y, &max_x, &max_y);
+-    d2d_rect_l_set(&input_rects[0], d2d_long_add(d2d_long_floor(min_x), -1), d2d_long_add(d2d_long_floor(min_y), -1),
+-            d2d_long_add(d2d_long_ceil(max_x), 1), d2d_long_add(d2d_long_ceil(max_y), 1));
+-}
+-
+-static const struct d2d_effect_transform_ops _2d_affine_transform_transform_ops =
+-{
+-    _2d_affine_transform_map_output_rect,
+-    _2d_affine_transform_map_input_rects,
+-};
+-
+-static HRESULT _2d_affine_transform_init(struct d2d_effect_impl *effect)
+-{
+-    return d2d_effect_impl_init_single(effect, 1, &_2d_affine_transform_transform_ops,
+-            &d2d_2d_affine_transform_shader, _2d_affine_transform_ps_code);
+-}
+-
+-static HRESULT _2d_affine_transform_prepare(struct d2d_effect_impl *effect)
+-{
+-    const struct _2d_affine_transform_properties *props = (void *)(effect + 1);
+-    struct d2d_effect_transform *transform = effect->transforms[0];
+-    const D2D1_MATRIX_3X2_F *m = &props->transform_matrix;
+-    float scale_x, scale_y, constants[8];
+-    D2D1_FILTER filter;
+-
+-    /* the matrix is in DIPs, the effect's space in pixels */
+-    d2d_effect_impl_get_scale(effect, &scale_x, &scale_y);
+-    transform->matrix._11 = m->_11;
+-    transform->matrix._12 = m->_12 * scale_y / scale_x;
+-    transform->matrix._21 = m->_21 * scale_x / scale_y;
+-    transform->matrix._22 = m->_22;
+-    transform->matrix._31 = m->_31 * scale_x;
+-    transform->matrix._32 = m->_32 * scale_y;
+-    transform->singular = !d2d_matrix_invert(&transform->inverse, &transform->matrix);
+-
+-    if (props->border_mode == D2D1_BORDER_MODE_HARD)
+-        FIXME("Hard border mode is drawn as soft.\n");
+-
+-    switch (props->interpolation_mode)
+-    {
+-        case D2D1_2DAFFINETRANSFORM_INTERPOLATION_MODE_NEAREST_NEIGHBOR:
+-            filter = D2D1_FILTER_MIN_MAG_MIP_POINT;
+-            break;
+-        case D2D1_2DAFFINETRANSFORM_INTERPOLATION_MODE_ANISOTROPIC:
+-            filter = D2D1_FILTER_ANISOTROPIC;
+-            break;
+-        case D2D1_2DAFFINETRANSFORM_INTERPOLATION_MODE_LINEAR:
+-            filter = D2D1_FILTER_MIN_MAG_MIP_LINEAR;
+-            break;
+-        default:
+-            FIXME("Interpolation mode %#x is drawn as linear.\n", props->interpolation_mode);
+-            filter = D2D1_FILTER_MIN_MAG_MIP_LINEAR;
+-            break;
+-    }
+-    d2d_effect_transform_set_sampling(transform, filter, D2D_EFFECT_ADDRESS_TRANSPARENT);
+-
+-    memset(constants, 0, sizeof(constants));
+-    if (!transform->singular)
+-    {
+-        constants[0] = transform->inverse._11;
+-        constants[1] = transform->inverse._21;
+-        constants[2] = transform->inverse._31;
+-        constants[4] = transform->inverse._12;
+-        constants[5] = transform->inverse._22;
+-        constants[6] = transform->inverse._32;
+-    }
+-    return d2d_effect_transform_set_constants(transform, constants, sizeof(constants));
+-}
+-
+-static const struct d2d_effect_impl_ops _2d_affine_transform_effect_ops =
+-{
+-    _2d_affine_transform_init,
+-    _2d_affine_transform_prepare,
+-};
+-
+-static HRESULT __stdcall _2d_affine_transform_factory(IUnknown **effect)
+-{
+-    static const struct _2d_affine_transform_properties properties =
+-    {
+-        .interpolation_mode = D2D1_2DAFFINETRANSFORM_INTERPOLATION_MODE_LINEAR,
+-        .border_mode = D2D1_BORDER_MODE_SOFT,
+-        .transform_matrix = { ._11 = 1.0f, ._22 = 1.0f },
+-    };
+-    return d2d_effect_create_impl(effect, &_2d_affine_transform_effect_ops, &properties, sizeof(properties));
+-}
+-
+-static const WCHAR _3d_perspective_transform_description[] =
+-L"<?xml version='1.0'?>                                                           \
+-  <Effect>                                                                        \
+-    <Property name='DisplayName' type='string' value='3D Perspective Transform'/> \
+-    <Property name='Author'      type='string' value='The Wine Project'/>         \
+-    <Property name='Category'    type='string' value='Stub'/>                     \
+-    <Property name='Description' type='string' value='3D Perspective Transform'/> \
+-    <Inputs>                                                                      \
+-      <Input name='Source'/>                                                      \
+-    </Inputs>                                                                     \
+-    <Property name='InterpolationMode' type='enum' />                             \
+-    <Property name='BorderMode' type='enum' />                                    \
+-    <Property name='Depth' type='float' />                                        \
+-    <Property name='PerspectiveOrigin' type='vector2' />                          \
+-    <Property name='LocalOffset' type='vector3' />                                \
+-    <Property name='GlobalOffset' type='vector3' />                               \
+-    <Property name='RotationOrigin' type='vector3' />                             \
+-    <Property name='Rotation' type='vector3' />                                   \
+-  </Effect>";
+-
+-struct _3d_perspective_transform_properties
+-{
+-    D2D1_3DPERSPECTIVETRANSFORM_INTERPOLATION_MODE interpolation_mode;
+-    D2D1_BORDER_MODE border_mode;
+-    float depth;
+-    D2D1_VECTOR_2F perspective_origin;
+-    D2D1_VECTOR_3F local_offset;
+-    D2D1_VECTOR_3F global_offset;
+-    D2D1_VECTOR_3F rotation_origin;
+-    D2D1_VECTOR_3F rotation;
+-};
+-
+-EFFECT_PROPERTY_RW(_3d_perspective_transform, interpolation_mode, ENUM)
+-EFFECT_PROPERTY_RW(_3d_perspective_transform, border_mode, ENUM)
+-EFFECT_PROPERTY_RW(_3d_perspective_transform, depth, FLOAT)
+-EFFECT_PROPERTY_RW(_3d_perspective_transform, perspective_origin, VECTOR2)
+-EFFECT_PROPERTY_RW(_3d_perspective_transform, local_offset, VECTOR3)
+-EFFECT_PROPERTY_RW(_3d_perspective_transform, global_offset, VECTOR3)
+-EFFECT_PROPERTY_RW(_3d_perspective_transform, rotation_origin, VECTOR3)
+-EFFECT_PROPERTY_RW(_3d_perspective_transform, rotation, VECTOR3)
+-
+-static const D2D1_PROPERTY_BINDING _3d_perspective_transform_bindings[] =
+-{
+-    { L"InterpolationMode", BINDING_RW(_3d_perspective_transform, interpolation_mode) },
+-    { L"BorderMode", BINDING_RW(_3d_perspective_transform, border_mode) },
+-    { L"Depth", BINDING_RW(_3d_perspective_transform, depth) },
+-    { L"PerspectiveOrigin", BINDING_RW(_3d_perspective_transform, perspective_origin) },
+-    { L"LocalOffset", BINDING_RW(_3d_perspective_transform, local_offset) },
+-    { L"GlobalOffset", BINDING_RW(_3d_perspective_transform, global_offset) },
+-    { L"RotationOrigin", BINDING_RW(_3d_perspective_transform, rotation_origin) },
+-    { L"Rotation", BINDING_RW(_3d_perspective_transform, rotation) },
+-};
+-
+-static HRESULT __stdcall _3d_perspective_transform_factory(IUnknown **effect)
+-{
+-    static const struct _3d_perspective_transform_properties properties =
+-    {
+-        .interpolation_mode = D2D1_3DPERSPECTIVETRANSFORM_INTERPOLATION_MODE_LINEAR,
+-        .border_mode = D2D1_BORDER_MODE_SOFT,
+-        .depth = 1000.0f,
+-    };
+-    return d2d_effect_create_impl(effect, NULL, &properties, sizeof(properties));
+-}
+-
+ static const WCHAR composite_description[] =
+ L"<?xml version='1.0'?>                                                   \
+   <Effect>                                                                \
+@@ -1819,7 +1507,7 @@ static const char composite_ps_code[] =
+     "            return s;\n"
+     "        return d;\n"
+     "    }\n"
+-    "    return float4((d.a - d.rgb) * s.a + d.rgb * (1.0f - s.a), d.a);\n"
++    "    return float4((1.0f - d.rgb) * s.rgb + d.rgb * (1.0f - s.a), d.a);\n"
+     "}\n";
+ 
+ struct composite_constants
+@@ -1837,7 +1525,9 @@ static void composite_map_input_rects(struct d2d_effect_transform *transform,
+     d2d_effect_transform_union_map_input_rects(transform, input_rects, output_rect);
+ 
+     /* a bounded copy draws only where the source is */
+-    memcpy(&constants, transform->constants, sizeof(constants));
++    memset(&constants, 0, sizeof(constants));
++    if (transform->constants_size == sizeof(constants))
++        memcpy(&constants, transform->constants, sizeof(constants));
+     constants.source_rect[0] = input_rects[1].left;
+     constants.source_rect[1] = input_rects[1].top;
+     constants.source_rect[2] = input_rects[1].right;
+@@ -2458,15 +2148,9 @@ static HRESULT flood_init(struct d2d_effect_impl *effect)
+ static HRESULT flood_prepare(struct d2d_effect_impl *effect)
+ {
+     const struct flood_properties *props = (void *)(effect + 1);
+-    D2D_VECTOR_4F colour;
+-
+-    /* the colour is straight, what effects draw premultiplied */
+-    colour.x = props->color.x * props->color.w;
+-    colour.y = props->color.y * props->color.w;
+-    colour.z = props->color.z * props->color.w;
+-    colour.w = props->color.w;
+ 
+-    return d2d_effect_transform_set_constants(effect->transforms[0], &colour, sizeof(colour));
++    /* the color is drawn as it is given, which is as if it were premultiplied */
++    return d2d_effect_transform_set_constants(effect->transforms[0], &props->color, sizeof(props->color));
+ }
+ 
+ static const struct d2d_effect_impl_ops flood_effect_ops =
+@@ -2545,69 +2229,6 @@ static HRESULT __stdcall gaussian_blur_factory(IUnknown **effect)
+     return d2d_effect_create_impl(effect, &gaussian_blur_effect_ops, &properties, sizeof(properties));
+ }
+ 
+-static const WCHAR point_specular_description[] =
+-L"<?xml version='1.0'?>                                                   \
+-  <Effect>                                                                \
+-    <Property name='DisplayName' type='string' value='Point Specular'/>   \
+-    <Property name='Author'      type='string' value='The Wine Project'/> \
+-    <Property name='Category'    type='string' value='Stub'/>             \
+-    <Property name='Description' type='string' value='Point Specular'/>   \
+-    <Inputs>                                                              \
+-      <Input name='Source'/>                                              \
+-    </Inputs>                                                             \
+-    <Property name='LightPosition' type='vector3' />                      \
+-    <Property name='SpecularExponent' type='float' />                     \
+-    <Property name='SpecularConstant' type='float' />                     \
+-    <Property name='SurfaceScale' type='float' />                         \
+-    <Property name='Color' type='vector3' />                              \
+-    <Property name='KernelUnitLength' type='vector2' />                   \
+-    <Property name='ScaleMode' type='enum' />                             \
+-  </Effect>";
+-
+-struct point_specular_properties
+-{
+-    D2D_VECTOR_3F light_position;
+-    float specular_exponent;
+-    float specular_constant;
+-    float surface_scale;
+-    D2D_VECTOR_3F color;
+-    D2D_VECTOR_2F kernel_unit_length;
+-    D2D1_POINTSPECULAR_SCALE_MODE scale_mode;
+-};
+-
+-EFFECT_PROPERTY_RW(point_specular, light_position, VECTOR3)
+-EFFECT_PROPERTY_RW(point_specular, specular_exponent, FLOAT)
+-EFFECT_PROPERTY_RW(point_specular, specular_constant, FLOAT)
+-EFFECT_PROPERTY_RW(point_specular, surface_scale, FLOAT)
+-EFFECT_PROPERTY_RW(point_specular, color, VECTOR3)
+-EFFECT_PROPERTY_RW(point_specular, kernel_unit_length, VECTOR2)
+-EFFECT_PROPERTY_RW(point_specular, scale_mode, ENUM)
+-
+-static const D2D1_PROPERTY_BINDING point_specular_bindings[] =
+-{
+-    { L"LightPosition", BINDING_RW(point_specular, light_position) },
+-    { L"SpecularExponent", BINDING_RW(point_specular, specular_exponent) },
+-    { L"SpecularConstant", BINDING_RW(point_specular, specular_constant) },
+-    { L"SurfaceScale", BINDING_RW(point_specular, surface_scale) },
+-    { L"Color", BINDING_RW(point_specular, color) },
+-    { L"KernelUnitLength", BINDING_RW(point_specular, kernel_unit_length) },
+-    { L"ScaleMode", BINDING_RW(point_specular, scale_mode) },
+-};
+-
+-static HRESULT __stdcall point_specular_factory(IUnknown **effect)
+-{
+-    static const struct point_specular_properties properties =
+-    {
+-        .specular_exponent = 1.0f,
+-        .specular_constant = 1.0f,
+-        .surface_scale = 1.0f,
+-        .color = { 1.0f, 1.0f, 1.0f },
+-        .kernel_unit_length = { 1.0f, 1.0f },
+-        .scale_mode = D2D1_POINTSPECULAR_SCALE_MODE_LINEAR,
+-    };
+-    return d2d_effect_create_impl(effect, NULL, &properties, sizeof(properties));
+-}
+-
+ static const WCHAR arithmetic_composite_description[] =
+ L"<?xml version='1.0'?>                                                   \
+   <Effect>                                                                \
+@@ -2704,76 +2325,6 @@ static HRESULT __stdcall arithmetic_composite_factory(IUnknown **effect)
+     return d2d_effect_create_impl(effect, &arithmetic_composite_effect_ops, &properties, sizeof(properties));
+ }
+ 
+-static const WCHAR blend_description[] =
+-L"<?xml version='1.0'?>                                                   \
+-  <Effect>                                                                \
+-    <Property name='DisplayName' type='string' value='Blend'/>            \
+-    <Property name='Author'      type='string' value='The Wine Project'/> \
+-    <Property name='Category'    type='string' value='Stub'/>             \
+-    <Property name='Description' type='string' value='Blend'/>            \
+-    <Inputs minimum='2' maximum='2' >                                     \
+-      <Input name='Source1'/>                                             \
+-      <Input name='Source2'/>                                             \
+-    </Inputs>                                                             \
+-    <Property name='Mode' type='enum' />                                  \
+-  </Effect>";
+-
+-struct blend_properties
+-{
+-    D2D1_BLEND_MODE mode;
+-};
+-
+-EFFECT_PROPERTY_RW(blend, mode, ENUM)
+-
+-static const D2D1_PROPERTY_BINDING blend_bindings[] =
+-{
+-    { L"Mode", BINDING_RW(blend, mode) },
+-};
+-
+-static HRESULT __stdcall blend_factory(IUnknown **effect)
+-{
+-    static const struct blend_properties properties = {};
+-    return d2d_effect_create_impl(effect, NULL, &properties, sizeof(properties));
+-}
+-
+-static const WCHAR brightness_description[] =
+-L"<?xml version='1.0'?>                                                   \
+-  <Effect>                                                                \
+-    <Property name='DisplayName' type='string' value='Brightness'/>       \
+-    <Property name='Author'      type='string' value='The Wine Project'/> \
+-    <Property name='Category'    type='string' value='Stub'/>             \
+-    <Property name='Description' type='string' value='Brightness'/>       \
+-    <Inputs>                                                              \
+-      <Input name='Source'/>                                              \
+-    </Inputs>                                                             \
+-    <Property name='WhitePoint' type='vector2' />                         \
+-    <Property name='BlackPoint' type='vector2' />                         \
+-  </Effect>";
+-
+-struct brightness_properties
+-{
+-    D2D_VECTOR_2F white_point;
+-    D2D_VECTOR_2F black_point;
+-};
+-
+-EFFECT_PROPERTY_RW(brightness, white_point, VECTOR2)
+-EFFECT_PROPERTY_RW(brightness, black_point, VECTOR2)
+-
+-static const D2D1_PROPERTY_BINDING brightness_bindings[] =
+-{
+-    { L"WhitePoint", BINDING_RW(brightness, white_point) },
+-    { L"BlackPoint", BINDING_RW(brightness, black_point) },
+-};
+-
+-static HRESULT __stdcall brightness_factory(IUnknown **effect)
+-{
+-    static const struct brightness_properties properties =
+-    {
+-        .white_point = { 1.0f, 1.0f },
+-    };
+-    return d2d_effect_create_impl(effect, NULL, &properties, sizeof(properties));
+-}
+-
+ static const WCHAR directional_blur_description[] =
+ L"<?xml version='1.0'?>                                                   \
+   <Effect>                                                                \
+@@ -2878,237 +2429,6 @@ static HRESULT __stdcall directional_blur_factory(IUnknown **effect)
+     return d2d_effect_create_impl(effect, &directional_blur_effect_ops, &properties, sizeof(properties));
+ }
+ 
+-static const WCHAR hue_rotation_description[] =
+-L"<?xml version='1.0'?>                                                   \
+-  <Effect>                                                                \
+-    <Property name='DisplayName' type='string' value='Hue Rotation'/>     \
+-    <Property name='Author'      type='string' value='The Wine Project'/> \
+-    <Property name='Category'    type='string' value='Stub'/>             \
+-    <Property name='Description' type='string' value='Hue Rotation'/>     \
+-    <Inputs>                                                              \
+-      <Input name='Source'/>                                              \
+-    </Inputs>                                                             \
+-    <Property name='Angle' type='float' />                                \
+-  </Effect>";
+-
+-struct hue_rotation_properties
+-{
+-    float angle;
+-};
+-
+-EFFECT_PROPERTY_RW(hue_rotation, angle, FLOAT)
+-
+-static const D2D1_PROPERTY_BINDING hue_rotation_bindings[] =
+-{
+-    { L"Angle", BINDING_RW(hue_rotation, angle) },
+-};
+-
+-static HRESULT __stdcall hue_rotation_factory(IUnknown **effect)
+-{
+-    static const struct hue_rotation_properties properties = {};
+-    return d2d_effect_create_impl(effect, NULL, &properties, sizeof(properties));
+-}
+-
+-static const WCHAR saturation_description[] =
+-L"<?xml version='1.0'?>                                                   \
+-  <Effect>                                                                \
+-    <Property name='DisplayName' type='string' value='Saturation'/>       \
+-    <Property name='Author'      type='string' value='The Wine Project'/> \
+-    <Property name='Category'    type='string' value='Stub'/>             \
+-    <Property name='Description' type='string' value='Saturation'/>       \
+-    <Inputs>                                                              \
+-      <Input name='Source'/>                                              \
+-    </Inputs>                                                             \
+-    <Property name='Saturation' type='float' />                           \
+-  </Effect>";
+-
+-struct saturation_properties
+-{
+-    float saturation;
+-};
+-
+-EFFECT_PROPERTY_RW(saturation, saturation, FLOAT)
+-
+-static const D2D1_PROPERTY_BINDING saturation_bindings[] =
+-{
+-    { L"Saturation", BINDING_RW(saturation, saturation) },
+-};
+-
+-static HRESULT __stdcall saturation_factory(IUnknown **effect)
+-{
+-    static const struct saturation_properties properties =
+-    {
+-        .saturation = 0.5f,
+-    };
+-    return d2d_effect_create_impl(effect, NULL, &properties, sizeof(properties));
+-}
+-
+-static const WCHAR scale_description[] =
+-L"<?xml version='1.0'?>                                                   \
+-  <Effect>                                                                \
+-    <Property name='DisplayName' type='string' value='Scale'/>            \
+-    <Property name='Author'      type='string' value='The Wine Project'/> \
+-    <Property name='Category'    type='string' value='Stub'/>             \
+-    <Property name='Description' type='string' value='Scale'/>            \
+-    <Inputs>                                                              \
+-      <Input name='Source'/>                                              \
+-    </Inputs>                                                             \
+-    <Property name='Scale' type='vector2' />                              \
+-    <Property name='CenterPoint' type='vector2' />                        \
+-    <Property name='InterpolationMode' type='enum' />                     \
+-    <Property name='BorderMode' type='enum' />                            \
+-    <Property name='Sharpness' type='float' />                            \
+-  </Effect>";
+-
+-struct scale_properties
+-{
+-    D2D_VECTOR_2F scale;
+-    D2D_VECTOR_2F center_point;
+-    D2D1_BORDER_MODE border_mode;
+-    float sharpness;
+-    D2D1_SCALE_INTERPOLATION_MODE interpolation_mode;
+-};
+-
+-EFFECT_PROPERTY_RW(scale, scale, VECTOR2)
+-EFFECT_PROPERTY_RW(scale, center_point, VECTOR2)
+-EFFECT_PROPERTY_RW(scale, border_mode, ENUM)
+-EFFECT_PROPERTY_RW(scale, sharpness, FLOAT)
+-EFFECT_PROPERTY_RW(scale, interpolation_mode, ENUM)
+-
+-static const D2D1_PROPERTY_BINDING scale_bindings[] =
+-{
+-    { L"Scale", BINDING_RW(scale, scale) },
+-    { L"CenterPoint", BINDING_RW(scale, center_point) },
+-    { L"BorderMode", BINDING_RW(scale, border_mode) },
+-    { L"Sharpness", BINDING_RW(scale, sharpness) },
+-    { L"InterpolationMode", BINDING_RW(scale, interpolation_mode) },
+-};
+-
+-static HRESULT __stdcall scale_factory(IUnknown **effect)
+-{
+-    static const struct scale_properties properties =
+-    {
+-        .scale = { 1.0f, 1.0f },
+-        .border_mode = D2D1_BORDER_MODE_SOFT,
+-        .interpolation_mode = D2D1_SCALE_INTERPOLATION_MODE_LINEAR,
+-    };
+-    return d2d_effect_create_impl(effect, NULL, &properties, sizeof(properties));
+-}
+-
+-static const WCHAR premultiply_description[] =
+-L"<?xml version='1.0'?>                                                   \
+-  <Effect>                                                                \
+-    <Property name='DisplayName' type='string' value='Premultiply'/>      \
+-    <Property name='Author'      type='string' value='The Wine Project'/> \
+-    <Property name='Category'    type='string' value='Stub'/>             \
+-    <Property name='Description' type='string' value='Premultiply'/>      \
+-    <Inputs >                                                             \
+-      <Input name='Source'/>                                              \
+-    </Inputs>                                                             \
+-  </Effect>";
+-
+-static HRESULT __stdcall premultiply_factory(IUnknown **effect)
+-{
+-    return d2d_effect_create_impl(effect, NULL, NULL, 0);
+-}
+-
+-static const WCHAR _3d_transform_description[] =
+-L"<?xml version='1.0'?>                                                   \
+-  <Effect>                                                                \
+-    <Property name='DisplayName' type='string' value='3D Transform'/>     \
+-    <Property name='Author'      type='string' value='The Wine Project'/> \
+-    <Property name='Category'    type='string' value='Stub'/>             \
+-    <Property name='Description' type='string' value='3D Transform'/>     \
+-    <Inputs>                                                              \
+-      <Input name='Source'/>                                              \
+-    </Inputs>                                                             \
+-    <Property name='InterpolationMode' type='enum' />                     \
+-    <Property name='BorderMode' type='enum' />                            \
+-    <Property name='TransformMatrix' type='matrix4x4' />                  \
+-  </Effect>";
+-
+-struct _3d_transform_properties
+-{
+-    D2D1_3DTRANSFORM_INTERPOLATION_MODE interpolation_mode;
+-    D2D1_BORDER_MODE border_mode;
+-    D2D_MATRIX_4X4_F transform_matrix;
+-};
+-
+-EFFECT_PROPERTY_RW(_3d_transform, interpolation_mode, ENUM)
+-EFFECT_PROPERTY_RW(_3d_transform, border_mode, ENUM)
+-EFFECT_PROPERTY_RW(_3d_transform, transform_matrix, MATRIX_4X4)
+-
+-static const D2D1_PROPERTY_BINDING _3d_transform_bindings[] =
+-{
+-    { L"InterpolationMode", BINDING_RW(_3d_transform, interpolation_mode) },
+-    { L"BorderMode", BINDING_RW(_3d_transform, border_mode) },
+-    { L"TransformMatrix", BINDING_RW(_3d_transform, transform_matrix) },
+-};
+-
+-static HRESULT __stdcall _3d_transform_factory(IUnknown **effect)
+-{
+-    static const struct _3d_transform_properties properties =
+-    {
+-        .interpolation_mode = D2D1_3DTRANSFORM_INTERPOLATION_MODE_LINEAR,
+-        .border_mode = D2D1_BORDER_MODE_SOFT,
+-        .transform_matrix = { ._11 = 1.0f, ._22 = 1.0f, ._33 = 1.0f, ._44 = 1.0f },
+-    };
+-    return d2d_effect_create_impl(effect, NULL, &properties, sizeof(properties));
+-}
+-
+-static const WCHAR color_management_description[] =
+-L"<?xml version='1.0'?>                                                   \
+-  <Effect>                                                                \
+-    <Property name='DisplayName' type='string' value='Color Management'/> \
+-    <Property name='Author'      type='string' value='The Wine Project'/> \
+-    <Property name='Category'    type='string' value='Stub'/>             \
+-    <Property name='Description' type='string' value='Color Management'/> \
+-    <Inputs>                                                              \
+-      <Input name='Source'/>                                              \
+-    </Inputs>                                                             \
+-    <Property name='SourceColorContext' type='iunknown' />                \
+-    <Property name='SourceRenderingIntent' type='enum' />                 \
+-    <Property name='DestinationColorContext' type='iunknown' />           \
+-    <Property name='DestinationRenderingIntent' type='enum' />            \
+-    <Property name='AlphaMode' type='enum' />                             \
+-    <Property name='Quality' type='enum' />                               \
+-  </Effect>";
+-
+-struct color_management_properties
+-{
+-    ID2D1ColorContext *source_color_context;
+-    D2D1_COLORMANAGEMENT_RENDERING_INTENT source_rendering_intent;
+-    ID2D1ColorContext *destination_color_context;
+-    D2D1_COLORMANAGEMENT_RENDERING_INTENT destination_rendering_intent;
+-    D2D1_COLORMANAGEMENT_ALPHA_MODE alpha_mode;
+-    D2D1_COLORMANAGEMENT_QUALITY quality;
+-};
+-
+-EFFECT_PROPERTY_RW(color_management, source_rendering_intent, ENUM)
+-EFFECT_PROPERTY_RW(color_management, destination_rendering_intent, ENUM)
+-EFFECT_PROPERTY_RW(color_management, alpha_mode, ENUM)
+-EFFECT_PROPERTY_RW(color_management, quality, ENUM)
+-
+-static const D2D1_PROPERTY_BINDING color_management_bindings[] =
+-{
+-    { L"SourceRenderingIntent", BINDING_RW(color_management, source_rendering_intent) },
+-    { L"DestinationRenderingIntent", BINDING_RW(color_management, destination_rendering_intent) },
+-    { L"AlphaMode", BINDING_RW(color_management, alpha_mode) },
+-    { L"Quality", BINDING_RW(color_management, quality) },
+-};
+-
+-static HRESULT __stdcall color_management_factory(IUnknown **effect)
+-{
+-    static const struct color_management_properties properties =
+-    {
+-        .source_rendering_intent = D2D1_COLORMANAGEMENT_RENDERING_INTENT_PERCEPTUAL,
+-        .destination_rendering_intent = D2D1_COLORMANAGEMENT_RENDERING_INTENT_PERCEPTUAL,
+-        .alpha_mode = D2D1_COLORMANAGEMENT_ALPHA_MODE_PREMULTIPLIED,
+-        .quality = D2D1_COLORMANAGEMENT_QUALITY_NORMAL,
+-    };
+-    return d2d_effect_create_impl(effect, NULL, &properties, sizeof(properties));
+-}
+-
+ void d2d_effects_init_builtins(struct d2d_factory *factory)
+ {
+     static const struct builtin_description
+@@ -3123,8 +2443,6 @@ void d2d_effects_init_builtins(struct d2d_factory *factory)
+     {
+ #define X(name) name##_description, name##_factory
+ #define X2(name) name##_description, name##_factory, name##_bindings, ARRAY_SIZE(name##_bindings)
+-        { &CLSID_D2D12DAffineTransform, X2(_2d_affine_transform) },
+-        { &CLSID_D2D13DPerspectiveTransform, X2(_3d_perspective_transform) },
+         { &CLSID_D2D1Composite, X2(composite) },
+         { &CLSID_D2D1Crop, X2(crop) },
+         { &CLSID_D2D1Shadow, X2(shadow) },
+@@ -3132,17 +2450,8 @@ void d2d_effects_init_builtins(struct d2d_factory *factory)
+         { &CLSID_D2D1ColorMatrix, X2(color_matrix) },
+         { &CLSID_D2D1Flood, X2(flood) },
+         { &CLSID_D2D1GaussianBlur, X2(gaussian_blur) },
+-        { &CLSID_D2D1PointSpecular, X2(point_specular) },
+         { &CLSID_D2D1ArithmeticComposite, X2(arithmetic_composite) },
+-        { &CLSID_D2D1Blend, X2(blend) },
+-        { &CLSID_D2D1Brightness, X2(brightness) },
+         { &CLSID_D2D1DirectionalBlur, X2(directional_blur) },
+-        { &CLSID_D2D1HueRotation, X2(hue_rotation) },
+-        { &CLSID_D2D1Saturation, X2(saturation) },
+-        { &CLSID_D2D1Scale, X2(scale) },
+-        { &CLSID_D2D1Premultiply, X(premultiply) },
+-        { &CLSID_D2D13DTransform, X2(_3d_transform) },
+-        { &CLSID_D2D1ColorManagement, X2(color_management) },
+ #undef X2
+ #undef X
+     };
+@@ -3159,6 +2468,8 @@ void d2d_effects_init_builtins(struct d2d_factory *factory)
+             WARN("Failed to register the effect %s, hr %#lx.\n", wine_dbgstr_guid(desc->clsid), hr);
+         }
+     }
++
++    d2d_shader_effects_init(factory);
+ }
+ 
+ /* Same syntax is used for value and default values. */
+@@ -4953,3 +4264,25 @@ HRESULT d2d_effect_create(struct d2d_device_context *context, const CLSID *effec
+ 
+     return S_OK;
+ }
++
++/* The effect gives this image, whatever its inputs. */
++void d2d_transform_graph_set_image(ID2D1TransformGraph *iface, ID2D1Image *image)
++{
++    struct d2d_transform_graph *graph = impl_from_ID2D1TransformGraph(iface);
++
++    if (image)
++        ID2D1Image_AddRef(image);
++    if (graph->image)
++        ID2D1Image_Release(graph->image);
++    graph->image = image;
++    graph->passthrough = true;
++}
++
++HRESULT d2d_effect_context_create_bitmap(ID2D1EffectContext *iface, IWICBitmapSource *source,
++        const D2D1_BITMAP_PROPERTIES1 *desc, ID2D1Bitmap1 **bitmap)
++{
++    struct d2d_effect_context *context = impl_from_ID2D1EffectContext(iface);
++    ID2D1DeviceContext6 *device_context = &context->device_context->ID2D1DeviceContext6_iface;
++
++    return ID2D1DeviceContext_CreateBitmapFromWicBitmap((ID2D1DeviceContext *)device_context, source, desc, bitmap);
++}
+--- /dev/null
++++ b/dlls/d2d1/effect_builtin.c
+@@ -0,0 +1,3219 @@
++/*
++ * The effects of Direct2D that are a shader and a few numbers
++ *
++ * Copyright 2026 The nisse project
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++#define COBJMACROS
++#include "d2d1_private.h"
++#include "wincodec.h"
++
++WINE_DEFAULT_DEBUG_CHANNEL(d2d);
++
++/* Names, types and defaults of the properties are what ID2D1Properties tells of the effects on Windows.  What they
++ * draw follows the W3C's "Filter Effects" and "Compositing and Blending" where those have it, and otherwise what
++ * was measured of pictures drawn with them (nisse's probe d2deffect). */
++
++#define D2D_EFFECT_TABLE_MAX 1024
++#define D2D_EFFECT_KERNEL_MAX 1024
++#define D2D_EFFECT_EDGE_REACH 12
++#define D2D_EFFECT_REACH_MAX 4096.0f
++#define D2D_EFFECT_TURBULENCE_SIZE (8 + 256 + 256 * 4 * 2)
++#define D2D_EFFECT_VALUES_MAX 48
++#define D2D_EFFECT_OBJECTS_MAX 4
++
++struct d2d_shader_property
++{
++    const WCHAR *name;
++    D2D1_PROPERTY_TYPE type;
++    union
++    {
++        UINT32 u[16];
++        float f[16];
++    } value;
++    unsigned int count;     /* of the floats of a blob */
++};
++
++enum d2d_shader_effect_kind
++{
++    D2D_SHADER_EFFECT_GROW,     /* as large as its first input, or all of them, and some more or less */
++    D2D_SHADER_EFFECT_TILE,     /* a part of its input, everywhere */
++    D2D_SHADER_EFFECT_RECT,     /* a rectangle of its own */
++    D2D_SHADER_EFFECT_ATLAS,    /* a part of its input, moved to the origin */
++    D2D_SHADER_EFFECT_MATRIX,   /* its input through a matrix */
++    D2D_SHADER_EFFECT_PASS,     /* its input as it is */
++    D2D_SHADER_EFFECT_BORDER,
++    D2D_SHADER_EFFECT_BITMAP,
++};
++
++struct d2d_shader_effect
++{
++    const CLSID *clsid;
++    const WCHAR *name, *category;
++    unsigned int input_count;
++    const WCHAR *inputs[2];
++    enum d2d_shader_effect_kind kind;
++    const struct d2d_shader_property *properties;
++    unsigned int property_count;
++    const char *shader;
++    unsigned int constant_count;    /* floats, the first four being the rectangle of the first input */
++    D2D1_FILTER filter;
++    enum d2d_effect_address address;
++    BOOL joined;                    /* it goes as far as any of its inputs */
++    unsigned int passes;            /* 0 is one */
++    void (*constants)(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c);
++    void (*matrix)(struct d2d_effect_impl *effect, const D2D1_RECT_F *size, float *m);
++};
++
++/* What follows an effect: its properties one after another.  Blobs and objects are kept beside them. */
++struct d2d_shader_effect_values
++{
++    const struct d2d_shader_effect *desc;
++    union
++    {
++        UINT32 u[D2D_EFFECT_VALUES_MAX];
++        float f[D2D_EFFECT_VALUES_MAX];
++    } values;
++    struct
++    {
++        void *data;
++        UINT32 size;
++    } objects[D2D_EFFECT_OBJECTS_MAX];
++};
++
++static struct d2d_shader_effect_values *d2d_shader_effect_values(struct d2d_effect_impl *effect)
++{
++    return (struct d2d_shader_effect_values *)(effect + 1);
++}
++
++static unsigned int d2d_shader_property_size(D2D1_PROPERTY_TYPE type)
++{
++    switch (type)
++    {
++        case D2D1_PROPERTY_TYPE_VECTOR2: return 2;
++        case D2D1_PROPERTY_TYPE_VECTOR3: return 3;
++        case D2D1_PROPERTY_TYPE_VECTOR4: return 4;
++        case D2D1_PROPERTY_TYPE_MATRIX_3X2: return 6;
++        case D2D1_PROPERTY_TYPE_MATRIX_4X4: return 16;
++        default: return 1;
++    }
++}
++
++static BOOL d2d_shader_property_is_object(D2D1_PROPERTY_TYPE type)
++{
++    return type == D2D1_PROPERTY_TYPE_IUNKNOWN || type == D2D1_PROPERTY_TYPE_COLOR_CONTEXT;
++}
++
++/* Where a property is among the values, or among the objects. */
++static unsigned int d2d_shader_effect_offset(const struct d2d_shader_effect *desc, unsigned int index)
++{
++    BOOL object = d2d_shader_property_is_object(desc->properties[index].type)
++            || desc->properties[index].type == D2D1_PROPERTY_TYPE_BLOB;
++    unsigned int i, offset = 0;
++
++    for (i = 0; i < index; ++i)
++    {
++        D2D1_PROPERTY_TYPE type = desc->properties[i].type;
++
++        if ((d2d_shader_property_is_object(type) || type == D2D1_PROPERTY_TYPE_BLOB) == object)
++            offset += object ? 1 : d2d_shader_property_size(type);
++    }
++    return offset;
++}
++
++static const float *d2d_shader_effect_floats(struct d2d_effect_impl *effect, unsigned int index)
++{
++    struct d2d_shader_effect_values *values = d2d_shader_effect_values(effect);
++
++    return &values->values.f[d2d_shader_effect_offset(values->desc, index)];
++}
++
++static UINT32 d2d_shader_effect_uint(struct d2d_effect_impl *effect, unsigned int index)
++{
++    struct d2d_shader_effect_values *values = d2d_shader_effect_values(effect);
++
++    return values->values.u[d2d_shader_effect_offset(values->desc, index)];
++}
++
++static const float *d2d_shader_effect_blob(struct d2d_effect_impl *effect, unsigned int index, unsigned int *size)
++{
++    struct d2d_shader_effect_values *values = d2d_shader_effect_values(effect);
++    unsigned int offset = d2d_shader_effect_offset(values->desc, index);
++
++    *size = values->objects[offset].size;
++    return values->objects[offset].data;
++}
++
++static HRESULT d2d_shader_effect_set(IUnknown *iface, unsigned int index, const BYTE *data, UINT32 size)
++{
++    struct d2d_effect_impl *effect = impl_from_ID2D1EffectImpl((ID2D1EffectImpl *)iface);
++    struct d2d_shader_effect_values *values = d2d_shader_effect_values(effect);
++    D2D1_PROPERTY_TYPE type = values->desc->properties[index].type;
++    unsigned int offset = d2d_shader_effect_offset(values->desc, index);
++    void *blob = NULL;
++
++    if (type == D2D1_PROPERTY_TYPE_BLOB)
++    {
++        if (size % sizeof(float))
++            return E_INVALIDARG;
++        if (size && !(blob = malloc(size)))
++            return E_OUTOFMEMORY;
++        if (size)
++            memcpy(blob, data, size);
++        free(values->objects[offset].data);
++        values->objects[offset].data = blob;
++        values->objects[offset].size = size;
++        return S_OK;
++    }
++    if (d2d_shader_property_is_object(type))
++    {
++        if (size != sizeof(blob))
++            return E_INVALIDARG;
++        memcpy(&blob, data, sizeof(blob));
++        if (blob)
++            IUnknown_AddRef((IUnknown *)blob);
++        if (values->objects[offset].data)
++            IUnknown_Release((IUnknown *)values->objects[offset].data);
++        values->objects[offset].data = blob;
++        return S_OK;
++    }
++
++    if (size != d2d_shader_property_size(type) * sizeof(float))
++        return E_INVALIDARG;
++    memcpy(&values->values.u[offset], data, size);
++    return S_OK;
++}
++
++static HRESULT d2d_shader_effect_get(const IUnknown *iface, unsigned int index, BYTE *data, UINT32 size,
++        UINT32 *actual_size)
++{
++    struct d2d_effect_impl *effect = impl_from_ID2D1EffectImpl((ID2D1EffectImpl *)iface);
++    struct d2d_shader_effect_values *values = d2d_shader_effect_values(effect);
++    D2D1_PROPERTY_TYPE type = values->desc->properties[index].type;
++    unsigned int offset = d2d_shader_effect_offset(values->desc, index);
++    const void *from = &values->values.u[offset];
++    UINT32 needed = d2d_shader_property_size(type) * sizeof(float);
++
++    if (type == D2D1_PROPERTY_TYPE_BLOB)
++    {
++        from = values->objects[offset].data;
++        needed = values->objects[offset].size;
++    }
++    else if (d2d_shader_property_is_object(type))
++    {
++        from = &values->objects[offset].data;
++        needed = sizeof(void *);
++    }
++
++    if (actual_size)
++        *actual_size = needed;
++    if (data && size)
++    {
++        if (size < needed)
++            return E_NOT_SUFFICIENT_BUFFER;
++        if (needed)
++            memcpy(data, from, needed);
++        if (d2d_shader_property_is_object(type) && values->objects[offset].data)
++            IUnknown_AddRef((IUnknown *)values->objects[offset].data);
++    }
++    return S_OK;
++}
++
++/* A binding has no room for the index, so each index has functions of its own. */
++#define D2D_SHADER_EFFECT_PROPERTIES \
++    X(0) X(1) X(2) X(3) X(4) X(5) X(6) X(7) X(8) X(9) X(10) X(11) X(12) X(13) X(14) X(15) X(16)
++#define X(n) \
++    static HRESULT __stdcall d2d_shader_effect_set_##n(IUnknown *iface, const BYTE *data, UINT32 size) \
++    { \
++        return d2d_shader_effect_set(iface, n, data, size); \
++    } \
++    static HRESULT __stdcall d2d_shader_effect_get_##n(const IUnknown *iface, BYTE *data, UINT32 size, UINT32 *actual) \
++    { \
++        return d2d_shader_effect_get(iface, n, data, size, actual); \
++    }
++D2D_SHADER_EFFECT_PROPERTIES
++#undef X
++
++/* The input is wanted this much further than the output goes, on every side. */
++static void d2d_shader_effect_reach(struct d2d_effect_transform *transform, LONG reach)
++{
++    d2d_rect_l_set(&transform->reach, reach, reach, reach, reach);
++}
++
++/* The matrices of the W3C's saturate and hueRotate. */
++static void d2d_shader_effect_hue_matrix(float *c, float cosine, float sine)
++{
++    static const float weights[3] = {0.213f, 0.715f, 0.072f};
++    static const float turn[3][3] =
++    {
++        {-0.213f, -0.715f, 0.928f},
++        {0.143f, 0.140f, -0.283f},
++        {-0.787f, 0.715f, 0.072f},
++    };
++    unsigned int i, j;
++
++    for (i = 0; i < 3; ++i)
++    {
++        for (j = 0; j < 3; ++j)
++            c[4 * i + j] = weights[j] + cosine * ((i == j) - weights[j]) + sine * turn[i][j];
++    }
++}
++
++/* The tables of the first, third, fifth and seventh property; each is followed by whether to leave the channel. */
++static void d2d_shader_effect_tables(struct d2d_effect_impl *effect, float *c)
++{
++    unsigned int i, j, count, size;
++    const float *table;
++
++    for (i = 0; i < 4; ++i)
++    {
++        table = d2d_shader_effect_blob(effect, 2 * i, &size);
++        count = size / sizeof(float);
++        c[i] = min(count, D2D_EFFECT_TABLE_MAX);
++        c[4 + i] = d2d_shader_effect_uint(effect, 2 * i + 1);
++        /* a table too long is thinned out */
++        for (j = 0; j < c[i]; ++j)
++            c[12 + i * D2D_EFFECT_TABLE_MAX + j] = table[count > D2D_EFFECT_TABLE_MAX
++                    ? (UINT64)j * (count - 1) / (D2D_EFFECT_TABLE_MAX - 1) : j];
++    }
++    c[8] = d2d_shader_effect_uint(effect, 8);
++}
++
++/* What was measured at -1, -0.5, 0, 0.5 and 1, and what is between. */
++static float d2d_shader_effect_curve(const float curves[5][17], float amount, unsigned int i)
++{
++    float at = (min(max(amount, -1.0f), 1.0f) + 1.0f) * 2.0f;
++    unsigned int k = min(at, 3.0f);
++
++    return curves[k][i] + (at - k) * (curves[k + 1][i] - curves[k][i]);
++}
++
++/* Light that comes from everywhere in one direction. */
++static void d2d_shader_effect_distant(float *c, float azimuth, float elevation)
++{
++    azimuth *= M_PI / 180.0f;
++    elevation *= M_PI / 180.0f;
++    c[4] = cosf(azimuth) * cosf(elevation);
++    c[5] = sinf(azimuth) * cosf(elevation);
++    c[6] = sinf(elevation);
++}
++
++static void d2d_shader_effect_light(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c,
++        const float *position, const float *target, const float *color, float constant, float surface_scale,
++        float exponent, float focus, float cone, BOOL specular)
++{
++    float sx, sy, x, y, z, length;
++
++    d2d_effect_impl_get_scale(effect, &sx, &sy);
++    if (position)
++    {
++        c[0] = position[0] * sx;
++        c[1] = position[1] * sy;
++        c[2] = position[2] * sx;
++    }
++    if (target)
++    {
++        x = target[0] * sx - c[0];
++        y = target[1] * sy - c[1];
++        z = target[2] * sx - c[2];
++        if ((length = sqrtf(x * x + y * y + z * z)) > 0.0f)
++        {
++            c[4] = x / length;
++            c[5] = y / length;
++            c[6] = z / length;
++        }
++    }
++    c[8] = color[0];
++    c[9] = color[1];
++    c[10] = color[2];
++    c[11] = constant;
++    c[12] = surface_scale;
++    c[13] = exponent;
++    c[14] = focus;
++    c[15] = cosf(min(max(cone, 0.0f), 90.0f) * M_PI / 180.0f);
++    c[16] = !position;
++    c[17] = !!target;
++    c[18] = specular;
++    d2d_shader_effect_reach(transform, 1);
++}
++
++/* The random numbers of SVG's turbulence, "Filter Effects", feTurbulence. */
++static int d2d_turbulence_random(int seed)
++{
++    int result = 16807 * (seed % 127773) - 2836 * (seed / 127773);
++
++    return result <= 0 ? result + 2147483647 : result;
++}
++
++static void d2d_shader_effect_turbulence(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform,
++        float *c)
++{
++    const float *offset = d2d_shader_effect_floats(effect, 0), *size = d2d_shader_effect_floats(effect, 1);
++    const float *frequency = d2d_shader_effect_floats(effect, 2);
++    int seed = d2d_shader_effect_uint(effect, 4);
++    float scale[2], x, y, length, low, high, swap;
++    unsigned int i, j, k;
++
++    d2d_effect_impl_get_scale(effect, &scale[0], &scale[1]);
++    d2d_rect_l_set(&transform->rect, d2d_long_floor(offset[0] * scale[0]), d2d_long_floor(offset[1] * scale[1]),
++            d2d_long_ceil((offset[0] + size[0]) * scale[0]), d2d_long_ceil((offset[1] + size[1]) * scale[1]));
++
++    c[0] = frequency[0];
++    c[1] = frequency[1];
++    c[2] = min(d2d_shader_effect_uint(effect, 3), 15);
++    c[3] = d2d_shader_effect_uint(effect, 5) == D2D1_TURBULENCE_NOISE_TURBULENCE;
++    if (d2d_shader_effect_uint(effect, 6))
++    {
++        /* whole waves go into the tile */
++        for (i = 0; i < 2; ++i)
++        {
++            if (!(size[i] > 0.0f) || !(frequency[i] > 0.0f))
++                continue;
++            low = floorf(size[i] * frequency[i]) / size[i];
++            high = ceilf(size[i] * frequency[i]) / size[i];
++            c[i] = low > 0.0f && frequency[i] / low < high / frequency[i] ? low : high;
++            c[4 + i] = floorf(size[i] * c[i] + 0.5f);
++        }
++        c[6] = 1.0f;
++    }
++    c[0] /= scale[0];
++    c[1] /= scale[1];
++
++    if (seed <= 0)
++        seed = -(seed % 2147483646) + 1;
++    if (seed > 2147483646)
++        seed = 2147483646;
++    for (k = 0; k < 4; ++k)
++    {
++        for (i = 0; i < 256; ++i)
++        {
++            c[8 + i] = i;
++            seed = d2d_turbulence_random(seed);
++            x = (seed % 512 - 256) / 256.0f;
++            seed = d2d_turbulence_random(seed);
++            y = (seed % 512 - 256) / 256.0f;
++            length = sqrtf(x * x + y * y);
++            c[264 + 8 * i + 2 * k] = length > 0.0f ? x / length : 0.0f;
++            c[264 + 8 * i + 2 * k + 1] = length > 0.0f ? y / length : 0.0f;
++        }
++    }
++    for (i = 255; i; --i)
++    {
++        seed = d2d_turbulence_random(seed);
++        j = seed % 256;
++        swap = c[8 + i];
++        c[8 + i] = c[8 + j];
++        c[8 + j] = swap;
++    }
++}
++
++static void d2d_shader_effect_sampling(struct d2d_effect_transform *transform, float *c, UINT32 mode, UINT32 border)
++{
++    BOOL cubic = mode == D2D1_SCALE_INTERPOLATION_MODE_CUBIC || mode == D2D1_SCALE_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC;
++
++    c[12] = border == D2D1_BORDER_MODE_HARD;
++    c[13] = cubic;
++    d2d_effect_transform_set_sampling(transform, mode == D2D1_SCALE_INTERPOLATION_MODE_NEAREST_NEIGHBOR
++            ? D2D1_FILTER_MIN_MAG_MIP_POINT : D2D1_FILTER_MIN_MAG_MIP_LINEAR,
++            c[12] ? D2D_EFFECT_ADDRESS_CLAMP : D2D_EFFECT_ADDRESS_TRANSPARENT);
++}
++
++/* Matrices of 4 by 4, for rows; each function puts another one behind. */
++static void d2d_matrix_4x4_identity(float *m)
++{
++    unsigned int i;
++
++    for (i = 0; i < 16; ++i)
++        m[i] = i % 5 ? 0.0f : 1.0f;
++}
++
++static void d2d_matrix_4x4_multiply(float *m, const float *n)
++{
++    unsigned int i, j;
++    float r[16];
++
++    for (i = 0; i < 4; ++i)
++    {
++        for (j = 0; j < 4; ++j)
++            r[4 * i + j] = m[4 * i] * n[j] + m[4 * i + 1] * n[4 + j] + m[4 * i + 2] * n[8 + j] + m[4 * i + 3] * n[12 + j];
++    }
++    memcpy(m, r, sizeof(r));
++}
++
++static void d2d_matrix_4x4_translate(float *m, float x, float y, float z)
++{
++    float n[16];
++
++    d2d_matrix_4x4_identity(n);
++    n[12] = x;
++    n[13] = y;
++    n[14] = z;
++    d2d_matrix_4x4_multiply(m, n);
++}
++
++static const float highlight_curves[5][17] =
++{
++    {0.0000f, -0.0001f, -0.0007f, -0.0030f, -0.0088f, -0.0200f, -0.0385f, -0.0661f, -0.1041f,
++     -0.1533f, -0.2133f, -0.2822f, -0.3559f, -0.4250f, -0.4675f, -0.4170f, 0.0000f},
++    {0.0000f, 0.0000f, -0.0005f, -0.0021f, -0.0061f, -0.0136f, -0.0256f, -0.0430f, -0.0663f,
++     -0.0951f, -0.1282f, -0.1629f, -0.1946f, -0.2150f, -0.2100f, -0.1541f, 0.0000f},
++    {0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f,
++     0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f},
++    {0.0000f, 0.0001f, 0.0014f, 0.0054f, 0.0136f, 0.0266f, 0.0446f, 0.0669f, 0.0920f,
++     0.1176f, 0.1407f, 0.1577f, 0.1644f, 0.1565f, 0.1294f, 0.0786f, 0.0000f},
++    {0.0000f, 0.0004f, 0.0032f, 0.0109f, 0.0249f, 0.0456f, 0.0725f, 0.1042f, 0.1381f,
++     0.1710f, 0.1990f, 0.2175f, 0.2217f, 0.2067f, 0.1676f, 0.1000f, 0.0000f},
++};
++
++static const float shadow_curves[5][17] =
++{
++    {0.0000f, -0.0037f, -0.0140f, -0.0289f, -0.0458f, -0.0623f, -0.0761f, -0.0854f, -0.0887f,
++     -0.0856f, -0.0765f, -0.0623f, -0.0449f, -0.0270f, -0.0118f, -0.0023f, 0.0000f},
++    {0.0000f, -0.0033f, -0.0119f, -0.0235f, -0.0359f, -0.0469f, -0.0550f, -0.0591f, -0.0586f,
++     -0.0537f, -0.0451f, -0.0343f, -0.0227f, -0.0123f, -0.0046f, -0.0007f, 0.0000f},
++    {0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f,
++     0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f},
++    {0.0000f, 0.0078f, 0.0218f, 0.0340f, 0.0422f, 0.0458f, 0.0453f, 0.0416f, 0.0356f,
++     0.0283f, 0.0208f, 0.0139f, 0.0081f, 0.0038f, 0.0013f, 0.0002f, 0.0000f},
++    {0.0000f, 0.0299f, 0.0685f, 0.0925f, 0.1022f, 0.1012f, 0.0931f, 0.0805f, 0.0657f,
++     0.0503f, 0.0358f, 0.0232f, 0.0132f, 0.0061f, 0.0020f, 0.0003f, 0.0000f},
++};
++
++/* those the headers do not have yet */
++static const GUID CLSID_D2D1AlphaMask =
++        {0xc80ecff0, 0x3fd5, 0x4f05, {0x83, 0x28, 0xc5, 0xd1, 0x72, 0x4b, 0x4f, 0x0a}};
++static const GUID CLSID_D2D1CrossFade =
++        {0x12f575e8, 0x4db1, 0x485f, {0x9a, 0x84, 0x03, 0xa0, 0x7d, 0xd3, 0x82, 0x9f}};
++static const GUID CLSID_D2D1Invert =
++        {0xe0c3784d, 0xcb39, 0x4e84, {0xb6, 0xfd, 0x6b, 0x72, 0xf0, 0x81, 0x02, 0x63}};
++static const GUID CLSID_D2D1Opacity =
++        {0x811d79a4, 0xde28, 0x4454, {0x80, 0x94, 0xc6, 0x46, 0x85, 0xf8, 0xbd, 0x4c}};
++static const GUID CLSID_D2D1Tint =
++        {0x36312b17, 0xf7dd, 0x4014, {0x91, 0x5d, 0xff, 0xca, 0x76, 0x8c, 0xf2, 0x11}};
++static const GUID CLSID_D2D1WhiteLevelAdjustment =
++        {0x44a1cadb, 0x6cdd, 0x4818, {0x8f, 0xf4, 0x26, 0xc1, 0xcf, 0xe9, 0x5b, 0xdb}};
++static const GUID CLSID_D2D1Exposure =
++        {0xb56c8cfa, 0xf634, 0x41ee, {0xbe, 0xe0, 0xff, 0xa6, 0x17, 0x10, 0x60, 0x04}};
++static const GUID CLSID_D2D1Contrast =
++        {0xb648a78a, 0x0ed5, 0x4f80, {0xa9, 0x4a, 0x8e, 0x82, 0x5a, 0xca, 0x6b, 0x77}};
++static const GUID CLSID_D2D1Posterize =
++        {0x2188945e, 0x33a3, 0x4366, {0xb7, 0xbc, 0x08, 0x6b, 0xd0, 0x2d, 0x08, 0x84}};
++static const GUID CLSID_D2D1Sepia =
++        {0x3a1af410, 0x5f1d, 0x4dbe, {0x84, 0xdf, 0x91, 0x5d, 0xa7, 0x9b, 0x71, 0x53}};
++static const GUID CLSID_D2D1RgbToHue =
++        {0x23f3e5ec, 0x91e8, 0x4d3d, {0xad, 0x0a, 0xaf, 0xad, 0xc1, 0x00, 0x4a, 0xa1}};
++static const GUID CLSID_D2D1HueToRgb =
++        {0x7b78a6bd, 0x0141, 0x4def, {0x8a, 0x52, 0x63, 0x56, 0xee, 0x0c, 0xbd, 0xd5}};
++static const GUID CLSID_D2D1TemperatureTint =
++        {0x89176087, 0x8af9, 0x4a08, {0xae, 0xb1, 0x89, 0x5f, 0x38, 0xdb, 0x17, 0x66}};
++static const GUID CLSID_D2D1ChromaKey =
++        {0x74c01f5b, 0x2a0d, 0x408c, {0x88, 0xe2, 0xc7, 0xa3, 0xc7, 0x19, 0x77, 0x42}};
++static const GUID CLSID_D2D1Emboss =
++        {0xb1c5eb2b, 0x0348, 0x43f0, {0x81, 0x07, 0x49, 0x57, 0xca, 0xcb, 0xa2, 0xae}};
++static const GUID CLSID_D2D1EdgeDetection =
++        {0xeff583ca, 0xcb07, 0x4aa9, {0xac, 0x5d, 0x2c, 0xc4, 0x4c, 0x76, 0x46, 0x0f}};
++static const GUID CLSID_D2D1Sharpen =
++        {0xc9b887cb, 0xc5ff, 0x4dc5, {0x97, 0x79, 0x27, 0x3d, 0xcf, 0x41, 0x7c, 0x7d}};
++static const GUID CLSID_D2D1Vignette =
++        {0xc00c40be, 0x5e67, 0x4ca3, {0x95, 0xb4, 0xf4, 0xb0, 0x2c, 0x11, 0x51, 0x35}};
++static const GUID CLSID_D2D1Straighten =
++        {0x4da47b12, 0x79a3, 0x4fb0, {0x82, 0x37, 0xbb, 0xc3, 0xb2, 0xa4, 0xde, 0x08}};
++static const GUID CLSID_D2D1HdrToneMap =
++        {0x7b0b748d, 0x4610, 0x4486, {0xa9, 0x0c, 0x99, 0x9d, 0x9a, 0x2e, 0x2b, 0x11}};
++static const GUID CLSID_D2D1LookupTable3D =
++        {0x349e0eda, 0x0088, 0x4a79, {0x9c, 0xa3, 0xc7, 0xe3, 0x00, 0x20, 0x20, 0x20}};
++
++static const char alpha_mask_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    return at(0.0f) * at1(0.0f).a;\n"
++    "}\n";
++
++static const struct d2d_shader_property cross_fade_properties[] =
++{
++    {L"Weight", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.5f}}},
++};
++
++static const char cross_fade_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    return lerp(at1(0.0f), at(0.0f), c[1].x);\n"
++    "}\n";
++
++static void cross_fade_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    c[0] = d2d_shader_effect_floats(effect, 0)[0];
++}
++
++static const char invert_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = straight(at(0.0f));\n"
++    "\n"
++    "    v.rgb = 1.0f - v.rgb;\n"
++    "    return premultiplied(v);\n"
++    "}\n";
++
++static const char luminance_to_alpha_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    return float4(0.0f, 0.0f, 0.0f, dot(straight(at(0.0f)).rgb, float3(0.2125f, 0.7154f, 0.0721f)));\n"
++    "}\n";
++
++static const struct d2d_shader_property opacity_properties[] =
++{
++    {L"Opacity", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++};
++
++static const char opacity_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = at(0.0f);\n"
++    "\n"
++    "    v *= c[1].x;\n"
++    "    return v;\n"
++    "}\n";
++
++static void opacity_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    c[0] = d2d_shader_effect_floats(effect, 0)[0];
++}
++
++static const char premultiply_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = at(0.0f);\n"
++    "\n"
++    "    v.rgb *= v.a;\n"
++    "    return v;\n"
++    "}\n";
++
++static const char unpremultiply_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    return straight(at(0.0f));\n"
++    "}\n";
++
++static const struct d2d_shader_property tint_properties[] =
++{
++    {L"Color", D2D1_PROPERTY_TYPE_VECTOR4, {.f = {1.0f, 1.0f, 1.0f, 1.0f}}},
++    {L"ClampOutput", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++};
++
++static const char tint_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = at(0.0f);\n"
++    "\n"
++    "    v *= c[1];\n"
++    "    if (c[2].x)\n"
++    "        v = saturate(v);\n"
++    "    return v;\n"
++    "}\n";
++
++static void tint_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    c[0] = d2d_shader_effect_floats(effect, 0)[0];
++    c[1] = d2d_shader_effect_floats(effect, 0)[1];
++    c[2] = d2d_shader_effect_floats(effect, 0)[2];
++    c[3] = d2d_shader_effect_floats(effect, 0)[3];
++    c[4] = d2d_shader_effect_uint(effect, 1);
++}
++
++static const struct d2d_shader_property white_level_adjustment_properties[] =
++{
++    {L"InputWhiteLevel", D2D1_PROPERTY_TYPE_FLOAT, {.f = {80.0f}}},
++    {L"OutputWhiteLevel", D2D1_PROPERTY_TYPE_FLOAT, {.f = {80.0f}}},
++};
++
++static const char white_level_adjustment_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = at(0.0f);\n"
++    "\n"
++    "    v.rgb *= c[1].x;\n"
++    "    return v;\n"
++    "}\n";
++
++static void white_level_adjustment_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    c[0] = d2d_shader_effect_floats(effect, 0)[0] / max(d2d_shader_effect_floats(effect, 1)[0], 1.0e-6f);
++}
++
++static const struct d2d_shader_property exposure_properties[] =
++{
++    {L"ExposureValue", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++};
++
++static void exposure_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    c[0] = exp2f(d2d_shader_effect_floats(effect, 0)[0]);
++}
++
++static const struct d2d_shader_property contrast_properties[] =
++{
++    {L"Contrast", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++    {L"ClampInput", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++};
++
++static const char contrast_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = straight(at(0.0f));\n"
++    "\n"
++    "    if (c[1].y)\n"
++    "        v.rgb = saturate(v.rgb);\n"
++    "    /* towards, or away from, a curve of two parabolas that meet in the middle */\n"
++    "    float3 low = min(v.rgb, 1.0f - v.rgb), curve = low * (0.25f + 1.5f * low);\n"
++    "    curve = v.rgb < 0.5f ? curve : 1.0f - curve;\n"
++    "    v.rgb += c[1].x * (curve - v.rgb);\n"
++    "    return premultiplied(v);\n"
++    "}\n";
++
++static void contrast_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    c[0] = d2d_shader_effect_floats(effect, 0)[0];
++    c[1] = d2d_shader_effect_uint(effect, 1);
++}
++
++static const struct d2d_shader_property posterize_properties[] =
++{
++    {L"RedValueCount", D2D1_PROPERTY_TYPE_UINT32, {.u = {4}}},
++    {L"GreenValueCount", D2D1_PROPERTY_TYPE_UINT32, {.u = {4}}},
++    {L"BlueValueCount", D2D1_PROPERTY_TYPE_UINT32, {.u = {4}}},
++};
++
++static const char posterize_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = straight(at(0.0f));\n"
++    "\n"
++    "    v.rgb = min(floor(v.rgb * c[1].rgb), c[1].rgb - 1.0f) / (c[1].rgb - 1.0f);\n"
++    "    return premultiplied(v);\n"
++    "}\n";
++
++static void posterize_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    unsigned int i;
++
++    for (i = 0; i < 3; ++i)
++        c[i] = max(d2d_shader_effect_uint(effect, i), 2);
++}
++
++static const struct d2d_shader_property sepia_properties[] =
++{
++    {L"Intensity", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.5f}}},
++    {L"AlphaMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++};
++
++static const char sepia_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = at(0.0f);\n"
++    "\n"
++    "    if (c[1].y)\n"
++    "        v = straight(v);\n"
++    "    v.rgb = dot(v.rgb, float3(0.3f, 0.52f, 0.12f)) + lerp(float3(0.12f, 0.0f, -0.1f), float3(0.2f, 0.05f, -0.15f), c[1].x);\n"
++    "    if (c[1].y)\n"
++    "        v.rgb *= v.a;\n"
++    "    return v;\n"
++    "}\n";
++
++static void sepia_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    c[0] = d2d_shader_effect_floats(effect, 0)[0];
++    c[1] = d2d_shader_effect_uint(effect, 1) != D2D1_ALPHA_MODE_STRAIGHT;
++}
++
++static const struct d2d_shader_property saturation_properties[] =
++{
++    {L"Saturation", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.5f}}},
++};
++
++static const char saturation_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = straight(at(0.0f));\n"
++    "\n"
++    "    v.rgb = float3(dot(v.rgb, c[1].rgb), dot(v.rgb, c[2].rgb), dot(v.rgb, c[3].rgb));\n"
++    "    return premultiplied(v);\n"
++    "}\n";
++
++static void saturation_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    d2d_shader_effect_hue_matrix(c, d2d_shader_effect_floats(effect, 0)[0], 0.0f);
++}
++
++static const struct d2d_shader_property hue_rotation_properties[] =
++{
++    {L"Angle", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++};
++
++static void hue_rotation_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    float angle = d2d_shader_effect_floats(effect, 0)[0] * M_PI / 180.0f;
++
++    d2d_shader_effect_hue_matrix(c, cosf(angle), sinf(angle));
++}
++
++static const struct d2d_shader_property rgb_to_hue_properties[] =
++{
++    {L"OutputColorSpace", D2D1_PROPERTY_TYPE_ENUM, {.u = {0}}},
++};
++
++static const char rgb_to_hue_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = straight(at(0.0f));\n"
++    "\n"
++    "    float high = max(max(v.r, v.g), v.b), low = min(min(v.r, v.g), v.b), d = high - low, hue = 1.0f, s;\n"
++    "    if (d > 0.0f)\n"
++    "    {\n"
++    "        if (v.r == high)\n"
++    "            hue = (v.g - v.b) / d;\n"
++    "        else if (v.g == high)\n"
++    "            hue = 2.0f + (v.b - v.r) / d;\n"
++    "        else\n"
++    "            hue = 4.0f + (v.r - v.g) / d;\n"
++    "        if (hue < 0.0f)\n"
++    "            hue += 6.0f;\n"
++    "    }\n"
++    "    if (c[1].x)\n"
++    "    {\n"
++    "        s = 1.0f - abs(high + low - 1.0f);\n"
++    "        v.rgb = float3(hue / 6.0f, s > 0.0f ? d / s : 1.0f, (high + low) * 0.5f);\n"
++    "    }\n"
++    "    else\n"
++    "    {\n"
++    "        v.rgb = float3(hue / 6.0f, high > 0.0f ? d / high : 1.0f, high);\n"
++    "    }\n"
++    "    return premultiplied(v);\n"
++    "}\n";
++
++static void rgb_to_hue_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    c[0] = d2d_shader_effect_uint(effect, 0);
++}
++
++static const struct d2d_shader_property hue_to_rgb_properties[] =
++{
++    {L"InputColorSpace", D2D1_PROPERTY_TYPE_ENUM, {.u = {0}}},
++};
++
++static const char hue_to_rgb_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = straight(at(0.0f));\n"
++    "\n"
++    "    float d, base;\n"
++    "    float3 hue = saturate(abs(frac(v.r + float3(0.0f, 2.0f / 3.0f, 1.0f / 3.0f)) * 6.0f - 3.0f) - 1.0f);\n"
++    "    if (c[1].x)\n"
++    "    {\n"
++    "        d = (1.0f - abs(2.0f * v.b - 1.0f)) * v.g;\n"
++    "        base = v.b - d * 0.5f;\n"
++    "    }\n"
++    "    else\n"
++    "    {\n"
++    "        d = v.b * v.g;\n"
++    "        base = v.b - d;\n"
++    "    }\n"
++    "    v.rgb = base + d * hue;\n"
++    "    return premultiplied(v);\n"
++    "}\n";
++
++static void hue_to_rgb_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    c[0] = d2d_shader_effect_uint(effect, 0);
++}
++
++static const struct d2d_shader_property brightness_properties[] =
++{
++    {L"WhitePoint", D2D1_PROPERTY_TYPE_VECTOR2, {.f = {1.0f, 1.0f}}},
++    {L"BlackPoint", D2D1_PROPERTY_TYPE_VECTOR2, {.f = {0.0f, 0.0f}}},
++};
++
++static const char brightness_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = straight(at(0.0f));\n"
++    "\n"
++    "    v.rgb = v.rgb < c[1].x ? v.rgb * c[1].y + c[1].z : (v.rgb - c[2].x) * c[2].y + c[2].z;\n"
++    "    return premultiplied(v);\n"
++    "}\n";
++
++static void brightness_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    const float *white = d2d_shader_effect_floats(effect, 0), *black = d2d_shader_effect_floats(effect, 1);
++    float width = max(white[0] - black[0], 1.0e-6f), knee[2];
++
++    /* Two lines, through the black point, a knee, and the white point.  A white point that is not at the right
++     * bends the lower part up, one that is not at the top bends it down. */
++    knee[0] = black[0] + width * 0.375f;
++    knee[1] = black[1] + (white[1] - black[1]) * 0.375f * (1.0f + 0.83f * (1.0f - white[0]) - 0.42f * (1.0f - white[1]));
++    c[0] = knee[0];
++    c[1] = (knee[1] - black[1]) / (knee[0] - black[0]);
++    c[2] = black[1] - black[0] * c[1];
++    c[4] = white[0];
++    c[5] = (white[1] - knee[1]) / (white[0] - knee[0]);
++    c[6] = white[1];
++}
++
++static const struct d2d_shader_property temperature_and_tint_properties[] =
++{
++    {L"Temperature", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++    {L"Tint", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++};
++
++static const char temperature_and_tint_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = at(0.0f);\n"
++    "\n"
++    "    v.r *= c[1].x;\n"
++    "    v.b *= c[1].y;\n"
++    "    return v;\n"
++    "}\n";
++
++static void temperature_and_tint_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    float t = d2d_shader_effect_floats(effect, 0)[0], u = d2d_shader_effect_floats(effect, 1)[0], a = fabsf(t);
++
++    /* what a white comes out as, measured; the tint goes with the temperature a little */
++    c[0] = expf((t > 0.0f ? 0.346f * t : 0.693f * t + 0.011f * t * t) - 0.2298f * u - 0.0065f * u * u
++            + t * u * (t > 0.0f ? 0.08f : 0.1f));
++    c[1] = expf((t > 0.0f ? -0.546f * t - 0.027f * t * t : 1.093f * a + 0.027f * t * t) - 0.2015f * u - 0.003f * u * u
++            - t * u * (t > 0.0f ? 0.18f : -0.063f));
++}
++
++static const struct d2d_shader_property linear_transfer_properties[] =
++{
++    {L"RedYIntercept", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++    {L"RedSlope", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"RedDisable", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++    {L"GreenYIntercept", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++    {L"GreenSlope", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"GreenDisable", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++    {L"BlueYIntercept", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++    {L"BlueSlope", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"BlueDisable", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++    {L"AlphaYIntercept", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++    {L"AlphaSlope", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"AlphaDisable", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++    {L"ClampOutput", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++};
++
++static const char linear_transfer_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = straight(at(0.0f));\n"
++    "\n"
++    "    v = c[3] ? v : c[1] + c[2] * v;\n"
++    "    if (c[4].x)\n"
++    "        v = saturate(v);\n"
++    "    return premultiplied(v);\n"
++    "}\n";
++
++static void linear_transfer_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    unsigned int i;
++
++    for (i = 0; i < 4; ++i)
++    {
++        c[i] = d2d_shader_effect_floats(effect, 3 * i)[0];
++        c[4 + i] = d2d_shader_effect_floats(effect, 3 * i + 1)[0];
++        c[8 + i] = d2d_shader_effect_uint(effect, 3 * i + 2);
++    }
++    c[12] = d2d_shader_effect_uint(effect, 12);
++}
++
++static const struct d2d_shader_property gamma_transfer_properties[] =
++{
++    {L"RedAmplitude", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"RedExponent", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"RedOffset", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++    {L"RedDisable", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++    {L"GreenAmplitude", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"GreenExponent", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"GreenOffset", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++    {L"GreenDisable", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++    {L"BlueAmplitude", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"BlueExponent", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"BlueOffset", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++    {L"BlueDisable", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++    {L"AlphaAmplitude", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"AlphaExponent", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"AlphaOffset", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++    {L"AlphaDisable", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++    {L"ClampOutput", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++};
++
++static const char gamma_transfer_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = straight(at(0.0f));\n"
++    "\n"
++    "    v = c[4] ? v : c[1] * pow(max(v, 0.0f), c[2]) + c[3];\n"
++    "    if (c[5].x)\n"
++    "        v = saturate(v);\n"
++    "    return premultiplied(v);\n"
++    "}\n";
++
++static void gamma_transfer_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    unsigned int i;
++
++    for (i = 0; i < 4; ++i)
++    {
++        c[i] = d2d_shader_effect_floats(effect, 4 * i)[0];
++        c[4 + i] = d2d_shader_effect_floats(effect, 4 * i + 1)[0];
++        c[8 + i] = d2d_shader_effect_floats(effect, 4 * i + 2)[0];
++        c[12 + i] = d2d_shader_effect_uint(effect, 4 * i + 3);
++    }
++    c[16] = d2d_shader_effect_uint(effect, 16);
++}
++
++static const struct d2d_shader_property discrete_transfer_properties[] =
++{
++    {L"RedTable", D2D1_PROPERTY_TYPE_BLOB, {.f = {0.0f, 1.0f}}, 2},
++    {L"RedDisable", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++    {L"GreenTable", D2D1_PROPERTY_TYPE_BLOB, {.f = {0.0f, 1.0f}}, 2},
++    {L"GreenDisable", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++    {L"BlueTable", D2D1_PROPERTY_TYPE_BLOB, {.f = {0.0f, 1.0f}}, 2},
++    {L"BlueDisable", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++    {L"AlphaTable", D2D1_PROPERTY_TYPE_BLOB, {.f = {0.0f, 1.0f}}, 2},
++    {L"AlphaDisable", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++    {L"ClampOutput", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++};
++
++static const char discrete_transfer_shader[] =
++    "float entry(uint channel, float i)\n"
++    "{\n"
++    "    uint k = channel * TABLE_MAX + (uint)i;\n"
++    "\n"
++    "    return c[4 + k / 4][k % 4];\n"
++    "}\n"
++    "\n"
++    "float look_up(uint channel, float x)\n"
++    "{\n"
++    "    float count = c[1][channel];\n"
++    "\n"
++    "    if (c[2][channel] || !count)\n"
++    "        return x;\n"
++    "    x = saturate(x);\n"
++    "    return entry(channel, min(floor(x * count), count - 1.0f));\n"
++    "}\n"
++    "\n"
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = straight(at(0.0f));\n"
++    "\n"
++    "    v = float4(look_up(0, v.r), look_up(1, v.g), look_up(2, v.b), look_up(3, v.a));\n"
++    "    if (c[3].x)\n"
++    "        v = saturate(v);\n"
++    "    return premultiplied(v);\n"
++    "}\n";
++
++static void discrete_transfer_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    d2d_shader_effect_tables(effect, c);
++}
++
++static const struct d2d_shader_property table_transfer_properties[] =
++{
++    {L"RedTable", D2D1_PROPERTY_TYPE_BLOB, {.f = {0.0f, 1.0f}}, 2},
++    {L"RedDisable", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++    {L"GreenTable", D2D1_PROPERTY_TYPE_BLOB, {.f = {0.0f, 1.0f}}, 2},
++    {L"GreenDisable", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++    {L"BlueTable", D2D1_PROPERTY_TYPE_BLOB, {.f = {0.0f, 1.0f}}, 2},
++    {L"BlueDisable", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++    {L"AlphaTable", D2D1_PROPERTY_TYPE_BLOB, {.f = {0.0f, 1.0f}}, 2},
++    {L"AlphaDisable", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++    {L"ClampOutput", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++};
++
++static const char table_transfer_shader[] =
++    "float entry(uint channel, float i)\n"
++    "{\n"
++    "    uint k = channel * TABLE_MAX + (uint)i;\n"
++    "\n"
++    "    return c[4 + k / 4][k % 4];\n"
++    "}\n"
++    "\n"
++    "float look_up(uint channel, float x)\n"
++    "{\n"
++    "    float count = c[1][channel];\n"
++    "\n"
++    "    if (c[2][channel] || !count)\n"
++    "        return x;\n"
++    "    x = saturate(x);\n"
++    "    x *= count - 1.0f;\n"
++    "    float i = min(floor(x), max(count - 2.0f, 0.0f));\n"
++    "    return lerp(entry(channel, i), entry(channel, min(i + 1.0f, count - 1.0f)), x - i);\n"
++    "}\n"
++    "\n"
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = straight(at(0.0f));\n"
++    "\n"
++    "    v = float4(look_up(0, v.r), look_up(1, v.g), look_up(2, v.b), look_up(3, v.a));\n"
++    "    if (c[3].x)\n"
++    "        v = saturate(v);\n"
++    "    return premultiplied(v);\n"
++    "}\n";
++
++static void table_transfer_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    d2d_shader_effect_tables(effect, c);
++}
++
++static const struct d2d_shader_property chroma_key_properties[] =
++{
++    {L"Color", D2D1_PROPERTY_TYPE_VECTOR3, {.f = {0.0f, 0.0f, 0.0f}}},
++    {L"Tolerance", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.1f}}},
++    {L"InvertAlpha", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++    {L"Feather", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++};
++
++static const char chroma_key_shader[] =
++    "float key(float2 o)\n"
++    "{\n"
++    "    float inside = distance(straight(at(o)).rgb, c[1].rgb) <= c[1].w;\n"
++    "\n"
++    "    return c[2].x ? 1.0f - inside : inside;\n"
++    "}\n"
++    "\n"
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = at(0.0f);\n"
++    "    float count = 0.0f;\n"
++    "    int i, j;\n"
++    "\n"
++    "    if (!c[2].y)\n"
++    "        return v * (1.0f - key(0.0f));\n"
++    "    for (j = -1; j <= 1; ++j)\n"
++    "    {\n"
++    "        for (i = -1; i <= 1; ++i)\n"
++    "            count += key(float2(i, j));\n"
++    "    }\n"
++    "    return v * saturate(1.0f - count * 0.25f);\n"
++    "}\n";
++
++static void chroma_key_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    c[0] = d2d_shader_effect_floats(effect, 0)[0];
++    c[1] = d2d_shader_effect_floats(effect, 0)[1];
++    c[2] = d2d_shader_effect_floats(effect, 0)[2];
++    c[3] = d2d_shader_effect_floats(effect, 1)[0];
++    c[4] = d2d_shader_effect_uint(effect, 2);
++    c[5] = d2d_shader_effect_uint(effect, 3);
++    d2d_shader_effect_reach(transform, 1);
++}
++
++static const struct d2d_shader_property blend_properties[] =
++{
++    {L"Mode", D2D1_PROPERTY_TYPE_ENUM, {.u = {0}}},
++};
++
++static const char blend_shader[] =
++    "float light(float3 v)\n"
++    "{\n"
++    "    return dot(v, float3(0.3f, 0.59f, 0.11f));\n"
++    "}\n"
++    "\n"
++    "/* v as bright as l says, brought back between 0 and 1 */\n"
++    "float3 relight(float3 v, float l)\n"
++    "{\n"
++    "    float low, high;\n"
++    "\n"
++    "    v += l - light(v);\n"
++    "    low = min(min(v.r, v.g), v.b);\n"
++    "    high = max(max(v.r, v.g), v.b);\n"
++    "    if (low < 0.0f)\n"
++    "        v = l + (v - l) * l / (l - low);\n"
++    "    if (high > 1.0f)\n"
++    "        v = l + (v - l) * (1.0f - l) / (high - l);\n"
++    "    return v;\n"
++    "}\n"
++    "\n"
++    "float colorfulness(float3 v)\n"
++    "{\n"
++    "    return max(max(v.r, v.g), v.b) - min(min(v.r, v.g), v.b);\n"
++    "}\n"
++    "\n"
++    "float3 recolor(float3 v, float s)\n"
++    "{\n"
++    "    float low = min(min(v.r, v.g), v.b), size = colorfulness(v);\n"
++    "\n"
++    "    return size > 0.0f ? (v - low) * s / size : 0.0f;\n"
++    "}\n"
++    "\n"
++    "float dodge(float b, float s)\n"
++    "{\n"
++    "    if (b <= 0.0f)\n"
++    "        return 0.0f;\n"
++    "    return s >= 1.0f ? 1.0f : min(b / (1.0f - s), 1.0f);\n"
++    "}\n"
++    "\n"
++    "float burn(float b, float s)\n"
++    "{\n"
++    "    if (b >= 1.0f)\n"
++    "        return 1.0f;\n"
++    "    return s <= 0.0f ? 0.0f : 1.0f - min((1.0f - b) / s, 1.0f);\n"
++    "}\n"
++    "\n"
++    "float vivid(float b, float s)\n"
++    "{\n"
++    "    return s <= 0.5f ? burn(b, 2.0f * s) : dodge(b, 2.0f * s - 1.0f);\n"
++    "}\n"
++    "\n"
++    "float soft(float b, float s)\n"
++    "{\n"
++    "    float d;\n"
++    "\n"
++    "    if (s <= 0.5f)\n"
++    "        return b - (1.0f - 2.0f * s) * b * (1.0f - b);\n"
++    "    d = b <= 0.25f ? ((16.0f * b - 12.0f) * b + 4.0f) * b : sqrt(b);\n"
++    "    return b + (2.0f * s - 1.0f) * (d - b);\n"
++    "}\n"
++    "\n"
++    "float channel(int mode, float b, float s)\n"
++    "{\n"
++    "    if (mode == 1)\n"
++    "        return b + s - b * s;\n"
++    "    if (mode == 2)\n"
++    "        return min(b, s);\n"
++    "    if (mode == 3)\n"
++    "        return max(b, s);\n"
++    "    if (mode == 5)\n"
++    "        return burn(b, s);\n"
++    "    if (mode == 6)\n"
++    "        return max(b + s - 1.0f, 0.0f);\n"
++    "    if (mode == 9)\n"
++    "        return dodge(b, s);\n"
++    "    if (mode == 10)\n"
++    "        return min(b + s, 1.0f);\n"
++    "    if (mode == 11)\n"
++    "        return b <= 0.5f ? 2.0f * b * s : 1.0f - 2.0f * (1.0f - b) * (1.0f - s);\n"
++    "    if (mode == 12)\n"
++    "        return soft(b, s);\n"
++    "    if (mode == 13)\n"
++    "        return s <= 0.5f ? 2.0f * b * s : 1.0f - 2.0f * (1.0f - b) * (1.0f - s);\n"
++    "    if (mode == 14)\n"
++    "        return vivid(b, s);\n"
++    "    if (mode == 15)\n"
++    "        return saturate(b + 2.0f * s - 1.0f);\n"
++    "    if (mode == 16)\n"
++    "        return s <= 0.5f ? min(b, 2.0f * s) : max(b, 2.0f * s - 1.0f);\n"
++    "    if (mode == 17)\n"
++    "        return vivid(b, s) >= 0.5f ? 1.0f : 0.0f;\n"
++    "    if (mode == 18)\n"
++    "        return abs(b - s);\n"
++    "    if (mode == 19)\n"
++    "        return b + s - 2.0f * b * s;\n"
++    "    if (mode == 24)\n"
++    "        return max(b - s, 0.0f);\n"
++    "    if (mode == 25)\n"
++    "        return s > 0.0f ? min(b / s, 1.0f) : b > 0.0f ? 1.0f : 0.0f;\n"
++    "    return b * s;\n"
++    "}\n"
++    "\n"
++    "/* The blend modes of the W3C's compositing, and those that image editors have besides. */\n"
++    "float4 effect()\n"
++    "{\n"
++    "    float4 b = at(0.0f), s = at1(0.0f);\n"
++    "    float3 x = straight(b).rgb, y = straight(s).rgb, v;\n"
++    "    int mode = (int)c[1].x;\n"
++    "\n"
++    "    if (mode == 4)\n"
++    "    {\n"
++    "        /* as many points of the foreground as it is opaque */\n"
++    "        if (s.a > frac(sin(dot(floor(p), float2(12.9898f, 78.233f))) * 43758.5453f))\n"
++    "            return float4(y, 1.0f);\n"
++    "        return b;\n"
++    "    }\n"
++    "    if (mode == 7)\n"
++    "        v = light(y) < light(x) ? y : x;\n"
++    "    else if (mode == 8)\n"
++    "        v = light(y) > light(x) ? y : x;\n"
++    "    else if (mode == 20)\n"
++    "        v = relight(recolor(y, colorfulness(x)), light(x));\n"
++    "    else if (mode == 21)\n"
++    "        v = relight(recolor(x, colorfulness(y)), light(x));\n"
++    "    else if (mode == 22)\n"
++    "        v = relight(y, light(x));\n"
++    "    else if (mode == 23)\n"
++    "        v = relight(x, light(y));\n"
++    "    else\n"
++    "        v = float3(channel(mode, x.r, y.r), channel(mode, x.g, y.g), channel(mode, x.b, y.b));\n"
++    "    return float4((1.0f - b.a) * s.rgb + (1.0f - s.a) * b.rgb + b.a * s.a * v, s.a + b.a - s.a * b.a);\n"
++    "}\n";
++
++static void blend_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    c[0] = d2d_shader_effect_uint(effect, 0);
++}
++
++static const struct d2d_shader_property displacement_map_properties[] =
++{
++    {L"Scale", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++    {L"XChannelSelect", D2D1_PROPERTY_TYPE_ENUM, {.u = {3}}},
++    {L"YChannelSelect", D2D1_PROPERTY_TYPE_ENUM, {.u = {3}}},
++};
++
++static const char displacement_map_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    float4 m = at1(0.0f);\n"
++    "\n"
++    "    return at(c[1].xy * (float2(m[(uint)c[1].z], m[(uint)c[1].w]) - 0.5f));\n"
++    "}\n";
++
++static void displacement_map_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    float scale = d2d_shader_effect_floats(effect, 0)[0], sx, sy;
++    LONG reach_x, reach_y;
++
++    d2d_effect_impl_get_scale(effect, &sx, &sy);
++    c[0] = scale * sx;
++    c[1] = scale * sy;
++    c[2] = min(d2d_shader_effect_uint(effect, 1), 3);
++    c[3] = min(d2d_shader_effect_uint(effect, 2), 3);
++    reach_x = min(ceilf(fabsf(c[0]) / 2.0f), D2D_EFFECT_REACH_MAX);
++    reach_y = min(ceilf(fabsf(c[1]) / 2.0f), D2D_EFFECT_REACH_MAX);
++    d2d_rect_l_set(&transform->reach, reach_x, reach_y, reach_x + 1, reach_y + 1);
++    d2d_rect_l_set(&transform->growth, reach_x, reach_y, reach_x, reach_y);
++}
++
++static const struct d2d_shader_property distant_diffuse_properties[] =
++{
++    {L"Azimuth", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++    {L"Elevation", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++    {L"DiffuseConstant", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"SurfaceScale", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"Color", D2D1_PROPERTY_TYPE_VECTOR3, {.f = {1.0f, 1.0f, 1.0f}}},
++    {L"KernelUnitLength", D2D1_PROPERTY_TYPE_VECTOR2, {.f = {1.0f, 1.0f}}},
++    {L"ScaleMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++};
++
++static const char light_shader[] =
++    "float height(float2 o)\n"
++    "{\n"
++    "    return at(o).a;\n"
++    "}\n"
++    "\n"
++    "/* How steep the height is, as the filter effects of SVG have it: a Sobel kernel that at the edge of the image\n"
++    " * takes only what there is. */\n"
++    "float3 normal(float scale)\n"
++    "{\n"
++    "    float2 lo = max(-1.0f, c[0].xy - p + 0.5f), hi = min(1.0f, c[0].zw - p - 0.5f), n;\n"
++    "    float wx = 0.0f, wy = 0.0f, a = 0.0f, b = 0.0f, d = 0.0f, e = 0.0f, w;\n"
++    "    int i;\n"
++    "\n"
++    "    for (i = -1; i <= 1; ++i)\n"
++    "    {\n"
++    "        w = i ? 1.0f : 2.0f;\n"
++    "        if (i >= lo.y && i <= hi.y)\n"
++    "        {\n"
++    "            wx += w;\n"
++    "            a += w * height(float2(lo.x, i));\n"
++    "            b += w * height(float2(hi.x, i));\n"
++    "        }\n"
++    "        if (i >= lo.x && i <= hi.x)\n"
++    "        {\n"
++    "            wy += w;\n"
++    "            d += w * height(float2(i, lo.y));\n"
++    "            e += w * height(float2(i, hi.y));\n"
++    "        }\n"
++    "    }\n"
++    "    n.x = hi.x > lo.x ? 2.0f * (b - a) / wx / (hi.x - lo.x) : 0.0f;\n"
++    "    n.y = hi.y > lo.y ? 2.0f * (e - d) / wy / (hi.y - lo.y) : 0.0f;\n"
++    "    return normalize(float3(-scale * n, 1.0f));\n"
++    "}\n"
++    "\n"
++    "float4 effect()\n"
++    "{\n"
++    "    float3 n = normal(c[4].x), light = c[2].xyz, v;\n"
++    "    float strength = c[3].w, spot;\n"
++    "\n"
++    "    if (!c[5].x)\n"
++    "        light = normalize(c[1].xyz - float3(p, c[4].x * at(0.0f).a));\n"
++    "    if (c[5].y)\n"
++    "    {\n"
++    "        spot = -dot(light, c[2].xyz);\n"
++    "        strength *= spot >= c[4].w && spot > 0.0f ? pow(spot, c[4].z) : 0.0f;\n"
++    "    }\n"
++    "    if (c[5].z)\n"
++    "    {\n"
++    "        v = c[3].rgb * strength * pow(max(dot(n, normalize(light + float3(0.0f, 0.0f, 1.0f))), 0.0f), c[4].y);\n"
++    "        return premultiplied(float4(v, max(max(v.r, v.g), v.b)));\n"
++    "    }\n"
++    "    return float4(c[3].rgb * strength * max(dot(n, light), 0.0f), 1.0f);\n"
++    "}\n";
++
++static void distant_diffuse_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    d2d_shader_effect_light(effect, transform, c, NULL, NULL, d2d_shader_effect_floats(effect, 4), d2d_shader_effect_floats(effect, 2)[0], d2d_shader_effect_floats(effect, 3)[0], 0.0f, 0.0f, 0.0f, FALSE);
++    d2d_shader_effect_distant(c, d2d_shader_effect_floats(effect, 0)[0], d2d_shader_effect_floats(effect, 1)[0]);
++}
++
++static const struct d2d_shader_property distant_specular_properties[] =
++{
++    {L"Azimuth", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++    {L"Elevation", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++    {L"SpecularExponent", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"SpecularConstant", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"SurfaceScale", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"Color", D2D1_PROPERTY_TYPE_VECTOR3, {.f = {1.0f, 1.0f, 1.0f}}},
++    {L"KernelUnitLength", D2D1_PROPERTY_TYPE_VECTOR2, {.f = {1.0f, 1.0f}}},
++    {L"ScaleMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++};
++
++static void distant_specular_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    d2d_shader_effect_light(effect, transform, c, NULL, NULL, d2d_shader_effect_floats(effect, 5), d2d_shader_effect_floats(effect, 3)[0], d2d_shader_effect_floats(effect, 4)[0], d2d_shader_effect_floats(effect, 2)[0], 0.0f, 0.0f, TRUE);
++    d2d_shader_effect_distant(c, d2d_shader_effect_floats(effect, 0)[0], d2d_shader_effect_floats(effect, 1)[0]);
++}
++
++static const struct d2d_shader_property point_diffuse_properties[] =
++{
++    {L"LightPosition", D2D1_PROPERTY_TYPE_VECTOR3, {.f = {0.0f, 0.0f, 0.0f}}},
++    {L"DiffuseConstant", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"SurfaceScale", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"Color", D2D1_PROPERTY_TYPE_VECTOR3, {.f = {1.0f, 1.0f, 1.0f}}},
++    {L"KernelUnitLength", D2D1_PROPERTY_TYPE_VECTOR2, {.f = {1.0f, 1.0f}}},
++    {L"ScaleMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++};
++
++static void point_diffuse_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    d2d_shader_effect_light(effect, transform, c, d2d_shader_effect_floats(effect, 0), NULL, d2d_shader_effect_floats(effect, 3), d2d_shader_effect_floats(effect, 1)[0], d2d_shader_effect_floats(effect, 2)[0], 0.0f, 0.0f, 0.0f, FALSE);
++}
++
++static const struct d2d_shader_property point_specular_properties[] =
++{
++    {L"LightPosition", D2D1_PROPERTY_TYPE_VECTOR3, {.f = {0.0f, 0.0f, 0.0f}}},
++    {L"SpecularExponent", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"SpecularConstant", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"SurfaceScale", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"Color", D2D1_PROPERTY_TYPE_VECTOR3, {.f = {1.0f, 1.0f, 1.0f}}},
++    {L"KernelUnitLength", D2D1_PROPERTY_TYPE_VECTOR2, {.f = {1.0f, 1.0f}}},
++    {L"ScaleMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++};
++
++static void point_specular_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    d2d_shader_effect_light(effect, transform, c, d2d_shader_effect_floats(effect, 0), NULL, d2d_shader_effect_floats(effect, 4), d2d_shader_effect_floats(effect, 2)[0], d2d_shader_effect_floats(effect, 3)[0], d2d_shader_effect_floats(effect, 1)[0], 0.0f, 0.0f, TRUE);
++}
++
++static const struct d2d_shader_property spot_diffuse_properties[] =
++{
++    {L"LightPosition", D2D1_PROPERTY_TYPE_VECTOR3, {.f = {0.0f, 0.0f, 0.0f}}},
++    {L"PointsAt", D2D1_PROPERTY_TYPE_VECTOR3, {.f = {0.0f, 0.0f, 0.0f}}},
++    {L"Focus", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"LimitingConeAngle", D2D1_PROPERTY_TYPE_FLOAT, {.f = {90.0f}}},
++    {L"DiffuseConstant", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"SurfaceScale", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"Color", D2D1_PROPERTY_TYPE_VECTOR3, {.f = {1.0f, 1.0f, 1.0f}}},
++    {L"KernelUnitLength", D2D1_PROPERTY_TYPE_VECTOR2, {.f = {1.0f, 1.0f}}},
++    {L"ScaleMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++};
++
++static void spot_diffuse_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    d2d_shader_effect_light(effect, transform, c, d2d_shader_effect_floats(effect, 0), d2d_shader_effect_floats(effect, 1), d2d_shader_effect_floats(effect, 6), d2d_shader_effect_floats(effect, 4)[0], d2d_shader_effect_floats(effect, 5)[0], 0.0f, d2d_shader_effect_floats(effect, 2)[0], d2d_shader_effect_floats(effect, 3)[0], FALSE);
++}
++
++static const struct d2d_shader_property spot_specular_properties[] =
++{
++    {L"LightPosition", D2D1_PROPERTY_TYPE_VECTOR3, {.f = {0.0f, 0.0f, 0.0f}}},
++    {L"PointsAt", D2D1_PROPERTY_TYPE_VECTOR3, {.f = {0.0f, 0.0f, 0.0f}}},
++    {L"Focus", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"LimitingConeAngle", D2D1_PROPERTY_TYPE_FLOAT, {.f = {90.0f}}},
++    {L"SpecularExponent", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"SpecularConstant", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"SurfaceScale", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"Color", D2D1_PROPERTY_TYPE_VECTOR3, {.f = {1.0f, 1.0f, 1.0f}}},
++    {L"KernelUnitLength", D2D1_PROPERTY_TYPE_VECTOR2, {.f = {1.0f, 1.0f}}},
++    {L"ScaleMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++};
++
++static void spot_specular_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    d2d_shader_effect_light(effect, transform, c, d2d_shader_effect_floats(effect, 0), d2d_shader_effect_floats(effect, 1), d2d_shader_effect_floats(effect, 7), d2d_shader_effect_floats(effect, 5)[0], d2d_shader_effect_floats(effect, 6)[0], d2d_shader_effect_floats(effect, 4)[0], d2d_shader_effect_floats(effect, 2)[0], d2d_shader_effect_floats(effect, 3)[0], TRUE);
++}
++
++static const struct d2d_shader_property emboss_properties[] =
++{
++    {L"Height", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"Direction", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++};
++
++static const char emboss_shader[] =
++    "float height(float2 o)\n"
++    "{\n"
++    "    return dot(straight(at(o)).rgb, float3(0.299f, 0.587f, 0.114f));\n"
++    "}\n"
++    "\n"
++    "/* How steep the height is, as the filter effects of SVG have it: a Sobel kernel that at the edge of the image\n"
++    " * takes only what there is. */\n"
++    "float3 normal(float scale)\n"
++    "{\n"
++    "    float2 lo = max(-1.0f, c[0].xy - p + 0.5f), hi = min(1.0f, c[0].zw - p - 0.5f), n;\n"
++    "    float wx = 0.0f, wy = 0.0f, a = 0.0f, b = 0.0f, d = 0.0f, e = 0.0f, w;\n"
++    "    int i;\n"
++    "\n"
++    "    for (i = -1; i <= 1; ++i)\n"
++    "    {\n"
++    "        w = i ? 1.0f : 2.0f;\n"
++    "        if (i >= lo.y && i <= hi.y)\n"
++    "        {\n"
++    "            wx += w;\n"
++    "            a += w * height(float2(lo.x, i));\n"
++    "            b += w * height(float2(hi.x, i));\n"
++    "        }\n"
++    "        if (i >= lo.x && i <= hi.x)\n"
++    "        {\n"
++    "            wy += w;\n"
++    "            d += w * height(float2(i, lo.y));\n"
++    "            e += w * height(float2(i, hi.y));\n"
++    "        }\n"
++    "    }\n"
++    "    n.x = hi.x > lo.x ? 2.0f * (b - a) / wx / (hi.x - lo.x) : 0.0f;\n"
++    "    n.y = hi.y > lo.y ? 2.0f * (e - d) / wy / (hi.y - lo.y) : 0.0f;\n"
++    "    return normalize(float3(-scale * n, 1.0f));\n"
++    "}\n"
++    "\n"
++    "float4 effect()\n"
++    "{\n"
++    "    float v = max(dot(normal(c[1].x), c[2].xyz), 0.0f);\n"
++    "\n"
++    "    return float4(v, v, v, 1.0f);\n"
++    "}\n";
++
++static void emboss_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    c[0] = d2d_shader_effect_floats(effect, 0)[0];
++    d2d_shader_effect_distant(c, d2d_shader_effect_floats(effect, 1)[0], 50.0f);
++    d2d_shader_effect_reach(transform, 1);
++}
++
++static const struct d2d_shader_property edge_detection_properties[] =
++{
++    {L"Strength", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.5f}}},
++    {L"BlurRadius", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++    {L"Mode", D2D1_PROPERTY_TYPE_ENUM, {.u = {0}}},
++    {L"OverlayEdges", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++    {L"AlphaMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++};
++
++static const char edge_detection_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = at(0.0f), s;\n"
++    "    float3 dx = 0.0f, dy = 0.0f, e;\n"
++    "    int i, j, reach = (int)c[1].y;\n"
++    "\n"
++    "    /* the kernels, blurred, are each one across times one down */\n"
++    "    for (j = -reach; j <= reach; ++j)\n"
++    "    {\n"
++    "        for (i = -reach; i <= reach; ++i)\n"
++    "        {\n"
++    "            s = at(float2(i, j));\n"
++    "            if (c[1].w)\n"
++    "                s = straight(s);\n"
++    "            dx += s.rgb * c[2 + i + reach].x * c[2 + j + reach].y;\n"
++    "            dy += s.rgb * c[2 + i + reach].y * c[2 + j + reach].x;\n"
++    "        }\n"
++    "    }\n"
++    "    e = min(c[1].x * (dx * dx + dy * dy), 1.0f);\n"
++    "    if (c[1].z)\n"
++    "        return float4(v.rgb - e * (c[1].w ? v.a : 1.0f), v.a);\n"
++    "    return float4(e, 1.0f);\n"
++    "}\n";
++
++static void edge_detection_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    float sigma = max(d2d_shader_effect_floats(effect, 1)[0], 0.0f), sx, sy, gauss[2 * D2D_EFFECT_EDGE_REACH + 1], total = 0.0f;
++    int blur, reach, i, k;
++
++    d2d_effect_impl_get_scale(effect, &sx, &sy);
++    sigma *= sx;
++    blur = min(ceilf(3.0f * sigma), D2D_EFFECT_EDGE_REACH);
++    reach = blur + 1;
++    for (i = -blur; i <= blur; ++i)
++        total += gauss[i + blur] = i && sigma > 0.0f ? expf(-(i * i) / (2.0f * sigma * sigma)) : 1.0f;
++
++    c[0] = d2d_shader_effect_floats(effect, 0)[0];
++    c[1] = reach;
++    c[2] = d2d_shader_effect_uint(effect, 3);
++    c[3] = d2d_shader_effect_uint(effect, 4) != D2D1_ALPHA_MODE_STRAIGHT;
++    /* the slope, and the smoothing the other way: 1 2 1 of Sobel, 1 1 1 of Prewitt */
++    for (i = -blur; i <= blur; ++i)
++    {
++        for (k = -1; k <= 1; ++k)
++        {
++            c[4 + 4 * (i + k + reach)] += gauss[i + blur] / total * k;
++            c[4 + 4 * (i + k + reach) + 1] += gauss[i + blur] / total
++                    * (k || d2d_shader_effect_uint(effect, 2) == 1 /* Prewitt */ ? 1.0f : 2.0f);
++        }
++    }
++    d2d_shader_effect_reach(transform, reach);
++}
++
++static const struct d2d_shader_property sharpen_properties[] =
++{
++    {L"Sharpness", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++    {L"Threshold", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++};
++
++static const char sharpen_shader[] =
++    "float height(float2 o)\n"
++    "{\n"
++    "    return dot(straight(at(o)).rgb, float3(0.299f, 0.587f, 0.114f));\n"
++    "}\n"
++    "\n"
++    "float4 effect()\n"
++    "{\n"
++    "    static const float weights[5] = {0.0062f, 0.1930f, 0.6015f, 0.1930f, 0.0062f};\n"
++    "    float4 v = straight(at(0.0f));\n"
++    "    float d = height(0.0f), size;\n"
++    "    int i, j;\n"
++    "\n"
++    "    for (j = 0; j < 5; ++j)\n"
++    "    {\n"
++    "        for (i = 0; i < 5; ++i)\n"
++    "            d -= weights[i] * weights[j] * height(float2(i - 2, j - 2));\n"
++    "    }\n"
++    "    /* what is finer than the threshold is sharpened less */\n"
++    "    size = abs(d);\n"
++    "    if (c[1].y > 0.0f)\n"
++    "        d *= min(size / c[1].y, 1.0f);\n"
++    "    v.rgb = saturate(v.rgb + c[1].x * d);\n"
++    "    return premultiplied(v);\n"
++    "}\n";
++
++static void sharpen_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    c[0] = d2d_shader_effect_floats(effect, 0)[0];
++    c[1] = d2d_shader_effect_floats(effect, 1)[0];
++    d2d_shader_effect_reach(transform, 2);
++}
++
++static const struct d2d_shader_property vignette_properties[] =
++{
++    {L"Color", D2D1_PROPERTY_TYPE_VECTOR4, {.f = {0.0f, 0.0f, 0.0f, 1.0f}}},
++    {L"TransitionSize", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.1f}}},
++    {L"Strength", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.5f}}},
++};
++
++static const char vignette_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = at(0.0f);\n"
++    "    float2 half_size = (c[0].zw - c[0].xy) * 0.5f, d;\n"
++    "    float size = min(half_size.x, half_size.y), inset = size * c[2].x * (0.25f + 0.75f * c[2].y);\n"
++    "    float corner = size * c[2].x * 0.75f * (1.0f - c[2].y), outside;\n"
++    "\n"
++    "    /* how far outside a rectangle with round corners */\n"
++    "    d = abs(p - c[0].xy - half_size) - (half_size - inset - corner);\n"
++    "    outside = length(max(d, 0.0f)) - corner;\n"
++    "    if (c[2].x > 0.0f)\n"
++    "        v = lerp(v, c[1], smoothstep(0.0f, 1.0f, saturate(outside / (size * c[2].x))));\n"
++    "    return v;\n"
++    "}\n";
++
++static void vignette_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    const float *color = d2d_shader_effect_floats(effect, 0);
++
++    c[0] = color[0];
++    c[1] = color[1];
++    c[2] = color[2];
++    c[3] = color[3];
++    c[4] = d2d_shader_effect_floats(effect, 1)[0];
++    c[5] = d2d_shader_effect_floats(effect, 2)[0];
++}
++
++static const struct d2d_shader_property highlights_and_shadows_properties[] =
++{
++    {L"Highlights", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++    {L"Shadows", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++    {L"Clarity", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++    {L"InputGamma", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++    {L"MaskBlurRadius", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.25f}}},
++};
++
++static const char highlights_and_shadows_shader[] =
++    "float curve(float x)\n"
++    "{\n"
++    "    float i, a, b;\n"
++    "\n"
++    "    x = saturate(x);\n"
++    "    i = min(floor(sqrt(x) * 16.0f), 15.0f);\n"
++    "    a = i * i / 256.0f;\n"
++    "    b = (i + 1.0f) * (i + 1.0f) / 256.0f;\n"
++    "    return lerp(c[2 + (uint)i / 4][(uint)i % 4], c[2 + ((uint)i + 1) / 4][((uint)i + 1) % 4], (x - a) / (b - a));\n"
++    "}\n"
++    "\n"
++    "float brightest(float2 o)\n"
++    "{\n"
++    "    float3 v = straight(at(o)).rgb;\n"
++    "\n"
++    "    return max(max(v.r, v.g), v.b);\n"
++    "}\n"
++    "\n"
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = straight(at(0.0f));\n"
++    "    float x = brightest(0.0f), blurred = 0.0f, total = 0.0f, w;\n"
++    "    int i, j, reach = (int)c[1].y;\n"
++    "\n"
++    "    if (x > 0.0f)\n"
++    "        v.rgb *= curve(x) / x;\n"
++    "    if (c[1].x)\n"
++    "    {\n"
++    "        for (j = -reach; j <= reach; ++j)\n"
++    "        {\n"
++    "            for (i = -reach; i <= reach; ++i)\n"
++    "            {\n"
++    "                w = exp(-(i * i + j * j) * c[1].z);\n"
++    "                total += w;\n"
++    "                blurred += w * brightest(float2(i, j));\n"
++    "            }\n"
++    "        }\n"
++    "        v.rgb += 0.8f * c[1].x * (x - blurred / total);\n"
++    "    }\n"
++    "    return premultiplied(saturate(v));\n"
++    "}\n";
++
++static void highlights_and_shadows_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    float highlights = d2d_shader_effect_floats(effect, 0)[0], shadows = d2d_shader_effect_floats(effect, 1)[0];
++    float sigma = max(d2d_shader_effect_floats(effect, 4)[0], 0.1f), x;
++    unsigned int i;
++
++    c[0] = d2d_shader_effect_floats(effect, 2)[0];
++    c[1] = c[0] ? min(ceilf(3.0f * sigma), 9.0f) : 0.0f;
++    c[2] = 1.0f / (2.0f * sigma * sigma);
++    for (i = 0; i <= 16; ++i)
++    {
++        x = i * i / 256.0f;
++        c[4 + i] = min(max(x + d2d_shader_effect_curve(highlight_curves, highlights, i)
++                + d2d_shader_effect_curve(shadow_curves, shadows, i), 0.0f), 1.0f);
++    }
++    d2d_shader_effect_reach(transform, c[1]);
++}
++
++static const struct d2d_shader_property morphology_properties[] =
++{
++    {L"Mode", D2D1_PROPERTY_TYPE_ENUM, {.u = {0}}},
++    {L"Width", D2D1_PROPERTY_TYPE_UINT32, {.u = {1}}},
++    {L"Height", D2D1_PROPERTY_TYPE_UINT32, {.u = {1}}},
++};
++
++static const char morphology_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = at(c[1].xy * -c[1].z);\n"
++    "    int i;\n"
++    "\n"
++    "    for (i = -(int)c[1].z + 1; i <= (int)c[1].w; ++i)\n"
++    "        v = c[2].x ? max(v, at(c[1].xy * i)) : min(v, at(c[1].xy * i));\n"
++    "    return v;\n"
++    "}\n";
++
++static void morphology_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    unsigned int down = transform != effect->transforms[0], size = min(max(d2d_shader_effect_uint(effect, 1 + down), 1), 100);
++    BOOL dilate = d2d_shader_effect_uint(effect, 0) == 1 /* dilate */;
++    LONG before = size / 2, after = (size - 1) / 2;
++
++    c[down] = 1.0f;
++    c[2] = before;
++    c[3] = after;
++    c[4] = dilate;
++    d2d_rect_l_set(&transform->reach, down ? 0 : before, down ? before : 0, down ? 0 : after, down ? after : 0);
++    /* what a pixel reaches is where it is reached from, the other way round */
++    if (dilate)
++        d2d_rect_l_set(&transform->growth, down ? 0 : after, down ? after : 0, down ? 0 : before, down ? before : 0);
++    else
++        d2d_rect_l_set(&transform->growth, down ? 0 : -before, down ? -before : 0, down ? 0 : -after, down ? -after : 0);
++}
++
++static const struct d2d_shader_property convolve_matrix_properties[] =
++{
++    {L"KernelUnitLength", D2D1_PROPERTY_TYPE_VECTOR2, {.f = {1.0f, 1.0f}}},
++    {L"ScaleMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++    {L"KernelSizeX", D2D1_PROPERTY_TYPE_UINT32, {.u = {3}}},
++    {L"KernelSizeY", D2D1_PROPERTY_TYPE_UINT32, {.u = {3}}},
++    {L"KernelMatrix", D2D1_PROPERTY_TYPE_BLOB, {.f = {0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f}}, 9},
++    {L"Divisor", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1.0f}}},
++    {L"Bias", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++    {L"KernelOffset", D2D1_PROPERTY_TYPE_VECTOR2, {.f = {0.0f, 0.0f}}},
++    {L"PreserveAlpha", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++    {L"BorderMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {0}}},
++    {L"ClampOutput", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++};
++
++static const char convolve_matrix_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    float4 v = 0.0f, s;\n"
++    "    int i, j, k = 0;\n"
++    "\n"
++    "    for (j = 0; j < (int)c[1].y; ++j)\n"
++    "    {\n"
++    "        for (i = 0; i < (int)c[1].x; ++i)\n"
++    "        {\n"
++    "            s = at(c[2].xy - float2(i, j));\n"
++    "            if (c[3].x)\n"
++    "                s = straight(s);\n"
++    "            v += c[4 + k / 4][k % 4] * s;\n"
++    "            ++k;\n"
++    "        }\n"
++    "    }\n"
++    "    v = v * c[1].z + c[1].w;\n"
++    "    if (c[3].x)\n"
++    "        v.a = at(0.0f).a;\n"
++    "    if (c[3].y)\n"
++    "        v = saturate(v);\n"
++    "    if (c[3].x)\n"
++    "        v.rgb *= v.a;\n"
++    "    return v;\n"
++    "}\n";
++
++static void convolve_matrix_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    unsigned int width = d2d_shader_effect_uint(effect, 2), height = d2d_shader_effect_uint(effect, 3), i;
++    const float *offset = d2d_shader_effect_floats(effect, 7), *kernel;
++    float divisor = d2d_shader_effect_floats(effect, 5)[0];
++    unsigned int size;
++    LONG left, top;
++
++    kernel = d2d_shader_effect_blob(effect, 4, &size);
++    if (!width || !height || (UINT64)width * height > min(size / sizeof(float), D2D_EFFECT_KERNEL_MAX))
++    {
++        if ((UINT64)width * height > D2D_EFFECT_KERNEL_MAX)
++            FIXME("A kernel of %u by %u is not used.\n", width, height);
++        c[0] = c[1] = c[2] = c[12] = 1.0f;
++        return;
++    }
++    c[0] = width;
++    c[1] = height;
++    c[2] = divisor ? 1.0f / divisor : 1.0f;
++    c[3] = d2d_shader_effect_floats(effect, 6)[0];
++    c[4] = (width - 1) / 2.0f + offset[0];
++    c[5] = (height - 1) / 2.0f + offset[1];
++    c[8] = d2d_shader_effect_uint(effect, 8);
++    c[9] = d2d_shader_effect_uint(effect, 10);
++    for (i = 0; i < width * height; ++i)
++        c[12 + i] = kernel[i];
++
++    /* it reads from width - 1 before to the offset after */
++    left = min(max(ceilf(width - 1 - c[4]), 0.0f), D2D_EFFECT_REACH_MAX);
++    top = min(max(ceilf(height - 1 - c[5]), 0.0f), D2D_EFFECT_REACH_MAX);
++    d2d_rect_l_set(&transform->reach, left, top, min(max(ceilf(c[4]), 0.0f), D2D_EFFECT_REACH_MAX),
++            min(max(ceilf(c[5]), 0.0f), D2D_EFFECT_REACH_MAX));
++    if (d2d_shader_effect_uint(effect, 9) == D2D1_BORDER_MODE_HARD)
++        d2d_effect_transform_set_sampling(transform, D2D1_FILTER_MIN_MAG_MIP_LINEAR, D2D_EFFECT_ADDRESS_CLAMP);
++    else
++        d2d_rect_l_set(&transform->growth, transform->reach.right, transform->reach.bottom,
++                transform->reach.left, transform->reach.top);
++}
++
++static const struct d2d_shader_property turbulence_properties[] =
++{
++    {L"Offset", D2D1_PROPERTY_TYPE_VECTOR2, {.f = {0.0f, 0.0f}}},
++    {L"Size", D2D1_PROPERTY_TYPE_VECTOR2, {.f = {512.0f, 512.0f}}},
++    {L"BaseFrequency", D2D1_PROPERTY_TYPE_VECTOR2, {.f = {0.01f, 0.01f}}},
++    {L"NumOctaves", D2D1_PROPERTY_TYPE_UINT32, {.u = {1}}},
++    {L"Seed", D2D1_PROPERTY_TYPE_INT32, {.u = {0}}},
++    {L"Noise", D2D1_PROPERTY_TYPE_ENUM, {.u = {0}}},
++    {L"Stitchable", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++};
++
++static const char turbulence_shader[] =
++    "/* The turbulence of SVG's filter effects.  c1 is the frequency, the octaves and the kind, c2 what it repeats\n"
++    " * after, if it does; then come 256 numbers in a random order, and for each of them four directions. */\n"
++    "uint shuffled(uint i)\n"
++    "{\n"
++    "    i &= 255;\n"
++    "    return (uint)c[3 + i / 4][i % 4];\n"
++    "}\n"
++    "\n"
++    "float direction(uint i, uint channel, float2 d)\n"
++    "{\n"
++    "    float4 pair = c[67 + 2 * i + channel / 2];\n"
++    "\n"
++    "    return dot(channel & 1 ? pair.zw : pair.xy, d);\n"
++    "}\n"
++    "\n"
++    "float noise(uint channel, float2 v, float2 repeat, float2 limit)\n"
++    "{\n"
++    "    float2 t = v + 4096.0f, r = frac(t), b0 = floor(t), b1 = b0 + 1.0f, s = r * r * (3.0f - 2.0f * r);\n"
++    "    uint i, j, k00, k10, k01, k11;\n"
++    "\n"
++    "    if (c[2].z)\n"
++    "    {\n"
++    "        b0 -= b0 >= limit ? repeat : 0.0f;\n"
++    "        b1 -= b1 >= limit ? repeat : 0.0f;\n"
++    "    }\n"
++    "    i = shuffled((uint)b0.x);\n"
++    "    j = shuffled((uint)b1.x);\n"
++    "    k00 = shuffled(i + ((uint)b0.y & 255));\n"
++    "    k10 = shuffled(j + ((uint)b0.y & 255));\n"
++    "    k01 = shuffled(i + ((uint)b1.y & 255));\n"
++    "    k11 = shuffled(j + ((uint)b1.y & 255));\n"
++    "    return lerp(lerp(direction(k00, channel, r), direction(k10, channel, r - float2(1.0f, 0.0f)), s.x),\n"
++    "            lerp(direction(k01, channel, r - float2(0.0f, 1.0f)), direction(k11, channel, r - 1.0f), s.x), s.y);\n"
++    "}\n"
++    "\n"
++    "float4 effect()\n"
++    "{\n"
++    "    float2 at_point = (p - 0.5f) * c[1].xy, repeat, limit;\n"
++    "    float4 v = 0.0f;\n"
++    "    float size, n;\n"
++    "    int octave;\n"
++    "    uint channel;\n"
++    "\n"
++    "    for (channel = 0; channel < 4; ++channel)\n"
++    "    {\n"
++    "        repeat = c[2].xy;\n"
++    "        limit = repeat + 4096.0f;\n"
++    "        size = 1.0f;\n"
++    "        for (octave = 0; octave < (int)c[1].z; ++octave)\n"
++    "        {\n"
++    "            n = noise(channel, at_point * size, repeat, limit);\n"
++    "            v[channel] += (c[1].w ? abs(n) : n) / size;\n"
++    "            size *= 2.0f;\n"
++    "            repeat *= 2.0f;\n"
++    "            limit = 2.0f * limit - 4096.0f;\n"
++    "        }\n"
++    "    }\n"
++    "    if (!c[1].w)\n"
++    "        v = (v + 1.0f) * 0.5f;\n"
++    "    return premultiplied(saturate(v));\n"
++    "}\n";
++
++static void turbulence_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    d2d_shader_effect_turbulence(effect, transform, c);
++}
++
++static const struct d2d_shader_property tile_properties[] =
++{
++    {L"Rect", D2D1_PROPERTY_TYPE_VECTOR4, {.f = {0.0f, 0.0f, 100.0f, 100.0f}}},
++};
++
++static const char tile_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    float2 size = c[1].zw - c[1].xy, q = p - c[1].xy;\n"
++    "\n"
++    "    return at(c[1].xy + q - size * floor(q / size) - p);\n"
++    "}\n";
++
++static void tile_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    const float *rect = d2d_shader_effect_floats(effect, 0);
++    float sx, sy;
++
++    d2d_effect_impl_get_scale(effect, &sx, &sy);
++    d2d_rect_l_set(&transform->rect, d2d_long_floor(rect[0] * sx + 0.5f), d2d_long_floor(rect[1] * sy + 0.5f),
++            d2d_long_floor(rect[2] * sx + 0.5f), d2d_long_floor(rect[3] * sy + 0.5f));
++    c[0] = transform->rect.left;
++    c[1] = transform->rect.top;
++    c[2] = transform->rect.right;
++    c[3] = transform->rect.bottom;
++}
++
++static const struct d2d_shader_property atlas_properties[] =
++{
++    {L"InputRect", D2D1_PROPERTY_TYPE_VECTOR4, {.f = {0.0f, 0.0f, INFINITY, INFINITY}}},
++    {L"InputPaddingRect", D2D1_PROPERTY_TYPE_VECTOR4, {.f = {0.0f, 0.0f, INFINITY, INFINITY}}},
++};
++
++static const char atlas_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    return at(c[1].xy);\n"
++    "}\n";
++
++static void atlas_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    const float *rect = d2d_shader_effect_floats(effect, 0);
++    float sx, sy;
++
++    d2d_effect_impl_get_scale(effect, &sx, &sy);
++    d2d_rect_l_set(&transform->rect, d2d_long_floor(rect[0] * sx), d2d_long_floor(rect[1] * sy),
++            d2d_long_ceil(rect[2] * sx), d2d_long_ceil(rect[3] * sy));
++    c[0] = transform->rect.left;
++    c[1] = transform->rect.top;
++}
++
++static const struct d2d_shader_property ycbcr_properties[] =
++{
++    {L"ChromaSubsampling", D2D1_PROPERTY_TYPE_ENUM, {.u = {0}}},
++    {L"TransformMatrix", D2D1_PROPERTY_TYPE_MATRIX_3X2, {.f = {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f}}},
++    {L"InterpolationMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++};
++
++static const char ycbcr_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    /* the picture of the colors may be smaller: it goes over all of that of the brightness */\n"
++    "    float2 b = at1((p - c[0].xy) * c[1].xy - (p - c[0].xy)).rg - 128.0f / 255.0f;\n"
++    "    float y = at(0.0f).r;\n"
++    "\n"
++    "    return float4(saturate(float3(y + 1.402f * b.y, y - 0.344136f * b.x - 0.714136f * b.y, y + 1.772f * b.x)), 1.0f);\n"
++    "}\n";
++
++static void ycbcr_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    c[0] = c[1] = 1.0f;
++}
++
++static const struct d2d_shader_property scale_properties[] =
++{
++    {L"Scale", D2D1_PROPERTY_TYPE_VECTOR2, {.f = {1.0f, 1.0f}}},
++    {L"CenterPoint", D2D1_PROPERTY_TYPE_VECTOR2, {.f = {0.0f, 0.0f}}},
++    {L"InterpolationMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++    {L"BorderMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {0}}},
++    {L"Sharpness", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++};
++
++static const char matrix_shader[] =
++    "float4 effect()\n"
++    "{\n"
++    "    float3 q = float3(dot(float3(p, 1.0f), c[1].xyz), dot(float3(p, 1.0f), c[2].xyz), dot(float3(p, 1.0f), c[3].xyz));\n"
++    "    float2 s, base, t;\n"
++    "    float4 wx, wy, v = 0.0f;\n"
++    "    int i, j;\n"
++    "\n"
++    "    if (q.z <= 0.0f)\n"
++    "        return 0.0f;\n"
++    "    s = q.xy / q.z;\n"
++    "    if (c[4].x && (s.x < c[0].x || s.y < c[0].y || s.x > c[0].z || s.y > c[0].w))\n"
++    "        return 0.0f;\n"
++    "    if (!c[4].y)\n"
++    "        return at(s - p);\n"
++    "\n"
++    "    base = floor(s - 0.5f) + 0.5f;\n"
++    "    t = s - base;\n"
++    "    wx = float4(((-0.5f * t.x + 1.0f) * t.x - 0.5f) * t.x, (1.5f * t.x - 2.5f) * t.x * t.x + 1.0f,\n"
++    "            ((-1.5f * t.x + 2.0f) * t.x + 0.5f) * t.x, (0.5f * t.x - 0.5f) * t.x * t.x);\n"
++    "    wy = float4(((-0.5f * t.y + 1.0f) * t.y - 0.5f) * t.y, (1.5f * t.y - 2.5f) * t.y * t.y + 1.0f,\n"
++    "            ((-1.5f * t.y + 2.0f) * t.y + 0.5f) * t.y, (0.5f * t.y - 0.5f) * t.y * t.y);\n"
++    "    for (j = 0; j < 4; ++j)\n"
++    "    {\n"
++    "        for (i = 0; i < 4; ++i)\n"
++    "            v += wx[i] * wy[j] * at(base + float2(i - 1, j - 1) - p);\n"
++    "    }\n"
++    "    return v;\n"
++    "}\n";
++
++static void scale_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    d2d_shader_effect_sampling(transform, c, d2d_shader_effect_uint(effect, 2), d2d_shader_effect_uint(effect, 3));
++}
++
++static void scale_matrix(struct d2d_effect_impl *effect, const D2D1_RECT_F *size, float *m)
++{
++    const float *scale = d2d_shader_effect_floats(effect, 0), *center = d2d_shader_effect_floats(effect, 1);
++
++    m[0] = scale[0];
++    m[5] = scale[1];
++    m[12] = center[0] * (1.0f - scale[0]);
++    m[13] = center[1] * (1.0f - scale[1]);
++}
++
++static const struct d2d_shader_property _2d_affine_transform_properties[] =
++{
++    {L"InterpolationMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++    {L"BorderMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {0}}},
++    {L"TransformMatrix", D2D1_PROPERTY_TYPE_MATRIX_3X2, {.f = {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f}}},
++    {L"Sharpness", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++};
++
++static void _2d_affine_transform_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    d2d_shader_effect_sampling(transform, c, d2d_shader_effect_uint(effect, 0), d2d_shader_effect_uint(effect, 1));
++}
++
++static void _2d_affine_transform_matrix(struct d2d_effect_impl *effect, const D2D1_RECT_F *size, float *m)
++{
++    const float *f = d2d_shader_effect_floats(effect, 2);
++
++    m[0] = f[0];
++    m[1] = f[1];
++    m[4] = f[2];
++    m[5] = f[3];
++    m[12] = f[4];
++    m[13] = f[5];
++}
++
++static const struct d2d_shader_property dpi_compensation_properties[] =
++{
++    {L"InterpolationMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++    {L"BorderMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {0}}},
++    {L"InputDpi", D2D1_PROPERTY_TYPE_VECTOR2, {.f = {96.0f, 96.0f}}},
++};
++
++static void dpi_compensation_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    d2d_shader_effect_sampling(transform, c, d2d_shader_effect_uint(effect, 0), d2d_shader_effect_uint(effect, 1));
++}
++
++static void dpi_compensation_matrix(struct d2d_effect_impl *effect, const D2D1_RECT_F *size, float *m)
++{
++    const float *dpi = d2d_shader_effect_floats(effect, 2);
++
++    m[0] = dpi[0] > 0.0f ? 96.0f / dpi[0] : 1.0f;
++    m[5] = dpi[1] > 0.0f ? 96.0f / dpi[1] : 1.0f;
++}
++
++static const struct d2d_shader_property straighten_properties[] =
++{
++    {L"Angle", D2D1_PROPERTY_TYPE_FLOAT, {.f = {0.0f}}},
++    {L"MaintainSize", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++    {L"ScaleMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++};
++
++static void straighten_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    d2d_shader_effect_sampling(transform, c, d2d_shader_effect_uint(effect, 2), D2D1_BORDER_MODE_SOFT);
++}
++
++static void straighten_matrix(struct d2d_effect_impl *effect, const D2D1_RECT_F *size, float *m)
++{
++    float angle = min(max(d2d_shader_effect_floats(effect, 0)[0], -45.0f), 45.0f) * M_PI / 180.0f, zoom = 1.0f;
++    float width = size->right - size->left, height = size->bottom - size->top, s = sinf(angle), a = fabsf(s), k = cosf(angle);
++    float x = (size->left + size->right) / 2.0f, y = (size->top + size->bottom) / 2.0f;
++
++    /* as large as it takes for the picture to fill its rectangle */
++    if (d2d_shader_effect_uint(effect, 1) && width > 0.0f && height > 0.0f)
++        zoom = max((width * k + height * a) / width, (width * a + height * k) / height);
++    m[0] = k * zoom;
++    m[1] = s * zoom;
++    m[4] = -s * zoom;
++    m[5] = k * zoom;
++    m[12] = x - x * m[0] - y * m[4];
++    m[13] = y - x * m[1] - y * m[5];
++}
++
++static const struct d2d_shader_property _3d_transform_properties[] =
++{
++    {L"InterpolationMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++    {L"BorderMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {0}}},
++    {L"TransformMatrix", D2D1_PROPERTY_TYPE_MATRIX_4X4,
++            {.f = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
++             0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f}}},
++};
++
++static void _3d_transform_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    d2d_shader_effect_sampling(transform, c, d2d_shader_effect_uint(effect, 0), d2d_shader_effect_uint(effect, 1));
++}
++
++static void _3d_transform_matrix(struct d2d_effect_impl *effect, const D2D1_RECT_F *size, float *m)
++{
++    memcpy(m, d2d_shader_effect_floats(effect, 2), 16 * sizeof(*m));
++}
++
++static const struct d2d_shader_property _3d_perspective_transform_properties[] =
++{
++    {L"InterpolationMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++    {L"BorderMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {0}}},
++    {L"Depth", D2D1_PROPERTY_TYPE_FLOAT, {.f = {1000.0f}}},
++    {L"PerspectiveOrigin", D2D1_PROPERTY_TYPE_VECTOR2, {.f = {0.0f, 0.0f}}},
++    {L"LocalOffset", D2D1_PROPERTY_TYPE_VECTOR3, {.f = {0.0f, 0.0f, 0.0f}}},
++    {L"GlobalOffset", D2D1_PROPERTY_TYPE_VECTOR3, {.f = {0.0f, 0.0f, 0.0f}}},
++    {L"RotationOrigin", D2D1_PROPERTY_TYPE_VECTOR3, {.f = {0.0f, 0.0f, 0.0f}}},
++    {L"Rotation", D2D1_PROPERTY_TYPE_VECTOR3, {.f = {0.0f, 0.0f, 0.0f}}},
++};
++
++static void _3d_perspective_transform_constants(struct d2d_effect_impl *effect, struct d2d_effect_transform *transform, float *c)
++{
++    d2d_shader_effect_sampling(transform, c, d2d_shader_effect_uint(effect, 0), d2d_shader_effect_uint(effect, 1));
++}
++
++static void _3d_perspective_transform_matrix(struct d2d_effect_impl *effect, const D2D1_RECT_F *size, float *m)
++{
++    const float *eye = d2d_shader_effect_floats(effect, 3), *local = d2d_shader_effect_floats(effect, 4);
++    const float *global = d2d_shader_effect_floats(effect, 5), *origin = d2d_shader_effect_floats(effect, 6);
++    const float *rotation = d2d_shader_effect_floats(effect, 7);
++    float depth = d2d_shader_effect_floats(effect, 2)[0], r[16];
++    unsigned int i, a, b;
++
++    d2d_matrix_4x4_translate(m, local[0] - origin[0], local[1] - origin[1], local[2] - origin[2]);
++    for (i = 0; i < 3; ++i)
++    {
++        a = (i + 1) % 3;
++        b = (i + 2) % 3;
++        d2d_matrix_4x4_identity(r);
++        r[5 * a] = r[5 * b] = cosf(rotation[i] * M_PI / 180.0f);
++        r[4 * a + b] = sinf(rotation[i] * M_PI / 180.0f);
++        r[4 * b + a] = -r[4 * a + b];
++        d2d_matrix_4x4_multiply(m, r);
++    }
++    d2d_matrix_4x4_translate(m, origin[0] + global[0] - eye[0], origin[1] + global[1] - eye[1], origin[2] + global[2]);
++    d2d_matrix_4x4_identity(r);
++    if (depth > 0.0f)
++        r[11] = -1.0f / depth;
++    d2d_matrix_4x4_multiply(m, r);
++    d2d_matrix_4x4_translate(m, eye[0], eye[1], 0.0f);
++}
++
++static const struct d2d_shader_property border_properties[] =
++{
++    {L"EdgeModeX", D2D1_PROPERTY_TYPE_ENUM, {.u = {0}}},
++    {L"EdgeModeY", D2D1_PROPERTY_TYPE_ENUM, {.u = {0}}},
++};
++
++static const struct d2d_shader_property bitmap_source_properties[] =
++{
++    {L"WicBitmapSource", D2D1_PROPERTY_TYPE_IUNKNOWN, {.u = {0}}},
++    {L"Scale", D2D1_PROPERTY_TYPE_VECTOR2, {.f = {1.0f, 1.0f}}},
++    {L"InterpolationMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++    {L"EnableDPICorrection", D2D1_PROPERTY_TYPE_BOOL, {.u = {0}}},
++    {L"AlphaMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++    {L"Orientation", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++};
++
++static const struct d2d_shader_property opacity_metadata_properties[] =
++{
++    {L"InputOpaqueRect", D2D1_PROPERTY_TYPE_VECTOR4, {.f = {-INFINITY, -INFINITY, INFINITY, INFINITY}}},
++};
++
++static const struct d2d_shader_property color_management_properties[] =
++{
++    {L"SourceColorContext", D2D1_PROPERTY_TYPE_COLOR_CONTEXT, {.u = {0}}},
++    {L"SourceRenderingIntent", D2D1_PROPERTY_TYPE_ENUM, {.u = {0}}},
++    {L"DestinationColorContext", D2D1_PROPERTY_TYPE_COLOR_CONTEXT, {.u = {0}}},
++    {L"DestinationRenderingIntent", D2D1_PROPERTY_TYPE_ENUM, {.u = {0}}},
++    {L"AlphaMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++    {L"Quality", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++};
++
++static const struct d2d_shader_property hdr_tone_map_properties[] =
++{
++    {L"InputMaxLuminance", D2D1_PROPERTY_TYPE_FLOAT, {.f = {4000.0f}}},
++    {L"OutputMaxLuminance", D2D1_PROPERTY_TYPE_FLOAT, {.f = {300.0f}}},
++    {L"DisplayMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {0}}},
++};
++
++static const struct d2d_shader_property lookup_table_3d_properties[] =
++{
++    {L"Lut", D2D1_PROPERTY_TYPE_IUNKNOWN, {.u = {0}}},
++    {L"AlphaMode", D2D1_PROPERTY_TYPE_ENUM, {.u = {1}}},
++};
++
++static const struct d2d_shader_property histogram_properties[] =
++{
++    {L"NumBins", D2D1_PROPERTY_TYPE_UINT32, {.u = {256}}},
++    {L"ChannelSelect", D2D1_PROPERTY_TYPE_ENUM, {.u = {0}}},
++    {L"HistogramOutput", D2D1_PROPERTY_TYPE_BLOB, {.u = {0}}, 0},
++};
++
++static const struct d2d_shader_effect d2d_shader_effects[] =
++{
++    {
++        &CLSID_D2D1AlphaMask, L"Alpha Mask", L"Composite", 2, {L"Destination", L"Mask"},
++        D2D_SHADER_EFFECT_GROW,
++        .shader = alpha_mask_shader, .constant_count = 8,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++    },
++    {
++        &CLSID_D2D1CrossFade, L"Cross Fade", L"Composite", 2, {L"Destination", L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = cross_fade_properties, .property_count = ARRAY_SIZE(cross_fade_properties),
++        .shader = cross_fade_shader, .constant_count = 8,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT, .joined = TRUE,
++        .constants = cross_fade_constants,
++    },
++    {
++        &CLSID_D2D1Invert, L"Invert", L"Photo", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .shader = invert_shader, .constant_count = 8,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++    },
++    {
++        &CLSID_D2D1LuminanceToAlpha, L"Luminance to Alpha", L"Transparency", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .shader = luminance_to_alpha_shader, .constant_count = 8,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++    },
++    {
++        &CLSID_D2D1Opacity, L"Opacity", L"Transparency", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = opacity_properties, .property_count = ARRAY_SIZE(opacity_properties),
++        .shader = opacity_shader, .constant_count = 8,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = opacity_constants,
++    },
++    {
++        &CLSID_D2D1Premultiply, L"Premultiply", L"Color", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .shader = premultiply_shader, .constant_count = 8,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++    },
++    {
++        &CLSID_D2D1UnPremultiply, L"UnPremultiply", L"Color", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .shader = unpremultiply_shader, .constant_count = 8,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++    },
++    {
++        &CLSID_D2D1Tint, L"Tint", L"Color", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = tint_properties, .property_count = ARRAY_SIZE(tint_properties),
++        .shader = tint_shader, .constant_count = 12,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = tint_constants,
++    },
++    {
++        &CLSID_D2D1WhiteLevelAdjustment, L"White Level Adjustment", L"Color", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = white_level_adjustment_properties, .property_count = ARRAY_SIZE(white_level_adjustment_properties),
++        .shader = white_level_adjustment_shader, .constant_count = 8,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = white_level_adjustment_constants,
++    },
++    {
++        &CLSID_D2D1Exposure, L"Exposure", L"Photo", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = exposure_properties, .property_count = ARRAY_SIZE(exposure_properties),
++        .shader = white_level_adjustment_shader, .constant_count = 8,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = exposure_constants,
++    },
++    {
++        &CLSID_D2D1Contrast, L"Contrast", L"Photo", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = contrast_properties, .property_count = ARRAY_SIZE(contrast_properties),
++        .shader = contrast_shader, .constant_count = 8,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = contrast_constants,
++    },
++    {
++        &CLSID_D2D1Posterize, L"Posterize", L"Stylize", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = posterize_properties, .property_count = ARRAY_SIZE(posterize_properties),
++        .shader = posterize_shader, .constant_count = 8,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = posterize_constants,
++    },
++    {
++        &CLSID_D2D1Sepia, L"Sepia", L"Photo", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = sepia_properties, .property_count = ARRAY_SIZE(sepia_properties),
++        .shader = sepia_shader, .constant_count = 8,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = sepia_constants,
++    },
++    {
++        &CLSID_D2D1Saturation, L"Saturation", L"Color", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = saturation_properties, .property_count = ARRAY_SIZE(saturation_properties),
++        .shader = saturation_shader, .constant_count = 16,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = saturation_constants,
++    },
++    {
++        &CLSID_D2D1HueRotation, L"Hue Rotation", L"Color", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = hue_rotation_properties, .property_count = ARRAY_SIZE(hue_rotation_properties),
++        .shader = saturation_shader, .constant_count = 16,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = hue_rotation_constants,
++    },
++    {
++        &CLSID_D2D1RgbToHue, L"RgbToHue", L"Color", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = rgb_to_hue_properties, .property_count = ARRAY_SIZE(rgb_to_hue_properties),
++        .shader = rgb_to_hue_shader, .constant_count = 8,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = rgb_to_hue_constants,
++    },
++    {
++        &CLSID_D2D1HueToRgb, L"HueToRgb", L"Color", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = hue_to_rgb_properties, .property_count = ARRAY_SIZE(hue_to_rgb_properties),
++        .shader = hue_to_rgb_shader, .constant_count = 8,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = hue_to_rgb_constants,
++    },
++    {
++        &CLSID_D2D1Brightness, L"Brightness", L"Photo", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = brightness_properties, .property_count = ARRAY_SIZE(brightness_properties),
++        .shader = brightness_shader, .constant_count = 12,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = brightness_constants,
++    },
++    {
++        &CLSID_D2D1TemperatureTint, L"Temperature And Tint", L"Photo", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = temperature_and_tint_properties, .property_count = ARRAY_SIZE(temperature_and_tint_properties),
++        .shader = temperature_and_tint_shader, .constant_count = 8,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = temperature_and_tint_constants,
++    },
++    {
++        &CLSID_D2D1LinearTransfer, L"Linear Transfer", L"Color", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = linear_transfer_properties, .property_count = ARRAY_SIZE(linear_transfer_properties),
++        .shader = linear_transfer_shader, .constant_count = 20,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = linear_transfer_constants,
++    },
++    {
++        &CLSID_D2D1GammaTransfer, L"Gamma Transfer", L"Color", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = gamma_transfer_properties, .property_count = ARRAY_SIZE(gamma_transfer_properties),
++        .shader = gamma_transfer_shader, .constant_count = 24,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = gamma_transfer_constants,
++    },
++    {
++        &CLSID_D2D1DiscreteTransfer, L"Discrete Transfer", L"Color", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = discrete_transfer_properties, .property_count = ARRAY_SIZE(discrete_transfer_properties),
++        .shader = discrete_transfer_shader, .constant_count = 4 + 12 + 4 * D2D_EFFECT_TABLE_MAX,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = discrete_transfer_constants,
++    },
++    {
++        &CLSID_D2D1TableTransfer, L"Table Transfer", L"Color", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = table_transfer_properties, .property_count = ARRAY_SIZE(table_transfer_properties),
++        .shader = table_transfer_shader, .constant_count = 4 + 12 + 4 * D2D_EFFECT_TABLE_MAX,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = table_transfer_constants,
++    },
++    {
++        &CLSID_D2D1ChromaKey, L"Chroma Key", L"Transparency", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = chroma_key_properties, .property_count = ARRAY_SIZE(chroma_key_properties),
++        .shader = chroma_key_shader, .constant_count = 12,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_CLAMP,
++        .constants = chroma_key_constants,
++    },
++    {
++        &CLSID_D2D1Blend, L"Blend", L"Composite", 2, {L"Background", L"Foreground"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = blend_properties, .property_count = ARRAY_SIZE(blend_properties),
++        .shader = blend_shader, .constant_count = 8,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT, .joined = TRUE,
++        .constants = blend_constants,
++    },
++    {
++        &CLSID_D2D1DisplacementMap, L"Displacement Map", L"Stylize", 2, {L"Source", L"Displacement"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = displacement_map_properties, .property_count = ARRAY_SIZE(displacement_map_properties),
++        .shader = displacement_map_shader, .constant_count = 8,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_LINEAR, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = displacement_map_constants,
++    },
++    {
++        &CLSID_D2D1DistantDiffuse, L"Distant-Diffuse", L"Stylize", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = distant_diffuse_properties, .property_count = ARRAY_SIZE(distant_diffuse_properties),
++        .shader = light_shader, .constant_count = 24,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_CLAMP,
++        .constants = distant_diffuse_constants,
++    },
++    {
++        &CLSID_D2D1DistantSpecular, L"Distant-Specular", L"Stylize", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = distant_specular_properties, .property_count = ARRAY_SIZE(distant_specular_properties),
++        .shader = light_shader, .constant_count = 24,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_CLAMP,
++        .constants = distant_specular_constants,
++    },
++    {
++        &CLSID_D2D1PointDiffuse, L"Point-Diffuse", L"Stylize", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = point_diffuse_properties, .property_count = ARRAY_SIZE(point_diffuse_properties),
++        .shader = light_shader, .constant_count = 24,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_CLAMP,
++        .constants = point_diffuse_constants,
++    },
++    {
++        &CLSID_D2D1PointSpecular, L"Point-Specular", L"Stylize", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = point_specular_properties, .property_count = ARRAY_SIZE(point_specular_properties),
++        .shader = light_shader, .constant_count = 24,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_CLAMP,
++        .constants = point_specular_constants,
++    },
++    {
++        &CLSID_D2D1SpotDiffuse, L"Spot-Diffuse", L"Stylize", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = spot_diffuse_properties, .property_count = ARRAY_SIZE(spot_diffuse_properties),
++        .shader = light_shader, .constant_count = 24,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_CLAMP,
++        .constants = spot_diffuse_constants,
++    },
++    {
++        &CLSID_D2D1SpotSpecular, L"Spot-Specular", L"Stylize", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = spot_specular_properties, .property_count = ARRAY_SIZE(spot_specular_properties),
++        .shader = light_shader, .constant_count = 24,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_CLAMP,
++        .constants = spot_specular_constants,
++    },
++    {
++        &CLSID_D2D1Emboss, L"Emboss", L"Stylize", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = emboss_properties, .property_count = ARRAY_SIZE(emboss_properties),
++        .shader = emboss_shader, .constant_count = 12,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_CLAMP,
++        .constants = emboss_constants,
++    },
++    {
++        &CLSID_D2D1EdgeDetection, L"Edge Detection", L"Filter", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = edge_detection_properties, .property_count = ARRAY_SIZE(edge_detection_properties),
++        .shader = edge_detection_shader, .constant_count = 4 + 4 + 4 * (2 * D2D_EFFECT_EDGE_REACH + 3),
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_CLAMP,
++        .constants = edge_detection_constants,
++    },
++    {
++        &CLSID_D2D1Sharpen, L"Sharpen", L"Photo", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = sharpen_properties, .property_count = ARRAY_SIZE(sharpen_properties),
++        .shader = sharpen_shader, .constant_count = 8,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_CLAMP,
++        .constants = sharpen_constants,
++    },
++    {
++        &CLSID_D2D1Vignette, L"Vignette", L"Photo", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = vignette_properties, .property_count = ARRAY_SIZE(vignette_properties),
++        .shader = vignette_shader, .constant_count = 12,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = vignette_constants,
++    },
++    {
++        &CLSID_D2D1HighlightsShadows, L"Highlights and Shadows", L"Photo", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = highlights_and_shadows_properties, .property_count = ARRAY_SIZE(highlights_and_shadows_properties),
++        .shader = highlights_and_shadows_shader, .constant_count = 28,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_CLAMP,
++        .constants = highlights_and_shadows_constants,
++    },
++    {
++        &CLSID_D2D1Morphology, L"Morphology", L"Filter", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = morphology_properties, .property_count = ARRAY_SIZE(morphology_properties),
++        .shader = morphology_shader, .constant_count = 12,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT, .passes = 2,
++        .constants = morphology_constants,
++    },
++    {
++        &CLSID_D2D1ConvolveMatrix, L"Convolve Matrix", L"Filter", 1, {L"Source"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = convolve_matrix_properties, .property_count = ARRAY_SIZE(convolve_matrix_properties),
++        .shader = convolve_matrix_shader, .constant_count = 4 + 12 + D2D_EFFECT_KERNEL_MAX,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_LINEAR, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = convolve_matrix_constants,
++    },
++    {
++        &CLSID_D2D1Turbulence, L"Turbulence", L"Source", 0, {NULL},
++        D2D_SHADER_EFFECT_RECT,
++        .properties = turbulence_properties, .property_count = ARRAY_SIZE(turbulence_properties),
++        .shader = turbulence_shader, .constant_count = 4 + D2D_EFFECT_TURBULENCE_SIZE,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = turbulence_constants,
++    },
++    {
++        &CLSID_D2D1Tile, L"Tile", L"Transform", 1, {L"Source"},
++        D2D_SHADER_EFFECT_TILE,
++        .properties = tile_properties, .property_count = ARRAY_SIZE(tile_properties),
++        .shader = tile_shader, .constant_count = 8,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = tile_constants,
++    },
++    {
++        &CLSID_D2D1Atlas, L"Atlas", L"Transform", 1, {L"Source"},
++        D2D_SHADER_EFFECT_ATLAS,
++        .properties = atlas_properties, .property_count = ARRAY_SIZE(atlas_properties),
++        .shader = atlas_shader, .constant_count = 8,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = atlas_constants,
++    },
++    {
++        &CLSID_D2D1YCbCr, L"YCbCr", L"Color", 2, {L"Y", L"CbCr"},
++        D2D_SHADER_EFFECT_GROW,
++        .properties = ycbcr_properties, .property_count = ARRAY_SIZE(ycbcr_properties),
++        .shader = ycbcr_shader, .constant_count = 8,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_LINEAR, .address = D2D_EFFECT_ADDRESS_CLAMP,
++        .constants = ycbcr_constants,
++    },
++    {
++        &CLSID_D2D1Scale, L"Scale", L"Transform", 1, {L"Source"},
++        D2D_SHADER_EFFECT_MATRIX,
++        .properties = scale_properties, .property_count = ARRAY_SIZE(scale_properties),
++        .shader = matrix_shader, .constant_count = 20,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = scale_constants, .matrix = scale_matrix,
++    },
++    {
++        &CLSID_D2D12DAffineTransform, L"2D Affine Transform", L"Transform", 1, {L"Source"},
++        D2D_SHADER_EFFECT_MATRIX,
++        .properties = _2d_affine_transform_properties, .property_count = ARRAY_SIZE(_2d_affine_transform_properties),
++        .shader = matrix_shader, .constant_count = 20,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = _2d_affine_transform_constants, .matrix = _2d_affine_transform_matrix,
++    },
++    {
++        &CLSID_D2D1DpiCompensation, L"DPI Compensation", L"Transform", 1, {L"Source"},
++        D2D_SHADER_EFFECT_MATRIX,
++        .properties = dpi_compensation_properties, .property_count = ARRAY_SIZE(dpi_compensation_properties),
++        .shader = matrix_shader, .constant_count = 20,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = dpi_compensation_constants, .matrix = dpi_compensation_matrix,
++    },
++    {
++        &CLSID_D2D1Straighten, L"Straighten", L"Photo", 1, {L"Source"},
++        D2D_SHADER_EFFECT_MATRIX,
++        .properties = straighten_properties, .property_count = ARRAY_SIZE(straighten_properties),
++        .shader = matrix_shader, .constant_count = 20,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = straighten_constants, .matrix = straighten_matrix,
++    },
++    {
++        &CLSID_D2D13DTransform, L"3D Transform", L"Transform", 1, {L"Source"},
++        D2D_SHADER_EFFECT_MATRIX,
++        .properties = _3d_transform_properties, .property_count = ARRAY_SIZE(_3d_transform_properties),
++        .shader = matrix_shader, .constant_count = 20,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = _3d_transform_constants, .matrix = _3d_transform_matrix,
++    },
++    {
++        &CLSID_D2D13DPerspectiveTransform, L"3D Perspective Transform", L"Transform", 1, {L"Source"},
++        D2D_SHADER_EFFECT_MATRIX,
++        .properties = _3d_perspective_transform_properties, .property_count = ARRAY_SIZE(_3d_perspective_transform_properties),
++        .shader = matrix_shader, .constant_count = 20,
++        .filter = D2D1_FILTER_MIN_MAG_MIP_POINT, .address = D2D_EFFECT_ADDRESS_TRANSPARENT,
++        .constants = _3d_perspective_transform_constants, .matrix = _3d_perspective_transform_matrix,
++    },
++    {
++        &CLSID_D2D1Border, L"Border", L"Transform", 1, {L"Source"},
++        D2D_SHADER_EFFECT_BORDER,
++        .properties = border_properties, .property_count = ARRAY_SIZE(border_properties),
++    },
++    {
++        &CLSID_D2D1BitmapSource, L"Bitmap Source", L"Source", 0, {NULL},
++        D2D_SHADER_EFFECT_BITMAP,
++        .properties = bitmap_source_properties, .property_count = ARRAY_SIZE(bitmap_source_properties),
++    },
++    {
++        &CLSID_D2D1OpacityMetadata, L"Opacity Metadata", L"Color", 1, {L"Source"},
++        D2D_SHADER_EFFECT_PASS,
++        .properties = opacity_metadata_properties, .property_count = ARRAY_SIZE(opacity_metadata_properties),
++    },
++    {
++        &CLSID_D2D1ColorManagement, L"Color Management", L"Color", 1, {L"Source"},
++        D2D_SHADER_EFFECT_PASS,
++        .properties = color_management_properties, .property_count = ARRAY_SIZE(color_management_properties),
++    },
++    {
++        &CLSID_D2D1HdrToneMap, L"HDR Tone Map", L"Color", 1, {L"Source"},
++        D2D_SHADER_EFFECT_PASS,
++        .properties = hdr_tone_map_properties, .property_count = ARRAY_SIZE(hdr_tone_map_properties),
++    },
++    {
++        &CLSID_D2D1LookupTable3D, L"Lookup Table 3D", L"Color", 1, {L"Source"},
++        D2D_SHADER_EFFECT_PASS,
++        .properties = lookup_table_3d_properties, .property_count = ARRAY_SIZE(lookup_table_3d_properties),
++    },
++    {
++        &CLSID_D2D1Histogram, L"Histogram", L"Analysis", 1, {L"Source"},
++        D2D_SHADER_EFFECT_PASS,
++        .properties = histogram_properties, .property_count = ARRAY_SIZE(histogram_properties),
++    },
++};
++
++static const char d2d_shader_effect_head[] =
++    "cbuffer constants : register(b0)\n"
++    "{\n"
++    "    float4 c[COUNT];\n"
++    "};\n"
++    "\n"
++    "Texture2D t0 : register(t0);\n"
++    "Texture2D t1 : register(t1);\n"
++    "SamplerState s0 : register(s0);\n"
++    "SamplerState s1 : register(s1);\n"
++    "\n"
++    "static float4 g0, g1;\n"
++    "static float2 p;\n"
++    "\n"
++    "float4 at(float2 o)\n"
++    "{\n"
++    "    return t0.SampleLevel(s0, g0.xy + o * g0.zw, 0.0f);\n"
++    "}\n"
++    "\n"
++    "float4 at1(float2 o)\n"
++    "{\n"
++    "    return t1.SampleLevel(s1, g1.xy + o * g1.zw, 0.0f);\n"
++    "}\n"
++    "\n"
++    "float4 straight(float4 v)\n"
++    "{\n"
++    "    return v.a > 0.0f ? float4(v.rgb / v.a, v.a) : 0.0f;\n"
++    "}\n"
++    "\n"
++    "float4 premultiplied(float4 v)\n"
++    "{\n"
++    "    return float4(v.rgb * v.a, v.a);\n"
++    "}\n"
++    "\n";
++
++static const char d2d_shader_effect_foot[] =
++    "\n"
++    "float4 main(float4 position : SV_POSITION, float4 scene : SCENE_POSITION,\n"
++    "        float4 uv0 : TEXCOORD0, float4 uv1 : TEXCOORD1) : SV_Target\n"
++    "{\n"
++    "    g0 = uv0;\n"
++    "    g1 = uv1;\n"
++    "    p = scene.xy;\n"
++    "    return effect();\n"
++    "}\n";
++
++static const struct d2d_shader_effect *d2d_shader_effect_desc(struct d2d_effect_transform *transform)
++{
++    return d2d_shader_effect_values(transform->effect)->desc;
++}
++
++static void d2d_shader_effect_add(D2D1_RECT_L *rect, const D2D1_RECT_L *amount)
++{
++    if (d2d_rect_l_is_empty(rect) || d2d_rect_l_is_infinite(rect))
++        return;
++    d2d_rect_l_set(rect, d2d_long_add(rect->left, -amount->left), d2d_long_add(rect->top, -amount->top),
++            d2d_long_add(rect->right, amount->right), d2d_long_add(rect->bottom, amount->bottom));
++    if (d2d_rect_l_is_empty(rect))
++        d2d_rect_l_set(rect, 0, 0, 0, 0);
++}
++
++/* Where the matrix takes a part of the output from, and two pixels more for the filters. */
++static void d2d_shader_effect_map_matrix_back(struct d2d_effect_transform *transform, const D2D1_RECT_L *output,
++        D2D1_RECT_L *input)
++{
++    double min_x = INFINITY, min_y = INFINITY, max_x = -INFINITY, max_y = -INFINITY, x, y, w, v;
++    const float *c = (const float *)transform->constants + 4;
++    unsigned int i;
++
++    d2d_rect_l_set_infinite(input);
++    if (transform->constants_size < 16 * sizeof(*c) || d2d_rect_l_is_infinite(output))
++        return;
++    for (i = 0; i < 4; ++i)
++    {
++        x = i & 1 ? output->right : output->left;
++        y = i & 2 ? output->bottom : output->top;
++        /* where it goes behind the eye, all of the input may be wanted */
++        if (!((w = c[8] * x + c[9] * y + c[10]) > 1.0e-6))
++            return;
++        v = (c[0] * x + c[1] * y + c[2]) / w;
++        min_x = min(min_x, v);
++        max_x = max(max_x, v);
++        v = (c[4] * x + c[5] * y + c[6]) / w;
++        min_y = min(min_y, v);
++        max_y = max(max_y, v);
++    }
++    d2d_rect_l_set(input, d2d_long_add(d2d_long_floor(min_x), -2), d2d_long_add(d2d_long_floor(min_y), -2),
++            d2d_long_add(d2d_long_ceil(max_x), 2), d2d_long_add(d2d_long_ceil(max_y), 2));
++}
++
++static void d2d_shader_effect_map_output_rect(struct d2d_effect_transform *transform,
++        const D2D1_RECT_L *output_rect, D2D1_RECT_L *input_rects)
++{
++    const struct d2d_shader_effect *desc = d2d_shader_effect_desc(transform);
++    unsigned int i;
++
++    for (i = 0; i < transform->input_count; ++i)
++        input_rects[i] = *output_rect;
++    if (!transform->input_count)
++        return;
++
++    switch (desc->kind)
++    {
++        case D2D_SHADER_EFFECT_TILE:
++            input_rects[0] = transform->rect;
++            break;
++        case D2D_SHADER_EFFECT_ATLAS:
++            if (!d2d_rect_l_is_infinite(&input_rects[0]))
++                d2d_rect_l_offset(&input_rects[0], transform->rect.left, transform->rect.top);
++            break;
++        case D2D_SHADER_EFFECT_MATRIX:
++            d2d_shader_effect_map_matrix_back(transform, output_rect, &input_rects[0]);
++            break;
++        default:
++            d2d_shader_effect_add(&input_rects[0], &transform->reach);
++            break;
++    }
++}
++
++/* The matrix is of the picture in DIPs; the shader takes pixels of the output to the input. */
++static void d2d_shader_effect_map_matrix(struct d2d_effect_transform *transform, const D2D1_RECT_L *input,
++        float *c, D2D1_RECT_L *output)
++{
++    static const unsigned int kept[3] = {0, 1, 3};
++    float scale[4] = {1.0f, 1.0f, 1.0f, 1.0f}, m[16];
++    double h[3][3], inverse[3][3], det, x, y, w;
++    double min_x = INFINITY, min_y = INFINITY, max_x = -INFINITY, max_y = -INFINITY;
++    D2D1_RECT_F size;
++    unsigned int i, j;
++
++    d2d_effect_impl_get_scale(transform->effect, &scale[0], &scale[1]);
++    size.left = input->left / scale[0];
++    size.top = input->top / scale[1];
++    size.right = input->right / scale[0];
++    size.bottom = input->bottom / scale[1];
++    d2d_matrix_4x4_identity(m);
++    d2d_shader_effect_desc(transform)->matrix(transform->effect, &size, m);
++
++    /* what is flat stays flat: the third row and column are not needed */
++    for (i = 0; i < 3; ++i)
++    {
++        for (j = 0; j < 3; ++j)
++            h[i][j] = m[4 * kept[i] + kept[j]] * scale[kept[j]] / scale[kept[i]];
++    }
++    for (i = 0; i < 3; ++i)
++    {
++        for (j = 0; j < 3; ++j)
++            inverse[j][i] = h[(i + 1) % 3][(j + 1) % 3] * h[(i + 2) % 3][(j + 2) % 3]
++                    - h[(i + 1) % 3][(j + 2) % 3] * h[(i + 2) % 3][(j + 1) % 3];
++    }
++    det = h[0][0] * inverse[0][0] + h[0][1] * inverse[1][0] + h[0][2] * inverse[2][0];
++    memset(c, 0, 12 * sizeof(*c));
++    d2d_rect_l_set(output, 0, 0, 0, 0);
++    if (!isfinite(det) || det == 0.0 || d2d_rect_l_is_empty(input))
++        return;
++    /* row i is what the x, the y and the w of the input take of the output's x, y and 1 */
++    for (i = 0; i < 3; ++i)
++    {
++        for (j = 0; j < 3; ++j)
++            c[4 * i + j] = inverse[j][i] / det;
++    }
++
++    if (d2d_rect_l_is_infinite(input))
++    {
++        d2d_rect_l_set_infinite(output);
++        return;
++    }
++    /* half a pixel around it is still partly covered */
++    for (i = 0; i < 4; ++i)
++    {
++        x = i & 1 ? input->right + 0.5 : input->left - 0.5;
++        y = i & 2 ? input->bottom + 0.5 : input->top - 0.5;
++        w = x * h[0][2] + y * h[1][2] + h[2][2];
++        if (!(w > 1.0e-6))
++        {
++            /* a corner is behind the eye */
++            d2d_rect_l_set_infinite(output);
++            return;
++        }
++        det = (x * h[0][0] + y * h[1][0] + h[2][0]) / w;
++        min_x = min(min_x, det);
++        max_x = max(max_x, det);
++        det = (x * h[0][1] + y * h[1][1] + h[2][1]) / w;
++        min_y = min(min_y, det);
++        max_y = max(max_y, det);
++    }
++    d2d_rect_l_set(output, d2d_long_ceil(min_x - 0.5), d2d_long_ceil(min_y - 0.5),
++            d2d_long_add(d2d_long_floor(max_x - 0.5), 1), d2d_long_add(d2d_long_floor(max_y - 0.5), 1));
++    if (d2d_rect_l_is_empty(output))
++        d2d_rect_l_set(output, 0, 0, 0, 0);
++}
++
++static void d2d_shader_effect_map_input_rects(struct d2d_effect_transform *transform,
++        const D2D1_RECT_L *input_rects, D2D1_RECT_L *output_rect)
++{
++    const struct d2d_shader_effect *desc = d2d_shader_effect_desc(transform);
++    float constants[20];
++    unsigned int i;
++
++    if (desc->kind == D2D_SHADER_EFFECT_RECT)
++    {
++        *output_rect = transform->rect;
++        return;
++    }
++
++    /* the shader may want to know where its input ends */
++    memcpy(constants, transform->constants, min(sizeof(constants), transform->constants_size));
++    constants[0] = input_rects[0].left;
++    constants[1] = input_rects[0].top;
++    constants[2] = input_rects[0].right;
++    constants[3] = input_rects[0].bottom;
++
++    *output_rect = input_rects[0];
++    switch (desc->kind)
++    {
++        case D2D_SHADER_EFFECT_TILE:
++            if (d2d_rect_l_is_empty(&transform->rect) || d2d_rect_l_is_empty(output_rect))
++                d2d_rect_l_set(output_rect, 0, 0, 0, 0);
++            else
++                d2d_rect_l_set_infinite(output_rect);
++            break;
++        case D2D_SHADER_EFFECT_ATLAS:
++            d2d_rect_l_intersect(output_rect, &transform->rect);
++            if (d2d_rect_l_is_empty(output_rect))
++                d2d_rect_l_set(output_rect, 0, 0, 0, 0);
++            else
++                d2d_rect_l_offset(output_rect, -transform->rect.left, -transform->rect.top);
++            break;
++        case D2D_SHADER_EFFECT_MATRIX:
++            d2d_shader_effect_map_matrix(transform, &input_rects[0], &constants[4], output_rect);
++            /* a picture straightened within its size does not grow */
++            if (IsEqualGUID(desc->clsid, &CLSID_D2D1Straighten) && d2d_shader_effect_uint(transform->effect, 1))
++                *output_rect = input_rects[0];
++            break;
++        default:
++            for (i = 1; desc->joined && i < transform->input_count; ++i)
++                d2d_rect_l_union(output_rect, &input_rects[i]);
++            d2d_shader_effect_add(output_rect, &transform->growth);
++            break;
++    }
++    if (IsEqualGUID(desc->clsid, &CLSID_D2D1YCbCr))
++    {
++        constants[4] = (float)(input_rects[1].right - input_rects[1].left)
++                / max(input_rects[0].right - input_rects[0].left, 1);
++        constants[5] = (float)(input_rects[1].bottom - input_rects[1].top)
++                / max(input_rects[0].bottom - input_rects[0].top, 1);
++    }
++    d2d_effect_transform_update_constants(transform, constants, min(sizeof(constants), transform->constants_size));
++}
++
++static const struct d2d_effect_transform_ops d2d_shader_effect_transform_ops =
++{
++    d2d_shader_effect_map_output_rect,
++    d2d_shader_effect_map_input_rects,
++};
++
++static HRESULT d2d_shader_effect_init(struct d2d_effect_impl *effect)
++{
++    const struct d2d_shader_effect *desc = d2d_shader_effect_values(effect)->desc;
++    struct d2d_effect_transform *transform;
++    ID2D1TransformNode *node, *last = NULL;
++    unsigned int i;
++    HRESULT hr;
++    size_t size;
++    char *code;
++    GUID id;
++
++    if (desc->kind == D2D_SHADER_EFFECT_PASS)
++        return ID2D1TransformGraph_SetPassthroughGraph(effect->graph, 0);
++    if (!desc->shader)
++        return S_OK;
++
++    /* the shader goes by the name of the effect, with a number of ours in it */
++    id = *desc->clsid;
++    id.Data1 ^= 0x6e697373;
++    size = strlen(d2d_shader_effect_head) + strlen(desc->shader) + strlen(d2d_shader_effect_foot) + 128;
++    if (!(code = malloc(size)))
++        return E_OUTOFMEMORY;
++    snprintf(code, size, "#define COUNT %u\n#define TABLE_MAX %u\n%s%s%s", (desc->constant_count + 3) / 4,
++            D2D_EFFECT_TABLE_MAX, d2d_shader_effect_head, desc->shader, d2d_shader_effect_foot);
++
++    for (i = 0, hr = S_OK; i < max(desc->passes, 1) && SUCCEEDED(hr); ++i)
++    {
++        if (FAILED(hr = d2d_effect_impl_add_transform(effect, desc->input_count, &d2d_shader_effect_transform_ops,
++                &id, code, &transform)))
++            break;
++        transform->own_shader_id = id;
++        transform->shader_id = &transform->own_shader_id;
++        transform->effect = effect;
++        d2d_effect_transform_set_sampling(transform, desc->filter, desc->address);
++
++        node = (ID2D1TransformNode *)&transform->ID2D1DrawTransform_iface;
++        if (max(desc->passes, 1) == 1)
++        {
++            hr = ID2D1TransformGraph_SetSingleTransformNode(effect->graph, node);
++        }
++        else if (SUCCEEDED(hr = ID2D1TransformGraph_AddNode(effect->graph, node)))
++        {
++            hr = last ? ID2D1TransformGraph_ConnectNode(effect->graph, last, node, 0)
++                    : ID2D1TransformGraph_ConnectToEffectInput(effect->graph, 0, node, 0);
++            if (SUCCEEDED(hr))
++                hr = ID2D1TransformGraph_SetOutputNode(effect->graph, node);
++            last = node;
++        }
++    }
++    free(code);
++    return hr;
++}
++
++static HRESULT d2d_shader_effect_prepare_border(struct d2d_effect_impl *effect)
++{
++    ID2D1BorderTransform *border;
++    HRESULT hr;
++
++    ID2D1TransformGraph_Clear(effect->graph);
++    if (FAILED(hr = ID2D1EffectContext_CreateBorderTransform(effect->effect_context,
++            d2d_shader_effect_uint(effect, 0), d2d_shader_effect_uint(effect, 1), &border)))
++        return hr;
++    hr = ID2D1TransformGraph_SetSingleTransformNode(effect->graph, (ID2D1TransformNode *)border);
++    ID2D1BorderTransform_Release(border);
++    return hr;
++}
++
++/* A picture of WIC's: it becomes a bitmap, which is what the graph gives. */
++static HRESULT d2d_shader_effect_prepare_bitmap(struct d2d_effect_impl *effect)
++{
++    struct d2d_shader_effect_values *values = d2d_shader_effect_values(effect);
++    const float *scale = d2d_shader_effect_floats(effect, 1);
++    IWICFormatConverter *converter = NULL;
++    IWICImagingFactory *factory = NULL;
++    IWICBitmapSource *source = NULL;
++    D2D1_BITMAP_PROPERTIES1 desc;
++    double dpi_x, dpi_y;
++    ID2D1Bitmap1 *bitmap;
++    HRESULT hr;
++
++    d2d_transform_graph_set_image(effect->graph, NULL);
++    if (!values->objects[0].data)
++        return S_OK;
++    if (d2d_shader_effect_uint(effect, 5) > 1)
++        FIXME("Orientation %u is not applied.\n", d2d_shader_effect_uint(effect, 5));
++
++    if (FAILED(hr = IUnknown_QueryInterface((IUnknown *)values->objects[0].data, &IID_IWICBitmapSource,
++            (void **)&source)))
++        return hr;
++    if (SUCCEEDED(hr = CoCreateInstance(&CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER,
++            &IID_IWICImagingFactory, (void **)&factory))
++            && SUCCEEDED(hr = IWICImagingFactory_CreateFormatConverter(factory, &converter))
++            && SUCCEEDED(hr = IWICFormatConverter_Initialize(converter, source, &GUID_WICPixelFormat32bppPBGRA,
++            WICBitmapDitherTypeNone, NULL, 0.0, WICBitmapPaletteTypeCustom)))
++    {
++        memset(&desc, 0, sizeof(desc));
++        desc.pixelFormat.format = DXGI_FORMAT_B8G8R8A8_UNORM;
++        desc.pixelFormat.alphaMode = D2D1_ALPHA_MODE_PREMULTIPLIED;
++        desc.dpiX = desc.dpiY = 96.0f;
++        if (d2d_shader_effect_uint(effect, 3) && SUCCEEDED(IWICBitmapSource_GetResolution(source, &dpi_x, &dpi_y))
++                && dpi_x > 0.0 && dpi_y > 0.0)
++        {
++            desc.dpiX = dpi_x;
++            desc.dpiY = dpi_y;
++        }
++        /* a bitmap is as large as its resolution makes it */
++        if (scale[0] > 0.0f && scale[1] > 0.0f)
++        {
++            desc.dpiX /= scale[0];
++            desc.dpiY /= scale[1];
++        }
++        if (SUCCEEDED(hr = d2d_effect_context_create_bitmap(effect->effect_context,
++                (IWICBitmapSource *)converter, &desc, &bitmap)))
++        {
++            d2d_transform_graph_set_image(effect->graph, (ID2D1Image *)bitmap);
++            ID2D1Bitmap1_Release(bitmap);
++        }
++    }
++    if (converter)
++        IWICFormatConverter_Release(converter);
++    if (factory)
++        IWICImagingFactory_Release(factory);
++    IWICBitmapSource_Release(source);
++    return hr;
++}
++
++static HRESULT d2d_shader_effect_prepare(struct d2d_effect_impl *effect)
++{
++    const struct d2d_shader_effect *desc = d2d_shader_effect_values(effect)->desc;
++    unsigned int i, count = (desc->constant_count + 3) & ~3u;
++    float *constants;
++    HRESULT hr = S_OK;
++
++    if (desc->kind == D2D_SHADER_EFFECT_BORDER)
++        return d2d_shader_effect_prepare_border(effect);
++    if (desc->kind == D2D_SHADER_EFFECT_BITMAP)
++        return d2d_shader_effect_prepare_bitmap(effect);
++    if (desc->kind == D2D_SHADER_EFFECT_PASS && desc->property_count)
++        FIXME("Effect %s gives its input as it is.\n", debugstr_w(desc->name));
++
++    for (i = 0; i < effect->transform_count && SUCCEEDED(hr); ++i)
++    {
++        struct d2d_effect_transform *transform = effect->transforms[i];
++
++        if (!(constants = calloc(count, sizeof(*constants))))
++            return E_OUTOFMEMORY;
++        d2d_rect_l_set(&transform->reach, 0, 0, 0, 0);
++        d2d_rect_l_set(&transform->growth, 0, 0, 0, 0);
++        d2d_effect_transform_set_sampling(transform, desc->filter, desc->address);
++        if (desc->constants)
++            desc->constants(effect, transform, constants + 4);
++        hr = d2d_effect_transform_set_constants(transform, constants, count * sizeof(*constants));
++        free(constants);
++    }
++    return hr;
++}
++
++static void d2d_shader_effect_cleanup(struct d2d_effect_impl *effect)
++{
++    struct d2d_shader_effect_values *values = d2d_shader_effect_values(effect);
++    unsigned int i, offset;
++
++    for (i = 0; i < values->desc->property_count; ++i)
++    {
++        offset = d2d_shader_effect_offset(values->desc, i);
++        if (values->desc->properties[i].type == D2D1_PROPERTY_TYPE_BLOB)
++            free(values->objects[offset].data);
++        else if (d2d_shader_property_is_object(values->desc->properties[i].type) && values->objects[offset].data)
++            IUnknown_Release((IUnknown *)values->objects[offset].data);
++    }
++}
++
++static const struct d2d_effect_impl_ops d2d_shader_effect_ops =
++{
++    d2d_shader_effect_init,
++    d2d_shader_effect_prepare,
++    d2d_shader_effect_cleanup,
++};
++
++static HRESULT d2d_shader_effect_create(const struct d2d_shader_effect *desc, IUnknown **effect)
++{
++    struct d2d_shader_effect_values values;
++    const struct d2d_shader_property *prop;
++    unsigned int i, offset;
++    HRESULT hr = S_OK;
++
++    memset(&values, 0, sizeof(values));
++    values.desc = desc;
++    for (i = 0; i < desc->property_count && SUCCEEDED(hr); ++i)
++    {
++        prop = &desc->properties[i];
++        offset = d2d_shader_effect_offset(desc, i);
++        if (prop->type == D2D1_PROPERTY_TYPE_BLOB)
++        {
++            if (!prop->count)
++                continue;
++            if (!(values.objects[offset].data = malloc(prop->count * sizeof(float))))
++                hr = E_OUTOFMEMORY;
++            else
++                memcpy(values.objects[offset].data, prop->value.f, prop->count * sizeof(float));
++            values.objects[offset].size = prop->count * sizeof(float);
++        }
++        else if (!d2d_shader_property_is_object(prop->type))
++        {
++            assert(offset + d2d_shader_property_size(prop->type) <= D2D_EFFECT_VALUES_MAX);
++            memcpy(&values.values.u[offset], prop->value.u, d2d_shader_property_size(prop->type) * sizeof(float));
++        }
++    }
++    if (SUCCEEDED(hr))
++        hr = d2d_effect_create_impl(effect, &d2d_shader_effect_ops, &values, sizeof(values));
++    if (FAILED(hr))
++    {
++        for (i = 0; i < ARRAY_SIZE(values.objects); ++i)
++            free(values.objects[i].data);
++    }
++    return hr;
++}
++
++/* A factory is not told what to make either. */
++#define D2D_SHADER_EFFECT_FACTORIES \
++    X(0) X(1) X(2) X(3) X(4) X(5) X(6) X(7) X(8) X(9) X(10) X(11) X(12) X(13) X(14) X(15) X(16) X(17) X(18) X(19) \
++    X(20) X(21) X(22) X(23) X(24) X(25) X(26) X(27) X(28) X(29) X(30) X(31) X(32) X(33) X(34) X(35) X(36) X(37) \
++    X(38) X(39) X(40) X(41) X(42) X(43) X(44) X(45) X(46) X(47) X(48) X(49) X(50) X(51) X(52) X(53) X(54) X(55)
++#define X(n) \
++    static HRESULT __stdcall d2d_shader_effect_create_##n(IUnknown **effect) \
++    { \
++        return d2d_shader_effect_create(&d2d_shader_effects[min(n, ARRAY_SIZE(d2d_shader_effects) - 1)], effect); \
++    }
++D2D_SHADER_EFFECT_FACTORIES
++#undef X
++
++static HRESULT d2d_shader_effect_register(struct d2d_factory *factory, const struct d2d_shader_effect *desc,
++        PD2D1_EFFECT_FACTORY create)
++{
++    static const PD2D1_PROPERTY_SET_FUNCTION set[] =
++    {
++#define X(n) d2d_shader_effect_set_##n,
++        D2D_SHADER_EFFECT_PROPERTIES
++#undef X
++    };
++    static const PD2D1_PROPERTY_GET_FUNCTION get[] =
++    {
++#define X(n) d2d_shader_effect_get_##n,
++        D2D_SHADER_EFFECT_PROPERTIES
++#undef X
++    };
++    static const WCHAR *const types[] =
++    {
++        [D2D1_PROPERTY_TYPE_BOOL] = L"bool",
++        [D2D1_PROPERTY_TYPE_UINT32] = L"uint32",
++        [D2D1_PROPERTY_TYPE_INT32] = L"int32",
++        [D2D1_PROPERTY_TYPE_FLOAT] = L"float",
++        [D2D1_PROPERTY_TYPE_VECTOR2] = L"vector2",
++        [D2D1_PROPERTY_TYPE_VECTOR3] = L"vector3",
++        [D2D1_PROPERTY_TYPE_VECTOR4] = L"vector4",
++        [D2D1_PROPERTY_TYPE_BLOB] = L"blob",
++        [D2D1_PROPERTY_TYPE_IUNKNOWN] = L"iunknown",
++        [D2D1_PROPERTY_TYPE_ENUM] = L"enum",
++        [D2D1_PROPERTY_TYPE_MATRIX_3X2] = L"matrix3x2",
++        [D2D1_PROPERTY_TYPE_MATRIX_4X4] = L"matrix4x4",
++        [D2D1_PROPERTY_TYPE_COLOR_CONTEXT] = L"colorcontext",
++    };
++    D2D1_PROPERTY_BINDING bindings[ARRAY_SIZE(set)];
++    WCHAR xml[4096];
++    unsigned int i;
++    int length;
++
++    assert(desc->property_count <= ARRAY_SIZE(set));
++
++    length = swprintf(xml, ARRAY_SIZE(xml), L"<?xml version='1.0'?><Effect>"
++            "<Property name='DisplayName' type='string' value='%s'/>"
++            "<Property name='Author' type='string' value='The Wine Project'/>"
++            "<Property name='Category' type='string' value='%s'/>"
++            "<Property name='Description' type='string' value='%s'/>"
++            "<Inputs minimum='%u' maximum='%u'>",
++            desc->name, desc->category, desc->name, desc->input_count, desc->input_count);
++    for (i = 0; i < desc->input_count; ++i)
++        length += swprintf(xml + length, ARRAY_SIZE(xml) - length, L"<Input name='%s'/>", desc->inputs[i]);
++    length += swprintf(xml + length, ARRAY_SIZE(xml) - length, L"</Inputs>");
++    for (i = 0; i < desc->property_count; ++i)
++    {
++        length += swprintf(xml + length, ARRAY_SIZE(xml) - length, L"<Property name='%s' type='%s'/>",
++                desc->properties[i].name, types[desc->properties[i].type]);
++        bindings[i].propertyName = desc->properties[i].name;
++        bindings[i].setFunction = set[i];
++        bindings[i].getFunction = get[i];
++    }
++    swprintf(xml + length, ARRAY_SIZE(xml) - length, L"</Effect>");
++
++    return d2d_factory_register_builtin_effect(factory, desc->clsid, xml, bindings, desc->property_count, create);
++}
++
++void d2d_shader_effects_init(struct d2d_factory *factory)
++{
++    static const PD2D1_EFFECT_FACTORY create[] =
++    {
++#define X(n) d2d_shader_effect_create_##n,
++        D2D_SHADER_EFFECT_FACTORIES
++#undef X
++    };
++    unsigned int i;
++    HRESULT hr;
++
++    assert(ARRAY_SIZE(d2d_shader_effects) <= ARRAY_SIZE(create));
++
++    for (i = 0; i < ARRAY_SIZE(d2d_shader_effects); ++i)
++    {
++        if (FAILED(hr = d2d_shader_effect_register(factory, &d2d_shader_effects[i], create[i])))
++            WARN("Failed to register the effect %s, hr %#lx.\n", debugstr_w(d2d_shader_effects[i].name), hr);
++    }
++}
+--- a/dlls/d2d1/effect_render.c
++++ b/dlls/d2d1/effect_render.c
+@@ -633,8 +633,8 @@ static HRESULT d2d_effect_renderer_effect_bounds(struct d2d_effect_renderer *ren
+     ++renderer->depth;
+     if (graph->passthrough)
+     {
+-        hr = d2d_effect_renderer_image_bounds(renderer, graph->passthrough_input < effect->input_count
+-                ? effect->inputs[graph->passthrough_input] : NULL, bounds);
++        hr = d2d_effect_renderer_image_bounds(renderer, graph->image ? graph->image
++                : graph->passthrough_input < effect->input_count ? effect->inputs[graph->passthrough_input] : NULL, bounds);
+     }
+     else if (graph->output)
+     {
+@@ -1005,8 +1005,8 @@ static HRESULT d2d_effect_renderer_render_effect(struct d2d_effect_renderer *ren
+     ++renderer->depth;
+     if (graph->passthrough)
+     {
+-        hr = d2d_effect_renderer_render_image(renderer, graph->passthrough_input < effect->input_count
+-                ? effect->inputs[graph->passthrough_input] : NULL, rect, image);
++        hr = d2d_effect_renderer_render_image(renderer, graph->image ? graph->image
++                : graph->passthrough_input < effect->input_count ? effect->inputs[graph->passthrough_input] : NULL, rect, image);
+     }
+     else
+     {
+@@ -1147,7 +1147,7 @@ HRESULT d2d_device_context_draw_effect(struct d2d_device_context *context, struc
+     if (context->effect_depth >= D2D_EFFECT_MAX_LIST_DEPTH)
+     {
+         WARN("Effect %p is nested too deep in command lists, or in itself.\n", effect);
+-        return D2DERR_CYCLIC_GRAPH;
++        return D2DERR_INVALID_GRAPH_CONFIGURATION;
+     }
+     ++context->effect_depth;
+ 

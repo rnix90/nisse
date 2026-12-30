@@ -31,7 +31,7 @@ Each part ends with a probe whose answers were measured on Windows, and with the
 5. **Timing.** When a commit is on the screen and when the next frame is due. Chromium paces video and scrolling by it.
 6. **Speed.** One picture that fills the window and hides all below it goes to the screen without being copied twice. Measured with a video and with scrolling, on the living room computer when
    it is free, and on a computer without a graphics card.
-7. **Direct2D's effects** (blur, color, cross fade, shadow). Wine has none at all, and it shows in the composition too. Affinity and Adobe's programs use them. Last, because nothing waits for it
+7. **Direct2D's effects** (blur, color, cross fade, shadow; built 2026-12-30, patches 0056 and 0057). Wine has none at all, and it shows in the composition too. Affinity and Adobe's programs use them. Last, because nothing waits for it
    yet that we know of.
 
 ## What stays as it is

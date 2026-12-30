@@ -135,5 +135,8 @@ page was drawn (N-927q) was all between .NET and the old web control its dialogs
 **Wine's own tests are run now too**, with the package before and the one with the patches: more than two million checks of the old web control, JavaScript, windows, messages and drawing.
 They found three faults in nisse's patches that the own probes had not, all fixed the same day: a closed page was kept alive, `DocumentCompleted` came after `onload`, and the order of child
 windows was told too late.
-The design for that is `docs/superpowers/specs/2026-12-30-nisse-directcomposition-design.md` (N-927q). A gap found on the way: Direct2D of Wine has no effects at all (blur, color, cross fade),
-which Affinity and Adobe's programs use; it is part 7 of that design.
+The design for that is `docs/superpowers/specs/2026-12-30-nisse-directcomposition-design.md` (N-927q).
+
+**Direct2D draws what Windows' does (part 7, 2026-12-30).** Windows has 66 effects, from blur to light and turbulence; a program could make 20 of them in Wine and saw 10. Now 65 can be made;
+four of them (color management, HDR tone mapping, tables of three dimensions, histograms) still give their input as it is. How: 127 pictures were drawn on Windows, and the formulas were found from public standards of the W3C and from the measured colors. Two are only close (Brightness, HighlightsShadows).
+Smooth edges, dashes and layers come from the wine-altars project; four reviewers read its 8,700 lines, and 13 mistakes they found are fixed, one of which let a program hang for ever.

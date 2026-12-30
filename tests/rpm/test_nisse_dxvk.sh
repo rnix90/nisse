@@ -25,6 +25,6 @@ echo "size: $(du -h "$rpmf" | cut -f1), installed $(($(rpm -qp --qf '%{SIZE}' "$
 if [ "${1:-}" = --live ]; then
     w="$(mktemp -d -p "$HOME")"; trap 'rm -rf "$w"' EXIT
     rpm2cpio "$rpmf" | (cd "$w" && cpio -idm --quiet)
-    PROBE_DXVK="$w$d" bash tools/wine/probes.sh "${2:?--live needs the folder of the engine}" "$w/work" compswap effects dctree dcsurface dchandle && ok "swap chains for composition, and surfaces, as on Windows" || bad "the probes"
+    PROBE_DXVK="$w$d" bash tools/wine/probes.sh "${2:?--live needs the folder of the engine}" "$w/work" compswap effects d2dedge d2deffect dctree dcsurface dchandle && ok "swap chains for composition, and surfaces, as on Windows" || bad "the probes"
 fi
 [ "$fail" = 0 ] && { echo "PASS: nisse-dxvk"; exit 0; } || { echo "FAILED: $fail"; exit 1; }
