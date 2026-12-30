@@ -53,13 +53,13 @@ flip discard, 2 buffers:
   present 00000000
   presents 00000000 5
 what it tells of itself:
-  window 887a0001 0000000000000000
-  full screen 00000000 0 0000000000000000
+  window 887a0001 none
+  full screen 00000000 0 none
   to full screen 887a0001
   to no full screen 887a0001
   output 887a0004
   description 00000000 64x32 format 87 buffers 2 alpha 1 flags 40
-  old description 00000000 64x32 window 0000000000000000 windowed 1
+  old description 00000000 64x32 window none windowed 1
   device 00000000 1
   core window 887a0001
   matrix 00000000 1 0 0 1 0 0

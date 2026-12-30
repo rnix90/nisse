@@ -1,0 +1,431 @@
+devices:
+  as IUnknown 80004002
+  of CreateDevice      Device
+  as IUnknown 80004002
+  of CreateDevice2     Device Device2 DesktopDevice DeviceDebug
+  as IUnknown 80004002
+  of CreateDevice3     Device Device2 DesktopDevice Device3 DeviceDebug
+  1 as a desktop device 80004002
+  2 as a device 00000000
+  2 as a device 2 80004002
+  2 as a device 3 80004002
+  a desktop device     Device Device2 DesktopDevice DeviceDebug
+  3 without a graphics device 00000000
+  1 without a graphics device 00000000
+target 00000000
+a second one 88980800
+one below the children 00000000
+nothing composed yet
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+something, and nothing again
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+added 00000000
+not committed
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+a red square
+  |rrrrmmmm|
+  |rrrrmmmm|
+  |rrrrmmmm|
+  |rrrrmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+moved, not committed
+  |rrrrmmmm|
+  |rrrrmmmm|
+  |rrrrmmmm|
+  |rrrrmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+moved
+  |mmmmmmmm|
+  |mmrrrrmm|
+  |mmrrrrmm|
+  |mmrrrrmm|
+  |mmrrrrmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+presented yellow, without a commit
+  |mmmmmmmm|
+  |mmyyyymm|
+  |mmyyyymm|
+  |mmyyyymm|
+  |mmyyyymm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+moved by 16, 8 and scaled by 1.5, 0.5
+  |mmmmmmmm|
+  |mmrrrrrr|
+  |mmrrrrrr|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+scaled by a half and moved by 8, 16 in the matrix
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmrrmmm|
+  |mmmrrmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+turned by a right angle, white corner
+  |mmmmmmmm|
+  |mmggwwmm|
+  |mmggwwmm|
+  |mmggggmm|
+  |mmggggmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+clipped to 8..24, 0..24, moved by 8, 8
+  |mmmmmmmm|
+  |mmwgmmmm|
+  |mmwgmmmm|
+  |mmggmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+and scaled by 2
+  |mmmmmmmm|
+  |mmmwwggm|
+  |mmmwwggm|
+  |mmmwwggm|
+  |mmmwwggm|
+  |mmmggggm|
+  |mmmggggm|
+  |mmmmmmmm|
+a child is clipped too
+  |mmmmmmmm|
+  |mmwgmmmm|
+  |mmwgmmmm|
+  |mmgbmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+a clip object
+  |mmmmmmmm|
+  |mwwgmmmm|
+  |mwwgmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+changed, not committed
+  |mmmmmmmm|
+  |mwwgmmmm|
+  |mwwgmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+changed
+  |mmmmmmmm|
+  |mwmmmmmm|
+  |mwmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+no clip
+  |mmmmmmmm|
+  |mwwggmmm|
+  |mwwggmmm|
+  |mggbbbbm|
+  |mggbbbbm|
+  |mmmbbbbm|
+  |mmmbbbbm|
+  |mmmmmmmm|
+red, green, blue added above nothing
+  |rrrrmmmm|
+  |rrrrgmmm|
+  |rrrrgbmm|
+  |rrrrgbmm|
+  |mggggbmm|
+  |mmbbbbmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+added below nothing
+  |rrrrmmmm|
+  |rwwggmmm|
+  |rwbbbbmm|
+  |rgbbbbmm|
+  |mgbbbbmm|
+  |mmbbbbmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+red above green
+  |rrrrmmmm|
+  |rrrrgmmm|
+  |rrbbbbmm|
+  |rrbbbbmm|
+  |mgbbbbmm|
+  |mmbbbbmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+red below blue
+  |rrrrmmmm|
+  |rrrrgmmm|
+  |rrbbbbmm|
+  |rrbbbbmm|
+  |mgbbbbmm|
+  |mmbbbbmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+the root has a picture of its own
+  |rrrrcccc|
+  |rrrrgccc|
+  |rrbbbbcc|
+  |rrbbbbcc|
+  |cgbbbbcc|
+  |ccbbbbcc|
+  |cccccccc|
+  |cccccccc|
+half red over green and over the window
+  |ww2244mm|
+  |ww2244mm|
+  |gg2244mm|
+  |gg2244mm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+the same without alpha
+  |ww2222mm|
+  |ww2222mm|
+  |gg2222mm|
+  |gg2222mm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+a hole
+  |wwccmmmm|
+  |wwccmmmm|
+  |ggggmmmm|
+  |ggggmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+a group
+  |rrrrmmmm|
+  |rrrrmmmm|
+  |rrwwggmm|
+  |rrwwggmm|
+  |mmggggmm|
+  |mmggggmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+not opaque at all
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+half opaque
+  |4444mmmm|
+  |4444mmmm|
+  |444422mm|
+  |444422mm|
+  |mm2222mm|
+  |mm2222mm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+each by itself
+  |4444mmmm|
+  |4444mmmm|
+  |444422mm|
+  |444422mm|
+  |mm2222mm|
+  |mm2222mm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+three on top of each other: moved, halved, doubled
+  |mmmmmmmm|
+  |mm????mm|
+  |mmrrrrmm|
+  |mmrrrrmm|
+  |mmrrrrmm|
+  |mm????mm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+another parent for the place 00000000
+placed by it
+  |mmmmmmmm|
+  |mm????mm|
+  |mmrrrrmm|
+  |mmrrrrmm|
+  |mmrrrrmm|
+  |mm????mm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+halved around 16, 16
+  |mmmmmmmm|
+  |mwgmmmmm|
+  |mggmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+then moved by 8, 16
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmwgmmmm|
+  |mmggmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+moved, then halved
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |m???mmmm|
+  |m?g?mmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+turned by 90 degrees
+  |ggwwmmmm|
+  |ggwwmmmm|
+  |ggggmmmm|
+  |ggggmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+moved by an effect group
+  |mmmmmmmm|
+  |mmmwwggm|
+  |mmmwwggm|
+  |mmmggggm|
+  |mmmggggm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+a round corner
+  |mmmm?ggg|
+  |mm?wgggg|
+  |m?wwgggg|
+  |mwwwgggg|
+  |?ggggggg|
+  |gggggggg|
+  |gggggggg|
+  |gggggggg|
+four pixels, enlarged
+  |wwwwrrrr|
+  |wwwwrrrr|
+  |wwwwrrrr|
+  |wwwwrrrr|
+  |rrrrrrrr|
+  |rrrrrrrr|
+  |rrrrrrrr|
+  |rrrrrrrr|
+a swap chain that grew
+  |ggggggmm|
+  |ggggggmm|
+  |ggggggmm|
+  |ggggggmm|
+  |ggggggmm|
+  |ggggggmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+with a matrix of its own
+  |mmmmmmmm|
+  |mbbbmmmm|
+  |mbbbmmmm|
+  |mbbbmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+a swap chain that never presented
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+a device of the first kind:
+  target 00000000
+the other target is gone
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  root 00000000
+drawn by it
+  |mmbbbbmm|
+  |mmbbbbmm|
+  |mmbbbbmm|
+  |mmbbbbmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  its visual as a visual 2 80004002
+  waited 00000000
+  state 00000000 1
+made smaller and larger
+  |mmbbbbmm|
+  |mmbbbbmm|
+  |mmbbbbmm|
+  |mmbbbbmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+no root
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+something that is no picture 80070057
