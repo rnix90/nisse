@@ -101,11 +101,22 @@ nisse has a Wine Mono of its own now (`packaging/rpm/nisse-wine-mono`), with WPF
 | `CompareInfo.Version`; `WindowsIdentity.Impersonate` with no token | Power BI | few |
 | Wine: a native program that runs .NET inside itself gets its answers; a thread can act as the anonymous user | the database engine of Power BI | programs that host .NET |
 
-**Affinity** starts up to its sign-in. **Power BI Desktop** opens its window and its database engine (Microsoft Analysis Services) runs, but the window stays empty. What is missing for it:
+**Affinity** starts up to its sign-in. **Power BI Desktop** opens its window, and its database engine (Microsoft Analysis Services) runs.
 
-| Gap | What it is | Size |
+### Between .NET and the drawing (2026-12-30)
+
+Bert, 2026-12-29: "When in doubt, go ahead and include something. It might be helpful in a future app." So a patch no longer needs a program that fails without it; it still needs its own test
+with Windows' answers.
+
+| Fix | Found with | Who else |
 |---|---|---|
-| Its web view | the first program that cannot do without a real DirectComposition (N-927q) | very large |
-| Signing in to its own database engine | the two programs sign in to each other with the Windows account. Windows does that without a password on one computer; Wine leaves it to Samba, which knows no such account | medium |
+| Programs sign in to each other, and to servers, with the Windows account: Samba's `ntlm_auth` comes with nisse's Wine, and a server gets the token and the name of its client (it used to get its own token, whoever the client was) | Power BI and its database engine: eight sign-ins, encrypted messages | every .NET program with a NegotiateStream, programs that sign in to company servers |
+| Wait completion packets: a completion port hears of events, timers and ended processes by itself. The functions follow the draft of a Wine developer, the server half is new, because the draft never heard of events set through the kernel's `ntsync` | Logitech G Hub | every program made with Go uses them for its timers when they are there |
+| `mfsensorgroup.dll`, which tells who uses the cameras | Logitech G Hub | programs for webcams |
+| `slc.dll` passes on the licensing functions (everything stays unlicensed) | Wine's own check | programs that ask for Windows' edition |
 
-G Hub: Wine has no "wait completion packets". A Wine developer's version of them was closed without being merged (merge request 6911); whether nisse may take such a draft is a question for Bert.
+`tools/wine/probes.sh ENGINE` now runs all probes on an engine and compares them with Windows; what differs and may stands in `probes/known-differences.txt`, with the reason.
+
+**What Power BI still needs** is the drawing of its page: Chromium says "IDXGIFactory2::CreateSwapChainForComposition failed: Not implemented" and ends. Telling it to do without does not help.
+The design for that is `docs/superpowers/specs/2026-12-30-nisse-directcomposition-design.md` (N-927q). A gap found on the way: Direct2D of Wine has no effects at all (blur, color, cross fade),
+which Affinity and Adobe's programs use; it is part 7 of that design.
