@@ -47,7 +47,7 @@ index bad01a3..bd7b5a5 100644
      info->NumberEntries = 0;
 -
 +    /* native clears the room for an entry too */
-+    memset( info->Version1Entries, 0, min_size - offsetof(STORAGE_DEPENDENCY_INFO, Version1Entries) );
++    memset(&info->NumberEntries + 1, 0, min_size - offsetof(STORAGE_DEPENDENCY_INFO, NumberEntries) - sizeof(info->NumberEntries));
 +    if (used) *used = min_size;
      return ERROR_SUCCESS;
  }

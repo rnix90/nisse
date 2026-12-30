@@ -1,0 +1,6 @@
+dxvk doitsujin/dxvk 83247ae03db742faee609d31619a86dcdbfe0a3e
+vulkan-headers KhronosGroup/Vulkan-Headers 6802bb4733b63ed5efd3adb308a6c885ef180ea1
+spirv-headers KhronosGroup/SPIRV-Headers 04f10f650d514df88b76d25e83db360142c7b174
+libdisplay-info doitsujin/libdisplay-info e31831929007a7b46c4150a43597a2ba73d0db76
+dxbc-spirv doitsujin/dxbc-spirv 2ecf5bc90a18faf8ed54d2e54f5bb973fdfc445f
+dxbc-spirv-headers KhronosGroup/SPIRV-Headers c8ad050fcb29e42a2f57d9f59e97488f465c436d

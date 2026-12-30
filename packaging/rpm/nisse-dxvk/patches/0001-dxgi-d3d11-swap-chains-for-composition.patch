@@ -1,0 +1,1150 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: dxgi, d3d11: Swap chains for composition.
+
+IDXGIFactory2::CreateSwapChainForComposition makes a swap chain without a window. What is presented on it is shown by the dcomp of
+nisse's Wine, which asks for the picture with a small interface of Wine's (IWineDXGICompositionSwapChain): the last back buffer is the
+presented one, so nothing is copied. WebView2 ends when it cannot have such a swap chain.
+
+A partial present brings over only what changed since the buffer was presented itself, as on Windows. There is no display to wait for,
+so presents with a sync interval are spaced by the clock. Direct3D 12 still gets E_NOTIMPL, and dxgi.enableCompositionSwapchain = False
+brings that back for Direct3D 11 as well.
+
+The answers of Windows are in nisse-wine-engine/probes/compswap.windows. One differs on purpose: ResizeBuffers does not insist that no
+buffer is in use, because here a present does not take them off the pipeline as it does on Windows.
+---
+diff --git a/src/d3d11/d3d11_context_imm.h b/src/d3d11/d3d11_context_imm.h
+index 15286b2..0fc67e2 100644
+--- a/src/d3d11/d3d11_context_imm.h
++++ b/src/d3d11/d3d11_context_imm.h
+@@ -16,6 +16,7 @@ namespace dxvk {
+   class D3D11ImmediateContext : public D3D11CommonContext<D3D11ImmediateContext> {
+     friend class D3D11CommonContext<D3D11ImmediateContext>;
+     friend class D3D11SwapChain;
++    friend class D3D11CompositionSwapChain;
+     friend class D3D11VideoContext;
+     friend class D3D11DXGIKeyedMutex;
+   public:
+diff --git a/src/d3d11/d3d11_device.cpp b/src/d3d11/d3d11_device.cpp
+index 141dc72..019c094 100644
+--- a/src/d3d11/d3d11_device.cpp
++++ b/src/d3d11/d3d11_device.cpp
+@@ -26,6 +26,7 @@
+ #include "d3d11_shader.h"
+ #include "d3d11_state_object.h"
+ #include "d3d11_swapchain.h"
++#include "d3d11_swapchain_composition.h"
+ #include "d3d11_texture.h"
+ #include "d3d11_video.h"
+ 
+@@ -3693,6 +3694,15 @@ namespace dxvk {
+     InitReturnPtr(ppSwapChain);
+ 
+     try {
++      // Without a surface it is one for composition
++      if (!pSurfaceFactory) {
++        Com<D3D11CompositionSwapChain> presenter = new D3D11CompositionSwapChain(
++          m_container, m_device, pDesc);
++
++        *ppSwapChain = presenter.ref();
++        return S_OK;
++      }
++
+       auto vki = m_device->GetDXVKDevice()->adapter()->vki();
+ 
+       Com<D3D11SwapChain> presenter = new D3D11SwapChain(
+diff --git a/src/d3d11/d3d11_swapchain_composition.cpp b/src/d3d11/d3d11_swapchain_composition.cpp
+new file mode 100644
+index 0000000..62dd1af
+--- /dev/null
++++ b/src/d3d11/d3d11_swapchain_composition.cpp
+@@ -0,0 +1,586 @@
++#include "d3d11_context_imm.h"
++#include "d3d11_device.h"
++#include "d3d11_swapchain_composition.h"
++
++#include "../util/util_sleep.h"
++#include "../util/util_win32_compat.h"
++
++namespace dxvk {
++
++  D3D11CompositionSwapChain::D3D11CompositionSwapChain(
++          D3D11DXGIDevice*        pContainer,
++          D3D11Device*            pDevice,
++    const DXGI_SWAP_CHAIN_DESC1*  pDesc)
++  : m_dxgiDevice(pContainer),
++    m_parent(pDevice),
++    m_presented(this),
++    m_desc(*pDesc),
++    m_frameLatencySignal(new sync::CallbackFence(m_frameId)) {
++    if (m_desc.Flags & DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT)
++      m_frameLatencyEvent = CreateSemaphore(nullptr, m_frameLatency, DXGI_MAX_SWAP_CHAIN_BUFFERS, nullptr);
++
++    CreateBackBuffers();
++  }
++
++
++  D3D11CompositionSwapChain::~D3D11CompositionSwapChain() {
++    // Same reasoning as for regular swap chains
++    if (this_thread::isInModuleDetachment())
++      return;
++
++    // The callbacks of the signal use the semaphore
++    m_frameLatencySignal->wait(m_frameId);
++
++    if (m_frameLatencyEvent)
++      CloseHandle(m_frameLatencyEvent);
++  }
++
++
++  HRESULT STDMETHODCALLTYPE D3D11CompositionSwapChain::QueryInterface(
++          REFIID                  riid,
++          void**                  ppvObject) {
++    if (ppvObject == nullptr)
++      return E_POINTER;
++
++    InitReturnPtr(ppvObject);
++
++    if (riid == __uuidof(IUnknown)
++     || riid == __uuidof(IDXGIVkSwapChain)
++     || riid == __uuidof(IDXGIVkSwapChain1)
++     || riid == __uuidof(IDXGIVkSwapChain2)
++     || riid == __uuidof(IDXGIVkSwapChain3)) {
++      *ppvObject = ref(this);
++      return S_OK;
++    }
++
++    if (riid == __uuidof(IWineDXGICompositionSwapChain)) {
++      *ppvObject = ref(&m_presented);
++      return S_OK;
++    }
++
++    return E_NOINTERFACE;
++  }
++
++
++  HRESULT STDMETHODCALLTYPE D3D11CompositionSwapChain::GetDesc(
++          DXGI_SWAP_CHAIN_DESC1*    pDesc) {
++    *pDesc = m_desc;
++    return S_OK;
++  }
++
++
++  HRESULT STDMETHODCALLTYPE D3D11CompositionSwapChain::GetAdapter(
++          REFIID                    riid,
++          void**                    ppvObject) {
++    return m_dxgiDevice->GetParent(riid, ppvObject);
++  }
++
++
++  HRESULT STDMETHODCALLTYPE D3D11CompositionSwapChain::GetDevice(
++          REFIID                    riid,
++          void**                    ppDevice) {
++    return m_dxgiDevice->QueryInterface(riid, ppDevice);
++  }
++
++
++  HRESULT STDMETHODCALLTYPE D3D11CompositionSwapChain::GetImage(
++          UINT                      BufferId,
++          REFIID                    riid,
++          void**                    ppBuffer) {
++    InitReturnPtr(ppBuffer);
++
++    std::lock_guard<dxvk::mutex> lock(m_bufferMutex);
++
++    if (BufferId >= m_backBuffers.size())
++      return DXGI_ERROR_INVALID_CALL;
++
++    return m_backBuffers[BufferId]->QueryInterface(riid, ppBuffer);
++  }
++
++
++  UINT STDMETHODCALLTYPE D3D11CompositionSwapChain::GetImageIndex() {
++    return 0;
++  }
++
++
++  UINT STDMETHODCALLTYPE D3D11CompositionSwapChain::GetFrameLatency() {
++    return m_frameLatency;
++  }
++
++
++  HANDLE STDMETHODCALLTYPE D3D11CompositionSwapChain::GetFrameLatencyEvent() {
++    HANDLE result = nullptr;
++    HANDLE processHandle = GetCurrentProcess();
++
++    if (!DuplicateHandle(processHandle, m_frameLatencyEvent,
++        processHandle, &result, 0, FALSE, DUPLICATE_SAME_ACCESS))
++      return nullptr;
++
++    return result;
++  }
++
++
++  HRESULT STDMETHODCALLTYPE D3D11CompositionSwapChain::ChangeProperties(
++    const DXGI_SWAP_CHAIN_DESC1*    pDesc,
++    const UINT*                     pNodeMasks,
++          IUnknown* const*          ppPresentQueues) {
++    m_desc = *pDesc;
++    CreateBackBuffers();
++    return S_OK;
++  }
++
++
++  HRESULT STDMETHODCALLTYPE D3D11CompositionSwapChain::SetPresentRegion(
++    const RECT*                     pRegion) {
++    return E_NOTIMPL;
++  }
++
++
++  HRESULT STDMETHODCALLTYPE D3D11CompositionSwapChain::SetGammaControl(
++          UINT                      NumControlPoints,
++    const DXGI_RGB*                 pControlPoints) {
++    // Only exclusive fullscreen has gamma control
++    return S_OK;
++  }
++
++
++  HRESULT STDMETHODCALLTYPE D3D11CompositionSwapChain::SetFrameLatency(
++          UINT                      MaxLatency) {
++    if (MaxLatency == 0 || MaxLatency > DXGI_MAX_SWAP_CHAIN_BUFFERS)
++      return DXGI_ERROR_INVALID_CALL;
++
++    // See D3D11SwapChain::SetFrameLatency
++    if (m_frameLatencyEvent && MaxLatency > m_frameLatency)
++      ReleaseSemaphore(m_frameLatencyEvent, MaxLatency - m_frameLatency, nullptr);
++
++    m_frameLatency = MaxLatency;
++    return S_OK;
++  }
++
++
++  HRESULT STDMETHODCALLTYPE D3D11CompositionSwapChain::Present(
++          UINT                      SyncInterval,
++          UINT                      PresentFlags,
++    const DXGI_PRESENT_PARAMETERS*  pPresentParameters) {
++    if (m_parent->GetDXVKDevice()->getDeviceStatus() != VK_SUCCESS)
++      return DXGI_ERROR_DEVICE_RESET;
++
++    if (PresentFlags & DXGI_PRESENT_TEST)
++      return S_OK;
++
++    bool partial = pPresentParameters && (pPresentParameters->DirtyRectsCount
++      || (pPresentParameters->pScrollRect && pPresentParameters->pScrollOffset));
++
++    if (partial && m_desc.SwapEffect != DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL)
++      return DXGI_ERROR_INVALID_CALL;
++
++    { auto immediateContext = m_parent->GetContext();
++      auto immediateContextLock = immediateContext->LockContext();
++
++      std::lock_guard<dxvk::mutex> lock(m_bufferMutex);
++      RectList changed;
++
++      if (partial)
++        CarryOver(pPresentParameters, changed);
++      else
++        changed.push_back({ 0, 0, LONG(m_desc.Width), LONG(m_desc.Height) });
++
++      m_history.insert(m_history.begin(), std::move(changed));
++
++      if (m_history.size() >= m_backBuffers.size())
++        m_history.resize(m_backBuffers.size() - 1u);
++
++      immediateContext->EndFrame();
++
++      m_frameId += 1;
++
++      immediateContext->EmitCs([
++        cSignal  = m_frameLatencySignal,
++        cFrameId = m_frameId
++      ] (DxvkContext* ctx) {
++        ctx->signal(cSignal, cFrameId);
++      });
++
++      immediateContext->ExecuteFlush(GpuFlushType::ExplicitFlush,
++        nullptr, m_parent->Is11on12Device());
++
++      // Only now, or what is still to be drawn would go into the next buffer
++      RotateBackBuffers();
++      immediateContext->FlushCsChunk();
++    }
++
++    // Tell the composition without any lock of the device held
++    { std::lock_guard<dxvk::recursive_mutex> lock(m_callbackMutex);
++      auto callbacks = m_callbacks;
++
++      for (const auto& c : callbacks)
++        c.pCallback(c.pContext);
++    }
++
++    WaitForFrame(SyncInterval);
++    return S_OK;
++  }
++
++
++  UINT STDMETHODCALLTYPE D3D11CompositionSwapChain::CheckColorSpaceSupport(
++          DXGI_COLOR_SPACE_TYPE     ColorSpace) {
++    // Everything is composed in the color space of the desktop
++    return ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709
++      ? DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT : 0u;
++  }
++
++
++  HRESULT STDMETHODCALLTYPE D3D11CompositionSwapChain::SetColorSpace(
++          DXGI_COLOR_SPACE_TYPE     ColorSpace) {
++    return CheckColorSpaceSupport(ColorSpace) ? S_OK : E_INVALIDARG;
++  }
++
++
++  HRESULT STDMETHODCALLTYPE D3D11CompositionSwapChain::SetHDRMetaData(
++    const DXGI_VK_HDR_METADATA*     pMetaData) {
++    return S_OK;
++  }
++
++
++  void STDMETHODCALLTYPE D3D11CompositionSwapChain::GetLastPresentCount(
++          UINT64*                   pLastPresentCount) {
++    *pLastPresentCount = UINT64(m_frameId - DXGI_MAX_SWAP_CHAIN_BUFFERS);
++  }
++
++
++  void STDMETHODCALLTYPE D3D11CompositionSwapChain::GetFrameStatistics(
++          DXGI_VK_FRAME_STATISTICS* pFrameStatistics) {
++    pFrameStatistics->PresentCount = m_frameId - DXGI_MAX_SWAP_CHAIN_BUFFERS;
++    pFrameStatistics->PresentQPCTime = m_presentQpc.load();
++  }
++
++
++  void STDMETHODCALLTYPE D3D11CompositionSwapChain::SetTargetFrameRate(
++          double                    FrameRate) {
++    // Negative numbers engage the limiter only when it is
++    // needed, which is what WaitForFrame does on its own
++    m_targetFrameRate = std::max(FrameRate, 0.0);
++  }
++
++
++  HRESULT STDMETHODCALLTYPE D3D11CompositionSwapChain::SetBackgroundColor(
++    const DXGI_RGBA*                pColor) {
++    return S_OK;
++  }
++
++
++  HRESULT STDMETHODCALLTYPE D3D11CompositionSwapChain::SetRotation(
++          DXGI_MODE_ROTATION        Rotation) {
++    return Rotation == DXGI_MODE_ROTATION_IDENTITY ? S_OK : E_NOTIMPL;
++  }
++
++
++  HRESULT D3D11CompositionSwapChain::GetPresented(
++          IDXGISurface**            ppSurface,
++          UINT*                     pVersion) {
++    InitReturnPtr(ppSurface);
++
++    std::lock_guard<dxvk::mutex> lock(m_bufferMutex);
++    *pVersion = UINT(m_frameId - DXGI_MAX_SWAP_CHAIN_BUFFERS);
++
++    if (!*pVersion)
++      return S_FALSE;
++
++    return m_backBuffers.back()->QueryInterface(__uuidof(IDXGISurface),
++      reinterpret_cast<void**>(ppSurface));
++  }
++
++
++  HRESULT D3D11CompositionSwapChain::AddCallback(
++          WINE_DXGI_PRESENT_CALLBACK pCallback,
++          void*                     pContext) {
++    if (!pCallback)
++      return E_INVALIDARG;
++
++    std::lock_guard<dxvk::recursive_mutex> lock(m_callbackMutex);
++    m_callbacks.push_back({ pCallback, pContext });
++    return S_OK;
++  }
++
++
++  void D3D11CompositionSwapChain::RemoveCallback(
++          WINE_DXGI_PRESENT_CALLBACK pCallback,
++          void*                     pContext) {
++    std::lock_guard<dxvk::recursive_mutex> lock(m_callbackMutex);
++
++    for (auto i = m_callbacks.begin(); i != m_callbacks.end(); i++) {
++      if (i->pCallback == pCallback && i->pContext == pContext) {
++        m_callbacks.erase(i);
++        return;
++      }
++    }
++  }
++
++
++  void D3D11CompositionSwapChain::CreateBackBuffers() {
++    std::lock_guard<dxvk::mutex> lock(m_bufferMutex);
++    m_backBuffers.clear();
++
++    D3D11_COMMON_TEXTURE_DESC desc;
++    desc.Width              = m_desc.Width;
++    desc.Height             = m_desc.Height;
++    desc.Depth              = 1;
++    desc.MipLevels          = 1;
++    desc.ArraySize          = 1;
++    desc.Format             = m_desc.Format;
++    desc.SampleDesc         = m_desc.SampleDesc;
++    desc.Usage              = D3D11_USAGE_DEFAULT;
++    // The composition reads from them
++    desc.BindFlags          = D3D11_BIND_SHADER_RESOURCE;
++    desc.CPUAccessFlags     = 0;
++    desc.MiscFlags          = 0;
++    desc.TextureLayout      = D3D11_TEXTURE_LAYOUT_UNDEFINED;
++
++    if (m_desc.BufferUsage & DXGI_USAGE_RENDER_TARGET_OUTPUT)
++      desc.BindFlags |= D3D11_BIND_RENDER_TARGET;
++
++    if (m_desc.BufferUsage & DXGI_USAGE_UNORDERED_ACCESS)
++      desc.BindFlags |= D3D11_BIND_UNORDERED_ACCESS;
++
++    if (m_desc.Flags & DXGI_SWAP_CHAIN_FLAG_GDI_COMPATIBLE)
++      desc.MiscFlags |= D3D11_RESOURCE_MISC_GDI_COMPATIBLE;
++
++    DXGI_USAGE dxgiUsage = DXGI_USAGE_BACK_BUFFER;
++
++    if (m_desc.SwapEffect == DXGI_SWAP_EFFECT_FLIP_DISCARD)
++      dxgiUsage |= DXGI_USAGE_DISCARD_ON_PRESENT;
++
++    std::vector<Rc<DxvkImage>> images;
++
++    for (uint32_t i = 0; i < m_desc.BufferCount; i++) {
++      m_backBuffers.push_back(new D3D11Texture2D(
++        m_parent, this, &desc, dxgiUsage));
++      images.push_back(GetCommonTexture(m_backBuffers.back().ptr())->GetImage());
++
++      dxgiUsage |= DXGI_USAGE_READ_ONLY;
++    }
++
++    m_parent->GetContext()->InjectCs(DxvkCsQueue::HighPriority, [
++      cImages = std::move(images)
++    ] (DxvkContext* ctx) {
++      for (size_t i = 0; i < cImages.size(); i++) {
++        ctx->setDebugName(cImages[i], str::format("Composition buffer ", i).c_str());
++        ctx->initImage(cImages[i], VK_IMAGE_LAYOUT_UNDEFINED);
++      }
++    });
++
++    // Nothing in a new buffer is known to be the same as in another one
++    m_history.assign(m_desc.BufferCount - 1u,
++      RectList(1u, { 0, 0, LONG(m_desc.Width), LONG(m_desc.Height) }));
++  }
++
++
++  void D3D11CompositionSwapChain::RotateBackBuffers() {
++    std::vector<Rc<DxvkImage>> images;
++
++    for (const auto& buffer : m_backBuffers)
++      images.push_back(GetCommonTexture(buffer.ptr())->GetImage());
++
++    m_parent->GetContext()->EmitCs([
++      cImages = std::move(images)
++    ] (DxvkContext* ctx) {
++      auto allocation = cImages[0]->storage();
++
++      for (size_t i = 0u; i + 1 < cImages.size(); i++) {
++        ctx->invalidateImage(cImages[i], cImages[i + 1]->storage(),
++          cImages[i + 1]->info().layout);
++      }
++
++      ctx->invalidateImage(cImages[cImages.size() - 1u],
++        std::move(allocation), cImages[0]->info().layout);
++    });
++  }
++
++
++  /* A partial present: the program has drawn the dirty rects, and the rest
++   * is to be as it was presented last. As on Windows, only what changed since
++   * this buffer was presented itself is brought over from the last one. */
++  void D3D11CompositionSwapChain::CarryOver(
++    const DXGI_PRESENT_PARAMETERS*  pPresentParameters,
++          RectList&                 Changed) {
++    RECT bounds = { 0, 0, LONG(m_desc.Width), LONG(m_desc.Height) };
++    RectList dirty;
++
++    for (uint32_t i = 0; i < pPresentParameters->DirtyRectsCount; i++) {
++      RECT rect = pPresentParameters->pDirtyRects[i];
++
++      if (ClipRect(rect, bounds))
++        dirty.push_back(rect);
++    }
++
++    RectList missing;
++
++    for (const auto& frame : m_history) {
++      for (const auto& rect : frame) {
++        // Without the overlaps, so that nothing is copied twice
++        Subtract(missing, rect);
++        missing.push_back(rect);
++      }
++    }
++
++    if (pPresentParameters->pScrollRect && pPresentParameters->pScrollOffset) {
++      RECT scroll = *pPresentParameters->pScrollRect;
++      POINT offset = *pPresentParameters->pScrollOffset;
++
++      if (ClipRect(scroll, bounds)) {
++        Subtract(missing, scroll);
++        Changed.push_back(scroll);
++
++        // Only what comes from inside the picture can be moved
++        RECT source = { bounds.left + offset.x, bounds.top + offset.y,
++                        bounds.right + offset.x, bounds.bottom + offset.y };
++
++        if (ClipRect(scroll, source)) {
++          RectList moved(1u, scroll);
++
++          for (const auto& rect : dirty)
++            Subtract(moved, rect);
++
++          for (const auto& rect : moved)
++            CopyRect(rect, offset);
++        }
++      }
++    }
++
++    for (const auto& rect : dirty) {
++      Subtract(missing, rect);
++      Changed.push_back(rect);
++    }
++
++    for (const auto& rect : missing)
++      CopyRect(rect, { 0, 0 });
++  }
++
++
++  void D3D11CompositionSwapChain::CopyRect(
++          RECT                      Rect,
++          POINT                     Offset) {
++    D3D11_BOX box = { };
++    box.left    = Rect.left   - Offset.x;
++    box.top     = Rect.top    - Offset.y;
++    box.right   = Rect.right  - Offset.x;
++    box.bottom  = Rect.bottom - Offset.y;
++    box.back    = 1u;
++
++    m_parent->GetContext()->CopySubresourceRegion(
++      m_backBuffers.front().ptr(), 0u, Rect.left, Rect.top, 0u,
++      m_backBuffers.back().ptr(), 0u, &box);
++  }
++
++
++  /* There is no display to wait for, so the presents are spaced by the clock:
++   * as many as the frame latency allows may be ahead of it. */
++  void D3D11CompositionSwapChain::WaitForFrame(
++          UINT                      SyncInterval) {
++    uint32_t latency = GetActualFrameLatency();
++
++    m_frameLatencySignal->setCallback(m_frameId, [
++      cFrameLatencyEvent = m_frameLatencyEvent
++    ] () {
++      if (cFrameLatencyEvent)
++        ReleaseSemaphore(cFrameLatencyEvent, 1, nullptr);
++    });
++
++    m_frameLatencySignal->wait(m_frameId - latency);
++
++    auto now = high_resolution_clock::now();
++    m_presentQpc.store(high_resolution_clock::get_counter());
++
++    double rate = m_targetFrameRate;
++
++    if (SyncInterval) {
++      double refresh = GetRefreshRate() / double(SyncInterval);
++      rate = rate > 0.0 ? std::min(rate, refresh) : refresh;
++    }
++
++    if (rate <= 0.0) {
++      m_nextFrame = now;
++      return;
++    }
++
++    auto period = std::chrono::duration_cast<high_resolution_clock::duration>(
++      std::chrono::duration<double>(1.0 / rate));
++
++    m_nextFrame = std::max(m_nextFrame, now) + period;
++
++    auto wakeUp = m_nextFrame - period * latency;
++
++    if (wakeUp > now)
++      Sleep::sleepUntil(now, wakeUp);
++  }
++
++
++  double D3D11CompositionSwapChain::GetRefreshRate() {
++#ifdef _WIN32
++    auto now = high_resolution_clock::now();
++
++    // Asking is slow, and it hardly ever changes
++    if (!m_refreshRate || now - m_refreshRateTime > std::chrono::seconds(2)) {
++      DEVMODEW mode = { };
++      mode.dmSize = sizeof(mode);
++
++      m_refreshRate = 60.0;
++      m_refreshRateTime = now;
++
++      // Zero and one stand for the default of the display
++      if (::EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &mode) && mode.dmDisplayFrequency > 1)
++        m_refreshRate = double(mode.dmDisplayFrequency);
++    }
++
++    return m_refreshRate;
++#else
++    return 60.0;
++#endif
++  }
++
++
++  uint32_t D3D11CompositionSwapChain::GetActualFrameLatency() {
++    uint32_t latency = m_frameLatency;
++
++    if (!(m_desc.Flags & DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT))
++      m_dxgiDevice->GetMaximumFrameLatency(&latency);
++
++    return std::max(1u, std::min(latency, m_desc.BufferCount));
++  }
++
++
++  void D3D11CompositionSwapChain::Subtract(
++          RectList&                 List,
++    const RECT&                     Rect) {
++    RectList result;
++
++    for (const auto& r : List) {
++      if (r.left >= Rect.right || r.right <= Rect.left || r.top >= Rect.bottom || r.bottom <= Rect.top) {
++        result.push_back(r);
++        continue;
++      }
++
++      LONG top    = std::max(r.top,    Rect.top);
++      LONG bottom = std::min(r.bottom, Rect.bottom);
++
++      if (r.top    < top)         result.push_back({ r.left, r.top, r.right, top });
++      if (r.bottom > bottom)      result.push_back({ r.left, bottom, r.right, r.bottom });
++      if (r.left   < Rect.left)   result.push_back({ r.left, top, Rect.left, bottom });
++      if (r.right  > Rect.right)  result.push_back({ Rect.right, top, r.right, bottom });
++    }
++
++    List = std::move(result);
++  }
++
++
++  bool D3D11CompositionSwapChain::ClipRect(
++          RECT&                     Rect,
++    const RECT&                     Bounds) {
++    Rect.left   = std::max(Rect.left,   Bounds.left);
++    Rect.top    = std::max(Rect.top,    Bounds.top);
++    Rect.right  = std::min(Rect.right,  Bounds.right);
++    Rect.bottom = std::min(Rect.bottom, Bounds.bottom);
++    return Rect.left < Rect.right && Rect.top < Rect.bottom;
++  }
++
++}
+diff --git a/src/d3d11/d3d11_swapchain_composition.h b/src/d3d11/d3d11_swapchain_composition.h
+new file mode 100644
+index 0000000..7ea2b27
+--- /dev/null
++++ b/src/d3d11/d3d11_swapchain_composition.h
+@@ -0,0 +1,224 @@
++#pragma once
++
++#include <vector>
++
++#include "d3d11_texture.h"
++
++#include "../util/sync/sync_signal.h"
++#include "../util/util_time.h"
++
++namespace dxvk {
++
++  class D3D11Device;
++  class D3D11DXGIDevice;
++
++  /**
++   * \brief Swap chain for composition
++   *
++   * Has no window. What is presented stays in the last
++   * back buffer, where Wine's dcomp takes it from.
++   */
++  class D3D11CompositionSwapChain : public ComObject<IDXGIVkSwapChain3> {
++
++  public:
++
++    D3D11CompositionSwapChain(
++            D3D11DXGIDevice*          pContainer,
++            D3D11Device*              pDevice,
++      const DXGI_SWAP_CHAIN_DESC1*    pDesc);
++
++    ~D3D11CompositionSwapChain();
++
++    HRESULT STDMETHODCALLTYPE QueryInterface(
++            REFIID                    riid,
++            void**                    ppvObject);
++
++    HRESULT STDMETHODCALLTYPE GetDesc(
++            DXGI_SWAP_CHAIN_DESC1*    pDesc);
++
++    HRESULT STDMETHODCALLTYPE GetAdapter(
++            REFIID                    riid,
++            void**                    ppvObject);
++
++    HRESULT STDMETHODCALLTYPE GetDevice(
++            REFIID                    riid,
++            void**                    ppDevice);
++
++    HRESULT STDMETHODCALLTYPE GetImage(
++            UINT                      BufferId,
++            REFIID                    riid,
++            void**                    ppBuffer);
++
++    UINT STDMETHODCALLTYPE GetImageIndex();
++
++    UINT STDMETHODCALLTYPE GetFrameLatency();
++
++    HANDLE STDMETHODCALLTYPE GetFrameLatencyEvent();
++
++    HRESULT STDMETHODCALLTYPE ChangeProperties(
++      const DXGI_SWAP_CHAIN_DESC1*    pDesc,
++      const UINT*                     pNodeMasks,
++            IUnknown* const*          ppPresentQueues);
++
++    HRESULT STDMETHODCALLTYPE SetPresentRegion(
++      const RECT*                     pRegion);
++
++    HRESULT STDMETHODCALLTYPE SetGammaControl(
++            UINT                      NumControlPoints,
++      const DXGI_RGB*                 pControlPoints);
++
++    HRESULT STDMETHODCALLTYPE SetFrameLatency(
++            UINT                      MaxLatency);
++
++    HRESULT STDMETHODCALLTYPE Present(
++            UINT                      SyncInterval,
++            UINT                      PresentFlags,
++      const DXGI_PRESENT_PARAMETERS*  pPresentParameters);
++
++    UINT STDMETHODCALLTYPE CheckColorSpaceSupport(
++            DXGI_COLOR_SPACE_TYPE     ColorSpace);
++
++    HRESULT STDMETHODCALLTYPE SetColorSpace(
++            DXGI_COLOR_SPACE_TYPE     ColorSpace);
++
++    HRESULT STDMETHODCALLTYPE SetHDRMetaData(
++      const DXGI_VK_HDR_METADATA*     pMetaData);
++
++    void STDMETHODCALLTYPE GetLastPresentCount(
++            UINT64*                   pLastPresentCount);
++
++    void STDMETHODCALLTYPE GetFrameStatistics(
++            DXGI_VK_FRAME_STATISTICS* pFrameStatistics);
++
++    void STDMETHODCALLTYPE SetTargetFrameRate(
++            double                    FrameRate);
++
++    HRESULT STDMETHODCALLTYPE SetBackgroundColor(
++      const DXGI_RGBA*                pColor);
++
++    HRESULT STDMETHODCALLTYPE SetRotation(
++            DXGI_MODE_ROTATION        Rotation);
++
++  private:
++
++    using RectList = std::vector<RECT>;
++
++    /**
++     * \brief What the composition sees of the swap chain
++     */
++    class Presented : public IWineDXGICompositionSwapChain {
++
++    public:
++
++      Presented(D3D11CompositionSwapChain* pSwapChain)
++      : m_swapChain(pSwapChain) { }
++
++      ULONG STDMETHODCALLTYPE AddRef() { return m_swapChain->AddRef(); }
++
++      ULONG STDMETHODCALLTYPE Release() { return m_swapChain->Release(); }
++
++      HRESULT STDMETHODCALLTYPE QueryInterface(
++              REFIID                  riid,
++              void**                  ppvObject) {
++        return m_swapChain->QueryInterface(riid, ppvObject);
++      }
++
++      HRESULT STDMETHODCALLTYPE get_presented(
++              IDXGISurface**          ppSurface,
++              UINT*                   pVersion) {
++        return m_swapChain->GetPresented(ppSurface, pVersion);
++      }
++
++      HRESULT STDMETHODCALLTYPE add_present_callback(
++              WINE_DXGI_PRESENT_CALLBACK pCallback,
++              void*                   pContext) {
++        return m_swapChain->AddCallback(pCallback, pContext);
++      }
++
++      void STDMETHODCALLTYPE remove_present_callback(
++              WINE_DXGI_PRESENT_CALLBACK pCallback,
++              void*                   pContext) {
++        m_swapChain->RemoveCallback(pCallback, pContext);
++      }
++
++    private:
++
++      D3D11CompositionSwapChain* m_swapChain;
++
++    };
++
++    struct Callback {
++      WINE_DXGI_PRESENT_CALLBACK pCallback;
++      void*                      pContext;
++    };
++
++    Com<D3D11DXGIDevice, false> m_dxgiDevice;
++    D3D11Device*              m_parent;
++    Presented                 m_presented;
++
++    DXGI_SWAP_CHAIN_DESC1     m_desc;
++
++    dxvk::mutex               m_bufferMutex;
++    std::vector<Com<D3D11Texture2D, false>> m_backBuffers;
++
++    // What the presents before the current one changed, the latest one
++    // first. As many as it takes until a buffer is written to again.
++    std::vector<RectList>     m_history;
++
++    dxvk::recursive_mutex     m_callbackMutex;
++    std::vector<Callback>     m_callbacks;
++
++    uint64_t                  m_frameId       = DXGI_MAX_SWAP_CHAIN_BUFFERS;
++    uint32_t                  m_frameLatency  = 1u;
++    HANDLE                    m_frameLatencyEvent = nullptr;
++    Rc<sync::CallbackFence>   m_frameLatencySignal;
++
++    double                    m_targetFrameRate = 0.0;
++    high_resolution_clock::time_point m_nextFrame = { };
++    std::atomic<uint64_t>     m_presentQpc    = { 0u };
++
++    double                    m_refreshRate   = 0.0;
++    high_resolution_clock::time_point m_refreshRateTime = { };
++
++    HRESULT GetPresented(
++            IDXGISurface**            ppSurface,
++            UINT*                     pVersion);
++
++    HRESULT AddCallback(
++            WINE_DXGI_PRESENT_CALLBACK pCallback,
++            void*                     pContext);
++
++    void RemoveCallback(
++            WINE_DXGI_PRESENT_CALLBACK pCallback,
++            void*                     pContext);
++
++    void CreateBackBuffers();
++
++    void RotateBackBuffers();
++
++    void CarryOver(
++      const DXGI_PRESENT_PARAMETERS*  pPresentParameters,
++            RectList&                 Changed);
++
++    void CopyRect(
++            RECT                      Rect,
++            POINT                     Offset);
++
++    void WaitForFrame(
++            UINT                      SyncInterval);
++
++    double GetRefreshRate();
++
++    uint32_t GetActualFrameLatency();
++
++    static void Subtract(
++            RectList&                 List,
++      const RECT&                     Rect);
++
++    static bool ClipRect(
++            RECT&                     Rect,
++      const RECT&                     Bounds);
++
++  };
++
++}
+diff --git a/src/d3d11/meson.build b/src/d3d11/meson.build
+index af2b7b2..bfa6ba6 100644
+--- a/src/d3d11/meson.build
++++ b/src/d3d11/meson.build
+@@ -52,6 +52,7 @@ d3d11_src = [
+   'd3d11_state.cpp',
+   'd3d11_state_object.cpp',
+   'd3d11_swapchain.cpp',
++  'd3d11_swapchain_composition.cpp',
+   'd3d11_texture.cpp',
+   'd3d11_util.cpp',
+   'd3d11_video.cpp',
+diff --git a/src/dxgi/dxgi_factory.cpp b/src/dxgi/dxgi_factory.cpp
+index d89409e..9440b4d 100644
+--- a/src/dxgi/dxgi_factory.cpp
++++ b/src/dxgi/dxgi_factory.cpp
+@@ -7,6 +7,8 @@
+ 
+ #include "../util/util_singleton.h"
+ 
++#include <d3d12.h>
++
+ namespace dxvk {
+ 
+   static Singleton<DxvkInstance>   g_dxvkInstance;
+@@ -284,8 +286,33 @@ namespace dxvk {
+     const DXGI_SWAP_CHAIN_DESC1* pDesc,
+           IDXGIOutput*          pRestrictToOutput,
+           IDXGISwapChain1**     ppSwapChain) {
++    if (!ppSwapChain || !pDesc || !pDevice || !pDesc->Width || !pDesc->Height)
++      return DXGI_ERROR_INVALID_CALL;
++
+     InitReturnPtr(ppSwapChain);
+ 
++    Com<ID3D12CommandQueue> queue;
++
++    if (m_options->enableCompositionSwapchain && !m_options->enableDummyCompositionSwapchain
++     && FAILED(pDevice->QueryInterface(__uuidof(ID3D12CommandQueue), reinterpret_cast<void**>(&queue)))) {
++      bool validFormat = pDesc->Format == DXGI_FORMAT_B8G8R8A8_UNORM
++                      || pDesc->Format == DXGI_FORMAT_R8G8B8A8_UNORM
++                      || pDesc->Format == DXGI_FORMAT_R10G10B10A2_UNORM
++                      || pDesc->Format == DXGI_FORMAT_R16G16B16A16_FLOAT;
++      bool validEffect = pDesc->SwapEffect == DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL
++                      || pDesc->SwapEffect == DXGI_SWAP_EFFECT_FLIP_DISCARD;
++
++      if (!validFormat || !validEffect
++       || pDesc->BufferCount < 2 || pDesc->BufferCount > DXGI_MAX_SWAP_CHAIN_BUFFERS
++       || pDesc->Scaling == DXGI_SCALING_ASPECT_RATIO_STRETCH
++       || pDesc->AlphaMode == DXGI_ALPHA_MODE_STRAIGHT
++       || pDesc->SampleDesc.Count != 1)
++        return DXGI_ERROR_INVALID_CALL;
++
++      return CreateSwapChainBase(pDevice,
++        nullptr, pDesc, nullptr, pRestrictToOutput, ppSwapChain);
++    }
++
+     if (!m_options->enableDummyCompositionSwapchain) {
+       Logger::err("DxgiFactory::CreateSwapChainForComposition: Not implemented");
+       return E_NOTIMPL;
+@@ -556,8 +583,12 @@ namespace dxvk {
+     Com<IDXGIVkSwapChainFactory> dxvkFactory;
+ 
+     if (SUCCEEDED(pDevice->QueryInterface(IID_PPV_ARGS(&dxvkFactory)))) {
+-      Com<IDXGIVkSurfaceFactory> surfaceFactory = new DxgiSurfaceFactory(
+-        m_instance->vki()->getLoaderProc(), hWnd);
++      Com<IDXGIVkSurfaceFactory> surfaceFactory;
++
++      if (hWnd || m_options->enableDummyCompositionSwapchain) {
++        surfaceFactory = new DxgiSurfaceFactory(
++          m_instance->vki()->getLoaderProc(), hWnd);
++      }
+ 
+       Com<IDXGIVkSwapChain> presenter;
+       HRESULT hr = dxvkFactory->CreateSwapChain(surfaceFactory.ptr(), &desc, &presenter);
+diff --git a/src/dxgi/dxgi_interfaces.h b/src/dxgi/dxgi_interfaces.h
+index 0668e5e..7e16c72 100644
+--- a/src/dxgi/dxgi_interfaces.h
++++ b/src/dxgi/dxgi_interfaces.h
+@@ -523,7 +523,34 @@ IDXGIVkInteropFactory1 : public IDXGIVkInteropFactory {
+ };
+ 
+ 
++using WINE_DXGI_PRESENT_CALLBACK = void (STDMETHODCALLTYPE *)(void* pContext);
++
++
++/**
++ * \brief What a swap chain for composition gives Wine's dcomp
++ *
++ * The picture that was presented last, as a surface of its device, with a
++ * count of the presents, and a call on each present. The interface is Wine's
++ * (include/wine/winedxgi.idl).
++ */
++MIDL_INTERFACE("cf4de0ea-d3cc-456c-970f-10aa8cb31c16")
++IWineDXGICompositionSwapChain : public IUnknown {
++  virtual HRESULT STDMETHODCALLTYPE get_presented(
++          IDXGISurface**            ppSurface,
++          UINT*                     pVersion) = 0;
++
++  virtual HRESULT STDMETHODCALLTYPE add_present_callback(
++          WINE_DXGI_PRESENT_CALLBACK pCallback,
++          void*                     pContext) = 0;
++
++  virtual void STDMETHODCALLTYPE remove_present_callback(
++          WINE_DXGI_PRESENT_CALLBACK pCallback,
++          void*                     pContext) = 0;
++};
++
++
+ #ifndef _MSC_VER
++__CRT_UUID_DECL(IWineDXGICompositionSwapChain, 0xcf4de0ea,0xd3cc,0x456c,0x97,0x0f,0x10,0xaa,0x8c,0xb3,0x1c,0x16);
+ __CRT_UUID_DECL(IDXGIDXVKAdapter,          0x907bf281,0xea3c,0x43b4,0xa8,0xe4,0x9f,0x23,0x11,0x07,0xb4,0xff);
+ __CRT_UUID_DECL(IDXGIDXVKDevice,           0x92a5d77b,0xb6e1,0x420a,0xb2,0x60,0xfd,0xf7,0x01,0x27,0x28,0x27);
+ __CRT_UUID_DECL(IDXGIVkMonitorInfo,        0xc06a236f,0x5be3,0x448a,0x89,0x43,0x89,0xc6,0x11,0xc0,0xc2,0xc1);
+diff --git a/src/dxgi/dxgi_options.cpp b/src/dxgi/dxgi_options.cpp
+index f01ab4f..8a8816e 100644
+--- a/src/dxgi/dxgi_options.cpp
++++ b/src/dxgi/dxgi_options.cpp
+@@ -217,7 +217,10 @@ namespace dxvk {
+     this->syncInterval     = config.getOption<int32_t>("dxgi.syncInterval", -1);
+     this->forceRefreshRate = config.getOption<int32_t>("dxgi.forceRefreshRate", 0u);
+ 
+-    // We don't support dcomp swapchains and some games may rely on them failing on creation
++    // nisse: they are shown by the dcomp of nisse's Wine. Without it, creating one fails as it always did.
++    this->enableCompositionSwapchain = config.getOption<bool>("dxgi.enableCompositionSwapchain", true);
++
++    // Swap chains that nothing shows, for some games
+     this->enableDummyCompositionSwapchain = config.getOption<bool>("dxgi.enableDummyCompositionSwapchain", false);
+ 
+     // Expose Nvidia GPUs properly if NvAPI is enabled in environment
+diff --git a/src/dxgi/dxgi_options.h b/src/dxgi/dxgi_options.h
+index 6e45220..d7b54fd 100644
+--- a/src/dxgi/dxgi_options.h
++++ b/src/dxgi/dxgi_options.h
+@@ -57,6 +57,9 @@ namespace dxvk {
+     /// Enable HDR
+     bool enableHDR;
+ 
++    /// Enable swap chains for composition
++    bool enableCompositionSwapchain;
++
+     /// Enable support for dummy composition swapchains
+     bool enableDummyCompositionSwapchain;
+ 
+diff --git a/src/dxgi/dxgi_swapchain.cpp b/src/dxgi/dxgi_swapchain.cpp
+index b7d0f76..cd043c1 100644
+--- a/src/dxgi/dxgi_swapchain.cpp
++++ b/src/dxgi/dxgi_swapchain.cpp
+@@ -34,6 +34,9 @@ namespace dxvk {
+     m_presenter->QueryInterface(__uuidof(IDXGIVkSwapChain2), reinterpret_cast<void**>(&m_presenter2));
+     m_presenter->QueryInterface(__uuidof(IDXGIVkSwapChain3), reinterpret_cast<void**>(&m_presenter3));
+ 
++    // Only there if the swap chain is one for composition
++    m_presenter->QueryInterface(__uuidof(IWineDXGICompositionSwapChain), reinterpret_cast<void**>(&m_composition));
++
+     m_frameRateOption = m_factory->GetOptions()->maxFrameRate;
+ 
+     // Query monitor info form DXVK's DXGI factory, if available
+@@ -91,6 +94,9 @@ namespace dxvk {
+       return S_OK;
+     }
+     
++    if (m_composition && riid == __uuidof(IWineDXGICompositionSwapChain))
++      return m_composition->QueryInterface(riid, ppvObject);
++
+     if (logQueryInterfaceError(__uuidof(IDXGISwapChain), riid)) {
+       Logger::warn("DxgiSwapChain::QueryInterface: Unknown interface query");
+       Logger::warn(str::format(riid));
+@@ -122,6 +128,9 @@ namespace dxvk {
+   
+   HRESULT STDMETHODCALLTYPE DxgiSwapChain::GetContainingOutput(IDXGIOutput** ppOutput) {
+     InitReturnPtr(ppOutput);
++
++    if (m_composition)
++      return DXGI_ERROR_UNSUPPORTED;
+     
+     if (!wsi::isWindow(m_window))
+       return DXGI_ERROR_INVALID_CALL;
+@@ -294,7 +303,7 @@ namespace dxvk {
+       return E_INVALIDARG;
+     
+     *pHwnd = m_window;
+-    return S_OK;
++    return m_composition ? DXGI_ERROR_INVALID_CALL : S_OK;
+   }
+   
+   
+@@ -303,6 +312,9 @@ namespace dxvk {
+           void**                    ppUnk) {
+     InitReturnPtr(ppUnk);
+     
++    if (m_composition)
++      return DXGI_ERROR_INVALID_CALL;
++
+     Logger::err("DxgiSwapChain::GetCoreWindow: Not implemented");
+     return E_NOTIMPL;
+   }
+@@ -427,6 +439,10 @@ namespace dxvk {
+     if (m_window && !wsi::isWindow(m_window))
+       return DXGI_ERROR_INVALID_CALL;
+ 
++    if (m_composition && (!Width || !Height
++     || ((m_desc.Flags ^ SwapChainFlags) & DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT)))
++      return E_INVALIDARG;
++
+     constexpr UINT PreserveFlags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
+ 
+     if ((m_desc.Flags & PreserveFlags) != (SwapChainFlags & PreserveFlags))
+@@ -523,6 +539,9 @@ namespace dxvk {
+           IDXGIOutput*  pTarget) {
+     std::lock_guard<dxvk::recursive_mutex> lock(m_lockWindow);
+ 
++    if (m_composition)
++      return DXGI_ERROR_INVALID_CALL;
++
+     if (!Fullscreen && pTarget)
+       return DXGI_ERROR_INVALID_CALL;
+ 
+@@ -588,7 +607,15 @@ namespace dxvk {
+ 
+   HRESULT STDMETHODCALLTYPE DxgiSwapChain::GetMatrixTransform(
+           DXGI_MATRIX_3X2_F*        pMatrix) {
+-    // We don't support composition swap chains
++    if (m_composition) {
++      if (!pMatrix)
++        return E_INVALIDARG;
++
++      std::lock_guard<dxvk::recursive_mutex> lock(m_lockWindow);
++      *pMatrix = m_matrix;
++      return S_OK;
++    }
++
+     Logger::err("DxgiSwapChain::GetMatrixTransform: Not supported");
+     return DXGI_ERROR_INVALID_CALL;
+   }
+@@ -616,7 +643,16 @@ namespace dxvk {
+   
+   HRESULT STDMETHODCALLTYPE DxgiSwapChain::SetMatrixTransform(
+     const DXGI_MATRIX_3X2_F*        pMatrix) {
+-    // We don't support composition swap chains
++    if (m_composition) {
++      // It may scale and move, nothing else
++      if (!pMatrix || pMatrix->_12 || pMatrix->_21)
++        return DXGI_ERROR_INVALID_CALL;
++
++      std::lock_guard<dxvk::recursive_mutex> lock(m_lockWindow);
++      m_matrix = *pMatrix;
++      return S_OK;
++    }
++
+     Logger::err("DxgiSwapChain::SetMatrixTransform: Not supported");
+     return DXGI_ERROR_INVALID_CALL;
+   }
+@@ -637,7 +673,7 @@ namespace dxvk {
+           UINT                      Height) {
+     if (Width  == 0 || Width  > m_desc.Width
+      || Height == 0 || Height > m_desc.Height)
+-      return E_INVALIDARG;
++      return m_composition ? DXGI_ERROR_INVALID_CALL : E_INVALIDARG;
+ 
+     std::lock_guard<dxvk::mutex> lock(m_lockBuffer);
+     return UpdateSourceSize(Width, Height);
+diff --git a/src/dxgi/dxgi_swapchain.h b/src/dxgi/dxgi_swapchain.h
+index 7becd55..46c6189 100644
+--- a/src/dxgi/dxgi_swapchain.h
++++ b/src/dxgi/dxgi_swapchain.h
+@@ -196,6 +196,8 @@ namespace dxvk {
+     Com<IDXGIVkSwapChain1>          m_presenter1;
+     Com<IDXGIVkSwapChain2>          m_presenter2;
+     Com<IDXGIVkSwapChain3>          m_presenter3;
++    Com<IWineDXGICompositionSwapChain> m_composition;
++    DXGI_MATRIX_3X2_F               m_matrix = { 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f };
+     
+     HMONITOR                        m_monitor;
+     bool                            m_monitorHasOutput = true;

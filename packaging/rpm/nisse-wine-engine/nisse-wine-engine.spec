@@ -93,8 +93,8 @@ Requires:       unixODBC
 Requires:       vulkan-loader
 # signing in with a Windows account (NTLM): Wine leaves that to this program of Samba, and without it even two programs on one computer cannot sign in to each other (N-927p)
 Requires:       /usr/bin/ntlm_auth
-# DXVK, which nisse-win-run puts into a program's folder: from the package that has it where it is looked for
-Requires:       nisse-proton-ge >= 11.19-2
+# DXVK, which nisse-win-run puts into a program's folder; nisse's own makes swap chains for composition (N-927q)
+Requires:       nisse-dxvk
 # and what DXVK draws with on a computer without a graphics card (N-927o)
 Requires:       nisse-software-vulkan
 # .NET programs: this Wine looks for exactly this version of Wine Mono, and nisse's own (N-927p). Fedora's stays with Fedora's Wine, which asks for another version

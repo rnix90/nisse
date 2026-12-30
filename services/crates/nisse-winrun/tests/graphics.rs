@@ -48,7 +48,7 @@ fn rig(name: &str, proton: bool) -> Rig {
     common::write_program(&dir.join("vulkaninfo"), &format!("#!/bin/sh\n[ \"$1\" = --summary ] && cat '{0}/card'\n", dir.display()));
     let l = Launcher::new(Store::new(dir.join("store"))).with_engine(dir.join("engine")).with_engine_maker(Box::new(Maker)).with_maker(Box::new(Maker)).with_wine(dir.join("engine/bin/wine"));
     let l = if proton { l.with_proton(dir.join("proton")) } else { l.without_proton() };
-    let l = l.with_state_dir(dir.join("state")).with_recipes(&dir.join("none.toml")).with_audit_log(dir.join("audit.jsonl")).without_doctor().with_vulkaninfo(dir.join("vulkaninfo")).with_software_vulkan(dir.join("software.json"));
+    let l = l.with_state_dir(dir.join("state")).with_recipes(&dir.join("none.toml")).with_audit_log(dir.join("audit.jsonl")).without_doctor().with_vulkaninfo(dir.join("vulkaninfo")).with_software_vulkan(dir.join("software.json")).with_dxvk(dir.join("dxvk"));
     let exe = dir.join("a.exe");
     fs::write(&exe, "MZ").unwrap();
     Rig { dir, launcher: l, exe }
@@ -128,4 +128,21 @@ fn the_software_one_is_no_use_without_dxvk() {
     let (s64, _, env) = r.run(NONE);
     assert_eq!(s64, "wine x86_64-windows d3d11.dll");
     assert!(env.ends_with('|'), "{env}");
+}
+
+#[test]
+fn nisses_own_dxvk_comes_before_the_one_of_proton() {
+    // N-927q: only nisse's can make a swap chain for composition
+    for (name, proton) in [("own-dxvk", true), ("own-dxvk-alone", false)] {
+        let r = rig(name, proton);
+        for arch in ["x86_64-windows", "i386-windows"] {
+            fs::create_dir_all(r.dir.join("dxvk").join(arch)).unwrap();
+            for f in graphics::LIBRARIES {
+                fs::write(r.dir.join("dxvk").join(arch).join(f), format!("nisse {arch} {f}")).unwrap();
+            }
+        }
+        let (s64, s32, env) = r.run(CARD);
+        assert_eq!((s64.as_str(), s32.as_str()), ("nisse x86_64-windows d3d11.dll", "nisse i386-windows d3d11.dll"), "{name}");
+        assert!(env.contains("d3d11,dxgi,d3d10core=n,b"), "{env}");
+    }
 }

@@ -57,3 +57,6 @@ strcmp	ms:string-compare('a', 'B', 'en_US')                           less
 
 # Windows says "not found" until something in the process has registered with error reporting; nothing does in Wine.
 werflags	at first                     00000000 0
+
+# On purpose: DXVK does not take the buffers off the pipeline at a present as Windows does, so insisting that none is in use would hit programs that did nothing wrong.
+compswap	  with a buffer in use 00000000

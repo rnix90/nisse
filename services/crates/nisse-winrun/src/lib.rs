@@ -223,6 +223,7 @@ pub struct Launcher {
     recipes: PathBuf,
     vulkaninfo: PathBuf,
     software_vulkan: PathBuf,
+    dxvk: PathBuf,
     curl: PathBuf,
     progress_every: Duration,
     clock: fn() -> u64,
@@ -432,6 +433,7 @@ impl Launcher {
             recipes: PathBuf::from(recipe::RECIPE_LIST),
             vulkaninfo: PathBuf::from("vulkaninfo"),
             software_vulkan: PathBuf::from(graphics::SOFTWARE),
+            dxvk: PathBuf::from(graphics::DXVK),
             curl: PathBuf::from("curl"),
             progress_every: Duration::from_secs(10),
             clock: now,
@@ -536,6 +538,11 @@ impl Launcher {
 
     pub fn with_vulkaninfo(mut self, vulkaninfo: PathBuf) -> Launcher {
         self.vulkaninfo = vulkaninfo;
+        self
+    }
+
+    pub fn with_dxvk(mut self, folder: PathBuf) -> Launcher {
+        self.dxvk = folder;
         self
     }
 
@@ -1026,7 +1033,8 @@ impl Launcher {
     fn graphics(&self, plan: &Plan) -> Vec<(&'static str, String)> {
         let (Some(engine), Some((_, prefix))) = (&self.engine, plan.env.iter().find(|(k, _)| k == "WINEPREFIX")) else { return Vec::new() };
         let prefix = Path::new(prefix);
-        let dxvk = self.proton.as_ref().map(|p| p.join("files/lib/wine/dxvk")).filter(|d| d.is_dir());
+        let protons = self.proton.as_ref().map(|p| p.join("files/lib/wine/dxvk"));
+        let dxvk = std::iter::once(self.dxvk.clone()).chain(protons).find(|d| d.is_dir());
         if let Some(d) = dxvk {
             let card = graphics::real_card(&self.vulkaninfo);
             if (card || self.software_vulkan.is_file()) && graphics::put(prefix, &d).is_ok() {
