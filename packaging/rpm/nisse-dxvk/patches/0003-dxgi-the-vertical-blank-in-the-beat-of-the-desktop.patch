@@ -1,0 +1,56 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: dxgi: Wait for the vertical blank in the beat of the desktop.
+
+It was counted from when the display mode was set, and could return at once. Programs compare it with the timing of the desktop and that of
+the composition, which nisse's Wine has where the performance counter is a multiple of the time of a frame. Now it is there too.
+---
+diff --git a/src/dxgi/dxgi_output.cpp b/src/dxgi/dxgi_output.cpp
+index 8814f5c..262c916 100644
+--- a/src/dxgi/dxgi_output.cpp
++++ b/src/dxgi/dxgi_output.cpp
+@@ -464,7 +464,7 @@ namespace dxvk {
+     static bool s_errorShown = false;
+ 
+     if (!std::exchange(s_errorShown, true))
+-      Logger::warn("DxgiOutput::WaitForVBlank: Inaccurate");
++      Logger::info("DxgiOutput::WaitForVBlank: In the beat of the desktop");
+ 
+     // Get monitor data to compute the sleep duration
+     DXGI_VK_MONITOR_DATA* monitorInfo = nullptr;
+@@ -473,22 +473,24 @@ namespace dxvk {
+     if (FAILED(hr))
+       return hr;
+ 
+-    // Estimate number of vblanks since last mode
+-    // change, then wait for one more refresh period
+-    auto refreshPeriod = computeRefreshPeriod(
+-      monitorInfo->LastMode.RefreshRate.Numerator,
+-      monitorInfo->LastMode.RefreshRate.Denominator);
+-
+-    auto t0 = dxvk::high_resolution_clock::get_time_from_counter(monitorInfo->FrameStats.SyncQPCTime.QuadPart);
+-    auto t1 = dxvk::high_resolution_clock::now();
++    // Nobody tells when it really is, but the timing of the desktop and that
++    // of the composition are asked for too and compared with it. Wine has both
++    // where the counter is a multiple of the time of a frame, so it is there.
++    uint32_t rate = 60u;
+ 
+-    uint64_t vblankCount = computeRefreshCount(t0, t1, refreshPeriod);
+-    auto t2 = t0 + (vblankCount + 1) * refreshPeriod;
++    if (monitorInfo->LastMode.RefreshRate.Numerator && monitorInfo->LastMode.RefreshRate.Denominator) {
++      rate = std::max(1u, (monitorInfo->LastMode.RefreshRate.Numerator
++        + monitorInfo->LastMode.RefreshRate.Denominator / 2u) / monitorInfo->LastMode.RefreshRate.Denominator);
++    }
+ 
+     m_monitorInfo->ReleaseMonitorData();
+ 
+-    // Sleep until the given time point
+-    Sleep::sleepUntil(t1, t2);
++    int64_t period = dxvk::high_resolution_clock::get_frequency() / rate;
++    int64_t counter = dxvk::high_resolution_clock::get_counter();
++
++    Sleep::sleepUntil(
++      dxvk::high_resolution_clock::get_time_from_counter(counter),
++      dxvk::high_resolution_clock::get_time_from_counter((counter / period + 1) * period));
+     return S_OK;
+   }
+   

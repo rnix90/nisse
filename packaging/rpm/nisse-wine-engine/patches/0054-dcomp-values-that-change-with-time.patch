@@ -1,0 +1,917 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: dcomp: Implement animations.
+
+IDCompositionAnimation, for every value that takes one: the place of a visual, transforms, clips, the opacity. A program describes the way
+once and does nothing while it runs.
+
+A commit makes a copy of a tree that has such values, and the thread that draws sets them there before each frame, until all have come to
+their end. Trees without them are drawn as before. How the pieces go together is at the top of dcanim.c.
+
+Test: probes/dcanim.cpp.
+---
+--- a/dlls/dcomp/Makefile.in
++++ b/dlls/dcomp/Makefile.in
+@@ -12,6 +12,7 @@ SOURCES = \
+ 	clip.c \
+ 	compositor.c \
+ 	controller.c \
++	dcanim.c \
+ 	dcdraw.c \
+ 	dcshare.c \
+ 	dcsurface.c \
+--- /dev/null
++++ b/dlls/dcomp/dcanim.c
+@@ -0,0 +1,376 @@
++/*
++ * DirectComposition: values that change with time
++ *
++ * Copyright 2026 Bert (nisse)
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++#include <math.h>
++#include <stdarg.h>
++
++#include "private.h"
++#include "dcompanimation.h"
++
++WINE_DEFAULT_DEBUG_CHANNEL(dcomp);
++
++/*
++ * An animation is made of pieces, each with the time it begins at.  An object that gets one for a value takes the curve as
++ * it is then, and it begins with the commit after that.  What is drawn while it runs is a copy of the tree, made by the
++ * commit, in which the thread that draws sets the values before each frame (dcvisual.c, dcdraw.c).
++ */
++
++enum piece_type
++{
++    PIECE_CUBIC,
++    PIECE_SINUSOIDAL,
++    PIECE_REPEAT,
++};
++
++struct dc_piece
++{
++    enum piece_type type;
++    double begin;
++    float v[4];                         /* the coefficients from the constant one on, or bias, amplitude, frequency and phase */
++    double duration;                    /* what is repeated */
++};
++
++struct dc_curve
++{
++    LONG ref;
++    BOOL has_begin, ended;
++    LONGLONG begin;                     /* of the performance counter, if it was told */
++    double end;
++    float end_value;
++    UINT count;
++    struct dc_piece pieces[1];
++};
++
++struct dc_binding
++{
++    struct dc_binding *next;
++    size_t offset;                      /* of the value in the object */
++    struct dc_curve *curve;
++    LONGLONG begin;                     /* 0 before the commit */
++};
++
++static void curve_release( struct dc_curve *curve )
++{
++    if (curve && !InterlockedDecrement( &curve->ref )) free( curve );
++}
++
++static float curve_value( const struct dc_curve *curve, double time, UINT count )
++{
++    const struct dc_piece *piece;
++    double t;
++
++    while (count > 1 && curve->pieces[count - 1].begin > time) count--;
++    piece = &curve->pieces[count - 1];
++    t = max( time - piece->begin, 0.0 );
++    switch (piece->type)
++    {
++    case PIECE_CUBIC:
++        return piece->v[0] + t * (piece->v[1] + t * (piece->v[2] + t * piece->v[3]));
++    case PIECE_SINUSOIDAL:
++        return piece->v[0] + piece->v[1] * sin( 2 * 3.14159265358979323846 * piece->v[2] * t + piece->v[3] * 3.14159265358979323846 / 180 );
++    case PIECE_REPEAT:
++        /* the time before it, over and over; the first piece is none of these */
++        return curve_value( curve, max( piece->begin - piece->duration + fmod( t, piece->duration ), 0.0 ), count - 1 );
++    }
++    return 0.0f;
++}
++
++/*** the values of objects ***/
++
++void dc_unbind( struct dc_binding **list, size_t offset )
++{
++    struct dc_binding *binding;
++
++    for (; (binding = *list); list = &binding->next)
++    {
++        if (binding->offset != offset) continue;
++        *list = binding->next;
++        curve_release( binding->curve );
++        free( binding );
++        return;
++    }
++}
++
++void dc_unbind_all( struct dc_binding **list )
++{
++    while (*list) dc_unbind( list, (*list)->offset );
++}
++
++static HRESULT bind_curve( struct dc_binding **list, size_t offset, struct dc_curve *curve, LONGLONG begin )
++{
++    struct dc_binding *binding;
++
++    if (!(binding = malloc( sizeof(*binding) ))) return E_OUTOFMEMORY;
++    InterlockedIncrement( &curve->ref );
++    binding->offset = offset;
++    binding->curve = curve;
++    binding->begin = begin;
++    binding->next = *list;
++    *list = binding;
++    return S_OK;
++}
++
++HRESULT dc_bindings_copy( const struct dc_binding *from, struct dc_binding **to )
++{
++    HRESULT hr = S_OK;
++
++    for (; from && SUCCEEDED(hr); from = from->next) hr = bind_curve( to, from->offset, from->curve, from->begin );
++    return hr;
++}
++
++/* a commit: those that are new begin now */
++void dc_bindings_begin( struct dc_binding *binding, LONGLONG now )
++{
++    for (; binding; binding = binding->next)
++        if (!binding->begin) binding->begin = binding->curve->has_begin ? binding->curve->begin : now;
++}
++
++/* sets the values of an object to what they are now; TRUE when they will change */
++BOOL dc_bindings_apply( const struct dc_binding *binding, void *object, LONGLONG now, LONGLONG frequency )
++{
++    BOOL running = FALSE;
++
++    for (; binding; binding = binding->next)
++    {
++        const struct dc_curve *curve = binding->curve;
++        double time = (double)(now - binding->begin) / frequency;
++        float value;
++
++        if (curve->ended && time >= curve->end) value = curve->end_value;
++        else
++        {
++            value = curve_value( curve, time, curve->count );
++            running = TRUE;
++        }
++        *(float *)((char *)object + binding->offset) = value;
++    }
++    return running;
++}
++
++/*** animations ***/
++
++struct dc_animation
++{
++    IDCompositionAnimation IDCompositionAnimation_iface;
++    LONG ref;
++    struct dc_curve *curve;             /* under dc_lock(); replaced and not changed when an object has it too */
++    UINT size;
++};
++
++static inline struct dc_animation *impl_from_IDCompositionAnimation( IDCompositionAnimation *iface )
++{
++    return CONTAINING_RECORD( iface, struct dc_animation, IDCompositionAnimation_iface );
++}
++
++static HRESULT WINAPI animation_QueryInterface( IDCompositionAnimation *iface, REFIID iid, void **out )
++{
++    TRACE( "iface %p, iid %s, out %p.\n", iface, debugstr_guid( iid ), out );
++
++    if (IsEqualGUID( iid, &IID_IUnknown ) || IsEqualGUID( iid, &IID_IDCompositionAnimation ))
++    {
++        IDCompositionAnimation_AddRef( iface );
++        *out = iface;
++        return S_OK;
++    }
++    WARN( "%s not implemented, returning E_NOINTERFACE.\n", debugstr_guid( iid ) );
++    *out = NULL;
++    return E_NOINTERFACE;
++}
++
++static ULONG WINAPI animation_AddRef( IDCompositionAnimation *iface )
++{
++    return InterlockedIncrement( &impl_from_IDCompositionAnimation( iface )->ref );
++}
++
++static ULONG WINAPI animation_Release( IDCompositionAnimation *iface )
++{
++    struct dc_animation *animation = impl_from_IDCompositionAnimation( iface );
++    ULONG ref = InterlockedDecrement( &animation->ref );
++
++    TRACE( "iface %p, ref %lu.\n", iface, ref );
++    if (!ref)
++    {
++        curve_release( animation->curve );
++        free( animation );
++    }
++    return ref;
++}
++
++/* a curve of its own, with room for one piece more */
++static HRESULT animation_change( struct dc_animation *animation )
++{
++    struct dc_curve *old = animation->curve, *curve;
++    UINT count = old ? old->count : 0, size = animation->size;
++
++    if (old && old->ref == 1 && count < size) return S_OK;
++    if (count >= size) size = max( 4, size * 2 );
++    if (!(curve = calloc( 1, offsetof( struct dc_curve, pieces[size] ) ))) return E_OUTOFMEMORY;
++    if (old) memcpy( curve, old, offsetof( struct dc_curve, pieces[count] ) );
++    curve->ref = 1;
++    curve_release( old );
++    animation->curve = curve;
++    animation->size = size;
++    return S_OK;
++}
++
++static HRESULT animation_add( struct dc_animation *animation, const struct dc_piece *piece )
++{
++    struct dc_curve *curve;
++    HRESULT hr;
++
++    if (isnan( piece->begin )) return E_INVALIDARG;
++    dc_lock();
++    if (SUCCEEDED(hr = animation_change( animation )))
++    {
++        curve = animation->curve;
++        if (curve->ended || (curve->count ? piece->begin < curve->pieces[curve->count - 1].begin
++                                          : piece->begin > 0.0 || piece->type == PIECE_REPEAT))
++            hr = E_INVALIDARG;
++        else curve->pieces[curve->count++] = *piece;
++    }
++    dc_unlock();
++    return hr;
++}
++
++static HRESULT WINAPI animation_Reset( IDCompositionAnimation *iface )
++{
++    struct dc_animation *animation = impl_from_IDCompositionAnimation( iface );
++
++    TRACE( "iface %p.\n", iface );
++
++    dc_lock();
++    curve_release( animation->curve );
++    animation->curve = NULL;
++    animation->size = 0;
++    dc_unlock();
++    return S_OK;
++}
++
++static HRESULT WINAPI animation_SetAbsoluteBeginTime( IDCompositionAnimation *iface, LARGE_INTEGER time )
++{
++    struct dc_animation *animation = impl_from_IDCompositionAnimation( iface );
++    HRESULT hr;
++
++    TRACE( "iface %p, time %I64d.\n", iface, time.QuadPart );
++
++    dc_lock();
++    if (SUCCEEDED(hr = animation_change( animation )))
++    {
++        animation->curve->begin = time.QuadPart;
++        animation->curve->has_begin = TRUE;
++    }
++    dc_unlock();
++    return hr;
++}
++
++static HRESULT WINAPI animation_AddCubic( IDCompositionAnimation *iface, double begin, float constant, float linear,
++                                          float quadratic, float cubic )
++{
++    struct dc_piece piece = {PIECE_CUBIC, begin, {constant, linear, quadratic, cubic}};
++
++    TRACE( "iface %p, begin %f, %f %f %f %f.\n", iface, begin, constant, linear, quadratic, cubic );
++    return animation_add( impl_from_IDCompositionAnimation( iface ), &piece );
++}
++
++static HRESULT WINAPI animation_AddSinusoidal( IDCompositionAnimation *iface, double begin, float bias, float amplitude,
++                                               float frequency, float phase )
++{
++    struct dc_piece piece = {PIECE_SINUSOIDAL, begin, {bias, amplitude, frequency, phase}};
++
++    TRACE( "iface %p, begin %f, bias %f, amplitude %f, frequency %f, phase %f.\n", iface, begin, bias, amplitude, frequency, phase );
++    return animation_add( impl_from_IDCompositionAnimation( iface ), &piece );
++}
++
++static HRESULT WINAPI animation_AddRepeat( IDCompositionAnimation *iface, double begin, double duration )
++{
++    struct dc_piece piece = {PIECE_REPEAT, begin, {0}, duration};
++
++    TRACE( "iface %p, begin %f, duration %f.\n", iface, begin, duration );
++    if (!(duration > 0.0)) return E_INVALIDARG;
++    return animation_add( impl_from_IDCompositionAnimation( iface ), &piece );
++}
++
++static HRESULT WINAPI animation_End( IDCompositionAnimation *iface, double end, float value )
++{
++    struct dc_animation *animation = impl_from_IDCompositionAnimation( iface );
++    struct dc_curve *curve;
++    HRESULT hr;
++
++    TRACE( "iface %p, end %f, value %f.\n", iface, end, value );
++
++    dc_lock();
++    if (SUCCEEDED(hr = animation_change( animation )))
++    {
++        curve = animation->curve;
++        if (isnan( end ) || curve->ended || (curve->count && end < curve->pieces[curve->count - 1].begin)) hr = E_INVALIDARG;
++        else
++        {
++            curve->ended = TRUE;
++            curve->end = end;
++            curve->end_value = value;
++        }
++    }
++    dc_unlock();
++    return hr;
++}
++
++static const IDCompositionAnimationVtbl animation_vtbl =
++{
++    animation_QueryInterface,
++    animation_AddRef,
++    animation_Release,
++    /* IDCompositionAnimation methods */
++    animation_Reset,
++    animation_SetAbsoluteBeginTime,
++    animation_AddCubic,
++    animation_AddSinusoidal,
++    animation_AddRepeat,
++    animation_End,
++};
++
++HRESULT dc_animation_create( IDCompositionAnimation **out )
++{
++    struct dc_animation *animation;
++
++    if (!(animation = calloc( 1, sizeof(*animation) ))) return E_OUTOFMEMORY;
++    animation->IDCompositionAnimation_iface.lpVtbl = &animation_vtbl;
++    animation->ref = 1;
++    *out = &animation->IDCompositionAnimation_iface;
++    return S_OK;
++}
++
++/* a value of an object goes as the animation says from the next commit on */
++HRESULT dc_bind( struct dc_binding **list, size_t offset, IDCompositionAnimation *iface )
++{
++    struct dc_animation *animation;
++    HRESULT hr;
++
++    if (!iface || iface->lpVtbl != &animation_vtbl) return E_INVALIDARG;
++    animation = impl_from_IDCompositionAnimation( iface );
++    dc_lock();
++    if (!animation->curve || !animation->curve->count) hr = E_INVALIDARG;
++    else
++    {
++        dc_unbind( list, offset );
++        hr = bind_curve( list, offset, animation->curve, 0 );
++    }
++    dc_unlock();
++    return hr;
++}
+--- a/dlls/dcomp/dcdraw.c
++++ b/dlls/dcomp/dcdraw.c
+@@ -87,7 +87,7 @@ static void WINAPI content_presented( void *context )
+     if (wake_event) SetEvent( wake_event );
+ }
+ 
+-static void content_add_ref( struct dc_content *content )
++void dc_content_add_ref( struct dc_content *content )
+ {
+     InterlockedIncrement( &content->ref );
+ }
+@@ -153,7 +153,7 @@ HRESULT dc_content_create( IUnknown *object, struct dc_content **out )
+     LIST_FOR_EACH_ENTRY( content, &contents, struct dc_content, entry )
+     {
+         if (content->object != object) continue;
+-        content_add_ref( content );
++        dc_content_add_ref( content );
+         LeaveCriticalSection( &contents_cs );
+         *out = content;
+         return S_OK;
+@@ -420,6 +420,11 @@ struct dc_scene
+     struct dc_op *ops;
+     unsigned int count, size, pictures;
+     BOOL failed;
++
++    /* of a tree with values that change with time: a copy of it, and what was drawn of it last; for the thread */
++    struct dc_visual *root;
++    struct dc_scene *frame;
++    BOOL running;                       /* they will change */
+ };
+ 
+ static struct dc_op *scene_add( struct dc_scene *scene, enum op_type type )
+@@ -450,6 +455,8 @@ static void scene_release( struct dc_scene *scene )
+ 
+     if (!scene || InterlockedDecrement( &scene->ref )) return;
+     for (i = 0; i < scene->count; i++) dc_content_release( scene->ops[i].content );
++    scene_release( scene->frame );
++    if (scene->root) IDCompositionVisual2_Release( &scene->root->IDCompositionVisual2_iface );
+     free( scene->ops );
+     free( scene );
+ }
+@@ -596,7 +603,7 @@ static void scene_add_visual( struct dc_scene *scene, struct dc_visual *visual,
+     }
+     if (visual->picture && (op = scene_add( scene, OP_DRAW )))
+     {
+-        content_add_ref( (op->content = visual->picture) );
++        dc_content_add_ref( (op->content = visual->picture) );
+         op->matrix = matrix;
+         op->opacity = layer ? 1.0f : inherited.opacity;
+         op->nearest = inherited.nearest;
+@@ -617,15 +624,27 @@ static void scene_add_visual( struct dc_scene *scene, struct dc_visual *visual,
+     }
+ }
+ 
+-static struct dc_scene *scene_create( struct dc_visual *root )
++/* with copy, of a tree that may change after this */
++static struct dc_scene *scene_create( struct dc_visual *root, BOOL copy )
+ {
+     static const D2D_MATRIX_3X2_F identity = {{{1, 0, 0, 1, 0, 0}}};
+     struct clip_state clip = {{-FLT_MAX, -FLT_MAX, FLT_MAX, FLT_MAX}};
+     struct inherited inherited = {1.0f, FALSE, FALSE};
+     struct dc_scene *scene;
++    LARGE_INTEGER now;
+ 
+     if (!(scene = calloc( 1, sizeof(*scene) ))) return NULL;
+     scene->ref = 1;
++    if (copy)
++    {
++        QueryPerformanceCounter( &now );
++        if (root && dc_visual_has_bindings( root, now.QuadPart ))
++        {
++            scene->running = TRUE;
++            if (!(scene->root = dc_visual_copy( root ))) scene->failed = TRUE;
++            root = NULL;                /* the thread makes the frames */
++        }
++    }
+     if (root) scene_add_visual( scene, root, &identity, &clip, inherited );
+     if (scene->failed)
+     {
+@@ -1346,8 +1365,32 @@ static BOOL scene_has_news( struct dc_scene *scene )
+     return FALSE;
+ }
+ 
+-static void draw_outputs(void)
++/* TRUE when there is another frame to be drawn, as values change with time */
++static BOOL draw_scene( struct dc_output *output, struct dc_scene *scene, BOOL changed )
+ {
++    struct dc_clock clock;
++    struct dc_scene *frame;
++
++    if (!scene->root)
++    {
++        if (changed || scene_has_news( scene )) output_draw( output, scene );
++        return FALSE;
++    }
++    if (!changed && !scene->running && scene->frame && !scene_has_news( scene->frame )) return FALSE;
++
++    dc_clock_now( &clock );
++    scene->running = dc_visual_animate( scene->root, clock.now, clock.frequency );
++    if (!(frame = scene_create( scene->root, FALSE ))) return FALSE;
++    output_draw( output, frame );
++    scene_release( scene->frame );
++    scene->frame = frame;
++    return scene->running;
++}
++
++/* TRUE when it is to be done again with the next frame */
++static BOOL draw_outputs(void)
++{
++    BOOL again = FALSE;
+     struct dc_output **list = NULL, *output;
+     unsigned int count = 0, i = 0;
+ 
+@@ -1391,11 +1434,12 @@ static void draw_outputs(void)
+             output->changed = FALSE;
+         }
+         dc_unlock();
+-        if (scene && (changed || scene_has_news( scene ))) output_draw( output, scene );
++        if (scene && draw_scene( output, scene, changed )) again = TRUE;
+         scene_release( scene );
+         output_release( output );
+     }
+     free( list );
++    return again;
+ }
+ 
+ static DWORD WINAPI draw_thread( void *param )
+@@ -1428,9 +1472,12 @@ static DWORD WINAPI draw_thread( void *param )
+             continue;
+         }
+         last = clock.frame;
+-        wanted = FALSE;
+         commits = ReadAcquire( &commits_made );
+-        draw_outputs();
++        if ((wanted = draw_outputs()))
++        {
++            dc_clock_now( &clock );
++            wait = clock.frame == last ? (clock.start + clock.period - clock.now) * 1000 / clock.frequency + 1 : 0;
++        }
+ 
+         AcquireSRWLockExclusive( &commits_lock );
+         commits_done = commits;
+@@ -1499,7 +1546,7 @@ void dc_output_close( struct dc_output *output )
+ /* called with dc_lock() held; the scene that is replaced is released by the caller with dc_scene_release, without it */
+ struct dc_scene *dc_output_commit( struct dc_output *output, struct dc_visual *root )
+ {
+-    struct dc_scene *scene = scene_create( root ), *old = output->scene;
++    struct dc_scene *scene = scene_create( root, TRUE ), *old = output->scene;
+ 
+     if (!scene) return NULL;
+     output->scene = scene;
+--- a/dlls/dcomp/dcvisual.c
++++ b/dlls/dcomp/dcvisual.c
+@@ -50,14 +50,6 @@ void dc_unlock(void)
+     LeaveCriticalSection( &dc_cs );
+ }
+ 
+-/* animations are not implemented, so none can be given */
+-static HRESULT set_animation( void *iface, IDCompositionAnimation *animation )
+-{
+-    if (!animation) return E_INVALIDARG;
+-    FIXME( "iface %p, animation %p: animations are not implemented.\n", iface, animation );
+-    return E_NOTIMPL;
+-}
+-
+ /*** window surfaces ***/
+ 
+ /* what CreateSurfaceFromHwnd makes; identified by this private interface */
+@@ -141,6 +133,7 @@ struct dc_clip
+     LONG ref;
+     float left, top, right, bottom;
+     float radii[8];             /* x and y of top left, top right, bottom left, bottom right */
++    struct dc_binding *bindings;
+ };
+ 
+ static inline struct dc_clip *impl_from_IDCompositionRectangleClip( IDCompositionRectangleClip *iface )
+@@ -179,7 +172,11 @@ static ULONG WINAPI clip_Release( IDCompositionRectangleClip *iface )
+     struct dc_clip *impl = impl_from_IDCompositionRectangleClip( iface );
+     ULONG ref = InterlockedDecrement( &impl->ref );
+     TRACE( "iface %p, ref %lu.\n", iface, ref );
+-    if (!ref) free( impl );
++    if (!ref)
++    {
++        dc_unbind_all( &impl->bindings );
++        free( impl );
++    }
+     return ref;
+ }
+ 
+@@ -187,13 +184,14 @@ static ULONG WINAPI clip_Release( IDCompositionRectangleClip *iface )
+     static HRESULT WINAPI clip_Set##name##Animation( IDCompositionRectangleClip *iface, IDCompositionAnimation *animation ) \
+     { \
+         TRACE( "iface %p, animation %p.\n", iface, animation ); \
+-        return set_animation( iface, animation ); \
++        return dc_bind( &impl_from_IDCompositionRectangleClip( iface )->bindings, offsetof( struct dc_clip, field ), animation ); \
+     } \
+     static HRESULT WINAPI clip_Set##name( IDCompositionRectangleClip *iface, float value ) \
+     { \
+         struct dc_clip *impl = impl_from_IDCompositionRectangleClip( iface ); \
+         TRACE( "iface %p, value %f.\n", iface, value ); \
+         dc_lock(); \
++        dc_unbind( &impl->bindings, offsetof( struct dc_clip, field ) ); \
+         impl->field = value; \
+         dc_unlock(); \
+         return S_OK; \
+@@ -290,6 +288,7 @@ struct dc_transform
+     float values[16];           /* its properties, in the order of their setters */
+     IUnknown **children;        /* a group's transforms, an effect group's 3D transform */
+     UINT count;
++    struct dc_binding *bindings;
+ };
+ 
+ static inline struct dc_transform *transform_from_iface( void *iface )
+@@ -355,6 +354,7 @@ static ULONG WINAPI transform_Release( IUnknown *iface )
+     {
+         for (i = 0; i < impl->count; i++) if (impl->children[i]) IUnknown_Release( impl->children[i] );
+         free( impl->children );
++        dc_unbind_all( &impl->bindings );
+         free( impl );
+     }
+     return ref;
+@@ -367,22 +367,23 @@ static HRESULT transform_set( void *iface, unsigned int index, float value )
+     TRACE( "iface %p, property %u, value %f.\n", iface, index, value );
+ 
+     dc_lock();
++    dc_unbind( &impl->bindings, offsetof( struct dc_transform, values[index] ) );
+     impl->values[index] = value;
+     dc_unlock();
+     return S_OK;
+ }
+ 
+-static HRESULT transform_set_animation( void *iface, IDCompositionAnimation *animation )
++static HRESULT transform_set_animation( void *iface, unsigned int index, IDCompositionAnimation *animation )
+ {
+-    TRACE( "iface %p, animation %p.\n", iface, animation );
+-    return set_animation( iface, animation );
++    TRACE( "iface %p, property %u, animation %p.\n", iface, index, animation );
++    return dc_bind( &transform_from_iface( iface )->bindings, offsetof( struct dc_transform, values[index] ), animation );
+ }
+ 
+ /* the setters of one property of an interface */
+ #define TRANSFORM_PROPERTY( type, name, index ) \
+     static HRESULT WINAPI dc_##type##_Set##name##Animation( type *iface, IDCompositionAnimation *animation ) \
+     { \
+-        return transform_set_animation( iface, animation ); \
++        return transform_set_animation( iface, index, animation ); \
+     } \
+     static HRESULT WINAPI dc_##type##_Set##name( type *iface, float value ) \
+     { \
+@@ -463,6 +464,7 @@ static HRESULT WINAPI matrix_SetMatrix( IDCompositionMatrixTransform *iface, con
+ 
+     if (!matrix) return E_INVALIDARG;
+     dc_lock();
++    dc_unbind_all( &impl->bindings );
+     memcpy( impl->values, matrix, sizeof(*matrix) );
+     dc_unlock();
+     return S_OK;
+@@ -473,7 +475,7 @@ static HRESULT WINAPI matrix_SetMatrixElementAnimation( IDCompositionMatrixTrans
+ {
+     TRACE( "iface %p, row %d, column %d, animation %p.\n", iface, row, column, animation );
+     if (row < 0 || row > 2 || column < 0 || column > 1) return E_INVALIDARG;
+-    return set_animation( iface, animation );
++    return transform_set_animation( iface, row * 2 + column, animation );
+ }
+ 
+ static HRESULT WINAPI matrix_SetMatrixElement( IDCompositionMatrixTransform *iface, int row, int column, float value )
+@@ -580,7 +582,7 @@ static HRESULT WINAPI matrix_3d_SetMatrixElementAnimation( IDCompositionMatrixTr
+ {
+     TRACE( "iface %p, row %d, column %d, animation %p.\n", iface, row, column, animation );
+     if (row < 0 || row > 3 || column < 0 || column > 3) return E_INVALIDARG;
+-    return set_animation( iface, animation );
++    return transform_set_animation( iface, row * 4 + column, animation );
+ }
+ 
+ static HRESULT WINAPI matrix_3d_SetMatrixElement( IDCompositionMatrixTransform3D *iface, int row, int column, float value )
+@@ -605,7 +607,7 @@ static const IDCompositionTransform3DVtbl group_3d_vtbl =
+ 
+ static HRESULT WINAPI effect_group_SetOpacityAnimation( IDCompositionEffectGroup *iface, IDCompositionAnimation *animation )
+ {
+-    return transform_set_animation( iface, animation );
++    return transform_set_animation( iface, 0, animation );
+ }
+ 
+ static HRESULT WINAPI effect_group_SetOpacity( IDCompositionEffectGroup *iface, float opacity )
+@@ -815,7 +817,7 @@ static ULONG WINAPI visual_Release( IDCompositionVisual2 *iface )
+ static HRESULT WINAPI visual_SetOffsetXAnimation( IDCompositionVisual2 *iface, IDCompositionAnimation *animation )
+ {
+     TRACE( "iface %p, animation %p.\n", iface, animation );
+-    return set_animation( iface, animation );
++    return dc_bind( &impl_from_IDCompositionVisual2( iface )->bindings, offsetof( struct dc_visual, offset_x ), animation );
+ }
+ 
+ static HRESULT WINAPI visual_SetOffsetX( IDCompositionVisual2 *iface, float offset_x )
+@@ -825,6 +827,7 @@ static HRESULT WINAPI visual_SetOffsetX( IDCompositionVisual2 *iface, float offs
+     TRACE( "iface %p, offset_x %f.\n", iface, offset_x );
+ 
+     dc_lock();
++    dc_unbind( &impl->bindings, offsetof( struct dc_visual, offset_x ) );
+     impl->offset_x = offset_x;
+     dc_unlock();
+     return S_OK;
+@@ -833,7 +836,7 @@ static HRESULT WINAPI visual_SetOffsetX( IDCompositionVisual2 *iface, float offs
+ static HRESULT WINAPI visual_SetOffsetYAnimation( IDCompositionVisual2 *iface, IDCompositionAnimation *animation )
+ {
+     TRACE( "iface %p, animation %p.\n", iface, animation );
+-    return set_animation( iface, animation );
++    return dc_bind( &impl_from_IDCompositionVisual2( iface )->bindings, offsetof( struct dc_visual, offset_y ), animation );
+ }
+ 
+ static HRESULT WINAPI visual_SetOffsetY( IDCompositionVisual2 *iface, float offset_y )
+@@ -843,6 +846,7 @@ static HRESULT WINAPI visual_SetOffsetY( IDCompositionVisual2 *iface, float offs
+     TRACE( "iface %p, offset_y %f.\n", iface, offset_y );
+ 
+     dc_lock();
++    dc_unbind( &impl->bindings, offsetof( struct dc_visual, offset_y ) );
+     impl->offset_y = offset_y;
+     dc_unlock();
+     return S_OK;
+@@ -1327,9 +1331,145 @@ static void visual_destroy( struct dc_visual *visual )
+     if (visual->effect) IDCompositionEffect_Release( visual->effect );
+     if (visual->clip_object) IDCompositionClip_Release( visual->clip_object );
+     if (visual->device) dc_device_release( visual->device );
++    dc_unbind_all( &visual->bindings );
+     free( visual );
+ }
+ 
++/*** copies of trees ***/
++
++static BOOL transform_has_bindings( IUnknown *iface, LONGLONG now )
++{
++    struct dc_transform *transform;
++    BOOL ret;
++    UINT i;
++
++    if (!(transform = unsafe_transform( iface ))) return FALSE;
++    dc_bindings_begin( transform->bindings, now );
++    ret = !!transform->bindings;
++    for (i = 0; i < transform->count; i++) if (transform_has_bindings( transform->children[i], now )) ret = TRUE;
++    return ret;
++}
++
++BOOL dc_visual_has_bindings( struct dc_visual *visual, LONGLONG now )
++{
++    struct dc_visual *child;
++    BOOL ret;
++
++    dc_bindings_begin( visual->bindings, now );
++    ret = !!visual->bindings;
++    if (transform_has_bindings( (IUnknown *)visual->transform_object, now )) ret = TRUE;
++    if (transform_has_bindings( (IUnknown *)visual->effect, now )) ret = TRUE;
++    if (visual->clip_object)
++    {
++        struct dc_clip *clip = impl_from_IDCompositionRectangleClip( (IDCompositionRectangleClip *)visual->clip_object );
++
++        dc_bindings_begin( clip->bindings, now );
++        if (clip->bindings) ret = TRUE;
++    }
++    LIST_FOR_EACH_ENTRY( child, &visual->children, struct dc_visual, entry )
++        if (dc_visual_has_bindings( child, now )) ret = TRUE;
++    return ret;
++}
++
++static IUnknown *transform_copy( IUnknown *iface )
++{
++    struct dc_transform *transform = unsafe_transform( iface ), *copy;
++    UINT i;
++
++    if (!transform || !(copy = calloc( 1, sizeof(*copy) ))) return NULL;
++    copy->IUnknown_iface.lpVtbl = transform->IUnknown_iface.lpVtbl;
++    copy->ref = 1;
++    copy->kind = transform->kind;
++    memcpy( copy->values, transform->values, sizeof(copy->values) );
++    dc_bindings_copy( transform->bindings, &copy->bindings );
++    if (transform->count && (copy->children = calloc( transform->count, sizeof(*copy->children) )))
++    {
++        for (i = 0; i < transform->count; i++)
++        {
++            copy->children[i] = transform_copy( transform->children[i] );
++            if (copy->children[i] || transform->kind == EFFECT_GROUP) copy->count = i + 1;
++            else break;
++        }
++    }
++    return &copy->IUnknown_iface;
++}
++
++/* what is drawn of a tree, with objects that nobody else has, so that the thread may change their values */
++struct dc_visual *dc_visual_copy( struct dc_visual *visual )
++{
++    struct dc_visual *copy, *child, *child_copy;
++
++    if (!(copy = calloc( 1, sizeof(*copy) ))) return NULL;
++    copy->IDCompositionVisual2_iface.lpVtbl = &visual_vtbl;
++    copy->ref = 1;
++    copy->offset_x = visual->offset_x;
++    copy->offset_y = visual->offset_y;
++    copy->transform = visual->transform;
++    copy->transform_object = (IDCompositionTransform *)transform_copy( (IUnknown *)visual->transform_object );
++    copy->effect = (IDCompositionEffect *)transform_copy( (IUnknown *)visual->effect );
++    copy->interpolation_mode = visual->interpolation_mode;
++    copy->border_mode = visual->border_mode;
++    copy->composite_mode = visual->composite_mode;
++    copy->opacity_mode = visual->opacity_mode;
++    copy->backface_visibility = visual->backface_visibility;
++    copy->has_clip = visual->has_clip;
++    copy->clip = visual->clip;
++    if (visual->clip_object)
++    {
++        struct dc_clip *clip = impl_from_IDCompositionRectangleClip( (IDCompositionRectangleClip *)visual->clip_object ), *clip_copy;
++
++        if ((clip_copy = malloc( sizeof(*clip_copy) )))
++        {
++            *clip_copy = *clip;
++            clip_copy->ref = 1;
++            clip_copy->bindings = NULL;
++            dc_bindings_copy( clip->bindings, &clip_copy->bindings );
++            copy->clip_object = (IDCompositionClip *)&clip_copy->IDCompositionRectangleClip_iface;
++        }
++    }
++    if ((copy->picture = visual->picture)) dc_content_add_ref( copy->picture );
++    dc_bindings_copy( visual->bindings, &copy->bindings );
++    list_init( &copy->children );
++    LIST_FOR_EACH_ENTRY( child, &visual->children, struct dc_visual, entry )
++    {
++        if (!(child_copy = dc_visual_copy( child ))) continue;
++        child_copy->parent = copy;
++        list_add_tail( &copy->children, &child_copy->entry );
++    }
++    return copy;
++}
++
++static BOOL transform_animate( IUnknown *iface, LONGLONG now, LONGLONG frequency )
++{
++    struct dc_transform *transform;
++    BOOL ret;
++    UINT i;
++
++    if (!(transform = unsafe_transform( iface ))) return FALSE;
++    ret = dc_bindings_apply( transform->bindings, transform, now, frequency );
++    for (i = 0; i < transform->count; i++) if (transform_animate( transform->children[i], now, frequency )) ret = TRUE;
++    return ret;
++}
++
++/* sets the values of a copy; TRUE when some of them will change */
++BOOL dc_visual_animate( struct dc_visual *visual, LONGLONG now, LONGLONG frequency )
++{
++    struct dc_visual *child;
++    BOOL ret = dc_bindings_apply( visual->bindings, visual, now, frequency );
++
++    if (transform_animate( (IUnknown *)visual->transform_object, now, frequency )) ret = TRUE;
++    if (transform_animate( (IUnknown *)visual->effect, now, frequency )) ret = TRUE;
++    if (visual->clip_object)
++    {
++        struct dc_clip *clip = impl_from_IDCompositionRectangleClip( (IDCompositionRectangleClip *)visual->clip_object );
++
++        if (dc_bindings_apply( clip->bindings, clip, now, frequency )) ret = TRUE;
++    }
++    LIST_FOR_EACH_ENTRY( child, &visual->children, struct dc_visual, entry )
++        if (dc_visual_animate( child, now, frequency )) ret = TRUE;
++    return ret;
++}
++
+ HRESULT dc_visual_create( struct dc_device *device, struct dc_visual **out )
+ {
+     static const D2D_MATRIX_3X2_F identity = {{{1, 0, 0, 1, 0, 0}}};
+--- a/dlls/dcomp/device.c
++++ b/dlls/dcomp/device.c
+@@ -459,8 +459,9 @@ void dc_device_release( struct dc_device *device )
+     } \
+     static HRESULT WINAPI pfx##_CreateAnimation( iface_type *iface, IDCompositionAnimation **animation ) \
+     { \
+-        FIXME( "iface %p, animation %p stub!\n", iface, animation ); \
+-        return E_NOTIMPL; \
++        TRACE( "iface %p, animation %p.\n", iface, animation ); \
++        if (!animation) return E_INVALIDARG; \
++        return dc_animation_create( animation ); \
+     }
+ 
+ /* what only those of a window have */
+--- a/dlls/dcomp/private.h
++++ b/dlls/dcomp/private.h
+@@ -697,6 +697,7 @@ struct dc_visual
+     struct list children;           /* bottom first */
+     struct dc_target *root_of;      /* the target it is the root of */
+ 
++    struct dc_binding *bindings;    /* its values that change with time */
+ };
+ 
+ extern void dc_lock(void);
+@@ -729,6 +730,7 @@ extern BOOL dc_visual_get_clip( struct dc_visual *visual, D2D_RECT_F *rect, floa
+ 
+ /* the drawing (dcdraw.c) */
+ extern HRESULT dc_content_create( IUnknown *object, struct dc_content **out );
++extern void dc_content_add_ref( struct dc_content *content );
+ extern void dc_content_release( struct dc_content *content );
+ extern HRESULT dc_output_create( HWND hwnd, BOOL topmost, struct dc_output **out );
+ extern void dc_output_close( struct dc_output *output );
+@@ -740,6 +742,20 @@ extern void dc_draw_again(void);
+ extern void dc_protect_device( ID3D11Device *device );
+ extern void dc_wake(void);
+ 
++/* values that change with time (dcanim.c), called with dc_lock() held, but for the copies the thread has */
++struct dc_binding;
++extern HRESULT dc_animation_create( IDCompositionAnimation **out );
++extern HRESULT dc_bind( struct dc_binding **list, size_t offset, IDCompositionAnimation *animation );
++extern void dc_unbind( struct dc_binding **list, size_t offset );
++extern void dc_unbind_all( struct dc_binding **list );
++extern HRESULT dc_bindings_copy( const struct dc_binding *from, struct dc_binding **to );
++extern void dc_bindings_begin( struct dc_binding *binding, LONGLONG now );
++extern BOOL dc_bindings_apply( const struct dc_binding *binding, void *object, LONGLONG now, LONGLONG frequency );
++/* a tree that has some (dcvisual.c): whether it does, a copy of it for the thread, and the values of that at a time */
++extern BOOL dc_visual_has_bindings( struct dc_visual *visual, LONGLONG now );
++extern struct dc_visual *dc_visual_copy( struct dc_visual *visual );
++extern BOOL dc_visual_animate( struct dc_visual *visual, LONGLONG now, LONGLONG frequency );
++
+ /* the clock of the composition (dctime.c) */
+ struct dc_clock
+ {

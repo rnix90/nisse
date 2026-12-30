@@ -582,3 +582,36 @@ needed_by = "browsers and WebView2, for video and for what their processes draw 
 test = "packaging/rpm/nisse-wine-engine/probes/dchandle.cpp"
 engines = ["wine", "proton"]
 reviewed = "2026-12-30"
+
+[[patch]]
+file = "0053-dcomp-dwmapi-gdi32-one-clock-for-the-frames.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "The clocks a program compares did not go together, and some were not there."
+needed_by = "browsers and WebView2, which space scrolling and video by it"
+test = "packaging/rpm/nisse-wine-engine/probes/dctime.cpp"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"
+
+[[patch]]
+file = "0054-dcomp-values-that-change-with-time.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Values that change with time were refused."
+needed_by = "programs with windows of XAML, menus and pages that glide"
+test = "packaging/rpm/nisse-wine-engine/probes/dcanim.cpp"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"
+
+[[patch]]
+file = "0055-dcomp-draw-less.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "On a computer without a graphics card a page took twice the time it has to."
+needed_by = "browsers and WebView2"
+test = "packaging/rpm/nisse-wine-engine/probes/dctree.cpp"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"

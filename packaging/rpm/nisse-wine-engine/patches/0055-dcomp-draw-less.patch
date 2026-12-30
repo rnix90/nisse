@@ -1,0 +1,251 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: dcomp: Copy what need not be drawn.
+
+A picture that fills the window as it is, like the page of a browser, and what was painted on a window before, are copied and not drawn. What
+is drawn pixel on pixel is not filtered, and with a shader that does no more than most pictures need.
+
+Measured without a graphics card, 1920 x 1080: an opaque picture took 24 ms of the processor more than one in a window of its own, and now 2 ms;
+one with alpha 36 ms, and now 18 ms. What is seen is the same (probes dctree, compswap, dcsurface, siblings).
+---
+--- a/dlls/dcomp/dcdraw.c
++++ b/dlls/dcomp/dcdraw.c
+@@ -693,6 +693,12 @@ static const char shader_code[] =
+     "    distance = cut(distance, bottom.zw - b, bottom.zw);\n"
+     "    return saturate(distance / max(fwidth(distance), 0.0001) + 0.5);\n"
+     "}\n"
++    /* most pictures need no more than this, which matters where the processor draws */
++    "float4 ps_plain(corner i) : SV_Target\n"
++    "{\n"
++    "    float4 color = picture.Sample(how, clamp(i.uv, limits.xy, limits.zw));\n"
++    "    return float4(color.rgb, max(color.a, opaque)) * opacity;\n"
++    "}\n"
+     "float4 ps(corner i) : SV_Target\n"
+     "{\n"
+     "    float4 color = picture.Sample(how, clamp(i.uv, limits.xy, limits.zw));\n"
+@@ -726,7 +732,7 @@ struct drawer
+     ID3D11Device *device;
+     ID3DDeviceContextState *state;
+     ID3D11VertexShader *vs;
+-    ID3D11PixelShader *ps;
++    ID3D11PixelShader *ps, *ps_plain;
+     ID3D11Buffer *constants;
+     ID3D11SamplerState *linear, *nearest;
+     ID3D11BlendState *blend;
+@@ -807,6 +813,7 @@ static void drawer_release( struct drawer *drawer )
+     if (drawer->nearest) ID3D11SamplerState_Release( drawer->nearest );
+     if (drawer->linear) ID3D11SamplerState_Release( drawer->linear );
+     if (drawer->constants) ID3D11Buffer_Release( drawer->constants );
++    if (drawer->ps_plain) ID3D11PixelShader_Release( drawer->ps_plain );
+     if (drawer->ps) ID3D11PixelShader_Release( drawer->ps );
+     if (drawer->vs) ID3D11VertexShader_Release( drawer->vs );
+     if (drawer->state) ID3DDeviceContextState_Release( drawer->state );
+@@ -814,19 +821,22 @@ static void drawer_release( struct drawer *drawer )
+     memset( drawer, 0, sizeof(*drawer) );
+ }
+ 
+-static HRESULT get_shaders( ID3DBlob **vs, ID3DBlob **ps )
++static HRESULT get_shaders( ID3DBlob **vs, ID3DBlob **ps, ID3DBlob **ps_plain )
+ {
+-    static ID3DBlob *compiled_vs, *compiled_ps;     /* kept; only the thread comes here */
++    static ID3DBlob *compiled_vs, *compiled_ps, *compiled_plain;    /* kept; only the thread comes here */
+     ID3DBlob *errors = NULL;
+     HRESULT hr = S_OK;
+ 
+     if (!compiled_vs) hr = D3DCompile( shader_code, sizeof(shader_code) - 1, "dcomp", NULL, NULL, "vs", "vs_4_0", 0, 0, &compiled_vs, &errors );
+     if (SUCCEEDED(hr) && !compiled_ps)
+         hr = D3DCompile( shader_code, sizeof(shader_code) - 1, "dcomp", NULL, NULL, "ps", "ps_4_0", 0, 0, &compiled_ps, &errors );
++    if (SUCCEEDED(hr) && !compiled_plain)
++        hr = D3DCompile( shader_code, sizeof(shader_code) - 1, "dcomp", NULL, NULL, "ps_plain", "ps_4_0", 0, 0, &compiled_plain, &errors );
+     if (FAILED(hr)) ERR( "no shaders, hr %#lx: %s\n", hr, errors ? (char *)ID3D10Blob_GetBufferPointer( errors ) : "" );
+     if (errors) ID3D10Blob_Release( errors );
+     *vs = compiled_vs;
+     *ps = compiled_ps;
++    *ps_plain = compiled_plain;
+     return hr;
+ }
+ 
+@@ -836,12 +846,12 @@ static HRESULT drawer_create( ID3D11Device *device, struct drawer *drawer )
+     D3D11_RASTERIZER_DESC rasterizer = {D3D11_FILL_SOLID, D3D11_CULL_NONE};
+     D3D11_SAMPLER_DESC sampler = {0};
+     D3D11_BLEND_DESC blend = {0};
+-    ID3DBlob *vs, *ps;
++    ID3DBlob *vs, *ps, *plain;
+     HRESULT hr;
+ 
+     C_ASSERT( !(sizeof(struct shader_constants) & 15) );
+ 
+-    if (FAILED(hr = get_shaders( &vs, &ps ))) return hr;
++    if (FAILED(hr = get_shaders( &vs, &ps, &plain ))) return hr;
+     drawer->device = device;
+     ID3D11Device_AddRef( drawer->device );
+ 
+@@ -858,6 +868,7 @@ static HRESULT drawer_create( ID3D11Device *device, struct drawer *drawer )
+ 
+     hr = ID3D11Device_CreateVertexShader( device, ID3D10Blob_GetBufferPointer( vs ), ID3D10Blob_GetBufferSize( vs ), NULL, &drawer->vs );
+     if (SUCCEEDED(hr)) hr = ID3D11Device_CreatePixelShader( device, ID3D10Blob_GetBufferPointer( ps ), ID3D10Blob_GetBufferSize( ps ), NULL, &drawer->ps );
++    if (SUCCEEDED(hr)) hr = ID3D11Device_CreatePixelShader( device, ID3D10Blob_GetBufferPointer( plain ), ID3D10Blob_GetBufferSize( plain ), NULL, &drawer->ps_plain );
+     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateBuffer( device, &buffer, NULL, &drawer->constants );
+     sampler.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateSamplerState( device, &sampler, &drawer->linear );
+@@ -1079,6 +1090,11 @@ static void draw_part( struct drawing *drawing, const struct picture_part *part,
+         memcpy( v[3], shape->radii, 2 * sizeof(v[3]) );
+     }
+ 
++    /* pixel on pixel there is nothing to be mixed */
++    if (matrix->_11 == 1.0f && matrix->_22 == 1.0f && !matrix->_12 && !matrix->_21 && matrix->_31 == floorf( matrix->_31 ) &&
++        matrix->_32 == floorf( matrix->_32 )) nearest = TRUE;
++
++    ID3D11DeviceContext1_PSSetShader( drawing->context, count || light ? output->drawer.ps : output->drawer.ps_plain, NULL, 0 );
+     ID3D11DeviceContext1_UpdateSubresource( drawing->context, (ID3D11Resource *)output->drawer.constants, 0, NULL, &constants, 0, 0 );
+     ID3D11DeviceContext1_PSSetShaderResources( drawing->context, 0, 1, &part->view );
+     ID3D11DeviceContext1_PSSetSamplers( drawing->context, 0, 1, nearest ? &output->drawer.nearest : &output->drawer.linear );
+@@ -1119,6 +1135,50 @@ static BOOL op_covers( const struct dc_op *op, const struct picture_info *info,
+     return bounds.left <= 0.0f && bounds.top <= 0.0f && bounds.right >= width && bounds.bottom >= height;
+ }
+ 
++/* What fills the window as it is, with nothing under it that would be seen, need only be copied: a lot less work where
++ * there is no graphics card. */
++static BOOL copy_picture( ID3D11DeviceContext1 *context, ID3D11Resource *buffer, const struct dc_op *op,
++                          const struct picture_info *info, BOOL covered, BOOL alpha_counts, UINT width, UINT height )
++{
++    const D2D_MATRIX_3X2_F *m = &info->matrix;
++    ID3D11Resource *resource;
++    ID3D11Texture2D *texture;
++    D3D11_TEXTURE2D_DESC desc;
++    D3D11_BOX box;
++    int x, y;
++
++    if (info->count != 1 || !info->complete || info->linear || op->opacity < 1.0f || op->clip.count) return FALSE;
++    /* without alpha of its own it would be needed in the copy, and with it nothing may be below */
++    if (info->opaque ? alpha_counts : covered) return FALSE;
++    if (m->_11 != 1.0f || m->_22 != 1.0f || m->_12 || m->_21) return FALSE;
++    x = -m->_31;
++    y = -m->_32;
++    if (x != -m->_31 || y != -m->_32 || x < 0 || y < 0 || x + width > info->width || y + height > info->height) return FALSE;
++    if (op->clip.bounds.left > 0.0f || op->clip.bounds.top > 0.0f || op->clip.bounds.right < width || op->clip.bounds.bottom < height)
++        return FALSE;
++
++    ID3D11ShaderResourceView_GetResource( info->parts[0].view, &resource );
++    if (FAILED(ID3D11Resource_QueryInterface( resource, &IID_ID3D11Texture2D, (void **)&texture ))) texture = NULL;
++    ID3D11Resource_Release( resource );
++    if (!texture) return FALSE;
++    ID3D11Texture2D_GetDesc( texture, &desc );
++    if (desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM && desc.SampleDesc.Count == 1)
++    {
++        /* where the picture is in the texture */
++        x += (int)(info->parts[0].uv[0] * desc.Width + 0.5f);
++        y += (int)(info->parts[0].uv[1] * desc.Height + 0.5f);
++        box.left = x;
++        box.top = y;
++        box.front = 0;
++        box.right = x + width;
++        box.bottom = y + height;
++        box.back = 1;
++        ID3D11DeviceContext1_CopySubresourceRegion( context, buffer, 0, 0, 0, 0, (ID3D11Resource *)texture, 0, &box );
++    }
++    ID3D11Texture2D_Release( texture );
++    return desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM && desc.SampleDesc.Count == 1;
++}
++
+ /* whether it is opaque and takes most of the window */
+ static BOOL op_fills( const struct picture_info *info, const D2D_MATRIX_3X2_F *matrix, UINT width, UINT height )
+ {
+@@ -1178,16 +1238,15 @@ static HRESULT output_draw( struct dc_output *output, struct dc_scene *scene )
+ {
+     static const float factor[4];
+     ID3D11RenderTargetView *target = NULL, *targets[MAX_LAYERS + 1];
+-    ID3D11ShaderResourceView *background = NULL;
+     unsigned int i, j, first = 0, depth = 0, too_deep = 0;
+     struct picture_info *infos = NULL;
+     ID3DDeviceContextState *prev;
+     struct drawing drawing;
+     D3D11_VIEWPORT viewport = {0};
+-    BOOL covered = FALSE, filled = FALSE, fresh = FALSE;
++    BOOL covered = FALSE, filled = FALSE, fresh = FALSE, copied = FALSE, background = FALSE;
+     enum picture_kind kind;
+     IDXGISurface *surface;
+-    ID3D11Resource *buffer;
++    ID3D11Resource *buffer = NULL;
+     ID3D11Device *device;
+     RECT client;
+     HRESULT hr;
+@@ -1238,7 +1297,7 @@ static HRESULT output_draw( struct dc_output *output, struct dc_scene *scene )
+     if (!covered && !output->picture && output->background_bitmap)
+     {
+         fresh = !output->background.view && SUCCEEDED(layer_create( device, output->width, output->height, &output->background ));
+-        background = output->background.view;
++        background = !!output->background.view;
+     }
+ 
+     TRACE( "%ux%u, %s, from %u on%s.\n", output->width, output->height, output->picture ? "as a picture" : "with a swap chain", first,
+@@ -1253,7 +1312,6 @@ static HRESULT output_draw( struct dc_output *output, struct dc_scene *scene )
+     if (SUCCEEDED(hr))
+     {
+         hr = ID3D11Device_CreateRenderTargetView( device, buffer, NULL, &target );
+-        ID3D11Resource_Release( buffer );
+     }
+     if (FAILED(hr)) goto done;
+ 
+@@ -1263,10 +1321,30 @@ static HRESULT output_draw( struct dc_output *output, struct dc_scene *scene )
+         goto done;
+     }
+     drawing.output = output;
++    if (first < scene->count && scene->ops[first].type == OP_DRAW && !background &&
++        copy_picture( drawing.context, buffer, &scene->ops[first], &infos[first], covered, !!output->picture, output->width, output->height ))
++    {
++        TRACE( "%u is copied.\n", first );
++        if (++first == scene->count)
++        {
++            ID3D11DeviceContext1_ClearState( drawing.context );
++            end_d3d_calls( drawing.context, prev );
++            goto show;
++        }
++        copied = TRUE;
++    }
+     if (fresh)
+         ID3D11DeviceContext1_UpdateSubresource( drawing.context, (ID3D11Resource *)output->background.texture, 0, NULL,
+                                                 output->background_bits, output->background_width * 4, 0 );
+ 
++    if (background)
++    {
++        D3D11_BOX box = {0, 0, 0, output->width, output->height, 1};
++
++        ID3D11DeviceContext1_CopySubresourceRegion( drawing.context, buffer, 0, 0, 0, 0, (ID3D11Resource *)output->background.texture, 0, &box );
++        copied = TRUE;
++    }
++
+     viewport.Width = output->width;
+     viewport.Height = output->height;
+     viewport.MaxDepth = 1.0f;
+@@ -1274,15 +1352,13 @@ static HRESULT output_draw( struct dc_output *output, struct dc_scene *scene )
+     ID3D11DeviceContext1_IASetPrimitiveTopology( drawing.context, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP );
+     ID3D11DeviceContext1_VSSetShader( drawing.context, output->drawer.vs, NULL, 0 );
+     ID3D11DeviceContext1_VSSetConstantBuffers( drawing.context, 0, 1, &output->drawer.constants );
+-    ID3D11DeviceContext1_PSSetShader( drawing.context, output->drawer.ps, NULL, 0 );
+     ID3D11DeviceContext1_PSSetConstantBuffers( drawing.context, 0, 1, &output->drawer.constants );
+     ID3D11DeviceContext1_RSSetState( drawing.context, output->drawer.rasterizer );
+     ID3D11DeviceContext1_RSSetViewports( drawing.context, 1, &viewport );
+     ID3D11DeviceContext1_OMSetBlendState( drawing.context, output->drawer.blend, factor, ~0u );
+ 
+     targets[0] = target;
+-    draw_to( &drawing, target, TRUE );
+-    if (background) draw_whole( &drawing, background, NULL, 1.0f, TRUE );
++    draw_to( &drawing, target, !copied );
+ 
+     for (i = first, depth = 0; i < scene->count; i++)
+     {
+@@ -1322,12 +1398,14 @@ static HRESULT output_draw( struct dc_output *output, struct dc_scene *scene )
+     ID3D11DeviceContext1_ClearState( drawing.context );
+     end_d3d_calls( drawing.context, prev );
+ 
++show:
+     if (output->picture) hr = picture_show( output->picture, device );
+     else hr = IDXGISwapChain1_Present( output->swapchain, 0, 0 );
+ 
+ done:
+     if (FAILED(hr)) WARN( "window %p is not drawn, hr %#lx.\n", output->hwnd, hr );
+     if (target) ID3D11RenderTargetView_Release( target );
++    if (buffer) ID3D11Resource_Release( buffer );
+     for (i = 0; infos && i < scene->count; i++) if (infos[i].parts) picture_info_release( &infos[i] );
+     free( infos );
+     ID3D11Device_Release( device );

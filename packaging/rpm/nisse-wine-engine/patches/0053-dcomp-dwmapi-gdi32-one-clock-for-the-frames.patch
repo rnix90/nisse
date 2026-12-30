@@ -1,0 +1,471 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: dcomp, dwmapi, gdi32: Let all say the same of when a frame is.
+
+A program asks one library when the last frame was and another one to wait for the next. The frames now begin where the performance counter is
+a multiple of the time of one, for all of them: the statistics of DirectComposition, the timing of the desktop, which counts them too, and
+D3DKMTWaitForVerticalBlankEvent, which is new; nisse's DXVK does the same in WaitForVBlank. The clock of the compositor of Windows 11 is new
+as well (DCompositionWaitForCompositorClock and the functions about frames beside it).
+
+The trees are drawn with that clock: at once after a rest, and else when a frame begins, so that commits are spaced evenly.
+
+Test: probes/dctime.cpp.
+---
+--- a/dlls/dcomp/Makefile.in
++++ b/dlls/dcomp/Makefile.in
+@@ -15,6 +15,7 @@ SOURCES = \
+ 	dcdraw.c \
+ 	dcshare.c \
+ 	dcsurface.c \
++	dctime.c \
+ 	dcvisual.c \
+ 	device.c \
+ 	effect.c \
+--- a/dlls/dcomp/dcdraw.c
++++ b/dlls/dcomp/dcdraw.c
+@@ -1317,24 +1317,6 @@ done:
+ 
+ /*** the thread ***/
+ 
+-static DWORD frame_period(void)
+-{
+-    static DWORD period, asked;
+-    DWORD now = GetTickCount();
+-
+-    if (!period || now - asked > 2000)
+-    {
+-        DEVMODEW mode = {.dmSize = sizeof(mode)};
+-
+-        /* 0 and 1 stand for the default of the display */
+-        if (!EnumDisplaySettingsW( NULL, ENUM_CURRENT_SETTINGS, &mode ) || mode.dmDisplayFrequency <= 1)
+-            mode.dmDisplayFrequency = 60;
+-        period = max( 1, 1000 / mode.dmDisplayFrequency );
+-        asked = now;
+-    }
+-    return period;
+-}
+-
+ /* a window has another size or place: its picture may have to be another one */
+ static void CALLBACK window_event( HWINEVENTHOOK hook, DWORD event, HWND hwnd, LONG object, LONG child, DWORD thread, DWORD time )
+ {
+@@ -1419,7 +1401,9 @@ static void draw_outputs(void)
+ static DWORD WINAPI draw_thread( void *param )
+ {
+     HWINEVENTHOOK hook;
+-    DWORD last = 0, now, period, wait = INFINITE;
++    ULONGLONG last = 0;
++    DWORD wait = INFINITE;
++    struct dc_clock clock;
+     BOOL wanted = FALSE;
+     LONG commits;
+     MSG msg;
+@@ -1436,14 +1420,14 @@ static DWORD WINAPI draw_thread( void *param )
+ 
+         wait = INFINITE;
+         if (!wanted) continue;
+-        period = frame_period();
+-        now = GetTickCount();
+-        if (now - last < period)
++        /* at once after a rest, and else when the next frame begins */
++        dc_clock_now( &clock );
++        if (clock.frame == last)
+         {
+-            wait = period - (now - last);
++            wait = (clock.start + clock.period - clock.now) * 1000 / clock.frequency + 1;
+             continue;
+         }
+-        last = now;
++        last = clock.frame;
+         wanted = FALSE;
+         commits = ReadAcquire( &commits_made );
+         draw_outputs();
+--- a/dlls/dcomp/dcomp.spec
++++ b/dlls/dcomp/dcomp.spec
+@@ -13,10 +13,15 @@
+ @ stub CreateEffectDescription
+ @ stub DCompositionAttachMouseDragToHwnd
+ @ stub DCompositionAttachMouseWheelToHwnd
++@ stdcall DCompositionBoostCompositorClock(long)
+ @ stdcall DCompositionCreateDevice2(ptr ptr ptr)
+ @ stdcall DCompositionCreateDevice3(ptr ptr ptr)
+ @ stdcall DCompositionCreateDevice(ptr ptr ptr)
+ @ stdcall DCompositionCreateSurfaceHandle(long ptr ptr)
++@ stdcall DCompositionGetFrameId(long ptr)
++@ stdcall DCompositionGetStatistics(int64 ptr long ptr ptr)
++@ stdcall DCompositionGetTargetStatistics(int64 ptr ptr)
++@ stdcall DCompositionWaitForCompositorClock(long ptr long)
+ @ stub DeserializeEffectDescription
+ @ stdcall -private DllCanUnloadNow()
+ @ stdcall -private DllGetActivationFactory(ptr ptr)
+--- /dev/null
++++ b/dlls/dcomp/dctime.c
+@@ -0,0 +1,193 @@
++/*
++ * DirectComposition: the clock of the composition
++ *
++ * Copyright 2026 Bert (nisse)
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++#include <stdarg.h>
++
++#include "ntstatus.h"
++#define WIN32_NO_STATUS
++#define COBJMACROS
++#include "windef.h"
++#include "winbase.h"
++#include "wingdi.h"
++#include "winuser.h"
++#include "winternl.h"
++
++#include "private.h"
++
++WINE_DEFAULT_DEBUG_CHANNEL(dcomp);
++
++/*
++ * Nobody tells when the display really shows a frame.  But all who ask have to hear the same, as an application takes the
++ * times of one function to wait with another: so the frames begin where the performance counter is a multiple of the time
++ * that one of them takes.  dwmapi, gdi32 (D3DKMTWaitForVerticalBlankEvent) and DXVK of nisse (WaitForVBlank) count so too.
++ */
++
++static CRITICAL_SECTION clock_cs;
++static CRITICAL_SECTION_DEBUG clock_cs_debug =
++{
++    0, 0, &clock_cs,
++    { &clock_cs_debug.ProcessLocksList, &clock_cs_debug.ProcessLocksList },
++      0, 0, { (DWORD_PTR)(__FILE__ ": clock_cs") }
++};
++static CRITICAL_SECTION clock_cs = { &clock_cs_debug, -1, 0, 0, 0, 0 };
++
++/* the frame that is now, and since when; asking for the rate of the display takes long, so it is kept for a while */
++void dc_clock_now( struct dc_clock *clock )
++{
++    static LARGE_INTEGER frequency;
++    static DWORD rate, asked;
++    LARGE_INTEGER now;
++
++    EnterCriticalSection( &clock_cs );
++    if (!rate || GetTickCount() - asked > 2000)
++    {
++        DEVMODEW mode = {.dmSize = sizeof(mode)};
++
++        /* 0 and 1 stand for the default of the display */
++        if (!EnumDisplaySettingsW( NULL, ENUM_CURRENT_SETTINGS, &mode ) || mode.dmDisplayFrequency <= 1)
++            mode.dmDisplayFrequency = 60;
++        rate = mode.dmDisplayFrequency;
++        asked = GetTickCount();
++        QueryPerformanceFrequency( &frequency );
++    }
++    clock->rate = rate;
++    clock->frequency = frequency.QuadPart;
++    LeaveCriticalSection( &clock_cs );
++
++    QueryPerformanceCounter( &now );
++    clock->now = now.QuadPart;
++    clock->period = clock->frequency / clock->rate;
++    clock->frame = clock->now / clock->period;
++    clock->start = clock->frame * clock->period;
++}
++
++HRESULT dc_get_frame_statistics( DCOMPOSITION_FRAME_STATISTICS *statistics )
++{
++    struct dc_clock clock;
++
++    if (!statistics) return E_INVALIDARG;
++    dc_clock_now( &clock );
++    statistics->timeFrequency.QuadPart = clock.frequency;
++    statistics->currentTime.QuadPart = clock.now;
++    statistics->currentCompositionRate.Numerator = clock.rate;
++    statistics->currentCompositionRate.Denominator = 1;
++    statistics->lastFrameTime.QuadPart = clock.start;
++    statistics->nextEstimatedFrameTime.QuadPart = clock.start + clock.period;
++    return S_OK;
++}
++
++/* waits for the next frame, one of the handles, or the end of the time */
++DWORD WINAPI DCompositionWaitForCompositorClock( UINT count, const HANDLE *handles, DWORD timeout )
++{
++    struct dc_clock clock;
++    LARGE_INTEGER time;
++    LONGLONG next;
++    NTSTATUS status;
++    BOOL tick;
++
++    TRACE( "count %u, handles %p, timeout %lu.\n", count, handles, timeout );
++
++    if (count > DCOMPOSITION_MAX_WAITFORCOMPOSITORCLOCK_OBJECTS || (count && !handles)) return STATUS_INVALID_PARAMETER;
++
++    dc_clock_now( &clock );
++    next = ((clock.start + clock.period - clock.now) * 10000000 + clock.frequency - 1) / clock.frequency;
++    tick = timeout == INFINITE || (LONGLONG)timeout * 10000 >= next;
++    time.QuadPart = tick ? -next : (LONGLONG)timeout * -10000;
++    if (count) status = NtWaitForMultipleObjects( count, handles, WaitAny, FALSE, &time );
++    else
++    {
++        NtDelayExecution( FALSE, &time );
++        status = STATUS_TIMEOUT;
++    }
++    if (status == STATUS_TIMEOUT && tick) return WAIT_OBJECT_0 + count;
++    return status;
++}
++
++/* for an application that wants more frames than usual; there are as many as the display has already */
++HRESULT WINAPI DCompositionBoostCompositorClock( BOOL enable )
++{
++    static LONG count;
++
++    TRACE( "enable %d.\n", enable );
++
++    if (enable) InterlockedIncrement( &count );
++    else if (InterlockedDecrement( &count ) < 0)
++    {
++        InterlockedIncrement( &count );
++        return E_FAIL;
++    }
++    return S_OK;
++}
++
++HRESULT WINAPI DCompositionGetFrameId( COMPOSITION_FRAME_ID_TYPE type, COMPOSITION_FRAME_ID *id )
++{
++    struct dc_clock clock;
++
++    TRACE( "type %d, id %p.\n", type, id );
++
++    if (!id || type < COMPOSITION_FRAME_ID_CREATED || type > COMPOSITION_FRAME_ID_COMPLETED) return E_INVALIDARG;
++    dc_clock_now( &clock );
++    /* the next one is being made, and the one before this one is over */
++    *id = clock.frame + 1 - type;
++    return S_OK;
++}
++
++/* the frames of the last seconds are known */
++static BOOL get_frame( COMPOSITION_FRAME_ID id, struct dc_clock *clock )
++{
++    dc_clock_now( clock );
++    return id <= clock->frame + 1 && id + 256 > clock->frame;
++}
++
++HRESULT WINAPI DCompositionGetStatistics( COMPOSITION_FRAME_ID id, COMPOSITION_FRAME_STATS *stats, UINT count,
++                                          COMPOSITION_TARGET_ID *targets, UINT *actual )
++{
++    struct dc_clock clock;
++
++    TRACE( "id %I64u, stats %p, count %u, targets %p, actual %p.\n", id, stats, count, targets, actual );
++
++    if (!stats || (count && !targets)) return E_INVALIDARG;
++    if (!get_frame( id, &clock )) return HRESULT_FROM_NT( STATUS_NOT_FOUND );
++    stats->startTime = (id - 1) * clock.period;
++    stats->targetTime = id * clock.period;
++    stats->framePeriod = clock.period;
++    /* the displays are one target together, as nothing more is known of them */
++    if (count) memset( targets, 0, sizeof(*targets) );
++    if (actual) *actual = 1;
++    return S_OK;
++}
++
++HRESULT WINAPI DCompositionGetTargetStatistics( COMPOSITION_FRAME_ID id, const COMPOSITION_TARGET_ID *target,
++                                                COMPOSITION_TARGET_STATS *stats )
++{
++    static const COMPOSITION_TARGET_ID all;
++    struct dc_clock clock;
++
++    TRACE( "id %I64u, target %p, stats %p.\n", id, target, stats );
++
++    if (!target || !stats) return E_INVALIDARG;
++    if (memcmp( target, &all, sizeof(all) ) || !get_frame( id, &clock )) return HRESULT_FROM_NT( STATUS_NOT_FOUND );
++    memset( stats, 0, sizeof(*stats) );
++    stats->presentTime = id * clock.period;
++    stats->presentedStats.presentCount = stats->presentedStats.refreshCount = stats->presentedStats.virtualRefreshCount = id;
++    stats->presentedStats.time = id * clock.period;
++    stats->completedStats = stats->presentedStats;
++    return S_OK;
++}
+--- a/dlls/dcomp/device.c
++++ b/dlls/dcomp/device.c
+@@ -229,29 +229,6 @@ static HRESULT dc_device_commit( struct dc_device *device )
+     return S_OK;
+ }
+ 
+-static HRESULT dc_device_get_frame_statistics( DCOMPOSITION_FRAME_STATISTICS *statistics )
+-{
+-    DEVMODEW mode = {.dmSize = sizeof(mode)};
+-    LARGE_INTEGER now, frequency;
+-    LONGLONG period;
+-
+-    if (!statistics) return E_INVALIDARG;
+-    QueryPerformanceCounter( &now );
+-    QueryPerformanceFrequency( &frequency );
+-    if (!EnumDisplaySettingsW( NULL, ENUM_CURRENT_SETTINGS, &mode ) || mode.dmDisplayFrequency <= 1)
+-        mode.dmDisplayFrequency = 60;
+-    period = frequency.QuadPart / mode.dmDisplayFrequency;
+-
+-    /* the frames of the display, the last one a whole number of periods ago */
+-    statistics->timeFrequency = frequency;
+-    statistics->currentTime = now;
+-    statistics->currentCompositionRate.Numerator = mode.dmDisplayFrequency;
+-    statistics->currentCompositionRate.Denominator = 1;
+-    statistics->lastFrameTime.QuadPart = now.QuadPart - now.QuadPart % period;
+-    statistics->nextEstimatedFrameTime.QuadPart = statistics->lastFrameTime.QuadPart + period;
+-    return S_OK;
+-}
+-
+ static HRESULT dc_device_create_target( struct dc_device *device, HWND hwnd, BOOL topmost, IDCompositionTarget **target )
+ {
+     DWORD pid;
+@@ -443,7 +420,7 @@ void dc_device_release( struct dc_device *device )
+     static HRESULT WINAPI pfx##_GetFrameStatistics( iface_type *iface, DCOMPOSITION_FRAME_STATISTICS *statistics ) \
+     { \
+         TRACE( "iface %p, statistics %p.\n", iface, statistics ); \
+-        return dc_device_get_frame_statistics( statistics ); \
++        return dc_get_frame_statistics( statistics ); \
+     } \
+     static HRESULT WINAPI pfx##_CreateSurface( iface_type *iface, UINT width, UINT height, DXGI_FORMAT format, \
+                                                DXGI_ALPHA_MODE alpha_mode, IDCompositionSurface **surface ) \
+--- a/dlls/dcomp/private.h
++++ b/dlls/dcomp/private.h
+@@ -740,6 +740,47 @@ extern void dc_draw_again(void);
+ extern void dc_protect_device( ID3D11Device *device );
+ extern void dc_wake(void);
+ 
++/* the clock of the composition (dctime.c) */
++struct dc_clock
++{
++    LONGLONG frequency, now;        /* of the performance counter, which the others are times of too */
++    LONGLONG period, start;         /* how long a frame takes, and when this one began */
++    ULONGLONG frame;
++    UINT rate;
++};
++extern void dc_clock_now( struct dc_clock *clock );
++extern HRESULT dc_get_frame_statistics( DCOMPOSITION_FRAME_STATISTICS *statistics );
++
++/* what is in no header of Wine yet */
++#define DCOMPOSITION_MAX_WAITFORCOMPOSITORCLOCK_OBJECTS 32
++typedef enum
++{
++    COMPOSITION_FRAME_ID_CREATED,
++    COMPOSITION_FRAME_ID_CONFIRMED,
++    COMPOSITION_FRAME_ID_COMPLETED,
++} COMPOSITION_FRAME_ID_TYPE;
++typedef ULONG64 COMPOSITION_FRAME_ID;
++typedef struct
++{
++    UINT64 startTime, targetTime, framePeriod;
++} COMPOSITION_FRAME_STATS;
++typedef struct
++{
++    LUID displayAdapterLuid, renderAdapterLuid;
++    UINT vidPnSourceId, vidPnTargetId, uniqueId;
++} COMPOSITION_TARGET_ID;
++typedef struct
++{
++    UINT presentCount, refreshCount, virtualRefreshCount;
++    UINT64 time;
++} COMPOSITION_STATS;
++typedef struct
++{
++    UINT outstandingPresents;
++    UINT64 presentTime, vblankDuration;
++    COMPOSITION_STATS presentedStats, completedStats;
++} COMPOSITION_TARGET_STATS;
++
+ /* pictures of other processes (dcshare.c) */
+ #ifndef COMPOSITIONSURFACE_READ
+ #define COMPOSITIONSURFACE_READ         1
+--- a/dlls/dwmapi/dwmapi_main.c
++++ b/dlls/dwmapi/dwmapi_main.c
+@@ -284,7 +284,15 @@ HRESULT WINAPI DwmGetCompositionTimingInfo(HWND hwnd, DWM_TIMING_INFO *info)
+     info->qpcRefreshPeriod = performance_frequency.QuadPart / display_frequency;
+ 
+     QueryPerformanceCounter(&qpc);
+-    info->qpcVBlank = (qpc.QuadPart / info->qpcRefreshPeriod) * info->qpcRefreshPeriod;
++    info->cRefresh = info->cFrame = info->cDXRefresh = qpc.QuadPart / info->qpcRefreshPeriod;
++    info->qpcVBlank = info->cRefresh * info->qpcRefreshPeriod;
++    /* the frame that is composed now, and the one before it, which is on the display */
++    info->qpcCompose = info->qpcVBlank;
++    info->cRefreshFrame = info->cFrameSubmitted = info->cFrameConfirmed = info->cFrame;
++    info->cRefreshConfirmed = info->cRefresh;
++    info->cFrameDisplayed = info->cFrameComplete = info->cFrame - 1;
++    info->qpcFrameDisplayed = info->qpcFrameComplete = info->qpcVBlank - info->qpcRefreshPeriod;
++    info->cRefreshFrameDisplayed = info->cRefresh - 1;
+ 
+     return S_OK;
+ }
+--- a/dlls/gdi32/gdi32.spec
++++ b/dlls/gdi32/gdi32.spec
+@@ -148,6 +148,7 @@
+ @ stdcall D3DKMTSetVidPnSourceOwner(ptr) win32u.NtGdiDdDDISetVidPnSourceOwner
+ @ stdcall D3DKMTShareObjects(long ptr ptr long ptr) win32u.NtGdiDdDDIShareObjects
+ @ stdcall D3DKMTSignalSynchronizationObjectFromCpu(ptr) win32u.NtGdiDdDDISignalSynchronizationObjectFromCpu
++@ stdcall D3DKMTWaitForVerticalBlankEvent(ptr)
+ @ stdcall D3DKMTWaitForSynchronizationObjectFromCpu(ptr) win32u.NtGdiDdDDIWaitForSynchronizationObjectFromCpu
+ @ stdcall DPtoLP(long ptr long)
+ @ stdcall DeleteColorSpace(long)
+--- a/dlls/gdi32/objects.c
++++ b/dlls/gdi32/objects.c
+@@ -896,6 +896,38 @@ NTSTATUS WINAPI D3DKMTOpenAdapterFromGdiDisplayName( D3DKMT_OPENADAPTERFROMGDIDI
+     return NtUserD3DKMTOpenAdapterFromGdiDisplayName( desc );
+ }
+ 
++/***********************************************************************
++ *           D3DKMTWaitForVerticalBlankEvent    (GDI32.@)
++ *
++ * Nobody tells when it really is.  It is when dwmapi and dcomp say, which an application compares with it: where the
++ * performance counter is a multiple of the time of a frame.
++ */
++NTSTATUS WINAPI D3DKMTWaitForVerticalBlankEvent( const D3DKMT_WAITFORVERTICALBLANKEVENT *desc )
++{
++    static LONG frequency, asked;
++    LARGE_INTEGER now, counter, delay;
++    LONGLONG period;
++
++    TRACE( "(%p)\n", desc );
++
++    if (!desc || !desc->hAdapter) return STATUS_INVALID_PARAMETER;
++
++    if (!ReadAcquire( &frequency ) || GetTickCount() - (DWORD)ReadAcquire( &asked ) > 2000)
++    {
++        DEVMODEW mode = {.dmSize = sizeof(mode)};
++
++        /* 0 and 1 stand for the default of the display */
++        if (!NtUserEnumDisplaySettings( NULL, ENUM_CURRENT_SETTINGS, &mode, 0 ) || mode.dmDisplayFrequency <= 1)
++            mode.dmDisplayFrequency = 60;
++        WriteRelease( &asked, GetTickCount() );
++        WriteRelease( &frequency, mode.dmDisplayFrequency );
++    }
++    NtQueryPerformanceCounter( &now, &counter );
++    period = counter.QuadPart / ReadAcquire( &frequency );
++    delay.QuadPart = -(((period - now.QuadPart % period) * 10000000 + counter.QuadPart - 1) / counter.QuadPart);
++    return NtDelayExecution( FALSE, &delay );
++}
++
+ /***********************************************************************
+  *           SetObjectOwner    (GDI32.@)
+  */
+--- a/include/ddk/d3dkmthk.h
++++ b/include/ddk/d3dkmthk.h
+@@ -121,6 +121,13 @@ typedef struct _D3DKMT_OPENADAPTERFROMDEVICENAME
+     LUID AdapterLuid;
+ } D3DKMT_OPENADAPTERFROMDEVICENAME;
+ 
++typedef struct _D3DKMT_WAITFORVERTICALBLANKEVENT
++{
++    D3DKMT_HANDLE hAdapter;
++    D3DKMT_HANDLE hDevice;
++    D3DDDI_VIDEO_PRESENT_SOURCE_ID VidPnSourceId;
++} D3DKMT_WAITFORVERTICALBLANKEVENT;
++
+ typedef struct _D3DKMT_OPENADAPTERFROMGDIDISPLAYNAME
+ {
+     WCHAR DeviceName[32];
