@@ -185,7 +185,7 @@ hidden window, and the thread that has the window copies it then.
  #include "wine/debug.h"
  
  WINE_DEFAULT_DEBUG_CHANNEL(x11drv);
-@@ -258,6 +262,91 @@ HRGN get_dc_monitor_region( HWND hwnd, HDC hdc )
+@@ -258,6 +262,96 @@ HRGN get_dc_monitor_region( HWND hwnd, HDC hdc )
      return 0;
  }
  
@@ -262,6 +262,11 @@ hidden window, and the thread that has the window copies it then.
 +        XSaveContext( gdi_display, surface->window, damage_context, (char *)hwnd );
 +        surface->damage = pXDamageCreate( data->display, surface->window, XDamageReportNonEmpty );
 +        XSync( data->display, False );
++        /* The server tells of the whole window at once, and that has been read by now: nothing would wake the thread for
++         * it, and nothing more is told before it is answered.  What came in the meantime is shown by the message. */
++        pXDamageSubtract( gdi_display, surface->damage, None, None );
++        XFlush( gdi_display );
++        if (surface->client.presented) NtUserPostMessage( hwnd, WM_WINE_EXPOSECLIENTSURFACE, 0, 0 );
 +        TRACE( "%s damage %lx\n", debugstr_client_surface( &surface->client ), surface->damage );
 +    }
 +}
@@ -277,7 +282,7 @@ hidden window, and the thread that has the window copies it then.
  static void x11drv_client_surface_destroy( struct client_surface *client )
  {
      struct x11drv_client_surface *surface = impl_from_client_surface( client );
-@@ -266,6 +355,7 @@ static void x11drv_client_surface_destroy( struct client_surface *client )
+@@ -266,6 +360,7 @@ static void x11drv_client_surface_destroy( struct client_surface *client )
      TRACE( "%s\n", debugstr_client_surface( client ) );
  
      if (surface->colormap != default_colormap) XFreeColormap( gdi_display, surface->colormap );
@@ -285,7 +290,7 @@ hidden window, and the thread that has the window copies it then.
      if (surface->window) destroy_client_window( hwnd, surface->window );
      if (surface->hdc_dst) NtGdiDeleteObjectApp( surface->hdc_dst );
      if (surface->hdc_src) NtGdiDeleteObjectApp( surface->hdc_src );
-@@ -280,6 +370,7 @@ static void x11drv_client_surface_detach( struct client_surface *client )
+@@ -280,6 +375,7 @@ static void x11drv_client_surface_detach( struct client_surface *client )
  
      TRACE( "%s\n", debugstr_client_surface( client ) );
  
@@ -293,7 +298,7 @@ hidden window, and the thread that has the window copies it then.
      if ((data = get_win_data( hwnd )))
      {
          detach_client_window( data, client_window );
-@@ -390,6 +481,7 @@ static void x11drv_client_surface_update( struct client_surface *client )
+@@ -390,6 +486,7 @@ static void x11drv_client_surface_update( struct client_surface *client )
  
      client_surface_update_geometry( hwnd, surface );
      client_surface_update_offscreen( hwnd, surface );
@@ -301,7 +306,7 @@ hidden window, and the thread that has the window copies it then.
      /* put into a window that is composed behind its children: only a new one can have the visual for it */
      if (!surface->alpha && wants_alpha( hwnd, client->format )) InterlockedExchange( &client->lost, TRUE );
  }
-@@ -403,7 +495,7 @@ static void X11DRV_client_surface_present( struct client_surface *client, HDC hd
+@@ -403,7 +500,7 @@ static void X11DRV_client_surface_present( struct client_surface *client, HDC hd
      HRGN region;
  
      if (!hdc) return;
