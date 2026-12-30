@@ -1,6 +1,6 @@
 # DirectComposition for nisse's Wine (N-927q)
 
-**Status:** draft, waits for Bert's yes. **Part of:** N-927p (the programs people miss most). **Source:** Bert, 2026-12-29: "We're aiming big if it's worth it", and "When in doubt, go
+**Status:** approved, all 7 parts (Bert, 2026-12-30). **Part of:** N-927p (the programs people miss most). **Source:** Bert, 2026-12-29: "We're aiming big if it's worth it", and "When in doubt, go
 ahead and include something. It might be helpful in a future app."
 
 ## What it is for
