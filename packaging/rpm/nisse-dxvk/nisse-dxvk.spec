@@ -26,6 +26,7 @@ Source3:        libdisplay-info-%{c_display}.tar.gz
 Source4:        dxbc-spirv-%{c_dxbc}.tar.gz
 Source5:        dxbc-spirv-headers-%{c_spirv2}.tar.gz
 Patch1:         0001-dxgi-d3d11-swap-chains-for-composition.patch
+Patch2:         0002-dxgi-swap-chains-for-the-handle-of-a-composition-surface.patch
 BuildArch:      noarch
 ExclusiveArch:  x86_64 noarch
 
