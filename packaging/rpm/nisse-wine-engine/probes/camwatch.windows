@@ -1,0 +1,35 @@
+nothing started:
+  create 800401f0 untouched, callback held 0
+COM started:
+  create c00d3e85 none, callback held 0
+Media Foundation started too:
+  create 00000000 object, callback held 1
+  its own interface 00000000
+  stop before start 00000000
+  start 00000000
+  a report at once: yes, on another thread: yes
+  number of cameras told, one beyond them c00d36bf, one nobody has c00d36d5
+  start again c00d36b2
+  another report: no
+  stop 00000000
+  stop again 00000000
+  start after stop 00000000, a report: yes
+  released, 0 left
+  callback held 0
+and again:
+  create 00000000 object, callback held 1
+  its own interface 00000000
+  stop before start 00000000
+  start 00000000
+  a report at once: yes, on another thread: yes
+  number of cameras told, one beyond them c00d36bf, one nobody has c00d36d5
+  start again c00d36b2
+  another report: no
+  stop 00000000
+  stop again 00000000
+  start after stop 00000000, a report: yes
+  released, 0 left
+  callback held 0
+no callback 80070057 none
+no place 80004003
+start after Media Foundation is shut down 00000000

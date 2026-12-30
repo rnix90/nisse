@@ -1,0 +1,59 @@
+# What the probes answer on nisse's Wine other than on Windows, and may (tools/wine/same.py): PROBE<tab>LINE OF WINE, or PROBE<tab>- for one that is not run.
+# A new difference is an error, and so is a line here that no longer turns up.
+
+# The filter is asked for every way a component is made; what still differs is how the refusal of a component that is read from a file (CoGetInstanceFromIStorage,
+# OleLoadFromStream) is reported, and one more question about a proxy of a thread apartment. Office's own use of it is the same.
+actfilter	OleLoadFromStream                  80004005 nothing   [type 0x1 doc60, instead null]
+actfilter	CoGetInstanceFromIStorage          00000000 something [type 0x4 doc60, instead null]
+actfilter	to another apartment               00000000 nothing   [type 0 proxy, instead null] [type 0 proxy, instead null, another thread]
+actfilter	OleLoadFromStream                  80004005 nothing   [type 0x1 doc60, instead null] [type 0x1 doc30, instead null]
+actfilter	CoGetInstanceFromIStorage          00000000 something [type 0x4 doc60, instead null] [type 0x4 doc30, instead null]
+actfilter	CoGetInstanceFromIStorage          80070005 nothing   [type 0x4 doc60, instead null]
+actfilter	to another apartment               80004002 nothing   [type 0 proxy, instead null]
+
+# Wine keeps no integrity level, no elevation and no logon session for a token.
+anontoken	elevated 1
+anontoken	integrity S-1-16-12288 60
+anontoken	logon 0
+
+# On purpose: msvcrt of Windows makes a blank of 0xe4 under code page 932, its newer ucrtbase does not, and neither does the patch.
+casehook	  00e4: lower 00e4 asked 0, upper 00e4 asked 0
+
+# Not run (-): Direct2D of Wine has no effects at all, so the program ends at the first one. The record is what the cross fade in patch 0020 is written to.
+crossfade	-
+
+# Wine's own Direct3D shares no pictures. Programs get DXVK, which does (nisse-win-run puts it into their folder).
+sharetex	not shared   create 00000000 handle 80004001 no
+sharetex	shared       create 00000000 handle 80004001 no
+sharetex	with a lock  create 00000000 handle 80004001 no
+sharetex	NT handle    create 00000000 handle 80004001 no
+
+# On purpose: a Linux file system has no short names, and Windows says 305 on a drive without them.
+shortname	all access               0 305
+shortname	an empty name            0 305
+shortname	a long name              0 305
+shortname	the A function           0 305
+shortname	only to read             0 305
+shortname	write and delete         0 305
+
+# A list with a program nobody knows of: Wine says so at once, Windows gives a list that says it for each.
+slquery	list 0 of 0                                  c004f012 count 77 untouched
+slquery	list 1 of 1                                  c004f012 count 77 untouched
+slquery	list 3 of 3                                  c004f012 count 77 untouched
+
+# The lists of companion packages. nisse installs no such packages, and Office's installer does not ask further.
+stageopts	DependencyPackageUris        80004001 untouched
+stageopts	OptionalPackageFamilyNames   80004001 untouched
+stageopts	OptionalPackageUris          80004001 untouched
+stageopts	RelatedPackageUris           80004001 untouched
+
+# Windows refuses a few languages it knows; that is not imitated.
+strcmp	ms:string-compare('~', 'z', 'sv-SE')                           more
+strcmp	ms:string-compare('a', 'B', 'de-DE')                           less
+strcmp	ms:string-compare('a', 'B', 'fr-FR')                           less
+strcmp	ms:string-compare('a', 'B', 'sv-SE')                           less
+strcmp	ms:string-compare('a', 'B', 'ja-JP')                           less
+strcmp	ms:string-compare('a', 'B', 'en_US')                           less
+
+# Windows says "not found" until something in the process has registered with error reporting; nothing does in Wine.
+werflags	at first                     00000000 0

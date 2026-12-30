@@ -395,3 +395,36 @@ needed_by = "Power BI Desktop (its analysis engine)"
 test = "probes/anontoken.c"
 engines = ["wine", "proton"]
 reviewed = "2026-12-29"
+
+[[patch]]
+file = "0036-secur32-give-a-server-the-token-and-name-of-its-client.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs on one computer sign in to each other with the Windows account. A server got its own token instead of its client's, could not act as the client and could not ask for the name."
+needed_by = "Power BI Desktop (its analysis engine), and .NET programs that sign in to each other"
+test = "probes/localauth.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-29"
+
+[[patch]]
+file = "0037-ntdll-server-add-wait-completion-packets.patch"
+origin = "nisse"
+author = "nisse, the functions of ntdll after a draft of Zhiyi Zhang for CodeWeavers (https://gitlab.winehq.org/wine/wine/-/merge_requests/6911)"
+license = "LGPL-2.1-or-later"
+why = "A completion port could not hear of an event, a timer or the end of a process by itself. Logitech G Hub ends without these functions, and programs made with Go prefer them."
+needed_by = "Logitech G Hub"
+test = "probes/waitpacket.c and probes/waitrace.c, each with and without the ntsync driver"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"
+
+[[patch]]
+file = "0038-mfsensorgroup-new-library.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "The library with which a program hears who uses the cameras was missing, and a program that links to it did not start."
+needed_by = "Logitech G Hub"
+test = "probes/camwatch.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"

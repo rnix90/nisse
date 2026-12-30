@@ -10,7 +10,7 @@ diff --git a/dlls/virtdisk/virtdisk_main.c b/dlls/virtdisk/virtdisk_main.c
 index bad01a3..bd7b5a5 100644
 --- a/dlls/virtdisk/virtdisk_main.c
 +++ b/dlls/virtdisk/virtdisk_main.c
-@@ -28,20 +28,31 @@ WINE_DEFAULT_DEBUG_CHANNEL(virtdisk);
+@@ -28,20 +28,33 @@ WINE_DEFAULT_DEBUG_CHANNEL(virtdisk);
  
  DWORD WINAPI GetStorageDependencyInformation(HANDLE obj, GET_STORAGE_DEPENDENCY_FLAG flags, ULONG size, STORAGE_DEPENDENCY_INFO *info, ULONG *used)
  {
@@ -46,6 +46,8 @@ index bad01a3..bd7b5a5 100644
  
      info->NumberEntries = 0;
 -
++    /* native clears the room for an entry too */
++    memset( info->Version1Entries, 0, min_size - offsetof(STORAGE_DEPENDENCY_INFO, Version1Entries) );
 +    if (used) *used = min_size;
      return ERROR_SUCCESS;
  }

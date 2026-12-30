@@ -1,52 +1,127 @@
-NTLM, target none, flags 0:
+NTLM, target none, flags 0, one process:
   credentials 00000000 00000000
-  client 00090312
-  server 00090312
-  client 00000000
-  server 00000000
-  names 00000000 my own
-  sizes 00000000 signature 16 trailer 16
-  negotiated 00000000 NTLM state 0
-  token 00000000 1
-  as the client 00000000 me
-NTLM, target none, flags 1001c:
+  signed in: client 00000000 server 00000000
+  server names 00000000 my own
+  server wide names 00000000 my own
+  server native names 80090302
+  server lifespan 80090302 
+  server flags 00000000
+  server sizes 00000000 signature 16 trailer 16
+  server negotiated 00000000 NTLM state 0
+  server token 00000000 my own type 2 level 2
+  server as the client 00000000 my own
+  server back 00000000 myself
+  client names 00000000 my own
+  client wide names 00000000 my own
+  client native names 80090302
+  client lifespan 80090302 
+  client flags 00000000
+  client sizes 00000000 signature 16 trailer 16
+  client negotiated 00000000 NTLM state 0
+  client token 8009030b  type 99 level 99
+  client as the client 00000000 no thread token
+  client back 00000000 myself
+NTLM, target none, flags 1001c, one process:
   credentials 00000000 00000000
-  client 00090312
-  server 00090312
-  client 00000000
-  server 00000000
-  names 00000000 my own
-  sizes 00000000 signature 16 trailer 16
-  negotiated 00000000 NTLM state 0
-  token 00000000 1
-  as the client 00000000 me
+  signed in: client 00000000 server 00000000
+  server names 00000000 my own
+  server wide names 00000000 my own
+  server native names 80090302
+  server lifespan 80090302 
+  server flags 00000000
+  server sizes 00000000 signature 16 trailer 16
+  server negotiated 00000000 NTLM state 0
+  server token 00000000 my own type 2 level 2
+  server as the client 00000000 my own
+  server back 00000000 myself
+  client names 00000000 my own
+  client wide names 00000000 my own
+  client native names 80090302
+  client lifespan 80090302 
+  client flags 00000000
+  client sizes 00000000 signature 16 trailer 16
+  client negotiated 00000000 NTLM state 0
+  client token 8009030b  type 99 level 99
+  client as the client 00000000 no thread token
+  client back 00000000 myself
   encrypt 00000000 changed
   decrypt 00000000 'from the client'
-Negotiate, target none, flags 10010:
+Negotiate, target none, flags 10010, one process:
   credentials 00000000 00000000
-  client 00090312
-  server 00090312
-  client 00090312
-  server 00000000
-  client 00000000
-  names 00000000 my own
-  sizes 00000000 signature 16 trailer 16
-  negotiated 00000000 NTLM state 0
-  token 00000000 1
-  as the client 00000000 me
+  signed in: client 00000000 server 00000000
+  server names 00000000 my own
+  server wide names 00000000 my own
+  server native names 80090302
+  server lifespan 80090302 
+  server flags 00000000
+  server sizes 00000000 signature 16 trailer 16
+  server negotiated 00000000 NTLM state 0
+  server token 00000000 my own type 2 level 2
+  server as the client 00000000 my own
+  server back 00000000 myself
+  client names 00000000 my own
+  client wide names 00000000 my own
+  client native names 80090302
+  client lifespan 80090302 
+  client flags 00000000
+  client sizes 00000000 signature 16 trailer 16
+  client negotiated 00000000 NTLM state 0
+  client token 8009030b  type 99 level 99
+  client as the client 00000000 no thread token
+  client back 00000000 myself
   encrypt 00000000 changed
   decrypt 00000000 'from the client'
-Negotiate, target MSOLAPSvc.3/localhost:12345, flags 10012:
+Negotiate, target MSOLAPSvc.3/localhost:12345, flags 10012, one process:
   credentials 00000000 00000000
-  client 00090312
-  server 00090312
-  client 00090312
-  server 00000000
-  client 00000000
-  names 00000000 my own
-  sizes 00000000 signature 16 trailer 16
-  negotiated 00000000 NTLM state 0
-  token 00000000 1
-  as the client 00000000 me
+  signed in: client 00000000 server 00000000
+  server names 00000000 my own
+  server wide names 00000000 my own
+  server native names 80090302
+  server lifespan 80090302 
+  server flags 00000000
+  server sizes 00000000 signature 16 trailer 16
+  server negotiated 00000000 NTLM state 0
+  server token 00000000 my own type 2 level 2
+  server as the client 00000000 my own
+  server back 00000000 myself
+  client names 00000000 my own
+  client wide names 00000000 my own
+  client native names 80090302
+  client lifespan 80090302 
+  client flags 00000000
+  client sizes 00000000 signature 16 trailer 16
+  client negotiated 00000000 NTLM state 0
+  client token 8009030b  type 99 level 99
+  client as the client 00000000 no thread token
+  client back 00000000 myself
   encrypt 00000000 changed
   decrypt 00000000 'from the client'
+NTLM, target none, flags 10010, two processes:
+  credentials 00000000 00000000
+  signed in: client 00000000 server 00000000
+  server names 00000000 my own
+  server wide names 00000000 my own
+  server native names 80090302
+  server lifespan 80090302 
+  server flags 00000000
+  server sizes 00000000 signature 16 trailer 16
+  server negotiated 00000000 NTLM state 0
+  server token 00000000 my own type 2 level 2
+  server as the client 00000000 my own
+  server back 00000000 myself
+  the other process ended with 0
+Negotiate, target MSOLAPSvc.3/localhost:12345, flags 10010, two processes:
+  credentials 00000000 00000000
+  signed in: client 00000000 server 00000000
+  server names 00000000 my own
+  server wide names 00000000 my own
+  server native names 80090302
+  server lifespan 80090302 
+  server flags 00000000
+  server sizes 00000000 signature 16 trailer 16
+  server negotiated 00000000 NTLM state 0
+  server token 00000000 my own type 2 level 2
+  server as the client 00000000 my own
+  server back 00000000 myself
+  the other process ended with 0
+twenty more leave no handles behind

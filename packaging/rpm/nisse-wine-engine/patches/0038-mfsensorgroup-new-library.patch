@@ -1,0 +1,366 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: mfsensorgroup: New library, with MFCreateSensorActivityMonitor.
+
+With it a program hears which other programs use the cameras. Logitech G Hub links to it and does not start without. The report says
+what Windows says on a computer without a camera: a list with nothing in it, once after every start, on another thread. Which program
+uses a camera is not known here.
+
+The answers of Windows are in probes/camwatch.windows.
+---
+--- a/configure
++++ b/configure
+@@ -1298,6 +1298,7 @@
+ enable_mfplat
+ enable_mfplay
+ enable_mfreadwrite
++enable_mfsensorgroup
+ enable_mfsrcsnk
+ enable_mfwmaaec
+ enable_mgmtapi
+@@ -22647,6 +22648,7 @@
+ wine_fn_config_makefile dlls/mfplay/tests enable_tests
+ wine_fn_config_makefile dlls/mfreadwrite enable_mfreadwrite
+ wine_fn_config_makefile dlls/mfreadwrite/tests enable_tests
++wine_fn_config_makefile dlls/mfsensorgroup enable_mfsensorgroup
+ wine_fn_config_makefile dlls/mfsrcsnk enable_mfsrcsnk
+ wine_fn_config_makefile dlls/mfsrcsnk/tests enable_tests
+ wine_fn_config_makefile dlls/mfwmaaec enable_mfwmaaec
+--- a/configure.ac
++++ b/configure.ac
+@@ -2841,6 +2841,7 @@
+ WINE_CONFIG_MAKEFILE(dlls/mfplay/tests)
+ WINE_CONFIG_MAKEFILE(dlls/mfreadwrite)
+ WINE_CONFIG_MAKEFILE(dlls/mfreadwrite/tests)
++WINE_CONFIG_MAKEFILE(dlls/mfsensorgroup)
+ WINE_CONFIG_MAKEFILE(dlls/mfsrcsnk)
+ WINE_CONFIG_MAKEFILE(dlls/mfsrcsnk/tests)
+ WINE_CONFIG_MAKEFILE(dlls/mfwmaaec)
+--- /dev/null
++++ b/dlls/mfsensorgroup/Makefile.in
+@@ -0,0 +1,5 @@
++MODULE    = mfsensorgroup.dll
++IMPORTS   = mfplat ole32
++
++SOURCES = \
++	main.c
+--- /dev/null
++++ b/dlls/mfsensorgroup/main.c
+@@ -0,0 +1,307 @@
++/*
++ * Media Foundation sensor groups: who uses the cameras
++ *
++ * Copyright 2026 Bert (nisse)
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++#include <stdarg.h>
++
++#define COBJMACROS
++#include "windef.h"
++#include "winbase.h"
++#include "initguid.h"
++#include "objbase.h"
++#include "mfapi.h"
++#include "mferror.h"
++
++#include "wine/debug.h"
++
++WINE_DEFAULT_DEBUG_CHANNEL(mfplat);
++
++/* as Microsoft documents them for mfidl.h */
++DEFINE_GUID(IID_IMFSensorActivityMonitor,         0xd0cef145, 0xb3f4, 0x4340, 0xa2, 0xe5, 0x7a, 0x50, 0x80, 0xca, 0x05, 0xcb);
++DEFINE_GUID(IID_IMFSensorActivitiesReport,        0x683f7a5e, 0x4a19, 0x43cd, 0xb1, 0xa9, 0xdb, 0xf4, 0xab, 0x3f, 0x77, 0x77);
++
++typedef struct IMFSensorActivityReport IMFSensorActivityReport;
++
++typedef struct IMFSensorActivitiesReport
++{
++    const struct IMFSensorActivitiesReportVtbl *lpVtbl;
++} IMFSensorActivitiesReport;
++
++struct IMFSensorActivitiesReportVtbl
++{
++    HRESULT (WINAPI *QueryInterface)(IMFSensorActivitiesReport *iface, REFIID iid, void **out);
++    ULONG (WINAPI *AddRef)(IMFSensorActivitiesReport *iface);
++    ULONG (WINAPI *Release)(IMFSensorActivitiesReport *iface);
++    HRESULT (WINAPI *GetCount)(IMFSensorActivitiesReport *iface, ULONG *count);
++    HRESULT (WINAPI *GetActivityReport)(IMFSensorActivitiesReport *iface, ULONG index, IMFSensorActivityReport **report);
++    HRESULT (WINAPI *GetActivityReportByDeviceName)(IMFSensorActivitiesReport *iface, const WCHAR *name, IMFSensorActivityReport **report);
++};
++
++typedef struct IMFSensorActivitiesReportCallback
++{
++    const struct IMFSensorActivitiesReportCallbackVtbl *lpVtbl;
++} IMFSensorActivitiesReportCallback;
++
++struct IMFSensorActivitiesReportCallbackVtbl
++{
++    HRESULT (WINAPI *QueryInterface)(IMFSensorActivitiesReportCallback *iface, REFIID iid, void **out);
++    ULONG (WINAPI *AddRef)(IMFSensorActivitiesReportCallback *iface);
++    ULONG (WINAPI *Release)(IMFSensorActivitiesReportCallback *iface);
++    HRESULT (WINAPI *OnActivitiesReport)(IMFSensorActivitiesReportCallback *iface, IMFSensorActivitiesReport *report);
++};
++
++typedef struct IMFSensorActivityMonitor
++{
++    const struct IMFSensorActivityMonitorVtbl *lpVtbl;
++} IMFSensorActivityMonitor;
++
++struct IMFSensorActivityMonitorVtbl
++{
++    HRESULT (WINAPI *QueryInterface)(IMFSensorActivityMonitor *iface, REFIID iid, void **out);
++    ULONG (WINAPI *AddRef)(IMFSensorActivityMonitor *iface);
++    ULONG (WINAPI *Release)(IMFSensorActivityMonitor *iface);
++    HRESULT (WINAPI *Start)(IMFSensorActivityMonitor *iface);
++    HRESULT (WINAPI *Stop)(IMFSensorActivityMonitor *iface);
++};
++
++/* the report of a computer without a camera: nobody tells here which program uses one */
++struct report
++{
++    IMFSensorActivitiesReport iface;
++    LONG refcount;
++};
++
++struct monitor
++{
++    IMFSensorActivityMonitor iface;
++    LONG refcount;
++    IMFSensorActivitiesReportCallback *callback;
++    CRITICAL_SECTION cs;
++    BOOL started;
++    PTP_WORK work;
++};
++
++static struct report *impl_from_report(IMFSensorActivitiesReport *iface)
++{
++    return CONTAINING_RECORD(iface, struct report, iface);
++}
++
++static HRESULT WINAPI report_QueryInterface(IMFSensorActivitiesReport *iface, REFIID iid, void **out)
++{
++    TRACE("%p, %s, %p.\n", iface, debugstr_guid(iid), out);
++
++    if (IsEqualGUID(iid, &IID_IUnknown) || IsEqualGUID(iid, &IID_IMFSensorActivitiesReport))
++    {
++        *out = iface;
++        iface->lpVtbl->AddRef(iface);
++        return S_OK;
++    }
++    WARN("%s not implemented.\n", debugstr_guid(iid));
++    *out = NULL;
++    return E_NOINTERFACE;
++}
++
++static ULONG WINAPI report_AddRef(IMFSensorActivitiesReport *iface)
++{
++    return InterlockedIncrement(&impl_from_report(iface)->refcount);
++}
++
++static ULONG WINAPI report_Release(IMFSensorActivitiesReport *iface)
++{
++    struct report *report = impl_from_report(iface);
++    ULONG refcount = InterlockedDecrement(&report->refcount);
++
++    if (!refcount) free(report);
++    return refcount;
++}
++
++static HRESULT WINAPI report_GetCount(IMFSensorActivitiesReport *iface, ULONG *count)
++{
++    TRACE("%p, %p.\n", iface, count);
++
++    if (!count) return E_POINTER;
++    *count = 0;
++    return S_OK;
++}
++
++static HRESULT WINAPI report_GetActivityReport(IMFSensorActivitiesReport *iface, ULONG index, IMFSensorActivityReport **report)
++{
++    TRACE("%p, %lu, %p.\n", iface, index, report);
++
++    if (!report) return E_POINTER;
++    *report = NULL;
++    return MF_E_INVALIDINDEX;
++}
++
++static HRESULT WINAPI report_GetActivityReportByDeviceName(IMFSensorActivitiesReport *iface, const WCHAR *name,
++        IMFSensorActivityReport **report)
++{
++    TRACE("%p, %s, %p.\n", iface, debugstr_w(name), report);
++
++    if (!report) return E_POINTER;
++    *report = NULL;
++    return MF_E_NOT_FOUND;
++}
++
++static const struct IMFSensorActivitiesReportVtbl report_vtbl =
++{
++    report_QueryInterface,
++    report_AddRef,
++    report_Release,
++    report_GetCount,
++    report_GetActivityReport,
++    report_GetActivityReportByDeviceName,
++};
++
++static struct monitor *impl_from_monitor(IMFSensorActivityMonitor *iface)
++{
++    return CONTAINING_RECORD(iface, struct monitor, iface);
++}
++
++static void CALLBACK monitor_report(PTP_CALLBACK_INSTANCE instance, void *context, PTP_WORK work)
++{
++    struct monitor *monitor = context;
++    struct report *report;
++    BOOL started;
++
++    EnterCriticalSection(&monitor->cs);
++    started = monitor->started;
++    LeaveCriticalSection(&monitor->cs);
++
++    if (started && (report = malloc(sizeof(*report))))
++    {
++        report->iface.lpVtbl = &report_vtbl;
++        report->refcount = 1;
++        monitor->callback->lpVtbl->OnActivitiesReport(monitor->callback, &report->iface);
++        report->iface.lpVtbl->Release(&report->iface);
++    }
++    monitor->iface.lpVtbl->Release(&monitor->iface);
++}
++
++static HRESULT WINAPI monitor_QueryInterface(IMFSensorActivityMonitor *iface, REFIID iid, void **out)
++{
++    TRACE("%p, %s, %p.\n", iface, debugstr_guid(iid), out);
++
++    if (IsEqualGUID(iid, &IID_IUnknown) || IsEqualGUID(iid, &IID_IMFSensorActivityMonitor))
++    {
++        *out = iface;
++        iface->lpVtbl->AddRef(iface);
++        return S_OK;
++    }
++    WARN("%s not implemented.\n", debugstr_guid(iid));
++    *out = NULL;
++    return E_NOINTERFACE;
++}
++
++static ULONG WINAPI monitor_AddRef(IMFSensorActivityMonitor *iface)
++{
++    return InterlockedIncrement(&impl_from_monitor(iface)->refcount);
++}
++
++static ULONG WINAPI monitor_Release(IMFSensorActivityMonitor *iface)
++{
++    struct monitor *monitor = impl_from_monitor(iface);
++    ULONG refcount = InterlockedDecrement(&monitor->refcount);
++
++    if (!refcount)
++    {
++        CloseThreadpoolWork(monitor->work);
++        monitor->callback->lpVtbl->Release(monitor->callback);
++        DeleteCriticalSection(&monitor->cs);
++        free(monitor);
++    }
++    return refcount;
++}
++
++static HRESULT WINAPI monitor_Start(IMFSensorActivityMonitor *iface)
++{
++    struct monitor *monitor = impl_from_monitor(iface);
++    HRESULT hr = S_OK;
++
++    FIXME("%p: no camera is reported.\n", iface);
++
++    EnterCriticalSection(&monitor->cs);
++    if (monitor->started) hr = MF_E_INVALIDREQUEST;
++    else
++    {
++        monitor->started = TRUE;
++        iface->lpVtbl->AddRef(iface);
++        SubmitThreadpoolWork(monitor->work);
++    }
++    LeaveCriticalSection(&monitor->cs);
++    return hr;
++}
++
++static HRESULT WINAPI monitor_Stop(IMFSensorActivityMonitor *iface)
++{
++    struct monitor *monitor = impl_from_monitor(iface);
++
++    TRACE("%p.\n", iface);
++
++    EnterCriticalSection(&monitor->cs);
++    monitor->started = FALSE;
++    LeaveCriticalSection(&monitor->cs);
++    return S_OK;
++}
++
++static const struct IMFSensorActivityMonitorVtbl monitor_vtbl =
++{
++    monitor_QueryInterface,
++    monitor_AddRef,
++    monitor_Release,
++    monitor_Start,
++    monitor_Stop,
++};
++
++/***********************************************************************
++ *      MFCreateSensorActivityMonitor (mfsensorgroup.@)
++ */
++HRESULT WINAPI MFCreateSensorActivityMonitor(IMFSensorActivitiesReportCallback *callback, IMFSensorActivityMonitor **out)
++{
++    APTTYPEQUALIFIER qualifier;
++    struct monitor *monitor;
++    APTTYPE type;
++    DWORD queue;
++    HRESULT hr;
++
++    TRACE("%p, %p.\n", callback, out);
++
++    if (!out) return E_POINTER;
++    if (FAILED(hr = CoGetApartmentType(&type, &qualifier))) return hr;
++    *out = NULL;
++    if (!callback) return E_INVALIDARG;
++    /* this fails when Media Foundation is not started */
++    if (FAILED(hr = MFAllocateWorkQueue(&queue))) return hr;
++    MFUnlockWorkQueue(queue);
++
++    if (!(monitor = calloc(1, sizeof(*monitor)))) return E_OUTOFMEMORY;
++    if (!(monitor->work = CreateThreadpoolWork(monitor_report, monitor, NULL)))
++    {
++        free(monitor);
++        return E_OUTOFMEMORY;
++    }
++    monitor->iface.lpVtbl = &monitor_vtbl;
++    monitor->refcount = 1;
++    monitor->callback = callback;
++    callback->lpVtbl->AddRef(callback);
++    InitializeCriticalSection(&monitor->cs);
++
++    *out = &monitor->iface;
++    return S_OK;
++}
+--- /dev/null
++++ b/dlls/mfsensorgroup/mfsensorgroup.spec
+@@ -0,0 +1,8 @@
++@ stub MFCreateRelativePanelWatcher
++@ stdcall MFCreateSensorActivityMonitor(ptr ptr)
++@ stub MFCreateSensorGroup
++@ stub MFCreateSensorProfile
++@ stub MFCreateSensorProfileCollection
++@ stub MFCreateSensorStream
++@ stub MFCreateVirtualCamera
++@ stub MFIsVirtualCameraTypeSupported

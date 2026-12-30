@@ -1,0 +1,477 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: secur32, msv1_0, lsass: Give a server the token and the name of its client.
+
+Two programs on one computer sign in to each other with the Windows account. Wine did that already, but dropped the client's token:
+QuerySecurityContextToken answered with the server's own token whoever the client was, ImpersonateSecurityContext was missing, and
+nobody could ask for the name. Power BI Desktop signs in to its analysis engine this way, and a .NET NegotiateStream asks for all three.
+
+The way is the documented one for a security package: lsass duplicates the token into the program (LsaDuplicateHandle), the package
+keeps it with the context and hands it out (SpGetContextToken). A server that does not know its client is told so, it no longer gets
+its own token. DeleteSecurityContext now also tells the package, so nothing is left behind in the program.
+
+The answers of Windows are in probes/localauth.windows.
+---
+--- a/programs/lsass/lsass.c
++++ b/programs/lsass/lsass.c
+@@ -265,6 +265,25 @@
+     return status;
+ }
+ 
++static NTSTATUS NTAPI lsa_DuplicateHandle( HANDLE src, HANDLE *dst )
++{
++    SECPKG_CALL_INFO *call_info = get_call_info();
++    NTSTATUS status = STATUS_SUCCESS;
++    HANDLE process;
++
++    TRACE( "%p,%p\n", src, dst );
++
++    *dst = NULL;
++    if (!call_info || !call_info->ProcessId) return STATUS_UNSUCCESSFUL;
++
++    process = OpenProcess( PROCESS_DUP_HANDLE, FALSE, call_info->ProcessId );
++    if (!process) return RtlGetLastNtStatus();
++    if (!DuplicateHandle( GetCurrentProcess(), src, process, dst, 0, FALSE, DUPLICATE_SAME_ACCESS ))
++        status = RtlGetLastNtStatus();
++    CloseHandle( process );
++    return status;
++}
++
+ static NTSTATUS NTAPI lsa_MapBuffer( SecBuffer *in, SecBuffer *out )
+ {
+     SecBuffer tmp;
+@@ -329,7 +348,7 @@
+     lsa_CopyFromClientBuffer,
+     NULL, /* ImpersonateClient */
+     NULL, /* UnloadPackage */
+-    NULL, /* DuplicateHandle */
++    lsa_DuplicateHandle,
+     NULL, /* SaveSupplementalCredentials */
+     NULL, /* CreateThread */
+     NULL, /* GetClientInfo */
+--- a/dlls/secur32/negotiate.c
++++ b/dlls/secur32/negotiate.c
+@@ -178,6 +178,17 @@
+     return ctxt->funcs->UnsealMessage( ctxt->handle, message, message_seq_no, quality_of_protection );
+ }
+ 
++static NTSTATUS NTAPI nego_SpGetContextToken( LSA_SEC_HANDLE context, HANDLE *token )
++{
++    struct user_ctx *ctxt;
++
++    TRACE( "%Ix, %p\n", context, token );
++
++    if (!(ctxt = find_user_ctx( context ))) return SEC_E_INVALID_HANDLE;
++    if (!ctxt->funcs->GetContextToken) return SEC_E_UNSUPPORTED_FUNCTION;
++    return ctxt->funcs->GetContextToken( ctxt->handle, token );
++}
++
+ static NTSTATUS NTAPI nego_SpDeleteUserModeContext( LSA_SEC_HANDLE handle )
+ {
+     struct user_ctx *user_ctx;
+@@ -189,6 +200,7 @@
+     if (user_ctx)
+     {
+         list_remove( &user_ctx->entry );
++        if (user_ctx->funcs->DeleteUserModeContext) user_ctx->funcs->DeleteUserModeContext( handle );
+         free( user_ctx );
+     }
+     LeaveCriticalSection( &user_ctx_cs );
+@@ -203,7 +215,7 @@
+     nego_SpVerifySignature,
+     nego_SpSealMessage,
+     nego_SpUnsealMessage,
+-    NULL, /* SpGetContextToken */
++    nego_SpGetContextToken,
+     NULL, /* SpQueryContextAttributes */
+     NULL, /* SpCompleteAuthToken */
+     nego_SpDeleteUserModeContext,
+--- a/dlls/secur32/lsa.c
++++ b/dlls/secur32/lsa.c
+@@ -538,6 +538,10 @@
+     lsa_ctx = (struct lsa_handle *)context->dwLower;
+     if (!lsa_ctx || lsa_ctx->magic != LSA_MAGIC_CONTEXT) return SEC_E_INVALID_HANDLE;
+ 
++    /* first: afterwards lsass may give the same handle to another context */
++    if (lsa_ctx->package->user_api && lsa_ctx->package->user_api->DeleteUserModeContext)
++        lsa_ctx->package->user_api->DeleteUserModeContext(LSA_USER_HANDLE(lsa_ctx->handle));
++
+     LSASS_CALL_START
+     status = delete_security_context(get_lsass_handle(), GetCurrentThreadId(),
+             lsa_ctx->package - loaded_packages, lsa_ctx->handle);
+@@ -781,10 +785,26 @@
+ 
+     switch (attribute)
+     {
++    case SECPKG_ATTR_FLAGS:
+     case SECPKG_ATTR_SIZES:
+     case SECPKG_ATTR_SESSION_KEY:
+         return lsa_QueryContextAttributesW( context, attribute, buffer );
+ 
++    case SECPKG_ATTR_NAMES:
++    {
++        SecPkgContext_NamesW namesW;
++        SecPkgContext_NamesA *namesA = buffer;
++        SECURITY_STATUS status = lsa_QueryContextAttributesW( context, SECPKG_ATTR_NAMES, &namesW );
++        int len;
++
++        if (status != SEC_E_OK) return status;
++        len = WideCharToMultiByte( CP_ACP, 0, namesW.sUserName, -1, NULL, 0, NULL, NULL );
++        if ((namesA->sUserName = RtlAllocateHeap( GetProcessHeap(), 0, len )))
++            WideCharToMultiByte( CP_ACP, 0, namesW.sUserName, -1, namesA->sUserName, len, NULL, NULL );
++        FreeContextBuffer( namesW.sUserName );
++        return namesA->sUserName ? SEC_E_OK : SEC_E_INSUFFICIENT_MEMORY;
++    }
++
+     case SECPKG_ATTR_PACKAGE_INFO:
+     {
+         SecPkgContext_PackageInfoW infoW;
+@@ -826,7 +846,6 @@
+     X(SECPKG_ATTR_AUTHORITY);
+     X(SECPKG_ATTR_DCE_INFO);
+     X(SECPKG_ATTR_LIFESPAN);
+-    X(SECPKG_ATTR_NAMES);
+     X(SECPKG_ATTR_NATIVE_NAMES);
+     X(SECPKG_ATTR_PASSWORD_EXPIRY);
+     X(SECPKG_ATTR_STREAM_SIZES);
+@@ -876,18 +895,51 @@
+             message, message_seq_no, quality_of_protection);
+ }
+ 
++/* the token belongs to the context; NULL for a client context */
++static SECURITY_STATUS get_context_token(CtxtHandle *context, HANDLE *token)
++{
++    struct lsa_handle *lsa_ctx;
++
++    if (!context) return SEC_E_INVALID_HANDLE;
++    lsa_ctx = (struct lsa_handle *)context->dwLower;
++    if (!lsa_ctx || lsa_ctx->magic != LSA_MAGIC_CONTEXT) return SEC_E_INVALID_HANDLE;
++
++    if (!lsa_ctx->package->user_api || !lsa_ctx->package->user_api->GetContextToken)
++        return SEC_E_UNSUPPORTED_FUNCTION;
++
++    return lsa_ctx->package->user_api->GetContextToken(LSA_USER_HANDLE(lsa_ctx->handle), token);
++}
++
+ static SECURITY_STATUS WINAPI lsa_QuerySecurityContextToken(CtxtHandle *context, HANDLE *token)
+ {
+-    HANDLE primary;
+-    BOOL r;
++    SECURITY_STATUS status;
++    HANDLE client;
+ 
+-    FIXME("%p %p): stub\n", context, token);
++    TRACE("%p %p\n", context, token);
+ 
+-    if (!OpenProcessToken(GetCurrentProcess(), MAXIMUM_ALLOWED, &primary))
+-        return GetLastError();
+-    r = DuplicateToken(primary, SecurityImpersonation, token);
+-    CloseHandle(primary);
+-    return r ? SEC_E_OK : GetLastError();
++    if ((status = get_context_token(context, &client))) return status;
++    if (!client) return SEC_E_NO_IMPERSONATION;
++    if (!DuplicateTokenEx(client, MAXIMUM_ALLOWED, NULL, SecurityImpersonation, TokenImpersonation, token))
++        return SEC_E_INTERNAL_ERROR;
++    return SEC_E_OK;
++}
++
++static SECURITY_STATUS WINAPI lsa_ImpersonateSecurityContext(CtxtHandle *context)
++{
++    SECURITY_STATUS status;
++    HANDLE client;
++
++    TRACE("%p\n", context);
++
++    if ((status = get_context_token(context, &client))) return status;
++    return SetThreadToken(NULL, client) ? SEC_E_OK : SEC_E_NO_IMPERSONATION;
++}
++
++static SECURITY_STATUS WINAPI lsa_RevertSecurityContext(CtxtHandle *context)
++{
++    TRACE("%p\n", context);
++
++    return RevertToSelf() ? SEC_E_OK : SEC_E_NO_IMPERSONATION;
+ }
+ 
+ static SECURITY_STATUS WINAPI lsa_EncryptMessage(CtxtHandle *context, ULONG quality_of_protection,
+@@ -940,8 +992,8 @@
+     lsa_DeleteSecurityContext,
+     NULL, /* ApplyControlToken */
+     lsa_QueryContextAttributesW,
+-    NULL, /* ImpersonateSecurityContext */
+-    NULL, /* RevertSecurityContext */
++    lsa_ImpersonateSecurityContext,
++    lsa_RevertSecurityContext,
+     lsa_MakeSignature,
+     lsa_VerifySignature,
+     NULL, /* FreeContextBuffer */
+@@ -972,8 +1024,8 @@
+     lsa_DeleteSecurityContext,
+     NULL, /* ApplyControlToken */
+     lsa_QueryContextAttributesA,
+-    NULL, /* ImpersonateSecurityContext */
+-    NULL, /* RevertSecurityContext */
++    lsa_ImpersonateSecurityContext,
++    lsa_RevertSecurityContext,
+     lsa_MakeSignature,
+     lsa_VerifySignature,
+     NULL, /* FreeContextBuffer */
+@@ -984,7 +1036,7 @@
+     NULL, /* ImportSecurityContextA */
+     NULL, /* AddCredentialsA */
+     NULL, /* Reserved8 */
+-    NULL, /* QuerySecurityContextToken */
++    lsa_QuerySecurityContextToken,
+     lsa_EncryptMessage,
+     lsa_DecryptMessage,
+     NULL, /* SetContextAttributesA */
+--- a/dlls/msv1_0/main.c
++++ b/dlls/msv1_0/main.c
+@@ -145,7 +145,8 @@
+     BYTE         server_challenge[8];
+     size_t       negotiate_len;
+     char        *negotiate;
+-    HANDLE       token; /* local authentication token */
++    HANDLE       token; /* local authentication token; the client's own on both sides */
++    WCHAR       *name;  /* DOMAIN\\user, when there is no token to take it from */
+     struct hmac_md5_ctx mic; /* local authentication MIC */
+ };
+ 
+@@ -174,12 +175,14 @@
+     enum mode mode;
+     unsigned int flags;
+     char session_key[16];
++    ULONG token; /* handle in the process of the caller; 32 bits, the caller may be a 32-bit program */
+ };
+ 
+ struct user_ctx
+ {
+     struct list entry;
+     LSA_SEC_HANDLE handle;
++    HANDLE token;
+ 
+     enum mode mode;
+     unsigned int flags;
+@@ -267,7 +270,7 @@
+         if (auth->got_token) continue;
+         if (!memcmp( challenge, auth->challenge, sizeof(auth->challenge) ))
+         {
+-            if (!DuplicateToken( token, SecurityImpersonation, &auth->token ))
++            if (!DuplicateTokenEx( token, MAXIMUM_ALLOWED, NULL, SecurityImpersonation, TokenImpersonation, &auth->token ))
+                 status = SEC_E_INVALID_TOKEN;
+             else
+             {
+@@ -1351,6 +1354,15 @@
+ 
+         if (!(ctx = calloc( 1, sizeof(*ctx) ))) goto done;
+ 
++        if (cred->usernameW && cred->usernameW[0])
++        {
++            const WCHAR *domain_name = cred->domainW ? cred->domainW : L"";
++            size_t name_len = wcslen( domain_name ) + wcslen( cred->usernameW ) + 2;
++
++            if (!(ctx->name = malloc( name_len * sizeof(WCHAR) ))) goto done;
++            swprintf( ctx->name, name_len, domain_name[0] ? L"%s\\%s" : L"%s%s", domain_name, cred->usernameW );
++        }
++
+         if (cred->token)
+         {
+             DuplicateTokenEx(cred->token, TOKEN_DUPLICATE | TOKEN_QUERY, NULL,
+@@ -1605,6 +1617,7 @@
+         data->mode = ctx->mode;
+         data->flags = ctx->flags;
+         memcpy( data->session_key, ctx->session_key, sizeof(data->session_key) );
++        data->token = 0; /* only the server gets one */
+ 
+         *mapped_ctx = TRUE;
+         ctx_data->cbBuffer = sizeof( *data );
+@@ -1616,9 +1629,11 @@
+         ntlm_pool_release_ctx( ctx->ntlm_auth_ctx );
+         ctx->ntlm_auth_ctx = NULL;
+     }
+-    if (status != SEC_E_OK && status != SEC_I_CONTINUE_NEEDED && !ctx_handle && !input)
++    if (status != SEC_E_OK && status != SEC_I_CONTINUE_NEEDED && !ctx_handle && !input && ctx)
+     {
+         CloseHandle( ctx->token );
++        free( ctx->name );
++        free( ctx->negotiate );
+         free( ctx );
+     }
+     free( username );
+@@ -1642,6 +1657,7 @@
+     struct ntlm_ctx *ctx = NULL;
+     char *buf, *bin, *want_flags = NULL;
+     unsigned int len, bin_len;
++    int name_len;
+ 
+     TRACE( "%#Ix, %#Ix, %#lx, %lu, %p, %p, %p, %p, %p, %p, %p\n", cred_handle, ctx_handle, ctx_req, data_rep, input,
+            new_ctx_handle, output, ctx_attr, expiry, mapped_ctx, ctx_data );
+@@ -1829,8 +1845,8 @@
+                 memset( ctx->session_key, 0, sizeof(ctx->session_key) );
+                 goto done;
+             }
+-            /* FIXME: Use the token in QuerySecurityContextToken */
+-            CloseHandle( token );
++            CloseHandle( ctx->token );
++            ctx->token = token;
+ 
+             memcpy( mic_client, authenticate->mic, sizeof(authenticate->mic) );
+             memset( authenticate->mic, 0, sizeof(authenticate->mic) );
+@@ -1882,6 +1898,11 @@
+             }
+         }
+ 
++        /* "AF DOMAIN\\user" */
++        if ((name_len = MultiByteToWideChar( CP_UNIXCP, 0, buf + 3, -1, NULL, 0 )) > 1 &&
++            (ctx->name = malloc( name_len * sizeof(WCHAR) )))
++            MultiByteToWideChar( CP_UNIXCP, 0, buf + 3, -1, ctx->name, name_len );
++
+         strcpy( buf, "GF" );
+         if ((status = ntlm_chat( ctx->ntlm_auth_ctx, buf, NTLM_MAX_BUF, &len )) != SEC_E_OK) goto done;
+         if (len < 3) ctx->flags = 0;
+@@ -1927,9 +1948,14 @@
+         }
+         else
+         {
++            HANDLE token = NULL;
++
++            if (ctx->token && lsa_secpkg_table->DuplicateHandle( ctx->token, &token ))
++                WARN( "the program does not get the token of its client\n" );
+             data->mode = ctx->mode;
+             data->flags = ctx->flags;
+             memcpy( data->session_key, ctx->session_key, sizeof(data->session_key) );
++            data->token = HandleToULong( token );
+ 
+             *mapped_ctx = TRUE;
+             ctx_data->cbBuffer = sizeof( *data );
+@@ -1965,6 +1991,7 @@
+ 
+     if (!ctx) return SEC_E_INVALID_HANDLE;
+     free( ctx->negotiate );
++    free( ctx->name );
+     CloseHandle( ctx->token );
+     local_auth_finalize( ctx->server_challenge, NULL );
+     if (ctx->ntlm_auth_ctx) ntlm_pool_release_ctx( ctx->ntlm_auth_ctx );
+@@ -2015,6 +2042,30 @@
+     return lsa_secpkg_table->CopyToClientBuffer( NULL, sizeof(pkg_info), *ret, &pkg_info );
+ }
+ 
++/* DOMAIN\\user of the client, on both sides */
++static WCHAR *get_client_name( struct ntlm_ctx *ctx )
++{
++    WCHAR user[256], domain[256], *name;
++    DWORD user_len = ARRAY_SIZE(user), domain_len = ARRAY_SIZE(domain), size = 0;
++    TOKEN_USER *info;
++    SID_NAME_USE use;
++    BOOL ret;
++
++    if (ctx->name) return wcsdup( ctx->name );
++    if (!ctx->token) return NULL;
++
++    GetTokenInformation( ctx->token, TokenUser, NULL, 0, &size );
++    if (!(info = malloc( size ))) return NULL;
++    ret = GetTokenInformation( ctx->token, TokenUser, info, size, &size ) &&
++          LookupAccountSidW( NULL, info->User.Sid, user, &user_len, domain, &domain_len, &use );
++    free( info );
++    if (!ret) return NULL;
++
++    size = wcslen( domain ) + wcslen( user ) + 2;
++    if ((name = malloc( size * sizeof(WCHAR) ))) swprintf( name, size, L"%s\\%s", domain, user );
++    return name;
++}
++
+ static NTSTATUS NTAPI ntlm_SpQueryContextAttributes( LSA_SEC_HANDLE handle, ULONG attr, void *buf )
+ {
+     TRACE( "%#Ix, %lu, %p\n", handle, attr, buf );
+@@ -2028,11 +2079,33 @@
+     X(SECPKG_ATTR_AUTHORITY);
+     X(SECPKG_ATTR_DCE_INFO);
+     X(SECPKG_ATTR_LIFESPAN);
+-    X(SECPKG_ATTR_NAMES);
+     X(SECPKG_ATTR_NATIVE_NAMES);
+     X(SECPKG_ATTR_PASSWORD_EXPIRY);
+     X(SECPKG_ATTR_STREAM_SIZES);
+     X(SECPKG_ATTR_TARGET_INFORMATION);
++    case SECPKG_ATTR_NAMES:
++    {
++        SecPkgContext_NamesW names;
++        SECPKG_CALL_INFO call_info;
++        NTSTATUS status;
++        WCHAR *name;
++        ULONG size;
++
++        if (!(name = get_client_name( (struct ntlm_ctx *)handle ))) return SEC_E_NO_CREDENTIALS;
++        size = (wcslen( name ) + 1) * sizeof(WCHAR);
++        status = lsa_secpkg_table->AllocateClientBuffer( NULL, size, (void **)&names.sUserName );
++        if (!status) status = lsa_secpkg_table->CopyToClientBuffer( NULL, size, names.sUserName, name );
++        free( name );
++        if (status) return status;
++
++        lsa_secpkg_table->GetCallInfo( &call_info );
++        if (call_info.Attributes & SECPKG_CALL_WOWCLIENT)
++        {
++            ULONG name32 = (ULONG_PTR)names.sUserName;
++            return lsa_secpkg_table->CopyToClientBuffer( NULL, sizeof(name32), buf, &name32 );
++        }
++        return lsa_secpkg_table->CopyToClientBuffer( NULL, sizeof(names), buf, &names );
++    }
+     case SECPKG_ATTR_FLAGS:
+     {
+         SecPkgContext_Flags flags;
+@@ -2301,10 +2374,13 @@
+             LeaveCriticalSection( &user_ctx_cs );
+             return SEC_E_INSUFFICIENT_MEMORY;
+         }
++        ctx->token = NULL;
+         list_add_head( &user_ctx_list, &ctx->entry );
+     }
+ 
+     ctx->handle = handle;
++    if (ctx->token) CloseHandle( ctx->token );
++    ctx->token = ULongToHandle( data->token );
+     ctx->mode = data->mode;
+     ctx->flags = data->flags;
+ 
+@@ -2599,6 +2675,26 @@
+     return verify_signature( ctx, ctx->flags | NTLMSSP_NEGOTIATE_SIGN, msg, &token_buf );
+ }
+ 
++/* The token still belongs to the context. A client context has none, and that is no error: Windows lets a client "impersonate" and
++ * stay itself. A server that does not know who its client is must not go on as itself. */
++static NTSTATUS NTAPI ntlm_SpGetContextToken( LSA_SEC_HANDLE handle, HANDLE *token )
++{
++    NTSTATUS status = SEC_E_INVALID_HANDLE;
++    struct user_ctx *ctx;
++
++    TRACE( "%Ix, %p\n", handle, token );
++
++    *token = NULL;
++    EnterCriticalSection( &user_ctx_cs );
++    if ((ctx = find_user_ctx( handle )))
++    {
++        *token = ctx->token;
++        status = ctx->token || ctx->mode == MODE_CLIENT ? SEC_E_OK : SEC_E_NO_IMPERSONATION;
++    }
++    LeaveCriticalSection( &user_ctx_cs );
++    return status;
++}
++
+ static NTSTATUS NTAPI ntlm_SpDeleteUserModeContext( LSA_SEC_HANDLE handle )
+ {
+     struct user_ctx *user_ctx;
+@@ -2609,6 +2705,7 @@
+     if (user_ctx)
+     {
+         list_remove( &user_ctx->entry );
++        if (user_ctx->token) CloseHandle( user_ctx->token );
+         free( user_ctx );
+     }
+     LeaveCriticalSection( &user_ctx_cs );
+@@ -2623,7 +2720,7 @@
+     ntlm_SpVerifySignature,
+     ntlm_SpSealMessage,
+     ntlm_SpUnsealMessage,
+-    NULL, /* SpGetContextToken */
++    ntlm_SpGetContextToken,
+     NULL, /* SpQueryContextAttributes */
+     NULL, /* SpCompleteAuthToken */
+     ntlm_SpDeleteUserModeContext,

@@ -11,6 +11,8 @@ Office's own window.
 
 What Windows 11 answers about a program it does not know was measured with
 probes/slquery.c; probes/license.c checks the store.
+
+slc.dll, which most programs link to, passes them on.
 ---
 diff --git a/dlls/sppc/Makefile.in b/dlls/sppc/Makefile.in
 index e9209fe..e507c22 100644
@@ -343,3 +345,45 @@ index 97fa8c7..e373370 100644
  typedef enum _tagSLDATATYPE
  {
      SL_DATA_NONE     = REG_NONE,
+diff --git a/dlls/slc/slc.spec b/dlls/slc/slc.spec
+index a5250df..b40a234 100644
+--- a/dlls/slc/slc.spec
++++ b/dlls/slc/slc.spec
+@@ -7,27 +7,27 @@
+ @ stub SLpGetMachineUGUID
+ @ stub SLpVLActivateProduct
+ @ stdcall SLClose(ptr) sppc.SLClose
+-@ stub SLConsumeRight
++@ stdcall SLConsumeRight(ptr ptr ptr wstr ptr) sppc.SLConsumeRight
+ @ stub SLConsumeWindowsRight
+ @ stub SLDepositOfflineConfirmationId
+ @ stub SLFireEvent
+ @ stub SLGenerateOfflineInstallationId
+ @ stub SLGetInstalledSAMLicenseApplications
+-@ stub SLGetLicense
++@ stdcall SLGetLicense(ptr ptr ptr ptr) sppc.SLGetLicense
+ @ stub SLGetLicenseFileId
+-@ stub SLGetLicenseInformation
++@ stdcall SLGetLicenseInformation(ptr ptr wstr ptr ptr ptr) sppc.SLGetLicenseInformation
+ @ stdcall SLGetLicensingStatusInformation(ptr ptr ptr wstr ptr ptr) sppc.SLGetLicensingStatusInformation
+ @ stub SLGetPKeyId
+-@ stub SLGetPKeyInformation
+-@ stub SLGetPolicyInformation
+-@ stub SLGetPolicyInformationDWORD
+-@ stub SLGetProductSkuInformation
++@ stdcall SLGetPKeyInformation(ptr ptr wstr ptr ptr ptr) sppc.SLGetPKeyInformation
++@ stdcall SLGetPolicyInformation(ptr wstr ptr ptr ptr) sppc.SLGetPolicyInformation
++@ stdcall SLGetPolicyInformationDWORD(ptr wstr ptr) sppc.SLGetPolicyInformationDWORD
++@ stdcall SLGetProductSkuInformation(ptr ptr wstr ptr ptr ptr) sppc.SLGetProductSkuInformation
+ @ stub SLGetSAMLicense
+-@ stub SLGetSLIDList
+-@ stub SLGetServiceInformation
++@ stdcall SLGetSLIDList(ptr long ptr long ptr ptr) sppc.SLGetSLIDList
++@ stdcall SLGetServiceInformation(ptr wstr ptr ptr ptr) sppc.SLGetServiceInformation
+ @ stdcall SLGetWindowsInformation(wstr ptr ptr ptr)
+ @ stdcall SLGetWindowsInformationDWORD(wstr ptr)
+-@ stub SLInstallLicense
++@ stdcall SLInstallLicense(ptr long ptr ptr) sppc.SLInstallLicense
+ @ stub SLInstallProofOfPurchase
+ @ stub SLInstallSAMLicense
+ @ stdcall SLOpen(ptr) sppc.SLOpen

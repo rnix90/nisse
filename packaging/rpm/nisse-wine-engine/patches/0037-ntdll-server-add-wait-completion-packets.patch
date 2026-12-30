@@ -1,0 +1,2020 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: ntdll, server: Add wait completion packets.
+
+A program can let a completion port tell it of an event, a timer or the end of a process (NtCreateWaitCompletionPacket,
+NtAssociateWaitCompletionPacket, NtCancelWaitCompletionPacket). Logitech G Hub does not run without them, and every program made with
+Go uses them for its timers when they are there.
+
+The functions follow a draft of Zhiyi Zhang for CodeWeavers (Wine merge request 6911, closed). The server half is new, because the
+draft let every packet on one event go at once, left a port signaled after its last message was taken back, and never heard of events
+that are set through the ntsync driver of the kernel, which the server does not see. Here a thread of the server waits for those, and
+taking a packet back asks that thread first, so that no signal is lost or given twice.
+
+completion_wait_satisfied now clears the port when it takes the last message: a message that came between asking and waiting left the
+port signaled for good.
+
+The answers of Windows are in probes/waitpacket.windows; probes/waitrace.c takes packets back at the moment of the signal.
+ntsyscalls.h, server_protocol.h, request_handlers.h and request_trace.h are what Wine's own tools make of the rest.
+---
+diff --git a/dlls/ntdll/ntdll.spec b/dlls/ntdll/ntdll.spec
+index 14608fd..abf433c 100644
+--- a/dlls/ntdll/ntdll.spec
++++ b/dlls/ntdll/ntdll.spec
+@@ -164,11 +164,13 @@
+ @ stub -syscall=0x004c NtApphelpCacheControl
+ @ stdcall -syscall NtAreMappedFilesTheSame(ptr ptr)
+ @ stdcall -syscall NtAssignProcessToJobObject(long long)
++@ stdcall -syscall NtAssociateWaitCompletionPacket(ptr ptr ptr ptr ptr long ptr ptr)
+ @ stdcall -syscall=0x0005 NtCallbackReturn(ptr long long)
+ @ stdcall -syscall=0x005d NtCancelIoFile(long ptr)
+ @ stdcall -syscall NtCancelIoFileEx(long ptr ptr)
+ @ stdcall -syscall NtCancelSynchronousIoFile(long ptr ptr)
+ @ stdcall -syscall=0x0061 NtCancelTimer(long ptr)
++@ stdcall -syscall NtCancelWaitCompletionPacket(ptr long)
+ @ stdcall -syscall=0x003e NtClearEvent(long)
+ @ stdcall -syscall=0x000f NtClose(long)
+ @ stdcall -syscall=0x003b NtCloseObjectAuditAlarm(ptr long long)
+@@ -212,6 +214,7 @@
+ @ stdcall -syscall NtCreateToken(ptr long ptr long ptr ptr ptr ptr ptr ptr ptr ptr ptr)
+ @ stdcall -syscall NtCreateTransaction(ptr long ptr ptr long long long long ptr ptr)
+ @ stdcall -syscall NtCreateUserProcess(ptr ptr long long ptr ptr long long ptr ptr ptr)
++@ stdcall -syscall NtCreateWaitCompletionPacket(ptr long ptr)
+ # @ stub NtCreateWaitablePort
+ @ stdcall -arch=i386 NtCurrentTeb()
+ @ stdcall -syscall NtDebugActiveProcess(long long)
+@@ -1248,11 +1251,13 @@
+ @ stdcall -private ZwApphelpCacheControl() NtApphelpCacheControl
+ @ stdcall -private ZwAreMappedFilesTheSame(ptr ptr) NtAreMappedFilesTheSame
+ @ stdcall -private ZwAssignProcessToJobObject(long long) NtAssignProcessToJobObject
++@ stdcall -private ZwAssociateWaitCompletionPacket(ptr ptr ptr ptr ptr long ptr ptr) NtAssociateWaitCompletionPacket
+ @ stdcall -private ZwCallbackReturn(ptr long long) NtCallbackReturn
+ @ stdcall -private ZwCancelIoFile(long ptr) NtCancelIoFile
+ @ stdcall -private ZwCancelIoFileEx(long ptr ptr) NtCancelIoFileEx
+ @ stdcall -private ZwCancelSynchronousIoFile(long ptr ptr) NtCancelSynchronousIoFile
+ @ stdcall -private ZwCancelTimer(long ptr) NtCancelTimer
++@ stdcall -private ZwCancelWaitCompletionPacket(ptr long) NtCancelWaitCompletionPacket
+ @ stdcall -private ZwClearEvent(long) NtClearEvent
+ @ stdcall -private ZwClose(long) NtClose
+ @ stdcall -private ZwCloseObjectAuditAlarm(ptr long long) NtCloseObjectAuditAlarm
+@@ -1296,6 +1301,7 @@
+ @ stdcall -private ZwCreateToken(ptr long ptr long ptr ptr ptr ptr ptr ptr ptr ptr ptr) NtCreateToken
+ @ stdcall -private ZwCreateTransaction(ptr long ptr ptr long long long long ptr ptr) NtCreateTransaction
+ @ stdcall -private ZwCreateUserProcess(ptr ptr long long ptr ptr long long ptr ptr ptr) NtCreateUserProcess
++@ stdcall -private ZwCreateWaitCompletionPacket(ptr long ptr) NtCreateWaitCompletionPacket
+ # @ stub ZwCreateWaitablePort
+ @ stdcall -private ZwDebugActiveProcess(long long) NtDebugActiveProcess
+ @ stdcall -private ZwDebugContinue(long ptr long) NtDebugContinue
+diff --git a/dlls/ntdll/ntsyscalls.h b/dlls/ntdll/ntsyscalls.h
+index 2c77a91..3436844 100644
+--- a/dlls/ntdll/ntsyscalls.h
++++ b/dlls/ntdll/ntsyscalls.h
+@@ -117,161 +117,164 @@
+     SYSCALL_ENTRY( 0x0071, NtAlpcSendWaitReceivePort, 32 ) \
+     SYSCALL_ENTRY( 0x0072, NtAreMappedFilesTheSame, 8 ) \
+     SYSCALL_ENTRY( 0x0073, NtAssignProcessToJobObject, 8 ) \
+-    SYSCALL_ENTRY( 0x0074, NtCancelIoFileEx, 12 ) \
+-    SYSCALL_ENTRY( 0x0075, NtCancelSynchronousIoFile, 12 ) \
+-    SYSCALL_ENTRY( 0x0076, NtCommitTransaction, 8 ) \
+-    SYSCALL_ENTRY( 0x0077, NtCompareObjects, 8 ) \
+-    SYSCALL_ENTRY( 0x0078, NtCompareTokens, 12 ) \
+-    SYSCALL_ENTRY( 0x0079, NtCompleteConnectPort, 4 ) \
+-    SYSCALL_ENTRY( 0x007a, NtConnectPort, 32 ) \
+-    SYSCALL_ENTRY( 0x007b, NtContinueEx, 8 ) \
+-    SYSCALL_ENTRY( 0x007c, NtConvertBetweenAuxiliaryCounterAndPerformanceCounter, 16 ) \
+-    SYSCALL_ENTRY( 0x007d, NtCreateDirectoryObject, 12 ) \
+-    SYSCALL_ENTRY( 0x007e, NtCreateIoCompletion, 16 ) \
+-    SYSCALL_ENTRY( 0x007f, NtCreateJobObject, 12 ) \
+-    SYSCALL_ENTRY( 0x0080, NtCreateKeyTransacted, 32 ) \
+-    SYSCALL_ENTRY( 0x0081, NtCreateKeyedEvent, 16 ) \
+-    SYSCALL_ENTRY( 0x0082, NtCreateLowBoxToken, 36 ) \
+-    SYSCALL_ENTRY( 0x0083, NtCreateMailslotFile, 32 ) \
+-    SYSCALL_ENTRY( 0x0084, NtCreateMutant, 16 ) \
+-    SYSCALL_ENTRY( 0x0085, NtCreateNamedPipeFile, 56 ) \
+-    SYSCALL_ENTRY( 0x0086, NtCreatePagingFile, 16 ) \
+-    SYSCALL_ENTRY( 0x0087, NtCreatePort, 20 ) \
+-    SYSCALL_ENTRY( 0x0088, NtCreateSectionEx, 36 ) \
+-    SYSCALL_ENTRY( 0x0089, NtCreateSemaphore, 20 ) \
+-    SYSCALL_ENTRY( 0x008a, NtCreateSymbolicLinkObject, 16 ) \
+-    SYSCALL_ENTRY( 0x008b, NtCreateThreadEx, 44 ) \
+-    SYSCALL_ENTRY( 0x008c, NtCreateTimer, 16 ) \
+-    SYSCALL_ENTRY( 0x008d, NtCreateToken, 52 ) \
+-    SYSCALL_ENTRY( 0x008e, NtCreateTransaction, 40 ) \
+-    SYSCALL_ENTRY( 0x008f, NtCreateUserProcess, 44 ) \
+-    SYSCALL_ENTRY( 0x0090, NtDebugActiveProcess, 8 ) \
+-    SYSCALL_ENTRY( 0x0091, NtDebugContinue, 12 ) \
+-    SYSCALL_ENTRY( 0x0092, NtDeleteAtom, 4 ) \
+-    SYSCALL_ENTRY( 0x0093, NtDeleteFile, 4 ) \
+-    SYSCALL_ENTRY( 0x0094, NtDeleteKey, 4 ) \
+-    SYSCALL_ENTRY( 0x0095, NtDeleteValueKey, 8 ) \
+-    SYSCALL_ENTRY( 0x0096, NtDisplayString, 4 ) \
+-    SYSCALL_ENTRY( 0x0097, NtFilterToken, 24 ) \
+-    SYSCALL_ENTRY( 0x0098, NtFlushBuffersFileEx, 20 ) \
+-    SYSCALL_ENTRY( 0x0099, NtFlushInstructionCache, 12 ) \
+-    SYSCALL_ENTRY( 0x009a, NtFlushKey, 4 ) \
+-    SYSCALL_ENTRY( 0x009b, NtFlushProcessWriteBuffers, 0 ) \
+-    SYSCALL_ENTRY( 0x009c, NtFlushVirtualMemory, 16 ) \
+-    SYSCALL_ENTRY( 0x009d, NtGetContextThread, 8 ) \
+-    SYSCALL_ENTRY( 0x009e, NtGetCurrentProcessorNumber, 0 ) \
+-    SYSCALL_ENTRY( 0x009f, NtGetNextProcess, 20 ) \
+-    SYSCALL_ENTRY( 0x00a0, NtGetNextThread, 24 ) \
+-    SYSCALL_ENTRY( 0x00a1, NtGetNlsSectionPtr, 20 ) \
+-    SYSCALL_ENTRY( 0x00a2, NtGetWriteWatch, 28 ) \
+-    SYSCALL_ENTRY( 0x00a3, NtImpersonateAnonymousToken, 4 ) \
+-    SYSCALL_ENTRY( 0x00a4, NtInitializeNlsFiles, 12 ) \
+-    SYSCALL_ENTRY( 0x00a5, NtInitiatePowerAction, 16 ) \
++    SYSCALL_ENTRY( 0x0074, NtAssociateWaitCompletionPacket, 32 ) \
++    SYSCALL_ENTRY( 0x0075, NtCancelIoFileEx, 12 ) \
++    SYSCALL_ENTRY( 0x0076, NtCancelSynchronousIoFile, 12 ) \
++    SYSCALL_ENTRY( 0x0077, NtCancelWaitCompletionPacket, 8 ) \
++    SYSCALL_ENTRY( 0x0078, NtCommitTransaction, 8 ) \
++    SYSCALL_ENTRY( 0x0079, NtCompareObjects, 8 ) \
++    SYSCALL_ENTRY( 0x007a, NtCompareTokens, 12 ) \
++    SYSCALL_ENTRY( 0x007b, NtCompleteConnectPort, 4 ) \
++    SYSCALL_ENTRY( 0x007c, NtConnectPort, 32 ) \
++    SYSCALL_ENTRY( 0x007d, NtContinueEx, 8 ) \
++    SYSCALL_ENTRY( 0x007e, NtConvertBetweenAuxiliaryCounterAndPerformanceCounter, 16 ) \
++    SYSCALL_ENTRY( 0x007f, NtCreateDirectoryObject, 12 ) \
++    SYSCALL_ENTRY( 0x0080, NtCreateIoCompletion, 16 ) \
++    SYSCALL_ENTRY( 0x0081, NtCreateJobObject, 12 ) \
++    SYSCALL_ENTRY( 0x0082, NtCreateKeyTransacted, 32 ) \
++    SYSCALL_ENTRY( 0x0083, NtCreateKeyedEvent, 16 ) \
++    SYSCALL_ENTRY( 0x0084, NtCreateLowBoxToken, 36 ) \
++    SYSCALL_ENTRY( 0x0085, NtCreateMailslotFile, 32 ) \
++    SYSCALL_ENTRY( 0x0086, NtCreateMutant, 16 ) \
++    SYSCALL_ENTRY( 0x0087, NtCreateNamedPipeFile, 56 ) \
++    SYSCALL_ENTRY( 0x0088, NtCreatePagingFile, 16 ) \
++    SYSCALL_ENTRY( 0x0089, NtCreatePort, 20 ) \
++    SYSCALL_ENTRY( 0x008a, NtCreateSectionEx, 36 ) \
++    SYSCALL_ENTRY( 0x008b, NtCreateSemaphore, 20 ) \
++    SYSCALL_ENTRY( 0x008c, NtCreateSymbolicLinkObject, 16 ) \
++    SYSCALL_ENTRY( 0x008d, NtCreateThreadEx, 44 ) \
++    SYSCALL_ENTRY( 0x008e, NtCreateTimer, 16 ) \
++    SYSCALL_ENTRY( 0x008f, NtCreateToken, 52 ) \
++    SYSCALL_ENTRY( 0x0090, NtCreateTransaction, 40 ) \
++    SYSCALL_ENTRY( 0x0091, NtCreateUserProcess, 44 ) \
++    SYSCALL_ENTRY( 0x0092, NtCreateWaitCompletionPacket, 12 ) \
++    SYSCALL_ENTRY( 0x0093, NtDebugActiveProcess, 8 ) \
++    SYSCALL_ENTRY( 0x0094, NtDebugContinue, 12 ) \
++    SYSCALL_ENTRY( 0x0095, NtDeleteAtom, 4 ) \
++    SYSCALL_ENTRY( 0x0096, NtDeleteFile, 4 ) \
++    SYSCALL_ENTRY( 0x0097, NtDeleteKey, 4 ) \
++    SYSCALL_ENTRY( 0x0098, NtDeleteValueKey, 8 ) \
++    SYSCALL_ENTRY( 0x0099, NtDisplayString, 4 ) \
++    SYSCALL_ENTRY( 0x009a, NtFilterToken, 24 ) \
++    SYSCALL_ENTRY( 0x009b, NtFlushBuffersFileEx, 20 ) \
++    SYSCALL_ENTRY( 0x009c, NtFlushInstructionCache, 12 ) \
++    SYSCALL_ENTRY( 0x009d, NtFlushKey, 4 ) \
++    SYSCALL_ENTRY( 0x009e, NtFlushProcessWriteBuffers, 0 ) \
++    SYSCALL_ENTRY( 0x009f, NtFlushVirtualMemory, 16 ) \
++    SYSCALL_ENTRY( 0x00a0, NtGetContextThread, 8 ) \
++    SYSCALL_ENTRY( 0x00a1, NtGetCurrentProcessorNumber, 0 ) \
++    SYSCALL_ENTRY( 0x00a2, NtGetNextProcess, 20 ) \
++    SYSCALL_ENTRY( 0x00a3, NtGetNextThread, 24 ) \
++    SYSCALL_ENTRY( 0x00a4, NtGetNlsSectionPtr, 20 ) \
++    SYSCALL_ENTRY( 0x00a5, NtGetWriteWatch, 28 ) \
+     SYSCALL_ENTRY( 0x00a6, NtCreateDebugObject, 16 ) \
+-    SYSCALL_ENTRY( 0x00a7, NtListenPort, 8 ) \
+-    SYSCALL_ENTRY( 0x00a8, NtLoadDriver, 4 ) \
+-    SYSCALL_ENTRY( 0x00a9, NtLoadKey, 8 ) \
+-    SYSCALL_ENTRY( 0x00aa, NtLoadKey2, 12 ) \
+-    SYSCALL_ENTRY( 0x00ab, NtLoadKeyEx, 32 ) \
+-    SYSCALL_ENTRY( 0x00ac, NtLockFile, 40 ) \
+-    SYSCALL_ENTRY( 0x00ad, NtLockVirtualMemory, 16 ) \
+-    SYSCALL_ENTRY( 0x00ae, NtMakePermanentObject, 4 ) \
+-    SYSCALL_ENTRY( 0x00af, NtMakeTemporaryObject, 4 ) \
+-    SYSCALL_ENTRY( 0x00b0, NtMapViewOfSectionEx, 36 ) \
+-    SYSCALL_ENTRY( 0x00b1, NtNotifyChangeDirectoryFile, 36 ) \
+-    SYSCALL_ENTRY( 0x00b2, NtNotifyChangeKey, 40 ) \
+-    SYSCALL_ENTRY( 0x00b3, NtNotifyChangeMultipleKeys, 48 ) \
+-    SYSCALL_ENTRY( 0x00b4, NtOpenIoCompletion, 12 ) \
+-    SYSCALL_ENTRY( 0x00b5, NtOpenJobObject, 12 ) \
+-    SYSCALL_ENTRY( 0x00b6, NtOpenKeyEx, 16 ) \
+-    SYSCALL_ENTRY( 0x00b7, NtOpenKeyTransacted, 16 ) \
+-    SYSCALL_ENTRY( 0x00b8, NtOpenKeyTransactedEx, 20 ) \
+-    SYSCALL_ENTRY( 0x00b9, NtOpenKeyedEvent, 12 ) \
+-    SYSCALL_ENTRY( 0x00ba, NtOpenMutant, 12 ) \
+-    SYSCALL_ENTRY( 0x00bb, NtOpenPrivateNamespace, 16 ) \
+-    SYSCALL_ENTRY( 0x00bc, NtOpenProcessToken, 12 ) \
+-    SYSCALL_ENTRY( 0x00bd, NtOpenSemaphore, 12 ) \
+-    SYSCALL_ENTRY( 0x00be, NtOpenSymbolicLinkObject, 12 ) \
+-    SYSCALL_ENTRY( 0x00bf, NtOpenThread, 16 ) \
+-    SYSCALL_ENTRY( 0x00c0, NtOpenTimer, 12 ) \
+-    SYSCALL_ENTRY( 0x00c1, NtPrivilegeCheck, 12 ) \
+-    SYSCALL_ENTRY( 0x00c2, NtPulseEvent, 8 ) \
+-    SYSCALL_ENTRY( 0x00c3, NtQueryDirectoryObject, 28 ) \
+-    SYSCALL_ENTRY( 0x00c4, NtQueryEaFile, 36 ) \
+-    SYSCALL_ENTRY( 0x00c5, NtQueryFullAttributesFile, 8 ) \
+-    SYSCALL_ENTRY( 0x00c6, NtQueryInformationAtom, 20 ) \
+-    SYSCALL_ENTRY( 0x00c7, NtQueryInformationJobObject, 20 ) \
+-    SYSCALL_ENTRY( 0x00c8, NtQueryInstallUILanguage, 4 ) \
+-    SYSCALL_ENTRY( 0x00c9, NtQueryIoCompletion, 20 ) \
+-    SYSCALL_ENTRY( 0x00ca, NtQueryLicenseValue, 20 ) \
+-    SYSCALL_ENTRY( 0x00cb, NtQueryMultipleValueKey, 24 ) \
+-    SYSCALL_ENTRY( 0x00cc, NtQueryMutant, 20 ) \
+-    SYSCALL_ENTRY( 0x00cd, NtQuerySecurityObject, 20 ) \
+-    SYSCALL_ENTRY( 0x00ce, NtQuerySemaphore, 20 ) \
+-    SYSCALL_ENTRY( 0x00cf, NtQuerySymbolicLinkObject, 12 ) \
+-    SYSCALL_ENTRY( 0x00d0, NtQuerySystemEnvironmentValue, 16 ) \
+-    SYSCALL_ENTRY( 0x00d1, NtQuerySystemEnvironmentValueEx, 20 ) \
+-    SYSCALL_ENTRY( 0x00d2, NtQuerySystemInformationEx, 24 ) \
+-    SYSCALL_ENTRY( 0x00d3, NtQueryTimerResolution, 12 ) \
+-    SYSCALL_ENTRY( 0x00d4, NtQueueApcThreadEx, 24 ) \
+-    SYSCALL_ENTRY( 0x00d5, NtQueueApcThreadEx2, 28 ) \
+-    SYSCALL_ENTRY( 0x00d6, NtRaiseException, 12 ) \
+-    SYSCALL_ENTRY( 0x00d7, NtRaiseHardError, 24 ) \
+-    SYSCALL_ENTRY( 0x00d8, NtRegisterThreadTerminatePort, 4 ) \
+-    SYSCALL_ENTRY( 0x00d9, NtReleaseKeyedEvent, 16 ) \
+-    SYSCALL_ENTRY( 0x00da, NtRemoveIoCompletionEx, 24 ) \
+-    SYSCALL_ENTRY( 0x00db, NtRemoveProcessDebug, 8 ) \
+-    SYSCALL_ENTRY( 0x00dc, NtRenameKey, 8 ) \
+-    SYSCALL_ENTRY( 0x00dd, NtReplaceKey, 12 ) \
+-    SYSCALL_ENTRY( 0x00de, NtResetEvent, 8 ) \
+-    SYSCALL_ENTRY( 0x00df, NtResetWriteWatch, 12 ) \
+-    SYSCALL_ENTRY( 0x00e0, NtRestoreKey, 12 ) \
+-    SYSCALL_ENTRY( 0x00e1, NtResumeProcess, 4 ) \
+-    SYSCALL_ENTRY( 0x00e2, NtRollbackTransaction, 8 ) \
+-    SYSCALL_ENTRY( 0x00e3, NtSaveKey, 8 ) \
+-    SYSCALL_ENTRY( 0x00e4, NtSecureConnectPort, 36 ) \
+-    SYSCALL_ENTRY( 0x00e5, NtSetContextThread, 8 ) \
+-    SYSCALL_ENTRY( 0x00e6, NtSetDebugFilterState, 12 ) \
+-    SYSCALL_ENTRY( 0x00e7, NtSetDefaultLocale, 8 ) \
+-    SYSCALL_ENTRY( 0x00e8, NtSetDefaultUILanguage, 4 ) \
+-    SYSCALL_ENTRY( 0x00e9, NtSetEaFile, 16 ) \
+-    SYSCALL_ENTRY( 0x00ea, NtSetInformationDebugObject, 20 ) \
+-    SYSCALL_ENTRY( 0x00eb, NtSetInformationJobObject, 16 ) \
+-    SYSCALL_ENTRY( 0x00ec, NtSetInformationKey, 16 ) \
+-    SYSCALL_ENTRY( 0x00ed, NtSetInformationToken, 16 ) \
+-    SYSCALL_ENTRY( 0x00ee, NtSetInformationVirtualMemory, 24 ) \
+-    SYSCALL_ENTRY( 0x00ef, NtSetIntervalProfile, 8 ) \
+-    SYSCALL_ENTRY( 0x00f0, NtSetIoCompletion, 20 ) \
+-    SYSCALL_ENTRY( 0x00f1, NtSetIoCompletionEx, 24 ) \
+-    SYSCALL_ENTRY( 0x00f2, NtSetLdtEntries, 24 ) \
+-    SYSCALL_ENTRY( 0x00f3, NtSetSecurityObject, 12 ) \
+-    SYSCALL_ENTRY( 0x00f4, NtSetSystemInformation, 12 ) \
+-    SYSCALL_ENTRY( 0x00f5, NtSetSystemTime, 8 ) \
+-    SYSCALL_ENTRY( 0x00f6, NtSetThreadExecutionState, 8 ) \
+-    SYSCALL_ENTRY( 0x00f7, NtSetTimerResolution, 12 ) \
+-    SYSCALL_ENTRY( 0x00f8, NtSetVolumeInformationFile, 20 ) \
+-    SYSCALL_ENTRY( 0x00f9, NtShutdownSystem, 4 ) \
+-    SYSCALL_ENTRY( 0x00fa, NtSignalAndWaitForSingleObject, 16 ) \
+-    SYSCALL_ENTRY( 0x00fb, NtSuspendProcess, 4 ) \
+-    SYSCALL_ENTRY( 0x00fc, NtSuspendThread, 8 ) \
+-    SYSCALL_ENTRY( 0x00fd, NtSystemDebugControl, 24 ) \
+-    SYSCALL_ENTRY( 0x00fe, NtTerminateJobObject, 8 ) \
+-    SYSCALL_ENTRY( 0x00ff, NtTestAlert, 0 ) \
+-    SYSCALL_ENTRY( 0x0100, NtTraceControl, 24 ) \
+-    SYSCALL_ENTRY( 0x0101, NtUnloadDriver, 4 ) \
+-    SYSCALL_ENTRY( 0x0102, NtUnloadKey, 4 ) \
+-    SYSCALL_ENTRY( 0x0103, NtUnlockFile, 20 ) \
+-    SYSCALL_ENTRY( 0x0104, NtUnlockVirtualMemory, 16 ) \
+-    SYSCALL_ENTRY( 0x0105, NtUnmapViewOfSectionEx, 12 ) \
+-    SYSCALL_ENTRY( 0x0106, NtWaitForAlertByThreadId, 8 ) \
+-    SYSCALL_ENTRY( 0x0107, NtWaitForDebugEvent, 16 ) \
+-    SYSCALL_ENTRY( 0x0108, NtWaitForKeyedEvent, 16 ) \
+-    SYSCALL_ENTRY( 0x0109, NtWow64AllocateVirtualMemory64, 28 ) \
+-    SYSCALL_ENTRY( 0x010a, NtWow64GetNativeSystemInformation, 16 ) \
+-    SYSCALL_ENTRY( 0x010b, NtWow64IsProcessorFeaturePresent, 4 ) \
+-    SYSCALL_ENTRY( 0x010c, NtWow64QueryInformationProcess64, 20 ) \
+-    SYSCALL_ENTRY( 0x010d, NtWow64ReadVirtualMemory64, 28 ) \
+-    SYSCALL_ENTRY( 0x010e, NtWow64WriteVirtualMemory64, 28 )
++    SYSCALL_ENTRY( 0x00a7, NtImpersonateAnonymousToken, 4 ) \
++    SYSCALL_ENTRY( 0x00a8, NtInitializeNlsFiles, 12 ) \
++    SYSCALL_ENTRY( 0x00a9, NtInitiatePowerAction, 16 ) \
++    SYSCALL_ENTRY( 0x00aa, NtListenPort, 8 ) \
++    SYSCALL_ENTRY( 0x00ab, NtLoadDriver, 4 ) \
++    SYSCALL_ENTRY( 0x00ac, NtLoadKey, 8 ) \
++    SYSCALL_ENTRY( 0x00ad, NtLoadKey2, 12 ) \
++    SYSCALL_ENTRY( 0x00ae, NtLoadKeyEx, 32 ) \
++    SYSCALL_ENTRY( 0x00af, NtLockFile, 40 ) \
++    SYSCALL_ENTRY( 0x00b0, NtLockVirtualMemory, 16 ) \
++    SYSCALL_ENTRY( 0x00b1, NtMakePermanentObject, 4 ) \
++    SYSCALL_ENTRY( 0x00b2, NtMakeTemporaryObject, 4 ) \
++    SYSCALL_ENTRY( 0x00b3, NtMapViewOfSectionEx, 36 ) \
++    SYSCALL_ENTRY( 0x00b4, NtNotifyChangeDirectoryFile, 36 ) \
++    SYSCALL_ENTRY( 0x00b5, NtNotifyChangeKey, 40 ) \
++    SYSCALL_ENTRY( 0x00b6, NtNotifyChangeMultipleKeys, 48 ) \
++    SYSCALL_ENTRY( 0x00b7, NtOpenIoCompletion, 12 ) \
++    SYSCALL_ENTRY( 0x00b8, NtOpenJobObject, 12 ) \
++    SYSCALL_ENTRY( 0x00b9, NtOpenKeyEx, 16 ) \
++    SYSCALL_ENTRY( 0x00ba, NtOpenKeyTransacted, 16 ) \
++    SYSCALL_ENTRY( 0x00bb, NtOpenKeyTransactedEx, 20 ) \
++    SYSCALL_ENTRY( 0x00bc, NtOpenKeyedEvent, 12 ) \
++    SYSCALL_ENTRY( 0x00bd, NtOpenMutant, 12 ) \
++    SYSCALL_ENTRY( 0x00be, NtOpenPrivateNamespace, 16 ) \
++    SYSCALL_ENTRY( 0x00bf, NtOpenProcessToken, 12 ) \
++    SYSCALL_ENTRY( 0x00c0, NtOpenSemaphore, 12 ) \
++    SYSCALL_ENTRY( 0x00c1, NtOpenSymbolicLinkObject, 12 ) \
++    SYSCALL_ENTRY( 0x00c2, NtOpenThread, 16 ) \
++    SYSCALL_ENTRY( 0x00c3, NtOpenTimer, 12 ) \
++    SYSCALL_ENTRY( 0x00c4, NtPrivilegeCheck, 12 ) \
++    SYSCALL_ENTRY( 0x00c5, NtPulseEvent, 8 ) \
++    SYSCALL_ENTRY( 0x00c6, NtQueryDirectoryObject, 28 ) \
++    SYSCALL_ENTRY( 0x00c7, NtQueryEaFile, 36 ) \
++    SYSCALL_ENTRY( 0x00c8, NtQueryFullAttributesFile, 8 ) \
++    SYSCALL_ENTRY( 0x00c9, NtQueryInformationAtom, 20 ) \
++    SYSCALL_ENTRY( 0x00ca, NtQueryInformationJobObject, 20 ) \
++    SYSCALL_ENTRY( 0x00cb, NtQueryInstallUILanguage, 4 ) \
++    SYSCALL_ENTRY( 0x00cc, NtQueryIoCompletion, 20 ) \
++    SYSCALL_ENTRY( 0x00cd, NtQueryLicenseValue, 20 ) \
++    SYSCALL_ENTRY( 0x00ce, NtQueryMultipleValueKey, 24 ) \
++    SYSCALL_ENTRY( 0x00cf, NtQueryMutant, 20 ) \
++    SYSCALL_ENTRY( 0x00d0, NtQuerySecurityObject, 20 ) \
++    SYSCALL_ENTRY( 0x00d1, NtQuerySemaphore, 20 ) \
++    SYSCALL_ENTRY( 0x00d2, NtQuerySymbolicLinkObject, 12 ) \
++    SYSCALL_ENTRY( 0x00d3, NtQuerySystemEnvironmentValue, 16 ) \
++    SYSCALL_ENTRY( 0x00d4, NtQuerySystemEnvironmentValueEx, 20 ) \
++    SYSCALL_ENTRY( 0x00d5, NtQuerySystemInformationEx, 24 ) \
++    SYSCALL_ENTRY( 0x00d6, NtQueryTimerResolution, 12 ) \
++    SYSCALL_ENTRY( 0x00d7, NtQueueApcThreadEx, 24 ) \
++    SYSCALL_ENTRY( 0x00d8, NtQueueApcThreadEx2, 28 ) \
++    SYSCALL_ENTRY( 0x00d9, NtRaiseException, 12 ) \
++    SYSCALL_ENTRY( 0x00da, NtRaiseHardError, 24 ) \
++    SYSCALL_ENTRY( 0x00db, NtRegisterThreadTerminatePort, 4 ) \
++    SYSCALL_ENTRY( 0x00dc, NtReleaseKeyedEvent, 16 ) \
++    SYSCALL_ENTRY( 0x00dd, NtRemoveIoCompletionEx, 24 ) \
++    SYSCALL_ENTRY( 0x00de, NtRemoveProcessDebug, 8 ) \
++    SYSCALL_ENTRY( 0x00df, NtRenameKey, 8 ) \
++    SYSCALL_ENTRY( 0x00e0, NtReplaceKey, 12 ) \
++    SYSCALL_ENTRY( 0x00e1, NtResetEvent, 8 ) \
++    SYSCALL_ENTRY( 0x00e2, NtResetWriteWatch, 12 ) \
++    SYSCALL_ENTRY( 0x00e3, NtRestoreKey, 12 ) \
++    SYSCALL_ENTRY( 0x00e4, NtResumeProcess, 4 ) \
++    SYSCALL_ENTRY( 0x00e5, NtRollbackTransaction, 8 ) \
++    SYSCALL_ENTRY( 0x00e6, NtSaveKey, 8 ) \
++    SYSCALL_ENTRY( 0x00e7, NtSecureConnectPort, 36 ) \
++    SYSCALL_ENTRY( 0x00e8, NtSetContextThread, 8 ) \
++    SYSCALL_ENTRY( 0x00e9, NtSetDebugFilterState, 12 ) \
++    SYSCALL_ENTRY( 0x00ea, NtSetDefaultLocale, 8 ) \
++    SYSCALL_ENTRY( 0x00eb, NtSetDefaultUILanguage, 4 ) \
++    SYSCALL_ENTRY( 0x00ec, NtSetEaFile, 16 ) \
++    SYSCALL_ENTRY( 0x00ed, NtSetInformationDebugObject, 20 ) \
++    SYSCALL_ENTRY( 0x00ee, NtSetInformationJobObject, 16 ) \
++    SYSCALL_ENTRY( 0x00ef, NtSetInformationKey, 16 ) \
++    SYSCALL_ENTRY( 0x00f0, NtSetInformationToken, 16 ) \
++    SYSCALL_ENTRY( 0x00f1, NtSetInformationVirtualMemory, 24 ) \
++    SYSCALL_ENTRY( 0x00f2, NtSetIntervalProfile, 8 ) \
++    SYSCALL_ENTRY( 0x00f3, NtSetIoCompletion, 20 ) \
++    SYSCALL_ENTRY( 0x00f4, NtSetIoCompletionEx, 24 ) \
++    SYSCALL_ENTRY( 0x00f5, NtSetLdtEntries, 24 ) \
++    SYSCALL_ENTRY( 0x00f6, NtSetSecurityObject, 12 ) \
++    SYSCALL_ENTRY( 0x00f7, NtSetSystemInformation, 12 ) \
++    SYSCALL_ENTRY( 0x00f8, NtSetSystemTime, 8 ) \
++    SYSCALL_ENTRY( 0x00f9, NtSetThreadExecutionState, 8 ) \
++    SYSCALL_ENTRY( 0x00fa, NtSetTimerResolution, 12 ) \
++    SYSCALL_ENTRY( 0x00fb, NtSetVolumeInformationFile, 20 ) \
++    SYSCALL_ENTRY( 0x00fc, NtShutdownSystem, 4 ) \
++    SYSCALL_ENTRY( 0x00fd, NtSignalAndWaitForSingleObject, 16 ) \
++    SYSCALL_ENTRY( 0x00fe, NtSuspendProcess, 4 ) \
++    SYSCALL_ENTRY( 0x00ff, NtSuspendThread, 8 ) \
++    SYSCALL_ENTRY( 0x0100, NtSystemDebugControl, 24 ) \
++    SYSCALL_ENTRY( 0x0101, NtTerminateJobObject, 8 ) \
++    SYSCALL_ENTRY( 0x0102, NtTestAlert, 0 ) \
++    SYSCALL_ENTRY( 0x0103, NtTraceControl, 24 ) \
++    SYSCALL_ENTRY( 0x0104, NtUnloadDriver, 4 ) \
++    SYSCALL_ENTRY( 0x0105, NtUnloadKey, 4 ) \
++    SYSCALL_ENTRY( 0x0106, NtUnlockFile, 20 ) \
++    SYSCALL_ENTRY( 0x0107, NtUnlockVirtualMemory, 16 ) \
++    SYSCALL_ENTRY( 0x0108, NtUnmapViewOfSectionEx, 12 ) \
++    SYSCALL_ENTRY( 0x0109, NtWaitForAlertByThreadId, 8 ) \
++    SYSCALL_ENTRY( 0x010a, NtWaitForDebugEvent, 16 ) \
++    SYSCALL_ENTRY( 0x010b, NtWaitForKeyedEvent, 16 ) \
++    SYSCALL_ENTRY( 0x010c, NtWow64AllocateVirtualMemory64, 28 ) \
++    SYSCALL_ENTRY( 0x010d, NtWow64GetNativeSystemInformation, 16 ) \
++    SYSCALL_ENTRY( 0x010e, NtWow64IsProcessorFeaturePresent, 4 ) \
++    SYSCALL_ENTRY( 0x010f, NtWow64QueryInformationProcess64, 20 ) \
++    SYSCALL_ENTRY( 0x0110, NtWow64ReadVirtualMemory64, 28 ) \
++    SYSCALL_ENTRY( 0x0111, NtWow64WriteVirtualMemory64, 28 )
+ #ifdef _WIN64
+ #define ALL_SYSCALLS \
+     SYSCALL_ENTRY( 0x0000, NtAccessCheck, 64 ) \
+@@ -390,155 +393,158 @@
+     SYSCALL_ENTRY( 0x0071, NtAlpcSendWaitReceivePort, 64 ) \
+     SYSCALL_ENTRY( 0x0072, NtAreMappedFilesTheSame, 16 ) \
+     SYSCALL_ENTRY( 0x0073, NtAssignProcessToJobObject, 16 ) \
+-    SYSCALL_ENTRY( 0x0074, NtCancelIoFileEx, 24 ) \
+-    SYSCALL_ENTRY( 0x0075, NtCancelSynchronousIoFile, 24 ) \
+-    SYSCALL_ENTRY( 0x0076, NtCommitTransaction, 16 ) \
+-    SYSCALL_ENTRY( 0x0077, NtCompareObjects, 16 ) \
+-    SYSCALL_ENTRY( 0x0078, NtCompareTokens, 24 ) \
+-    SYSCALL_ENTRY( 0x0079, NtCompleteConnectPort, 8 ) \
+-    SYSCALL_ENTRY( 0x007a, NtConnectPort, 64 ) \
+-    SYSCALL_ENTRY( 0x007b, NtContinueEx, 16 ) \
+-    SYSCALL_ENTRY( 0x007c, NtConvertBetweenAuxiliaryCounterAndPerformanceCounter, 32 ) \
+-    SYSCALL_ENTRY( 0x007d, NtCreateDirectoryObject, 24 ) \
+-    SYSCALL_ENTRY( 0x007e, NtCreateIoCompletion, 32 ) \
+-    SYSCALL_ENTRY( 0x007f, NtCreateJobObject, 24 ) \
+-    SYSCALL_ENTRY( 0x0080, NtCreateKeyTransacted, 64 ) \
+-    SYSCALL_ENTRY( 0x0081, NtCreateKeyedEvent, 32 ) \
+-    SYSCALL_ENTRY( 0x0082, NtCreateLowBoxToken, 72 ) \
+-    SYSCALL_ENTRY( 0x0083, NtCreateMailslotFile, 64 ) \
+-    SYSCALL_ENTRY( 0x0084, NtCreateMutant, 32 ) \
+-    SYSCALL_ENTRY( 0x0085, NtCreateNamedPipeFile, 112 ) \
+-    SYSCALL_ENTRY( 0x0086, NtCreatePagingFile, 32 ) \
+-    SYSCALL_ENTRY( 0x0087, NtCreatePort, 40 ) \
+-    SYSCALL_ENTRY( 0x0088, NtCreateSectionEx, 72 ) \
+-    SYSCALL_ENTRY( 0x0089, NtCreateSemaphore, 40 ) \
+-    SYSCALL_ENTRY( 0x008a, NtCreateSymbolicLinkObject, 32 ) \
+-    SYSCALL_ENTRY( 0x008b, NtCreateThreadEx, 88 ) \
+-    SYSCALL_ENTRY( 0x008c, NtCreateTimer, 32 ) \
+-    SYSCALL_ENTRY( 0x008d, NtCreateToken, 104 ) \
+-    SYSCALL_ENTRY( 0x008e, NtCreateTransaction, 80 ) \
+-    SYSCALL_ENTRY( 0x008f, NtCreateUserProcess, 88 ) \
+-    SYSCALL_ENTRY( 0x0090, NtDebugActiveProcess, 16 ) \
+-    SYSCALL_ENTRY( 0x0091, NtDebugContinue, 24 ) \
+-    SYSCALL_ENTRY( 0x0092, NtDeleteAtom, 8 ) \
+-    SYSCALL_ENTRY( 0x0093, NtDeleteFile, 8 ) \
+-    SYSCALL_ENTRY( 0x0094, NtDeleteKey, 8 ) \
+-    SYSCALL_ENTRY( 0x0095, NtDeleteValueKey, 16 ) \
+-    SYSCALL_ENTRY( 0x0096, NtDisplayString, 8 ) \
+-    SYSCALL_ENTRY( 0x0097, NtFilterToken, 48 ) \
+-    SYSCALL_ENTRY( 0x0098, NtFlushBuffersFileEx, 40 ) \
+-    SYSCALL_ENTRY( 0x0099, NtFlushInstructionCache, 24 ) \
+-    SYSCALL_ENTRY( 0x009a, NtFlushKey, 8 ) \
+-    SYSCALL_ENTRY( 0x009b, NtFlushProcessWriteBuffers, 0 ) \
+-    SYSCALL_ENTRY( 0x009c, NtFlushVirtualMemory, 32 ) \
+-    SYSCALL_ENTRY( 0x009d, NtGetContextThread, 16 ) \
+-    SYSCALL_ENTRY( 0x009e, NtGetCurrentProcessorNumber, 0 ) \
+-    SYSCALL_ENTRY( 0x009f, NtGetNextProcess, 40 ) \
+-    SYSCALL_ENTRY( 0x00a0, NtGetNextThread, 48 ) \
+-    SYSCALL_ENTRY( 0x00a1, NtGetNlsSectionPtr, 40 ) \
+-    SYSCALL_ENTRY( 0x00a2, NtGetWriteWatch, 56 ) \
+-    SYSCALL_ENTRY( 0x00a3, NtImpersonateAnonymousToken, 8 ) \
+-    SYSCALL_ENTRY( 0x00a4, NtInitializeNlsFiles, 24 ) \
+-    SYSCALL_ENTRY( 0x00a5, NtInitiatePowerAction, 32 ) \
++    SYSCALL_ENTRY( 0x0074, NtAssociateWaitCompletionPacket, 64 ) \
++    SYSCALL_ENTRY( 0x0075, NtCancelIoFileEx, 24 ) \
++    SYSCALL_ENTRY( 0x0076, NtCancelSynchronousIoFile, 24 ) \
++    SYSCALL_ENTRY( 0x0077, NtCancelWaitCompletionPacket, 16 ) \
++    SYSCALL_ENTRY( 0x0078, NtCommitTransaction, 16 ) \
++    SYSCALL_ENTRY( 0x0079, NtCompareObjects, 16 ) \
++    SYSCALL_ENTRY( 0x007a, NtCompareTokens, 24 ) \
++    SYSCALL_ENTRY( 0x007b, NtCompleteConnectPort, 8 ) \
++    SYSCALL_ENTRY( 0x007c, NtConnectPort, 64 ) \
++    SYSCALL_ENTRY( 0x007d, NtContinueEx, 16 ) \
++    SYSCALL_ENTRY( 0x007e, NtConvertBetweenAuxiliaryCounterAndPerformanceCounter, 32 ) \
++    SYSCALL_ENTRY( 0x007f, NtCreateDirectoryObject, 24 ) \
++    SYSCALL_ENTRY( 0x0080, NtCreateIoCompletion, 32 ) \
++    SYSCALL_ENTRY( 0x0081, NtCreateJobObject, 24 ) \
++    SYSCALL_ENTRY( 0x0082, NtCreateKeyTransacted, 64 ) \
++    SYSCALL_ENTRY( 0x0083, NtCreateKeyedEvent, 32 ) \
++    SYSCALL_ENTRY( 0x0084, NtCreateLowBoxToken, 72 ) \
++    SYSCALL_ENTRY( 0x0085, NtCreateMailslotFile, 64 ) \
++    SYSCALL_ENTRY( 0x0086, NtCreateMutant, 32 ) \
++    SYSCALL_ENTRY( 0x0087, NtCreateNamedPipeFile, 112 ) \
++    SYSCALL_ENTRY( 0x0088, NtCreatePagingFile, 32 ) \
++    SYSCALL_ENTRY( 0x0089, NtCreatePort, 40 ) \
++    SYSCALL_ENTRY( 0x008a, NtCreateSectionEx, 72 ) \
++    SYSCALL_ENTRY( 0x008b, NtCreateSemaphore, 40 ) \
++    SYSCALL_ENTRY( 0x008c, NtCreateSymbolicLinkObject, 32 ) \
++    SYSCALL_ENTRY( 0x008d, NtCreateThreadEx, 88 ) \
++    SYSCALL_ENTRY( 0x008e, NtCreateTimer, 32 ) \
++    SYSCALL_ENTRY( 0x008f, NtCreateToken, 104 ) \
++    SYSCALL_ENTRY( 0x0090, NtCreateTransaction, 80 ) \
++    SYSCALL_ENTRY( 0x0091, NtCreateUserProcess, 88 ) \
++    SYSCALL_ENTRY( 0x0092, NtCreateWaitCompletionPacket, 24 ) \
++    SYSCALL_ENTRY( 0x0093, NtDebugActiveProcess, 16 ) \
++    SYSCALL_ENTRY( 0x0094, NtDebugContinue, 24 ) \
++    SYSCALL_ENTRY( 0x0095, NtDeleteAtom, 8 ) \
++    SYSCALL_ENTRY( 0x0096, NtDeleteFile, 8 ) \
++    SYSCALL_ENTRY( 0x0097, NtDeleteKey, 8 ) \
++    SYSCALL_ENTRY( 0x0098, NtDeleteValueKey, 16 ) \
++    SYSCALL_ENTRY( 0x0099, NtDisplayString, 8 ) \
++    SYSCALL_ENTRY( 0x009a, NtFilterToken, 48 ) \
++    SYSCALL_ENTRY( 0x009b, NtFlushBuffersFileEx, 40 ) \
++    SYSCALL_ENTRY( 0x009c, NtFlushInstructionCache, 24 ) \
++    SYSCALL_ENTRY( 0x009d, NtFlushKey, 8 ) \
++    SYSCALL_ENTRY( 0x009e, NtFlushProcessWriteBuffers, 0 ) \
++    SYSCALL_ENTRY( 0x009f, NtFlushVirtualMemory, 32 ) \
++    SYSCALL_ENTRY( 0x00a0, NtGetContextThread, 16 ) \
++    SYSCALL_ENTRY( 0x00a1, NtGetCurrentProcessorNumber, 0 ) \
++    SYSCALL_ENTRY( 0x00a2, NtGetNextProcess, 40 ) \
++    SYSCALL_ENTRY( 0x00a3, NtGetNextThread, 48 ) \
++    SYSCALL_ENTRY( 0x00a4, NtGetNlsSectionPtr, 40 ) \
++    SYSCALL_ENTRY( 0x00a5, NtGetWriteWatch, 56 ) \
+     SYSCALL_ENTRY( 0x00a6, NtCreateDebugObject, 32 ) \
+-    SYSCALL_ENTRY( 0x00a7, NtListenPort, 16 ) \
+-    SYSCALL_ENTRY( 0x00a8, NtLoadDriver, 8 ) \
+-    SYSCALL_ENTRY( 0x00a9, NtLoadKey, 16 ) \
+-    SYSCALL_ENTRY( 0x00aa, NtLoadKey2, 24 ) \
+-    SYSCALL_ENTRY( 0x00ab, NtLoadKeyEx, 64 ) \
+-    SYSCALL_ENTRY( 0x00ac, NtLockFile, 80 ) \
+-    SYSCALL_ENTRY( 0x00ad, NtLockVirtualMemory, 32 ) \
+-    SYSCALL_ENTRY( 0x00ae, NtMakePermanentObject, 8 ) \
+-    SYSCALL_ENTRY( 0x00af, NtMakeTemporaryObject, 8 ) \
+-    SYSCALL_ENTRY( 0x00b0, NtMapViewOfSectionEx, 72 ) \
+-    SYSCALL_ENTRY( 0x00b1, NtNotifyChangeDirectoryFile, 72 ) \
+-    SYSCALL_ENTRY( 0x00b2, NtNotifyChangeKey, 80 ) \
+-    SYSCALL_ENTRY( 0x00b3, NtNotifyChangeMultipleKeys, 96 ) \
+-    SYSCALL_ENTRY( 0x00b4, NtOpenIoCompletion, 24 ) \
+-    SYSCALL_ENTRY( 0x00b5, NtOpenJobObject, 24 ) \
+-    SYSCALL_ENTRY( 0x00b6, NtOpenKeyEx, 32 ) \
+-    SYSCALL_ENTRY( 0x00b7, NtOpenKeyTransacted, 32 ) \
+-    SYSCALL_ENTRY( 0x00b8, NtOpenKeyTransactedEx, 40 ) \
+-    SYSCALL_ENTRY( 0x00b9, NtOpenKeyedEvent, 24 ) \
+-    SYSCALL_ENTRY( 0x00ba, NtOpenMutant, 24 ) \
+-    SYSCALL_ENTRY( 0x00bb, NtOpenPrivateNamespace, 32 ) \
+-    SYSCALL_ENTRY( 0x00bc, NtOpenProcessToken, 24 ) \
+-    SYSCALL_ENTRY( 0x00bd, NtOpenSemaphore, 24 ) \
+-    SYSCALL_ENTRY( 0x00be, NtOpenSymbolicLinkObject, 24 ) \
+-    SYSCALL_ENTRY( 0x00bf, NtOpenThread, 32 ) \
+-    SYSCALL_ENTRY( 0x00c0, NtOpenTimer, 24 ) \
+-    SYSCALL_ENTRY( 0x00c1, NtPrivilegeCheck, 24 ) \
+-    SYSCALL_ENTRY( 0x00c2, NtPulseEvent, 16 ) \
+-    SYSCALL_ENTRY( 0x00c3, NtQueryDirectoryObject, 56 ) \
+-    SYSCALL_ENTRY( 0x00c4, NtQueryEaFile, 72 ) \
+-    SYSCALL_ENTRY( 0x00c5, NtQueryFullAttributesFile, 16 ) \
+-    SYSCALL_ENTRY( 0x00c6, NtQueryInformationAtom, 40 ) \
+-    SYSCALL_ENTRY( 0x00c7, NtQueryInformationJobObject, 40 ) \
+-    SYSCALL_ENTRY( 0x00c8, NtQueryInstallUILanguage, 8 ) \
+-    SYSCALL_ENTRY( 0x00c9, NtQueryIoCompletion, 40 ) \
+-    SYSCALL_ENTRY( 0x00ca, NtQueryLicenseValue, 40 ) \
+-    SYSCALL_ENTRY( 0x00cb, NtQueryMultipleValueKey, 48 ) \
+-    SYSCALL_ENTRY( 0x00cc, NtQueryMutant, 40 ) \
+-    SYSCALL_ENTRY( 0x00cd, NtQuerySecurityObject, 40 ) \
+-    SYSCALL_ENTRY( 0x00ce, NtQuerySemaphore, 40 ) \
+-    SYSCALL_ENTRY( 0x00cf, NtQuerySymbolicLinkObject, 24 ) \
+-    SYSCALL_ENTRY( 0x00d0, NtQuerySystemEnvironmentValue, 32 ) \
+-    SYSCALL_ENTRY( 0x00d1, NtQuerySystemEnvironmentValueEx, 40 ) \
+-    SYSCALL_ENTRY( 0x00d2, NtQuerySystemInformationEx, 48 ) \
+-    SYSCALL_ENTRY( 0x00d3, NtQueryTimerResolution, 24 ) \
+-    SYSCALL_ENTRY( 0x00d4, NtQueueApcThreadEx, 48 ) \
+-    SYSCALL_ENTRY( 0x00d5, NtQueueApcThreadEx2, 56 ) \
+-    SYSCALL_ENTRY( 0x00d6, NtRaiseException, 24 ) \
+-    SYSCALL_ENTRY( 0x00d7, NtRaiseHardError, 48 ) \
+-    SYSCALL_ENTRY( 0x00d8, NtRegisterThreadTerminatePort, 8 ) \
+-    SYSCALL_ENTRY( 0x00d9, NtReleaseKeyedEvent, 32 ) \
+-    SYSCALL_ENTRY( 0x00da, NtRemoveIoCompletionEx, 48 ) \
+-    SYSCALL_ENTRY( 0x00db, NtRemoveProcessDebug, 16 ) \
+-    SYSCALL_ENTRY( 0x00dc, NtRenameKey, 16 ) \
+-    SYSCALL_ENTRY( 0x00dd, NtReplaceKey, 24 ) \
+-    SYSCALL_ENTRY( 0x00de, NtResetEvent, 16 ) \
+-    SYSCALL_ENTRY( 0x00df, NtResetWriteWatch, 24 ) \
+-    SYSCALL_ENTRY( 0x00e0, NtRestoreKey, 24 ) \
+-    SYSCALL_ENTRY( 0x00e1, NtResumeProcess, 8 ) \
+-    SYSCALL_ENTRY( 0x00e2, NtRollbackTransaction, 16 ) \
+-    SYSCALL_ENTRY( 0x00e3, NtSaveKey, 16 ) \
+-    SYSCALL_ENTRY( 0x00e4, NtSecureConnectPort, 72 ) \
+-    SYSCALL_ENTRY( 0x00e5, NtSetContextThread, 16 ) \
+-    SYSCALL_ENTRY( 0x00e6, NtSetDebugFilterState, 24 ) \
+-    SYSCALL_ENTRY( 0x00e7, NtSetDefaultLocale, 16 ) \
+-    SYSCALL_ENTRY( 0x00e8, NtSetDefaultUILanguage, 8 ) \
+-    SYSCALL_ENTRY( 0x00e9, NtSetEaFile, 32 ) \
+-    SYSCALL_ENTRY( 0x00ea, NtSetInformationDebugObject, 40 ) \
+-    SYSCALL_ENTRY( 0x00eb, NtSetInformationJobObject, 32 ) \
+-    SYSCALL_ENTRY( 0x00ec, NtSetInformationKey, 32 ) \
+-    SYSCALL_ENTRY( 0x00ed, NtSetInformationToken, 32 ) \
+-    SYSCALL_ENTRY( 0x00ee, NtSetInformationVirtualMemory, 48 ) \
+-    SYSCALL_ENTRY( 0x00ef, NtSetIntervalProfile, 16 ) \
+-    SYSCALL_ENTRY( 0x00f0, NtSetIoCompletion, 40 ) \
+-    SYSCALL_ENTRY( 0x00f1, NtSetIoCompletionEx, 48 ) \
+-    SYSCALL_ENTRY( 0x00f2, NtSetLdtEntries, 48 ) \
+-    SYSCALL_ENTRY( 0x00f3, NtSetSecurityObject, 24 ) \
+-    SYSCALL_ENTRY( 0x00f4, NtSetSystemInformation, 24 ) \
+-    SYSCALL_ENTRY( 0x00f5, NtSetSystemTime, 16 ) \
+-    SYSCALL_ENTRY( 0x00f6, NtSetThreadExecutionState, 16 ) \
+-    SYSCALL_ENTRY( 0x00f7, NtSetTimerResolution, 24 ) \
+-    SYSCALL_ENTRY( 0x00f8, NtSetVolumeInformationFile, 40 ) \
+-    SYSCALL_ENTRY( 0x00f9, NtShutdownSystem, 8 ) \
+-    SYSCALL_ENTRY( 0x00fa, NtSignalAndWaitForSingleObject, 32 ) \
+-    SYSCALL_ENTRY( 0x00fb, NtSuspendProcess, 8 ) \
+-    SYSCALL_ENTRY( 0x00fc, NtSuspendThread, 16 ) \
+-    SYSCALL_ENTRY( 0x00fd, NtSystemDebugControl, 48 ) \
+-    SYSCALL_ENTRY( 0x00fe, NtTerminateJobObject, 16 ) \
+-    SYSCALL_ENTRY( 0x00ff, NtTestAlert, 0 ) \
+-    SYSCALL_ENTRY( 0x0100, NtTraceControl, 48 ) \
+-    SYSCALL_ENTRY( 0x0101, NtUnloadDriver, 8 ) \
+-    SYSCALL_ENTRY( 0x0102, NtUnloadKey, 8 ) \
+-    SYSCALL_ENTRY( 0x0103, NtUnlockFile, 40 ) \
+-    SYSCALL_ENTRY( 0x0104, NtUnlockVirtualMemory, 32 ) \
+-    SYSCALL_ENTRY( 0x0105, NtUnmapViewOfSectionEx, 24 ) \
+-    SYSCALL_ENTRY( 0x0106, NtWaitForAlertByThreadId, 16 ) \
+-    SYSCALL_ENTRY( 0x0107, NtWaitForDebugEvent, 32 ) \
+-    SYSCALL_ENTRY( 0x0108, NtWaitForKeyedEvent, 32 )
++    SYSCALL_ENTRY( 0x00a7, NtImpersonateAnonymousToken, 8 ) \
++    SYSCALL_ENTRY( 0x00a8, NtInitializeNlsFiles, 24 ) \
++    SYSCALL_ENTRY( 0x00a9, NtInitiatePowerAction, 32 ) \
++    SYSCALL_ENTRY( 0x00aa, NtListenPort, 16 ) \
++    SYSCALL_ENTRY( 0x00ab, NtLoadDriver, 8 ) \
++    SYSCALL_ENTRY( 0x00ac, NtLoadKey, 16 ) \
++    SYSCALL_ENTRY( 0x00ad, NtLoadKey2, 24 ) \
++    SYSCALL_ENTRY( 0x00ae, NtLoadKeyEx, 64 ) \
++    SYSCALL_ENTRY( 0x00af, NtLockFile, 80 ) \
++    SYSCALL_ENTRY( 0x00b0, NtLockVirtualMemory, 32 ) \
++    SYSCALL_ENTRY( 0x00b1, NtMakePermanentObject, 8 ) \
++    SYSCALL_ENTRY( 0x00b2, NtMakeTemporaryObject, 8 ) \
++    SYSCALL_ENTRY( 0x00b3, NtMapViewOfSectionEx, 72 ) \
++    SYSCALL_ENTRY( 0x00b4, NtNotifyChangeDirectoryFile, 72 ) \
++    SYSCALL_ENTRY( 0x00b5, NtNotifyChangeKey, 80 ) \
++    SYSCALL_ENTRY( 0x00b6, NtNotifyChangeMultipleKeys, 96 ) \
++    SYSCALL_ENTRY( 0x00b7, NtOpenIoCompletion, 24 ) \
++    SYSCALL_ENTRY( 0x00b8, NtOpenJobObject, 24 ) \
++    SYSCALL_ENTRY( 0x00b9, NtOpenKeyEx, 32 ) \
++    SYSCALL_ENTRY( 0x00ba, NtOpenKeyTransacted, 32 ) \
++    SYSCALL_ENTRY( 0x00bb, NtOpenKeyTransactedEx, 40 ) \
++    SYSCALL_ENTRY( 0x00bc, NtOpenKeyedEvent, 24 ) \
++    SYSCALL_ENTRY( 0x00bd, NtOpenMutant, 24 ) \
++    SYSCALL_ENTRY( 0x00be, NtOpenPrivateNamespace, 32 ) \
++    SYSCALL_ENTRY( 0x00bf, NtOpenProcessToken, 24 ) \
++    SYSCALL_ENTRY( 0x00c0, NtOpenSemaphore, 24 ) \
++    SYSCALL_ENTRY( 0x00c1, NtOpenSymbolicLinkObject, 24 ) \
++    SYSCALL_ENTRY( 0x00c2, NtOpenThread, 32 ) \
++    SYSCALL_ENTRY( 0x00c3, NtOpenTimer, 24 ) \
++    SYSCALL_ENTRY( 0x00c4, NtPrivilegeCheck, 24 ) \
++    SYSCALL_ENTRY( 0x00c5, NtPulseEvent, 16 ) \
++    SYSCALL_ENTRY( 0x00c6, NtQueryDirectoryObject, 56 ) \
++    SYSCALL_ENTRY( 0x00c7, NtQueryEaFile, 72 ) \
++    SYSCALL_ENTRY( 0x00c8, NtQueryFullAttributesFile, 16 ) \
++    SYSCALL_ENTRY( 0x00c9, NtQueryInformationAtom, 40 ) \
++    SYSCALL_ENTRY( 0x00ca, NtQueryInformationJobObject, 40 ) \
++    SYSCALL_ENTRY( 0x00cb, NtQueryInstallUILanguage, 8 ) \
++    SYSCALL_ENTRY( 0x00cc, NtQueryIoCompletion, 40 ) \
++    SYSCALL_ENTRY( 0x00cd, NtQueryLicenseValue, 40 ) \
++    SYSCALL_ENTRY( 0x00ce, NtQueryMultipleValueKey, 48 ) \
++    SYSCALL_ENTRY( 0x00cf, NtQueryMutant, 40 ) \
++    SYSCALL_ENTRY( 0x00d0, NtQuerySecurityObject, 40 ) \
++    SYSCALL_ENTRY( 0x00d1, NtQuerySemaphore, 40 ) \
++    SYSCALL_ENTRY( 0x00d2, NtQuerySymbolicLinkObject, 24 ) \
++    SYSCALL_ENTRY( 0x00d3, NtQuerySystemEnvironmentValue, 32 ) \
++    SYSCALL_ENTRY( 0x00d4, NtQuerySystemEnvironmentValueEx, 40 ) \
++    SYSCALL_ENTRY( 0x00d5, NtQuerySystemInformationEx, 48 ) \
++    SYSCALL_ENTRY( 0x00d6, NtQueryTimerResolution, 24 ) \
++    SYSCALL_ENTRY( 0x00d7, NtQueueApcThreadEx, 48 ) \
++    SYSCALL_ENTRY( 0x00d8, NtQueueApcThreadEx2, 56 ) \
++    SYSCALL_ENTRY( 0x00d9, NtRaiseException, 24 ) \
++    SYSCALL_ENTRY( 0x00da, NtRaiseHardError, 48 ) \
++    SYSCALL_ENTRY( 0x00db, NtRegisterThreadTerminatePort, 8 ) \
++    SYSCALL_ENTRY( 0x00dc, NtReleaseKeyedEvent, 32 ) \
++    SYSCALL_ENTRY( 0x00dd, NtRemoveIoCompletionEx, 48 ) \
++    SYSCALL_ENTRY( 0x00de, NtRemoveProcessDebug, 16 ) \
++    SYSCALL_ENTRY( 0x00df, NtRenameKey, 16 ) \
++    SYSCALL_ENTRY( 0x00e0, NtReplaceKey, 24 ) \
++    SYSCALL_ENTRY( 0x00e1, NtResetEvent, 16 ) \
++    SYSCALL_ENTRY( 0x00e2, NtResetWriteWatch, 24 ) \
++    SYSCALL_ENTRY( 0x00e3, NtRestoreKey, 24 ) \
++    SYSCALL_ENTRY( 0x00e4, NtResumeProcess, 8 ) \
++    SYSCALL_ENTRY( 0x00e5, NtRollbackTransaction, 16 ) \
++    SYSCALL_ENTRY( 0x00e6, NtSaveKey, 16 ) \
++    SYSCALL_ENTRY( 0x00e7, NtSecureConnectPort, 72 ) \
++    SYSCALL_ENTRY( 0x00e8, NtSetContextThread, 16 ) \
++    SYSCALL_ENTRY( 0x00e9, NtSetDebugFilterState, 24 ) \
++    SYSCALL_ENTRY( 0x00ea, NtSetDefaultLocale, 16 ) \
++    SYSCALL_ENTRY( 0x00eb, NtSetDefaultUILanguage, 8 ) \
++    SYSCALL_ENTRY( 0x00ec, NtSetEaFile, 32 ) \
++    SYSCALL_ENTRY( 0x00ed, NtSetInformationDebugObject, 40 ) \
++    SYSCALL_ENTRY( 0x00ee, NtSetInformationJobObject, 32 ) \
++    SYSCALL_ENTRY( 0x00ef, NtSetInformationKey, 32 ) \
++    SYSCALL_ENTRY( 0x00f0, NtSetInformationToken, 32 ) \
++    SYSCALL_ENTRY( 0x00f1, NtSetInformationVirtualMemory, 48 ) \
++    SYSCALL_ENTRY( 0x00f2, NtSetIntervalProfile, 16 ) \
++    SYSCALL_ENTRY( 0x00f3, NtSetIoCompletion, 40 ) \
++    SYSCALL_ENTRY( 0x00f4, NtSetIoCompletionEx, 48 ) \
++    SYSCALL_ENTRY( 0x00f5, NtSetLdtEntries, 48 ) \
++    SYSCALL_ENTRY( 0x00f6, NtSetSecurityObject, 24 ) \
++    SYSCALL_ENTRY( 0x00f7, NtSetSystemInformation, 24 ) \
++    SYSCALL_ENTRY( 0x00f8, NtSetSystemTime, 16 ) \
++    SYSCALL_ENTRY( 0x00f9, NtSetThreadExecutionState, 16 ) \
++    SYSCALL_ENTRY( 0x00fa, NtSetTimerResolution, 24 ) \
++    SYSCALL_ENTRY( 0x00fb, NtSetVolumeInformationFile, 40 ) \
++    SYSCALL_ENTRY( 0x00fc, NtShutdownSystem, 8 ) \
++    SYSCALL_ENTRY( 0x00fd, NtSignalAndWaitForSingleObject, 32 ) \
++    SYSCALL_ENTRY( 0x00fe, NtSuspendProcess, 8 ) \
++    SYSCALL_ENTRY( 0x00ff, NtSuspendThread, 16 ) \
++    SYSCALL_ENTRY( 0x0100, NtSystemDebugControl, 48 ) \
++    SYSCALL_ENTRY( 0x0101, NtTerminateJobObject, 16 ) \
++    SYSCALL_ENTRY( 0x0102, NtTestAlert, 0 ) \
++    SYSCALL_ENTRY( 0x0103, NtTraceControl, 48 ) \
++    SYSCALL_ENTRY( 0x0104, NtUnloadDriver, 8 ) \
++    SYSCALL_ENTRY( 0x0105, NtUnloadKey, 8 ) \
++    SYSCALL_ENTRY( 0x0106, NtUnlockFile, 40 ) \
++    SYSCALL_ENTRY( 0x0107, NtUnlockVirtualMemory, 32 ) \
++    SYSCALL_ENTRY( 0x0108, NtUnmapViewOfSectionEx, 24 ) \
++    SYSCALL_ENTRY( 0x0109, NtWaitForAlertByThreadId, 16 ) \
++    SYSCALL_ENTRY( 0x010a, NtWaitForDebugEvent, 32 ) \
++    SYSCALL_ENTRY( 0x010b, NtWaitForKeyedEvent, 32 )
+ #else
+ #define ALL_SYSCALLS ALL_SYSCALLS32
+ #endif
+diff --git a/dlls/ntdll/signal_arm64ec.c b/dlls/ntdll/signal_arm64ec.c
+index bde0a44..d93c8c7 100644
+--- a/dlls/ntdll/signal_arm64ec.c
++++ b/dlls/ntdll/signal_arm64ec.c
+@@ -385,11 +385,13 @@ DEFINE_SYSCALL(NtAlpcSendWaitReceivePort, (HANDLE port_handle, DWORD flags, ALPC
+ DEFINE_SYSCALL(NtApphelpCacheControl, (ULONG class, void *context))
+ DEFINE_SYSCALL(NtAreMappedFilesTheSame, (PVOID addr1, PVOID addr2))
+ DEFINE_SYSCALL(NtAssignProcessToJobObject, (HANDLE job, HANDLE process))
++DEFINE_SYSCALL(NtAssociateWaitCompletionPacket, (HANDLE packet, HANDLE completion, HANDLE target, void *key, void *value, NTSTATUS io_status, ULONG_PTR information, BOOLEAN *already_signaled))
+ DEFINE_SYSCALL(NtCallbackReturn, (void *ret_ptr, ULONG ret_len, NTSTATUS status))
+ DEFINE_SYSCALL(NtCancelIoFile, (HANDLE handle, IO_STATUS_BLOCK *io_status))
+ DEFINE_SYSCALL(NtCancelIoFileEx, (HANDLE handle, IO_STATUS_BLOCK *io, IO_STATUS_BLOCK *io_status))
+ DEFINE_SYSCALL(NtCancelSynchronousIoFile, (HANDLE handle, IO_STATUS_BLOCK *io, IO_STATUS_BLOCK *io_status))
+ DEFINE_SYSCALL(NtCancelTimer, (HANDLE handle, BOOLEAN *state))
++DEFINE_SYSCALL(NtCancelWaitCompletionPacket, (HANDLE packet, BOOLEAN remove_signaled))
+ DEFINE_SYSCALL(NtClearEvent, (HANDLE handle))
+ DEFINE_SYSCALL(NtClose, (HANDLE handle))
+ DEFINE_SYSCALL(NtCloseObjectAuditAlarm, (UNICODE_STRING *subsystem, HANDLE handle, BOOLEAN onclose))
+@@ -427,6 +429,7 @@ DEFINE_SYSCALL(NtCreateTimer, (HANDLE *handle, ACCESS_MASK access, const OBJECT_
+ DEFINE_SYSCALL(NtCreateToken, (HANDLE *handle, ACCESS_MASK access, OBJECT_ATTRIBUTES *attr, TOKEN_TYPE type, LUID *token_id, LARGE_INTEGER *expire, TOKEN_USER *user, TOKEN_GROUPS *groups, TOKEN_PRIVILEGES *privs, TOKEN_OWNER *owner, TOKEN_PRIMARY_GROUP *group, TOKEN_DEFAULT_DACL *dacl, TOKEN_SOURCE *source))
+ DEFINE_SYSCALL(NtCreateTransaction, (HANDLE *handle, ACCESS_MASK mask, OBJECT_ATTRIBUTES *obj_attr, GUID *guid, HANDLE tm, ULONG options, ULONG isol_level, ULONG isol_flags, PLARGE_INTEGER timeout, UNICODE_STRING *description))
+ DEFINE_SYSCALL(NtCreateUserProcess, (HANDLE *process_handle_ptr, HANDLE *thread_handle_ptr, ACCESS_MASK process_access, ACCESS_MASK thread_access, OBJECT_ATTRIBUTES *process_attr, OBJECT_ATTRIBUTES *thread_attr, ULONG process_flags, ULONG thread_flags, RTL_USER_PROCESS_PARAMETERS *params, PS_CREATE_INFO *info, PS_ATTRIBUTE_LIST *ps_attr))
++DEFINE_SYSCALL(NtCreateWaitCompletionPacket, (HANDLE *handle, ACCESS_MASK access, OBJECT_ATTRIBUTES *attr))
+ DEFINE_SYSCALL(NtDebugActiveProcess, (HANDLE process, HANDLE debug))
+ DEFINE_SYSCALL(NtDebugContinue, (HANDLE handle, CLIENT_ID *client, NTSTATUS status))
+ DEFINE_SYSCALL(NtDelayExecution, (BOOLEAN alertable, const LARGE_INTEGER *timeout))
+diff --git a/dlls/ntdll/unix/sync.c b/dlls/ntdll/unix/sync.c
+index 269990c..92a84e3 100644
+--- a/dlls/ntdll/unix/sync.c
++++ b/dlls/ntdll/unix/sync.c
+@@ -3694,6 +3694,76 @@ NTSTATUS WINAPI NtCreateTransaction( HANDLE *handle, ACCESS_MASK mask, OBJECT_AT
+     return STATUS_SUCCESS;
+ }
+ 
++/***********************************************************************
++ *           NtCreateWaitCompletionPacket (NTDLL.@)
++ */
++NTSTATUS WINAPI NtCreateWaitCompletionPacket( HANDLE *handle, ACCESS_MASK access, OBJECT_ATTRIBUTES *attr )
++{
++    struct object_attributes *objattr;
++    unsigned int ret;
++    data_size_t len;
++
++    TRACE( "%p, %#x, %p\n", handle, access, attr );
++
++    *handle = 0;
++    if ((ret = wine_server_alloc_object_attributes( attr, &objattr, &len ))) return ret;
++
++    SERVER_START_REQ( create_completion_packet )
++    {
++        req->access = access;
++        wine_server_add_data( req, objattr, len );
++        if (!(ret = wine_server_call( req ))) *handle = wine_server_ptr_handle( reply->handle );
++    }
++    SERVER_END_REQ;
++    free( objattr );
++    return ret;
++}
++
++/***********************************************************************
++ *           NtAssociateWaitCompletionPacket (NTDLL.@)
++ */
++NTSTATUS WINAPI NtAssociateWaitCompletionPacket( HANDLE packet, HANDLE completion, HANDLE target, void *key, void *value,
++                                                 NTSTATUS status, ULONG_PTR information, BOOLEAN *already_signaled )
++{
++    unsigned int ret;
++
++    TRACE( "%p, %p, %p, %p, %p, %#x, %#lx, %p\n", packet, completion, target, key, value,
++           status, information, already_signaled );
++
++    SERVER_START_REQ( associate_completion_packet )
++    {
++        req->packet      = wine_server_obj_handle( packet );
++        req->completion  = wine_server_obj_handle( completion );
++        req->target      = wine_server_obj_handle( target );
++        req->ckey        = wine_server_client_ptr( key );
++        req->cvalue      = wine_server_client_ptr( value );
++        req->information = information;
++        req->status      = status;
++        if (!(ret = wine_server_call( req )) && already_signaled) *already_signaled = reply->already_signaled;
++    }
++    SERVER_END_REQ;
++    return ret;
++}
++
++/***********************************************************************
++ *           NtCancelWaitCompletionPacket (NTDLL.@)
++ */
++NTSTATUS WINAPI NtCancelWaitCompletionPacket( HANDLE packet, BOOLEAN remove_signaled )
++{
++    unsigned int ret;
++
++    TRACE( "%p, %d\n", packet, remove_signaled );
++
++    SERVER_START_REQ( cancel_completion_packet )
++    {
++        req->packet          = wine_server_obj_handle( packet );
++        req->remove_signaled = remove_signaled;
++        ret = wine_server_call( req );
++    }
++    SERVER_END_REQ;
++    return ret;
++}
++
+ /***********************************************************************
+  *           NtCommitTransaction (NTDLL.@)
+  */
+diff --git a/dlls/wow64/sync.c b/dlls/wow64/sync.c
+index ef1287a..3397071 100644
+--- a/dlls/wow64/sync.c
++++ b/dlls/wow64/sync.c
+@@ -1888,6 +1888,56 @@ NTSTATUS WINAPI wow64_NtCreateTransaction( UINT *args )
+ }
+ 
+ 
++/**********************************************************************
++ *           wow64_NtCreateWaitCompletionPacket
++ */
++NTSTATUS WINAPI wow64_NtCreateWaitCompletionPacket( UINT *args )
++{
++    ULONG *handle_ptr = get_ptr( &args );
++    ACCESS_MASK access = get_ulong( &args );
++    OBJECT_ATTRIBUTES32 *attr32 = get_ptr( &args );
++
++    struct object_attr64 attr;
++    HANDLE handle = 0;
++    NTSTATUS status;
++
++    *handle_ptr = 0;
++    status = NtCreateWaitCompletionPacket( &handle, access, objattr_32to64( &attr, attr32 ));
++    put_handle( handle_ptr, handle );
++    return status;
++}
++
++
++/**********************************************************************
++ *           wow64_NtAssociateWaitCompletionPacket
++ */
++NTSTATUS WINAPI wow64_NtAssociateWaitCompletionPacket( UINT *args )
++{
++    HANDLE packet = get_handle( &args );
++    HANDLE completion = get_handle( &args );
++    HANDLE target = get_handle( &args );
++    void *key = get_ptr( &args );
++    void *value = get_ptr( &args );
++    NTSTATUS io_status = get_ulong( &args );
++    ULONG_PTR information = get_ulong( &args );
++    BOOLEAN *already_signaled = get_ptr( &args );
++
++    return NtAssociateWaitCompletionPacket( packet, completion, target, key, value, io_status, information, already_signaled );
++}
++
++
++/**********************************************************************
++ *           wow64_NtCancelWaitCompletionPacket
++ */
++NTSTATUS WINAPI wow64_NtCancelWaitCompletionPacket( UINT *args )
++{
++    HANDLE packet = get_handle( &args );
++    BOOLEAN remove_signaled = get_ulong( &args );
++
++    return NtCancelWaitCompletionPacket( packet, remove_signaled );
++}
++
++
+ /**********************************************************************
+  *           wow64_NtCommitTransaction
+  */
+diff --git a/include/wine/server_protocol.h b/include/wine/server_protocol.h
+index 076f494..b5a364f 100644
+--- a/include/wine/server_protocol.h
++++ b/include/wine/server_protocol.h
+@@ -5596,6 +5596,56 @@ struct add_completion_reply
+ 
+ 
+ 
++struct create_completion_packet_request
++{
++    struct request_header __header;
++    unsigned int access;
++    /* VARARG(objattr,object_attributes); */
++};
++struct create_completion_packet_reply
++{
++    struct reply_header __header;
++    obj_handle_t handle;
++    char __pad_12[4];
++};
++
++
++
++struct associate_completion_packet_request
++{
++    struct request_header __header;
++    obj_handle_t  packet;
++    obj_handle_t  completion;
++    obj_handle_t  target;
++    apc_param_t   ckey;
++    apc_param_t   cvalue;
++    apc_param_t   information;
++    unsigned int  status;
++    char __pad_52[4];
++};
++struct associate_completion_packet_reply
++{
++    struct reply_header __header;
++    int           already_signaled;
++    char __pad_12[4];
++};
++
++
++
++struct cancel_completion_packet_request
++{
++    struct request_header __header;
++    obj_handle_t  packet;
++    int           remove_signaled;
++    char __pad_20[4];
++};
++struct cancel_completion_packet_reply
++{
++    struct reply_header __header;
++};
++
++
++
+ struct remove_completion_request
+ {
+     struct request_header __header;
+@@ -6554,6 +6604,9 @@ enum request
+     REQ_create_completion,
+     REQ_open_completion,
+     REQ_add_completion,
++    REQ_create_completion_packet,
++    REQ_associate_completion_packet,
++    REQ_cancel_completion_packet,
+     REQ_remove_completion,
+     REQ_get_thread_completion,
+     REQ_query_completion,
+@@ -6869,6 +6922,9 @@ union generic_request
+     struct create_completion_request create_completion_request;
+     struct open_completion_request open_completion_request;
+     struct add_completion_request add_completion_request;
++    struct create_completion_packet_request create_completion_packet_request;
++    struct associate_completion_packet_request associate_completion_packet_request;
++    struct cancel_completion_packet_request cancel_completion_packet_request;
+     struct remove_completion_request remove_completion_request;
+     struct get_thread_completion_request get_thread_completion_request;
+     struct query_completion_request query_completion_request;
+@@ -7182,6 +7238,9 @@ union generic_reply
+     struct create_completion_reply create_completion_reply;
+     struct open_completion_reply open_completion_reply;
+     struct add_completion_reply add_completion_reply;
++    struct create_completion_packet_reply create_completion_packet_reply;
++    struct associate_completion_packet_reply associate_completion_packet_reply;
++    struct cancel_completion_packet_reply cancel_completion_packet_reply;
+     struct remove_completion_reply remove_completion_reply;
+     struct get_thread_completion_reply get_thread_completion_reply;
+     struct query_completion_reply query_completion_reply;
+@@ -7225,6 +7284,6 @@ union generic_reply
+     struct alpc_create_port_reply alpc_create_port_reply;
+ };
+ 
+-#define SERVER_PROTOCOL_VERSION 988
++#define SERVER_PROTOCOL_VERSION 989
+ 
+ #endif /* __WINE_WINE_SERVER_PROTOCOL_H */
+diff --git a/include/winternl.h b/include/winternl.h
+index 94d044d..4af5311 100644
+--- a/include/winternl.h
++++ b/include/winternl.h
+@@ -3832,6 +3832,9 @@ typedef struct _FILE_COMPLETION_INFORMATION {
+ #define IO_COMPLETION_MODIFY_STATE 0x0002
+ #define IO_COMPLETION_ALL_ACCESS   (STANDARD_RIGHTS_REQUIRED|SYNCHRONIZE|0x3)
+ 
++#define WAIT_COMPLETION_PACKET_QUERY_STATE  0x0001
++#define WAIT_COMPLETION_PACKET_ALL_ACCESS   (STANDARD_RIGHTS_REQUIRED|WAIT_COMPLETION_PACKET_QUERY_STATE)
++
+ typedef struct _FILE_IO_COMPLETION_INFORMATION {
+     ULONG_PTR CompletionKey;
+     ULONG_PTR CompletionValue;
+@@ -4804,11 +4807,13 @@ NTSYSAPI NTSTATUS  WINAPI NtAlpcImpersonateClientOfPort(HANDLE,ALPC_PORT_MESSAGE
+ NTSYSAPI NTSTATUS  WINAPI NtAlpcSendWaitReceivePort(HANDLE,DWORD,ALPC_PORT_MESSAGE*,ALPC_MESSAGE_ATTRIBUTES*,ALPC_PORT_MESSAGE*, SIZE_T*,ALPC_MESSAGE_ATTRIBUTES*,LARGE_INTEGER*);
+ NTSYSAPI NTSTATUS  WINAPI NtAreMappedFilesTheSame(PVOID,PVOID);
+ NTSYSAPI NTSTATUS  WINAPI NtAssignProcessToJobObject(HANDLE,HANDLE);
++NTSYSAPI NTSTATUS  WINAPI NtAssociateWaitCompletionPacket(HANDLE,HANDLE,HANDLE,void*,void*,NTSTATUS,ULONG_PTR,BOOLEAN*);
+ NTSYSAPI NTSTATUS  WINAPI NtCallbackReturn(PVOID,ULONG,NTSTATUS);
+ NTSYSAPI NTSTATUS  WINAPI NtCancelIoFile(HANDLE,PIO_STATUS_BLOCK);
+ NTSYSAPI NTSTATUS  WINAPI NtCancelIoFileEx(HANDLE,PIO_STATUS_BLOCK,PIO_STATUS_BLOCK);
+ NTSYSAPI NTSTATUS  WINAPI NtCancelSynchronousIoFile(HANDLE,PIO_STATUS_BLOCK,PIO_STATUS_BLOCK);
+ NTSYSAPI NTSTATUS  WINAPI NtCancelTimer(HANDLE, BOOLEAN*);
++NTSYSAPI NTSTATUS  WINAPI NtCancelWaitCompletionPacket(HANDLE,BOOLEAN);
+ NTSYSAPI NTSTATUS  WINAPI NtClearEvent(HANDLE);
+ NTSYSAPI NTSTATUS  WINAPI NtClose(HANDLE);
+ NTSYSAPI NTSTATUS  WINAPI NtCloseObjectAuditAlarm(PUNICODE_STRING,HANDLE,BOOLEAN);
+@@ -4848,6 +4853,7 @@ NTSYSAPI NTSTATUS  WINAPI NtCreateTimer(HANDLE*, ACCESS_MASK, const OBJECT_ATTRI
+ NTSYSAPI NTSTATUS  WINAPI NtCreateToken(PHANDLE,ACCESS_MASK,POBJECT_ATTRIBUTES,TOKEN_TYPE,PLUID,PLARGE_INTEGER,PTOKEN_USER,PTOKEN_GROUPS,PTOKEN_PRIVILEGES,PTOKEN_OWNER,PTOKEN_PRIMARY_GROUP,PTOKEN_DEFAULT_DACL,PTOKEN_SOURCE);
+ NTSYSAPI NTSTATUS  WINAPI NtCreateTransaction(PHANDLE,ACCESS_MASK,POBJECT_ATTRIBUTES,LPGUID,HANDLE,ULONG,ULONG,ULONG,PLARGE_INTEGER,PUNICODE_STRING);
+ NTSYSAPI NTSTATUS  WINAPI NtCreateUserProcess(HANDLE*,HANDLE*,ACCESS_MASK,ACCESS_MASK,OBJECT_ATTRIBUTES*,OBJECT_ATTRIBUTES*,ULONG,ULONG,RTL_USER_PROCESS_PARAMETERS*,PS_CREATE_INFO*,PS_ATTRIBUTE_LIST*);
++NTSYSAPI NTSTATUS  WINAPI NtCreateWaitCompletionPacket(HANDLE*,ACCESS_MASK,OBJECT_ATTRIBUTES*);
+ NTSYSAPI NTSTATUS  WINAPI NtDebugActiveProcess(HANDLE,HANDLE);
+ NTSYSAPI NTSTATUS  WINAPI NtDebugContinue(HANDLE,CLIENT_ID*,NTSTATUS);
+ NTSYSAPI NTSTATUS  WINAPI NtDelayExecution(BOOLEAN,const LARGE_INTEGER*);
+diff --git a/server/Makefile.in b/server/Makefile.in
+index 0dd5395..b3e2261 100644
+--- a/server/Makefile.in
++++ b/server/Makefile.in
+@@ -52,6 +52,6 @@ SOURCES = \
+ 	winstation.c
+ 
+ UNIX_CFLAGS = $(INOTIFY_CFLAGS)
+-UNIX_LIBS   = $(LDEXECFLAGS) $(RT_LIBS) $(INOTIFY_LIBS) $(PROCSTAT_LIBS)
++UNIX_LIBS   = $(LDEXECFLAGS) $(RT_LIBS) $(INOTIFY_LIBS) $(PROCSTAT_LIBS) $(PTHREAD_LIBS)
+ 
+ unicode_EXTRADEFS = -DBINDIR="\"${bindir}\"" -DDATADIR="\"${datadir}\""
+diff --git a/server/async.c b/server/async.c
+index ae51b2f..163fba3 100644
+--- a/server/async.c
++++ b/server/async.c
+@@ -530,7 +530,7 @@ static void add_async_completion( struct async *async, apc_param_t cvalue, unsig
+                                   apc_param_t information )
+ {
+     if (async->fd && !async->completion) async->completion = fd_get_completion( async->fd, &async->comp_key );
+-    if (async->completion) add_completion( async->completion, async->comp_key, cvalue, status, information );
++    if (async->completion) add_completion( async->completion, async->comp_key, cvalue, status, information, NULL );
+ }
+ 
+ static void async_complete_cancel( struct async *async )
+diff --git a/server/completion.c b/server/completion.c
+index c358b76..26f4872 100644
+--- a/server/completion.c
++++ b/server/completion.c
+@@ -57,6 +57,7 @@ struct comp_msg
+     apc_param_t   cvalue;
+     apc_param_t   information;
+     unsigned int  status;
++    struct completion_packet *packet;  /* the wait completion packet it comes from, if any */
+ };
+ 
+ struct completion_wait
+@@ -79,6 +80,41 @@ struct completion
+     unsigned int        concurrent;
+ };
+ 
++static const WCHAR completion_packet_name[] = {'W','a','i','t','C','o','m','p','l','e','t','i','o','n','P','a','c','k','e','t'};
++
++struct type_descr completion_packet_type =
++{
++    { completion_packet_name, sizeof(completion_packet_name) },   /* name */
++    WAIT_COMPLETION_PACKET_ALL_ACCESS,              /* valid_access */
++    {                                               /* mapping */
++        STANDARD_RIGHTS_READ | WAIT_COMPLETION_PACKET_QUERY_STATE,
++        STANDARD_RIGHTS_WRITE | WAIT_COMPLETION_PACKET_QUERY_STATE,
++        STANDARD_RIGHTS_EXECUTE,
++        WAIT_COMPLETION_PACKET_ALL_ACCESS
++    },
++};
++
++/* A packet is in one of four states:
++ *  - idle: no completion port
++ *  - in the packet queue of a sync of the server (sync is set)
++ *  - waited for with an in-process sync (wait is set)
++ *  - signaled, its message is in the completion port (msg is set)
++ */
++struct completion_packet
++{
++    struct object       obj;
++    struct list         entry;       /* entry in the packet queue of the sync */
++    struct object      *sync;
++    struct inproc_wait *wait;
++    struct comp_msg    *msg;
++    struct object      *target;      /* object it waits for, kept while it does */
++    struct completion  *completion;  /* kept until the message has been taken */
++    apc_param_t         ckey;
++    apc_param_t         cvalue;
++    apc_param_t         information;
++    unsigned int        status;
++};
++
+ static void completion_wait_dump( struct object*, int );
+ static int completion_wait_signaled( struct object *obj, struct wait_queue_entry *entry );
+ static void completion_wait_satisfied( struct object *obj, struct wait_queue_entry *entry );
+@@ -111,6 +147,20 @@ static void completion_wait_dump( struct object *obj, int verbose )
+     fprintf( stderr, "Completion wait completion=%p\n", wait->completion );
+ }
+ 
++/* a message leaves the port: the packet it comes from can be used again */
++static void detach_packet( struct comp_msg *msg )
++{
++    struct completion_packet *packet = msg->packet;
++    struct completion *completion;
++
++    if (!packet) return;
++    completion = packet->completion;
++    packet->completion = NULL;
++    packet->msg = NULL;
++    msg->packet = NULL;
++    release_object( completion );
++}
++
+ static int completion_wait_signaled( struct object *obj, struct wait_queue_entry *entry )
+ {
+     struct completion_wait *wait = (struct completion_wait *)obj;
+@@ -139,6 +189,9 @@ static void completion_wait_satisfied( struct object *obj, struct wait_queue_ent
+     list_remove( &msg->queue_entry );
+     if (wait->msg) free( wait->msg );
+     wait->msg = msg;
++    /* the message may have come after the thread asked and before it waited: then the port was signaled for it */
++    if (list_empty( &wait->completion->queue )) reset_sync( wait->completion->sync );
++    detach_packet( msg );
+ }
+ 
+ struct completion_init_data
+@@ -261,7 +314,7 @@ struct completion *get_completion_obj( struct process *process, obj_handle_t han
+ }
+ 
+ void add_completion( struct completion *completion, apc_param_t ckey, apc_param_t cvalue,
+-                     unsigned int status, apc_param_t information )
++                     unsigned int status, apc_param_t information, struct completion_packet *packet )
+ {
+     struct comp_msg *msg = mem_alloc( sizeof( *msg ) );
+     struct completion_wait *wait;
+@@ -273,6 +326,7 @@ void add_completion( struct completion *completion, apc_param_t ckey, apc_param_
+     msg->cvalue = cvalue;
+     msg->status = status;
+     msg->information = information;
++    if ((msg->packet = packet)) packet->msg = msg;
+ 
+     list_add_tail( &completion->queue, &msg->queue_entry );
+     completion->depth++;
+@@ -284,6 +338,152 @@ void add_completion( struct completion *completion, apc_param_t ckey, apc_param_
+     if (!list_empty( &completion->queue )) signal_sync( completion->sync );
+ }
+ 
++static void completion_packet_dump( struct object *, int );
++static bool completion_packet_init( struct object *, const void * );
++static void completion_packet_destroy( struct object * );
++
++static const struct object_ops completion_packet_ops =
++{
++    .size    = sizeof(struct completion_packet),
++    .type    = &completion_packet_type,
++    .dump    = completion_packet_dump,
++    .init    = completion_packet_init,
++    .destroy = completion_packet_destroy,
++};
++
++static void completion_packet_dump( struct object *obj, int verbose )
++{
++    struct completion_packet *packet = (struct completion_packet *)obj;
++
++    assert( obj->ops == &completion_packet_ops );
++    fprintf( stderr, "Wait completion packet %s target=%p completion=%p\n",
++             packet->msg ? "signaled" : packet->completion ? "waiting" : "idle", packet->target, packet->completion );
++}
++
++static bool completion_packet_init( struct object *obj, const void *init_data )
++{
++    struct completion_packet *packet = (struct completion_packet *)obj;
++
++    packet->sync       = NULL;
++    packet->wait       = NULL;
++    packet->msg        = NULL;
++    packet->target     = NULL;
++    packet->completion = NULL;
++    return true;
++}
++
++/* the packet no longer waits; the caller has taken it out of the queue */
++static void release_packet_target( struct completion_packet *packet )
++{
++    struct object *sync = packet->sync, *target = packet->target;
++
++    packet->sync = NULL;
++    packet->wait = NULL;
++    packet->target = NULL;
++    if (sync) release_object( sync );
++    if (target) release_object( target );
++}
++
++static void release_packet_completion( struct completion_packet *packet )
++{
++    struct completion *completion = packet->completion;
++
++    packet->completion = NULL;
++    if (completion) release_object( completion );
++}
++
++/* the object was signaled, and the signal has been taken */
++static void signal_packet( struct completion_packet *packet )
++{
++    struct completion *completion = (struct completion *)grab_object( packet->completion );
++
++    grab_object( packet );
++    release_packet_target( packet );
++    add_completion( completion, packet->ckey, packet->cvalue, packet->status, packet->information, packet );
++    /* a thread that waited may have the message already; without memory there is none */
++    if (!packet->msg) release_packet_completion( packet );
++    release_object( packet );
++    release_object( completion );
++}
++
++static void inproc_packet_callback( void *arg )
++{
++    struct completion_packet *packet = arg;
++
++    packet->wait = NULL;
++    signal_packet( packet );
++}
++
++/* A sync of the server was signaled and the threads have had their turn: one packet after the other, as long as it
++ * stays signaled. */
++void wake_up_completion_packets( struct object *sync )
++{
++    struct completion_packet *packet;
++    struct list *ptr;
++
++    if (list_empty( &sync->packet_queue )) return;
++
++    grab_object( sync );
++    while ((ptr = list_head( &sync->packet_queue )) && sync->ops->signaled( sync, NULL ))
++    {
++        packet = LIST_ENTRY( ptr, struct completion_packet, entry );
++        list_remove( &packet->entry );
++        if (sync->ops->satisfied) sync->ops->satisfied( sync, NULL );
++        signal_packet( packet );
++    }
++    release_object( sync );
++}
++
++static unsigned int cancel_packet( struct completion_packet *packet, int remove_signaled )
++{
++    struct completion *completion = packet->completion;
++    struct comp_msg *msg;
++
++    if (!completion) return STATUS_CANCELLED;
++
++    if (packet->sync) list_remove( &packet->entry );
++    else if (packet->wait && stop_inproc_wait( packet->wait ))
++    {
++        /* it was signaled just now, and nobody else gets that signal */
++        packet->wait = NULL;
++        signal_packet( packet );
++        if (!packet->completion) return STATUS_CANCELLED; /* and a thread has the message */
++    }
++
++    if ((msg = packet->msg))
++    {
++        if (!remove_signaled) return STATUS_PENDING;
++        list_remove( &msg->queue_entry );
++        completion->depth--;
++        free( msg );
++        packet->msg = NULL;
++        /* a port without a handle stays signaled for the threads that still wait for it */
++        if (list_empty( &completion->queue ) && completion->obj.handle_count) reset_sync( completion->sync );
++    }
++    release_packet_target( packet );
++    release_packet_completion( packet );
++    return STATUS_SUCCESS;
++}
++
++static void completion_packet_destroy( struct object *obj )
++{
++    struct completion_packet *packet = (struct completion_packet *)obj;
++
++    assert( obj->ops == &completion_packet_ops );
++    if (packet->wait) /* it must not be signaled any more, that would need a reference */
++    {
++        stop_inproc_wait( packet->wait );
++        packet->wait = NULL;
++    }
++    cancel_packet( packet, 1 );
++}
++
++static struct completion_packet *get_completion_packet_obj( struct process *process, obj_handle_t handle )
++{
++    return (struct completion_packet *)get_handle_obj( process, handle, WAIT_COMPLETION_PACKET_QUERY_STATE,
++                                                       &completion_packet_ops );
++}
++
+ /* create a completion */
+ DECL_HANDLER(create_completion)
+ {
+@@ -317,7 +517,7 @@ DECL_HANDLER(add_completion)
+         return;
+     }
+ 
+-    add_completion( completion, req->ckey, req->cvalue, req->status, req->information );
++    add_completion( completion, req->ckey, req->cvalue, req->status, req->information, NULL );
+ 
+     if (reserve) release_object( reserve );
+     release_object( completion );
+@@ -365,6 +565,7 @@ DECL_HANDLER(remove_completion)
+         reply->cvalue = msg->cvalue;
+         reply->status = msg->status;
+         reply->information = msg->information;
++        detach_packet( msg );
+         free( msg );
+         reply->wait_handle = 0;
+         if (list_empty( &completion->queue )) reset_sync( completion->sync );
+@@ -404,3 +605,88 @@ DECL_HANDLER(query_completion)
+ 
+     release_object( completion );
+ }
++
++/* create a wait completion packet */
++DECL_HANDLER(create_completion_packet)
++{
++    struct object_params params = { .ops = &completion_packet_ops, .access = req->access };
++
++    if (!get_req_object_attributes( &params )) return;
++    reply->handle = create_named_obj_handle( current->process, &params );
++    if (params.root) release_object( params.root );
++}
++
++/* let a wait completion packet wait for an object */
++DECL_HANDLER(associate_completion_packet)
++{
++    struct completion_packet *packet;
++    struct completion *completion = NULL;
++    struct object *target = NULL, *sync = NULL;
++    int inproc, signaled;
++
++    if (!(packet = get_completion_packet_obj( current->process, req->packet ))) return;
++    if (packet->completion)
++    {
++        set_error( STATUS_INVALID_PARAMETER_1 );
++        goto done;
++    }
++    if (!(completion = get_completion_obj( current->process, req->completion, IO_COMPLETION_MODIFY_STATE ))) goto done;
++    if (!(target = get_handle_obj( current->process, req->target, SYNCHRONIZE, NULL ))) goto done;
++
++    if (target->ops->type == &mutex_type || target->ops->type == &keyed_event_type || target->ops->type == &completion_type)
++    {
++        set_error( STATUS_INVALID_PARAMETER_3 );
++        goto done;
++    }
++    if (!(sync = get_obj_sync( target ))) goto done;
++    inproc = is_inproc_sync( sync );
++    /* what has no type is an internal object, which only a thread can wait for */
++    if (target->ops->type == &no_type || (!inproc && !sync->ops->signaled))
++    {
++        set_error( STATUS_OBJECT_TYPE_MISMATCH );
++        goto done;
++    }
++
++    if (inproc) signaled = try_inproc_wait( sync );
++    else if ((signaled = sync->ops->signaled( sync, NULL )) && sync->ops->satisfied) sync->ops->satisfied( sync, NULL );
++
++    packet->ckey        = req->ckey;
++    packet->cvalue      = req->cvalue;
++    packet->information = req->information;
++    packet->status      = req->status;
++    packet->completion  = (struct completion *)grab_object( completion );
++    reply->already_signaled = !!signaled;
++
++    if (signaled) signal_packet( packet );
++    else
++    {
++        packet->target = grab_object( target );
++        if (!inproc)
++        {
++            packet->sync = grab_object( sync );
++            list_add_tail( &sync->packet_queue, &packet->entry );
++        }
++        else if (!(packet->wait = start_inproc_wait( sync, inproc_packet_callback, packet )))
++        {
++            release_packet_target( packet );
++            release_packet_completion( packet );
++        }
++    }
++
++done:
++    if (sync) release_object( sync );
++    if (target) release_object( target );
++    if (completion) release_object( completion );
++    release_object( packet );
++}
++
++/* let a wait completion packet no longer wait */
++DECL_HANDLER(cancel_completion_packet)
++{
++    struct completion_packet *packet = get_completion_packet_obj( current->process, req->packet );
++    unsigned int status;
++
++    if (!packet) return;
++    if ((status = cancel_packet( packet, req->remove_signaled ))) set_error( status );
++    release_object( packet );
++}
+diff --git a/server/directory.c b/server/directory.c
+index 2b9d03e..0d16974 100644
+--- a/server/directory.c
++++ b/server/directory.c
+@@ -137,6 +137,7 @@ static struct type_descr *types[] =
+     &key_type,
+     &apc_reserve_type,
+     &completion_reserve_type,
++    &completion_packet_type,
+     &alpc_port_type,
+ };
+ 
+diff --git a/server/fd.c b/server/fd.c
+index 8d3fb7f..3f1c7a2 100644
+--- a/server/fd.c
++++ b/server/fd.c
+@@ -3332,7 +3332,7 @@ DECL_HANDLER(add_fd_completion)
+     if (fd)
+     {
+         if (fd->completion && (req->async || !(fd->comp_flags & FILE_SKIP_COMPLETION_PORT_ON_SUCCESS)))
+-            add_completion( fd->completion, fd->comp_key, req->cvalue, req->status, req->information );
++            add_completion( fd->completion, fd->comp_key, req->cvalue, req->status, req->information, NULL );
+         release_object( fd );
+     }
+ }
+diff --git a/server/file.h b/server/file.h
+index 754ffb6..d24dcd0 100644
+--- a/server/file.h
++++ b/server/file.h
+@@ -29,6 +29,7 @@ struct fd;
+ struct mapping;
+ struct async_queue;
+ struct completion;
++struct completion_packet;
+ struct reserve;
+ 
+ /* server-side representation of I/O status block */
+@@ -237,7 +238,8 @@ extern struct dir *get_dir_obj( struct process *process, obj_handle_t handle, un
+ extern struct completion *get_completion_obj( struct process *process, obj_handle_t handle, unsigned int access );
+ extern struct reserve *get_completion_reserve_obj( struct process *process, obj_handle_t handle, unsigned int access );
+ extern void add_completion( struct completion *completion, apc_param_t ckey, apc_param_t cvalue,
+-                            unsigned int status, apc_param_t information );
++                            unsigned int status, apc_param_t information, struct completion_packet *packet );
++extern void wake_up_completion_packets( struct object *sync );
+ extern void cleanup_thread_completion( struct thread *thread );
+ 
+ /* serial port functions */
+diff --git a/server/inproc_sync.c b/server/inproc_sync.c
+index 522d9a4..d77a941 100644
+--- a/server/inproc_sync.c
++++ b/server/inproc_sync.c
+@@ -39,7 +39,12 @@
+ 
+ #ifdef NTSYNC_IOC_EVENT_READ
+ 
++#include <errno.h>
+ #include <fcntl.h>
++#include <poll.h>
++#include <pthread.h>
++#include <signal.h>
++#include <string.h>
+ #include <sys/ioctl.h>
+ #include <sys/stat.h>
+ #include <unistd.h>
+@@ -223,8 +228,328 @@ static int get_obj_inproc_sync( struct object *obj, int *type )
+     return fd;
+ }
+ 
++int is_inproc_sync( struct object *sync )
++{
++    return sync->ops == &inproc_sync_ops;
++}
++
++/* take the signal if there is one */
++int try_inproc_wait( struct object *sync )
++{
++    __u32 fd = ((struct inproc_sync *)sync)->fd;
++    struct ntsync_wait_args args = {.objs = (uintptr_t)&fd, .count = 1, .owner = 1};
++
++    assert( sync->ops == &inproc_sync_ops );
++    return !ioctl( get_inproc_device_fd(), NTSYNC_IOC_WAIT_ANY, &args );
++}
++
++/* In-process syncs are signaled without the server, and there is nothing to poll for.  So a thread of the server waits
++ * for those a wait completion packet is associated with, up to 64 of them, and tells the main loop through a pipe.
++ * The threads know nothing of the objects of the server: all they touch is their group, under its mutex. */
++
++struct wait_group
++{
++    struct list         entry;
++    pthread_mutex_t     mutex;
++    pthread_cond_t      cond;                             /* seen has changed */
++    int                 alert;                            /* event that makes the thread look at the group again */
++    unsigned int        changes;                          /* number of the last change to the waits */
++    unsigned int        seen;                             /* and of the one the thread waits with */
++    unsigned int        count;
++    struct inproc_wait *waits[NTSYNC_MAX_WAIT_COUNT];
++    struct list         signaled;                         /* waits the main loop has to hear of */
++};
++
++struct inproc_wait
++{
++    struct list         entry;                            /* entry in the signaled list */
++    struct wait_group  *group;
++    int                 fd;
++    int                 signaled;
++    void              (*callback)( void * );
++    void               *arg;
++};
++
++struct wait_pipe
++{
++    struct object       obj;
++    struct fd          *fd;
++    int                 write_fd;
++};
++
++static struct list wait_groups = LIST_INIT( wait_groups );
++static struct wait_pipe *wait_pipe;
++
++static void wait_pipe_dump( struct object *obj, int verbose );
++static void wait_pipe_destroy( struct object *obj );
++static void wait_pipe_poll_event( struct fd *fd, int event );
++
++static const struct object_ops wait_pipe_ops =
++{
++    .size    = sizeof(struct wait_pipe),
++    .type    = &no_type,
++    .dump    = wait_pipe_dump,
++    .destroy = wait_pipe_destroy,
++};
++
++static const struct fd_ops wait_pipe_fd_ops =
++{
++    .poll_event = wait_pipe_poll_event,
++};
++
++static void wait_pipe_dump( struct object *obj, int verbose )
++{
++    fprintf( stderr, "Inproc wait pipe\n" );
++}
++
++static void wait_pipe_destroy( struct object *obj )
++{
++    struct wait_pipe *wait_pipe = (struct wait_pipe *)obj;
++    if (wait_pipe->fd) release_object( wait_pipe->fd );
++    close( wait_pipe->write_fd );
++}
++
++static int create_wait_pipe(void)
++{
++    int fd[2];
++
++    if (wait_pipe) return 1;
++    if (pipe2( fd, O_CLOEXEC | O_NONBLOCK ) == -1)
++    {
++        file_set_error();
++        return 0;
++    }
++    if (!(wait_pipe = alloc_object( &wait_pipe_ops )))
++    {
++        close( fd[0] );
++        close( fd[1] );
++        return 0;
++    }
++    wait_pipe->write_fd = fd[1];
++    if (!(wait_pipe->fd = create_anonymous_fd( &wait_pipe_fd_ops, fd[0], &wait_pipe->obj, 0 )))
++    {
++        release_object( wait_pipe );
++        wait_pipe = NULL;
++        return 0;
++    }
++    set_fd_events( wait_pipe->fd, POLLIN );
++    make_object_permanent( &wait_pipe->obj );
++    return 1;
++}
++
++static void wait_pipe_poll_event( struct fd *fd, int event )
++{
++    struct wait_group *group;
++    struct inproc_wait *wait;
++    struct list *ptr;
++    char buffer[256];
++
++    if (!(event & POLLIN)) return;
++    while (read( get_unix_fd( fd ), buffer, sizeof(buffer) ) == sizeof(buffer)) /* nothing */;
++
++    LIST_FOR_EACH_ENTRY( group, &wait_groups, struct wait_group, entry )
++    {
++        for (;;)
++        {
++            /* one at a time: what the callback does may stop another one */
++            pthread_mutex_lock( &group->mutex );
++            if ((ptr = list_head( &group->signaled ))) list_remove( ptr );
++            pthread_mutex_unlock( &group->mutex );
++            if (!ptr) break;
++            wait = LIST_ENTRY( ptr, struct inproc_wait, entry );
++            wait->callback( wait->arg );
++            free( wait );
++        }
++    }
++}
++
++/* group mutex must be held; returns 0 when the wait is not there */
++static int remove_from_group( struct wait_group *group, struct inproc_wait *wait )
++{
++    unsigned int i;
++
++    for (i = 0; i < group->count; i++)
++    {
++        if (group->waits[i] != wait) continue;
++        group->waits[i] = group->waits[--group->count];
++        return 1;
++    }
++    return 0;
++}
++
++static void *wait_group_thread( void *arg )
++{
++    struct wait_group *group = arg;
++    struct inproc_wait *waits[NTSYNC_MAX_WAIT_COUNT];
++    __u32 fds[NTSYNC_MAX_WAIT_COUNT];
++    unsigned int i, count;
++    int ret;
++
++    pthread_mutex_lock( &group->mutex );
++    for (;;)
++    {
++        struct ntsync_wait_args args = {.timeout = ~(__u64)0, .objs = (uintptr_t)fds, .owner = 1, .alert = group->alert};
++
++        for (i = 0, count = group->count; i < count; i++)
++        {
++            waits[i] = group->waits[i];
++            fds[i] = waits[i]->fd;
++        }
++        args.count = count;
++        group->seen = group->changes;
++        pthread_cond_signal( &group->cond );
++        pthread_mutex_unlock( &group->mutex );
++
++        ret = ioctl( get_inproc_device_fd(), NTSYNC_IOC_WAIT_ANY, &args );
++        if (ret == -1 && errno != EINTR)
++        {
++            fprintf( stderr, "wineserver: waiting for in-process syncs: %s\n", strerror( errno ));
++            usleep( 100000 );
++        }
++
++        pthread_mutex_lock( &group->mutex );
++        if (ret || args.index >= count) continue;
++
++        /* the memory is valid even when the wait is being stopped: stop_inproc_wait waits for the next round */
++        waits[args.index]->signaled = 1;
++        if (remove_from_group( group, waits[args.index] ))
++        {
++            char dummy = 0;
++            list_add_tail( &group->signaled, &waits[args.index]->entry );
++            /* when the pipe is full the main loop has enough to read already */
++            if (write( wait_pipe->write_fd, &dummy, 1 ) == -1 && errno != EAGAIN)
++                fprintf( stderr, "wineserver: wait pipe: %s\n", strerror( errno ));
++        }
++    }
++    return NULL;
++}
++
++static struct wait_group *create_wait_group(void)
++{
++    struct ntsync_event_args args = {.manual = 0};
++    struct wait_group *group;
++    sigset_t all, old;
++    pthread_t thread;
++    int ret;
++
++    if (!(group = mem_alloc( sizeof(*group) ))) return NULL;
++    memset( group, 0, sizeof(*group) );
++    list_init( &group->signaled );
++    if ((group->alert = ioctl( get_inproc_device_fd(), NTSYNC_IOC_CREATE_EVENT, &args )) == -1)
++    {
++        set_error( STATUS_TOO_MANY_OPENED_FILES );
++        free( group );
++        return NULL;
++    }
++    pthread_mutex_init( &group->mutex, NULL );
++    pthread_cond_init( &group->cond, NULL );
++
++    /* signals are for the main thread */
++    sigfillset( &all );
++    pthread_sigmask( SIG_SETMASK, &all, &old );
++    ret = pthread_create( &thread, NULL, wait_group_thread, group );
++    pthread_sigmask( SIG_SETMASK, &old, NULL );
++    if (ret)
++    {
++        set_error( STATUS_NO_MEMORY );
++        close( group->alert );
++        free( group );
++        return NULL;
++    }
++    pthread_detach( thread );
++    list_add_tail( &wait_groups, &group->entry );
++    return group;
++}
++
++/* group mutex must be held */
++static void alert_group( struct wait_group *group )
++{
++    __u32 prev;
++
++    group->changes++;
++    ioctl( group->alert, NTSYNC_IOC_EVENT_SET, &prev );
++}
++
++/* The callback is called once, from the main loop, when the sync has been signaled and the signal was taken; the wait is
++ * gone then.  The caller keeps the sync until that or until stop_inproc_wait. */
++struct inproc_wait *start_inproc_wait( struct object *sync, void (*callback)(void *), void *arg )
++{
++    struct wait_group *group;
++    struct inproc_wait *wait;
++
++    assert( sync->ops == &inproc_sync_ops );
++    if (!create_wait_pipe()) return NULL;
++    if (!(wait = mem_alloc( sizeof(*wait) ))) return NULL;
++    wait->fd       = ((struct inproc_sync *)sync)->fd;
++    wait->signaled = 0;
++    wait->callback = callback;
++    wait->arg      = arg;
++
++    LIST_FOR_EACH_ENTRY( group, &wait_groups, struct wait_group, entry )
++    {
++        pthread_mutex_lock( &group->mutex );
++        if (group->count < NTSYNC_MAX_WAIT_COUNT) goto found;
++        pthread_mutex_unlock( &group->mutex );
++    }
++    if (!(group = create_wait_group()))
++    {
++        free( wait );
++        return NULL;
++    }
++    pthread_mutex_lock( &group->mutex );
++found:
++    wait->group = group;
++    group->waits[group->count++] = wait;
++    alert_group( group );
++    pthread_mutex_unlock( &group->mutex );
++    return wait;
++}
++
++/* returns 1 when the signal has been taken already; the callback is not called any more */
++int stop_inproc_wait( struct inproc_wait *wait )
++{
++    struct wait_group *group = wait->group;
++    unsigned int change;
++    int ret;
++
++    pthread_mutex_lock( &group->mutex );
++    if (wait->signaled) list_remove( &wait->entry );
++    else
++    {
++        remove_from_group( group, wait );
++        alert_group( group );
++        change = group->changes;
++        /* until the thread has come back from its wait the signal may still be taken */
++        while ((int)(group->seen - change) < 0) pthread_cond_wait( &group->cond, &group->mutex );
++    }
++    ret = wait->signaled;
++    pthread_mutex_unlock( &group->mutex );
++    free( wait );
++    return ret;
++}
++
+ #else /* NTSYNC_IOC_EVENT_READ */
+ 
++int is_inproc_sync( struct object *sync )
++{
++    return 0;
++}
++
++int try_inproc_wait( struct object *sync )
++{
++    return 0;
++}
++
++struct inproc_wait *start_inproc_wait( struct object *sync, void (*callback)(void *), void *arg )
++{
++    return NULL;
++}
++
++int stop_inproc_wait( struct inproc_wait *wait )
++{
++    return 0;
++}
++
+ int get_inproc_device_fd(void)
+ {
+     return -1;
+diff --git a/server/object.c b/server/object.c
+index 005f714..6ebbff0 100644
+--- a/server/object.c
++++ b/server/object.c
+@@ -283,6 +283,7 @@ void *alloc_object( const struct object_ops *ops )
+         obj->name         = NULL;
+         obj->sd           = NULL;
+         list_init( &obj->wait_queue );
++        list_init( &obj->packet_queue );
+ #ifdef DEBUG_OBJECTS
+         list_add_head( &object_list, &obj->obj_list );
+ #endif
+diff --git a/server/object.h b/server/object.h
+index db29819..1b761c4 100644
+--- a/server/object.h
++++ b/server/object.h
+@@ -135,6 +135,7 @@ struct object
+     unsigned int              handle_count;/* handle count */
+     const struct object_ops  *ops;
+     struct list               wait_queue;
++    struct list               packet_queue; /* completion packets waiting for the object */
+     struct object_name       *name;
+     struct security_descriptor *sd;
+     unsigned int              is_permanent:1;
+@@ -274,6 +275,13 @@ extern void abandon_inproc_mutexes( thread_id_t owner );
+ extern void signal_inproc_sync( struct inproc_sync *sync );
+ extern void reset_inproc_sync( struct inproc_sync *sync );
+ 
++/* a wait of the server itself for an in-process sync, for as many as there are */
++struct inproc_wait;
++extern int is_inproc_sync( struct object *sync );
++extern int try_inproc_wait( struct object *sync );
++extern struct inproc_wait *start_inproc_wait( struct object *sync, void (*callback)(void *), void *arg );
++extern int stop_inproc_wait( struct inproc_wait *wait );
++
+ /* serial functions */
+ 
+ int get_serial_async_timeout(struct object *obj, int type, int count);
+@@ -389,6 +397,7 @@ extern struct type_descr mapping_type;
+ extern struct type_descr key_type;
+ extern struct type_descr apc_reserve_type;
+ extern struct type_descr completion_reserve_type;
++extern struct type_descr completion_packet_type;
+ extern struct type_descr alpc_port_type;
+ 
+ #define KEYEDEVENT_WAIT       0x0001
+diff --git a/server/process.c b/server/process.c
+index ee11f89..5099fab 100644
+--- a/server/process.c
++++ b/server/process.c
+@@ -196,7 +196,7 @@ static struct job *get_job_obj( struct process *process, obj_handle_t handle, un
+ static void add_job_completion( struct job *job, apc_param_t msg, apc_param_t pid )
+ {
+     if (job->completion_port)
+-        add_completion( job->completion_port, job->completion_key, pid, STATUS_SUCCESS, msg );
++        add_completion( job->completion_port, job->completion_key, pid, STATUS_SUCCESS, msg, NULL );
+ }
+ 
+ static void add_job_completion_existing_processes( struct job *job, struct job *completion_job )
+diff --git a/server/protocol.def b/server/protocol.def
+index 21727a9..bd3720f 100644
+--- a/server/protocol.def
++++ b/server/protocol.def
+@@ -3960,6 +3960,36 @@ struct handle_info
+ @END
+ 
+ 
++/* create a wait completion packet: it adds a completion to a port when an object is signaled */
++@REQ(create_completion_packet)
++    unsigned int access;          /* desired access */
++    VARARG(objattr,object_attributes); /* object attributes */
++@REPLY
++    obj_handle_t handle;          /* packet handle */
++@END
++
++
++/* let a wait completion packet wait for an object */
++@REQ(associate_completion_packet)
++    obj_handle_t  packet;         /* packet handle */
++    obj_handle_t  completion;     /* port handle */
++    obj_handle_t  target;         /* object to wait for */
++    apc_param_t   ckey;           /* completion key */
++    apc_param_t   cvalue;         /* completion value */
++    apc_param_t   information;    /* IO_STATUS_BLOCK Information */
++    unsigned int  status;         /* completion result */
++@REPLY
++    int           already_signaled; /* the completion has been added already */
++@END
++
++
++/* let a wait completion packet no longer wait */
++@REQ(cancel_completion_packet)
++    obj_handle_t  packet;         /* packet handle */
++    int           remove_signaled; /* also take its completion out of the port */
++@END
++
++
+ /* get completion from completion port queue */
+ @REQ(remove_completion)
+     obj_handle_t handle;          /* port handle */
+diff --git a/server/request_handlers.h b/server/request_handlers.h
+index 9a4c3e7..5f7f333 100644
+--- a/server/request_handlers.h
++++ b/server/request_handlers.h
+@@ -274,6 +274,9 @@ DECL_HANDLER(create_linked_token);
+ DECL_HANDLER(create_completion);
+ DECL_HANDLER(open_completion);
+ DECL_HANDLER(add_completion);
++DECL_HANDLER(create_completion_packet);
++DECL_HANDLER(associate_completion_packet);
++DECL_HANDLER(cancel_completion_packet);
+ DECL_HANDLER(remove_completion);
+ DECL_HANDLER(get_thread_completion);
+ DECL_HANDLER(query_completion);
+@@ -586,6 +589,9 @@ static const req_handler req_handlers[REQ_NB_REQUESTS] =
+     (req_handler)req_create_completion,
+     (req_handler)req_open_completion,
+     (req_handler)req_add_completion,
++    (req_handler)req_create_completion_packet,
++    (req_handler)req_associate_completion_packet,
++    (req_handler)req_cancel_completion_packet,
+     (req_handler)req_remove_completion,
+     (req_handler)req_get_thread_completion,
+     (req_handler)req_query_completion,
+@@ -2182,6 +2188,23 @@ C_ASSERT( offsetof(struct add_completion_request, information) == 32 );
+ C_ASSERT( offsetof(struct add_completion_request, reserve_handle) == 40 );
+ C_ASSERT( offsetof(struct add_completion_request, status) == 44 );
+ C_ASSERT( sizeof(struct add_completion_request) == 48 );
++C_ASSERT( offsetof(struct create_completion_packet_request, access) == 12 );
++C_ASSERT( sizeof(struct create_completion_packet_request) == 16 );
++C_ASSERT( offsetof(struct create_completion_packet_reply, handle) == 8 );
++C_ASSERT( sizeof(struct create_completion_packet_reply) == 16 );
++C_ASSERT( offsetof(struct associate_completion_packet_request, packet) == 12 );
++C_ASSERT( offsetof(struct associate_completion_packet_request, completion) == 16 );
++C_ASSERT( offsetof(struct associate_completion_packet_request, target) == 20 );
++C_ASSERT( offsetof(struct associate_completion_packet_request, ckey) == 24 );
++C_ASSERT( offsetof(struct associate_completion_packet_request, cvalue) == 32 );
++C_ASSERT( offsetof(struct associate_completion_packet_request, information) == 40 );
++C_ASSERT( offsetof(struct associate_completion_packet_request, status) == 48 );
++C_ASSERT( sizeof(struct associate_completion_packet_request) == 56 );
++C_ASSERT( offsetof(struct associate_completion_packet_reply, already_signaled) == 8 );
++C_ASSERT( sizeof(struct associate_completion_packet_reply) == 16 );
++C_ASSERT( offsetof(struct cancel_completion_packet_request, packet) == 12 );
++C_ASSERT( offsetof(struct cancel_completion_packet_request, remove_signaled) == 16 );
++C_ASSERT( sizeof(struct cancel_completion_packet_request) == 24 );
+ C_ASSERT( offsetof(struct remove_completion_request, handle) == 12 );
+ C_ASSERT( offsetof(struct remove_completion_request, alertable) == 16 );
+ C_ASSERT( sizeof(struct remove_completion_request) == 24 );
+diff --git a/server/request_trace.h b/server/request_trace.h
+index 06464d2..fb07ba6 100644
+--- a/server/request_trace.h
++++ b/server/request_trace.h
+@@ -3121,6 +3121,39 @@ static void dump_add_completion_request( const struct add_completion_request *re
+     fprintf( stderr, ", status=%08x", req->status );
+ }
+ 
++static void dump_create_completion_packet_request( const struct create_completion_packet_request *req )
++{
++    fprintf( stderr, " access=%08x", req->access );
++    dump_varargs_object_attributes( ", objattr=", cur_size );
++}
++
++static void dump_create_completion_packet_reply( const struct create_completion_packet_reply *req )
++{
++    fprintf( stderr, " handle=%04x", req->handle );
++}
++
++static void dump_associate_completion_packet_request( const struct associate_completion_packet_request *req )
++{
++    fprintf( stderr, " packet=%04x", req->packet );
++    fprintf( stderr, ", completion=%04x", req->completion );
++    fprintf( stderr, ", target=%04x", req->target );
++    dump_uint64( ", ckey=", &req->ckey );
++    dump_uint64( ", cvalue=", &req->cvalue );
++    dump_uint64( ", information=", &req->information );
++    fprintf( stderr, ", status=%08x", req->status );
++}
++
++static void dump_associate_completion_packet_reply( const struct associate_completion_packet_reply *req )
++{
++    fprintf( stderr, " already_signaled=%d", req->already_signaled );
++}
++
++static void dump_cancel_completion_packet_request( const struct cancel_completion_packet_request *req )
++{
++    fprintf( stderr, " packet=%04x", req->packet );
++    fprintf( stderr, ", remove_signaled=%d", req->remove_signaled );
++}
++
+ static void dump_remove_completion_request( const struct remove_completion_request *req )
+ {
+     fprintf( stderr, " handle=%04x", req->handle );
+@@ -3819,6 +3852,9 @@ static const dump_func req_dumpers[REQ_NB_REQUESTS] =
+     (dump_func)dump_create_completion_request,
+     (dump_func)dump_open_completion_request,
+     (dump_func)dump_add_completion_request,
++    (dump_func)dump_create_completion_packet_request,
++    (dump_func)dump_associate_completion_packet_request,
++    (dump_func)dump_cancel_completion_packet_request,
+     (dump_func)dump_remove_completion_request,
+     (dump_func)dump_get_thread_completion_request,
+     (dump_func)dump_query_completion_request,
+@@ -4131,6 +4167,9 @@ static const dump_func reply_dumpers[REQ_NB_REQUESTS] =
+     (dump_func)dump_create_completion_reply,
+     (dump_func)dump_open_completion_reply,
+     NULL,
++    (dump_func)dump_create_completion_packet_reply,
++    (dump_func)dump_associate_completion_packet_reply,
++    NULL,
+     (dump_func)dump_remove_completion_reply,
+     (dump_func)dump_get_thread_completion_reply,
+     (dump_func)dump_query_completion_reply,
+@@ -4443,6 +4482,9 @@ static const char * const req_names[REQ_NB_REQUESTS] =
+     "create_completion",
+     "open_completion",
+     "add_completion",
++    "create_completion_packet",
++    "associate_completion_packet",
++    "cancel_completion_packet",
+     "remove_completion",
+     "get_thread_completion",
+     "query_completion",
+@@ -4559,6 +4601,7 @@ static const struct
+     { "INVALID_LOCK_SEQUENCE",       STATUS_INVALID_LOCK_SEQUENCE },
+     { "INVALID_OWNER",               STATUS_INVALID_OWNER },
+     { "INVALID_PARAMETER",           STATUS_INVALID_PARAMETER },
++    { "INVALID_PARAMETER_1",         STATUS_INVALID_PARAMETER_1 },
+     { "INVALID_PARAMETER_2",         STATUS_INVALID_PARAMETER_2 },
+     { "INVALID_PARAMETER_3",         STATUS_INVALID_PARAMETER_3 },
+     { "INVALID_PIPE_STATE",          STATUS_INVALID_PIPE_STATE },
+diff --git a/server/thread.c b/server/thread.c
+index 3628baf..796c4b4 100644
+--- a/server/thread.c
++++ b/server/thread.c
+@@ -1375,6 +1375,7 @@ void wake_up( struct object *obj, int max )
+         /* restart at the head of the list since a wake up can change the object wait queue */
+         ptr = &obj->wait_queue;
+     }
++    wake_up_completion_packets( obj );
+ }
+ 
+ /* return the apc queue to use for a given apc type */

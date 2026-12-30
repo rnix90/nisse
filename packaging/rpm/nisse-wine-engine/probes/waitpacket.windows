@@ -1,0 +1,92 @@
+an event that is set by hand:
+  put: 00000000 already 0
+  put again: c00000ef already -1
+  before: nothing
+  after: 00000000 key 0000000000000101 value 0000000000000201 status 00000301 information 401
+  once only: nothing
+  put while set: 00000000 already 1
+  at once: 00000000 key 0000000000000103 value 0000000000000203 status 00000303 information 403
+  the same packet: 00000000 already 0
+  a pulse: 00000000 key 0000000000000104 value 0000000000000204 status 00000304 information 404
+an event that resets itself:
+  one: 00000000 already 0
+  two: 00000000 already 0
+  first: 00000000 key 0000000000000101 value 0000000000000201 status 00000301 information 401
+  not both: nothing
+  second: 00000000 key 0000000000000102 value 0000000000000202 status 00000302 information 402
+  the event is used up
+  put while set: 00000000 already 1
+  at once: 00000000 key 0000000000000103 value 0000000000000203 status 00000303 information 403
+  the event is used up
+beside a thread that waits:
+  put: 00000000 already 0
+  one of the two: 00000000 key 0000000000000101 value 0000000000000201 status 00000301 information 401
+  the thread got 0
+  clean: c0000120
+taken back:
+  never put: c0000120
+  put: 00000000 already 0
+  before: 00000000
+  twice: c0000120
+  after: nothing
+  the event is still set
+  put: 00000000 already 0
+  too late: 00000103
+  it comes: 00000000 key 0000000000000102 value 0000000000000202 status 00000302 information 402
+  when it has come: c0000120
+  put: 00000000 already 0
+  out of the port: 00000000
+  the port is empty
+  nothing comes: nothing
+a semaphore:
+  one: 00000000 already 0
+  two: 00000000 already 0
+  first: 00000000 key 0000000000000101 value 0000000000000201 status 00000301 information 401
+  second: 00000000 key 0000000000000102 value 0000000000000202 status 00000302 information 402
+  no third: nothing
+  one is left
+  and then none
+a timer:
+  put: 00000000 already 0
+  50 ms later: 00000000 key 0000000000000101 value 0000000000000201 status 00000301 information 401
+  40 of 40 more
+a process and a thread:
+  a process: 00000000 already 0
+  its end, without a handle to it: 00000000 key 0000000000000101 value 0000000000000201 status 00000301 information 401
+  a thread: 00000000 already 0
+  its end: 00000000 key 0000000000000102 value 0000000000000202 status 00000302 information 402
+  a thread that has ended: 00000000 already 1
+  at once: 00000000 key 0000000000000103 value 0000000000000203 status 00000303 information 403
+handles closed:
+  put: 00000000 already 0
+  the event has another handle: 00000000 key 0000000000000101 value 0000000000000201 status 00000301 information 401
+  put: 00000000 already 0
+  the packet is closed: nothing
+  put while set: 00000000 already 1
+  a message whose packet is closed is gone
+  then: nothing
+what cannot be:
+  a mutex: c00000f1 already -1
+  the port itself: c00000f1 already -1
+  shared memory: c0000022 already -1
+  no object: c0000008 already -1
+  a wrong handle: c0000008 already -1
+  another packet: c0000022 already -1
+  not a packet: c0000024 already -1
+  an event without the right to wait: c0000022 already -1
+  not a port: c0000024
+  nobody wants to know: 00000000
+  clean: 00000000
+  no place for the handle: c0000005
+  waiting for a packet: ffffffff 5
+a hundred at once:
+  100 came, keys add up to 5050
+  no more: nothing
+  50 taken back
+a thread that waits for the port:
+  put: 00000000 already 0
+  the thread got 109
+the port is closed first:
+  put: 00000000 already 0
+  the event is used up
+  the packet: 00000000

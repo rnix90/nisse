@@ -91,6 +91,8 @@ Requires:       libva
 Requires:       SDL2
 Requires:       unixODBC
 Requires:       vulkan-loader
+# signing in with a Windows account (NTLM): Wine leaves that to this program of Samba, and without it even two programs on one computer cannot sign in to each other (N-927p)
+Requires:       /usr/bin/ntlm_auth
 # DXVK, which nisse-win-run puts into a program's folder: from the package that has it where it is looked for
 Requires:       nisse-proton-ge >= 11.19-2
 # and what DXVK draws with on a computer without a graphics card (N-927o)
@@ -154,6 +156,9 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 * Tue Dec 29 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-7
 - .NET programs run with nisse's own Wine Mono (N-927p)
 - The database engine of Power BI Desktop starts (N-927p)
+- Programs can sign in with the Windows account, to each other and to servers (N-927p)
+- A completion port hears of events, timers and ended processes by itself, which Logitech G Hub needs (N-927p)
+- The library that tells who uses the cameras is there, which Logitech G Hub needs too (N-927p)
 
 * Tue Dec 29 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-6
 - Teams' title bar is no longer black: what a program composes behind its pages is seen through them (N-927m)

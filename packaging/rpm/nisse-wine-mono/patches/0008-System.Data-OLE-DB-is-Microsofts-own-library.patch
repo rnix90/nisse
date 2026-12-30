@@ -74,6 +74,32 @@ SPDX-License-Identifier: MIT
 +
 +# OLE DB, a library of its own
 +../../../../oledb/OleDbForwards.cs
+--- a/mono/mcs/class/System.Web/Makefile
++++ b/mono/mcs/class/System.Web/Makefile
+@@ -286,6 +286,10 @@
+ 
+ BUILT_SOURCES = System.Web/UplevelHelper.cs 
+ 
++ifeq ($(HOST_PLATFORM),win32)
++LIB_MCS_FLAGS += -r:$(topdir)/../../build/oledb/System.Data.OleDb.dll
++endif
++
+ include ../../build/library.make
+ 
+ ifdef DEBUG
+--- a/mono/mcs/tools/sqlsharp/Makefile
++++ b/mono/mcs/tools/sqlsharp/Makefile
+@@ -8,6 +8,10 @@
+ 
+ EXTRA_DISTFILES = README
+ 
++ifeq ($(HOST_PLATFORM),win32)
++LOCAL_MCS_FLAGS += -r:$(topdir)/../../build/oledb/System.Data.OleDb.dll
++endif
++
+ include ../../build/executable.make
+ 
+ # Disable test for now
 --- a/GNUmakefile
 +++ b/GNUmakefile
 @@ -199,6 +199,7 @@

@@ -12,7 +12,11 @@
 #include <roapi.h>
 #include <winstring.h>
 #include "windows.ui.composition.h"
-#include "dispatcherqueue.h"
+#include "windows.system.h"
+/* from Microsoft's dispatcherqueue.h; Fedora's copy of that header is for C++ only */
+typedef enum { DQTAT_COM_NONE, DQTAT_COM_ASTA, DQTAT_COM_STA } DISPATCHERQUEUE_THREAD_APARTMENTTYPE;
+typedef enum { DQTYPE_THREAD_DEDICATED = 1, DQTYPE_THREAD_CURRENT } DISPATCHERQUEUE_THREAD_TYPE;
+typedef struct { DWORD dwSize; DISPATCHERQUEUE_THREAD_TYPE threadType; DISPATCHERQUEUE_THREAD_APARTMENTTYPE apartmentType; } DispatcherQueueOptions;
 
 static HSTRING str( const WCHAR *s )
 {

@@ -21,7 +21,13 @@ printf 'two 1\none 0\n' > "$work/out.txt"; expect 1 "differs" "another order is 
 printf '|?##?|\n|    |\n' > "$work/probe.windows"
 printf '|####|\n|    |\n' > "$work/out.txt"; expect 0 "same as Windows" "an edge of a picture may be in or out"
 printf '|## #|\n|    |\n' > "$work/out.txt"; expect 1 "differs" "a hole in a picture is a difference"
+printf 'one 0\ntwo 1\n' > "$work/probe.windows"
+printf '# two is counted another way\nprobe\ttwo 7\nother\tone 5\n' > "$work/known-differences.txt"
+printf 'one 0\ntwo 7\n' > "$work/out.txt"; expect 0 "1 known difference" "an answer that is known to differ"
+printf 'one 0\ntwo 8\n' > "$work/out.txt"; expect 1 "two 8" "a new difference in the same place"
+printf 'one 5\ntwo 1\n' > "$work/out.txt"; expect 1 "one 5" "what is known of another probe does not count"
+printf 'one 0\ntwo 1\n' > "$work/out.txt"; expect 1 "no longer differs" "a known difference that is gone has to leave the list"
 for f in packaging/rpm/nisse-wine-engine/probes/*.windows; do
-    [ -s "$f" ] && [ -f "${f%.windows}.c" ] || { echo "FAIL $f is empty or has no program"; fail=1; }
+    [ -s "$f" ] && { [ -f "${f%.windows}.c" ] || [ -f "${f%.windows}.cpp" ]; } || { echo "FAIL $f is empty or has no program"; fail=1; }
 done
 [ "$fail" = 0 ] && echo "PASS: tools/wine/same.py" || exit 1
