@@ -25,6 +25,7 @@ libs="-lsecur32 -ladvapi32 -lole32 -loleaut32 -luuid -lgdi32 -luser32 -lshell32 
 [ $# -gt 0 ] || set -- $(cd "$probes" && ls -- *.windows | sed 's/\.windows$//')
 same=0; differ=0
 # these also as 32-bit programs: what they use has code of its own for those, or was wrong only there once
+# dchandle is not here: a software graphics card shares no pictures between 32-bit programs (no VK_EXT_map_memory_placed)
 also32=" lastframe siblings compose compswap dcrace dcsurface dctree localauth "
 for p in "$@"; do
     if grep -q -x -P "$p\t-" "$probes/known-differences.txt"; then echo "$p: not run, known-differences.txt says why"; continue; fi

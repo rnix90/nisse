@@ -157,6 +157,7 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 %changelog
 * Wed Dec 30 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-9
 - What programs draw straight into the composition of a window is seen (N-927q)
+- A picture that one program part draws and another shows is seen, as browsers do it with video (N-927q)
 
 * Wed Dec 30 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-8
 - Windows put together with DirectComposition are drawn: Power BI Desktop, and web pages inside of programs (N-927q)

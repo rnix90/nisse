@@ -1,0 +1,181 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: dxgi: Implement swap chains for the handle of a composition surface.
+
+IDXGIFactoryMedia makes a swap chain whose pictures another process may show (CreateSwapChainForCompositionSurfaceHandle). It is one for
+composition, and the dcomp of nisse's Wine, which knows what the handle is of, copies what is presented to where the other process finds it.
+With another Wine it fails as before.
+---
+diff --git a/src/dxgi/dxgi_factory.cpp b/src/dxgi/dxgi_factory.cpp
+index 9440b4d..f473c83 100644
+--- a/src/dxgi/dxgi_factory.cpp
++++ b/src/dxgi/dxgi_factory.cpp
+@@ -84,6 +84,7 @@ namespace dxvk {
+   DxgiFactory::DxgiFactory(UINT Flags)
+   : m_instance        (g_dxvkInstance.acquire(0)),
+     m_interop         (this),
++    m_media          (this),
+     m_options         (g_dxgiOptions.acquire(m_instance->config())),
+     m_monitorInfo     (this, *m_options),
+     m_flags           (Flags),
+@@ -168,6 +169,11 @@ namespace dxvk {
+       return S_OK;
+     }
+ 
++    if (riid == __uuidof(IDXGIFactoryMedia)) {
++      *ppvObject = ref(&m_media);
++      return S_OK;
++    }
++
+     if (riid == __uuidof(IDXGIVkMonitorInfo)) {
+       *ppvObject = ref(&m_monitorInfo);
+       return S_OK;
+@@ -325,6 +331,87 @@ namespace dxvk {
+   }
+   
+   
++  ULONG STDMETHODCALLTYPE DxgiFactoryMedia::AddRef() {
++    return m_factory->AddRef();
++  }
++
++
++  ULONG STDMETHODCALLTYPE DxgiFactoryMedia::Release() {
++    return m_factory->Release();
++  }
++
++
++  HRESULT STDMETHODCALLTYPE DxgiFactoryMedia::QueryInterface(
++          REFIID                riid,
++          void**                ppvObject) {
++    return m_factory->QueryInterface(riid, ppvObject);
++  }
++
++
++  HRESULT STDMETHODCALLTYPE DxgiFactoryMedia::CreateSwapChainForCompositionSurfaceHandle(
++          IUnknown*             pDevice,
++          HANDLE                hSurface,
++    const DXGI_SWAP_CHAIN_DESC1* pDesc,
++          IDXGIOutput*          pRestrictToOutput,
++          IDXGISwapChain1**     ppSwapChain) {
++    if (!ppSwapChain)
++      return DXGI_ERROR_INVALID_CALL;
++
++    InitReturnPtr(ppSwapChain);
++
++    if (!hSurface) {
++      return m_factory->CreateSwapChainForComposition(
++        pDevice, pDesc, pRestrictToOutput, ppSwapChain);
++    }
++
++    // The dcomp of nisse's Wine knows what the handle is of, and copies
++    // what is presented to where the other process finds it
++    using ShareProc = HRESULT (WINAPI *)(HANDLE, IDXGISwapChain1*);
++
++    HMODULE dcomp = ::LoadLibraryA("dcomp.dll");
++
++    auto share = dcomp ? reinterpret_cast<ShareProc>(reinterpret_cast<void*>(
++      ::GetProcAddress(dcomp, "wine_dcomp_share_swapchain"))) : nullptr;
++
++    if (!share) {
++      Logger::err("DxgiFactoryMedia::CreateSwapChainForCompositionSurfaceHandle: Not implemented");
++      return E_NOTIMPL;
++    }
++
++    HRESULT hr = share(hSurface, nullptr);
++
++    if (FAILED(hr))
++      return hr;
++
++    Com<IDXGISwapChain1> swapChain;
++
++    hr = m_factory->CreateSwapChainForComposition(
++      pDevice, pDesc, pRestrictToOutput, &swapChain);
++
++    if (SUCCEEDED(hr))
++      hr = share(hSurface, swapChain.ptr());
++
++    if (SUCCEEDED(hr))
++      *ppSwapChain = swapChain.ref();
++
++    return hr;
++  }
++
++
++  HRESULT STDMETHODCALLTYPE DxgiFactoryMedia::CreateDecodeSwapChainForCompositionSurfaceHandle(
++          IUnknown*             pDevice,
++          HANDLE                hSurface,
++          DXGI_DECODE_SWAP_CHAIN_DESC* pDesc,
++          IDXGIResource*        pYuvDecodeBuffers,
++          IDXGIOutput*          pRestrictToOutput,
++          IDXGIDecodeSwapChain** ppSwapChain) {
++    InitReturnPtr(ppSwapChain);
++
++    Logger::err("DxgiFactoryMedia::CreateDecodeSwapChainForCompositionSurfaceHandle: Not implemented");
++    return DXGI_ERROR_UNSUPPORTED;
++  }
++
++
+   HRESULT STDMETHODCALLTYPE DxgiFactory::EnumAdapters(
+           UINT            Adapter,
+           IDXGIAdapter**  ppAdapter) {
+diff --git a/src/dxgi/dxgi_factory.h b/src/dxgi/dxgi_factory.h
+index d6a6808..c55b5e4 100644
+--- a/src/dxgi/dxgi_factory.h
++++ b/src/dxgi/dxgi_factory.h
+@@ -53,6 +53,49 @@ namespace dxvk {
+   };
+ 
+ 
++  class DxgiFactory;
++
++
++  /**
++   * \brief Swap chains that another process may show
++   */
++  class DxgiFactoryMedia : public IDXGIFactoryMedia {
++
++  public:
++
++    DxgiFactoryMedia(DxgiFactory* pFactory)
++    : m_factory(pFactory) { }
++
++    ULONG STDMETHODCALLTYPE AddRef();
++
++    ULONG STDMETHODCALLTYPE Release();
++
++    HRESULT STDMETHODCALLTYPE QueryInterface(
++            REFIID                    riid,
++            void**                    ppvObject);
++
++    HRESULT STDMETHODCALLTYPE CreateSwapChainForCompositionSurfaceHandle(
++            IUnknown*                 pDevice,
++            HANDLE                    hSurface,
++      const DXGI_SWAP_CHAIN_DESC1*    pDesc,
++            IDXGIOutput*              pRestrictToOutput,
++            IDXGISwapChain1**         ppSwapChain);
++
++    HRESULT STDMETHODCALLTYPE CreateDecodeSwapChainForCompositionSurfaceHandle(
++            IUnknown*                 pDevice,
++            HANDLE                    hSurface,
++            DXGI_DECODE_SWAP_CHAIN_DESC* pDesc,
++            IDXGIResource*            pYuvDecodeBuffers,
++            IDXGIOutput*              pRestrictToOutput,
++            IDXGIDecodeSwapChain**    ppSwapChain);
++
++  private:
++
++    DxgiFactory* m_factory;
++
++  };
++
++
+   class DxgiFactory : public DxgiObject<IDXGIFactory7> {
+     
+   public:
+@@ -200,6 +243,7 @@ namespace dxvk {
+     
+     Rc<DxvkInstance> m_instance;
+     DxgiVkFactory    m_interop;
++    DxgiFactoryMedia m_media;
+     Rc<DxgiOptions>  m_options;
+     DxgiMonitorInfo  m_monitorInfo;
+     UINT             m_flags;

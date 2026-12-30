@@ -1,0 +1,915 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: dcomp: Show pictures of another process.
+
+A process can make a composition surface as a handle (DCompositionCreateSurfaceHandle) and give it to another one. What the one presents in
+a swap chain for the handle is seen where the other has it as the content of a visual (CreateSurfaceFromHandle). Browsers show video that way,
+and what one of their processes draws for another. The last picture stays when the swap chain or its process is gone, as on Windows.
+
+How it works is at the top of dcshare.c: a piece of shared memory, and textures that both processes open. DXVK of nisse calls
+wine_dcomp_share_swapchain from CreateSwapChainForCompositionSurfaceHandle, so that all of it is in one place.
+
+The answers are in probes/dchandle.windows, from Windows, with a second process that draws. A software graphics card shares nothing between
+32-bit programs yet (win32u, no VK_EXT_map_memory_placed).
+---
+--- a/dlls/dcomp/Makefile.in
++++ b/dlls/dcomp/Makefile.in
+@@ -1,5 +1,5 @@
+ MODULE    = dcomp.dll
+-IMPORTS   = combase uuid user32 gdi32 d3d11 d2d1 dxgi
++IMPORTS   = combase uuid user32 gdi32 advapi32 d3d11 d2d1 dxgi
+ DELAYIMPORTS = d3dcompiler
+ 
+ VER_PRODUCTVERSION = 10,0,14393,0
+@@ -13,6 +13,7 @@ SOURCES = \
+ 	compositor.c \
+ 	controller.c \
+ 	dcdraw.c \
++	dcshare.c \
+ 	dcsurface.c \
+ 	dcvisual.c \
+ 	device.c \
+--- a/dlls/dcomp/dcdraw.c
++++ b/dlls/dcomp/dcdraw.c
+@@ -65,6 +65,7 @@ struct dc_content
+     IWineDXGICompositionSwapChain *composition;
+     struct mirror mirror;               /* on another device than its own; for the thread */
+     struct dc_surface *surface;         /* instead of a swap chain; the object has the reference */
++    struct dc_shared *shared;           /* the same, for one of a handle */
+ };
+ 
+ static struct list contents = LIST_INIT( contents );
+@@ -172,6 +173,8 @@ HRESULT dc_content_create( IUnknown *object, struct dc_content **out )
+         FIXME( "window %p is not drawn in a visual.\n", dc_window_surface_hwnd( object ) );
+     else if ((content->surface = dc_surface_from_object( object )))
+         TRACE( "surface %p.\n", content->surface );
++    else if ((content->shared = dc_shared_from_object( object )))
++        TRACE( "shared surface %p.\n", content->shared );
+     else if (SUCCEEDED(IUnknown_QueryInterface( object, &IID_IDXGISwapChain1, (void **)&content->swapchain )) &&
+              SUCCEEDED(IUnknown_QueryInterface( object, &IID_IWineDXGICompositionSwapChain, (void **)&content->composition )))
+     {
+@@ -207,6 +210,7 @@ static UINT content_version( struct dc_content *content )
+     UINT version = 0;
+ 
+     if (content->surface) return dc_surface_get_version( content->surface );
++    if (content->shared) return dc_shared_get_version( content->shared );
+     if (!content->composition) return 0;
+     if (IWineDXGICompositionSwapChain_get_presented( content->composition, &surface, &version ) != S_OK) version = 0;
+     if (surface) IDXGISurface_Release( surface );
+@@ -305,6 +309,25 @@ static HRESULT surface_get_picture( struct dc_surface *surface, ID3D11Device *de
+     return hr;
+ }
+ 
++static HRESULT shared_get_picture( struct dc_shared *shared, ID3D11Device *device, struct picture_info *info )
++{
++    struct dc_shared_info shared_info;
++    ID3D11Texture2D *texture;
++    HRESULT hr;
++
++    if ((hr = dc_shared_get_texture( shared, device, &shared_info, &texture )) != S_OK) return hr;
++    info->version = shared_info.version;
++    info->width = shared_info.width;
++    info->height = shared_info.height;
++    info->opaque = shared_info.opaque;
++    info->matrix = shared_info.matrix;
++    info->linear = texture_is_linear( texture );
++    info->complete = TRUE;
++    if (SUCCEEDED(hr = part_init( &info->single, device, texture, NULL, 0.0f, 0.0f ))) info->count = 1;
++    ID3D11Texture2D_Release( texture );
++    return hr;
++}
++
+ /* the picture as textures of the device; S_FALSE when there is none yet */
+ static HRESULT content_get_picture( struct dc_content *content, ID3D11Device *device, struct picture_info *info )
+ {
+@@ -319,6 +342,7 @@ static HRESULT content_get_picture( struct dc_content *content, ID3D11Device *de
+     memset( info, 0, sizeof(*info) );
+     info->parts = &info->single;
+     if (content->surface) return surface_get_picture( content->surface, device, info );
++    if (content->shared) return shared_get_picture( content->shared, device, info );
+     if (!content->composition) return S_FALSE;
+     if (IWineDXGICompositionSwapChain_get_presented( content->composition, &surface, &info->version ) != S_OK)
+         return S_FALSE;
+@@ -1095,6 +1119,7 @@ static ID3D11Device *content_get_device( struct dc_content *content )
+ 
+     if (!content) return NULL;
+     if (content->surface) return dc_surface_get_device( content->surface );
++    if (content->shared) return dc_shared_get_device( content->shared );
+     if (!content->swapchain || FAILED(IDXGISwapChain1_GetDevice( content->swapchain, &IID_ID3D11Device, (void **)&device ))) return NULL;
+     return device;
+ }
+@@ -1444,6 +1469,11 @@ static BOOL WINAPI start_thread( INIT_ONCE *once, void *param, void **context )
+     return TRUE;
+ }
+ 
++void dc_wake(void)
++{
++    if (wake_event) SetEvent( wake_event );
++}
++
+ /* for the pictures of windows (picture.c), whose place has changed */
+ void dc_draw_again(void)
+ {
+--- a/dlls/dcomp/dcomp.spec
++++ b/dlls/dcomp/dcomp.spec
+@@ -16,7 +16,7 @@
+ @ stdcall DCompositionCreateDevice2(ptr ptr ptr)
+ @ stdcall DCompositionCreateDevice3(ptr ptr ptr)
+ @ stdcall DCompositionCreateDevice(ptr ptr ptr)
+-@ stub DCompositionCreateSurfaceHandle
++@ stdcall DCompositionCreateSurfaceHandle(long ptr ptr)
+ @ stub DeserializeEffectDescription
+ @ stdcall -private DllCanUnloadNow()
+ @ stdcall -private DllGetActivationFactory(ptr ptr)
+@@ -27,3 +27,6 @@
+ @ stub DwmFlush
+ @ stub DwmpEnableDDASupport
+ @ stub SerializeEffectDescription
++
++# for dxgi: what the swap chain presents is seen in the surface of the handle
++@ stdcall -private wine_dcomp_share_swapchain(ptr ptr)
+--- /dev/null
++++ b/dlls/dcomp/dcshare.c
+@@ -0,0 +1,731 @@
++/*
++ * DirectComposition: pictures of one process that another one shows
++ *
++ * Copyright 2026 Bert (nisse)
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++#include <stdarg.h>
++#include <stdio.h>
++
++#include "ntstatus.h"
++#define WIN32_NO_STATUS
++#define COBJMACROS
++#include "windef.h"
++#include "winbase.h"
++#include "winternl.h"
++
++#include "private.h"
++#include "d3d11_4.h"
++#include "dxgi1_3.h"
++/* what the other interfaces of dxgi's own speak of, which is not for here */
++struct wined3d_device_parent;
++struct wined3d_resource;
++struct wined3d_texture;
++#include "wine/winedxgi.h"
++
++WINE_DEFAULT_DEBUG_CHANNEL(dcomp);
++
++/*
++ * The handle of a composition surface is one of a piece of shared memory with a name.  A swap chain that is made for the
++ * handle copies each picture into one of a few shared textures, and the memory tells which of them is the last that the
++ * graphics card has finished.  Who shows it opens the textures on a device of its own.
++ *
++ * A handle can be for reading, for writing, or both.  What it is for is asked of the handle, and the memory is opened
++ * again by its name, as a handle may be allowed less than what is needed for it here.
++ *
++ * Events with names that begin with that of the memory:
++ *   -swapchain     is there while a swap chain is.  There can be one at a time.
++ *   -reader<n>     of one that shows it, and is told of new pictures.  A process that ends takes them with it.
++ */
++
++/* no library has these */
++static const GUID local_ID3D11DeviceContext4 = {0x917600da, 0xf58c, 0x4c33, {0x98,0xd8, 0x3e,0x15,0xb3,0x90,0xfa,0x24}};
++static const GUID local_ID3D11Device5 = {0x8ffde202, 0xa0e7, 0x45df, {0x9e,0x01, 0xe8,0x37,0x80,0x1b,0x5e,0xa0}};
++static const GUID local_ID3D11Fence = {0xaffde9d1, 0x1df7, 0x4bb7, {0x8a,0x34, 0x0f,0x46,0x25,0x1d,0xab,0x80}};
++
++#define PICTURES 4
++#define MAX_READERS 16
++#define SURFACE_MAGIC 0x4e445343
++
++static const WCHAR surface_prefix[] = L"nisse_composition_surface_";
++
++struct shared_picture
++{
++    DWORD texture;                      /* as another device opens it */
++    LONG number;                        /* which of all textures it is, as a handle may be given again */
++    UINT width, height;
++    DXGI_FORMAT format;
++    BOOL opaque;
++    float matrix[6];
++};
++
++struct shared_surface
++{
++    DWORD magic;
++    LONG lock;
++    LONG version;                       /* how many pictures were finished */
++    LONG current;                       /* the last of them, from 1; 0 when there is none */
++    LONG textures;                      /* how many were made */
++    LONG readers;                       /* changes when there is another one, or one less */
++    struct shared_picture pictures[PICTURES];
++};
++
++/* The memory is locked for a few instructions only.  A process that ends in between does not stop the others. */
++static void shared_lock( struct shared_surface *surface )
++{
++    unsigned int i;
++
++    for (i = 0; InterlockedCompareExchange( &surface->lock, 1, 0 ) && i < 1000; i++) Sleep( i < 100 ? 0 : 1 );
++}
++
++static void shared_unlock( struct shared_surface *surface )
++{
++    InterlockedExchange( &surface->lock, 0 );
++}
++
++/* everybody who has a handle may use what is behind it */
++static SECURITY_ATTRIBUTES *open_to_all( SECURITY_ATTRIBUTES *sa, SECURITY_DESCRIPTOR *sd )
++{
++    InitializeSecurityDescriptor( sd, SECURITY_DESCRIPTOR_REVISION );
++    SetSecurityDescriptorDacl( sd, TRUE, NULL, FALSE );
++    sa->nLength = sizeof(*sa);
++    sa->lpSecurityDescriptor = sd;
++    sa->bInheritHandle = FALSE;
++    return sa;
++}
++
++static HANDLE surface_event( const WCHAR *name, const WCHAR *what, unsigned int n, BOOL create )
++{
++    SECURITY_DESCRIPTOR sd;
++    SECURITY_ATTRIBUTES sa;
++    WCHAR full[MAX_PATH];
++
++    swprintf( full, ARRAY_SIZE(full), L"%s-%s%u", name, what, n );
++    if (!create) return OpenEventW( EVENT_MODIFY_STATE, FALSE, full );
++    return CreateEventW( open_to_all( &sa, &sd ), FALSE, FALSE, full );
++}
++
++HRESULT WINAPI DCompositionCreateSurfaceHandle( DWORD access, SECURITY_ATTRIBUTES *attributes, HANDLE *handle )
++{
++    static LONG count;
++    struct shared_surface *surface;
++    SECURITY_DESCRIPTOR sd;
++    SECURITY_ATTRIBUTES sa;
++    WCHAR name[MAX_PATH];
++    HRESULT hr = S_OK;
++    HANDLE section;
++
++    TRACE( "access %#lx, attributes %p, handle %p.\n", access, attributes, handle );
++
++    if (!handle) return E_INVALIDARG;
++    *handle = NULL;
++
++    if (access & (GENERIC_ALL | MAXIMUM_ALLOWED)) access |= COMPOSITIONSURFACE_ALL_ACCESS;
++    if (access & GENERIC_READ) access |= COMPOSITIONSURFACE_READ;
++    if (access & GENERIC_WRITE) access |= COMPOSITIONSURFACE_WRITE;
++
++    swprintf( name, ARRAY_SIZE(name), L"%s%lx_%lx_%I64x", surface_prefix, GetCurrentProcessId(), InterlockedIncrement( &count ),
++              GetTickCount64() );
++    if (!(section = CreateFileMappingW( INVALID_HANDLE_VALUE, open_to_all( &sa, &sd ), PAGE_READWRITE, 0, sizeof(*surface), name )))
++        return HRESULT_FROM_WIN32( GetLastError() );
++    if ((surface = MapViewOfFile( section, FILE_MAP_WRITE, 0, 0, 0 )))
++    {
++        surface->magic = SURFACE_MAGIC;
++        UnmapViewOfFile( surface );
++    }
++    else hr = HRESULT_FROM_WIN32( GetLastError() );
++    /* its rights have the numbers of those of a composition surface */
++    if (SUCCEEDED(hr) && !DuplicateHandle( GetCurrentProcess(), section, GetCurrentProcess(), handle, access & COMPOSITIONSURFACE_ALL_ACCESS,
++                                           attributes && attributes->bInheritHandle, 0 ))
++        hr = HRESULT_FROM_WIN32( GetLastError() );
++    CloseHandle( section );
++    TRACE( "%s, handle %p, hr %#lx.\n", debugstr_w( name ), *handle, hr );
++    return hr;
++}
++
++static HRESULT open_surface( HANDLE handle, ACCESS_MASK access, WCHAR name[MAX_PATH], struct shared_surface **surface )
++{
++    char buffer[sizeof(OBJECT_NAME_INFORMATION) + MAX_PATH * sizeof(WCHAR)];
++    OBJECT_NAME_INFORMATION *info = (OBJECT_NAME_INFORMATION *)buffer;
++    OBJECT_BASIC_INFORMATION basic;
++    const WCHAR *start;
++    HANDLE section;
++    ULONG len;
++
++    if (NtQueryObject( handle, ObjectBasicInformation, &basic, sizeof(basic), NULL )) return E_HANDLE;
++    if (NtQueryObject( handle, ObjectNameInformation, info, sizeof(buffer) - sizeof(WCHAR), &len ) || !info->Name.Buffer)
++        return E_HANDLE;
++    info->Name.Buffer[info->Name.Length / sizeof(WCHAR)] = 0;
++    if (!(start = wcsrchr( info->Name.Buffer, '\\' )) || wcsncmp( ++start, surface_prefix, ARRAY_SIZE(surface_prefix) - 1 ))
++        return E_HANDLE;
++    if (!(basic.GrantedAccess & access)) return E_ACCESSDENIED;
++
++    if (!(section = OpenFileMappingW( FILE_MAP_WRITE, FALSE, start ))) return HRESULT_FROM_WIN32( GetLastError() );
++    *surface = MapViewOfFile( section, FILE_MAP_WRITE, 0, 0, sizeof(**surface) );
++    CloseHandle( section );
++    if (!*surface) return HRESULT_FROM_WIN32( GetLastError() );
++    if ((*surface)->magic != SURFACE_MAGIC)
++    {
++        UnmapViewOfFile( *surface );
++        return E_HANDLE;
++    }
++    lstrcpynW( name, start, MAX_PATH );
++    return S_OK;
++}
++
++/*** the swap chain ***/
++
++struct own_picture
++{
++    ID3D11Texture2D *texture;
++    struct shared_picture shared;
++    UINT64 value;                       /* of the fence, when it is finished; 0 when it is not there */
++};
++
++/* lives as long as the swap chain, which releases it */
++struct publisher
++{
++    IUnknown IUnknown_iface;
++    LONG ref;
++    WCHAR name[MAX_PATH];
++    struct shared_surface *surface;
++    HANDLE owner;                       /* the event that says that there is a swap chain */
++    IDXGISwapChain1 *swapchain;         /* without references, as it has one to this */
++    IWineDXGICompositionSwapChain *composition;
++    ID3D11Device *device;
++    ID3DDeviceContextState *state;
++    ID3D11DeviceContext4 *context;
++    ID3D11Fence *fence;
++    HANDLE done, wait;
++    UINT64 value;
++
++    CRITICAL_SECTION cs;                /* what follows, which the thread that waits for the graphics card uses too */
++    struct own_picture pictures[PICTURES];
++    unsigned int current;               /* what the others see, from 1 */
++    HANDLE readers[MAX_READERS];
++    LONG known_readers;
++};
++
++/* The last picture of a swap chain that is gone stays to be seen, and who shows it may not have opened it yet. */
++static struct
++{
++    WCHAR name[MAX_PATH];
++    ID3D11Texture2D *texture;
++} leftovers[8];
++static unsigned int next_leftover;
++static SRWLOCK leftovers_lock = SRWLOCK_INIT;
++
++static void keep_leftover( const WCHAR *name, ID3D11Texture2D *texture )
++{
++    ID3D11Texture2D *old = NULL;
++    unsigned int i;
++
++    AcquireSRWLockExclusive( &leftovers_lock );
++    for (i = 0; i < ARRAY_SIZE(leftovers); i++) if (!wcscmp( leftovers[i].name, name )) break;
++    if (i == ARRAY_SIZE(leftovers) && texture) i = next_leftover++ % ARRAY_SIZE(leftovers);
++    if (i < ARRAY_SIZE(leftovers))
++    {
++        old = leftovers[i].texture;
++        lstrcpynW( leftovers[i].name, texture ? name : L"", MAX_PATH );
++        leftovers[i].texture = texture;
++        if (texture) ID3D11Texture2D_AddRef( texture );
++    }
++    ReleaseSRWLockExclusive( &leftovers_lock );
++    if (old) ID3D11Texture2D_Release( old );
++}
++
++/* called with the section held */
++static void publisher_tell( struct publisher *publisher )
++{
++    LONG readers = ReadAcquire( &publisher->surface->readers );
++    unsigned int i;
++
++    if (readers != publisher->known_readers)
++    {
++        for (i = 0; i < MAX_READERS; i++)
++        {
++            if (publisher->readers[i]) CloseHandle( publisher->readers[i] );
++            publisher->readers[i] = surface_event( publisher->name, L"reader", i, FALSE );
++        }
++        publisher->known_readers = readers;
++    }
++    for (i = 0; i < MAX_READERS; i++) if (publisher->readers[i]) SetEvent( publisher->readers[i] );
++}
++
++/* the graphics card has finished what has a value up to this one */
++static void publisher_finished( struct publisher *publisher, UINT64 value )
++{
++    struct shared_surface *surface = publisher->surface;
++    unsigned int i, last = 0;
++
++    EnterCriticalSection( &publisher->cs );
++    for (i = 0; i < PICTURES; i++)
++    {
++        UINT64 v = publisher->pictures[i].value;
++
++        if (v && v <= value && (!last || v > publisher->pictures[last - 1].value)) last = i + 1;
++    }
++    if (last && last != publisher->current)
++    {
++        publisher->current = last;
++        shared_lock( surface );
++        surface->pictures[last - 1] = publisher->pictures[last - 1].shared;
++        surface->current = last;
++        surface->version++;
++        shared_unlock( surface );
++        TRACE( "%s: picture %u, value %I64u.\n", debugstr_w( publisher->name ), last, publisher->pictures[last - 1].value );
++        publisher_tell( publisher );
++    }
++    LeaveCriticalSection( &publisher->cs );
++}
++
++static void CALLBACK publisher_wait( void *context, BOOLEAN timeout )
++{
++    struct publisher *publisher = context;
++
++    publisher_finished( publisher, ID3D11Fence_GetCompletedValue( publisher->fence ) );
++}
++
++static HRESULT picture_prepare( struct publisher *publisher, struct own_picture *picture, const D3D11_TEXTURE2D_DESC *source )
++{
++    D3D11_TEXTURE2D_DESC desc = *source;
++    IDXGIResource *resource;
++    HANDLE handle = NULL;
++    HRESULT hr;
++
++    if (picture->texture && picture->shared.width == desc.Width && picture->shared.height == desc.Height &&
++        picture->shared.format == desc.Format) return S_OK;
++    if (picture->texture) ID3D11Texture2D_Release( picture->texture );
++    picture->texture = NULL;
++
++    desc.MipLevels = desc.ArraySize = 1;
++    desc.Usage = D3D11_USAGE_DEFAULT;
++    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
++    desc.CPUAccessFlags = 0;
++    desc.MiscFlags = D3D11_RESOURCE_MISC_SHARED;
++    if (FAILED(hr = ID3D11Device_CreateTexture2D( publisher->device, &desc, NULL, &picture->texture ))) return hr;
++    if (SUCCEEDED(hr = ID3D11Texture2D_QueryInterface( picture->texture, &IID_IDXGIResource, (void **)&resource )))
++    {
++        hr = IDXGIResource_GetSharedHandle( resource, &handle );
++        IDXGIResource_Release( resource );
++    }
++    if (SUCCEEDED(hr) && !handle) hr = E_FAIL;
++    if (FAILED(hr))
++    {
++        ID3D11Texture2D_Release( picture->texture );
++        picture->texture = NULL;
++        return hr;
++    }
++    picture->shared.texture = HandleToULong( handle );
++    picture->shared.number = InterlockedIncrement( &publisher->surface->textures );
++    picture->shared.width = desc.Width;
++    picture->shared.height = desc.Height;
++    picture->shared.format = desc.Format;
++    return S_OK;
++}
++
++/* called by the swap chain in its Present, by the thread of the application, which has its device to itself */
++static void WINAPI publisher_presented( void *context )
++{
++    struct publisher *publisher = context;
++    ID3D11DeviceContext1 *d3d_context;
++    ID3DDeviceContextState *prev;
++    IDXGISurface *dxgi = NULL;
++    struct own_picture *picture = NULL;
++    IDXGISwapChain2 *swapchain2;
++    DXGI_SWAP_CHAIN_DESC1 chain_desc;
++    ID3D11Texture2D *texture;
++    D3D11_TEXTURE2D_DESC desc;
++    unsigned int i;
++    UINT version;
++    HRESULT hr;
++
++    if (IWineDXGICompositionSwapChain_get_presented( publisher->composition, &dxgi, &version ) != S_OK) return;
++    hr = IDXGISurface_QueryInterface( dxgi, &IID_ID3D11Texture2D, (void **)&texture );
++    IDXGISurface_Release( dxgi );
++    if (FAILED(hr)) return;
++    ID3D11Texture2D_GetDesc( texture, &desc );
++
++    /* the one that was drawn the longest time ago, but not the one that is seen */
++    EnterCriticalSection( &publisher->cs );
++    for (i = 0; i < PICTURES; i++)
++        if (i + 1 != publisher->current && (!picture || publisher->pictures[i].value < picture->value)) picture = &publisher->pictures[i];
++    picture->value = 0;
++    LeaveCriticalSection( &publisher->cs );
++
++    if (FAILED(hr = picture_prepare( publisher, picture, &desc )))
++    {
++        WARN( "no picture of %u x %u to share, hr %#lx.\n", desc.Width, desc.Height, hr );
++        ID3D11Texture2D_Release( texture );
++        return;
++    }
++    picture->shared.opaque = FAILED(IDXGISwapChain1_GetDesc1( publisher->swapchain, &chain_desc )) ||
++                             chain_desc.AlphaMode != DXGI_ALPHA_MODE_PREMULTIPLIED;
++    memset( picture->shared.matrix, 0, sizeof(picture->shared.matrix) );
++    picture->shared.matrix[0] = picture->shared.matrix[3] = 1.0f;
++    if (SUCCEEDED(IDXGISwapChain1_QueryInterface( publisher->swapchain, &IID_IDXGISwapChain2, (void **)&swapchain2 )))
++    {
++        IDXGISwapChain2_GetMatrixTransform( swapchain2, (DXGI_MATRIX_3X2_F *)picture->shared.matrix );
++        IDXGISwapChain2_Release( swapchain2 );
++    }
++
++    if ((d3d_context = begin_d3d_calls( publisher->device, &publisher->state, &prev )))
++        ID3D11DeviceContext1_CopyResource( d3d_context, (ID3D11Resource *)picture->texture, (ID3D11Resource *)texture );
++    end_d3d_calls( d3d_context, prev );
++    ID3D11Texture2D_Release( texture );
++
++    EnterCriticalSection( &publisher->cs );
++    picture->value = ++publisher->value;
++    LeaveCriticalSection( &publisher->cs );
++    if (publisher->fence)
++    {
++        ID3D11DeviceContext4_Signal( publisher->context, publisher->fence, picture->value );
++        ID3D11DeviceContext4_Flush( publisher->context );
++        ID3D11Fence_SetEventOnCompletion( publisher->fence, picture->value, publisher->done );
++    }
++    else
++    {
++        ID3D11DeviceContext4_Flush( publisher->context );
++        publisher_finished( publisher, picture->value );
++    }
++}
++
++static inline struct publisher *impl_from_publisher( IUnknown *iface )
++{
++    return CONTAINING_RECORD( iface, struct publisher, IUnknown_iface );
++}
++
++static HRESULT WINAPI publisher_QueryInterface( IUnknown *iface, REFIID iid, void **out )
++{
++    if (IsEqualGUID( iid, &IID_IUnknown ))
++    {
++        IUnknown_AddRef( iface );
++        *out = iface;
++        return S_OK;
++    }
++    *out = NULL;
++    return E_NOINTERFACE;
++}
++
++static ULONG WINAPI publisher_AddRef( IUnknown *iface )
++{
++    return InterlockedIncrement( &impl_from_publisher( iface )->ref );
++}
++
++static void publisher_destroy( struct publisher *publisher )
++{
++    unsigned int i;
++
++    TRACE( "%s.\n", debugstr_w( publisher->name ) );
++
++    if (publisher->wait) UnregisterWaitEx( publisher->wait, INVALID_HANDLE_VALUE );
++    /* the last picture is to be seen, also when the swap chain was released right after it */
++    if (publisher->value)
++    {
++        if (publisher->fence && ID3D11Fence_GetCompletedValue( publisher->fence ) < publisher->value &&
++            SUCCEEDED(ID3D11Fence_SetEventOnCompletion( publisher->fence, publisher->value, publisher->done )))
++            WaitForSingleObject( publisher->done, 1000 );
++        publisher_finished( publisher, publisher->value );
++        if (publisher->current) keep_leftover( publisher->name, publisher->pictures[publisher->current - 1].texture );
++    }
++    for (i = 0; i < PICTURES; i++) if (publisher->pictures[i].texture) ID3D11Texture2D_Release( publisher->pictures[i].texture );
++    for (i = 0; i < MAX_READERS; i++) if (publisher->readers[i]) CloseHandle( publisher->readers[i] );
++    if (publisher->fence) ID3D11Fence_Release( publisher->fence );
++    if (publisher->context) ID3D11DeviceContext4_Release( publisher->context );
++    if (publisher->state) ID3DDeviceContextState_Release( publisher->state );
++    if (publisher->device) ID3D11Device_Release( publisher->device );
++    if (publisher->done) CloseHandle( publisher->done );
++    if (publisher->owner) CloseHandle( publisher->owner );
++    if (publisher->surface) UnmapViewOfFile( publisher->surface );
++    DeleteCriticalSection( &publisher->cs );
++    free( publisher );
++}
++
++static ULONG WINAPI publisher_Release( IUnknown *iface )
++{
++    struct publisher *publisher = impl_from_publisher( iface );
++    ULONG ref = InterlockedDecrement( &publisher->ref );
++
++    if (!ref) publisher_destroy( publisher );
++    return ref;
++}
++
++static const IUnknownVtbl publisher_vtbl =
++{
++    publisher_QueryInterface,
++    publisher_AddRef,
++    publisher_Release,
++};
++
++/* What the swap chain presents is seen in the surface of the handle.  For dxgi, which has made it for that. */
++HRESULT WINAPI wine_dcomp_share_swapchain( HANDLE handle, IDXGISwapChain1 *swapchain )
++{
++    static const GUID private_id = {0x7a1f3c52, 0x40a9, 0x4f0e, {0x9b, 0x31, 0x5e, 0x0c, 0x6d, 0x2a, 0x91, 0x77}};
++    IWineDXGICompositionSwapChain *composition;
++    struct publisher *publisher;
++    ID3D11DeviceContext *context;
++    ID3D11Device5 *device5;
++    HRESULT hr;
++
++    TRACE( "handle %p, swapchain %p.\n", handle, swapchain );
++
++    if (!(publisher = calloc( 1, sizeof(*publisher) ))) return E_OUTOFMEMORY;
++    publisher->IUnknown_iface.lpVtbl = &publisher_vtbl;
++    publisher->ref = 1;
++    InitializeCriticalSection( &publisher->cs );
++    if (FAILED(hr = open_surface( handle, COMPOSITIONSURFACE_WRITE, publisher->name, &publisher->surface ))) goto done;
++
++    publisher->owner = surface_event( publisher->name, L"swapchain", 0, TRUE );
++    if (!publisher->owner || GetLastError() == ERROR_ALREADY_EXISTS)
++    {
++        hr = DXGI_ERROR_ALREADY_EXISTS;
++        goto done;
++    }
++    if (!swapchain) goto done;          /* it was only asked whether there may be one */
++
++    if (FAILED(hr = IDXGISwapChain1_GetDevice( swapchain, &IID_ID3D11Device, (void **)&publisher->device ))) goto done;
++    ID3D11Device_GetImmediateContext( publisher->device, &context );
++    hr = ID3D11DeviceContext_QueryInterface( context, &local_ID3D11DeviceContext4, (void **)&publisher->context );
++    ID3D11DeviceContext_Release( context );
++    if (FAILED(hr)) goto done;
++
++    if (SUCCEEDED(ID3D11Device_QueryInterface( publisher->device, &local_ID3D11Device5, (void **)&device5 )))
++    {
++        if (FAILED(ID3D11Device5_CreateFence( device5, 0, D3D11_FENCE_FLAG_NONE, &local_ID3D11Fence, (void **)&publisher->fence )))
++            publisher->fence = NULL;
++        ID3D11Device5_Release( device5 );
++    }
++    if (!publisher->fence) WARN( "without a fence, pictures may be seen that are not finished.\n" );
++    else if (!(publisher->done = CreateEventW( NULL, FALSE, FALSE, NULL )) ||
++             !RegisterWaitForSingleObject( &publisher->wait, publisher->done, publisher_wait, publisher, INFINITE, WT_EXECUTEDEFAULT ))
++    {
++        hr = HRESULT_FROM_WIN32( GetLastError() );
++        goto done;
++    }
++
++    if (FAILED(hr = IDXGISwapChain1_QueryInterface( swapchain, &IID_IWineDXGICompositionSwapChain, (void **)&composition ))) goto done;
++    publisher->swapchain = swapchain;
++    publisher->composition = composition;
++    publisher->known_readers = publisher->surface->readers - 1;
++    /* the swap chain has the reference from now on */
++    if (SUCCEEDED(hr = IDXGISwapChain1_SetPrivateDataInterface( swapchain, &private_id, &publisher->IUnknown_iface )))
++        hr = IWineDXGICompositionSwapChain_add_present_callback( composition, publisher_presented, publisher );
++    IWineDXGICompositionSwapChain_Release( composition );
++
++done:
++    if (FAILED(hr)) WARN( "swap chain %p is not shared, hr %#lx.\n", swapchain, hr );
++    IUnknown_Release( &publisher->IUnknown_iface );
++    return hr;
++}
++
++/*** what shows it ***/
++
++struct dc_shared
++{
++    IUnknown IUnknown_iface;
++    LONG ref;
++    WCHAR name[MAX_PATH];
++    struct shared_surface *surface;     /* NULL when it is of no handle: there is nothing to be seen then */
++    HANDLE event, wait;
++    IUnknown *rendering_device;         /* of the composition device, to open the pictures on */
++
++    /* the last picture, as it was opened, for the thread */
++    ID3D11Device *device;
++    ID3D11Texture2D *textures[PICTURES];
++    LONG numbers[PICTURES];
++    unsigned int current;               /* from 1 */
++    LONG version;
++    struct shared_picture picture;
++};
++
++static inline struct dc_shared *impl_from_shared( IUnknown *iface )
++{
++    return CONTAINING_RECORD( iface, struct dc_shared, IUnknown_iface );
++}
++
++static HRESULT WINAPI shared_QueryInterface( IUnknown *iface, REFIID iid, void **out )
++{
++    TRACE( "iface %p, iid %s, out %p.\n", iface, debugstr_guid( iid ), out );
++
++    if (IsEqualGUID( iid, &IID_IUnknown ))
++    {
++        IUnknown_AddRef( iface );
++        *out = iface;
++        return S_OK;
++    }
++    WARN( "%s not implemented, returning E_NOINTERFACE.\n", debugstr_guid( iid ) );
++    *out = NULL;
++    return E_NOINTERFACE;
++}
++
++static ULONG WINAPI shared_AddRef( IUnknown *iface )
++{
++    return InterlockedIncrement( &impl_from_shared( iface )->ref );
++}
++
++static void shared_close_textures( struct dc_shared *shared )
++{
++    unsigned int i;
++
++    for (i = 0; i < PICTURES; i++)
++    {
++        if (shared->textures[i]) ID3D11Texture2D_Release( shared->textures[i] );
++        shared->textures[i] = NULL;
++        shared->numbers[i] = 0;
++    }
++    if (shared->device) ID3D11Device_Release( shared->device );
++    shared->device = NULL;
++}
++
++static ULONG WINAPI shared_Release( IUnknown *iface )
++{
++    struct dc_shared *shared = impl_from_shared( iface );
++    ULONG ref = InterlockedDecrement( &shared->ref );
++
++    if (ref) return ref;
++    if (shared->wait) UnregisterWaitEx( shared->wait, INVALID_HANDLE_VALUE );
++    if (shared->event) CloseHandle( shared->event );
++    if (shared->surface)
++    {
++        InterlockedIncrement( &shared->surface->readers );
++        UnmapViewOfFile( shared->surface );
++    }
++    shared_close_textures( shared );
++    if (shared->rendering_device) IUnknown_Release( shared->rendering_device );
++    free( shared );
++    return 0;
++}
++
++static const IUnknownVtbl shared_vtbl =
++{
++    shared_QueryInterface,
++    shared_AddRef,
++    shared_Release,
++};
++
++struct dc_shared *dc_shared_from_object( IUnknown *object )
++{
++    return object && object->lpVtbl == &shared_vtbl ? impl_from_shared( object ) : NULL;
++}
++
++static void CALLBACK shared_wait( void *context, BOOLEAN timeout )
++{
++    dc_wake();
++}
++
++HRESULT dc_shared_create( HANDLE handle, IUnknown *rendering_device, IUnknown **out )
++{
++    struct dc_shared *shared;
++    unsigned int i;
++    HRESULT hr;
++
++    if (!(shared = calloc( 1, sizeof(*shared) ))) return E_OUTOFMEMORY;
++    shared->IUnknown_iface.lpVtbl = &shared_vtbl;
++    shared->ref = 1;
++    if (handle)
++    {
++        if (FAILED(hr = open_surface( handle, COMPOSITIONSURFACE_READ, shared->name, &shared->surface )))
++        {
++            WARN( "handle %p is not one of a surface to be shown, hr %#lx.\n", handle, hr );
++            free( shared );
++            return hr;
++        }
++        for (i = 0; i < MAX_READERS && !shared->event; i++)
++        {
++            if (!(shared->event = surface_event( shared->name, L"reader", i, TRUE ))) break;
++            if (GetLastError() != ERROR_ALREADY_EXISTS) break;
++            CloseHandle( shared->event );
++            shared->event = NULL;
++        }
++        if (!shared->event || !RegisterWaitForSingleObject( &shared->wait, shared->event, shared_wait, shared, INFINITE, WT_EXECUTEINWAITTHREAD ))
++            WARN( "%s: nobody tells of new pictures.\n", debugstr_w( shared->name ) );
++        InterlockedIncrement( &shared->surface->readers );
++    }
++    if ((shared->rendering_device = rendering_device)) IUnknown_AddRef( rendering_device );
++    TRACE( "%s, shared %p.\n", debugstr_w( shared->name ), shared );
++    *out = &shared->IUnknown_iface;
++    return S_OK;
++}
++
++UINT dc_shared_get_version( struct dc_shared *shared )
++{
++    return shared->surface ? ReadAcquire( &shared->surface->version ) : 0;
++}
++
++/* one that is there anyway, so that no other is made for it */
++ID3D11Device *dc_shared_get_device( struct dc_shared *shared )
++{
++    ID3D11Device *device = shared->device;
++
++    if (device) ID3D11Device_AddRef( device );
++    else if (!shared->rendering_device || FAILED(IUnknown_QueryInterface( shared->rendering_device, &IID_ID3D11Device, (void **)&device )))
++        return NULL;
++    return device;
++}
++
++/* the last picture as a texture of the device; for the thread */
++HRESULT dc_shared_get_texture( struct dc_shared *shared, ID3D11Device *device, struct dc_shared_info *info, ID3D11Texture2D **out )
++{
++    struct shared_surface *surface = shared->surface;
++    struct shared_picture picture;
++    unsigned int current;
++    LONG version;
++    HRESULT hr;
++
++    *out = NULL;
++    if (!surface) return S_FALSE;
++    if (shared->device != device)
++    {
++        shared_close_textures( shared );
++        ID3D11Device_AddRef( (shared->device = device) );
++        shared->current = 0;
++    }
++
++    shared_lock( surface );
++    version = surface->version;
++    if ((current = surface->current)) picture = surface->pictures[current - 1];
++    shared_unlock( surface );
++    if (!current || current > PICTURES) return S_FALSE;
++
++    if (shared->numbers[current - 1] != picture.number)
++    {
++        ID3D11Texture2D *texture = NULL;
++
++        /* When it cannot be opened any more the one before it stays. */
++        if (FAILED(hr = ID3D11Device_OpenSharedResource( device, ULongToHandle( picture.texture ), &IID_ID3D11Texture2D, (void **)&texture )))
++        {
++            WARN( "%s: picture %u, texture %#lx, cannot be opened, hr %#lx.\n", debugstr_w( shared->name ), current, picture.texture, hr );
++            shared->version = version;
++            if (!shared->current) return S_FALSE;
++            goto done;
++        }
++        if (shared->textures[current - 1]) ID3D11Texture2D_Release( shared->textures[current - 1] );
++        shared->textures[current - 1] = texture;
++        shared->numbers[current - 1] = picture.number;
++    }
++    shared->current = current;
++    shared->version = version;
++    shared->picture = picture;
++done:
++    info->width = shared->picture.width;
++    info->height = shared->picture.height;
++    info->version = shared->version;
++    info->opaque = shared->picture.opaque;
++    memcpy( &info->matrix, shared->picture.matrix, sizeof(info->matrix) );
++    ID3D11Texture2D_AddRef( (*out = shared->textures[shared->current - 1]) );
++    return S_OK;
++}
+--- a/dlls/dcomp/device.c
++++ b/dlls/dcomp/device.c
+@@ -325,8 +325,11 @@ static HRESULT dc_device_create_virtual_surface( struct dc_device *device, UINT
+ 
+ static HRESULT dc_device_create_surface_from_handle( struct dc_device *device, HANDLE handle, IUnknown **surface )
+ {
+-    FIXME( "device %p, handle %p, surface %p stub!\n", device, handle, surface );
+-    return E_NOTIMPL;
++    TRACE( "device %p, handle %p, surface %p.\n", device, handle, surface );
++
++    if (!surface) return E_INVALIDARG;
++    *surface = NULL;
++    return dc_shared_create( handle, device->rendering_device, surface );
+ }
+ 
+ static HRESULT dc_device_create_surface_from_hwnd( struct dc_device *device, HWND hwnd, IUnknown **surface )
+--- a/dlls/dcomp/private.h
++++ b/dlls/dcomp/private.h
+@@ -667,6 +667,7 @@ struct dc_content;
+ struct dc_output;
+ struct dc_scene;
+ struct dc_surface;
++struct dc_shared;
+ 
+ struct dc_visual
+ {
+@@ -737,6 +738,25 @@ extern LONG dc_commit_made(void);
+ extern void dc_commit_wait( LONG commit );
+ extern void dc_draw_again(void);
+ extern void dc_protect_device( ID3D11Device *device );
++extern void dc_wake(void);
++
++/* pictures of other processes (dcshare.c) */
++#ifndef COMPOSITIONSURFACE_READ
++#define COMPOSITIONSURFACE_READ         1
++#define COMPOSITIONSURFACE_WRITE        2
++#define COMPOSITIONSURFACE_ALL_ACCESS   3
++#endif
++struct dc_shared_info
++{
++    UINT width, height, version;
++    BOOL opaque;
++    D2D_MATRIX_3X2_F matrix;
++};
++extern HRESULT dc_shared_create( HANDLE handle, IUnknown *rendering_device, IUnknown **out );
++extern struct dc_shared *dc_shared_from_object( IUnknown *object );
++extern UINT dc_shared_get_version( struct dc_shared *shared );
++extern ID3D11Device *dc_shared_get_device( struct dc_shared *shared );
++extern HRESULT dc_shared_get_texture( struct dc_shared *shared, ID3D11Device *device, struct dc_shared_info *info, ID3D11Texture2D **out );
+ 
+ /* surfaces (dcsurface.c) */
+ struct dc_surface_part

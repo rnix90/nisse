@@ -1,0 +1,224 @@
+handles:
+  access 0: 00000000 swap chain 80070005 surface 80070005
+  access 0x1: 00000000 swap chain 80070005 surface 00000000
+  access 0x2: 00000000 swap chain 00000000 surface 80070005
+  access 0x3: 00000000 swap chain 00000000 surface 00000000
+  access 0x4: 00000000 swap chain 80070005 surface 80070005
+  access 0x1f0003: 00000000 swap chain 00000000 surface 00000000
+  access 0x2000000: 00000000 swap chain 00000000 surface 00000000
+  access 0x10000000: 00000000 swap chain 00000000 surface 00000000
+  access 0x80000000: 00000000 swap chain 80070005 surface 00000000
+  nowhere to put it 80070057
+  inherited: yes
+  a surface of nothing 00000000, of an event 80070006
+  a swap chain of nothing 00000000, of an event 80070006
+  the surface is Unknown
+swap chains:
+  as it should be        00000000
+  no width               887a0001
+  one buffer             887a0001
+  three buffers          00000000
+  seventeen buffers      887a0001
+  flip discard           00000000
+  discard                887a0001
+  sequential             887a0001
+  not scaled             00000000
+  alpha ignored          00000000
+  straight alpha         887a0001
+  alpha not told         00000000
+  R8G8B8A8               00000000
+  R16G16B16A16_FLOAT     00000000
+  R10G10B10A2            00000000
+  NV12, alpha            887a0001
+  NV12                   887a0001
+  YUY2                   887a0001
+  R32_FLOAT              887a0001
+  one 00000000, another one meanwhile 887a0036
+  its window 887a0001 none, described 00000000 32 x 32, 2 buffers, effect 3, scaling 0, alpha 1, flags 0
+  full screen 00000000 0, set 887a0001
+content 00000000
+never presented
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+red, no commit after it
+  |mmmmmmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+green
+  |mmmmmmmm|
+  |mggggmmm|
+  |mggggmmm|
+  |mggggmmm|
+  |mggggmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  larger 00000000
+larger, not presented
+  |mmmmmmmm|
+  |mggggmmm|
+  |mggggmmm|
+  |mggggmmm|
+  |mggggmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+blue
+  |mmmmmmmm|
+  |mbbbbbbm|
+  |mbbbbbbm|
+  |mbbbbbbm|
+  |mbbbbbbm|
+  |mbbbbbbm|
+  |mbbbbbbm|
+  |mmmmmmmm|
+the swap chain is gone
+  |mmmmmmmm|
+  |mbbbbbbm|
+  |mbbbbbbm|
+  |mbbbbbbm|
+  |mbbbbbbm|
+  |mbbbbbbm|
+  |mbbbbbbm|
+  |mmmmmmmm|
+  a new one 00000000
+a new one, not presented
+  |mmmmmmmm|
+  |mbbbbbbm|
+  |mbbbbbbm|
+  |mbbbbbbm|
+  |mbbbbbbm|
+  |mbbbbbbm|
+  |mbbbbbbm|
+  |mmmmmmmm|
+white
+  |mmmmmmmm|
+  |mwwwwmmm|
+  |mwwwwmmm|
+  |mwwwwmmm|
+  |mwwwwmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+a second surface of the handle
+  |mmmmmmmm|
+  |mwwwwmmm|
+  |mwwwwmmm|
+  |mwwwwmmm|
+  |mwwwwwww|
+  |mmmmwwww|
+  |mmmmwwww|
+  |mmmmwwww|
+the handle closed, yellow
+  |mmmmmmmm|
+  |myyyymmm|
+  |myyyymmm|
+  |myyyymmm|
+  |myyyymmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+the swap chain itself as the content
+  |mmmmmmmm|
+  |myyyymmm|
+  |myyyymmm|
+  |myyyymmm|
+  |myyyymmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+two processes:
+  shown here 00000000
+  the other one makes a swap chain 00000000
+not presented yet
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  the other one presents 00000000
+red of the other one
+  |mmmmmmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  a swap chain here too 887a0036
+  the other one presents 00000000
+green of the other one
+  |mmmmmmmm|
+  |mggggmmm|
+  |mggggmmm|
+  |mggggmmm|
+  |mggggmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  the other one makes it larger 00000000
+blue, larger
+  |mmmmmmmm|
+  |mbbbbbbm|
+  |mbbbbbbm|
+  |mbbbbbbm|
+  |mbbbbbbm|
+  |mbbbbbbm|
+  |mbbbbbbm|
+  |mmmmmmmm|
+  the other one presents a lot 00000000
+cyan at last
+  |mmmmmmmm|
+  |mccccccm|
+  |mccccccm|
+  |mccccccm|
+  |mccccccm|
+  |mccccccm|
+  |mccccccm|
+  |mmmmmmmm|
+  the other one releases it 00000000
+released by the other one
+  |mmmmmmmm|
+  |mccccccm|
+  |mccccccm|
+  |mccccccm|
+  |mccccccm|
+  |mccccccm|
+  |mccccccm|
+  |mmmmmmmm|
+  the other one makes another one 00000000
+  the other one presents 00000000
+red again
+  |mmmmmmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  the other one ends 00000000
+the other one is gone
+  |mmmmmmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|

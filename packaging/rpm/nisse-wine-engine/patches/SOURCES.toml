@@ -571,3 +571,14 @@ needed_by = "browsers and WebView2, programs with windows of XAML"
 test = "packaging/rpm/nisse-wine-engine/probes/dcsurface.cpp"
 engines = ["wine", "proton"]
 reviewed = "2026-12-30"
+
+[[patch]]
+file = "0052-dcomp-pictures-between-processes.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "A picture that one process draws could not be shown by another."
+needed_by = "browsers and WebView2, for video and for what their processes draw for each other"
+test = "packaging/rpm/nisse-wine-engine/probes/dchandle.cpp"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"

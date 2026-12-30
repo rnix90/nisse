@@ -15,7 +15,7 @@ AutoReqProv:    no
 
 Name:           nisse-dxvk
 Version:        3.2.1
-Release:        1%{?dist}.nisse1
+Release:        2%{?dist}.nisse1
 Summary:        Direct3D for Windows programs on nisse's Wine
 License:        Zlib AND MIT AND Apache-2.0
 URL:            https://github.com/doitsujin/dxvk
@@ -84,5 +84,8 @@ cp subprojects/dxbc-spirv/LICENSE licenses/LICENSE.dxbc-spirv
 %{_datadir}/nisse/wine/dxvk
 
 %changelog
+* Wed Dec 30 2026 Bert <266182601+rnix90@users.noreply.github.com> - 3.2.1-2
+- A program can hand pictures to another one by a handle, as browsers do it with video (N-927q)
+
 * Wed Dec 30 2026 Bert <266182601+rnix90@users.noreply.github.com> - 3.2.1-1
 - nisse's own build of DXVK: programs can make swap chains for composition, which WebView2 needs (N-927q)
