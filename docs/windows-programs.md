@@ -117,6 +117,23 @@ with Windows' answers.
 
 `tools/wine/probes.sh ENGINE` now runs all probes on an engine and compares them with Windows; what differs and may stands in `probes/known-differences.txt`, with the reason.
 
-**What Power BI still needs** is the drawing of its page: Chromium says "IDXGIFactory2::CreateSwapChainForComposition failed: Not implemented" and ends. Telling it to do without does not help.
+**What Power BI still needed** was the drawing of its page: Chromium said "IDXGIFactory2::CreateSwapChainForComposition failed: Not implemented" and ended. Telling it to do without did not help.
+
+### Power BI Desktop works (2026-12-30)
+
+From the start page to a report: numbers typed into "Enter data", loaded, and a column chart made of them by drag and drop, in a test machine without a graphics card. What it took after the
+page was drawn (N-927q) was all between .NET and the old web control its dialogs are made with, and helps every program with a web page of the old kind in it:
+
+| What | Where |
+|---|---|
+| Objects that tell their members themselves (`IReflect`), calls by name (`Type.InvokeMember`, `dynamic` in C#), `foreach` over a collection of COM, as scripts for Office do | Wine Mono 0011 to 0013 |
+| A reference inside of a reference, several interfaces with one number, `DBNull`, lists of texts that come back filled | Wine Mono 0010, 0013 |
+| The texts of .NET itself (`mscorlib.resources`): a program that asked for them ended at once | Wine Mono 0013 |
+| `DocumentText` set while the page before it is told to be complete | Wine 0045 |
+| `queryCommandSupported`, `KeyboardEvent.char`, the names of keys, the caret after a script set a text (10 came out as 01), all of a `textarea` | Wine 0046 to 0050 |
+
+**Wine's own tests are run now too**, with the package before and the one with the patches: more than two million checks of the old web control, JavaScript, windows, messages and drawing.
+They found three faults in nisse's patches that the own probes had not, all fixed the same day: a closed page was kept alive, `DocumentCompleted` came after `onload`, and the order of child
+windows was told too late.
 The design for that is `docs/superpowers/specs/2026-12-30-nisse-directcomposition-design.md` (N-927q). A gap found on the way: Direct2D of Wine has no effects at all (blur, color, cross fade),
 which Affinity and Adobe's programs use; it is part 7 of that design.
