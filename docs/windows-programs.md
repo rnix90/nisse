@@ -83,3 +83,28 @@ DirectComposition (N-927q) stopped none of them.
 
 nisse's own side: the notice after a failure speaks of online games and anti-cheat for every program; and when nisse tries Fedora's Wine as the second engine, that one asks to download its own
 version of Mono, a question nobody should see. A Wine Mono of nisse's own (gap 1) leaves Fedora's version to Fedora's Wine.
+
+## Step 4: closing the gaps, .NET first (begun 2026-12-29)
+
+nisse has a Wine Mono of its own now (`packaging/rpm/nisse-wine-mono`), with WPF's real drawing part and six patches, and two more patches in its Wine. Every fix has a test program of nisse's own in
+`tools/wine/tests/net`, whose right answers come from .NET Framework on Windows (`build.sh` builds and runs them there).
+
+| Fix | Found with | Who else |
+|---|---|---|
+| The real drawing part of WPF (gap 1) | Affinity, G Hub | every program with WPF windows |
+| An object asked for with `ref` arrives (gap 2) | Power BI | programs that call Windows' COM functions |
+| The types of the Windows Runtime (gap 5), in one library to which Mono sends every such reference; what can be answered truthfully is, the rest says "class not registered" | Affinity, Power BI | programs with newer Windows features |
+| No deadlock between Mono's two locks when it compares signatures with C++ marks | Affinity, about one start in 20 | programs with C++ and .NET together |
+| Functions of an object in another application domain run where the object is, also when C++/CLI calls them | the database engine of Power BI | the same |
+| `CompareInfo.Version`; `WindowsIdentity.Impersonate` with no token | Power BI | few |
+| Wine: a native program that runs .NET inside itself gets its answers; a thread can act as the anonymous user | the database engine of Power BI | programs that host .NET |
+
+**Affinity** starts up to its sign-in. **Power BI Desktop** opens its window and its database engine (Microsoft Analysis Services) runs, but the window stays empty. What is missing for it:
+
+| Gap | What it is | Size |
+|---|---|---|
+| Its web view | the first program that cannot do without a real DirectComposition (N-927q) | very large |
+| `System.Data.OleDb` | how .NET programs talk to databases; Mono has only empty functions. Microsoft published the original under the MIT license | medium |
+| The check of a certificate chain by the program itself | Mono always answers no for the chain it hands out (`X509ChainImplBtls.Build`), and fails when revocation is to be checked. .NET asks Windows' own function; Mono should too | medium, with care |
+
+G Hub: Wine has no "wait completion packets". A Wine developer's version of them was closed without being merged (merge request 6911); whether nisse may take such a draft is a question for Bert.

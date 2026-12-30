@@ -43,3 +43,8 @@ Newest at the bottom.
 ## 2026-12-24 (N-910b): where the Surface kernel comes from
 
 The plan was to copy linux-surface's packages into nisse's own repository. Default used instead: a Surface installs them from linux-surface's own repository, with that project's key pinned, so nothing signed by anybody else is taken. Copies of a GPL kernel oblige nisse to host its full source as well (about 150 MB each time), and they would get security fixes later than the project's own users do. The cost: a Surface depends on that project's server being up when it is installed and updated. `tools/rpm/mirror-surface.sh` can still make the copy if that ever changes. Say so if you want the copy after all.
+
+## 2026-12-29 (N-927p): two questions from the work on the Windows programs
+
+- **The notice when a Windows program stops.** Your sentence of 2026-12-22 speaks of online games and anti-cheat, and it now also appears for QuickBooks, Affinity or an installer. Proposal: say it only when the program's own folder has an anti-cheat system in it, and otherwise "The program stopped with an error. Ask the AI to find out why." Default used until you answer: your sentence stays.
+- **A patch that Wine did not take.** G Hub needs "wait completion packets". A Wine developer wrote them (merge request 6911, about 1,700 lines, for programs made with React Native), and the request was closed in August without being merged. Your rules allow patches from newer Wine, from the o365-wine project, or of our own; this is none of them. Options: allow drafts by Wine's own developers after the same review, or I write our own from Microsoft's documentation. Default used until you answer: neither, G Hub waits.
