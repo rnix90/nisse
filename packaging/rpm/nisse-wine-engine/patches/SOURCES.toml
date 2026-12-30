@@ -496,12 +496,67 @@ engines = ["wine", "proton"]
 reviewed = "2026-12-30"
 
 [[patch]]
-file = "0045-mshtml-DocumentComplete-after-the-load-event.patch"
+file = "0045-mshtml-a-document-loaded-from-the-handler-of-DocumentComplete.patch"
 origin = "nisse"
 author = "nisse"
 license = "LGPL-2.1-or-later"
 why = "A .NET program that shows a text of its own in the old web page control never heard that it was there."
 needed_by = "programs with the WebBrowser control of .NET"
 test = "tools/wine/tests/net/webexternal.cs"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"
+
+[[patch]]
+file = "0046-mshtml-queryCommandSupported-and-queryCommandEnabled.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "The script of a page with an editor ended when it asked what the browser can do."
+needed_by = "Power BI Desktop (its dialogs for data)"
+test = "tools/wine/tests/net/oldpage.cs"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"
+
+[[patch]]
+file = "0047-mshtml-KeyboardEvent-char-and-the-names-of-keys.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Every key broke the script of a page that uses jQuery."
+needed_by = "Power BI Desktop (its dialogs for data)"
+test = "tools/wine/tests/net/oldpage.cs"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"
+
+[[patch]]
+file = "0048-jscript-read-or-call-a-member-of-a-page.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "A value of a page could not be read with a call that leaves open what it is."
+needed_by = "programs in Visual Basic and with dynamic in C#, with a web page of the old kind"
+test = "tools/wine/tests/net/latebound.cs"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"
+
+[[patch]]
+file = "0049-mshtml-the-caret-of-a-field-after-its-text-was-set.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "What was typed came out in the wrong order in a field that a script fills."
+needed_by = "Power BI Desktop (its table for data)"
+test = "tools/wine/tests/net/caret.cs"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"
+
+[[patch]]
+file = "0050-mshtml-what-a-script-can-do-with-a-textarea.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "The script of a page ended when it used a textarea."
+needed_by = "programs with a web page of the old kind"
+test = "tools/wine/tests/net/fields.cs"
 engines = ["wine", "proton"]
 reviewed = "2026-12-30"

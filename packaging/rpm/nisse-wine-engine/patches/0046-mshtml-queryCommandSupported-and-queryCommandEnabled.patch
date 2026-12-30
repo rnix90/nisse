@@ -1,0 +1,180 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: mshtml: Implement queryCommandSupported and queryCommandEnabled.
+
+document.queryCommandSupported("cut") threw "not implemented", which ended the script of every page with an editor in it (Monaco, and
+with it the dialogs of Power BI Desktop). The commands are those that Internet Explorer 11 says it supports, in every document mode.
+---
+--- a/dlls/mshtml/htmldoc.c
++++ b/dlls/mshtml/htmldoc.c
+@@ -1562,20 +1562,167 @@ static BOOL cmdid_from_string(const WCHAR *str, OLECMDID *cmdid)
+     return FALSE;
+ }
+ 
++/* all that Internet Explorer 11 says it supports, in every document mode, and when it says it can be done */
++static const struct {
++    const WCHAR *name;
++    enum {
++        COMMAND_ALWAYS,
++        COMMAND_EDITING,    /* where a text can be edited */
++        COMMAND_ASK,        /* Gecko knows, by what is selected */
++        COMMAND_SELECTION,  /* where something is selected, of which Gecko does not tell */
++        COMMAND_NEVER       /* needs something selected that we do not look for */
++    } enabled;
++} supported_commands[] = {
++    {L"2D-Position", COMMAND_EDITING},
++    {L"AbsolutePosition", COMMAND_NEVER},
++    {L"AutoUrlDetect", COMMAND_EDITING},
++    {L"BackColor", COMMAND_EDITING},
++    {L"BlockDirLTR", COMMAND_EDITING},
++    {L"Bold", COMMAND_EDITING},
++    {L"ClearAuthenticationCache", COMMAND_NEVER},
++    {L"Copy", COMMAND_SELECTION},
++    {L"CreateBookmark", COMMAND_NEVER},
++    {L"CreateLink", COMMAND_ASK},
++    {L"Cut", COMMAND_SELECTION},
++    {L"DefaultParagraphSeparator", COMMAND_EDITING},
++    {L"Delete", COMMAND_EDITING},
++    {L"FontName", COMMAND_EDITING},
++    {L"FontSize", COMMAND_EDITING},
++    {L"ForeColor", COMMAND_EDITING},
++    {L"FormatBlock", COMMAND_EDITING},
++    {L"HiliteColor", COMMAND_EDITING},
++    {L"Indent", COMMAND_EDITING},
++    {L"InsertButton", COMMAND_EDITING},
++    {L"InsertFieldset", COMMAND_EDITING},
++    {L"InsertHorizontalRule", COMMAND_EDITING},
++    {L"InsertIFrame", COMMAND_EDITING},
++    {L"InsertImage", COMMAND_EDITING},
++    {L"InsertInputButton", COMMAND_EDITING},
++    {L"InsertInputCheckbox", COMMAND_EDITING},
++    {L"InsertInputText", COMMAND_EDITING},
++    {L"InsertMarquee", COMMAND_EDITING},
++    {L"InsertOrderedList", COMMAND_EDITING},
++    {L"InsertParagraph", COMMAND_EDITING},
++    {L"InsertSelectDropdown", COMMAND_EDITING},
++    {L"InsertTextArea", COMMAND_EDITING},
++    {L"InsertUnorderedList", COMMAND_EDITING},
++    {L"Italic", COMMAND_EDITING},
++    {L"JustifyCenter", COMMAND_EDITING},
++    {L"JustifyFull", COMMAND_EDITING},
++    {L"JustifyLeft", COMMAND_EDITING},
++    {L"JustifyNone", COMMAND_EDITING},
++    {L"JustifyRight", COMMAND_EDITING},
++    {L"LiveResize", COMMAND_EDITING},
++    {L"ms-beginUndoUnit", COMMAND_EDITING},
++    {L"ms-clearUndoStack", COMMAND_EDITING},
++    {L"ms-endUndoUnit", COMMAND_EDITING},
++    {L"MultipleSelection", COMMAND_EDITING},
++    {L"Open", COMMAND_NEVER},
++    {L"Outdent", COMMAND_EDITING},
++    {L"Overwrite", COMMAND_EDITING},
++    {L"Paste", COMMAND_EDITING},
++    {L"PlayImage", COMMAND_NEVER},
++    {L"Print", COMMAND_NEVER},
++    {L"Redo", COMMAND_ASK},
++    {L"Refresh", COMMAND_ALWAYS},
++    {L"RemoveFormat", COMMAND_EDITING},
++    {L"SaveAs", COMMAND_ALWAYS},
++    {L"SelectAll", COMMAND_ALWAYS},
++    {L"SizeToControl", COMMAND_NEVER},
++    {L"Stop", COMMAND_ALWAYS},
++    {L"StrikeThrough", COMMAND_EDITING},
++    {L"Subscript", COMMAND_EDITING},
++    {L"Superscript", COMMAND_EDITING},
++    {L"Underline", COMMAND_EDITING},
++    {L"Undo", COMMAND_ASK},
++    {L"Unlink", COMMAND_ASK},
++    {L"Unselect", COMMAND_EDITING},
++};
++
++static int find_supported_command(const WCHAR *name)
++{
++    unsigned i;
++
++    for(i = 0; name && i < ARRAY_SIZE(supported_commands); i++) {
++        if(!wcsicmp(supported_commands[i].name, name))
++            return i;
++    }
++    return -1;
++}
++
++static BOOL has_selection(HTMLDocumentNode *doc)
++{
++    cpp_bool collapsed = TRUE;
++    nsISelection *selection;
++
++    if(!doc->html_document || NS_FAILED(nsIDOMHTMLDocument_GetSelection(doc->html_document, &selection)) || !selection)
++        return FALSE;
++    nsISelection_GetIsCollapsed(selection, &collapsed);
++    nsISelection_Release(selection);
++    return !collapsed;
++}
++
+ static HRESULT WINAPI HTMLDocument_queryCommandSupported(IHTMLDocument2 *iface, BSTR cmdID,
+         VARIANT_BOOL *pfRet)
+ {
+     HTMLDocumentNode *This = impl_from_IHTMLDocument2(iface);
+-    FIXME("(%p)->(%s %p)\n", This, debugstr_w(cmdID), pfRet);
+-    return E_NOTIMPL;
++
++    TRACE("(%p)->(%s %p)\n", This, debugstr_w(cmdID), pfRet);
++
++    if(!pfRet)
++        return E_POINTER;
++
++    *pfRet = variant_bool(find_supported_command(cmdID) >= 0);
++    return S_OK;
+ }
+ 
+ static HRESULT WINAPI HTMLDocument_queryCommandEnabled(IHTMLDocument2 *iface, BSTR cmdID,
+         VARIANT_BOOL *pfRet)
+ {
+     HTMLDocumentNode *This = impl_from_IHTMLDocument2(iface);
+-    FIXME("(%p)->(%s %p)\n", This, debugstr_w(cmdID), pfRet);
+-    return E_NOTIMPL;
++    const WCHAR *name;
++    nsAString nsname;
++    nsresult nsres;
++    cpp_bool enabled;
++    int i;
++
++    TRACE("(%p)->(%s %p)\n", This, debugstr_w(cmdID), pfRet);
++
++    if(!pfRet)
++        return E_POINTER;
++
++    if((i = find_supported_command(cmdID)) < 0)
++        return OLECMDERR_E_NOTSUPPORTED;
++
++    switch(supported_commands[i].enabled) {
++    case COMMAND_ALWAYS:
++        *pfRet = VARIANT_TRUE;
++        return S_OK;
++    case COMMAND_NEVER:
++        *pfRet = VARIANT_FALSE;
++        return S_OK;
++    case COMMAND_EDITING:
++        /* not every one is known to Gecko, but this one is, and possible wherever a text can be edited */
++        name = L"bold";
++        break;
++    case COMMAND_SELECTION:
++        *pfRet = variant_bool(has_selection(This));
++        return S_OK;
++    default:
++        name = supported_commands[i].name;
++        break;
++    }
++
++    *pfRet = VARIANT_FALSE;
++    if(!This->html_document)
++        return S_OK;
++
++    nsAString_InitDepend(&nsname, name);
++    nsres = nsIDOMHTMLDocument_QueryCommandEnabled(This->html_document, &nsname, &enabled);
++    nsAString_Finish(&nsname);
++    if(NS_SUCCEEDED(nsres))
++        *pfRet = variant_bool(enabled);
++    return S_OK;
+ }
+ 
+ static HRESULT WINAPI HTMLDocument_queryCommandState(IHTMLDocument2 *iface, BSTR cmdID,

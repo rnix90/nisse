@@ -1,0 +1,309 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: corlib: Call objects of COM by name.
+
+Type.InvokeMember with an object of COM threw NotImplementedException. It is how a program calls an object that it has no description
+of: a script for Office, and Power BI Desktop with the pages of its dialogs. The checks before it were there already.
+
+The answers of .NET Framework are in tools/wine/tests/net/latebound.windows.
+---
+--- a/mono/mcs/class/corlib/corlib.dll.sources
++++ b/mono/mcs/class/corlib/corlib.dll.sources
+@@ -386,6 +386,7 @@
+ System.Runtime.InteropServices/ManagedErrorInfo.cs
+ System.Runtime.InteropServices/Marshal.cs
+ System.Runtime.InteropServices/CCWReflect.cs
++System.Runtime.InteropServices/ComLateBinding.cs
+ System.Runtime.InteropServices/MarshalAsAttribute.cs
+ System.Runtime.InteropServices/RegistrationClassContext.cs
+ ../../../external/corefx/src/System.Runtime.InteropServices/src/System/Runtime/InteropServices/RegistrationConnectionType.cs
+--- a/mono/mcs/class/referencesource/mscorlib/system/rttype.cs
++++ b/mono/mcs/class/referencesource/mscorlib/system/rttype.cs
+@@ -4704,7 +4704,7 @@
+                     throw new ArgumentException(Environment.GetResourceString("Arg_COMPropSetPut"), "bindingFlags");
+                 #endregion
+ 
+-#if FEATURE_REMOTING
++#if FEATURE_REMOTING && !MONO // an object of COM may be a proxy here, and that is no difference
+                 if(!RemotingServices.IsTransparentProxy(target))
+ #endif
+                 {
+@@ -4712,7 +4712,8 @@
+                     if (name == null)
+                         throw new ArgumentNullException("name");
+ #if MONO
+-                    throw new NotImplementedException ();
++                    return ComLateBinding.Invoke(name, bindingFlags, target, providedArgs, modifiers == null || modifiers.Length == 0 ? null : modifiers[0].IsByRefArray,
++                                                 culture == null ? 0x0409 : culture.LCID, namedParams);
+ #else
+                     bool[] isByRef = modifiers == null ? null : modifiers[0].IsByRefArray;
+                     
+@@ -4723,7 +4724,7 @@
+ #endif
+                     #endregion
+                 }
+-#if FEATURE_REMOTING
++#if FEATURE_REMOTING && !MONO
+                 else
+                 {
+ #if MONO
+--- a/mono/external/corefx/src/Common/src/CoreLib/System/Reflection/ParameterModifier.cs
++++ b/mono/external/corefx/src/Common/src/CoreLib/System/Reflection/ParameterModifier.cs
+@@ -28,7 +28,7 @@
+             }
+         }
+ 
+-#if CORECLR
++#if CORECLR || MONO
+         internal bool[] IsByRefArray => _byRef;
+ #endif
+     }
+--- /dev/null
++++ b/mono/mcs/class/corlib/System.Runtime.InteropServices/ComLateBinding.cs
+@@ -0,0 +1,247 @@
++// Calls of objects of COM by name: Type.InvokeMember (nisse, N-927p)
++// SPDX-License-Identifier: MIT
++#if !DISABLE_COM
++using System.Globalization;
++using System.IO;
++using System.Reflection;
++
++namespace System.Runtime.InteropServices
++{
++	// What a program does that has no description of the object: a script for Office, or Power BI Desktop with the pages of its dialogs.
++	static unsafe class ComLateBinding
++	{
++		[ComImport, Guid ("00020400-0000-0000-C000-000000000046"), InterfaceType (ComInterfaceType.InterfaceIsIUnknown)]
++		interface IDispatchByPointer
++		{
++			[PreserveSig] int GetTypeInfoCount (out int count);
++			[PreserveSig] int GetTypeInfo (int index, int lcid, out IntPtr info);
++			[PreserveSig] int GetIDsOfNames (Guid* riid, IntPtr* names, int count, int lcid, int* ids);
++			[PreserveSig] int Invoke (int id, Guid* riid, int lcid, short flags, DispParams* parameters, IntPtr result, ExcepInfo* exception, int* argument);
++		}
++
++		struct DispParams {
++			public IntPtr args;
++			public int* named;
++			public int count, namedCount;
++		}
++
++		struct ExcepInfo {
++			public short code, reserved;
++			public IntPtr source, description, helpFile;
++			public int helpContext;
++			public IntPtr reserved2, deferredFillIn;
++			public int scode;
++		}
++
++		const int DISPID_VALUE = 0, DISPID_PROPERTYPUT = -3, Method = 1, Get = 2, Put = 4, PutRef = 8;
++		const int DISP_E_MEMBERNOTFOUND = unchecked ((int) 0x80020003), DISP_E_PARAMNOTFOUND = unchecked ((int) 0x80020004), DISP_E_EXCEPTION = unchecked ((int) 0x80020009), DISP_E_BADPARAMCOUNT = unchecked ((int) 0x8002000E);
++
++		static int VariantSize {
++			get { return IntPtr.Size == 8 ? 24 : 16; }
++		}
++
++		internal static object Invoke (string name, BindingFlags flags, object target, object[] args, bool[] byRef, int lcid, string[] names)
++		{
++			var dispatch = target as IDispatchByPointer;
++			if (dispatch == null)
++				throw new TargetException ("The object does not implement IDispatch.");
++
++			int count = args != null ? args.Length : 0, named = names != null ? names.Length : 0;
++			int* ids = stackalloc int [named + 1];
++			FindIDs (dispatch, name, names, lcid, ids);
++
++			int how = 0;
++			if ((flags & BindingFlags.InvokeMethod) != 0)
++				how |= Method;
++			if ((flags & BindingFlags.GetProperty) != 0)
++				how |= Get;
++			if ((flags & (BindingFlags.SetProperty | BindingFlags.PutDispProperty)) != 0)
++				how |= Put;
++			if ((flags & (BindingFlags.SetProperty | BindingFlags.PutRefDispProperty)) != 0)
++				how |= PutRef;
++			bool put = (how & (Put | PutRef)) != 0;
++
++			// the arguments, last one first, but those with names before all others; what a reference points to comes after them
++			int size = VariantSize, namedCount = named;
++			byte* variants = stackalloc byte [size * (2 * count + 1)];
++			for (int i = 0; i < size * (2 * count + 1); i++)
++				variants [i] = 0;
++			byte* values = variants + size * count, result = variants + size * 2 * count;
++			int* namedIDs = stackalloc int [named + 1];
++			int converted = 0;
++			var info = new ExcepInfo ();
++			int hr, wrong = 0;
++			object back;
++
++			try {
++				for (; converted < count; converted++) {
++					int at = converted < named ? converted : count - 1 - (converted - named);
++					byte* v = variants + size * at;
++					if (byRef != null && converted < byRef.Length && byRef [converted]) {
++						byte* value = values + size * at;
++						Fill (value, args [converted]);
++						*(short*) v = (short) (VarEnum.VT_VARIANT | VarEnum.VT_BYREF);
++						*(IntPtr*) (v + 8) = (IntPtr) value;
++					} else
++						Fill (v, args [converted]);
++				}
++				for (int i = 0; i < named; i++)
++					namedIDs [i] = ids [i + 1];
++				if (put && named == 0) {
++					namedIDs [0] = DISPID_PROPERTYPUT;
++					namedCount = 1;
++				}
++
++				var parameters = new DispParams { args = count != 0 ? (IntPtr) variants : IntPtr.Zero, count = count, named = namedCount != 0 ? namedIDs : null, namedCount = namedCount };
++				Guid none = Guid.Empty;
++				hr = dispatch.Invoke (ids [0], &none, lcid, (short) how, &parameters, put ? IntPtr.Zero : (IntPtr) result, &info, &wrong);
++
++				// not every object expects to be told of both ways to set a property at once
++				if (hr == DISP_E_MEMBERNOTFOUND && how == (Put | PutRef)) {
++					var type = (VarEnum) (*(short*) variants);
++					hr = dispatch.Invoke (ids [0], &none, lcid, (short) (type == VarEnum.VT_DISPATCH || type == VarEnum.VT_UNKNOWN ? PutRef : Put), &parameters, IntPtr.Zero, &info, &wrong);
++				}
++				if (hr < 0)
++					throw new TargetInvocationException (ExceptionFor (hr, dispatch, ref info));
++
++				if (byRef != null) {
++					for (int i = 0; i < count && i < byRef.Length; i++) {
++						if (byRef [i])
++							args [i] = Marshal.GetObjectForNativeVariant ((IntPtr) (values + size * (i < named ? i : count - 1 - (i - named))));
++					}
++				}
++				back = Marshal.GetObjectForNativeVariant ((IntPtr) result);
++			} finally {
++				for (int i = 0; i < 2 * count + 1; i++) {
++					// a reference has nothing of its own
++					if ((*(short*) (variants + size * i) & (short) VarEnum.VT_BYREF) == 0)
++						((Variant*) (variants + size * i))->Clear ();
++				}
++				Marshal.FreeBSTR (info.source);
++				Marshal.FreeBSTR (info.description);
++				Marshal.FreeBSTR (info.helpFile);
++			}
++			return back;
++		}
++
++		static void Fill (byte* variant, object value)
++		{
++			if (value is Missing) {
++				*(short*) variant = (short) VarEnum.VT_ERROR;
++				*(int*) (variant + 8) = DISP_E_PARAMNOTFOUND;
++			} else
++				Marshal.GetNativeVariantForObject (value, (IntPtr) variant);
++		}
++
++		static void FindIDs (IDispatchByPointer dispatch, string name, string[] names, int lcid, int* ids)
++		{
++			const string byID = "[DISPID=";
++
++			int named = names != null ? names.Length : 0;
++			if (named == 0) {
++				if (name.Length == 0) {
++					ids [0] = DISPID_VALUE;
++					return;
++				}
++				if (name.StartsWith (byID, StringComparison.OrdinalIgnoreCase) && name.EndsWith ("]", StringComparison.Ordinal) &&
++				    int.TryParse (name.Substring (byID.Length, name.Length - byID.Length - 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out ids [0]))
++					return;
++			}
++
++			IntPtr* native = stackalloc IntPtr [named + 1];
++			for (int i = 0; i <= named; i++)
++				native [i] = IntPtr.Zero;
++			try {
++				for (int i = 0; i <= named; i++)
++					native [i] = Marshal.StringToCoTaskMemUni (i == 0 ? name : names [i - 1]);
++				Guid none = Guid.Empty;
++				int hr = dispatch.GetIDsOfNames (&none, native, named + 1, lcid, ids);
++				if (hr < 0)
++					throw new COMException (MessageFor (hr), hr);
++			} finally {
++				for (int i = 0; i <= named; i++)
++					Marshal.FreeCoTaskMem (native [i]);
++			}
++		}
++
++		static string Take (IntPtr text)
++		{
++			return text != IntPtr.Zero ? Marshal.PtrToStringBSTR (text) : null;
++		}
++
++		static Exception ExceptionFor (int hr, object dispatch, ref ExcepInfo info)
++		{
++			if (hr == DISP_E_BADPARAMCOUNT)
++				return new TargetParameterCountException ();
++			if (hr != DISP_E_EXCEPTION)
++				return new COMException (MessageFor (hr), hr);
++
++			if (info.deferredFillIn != IntPtr.Zero) {
++				fixed (ExcepInfo* p = &info)
++					((DeferredFillIn) Marshal.GetDelegateForFunctionPointer (info.deferredFillIn, typeof (DeferredFillIn))) ((IntPtr) p);
++			}
++
++			// an old kind of object has a number of 16 bits, which is one of Visual Basic
++			int code = info.scode != 0 ? info.scode : info.code != 0 ? unchecked ((int) 0x800A0000) | (ushort) info.code : DISP_E_EXCEPTION;
++			string message = Take (info.description);
++			if (string.IsNullOrEmpty (message))
++				message = "Exception from HRESULT: 0x" + code.ToString ("X8", CultureInfo.InvariantCulture);
++
++			var e = ForVisualBasic (code, message) ?? Known (code, message) ?? new COMException (message, code);
++			e.SetErrorCode (code);
++			e.Source = Take (info.source);
++			string help = Take (info.helpFile);
++			if (!string.IsNullOrEmpty (help))
++				e.HelpLink = info.helpContext != 0 ? help + "#" + info.helpContext.ToString (CultureInfo.InvariantCulture) : help;
++			return e;
++		}
++
++		[DllImport ("kernel32.dll", CharSet = CharSet.Unicode)]
++		static extern int FormatMessageW (int flags, IntPtr source, int id, int language, char* text, int size, IntPtr arguments);
++
++		internal static string MessageFor (int hr)
++		{
++			const int IgnoreInserts = 0x200, FromSystem = 0x1000;
++
++			string number = "Exception from HRESULT: 0x" + hr.ToString ("X8", CultureInfo.InvariantCulture);
++			char* text = stackalloc char [512];
++			int length = Environment.IsRunningOnWindows ? FormatMessageW (FromSystem | IgnoreInserts, IntPtr.Zero, hr, 0, text, 512, IntPtr.Zero) : 0;
++			return length > 0 ? new string (text, 0, length).Trim () + " (" + number + ")" : number;
++		}
++
++		[UnmanagedFunctionPointer (CallingConvention.StdCall)]
++		delegate int DeferredFillIn (IntPtr info);
++
++		// the numbers of errors of Visual Basic that .NET has a class for
++		static Exception ForVisualBasic (int code, string message)
++		{
++			if ((code & 0xffff0000) != 0x800A0000)
++				return null;
++			switch (code & 0xffff) {
++			case 6: return new OverflowException (message);
++			case 7: return new OutOfMemoryException (message);
++			case 11: return new DivideByZeroException (message);
++			case 28: return new StackOverflowException (message);
++			case 53: return new FileNotFoundException (message);
++			case 57: return new IOException (message);
++			case 75: return new IOException (message);
++			case 76: return new DirectoryNotFoundException (message);
++			}
++			return null;
++		}
++
++		static Exception Known (int code, string message)
++		{
++			var known = Marshal.GetExceptionForHR (code);
++			if (known == null || known is COMException)
++				return null;
++			// one of the same class with the text of the object
++			try {
++				return (Exception) Activator.CreateInstance (known.GetType (), message);
++			} catch (MissingMethodException) {
++				return known;
++			}
++		}
++	}
++}
++#endif

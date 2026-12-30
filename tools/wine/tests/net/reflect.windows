@@ -1,0 +1,200 @@
+      GetProperties Instance, Static, Public
+      GetFields Instance, Static, Public
+      GetMethods Instance, Static, Public
+QI IDispatch 00000000
+QI IDispatchEx 00000000
+  GetIDsOfNames Answer
+    00000000 id#1
+  GetIDsOfNames answer
+    00000000 id#1
+  GetIDsOfNames Add
+    00000000 id#2
+  GetIDsOfNames Name
+    00000000 id#3
+  GetIDsOfNames Field
+    00000000 id#4
+  GetIDsOfNames Fixed
+    00000000 id#5
+  GetIDsOfNames Missing
+      GetProperties Instance, Static, Public
+      GetFields Instance, Static, Public
+      GetMethods Instance, Static, Public
+    80020006 -1
+  GetIDsOfNames Add,a,b
+    00000000 id#2,0,id#6
+  GetTypeInfoCount 00000000 1
+  method
+      InvokeMember Answer InvokeMethod, OptionalParamBinding target this args [] mod null culture en-US named null
+    00000000 Int32 42
+  method or get
+      InvokeMember Answer InvokeMethod, GetProperty, OptionalParamBinding target this args [] mod null culture en-US named null
+    00000000 Int32 42
+  get of a method
+      InvokeMember Answer GetProperty, OptionalParamBinding target this args [] mod null culture en-US named null
+    00000000 Int32 42
+  with arguments
+      InvokeMember Add InvokeMethod, OptionalParamBinding target this args [Int32 2, Int32 3] mod null culture en-US named null
+    00000000 Int32 5
+  that throws
+      InvokeMember Add InvokeMethod, OptionalParamBinding target this args [String a, String b] mod null culture en-US named null
+    80131509 null
+  get
+      InvokeMember Name GetProperty, OptionalParamBinding target this args [] mod null culture en-US named null
+    00000000 String nisse
+  put
+      InvokeMember Name PutDispProperty, OptionalParamBinding target this args [String new] mod null culture en-US named null
+    00000000 String nisse
+  putref
+      InvokeMember Name PutRefDispProperty, OptionalParamBinding target this args [String new] mod null culture en-US named null
+    00000000 String nisse
+  get a field
+      InvokeMember Field GetProperty, OptionalParamBinding target this args [] mod null culture en-US named null
+    00000000 null
+  a field set
+      InvokeMember Field PutDispProperty, OptionalParamBinding target this args [Int32 7] mod null culture en-US named null
+    00000000 null
+  fixed
+      InvokeMember Fixed InvokeMethod, OptionalParamBinding target this args [] mod null culture en-US named null
+    00000000 null
+  an unknown id
+      InvokeMember [DISPID=99999] InvokeMethod, OptionalParamBinding target this args [] mod null culture en-US named null
+    00000000 null
+  id 0
+      InvokeMember [DISPID=0] InvokeMethod, GetProperty, OptionalParamBinding target this args [] mod null culture en-US named null
+    00000000 null
+  too few
+      InvokeMember Add InvokeMethod, OptionalParamBinding target this args [Int32 2] mod null culture en-US named null
+    80131508 null
+IDispatchEx
+  GetDispID Answer 1
+    00000000 id#1
+  GetDispID answer 1
+      GetProperties Instance, Static, Public
+      GetFields Instance, Static, Public
+      GetMethods Instance, Static, Public
+    80020006 -1
+  GetDispID New 1
+      GetProperties Instance, Static, Public
+      GetFields Instance, Static, Public
+      GetMethods Instance, Static, Public
+    80020006 -1
+  GetDispID Answer 8
+    00000000 id#1
+  GetDispID answer 8
+    00000000 id#1
+  GetDispID New 8
+      GetProperties Instance, Static, Public
+      GetFields Instance, Static, Public
+      GetMethods Instance, Static, Public
+    80020006 -1
+  GetDispID Answer 3
+    00000000 id#1
+  GetDispID answer 3
+      GetProperties Instance, Static, Public
+      GetFields Instance, Static, Public
+      GetMethods Instance, Static, Public
+    80004001 -1
+  GetDispID New 3
+      GetProperties Instance, Static, Public
+      GetFields Instance, Static, Public
+      GetMethods Instance, Static, Public
+    80004001 -1
+  GetDispID Answer 10
+    00000000 id#1
+  GetDispID answer 10
+    00000000 id#1
+  GetDispID New 10
+      GetProperties Instance, Static, Public
+      GetFields Instance, Static, Public
+      GetMethods Instance, Static, Public
+    80004001 -1
+  InvokeEx method
+      InvokeMember Answer InvokeMethod, OptionalParamBinding target this args [] mod null culture en-US named null
+    00000000 Int32 42
+  InvokeEx with arguments
+      InvokeMember Add InvokeMethod, OptionalParamBinding target this args [Int32 2, Int32 3] mod null culture en-US named null
+    00000000 Int32 5
+  InvokeEx construct
+    80070057 null
+  GetMemberName
+    00000000 Answer
+      GetProperties Instance, Static, Public
+      GetFields Instance, Static, Public
+      GetMethods Instance, Static, Public
+    80020003 
+  GetNextDispID
+    00000000 id#3 Name
+    00000000 id#4 Field
+    00000000 id#1 Answer
+    00000000 id#2 Add
+    00000000 id#5 Fixed
+      GetProperties Instance, Static, Public
+      GetFields Instance, Static, Public
+      GetMethods Instance, Static, Public
+    00000001 -1 
+  DeleteMemberByDispID 80004001
+  DeleteMemberByName 80004001
+  GetMemberProperties 00000000 2a25
+  GetNameSpaceParent 80004001 0
+      GetProperties Instance, Static, Public
+      GetFields Instance, Static, Public
+      GetMethods Instance, Static, Public
+QI IDispatch 00000000
+QI IDispatchEx 00000000
+  GetIDsOfNames Answer
+    00000000 id#1
+  GetIDsOfNames Add
+    00000000 id#2
+  GetIDsOfNames Name
+    00000000 id#3
+  GetIDsOfNames Field
+    00000000 id#4
+  GetIDsOfNames Fixed
+    00000000 id#5
+  TargetInvocationException
+      InvokeMember Name GetProperty, OptionalParamBinding target this args [] mod null culture en-US named null
+    80020009 null 'inner text' 80070057
+  MissingMemberException
+      InvokeMember Field GetProperty, OptionalParamBinding target this args [] mod null culture en-US named null
+      GetProperties Instance, Static, Public
+      GetFields Instance, Static, Public
+      GetMethods Instance, Static, Public
+    80020003 null
+  COMException
+      InvokeMember Fixed InvokeMethod, OptionalParamBinding target this args [] mod null culture en-US named null
+    80041234 null
+  GetMemberProperties 00000000 292a
+  GetMemberProperties 00000000 2a25
+  GetMemberProperties 00000000 2a25
+      GetProperties Instance, Static, Public
+      GetFields Instance, Static, Public
+      GetMethods Instance, Static, Public
+  of an unknown 80020003 0
+  mask 1 00000000 1
+      InvokeMember Answer InvokeMethod, OptionalParamBinding target this args [Int32 5] mod null culture en-US named null
+  by reference 00000000 result vt 3 back 5
+      InvokeMember Add InvokeMethod, OptionalParamBinding target this args [Missing System.Reflection.Missing] mod null culture en-US named null
+  a named one
+      InvokeMember Add InvokeMethod, OptionalParamBinding target this args [Int32 1, Int32 2] mod null culture en-US named b
+    00000000
+  lcid 0
+      InvokeMember Answer InvokeMethod, OptionalParamBinding target this args [] mod null culture en-US named null
+    00000000
+  lcid 1031
+      InvokeMember Answer InvokeMethod, OptionalParamBinding target this args [] mod null culture de-DE named null
+    00000000
+  lcid 2048
+      InvokeMember Answer InvokeMethod, OptionalParamBinding target this args [] mod null culture en-US named null
+    00000000
+  lcid 16382
+    80070057
+  flags 0
+      InvokeMember Answer OptionalParamBinding target this args [] mod null culture en-US named null
+    00000000
+  flags 4
+    8002000e
+  flags 12
+    8002000e
+  flags 16
+      InvokeMember Answer OptionalParamBinding target this args [] mod null culture en-US named null
+    00000000

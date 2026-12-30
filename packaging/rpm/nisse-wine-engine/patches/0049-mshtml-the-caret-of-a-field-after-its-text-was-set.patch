@@ -1,0 +1,437 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: mshtml: Put the caret where Internet Explorer has it when a script sets the text of a field.
+
+In a field that was empty the caret stayed before the new text, so the next key was written before the first: 10 became 01 in the table of
+Power BI Desktop. When there was a selection it goes to the start.
+
+A textarea has selectionStart, selectionEnd and setSelectionRange (IHTMLTextAreaElement2) too, and no field has them before mode 9.
+---
+--- a/dlls/mshtml/htmlelemcol.c
++++ b/dlls/mshtml/htmlelemcol.c
+@@ -596,6 +596,21 @@ IHTMLElementCollection *create_collection_from_htmlcol(nsIDOMHTMLCollection *nsc
+     return HTMLElementCollection_Create(buf.buf, buf.len, owner);
+ }
+ 
++/* whether the element has the focus in its document */
++BOOL is_active_element(HTMLElement *elem)
++{
++    HTMLDocumentNode *doc = elem->node.doc;
++    nsIDOMElement *active = NULL;
++    BOOL ret;
++
++    if(!elem->dom_element || !doc || !doc->dom_document ||
++       NS_FAILED(nsIDOMDocument_GetActiveElement(doc->dom_document, &active)) || !active)
++        return FALSE;
++    ret = active == elem->dom_element;
++    nsIDOMElement_Release(active);
++    return ret;
++}
++
+ HRESULT get_elem_source_index(HTMLElement *elem, LONG *ret)
+ {
+     elem_vector_t buf = {NULL, 0, 8};
+--- a/dlls/mshtml/htmlinput.c
++++ b/dlls/mshtml/htmlinput.c
+@@ -94,19 +94,56 @@ static HRESULT WINAPI HTMLInputElement_get_type(IHTMLInputElement *iface, BSTR *
+     return return_nsstr(nsres, &type_str, p);
+ }
+ 
++static void set_input_text(HTMLInputElement *This, const nsAString *text)
++{
++    LONG start = 0, end = 0;
++    nsAString old, new, none;
++    nsresult nsres;
++    UINT32 old_len, len;
++    BOOL changed;
++
++    /* a script that sets the text finds the caret where Internet Explorer leaves it: at the start when there was a
++     * selection, else at the end of the text. Gecko only does the second, and not in a field that was empty. */
++    nsAString_Init(&old, NULL);
++    nsAString_Init(&new, NULL);
++    nsAString_InitDepend(&none, L"none");
++    nsIDOMHTMLInputElement_GetValue(This->nsinput, &old);
++    /* asking for the selection of a field without the focus would already move its caret */
++    if(!is_active_element(&This->element) ||
++       NS_FAILED(nsIDOMHTMLInputElement_GetSelectionStart(This->nsinput, &start)) ||
++       NS_FAILED(nsIDOMHTMLInputElement_GetSelectionEnd(This->nsinput, &end)))
++        start = end = -1;
++
++    nsres = nsIDOMHTMLInputElement_SetValue(This->nsinput, text);
++    if(NS_FAILED(nsres))
++        ERR("SetValue failed: %08lx\n", nsres);
++    else if(start != -1) {
++        const PRUnichar *old_str, *new_str;
++
++        nsIDOMHTMLInputElement_GetValue(This->nsinput, &new);
++        old_len = nsAString_GetData(&old, &old_str);
++        len = nsAString_GetData(&new, &new_str);
++        changed = old_len != len || memcmp(old_str, new_str, len * sizeof(*new_str));
++        if(changed && start != end)
++            nsIDOMHTMLInputElement_SetSelectionRange(This->nsinput, 0, 0, &none);
++        else if(changed && !old_len)
++            nsIDOMHTMLInputElement_SetSelectionRange(This->nsinput, len, len, &none);
++    }
++    nsAString_Finish(&old);
++    nsAString_Finish(&new);
++    nsAString_Finish(&none);
++}
++
+ static HRESULT WINAPI HTMLInputElement_put_value(IHTMLInputElement *iface, BSTR v)
+ {
+     HTMLInputElement *This = impl_from_IHTMLInputElement(iface);
+     nsAString val_str;
+-    nsresult nsres;
+ 
+     TRACE("(%p)->(%s)\n", This, debugstr_w(v));
+ 
+     nsAString_InitDepend(&val_str, v);
+-    nsres = nsIDOMHTMLInputElement_SetValue(This->nsinput, &val_str);
++    set_input_text(This, &val_str);
+     nsAString_Finish(&val_str);
+-    if(NS_FAILED(nsres))
+-        ERR("SetValue failed: %08lx\n", nsres);
+ 
+     return S_OK;
+ }
+@@ -1453,7 +1490,8 @@ static void HTMLInputElement_init_dispex_info(dispex_data_t *info, compat_mode_t
+         {DISPID_UNKNOWN}
+     };
+     dispex_info_add_interface(info, IHTMLInputElement_tid, input_hooks);
+-    dispex_info_add_interface(info, IHTMLInputTextElement2_tid, inputtext_hooks);
++    if(mode >= COMPAT_MODE_IE9)
++        dispex_info_add_interface(info, IHTMLInputTextElement2_tid, inputtext_hooks);
+     if(mode >= COMPAT_MODE_IE10)
+         dispex_info_add_interface(info, IWineHTMLInputPrivate_tid, NULL);
+ 
+--- a/dlls/mshtml/htmltextarea.c
++++ b/dlls/mshtml/htmltextarea.c
+@@ -37,6 +37,7 @@ struct HTMLTextAreaElement {
+     HTMLElement element;
+ 
+     IHTMLTextAreaElement IHTMLTextAreaElement_iface;
++    IHTMLTextAreaElement2 IHTMLTextAreaElement2_iface;
+     IWineHTMLTextAreaPrivate IWineHTMLTextAreaPrivate_iface;
+ 
+     nsIDOMHTMLTextAreaElement *nstextarea;
+@@ -62,6 +63,47 @@ static HRESULT WINAPI HTMLTextAreaElement_get_type(IHTMLTextAreaElement *iface,
+     return S_OK;
+ }
+ 
++static nsresult set_textarea_text(HTMLTextAreaElement *This, const nsAString *text)
++{
++    LONG start = 0, end = 0;
++    nsAString old, new, none;
++    nsresult nsres;
++    UINT32 old_len, len;
++    BOOL changed;
++
++    /* a script that sets the text finds the caret where Internet Explorer leaves it: at the start when there was a
++     * selection, else at the end of the text. Gecko only does the second, and not in a field that was empty. */
++    nsAString_Init(&old, NULL);
++    nsAString_Init(&new, NULL);
++    nsAString_InitDepend(&none, L"none");
++    nsIDOMHTMLTextAreaElement_GetValue(This->nstextarea, &old);
++    /* asking for the selection of a field without the focus would already move its caret */
++    if(!is_active_element(&This->element) ||
++       NS_FAILED(nsIDOMHTMLTextAreaElement_GetSelectionStart(This->nstextarea, &start)) ||
++       NS_FAILED(nsIDOMHTMLTextAreaElement_GetSelectionEnd(This->nstextarea, &end)))
++        start = end = -1;
++
++    nsres = nsIDOMHTMLTextAreaElement_SetValue(This->nstextarea, text);
++    if(NS_FAILED(nsres))
++        ERR("SetValue failed: %08lx\n", nsres);
++    else if(start != -1) {
++        const PRUnichar *old_str, *new_str;
++
++        nsIDOMHTMLTextAreaElement_GetValue(This->nstextarea, &new);
++        old_len = nsAString_GetData(&old, &old_str);
++        len = nsAString_GetData(&new, &new_str);
++        changed = old_len != len || memcmp(old_str, new_str, len * sizeof(*new_str));
++        if(changed && start != end)
++            nsIDOMHTMLTextAreaElement_SetSelectionRange(This->nstextarea, 0, 0, &none);
++        else if(changed && !old_len)
++            nsIDOMHTMLTextAreaElement_SetSelectionRange(This->nstextarea, len, len, &none);
++    }
++    nsAString_Finish(&old);
++    nsAString_Finish(&new);
++    nsAString_Finish(&none);
++    return nsres;
++}
++
+ static HRESULT WINAPI HTMLTextAreaElement_put_value(IHTMLTextAreaElement *iface, BSTR v)
+ {
+     HTMLTextAreaElement *This = impl_from_IHTMLTextAreaElement(iface);
+@@ -71,14 +113,9 @@ static HRESULT WINAPI HTMLTextAreaElement_put_value(IHTMLTextAreaElement *iface,
+     TRACE("(%p)->(%s)\n", This, debugstr_w(v));
+ 
+     nsAString_InitDepend(&value_str, v);
+-    nsres = nsIDOMHTMLTextAreaElement_SetValue(This->nstextarea, &value_str);
++    nsres = set_textarea_text(This, &value_str);
+     nsAString_Finish(&value_str);
+-    if(NS_FAILED(nsres)) {
+-        ERR("SetValue failed: %08lx\n", nsres);
+-        return E_FAIL;
+-    }
+-
+-    return S_OK;
++    return NS_FAILED(nsres) ? E_FAIL : S_OK;
+ }
+ 
+ static HRESULT WINAPI HTMLTextAreaElement_get_value(IHTMLTextAreaElement *iface, BSTR *p)
+@@ -356,6 +393,113 @@ static const IHTMLTextAreaElementVtbl HTMLTextAreaElementVtbl = {
+     HTMLTextAreaElement_createTextRange
+ };
+ 
++static inline HTMLTextAreaElement *impl_from_IHTMLTextAreaElement2(IHTMLTextAreaElement2 *iface)
++{
++    return CONTAINING_RECORD(iface, HTMLTextAreaElement, IHTMLTextAreaElement2_iface);
++}
++
++DISPEX_IDISPATCH_IMPL(HTMLTextAreaElement2, IHTMLTextAreaElement2,
++                      impl_from_IHTMLTextAreaElement2(iface)->element.node.event_target.dispex)
++
++static HRESULT WINAPI HTMLTextAreaElement2_put_selectionStart(IHTMLTextAreaElement2 *iface, LONG v)
++{
++    HTMLTextAreaElement *This = impl_from_IHTMLTextAreaElement2(iface);
++    nsresult nsres;
++
++    TRACE("(%p)->(%ld)\n", This, v);
++
++    nsres = nsIDOMHTMLTextAreaElement_SetSelectionStart(This->nstextarea, v);
++    if(NS_FAILED(nsres)) {
++        ERR("SetSelectionStart failed: %08lx\n", nsres);
++        return E_FAIL;
++    }
++    return S_OK;
++}
++
++static HRESULT WINAPI HTMLTextAreaElement2_get_selectionStart(IHTMLTextAreaElement2 *iface, LONG *p)
++{
++    HTMLTextAreaElement *This = impl_from_IHTMLTextAreaElement2(iface);
++    nsresult nsres;
++    LONG pos;
++
++    TRACE("(%p)->(%p)\n", This, p);
++
++    nsres = nsIDOMHTMLTextAreaElement_GetSelectionStart(This->nstextarea, &pos);
++    if(NS_FAILED(nsres)) {
++        ERR("GetSelectionStart failed: %08lx\n", nsres);
++        return E_FAIL;
++    }
++
++    *p = pos;
++    return S_OK;
++}
++
++static HRESULT WINAPI HTMLTextAreaElement2_put_selectionEnd(IHTMLTextAreaElement2 *iface, LONG v)
++{
++    HTMLTextAreaElement *This = impl_from_IHTMLTextAreaElement2(iface);
++    nsresult nsres;
++
++    TRACE("(%p)->(%ld)\n", This, v);
++
++    nsres = nsIDOMHTMLTextAreaElement_SetSelectionEnd(This->nstextarea, v);
++    if(NS_FAILED(nsres)) {
++        ERR("SetSelectionEnd failed: %08lx\n", nsres);
++        return E_FAIL;
++    }
++    return S_OK;
++}
++
++static HRESULT WINAPI HTMLTextAreaElement2_get_selectionEnd(IHTMLTextAreaElement2 *iface, LONG *p)
++{
++    HTMLTextAreaElement *This = impl_from_IHTMLTextAreaElement2(iface);
++    nsresult nsres;
++    LONG pos;
++
++    TRACE("(%p)->(%p)\n", This, p);
++
++    nsres = nsIDOMHTMLTextAreaElement_GetSelectionEnd(This->nstextarea, &pos);
++    if(NS_FAILED(nsres)) {
++        ERR("GetSelectionEnd failed: %08lx\n", nsres);
++        return E_FAIL;
++    }
++
++    *p = pos;
++    return S_OK;
++}
++
++static HRESULT WINAPI HTMLTextAreaElement2_setSelectionRange(IHTMLTextAreaElement2 *iface, LONG start, LONG end)
++{
++    HTMLTextAreaElement *This = impl_from_IHTMLTextAreaElement2(iface);
++    nsAString none_str;
++    nsresult nsres;
++
++    TRACE("(%p)->(%ld %ld)\n", This, start, end);
++
++    nsAString_InitDepend(&none_str, L"none");
++    nsres = nsIDOMHTMLTextAreaElement_SetSelectionRange(This->nstextarea, start, end, &none_str);
++    nsAString_Finish(&none_str);
++    if(NS_FAILED(nsres)) {
++        ERR("SetSelectionRange failed: %08lx\n", nsres);
++        return E_FAIL;
++    }
++    return S_OK;
++}
++
++static const IHTMLTextAreaElement2Vtbl HTMLTextAreaElement2Vtbl = {
++    HTMLTextAreaElement2_QueryInterface,
++    HTMLTextAreaElement2_AddRef,
++    HTMLTextAreaElement2_Release,
++    HTMLTextAreaElement2_GetTypeInfoCount,
++    HTMLTextAreaElement2_GetTypeInfo,
++    HTMLTextAreaElement2_GetIDsOfNames,
++    HTMLTextAreaElement2_Invoke,
++    HTMLTextAreaElement2_put_selectionStart,
++    HTMLTextAreaElement2_get_selectionStart,
++    HTMLTextAreaElement2_put_selectionEnd,
++    HTMLTextAreaElement2_get_selectionEnd,
++    HTMLTextAreaElement2_setSelectionRange
++};
++
+ static inline HTMLTextAreaElement *impl_from_IWineHTMLTextAreaPrivateVtbl(IWineHTMLTextAreaPrivate *iface)
+ {
+     return CONTAINING_RECORD(iface, HTMLTextAreaElement, IWineHTMLTextAreaPrivate_iface);
+@@ -463,6 +607,8 @@ static void *HTMLTextAreaElement_query_interface(DispatchEx *dispex, REFIID riid
+ 
+     if(IsEqualGUID(&IID_IHTMLTextAreaElement, riid))
+         return &This->IHTMLTextAreaElement_iface;
++    if(IsEqualGUID(&IID_IHTMLTextAreaElement2, riid))
++        return &This->IHTMLTextAreaElement2_iface;
+     if(IsEqualGUID(&IID_IWineHTMLTextAreaPrivate, riid))
+         return &This->IWineHTMLTextAreaPrivate_iface;
+ 
+@@ -504,7 +650,14 @@ static void HTMLTextAreaElement_init_dispex_info(dispex_data_t *info, compat_mod
+         {DISPID_IHTMLTEXTAREAELEMENT_STATUS, .noattr = TRUE},
+         {DISPID_UNKNOWN}
+     };
++    static const dispex_hook_t selection_hooks[] = {
++        {DISPID_IHTMLTEXTAREAELEMENT2_SELECTIONSTART, .noattr = TRUE},
++        {DISPID_IHTMLTEXTAREAELEMENT2_SELECTIONEND,   .noattr = TRUE},
++        {DISPID_UNKNOWN}
++    };
+     dispex_info_add_interface(info, IHTMLTextAreaElement_tid, hooks);
++    if(mode >= COMPAT_MODE_IE9)
++        dispex_info_add_interface(info, IHTMLTextAreaElement2_tid, selection_hooks);
+     if(mode >= COMPAT_MODE_IE10)
+         dispex_info_add_interface(info, IWineHTMLTextAreaPrivate_tid, NULL);
+ 
+@@ -541,6 +694,7 @@ HRESULT HTMLTextAreaElement_Create(HTMLDocumentNode *doc, nsIDOMElement *nselem,
+         return E_OUTOFMEMORY;
+ 
+     ret->IHTMLTextAreaElement_iface.lpVtbl = &HTMLTextAreaElementVtbl;
++    ret->IHTMLTextAreaElement2_iface.lpVtbl = &HTMLTextAreaElement2Vtbl;
+     ret->IWineHTMLTextAreaPrivate_iface.lpVtbl = &WineHTMLTextAreaPrivateVtbl;
+     ret->element.node.vtbl = &HTMLTextAreaElementImplVtbl;
+ 
+--- a/dlls/mshtml/mshtml_private.h
++++ b/dlls/mshtml/mshtml_private.h
+@@ -285,6 +285,7 @@ struct constructor;
+     XIID(IHTMLTableCell) \
+     XIID(IHTMLTableRow) \
+     XIID(IHTMLTextAreaElement) \
++    XIID(IHTMLTextAreaElement2) \
+     XIID(IHTMLTextContainer) \
+     XIID(IHTMLTitleElement) \
+     XIID(IHTMLTxtRange) \
+@@ -1477,6 +1478,7 @@ HRESULT create_child_collection(nsIDOMNodeList*,DispatchEx*,IHTMLDOMChildrenColl
+ 
+ HRESULT attr_value_to_string(VARIANT*);
+ HRESULT get_elem_attr_value_by_dispid(HTMLElement*,DISPID,VARIANT*);
++BOOL is_active_element(HTMLElement*);
+ HRESULT get_elem_source_index(HTMLElement*,LONG*);
+ 
+ nsresult get_elem_attr_value(nsIDOMElement*,const WCHAR*,nsAString*,const PRUnichar**);
+--- a/dlls/mshtml/tests/documentmode.js
++++ b/dlls/mshtml/tests/documentmode.js
+@@ -4608,8 +4608,7 @@ sync_test("prototype props", function() {
+         ["maxLength",10], "name", ["placeholder",10], "readOnly", ["required",10], "rows", "select", "selectionEnd", "selectionStart", ["setCustomValidity",10],
+         "setSelectionRange", "status", "type", ["validationMessage",10], ["validity",10], "value", ["willValidate",10], "wrap"
+     ], [
+-        ["dataFld",9,10], ["dataFormatAs",9,10], ["dataSrc",9,10], ["maxLength",10], ["placeholder",10], ["required",10], "selectionEnd", "selectionStart",
+-        "setSelectionRange"
++        ["dataFld",9,10], ["dataFormatAs",9,10], ["dataSrc",9,10], ["maxLength",10], ["placeholder",10], ["required",10]
+     ]);
+     check(HTMLTitleElement, [ "text" ]);
+     check(HTMLUnknownElement, [ "namedRecordset", "recordset" ]);
+--- a/include/mshtmdid.h
++++ b/include/mshtmdid.h
+@@ -4003,6 +4003,11 @@
+ #define DISPID_IHTMLTEXTAREAELEMENT_WRAP             DISPID_RICHTEXT+3
+ #define DISPID_IHTMLTEXTAREAELEMENT_CREATETEXTRANGE  DISPID_RICHTEXT+6
+ 
++/* IHTMLTextAreaElement2 */
++#define DISPID_IHTMLTEXTAREAELEMENT2_SELECTIONSTART     DISPID_RICHTEXT+7
++#define DISPID_IHTMLTEXTAREAELEMENT2_SELECTIONEND       DISPID_RICHTEXT+8
++#define DISPID_IHTMLTEXTAREAELEMENT2_SETSELECTIONRANGE  DISPID_RICHTEXT+9
++
+ /* IHTMLDOMRange */
+ #define DISPID_IHTMLDOMRANGE_STARTCONTAINER           DISPID_DOMRANGE+1
+ #define DISPID_IHTMLDOMRANGE_STARTOFFSET              DISPID_DOMRANGE+2
+--- a/include/mshtml.idl
++++ b/include/mshtml.idl
+@@ -16515,6 +16515,33 @@ interface IHTMLTextAreaElement : IDispatch
+     HRESULT createTextRange([retval, out] IHTMLTxtRange **range);
+ }
+ 
++/*****************************************************************************
++ *    IHTMLTextAreaElement2 interface
++ */
++[
++    odl,
++    oleautomation,
++    dual,
++    uuid(3050f2d3-98b5-11cf-bb82-00aa00bdce0b)
++]
++interface IHTMLTextAreaElement2 : IDispatch
++{
++    [propput, id(DISPID_IHTMLTEXTAREAELEMENT2_SELECTIONSTART)]
++    HRESULT selectionStart([in] long v);
++
++    [propget, id(DISPID_IHTMLTEXTAREAELEMENT2_SELECTIONSTART)]
++    HRESULT selectionStart([out, retval] long *p);
++
++    [propput, id(DISPID_IHTMLTEXTAREAELEMENT2_SELECTIONEND)]
++    HRESULT selectionEnd([in] long v);
++
++    [propget, id(DISPID_IHTMLTEXTAREAELEMENT2_SELECTIONEND)]
++    HRESULT selectionEnd([out, retval] long *p);
++
++    [id(DISPID_IHTMLTEXTAREAELEMENT2_SETSELECTIONRANGE)]
++    HRESULT setSelectionRange([in] long start, [in] long end);
++}
++
+ /*****************************************************************************
+  *    DispHTMLTextAreaElement dispinterface
+  */
+@@ -16587,6 +16614,21 @@ methods:
+ 
+     [id(DISPID_IHTMLTEXTAREAELEMENT_CREATETEXTRANGE)]
+     IHTMLTxtRange *createTextRange();
++
++    [propput, id(DISPID_IHTMLTEXTAREAELEMENT2_SELECTIONSTART)]
++    void selectionStart(long v);
++
++    [propget, id(DISPID_IHTMLTEXTAREAELEMENT2_SELECTIONSTART)]
++    long selectionStart();
++
++    [propput, id(DISPID_IHTMLTEXTAREAELEMENT2_SELECTIONEND)]
++    void selectionEnd(long v);
++
++    [propget, id(DISPID_IHTMLTEXTAREAELEMENT2_SELECTIONEND)]
++    long selectionEnd();
++
++    [id(DISPID_IHTMLTEXTAREAELEMENT2_SETSELECTIONRANGE)]
++    void setSelectionRange([in] long start, [in] long end);
+ }
+ 
+ /*****************************************************************************
+@@ -16607,7 +16649,7 @@ coclass HTMLTextAreaElement
+     interface IHTMLControlElement;
+     interface IHTMLTextContainer;
+     interface IHTMLTextAreaElement;
+- /* interface IHTMLTextAreaElement2; */
++    interface IHTMLTextAreaElement2;
+ }
+ 
+ /*****************************************************************************

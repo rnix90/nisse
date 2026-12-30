@@ -39,6 +39,9 @@ Patch7:         0007-System-let-Windows-check-chains-of-certificates.patch
 Patch8:         0008-System.Data-OLE-DB-is-Microsofts-own-library.patch
 Patch9:         0009-corlib-cultures-that-are-not-in-the-table.patch
 Patch10:        0010-cominterop-what-Internet-Explorer-gives-to-a-listener.patch
+Patch11:        0011-cominterop-objects-that-describe-themselves.patch
+Patch12:        0012-corlib-call-objects-of-COM-by-name.patch
+Patch13:        0013-corlib-foreach-dynamic-and-the-texts-of-mscorlib.patch
 BuildArch:      noarch
 ExclusiveArch:  x86_64 noarch
 
@@ -89,7 +92,8 @@ find %{buildroot}%{monodir} \( -name '*.dbg' -o -name '*.pdb' -o -name '*.debug'
 %changelog
 * Wed Dec 30 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.3.0-2
 - All languages and countries Windows knows, 95 more than before; Power BI Desktop stopped without one of them (N-927p)
-- Programs with a web page of the old kind in them hear when it goes to another one (N-927p)
+- Programs and the old kind of web page in them can talk to each other, and programs can call others by name, as scripts for Office do (N-927p)
+- A program that asks for the texts of .NET no longer ends at once (N-927p)
 
 * Tue Dec 29 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.3.0-1
 - nisse's own Wine Mono: the windows of WPF programs are drawn, an object asked for by reference arrives, programs find the types of the Windows Runtime, databases are reached with OLE DB,

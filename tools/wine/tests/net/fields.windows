@@ -1,0 +1,204 @@
+mode 7
+ textarea
+  name: string 
+  name = string who: string who
+  name = string : string 
+  defaultValue: string 
+  defaultValue = string first: string first
+  value after it: string 
+  value: string 
+  value = string second: string second
+  defaultValue after it: string first
+  disabled: boolean false
+  disabled = boolean true: boolean true
+  disabled = boolean false: boolean false
+  readOnly: boolean false
+  readOnly = boolean true: boolean true
+  readOnly = boolean false: boolean false
+  select(): undefined undefined
+  onchange: object null
+  onchange = function : function 
+  onchange = object null: object null
+  onselect: object null
+  onselect = function : function 
+  onselect = object null: object null
+  rows: number 2
+  rows = number 5: number 5
+  rows = number 1: number 1
+  cols: number 20
+  cols = number 40: number 40
+  cols = number 1: number 1
+  wrap: string soft
+  wrap = string off: string off
+  wrap = string hard: string hard
+  wrap = string soft: string soft
+  type: string textarea
+ input
+  name: string 
+  name = string who: string who
+  name = string : string 
+  defaultValue: string 
+  defaultValue = string first: string first
+  value after it: string 
+  value: string 
+  value = string second: string second
+  defaultValue after it: string first
+  disabled: boolean false
+  disabled = boolean true: boolean true
+  disabled = boolean false: boolean false
+  readOnly: boolean false
+  readOnly = boolean true: boolean true
+  readOnly = boolean false: boolean false
+  select(): undefined undefined
+  onchange: object null
+  onchange = function : function 
+  onchange = object null: object null
+  onselect: object null
+  onselect = function : function 
+  onselect = object null: object null
+  type: string text
+ given in the page
+  name: string a
+  rows: number 7
+  cols: number 33
+  wrap: string off
+  value: string given
+  defaultValue: string given
+  onchange: function 
+  onselect: function 
+mode 9
+ textarea
+  name: string 
+  name = string who: string who
+  name = string : string 
+  defaultValue: string 
+  defaultValue = string first: string first
+  value after it: string 
+  value: string 
+  value = string second: string second
+  defaultValue after it: string first
+  disabled: boolean false
+  disabled = boolean true: boolean true
+  disabled = boolean false: boolean false
+  readOnly: boolean false
+  readOnly = boolean true: boolean true
+  readOnly = boolean false: boolean false
+  select(): undefined undefined
+  onchange: object null
+  onchange = function : function 
+  onchange = object null: object null
+  onselect: object null
+  onselect = function : function 
+  onselect = object null: object null
+  rows: number 2
+  rows = number 5: number 5
+  rows = number 1: number 1
+  cols: number 20
+  cols = number 40: number 40
+  cols = number 1: number 1
+  wrap: string soft
+  wrap = string off: string off
+  wrap = string hard: string hard
+  wrap = string soft: string soft
+  type: string textarea
+ input
+  name: string 
+  name = string who: string who
+  name = string : string 
+  defaultValue: string 
+  defaultValue = string first: string first
+  value after it: string first
+  value: string first
+  value = string second: string second
+  defaultValue after it: string first
+  disabled: boolean false
+  disabled = boolean true: boolean true
+  disabled = boolean false: boolean false
+  readOnly: boolean false
+  readOnly = boolean true: boolean true
+  readOnly = boolean false: boolean false
+  select(): undefined undefined
+  onchange: object null
+  onchange = function : function 
+  onchange = object null: object null
+  onselect: object null
+  onselect = function : function 
+  onselect = object null: object null
+  type: string text
+ given in the page
+  name: string a
+  rows: number 7
+  cols: number 33
+  wrap: string off
+  value: string given
+  defaultValue: string given
+  onchange: function 
+  onselect: function 
+mode 11
+ textarea
+  name: string 
+  name = string who: string who
+  name = string : string 
+  defaultValue: string 
+  defaultValue = string first: string first
+  value after it: string 
+  value: string 
+  value = string second: string second
+  defaultValue after it: string first
+  disabled: boolean false
+  disabled = boolean true: boolean true
+  disabled = boolean false: boolean false
+  readOnly: boolean false
+  readOnly = boolean true: boolean true
+  readOnly = boolean false: boolean false
+  select(): undefined undefined
+  onchange: object null
+  onchange = function : function 
+  onchange = object null: object null
+  onselect: object null
+  onselect = function : function 
+  onselect = object null: object null
+  rows: number 2
+  rows = number 5: number 5
+  rows = number 1: number 1
+  cols: number 20
+  cols = number 40: number 40
+  cols = number 1: number 1
+  wrap: string soft
+  wrap = string off: string off
+  wrap = string hard: string hard
+  wrap = string soft: string soft
+  type: string textarea
+ input
+  name: string 
+  name = string who: string who
+  name = string : string 
+  defaultValue: string 
+  defaultValue = string first: string first
+  value after it: string first
+  value: string first
+  value = string second: string second
+  defaultValue after it: string first
+  disabled: boolean false
+  disabled = boolean true: boolean true
+  disabled = boolean false: boolean false
+  readOnly: boolean false
+  readOnly = boolean true: boolean true
+  readOnly = boolean false: boolean false
+  select(): undefined undefined
+  onchange: object null
+  onchange = function : function 
+  onchange = object null: object null
+  onselect: object null
+  onselect = function : function 
+  onselect = object null: object null
+  type: string text
+ given in the page
+  name: string a
+  rows: number 7
+  cols: number 33
+  wrap: string off
+  value: string given
+  defaultValue: string given
+  onchange: function 
+  onselect: function 

@@ -159,6 +159,7 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 - Windows put together with DirectComposition are drawn: Power BI Desktop, and web pages inside of programs (N-927q)
 - Windows with pictures of the graphics card cover each other as on Windows, and the last picture of a window is no longer lost (N-927q)
 - A program that hosts .NET can ask whether it runs, and with what (N-927p)
+- Web pages of the old kind inside of programs: editors in them start, keys have the names pages expect, the caret stays where it belongs, and text fields can do all they should (N-927p)
 
 * Tue Dec 29 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-7
 - .NET programs run with nisse's own Wine Mono (N-927p)

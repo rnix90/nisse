@@ -2,8 +2,29 @@ From: Bert <266182601+rnix90@users.noreply.github.com>
 Subject: win32u: Send EVENT_OBJECT_REORDER when child windows are put into another order.
 
 Windows tells the listeners of events (SetWinEventHook) that the order of the windows in a window changed, before it tells of a new
-place, and only when it did change. The answers of Windows are in probes/reorder.windows.
+place, and only when it did change. It comes before WM_CHILDACTIVATE and WM_WINDOWPOSCHANGED, which two tests of user32 had marked as
+missing. The answers of Windows are in probes/reorder.windows.
 ---
+--- a/dlls/user32/tests/msg.c
++++ b/dlls/user32/tests/msg.c
+@@ -391,7 +391,7 @@ static const struct message WmSwitchNotMaximizedChild[] = {
+     /* Switch not maximized MDI child */
+     { WM_MDIACTIVATE, sent },/* in the MDI client */
+     { WM_WINDOWPOSCHANGING, sent|wparam,SWP_NOSIZE|SWP_NOMOVE },/* in the 2nd MDI child */
+-    { EVENT_OBJECT_REORDER, winevent_hook|wparam|lparam|msg_todo, OBJID_CLIENT, 0 },
++    { EVENT_OBJECT_REORDER, winevent_hook|wparam|lparam, OBJID_CLIENT, 0 },
+     { WM_CHILDACTIVATE, sent },/* in the 2nd MDI child */
+     /* Deactivate 1st MDI child */
+     { WM_NCACTIVATE, sent|wparam|defwinproc, 0 }, /* in the 1st MDI child */
+@@ -3240,7 +3240,7 @@ static const struct message WmChildActivateWindowSeq[] = {
+     { WM_NCACTIVATE, sent|wparam|defwinproc, 0 },
+     { WM_MDIACTIVATE, sent|defwinproc },
+     { WM_WINDOWPOSCHANGING, sent|wparam|defwinproc, SWP_NOACTIVATE|SWP_NOSIZE|SWP_NOMOVE },
+-    { EVENT_OBJECT_REORDER, winevent_hook|wparam|lparam|msg_todo, OBJID_CLIENT, 0 },
++    { EVENT_OBJECT_REORDER, winevent_hook|wparam|lparam, OBJID_CLIENT, 0 },
+     { WM_WINDOWPOSCHANGED, sent|wparam|defwinproc, SWP_NOACTIVATE|SWP_NOSIZE|SWP_NOMOVE|SWP_NOCLIENTSIZE|SWP_NOCLIENTMOVE },
+     { WM_NCACTIVATE, sent|wparam|defwinproc, 1 },
+     { HCBT_SETFOCUS, hook },
 --- a/dlls/win32u/window.c
 +++ b/dlls/win32u/window.c
 @@ -4201,6 +4201,7 @@ done:
@@ -28,12 +49,13 @@ place, and only when it did change. The answers of Windows are in probes/reorder
      /* First, check z-order arguments.  */
      if (!(winpos->flags & SWP_NOZORDER))
      {
-@@ -4334,6 +4342,8 @@ BOOL set_window_pos( WINDOWPOS *winpos, int parent_x, int parent_y )
-         send_message( winpos->hwnd, WM_WINDOWPOSCHANGED, 0, (LPARAM)winpos );
+@@ -4287,6 +4295,9 @@ BOOL set_window_pos( WINDOWPOS *winpos, int parent_x, int parent_y )
+         NtUserShowCaret( winpos->hwnd );
      }
  
 +    if (parent && NtUserGetWindowRelative( winpos->hwnd, GW_HWNDPREV ) != prev)
 +        NtUserNotifyWinEvent( EVENT_OBJECT_REORDER, parent, OBJID_CLIENT, 0 );
-     if ((winpos->flags & (SWP_NOSIZE|SWP_NOMOVE|SWP_FRAMECHANGED)) != (SWP_NOSIZE|SWP_NOMOVE))
-         NtUserNotifyWinEvent( EVENT_OBJECT_LOCATIONCHANGE, winpos->hwnd, OBJID_WINDOW, 0 );
- 
++
+     if (!(winpos->flags & (SWP_NOACTIVATE|SWP_HIDEWINDOW)))
+     {
+         UINT style = get_window_long( winpos->hwnd, GWL_STYLE );

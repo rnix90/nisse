@@ -1,0 +1,18 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: jscript: Read a member of an object of a page that is asked for to read or to call.
+
+A program in Visual Basic, and one in C# with "dynamic", asks for a member with DISPATCH_METHOD and DISPATCH_PROPERTYGET together, as it
+does not know which it is. In a page Internet Explorer reads it when there are no arguments, in every document mode. Here that was so only
+from mode 9 on, and a text or a number was "not a function" in the older ones.
+---
+--- a/dlls/jscript/dispex.c
++++ b/dlls/jscript/dispex.c
+@@ -2409,7 +2409,7 @@ static HRESULT WINAPI DispatchEx_InvokeEx(IWineJSDispatch *iface, DISPID id, LCI
+         IServiceProvider_AddRef(pspCaller);
+ 
+     if(wFlags == (DISPATCH_METHOD | DISPATCH_PROPERTYGET))
+-        wFlags = (This->ctx->version < SCRIPTLANGUAGEVERSION_ES5 || pdp->cArgs) ? DISPATCH_METHOD : DISPATCH_PROPERTYGET;
++        wFlags = ((This->ctx->version < SCRIPTLANGUAGEVERSION_ES5 && !This->ctx->html_mode) || pdp->cArgs) ? DISPATCH_METHOD : DISPATCH_PROPERTYGET;
+ 
+     switch(wFlags) {
+     case DISPATCH_METHOD:

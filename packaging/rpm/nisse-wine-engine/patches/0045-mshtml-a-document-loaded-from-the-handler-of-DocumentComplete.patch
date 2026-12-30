@@ -1,0 +1,167 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: mshtml: Load a document that is set from the handler of DocumentComplete.
+
+The WebBrowser of .NET shows a text of the program (DocumentText) by loading it from its handler of DocumentComplete for about:blank.
+That handler is called from within the load event of Gecko, which never sends the load event of a document that is loaded there, so the
+program waited for DocumentCompleted for ever. The text is now kept until Gecko is done with the other document.
+
+The test shows that Internet Explorer calls the handler before the onload of the page, as it is done here.
+---
+--- a/dlls/mshtml/mshtml_private.h
++++ b/dlls/mshtml/mshtml_private.h
+@@ -990,6 +990,7 @@ struct HTMLDocumentObj {
+     BOOL container_locked;
+     BOOL focus;
+     BOOL has_popup;
++    unsigned in_load_event;
+     INT download_state;
+ 
+     LPWSTR mime;
+--- a/dlls/mshtml/navigate.c
++++ b/dlls/mshtml/navigate.c
+@@ -2020,11 +2020,88 @@ void abort_window_bindings(HTMLInnerWindow *window)
+     unlink_ref(&window->mon);
+ }
+ 
++static HRESULT load_stream_data(nsChannelBSC *bscallback, IStream *stream)
++{
++    HRESULT hres = S_OK;
++
++    if(stream)
++        hres = read_stream_data(bscallback, stream);
++    if(SUCCEEDED(hres))
++        hres = async_stop_request(bscallback);
++    if(FAILED(hres))
++        IBindStatusCallback_OnStopBinding(&bscallback->bsc.IBindStatusCallback_iface, hres, NULL);
++    return hres;
++}
++
++typedef struct {
++    task_t header;
++    nsChannelBSC *bsc;
++    IStream *stream;
++} load_stream_task_t;
++
++static void load_stream_proc(task_t *_task)
++{
++    load_stream_task_t *task = (load_stream_task_t*)_task;
++
++    load_stream_data(task->bsc, task->stream);
++}
++
++static void load_stream_task_destr(task_t *_task)
++{
++    load_stream_task_t *task = (load_stream_task_t*)_task;
++
++    if(task->stream)
++        IStream_Release(task->stream);
++    IBindStatusCallback_Release(&task->bsc->bsc.IBindStatusCallback_iface);
++}
++
++/* The stream belongs to the program again when its call returns, so a copy is loaded later. */
++static HRESULT async_load_stream(nsChannelBSC *bscallback, IStream *stream, LONG magic)
++{
++    load_stream_task_t *task;
++    IStream *copy = NULL;
++    char buf[4096];
++    HRESULT hres;
++    ULONG size;
++
++    if(stream) {
++        hres = CreateStreamOnHGlobal(NULL, TRUE, &copy);
++        while(SUCCEEDED(hres)) {
++            size = 0;
++            hres = IStream_Read(stream, buf, sizeof(buf), &size);
++            if(FAILED(hres) || !size)
++                break;
++            hres = IStream_Write(copy, buf, size, NULL);
++        }
++        if(SUCCEEDED(hres)) {
++            LARGE_INTEGER zero = {{0}};
++            hres = IStream_Seek(copy, zero, STREAM_SEEK_SET, NULL);
++        }
++        if(FAILED(hres)) {
++            if(copy)
++                IStream_Release(copy);
++            return hres;
++        }
++    }
++
++    task = malloc(sizeof(*task));
++    if(!task) {
++        if(copy)
++            IStream_Release(copy);
++        return E_OUTOFMEMORY;
++    }
++
++    IBindStatusCallback_AddRef(&bscallback->bsc.IBindStatusCallback_iface);
++    task->bsc = bscallback;
++    task->stream = copy;
++    return push_task(&task->header, load_stream_proc, load_stream_task_destr, magic);
++}
++
+ HRESULT channelbsc_load_stream(HTMLInnerWindow *pending_window, IMoniker *mon, IStream *stream)
+ {
+     HTMLOuterWindow *window = pending_window->base.outer_window;
+     nsChannelBSC *bscallback = pending_window->bscallback;
+-    HRESULT hres = S_OK;
++    HRESULT hres;
+ 
+     if(!bscallback->nschannel) {
+         ERR("NULL nschannel\n");
+@@ -2040,14 +2117,17 @@ HRESULT channelbsc_load_stream(HTMLInnerWindow *pending_window, IMoniker *mon, I
+     IHTMLWindow2_Release(&window->base.IHTMLWindow2_iface);
+ 
+     bscallback->bsc.window = pending_window;
+-    if(stream)
+-        hres = read_stream_data(bscallback, stream);
+-    if(SUCCEEDED(hres))
+-        hres = async_stop_request(bscallback);
+-    if(FAILED(hres))
+-        IBindStatusCallback_OnStopBinding(&bscallback->bsc.IBindStatusCallback_iface, hres, NULL);
+ 
+-    return hres;
++    /* Gecko does not send the load event of a document that is loaded from within the load event of another one. The
++     * WebBrowser of .NET does that: it loads its DocumentText when it is told that about:blank is complete. */
++    if(window->browser && window->browser->doc && window->browser->doc->in_load_event) {
++        hres = async_load_stream(bscallback, stream, pending_window->task_magic);
++        if(FAILED(hres))
++            IBindStatusCallback_OnStopBinding(&bscallback->bsc.IBindStatusCallback_iface, hres, NULL);
++        return hres;
++    }
++
++    return load_stream_data(bscallback, stream);
+ }
+ 
+ void channelbsc_set_channel(nsChannelBSC *This, nsChannel *channel, nsIStreamListener *listener, nsISupports *context)
+--- a/dlls/mshtml/nsevents.c
++++ b/dlls/mshtml/nsevents.c
+@@ -321,6 +321,7 @@ static nsresult handle_load(HTMLDocumentNode *doc, nsIDOMEvent *event)
+     if(doc->doc_obj && doc->doc_obj->doc_node == doc) {
+         doc_obj = doc->doc_obj;
+         IUnknown_AddRef(doc_obj->outer_unk);
++        doc_obj->in_load_event++;
+     }
+     connect_scripts(doc->window);
+ 
+@@ -342,8 +343,6 @@ static nsresult handle_load(HTMLDocumentNode *doc, nsIDOMEvent *event)
+         if(doc_obj->doc_object_service && !is_detached_window(doc->window) && !(doc->window->base.outer_window->load_flags & BINDING_REFRESH))
+             IDocObjectService_FireDocumentComplete(doc_obj->doc_object_service,
+                     &doc->window->base.outer_window->base.IHTMLWindow2_iface, 0);
+-
+-        IUnknown_Release(doc_obj->outer_unk);
+     }
+ 
+     doc->window->load_event_start_time = get_time_stamp();
+@@ -365,6 +364,11 @@ static nsresult handle_load(HTMLDocumentNode *doc, nsIDOMEvent *event)
+     }
+ 
+     doc->window->load_event_end_time = get_time_stamp();
++
++    if(doc_obj) {
++        doc_obj->in_load_event--;
++        IUnknown_Release(doc_obj->outer_unk);
++    }
+     return NS_OK;
+ }
+ 

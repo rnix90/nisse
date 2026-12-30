@@ -1,0 +1,106 @@
+a dictionary, with IDispatch
+  get Count                                      Int32 0
+  call Add                                       null
+  call add                                       null
+  get count                                      Int32 2
+  get Item                                       Int32 1
+  set Item                                       null
+  get Item again                                 String new
+  get Item, a method too                         Double 2.5
+  call Count as a method                         TargetInvocationException of COMException 80020003
+  get Add                                        TargetInvocationException of COMException 80020003
+  call Exists                                    Boolean True
+  call Keys                                      Object[] {String one, String two}
+  call Items                                     Object[] {String new, Double 2.5}
+  [DISPID=0]                                     Double 2.5
+  no name                                        Double 2.5
+  [DispID=0]                                     Double 2.5
+  a name nobody has                              COMException 80020006
+  a method nobody has                            COMException 80020006
+  set what nobody has                            COMException 80020006
+  Add what is there                              TargetInvocationException of COMException 800a01c9 'Exception from HRESULT: 0x800A01C9'
+  too few arguments                              TargetInvocationException of TargetParameterCountException
+  too many                                       TargetInvocationException of TargetParameterCountException
+  of a wrong type                                TargetInvocationException of COMException 80020005
+  set Count                                      TargetInvocationException of TargetParameterCountException
+  null                                           Boolean False
+  no flags                                       ArgumentException
+  GetField                                       ArgumentException
+  SetField                                       ArgumentException
+  PutDispProperty                                null
+  PutRefDispProperty                             null
+    it is there                                  Boolean True
+  CreateInstance                                 ArgumentException
+  Get and Set                                    ArgumentException
+  IgnoreCase                                     Int32 2
+  with an array                                  Int32[] {Int32 1, Int32 2, Int32 3}
+  with a date                                    DateTime 12/30/2026 00:00:00
+  with a decimal                                 Decimal 1.5
+  with a bool                                    Boolean True
+  with DBNull                                    DBNull 
+  named arguments                                null
+    it is there                                  Int32 7
+  a wrong name                                   COMException 80020006
+  another culture                                Int32 8
+  no target                                      MissingMethodException
+  by typeof(object)                              Int32 8
+  ToString                                       COMException 80020006
+  GetHashCode is one                             COMException 80020006
+for each
+  foreach over it                                Int32 8
+  [DISPID=-4] is there                           Boolean True
+a file system, methods that give objects
+  GetSpecialFolder                               an object
+    its Name                                     String windows
+  a file that is not there                       TargetInvocationException of FileNotFoundException
+  GetFileName                                    String b.txt
+dynamic
+  Add                                            Int32 1
+  Item[]                                         Int32 1
+  Item[] set                                     String z
+  Exists                                         Boolean True
+  a name nobody has                              RuntimeBinderException
+  a method nobody has                            RuntimeBinderException
+  Add what is there                              COMException 800a01c9 'Exception from HRESULT: 0x800A01C9'
+  CompareMode set                                Int32 5
+  foreach                                        String a
+  add a number to it                             Int32 5
+a page, with IDispatchEx
+  write                                          Int32 0
+  parentWindow                                   an object
+  Script                                         an object
+  thing                                          an object
+  Name                                           String n
+  name, in small letters                         COMException 80020006
+  name, IgnoreCase                               COMException 80020006
+  call add                                       Int32 5
+  call add with texts                            String ab
+  get add                                        an object
+  null                                           DBNull 
+  undefined                                      null
+  a name nobody has                              COMException 80020006
+  a method nobody has                            COMException 80020006
+  set what nobody has                            COMException 80020006
+    it is there                                  COMException 80020006
+  set Name                                       null
+    it is there                                  String m
+  this is the object                             Boolean True
+  call Name                                      TargetInvocationException of COMException 800a138a 'Exception from HRESULT: 0x800A138A'
+  list.length                                    Int32 3
+  list[1]                                        Int32 2
+  inner.deep                                     Int32 1
+  [DISPID=0] of a function                       Int32 9
+  no name, of a function                         Int32 9
+  top                                            String top 1
+  many                                           Int32 3
+  get or call, a value                           String m
+  get or call, a function                        an object
+  get or call, a function with an argument       String top 1
+  [DISPID=0], get or call                        String function many() { return arguments.length; }
+  [DISPID=0], get or call, an argument           Int32 1
+  [DISPID=0], get                                String function many
+  dynamic, a value                               String m
+  dynamic, a call                                Int32 3
+  dynamic, set                                   String q
+  dynamic, a name nobody has                     RuntimeBinderException
+  dynamic, a method nobody has                   RuntimeBinderException

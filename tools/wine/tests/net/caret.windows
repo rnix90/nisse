@@ -1,0 +1,64 @@
+mode 7: false false false
+mode 8: false false false
+mode 9: true true true
+ input
+  empty, focused, set: 1 to 1 of 1
+    a longer text: 2 to 2 of 2
+    a shorter text: 1 to 1 of 1
+  set, focused: 0 to 0 of 1
+  caret at 0: 4 to 4 of 4
+  caret at 1: 4 to 4 of 4
+  caret at the end: 4 to 4 of 4
+  1 to 3 selected: 0 to 0 of 4
+  0 to 2 selected: 0 to 0 of 4
+  the same text: 1 to 1 of 3
+  emptied: 0 to 0 of 0
+    then set: 1 to 1 of 1
+  by properties: 1 to 2 of 3
+  select(): 0 to 3 of 3
+ textarea
+  empty, focused, set: 1 to 1 of 1
+    a longer text: 2 to 2 of 2
+    a shorter text: 1 to 1 of 1
+  set, focused: 0 to 0 of 1
+  caret at 0: 4 to 4 of 4
+  caret at 1: 4 to 4 of 4
+  caret at the end: 4 to 4 of 4
+  1 to 3 selected: 0 to 0 of 4
+  0 to 2 selected: 0 to 0 of 4
+  the same text: 1 to 1 of 3
+  emptied: 0 to 0 of 0
+    then set: 1 to 1 of 1
+  by properties: 1 to 2 of 3
+  select(): 0 to 3 of 3
+mode 11: true true true
+ input
+  empty, focused, set: 1 to 1 of 1
+    a longer text: 2 to 2 of 2
+    a shorter text: 1 to 1 of 1
+  set, focused: 0 to 0 of 1
+  caret at 0: 4 to 4 of 4
+  caret at 1: 4 to 4 of 4
+  caret at the end: 4 to 4 of 4
+  1 to 3 selected: 0 to 0 of 4
+  0 to 2 selected: 0 to 0 of 4
+  the same text: 1 to 1 of 3
+  emptied: 0 to 0 of 0
+    then set: 1 to 1 of 1
+  by properties: 1 to 2 of 3
+  select(): 0 to 3 of 3
+ textarea
+  empty, focused, set: 1 to 1 of 1
+    a longer text: 2 to 2 of 2
+    a shorter text: 1 to 1 of 1
+  set, focused: 0 to 0 of 1
+  caret at 0: 4 to 4 of 4
+  caret at 1: 4 to 4 of 4
+  caret at the end: 4 to 4 of 4
+  1 to 3 selected: 0 to 0 of 4
+  0 to 2 selected: 0 to 0 of 4
+  the same text: 1 to 1 of 3
+  emptied: 0 to 0 of 0
+    then set: 1 to 1 of 1
+  by properties: 1 to 2 of 3
+  select(): 0 to 3 of 3

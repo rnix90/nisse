@@ -1,0 +1,535 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: cominterop: Let programs of COM call objects that describe themselves.
+
+An object with IReflect tells its members itself and answers for every call in InvokeMember. .NET Framework gives such an object an
+IDispatch and an IDispatchEx that go there; here a caller found the methods of its class, and none of the names it knew. Power BI Desktop
+gives an object like that to its pages as window.external.
+
+What is asked of the object, and what the caller gets, is in tools/wine/tests/net/reflect.windows, from .NET Framework.
+---
+--- a/mono/mono/metadata/cominterop.c
++++ b/mono/mono/metadata/cominterop.c
+@@ -172,6 +172,7 @@
+ GENERATE_GET_CLASS_WITH_CACHE (iunknown,      "Mono.Interop", "IUnknown")
+ 
+ GENERATE_GET_CLASS_WITH_CACHE (com_object, "System", "__ComObject")
++static GENERATE_GET_CLASS_WITH_CACHE (ireflect, "System.Reflection", "IReflect")
+ GENERATE_GET_CLASS_WITH_CACHE (variant,    "System", "Variant")
+ static GENERATE_GET_CLASS_WITH_CACHE (date_time, "System", "DateTime");
+ static GENERATE_GET_CLASS_WITH_CACHE (decimal, "System", "Decimal");
+@@ -2807,6 +2808,131 @@
+ 	return ret;
+ }
+ 
++/* IDispatch and IDispatchEx of an object that describes itself (IReflect) are in CCWReflect.cs */
++enum {
++	ccw_reflect_prepare,
++	ccw_reflect_get_ids_of_names,
++	ccw_reflect_invoke,
++	ccw_reflect_get_disp_id,
++	ccw_reflect_get_member_properties,
++	ccw_reflect_get_member_name,
++	ccw_reflect_get_next_disp_id
++};
++
++static const guint8 iid_idispatchex [16] = {0x60, 0x98, 0xef, 0xa6, 0x20, 0xc7, 0xd0, 0x11, 0x93, 0x37, 0x00, 0xa0, 0xc9, 0x0d, 0xca, 0xa9};
++
++static gboolean
++cominterop_class_is_reflect (MonoClass *klass)
++{
++	return mono_class_is_assignable_from_internal (mono_class_get_ireflect_class (), klass);
++}
++
++static gint32
++cominterop_ccw_reflect_impl (MonoCCWInterface* ccwe, gint32 function, gpointer* com_args)
++{
++	MONO_REQ_GC_UNSAFE_MODE;
++	ERROR_DECL (error);
++	gint32 ret = MONO_E_FAIL;
++	MonoObject *res, *exc = NULL;
++
++	if (!mono_domain_get ())
++		mono_thread_attach_external_native_thread (mono_get_root_domain (), FALSE);
++
++	MONO_STATIC_POINTER_INIT (MonoMethod, reflect_call)
++
++		MonoClass *klass = mono_class_load_from_name (mono_defaults.corlib, "System.Runtime.InteropServices", "CCWReflect");
++		reflect_call = mono_class_get_method_from_name_checked (klass, "Call", 3, METHOD_ATTRIBUTE_STATIC, error);
++		mono_error_assert_ok (error);
++
++	MONO_STATIC_POINTER_INIT_END (MonoMethod, reflect_call)
++
++	MonoObject* object = mono_gchandle_get_target_internal (ccwe->ccw->gc_handle);
++	MonoDomain *prev_domain = mono_domain_get (), *obj_domain = mono_object_domain (object);
++	if (obj_domain != prev_domain)
++		mono_domain_set_internal_with_options (obj_domain, FALSE);
++
++	gpointer args [3] = { object, &function, com_args };
++	res = mono_runtime_try_invoke (reflect_call, NULL, args, &exc, error);
++	if (!exc && !is_ok (error))
++		exc = (MonoObject*)mono_error_convert_to_exception (error);
++	else
++		mono_error_cleanup (error);
++	if (exc)
++		ret = ((MonoException*)exc)->hresult ? ((MonoException*)exc)->hresult : MONO_E_FAIL;
++	else if (res)
++		ret = *(gint32*)mono_object_get_data (res);
++
++	if (obj_domain != prev_domain)
++		mono_domain_set_internal_with_options (prev_domain, FALSE);
++	return ret;
++}
++
++static gint32
++cominterop_ccw_reflect (MonoCCWInterface* ccwe, gint32 function, gpointer* com_args)
++{
++	gint32 result;
++	MONO_CCW_CALL_ENTER;
++	result = cominterop_ccw_reflect_impl (ccwe, function, com_args);
++	MONO_CCW_CALL_EXIT;
++	return result;
++}
++
++static int STDCALL
++cominterop_ccw_get_disp_id (MonoCCWInterface* ccwe, gunichar2* name, guint32 flags, gint32* id)
++{
++	gpointer args [] = { name, GUINT_TO_POINTER (flags), id };
++	return cominterop_ccw_reflect (ccwe, ccw_reflect_get_disp_id, args);
++}
++
++static int STDCALL
++cominterop_ccw_invoke_ex (MonoCCWInterface* ccwe, gint32 id, guint32 lcid, guint16 flags, gpointer disp_params,
++			  gpointer result, gpointer excep_info, gpointer caller)
++{
++	gpointer args [] = { GINT_TO_POINTER (id), GUINT_TO_POINTER (lcid), GUINT_TO_POINTER ((guint32)flags), disp_params, result, excep_info, GINT_TO_POINTER (1) };
++	return cominterop_ccw_reflect (ccwe, ccw_reflect_invoke, args);
++}
++
++static int STDCALL
++cominterop_ccw_delete_member_by_name (MonoCCWInterface* ccwe, gunichar2* name, guint32 flags)
++{
++	return MONO_E_NOTIMPL;
++}
++
++static int STDCALL
++cominterop_ccw_delete_member_by_disp_id (MonoCCWInterface* ccwe, gint32 id)
++{
++	return MONO_E_NOTIMPL;
++}
++
++static int STDCALL
++cominterop_ccw_get_member_properties (MonoCCWInterface* ccwe, gint32 id, guint32 mask, guint32* properties)
++{
++	gpointer args [] = { GINT_TO_POINTER (id), GUINT_TO_POINTER (mask), properties };
++	return cominterop_ccw_reflect (ccwe, ccw_reflect_get_member_properties, args);
++}
++
++static int STDCALL
++cominterop_ccw_get_member_name (MonoCCWInterface* ccwe, gint32 id, gunichar2** name)
++{
++	gpointer args [] = { GINT_TO_POINTER (id), name };
++	return cominterop_ccw_reflect (ccwe, ccw_reflect_get_member_name, args);
++}
++
++static int STDCALL
++cominterop_ccw_get_next_disp_id (MonoCCWInterface* ccwe, guint32 flags, gint32 id, gint32* next)
++{
++	gpointer args [] = { GINT_TO_POINTER (id), next };
++	return cominterop_ccw_reflect (ccwe, ccw_reflect_get_next_disp_id, args);
++}
++
++static int STDCALL
++cominterop_ccw_get_name_space_parent (MonoCCWInterface* ccwe, gpointer* parent)
++{
++	if (parent)
++		*parent = NULL;
++	return MONO_E_NOTIMPL;
++}
++
+ /**
+  * cominterop_get_ccw_checked:
+  * @object: a pointer to the object
+@@ -2972,7 +3098,9 @@
+ 		gint32 depth, prevdepth;
+ 		if (method_count)
+ 			methods = g_new (struct ccw_method, method_count);
+-		vtable = (void **)mono_image_alloc0 (m_class_get_image (klass), sizeof (gpointer)*(vtable_size+start_slot));
++		/* IDispatchEx begins with what IDispatch has */
++		gboolean is_dispatch_ex = itf == mono_class_get_idispatch_class () && cominterop_class_is_reflect (klass);
++		vtable = (void **)mono_image_alloc0 (m_class_get_image (klass), sizeof (gpointer)*(vtable_size+start_slot+(is_dispatch_ex ? 8 : 0)));
+ 		vtable [0] = (gpointer)cominterop_ccw_queryinterface;
+ 		vtable [1] = (gpointer)cominterop_ccw_addref;
+ 		vtable [2] = (gpointer)cominterop_ccw_release;
+@@ -2982,6 +3110,16 @@
+ 			vtable [5] = (gpointer)cominterop_ccw_get_ids_of_names;
+ 			vtable [6] = (gpointer)cominterop_ccw_invoke;
+ 		}
++		if (is_dispatch_ex) {
++			vtable [7] = (gpointer)cominterop_ccw_get_disp_id;
++			vtable [8] = (gpointer)cominterop_ccw_invoke_ex;
++			vtable [9] = (gpointer)cominterop_ccw_delete_member_by_name;
++			vtable [10] = (gpointer)cominterop_ccw_delete_member_by_disp_id;
++			vtable [11] = (gpointer)cominterop_ccw_get_member_properties;
++			vtable [12] = (gpointer)cominterop_ccw_get_member_name;
++			vtable [13] = (gpointer)cominterop_ccw_get_next_disp_id;
++			vtable [14] = (gpointer)cominterop_ccw_get_name_space_parent;
++		}
+ 
+ 		if (mono_class_is_interface (iface)) {
+ 			if (method_count) {
+@@ -3506,13 +3644,16 @@
+ 		return MONO_S_OK;
+ 	}
+ 
+-	/* handle IDispatch special */
+-	if (cominterop_class_guid_equal (riid, mono_class_get_idispatch_class ())) {
++	/* handle IDispatch special, and IDispatchEx of an object that describes itself */
++	gboolean const is_dispatch_ex = !memcmp (riid, iid_idispatchex, sizeof (iid_idispatchex)) && cominterop_class_is_reflect (klass);
++	if (is_dispatch_ex || cominterop_class_guid_equal (riid, mono_class_get_idispatch_class ())) {
+ 		if (!cominterop_can_support_dispatch (klass))
+ 			return MONO_E_NOINTERFACE;
+ 		
+ 		*ppv = cominterop_get_ccw_checked (object, mono_class_get_idispatch_class (), error);
+ 		mono_error_assert_ok (error);
++		if (cominterop_class_is_reflect (klass))
++			cominterop_ccw_reflect_impl ((MonoCCWInterface *)*ppv, ccw_reflect_prepare, NULL);
+ 		/* remember to addref on QI */
+ 		cominterop_ccw_addref_impl ((MonoCCWInterface *)*ppv);
+ 		return MONO_S_OK;
+@@ -3612,6 +3753,11 @@
+ 	if (!mono_domain_get ())
+ 		mono_thread_attach_external_native_thread (mono_get_root_domain (), FALSE);
+ 
++	if (cominterop_class_is_reflect (mono_object_class (mono_gchandle_get_target_internal (ccwe->ccw->gc_handle)))) {
++		gpointer args [] = { rgszNames, GUINT_TO_POINTER (cNames), rgDispId };
++		return cominterop_ccw_reflect_impl (ccwe, ccw_reflect_get_ids_of_names, args);
++	}
++
+ 	req_name = mono_unicode_to_external (rgszNames [0]);
+ 
+ 	for (i = ccwe->methods_count; i--;) {
+@@ -3700,6 +3846,11 @@
+ 	if (pVarResult)
+ 		memset (pVarResult, 0, sizeof (*pVarResult));
+ 
++	if (cominterop_class_is_reflect (mono_object_class (mono_gchandle_get_target_internal (ccwe->ccw->gc_handle)))) {
++		gpointer args [] = { GINT_TO_POINTER (dispIdMember), GUINT_TO_POINTER (lcid), GUINT_TO_POINTER ((guint32)wFlags), pDispParams, pVarResult, pExcepInfo, NULL };
++		return cominterop_ccw_reflect_impl (ccwe, ccw_reflect_invoke, args);
++	}
++
+ 	if (!pDispParams || pDispParams->cArgs < pDispParams->cNamedArgs ||
+ 	    (pDispParams->cArgs && !pDispParams->rgvarg) ||
+ 	    (pDispParams->cNamedArgs && !pDispParams->rgdispidNamedArgs))
+--- a/mono/mcs/class/corlib/corlib.dll.sources
++++ b/mono/mcs/class/corlib/corlib.dll.sources
+@@ -385,6 +385,7 @@
+ System.Runtime.InteropServices/LIBFLAGS.cs
+ System.Runtime.InteropServices/ManagedErrorInfo.cs
+ System.Runtime.InteropServices/Marshal.cs
++System.Runtime.InteropServices/CCWReflect.cs
+ System.Runtime.InteropServices/MarshalAsAttribute.cs
+ System.Runtime.InteropServices/RegistrationClassContext.cs
+ ../../../external/corefx/src/System.Runtime.InteropServices/src/System/Runtime/InteropServices/RegistrationConnectionType.cs
+--- /dev/null
++++ b/mono/mcs/class/corlib/System.Runtime.InteropServices/CCWReflect.cs
+@@ -0,0 +1,300 @@
++// Objects that describe themselves (IReflect), as a program that calls them by name sees them (nisse, N-927p)
++// SPDX-License-Identifier: MIT
++#if !DISABLE_COM
++using System.Collections.Generic;
++using System.Globalization;
++using System.Reflection;
++using System.Runtime.CompilerServices;
++
++namespace System.Runtime.InteropServices
++{
++	// What .NET Framework does for IDispatch and IDispatchEx of such an object: the names are those of the properties, fields and
++	// methods that it tells, and every call goes to its InvokeMember, which may answer for anything. The page of a program that gives
++	// an object to it (window.external) is the usual caller. The runtime calls Call(), with the arguments of the COM method.
++	sealed unsafe class CCWReflect
++	{
++		enum Function { Prepare, GetIDsOfNames, Invoke, GetDispID, GetMemberProperties, GetMemberName, GetNextDispID }
++
++		const BindingFlags All = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public;
++		const int FirstID = 0x1000;
++
++		const int S_FALSE = 1, E_NOTIMPL = unchecked ((int) 0x80004001), E_POINTER = unchecked ((int) 0x80004003), E_INVALIDARG = unchecked ((int) 0x80070057),
++			DISP_E_MEMBERNOTFOUND = unchecked ((int) 0x80020003), DISP_E_UNKNOWNNAME = unchecked ((int) 0x80020006), DISP_E_EXCEPTION = unchecked ((int) 0x80020009),
++			DISP_E_BADPARAMCOUNT = unchecked ((int) 0x8002000E), DISP_E_PARAMNOTFOUND = unchecked ((int) 0x80020004);
++
++		static readonly ConditionalWeakTable<object, CCWReflect> known = new ConditionalWeakTable<object, CCWReflect> ();
++
++		readonly IReflect target;
++		readonly List<MemberInfo> members = new List<MemberInfo> ();
++
++		CCWReflect (IReflect target)
++		{
++			this.target = target;
++			Look ();
++		}
++
++		static int Call (object obj, int function, IntPtr* a)
++		{
++			CCWReflect c;
++			lock (known) {
++				if (!known.TryGetValue (obj, out c)) {
++					c = new CCWReflect ((IReflect) obj);
++					known.Add (obj, c);
++				}
++			}
++
++			switch ((Function) function) {
++			case Function.GetIDsOfNames:
++				return c.GetIDsOfNames ((IntPtr*) a [0], (int) a [1], (int*) a [2]);
++			case Function.Invoke:
++				return c.Invoke ((int) a [0], (int) a [1], (int) a [2], (IntPtr*) a [3], a [4], (byte*) a [5], a [6] != IntPtr.Zero);
++			case Function.GetDispID:
++				return c.GetDispID (a [0], (int) a [1], (int*) a [2]);
++			case Function.GetMemberProperties:
++				return c.GetMemberProperties ((int) a [0], (int) a [1], (int*) a [2]);
++			case Function.GetMemberName:
++				return c.GetMemberName ((int) a [0], (IntPtr*) a [1]);
++			case Function.GetNextDispID:
++				return c.GetNextDispID ((int) a [0], (int*) a [1]);
++			}
++			return 0;
++		}
++
++		// asks the object, and keeps the numbers of what was there before
++		bool Look ()
++		{
++			bool more = false;
++			lock (members) {
++				more |= Add (target.GetProperties (All));
++				more |= Add (target.GetFields (All));
++				more |= Add (target.GetMethods (All));
++			}
++			return more;
++		}
++
++		bool Add (MemberInfo[] found)
++		{
++			bool more = false;
++			if (found == null)
++				return false;
++			foreach (var member in found) {
++				if (member == null || Find (member.Name, false) >= 0)
++					continue;
++				members.Add (member);
++				more = true;
++			}
++			return more;
++		}
++
++		int Find (string name, bool ignoreCase)
++		{
++			var comparison = ignoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
++			for (int i = 0; i < members.Count; i++)
++				if (string.Equals (members [i].Name, name, comparison))
++					return i;
++			return -1;
++		}
++
++		int FindOrLook (string name, bool ignoreCase)
++		{
++			lock (members) {
++				int i = Find (name, ignoreCase);
++				return i < 0 && Look () ? Find (name, ignoreCase) : i;
++			}
++		}
++
++		MemberInfo Member (int id, bool look)
++		{
++			lock (members) {
++				int i = id - FirstID;
++				if ((i < 0 || i >= members.Count) && look)
++					Look ();
++				return i >= 0 && i < members.Count ? members [i] : null;
++			}
++		}
++
++		static ParameterInfo[] Parameters (MemberInfo member)
++		{
++			var method = member as MethodInfo;
++			return method != null ? method.GetParameters () : new ParameterInfo [0];
++		}
++
++		int GetIDsOfNames (IntPtr* names, int count, int* ids)
++		{
++			int found = FindOrLook (Marshal.PtrToStringUni (names [0]), true), hr = 0;
++			for (int i = 0; i < count; i++)
++				ids [i] = -1;
++			if (found < 0)
++				return DISP_E_UNKNOWNNAME;
++
++			ids [0] = FirstID + found;
++			if (count > 1) {
++				var parameters = Parameters (members [found]);
++				for (int i = 1; i < count; i++) {
++					var name = Marshal.PtrToStringUni (names [i]);
++					ids [i] = Array.FindIndex (parameters, p => string.Equals (p.Name, name, StringComparison.OrdinalIgnoreCase));
++					if (ids [i] < 0)
++						hr = DISP_E_UNKNOWNNAME;
++				}
++			}
++			return hr;
++		}
++
++		static CultureInfo Culture (int lcid)
++		{
++			// the neutral one, and the defaults of the user and of the system
++			if (lcid == 0 || lcid == 0x400 || lcid == 0x800)
++				return CultureInfo.CurrentCulture;
++			return CultureInfo.GetCultureInfo (lcid);
++		}
++
++		int Invoke (int id, int lcid, int flags, IntPtr* dispParams, IntPtr result, byte* excepInfo, bool extended)
++		{
++			const int Method = 1, Get = 2, Put = 4, PutRef = 8, Construct = 0x4000, PropertyPut = -3;
++
++			if (dispParams == null)
++				return E_POINTER;
++			byte* values = (byte*) dispParams [0];
++			int* named = (int*) dispParams [1];
++			int count = ((int*) (dispParams + 2)) [0], namedCount = ((int*) (dispParams + 2)) [1];
++			int size = IntPtr.Size == 8 ? 24 : 16;
++
++			if (extended && (flags & Construct) != 0)
++				return E_INVALIDARG;
++			bool put = (flags & (Put | PutRef)) != 0;
++			if (put && count < 1)
++				return DISP_E_BADPARAMCOUNT;
++
++			CultureInfo culture;
++			try {
++				culture = Culture (lcid);
++			} catch (ArgumentException) {
++				return E_INVALIDARG;
++			}
++
++			var how = BindingFlags.OptionalParamBinding;
++			if ((flags & Method) != 0)
++				how |= BindingFlags.InvokeMethod;
++			if ((flags & Get) != 0)
++				how |= BindingFlags.GetProperty;
++			if ((flags & Put) != 0)
++				how |= BindingFlags.PutDispProperty;
++			if ((flags & PutRef) != 0)
++				how |= BindingFlags.PutRefDispProperty;
++
++			var member = Member (id, false);
++
++			// those with a name come first, the value of a property last
++			var args = new object [count];
++			string[] names = null;
++			int at = 0;
++			bool hasValue = put && namedCount == 1 && named != null && named [0] == PropertyPut;
++			if (!hasValue && namedCount > 0) {
++				var parameters = Parameters (member);
++				names = new string [namedCount];
++				for (; at < namedCount; at++) {
++					names [at] = named [at] >= 0 && named [at] < parameters.Length ? parameters [named [at]].Name : "[DISPID=" + named [at].ToString (CultureInfo.InvariantCulture) + "]";
++					args [at] = Argument (values + at * size);
++				}
++			}
++			for (int i = count - 1; at < count; i--)
++				args [at++] = Argument (values + i * size);
++
++			object back;
++			try {
++				back = target.InvokeMember (member != null ? member.Name : "[DISPID=" + id.ToString (CultureInfo.InvariantCulture) + "]", how, Type.DefaultBinder, target, args, null, culture, names);
++			} catch (MissingMemberException) {
++				Look ();
++				return DISP_E_MEMBERNOTFOUND;
++			} catch (TargetInvocationException e) {
++				var inner = e.InnerException ?? e;
++				if (excepInfo != null) {
++					for (int i = 0; i < (IntPtr.Size == 8 ? 64 : 32); i++)
++						excepInfo [i] = 0;
++					// EXCEPINFO: two words, source, description, help file, help context, two pointers, scode
++					var text = (IntPtr*) (excepInfo + (IntPtr.Size == 8 ? 8 : 4));
++					text [0] = Marshal.StringToBSTR (inner.Source);
++					text [1] = Marshal.StringToBSTR (inner.Message);
++					text [2] = Marshal.StringToBSTR (inner.HelpLink);
++					*(int*) (excepInfo + (IntPtr.Size == 8 ? 56 : 28)) = inner.HResult;
++				}
++				return DISP_E_EXCEPTION;
++			} catch (Exception e) {
++				return e.HResult != 0 ? e.HResult : unchecked ((int) 0x80004005);
++			}
++			if (result != IntPtr.Zero)
++				Marshal.GetNativeVariantForObject (back, result);
++			return 0;
++		}
++
++		static object Argument (byte* variant)
++		{
++			if (*(short*) variant == (short) VarEnum.VT_ERROR && *(int*) (variant + 8) == DISP_E_PARAMNOTFOUND)
++				return Missing.Value;
++			return Marshal.GetObjectForNativeVariant ((IntPtr) variant);
++		}
++
++		int GetDispID (IntPtr name, int flags, int* id)
++		{
++			const int NameEnsure = 2, CaseInsensitive = 8;
++
++			if (id == null)
++				return E_POINTER;
++			int found = FindOrLook (Marshal.PtrToStringBSTR (name), (flags & CaseInsensitive) != 0);
++			*id = found < 0 ? -1 : FirstID + found;
++			return found >= 0 ? 0 : (flags & NameEnsure) != 0 ? E_NOTIMPL : DISP_E_UNKNOWNNAME;
++		}
++
++		int GetMemberProperties (int id, int mask, int* properties)
++		{
++			const int CanGet = 1, CannotGet = 2, CanPut = 4, CannotPut = 8, CannotPutRef = 0x20, CanCall = 0x100, CannotCall = 0x200,
++				CannotConstruct = 0x800, CannotSourceEvents = 0x2000;
++
++			if (properties == null)
++				return E_POINTER;
++			*properties = 0;
++			var member = Member (id, true);
++			if (member == null)
++				return DISP_E_MEMBERNOTFOUND;
++
++			int all = CannotPutRef | CannotConstruct | CannotSourceEvents;
++			var property = member as PropertyInfo;
++			if (member is MethodInfo)
++				all |= CannotGet | CannotPut | CanCall;
++			else
++				all |= CannotCall | (property == null || property.CanRead ? CanGet : CannotGet) | (property == null || property.CanWrite ? CanPut : CannotPut);
++			*properties = all & mask;
++			return 0;
++		}
++
++		int GetMemberName (int id, IntPtr* name)
++		{
++			if (name == null)
++				return E_POINTER;
++			*name = IntPtr.Zero;
++			var member = Member (id, true);
++			if (member == null)
++				return DISP_E_MEMBERNOTFOUND;
++			*name = Marshal.StringToBSTR (member.Name);
++			return 0;
++		}
++
++		int GetNextDispID (int id, int* next)
++		{
++			if (next == null)
++				return E_POINTER;
++			lock (members) {
++				int i = id == -1 ? 0 : id - FirstID + 1;
++				if (i >= members.Count)
++					Look ();
++				if (i >= 0 && i < members.Count) {
++					*next = FirstID + i;
++					return 0;
++				}
++			}
++			*next = -1;
++			return S_FALSE;
++		}
++	}
++}
++#endif

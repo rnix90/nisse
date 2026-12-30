@@ -1,0 +1,438 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: corlib: foreach over objects of COM, dynamic, and the texts of mscorlib.
+
+An object that a method of COM gave back was not known as an object of COM (Type.IsCOMObject). A collection of COM can be cast to
+IEnumerable, which its own enumerator then serves. The binder of C# for "dynamic" uses the one for COM in System.Dynamic.dll, which was
+there and not connected; it also needs Marshal.GetComObjectData, and the names that ITypeInfo.GetNames writes into the list of texts it
+gets, which never came back. A null of COM (VT_NULL) is DBNull, and an error of COM has a message.
+
+new ResourceManager("mscorlib", typeof(object).Assembly) ended the program at once, as mscorlib had no texts of its own. They are made of
+the ones in the reference source when it is built. Power BI Desktop asks for them when it loads data.
+
+Tests: latebound.cs and messages.cs in tools/wine/tests/net.
+---
+--- a/mono/mcs/class/corlib/corlib.dll.sources
++++ b/mono/mcs/class/corlib/corlib.dll.sources
+@@ -387,6 +387,7 @@
+ System.Runtime.InteropServices/Marshal.cs
+ System.Runtime.InteropServices/CCWReflect.cs
+ System.Runtime.InteropServices/ComLateBinding.cs
++System.Runtime.InteropServices/ComEnumerable.cs
+ System.Runtime.InteropServices/MarshalAsAttribute.cs
+ System.Runtime.InteropServices/RegistrationClassContext.cs
+ ../../../external/corefx/src/System.Runtime.InteropServices/src/System/Runtime/InteropServices/RegistrationConnectionType.cs
+--- a/mono/mcs/class/corlib/Makefile
++++ b/mono/mcs/class/corlib/Makefile
+@@ -6,7 +6,11 @@
+ LIBRARY = corlib.dll
+ LIBRARY_NAME = mscorlib.dll
+ 
+-LIB_MCS_FLAGS = $(REFERENCE_SOURCES_FLAGS) $(RESOURCE_FILES:%=-resource:%) $(UNICODECHARINFO:%=-resource:%)
++LIB_MCS_FLAGS = $(REFERENCE_SOURCES_FLAGS) $(RESOURCE_FILES:%=-resource:%) $(UNICODECHARINFO:%=-resource:%) -resource:$(MSCORLIB_TEXTS)
++
++# what a program finds with new ResourceManager ("mscorlib", typeof (object).Assembly)
++MSCORLIB_TEXTS = resources/mscorlib.resources
++MSCORLIB_TEXTS_SOURCE = ../referencesource/mscorlib/mscorlib.txt
+ 
+ USE_XTEST_REMOTE_EXECUTOR = YES
+ LIBRARY_WARN_AS_ERROR = yes
+@@ -347,3 +351,8 @@
+ android-dump-tzdata: tzi.exe android-pull-tzdb
+ 	export
+ 	__XA_OVERRIDE_TIMEZONE_ID__=America/New_York ANDROID_ROOT="`pwd`/android/tzdb" ANDROID_DATA="`pwd`/android/tzdb" $(TEST_RUNTIME) tzi.exe -o android/tzdata
++
++$(MSCORLIB_TEXTS): $(MSCORLIB_TEXTS_SOURCE) resources/mscorlib-resources.py
++	python3 resources/mscorlib-resources.py $(MSCORLIB_TEXTS_SOURCE) $@
++
++$(the_lib) $(build_lib): $(MSCORLIB_TEXTS)
+--- a/mono/mcs/class/corlib/System.Runtime.InteropServices/Marshal.cs
++++ b/mono/mcs/class/corlib/System.Runtime.InteropServices/Marshal.cs
+@@ -472,9 +472,28 @@
+ 			throw new NotImplementedException ();
+ 		}
+ 
++#if !DISABLE_COM
++		static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, System.Collections.Hashtable> com_object_data = new System.Runtime.CompilerServices.ConditionalWeakTable<object, System.Collections.Hashtable> ();
++#endif
++
+ 		public static object GetComObjectData (object obj, object key)
+ 		{
+-			throw new NotSupportedException ("MSDN states user code should never need to call this method.");
++#if !DISABLE_COM
++			if (obj == null)
++				throw new ArgumentNullException ("obj");
++			if (key == null)
++				throw new ArgumentNullException ("key");
++			if (!IsComObject (obj))
++				throw new ArgumentException (Environment.GetResourceString ("Argument_ObjNotComObject"), "obj");
++
++			System.Collections.Hashtable data;
++			if (!com_object_data.TryGetValue (obj, out data))
++				return null;
++			lock (data)
++				return data [key];
++#else
++			throw new NotSupportedException ();
++#endif
+ 		}
+ 
+ #if !MOBILE
+@@ -1128,9 +1147,30 @@
+ 			throw new NotImplementedException ();
+ 		}
+ 
++		// false when there is one with this key already
+ 		public static bool SetComObjectData (object obj, object key, object data)
+ 		{
+-			throw new NotSupportedException ("MSDN states user code should never need to call this method.");
++#if !DISABLE_COM
++			if (obj == null)
++				throw new ArgumentNullException ("obj");
++			if (key == null)
++				throw new ArgumentNullException ("key");
++			if (!IsComObject (obj))
++				throw new ArgumentException (Environment.GetResourceString ("Argument_ObjNotComObject"), "obj");
++
++			var all = com_object_data.GetOrCreateValue (obj);
++			lock (all) {
++				if (data != null && all.ContainsKey (key))
++					return false;
++				if (data == null)
++					all.Remove (key);
++				else
++					all.Add (key, data);
++			}
++			return true;
++#else
++			throw new NotSupportedException ();
++#endif
+ 		}
+ #endif
+ 
+@@ -1772,7 +1812,11 @@
+ //					return new VTableCallsNotSupportedException ();
+ 			}
+ 			if (errorCode < 0)
++#if !DISABLE_COM
++				return new COMException (ComLateBinding.MessageFor (errorCode), errorCode);
++#else
+ 				return new COMException ("", errorCode);
++#endif
+ 			return null;
+ 		}
+ 
+--- a/mono/mcs/class/corlib/System/RuntimeTypeHandle.cs
++++ b/mono/mcs/class/corlib/System/RuntimeTypeHandle.cs
+@@ -219,6 +219,11 @@
+ 
+ 		internal static bool IsComObject (RuntimeType type, bool isGenericCOM)
+ 		{
++#if !DISABLE_COM
++			// the class of all objects that a method of COM gives back
++			if (type == typeof (__ComObject))
++				return true;
++#endif
+ 			return isGenericCOM ? false : IsComObject (type);
+ 		}
+ 
+--- a/mono/mcs/class/corlib/System/Variant.cs
++++ b/mono/mcs/class/corlib/System/Variant.cs
+@@ -220,7 +220,11 @@
+ 			if (t.IsEnum)
+ 				t = Enum.GetUnderlyingType (t);
+ 
+-			if (t == typeof(sbyte))
++			if (t == typeof(DBNull))
++			{
++				vt = (short)VarEnum.VT_NULL;
++			}
++			else if (t == typeof(sbyte))
+ 			{
+ 				vt = (short)VarEnum.VT_I1;
+ 				cVal = (sbyte)obj;
+@@ -447,6 +451,9 @@
+ 			object obj = null;
+ 			switch ((VarEnum)vt)
+ 			{
++			case VarEnum.VT_NULL:
++				obj = DBNull.Value;
++				break;
+ 			case VarEnum.VT_I1:
+ 			obj = cVal;
+ 			break;
+--- a/mono/mcs/class/Microsoft.CSharp/Makefile
++++ b/mono/mcs/class/Microsoft.CSharp/Makefile
+@@ -4,9 +4,9 @@
+ 
+ LIBRARY = Microsoft.CSharp.dll
+ 
+-LIB_REFS = System.Core System
++LIB_REFS = System.Core System System.Dynamic
+ KEYFILE = ../msfinal.pub
+-LIB_MCS_FLAGS =
++LIB_MCS_FLAGS = -d:ENABLECOMBINDER
+ 
+ XTEST_LIB_REFS = Microsoft.CSharp System.Core System Facades/System.Threading.Tasks Facades/System.Runtime.InteropServices.RuntimeInformation
+ 
+--- a/mono/mcs/class/System.Dynamic/Assembly/AssemblyInfo.cs
++++ b/mono/mcs/class/System.Dynamic/Assembly/AssemblyInfo.cs
+@@ -37,6 +37,8 @@
+ 
+ // General Information about the assembly
+ 
++// its binder for objects of COM is the one of C#
++[assembly: System.Runtime.CompilerServices.InternalsVisibleTo ("Microsoft.CSharp, PublicKey=002400000480000094000000060200000024000052534131000400000100010007d1fa57c4aed9f0a32e84aa0faefd0de9e8fd6aec8f87fb03766c834c99921eb23be79ad9d5dcc1dd9ad236132102900b723cf980957fc4e177108fc607774f29e8320e92ea05ece4e821c0a5efe8f1645c4c0c93c1ab99285d622caa652c1dfad63d745d6f2de5f17e5eaf0fc4963d261c8a12436518206dc093344d5ad293")]
+ [assembly: AssemblyTitle ("System.Dynamic.dll")]
+ [assembly: AssemblyDescription ("System.Dynamic.dll")]
+ [assembly: AssemblyDefaultAlias ("System.Dynamic.dll")]
+--- a/mono/mono/metadata/cominterop.c
++++ b/mono/mono/metadata/cominterop.c
+@@ -173,6 +173,7 @@
+ 
+ GENERATE_GET_CLASS_WITH_CACHE (com_object, "System", "__ComObject")
+ static GENERATE_GET_CLASS_WITH_CACHE (ireflect, "System.Reflection", "IReflect")
++static GENERATE_GET_CLASS_WITH_CACHE (ienumerable, "System.Collections", "IEnumerable")
+ GENERATE_GET_CLASS_WITH_CACHE (variant,    "System", "Variant")
+ static GENERATE_GET_CLASS_WITH_CACHE (date_time, "System", "DateTime");
+ static GENERATE_GET_CLASS_WITH_CACHE (decimal, "System", "Decimal");
+@@ -689,8 +690,27 @@
+ 	g_assert (found);
+ 	g_assert (MONO_HANDLE_GETVAL (obj, iunknown));
+ 	int const hr = mono_IUnknown_QueryInterface (MONO_HANDLE_GETVAL (obj, iunknown), iid, &itf);
+-	if (hr < 0) {
+-		g_assert (!itf);
++
++	/* a collection of COM can be enumerated in its own way, see ComEnumerable.cs */
++	if (hr < 0 && ic == mono_class_get_ienumerable_class ()) {
++		MONO_STATIC_POINTER_INIT (MonoMethod, create)
++
++			MonoClass *klass = mono_class_load_from_name (mono_defaults.corlib, "System.Runtime.InteropServices", "ComEnumerable");
++			create = mono_class_get_method_from_name_checked (klass, "Create", 1, METHOD_ATTRIBUTE_STATIC, error);
++			mono_error_assert_ok (error);
++
++		MONO_STATIC_POINTER_INIT_END (MonoMethod, create)
++
++		gpointer unknown = MONO_HANDLE_GETVAL (obj, iunknown);
++		gpointer args [1] = { &unknown };
++		MonoObject *exc = NULL, *res = mono_runtime_try_invoke (create, NULL, args, &exc, error);
++		if (is_ok (error) && !exc && res)
++			itf = *(gpointer*)mono_object_get_data (res);
++		mono_error_cleanup (error);
++		error_init_reuse (error);
++	}
++
++	if (hr < 0 && !itf) {
+ 		cominterop_set_hr_error (error, hr);
+ 		g_assert (!is_ok (error));
+ 		return NULL;
+@@ -1108,6 +1128,12 @@
+ 		if (mspecs[mspec_index] == NULL) {
+ 			mspecs[mspec_index] = cominterop_get_ccw_default_mspec (sig_native->params[i]);
+ 		}
++		else if (mspecs[mspec_index]->native == MONO_NATIVE_LPARRAY && sig_native->params[i]->type == MONO_TYPE_SZARRAY &&
++			 sig_native->params[i]->data.klass == mono_defaults.string_class &&
++			 (mspecs[mspec_index]->data.array_data.elem_type == 0 || mspecs[mspec_index]->data.array_data.elem_type == MONO_NATIVE_MAX)) {
++			// a text is a BSTR in COM, in an array too
++			mspecs[mspec_index]->data.array_data.elem_type = MONO_NATIVE_BSTR;
++		}
+ 	}
+ 
+ 	if (method->iflags & METHOD_IMPL_ATTRIBUTE_PRESERVE_SIG) {
+--- a/mono/mono/metadata/marshal-ilgen.c
++++ b/mono/mono/metadata/marshal-ilgen.c
+@@ -2692,12 +2692,35 @@
+ 				}
+ 			}
+ 			else if (eklass == mono_defaults.string_class) {
++				if (need_convert) {
++					gboolean need_free2;
++					MonoMarshalConv conv = mono_marshal_get_ptr_to_string_conv (m->piinfo, spec, &need_free2);
++
++					if (conv != MONO_MARSHAL_CONV_INVALID) {
++						/* dest */
++						mono_mb_emit_ldarg (mb, argnum);
++						if (t->byref)
++							mono_mb_emit_byte (mb, CEE_LDIND_REF);
++						mono_mb_emit_ldloc (mb, index_var);
++
++						/* src */
++						mono_mb_emit_ldloc (mb, src_ptr);
++						mono_mb_emit_byte (mb, CEE_LDIND_I);
++
++						mono_mb_emit_icall_id (mb, conv_to_icall (conv, NULL));
++						mono_mb_emit_byte (mb, CEE_STELEM_REF);
++					}
++				}
++
+ 				if (need_free) {
+ 					/* src */
+ 					mono_mb_emit_ldloc (mb, src_ptr);
+ 					mono_mb_emit_byte (mb, CEE_LDIND_I);
+ 
+-					mono_mb_emit_icall (mb, mono_marshal_free);
++					if (encoding == MONO_NATIVE_BSTR)
++						mono_mb_emit_icall (mb, mono_free_bstr);
++					else
++						mono_mb_emit_icall (mb, mono_marshal_free);
+ 				}
+ 			}
+ 			else {
+--- /dev/null
++++ b/mono/mcs/class/corlib/System.Runtime.InteropServices/ComEnumerable.cs
+@@ -0,0 +1,83 @@
++// "foreach" over an object of COM (nisse, N-927p)
++// SPDX-License-Identifier: MIT
++#if !DISABLE_COM
++using System.Collections;
++using System.Reflection;
++using IEnumVARIANT = System.Runtime.InteropServices.ComTypes.IEnumVARIANT;
++
++namespace System.Runtime.InteropServices
++{
++	// A collection of COM does not have IEnumerable, it gives an IEnumVARIANT when it is asked for the member with the number -4. The runtime
++	// asks here when an object is to be an IEnumerable and does not know that interface, and uses what it gets as that interface.
++	sealed class ComEnumerable : IEnumerable
++	{
++		// not counted: the object keeps this one alive, and not the other way round
++		readonly IntPtr unknown;
++
++		ComEnumerable (IntPtr unknown)
++		{
++			this.unknown = unknown;
++		}
++
++		static IntPtr Create (IntPtr unknown)
++		{
++			try {
++				var c = new ComEnumerable (unknown);
++				if (c.New () == null)
++					return IntPtr.Zero;
++				return Marshal.GetComInterfaceForObject (c, typeof (IEnumerable));
++			} catch (Exception) {
++				return IntPtr.Zero;
++			}
++		}
++
++		IEnumVARIANT New ()
++		{
++			return ComLateBinding.Invoke ("[DISPID=-4]", BindingFlags.InvokeMethod | BindingFlags.GetProperty, Marshal.GetObjectForIUnknown (unknown), null, null, 0x409, null) as IEnumVARIANT;
++		}
++
++		public IEnumerator GetEnumerator ()
++		{
++			return new Enumerator (New ());
++		}
++
++		sealed class Enumerator : IEnumerator
++		{
++			readonly IEnumVARIANT inner;
++			readonly object[] one = new object [1];
++			object current;
++			bool valid;
++
++			internal Enumerator (IEnumVARIANT inner)
++			{
++				if (inner == null)
++					throw new InvalidCastException ();
++				this.inner = inner;
++			}
++
++			public object Current {
++				get {
++					if (!valid)
++						throw new InvalidOperationException ();
++					return current;
++				}
++			}
++
++			public bool MoveNext ()
++			{
++				one [0] = null;
++				valid = inner.Next (1, one, IntPtr.Zero) == 0;
++				current = valid ? one [0] : null;
++				return valid;
++			}
++
++			public void Reset ()
++			{
++				Marshal.ThrowExceptionForHR (inner.Reset ());
++				valid = false;
++				current = null;
++			}
++		}
++	}
++}
++#endif
+--- /dev/null
++++ b/mono/mcs/class/corlib/resources/mscorlib-resources.py
+@@ -0,0 +1,70 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: MIT
++"""mscorlib-resources.py IN.txt OUT.resources: the texts of mscorlib, as every program can ask for them (nisse, N-927p)
++
++new ResourceManager("mscorlib", typeof(object).Assembly) ends the whole program when mscorlib has no resource of that name, so mscorlib
++has to have it. The texts are those of the reference source. resgen cannot make the file: it needs mscorlib itself.
++"""
++import re
++import struct
++import sys
++
++
++def read(path):
++    texts, off = {}, []
++    for line in open(path, encoding="utf-8-sig"):
++        line = line.rstrip("\r\n")
++        word = re.match(r"#(if|ifdef|ifndef|else|elif|endif)\b", line)
++        if word:
++            # everything that some build of .NET has is taken, and the first one of two with one name
++            continue
++        if not line.strip() or line[0] in "#;":
++            continue
++        name, sign, text = line.partition("=")
++        name = name.strip()
++        if not sign or not name or name in texts:
++            continue
++        text = text[1:] if text.startswith(" ") else text
++        texts[name] = re.sub(r"\\(.)", lambda m: {"n": "\n", "t": "\t", "r": "\r"}.get(m[1], m[1]), text)
++    return texts
++
++
++def number(n):
++    out = b""
++    while n >= 0x80:
++        out += bytes([n & 0x7F | 0x80])
++        n >>= 7
++    return out + bytes([n])
++
++
++def string(data):
++    return number(len(data)) + data
++
++
++def hash_of(name):
++    h = 5381
++    units = name.encode("utf-16-le")
++    for i in range(0, len(units), 2):
++        h = (((h << 5) + h) ^ (units[i] | units[i + 1] << 8)) & 0xFFFFFFFF
++    return h - (1 << 32) if h & 0x80000000 else h
++
++
++def main():
++    texts = read(sys.argv[1])
++    names, data, rows = b"", b"", []
++    for name, text in texts.items():
++        rows.append((hash_of(name), len(names)))
++        names += string(name.encode("utf-16-le")) + struct.pack("<i", len(data))
++        data += number(1) + string(text.encode("utf-8"))        # 1: a string
++    rows.sort()
++    types = string(b"System.Resources.ResourceReader, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089") + string(b"System.Resources.RuntimeResourceSet")
++    out = struct.pack("<Iii", 0xBEEFCACE, 1, len(types)) + types + struct.pack("<iii", 2, len(rows), 0)
++    out += b"PADPADP"[:-len(out) % 8]
++    out += b"".join(struct.pack("<i", h) for h, _ in rows) + b"".join(struct.pack("<i", p) for _, p in rows)
++    out += struct.pack("<i", len(out) + 4 + len(names)) + names + data
++    with open(sys.argv[2], "wb") as f:
++        f.write(out)
++
++
++if __name__ == "__main__":
++    main()

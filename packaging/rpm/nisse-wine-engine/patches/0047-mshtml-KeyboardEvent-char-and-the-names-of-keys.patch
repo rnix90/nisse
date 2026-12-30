@@ -1,0 +1,109 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: mshtml: Implement KeyboardEvent.char, and give keys the names they have in Internet Explorer.
+
+event.char threw "not implemented", and a library that copies all of an event, as jQuery does, broke with every key. It is what the key
+writes, a newline for Enter, and empty for a key that writes nothing and for an event that a script made. The keys are called Spacebar,
+Esc, Del and Left there, and not as in Firefox.
+---
+--- a/dlls/mshtml/htmlevent.c
++++ b/dlls/mshtml/htmlevent.c
+@@ -2771,18 +2771,60 @@ static inline DOMKeyboardEvent *impl_from_IDOMKeyboardEvent(IDOMKeyboardEvent *i
+ DISPEX_IDISPATCH_IMPL(DOMKeyboardEvent, IDOMKeyboardEvent,
+                       impl_from_IDOMKeyboardEvent(iface)->ui_event.event.dispex)
+ 
++/* the keys that Internet Explorer has a name of its own for, and those that make a character */
++static const struct {
++    const WCHAR *gecko;
++    const WCHAR *name;
++    const WCHAR *chr;
++} named_keys[] = {
++    {L" ",          L"Spacebar",  L" "},
++    {L"ArrowDown",  L"Down",      NULL},
++    {L"ArrowLeft",  L"Left",      NULL},
++    {L"ArrowRight", L"Right",     NULL},
++    {L"ArrowUp",    L"Up",        NULL},
++    {L"Backspace",  NULL,         L"\b"},
++    {L"ContextMenu",L"Apps",      NULL},
++    {L"Delete",     L"Del",       NULL},
++    {L"Enter",      NULL,         L"\n"},
++    {L"Escape",     L"Esc",       L"\x1b"},
++    {L"OS",         L"Win",       NULL},
++    {L"ScrollLock", L"Scroll",    NULL},
++    {L"Tab",        NULL,         L"\t"}
++};
++
++static HRESULT get_gecko_key(DOMKeyboardEvent *event, BSTR *key, int *named)
++{
++    nsAString key_str;
++    HRESULT hres;
++    int i;
++
++    nsAString_Init(&key_str, NULL);
++    hres = return_nsstr(nsIDOMKeyEvent_GetKey(event->nsevent, &key_str), &key_str, key);
++    if(FAILED(hres))
++        return hres;
++
++    for(i = 0; i < ARRAY_SIZE(named_keys); i++) {
++        if(*key && !wcscmp(*key, named_keys[i].gecko))
++            break;
++    }
++    *named = i < ARRAY_SIZE(named_keys) ? i : -1;
++    return S_OK;
++}
++
+ static HRESULT WINAPI DOMKeyboardEvent_get_key(IDOMKeyboardEvent *iface, BSTR *p)
+ {
+     DOMKeyboardEvent *This = impl_from_IDOMKeyboardEvent(iface);
+-    nsAString key_str;
+-    nsresult nsres;
++    HRESULT hres;
++    int named;
+ 
+     TRACE("(%p)->(%p)\n", This, p);
+ 
++    hres = get_gecko_key(This, p, &named);
++    if(FAILED(hres) || named < 0 || !named_keys[named].name)
++        return hres;
+ 
+-    nsAString_Init(&key_str, NULL);
+-    nsres = nsIDOMKeyEvent_GetKey(This->nsevent, &key_str);
+-    return return_nsstr(nsres, &key_str, p);
++    SysFreeString(*p);
++    return (*p = SysAllocString(named_keys[named].name)) ? S_OK : E_OUTOFMEMORY;
+ }
+ 
+ static HRESULT WINAPI DOMKeyboardEvent_get_location(IDOMKeyboardEvent *iface, ULONG *p)
+@@ -2951,8 +2993,31 @@ static HRESULT WINAPI DOMKeyboardEvent_get_which(IDOMKeyboardEvent *iface, LONG
+ static HRESULT WINAPI DOMKeyboardEvent_get_char(IDOMKeyboardEvent *iface, VARIANT *p)
+ {
+     DOMKeyboardEvent *This = impl_from_IDOMKeyboardEvent(iface);
+-    FIXME("(%p)->(%p)\n", This, p);
+-    return E_NOTIMPL;
++    const WCHAR *chr = L"";
++    cpp_bool trusted = FALSE;
++    BSTR key;
++    HRESULT hres;
++    int named;
++
++    TRACE("(%p)->(%p)\n", This, p);
++
++    hres = get_gecko_key(This, &key, &named);
++    if(FAILED(hres))
++        return hres;
++
++    /* always empty in an event that a script made */
++    nsIDOMEvent_GetIsTrusted(This->ui_event.event.nsevent, &trusted);
++    if(trusted) {
++        if(named >= 0)
++            chr = named_keys[named].chr ? named_keys[named].chr : L"";
++        else if(SysStringLen(key) == 1 || (SysStringLen(key) == 2 && IS_HIGH_SURROGATE(key[0])))
++            chr = key;
++    }
++
++    V_VT(p) = VT_BSTR;
++    V_BSTR(p) = SysAllocString(chr);
++    SysFreeString(key);
++    return V_BSTR(p) ? S_OK : E_OUTOFMEMORY;
+ }
+ 
+ static HRESULT WINAPI DOMKeyboardEvent_get_locale(IDOMKeyboardEvent *iface, BSTR *p)
