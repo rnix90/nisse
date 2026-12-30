@@ -70,6 +70,20 @@ pub struct Recipe {
     pub registry: Vec<Value>,
     #[serde(default)]
     pub package: Option<Package>,
+    /// Whether nisse's Wine draws the windows a program puts together with DirectComposition (N-927q). `false` for one that looks wrong with it and has another way.
+    #[serde(default = "yes")]
+    pub composition: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+impl Recipe {
+    /// The file in a Windows folder that says this recipe was followed there.
+    pub fn mark(&self) -> String {
+        format!(".nisse-recipe-{}", self.id)
+    }
 }
 
 #[derive(Debug, Default, Deserialize)]

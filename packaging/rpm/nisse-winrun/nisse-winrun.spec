@@ -5,7 +5,7 @@
 
 Name:           nisse-winrun
 Version:        0.1
-Release:        11%{?dist}
+Release:        12%{?dist}
 Summary:        Starts Windows programs with a double-click
 License:        GPL-2.0-or-later
 URL:            https://github.com/rnix90/nisse
@@ -50,6 +50,10 @@ install -Dpm 0644 %{nisse_root}/packaging/rpm/nisse-winrun/kde-mimeapps.list %{b
 %config(noreplace) %{_sysconfdir}/xdg/kde-mimeapps.list
 
 %changelog
+* Wed Dec 30 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-12
+- Programs on nisse's Wine draw with nisse's own DXVK where that is installed (N-927q)
+- A recipe can turn DirectComposition off for a program that looks wrong with it (N-927q)
+
 * Tue Dec 29 2026 Bert <266182601+rnix90@users.noreply.github.com> - 0.1-11
 - The new Outlook: a double-click on its installer, or on its .msix package, installs it from Microsoft's own package (N-927m)
 - A program is known by its own name, not by that of a library packed into it (N-927m)

@@ -44,7 +44,7 @@ fn rig(name: &str, proton: bool) -> Rig {
         }
     }
     fs::create_dir_all(dir.join("engine/bin")).unwrap();
-    common::write_program(&dir.join("engine/bin/wine"), &format!("#!/bin/sh\necho \"$WINEPREFIX\" > '{0}/prefix'\necho \"$WINEDLLOVERRIDES|$DXVK_LOG_LEVEL|$VK_DRIVER_FILES\" > '{0}/env'\n", dir.display()));
+    common::write_program(&dir.join("engine/bin/wine"), &format!("#!/bin/sh\necho \"$WINEPREFIX\" > '{0}/prefix'\necho \"$WINEDLLOVERRIDES|$DXVK_LOG_LEVEL|$VK_DRIVER_FILES\" > '{0}/env'\necho \"$NISSE_DCOMP|$DXVK_CONFIG\" > '{0}/composition'\n", dir.display()));
     common::write_program(&dir.join("vulkaninfo"), &format!("#!/bin/sh\n[ \"$1\" = --summary ] && cat '{0}/card'\n", dir.display()));
     let l = Launcher::new(Store::new(dir.join("store"))).with_engine(dir.join("engine")).with_engine_maker(Box::new(Maker)).with_maker(Box::new(Maker)).with_wine(dir.join("engine/bin/wine"));
     let l = if proton { l.with_proton(dir.join("proton")) } else { l.without_proton() };
@@ -145,4 +145,19 @@ fn nisses_own_dxvk_comes_before_the_one_of_proton() {
         assert_eq!((s64.as_str(), s32.as_str()), ("nisse x86_64-windows d3d11.dll", "nisse i386-windows d3d11.dll"), "{name}");
         assert!(env.contains("d3d11,dxgi,d3d10core=n,b"), "{env}");
     }
+}
+
+#[test]
+fn a_recipe_can_turn_the_windows_of_directcomposition_off() {
+    let mut r = rig("composition", true);
+    fs::write(r.dir.join("list.toml"), "[[recipe]]\nid = \"a\"\ntitle = \"A\"\nproduct = \"A\"\nfile = \"a.exe\"\ncomposition = false\n").unwrap();
+    r.launcher = r.launcher.with_recipes(&r.dir.join("list.toml"));
+    let said = |r: &Rig| fs::read_to_string(r.dir.join("composition")).unwrap().trim().to_string();
+    r.run(CARD);
+    assert_eq!(said(&r), "|", "the program has no recipe");
+    // the mark that a recipe was followed in this folder; everything that starts in it is told, also what an installer has put there
+    let prefix = PathBuf::from(fs::read_to_string(r.dir.join("prefix")).unwrap().trim());
+    fs::write(prefix.join(".nisse-recipe-a"), "").unwrap();
+    r.run(CARD);
+    assert_eq!(said(&r), "off|dxgi.enableCompositionSwapchain = False");
 }

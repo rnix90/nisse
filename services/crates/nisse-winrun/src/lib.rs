@@ -956,7 +956,7 @@ impl Launcher {
     /// What the list says this program needs in its folder, made before its first start there. What could not be made (no internet) is tried again at the next start; the program
     /// starts either way.
     fn follow_recipe(&self, r: &recipe::Recipe, canon: &Path, runner: Runner, dir: &Path) {
-        let mark = dir.join(format!(".nisse-recipe-{}", r.id));
+        let mark = dir.join(r.mark());
         if mark.exists() {
             return;
         }
@@ -1041,6 +1041,10 @@ impl Launcher {
                 let mut told = vec![("WINEDLLOVERRIDES", graphics::OVERRIDES.to_string()), ("DXVK_LOG_LEVEL", "warn".into()), ("DXVK_LOG_PATH", "none".into())];
                 if !card {
                     told.push(("VK_DRIVER_FILES", self.software_vulkan.display().to_string()));
+                }
+                let list = recipe::Recipes::load(&self.recipes);
+                if list.recipes().iter().any(|r| !r.composition && prefix.join(r.mark()).exists()) {
+                    told.extend([("NISSE_DCOMP", "off".into()), ("DXVK_CONFIG", "dxgi.enableCompositionSwapchain = False".into())]);
                 }
                 return told;
             }
