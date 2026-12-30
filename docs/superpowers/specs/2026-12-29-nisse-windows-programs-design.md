@@ -58,3 +58,5 @@ What is expected to come up several times. To be proven or thrown out by the loo
 
 - During the look: a sign-in where a maker gives out the installer or a trial only with an account. One program at a time, when it is its turn; until then the look goes on with the others.
 - After the look: the order.
+
+Allowed (Bert, 2026-12-29): in throwaway test machines the makers' license pages of the listed programs may be accepted. No account is created, no paid trial started and no license entered.

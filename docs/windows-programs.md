@@ -48,3 +48,38 @@ What others report, as a hint to the gap behind it. Not checked here, and no pat
 | AutoCAD | The 2025 installer stops at a few percent over an MSIX package ([bug 57745](https://list.winehq.org/archives/list/wine-bugs@list.winehq.org/thread/NHA7WGPBSMIKM75N2KVRQJ3433LACXMJ)) | Windows packages, which nisse unpacks for Teams already |
 | ArcGIS Pro | Signing in does not come back into the program (versions 3.2 to 3.4) ([Esri community](https://community.esri.com/t5/arcgis-pro-questions/unable-to-sign-in-arcgis-pro/m-p/1583838)) | links back into a program |
 | iCUE, Synapse, G Hub | Free Linux tools exist for many of the devices: OpenLinkHub, OpenRazer, libratbag with Piper, Solaar, OpenRGB; none covers everything the makers' programs do | a settings page of nisse's own over these tools |
+
+## Step 3: starting them (2026-12-29)
+
+In a test machine without a graphics card, with nisse's Wine 11.23-6 and no patch made for any of them. Accounts, trials and license numbers were left alone. One thing was changed on the
+way, in the test machine only: Fedora's Wine Mono was replaced by the one WineHQ builds (gap 1).
+
+| Program | How far it came | What stops it |
+|---|---|---|
+| Fusion 360 | installs, starts, and its "Sign In" opens the browser | nothing seen; the account is next |
+| LabVIEW | NI's package manager installs and works, with its catalog | nothing seen; LabVIEW itself was not installed (disk of the test machine too small) |
+| Nuendo | Steinberg's download tool installs and starts | nothing seen; the account is next, and then a license |
+| QuickBooks Desktop | the installer runs up to the license number | nothing seen; needs a license. Some of its text is cut off (gap 6) |
+| Razer Synapse | the installer opens and then says "Server access" | not Wine: the ad blocker of the network the test ran in answers for `bespoke-analytics.razerapi.com` with 0.0.0.0 |
+| Logitech G Hub | installs, its window opens and waits | gaps 3 and 4 |
+| Affinity | installs, starts, ends while its main window loads | gap 5 |
+| Power BI Desktop | installs, starts, ends with "Something went wrong" | gap 2 |
+| Corsair iCUE | its installer ends before it shows anything | gap 7 |
+| Tableau Desktop, Creative Cloud, AutoCAD, SolidWorks, ArcGIS Pro, Pro Tools | not started | no plain download, or an account first |
+
+What is behind it, in the order proposed:
+
+| | Gap | Seen with | Size |
+|---|---|---|---|
+| 1 | **The drawing part of WPF**, Windows' toolkit for .NET programs. The real one is open source (MIT, `dotnet/wpf`) and in Wine Mono, but Fedora leaves it out because it builds only with LLVM, and puts a stand-in there. nisse needs a Wine Mono of its own | Affinity, G Hub: their installers ended without a word, and opened with the real part. Synapse's and NI's were seen only with the real part | small: a package |
+| 2 | **.NET drops a Windows object that a program asks for with `ref`**: Wine Mono hands it back only for `out` (`cominterop.c`, `MARSHAL_ACTION_CONV_OUT`). Read in the source, and it fits the trace; not yet proven by a fix | Power BI | small |
+| 3 | **Wait completion packets** (`NtCreateWaitCompletionPacket` and its two companions) | the tray part of G Hub | medium |
+| 4 | **`MFSENSORGROUP.dll`**, a library for cameras that Wine does not have at all | the background part of G Hub | small to begin with |
+| 5 | **The descriptions of the Windows Runtime** (`.winmd`) that .NET programs read | Affinity (`Windows.Foundation.UniversalApiContract`); others with newer Windows features | large |
+| 6 | **Text wider than on Windows**, so lines are cut off | QuickBooks; uneven letters in Affinity's and Steinberg's | medium |
+| 7 | **XAML Islands** (`Windows.UI.Xaml.Hosting`), the modern toolkit inside Windows | the installer of iCUE | very large |
+
+DirectComposition (N-927q) stopped none of them.
+
+nisse's own side: the notice after a failure speaks of online games and anti-cheat for every program; and when nisse tries Fedora's Wine as the second engine, that one asks to download its own
+version of Mono, a question nobody should see. A Wine Mono of nisse's own (gap 1) leaves Fedora's version to Fedora's Wine.
