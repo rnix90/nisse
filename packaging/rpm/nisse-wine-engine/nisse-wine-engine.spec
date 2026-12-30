@@ -16,7 +16,7 @@
 
 Name:           nisse-wine-engine
 Version:        11.23
-Release:        8%{?dist}.nisse1
+Release:        9%{?dist}.nisse1
 Summary:        The Wine nisse runs Windows programs with
 License:        LGPL-2.1-or-later
 URL:            https://github.com/rnix90/nisse
@@ -155,6 +155,9 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 %{engine}
 
 %changelog
+* Wed Dec 30 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-9
+- What programs draw straight into the composition of a window is seen (N-927q)
+
 * Wed Dec 30 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-8
 - Windows put together with DirectComposition are drawn: Power BI Desktop, and web pages inside of programs (N-927q)
 - Windows with pictures of the graphics card cover each other as on Windows, and the last picture of a window is no longer lost (N-927q)

@@ -560,3 +560,14 @@ needed_by = "programs with a web page of the old kind"
 test = "tools/wine/tests/net/fields.cs"
 engines = ["wine", "proton"]
 reviewed = "2026-12-30"
+
+[[patch]]
+file = "0051-dcomp-surfaces.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "What a program draws into the composition without a swap chain was not there."
+needed_by = "browsers and WebView2, programs with windows of XAML"
+test = "packaging/rpm/nisse-wine-engine/probes/dcsurface.cpp"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"

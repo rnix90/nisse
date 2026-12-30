@@ -1,0 +1,1690 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: dcomp: Implement surfaces.
+
+A program can draw into a surface of DirectComposition instead of a swap chain of its own (CreateSurface, CreateVirtualSurface,
+CreateSurfaceFactory), with Direct3D or Direct2D, all of it or a part, and what it drew is seen after the next commit. Browsers and the
+windows of XAML draw what does not move that way.
+
+How it works is at the top of dcsurface.c. The drawing of the trees takes pictures of several parts now, keeps the graphics device it
+already uses when it can, and keeps what was painted on a window when the device changes.
+
+What each call answers, and what is seen after it, is in probes/dcsurface.windows, from Windows.
+---
+--- a/dlls/dcomp/Makefile.in
++++ b/dlls/dcomp/Makefile.in
+@@ -13,6 +13,7 @@ SOURCES = \
+ 	compositor.c \
+ 	controller.c \
+ 	dcdraw.c \
++	dcsurface.c \
+ 	dcvisual.c \
+ 	device.c \
+ 	effect.c \
+--- a/dlls/dcomp/dcdraw.c
++++ b/dlls/dcomp/dcdraw.c
+@@ -64,6 +64,7 @@ struct dc_content
+     IDXGISwapChain2 *swapchain2;
+     IWineDXGICompositionSwapChain *composition;
+     struct mirror mirror;               /* on another device than its own; for the thread */
++    struct dc_surface *surface;         /* instead of a swap chain; the object has the reference */
+ };
+ 
+ static struct list contents = LIST_INIT( contents );
+@@ -116,13 +117,11 @@ void dc_content_release( struct dc_content *content )
+ 
+ /* The thread draws with the device of the application, which may use it at the same time.  On Windows the composition is
+  * made elsewhere, so the application sees no need to have its device protected. */
+-static void protect_device( IDXGISwapChain1 *swapchain )
++void dc_protect_device( ID3D11Device *device )
+ {
+     ID3D11Multithread *multithread;
+     ID3D11DeviceContext *context;
+-    ID3D11Device *device;
+ 
+-    if (FAILED(IDXGISwapChain1_GetDevice( swapchain, &IID_ID3D11Device, (void **)&device ))) return;
+     ID3D11Device_GetImmediateContext( device, &context );
+     /* ID3D11Multithread has the same id */
+     if (SUCCEEDED(ID3D11DeviceContext_QueryInterface( context, &IID_ID3D10Multithread, (void **)&multithread )))
+@@ -132,6 +131,14 @@ static void protect_device( IDXGISwapChain1 *swapchain )
+     }
+     else WARN( "device %p cannot be protected.\n", device );
+     ID3D11DeviceContext_Release( context );
++}
++
++static void protect_device( IDXGISwapChain1 *swapchain )
++{
++    ID3D11Device *device;
++
++    if (FAILED(IDXGISwapChain1_GetDevice( swapchain, &IID_ID3D11Device, (void **)&device ))) return;
++    dc_protect_device( device );
+     ID3D11Device_Release( device );
+ }
+ 
+@@ -163,6 +170,8 @@ HRESULT dc_content_create( IUnknown *object, struct dc_content **out )
+ 
+     if (dc_window_surface_hwnd( object ))
+         FIXME( "window %p is not drawn in a visual.\n", dc_window_surface_hwnd( object ) );
++    else if ((content->surface = dc_surface_from_object( object )))
++        TRACE( "surface %p.\n", content->surface );
+     else if (SUCCEEDED(IUnknown_QueryInterface( object, &IID_IDXGISwapChain1, (void **)&content->swapchain )) &&
+              SUCCEEDED(IUnknown_QueryInterface( object, &IID_IWineDXGICompositionSwapChain, (void **)&content->composition )))
+     {
+@@ -182,28 +191,121 @@ HRESULT dc_content_create( IUnknown *object, struct dc_content **out )
+     return hr;
+ }
+ 
++/* whether its numbers are light and not what the display gets */
++static BOOL texture_is_linear( ID3D11Texture2D *texture )
++{
++    D3D11_TEXTURE2D_DESC desc;
++
++    ID3D11Texture2D_GetDesc( texture, &desc );
++    return desc.Format == DXGI_FORMAT_R16G16B16A16_FLOAT;
++}
++
+ /* how often it has a new picture; 0 before the first */
+ static UINT content_version( struct dc_content *content )
+ {
+     IDXGISurface *surface = NULL;
+     UINT version = 0;
+ 
++    if (content->surface) return dc_surface_get_version( content->surface );
+     if (!content->composition) return 0;
+     if (IWineDXGICompositionSwapChain_get_presented( content->composition, &surface, &version ) != S_OK) version = 0;
+     if (surface) IDXGISurface_Release( surface );
+     return version;
+ }
+ 
+-struct picture_info
++/* a texture, and what of it is drawn where in the picture */
++struct picture_part
+ {
+     ID3D11ShaderResourceView *view;
+-    UINT width, height, version;
++    float x, y, width, height;
++    float uv[4];                        /* left, top, right, bottom, from 0 to 1 */
++    float limits[4];                    /* the middle of the outermost pixels, for what is next to it is not to be seen */
++};
++
++struct picture_info
++{
++    struct picture_part *parts;         /* or the single one, of a swap chain */
++    struct picture_part single;
++    UINT count, width, height, version;
+     BOOL opaque;                        /* its alpha does not count */
++    BOOL complete;                      /* there is no part without a picture */
+     BOOL linear;                        /* numbers are light and not what the display gets */
+     D2D_MATRIX_3X2_F matrix;            /* of the swap chain itself */
+ };
+ 
+-/* the picture as a texture of the device; S_FALSE when there is none yet */
++/* a rectangle of a texture, NULL for all of it, to be drawn at x, y of the picture */
++static HRESULT part_init( struct picture_part *part, ID3D11Device *device, ID3D11Texture2D *texture, const RECT *rect, float x, float y )
++{
++    D3D11_TEXTURE2D_DESC desc;
++    RECT all;
++    HRESULT hr;
++
++    if (FAILED(hr = ID3D11Device_CreateShaderResourceView( device, (ID3D11Resource *)texture, NULL, &part->view )))
++    {
++        WARN( "no view of texture %p, hr %#lx.\n", texture, hr );
++        return hr;
++    }
++    ID3D11Texture2D_GetDesc( texture, &desc );
++    if (!rect)
++    {
++        SetRect( &all, 0, 0, desc.Width, desc.Height );
++        rect = &all;
++    }
++    part->x = x;
++    part->y = y;
++    part->width = rect->right - rect->left;
++    part->height = rect->bottom - rect->top;
++    part->uv[0] = (float)rect->left / desc.Width;
++    part->uv[1] = (float)rect->top / desc.Height;
++    part->uv[2] = (float)rect->right / desc.Width;
++    part->uv[3] = (float)rect->bottom / desc.Height;
++    part->limits[0] = (rect->left + 0.5f) / desc.Width;
++    part->limits[1] = (rect->top + 0.5f) / desc.Height;
++    part->limits[2] = (rect->right - 0.5f) / desc.Width;
++    part->limits[3] = (rect->bottom - 0.5f) / desc.Height;
++    return S_OK;
++}
++
++static void picture_info_release( struct picture_info *info )
++{
++    unsigned int i;
++
++    for (i = 0; i < info->count; i++) if (info->parts[i].view) ID3D11ShaderResourceView_Release( info->parts[i].view );
++    if (info->parts != &info->single) free( info->parts );
++    info->parts = NULL;
++    info->count = 0;
++}
++
++static HRESULT surface_get_picture( struct dc_surface *surface, ID3D11Device *device, struct picture_info *info )
++{
++    struct dc_surface_state *state = dc_surface_get_state( surface );
++    ID3D11Texture2D *texture;
++    unsigned int i;
++    HRESULT hr = S_OK;
++    RECT rect;
++
++    if (!state) return S_FALSE;
++    info->version = state->version;
++    info->width = state->width;
++    info->height = state->height;
++    info->opaque = state->opaque;
++    info->complete = state->complete;
++    info->matrix._11 = info->matrix._22 = 1.0f;
++    if (state->count && !(info->parts = calloc( state->count, sizeof(*info->parts) ))) hr = E_OUTOFMEMORY;
++    for (i = 0; i < state->count && SUCCEEDED(hr); i++)
++    {
++        if (FAILED(hr = dc_surface_part_texture( &state->parts[i], device, &texture, &rect ))) break;
++        info->linear = info->linear || texture_is_linear( texture );
++        if (SUCCEEDED(hr = part_init( &info->parts[i], device, texture, &rect, state->parts[i].rect.left, state->parts[i].rect.top )))
++            info->count++;
++        ID3D11Texture2D_Release( texture );
++    }
++    dc_surface_state_release( state );
++    if (FAILED(hr)) WARN( "surface %p is not drawn, hr %#lx.\n", surface, hr );
++    return hr;
++}
++
++/* the picture as textures of the device; S_FALSE when there is none yet */
+ static HRESULT content_get_picture( struct dc_content *content, ID3D11Device *device, struct picture_info *info )
+ {
+     DXGI_MATRIX_3X2_F matrix;
+@@ -215,6 +317,8 @@ static HRESULT content_get_picture( struct dc_content *content, ID3D11Device *de
+     HRESULT hr;
+ 
+     memset( info, 0, sizeof(*info) );
++    info->parts = &info->single;
++    if (content->surface) return surface_get_picture( content->surface, device, info );
+     if (!content->composition) return S_FALSE;
+     if (IWineDXGICompositionSwapChain_get_presented( content->composition, &surface, &info->version ) != S_OK)
+         return S_FALSE;
+@@ -236,16 +340,16 @@ static HRESULT content_get_picture( struct dc_content *content, ID3D11Device *de
+     ID3D11Texture2D_GetDesc( texture, &texture_desc );
+     info->width = texture_desc.Width;
+     info->height = texture_desc.Height;
+-    info->linear = texture_desc.Format == DXGI_FORMAT_R16G16B16A16_FLOAT;
++    info->linear = texture_is_linear( texture );
++    info->complete = TRUE;
+     info->opaque = FAILED(IDXGISwapChain1_GetDesc1( content->swapchain, &desc )) ||
+                    desc.AlphaMode != DXGI_ALPHA_MODE_PREMULTIPLIED;
+     info->matrix._11 = info->matrix._22 = 1.0f;
+     if (content->swapchain2 && SUCCEEDED(IDXGISwapChain2_GetMatrixTransform( content->swapchain2, &matrix )))
+         memcpy( &info->matrix, &matrix, sizeof(matrix) );
+ 
+-    hr = ID3D11Device_CreateShaderResourceView( device, (ID3D11Resource *)texture, NULL, &info->view );
++    if (SUCCEEDED(hr = part_init( &info->single, device, texture, NULL, 0.0f, 0.0f ))) info->count = 1;
+     ID3D11Texture2D_Release( texture );
+-    if (FAILED(hr)) WARN( "no view of the picture of %p, hr %#lx.\n", content->object, hr );
+     return hr;
+ }
+ 
+@@ -513,6 +617,7 @@ static const char shader_code[] =
+     "cbuffer constants : register(b0)\n"
+     "{\n"
+     "    float4 to_x, to_y;\n"          /* from the corners of the picture to the window */
++    "    float4 part, limits;\n"       /* what of the texture, and the middle of its outermost pixels */
+     "    float opacity, opaque, light, count;\n"
+     "    float4 shapes[20];\n"
+     "};\n"
+@@ -522,8 +627,9 @@ static const char shader_code[] =
+     "corner vs(uint id : SV_VertexID)\n"
+     "{\n"
+     "    corner o;\n"
+-    "    o.uv = float2(id == 1 || id == 3 ? 1.0 : 0.0, id == 2 || id == 3 ? 1.0 : 0.0);\n"
+-    "    o.position = float4(dot(float3(o.uv, 1.0), to_x.xyz), dot(float3(o.uv, 1.0), to_y.xyz), 0.0, 1.0);\n"
++    "    float3 at = float3(id == 1 || id == 3 ? 1.0 : 0.0, id == 2 || id == 3 ? 1.0 : 0.0, 1.0);\n"
++    "    o.uv = lerp(part.xy, part.zw, at.xy);\n"
++    "    o.position = float4(dot(at, to_x.xyz), dot(at, to_y.xyz), 0.0, 1.0);\n"
+     "    return o;\n"
+     "}\n"
+     /* how much of a pixel is inside of a rectangle with round corners; a corner may be larger than half of it */
+@@ -546,7 +652,7 @@ static const char shader_code[] =
+     "}\n"
+     "float4 ps(corner i) : SV_Target\n"
+     "{\n"
+-    "    float4 color = picture.Sample(how, i.uv);\n"
++    "    float4 color = picture.Sample(how, clamp(i.uv, limits.xy, limits.zw));\n"
+     "    float2 p = i.position.xy;\n"
+     "    if (opaque > 0.0) color.a = 1.0;\n"
+     "    if (light > 0.0)\n"
+@@ -566,6 +672,7 @@ static const char shader_code[] =
+ struct shader_constants
+ {
+     float to_x[4], to_y[4];
++    float part[4], limits[4];
+     float opacity, opaque, light, count;
+     float shapes[MAX_SHAPES][5][4];
+ };
+@@ -723,19 +830,23 @@ static HRESULT drawer_create( ID3D11Device *device, struct drawer *drawer )
+     return hr;
+ }
+ 
+-/* called by the thread: the window shows again what the application paints on it */
+-static void output_release_window( struct dc_output *output )
++/* called by the thread: the window shows again what the application paints on it, or, when keep is set, is drawn at once in
++ * another way: then what was painted on it before is not there to be read any more */
++static void output_release_window( struct dc_output *output, BOOL keep )
+ {
+     BOOL shown = output->swapchain || output->picture;
+     unsigned int i;
+ 
+     for (i = 0; i < MAX_LAYERS; i++) layer_release( &output->layers[i] );
+     layer_release( &output->background );
+-    if (output->background_dc) DeleteDC( output->background_dc );
+-    if (output->background_bitmap) DeleteObject( output->background_bitmap );
+-    output->background_dc = 0;
+-    output->background_bitmap = 0;
+-    output->background_width = output->background_height = 0;
++    if (!keep)
++    {
++        if (output->background_dc) DeleteDC( output->background_dc );
++        if (output->background_bitmap) DeleteObject( output->background_bitmap );
++        output->background_dc = 0;
++        output->background_bitmap = 0;
++        output->background_width = output->background_height = 0;
++    }
+     if (output->swapchain) IDXGISwapChain1_Release( output->swapchain );
+     output->swapchain = NULL;
+     picture_destroy( output->picture );
+@@ -812,7 +923,7 @@ static HRESULT output_prepare( struct dc_output *output, enum picture_kind kind,
+ 
+     if (output->drawer.device != device || kind != picture_kind( output->picture ))
+     {
+-        output_release_window( output );
++        output_release_window( output, TRUE );
+         if (FAILED(hr = drawer_create( device, &output->drawer ))) return hr;
+     }
+     if ((output->swapchain || output->picture) && output->width == width && output->height == height) return S_OK;
+@@ -879,9 +990,9 @@ struct drawing
+     ID3D11DeviceContext1 *context;
+ };
+ 
+-/* a texture stretched over the parallelogram the matrix makes of 0,0 - width,height */
+-static void draw_picture( struct drawing *drawing, ID3D11ShaderResourceView *view, const D2D_MATRIX_3X2_F *matrix, float width,
+-                          float height, const struct clip_state *clip, float opacity, BOOL opaque, BOOL light, BOOL nearest )
++/* a part of a picture, stretched over the parallelogram the matrix makes of its place */
++static void draw_part( struct drawing *drawing, const struct picture_part *part, const D2D_MATRIX_3X2_F *matrix,
++                       const struct clip_state *clip, float opacity, BOOL opaque, BOOL light, BOOL nearest )
+ {
+     struct dc_output *output = drawing->output;
+     struct shader_constants constants = {{0}};
+@@ -898,12 +1009,14 @@ static void draw_picture( struct drawing *drawing, ID3D11ShaderResourceView *vie
+         if (scissor.left >= scissor.right || scissor.top >= scissor.bottom) return;
+     }
+ 
+-    constants.to_x[0] = matrix->_11 * width * sx;
+-    constants.to_x[1] = matrix->_21 * height * sx;
+-    constants.to_x[2] = matrix->_31 * sx - 1.0f;
+-    constants.to_y[0] = matrix->_12 * width * sy;
+-    constants.to_y[1] = matrix->_22 * height * sy;
+-    constants.to_y[2] = matrix->_32 * sy + 1.0f;
++    constants.to_x[0] = matrix->_11 * part->width * sx;
++    constants.to_x[1] = matrix->_21 * part->height * sx;
++    constants.to_x[2] = (matrix->_11 * part->x + matrix->_21 * part->y + matrix->_31) * sx - 1.0f;
++    constants.to_y[0] = matrix->_12 * part->width * sy;
++    constants.to_y[1] = matrix->_22 * part->height * sy;
++    constants.to_y[2] = (matrix->_12 * part->x + matrix->_22 * part->y + matrix->_32) * sy + 1.0f;
++    memcpy( constants.part, part->uv, sizeof(constants.part) );
++    memcpy( constants.limits, part->limits, sizeof(constants.limits) );
+     constants.opacity = opacity;
+     constants.opaque = opaque;
+     constants.light = light;
+@@ -924,12 +1037,22 @@ static void draw_picture( struct drawing *drawing, ID3D11ShaderResourceView *vie
+     }
+ 
+     ID3D11DeviceContext1_UpdateSubresource( drawing->context, (ID3D11Resource *)output->drawer.constants, 0, NULL, &constants, 0, 0 );
+-    ID3D11DeviceContext1_PSSetShaderResources( drawing->context, 0, 1, &view );
++    ID3D11DeviceContext1_PSSetShaderResources( drawing->context, 0, 1, &part->view );
+     ID3D11DeviceContext1_PSSetSamplers( drawing->context, 0, 1, nearest ? &output->drawer.nearest : &output->drawer.linear );
+     ID3D11DeviceContext1_RSSetScissorRects( drawing->context, 1, &scissor );
+     ID3D11DeviceContext1_Draw( drawing->context, 4, 0 );
+ }
+ 
++/* a picture as large as the window */
++static void draw_whole( struct drawing *drawing, ID3D11ShaderResourceView *view, const struct clip_state *clip, float opacity,
++                        BOOL opaque )
++{
++    static const D2D_MATRIX_3X2_F identity = {{{1, 0, 0, 1, 0, 0}}};
++    struct picture_part part = {view, 0.0f, 0.0f, drawing->output->width, drawing->output->height, {0, 0, 1, 1}, {0, 0, 1, 1}};
++
++    draw_part( drawing, &part, &identity, clip, opacity, opaque, FALSE, TRUE );
++}
++
+ static void draw_to( struct drawing *drawing, ID3D11RenderTargetView *target, BOOL clear )
+ {
+     static ID3D11ShaderResourceView *const nothing;
+@@ -946,7 +1069,7 @@ static BOOL op_covers( const struct dc_op *op, const struct picture_info *info,
+ {
+     D2D_RECT_F rect = {0, 0, info->width, info->height}, bounds;
+ 
+-    if (!info->view || !info->opaque || op->opacity < 1.0f || op->clip.count || !matrix_is_upright( matrix )) return FALSE;
++    if (!info->count || !info->complete || !info->opaque || op->opacity < 1.0f || op->clip.count || !matrix_is_upright( matrix )) return FALSE;
+     if (op->clip.bounds.left > 0.0f || op->clip.bounds.top > 0.0f || op->clip.bounds.right < width || op->clip.bounds.bottom < height)
+         return FALSE;
+     matrix_bounds( matrix, &rect, &bounds );
+@@ -959,23 +1082,44 @@ static BOOL op_fills( const struct picture_info *info, const D2D_MATRIX_3X2_F *m
+     D2D_RECT_F rect = {0, 0, info->width, info->height}, bounds;
+     float w, h;
+ 
+-    if (!info->opaque || !matrix_is_upright( matrix )) return FALSE;
++    if (!info->opaque || !info->complete || !matrix_is_upright( matrix )) return FALSE;
+     matrix_bounds( matrix, &rect, &bounds );
+     w = min( bounds.right, width ) - max( bounds.left, 0.0f );
+     h = min( bounds.bottom, height ) - max( bounds.top, 0.0f );
+     return w > 0.0f && h > 0.0f && w * h >= 0.6f * width * height;
+ }
+ 
++static ID3D11Device *content_get_device( struct dc_content *content )
++{
++    ID3D11Device *device;
++
++    if (!content) return NULL;
++    if (content->surface) return dc_surface_get_device( content->surface );
++    if (!content->swapchain || FAILED(IDXGISwapChain1_GetDevice( content->swapchain, &IID_ID3D11Device, (void **)&device ))) return NULL;
++    return device;
++}
++
++/* that of a picture, so that this one need not be copied; the one that is used already, if it has any */
+ static HRESULT scene_get_device( struct dc_output *output, struct dc_scene *scene, ID3D11Device **out )
+ {
++    ID3D11Device *device;
+     ID2D1Device *d2d;
+     unsigned int i;
+     HRESULT hr;
+ 
++    *out = NULL;
+     for (i = 0; i < scene->count; i++)
+-        if (scene->ops[i].content && scene->ops[i].content->swapchain &&
+-            SUCCEEDED(IDXGISwapChain1_GetDevice( scene->ops[i].content->swapchain, &IID_ID3D11Device, (void **)out )))
+-            return S_OK;
++    {
++        if (!(device = content_get_device( scene->ops[i].content ))) continue;
++        if (!*out || device == output->drawer.device)
++        {
++            if (*out) ID3D11Device_Release( *out );
++            *out = device;
++            if (device == output->drawer.device) return S_OK;
++        }
++        else ID3D11Device_Release( device );
++    }
++    if (*out) return S_OK;
+     if (output->drawer.device)
+     {
+         *out = output->drawer.device;
+@@ -988,11 +1132,10 @@ static HRESULT scene_get_device( struct dc_output *output, struct dc_scene *scen
+ 
+ static HRESULT output_draw( struct dc_output *output, struct dc_scene *scene )
+ {
+-    static const D2D_MATRIX_3X2_F identity = {{{1, 0, 0, 1, 0, 0}}};
+     static const float factor[4];
+     ID3D11RenderTargetView *target = NULL, *targets[MAX_LAYERS + 1];
+     ID3D11ShaderResourceView *background = NULL;
+-    unsigned int i, first = 0, depth = 0, too_deep = 0;
++    unsigned int i, j, first = 0, depth = 0, too_deep = 0;
+     struct picture_info *infos = NULL;
+     ID3DDeviceContextState *prev;
+     struct drawing drawing;
+@@ -1009,7 +1152,7 @@ static HRESULT output_draw( struct dc_output *output, struct dc_scene *scene )
+ 
+     if (!scene->pictures)
+     {
+-        output_release_window( output );
++        output_release_window( output, FALSE );
+         return S_OK;
+     }
+     if (!GetClientRect( output->hwnd, &client ) || IsRectEmpty( &client )) return S_OK;
+@@ -1033,7 +1176,7 @@ static HRESULT output_draw( struct dc_output *output, struct dc_scene *scene )
+             TRACE( "%u: %ux%u%s at %g,%g, version %u.\n", i, infos[i].width, infos[i].height, infos[i].opaque ? ", opaque" : "",
+                    op->matrix._31, op->matrix._32, infos[i].version );
+             matrix_multiply( &infos[i].matrix, &infos[i].matrix, &op->matrix );
+-            if (depth || !infos[i].view) continue;
++            if (depth || !infos[i].count) continue;
+             if (op_covers( op, &infos[i], &infos[i].matrix, client.right, client.bottom ))
+             {
+                 first = i;
+@@ -1095,7 +1238,7 @@ static HRESULT output_draw( struct dc_output *output, struct dc_scene *scene )
+ 
+     targets[0] = target;
+     draw_to( &drawing, target, TRUE );
+-    if (background) draw_picture( &drawing, background, &identity, output->width, output->height, NULL, 1.0f, TRUE, FALSE, TRUE );
++    if (background) draw_whole( &drawing, background, NULL, 1.0f, TRUE );
+ 
+     for (i = first, depth = 0; i < scene->count; i++)
+     {
+@@ -1104,9 +1247,9 @@ static HRESULT output_draw( struct dc_output *output, struct dc_scene *scene )
+         switch (op->type)
+         {
+         case OP_DRAW:
+-            if (infos[i].view)
+-                draw_picture( &drawing, infos[i].view, &infos[i].matrix, infos[i].width, infos[i].height, &op->clip,
+-                              op->opacity, infos[i].opaque, infos[i].linear, op->nearest );
++            for (j = 0; j < infos[i].count; j++)
++                draw_part( &drawing, &infos[i].parts[j], &infos[i].matrix, &op->clip, op->opacity, infos[i].opaque,
++                           infos[i].linear, op->nearest );
+             break;
+         case OP_PUSH_LAYER:
+             if (depth == MAX_LAYERS || (!output->layers[depth].texture &&
+@@ -1128,8 +1271,7 @@ static HRESULT output_draw( struct dc_output *output, struct dc_scene *scene )
+             }
+             depth--;
+             draw_to( &drawing, targets[depth], FALSE );
+-            draw_picture( &drawing, output->layers[depth].view, &identity, output->width, output->height, &op->clip,
+-                          op->opacity, FALSE, FALSE, TRUE );
++            draw_whole( &drawing, output->layers[depth].view, &op->clip, op->opacity, FALSE );
+             break;
+         }
+     }
+@@ -1142,7 +1284,7 @@ static HRESULT output_draw( struct dc_output *output, struct dc_scene *scene )
+ done:
+     if (FAILED(hr)) WARN( "window %p is not drawn, hr %#lx.\n", output->hwnd, hr );
+     if (target) ID3D11RenderTargetView_Release( target );
+-    for (i = 0; infos && i < scene->count; i++) if (infos[i].view) ID3D11ShaderResourceView_Release( infos[i].view );
++    for (i = 0; infos && i < scene->count; i++) if (infos[i].parts) picture_info_release( &infos[i] );
+     free( infos );
+     ID3D11Device_Release( device );
+     return hr;
+@@ -1225,7 +1367,7 @@ static void draw_outputs(void)
+         if ((closed = output->closed)) list_remove( &output->entry );
+         dc_unlock();
+         if (!closed) continue;
+-        output_release_window( output );
++        output_release_window( output, FALSE );
+         output_release( output );       /* of the list of outputs */
+     }
+     for (i = 0; i < count; i++)
+--- /dev/null
++++ b/dlls/dcomp/dcsurface.c
+@@ -0,0 +1,1044 @@
++/*
++ * DirectComposition: surfaces, which an application draws into without a swap chain
++ *
++ * Copyright 2026 Bert (nisse)
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++#include <stdarg.h>
++#include <stddef.h>
++
++#define COBJMACROS
++#include "windef.h"
++#include "winbase.h"
++#include "wingdi.h"
++#include "winuser.h"
++
++#include "private.h"
++#include "d3d11_4.h"
++
++WINE_DEFAULT_DEBUG_CHANNEL(dcomp);
++
++/*
++ * The pixels of a surface are kept in tiles.  An ordinary surface has one, a virtual one, which may be larger than any
++ * texture, has them where something was drawn.  A tile has its pixels twice: as they were drawn, and as they were at
++ * the last commit of the device, which is what is seen.  A commit copies what has changed.
++ *
++ * What is drawn goes to a scratch texture first, unless it is all of a tile.  An application is told where in the
++ * texture it has to draw, but it may also clear all of it, and must find what is next to it unharmed.
++ *
++ * Locks: that of the Direct2D factory, then that of the Direct3D device, which an application may hold when it calls
++ * in here, then surfaces_cs.  The thread that draws the trees takes only the last one, to get the state that is shown,
++ * and has left it again when it uses the device.
++ */
++
++#define TILE_SIZE 512
++#define MAX_VIRTUAL_SIZE (1u << 24)
++#define MAX_BLACK (4096 * 4096)
++
++struct surface_tile
++{
++    LONG ref;
++    struct list entry;                  /* in the tiles of the surface */
++    RECT rect;                          /* of the surface */
++    ID3D11Texture2D *drawn, *shown;
++    RECT dirty;                         /* what differs between them; of the surface */
++    LONG version;                       /* of what is shown */
++    struct mirror mirror;               /* on another device; for the thread */
++};
++
++struct dc_surface_factory
++{
++    IDCompositionSurfaceFactory IDCompositionSurfaceFactory_iface;
++    LONG ref;
++    LONG device_id;                     /* the composition device whose commit shows what was drawn */
++    ID3D11Device *d3d;
++    ID3DDeviceContextState *state;      /* for the calls of our own */
++    ID2D1Device *d2d;                   /* what the application draws with, if that is Direct2D */
++    ID2D1DeviceContext *context;
++    ID2D1Multithread *multithread;
++    struct dc_surface *drawing;         /* only one can be drawn at a time */
++    ID3D11Texture2D *spare;             /* a scratch texture for the next */
++};
++
++struct dc_surface
++{
++    IDCompositionVirtualSurface IDCompositionVirtualSurface_iface;
++    LONG ref;
++    struct list entry;                  /* in surfaces */
++    struct dc_surface_factory *factory;
++    BOOL is_virtual, opaque;
++    DXGI_FORMAT format;
++    UINT width, height;
++    struct list tiles;
++    HRGN valid;                         /* what has been drawn */
++    BOOL changed;                       /* since the last commit */
++    struct dc_surface_state *state;     /* what is seen */
++    LONG version;
++
++    /* between BeginDraw and EndDraw */
++    BOOL drawing, suspended;
++    RECT update;
++    struct surface_tile *direct;        /* drawn into without a scratch texture */
++    ID3D11Texture2D *scratch;
++    ID2D1Bitmap1 *target;
++};
++
++static struct list surfaces = LIST_INIT( surfaces );
++static CRITICAL_SECTION surfaces_cs;
++static CRITICAL_SECTION_DEBUG surfaces_cs_debug =
++{
++    0, 0, &surfaces_cs,
++    { &surfaces_cs_debug.ProcessLocksList, &surfaces_cs_debug.ProcessLocksList },
++      0, 0, { (DWORD_PTR)(__FILE__ ": surfaces_cs") }
++};
++static CRITICAL_SECTION surfaces_cs = { &surfaces_cs_debug, -1, 0, 0, 0, 0 };
++
++static void device_enter( ID3D11Device *device, BOOL enter )
++{
++    ID3D11Multithread *multithread;
++    ID3D11DeviceContext *context;
++
++    ID3D11Device_GetImmediateContext( device, &context );
++    /* ID3D11Multithread has the same id */
++    if (SUCCEEDED(ID3D11DeviceContext_QueryInterface( context, &IID_ID3D10Multithread, (void **)&multithread )))
++    {
++        if (enter) ID3D11Multithread_Enter( multithread );
++        else ID3D11Multithread_Leave( multithread );
++        ID3D11Multithread_Release( multithread );
++    }
++    ID3D11DeviceContext_Release( context );
++}
++
++static void factory_enter( struct dc_surface_factory *factory )
++{
++    if (factory->multithread) ID2D1Multithread_Enter( factory->multithread );
++    device_enter( factory->d3d, TRUE );
++    EnterCriticalSection( &surfaces_cs );
++}
++
++static void factory_leave( struct dc_surface_factory *factory )
++{
++    LeaveCriticalSection( &surfaces_cs );
++    device_enter( factory->d3d, FALSE );
++    if (factory->multithread) ID2D1Multithread_Leave( factory->multithread );
++}
++
++/*** tiles ***/
++
++static void tile_release( struct surface_tile *tile )
++{
++    if (InterlockedDecrement( &tile->ref )) return;
++    if (tile->drawn) ID3D11Texture2D_Release( tile->drawn );
++    if (tile->shown) ID3D11Texture2D_Release( tile->shown );
++    mirror_release( &tile->mirror );
++    free( tile );
++}
++
++static HRESULT texture_create( struct dc_surface_factory *factory, UINT width, UINT height, DXGI_FORMAT format, BOOL shown,
++                               ID3D11Texture2D **out )
++{
++    D3D11_TEXTURE2D_DESC desc = {0};
++    HRESULT hr;
++
++    desc.Width = width;
++    desc.Height = height;
++    desc.MipLevels = desc.ArraySize = 1;
++    desc.Format = format;
++    desc.SampleDesc.Count = 1;
++    desc.Usage = D3D11_USAGE_DEFAULT;
++    if (shown) desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
++    else
++    {
++        desc.BindFlags = D3D11_BIND_RENDER_TARGET | (factory->d2d ? D3D11_BIND_SHADER_RESOURCE : 0);
++        if (format == DXGI_FORMAT_B8G8R8A8_UNORM) desc.MiscFlags = D3D11_RESOURCE_MISC_GDI_COMPATIBLE;
++    }
++    hr = ID3D11Device_CreateTexture2D( factory->d3d, &desc, NULL, out );
++    if (FAILED(hr) && desc.MiscFlags)
++    {
++        desc.MiscFlags = 0;
++        hr = ID3D11Device_CreateTexture2D( factory->d3d, &desc, NULL, out );
++    }
++    if (FAILED(hr)) WARN( "no texture of %u x %u, format %#x, hr %#lx.\n", width, height, format, hr );
++    return hr;
++}
++
++static void copy_rect( ID3D11DeviceContext1 *context, ID3D11Texture2D *to, int x, int y, ID3D11Texture2D *from, int from_x,
++                       int from_y, UINT width, UINT height )
++{
++    D3D11_BOX box = {from_x, from_y, 0, from_x + width, from_y + height, 1};
++
++    ID3D11DeviceContext1_CopySubresourceRegion( context, (ID3D11Resource *)to, 0, x, y, 0, (ID3D11Resource *)from, 0, &box );
++}
++
++static HRESULT surface_get_tile( struct dc_surface *surface, int x, int y, struct surface_tile **out )
++{
++    struct surface_tile *tile;
++    HRESULT hr;
++
++    LIST_FOR_EACH_ENTRY( tile, &surface->tiles, struct surface_tile, entry )
++    {
++        if (x < tile->rect.left || x >= tile->rect.right || y < tile->rect.top || y >= tile->rect.bottom) continue;
++        *out = tile;
++        return S_OK;
++    }
++
++    if (!(tile = calloc( 1, sizeof(*tile) ))) return E_OUTOFMEMORY;
++    tile->ref = 1;
++    if (!surface->is_virtual) SetRect( &tile->rect, 0, 0, surface->width, surface->height );
++    else
++    {
++        x -= x % TILE_SIZE;
++        y -= y % TILE_SIZE;
++        SetRect( &tile->rect, x, y, x + TILE_SIZE, y + TILE_SIZE );
++    }
++    if (FAILED(hr = texture_create( surface->factory, tile->rect.right - tile->rect.left, tile->rect.bottom - tile->rect.top,
++                                    surface->format, FALSE, &tile->drawn )))
++    {
++        tile_release( tile );
++        return hr;
++    }
++    list_add_tail( &surface->tiles, &tile->entry );
++    *out = tile;
++    return S_OK;
++}
++
++/* copies between a texture, whose upper left corner is at x, y of the surface, and what of the rectangle is in the tiles */
++static HRESULT surface_copy( struct dc_surface *surface, ID3D11Texture2D *texture, int x, int y, const RECT *rect, BOOL write )
++{
++    struct dc_surface_factory *factory = surface->factory;
++    int size = surface->is_virtual ? TILE_SIZE : 1 << 30, left, top;
++    ID3D11DeviceContext1 *context;
++    ID3DDeviceContextState *prev;
++    struct surface_tile *tile;
++    HRESULT hr = S_OK;
++    RECT part;
++
++    if (!(context = begin_d3d_calls( factory->d3d, &factory->state, &prev ))) return E_FAIL;
++    for (top = rect->top - rect->top % size; top < rect->bottom && SUCCEEDED(hr); top += size)
++    {
++        for (left = rect->left - rect->left % size; left < rect->right; left += size)
++        {
++            if (FAILED(hr = surface_get_tile( surface, left, top, &tile ))) break;
++            if (!IntersectRect( &part, &tile->rect, rect )) continue;
++            if (!write)
++                copy_rect( context, texture, part.left - x, part.top - y, tile->drawn, part.left - tile->rect.left,
++                           part.top - tile->rect.top, part.right - part.left, part.bottom - part.top );
++            else
++            {
++                copy_rect( context, tile->drawn, part.left - tile->rect.left, part.top - tile->rect.top, texture,
++                           part.left - x, part.top - y, part.right - part.left, part.bottom - part.top );
++                UnionRect( &tile->dirty, &tile->dirty, &part );
++            }
++        }
++    }
++    end_d3d_calls( context, prev );
++    return hr;
++}
++
++static HRESULT surface_get_scratch( struct dc_surface *surface, UINT width, UINT height, ID3D11Texture2D **out )
++{
++    struct dc_surface_factory *factory = surface->factory;
++    D3D11_TEXTURE2D_DESC desc;
++
++    if (factory->spare)
++    {
++        ID3D11Texture2D_GetDesc( factory->spare, &desc );
++        if (desc.Format == surface->format && desc.Width >= width && desc.Height >= height)
++        {
++            *out = factory->spare;
++            factory->spare = NULL;
++            return S_OK;
++        }
++    }
++    return texture_create( factory, (width + 63) & ~63, (height + 63) & ~63, surface->format, FALSE, out );
++}
++
++static void surface_put_scratch( struct dc_surface *surface, ID3D11Texture2D *scratch )
++{
++    struct dc_surface_factory *factory = surface->factory;
++
++    if (!scratch) return;
++    if (factory->spare) ID3D11Texture2D_Release( factory->spare );
++    factory->spare = scratch;
++}
++
++/*** what is seen ***/
++
++void dc_surface_state_release( struct dc_surface_state *state )
++{
++    unsigned int i;
++
++    if (!state || InterlockedDecrement( &state->ref )) return;
++    for (i = 0; i < state->count; i++) tile_release( state->parts[i].tile );
++    free( state );
++}
++
++/* the parts of the tiles that were drawn */
++static struct dc_surface_state *surface_create_state( struct dc_surface *surface )
++{
++    RECT all = {0, 0, surface->width, surface->height}, part;
++    unsigned int i, count = 0, size = 4;
++    struct dc_surface_state *state, *more;
++    struct surface_tile *tile;
++    RGNDATA *data;
++    const RECT *rects;
++    DWORD needed;
++
++    if (!(needed = GetRegionData( surface->valid, 0, NULL )) || !(data = malloc( needed ))) return NULL;
++    GetRegionData( surface->valid, needed, data );
++    rects = (const RECT *)data->Buffer;
++
++    if (!(state = malloc( offsetof( struct dc_surface_state, parts[size] ) ))) goto done;
++    LIST_FOR_EACH_ENTRY( tile, &surface->tiles, struct surface_tile, entry )
++    {
++        for (i = 0; i < data->rdh.nCount; i++)
++        {
++            if (!IntersectRect( &part, &tile->rect, &rects[i] )) continue;
++            if (count == size)
++            {
++                if (!(more = realloc( state, offsetof( struct dc_surface_state, parts[size * 2] ) ))) break;
++                state = more;
++                size *= 2;
++            }
++            InterlockedIncrement( &tile->ref );
++            state->parts[count].tile = tile;
++            state->parts[count++].rect = part;
++        }
++    }
++    state->ref = 1;
++    state->width = surface->width;
++    state->height = surface->height;
++    state->opaque = surface->opaque;
++    state->complete = count == 1 && EqualRect( &state->parts[0].rect, &all );
++    state->count = count;
++    state->version = surface->version + 1;
++done:
++    free( data );
++    return state;
++}
++
++static HRESULT surface_commit( struct dc_surface *surface )
++{
++    struct dc_surface_factory *factory = surface->factory;
++    struct dc_surface_state *state;
++    ID3D11DeviceContext1 *context;
++    ID3DDeviceContextState *prev;
++    struct surface_tile *tile;
++    HRESULT hr = S_OK;
++
++    if (!(context = begin_d3d_calls( factory->d3d, &factory->state, &prev ))) return E_FAIL;
++    LIST_FOR_EACH_ENTRY( tile, &surface->tiles, struct surface_tile, entry )
++    {
++        RECT dirty = tile->dirty;
++
++        if (IsRectEmpty( &dirty )) continue;
++        if (!tile->shown && FAILED(hr = texture_create( factory, tile->rect.right - tile->rect.left,
++                                                        tile->rect.bottom - tile->rect.top, surface->format, TRUE, &tile->shown )))
++            break;
++        OffsetRect( &dirty, -tile->rect.left, -tile->rect.top );
++        copy_rect( context, tile->shown, dirty.left, dirty.top, tile->drawn, dirty.left, dirty.top, dirty.right - dirty.left,
++                   dirty.bottom - dirty.top );
++        SetRectEmpty( &tile->dirty );
++        InterlockedIncrement( &tile->version );
++    }
++    end_d3d_calls( context, prev );
++    if (FAILED(hr)) return hr;
++
++    if (!(state = surface_create_state( surface ))) return E_OUTOFMEMORY;
++    TRACE( "surface %p, %u parts, version %u.\n", surface, state->count, state->version );
++    surface->changed = FALSE;
++    dc_surface_state_release( surface->state );
++    surface->state = state;
++    WriteRelease( &surface->version, state->version );
++    return S_OK;
++}
++
++static ULONG surface_release( struct dc_surface *surface );
++
++/* called before the trees are committed */
++void dc_surfaces_commit( LONG device_id )
++{
++    struct dc_surface **list = NULL, *surface;
++    unsigned int count = 0, i = 0;
++
++    EnterCriticalSection( &surfaces_cs );
++    LIST_FOR_EACH_ENTRY( surface, &surfaces, struct dc_surface, entry )
++        if (surface->changed && surface->factory->device_id == device_id) count++;
++    if (count && (list = calloc( count, sizeof(*list) )))
++    {
++        LIST_FOR_EACH_ENTRY( surface, &surfaces, struct dc_surface, entry )
++        {
++            if (!surface->changed || surface->factory->device_id != device_id) continue;
++            /* one whose last reference was just released is on its way out of the list */
++            if (InterlockedIncrement( &surface->ref ) == 1) InterlockedDecrement( &surface->ref );
++            else list[i++] = surface;
++        }
++    }
++    LeaveCriticalSection( &surfaces_cs );
++
++    count = i;
++    for (i = 0; i < count; i++)
++    {
++        struct dc_surface_factory *factory = list[i]->factory;
++        HRESULT hr;
++
++        factory_enter( factory );
++        if (FAILED(hr = surface_commit( list[i] ))) WARN( "surface %p is not shown, hr %#lx.\n", list[i], hr );
++        factory_leave( factory );
++        surface_release( list[i] );
++    }
++    free( list );
++}
++
++struct dc_surface_state *dc_surface_get_state( struct dc_surface *surface )
++{
++    struct dc_surface_state *state;
++
++    EnterCriticalSection( &surfaces_cs );
++    if ((state = surface->state)) InterlockedIncrement( &state->ref );
++    LeaveCriticalSection( &surfaces_cs );
++    return state;
++}
++
++UINT dc_surface_get_version( struct dc_surface *surface )
++{
++    return ReadAcquire( &surface->version );
++}
++
++ID3D11Device *dc_surface_get_device( struct dc_surface *surface )
++{
++    ID3D11Device_AddRef( surface->factory->d3d );
++    return surface->factory->d3d;
++}
++
++/* a part of what is seen as a texture of the device, and where in it; for the thread */
++HRESULT dc_surface_part_texture( const struct dc_surface_part *part, ID3D11Device *device, ID3D11Texture2D **out, RECT *rect )
++{
++    struct surface_tile *tile = part->tile;
++    ID3D11Texture2D *texture = tile->shown;
++    ID3D11Device *own;
++    HRESULT hr;
++
++    *out = NULL;
++    if (!texture) return E_FAIL;
++    ID3D11Texture2D_GetDevice( texture, &own );
++    ID3D11Device_Release( own );
++    if (own != device && FAILED(hr = mirror_texture( &tile->mirror, texture, ReadAcquire( &tile->version ), device, &texture )))
++        return hr;
++    ID3D11Texture2D_AddRef( (*out = texture) );
++    *rect = part->rect;
++    OffsetRect( rect, -tile->rect.left, -tile->rect.top );
++    return S_OK;
++}
++
++/*** surfaces ***/
++
++static inline struct dc_surface *impl_from_IDCompositionVirtualSurface( IDCompositionVirtualSurface *iface )
++{
++    return CONTAINING_RECORD( iface, struct dc_surface, IDCompositionVirtualSurface_iface );
++}
++
++static HRESULT WINAPI surface_QueryInterface( IDCompositionVirtualSurface *iface, REFIID iid, void **out )
++{
++    struct dc_surface *surface = impl_from_IDCompositionVirtualSurface( iface );
++
++    TRACE( "iface %p, iid %s, out %p.\n", iface, debugstr_guid( iid ), out );
++
++    if (IsEqualGUID( iid, &IID_IUnknown ) || IsEqualGUID( iid, &IID_IDCompositionSurface ) ||
++        (surface->is_virtual && IsEqualGUID( iid, &IID_IDCompositionVirtualSurface )))
++    {
++        IDCompositionVirtualSurface_AddRef( iface );
++        *out = iface;
++        return S_OK;
++    }
++    WARN( "%s not implemented, returning E_NOINTERFACE.\n", debugstr_guid( iid ) );
++    *out = NULL;
++    return E_NOINTERFACE;
++}
++
++static ULONG WINAPI surface_AddRef( IDCompositionVirtualSurface *iface )
++{
++    struct dc_surface *surface = impl_from_IDCompositionVirtualSurface( iface );
++    ULONG ref = InterlockedIncrement( &surface->ref );
++
++    TRACE( "iface %p, ref %lu.\n", iface, ref );
++    return ref;
++}
++
++static void surface_drop_tile( struct surface_tile *tile )
++{
++    list_remove( &tile->entry );
++    tile_release( tile );
++}
++
++static ULONG surface_release( struct dc_surface *surface )
++{
++    struct dc_surface_factory *factory = surface->factory;
++    struct surface_tile *tile, *next;
++    ULONG ref = InterlockedDecrement( &surface->ref );
++
++    if (ref) return ref;
++
++    factory_enter( factory );
++    list_remove( &surface->entry );
++    if (factory->drawing == surface) factory->drawing = NULL;
++    if (surface->target)
++    {
++        if (!surface->suspended)
++        {
++            ID2D1DeviceContext_EndDraw( factory->context, NULL, NULL );
++            ID2D1DeviceContext_SetTarget( factory->context, NULL );
++        }
++        ID2D1Bitmap1_Release( surface->target );
++    }
++    if (surface->scratch) ID3D11Texture2D_Release( surface->scratch );
++    LIST_FOR_EACH_ENTRY_SAFE( tile, next, &surface->tiles, struct surface_tile, entry ) surface_drop_tile( tile );
++    dc_surface_state_release( surface->state );
++    factory_leave( factory );
++    DeleteObject( surface->valid );
++    IDCompositionSurfaceFactory_Release( &factory->IDCompositionSurfaceFactory_iface );
++    free( surface );
++    return 0;
++}
++
++static ULONG WINAPI surface_Release( IDCompositionVirtualSurface *iface )
++{
++    ULONG ref = surface_release( impl_from_IDCompositionVirtualSurface( iface ) );
++
++    TRACE( "iface %p, ref %lu.\n", iface, ref );
++    return ref;
++}
++
++static BOOL is_d2d_iid( REFIID iid )
++{
++    return IsEqualGUID( iid, &IID_ID2D1DeviceContext ) || IsEqualGUID( iid, &IID_ID2D1DeviceContext1 ) ||
++           IsEqualGUID( iid, &IID_ID2D1DeviceContext2 ) || IsEqualGUID( iid, &IID_ID2D1RenderTarget ) ||
++           IsEqualGUID( iid, &IID_ID2D1Resource );
++}
++
++static void surface_start_target( struct dc_surface *surface )
++{
++    ID2D1DeviceContext *context = surface->factory->context;
++
++    ID2D1DeviceContext_SetTarget( context, (ID2D1Image *)surface->target );
++    ID2D1DeviceContext_BeginDraw( context );
++}
++
++/* an application may have ended the drawing of the context itself */
++static HRESULT surface_stop_target( struct dc_surface *surface )
++{
++    ID2D1DeviceContext *context = surface->factory->context;
++    HRESULT hr = ID2D1DeviceContext_EndDraw( context, NULL, NULL );
++
++    ID2D1DeviceContext_SetTarget( context, NULL );
++    return hr == D2DERR_WRONG_STATE ? S_OK : hr;
++}
++
++/* what was drawn goes into the tiles */
++static HRESULT surface_finish( struct dc_surface *surface )
++{
++    HRESULT hr = S_OK, ret;
++    HRGN region;
++
++    if (surface->target)
++    {
++        if (!surface->suspended) hr = surface_stop_target( surface );
++        ID2D1Bitmap1_Release( surface->target );
++        surface->target = NULL;
++    }
++    if (surface->direct) surface->direct->dirty = surface->update;
++    else
++    {
++        ret = surface_copy( surface, surface->scratch, surface->update.left, surface->update.top, &surface->update, TRUE );
++        if (SUCCEEDED(hr)) hr = ret;
++        surface_put_scratch( surface, surface->scratch );
++        surface->scratch = NULL;
++    }
++    surface->direct = NULL;
++    region = CreateRectRgnIndirect( &surface->update );
++    CombineRgn( surface->valid, surface->valid, region, RGN_OR );
++    DeleteObject( region );
++    surface->changed = TRUE;
++    surface->drawing = surface->suspended = FALSE;
++    if (surface->factory->drawing == surface) surface->factory->drawing = NULL;
++    return hr;
++}
++
++static HRESULT surface_create_target( struct dc_surface *surface, ID3D11Texture2D *texture )
++{
++    D2D1_BITMAP_PROPERTIES1 props = {{surface->format, surface->opaque ? D2D1_ALPHA_MODE_IGNORE : D2D1_ALPHA_MODE_PREMULTIPLIED},
++                                     96.0f, 96.0f, D2D1_BITMAP_OPTIONS_TARGET};
++    IDXGISurface *dxgi;
++    HRESULT hr;
++
++    if (FAILED(hr = ID3D11Texture2D_QueryInterface( texture, &IID_IDXGISurface, (void **)&dxgi ))) return hr;
++    hr = ID2D1DeviceContext_CreateBitmapFromDxgiSurface( surface->factory->context, dxgi, &props, &surface->target );
++    IDXGISurface_Release( dxgi );
++    return hr;
++}
++
++static HRESULT surface_begin( struct dc_surface *surface, const RECT *rect, REFIID iid, void **object, POINT *offset )
++{
++    static const D2D1_MATRIX_3X2_F identity = {{{1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f}}};
++    RECT all = {0, 0, surface->width, surface->height}, update = rect ? *rect : all;
++    struct dc_surface_factory *factory = surface->factory;
++    struct surface_tile *direct = NULL;
++    ID3D11Texture2D *texture;
++    HRESULT hr;
++    BOOL d2d;
++
++    if ((factory->drawing && factory->drawing != surface) || surface->suspended) return DCOMPOSITION_ERROR_SURFACE_BEING_RENDERED;
++    if (update.left < 0 || update.top < 0 || update.right > all.right || update.bottom > all.bottom ||
++        update.left >= update.right || update.top >= update.bottom) return E_INVALIDARG;
++    /* the first time all of it has to be drawn, unless it is a virtual one */
++    if (!surface->is_virtual && !surface->drawing && !EqualRect( &update, &all ) && !RectInRegion( surface->valid, &all ))
++        return E_INVALIDARG;
++
++    /* one that is drawn already gets another part to be drawn, and what was drawn is kept */
++    if (surface->drawing) surface_finish( surface );
++
++    if (!surface->is_virtual && EqualRect( &update, &all ))
++    {
++        if (FAILED(hr = surface_get_tile( surface, 0, 0, &direct ))) return hr;
++        /* what is to be seen after the next commit may not be drawn over */
++        if (!IsRectEmpty( &direct->dirty )) direct = NULL;
++    }
++    if (direct) ID3D11Texture2D_AddRef( (texture = direct->drawn) );
++    else if (FAILED(hr = surface_get_scratch( surface, update.right - update.left, update.bottom - update.top, &texture ))) return hr;
++
++    if ((d2d = factory->d2d && is_d2d_iid( iid )))
++    {
++        if (SUCCEEDED(hr = surface_create_target( surface, texture )))
++            hr = ID2D1DeviceContext_QueryInterface( factory->context, iid, object );
++        if (FAILED(hr) && surface->target)
++        {
++            ID2D1Bitmap1_Release( surface->target );
++            surface->target = NULL;
++        }
++    }
++    else hr = ID3D11Texture2D_QueryInterface( texture, iid, object );
++    if (FAILED(hr))
++    {
++        WARN( "surface %p cannot be drawn as %s, hr %#lx.\n", surface, debugstr_guid( iid ), hr );
++        if (direct) ID3D11Texture2D_Release( texture );
++        else surface_put_scratch( surface, texture );
++        return hr;
++    }
++
++    if (direct) ID3D11Texture2D_Release( texture );
++    else surface->scratch = texture;
++    surface->direct = direct;
++    surface->update = update;
++    surface->drawing = TRUE;
++    factory->drawing = surface;
++    offset->x = offset->y = 0;
++    if (d2d)
++    {
++        surface_start_target( surface );
++        ID2D1DeviceContext_SetTransform( factory->context, &identity );
++        ID2D1DeviceContext_SetDpi( factory->context, 96.0f, 96.0f );
++    }
++    return S_OK;
++}
++
++static HRESULT WINAPI surface_BeginDraw( IDCompositionVirtualSurface *iface, const RECT *rect, REFIID iid, void **object,
++                                         POINT *offset )
++{
++    struct dc_surface *surface = impl_from_IDCompositionVirtualSurface( iface );
++    HRESULT hr;
++
++    TRACE( "iface %p, rect %s, iid %s, object %p, offset %p.\n", iface, wine_dbgstr_rect( rect ), debugstr_guid( iid ), object, offset );
++
++    if (!object || !offset) return E_INVALIDARG;
++    *object = NULL;
++    factory_enter( surface->factory );
++    hr = surface_begin( surface, rect, iid, object, offset );
++    factory_leave( surface->factory );
++    return hr;
++}
++
++static HRESULT WINAPI surface_EndDraw( IDCompositionVirtualSurface *iface )
++{
++    struct dc_surface *surface = impl_from_IDCompositionVirtualSurface( iface );
++    HRESULT hr = DCOMPOSITION_ERROR_SURFACE_NOT_BEING_RENDERED;
++
++    TRACE( "iface %p.\n", iface );
++
++    factory_enter( surface->factory );
++    if (surface->drawing) hr = surface_finish( surface );
++    factory_leave( surface->factory );
++    return hr;
++}
++
++static HRESULT WINAPI surface_SuspendDraw( IDCompositionVirtualSurface *iface )
++{
++    struct dc_surface *surface = impl_from_IDCompositionVirtualSurface( iface );
++    HRESULT hr = S_OK;
++
++    TRACE( "iface %p.\n", iface );
++
++    factory_enter( surface->factory );
++    if (!surface->drawing) hr = DCOMPOSITION_ERROR_SURFACE_NOT_BEING_RENDERED;
++    else if (surface->suspended) hr = DCOMPOSITION_ERROR_SURFACE_BEING_RENDERED;
++    else
++    {
++        if (surface->target) hr = surface_stop_target( surface );
++        surface->suspended = TRUE;
++        surface->factory->drawing = NULL;
++    }
++    factory_leave( surface->factory );
++    return hr;
++}
++
++static HRESULT WINAPI surface_ResumeDraw( IDCompositionVirtualSurface *iface )
++{
++    struct dc_surface *surface = impl_from_IDCompositionVirtualSurface( iface );
++    HRESULT hr = S_OK;
++
++    TRACE( "iface %p.\n", iface );
++
++    factory_enter( surface->factory );
++    if (!surface->drawing) hr = DCOMPOSITION_ERROR_SURFACE_NOT_BEING_RENDERED;
++    else if (!surface->suspended || surface->factory->drawing) hr = DCOMPOSITION_ERROR_SURFACE_BEING_RENDERED;
++    else
++    {
++        surface->suspended = FALSE;
++        surface->factory->drawing = surface;
++        if (surface->target) surface_start_target( surface );
++    }
++    factory_leave( surface->factory );
++    return hr;
++}
++
++/* What is moved comes from the clip and goes into it.  What it leaves stays as it was. */
++static HRESULT surface_scroll( struct dc_surface *surface, const RECT *scroll, const RECT *clip, int x, int y )
++{
++    RECT all = {0, 0, surface->width, surface->height}, from = scroll ? *scroll : all, to;
++    ID3D11Texture2D *scratch;
++    HRGN moved, target;
++    HRESULT hr;
++
++    if (surface->drawing || (!surface->is_virtual && !RectInRegion( surface->valid, &all ))) return E_INVALIDARG;
++    if (from.left < 0 || from.top < 0 || from.right > all.right || from.bottom > all.bottom || from.left > from.right ||
++        from.top > from.bottom) return E_INVALIDARG;
++    if (clip && !IntersectRect( &from, &from, clip )) return S_OK;
++    /* so far that nothing of it is left */
++    if (!x && !y) return S_OK;
++    if (x >= all.right || x <= -all.right || y >= all.bottom || y <= -all.bottom) return S_OK;
++    to = from;
++    OffsetRect( &to, x, y );
++    if (!IntersectRect( &to, &to, &all ) || (clip && !IntersectRect( &to, &to, clip ))) return S_OK;
++    from = to;
++    OffsetRect( &from, -x, -y );
++
++    moved = CreateRectRgnIndirect( &from );
++    /* What was not drawn is black afterwards when there is no alpha.  With it there is no difference between that and nothing,
++     * and a virtual surface may be too large to have all of it. */
++    if (!surface->opaque || (LONGLONG)(from.right - from.left) * (from.bottom - from.top) > MAX_BLACK)
++        CombineRgn( moved, moved, surface->valid, RGN_AND );
++    target = CreateRectRgnIndirect( &to );
++    CombineRgn( surface->valid, surface->valid, target, RGN_DIFF );
++    DeleteObject( target );
++    surface->changed = TRUE;
++
++    hr = S_OK;
++    if (GetRgnBox( moved, &from ) != NULLREGION && SUCCEEDED(hr = surface_get_scratch( surface, from.right - from.left,
++                                                                                       from.bottom - from.top, &scratch )))
++    {
++        to = from;
++        OffsetRect( &to, x, y );
++        if (SUCCEEDED(hr = surface_copy( surface, scratch, from.left, from.top, &from, FALSE )))
++            hr = surface_copy( surface, scratch, to.left, to.top, &to, TRUE );
++        surface_put_scratch( surface, scratch );
++        OffsetRgn( moved, x, y );
++        CombineRgn( surface->valid, surface->valid, moved, RGN_OR );
++    }
++    DeleteObject( moved );
++    return hr;
++}
++
++static HRESULT WINAPI surface_Scroll( IDCompositionVirtualSurface *iface, const RECT *scroll, const RECT *clip, int x, int y )
++{
++    struct dc_surface *surface = impl_from_IDCompositionVirtualSurface( iface );
++    HRESULT hr;
++
++    TRACE( "iface %p, scroll %s, clip %s, by %d,%d.\n", iface, wine_dbgstr_rect( scroll ), wine_dbgstr_rect( clip ), x, y );
++
++    factory_enter( surface->factory );
++    hr = surface_scroll( surface, scroll, clip, x, y );
++    factory_leave( surface->factory );
++    return hr;
++}
++
++/* only what is in the region stays, and the tiles that have some of it */
++static void surface_keep( struct dc_surface *surface, HRGN region )
++{
++    struct surface_tile *tile, *next;
++
++    CombineRgn( surface->valid, surface->valid, region, RGN_AND );
++    LIST_FOR_EACH_ENTRY_SAFE( tile, next, &surface->tiles, struct surface_tile, entry )
++        if (!RectInRegion( surface->valid, &tile->rect )) surface_drop_tile( tile );
++    surface->changed = TRUE;
++}
++
++static HRESULT WINAPI surface_Resize( IDCompositionVirtualSurface *iface, UINT width, UINT height )
++{
++    struct dc_surface *surface = impl_from_IDCompositionVirtualSurface( iface );
++    HRESULT hr = S_OK;
++    HRGN region;
++
++    TRACE( "iface %p, %u x %u.\n", iface, width, height );
++
++    if (width > MAX_VIRTUAL_SIZE || height > MAX_VIRTUAL_SIZE) return E_INVALIDARG;
++    factory_enter( surface->factory );
++    if (surface->drawing) hr = DCOMPOSITION_ERROR_SURFACE_BEING_RENDERED;
++    else
++    {
++        region = CreateRectRgn( 0, 0, width, height );
++        surface->width = width;
++        surface->height = height;
++        surface_keep( surface, region );
++        DeleteObject( region );
++    }
++    factory_leave( surface->factory );
++    return hr;
++}
++
++static HRESULT WINAPI surface_Trim( IDCompositionVirtualSurface *iface, const RECT *rects, UINT count )
++{
++    struct dc_surface *surface = impl_from_IDCompositionVirtualSurface( iface );
++    HRGN region, part;
++    HRESULT hr = S_OK;
++    UINT i;
++
++    TRACE( "iface %p, rects %p, count %u.\n", iface, rects, count );
++
++    if (count && !rects) return E_INVALIDARG;
++    factory_enter( surface->factory );
++    if (surface->drawing) hr = DCOMPOSITION_ERROR_SURFACE_BEING_RENDERED;
++    else
++    {
++        region = CreateRectRgn( 0, 0, 0, 0 );
++        for (i = 0; i < count; i++)
++        {
++            part = CreateRectRgnIndirect( &rects[i] );
++            CombineRgn( region, region, part, RGN_OR );
++            DeleteObject( part );
++        }
++        surface_keep( surface, region );
++        DeleteObject( region );
++    }
++    factory_leave( surface->factory );
++    return hr;
++}
++
++static const IDCompositionVirtualSurfaceVtbl surface_vtbl =
++{
++    surface_QueryInterface,
++    surface_AddRef,
++    surface_Release,
++    /* IDCompositionSurface methods */
++    surface_BeginDraw,
++    surface_EndDraw,
++    surface_SuspendDraw,
++    surface_ResumeDraw,
++    surface_Scroll,
++    /* IDCompositionVirtualSurface methods */
++    surface_Resize,
++    surface_Trim,
++};
++
++struct dc_surface *dc_surface_from_object( IUnknown *object )
++{
++    if (!object || (const void *)object->lpVtbl != &surface_vtbl) return NULL;
++    return impl_from_IDCompositionVirtualSurface( (IDCompositionVirtualSurface *)object );
++}
++
++/*** factories ***/
++
++static HRESULT factory_create_surface( struct dc_surface_factory *factory, UINT width, UINT height, DXGI_FORMAT format,
++                                       DXGI_ALPHA_MODE alpha_mode, BOOL is_virtual, void **out )
++{
++    UINT limit = is_virtual ? MAX_VIRTUAL_SIZE : D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION;
++    struct dc_surface *surface;
++
++    TRACE( "factory %p, %u x %u, format %#x, alpha_mode %d, is_virtual %d, out %p.\n", factory, width, height, format, alpha_mode,
++           is_virtual, out );
++
++    if (!out) return E_INVALIDARG;
++    *out = NULL;
++    if (alpha_mode != DXGI_ALPHA_MODE_UNSPECIFIED && alpha_mode != DXGI_ALPHA_MODE_PREMULTIPLIED && alpha_mode != DXGI_ALPHA_MODE_IGNORE)
++        return E_INVALIDARG;
++    switch (format)
++    {
++    case DXGI_FORMAT_B8G8R8A8_UNORM:
++    case DXGI_FORMAT_R8G8B8A8_UNORM:
++    case DXGI_FORMAT_R16G16B16A16_FLOAT:
++        break;
++    case DXGI_FORMAT_A8_UNORM:
++        if (alpha_mode == DXGI_ALPHA_MODE_PREMULTIPLIED) break;
++        /* fall through */
++    default:
++        return E_INVALIDARG;
++    }
++    if (width > limit || height > limit || (!is_virtual && (!width || !height))) return E_INVALIDARG;
++
++    if (!(surface = calloc( 1, sizeof(*surface) ))) return E_OUTOFMEMORY;
++    surface->IDCompositionVirtualSurface_iface.lpVtbl = &surface_vtbl;
++    surface->ref = 1;
++    surface->factory = factory;
++    IDCompositionSurfaceFactory_AddRef( &factory->IDCompositionSurfaceFactory_iface );
++    surface->is_virtual = is_virtual;
++    surface->opaque = alpha_mode != DXGI_ALPHA_MODE_PREMULTIPLIED;
++    surface->format = format;
++    surface->width = width;
++    surface->height = height;
++    list_init( &surface->tiles );
++    surface->valid = CreateRectRgn( 0, 0, 0, 0 );
++    EnterCriticalSection( &surfaces_cs );
++    list_add_tail( &surfaces, &surface->entry );
++    LeaveCriticalSection( &surfaces_cs );
++
++    *out = &surface->IDCompositionVirtualSurface_iface;
++    return S_OK;
++}
++
++static inline struct dc_surface_factory *impl_from_IDCompositionSurfaceFactory( IDCompositionSurfaceFactory *iface )
++{
++    return CONTAINING_RECORD( iface, struct dc_surface_factory, IDCompositionSurfaceFactory_iface );
++}
++
++static HRESULT WINAPI factory_QueryInterface( IDCompositionSurfaceFactory *iface, REFIID iid, void **out )
++{
++    TRACE( "iface %p, iid %s, out %p.\n", iface, debugstr_guid( iid ), out );
++
++    if (IsEqualGUID( iid, &IID_IUnknown ) || IsEqualGUID( iid, &IID_IDCompositionSurfaceFactory ))
++    {
++        IDCompositionSurfaceFactory_AddRef( iface );
++        *out = iface;
++        return S_OK;
++    }
++    WARN( "%s not implemented, returning E_NOINTERFACE.\n", debugstr_guid( iid ) );
++    *out = NULL;
++    return E_NOINTERFACE;
++}
++
++static ULONG WINAPI factory_AddRef( IDCompositionSurfaceFactory *iface )
++{
++    return InterlockedIncrement( &impl_from_IDCompositionSurfaceFactory( iface )->ref );
++}
++
++static void factory_destroy( struct dc_surface_factory *factory )
++{
++    if (factory->spare) ID3D11Texture2D_Release( factory->spare );
++    if (factory->state) ID3DDeviceContextState_Release( factory->state );
++    if (factory->context) ID2D1DeviceContext_Release( factory->context );
++    if (factory->multithread) ID2D1Multithread_Release( factory->multithread );
++    if (factory->d2d) ID2D1Device_Release( factory->d2d );
++    if (factory->d3d) ID3D11Device_Release( factory->d3d );
++    free( factory );
++}
++
++static ULONG WINAPI factory_Release( IDCompositionSurfaceFactory *iface )
++{
++    struct dc_surface_factory *factory = impl_from_IDCompositionSurfaceFactory( iface );
++    ULONG ref = InterlockedDecrement( &factory->ref );
++
++    TRACE( "iface %p, ref %lu.\n", iface, ref );
++    if (!ref) factory_destroy( factory );
++    return ref;
++}
++
++static HRESULT WINAPI factory_CreateSurface( IDCompositionSurfaceFactory *iface, UINT width, UINT height, DXGI_FORMAT format,
++                                             DXGI_ALPHA_MODE alpha_mode, IDCompositionSurface **surface )
++{
++    return factory_create_surface( impl_from_IDCompositionSurfaceFactory( iface ), width, height, format, alpha_mode, FALSE,
++                                   (void **)surface );
++}
++
++static HRESULT WINAPI factory_CreateVirtualSurface( IDCompositionSurfaceFactory *iface, UINT width, UINT height, DXGI_FORMAT format,
++                                                    DXGI_ALPHA_MODE alpha_mode, IDCompositionVirtualSurface **surface )
++{
++    return factory_create_surface( impl_from_IDCompositionSurfaceFactory( iface ), width, height, format, alpha_mode, TRUE,
++                                   (void **)surface );
++}
++
++static const IDCompositionSurfaceFactoryVtbl factory_vtbl =
++{
++    factory_QueryInterface,
++    factory_AddRef,
++    factory_Release,
++    /* IDCompositionSurfaceFactory methods */
++    factory_CreateSurface,
++    factory_CreateVirtualSurface,
++};
++
++/* the Direct3D device under a Direct2D one */
++static HRESULT get_d2d_devices( struct dc_surface_factory *factory )
++{
++    D2D1_BITMAP_PROPERTIES1 props = {{DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED}, 96.0f, 96.0f,
++                                     D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW};
++    ID2D1Factory *d2d_factory;
++    ID2D1Bitmap1 *bitmap;
++    IDXGISurface *dxgi;
++    HRESULT hr;
++
++    if (FAILED(hr = ID2D1Device_CreateDeviceContext( factory->d2d, D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &factory->context ))) return hr;
++    if (FAILED(hr = ID2D1DeviceContext_CreateBitmap( factory->context, (D2D1_SIZE_U){1, 1}, NULL, 0, &props, &bitmap ))) return hr;
++    hr = ID2D1Bitmap1_GetSurface( bitmap, &dxgi );
++    ID2D1Bitmap1_Release( bitmap );
++    if (FAILED(hr)) return hr;
++    hr = IDXGISurface_GetDevice( dxgi, &IID_ID3D11Device, (void **)&factory->d3d );
++    IDXGISurface_Release( dxgi );
++    if (FAILED(hr)) return hr;
++
++    ID2D1Device_GetFactory( factory->d2d, &d2d_factory );
++    if (FAILED(ID2D1Factory_QueryInterface( d2d_factory, &IID_ID2D1Multithread, (void **)&factory->multithread )))
++        factory->multithread = NULL;
++    ID2D1Factory_Release( d2d_factory );
++    return S_OK;
++}
++
++HRESULT dc_surface_factory_create( LONG device_id, IUnknown *rendering_device, IDCompositionSurfaceFactory **out )
++{
++    struct dc_surface_factory *factory;
++    HRESULT hr;
++
++    TRACE( "device_id %ld, rendering_device %p, out %p.\n", device_id, rendering_device, out );
++
++    if (!out) return E_INVALIDARG;
++    *out = NULL;
++    if (!rendering_device) return E_INVALIDARG;
++    if (!(factory = calloc( 1, sizeof(*factory) ))) return E_OUTOFMEMORY;
++    factory->IDCompositionSurfaceFactory_iface.lpVtbl = &factory_vtbl;
++    factory->ref = 1;
++    factory->device_id = device_id;
++
++    if (SUCCEEDED(IUnknown_QueryInterface( rendering_device, &IID_ID2D1Device, (void **)&factory->d2d ))) hr = get_d2d_devices( factory );
++    else hr = IUnknown_QueryInterface( rendering_device, &IID_ID3D11Device, (void **)&factory->d3d );
++    if (FAILED(hr))
++    {
++        WARN( "nothing can be drawn with %p, hr %#lx.\n", rendering_device, hr );
++        factory_destroy( factory );
++        return E_INVALIDARG;
++    }
++    /* the thread that draws the trees uses it too, which is done elsewhere on Windows, so an application does not know */
++    dc_protect_device( factory->d3d );
++
++    *out = &factory->IDCompositionSurfaceFactory_iface;
++    return S_OK;
++}
+--- a/dlls/dcomp/device.c
++++ b/dlls/dcomp/device.c
+@@ -46,6 +46,8 @@ struct dc_device
+     LONG ref;
+     enum device_kind kind;
+     IUnknown *rendering_device;
++    LONG id;                        /* for its surfaces, which may be there longer than the device */
++    IDCompositionSurfaceFactory *surfaces;
+     LONG commit;                    /* the last one, for WaitForCommitCompletion */
+ };
+ 
+@@ -208,6 +210,7 @@ static HRESULT dc_device_commit( struct dc_device *device )
+ 
+     TRACE( "device %p.\n", device );
+ 
++    dc_surfaces_commit( device->id );
+     dc_lock();
+     LIST_FOR_EACH_ENTRY( target, &targets, struct dc_target, entry ) count++;
+     if (count && !(old = calloc( count, sizeof(*old) )))
+@@ -284,20 +287,40 @@ static HRESULT dc_device_create_visual( struct dc_device *device, void **visual
+     return S_OK;
+ }
+ 
++/* the one for the rendering device of the device itself, which is made with the first surface */
++static HRESULT dc_device_get_factory( struct dc_device *device, IDCompositionSurfaceFactory **out )
++{
++    IDCompositionSurfaceFactory *factory;
++    HRESULT hr;
++
++    if (!device->rendering_device) return E_ILLEGAL_METHOD_CALL;
++    if (!device->surfaces)
++    {
++        if (FAILED(hr = dc_surface_factory_create( device->id, device->rendering_device, &factory ))) return hr;
++        if (InterlockedCompareExchangePointer( (void **)&device->surfaces, factory, NULL )) IDCompositionSurfaceFactory_Release( factory );
++    }
++    *out = device->surfaces;
++    return S_OK;
++}
++
+ static HRESULT dc_device_create_surface( struct dc_device *device, UINT width, UINT height, DXGI_FORMAT format,
+                                          DXGI_ALPHA_MODE alpha_mode, IDCompositionSurface **surface )
+ {
+-    FIXME( "device %p, width %u, height %u, format %#x, alpha_mode %d, surface %p stub!\n",
+-           device, width, height, format, alpha_mode, surface );
+-    return E_NOTIMPL;
++    IDCompositionSurfaceFactory *factory;
++    HRESULT hr;
++
++    if (FAILED(hr = dc_device_get_factory( device, &factory ))) return hr;
++    return IDCompositionSurfaceFactory_CreateSurface( factory, width, height, format, alpha_mode, surface );
+ }
+ 
+ static HRESULT dc_device_create_virtual_surface( struct dc_device *device, UINT width, UINT height, DXGI_FORMAT format,
+                                                  DXGI_ALPHA_MODE alpha_mode, IDCompositionVirtualSurface **surface )
+ {
+-    FIXME( "device %p, width %u, height %u, format %#x, alpha_mode %d, surface %p stub!\n",
+-           device, width, height, format, alpha_mode, surface );
+-    return E_NOTIMPL;
++    IDCompositionSurfaceFactory *factory;
++    HRESULT hr;
++
++    if (FAILED(hr = dc_device_get_factory( device, &factory ))) return hr;
++    return IDCompositionSurfaceFactory_CreateVirtualSurface( factory, width, height, format, alpha_mode, surface );
+ }
+ 
+ static HRESULT dc_device_create_surface_from_handle( struct dc_device *device, HANDLE handle, IUnknown **surface )
+@@ -370,6 +393,7 @@ static ULONG dc_device_release_ref( struct dc_device *device )
+ 
+     if (!ref)
+     {
++        if (device->surfaces) IDCompositionSurfaceFactory_Release( device->surfaces );
+         if (device->rendering_device) IUnknown_Release( device->rendering_device );
+         free( device );
+     }
+@@ -483,8 +507,7 @@ void dc_device_release( struct dc_device *device )
+     static HRESULT WINAPI pfx##_CreateSurfaceFactory( iface_type *iface, IUnknown *rendering_device, \
+                                                       IDCompositionSurfaceFactory **factory ) \
+     { \
+-        FIXME( "iface %p, rendering_device %p, factory %p stub!\n", iface, rendering_device, factory ); \
+-        return E_NOTIMPL; \
++        return dc_surface_factory_create( impl_from_##iface_type( iface )->id, rendering_device, factory ); \
+     }
+ 
+ DEVICE_COMMON( device, IDCompositionDevice )
+@@ -667,6 +690,7 @@ static BOOL drawing_is_off(void)
+ 
+ static HRESULT device_create( enum device_kind kind, IUnknown *rendering_device, REFIID iid, void **out )
+ {
++    static LONG last_id;
+     struct dc_device *device;
+     HRESULT hr;
+ 
+@@ -687,6 +711,7 @@ static HRESULT device_create( enum device_kind kind, IUnknown *rendering_device,
+     device->IDCompositionDevice3_iface.lpVtbl = &device3_vtbl;
+     device->IDCompositionDeviceDebug_iface.lpVtbl = &device_debug_vtbl;
+     device->ref = 1;
++    device->id = InterlockedIncrement( &last_id );
+     device->kind = kind;
+     if ((device->rendering_device = rendering_device)) IUnknown_AddRef( rendering_device );
+ 
+--- a/dlls/dcomp/private.h
++++ b/dlls/dcomp/private.h
+@@ -666,6 +666,7 @@ struct dc_target;
+ struct dc_content;
+ struct dc_output;
+ struct dc_scene;
++struct dc_surface;
+ 
+ struct dc_visual
+ {
+@@ -735,5 +736,33 @@ extern void dc_scene_release( struct dc_scene *scene );
+ extern LONG dc_commit_made(void);
+ extern void dc_commit_wait( LONG commit );
+ extern void dc_draw_again(void);
++extern void dc_protect_device( ID3D11Device *device );
++
++/* surfaces (dcsurface.c) */
++struct dc_surface_part
++{
++    struct surface_tile *tile;
++    RECT rect;                      /* of the surface */
++};
++
++/* what is seen of a surface, which does not change any more */
++struct dc_surface_state
++{
++    LONG ref;
++    UINT width, height, version;
++    BOOL opaque;                    /* its alpha does not count */
++    BOOL complete;                  /* one part is all of it */
++    UINT count;
++    struct dc_surface_part parts[1];
++};
++
++extern HRESULT dc_surface_factory_create( LONG device_id, IUnknown *rendering_device, IDCompositionSurfaceFactory **out );
++extern void dc_surfaces_commit( LONG device_id );
++extern struct dc_surface *dc_surface_from_object( IUnknown *object );
++extern UINT dc_surface_get_version( struct dc_surface *surface );
++extern ID3D11Device *dc_surface_get_device( struct dc_surface *surface );
++extern struct dc_surface_state *dc_surface_get_state( struct dc_surface *surface );
++extern void dc_surface_state_release( struct dc_surface_state *state );
++extern HRESULT dc_surface_part_texture( const struct dc_surface_part *part, ID3D11Device *device, ID3D11Texture2D **out, RECT *rect );
+ 
+ #endif /* __WINE_DCOMP_PRIVATE_H */

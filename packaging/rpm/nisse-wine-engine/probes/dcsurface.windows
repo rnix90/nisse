@@ -1,0 +1,586 @@
+made:
+  B8G8R8A8_UNORM       00000000 00000000 80070057 00000000 80070057
+  R8G8B8A8_UNORM       00000000 00000000 80070057 00000000 80070057
+  R16G16B16A16_FLOAT   00000000 00000000 80070057 00000000 80070057
+  R10G10B10A2_UNORM    80070057 80070057 80070057 80070057 80070057
+  A8_UNORM             80070057 00000000 80070057 80070057 80070057
+  R8_UNORM             80070057 80070057 80070057 80070057 80070057
+  B8G8R8X8_UNORM       80070057 80070057 80070057 80070057 80070057
+  B8G8R8A8_UNORM_SRGB  80070057 80070057 80070057 80070057 80070057
+  B8G8R8A8_TYPELESS    80070057 80070057 80070057 80070057 80070057
+  NV12                 80070057 80070057 80070057 80070057 80070057
+  UNKNOWN              80070057 80070057 80070057 80070057 80070057
+  0 x 8: 80070057 virtual 00000000
+  8 x 0: 80070057 virtual 00000000
+  1 x 1: 00000000 virtual 00000000
+  4096 x 1: 00000000 virtual 00000000
+  16384 x 1: 00000000 virtual 00000000
+  16385 x 1: 80070057 virtual 00000000
+  1 x 16385: 80070057 virtual 00000000
+  16777216 x 1: 80070057 virtual 00000000
+  16777217 x 1: 80070057 virtual 80070057
+  a surface is Surface Unknown
+  a virtual one is Surface VirtualSurface Unknown
+begun:
+  as ID3D11Texture2D      00000000 ended 00000000
+  as ID3D11Resource       00000000 ended 00000000
+  as IDXGISurface         00000000 ended 00000000
+  as IDXGISurface1        00000000 ended 00000000
+  as IDXGIResource        00000000 ended 00000000
+  as IUnknown             00000000 ended 00000000
+  as ID2D1DeviceContext   80004002 ended 88980802
+  as ID2D1RenderTarget    80004002 ended 88980802
+  as ID3D11Buffer         80004002 ended 88980802
+  00000000: format 87, mips 1, array 1, samples 1, usage 0, bind 0x20, cpu 0, for GDI: yes
+  the place is in it: yes
+  of the device of the program: yes
+  again 00000000
+  another one meanwhile 88980801
+  ended 88980802
+  suspended 00000000 88980801
+  another one now 00000000
+  resumed meanwhile 88980801
+  ended 00000000, resumed 00000000 88980801
+  committed while it is drawn 00000000
+  ended 00000000 88980802
+  not begun: suspend 88980802 resume 88980802
+  without a place for the object 80070057, for the offset 80070057
+  0,0 - 32,32: first 00000000 later 00000000 virtual 00000000
+  0,0 - 16,32: first 80070057 later 00000000 virtual 00000000
+  8,8 - 8,8: first 80070057 later 80070057 virtual 80070057
+  16,16 - 8,8: first 80070057 later 80070057 virtual 80070057
+  -8,0 - 32,32: first 80070057 later 80070057 virtual 80070057
+  0,0 - 33,32: first 80070057 later 80070057 virtual 80070057
+  32,0 - 40,32: first 80070057 later 80070057 virtual 80070057
+content 00000000
+never drawn
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+red, not committed
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+red
+  |mmmmmmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+a part 00000000
+green in the middle, not committed
+  |mmmmmmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+green in the middle
+  |mmmmmmmm|
+  |mrrrrmmm|
+  |mrggrmmm|
+  |mrggrmmm|
+  |mrrrrmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+two parts drawn between commits
+  |mmmmmmmm|
+  |mbrrrmmm|
+  |mrggrmmm|
+  |mrggrmmm|
+  |mrrrwmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+cyan, and yellow over it
+  |mmmmmmmm|
+  |mccrrmmm|
+  |mcyyrmmm|
+  |mryyrmmm|
+  |mrrrwmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+committed while it is drawn 00000000
+white, not ended
+  |mmmmmmmm|
+  |mccrrmmm|
+  |mcyyrmmm|
+  |mryyrmmm|
+  |mrrrwmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+ended, not committed
+  |mmmmmmmm|
+  |mccrrmmm|
+  |mcyyrmmm|
+  |mryyrmmm|
+  |mrrrwmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+committed 00000000
+white
+  |mmmmmmmm|
+  |mwwwwmmm|
+  |mwwwwmmm|
+  |mwwwwmmm|
+  |mwwwwmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+two parts begun, ended once 00000000 88980802
+two parts begun, ended once
+  |mmmmmmmm|
+  |mrrwwmmm|
+  |mrrwwmmm|
+  |mwwbbmmm|
+  |mwwbbmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+in two visuals
+  |mmmmmmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mrrrrrrr|
+  |mmmmrrrr|
+  |mmmmrrrr|
+  |mmmmrrrr|
+no content
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+back, drawn while it was not seen
+  |mmmmmmmm|
+  |mggggmmm|
+  |mggggmmm|
+  |mggggmmm|
+  |mggggmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+half red
+  |mmmmmmmm|
+  |m4444mmm|
+  |m4444mmm|
+  |m4444mmm|
+  |m4444mmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+the same without alpha
+  |mmmmmmmm|
+  |m2222mmm|
+  |m2222mmm|
+  |m2222mmm|
+  |m2222mmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+the same with alpha not told
+  |mmmmmmmm|
+  |m2222mmm|
+  |m2222mmm|
+  |m2222mmm|
+  |m2222mmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+scaled
+  |mmmmmmmm|
+  |myymmmmm|
+  |myymmmmm|
+  |myymmmmm|
+  |myymmmmm|
+  |myymmmmm|
+  |myymmmmm|
+  |mmmmmmmm|
+scrolled:
+green in red
+  |mmmmmmmm|
+  |mggrrmmm|
+  |mggrrmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  00000000
+by 8, 8, not committed
+  |mmmmmmmm|
+  |mggrrmmm|
+  |mggrrmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+by 8, 8
+  |mmmmmmmm|
+  |mggrrmmm|
+  |mgggrmmm|
+  |mrggrmmm|
+  |mrrrrmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  00000000
+a part by 16, 0 into a clip
+  |mmmmmmmm|
+  |mggrrmmm|
+  |mgggrmmm|
+  |mrggrmmm|
+  |mrrrrmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  by nothing 00000000, away 00000000
+away
+  |mmmmmmmm|
+  |mggrrmmm|
+  |mgggrmmm|
+  |mrggrmmm|
+  |mrrrrmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  more than there is 80070057, clipped to more 00000000
+  00000000
+left part by 8, 0
+  |mmmmmmmm|
+  |mrrrgmmm|
+  |mrrrgmmm|
+  |mbbbymmm|
+  |mbbbymmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  00000000
+left part by 16, 0
+  |mmmmmmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mbbbbmmm|
+  |mbbbbmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  00000000
+left part by -8, 0
+  |mmmmmmmm|
+  |mrrggmmm|
+  |mrrggmmm|
+  |mbbyymmm|
+  |mbbyymmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  00000000
+right part by -8, 0
+  |mmmmmmmm|
+  |mrgggmmm|
+  |mrgggmmm|
+  |mbyyymmm|
+  |mbyyymmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  00000000
+three quarters by 8, 8
+  |mmmmmmmm|
+  |mrrggmmm|
+  |mrrrgmmm|
+  |mbrrgmmm|
+  |mbbbymmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  00000000
+the same, clipped to the right half
+  |mmmmmmmm|
+  |mrrggmmm|
+  |mrrggmmm|
+  |mbbygmmm|
+  |mbbyymmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  00000000
+the same, clipped to the left half
+  |mmmmmmmm|
+  |mrrggmmm|
+  |mrrggmmm|
+  |mbryymmm|
+  |mbbyymmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  00000000
+all by 8, 0, clipped to the right half
+  |mmmmmmmm|
+  |mrrggmmm|
+  |mrrggmmm|
+  |mbbyymmm|
+  |mbbyymmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  00000000
+all by -8, -8
+  |mmmmmmmm|
+  |mrgggmmm|
+  |mbyygmmm|
+  |mbyyymmm|
+  |mbbyymmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  never drawn 80070057
+  while it is drawn 80070057
+virtual:
+nothing drawn
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  00000000
+a part drawn
+  |mmmmmmmm|
+  |mrrrmmmm|
+  |mrrrmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  far away 00000000
+seen there
+  |mmmmmmmm|
+  |mbbbbmmm|
+  |mbbbbmmm|
+  |mbbbbmmm|
+  |mbbbbmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  trimmed 00000000
+what was kept
+  |mmmmmmmm|
+  |mmrmmmmm|
+  |mmrmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  narrower 00000000
+24 wide
+  |gggmmmmm|
+  |gggmmmmm|
+  |gggmmmmm|
+  |gggmmmmm|
+  |gggmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  wider 00000000
+wide again
+  |gggmmmmm|
+  |gggmmmmm|
+  |gggmmmmm|
+  |gggmmmmm|
+  |gggmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  to nothing 00000000
+nothing left
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  trimmed to nothing 00000000
+and again
+  |ccccmmmm|
+  |ccccmmmm|
+  |ccccmmmm|
+  |ccccmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+trimmed to nothing
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  while it is drawn: size 88980801 trim 88980801
+  3000 x 3000 at once 00000000
+factories:
+  of nothing 80070057
+  of another device 00000000
+  a surface 00000000
+  begun 00000000, of that device: yes
+  one of the first device meanwhile 00000000
+drawn by the other device
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmbbbbmm|
+  |mmbbbbmm|
+  |mmbbbbmm|
+  |mmbbbbmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  a virtual one 00000000
+  one of a factory of the same device meanwhile 00000000
+  one of another composition device meanwhile 00000000
+committed by another composition device
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmbbbbmm|
+  |mmbbbbmm|
+  |mmbbbbmm|
+  |mmbbbbmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+by its own
+  |ggggmmmm|
+  |ggggmmmm|
+  |ggggmmmm|
+  |ggggmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+drawn again, committed by the other one
+  |ggggmmmm|
+  |ggggmmmm|
+  |ggggmmmm|
+  |ggggmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+by its own again
+  |yyyymmmm|
+  |yyyymmmm|
+  |yyyymmmm|
+  |yyyymmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  a device without a graphics device makes 8000000e
+  and a factory 00000000
+  that makes 00000000
+Direct2D:
+  a factory 00000000
+  00000000 begun as a texture
+  00000000 begun as a surface
+  00000000 begun
+  a target: yes, turned or moved: no, dpi 96 96
+  the place is in it: yes, format 87, alpha 1, options 0x1
+  its EndDraw 00000000, the surface's 00000000
+drawn with Direct2D
+  |mmmmmmmm|
+  |mrrrrmmm|
+  |mrgrrmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  a part 00000000, the same context: yes, the transform is left: no
+a part with Direct2D
+  |mmmmmmmm|
+  |mrrrrmmm|
+  |mrgrrmmm|
+  |mrrbbmmm|
+  |mrrbbmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  a device of a Direct2D device 00000000
+  its surface 00000000 begun 00000000
+two cleared in red with Direct2D
+  |mmmmmmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mmmmmmmm|
+  |mmmmmmrr|
+  |mmmmmmrr|
+a part cleared in blue
+  |mmmmmmmm|
+  |mrrrrmmm|
+  |mrbrrmmm|
+  |mrrrrmmm|
+  |mrrrrmmm|
+  |mmmmmmmm|
+  |mmmmmmrr|
+  |mmmmmmrr|
+a virtual one without alpha, partly drawn
+  |mmmmmmmm|
+  |mrrrmmmm|
+  |mrrgggmm|
+  |mmmgggmm|
+  |mmmgggmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  scrolled 00000000
+scrolled
+  |mmmmmmmm|
+  |mrrrmmmm|
+  |mrrgggmm|
+  |mmmgggmm|
+  |mmmggrrr|
+  |mmmmmrrg|
+  |mmmmmmmm|
+  |mmmmmmmm|
+released by the program
+  |ggggmmmm|
+  |ggggmmmm|
+  |ggggmmmm|
+  |ggggmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
+  |mmmmmmmm|
