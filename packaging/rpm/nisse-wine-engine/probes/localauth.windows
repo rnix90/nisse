@@ -1,0 +1,52 @@
+NTLM, target none, flags 0:
+  credentials 00000000 00000000
+  client 00090312
+  server 00090312
+  client 00000000
+  server 00000000
+  names 00000000 my own
+  sizes 00000000 signature 16 trailer 16
+  negotiated 00000000 NTLM state 0
+  token 00000000 1
+  as the client 00000000 me
+NTLM, target none, flags 1001c:
+  credentials 00000000 00000000
+  client 00090312
+  server 00090312
+  client 00000000
+  server 00000000
+  names 00000000 my own
+  sizes 00000000 signature 16 trailer 16
+  negotiated 00000000 NTLM state 0
+  token 00000000 1
+  as the client 00000000 me
+  encrypt 00000000 changed
+  decrypt 00000000 'from the client'
+Negotiate, target none, flags 10010:
+  credentials 00000000 00000000
+  client 00090312
+  server 00090312
+  client 00090312
+  server 00000000
+  client 00000000
+  names 00000000 my own
+  sizes 00000000 signature 16 trailer 16
+  negotiated 00000000 NTLM state 0
+  token 00000000 1
+  as the client 00000000 me
+  encrypt 00000000 changed
+  decrypt 00000000 'from the client'
+Negotiate, target MSOLAPSvc.3/localhost:12345, flags 10012:
+  credentials 00000000 00000000
+  client 00090312
+  server 00090312
+  client 00090312
+  server 00000000
+  client 00000000
+  names 00000000 my own
+  sizes 00000000 signature 16 trailer 16
+  negotiated 00000000 NTLM state 0
+  token 00000000 1
+  as the client 00000000 me
+  encrypt 00000000 changed
+  decrypt 00000000 'from the client'

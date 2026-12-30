@@ -42,7 +42,7 @@ Wine every few weeks; ours moves when our tests pass. Fedora's Wine stays as the
 "written for nisse", which program needs it, the test that shows it, and which engines take it (`wine`, `proton`). A repository test fails when a patch has no entry.
 
 **3. The rules for a patch.**
-- It goes in only when a program we test fails without it.
+- It goes in when a program we test fails without it, or when it may well help another one. Bert, 2026-12-29: "When in doubt, go ahead and include something. It might be helpful in a future app." (Before that: only when a tested program fails.) Such a patch needs its own test, with Windows' answers, all the more.
 - Every line is read first.
 - Allowed sources for how Windows behaves: Microsoft's public documentation, public headers under a free license, the tests in Wine, and watching what a program asks Wine for.
 - Not allowed: code or descriptions taken from looking inside Microsoft's files. A patch that mentions such offsets or instructions is left out, and what it does is written again from the
