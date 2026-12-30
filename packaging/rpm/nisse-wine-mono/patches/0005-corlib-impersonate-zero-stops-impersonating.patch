@@ -1,0 +1,74 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: corlib: Impersonate (IntPtr.Zero) stops impersonating
+
+Microsoft documents WindowsIdentity.Impersonate (IntPtr.Zero) as the same as RevertToSelf: the thread stops acting as somebody
+else, and goes on doing so with Undo. Mono took the empty token for one that cannot be used and threw a SecurityException, at
+which Power BI Desktop ended.
+
+Checked against .NET Framework 4.8 on Windows with tools/wine/tests/net/impersonate.cs.
+SPDX-License-Identifier: MIT
+---
+--- a/mono/mcs/class/corlib/System.Security.Principal/WindowsImpersonationContext.cs
++++ b/mono/mcs/class/corlib/System.Security.Principal/WindowsImpersonationContext.cs
+@@ -39,9 +39,20 @@
+ 
+ 		private IntPtr _token;
+ 		private bool undo;
++		// "no token" was asked for: whom the thread acted as until then, if anybody
++		private bool stopped;
+ 
+ 		internal WindowsImpersonationContext (IntPtr token)
+ 		{
++			if (token == IntPtr.Zero) {
++				// documented: the same as RevertToSelf
++				stopped = true;
++				if (!OpenThreadToken (GetCurrentThread (), TOKEN_QUERY | TOKEN_IMPERSONATE, true, out _token))
++					_token = IntPtr.Zero;
++				if (!RevertToSelf ())
++					throw new SecurityException ("Couldn't switch back to original token.");
++				return;
++			}
+ 			// we get a copy to control it's lifetime
+ 			_token = DuplicateToken (token);
+ 			if (!SetCurrentToken (token)) {
+@@ -71,6 +82,18 @@
+ 
+ 		public void Undo ()
+ 		{
++			if (stopped) {
++				if (!undo && _token != IntPtr.Zero) {
++					bool again = SetThreadToken (IntPtr.Zero, _token);
++					CloseHandle (_token);
++					_token = IntPtr.Zero;
++					if (!again)
++						throw new SecurityException ("Couldn't impersonate token.");
++				}
++				undo = true;
++				GC.SuppressFinalize (this);
++				return;
++			}
+ 			if (!RevertToSelf ()) {
+ 				CloseToken (_token);
+ 				throw new SecurityException ("Couldn't switch back to original token.");
+@@ -80,6 +103,21 @@
+ 			GC.SuppressFinalize (this);
+ 		}
+ 
++		const int TOKEN_IMPERSONATE = 4;
++		const int TOKEN_QUERY = 8;
++
++		[DllImport ("advapi32.dll")]
++		private extern static bool OpenThreadToken (IntPtr thread, int access, bool asSelf, out IntPtr token);
++
++		[DllImport ("advapi32.dll")]
++		private extern static bool SetThreadToken (IntPtr thread, IntPtr token);
++
++		[DllImport ("kernel32.dll")]
++		private extern static IntPtr GetCurrentThread ();
++
++		[DllImport ("kernel32.dll")]
++		private extern static bool CloseHandle (IntPtr handle);
++
+ 		// see mono/mono/metadata/security.c for implementation
+ 
+ 		[MethodImplAttribute (MethodImplOptions.InternalCall)]

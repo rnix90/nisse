@@ -1,0 +1,46 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: corlib: say which version of the sorting rules is in use
+
+CompareInfo.Version was not written ("NotImplementedException"). Programs that keep sorted data ask for it, and Power BI Desktop
+does at its start to tell the sorting rules of Windows from those of ICU. Windows' own function has the answer.
+
+Checked against .NET Framework 4.8 on Windows with tools/wine/tests/net/sortversion.cs.
+SPDX-License-Identifier: MIT
+---
+--- a/mono/mcs/class/corlib/corefx/CompareInfo.cs
++++ b/mono/mcs/class/corlib/corefx/CompareInfo.cs
+@@ -188,9 +188,32 @@
+ 			return GetSortKey (source, options).GetHashCode ();
+ 		}
+ 
++		// NLSVERSIONINFOEX
++		struct NlsVersionInfoEx
++		{
++			public int dwNLSVersionInfoSize;
++			public int dwNLSVersion;
++			public int dwDefinedVersion;
++			public int dwEffectiveId;
++			public Guid guidCustomVersion;
++		}
++
++		[System.Runtime.InteropServices.DllImport ("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
++		static extern int GetNLSVersionEx (int function, string localeName, ref NlsVersionInfoEx versionInformation);
++
+ 		SortVersion GetSortVersion ()
+ 		{
+-			throw new NotImplementedException ();
++			const int COMPARE_STRING = 1;
++
++			if (Environment.IsRunningOnWindows) {
++				var info = new NlsVersionInfoEx ();
++				info.dwNLSVersionInfoSize = 32;
++				if (GetNLSVersionEx (COMPARE_STRING, _sortName ?? "", ref info) != 0 && info.guidCustomVersion != Guid.Empty)
++					return new SortVersion (info.dwNLSVersion, info.guidCustomVersion);
++			}
++
++			// what .NET 4.5 says for the languages without rules of their own
++			return new SortVersion (0x60101, new Guid ("00000001-57ee-1e5c-00b4-d0000bb1e11e"));
+ 		}
+ 	}
+ }
+\ No newline at end of file

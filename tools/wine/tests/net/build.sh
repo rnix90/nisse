@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# build.sh OUT: builds the .NET test programs of this folder on a Windows computer with the compiler of Visual Studio's build tools, and runs them there: Windows' own answers are the right ones (N-927p)
+set -euo pipefail
+out="${1:?usage: build.sh OUT_DIR}"; here="$(cd "$(dirname "$0")" && pwd)"
+csc="$(ls /c/Program\ Files*/Microsoft\ Visual\ Studio/*/*/MSBuild/Current/Bin/Roslyn/csc.exe | tail -1)"; gac='C:\Windows\Microsoft.NET\assembly\GAC_MSIL'
+# the descriptions programs are built with, from the Windows SDK
+sdk="$(ls -d /c/Program\ Files\ \(x86\)/Windows\ Kits/10/References/10.* | tail -1)"
+contract() { cygpath -w "$(ls "$sdk/Windows.Foundation.$1"/*/*.winmd | tail -1)"; }
+facade() { echo "$gac\\$1\\v4.0_4.0.0.0__b03f5f7f11d50a3a\\$1.dll"; }
+mkdir -p "$out"; cd "$out"
+"$csc" -nologo -platform:x64 -out:refobj.exe "$(cygpath -w "$here/refobj.cs")"
+"$csc" -nologo -platform:x64 -out:winrtref.exe "-r:$(facade System.Runtime)" "-r:$(facade System.Threading.Tasks)" "-r:$(facade System.Runtime.InteropServices.WindowsRuntime)" \
+    "-r:$gac\\System.Runtime.WindowsRuntime\\v4.0_4.0.0.0__b77a5c561934e089\\System.Runtime.WindowsRuntime.dll" "-r:$(contract UniversalApiContract)" "-r:$(contract FoundationContract)" \
+    "-r:$(cygpath -w "$sdk/../../UnionMetadata/Facade/Windows.WinMD")" "$(cygpath -w "$here/winrtref.cs")"
+"$csc" -nologo -platform:x64 -unsafe -langversion:latest -out:modlock.exe "$(cygpath -w "$here/modlock.cs")"
+for t in sortversion impersonate; do "$csc" -nologo -platform:x64 -out:$t.exe "$(cygpath -w "$here/$t.cs")"; done
+for t in refobj winrtref modlock sortversion impersonate; do echo "== $t"; "./$t.exe"; done

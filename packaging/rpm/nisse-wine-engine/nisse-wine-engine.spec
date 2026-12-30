@@ -16,7 +16,7 @@
 
 Name:           nisse-wine-engine
 Version:        11.23
-Release:        6%{?dist}.nisse1
+Release:        7%{?dist}.nisse1
 Summary:        The Wine nisse runs Windows programs with
 License:        LGPL-2.1-or-later
 URL:            https://github.com/rnix90/nisse
@@ -95,12 +95,8 @@ Requires:       vulkan-loader
 Requires:       nisse-proton-ge >= 11.19-2
 # and what DXVK draws with on a computer without a graphics card (N-927o)
 Requires:       nisse-software-vulkan
-# .NET programs: this Wine asks for exactly this version of Wine Mono, and takes Fedora's
-Requires:       wine-mono >= 11.3.0
-# what Mono asks for; nisse-win-run puts them into a program's folder
-Requires:       mingw64-win-iconv
-Requires:       mingw32-win-iconv
-Requires:       mingw32-libgcc
+# .NET programs: this Wine looks for exactly this version of Wine Mono, and nisse's own (N-927p). Fedora's stays with Fedora's Wine, which asks for another version
+Requires:       nisse-wine-mono = 11.3.0
 # pages inside programs; the version is the one appwiz.cpl looks for, and without it Wine asks the person whether to download it (N-927l)
 Requires:       mingw32-wine-gecko = 2.47.4
 Requires:       mingw64-wine-gecko = 2.47.4
@@ -144,8 +140,8 @@ rm -f %{buildroot}%{engine}/bin/{widl,winebuild,winecpp,winedump,wineg++,winegcc
 find %{buildroot}%{engine}/lib/wine/x86_64-unix -name '*.so' -exec /usr/bin/strip --strip-unneeded {} +
 find %{buildroot}%{engine}/lib/wine/x86_64-windows -type f -exec x86_64-w64-mingw32-strip --strip-debug {} +
 find %{buildroot}%{engine}/lib/wine/i386-windows -type f -exec i686-w64-mingw32-strip --strip-debug {} +
-# Fedora's Wine Mono, where this Wine looks for its own
-ln -s /usr/share/wine/mono %{buildroot}%{engine}/share/wine/mono
+# nisse's Wine Mono, where this Wine looks for its own
+ln -s /usr/share/nisse/wine/mono %{buildroot}%{engine}/share/wine/mono
 mkdir -p %{buildroot}%{engine}/share/nisse-patches
 cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patches/
 
@@ -155,6 +151,9 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 %{engine}
 
 %changelog
+* Tue Dec 29 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-7
+- .NET programs run with nisse's own Wine Mono (N-927p)
+
 * Tue Dec 29 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-6
 - Teams' title bar is no longer black: what a program composes behind its pages is seen through them (N-927m)
 - Needs nisse's software graphics card, so Office shows its text on a computer without a real one (N-927o)

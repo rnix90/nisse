@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# N-927p: the .NET part of nisse's own Wine, built with: tools/rpm/mock-build.sh nisse-wine-mono
+#   test_nisse_wine_mono.sh              what is in the package
+#   test_nisse_wine_mono.sh --live DIR   run the test programs of tools/wine/tests/net with it (DIR: where build.sh of that folder put them, on a Windows computer; needs the package nisse-wine-engine built)
+set -u
+cd "$(dirname "$0")/../.."
+fail=0
+ok() { echo "ok   $*"; }
+bad() { echo "FAIL $*"; fail=$((fail + 1)); }
+latest() { find out/rpmbuild/RPMS -name "$1-[0-9]*.rpm" | sort -V | tail -1; }
+rpmf="$(latest nisse-wine-mono)"
+[ -n "$rpmf" ] || { echo "FAIL: the package is not built (tools/rpm/mock-build.sh nisse-wine-mono)"; exit 1; }
+files="$(rpm -qlp "$rpmf")"
+v="$(rpm -qp --qf '%{VERSION}' "$rpmf")"; m=/usr/share/nisse/wine/mono/wine-mono-$v
+for f in bin/libmono-2.0-x86_64.dll bin/libmono-2.0-x86.dll lib/x86_64/wpfgfx_cor3.dll lib/x86/wpfgfx_cor3.dll lib/mono/gac/Windows/10.0.0.0__0738eb9f132ed756/Windows.dll \
+    lib/mono/gac/System.Runtime.WindowsRuntime/4.0.0.0__b77a5c561934e089/System.Runtime.WindowsRuntime.dll; do
+    grep -qx "$m/$f" <<< "$files" && ok "$f" || bad "the package lacks $m/$f"
+done
+# Fedora's build has a stand-in of about 80 KB, which draws nothing
+for a in x86_64 x86; do
+    size="$(rpm -qp --qf '[%{FILESIZES} %{FILENAMES}\n]' "$rpmf" | sed -n "s|^\([0-9]*\) $m/lib/$a/wpfgfx_cor3.dll$|\1|p")"
+    [ "${size:-0}" -gt 3000000 ] && ok "the drawing part of WPF is the real one ($a, $((size / 1048576)) MB)" || bad "the drawing part of WPF ($a) has ${size:-no} bytes: the stand-in"
+done
+grep -v -E "^/usr/share/(nisse|licenses/nisse-wine-mono)(/|$)" <<< "$files" | grep -q . && bad "files elsewhere: $(grep -v -E '^/usr/share/(nisse|licenses/nisse-wine-mono)' <<< "$files" | head -3)" || ok "nothing where Fedora's Wine looks"
+grep -q -E '\.(dbg|pdb)$' <<< "$files" && bad "debug files" || ok "no debug files"
+rpm -qp --provides --requires "$rpmf" | grep -q -E 'mono\(|\.dll|\.so' && bad "it offers or asks for libraries: $(rpm -qp --provides --requires "$rpmf" | grep -E 'mono\(|\.dll|\.so' | head -3)" || ok "it offers the system no libraries and asks for none"
+grep -q '/usr/share/licenses/nisse-wine-mono/' <<< "$files" && ok "the license texts" || bad "no license text"
+[ -f packaging/rpm/nisse-wine-mono/HOLD ] && ok "it is on hold with nisse's Wine" || bad "it is not on hold"
+grep -q "^ln -s /usr/share/nisse/wine/mono " packaging/rpm/nisse-wine-engine/nisse-wine-engine.spec && grep -q "^Requires: *nisse-wine-mono = $v$" packaging/rpm/nisse-wine-engine/nisse-wine-engine.spec &&
+    ok "nisse's Wine asks for this version and looks for it there" || bad "nisse's Wine does not use it"
+echo "size: $(du -h "$rpmf" | cut -f1), installed $(($(rpm -qp --qf '%{SIZE}' "$rpmf") / 1048576)) MB"
+if [ "${1:-}" = --live ]; then
+    progs="$(realpath "${2:?--live needs the folder with the test programs}")"; engine="$(latest nisse-wine-engine)"
+    [ -n "$engine" ] || { echo "FAIL: nisse-wine-engine is not built"; exit 1; }
+    w="$(mktemp -d -p "$HOME")"; e="$w/opt/nisse/wine"
+    trap '"$e/bin/wineserver" -k 2>/dev/null; rm -rf "$w"' EXIT
+    for r in "$rpmf" "$engine"; do rpm2cpio "$r" | (cd "$w" && cpio -idm --quiet); done
+    rm -f "$e/share/wine/mono"; ln -s "$w/usr/share/nisse/wine/mono" "$e/share/wine/mono"
+    export WINEPREFIX="$w/prefix" WINEDEBUG=-all WINEDLLOVERRIDES="winemenubuilder.exe=d"
+    unset DISPLAY WAYLAND_DISPLAY
+    timeout 300 "$e/bin/wineboot" -i >/dev/null 2>&1
+    for t in refobj winrtref modlock sortversion impersonate; do
+        said="$(timeout 120 "$e/bin/wine" "$progs/$t.exe" 2>&1 | tr -d '\r')"
+        [ "$(tail -1 <<< "$said")" = PASS ] && ok "$t: as on Windows" || bad "$t: $(grep -v '^ok' <<< "$said" | head -5)"
+    done
+fi
+[ "$fail" = 0 ] && { echo "PASS: nisse-wine-mono"; exit 0; } || { echo "FAILED: $fail"; exit 1; }

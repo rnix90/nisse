@@ -1,0 +1,99 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: metadata: compare custom modifiers without loading classes
+
+mono_metadata_signature_equal () is used in lookups that hold the marshal lock, and marshal.c counts on it to take no lock. But
+for signatures with custom modifiers it loaded the modifiers' classes, which takes the loader lock. Another thread that holds
+the loader lock and wants the marshal lock, as one does that uses a COM object through a new interface, then waits for the
+first, and the first for it: the program stands still for good.
+
+C++/CLI puts such modifiers on nearly every call into native code. Affinity, which is C++ and .NET together, took the locks in
+that order 13 times in each start and stood still once in about 20 starts, at its first picture.
+
+The modifiers are now compared by the names of their types, which the tables of the image have. Only a nested or generic type
+is still loaded.
+
+Checked with a build that reports the loader lock taken inside the marshal lock: in Affinity 13 times before, never after; in
+tools/wine/tests/net/modlock.cs 1196 times before, never after.
+SPDX-License-Identifier: MIT
+---
+--- a/mono/mono/metadata/metadata.c
++++ b/mono/mono/metadata/metadata.c
+@@ -6059,6 +6059,60 @@
+ 	}
+ }
+ 
++/*
++ * The name of a custom modifier's type, from the tables of its image: no class is loaded and no lock taken. FALSE for what has no simple name there (a nested or generic type, a type that is being
++ * built).
++ */
++static gboolean
++custom_modifier_name (MonoType *type, int i, gboolean *required, const char **name_space, const char **name)
++{
++	if (mono_type_is_aggregate_mods (type)) {
++		MonoSingleCustomMod *cmod = &mono_type_get_amods (type)->modifiers [i];
++		MonoClass *klass;
++
++		*required = !!cmod->required;
++		if (cmod->type->byref || (cmod->type->type != MONO_TYPE_CLASS && cmod->type->type != MONO_TYPE_VALUETYPE))
++			return FALSE;
++		klass = cmod->type->data.klass;
++		if (image_is_dynamic (m_class_get_image (klass)) || m_class_get_nested_in (klass))
++			return FALSE;
++		*name_space = m_class_get_name_space (klass);
++		*name = m_class_get_name (klass);
++		return TRUE;
++	} else {
++		MonoCustomModContainer *cmods = mono_type_get_cmods (type);
++		MonoImage *image = cmods->image;
++		guint32 token = cmods->modifiers [i].token, row = mono_metadata_token_index (token);
++		guint32 cols [MONO_TYPEDEF_SIZE];
++
++		*required = !!cmods->modifiers [i].required;
++		if (image_is_dynamic (image) || !row)
++			return FALSE;
++		switch (mono_metadata_token_table (token)) {
++		case MONO_TABLE_TYPEREF:
++			if (row > image->tables [MONO_TABLE_TYPEREF].rows)
++				return FALSE;
++			mono_metadata_decode_row (&image->tables [MONO_TABLE_TYPEREF], row - 1, cols, MONO_TYPEREF_SIZE);
++			if ((cols [MONO_TYPEREF_SCOPE] & MONO_RESOLUTION_SCOPE_MASK) == MONO_RESOLUTION_SCOPE_TYPEREF)
++				return FALSE;
++			*name_space = mono_metadata_string_heap (image, cols [MONO_TYPEREF_NAMESPACE]);
++			*name = mono_metadata_string_heap (image, cols [MONO_TYPEREF_NAME]);
++			return TRUE;
++		case MONO_TABLE_TYPEDEF:
++			if (row > image->tables [MONO_TABLE_TYPEDEF].rows)
++				return FALSE;
++			mono_metadata_decode_row (&image->tables [MONO_TABLE_TYPEDEF], row - 1, cols, MONO_TYPEDEF_SIZE);
++			if ((cols [MONO_TYPEDEF_FLAGS] & TYPE_ATTRIBUTE_VISIBILITY_MASK) >= TYPE_ATTRIBUTE_NESTED_PUBLIC)
++				return FALSE;
++			*name_space = mono_metadata_string_heap (image, cols [MONO_TYPEDEF_NAMESPACE]);
++			*name = mono_metadata_string_heap (image, cols [MONO_TYPEDEF_NAME]);
++			return TRUE;
++		default:
++			return FALSE;
++		}
++	}
++}
++
+ static gboolean
+ mono_metadata_custom_modifiers_equal (MonoType *t1, MonoType *t2, gboolean signature_only)
+ {
+@@ -6074,6 +6128,17 @@
+ 		// FIXME: propagate error to caller
+ 		ERROR_DECL (error);
+ 		gboolean cm1_required, cm2_required;
++		const char *cm1_ns, *cm1_name, *cm2_ns, *cm2_name;
++
++		/*
++		 * Signatures are compared in lookups that hold the marshal lock, and to load a class takes the loader lock, which others hold when they want the marshal lock. So by name, wherever
++		 * the types have one: the modifiers in use are the well known ones of System.Runtime.CompilerServices.
++		 */
++		if (custom_modifier_name (t1, i, &cm1_required, &cm1_ns, &cm1_name) && custom_modifier_name (t2, i, &cm2_required, &cm2_ns, &cm2_name)) {
++			if (cm1_required != cm2_required || strcmp (cm1_name, cm2_name) || strcmp (cm1_ns, cm2_ns))
++				return FALSE;
++			continue;
++		}
+ 
+ 		MonoType *cm1_type = mono_type_get_custom_modifier (t1, i, &cm1_required, error);
+ 		mono_error_assert_ok (error);
