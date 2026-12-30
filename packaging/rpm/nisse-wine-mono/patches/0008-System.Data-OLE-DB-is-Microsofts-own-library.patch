@@ -1,0 +1,86 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: System.Data: OLE DB is Microsoft's own library
+
+System.Data.OleDb was a set of empty classes that threw NotImplementedException. Microsoft published the classes as a library for
+newer versions of .NET (dotnet/corefx, MIT); it is built here for this one (oledb/), and System.Data points to it on Windows. So
+programs find the classes where they always were.
+
+Power BI Desktop speaks to its database engine with it. Checked with tools/wine/tests/net/oledb.cs.
+SPDX-License-Identifier: MIT
+---
+--- a/oledb/src/System.Data.OleDb/src/SafeHandles.cs
++++ b/oledb/src/System.Data.OleDb/src/SafeHandles.cs
+@@ -740,3 +740,5 @@
+-                ReadOnlySpan<byte> span1 = new ReadOnlySpan<byte>(buf1.ToPointer(), count);
+-                ReadOnlySpan<byte> span2 = new ReadOnlySpan<byte>(buf2.ToPointer(), count);
+-                return !MemoryExtensions.SequenceEqual(span1, span2);
++                byte* p1 = (byte*)buf1, p2 = (byte*)buf2;
++                for (int i = 0; i < count; i++)
++                    if (p1[i] != p2[i])
++                        return true;
++                return false;
+@@ -756,3 +758 @@
+-                var dstSpan = new System.Span<byte>(dst.ToPointer(), count);
+-                var srcSpan = new System.Span<byte>(src.ToPointer(), count);
+-                srcSpan.CopyTo(dstSpan);
++                Buffer.MemoryCopy(src.ToPointer(), dst.ToPointer(), count, count);
+--- a/mono/mcs/class/System.Data/Makefile
++++ b/mono/mcs/class/System.Data/Makefile
+@@ -22,6 +22,10 @@
+ LIB_REFS += System.EnterpriseServices System.Configuration
+ endif
+ 
++ifeq ($(HOST_PLATFORM),win32)
++LIB_MCS_FLAGS += -r:$(topdir)/../../build/oledb/System.Data.OleDb.dll
++endif
++
+ ifndef NO_MONO_SECURITY
+ LIB_REFS += WineMono.Security
+ endif
+--- a/mono/mcs/class/System.Data/corefx.common.sources
++++ b/mono/mcs/class/System.Data/corefx.common.sources
+@@ -47,7 +47,6 @@
+ ../referencesource/System.Data/System/Data/Common/DBDataPermissionAttribute.cs
+ ../referencesource/System.Data/System/Data/SqlClient/SqlClientPermission.cs
+ ../referencesource/System.Data/System/Data/Sql/SqlDataSourceEnumerator.cs
+-../referencesource/System.Data/System/Data/OleDb/OleDbType.cs
+ 
+ #
+ # corefx uses these files but we don't need them:
+--- a/mono/mcs/class/System.Data/net_4_x_System.Data.dll.sources
++++ b/mono/mcs/class/System.Data/net_4_x_System.Data.dll.sources
+@@ -64,5 +64,4 @@
+ ../../../external/corefx/src/System.Data.Odbc/src/Common/System/HResults.cs
+ 
+ # OLEDB
+-corefx/OleDbStubs.cs
+ ../referencesource/System.Data/System/Data/OleDb/OleDbPermission.cs
+--- a/mono/mcs/class/System.Data/unix_net_4_x_System.Data.dll.sources
++++ b/mono/mcs/class/System.Data/unix_net_4_x_System.Data.dll.sources
+@@ -2,3 +2,7 @@
+ #include net_4_x_System.Data.dll.sources
+ 
+ ../../../external/corefx/src/Common/src/Interop/Linux/Interop.Libraries.cs
++
++# on Windows they are real
++corefx/OleDbStubs.cs
++../referencesource/System.Data/System/Data/OleDb/OleDbType.cs
+--- a/mono/mcs/class/System.Data/win32_net_4_x_System.Data.dll.sources
++++ b/mono/mcs/class/System.Data/win32_net_4_x_System.Data.dll.sources
+@@ -20,3 +20,6 @@
+ 
+ # ODBC:
+ ../../../external/corefx/src/Common/src/Interop/Windows/Interop.Libraries.cs
++
++# OLE DB, a library of its own
++../../../../oledb/OleDbForwards.cs
+--- a/GNUmakefile
++++ b/GNUmakefile
+@@ -199,6 +199,7 @@
+ include monodx.make
+ include system-speech.make
+ include winrt/winrt.make
++include oledb/oledb.make
+ include support.make
+ 
+ include tools/tests/tests.make

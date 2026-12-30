@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Fetch the source of Wine Mono for nisse's own build of it (ledger N-927p) into the folder given as the first argument, checked against sources.sha256. The archive is the one WineHQ releases, with
+# Fetch the source of Wine Mono for nisse's own build of it (ledger N-927p), and that of Microsoft's OLE DB library for .NET (MIT), into the folder given as the first argument, checked against sources.sha256. The archive is the one WineHQ releases, with
 # the compiler it is built with (llvm-mingw). Nothing here is committed: out/sources is a build folder.
 set -euo pipefail
 dest="${1:?usage: fetch-sources.sh DEST_DIR}"
@@ -13,4 +13,6 @@ if (cd "$dest" && sha256sum --quiet -c "$here/sources.sha256" >/dev/null 2>&1); 
     exit 0
 fi
 curl -sfL --retry 3 -o "$dest/wine-mono-$ver-src.tar.xz" "https://dl.winehq.org/wine/wine-mono/$ver/wine-mono-$ver-src.tar.xz"
+# only its OLE DB library is used
+curl -sfL --retry 3 -o "$dest/corefx-3.1.32.tar.gz" "https://github.com/dotnet/corefx/archive/refs/tags/v3.1.32.tar.gz"
 (cd "$dest" && sha256sum -c "$here/sources.sha256")

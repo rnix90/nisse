@@ -23,6 +23,12 @@ Source0:        wine-mono-%{version}-src.tar.xz
 Source1:        Windows.cs
 Source2:        WindowsRuntimeExtensions.cs
 Source3:        winrt.make
+# OLE DB: Microsoft's library for newer versions of .NET, and what is needed to build it here
+Source4:        corefx-3.1.32.tar.gz
+Source5:        oledb.make
+Source6:        oledb-texts.py
+Source7:        OleDbFormat.cs
+Source8:        OleDbForwards.cs
 Patch1:         0001-cominterop-ref-interfaces-go-both-ways.patch
 Patch2:         0002-assembly-windows-runtime-types-come-from-one-library.patch
 Patch3:         0003-metadata-compare-custom-modifiers-without-loading.patch
@@ -30,6 +36,7 @@ Patch4:         0004-corlib-the-version-of-the-sorting-rules.patch
 Patch5:         0005-corlib-impersonate-zero-stops-impersonating.patch
 Patch6:         0006-mini-call-on-a-proxy-goes-to-the-object.patch
 Patch7:         0007-System-let-Windows-check-chains-of-certificates.patch
+Patch8:         0008-System.Data-OLE-DB-is-Microsofts-own-library.patch
 BuildArch:      noarch
 ExclusiveArch:  x86_64 noarch
 
@@ -52,7 +59,12 @@ BuildRequires:  wine-devel
 Many Windows programs are written for .NET. This is the open source .NET that comes with Wine, built for nisse's Wine with all of its drawing part and with fixes for the programs nisse is tested with.
 
 %prep
-%autosetup -p1 -n wine-mono-%{version}
+%setup -q -n wine-mono-%{version}
+mkdir oledb
+tar -C oledb --strip-components=1 -xzf %{SOURCE4} corefx-3.1.32/LICENSE.TXT corefx-3.1.32/src/System.Data.OleDb/src corefx-3.1.32/src/Common/src/Interop/Windows/Interop.Libraries.cs \
+    corefx-3.1.32/src/Common/src/System/Data/Common/MultipartIdentifier.cs
+cp -p %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} oledb/
+%autopatch -p1
 mkdir winrt
 cp -p %{SOURCE1} %{SOURCE2} %{SOURCE3} winrt/
 sed -i 's/GENMDESC_PRG=python/GENMDESC_PRG=python3/' mono/mono/mini/Makefile.am.in
@@ -67,12 +79,12 @@ cp -rp image/* %{buildroot}%{monodir}/wine-mono-%{version}/
 find %{buildroot}%{monodir} \( -name '*.dbg' -o -name '*.pdb' -o -name '*.debug' \) -delete
 
 %files
-%license COPYING mono/LICENSE
+%license COPYING mono/LICENSE oledb/LICENSE.TXT
 %dir %{_datadir}/nisse
 %dir %{_datadir}/nisse/wine
 %{monodir}
 
 %changelog
 * Tue Dec 29 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.3.0-1
-- nisse's own Wine Mono: the windows of WPF programs are drawn, an object asked for by reference arrives, programs find the types of the Windows Runtime,
+- nisse's own Wine Mono: the windows of WPF programs are drawn, an object asked for by reference arrives, programs find the types of the Windows Runtime, databases are reached with OLE DB,
   and three faults that stopped programs with C++ in them, Affinity and Power BI Desktop, are gone (N-927p)
