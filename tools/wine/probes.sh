@@ -25,6 +25,10 @@ for _ in $(seq 40); do [ -s "$work/display" ] && break; sleep 0.25; done
 export DISPLAY=":$(cat "$work/display")"
 libs="-lsecur32 -ladvapi32 -lole32 -loleaut32 -luuid -lgdi32 -luser32 -lshell32 -lshlwapi -ld3d9 -lopengl32 -ld3d11 -ld2d1 -ldxgi -ldwmapi -lcomctl32 -lpdh -lwer -lversion -lruntimeobject -lwindowscodecs -ldcomp -ldwrite -lsetupapi -liphlpapi -lmsi -lntdll"
 [ $# -gt 0 ] || set -- $(cd "$probes" && ls -- *.windows | sed 's/\.windows$//') msireg
+# usblist needs a computer with a USB device that is no hub
+if ! cat /sys/bus/usb/devices/*/bDeviceClass 2>/dev/null | grep -qvx 09; then
+    set -- $(printf '%s\n' "$@" | grep -vx usblist); echo "SKIP usblist: this computer has no USB device"
+fi
 same=0; differ=0
 # these also as 32-bit programs: what they use has code of its own for those, or was wrong only there once
 # dchandle is not here: a software graphics card shares no pictures between 32-bit programs (no VK_EXT_map_memory_placed)

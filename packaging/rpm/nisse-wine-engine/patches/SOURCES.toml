@@ -736,3 +736,14 @@ needed_by = "LabVIEW, every program with a page that it reads by the numbers of 
 test = "tools/wine/tests/net/pagenumbers.cs"
 engines = ["wine", "proton"]
 reviewed = "2026-12-31"
+
+[[patch]]
+file = "0067-wineusb-announce-USB-devices.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs of the makers of USB devices find the devices that are there."
+needed_by = "Corsair iCUE; every program that looks for its USB device"
+test = "packaging/rpm/nisse-wine-engine/probes/usblist.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-31"

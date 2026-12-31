@@ -1,0 +1,184 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: wineusb.sys: Announce USB devices, also those that the user may not open.
+
+Programs of the makers of devices look for them by the interface of USB devices (GUID_DEVINTERFACE_USB_DEVICE). Nothing in Wine had it, so that they
+found no device at all; the installer of Corsair iCUE searched without end. On Windows the driver of the hub announces each device; the driver of the
+bus does it here, hubs as hubs.
+
+Wine also left out each device that it could not open, and on Linux a user may not open most of them. To see a device does not take that. It is opened
+when something is sent to it now, and what is sent is refused when it cannot be.
+---
+--- a/dlls/wineusb.sys/unixlib.c
++++ b/dlls/wineusb.sys/unixlib.c
+@@ -43,7 +43,8 @@ struct unix_device
+ {
+     struct list entry;
+ 
+-    libusb_device_handle *handle;
++    libusb_device *libusb_device;
++    libusb_device_handle *handle; /* only of a whole device, and NULL until it is opened */
+     struct unix_device *parent;
+     unsigned int refcount;
+ };
+@@ -121,12 +122,8 @@ static void add_usb_device(libusb_device *libusb_device)
+     if (!(unix_device = calloc(1, sizeof(*unix_device))))
+         return;
+ 
+-    if ((ret = libusb_open(libusb_device, &unix_device->handle)))
+-    {
+-        WARN("Failed to open device: %s\n", libusb_strerror(ret));
+-        free(unix_device);
+-        return;
+-    }
++    /* A user may not open every device, but can see it: it is only opened when something is sent to it. */
++    unix_device->libusb_device = libusb_ref_device(libusb_device);
+     unix_device->refcount = 1;
+ 
+     pthread_mutex_lock(&device_mutex);
+@@ -196,7 +193,7 @@ static void add_usb_device(libusb_device *libusb_device)
+ 
+                 ++unix_device->refcount;
+                 unix_iface->refcount = 1;
+-                unix_iface->handle = unix_device->handle;
++                unix_iface->libusb_device = libusb_device;
+                 unix_iface->parent = unix_device;
+                 pthread_mutex_lock(&device_mutex);
+                 list_add_tail(&device_list, &unix_iface->entry);
+@@ -230,7 +227,7 @@ static void remove_usb_device(libusb_device *libusb_device)
+ 
+     LIST_FOR_EACH_ENTRY(unix_device, &device_list, struct unix_device, entry)
+     {
+-        if (libusb_get_device(unix_device->handle) == libusb_device)
++        if (unix_device->libusb_device == libusb_device)
+         {
+             usb_event.type = USB_EVENT_REMOVE_DEVICE;
+             usb_event.u.removed_device = unix_device;
+@@ -413,18 +410,43 @@ static struct pipe get_pipe(HANDLE handle)
+     return u.pipe;
+ }
+ 
++static libusb_device_handle *open_device(struct unix_device *device)
++{
++    libusb_device_handle *handle;
++    int ret;
++
++    if (device->parent)
++        device = device->parent;
++
++    pthread_mutex_lock(&device_mutex);
++    if (!device->handle && (ret = libusb_open(device->libusb_device, &device->handle)))
++    {
++        WARN("Failed to open device: %s\n", libusb_strerror(ret));
++        device->handle = NULL;
++    }
++    handle = device->handle;
++    pthread_mutex_unlock(&device_mutex);
++    return handle;
++}
++
+ static NTSTATUS usb_submit_urb(void *args)
+ {
+     const struct usb_submit_urb_params *params = args;
+     IRP *irp = params->irp;
+ 
+     URB *urb = IoGetCurrentIrpStackLocation(irp)->Parameters.Others.Argument1;
+-    libusb_device_handle *handle = params->device->handle;
++    libusb_device_handle *handle;
+     struct libusb_transfer *transfer;
+     int ret;
+ 
+     TRACE("type %#x.\n", urb->UrbHeader.Function);
+ 
++    if (!(handle = open_device(params->device)))
++    {
++        urb->UrbHeader.Status = USBD_STATUS_REQUEST_FAILED;
++        return STATUS_ACCESS_DENIED;
++    }
++
+     switch (urb->UrbHeader.Function)
+     {
+         case URB_FUNCTION_SYNC_RESET_PIPE_AND_CLEAR_STALL:
+@@ -628,7 +650,11 @@ static void decref_device(struct unix_device *device)
+     if (device->parent)
+         decref_device(device->parent);
+     else
+-        libusb_close(device->handle);
++    {
++        if (device->handle)
++            libusb_close(device->handle);
++        libusb_unref_device(device->libusb_device);
++    }
+     free(device);
+ }
+ 
+--- a/dlls/wineusb.sys/wineusb.c
++++ b/dlls/wineusb.sys/wineusb.c
+@@ -84,8 +84,14 @@ struct usb_device
+     struct unix_device *unix_device;
+ 
+     LIST_ENTRY irp_list;
++
++    UNICODE_STRING link_name;
+ };
+ 
++/* What programs look for when they want all USB devices, or all hubs. On Windows the driver of the hub announces them. */
++static const GUID class_usb_device = {0xa5dcbf10, 0x6530, 0x11d2, {0x90, 0x1f, 0x00, 0xc0, 0x4f, 0xb9, 0x51, 0xed}};
++static const GUID class_usb_hub = {0xf18a0e88, 0xc30c, 0x11d0, {0x88, 0x15, 0x00, 0xa0, 0xc9, 0x06, 0xbe, 0xd8}};
++
+ static DRIVER_OBJECT *driver_obj;
+ static DEVICE_OBJECT *bus_fdo, *bus_pdo;
+ 
+@@ -455,6 +461,32 @@ static void remove_pending_irps(struct usb_device *device)
+     }
+ }
+ 
++static void announce_device(struct usb_device *device)
++{
++    static const uint8_t hub_class = 9;
++    NTSTATUS status;
++
++    /* the parts of a device are devices of their own here, but only the whole one is on the bus */
++    if (device->interface || device->link_name.Buffer)
++        return;
++
++    if ((status = IoRegisterDeviceInterface(device->device_obj, device->class == hub_class ? &class_usb_hub : &class_usb_device,
++            NULL, &device->link_name)))
++    {
++        ERR("Failed to register the interface of a device, status %#lx.\n", status);
++        return;
++    }
++    IoSetDeviceInterfaceState(&device->link_name, TRUE);
++}
++
++static void withdraw_device(struct usb_device *device)
++{
++    if (!device->link_name.Buffer)
++        return;
++    IoSetDeviceInterfaceState(&device->link_name, FALSE);
++    RtlFreeUnicodeString(&device->link_name);
++}
++
+ static NTSTATUS pdo_pnp(DEVICE_OBJECT *device_obj, IRP *irp)
+ {
+     IO_STACK_LOCATION *stack = IoGetCurrentIrpStackLocation(irp);
+@@ -480,10 +512,12 @@ static NTSTATUS pdo_pnp(DEVICE_OBJECT *device_obj, IRP *irp)
+         }
+ 
+         case IRP_MN_START_DEVICE:
++            announce_device(device);
+             ret = STATUS_SUCCESS;
+             break;
+ 
+         case IRP_MN_SURPRISE_REMOVAL:
++            withdraw_device(device);
+             EnterCriticalSection(&wineusb_cs);
+             remove_pending_irps(device);
+             if (!device->removed)
+@@ -497,6 +531,7 @@ static NTSTATUS pdo_pnp(DEVICE_OBJECT *device_obj, IRP *irp)
+ 
+         case IRP_MN_REMOVE_DEVICE:
+             assert(device->removed);
++            withdraw_device(device);
+             remove_pending_irps(device);
+ 
+             destroy_unix_device(device->unix_device);
