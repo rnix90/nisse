@@ -54,3 +54,11 @@ mostly the later versions of an interface (`I...2`, `I...3`), which WinUI joined
 
 **2026-12-31, step 2.** The generated code is in the repository, so the generator is not needed to begin. With small changes to the headers of llvm-mingw (`tools/wine/xaml/compat`), a first sample of 108 files gets through all
 headers of Windows and stops at `microsoft.ui.input.h`: the first of the parts that are not open.
+
+**2026-12-31, step 1, continued.** iCUE 4 installs up to its last step in a test machine: all files, settings and drivers are put in place, then its service `CorsairService` does not start and the installer takes everything
+back. On the way, for all programs: Wine announced no USB device at all and hid those a user may not open (Wine 0067), and it answered a careless question at the end of a list of devices in another way than Windows, so
+that the installer went on without end (Wine 0068).
+
+What stops the service: it is a .NET program and looks for the process that started it, most likely by the counter "Creating Process ID". Mono has the counters of "Process" for Linux only (the instance is taken for a
+number, and nearly all are 0), and it knows no process 0 and 4. Measured with `tools/wine/tests/net/processes.cs`; next is to give Mono these counters on Windows, then the installer again. Not looked at yet: two of its
+driver tools end with c0000409, and `CorsairLLAccess64.sys` is a driver for the Windows kernel.
