@@ -1,0 +1,373 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: mshtml, urlmon: Show pages in the mode the program asks for.
+
+A program says with FEATURE_BROWSER_EMULATION, which Microsoft documents, which Internet Explorer its web control is to be. It was not read, and
+pages were shown as Internet Explorer 7 does it: without JSON, which nearly every newer page needs. Its value now decides the mode of pages that
+do not ask for one themselves, from 11000 on also of those without a doctype, and what the browser calls itself, to scripts and to servers.
+
+document.compatMode tells of a page without a doctype in the newer modes too, HTML 4 that is not strict stays in quirks, location.port leaves
+out the usual port from the mode of Internet Explorer 10 on as location.host does, and location.origin is there in the one of 11.
+
+Measured on Windows with the programs docmode (9 values and 12 kinds of pages) and location of tools/wine/tests/net. Without the setting nothing
+is different from before.
+---
+--- a/dlls/mshtml/htmldoc.c
++++ b/dlls/mshtml/htmldoc.c
+@@ -3383,7 +3383,8 @@ static HRESULT WINAPI HTMLDocument5_get_compatMode(IHTMLDocument5 *iface, BSTR *
+ 
+     TRACE("(%p)->(%p)\n", This, p);
+ 
+-    *p = SysAllocString(This->document_mode <= COMPAT_MODE_IE5 ? L"BackCompat" : L"CSS1Compat");
++    *p = SysAllocString(This->document_mode <= COMPAT_MODE_IE5
++                        || (This->window && This->html_document && !This->standards_doctype) ? L"BackCompat" : L"CSS1Compat");
+     return *p ? S_OK : E_OUTOFMEMORY;
+ }
+ 
+@@ -6154,6 +6155,10 @@ HRESULT create_document_node(nsIDOMDocument *nsdoc, GeckoBrowser *browser, HTMLI
+         TRACE("using parent mode %u\n", parent_mode);
+         doc->document_mode = parent_mode;
+         lock_document_mode(doc);
++    }else if(window && get_browser_emulation_mode(NULL) == COMPAT_MODE_IE11
++             && get_max_compat_mode(window->base.outer_window ? window->base.outer_window->uri : NULL) == COMPAT_MODE_IE11) {
++        /* the other modes are only for pages with a doctype */
++        doc->document_mode = COMPAT_MODE_IE11;
+     }
+ 
+     if(doc_obj && (!doc_obj->window || (window && is_main_content_window(window->base.outer_window))))
+--- a/dlls/mshtml/htmllocation.c
++++ b/dlls/mshtml/htmllocation.c
+@@ -321,6 +321,17 @@ static HRESULT WINAPI HTMLLocation_put_port(IHTMLLocation *iface, BSTR v)
+     return E_NOTIMPL;
+ }
+ 
++static BOOL is_default_port(IUri *uri, DWORD port)
++{
++    DWORD scheme;
++
++    if(IUri_GetScheme(uri, &scheme) != S_OK)
++        return FALSE;
++    return (scheme == URL_SCHEME_HTTP && port == INTERNET_DEFAULT_HTTP_PORT)
++        || (scheme == URL_SCHEME_HTTPS && port == INTERNET_DEFAULT_HTTPS_PORT)
++        || (scheme == URL_SCHEME_FTP && port == INTERNET_DEFAULT_FTP_PORT);
++}
++
+ static HRESULT WINAPI HTMLLocation_get_port(IHTMLLocation *iface, BSTR *p)
+ {
+     HTMLLocation *This = impl_from_IHTMLLocation(iface);
+@@ -342,6 +353,11 @@ static HRESULT WINAPI HTMLLocation_get_port(IHTMLLocation *iface, BSTR *p)
+     if(FAILED(hres))
+         return hres;
+ 
++    /* newer modes leave out what goes without saying, as they do in the host */
++    if(hres == S_OK && dispex_compat_mode(&This->window->base.inner_window->event_target.dispex) >= COMPAT_MODE_IE10
++       && is_default_port(uri, port))
++        hres = S_FALSE;
++
+     if(hres == S_OK) {
+         WCHAR buf[12];
+ 
+@@ -593,11 +609,79 @@ static void HTMLLocation_destructor(DispatchEx *dispex)
+     free(This);
+ }
+ 
++/* The object is the same in all modes, and the origin is only there in the newest. */
++#define DISPID_LOCATION_ORIGIN MSHTML_DISPID_CUSTOM_MIN
++
++static HRESULT HTMLLocation_get_dispid(DispatchEx *dispex, const WCHAR *name, DWORD flags, DISPID *dispid)
++{
++    HTMLLocation *This = impl_from_DispatchEx(dispex);
++
++    if(wcscmp(name, L"origin") || !This->window || !This->window->base.inner_window
++       || dispex_compat_mode(&This->window->base.inner_window->event_target.dispex) < COMPAT_MODE_IE11)
++        return DISP_E_UNKNOWNNAME;
++
++    *dispid = DISPID_LOCATION_ORIGIN;
++    return S_OK;
++}
++
++static HRESULT HTMLLocation_get_prop_desc(DispatchEx *dispex, DISPID id, struct property_info *desc)
++{
++    if(id != DISPID_LOCATION_ORIGIN)
++        return DISP_E_MEMBERNOTFOUND;
++
++    desc->id = id;
++    desc->flags = PROPF_ENUMERABLE;
++    desc->name = L"origin";
++    desc->iid = 0;
++    return S_OK;
++}
++
++static HRESULT HTMLLocation_invoke(DispatchEx *dispex, DISPID id, LCID lcid, WORD flags, DISPPARAMS *params,
++        VARIANT *res, EXCEPINFO *ei, IServiceProvider *caller)
++{
++    HTMLLocation *This = impl_from_DispatchEx(dispex);
++    BSTR scheme = NULL, host = NULL;
++    HRESULT hres;
++    IUri *uri;
++    DWORD type;
++
++    if(id != DISPID_LOCATION_ORIGIN)
++        return DISP_E_MEMBERNOTFOUND;
++    /* it is not written */
++    if(!(flags & DISPATCH_PROPERTYGET))
++        return S_OK;
++
++    V_VT(res) = VT_BSTR;
++    if(!(uri = get_uri(This)) || IUri_GetScheme(uri, &type) != S_OK
++       || (type != URL_SCHEME_HTTP && type != URL_SCHEME_HTTPS && type != URL_SCHEME_FTP)) {
++        V_BSTR(res) = SysAllocString(L"null");
++        return V_BSTR(res) ? S_OK : E_OUTOFMEMORY;
++    }
++
++    if(SUCCEEDED(hres = IUri_GetSchemeName(uri, &scheme)) && SUCCEEDED(hres = IUri_GetAuthority(uri, &host))) {
++        unsigned scheme_len = SysStringLen(scheme), host_len = SysStringLen(host);
++
++        if((V_BSTR(res) = SysAllocStringLen(NULL, scheme_len + 3 + host_len))) {
++            memcpy(V_BSTR(res), scheme, scheme_len * sizeof(WCHAR));
++            memcpy(V_BSTR(res) + scheme_len, L"://", 3 * sizeof(WCHAR));
++            memcpy(V_BSTR(res) + scheme_len + 3, host, host_len * sizeof(WCHAR));
++            hres = S_OK;
++        }else
++            hres = E_OUTOFMEMORY;
++    }
++    SysFreeString(scheme);
++    SysFreeString(host);
++    return hres;
++}
++
+ static const dispex_static_data_vtbl_t HTMLLocation_dispex_vtbl = {
+     .query_interface  = HTMLLocation_query_interface,
+     .destructor       = HTMLLocation_destructor,
+     .traverse         = HTMLLocation_traverse,
+-    .unlink           = HTMLLocation_unlink
++    .unlink           = HTMLLocation_unlink,
++    .get_dispid       = HTMLLocation_get_dispid,
++    .get_prop_desc    = HTMLLocation_get_prop_desc,
++    .invoke           = HTMLLocation_invoke
+ };
+ 
+ static const tid_t HTMLLocation_iface_tids[] = {
+--- a/dlls/mshtml/main.c
++++ b/dlls/mshtml/main.c
+@@ -314,6 +314,73 @@ static BOOL WINAPI load_compat_settings(INIT_ONCE *once, void *param, void **con
+     return TRUE;
+ }
+ 
++static compat_mode_t browser_emulation = COMPAT_MODE_INVALID;
++static BOOL browser_emulation_known;
++
++static BOOL WINAPI load_browser_emulation(INIT_ONCE *once, void *param, void **context)
++{
++    static const WCHAR feature_keyW[] =
++        L"Software\\Microsoft\\Internet Explorer\\Main\\FeatureControl\\FEATURE_BROWSER_EMULATION";
++    WCHAR module[MAX_PATH], *name;
++    DWORD size, value;
++    unsigned int i;
++
++    if(!GetModuleFileNameW(NULL, module, ARRAY_SIZE(module)))
++        return TRUE;
++    name = wcsrchr(module, '\\');
++    name = name ? name + 1 : module;
++
++    for(i = 0; i < 2; i++) {
++        size = sizeof(value);
++        if(!RegGetValueW(i ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER, feature_keyW, name, RRF_RT_REG_DWORD, NULL, &value, &size))
++            break;
++    }
++    if(i == 2)
++        return TRUE;
++
++    browser_emulation_known = TRUE;
++    switch(value) {
++    case 7000:
++        browser_emulation = COMPAT_MODE_IE7;
++        break;
++    case 8000:
++    case 8888:
++        browser_emulation = COMPAT_MODE_IE8;
++        break;
++    case 9000:
++    case 9999:
++        browser_emulation = COMPAT_MODE_IE9;
++        break;
++    case 10000:
++    case 10001:
++        browser_emulation = COMPAT_MODE_IE10;
++        break;
++    default:
++        browser_emulation_known = FALSE;
++        /* fall through */
++    case 11000:
++    case 11001:
++        browser_emulation = COMPAT_MODE_IE11;
++        break;
++    }
++    TRACE("%lu for %s: mode %u\n", value, debugstr_w(name), browser_emulation);
++    return TRUE;
++}
++
++/*
++ * The mode the program wants pages in that do not ask for one, from FEATURE_BROWSER_EMULATION, or
++ * COMPAT_MODE_INVALID. A known value is also the version the browser gives itself, whatever the page's mode.
++ */
++compat_mode_t get_browser_emulation_mode(BOOL *known)
++{
++    static INIT_ONCE init_once = INIT_ONCE_STATIC_INIT;
++    InitOnceExecuteOnce(&init_once, load_browser_emulation, NULL, NULL);
++
++    if(known)
++        *known = browser_emulation_known;
++    return browser_emulation;
++}
++
+ compat_mode_t get_max_compat_mode(IUri *uri)
+ {
+     compat_config_t *iter;
+--- a/dlls/mshtml/mshtml_private.h
++++ b/dlls/mshtml/mshtml_private.h
+@@ -1174,6 +1174,7 @@ struct HTMLDocumentNode {
+ 
+     compat_mode_t document_mode;
+     BOOL document_mode_locked;
++    BOOL standards_doctype;
+ 
+     nsIDOMDocument *dom_document;
+     nsIDOMHTMLDocument *html_document;
+@@ -1250,6 +1251,7 @@ void detach_gecko_browser(GeckoBrowser*);
+ 
+ DWORD get_compat_mode_version(compat_mode_t compat_mode);
+ compat_mode_t lock_document_mode(HTMLDocumentNode*);
++compat_mode_t get_browser_emulation_mode(BOOL*);
+ 
+ void init_mutation(nsIComponentManager*);
+ void init_document_mutation(HTMLDocumentNode*);
+--- a/dlls/mshtml/mutation.c
++++ b/dlls/mshtml/mutation.c
+@@ -906,6 +906,28 @@ static void NSAPI nsDocumentObserver_StyleRuleRemoved(nsIDocumentObserver *iface
+ {
+ }
+ 
++/* HTML 4 that is not strict, without the address of its description */
++static BOOL is_quirks_doctype(nsIDOMDocumentType *nsdoctype)
++{
++    static const WCHAR html4W[] = L"-//W3C//DTD HTML 4.";
++    const PRUnichar *public_id, *system_id;
++    nsAString public_str, system_str;
++    BOOL ret = FALSE;
++
++    nsAString_Init(&public_str, NULL);
++    nsAString_Init(&system_str, NULL);
++    if(NS_SUCCEEDED(nsIDOMDocumentType_GetPublicId(nsdoctype, &public_str))
++       && NS_SUCCEEDED(nsIDOMDocumentType_GetSystemId(nsdoctype, &system_str))) {
++        nsAString_GetData(&public_str, &public_id);
++        nsAString_GetData(&system_str, &system_id);
++        ret = !*system_id && !wcsnicmp(public_id, html4W, ARRAY_SIZE(html4W) - 1)
++            && (wcsstr(public_id, L"Transitional") || wcsstr(public_id, L"Frameset"));
++    }
++    nsAString_Finish(&public_str);
++    nsAString_Finish(&system_str);
++    return ret;
++}
++
+ static void NSAPI nsDocumentObserver_BindToDocument(nsIDocumentObserver *iface, nsIDocument *aDocument,
+         nsIContent *aContent)
+ {
+@@ -931,12 +953,23 @@ static void NSAPI nsDocumentObserver_BindToDocument(nsIDocumentObserver *iface,
+         }
+     }
+ 
+-    if(This->document_mode == COMPAT_MODE_QUIRKS) {
++    if(!This->standards_doctype) {
++        nsIDOMDocumentType *nsdoctype;
++
++        nsres = nsIContent_QueryInterface(aContent, &IID_nsIDOMDocumentType, (void**)&nsdoctype);
++        if(NS_SUCCEEDED(nsres)) {
++            /* what older versions took for quirks stays so */
++            This->standards_doctype = !is_quirks_doctype(nsdoctype);
++            nsIDOMDocumentType_Release(nsdoctype);
++        }
++    }
++
++    if(This->document_mode == COMPAT_MODE_QUIRKS && This->standards_doctype) {
+         nsIDOMDocumentType *nsdoctype;
+ 
+         nsres = nsIContent_QueryInterface(aContent, &IID_nsIDOMDocumentType, (void**)&nsdoctype);
+         if(NS_SUCCEEDED(nsres)) {
+-            compat_mode_t mode = COMPAT_MODE_IE7;
++            compat_mode_t mode = COMPAT_MODE_IE7, emulation = get_browser_emulation_mode(NULL);
+ 
+             TRACE("doctype node\n");
+ 
+@@ -946,7 +979,9 @@ static void NSAPI nsDocumentObserver_BindToDocument(nsIDocumentObserver *iface,
+                but it is not set by default on native, and the behavior is still different. This was tested
+                by removing all iexplore.exe values from any FeatureControl subkeys, and renaming the test
+                executable to iexplore.exe, which changed its default compat mode in such cases. */
+-            if(This->window && This->window->base.outer_window && is_iexplore()) {
++            if(emulation != COMPAT_MODE_INVALID) {
++                mode = emulation;
++            }else if(This->window && This->window->base.outer_window && is_iexplore()) {
+                 HTMLOuterWindow *window = This->window->base.outer_window;
+                 DWORD zone;
+                 HRESULT hres;
+--- a/dlls/mshtml/omnavigator.c
++++ b/dlls/mshtml/omnavigator.c
+@@ -1168,8 +1168,12 @@ extern HRESULT WINAPI MapBrowserEmulationModeToUserAgent(const void*,WCHAR**);
+ /* Retrieves allocated user agent via CoTaskMemAlloc */
+ static HRESULT get_user_agent(OmNavigator *navigator, WCHAR **user_agent)
+ {
+-    DWORD version = get_compat_mode_version(dispex_compat_mode(&navigator->dispex));
++    compat_mode_t mode = dispex_compat_mode(&navigator->dispex), emulation;
++    DWORD version;
++    BOOL known;
+ 
++    emulation = get_browser_emulation_mode(&known);
++    version = get_compat_mode_version(known ? emulation : mode);
+     return MapBrowserEmulationModeToUserAgent(&version, user_agent);
+ }
+ 
+--- a/dlls/urlmon/session.c
++++ b/dlls/urlmon/session.c
+@@ -506,6 +506,34 @@ static BOOL get_url_encoding(HKEY root, DWORD *encoding)
+ static LPWSTR user_agent;
+ static BOOL user_agent_set;
+ 
++/* The version a program wants to be, from FEATURE_BROWSER_EMULATION; 7 if it does not say. */
++static unsigned int get_emulated_version(void)
++{
++    static const DWORD known[] = {7000, 8000, 8888, 9000, 9999, 10000, 10001, 11000, 11001};
++    static const WCHAR feature_keyW[] =
++        L"Software\\Microsoft\\Internet Explorer\\Main\\FeatureControl\\FEATURE_BROWSER_EMULATION";
++    WCHAR module[MAX_PATH], *name;
++    DWORD size, value;
++    unsigned int i;
++
++    if(!GetModuleFileNameW(NULL, module, ARRAY_SIZE(module)))
++        return 7;
++    name = wcsrchr(module, '\\');
++    name = name ? name + 1 : module;
++
++    size = sizeof(value);
++    if(RegGetValueW(HKEY_CURRENT_USER, feature_keyW, name, RRF_RT_REG_DWORD, NULL, &value, &size)) {
++        size = sizeof(value);
++        if(RegGetValueW(HKEY_LOCAL_MACHINE, feature_keyW, name, RRF_RT_REG_DWORD, NULL, &value, &size))
++            return 7;
++    }
++    for(i = 0; i < ARRAY_SIZE(known); i++) {
++        if(value == known[i])
++            return value / 1000;
++    }
++    return 7;
++}
++
+ static size_t obtain_user_agent(unsigned int version, WCHAR *ret, size_t size)
+ {
+     BOOL is_wow, quirks = FALSE, use_current = FALSE;
+@@ -541,7 +569,7 @@ static size_t obtain_user_agent(unsigned int version, WCHAR *ret, size_t size)
+     }
+ 
+     if(version < 7)
+-        version = 7;
++        version = get_emulated_version();
+ 
+     swprintf(ret, size, L"Mozilla/%s (", version < 9 ? L"4.0" : L"5.0");
+     len = lstrlenW(ret);

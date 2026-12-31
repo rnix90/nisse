@@ -65,7 +65,8 @@ way, in the test machine only: Fedora's Wine Mono was replaced by the one WineHQ
 | Affinity | installs, starts, ends while its main window loads | gap 5 |
 | Power BI Desktop | installs, starts, ends with "Something went wrong" | gap 2 |
 | Corsair iCUE | its installer ends before it shows anything | gap 7 |
-| Tableau Desktop, Creative Cloud, AutoCAD, SolidWorks, ArcGIS Pro, Pro Tools | not started | no plain download, or an account first |
+| Creative Cloud | its installer runs and shows Adobe's page to sign in, with a QR code and a link (2026-12-30) | signing in, by Bert with a free account |
+| Tableau Desktop, AutoCAD, SolidWorks, ArcGIS Pro, Pro Tools | not started | no plain download, or an account first |
 
 What is behind it, in the order proposed:
 

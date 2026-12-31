@@ -1,0 +1,207 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: ndis.sys: Make network cards devices of the computer.
+
+A program that goes through the devices on the PCI bus found graphics cards there and no network card. Each card that Linux knows with a maker and
+a model is there now, of the class "Net", with the key of its driver, which names its connection, and with the connection, which names the card.
+They are made anew at each start.
+
+Compared with Windows with the probe netcard.
+---
+--- a/dlls/ndis.sys/main.c
++++ b/dlls/ndis.sys/main.c
+@@ -20,6 +20,8 @@
+  */
+ 
+ #include <stdarg.h>
++#include <stdio.h>
++#include <stdlib.h>
+ 
+ #include "ntstatus.h"
+ #include "windef.h"
+@@ -134,6 +136,154 @@ static void add_key(const WCHAR *guidstrW, const MIB_IF_ROW2 *netdev)
+     }
+ }
+ 
++#define CLASS_NET L"{4d36e972-e325-11ce-bfc1-08002be10318}"
++
++/* what Linux says of the card behind a network interface; nothing for one that is only software */
++static BOOL read_card_file( const WCHAR *interface, const WCHAR *file, char *buffer, ULONG size )
++{
++    OBJECT_ATTRIBUTES attr = {sizeof(attr)};
++    UNICODE_STRING name;
++    IO_STATUS_BLOCK io;
++    WCHAR path[384];
++    HANDLE handle;
++    NTSTATUS status;
++
++    swprintf( path, ARRAY_SIZE(path), L"\\??\\unix\\sys\\class\\net\\%s\\device\\%s", interface, file );
++    RtlInitUnicodeString( &name, path );
++    attr.ObjectName = &name;
++    attr.Attributes = OBJ_CASE_INSENSITIVE;
++    if (ZwCreateFile( &handle, GENERIC_READ | SYNCHRONIZE, &attr, &io, NULL, 0, FILE_SHARE_READ | FILE_SHARE_WRITE,
++                      FILE_OPEN, FILE_SYNCHRONOUS_IO_NONALERT | FILE_NON_DIRECTORY_FILE, NULL, 0 ))
++        return FALSE;
++    status = NtReadFile( handle, NULL, NULL, NULL, &io, buffer, size - 1, NULL, NULL );
++    ZwClose( handle );
++    if (status) return FALSE;
++    buffer[io.Information] = 0;
++    return TRUE;
++}
++
++static UINT read_card_number( const WCHAR *interface, const WCHAR *file, UINT missing )
++{
++    char buffer[32];
++
++    return read_card_file( interface, file, buffer, sizeof(buffer) ) ? strtoul( buffer, NULL, 16 ) : missing;
++}
++
++static void set_string( HKEY key, const WCHAR *name, const WCHAR *value )
++{
++    RegSetValueExW( key, name, 0, REG_SZ, (const BYTE *)value, (lstrlenW( value ) + 1) * sizeof(WCHAR) );
++}
++
++static void set_number( HKEY key, const WCHAR *name, DWORD value )
++{
++    RegSetValueExW( key, name, 0, REG_DWORD, (const BYTE *)&value, sizeof(value) );
++}
++
++/* keys of their own are made anew at each start, as the cards may be others; what they are in stays */
++static HKEY create_key( const WCHAR *parent, const WCHAR *name )
++{
++    HKEY parent_key, key = 0;
++
++    if (RegCreateKeyExW( HKEY_LOCAL_MACHINE, parent, 0, NULL, 0, KEY_ALL_ACCESS, NULL, &parent_key, NULL )) return 0;
++    if (RegCreateKeyExW( parent_key, name, 0, NULL, REG_OPTION_VOLATILE, KEY_ALL_ACCESS, NULL, &key, NULL )) key = 0;
++    RegCloseKey( parent_key );
++    return key;
++}
++
++/* The card is a device on the PCI bus of the class "Net", with its driver's key and its connection, as on Windows:
++ * this is how programs find the cards that are really in the computer. */
++static void add_card( const WCHAR *guidstrW, const MIB_IF_ROW2 *netdev, unsigned int index )
++{
++    UINT vendor, device, subsystem, revision, class, bus = 0, slot = index, function = 0, len;
++    WCHAR hardware[4][80], compatible[2][24], ids[4 * 80], id[80], instance[128], driver[64], location[96], path[160];
++    char uevent[1024], *address;
++    unsigned int i;
++    HKEY key;
++
++    if (!(vendor = read_card_number( netdev->Alias, L"vendor", 0 ))) return;
++    device = read_card_number( netdev->Alias, L"device", 0 );
++    subsystem = read_card_number( netdev->Alias, L"subsystem_device", 0 ) << 16
++                | read_card_number( netdev->Alias, L"subsystem_vendor", 0 );
++    revision = read_card_number( netdev->Alias, L"revision", 0 );
++    class = read_card_number( netdev->Alias, L"class", 0x020000 );
++    /* a card of a virtual machine has the numbers of its own bus here */
++    if (vendor == 0x1af4 && device < 0x1000) device += 0xfff;
++    if (read_card_file( netdev->Alias, L"uevent", uevent, sizeof(uevent) ) && (address = strstr( uevent, "PCI_SLOT_NAME=" )))
++    {
++        UINT domain;
++        if (sscanf( address, "PCI_SLOT_NAME=%x:%x:%x.%x", &domain, &bus, &slot, &function ) != 4) bus = function = 0;
++    }
++
++    swprintf( id, ARRAY_SIZE(id), L"VEN_%04X&DEV_%04X&SUBSYS_%08X&REV_%02X", vendor, device, subsystem, revision );
++    swprintf( instance, ARRAY_SIZE(instance), L"PCI\\%s\\%u&%x&0&%02X", id, bus ? 4 : 3, 0x11583659 + bus, slot << 3 | function );
++    swprintf( driver, ARRAY_SIZE(driver), L"%s\\%04u", CLASS_NET, index );
++    swprintf( hardware[0], 80, L"PCI\\%s", id );
++    swprintf( hardware[1], 80, L"PCI\\VEN_%04X&DEV_%04X&SUBSYS_%08X", vendor, device, subsystem );
++    swprintf( hardware[2], 80, L"PCI\\VEN_%04X&DEV_%04X&CC_%06X", vendor, device, class );
++    swprintf( hardware[3], 80, L"PCI\\VEN_%04X&DEV_%04X&CC_%04X", vendor, device, class >> 8 );
++    swprintf( compatible[0], 24, L"PCI\\CC_%06X", class );
++    swprintf( compatible[1], 24, L"PCI\\CC_%04X", class >> 8 );
++    swprintf( location, ARRAY_SIZE(location), L"PCI bus %u, device %u, function %u", bus, slot, function );
++    TRACE( "%s is %s\n", debugstr_w(netdev->Alias), debugstr_w(instance) );
++
++    /* the name of the instance is in a key for the card */
++    swprintf( path, ARRAY_SIZE(path), L"System\\CurrentControlSet\\Enum\\PCI\\%s", id );
++    if ((key = create_key( path, wcsrchr( instance, '\\' ) + 1 )))
++    {
++        set_string( key, L"Class", L"Net" );
++        set_string( key, L"ClassGUID", CLASS_NET );
++        set_string( key, L"Driver", driver );
++        set_string( key, L"DeviceDesc", netdev->Description );
++        set_string( key, L"FriendlyName", netdev->Description );
++        set_string( key, L"Mfg", L"Linux" );
++        set_string( key, L"Service", L"NDIS" );
++        set_string( key, L"LocationInformation", location );
++        set_number( key, L"Address", slot << 16 | function );
++        set_number( key, L"Capabilities", 0 );
++        set_number( key, L"ConfigFlags", 0 );
++        for (i = len = 0; i < 4; i++) len += swprintf( ids + len, ARRAY_SIZE(ids) - len, L"%s", hardware[i] ) + 1;
++        ids[len++] = 0;
++        RegSetValueExW( key, L"HardwareID", 0, REG_MULTI_SZ, (BYTE *)ids, len * sizeof(WCHAR) );
++        for (i = len = 0; i < 2; i++) len += swprintf( ids + len, ARRAY_SIZE(ids) - len, L"%s", compatible[i] ) + 1;
++        ids[len++] = 0;
++        RegSetValueExW( key, L"CompatibleIDs", 0, REG_MULTI_SZ, (BYTE *)ids, len * sizeof(WCHAR) );
++        RegCloseKey( key );
++    }
++
++    swprintf( path, ARRAY_SIZE(path), L"%04u", index );
++    if ((key = create_key( L"System\\CurrentControlSet\\Control\\Class\\" CLASS_NET, path )))
++    {
++        set_string( key, L"DriverDesc", netdev->Description );
++        set_string( key, L"ProviderName", L"Linux" );
++        set_string( key, L"NetCfgInstanceId", guidstrW );
++        set_string( key, L"ComponentId", hardware[1] );
++        set_string( key, L"MatchingDeviceId", hardware[1] );
++        set_string( key, L"DeviceInstanceID", instance );
++        set_string( key, L"BusType", L"5" );
++        /* a card that is there and that people see */
++        set_number( key, L"Characteristics", 0x84 );
++        set_number( key, L"NetLuidIndex", netdev->InterfaceLuid.Info.NetLuidIndex );
++        set_number( key, L"*IfType", netdev->Type );
++        set_number( key, L"*MediaType", netdev->MediaType );
++        set_number( key, L"*PhysicalMediaType", netdev->PhysicalMediumType );
++        RegCloseKey( key );
++    }
++
++    swprintf( path, ARRAY_SIZE(path), L"System\\CurrentControlSet\\Control\\Network\\%s", CLASS_NET );
++    if ((key = create_key( path, guidstrW )))
++    {
++        HKEY connection;
++
++        if (!RegCreateKeyExW( key, L"Connection", 0, NULL, REG_OPTION_VOLATILE, KEY_ALL_ACCESS, NULL, &connection, NULL ))
++        {
++            set_string( connection, L"Name", netdev->Alias );
++            set_string( connection, L"PnPInstanceId", instance );
++            RegCloseKey( connection );
++        }
++        RegCloseKey( key );
++    }
++}
++
+ static int add_device(DRIVER_OBJECT *driver, const WCHAR *guidstrW, MIB_IF_ROW2 *netdev)
+ {
+     WCHAR nameW[47], linkW[51];
+@@ -163,11 +313,20 @@ static int add_device(DRIVER_OBJECT *driver, const WCHAR *guidstrW, MIB_IF_ROW2
+ static void create_network_devices(DRIVER_OBJECT *driver)
+ {
+     MIB_IF_TABLE2 *table;
++    HKEY key;
+     ULONG i;
+ 
+     if (GetIfTable2( &table ) != NO_ERROR)
+         return;
+ 
++    if (!RegCreateKeyExW( HKEY_LOCAL_MACHINE, L"System\\CurrentControlSet\\Control\\Class\\" CLASS_NET, 0, NULL, 0,
++                          KEY_ALL_ACCESS, NULL, &key, NULL ))
++    {
++        set_string( key, NULL, L"Network adapters" );
++        set_string( key, L"Class", L"Net" );
++        RegCloseKey( key );
++    }
++
+     for (i = 0; i < table->NumEntries; i++)
+     {
+         GUID *guid = &table->Table[i].InterfaceGuid;
+@@ -179,7 +338,10 @@ static void create_network_devices(DRIVER_OBJECT *driver)
+                   guid->Data4[6], guid->Data4[7] );
+ 
+         if (add_device( driver, guidstrW, &table->Table[i] ))
++        {
+             add_key( guidstrW, &table->Table[i] );
++            add_card( guidstrW, &table->Table[i], i );
++        }
+     }
+ 
+     FreeMibTable( table );

@@ -1,0 +1,169 @@
+not set:
+  no doctype       5 BackCompat json no MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  html5            7 CSS1Compat json no MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  html4 strict     7 CSS1Compat json no MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  html4 loose      5 BackCompat json no MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  meta edge        11 CSS1Compat json yes MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  meta 8           8 CSS1Compat json yes MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  meta emulate 8   8 CSS1Compat json yes MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  emulate 8, none  5 BackCompat json no MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  meta 5           5 BackCompat json no MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  no doctype in a frame 11 BackCompat json yes MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  html5 in a frame 11 CSS1Compat json yes MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  meta 8 in a frame 11 CSS1Compat json yes MSIE 7 Trident/7, sent MSIE 7 Trident/7
+7000:
+  no doctype       5 BackCompat json no MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  html5            7 CSS1Compat json no MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  html4 strict     7 CSS1Compat json no MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  html4 loose      5 BackCompat json no MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  meta edge        11 CSS1Compat json yes MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  meta 8           8 CSS1Compat json yes MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  meta emulate 8   8 CSS1Compat json yes MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  emulate 8, none  5 BackCompat json no MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  meta 5           5 BackCompat json no MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  no doctype in a frame 11 BackCompat json yes MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  html5 in a frame 11 CSS1Compat json yes MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  meta 8 in a frame 11 CSS1Compat json yes MSIE 7 Trident/7, sent MSIE 7 Trident/7
+8000:
+  no doctype       5 BackCompat json no MSIE 8 Trident/7, sent MSIE 8 Trident/7
+  html5            8 CSS1Compat json yes MSIE 8 Trident/7, sent MSIE 8 Trident/7
+  html4 strict     8 CSS1Compat json yes MSIE 8 Trident/7, sent MSIE 8 Trident/7
+  html4 loose      5 BackCompat json no MSIE 8 Trident/7, sent MSIE 8 Trident/7
+  meta edge        11 CSS1Compat json yes MSIE 8 Trident/7, sent MSIE 8 Trident/7
+  meta 8           8 CSS1Compat json yes MSIE 8 Trident/7, sent MSIE 8 Trident/7
+  meta emulate 8   8 CSS1Compat json yes MSIE 8 Trident/7, sent MSIE 8 Trident/7
+  emulate 8, none  5 BackCompat json no MSIE 8 Trident/7, sent MSIE 8 Trident/7
+  meta 5           5 BackCompat json no MSIE 8 Trident/7, sent MSIE 8 Trident/7
+  no doctype in a frame 11 BackCompat json yes MSIE 8 Trident/7, sent MSIE 8 Trident/7
+  html5 in a frame 11 CSS1Compat json yes MSIE 8 Trident/7, sent MSIE 8 Trident/7
+  meta 8 in a frame 11 CSS1Compat json yes MSIE 8 Trident/7, sent MSIE 8 Trident/7
+8888:
+  no doctype       5 BackCompat json no MSIE 8 Trident/7, sent MSIE 8 Trident/7
+  html5            8 CSS1Compat json yes MSIE 8 Trident/7, sent MSIE 8 Trident/7
+  html4 strict     8 CSS1Compat json yes MSIE 8 Trident/7, sent MSIE 8 Trident/7
+  html4 loose      5 BackCompat json no MSIE 8 Trident/7, sent MSIE 8 Trident/7
+  meta edge        11 CSS1Compat json yes MSIE 8 Trident/7, sent MSIE 8 Trident/7
+  meta 8           8 CSS1Compat json yes MSIE 8 Trident/7, sent MSIE 8 Trident/7
+  meta emulate 8   8 CSS1Compat json yes MSIE 8 Trident/7, sent MSIE 8 Trident/7
+  emulate 8, none  5 BackCompat json no MSIE 8 Trident/7, sent MSIE 8 Trident/7
+  meta 5           5 BackCompat json no MSIE 8 Trident/7, sent MSIE 8 Trident/7
+  no doctype in a frame 11 BackCompat json yes MSIE 8 Trident/7, sent MSIE 8 Trident/7
+  html5 in a frame 11 CSS1Compat json yes MSIE 8 Trident/7, sent MSIE 8 Trident/7
+  meta 8 in a frame 11 CSS1Compat json yes MSIE 8 Trident/7, sent MSIE 8 Trident/7
+9000:
+  no doctype       5 BackCompat json no MSIE 9 Trident/7, sent MSIE 9 Trident/7
+  html5            9 CSS1Compat json yes MSIE 9 Trident/7, sent MSIE 9 Trident/7
+  html4 strict     9 CSS1Compat json yes MSIE 9 Trident/7, sent MSIE 9 Trident/7
+  html4 loose      5 BackCompat json no MSIE 9 Trident/7, sent MSIE 9 Trident/7
+  meta edge        11 CSS1Compat json yes MSIE 9 Trident/7, sent MSIE 9 Trident/7
+  meta 8           8 CSS1Compat json yes MSIE 9 Trident/7, sent MSIE 9 Trident/7
+  meta emulate 8   8 CSS1Compat json yes MSIE 9 Trident/7, sent MSIE 9 Trident/7
+  emulate 8, none  5 BackCompat json no MSIE 9 Trident/7, sent MSIE 9 Trident/7
+  meta 5           5 BackCompat json no MSIE 9 Trident/7, sent MSIE 9 Trident/7
+  no doctype in a frame 11 BackCompat json yes MSIE 9 Trident/7, sent MSIE 9 Trident/7
+  html5 in a frame 11 CSS1Compat json yes MSIE 9 Trident/7, sent MSIE 9 Trident/7
+  meta 8 in a frame 11 CSS1Compat json yes MSIE 9 Trident/7, sent MSIE 9 Trident/7
+9999:
+  no doctype       5 BackCompat json no MSIE 9 Trident/7, sent MSIE 9 Trident/7
+  html5            9 CSS1Compat json yes MSIE 9 Trident/7, sent MSIE 9 Trident/7
+  html4 strict     9 CSS1Compat json yes MSIE 9 Trident/7, sent MSIE 9 Trident/7
+  html4 loose      5 BackCompat json no MSIE 9 Trident/7, sent MSIE 9 Trident/7
+  meta edge        11 CSS1Compat json yes MSIE 9 Trident/7, sent MSIE 9 Trident/7
+  meta 8           8 CSS1Compat json yes MSIE 9 Trident/7, sent MSIE 9 Trident/7
+  meta emulate 8   8 CSS1Compat json yes MSIE 9 Trident/7, sent MSIE 9 Trident/7
+  emulate 8, none  5 BackCompat json no MSIE 9 Trident/7, sent MSIE 9 Trident/7
+  meta 5           5 BackCompat json no MSIE 9 Trident/7, sent MSIE 9 Trident/7
+  no doctype in a frame 11 BackCompat json yes MSIE 9 Trident/7, sent MSIE 9 Trident/7
+  html5 in a frame 11 CSS1Compat json yes MSIE 9 Trident/7, sent MSIE 9 Trident/7
+  meta 8 in a frame 11 CSS1Compat json yes MSIE 9 Trident/7, sent MSIE 9 Trident/7
+10000:
+  no doctype       5 BackCompat json no MSIE 10 Trident/7, sent MSIE 10 Trident/7
+  html5            10 CSS1Compat json yes MSIE 10 Trident/7, sent MSIE 10 Trident/7
+  html4 strict     10 CSS1Compat json yes MSIE 10 Trident/7, sent MSIE 10 Trident/7
+  html4 loose      5 BackCompat json no MSIE 10 Trident/7, sent MSIE 10 Trident/7
+  meta edge        11 CSS1Compat json yes MSIE 10 Trident/7, sent MSIE 10 Trident/7
+  meta 8           8 CSS1Compat json yes MSIE 10 Trident/7, sent MSIE 10 Trident/7
+  meta emulate 8   8 CSS1Compat json yes MSIE 10 Trident/7, sent MSIE 10 Trident/7
+  emulate 8, none  5 BackCompat json no MSIE 10 Trident/7, sent MSIE 10 Trident/7
+  meta 5           5 BackCompat json no MSIE 10 Trident/7, sent MSIE 10 Trident/7
+  no doctype in a frame 11 BackCompat json yes MSIE 10 Trident/7, sent MSIE 10 Trident/7
+  html5 in a frame 11 CSS1Compat json yes MSIE 10 Trident/7, sent MSIE 10 Trident/7
+  meta 8 in a frame 11 CSS1Compat json yes MSIE 10 Trident/7, sent MSIE 10 Trident/7
+10001:
+  no doctype       5 BackCompat json no MSIE 10 Trident/7, sent MSIE 10 Trident/7
+  html5            10 CSS1Compat json yes MSIE 10 Trident/7, sent MSIE 10 Trident/7
+  html4 strict     10 CSS1Compat json yes MSIE 10 Trident/7, sent MSIE 10 Trident/7
+  html4 loose      5 BackCompat json no MSIE 10 Trident/7, sent MSIE 10 Trident/7
+  meta edge        11 CSS1Compat json yes MSIE 10 Trident/7, sent MSIE 10 Trident/7
+  meta 8           8 CSS1Compat json yes MSIE 10 Trident/7, sent MSIE 10 Trident/7
+  meta emulate 8   8 CSS1Compat json yes MSIE 10 Trident/7, sent MSIE 10 Trident/7
+  emulate 8, none  5 BackCompat json no MSIE 10 Trident/7, sent MSIE 10 Trident/7
+  meta 5           5 BackCompat json no MSIE 10 Trident/7, sent MSIE 10 Trident/7
+  no doctype in a frame 11 BackCompat json yes MSIE 10 Trident/7, sent MSIE 10 Trident/7
+  html5 in a frame 11 CSS1Compat json yes MSIE 10 Trident/7, sent MSIE 10 Trident/7
+  meta 8 in a frame 11 CSS1Compat json yes MSIE 10 Trident/7, sent MSIE 10 Trident/7
+11000:
+  no doctype       11 BackCompat json yes rv:11 Trident/7, sent rv:11 Trident/7
+  html5            11 CSS1Compat json yes rv:11 Trident/7, sent rv:11 Trident/7
+  html4 strict     11 CSS1Compat json yes rv:11 Trident/7, sent rv:11 Trident/7
+  html4 loose      11 BackCompat json yes rv:11 Trident/7, sent rv:11 Trident/7
+  meta edge        11 CSS1Compat json yes rv:11 Trident/7, sent rv:11 Trident/7
+  meta 8           8 CSS1Compat json yes rv:11 Trident/7, sent rv:11 Trident/7
+  meta emulate 8   8 CSS1Compat json yes rv:11 Trident/7, sent rv:11 Trident/7
+  emulate 8, none  5 BackCompat json no rv:11 Trident/7, sent rv:11 Trident/7
+  meta 5           5 BackCompat json no rv:11 Trident/7, sent rv:11 Trident/7
+  no doctype in a frame 11 BackCompat json yes rv:11 Trident/7, sent rv:11 Trident/7
+  html5 in a frame 11 CSS1Compat json yes rv:11 Trident/7, sent rv:11 Trident/7
+  meta 8 in a frame 11 CSS1Compat json yes rv:11 Trident/7, sent rv:11 Trident/7
+11001:
+  no doctype       11 BackCompat json yes rv:11 Trident/7, sent rv:11 Trident/7
+  html5            11 CSS1Compat json yes rv:11 Trident/7, sent rv:11 Trident/7
+  html4 strict     11 CSS1Compat json yes rv:11 Trident/7, sent rv:11 Trident/7
+  html4 loose      11 BackCompat json yes rv:11 Trident/7, sent rv:11 Trident/7
+  meta edge        11 CSS1Compat json yes rv:11 Trident/7, sent rv:11 Trident/7
+  meta 8           8 CSS1Compat json yes rv:11 Trident/7, sent rv:11 Trident/7
+  meta emulate 8   8 CSS1Compat json yes rv:11 Trident/7, sent rv:11 Trident/7
+  emulate 8, none  5 BackCompat json no rv:11 Trident/7, sent rv:11 Trident/7
+  meta 5           5 BackCompat json no rv:11 Trident/7, sent rv:11 Trident/7
+  no doctype in a frame 11 BackCompat json yes rv:11 Trident/7, sent rv:11 Trident/7
+  html5 in a frame 11 CSS1Compat json yes rv:11 Trident/7, sent rv:11 Trident/7
+  meta 8 in a frame 11 CSS1Compat json yes rv:11 Trident/7, sent rv:11 Trident/7
+12345:
+  no doctype       11 BackCompat json yes none no Trident, sent 
+  html5            11 CSS1Compat json yes none no Trident, sent 
+  html4 strict     11 CSS1Compat json yes none no Trident, sent 
+  html4 loose      11 BackCompat json yes none no Trident, sent 
+  meta edge        11 CSS1Compat json yes none no Trident, sent 
+  meta 8           8 CSS1Compat json yes none no Trident, sent 
+  meta emulate 8   8 CSS1Compat json yes none no Trident, sent 
+  emulate 8, none  5 BackCompat json no none no Trident, sent 
+  meta 5           5 BackCompat json no none no Trident, sent 
+  no doctype in a frame 11 BackCompat json yes none no Trident, sent 
+  html5 in a frame 11 CSS1Compat json yes none no Trident, sent 
+  meta 8 in a frame 11 CSS1Compat json yes none no Trident, sent 
+1:
+  no doctype       11 BackCompat json yes none no Trident, sent 
+  html5            11 CSS1Compat json yes none no Trident, sent 
+  html4 strict     11 CSS1Compat json yes none no Trident, sent 
+  html4 loose      11 BackCompat json yes none no Trident, sent 
+  meta edge        11 CSS1Compat json yes none no Trident, sent 
+  meta 8           8 CSS1Compat json yes none no Trident, sent 
+  meta emulate 8   8 CSS1Compat json yes none no Trident, sent 
+  emulate 8, none  5 BackCompat json no none no Trident, sent 
+  meta 5           5 BackCompat json no none no Trident, sent 
+  no doctype in a frame 11 BackCompat json yes none no Trident, sent 
+  html5 in a frame 11 CSS1Compat json yes none no Trident, sent 
+  meta 8 in a frame 11 CSS1Compat json yes none no Trident, sent 
+a text 11001:
+  no doctype       5 BackCompat json no MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  html5            7 CSS1Compat json no MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  html4 strict     7 CSS1Compat json no MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  html4 loose      5 BackCompat json no MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  meta edge        11 CSS1Compat json yes MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  meta 8           8 CSS1Compat json yes MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  meta emulate 8   8 CSS1Compat json yes MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  emulate 8, none  5 BackCompat json no MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  meta 5           5 BackCompat json no MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  no doctype in a frame 11 BackCompat json yes MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  html5 in a frame 11 CSS1Compat json yes MSIE 7 Trident/7, sent MSIE 7 Trident/7
+  meta 8 in a frame 11 CSS1Compat json yes MSIE 7 Trident/7, sent MSIE 7 Trident/7

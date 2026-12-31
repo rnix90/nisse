@@ -10,5 +10,6 @@ So: what stops a program for everybody is fixed when it is met; what is rare, sm
 | 3 | picture editors | The effects Brightness (up to 7 of 255) and HighlightsShadows (up to 19) are only close; color management, HDR tone mapping, 3D tables and histograms give their input as it is. | always | The true curves of the first two were not found. | `probes/d2deffect.cpp` |
 | 4 | 32-bit programs with web pages | Without a graphics card, pictures are not shared between 32-bit programs. | always, without a card | Mesa's software card has no `VK_EXT_map_memory_placed`; nisse's own could get it. | `probes/dchandle.cpp` as a 32-bit program |
 | 5 | Office | At the start of a machine `SamSs` and `RpcSs` race; the check once found one of them late. | rare | Only a message in the log so far. | `tools/vm/office_check.py` |
+| 6 | .NET programs with the old web control | A program that showed a page with a frame can crash when it ends (or when Mono tidies up). | always with `docmode look` | Mono lets go of a COM object from the thread of its finalizers; the web control has to be let go of on its own thread, and .NET on Windows takes it there. | `tools/wine/tests/net/docmode.cs` without its `Kill()` |
 
 Before nisse's Wine goes to anybody (the HOLD files), number 1 has to be found or shown to be older than parts 3 to 7.

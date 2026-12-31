@@ -54,6 +54,13 @@ if [ "${1:-}" = --live ]; then
             args=(); [ $t = latebound ] && args=(page)
             said="$(timeout 300 "$e/bin/wine" "$progs/$t.exe" "${args[@]}" 2>/dev/null | tr -d '\r' | diff - "tools/wine/tests/net/$t.windows")" && ok "$t: as on Windows" || bad "$t: $(head -5 <<< "$said")"
         done
+        # the modes a program can ask for (what is not one of the documented values, and what the control calls itself without any, is other than on Windows on purpose), and the address of a page in the newer ones, without links
+        part() { sed -n '/^7000:/,/^12345:/p' | grep -v '^12345'; }
+        said="$(timeout 400 "$e/bin/wine" "$progs/docmode.exe" 2>/dev/null | tr -d '\r' | part | diff - <(part < tools/wine/tests/net/docmode.windows))" && ok "docmode: as on Windows" || bad "docmode: $(head -5 <<< "$said")"
+        part() { sed -n '/^10000:/,$p' | grep -v 'a link to'; }
+        if curl -sfI -m 10 -o /dev/null https://example.com/; then
+            said="$(timeout 300 "$e/bin/wine" "$progs/location.exe" 2>/dev/null | tr -d '\r' | part | diff - <(part < tools/wine/tests/net/location.windows))" && ok "location: as on Windows" || bad "location: $(head -5 <<< "$said")"
+        else echo "SKIP location: needs https://example.com"; fi
         kill $xvfb; unset DISPLAY
     else echo "SKIP the old web control: needs Gecko in /usr/share/wine/gecko and Xvfb"; fi
     for t in certchain reflect; do

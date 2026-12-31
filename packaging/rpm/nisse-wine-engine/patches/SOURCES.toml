@@ -637,3 +637,25 @@ needed_by = "programs with DirectComposition, picture editors"
 test = "packaging/rpm/nisse-wine-engine/probes/d2deffect.cpp"
 engines = ["wine", "proton"]
 reviewed = "2026-12-30"
+
+[[patch]]
+file = "0058-mshtml-urlmon-the-mode-and-the-address-of-a-page.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Adobe's page to sign in was shown as Internet Explorer 7 shows it, though the installer asks for 11, and looked itself up by an address with a port."
+needed_by = "Creative Cloud, programs with the old web control"
+test = "tools/wine/tests/net/docmode.cs, tools/wine/tests/net/location.cs"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"
+
+[[patch]]
+file = "0059-ndis.sys-network-cards-are-devices.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Adobe's installer looks for a network card among the devices, and there was none."
+needed_by = "Creative Cloud, programs that tell computers apart"
+test = "packaging/rpm/nisse-wine-engine/probes/netcard.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"
