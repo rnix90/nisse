@@ -1,0 +1,80 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: msi: Give each package its own pipe to its custom actions.
+
+The pipe to the process that runs the custom actions of a package had a name made of the number of the process alone. When a program had a
+second package open, or one was left because its installation had failed, all actions in DLLs of the next one failed. NI Package Manager
+installs hundreds of packages in one process, and could not go on after a failure until it was started again.
+
+On Windows a second package is not opened at all, with error 1618. The probe twomsi shows both.
+---
+--- a/dlls/msi/custom.c
++++ b/dlls/msi/custom.c
+@@ -587,7 +587,9 @@ static HANDLE get_admin_token(void)
+ 
+ static DWORD custom_start_server(MSIPACKAGE *package, DWORD arch, USHORT machine)
+ {
+-    WCHAR path[MAX_PATH], cmdline[MAX_PATH + 23], buffer[24];
++    static LONG count;
++    WCHAR path[MAX_PATH], cmdline[MAX_PATH + 36], buffer[40];
++    LONG number;
+     PROCESS_INFORMATION pi = {0};
+     STARTUPINFOEXW si = { .StartupInfo.cb = sizeof(si) };
+     HANDLE token;
+@@ -601,8 +603,10 @@ static DWORD custom_start_server(MSIPACKAGE *package, DWORD arch, USHORT machine
+         (arch == SCS_64BIT_BINARY && package->custom_server_64_process))
+         return ERROR_SUCCESS;
+ 
+-    swprintf(buffer, ARRAY_SIZE(buffer), L"\\\\.\\pipe\\msica_%x_%d",
+-             GetCurrentProcessId(), arch == SCS_32BIT_BINARY ? 32 : 64);
++    /* a program may have several packages open, or one left that has failed */
++    number = InterlockedIncrement(&count);
++    swprintf(buffer, ARRAY_SIZE(buffer), L"\\\\.\\pipe\\msica_%x_%d_%x",
++             GetCurrentProcessId(), arch == SCS_32BIT_BINARY ? 32 : 64, number);
+     pipe = CreateNamedPipeW(buffer, PIPE_ACCESS_DUPLEX, 0, 1, sizeof(DWORD64), sizeof(GUID), 0, NULL);
+     if (pipe == INVALID_HANDLE_VALUE)
+     {
+@@ -615,7 +619,7 @@ static DWORD custom_start_server(MSIPACKAGE *package, DWORD arch, USHORT machine
+     else
+         wcscpy(path, sysdir);
+     lstrcatW(path, L"\\msiexec.exe");
+-    swprintf(cmdline, ARRAY_SIZE(cmdline), L"%s -Embedding %d", path, GetCurrentProcessId());
++    swprintf(cmdline, ARRAY_SIZE(cmdline), L"%s -Embedding %d %d", path, GetCurrentProcessId(), number);
+ 
+     token = get_admin_token();
+     IsWow64Process2(GetCurrentProcess(), &process_machine, &native_machine);
+--- a/programs/msiexec/msiexec.c
++++ b/programs/msiexec/msiexec.c
+@@ -407,11 +407,11 @@ static DWORD CALLBACK custom_action_thread(void *arg)
+     return __wine_msi_call_dll_function(client_pid, &guid);
+ }
+ 
+-static int custom_action_server(const WCHAR *arg)
++static int custom_action_server(const WCHAR *arg, const WCHAR *number)
+ {
+     GUID guid, *thread_guid;
+     DWORD64 thread64;
+-    WCHAR buffer[24];
++    WCHAR buffer[40];
+     HANDLE thread;
+     HANDLE pipe;
+     DWORD size;
+@@ -424,7 +424,7 @@ static int custom_action_server(const WCHAR *arg)
+         return 1;
+     }
+ 
+-    swprintf(buffer, ARRAY_SIZE(buffer), L"\\\\.\\pipe\\msica_%x_%d", client_pid, sizeof(void *) * 8);
++    swprintf(buffer, ARRAY_SIZE(buffer), L"\\\\.\\pipe\\msica_%x_%d_%x", client_pid, (int)sizeof(void *) * 8, wcstol(number, NULL, 10));
+     pipe = CreateFileW(buffer, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
+     if (pipe == INVALID_HANDLE_VALUE)
+     {
+@@ -704,8 +704,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
+ 			return 1;
+ 	}
+ 
+-	if (argc == 3 && msi_option_equal(argvW[1], "Embedding"))
+-        return custom_action_server(argvW[2]);
++	if (argc == 4 && msi_option_equal(argvW[1], "Embedding"))
++        return custom_action_server(argvW[2], argvW[3]);
+ 
+ 	for(i = 1; i < argc; i++)
+ 	{

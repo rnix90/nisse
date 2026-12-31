@@ -1,0 +1,120 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: System.ServiceProcess: Implement ServiceController.StartType.
+
+It came with .NET Framework 4.6.1, with two more values of ServiceStartMode, which are the ones of drivers. The web server of LabVIEW asks for
+it when it is installed.
+
+Test: service.cs in tools/wine/tests/net.
+---
+--- a/mono/mcs/class/System.ServiceProcess/System.ServiceProcess/ServiceController.cs
++++ b/mono/mcs/class/System.ServiceProcess/System.ServiceProcess/ServiceController.cs
+@@ -247,6 +247,16 @@
+ 		}
+ 
+ 		[DesignerSerializationVisibility (DesignerSerializationVisibility.Hidden)]
++		[ServiceProcessDescription ("Indicates how the service is started.")]
++		public ServiceStartMode StartType {
++			get
++			{
++				ValidateServiceName (ServiceName);
++				return _impl.StartType;
++			}
++		}
++
++		[DesignerSerializationVisibility (DesignerSerializationVisibility.Hidden)]
+ 		[ServiceProcessDescription ("The status of the service, e.g., Running or Stopped.")]
+ 		public ServiceControllerStatus Status {
+ 			get
+--- a/mono/mcs/class/System.ServiceProcess/System.ServiceProcess/ServiceControllerImpl.cs
++++ b/mono/mcs/class/System.ServiceProcess/System.ServiceProcess/ServiceControllerImpl.cs
+@@ -74,6 +74,10 @@
+ 			get;
+ 		}
+ 
++		public abstract ServiceStartMode StartType {
++			get;
++		}
++
+ 		public abstract ServiceControllerStatus Status
+ 		{
+ 			get;
+--- a/mono/mcs/class/System.ServiceProcess/System.ServiceProcess/ServiceStartMode.cs
++++ b/mono/mcs/class/System.ServiceProcess/System.ServiceProcess/ServiceStartMode.cs
+@@ -31,6 +31,8 @@
+ {
+ 	public enum ServiceStartMode
+ 	{
++		Boot = 0,
++		System = 1,
+ 		Automatic = 2,
+ 		Manual = 3,
+ 		Disabled = 4
+--- a/mono/mcs/class/System.ServiceProcess/System.ServiceProcess/UnixServiceController.cs
++++ b/mono/mcs/class/System.ServiceProcess/System.ServiceProcess/UnixServiceController.cs
+@@ -84,6 +84,12 @@
+ 			}
+ 		}
+ 
++		public override ServiceStartMode StartType {
++			get {
++				throw new NotImplementedException ();
++			}
++		}
++
+ 		public override ServiceControllerStatus Status {
+ 			get {
+ 				throw new NotImplementedException ();
+--- a/mono/mcs/class/System.ServiceProcess/System.ServiceProcess/Win32ServiceController.cs
++++ b/mono/mcs/class/System.ServiceProcess/System.ServiceProcess/Win32ServiceController.cs
+@@ -162,6 +162,51 @@
+ 			}
+ 		}
+ 
++		public override ServiceStartMode StartType {
++			get {
++				string serviceName = ServiceController.ServiceName;
++				string machineName = ServiceController.MachineName;
++				IntPtr scHandle = IntPtr.Zero;
++				IntPtr svcHandle = IntPtr.Zero;
++				IntPtr buffer = IntPtr.Zero;
++
++				try {
++					scHandle = OpenServiceControlManager (machineName,
++						SERVICE_MANAGER_RIGHTS.SC_MANAGER_CONNECT);
++
++					svcHandle = OpenService (scHandle, serviceName, SERVICE_RIGHTS.SERVICE_QUERY_CONFIG);
++					if (svcHandle == IntPtr.Zero)
++						throw CreateCannotOpenServiceException (serviceName, machineName);
++
++					uint bufferSize = 0;
++					uint bytesNeeded;
++
++					while (!QueryServiceConfig (svcHandle, buffer, bufferSize, out bytesNeeded)) {
++						int err = Marshal.GetLastWin32Error ();
++						if (err != ERROR_INSUFFICIENT_BUFFER || bytesNeeded <= bufferSize)
++							throw new Win32Exception (err);
++
++						if (buffer != IntPtr.Zero)
++							Marshal.FreeHGlobal (buffer);
++						buffer = IntPtr.Zero;
++						buffer = Marshal.AllocHGlobal ((int) bytesNeeded);
++						bufferSize = bytesNeeded;
++					}
++
++					QUERY_SERVICE_CONFIG config = (QUERY_SERVICE_CONFIG) Marshal.PtrToStructure (
++						buffer, typeof (QUERY_SERVICE_CONFIG));
++					return (ServiceStartMode) config.dwStartType;
++				} finally {
++					if (buffer != IntPtr.Zero)
++						Marshal.FreeHGlobal (buffer);
++					if (svcHandle != IntPtr.Zero)
++						CloseServiceHandle (svcHandle);
++					if (scHandle != IntPtr.Zero)
++						CloseServiceHandle (scHandle);
++				}
++			}
++		}
++
+ 		public override ServiceControllerStatus Status {
+ 			get {
+ 				if ((int) _status.dwServiceType == 0)

@@ -157,6 +157,7 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 %changelog
 * Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-14
 - Letters that are moved together have the widths of Windows, so that texts fit (N-927p)
+- An installer can go on after one of its packages has failed (N-927p)
 
 * Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-13
 - What a program painted last is always seen: some windows seemed to hang until the mouse was moved (N-927p)

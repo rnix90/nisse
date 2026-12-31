@@ -692,3 +692,14 @@ needed_by = "LabVIEW (NI Package Manager), QuickBooks, every WPF program"
 test = "packaging/rpm/nisse-wine-engine/probes/kerning.cpp"
 engines = ["wine", "proton"]
 reviewed = "2026-12-31"
+
+[[patch]]
+file = "0063-msi-a-pipe-for-each-package.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "After one package had failed, the same program could install no other."
+needed_by = "LabVIEW (NI Package Manager), installers that install many packages"
+test = "packaging/rpm/nisse-wine-engine/probes/twomsi.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-31"

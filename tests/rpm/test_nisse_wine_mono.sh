@@ -40,7 +40,7 @@ if [ "${1:-}" = --live ]; then
     export WINEPREFIX="$w/prefix" WINEDEBUG=-all WINEDLLOVERRIDES="winemenubuilder.exe=d"
     unset DISPLAY WAYLAND_DISPLAY
     timeout 300 "$e/bin/wineboot" -i >/dev/null 2>&1
-    for t in refobj winrtref modlock sortversion impersonate remotecall oledb cultures nestedvariant sameid givenback messages; do
+    for t in refobj winrtref modlock sortversion impersonate remotecall oledb cultures nestedvariant sameid givenback messages service; do
         said="$(timeout 120 "$e/bin/wine" "$progs/$t.exe" 2>&1 | tr -d '\r')"
         [ "$(tail -1 <<< "$said")" = PASS ] && ok "$t: as on Windows" || bad "$t: $(grep -v '^ok' <<< "$said" | head -5)"
     done

@@ -78,3 +78,10 @@ crossfade	first 100/0.50 second 001/1.00 weight 0.50: 00000000 r 80 g 00 b 80 a 
 # Windows shows the pictures of Direct3D 9 too, but in a place where another process that reads the screen does not find them; on Wine it does.
 lastdraw	  Direct3D 9                               the last picture is seen 8 of 8 times
 lastdraw	  Direct3D 9, a part                       the last picture is seen 8 of 8 times
+
+# Windows opens only one package in a program, and does not run a program as if it were a DLL. Wine does both, and what the probe is for is that each package can do its action.
+twomsi	  its action: 0
+twomsi	package 2 opened: 0
+twomsi	the first again: 0, one that fails: 1603, and again: 0
+twomsi	the second, with the first closed: 0
+twomsi	the first opened once more: 0

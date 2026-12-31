@@ -43,6 +43,7 @@ Patch11:        0011-cominterop-objects-that-describe-themselves.patch
 Patch12:        0012-corlib-call-objects-of-COM-by-name.patch
 Patch13:        0013-corlib-foreach-dynamic-and-the-texts-of-mscorlib.patch
 Patch14:        0014-PresentationNative-break-lines-by-the-widths-that-are-drawn.patch
+Patch15:        0015-System.ServiceProcess-how-a-service-is-started.patch
 BuildArch:      noarch
 ExclusiveArch:  x86_64 noarch
 
@@ -93,6 +94,7 @@ find %{buildroot}%{monodir} \( -name '*.dbg' -o -name '*.pdb' -o -name '*.debug'
 %changelog
 * Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.3.0-3
 - Texts in programs made with WPF keep their last word (N-927p)
+- Programs can ask how a service is started; the web server of LabVIEW needs that (N-927p)
 
 * Wed Dec 30 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.3.0-2
 - All languages and countries Windows knows, 95 more than before; Power BI Desktop stopped without one of them (N-927p)

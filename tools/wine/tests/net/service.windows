@@ -1,0 +1,7 @@
+Boot = 0
+System = 1
+Automatic = 2
+Manual = 3
+Disabled = 4
+all as in the registry
+no such service: InvalidOperationException, Win32Exception
