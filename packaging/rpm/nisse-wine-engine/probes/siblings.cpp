@@ -26,22 +26,32 @@ static void wait(int ms) { DWORD end = GetTickCount() + ms; MSG m; while ((int)(
 
 struct Page
 {
-    HWND panel, inner; how kind; const float *color; IDXGISwapChain1 *chain = NULL; IDCompositionTarget *target = NULL; IDCompositionVisual2 *visual = NULL;
-    Page(how k, const float *c, int x, DWORD ex, DWORD style, DWORD inner_ex = 0, DXGI_ALPHA_MODE alpha = DXGI_ALPHA_MODE_UNSPECIFIED) : kind(k), color(c)
+    HWND panel, inner; how kind; const float *color; IDXGISwapChain1 *chain = NULL; IDCompositionTarget *target = NULL; IDCompositionVisual2 *visual = NULL; DXGI_ALPHA_MODE mode;
+    Page(how k, const float *c, int x, DWORD ex, DWORD style, DWORD inner_ex = 0, DXGI_ALPHA_MODE alpha = DXGI_ALPHA_MODE_UNSPECIFIED) : kind(k), color(c), mode(alpha)
     {
         panel = CreateWindowExA(ex, "nisse siblings", "", WS_CHILD | WS_VISIBLE | style, x, 0, 48, 64, top, NULL, NULL, NULL); SetWindowPos(panel, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         inner = CreateWindowExA(inner_ex, "nisse siblings", "", WS_CHILD | WS_VISIBLE | style, 0, 0, 48, 64, panel, NULL, NULL, NULL); if (inner_ex & WS_EX_LAYERED) SetLayeredWindowAttributes(inner, 0, 255, LWA_ALPHA);
-        DXGI_SWAP_CHAIN_DESC1 d = {}; d.Width = 48; d.Height = 64; d.Format = DXGI_FORMAT_B8G8R8A8_UNORM; d.SampleDesc.Count = 1; d.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT; d.BufferCount = 2; d.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL; d.AlphaMode = alpha;
-        if (k == TARGET) { fac->CreateSwapChainForComposition(dev, &d, NULL, &chain); dc->CreateTargetForHwnd(inner, TRUE, &target); dc->CreateVisual(&visual); visual->SetContent(chain); target->SetRoot(visual); }
-        else if (k != GDI) fac->CreateSwapChainForHwnd(dev, inner, &d, NULL, NULL, &chain);
-        paint(); if (k == TARGET) dc->Commit();
+        make(48);
     }
+    void make(int width)
+    {
+        DXGI_SWAP_CHAIN_DESC1 d = {}; d.Width = width; d.Height = 64; d.Format = DXGI_FORMAT_B8G8R8A8_UNORM; d.SampleDesc.Count = 1; d.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT; d.BufferCount = 2; d.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL; d.AlphaMode = mode;
+        if (kind == TARGET) { fac->CreateSwapChainForComposition(dev, &d, NULL, &chain); dc->CreateTargetForHwnd(inner, TRUE, &target); dc->CreateVisual(&visual); visual->SetContent(chain); target->SetRoot(visual); }
+        else if (kind != GDI) fac->CreateSwapChainForHwnd(dev, inner, &d, NULL, NULL, &chain);
+        paint(); if (kind == TARGET) dc->Commit();
+    }
+    void forget()
+    {
+        if (target) { target->SetRoot(NULL); dc->Commit(); target->Release(); visual->Release(); target = NULL; visual = NULL; } if (chain) chain->Release(); chain = NULL; ctx->ClearState(); ctx->Flush(); wait(50);
+    }
+    /* everything to draw with is made anew, as a browser does when its page gets another size */
+    void anew(int width) { forget(); MoveWindow(panel, 64 - width, 0, width, 64, TRUE); MoveWindow(inner, 0, 0, width, 64, TRUE); make(width); }
     void paint()
     {
         if (kind == GDI) { SetWindowLongPtrA(inner, GWLP_USERDATA, RGB((int)(color[0] * 255), (int)(color[1] * 255), 0)); InvalidateRect(inner, NULL, FALSE); UpdateWindow(inner); return; }
         ID3D11Texture2D *t; ID3D11RenderTargetView *v; chain->GetBuffer(0, IID_ID3D11Texture2D, (void **)&t); dev->CreateRenderTargetView(t, NULL, &v); ctx->ClearRenderTargetView(v, color); v->Release(); t->Release(); chain->Present(0, 0);
     }
-    ~Page() { if (target) { target->SetRoot(NULL); dc->Commit(); target->Release(); visual->Release(); } if (chain) chain->Release(); ctx->ClearState(); ctx->Flush(); DestroyWindow(panel); wait(50); }
+    ~Page() { forget(); DestroyWindow(panel); wait(50); }
 };
 static void show(const char *what)
 {
@@ -111,6 +121,14 @@ int main(int argc, char **argv)
         behind.paint(); show("red painted again"); front.paint(); show("green painted again");
         SetWindowPos(behind.panel, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); show("red moved to the front"); ShowWindow(behind.panel, SW_HIDE); show("red hidden"); ShowWindow(behind.panel, SW_SHOWNA); show("red shown again");
         MoveWindow(behind.panel, 0, 0, 24, 64, TRUE); show("red made narrower"); MoveWindow(behind.panel, 0, 0, 48, 64, TRUE); show("red made wide again"); behind.paint(); show("red painted again");
+    }
+    /* the page in front gets another size, and the one behind goes on painting */
+    for (int see = 0; see < 2; see++) for (int k = 0; k < 3; k++)
+    {
+        static const char *with[] = {"windows of a browser", "a composition target", "a flip swap chain"}; const DWORD browser = k ? 0 : WS_EX_LAYERED | WS_EX_NOREDIRECTIONBITMAP | WS_EX_TRANSPARENT | WS_EX_NOPARENTNOTIFY; DWORD style = WS_CLIPSIBLINGS | WS_CLIPCHILDREN, ex = see ? WS_EX_TRANSPARENT : 0;
+        printf("%s, made anew%s\n", with[k], see ? ", the panels WS_EX_TRANSPARENT" : "");
+        Page behind(k == 2 ? FLIP : TARGET, RED, 0, ex, style, browser); Page front(k == 2 ? FLIP : TARGET, GREEN, 16, ex, style, browser); show("green made in front");
+        front.anew(32); show("green made anew, narrower"); behind.paint(); show("red painted again"); front.anew(48); show("green made anew, wide"); behind.paint(); show("red painted again"); front.paint(); behind.paint(); show("both painted again");
     }
     return 0;
 }

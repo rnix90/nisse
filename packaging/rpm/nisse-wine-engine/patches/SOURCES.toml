@@ -659,3 +659,14 @@ needed_by = "Creative Cloud, programs that tell computers apart"
 test = "packaging/rpm/nisse-wine-engine/probes/netcard.c"
 engines = ["wine", "proton"]
 reviewed = "2026-12-30"
+
+[[patch]]
+file = "0060-win32u-a-surface-that-is-used-again.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "After a page had made its swap chain anew, the pictures of the pages behind it were painted over it."
+needed_by = "Power BI Desktop, programs with several web pages in one window"
+test = "packaging/rpm/nisse-wine-engine/probes/siblings.cpp"
+engines = ["wine", "proton"]
+reviewed = "2026-12-30"

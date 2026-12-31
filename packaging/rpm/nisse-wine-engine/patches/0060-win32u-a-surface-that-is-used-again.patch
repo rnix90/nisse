@@ -1,0 +1,30 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: win32u: Let a client surface that is used again tell of its picture again.
+
+A window tells the server with the first picture in its client surface that it has one, and so covers those behind it. A surface that waits to
+be used again still counted as one with a picture. When a program made its swap chain anew, the window lost the mark and never got it back,
+and pictures of windows behind it were painted over it: Power BI Desktop showed the page of its tables where the report was.
+
+The names of internal messages have a place for the one that was added.
+---
+--- a/dlls/win32u/spy.c
++++ b/dlls/win32u/spy.c
+@@ -1127,7 +1127,7 @@ static const char * const CCMMessageTypeNames[SPY_MAX_CCMMSGNUM + 1] =
+     "CCM_SETNOTIFYWINDOW"
+ };
+ 
+-#define SPY_MAX_WINEMSGNUM   (WM_WINE_SETPIXELFORMAT - WM_WINE_DESTROYWINDOW)
++#define SPY_MAX_WINEMSGNUM   (WM_WINE_EXPOSECLIENTSURFACE - WM_WINE_DESTROYWINDOW)
+ static const char * const WINEMessageTypeNames[SPY_MAX_WINEMSGNUM + 1] =
+ {
+     "WM_WINE_DESTROYWINDOW",
+--- a/dlls/win32u/window.c
++++ b/dlls/win32u/window.c
+@@ -552,6 +552,7 @@ void use_window_client_surface( struct client_surface *surface, BOOL use )
+     {
+         list_remove( &surface->entry ); /* remove it from client_surfaces, if it was used */
+         list_add_head( &unused_surfaces, &surface->entry ); /* add it to the head, so we discard older ones */
++        surface->presented = FALSE; /* so that the next picture in it tells again that the window has one */
+         client_surface_add_ref( surface );
+     }
+ 

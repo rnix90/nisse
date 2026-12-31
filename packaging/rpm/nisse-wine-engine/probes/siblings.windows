@@ -310,3 +310,45 @@ a flip swap chain behind a window that paints nothing, the panels WS_EX_TRANSPAR
     red made narrower                 rbbb
     red made wide again               rrrb
     red painted again                 rrrb
+windows of a browser, made anew
+    green made in front               rggg
+    green made anew, narrower         rrgg
+    red painted again                 rrgg
+    green made anew, wide             rggg
+    red painted again                 rggg
+    both painted again                rggg
+a composition target, made anew
+    green made in front               rggg
+    green made anew, narrower         rrgg
+    red painted again                 rrgg
+    green made anew, wide             rggg
+    red painted again                 rggg
+    both painted again                rggg
+a flip swap chain, made anew
+    green made in front               rggg
+    green made anew, narrower         rrgg
+    red painted again                 rrgg
+    green made anew, wide             rggg
+    red painted again                 rggg
+    both painted again                rggg
+windows of a browser, made anew, the panels WS_EX_TRANSPARENT
+    green made in front               rggg
+    green made anew, narrower         rrgg
+    red painted again                 rrgg
+    green made anew, wide             rggg
+    red painted again                 rggg
+    both painted again                rggg
+a composition target, made anew, the panels WS_EX_TRANSPARENT
+    green made in front               rggg
+    green made anew, narrower         rrgg
+    red painted again                 rrgg
+    green made anew, wide             rggg
+    red painted again                 rggg
+    both painted again                rggg
+a flip swap chain, made anew, the panels WS_EX_TRANSPARENT
+    green made in front               rggg
+    green made anew, narrower         rrgg
+    red painted again                 rrgg
+    green made anew, wide             rggg
+    red painted again                 rggg
+    both painted again                rggg

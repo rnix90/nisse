@@ -158,6 +158,7 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 * Wed Dec 30 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-12
 - Pages in programs are shown the way the program asks for: Adobe's sign-in page appears (N-927p)
 - Programs find the network cards of the computer (N-927p)
+- A page in front stays in front when it draws anew: Power BI Desktop shows its report (N-927q)
 
 * Wed Dec 30 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-11
 - What begins to glide later stays where it is until then (N-927q)
