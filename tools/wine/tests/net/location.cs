@@ -21,7 +21,7 @@ static class P
                 }
                 foreach (string url in new[] { "https://example.com/p", "https://example.com:443/p", "https://example.com:8443/p", "http://example.com/p", "http://example.com:80/p", "ftp://example.com/p" })
                     Console.WriteLine("  a link to {0}: {1}", url, Said(w, "(function(){var a=document.createElement('a');a.href='" + url + "';return 'host ['+a.host+'] hostname ['+a.hostname+'] port ['+a.port+'] pathname ['+a.pathname+'] protocol ['+a.protocol+']';})()"));
-                Console.Out.Flush(); Process.GetCurrentProcess().Kill(); }
+                Console.Out.Flush(); return 0; } // without this it would go on and start itself again, without end
         }
         foreach (int v in new[] { 7000, 8000, 9000, 10000, 11000 })
         {

@@ -1,0 +1,453 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: cominterop: Call interfaces that can only be called late.
+
+An interface of COM that is described as only IDispatch has no table of functions; its members have numbers. The runtime called them as if there
+were a table, and jumped to anywhere: with the page of a web control (DispHTMLDocument), and much of Office. Such calls go through
+IDispatch::Invoke now, with the conversions of the results that Windows makes.
+
+An object can be cast to an interface for events when it has their source, and events of such an interface are added by the class for them that the
+library brings, as with the full libraries for Office. Methods are found by their slots, as an interface can have gaps.
+
+Tests: lateiface.cs, comevents.cs in tools/wine/tests/net.
+---
+--- a/mono/mcs/class/corlib/Mono.Interop/ComInteropProxy.cs
++++ b/mono/mcs/class/corlib/Mono.Interop/ComInteropProxy.cs
+@@ -152,10 +152,28 @@
+             if ((fromType.Attributes & (TypeAttributes.Import|TypeAttributes.Interface)) == 0)
+                 return false;
+ 
+-            if (co.GetInterface (fromType, false) == IntPtr.Zero)
+-                return false;
+-            
+-            return true;
++            if (co.GetInterface (fromType, false) != IntPtr.Zero)
++                return true;
++
++            return fromType.IsInterface && HasEvents (co, fromType);
++		}
++
++		// An interface for events is none of the object's: it is there when the object has the source of these events
++		static bool HasEvents (__ComObject co, Type type)
++		{
++			var events = (ComEventInterfaceAttribute) Attribute.GetCustomAttribute (type, typeof (ComEventInterfaceAttribute), false);
++			if (events == null || co.GetInterface (typeof (System.Runtime.InteropServices.ComTypes.IConnectionPointContainer), false) == IntPtr.Zero)
++				return false;
++
++			var points = (System.Runtime.InteropServices.ComTypes.IConnectionPointContainer) Marshal.GetObjectForIUnknown (co.IUnknown);
++			Guid iid = events.SourceInterface.GUID;
++			System.Runtime.InteropServices.ComTypes.IConnectionPoint point;
++			try {
++				points.FindConnectionPoint (ref iid, out point);
++			} catch (Exception) {
++				return false;
++			}
++			return point != null;
+ 		}
+ 	}
+ }
+--- a/mono/mcs/class/corlib/System.Runtime.InteropServices/ComLateBinding.cs
++++ b/mono/mcs/class/corlib/System.Runtime.InteropServices/ComLateBinding.cs
+@@ -45,6 +45,11 @@
+ 			var dispatch = target as IDispatchByPointer;
+ 			if (dispatch == null)
+ 				throw new TargetException ("The object does not implement IDispatch.");
++			return Invoke (name, flags, dispatch, args, byRef, lcid, names);
++		}
++
++		static object Invoke (string name, BindingFlags flags, IDispatchByPointer dispatch, object[] args, bool[] byRef, int lcid, string[] names)
++		{
+ 
+ 			int count = args != null ? args.Length : 0, named = names != null ? names.Length : 0;
+ 			int* ids = stackalloc int [named + 1];
+@@ -124,6 +129,196 @@
+ 			return back;
+ 		}
+ 
++		// One of the interfaces of an object that can only be called late.  An object can have several, and not each is the one it gives for IDispatch.
++		sealed class OneInterface : IDispatchByPointer, IDisposable
++		{
++			[UnmanagedFunctionPointer (CallingConvention.StdCall)]
++			delegate int FindNames (IntPtr self, Guid* riid, IntPtr* names, int count, int lcid, int* ids);
++			[UnmanagedFunctionPointer (CallingConvention.StdCall)]
++			delegate int InvokeMember (IntPtr self, int id, Guid* riid, int lcid, short flags, DispParams* parameters, IntPtr result, ExcepInfo* exception, int* argument);
++
++			IntPtr self;
++
++			internal OneInterface (object target, Type itf)
++			{
++				var com = target as __ComObject;
++				self = com != null ? com.GetInterface (itf) : Marshal.GetComInterfaceForObject (target, itf);
++				if (com != null)
++					Marshal.AddRef (self);
++			}
++
++			T Slot<T> (int number)
++			{
++				return (T) (object) Marshal.GetDelegateForFunctionPointer ((*(IntPtr**) self) [number], typeof (T));
++			}
++
++			public int GetTypeInfoCount (out int count) { throw new NotSupportedException (); }
++			public int GetTypeInfo (int index, int lcid, out IntPtr info) { throw new NotSupportedException (); }
++			public int GetIDsOfNames (Guid* riid, IntPtr* names, int count, int lcid, int* ids) { return Slot<FindNames> (5) (self, riid, names, count, lcid, ids); }
++			public int Invoke (int id, Guid* riid, int lcid, short flags, DispParams* parameters, IntPtr result, ExcepInfo* exception, int* argument) { return Slot<InvokeMember> (6) (self, id, riid, lcid, flags, parameters, result, exception, argument); }
++			public void Dispose () { Marshal.Release (self); }
++		}
++
++		// Called by the runtime for a member of an interface that can only be called late.  back: what the arguments that go by reference are afterwards.
++		static object Call (object target, Type itf, MethodInfo method, object[] args, out object[] back)
++		{
++			var events = (ComEventInterfaceAttribute) Attribute.GetCustomAttribute (itf, typeof (ComEventInterfaceAttribute), false);
++			if (events != null) {
++				back = EmptyArray<object>.Value;
++				return CallProvider (target, events.EventProvider, method, args);
++			}
++
++			// a member is a property or a method, and is called as that only
++			string name = method.Name;
++			var flags = BindingFlags.InvokeMethod;
++			var id = (DispIdAttribute) Attribute.GetCustomAttribute (method, typeof (DispIdAttribute), false);
++			if (method.IsSpecialName && (name.StartsWith ("get_", StringComparison.Ordinal) || name.StartsWith ("set_", StringComparison.Ordinal))) {
++				flags = name [0] == 'g' ? BindingFlags.GetProperty : BindingFlags.SetProperty;
++				name = name.Substring (4);
++				if (id == null) {
++					foreach (var property in method.DeclaringType.GetProperties (BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)) {
++						if (property.GetGetMethod (true) == method || property.GetSetMethod (true) == method)
++							id = (DispIdAttribute) Attribute.GetCustomAttribute (property, typeof (DispIdAttribute), false);
++					}
++				}
++			}
++			if (id != null)
++				name = "[DISPID=" + id.Value.ToString (CultureInfo.InvariantCulture) + "]";
++
++			var parameters = method.GetParametersInternal ();
++			var given = new object [args.Length];
++			var byRef = new bool [args.Length];
++			int references = 0;
++			for (int i = 0; i < args.Length; i++) {
++				if (byRef [i] = parameters [i].ParameterType.IsByRef)
++					references++;
++				given [i] = AsDescribed (args [i], parameters [i]);
++			}
++
++			object result;
++			using (var one = new OneInterface (target, itf)) {
++				try {
++					result = Invoke (name, flags, one, given, byRef, CultureInfo.CurrentCulture.LCID, null);
++				} catch (TargetInvocationException e) {
++					throw e.InnerException;
++				}
++			}
++
++			back = new object [references];
++			for (int i = 0, n = 0; i < args.Length; i++) {
++				if (byRef [i])
++					back [n++] = Change (given [i], parameters [i].ParameterType.GetElementType ());
++			}
++			return method.ReturnType == typeof (void) ? null : Change (result, method.ReturnType);
++		}
++
++		// Events of a full description of a library: a class of it, one for each object, adds and removes the listeners.
++		static object CallProvider (object target, Type type, MethodInfo method, object[] args)
++		{
++			if (type == null || !type.IsClass || type.GetConstructor (new[] { typeof (object) }) == null)
++				throw new TypeLoadException ();
++
++			object rcw = Marshal.GetObjectForIUnknown (((__ComObject) target).IUnknown), provider;
++			lock (type) {
++				provider = Marshal.GetComObjectData (rcw, type);
++				if (provider == null) {
++					provider = Activator.CreateInstance (type, rcw);
++					Marshal.SetComObjectData (rcw, type, provider);
++				}
++			}
++
++			var types = Array.ConvertAll (method.GetParametersInternal (), p => p.ParameterType);
++			var member = type.GetMethod (method.Name, types);
++			if (member == null)
++				throw new MissingMethodException (type.FullName, method.Name);
++			try {
++				return member.Invoke (provider, args);
++			} catch (TargetInvocationException e) {
++				System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture (e.InnerException).Throw ();
++				throw;
++			}
++		}
++
++		// an argument that is to be another kind of value for COM than its type says
++		static object AsDescribed (object value, ParameterInfo parameter)
++		{
++			var described = (MarshalAsAttribute) Attribute.GetCustomAttribute (parameter, typeof (MarshalAsAttribute), false);
++			if (described == null || value == null)
++				return value;
++			switch (described.Value) {
++			case UnmanagedType.Currency:
++				return value is decimal ? new CurrencyWrapper ((decimal) value) : value;
++			case UnmanagedType.Error:
++				return value is int ? new ErrorWrapper ((int) value) : value;
++			case UnmanagedType.IDispatch:
++				return new DispatchWrapper (value);
++			case UnmanagedType.IUnknown:
++				return new UnknownWrapper (value);
++			}
++			return value;
++		}
++
++		[DllImport ("oleaut32.dll")]
++		static extern int VariantChangeTypeEx (byte* to, byte* from, int lcid, short flags, short type);
++
++		// What came back as the type that the interface describes, by the rules of COM.
++		static object Change (object value, Type type)
++		{
++			const int DISP_E_OVERFLOW = unchecked ((int) 0x8002000A);
++			const short AsWords = 2; // yes and no as True and False
++
++			if (value == null) {
++				if (type.IsValueType && Nullable.GetUnderlyingType (type) == null)
++					throw new System.Runtime.Remoting.RemotingException ("Return argument has an invalid type.");
++				return null;
++			}
++			if (type.IsInstanceOfType (value))
++				return value;
++
++			var to = VarEnum.VT_EMPTY;
++			switch (Type.GetTypeCode (type)) {
++			case TypeCode.Boolean: to = VarEnum.VT_BOOL; break;
++			case TypeCode.Char: to = VarEnum.VT_UI2; break;
++			case TypeCode.SByte: to = VarEnum.VT_I1; break;
++			case TypeCode.Byte: to = VarEnum.VT_UI1; break;
++			case TypeCode.Int16: to = VarEnum.VT_I2; break;
++			case TypeCode.UInt16: to = VarEnum.VT_UI2; break;
++			case TypeCode.Int32: to = VarEnum.VT_I4; break;
++			case TypeCode.UInt32: to = VarEnum.VT_UI4; break;
++			case TypeCode.Int64: to = VarEnum.VT_I8; break;
++			case TypeCode.UInt64: to = VarEnum.VT_UI8; break;
++			case TypeCode.Single: to = VarEnum.VT_R4; break;
++			case TypeCode.Double: to = VarEnum.VT_R8; break;
++			case TypeCode.Decimal: to = VarEnum.VT_DECIMAL; break;
++			case TypeCode.DateTime: to = VarEnum.VT_DATE; break;
++			case TypeCode.String:
++				if (value is DBNull)
++					return null;
++				to = VarEnum.VT_BSTR;
++				break;
++			}
++			if (to == VarEnum.VT_EMPTY)
++				throw new InvalidCastException ();
++
++			byte* from = stackalloc byte [2 * VariantSize];
++			byte* changed = from + VariantSize;
++			for (int i = 0; i < 2 * VariantSize; i++)
++				from [i] = 0;
++			try {
++				Marshal.GetNativeVariantForObject (value, (IntPtr) from);
++				int hr = VariantChangeTypeEx (changed, from, CultureInfo.CurrentCulture.LCID, AsWords, (short) to);
++				if (hr == DISP_E_OVERFLOW)
++					throw new OverflowException ();
++				if (hr < 0)
++					throw new InvalidCastException ();
++				value = Marshal.GetObjectForNativeVariant ((IntPtr) changed);
++			} finally {
++				((Variant*) from)->Clear ();
++				((Variant*) changed)->Clear ();
++			}
++			return type.IsEnum ? Enum.ToObject (type, value) : type == typeof (char) ? (char) (ushort) value : value;
++		}
++
+ 		static void Fill (byte* variant, object value)
+ 		{
+ 			if (value is Missing) {
+--- a/mono/mcs/class/corlib/System.Runtime.Remoting/RemotingException.cs
++++ b/mono/mcs/class/corlib/System.Runtime.Remoting/RemotingException.cs
+@@ -38,14 +38,18 @@
+ 	[System.Runtime.InteropServices.ComVisible (true)]
+ 	public class RemotingException : SystemException
+ 	{
++		const int COR_E_REMOTING = unchecked ((int) 0x8013150B);
++
+ 		public RemotingException ()
+ 			: base ()
+ 		{
++			SetErrorCode (COR_E_REMOTING);
+ 		}
+ 
+ 		public RemotingException (string message)
+ 			: base (message)
+ 		{
++			SetErrorCode (COR_E_REMOTING);
+ 		}
+ 
+ 		protected RemotingException (SerializationInfo info, StreamingContext context)
+@@ -56,6 +60,7 @@
+ 		public RemotingException (string message, Exception InnerException)
+ 			: base (message, InnerException)
+ 		{
++			SetErrorCode (COR_E_REMOTING);
+ 		}
+ 	}
+ }
+--- a/mono/mono/metadata/cominterop.c
++++ b/mono/mono/metadata/cominterop.c
+@@ -476,6 +476,46 @@
+ 		return 7; /* 7 methods in IDispatch*/
+ }
+ 
++/* The members of an interface that is only IDispatch have numbers, but there is no table of them */
++static gboolean
++cominterop_is_called_late (MonoClass* klass)
++{
++	ERROR_DECL (error);
++	MonoCustomAttrInfo *cinfo;
++	MonoInterfaceTypeAttribute* itf_attr = NULL;
++
++	if (!klass || !MONO_CLASS_IS_INTERFACE_INTERNAL (klass) || klass == mono_class_get_idispatch_class ())
++		return FALSE;
++
++	cinfo = mono_custom_attrs_from_class_checked (klass, error);
++	mono_error_assert_ok (error);
++	if (cinfo) {
++		itf_attr = (MonoInterfaceTypeAttribute*)mono_custom_attrs_get_attr_checked (cinfo, mono_class_get_interface_type_attribute_class (), error);
++		mono_error_assert_ok (error);
++		if (!cinfo->cached)
++			mono_custom_attrs_free (cinfo);
++	}
++	if (itf_attr && itf_attr->intType == 2)
++		return TRUE;
++
++	/* the events of an object, which are added and removed by a class of the library that describes it */
++	MONO_STATIC_POINTER_INIT (MonoClass, event_attribute)
++
++		event_attribute = mono_class_load_from_name (mono_defaults.corlib, "System.Runtime.InteropServices", "ComEventInterfaceAttribute");
++
++	MONO_STATIC_POINTER_INIT_END (MonoClass, event_attribute)
++
++	gboolean is_event = FALSE;
++	cinfo = mono_custom_attrs_from_class_checked (klass, error);
++	mono_error_assert_ok (error);
++	if (cinfo) {
++		is_event = mono_custom_attrs_has_attr (cinfo, event_attribute);
++		if (!cinfo->cached)
++			mono_custom_attrs_free (cinfo);
++	}
++	return is_event;
++}
++
+ /**
+  * cominterop_get_method_interface:
+  * @method: method being called
+@@ -503,8 +543,12 @@
+ 				offset = mono_class_interface_offset (method->klass, ic);
+ 				int mcount = mono_class_get_method_count (ic);
+ 				MonoMethod **method_klass_vtable = m_class_get_vtable (method->klass);
++				if (mcount && !m_class_get_methods (ic))
++					mono_class_setup_methods (ic);
+ 				for (j = 0; j < mcount; ++j) {
+-					if (method_klass_vtable [j + offset] == method) {
++					/* the slot, as an interface can have gaps */
++					MonoMethod *ic_method = m_class_get_methods (ic) [j];
++					if ((ic_method->flags & METHOD_ATTRIBUTE_VIRTUAL) && method_klass_vtable [ic_method->slot + offset] == method) {
+ 						found = TRUE;
+ 						break;
+ 					}
+@@ -556,7 +600,7 @@
+ 		MonoMethod **ic_methods = m_class_get_methods (ic);
+ 		MonoMethod **method_klass_vtable = m_class_get_vtable (method->klass);
+ 		for(i = 0; i < mcount; ++i) {
+-			if (method_klass_vtable [i + offset] == method)
++			if ((ic_methods [i]->flags & METHOD_ATTRIBUTE_VIRTUAL) && method_klass_vtable [ic_methods [i]->slot + offset] == method)
+ 			{
+ 				slot = ic_methods[i]->slot;
+ 				break;
+@@ -746,6 +790,53 @@
+ 	HANDLE_FUNCTION_RETURN_VAL (itf);
+ }
+ 
++/* A call of a member of an interface that can only be called late, as it is made for remoting: params point to the object and the arguments */
++static MonoObject*
++cominterop_call_late (MonoMethod *method, gpointer *params)
++{
++	ERROR_DECL (error);
++	MonoObject *res = NULL, *exc = NULL;
++	MonoMethodMessage *msg;
++	MonoReflectionType *itf;
++	MonoArray *out_args = NULL;
++	MonoObject *object = *(MonoObject**)params [0];
++
++	MONO_STATIC_POINTER_INIT (MonoMethod, call)
++
++		MonoClass *klass = mono_class_load_from_name (mono_defaults.corlib, "System.Runtime.InteropServices", "ComLateBinding");
++		call = mono_class_get_method_from_name_checked (klass, "Call", 5, METHOD_ATTRIBUTE_STATIC, error);
++		mono_error_assert_ok (error);
++
++	MONO_STATIC_POINTER_INIT_END (MonoMethod, call)
++
++	params++;
++	msg = mono_method_call_message_new (method, params, NULL, NULL, NULL, error);
++	goto_if_nok (error, fail);
++	itf = mono_type_get_object_checked (mono_domain_get (), m_class_get_byval_arg (cominterop_get_method_interface (method)), error);
++	goto_if_nok (error, fail);
++
++	gpointer args [5];
++	args [0] = object;
++	args [1] = itf;
++	args [2] = msg->method;
++	args [3] = msg->args;
++	args [4] = &out_args;
++	res = mono_runtime_try_invoke (call, NULL, args, &exc, error);
++	if (exc) {
++		mono_error_cleanup (error);
++		error_init_reuse (error);
++		mono_error_set_exception_instance (error, (MonoException*)exc);
++	}
++	goto_if_nok (error, fail);
++
++	mono_method_return_message_restore (method, params, out_args, error);
++	goto_if_nok (error, fail);
++	return res;
++fail:
++	mono_error_set_pending_exception (error);
++	return NULL;
++}
++
+ // This is an icall, it will return NULL and set pending exception (in
+ // mono_type_from_handle wrapper) on failure.
+ static MonoReflectionType *
+@@ -773,6 +864,7 @@
+ 	register_icall (cominterop_get_ccw, mono_icall_sig_ptr_object_ptr, FALSE);
+ 	register_icall (cominterop_get_ccw_object, mono_icall_sig_object_ptr_int32, FALSE);
+ 	register_icall (cominterop_get_interface, mono_icall_sig_ptr_object_ptr, FALSE);
++	register_icall (cominterop_call_late, mono_icall_sig_object_ptr_ptr, FALSE);
+ 
+ 	register_icall (cominterop_type_from_handle, mono_icall_sig_object_ptr, FALSE);
+ 
+@@ -1236,6 +1328,21 @@
+ 			mono_mb_emit_exception_for_error (mb, error);
+ 			mono_error_cleanup (error);
+ 		}
++		else if (cominterop_is_called_late (cominterop_get_method_interface (method))) {
++			int params_var;
++
++			mb->method->save_lmf = 1;
++			params_var = mono_mb_emit_save_args (mb, mono_signature_no_pinvoke (method), TRUE);
++			mono_mb_emit_ptr (mb, method);
++			mono_mb_emit_ldloc (mb, params_var);
++			mono_mb_emit_icall (mb, cominterop_call_late);
++			if (MONO_TYPE_IS_VOID (sig->ret)) {
++				mono_mb_emit_byte (mb, CEE_POP);
++				mono_mb_emit_byte (mb, CEE_RET);
++			}
++			else
++				mono_mb_emit_restore_result (mb, sig->ret);
++		}
+ 		else {
+ 			MonoMethod *adjusted_method;
+ 			int retval = 0;
+--- a/mono/mono/metadata/jit-icall-reg.h
++++ b/mono/mono/metadata/jit-icall-reg.h
+@@ -121,6 +121,7 @@
+ MONO_JIT_ICALL (cominterop_get_ccw) \
+ MONO_JIT_ICALL (cominterop_get_ccw_object) \
+ MONO_JIT_ICALL (cominterop_get_function_pointer) \
++MONO_JIT_ICALL (cominterop_call_late) \
+ MONO_JIT_ICALL (cominterop_get_interface) \
+ MONO_JIT_ICALL (cominterop_get_method_interface) \
+ MONO_JIT_ICALL (cominterop_object_is_rcw) \

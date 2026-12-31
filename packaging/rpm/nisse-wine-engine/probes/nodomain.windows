@@ -1,0 +1,13 @@
+the controller of this computer: 1355, answer null
+the controller of this computer, by its DNS name: 1355, answer null
+the controller of this computer, with a directory: 1355, answer null
+the controller of an empty name: 1355, answer null
+the controller of a name that does not exist: 1355, answer null
+the controller with two flags that do not go together: 1355, answer null
+the controller asked anew: 1355, answer null
+the controller, asked in ANSI: 1355, answer null
+the site: 1919, answer null
+the site, asked in ANSI: 1919, answer null
+the role: 0, 0, flags 0, dns name null, forest null
+joined: 0, 2, name set
+the policy: 0, dns name null of 0, forest null of 0, sid null

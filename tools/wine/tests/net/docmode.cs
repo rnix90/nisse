@@ -30,7 +30,7 @@ static class P
             int port = Serve(); using (var f = new Form { ShowInTaskbar = false }) using (var w = new WebBrowser { ScriptErrorsSuppressed = true, Parent = f }) { var made = w.Handle;
                 for (int i = 0; i < Pages.Length; i++) Console.WriteLine("  {0,-16} {1}", Pages[i][0], Load(w, "http://127.0.0.1:" + port + "/p" + i, "said"));
                 foreach (int i in new[] { 0, 1, 5 }) Console.WriteLine("  {0,-16} {1}", Pages[i][0] + " in a frame", Load(w, "http://127.0.0.1:" + port + "/f" + i, "document.getElementById('f').contentWindow.said"));
-                Console.Out.Flush(); Process.GetCurrentProcess().Kill(); /* the control is let go of by the thread of the finalizers in Mono, which it does not take (WINDOWS-BUGS.md 6) */ }
+                Console.Out.Flush(); }
             return 0;
         }
         foreach (object v in new object[] { null, 7000, 8000, 8888, 9000, 9999, 10000, 10001, 11000, 11001, 12345, 1, "11001" })

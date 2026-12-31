@@ -157,6 +157,8 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 %changelog
 * Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-15
 - What 32-bit installers write into the registry is found by the programs (N-927p)
+- Programs can read and change the pages they show, also modern ones (N-927p)
+- Programs that ask for the network of a company are told when there is none (N-927p)
 
 * Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-14
 - Letters that are moved together have the widths of Windows, so that texts fit (N-927p)

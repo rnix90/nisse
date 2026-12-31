@@ -1,0 +1,15 @@
+the domain of the computer: ActiveDirectoryObjectNotFoundException, type Domain, name none
+the domain of the user: ActiveDirectoryOperationException
+the domain of a context: ActiveDirectoryOperationException
+the forest of the user: ActiveDirectoryOperationException
+the forest of a context: ActiveDirectoryOperationException
+the site of the computer: ActiveDirectoryObjectNotFoundException, type ActiveDirectorySite, name none
+the schema: ActiveDirectoryOperationException
+a domain of no context: ArgumentNullException
+a domain of a forest: ArgumentException
+a controller: ActiveDirectoryOperationException
+a context: gives Domain, name none, user none
+a context of a server without a name: ArgumentException
+a context with a name: gives Domain, name example.invalid
+a context with an empty name: ArgumentException
+a context with no name: ArgumentNullException

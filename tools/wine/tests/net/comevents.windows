@@ -1,0 +1,72 @@
+an object that says "NotHandled" for ITwo; it was asked for nothing at first
+  IUnknown: 0, it was asked for: nothing
+  IDispatch: 0, it was asked for: IDispatch
+  IOne: 0, method 3 says 1, it was asked for: IOne
+  ITwo: 0, method 3 says 2, it was asked for: ITwo
+  another: 0, method 3 says 1, it was asked for: another
+  something else: 80004002, it was asked for: something else
+  ITwo from .NET, Allow: set, it was asked for: ITwo
+  ITwo from .NET, Ignore: set, it was asked for: nothing
+  ITwo from .NET, no mode: set, it was asked for: ITwo
+an object that says "Failed" for ITwo; it was asked for nothing at first
+  IUnknown: 0, it was asked for: nothing
+  IDispatch: 0, it was asked for: IDispatch
+  IOne: 0, method 3 says 1, it was asked for: IOne
+  ITwo: 80004002, it was asked for: ITwo
+  another: 0, method 3 says 1, it was asked for: another
+  something else: 80004002, it was asked for: something else
+  ITwo from .NET, Allow: InvalidCastException, it was asked for: ITwo
+  ITwo from .NET, Ignore: set, it was asked for: nothing
+  ITwo from .NET, no mode: InvalidCastException, it was asked for: ITwo
+an object that says "Handled" for ITwo; it was asked for nothing at first
+  IUnknown: 0, it was asked for: nothing
+  IDispatch: 0, it was asked for: IDispatch
+  IOne: 0, method 3 says 1, it was asked for: IOne
+  ITwo: 80004002, it was asked for: ITwo
+  another: 0, method 3 says 1, it was asked for: another
+  something else: 80004002, it was asked for: something else
+  ITwo from .NET, Allow: InvalidCastException, it was asked for: ITwo
+  ITwo from .NET, Ignore: set, it was asked for: nothing
+  ITwo from .NET, no mode: InvalidCastException, it was asked for: ITwo
+an object that throws, IOne: 80131509, it was asked for: IOne, another: 80131509, it was asked for: another, from .NET: InvalidOperationException
+an event: OnVisible, of DWebBrowserEvents2_Event, OnVisibleHandler, True
+one that is not there: NullReferenceException
+without a type: NullReferenceException
+nobody listens: nothing
+listen: done
+one listener: first False
+listen more: done
+three listeners: first True, second True, tool bar True
+one goes: done
+two listeners: second False, tool bar False
+all go: done
+nobody: nothing
+is it one with these events: True, with others: False, not marked as events: False
+an object without events: False
+made into it: done, into others: InvalidCastException
+may be assigned: False, instance: True
+listen directly: TypeLoadException
+heard: nothing
+no longer: TypeLoadException
+heard: nothing
+  a provider for something with connection points
+listen through a provider: done
+heard: first False, second False, providers: 1
+what it throws: ApplicationException
+no longer: done
+heard: nothing, providers: 1
+by number: done
+heard: first False
+taken away by number: the same, once more: null
+heard: nothing
+events it does not have: COMException
+of an object of .NET: ArgumentException
+listen to pages: done
+go: done
+  let go: before about:blank?2, an object of COM, flags Int32, cancel False, complete about:blank?2
+go: done
+  stopped by the listener: before about:blank, an object of COM, flags Int32, cancel False
+an object of .NET with the same events: done
+  heard: first True
+  taken away: done
+  nobody listens

@@ -1,0 +1,289 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: cominterop: Objects that choose their interfaces, and events of COM without a library.
+
+An object can say itself which interfaces it answers to (ICustomQueryInterface); the runtime did not ask it, neither for COM nor in
+Marshal.GetComInterfaceForObject. On that rests how programs hear events that carry the descriptions of COM objects with them, which is what
+Visual Studio does by itself ("Embed Interop Types"): ComAwareEventInfo and ComEventsHelper had only names. Microsoft's source for both, in
+referencesource, is used now, with Mono's own Variant.
+
+Test: comevents.cs in tools/wine/tests/net.
+---
+--- a/mono/mcs/class/corlib/corlib.dll.sources
++++ b/mono/mcs/class/corlib/corlib.dll.sources
+@@ -414,7 +414,6 @@
+ System.Runtime.InteropServices/UCOMITypeComp.cs
+ System.Runtime.InteropServices/UCOMITypeLib.cs
+ ../../../external/corert/src/System.Private.Interop/src/System/Runtime/InteropServices/CustomQueryInterfaceMode.cs
+-System.Runtime.InteropServices/ComEventsHelper.cs
+ 
+ System.Runtime.InteropServices.WindowsRuntime/DesignerNamespaceResolveEventArgs.cs
+ System.Runtime.InteropServices.WindowsRuntime/NamespaceResolveEventArgs.cs
+@@ -1288,7 +1287,12 @@
+ ../../../external/corefx/src/Common/src/CoreLib/System/Runtime/InteropServices/CharSet.cs
+ ../../../external/corert/src/System.Private.Interop/src/Shared/ComException.cs
+ ../../../external/corert/src/System.Private.Interop/src/System/Runtime/InteropServices/ComMemberType.cs
++../referencesource/mscorlib/system/runtime/interopservices/ComEventsHelper.cs
++../referencesource/mscorlib/system/runtime/interopservices/ComEventsInfo.cs
++../referencesource/mscorlib/system/runtime/interopservices/ComEventsMethod.cs
++../referencesource/mscorlib/system/runtime/interopservices/ComEventsSink.cs
+ ../referencesource/mscorlib/system/runtime/interopservices/criticalhandle.cs
++../referencesource/mscorlib/system/runtime/interopservices/NativeMethods.cs
+ ../../../external/corert/src/System.Private.Interop/src/System/Runtime/InteropServices/CurrencyWrapper.cs
+ ../referencesource/mscorlib/system/runtime/interopservices/dispatchwrapper.cs
+ ../../../external/corert/src/System.Private.Interop/src/System/Runtime/InteropServices/ErrorWrapper.cs
+--- a/mono/mcs/class/corlib/System.Runtime.InteropServices/Marshal.cs
++++ b/mono/mcs/class/corlib/System.Runtime.InteropServices/Marshal.cs
+@@ -449,17 +449,49 @@
+ #if MOBILE
+ 			throw new PlatformNotSupportedException ();
+ #else
++			return GetComInterfaceForObject (o, T, CustomQueryInterfaceMode.Allow);
++#endif
++		}
++
++
++		public static IntPtr GetComInterfaceForObject (object o, Type T, CustomQueryInterfaceMode mode)
++		{
++#if MOBILE
++			throw new PlatformNotSupportedException ();
++#else
++			var chooser = mode == CustomQueryInterfaceMode.Allow && T != null && !(o is __ComObject) ? o as ICustomQueryInterface : null;
++			if (chooser != null) {
++				Guid iid = T.GUID;
++				IntPtr chosen;
++				var result = chooser.GetInterface (ref iid, out chosen);
++				if (result == CustomQueryInterfaceResult.Handled && chosen != IntPtr.Zero)
++					return chosen;
++				if (result != CustomQueryInterfaceResult.NotHandled)
++					throw new InvalidCastException ();
++			}
++
+ 			IntPtr pItf = GetComInterfaceForObjectInternal (o, T);
+ 			AddRef (pItf);
+ 			return pItf;
+ #endif
+ 		}
+ 
+-
+-		public static IntPtr GetComInterfaceForObject (object o, Type T, CustomQueryInterfaceMode mode)
++#if !MOBILE
++		// Called by the runtime when COM asks an object that chooses its interfaces itself: an HRESULT, or S_FALSE when the runtime is to answer
++		static int AskForInterface (object o, ref Guid iid, out IntPtr ppv)
+ 		{
+-			throw new NotImplementedException ();
++			const int S_OK = 0, S_FALSE = 1, E_NOINTERFACE = unchecked ((int) 0x80004002);
++
++			switch (((ICustomQueryInterface) o).GetInterface (ref iid, out ppv)) {
++			case CustomQueryInterfaceResult.NotHandled:
++				return S_FALSE;
++			case CustomQueryInterfaceResult.Handled:
++				return ppv != IntPtr.Zero ? S_OK : E_NOINTERFACE;
++			default:
++				return E_NOINTERFACE;
++			}
+ 		}
++#endif
+ 
+ 		public static IntPtr GetComInterfaceForObject<T, TInterface> (T o) {
+ 			return GetComInterfaceForObject ((object)o, typeof (T));
+--- a/mono/mcs/class/referencesource/mscorlib/system/runtime/interopservices/ComEventsSink.cs
++++ b/mono/mcs/class/referencesource/mscorlib/system/runtime/interopservices/ComEventsSink.cs
+@@ -137,6 +137,54 @@
+         private const VarEnum VT_TYPEMASK = (VarEnum) 0x0fff;
+         private const VarEnum VT_BYREF_TYPEMASK = VT_TYPEMASK | VarEnum.VT_BYREF;
+         
++#if MONO
++        // The same with Mono's own Variant
++        private static unsafe Variant *GetVariant(Variant *pSrc)
++        {
++            if (pSrc->vt == (short)VT_BYREF_VARIANT)
++            {
++                Variant *pByRefVariant = (Variant *)pSrc->pdispVal;
++                if (((VarEnum)pByRefVariant->vt & VT_BYREF_TYPEMASK) == VT_BYREF_VARIANT)
++                    return pByRefVariant;
++            }
++
++            return pSrc;
++        }
++
++        private static unsafe bool IsByRef(Variant *var) {
++            return ((VarEnum)var->vt & VarEnum.VT_BYREF) != 0;
++        }
++
++        private static unsafe object ToObject(Variant *var) {
++            return Marshal.GetObjectForNativeVariant((IntPtr)var);
++        }
++
++        // What was there belongs to the one who is told of the event, as with every argument that goes in and out
++        private static unsafe void CopyFromIndirect(Variant *var, object value) {
++            VarEnum vt = (VarEnum)var->vt & ~VarEnum.VT_BYREF;
++            IntPtr *there = (IntPtr *)var->pdispVal;
++
++            if (vt == VarEnum.VT_VARIANT) {
++                ((Variant *)there)->Clear();
++                Marshal.GetNativeVariantForObject(value, (IntPtr)there);
++                return;
++            }
++
++            IntPtr old = IntPtr.Zero;
++            if (vt == VarEnum.VT_BSTR || vt == VarEnum.VT_UNKNOWN || vt == VarEnum.VT_DISPATCH) {
++                old = *there;
++                *there = IntPtr.Zero;
++            }
++            if (value != null)
++                Variant.SetValueAt(value, (int)vt, (IntPtr)there);
++            if (old != IntPtr.Zero) {
++                if (vt == VarEnum.VT_BSTR)
++                    Marshal.FreeBSTR(old);
++                else
++                    Marshal.Release(old);
++            }
++        }
++#else
+         private static unsafe Variant *GetVariant(Variant *pSrc)
+         {
+             if (pSrc->VariantType == VT_BYREF_VARIANT)
+@@ -153,6 +201,11 @@
+             return pSrc;
+         }
+ 
++        private static unsafe bool IsByRef(Variant *var) { return var->IsByRef; }
++        private static unsafe object ToObject(Variant *var) { return var->ToObject(); }
++        private static unsafe void CopyFromIndirect(Variant *var, object value) { var->CopyFromIndirect(value); }
++#endif
++
+         [System.Security.SecurityCritical]
+         unsafe void NativeMethods.IDispatch.Invoke(
+             int dispid, 
+@@ -185,10 +238,10 @@
+                 pos = pNamedArgs[i];
+                 
+                 Variant* pvar = GetVariant(&pvars[i]);
+-                args[pos] = pvar->ToObject();
++                args[pos] = ToObject(pvar);
+                 usedArgs[pos] = true;
+ 
+-                if (pvar->IsByRef) {
++                if (IsByRef(pvar)) {
+                     byrefsMap[pos] = i;
+                 } else {
+                     byrefsMap[pos] = -1;
+@@ -204,9 +257,9 @@
+                 }
+ 
+                 Variant* pvar = GetVariant(&pvars[pDispParams.cArgs - 1 - i]);
+-                args[pos] = pvar->ToObject();
++                args[pos] = ToObject(pvar);
+ 
+-                if (pvar->IsByRef)
++                if (IsByRef(pvar))
+                     byrefsMap[pos] = pDispParams.cArgs - 1 - i;
+                 else
+                     byrefsMap[pos] = -1;
+@@ -215,6 +268,9 @@
+             }
+ 
+             // Do the actual delegate invocation
++#if MONO
++            object [] given = (object [])args.Clone();
++#endif
+             object result;
+             result = method.Invoke(args);
+ 
+@@ -229,7 +285,12 @@
+                 if (idxToPos == -1)
+                     continue;
+ 
+-                GetVariant(&pvars[idxToPos])->CopyFromIndirect(args[i]);
++#if MONO
++                // what the listener left as it was stays as it is
++                if (ReferenceEquals(args[i], given[i]))
++                    continue;
++#endif
++                CopyFromIndirect(GetVariant(&pvars[idxToPos]), args[i]);
+             }
+         }
+ 
+--- a/mono/mcs/class/System.Core/common_System.Core.dll.sources
++++ b/mono/mcs/class/System.Core/common_System.Core.dll.sources
+@@ -86,7 +86,7 @@
+ 
+ ../../../external/corefx/src/Common/src/CoreLib/System/Threading/Tasks/TaskExtensions.cs
+ 
+-System.Runtime.InteropServices/ComAwareEventInfo.cs
++../referencesource/System.Core/System/Runtime/InteropServices/ComAwareEventInfo.cs
+ 
+ ../../../external/corefx/src/System.Security.Cryptography.Algorithms/src/System/Security/Cryptography/ECCurve.cs
+ ../../../external/corefx/src/System.Security.Cryptography.Algorithms/src/System/Security/Cryptography/ECCurve.ECCurveType.cs
+--- a/mono/mono/metadata/cominterop.c
++++ b/mono/mono/metadata/cominterop.c
+@@ -172,7 +172,8 @@
+ GENERATE_GET_CLASS_WITH_CACHE (iunknown,      "Mono.Interop", "IUnknown")
+ 
+ GENERATE_GET_CLASS_WITH_CACHE (com_object, "System", "__ComObject")
+-static GENERATE_GET_CLASS_WITH_CACHE (ireflect, "System.Reflection", "IReflect")
++static GENERATE_GET_CLASS_WITH_CACHE (icustom_query_interface, "System.Runtime.InteropServices", "ICustomQueryInterface")
++GENERATE_GET_CLASS_WITH_CACHE (ireflect, "System.Reflection", "IReflect")
+ static GENERATE_GET_CLASS_WITH_CACHE (ienumerable, "System.Collections", "IEnumerable")
+ GENERATE_GET_CLASS_WITH_CACHE (variant,    "System", "Variant")
+ static GENERATE_GET_CLASS_WITH_CACHE (date_time, "System", "DateTime");
+@@ -3630,6 +3631,46 @@
+ static int STDCALL 
+ cominterop_ccw_queryinterface_impl (MonoCCWInterface* ccwe, const guint8* riid, gpointer* ppv);
+ 
++/* An object can choose itself which interfaces it answers to: what does it say?  An HRESULT, or S_FALSE when it leaves that to us. */
++static int
++cominterop_ccw_ask_object (MonoCCWInterface* ccwe, const guint8* riid, gpointer* ppv)
++{
++	MONO_REQ_GC_UNSAFE_MODE;
++	ERROR_DECL (error);
++	int ret = MONO_E_FAIL;
++	MonoObject *res, *exc = NULL;
++
++	MONO_STATIC_POINTER_INIT (MonoMethod, ask)
++
++		ask = mono_class_get_method_from_name_checked (mono_defaults.marshal_class, "AskForInterface", 3, METHOD_ATTRIBUTE_STATIC, error);
++		mono_error_assert_ok (error);
++
++	MONO_STATIC_POINTER_INIT_END (MonoMethod, ask)
++
++	MonoObject* object = mono_gchandle_get_target_internal (ccwe->ccw->gc_handle);
++	MonoDomain *prev_domain = mono_domain_get (), *obj_domain = mono_object_domain (object);
++	if (obj_domain != prev_domain)
++		mono_domain_set_internal_with_options (obj_domain, FALSE);
++
++	gpointer itf = NULL;
++	gpointer args [3] = { object, (gpointer)riid, &itf };
++	res = mono_runtime_try_invoke (ask, NULL, args, &exc, error);
++	if (!exc && !is_ok (error))
++		exc = (MonoObject*)mono_error_convert_to_exception (error);
++	else
++		mono_error_cleanup (error);
++	if (exc)
++		ret = ((MonoException*)exc)->hresult ? ((MonoException*)exc)->hresult : MONO_E_FAIL;
++	else if (res)
++		ret = *(gint32*)mono_object_get_data (res);
++	if (ret == MONO_S_OK)
++		*ppv = itf;
++
++	if (obj_domain != prev_domain)
++		mono_domain_set_internal_with_options (prev_domain, FALSE);
++	return ret;
++}
++
+ static int STDCALL 
+ cominterop_ccw_queryinterface (MonoCCWInterface* ccwe, const guint8* riid, gpointer* ppv)
+ {
+@@ -3670,6 +3711,12 @@
+ 		return MONO_S_OK;
+ 	}
+ 
++	if (mono_class_is_assignable_from_internal (mono_class_get_icustom_query_interface_class (), klass)) {
++		int const said = cominterop_ccw_ask_object (ccwe, riid, ppv);
++		if (said != 1 /* S_FALSE */)
++			return said;
++	}
++
+ 	/* handle IDispatch special, and IDispatchEx of an object that describes itself */
+ 	gboolean const is_dispatch_ex = !memcmp (riid, iid_idispatchex, sizeof (iid_idispatchex)) && cominterop_class_is_reflect (klass);
+ 	if (is_dispatch_ex || cominterop_class_guid_equal (riid, mono_class_get_idispatch_class ())) {

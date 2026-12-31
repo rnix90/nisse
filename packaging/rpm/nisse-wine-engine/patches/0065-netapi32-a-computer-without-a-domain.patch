@@ -1,0 +1,173 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: netapi32: Say that a computer has no domain.
+
+DsGetDcName gave the error of the DNS server, and left the answer as it was, for a computer that belongs to no company network, and DsGetSiteName
+and the ANSI version were not there. A program that asks this, and is ready to hear that there is no such network, took it for a fault: the
+sign-in of LabVIEW, by way of .NET. Windows says ERROR_NO_SUCH_DOMAIN and ERROR_NO_SITENAME. The policy for the domain has no names and no SID then.
+---
+--- a/dlls/advapi32/lsa.c
++++ b/dlls/advapi32/lsa.c
+@@ -892,7 +892,7 @@ NTSTATUS WINAPI LsaQueryInformationPolicy(
+             if (!xdi) return STATUS_NO_MEMORY;
+ 
+             dwSize = 256;
+-            if (GetComputerNameExW(ComputerNamePhysicalDnsDomain, xdi->domain_name, &dwSize))
++            if (GetComputerNameExW(ComputerNamePhysicalDnsDomain, xdi->domain_name, &dwSize) && dwSize)
+             {
+                 WCHAR *dot;
+ 
+@@ -906,7 +906,7 @@ NTSTATUS WINAPI LsaQueryInformationPolicy(
+             }
+ 
+             dwSize = 256;
+-            if (GetComputerNameExW(ComputerNameDnsDomain, xdi->dns_domain_name, &dwSize))
++            if (GetComputerNameExW(ComputerNameDnsDomain, xdi->dns_domain_name, &dwSize) && dwSize)
+             {
+                 xdi->info.DnsDomainName.Buffer = xdi->dns_domain_name;
+                 xdi->info.DnsDomainName.Length = dwSize * sizeof(WCHAR);
+@@ -920,7 +920,8 @@ NTSTATUS WINAPI LsaQueryInformationPolicy(
+             }
+ 
+             dwSize = sizeof(xdi->domain_sid);
+-            if (ADVAPI_GetComputerSid(&computer_sid.sid) && GetWindowsAccountDomainSid(&computer_sid.sid, &xdi->domain_sid.sid, &dwSize))
++            /* a computer without a domain has no SID of one */
++            if (xdi->info.DnsDomainName.Length && ADVAPI_GetComputerSid(&computer_sid.sid) && GetWindowsAccountDomainSid(&computer_sid.sid, &xdi->domain_sid.sid, &dwSize))
+             {
+                 xdi->info.Sid = &xdi->domain_sid.sid;
+                 TRACE("setting SID to %s\n", debugstr_sid(&xdi->domain_sid.sid));
+--- a/dlls/netapi32/netapi32.c
++++ b/dlls/netapi32/netapi32.c
+@@ -2101,6 +2101,7 @@ DWORD WINAPI DsGetDcNameW(LPCWSTR computer, LPCWSTR domain, GUID *domain_guid,
+         debugstr_w(domain), debugstr_guid(domain_guid), debugstr_w(site), flags, dc_info);
+ 
+     if (!dc_info) return ERROR_INVALID_PARAMETER;
++    *dc_info = NULL;
+ 
+     if (!domain)
+     {
+@@ -2121,8 +2122,11 @@ DWORD WINAPI DsGetDcNameW(LPCWSTR computer, LPCWSTR domain, GUID *domain_guid,
+         domain = dns_domain_info->DnsDomainName.Buffer;
+     }
+ 
+-    status = get_dc_info(domain, dc, ip);
+-    if (status) return status;
++    if (!domain || !domain[0] || lstrlenW(domain) >= NS_MAXDNAME - 32 || get_dc_info(domain, dc, ip))
++    {
++        LsaFreeMemory(dns_domain_info);
++        return ERROR_NO_SUCH_DOMAIN;
++    }
+ 
+     size = sizeof(DOMAIN_CONTROLLER_INFOW) + lstrlenW(domain) * sizeof(WCHAR) +
+             sizeof(pfxW) * 2 + (lstrlenW(dc) + 1 + lstrlenW(ip) + 1) * sizeof(WCHAR) +
+@@ -2160,26 +2164,102 @@ DWORD WINAPI DsGetDcNameW(LPCWSTR computer, LPCWSTR domain, GUID *domain_guid,
+     return ERROR_SUCCESS;
+ }
+ 
+-DWORD WINAPI DsGetDcNameA(LPCSTR ComputerName, LPCSTR AvoidDCName,
++static WCHAR *strdup_AtoW(const char *str)
++{
++    WCHAR *ret;
++    DWORD len;
++
++    if (!str) return NULL;
++    len = MultiByteToWideChar(CP_ACP, 0, str, -1, NULL, 0);
++    if ((ret = malloc(len * sizeof(WCHAR)))) MultiByteToWideChar(CP_ACP, 0, str, -1, ret, len);
++    return ret;
++}
++
++DWORD WINAPI DsGetDcNameA(LPCSTR ComputerName, LPCSTR DomainName,
+  GUID* DomainGuid, LPCSTR SiteName, ULONG Flags,
+  PDOMAIN_CONTROLLER_INFOA *DomainControllerInfo)
+ {
+-    FIXME("(%s, %s, %s, %s, %08lx, %p): stub\n", debugstr_a(ComputerName),
+-     debugstr_a(AvoidDCName), debugstr_guid(DomainGuid),
+-     debugstr_a(SiteName), Flags, DomainControllerInfo);
+-    return ERROR_CALL_NOT_IMPLEMENTED;
++    WCHAR *computer = strdup_AtoW(ComputerName), *domain = strdup_AtoW(DomainName), *site = strdup_AtoW(SiteName);
++    DOMAIN_CONTROLLER_INFOW *infoW;
++    DOMAIN_CONTROLLER_INFOA *infoA;
++    DWORD ret;
++
++    TRACE("(%s, %s, %s, %s, %08lx, %p)\n", debugstr_a(ComputerName), debugstr_a(DomainName),
++          debugstr_guid(DomainGuid), debugstr_a(SiteName), Flags, DomainControllerInfo);
++
++    if (!DomainControllerInfo) ret = ERROR_INVALID_PARAMETER;
++    else if ((ComputerName && !computer) || (DomainName && !domain) || (SiteName && !site)) ret = ERROR_NOT_ENOUGH_MEMORY;
++    else
++    {
++        *DomainControllerInfo = NULL;
++        ret = DsGetDcNameW(computer, domain, DomainGuid, site, Flags, &infoW);
++    }
++    if (DomainControllerInfo && !ret)
++    {
++        const WCHAR *in[] = { infoW->DomainControllerName, infoW->DomainControllerAddress, infoW->DomainName,
++                              infoW->DnsForestName, infoW->DcSiteName, infoW->ClientSiteName };
++        DWORD i, size = sizeof(*infoA);
++        char *p;
++
++        for (i = 0; i < ARRAY_SIZE(in); i++)
++            if (in[i]) size += WideCharToMultiByte(CP_ACP, 0, in[i], -1, NULL, 0, NULL, NULL);
++        if (NetApiBufferAllocate(size, (void **)&infoA)) ret = ERROR_NOT_ENOUGH_MEMORY;
++        else
++        {
++            char **out[] = { &infoA->DomainControllerName, &infoA->DomainControllerAddress, &infoA->DomainName,
++                             &infoA->DnsForestName, &infoA->DcSiteName, &infoA->ClientSiteName };
++
++            infoA->DomainControllerAddressType = infoW->DomainControllerAddressType;
++            infoA->DomainGuid = infoW->DomainGuid;
++            infoA->Flags = infoW->Flags;
++            for (i = 0, p = (char *)(infoA + 1); i < ARRAY_SIZE(in); i++)
++            {
++                *out[i] = in[i] ? p : NULL;
++                if (in[i]) p += WideCharToMultiByte(CP_ACP, 0, in[i], -1, p, (char *)infoA + size - p, NULL, NULL);
++            }
++            *DomainControllerInfo = infoA;
++        }
++        NetApiBufferFree(infoW);
++    }
++    free(computer);
++    free(domain);
++    free(site);
++    return ret;
+ }
+ 
+ DWORD WINAPI DsGetSiteNameW(LPCWSTR ComputerName, LPWSTR *SiteName)
+ {
+-    FIXME("(%s, %p): stub\n", debugstr_w(ComputerName), SiteName);
+-    return ERROR_CALL_NOT_IMPLEMENTED;
++    DOMAIN_CONTROLLER_INFOW *info;
++    DWORD ret, size;
++
++    TRACE("(%s, %p)\n", debugstr_w(ComputerName), SiteName);
++
++    if (!SiteName) return ERROR_INVALID_PARAMETER;
++    *SiteName = NULL;
++
++    /* only the computers of a domain belong to a site */
++    if (DsGetDcNameW(ComputerName, NULL, NULL, NULL, 0, &info)) return ERROR_NO_SITENAME;
++    size = (lstrlenW(info->ClientSiteName) + 1) * sizeof(WCHAR);
++    if (!(ret = NetApiBufferAllocate(size, (void **)SiteName))) memcpy(*SiteName, info->ClientSiteName, size);
++    NetApiBufferFree(info);
++    return ret;
+ }
+ 
+ DWORD WINAPI DsGetSiteNameA(LPCSTR ComputerName, LPSTR *SiteName)
+ {
+-    FIXME("(%s, %p): stub\n", debugstr_a(ComputerName), SiteName);
+-    return ERROR_CALL_NOT_IMPLEMENTED;
++    DOMAIN_CONTROLLER_INFOA *info;
++    DWORD ret, size;
++
++    TRACE("(%s, %p)\n", debugstr_a(ComputerName), SiteName);
++
++    if (!SiteName) return ERROR_INVALID_PARAMETER;
++    *SiteName = NULL;
++
++    if (DsGetDcNameA(ComputerName, NULL, NULL, NULL, 0, &info)) return ERROR_NO_SITENAME;
++    size = strlen(info->ClientSiteName) + 1;
++    if (!(ret = NetApiBufferAllocate(size, (void **)SiteName))) memcpy(*SiteName, info->ClientSiteName, size);
++    NetApiBufferFree(info);
++    return ret;
+ }
+ 
+ DWORD WINAPI DsGetDcOpenA(LPCSTR domain, ULONG flags, LPCSTR site,

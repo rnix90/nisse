@@ -714,3 +714,25 @@ needed_by = "LabVIEW, every installer with 32-bit packages after such a one"
 test = "packaging/rpm/nisse-wine-engine/probes/msireg.c"
 engines = ["wine", "proton"]
 reviewed = "2026-12-31"
+
+[[patch]]
+file = "0065-netapi32-a-computer-without-a-domain.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs that ask for the network of a company are told that there is none, and not of a fault."
+needed_by = "LabVIEW, programs for companies"
+test = "packaging/rpm/nisse-wine-engine/probes/nodomain.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-31"
+
+[[patch]]
+file = "0066-mshtml-published-numbers-work-in-all-modes.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs that show a modern page in the old web control, and carry its description with them, can read and change it."
+needed_by = "LabVIEW, every program with a page that it reads by the numbers of the members"
+test = "tools/wine/tests/net/pagenumbers.cs"
+engines = ["wine", "proton"]
+reviewed = "2026-12-31"

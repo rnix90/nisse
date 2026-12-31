@@ -1,0 +1,191 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: mshtml: Let the published numbers of a page's members work in all modes.
+
+A program that has the description of MSHTML with it calls the members of a page by their numbers. From the mode of Internet Explorer 9 on, all
+such calls went to the script engine, which numbers members itself, from 1 on, and knew none of the published ones; and in the mode of 8 one of two
+numbers for getElementById was missing. On Windows the published numbers work in every mode, besides others that GetDispID gives in the newer ones.
+
+The numbers of the script engine get a range of their own outside of it, so that they are not mistaken for others.
+---
+--- a/dlls/mshtml/dispex.c
++++ b/dlls/mshtml/dispex.c
+@@ -70,6 +70,12 @@ typedef struct {
+ 
+ #define CALLFUNC_USE_TID 0x80000000u
+ 
++/* The same member from another interface, with another number. */
++typedef struct {
++    DISPID id;
++    DISPID known_as;
++} func_alias_t;
++
+ struct dispex_data_t {
+     const dispex_static_data_vtbl_t *vtbl;
+     dispex_static_data_t *desc;
+@@ -83,6 +89,8 @@ struct dispex_data_t {
+     DWORD name_cnt;
+     func_info_t **name_table;
+     DWORD func_disp_cnt;
++    DWORD alias_cnt;
++    func_alias_t *aliases;
+ 
+     struct list entry;
+ };
+@@ -122,6 +130,11 @@ struct dispex_dynamic_data_t {
+ #define DISPID_DYNPROP_0    0x50000000
+ #define DISPID_DYNPROP_MAX  0x5fffffff
+ 
++/* The script engine numbers the members of an object from 1 on. For everybody else these numbers begin here, so that
++ * none is taken for one of those that MSHTML publishes, which stay valid in every mode. */
++#define DISPID_SCRIPT_0     0x40000000
++#define DISPID_SCRIPT_MAX   0x4fffffff
++
+ #define FDEX_VERSION_MASK 0xf0000000
+ 
+ static ITypeLib *typelib, *typelib_private;
+@@ -223,6 +236,7 @@ void release_typelib(void)
+ 
+         free(iter->funcs);
+         free(iter->name_table);
++        free(iter->aliases);
+         free(iter);
+     }
+ 
+@@ -284,6 +298,23 @@ static BOOL is_arg_type_supported(VARTYPE vt)
+     return FALSE;
+ }
+ 
++static void add_func_alias(dispex_data_t *data, DISPID id, DISPID known_as)
++{
++    func_alias_t *aliases;
++    unsigned i;
++
++    for(i = 0; i < data->alias_cnt; i++) {
++        if(data->aliases[i].id == id)
++            return;
++    }
++
++    if(!(aliases = realloc(data->aliases, (data->alias_cnt + 1) * sizeof(*aliases))))
++        return;
++    aliases[data->alias_cnt].id = id;
++    aliases[data->alias_cnt++].known_as = known_as;
++    data->aliases = aliases;
++}
++
+ static void add_func_info(dispex_data_t *data, tid_t tid, const FUNCDESC *desc, ITypeInfo *dti, const dispex_hook_t *hook)
+ {
+     func_info_t *info;
+@@ -305,6 +336,8 @@ static void add_func_info(dispex_data_t *data, tid_t tid, const FUNCDESC *desc,
+     for(info = data->funcs; info < data->funcs+data->func_cnt; info++) {
+         if(info->id == desc->memid || !wcscmp(info->name, name)) {
+             if(info->tid != tid) {
++                if(info->id != desc->memid)
++                    add_func_alias(data, desc->memid, info->id);
+                 SysFreeString(name);
+                 return; /* Duplicated in other interface */
+             }
+@@ -586,6 +619,8 @@ static dispex_data_t *preprocess_dispex_data(dispex_static_data_t *desc, compat_
+     data->is_prototype = is_prototype;
+     data->func_cnt = 0;
+     data->func_disp_cnt = 0;
++    data->alias_cnt = 0;
++    data->aliases = NULL;
+     data->func_size = 16;
+     data->name_cnt = 0;
+     data->funcs = calloc(data->func_size, sizeof(func_info_t));
+@@ -2229,6 +2264,16 @@ HRESULT dispex_get_id(DispatchEx *dispex, const WCHAR *name, DWORD flags, DISPID
+     return S_OK;
+ }
+ 
++static inline DISPID script_id_to_dispid(DISPID id)
++{
++    return id > 0 ? DISPID_SCRIPT_0 + id : id;
++}
++
++static inline BOOL is_script_dispid(DISPID id)
++{
++    return DISPID_SCRIPT_0 <= id && id <= DISPID_SCRIPT_MAX;
++}
++
+ static HRESULT WINAPI DispatchEx_GetDispID(IWineJSDispatchHost *iface, BSTR bstrName, DWORD grfdex, DISPID *pid)
+ {
+     DispatchEx *This = impl_from_IWineJSDispatchHost(iface);
+@@ -2240,8 +2285,12 @@ static HRESULT WINAPI DispatchEx_GetDispID(IWineJSDispatchHost *iface, BSTR bstr
+ 
+     if(!ensure_real_info(This))
+         return E_OUTOFMEMORY;
+-    if(This->jsdisp)
+-        return IWineJSDispatch_GetDispID(This->jsdisp, bstrName, grfdex, pid);
++    if(This->jsdisp) {
++        HRESULT hres = IWineJSDispatch_GetDispID(This->jsdisp, bstrName, grfdex, pid);
++        if(SUCCEEDED(hres))
++            *pid = script_id_to_dispid(*pid);
++        return hres;
++    }
+     return dispex_get_id(This, bstrName, grfdex, pid);
+ }
+ 
+@@ -2399,8 +2448,24 @@ static HRESULT WINAPI DispatchEx_InvokeEx(IWineJSDispatchHost *iface, DISPID id,
+     if(!ensure_real_info(This))
+         return E_OUTOFMEMORY;
+ 
+-    if(This->jsdisp)
+-        return IWineJSDispatch_InvokeEx(This->jsdisp, id, lcid, wFlags, pdp, pvarRes, pei, pspCaller);
++    if(This->jsdisp) {
++        if(is_script_dispid(id))
++            return IWineJSDispatch_InvokeEx(This->jsdisp, id - DISPID_SCRIPT_0, lcid, wFlags, pdp, pvarRes, pei, pspCaller);
++        if(id == DISPID_VALUE)
++            return IWineJSDispatch_InvokeEx(This->jsdisp, id, lcid, wFlags, pdp, pvarRes, pei, pspCaller);
++    }
++
++    if(get_dispid_type(id) == DISPEXPROP_BUILTIN && !bsearch(&id, This->info->funcs, This->info->func_cnt,
++                                                             sizeof(This->info->funcs[0]), dispid_cmp)) {
++        unsigned i;
++
++        for(i = 0; i < This->info->alias_cnt; i++) {
++            if(This->info->aliases[i].id == id) {
++                id = This->info->aliases[i].known_as;
++                break;
++            }
++        }
++    }
+ 
+     switch(wFlags) {
+     case DISPATCH_PROPERTYGET:
+@@ -2501,8 +2566,8 @@ static HRESULT WINAPI DispatchEx_DeleteMemberByDispID(IWineJSDispatchHost *iface
+ 
+     if(!ensure_real_info(This))
+         return E_OUTOFMEMORY;
+-    if(This->jsdisp)
+-        return IWineJSDispatch_DeleteMemberByDispID(This->jsdisp, id);
++    if(This->jsdisp && is_script_dispid(id))
++        return IWineJSDispatch_DeleteMemberByDispID(This->jsdisp, id - DISPID_SCRIPT_0);
+     return dispex_prop_delete(This, id);
+ }
+ 
+@@ -2573,8 +2638,8 @@ static HRESULT WINAPI DispatchEx_GetMemberName(IWineJSDispatchHost *iface, DISPI
+ 
+     if(!ensure_real_info(This))
+         return E_OUTOFMEMORY;
+-    if(This->jsdisp)
+-        return IWineJSDispatch_GetMemberName(This->jsdisp, id, pbstrName);
++    if(This->jsdisp && is_script_dispid(id))
++        return IWineJSDispatch_GetMemberName(This->jsdisp, id - DISPID_SCRIPT_0, pbstrName);
+     return dispex_prop_name(This, id, pbstrName);
+ }
+ 
+@@ -2649,8 +2714,12 @@ static HRESULT WINAPI DispatchEx_GetNextDispID(IWineJSDispatchHost *iface, DWORD
+ 
+     if(!ensure_real_info(This))
+         return E_OUTOFMEMORY;
+-    if(This->jsdisp)
+-        return IWineJSDispatch_GetNextDispID(This->jsdisp, grfdex, id, pid);
++    if(This->jsdisp) {
++        HRESULT hres = IWineJSDispatch_GetNextDispID(This->jsdisp, grfdex, is_script_dispid(id) ? id - DISPID_SCRIPT_0 : id, pid);
++        if(hres == S_OK)
++            *pid = script_id_to_dispid(*pid);
++        return hres;
++    }
+     return dispex_next_id(This, id, FALSE, pid);
+ }
+ 

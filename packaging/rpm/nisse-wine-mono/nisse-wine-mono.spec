@@ -29,6 +29,8 @@ Source5:        oledb.make
 Source6:        oledb-texts.py
 Source7:        OleDbFormat.cs
 Source8:        OleDbForwards.cs
+Source9:        directory.make
+Source10:       directory.cs
 Patch1:         0001-cominterop-ref-interfaces-go-both-ways.patch
 Patch2:         0002-assembly-windows-runtime-types-come-from-one-library.patch
 Patch3:         0003-metadata-compare-custom-modifiers-without-loading.patch
@@ -46,6 +48,10 @@ Patch14:        0014-PresentationNative-break-lines-by-the-widths-that-are-drawn
 Patch15:        0015-System.ServiceProcess-how-a-service-is-started.patch
 Patch16:        0016-corlib-the-evidence-of-an-assembly.patch
 Patch17:        0017-corlib-a-culture-that-was-serialized.patch
+Patch18:        0018-System.DirectoryServices-are-Microsofts-own-libraries.patch
+Patch19:        0019-cominterop-events-of-COM-without-a-library.patch
+Patch20:        0020-cominterop-interfaces-that-can-only-be-called-late.patch
+Patch21:        0021-cominterop-release-in-the-thread-of-the-object.patch
 BuildArch:      noarch
 ExclusiveArch:  x86_64 noarch
 
@@ -73,6 +79,9 @@ mkdir oledb
 tar -C oledb --strip-components=1 -xzf %{SOURCE4} corefx-3.1.32/LICENSE.TXT corefx-3.1.32/src/System.Data.OleDb/src corefx-3.1.32/src/Common/src/Interop/Windows/Interop.Libraries.cs \
     corefx-3.1.32/src/Common/src/System/Data/Common/MultipartIdentifier.cs
 cp -p %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} oledb/
+mkdir directory
+tar -C directory --strip-components=1 -xzf %{SOURCE4} corefx-3.1.32/src/System.DirectoryServices/src corefx-3.1.32/src/System.DirectoryServices.Protocols/src
+cp -p %{SOURCE9} %{SOURCE10} directory/
 %autopatch -p1
 mkdir winrt
 cp -p %{SOURCE1} %{SOURCE2} %{SOURCE3} winrt/
@@ -97,6 +106,8 @@ find %{buildroot}%{monodir} \( -name '*.dbg' -o -name '*.pdb' -o -name '*.debug'
 * Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.3.0-4
 - Dates and numbers keep their language when parts of a program hand them to each other (N-927p)
 - Libraries can ask who signed a program (N-927p)
+- Programs can ask for the network of a company, and are told when there is none (N-927p)
+- Programs hear the events of Office and of web pages, call what can only be called by number, and let go of such objects (N-927p)
 
 * Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.3.0-3
 - Texts in programs made with WPF keep their last word (N-927p)

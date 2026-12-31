@@ -1,0 +1,148 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: cominterop: Release objects of COM in the thread that they belong to.
+
+An object that was made in a thread that is an apartment of its own, while no message loop of Windows Forms or WPF was running, was released by the
+thread of the finalizers. A page crashed then, during the run and at the end of a program. Such objects wait now until their thread makes another
+one, or waits for the finalizers, which programs do to be rid of them. And an object that was never cast to an interface is released at all.
+
+Test: pageend.cs in tools/wine/tests/net.
+---
+--- a/mono/mcs/class/corlib/System/__ComObject.cs
++++ b/mono/mcs/class/corlib/System/__ComObject.cs
+@@ -35,6 +35,7 @@
+ #if !FULL_AOT_RUNTIME && !DISABLE_REMOTING
+ using Mono.Interop;
+ using System.Collections;
++using System.Collections.Generic;
+ using System.Runtime.InteropServices;
+ using System.Runtime.CompilerServices;
+ using System.Threading;
+@@ -66,6 +67,44 @@
+ 		// keep a reference to the proxy so it doesn't get garbage collected before the RCW
+ 		ComInteropProxy proxy;
+ 
++		// A thread that is an apartment of its own for COM.  Only it may call its objects, also to release them, and those that
++		// have no other way back to it wait here until it comes by.
++		sealed class Apartment
++		{
++			readonly List<__ComObject> waiting = new List<__ComObject> ();
++
++			internal void Add (__ComObject o)
++			{
++				lock (waiting)
++					waiting.Add (o);
++			}
++
++			internal void Release ()
++			{
++				__ComObject[] all;
++				lock (waiting) {
++					if (waiting.Count == 0)
++						return;
++					all = waiting.ToArray ();
++					waiting.Clear ();
++				}
++				foreach (var o in all)
++					o.ReleaseInterfaces ();
++			}
++		}
++
++		[ThreadStatic]
++		static Apartment current;
++
++		Apartment apartment;
++
++		// Releases what waits for the current thread
++		internal static void ReleaseWaiting ()
++		{
++			if (current != null)
++				current.Release ();
++		}
++
+ 		[MethodImplAttribute (MethodImplOptions.InternalCall)]
+ 		internal static extern __ComObject CreateRCW (Type t);
+ 
+@@ -74,7 +113,7 @@
+ 
+ 		~__ComObject ()
+ 		{	
+-			if (hash_table != IntPtr.Zero) {
++			if (iunknown != IntPtr.Zero) {
+ 				if (synchronization_context != null) {
+ 					try {
+ 						synchronization_context.Post ((state) => ReleaseInterfaces (), this);
+@@ -94,6 +133,8 @@
+ 						// the COM object in the finalizer thread.
+ 					}
+ 				}
++				else if (apartment != null)
++					apartment.Add (this);
+ 				else
+ 					ReleaseInterfaces ();
+ 			}
+@@ -159,6 +200,9 @@
+ 			// Only synchronization_context if thread is STA.
+ 			if (Thread.CurrentThread.GetApartmentState() != ApartmentState.STA)
+ 				return;
++
++			apartment = current ?? (current = new Apartment ());
++			apartment.Release ();
+ 			
+ 			synchronization_context = SynchronizationContext.Current;
+ 
+--- a/mono/mcs/class/referencesource/mscorlib/system/gc.cs
++++ b/mono/mcs/class/referencesource/mscorlib/system/gc.cs
+@@ -407,7 +407,16 @@
+ 
+ #if MONO
+         [MethodImplAttribute (MethodImplOptions.InternalCall)]
+-        public extern static void WaitForPendingFinalizers ();
++        extern static void WaitForPendingFinalizersInternal ();
++
++        public static void WaitForPendingFinalizers ()
++        {
++            WaitForPendingFinalizersInternal ();
++#if !FULL_AOT_RUNTIME && !DISABLE_REMOTING && !DISABLE_COM
++            // programs do this to be rid of their objects of COM
++            __ComObject.ReleaseWaiting ();
++#endif
++        }
+ #else
+         [System.Security.SecurityCritical]  // auto-generated
+         [ResourceExposure(ResourceScope.None)]
+--- a/mono/mono/metadata/cominterop.c
++++ b/mono/mono/metadata/cominterop.c
+@@ -2460,7 +2460,8 @@
+ mono_System_ComObject_ReleaseInterfaces (MonoComObjectHandle obj)
+ {
+ 	g_assert (!MONO_HANDLE_IS_NULL (obj));
+-	if (!MONO_HANDLE_GETVAL (obj, itf_hash))
++	/* an object that was asked for no interface yet has no table of them, but is to be released too */
++	if (!MONO_HANDLE_GETVAL (obj, iunknown))
+ 		return;
+ 
+ 	mono_cominterop_lock ();
+@@ -2470,8 +2471,10 @@
+ 		g_hash_table_remove (rcw_hash, MONO_HANDLE_GETVAL (obj, iunknown));
+ 	}
+ 
+-	g_hash_table_foreach_remove (MONO_HANDLE_GETVAL (obj, itf_hash), cominterop_rcw_interface_finalizer, NULL);
+-	g_hash_table_destroy (MONO_HANDLE_GETVAL (obj, itf_hash));
++	if (MONO_HANDLE_GETVAL (obj, itf_hash)) {
++		g_hash_table_foreach_remove (MONO_HANDLE_GETVAL (obj, itf_hash), cominterop_rcw_interface_finalizer, NULL);
++		g_hash_table_destroy (MONO_HANDLE_GETVAL (obj, itf_hash));
++	}
+ 	mono_IUnknown_Release (MONO_HANDLE_GETVAL (obj, iunknown));
+ 	MONO_HANDLE_SETVAL (obj, iunknown, MonoIUnknown*, NULL);
+ 	MONO_HANDLE_SETVAL (obj, itf_hash, GHashTable*, NULL);
+--- a/mono/mono/metadata/icall-def.h
++++ b/mono/mono/metadata/icall-def.h
+@@ -343,7 +343,7 @@
+ NOHANDLES(ICALL(GC_1, "GetTotalMemory", ves_icall_System_GC_GetTotalMemory))
+ NOHANDLES(ICALL(GC_2, "InternalCollect", ves_icall_System_GC_InternalCollect))
+ NOHANDLES(ICALL(GC_4a, "RecordPressure", ves_icall_System_GC_RecordPressure))
+-NOHANDLES(ICALL(GC_6, "WaitForPendingFinalizers", ves_icall_System_GC_WaitForPendingFinalizers))
++NOHANDLES(ICALL(GC_6, "WaitForPendingFinalizersInternal", ves_icall_System_GC_WaitForPendingFinalizers))
+ HANDLES(GC_6b, "_ReRegisterForFinalize", ves_icall_System_GC_ReRegisterForFinalize, void, 1, (MonoObject))
+ HANDLES(GC_7, "_SuppressFinalize", ves_icall_System_GC_SuppressFinalize, void, 1, (MonoObject))
+ HANDLES(GC_9, "get_ephemeron_tombstone", ves_icall_System_GC_get_ephemeron_tombstone, MonoObject, 0, ())

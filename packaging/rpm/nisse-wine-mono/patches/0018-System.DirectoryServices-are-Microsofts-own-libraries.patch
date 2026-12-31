@@ -1,0 +1,18 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: System.DirectoryServices: Use Microsoft's own libraries.
+
+Mono has most of System.DirectoryServices.ActiveDirectory, and much of System.DirectoryServices.Protocols, only by name: a program that asked
+which network its computer belongs to got NotImplementedException, and not that there is none, which it was ready for. The sign-in of LabVIEW
+stopped there. Microsoft's libraries for newer versions of .NET (dotnet/corefx, MIT) are built here for this one (directory/) and take their
+places in the package. What Microsoft did not publish, the DSML part of Protocols, had only names in Mono.
+
+Test: nodomain.cs in tools/wine/tests/net.
+---
+--- a/GNUmakefile
++++ b/GNUmakefile
+@@ -200,4 +200,5 @@
+ include system-speech.make
+ include winrt/winrt.make
+ include oledb/oledb.make
++include directory/directory.make
+ include support.make

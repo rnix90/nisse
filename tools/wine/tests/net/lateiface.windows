@@ -1,0 +1,122 @@
+a dictionary
+  how it compares: How Binary
+  compare as text: String done
+  now: How Text
+  add: String done
+  add again: COMException 800a01c9
+  how many: Int32 1
+  is there: Boolean True
+  is there in capitals: Boolean True
+  another is not: Boolean False
+  item: Int32 1
+  set it: String done
+  item: String z
+  set another: String done
+  item that is nothing: null
+  keys: Object[] String a,String b
+  items: Object[] String z,null
+  the key is still: String a
+  compare otherwise with things in it: COMException 800a0005
+  a key that is nothing: String done
+  how many: Int32 3
+  remove all: String done
+  how many: Int32 0
+with other types
+  add: String done
+  add by reference: String done
+  after it: String r8
+  a property called as a method: COMException 80020003
+ Int32 7
+  as a number: Int32 7
+  as a short number: Int16 7
+  as a text: String 7
+  as a date: DateTime 01/06/1900 00:00:00
+  as yes or no: Boolean True
+ String not a number
+  as a number: InvalidCastException 80004002
+  as a short number: InvalidCastException 80004002
+  as a text: String not a number
+  as a date: InvalidCastException 80004002
+  as yes or no: InvalidCastException 80004002
+ String 12
+  as a number: Int32 12
+  as a short number: Int16 12
+  as a text: String 12
+  as a date: InvalidCastException 80004002
+  as yes or no: Boolean True
+ null
+  as a number: RemotingException 8013150b
+  as a short number: RemotingException 8013150b
+  as a text: null
+  as a date: RemotingException 8013150b
+  as yes or no: RemotingException 8013150b
+ Int32 100000
+  as a number: Int32 100000
+  as a short number: OverflowException 80131516
+  as a text: String 100000
+  as a date: DateTime 10/14/2173 00:00:00
+  as yes or no: Boolean True
+ Boolean True
+  as a number: Int32 -1
+  as a short number: Int16 -1
+  as a text: String True
+  as a date: DateTime 12/29/1899 00:00:00
+  as yes or no: Boolean True
+ Double 2.5
+  as a number: Int32 2
+  as a short number: Int16 2
+  as a text: String 2.5
+  as a date: DateTime 01/01/1900 12:00:00
+  as yes or no: Boolean True
+ DateTime 12/31/2026 00:00:00
+  as a number: Int32 46387
+  as a short number: OverflowException 80131516
+  as a text: String 12/31/2026
+  as a date: DateTime 12/31/2026 00:00:00
+  as yes or no: Boolean True
+ DBNull 
+  as a number: InvalidCastException 80004002
+  as a short number: InvalidCastException 80004002
+  as a text: null
+  as a date: InvalidCastException 80004002
+  as yes or no: InvalidCastException 80004002
+ an object of COM
+  as a number: InvalidCastException 80004002
+  as a short number: InvalidCastException 80004002
+  as a text: InvalidCastException 80004002
+  as a date: InvalidCastException 80004002
+  as yes or no: InvalidCastException 80004002
+  set a number: String done
+  it is: Int32 5
+  the count, long: Int64 4
+  short: Int16 4
+  a text: String 4
+  with a point: Double 4
+  as it is: Int32 4
+without numbers
+  the count: Int32 4
+  is there: Boolean True
+  no such name: COMException 80020006
+  no such number: COMException 80020003
+  too few arguments: TargetParameterCountException 8002000e
+  yes or no as a number: Int32 -1
+with an HRESULT
+  add: RemotingException 8013150b
+  add again: COMException 800a01c9
+  the count: COMException 80020003
+  in an argument: COMException 80020003
+an interface it does not have
+  ask: InvalidCastException 80004002
+by reflection
+  the count: Int32 5
+a page
+  write by name: String done
+  close: String done
+  title: String one
+  set it: String done
+  title: String two
+  body: String BODY
+  a paragraph: String P
+  what it is in: String BODY
+  none: null
+  a new one: String B
