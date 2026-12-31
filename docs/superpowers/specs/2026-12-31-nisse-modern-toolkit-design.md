@@ -42,3 +42,15 @@ Every other program with such windows ends the same way: programs from the Micro
 ## Rules
 
 Those of the Wine fork stand: only open sources and published descriptions, nothing from inside Microsoft's files, nothing of the packages that are not open goes into nisse. Each part has a test with Windows' answers.
+
+## Log
+
+**2026-12-31, step 1.** `Install iCUE.exe --quiet` makes its window all the same, so it does not help. iCUE 4.33.138 is a whole package (MSI, from Corsair's server, checksum as in Microsoft's winget catalog) and is being
+installed in the workshop to see whether iCUE and its services run.
+
+**2026-12-31, step 3, looked at beforehand** because it is the largest risk (`tools/wine/xaml/compare_winmd.cs`, WinUI 2.7.2 against the description of Windows 11 22H2): of 875 classes in Windows' toolkit 736 are in the
+open code (compared by name only; the members were compared for the interfaces); what is missing is mostly ink, maps, camera and media. Of 2,134 interfaces 1,229 are the same and 169 have all of Windows' members and more; 57 differ and 679 are not there,
+mostly the later versions of an interface (`I...2`, `I...3`), which WinUI joined into one.
+
+**2026-12-31, step 2.** The generated code is in the repository, so the generator is not needed to begin. With small changes to the headers of llvm-mingw (`tools/wine/xaml/compat`), a first sample of 108 files gets through all
+headers of Windows and stops at `microsoft.ui.input.h`: the first of the parts that are not open.

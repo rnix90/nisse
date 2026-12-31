@@ -18,7 +18,7 @@ Test: comevents.cs in tools/wine/tests/net.
  
  System.Runtime.InteropServices.WindowsRuntime/DesignerNamespaceResolveEventArgs.cs
  System.Runtime.InteropServices.WindowsRuntime/NamespaceResolveEventArgs.cs
-@@ -1288,7 +1287,12 @@
+@@ -1288,6 +1287,10 @@
  ../../../external/corefx/src/Common/src/CoreLib/System/Runtime/InteropServices/CharSet.cs
  ../../../external/corert/src/System.Private.Interop/src/Shared/ComException.cs
  ../../../external/corert/src/System.Private.Interop/src/System/Runtime/InteropServices/ComMemberType.cs
@@ -27,10 +27,8 @@ Test: comevents.cs in tools/wine/tests/net.
 +../referencesource/mscorlib/system/runtime/interopservices/ComEventsMethod.cs
 +../referencesource/mscorlib/system/runtime/interopservices/ComEventsSink.cs
  ../referencesource/mscorlib/system/runtime/interopservices/criticalhandle.cs
-+../referencesource/mscorlib/system/runtime/interopservices/NativeMethods.cs
  ../../../external/corert/src/System.Private.Interop/src/System/Runtime/InteropServices/CurrencyWrapper.cs
  ../referencesource/mscorlib/system/runtime/interopservices/dispatchwrapper.cs
- ../../../external/corert/src/System.Private.Interop/src/System/Runtime/InteropServices/ErrorWrapper.cs
 --- a/mono/mcs/class/corlib/System.Runtime.InteropServices/Marshal.cs
 +++ b/mono/mcs/class/corlib/System.Runtime.InteropServices/Marshal.cs
 @@ -449,17 +449,49 @@
@@ -88,6 +86,36 @@ Test: comevents.cs in tools/wine/tests/net.
  			return GetComInterfaceForObject ((object)o, typeof (T));
 --- a/mono/mcs/class/referencesource/mscorlib/system/runtime/interopservices/ComEventsSink.cs
 +++ b/mono/mcs/class/referencesource/mscorlib/system/runtime/interopservices/ComEventsSink.cs
+@@ -21,7 +21,7 @@
+ 
+     // see code:ComEventsHelper#ComEventsArchitecture
+     [System.Security.SecurityCritical]
+-    internal class ComEventsSink : NativeMethods.IDispatch, ICustomQueryInterface
++    internal class ComEventsSink : ComEventsNative.IDispatch, ICustomQueryInterface
+     {
+ #region private fields
+ 
+@@ -119,17 +119,17 @@
+ #region IDispatch Members
+ 
+         [System.Security.SecurityCritical]
+-        void NativeMethods.IDispatch.GetTypeInfoCount(out uint pctinfo) {
++        void ComEventsNative.IDispatch.GetTypeInfoCount(out uint pctinfo) {
+             pctinfo = 0;
+         }
+ 
+         [System.Security.SecurityCritical]
+-        void NativeMethods.IDispatch.GetTypeInfo(uint iTInfo, int lcid, out IntPtr info) {
++        void ComEventsNative.IDispatch.GetTypeInfo(uint iTInfo, int lcid, out IntPtr info) {
+             throw new NotImplementedException();
+         }
+ 
+         [System.Security.SecurityCritical]
+-        void NativeMethods.IDispatch.GetIDsOfNames(ref Guid iid, string[] names, uint cNames, int lcid, int[] rgDispId) {
++        void ComEventsNative.IDispatch.GetIDsOfNames(ref Guid iid, string[] names, uint cNames, int lcid, int[] rgDispId) {
+             throw new NotImplementedException();
+         }
+ 
 @@ -137,6 +137,54 @@
          private const VarEnum VT_TYPEMASK = (VarEnum) 0x0fff;
          private const VarEnum VT_BYREF_TYPEMASK = VT_TYPEMASK | VarEnum.VT_BYREF;
@@ -143,7 +171,7 @@ Test: comevents.cs in tools/wine/tests/net.
          private static unsafe Variant *GetVariant(Variant *pSrc)
          {
              if (pSrc->VariantType == VT_BYREF_VARIANT)
-@@ -153,6 +201,11 @@
+@@ -153,8 +201,13 @@
              return pSrc;
          }
  
@@ -153,8 +181,11 @@ Test: comevents.cs in tools/wine/tests/net.
 +#endif
 +
          [System.Security.SecurityCritical]
-         unsafe void NativeMethods.IDispatch.Invoke(
+-        unsafe void NativeMethods.IDispatch.Invoke(
++        unsafe void ComEventsNative.IDispatch.Invoke(
              int dispid, 
+             ref Guid riid, 
+             int lcid, 
 @@ -185,10 +238,10 @@
                  pos = pNamedArgs[i];
                  
@@ -204,6 +235,62 @@ Test: comevents.cs in tools/wine/tests/net.
              }
          }
  
+@@ -240,8 +301,8 @@
+         [System.Security.SecurityCritical]
+         CustomQueryInterfaceResult ICustomQueryInterface.GetInterface(ref Guid iid, out IntPtr ppv) {
+             ppv = IntPtr.Zero;
+-            if (iid == this._iidSourceItf || iid == typeof(NativeMethods.IDispatch).GUID) {
+-                ppv = Marshal.GetComInterfaceForObject(this, typeof(NativeMethods.IDispatch), CustomQueryInterfaceMode.Ignore);
++            if (iid == this._iidSourceItf || iid == typeof(ComEventsNative.IDispatch).GUID) {
++                ppv = Marshal.GetComInterfaceForObject(this, typeof(ComEventsNative.IDispatch), CustomQueryInterfaceMode.Ignore);
+                 return CustomQueryInterfaceResult.Handled;
+             }
+             else if (iid == IID_IManagedObject)
+@@ -287,4 +348,44 @@
+ 
+ #endregion
+     };
++
++    // from NativeMethods.cs, which is not used for its name
++    internal static class ComEventsNative {
++        [
++        System.Security.SuppressUnmanagedCodeSecurity,
++        ComImport,
++        InterfaceType(ComInterfaceType.InterfaceIsIUnknown),
++        Guid("00020400-0000-0000-C000-000000000046")
++        ]
++        internal interface IDispatch {
++
++            [System.Security.SecurityCritical]
++            void GetTypeInfoCount(out uint pctinfo);
++
++            [System.Security.SecurityCritical]
++            void GetTypeInfo(uint iTInfo, int lcid, out IntPtr info);
++
++            [System.Security.SecurityCritical]
++            void GetIDsOfNames(
++                ref Guid iid,
++                [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPWStr, SizeParamIndex = 2)]
++                string[] names,
++                uint cNames,
++                int lcid,
++                [Out]
++                [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.I4, SizeParamIndex = 2)]
++                int[] rgDispId);
++
++            [System.Security.SecurityCritical]
++            void Invoke(
++                int dispIdMember,
++                ref Guid riid,
++                int lcid,
++                ComTypes.INVOKEKIND wFlags,
++                ref ComTypes.DISPPARAMS pDispParams,
++                IntPtr pvarResult,
++                IntPtr pExcepInfo,
++                IntPtr puArgErr);
++        }
++    }
+ }
 --- a/mono/mcs/class/System.Core/common_System.Core.dll.sources
 +++ b/mono/mcs/class/System.Core/common_System.Core.dll.sources
 @@ -86,7 +86,7 @@
