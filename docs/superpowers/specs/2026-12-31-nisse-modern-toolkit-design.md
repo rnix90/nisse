@@ -1,6 +1,6 @@
 # The modern Windows toolkit (XAML Islands) for nisse's Wine: the plan
 
-Ledger: N-927t. State: waits for Bert's yes. Asked for by Bert on 2026-12-31 ("Start on iCUE instead").
+Ledger: N-927t. **Approved, all steps (Bert, 2026-12-31).** Asked for by Bert on 2026-12-31 ("Start on iCUE instead").
 
 ## Why
 
