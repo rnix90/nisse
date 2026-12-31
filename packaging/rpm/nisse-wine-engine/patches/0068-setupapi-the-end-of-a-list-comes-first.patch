@@ -1,0 +1,107 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: setupapi: Look for the end of a list of devices before the structure is checked.
+
+SetupDiEnumDeviceInterfaces and SetupDiEnumDeviceInfo refused a structure without its size at once, with an error that says so. On Windows the end of
+the list comes first: past it the answer is ERROR_NO_MORE_ITEMS, whatever the structure is like. The installer of Corsair iCUE asks without a size until it
+gets that answer, and went on without end. The structure is also left as it was when there is nothing to put in it.
+---
+--- a/dlls/setupapi/devinst.c
++++ b/dlls/setupapi/devinst.c
+@@ -1589,22 +1589,20 @@ BOOL WINAPI DECLSPEC_HOTPATCH SetupDiEnumDeviceInfo(HDEVINFO devinfo, DWORD inde
+     if (!(set = get_device_set(devinfo)))
+         return FALSE;
+ 
+-    if (!device_data)
+-    {
+-        SetLastError(ERROR_INVALID_PARAMETER);
+-        return FALSE;
+-    }
+-
+-    if (device_data->cbSize != sizeof(SP_DEVINFO_DATA))
+-    {
+-        SetLastError(ERROR_INVALID_USER_BUFFER);
+-        return FALSE;
+-    }
+-
+     LIST_FOR_EACH_ENTRY(device, &set->devices, struct device, entry)
+     {
+         if (i++ == index)
+         {
++            if (!device_data)
++            {
++                SetLastError(ERROR_INVALID_PARAMETER);
++                return FALSE;
++            }
++            if (device_data->cbSize != sizeof(SP_DEVINFO_DATA))
++            {
++                SetLastError(ERROR_INVALID_USER_BUFFER);
++                return FALSE;
++            }
+             copy_device_data(device_data, device);
+             return TRUE;
+         }
+@@ -2387,6 +2385,22 @@ BOOL WINAPI SetupDiDeleteDeviceInterfaceRegKey(HDEVINFO devinfo,
+     return TRUE;
+ }
+ 
++static BOOL get_enumerated_iface(SP_DEVICE_INTERFACE_DATA *data, const struct device_iface *iface)
++{
++    if (!data)
++    {
++        SetLastError(ERROR_INVALID_PARAMETER);
++        return FALSE;
++    }
++    if (data->cbSize != sizeof(*data))
++    {
++        SetLastError(ERROR_INVALID_USER_BUFFER);
++        return FALSE;
++    }
++    copy_device_iface_data(data, iface);
++    return TRUE;
++}
++
+ /***********************************************************************
+  *		SetupDiEnumDeviceInterfaces (SETUPAPI.@)
+  *
+@@ -2422,16 +2436,7 @@ BOOL WINAPI SetupDiEnumDeviceInterfaces(HDEVINFO devinfo,
+     TRACE("devinfo %p, device_data %p, class %s, index %lu, iface_data %p.\n",
+             devinfo, device_data, debugstr_guid(class), index, iface_data);
+ 
+-    if (!iface_data || iface_data->cbSize != sizeof(SP_DEVICE_INTERFACE_DATA))
+-    {
+-        SetLastError(ERROR_INVALID_PARAMETER);
+-        return FALSE;
+-    }
+-
+-    /* In case application fails to check return value, clear output */
+-    memset(iface_data, 0, sizeof(*iface_data));
+-    iface_data->cbSize = sizeof(SP_DEVICE_INTERFACE_DATA);
+-
++    /* The end of the list comes before iface_data is looked at. Programs rely on it, that ask with a structure without a size. */
+     if (device_data)
+     {
+         if (!(device = get_device(devinfo, device_data)))
+@@ -2442,10 +2447,7 @@ BOOL WINAPI SetupDiEnumDeviceInterfaces(HDEVINFO devinfo,
+             if (IsEqualGUID(&iface->class, class))
+             {
+                 if (i == index)
+-                {
+-                    copy_device_iface_data(iface_data, iface);
+-                    return TRUE;
+-                }
++                    return get_enumerated_iface(iface_data, iface);
+                 i++;
+             }
+         }
+@@ -2462,10 +2464,7 @@ BOOL WINAPI SetupDiEnumDeviceInterfaces(HDEVINFO devinfo,
+                 if (IsEqualGUID(&iface->class, class))
+                 {
+                     if (i == index)
+-                    {
+-                        copy_device_iface_data(iface_data, iface);
+-                        return TRUE;
+-                    }
++                        return get_enumerated_iface(iface_data, iface);
+                     i++;
+                 }
+             }

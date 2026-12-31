@@ -1,0 +1,26 @@
+interfaces, a list with nothing in it
+  asked well: 0, error 103, size as it was, flags as they were
+  without a size: 0, error 103, size as it was, flags as they were
+  with a wrong size: 0, error 103, size as it was, flags as they were
+  without a structure: 0, error 103, size as it was, flags as they were
+  without a class: 0, error 103, size as it was, flags as they were
+  no list: 0, error 6, size as it was, flags as they were
+  no list, without a size: 0, error 6, size as it was, flags as they were
+there are adapters: yes
+interfaces, a list with some
+  the first: 1, error 0, size as it was, flags changed
+  the first, without a size: 0, error 6f8, size as it was, flags as they were
+  the first, without a structure: 0, error 57, size as it was, flags as they were
+  after the last: 0, error 103, size as it was, flags as they were
+  after the last, without a size: 0, error 103, size as it was, flags as they were
+  after the last, without a structure: 0, error 103, size as it was, flags as they were
+  of the device, the first: 1, error 0, size as it was, flags changed
+  of the device, the first, without a size: 0, error 6f8, size as it was, flags as they were
+  of the device, after the last, without a size: 0, error 103, size as it was, flags as they were
+devices, a list with some
+  the first: 1, error 0, size as it was, number changed
+  the first, without a size: 0, error 6f8, size as it was, number as it was
+  after the last: 0, error 103, size as it was, number as it was
+  after the last, without a size: 0, error 103, size as it was, number as it was
+  after the last, without a structure: 0, error 103, size as it was, number as it was
+  no list, without a size: 0, error 6, size as it was, number as it was

@@ -747,3 +747,14 @@ needed_by = "Corsair iCUE; every program that looks for its USB device"
 test = "packaging/rpm/nisse-wine-engine/probes/usblist.c"
 engines = ["wine", "proton"]
 reviewed = "2026-12-31"
+
+[[patch]]
+file = "0068-setupapi-the-end-of-a-list-comes-first.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs that go through a list of devices find its end, also when they ask with a structure without a size."
+needed_by = "Corsair iCUE"
+test = "packaging/rpm/nisse-wine-engine/probes/enumend.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-31"

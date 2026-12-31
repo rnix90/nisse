@@ -157,6 +157,7 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 %changelog
 * Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-16
 - Programs find the USB devices of the computer (N-927t)
+- Programs that go through a list of devices find its end (N-927t)
 
 * Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-15
 - What 32-bit installers write into the registry is found by the programs (N-927p)
