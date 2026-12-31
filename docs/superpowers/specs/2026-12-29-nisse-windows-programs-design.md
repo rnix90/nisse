@@ -48,6 +48,9 @@ What is expected to come up several times. To be proven or thrown out by the loo
 
 ## Limits
 
+- **Creative Cloud in three steps (Bert, 2026-12-30).** (1) Without an account: the installer runs and shows its page to sign in. (2) With a free Adobe account, which Bert makes and signs in to: the
+  sign-in, the Creative Cloud program, and one program put in by it (Character Animator has a free version). (3) Only when that works, Bert starts the 7-day trial, once, for Photoshop, Illustrator,
+  Premiere Pro and After Effects; it asks for a card and charges after the 7 days unless it is canceled before. Before a test machine is deleted, Bert signs out of Adobe there.
 - **No license check is got around.** Where a program wants an account or a license, Bert signs in, or it stops there. Expected: Adobe, Autodesk, SolidWorks, QuickBooks, ArcGIS Pro, Nuendo, Pro Tools, LabVIEW.
 - **Drivers for the Windows kernel do not run in Wine.** iCUE, Synapse and G Hub speak to their devices partly through such drivers, and the iLok of Pro Tools has one. For the three the look has a second
   question: what do the free Linux tools for these devices do already, and is nisse's own settings page over them the better root solution?
