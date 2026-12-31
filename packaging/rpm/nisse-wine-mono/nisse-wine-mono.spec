@@ -14,7 +14,7 @@
 
 Name:           nisse-wine-mono
 Version:        11.3.0
-Release:        2%{?dist}.nisse1
+Release:        3%{?dist}.nisse1
 Summary:        Runs the .NET part of Windows programs
 License:        GPL-2.0-or-later AND LGPL-2.1-only AND MIT AND BSD-4-Clause-UC AND MS-PL AND MPL-1.1
 URL:            https://gitlab.winehq.org/mono/wine-mono
@@ -42,6 +42,7 @@ Patch10:        0010-cominterop-what-Internet-Explorer-gives-to-a-listener.patch
 Patch11:        0011-cominterop-objects-that-describe-themselves.patch
 Patch12:        0012-corlib-call-objects-of-COM-by-name.patch
 Patch13:        0013-corlib-foreach-dynamic-and-the-texts-of-mscorlib.patch
+Patch14:        0014-PresentationNative-break-lines-by-the-widths-that-are-drawn.patch
 BuildArch:      noarch
 ExclusiveArch:  x86_64 noarch
 
@@ -90,6 +91,9 @@ find %{buildroot}%{monodir} \( -name '*.dbg' -o -name '*.pdb' -o -name '*.debug'
 %{monodir}
 
 %changelog
+* Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.3.0-3
+- Texts in programs made with WPF keep their last word (N-927p)
+
 * Wed Dec 30 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.3.0-2
 - All languages and countries Windows knows, 95 more than before; Power BI Desktop stopped without one of them (N-927p)
 - Programs and the old kind of web page in them can talk to each other, and programs can call others by name, as scripts for Office do (N-927p)

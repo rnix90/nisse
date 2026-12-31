@@ -1,0 +1,68 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: dwrite: Keep whole pixels when letters are moved together in the GDI compatible modes.
+
+GetGdiCompatibleGlyphPlacements gives each letter a width of whole pixels, and then added the kerning as a fraction. On Windows the kerning is
+rounded to whole pixels by itself. It was also in pixels, while the widths are in device independent units, so it was too much on screens with
+a scale. A text of WPF in its "Display" mode did not fit into the width that had been measured for it.
+
+Compared with Windows with the probe kerning, at four scales.
+---
+--- a/dlls/dwrite/analyzer.c
++++ b/dlls/dwrite/analyzer.c
+@@ -1753,6 +1753,7 @@ static HRESULT WINAPI dwritetextanalyzer_GetGdiCompatibleGlyphPlacements(IDWrite
+     context.u.pos.clustermap = clustermap;
+     context.glyph_count = glyph_count;
+     context.emsize = emSize * ppdip;
++    context.ppdip = ppdip;
+     context.measuring_mode = measuring_mode;
+     context.advances = advances;
+     context.offsets = offsets;
+--- a/dlls/dwrite/dwrite_private.h
++++ b/dlls/dwrite/dwrite_private.h
+@@ -806,7 +806,8 @@ struct scriptshaping_context
+     unsigned int glyph_count;
+     unsigned int nesting_level_left;
+ 
+-    float emsize;
++    float emsize; /* in pixels, for the GDI compatible modes */
++    float ppdip;
+     DWRITE_MEASURING_MODE measuring_mode;
+     float *advances;
+     DWRITE_GLYPH_OFFSET *offsets;
+--- a/dlls/dwrite/opentype.c
++++ b/dlls/dwrite/opentype.c
+@@ -20,6 +20,8 @@
+ 
+ #define COBJMACROS
+ 
++#include <math.h>
++
+ #include <stdint.h>
+ #include <intrin.h>
+ #include "dwrite_private.h"
+@@ -3566,6 +3568,16 @@ static float opentype_scale_gpos_be_value(WORD value, float emsize, UINT16 upem)
+     return (short)GET_BE_WORD(value) * emsize / upem;
+ }
+ 
++/* As GDI has it all advances are whole pixels, and what changes them is rounded by itself. */
++static float opentype_scale_gpos_advance(const struct scriptshaping_context *context, WORD value)
++{
++    float ret = opentype_scale_gpos_be_value(value, context->emsize, context->cache->upem);
++
++    if (context->measuring_mode != DWRITE_MEASURING_MODE_NATURAL && context->ppdip > 0.0f)
++        ret = floorf(ret + 0.5f) / context->ppdip;
++    return ret;
++}
++
+ static int opentype_layout_gpos_get_dev_value(const struct scriptshaping_context *context, unsigned int offset)
+ {
+     const struct dwrite_fonttable *table = &context->table->table;
+@@ -3623,7 +3635,7 @@ static void opentype_layout_apply_gpos_value(struct scriptshaping_context *conte
+     }
+     if (value_format & GPOS_VALUE_X_ADVANCE)
+     {
+-        *advance += opentype_scale_gpos_be_value(*values, context->emsize, cache->upem);
++        *advance += opentype_scale_gpos_advance(context, *values);
+         values++;
+     }
+     if (value_format & GPOS_VALUE_Y_ADVANCE)

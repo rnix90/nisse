@@ -681,3 +681,14 @@ needed_by = "LabVIEW (NI Package Manager), every WPF program, programs that pain
 test = "packaging/rpm/nisse-wine-engine/probes/lastdraw.c"
 engines = ["wine", "proton"]
 reviewed = "2026-12-31"
+
+[[patch]]
+file = "0062-dwrite-kerning-in-whole-pixels.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Texts of WPF did not fit into the width that had been measured for them, and lost their last word."
+needed_by = "LabVIEW (NI Package Manager), QuickBooks, every WPF program"
+test = "packaging/rpm/nisse-wine-engine/probes/kerning.cpp"
+engines = ["wine", "proton"]
+reviewed = "2026-12-31"

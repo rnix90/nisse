@@ -1,0 +1,576 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: PresentationNative: Break lines by the widths that are measured and drawn.
+
+A line was broken by the sum of the widths of its characters, and its width was told from its glyphs, which are narrower where letters are
+moved together or drawn as one. A text that got just the width it had asked for did not fit then, and lost its last word: "Installation" for
+"Installation complete", and "Nex" for "Next". Each run gets its glyphs when it is read now, and breaking, measuring, drawing and finding a
+character at a point all use their widths. The numbers of glyphs and of characters are no longer taken for the same either, which left widths
+behind where letters were drawn as one.
+
+Test: fits.cs in tools/wine/tests/net.
+---
+--- a/wpf/PresentationNative/loline.c
++++ b/wpf/PresentationNative/loline.c
+@@ -53,6 +53,9 @@
+     void *run;
+     INT length;
+     INT width;
++    INT idx;            /* of its first character in the line */
++    INT num_glyphs;
++    BOOL shaped;        /* it has glyphs, and its widths are theirs */
+ };
+ 
+ struct LoLine
+@@ -64,6 +67,7 @@
+     UINT num_runs;
+     WCHAR *text;
+     UINT num_chars;
++    INT *char_width;    /* parallel to the text; what follows is parallel to the glyphs of each run, from its idx on */
+     INT *glyph_advance;
+     USHORT *cluster_map;
+     USHORT *glyph_map;
+@@ -71,107 +75,118 @@
+     BOOL reversed;
+ };
+ 
++static BOOL grow_line(struct LoLine *loline, INT max_chars)
++{
++    void *new;
++
++#define GROW(member) \
++    if (!(new = realloc(loline->member, max_chars * sizeof(*loline->member)))) return FALSE; \
++    loline->member = new;
++    GROW(text)
++    GROW(char_width)
++    GROW(glyph_advance)
++    GROW(cluster_map)
++    GROW(glyph_map)
++    GROW(glyph_offset)
++#undef GROW
++    return TRUE;
++}
++
+ static BOOL apply_line_break(struct LoLine *loline, WCHAR wchSpace)
+ {
+     struct RunData *run_data;
+-    BOOL break_done = FALSE;
+-    INT len, i, idx = 0;
++    INT len, i;
+ 
+-    if (loline->num_runs)
++    for (len = loline->num_chars; len; len--)
++        if (loline->text[len-1] == wchSpace)
++            break;
++
++    if (!len)
++        return FALSE;
++
++    /* We found whitespace, so now we need to find the run with this whitespace and adjust it.
++     * We also need to remove any run that occurred after.
++     */
++    loline->num_chars = len;
++    for (i = 0; i < loline->num_runs; i++)
+     {
+-        len = loline->num_chars;
+-        while (len)
+-        {
+-            if (loline->text[len-1] == wchSpace)
+-                break;
+-            len--;
+-        }
++        run_data = loline->run_data + i;
++        if (run_data->type != TextType || len <= run_data->idx || len > run_data->idx + run_data->length)
++            continue;
+ 
+-        if (len)
++        /* We have found our run */
++        loline->num_runs = i + 1;
++        if (len < run_data->idx + run_data->length)
+         {
+-            /* We found whitespace, so now we need to find the run with this whitespace and adjust it.
+-             * We also need to remove any run that occurred after.
+-             */
+-            loline->num_chars = len;
+-            for (i = 0; i < loline->num_runs; i++)
+-            {
+-                run_data = loline->run_data + i;
+-                if (len > idx && len <= idx + run_data->length)
+-                {
+-                    /* We have found our run */
+-                    loline->num_runs = i + 1;
+-                    for (i = len; i < idx + run_data->length; i++)
+-                        run_data->width -= loline->glyph_advance[i];
+-                    run_data->length = len - idx;
+-                    break;
+-                }
+-                idx += run_data->length;
+-            }
+-            break_done = TRUE;
++            for (i = len; i < run_data->idx + run_data->length; i++)
++                run_data->width -= loline->char_width[i];
++            run_data->length = len - run_data->idx;
++            run_data->shaped = FALSE;
+         }
++        break;
+     }
+ 
+-    return break_done;
++    return TRUE;
+ }
+ 
+-static enum LsErr get_glyphs(struct LoLine *loline)
++/* Get the glyphs of a run, and its widths from them.  Letters that are moved together or drawn as one make it narrower than the sum
++ * of its characters, so nothing else may be used to see whether it fits: what was measured has to fit into the same width again.
++ * Without glyphs, which some fonts fail to give, the widths of the characters stay, and the run is drawn with them.
++ */
++static enum LsErr shape_run(struct LoLine *loline, struct RunData *run_data)
+ {
++    INT idx = run_data->idx, len = run_data->length, glyph_count = 0, used = 0, i, j, first, last, width;
+     USHORT *glyph_prop, *char_prop;
+-    INT idx, i, j, glyph_count;
+-    struct RunData *run_data;
+     enum LsErr lserr = None;
+     INT *alone;
+-    BOOL used;
+ 
+-    alone = calloc(loline->num_chars, sizeof(*alone));
+-    glyph_prop = calloc(loline->num_chars, sizeof(*glyph_prop));
+-    char_prop = calloc(loline->num_chars, sizeof(*char_prop));
+-
+-    /* These allocations will be freed when loline is freed, even on error */
+-    loline->cluster_map = calloc(loline->num_chars, sizeof(*loline->cluster_map));
+-    loline->glyph_map = calloc(loline->num_chars, sizeof(*loline->glyph_map));
+-    loline->glyph_offset = calloc(loline->num_chars, sizeof(*loline->glyph_offset));
++    alone = calloc(len, sizeof(*alone));
++    glyph_prop = calloc(len, sizeof(*glyph_prop));
++    char_prop = calloc(len, sizeof(*char_prop));
+ 
+-    if (!alone || !glyph_prop || !char_prop || !loline->cluster_map || !loline->glyph_map || !loline->glyph_offset)
++    if (!alone || !glyph_prop || !char_prop)
+     {
+         lserr = OutOfMemory;
+-        goto error;
++        goto done;
+     }
+ 
+-    idx = 0;
+-
+     /* TODO: There is room for optimisation here. These calls can handle multiple runs in a single call, however, they expect the same font
+      * size to be used (and possibly other properties too). So for now, we just make one call per run.
+      */
+-    for (i = 0; i < loline->num_runs; i++)
+-    {
+-        run_data = loline->run_data + i;
++    if (loline->ploc->lscbkRedef.pfnGetGlyphsRedefined(loline, &run_data->run, &run_data->length, 1, &loline->text[idx],
++                len, lstflowDefault, &loline->glyph_map[idx], glyph_prop, len, &used, &loline->cluster_map[idx],
++                char_prop, alone, &glyph_count) < 0 || !used || glyph_count <= 0 || glyph_count > len || !loline->glyph_map[idx])
++        goto done;
++
++    if ((lserr = loline->ploc->contextInfo.pfnGetGlyphPositions(loline, &run_data->run, &run_data->length, 1, Presentation,
++                    &loline->text[idx], &loline->cluster_map[idx], char_prop, len, &loline->glyph_map[idx], glyph_prop,
++                    glyph_count, lstflowDefault, &loline->glyph_advance[idx], &loline->glyph_offset[idx])) < 0)
++        goto done;
++
++    run_data->num_glyphs = glyph_count;
++    run_data->shaped = TRUE;
++    run_data->width = 0;
++
++    /* the characters of a cluster share its width */
++    for (i = 0; i < len; i = j)
++    {
++        first = loline->cluster_map[idx + i];
++        for (j = i + 1; j < len && loline->cluster_map[idx + j] == first; j++) /* nothing */;
++        last = j < len ? loline->cluster_map[idx + j] : glyph_count;
++        if (last > glyph_count) last = glyph_count;
++
++        for (width = 0; first < last; first++)
++            width += loline->glyph_advance[idx + first];
++        run_data->width += width;
+ 
+-        if (run_data->type != TextType)
+-            continue;
+-
+-        /* Some fonts seem to fail this call. In which case we will fallback to DrawTextRun */
+-        if (loline->ploc->lscbkRedef.pfnGetGlyphsRedefined(loline, &run_data->run, &run_data->length, 1, &loline->text[idx],
+-                    run_data->length, lstflowDefault, &loline->glyph_map[idx], glyph_prop, run_data->length, &used, &loline->cluster_map[idx],
+-                    char_prop, alone, &glyph_count) < 0)
+-            goto skip_glyphs;
+-
+-        if ((lserr = loline->ploc->contextInfo.pfnGetGlyphPositions(loline, &run_data->run, &run_data->length, 1, Presentation,
+-                        &loline->text[idx], &loline->cluster_map[idx], char_prop, run_data->length, &loline->glyph_map[idx], glyph_prop,
+-                        glyph_count, lstflowDefault, &loline->glyph_advance[idx], &loline->glyph_offset[idx])) < 0)
+-            goto error;
+-
+-        /* The glyph_advance values can be modified here, so we need to recalculate the runs width */
+-        run_data->width = 0;
+-
+-        for (j = 0; j < run_data->length; j++)
+-            run_data->width += loline->glyph_advance[idx + j];
+-
+-skip_glyphs:
+-        idx += run_data->length;
++        for (; i < j; i++)
++        {
++            loline->char_width[idx + i] = width / (j - i);
++            width -= width / (j - i);
++        }
+     }
+ 
+-error:
++done:
+     free(alone);
+     free(glyph_prop);
+     free(char_prop);
+@@ -186,7 +201,7 @@
+     enum LsEndRes endr = endrEndPara;
+     struct LsLineProps line_props;
+     struct RunData *run_data;
+-    INT total_width, chars;
++    INT total_width, chars, limit;
+     struct LoLine *loline;
+     struct LsTxM metrics;
+     WCHAR *text_pointer;
+@@ -202,18 +217,16 @@
+ 
+     max_chars = ploc->contextInfo.cEstimatedCharsPerLine;
+     loline = *pploline = calloc(1, sizeof(*loline));
+-    text = calloc(max_chars, sizeof(*text));
+ 
+-    if (!loline || !text)
++    if (!loline)
+         goto out_of_memory;
+ 
+     loline->ploc = ploc;
+     loline->run_data = calloc(max_runs, sizeof(*loline->run_data));
+-    loline->text = text;
+-    loline->glyph_advance = calloc(max_chars, sizeof(*loline->glyph_advance));
+ 
+-    if (!loline->run_data || !loline->glyph_advance)
++    if (!loline->run_data || !grow_line(loline, max_chars))
+         goto out_of_memory;
++    text = loline->text;
+ 
+     if ((lserr = ploc->contextInfo.pfnFetchPap(ploc, cp, &pap)) < 0)
+         goto error;
+@@ -253,29 +266,46 @@
+ 
+         if (bufused)
+         {
+-            /* GetRunCharWidths will only ever return at most, one character that doesn't fully fit within the maximum width allowance */
+-            if ((lserr = ploc->contextInfo.pfnGetRunCharWidths(loline, curr_run, Presentation, text + loline->num_chars,
+-                            len, durColumn, lstflowDefault, loline->glyph_advance + loline->num_chars, &total_width, &chars)) < 0)
+-                goto error;
++            struct RunData run = {TextType, cp, curr_run};
++
++            run.idx = loline->num_chars;
+ 
+-            if (pap.grpf & fFmiApplyBreakingRules && total_width > durColumn)
++            /* GetRunCharWidths will only ever return at most, one character that doesn't fully fit within the maximum width allowance.
++             * With its glyphs the text is often narrower, so more of it is asked for until it does not fit with those either.
++             */
++            limit = durColumn;
++            if (pap.grpf & fFmiApplyBreakingRules && limit > 0 && limit < INT_MAX / 2)
++                limit += limit / 8;
++            for (;;)
+             {
+-                INT orig_width = total_width;
++                if ((lserr = ploc->contextInfo.pfnGetRunCharWidths(loline, curr_run, Presentation, text + run.idx,
++                                len, limit, lstflowDefault, loline->char_width + run.idx, &total_width, &chars)) < 0)
++                    goto error;
++
++                run.length = chars;
++                run.width = total_width;
++                if (chars > 0 && (lserr = shape_run(loline, &run)) < 0)
++                    goto error;
++
++                if (!(pap.grpf & fFmiApplyBreakingRules) || chars >= len || run.width > durColumn || limit >= INT_MAX / 2)
++                    break;
++                limit += max(limit, 0) / 2 + 1000;
++            }
+ 
++            if (pap.grpf & fFmiApplyBreakingRules && run.width > durColumn)
++            {
+                 eol = TRUE;
+                 endr = endrNormal;
+-                len = chars;
+ 
+-                /* We have exceeded the available column space and we need to apply line breaking.
+-                 * We will work backwards within the current run until we find whitespace on which to break.
++                /* We have exceeded the available column space and we need to apply line breaking. First see what fits, with the
++                 * character that does not. Then work backwards within the current run until we find whitespace on which to break.
+                  */
+-                while (len)
+-                {
+-                    if (text[loline->num_chars+len-1] == ploc->contextInfo.wchSpace)
++                for (total_width = 0, chars = 0; chars < run.length && total_width <= durColumn; chars++)
++                    total_width += loline->char_width[run.idx + chars];
++
++                for (len = chars; len; len--)
++                    if (text[run.idx + len - 1] == ploc->contextInfo.wchSpace)
+                         break;
+-                    len--;
+-                    total_width -= loline->glyph_advance[loline->num_chars+len];
+-                }
+ 
+                 /* If no whitespace was found */
+                 if (!len)
+@@ -290,19 +320,20 @@
+ 
+                     /* Otherwise we'll just remove the last character (unless there's only one, and then we'll just keep it) */
+                     len = chars;
+-                    total_width = orig_width;
+-
+-                    if (loline->num_chars + len > 1)
+-                    {
++                    if (run.idx + len > 1)
+                         len--;
+-                        total_width -= loline->glyph_advance[loline->num_chars+len];
+-                    }
+                 }
+-                chars = len;
+ 
+                 /* We don't want to add a run with zero chars */
+-                if (!chars)
++                if (!len)
+                     break;
++
++                if (len < run.length)
++                {
++                    while (run.length > len)
++                        run.width -= loline->char_width[run.idx + --run.length];
++                    run.shaped = FALSE;
++                }
+             }
+ 
+             if (loline->num_runs == max_runs)
+@@ -317,17 +348,11 @@
+             }
+ 
+             if (pap.grpf & fFmiAnm && !loline->num_runs)
+-                loline->x_offset = line_props.durLeft - total_width;
++                loline->x_offset = line_props.durLeft - run.width;
+ 
+-            run_data = loline->run_data + loline->num_runs;
+-            run_data->type = TextType;
+-            run_data->start_cp = cp;
+-            run_data->run = curr_run;
+-            run_data->length = chars;
+-            run_data->width = total_width;
+-            durColumn -= total_width;
+-            loline->num_runs++;
+-            loline->num_chars += chars;
++            loline->run_data[loline->num_runs++] = run;
++            durColumn -= run.width;
++            loline->num_chars += run.length;
+         }
+         else if (text_pointer)
+         {
+@@ -368,6 +393,8 @@
+                 }
+ 
+                 run_data = loline->run_data + loline->num_runs;
++                memset(run_data, 0, sizeof(*run_data));
++                run_data->idx = loline->num_chars;
+                 run_data->type = InlineObjectType;
+                 run_data->start_cp = cp;
+                 run_data->run = curr_run;
+@@ -406,23 +433,11 @@
+         }
+         else
+         {
+-            INT *glyph_advance;
+-
+             /* We need to allocate more memory to fit the entire text */
+             max_chars = loline->num_chars + len;
+-            text = realloc(loline->text, max_chars * sizeof(*text));
+-            if (!text)
+-            {
+-                text = loline->text;
++            if (!grow_line(loline, max_chars))
+                 goto out_of_memory;
+-            }
+-            loline->text = text;
+-
+-            glyph_advance = realloc(loline->glyph_advance, max_chars * sizeof(*loline->glyph_advance));
+-            if (!glyph_advance)
+-                goto out_of_memory;
+-
+-            loline->glyph_advance = glyph_advance;
++            text = loline->text;
+         }
+ 
+         if (bufused || text_pointer)
+@@ -430,9 +445,13 @@
+     }
+     while (!eol);
+ 
+-    /* Attempt to get the glpyhs required for DrawGlyphs */
+-    if ((lserr = get_glyphs(loline) < 0))
+-        goto error;
++    /* the runs that were cut to fit need their glyphs once more: the last one may have depended on what followed */
++    for (i = 0; i < loline->num_runs; i++)
++    {
++        run_data = loline->run_data + i;
++        if (run_data->type == TextType && !run_data->shaped && run_data->length > 0 && (lserr = shape_run(loline, run_data)) < 0)
++            goto error;
++    }
+ 
+     lineWidths->upLimLine = lineWidths->upStartMainText;
+ 
+@@ -466,7 +485,7 @@
+ 
+         /* the start trailing width does not include whitespace */
+         for (i = run_data->length - 1; i >= 0 && text[len] == ' '; i--)
+-            lineWidths->upStartTrailing -= loline->glyph_advance[len--];
++            lineWidths->upStartTrailing -= loline->char_width[len--];
+     }
+ 
+     lineWidths->upMinStartTrailing = lineWidths->upStartTrailing;
+@@ -481,10 +500,10 @@
+     lserr = OutOfMemory;
+ 
+ error:
+-    free(text);
+-
+     if (loline)
+     {
++        free(loline->text);
++        free(loline->char_width);
+         free(loline->run_data);
+         free(loline->glyph_advance);
+         free(loline->glyph_offset);
+@@ -502,6 +521,7 @@
+ {
+     free(ploline->run_data);
+     free(ploline->text);
++    free(ploline->char_width);
+     free(ploline->glyph_advance);
+     free(ploline->cluster_map);
+     free(ploline->glyph_map);
+@@ -515,7 +535,7 @@
+ {
+     struct RunData *run_data;
+     enum LsErr err = None;
+-    INT idx = 0, i;
++    INT idx, i;
+ 
+     pt->x += ploline->x_offset;
+     ploline->pt = *pt;
+@@ -537,16 +557,17 @@
+             continue;
+         }
+ 
+-        /* If we have a populated glyph_map, we will preference DrawGlyphs over DrawTextRun */
+-        if (ploline->glyph_map && ploline->glyph_map[idx])
++        idx = run_data->idx;
++
++        /* If we have glyphs, we will preference DrawGlyphs over DrawTextRun */
++        if (run_data->shaped)
+             err = ploline->ploc->contextInfo.pfnDrawGlyphs(ploline, run_data->run, &ploline->text[idx],
+                     &ploline->cluster_map[idx], NULL, run_data->length, &ploline->glyph_map[idx], &ploline->glyph_advance[idx],
+-                    NULL, &ploline->glyph_offset[idx], NULL, NULL, run_data->length, lstflowDefault, displayMode, pt, NULL, 0, clipRect);
++                    NULL, &ploline->glyph_offset[idx], NULL, NULL, run_data->num_glyphs, lstflowDefault, displayMode, pt, NULL, 0, clipRect);
+         else
+             err = ploline->ploc->contextInfo.pfnDrawTextRun(ploline, run_data->run, pt, &ploline->text[idx],
+-                    &ploline->glyph_advance[idx], run_data->length, lstflowDefault, 1, pt, NULL, run_data->width, clipRect);
++                    &ploline->char_width[idx], run_data->length, lstflowDefault, 1, pt, NULL, run_data->width, clipRect);
+ 
+-        idx += run_data->length;
+         if (ploline->reversed)
+             pt->x -= run_data->width;
+         else
+@@ -560,26 +581,23 @@
+ {
+     struct RunData *run_data;
+     enum LsErr lserr = None;
+-    BOOL glyph_run;
+     INT i, idx;
+ 
+-    idx = 0;
+     for (i = 0; i < loline->num_runs; i++)
+     {
+         run_data = loline->run_data + i;
+-        glyph_run = loline->glyph_map && loline->glyph_map[idx];
++        idx = run_data->idx;
+ 
+         if (run_data->type == TextType)
+         {
+             if ((lserr = loline->ploc->contextInfo.pfnEnumText(loline, run_data->run, run_data->start_cp, run_data->length, loline->text + idx,
+                     run_data->length, lstflowDefault, FALSE, FALSE, pt, NULL /* pheights is not used */, run_data->width,
+-                    glyph_run, loline->glyph_advance + idx, loline->cluster_map + idx, NULL, /* characterProperties is not used */
++                    run_data->shaped, loline->char_width + idx, loline->cluster_map + idx, NULL, /* characterProperties is not used */
+                     loline->glyph_map + idx, loline->glyph_advance + idx, loline->glyph_offset + idx, NULL, /*pGlyphProperties is not used */
+-                    run_data->length)) < 0)
++                    run_data->num_glyphs)) < 0)
+                 break;
+         }
+ 
+-        idx += run_data->length;
+         pt->x += run_data->width;
+     }
+ 
+@@ -599,7 +617,6 @@
+         return None;
+ 
+     x = ploline->pt.x;
+-    idx = 0;
+ 
+     /* find the correct run */
+     for (i = 0; i < ploline->num_runs; i++)
+@@ -611,8 +628,8 @@
+             break;
+ 
+         x += run_data->width;
+-        idx += run_data->length;
+     }
++    idx = run_data->idx;
+ 
+     /* if text, we now need to find the correct character */
+     if (run_data->type == TextType)
+@@ -620,14 +637,14 @@
+         for (i = 0; i < run_data->length; i++)
+         {
+             /* we'll break if we've found the right character or this is the last character */
+-            if (ptQuery->x < x + ploline->glyph_advance[idx] || i + 1 == run_data->length)
++            if (ptQuery->x < x + ploline->char_width[idx] || i + 1 == run_data->length)
+                 break;
+ 
+-            x += ploline->glyph_advance[idx++];
++            x += ploline->char_width[idx++];
+             cp++;
+         }
+ 
+-        lsTextCell->dupCell = ploline->glyph_advance[idx];
++        lsTextCell->dupCell = ploline->char_width[idx];
+     }
+     else
+     {
+@@ -659,7 +676,6 @@
+         return None;
+ 
+     x = ploline->pt.x;
+-    idx = 0;
+ 
+     /* find the correct run */
+     for (i = 0; i < ploline->num_runs; i++)
+@@ -671,17 +687,17 @@
+             break;
+ 
+         x += run_data->width;
+-        idx += run_data->length;
+     }
++    idx = run_data->idx;
+ 
+     /* if text, we now need to find the correct character */
+     if (run_data->type == TextType)
+     {
+         /* advance x and idx until we get to the right character */
+         for (; cp < lscpQuery; cp++)
+-            x += ploline->glyph_advance[idx++];
++            x += ploline->char_width[idx++];
+ 
+-        lsTextCell->dupCell = ploline->glyph_advance[idx];
++        lsTextCell->dupCell = ploline->char_width[idx];
+     }
+     else
+     {

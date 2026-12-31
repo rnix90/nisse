@@ -50,7 +50,7 @@ if [ "${1:-}" = --live ]; then
         timeout 300 "$e/bin/wine" "$progs/webexternal.exe" >/dev/null 2>&1
         said="$(timeout 300 "$e/bin/wine" "$progs/webexternal.exe" 2>&1 | tr -d '\r')"
         [ "$(tail -1 <<< "$said")" = PASS ] && ok "webexternal: as on Windows" || bad "webexternal: $(grep -v '^ok' <<< "$said" | head -5)"
-        for t in oldpage caret fields loaded latebound; do
+        for t in oldpage caret fields loaded latebound fits; do
             args=(); [ $t = latebound ] && args=(page)
             said="$(timeout 300 "$e/bin/wine" "$progs/$t.exe" "${args[@]}" 2>/dev/null | tr -d '\r' | diff - "tools/wine/tests/net/$t.windows")" && ok "$t: as on Windows" || bad "$t: $(head -5 <<< "$said")"
         done
