@@ -10,9 +10,11 @@ Test: nodomain.cs in tools/wine/tests/net.
 ---
 --- a/GNUmakefile
 +++ b/GNUmakefile
-@@ -200,4 +200,5 @@
+@@ -200,6 +200,7 @@
  include system-speech.make
  include winrt/winrt.make
  include oledb/oledb.make
 +include directory/directory.make
  include support.make
+ 
+ include tools/tests/tests.make

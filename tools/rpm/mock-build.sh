@@ -22,7 +22,8 @@ for f in "$dir"/*; do case "$f" in *.spec|*/fetch-sources.sh|*/sources.sha256|*/
 net=()
 [ -f "$dir/needs-network" ] && net=(--enable-network)
 sudo rm -rf "$res"   # mock writes it as root
-sudo mock -r fedora-44-x86_64 --disablerepo=updates "${net[@]}" --resultdir "$res" \
+# a room of its own for each package, so that several can be built at the same time
+sudo mock -r fedora-44-x86_64 --uniqueext="$name" --disablerepo=updates "${net[@]}" --resultdir "$res" \
     --spec "$dir/$name.spec" --sources "$src"
 for r in "$res"/*.rpm; do
     case "$r" in *.src.rpm|*-debuginfo-*|*-debugsource-*) continue ;; esac
