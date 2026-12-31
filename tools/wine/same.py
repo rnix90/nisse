@@ -54,6 +54,8 @@ def main(argv):
     probe = argv[0]
     folder = Path(argv[2]) if len(argv) == 3 else FOLDER
     record = folder / f"{probe}.windows"
+    if not record.exists():  # a probe that may not run on a Windows computer: what follows from Windows' rules
+        record = folder / f"{probe}.expected"
     windows = lines(record) if record.exists() else []
     if not windows:
         sys.exit(f"{probe}: nothing to compare with in {record}")

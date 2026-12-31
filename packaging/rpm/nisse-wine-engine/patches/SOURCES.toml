@@ -703,3 +703,14 @@ needed_by = "LabVIEW (NI Package Manager), installers that install many packages
 test = "packaging/rpm/nisse-wine-engine/probes/twomsi.c"
 engines = ["wine", "proton"]
 reviewed = "2026-12-31"
+
+[[patch]]
+file = "0064-msi-no-Wow6432Node-inside-of-another.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "The registry keys of 32-bit packages went to a place where no program looks, after one had spelled out Wow6432Node."
+needed_by = "LabVIEW, every installer with 32-bit packages after such a one"
+test = "packaging/rpm/nisse-wine-engine/probes/msireg.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-31"

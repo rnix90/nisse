@@ -16,7 +16,7 @@
 
 Name:           nisse-wine-engine
 Version:        11.23
-Release:        14%{?dist}.nisse1
+Release:        15%{?dist}.nisse1
 Summary:        The Wine nisse runs Windows programs with
 License:        LGPL-2.1-or-later
 URL:            https://github.com/rnix90/nisse
@@ -155,6 +155,9 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 %{engine}
 
 %changelog
+* Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-15
+- What 32-bit installers write into the registry is found by the programs (N-927p)
+
 * Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-14
 - Letters that are moved together have the widths of Windows, so that texts fit (N-927p)
 - An installer can go on after one of its packages has failed (N-927p)

@@ -1,0 +1,83 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: corlib: Let a culture that was serialized know its dates and numbers again.
+
+The data of a culture does not travel with it, and was not found again where it arrived: in another application domain, or read from a file.
+Its dates threw NullReferenceException, and its numbers were those of no language, with a point where German has a comma. The formats of dates
+that a program had changed had the same fault by themselves.
+
+Test: travel.cs in tools/wine/tests/net.
+---
+--- a/mono/external/corefx/src/Common/src/CoreLib/System/Globalization/DateTimeFormatInfo.cs
++++ b/mono/external/corefx/src/Common/src/CoreLib/System/Globalization/DateTimeFormatInfo.cs
+@@ -170,6 +170,24 @@
+ 
+         private DateTimeFormatFlags formatFlags = DateTimeFormatFlags.NotInitialized;
+ 
++        // Its data does not travel with it: the name does, and finds the data again where it arrives.
++        [System.Runtime.Serialization.OnSerializing]
++        private void OnSerializing(System.Runtime.Serialization.StreamingContext context)
++        {
++            _name = CultureName;
++        }
++
++        [System.Runtime.Serialization.OnDeserialized]
++        private void OnDeserialized(System.Runtime.Serialization.StreamingContext context)
++        {
++            _cultureData = CultureData.GetCultureData(_name ?? string.Empty, false);
++            if (calendar == null)
++            {
++                calendar = (Calendar)GregorianCalendar.GetDefaultInstance().Clone();
++                calendar.SetReadOnlyState(_isReadOnly);
++            }
++        }
++
+         private String CultureName
+         {
+             get
+--- a/mono/mcs/class/corlib/System.Globalization/CultureInfo.cs
++++ b/mono/mcs/class/corlib/System.Globalization/CultureInfo.cs
+@@ -34,6 +34,7 @@
+ using System.Threading;
+ using System.Runtime.CompilerServices;
+ using System.Runtime.InteropServices;
++using System.Runtime.Serialization;
+ 
+ namespace System.Globalization
+ {
+@@ -622,8 +623,35 @@
+ 		
+ 		void Construct ()
+ 		{
+-			construct_internal_locale_from_lcid (cultureID);
+ 			constructed = true;
++
++			if (string.IsNullOrEmpty (m_name) && (cultureID == InvariantCultureId || cultureID == 0)) {
++				// what a program has set for itself stays
++				var numbers = numInfo;
++				var letters = textInfo;
++				m_cultureData = CultureData.Invariant;
++				ConstructInvariant (m_isReadOnly);
++				numInfo = numbers ?? numInfo;
++				textInfo = letters ?? textInfo;
++				return;
++			}
++
++			if (string.IsNullOrEmpty (m_name) ? !construct_internal_locale_from_lcid (cultureID) : !construct_internal_locale_from_name (m_name.ToLowerInvariant ())) {
++				ConstructFromWindows (string.IsNullOrEmpty (m_name) ? null : m_name, cultureID);
++				return;
++			}
++
++			var ti = GetTextInfoData ();
++			m_cultureData = CultureData.GetCultureData (m_name, m_useUserOverride, datetime_index, CalendarType, number_index, iso2lang,
++				ti.ansi, ti.oem, ti.mac, ti.ebcdic, ti.right_to_left, ((char)ti.list_sep).ToString ());
++		}
++
++		// Only the name and what was changed travel with a culture, and the rest is found again where it arrives.
++		[OnDeserialized]
++		void OnDeserialized (StreamingContext context)
++		{
++			m_isInherited = GetType () != typeof (System.Globalization.CultureInfo);
++			Construct ();
+ 		}
+ 
+ 		[MethodImplAttribute (MethodImplOptions.InternalCall)]

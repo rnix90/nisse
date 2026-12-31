@@ -14,7 +14,7 @@
 
 Name:           nisse-wine-mono
 Version:        11.3.0
-Release:        3%{?dist}.nisse1
+Release:        4%{?dist}.nisse1
 Summary:        Runs the .NET part of Windows programs
 License:        GPL-2.0-or-later AND LGPL-2.1-only AND MIT AND BSD-4-Clause-UC AND MS-PL AND MPL-1.1
 URL:            https://gitlab.winehq.org/mono/wine-mono
@@ -44,6 +44,8 @@ Patch12:        0012-corlib-call-objects-of-COM-by-name.patch
 Patch13:        0013-corlib-foreach-dynamic-and-the-texts-of-mscorlib.patch
 Patch14:        0014-PresentationNative-break-lines-by-the-widths-that-are-drawn.patch
 Patch15:        0015-System.ServiceProcess-how-a-service-is-started.patch
+Patch16:        0016-corlib-the-evidence-of-an-assembly.patch
+Patch17:        0017-corlib-a-culture-that-was-serialized.patch
 BuildArch:      noarch
 ExclusiveArch:  x86_64 noarch
 
@@ -92,6 +94,10 @@ find %{buildroot}%{monodir} \( -name '*.dbg' -o -name '*.pdb' -o -name '*.debug'
 %{monodir}
 
 %changelog
+* Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.3.0-4
+- Dates and numbers keep their language when parts of a program hand them to each other (N-927p)
+- Libraries can ask who signed a program (N-927p)
+
 * Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.3.0-3
 - Texts in programs made with WPF keep their last word (N-927p)
 - Programs can ask how a service is started; the web server of LabVIEW needs that (N-927p)

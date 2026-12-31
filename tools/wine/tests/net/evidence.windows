@@ -1,0 +1,53 @@
+this program
+  strong name: none
+  zone: MyComputer
+  url: True
+  hash: 20 16 32
+  from the global cache: no
+  a publisher: none
+  a site: none
+  a folder: none
+  something of mine: none
+  the assembly's own: none
+  the same twice: yes
+System.Xml
+  strong name: System.Xml 4.0.0.0 000000000000000004000000... the assembly's: True
+  zone: MyComputer
+  url: True
+  hash: 20 16 32
+  a site: none
+  a folder: none
+  something of mine: none
+  the assembly's own: none
+  the same twice: yes
+mscorlib
+  strong name: mscorlib 4.0.0.0 000000000000000004000000... the assembly's: True
+  zone: MyComputer
+  url: True
+  hash: 20 16 32
+  a site: none
+  a folder: none
+  something of mine: none
+  the assembly's own: none
+  the same twice: yes
+made by hand
+  empty: True True 0
+  the host's: mine
+  the assembly's: the assembly's
+  the host's a second time: InvalidOperationException
+  counted: 2
+  another type: none
+  nothing: ArgumentNullException
+  a copy: mine (a copy), the assembly's (a copy)
+  taken away: True True 0
+  the old way: Internet mine True
+  not an evidence, the old way: 1 True
+copies
+  zone: Trusted
+  url: http://example.com/a
+  site: example.com
+  folder: C:\a
+  global cache: GacInstalled
+  strong name: n 1.2 010203 True True
+  hash: 0102
+  a hash's other kind: InvalidOperationException

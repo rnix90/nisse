@@ -1,0 +1,12 @@
+"en-US": serialized the same, over there the same, and back the same
+"de-DE": serialized the same, over there the same, and back the same
+"ja-JP": serialized the same, over there the same, and back the same
+"tr-TR": serialized the same, over there the same, and back the same
+"ar-SA": serialized the same, over there the same, and back the same
+"fr": serialized the same, over there the same, and back the same
+"": serialized the same, over there the same, and back the same
+"en-DE": serialized the same, over there the same, and back the same
+as the current one over there: Donnerstag, 31. Dezember 2026 1.234.567,89
+one that is only to be read: True
+one that was changed: yyyy.MM.dd ! 1!5 Monday
+its parts alone: dddd, d. MMMM yyyy, 1, A

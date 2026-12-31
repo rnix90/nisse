@@ -1,0 +1,44 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: msi: Do not make a Wow6432Node inside of Wow6432Node.
+
+A package of 32 bits may write its keys as SOFTWARE\Wow6432Node\... The path was opened in steps, with the 32-bit view in each, so that the
+first step was in Wow6432Node already and the second made another one in it. From then on the keys of all such packages went there, also of
+those that do not spell it out, and the programs did not find them. The license manager of LabVIEW was one.
+
+The name is opened together with what is before it now, which Windows takes for the same key, in all views (compared 2026-12-31).
+---
+--- a/dlls/msi/action.c
++++ b/dlls/msi/action.c
+@@ -2507,6 +2507,23 @@ static inline REGSAM get_registry_view( const MSICOMPONENT *comp )
+     return view;
+ }
+ 
++/* Where a path is divided to be opened in steps, or NULL when it is opened as it is.  For the 32-bit view Software and
++ * Wow6432Node in it are the same key, but only when they are opened together: in steps there would be one in the other. */
++static WCHAR *find_divide( WCHAR *path )
++{
++    static const WCHAR nodeW[] = L"Wow6432Node";
++    WCHAR *p, *end;
++    size_t len;
++
++    for (p = path;; p = end + 1)
++    {
++        end = wcschr( p, '\\' );
++        len = end ? end - p : wcslen( p );
++        if (len == ARRAY_SIZE(nodeW) - 1 && !wcsnicmp( p, nodeW, len )) return end;
++        if (!end) return wcschr( path, '\\' );
++    }
++}
++
+ static HKEY open_key( const MSICOMPONENT *comp, HKEY root, const WCHAR *path, BOOL create, REGSAM access )
+ {
+     WCHAR *subkey, *p, *q;
+@@ -2517,7 +2534,7 @@ static HKEY open_key( const MSICOMPONENT *comp, HKEY root, const WCHAR *path, BO
+ 
+     if (!(subkey = wcsdup( path ))) return NULL;
+     p = subkey;
+-    if ((q = wcschr( p, '\\' ))) *q = 0;
++    if ((q = find_divide( p ))) *q = 0;
+     if (create)
+         res = RegCreateKeyExW( root, subkey, 0, NULL, 0, access, NULL, &hkey, NULL );
+     else

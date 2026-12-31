@@ -1,0 +1,483 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: corlib: Complete the evidence of an assembly.
+
+Evidence.GetHostEvidence and GetAssemblyEvidence were missing, by which a library can ask who signed the one that calls it: the license
+manager of LabVIEW does. Clone gave the same objects and not copies, and threw for single ones, RemoveType removed nothing, a second evidence
+of one type was taken, and Hash had no SHA256.
+
+Test: evidence.cs in tools/wine/tests/net.
+---
+--- a/mono/mcs/class/corlib/System.Security.Policy/ApplicationDirectory.cs
++++ b/mono/mcs/class/corlib/System.Security.Policy/ApplicationDirectory.cs
+@@ -70,6 +70,11 @@
+ 		// Public Methods
+ 		//
+ 		
++		public override EvidenceBase Clone ()
++		{
++			return (EvidenceBase) Copy ();
++		}
++
+ 		public object Copy ()
+ 		{	
+ 			return new ApplicationDirectory (this.Directory);
+--- a/mono/mcs/class/corlib/System.Security.Policy/ApplicationTrust.cs
++++ b/mono/mcs/class/corlib/System.Security.Policy/ApplicationTrust.cs
+@@ -83,6 +83,18 @@
+ 			}
+ 		}
+ 
++		public override EvidenceBase Clone ()
++		{
++			ApplicationTrust copy = new ApplicationTrust ();
++			copy._appid = _appid;
++			copy._defaultPolicy = _defaultPolicy == null ? null : _defaultPolicy.Copy ();
++			copy._xtranfo = _xtranfo;
++			copy._trustrun = _trustrun;
++			copy._persist = _persist;
++			copy.fullTrustAssemblies = new List<StrongName> (fullTrustAssemblies);
++			return copy;
++		}
++
+ 		public ApplicationIdentity ApplicationIdentity {
+ 			get { return _appid; }
+ 			set {
+--- a/mono/mcs/class/corlib/System.Security.Policy/EvidenceBase.cs
++++ b/mono/mcs/class/corlib/System.Security.Policy/EvidenceBase.cs
+@@ -27,6 +27,8 @@
+ //
+ 
+ 
++using System.IO;
++using System.Runtime.Serialization.Formatters.Binary;
+ using System.Security.Permissions;
+ 
+ namespace System.Security.Policy
+@@ -38,7 +40,12 @@
+ 		[SecurityPermissionAttribute (SecurityAction.Assert, SerializationFormatter = true)]
+ 		public virtual EvidenceBase Clone ()
+ 		{
+-			throw new NotImplementedException ();
++			using (MemoryStream stream = new MemoryStream ()) {
++				BinaryFormatter formatter = new BinaryFormatter ();
++				formatter.Serialize (stream, this);
++				stream.Position = 0;
++				return formatter.Deserialize (stream) as EvidenceBase;
++			}
+ 		}
+ 	}
+ }
+--- a/mono/mcs/class/corlib/System.Security.Policy/Evidence.cs
++++ b/mono/mcs/class/corlib/System.Security.Policy/Evidence.cs
+@@ -147,6 +147,7 @@
+ 			if (evidence == null)
+ 				throw new ArgumentNullException("evidence");
+ 			
++			CheckNotThere (assemblyEvidenceList, evidence.GetType ());
+ 			AddAssembly (evidence);
+ 		}
+ 		
+@@ -166,9 +167,42 @@
+ 			if (evidence == null)
+ 				throw new ArgumentNullException("evidence");
+ 			
++			CheckNotThere (hostEvidenceList, evidence.GetType ());
+ 			AddHost (evidence);
+ 		}
+ 
++		[ComVisible (false)]
++		public T GetAssemblyEvidence<T> () where T : EvidenceBase
++		{
++			return (T) Find (assemblyEvidenceList, typeof (T));
++		}
++
++		[ComVisible (false)]
++		public T GetHostEvidence<T> () where T : EvidenceBase
++		{
++			return (T) Find (hostEvidenceList, typeof (T));
++		}
++
++		// there is at most one of each type
++		private static object Find (ArrayList list, Type type)
++		{
++			if (list != null) {
++				lock (list.SyncRoot) {
++					foreach (object o in list) {
++						if (o != null && o.GetType () == type)
++							return o;
++					}
++				}
++			}
++			return null;
++		}
++
++		private static void CheckNotThere (ArrayList list, Type type)
++		{
++			if (Find (list, type) != null)
++				throw new InvalidOperationException (Locale.GetText ("There is already an evidence of this type."));
++		}
++
+ 		
+ 		[ComVisible (false)]
+ 		public void Clear ()
+@@ -182,9 +216,25 @@
+         [ComVisible(false)]
+         public Evidence Clone ()
+         {
+-            return new Evidence(this);
++            Evidence copy = new Evidence ();
++            if (hostEvidenceList != null)
++                CopyEach (hostEvidenceList, copy.HostEvidenceList);
++            if (assemblyEvidenceList != null)
++                CopyEach (assemblyEvidenceList, copy.AssemblyEvidenceList);
++            copy._locked = _locked;
++            return copy;
+         }		
+ 
++		private static void CopyEach (ArrayList from, ArrayList to)
++		{
++			lock (from.SyncRoot) {
++				foreach (object o in from) {
++					EvidenceBase e = o as EvidenceBase;
++					to.Add (e == null ? o : e.Clone ());
++				}
++			}
++		}
++
+ 		[Obsolete]
+ 		public void CopyTo (Array array, int index) 
+ 		{
+@@ -238,16 +288,11 @@
+ 		[ComVisible (false)]
+ 		public void RemoveType (Type t)
+ 		{
+-			for (int i = hostEvidenceList.Count; i >= 0; i--) {
+-				if (hostEvidenceList.GetType () == t) {
+-					hostEvidenceList.RemoveAt (i);
+-				}
+-			}
+-			for (int i = assemblyEvidenceList.Count; i >= 0; i--) {
+-				if (assemblyEvidenceList.GetType () == t) {
+-					assemblyEvidenceList.RemoveAt (i);
+-				}
+-			}
++			object o;
++			while ((o = Find (hostEvidenceList, t)) != null)
++				hostEvidenceList.Remove (o);
++			while ((o = Find (assemblyEvidenceList, t)) != null)
++				assemblyEvidenceList.Remove (o);
+ 		}
+ 
+ 		// Use an icall to avoid multiple file i/o to detect the 
+--- a/mono/mcs/class/corlib/System.Security.Policy/Gac.cs
++++ b/mono/mcs/class/corlib/System.Security.Policy/Gac.cs
+@@ -42,6 +42,11 @@
+ 		{
+ 		}
+ 
++		public override EvidenceBase Clone ()
++		{
++			return (EvidenceBase) Copy ();
++		}
++
+ 		public object Copy ()
+ 		{
+ 			return (object) new GacInstalled ();
+--- a/mono/mcs/class/corlib/System.Security.Policy/Hash.cs
++++ b/mono/mcs/class/corlib/System.Security.Policy/Hash.cs
+@@ -50,6 +50,7 @@
+ 
+ 	internal byte[] _md5;
+ 	internal byte[] _sha1;
++	internal byte[] _sha256;
+ 
+ 	public Hash (Assembly assembly) 
+ 	{
+@@ -80,10 +81,7 @@
+ 			// Case 2: we don't have a MD5 value precalculated so we either
+ 			// (a): have an assembly reference - and can calculate the hash; or
+ 			// (b): have been initialized with a static MD5 value (FX 2.0)
+-			if ((assembly == null) && (_sha1 != null)) {
+-				string msg = Locale.GetText ("No assembly data. This instance was initialized with an MSHA1 digest value.");
+-				throw new SecurityException (msg);
+-			}
++			CheckNotStatic ();
+ 			// fully named to avoid conflit between MD5 property and class name
+ 			HashAlgorithm hash = System.Security.Cryptography.MD5.Create ();
+ 			_md5 = GenerateHash (hash);
+@@ -100,10 +98,7 @@
+ 			// Case 2: we don't have a SHA1 value precalculated so we either
+ 			// (a): have an assembly reference - and can calculate the hash; or
+ 			// (b): have been initialized with a static MD5 value (FX 2.0)
+-			if ((assembly == null) && (_md5 != null)) {
+-				string msg = Locale.GetText ("No assembly data. This instance was initialized with an MD5 digest value.");
+-				throw new SecurityException (msg);
+-			}
++			CheckNotStatic ();
+ 			// fully named to avoid conflit between SHA1 property and class name
+ 			HashAlgorithm hash = System.Security.Cryptography.SHA1.Create ();
+ 			_sha1 = GenerateHash (hash);
+@@ -115,6 +110,29 @@
+ 	// Public Methods
+ 	//
+ 
++	public byte[] SHA256 {
++		get {
++			if (_sha256 != null)
++				return _sha256;
++
++			CheckNotStatic ();
++			HashAlgorithm hash = System.Security.Cryptography.SHA256.Create ();
++			_sha256 = GenerateHash (hash);
++			return _sha256;
++		}
++	}
++
++	public override EvidenceBase Clone ()
++	{
++		Hash h = new Hash ();
++		h.assembly = assembly;
++		h.data = data;
++		h._md5 = _md5;
++		h._sha1 = _sha1;
++		h._sha256 = _sha256;
++		return h;
++	}
++
+ 	public byte[] GenerateHash (HashAlgorithm hashAlg) 
+ 	{
+ 		if (hashAlg == null)
+@@ -147,6 +165,13 @@
+ 	// Private Methods
+ 	//
+ 
++	// made of the value of one kind of hash, it has none of the other kinds
++	private void CheckNotStatic ()
++	{
++		if ((assembly == null) && (data == null) && ((_md5 != null) || (_sha1 != null) || (_sha256 != null)))
++			throw new InvalidOperationException (Locale.GetText ("No assembly data. This instance was initialized with the value of another hash."));
++	}
++
+ 	// FIXME: be more restrictive when imperative security is implemented
+ 	[FileIOPermission (SecurityAction.Assert, Unrestricted = true)]
+ 	private byte[] GetData () 
+@@ -196,6 +221,15 @@
+ 		return h;
+ 	}
+ 
++	static public Hash CreateSHA256 (byte[] sha256)
++	{
++		if (sha256 == null)
++			throw new ArgumentNullException ("sha256");
++		Hash h = new Hash ();
++		h._sha256 = sha256;
++		return h;
++	}
++
+ 	static public Hash CreateSHA1 (byte[] sha1)
+ 	{
+ 		if (sha1 == null)
+--- a/mono/mcs/class/corlib/System.Security.Policy/PermissionRequestEvidence.cs
++++ b/mono/mcs/class/corlib/System.Security.Policy/PermissionRequestEvidence.cs
+@@ -3,49 +3,49 @@
+ //
+ // Authors:
+ //      Nick Drochak (ndrochak@gol.com)
+-//	Sebastien Pouliot  <sebastien@ximian.com>
++//	Sebastien Pouliot  <sebastien@ximian.com>
+ //
+ // (C) 2003 Nick Drochak
+-// Copyright (C) 2004-2005 Novell, Inc (http://www.novell.com)
+-//
+-// Permission is hereby granted, free of charge, to any person obtaining
+-// a copy of this software and associated documentation files (the
+-// "Software"), to deal in the Software without restriction, including
+-// without limitation the rights to use, copy, modify, merge, publish,
+-// distribute, sublicense, and/or sell copies of the Software, and to
+-// permit persons to whom the Software is furnished to do so, subject to
+-// the following conditions:
+-// 
+-// The above copyright notice and this permission notice shall be
+-// included in all copies or substantial portions of the Software.
+-// 
+-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+-// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+-// MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+-// NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+-// LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+-// OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+-// WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+-//
+-
+-using System.Runtime.InteropServices;
++// Copyright (C) 2004-2005 Novell, Inc (http://www.novell.com)
++//
++// Permission is hereby granted, free of charge, to any person obtaining
++// a copy of this software and associated documentation files (the
++// "Software"), to deal in the Software without restriction, including
++// without limitation the rights to use, copy, modify, merge, publish,
++// distribute, sublicense, and/or sell copies of the Software, and to
++// permit persons to whom the Software is furnished to do so, subject to
++// the following conditions:
++// 
++// The above copyright notice and this permission notice shall be
++// included in all copies or substantial portions of the Software.
++// 
++// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
++// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
++// MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
++// NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
++// LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
++// OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
++// WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
++//
+ 
+-namespace System.Security.Policy {
++using System.Runtime.InteropServices;
++
++namespace System.Security.Policy {
+ 
+ 	[Serializable]
+-	[ComVisible (true)]
++	[ComVisible (true)]
+ 	public sealed class PermissionRequestEvidence :
+ 		EvidenceBase,
+-		IBuiltInEvidence {
++		IBuiltInEvidence {
+ 
+ 		private PermissionSet requested, optional, denied;
+ 
+-		public PermissionRequestEvidence (PermissionSet request, PermissionSet optional, PermissionSet denied) 
+-		{
++		public PermissionRequestEvidence (PermissionSet request, PermissionSet optional, PermissionSet denied) 
++		{
+ 			if (request != null)
+-				this.requested = new PermissionSet (request);
++				this.requested = new PermissionSet (request);
+ 			if (optional != null)
+-				this.optional = new PermissionSet (optional);
++				this.optional = new PermissionSet (optional);
+ 			if (denied != null)
+ 				this.denied = new PermissionSet (denied);
+ 		}
+@@ -62,6 +62,11 @@
+ 			get { return requested; }
+ 		}
+ 
++		public override EvidenceBase Clone ()
++		{
++			return (EvidenceBase) Copy ();
++		}
++
+ 		public PermissionRequestEvidence Copy ()
+ 		{
+ 			return new PermissionRequestEvidence (requested, optional, denied);
+@@ -93,19 +98,19 @@
+ 		// interface IBuiltInEvidence
+ 
+ 		int IBuiltInEvidence.GetRequiredSize (bool verbose) 
+-		{
+-			int size = verbose ? 3 : 1;
+-			if (requested != null) {
+-				int r = requested.ToXml ().ToString ().Length + (verbose ? 5 : 0);
+-				size += r;
+-			}
+-			if (optional != null) {
+-				int o = optional.ToXml ().ToString ().Length + (verbose ? 5 : 0);
+-				size += o;
+-			}
+-			if (denied != null) {
+-				int d = denied.ToXml ().ToString ().Length + (verbose ? 5 : 0);
+-				size += d;
++		{
++			int size = verbose ? 3 : 1;
++			if (requested != null) {
++				int r = requested.ToXml ().ToString ().Length + (verbose ? 5 : 0);
++				size += r;
++			}
++			if (optional != null) {
++				int o = optional.ToXml ().ToString ().Length + (verbose ? 5 : 0);
++				size += o;
++			}
++			if (denied != null) {
++				int d = denied.ToXml ().ToString ().Length + (verbose ? 5 : 0);
++				size += d;
+ 			}
+ 			return size;
+ 		}
+@@ -122,4 +127,4 @@
+ 			return 0;
+ 		}
+ 	}
+-}
++}
+--- a/mono/mcs/class/corlib/System.Security.Policy/Publisher.cs
++++ b/mono/mcs/class/corlib/System.Security.Policy/Publisher.cs
+@@ -60,6 +60,11 @@
+ 			}
+ 		}
+ 
++		public override EvidenceBase Clone ()
++		{
++			return (EvidenceBase) Copy ();
++		}
++
+ 		public object Copy () 
+ 		{
+ 			return new Publisher (m_cert);
+--- a/mono/mcs/class/corlib/System.Security.Policy/Site.cs
++++ b/mono/mcs/class/corlib/System.Security.Policy/Site.cs
+@@ -71,6 +71,11 @@
+ 			return new Site (site);
+ 		}
+ 
++		public override EvidenceBase Clone ()
++		{
++			return (EvidenceBase) Copy ();
++		}
++
+ 		public object Copy ()
+ 		{
+ 			return new Site (origin_site);
+--- a/mono/mcs/class/corlib/System.Security.Policy/StrongName.cs
++++ b/mono/mcs/class/corlib/System.Security.Policy/StrongName.cs
+@@ -69,6 +69,11 @@
+ 		get { return version; }
+ 	}
+ 
++	public override EvidenceBase Clone ()
++	{
++		return (EvidenceBase) Copy ();
++	}
++
+ 	public object Copy () 
+ 	{
+ 		return (object) new StrongName (publickey, name, version);
+--- a/mono/mcs/class/corlib/System.Security.Policy/Url.cs
++++ b/mono/mcs/class/corlib/System.Security.Policy/Url.cs
+@@ -57,6 +57,11 @@
+ 
+ 		// methods
+ 
++                public override EvidenceBase Clone ()
++                {
++                        return (EvidenceBase) Copy ();
++                }
++
+                 public object Copy ()
+                 {
+ 			// dont re-validate the Url
+--- a/mono/mcs/class/corlib/System.Security.Policy/Zone.cs
++++ b/mono/mcs/class/corlib/System.Security.Policy/Zone.cs
+@@ -63,6 +63,11 @@
+ 
+ 		// methods
+ 
++		public override EvidenceBase Clone ()
++		{
++			return (EvidenceBase) Copy ();
++		}
++
+ 		public object Copy ()
+ 		{
+ 			return new Zone (zone);

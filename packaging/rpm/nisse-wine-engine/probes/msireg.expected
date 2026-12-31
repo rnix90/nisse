@@ -1,0 +1,10 @@
+installed: 0
+where the values are
+  Software\nisse probe                                 nothing
+  Software\Wow6432Node\nisse probe                     32-bit,spelled-out 32-bit 64-bit,spelled-out 
+  Software\Wow6432Node\Wow6432Node\nisse probe         nothing
+taken away: 0
+what is left
+  Software\nisse probe                                 nothing
+  Software\Wow6432Node\nisse probe                     nothing
+  Software\Wow6432Node\Wow6432Node\nisse probe         nothing
