@@ -61,9 +61,9 @@ way, in the test machine only: Fedora's Wine Mono was replaced by the one WineHQ
 | Nuendo | Steinberg's download tool installs and starts | nothing seen; the account is next, and then a license |
 | QuickBooks Desktop | the installer runs up to the license number | nothing seen; needs a license. Some of its text is cut off (gap 6) |
 | Razer Synapse | the installer opens and then says "Server access" | not Wine: the ad blocker of the network the test ran in answers for `bespoke-analytics.razerapi.com` with 0.0.0.0 |
-| Logitech G Hub | installs, its window opens and waits | gaps 3 and 4 |
-| Affinity | installs, starts, ends while its main window loads | gap 5 |
-| Power BI Desktop | installs, starts, ends with "Something went wrong" | gap 2 |
+| Logitech G Hub | installs, starts and shows its main page, "Connect Your Logitech Gear" (2026-12-30) | devices: the driver work (N-941); its helper crashed once (`WINDOWS-BUGS.md`, 7) |
+| Affinity | installs, starts, up to its sign-in | the account is next |
+| Power BI Desktop | works: numbers typed in, loaded, and a chart made of them (below) | nothing seen; signing in was not tried |
 | Corsair iCUE | its installer ends before it shows anything | gap 7 |
 | Creative Cloud | its installer runs and shows Adobe's page to sign in, with a QR code and a link (2026-12-30) | signing in, by Bert with a free account |
 | Tableau Desktop, AutoCAD, SolidWorks, ArcGIS Pro, Pro Tools | not started | no plain download, or an account first |
@@ -137,6 +137,9 @@ page was drawn (N-927q) was all between .NET and the old web control its dialogs
 They found three faults in nisse's patches that the own probes had not, all fixed the same day: a closed page was kept alive, `DocumentCompleted` came after `onload`, and the order of child
 windows was told too late.
 The design for that is `docs/superpowers/specs/2026-12-30-nisse-directcomposition-design.md` (N-927q).
+
+**A page behind the report was shown in its place (found and fixed the same day, Wine 0060).** Power BI has five web pages on top of each other. After the one in front had made its drawing surface
+anew, the window no longer counted as one with a picture, and the pages behind were painted over it. The probe `siblings` has the case now.
 
 **Direct2D draws what Windows' does (part 7, 2026-12-30).** Windows has 66 effects, from blur to light and turbulence; a program could make 20 of them in Wine and saw 10. Now 65 can be made;
 four of them (color management, HDR tone mapping, tables of three dimensions, histograms) still give their input as it is. How: 127 pictures were drawn on Windows, and the formulas were found from public standards of the W3C and from the measured colors. Two are only close (Brightness, HighlightsShadows).
