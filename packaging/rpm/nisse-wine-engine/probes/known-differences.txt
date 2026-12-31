@@ -74,3 +74,7 @@ siblings	    green painted again               rrrb
 
 # Three quarters, rounded: what is between the two pictures and the window has 8 bits here.
 crossfade	first 100/0.50 second 001/1.00 weight 0.50: 00000000 r 80 g 00 b 80 a c0
+
+# Windows shows the pictures of Direct3D 9 too, but in a place where another process that reads the screen does not find them; on Wine it does.
+lastdraw	  Direct3D 9                               the last picture is seen 8 of 8 times
+lastdraw	  Direct3D 9, a part                       the last picture is seen 8 of 8 times

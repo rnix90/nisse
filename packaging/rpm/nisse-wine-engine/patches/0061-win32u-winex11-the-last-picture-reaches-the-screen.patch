@@ -1,0 +1,336 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: win32u, winex11: Bring what was painted last to the screen, also when nothing happens after it.
+
+What is painted right on a window, as in one with a pixel format for OpenGL, waits in the queue of Xlib. The queue was flushed whenever a
+thread looked for messages, until that was done only when something had come from the X server. A program that paints and then waits was seen
+without its last picture, until the mouse was moved. WPF brings small changes to its window that way, and seemed to hang. It is flushed again
+when a thread goes to wait.
+
+What a thread paints on the window of another one was flushed by nobody when that one was already waiting: it was seen half of the time. The
+thread of the window is now woken for it by a timer, at most sixty times in a second, and what does not go through a surface is flushed at once.
+
+Measured with the probe lastdraw, in which another process looks at the screen.
+---
+--- a/dlls/win32u/dce.c
++++ b/dlls/win32u/dce.c
+@@ -562,6 +562,7 @@ struct window_surface *window_surface_create( const struct window_surface_funcs
+     surface->funcs = funcs;
+     surface->ref = 1;
+     surface->hwnd = hwnd;
++    surface->thread = hwnd ? NtUserGetWindowThread( hwnd, NULL ) : 0;
+     surface->rect = *rect;
+     surface->color_key = CLR_INVALID;
+     surface->alpha_bits = -1;
+@@ -624,6 +625,7 @@ void window_surface_flush( struct window_surface *surface )
+     void *color_bits;
+ 
+     window_surface_lock( surface );
++    InterlockedExchange( &surface->flush_asked, FALSE );
+ 
+     /* align bounds / dirty rect to help with 1bpp shape bitmap updates */
+     bounds.left = surface->bounds.left & ~7;
+@@ -768,6 +770,18 @@ void register_window_surface( struct window_surface *old, struct window_surface
+     pthread_mutex_unlock( &surfaces_lock );
+ }
+ 
++#define FLUSH_ASKED_PERIOD 16  /* ms, about as often as a screen shows a picture */
++
++/* Another thread than the one of the window has painted.  When it has nothing more to paint nobody would flush that, so the
++ * thread of the window is woken for it by a timer, and not at once, as it flushes whenever it goes back to wait.  Called
++ * without the lock of the surface. */
++void window_surface_ask_flush( struct window_surface *surface )
++{
++    if (!surface->hwnd || surface->thread == GetCurrentThreadId()) return;
++    if (ReadNoFence( &surface->flush_asked ) || InterlockedExchange( &surface->flush_asked, TRUE )) return;
++    NtUserSetSystemTimer( surface->hwnd, SYSTEM_TIMER_FLUSH_SURFACE, FLUSH_ASKED_PERIOD );
++}
++
+ /*******************************************************************
+  *           flush_window_surfaces
+  *
+@@ -787,6 +801,8 @@ void flush_window_surfaces( BOOL idle )
+ 
+     LIST_FOR_EACH_ENTRY( surface, &window_surfaces, struct window_surface, entry )
+         window_surface_flush( surface );
++    /* and what was painted on windows without one */
++    user_driver->pFlushDrawing();
+ done:
+     pthread_mutex_unlock( &surfaces_lock );
+ }
+--- a/dlls/win32u/dibdrv/dc.c
++++ b/dlls/win32u/dibdrv/dc.c
+@@ -535,6 +535,7 @@ static inline void unlock_surface( struct windrv_physdev *dev )
+         DWORD ticks = NtGetTickCount() - surface->draw_start_ticks;
+         window_surface_unlock( surface );
+         if (ticks > FLUSH_PERIOD) window_surface_flush( dev->surface );
++        else window_surface_ask_flush( dev->surface );
+     }
+ }
+ 
+--- a/dlls/win32u/driver.c
++++ b/dlls/win32u/driver.c
+@@ -794,6 +794,10 @@ static BOOL nulldrv_ProcessEvents( DWORD mask )
+     return FALSE;
+ }
+ 
++static void nulldrv_FlushDrawing(void)
++{
++}
++
+ static void nulldrv_ReleaseDC( HWND hwnd, HDC hdc )
+ {
+ }
+@@ -1312,6 +1316,7 @@ static const struct user_driver_funcs lazy_load_driver =
+     loaderdrv_FlashWindowEx,
+     loaderdrv_GetDC,
+     nulldrv_ProcessEvents,
++    nulldrv_FlushDrawing,
+     nulldrv_ReleaseDC,
+     nulldrv_ScrollDC,
+     nulldrv_SetCapture,
+@@ -1412,6 +1417,7 @@ void __wine_set_user_driver( const struct user_driver_funcs *funcs, UINT version
+     SET_USER_FUNC(FlashWindowEx);
+     SET_USER_FUNC(GetDC);
+     SET_USER_FUNC(ProcessEvents);
++    SET_USER_FUNC(FlushDrawing);
+     SET_USER_FUNC(ReleaseDC);
+     SET_USER_FUNC(ScrollDC);
+     SET_USER_FUNC(SetCapture);
+--- a/dlls/win32u/message.c
++++ b/dlls/win32u/message.c
+@@ -4079,6 +4079,11 @@ LRESULT WINAPI NtUserDispatchMessage( const MSG *msg )
+             case SYSTEM_TIMER_TRACK_MOUSE:
+                 update_mouse_tracking_info( msg->hwnd );
+                 return 0;
++
++            case SYSTEM_TIMER_FLUSH_SURFACE:
++                NtUserKillSystemTimer( msg->hwnd, SYSTEM_TIMER_FLUSH_SURFACE );
++                flush_window_surfaces( TRUE );
++                return 0;
+         }
+     }
+ 
+--- a/dlls/win32u/ntuser_private.h
++++ b/dlls/win32u/ntuser_private.h
+@@ -34,6 +34,7 @@
+ 
+ enum system_timer_id
+ {
++    SYSTEM_TIMER_FLUSH_SURFACE = 0xfff9,
+     SYSTEM_TIMER_TRACK_MOUSE = 0xfffa,
+     SYSTEM_TIMER_CARET = 0xffff,
+ };
+--- a/dlls/win32u/win32u_private.h
++++ b/dlls/win32u/win32u_private.h
+@@ -351,6 +351,7 @@ extern HWND get_taskman_window(void);
+ extern HWND get_client_surface_window( struct client_surface *surface );
+ extern void client_surface_update( struct client_surface *surface );
+ extern void expose_client_surfaces( HWND hwnd );
++extern void window_surface_ask_flush( struct window_surface *surface );
+ extern void reset_window_client_surfaces( HWND hwnd );
+ extern BOOL client_surface_set_color_space( struct client_surface *surface, VkColorSpaceKHR color_space );
+ extern BOOL client_surface_get_size( struct client_surface *surface, SIZE *virtual_size, SIZE *monitor_size );
+--- a/dlls/winex11.drv/bitblt.c
++++ b/dlls/winex11.drv/bitblt.c
+@@ -845,6 +845,7 @@ BOOL X11DRV_StretchBlt( PHYSDEV dst_dev, struct bitblt_coords *dst,
+                        physDevDst->dc_rect.left + dst->visrect.left,
+                        physDevDst->dc_rect.top + dst->visrect.top );
+             physDevDst->exposures++;
++            flush_device( physDevDst );
+             return TRUE;
+         }
+         if (physDevSrc->depth == 1)
+@@ -869,6 +870,7 @@ BOOL X11DRV_StretchBlt( PHYSDEV dst_dev, struct bitblt_coords *dst,
+                         physDevDst->dc_rect.left + dst->visrect.left,
+                         physDevDst->dc_rect.top + dst->visrect.top, 1 );
+             physDevDst->exposures++;
++            flush_device( physDevDst );
+             return TRUE;
+         }
+     }
+@@ -922,6 +924,7 @@ BOOL X11DRV_StretchBlt( PHYSDEV dst_dev, struct bitblt_coords *dst,
+ 
+     XFreePixmap( gdi_display, src_pixmap );
+     XFreeGC( gdi_display, gc );
++    flush_device( physDevDst );
+     return TRUE;
+ }
+ 
+--- a/dlls/winex11.drv/event.c
++++ b/dlls/winex11.drv/event.c
+@@ -361,6 +361,16 @@ static int check_fd_events( int fd, int events )
+     return pfd.revents;
+ }
+ 
++/***********************************************************************
++ *           FlushDrawing   (X11DRV.@)
++ *
++ * What is painted right on a window waits in the queue of Xlib until something flushes it.
++ */
++void X11DRV_FlushDrawing(void)
++{
++    XFlush( gdi_display );
++}
++
+ /***********************************************************************
+  *           ProcessEvents   (X11DRV.@)
+  */
+--- a/dlls/winex11.drv/graphics.c
++++ b/dlls/winex11.drv/graphics.c
+@@ -561,6 +561,7 @@ BOOL X11DRV_LineTo( PHYSDEV dev, INT x, INT y )
+         XDrawLine(gdi_display, physDev->drawable, physDev->gc,
+                   physDev->dc_rect.left + pt[0].x, physDev->dc_rect.top + pt[0].y,
+                   physDev->dc_rect.left + pt[1].x, physDev->dc_rect.top + pt[1].y );
++    flush_device( physDev );
+     return TRUE;
+ }
+ 
+@@ -1128,6 +1129,7 @@ static BOOL X11DRV_Polygon( PHYSDEV dev, const POINT* pt, INT count )
+ 
+     free( xpoints );
+     free( points );
++    flush_device( physDev );
+     return TRUE;
+ }
+ 
+@@ -1204,6 +1206,7 @@ BOOL X11DRV_PolyPolygon( PHYSDEV dev, const POINT* pt, const INT* counts, UINT p
+ 
+ done:
+     free( points );
++    flush_device( physDev );
+     return ret;
+ }
+ 
+@@ -1251,6 +1254,7 @@ BOOL X11DRV_PolyPolyline( PHYSDEV dev, const POINT* pt, const DWORD* counts, DWO
+         free( xpoints );
+     }
+     free( points );
++    flush_device( physDev );
+     return TRUE;
+ }
+ 
+--- a/dlls/winex11.drv/init.c
++++ b/dlls/winex11.drv/init.c
+@@ -149,10 +149,18 @@ static BOOL X11DRV_DeleteDC( PHYSDEV dev )
+ }
+ 
+ 
++/* nobody else brings what a thread has painted on the window of another one to the server */
++void flush_device( X11DRV_PDEVICE *dev )
++{
++    if (dev->thread != GetCurrentThreadId()) XFlush( gdi_display );
++}
++
++/* called when it is painted */
+ void add_device_bounds( X11DRV_PDEVICE *dev, const RECT *rect )
+ {
+     RECT rc;
+ 
++    flush_device( dev );
+     if (!dev->bounds) return;
+     if (dev->region && NtGdiGetRgnBox( dev->region, &rc ))
+     {
+@@ -240,6 +248,7 @@ void set_dc_drawable( HDC hdc, Drawable drawable, const RECT *rect, int mode )
+         .drawable = drawable,
+         .dc_rect = *rect,
+         .mode = mode,
++        .thread = GetCurrentThreadId(),
+     };
+     NtGdiExtEscape( hdc, NULL, 0, X11DRV_ESCAPE, sizeof(escape), (LPSTR)&escape, 0, NULL );
+ }
+@@ -608,6 +617,7 @@ static INT X11DRV_ExtEscape( PHYSDEV dev, INT escape, INT in_count, LPCVOID in_d
+                     const struct x11drv_escape_set_drawable *data = in_data;
+                     physDev->dc_rect = data->dc_rect;
+                     physDev->drawable = data->drawable;
++                    physDev->thread = data->thread;
+                     XFreeGC( gdi_display, physDev->gc );
+                     physDev->gc = XCreateGC( gdi_display, physDev->drawable, 0, NULL );
+                     XSetGraphicsExposures( gdi_display, physDev->gc, False );
+@@ -762,6 +772,7 @@ static const struct user_driver_funcs x11drv_funcs =
+     .pFlashWindowEx = X11DRV_FlashWindowEx,
+     .pGetDC = X11DRV_GetDC,
+     .pProcessEvents = X11DRV_ProcessEvents,
++    .pFlushDrawing = X11DRV_FlushDrawing,
+     .pReleaseDC = X11DRV_ReleaseDC,
+     .pScrollDC = X11DRV_ScrollDC,
+     .pSetCapture = X11DRV_SetCapture,
+--- a/dlls/winex11.drv/window.c
++++ b/dlls/winex11.drv/window.c
+@@ -3065,6 +3065,7 @@ void X11DRV_GetDC( HDC hdc, HWND hwnd, HWND top, const RECT *win_rect,
+     escape.code = X11DRV_SET_DRAWABLE;
+     escape.mode = IncludeInferiors;
+     escape.drawable = 0;
++    escape.thread = NtUserGetWindowThread( hwnd, NULL );
+ 
+     escape.dc_rect.left         = win_rect->left - top_rect->left;
+     escape.dc_rect.top          = win_rect->top - top_rect->top;
+@@ -3106,6 +3107,7 @@ void X11DRV_ReleaseDC( HWND hwnd, HDC hdc )
+     escape.code = X11DRV_SET_DRAWABLE;
+     escape.drawable = root_window;
+     escape.mode = IncludeInferiors;
++    escape.thread = 0;
+     escape.dc_rect = NtUserGetVirtualScreenRect( MDT_DEFAULT );
+     OffsetRect( &escape.dc_rect, -2 * escape.dc_rect.left, -2 * escape.dc_rect.top );
+     NtGdiExtEscape( hdc, NULL, 0, X11DRV_ESCAPE, sizeof(escape), (LPSTR)&escape, 0, NULL );
+--- a/dlls/winex11.drv/x11drv.h
++++ b/dlls/winex11.drv/x11drv.h
+@@ -129,6 +129,7 @@ typedef struct
+     int           depth;       /* bit depth of the DC */
+     ColorShifts  *color_shifts; /* color shifts of the DC */
+     int           exposures;   /* count of graphics exposures operations */
++    DWORD         thread;      /* thread of the window, which flushes when it has nothing to do */
+ } X11DRV_PDEVICE;
+ 
+ #define GAMMA_RAMP_SIZE 256
+@@ -278,6 +279,7 @@ extern RGNDATA *X11DRV_GetRegionData( HRGN hrgn, HDC hdc_lptodp );
+ extern BOOL add_extra_clipping_region( X11DRV_PDEVICE *dev, HRGN rgn );
+ extern void restore_clipping_region( X11DRV_PDEVICE *dev );
+ extern void add_device_bounds( X11DRV_PDEVICE *dev, const RECT *rect );
++extern void flush_device( X11DRV_PDEVICE *dev );
+ 
+ extern void execute_rop( X11DRV_PDEVICE *physdev, Pixmap src_pixmap, GC gc, const RECT *visrect, DWORD rop );
+ 
+@@ -354,6 +356,7 @@ struct x11drv_escape_set_drawable
+     enum x11drv_escape_codes code;         /* escape code (X11DRV_SET_DRAWABLE) */
+     Drawable                 drawable;     /* X drawable */
+     int                      mode;         /* ClipByChildren or IncludeInferiors */
++    DWORD                    thread;       /* thread of the window */
+     RECT                     dc_rect;      /* DC rectangle relative to drawable */
+     XVisualInfo              visual;       /* X visual used by drawable, may be unspecified if no change is needed */
+ };
+@@ -781,6 +784,7 @@ extern void move_resize_window( HWND hwnd, int dir, POINT pos );
+ extern void x11drv_init_keyboard( Display *display );
+ extern void x11drv_init_mouse( Display *display );
+ extern BOOL X11DRV_ProcessEvents( DWORD mask );
++extern void X11DRV_FlushDrawing(void);
+ 
+ typedef int (*x11drv_error_callback)( Display *display, XErrorEvent *event, void *arg );
+ 
+--- a/include/wine/gdi_driver.h
++++ b/include/wine/gdi_driver.h
+@@ -224,7 +224,7 @@ struct gdi_dc_funcs
+ };
+ 
+ /* increment this when you change the DC function table */
+-#define WINE_GDI_DRIVER_VERSION 110
++#define WINE_GDI_DRIVER_VERSION 111
+ 
+ #define GDI_PRIORITY_NULL_DRV        0  /* null driver */
+ #define GDI_PRIORITY_FONT_DRV      100  /* any font driver */
+@@ -319,6 +319,8 @@ struct window_surface
+     LONG                               ref;   /* reference count */
+     HWND                               hwnd;  /* window the surface was created for */
+     RECT                               rect;  /* constant, no locking needed */
++    DWORD                              thread;       /* thread of the window */
++    LONG                               flush_asked;  /* another thread has painted, and a timer is to flush it */
+ 
+     pthread_mutex_t                    mutex;        /* mutex needed for any field below */
+     RECT                               bounds;       /* dirty area rectangle */
+@@ -420,6 +422,7 @@ struct user_driver_funcs
+     void    (*pFlashWindowEx)(FLASHWINFO*);
+     void    (*pGetDC)(HDC,HWND,HWND,const RECT *,const RECT *,DWORD);
+     BOOL    (*pProcessEvents)(DWORD);
++    void    (*pFlushDrawing)(void);
+     void    (*pReleaseDC)(HWND,HDC);
+     BOOL    (*pScrollDC)(HDC,INT,INT,HRGN);
+     void    (*pSetCapture)(HWND,UINT,HWND);

@@ -670,3 +670,14 @@ needed_by = "Power BI Desktop, programs with several web pages in one window"
 test = "packaging/rpm/nisse-wine-engine/probes/siblings.cpp"
 engines = ["wine", "proton"]
 reviewed = "2026-12-30"
+
+[[patch]]
+file = "0061-win32u-winex11-the-last-picture-reaches-the-screen.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "A program that painted and then waited was seen without its last picture, and seemed to hang."
+needed_by = "LabVIEW (NI Package Manager), every WPF program, programs that paint from a second thread"
+test = "packaging/rpm/nisse-wine-engine/probes/lastdraw.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-31"

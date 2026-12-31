@@ -16,7 +16,7 @@
 
 Name:           nisse-wine-engine
 Version:        11.23
-Release:        12%{?dist}.nisse1
+Release:        13%{?dist}.nisse1
 Summary:        The Wine nisse runs Windows programs with
 License:        LGPL-2.1-or-later
 URL:            https://github.com/rnix90/nisse
@@ -155,6 +155,9 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 %{engine}
 
 %changelog
+* Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-13
+- What a program painted last is always seen: some windows seemed to hang until the mouse was moved (N-927p)
+
 * Wed Dec 30 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-12
 - Pages in programs are shown the way the program asks for: Adobe's sign-in page appears (N-927p)
 - Programs find the network cards of the computer (N-927p)

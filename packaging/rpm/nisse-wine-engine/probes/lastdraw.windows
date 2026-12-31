@@ -1,0 +1,16 @@
+the thread of the window paints, and then waits for messages
+  GDI                                      the last picture is seen 8 of 8 times
+  GDI, a part, with one DC for all         the last picture is seen 8 of 8 times
+  GDI in a window for OpenGL               the last picture is seen 8 of 8 times
+  OpenGL with two buffers                  the last picture is seen 8 of 8 times
+  OpenGL with one buffer                   the last picture is seen 8 of 8 times
+  Direct3D 9                               the last picture is seen 0 of 8 times
+  Direct3D 9, a part                       the last picture is seen 0 of 8 times
+another thread paints, and the one of the window waits for a message
+  GDI                                      the last picture is seen 8 of 8 times
+  GDI, a part, with one DC for all         the last picture is seen 8 of 8 times
+  GDI in a window for OpenGL               the last picture is seen 8 of 8 times
+  OpenGL with two buffers                  the last picture is seen 8 of 8 times
+  OpenGL with one buffer                   the last picture is seen 8 of 8 times
+  Direct3D 9                               the last picture is seen 0 of 8 times
+  Direct3D 9, a part                       the last picture is seen 0 of 8 times
