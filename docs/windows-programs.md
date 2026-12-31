@@ -57,7 +57,7 @@ way, in the test machine only: Fedora's Wine Mono was replaced by the one WineHQ
 | Program | How far it came | What stops it |
 |---|---|---|
 | Fusion 360 | installs, starts, and its "Sign In" opens the browser | nothing seen; the account is next |
-| LabVIEW | NI's package manager installs and works, with its catalog | nothing seen; LabVIEW itself was not installed (disk of the test machine too small) |
+| LabVIEW | installs, starts, and shows NI's page to sign in (2026-12-31) | the account is next. One small tool of the installer, `niceipsettings.exe`, ended with an error (not looked at yet) |
 | Nuendo | Steinberg's download tool installs and starts | nothing seen; the account is next, and then a license |
 | QuickBooks Desktop | the installer runs up to the license number | nothing seen; needs a license. Some of its text is cut off (gap 6) |
 | Razer Synapse | the installer opens and then says "Server access" | not Wine: the ad blocker of the network the test ran in answers for `bespoke-analytics.razerapi.com` with 0.0.0.0 |
@@ -132,6 +132,18 @@ page was drawn (N-927q) was all between .NET and the old web control its dialogs
 | The texts of .NET itself (`mscorlib.resources`): a program that asked for them ended at once | Wine Mono 0013 |
 | `DocumentText` set while the page before it is told to be complete | Wine 0045 |
 | `queryCommandSupported`, `KeyboardEvent.char`, the names of keys, the caret after a script set a text (10 came out as 01), all of a `textarea` | Wine 0046 to 0050 |
+
+### LabVIEW comes to its sign-in (2026-12-31)
+
+| What | Where |
+|---|---|
+| Events of COM objects for programs that carry the descriptions with them, which is what Visual Studio does by itself, and for those with the full libraries of Office | Wine Mono 0019, 0020 |
+| Interfaces that can only be called by the numbers of their members (the page of a web control, much of Office): Mono jumped to anywhere | Wine Mono 0020 |
+| COM objects are released in the thread they belong to, and at all when they were never cast to an interface | Wine Mono 0021 |
+| The published numbers of a page's members, in the modern modes of pages too | Wine 0066 |
+| The network of a company: Microsoft's own library, and the answer that there is none | Wine Mono 0018, Wine 0065 |
+| Languages and dates that go from one part of a program to another; who signed a program | Wine Mono 0016, 0017 |
+| Registry keys of 32-bit installers; an installer that goes on after a failure; the last picture of a window; the widths of letters | Wine 0061 to 0064, Wine Mono 0014 |
 
 **Wine's own tests are run now too**, with the package before and the one with the patches: more than two million checks of the old web control, JavaScript, windows, messages and drawing.
 They found three faults in nisse's patches that the own probes had not, all fixed the same day: a closed page was kept alive, `DocumentCompleted` came after `onload`, and the order of child

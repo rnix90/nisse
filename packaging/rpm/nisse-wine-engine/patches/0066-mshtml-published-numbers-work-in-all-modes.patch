@@ -5,6 +5,9 @@ A program that has the description of MSHTML with it calls the members of a page
 such calls went to the script engine, which numbers members itself, from 1 on, and knew none of the published ones; and in the mode of 8 one of two
 numbers for getElementById was missing. On Windows the published numbers work in every mode, besides others that GetDispID gives in the newer ones.
 
+A second number for a member counts only when the published interface of the object has it: the page's has both of getElementById, the window's only one
+of setTimeout, as Wine's own tests know.
+
 The numbers of the script engine get a range of their own outside of it, so that they are not mistaken for others.
 ---
 --- a/dlls/mshtml/dispex.c
@@ -51,14 +54,22 @@ The numbers of the script engine get a range of their own outside of it, so that
          free(iter);
      }
  
-@@ -284,6 +298,23 @@ static BOOL is_arg_type_supported(VARTYPE vt)
+@@ -284,6 +298,31 @@ static BOOL is_arg_type_supported(VARTYPE vt)
      return FALSE;
  }
  
 +static void add_func_alias(dispex_data_t *data, DISPID id, DISPID known_as)
 +{
 +    func_alias_t *aliases;
++    ITypeInfo *disp_typeinfo;
 +    unsigned i;
++    BSTR name;
++
++    /* Only the numbers in the published interface of the object are valid. */
++    if(!data->desc->disp_tid || FAILED(get_typeinfo(data->desc->disp_tid, &disp_typeinfo))
++       || FAILED(ITypeInfo_GetDocumentation(disp_typeinfo, id, &name, NULL, NULL, NULL)))
++        return;
++    SysFreeString(name);
 +
 +    for(i = 0; i < data->alias_cnt; i++) {
 +        if(data->aliases[i].id == id)
@@ -75,7 +86,7 @@ The numbers of the script engine get a range of their own outside of it, so that
  static void add_func_info(dispex_data_t *data, tid_t tid, const FUNCDESC *desc, ITypeInfo *dti, const dispex_hook_t *hook)
  {
      func_info_t *info;
-@@ -305,6 +336,8 @@ static void add_func_info(dispex_data_t *data, tid_t tid, const FUNCDESC *desc,
+@@ -305,6 +344,8 @@ static void add_func_info(dispex_data_t *data, tid_t tid, const FUNCDESC *desc,
      for(info = data->funcs; info < data->funcs+data->func_cnt; info++) {
          if(info->id == desc->memid || !wcscmp(info->name, name)) {
              if(info->tid != tid) {
@@ -84,7 +95,7 @@ The numbers of the script engine get a range of their own outside of it, so that
                  SysFreeString(name);
                  return; /* Duplicated in other interface */
              }
-@@ -586,6 +619,8 @@ static dispex_data_t *preprocess_dispex_data(dispex_static_data_t *desc, compat_
+@@ -586,6 +627,8 @@ static dispex_data_t *preprocess_dispex_data(dispex_static_data_t *desc, compat_
      data->is_prototype = is_prototype;
      data->func_cnt = 0;
      data->func_disp_cnt = 0;
@@ -93,7 +104,7 @@ The numbers of the script engine get a range of their own outside of it, so that
      data->func_size = 16;
      data->name_cnt = 0;
      data->funcs = calloc(data->func_size, sizeof(func_info_t));
-@@ -2229,6 +2264,16 @@ HRESULT dispex_get_id(DispatchEx *dispex, const WCHAR *name, DWORD flags, DISPID
+@@ -2229,6 +2272,16 @@ HRESULT dispex_get_id(DispatchEx *dispex, const WCHAR *name, DWORD flags, DISPID
      return S_OK;
  }
  
@@ -110,7 +121,7 @@ The numbers of the script engine get a range of their own outside of it, so that
  static HRESULT WINAPI DispatchEx_GetDispID(IWineJSDispatchHost *iface, BSTR bstrName, DWORD grfdex, DISPID *pid)
  {
      DispatchEx *This = impl_from_IWineJSDispatchHost(iface);
-@@ -2240,8 +2285,12 @@ static HRESULT WINAPI DispatchEx_GetDispID(IWineJSDispatchHost *iface, BSTR bstr
+@@ -2240,8 +2293,12 @@ static HRESULT WINAPI DispatchEx_GetDispID(IWineJSDispatchHost *iface, BSTR bstr
  
      if(!ensure_real_info(This))
          return E_OUTOFMEMORY;
@@ -125,7 +136,7 @@ The numbers of the script engine get a range of their own outside of it, so that
      return dispex_get_id(This, bstrName, grfdex, pid);
  }
  
-@@ -2399,8 +2448,24 @@ static HRESULT WINAPI DispatchEx_InvokeEx(IWineJSDispatchHost *iface, DISPID id,
+@@ -2399,8 +2456,24 @@ static HRESULT WINAPI DispatchEx_InvokeEx(IWineJSDispatchHost *iface, DISPID id,
      if(!ensure_real_info(This))
          return E_OUTOFMEMORY;
  
@@ -152,7 +163,7 @@ The numbers of the script engine get a range of their own outside of it, so that
  
      switch(wFlags) {
      case DISPATCH_PROPERTYGET:
-@@ -2501,8 +2566,8 @@ static HRESULT WINAPI DispatchEx_DeleteMemberByDispID(IWineJSDispatchHost *iface
+@@ -2501,8 +2574,8 @@ static HRESULT WINAPI DispatchEx_DeleteMemberByDispID(IWineJSDispatchHost *iface
  
      if(!ensure_real_info(This))
          return E_OUTOFMEMORY;
@@ -163,7 +174,7 @@ The numbers of the script engine get a range of their own outside of it, so that
      return dispex_prop_delete(This, id);
  }
  
-@@ -2573,8 +2638,8 @@ static HRESULT WINAPI DispatchEx_GetMemberName(IWineJSDispatchHost *iface, DISPI
+@@ -2573,8 +2646,8 @@ static HRESULT WINAPI DispatchEx_GetMemberName(IWineJSDispatchHost *iface, DISPI
  
      if(!ensure_real_info(This))
          return E_OUTOFMEMORY;
@@ -174,7 +185,7 @@ The numbers of the script engine get a range of their own outside of it, so that
      return dispex_prop_name(This, id, pbstrName);
  }
  
-@@ -2649,8 +2714,12 @@ static HRESULT WINAPI DispatchEx_GetNextDispID(IWineJSDispatchHost *iface, DWORD
+@@ -2649,8 +2722,12 @@ static HRESULT WINAPI DispatchEx_GetNextDispID(IWineJSDispatchHost *iface, DWORD
  
      if(!ensure_real_info(This))
          return E_OUTOFMEMORY;
