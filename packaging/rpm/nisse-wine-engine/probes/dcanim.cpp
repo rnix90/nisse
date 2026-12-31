@@ -46,10 +46,11 @@ static void paint(IDXGISwapChain1 *c, const float *color)
 {
     ID3D11Texture2D *t; ID3D11RenderTargetView *v; c->GetBuffer(0, IID_ID3D11Texture2D, (void **)&t); dev->CreateRenderTargetView(t, NULL, &v); ctx->ClearRenderTargetView(v, color); v->Release(); t->Release(); c->Present(0, 0);
 }
+/* all at once: a pixel read from the screen takes Windows a frame */
 /* where the red square is, in blocks of 8: the left upper corner; and how wide it is */
 static void where(char *b)
 {
-    HDC s = GetDC(NULL); RECT w; GetWindowRect(win, &w); int x0 = -1, x1 = -1, y0 = -1; for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) { char l = letter(GetPixel(s, w.left + x * 8 + 4, w.top + y * 8 + 4)); if (l == 'r') { if (y0 < 0) y0 = y; if (x0 < 0 || x < x0) x0 = x; if (x > x1) x1 = x; } } ReleaseDC(NULL, s);
+    static HDC m; static HBITMAP bits; HDC s = GetDC(NULL); RECT w; if (!m) { m = CreateCompatibleDC(s); bits = CreateCompatibleBitmap(s, 64, 64); SelectObject(m, bits); } GetWindowRect(win, &w); BitBlt(m, 0, 0, 64, 64, s, w.left, w.top, SRCCOPY); int x0 = -1, x1 = -1, y0 = -1; for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) { char l = letter(GetPixel(m, x * 8 + 4, y * 8 + 4)); if (l == 'r') { if (y0 < 0) y0 = y; if (x0 < 0 || x < x0) x0 = x; if (x > x1) x1 = x; } } ReleaseDC(NULL, s);
     if (x0 < 0) sprintf(b, "-"); else if (x1 - x0 == 1) sprintf(b, "%d,%d", x0, y0); else sprintf(b, "%d,%d(%d)", x0, y0, x1 - x0 + 1);
 }
 static double qpf; static double now(void) { LARGE_INTEGER t; QueryPerformanceCounter(&t); return t.QuadPart / qpf; }
@@ -76,7 +77,7 @@ int main(void)
     auto steps = [&](IDCompositionAnimation *x) { x->Reset(); for (int i = 0; i < 4; i++) x->AddCubic(i * S, (float)(16 * i), 0, 0, 0); x->End(4 * S, 8); };
     a->SetOffsetX(0.0f); dc->Commit(); wait(200); steps(an); hr = a->SetOffsetX(an); wait(600); t = now(); dc->Commit(); watch("four places and an end", t, S, 6); t = now(); dc->Commit(); watch("committed again", t, S, 3); hr = a->SetOffsetX(an); t = now(); dc->Commit(); watch("given again", t, S, 6);
     a->SetOffsetX(24.0f); dc->Commit(); wait(150); { char w[32]; where(w); printf("  a number again: %s\n", w); }
-    steps(an); a->SetOffsetX(an); t = now(); dc->Commit(); an->Reset(); an->AddCubic(0, 40, 0, 0, 0); watch("changed after the commit", t, S, 3); t = now(); dc->Commit(); watch("and committed", t, S, 3);
+    steps(an); a->SetOffsetX(an); t = now(); dc->Commit(); an->Reset(); an->AddCubic(0, 40, 0, 0, 0); watch("changed after the commit", t, S, 3); wait(80); t = now(); dc->Commit(); watch("and committed", t, S, 3);
     an->Reset(); an->AddCubic(0, 0, (float)(16 / S), 0, 0); a->SetOffsetX(an); t = now(); dc->Commit(); watch("a line", t, S, 4); an->Reset(); an->AddCubic(0, 0, 0, (float)(8 / S / S), 0); an->End(2 * S, 0); a->SetOffsetX(an); t = now(); dc->Commit(); watch("a square and an end", t, S, 4);
     an->Reset(); an->AddCubic(0, 0, 0, 0, 0); an->AddCubic(2 * S, 0, (float)(16 / S), 0, 0); a->SetOffsetX(an); t = now(); dc->Commit(); watch("a line from the second step on", t, S, 5); an->Reset(); an->AddCubic(0, 0, 0, 0, 0); an->AddCubic(S, 32, 0, 0, 0); an->AddRepeat(2 * S, 2 * S); a->SetOffsetX(an); t = now(); dc->Commit(); watch("repeated", t, S, 7); an->AddCubic(5 * S, 48, 0, 0, 0); a->SetOffsetX(an); t = now(); dc->Commit(); watch("repeated, then a place", t, S, 7);
     an->Reset(); an->AddSinusoidal(0, 24, 24, (float)(1 / (4 * S)), 0); a->SetOffsetX(an); t = now(); dc->Commit(); wait((int)(S * 500)); watch("a wave, at 0 and the quarters", t + S / 2, S, 5); an->Reset(); an->AddSinusoidal(0, 24, 24, (float)(1 / (4 * S)), 90); a->SetOffsetX(an); t = now(); dc->Commit(); wait((int)(S * 500)); watch("the same, 90 degrees on", t + S / 2, S, 5);

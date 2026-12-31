@@ -15,6 +15,8 @@ if [ $# -gt 0 ]; then work="$1"; shift; mkdir -p "$work"; else work="$(mktemp -d
 work="$(cd "$work" && pwd)"
 export WINEPREFIX="$work/prefix" WINEDEBUG=-all WINEDLLOVERRIDES="mshtml=;winemenubuilder.exe=d"
 unset WAYLAND_DISPLAY
+# an engine without its Mono would ask whether to fetch one, in a window nobody sees
+ls -d "$engine"/share/wine/mono/* >/dev/null 2>&1 || { WINEDLLOVERRIDES="$WINEDLLOVERRIDES;mscoree=d"; echo "no Mono in this engine: programs of .NET do not run"; }
 if [ -n "${PROBE_DXVK:-}" ]; then mkdir -p "$work/32"; cp "$PROBE_DXVK"/x86_64-windows/{d3d11,dxgi}.dll "$work/"; cp "$PROBE_DXVK"/i386-windows/{d3d11,dxgi}.dll "$work/32/"; WINEDLLOVERRIDES="$WINEDLLOVERRIDES;d3d11,dxgi=n"; export DXVK_LOG_LEVEL=none; fi
 Xvfb -displayfd 3 -screen 0 1280x800x24 3> "$work/display" 2> /dev/null &
 xvfb=$!

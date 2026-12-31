@@ -1,0 +1,36 @@
+made of pieces:
+  made 00000000
+  ended before there is a piece 00000000
+  repeated before there is one 00000000
+  the first piece not at 0 00000000
+  before 0 00000000
+  a cubic 00000000 at the same time 00000000 later 00000000 earlier 80070057 a wave 00000000 repeat nothing 80070057 more than there is 00000000 repeat 00000000 end at the same time 00000000 end 80070057 more after it 80070057 end again 80070057 reset 00000000
+  repeated 00000000 at the same time 00000000 once more 00000000 end before it 80070057
+  an empty one for a value 80070057
+  committed 00000000
+where the square is, each step:
+  four places and an end             0,0 2,0 4,0 6,0 1,0 1,0
+  committed again                    1,0 1,0 1,0
+  given again                        0,0 2,0 4,0 6,0 1,0 1,0
+  a number again: 3,0
+  changed after the commit           0,0 2,0 4,0
+  and committed                      6,0 1,0 1,0
+  a line                             1,0 3,0 5,0 7,0(1)
+  a square and an end                0,0 2,0 0,0 0,0
+  a line from the second step on     0,0 0,0 1,0 3,0 5,0
+  repeated                           0,0 4,0 0,0 4,0 0,0 4,0 0,0
+  repeated, then a place             0,0 4,0 0,0 4,0 0,0 6,0 6,0
+  a wave, at 0 and the quarters      6,0 3,0 0,0 3,0 6,0
+  the same, 90 degrees on            3,0 0,0 3,0 6,0 3,0
+  00000000
+  begun two steps ago                4,0 6,0 1,0 1,0
+  begins in two steps                4,0 4,0 0,0 2,0 4,0
+  a transform, down                  0,0 0,2 0,4 0,6 0,1
+  wider                              0,0 0,0(4) 0,0(6) 0,0(8) 0,0(8)
+  a clip                             - 0,0(1) 0,0 0,0
+  an opacity                         0,0 - 0,0 0,0
+  an element of a matrix             0,0 2,0 4,0 6,0 1,0
+  both ways, released                0,0 2,2 4,4 6,6 1,1
+  the first of two, one begun later  0,0(4)
+  removed, not committed             0,0(6)
+  the later one alone                2,4 4,4 6,4 1,4

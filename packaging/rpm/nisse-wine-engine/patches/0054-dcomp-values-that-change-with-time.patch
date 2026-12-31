@@ -21,7 +21,7 @@ Test: probes/dcanim.cpp.
  	dcsurface.c \
 --- /dev/null
 +++ b/dlls/dcomp/dcanim.c
-@@ -0,0 +1,376 @@
+@@ -0,0 +1,395 @@
 +/*
 + * DirectComposition: values that change with time
 + *
@@ -52,7 +52,8 @@ Test: probes/dcanim.cpp.
 +
 +/*
 + * An animation is made of pieces, each with the time it begins at.  An object that gets one for a value takes the curve as
-+ * it is then, and it begins with the commit after that.  What is drawn while it runs is a copy of the tree, made by the
++ * it is then, and it begins with the commit after that, or at the time it was told; until then the value stays what it was.
++ * What is drawn while it runs is a copy of the tree, made by the
 + * commit, in which the thread that draws sets the values before each frame (dcvisual.c, dcdraw.c).
 + */
 +
@@ -177,6 +178,12 @@ Test: probes/dcanim.cpp.
 +        double time = (double)(now - binding->begin) / frequency;
 +        float value;
 +
++        /* before it begins, or before its first piece, the value is what it was */
++        if (time < 0.0 || (curve->pieces[0].begin > time && !(curve->ended && time >= curve->end)))
++        {
++            running = TRUE;
++            continue;
++        }
 +        if (curve->ended && time >= curve->end) value = curve->end_value;
 +        else
 +        {
@@ -264,9 +271,9 @@ Test: probes/dcanim.cpp.
 +    if (SUCCEEDED(hr = animation_change( animation )))
 +    {
 +        curve = animation->curve;
-+        if (curve->ended || (curve->count ? piece->begin < curve->pieces[curve->count - 1].begin
-+                                          : piece->begin > 0.0 || piece->type == PIECE_REPEAT))
-+            hr = E_INVALIDARG;
++        if (curve->ended || (curve->count && piece->begin < curve->pieces[curve->count - 1].begin)) hr = E_INVALIDARG;
++        /* there is nothing yet to repeat, which is no error */
++        else if (!curve->count && piece->type == PIECE_REPEAT) hr = S_OK;
 +        else curve->pieces[curve->count++] = *piece;
 +    }
 +    dc_unlock();
@@ -381,9 +388,11 @@ Test: probes/dcanim.cpp.
 +}
 +
 +/* a value of an object goes as the animation says from the next commit on */
-+HRESULT dc_bind( struct dc_binding **list, size_t offset, IDCompositionAnimation *iface )
++HRESULT dc_bind( void *object, struct dc_binding **list, size_t offset, IDCompositionAnimation *iface )
 +{
 +    struct dc_animation *animation;
++    struct dc_binding *old, alone;
++    LARGE_INTEGER now, frequency;
 +    HRESULT hr;
 +
 +    if (!iface || iface->lpVtbl != &animation_vtbl) return E_INVALIDARG;
@@ -392,6 +401,16 @@ Test: probes/dcanim.cpp.
 +    if (!animation->curve || !animation->curve->count) hr = E_INVALIDARG;
 +    else
 +    {
++        /* it goes on from where another one has brought it */
++        for (old = *list; old && old->offset != offset; old = old->next) ;
++        if (old && old->begin)
++        {
++            QueryPerformanceCounter( &now );
++            QueryPerformanceFrequency( &frequency );
++            alone = *old;
++            alone.next = NULL;
++            dc_bindings_apply( &alone, object, now.QuadPart, frequency.QuadPart );
++        }
 +        dc_unbind( list, offset );
 +        hr = bind_curve( list, offset, animation->curve, 0 );
 +    }
@@ -592,7 +611,7 @@ Test: probes/dcanim.cpp.
      { \
          TRACE( "iface %p, animation %p.\n", iface, animation ); \
 -        return set_animation( iface, animation ); \
-+        return dc_bind( &impl_from_IDCompositionRectangleClip( iface )->bindings, offsetof( struct dc_clip, field ), animation ); \
++        return dc_bind( impl_from_IDCompositionRectangleClip( iface ), &impl_from_IDCompositionRectangleClip( iface )->bindings, offsetof( struct dc_clip, field ), animation ); \
      } \
      static HRESULT WINAPI clip_Set##name( IDCompositionRectangleClip *iface, float value ) \
      { \
@@ -635,7 +654,7 @@ Test: probes/dcanim.cpp.
 -    TRACE( "iface %p, animation %p.\n", iface, animation );
 -    return set_animation( iface, animation );
 +    TRACE( "iface %p, property %u, animation %p.\n", iface, index, animation );
-+    return dc_bind( &transform_from_iface( iface )->bindings, offsetof( struct dc_transform, values[index] ), animation );
++    return dc_bind( transform_from_iface( iface ), &transform_from_iface( iface )->bindings, offsetof( struct dc_transform, values[index] ), animation );
  }
  
  /* the setters of one property of an interface */
@@ -687,7 +706,7 @@ Test: probes/dcanim.cpp.
  {
      TRACE( "iface %p, animation %p.\n", iface, animation );
 -    return set_animation( iface, animation );
-+    return dc_bind( &impl_from_IDCompositionVisual2( iface )->bindings, offsetof( struct dc_visual, offset_x ), animation );
++    return dc_bind( impl_from_IDCompositionVisual2( iface ), &impl_from_IDCompositionVisual2( iface )->bindings, offsetof( struct dc_visual, offset_x ), animation );
  }
  
  static HRESULT WINAPI visual_SetOffsetX( IDCompositionVisual2 *iface, float offset_x )
@@ -704,7 +723,7 @@ Test: probes/dcanim.cpp.
  {
      TRACE( "iface %p, animation %p.\n", iface, animation );
 -    return set_animation( iface, animation );
-+    return dc_bind( &impl_from_IDCompositionVisual2( iface )->bindings, offsetof( struct dc_visual, offset_y ), animation );
++    return dc_bind( impl_from_IDCompositionVisual2( iface ), &impl_from_IDCompositionVisual2( iface )->bindings, offsetof( struct dc_visual, offset_y ), animation );
  }
  
  static HRESULT WINAPI visual_SetOffsetY( IDCompositionVisual2 *iface, float offset_y )
@@ -901,7 +920,7 @@ Test: probes/dcanim.cpp.
 +/* values that change with time (dcanim.c), called with dc_lock() held, but for the copies the thread has */
 +struct dc_binding;
 +extern HRESULT dc_animation_create( IDCompositionAnimation **out );
-+extern HRESULT dc_bind( struct dc_binding **list, size_t offset, IDCompositionAnimation *animation );
++extern HRESULT dc_bind( void *object, struct dc_binding **list, size_t offset, IDCompositionAnimation *animation );
 +extern void dc_unbind( struct dc_binding **list, size_t offset );
 +extern void dc_unbind_all( struct dc_binding **list );
 +extern HRESULT dc_bindings_copy( const struct dc_binding *from, struct dc_binding **to );

@@ -1,0 +1,38 @@
+timing of the desktop 00000000: the rate is that of the display: yes, the period is that of the rate: yes
+  the vertical blank is within two frames: yes, of now
+  after 200 ms: refreshes counted another number, frames counted not fewer
+statistics of the device 00000000: the clock is the performance counter: yes, now is now: yes, the rate is that of the display: yes
+  last <= now no, now < next yes
+  without a place 80070057
+  its last frame and the vertical blank are in one beat: yes
+  its last and its next frame are in one beat: yes
+a flush of the desktop takes at once
+a wait for the vertical blank takes 1 frame, and ends in the beat of the timing: yes
+commits:
+  a commit and the wait for it take 1 frame
+  waiting again 00000000 takes at once
+  fifty commits do not wait: yes
+  three frames after the wait it is seen: yes
+  a device that never committed: 00000000, 1 frame
+the clock of the compositor:
+  there: 1 1 1 1
+  one tick 0, ticks take 1 frame
+  with two events that are not set 2
+  with the second one set 1
+  with both 0
+  no time to wait 102
+  a bad handle c0000008
+  no handles where one is told c000000d
+  a tick is in the beat of the timing: yes
+  boost 00000000, ended 00000000, ended again 80004005
+  frame id -1 80070057: -
+  frame id 0 00000000: goes on
+  frame id 1 00000000: goes on
+  frame id 2 00000000: goes on
+  frame id 3 80070057: -
+  frame id 4 80070057: -
+  no place for it 80070057
+  created >= completed: yes
+  statistics 00000000, targets: some, the period is that of the display: yes, start < target: yes
+  of a frame that is not there yet d0000225
+  of one long gone d0000225
