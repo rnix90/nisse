@@ -16,7 +16,7 @@
 
 Name:           nisse-wine-engine
 Version:        11.23
-Release:        17%{?dist}.nisse1
+Release:        18%{?dist}.nisse1
 Summary:        The Wine nisse runs Windows programs with
 License:        LGPL-2.1-or-later
 URL:            https://github.com/rnix90/nisse
@@ -155,6 +155,9 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 %{engine}
 
 %changelog
+* Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-18
+- Services of programs get the time Windows gives them, and find the services they need running (N-927t)
+
 * Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-17
 - Programs that read messages from a pipe in parts get all of them, and may wait for one call inside another (N-927t)
 

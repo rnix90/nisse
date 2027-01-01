@@ -1,0 +1,277 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: services: Start services as Windows does.
+
+A service got 10 seconds to report, where Microsoft's documentation says 30. SamSs and RpcSs were started only when somebody asked for them, which fails
+while another service is starting: a service that wanted to sign in while it started waited for 3 seconds and then had no security packages at all.
+They start with the system now, as on Windows, and services start in the order of their groups. What a service depends on is started before it;
+a service that Wine does not have is passed over. Starting a service that runs says so at once.
+
+Test: probes/slowservice.c
+---
+--- a/loader/wine.inf.in
++++ b/loader/wine.inf.in
+@@ -139,8 +139,8 @@
+ AddService=EventLog,0x800,EventLogService
+ AddService=HTTP,0,HTTPService
+ AddService=MSIServer,0,MSIService
+-AddService=RpcSs,0,RpcSsService
+-AddService=SamSs,0,SamSsService
++AddService=RpcSs,0x800,RpcSsService
++AddService=SamSs,0x800,SamSsService
+ AddService=scardsvr,0,ScardSvrService
+ AddService=Spooler,0,SpoolerService
+ AddService=StiSvc,0,StiService
+@@ -160,8 +160,8 @@
+ AddService=EventLog,0x800,EventLogService
+ AddService=HTTP,0,HTTPService
+ AddService=MSIServer,0,MSIService
+-AddService=RpcSs,0,RpcSsService
+-AddService=SamSs,0,SamSsService
++AddService=RpcSs,0x800,RpcSsService
++AddService=SamSs,0x800,SamSsService
+ AddService=scardsvr,0,ScardSvrService
+ AddService=Spooler,0,SpoolerService
+ AddService=StiSvc,0,StiService
+@@ -181,8 +181,8 @@
+ AddService=EventLog,0x800,EventLogService
+ AddService=HTTP,0,HTTPService
+ AddService=MSIServer,0,MSIService
+-AddService=RpcSs,0,RpcSsService
+-AddService=SamSs,0,SamSsService
++AddService=RpcSs,0x800,RpcSsService
++AddService=SamSs,0x800,SamSsService
+ AddService=scardsvr,0,ScardSvrService
+ AddService=Spooler,0,SpoolerService
+ AddService=StiSvc,0,StiService
+@@ -202,8 +202,8 @@
+ AddService=EventLog,0x800,EventLogService
+ AddService=HTTP,0,HTTPService
+ AddService=MSIServer,0,MSIService
+-AddService=RpcSs,0,RpcSsService
+-AddService=SamSs,0,SamSsService
++AddService=RpcSs,0x800,RpcSsService
++AddService=SamSs,0x800,SamSsService
+ AddService=scardsvr,0,ScardSvrService
+ AddService=Spooler,0,SpoolerService
+ AddService=StiSvc,0,StiService
+@@ -656,7 +656,7 @@
+ HKLM,System\CurrentControlSet\Control\Nls\Language,"Default",,"0409"
+ HKLM,System\CurrentControlSet\Control\Nls\Language,"InstallLanguage",,"0409"
+ HKLM,System\CurrentControlSet\Control\SecurityProviders\Schannel\Protocols\SSL 2.0\Client,"DisabledByDefault",0x10003,1
+-HKLM,System\CurrentControlSet\Control\ServiceGroupOrder,"List",0x00010000,"TDI"
++HKLM,System\CurrentControlSet\Control\ServiceGroupOrder,"List",0x00010000,"System Bus Extender","COM Infrastructure","Event Log","MS_WindowsLocalValidation","PlugPlay","TDI","SpoolerGroup"
+ HKLM,System\CurrentControlSet\Control\TimeZoneInformation,"StandardName",2,""
+ HKLM,System\CurrentControlSet\Control\TimeZoneInformation,"TimeZoneKeyName",2,""
+ HKLM,System\CurrentControlSet\Control\VirtualDeviceDrivers,,16
+@@ -1175,6 +1175,7 @@
+ ServiceType=32
+ StartType=2
+ ErrorControl=1
++LoadOrderGroup="Event Log"
+ 
+ [HTTPService]
+ Description="HTTP server"
+@@ -1232,16 +1233,18 @@
+ DisplayName="Remote Procedure Call (RPC)"
+ ServiceBinary="%11%\rpcss.exe"
+ ServiceType=32
+-StartType=3
++StartType=2
+ ErrorControl=1
++LoadOrderGroup="COM Infrastructure"
+ 
+ [SamSsService]
+ Description="Security Accounts Manager service"
+ DisplayName="Security Accounts Manager"
+ ServiceBinary="%11%\lsass.exe"
+ ServiceType=32
+-StartType=3
++StartType=2
+ ErrorControl=1
++LoadOrderGroup="MS_WindowsLocalValidation"
+ 
+ [ScardSvrService]
+ AddReg=ScardSvrServiceKeys
+@@ -1322,6 +1325,7 @@
+ ServiceType=32
+ StartType=2
+ ErrorControl=1
++LoadOrderGroup="PlugPlay"
+ 
+ [WPFFontCacheService]
+ Description="Windows Presentation Foundation font cache service"
+--- a/programs/services/rpc.c
++++ b/programs/services/rpc.c
+@@ -1372,6 +1372,10 @@
+     if (service->service_entry->config.dwStartType == SERVICE_DISABLED)
+         return ERROR_SERVICE_DISABLED;
+ 
++    /* a service that runs is no reason to wait for another one that is starting */
++    if (service_is_active(service->service_entry))
++        return ERROR_SERVICE_ALREADY_RUNNING;
++
+     if (!scmdatabase_lock_startup(service->service_entry->db, 3000))
+         return ERROR_SERVICE_DATABASE_LOCKED;
+ 
+--- a/programs/services/services.c
++++ b/programs/services/services.c
+@@ -41,7 +41,7 @@
+ 
+ struct scmdatabase *active_database;
+ 
+-DWORD service_pipe_timeout = 10000;
++DWORD service_pipe_timeout = 30000;
+ DWORD service_kill_timeout = 60000;
+ static DWORD default_preshutdown_timeout = 180000;
+ static DWORD autostart_delay = 120000;
+@@ -292,12 +292,30 @@
+     service->entry.next = service->entry.prev = NULL;
+ }
+ 
++static WCHAR *group_order;
++
++/* the place of a service's group in the order of groups; those without one come last */
++static unsigned int get_group_rank(const struct service_entry *service)
++{
++    const WCHAR *group = service->config.lpLoadOrderGroup, *ptr;
++    unsigned int rank = 0;
++
++    if (!group || !group[0] || !group_order) return ~0u;
++    for (ptr = group_order; *ptr; ptr += lstrlenW(ptr) + 1, rank++)
++        if (!wcsicmp(ptr, group)) return rank;
++    return ~0u;
++}
++
+ static int __cdecl compare_service(const void *a, const void *b)
+ {
+     struct service_entry *service_a = *(struct service_entry **)a;
+     struct service_entry *service_b = *(struct service_entry **)b;
++    unsigned int rank_a, rank_b;
++
+     if (service_a->config.dwStartType != service_b->config.dwStartType)
+         return service_a->config.dwStartType - service_b->config.dwStartType;
++    if ((rank_a = get_group_rank(service_a)) != (rank_b = get_group_rank(service_b)))
++        return rank_a < rank_b ? -1 : 1;
+     return service_a->config.dwTagId - service_b->config.dwTagId;
+ }
+ 
+@@ -414,6 +432,7 @@
+     unsigned int delayed_cnt = 0;
+     struct service_entry *service;
+     HDEVINFO set;
++    HKEY key;
+ 
+     services_list = malloc(size * sizeof(services_list[0]));
+     if (!services_list)
+@@ -446,7 +465,14 @@
+     size = i;
+ 
+     scmdatabase_unlock(db);
++    if (!RegOpenKeyW(HKEY_LOCAL_MACHINE, L"System\\CurrentControlSet\\Control\\ServiceGroupOrder", &key))
++    {
++        load_reg_multisz(key, L"List", TRUE, &group_order);
++        RegCloseKey(key);
++    }
+     qsort(services_list, size, sizeof(services_list[0]), compare_service);
++    free(group_order);
++    group_order = NULL;
+     scmdatabase_lock_startup(db, INFINITE);
+ 
+     for (i = 0; i < size; i++)
+@@ -1197,12 +1223,73 @@
+     return result;
+ }
+ 
+-DWORD service_start(struct service_entry *service, DWORD service_argc, LPCWSTR *service_argv)
++BOOL service_is_active(struct service_entry *service)
++{
++    BOOL ret;
++
++    service_lock(service);
++    ret = service->process && WaitForSingleObject(service->process->process, 0) == WAIT_TIMEOUT;
++    service_unlock(service);
++    return ret;
++}
++
++static DWORD start_service(struct service_entry *service, DWORD service_argc, LPCWSTR *service_argv, unsigned int depth);
++
++/* Start what a service depends on. One that there is not in Wine does not keep it from starting, other than on Windows. */
++static DWORD start_dependencies(struct service_entry *service, unsigned int depth)
++{
++    struct service_entry *needed;
++    WCHAR *names = NULL, *ptr;
++    DWORD err = ERROR_SUCCESS, len = 0;
++
++    service_lock(service);
++    if (service->dependOnServices && service->dependOnServices[0])
++    {
++        while (service->dependOnServices[len]) len += lstrlenW(service->dependOnServices + len) + 1;
++        if ((names = malloc((len + 1) * sizeof(WCHAR))))
++            memcpy(names, service->dependOnServices, (len + 1) * sizeof(WCHAR));
++    }
++    service_unlock(service);
++
++    for (ptr = names; ptr && *ptr && !err; ptr += lstrlenW(ptr) + 1)
++    {
++        scmdatabase_lock(service->db);
++        if ((needed = scmdatabase_find_service(service->db, ptr))) grab_service(needed);
++        scmdatabase_unlock(service->db);
++
++        if (!needed)
++        {
++            WINE_WARN("%s depends on %s, which does not exist\n", wine_dbgstr_w(service->name), wine_dbgstr_w(ptr));
++            continue;
++        }
++        if (!service_is_active(needed))
++        {
++            if (depth >= 32) err = ERROR_CIRCULAR_DEPENDENCY;
++            else if (needed->config.dwStartType == SERVICE_DISABLED) err = ERROR_SERVICE_DEPENDENCY_FAIL;
++            else err = start_service(needed, 0, NULL, depth + 1);
++
++            if (err == ERROR_SERVICE_ALREADY_RUNNING) err = ERROR_SUCCESS;
++            else if (err && err != ERROR_CIRCULAR_DEPENDENCY)
++            {
++                WINE_ERR("%s depends on %s, which failed to start: %ld\n", wine_dbgstr_w(service->name), wine_dbgstr_w(ptr), err);
++                err = ERROR_SERVICE_DEPENDENCY_FAIL;
++            }
++        }
++        release_service(needed);
++    }
++    free(names);
++    return err;
++}
++
++static DWORD start_service(struct service_entry *service, DWORD service_argc, LPCWSTR *service_argv, unsigned int depth)
+ {
+     struct process_entry *process = NULL;
+     BOOL shared_process;
+     DWORD err;
+ 
++    if (service_is_active(service)) return ERROR_SERVICE_ALREADY_RUNNING;
++    if ((err = start_dependencies(service, depth))) return err;
++
+     err = service_start_process(service, &process, &shared_process);
+     if (err == ERROR_SUCCESS)
+     {
+@@ -1232,6 +1319,11 @@
+     return err;
+ }
+ 
++DWORD service_start(struct service_entry *service, DWORD service_argc, LPCWSTR *service_argv)
++{
++    return start_service(service, service_argc, service_argv, 0);
++}
++
+ void process_terminate(struct process_entry *process)
+ {
+     struct scmdatabase *db = process->db;
+--- a/programs/services/services.h
++++ b/programs/services/services.h
+@@ -92,6 +92,7 @@
+ void release_service(struct service_entry *service);
+ void service_lock(struct service_entry *service);
+ void service_unlock(struct service_entry *service);
++BOOL service_is_active(struct service_entry *service);
+ DWORD service_start(struct service_entry *service, DWORD service_argc, LPCWSTR *service_argv);
+ void notify_service_state(struct service_entry *service);
+ 
