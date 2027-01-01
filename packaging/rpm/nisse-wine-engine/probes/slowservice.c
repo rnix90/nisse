@@ -2,6 +2,7 @@
  * A service may take its time, and finds the services of Windows running (N-927t): Corsair's needs more than 10 seconds. Wine only: it installs services of its own, and takes
  * them away again. Microsoft's documentation has the 30 seconds a service gets (ServicesPipeTimeout), and that a service which another one depends on is started first; that
  * SamSs and RpcSs start with the system, and in which groups, was read from the registry of Windows 11. A dependency that Wine does not have is no reason to fail, other than there.
+ * A service may start another one while it starts itself: the lock that forbade it has had no effect since Windows Vista (LockServiceDatabase).
  * Without patch 0071: start 0 (1053).
  * "slowservice set" and, after a restart of Wine, "slowservice look": services start in the order of their groups. */
 #define SECURITY_WIN32
@@ -39,7 +40,7 @@ static SC_HANDLE old(const WCHAR *name) { return OpenServiceW(OpenSCManagerW(NUL
 int main(void)
 {
     int argc; WCHAR **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    SERVICE_TABLE_ENTRYW table[] = { { argc > 1 ? argv[1] : NULL, service }, { NULL, NULL } }; SC_HANDLE first, slow, circle; DWORD e, t; PSecPkgInfoW list; ULONG n = 0;
+    SERVICE_TABLE_ENTRYW table[] = { { argc > 1 ? argv[1] : NULL, service }, { NULL, NULL } }; SC_HANDLE first, slow, circle, other; DWORD e, t; PSecPkgInfoW list; ULONG n = 0;
     me = table[0].lpServiceName;
     if (argc > 1 && !wcscmp(argv[1], L"set")) { put(L"count", 0); make(L"nisseplain", SERVICE_AUTO_START, NULL, NULL); make(L"nissegroup", SERVICE_AUTO_START, L"PlugPlay", NULL); return 0; }
     if (argc > 1 && !wcscmp(argv[1], L"look")) {
@@ -48,16 +49,16 @@ int main(void)
     }
     if (argc > 1) {
         if (!wcscmp(me, L"nisseslow")) {
-            put(L"first", state(L"nissefirst")); put(L"SamSs", ask(L"SamSs")); put(L"RpcSs", ask(L"RpcSs"));
+            put(L"first", state(L"nissefirst")); put(L"SamSs", ask(L"SamSs")); put(L"RpcSs", ask(L"RpcSs")); put(L"other", ask(L"nisseother"));
             EnumerateSecurityPackagesW(&n, &list); put(L"packages", n); Sleep(15000);
-        } else if (wcscmp(me, L"nissefirst")) { DWORD c = get(L"count") + 1; put(L"count", c); put(me, c); }
+        } else if (wcscmp(me, L"nissefirst") && wcscmp(me, L"nisseother")) { DWORD c = get(L"count") + 1; put(L"count", c); put(me, c); }
         return !StartServiceCtrlDispatcherW(table);
     }
-    first = make(L"nissefirst", SERVICE_DEMAND_START, NULL, NULL); slow = make(L"nisseslow", SERVICE_DEMAND_START, NULL, L"nissefirst\0nissenone\0");
+    first = make(L"nissefirst", SERVICE_DEMAND_START, NULL, NULL); other = make(L"nisseother", SERVICE_DEMAND_START, NULL, NULL); slow = make(L"nisseslow", SERVICE_DEMAND_START, NULL, L"nissefirst\0nissenone\0");
     e = StartServiceW(slow, 0, NULL) ? 0 : GetLastError(); for (t = 0; t < 40 && state(L"nisseslow") == SERVICE_START_PENDING; t++) Sleep(250);
     printf("start         %d (%lu)\nrunning       %d\n", !e, e, state(L"nisseslow") == SERVICE_RUNNING);
-    printf("needed before %d\nSamSs         %lu\nRpcSs         %lu\nsign-in       %d\n", get(L"first") == SERVICE_RUNNING, get(L"SamSs"), get(L"RpcSs"), get(L"packages") && get(L"packages") != ~0u);
-    away(slow); away(first);
+    printf("needed before %d\nSamSs         %lu\nRpcSs         %lu\nsign-in       %d\nanother one   %lu\n", get(L"first") == SERVICE_RUNNING, get(L"SamSs"), get(L"RpcSs"), get(L"packages") && get(L"packages") != ~0u, get(L"other"));
+    away(slow); away(first); away(other);
     circle = make(L"nisseone", SERVICE_DEMAND_START, NULL, L"nissetwo\0"); first = make(L"nissetwo", SERVICE_DEMAND_START, NULL, L"nisseone\0");
     e = StartServiceW(circle, 0, NULL) ? 0 : GetLastError(); printf("a circle      %lu\n", e); away(circle); away(first);
     RegDeleteTreeW(HKEY_LOCAL_MACHINE, KEY); return 0;

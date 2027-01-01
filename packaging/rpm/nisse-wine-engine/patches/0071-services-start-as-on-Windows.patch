@@ -1,13 +1,45 @@
 From: Bert <266182601+rnix90@users.noreply.github.com>
 Subject: services: Start services as Windows does.
 
-A service got 10 seconds to report, where Microsoft's documentation says 30. SamSs and RpcSs were started only when somebody asked for them, which fails
-while another service is starting: a service that wanted to sign in while it started waited for 3 seconds and then had no security packages at all.
-They start with the system now, as on Windows, and services start in the order of their groups. What a service depends on is started before it;
+A service got 10 seconds to report, where Microsoft's documentation says 30, and no other could start meanwhile: a service that started another one,
+or a driver, while it started itself waited for 3 seconds and failed. On Windows that lock has had no effect since Vista. Programs start side by side now,
+and each finds its own pipe; drivers, which share processes, still start one after the other.
+
+SamSs and RpcSs start with the system, as on Windows, and services start in the order of their groups. What a service depends on is started before it;
 a service that Wine does not have is passed over. Starting a service that runs says so at once.
 
 Test: probes/slowservice.c
 ---
+--- a/dlls/sechost/service.c
++++ b/dlls/sechost/service.c
+@@ -1533,7 +1533,7 @@
+ static WCHAR *service_get_pipe_name(void)
+ {
+     static const WCHAR format[] = L"\\\\.\\pipe\\net\\NtControlPipe%u";
+-    WCHAR *name;
++    WCHAR *name, pid[11];
+     DWORD len;
+     HKEY service_current_key;
+     DWORD service_current;
+@@ -1546,9 +1546,17 @@
+     if (ret != ERROR_SUCCESS)
+         return NULL;
+ 
++    /* the pipe of this process, or else the newest one: a service may be the child of the process that was started for it */
++    swprintf( pid, ARRAY_SIZE(pid), L"%u", GetCurrentProcessId() );
+     len = sizeof(service_current);
+-    ret = RegQueryValueExW( service_current_key, NULL, NULL, &type,
++    ret = RegQueryValueExW( service_current_key, pid, NULL, &type,
+                             (BYTE *)&service_current, &len );
++    if (ret != ERROR_SUCCESS)
++    {
++        len = sizeof(service_current);
++        ret = RegQueryValueExW( service_current_key, NULL, NULL, &type,
++                                (BYTE *)&service_current, &len );
++    }
+     RegCloseKey(service_current_key);
+     if (ret != ERROR_SUCCESS || type != REG_DWORD)
+         return NULL;
 --- a/loader/wine.inf.in
 +++ b/loader/wine.inf.in
 @@ -139,8 +139,8 @@
@@ -102,17 +134,21 @@ Test: probes/slowservice.c
  Description="Windows Presentation Foundation font cache service"
 --- a/programs/services/rpc.c
 +++ b/programs/services/rpc.c
-@@ -1372,6 +1372,10 @@
+@@ -1372,13 +1372,7 @@
      if (service->service_entry->config.dwStartType == SERVICE_DISABLED)
          return ERROR_SERVICE_DISABLED;
  
-+    /* a service that runs is no reason to wait for another one that is starting */
-+    if (service_is_active(service->service_entry))
-+        return ERROR_SERVICE_ALREADY_RUNNING;
-+
-     if (!scmdatabase_lock_startup(service->service_entry->db, 3000))
-         return ERROR_SERVICE_DATABASE_LOCKED;
+-    if (!scmdatabase_lock_startup(service->service_entry->db, 3000))
+-        return ERROR_SERVICE_DATABASE_LOCKED;
+-
+-    err = service_start(service->service_entry, dwNumServiceArgs, lpServiceArgVectors);
+-
+-    scmdatabase_unlock_startup(service->service_entry->db);
+-    return err;
++    return service_start(service->service_entry, dwNumServiceArgs, lpServiceArgVectors, 3000);
+ }
  
+ DWORD __cdecl svcctl_ControlService(
 --- a/programs/services/services.c
 +++ b/programs/services/services.c
 @@ -41,7 +41,7 @@
@@ -124,7 +160,21 @@ Test: probes/slowservice.c
  DWORD service_kill_timeout = 60000;
  static DWORD default_preshutdown_timeout = 180000;
  static DWORD autostart_delay = 120000;
-@@ -292,12 +292,30 @@
+@@ -84,6 +84,13 @@
+ 
+ static void free_process_entry(struct process_entry *entry)
+ {
++    WCHAR pid[11];
++
++    if (entry->process_id)
++    {
++        swprintf(pid, ARRAY_SIZE(pid), L"%u", entry->process_id);
++        RegDeleteValueW(service_current_key, pid);
++    }
+     CloseHandle(entry->process);
+     CloseHandle(entry->control_mutex);
+     CloseHandle(entry->control_pipe);
+@@ -292,12 +299,30 @@
      service->entry.next = service->entry.prev = NULL;
  }
  
@@ -155,7 +205,33 @@ Test: probes/slowservice.c
      return service_a->config.dwTagId - service_b->config.dwTagId;
  }
  
-@@ -414,6 +432,7 @@
+@@ -326,15 +351,13 @@
+     unsigned int i;
+     DWORD err;
+ 
+-    scmdatabase_lock_startup(active_database, INFINITE);
+-
+     for (i = 0; i < params->count; i++)
+     {
+         service = params->services[i];
+         if (service->status.dwCurrentState == SERVICE_STOPPED)
+         {
+             TRACE("Starting delayed auto-start service %s\n", debugstr_w(service->name));
+-            err = service_start(service, 0, NULL);
++            err = service_start(service, 0, NULL, INFINITE);
+             if (err != ERROR_SUCCESS)
+                 FIXME("Delayed auto-start service %s failed to start: %ld\n",
+                       wine_dbgstr_w(service->name), err);
+@@ -342,8 +365,6 @@
+         release_service(service);
+     }
+ 
+-    scmdatabase_unlock_startup(active_database);
+-
+     free(params->services);
+     free(params);
+     CloseThreadpoolTimer(timer);
+@@ -414,6 +435,7 @@
      unsigned int delayed_cnt = 0;
      struct service_entry *service;
      HDEVINFO set;
@@ -163,7 +239,7 @@ Test: probes/slowservice.c
  
      services_list = malloc(size * sizeof(services_list[0]));
      if (!services_list)
-@@ -446,7 +465,14 @@
+@@ -446,8 +468,14 @@
      size = i;
  
      scmdatabase_unlock(db);
@@ -173,17 +249,105 @@ Test: probes/slowservice.c
 +        RegCloseKey(key);
 +    }
      qsort(services_list, size, sizeof(services_list[0]), compare_service);
+-    scmdatabase_lock_startup(db, INFINITE);
 +    free(group_order);
 +    group_order = NULL;
-     scmdatabase_lock_startup(db, INFINITE);
  
      for (i = 0; i < size; i++)
-@@ -1197,12 +1223,73 @@
+     {
+@@ -459,15 +487,13 @@
+             services_list[delayed_cnt++] = service;
+             continue;
+         }
+-        err = service_start(service, 0, NULL);
++        err = service_start(service, 0, NULL, INFINITE);
+         if (err != ERROR_SUCCESS)
+             WINE_FIXME("Auto-start service %s failed to start: %ld\n",
+                        wine_dbgstr_w(service->name), err);
+         release_service(service);
+     }
+ 
+-    scmdatabase_unlock_startup(db);
+-
+     if (!delayed_cnt || !schedule_delayed_autostart(services_list, delayed_cnt))
+         free(services_list);
+     SetupDiDestroyDeviceInfoList(set);
+@@ -757,9 +783,8 @@
+     LeaveCriticalSection(&service->db->cs);
+ }
+ 
+-/* only one service started at a time, so there is no race on the registry
+- * value here */
+-static LPWSTR service_get_pipe_name(void)
++/* the caller holds the lock of the database, so there is no race on the registry value here */
++static LPWSTR service_get_pipe_name(DWORD *number)
+ {
+     static WCHAR name[ARRAY_SIZE(L"\\\\.\\pipe\\net\\NtControlPipe") + 10]; /* lstrlenW("4294967295") */
+     static DWORD service_current = 0;
+@@ -775,6 +800,7 @@
+     RegSetValueExW(service_current_key, NULL, 0, REG_DWORD,
+         (BYTE *)&service_current, sizeof(service_current));
+     swprintf(name, ARRAY_SIZE(name), L"\\\\.\\pipe\\net\\NtControlPipe%u", service_current);
++    *number = service_current;
+     service_current++;
+     return name;
+ }
+@@ -950,8 +976,9 @@
+     PROCESS_INFORMATION pi;
+     STARTUPINFOW si;
+     BOOL is_wow64 = FALSE;
++    DWORD pipe_number;
+     HANDLE token;
+-    WCHAR *path;
++    WCHAR *path, pid[11];
+     DWORD err;
+     BOOL r;
+ 
+@@ -1007,7 +1034,7 @@
+         group = wcsdup(winedevice_entry->config.lpLoadOrderGroup);
+         service_unlock(service_entry);
+ 
+-        err = service_start(winedevice_entry, group != NULL, (const WCHAR **)&group);
++        err = service_start(winedevice_entry, group != NULL, (const WCHAR **)&group, INFINITE);
+         free(group);
+         if (err != ERROR_SUCCESS)
+         {
+@@ -1046,7 +1073,7 @@
+         return ERROR_SUCCESS;
+     }
+ 
+-    if ((err = process_create(service_get_pipe_name(), &process)))
++    if ((err = process_create(service_get_pipe_name(&pipe_number), &process)))
+     {
+         WINE_ERR("failed to create process object for %s, error = %lu\n",
+                  wine_dbgstr_w(service_entry->name), err);
+@@ -1099,7 +1126,7 @@
+     process->use_count++;
+     service_unlock(service_entry);
+ 
+-    r = CreateProcessW(NULL, path, NULL, NULL, FALSE, CREATE_UNICODE_ENVIRONMENT | DETACHED_PROCESS, environment, NULL, &si, &pi);
++    r = CreateProcessW(NULL, path, NULL, NULL, FALSE, CREATE_UNICODE_ENVIRONMENT | DETACHED_PROCESS | CREATE_SUSPENDED, environment, NULL, &si, &pi);
+     free(path);
+     if (!r)
+     {
+@@ -1113,6 +1140,11 @@
+ 
+     process->process_id = pi.dwProcessId;
+     process->process = pi.hProcess;
++
++    /* another service may start before this one asks which pipe is its own */
++    swprintf(pid, ARRAY_SIZE(pid), L"%u", pi.dwProcessId);
++    RegSetValueExW(service_current_key, pid, 0, REG_DWORD, (const BYTE *)&pipe_number, sizeof(pipe_number));
++    ResumeThread( pi.hThread );
+     CloseHandle( pi.hThread );
+ 
+     *new_process = process;
+@@ -1197,12 +1229,89 @@
      return result;
  }
  
 -DWORD service_start(struct service_entry *service, DWORD service_argc, LPCWSTR *service_argv)
-+BOOL service_is_active(struct service_entry *service)
++static BOOL service_is_active(struct service_entry *service)
 +{
 +    BOOL ret;
 +
@@ -193,10 +357,10 @@ Test: probes/slowservice.c
 +    return ret;
 +}
 +
-+static DWORD start_service(struct service_entry *service, DWORD service_argc, LPCWSTR *service_argv, unsigned int depth);
++static DWORD start_service(struct service_entry *service, DWORD service_argc, LPCWSTR *service_argv, int timeout, unsigned int depth);
 +
 +/* Start what a service depends on. One that there is not in Wine does not keep it from starting, other than on Windows. */
-+static DWORD start_dependencies(struct service_entry *service, unsigned int depth)
++static DWORD start_dependencies(struct service_entry *service, int timeout, unsigned int depth)
 +{
 +    struct service_entry *needed;
 +    WCHAR *names = NULL, *ptr;
@@ -222,11 +386,13 @@ Test: probes/slowservice.c
 +            WINE_WARN("%s depends on %s, which does not exist\n", wine_dbgstr_w(service->name), wine_dbgstr_w(ptr));
 +            continue;
 +        }
++        /* somebody else may be starting it just now */
++        while (needed->starting && depth < 32) Sleep(10);
 +        if (!service_is_active(needed))
 +        {
 +            if (depth >= 32) err = ERROR_CIRCULAR_DEPENDENCY;
 +            else if (needed->config.dwStartType == SERVICE_DISABLED) err = ERROR_SERVICE_DEPENDENCY_FAIL;
-+            else err = start_service(needed, 0, NULL, depth + 1);
++            else err = start_service(needed, 0, NULL, timeout, depth + 1);
 +
 +            if (err == ERROR_SERVICE_ALREADY_RUNNING) err = ERROR_SUCCESS;
 +            else if (err && err != ERROR_CIRCULAR_DEPENDENCY)
@@ -241,25 +407,48 @@ Test: probes/slowservice.c
 +    return err;
 +}
 +
-+static DWORD start_service(struct service_entry *service, DWORD service_argc, LPCWSTR *service_argv, unsigned int depth)
++static DWORD start_service(struct service_entry *service, DWORD service_argc, LPCWSTR *service_argv, int timeout, unsigned int depth)
  {
      struct process_entry *process = NULL;
-     BOOL shared_process;
+-    BOOL shared_process;
++    BOOL shared_process, driver;
      DWORD err;
  
-+    if (service_is_active(service)) return ERROR_SERVICE_ALREADY_RUNNING;
-+    if ((err = start_dependencies(service, depth))) return err;
++    if (service->starting || service_is_active(service)) return ERROR_SERVICE_ALREADY_RUNNING;
++    if ((err = start_dependencies(service, timeout, depth))) return err;
++
++    /* Drivers share processes, so they start one after the other, and one that is asked for by another that starts may have to fail.
++     * Programs start side by side: a service may start others while it starts itself. */
++    driver = service->config.dwServiceType == SERVICE_KERNEL_DRIVER || service->config.dwServiceType == SERVICE_FILE_SYSTEM_DRIVER;
++    if (driver && !scmdatabase_lock_startup(service->db, timeout)) return ERROR_SERVICE_DATABASE_LOCKED;
++    service_lock(service);
++    if (service->starting || service_is_active(service)) err = ERROR_SERVICE_ALREADY_RUNNING;
++    else service->starting = TRUE;
++    service_unlock(service);
++    if (err)
++    {
++        if (driver) scmdatabase_unlock_startup(service->db);
++        return err;
++    }
 +
      err = service_start_process(service, &process, &shared_process);
      if (err == ERROR_SUCCESS)
      {
-@@ -1232,6 +1319,11 @@
+@@ -1227,11 +1336,19 @@
+         ReleaseMutex(process->control_mutex);
+         release_process(process);
+     }
++    service->starting = FALSE;
++    if (driver) scmdatabase_unlock_startup(service->db);
+ 
+     WINE_TRACE("returning %ld\n", err);
      return err;
  }
  
-+DWORD service_start(struct service_entry *service, DWORD service_argc, LPCWSTR *service_argv)
++/* the timeout is for the start of another driver */
++DWORD service_start(struct service_entry *service, DWORD service_argc, LPCWSTR *service_argv, int timeout)
 +{
-+    return start_service(service, service_argc, service_argv, 0);
++    return start_service(service, service_argc, service_argv, timeout, 0);
 +}
 +
  void process_terminate(struct process_entry *process)
@@ -267,11 +456,20 @@ Test: probes/slowservice.c
      struct scmdatabase *db = process->db;
 --- a/programs/services/services.h
 +++ b/programs/services/services.h
-@@ -92,6 +92,7 @@
+@@ -64,6 +64,7 @@
+     BOOL marked_for_delete;
+     BOOL is_wow64;
+     BOOL delayed_autostart;
++    BOOL starting;                     /* somebody is starting it just now */
+     struct list handles;
+ };
+ 
+@@ -92,7 +93,7 @@
  void release_service(struct service_entry *service);
  void service_lock(struct service_entry *service);
  void service_unlock(struct service_entry *service);
-+BOOL service_is_active(struct service_entry *service);
- DWORD service_start(struct service_entry *service, DWORD service_argc, LPCWSTR *service_argv);
+-DWORD service_start(struct service_entry *service, DWORD service_argc, LPCWSTR *service_argv);
++DWORD service_start(struct service_entry *service, DWORD service_argc, LPCWSTR *service_argv, int timeout);
  void notify_service_state(struct service_entry *service);
  
+ /* Process functions */

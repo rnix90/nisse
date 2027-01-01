@@ -1,0 +1,227 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: wbemprox: All fields of Win32_PnPEntity.
+
+There were 6 of the 26 that Microsoft's documentation has. Name and maker come from the registry when they are there, and the numbers Windows never
+fills in are VT_NULL.
+
+Test: probes/pnpentity.c, with 32 and 64 bits.
+---
+--- a/dlls/wbemprox/builtin.c
++++ b/dlls/wbemprox/builtin.c
+@@ -377,12 +377,32 @@
+ };
+ static const struct column col_pnpentity[] =
+ {
+-    { L"Caption",              CIM_STRING|COL_FLAG_DYNAMIC },
+-    { L"ClassGuid",            CIM_STRING|COL_FLAG_DYNAMIC },
+-    { L"DeviceId",             CIM_STRING|COL_FLAG_DYNAMIC },
+-    { L"Manufacturer",         CIM_STRING },
+-    { L"Name",                 CIM_STRING|COL_FLAG_DYNAMIC },
+-    { L"Service",              CIM_STRING|COL_FLAG_DYNAMIC },
++    { L"Availability",               CIM_UINT16|COL_FLAG_UNSET },
++    { L"Caption",                    CIM_STRING|COL_FLAG_DYNAMIC },
++    { L"ClassGuid",                  CIM_STRING|COL_FLAG_DYNAMIC },
++    { L"CompatibleID",               CIM_STRING|CIM_FLAG_ARRAY|COL_FLAG_DYNAMIC },
++    { L"ConfigManagerErrorCode",     CIM_UINT32 },
++    { L"ConfigManagerUserConfig",    CIM_BOOLEAN },
++    { L"CreationClassName",          CIM_STRING },
++    { L"Description",                CIM_STRING|COL_FLAG_DYNAMIC },
++    { L"DeviceId",                   CIM_STRING|COL_FLAG_DYNAMIC|COL_FLAG_KEY },
++    { L"ErrorCleared",               CIM_BOOLEAN|COL_FLAG_UNSET },
++    { L"ErrorDescription",           CIM_STRING },
++    { L"HardwareID",                 CIM_STRING|CIM_FLAG_ARRAY|COL_FLAG_DYNAMIC },
++    { L"InstallDate",                CIM_DATETIME },
++    { L"LastErrorCode",              CIM_UINT32|COL_FLAG_UNSET },
++    { L"Manufacturer",               CIM_STRING|COL_FLAG_DYNAMIC },
++    { L"Name",                       CIM_STRING|COL_FLAG_DYNAMIC },
++    { L"PNPClass",                   CIM_STRING|COL_FLAG_DYNAMIC },
++    { L"PNPDeviceID",                CIM_STRING|COL_FLAG_DYNAMIC },
++    { L"PowerManagementCapabilities",CIM_UINT16|CIM_FLAG_ARRAY },
++    { L"PowerManagementSupported",   CIM_BOOLEAN|COL_FLAG_UNSET },
++    { L"Present",                    CIM_BOOLEAN },
++    { L"Service",                    CIM_STRING|COL_FLAG_DYNAMIC },
++    { L"Status",                     CIM_STRING },
++    { L"StatusInfo",                 CIM_UINT16|COL_FLAG_UNSET },
++    { L"SystemCreationClassName",    CIM_STRING },
++    { L"SystemName",                 CIM_STRING|COL_FLAG_DYNAMIC },
+ };
+ static const struct column col_printer[] =
+ {
+@@ -969,12 +989,32 @@
+ };
+ struct record_pnpentity
+ {
++    UINT16       availability;
+     const WCHAR *caption;
+     const WCHAR *class_guid;
++    const struct array *compatible_id;
++    UINT32       configmanager_errorcode;
++    int          configmanager_userconfig;
++    const WCHAR *creationclassname;
++    const WCHAR *description;
+     const WCHAR *device_id;
++    int          error_cleared;
++    const WCHAR *error_description;
++    const struct array *hardware_id;
++    const WCHAR *installdate;
++    UINT32       last_errorcode;
+     const WCHAR *manufacturer;
+     const WCHAR *name;
++    const WCHAR *pnpclass;
++    const WCHAR *pnpdevice_id;
++    const struct array *powermanagement_capabilities;
++    int          powermanagement_supported;
++    int          present;
+     const WCHAR *service;
++    const WCHAR *status;
++    UINT16       status_info;
++    const WCHAR *systemcreationclassname;
++    const WCHAR *systemname;
+ };
+ struct record_printer
+ {
+@@ -3612,6 +3652,75 @@
+     return ret;
+ }
+ 
++static struct array *get_reg_multisz( HKEY key, const WCHAR *value )
++{
++    DWORD size, type;
++    WCHAR *buf, *src;
++    struct array *ret = NULL;
++    const WCHAR **ptr = NULL;
++    UINT count = 0;
++
++    if (RegQueryValueExW( key, value, NULL, &type, NULL, &size ) || type != REG_MULTI_SZ) return NULL;
++    if (!(buf = calloc( 1, size + 2 * sizeof(WCHAR) ))) return NULL;
++    if (!RegQueryValueExW( key, value, NULL, NULL, (BYTE *)buf, &size ))
++        for (src = buf; *src; src += wcslen( src ) + 1) count++;
++
++    if (count && (ret = malloc( sizeof(*ret) )) && (ptr = malloc( count * sizeof(*ptr) )))
++    {
++        count = 0;
++        for (src = buf; *src; src += wcslen( src ) + 1) ptr[count++] = wcsdup( src );
++        ret->elem_size = sizeof(*ptr);
++        ret->count     = count;
++        ret->ptr       = ptr;
++    }
++    else
++    {
++        free( ret );
++        ret = NULL;
++    }
++    free( buf );
++    return ret;
++}
++
++static void fill_pnp_entity( struct record_pnpentity *rec, HKEY key, WCHAR *device_id )
++{
++    WCHAR *guid = get_reg_value( key, L"ClassGUID" );
++
++    memset( rec, 0, sizeof(*rec) );
++    if (!(rec->name = get_reg_value( key, L"FriendlyName" ))) rec->name = get_reg_value( key, L"DeviceDesc" );
++    rec->caption                 = wcsdup( rec->name );
++    rec->class_guid              = guid ? wcslwr( guid ) : NULL;
++    rec->compatible_id           = get_reg_multisz( key, L"CompatibleIDs" );
++    rec->creationclassname       = L"Win32_PnPEntity";
++    rec->description             = get_reg_value( key, L"DeviceDesc" );
++    rec->device_id               = wcsupr( device_id );
++    rec->hardware_id             = get_reg_multisz( key, L"HardwareID" );
++    if (!(rec->manufacturer = get_reg_value( key, L"Mfg" ))) rec->manufacturer = wcsdup( L"The Wine Project" );
++    rec->pnpclass                = get_reg_value( key, L"Class" );
++    rec->pnpdevice_id            = wcsdup( device_id );
++    rec->present                 = -1;
++    rec->service                 = get_reg_value( key, L"Service" );
++    rec->status                  = L"OK";
++    rec->systemcreationclassname = L"Win32_ComputerSystem";
++    rec->systemname              = get_computername();
++}
++
++static void free_pnp_entity( struct record_pnpentity *rec )
++{
++    free( (void *)rec->caption );
++    free( (void *)rec->class_guid );
++    destroy_array( (void *)rec->compatible_id, CIM_STRING );
++    free( (void *)rec->description );
++    free( (void *)rec->device_id );
++    destroy_array( (void *)rec->hardware_id, CIM_STRING );
++    free( (void *)rec->manufacturer );
++    free( (void *)rec->name );
++    free( (void *)rec->pnpclass );
++    free( (void *)rec->pnpdevice_id );
++    free( (void *)rec->service );
++    free( (void *)rec->systemname );
++}
++
+ static struct record_pnpentity *get_pnp_entities( UINT *count )
+ {
+     WCHAR class[MAX_PATH], product[MAX_PATH], instance[MAX_PATH];
+@@ -3640,12 +3749,7 @@
+                     {
+                         if (!RegOpenKeyExW( key_product, instance, 0, KEY_READ, &key_instance ))
+                         {
+-                            ret[i].caption = get_reg_value( key_instance, L"DeviceDesc" );
+-                            ret[i].class_guid = wcslwr( get_reg_value( key_instance, L"ClassGUID" ) );
+-                            ret[i].device_id = wcsupr( build_pnp_device_id( class, product, instance ) );
+-                            ret[i].manufacturer = L"The Wine Project";
+-                            ret[i].name = get_reg_value( key_instance, L"DeviceDesc" );
+-                            ret[i].service = get_reg_value( key_instance, L"Service" );
++                            fill_pnp_entity( &ret[i], key_instance, build_pnp_device_id( class, product, instance ) );
+                             RegCloseKey( key_instance );
+                             if (++i >= nb_allocated)
+                             {
+@@ -3653,14 +3757,7 @@
+                                 if ((tmp = realloc( ret, nb_allocated * sizeof(*ret) ))) ret = tmp;
+                                 else
+                                 {
+-                                    while (i--)
+-                                    {
+-                                        free( (void *)ret[i].caption );
+-                                        free( (void *)ret[i].class_guid );
+-                                        free( (void *)ret[i].device_id );
+-                                        free( (void *)ret[i].name );
+-                                        free( (void *)ret[i].service );
+-                                    }
++                                    while (i--) free_pnp_entity( &ret[i] );
+                                     goto done;
+                                 }
+                             }
+@@ -3702,12 +3799,7 @@
+     for (i = 0; i < count; i++)
+     {
+         rec = (struct record_pnpentity *)(table->data + offset);
+-        rec->caption      = entities[i].caption;
+-        rec->class_guid   = entities[i].class_guid;
+-        rec->device_id    = entities[i].device_id;
+-        rec->manufacturer = entities[i].manufacturer;
+-        rec->name         = entities[i].name;
+-        rec->service      = entities[i].service;
++        *rec = entities[i];
+         if (!match_row( table, row, cond, &status ))
+         {
+             free_row_values( table, row );
+--- a/dlls/wbemprox/query.c
++++ b/dlls/wbemprox/query.c
+@@ -1221,6 +1221,12 @@
+ 
+     if (!ret) return S_OK;
+ 
++    if (table->columns[column].type & COL_FLAG_UNSET)
++    {
++        set_variant( VT_NULL, 0, NULL, ret );
++        return S_OK;
++    }
++
+     vartype = to_vartype( table->columns[column].type & CIM_TYPE_MASK );
+     if (table->columns[column].type & CIM_FLAG_ARRAY)
+     {
+--- a/dlls/wbemprox/wbemprox_private.h
++++ b/dlls/wbemprox/wbemprox_private.h
+@@ -45,6 +45,7 @@
+ #define COL_FLAG_DYNAMIC 0x00010000
+ #define COL_FLAG_KEY     0x00020000
+ #define COL_FLAG_METHOD  0x00040000
++#define COL_FLAG_UNSET   0x00080000 /* a number that is not known */
+ 
+ typedef HRESULT (class_method)(IWbemClassObject *object, IWbemContext *context, IWbemClassObject *in_params,
+         IWbemClassObject **out_params);

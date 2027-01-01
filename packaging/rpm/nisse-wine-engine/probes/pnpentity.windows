@@ -1,0 +1,34 @@
+there are devices 1
+Availability type 12, never set
+Caption type 8, set
+ClassGuid type 8, set
+CompatibleID type 2008, set
+ConfigManagerErrorCode type 13, set
+ConfigManagerUserConfig type b, set
+CreationClassName type 8, set
+Description type 8, set
+DeviceID type 8, set
+ErrorCleared type b, never set
+ErrorDescription type 8, never set
+HardwareID type 2008, set
+InstallDate type 65, never set
+LastErrorCode type 13, never set
+Manufacturer type 8, set
+Name type 8, set
+PNPClass type 8, set
+PNPDeviceID type 8, set
+PowerManagementCapabilities type 2012, never set
+PowerManagementSupported type b, never set
+Present type b, set
+Service type 8, set
+Status type 8, set
+StatusInfo type 12, never set
+SystemCreationClassName type 8, set
+SystemName type 8, set
+name is not caption 0
+ids that differ 0
+another state than OK 0
+another computer 0
+another class 0, of the system 0
+without an error code of 0 or presence 0
+hardware ids that are no list 0

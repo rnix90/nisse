@@ -786,8 +786,19 @@ file = "0071-services-start-as-on-Windows.patch"
 origin = "nisse"
 author = "nisse"
 license = "LGPL-2.1-or-later"
-why = "A service got 10 seconds and not 30 to report, and could not sign in while it started, because SamSs did not run and could not be started then."
+why = "A service got 10 seconds and not 30 to report, and nothing else could start meanwhile: not the service for sign-in, and no driver or service that it started itself."
 needed_by = "Corsair iCUE"
 test = "probes/slowservice.c"
+engines = ["wine", "proton"]
+reviewed = "2026-12-31"
+
+[[patch]]
+file = "0072-wbemprox-all-fields-of-devices.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "A program that asks for the devices of the computer finds all their fields, such as the description, and not a quarter of them."
+needed_by = "Corsair iCUE"
+test = "probes/pnpentity.c"
 engines = ["wine", "proton"]
 reviewed = "2026-12-31"
