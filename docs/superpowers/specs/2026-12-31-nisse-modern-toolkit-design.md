@@ -62,3 +62,11 @@ that the installer went on without end (Wine 0068).
 What stops the service: it is a .NET program and looks for the process that started it, most likely by the counter "Creating Process ID". Mono has the counters of "Process" for Linux only (the instance is taken for a
 number, and nearly all are 0), and it knows no process 0 and 4. Measured with `tools/wine/tests/net/processes.cs`; next is to give Mono these counters on Windows, then the installer again. Not looked at yet: two of its
 driver tools end with c0000409, and `CorsairLLAccess64.sys` is a driver for the Windows kernel.
+
+**2026-12-31, step 1, the process counters are there** (Mono 0022, Wine 0069), and the service came further: it stopped at the named pipes of WCF, and one of its tools in WCF as well. Mono's own WCF has no named pipes, no sign-in and
+few of the settings. Microsoft has opened the code of its WCF (MIT, in Mono's own archive), so nisse's Mono has that now and not Mono's: `packaging/rpm/nisse-wine-mono/wcf.make`. The texts that were not opened come from WCF for
+newer versions of .NET or are made from their names. Left out: transactions between computers (WS-AtomicTransaction; that library is not open), the log for security, and hosting inside IIS (Mono's old library for it still fits).
+
+What it needed on the way, all for every program: overlapped calls (Mono 0023), sets of performance counters (0024), sections of settings with collections (0025), what a program may do (0026), extended protection (0027),
+`CriticalHandle` (0028), and `HttpListener` with the numbers of Windows (0030); in Wine, parts of messages and callbacks that wait for each other (0070). Checked against Windows with eight new programs in `tools/wine/tests/net`
+(`pipeservice`, `services`, `overlap`, `counterset`, `cfgread`, `trust`, `critical`, `listen`): all the same in the workshop. Next: the packages, and the installer of iCUE 4 again.
