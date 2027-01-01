@@ -1,0 +1,61 @@
+odd BSTR: byte length 3, char length 1
+BSTR_UserSize64 odd: 20
+BSTR_UserMarshal64 odd: end +20, bytes 02 00 00 00 00 00 00 00 03 00 00 00 02 00 00 00 61 62 63 00
+BSTR_UserUnmarshal64 odd: end +20, "?" len 1 bytes 3
+VT_I2|VT_BYREF 0x1234: size 34
+VT_I2|VT_BYREF 0x1234: end +34, bytes 05 00 00 00 00 00 00 00 02 40 00 00 00 00 00 00 02 40 00 00 00 00 00 00 08 00 00 00 00 00 00 00 34 12
+VT_I2|VT_BYREF 0x1234: unmarshal end +34, vt 16386 value 4660
+VT_R8|VT_BYREF 2.5: size 40
+VT_R8|VT_BYREF 2.5: end +40, bytes 05 00 00 00 00 00 00 00 05 40 00 00 00 00 00 00 05 40 00 00 00 00 00 00 08 00 00 00 00 00 00 00 <pointer>
+VT_R8|VT_BYREF 2.5: unmarshal end +40, vt 16389 value 2.50
+VT_DECIMAL 42: size 40
+VT_DECIMAL 42: end +40, bytes 05 00 00 00 00 00 00 00 0e 00 00 00 00 00 00 00 0e 00 00 00 00 00 00 00 0e 00 00 00 00 00 00 00 2a 00 00 00 00 00 00 00
+VT_DECIMAL 42: unmarshal end +40, vt 14 lo32 42
+VT_ARRAY|VT_I4 {1,2,3}: size 116
+VT_ARRAY|VT_I4 {1,2,3}: end +116, bytes 0f 00 00 00 00 00 00 00 03 20 00 00 00 00 00 00 00 20 00 00 00 00 00 00 <pointer> 01 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 01 00 80 20 04 00 00 00 00 00 03 00 00 00 00 00 03 00 00 00 00 00 00 00 03 00 00 00 00 00 00 00 <pointer> 03 00 00 00 00 00 00 00 03 00 00 00 00 00 00 00 01 00 00 00 02 00 00 00 03 00 00 00
+VT_ARRAY|VT_I4 {1,2,3}: unmarshal end +116, vt 8195
+VT_ARRAY|VT_I4 {1,2,3}: array cDims 1: [3 lb 0], vartype 3: 1 2 3
+VT_ARRAY|VT_I4|VT_BYREF {7,8,9}: size 124
+VT_ARRAY|VT_I4|VT_BYREF {7,8,9}: end +124, bytes 10 00 00 00 00 00 00 00 03 60 00 00 00 00 00 00 00 60 00 00 00 00 00 00 08 00 00 00 00 00 00 00 <pointer> 01 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 01 00 80 20 04 00 00 00 00 00 03 00 00 00 00 00 03 00 00 00 00 00 00 00 03 00 00 00 00 00 00 00 <pointer> 03 00 00 00 00 00 00 00 03 00 00 00 00 00 00 00 07 00 00 00 08 00 00 00 09 00 00 00
+VT_ARRAY|VT_I4|VT_BYREF {7,8,9}: unmarshal end +124, vt 24579
+VT_ARRAY|VT_I4|VT_BYREF {7,8,9}: array cDims 1: [3 lb 0], vartype 3: 7 8 9
+2-D VT_I4 bounds {2 lb 10},{3 lb 20}: size 104
+2-D VT_I4 bounds {2 lb 10},{3 lb 20}: marshal end +104, element size word 0x4, vt word 0x30000
+2-D VT_I4 bounds {2 lb 10},{3 lb 20}: end +104, bytes 01 00 00 00 00 00 00 00 02 00 00 00 00 00 00 00 02 00 80 00 04 00 00 00 00 00 03 00 00 00 00 00 03 00 00 00 00 00 00 00 06 00 00 00 00 00 00 00 <pointer> 02 00 00 00 0a 00 00 00 03 00 00 00 14 00 00 00 06 00 00 00 00 00 00 00 01 00 00 00 02 00 00 00 03 00 00 00 04 00 00 00 05 00 00 00 06 00 00 00
+2-D VT_I4 bounds {2 lb 10},{3 lb 20}: unmarshal end +104, cDims 2: [3 lb 20] [2 lb 10], vartype 3: 1 2 3 4 5 6
+fixed 2-D wire: 104 bytes
+fixed 2-D wire unmarshal: end +104, cDims 2: [3 lb 20] [2 lb 10], vartype 3: 1 2 3 4 5 6
+VT_I2 {1,2,3}: size 78
+VT_I2 {1,2,3}: marshal end +78, element size word 0x2, vt word 0x20000
+VT_I2 {1,2,3}: end +78, bytes 01 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 01 00 80 20 02 00 00 00 00 00 02 00 00 00 00 00 02 00 00 00 00 00 00 00 03 00 00 00 00 00 00 00 <pointer> 03 00 00 00 00 00 00 00 03 00 00 00 00 00 00 00 01 00 02 00 03 00
+VT_I2 {1,2,3}: unmarshal end +78, cDims 1: [3 lb 0], vartype 2: 1 2 3
+VT_I8 {5,-6}: size 88
+VT_I8 {5,-6}: marshal end +88, element size word 0x8, vt word 0x140000
+VT_I8 {5,-6}: end +88, bytes 01 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 01 00 80 20 08 00 00 00 00 00 14 00 00 00 00 00 14 00 00 00 00 00 00 00 02 00 00 00 00 00 00 00 <pointer> 02 00 00 00 00 00 00 00 02 00 00 00 00 00 00 00 05 00 00 00 00 00 00 00 fa ff ff ff ff ff ff ff
+VT_I8 {5,-6}: unmarshal end +88, cDims 1: [2 lb 0], vartype 20: 5 -6
+VT_R8 {1.5,2.25}: size 88
+VT_R8 {1.5,2.25}: marshal end +88, element size word 0x8, vt word 0x50000
+VT_R8 {1.5,2.25}: end +88, bytes 01 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 01 00 80 20 08 00 00 00 00 00 05 00 00 00 00 00 14 00 00 00 00 00 00 00 02 00 00 00 00 00 00 00 <pointer> 02 00 00 00 00 00 00 00 02 00 00 00 00 00 00 00 00 00 00 00 00 00 f8 3f 00 00 00 00 00 00 02 40
+VT_R8 {1.5,2.25}: unmarshal end +88, cDims 1: [2 lb 0], vartype 5: 1.50 2.25
+VT_BSTR {ab,NULL,c}: size 138
+VT_BSTR {ab,NULL,c}: marshal end +138, element size word 0x4, vt word 0x80000
+VT_BSTR {ab,NULL,c}: end +138, bytes 01 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 01 00 80 21 04 00 00 00 00 00 08 00 00 00 00 00 08 00 00 00 00 00 00 00 03 00 00 00 00 00 00 00 <pointer> 03 00 00 00 00 00 00 00 03 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 02 00 00 00 00 00 00 00 04 00 00 00 02 00 00 00 61 00 62 00 00 00 00 00 01 00 00 00 00 00 00 00 02 00 00 00 01 00 00 00 63 00
+VT_BSTR {ab,NULL,c}: unmarshal end +138, cDims 1: [3 lb 0], vartype 8: "ab" len 2 bytes 4 NULL "c" len 1 bytes 2
+VT_VARIANT {7,hi}: size 172
+VT_VARIANT {7,hi}: marshal end +172, element size word 0x10, vt word 0xc0000
+VT_VARIANT {7,hi}: unmarshal end +172, cDims 1: [2 lb 0], vartype 12: vt 3 value 7 vt 8 "hi" len 2 bytes 4
+2x3 wire: end +104, bytes 01 00 00 00 00 00 00 00 02 00 00 00 00 00 00 00 02 00 80 00 04 00 00 00 00 00 03 00 00 00 00 00 03 00 00 00 00 00 00 00 06 00 00 00 00 00 00 00 <pointer> 02 00 00 00 00 00 00 00 03 00 00 00 00 00 00 00 06 00 00 00 00 00 00 00 01 00 00 00 02 00 00 00 03 00 00 00 04 00 00 00 05 00 00 00 06 00 00 00
+unmarshal over existing 3x2: end +104, cDims 2: [3 lb 0] [2 lb 0], vartype 3: 1 2 3 4 5 6
+VARIANT_UserFree64 VT_I4|VT_BYREF: vt 0, pointer cleared
+VT_DISPATCH NULL: size 32
+VT_DISPATCH NULL: end +32, bytes 04 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+VT_DISPATCH NULL: unmarshal end +32, vt 9
+VT_UNKNOWN NULL: size 32
+VT_UNKNOWN NULL: end +32, bytes 04 00 00 00 00 00 00 00 0d 00 00 00 00 00 00 00 0d 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+VT_UNKNOWN NULL: unmarshal end +32, vt 13
+VT_VARIANT|VT_BYREF to 7: size 68
+VT_VARIANT|VT_BYREF to 7: end +68, bytes 09 00 00 00 00 00 00 00 0c 40 00 00 00 00 00 00 0c 40 00 00 00 00 00 00 18 00 00 00 00 00 00 00 55 73 65 72 00 00 00 00 04 00 00 00 00 00 00 00 03 00 00 00 00 00 00 00 03 00 00 00 00 00 00 00 07 00 00 00
+VT_VARIANT|VT_BYREF to 7: unmarshal end +68, vt 16396
+VT_UNKNOWN {NULL,NULL}: size 104
+VT_UNKNOWN {NULL,NULL}: marshal end +104, element size word 0x4, vt word 0x0
+VT_UNKNOWN {NULL,NULL}: unmarshal end +104, cDims 1: [2 lb 0], vartype 13: ? ?

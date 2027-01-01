@@ -16,7 +16,7 @@
 
 Name:           nisse-wine-engine
 Version:        11.23
-Release:        20%{?dist}.nisse1
+Release:        21%{?dist}.nisse1
 Summary:        The Wine nisse runs Windows programs with
 License:        LGPL-2.1-or-later
 URL:            https://github.com/rnix90/nisse
@@ -155,6 +155,9 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 %{engine}
 
 %changelog
+* Fri Jan 01 2027 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-21
+- The first round of the gap fill: 54 functions programs ask for, in eight DLLs (N-927u)
+
 * Fri Jan 01 2027 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-20
 - Animations know all curves of Windows 11 (N-927t)
 - Text can be set by the axes of a font (N-927t)

@@ -1,0 +1,122 @@
+publisher string only | 0 OK | publisher 1 id rkc55bqjzv3qy, rule 1 matches
+publisher string only | 0 OK | publisher 2 id drd82cqh1vcwy, rule 1 matches
+publisher string only | 0 OK | publisher 3 id ttzxa6cy86ey6, rule 1 matches
+[PackageFamilyNameFromFullName]
+full 1, query length | 122 SHORT | len 26 out "(none)"
+full 1, exact 26 | 0 OK | len 26 out "Contoso.App_rkc55bqjzv3qy"
+full 1, one short 25 | 122 SHORT | len 26 out ""
+resource id en-us | 0 OK | len 26 out "Contoso.App_rkc55bqjzv3qy"
+no publisher id | 87 INVALID | len 200 out ""
+publisher id 12 chars | 87 INVALID | len 200 out ""
+name 2 chars | 87 INVALID | len 200 out ""
+name 51 chars | 87 INVALID | len 200 out ""
+underscore in name | 87 INVALID | len 200 out ""
+empty string | 87 INVALID | len 200 out ""
+[PackageFamilyNameFromId]
+id, query length | 122 SHORT | len 26 out "(none)"
+id, exact 26 | 0 OK | len 26 out "Contoso.App_rkc55bqjzv3qy"
+id, one short 25 | 122 SHORT | len 26 out ""
+resource id en-us | 0 OK | len 26 out "Contoso.App_rkc55bqjzv3qy"
+publisher string only | 0 OK | len 26 out "Contoso.App_rkc55bqjzv3qy"
+no publisher, no id | 87 INVALID | len 200 out ""
+publisher id 12 chars | 87 INVALID | len 200 out ""
+name 2 chars | 87 INVALID | len 200 out ""
+arch unknown 0xffff | 0 OK | len 26 out "Contoso.App_rkc55bqjzv3qy"
+version max | 0 OK | len 26 out "Contoso.App_rkc55bqjzv3qy"
+name with ! | 87 INVALID | len 200 out ""
+id vs full name | 0 and 0 | same family: yes
+[PackageFullNameFromId]
+id, query length | 122 SHORT | len 39 out "(none)"
+id, exact 39 | 0 OK | len 39 out "Contoso.App_1.2.3.4_x64__rkc55bqjzv3qy"
+id, one short 38 | 122 SHORT | len 39 out ""
+resource id en-us | 0 OK | len 44 out "Contoso.App_1.2.3.4_x64_en-us_rkc55bqjzv3qy"
+version 0.0.0.0 | 0 OK | len 39 out "Contoso.App_0.0.0.0_x64__rkc55bqjzv3qy"
+arch intel | 0 OK | len 39 out "Contoso.App_1.2.3.4_x86__rkc55bqjzv3qy"
+arch arm64 | 0 OK | len 41 out "Contoso.App_1.2.3.4_arm64__rkc55bqjzv3qy"
+arch neutral | 0 OK | len 43 out "Contoso.App_1.2.3.4_neutral__rkc55bqjzv3qy"
+arch unknown 0xffff | 0 OK | len 43 out "Contoso.App_1.2.3.4_unknown__rkc55bqjzv3qy"
+publisher string only | 0 OK | len 39 out "Contoso.App_1.2.3.4_x64__rkc55bqjzv3qy"
+publisher id 12 chars | 87 INVALID | len 200 out ""
+name 51 chars | 87 INVALID | len 200 out ""
+[PackageNameAndPublisherIdFromFamilyName]
+query lengths | 122 SHORT | name 12 "(none)" pub 14 "(none)"
+exact 12 and 14 | 0 OK | name 12 "Contoso.App" pub 14 "rkc55bqjzv3qy"
+name one short 11 | 122 SHORT | name 12 "" pub 14 ""
+pub one short 13 | 122 SHORT | name 12 "" pub 14 ""
+name buffer NULL | 122 SHORT | name 12 "(none)" pub 14 ""
+pub buffer NULL | 122 SHORT | name 12 "" pub 14 "(none)"
+underscore in name | 87 INVALID | name 200 "" pub 200 ""
+publisher id 12 chars | 87 INVALID | name 200 "" pub 200 ""
+empty string | 87 INVALID | name 200 "" pub 200 ""
+[FormatApplicationUserModelId]
+query length | 122 SHORT | len 30 out "(none)"
+exact 30 | 0 OK | len 30 out "Contoso.App_rkc55bqjzv3qy!App"
+one short 29 | 122 SHORT | len 30 out ""
+praid one char | 0 OK | len 28 out "Contoso.App_rkc55bqjzv3qy!A"
+praid empty | 87 INVALID | len 200 out ""
+name 50, praid 64 | 0 OK | len 130 out "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA_rkc55bqjzv3qy!pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+name 50, praid 65 | 87 INVALID | len 200 out ""
+praid with ! | 87 INVALID | len 200 out ""
+publisher id 12 chars | 87 INVALID | len 200 out ""
+[ParseApplicationUserModelId]
+query lengths | 122 SHORT | family 26 "(none)" praid 4 "(none)"
+exact 26 and 4 | 0 OK | family 26 "Contoso.App_rkc55bqjzv3qy" praid 4 "App"
+family one short 25 | 122 SHORT | family 26 "" praid 4 ""
+praid one short 3 | 122 SHORT | family 26 "" praid 4 ""
+no ! | 87 INVALID | family 200 "" praid 200 ""
+two ! | 87 INVALID | family 200 "" praid 200 ""
+empty praid | 87 INVALID | family 200 "" praid 200 ""
+name 50, praid 65 | 87 INVALID | family 200 "" praid 200 ""
+name 50, praid 64 | 0 OK | family 65 "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA_rkc55bqjzv3qy" praid 65 "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+[VerifyPackageFamilyName]
+valid | 0 OK
+name 3 chars | 0 OK
+name 2 chars | 87 INVALID
+name 50 chars | 0 OK
+name 51 chars | 87 INVALID
+no underscore | 87 INVALID
+publisher id 12 chars | 87 INVALID
+publisher id with i | 87 INVALID
+space in name | 87 INVALID
+empty string | 87 INVALID
+[VerifyPackageFullName]
+valid | 0 OK
+resource id en-us | 0 OK
+version 3 parts | 87 INVALID
+version max | 0 OK
+version part 65536 | 87 INVALID
+unknown arch | 87 INVALID
+no publisher id | 87 INVALID
+127 chars | 87 INVALID
+128 chars | 87 INVALID
+name 51 chars | 87 INVALID
+[VerifyPackageId]
+valid | 0 OK
+publisher id NULL | 0 OK
+publisher id 12 chars | 87 INVALID
+name 2 chars | 87 INVALID
+name 50 chars | 0 OK
+name 51 chars | 87 INVALID
+version 0.0.0.0 | 0 OK
+arch unknown 0xffff | 0 OK
+publisher NULL | 0 OK
+resource id 31 chars | 87 INVALID
+[VerifyPackageRelativeApplicationId]
+App | 0 OK
+one char | 0 OK
+empty string | 87 INVALID
+64 chars | 0 OK
+65 chars | 87 INVALID
+App!X | 87 INVALID
+App X | 87 INVALID
+1App | 0 OK
+[VerifyApplicationUserModelId]
+valid | 0 OK
+20 chars | 0 OK
+19 chars | 0 OK
+name 50, praid 64 | 0 OK
+name 50, praid 65 | 87 INVALID
+no ! | 87 INVALID
+empty family | 87 INVALID
+two ! | 87 INVALID
+publisher id 12 chars | 87 INVALID

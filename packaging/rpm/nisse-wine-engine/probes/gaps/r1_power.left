@@ -1,0 +1,9 @@
+PowerReadACValue
+PowerReadDCValue
+PowerReadACValueIndex
+PowerReadDCValueIndex
+PowerWriteACValueIndex
+PowerWriteDCValueIndex
+apiset power-setting
+PowerGetActiveScheme
+no active scheme

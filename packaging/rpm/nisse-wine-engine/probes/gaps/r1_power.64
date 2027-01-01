@@ -1,0 +1,83 @@
+apiset power-setting: PowerReadACValue exported
+apiset power-setting: PowerReadDCValue exported
+apiset power-setting: PowerReadACValueIndex exported
+apiset power-setting: PowerReadDCValueIndex exported
+apiset power-setting: PowerWriteACValueIndex exported
+apiset power-setting: PowerWriteDCValueIndex exported
+apiset power-setting: PowerRegisterForEffectivePowerModeNotifications exported
+apiset power-setting: PowerUnregisterFromEffectivePowerModeNotifications exported
+PowerGetActiveScheme: rc=0 scheme found
+PowerReadACValue: size query, active scheme, NULL buffer: rc=0 size=4
+PowerReadACValue: size query with type: rc=0 size=4 type=4
+PowerReadACValue: read, 64-byte buffer: rc=0 size=4 type=4
+PowerReadACValue: read, 4-byte buffer, type NULL: rc=0 size=4
+PowerReadACValue: read, 3-byte buffer: rc=234 size=4
+PowerReadACValue: read, 0-byte buffer: rc=234 size=4
+PowerReadACValue: unknown scheme, 64-byte buffer: rc=2 size unchanged, buffer unchanged
+PowerReadACValue: unknown scheme: rc=2 size=0
+PowerReadACValue: unknown subgroup: rc=2 size=0
+PowerReadACValue: unknown setting: rc=2 size=0
+PowerReadACValue: NULL scheme: rc=87 size=0
+PowerReadACValue: NULL subgroup: rc=0 size=4
+PowerReadACValue: NULL setting: rc=87 size=0
+PowerReadDCValue: size query, active scheme, NULL buffer: rc=0 size=4
+PowerReadDCValue: size query with type: rc=0 size=4 type=4
+PowerReadDCValue: read, 64-byte buffer: rc=0 size=4 type=4
+PowerReadDCValue: read, 4-byte buffer, type NULL: rc=0 size=4
+PowerReadDCValue: read, 3-byte buffer: rc=234 size=4
+PowerReadDCValue: read, 0-byte buffer: rc=234 size=4
+PowerReadDCValue: unknown scheme, 64-byte buffer: rc=2 size unchanged, buffer unchanged
+PowerReadDCValue: unknown scheme: rc=2 size=0
+PowerReadDCValue: unknown subgroup: rc=2 size=0
+PowerReadDCValue: unknown setting: rc=2 size=0
+PowerReadDCValue: NULL scheme: rc=87 size=0
+PowerReadDCValue: NULL subgroup: rc=0 size=4
+PowerReadDCValue: NULL setting: rc=87 size=0
+PowerReadACValueIndex: active scheme, timeout setting: rc=0 index read
+PowerReadACValueIndex: unknown scheme: rc=2 index unchanged
+PowerReadACValueIndex: unknown subgroup: rc=2 index unchanged
+PowerReadACValueIndex: unknown setting: rc=2 index unchanged
+PowerReadACValueIndex: NULL scheme: rc=87 index unchanged
+PowerReadACValueIndex: NULL subgroup: rc=0 index read
+PowerReadACValueIndex: NULL setting: rc=87 index unchanged
+PowerReadDCValueIndex: active scheme, timeout setting: rc=0 index read
+PowerReadDCValueIndex: unknown scheme: rc=2 index unchanged
+PowerReadDCValueIndex: unknown subgroup: rc=2 index unchanged
+PowerReadDCValueIndex: unknown setting: rc=2 index unchanged
+PowerReadDCValueIndex: NULL scheme: rc=87 index unchanged
+PowerReadDCValueIndex: NULL subgroup: rc=0 index read
+PowerReadDCValueIndex: NULL setting: rc=87 index unchanged
+PowerWriteACValueIndex: write index 1: rc=0
+PowerWriteACValueIndex: read back index 1: rc=0 equal=yes
+PowerWriteACValueIndex: write index 0xFFFFFFFF: rc=0
+PowerWriteACValueIndex: read back index 0xFFFFFFFF: rc=0 equal=yes
+PowerWriteACValueIndex: write unknown scheme: rc=2
+PowerWriteACValueIndex: write unknown subgroup: rc=2
+PowerWriteACValueIndex: write unknown setting: rc=2
+PowerWriteACValueIndex: index after failed writes: unchanged
+PowerWriteACValueIndex: restore original index: rc=0 equal=yes
+PowerWriteDCValueIndex: write index 1: rc=0
+PowerWriteDCValueIndex: read back index 1: rc=0 equal=yes
+PowerWriteDCValueIndex: write index 0xFFFFFFFF: rc=0
+PowerWriteDCValueIndex: read back index 0xFFFFFFFF: rc=0 equal=yes
+PowerWriteDCValueIndex: write unknown scheme: rc=2
+PowerWriteDCValueIndex: write unknown subgroup: rc=2
+PowerWriteDCValueIndex: write unknown setting: rc=2
+PowerWriteDCValueIndex: index after failed writes: unchanged
+PowerWriteDCValueIndex: restore original index: rc=0 equal=yes
+register version 1: hr=0x00000000 handle valid
+register version 1: callback called
+register version 1: context same
+register version 1: unregister valid handle: hr=0x00000000
+register version 2: hr=0x00000000 handle valid
+register version 2: callback called
+register version 2: context same
+register version 2: unregister valid handle: hr=0x00000000
+register version 0: hr=0x00000000 handle valid
+register version 0: callback called
+register version 0: context same
+register version 0: unregister valid handle: hr=0x00000000
+register version 99: hr=0x80070057 handle unchanged
+register NULL callback: hr=0x80070057 handle unchanged
+unregister NULL handle: hr=0x80070057
+done

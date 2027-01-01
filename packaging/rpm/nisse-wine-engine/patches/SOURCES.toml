@@ -901,3 +901,91 @@ needed_by = "the modern toolkit (N-927t)"
 test = "probes/ownedfocus.c"
 engines = ["wine", "proton"]
 reviewed = "2027-01-01"
+
+[[patch]]
+file = "0101-iphlpapi-mask-length.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs that read network settings ask for it, and ended where it was missing."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r1_mask.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0102-iphlpapi-neighbors-and-errors.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Network tools and device programs ask for single neighbors and for the text of an error."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r1_iphl.c, probes/gaps/r1_iphlerr.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0103-userenv-app-containers.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Browsers and programs with a sandbox derive the identifier of their container at the start."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r1_appc.c, probes/gaps/r1_appc_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0104-kernelbase-package-names.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs that come as a package, or look for others, take these names apart."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r1_pkgname.c, probes/gaps/r1_pkgname_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0105-oleaut32-marshal-64.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "64-bit programs with interfaces of their own import them and did not start without them."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r1_user64.c, probes/gaps/r1_user64_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0106-propsys-vectors.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Media and file programs read and write lists in the properties of files."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r1_propvec.c, probes/gaps/r1_propvec_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0107-powrprof-power-mode.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs that ask how much power they may use gave up at the error."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r1_power.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0108-mfplat-buffer-wrapper.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs that record or play media hand parts of a buffer on."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r1_mfbuf.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"

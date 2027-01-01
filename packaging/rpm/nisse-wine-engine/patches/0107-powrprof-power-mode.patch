@@ -1,0 +1,87 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: powrprof: Notifications about the power mode.
+
+A program that asks for the power mode is told Balanced once, and can stop asking. The values of power plans are not there yet.
+
+Test: probes/gaps/r1_power.c, with the answers of Windows.
+---
+diff --git a/dlls/powrprof/powrprof.c b/dlls/powrprof/powrprof.c
+index 505e07f..7320935 100644
+--- a/dlls/powrprof/powrprof.c
++++ b/dlls/powrprof/powrprof.c
+@@ -368,10 +368,45 @@ DWORD WINAPI PowerWriteACValueIndex(HKEY key, const GUID *scheme, const GUID *su
+    return ERROR_SUCCESS;
+ }
+ 
++/* One effective power mode registration, the handle given to the caller */
++struct power_mode_registration
++{
++    EFFECTIVE_POWER_MODE_CALLBACK *callback;
++    void *context;
++};
++
+ HRESULT WINAPI PowerRegisterForEffectivePowerModeNotifications(ULONG version, EFFECTIVE_POWER_MODE_CALLBACK *callback, void *context, void **handle)
+ {
+-    FIXME("(%lu,%p,%p,%p) stub!\n", version, callback, context, handle);
+-    return E_NOTIMPL;
++    struct power_mode_registration *reg;
++
++    TRACE("(%lu,%p,%p,%p)\n", version, callback, context, handle);
++
++    if (version > EFFECTIVE_POWER_MODE_V2 || !callback || !handle)
++        return E_INVALIDARG;
++
++    reg = HeapAlloc(GetProcessHeap(), 0, sizeof(*reg));
++    if (!reg)
++        return E_OUTOFMEMORY;
++    reg->callback = callback;
++    reg->context = context;
++
++    /* Wine does not track the power mode yet, so report Balanced once;
++     * the docs require the callback to run right after registration */
++    callback(EffectivePowerModeBalanced, context);
++
++    *handle = reg;
++    return S_OK;
++}
++
++HRESULT WINAPI PowerUnregisterFromEffectivePowerModeNotifications(void *handle)
++{
++    TRACE("(%p)\n", handle);
++
++    if (!handle)
++        return E_INVALIDARG;
++
++    HeapFree(GetProcessHeap(), 0, handle);
++    return S_OK;
+ }
+ 
+ BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved)
+diff --git a/dlls/powrprof/powrprof.spec b/dlls/powrprof/powrprof.spec
+index 24c6d1d..5ba7c46 100644
+--- a/dlls/powrprof/powrprof.spec
++++ b/dlls/powrprof/powrprof.spec
+@@ -18,6 +18,7 @@
+ @ stdcall PowerReadDCValue (ptr ptr ptr ptr ptr ptr ptr)
+ @ stdcall PowerReadFriendlyName (ptr ptr ptr ptr ptr ptr)
+ @ stdcall PowerRegisterForEffectivePowerModeNotifications(long ptr ptr ptr)
++@ stdcall PowerUnregisterFromEffectivePowerModeNotifications(ptr)
+ @ stdcall PowerRegisterSuspendResumeNotification(long ptr ptr)
+ @ stdcall PowerUnregisterSuspendResumeNotification(ptr)
+ @ stdcall PowerSettingRegisterNotification(ptr long ptr ptr)
+diff --git a/include/powersetting.h b/include/powersetting.h
+index 037a04a..02d8612 100644
+--- a/include/powersetting.h
++++ b/include/powersetting.h
+@@ -36,7 +36,11 @@ typedef enum EFFECTIVE_POWER_MODE
+ 
+ typedef void WINAPI EFFECTIVE_POWER_MODE_CALLBACK(EFFECTIVE_POWER_MODE mode, void *context);
+ 
++#define EFFECTIVE_POWER_MODE_V1 1
++#define EFFECTIVE_POWER_MODE_V2 2
++
+ HRESULT WINAPI PowerRegisterForEffectivePowerModeNotifications(ULONG, EFFECTIVE_POWER_MODE_CALLBACK*, void*, void**);
++HRESULT WINAPI PowerUnregisterFromEffectivePowerModeNotifications(PVOID);
+ 
+ #ifdef __cplusplus
+ }

@@ -47,7 +47,7 @@ def problems(folder):
         if e.get("license") and e["license"] not in LICENSES:
             out.append(f"{name}: {e['license']} cannot go into Wine")
         out += [f"{name}: there is no engine '{x}'" for x in e.get("engines") or [] if x not in ENGINES]
-        out += [f"{name}: its test {x} is not in the repo" for x in re.findall(r"probes/[\w.-]+\.c(?:pp)?", e.get("test") or "") if not (folder.parent / x).is_file()]
+        out += [f"{name}: its test {x} is not in the repo" for x in re.findall(r"probes/(?:gaps/)?[\w.-]+\.c(?:pp)?", e.get("test") or "") if not (folder.parent / x).is_file()]
     for name in files:
         if name not in known:
             out.append(f"{name} has no entry in SOURCES.toml")

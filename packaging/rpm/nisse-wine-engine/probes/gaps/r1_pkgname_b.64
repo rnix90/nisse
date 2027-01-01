@@ -1,0 +1,26 @@
+[VerifyPackageFamilyName]
+lower publisher id | 0
+upper publisher id | 0
+mixed publisher id | 0
+[VerifyPackageFullName]
+lower publisher id | 0
+upper publisher id | 0
+upper architecture | 0
+[VerifyApplicationUserModelId]
+lower publisher id | 0
+upper publisher id | 0
+[FormatApplicationUserModelId]
+upper publisher id | 0 | Microsoft.WindowsCalculator_8WEKYB3D8BBWE!App
+[ParseApplicationUserModelId]
+upper publisher id | 0 | Microsoft.WindowsCalculator_8WEKYB3D8BBWE | App
+[PackageFamilyNameFromFullName]
+lower publisher id | 0 | Microsoft.WindowsCalculator_8wekyb3d8bbwe
+upper publisher id | 0 | Microsoft.WindowsCalculator_8WEKYB3D8BBWE
+upper architecture | 0 | Microsoft.WindowsCalculator_8wekyb3d8bbwe
+[PackageFamilyNameFromId]
+upper publisher id | 0 | Microsoft.WindowsCalculator_8WEKYB3D8BBWE
+[PackageFullNameFromId]
+upper publisher id | 0 | Microsoft.WindowsCalculator_10.2.0.0_x64__8WEKYB3D8BBWE
+[VerifyPackageId]
+upper publisher id | 0
+lower publisher id | 0

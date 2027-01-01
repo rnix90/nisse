@@ -1,0 +1,238 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: mfplat: MFCreateMediaBufferWrapper.
+
+A media buffer that is a part of another one.
+
+Test: probes/gaps/r1_mfbuf.c, with the answers of Windows.
+---
+diff --git a/dlls/mfplat/buffer.c b/dlls/mfplat/buffer.c
+index 2eb2f0b..c1fd5e4 100644
+--- a/dlls/mfplat/buffer.c
++++ b/dlls/mfplat/buffer.c
+@@ -2275,6 +2275,200 @@ HRESULT WINAPI MFCreateDXGISurfaceBuffer(REFIID riid, IUnknown *surface, UINT su
+         return E_INVALIDARG;
+ }
+ 
++struct wrapper_buffer
++{
++    IMFMediaBuffer IMFMediaBuffer_iface;
++    LONG refcount;
++
++    IMFMediaBuffer *source;
++    DWORD offset;
++    DWORD max_length;
++    DWORD current_length;
++    BOOL valid;
++};
++
++static struct wrapper_buffer *wrapper_buffer_from_IMFMediaBuffer(IMFMediaBuffer *iface)
++{
++    return CONTAINING_RECORD(iface, struct wrapper_buffer, IMFMediaBuffer_iface);
++}
++
++static HRESULT WINAPI wrapper_buffer_QueryInterface(IMFMediaBuffer *iface, REFIID riid, void **out)
++{
++    TRACE("%p, %s, %p.\n", iface, debugstr_guid(riid), out);
++
++    if (IsEqualIID(riid, &IID_IMFMediaBuffer) || IsEqualIID(riid, &IID_IUnknown))
++    {
++        *out = iface;
++        IMFMediaBuffer_AddRef(iface);
++        return S_OK;
++    }
++
++    WARN("Unsupported %s.\n", debugstr_guid(riid));
++    *out = NULL;
++    return E_NOINTERFACE;
++}
++
++static ULONG WINAPI wrapper_buffer_AddRef(IMFMediaBuffer *iface)
++{
++    struct wrapper_buffer *buffer = wrapper_buffer_from_IMFMediaBuffer(iface);
++    ULONG refcount = InterlockedIncrement(&buffer->refcount);
++
++    TRACE("%p, refcount %lu.\n", buffer, refcount);
++
++    return refcount;
++}
++
++static ULONG WINAPI wrapper_buffer_Release(IMFMediaBuffer *iface)
++{
++    struct wrapper_buffer *buffer = wrapper_buffer_from_IMFMediaBuffer(iface);
++    ULONG refcount = InterlockedDecrement(&buffer->refcount);
++
++    TRACE("%p, refcount %lu.\n", iface, refcount);
++
++    if (!refcount)
++    {
++        IMFMediaBuffer_Release(buffer->source);
++        free(buffer);
++    }
++
++    return refcount;
++}
++
++static HRESULT WINAPI wrapper_buffer_Lock(IMFMediaBuffer *iface, BYTE **data, DWORD *max_length,
++        DWORD *current_length)
++{
++    struct wrapper_buffer *buffer = wrapper_buffer_from_IMFMediaBuffer(iface);
++    DWORD source_max = 0;
++    BYTE *source_data = NULL;
++    HRESULT hr;
++
++    TRACE("%p, %p, %p, %p.\n", iface, data, max_length, current_length);
++
++    if (!data)
++        return E_INVALIDARG;
++    if (!buffer->valid)
++        return MF_E_UNEXPECTED;
++
++    if (FAILED(hr = IMFMediaBuffer_Lock(buffer->source, &source_data, &source_max, NULL)))
++        return hr;
++
++    /* The range must lie inside the source's memory. */
++    if (buffer->offset > source_max || buffer->max_length > source_max - buffer->offset)
++    {
++        IMFMediaBuffer_Unlock(buffer->source);
++        return MF_E_UNEXPECTED;
++    }
++
++    *data = source_data + buffer->offset;
++    if (max_length)
++        *max_length = buffer->max_length;
++    if (current_length)
++        *current_length = buffer->current_length;
++
++    return S_OK;
++}
++
++static HRESULT WINAPI wrapper_buffer_Unlock(IMFMediaBuffer *iface)
++{
++    struct wrapper_buffer *buffer = wrapper_buffer_from_IMFMediaBuffer(iface);
++
++    TRACE("%p.\n", iface);
++
++    return IMFMediaBuffer_Unlock(buffer->source);
++}
++
++static HRESULT WINAPI wrapper_buffer_GetCurrentLength(IMFMediaBuffer *iface, DWORD *current_length)
++{
++    struct wrapper_buffer *buffer = wrapper_buffer_from_IMFMediaBuffer(iface);
++
++    TRACE("%p.\n", iface);
++
++    if (!current_length)
++        return E_INVALIDARG;
++
++    *current_length = buffer->current_length;
++
++    return S_OK;
++}
++
++static HRESULT WINAPI wrapper_buffer_SetCurrentLength(IMFMediaBuffer *iface, DWORD current_length)
++{
++    struct wrapper_buffer *buffer = wrapper_buffer_from_IMFMediaBuffer(iface);
++
++    TRACE("%p, %lu.\n", iface, current_length);
++
++    if (current_length > buffer->max_length)
++        return E_INVALIDARG;
++
++    buffer->current_length = current_length;
++
++    return S_OK;
++}
++
++static HRESULT WINAPI wrapper_buffer_GetMaxLength(IMFMediaBuffer *iface, DWORD *max_length)
++{
++    struct wrapper_buffer *buffer = wrapper_buffer_from_IMFMediaBuffer(iface);
++
++    TRACE("%p, %p.\n", iface, max_length);
++
++    if (!max_length)
++        return E_INVALIDARG;
++
++    *max_length = buffer->max_length;
++
++    return S_OK;
++}
++
++static const IMFMediaBufferVtbl wrapper_buffer_vtbl =
++{
++    wrapper_buffer_QueryInterface,
++    wrapper_buffer_AddRef,
++    wrapper_buffer_Release,
++    wrapper_buffer_Lock,
++    wrapper_buffer_Unlock,
++    wrapper_buffer_GetCurrentLength,
++    wrapper_buffer_SetCurrentLength,
++    wrapper_buffer_GetMaxLength,
++};
++
++/***********************************************************************
++ *      MFCreateMediaBufferWrapper (mfplat.@)
++ */
++HRESULT WINAPI MFCreateMediaBufferWrapper(IMFMediaBuffer *buffer, DWORD offset, DWORD length,
++        IMFMediaBuffer **wrapper)
++{
++    struct wrapper_buffer *object;
++    DWORD source_length = 0;
++    HRESULT hr;
++
++    TRACE("%p, %lu, %lu, %p.\n", buffer, offset, length, wrapper);
++
++    if (!buffer || !wrapper)
++        return E_POINTER;
++
++    *wrapper = NULL;
++
++    if (FAILED(hr = IMFMediaBuffer_GetCurrentLength(buffer, &source_length)))
++        return hr;
++
++    if (!(object = calloc(1, sizeof(*object))))
++        return E_OUTOFMEMORY;
++
++    object->IMFMediaBuffer_iface.lpVtbl = &wrapper_buffer_vtbl;
++    object->refcount = 1;
++    object->source = buffer;
++    IMFMediaBuffer_AddRef(buffer);
++    object->offset = offset;
++    object->current_length = length;
++    /* The range is checked against the valid data of the source, with DWORD wrap-around. */
++    object->valid = (DWORD)(offset + length) <= source_length;
++    object->max_length = object->valid ? length : 0;
++
++    *wrapper = &object->IMFMediaBuffer_iface;
++
++    return S_OK;
++}
++
+ static unsigned int buffer_get_aligned_length(unsigned int length, unsigned int alignment)
+ {
+     length = (length + alignment) / alignment;
+diff --git a/dlls/mfplat/mfplat.spec b/dlls/mfplat/mfplat.spec
+index 9f653d7..d531688 100644
+--- a/dlls/mfplat/mfplat.spec
++++ b/dlls/mfplat/mfplat.spec
+@@ -57,7 +57,7 @@
+ @ stdcall MFCreateMFByteStreamWrapper(ptr ptr)
+ @ stdcall MFCreateMFVideoFormatFromMFMediaType(ptr ptr ptr)
+ @ stdcall MFCreateMediaBufferFromMediaType(ptr int64 long long ptr)
+-@ stub MFCreateMediaBufferWrapper
++@ stdcall MFCreateMediaBufferWrapper(ptr long long ptr)
+ @ stdcall MFCreateMediaEvent(long ptr long ptr ptr)
+ @ stdcall MFCreateMediaType(ptr)
+ @ stdcall MFCreateMediaTypeFromRepresentation(int128 ptr ptr)
+diff --git a/include/mfapi.h b/include/mfapi.h
+index 2c56186..990971b 100644
+--- a/include/mfapi.h
++++ b/include/mfapi.h
+@@ -546,6 +546,8 @@ HRESULT WINAPI MFCreateFile(MF_FILE_ACCESSMODE accessmode, MF_FILE_OPENMODE open
+                             LPCWSTR url, IMFByteStream **bytestream);
+ HRESULT WINAPI MFCreateMediaBufferFromMediaType(IMFMediaType *media_type, LONGLONG duration, DWORD min_length,
+         DWORD min_alignment, IMFMediaBuffer **buffer);
++HRESULT WINAPI MFCreateMediaBufferWrapper(IMFMediaBuffer *buffer, DWORD offset, DWORD length,
++        IMFMediaBuffer **wrapper);
+ HRESULT WINAPI MFCreateMediaEvent(MediaEventType type, REFGUID extended_type, HRESULT status,
+                                   const PROPVARIANT *value, IMFMediaEvent **event);
+ HRESULT WINAPI MFCreateMediaType(IMFMediaType **type);

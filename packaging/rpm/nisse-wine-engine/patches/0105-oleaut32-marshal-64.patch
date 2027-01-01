@@ -1,0 +1,887 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: oleaut32: The 64-bit forms of the marshal functions for strings, variants and arrays.
+
+BSTR, VARIANT and LPSAFEARRAY in the 64-bit transfer syntax. Records and interfaces other than NULL raise E_NOTIMPL.
+
+Test: probes/gaps/r1_user64.c, probes/gaps/r1_user64_b.c, with the answers of Windows.
+---
+diff --git a/dlls/oleaut32/oleaut32.spec b/dlls/oleaut32/oleaut32.spec
+index 21b52f1..e255098 100644
+--- a/dlls/oleaut32/oleaut32.spec
++++ b/dlls/oleaut32/oleaut32.spec
+@@ -289,6 +289,18 @@
+ 292 stdcall LPSAFEARRAY_UserMarshal(ptr ptr ptr)
+ 293 stdcall LPSAFEARRAY_UserUnmarshal(ptr ptr ptr)
+ 294 stdcall LPSAFEARRAY_UserFree(ptr ptr)
++@ stdcall -arch=win64 BSTR_UserSize64(ptr long ptr)
++@ stdcall -arch=win64 BSTR_UserMarshal64(ptr ptr ptr)
++@ stdcall -arch=win64 BSTR_UserUnmarshal64(ptr ptr ptr)
++@ stdcall -arch=win64 BSTR_UserFree64(ptr ptr)
++@ stdcall -arch=win64 VARIANT_UserSize64(ptr long ptr)
++@ stdcall -arch=win64 VARIANT_UserMarshal64(ptr ptr ptr)
++@ stdcall -arch=win64 VARIANT_UserUnmarshal64(ptr ptr ptr)
++@ stdcall -arch=win64 VARIANT_UserFree64(ptr ptr)
++@ stdcall -arch=win64 LPSAFEARRAY_UserSize64(ptr long ptr)
++@ stdcall -arch=win64 LPSAFEARRAY_UserMarshal64(ptr ptr ptr)
++@ stdcall -arch=win64 LPSAFEARRAY_UserUnmarshal64(ptr ptr ptr)
++@ stdcall -arch=win64 LPSAFEARRAY_UserFree64(ptr ptr)
+ 295 stub LPSAFEARRAY_Size
+ 296 stub LPSAFEARRAY_Marshal
+ 297 stub LPSAFEARRAY_Unmarshal
+diff --git a/dlls/oleaut32/usrmarshal.c b/dlls/oleaut32/usrmarshal.c
+index 3cbd081..77c9f2f 100644
+--- a/dlls/oleaut32/usrmarshal.c
++++ b/dlls/oleaut32/usrmarshal.c
+@@ -1200,6 +1200,852 @@ void WINAPI LPSAFEARRAY_UserFree(ULONG *pFlags, LPSAFEARRAY *ppsa)
+     *ppsa = NULL;
+ }
+ 
++/* NDR64 forms for the 64-bit transfer syntax: pointers and lengths take 8 bytes */
++
++/* Align a wire position and write zeros over the skipped bytes */
++static unsigned char *align_ndr64(unsigned char *p, int align)
++{
++    unsigned char *aligned = ALIGNED_POINTER(p, align);
++
++    memset(p, 0, aligned - p);
++    return aligned;
++}
++
++typedef struct
++{
++    ULONGLONG len;      /* No. of chars, as 8 bytes */
++    DWORD byte_len;     /* len * 2 or 0xffffffff if the BSTR is NULL */
++    DWORD len2;         /* == len */
++} bstr_wire64_t;
++
++ULONG WINAPI BSTR_UserSize64(ULONG *pFlags, ULONG Start, BSTR *pstr)
++{
++    TRACE("%#lx, %lu, %p => %p\n", *pFlags, Start, pstr, *pstr);
++    if (*pstr) TRACE("string=%s\n", debugstr_w(*pstr));
++    ALIGN_LENGTH(Start, 7);
++    Start += sizeof(bstr_wire64_t) + ((SysStringByteLen(*pstr) + 1) & ~1);
++    TRACE("returning %lu\n", Start);
++    return Start;
++}
++
++unsigned char * WINAPI BSTR_UserMarshal64(ULONG *pFlags, unsigned char *Buffer, BSTR *pstr)
++{
++    bstr_wire64_t *header;
++    DWORD len = SysStringByteLen(*pstr);
++
++    TRACE("%#lx, %p, %p => %p\n", *pFlags, Buffer, pstr, *pstr);
++    if (*pstr) TRACE("string=%s\n", debugstr_w(*pstr));
++
++    Buffer = align_ndr64(Buffer, 7);
++    header = (bstr_wire64_t*)Buffer;
++    header->len2 = (len + 1) / 2;
++    header->len = header->len2;
++    if (*pstr)
++    {
++        header->byte_len = len;
++        memcpy(header + 1, *pstr, header->len2 * sizeof(OLECHAR));
++    }
++    else
++        header->byte_len = 0xffffffff; /* special case for a null bstr */
++
++    return Buffer + sizeof(*header) + sizeof(OLECHAR) * header->len2;
++}
++
++unsigned char * WINAPI BSTR_UserUnmarshal64(ULONG *pFlags, unsigned char *Buffer, BSTR *pstr)
++{
++    bstr_wire64_t *header;
++    TRACE("%#lx, %p, %p => %p\n", *pFlags, Buffer, pstr, *pstr);
++
++    ALIGN_POINTER(Buffer, 7);
++    header = (bstr_wire64_t*)Buffer;
++
++    if (header->byte_len == 0xffffffff)
++    {
++        SysFreeString(*pstr);
++        *pstr = NULL;
++    }
++    else
++    {
++        /* The wire byte length is kept when it agrees with the character count,
++         * otherwise the string gets two bytes per character. */
++        ULONGLONG bytes = ((header->byte_len + 1) / 2 == header->len2) ? header->byte_len
++                          : (ULONGLONG)header->len2 * sizeof(OLECHAR);
++        BSTR str;
++
++        if (bytes > 0x7fffffff) RpcRaiseException(RPC_S_INVALID_BOUND);
++        str = SysAllocStringByteLen((const char *)(header + 1), (UINT)bytes);
++        if (!str) RpcRaiseException(E_OUTOFMEMORY);
++        SysFreeString(*pstr);
++        *pstr = str;
++    }
++
++    if (*pstr) TRACE("string=%s\n", debugstr_w(*pstr));
++    return Buffer + sizeof(*header) + sizeof(OLECHAR) * header->len2;
++}
++
++void WINAPI BSTR_UserFree64(ULONG *pFlags, BSTR *pstr)
++{
++    TRACE("%#lx, %p => %p\n", *pFlags, pstr, *pstr);
++    BSTR_UserFree(pFlags, pstr);
++}
++
++/* VARIANT */
++
++typedef struct
++{
++    ULONGLONG clSize;       /* size of the wire value in 8-byte units */
++    USHORT vt;
++    USHORT wReserved1;
++    USHORT wReserved2;
++    USHORT wReserved3;
++    ULONGLONG switch_is;
++} variant_wire64_t;
++
++/* Pointer-sized payloads take 8 bytes on the wire */
++static unsigned int get_type_size64(ULONG *pFlags, VARTYPE vt)
++{
++    if (vt & VT_ARRAY) return sizeof(ULONGLONG);
++    if ((vt & ~VT_BYREF) == VT_BSTR) return sizeof(ULONGLONG);
++    if ((vt & ~VT_BYREF) == VT_UNKNOWN || (vt & ~VT_BYREF) == VT_DISPATCH) return sizeof(ULONGLONG);
++    return get_type_size(pFlags, vt);
++}
++
++/* Word Windows writes before a referenced VARIANT: the text "User" */
++#define VARIANT_REF_MARK 0x72657355
++
++/* Types whose NDR64 wire form is not written yet */
++static void check_variant64_type(VARTYPE vt)
++{
++    if (vt & VT_ARRAY) return;
++    switch (vt)
++    {
++    case VT_UNKNOWN | VT_BYREF:
++    case VT_DISPATCH | VT_BYREF:
++    case VT_RECORD:
++    case VT_RECORD | VT_BYREF:
++        FIXME("NDR64 wire form of vt %#x is not implemented\n", vt);
++        RpcRaiseException(E_NOTIMPL);
++    }
++}
++
++/* Interface pointers are sent as NULL only: the OBJREF form is not written here */
++static void check_variant64_pointer(VARTYPE vt, ULONGLONG ptr)
++{
++    if (vt & (VT_ARRAY | VT_BYREF)) return;
++    if ((vt & VT_TYPEMASK) != VT_UNKNOWN && (vt & VT_TYPEMASK) != VT_DISPATCH) return;
++    if (ptr)
++    {
++        FIXME("NDR64 wire form of a non-NULL interface pointer is not implemented\n");
++        RpcRaiseException(E_NOTIMPL);
++    }
++}
++
++ULONG WINAPI LPSAFEARRAY_UserSize64(ULONG *pFlags, ULONG StartingSize, LPSAFEARRAY *ppsa);
++unsigned char * WINAPI LPSAFEARRAY_UserMarshal64(ULONG *pFlags, unsigned char *Buffer, LPSAFEARRAY *ppsa);
++unsigned char * WINAPI LPSAFEARRAY_UserUnmarshal64(ULONG *pFlags, unsigned char *Buffer, LPSAFEARRAY *ppsa);
++
++ULONG WINAPI VARIANT_UserSize64(ULONG *pFlags, ULONG Start, VARIANT *pvar)
++{
++    int align;
++
++    TRACE("%#lx, %lu, %p.\n", *pFlags, Start, pvar);
++    TRACE("vt=%04x\n", V_VT(pvar));
++
++    check_variant64_type(V_VT(pvar));
++    check_variant64_pointer(V_VT(pvar), (ULONGLONG)(ULONG_PTR)V_UNKNOWN(pvar));
++    ALIGN_LENGTH(Start, 7);
++    Start += sizeof(variant_wire64_t);
++    if (V_VT(pvar) & VT_BYREF)
++        Start += sizeof(ULONGLONG);
++
++    if (V_VT(pvar) == (VT_VARIANT | VT_BYREF))
++    {
++        /* the mark, then the referenced variant */
++        if (!V_VARIANTREF(pvar)) RpcRaiseException(RPC_X_NULL_REF_POINTER);
++        Start += sizeof(ULONGLONG);
++        Start = VARIANT_UserSize64(pFlags, Start, V_VARIANTREF(pvar));
++        TRACE("returning %lu\n", Start);
++        return Start;
++    }
++
++    align = get_type_alignment(pFlags, V_VT(pvar));
++    ALIGN_LENGTH(Start, align);
++    Start += get_type_size64(pFlags, V_VT(pvar));
++
++    if (V_ISARRAY(pvar))
++    {
++        if (V_ISBYREF(pvar))
++            Start = LPSAFEARRAY_UserSize64(pFlags, Start, V_ARRAYREF(pvar));
++        else
++            Start = LPSAFEARRAY_UserSize64(pFlags, Start, &V_ARRAY(pvar));
++    }
++    else
++    {
++        /* a NULL BSTR has no wire data */
++        switch (V_VT(pvar))
++        {
++        case VT_BSTR:
++            if (V_BSTR(pvar)) Start = BSTR_UserSize64(pFlags, Start, &V_BSTR(pvar));
++            break;
++        case VT_BSTR | VT_BYREF:
++            if (V_BSTRREF(pvar) && *V_BSTRREF(pvar))
++                Start = BSTR_UserSize64(pFlags, Start, V_BSTRREF(pvar));
++            break;
++        }
++    }
++
++    TRACE("returning %lu\n", Start);
++    return Start;
++}
++
++unsigned char * WINAPI VARIANT_UserMarshal64(ULONG *pFlags, unsigned char *Buffer, VARIANT *pvar)
++{
++    variant_wire64_t *header;
++    ULONG type_size;
++    int align;
++    unsigned char *Pos;
++
++    TRACE("%#lx, %p, %p.\n", *pFlags, Buffer, pvar);
++    TRACE("vt=%04x\n", V_VT(pvar));
++
++    check_variant64_type(V_VT(pvar));
++    check_variant64_pointer(V_VT(pvar), (ULONGLONG)(ULONG_PTR)V_UNKNOWN(pvar));
++    Buffer = align_ndr64(Buffer, 7);
++
++    header = (variant_wire64_t *)Buffer;
++    header->clSize = 0; /* fixed up at the end */
++    header->vt = V_VT(pvar);
++    header->wReserved1 = pvar->wReserved1;
++    header->wReserved2 = pvar->wReserved2;
++    header->wReserved3 = pvar->wReserved3;
++    header->switch_is = V_VT(pvar);
++    if (header->switch_is & VT_ARRAY)
++        header->switch_is &= ~VT_TYPEMASK;
++
++    Pos = (unsigned char *)(header + 1);
++    type_size = get_type_size64(pFlags, V_VT(pvar));
++    align = get_type_alignment(pFlags, V_VT(pvar));
++    Pos = align_ndr64(Pos, align);
++
++    if (header->vt & VT_BYREF)
++    {
++        /* referent size, then a copy of what the reference points to */
++        *(ULONGLONG *)Pos = max(type_size, sizeof(ULONGLONG));
++        Pos += sizeof(ULONGLONG);
++        if (header->vt == (VT_VARIANT | VT_BYREF))
++        {
++            /* the mark, then the referenced variant in its own wire form */
++            if (!V_VARIANTREF(pvar)) RpcRaiseException(RPC_X_NULL_REF_POINTER);
++            *(ULONGLONG *)Pos = VARIANT_REF_MARK;
++            Pos = VARIANT_UserMarshal64(pFlags, Pos + sizeof(ULONGLONG), V_VARIANTREF(pvar));
++        }
++        else
++        {
++            if (V_BYREF(pvar))
++                memcpy(Pos, V_BYREF(pvar), type_size);
++            else
++                memset(Pos, 0, type_size);
++            Pos += type_size;
++        }
++    }
++    else
++    {
++        if ((header->vt & VT_TYPEMASK) == VT_DECIMAL)
++            memcpy(Pos, pvar, type_size);
++        else
++            memcpy(Pos, &V_UI8(pvar), type_size);
++        Pos += type_size;
++    }
++
++    if (header->vt & VT_ARRAY)
++    {
++        if (header->vt & VT_BYREF)
++            Pos = LPSAFEARRAY_UserMarshal64(pFlags, Pos, V_ARRAYREF(pvar));
++        else
++            Pos = LPSAFEARRAY_UserMarshal64(pFlags, Pos, &V_ARRAY(pvar));
++    }
++    else
++    {
++        /* a NULL BSTR has no wire data */
++        switch (header->vt)
++        {
++        case VT_BSTR:
++            if (V_BSTR(pvar)) Pos = BSTR_UserMarshal64(pFlags, Pos, &V_BSTR(pvar));
++            break;
++        case VT_BSTR | VT_BYREF:
++            if (V_BSTRREF(pvar) && *V_BSTRREF(pvar))
++                Pos = BSTR_UserMarshal64(pFlags, Pos, V_BSTRREF(pvar));
++            break;
++        }
++    }
++
++    header->clSize = ((Pos - Buffer) + 7) >> 3;
++    TRACE("marshalled size %s\n", wine_dbgstr_longlong(header->clSize));
++    return Pos;
++}
++
++unsigned char * WINAPI VARIANT_UserUnmarshal64(ULONG *pFlags, unsigned char *Buffer, VARIANT *pvar)
++{
++    variant_wire64_t *header;
++    ULONG type_size;
++    int align;
++    unsigned char *Pos;
++    BOOL is_bstr;
++    ULONGLONG word = 0;     /* the pointer word of a BSTR: 0 means NULL */
++
++    TRACE("%#lx, %p, %p.\n", *pFlags, Buffer, pvar);
++
++    ALIGN_POINTER(Buffer, 7);
++    header = (variant_wire64_t *)Buffer;
++    check_variant64_type(header->vt);
++
++    Pos = (unsigned char *)(header + 1);
++    type_size = get_type_size64(pFlags, header->vt);
++    align = get_type_alignment(pFlags, header->vt);
++    ALIGN_POINTER(Pos, align);
++    is_bstr = !(header->vt & VT_ARRAY) && (header->vt & VT_TYPEMASK) == VT_BSTR;
++    check_variant64_pointer(header->vt, *(ULONGLONG *)Pos);
++
++    if (header->vt & VT_BYREF)
++    {
++        Pos += sizeof(ULONGLONG);
++
++        if (V_VT(pvar) != header->vt)
++        {
++            VariantClear(pvar);
++            V_BYREF(pvar) = CoTaskMemAlloc(type_size);
++            if (!V_BYREF(pvar)) RpcRaiseException(E_OUTOFMEMORY);
++            memset(V_BYREF(pvar), 0, type_size);
++        }
++        else if (!V_BYREF(pvar))
++        {
++            V_BYREF(pvar) = CoTaskMemAlloc(type_size);
++            if (!V_BYREF(pvar)) RpcRaiseException(E_OUTOFMEMORY);
++            memset(V_BYREF(pvar), 0, type_size);
++        }
++
++        if (header->vt == (VT_VARIANT | VT_BYREF))
++        {
++            /* skip the mark, then read the referenced variant */
++            Pos = VARIANT_UserUnmarshal64(pFlags, Pos + sizeof(ULONGLONG), V_VARIANTREF(pvar));
++        }
++        else
++        {
++            if (is_bstr)
++                word = *(ULONGLONG *)Pos;
++            else if (!(header->vt & VT_ARRAY))
++                memcpy(V_BYREF(pvar), Pos, type_size);
++            Pos += type_size;
++        }
++    }
++    else
++    {
++        if (is_bstr)
++            word = *(ULONGLONG *)Pos;
++
++        VariantClear(pvar);
++        if (header->vt & VT_ARRAY)
++            V_ARRAY(pvar) = NULL;
++        else if (is_bstr)
++            V_BSTR(pvar) = NULL;
++        else if ((header->vt & VT_TYPEMASK) == VT_DECIMAL)
++            memcpy(pvar, Pos, type_size);
++        else
++            memcpy(&V_UI8(pvar), Pos, type_size);
++        Pos += type_size;
++    }
++
++    V_VT(pvar) = header->vt;
++    pvar->wReserved1 = header->wReserved1;
++    pvar->wReserved2 = header->wReserved2;
++    pvar->wReserved3 = header->wReserved3;
++
++    if (header->vt & VT_ARRAY)
++    {
++        if (header->vt & VT_BYREF)
++            Pos = LPSAFEARRAY_UserUnmarshal64(pFlags, Pos, V_ARRAYREF(pvar));
++        else
++            Pos = LPSAFEARRAY_UserUnmarshal64(pFlags, Pos, &V_ARRAY(pvar));
++    }
++    else
++    {
++        switch (header->vt)
++        {
++        case VT_BSTR:
++            if (word) Pos = BSTR_UserUnmarshal64(pFlags, Pos, &V_BSTR(pvar));
++            break;
++        case VT_BSTR | VT_BYREF:
++            if (word)
++                Pos = BSTR_UserUnmarshal64(pFlags, Pos, V_BSTRREF(pvar));
++            else
++            {
++                SysFreeString(*V_BSTRREF(pvar));
++                *V_BSTRREF(pvar) = NULL;
++            }
++            break;
++        }
++    }
++    return Pos;
++}
++
++void WINAPI VARIANT_UserFree64(ULONG *pFlags, VARIANT *pvar)
++{
++    TRACE("%#lx, %p.\n", *pFlags, pvar);
++    VARIANT_UserFree(pFlags, pvar);
++    /* the freed variant keeps no pointer */
++    VariantInit(pvar);
++}
++
++/* LPSAFEARRAY */
++
++/* Element types whose NDR64 wire form is not written yet */
++static void check_safearray64_type(SF_TYPE sftype)
++{
++    switch (sftype)
++    {
++    case SF_RECORD:
++        FIXME("NDR64 wire form of safearray type %d is not implemented\n", sftype);
++        RpcRaiseException(E_NOTIMPL);
++    default:
++        break;
++    }
++}
++
++/* Non-NULL interface elements need OBJREF marshaling, which is not written here */
++static void check_safearray64_pointer(ULONGLONG ptr)
++{
++    if (ptr)
++    {
++        FIXME("NDR64 wire form of a non-NULL interface element is not implemented\n");
++        RpcRaiseException(E_NOTIMPL);
++    }
++}
++
++/* The wire lists the bounds in reverse storage order */
++static void copy_bounds64(SAFEARRAY *psa, const SAFEARRAYBOUND *wiresab, USHORT cDims)
++{
++    ULONG i;
++
++    for (i = 0; i < cDims; i++)
++        psa->rgsabound[i] = wiresab[cDims - i - 1];
++}
++
++ULONG WINAPI LPSAFEARRAY_UserSize64(ULONG *pFlags, ULONG StartingSize, LPSAFEARRAY *ppsa)
++{
++    ULONG size = StartingSize;
++
++    TRACE("("); dump_user_flags(pFlags); TRACE(", %lu, %p\n", StartingSize, *ppsa);
++
++    ALIGN_LENGTH(size, 7);
++    size += sizeof(ULONGLONG);
++    if (*ppsa)
++    {
++        SAFEARRAY *psa = *ppsa;
++        ULONG ulCellCount = SAFEARRAY_GetCellCount(psa);
++        SF_TYPE sftype;
++
++        sftype = SAFEARRAY_GetUnionType(psa);
++        check_safearray64_type(sftype);
++
++        size += sizeof(ULONGLONG);                  /* cDims */
++        size += 2 * sizeof(USHORT) + 2 * sizeof(ULONG);
++        ALIGN_LENGTH(size, 7);
++        size += sizeof(ULONGLONG);                  /* union type */
++        size += sizeof(ULONGLONG);                  /* cell count */
++        size += sizeof(ULONGLONG);                  /* data pointer */
++        if (sftype == SF_HAVEIID) size += sizeof(GUID);
++        size += sizeof(psa->rgsabound[0]) * psa->cDims;
++        size += sizeof(ULONGLONG);                  /* cell count again */
++
++        switch (sftype)
++        {
++            case SF_BSTR:
++            {
++                BSTR* lpBstr;
++
++                size += ulCellCount * sizeof(ULONGLONG);
++                for (lpBstr = psa->pvData; ulCellCount; ulCellCount--, lpBstr++)
++                    if (*lpBstr) size = BSTR_UserSize64(pFlags, size, lpBstr);
++
++                break;
++            }
++            case SF_VARIANT:
++            {
++                VARIANT* lpVariant;
++
++                size += ulCellCount * sizeof(ULONGLONG);
++                for (lpVariant = psa->pvData; ulCellCount; ulCellCount--, lpVariant++)
++                    size = VARIANT_UserSize64(pFlags, size, lpVariant);
++
++                break;
++            }
++            case SF_DISPATCH:
++            case SF_UNKNOWN:
++            case SF_HAVEIID:
++            {
++                IUnknown **lpUnk = psa->pvData;
++                ULONG n;
++
++                /* a referent per element; only NULL interfaces can be sent */
++                size += ulCellCount * sizeof(ULONGLONG);
++                for (n = 0; n < ulCellCount; n++)
++                    check_safearray64_pointer((ULONGLONG)(ULONG_PTR)lpUnk[n]);
++
++                break;
++            }
++            case SF_I8:
++                ALIGN_LENGTH(size, 7);
++                /* fallthrough */
++            case SF_I1:
++            case SF_I2:
++            case SF_I4:
++                size += ulCellCount * psa->cbElements;
++                break;
++            default:
++                break;
++        }
++    }
++
++    TRACE("returning %lu\n", size);
++    return size;
++}
++
++unsigned char * WINAPI LPSAFEARRAY_UserMarshal64(ULONG *pFlags, unsigned char *Buffer, LPSAFEARRAY *ppsa)
++{
++    HRESULT hr;
++
++    TRACE("("); dump_user_flags(pFlags); TRACE(", %p, &%p\n", Buffer, *ppsa);
++
++    Buffer = align_ndr64(Buffer, 7);
++    *(ULONGLONG *)Buffer = *ppsa ? 0x1 : 0x0;
++    Buffer += sizeof(ULONGLONG);
++    if (*ppsa)
++    {
++        VARTYPE vt;
++        SAFEARRAY *psa = *ppsa;
++        ULONG ulCellCount = SAFEARRAY_GetCellCount(psa);
++        SAFEARRAYBOUND *bound;
++        SF_TYPE sftype;
++        GUID guid;
++        INT i;
++
++        sftype = SAFEARRAY_GetUnionType(psa);
++        check_safearray64_type(sftype);
++
++        *(ULONGLONG *)Buffer = psa->cDims;
++        Buffer += sizeof(ULONGLONG);
++        *(USHORT *)Buffer = psa->cDims;
++        Buffer += sizeof(USHORT);
++        *(USHORT *)Buffer = psa->fFeatures;
++        Buffer += sizeof(USHORT);
++        *(ULONG *)Buffer = elem_wire_size(psa, sftype);
++        Buffer += sizeof(ULONG);
++
++        hr = SafeArrayGetVartype(psa, &vt);
++        if ((psa->fFeatures & FADF_HAVEIID) || FAILED(hr)) vt = 0;
++
++        *(ULONG *)Buffer = (USHORT)psa->cLocks | (vt << 16);
++        Buffer += sizeof(ULONG);
++
++        Buffer = align_ndr64(Buffer, 7);
++        *(ULONGLONG *)Buffer = sftype;
++        Buffer += sizeof(ULONGLONG);
++        *(ULONGLONG *)Buffer = ulCellCount;
++        Buffer += sizeof(ULONGLONG);
++        *(ULONGLONG *)Buffer = (ULONG_PTR)psa->pvData;
++        Buffer += sizeof(ULONGLONG);
++        if (sftype == SF_HAVEIID)
++        {
++            hr = SafeArrayGetIID(psa, &guid);
++            if (FAILED(hr)) RpcRaiseException(hr);
++            memcpy(Buffer, &guid, sizeof(guid));
++            Buffer += sizeof(guid);
++        }
++
++        /* bounds are marshaled in opposite order comparing to storage layout */
++        bound = (SAFEARRAYBOUND*)Buffer;
++        for (i = 0; i < psa->cDims; i++)
++        {
++            memcpy(bound++, &psa->rgsabound[psa->cDims-i-1], sizeof(psa->rgsabound[0]));
++        }
++        Buffer += sizeof(psa->rgsabound[0]) * psa->cDims;
++
++        *(ULONGLONG *)Buffer = ulCellCount;
++        Buffer += sizeof(ULONGLONG);
++
++        if (psa->pvData)
++        {
++            switch (sftype)
++            {
++                case SF_BSTR:
++                {
++                    BSTR* lpBstr = psa->pvData;
++                    ULONG n;
++
++                    /* a referent per element (1 for a string, 0 for NULL), then the strings */
++                    for (n = 0; n < ulCellCount; n++)
++                    {
++                        *(ULONGLONG *)Buffer = lpBstr[n] ? 1 : 0;
++                        Buffer += sizeof(ULONGLONG);
++                    }
++                    for (n = 0; n < ulCellCount; n++)
++                        if (lpBstr[n]) Buffer = BSTR_UserMarshal64(pFlags, Buffer, &lpBstr[n]);
++
++                    break;
++                }
++                case SF_VARIANT:
++                {
++                    VARIANT* lpVariant;
++                    ULONG n;
++
++                    /* a non-zero referent per element, then the variants */
++                    for (n = 0; n < ulCellCount; n++)
++                    {
++                        *(ULONGLONG *)Buffer = 1;
++                        Buffer += sizeof(ULONGLONG);
++                    }
++                    for (lpVariant = psa->pvData; ulCellCount; ulCellCount--, lpVariant++)
++                        Buffer = VARIANT_UserMarshal64(pFlags, Buffer, lpVariant);
++
++                    break;
++                }
++                case SF_DISPATCH:
++                case SF_UNKNOWN:
++                case SF_HAVEIID:
++                {
++                    IUnknown **lpUnk = psa->pvData;
++                    ULONG n;
++
++                    /* a referent per element; only NULL interfaces are written */
++                    for (n = 0; n < ulCellCount; n++)
++                    {
++                        check_safearray64_pointer((ULONGLONG)(ULONG_PTR)lpUnk[n]);
++                        *(ULONGLONG *)Buffer = 0;
++                        Buffer += sizeof(ULONGLONG);
++                    }
++
++                    break;
++                }
++                case SF_I8:
++                    Buffer = align_ndr64(Buffer, 7);
++                    /* fallthrough */
++                case SF_I1:
++                case SF_I2:
++                case SF_I4:
++                    /* Just copy the data over */
++                    memcpy(Buffer, psa->pvData, ulCellCount * psa->cbElements);
++                    Buffer += ulCellCount * psa->cbElements;
++                    break;
++                default:
++                    break;
++            }
++        }
++    }
++    return Buffer;
++}
++
++unsigned char * WINAPI LPSAFEARRAY_UserUnmarshal64(ULONG *pFlags, unsigned char *Buffer, LPSAFEARRAY *ppsa)
++{
++    ULONGLONG ptr;
++    wireSAFEARRAY wiresa;
++    ULONGLONG cDims;
++    HRESULT hr;
++    SF_TYPE sftype;
++    ULONGLONG cell_count;
++    VARTYPE vt;
++    SAFEARRAYBOUND *wiresab;
++    GUID guid;
++
++    TRACE("("); dump_user_flags(pFlags); TRACE(", %p, %p\n", Buffer, ppsa);
++
++    ALIGN_POINTER(Buffer, 7);
++    ptr = *(ULONGLONG *)Buffer;
++    Buffer += sizeof(ULONGLONG);
++
++    if (!ptr)
++    {
++        SafeArrayDestroy(*ppsa);
++        *ppsa = NULL;
++
++        TRACE("NULL safe array unmarshaled\n");
++
++        return Buffer;
++    }
++
++    cDims = *(ULONGLONG *)Buffer;
++    Buffer += sizeof(ULONGLONG);
++
++    wiresa = (wireSAFEARRAY)Buffer;
++    Buffer += 2 * sizeof(USHORT) + 2 * sizeof(ULONG);
++    ALIGN_POINTER(Buffer, 7);
++
++    if (cDims != wiresa->cDims)
++        RpcRaiseException(RPC_S_INVALID_BOUND);
++
++    vt = HIWORD(wiresa->cLocks);
++
++    sftype = (SF_TYPE)*(ULONGLONG *)Buffer;
++    Buffer += sizeof(ULONGLONG);
++    check_safearray64_type(sftype);
++
++    cell_count = *(ULONGLONG *)Buffer;
++    Buffer += sizeof(ULONGLONG);
++    ptr = *(ULONGLONG *)Buffer;
++    Buffer += sizeof(ULONGLONG);
++    if (sftype == SF_HAVEIID)
++    {
++        memcpy(&guid, Buffer, sizeof(guid));
++        Buffer += sizeof(guid);
++    }
++
++    wiresab = (SAFEARRAYBOUND *)Buffer;
++    Buffer += sizeof(wiresab[0]) * wiresa->cDims;
++
++    if(*ppsa && (*ppsa)->cDims==wiresa->cDims)
++    {
++        if(((*ppsa)->fFeatures & ~FADF_AUTOSETFLAGS) != (wiresa->fFeatures & ~FADF_AUTOSETFLAGS))
++            RpcRaiseException(DISP_E_BADCALLEE);
++
++        if(SAFEARRAY_GetCellCount(*ppsa)*(*ppsa)->cbElements != cell_count*elem_mem_size(wiresa, sftype))
++        {
++            if((*ppsa)->fFeatures & (FADF_AUTO|FADF_STATIC|FADF_EMBEDDED|FADF_FIXEDSIZE))
++                RpcRaiseException(DISP_E_BADCALLEE);
++
++            hr = SafeArrayDestroyData(*ppsa);
++            if(FAILED(hr))
++                RpcRaiseException(hr);
++        }
++        copy_bounds64(*ppsa, wiresab, wiresa->cDims);
++
++        if((*ppsa)->fFeatures & FADF_HAVEVARTYPE)
++            ((DWORD*)(*ppsa))[-1] = vt;
++    }
++    else if(vt)
++    {
++        SafeArrayDestroy(*ppsa);
++        *ppsa = SafeArrayCreateEx(vt, wiresa->cDims, wiresab, NULL);
++        if (!*ppsa) RpcRaiseException(E_OUTOFMEMORY);
++    }
++    else
++    {
++        SafeArrayDestroy(*ppsa);
++        if (FAILED(SafeArrayAllocDescriptor(wiresa->cDims, ppsa)))
++            RpcRaiseException(E_OUTOFMEMORY);
++        copy_bounds64(*ppsa, wiresab, wiresa->cDims);
++    }
++
++    /* be careful about which flags we set since they could be a security
++     * risk */
++    (*ppsa)->fFeatures &= FADF_AUTOSETFLAGS;
++    (*ppsa)->fFeatures |= (wiresa->fFeatures & ~(FADF_AUTOSETFLAGS));
++    /* FIXME: there should be a limit on how large wiresa->cbElements can be */
++    (*ppsa)->cbElements = elem_mem_size(wiresa, sftype);
++
++    /* SafeArrayCreateEx allocates the data for us, but
++     * SafeArrayAllocDescriptor doesn't */
++    if(!(*ppsa)->pvData)
++    {
++        hr = SafeArrayAllocData(*ppsa);
++        if (FAILED(hr))
++            RpcRaiseException(hr);
++    }
++
++    if ((*(ULONGLONG *)Buffer != cell_count) || (SAFEARRAY_GetCellCount(*ppsa) != cell_count))
++        RpcRaiseException(RPC_S_INVALID_BOUND);
++    Buffer += sizeof(ULONGLONG);
++
++    /* the interface flags and the IID of an interface array come from the wire */
++    if (sftype == SF_HAVEIID || sftype == SF_UNKNOWN || sftype == SF_DISPATCH)
++    {
++        (*ppsa)->fFeatures |= wiresa->fFeatures & (FADF_HAVEIID | FADF_UNKNOWN | FADF_DISPATCH);
++        if (sftype == SF_HAVEIID)
++        {
++            hr = SafeArraySetIID(*ppsa, &guid);
++            if (FAILED(hr)) RpcRaiseException(hr);
++        }
++    }
++
++    if (ptr)
++    {
++        switch (sftype)
++        {
++            case SF_BSTR:
++            {
++                BSTR* lpBstr = (*ppsa)->pvData;
++                ULONGLONG *refs = (ULONGLONG *)Buffer;
++                ULONGLONG n;
++
++                /* the referents come before the strings */
++                Buffer += cell_count * sizeof(ULONGLONG);
++                for (n = 0; n < cell_count; n++)
++                {
++                    if (refs[n])
++                        Buffer = BSTR_UserUnmarshal64(pFlags, Buffer, &lpBstr[n]);
++                    else
++                    {
++                        SysFreeString(lpBstr[n]);
++                        lpBstr[n] = NULL;
++                    }
++                }
++
++                break;
++            }
++            case SF_VARIANT:
++            {
++                VARIANT* lpVariant;
++
++                /* a referent per element, then the variants */
++                Buffer += cell_count * sizeof(ULONGLONG);
++                for (lpVariant = (*ppsa)->pvData; cell_count; cell_count--, lpVariant++)
++                    Buffer = VARIANT_UserUnmarshal64(pFlags, Buffer, lpVariant);
++
++                break;
++            }
++            case SF_DISPATCH:
++            case SF_UNKNOWN:
++            case SF_HAVEIID:
++            {
++                IUnknown **lpUnk = (*ppsa)->pvData;
++                ULONGLONG *refs = (ULONGLONG *)Buffer;
++                ULONGLONG n;
++
++                /* a referent per element; only NULL interfaces can be read */
++                Buffer += cell_count * sizeof(ULONGLONG);
++                for (n = 0; n < cell_count; n++)
++                {
++                    check_safearray64_pointer(refs[n]);
++                    if (lpUnk[n]) IUnknown_Release(lpUnk[n]);
++                    lpUnk[n] = NULL;
++                }
++                break;
++            }
++            case SF_I8:
++                ALIGN_POINTER(Buffer, 7);
++                /* fallthrough */
++            case SF_I1:
++            case SF_I2:
++            case SF_I4:
++                /* Just copy the data over */
++                memcpy((*ppsa)->pvData, Buffer, cell_count * (*ppsa)->cbElements);
++                Buffer += cell_count * (*ppsa)->cbElements;
++                break;
++            default:
++                break;
++        }
++    }
++
++    TRACE("safe array unmarshaled: %p\n", *ppsa);
++
++    return Buffer;
++}
++
++void WINAPI LPSAFEARRAY_UserFree64(ULONG *pFlags, LPSAFEARRAY *ppsa)
++{
++    TRACE("("); dump_user_flags(pFlags); TRACE(", &%p\n", *ppsa);
++
++    LPSAFEARRAY_UserFree(pFlags, ppsa);
++}
++
+ 
+ ULONG WINAPI HFONT_UserSize(ULONG *pFlags, ULONG Start, HFONT *phfont)
+ {

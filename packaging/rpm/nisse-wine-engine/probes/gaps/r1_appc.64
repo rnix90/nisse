@@ -1,0 +1,77 @@
+Derive normal name: S_OK (0x00000000), out set, sid valid
+  sid: S-1-15-2-4020771835-662296124-3828587338-1977035012-2960402422-1507654324-3967880700
+  RIDs after the leading 2: 7
+  hash candidate utf16-lower: match
+  hash candidate utf16-lower-nul: no match
+  hash candidate utf16-as-given: match
+  hash candidate utf16-upper: no match
+  hash candidate utf8-lower: no match
+  hash candidate utf8-as-given: no match
+  hash: one candidate matched
+Derive same name again: S_OK (0x00000000), out set, sid valid
+  same sid as first: yes
+Derive upper-case name: S_OK (0x00000000), out set, sid valid
+  same sid as lower-case: yes
+Derive other name: S_OK (0x00000000), out set, sid valid
+  same sid as first: no
+Derive empty name: E_INVALIDARG (0x80070057), out unchanged
+Derive NULL name: E_INVALIDARG (0x80070057), out unchanged
+Derive NULL out pointer: E_INVALIDARG (0x80070057)
+Derive name with space: S_OK (0x00000000), out set, sid valid
+Derive name with slash: S_OK (0x00000000), out set, sid valid
+Derive name with non-ASCII: S_OK (0x00000000), out set, sid valid
+Derive name with dash and dot: S_OK (0x00000000), out set, sid valid
+Derive 64-character name: S_OK (0x00000000), out set, sid valid
+Derive 65-character name: E_INVALIDARG (0x80070057), out unchanged
+Derive 65-character name output: unchanged
+Create normal: S_OK (0x00000000), out set
+  sid equals derived sid: yes
+Create same name again: ERROR_ALREADY_EXISTS (0x800700B7), out unchanged
+Create upper-case of existing name: ERROR_ALREADY_EXISTS (0x800700B7), out unchanged
+Create NULL display and description: E_INVALIDARG (0x80070057), out unchanged
+Create one capability: S_OK (0x00000000), out set, sid valid
+Create zero count with capability array: E_INVALIDARG (0x80070057), out unchanged
+Create count 1 with NULL capabilities: E_INVALIDARG (0x80070057), out unchanged
+Create 64-character name: S_OK (0x00000000), out set, sid valid
+Create 65-character name: E_INVALIDARG (0x80070057), out unchanged
+Create name with space: S_OK (0x00000000), out set, sid valid
+Create NULL name: E_INVALIDARG (0x80070057), out unchanged
+Create empty name: E_INVALIDARG (0x80070057), out unchanged
+Create display name 1 character: S_OK (0x00000000), out set, sid valid
+Create empty display name: E_INVALIDARG (0x80070057), out unchanged
+Create display name 256 characters: S_OK (0x00000000), out set, sid valid
+Create display name 511 characters: S_OK (0x00000000), out set, sid valid
+Create display name 512 characters: E_INVALIDARG (0x80070057), out unchanged
+Create description 1 character: S_OK (0x00000000), out set, sid valid
+Create description 1024 characters: S_OK (0x00000000), out set, sid valid
+Create display name 513 characters: E_INVALIDARG (0x80070057), out unchanged
+Create description 2047 characters: S_OK (0x00000000), out set, sid valid
+Create description 2048 characters: E_INVALIDARG (0x80070057), out unchanged
+Create description 2049 characters: E_INVALIDARG (0x80070057), out unchanged
+Create NULL out pointer: E_INVALIDARG (0x80070057)
+Delete NULL name: E_INVALIDARG (0x80070057)
+Delete never-created name: S_OK (0x00000000)
+Delete setup create: S_OK (0x00000000)
+Delete existing name: S_OK (0x00000000)
+Delete same name again: S_OK (0x00000000)
+Delete 65-character name: E_INVALIDARG (0x80070057)
+Delete empty name: E_INVALIDARG (0x80070057)
+Delete never-created name with space: S_OK (0x00000000)
+Derive after delete: sid valid
+Folder NULL sid: E_INVALIDARG (0x80070057), out unchanged
+Folder NULL out pointer: E_INVALIDARG (0x80070057)
+Folder invalid string: other (0x80070539), out unchanged
+Folder empty string: other (0x80070539), out unchanged
+Folder non-AppContainer SID: other (0x8007109A), out unchanged
+Folder SID with too few subauthorities: other (0x8007109A), out unchanged
+Folder setup create: S_OK (0x00000000)
+Folder existing container: S_OK (0x00000000), out set
+  path is absolute: yes
+  path ends with AC folder: yes
+  folder exists: yes
+Folder second call: S_OK, same path: yes
+Folder container delete: S_OK (0x00000000)
+Folder after delete: gone
+Folder after delete call: ERROR_FILE_NOT_FOUND (0x80070002), out unchanged
+Folder never-created container: ERROR_FILE_NOT_FOUND (0x80070002), out unchanged
+done

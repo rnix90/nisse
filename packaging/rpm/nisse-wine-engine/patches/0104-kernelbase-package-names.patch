@@ -1,0 +1,729 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: kernelbase: Names of packages and of the programs in them.
+
+Full names, family names and program ids are checked, taken apart and put together, with the publisher id computed as Windows does. PackageFullNameFromId now gives the right publisher id and refuses what Windows refuses.
+
+Test: probes/gaps/r1_pkgname.c, probes/gaps/r1_pkgname_b.c, with the answers of Windows.
+---
+diff --git a/dlls/kernel32/kernel32.spec b/dlls/kernel32/kernel32.spec
+index 399517e..cdcbcb7 100644
+--- a/dlls/kernel32/kernel32.spec
++++ b/dlls/kernel32/kernel32.spec
+@@ -1179,6 +1179,16 @@
+ @ stdcall -import PostQueuedCompletionStatus(long long ptr ptr)
+ @ stdcall -import PackageIdFromFullName(wstr long ptr ptr)
+ @ stdcall -import PackageFullNameFromId(ptr ptr ptr)
++@ stdcall -import PackageFamilyNameFromFullName(wstr ptr ptr)
++@ stdcall -import PackageFamilyNameFromId(ptr ptr ptr)
++@ stdcall -import PackageNameAndPublisherIdFromFamilyName(wstr ptr ptr ptr ptr)
++@ stdcall -import FormatApplicationUserModelId(wstr wstr ptr ptr)
++@ stdcall -import ParseApplicationUserModelId(wstr ptr ptr ptr ptr)
++@ stdcall -import VerifyPackageFamilyName(wstr)
++@ stdcall -import VerifyPackageFullName(wstr)
++@ stdcall -import VerifyPackageId(ptr)
++@ stdcall -import VerifyPackageRelativeApplicationId(wstr)
++@ stdcall -import VerifyApplicationUserModelId(wstr)
+ @ stdcall PowerClearRequest(long long)
+ @ stdcall PowerCreateRequest(ptr)
+ @ stdcall PowerSetRequest(long long)
+diff --git a/dlls/kernel32/tests/version.c b/dlls/kernel32/tests/version.c
+index c0043be..2cd7244 100644
+--- a/dlls/kernel32/tests/version.c
++++ b/dlls/kernel32/tests/version.c
+@@ -1165,7 +1165,6 @@ static void test_PackageFullNameFromId(void)
+     id.publisherId = NULL;
+     ret = pPackageFullNameFromId(&id, &length, buffer);
+     ok(!ret, "Unexpected ret %ld.\n", ret);
+-    todo_wine
+     ok(!wcscmp(buffer, L"name_1.2.3.4_x86_resourceid_0mk95qz5wh294"),
+              "Unexpected full name %s.\n", debugstr_w(buffer));
+ }
+diff --git a/dlls/kernelbase/kernelbase.spec b/dlls/kernelbase/kernelbase.spec
+index 8e7b52d..bdaa3f7 100644
+--- a/dlls/kernelbase/kernelbase.spec
++++ b/dlls/kernelbase/kernelbase.spec
+@@ -396,7 +396,7 @@
+ @ stdcall FlushViewOfFile(ptr long)
+ @ stdcall FoldStringW(long wstr long ptr long)
+ # @ stub ForceSyncFgPolicyInternal
+-# @ stub FormatApplicationUserModelId
++@ stdcall FormatApplicationUserModelId(wstr wstr ptr ptr)
+ @ stdcall FormatMessageA(long ptr long long ptr long ptr)
+ @ stdcall FormatMessageW(long ptr long long ptr long ptr)
+ @ stdcall FreeConsole()
+@@ -1049,18 +1049,18 @@
+ @ stdcall OutputDebugStringA(str)
+ @ stdcall OutputDebugStringW(wstr)
+ # @ stub OverrideRoamingDataModificationTimesInRange
+-# @ stub PackageFamilyNameFromFullName
+-# @ stub PackageFamilyNameFromId
++@ stdcall PackageFamilyNameFromFullName(wstr ptr ptr)
++@ stdcall PackageFamilyNameFromId(ptr ptr ptr)
+ # @ stub PackageFamilyNameFromProductId
+ @ stdcall PackageFullNameFromId(ptr ptr ptr)
+ # @ stub PackageFullNameFromProductId
+ @ stdcall PackageIdFromFullName(wstr long ptr ptr)
+ # @ stub PackageIdFromProductId
+-# @ stub PackageNameAndPublisherIdFromFamilyName
++@ stdcall PackageNameAndPublisherIdFromFamilyName(wstr ptr ptr ptr ptr)
+ # @ stub PackageRelativeApplicationIdFromProductId
+ # @ stub PackageSidFromFamilyName
+ # @ stub PackageSidFromProductId
+-# @ stub ParseApplicationUserModelId
++@ stdcall ParseApplicationUserModelId(wstr ptr ptr ptr ptr)
+ @ stdcall ParseURLA(str ptr)
+ @ stdcall ParseURLW(wstr ptr)
+ @ stdcall PathAddBackslashA(str)
+@@ -1714,11 +1714,11 @@
+ @ stdcall VerQueryValueA(ptr str ptr ptr)
+ @ stdcall VerQueryValueW(ptr wstr ptr ptr)
+ @ stdcall -ret64 VerSetConditionMask(long long long long) ntdll.VerSetConditionMask
+-# @ stub VerifyApplicationUserModelId
+-# @ stub VerifyPackageFamilyName
+-# @ stub VerifyPackageFullName
+-# @ stub VerifyPackageId
+-# @ stub VerifyPackageRelativeApplicationId
++@ stdcall VerifyApplicationUserModelId(wstr)
++@ stdcall VerifyPackageFamilyName(wstr)
++@ stdcall VerifyPackageFullName(wstr)
++@ stdcall VerifyPackageId(ptr)
++@ stdcall VerifyPackageRelativeApplicationId(wstr)
+ # @ stub VerifyScripts
+ @ stdcall VirtualAlloc2(long ptr long long long ptr long)
+ @ stdcall VirtualAlloc2FromApp(long ptr long long long ptr long)
+diff --git a/dlls/kernelbase/version.c b/dlls/kernelbase/version.c
+index ddd8add..0fa1e8c 100644
+--- a/dlls/kernelbase/version.c
++++ b/dlls/kernelbase/version.c
+@@ -1797,82 +1797,568 @@ LONG WINAPI PackageIdFromFullName(const WCHAR *full_name, UINT32 flags, UINT32 *
+     return ERROR_SUCCESS;
+ }
+ 
++/* Characters of package names, resource ids and relative application ids:
++ * ASCII letters, digits, period and dash. */
++static BOOL package_char_valid(WCHAR c)
++{
++    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
++            || c == '.' || c == '-';
++}
++
++/* Check a package name: 3 to 50 characters. */
++static BOOL package_name_valid(const WCHAR *s, size_t len)
++{
++    size_t i;
++
++    if (len < PACKAGE_NAME_MIN_LENGTH || len > PACKAGE_NAME_MAX_LENGTH)
++        return FALSE;
++    for (i = 0; i < len; ++i)
++        if (!package_char_valid(s[i]))
++            return FALSE;
++    return TRUE;
++}
++
++/* Check a resource id: up to 30 characters, may be empty. */
++static BOOL resource_id_valid(const WCHAR *s, size_t len)
++{
++    size_t i;
++
++    if (len > PACKAGE_RESOURCEID_MAX_LENGTH)
++        return FALSE;
++    for (i = 0; i < len; ++i)
++        if (!package_char_valid(s[i]))
++            return FALSE;
++    return TRUE;
++}
++
++/* Check a relative application id: 1 to 64 characters. */
++static BOOL relative_app_id_valid(const WCHAR *s, size_t len)
++{
++    size_t i;
++
++    if (len < PACKAGE_RELATIVE_APPLICATION_ID_MIN_LENGTH - 1
++            || len > PACKAGE_RELATIVE_APPLICATION_ID_MAX_LENGTH - 1)
++        return FALSE;
++    for (i = 0; i < len; ++i)
++        if (!package_char_valid(s[i]))
++            return FALSE;
++    return TRUE;
++}
++
++/* Publisher id alphabet: Crockford base 32, without i, l, o and u. */
++static const WCHAR publisher_id_chars[] = L"0123456789abcdefghjkmnpqrstvwxyz";
++
++/* Check a publisher id: 13 characters of the alphabet, upper case allowed. */
++static BOOL publisher_id_valid(const WCHAR *s, size_t len)
++{
++    size_t i;
++
++    if (len != PACKAGE_PUBLISHERID_MAX_LENGTH)
++        return FALSE;
++    for (i = 0; i < len; ++i)
++    {
++        /* fold upper case to lower case, the alphabet is lower case only */
++        WCHAR c = (s[i] >= 'A' && s[i] <= 'Z') ? s[i] - 'A' + 'a' : s[i];
++
++        if (!c || !wcschr(publisher_id_chars, c))
++            return FALSE;
++    }
++    return TRUE;
++}
++
++static UINT32 rotr32(UINT32 x, unsigned int n)
++{
++    return (x >> n) | (x << (32 - n));
++}
++
++/* One SHA-256 compression step over a 64-byte block, as in FIPS 180-4. */
++static void sha256_block(UINT32 h[8], const BYTE *p)
++{
++    static const UINT32 k[64] =
++    {
++        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
++        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
++        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
++        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
++        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
++        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
++        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
++        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
++    };
++    UINT32 w[64], v[8], t1, t2, s0, s1;
++    unsigned int i;
++
++    for (i = 0; i < 16; ++i)
++        w[i] = ((UINT32)p[4 * i] << 24) | ((UINT32)p[4 * i + 1] << 16)
++                | ((UINT32)p[4 * i + 2] << 8) | p[4 * i + 3];
++    for (i = 16; i < 64; ++i)
++    {
++        s0 = rotr32(w[i - 15], 7) ^ rotr32(w[i - 15], 18) ^ (w[i - 15] >> 3);
++        s1 = rotr32(w[i - 2], 17) ^ rotr32(w[i - 2], 19) ^ (w[i - 2] >> 10);
++        w[i] = w[i - 16] + s0 + w[i - 7] + s1;
++    }
++
++    memcpy(v, h, sizeof(v));
++    for (i = 0; i < 64; ++i)
++    {
++        t1 = v[7] + (rotr32(v[4], 6) ^ rotr32(v[4], 11) ^ rotr32(v[4], 25))
++                + ((v[4] & v[5]) ^ (~v[4] & v[6])) + k[i] + w[i];
++        t2 = (rotr32(v[0], 2) ^ rotr32(v[0], 13) ^ rotr32(v[0], 22))
++                + ((v[0] & v[1]) ^ (v[0] & v[2]) ^ (v[1] & v[2]));
++        memmove(v + 1, v, 7 * sizeof(v[0]));
++        v[4] += t1;
++        v[0] = t1 + t2;
++    }
++    for (i = 0; i < 8; ++i)
++        h[i] += v[i];
++}
++
++/* SHA-256 of a buffer of len bytes. */
++static void sha256(const BYTE *data, size_t len, BYTE digest[32])
++{
++    static const UINT32 init[8] = { 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
++                                    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 };
++    UINT64 bits = (UINT64)len * 8;
++    BYTE tail[128];
++    UINT32 h[8];
++    size_t i, rem, tail_len;
++
++    memcpy(h, init, sizeof(h));
++    for (i = 0; i + 64 <= len; i += 64)
++        sha256_block(h, data + i);
++
++    rem = len - i;
++    memset(tail, 0, sizeof(tail));
++    memcpy(tail, data + i, rem);
++    tail[rem] = 0x80;
++    tail_len = rem < 56 ? 64 : 128;
++    for (i = 0; i < 8; ++i)
++        tail[tail_len - 1 - i] = (BYTE)(bits >> (8 * i));
++    for (i = 0; i < tail_len; i += 64)
++        sha256_block(h, tail + i);
++
++    for (i = 0; i < 8; ++i)
++    {
++        digest[4 * i] = (BYTE)(h[i] >> 24);
++        digest[4 * i + 1] = (BYTE)(h[i] >> 16);
++        digest[4 * i + 2] = (BYTE)(h[i] >> 8);
++        digest[4 * i + 3] = (BYTE)h[i];
++    }
++}
++
++/* Publisher id: the first 64 bits of the SHA-256 of the UTF-16 publisher, followed by
++ * a zero bit, written as 13 base-32 characters of 5 bits each, most significant first. */
++static void publisher_id_from_name(const WCHAR *publisher, size_t len,
++                                   WCHAR out[PACKAGE_PUBLISHERID_MAX_LENGTH + 1])
++{
++    BYTE digest[32];
++    UINT64 value = 0;
++    unsigned int i, j, k, c;
++
++    sha256((const BYTE *)publisher, len * sizeof(WCHAR), digest);
++    for (i = 0; i < 8; ++i)
++        value = (value << 8) | digest[i];
++
++    for (i = 0; i < PACKAGE_PUBLISHERID_MAX_LENGTH; ++i)
++    {
++        for (c = 0, j = 0; j < 5; ++j)
++        {
++            k = 5 * i + j;
++            c = (c << 1) | (k < 64 ? (unsigned int)((value >> (63 - k)) & 1) : 0);
++        }
++        out[i] = publisher_id_chars[c];
++    }
++    out[PACKAGE_PUBLISHERID_MAX_LENGTH] = 0;
++}
++
++/* The publisher id of a package: its own, or the one computed from its publisher. */
++static LONG package_publisher_id(const PACKAGE_ID *id, WCHAR out[PACKAGE_PUBLISHERID_MAX_LENGTH + 1])
++{
++    size_t len;
++
++    if (id->publisherId)
++    {
++        len = wcslen(id->publisherId);
++        if (!publisher_id_valid(id->publisherId, len))
++            return ERROR_INVALID_PARAMETER;
++        memcpy(out, id->publisherId, len * sizeof(WCHAR));
++        out[len] = 0;
++        return ERROR_SUCCESS;
++    }
++
++    if (!id->publisher)
++        return ERROR_INVALID_PARAMETER;
++    len = wcslen(id->publisher);
++    if (len < PACKAGE_PUBLISHER_MIN_LENGTH || len > PACKAGE_PUBLISHER_MAX_LENGTH)
++        return ERROR_INVALID_PARAMETER;
++    publisher_id_from_name(id->publisher, len, out);
++    return ERROR_SUCCESS;
++}
++
++/* Check all parts of a package id and get its publisher id. */
++static LONG package_id_check(const PACKAGE_ID *id, WCHAR publisher_id[PACKAGE_PUBLISHERID_MAX_LENGTH + 1])
++{
++    size_t len;
++
++    if (!id->name)
++        return ERROR_INVALID_PARAMETER;
++    len = wcslen(id->name);
++    if (!package_name_valid(id->name, len))
++        return ERROR_INVALID_PARAMETER;
++    if (!processor_arch_from_code(id->processorArchitecture))
++        return ERROR_INVALID_PARAMETER;
++    if (id->resourceId && !resource_id_valid(id->resourceId, wcslen(id->resourceId)))
++        return ERROR_INVALID_PARAMETER;
++
++    return package_publisher_id(id, publisher_id);
++}
++
++/* Check a family name "name_publisherid"; the name can not contain an underscore.
++ * name_len, if not NULL, gets the length of the name. */
++static BOOL family_name_split(const WCHAR *family, size_t len, size_t *name_len)
++{
++    size_t i = 0;
++
++    while (i < len && family[i] != '_')
++        ++i;
++    if (i == len)
++        return FALSE;
++    if (name_len)
++        *name_len = i;
++    return package_name_valid(family, i) && publisher_id_valid(family + i + 1, len - i - 1);
++}
++
++/* Check an application user model id "family!relative_app_id". */
++static BOOL aumid_split(const WCHAR *aumid, size_t *family_len, size_t *praid_len)
++{
++    size_t len = wcslen(aumid), i = 0;
++
++    while (i < len && aumid[i] != '!')
++        ++i;
++    if (i == len)
++        return FALSE;
++    *family_len = i;
++    *praid_len = len - i - 1;
++    return family_name_split(aumid, i, NULL) && relative_app_id_valid(aumid + i + 1, *praid_len);
++}
++
++struct full_name_parts
++{
++    const WCHAR *name, *resource_id, *publisher_id;
++    size_t name_len, resource_id_len;
++};
++
++/* Take the field of a full name that ends at the next underscore. */
++static BOOL next_full_name_field(const WCHAR **pos, const WCHAR **field, size_t *len)
++{
++    const WCHAR *end = wcschr(*pos, '_');
++
++    if (!end)
++        return FALSE;
++    *field = *pos;
++    *len = end - *pos;
++    *pos = end + 1;
++    return TRUE;
++}
++
++/* Check a version "a.b.c.d" with four parts of 0 to 65535 each. */
++static BOOL package_version_valid(const WCHAR *s, size_t len)
++{
++    unsigned int value, part;
++    size_t pos = 0, digits;
++
++    for (part = 0; part < 4; ++part)
++    {
++        value = 0;
++        for (digits = 0; pos < len && s[pos] >= '0' && s[pos] <= '9'; ++pos, ++digits)
++        {
++            value = value * 10 + (s[pos] - '0');
++            if (value > 0xffff)
++                return FALSE;
++        }
++        if (!digits)
++            return FALSE;
++        if (part < 3)
++        {
++            if (pos >= len || s[pos] != '.')
++                return FALSE;
++            ++pos;
++        }
++    }
++    return pos == len;
++}
++
++/* Split a package full name "name_version_arch_resourceid_publisherid" and check it. */
++static LONG split_full_name(const WCHAR *full, struct full_name_parts *parts)
++{
++    const WCHAR *pos = full, *version, *arch;
++    size_t version_len, arch_len;
++
++    if (!next_full_name_field(&pos, &parts->name, &parts->name_len)
++            || !next_full_name_field(&pos, &version, &version_len)
++            || !next_full_name_field(&pos, &arch, &arch_len)
++            || !next_full_name_field(&pos, &parts->resource_id, &parts->resource_id_len))
++        return ERROR_INVALID_PARAMETER;
++    parts->publisher_id = pos;
++
++    if (!package_name_valid(parts->name, parts->name_len)
++            || !package_version_valid(version, version_len)
++            || processor_arch_from_string(arch, (unsigned int)arch_len) == ~0u
++            || !resource_id_valid(parts->resource_id, parts->resource_id_len)
++            || !publisher_id_valid(parts->publisher_id, wcslen(parts->publisher_id)))
++        return ERROR_INVALID_PARAMETER;
++    return ERROR_SUCCESS;
++}
++
++static LONG result_of(BOOL ok)
++{
++    return ok ? ERROR_SUCCESS : ERROR_INVALID_PARAMETER;
++}
++
++/* Set *length to the size needed, NUL included. Returns FALSE if the buffer is missing or
++ * too small, in which case the caller writes nothing. */
++static BOOL length_fits(UINT32 *length, const WCHAR *buffer, size_t chars)
++{
++    BOOL fits = buffer && *length >= chars;
++
++    *length = chars;
++    return fits;
++}
++
+ /***********************************************************************
+  *         PackageFullNameFromId   (kernelbase.@)
+  */
+ LONG WINAPI PackageFullNameFromId(const PACKAGE_ID *id, UINT32 *length, WCHAR *buffer)
+ {
++    WCHAR publisher_id[PACKAGE_PUBLISHERID_MAX_LENGTH + 1];
+     WCHAR full_name[PACKAGE_FULL_NAME_MAX_LENGTH + 1];
+     WCHAR version[PACKAGE_VERSION_MAX_LENGTH + 1];
+     const WCHAR *arch;
+-    size_t len;
++    LONG ret;
+ 
+     TRACE("id %p, length %p, buffer %p\n", id, length, buffer);
+ 
+     if (!id || !length)
+         return ERROR_INVALID_PARAMETER;
++    if ((ret = package_id_check(id, publisher_id)))
++        return ret;
+ 
+-    len = id->name ? wcslen(id->name) : 0;
+-    if (len < PACKAGE_NAME_MIN_LENGTH || len > PACKAGE_NAME_MAX_LENGTH)
+-        return ERROR_INVALID_PARAMETER;
++    arch = processor_arch_from_code(id->processorArchitecture);
++    swprintf(version, ARRAYSIZE(version), L"%u.%u.%u.%u", id->version.Major, id->version.Minor,
++            id->version.Build, id->version.Revision);
+ 
+-    *full_name = 0;
+     wcscpy(full_name, id->name);
+     wcscat(full_name, L"_");
+-
+-    swprintf(version, ARRAYSIZE(version), L"%u.%u.%u.%u", id->version.Major, id->version.Minor,
+-            id->version.Build, id->version.Revision);
+     wcscat(full_name, version);
+     wcscat(full_name, L"_");
++    wcscat(full_name, arch);
++    wcscat(full_name, L"_");
++    if (id->resourceId)
++        wcscat(full_name, id->resourceId);
++    wcscat(full_name, L"_");
++    wcscat(full_name, publisher_id);
+ 
+-    arch = processor_arch_from_code(id->processorArchitecture);
+-    if (!arch)
+-    {
+-        WARN("Unrecognized architecture id %u.\n", id->processorArchitecture);
++    if (!length_fits(length, buffer, wcslen(full_name) + 1))
++        return ERROR_INSUFFICIENT_BUFFER;
++    wcscpy(buffer, full_name);
++    return ERROR_SUCCESS;
++}
++
++/***********************************************************************
++ *         PackageFamilyNameFromId   (kernelbase.@)
++ */
++LONG WINAPI PackageFamilyNameFromId(const PACKAGE_ID *id, UINT32 *length, WCHAR *family)
++{
++    WCHAR publisher_id[PACKAGE_PUBLISHERID_MAX_LENGTH + 1];
++    LONG ret;
++
++    TRACE("id %p, length %p, family %p\n", id, length, family);
++
++    if (!id || !length)
+         return ERROR_INVALID_PARAMETER;
+-    }
++    if ((ret = package_id_check(id, publisher_id)))
++        return ret;
+ 
+-    wcscat(full_name, arch);
+-    wcscat(full_name, L"_");
++    if (!length_fits(length, family, wcslen(id->name) + 1 + PACKAGE_PUBLISHERID_MAX_LENGTH + 1))
++        return ERROR_INSUFFICIENT_BUFFER;
++    wcscpy(family, id->name);
++    wcscat(family, L"_");
++    wcscat(family, publisher_id);
++    return ERROR_SUCCESS;
++}
+ 
+-    if (id->resourceId)
+-    {
+-        len = wcslen(id->resourceId);
++/***********************************************************************
++ *         PackageFamilyNameFromFullName   (kernelbase.@)
++ */
++LONG WINAPI PackageFamilyNameFromFullName(const WCHAR *full_name, UINT32 *length, WCHAR *family)
++{
++    struct full_name_parts parts;
++    LONG ret;
+ 
+-        if (len > PACKAGE_RESOURCEID_MAX_LENGTH)
+-            return ERROR_INVALID_PARAMETER;
++    TRACE("full_name %s, length %p, family %p\n", debugstr_w(full_name), length, family);
+ 
+-        wcscat(full_name, id->resourceId);
+-        wcscat(full_name, L"_");
+-    }
++    if (!full_name || !length)
++        return ERROR_INVALID_PARAMETER;
++    if ((ret = split_full_name(full_name, &parts)))
++        return ret;
+ 
+-    if (id->publisherId)
+-    {
+-        len = wcslen(id->publisherId);
++    if (!length_fits(length, family, parts.name_len + 1 + PACKAGE_PUBLISHERID_MAX_LENGTH + 1))
++        return ERROR_INSUFFICIENT_BUFFER;
++    memcpy(family, parts.name, parts.name_len * sizeof(WCHAR));
++    family[parts.name_len] = '_';
++    memcpy(family + parts.name_len + 1, parts.publisher_id,
++            PACKAGE_PUBLISHERID_MAX_LENGTH * sizeof(WCHAR));
++    family[parts.name_len + 1 + PACKAGE_PUBLISHERID_MAX_LENGTH] = 0;
++    return ERROR_SUCCESS;
++}
+ 
+-        if (len != PACKAGE_PUBLISHERID_MAX_LENGTH)
+-            return ERROR_INVALID_PARAMETER;
++/***********************************************************************
++ *         PackageNameAndPublisherIdFromFamilyName   (kernelbase.@)
++ */
++LONG WINAPI PackageNameAndPublisherIdFromFamilyName(const WCHAR *family, UINT32 *name_length,
++        WCHAR *name, UINT32 *publisher_id_length, WCHAR *publisher_id)
++{
++    size_t name_len, len;
++    BOOL name_fits, pub_fits;
+ 
+-        wcscat(full_name, id->publisherId);
+-    }
+-    else
+-    {
+-        if (!id->publisher)
+-            return ERROR_INVALID_PARAMETER;
++    TRACE("family %s, name_length %p, name %p, publisher_id_length %p, publisher_id %p\n",
++            debugstr_w(family), name_length, name, publisher_id_length, publisher_id);
+ 
+-        FIXME("Publisher ID generation is not implemented.\n");
++    if (!family || !name_length || !publisher_id_length)
++        return ERROR_INVALID_PARAMETER;
++    len = wcslen(family);
++    if (!family_name_split(family, len, &name_len))
++        return ERROR_INVALID_PARAMETER;
+ 
+-        wcscat(full_name, L"123456789abcd");
+-    }
++    name_fits = length_fits(name_length, name, name_len + 1);
++    pub_fits = length_fits(publisher_id_length, publisher_id, PACKAGE_PUBLISHERID_MAX_LENGTH + 1);
++    if (!name_fits || !pub_fits)
++        return ERROR_INSUFFICIENT_BUFFER;
++
++    memcpy(name, family, name_len * sizeof(WCHAR));
++    name[name_len] = 0;
++    memcpy(publisher_id, family + name_len + 1, PACKAGE_PUBLISHERID_MAX_LENGTH * sizeof(WCHAR));
++    publisher_id[PACKAGE_PUBLISHERID_MAX_LENGTH] = 0;
++    return ERROR_SUCCESS;
++}
++
++/***********************************************************************
++ *         FormatApplicationUserModelId   (kernelbase.@)
++ */
++LONG WINAPI FormatApplicationUserModelId(const WCHAR *family, const WCHAR *praid,
++        UINT32 *aumid_length, WCHAR *aumid)
++{
++    size_t family_len, praid_len;
+ 
+-    len = wcslen(full_name);
+-    *length = len + 1;
++    TRACE("family %s, praid %s, length %p, aumid %p\n", debugstr_w(family),
++            debugstr_w(praid), aumid_length, aumid);
++
++    if (!family || !praid || !aumid_length)
++        return ERROR_INVALID_PARAMETER;
++    family_len = wcslen(family);
++    praid_len = wcslen(praid);
++    if (!family_name_split(family, family_len, NULL) || !relative_app_id_valid(praid, praid_len))
++        return ERROR_INVALID_PARAMETER;
+ 
+-    if (!buffer || *length <= len)
++    if (!length_fits(aumid_length, aumid, family_len + 1 + praid_len + 1))
+         return ERROR_INSUFFICIENT_BUFFER;
++    wcscpy(aumid, family);
++    wcscat(aumid, L"!");
++    wcscat(aumid, praid);
++    return ERROR_SUCCESS;
++}
+ 
+-    wcscpy(buffer, full_name);
+-    *length = len + 1;
++/***********************************************************************
++ *         ParseApplicationUserModelId   (kernelbase.@)
++ */
++LONG WINAPI ParseApplicationUserModelId(const WCHAR *aumid, UINT32 *family_length, WCHAR *family,
++        UINT32 *praid_length, WCHAR *praid)
++{
++    size_t family_len, praid_len;
++    BOOL family_fits, praid_fits;
++
++    TRACE("aumid %s, family_length %p, family %p, praid_length %p, praid %p\n",
++            debugstr_w(aumid), family_length, family, praid_length, praid);
++
++    if (!aumid || !family_length || !praid_length)
++        return ERROR_INVALID_PARAMETER;
++    if (!aumid_split(aumid, &family_len, &praid_len))
++        return ERROR_INVALID_PARAMETER;
++
++    family_fits = length_fits(family_length, family, family_len + 1);
++    praid_fits = length_fits(praid_length, praid, praid_len + 1);
++    if (!family_fits || !praid_fits)
++        return ERROR_INSUFFICIENT_BUFFER;
+ 
++    memcpy(family, aumid, family_len * sizeof(WCHAR));
++    family[family_len] = 0;
++    memcpy(praid, aumid + family_len + 1, praid_len * sizeof(WCHAR));
++    praid[praid_len] = 0;
+     return ERROR_SUCCESS;
+ }
++
++/***********************************************************************
++ *         VerifyPackageFamilyName   (kernelbase.@)
++ */
++LONG WINAPI VerifyPackageFamilyName(const WCHAR *family)
++{
++    TRACE("family %s\n", debugstr_w(family));
++
++    if (!family)
++        return ERROR_INVALID_PARAMETER;
++    return result_of(family_name_split(family, wcslen(family), NULL));
++}
++
++/***********************************************************************
++ *         VerifyPackageFullName   (kernelbase.@)
++ */
++LONG WINAPI VerifyPackageFullName(const WCHAR *full_name)
++{
++    struct full_name_parts parts;
++
++    TRACE("full_name %s\n", debugstr_w(full_name));
++
++    if (!full_name)
++        return ERROR_INVALID_PARAMETER;
++    return split_full_name(full_name, &parts);
++}
++
++/***********************************************************************
++ *         VerifyPackageId   (kernelbase.@)
++ */
++LONG WINAPI VerifyPackageId(const PACKAGE_ID *id)
++{
++    WCHAR publisher_id[PACKAGE_PUBLISHERID_MAX_LENGTH + 1];
++
++    TRACE("id %p\n", id);
++
++    if (!id)
++        return ERROR_INVALID_PARAMETER;
++    return package_id_check(id, publisher_id);
++}
++
++/***********************************************************************
++ *         VerifyPackageRelativeApplicationId   (kernelbase.@)
++ */
++LONG WINAPI VerifyPackageRelativeApplicationId(const WCHAR *praid)
++{
++    TRACE("praid %s\n", debugstr_w(praid));
++
++    if (!praid)
++        return ERROR_INVALID_PARAMETER;
++    return result_of(relative_app_id_valid(praid, wcslen(praid)));
++}
++
++/***********************************************************************
++ *         VerifyApplicationUserModelId   (kernelbase.@)
++ */
++LONG WINAPI VerifyApplicationUserModelId(const WCHAR *aumid)
++{
++    size_t family_len, praid_len;
++
++    TRACE("aumid %s\n", debugstr_w(aumid));
++
++    if (!aumid)
++        return ERROR_INVALID_PARAMETER;
++    return result_of(aumid_split(aumid, &family_len, &praid_len));
++}
+diff --git a/include/appmodel.h b/include/appmodel.h
+index d9744c2..f0b92f8 100644
+--- a/include/appmodel.h
++++ b/include/appmodel.h
+@@ -131,6 +131,16 @@ LONG WINAPI AppPolicyGetThreadInitializationType(HANDLE token, AppPolicyThreadIn
+ LONG WINAPI AppPolicyGetWindowingModel(HANDLE processToken, AppPolicyWindowingModel *policy);
+ LONG WINAPI PackageFullNameFromId(const PACKAGE_ID *id, UINT32 *name_length, WCHAR *name);
+ LONG WINAPI PackageIdFromFullName(const WCHAR *full_name, UINT32 flags, UINT32 *buffer_length, BYTE *buffer);
++LONG WINAPI PackageFamilyNameFromFullName(const WCHAR *full_name, UINT32 *family_length, WCHAR *family);
++LONG WINAPI PackageFamilyNameFromId(const PACKAGE_ID *id, UINT32 *family_length, WCHAR *family);
++LONG WINAPI PackageNameAndPublisherIdFromFamilyName(const WCHAR *family, UINT32 *name_length, WCHAR *name, UINT32 *publisher_id_length, WCHAR *publisher_id);
++LONG WINAPI FormatApplicationUserModelId(const WCHAR *family, const WCHAR *praid, UINT32 *aumid_length, WCHAR *aumid);
++LONG WINAPI ParseApplicationUserModelId(const WCHAR *aumid, UINT32 *family_length, WCHAR *family, UINT32 *praid_length, WCHAR *praid);
++LONG WINAPI VerifyPackageFamilyName(const WCHAR *family);
++LONG WINAPI VerifyPackageFullName(const WCHAR *full_name);
++LONG WINAPI VerifyPackageId(const PACKAGE_ID *id);
++LONG WINAPI VerifyPackageRelativeApplicationId(const WCHAR *praid);
++LONG WINAPI VerifyApplicationUserModelId(const WCHAR *aumid);
+ 
+ #if defined(__cplusplus)
+ }

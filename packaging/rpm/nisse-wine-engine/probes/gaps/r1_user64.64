@@ -1,0 +1,82 @@
+BSTR_UserSize64: NULL, start 0 -> 16
+BSTR_UserSize64: NULL, start 3 -> 24
+BSTR_UserSize64: "ab", start 0 -> 20
+BSTR_UserSize64: "ab", start 1 -> 28
+BSTR_UserSize64: "ab", start 2 -> 28
+BSTR_UserSize64: "ab", start 100 -> 124
+BSTR_UserSize64: "abc", start 5 -> 30
+BSTR_UserSize64: "", start 0 -> 16
+BSTR_UserMarshal64: NULL, offset 0: end +16, bytes 00 00 00 00 00 00 00 00 ff ff ff ff 00 00 00 00, rest of buffer untouched: yes
+BSTR_UserMarshal64: "ab", offset 0: end +20, bytes 02 00 00 00 00 00 00 00 04 00 00 00 02 00 00 00 61 00 62 00, rest of buffer untouched: yes
+BSTR_UserMarshal64: "ab", offset 1: end +28, bytes cc 00 00 00 00 00 00 00 02 00 00 00 00 00 00 00 04 00 00 00 02 00 00 00 61 00 62 00, rest of buffer untouched: yes
+BSTR_UserMarshal64: "abc", offset 3: end +30, bytes cc cc cc 00 00 00 00 00 03 00 00 00 00 00 00 00 06 00 00 00 03 00 00 00 61 00 62 00 63 00, rest of buffer untouched: yes
+BSTR_UserMarshal64: "", offset 0: end +16, bytes 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00, rest of buffer untouched: yes
+BSTR_UserUnmarshal64: round trip of "ab" into NULL, end +20, value "ab" len 2
+BSTR_UserUnmarshal64: wire len 1 len2 1 byte_len 2 "x", end +18, value "x" len 1
+BSTR_UserUnmarshal64: wire len 2 len2 3 byte_len 4 "ab", end +22, value "ab?" len 3
+BSTR_UserUnmarshal64: wire len 5 len2 5 byte_len 2 "ab", end +26, value "ab???" len 5
+BSTR_UserUnmarshal64: wire len 0 len2 0 byte_len 0, end +16, value "" len 0
+BSTR_UserUnmarshal64: wire null BSTR over "old", end +16, value NULL
+BSTR_UserUnmarshal64: wire "ab" at offset 8 with the buffer at offset 1, end +27, value "ab" len 2
+BSTR_UserUnmarshal64: wire "ab" over "old", end +20, value "ab" len 2
+BSTR_UserFree64: "ab" -> pointer NULL
+BSTR_UserFree64: NULL BSTR -> pointer NULL
+BSTR_UserFree64: "abc" -> pointer NULL
+BSTR_UserFree64: "" -> pointer NULL
+BSTR_UserFree64: "abcdef" -> pointer NULL
+VARIANT_UserSize64: VT_EMPTY, start 0 -> 24
+VARIANT_UserSize64: VT_I4 0x12345678, start 0 -> 28
+VARIANT_UserSize64: VT_I2 3, start 0 -> 26
+VARIANT_UserSize64: VT_BSTR "ab", start 0 -> 52
+VARIANT_UserSize64: VT_BSTR NULL, start 0 -> 32
+VARIANT_UserSize64: VT_NULL, start 0 -> 24
+VARIANT_UserSize64: VT_I4|VT_BYREF to 7, start 0 -> 36
+VARIANT_UserSize64: VT_BSTR|VT_BYREF to "abc", start 0 -> 62
+VARIANT_UserSize64: VT_BSTR "ab", start 1 -> 60
+VARIANT_UserSize64: VT_I4 0x12345678, start 3 -> 36
+VARIANT_UserMarshal64: VT_EMPTY, offset 0: end +24, bytes 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00, rest of buffer untouched: yes
+VARIANT_UserMarshal64: VT_I4 0x12345678, offset 0: end +28, bytes 04 00 00 00 00 00 00 00 03 00 00 00 00 00 00 00 03 00 00 00 00 00 00 00 78 56 34 12, rest of buffer untouched: yes
+VARIANT_UserMarshal64: VT_I2 3, offset 0: end +26, bytes 04 00 00 00 00 00 00 00 02 00 00 00 00 00 00 00 02 00 00 00 00 00 00 00 03 00, rest of buffer untouched: yes
+VARIANT_UserMarshal64: VT_BSTR "ab", offset 0: end +52, bytes 07 00 00 00 00 00 00 00 08 00 00 00 00 00 00 00 08 00 00 00 00 00 00 00 <pointer> 02 00 00 00 00 00 00 00 04 00 00 00 02 00 00 00 61 00 62 00, rest of buffer untouched: yes
+VARIANT_UserMarshal64: VT_BSTR NULL, offset 0: end +32, bytes 04 00 00 00 00 00 00 00 08 00 00 00 00 00 00 00 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00, rest of buffer untouched: yes
+VARIANT_UserMarshal64: VT_BSTR|VT_BYREF to "abc", offset 0: end +62, bytes 08 00 00 00 00 00 00 00 08 40 00 00 00 00 00 00 08 40 00 00 00 00 00 00 08 00 00 00 00 00 00 00 <pointer> 03 00 00 00 00 00 00 00 06 00 00 00 03 00 00 00 61 00 62 00 63 00, rest of buffer untouched: yes
+VARIANT_UserUnmarshal64: round trip of VT_EMPTY, end +24: vt 0
+VARIANT_UserUnmarshal64: round trip of VT_I4 0x12345678, end +28: vt 3, value 305419896
+VARIANT_UserUnmarshal64: round trip of VT_BSTR "ab", end +52: vt 8, value "ab" len 2
+VARIANT_UserUnmarshal64: round trip of VT_NULL, end +24: vt 1
+VARIANT_UserFree64: VT_BSTR "ab" -> vt 0, bstrVal NULL
+VARIANT_UserFree64: VT_I4 -> vt 0
+VARIANT_UserFree64: VT_EMPTY -> vt 0
+VARIANT_UserFree64: VT_I2 3 -> vt 0
+VARIANT_UserFree64: VT_NULL -> vt 0
+VARIANT_UserFree64: VT_BSTR NULL -> vt 0
+LPSAFEARRAY_UserSize64: NULL array, start 0 -> 8
+LPSAFEARRAY_UserSize64: NULL array, start 2 -> 16
+LPSAFEARRAY_UserSize64: VT_I4 x3, start 0 -> 84
+LPSAFEARRAY_UserSize64: VT_I4 x3, start 1 -> 92
+LPSAFEARRAY_UserSize64: VT_UI1 x5, start 0 -> 77
+LPSAFEARRAY_UserSize64: VT_UI1 x5, start 6 -> 85
+LPSAFEARRAY_UserSize64: VT_BSTR x2 ("ab", "c"), start 0 -> 130
+LPSAFEARRAY_UserSize64: VT_I4 x0, start 0 -> 72
+LPSAFEARRAY_UserMarshal64: NULL array, offset 0: end +8, bytes 00 00 00 00 00 00 00 00, rest of buffer untouched: yes
+LPSAFEARRAY_UserMarshal64: VT_I4 x3, offset 0: end +84, bytes 01 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 01 00 80 20 04 00 00 00 00 00 03 00 00 00 00 00 03 00 00 00 00 00 00 00 03 00 00 00 00 00 00 00 <pointer> 03 00 00 00 00 00 00 00 03 00 00 00 00 00 00 00 01 00 00 00 02 00 00 00 03 00 00 00, rest of buffer untouched: yes
+LPSAFEARRAY_UserMarshal64: VT_UI1 x5, offset 0: end +77, bytes 01 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 01 00 80 20 01 00 00 00 00 00 11 00 00 00 00 00 10 00 00 00 00 00 00 00 05 00 00 00 00 00 00 00 <pointer> 05 00 00 00 00 00 00 00 05 00 00 00 00 00 00 00 41 42 43 44 45, rest of buffer untouched: yes
+LPSAFEARRAY_UserMarshal64: VT_BSTR x2, offset 0: end +130, bytes 01 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 01 00 80 21 04 00 00 00 00 00 08 00 00 00 00 00 08 00 00 00 00 00 00 00 02 00 00 00 00 00 00 00 <pointer> 02 00 00 00 00 00 00 00 02 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 02 00 00 00 00 00 00 00 04 00 00 00 02 00 00 00 61 00 62 00 00 00 00 00 01 00 00 00 00 00 00 00 02 00 00 00 01 00 00 00 63 00, rest of buffer untouched: yes
+LPSAFEARRAY_UserMarshal64: VT_I4 x0, offset 0: end +72, bytes 01 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 01 00 80 20 04 00 00 00 00 00 03 00 00 00 00 00 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 <pointer> 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00, rest of buffer untouched: yes
+LPSAFEARRAY_UserUnmarshal64: round trip of NULL array, unmarshal end equals marshal end: yes
+  unmarshaled: NULL
+LPSAFEARRAY_UserUnmarshal64: round trip of VT_I4 x3, unmarshal end equals marshal end: yes
+  unmarshaled: vartype 3, count 3: 1 2 3
+LPSAFEARRAY_UserUnmarshal64: round trip of VT_UI1 x5, unmarshal end equals marshal end: yes
+  unmarshaled: vartype 17, count 5: 65 66 67 68 69
+LPSAFEARRAY_UserUnmarshal64: round trip of VT_BSTR x2, unmarshal end equals marshal end: yes
+  unmarshaled: vartype 8, count 2: "ab" len 2 "c" len 1
+LPSAFEARRAY_UserUnmarshal64: round trip of VT_I4 x0, unmarshal end equals marshal end: yes
+  unmarshaled: vartype 3, count 0:
+LPSAFEARRAY_UserUnmarshal64: VT_I4 x3 over an array of one element, end +84
+  unmarshaled: vartype 3, count 3: 1 2 3
+LPSAFEARRAY_UserFree64: VT_I4 x3 -> pointer NULL
+LPSAFEARRAY_UserFree64: NULL array -> pointer NULL
+LPSAFEARRAY_UserFree64: VT_BSTR x2 -> pointer NULL
+LPSAFEARRAY_UserFree64: VT_I4 x0 -> pointer NULL
+LPSAFEARRAY_UserFree64: VT_UI1 x5 -> pointer NULL

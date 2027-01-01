@@ -1,0 +1,240 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: iphlpapi: GetIpNetEntry2, GetIpErrorString and InitializeIpInterfaceEntry.
+
+One entry of the table of neighbors, the texts of all network errors, and a clean interface entry. Changing neighbors and routes is not there yet, and a question for ::1 gets another error than on Windows.
+
+Test: probes/gaps/r1_iphl.c, probes/gaps/r1_iphlerr.c, with the answers of Windows.
+---
+diff --git a/dlls/iphlpapi/iphlpapi.spec b/dlls/iphlpapi/iphlpapi.spec
+index 92bdc47..0333f7e 100644
+--- a/dlls/iphlpapi/iphlpapi.spec
++++ b/dlls/iphlpapi/iphlpapi.spec
+@@ -102,14 +102,14 @@
+ #@ stub GetInvertedIfStackTable
+ @ stdcall GetIpAddrTable( ptr ptr long )
+ @ stub GetIpAddrTableFromStack
+-#@ stub GetIpErrorString
++@ stdcall GetIpErrorString( long ptr ptr )
+ #@ stub GetIpForwardEntry2
+ @ stdcall GetIpForwardTable( ptr ptr long )
+ @ stdcall GetIpForwardTable2( long ptr )
+ @ stub GetIpForwardTableFromStack
+ @ stdcall GetIpInterfaceEntry( ptr )
+ @ stdcall GetIpInterfaceTable( long ptr )
+-#@ stub GetIpNetEntry2
++@ stdcall GetIpNetEntry2( ptr )
+ @ stdcall GetIpNetTable( ptr ptr long )
+ @ stdcall GetIpNetTable2( long ptr )
+ @ stub GetIpNetTableFromStack
+@@ -165,7 +165,7 @@
+ @ stdcall if_indextoname(long ptr) IPHLP_if_indextoname
+ @ stdcall if_nametoindex(str) IPHLP_if_nametoindex
+ #@ stub InitializeIpForwardEntry
+-#@ stub InitializeIpInterfaceEntry
++@ stdcall InitializeIpInterfaceEntry( ptr )
+ #@ stub InitializeUnicastIpAddressEntry
+ #@ stub InternalCleanupPersistentStore
+ #@ stub InternalCreateAnycastIpAddressEntry
+diff --git a/dlls/iphlpapi/iphlpapi_main.c b/dlls/iphlpapi/iphlpapi_main.c
+index 87e4ce8..43002b9 100644
+--- a/dlls/iphlpapi/iphlpapi_main.c
++++ b/dlls/iphlpapi/iphlpapi_main.c
+@@ -2082,6 +2082,68 @@ DWORD WINAPI AllocateAndGetIpAddrTableFromStack( MIB_IPADDRTABLE **table, BOOL s
+     return err;
+ }
+ 
++/******************************************************************
++ *    GetIpErrorString (IPHLPAPI.@)
++ *
++ * Get the text that describes an IP_STATUS code.
++ *
++ * PARAMS
++ *  code [In]     IP_STATUS code
++ *  buf  [Out]    buffer for the text
++ *  size [In/Out] size of buf in characters, without the terminating null;
++ *                receives the length of the text when the buffer is too small
++ *
++ * RETURNS
++ *  Success: NO_ERROR
++ *  Failure: ERROR_INSUFFICIENT_BUFFER, or ERROR_INVALID_PARAMETER
++ */
++DWORD WINAPI GetIpErrorString( IP_STATUS code, WCHAR *buf, DWORD *size )
++{
++    const WCHAR *text;
++    DWORD len;
++
++    TRACE( "%lu %p %p\n", code, buf, size );
++
++    if (!buf || !size) return ERROR_INVALID_PARAMETER;
++
++    switch (code)
++    {
++    case IP_BUF_TOO_SMALL: text = L"Buffer too small. "; break;
++    case IP_DEST_NET_UNREACHABLE: text = L"No route to destination. "; break;
++    case IP_DEST_HOST_UNREACHABLE: text = L"Destination address unreachable. "; break;
++    case IP_DEST_PROT_UNREACHABLE: text = L"Communication prohibited. "; break;
++    case IP_DEST_PORT_UNREACHABLE: text = L"Destination port unreachable. "; break;
++    case IP_NO_RESOURCES: text = L"No resources. "; break;
++    case IP_BAD_OPTION: text = L"Bad option. "; break;
++    case IP_HW_ERROR: text = L"Hardware error. "; break;
++    case IP_PACKET_TOO_BIG: text = L"Packet too big and can't fragment. "; break;
++    case IP_REQ_TIMED_OUT: text = L"Request timed out. "; break;
++    case IP_BAD_REQ: text = L"Bad request. "; break;
++    case IP_BAD_ROUTE: text = L"Invalid source route specified. "; break;
++    case IP_TTL_EXPIRED_TRANSIT: text = L"Hop limit exceeded. "; break;
++    case IP_TTL_EXPIRED_REASSEM: text = L"Reassembly time exceeded. "; break;
++    case IP_PARAM_PROBLEM: text = L"Parameter problem. "; break;
++    case IP_OPTION_TOO_BIG: text = L"Option too large. "; break;
++    case IP_BAD_DESTINATION: text = L"Invalid destination. "; break;
++    case IP_DEST_UNREACHABLE: text = L"Destination unreachable. "; break;
++    case IP_TIME_EXCEEDED: text = L"Time exceeded. "; break;
++    case IP_BAD_HEADER: text = L"Invalid field in header. "; break;
++    case IP_UNRECOGNIZED_NEXT_HEADER: text = L"Unrecognized next header value. "; break;
++    case IP_ICMP_ERROR: text = L"ICMP error. "; break;
++    case IP_DEST_SCOPE_MISMATCH: text = L"Source address scope too small. "; break;
++    default: text = L"General failure. "; break;
++    }
++
++    len = lstrlenW( text );
++    if (*size < len)
++    {
++        *size = len;
++        return ERROR_INSUFFICIENT_BUFFER;
++    }
++    memcpy( buf, text, (len + 1) * sizeof(WCHAR) );
++    return NO_ERROR;
++}
++
+ static int ipforward_row_cmp( const void *a, const void *b )
+ {
+     const MIB_IPFORWARDROW *rowA = a, *rowB = b;
+@@ -2550,6 +2612,80 @@ err:
+     return err;
+ }
+ 
++/******************************************************************
++ *    GetIpNetEntry2 (IPHLPAPI.@)
++ *
++ * Get one entry of the IP-to-physical address mapping table.
++ *
++ * PARAMS
++ *  row [In/Out] address and interface of the entry in; the rest out
++ *
++ * RETURNS
++ *  Success: NO_ERROR
++ *  Failure: error code from winerror.h
++ */
++DWORD WINAPI GetIpNetEntry2( MIB_IPNET_ROW2 *row )
++{
++    struct nsi_ip_neighbour_rw *rw = NULL;
++    struct nsi_ip_neighbour_dynamic *dyn = NULL;
++    void *keys = NULL;
++    DWORD err = ERROR_NOT_FOUND, i, count, key_size;
++    const NPI_MODULEID *mod;
++    BOOL v4;
++    NET_LUID luid;
++
++    TRACE( "%p\n", row );
++
++    if (!row) return ERROR_INVALID_PARAMETER;
++    mod = ip_module_id( row->Address.si_family );
++    if (!mod) return ERROR_INVALID_PARAMETER;
++    v4 = row->Address.si_family == AF_INET;
++    key_size = v4 ? sizeof(struct nsi_ipv4_neighbour_key) : sizeof(struct nsi_ipv6_neighbour_key);
++
++    /* no LUID and no index: only an entry without an interface can match */
++    luid = row->InterfaceLuid;
++    if (!luid.Value && row->InterfaceIndex)
++    {
++        err = ConvertInterfaceIndexToLuid( row->InterfaceIndex, &luid );
++        if (err) goto done;
++    }
++
++    err = NsiAllocateAndGetTable( 1, mod, NSI_IP_NEIGHBOUR_TABLE, &keys, key_size,
++                                  (void **)&rw, sizeof(*rw), (void **)&dyn, sizeof(*dyn),
++                                  NULL, 0, &count, 0 );
++    if (err) goto done;
++
++    err = ERROR_NOT_FOUND;
++    for (i = 0; i < count; i++)
++    {
++        if (v4)
++        {
++            struct nsi_ipv4_neighbour_key *k = (struct nsi_ipv4_neighbour_key *)keys + i;
++
++            if (k->luid.Value != luid.Value || k->addr.s_addr != row->Address.Ipv4.sin_addr.s_addr)
++                continue;
++            ipnet_row2_fill( row, AF_INET, k, rw + i, dyn + i );
++        }
++        else
++        {
++            struct nsi_ipv6_neighbour_key *k = (struct nsi_ipv6_neighbour_key *)keys + i;
++
++            if (k->luid.Value != luid.Value
++                    || memcmp( &k->addr, &row->Address.Ipv6.sin6_addr, sizeof(k->addr) ))
++                continue;
++            ipnet_row2_fill( row, AF_INET6, k, rw + i, dyn + i );
++        }
++        err = NO_ERROR;
++        break;
++    }
++
++done:
++    NsiFreeTable( keys, rw, dyn, NULL );
++    /* past the checks Windows leaves the last error at zero, whatever the result */
++    SetLastError( ERROR_SUCCESS );
++    return err;
++}
++
+ /******************************************************************
+  *    GetIpStatistics (IPHLPAPI.@)
+  *
+@@ -4766,6 +4902,24 @@ DWORD WINAPI GetIpInterfaceEntry( MIB_IPINTERFACE_ROW *row )
+     return ERROR_SUCCESS;
+ }
+ 
++/******************************************************************
++ *    InitializeIpInterfaceEntry (IPHLPAPI.@)
++ *
++ * Set a MIB_IPINTERFACE_ROW to the default values. Unset fields are all
++ * ones; the four timers and the MTU are zero.
++ */
++VOID WINAPI InitializeIpInterfaceEntry( MIB_IPINTERFACE_ROW *row )
++{
++    TRACE( "%p\n", row );
++
++    memset( row, 0xff, sizeof(*row) );
++    row->Family = AF_UNSPEC;
++    row->BaseReachableTime = 0;
++    row->RetransmitTime = 0;
++    row->PathMtuDiscoveryTimeout = 0;
++    row->NlMtu = 0;
++}
++
+ static BOOL match_ip_address_with_prefix( const SOCKADDR_INET *addr, const IP_ADDRESS_PREFIX *pfx )
+ {
+     const BYTE *p1, *p2;
+diff --git a/include/iphlpapi.h b/include/iphlpapi.h
+index 7d5a769..ede23ea 100644
+--- a/include/iphlpapi.h
++++ b/include/iphlpapi.h
+@@ -62,6 +62,7 @@ IPHLPAPI_DLL_LINKAGE DWORD WINAPI GetIpForwardTable(PMIB_IPFORWARDTABLE pIpForwa
+ IPHLPAPI_DLL_LINKAGE DWORD WINAPI GetTcpTable(PMIB_TCPTABLE pTcpTable, PDWORD pdwSize, BOOL bOrder);
+ IPHLPAPI_DLL_LINKAGE DWORD WINAPI GetUdpTable(PMIB_UDPTABLE pUdpTable, PDWORD pdwSize, BOOL bOrder);
+ IPHLPAPI_DLL_LINKAGE DWORD WINAPI GetUdp6Table(PMIB_UDP6TABLE pUdpTable, PDWORD pdwSize, BOOL bOrder);
++IPHLPAPI_DLL_LINKAGE DWORD WINAPI GetIpErrorString(IP_STATUS code, PWSTR buf, PDWORD size);
+ IPHLPAPI_DLL_LINKAGE DWORD WINAPI GetIpStatistics(PMIB_IPSTATS pStats);
+ IPHLPAPI_DLL_LINKAGE DWORD WINAPI GetIpStatisticsEx(PMIB_IPSTATS pStats, DWORD dwFamily);
+ IPHLPAPI_DLL_LINKAGE DWORD WINAPI GetIcmpStatistics(PMIB_ICMP pStats);
+diff --git a/include/netioapi.h b/include/netioapi.h
+index 9994e5b..88214a2 100644
+--- a/include/netioapi.h
++++ b/include/netioapi.h
+@@ -280,6 +280,7 @@ IPHLPAPI_DLL_LINKAGE DWORD WINAPI GetIfTable2Ex(MIB_IF_TABLE_LEVEL,MIB_IF_TABLE2
+ IPHLPAPI_DLL_LINKAGE DWORD WINAPI GetIpForwardEntry2(MIB_IPFORWARD_ROW2*);
+ IPHLPAPI_DLL_LINKAGE DWORD WINAPI GetIpForwardTable2(ADDRESS_FAMILY,MIB_IPFORWARD_TABLE2**);
+ IPHLPAPI_DLL_LINKAGE DWORD WINAPI GetIpInterfaceEntry(MIB_IPINTERFACE_ROW*);
++IPHLPAPI_DLL_LINKAGE VOID WINAPI InitializeIpInterfaceEntry(MIB_IPINTERFACE_ROW*);
+ IPHLPAPI_DLL_LINKAGE DWORD WINAPI GetIpInterfaceTable(ADDRESS_FAMILY,MIB_IPINTERFACE_TABLE**);
+ IPHLPAPI_DLL_LINKAGE DWORD WINAPI GetIpNetEntry2(MIB_IPNET_ROW2*);
+ IPHLPAPI_DLL_LINKAGE DWORD WINAPI GetIpNetTable2(ADDRESS_FAMILY,MIB_IPNET_TABLE2**);

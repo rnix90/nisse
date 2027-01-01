@@ -1,0 +1,48 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: iphlpapi: ConvertIpv4MaskToLength.
+
+The length of a network mask, and the error for a mask with holes.
+
+Test: probes/gaps/r1_mask.c, with the answers of Windows.
+---
+diff --git a/dlls/iphlpapi/iphlpapi.spec b/dlls/iphlpapi/iphlpapi.spec
+index 9da2a26..92bdc47 100644
+--- a/dlls/iphlpapi/iphlpapi.spec
++++ b/dlls/iphlpapi/iphlpapi.spec
+@@ -24,6 +24,7 @@
+ @ stdcall ConvertInterfaceNameToLuidW( wstr ptr )
+ #@ stub ConvertInterfacePhysicalAddressToLuid
+ #@ stub ConvertIpv4MaskToLength
++@ stdcall ConvertIpv4MaskToLength( long ptr )
+ @ stdcall ConvertLengthToIpv4Mask( long ptr )
+ #@ stub ConvertRemoteInterfaceAliasToLuid
+ #@ stub ConvertRemoteInterfaceGuidToLuid
+diff --git a/dlls/iphlpapi/iphlpapi_main.c b/dlls/iphlpapi/iphlpapi_main.c
+index b315490..87e4ce8 100644
+--- a/dlls/iphlpapi/iphlpapi_main.c
++++ b/dlls/iphlpapi/iphlpapi_main.c
+@@ -4590,6 +4590,24 @@ DWORD WINAPI ConvertLengthToIpv4Mask(ULONG mask_len, ULONG *mask)
+     return NO_ERROR;
+ }
+ 
++/******************************************************************
++ *    ConvertIpv4MaskToLength (IPHLPAPI.@)
++ */
++DWORD WINAPI ConvertIpv4MaskToLength(ULONG mask, UINT8 *len)
++{
++    ULONG bits = ntohl(mask);
++    UINT8 count = 0;
++
++    while (bits & 0x80000000)
++    {
++        bits <<= 1;
++        count++;
++    }
++    if (bits) return ERROR_INVALID_PARAMETER;
++    *len = count;
++    return NO_ERROR;
++}
++
+ /******************************************************************
+  *    if_nametoindex (IPHLPAPI.@)
+  */

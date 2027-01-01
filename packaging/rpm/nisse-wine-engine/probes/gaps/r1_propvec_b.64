@@ -1,0 +1,24 @@
+InitPropVariantFromStringAsVector: tabs and CR LF: hr=0x00000000 vt=0x101F count=2 item0=[9,78,9] item1=[D,A,79,A]
+InitPropVariantFromStringAsVector: inner tab: hr=0x00000000 vt=0x101F count=1 item0=[61,9,62]
+InitPropVariantFromStringAsVector: blank items: hr=0x00000000 vt=0x101F count=2 item0=[9] item1=[9]
+lower bound I4: count=3
+PropVariantGetInt32Elem: lbound 5 array idx 0: hr=0x8002000B value=0
+PropVariantGetInt32Elem: lbound 5 array idx 1: hr=0x8002000B value=0
+PropVariantGetInt32Elem: lbound 5 array idx 2: hr=0x8002000B value=0
+PropVariantGetInt32Elem: lbound 5 array idx 3: hr=0x80070057 value=0
+PropVariantGetStringElem: lbound 5 BSTR array idx 0: hr=0x8002000B ret=
+PropVariantGetStringElem: lbound 5 BSTR array idx 1: hr=0x8002000B ret=
+two dim I4: PropVariantGetElementCount=0 VariantGetElementCount=0
+PropVariantGetInt32Elem: two dim idx 0: hr=0x80070057 value=0
+PropVariantGetInt32Elem: two dim idx 1: hr=0x80070057 value=0
+PropVariantGetInt32Elem: two dim idx 2: hr=0x80070057 value=0
+PropVariantGetInt32Elem: two dim idx 3: hr=0x80070057 value=0
+PropVariantGetInt32Elem: two dim idx 4: hr=0x80070057 value=0
+PropVariantGetInt32Elem: two dim idx 5: hr=0x80070057 value=0
+PropVariantGetInt32Elem: two dim idx 6: hr=0x80070057 value=0
+PropVariantGetBooleanElem: scalar VT_BOOL 2: hr=0x00000000 value=1
+PropVariantGetBooleanElem: VT_ARRAY|VT_BOOL idx 0: hr=0x00000000 value=1
+PropVariantGetBooleanElem: VT_ARRAY|VT_BOOL idx 1: hr=0x00000000 value=0
+PropVariantGetBooleanElem: VT_ARRAY|VT_BOOL idx 2: hr=0x80070057 value=-1
+PropVariantGetInt16Elem: VT_ARRAY|VT_I4 idx 0: hr=0x80070057 value=0
+PropVariantGetInt32Elem: empty VT_ARRAY|VT_I4 idx 0: hr=0x80070057

@@ -1,0 +1,4 @@
+ResolveIpNetEntry2
+CreateIpForwardEntry2
+DeleteIpForwardEntry2
+GetIpNetEntry2: ::1 on loopback index

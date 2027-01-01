@@ -1,0 +1,39 @@
+MFCreateMediaBufferWrapper offset 0 length 12: S_OK, GetCurrentLength 12 S_OK, GetMaxLength 12 S_OK, Lock S_OK max 12 current 12 bytes match, Unlock S_OK
+MFCreateMediaBufferWrapper offset 4 length 8: S_OK, GetCurrentLength 8 S_OK, GetMaxLength 8 S_OK, Lock S_OK max 8 current 8 bytes match, Unlock S_OK
+MFCreateMediaBufferWrapper offset 5 length 7: S_OK, GetCurrentLength 7 S_OK, GetMaxLength 7 S_OK, Lock S_OK max 7 current 7 bytes match, Unlock S_OK
+MFCreateMediaBufferWrapper offset 0 length 0: S_OK, GetCurrentLength 0 S_OK, GetMaxLength 0 S_OK, Lock S_OK max 0 current 0 bytes match, Unlock S_OK
+MFCreateMediaBufferWrapper offset 12 length 0: S_OK, GetCurrentLength 0 S_OK, GetMaxLength 0 S_OK, Lock S_OK max 0 current 0 bytes match, Unlock S_OK
+MFCreateMediaBufferWrapper offset 0 length 13: S_OK, GetCurrentLength 13 S_OK, GetMaxLength 0 S_OK, Lock 0xC00D36BB
+MFCreateMediaBufferWrapper offset 12 length 1: S_OK, GetCurrentLength 1 S_OK, GetMaxLength 0 S_OK, Lock 0xC00D36BB
+MFCreateMediaBufferWrapper offset 13 length 0: S_OK, GetCurrentLength 0 S_OK, GetMaxLength 0 S_OK, Lock 0xC00D36BB
+MFCreateMediaBufferWrapper offset 4294967295 length 1: S_OK, GetCurrentLength 1 S_OK, GetMaxLength 1 S_OK, Lock not called
+MFCreateMediaBufferWrapper offset 0 length 0: S_OK, GetCurrentLength 0 S_OK, GetMaxLength 0 S_OK, Lock S_OK max 0 current 0 bytes match, Unlock S_OK
+MFCreateMediaBufferWrapper offset 0 length 1: S_OK, GetCurrentLength 1 S_OK, GetMaxLength 0 S_OK, Lock 0xC00D36BB
+wrapper offset 4 length 8 for the operations: S_OK
+SetCurrentLength 3 on wrapper: S_OK, wrapper current 3
+  original current length after that: 12
+SetCurrentLength 9 (max 8) on wrapper: E_INVALIDARG, wrapper current 3
+SetCurrentLength 0 on wrapper: S_OK, wrapper current 0
+Unlock without Lock on wrapper: S_OK
+Lock twice on wrapper: first S_OK, second S_OK
+Unlock twice on wrapper: first S_OK, second S_OK
+write through wrapper seen in original: yes
+AddRef on wrapper returns 2, Release returns 1
+second wrapper: S_OK, original refcount change from wrapping: 1
+QueryInterface on wrapper: IUnknown S_OK, IMFMediaBuffer S_OK, IMF2DBuffer E_NOINTERFACE, IMF2DBuffer2 E_NOINTERFACE, IMFGetService E_NOINTERFACE, IMFAttributes E_NOINTERFACE
+MFCreateMediaBufferWrapper offset 2 length 4: S_OK, GetCurrentLength 4 S_OK, GetMaxLength 4 S_OK, Lock S_OK max 4 current 4 bytes match, Unlock S_OK
+Release wrapper of bytes 4 to 11: 0
+original usable after wrapper released, bytes 0 to 11 match: yes
+SetGUID major type video on media type: S_OK
+SetGUID subtype RGB32 on media type: S_OK
+MFCreatePropertiesFromMediaType video type riid IPropertyStore: E_NOINTERFACE, ppv NULL
+MFCreatePropertiesFromMediaType empty type riid IPropertyStore: MF_E_ATTRIBUTENOTFOUND, ppv NULL
+MFCreatePropertiesFromMediaType video type riid IUnknown: S_OK
+MFCreatePropertiesFromMediaType video type riid IMFAttributes: E_NOINTERFACE, ppv NULL
+MFCreatePropertiesFromMediaType video type riid IMFMediaBuffer: E_NOINTERFACE, ppv NULL
+MFCreatePropertiesFromMediaType empty type riid IUnknown: MF_E_ATTRIBUTENOTFOUND, ppv NULL
+MFCreateMediaTypeFromProperties from properties of video type: S_OK, major video, subtype RGB32, GetCount S_OK 3
+MFCreateMediaTypeFromProperties from IMFAttributes: E_NOINTERFACE, ppMediaType NULL
+MFCreateMediaTypeFromProperties from IMFMediaType: E_NOINTERFACE, ppMediaType NULL
+MFGetSupportedSchemes: S_OK, vt VT_VECTOR|VT_LPWSTR, count>0 yes, entries valid yes
+MFGetSupportedMimeTypes: S_OK, vt VT_VECTOR|VT_LPWSTR, count>0 yes, entries valid yes

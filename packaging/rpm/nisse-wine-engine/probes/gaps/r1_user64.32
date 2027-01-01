@@ -1,0 +1,12 @@
+BSTR_UserSize64: missing
+BSTR_UserMarshal64: missing
+BSTR_UserUnmarshal64: missing
+BSTR_UserFree64: missing
+VARIANT_UserSize64: missing
+VARIANT_UserMarshal64: missing
+VARIANT_UserUnmarshal64: missing
+VARIANT_UserFree64: missing
+LPSAFEARRAY_UserSize64: missing
+LPSAFEARRAY_UserMarshal64: missing
+LPSAFEARRAY_UserUnmarshal64: missing
+LPSAFEARRAY_UserFree64: missing

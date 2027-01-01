@@ -1,0 +1,360 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: userenv: The functions for profiles of app containers.
+
+Names of app containers become their identifiers, and their folders are made, found and removed. The title, the description and the capabilities are checked and not kept yet.
+
+Test: probes/gaps/r1_appc.c, probes/gaps/r1_appc_b.c, with the answers of Windows.
+---
+diff --git a/dlls/userenv/Makefile.in b/dlls/userenv/Makefile.in
+index aa94f7b..8eb4f27 100644
+--- a/dlls/userenv/Makefile.in
++++ b/dlls/userenv/Makefile.in
+@@ -1,6 +1,7 @@
+ EXTRADEFS = -D_USERENV_
+ MODULE    = userenv.dll
+ IMPORTS   = advapi32
++DELAYIMPORTS = bcrypt ole32 shell32
+ IMPORTLIB = userenv
+ 
+ SOURCES = \
+diff --git a/dlls/userenv/userenv.spec b/dlls/userenv/userenv.spec
+index 6395bba..9507ce3 100644
+--- a/dlls/userenv/userenv.spec
++++ b/dlls/userenv/userenv.spec
+@@ -2,12 +2,15 @@
+ 
+ @ stdcall CreateAppContainerProfile(wstr wstr wstr ptr long ptr)
+ @ stdcall CreateEnvironmentBlock(ptr ptr long)
++@ stdcall DeleteAppContainerProfile(wstr)
++@ stdcall DeriveAppContainerSidFromAppContainerName(wstr ptr)
+ @ stdcall DestroyEnvironmentBlock(ptr)
+ @ stdcall EnterCriticalPolicySection(long)
+ @ stdcall ExpandEnvironmentStringsForUserA(ptr str ptr long)
+ @ stdcall ExpandEnvironmentStringsForUserW(ptr wstr ptr long)
+ @ stdcall GetAllUsersProfileDirectoryA(ptr ptr)
+ @ stdcall GetAllUsersProfileDirectoryW(ptr ptr)
++@ stdcall GetAppContainerFolderPath(wstr ptr)
+ @ stdcall GetAppliedGPOListW(long wstr ptr ptr ptr)
+ @ stdcall GetDefaultUserProfileDirectoryA(ptr ptr)
+ @ stdcall GetDefaultUserProfileDirectoryW(ptr ptr)
+diff --git a/dlls/userenv/userenv_main.c b/dlls/userenv/userenv_main.c
+index 6070ec1..1a216ac 100644
+--- a/dlls/userenv/userenv_main.c
++++ b/dlls/userenv/userenv_main.c
+@@ -19,6 +19,7 @@
+  */
+ 
+ #include <stdarg.h>
++#include <string.h>
+ 
+ #include "ntstatus.h"
+ #include "windef.h"
+@@ -30,6 +31,9 @@
+ #include "objbase.h"
+ #include "userenv.h"
+ #include "lmcons.h"
++#include "bcrypt.h"
++#include "shlobj.h"
++#include "strsafe.h"
+ 
+ #include "wine/debug.h"
+ 
+@@ -716,12 +720,280 @@ BOOL WINAPI USERENV_138( int csidl, LPCSTR lnk_dir, LPCSTR lnk_filename,
+     return FALSE;
+ }
+ 
++/* Limits of a profile, in characters: container name, display name, description. */
++#define APPC_NAME_MAX    64
++#define APPC_DISPLAY_MAX 511
++#define APPC_DESC_MAX    2047
++
++/* TRUE when s is not NULL and holds min to max characters; reads at most max + 1 of them. */
++static BOOL appc_text_ok(PCWSTR s, size_t min, size_t max)
++{
++    size_t n = 0;
++
++    if (!s) return FALSE;
++    while (n <= max && s[n]) n++;
++    return n >= min && n <= max;
++}
++
++/* TRUE when sid is an AppContainer SID: S-1-15-2 followed by seven RIDs. */
++static BOOL appc_is_container_sid(PSID sid)
++{
++    static const SID_IDENTIFIER_AUTHORITY package_auth = {{0,0,0,0,0,15}};
++    const SID_IDENTIFIER_AUTHORITY *auth;
++    UCHAR *count;
++
++    if (!IsValidSid(sid)) return FALSE;
++    auth = GetSidIdentifierAuthority(sid);
++    count = GetSidSubAuthorityCount(sid);
++    return !memcmp(auth, &package_auth, sizeof(*auth)) && *count == 8 &&
++           *GetSidSubAuthority(sid, 0) == SECURITY_APP_PACKAGE_BASE_RID;
++}
++
++/* Derives the SID of a container name: S-1-15-2 and seven RIDs, which are the little-endian
++   DWORDs of the SHA-256 of the name in lower case (UTF-16, without an end mark). */
++static HRESULT appc_derive_sid(PCWSTR name, PSID *sid)
++{
++    SID_IDENTIFIER_AUTHORITY auth = {{0,0,0,0,0,15}};
++    WCHAR lower[APPC_NAME_MAX];
++    BYTE digest[32];
++    DWORD rid[7], i;
++    int len = lstrlenW(name);
++    BCRYPT_ALG_HANDLE alg;
++    NTSTATUS status;
++
++    if (!LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_LOWERCASE, name, len, lower, len, NULL, NULL, 0))
++        return HRESULT_FROM_WIN32(GetLastError());
++
++    status = BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, NULL, 0);
++    if (!NT_SUCCESS(status)) return HRESULT_FROM_NT(status);
++    status = BCryptHash(alg, NULL, 0, (PUCHAR)lower, (ULONG)(len * sizeof(WCHAR)), digest, sizeof(digest));
++    BCryptCloseAlgorithmProvider(alg, 0);
++    if (!NT_SUCCESS(status)) return HRESULT_FROM_NT(status);
++
++    for (i = 0; i < 7; i++)
++    {
++        const BYTE *p = digest + 4 * i;
++        rid[i] = (DWORD)p[0] | (DWORD)p[1] << 8 | (DWORD)p[2] << 16 | (DWORD)p[3] << 24;
++    }
++
++    if (!AllocateAndInitializeSid(&auth, 8, SECURITY_APP_PACKAGE_BASE_RID, rid[0], rid[1], rid[2],
++                                  rid[3], rid[4], rid[5], rid[6], sid))
++        return HRESULT_FROM_WIN32(GetLastError());
++    return S_OK;
++}
++
++/* Fills buf with LocalAppData\Packages, the folder that holds every container's profile. */
++static HRESULT appc_packages_dir(WCHAR *buf, size_t size)
++{
++    WCHAR local[MAX_PATH];
++    HRESULT hr = SHGetFolderPathW(NULL, CSIDL_LOCAL_APPDATA, NULL, SHGFP_TYPE_CURRENT, local);
++
++    if (FAILED(hr)) return hr;
++    return StringCchPrintfW(buf, size, L"%ls\\Packages", local);
++}
++
++/* Fills buf with the profile folder of the container with this SID string. */
++static HRESULT appc_profile_dir(PCWSTR sid_str, WCHAR *buf, size_t size)
++{
++    WCHAR packages[MAX_PATH];
++    HRESULT hr = appc_packages_dir(packages, MAX_PATH);
++
++    if (FAILED(hr)) return hr;
++    return StringCchPrintfW(buf, size, L"%ls\\%ls", packages, sid_str);
++}
++
++/* Fills buf with the profile folder of the container with this name. */
++static HRESULT appc_name_profile(PCWSTR name, WCHAR *buf, size_t size)
++{
++    WCHAR *sid_str = NULL;
++    PSID sid = NULL;
++    HRESULT hr = appc_derive_sid(name, &sid);
++
++    if (FAILED(hr)) return hr;
++    if (!ConvertSidToStringSidW(sid, &sid_str))
++    {
++        hr = HRESULT_FROM_WIN32(GetLastError());
++        FreeSid(sid);
++        return hr;
++    }
++    FreeSid(sid);
++    hr = appc_profile_dir(sid_str, buf, size);
++    LocalFree(sid_str);
++    return hr;
++}
++
++/* Creates a profile folder and its AC folder; fails with ERROR_ALREADY_EXISTS if the profile exists. */
++static HRESULT appc_make_profile(PCWSTR sid_str)
++{
++    WCHAR packages[MAX_PATH], profile[MAX_PATH], ac[MAX_PATH];
++    HRESULT hr;
++    DWORD err;
++
++    hr = appc_packages_dir(packages, MAX_PATH);
++    if (FAILED(hr)) return hr;
++    if (!CreateDirectoryW(packages, NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
++        return HRESULT_FROM_WIN32(GetLastError());
++
++    hr = appc_profile_dir(sid_str, profile, MAX_PATH);
++    if (FAILED(hr)) return hr;
++    if (!CreateDirectoryW(profile, NULL)) return HRESULT_FROM_WIN32(GetLastError());
++
++    hr = StringCchPrintfW(ac, MAX_PATH, L"%ls\\AC", profile);
++    if (FAILED(hr) || !CreateDirectoryW(ac, NULL))
++    {
++        err = FAILED(hr) ? ERROR_FILENAME_EXCED_RANGE : GetLastError();
++        RemoveDirectoryW(profile);
++        return HRESULT_FROM_WIN32(err);
++    }
++    return S_OK;
++}
++
++/* Deletes a folder and everything in it; links are removed, not followed. Returns a Win32 error or 0. */
++static DWORD appc_remove_tree(PCWSTR dir)
++{
++    WCHAR pattern[MAX_PATH], child[MAX_PATH];
++    WIN32_FIND_DATAW fd;
++    DWORD err = 0;
++    HANDLE find;
++
++    if (FAILED(StringCchPrintfW(pattern, MAX_PATH, L"%ls\\*", dir))) return ERROR_FILENAME_EXCED_RANGE;
++    find = FindFirstFileW(pattern, &fd);
++    if (find == INVALID_HANDLE_VALUE) return GetLastError();
++
++    do
++    {
++        if (!lstrcmpW(fd.cFileName, L".") || !lstrcmpW(fd.cFileName, L"..")) continue;
++        if (FAILED(StringCchPrintfW(child, MAX_PATH, L"%ls\\%ls", dir, fd.cFileName)))
++        {
++            err = ERROR_FILENAME_EXCED_RANGE;
++            break;
++        }
++        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && !(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
++            err = appc_remove_tree(child);
++        else if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
++            err = RemoveDirectoryW(child) ? 0 : GetLastError();
++        else
++            err = DeleteFileW(child) ? 0 : GetLastError();
++    } while (!err && FindNextFileW(find, &fd));
++
++    if (!err && GetLastError() != ERROR_NO_MORE_FILES) err = GetLastError();
++    FindClose(find);
++    if (!err && !RemoveDirectoryW(dir)) err = GetLastError();
++    return err;
++}
++
+ HRESULT WINAPI CreateAppContainerProfile(PCWSTR container_name, PCWSTR display_name, PCWSTR description,
+                                          SID_AND_ATTRIBUTES *capabilities, DWORD capability_count,
+-                                         SID **container_sid)
++                                         PSID *container_sid)
+ {
+-    FIXME("(%s, %s, %s, %p, %ld, %p): stub\n", debugstr_w(container_name), debugstr_w(display_name),
++    WCHAR *sid_str = NULL;
++    PSID sid = NULL;
++    HRESULT hr;
++
++    TRACE("(%s, %s, %s, %p, %ld, %p)\n", debugstr_w(container_name), debugstr_w(display_name),
+           debugstr_w(description), capabilities, capability_count, container_sid);
+ 
+-    return E_NOTIMPL;
++    /* Windows needs a name, a display name and a description (1 to 64, 1 to 511 and 1 to 2047
++       characters), and capabilities must come with a count. The display name, description and
++       capabilities are checked but not stored yet. */
++    if (!appc_text_ok(container_name, 1, APPC_NAME_MAX) || !appc_text_ok(display_name, 1, APPC_DISPLAY_MAX) ||
++        !appc_text_ok(description, 1, APPC_DESC_MAX) ||
++        ((capabilities == NULL) != (capability_count == 0)) || !container_sid)
++        return E_INVALIDARG;
++
++    hr = appc_derive_sid(container_name, &sid);
++    if (FAILED(hr)) return hr;
++    if (!ConvertSidToStringSidW(sid, &sid_str))
++    {
++        hr = HRESULT_FROM_WIN32(GetLastError());
++        FreeSid(sid);
++        return hr;
++    }
++    hr = appc_make_profile(sid_str);
++    LocalFree(sid_str);
++    if (FAILED(hr))
++    {
++        FreeSid(sid);
++        return hr;
++    }
++    *container_sid = sid;
++    return S_OK;
++}
++
++HRESULT WINAPI DeriveAppContainerSidFromAppContainerName(PCWSTR name, PSID *sid)
++{
++    TRACE("(%s, %p)\n", debugstr_w(name), sid);
++
++    if (!appc_text_ok(name, 1, APPC_NAME_MAX) || !sid) return E_INVALIDARG;
++    return appc_derive_sid(name, sid);
++}
++
++HRESULT WINAPI DeleteAppContainerProfile(PCWSTR container_name)
++{
++    WCHAR profile[MAX_PATH];
++    DWORD attrs, err;
++    HRESULT hr;
++
++    TRACE("(%s)\n", debugstr_w(container_name));
++
++    if (!appc_text_ok(container_name, 1, APPC_NAME_MAX)) return E_INVALIDARG;
++    hr = appc_name_profile(container_name, profile, MAX_PATH);
++    if (FAILED(hr)) return hr;
++
++    attrs = GetFileAttributesW(profile);
++    if (attrs == INVALID_FILE_ATTRIBUTES)
++    {
++        /* A profile that does not exist is already deleted. */
++        err = GetLastError();
++        if (err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND) return S_OK;
++        return HRESULT_FROM_WIN32(err);
++    }
++    err = appc_remove_tree(profile);
++    return err ? HRESULT_FROM_WIN32(err) : S_OK;
++}
++
++HRESULT WINAPI GetAppContainerFolderPath(PCWSTR sid_string, PWSTR *path)
++{
++    WCHAR *canon = NULL, profile[MAX_PATH], ac[MAX_PATH], *out;
++    PSID sid = NULL;
++    DWORD attrs, err;
++    HRESULT hr;
++
++    TRACE("(%s, %p)\n", debugstr_w(sid_string), path);
++
++    if (!sid_string || !path) return E_INVALIDARG;
++    if (!ConvertStringSidToSidW(sid_string, &sid)) return HRESULT_FROM_WIN32(ERROR_INVALID_SID);
++    if (!appc_is_container_sid(sid))
++    {
++        LocalFree(sid);
++        return HRESULT_FROM_WIN32(ERROR_NOT_APPCONTAINER);
++    }
++    if (!ConvertSidToStringSidW(sid, &canon))
++    {
++        hr = HRESULT_FROM_WIN32(GetLastError());
++        LocalFree(sid);
++        return hr;
++    }
++    LocalFree(sid);
++
++    hr = appc_profile_dir(canon, profile, MAX_PATH);
++    LocalFree(canon);
++    if (FAILED(hr)) return hr;
++    hr = StringCchPrintfW(ac, MAX_PATH, L"%ls\\AC", profile);
++    if (FAILED(hr)) return hr;
++
++    attrs = GetFileAttributesW(ac);
++    if (attrs == INVALID_FILE_ATTRIBUTES)
++    {
++        err = GetLastError();
++        if (err == ERROR_PATH_NOT_FOUND) err = ERROR_FILE_NOT_FOUND;
++        return HRESULT_FROM_WIN32(err);
++    }
++    if (!(attrs & FILE_ATTRIBUTE_DIRECTORY)) return HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
++
++    out = CoTaskMemAlloc((lstrlenW(ac) + 1) * sizeof(WCHAR));
++    if (!out) return E_OUTOFMEMORY;
++    lstrcpyW(out, ac);
++    *path = out;
++    return S_OK;
+ }
+diff --git a/include/userenv.h b/include/userenv.h
+index a518de8..bd18b63 100644
+--- a/include/userenv.h
++++ b/include/userenv.h
+@@ -79,6 +79,10 @@ DECL_WINELIB_TYPE_AW(PGROUP_POLICY_OBJECT)
+ extern "C" {
+ #endif
+ 
++USERENVAPI HRESULT WINAPI CreateAppContainerProfile(PCWSTR,PCWSTR,PCWSTR,PSID_AND_ATTRIBUTES,DWORD,PSID*);
++USERENVAPI HRESULT WINAPI DeleteAppContainerProfile(PCWSTR);
++USERENVAPI HRESULT WINAPI DeriveAppContainerSidFromAppContainerName(PCWSTR,PSID*);
++USERENVAPI HRESULT WINAPI GetAppContainerFolderPath(PCWSTR,PWSTR*);
+ USERENVAPI BOOL WINAPI CreateEnvironmentBlock(LPVOID*,HANDLE,BOOL);
+ USERENVAPI BOOL WINAPI DestroyEnvironmentBlock(LPVOID);
+ USERENVAPI HANDLE WINAPI EnterCriticalPolicySection(BOOL);

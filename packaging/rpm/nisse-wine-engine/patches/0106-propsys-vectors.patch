@@ -1,0 +1,510 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: propsys: Vectors and single elements of property values.
+
+PROPVARIANTs are made out of lists of numbers, dates and texts, and their elements are counted and read. PropVariantGetStringElem no longer loses memory.
+
+Test: probes/gaps/r1_propvec.c, probes/gaps/r1_propvec_b.c, with the answers of Windows.
+---
+diff --git a/dlls/propsys/propsys.spec b/dlls/propsys/propsys.spec
+index 670f728..a321165 100644
+--- a/dlls/propsys/propsys.spec
++++ b/dlls/propsys/propsys.spec
+@@ -21,30 +21,30 @@
+ 421 stub @
+ 422 stub @
+ 
+-@ stub ClearPropVariantArray
++@ stdcall ClearPropVariantArray(ptr long)
+ @ stub ClearVariantArray
+ @ stdcall -private DllCanUnloadNow()
+ @ stdcall -private DllGetClassObject(ptr ptr ptr)
+ @ stdcall -private DllRegisterServer()
+ @ stdcall -private DllUnregisterServer()
+-@ stub InitPropVariantFromBooleanVector
++@ stdcall InitPropVariantFromBooleanVector(ptr long ptr)
+ @ stdcall InitPropVariantFromBuffer(ptr long ptr)
+ @ stdcall InitPropVariantFromCLSID(ptr ptr)
+-@ stub InitPropVariantFromDoubleVector
+-@ stub InitPropVariantFromFileTime
+-@ stub InitPropVariantFromFileTimeVector
++@ stdcall InitPropVariantFromDoubleVector(ptr long ptr)
++@ stdcall InitPropVariantFromFileTime(ptr ptr)
++@ stdcall InitPropVariantFromFileTimeVector(ptr long ptr)
+ @ stdcall InitPropVariantFromGUIDAsString(ptr ptr)
+-@ stub InitPropVariantFromInt16Vector
+-@ stub InitPropVariantFromInt32Vector
+-@ stub InitPropVariantFromInt64Vector
++@ stdcall InitPropVariantFromInt16Vector(ptr long ptr)
++@ stdcall InitPropVariantFromInt32Vector(ptr long ptr)
++@ stdcall InitPropVariantFromInt64Vector(ptr long ptr)
+ @ stub InitPropVariantFromPropVariantVectorElem
+ @ stub InitPropVariantFromResource
+ @ stub InitPropVariantFromStrRet
+-@ stub InitPropVariantFromStringAsVector
++@ stdcall InitPropVariantFromStringAsVector(wstr ptr)
+ @ stdcall InitPropVariantFromStringVector(ptr long ptr)
+-@ stub InitPropVariantFromUInt16Vector
+-@ stub InitPropVariantFromUInt32Vector
+-@ stub InitPropVariantFromUInt64Vector
++@ stdcall InitPropVariantFromUInt16Vector(ptr long ptr)
++@ stdcall InitPropVariantFromUInt32Vector(ptr long ptr)
++@ stdcall InitPropVariantFromUInt64Vector(ptr long ptr)
+ @ stub InitPropVariantVectorFromPropVariant
+ @ stub InitVariantFromBooleanArray
+ @ stdcall InitVariantFromBuffer(ptr long ptr)
+@@ -95,17 +95,17 @@
+ @ stdcall PSUnregisterPropertySchema(wstr)
+ @ stdcall PropVariantChangeType(ptr ptr long long)
+ @ stdcall PropVariantCompareEx(ptr ptr long long)
+-@ stub PropVariantGetBooleanElem
+-@ stub PropVariantGetDoubleElem
+-@ stub PropVariantGetElementCount
+-@ stub PropVariantGetFileTimeElem
+-@ stub PropVariantGetInt16Elem
+-@ stub PropVariantGetInt32Elem
+-@ stub PropVariantGetInt64Elem
++@ stdcall PropVariantGetBooleanElem(ptr long ptr)
++@ stdcall PropVariantGetDoubleElem(ptr long ptr)
++@ stdcall PropVariantGetElementCount(ptr)
++@ stdcall PropVariantGetFileTimeElem(ptr long ptr)
++@ stdcall PropVariantGetInt16Elem(ptr long ptr)
++@ stdcall PropVariantGetInt32Elem(ptr long ptr)
++@ stdcall PropVariantGetInt64Elem(ptr long ptr)
+ @ stdcall PropVariantGetStringElem(ptr long ptr)
+-@ stub PropVariantGetUInt16Elem
+-@ stub PropVariantGetUInt32Elem
+-@ stub PropVariantGetUInt64Elem
++@ stdcall PropVariantGetUInt16Elem(ptr long ptr)
++@ stdcall PropVariantGetUInt32Elem(ptr long ptr)
++@ stdcall PropVariantGetUInt64Elem(ptr long ptr)
+ @ stdcall PropVariantToBSTR(ptr ptr)
+ @ stdcall PropVariantToBoolean(ptr ptr)
+ @ stub PropVariantToBooleanVector
+@@ -156,7 +156,7 @@
+ @ stdcall VariantCompare(ptr ptr)
+ @ stub VariantGetBooleanElem
+ @ stub VariantGetDoubleElem
+-@ stub VariantGetElementCount
++@ stdcall VariantGetElementCount(ptr)
+ @ stub VariantGetInt16Elem
+ @ stub VariantGetInt32Elem
+ @ stub VariantGetInt64Elem
+diff --git a/dlls/propsys/propvar.c b/dlls/propsys/propvar.c
+index b842365..d91bf6b 100644
+--- a/dlls/propsys/propvar.c
++++ b/dlls/propsys/propvar.c
+@@ -870,6 +870,200 @@ HRESULT WINAPI InitPropVariantFromStringVector(PCWSTR *strs, ULONG count, PROPVA
+     return S_OK;
+ }
+ 
++/* Allocates count elements of elem_size bytes, copied from src or zeroed when src is NULL. */
++static void *propvar_alloc_elems(const void *src, ULONG count, SIZE_T elem_size)
++{
++    SIZE_T size;
++    void *elems;
++
++    if (elem_size && count > ((SIZE_T)-1) / elem_size)
++        return NULL;
++    size = count * elem_size;
++    elems = CoTaskMemAlloc(size);
++    if (!elems)
++        return NULL;
++    if (src)
++        memcpy(elems, src, size);
++    else
++        memset(elems, 0, size);
++    return elems;
++}
++
++/* Makes ppropvar a vector of elem_vt holding count elements, copied from src or zeroed. */
++static HRESULT propvar_init_vector(const void *src, ULONG count, SIZE_T elem_size, VARTYPE elem_vt,
++                                   PROPVARIANT *ppropvar)
++{
++    void *elems = propvar_alloc_elems(src, count, elem_size);
++
++    if (!elems)
++        return E_OUTOFMEMORY;
++    /* Every CA* vector type starts with its element count, then its element pointer. */
++    ppropvar->vt = VT_VECTOR | elem_vt;
++    ppropvar->caub.cElems = count;
++    ppropvar->caub.pElems = elems;
++    return S_OK;
++}
++
++void WINAPI ClearPropVariantArray(PROPVARIANT *rgPropvars, ULONG cVars)
++{
++    ULONG i;
++
++    TRACE("(%p %lu)\n", rgPropvars, cVars);
++
++    for (i = 0; i < cVars; i++)
++        PropVariantClear(&rgPropvars[i]);
++}
++
++HRESULT WINAPI InitPropVariantFromFileTime(const FILETIME *pftIn, PROPVARIANT *ppropvar)
++{
++    TRACE("(%p %p)\n", pftIn, ppropvar);
++
++    if (!pftIn)
++        return E_INVALIDARG;
++    ppropvar->vt = VT_FILETIME;
++    ppropvar->filetime = *pftIn;
++    return S_OK;
++}
++
++HRESULT WINAPI InitPropVariantFromBooleanVector(const BOOL *prgf, ULONG cElems, PROPVARIANT *ppropvar)
++{
++    VARIANT_BOOL *elems;
++    ULONG i;
++
++    TRACE("(%p %lu %p)\n", prgf, cElems, ppropvar);
++
++    elems = propvar_alloc_elems(NULL, cElems, sizeof(*elems));
++    if (!elems)
++        return E_OUTOFMEMORY;
++    for (i = 0; prgf && i < cElems; i++)
++        elems[i] = prgf[i] ? VARIANT_TRUE : VARIANT_FALSE;
++    ppropvar->vt = VT_VECTOR | VT_BOOL;
++    ppropvar->cabool.cElems = cElems;
++    ppropvar->cabool.pElems = elems;
++    return S_OK;
++}
++
++HRESULT WINAPI InitPropVariantFromInt16Vector(const SHORT *prgn, ULONG cElems, PROPVARIANT *ppropvar)
++{
++    TRACE("(%p %lu %p)\n", prgn, cElems, ppropvar);
++
++    return propvar_init_vector(prgn, cElems, sizeof(*prgn), VT_I2, ppropvar);
++}
++
++HRESULT WINAPI InitPropVariantFromUInt16Vector(const USHORT *prgn, ULONG cElems, PROPVARIANT *ppropvar)
++{
++    TRACE("(%p %lu %p)\n", prgn, cElems, ppropvar);
++
++    return propvar_init_vector(prgn, cElems, sizeof(*prgn), VT_UI2, ppropvar);
++}
++
++HRESULT WINAPI InitPropVariantFromInt32Vector(const LONG *prgn, ULONG cElems, PROPVARIANT *ppropvar)
++{
++    TRACE("(%p %lu %p)\n", prgn, cElems, ppropvar);
++
++    return propvar_init_vector(prgn, cElems, sizeof(*prgn), VT_I4, ppropvar);
++}
++
++HRESULT WINAPI InitPropVariantFromUInt32Vector(const ULONG *prgn, ULONG cElems, PROPVARIANT *ppropvar)
++{
++    TRACE("(%p %lu %p)\n", prgn, cElems, ppropvar);
++
++    return propvar_init_vector(prgn, cElems, sizeof(*prgn), VT_UI4, ppropvar);
++}
++
++HRESULT WINAPI InitPropVariantFromInt64Vector(const LONGLONG *prgn, ULONG cElems, PROPVARIANT *ppropvar)
++{
++    TRACE("(%p %lu %p)\n", prgn, cElems, ppropvar);
++
++    return propvar_init_vector(prgn, cElems, sizeof(*prgn), VT_I8, ppropvar);
++}
++
++HRESULT WINAPI InitPropVariantFromUInt64Vector(const ULONGLONG *prgn, ULONG cElems, PROPVARIANT *ppropvar)
++{
++    TRACE("(%p %lu %p)\n", prgn, cElems, ppropvar);
++
++    return propvar_init_vector(prgn, cElems, sizeof(*prgn), VT_UI8, ppropvar);
++}
++
++HRESULT WINAPI InitPropVariantFromDoubleVector(const DOUBLE *prgn, ULONG cElems, PROPVARIANT *ppropvar)
++{
++    TRACE("(%p %lu %p)\n", prgn, cElems, ppropvar);
++
++    return propvar_init_vector(prgn, cElems, sizeof(*prgn), VT_R8, ppropvar);
++}
++
++HRESULT WINAPI InitPropVariantFromFileTimeVector(const FILETIME *prgft, ULONG cElems, PROPVARIANT *ppropvar)
++{
++    TRACE("(%p %lu %p)\n", prgft, cElems, ppropvar);
++
++    return propvar_init_vector(prgft, cElems, sizeof(*prgft), VT_FILETIME, ppropvar);
++}
++
++/* Returns the next item of a ';' separated list, trimmed of spaces and never empty, or NULL at the end. */
++static const WCHAR *next_list_item(const WCHAR **cursor, SIZE_T *len)
++{
++    const WCHAR *start = *cursor, *end;
++
++    while (*start == ';' || *start == ' ')
++        start++;
++    if (!*start)
++    {
++        *cursor = start;
++        return NULL;
++    }
++    end = start;
++    while (*end && *end != ';')
++        end++;
++    *cursor = end;
++    while (end > start && end[-1] == ' ')
++        end--;
++    *len = (SIZE_T)(end - start);
++    return start;
++}
++
++HRESULT WINAPI InitPropVariantFromStringAsVector(PCWSTR psz, PROPVARIANT *ppropvar)
++{
++    const WCHAR *cursor = psz, *item;
++    WCHAR **elems;
++    ULONG count = 0, i, j;
++    SIZE_T len;
++
++    TRACE("(%s %p)\n", debugstr_w(psz), ppropvar);
++
++    if (!psz)
++    {
++        ppropvar->vt = VT_EMPTY;
++        return S_OK;
++    }
++
++    while (next_list_item(&cursor, &len))
++        count++;
++    elems = propvar_alloc_elems(NULL, count, sizeof(*elems));
++    if (!elems)
++        return E_OUTOFMEMORY;
++
++    cursor = psz;
++    for (i = 0; i < count; i++)
++    {
++        item = next_list_item(&cursor, &len);
++        elems[i] = CoTaskMemAlloc((len + 1) * sizeof(WCHAR));
++        if (!elems[i])
++        {
++            for (j = 0; j < count; j++)
++                CoTaskMemFree(elems[j]);
++            CoTaskMemFree(elems);
++            return E_OUTOFMEMORY;
++        }
++        memcpy(elems[i], item, len * sizeof(WCHAR));
++        elems[i][len] = 0;
++    }
++
++    ppropvar->vt = VT_VECTOR | VT_LPWSTR;
++    ppropvar->calpwstr.cElems = count;
++    ppropvar->calpwstr.pElems = elems;
++    return S_OK;
++}
++
+ HRESULT WINAPI InitVariantFromBuffer(const VOID *pv, UINT cb, VARIANT *pvar)
+ {
+     SAFEARRAY *arr;
+@@ -1393,6 +1587,7 @@ HRESULT WINAPI VariantToPropVariant(const VARIANT *var, PROPVARIANT *propvar)
+ HRESULT WINAPI PropVariantGetStringElem(const PROPVARIANT *propvar, ULONG idx, WCHAR **ret)
+ {
+     const WCHAR *wstr;
++    BSTR bstr = NULL;
+ 
+     TRACE("propvar %p, idx %lu, ret %p, propvar->vt %#x.\n", propvar, idx, ret, propvar ? propvar->vt : 0);
+ 
+@@ -1423,8 +1618,9 @@ HRESULT WINAPI PropVariantGetStringElem(const PROPVARIANT *propvar, ULONG idx, W
+         if (SafeArrayGetDim(propvar->parray) != 1) return E_INVALIDARG;
+         /* bug in native implementation: ignore lower-bound when checking bounds */
+         if (idx >= propvar->parray->rgsabound[0].cElements) return E_INVALIDARG;
+-        hr = SafeArrayGetElement(propvar->parray, &l, &wstr);
++        hr = SafeArrayGetElement(propvar->parray, &l, &bstr);
+         if (FAILED(hr)) return hr;
++        wstr = bstr;
+         break;
+     }
+     default:
+@@ -1433,10 +1629,150 @@ HRESULT WINAPI PropVariantGetStringElem(const PROPVARIANT *propvar, ULONG idx, W
+ 
+     if (!wstr) wstr = L"";
+     *ret = CoTaskMemAlloc((wcslen(wstr) + 1) * sizeof(WCHAR));
+-    if (!*ret)
+-        return E_OUTOFMEMORY;
+-    wcscpy(*ret, wstr);
+-    return S_OK;
++    if (*ret)
++        wcscpy(*ret, wstr);
++    SysFreeString(bstr);
++    return *ret ? S_OK : E_OUTOFMEMORY;
++}
++
++/* Number of elements of a one-dimensional safe array; 0 for any other number of dimensions. */
++static ULONG safearray_elem_count(SAFEARRAY *sa)
++{
++    if (!sa || SafeArrayGetDim(sa) != 1)
++        return 0;
++    return sa->rgsabound[0].cElements;
++}
++
++/* Copies element idx of a one-dimensional safe array whose elements are size bytes each into ret. */
++static HRESULT safearray_get_elem(SAFEARRAY *sa, ULONG idx, SIZE_T size, void *ret)
++{
++    LONG l = idx;
++
++    if (idx >= safearray_elem_count(sa))
++        return E_INVALIDARG;
++    if (SafeArrayGetElemsize(sa) != size)
++        return E_INVALIDARG;
++    /* bug in native implementation: the lower bound is not added, so a bound above 0 fails */
++    return SafeArrayGetElement(sa, &l, ret);
++}
++
++/* Copies element idx of a PROPVARIANT of type elem_vt, as a scalar, a vector or a safe array, into ret.
++ * ret is set to zero when the read fails. */
++static HRESULT propvar_get_elem(REFPROPVARIANT propvar, VARTYPE elem_vt, ULONG idx, const void *scalar,
++                                SIZE_T size, void *ret)
++{
++    HRESULT hr = E_INVALIDARG;
++
++    if (propvar->vt == elem_vt)
++    {
++        if (idx == 0)
++        {
++            memcpy(ret, scalar, size);
++            hr = S_OK;
++        }
++    }
++    else if (propvar->vt == (VT_VECTOR | elem_vt))
++    {
++        if (idx < propvar->caub.cElems)
++        {
++            memcpy(ret, propvar->caub.pElems + idx * size, size);
++            hr = S_OK;
++        }
++    }
++    else if (propvar->vt == (VT_ARRAY | elem_vt))
++        hr = safearray_get_elem(propvar->parray, idx, size, ret);
++    if (FAILED(hr))
++        memset(ret, 0, size);
++    return hr;
++}
++
++ULONG WINAPI PropVariantGetElementCount(REFPROPVARIANT propvar)
++{
++    TRACE("(%p)\n", propvar);
++
++    if (propvar->vt & VT_VECTOR)
++        return propvar->caub.cElems;
++    if (propvar->vt & VT_ARRAY)
++        return safearray_elem_count(propvar->parray);
++    return (propvar->vt == VT_EMPTY || propvar->vt == VT_NULL) ? 0 : 1;
++}
++
++ULONG WINAPI VariantGetElementCount(REFVARIANT var)
++{
++    TRACE("(%p)\n", var);
++
++    if (V_VT(var) & VT_ARRAY)
++        return safearray_elem_count(V_ARRAY(var));
++    return (V_VT(var) == VT_EMPTY || V_VT(var) == VT_NULL) ? 0 : 1;
++}
++
++HRESULT WINAPI PropVariantGetBooleanElem(REFPROPVARIANT propvar, ULONG idx, BOOL *ret)
++{
++    VARIANT_BOOL value;
++    HRESULT hr;
++
++    TRACE("(%p %lu %p)\n", propvar, idx, ret);
++
++    hr = propvar_get_elem(propvar, VT_BOOL, idx, &propvar->boolVal, sizeof(value), &value);
++    if (SUCCEEDED(hr))
++        *ret = value != VARIANT_FALSE;
++    return hr;
++}
++
++HRESULT WINAPI PropVariantGetInt16Elem(REFPROPVARIANT propvar, ULONG idx, SHORT *ret)
++{
++    TRACE("(%p %lu %p)\n", propvar, idx, ret);
++
++    return propvar_get_elem(propvar, VT_I2, idx, &propvar->iVal, sizeof(*ret), ret);
++}
++
++HRESULT WINAPI PropVariantGetUInt16Elem(REFPROPVARIANT propvar, ULONG idx, USHORT *ret)
++{
++    TRACE("(%p %lu %p)\n", propvar, idx, ret);
++
++    return propvar_get_elem(propvar, VT_UI2, idx, &propvar->uiVal, sizeof(*ret), ret);
++}
++
++HRESULT WINAPI PropVariantGetInt32Elem(REFPROPVARIANT propvar, ULONG idx, LONG *ret)
++{
++    TRACE("(%p %lu %p)\n", propvar, idx, ret);
++
++    return propvar_get_elem(propvar, VT_I4, idx, &propvar->lVal, sizeof(*ret), ret);
++}
++
++HRESULT WINAPI PropVariantGetUInt32Elem(REFPROPVARIANT propvar, ULONG idx, ULONG *ret)
++{
++    TRACE("(%p %lu %p)\n", propvar, idx, ret);
++
++    return propvar_get_elem(propvar, VT_UI4, idx, &propvar->ulVal, sizeof(*ret), ret);
++}
++
++HRESULT WINAPI PropVariantGetInt64Elem(REFPROPVARIANT propvar, ULONG idx, LONGLONG *ret)
++{
++    TRACE("(%p %lu %p)\n", propvar, idx, ret);
++
++    return propvar_get_elem(propvar, VT_I8, idx, &propvar->hVal.QuadPart, sizeof(*ret), ret);
++}
++
++HRESULT WINAPI PropVariantGetUInt64Elem(REFPROPVARIANT propvar, ULONG idx, ULONGLONG *ret)
++{
++    TRACE("(%p %lu %p)\n", propvar, idx, ret);
++
++    return propvar_get_elem(propvar, VT_UI8, idx, &propvar->uhVal.QuadPart, sizeof(*ret), ret);
++}
++
++HRESULT WINAPI PropVariantGetDoubleElem(REFPROPVARIANT propvar, ULONG idx, DOUBLE *ret)
++{
++    TRACE("(%p %lu %p)\n", propvar, idx, ret);
++
++    return propvar_get_elem(propvar, VT_R8, idx, &propvar->dblVal, sizeof(*ret), ret);
++}
++
++HRESULT WINAPI PropVariantGetFileTimeElem(REFPROPVARIANT propvar, ULONG idx, FILETIME *ret)
++{
++    TRACE("(%p %lu %p)\n", propvar, idx, ret);
++
++    return propvar_get_elem(propvar, VT_FILETIME, idx, &propvar->filetime, sizeof(*ret), ret);
+ }
+ 
+ HRESULT WINAPI PropVariantToFileTime(REFPROPVARIANT propvar, PSTIME_FLAGS flags, FILETIME *timestamp)
+diff --git a/include/propvarutil.h b/include/propvarutil.h
+index ae6a264..f699da8 100644
+--- a/include/propvarutil.h
++++ b/include/propvarutil.h
+@@ -99,6 +99,17 @@ PSSTDAPI_(INT) PropVariantCompareEx(REFPROPVARIANT propvar1, REFPROPVARIANT prop
+                                 PROPVAR_COMPARE_UNIT uint, PROPVAR_COMPARE_FLAGS flags);
+ PSSTDAPI InitPropVariantFromFileTime(const FILETIME *pftIn, PROPVARIANT *ppropvar);
+ PSSTDAPI InitPropVariantFromStringVector(PCWSTR *strs, ULONG count, PROPVARIANT *ppropvar);
++PSSTDAPI_(void) ClearPropVariantArray(PROPVARIANT *rgPropvars, ULONG cVars);
++PSSTDAPI InitPropVariantFromBooleanVector(const BOOL *prgf, ULONG cElems, PROPVARIANT *ppropvar);
++PSSTDAPI InitPropVariantFromInt16Vector(const SHORT *prgn, ULONG cElems, PROPVARIANT *ppropvar);
++PSSTDAPI InitPropVariantFromUInt16Vector(const USHORT *prgn, ULONG cElems, PROPVARIANT *ppropvar);
++PSSTDAPI InitPropVariantFromInt32Vector(const LONG *prgn, ULONG cElems, PROPVARIANT *ppropvar);
++PSSTDAPI InitPropVariantFromUInt32Vector(const ULONG *prgn, ULONG cElems, PROPVARIANT *ppropvar);
++PSSTDAPI InitPropVariantFromInt64Vector(const LONGLONG *prgn, ULONG cElems, PROPVARIANT *ppropvar);
++PSSTDAPI InitPropVariantFromUInt64Vector(const ULONGLONG *prgn, ULONG cElems, PROPVARIANT *ppropvar);
++PSSTDAPI InitPropVariantFromDoubleVector(const DOUBLE *prgn, ULONG cElems, PROPVARIANT *ppropvar);
++PSSTDAPI InitPropVariantFromFileTimeVector(const FILETIME *prgft, ULONG cElems, PROPVARIANT *ppropvar);
++PSSTDAPI InitPropVariantFromStringAsVector(PCWSTR psz, PROPVARIANT *ppropvar);
+ 
+ PSSTDAPI PropVariantToDouble(REFPROPVARIANT propvarIn, double *ret);
+ PSSTDAPI PropVariantToFileTime(REFPROPVARIANT propvar, PSTIME_FLAGS flags, FILETIME *out);
+@@ -126,6 +137,17 @@ PSSTDAPI PropVariantToVariant(const PROPVARIANT *propvar, VARIANT *var);
+ PSSTDAPI VariantToPropVariant(const VARIANT* var, PROPVARIANT* propvar);
+ 
+ PSSTDAPI PropVariantGetStringElem(const PROPVARIANT *propvar, ULONG idx, WCHAR **ret);
++PSSTDAPI_(ULONG) PropVariantGetElementCount(REFPROPVARIANT propvar);
++PSSTDAPI_(ULONG) VariantGetElementCount(REFVARIANT var);
++PSSTDAPI PropVariantGetBooleanElem(REFPROPVARIANT propvar, ULONG iElem, BOOL *pfVal);
++PSSTDAPI PropVariantGetInt16Elem(REFPROPVARIANT propvar, ULONG iElem, SHORT *pnVal);
++PSSTDAPI PropVariantGetUInt16Elem(REFPROPVARIANT propvar, ULONG iElem, USHORT *pnVal);
++PSSTDAPI PropVariantGetInt32Elem(REFPROPVARIANT propvar, ULONG iElem, LONG *pnVal);
++PSSTDAPI PropVariantGetUInt32Elem(REFPROPVARIANT propvar, ULONG iElem, ULONG *pnVal);
++PSSTDAPI PropVariantGetInt64Elem(REFPROPVARIANT propvar, ULONG iElem, LONGLONG *pnVal);
++PSSTDAPI PropVariantGetUInt64Elem(REFPROPVARIANT propvar, ULONG iElem, ULONGLONG *pnVal);
++PSSTDAPI PropVariantGetDoubleElem(REFPROPVARIANT propvar, ULONG iElem, DOUBLE *pnVal);
++PSSTDAPI PropVariantGetFileTimeElem(REFPROPVARIANT propvar, ULONG iElem, FILETIME *pftVal);
+ 
+ #ifdef __cplusplus
+ 

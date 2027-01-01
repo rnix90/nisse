@@ -1,0 +1,35 @@
+derive null: 80070057
+derive empty: 80070057
+derive 64: 00000000 S-1-15-2-1653947209-3111149892-1969750866-2974796091-2672792389-4140478305-3621635385
+derive 65: 80070057
+derive space: 00000000 S-1-15-2-1787624786-1174504572-2594695478-2613259629-4018401662-4282079758-2873097722
+derive backslash: 00000000 S-1-15-2-2623320069-574589904-1682071329-2006756796-2710857977-2627865077-902422854
+derive case: 00000000 00000000 same
+derive latin1 case: 00000000 00000000 same
+create null display: 80070057
+create empty display: 80070057
+create null name: 80070057
+create name 65: 80070057
+create display 512: 80070057
+create desc 2048: 80070057
+create empty desc: 80070057
+create caps no count: 80070057
+create count no caps: 80070057
+create: 80070057
+create again: 80070057
+folder after create: 80070002
+fill: no
+delete: 00000000
+folder after delete: 80070002
+delete again: 00000000
+delete never: 00000000
+folder never created: 80070002
+create 4: 80070057
+fill 4: no
+delete 4: 00000000
+folder after delete 4: 80070002
+folder null: 80070057
+folder not sid: 80070539
+folder system sid: 8007109a
+folder capability sid: 8007109a
+folder short container sid: 8007109a

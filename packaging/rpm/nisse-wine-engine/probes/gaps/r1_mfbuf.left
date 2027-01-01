@@ -1,0 +1,4 @@
+MFCreatePropertiesFromMediaType
+MFCreateMediaTypeFromProperties
+SetGUID
+props_tests
