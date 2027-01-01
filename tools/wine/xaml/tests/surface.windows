@@ -1,0 +1,26 @@
+device 00000000
+compositor 00000000 5: 00000000 old device: 00000000
+statistics 00000000, a rate 1
+d3d 00000000 d2d 00000000
+factory of d2d 00000000, of d3d 00000000
+target 00000000
+surface 00000000
+red: begin 00000000 end 00000000
+wrapped 00000000
+mask 00000000
+virtual 00000000 resized 00000000
+green: begin 00000000 end 00000000
+trimmed 00000000
+of d3d 00000000 begin 00000000 end 00000000
+without a picture 00000000
+yellow: begin 00000000 end 00000000
+given one 00000000
+beside ffffff
+red 0000ff
+its dot 000000
+green 00ff00
+its dot 000000
+blue from bytes ff0000
+later 00ffff
+its dot 000000
+done

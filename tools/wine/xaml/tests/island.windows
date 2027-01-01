@@ -1,0 +1,21 @@
+thread 00000000
+source 00000000
+attached 00000000, its window 00000000 1, child of ours 1
+called Windows.UI.Composition.DesktopWindowContentBridge, style 40000000 00200000
+at first 0x0
+page 00000000
+click 00000000
+loaded 00000000
+content 00000000
+loaded 1 time(s)
+page 00000000 400x240
+button 00000000 120x40
+the text is as large as one line of it is
+as it is: page c8e8ff, its text there, button a0bacc, its text there
+peer 00000000
+invoke 00000000
+PointerOver 00000000 1: page c8e8ff, its text there, button a0bacc, its text there
+Pressed 00000000 1: page c8e8ff, its text there, button 788b99, its text there
+Normal 00000000 1: page c8e8ff, its text there, button a0bacc, its text there
+clicked 1 time(s)
+done

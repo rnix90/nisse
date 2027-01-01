@@ -46,3 +46,4 @@ panel/qml/ConfigView.qml | Asks before every permission | what a row says is cho
 panel/qml/ConfigView.qml | A question waits | the start of a sentence with a number box in it
 panel/qml/Words.js | The model on this computer | the start of a sentence built from pieces
 packaging/rpm/nisse-shell/widgets/schedule/Widget.qml | MMMM yyyy | a date format, not text
+packaging/rpm/nisse-wine-mono/Windows.cs | Class not registered ( | the start of Windows' own words for this error, built from pieces

@@ -1,0 +1,17 @@
+thread 00000000
+make Media.SolidColorBrush: 00000000
+color 00000000 00000000 ffc08040
+make Controls.TextBlock: 00000000
+size of letters 00000000 14, text 00000000 00000000 Good morning.
+page 00000000
+the page is Windows.UI.Xaml.Controls.StackPanel
+its width 00000000 240, then 300
+its ground is Windows.UI.Xaml.Media.SolidColorBrush
+children 00000000
+they is Windows.UI.Xaml.Controls.UIElementCollection
+2 of them
+0 00000000 it is Windows.UI.Xaml.Controls.TextBlock
+1 00000000 it is Windows.UI.Xaml.Controls.Button
+the button says 00000000 it is Windows.Foundation.IReference`1<String>
+00000000 Press
+done

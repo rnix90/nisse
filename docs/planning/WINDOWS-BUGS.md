@@ -25,5 +25,6 @@ So: what stops a program for everybody is fixed when it is met; what is rare, sm
 | 18 | programs that listen for a slide across the scroll direction (cross slide) | Nothing is reported. | always | The interaction context (patch 0078) knows all other gestures; the FIXME is in `dlls/ninput/context.c`. | own reading of the code, 2027-01-01 |
 | 19 | programs with pictures of visuals when DXVK is not used | The picture stays empty from the first mask on. | always | Only with Wine's own drawing over OpenGL; nisse gives programs DXVK, where the same test has Windows' answers. Not looked into. | `vissurf` probe, 2027-01-01 |
 | 20 | programs with the modern toolkit and a finger on a touch screen | Not tried: no touch screen in the test machines. | not known | Windows lets a slow finger catch up with what it moves; nisse's does not. | measured with `gestures`, 2027-01-01 |
+| 21 | programs with the modern toolkit, when the computer is very busy | At its end the program is stopped by the engine instead of leaving by itself; everything was done before. | 2 of 4 times while two builds ran, 0 of 10 on an idle computer | Wine's server stops a process whose threads take too long to leave. Nothing was lost. | `tests/object.cpp` during a build |
 
 Before nisse's Wine goes to anybody (the HOLD files), number 1 has to be found or shown to be older than parts 3 to 7.

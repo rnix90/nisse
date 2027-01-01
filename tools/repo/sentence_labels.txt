@@ -84,3 +84,6 @@ services/crates/nisse-shellmode/src/lib.rs | AI Native Can't Start on This Scree
 packaging/rpm/nisse-update/nisse-update-now | No Updates to Install | a notice's title
 services/crates/nisse-winrun/src/menu.rs | Exec=/usr/bin/nisse-win-run --in {name} -- {args} | a line of a desktop file
 services/crates/nisse-winrun/src/recipe.rs | Windows Registry Editor Version 5.00\r\n | the first line of a registry file
+packaging/rpm/nisse-wine-mono/Windows.cs | Windows Runtime types for .NET programs in nisse's Wine | the title of a library file
+packaging/rpm/nisse-wine-mono/Windows.cs | Class not registered ( | the start of Windows' own words for this error, built from pieces
+packaging/rpm/nisse-wine-mono/wcf.cs | SOFTWARE\Microsoft\NET Framework Setup\NDP\v3.0\Setup\Windows Communication Foundation | the name of a registry key
