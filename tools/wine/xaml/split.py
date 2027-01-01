@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-# split.py GENERIC.xaml STYLES.xaml THEME.xaml: takes the toolkit's big description of its looks apart into what it reads first (colors, sizes and styles with a name) and the
+# split.py GENERIC.xaml STYLES.xaml THEME.xaml [MORE.xaml...]: MORE are the looks of the controls that have a library of their own. It takes the toolkit's big description of its looks apart into what it reads first (colors, sizes and styles with a name) and the
 # styles of the controls, as the open core's own build does (N-927t). Works on the text itself, so nothing in it is written anew.
 import re, sys
 from xml.parsers import expat
@@ -42,6 +42,22 @@ def in_order(styles):
     return [have[k] for k in done]
 
 
+def joined(data, more):
+    """the looks of one more file put into the big one: its colors and sizes into the same theme, the rest behind. What the big one has already stays as it is."""
+    more = re.sub(rb"""\s(?:xmlns:)?contract\d+NotPresent:?[\w.]*\s*=\s*"[^"]*\"""", b"", more); more = re.sub(rb"\bcontract\d+Present:(?=[A-Z])", b"", more)
+    # rounded corners came with WinUI 2: in Windows itself these controls have square ones, and neither the radius nor its converters exist
+    more = re.sub(rb'''\s[\w.]+\s*=\s*"\{Binding [^"]*CornerRadius[^"]*Converter[^"]*"''', b"", more); more = re.sub(rb"<Setter [^<>]*\{\w+Resource ControlCornerRadius\}[^<>]*/>", b"", more)
+    text = data.decode("utf-8-sig"); key = X + "|Key"
+    for name, attributes, part in children(more)[0]:
+        if name != "ResourceDictionary.ThemeDictionaries":
+            text = re.sub(r"(</ResourceDictionary>|</R>)\s*$", lambda m: part + "\n" + m[1] + "\n", text); continue
+        for _, a, theme in children(part.replace("<ResourceDictionary.ThemeDictionaries", f'<ResourceDictionary.ThemeDictionaries xmlns="p" xmlns:x="{X}"', 1).encode())[0]:
+            begin = text.index(f'<ResourceDictionary x:Key="{a[key]}">'); end = text.index("</ResourceDictionary>", begin)
+            new = [t for _, b, t in children(theme.replace("<ResourceDictionary", f'<ResourceDictionary xmlns="p" xmlns:x="{X}"', 1).encode())[0] if f'x:Key="{b[key]}"' not in text[begin:end]]
+            text = text[:end] + "\n".join(new) + "\n" + text[end:]
+    return text.encode("utf-8")
+
+
 def split(data):
     all_, head = children(data); key = X + "|Key"; themes = []; others = []; named = []; controls = []; gone = [a[key] for n, a, t in all_ if n in NOT_THERE and key in a]
     for name, attributes, text in all_:
@@ -64,12 +80,17 @@ def test():
     s, m = split(t); s = s.decode(); m = m.decode()
     assert 'TargetType="Button"><Setter V="&lt;"/></Style>' in s and "first" not in s and s.startswith("<R xmlns=") and s.endswith("</R>\n")
     assert m.index('x:Key="a"') < m.index('x:Key="t"') < m.index('x:Key="first"') < m.index('x:Key="second"') and "Pivot" not in s + m and "Button" not in m and "TextCommand" not in m
-    for x in (s, m): expat.ParserCreate().Parse(x, True)
+    j = joined(t, f'''<R xmlns="p" xmlns:x="{X}" xmlns:contract7Present="q" xmlns:contract7NotPresent="r"><ResourceDictionary.ThemeDictionaries><ResourceDictionary x:Key="Default"><A x:Key="a">9</A><A x:Key="b">3</A></ResourceDictionary>
+</ResourceDictionary.ThemeDictionaries><Style TargetType="Bar"><Setter contract7Present:V="1" contract7NotPresent:V="2"/><Setter Property="CornerRadius" Value="{{ThemeResource ControlCornerRadius}}" /><Q RadiusX="{{Binding CornerRadius, Converter={{StaticResource C}}}}"/></Style></R>'''.encode()); s2, m2 = (x.decode() for x in split(j))
+    assert 'x:Key="b">3' in m2 and ">9<" not in m2 and '<Style TargetType="Bar"><Setter V="1"/><Q/></Style>' in s2, (s2, m2)
+    for x in (s, m, s2, m2): expat.ParserCreate().Parse(x, True)
     print("PASS")
 
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--test"]: test()
     else:
-        styles, theme = split(open(sys.argv[1], "rb").read()); open(sys.argv[2], "wb").write(styles); open(sys.argv[3], "wb").write(theme)
+        data = open(sys.argv[1], "rb").read()
+        for more in sys.argv[4:]: data = joined(data, open(more, "rb").read())
+        styles, theme = split(data); open(sys.argv[2], "wb").write(styles); open(sys.argv[3], "wb").write(theme)
         print(f"styles {len(styles)}, themes {len(theme)}")

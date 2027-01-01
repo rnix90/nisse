@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// none.idl: one type that nobody uses. cppwinrt looks at its list of classes only when it is given a description to refer to besides the one it reads (N-927t).
+#ifdef __WIDL__
+#pragma winrt ns_prefix
+#endif
+import "inspectable.idl";
+namespace Nisse.None
+{
+    [uuid(6a5d2f0e-7f0c-4a55-9b42-2f3c1f6d9aff), version(1.0)]
+    interface INone : IInspectable
+    {
+        HRESULT Nothing();
+    }
+}

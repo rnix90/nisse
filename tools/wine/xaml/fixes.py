@@ -76,8 +76,8 @@ FIXES = [
     (P + "dxaml/lib/winrtgeneratedclasses/FrameworkApplication.g.h", re.compile(r"(virtual _Check_return_ HRESULT STDMETHODCALLTYPE (?:add|remove)_ResourceManagerRequested\([^;]*\));"), r"\1 = 0;", 2),
     # the startup code of mingw-w64 has done this already
     (P + "dxaml/dllsrv/winrt/dllentry.cpp", "            __security_init_cookie();\n", "", 1),
-    (P + "dxaml/dllsrv/winrt/dllentry.cpp", 'extern "C" HRESULT WINAPI DllGetActivationFactory(', 'extern "C" HRESULT WINAPI NisseOtherFactory(HSTRING name, IActivationFactory** factory); // compat/content/colors.cpp\nextern "C" HRESULT WINAPI DllGetActivationFactory(', 1),
-    (P + "dxaml/dllsrv/winrt/dllentry.cpp", "    if (*factory == NULL)\n    {\n", "    if (*factory == NULL && SUCCEEDED(NisseOtherFactory(hstrAcid, factory))) return S_OK;\n    if (*factory == NULL)\n    {\n", 1),
+    (P + "dxaml/dllsrv/winrt/dllentry.cpp", 'extern "C" HRESULT WINAPI DllGetActivationFactory(', 'extern "C" HRESULT WINAPI NisseOtherFactory(HSTRING name, IActivationFactory** factory); // compat/content/colors.cpp\nextern "C" HRESULT WINAPI NisseControlsFactory(HSTRING name, IActivationFactory** factory); // compat/content/controls.cpp\nextern "C" HRESULT WINAPI DllGetActivationFactory(', 1),
+    (P + "dxaml/dllsrv/winrt/dllentry.cpp", "    if (*factory == NULL)\n    {\n", "    if (*factory == NULL && (SUCCEEDED(NisseOtherFactory(hstrAcid, factory)) || SUCCEEDED(NisseControlsFactory(hstrAcid, factory)))) return S_OK;\n    if (*factory == NULL)\n    {\n", 1),
     # this build writes no traces
     (P + "dxaml/dllsrv/winrt/dllentry.cpp", "    EventRegisterMicrosoft_Windows_XAML_Diagnostics();\n", "", 1), (P + "dxaml/dllsrv/winrt/dllentry.cpp", "    EventUnregisterMicrosoft_Windows_XAML_Diagnostics();\n", "", 1),
     (P + "dxaml/dllsrv/winrt/dllentry.cpp", "&XamlFallbackLogging::FallbackTelemetryCallback", "nullptr", 1),
@@ -136,6 +136,9 @@ FIXES = [
     (P + "plat/win/browserdesktop/xcpwin.cpp", "if (FAILED(directManipulationFactory->CreateInstance(nullptr, IID_PPV_ARGS(&pDMManager))))", "if (!directManipulationFactory || FAILED(directManipulationFactory->CreateInstance(nullptr, IID_PPV_ARGS(&pDMManager))))", 1),
     (P + "plat/win/browserdesktop/DirectManipulationService.cpp", 'LoadLibraryExWAbs(L"Microsoft.DirectManipulation.dll", nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);\n    ASSERT(hmodDManip != nullptr);', "nullptr;", 1),
     (P + "core/input/DirectManipulationServiceSharedState.cpp", 'LoadLibraryExWAbs(L"Microsoft.DirectManipulation.dll", nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);\n        IFCW32_RETURN(hmodDManip != nullptr);', "nullptr;", 1),
+    # the controls that are in a library of their own: what the core does not know of a type it asks there
+    (P + "components/ExtMetadataProvider/XamlLibMetadataProvider.cpp", "XAML_ABI_NAMESPACE_BEGIN namespace", 'extern "C" HRESULT WINAPI NisseControlsType(HSTRING name, ABI::Windows::UI::Xaml::Markup::IXamlType** type); // compat/content/controls.cpp\n\nXAML_ABI_NAMESPACE_BEGIN namespace', 1),
+    (P + "components/ExtMetadataProvider/XamlLibMetadataProvider.cpp", "        *value = xamlType.Detach();\n\n        return S_OK;\n", "        if (!xamlType) IFC_RETURN(NisseControlsType(fullName, &xamlType));\n        *value = xamlType.Detach();\n\n        return S_OK;\n", 1),
     # in Windows the program places the island and shows it; until then it is hidden and has no size, and no dialog tabs into it by itself
     (P + "dxaml/lib/DesktopWindowXamlSource_Partial.cpp", re.compile(r"    // Show and resize the bridge to fill the main window\.\n    RECT rcClient;.*?\n    }\n.*?\n    }\n", re.S), "", 1),
     (P + "dxaml/lib/DesktopWindowXamlSource_Partial.cpp", "\n    InstallBridgeDialogSupport();\n", "\n", 1),

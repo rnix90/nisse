@@ -1,0 +1,7 @@
+; SPDX-License-Identifier: MIT
+LIBRARY Windows.UI.Xaml.Controls.dll
+EXPORTS
+    DllGetActivationFactory PRIVATE
+    DllTryGetActivationFactory
+    DllCanUnloadNow PRIVATE
+    NisseControlsTypes

@@ -1,0 +1,128 @@
+ProgressBar 50
+  Windows.UI.Xaml.Controls.ProgressBar 200x12
+  drawn 1, a look 1
+  peer ProgressBar 12 '' Windows.UI.Xaml.Automation.Peers.ProgressBarAutomationPeer
+  range 0 50 100, waiting 0 error 0 paused 0
+    ls.Grid '' 200.00x12.00
+      ls.Border 'DeterminateRoot' 200.00x12.00
+        .Rectangle 'ProgressBarIndicator' 100.00x12.00
+  ellipse 4 4 66.67 133.33, container -34.00 53.04, delta -100.00
+  filled 100
+ProgressBar 0
+  Windows.UI.Xaml.Controls.ProgressBar 200x12
+  drawn 1, a look 1
+  peer ProgressBar 12 '' Windows.UI.Xaml.Automation.Peers.ProgressBarAutomationPeer
+  one color 1
+ProgressBar 100
+  Windows.UI.Xaml.Controls.ProgressBar 200x12
+  drawn 1, a look 1
+  peer ProgressBar 12 '' Windows.UI.Xaml.Automation.Peers.ProgressBarAutomationPeer
+  one color 1
+ProgressBar moved
+  Windows.UI.Xaml.Controls.ProgressBar 200x12
+  drawn 1, a look 1
+  peer ProgressBar 12 '' Windows.UI.Xaml.Automation.Peers.ProgressBarAutomationPeer
+  filled 140
+  ellipse 4 4 66.67 133.33, container -34.00 53.04, delta -120.00
+  ellipse 4 4 66.67 133.33, container -34.00 53.04, delta 0.00
+  filled 40
+  ellipse 4 4 33.33 66.67, container -34.00 9.52, delta -20.00
+ProgressBar widths
+  Windows.UI.Xaml.Controls.ProgressBar 200x12
+  drawn 1, a look 1
+  peer ProgressBar 12 '' Windows.UI.Xaml.Automation.Peers.ProgressBarAutomationPeer
+  60:  ellipse 4 4 20.00 40.00, container -34.00 -7.89, delta -30.00
+  120:  ellipse 4 4 40.00 80.00, container -34.00 18.23, delta -60.00
+  180:  ellipse 4 4 60.00 120.00, container -34.00 44.34, delta -90.00
+  184:  ellipse 4 4 61.33 122.67, container -34.00 46.08, delta -92.00
+  200:  ellipse 4 4 66.67 133.33, container -34.00 53.04, delta -100.00
+  240:  ellipse 4 4 80.00 160.00, container -34.00 70.45, delta -120.00
+  280:  ellipse 4 4 93.33 186.67, container -34.00 87.86, delta -140.00
+  284:  ellipse 4 4 94.67 189.33, container -34.00 89.60, delta -142.00
+  400:  ellipse 4 4 133.33 266.67, container -34.00 140.09, delta -200.00
+  800:  ellipse 4 4 266.67 533.33, container -34.00 314.18, delta -400.00
+  2000:  ellipse 4 4 666.67 1333.33, container -34.00 836.44, delta -1000.00
+  60:  ellipse 4 4 20.00 40.00, container -34.00 -7.89, delta -30.00
+  120:  ellipse 4 4 40.00 80.00, container -34.00 18.23, delta -60.00
+  180:  ellipse 4 4 60.00 120.00, container -34.00 44.34, delta -90.00
+  184:  ellipse 4 4 61.33 122.67, container -34.00 46.08, delta -92.00
+  200:  ellipse 4 4 66.67 133.33, container -34.00 53.04, delta -100.00
+  240:  ellipse 4 4 80.00 160.00, container -34.00 70.45, delta -120.00
+  280:  ellipse 4 4 93.33 186.67, container -34.00 87.86, delta -140.00
+  284:  ellipse 4 4 94.67 189.33, container -34.00 89.60, delta -142.00
+  400:  ellipse 4 4 133.33 266.67, container -34.00 140.09, delta -200.00
+  800:  ellipse 4 4 266.67 533.33, container -34.00 314.18, delta -400.00
+  2000:  ellipse 4 4 666.67 1333.33, container -34.00 836.44, delta -1000.00
+ProgressBar deltas
+  Windows.UI.Xaml.Controls.ProgressBar 200x12
+  drawn 1, a look 1
+  peer ProgressBar 12 '' Windows.UI.Xaml.Automation.Peers.ProgressBarAutomationPeer
+  20: -20.00 -20.00, width 40.00
+  60: -80.00 -80.00, width 120.00
+  90: -60.00 -60.00, width 180.00
+  30: 0.00 0.00, width 60.00
+  10: 0.00 0.00, width 20.00
+  50: -80.00 -80.00, width 100.00
+  52: -4.00 -4.00, width 104.00
+  50: 0.00 0.00, width 100.00
+  0: 0.00 0.00, width 0.00
+  100: -200.00 -200.00, width 200.00
+  98: 0.00 0.00, width 196.00
+  100: -4.00 -4.00, width 200.00
+  inside 200.00: -4.00
+  from 50 -320.00
+  nothing to fill 0.00 160.00
+ProgressBar ranges
+  Windows.UI.Xaml.Controls.ProgressBar 200x12
+  drawn 1, a look 1
+  peer ProgressBar 12 '' Windows.UI.Xaml.Automation.Peers.ProgressBarAutomationPeer
+  50 to 150, at 60: width 20.00, delta -20.00, then 16.00 -96.00
+  -100 to 100, at 0: width 80.00, delta 0.00, then 100.00 0.00
+  -100 to 100, at 60: width 160.00, delta -60.00, then 128.00 -48.00
+  10 to 20, at 15: width 80.00, delta 0.00, then 100.00 -300.00
+  10 to 20, at 12: width 40.00, delta 0.00, then 32.00 -192.00
+  5 to 5, at 5: width 160.00, delta 0.00, then 200.00 0.00
+  0 to 1, at 0.2: width 40.00, delta 0.00, then 32.00 -32.00
+ProgressBar states
+  Windows.UI.Xaml.Controls.ProgressBar 200x12
+  drawn 1, a look 1
+  peer ProgressBar 12 '' Windows.UI.Xaml.Automation.Peers.ProgressBarAutomationPeer
+  waiting 0 paused 0 error 0: CommonStates=Determinate, width 100.00, fill 1.00, '', range 1
+  waiting 1 paused 0 error 0: CommonStates=Indeterminate, width 100.00, fill 1.00, '', range 0
+  waiting 0 paused 1 error 0: CommonStates=Paused, width 100.00, fill 0.60, '', range 1
+  waiting 1 paused 1 error 0: CommonStates=Paused, width 100.00, fill 0.60, '', range 0
+  waiting 0 paused 0 error 1: CommonStates=Error, width 100.00, fill 0.00, '', range 1
+  waiting 1 paused 0 error 1: CommonStates=Error, width 100.00, fill 0.00, '', range 0
+  waiting 0 paused 1 error 1: CommonStates=Error, width 100.00, fill 0.00, '', range 1
+  waiting 1 paused 1 error 1: CommonStates=Error, width 100.00, fill 0.00, '', range 0
+  waiting 0 paused 0 error 0: CommonStates=Determinate, width 100.00, fill 1.00, '', range 1
+ProgressBar paused
+  Windows.UI.Xaml.Controls.ProgressBar 200x12
+  drawn 1, a look 1
+  peer ProgressBar 12 '' Windows.UI.Xaml.Automation.Peers.ProgressBarAutomationPeer
+  filled 100
+ProgressBar waiting
+  Windows.UI.Xaml.Controls.ProgressBar 200x12
+  drawn 1, a look 1
+  peer ProgressBar 12 '' Windows.UI.Xaml.Automation.Peers.ProgressBarAutomationPeer
+  from below -25 1 to above 45 1, dots to above 130 1, the other part shows 0
+    ls.Grid '' 200.00x12.00
+      ls.StackPanel 'IndeterminateRoot' 200.00x12.00
+        ls.Border 'B5' 4.00x12.00
+          .Ellipse 'E5' 4.00x4.00
+        ls.Border 'B4' 4.00x12.00
+          .Ellipse 'E4' 4.00x4.00
+        ls.Border 'B3' 4.00x12.00
+          .Ellipse 'E3' 4.00x4.00
+        ls.Border 'B2' 4.00x12.00
+          .Ellipse 'E2' 4.00x4.00
+        ls.Border 'B1' 4.00x12.00
+          .Ellipse 'E1' 4.00x4.00
+      ls.Border 'DeterminateRoot' 200.00x12.00
+        .Rectangle 'ProgressBarIndicator' 100.00x12.00
+ProgressBar error
+  Windows.UI.Xaml.Controls.ProgressBar 200x12
+  drawn 1, a look 1
+  peer ProgressBar 12 '' Windows.UI.Xaml.Automation.Peers.ProgressBarAutomationPeer
+  red 0
+done
