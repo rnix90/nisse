@@ -90,6 +90,8 @@ namespace Windows.UI.Content
         Windows.UI.Content.ContentSizePolicy ResizePolicy;
         static Windows.UI.Content.DesktopChildSiteBridge Create(Windows.UI.Composition.Compositor compositor, Windows.UI.WindowId parentWindowId);
     };
+    interface IPopupWindowSiteBridge { };
+    interface IDesktopSiteBridge2 { Windows.UI.Content.IPopupWindowSiteBridge TryCreatePopupSiteBridge(); };
     [default_interface]
     runtimeclass DesktopPopupSiteBridge : Windows.Foundation.IClosable, Windows.UI.Content.IContentSiteBridge, Windows.UI.Content.IDesktopSiteBridge
     {

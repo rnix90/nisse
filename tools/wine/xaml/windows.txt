@@ -21,3 +21,12 @@ Windows.UI.Text.FontWeight
 Windows.UI.Text.TextDecorations
 Windows.Graphics.Printing.PrintPageDescription
 Windows.UI.Text.RichEditTextDocument
+Windows.UI.Input.GestureRecognizer
+Windows.UI.Input.CrossSlideThresholds
+Windows.UI.Input.TappedEventArgs
+Windows.UI.Input.RightTappedEventArgs
+Windows.UI.Input.HoldingEventArgs
+Windows.UI.Input.ManipulationStartedEventArgs
+Windows.UI.Input.ManipulationUpdatedEventArgs
+Windows.UI.Input.ManipulationInertiaStartingEventArgs
+Windows.UI.Input.ManipulationCompletedEventArgs

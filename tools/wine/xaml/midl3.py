@@ -255,14 +255,22 @@ class Maker:
                 else: self.use(t); has.append(self.idl(t).rstrip("*")); default = has[-1] if "default" in b else default
             blocks = []
             for m in ms:
-                if m.block not in blocks: blocks.append(m.block)
+                if not any(m.block is x for x in blocks): blocks.append(m.block)
             if None not in blocks: blocks.insert(0, None)
+            # a block of a later contract makes interfaces with the next number (IThing2), and blocks of one contract make one
+            def since(b): x = re.findall(r"\d+", str(b.get("contract", ""))); return int(x[-1]) if x and "feature" not in b else None
+            later = {}
             for b in blocks:
-                mine = [m for m in ms if m.block is b]; get = (b or a).get
+                if b is not None and since(b): later.setdefault(since(b), []).append(b)
+            groups = [[None]] + [later[v] for v in sorted(later)] + [[b] for b in blocks if b is not None and not since(b)]; number = {}
+            for group_ in groups:
+                b = group_[0]; mine = [m for m in ms if any(m.block is x for x in group_)]; attrs_ = {k: v for x in reversed(group_) for k, v in (x or a).items()}; get = attrs_.get
                 def group(f): return [m for m in mine if f(m.words, m.kind)]
                 plain = group(lambda w, k: k != "constructor" and not {"static", "protected", "overridable"} & set(w))
-                named = lambda key, usual: get(key) or f"{ns}.I{short}{usual}" + ("" if b is None else "Feature_" + get("feature", "").replace("Feature_", ""))
-                if plain or (b is None and "default_interface" in a) or (b is None and not has and [m for m in ms if "static" not in m.words]):
+                def named(key, usual):
+                    number[usual] = number.get(usual, 0) + 1
+                    return get(key) or f"{ns}.I{short}{usual}" + ("" if b is None else str(number[usual]) if since(b) and number[usual] > 1 else "" if since(b) else "Feature_" + get("feature", "").replace("Feature_", ""))
+                if plain or (b is None and "default_interface" in a) or (b is not None and not since(b) and "interface_name" in b) or (b is None and not has and [m for m in ms if "static" not in m.words]):
                     i = named("interface_name", ""); bodies[i] = ({"uuid": get("id of " + i, "")}, n, [], self.methods(plain)); (has.insert(0, i) if b is None else has.append(i))
                     if b is None and not default: default = i
                 for words_, key, usual, mark in (("protected", "protected_name", "Protected", "protected"), ("overridable", "overridable_name", "Overrides", "overridable")):
@@ -273,7 +281,7 @@ class Maker:
                 makers = group(lambda w, k: k == "constructor")
                 if sealed and [m for m in makers if not m.params]: extra.append("activatable(CONTRACT)")
                 if sealed: makers = [m for m in makers if m.params]
-                if makers or (b or a).get("constructor_name"):
+                if makers or get("constructor_name") or (b is None and not sealed and not [m for m in ms if m.kind == "constructor" and (m.block is None or since(m.block))]):
                     i = named("constructor_name", "Factory"); bodies[i] = ({"uuid": get("id of " + i, "")}, n, [], self.methods(makers, (n + "*", not sealed))[:])
                     extra.append(f"activatable({i}, CONTRACT)" if sealed else f"composable({i}, {'protected' if [m for m in makers if 'protected' in m.words] or not makers else 'public'}, CONTRACT)")
             if not default and has: default = has[0]
@@ -370,6 +378,11 @@ namespace A.B {
  };
  runtimeclass Closed { Closed(); Closed(String s); Int32 N; };
  runtimeclass Tools { static void Do(); };
+ [contract(A.B.WinUIContract, 1)] unsealed runtimeclass Aged { Int32 One; static void First();
+  [contract(A.B.WinUIContract, 4)] { Int32 Four; static void Fourth(); }
+  [contract(A.B.WinUIContract, 2)] { Int32 Two; }
+  [contract(A.B.WinUIContract, 4)] { Int32 AlsoFour; }
+  [contract(A.B.WinUIContract, 12)] [feature(Feature_X)] [interface_name("A.B.IAgedFeature_X")] [constructor_name("A.B.IAgedFactoryFeature_X")] { [method_name("CreateIt")] Aged(Int32 n); } };
 }''', "test")
     text = m.make(["inspectable.idl"]); flat = re.sub(r"\s+", " ", text)
     for want in ["enum Kind { None, All = 0xFFFFFFFF };", "delegate HRESULT Told([in] IInspectable* sender, [in] A.B.Thing* e);", "uuid(11111111-2222-3333-4444-555555555555), exclusiveto(A.B.Thing)] interface IThing : IInspectable",
@@ -380,7 +393,9 @@ namespace A.B {
                  "HRESULT CreateInstance([in] IInspectable* baseInterface, [out] IInspectable** innerInterface, [out, retval] A.B.Thing** instance);", "composable(A.B.IThingFactory, public,", "composable(A.B.IBaseFactory, protected,",
                  "interface IBaseFactory : IInspectable { }", "runtimeclass Thing : A.B.Base { [default] interface A.B.IThing; [protected] interface A.B.IThingProtected; interface A.B.IThingOverrides; interface A.B.IThingFeature_X; }",
                  "HRESULT CreateInstance([in] HSTRING s, [out, retval] A.B.Closed** instance);", "activatable(A.B.WinUIContract, 1.0), activatable(A.B.IClosedFactory,", "HRESULT Sides([out] UINT32* resultSize, [out, size_is(, *resultSize), retval] INT32** result);",
-                 "interface Windows.Foundation.Collections.IIterator<A.B.Thing*>;", "interface IShape : IInspectable requires A.B.IOther", "static(A.B.IToolsStatics, A.B.WinUIContract, 1.0)] runtimeclass Tools { }"]:
+                 "interface Windows.Foundation.Collections.IIterator<A.B.Thing*>;", "interface IShape : IInspectable requires A.B.IOther", "static(A.B.IToolsStatics, A.B.WinUIContract, 1.0)] runtimeclass Tools { }",
+                 "interface IAged2 : IInspectable { [propget] HRESULT Two(", "interface IAged3 : IInspectable { [propget] HRESULT Four(", "HRESULT AlsoFour([in] INT32 value); }", "interface IAgedStatics2 : IInspectable { HRESULT Fourth(); }",
+                 "interface IAgedFeature_X : IInspectable { }", "interface IAgedFactory : IInspectable { }", "interface IAgedFactoryFeature_X : IInspectable { HRESULT CreateIt("]:
         assert want in flat, f"not there: {want}\n{text}"
     assert "ITools " not in flat
     assert text.count("  interface Windows.Foundation.EventHandler<IInspectable*>;") == 1, "declared twice: widl only finishes the last one"

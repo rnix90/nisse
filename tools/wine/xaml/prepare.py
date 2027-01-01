@@ -7,9 +7,12 @@
 import json, os, re, shutil, sys
 
 # headers whose content lies in the toolkit's one big header
-TOOLKIT = """windows.ui.xaml.controls.controls windows.ui.xaml.controls.controls2 windows.ui.xaml.coretypes windows.ui.xaml.coretypes2 windows.ui.xaml.controls windows.ui.xaml.controls.primitives
+TOOLKIT = """windows.ui.xaml.private windows.ui.xaml.phone windows.ui.dispatching windows.ui.composition.experimental windows.ui.xaml.controls.controls windows.ui.xaml.controls.controls2 windows.ui.xaml.coretypes windows.ui.xaml.coretypes2 windows.ui.xaml.controls windows.ui.xaml.controls.primitives
 windows.ui.xaml.input windows.ui.xaml.media windows.ui.xaml.data windows.ui.xaml.markup windows.ui.xaml.automation windows.ui.content windows.ui.windowing windows.ui.input.dragdrop
 windows.ui.composition.systembackdrops microsoft.windows.applicationmodel.resources windows.ui.text""".split()
+
+# what mingw-w64 lacks and Wine has
+FROM_WINE = {"roerrorapi.h", "rometadataresolution.h", "ctffunc.h", "xamlom.h", "dispatcherqueue.h", "windowscontracts.h"}
 
 
 def same_path(base, path):
@@ -71,6 +74,24 @@ def one_reference(text):
     a = text.rindex("/****", 0, m); b = text.index("/****", text.index(" */", a)); return text[:a] + text[b:]
 
 
+def once_each(text):
+    """Windows.UI.Text and Microsoft.UI.Text were two namespaces and are one now: the second line goes, but keeps its number"""
+    seen = {}; out = []
+    for line in text.split("\n"):
+        m = re.fullmatch(r"(\s+)(Windows_UI_(?:Text|Input|Xaml_Interop))( = \w+)?,(.*)", line.rstrip("\r"))
+        if m:
+            seen[m[2]] = seen.get(m[2], 0) + 1
+            if seen[m[2]] > 1: line = f"{m[1]}{m[2]}_2{m[3] or ''},{m[4]}"
+        out.append(line)
+    return "\n".join(out)
+
+
+def sized(text, flags):
+    """the core names enums before they are described, which needs their size; Microsoft's headers say it, those of widl do not"""
+    def one(m): return f"{m[1]}enum {m[2]} : {'unsigned ' if m[2] in flags else ''}int {{{m[3].replace('= -1', '= 0xffffffff') if m[2] in flags else m[3]}}};" + (f"\n{m[1]}NISSE_FLAGS({m[2]})" if m[2] in flags else "")
+    return re.sub(r"(?m)^([ \t]+)enum (\w+) \{([^}]*)\};", one, text)
+
+
 def overlay(roots):
     def node(p):
         out = []
@@ -85,14 +106,22 @@ def overlay(roots):
 
 def main(work, wine, build, mingw):
     winc = work + "/winc"; shutil.rmtree(winc, ignore_errors=True); os.makedirs(winc)
+    flags = set()
+    for f in os.listdir(work + "/win/dxaml/xcp/inc/fwd"): flags |= set(re.findall(r"enum (?:class )?(\w+)\s*:\s*unsigned int;", open(f"{work}/win/dxaml/xcp/inc/fwd/{f}", encoding="utf-8-sig").read()))
+    for top, _, files in [*os.walk(work + "/win/dxaml"), *os.walk(wine)]:
+        for f in files:
+            if f.lower().endswith(".idl"): flags |= set(re.findall(r"(?:\[\s*flags|flags\s*\])[^;{}]*?\benum (\w+)", open(f"{top}/{f}", encoding="utf-8-sig", errors="replace").read()))
+    for f in ("windows-more.idl", "seam.idl"): flags |= set(re.findall(r"\[flags\][^;{}]*?\benum (\w+)", open(f"{work}/{f}").read()))
     for folder in (wine + "/include", build + "/include", work + "/gen"):
         for f in os.listdir(folder):
-            if f.endswith(".h") and (folder.endswith("/gen") or f.startswith("windows.")) and f != "windows.h":
-                open(f"{winc}/{f}", "w").write(one_reference(open(f"{folder}/{f}", errors="replace").read()))
+            if f.endswith(".h") and (folder.endswith("/gen") or f.startswith("windows.") or f in FROM_WINE) and f != "windows.h":
+                open(f"{winc}/{f}", "w").write(sized(one_reference(open(f"{folder}/{f}", errors="replace").read()), flags))
     for name in TOOLKIT:
         if not os.path.exists(f"{winc}/{name}.h"): open(f"{winc}/{name}.h", "w").write("#include <windows.ui.xaml.h>\n")
     open(winc + "/Microsoft-Windows-XAML-ETWEvents.h", "w").write(events(work + "/win/dxaml/xcp/plat/win/desktop/Microsoft-Windows-XAML-ETW.man"))
     open(winc + "/xcpwin.tmh", "w").write(WPP)
+    open(winc + "/windows.foundation.declarations.h", "w").write("#include <windows.ui.xaml.h>\n")
+    f = work + "/win/dxaml/xcp/components/metadata/inc/Indexes.g.h"; open(f + ".new", "w").write(once_each(open(f, encoding="utf-8-sig").read())); os.replace(f + ".new", f)
     print("paths spelled anew:", fix_case(work + "/win"))
     json.dump(overlay([f"{work}/{x}" for x in ("win", "compat", "winc", "wil")] + [mingw + "/x86_64-w64-mingw32/include"]), open(work + "/vfs2.yaml", "w"))
 
