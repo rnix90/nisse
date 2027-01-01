@@ -22,6 +22,12 @@ assert gap.worse((["a", "b"], ["a.c:99: Test failed: got 0x2f"]), old) == []
 assert gap.worse((["a", "b"], ["a.c:99: Test failed: got 0x2f"] * 2), old)
 assert gap.worse((["a"], []), old) == ["b: did not run"]
 assert gap.worse(None, old)
+assert gap.foreign(b"a\nJos\xc3\xa9\nb", b"Jos\xc3\xa9\r\n") == [] and gap.foreign(b"caf\xc3\xa9", b"x")
+assert gap.without(["Foo: 1", "  Foo(2): 1", "Foo2: 1", "Bar: Foo"], ["Foo"]) == ["Foo2: 1", "Bar: Foo"]
+D = "diff --git a/dlls/x/tests/y.c b/dlls/x/tests/y.c\n--- a/dlls/x/tests/y.c\n+++ b/dlls/x/tests/y.c\n@@ -1,3 +1,3 @@\n"
+assert gap.rewritten(D + "-    todo_wine\n+    ok(1);\n") == [] and gap.rewritten(D + "-    todo_wine_if(a)\n") == []
+assert gap.rewritten(D + "-    ok(x);\n+    ok(1);\n") == ["dlls/x/tests/y.c"]
+assert gap.rewritten(D + "+    ok(1);\ndiff --git a/dlls/x/x.c b/dlls/x/x.c\n--- a/dlls/x/x.c\n+++ b/dlls/x/x.c\n@@ -1 +0 @@\n-old\n") == []
 c = oracle.config("X")
 for w in ("<Networking>Disable<", "<ClipboardRedirection>Disable<", "<AudioInput>Disable<", "<VideoInput>Disable<"): assert w in c, w
 assert c.count("<HostFolder>") == 1

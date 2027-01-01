@@ -8,9 +8,9 @@
   gap.py ask T [-lLIB ...]     build work/T/T.c for 64 and 32 bits and show what real Windows answers (in the Sandbox)
   gap.py freeze N T [-lLIB...] the test is ready: ask Windows twice, see that today's Wine answers otherwise, and fix the test for good
                                (T_b is the second test of a task, made after the patch: it has to show a fault that is still there)
-  gap.py try N T               run the fixed test on your lane's Wine and compare it with Windows
+  gap.py try N T [NAME...]     run the fixed test on your lane's Wine and compare it with Windows, without the lines of functions NAME
   gap.py build N DLL...        build these DLLs for 64 and 32 bits (names as the folders in dlls/)
-  gap.py check N T             everything a patch must pass
+  gap.py check N T SEAL [NAME...]  everything a patch must pass; NAME: functions of the group that are left out on purpose
 """
 import base64, difflib, hashlib, json, os, re, subprocess, sys
 from collections import Counter
@@ -55,8 +55,19 @@ def fetch(n, p):
 
 def store(n, p, b):
     if KEPT.match(path(p)): sys.exit(f"{p} is kept from bulk work")
-    if not b.isascii(): sys.exit("ASCII only")
+    bad = foreign(b, ssh(f"cat ~/gaps/lane{int(n)}/tree/wine/{p} 2>/dev/null")[1])
+    if bad: sys.exit("ASCII only: " + repr(bad[0][:80]))
     f = f"~/gaps/lane{int(n)}/tree/wine/{p}"; rc, _, err = ssh(f"mkdir -p $(dirname {f}) && cat > {f}", b.replace(b"\r\n", b"\n")); print(err or "written"); return rc
+
+
+def foreign(new, old):
+    """Lines that are not ASCII and were not in the file before; names of authors stay as they are."""
+    had = set(old.replace(b"\r\n", b"\n").split(b"\n")); return [l for l in new.replace(b"\r\n", b"\n").split(b"\n") if not l.isascii() and l not in had]
+
+
+def without(lines, left):
+    """Lines of an answer without those of functions that were left out on purpose; a line starts with the name of its function."""
+    return [l for l in lines if not any(re.match(re.escape(f) + r"(?![A-Za-z0-9_])", l.strip()) for f in left)]
 
 
 def swap(n, p, old, new):
@@ -112,15 +123,14 @@ def wine(n, t, exes):
     return out
 
 
-def compare(n, t, loud=True):
+def compare(n, t, left=()):
     d = os.path.join(FROZEN, t); exes = {b: read(os.path.join(d, b + ".exe.b64")) for b in BITS}
     got = wine(n, t, {b: base64.b64decode(e) for b, e in exes.items()}); bad = 0
     for b in BITS:
-        code, out = got[b]; diff = list(difflib.unified_diff(text(read(os.path.join(d, b + ".win"))).splitlines(), out.splitlines(), "Windows", "Wine", lineterm="", n=1))
+        code, out = got[b]; diff = list(difflib.unified_diff(without(text(read(os.path.join(d, b + ".win"))).splitlines(), left), without(out.splitlines(), left), "Windows", "Wine", lineterm="", n=1))
         if code != "0" or diff:
-            bad = 1
-            if loud: print(f"[{b} bits] ended with {code}"); print("\n".join(diff)[:5000])
-    if loud and not bad: print("SAME AS WINDOWS, 64 and 32 bits")
+            bad = 1; print(f"[{b} bits] ended with {code}"); print("\n".join(diff)[:5000])
+    if not bad: print("SAME AS WINDOWS, 64 and 32 bits" + (", without " + ", ".join(left) if left else ""))
     return bad
 
 
@@ -144,7 +154,8 @@ def seal(t):
 
 
 def changed(n):
-    _, diff = lane(n, "git add -AN . && git diff start")
+    rc, diff = lane(n, "git add -AN . && git diff start")
+    if rc: sys.exit(f"git did not answer, is another command at work in this lane?\n{diff[-400:]}")
     return sorted(set(re.findall(r"^(?:\+\+\+ b|--- a)/(.*)$", diff, re.M))), diff
 
 
@@ -173,17 +184,22 @@ def worse(now, old):
     return [f"{u}: did not run" for u in old["units"] if u not in now[0]] + list(Counter(map(plain, now[1])) - Counter(old["fails"]))
 
 
-def check(n, t, want=None):
+def rewritten(diff):
+    """Files of Wine's own tests that lose lines. Taking away a todo_wine is fine: the case works now, and a failure would show."""
+    return [f for f, body in re.findall(r"^\+\+\+ b/(\S*/tests/\S*)\n(.*?)(?=^diff --git|\Z)", diff, re.M | re.S) if re.search(r"^-(?!\s*todo_wine(_if\(.*\))?\s*$)", body, re.M)]
+
+
+def check(n, t, want=None, *left):
     bad = []; files, diff = changed(n)
     if want and seal(t) != want: bad.append("the fixed test is not the one that was sealed")
     if not files: bad.append("nothing was changed")
     bad += [f"{f} is kept from bulk work" for f in files if KEPT.match(f)]
     bad += [f"not ASCII: {l[:80]}" for l in diff.splitlines() if l.startswith("+") and not l.isascii()][:5]
-    bad += [f"{f}: a change in Wine's own tests is allowed only as an addition" for f in files if "/tests/" in f and re.search(r"^-[^-]", diff.split(f"b/{f}\n", 1)[-1].split("\ndiff --git", 1)[0], re.M)]
+    bad += [f"{f}: a change in Wine's own tests is allowed only as an addition" for f in rewritten(diff)]
     dlls = sorted({m.group(1) for f in files if (m := re.match(r"dlls/([^/]+)/", f))})
     if dlls and build(n, dlls): bad.append("it does not build")
     elif dlls:
-        if compare(n, t): bad.append("answers differ from Windows")
+        if compare(n, t, left): bad.append("answers differ from Windows")
         for d in dlls:
             key = os.path.join(BASE, d + ".json")
             if not os.path.exists(key): bad.append(f"no starting measurement for {d}; say so in your report"); continue
@@ -210,9 +226,9 @@ def main(a):
     if c == "swap": return swap(*a[:4])
     if c == "ask": return ask(name(a[0]), a[1:])
     if c == "freeze": return freeze(a[0], name(a[1]), a[2:])
-    if c == "try": return compare(a[0], name(a[1]))
+    if c == "try": return compare(a[0], name(a[1]), a[2:])
     if c == "build": return build(a[0], a[1:])
-    if c == "check": return check(a[0], name(a[1]), *a[2:3])
+    if c == "check": return check(a[0], name(a[1]), *a[2:])
     if c == "baseline": baseline(a[0], a[1:]); return 0
     sys.exit(__doc__)
 
