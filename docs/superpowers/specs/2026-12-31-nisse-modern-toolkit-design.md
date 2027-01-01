@@ -88,3 +88,26 @@ lights of memory and mainboard). **Not tested:** a real device of Corsair; the t
 can steer a real device without them is not known; asked in `docs/planning/OVERNIGHT-QUESTIONS.md`, going on until answered, because the toolkit serves other programs as well.
 
 This was version 4 from its whole package. The small installer that Corsair offers now still needs the toolkit: steps 2 to 5.
+
+**2027-01-01, step 2, done: the whole core is built and linked** (`tools/wine/xaml/cmake`). 1,619 objects and 27 shared headers become one `Windows.UI.Xaml.dll` (68 MB, 41 MB without names), with nothing in it that is not open.
+It loads in nisse's Wine and on Windows, hands out its factories, and refuses a brush on a thread without the toolkit with the number Windows gives (8001010e). Checked with `tests/first.cpp`, side by side with Windows' own. That it
+builds says nothing about whether it draws: much of what follows is a placeholder that says "not there".
+
+What the parts that are not open gave, and what stands in their place now (all in `compat` and `seam.idl`, written from public reference and from how the core calls them):
+
+| Part | Now | Real in |
+|---|---|---|
+| Line services (`Ptls6`), which break text into lines | a placeholder; nisse writes its own line maker over DirectWrite | step 4 |
+| Composition beyond what Windows describes, and its helpers | types from nisse's Wine plus one interface of nisse's own (`INisseCompositor`) | step 4, in the engine |
+| Islands, input sources, the queue, windows (`Microsoft.UI.Content`, `.Input`, `.Dispatching`, `.Windowing`) | described in `seam.idl`, on the Windows.UI side where that has the same | step 4 |
+| DirectManipulation (touch scrolling) | the public description; the helper is a placeholder | step 4 |
+| The rich edit's private messages and hosts | nisse's own numbers; needs the same in the engine | step 4 |
+| About 45 small functions, WRL, ATL and trace headers | written anew; WRL tested against the reference on Windows and Wine | done |
+| The list of texts and the theme files (`.mui`, `resources`) | not built yet | step 4 |
+
+Not built: the controls for phones, which are a library of their own (`Windows.UI.Xaml.Phone`), and AppAnalysis, a tool for developers.
+
+**2027-01-01, step 3, how:** Windows' interfaces were compared with WinUI's member by member (2,133 of them). 1,108 are the same. 157 have all members of Windows and more, or another order: with Windows' members first and in its order the
+same object serves both, so nothing has to be translated. 370 are later versions (`I...2` and on) whose members WinUI has in its first version: for these small forwarders can be made by the generator, as WinUI does for its own. About 36
+need work one by one (the largest are `IControl`, `IApplication` and `IWindow`), 62 are empty, and 400 are not in WinUI at all: ink, maps, the old media player, and controls that the WinUI 2 library also has.
+What a program makes and the toolkit calls (`I...Overrides`) must not ask for more than Windows does, so those with more members are kept apart.
