@@ -70,3 +70,7 @@ newer versions of .NET or are made from their names. Left out: transactions betw
 What it needed on the way, all for every program: overlapped calls (Mono 0023), sets of performance counters (0024), sections of settings with collections (0025), what a program may do (0026), extended protection (0027),
 `CriticalHandle` (0028), and `HttpListener` with the numbers of Windows (0030); in Wine, parts of messages and callbacks that wait for each other (0070). Checked against Windows with eight new programs in `tools/wine/tests/net`
 (`pipeservice`, `services`, `overlap`, `counterset`, `cfgread`, `trust`, `critical`, `listen`): all the same in the workshop. Next: the packages, and the installer of iCUE 4 again.
+
+**2026-12-31, step 2, what is missing** (`tools/wine/xaml/missing_headers.py`). The 5,415 files of the core include 150 headers that are neither open nor in llvm-mingw. About a third are only the list of controls for phones.
+Those that matter are few: `Microsoft.UI.Composition` (23 files, and its helpers), `.Input` (10), `.Content` (8), `.Dispatching` and `.Windowing` (3 each), the core window (10), DirectManipulation (9) and resources (4).
+The old toolkit used the `Windows.UI` side of the same things, so these headers can point there.
