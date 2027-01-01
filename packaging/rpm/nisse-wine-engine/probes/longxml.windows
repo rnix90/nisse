@@ -1,0 +1,8 @@
+utf-16, short: 0x1, 11 elements, 10 attributes, 40 right characters, line 12, 3
+utf-16, long: 0x1, 401 elements, 400 attributes, 1600 right characters, line 402, 3
+utf-16, very long: 0x1, 3001 elements, 3000 attributes, 12000 right characters, line 3002, 3
+utf-16 without a mark, long: 0x1, 401 elements, 400 attributes, 1600 right characters, line 402, 3
+utf-8, long: 0x1, 401 elements, 400 attributes, 1600 right characters, line 402, 3
+utf-8, two bytes each: 0x1, 1001 elements, 1000 attributes, 5000 right characters, line 1002, 3
+utf-8, three bytes each: 0x1, 1001 elements, 1000 attributes, 4000 right characters, line 1002, 3
+utf-8, four bytes each: 0x1, 1001 elements, 1000 attributes, 6000 right characters, line 1002, 3

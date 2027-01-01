@@ -16,3 +16,15 @@ extern "C" HINSTANCE WINAPI LoadMUILibrary(LPCWSTR file, DWORD names, LANGID)
     return dll ? dll : LoadLibraryExW(file, nullptr, how);
 }
 extern "C" BOOL WINAPI FreeMUILibrary(HMODULE dll) { return FreeLibrary(dll); }
+
+// A page that XamlReader could not read, line by line, to whoever watches the program (fixes.py puts the call in)
+extern "C" void NisseReportPage(const WCHAR* page)
+{
+    OutputDebugStringW(L"XamlReader could not read this page:");
+    for (unsigned number = 1; page && *page; number++)
+    {
+        size_t length = wcscspn(page, L"\n"); WCHAR line[260];
+        swprintf_s(line, 260, L"%4u %.240ls", number, std::wstring(page, length && page[length - 1] == L'\r' ? length - 1 : length).c_str());
+        OutputDebugStringW(line); page += length + (page[length] != 0);
+    }
+}

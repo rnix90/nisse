@@ -108,6 +108,13 @@ FIXES = [
     (P + "dxaml/lib/WindowsXamlManager_Partial.cpp", "    IFC_RETURN(dispatcherQueueStatics->GetForCurrentThread(&m_dispatcherQueue));\n    if (!m_dispatcherQueue)\n    {\n",
      "    IFC_RETURN(dispatcherQueueStatics->GetForCurrentThread(&m_dispatcherQueue));\n    if (!m_dispatcherQueue)\n    {\n        static thread_local wrl::ComPtr<ABI::Windows::System::IDispatcherQueueController> ours;    // until the thread ends\n"
      "        IFC_RETURN(NisseQueueOnThisThread(ours.ReleaseAndGetAddressOf()));\n        IFC_RETURN(dispatcherQueueStatics->GetForCurrentThread(&m_dispatcherQueue));\n    }\n    if (!m_dispatcherQueue)\n    {\n", 1),
+    # in Windows a desktop program's thread gets a CoreWindow with the toolkit, and its controls hand out that window's dispatcher
+    (P + "dxaml/lib/DXamlCore.cpp", "    IFC(RegisterVisualDiagnosticsPort());\n\n    m_state = DXamlCore::Initialized;\n",
+     "    IFC(RegisterVisualDiagnosticsPort());\n\n    if (wrl::ComPtr<IInspectable> window; SUCCEEDED(NisseWindowOfThread(window.GetAddressOf())))\n    {\n"
+     "        wrl::ComPtr<wuc::ICoreWindow> coreWindow;\n        IFC(window.As(&coreWindow));\n        ReleaseInterface(m_pDispatcher);\n"
+     "        IFC(coreWindow->get_Dispatcher(&m_pDispatcher));\n    }\n\n    m_state = DXamlCore::Initialized;\n", 1),
+    (P + "dxaml/lib/DXamlCore.cpp", "    ReleaseInterface(m_pControl);\n\n    RemoveAutoHideScrollBarsChangedHandler();\n",
+     "    ReleaseInterface(m_pControl);\n    ReleaseInterface(m_pDispatcher);\n\n    RemoveAutoHideScrollBarsChangedHandler();\n", 1),
     # nisse's own islands and input are in the toolkit itself (compat/content)
     *[(P + f, re.compile(r"inputModule\.reset\(LoadLibraryExWAbs\(L\"Windows\.UI\.Input\.dll\".*?\);\n", re.S), "", 1) for f in ("core/core/elements/SwapChainPanel.cpp", "dxaml/lib/InputSiteAdapter.cpp")],
     *[(P + f, re.compile(r"ASSERT\(inputModule != nullptr.*?\);\n", re.S), "", 1) for f in ("core/core/elements/SwapChainPanel.cpp", "dxaml/lib/InputSiteAdapter.cpp")],
@@ -139,6 +146,10 @@ FIXES = [
     # the controls that are in a library of their own: what the core does not know of a type it asks there
     (P + "components/ExtMetadataProvider/XamlLibMetadataProvider.cpp", "XAML_ABI_NAMESPACE_BEGIN namespace", 'extern "C" HRESULT WINAPI NisseControlsType(HSTRING name, ABI::Windows::UI::Xaml::Markup::IXamlType** type); // compat/content/controls.cpp\n\nXAML_ABI_NAMESPACE_BEGIN namespace', 1),
     (P + "components/ExtMetadataProvider/XamlLibMetadataProvider.cpp", "        *value = xamlType.Detach();\n\n        return S_OK;\n", "        if (!xamlType) IFC_RETURN(NisseControlsType(fullName, &xamlType));\n        *value = xamlType.Detach();\n\n        return S_OK;\n", 1),
+    # a page that cannot be read says so to whoever watches the program (Windows gives the same words to RoOriginateError): the page, and what is wrong with it
+    (P + "dxaml/lib/XamlReader.cpp", "    if (FAILED(hr))\n    {\n", "    if (FAILED(hr))\n    {\n        NisseReportPage(pszStrXaml);\n", 2),
+    (P + "dxaml/lib/XamlReader.cpp", "using namespace DirectUI;\n", "using namespace DirectUI;\nextern \"C\" void NisseReportPage(const WCHAR* page); // compat/rest.cpp\n", 1),
+    (P + "core/error/ErrorService.cpp", "    IFC_RETURN(AddError(hrToOriginate, pParserError));\n", "    { xstring_ptr words; WCHAR line[600]; (void)pParserError->GetErrorMessage(&words); swprintf_s(line, 600, L\"XAML, line %u, character %u: error %u %ls (%ls %ls)\", uLineNumber, uCharPosition, iErrorCode, words.GetBuffer(), strXmlElement.GetBuffer(), strXmlAttribute.GetBuffer()); OutputDebugStringW(line); }\n    IFC_RETURN(AddError(hrToOriginate, pParserError));\n", 1),
     # in Windows the program places the island and shows it; until then it is hidden and has no size, and no dialog tabs into it by itself
     (P + "dxaml/lib/DesktopWindowXamlSource_Partial.cpp", re.compile(r"    // Show and resize the bridge to fill the main window\.\n    RECT rcClient;.*?\n    }\n.*?\n    }\n", re.S), "", 1),
     (P + "dxaml/lib/DesktopWindowXamlSource_Partial.cpp", "\n    InstallBridgeDialogSupport();\n", "\n", 1),

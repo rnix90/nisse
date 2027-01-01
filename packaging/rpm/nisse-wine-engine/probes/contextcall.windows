@@ -1,0 +1,20 @@
+from an apartment of one thread
+  back at home 1, apartment 3, what was given 7
+  no reentry 00000000
+  back at home 1, apartment 3, what was given 7
+  callback 00000000
+  back at home 1, apartment 3, what was given 8
+  an error of its own 80040007
+  back at home 1, apartment 3, what was given 7
+  asked for here 00000000
+  worker done 1
+from the multithreaded apartment
+  back at home 0, apartment 1, what was given 7
+  no reentry 00000000
+  back at home 0, apartment 1, what was given 7
+  callback 00000000
+  back at home 0, apartment 1, what was given 8
+  an error of its own 80040007
+  back at home 0, apartment 1, what was given 7
+  asked for here 00000000
+  worker done 1

@@ -15,7 +15,7 @@ AutoReqProv:    no
 
 Name:           nisse-dxvk
 Version:        3.2.1
-Release:        3%{?dist}.nisse1
+Release:        4%{?dist}.nisse1
 Summary:        Direct3D for Windows programs on nisse's Wine
 License:        Zlib AND MIT AND Apache-2.0
 URL:            https://github.com/doitsujin/dxvk
@@ -28,6 +28,7 @@ Source5:        dxbc-spirv-headers-%{c_spirv2}.tar.gz
 Patch1:         0001-dxgi-d3d11-swap-chains-for-composition.patch
 Patch2:         0002-dxgi-swap-chains-for-the-handle-of-a-composition-surface.patch
 Patch3:         0003-dxgi-the-vertical-blank-in-the-beat-of-the-desktop.patch
+Patch4:         0004-dxvk-no-time-limit-for-a-software-device.patch
 BuildArch:      noarch
 ExclusiveArch:  x86_64 noarch
 
@@ -86,6 +87,9 @@ cp subprojects/dxbc-spirv/LICENSE licenses/LICENSE.dxbc-spirv
 %{_datadir}/nisse/wine/dxvk
 
 %changelog
+* Fri Jan 01 2027 Bert <266182601+rnix90@users.noreply.github.com> - 3.2.1-4
+- Windows of programs do not stay black on computers without a graphics card (N-927t)
+
 * Wed Dec 30 2026 Bert <266182601+rnix90@users.noreply.github.com> - 3.2.1-3
 - Programs that wait for the display wait as long as they should (N-927q)
 

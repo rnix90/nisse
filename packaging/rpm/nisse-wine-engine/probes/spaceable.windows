@@ -1,0 +1,325 @@
+english
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 0)
+  0061: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  0062: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  0020: more 0 to 0, less 0, priorities 2 2, rest 1, ends 0 1
+  0031: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  002c: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  002d: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  2003: more 0 to 0, less 0, priorities 0 0, rest 0, ends 0 1
+  002e: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  00a0: more 0 to 0, less 0, priorities 2 2, rest 1, ends 0 1
+  007a: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+spaces
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 0)
+  0061: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 1)
+  000a: more 0 to 0, less 0, priorities 2 2, rest 1, ends 0 1
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 0)
+  0062: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 1)
+  000d: more 0 to 0, less 0, priorities 2 2, rest 1, ends 0 1
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 0)
+  0063: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 1)
+  0085: more 0 to 0, less 0, priorities 2 2, rest 1, ends 0 1
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 0)
+  0064: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  (caret 0, dividers 1, discrete 0, block 0, spread 0, connected 1, cursive 0, filler 1680, shapes 0)
+  1680: more 0 to 0, less 0, priorities 2 2, rest 1, ends 0 1
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 0)
+  0065: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  2000: more 0 to 0, less 0, priorities 0 0, rest 0, ends 0 1
+  0066: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  2007: more 0 to 0, less 0, priorities 0 0, rest 0, ends 0 1
+  0067: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  2009: more 0 to 0, less 0, priorities 0 0, rest 0, ends 0 1
+  0068: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  200a: more 0 to 0, less 0, priorities 0 0, rest 0, ends 0 1
+  0069: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 1)
+  2028: more 0 to 0, less 0, priorities 2 2, rest 1, ends 0 1
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 0)
+  006a: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 1)
+  2029: more 0 to 0, less 0, priorities 2 2, rest 1, ends 0 1
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 0)
+  006b: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  202f: more 0 to 0, less 0, priorities 2 2, rest 1, ends 0 1
+  006c: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  205f: more 0 to 0, less 0, priorities 2 2, rest 1, ends 0 1
+  006d: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  3000: more 0 to 0, less 0, priorities 0 2, rest 0, ends 0 1
+  006e: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 1)
+  feff: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 0)
+  006f: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 1)
+  2060: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 0)
+  0070: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 1)
+  0001: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+controls
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 0)
+  0061: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 1)
+  0009: more 0 to 0, less 0, priorities 2 2, rest 1, ends 0 1
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 0)
+  0062: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 1)
+  200b: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  (caret 0, dividers 0, discrete 0, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 0)
+  200c: more 0 to 0, less 0, priorities 0 0, rest 0, ends 1 1
+  200d: more 0 to 0, less 0, priorities 0 0, rest 0, ends 1 1
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 1)
+  00ad: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 0)
+  0063: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+greek
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 0)
+  03b1: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  03b2: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  0020: more 0 to 0, less 0, priorities 2 2, rest 1, ends 0 1
+accent
+  (caret 0, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 0)
+  0065: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  0301: more 0 to 0, less 0, priorities 0 0, rest 0, ends 1 1
+  0078: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+hebrew
+  (caret 1, dividers 1, discrete 1, block 0, spread 0, connected 0, cursive 0, filler 20, shapes 0)
+  05e9: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  05b8: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  05dc: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  0020: more 0 to 0, less 0, priorities 2 2, rest 1, ends 0 1
+  05d5: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+arabic
+  (caret 0, dividers 1, discrete 0, block 0, spread 0, connected 1, cursive 1, filler 640, shapes 0)
+  0645: more 0 to 0, less 0, priorities 0 0, rest 0, ends 1 1
+  0631: more 0 to 0, less 0, priorities 0 0, rest 0, ends 1 1
+  0640: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  062d: more 0 to 0, less 0, priorities 0 0, rest 0, ends 1 1
+  0020: more 0 to 0, less 0, priorities 2 2, rest 1, ends 0 1
+  0628: more 0 to 0, less 0, priorities 0 0, rest 0, ends 1 1
+thai
+  (caret 1, dividers 0, discrete 1, block 0, spread 1, connected 0, cursive 0, filler 20, shapes 0)
+  0e01: more 0 to 0, less 0, priorities 2 2, rest 1, ends 1 1
+  0e33: more 0 to 0, less 0, priorities 2 2, rest 1, ends 1 1
+  0e19: more 0 to 0, less 0, priorities 2 2, rest 1, ends 1 1
+  0020: more 0 to 0, less 0, priorities 2 2, rest 1, ends 0 1
+  0e01: more 0 to 0, less 0, priorities 2 2, rest 1, ends 1 1
+  0e34: more 0 to 0, less 0, priorities 2 2, rest 1, ends 1 1
+hindi
+  (caret 1, dividers 1, discrete 0, block 0, spread 0, connected 1, cursive 0, filler 20, shapes 0)
+  0915: more 0 to 0, less 0, priorities 0 0, rest 0, ends 1 1
+  093f: more 0 to 0, less 0, priorities 0 0, rest 0, ends 1 1
+  0020: more 0 to 0, less 0, priorities 2 2, rest 1, ends 0 1
+  0915: more 0 to 0, less 0, priorities 0 0, rest 0, ends 1 1
+chinese
+  (caret 0, dividers 0, discrete 1, block 1, spread 0, connected 0, cursive 0, filler 20, shapes 0)
+  4e2d: more 0 to 0, less 0, priorities 2 2, rest 1, ends 1 1
+  6587: more 0 to 0, less 0, priorities 2 2, rest 1, ends 1 1
+  3002: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  3000: more 0 to 0, less 0, priorities 0 2, rest 0, ends 0 1
+japanese
+  (caret 0, dividers 0, discrete 1, block 1, spread 0, connected 0, cursive 0, filler 20, shapes 0)
+  3042: more 0 to 0, less 0, priorities 2 2, rest 1, ends 1 1
+  (caret 0, dividers 0, discrete 1, block 1, spread 0, connected 0, cursive 0, filler 20, shapes 0)
+  30a2: more 0 to 0, less 0, priorities 2 2, rest 1, ends 1 1
+  3001: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+  ff08: more 0 to 0, less 0, priorities 3 2, rest 0, ends 1 1
+korean
+  (caret 1, dividers 1, discrete 1, block 1, spread 0, connected 0, cursive 0, filler 20, shapes 0)
+  d55c: more 0 to 0, less 0, priorities 2 2, rest 1, ends 1 1
+  ae00: more 0 to 0, less 0, priorities 2 2, rest 1, ends 1 1
+  0020: more 0 to 0, less 0, priorities 2 2, rest 1, ends 0 1
+english, with a font
+  0061: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  0062: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  0020: more 0 to 8, less 2.54297, priorities 2 2, rest 1, ends 0 1
+  0031: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  002c: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  002d: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  2003: more 0 to 0, less 0, priorities 0 0, rest 0, ends 0 1
+  002e: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  00a0: more 0 to 8, less 2.54297, priorities 2 2, rest 1, ends 0 1
+  007a: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+spaces, with a font
+  0061: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  000a: more 0 to 8, less 2.54297, priorities 2 2, rest 1, ends 0 1
+  0062: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  000d: more 0 to 8, less 2.54297, priorities 2 2, rest 1, ends 0 1
+  0063: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  0085: more 0 to 8, less 2.54297, priorities 2 2, rest 1, ends 0 1
+  0064: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  1680: more 0 to 8, less 2.54297, priorities 2 2, rest 1, ends 0 1
+  0065: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  2000: more 0 to 0, less 0, priorities 0 0, rest 0, ends 0 1
+  0066: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  2007: more 0 to 0, less 0, priorities 0 0, rest 0, ends 0 1
+  0067: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  2009: more 0 to 0, less 0, priorities 0 0, rest 0, ends 0 1
+  0068: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  200a: more 0 to 0, less 0, priorities 0 0, rest 0, ends 0 1
+  0069: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  2028: more 0 to 8, less 2.54297, priorities 2 2, rest 1, ends 0 1
+  006a: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  2029: more 0 to 8, less 2.54297, priorities 2 2, rest 1, ends 0 1
+  006b: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  202f: more 0 to 8, less 2.54297, priorities 2 2, rest 1, ends 0 1
+  006c: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  205f: more 0 to 8, less 2.54297, priorities 2 2, rest 1, ends 0 1
+  006d: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  3000: more 0 to 0, less 2.54297, priorities 0 2, rest 0, ends 0 1
+  006e: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  feff: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  006f: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  2060: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  0070: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  0001: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+controls, with a font
+  0061: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  0009: more 0 to 8, less 2.54297, priorities 2 2, rest 1, ends 0 1
+  0062: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  200b: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  200c: more 0 to 0, less 0, priorities 0 0, rest 0, ends 1 1
+  200d: more 0 to 0, less 0, priorities 0 0, rest 0, ends 1 1
+  00ad: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  0063: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+greek, with a font
+  03b1: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  03b2: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  0020: more 0 to 8, less 2.54297, priorities 2 2, rest 1, ends 0 1
+accent, with a font
+  0065: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  0301: more 0 to 0, less 0, priorities 0 0, rest 0, ends 1 1
+  0078: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+hebrew, with a font
+  05e9: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  05b8: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  05dc: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  0020: more 0 to 8, less 2.54297, priorities 2 2, rest 1, ends 0 1
+  05d5: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+arabic, with a font
+  0645: more 0 to 0, less 0, priorities 0 0, rest 0, ends 1 1
+  0631: more 0 to 0, less 0, priorities 0 0, rest 0, ends 1 1
+  0640: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  062d: more 0 to 0, less 0, priorities 0 0, rest 0, ends 1 1
+  0020: more 0 to 8, less 2.54297, priorities 2 2, rest 1, ends 0 1
+  0628: more 0 to 0, less 0, priorities 0 0, rest 0, ends 1 1
+thai, with a font
+  0e01: more 0 to 4, less 0.5, priorities 2 2, rest 1, ends 1 1
+  0e33: more 0 to 4, less 0.5, priorities 2 2, rest 1, ends 1 1
+  0e19: more 0 to 4, less 0.5, priorities 2 2, rest 1, ends 1 1
+  0020: more 0 to 8, less 2.54297, priorities 2 2, rest 1, ends 0 1
+  0e01: more 0 to 4, less 0.5, priorities 2 2, rest 1, ends 1 1
+  0e34: more 0 to 4, less 0.5, priorities 2 2, rest 1, ends 1 1
+hindi, with a font
+  0915: more 0 to 0, less 0, priorities 0 0, rest 0, ends 1 1
+  093f: more 0 to 0, less 0, priorities 0 0, rest 0, ends 1 1
+  0020: more 0 to 8, less 2.54297, priorities 2 2, rest 1, ends 0 1
+  0915: more 0 to 0, less 0, priorities 0 0, rest 0, ends 1 1
+chinese, with a font
+  4e2d: more 0 to 4, less 0.5, priorities 2 2, rest 1, ends 1 1
+  6587: more 0 to 4, less 0.5, priorities 2 2, rest 1, ends 1 1
+  3002: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  3000: more 0 to 0, less 2.54297, priorities 0 2, rest 0, ends 0 1
+japanese, with a font
+  3042: more 0 to 4, less 0.5, priorities 2 2, rest 1, ends 1 1
+  30a2: more 0 to 4, less 0.5, priorities 2 2, rest 1, ends 1 1
+  3001: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+  ff08: more 0 to 2, less 0.5, priorities 3 2, rest 0, ends 1 1
+korean, with a font
+  d55c: more 0 to 4, less 0.5, priorities 2 2, rest 1, ends 1 1
+  ae00: more 0 to 4, less 0.5, priorities 2 2, rest 1, ends 1 1
+  0020: more 0 to 8, less 2.54297, priorities 2 2, rest 1, ends 0 1
+kind 0 00000000: [0 0 0, 3 2, 0, 1 1] [0 0 0, 3 2, 0, 1 1] [0 0 0, 3 2, 0, 1 1]
+kind 1 00000000: [0 0 0, 3 2, 0, 1 1] [0 0 0, 2 2, 1, 0 1] [0 0 0, 3 2, 0, 1 1]
+kind 2 00000000: [0 0 0, 3 2, 0, 1 1] [0 0 0, 3 2, 0, 1 1] [0 0 0, 3 2, 0, 1 1]
+kind 3 00000000: [0 0 0, 3 2, 0, 1 1] [0 0 0, 0 0, 0, 0 0] [0 0 0, 3 2, 0, 1 1]
+kind 4 00000000: [0 0 0, 3 2, 0, 1 1] [0 0 0, 2 2, 1, 0 1] [0 0 0, 3 2, 0, 1 1]
+kind 5 00000000: [0 0 0, 3 2, 0, 1 1] [0 0 0, 0 0, 0, 0 0] [0 0 0, 3 2, 0, 1 1]
+kind 6 00000000: [0 0 0, 3 2, 0, 1 1] [0 0 0, 0 0, 0, 0 0] [0 0 0, 3 2, 0, 1 1]
+kind 7 00000000: [0 0 0, 3 2, 0, 1 1] [0 0 0, 0 0, 0, 0 0] [0 0 0, 3 2, 0, 1 1]
+kind 8 00000000: [0 0 0, 3 2, 0, 1 1] [0 0 0, 0 0, 0, 0 0] [0 0 0, 3 2, 0, 1 1]
+kind 9 00000000: [0 0 0, 3 2, 0, 1 1] [0 0 0, 0 0, 0, 0 0] [0 0 0, 3 2, 0, 1 1]
+kind 10 00000000: [0 0 0, 3 2, 0, 1 1] [0 0 0, 0 0, 0, 0 0] [0 0 0, 3 2, 0, 1 1]
+kind 11 00000000: [0 0 0, 3 2, 0, 1 1] [0 0 0, 0 0, 0, 0 0] [0 0 0, 3 2, 0, 1 1]
+kind 12 00000000: [0 0 0, 3 2, 0, 1 1] [0 0 0, 0 0, 0, 0 0] [0 0 0, 3 2, 0, 1 1]
+kind 13 00000000: [0 0 0, 3 2, 0, 1 1] [0 0 0, 0 0, 0, 0 0] [0 0 0, 3 2, 0, 1 1]
+kind 14 00000000: [0 0 0, 3 2, 0, 1 1] [0 0 0, 0 0, 0, 0 0] [0 0 0, 3 2, 0, 1 1]
+kind 15 00000000: [0 0 0, 3 2, 0, 1 1] [0 0 0, 0 0, 0, 0 0] [0 0 0, 3 2, 0, 1 1]
+inside a cluster 00000000: [0 0 0, 3 2, 0, 1 0] [0 0 0, 3 2, 0, 0 1] [0 0 0, 3 2, 0, 1 1]
+a mark 00000000: [0 0 0, 3 2, 0, 1 1] [0 0 0, 3 2, 0, 1 1] [0 0 0, 3 2, 0, 1 1]
+no width 00000000: [0 0 0, 3 2, 0, 1 1] [0 0 0, 0 0, 0, 0 0] [0 0 0, 3 2, 0, 1 1]
+  abc: 00000000 1 3, glyphs 1
+  f: 00000000 0 1, glyphs 0
+  fi: 00000000 0 2, glyphs 0
+  fox: 00000000 0 3, glyphs 0
+  AVA: 00000000 0 3, glyphs 0
+  A: 00000000 0 1, glyphs 0
+  o: 00000000 0 1, glyphs 0
+  hello world: 00000000 1 1, glyphs 1
+  The quick brown fox: 00000000 0 1, glyphs 0
+  123: 00000000 1 3, glyphs 1
+   : 00000000 1 1, glyphs 1
+  a b: 00000000 1 3, glyphs 1
+  ...: 00000000 1 3, glyphs 1
+  abcdefi: 00000000 1 4, glyphs 1
+  mnm: 00000000 1 1, glyphs 1
+  abc: 00000000 1 3, glyphs 1
+  (other): 00000000 0 1, glyphs 0
+  (other): 00000000 1 1, glyphs 1
+  (other): 00000000 1 1, glyphs 1
+  (other): 00000000 0 1, glyphs 0
+  e: 00000000 0 2, glyphs 0
+ a font nobody asked before:  abc: 00000000 1 3, glyphs 1
+where it stops
+ E<301>: 00000000 0 2
+ aE<301>: 00000000 1 1
+ aaE<301>z: 00000000 1 2
+ E<301>z: 00000000 0 2
+ a<610>: 00000000 0 2
+ ab<610>: 00000000 1 1
+ a<5d0>: 00000000 1 1
+ ab<5d0>: 00000000 1 2
+ a<5b8>: 00000000 0 2
+ ab<5b8>: 00000000 1 1
+ fE: 00000000 0 1
+ ffE: 00000000 0 2
+ f<301>E: 00000000 0 2
+ <5d0><5d1> a: 00000000 0 2
+ <301>a: 00000000 0 1
+ a<301>: 00000000 0 2
+ af: 00000000 1 1
+ aaf: 00000000 1 2
+ aif: 00000000 1 1
+  f: 00000000 1 1
+   f: 00000000 1 2
+ a<200d>: 00000000 0 2
+ ab<200d>c: 00000000 1 2
+ a<ad>b: 00000000 1 1
+ ab<ad>b: 00000000 1 2
+ a<2044>b: 00000000 1 3
+ ab<d835><dc00>: 00000000 1 2
+ a<d835><dc00>: 00000000 1 1
+ <d835><dc00>a: 00000000 0 2
+ a<93f>: 00000000 0 2
+ ab<93f>: 00000000 1 1
+ ab<915>: 00000000 1 2
+ ab<4e00>: 00000000 1 2
+ <4e00>a: 00000000 0 1
+ ab<fe0f>: 00000000 1 1
+ ab<20e3>: 00000000 1 1
+ ab<202d>: 00000000 1 2
+ a<202d>: 00000000 1 1
+ ab<3099>: 00000000 1 1
+ a<303f>: 00000000 1 1
+ ab<900>: 00000000 1 1
+ f  E: 00000000 0 1
+ ab<1100>: 00000000 1 2
+ ab<a66f>: 00000000 1 1
+ ab<fffd>: 00000000 1 2
+ ab<378>: 00000000 1 2
+ simple one by one:!"#$%&'()*+,_./0123456789:;<=>?@____E___I___MN____________[\]^_`abcd__gh____m__pq_stu____z{|}~

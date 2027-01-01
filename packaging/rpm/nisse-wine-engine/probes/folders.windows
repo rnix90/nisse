@@ -1,0 +1,218 @@
+== a folder by its path
+folder is Windows.Storage.StorageFolder: IStorageItem IStorageItem2 IStorageItemProperties IStorageItemProperties2 IStorageItemPropertiesWithProvider IStorageFolder IStorageFolder2 IStorageFolder3 Search::IStorageFolderQueryOperations IStorageFile(no) IStorageFile2(no) IStorageFilePropertiesWithAvailability(no) IRandomAccessStreamReference(no) IInputStreamReference(no) IRandomAccessStream(no) IInputStream(no) IOutputStream(no) IClosable(no) IContentTypeProvider(no) IRandomAccessStreamWithContentType(no) agile marshal
+folder: name 'nisse-folders-3024' path '<root>' attributes 10 file 0 folder 1 none 0 both 0 shown 'nisse-folders-3024' type 'File folder' relative id set
+  created a moment ago 1
+path <root>\: 'nisse-folders-3024' '<root>'
+path <root>\.: error 8007007b
+path <root>\..\nisse-folders-3024: 'nisse-folders-3024' '<root>\..\nisse-folders-3024'
+path <root>\none: error 80070002
+path : error 80070057
+path relative: error 80070057
+path C:: 'C:\' 'C:\'
+path C:\: 'C:\' 'C:\'
+path Z:\none\none: error 8007000f
+path \\?\<root>: error 800700a1
+path C:/Windows: error 800700a1
+path C:\Windows\win.ini: error 80070057
+path <root>\a|b: error 8007007b
+path <root>\a*: error 8007007b
+== when it answers
+class Windows.Foundation.IAsyncOperation`1<Windows.Storage.StorageFolder>, id 1, error 00000000
+status 1
+bad path: no error at once
+bad path: later 80070057 status 3
+== making files
+file is Windows.Storage.StorageFile: IStorageItem IStorageItem2 IStorageItemProperties IStorageItemProperties2 IStorageItemPropertiesWithProvider IStorageFolder(no) IStorageFolder2(no) IStorageFolder3(no) Search::IStorageFolderQueryOperations(no) IStorageFile IStorageFile2 IStorageFilePropertiesWithAvailability IRandomAccessStreamReference IInputStreamReference IRandomAccessStream(no) IInputStream(no) IOutputStream(no) IClosable(no) IContentTypeProvider(no) IRandomAccessStreamWithContentType(no) agile marshal
+file: name 'one.txt' path '<root>\one.txt' attributes 20 file 1 folder 0 none 0 both 0 shown 'one.txt' type 'Text Document' relative id set
+  created a moment ago 1
+type '.txt' content 'text/plain' available 1
+again: error 800700b7
+again fail: error 800700b7
+open: 'one.txt' 'hello'
+unique: 'one (2).txt'
+unique: 'one (3).txt'
+replace: 'ONE.TXT' ''
+option 9: fine
+name sub\deep.txt: 'deep.txt' path '<root>\sub\deep.txt' type '.txt' content 'text/plain'
+name : error 80070002
+name a|b: error 8007007b
+name a*: error 8007007b
+name ..\x.txt: error 80070057
+name C:\x.txt: error 8007007b
+name \x.txt: 'x.txt' path '<root>\\x.txt' type '.txt' content 'text/plain'
+name noending: 'noending' path '<root>\noending' type '' content ''
+name .hidden: '.hidden' path '<root>\.hidden' type '.hidden' content ''
+name two.part.gz: 'two.part.gz' path '<root>\two.part.gz' type '.gz' content 'application/x-gzip'
+name trail. : 'trail. ' path '<root>\trail. ' type '' content ''
+name con: 'con' path '<root>\con' type '' content ''
+content of a.exe: 'application/x-msdownload' shown 'a.exe'
+content of a.json: 'application/json' shown 'a.json'
+content of a.html: 'text/html' shown 'a.html'
+content of a.png: 'image/png' shown 'a.png'
+content of a.jpg: 'image/jpeg' shown 'a.jpg'
+content of a.zip: 'application/x-zip-compressed' shown 'a.zip'
+content of a.xml: 'text/xml' shown 'a.xml'
+content of a.nisse: '' shown 'a.nisse'
+content of a.PNG: 'image/png' shown 'a.PNG'
+content of a.pdf: '' shown 'a.pdf'
+content of a.mp3: 'audio/mpeg' shown 'a.mp3'
+== making folders
+provider 'computer' 'This PC'
+made: name 'made' path '<root>\made' attributes 10 file 0 folder 1 none 0 both 0 shown 'made' type 'File folder' relative id set
+  created a moment ago 1
+again: error 800700b7
+open: 'SUB'
+unique: 'sub (2)'
+replace: inner (none)
+deep: 'd2' '<root>\d1\d2'
+folder over file: error 80070057
+file over folder: error 80070005
+file over folder replace: error 80070005
+== finding
+file one.txt: '<root>\one.txt'
+folder one.txt: error 80070057
+item one.txt: Windows.Storage.StorageFile
+try item one.txt: Windows.Storage.StorageFile
+file none.txt: error 80070002
+folder none.txt: error 80070002
+item none.txt: error 80070002
+try item none.txt: nothing
+file sub: error 80070057
+folder sub: '<root>\sub'
+item sub: Windows.Storage.StorageFolder
+try item sub: Windows.Storage.StorageFolder
+file sub\inner.txt: '<root>\sub\inner.txt'
+folder sub\inner.txt: error 80070057
+item sub\inner.txt: Windows.Storage.StorageFile
+try item sub\inner.txt: Windows.Storage.StorageFile
+file : error 8007007b
+folder : error 8007007b
+item : error 8007007b
+try item : error 8007007b
+file a|b: error 80070057
+folder a|b: error 80070057
+item a|b: error 80070057
+try item a|b: error 80070057
+file ..: error 80070057
+folder ..: error 80070057
+item ..: error 80070057
+try item ..: error 80070057
+files Windows.Foundation.Collections.IVectorView`1<Windows.Storage.StorageFile> 10: '.hidden' 'con' 'nine.txt' 'noending' 'one (2).txt' 'one (3).txt' 'one.txt' 'trail' 'two.part.gz' 'x.txt'
+folders 3: 'd1' 'sub' 'sub (2)'
+items 13: 'd1' 'sub' 'sub (2)' '.hidden' 'con' 'nine.txt' 'noending' 'one (2).txt' 'one (3).txt' 'one.txt' 'trail' 'two.part.gz' 'x.txt'
+items 1 to 3: 3 'sub' 'sub (2)' '.hidden'
+items from 100: 0
+parent '<root>' equal 1
+parent of C: nothing
+== a file by its path
+file '<root>\one.txt' equal 1 0
+file <root>: error 80070057
+file <root>\none.txt: error 80070002
+file <root>\none\none.txt: error 80070002
+file : error 80070057
+file one.txt: error 80070057
+file <root>/one.txt: error 80070002
+== streams
+read stream is Windows.Storage.Streams.FileRandomAccessStream: IStorageItem(no) IStorageItem2(no) IStorageItemProperties(no) IStorageItemProperties2(no) IStorageItemPropertiesWithProvider(no) IStorageFolder(no) IStorageFolder2(no) IStorageFolder3(no) Search::IStorageFolderQueryOperations(no) IStorageFile(no) IStorageFile2(no) IStorageFilePropertiesWithAvailability(no) IRandomAccessStreamReference(no) IInputStreamReference(no) IRandomAccessStream IInputStream IOutputStream IClosable IContentTypeProvider IRandomAccessStreamWithContentType agile marshal
+size 10 position 0 read 1 write 0
+read '0123456789' position 10
+write to it: error 80070005
+output of it: error 80070005
+from 4 '456789'
+from 40 '' position 40
+input at 7 is Windows.Storage.Streams.FileInputStream: IStorageItem(no) IStorageItem2(no) IStorageItemProperties(no) IStorageItemProperties2(no) IStorageItemPropertiesWithProvider(no) IStorageFolder(no) IStorageFolder2(no) IStorageFolder3(no) Search::IStorageFolderQueryOperations(no) IStorageFile(no) IStorageFile2(no) IStorageFilePropertiesWithAvailability(no) IRandomAccessStreamReference(no) IInputStreamReference(no) IRandomAccessStream(no) IInputStream IOutputStream(no) IClosable IContentTypeProvider(no) IRandomAccessStreamWithContentType(no) agile marshal
+input at 7: 3
+clone: position 0 size 10
+second reader: fine
+writer beside reader: fine
+plain open beside reader: '0123456789'
+plain write beside reader: 0
+closed: size: error 80000013
+closed: read: error 80000013
+clone '0123456789'
+writer: read 1 write 1 position 0
+reader beside writer: fine
+writer beside writer: error 80070005
+plain read beside writer: '0123456789'
+position 2 size 10 flush 1
+size 14 position 2
+size 5 position 2
+'AB234'
+file 'AB234'
+reader beside: fine
+shared reader: fine
+shared writer: fine
+typed stream is Windows.Storage.Streams.FileRandomAccessStream: IStorageItem(no) IStorageItem2(no) IStorageItemProperties(no) IStorageItemProperties2(no) IStorageItemPropertiesWithProvider(no) IStorageFolder(no) IStorageFolder2(no) IStorageFolder3(no) Search::IStorageFolderQueryOperations(no) IStorageFile(no) IStorageFile2(no) IStorageFilePropertiesWithAvailability(no) IRandomAccessStreamReference(no) IInputStreamReference(no) IRandomAccessStream IInputStream IOutputStream IClosable IContentTypeProvider IRandomAccessStreamWithContentType agile marshal
+content 'text/plain' size 5 write 0
+sequential is Windows.Storage.Streams.FileRandomAccessStream: IStorageItem(no) IStorageItem2(no) IStorageItemProperties(no) IStorageItemProperties2(no) IStorageItemPropertiesWithProvider(no) IStorageFolder(no) IStorageFolder2(no) IStorageFolder3(no) Search::IStorageFolderQueryOperations(no) IStorageFile(no) IStorageFile2(no) IStorageFilePropertiesWithAvailability(no) IRandomAccessStreamReference(no) IInputStreamReference(no) IRandomAccessStream IInputStream IOutputStream IClosable IContentTypeProvider IRandomAccessStreamWithContentType agile marshal
+transaction is Windows.Storage.StorageStreamTransaction: IStorageItem(no) IStorageItem2(no) IStorageItemProperties(no) IStorageItemProperties2(no) IStorageItemPropertiesWithProvider(no) IStorageFolder(no) IStorageFolder2(no) IStorageFolder3(no) Search::IStorageFolderQueryOperations(no) IStorageFile(no) IStorageFile2(no) IStorageFilePropertiesWithAvailability(no) IRandomAccessStreamReference(no) IInputStreamReference(no) IRandomAccessStream(no) IInputStream(no) IOutputStream(no) IClosable IContentTypeProvider(no) IRandomAccessStreamWithContentType(no) agile marshal
+transaction: size 5 read 1 write 1, same stream 1
+before commit 'AB234'
+after commit 'new text'
+after close 'new text'
+without commit 'new text'
+items 13
+== texts and bytes
+text 'caf<ffc3><ffa9> <ffe4><ffb8><ffad><d><a>line'
+read 'caf<e9> <4e2d><d><a>line'
+text 'caf<ffc3><ffa9> <ffe4><ffb8><ffad><d><a>line!'
+text '<ffff><fffe>a<0>b<0>'
+read 'ab'
+read 'ab'
+text '<fffe><ffff><0>a<0>b'
+read 'ab'
+lines 'a<d><a>b<d><a>'
+lines 3: 'a' 'b' 'c'
+mixed 4: 'x' 'y' '' 'z'
+bad utf8: error 80070459
+bytes 'ABC'
+buffer 3 of 3
+buffer 'AB'
+path 'path'
+by path, none: error 80070002
+== copying and moving
+copy '<root>\to\one.txt' 'one'
+copy again: error 800700b7
+copy '<root>\to\c.txt'
+copy '<root>\to\c - Copy.txt'
+copy '<root>\to\c.txt' 'two'
+copy over 'two'
+copy onto itself: error 80270003
+moved '<root>\to\m.txt' old (none)
+moved '<root>\n.txt' name 'n.txt'
+move fail: error 800700b7
+moved '<root>\to\c - Copy (2).txt'
+moved over '<root>\to\c.txt' ''
+== renaming and deleting
+renamed '<root>\1.txt' '1.txt'
+rename fail: error 800700b7
+renamed 'noending (2)'
+rename bad: error 8007007b
+rename empty: error 80070057
+rename same: error 800700b7
+renamed 'OnE.txt'
+renamed '<root>\gone' ''
+Windows.Storage.FileProperties.BasicProperties: size 4 changed a moment ago 1 item date 1
+folder: size 0
+values 3 OnE.txt 4 .txt
+unknown value: error 80070057
+deleted (none) path '<root>\OnE.txt'
+delete again: error 80070002
+open deleted: error 80070002
+attributes 120
+deleted 4294967295
+read only 1, made before 20
+write: error 80070005
+deleted
+== the stream class
+stream is Windows.Storage.Streams.FileRandomAccessStream: IStorageItem(no) IStorageItem2(no) IStorageItemProperties(no) IStorageItemProperties2(no) IStorageItemPropertiesWithProvider(no) IStorageFolder(no) IStorageFolder2(no) IStorageFolder3(no) Search::IStorageFolderQueryOperations(no) IStorageFile(no) IStorageFile2(no) IStorageFilePropertiesWithAvailability(no) IRandomAccessStreamReference(no) IInputStreamReference(no) IRandomAccessStream IInputStream IOutputStream IClosable IContentTypeProvider IRandomAccessStreamWithContentType agile marshal
+'stream'
+none: error 80070002
+made 'made'
+for write 'Wade'
+reference 'stream' 'text/plain'
+clean 4294967295
+== known folders
+documents 'Documents' path empty
+downloads 'Downloads' path set
+application data: error 80073d54

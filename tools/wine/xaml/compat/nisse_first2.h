@@ -217,6 +217,19 @@ inline HRESULT NisseShutDownQueue(ABI::Windows::System::IDispatcherQueueControll
     if (SUCCEEDED(hr) && now == AsyncStatus::Error) how->get_ErrorCode(&hr);
     how->Release(); return hr;
 }
+// the thread's CoreWindow, made if there is none: an interface of nisse's own engine, which has it at the factory of the class; other engines say no
+MIDL_INTERFACE("3c1f8a52-6d0e-4b7b-9a41-1e6e69737365") INisseCoreWindowFactory : public IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE GetOrCreateForCurrentThread(IInspectable **window) = 0;
+};
+__CRT_UUID_DECL(INisseCoreWindowFactory, 0x3c1f8a52, 0x6d0e, 0x4b7b, 0x9a, 0x41, 0x1e, 0x6e, 0x69, 0x73, 0x73, 0x65)
+inline HRESULT NisseWindowOfThread(IInspectable **window) noexcept
+{
+    static const wchar_t name[] = L"Windows.UI.Core.CoreWindow"; HSTRING_HEADER room; HSTRING text; INisseCoreWindowFactory *factory = nullptr; *window = nullptr;
+    HRESULT hr = WindowsCreateStringReference(name, ARRAYSIZE(name) - 1, &room, &text);
+    if (SUCCEEDED(hr)) hr = RoGetActivationFactory(text, __uuidof(INisseCoreWindowFactory), reinterpret_cast<void **>(&factory));
+    if (SUCCEEDED(hr)) { hr = factory->GetOrCreateForCurrentThread(window); factory->Release(); }
+    return hr;
+}
 #ifndef DEVICE_NOTIFY_CALLBACK
 #define DEVICE_NOTIFY_CALLBACK 2
 typedef ULONG CALLBACK DEVICE_NOTIFY_CALLBACK_ROUTINE(PVOID context, ULONG type, PVOID setting);

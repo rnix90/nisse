@@ -1,0 +1,56 @@
+window before: 0
+window after: 1
+dispatcher 1
+same as the window's 1, class Windows.UI.Core.CoreWindow Windows.UI.Core.CoreDispatcher, again 1
+one for all controls 1
+agile 1, 2 1, task 1, keys 1
+access here 1, priority 0
+access there 0
+window there 0
+dispatcher from there 1
+queue 1
+idle by RunAsync: error 80070057
+ran before pumping: 
+order: high@ui:0 normal1@ui:0 normal2@ui:0 low@ui:0 
+with the queue: q1@ui:0 d1@ui:0 q2@ui:0 d2@ui:0 
+nested: outer end inner high@ui:0 later@ui:0 inner normal@ui:0 
+priority -3: error 80070057
+priority 2: error 80070057
+priority 7: error 80070057
+status 0 id 1 class Windows.Foundation.IAsyncAction, agile 1
+results early: error 8000000e
+status 1, completed@ui:1,1 
+results: fine
+cancelled: status 2, 
+cancelled: status 2, completed@ui:2 
+try: status 0
+try: status 1 result 1, try@ui:0 , class Windows.Foundation.IAsyncOperation<bool>
+idle: status 1, idle:1Windows.UI.Core.IdleDispatchedHandlerArgs low@ui:0 
+idle and others: high@ui:0 normal@ui:0 idle:1 low@ui:0 idle2 
+idle with work: before:1 after:1 work@ui:0 
+try idle: result 1, idle:1 
+waited: waited@ui:0 done@ui 
+queue's priorities: qhigh@ui:0 dhigh@ui:0 qnormal@ui:0 qlow@ui:0 dlow@ui:0 
+yield with low work 1 1 1 1
+yield with idle work 1 1 1
+yield 0 0
+yield with work 1 1 1 0
+one: a@ui:1 
+all: b@ui:1 c 
+left: 
+events there: error 8001010e
+keys token 1
+handle 00000000 class Windows.UI.Core.CoreWindow style 44000000 00200080 visible 0 parent 1 rect 1x1
+bounds 0 0 1 1
+visible 1
+flow 0
+input 1
+cursor 1
+key 0 0
+properties 1
+host 1
+mode 1
+window after closing 1
+after closing: status 1, after@ui:-2 
+put priority 1
+end

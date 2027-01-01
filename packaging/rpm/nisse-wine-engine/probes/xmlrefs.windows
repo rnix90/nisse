@@ -1,0 +1,66 @@
+case
+  type 1 value 
+  attribute x<9>y
+  end 00000001
+case
+  type 1 value 
+  attribute x<a>y<d><20>z
+  end 00000001
+case
+  type 1 value 
+  attribute x<20>y<20>z<20>w
+  end 00000001
+case
+  type 1 value 
+  attribute <9><a>
+  end 00000001
+case
+  type 1 value 
+  type 3 value x<9>y
+  type 15 value 
+  end 00000001
+case
+  type 1 value 
+  type 3 value x<a>y<d>z
+  type 15 value 
+  end 00000001
+case
+  type 1 value 
+  type 13 value <9>
+  type 15 value 
+  end 00000001
+case
+  type 1 value 
+  type 13 value <20><a><20>
+  type 15 value 
+  end 00000001
+case
+  type 1 value 
+  type 3 value x<9>y<a>z
+  type 15 value 
+  end 00000001
+case
+  type 1 value 
+  attribute AB<20ac>
+  type 3 value A
+  type 15 value 
+  end 00000001
+case
+  end c00cee2b
+case
+  end c00cee2b
+case
+  type 1 value 
+  attribute <d83d><de00>
+  end 00000001
+case
+  type 1 value 
+  type 3 value <d83d><de00>
+  type 15 value 
+  end 00000001
+case
+  end c00cee2b
+case
+  end c00cee2b
+case
+  end c00cee2b

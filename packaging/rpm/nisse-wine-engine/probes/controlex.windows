@@ -1,0 +1,49 @@
+RpcSs
+interrogate: 1 0 state 4 process given
+PlugPlay
+interrogate: 1 0 state 4 process given
+narrow: 1 0 state 4
+level 0: 0 124 state cccccccc process untouched
+level 2: 0 124 state cccccccc process untouched
+no room: 0 87
+no handle: 0 6 state cccccccc process untouched
+no handle, level 0: 0 124 state cccccccc process untouched
+manager: 0 6 state 0 process 0
+control 0: 0 87 state 0 process 0
+control 99: 0 87 state 0 process 0
+control 200: 0 5 state 0 process 0
+interrogate with a reason: 1 0 state 4 process given
+stop 00000000 comment -1: 0 87 state cccccccc process untouched
+stop 00000001 comment -1: 0 87 state cccccccc process untouched
+stop 40000000 comment -1: 0 87 state cccccccc process untouched
+stop 40060017 comment -1: 0 5 state 0 process 0
+stop 10060017 comment -1: 0 5 state 0 process 0
+stop 20060017 comment -1: 0 87 state cccccccc process untouched
+stop 70060017 comment -1: 0 87 state cccccccc process untouched
+stop 80060017 comment -1: 0 87 state cccccccc process untouched
+stop 40040002 comment 7: 0 5 state 0 process 0
+stop 40070001 comment -1: 0 87 state cccccccc process untouched
+stop 40200001 comment -1: 0 87 state cccccccc process untouched
+stop 40400100 comment -1: 0 87 state cccccccc process untouched
+stop 4006001a comment -1: 0 87 state cccccccc process untouched
+stop 40060200 comment -1: 0 87 state cccccccc process untouched
+stop 20400100 comment -1: 0 5 state 0 process 0
+stop 60400100 comment -1: 0 87 state cccccccc process untouched
+stop 30400100 comment -1: 0 87 state cccccccc process untouched
+stop 50400100 comment -1: 0 87 state cccccccc process untouched
+stop 70400100 comment -1: 0 87 state cccccccc process untouched
+stop a0400100 comment -1: 0 87 state cccccccc process untouched
+stop 60400001 comment -1: 0 87 state cccccccc process untouched
+stop 60060100 comment -1: 0 87 state cccccccc process untouched
+stop 60ff0100 comment -1: 0 87 state cccccccc process untouched
+stop 6040ffff comment -1: 0 87 state cccccccc process untouched
+stop 60ffffff comment -1: 0 87 state cccccccc process untouched
+stop 603f0100 comment -1: 0 87 state cccccccc process untouched
+stop 40010001 comment -1: 0 5 state 0 process 0
+stop 40060001 comment -1: 0 5 state 0 process 0
+stop 40060018 comment -1: 0 5 state 0 process 0
+stop 40060019 comment -1: 0 87 state cccccccc process untouched
+stop 40060017 comment 126: 0 5 state 0 process 0
+stop 40060017 comment 127: 0 87 state cccccccc process untouched
+stop 40060017 comment 128: 0 87 state cccccccc process untouched
+stop 40060017 comment 129: 0 87 state cccccccc process untouched

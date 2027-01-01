@@ -1,0 +1,42 @@
+by weight, width and slope 00000000
+ 400 0: 00000000, some, first 00000000 weight 400, upright, width 5, real
+ 400 0 axes: 00000000, some, first 00000000 weight 400, upright, width 5, real
+ 400 0 axes by name: 00000000, some, first 00000000 weight 400, upright, width 5, real
+ 400 2: 00000000, some, first 00000000 weight 400, slanted, width 5, real
+ 400 2 axes: 00000000, some, first 00000000 weight 400, slanted, width 5, real
+ 400 2 axes by name: 00000000, some, first 00000000 weight 400, slanted, width 5, real
+ 400 1: 00000000, some, first 00000000 weight 400, slanted, width 5, simulated
+ 400 1 axes: 00000000, some, first 00000000 weight 400, slanted, width 5, simulated
+ 400 1 axes by name: 00000000, some, first 00000000 weight 400, slanted, width 5, simulated
+ 700 0: 00000000, some, first 00000000 weight 700, upright, width 5, real
+ 700 0 axes: 00000000, some, first 00000000 weight 700, upright, width 5, real
+ 700 0 axes by name: 00000000, some, first 00000000 weight 700, upright, width 5, real
+ 700 2: 00000000, some, first 00000000 weight 700, slanted, width 5, real
+ 700 2 axes: 00000000, some, first 00000000 weight 700, slanted, width 5, real
+ 700 2 axes by name: 00000000, some, first 00000000 weight 700, slanted, width 5, real
+ 700 1: 00000000, some, first 00000000 weight 700, slanted, width 5, simulated
+ 700 1 axes: 00000000, some, first 00000000 weight 700, slanted, width 5, simulated
+ 700 1 axes by name: 00000000, some, first 00000000 weight 700, slanted, width 5, simulated
+ no axes: 00000000, some, first 00000000 weight 400, upright, width 5, real
+ no such family: 00000000, none, first 80004005
+by design 00000000
+ 400 0: 00000000, some, first 00000000 weight 400, upright, width 5, real
+ 400 0 axes: 00000000, some, first 00000000 weight 400, upright, width 5, real
+ 400 0 axes by name: 00000000, some, first 00000000 weight 400, upright, width 5, real
+ 400 2: 00000000, some, first 00000000 weight 400, slanted, width 5, real
+ 400 2 axes: 00000000, some, first 00000000 weight 400, slanted, width 5, real
+ 400 2 axes by name: 00000000, some, first 00000000 weight 400, slanted, width 5, real
+ 400 1: 00000000, some, first 00000000 weight 400, slanted, width 5, simulated
+ 400 1 axes: 00000000, some, first 00000000 weight 400, slanted, width 5, simulated
+ 400 1 axes by name: 00000000, some, first 00000000 weight 400, slanted, width 5, simulated
+ 700 0: 00000000, some, first 00000000 weight 700, upright, width 5, real
+ 700 0 axes: 00000000, some, first 00000000 weight 700, upright, width 5, real
+ 700 0 axes by name: 00000000, some, first 00000000 weight 700, upright, width 5, real
+ 700 2: 00000000, some, first 00000000 weight 700, slanted, width 5, real
+ 700 2 axes: 00000000, some, first 00000000 weight 700, slanted, width 5, real
+ 700 2 axes by name: 00000000, some, first 00000000 weight 700, slanted, width 5, real
+ 700 1: 00000000, some, first 00000000 weight 700, slanted, width 5, simulated
+ 700 1 axes: 00000000, some, first 00000000 weight 700, slanted, width 5, simulated
+ 700 1 axes by name: 00000000, some, first 00000000 weight 700, slanted, width 5, simulated
+ no axes: 00000000, some, first 00000000 weight 400, upright, width 5, real
+ no such family: 00000000, none, first 80004005

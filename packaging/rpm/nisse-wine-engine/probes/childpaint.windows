@@ -1,0 +1,145 @@
+default for the parent, plain: layered 0, child asked without end, still to paint 1, timer never comes
+default for the parent, parent clips children: layered 0, child asked without end, still to paint 1, timer never comes
+default for the parent, layered child: layered 1, child asked without end, still to paint 1, timer never comes
+default for the parent, layered child without attributes: layered 1, child asked 0, still to paint 0, timer comes
+default for the parent, child without a bitmap: layered 0, child asked without end, still to paint 1, timer never comes
+default for the parent, both without a bitmap: layered 0, child asked without end, still to paint 1, timer never comes
+default for the parent, layered, both without, clips: layered 1, child asked without end, still to paint 1, timer never comes
+default for the parent, layered and without a bitmap: layered 1, child asked without end, still to paint 1, timer never comes
+default for the parent, the same without attributes: layered 1, child asked 0, still to paint 0, timer comes
+nothing, plain: layered 0, child asked without end, still to paint 1, timer never comes
+nothing, parent clips children: layered 0, child asked without end, still to paint 1, timer never comes
+nothing, layered child: layered 1, child asked without end, still to paint 1, timer never comes
+nothing, layered child without attributes: layered 1, child asked 0, still to paint 0, timer comes
+nothing, child without a bitmap: layered 0, child asked without end, still to paint 1, timer never comes
+nothing, both without a bitmap: layered 0, child asked without end, still to paint 1, timer never comes
+nothing, layered, both without, clips: layered 1, child asked without end, still to paint 1, timer never comes
+nothing, layered and without a bitmap: layered 1, child asked without end, still to paint 1, timer never comes
+nothing, the same without attributes: layered 1, child asked 0, still to paint 0, timer comes
+begins on the parent, plain: layered 0, child asked without end, still to paint 1, timer never comes
+begins on the parent, parent clips children: layered 0, child asked without end, still to paint 1, timer never comes
+begins on the parent, layered child: layered 1, child asked without end, still to paint 1, timer never comes
+begins on the parent, layered child without attributes: layered 1, child asked 0, still to paint 0, timer comes
+begins on the parent, child without a bitmap: layered 0, child asked without end, still to paint 1, timer never comes
+begins on the parent, both without a bitmap: layered 0, child asked without end, still to paint 1, timer never comes
+begins on the parent, layered, both without, clips: layered 1, child asked without end, still to paint 1, timer never comes
+begins on the parent, layered and without a bitmap: layered 1, child asked without end, still to paint 1, timer never comes
+begins on the parent, the same without attributes: layered 1, child asked 0, still to paint 0, timer comes
+validates the parent, plain: layered 0, child asked 1, still to paint 0, timer comes
+validates the parent, parent clips children: layered 0, child asked without end, still to paint 1, timer never comes
+validates the parent, layered child: layered 1, child asked 1, still to paint 0, timer comes
+validates the parent, layered child without attributes: layered 1, child asked 0, still to paint 0, timer comes
+validates the parent, child without a bitmap: layered 0, child asked 1, still to paint 0, timer comes
+validates the parent, both without a bitmap: layered 0, child asked 1, still to paint 0, timer comes
+validates the parent, layered, both without, clips: layered 1, child asked without end, still to paint 1, timer never comes
+validates the parent, layered and without a bitmap: layered 1, child asked 1, still to paint 0, timer comes
+validates the parent, the same without attributes: layered 1, child asked 0, still to paint 0, timer comes
+redraws the parent as valid, plain: layered 0, child asked 1, still to paint 0, timer comes
+redraws the parent as valid, parent clips children: layered 0, child asked without end, still to paint 1, timer never comes
+redraws the parent as valid, layered child: layered 1, child asked 1, still to paint 0, timer comes
+redraws the parent as valid, layered child without attributes: layered 1, child asked 0, still to paint 0, timer comes
+redraws the parent as valid, child without a bitmap: layered 0, child asked 1, still to paint 0, timer comes
+redraws the parent as valid, both without a bitmap: layered 0, child asked 1, still to paint 0, timer comes
+redraws the parent as valid, layered, both without, clips: layered 1, child asked without end, still to paint 1, timer never comes
+redraws the parent as valid, layered and without a bitmap: layered 1, child asked 1, still to paint 0, timer comes
+redraws the parent as valid, the same without attributes: layered 1, child asked 0, still to paint 0, timer comes
+bar, plain, no frame, answers for itself, no size first, parent shown before: asked 1, still to paint 0, timer comes, client 200x40
+bar, layered without a bitmap, no frame, answers for itself, no size first, parent shown before: asked 1, still to paint 0, timer comes, client 200x40
+bar, layered, no frame, answers for itself, no size first, parent shown before: asked 1, still to paint 0, timer comes, client 200x40
+bar, plain, a frame, answers for itself, no size first, parent shown before: asked 1, still to paint 0, timer comes, client 200x40
+bar, layered without a bitmap, a frame, answers for itself, no size first, parent shown before: asked 1, still to paint 0, timer comes, client 200x40
+bar, layered, a frame, answers for itself, no size first, parent shown before: asked 1, still to paint 0, timer comes, client 200x40
+bar, plain, no frame, answers for its parent, no size first, parent shown before: asked without end, still to paint 1, timer never comes, client 200x40
+bar, layered without a bitmap, no frame, answers for its parent, no size first, parent shown before: asked without end, still to paint 1, timer never comes, client 200x40
+bar, layered, no frame, answers for its parent, no size first, parent shown before: asked without end, still to paint 1, timer never comes, client 200x40
+bar, plain, a frame, answers for its parent, no size first, parent shown before: asked without end, still to paint 1, timer never comes, client 184x1
+bar, layered without a bitmap, a frame, answers for its parent, no size first, parent shown before: asked without end, still to paint 1, timer never comes, client 184x1
+bar, layered, a frame, answers for its parent, no size first, parent shown before: asked without end, still to paint 1, timer never comes, client 184x1
+bar, plain, no frame, answers for itself, sized first, parent shown before: asked 1, still to paint 0, timer comes, client 200x40
+bar, layered without a bitmap, no frame, answers for itself, sized first, parent shown before: asked 1, still to paint 0, timer comes, client 200x40
+bar, layered, no frame, answers for itself, sized first, parent shown before: asked 1, still to paint 0, timer comes, client 200x40
+bar, plain, a frame, answers for itself, sized first, parent shown before: asked 1, still to paint 0, timer comes, client 200x40
+bar, layered without a bitmap, a frame, answers for itself, sized first, parent shown before: asked 1, still to paint 0, timer comes, client 200x40
+bar, layered, a frame, answers for itself, sized first, parent shown before: asked 1, still to paint 0, timer comes, client 200x40
+bar, plain, no frame, answers for its parent, sized first, parent shown before: asked without end, still to paint 1, timer never comes, client 200x40
+bar, layered without a bitmap, no frame, answers for its parent, sized first, parent shown before: asked without end, still to paint 1, timer never comes, client 200x40
+bar, layered, no frame, answers for its parent, sized first, parent shown before: asked without end, still to paint 1, timer never comes, client 200x40
+bar, plain, a frame, answers for its parent, sized first, parent shown before: asked without end, still to paint 1, timer never comes, client 200x40
+bar, layered without a bitmap, a frame, answers for its parent, sized first, parent shown before: asked without end, still to paint 1, timer never comes, client 200x40
+bar, layered, a frame, answers for its parent, sized first, parent shown before: asked without end, still to paint 1, timer never comes, client 200x40
+bar, plain, no frame, answers for itself, no size first, parent shown after: asked 1, still to paint 0, timer comes, client 200x40
+bar, layered without a bitmap, no frame, answers for itself, no size first, parent shown after: asked 0, still to paint 0, timer comes, client 200x40
+bar, layered, no frame, answers for itself, no size first, parent shown after: asked 0, still to paint 0, timer comes, client 200x40
+bar, plain, a frame, answers for itself, no size first, parent shown after: asked 1, still to paint 0, timer comes, client 200x40
+bar, layered without a bitmap, a frame, answers for itself, no size first, parent shown after: asked 0, still to paint 0, timer comes, client 200x40
+bar, layered, a frame, answers for itself, no size first, parent shown after: asked 0, still to paint 0, timer comes, client 200x40
+bar, plain, no frame, answers for its parent, no size first, parent shown after: asked without end, still to paint 1, timer never comes, client 200x40
+bar, layered without a bitmap, no frame, answers for its parent, no size first, parent shown after: asked 0, still to paint 0, timer comes, client 200x40
+bar, layered, no frame, answers for its parent, no size first, parent shown after: asked 0, still to paint 0, timer comes, client 200x40
+bar, plain, a frame, answers for its parent, no size first, parent shown after: asked without end, still to paint 1, timer never comes, client 184x1
+bar, layered without a bitmap, a frame, answers for its parent, no size first, parent shown after: asked 0, still to paint 0, timer comes, client 184x1
+bar, layered, a frame, answers for its parent, no size first, parent shown after: asked 0, still to paint 0, timer comes, client 184x1
+bar, plain, no frame, answers for itself, sized first, parent shown after: asked 1, still to paint 0, timer comes, client 200x40
+bar, layered without a bitmap, no frame, answers for itself, sized first, parent shown after: asked 1, still to paint 0, timer comes, client 200x40
+bar, layered, no frame, answers for itself, sized first, parent shown after: asked 1, still to paint 0, timer comes, client 200x40
+bar, plain, a frame, answers for itself, sized first, parent shown after: asked 1, still to paint 0, timer comes, client 200x40
+bar, layered without a bitmap, a frame, answers for itself, sized first, parent shown after: asked 1, still to paint 0, timer comes, client 200x40
+bar, layered, a frame, answers for itself, sized first, parent shown after: asked 1, still to paint 0, timer comes, client 200x40
+bar, plain, no frame, answers for its parent, sized first, parent shown after: asked without end, still to paint 1, timer never comes, client 200x40
+bar, layered without a bitmap, no frame, answers for its parent, sized first, parent shown after: asked without end, still to paint 1, timer never comes, client 200x40
+bar, layered, no frame, answers for its parent, sized first, parent shown after: asked without end, still to paint 1, timer never comes, client 200x40
+bar, plain, a frame, answers for its parent, sized first, parent shown after: asked without end, still to paint 1, timer never comes, client 200x40
+bar, layered without a bitmap, a frame, answers for its parent, sized first, parent shown after: asked without end, still to paint 1, timer never comes, client 200x40
+bar, layered, a frame, answers for its parent, sized first, parent shown after: asked without end, still to paint 1, timer never comes, client 200x40
+a layered child
+  shown: to paint 0, asked 0
+  invalidated: to paint 1, [0,0 0x0] asked 1
+  UpdateWindow 1  : to paint 0, asked 0
+ frame [0,0 0x0]  RedrawWindow 1  : to paint 0, asked 0
+  RedrawWindow internal 1  : to paint 0, [0,0 0x0] asked 1
+  larger: to paint 0, asked 0
+  attributes 1  : to paint 1, frame erase [0,0 120x70] asked 1
+  invalidated: to paint 1, erase [0,0 120x70] asked 1
+  no longer layered: to paint 1, frame erase [0,0 120x70] asked 1
+  invalidated: to paint 1, erase [0,0 120x70] asked 1
+  layered again: to paint 0, asked 0
+  invalidated: to paint 1, [0,0 0x0] asked 1
+  UpdateLayeredWindow 1  : to paint 0, asked 0
+  invalidated: to paint 1, [0,0 0x0] asked 1
+  plain, painting left  , then layered: to paint 1, frame [0,0 0x0] asked 1
+  its parent invalidated: to paint 0, asked 0
+  made layered before it is shown: to paint 0, asked 0
+  shown: to paint 0, asked 0
+  invalidated: to paint 1, [0,0 0x0] asked 1
+  attributes: to paint 1, frame erase [0,0 100x60] asked 1
+  hidden: to paint 0, asked 0
+  shown again: to paint 1, frame erase [0,0 100x60] asked 1
+  its parent invalidated: to paint 0, asked 0
+  its parent and all children: to paint 0, asked 0
+  a neighbor over it: to paint 0, asked 0
+  the neighbor gone: to paint 0, asked 0
+  moved: to paint 0, asked 0
+a layered window of its own
+  shown: to paint 0, asked 0
+  invalidated: to paint 1, [0,0 0x0] asked 1
+  UpdateWindow 1  : to paint 0, asked 0
+ frame [0,0 0x0]  RedrawWindow 1  : to paint 0, asked 0
+  RedrawWindow internal 1  : to paint 0, [0,0 0x0] asked 1
+  larger: to paint 0, asked 0
+  attributes 1  : to paint 1, frame erase [0,0 120x70] asked 1
+  invalidated: to paint 1, erase [0,0 120x70] asked 1
+  no longer layered: to paint 0, asked 0
+  invalidated: to paint 1, erase [0,0 120x70] asked 1
+  layered again: to paint 0, asked 0
+  invalidated: to paint 1, erase [0,0 120x70] asked 1
+  UpdateLayeredWindow 1  : to paint 0, asked 0
+  invalidated: to paint 1, [0,0 0x0] asked 1
+ frame erase  plain, painting left  , then layered: to paint 1, [0,0 100x60] asked 1
+ erase  a child in it: to paint 1, [0,0 40x40] frame erase [0,0 40x40] asked 2
+  the child invalidated: to paint 1, erase [0,0 40x40] asked 1
+  made layered before it is shown: to paint 0, asked 0
+  shown: to paint 0, asked 0
+  invalidated: to paint 1, [0,0 0x0] asked 1
+  attributes: to paint 1, frame erase [0,0 100x60] asked 1
+  hidden: to paint 0, asked 0
+ frame erase  shown again: to paint 1, [0,0 100x60] asked 1

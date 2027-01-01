@@ -1,0 +1,201 @@
+== documents
+document: XmlDocument trust 0: IXmlNode IXmlNodeSerializer IXmlNodeSelector IXmlDocument IXmlDocumentIO IXmlDocumentIO2 IAgileObject marshal
+empty: (none) text (none) element 00000000 nothing
+XmlDocument type 9 name '#document' value nothing local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+page: '<?xml version="1.0"?><!-- first --><?go fast?><all xmlns="urn:one" xmlns:p="urn:two" a="1" p:b="two &amp; &lt;">\r\n  <p:in>text &gt; \x00e9</p:in>\r\n  <in/>\r\n  <in id="x">a<![CDATA[<raw>]]>b<!--c--></in>   <last>  </last>\r\n</all>'
+text: '\n  text > \x00e9\n  \n  a<raw>b     \n'
+XmlDocument type 9 name '#document' value nothing local 0 nothing space 0 nothing prefix nothing children 1 0 4 attributes 0 -1
+  XmlProcessingInstruction type 7 name 'xml' value 12:'version="1.0" encoding="utf-8"' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 2
+      XmlAttribute type 2 name 'version' value 12:'1.0' local 0 12:'version' space 0 nothing prefix nothing children 1 0 1 attributes 0 -1
+        XmlText type 3 name '#text' value 12:'1.0' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+      XmlAttribute type 2 name 'encoding' value 12:'utf-8' local 0 12:'encoding' space 0 nothing prefix nothing children 1 0 1 attributes 0 -1
+        XmlText type 3 name '#text' value 12:'utf-8' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+  XmlComment type 8 name '#comment' value 12:' first ' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+  XmlProcessingInstruction type 7 name 'go' value 12:'fast' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+  XmlElement type 1 name 'all' value nothing local 0 12:'all' space 0 12:'urn:one' prefix nothing children 1 0 9 attributes 0 4
+      XmlAttribute type 2 name 'xmlns' value 12:'urn:one' local 0 12:'xmlns' space 0 12:'http://www.w3.org/2000/xmlns/' prefix nothing children 1 0 1 attributes 0 -1
+        XmlText type 3 name '#text' value 12:'urn:one' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+      XmlAttribute type 2 name 'xmlns:p' value 12:'urn:two' local 0 12:'p' space 0 12:'http://www.w3.org/2000/xmlns/' prefix 12:'xmlns' children 1 0 1 attributes 0 -1
+        XmlText type 3 name '#text' value 12:'urn:two' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+      XmlAttribute type 2 name 'a' value 12:'1' local 0 12:'a' space 0 nothing prefix nothing children 1 0 1 attributes 0 -1
+        XmlText type 3 name '#text' value 12:'1' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+      XmlAttribute type 2 name 'p:b' value 12:'two & <' local 0 12:'b' space 0 12:'urn:two' prefix 12:'p' children 1 0 1 attributes 0 -1
+        XmlText type 3 name '#text' value 12:'two & <' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+    XmlText type 3 name '#text' value 12:'\n  ' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+    XmlElement type 1 name 'p:in' value nothing local 0 12:'in' space 0 12:'urn:two' prefix 12:'p' children 1 0 1 attributes 0 0
+      XmlText type 3 name '#text' value 12:'text > \x00e9' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+    XmlText type 3 name '#text' value 12:'\n  ' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+    XmlElement type 1 name 'in' value nothing local 0 12:'in' space 0 12:'urn:one' prefix nothing children 0 0 0 attributes 0 0
+    XmlText type 3 name '#text' value 12:'\n  ' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+    XmlElement type 1 name 'in' value nothing local 0 12:'in' space 0 12:'urn:one' prefix nothing children 1 0 4 attributes 0 1
+        XmlAttribute type 2 name 'id' value 12:'x' local 0 12:'id' space 0 nothing prefix nothing children 1 0 1 attributes 0 -1
+          XmlText type 3 name '#text' value 12:'x' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+      XmlText type 3 name '#text' value 12:'a' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+      XmlCDataSection type 4 name '#cdata-section' value 12:'<raw>' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+      XmlText type 3 name '#text' value 12:'b' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+      XmlComment type 8 name '#comment' value 12:'c' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+    XmlText type 3 name '#text' value 12:'   ' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+    XmlElement type 1 name 'last' value nothing local 0 12:'last' space 0 12:'urn:one' prefix nothing children 1 0 1 attributes 0 0
+      XmlText type 3 name '#text' value 12:'  ' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+    XmlText type 3 name '#text' value 12:'\n' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+uri 00000000 (none)
+implementation XmlDomImplementation 0:1 0:0 0:0 0:1 0:0 0:0 0:1 0:0 0:0 0:1 0:1 0:0 0:0 0:0 0:0 0:0 0:0 0:0
+load (none): c00ce558 (none)
+load ' ': c00ce558 (none)
+load '<a>': c00ce553 (none)
+load '<a></b>': c00ce56d (none)
+load 'text': c00ce556 (none)
+load '<a/><b/>': c00ce555 (none)
+load '<a b=1/>': c00ce502 (none)
+load '<a>&what;</a>': c00ce002 (none)
+load '<!DOCTYPE a><a/>': c00ce584 (none)
+load '<!DOCTYPE a [<!ENTITY e 'x'>]><a>&e;</a>': c00ce584 (none)
+load '<a>\x0001</a>': c00ce508 (none)
+load '<p:a/>': c00ce01d (none)
+load '\xfeff<a/>': c00ce556 (none)
+load '<?xml version='1.0' encoding='windows-1252'?><a>\x20ac</a>': 00000000 '<?xml version="1.0"?><a>\x20ac</a>'
+load ' <a/>': 00000000 '<a/>'
+load '<a  b = 'x\ty\nz'  />': 00000000 '<a b="x\ty\r\nz"/>'
+== settings
+settings: XmlLoadSettings trust 0: IAgileObject marshal
+settings: depth 256 no dtd 1 externals 0 validate 0 space 1
+with a dtd, 0: c00ce584 (none)
+with a dtd, 1: 00000000 '<!DOCTYPE a [<!ELEMENT a (b*)><!ELEMENT b (#PCDATA)><!ATTLIST b id ID #IMPLIED more CDATA 'given'><!ENTITY e 'x'><!NOTATION n SYSTEM 'n.exe'><!ENTITY pic SYSTEM 'p.gif' NDATA n>]>\r\n<a>\r\n\t<b id="q">&e;</b>\r\n</a>\r\n'
+XmlDocument type 9 name '#document' value nothing local 0 nothing space 0 nothing prefix nothing children 1 0 2 attributes 0 -1
+  XmlDocumentType type 10 name 'a' value nothing local 0 nothing space 0 nothing prefix nothing children 1 0 3 attributes 0 0
+    DtdEntity type 6 name 'e' value nothing local 0 nothing space 0 nothing prefix nothing children 1 0 1 attributes 0 0
+      XmlText type 3 name '#text' value 12:'x' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+    DtdNotation type 12 name 'n' value nothing local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 1
+        XmlAttribute type 2 name 'SYSTEM' value 12:'n.exe' local 0 12:'SYSTEM' space 0 nothing prefix nothing children 1 0 1 attributes 0 -1
+          XmlText type 3 name '#text' value 12:'n.exe' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+    DtdEntity type 6 name 'pic' value nothing local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 2
+        XmlAttribute type 2 name 'SYSTEM' value 12:'p.gif' local 0 12:'SYSTEM' space 0 nothing prefix nothing children 1 0 1 attributes 0 -1
+          XmlText type 3 name '#text' value 12:'p.gif' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+        XmlAttribute type 2 name 'NDATA' value 12:'n' local 0 12:'NDATA' space 0 nothing prefix nothing children 1 0 1 attributes 0 -1
+          XmlText type 3 name '#text' value 12:'n' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+  XmlElement type 1 name 'a' value nothing local 0 12:'a' space 0 nothing prefix nothing children 1 0 1 attributes 0 0
+    XmlElement type 1 name 'b' value nothing local 0 12:'b' space 0 nothing prefix nothing children 1 0 1 attributes 0 2
+        XmlAttribute type 2 name 'id' value 12:'q' local 0 12:'id' space 0 nothing prefix nothing children 1 0 1 attributes 0 -1
+          XmlText type 3 name '#text' value 12:'q' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+        XmlAttribute type 2 name 'more' value 12:'given' local 0 12:'more' space 0 nothing prefix nothing children 1 0 1 attributes 0 -1
+          XmlText type 3 name '#text' value 12:'given' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+      XmlEntityReference type 5 name 'e' value nothing local 0 nothing space 0 nothing prefix nothing children 1 0 1 attributes 0 -1
+        XmlText type 3 name '#text' value 12:'x' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+doctype: XmlDocumentType trust 0: IXmlNode IXmlNodeSerializer IXmlNodeSelector IXmlDocumentType IAgileObject marshal
+doctype 'a', 2 entities, 1 notations
+entity: DtdEntity trust 0: IXmlNode IXmlNodeSerializer IXmlNodeSelector IDtdEntity IAgileObject marshal
+ nothing nothing nothing
+entity: DtdEntity trust 0: IXmlNode IXmlNodeSerializer IXmlNodeSelector IDtdEntity IAgileObject marshal
+ nothing 12:'p.gif' 12:'n'
+notation: DtdNotation trust 0: IXmlNode IXmlNodeSerializer IXmlNodeSelector IDtdNotation IAgileObject marshal
+ nothing 12:'n.exe'
+by id 00000000 XmlElement, other 00000000 nothing
+with a dtd, 2: 00000000 '<!DOCTYPE a [<!ELEMENT a (b*)><!ELEMENT b (#PCDATA)><!ATTLIST b id ID #IMPLIED more CDATA 'given'><!ENTITY e 'x'><!NOTATION n SYSTEM 'n.exe'><!ENTITY pic SYSTEM 'p.gif' NDATA n>]><a>\r\n <b id="q">&e;</b>\r\n</a>'
+XmlDocument type 9 name '#document' value nothing local 0 nothing space 0 nothing prefix nothing children 1 0 2 attributes 0 -1
+  XmlDocumentType type 10 name 'a' value nothing local 0 nothing space 0 nothing prefix nothing children 1 0 3 attributes 0 0
+    DtdEntity type 6 name 'e' value nothing local 0 nothing space 0 nothing prefix nothing children 1 0 1 attributes 0 0
+      XmlText type 3 name '#text' value 12:'x' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+    DtdNotation type 12 name 'n' value nothing local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 1
+        XmlAttribute type 2 name 'SYSTEM' value 12:'n.exe' local 0 12:'SYSTEM' space 0 nothing prefix nothing children 1 0 1 attributes 0 -1
+          XmlText type 3 name '#text' value 12:'n.exe' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+    DtdEntity type 6 name 'pic' value nothing local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 2
+        XmlAttribute type 2 name 'SYSTEM' value 12:'p.gif' local 0 12:'SYSTEM' space 0 nothing prefix nothing children 1 0 1 attributes 0 -1
+          XmlText type 3 name '#text' value 12:'p.gif' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+        XmlAttribute type 2 name 'NDATA' value 12:'n' local 0 12:'NDATA' space 0 nothing prefix nothing children 1 0 1 attributes 0 -1
+          XmlText type 3 name '#text' value 12:'n' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+  XmlElement type 1 name 'a' value nothing local 0 12:'a' space 0 nothing prefix nothing children 1 0 3 attributes 0 0
+    XmlText type 3 name '#text' value 12:'\n ' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+    XmlElement type 1 name 'b' value nothing local 0 12:'b' space 0 nothing prefix nothing children 1 0 1 attributes 0 2
+        XmlAttribute type 2 name 'id' value 12:'q' local 0 12:'id' space 0 nothing prefix nothing children 1 0 1 attributes 0 -1
+          XmlText type 3 name '#text' value 12:'q' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+        XmlAttribute type 2 name 'more' value 12:'given' local 0 12:'more' space 0 nothing prefix nothing children 1 0 1 attributes 0 -1
+          XmlText type 3 name '#text' value 12:'given' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+      XmlEntityReference type 5 name 'e' value nothing local 0 nothing space 0 nothing prefix nothing children 1 0 1 attributes 0 -1
+        XmlText type 3 name '#text' value 12:'x' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+    XmlText type 3 name '#text' value 12:'\n' local 0 nothing space 0 nothing prefix nothing children 0 0 0 attributes 0 -1
+doctype: XmlDocumentType trust 0: IXmlNode IXmlNodeSerializer IXmlNodeSelector IXmlDocumentType IAgileObject marshal
+doctype 'a', 2 entities, 1 notations
+entity: DtdEntity trust 0: IXmlNode IXmlNodeSerializer IXmlNodeSelector IDtdEntity IAgileObject marshal
+ nothing nothing nothing
+entity: DtdEntity trust 0: IXmlNode IXmlNodeSerializer IXmlNodeSelector IDtdEntity IAgileObject marshal
+ nothing 12:'p.gif' 12:'n'
+notation: DtdNotation trust 0: IXmlNode IXmlNodeSerializer IXmlNodeSelector IDtdNotation IAgileObject marshal
+ nothing 12:'n.exe'
+by id 00000000 XmlElement, other 00000000 nothing
+with a dtd, 3: 00000000 '<!DOCTYPE a [<!ELEMENT a (b*)><!ELEMENT b (#PCDATA)><!ATTLIST b id ID #IMPLIED more CDATA 'given'><!ENTITY e 'x'><!NOTATION n SYSTEM 'n.exe'><!ENTITY pic SYSTEM 'p.gif' NDATA n>]>\r\n<a>\r\n\t<b id="q">&e;</b>\r\n</a>\r\n'
+depth 0: 00000000
+depth 1: c00ce586
+depth 2: c00ce586
+depth 3: 00000000
+no settings: 00000000
+== making
+element: XmlElement trust 0: IXmlNode IXmlNodeSerializer IXmlNodeSelector IXmlElement IAgileObject marshal
+element 00000000 XmlElement '<new/>'
+append 00000000 XmlElement same 1: '<r><new/></r>'
+element (none): 80004005 no serializer
+element '1a': c00cf005 no serializer
+element 'a b': c00cf005 no serializer
+element 'p:q': 00000000 c00ce01d (none)
+text: XmlText trust 0: IXmlNode IXmlNodeSerializer IXmlNodeSelector IXmlCharacterData IXmlText IAgileObject marshal
+text 00000000 'a&lt;b' 'a<b'
+split 00000000 'a' '&lt;b', after normalize 1
+data 10, 00000000 '234', far c00cf001 (none), long 00000000 '89'
+append 00000000, insert 00000000, delete 00000000, replace 00000000 'XY_1456789abc', far insert c00cf001, far delete c00cf001
+comment: XmlComment trust 0: IXmlNode IXmlNodeSerializer IXmlNodeSelector IXmlCharacterData IXmlComment IAgileObject marshal
+comment 00000000 '<!-- note -->', with -- 00000000 c00ce215 (none)
+cdata: XmlCDataSection trust 0: IXmlNode IXmlNodeSerializer IXmlNodeSelector IXmlCharacterData IXmlText IXmlCDataSection IAgileObject marshal
+cdata 00000000 '<![CDATA[<x>]]>' '<x>'
+instruction: XmlProcessingInstruction trust 0: IXmlNode IXmlNodeSerializer IXmlNodeSelector IXmlProcessingInstruction IAgileObject marshal
+instruction 00000000 'go' 'fast' '<?go slow?>'
+reference: XmlEntityReference trust 0: IXmlNode IXmlNodeSerializer IXmlNodeSelector IXmlEntityReference IAgileObject marshal
+reference 00000000 '&amp;'
+fragment: XmlDocumentFragment trust 0: IXmlNode IXmlNodeSerializer IXmlNodeSelector IXmlDocumentFragment IAgileObject marshal
+fragment 00000000 '<x/><y/>', put in 00000000 XmlDocumentFragment: '<r><x/><y/><new>a&lt;b</new></r>', left (none)
+replace 00000000 XmlElement '<x/>': '<r><!-- note --><y/><new>a&lt;b</new></r>'
+remove 00000000 '<y/>': '<r><!-- note --><new>a&lt;b</new></r>'
+remove again c00cf008 nothing
+before nothing 00000000: '<r><!-- note --><new>a&lt;b</new><y/></r>'
+append nothing 80070057
+append a parent c00cf003
+second root 80004005
+clone 00000000 '<r/>', deep 00000000 '<r><!-- note --><new>a&lt;b</new><y/></r>'
+its parent 00000000 nothing, document 00000000 XmlDocument, the document's 00000000 nothing
+import 00000000 '<o><k a="1">t</k></o>', shallow 00000000 '<o/>', append a stranger c00cf004: '<r><!-- note --><new>a&lt;b</new><y/></r>' | '<o><k a="1">t</k></o>'
+inner text 00000000 '<r>1 &lt; 2 &amp; "3"</r>'
+of the document 80070057 '<r>1 &lt; 2 &amp; "3"</r>'
+as unknown: 1
+node value 00000000 'val', a number 80070057 'val', nothing 00000000 (none), of an element 80070057
+prefix c00cf00e
+prefix of an element with a namespace 00000000 '<val:r xmlns:val="urn:a" xmlns:a="urn:a" xmlns:b="urn:a"/>'
+== attributes
+tag 00000000 'r', a 00000000 '1', zz 00000000 (none), p:c 00000000 '3', by space 00000000 '3', no space 00000000 '1', not there 00000000 (none)
+attribute: XmlAttribute trust 0: IXmlNode IXmlNodeSerializer IXmlNodeSelector IXmlAttribute IAgileObject marshal
+name 'a' specified 1 xml 'a="1"' text '1' then '9 " '': '<r b="2" a="9 &quot; '" p:c="3" xmlns:p="urn:p"/>'
+no node 00000000 nothing
+set 00000000, empty 00000000, no name 80070057, bad name c00cf005: '<r b="" a="9 &quot; '" p:c="3" xmlns:p="urn:p" d="4"/>'
+set by space 00000000, new 00000000: '<r b="" a="9 &quot; '" p:c="5" xmlns:p="urn:p" d="4" xmlns:q="urn:p" q:n="6"/>'
+remove 00000000, not there 00000000, by space 00000000: '<r b="" a="9 &quot; '" xmlns:p="urn:p" xmlns:q="urn:p" q:n="6"/>'
+make 00000000 'e="8"', put 00000000 old nothing, again 00000000 old 'e="8"', out 00000000 'e=""', twice c00cf008: '<r b="" a="9 &quot; '" xmlns:p="urn:p" xmlns:q="urn:p" q:n="6"/>'
+make by space 00000000 'p:z=""', put 00000000, get 00000000 XmlAttribute: '<r b="" a="9 &quot; '" xmlns:p="urn:p" xmlns:q="urn:p" q:n="6" p:z=""/>'
+element by space 00000000 '<p:el xmlns:p="urn:p"/>', none 00000000 '<el/>', no prefix 00000000 '<el xmlns="urn:p"/>'
+map: XmlNamedNodeMap trust 0: IXmlNamedNodeMap IAgileObject view iterable marshal
+5 attributes: 0 'b=""' 0 'a="9 &quot; '"' 0 'xmlns:p="urn:p"' 0 'q:n="6"' 0 'p:z=""' 0 no serializer
+named 00000000 XmlAttribute, not there 00000000 nothing, remove 00000000 'a="9 &quot; '"', again c00cf008 nothing, put 00000000 nothing, by space 00000000 'p:z=""', remove 00000000 'p:z=""', put 00000000 nothing: '<r b="" xmlns:p="urn:p" xmlns:q="urn:p" q:n="6" a="9 &quot; '" p:z=""/>'
+== lists
+by name 'k' 00000000 3;by name '*' 00000000 6;by name 'p:k' 00000000 1;by name 'zz' 00000000 0;by name (none) 00000000 0;
+list: XmlNodeList trust 0: IXmlNodeList IAgileObject view iterable marshal
+below the root 3
+item 0 00000000 '<k n="1"/>'; item 2 00000000 '<k n="3"/>'; item 3 00000000 no serializer; item 99 00000000 no serializer; 
+view 3, at 1 00000000 '<k n="2"><k n="3"/></k>', at 7 8000000b, index 00000000 1 1, not there 00000000 0 0, many 00000000 2
+iterator 'Windows.Foundation.Collections.IIterator`1<Windows.Data.Xml.Dom.IXmlNode>' 0 '<k n="1"/>' 0 '<k n="2"><k n="3"/></k>' 0 '<k n="3"/>' then 8000000b 00000000 0
+select '//k' 00000000 3, one 00000000 '<k n="1"/>'
+select '/r/k[@n>1]' 00000000 1, one 00000000 '<k n="2"><k n="3"/></k>'
+select '//@n' 00000000 4, one 00000000 'n="1"'
+select 'r/j' 00000000 1, one 00000000 '<j/>'
+select 'zz' 00000000 0, one 00000000 no serializer
+select '//p:k' 80004005 99, one 80004005 no serializer
+select '//[' 80004005 99, one 80004005 no serializer
+select (none) 80004005 99, one 80004005 no serializer
+with a space 00000000 1, one 00000000 '<p:k xmlns:p="urn:p" n="4"/>', no space 00000000 '<j/>', later without 80004005 no serializer
+children 4, with one more 5
+last '<more/>' before it '<j/>'

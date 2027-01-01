@@ -1,0 +1,25 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: dxvk: No time limit for a software device.
+
+Work that takes longer than five seconds counts as a hang, and the device is lost. Without a graphics card Mesa draws on the processor, and
+makes a big shader into machine code only when it is first used. That alone took more than five seconds with the shaders of Direct2D, so the
+first window of a program stayed black.
+
+Test: the probe slowshader of nisse-wine-engine.
+---
+diff --git a/src/dxvk/dxvk_queue.cpp b/src/dxvk/dxvk_queue.cpp
+--- a/src/dxvk/dxvk_queue.cpp
++++ b/src/dxvk/dxvk_queue.cpp
+@@ -22,6 +22,12 @@
+         vrGraphics > vrTransfer ? vrGraphics : vrTransfer));
+     }
+ 
++    // A software device draws on the processor and makes its programs
++    // on first use, which can take many seconds on a small or busy
++    // computer. Nothing hangs there, so it gets all the time it needs.
++    if (m_device->properties().core.properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU)
++      m_submissionTimeout = ~0ull;
++
+     // Start threads only when everything else is initialized
+     m_submitThread = dxvk::thread([this] () { submitCmdLists(); });
+     m_finishThread = dxvk::thread([this] () { finishCmdLists(); });

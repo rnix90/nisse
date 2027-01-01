@@ -1,0 +1,220 @@
+Windows.System.Threading.ThreadPool 00000000
+  class 8000000e , ids 00000000 2 00000035 b6bf67dd, trust 00000000 0, agile 00000000
+quick
+  RunAsync 00000000
+  class 00000000 Windows.Foundation.IAsyncAction, ids 00000000 3 5a648006 00000038 00000036, trust 00000000 0, agile 00000000
+  id 00000000, one 1
+  running: status 00000000 0, error 00000000 00000000, results 8000000e
+  completed handler 00000000 none
+  work came, given the action 1, apartment 1, priority 0
+  after: status 00000000 1, error 00000000 00000000, results 00000000
+  put_Completed 00000000, it came, status 1, here 1
+  completed handler 00000000 none
+  Cancel 00000000
+  after that: status 00000000 1, error 00000000 00000000, results 00000000
+  Close 00000000
+  closed: status 8000000e 4, error 8000000e 8000000e, results 8000000e
+  Close 00000000
+  left: work 1, completed 1, second 1
+fails
+  RunAsync 00000000
+  id 00000000, one 1
+  running: status 00000000 0, error 00000000 00000000, results 8000000e
+  completed handler 00000000 none
+  work came, given the action 1, apartment 1, priority 0
+  after: status 00000000 3, error 00000000 80040007, results 80040007
+  put_Completed 00000000, it came, status 3, here 1
+  completed handler 00000000 none
+  Cancel 00000000
+  after that: status 00000000 3, error 00000000 80040007, results 80040007
+  Close 00000000
+  closed: status 8000000e 4, error 8000000e 8000000e, results 8000000e
+  Close 00000000
+  left: work 1, completed 1, second 1
+canceled while it runs
+  RunAsync 00000000
+  id 00000000, one 1
+  running: status 00000000 0, error 00000000 00000000, results 8000000e
+  completed handler 00000000 none
+  Cancel 00000000
+  canceled: status 00000000 2, error 00000000 00000000, results 8000000e
+  work came, given the action 1, apartment 1, priority 0
+  after: status 00000000 2, error 00000000 00000000, results 8000000e
+  put_Completed 00000000, it came, status 2, here 1
+  completed handler 00000000 none
+  Cancel 00000000
+  after that: status 00000000 2, error 00000000 00000000, results 8000000e
+  Close 00000000
+  closed: status 8000000e 4, error 8000000e 8000000e, results 8000000e
+  Close 00000000
+  left: work 1, completed 1, second 1
+asked for the answer while it runs
+  RunAsync 00000000
+  id 00000000, one 1
+  running: status 00000000 0, error 00000000 00000000, results 8000000e
+  completed handler 00000000 none
+  put_Completed 00000000
+  completed handler 00000000 1
+  put_Completed again 80000018
+  work came, given the action 1, apartment 1, priority 0
+  completed came, given the action 1, status 1, apartment 1
+  after: status 00000000 1, error 00000000 00000000, results 00000000
+  completed handler 00000000 none
+  Cancel 00000000
+  after that: status 00000000 1, error 00000000 00000000, results 00000000
+  Close 00000000
+  closed: status 8000000e 4, error 8000000e 8000000e, results 8000000e
+  Close 00000000
+  left: work 1, completed 1, second 1
+closed while it runs
+  RunAsync 00000000
+  id 00000000, one 1
+  running: status 00000000 0, error 00000000 00000000, results 8000000e
+  completed handler 00000000 none
+  Close 8000000d
+  work came, given the action 1, apartment 1, priority 0
+  after: status 00000000 1, error 00000000 00000000, results 00000000
+  put_Completed 00000000, it came, status 1, here 1
+  completed handler 00000000 none
+  Cancel 00000000
+  after that: status 00000000 1, error 00000000 00000000, results 00000000
+  Close 00000000
+  closed: status 8000000e 4, error 8000000e 8000000e, results 8000000e
+  Close 00000000
+  left: work 1, completed 1, second 1
+canceled with somebody waiting
+  put_Completed with nothing 80004003
+  Cancel 00000000, completed did not come before the work is over, status 0
+  Close 00000000
+  work came, completed came
+  called 1, status 4
+  put_Completed again 8000000e, it did not come
+  put_Completed on a closed one 8000000e
+  get_Completed on a closed one 8000000e
+  id of a closed one 8000000e 1
+  Cancel on a closed one 00000000
+  weak source 00000000, reference 00000000, resolved 00000000 1
+  last reference 0, resolved 00000000 nothing
+priority -2, options 0: 80070057 untouched
+priority -2, options 1: 80070057 untouched
+priority -2, options 2: 80070057 untouched
+priority -1, options 0: 00000000 came, thread's -2
+priority -1, options 1: 00000000 came, thread's -2
+priority -1, options 2: 00000000 came, thread's -2
+priority 0, options 0: 00000000 came, thread's 0
+priority 0, options 1: 00000000 came, thread's 0
+priority 0, options 2: 00000000 came, thread's 0
+priority 1, options 0: 00000000 came, thread's 2
+priority 1, options 1: 00000000 came, thread's 2
+priority 1, options 2: 00000000 came, thread's 2
+priority 2, options 0: 80070057 untouched
+priority 2, options 1: 80070057 untouched
+priority 2, options 2: 80070057 untouched
+no handler: 80070057 untouched
+Windows.System.Threading.ThreadPoolTimer 00000000
+  class 8000000e , ids 00000000 2 00000035 1a8a9d02, trust 00000000 0, agile 00000000
+  factory 00000000, ActivateInstance 80004001 none
+once: 00000000 a timer
+  class 00000000 Windows.System.Threading.ThreadPoolTimer, ids 00000000 2 594ebe78 00000038, trust 00000000 0, agile 00000000
+  period 00000000 0, delay 00000000 200000
+  elapsed came, given the timer 1, apartment 1
+  Cancel 00000000
+  Cancel 00000000, ended 0 time(s)
+  quiet after it 1
+  period 00000000 0, delay 00000000 0
+  left: elapsed 1, destroyed 1
+once, with an end: 00000000 a timer
+  period 00000000 0, delay 00000000 200000
+  elapsed came, given the timer 1, apartment 1
+  ended came, given the timer 1
+  Cancel 00000000
+  Cancel 00000000, ended 1 time(s)
+  quiet after it 1
+  period 00000000 0, delay 00000000 0
+  left: elapsed 1, destroyed 1
+again and again: 00000000 a timer
+  period 00000000 200000, delay 00000000 200000
+  elapsed came, given the timer 1, apartment 1
+  more than once 1
+  Cancel 00000000
+  Cancel 00000000, ended 0 time(s)
+  quiet after it 1
+  period 00000000 0, delay 00000000 0
+  left: elapsed 1, destroyed 1
+again and again, with an end: 00000000 a timer
+  period 00000000 200000, delay 00000000 200000
+  elapsed came, given the timer 1, apartment 1
+  more than once 1
+  Cancel 00000000, ended came, given the timer 1
+  Cancel 00000000, ended 1 time(s)
+  quiet after it 1
+  period 00000000 0, delay 00000000 0
+  left: elapsed 1, destroyed 1
+once, canceled before: 00000000 a timer
+  period 00000000 0, delay 00000000 50000000
+  Cancel 00000000, ended came, given the timer 1
+  Cancel 00000000, ended 1 time(s)
+  quiet after it 1
+  period 00000000 0, delay 00000000 0
+  left: elapsed 1, destroyed 1
+at once: 00000000 a timer
+  period 00000000 0, delay 00000000 0
+  elapsed came, given the timer 1, apartment 1
+  ended came, given the timer 1
+  Cancel 00000000
+  Cancel 00000000, ended 1 time(s)
+  quiet after it 1
+  period 00000000 0, delay 00000000 0
+  left: elapsed 1, destroyed 1
+before now: 00000000 a timer
+  period 00000000 0, delay 00000000 -200000
+  elapsed came, given the timer 1, apartment 1
+  ended came, given the timer 1
+  Cancel 00000000
+  Cancel 00000000, ended 1 time(s)
+  quiet after it 1
+  period 00000000 0, delay 00000000 0
+  left: elapsed 1, destroyed 1
+a tenth of a millisecond: 00000000 a timer
+  period 00000000 0, delay 00000000 1000
+  elapsed came, given the timer 1, apartment 1
+  ended came, given the timer 1
+  Cancel 00000000
+  Cancel 00000000, ended 1 time(s)
+  quiet after it 1
+  period 00000000 0, delay 00000000 0
+  left: elapsed 1, destroyed 1
+again, without a period: 00000000 a timer
+  period 00000000 0, delay 00000000 0
+  elapsed came, given the timer 1, apartment 1
+  more than once 0
+  Cancel 00000000, ended came, given the timer 1
+  Cancel 00000000, ended 1 time(s)
+  quiet after it 1
+  period 00000000 0, delay 00000000 0
+  left: elapsed 1, destroyed 1
+again, before now: 00000000 a timer
+  period 00000000 -200000, delay 00000000 -200000
+  elapsed came, given the timer 1, apartment 1
+  more than once 0
+  Cancel 00000000, ended came, given the timer 1
+  Cancel 00000000, ended 1 time(s)
+  quiet after it 1
+  period 00000000 0, delay 00000000 0
+  left: elapsed 1, destroyed 1
+again, every tenth of a millisecond: 00000000 a timer
+  period 00000000 1000, delay 00000000 1000
+  elapsed came, given the timer 1, apartment 1
+  more than once 0
+  Cancel 00000000, ended came, given the timer 1
+  Cancel 00000000, ended 1 time(s)
+  quiet after it 1
+  period 00000000 0, delay 00000000 0
+  left: elapsed 1, destroyed 1
+once, let go of: 00000000 a timer
+  period 00000000 0, delay 00000000 200000
+  elapsed came, given the timer 1, apartment 1
+  ended came, given the timer 1
+  left: elapsed 1, destroyed 1
+no handler: 80070057 untouched
+no handler for the end: 00000000 a timer

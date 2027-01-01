@@ -1,0 +1,17 @@
+fonts 00000000
+fallback 00000000
+nothing: 00000000, 7 characters, scale 1, weight 400, upright, width 5
+plain: 00000000, 7 characters, scale 1, weight 400, upright, width 5
+bold: 00000000, 7 characters, scale 1, weight 700, upright, width 5
+italic: 00000000, 7 characters, scale 1, weight 400, slanted, width 5
+slanted: 00000000, 7 characters, scale 1, weight 400, slanted, width 5
+both: 00000000, 7 characters, scale 1, weight 700, slanted, width 5
+odd: 00000000, 7 characters, scale 1, weight 400, upright, width 5
+a part: 00000000, 3 characters, scale 1, weight 400, upright, width 5
+no text: 00000000, 0 characters, scale 1, weight 400, upright, width 5
+no family: 00000000, 7 characters, scale 1, weight 400, upright, width 5
+unknown family: 00000000, 7 characters, scale 1, weight 400, upright, width 5
+no collection: 00000000, 7 characters, scale 1, weight 700, upright, width 5
+then another script: 00000000, 3 characters, scale 1, weight 400, upright, width 5
+nobody has it: 00000000, 2 characters, scale 1, no face
+no source: 80070057, 0 characters, scale 1, no face

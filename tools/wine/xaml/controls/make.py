@@ -9,6 +9,8 @@ from pathlib import Path
 
 WUX = "Windows.UI.Xaml"
 CONTROLS = {"ProgressBar": ["ProgressBar", "ProgressBarTemplateSettings", "ProgressBarAutomationPeer"]}
+# where the looks of each are: the file that has the look Windows itself has
+LOOKS = {"ProgressBar": "ProgressBar/ProgressBar_themeresources_v1.xaml"}
 SHARED = ["dll/pch.h", "dll/targetver.h", "dll/XamlType.cpp", "dll/XamlType.h", "dll/XamlMember.cpp", "dll/XamlMember.h", "dll/SharedHelpers.cpp", "dll/DoubleUtil.cpp", "dll/FloatUtil.cpp", "dll/CommandingHelpers.cpp",
           "ResourceHelper/ResourceAccessor.h", "ResourceHelper/Utils.cpp", "ResourceHelper/Utils.h"]
 SPACES = {"MU_XC_NAMESPACE": WUX + ".Controls", "MU_XCP_NAMESPACE": WUX + ".Controls.Primitives", "MU_XAP_NAMESPACE": WUX + ".Automation.Peers", "MU_XM_NAMESPACE": WUX + ".Media"}
@@ -106,6 +108,7 @@ def main(src, cppwinrt, winmd, none, out):
     for f in here.glob("*.cpp"): files[f.name] = read(f)
     for name, text in files.items(): write(out / name, text)
     write(out / "units.txt", "\n".join(sorted(n for n in files if n.endswith(".cpp") and not n.endswith(".g.cpp") and not (n.endswith(".properties.cpp") and any(f'"{n}"' in t for t in files.values())))) + "\n")
+    write(out / "looks.txt", "".join(f"{LOOKS[c]}\n" for c in CONTROLS))     # a control without its look cannot be made: then this ends with a KeyError
     print(len(files), "files,", len(found), "classes")
 
 

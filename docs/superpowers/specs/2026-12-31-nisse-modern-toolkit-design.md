@@ -135,3 +135,21 @@ button hears a click (from an assistive program, and a real one with the mouse),
 
 Not in it yet, for when a program needs it: pens with pressure, panning with a finger, dragging and dropping, rounded corners of clips, the text boxes and the date controls (7 classes that cannot be made), and nisse's own line maker, which
 still sets simple lines only. Checked later: other screen scales and the mouse wheel.
+
+**2027-01-01, step 5, begun. The two further programs, named before iCUE's installer worked:** Windows Terminal (the plain zip from its makers' releases, MIT) and the settings window of PowerToys in a version from before its move to WinUI 3
+(MIT). By their makers' descriptions both put the system's own toolkit into an ordinary window; to be confirmed from what they ask for before they count. Terminal needs text boxes for some of its parts, which nisse's build does not have yet: if
+it stops there, that is a result, not a reason to choose another.
+
+**2027-01-01, step 5, iCUE: done.** In a test machine Corsair's own installer ran from the first window to "Installation successful", and iCUE 5.54.46, installed by it, opens: Home, Dashboard, Settings, Help and the notices were opened by
+mouse and look right. Nothing was made for this installer alone. The two further programs are not begun (Bert, 2027-01-01: pause after iCUE and go over the status first).
+
+What it took, in the order it was met:
+
+- In the toolkit: `ColorHelper`, `Colors` and `FontWeights`; a second library for the newer controls out of Microsoft's WinUI 2 sources (MIT, commit ac13413), so far with `ProgressBar`, whose ten states are the same as Windows'. 82 of the
+  187 missing classes are in those sources. nisse's line maker now breaks, aligns, justifies and trims lines: 63 of 68 cases are as on Windows.
+- In the engine, as work in the workshop and not yet as patches: web requests and JSON, XML (`XmlLite`, `Windows.Data.Xml.Dom`), files and folders (`Windows.Storage`), hashes, the thread pool, `CoreWindow` and `CoreDispatcher` with
+  priorities, kerning and justifying, `ControlServiceEx`, and a fault in remote calls: a pointer in a union that is not part of a structure made the sender reckon too little room, so the call was refused (1783).
+- In nisse-dxvk: no time limit of five seconds for a software device. Compiling one program of the page took longer, and the window stayed black.
+
+What does not work: Corsair's two kernel drivers cannot reach the hardware. So there are no sensors (the service for them ends with error 1114, and iCUE says so), and nothing for memory and mainboard. Whether a real Corsair device on USB is
+found and can be set was not tried: no such device was in the test machine. The installer's log also has steps that failed without stopping it: WINDOWS-BUGS 23 and 24.
