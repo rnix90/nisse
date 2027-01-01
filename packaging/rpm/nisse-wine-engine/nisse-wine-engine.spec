@@ -159,6 +159,7 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 - Services of programs get the time Windows gives them, and find the services they need running (N-927t)
 - A service can start others while it starts itself (N-927t)
 - Programs that ask for the devices of the computer get all that Windows says of them (N-927t)
+- Programs can walk through the tree of devices (N-927t)
 
 * Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-17
 - Programs that read messages from a pipe in parts get all of them, and may wait for one call inside another (N-927t)

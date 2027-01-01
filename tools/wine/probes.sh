@@ -23,7 +23,7 @@ xvfb=$!
 trap '"$engine/bin/wineserver" -k 2>/dev/null; kill $xvfb 2>/dev/null; [ "${keep:-}" = no ] && rm -rf "$work"' EXIT
 for _ in $(seq 40); do [ -s "$work/display" ] && break; sleep 0.25; done
 export DISPLAY=":$(cat "$work/display")"
-libs="-lsecur32 -ladvapi32 -lole32 -loleaut32 -luuid -lgdi32 -luser32 -lshell32 -lshlwapi -ld3d9 -lopengl32 -ld3d11 -ld2d1 -ldxgi -ldwmapi -lcomctl32 -lpdh -lwer -lversion -lruntimeobject -lwindowscodecs -ldcomp -ldwrite -lsetupapi -liphlpapi -lmsi -lnetapi32 -lwbemuuid -lntdll"
+libs="-lsecur32 -ladvapi32 -lole32 -loleaut32 -luuid -lgdi32 -luser32 -lshell32 -lshlwapi -ld3d9 -lopengl32 -ld3d11 -ld2d1 -ldxgi -ldwmapi -lcomctl32 -lpdh -lwer -lversion -lruntimeobject -lwindowscodecs -ldcomp -ldwrite -lsetupapi -liphlpapi -lmsi -lnetapi32 -lwbemuuid -lcfgmgr32 -lntdll"
 [ $# -gt 0 ] || set -- $(cd "$probes" && ls -- *.windows | sed 's/\.windows$//') msireg slowservice
 # usblist needs a computer with a USB device that is no hub
 if ! cat /sys/bus/usb/devices/*/bDeviceClass 2>/dev/null | grep -qvx 09; then
@@ -32,7 +32,7 @@ fi
 same=0; differ=0
 # these also as 32-bit programs: what they use has code of its own for those, or was wrong only there once
 # dchandle is not here: a software graphics card shares no pictures between 32-bit programs (no VK_EXT_map_memory_placed)
-also32=" lastdraw d2dedge d2deffect lastframe siblings compose compswap dcrace dcsurface dctree localauth pnpentity "
+also32=" lastdraw d2dedge d2deffect lastframe siblings compose compswap dcrace dcsurface dctree localauth pnpentity devicetree "
 for p in "$@"; do
     if grep -q -x -P "$p\t-" "$probes/known-differences.txt"; then echo "$p: not run, known-differences.txt says why"; continue; fi
     src="$probes/$p.c"; cc=x86_64-w64-mingw32-gcc

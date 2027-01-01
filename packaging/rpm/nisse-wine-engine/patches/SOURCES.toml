@@ -802,3 +802,14 @@ needed_by = "Corsair iCUE"
 test = "probes/pnpentity.c"
 engines = ["wine", "proton"]
 reviewed = "2026-12-31"
+
+[[patch]]
+file = "0073-cfgmgr32-the-tree-of-devices.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "A program that walks through the devices, from a bus to what hangs on it, comes to an end and finds each device once."
+needed_by = "Corsair iCUE"
+test = "probes/devicetree.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"

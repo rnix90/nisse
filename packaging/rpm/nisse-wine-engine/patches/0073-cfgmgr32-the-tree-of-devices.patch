@@ -1,0 +1,215 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: cfgmgr32: The tree of devices.
+
+CM_Get_Child said yes and gave nothing, so that a program that walks the tree never came to its end. Each device is now below the bus that the kernel
+side wrote down for it, or below the root, and CM_Get_Child, CM_Get_Sibling, CM_Get_Parent and CM_Get_Depth agree on it. The root is always there.
+
+Test: probes/devicetree.c, with 32 and 64 bits.
+---
+--- a/dlls/cfgmgr32/cfgmgr32.c
++++ b/dlls/cfgmgr32/cfgmgr32.c
+@@ -953,6 +953,74 @@
+     return err;
+ }
+ 
++static BOOL is_same_device( const struct device *a, const struct device *b )
++{
++    return !wcsicmp( a->enumerator, b->enumerator ) && !wcsicmp( a->device, b->device ) && !wcsicmp( a->instance, b->instance );
++}
++
++/* The bus of a device, or the root when none is known. The root itself has no parent. */
++static LSTATUS get_parent_device( HKEY hkey, const struct device *dev, struct device *parent )
++{
++    WCHAR id[MAX_PATH];
++    DWORD size = sizeof(id);
++    struct property prop;
++    DEVPROPTYPE type;
++    HKEY parent_key;
++
++    if (!wcsicmp( dev->enumerator, L"HTREE" )) return ERROR_NO_SUCH_DEVICE;
++
++    if (!init_property( &prop, &DEVPKEY_Device_Parent, &type, (BYTE *)id, &size, TRUE ) &&
++        !(hkey ? query_device_property( hkey, dev, &prop ) : get_device_property( HKEY_LOCAL_MACHINE, dev, &prop )) &&
++        !init_device( parent, id ) && !is_same_device( dev, parent ) &&
++        !open_device_key( HKEY_LOCAL_MACHINE, parent, KEY_QUERY_VALUE, TRUE, &parent_key ))
++    {
++        RegCloseKey( parent_key );
++        return ERROR_SUCCESS;
++    }
++
++    return init_device( parent, L"HTREE\\ROOT\\0" );
++}
++
++struct find_child_params
++{
++    const struct device *parent;
++    const struct device *after; /* the child before the wanted one, NULL for the first */
++    struct device child;
++};
++
++static LSTATUS find_child( HKEY hkey, const void *object, const WCHAR *path, UINT path_len, void *context )
++{
++    struct find_child_params *params = context;
++    const struct device *dev = object;
++    struct device parent;
++
++    if (!dev) return ERROR_SUCCESS;
++    if (get_parent_device( hkey, dev, &parent ) || !is_same_device( &parent, params->parent )) return ERROR_SUCCESS;
++    if (params->after)
++    {
++        if (is_same_device( dev, params->after )) params->after = NULL;
++        return ERROR_SUCCESS;
++    }
++    params->child = *dev;
++    return ERROR_ALREADY_EXISTS; /* found, no need to go on */
++}
++
++static CONFIGRET locate_device( DEVINST *node, const struct device *dev )
++{
++    WCHAR id[3 * MAX_PATH];
++
++    swprintf( id, ARRAY_SIZE(id), L"%s\\%s\\%s", dev->enumerator, dev->device, dev->instance );
++    return CM_Locate_DevNodeW( node, id, 0 );
++}
++
++static CONFIGRET locate_child( DEVINST *node, const struct device *parent, const struct device *after )
++{
++    struct find_child_params params = {.parent = parent, .after = after};
++
++    if (enum_devices( NULL, NULL, NULL, FALSE, find_child, &params ) != ERROR_ALREADY_EXISTS) return CR_NO_SUCH_DEVNODE;
++    return locate_device( node, &params.child );
++}
++
+ static CONFIGRET map_error( LSTATUS err )
+ {
+     switch (err)
+@@ -1747,6 +1815,7 @@
+     EnterCriticalSection( &devnode_cs );
+ 
+     if ((*node = devnodes_lookup( &dev ))) err = ERROR_SUCCESS;
++    else if (!wcsicmp( instance, L"HTREE\\ROOT\\0" )) err = devnodes_append( &dev, node ); /* always there, with or without a key */
+     else if (!(err = open_device_key( HKEY_LOCAL_MACHINE, &dev, KEY_ALL_ACCESS, TRUE, &hkey )))
+     {
+         err = devnodes_append( &dev, node );
+@@ -1800,24 +1869,18 @@
+  */
+ CONFIGRET WINAPI CM_Get_Parent_Ex( DEVINST *parent, DEVINST node, ULONG flags, HMACHINE machine )
+ {
+-    WCHAR parent_id[MAX_DEVICE_ID_LEN];
+-    DEVPROPTYPE type;
+-    struct device dev;
+-    struct property prop;
+-    DWORD size = sizeof(parent_id);
++    struct device dev, up;
+ 
+     TRACE( "parent %p, node %#lx, flags %#lx, machine %p\n", parent, node, flags, machine );
+     if (machine) FIXME( "machine %p not implemented!\n", machine );
+ 
+     if (!parent) return CR_INVALID_POINTER;
+     *parent = 0;
++    if (flags) return CR_INVALID_FLAG;
+ 
+     if (devnode_get_device( node, &dev )) return CR_INVALID_DEVNODE;
+-
+-    init_property( &prop, &DEVPKEY_Device_Parent, &type, (BYTE *)parent_id, &size, TRUE );
+-    if (get_device_property( HKEY_LOCAL_MACHINE, &dev, &prop )) return CR_NO_SUCH_DEVNODE;
+-
+-    return CM_Locate_DevNodeW( parent, parent_id, 0 );
++    if (get_parent_device( NULL, &dev, &up )) return CR_NO_SUCH_DEVNODE;
++    return locate_device( parent, &up );
+ }
+ 
+ /***********************************************************************
+@@ -2078,8 +2141,17 @@
+  */
+ CONFIGRET WINAPI CM_Get_Child_Ex( DEVINST *child, DEVINST node, ULONG flags, HMACHINE machine )
+ {
+-    FIXME( "child %p, node %#lx, flags %#lx, machine %p stub!\n", child, node, flags, machine );
+-    return CR_SUCCESS;
++    struct device dev;
++
++    TRACE( "child %p, node %#lx, flags %#lx, machine %p\n", child, node, flags, machine );
++    if (machine) FIXME( "machine %p not implemented!\n", machine );
++
++    if (!child) return CR_INVALID_POINTER;
++    *child = 0;
++    if (flags) return CR_INVALID_FLAG;
++
++    if (devnode_get_device( node, &dev )) return CR_INVALID_DEVNODE;
++    return locate_child( child, &dev, NULL );
+ }
+ 
+ /***********************************************************************
+@@ -2131,8 +2203,44 @@
+  */
+ CONFIGRET WINAPI CM_Get_Sibling_Ex( DEVINST *sibling, DEVINST node, ULONG flags, HMACHINE machine )
+ {
+-    FIXME( "sibling %p, node %#lx, flags %#lx, machine %p stub!\n", sibling, node, flags, machine );
+-    return CR_FAILURE;
++    struct device dev, parent;
++
++    TRACE( "sibling %p, node %#lx, flags %#lx, machine %p\n", sibling, node, flags, machine );
++    if (machine) FIXME( "machine %p not implemented!\n", machine );
++
++    if (!sibling) return CR_INVALID_POINTER;
++    *sibling = 0;
++    if (flags) return CR_INVALID_FLAG;
++
++    if (devnode_get_device( node, &dev )) return CR_INVALID_DEVNODE;
++    if (get_parent_device( NULL, &dev, &parent )) return CR_NO_SUCH_DEVNODE;
++    return locate_child( sibling, &parent, &dev );
++}
++
++/***********************************************************************
++ *             CM_Get_Depth_Ex  (cfgmgr32.@)
++ */
++CONFIGRET WINAPI CM_Get_Depth_Ex( ULONG *depth, DEVINST node, ULONG flags, HMACHINE machine )
++{
++    struct device dev, parent;
++
++    TRACE( "depth %p, node %#lx, flags %#lx, machine %p\n", depth, node, flags, machine );
++    if (machine) FIXME( "machine %p not implemented!\n", machine );
++
++    if (!depth) return CR_INVALID_POINTER;
++    if (flags) return CR_INVALID_FLAG;
++    if (devnode_get_device( node, &dev )) return CR_INVALID_DEVNODE;
++
++    for (*depth = 0; *depth < 256 && !get_parent_device( NULL, &dev, &parent ); ++*depth) dev = parent;
++    return CR_SUCCESS;
++}
++
++/***********************************************************************
++ *             CM_Get_Depth  (cfgmgr32.@)
++ */
++CONFIGRET WINAPI CM_Get_Depth( ULONG *depth, DEVINST node, ULONG flags )
++{
++    return CM_Get_Depth_Ex( depth, node, flags, NULL );
+ }
+ 
+ /***********************************************************************
+--- a/dlls/cfgmgr32/cfgmgr32.spec
++++ b/dlls/cfgmgr32/cfgmgr32.spec
+@@ -78,8 +78,8 @@
+ @ stdcall CM_Get_Class_Property_Keys_Ex(ptr ptr ptr long ptr)
+ @ stdcall CM_Get_Class_Registry_PropertyA(ptr long ptr ptr long long ptr)
+ @ stdcall CM_Get_Class_Registry_PropertyW(ptr long ptr ptr long long ptr)
+-@ stub CM_Get_Depth
+-@ stub CM_Get_Depth_Ex
++@ stdcall CM_Get_Depth(ptr long long)
++@ stdcall CM_Get_Depth_Ex(ptr long long ptr)
+ @ stub CM_Get_DevNode_Custom_PropertyA
+ @ stub CM_Get_DevNode_Custom_PropertyW
+ @ stub CM_Get_DevNode_Custom_Property_ExA
+--- a/dlls/setupapi/setupapi.spec
++++ b/dlls/setupapi/setupapi.spec
+@@ -65,8 +65,8 @@
+ @ stub CM_Get_Class_Name_ExW
+ @ stdcall CM_Get_Class_Registry_PropertyA(ptr long ptr ptr long long ptr) cfgmgr32.CM_Get_Class_Registry_PropertyA
+ @ stdcall CM_Get_Class_Registry_PropertyW(ptr long ptr ptr long long ptr) cfgmgr32.CM_Get_Class_Registry_PropertyW
+-@ stub CM_Get_Depth
+-@ stub CM_Get_Depth_Ex
++@ stdcall CM_Get_Depth(ptr long long) cfgmgr32.CM_Get_Depth
++@ stdcall CM_Get_Depth_Ex(ptr long long ptr) cfgmgr32.CM_Get_Depth_Ex
+ @ stdcall CM_Get_DevNode_PropertyW(long ptr ptr ptr ptr long) cfgmgr32.CM_Get_DevNode_PropertyW
+ @ stdcall CM_Get_DevNode_Property_ExW(long ptr ptr ptr ptr long ptr) cfgmgr32.CM_Get_DevNode_Property_ExW
+ @ stdcall CM_Get_DevNode_Registry_PropertyA(long long ptr ptr ptr long) cfgmgr32.CM_Get_DevNode_Registry_PropertyA
