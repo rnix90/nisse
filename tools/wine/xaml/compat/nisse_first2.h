@@ -59,6 +59,22 @@
 namespace Windows { namespace Foundation { namespace Collections { template <class T> struct is_foundation_struct { enum { value = 0 }; }; } } }
 namespace ABI { namespace Windows { namespace Foundation { namespace Collections { template <class T> struct is_foundation_struct { enum { value = 0 }; }; } } } }
 #include <windows.ui.xaml.h>
+#include <windows.devices.input.h>
+#include <windows.ui.viewmanagement.core.h>
+#include <windows.media.playback.h>
+#include <restrictederrorinfo.h>
+#include <windows.ui.composition.interop.h>
+namespace ABI { namespace Windows { namespace UI { namespace Composition { using ICompositorSwapChainInterop = ICompositorInterop; } } } }    // the same three makers
+// Microsoft's headers name these two without the I of an interface
+namespace ABI { namespace Windows { namespace Foundation { namespace Collections {
+template <class T> using VectorChangedEventHandler = IVectorChangedEventHandler<T>;
+template <class K, class V> using MapChangedEventHandler = IMapChangedEventHandler<K, V>;
+} } } }
+// and bring these along
+#include <list>
+#include <deque>
+#include <map>
+#include <queue>
 // Microsoft's headers have both under this name too, and the names of interfaces as text
 namespace ABI { namespace Windows { namespace Foundation { using ::AsyncStatus; using ::IAsyncInfo; } } }
 extern const __declspec(selectany) WCHAR InterfaceName_Windows_Foundation_IAsyncAction[] = L"Windows.Foundation.IAsyncAction";

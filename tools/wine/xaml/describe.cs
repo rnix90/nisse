@@ -63,9 +63,11 @@ static class Describe
     }
     static void Main(string[] a)
     {
-        int cut = Array.IndexOf(a, "--"); foreach (var f in a.Skip(cut + 1)) { var pe = new PEReader(File.OpenRead(f)); open.Add(pe); var r = pe.GetMetadataReader(); foreach (var h in r.TypeDefinitions) { var t = r.GetTypeDefinition(h); types[Names.Full(r, t.Namespace, t.Name)] = (r, h); } }
+        int cut = Array.IndexOf(a, "--"); foreach (var f in a.Skip(cut + 1)) { var pe = new PEReader(File.OpenRead(f)); open.Add(pe); var r = pe.GetMetadataReader(MetadataReaderOptions.None);    /* as it stands: .NET would show IClosable and Uri as its own */ foreach (var h in r.TypeDefinitions) { var t = r.GetTypeDefinition(h); types[Names.Full(r, t.Namespace, t.Name)] = (r, h); } }
         Console.OutputEncoding = new UTF8Encoding(false); Console.Out.NewLine = "\n";
         if (a[0] == "--ids") { foreach (var kv in types.Where(x => x.Key.StartsWith(a[1])).OrderBy(x => x.Key, StringComparer.Ordinal)) { var t = kv.Value.r.GetTypeDefinition(kv.Value.h); string id = Id(kv.Value.r, t.GetCustomAttributes()); if (id != "") Console.WriteLine($"{kv.Key} {id} {string.Join(" ", Members(kv.Value.r, t, false)).Replace("  ", " ")}"); } return; }
+        // the basic ones, which every description has; Wine has some of them without a namespace
+        foreach (var n in "IAsyncInfo HResult EventRegistrationToken AsyncStatus IAsyncOperation IAsyncOperationWithProgress IAsyncActionWithProgress AsyncOperationCompletedHandler TypedEventHandler EventHandler IReference IReferenceArray Collections.IIterable Collections.IIterator Collections.IVector Collections.IVectorView Collections.IMap Collections.IMapView Collections.IKeyValuePair Collections.IObservableVector Collections.IObservableMap".Split(' ')) known.Add("Windows.Foundation." + n);
         foreach (var l in File.ReadAllLines(a[0])) known.Add(l.Replace("value ", "").Trim()); var order = new List<string>();
         void Ask(string n) { if (asked.Add(n)) order.Add(n); }
         foreach (var n in a.Take(cut).Skip(1)) { if (!types.ContainsKey(n)) { Console.Error.WriteLine("Windows has no " + n); continue; } Ask(n); }

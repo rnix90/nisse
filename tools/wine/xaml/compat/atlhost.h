@@ -1,3 +1,3 @@
 // SPDX-License-Identifier: MIT
-// atlhost.h: (N-927t) NOT YET DESCRIBED
+// atlhost.h: nothing of it is called (N-927t). Made for the calls of WinUI's core; the numbers of the interfaces are nisse's own.
 #pragma once

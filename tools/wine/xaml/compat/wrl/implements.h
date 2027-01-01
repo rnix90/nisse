@@ -41,7 +41,7 @@ template <typename... Ts> class Implements;
 template <typename... Ts> class RuntimeClass;
 
 namespace Details {
-    class Nil {};
+    class Nil { public: unsigned long AddRef() { return 1; } unsigned long Release() { return 1; } };    // nothing; a ComPtr of it never holds any
     struct ImplementsBase {};
 
     template <typename T> constexpr T &&Forward(std::remove_reference_t<T> &v) noexcept { return static_cast<T &&>(v); }

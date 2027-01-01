@@ -12,7 +12,7 @@ windows.ui.xaml.input windows.ui.xaml.media windows.ui.xaml.data windows.ui.xaml
 windows.ui.composition.systembackdrops microsoft.windows.applicationmodel.resources windows.ui.text""".split()
 
 # what mingw-w64 lacks and Wine has
-FROM_WINE = {"roerrorapi.h", "rometadataresolution.h", "ctffunc.h", "xamlom.h", "dispatcherqueue.h", "windowscontracts.h"}
+FROM_WINE = {"roerrorapi.h", "tom.h", "textserv.h", "restrictederrorinfo.h", "rometadataresolution.h", "ctffunc.h", "xamlom.h", "dispatcherqueue.h", "windowscontracts.h"}
 
 
 def same_path(base, path):
@@ -92,6 +92,12 @@ def sized(text, flags):
     return re.sub(r"(?m)^([ \t]+)enum (\w+) \{([^}]*)\};", one, text)
 
 
+def screen_reader(text):
+    """mingw-w64's uiautomationclient.h: its kinds of notes and styles are macros, which the core's own enums of these names cannot live with, and three enums hide from those who read uiautomationcoreapi.h first"""
+    text = re.sub(r"(?m)^#define ((?:AnnotationType|StyleId)_\w+) \((\d+)\)", r"static const long \1 = \2;", text); k = "enum TreeTraversalOptions {"
+    a = text.index(k); b = text.index("#endif", a); return text[:a] + "#endif\n" + text[a:b] + text[b + 6:]
+
+
 def overlay(roots):
     def node(p):
         out = []
@@ -116,6 +122,7 @@ def main(work, wine, build, mingw):
         for f in os.listdir(folder):
             if f.endswith(".h") and (folder.endswith("/gen") or f.startswith("windows.") or f in FROM_WINE) and f != "windows.h":
                 open(f"{winc}/{f}", "w").write(sized(one_reference(open(f"{folder}/{f}", errors="replace").read()), flags))
+    open(winc + "/uiautomationclient.h", "w").write(screen_reader(open(mingw + "/x86_64-w64-mingw32/include/uiautomationclient.h").read()))
     for name in TOOLKIT:
         if not os.path.exists(f"{winc}/{name}.h"): open(f"{winc}/{name}.h", "w").write("#include <windows.ui.xaml.h>\n")
     open(winc + "/Microsoft-Windows-XAML-ETWEvents.h", "w").write(events(work + "/win/dxaml/xcp/plat/win/desktop/Microsoft-Windows-XAML-ETW.man"))

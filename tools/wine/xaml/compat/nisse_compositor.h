@@ -6,6 +6,8 @@
 #include <wrl/client.h>
 #include <windows.ui.xaml.h>
 
+// who is told that something was changed and waits to be shown
+struct INotifyCompositionDirty { virtual HRESULT NotifyCompositionDirty() = 0; };
 MIDL_INTERFACE("6a5d2f0e-7f0c-4a55-9b42-2f3c1f6d9a40") INisseCompositor : public IUnknown {
     virtual HRESULT STDMETHODCALLTYPE WrapSurface(IDCompositionSurface *inner, ABI::Windows::UI::Composition::ICompositionSurface **surface) = 0;    // inner may be none and come later
     virtual HRESULT STDMETHODCALLTYPE SetWrappedSurface(ABI::Windows::UI::Composition::ICompositionSurface *surface, IDCompositionSurface *inner) = 0;

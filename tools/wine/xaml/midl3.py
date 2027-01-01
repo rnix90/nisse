@@ -198,6 +198,8 @@ class Maker:
             for c in COMES_WITH.get(name, []): self.use((c, args, False))
         elif name not in BASIC and not any(name in d for d in (self.enums, self.structs, self.delegates, self.interfaces, self.classes)): self.outside.add(name)
 
+    def of_delegates(self, args): return any(n in self.delegates or self.of_delegates(more) for n, more, _ in args)
+
     def idl(self, t):
         name, args, _ = t
         if args: return f"{name}<{', '.join(self.idl(a) for a in args)}>*"
@@ -284,6 +286,7 @@ class Maker:
                 if makers or get("constructor_name") or (b is None and not sealed and not [m for m in ms if m.kind == "constructor" and (m.block is None or since(m.block))]):
                     i = named("constructor_name", "Factory"); bodies[i] = ({"uuid": get("id of " + i, "")}, n, [], self.methods(makers, (n + "*", not sealed))[:])
                     extra.append(f"activatable({i}, CONTRACT)" if sealed else f"composable({i}, {'protected' if [m for m in makers if 'protected' in m.words] or not makers else 'public'}, CONTRACT)")
+            if not ms and f"{ns}.I{short}Statics" in self.interfaces: extra.append(f"static({ns}.I{short}Statics, CONTRACT)")    # as describe.cs writes them: the interface on its own
             if not default and has: default = has[0]
             classes.append((n, base, has, default, extra))
         for n, (a, back, ps) in self.delegates.items(): self.delegates[n] = (a, back, ps, self.given(ps) + ([] if back[0] == "void" else self.returned(back)))
@@ -315,15 +318,19 @@ class Maker:
         for n in self.classes: put(n, [f"runtimeclass {n.rsplit('.', 1)[1]};"])
         flush()
         for n in self.structs: struct(n)
-        for n, (a, back, ps, text) in self.delegates.items(): put(n, [f"[contract({version}), uuid({self.id(n, a)})] delegate HRESULT {n.rsplit('.', 1)[1]}({', '.join(text)});"])
         # the same type with other contents, each after what it is made of
-        made = []
+        made = {False: [], True: []}
         for name, args in self.used:
             if name.endswith(".IReference") and (args[0][0] in self.delegates or args[0][0].endswith("EventHandler")): continue  # a boxed delegate: named by the description, used by nobody, and widl writes its name wrong
-            made.append(f"        interface {self.idl((name, args, False))[:-1]};")
-        made = list(dict.fromkeys(made))
+            made[self.of_delegates(args)].append(f"        interface {self.idl((name, args, False))[:-1]};")
         flush()
-        if made: out += ["namespace Windows.Foundation {", "    declare {"] + made + ["    }", "}"]
+        def declare(all_):
+            if all_: out.extend(["namespace Windows.Foundation {", "    declare {"] + list(dict.fromkeys(all_)) + ["    }", "}"])
+        # a delegate may be told such a type, and such a type may be made of a delegate
+        declare(made[False])
+        for n, (a, back, ps, text) in self.delegates.items(): put(n, [f"[contract({version}), uuid({self.id(n, a)})] delegate HRESULT {n.rsplit('.', 1)[1]}({', '.join(text)});"])
+        flush()
+        declare(made[True])
         for n, (a, owner, needs, ms) in bodies.items():
             for t in needs: self.use(t)
             needs = " requires " + ", ".join(self.idl(t).rstrip("*") for t in needs) if needs else ""
@@ -361,6 +368,8 @@ namespace A.B {
  [contractversion(12)] apicontract WinUIContract{};
  [contract(A.B.WinUIContract, 1)] [flags] enum Kind { None, All = 0xFFFFFFFF, };
  [contract(A.B.WinUIContract, 1)] delegate void Told(Object sender, A.B.Thing e);
+ interface IAloneStatics { void Do(); }; runtimeclass Alone { };
+ delegate void Many(Windows.Foundation.Collections.IIterable<A.B.Thing> all, Windows.Foundation.IReference<A.B.Kind> k);
  interface IShape requires A.B.IOther { Int32[] Sides(); String Name{ get; }; };
  [constructor_name("A.B.IBaseFactory")] [default_interface] unsealed runtimeclass Base : A.B.IShape { };
  [contract(A.B.WinUIContract, 1)] unsealed runtimeclass Thing : A.B.Base
@@ -393,10 +402,11 @@ namespace A.B {
                  "HRESULT CreateInstance([in] IInspectable* baseInterface, [out] IInspectable** innerInterface, [out, retval] A.B.Thing** instance);", "composable(A.B.IThingFactory, public,", "composable(A.B.IBaseFactory, protected,",
                  "interface IBaseFactory : IInspectable { }", "runtimeclass Thing : A.B.Base { [default] interface A.B.IThing; [protected] interface A.B.IThingProtected; interface A.B.IThingOverrides; interface A.B.IThingFeature_X; }",
                  "HRESULT CreateInstance([in] HSTRING s, [out, retval] A.B.Closed** instance);", "activatable(A.B.WinUIContract, 1.0), activatable(A.B.IClosedFactory,", "HRESULT Sides([out] UINT32* resultSize, [out, size_is(, *resultSize), retval] INT32** result);",
-                 "interface Windows.Foundation.Collections.IIterator<A.B.Thing*>;", "interface IShape : IInspectable requires A.B.IOther", "static(A.B.IToolsStatics, A.B.WinUIContract, 1.0)] runtimeclass Tools { }",
+                 "interface Windows.Foundation.Collections.IIterator<A.B.Thing*>;", "interface IShape : IInspectable requires A.B.IOther", "static(A.B.IToolsStatics, A.B.WinUIContract, 1.0)] runtimeclass Tools { }", "static(A.B.IAloneStatics, A.B.WinUIContract, 1.0)] runtimeclass Alone { }",
                  "interface IAged2 : IInspectable { [propget] HRESULT Two(", "interface IAged3 : IInspectable { [propget] HRESULT Four(", "HRESULT AlsoFour([in] INT32 value); }", "interface IAgedStatics2 : IInspectable { HRESULT Fourth(); }",
                  "interface IAgedFeature_X : IInspectable { }", "interface IAgedFactory : IInspectable { }", "interface IAgedFactoryFeature_X : IInspectable { HRESULT CreateIt("]:
         assert want in flat, f"not there: {want}\n{text}"
+    assert text.index("interface Windows.Foundation.Collections.IIterable<A.B.Thing*>;") < text.index("delegate HRESULT Many("), "a delegate before what it is told"
     assert "ITools " not in flat
     assert text.count("  interface Windows.Foundation.EventHandler<IInspectable*>;") == 1, "declared twice: widl only finishes the last one"
     print("PASS")
