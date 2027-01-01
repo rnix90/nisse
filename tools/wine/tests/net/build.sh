@@ -14,7 +14,7 @@ mkdir -p "$out"; cd "$out"
     "-r:$gac\\System.Runtime.WindowsRuntime\\v4.0_4.0.0.0__b77a5c561934e089\\System.Runtime.WindowsRuntime.dll" "-r:$(contract UniversalApiContract)" "-r:$(contract FoundationContract)" \
     "-r:$(cygpath -w "$sdk/../../UnionMetadata/Facade/Windows.WinMD")" "$(cygpath -w "$here/winrtref.cs")"
 "$csc" -nologo -platform:x64 -unsafe -langversion:latest -out:modlock.exe "$(cygpath -w "$here/modlock.cs")"
-for t in sortversion impersonate remotecall certchain oledb cultures nestedvariant sameid givenback webexternal messages reflect oldpage caret fields loaded docmode location evidence travel; do "$csc" -nologo -platform:x64 -out:$t.exe "$(cygpath -w "$here/$t.cs")"; done
+for t in sortversion impersonate remotecall certchain oledb cultures nestedvariant sameid givenback webexternal messages reflect oldpage caret fields loaded docmode location evidence travel processes; do "$csc" -nologo -platform:x64 -out:$t.exe "$(cygpath -w "$here/$t.cs")"; done
 wpf='C:\Windows\Microsoft.NET\Framework64\v4.0.30319'
 "$csc" -nologo -platform:x64 "-r:$wpf\WPF\PresentationCore.dll" "-r:$wpf\WPF\PresentationFramework.dll" "-r:$wpf\WPF\WindowsBase.dll" "-r:$wpf\System.Xaml.dll" -out:fits.exe "$(cygpath -w "$here/fits.cs")"
 "$csc" -nologo -platform:x64 -r:System.ServiceProcess.dll -out:service.exe "$(cygpath -w "$here/service.cs")"
@@ -22,4 +22,4 @@ wpf='C:\Windows\Microsoft.NET\Framework64\v4.0.30319'
 for t in comevents lateiface pagenumbers pageend; do "$csc" -nologo -platform:x64 -r:System.Windows.Forms.dll -out:$t.exe "$(cygpath -w "$here/$t.cs")"; done
 "$csc" -nologo -platform:x64 -r:Microsoft.CSharp.dll -out:latebound.exe "$(cygpath -w "$here/latebound.cs")"
 for t in refobj winrtref modlock sortversion impersonate remotecall oledb cultures nestedvariant sameid givenback webexternal messages; do echo "== $t"; "./$t.exe"; done
-for t in certchain reflect oldpage caret fields loaded latebound docmode location fits service evidence travel nodomain comevents lateiface pagenumbers pageend; do { [ $t = latebound ] && ./$t.exe page || ./$t.exe; } | tr -d '\r' | diff - "$here/$t.windows" && echo "$t: as in $t.windows"; done
+for t in certchain reflect oldpage caret fields loaded latebound docmode location fits service evidence travel nodomain processes comevents lateiface pagenumbers pageend; do { [ $t = latebound ] && ./$t.exe page || ./$t.exe; } | tr -d '\r' | diff - "$here/$t.windows" && echo "$t: as in $t.windows"; done

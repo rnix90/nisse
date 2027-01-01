@@ -52,6 +52,7 @@ Patch18:        0018-System.DirectoryServices-are-Microsofts-own-libraries.patch
 Patch19:        0019-cominterop-events-of-COM-without-a-library.patch
 Patch20:        0020-cominterop-interfaces-that-can-only-be-called-late.patch
 Patch21:        0021-cominterop-release-in-the-thread-of-the-object.patch
+Patch22:        0022-System-the-counters-of-processes.patch
 BuildArch:      noarch
 ExclusiveArch:  x86_64 noarch
 
@@ -67,6 +68,7 @@ BuildRequires:  libtool
 BuildRequires:  make
 BuildRequires:  python3
 BuildRequires:  python3-setuptools
+BuildRequires:  wine-common
 BuildRequires:  wine-core
 BuildRequires:  wine-devel
 
@@ -108,6 +110,7 @@ find %{buildroot}%{monodir} \( -name '*.dbg' -o -name '*.pdb' -o -name '*.debug'
 - Libraries can ask who signed a program (N-927p)
 - Programs can ask for the network of a company, and are told when there is none (N-927p)
 - Programs hear the events of Office and of web pages, call what can only be called by number, and let go of such objects (N-927p)
+- Programs can ask how much memory and time a program uses, and which one started it (N-927t)
 
 * Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.3.0-3
 - Texts in programs made with WPF keep their last word (N-927p)

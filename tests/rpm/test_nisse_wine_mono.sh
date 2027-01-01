@@ -63,7 +63,7 @@ if [ "${1:-}" = --live ]; then
         else echo "SKIP location: needs https://example.com"; fi
         kill $xvfb; unset DISPLAY
     else echo "SKIP the old web control: needs Gecko in /usr/share/wine/gecko and Xvfb"; fi
-    for t in certchain reflect service evidence travel nodomain; do
+    for t in certchain reflect service evidence travel nodomain processes; do
         said="$(timeout 120 "$e/bin/wine" "$progs/$t.exe" 2>/dev/null | tr -d '\r' | diff - "tools/wine/tests/net/$t.windows")" && ok "$t: as on Windows" || bad "$t: $(head -5 <<< "$said")"
     done
 fi

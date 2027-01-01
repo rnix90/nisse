@@ -1,0 +1,17 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: server: Give the base priority of a process in the list of processes.
+
+The list gave the number of the priority class (2 for a normal one), where Windows has the base priority (8). Programs that show it, and the counter
+"Priority Base" of .NET, had the wrong number.
+---
+--- a/server/process.c
++++ b/server/process.c
+@@ -2029,7 +2029,7 @@ DECL_HANDLER(list_processes)
+         process_info->start_time = process->start_time;
+         process_info->name_len = process->imagelen;
+         process_info->thread_count = process->user_threads;
+-        process_info->priority = process->priority;
++        process_info->priority = process->base_priority;
+         process_info->pid = process->id;
+         process_info->parent_pid = process->parent_id;
+         process_info->session_id = process->session_id;

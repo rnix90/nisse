@@ -1,0 +1,510 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: System: The counters of processes, their memory, and the processes of every Windows.
+
+Mono had the counters of the category "Process" for Linux only, where the instance is a number; on Windows it is the name, and nearly all of them were 0.
+With "Creating Process ID" a program finds the one that started it, as the service of Corsair iCUE does. The memory of a process (WorkingSet64 and
+its like) was 0 on Windows as well, and the processes 0 and 4 were not there. All of it comes from the table of processes now.
+
+Test: processes.cs in tools/wine/tests/net.
+---
+--- a/mono/mcs/class/referencesource/System/services/monitoring/system/diagnosticts/Process.cs
++++ b/mono/mcs/class/referencesource/System/services/monitoring/system/diagnosticts/Process.cs
+@@ -1770,6 +1770,10 @@
+                 Debug.WriteLine("   called from " + calledFrom.GetFileName() + ", line " + calledFrom.GetFileLineNumber());
+             }
+ #endif
++#if MONO
++            if (of_windows)
++                throw new Win32Exception (5);
++#endif
+             if (haveProcessHandle) {
+                 if (throwIfExited) {
+                     // Since haveProcessHandle is true, we know we have the process handle
+--- a/mono/mcs/class/System/net_4_x_System.dll.sources
++++ b/mono/mcs/class/System/net_4_x_System.dll.sources
+@@ -127,6 +127,7 @@
+ System.Diagnostics/PerformanceCounterPermissionAccess.cs
+ System.Diagnostics/PerformanceCounterPermissionAttribute.cs
+ System.Diagnostics/PerformanceCounterPermission.cs
++System.Diagnostics/WindowsProcessCounters.cs
+ System.Diagnostics/PerformanceCounterPermissionEntryCollection.cs
+ System.Diagnostics/PerformanceCounterPermissionEntry.cs
+ System.Diagnostics/PerformanceCounterType.cs
+--- a/mono/mcs/class/System/System.Diagnostics/CounterSampleCalculator.cs
++++ b/mono/mcs/class/System/System.Diagnostics/CounterSampleCalculator.cs
+@@ -85,8 +85,7 @@
+ 			case PerformanceCounterType.CounterTimerInverse:
+ 				return (1.0f - ((float)(newSample.RawValue - oldSample.RawValue))/(float)(newSample.TimeStamp100nSec - oldSample.TimeStamp100nSec)) * 100.0f;
+ 			case PerformanceCounterType.ElapsedTime:
+-				// FIXME
+-				return 0;
++				return newSample.CounterFrequency != 0 ? (float)(newSample.CounterTimeStamp - newSample.RawValue)/newSample.CounterFrequency : 0;
+ 			case PerformanceCounterType.Timer100Ns:
+ 				return ((float)(newSample.RawValue - oldSample.RawValue))/(float)(newSample.TimeStamp - oldSample.TimeStamp) * 100.0f;
+ 			case PerformanceCounterType.Timer100NsInverse:
+--- a/mono/mcs/class/System/System.Diagnostics/PerformanceCounterCategory.cs
++++ b/mono/mcs/class/System/System.Diagnostics/PerformanceCounterCategory.cs
+@@ -190,7 +190,7 @@
+ 
+ 		public PerformanceCounterCategoryType CategoryType {
+ 			get {
+-				return type;
++				return WindowsProcessCounters.Handles (categoryName) ? PerformanceCounterCategoryType.MultiInstance : type;
+ 			}
+ 		}
+ 
+@@ -213,6 +213,8 @@
+ 			CheckCategory (categoryName);
+ 			if (machineName == null)
+ 				throw new ArgumentNullException ("machineName");
++			if (WindowsProcessCounters.Handles (categoryName))
++				return WindowsProcessCounters.HasCounter (counterName);
+ 			return IsValidMachine (machineName)
+ 				&& CounterCategoryExists (counterName, categoryName);
+ 		}
+@@ -320,7 +322,7 @@
+ 		{
+ 			if (!IsValidMachine (machineName))
+ 				return Array.Empty<PerformanceCounter>();
+-			string[] countnames = GetCounterNames (categoryName);
++			string[] countnames = WindowsProcessCounters.Handles (categoryName) ? WindowsProcessCounters.Counters : GetCounterNames (categoryName);
+ 			PerformanceCounter[] counters = new PerformanceCounter [countnames.Length];
+ 			for (int i = 0; i < countnames.Length; ++i) {
+ 				counters [i] = new PerformanceCounter (categoryName, countnames [i], instanceName, machineName);
+@@ -332,6 +334,8 @@
+ 		{
+ 			if (!IsValidMachine (machineName))
+ 				return Array.Empty<string>();
++			if (WindowsProcessCounters.Handles (categoryName))
++				return WindowsProcessCounters.Read ().ConvertAll (r => r.Instance).ToArray ();
+ 			return GetInstanceNames (categoryName);
+ 		}
+ 
+@@ -357,6 +361,9 @@
+ 			//if (!IsValidMachine (machineName))
+ 			//return false;
+ 
++			if (WindowsProcessCounters.Handles (categoryName))
++				return WindowsProcessCounters.Read ().Exists (r => string.Equals (r.Instance, instanceName, StringComparison.OrdinalIgnoreCase));
++
+ 			return InstanceExistsInternal (instanceName, categoryName);
+ 		}
+ 
+--- a/mono/mcs/class/System/System.Diagnostics/PerformanceCounter.cs
++++ b/mono/mcs/class/System/System.Diagnostics/PerformanceCounter.cs
+@@ -157,6 +157,14 @@
+ 			return machine == ".";
+ 		}
+ 
++		void GetSampleOf (bool only_value, out CounterSample sample)
++		{
++			if (WindowsProcessCounters.Handles (categoryName))
++				sample = WindowsProcessCounters.Sample (counterName, instanceName);
++			else
++				GetSample (impl, only_value, out sample);
++		}
++
+ 		/* the perf counter has changed, ensure it's valid and setup it to
+ 		 * be able to collect/update data
+ 		 */
+@@ -166,7 +174,10 @@
+ 			if (impl != IntPtr.Zero)
+ 				Close ();
+ 
+-			if (IsValidMachine (machineName))
++			if (WindowsProcessCounters.Handles (categoryName)) {
++				type = WindowsProcessCounters.TypeOf (counterName);
++				is_custom = false;
++			} else if (IsValidMachine (machineName))
+ 				impl = GetImpl (categoryName, counterName, instanceName, out type, out is_custom);
+ 			// system counters are always readonly
+ 			if (!is_custom)
+@@ -272,7 +283,7 @@
+ 				CounterSample sample;
+ 				if (changed)
+ 					UpdateInfo ();
+-				GetSample (impl, true, out sample);
++				GetSampleOf (true, out sample);
+ 				// should this update old_sample as well?
+ 				return sample.RawValue;
+ 			}
+@@ -352,7 +363,7 @@
+ 			CounterSample sample;
+ 			if (changed)
+ 				UpdateInfo ();
+-			GetSample (impl, false, out sample);
++			GetSampleOf (false, out sample);
+ 			valid_old = true;
+ 			old_sample = sample;
+ 			return sample;
+@@ -364,7 +375,7 @@
+ 			CounterSample sample;
+ 			if (changed)
+ 				UpdateInfo ();
+-			GetSample (impl, false, out sample);
++			GetSampleOf (false, out sample);
+ 			float val;
+ 			if (valid_old)
+ 				val = CounterSampleCalculator.ComputeCounterValue (old_sample, sample);
+--- a/mono/mcs/class/System/System.Diagnostics/Process.cs
++++ b/mono/mcs/class/System/System.Diagnostics/Process.cs
+@@ -179,6 +179,12 @@
+ 		[MethodImplAttribute(MethodImplOptions.InternalCall)]
+ 		private extern static long GetProcessData (int pid, int data_type, out int error);
+ 
++		static long ProcessData (int pid, int data_type, out int error)
++		{
++			error = 0;
++			return Environment.OSVersion.Platform == PlatformID.Win32NT ? WindowsProcessCounters.Data (pid, data_type) : GetProcessData (pid, data_type, out error);
++		}
++
+ 		[MonoTODO]
+ 		[Obsolete ("Use NonpagedSystemMemorySize64")]
+ 		[DesignerSerializationVisibility (DesignerSerializationVisibility.Hidden)]
+@@ -223,7 +229,7 @@
+ 		public int PeakVirtualMemorySize {
+ 			get {
+ 				int error;
+-				return (int)GetProcessData (processId, 8, out error);
++				return (int)ProcessData (processId, 8, out error);
+ 			}
+ 		}
+ 
+@@ -233,7 +239,7 @@
+ 		public int PeakWorkingSet {
+ 			get {
+ 				int error;
+-				return (int)GetProcessData (processId, 5, out error);
++				return (int)ProcessData (processId, 5, out error);
+ 			}
+ 		}
+ 
+@@ -253,7 +259,7 @@
+ 		public long PagedMemorySize64 {
+ 			get {
+ 				int error;
+-				return GetProcessData (processId, 12, out error);
++				return ProcessData (processId, 12, out error);
+ 			}
+ 		}
+ 
+@@ -282,7 +288,7 @@
+ 		public long PeakVirtualMemorySize64 {
+ 			get {
+ 				int error;
+-				return GetProcessData (processId, 8, out error);
++				return ProcessData (processId, 8, out error);
+ 			}
+ 		}
+ 
+@@ -292,7 +298,7 @@
+ 		public long PeakWorkingSet64 {
+ 			get {
+ 				int error;
+-				return GetProcessData (processId, 5, out error);
++				return ProcessData (processId, 5, out error);
+ 			}
+ 		}
+ 
+@@ -313,7 +319,7 @@
+ 		public int PrivateMemorySize {
+ 			get {
+ 				int error;
+-				return (int)GetProcessData (processId, 6, out error);
++				return (int)ProcessData (processId, 6, out error);
+ 			}
+ 		}
+ 
+@@ -324,7 +330,7 @@
+ 			get
+ 			{
+ 				int error;
+-				return (int)GetProcessData (processId, 13, out error);
++				return (int)ProcessData (processId, 13, out error);
+ 			}
+ 		}
+ 
+@@ -421,7 +427,7 @@
+ 				if (threads == null) {
+ 					int error;
+ 					// This'll return a correctly-sized array of empty ProcessThreads for now.
+-					threads = new ProcessThreadCollection(new ProcessThread [GetProcessData (processId, 0, out error)]);
++					threads = new ProcessThreadCollection(new ProcessThread [ProcessData (processId, 0, out error)]);
+ 				}
+ 
+ 				return threads;
+@@ -434,7 +440,7 @@
+ 		public int VirtualMemorySize {
+ 			get {
+ 				int error;
+-				return (int)GetProcessData (processId, 7, out error);
++				return (int)ProcessData (processId, 7, out error);
+ 			}
+ 		}
+ 
+@@ -444,7 +450,7 @@
+ 		public int WorkingSet {
+ 			get {
+ 				int error;
+-				return (int)GetProcessData (processId, 4, out error);
++				return (int)ProcessData (processId, 4, out error);
+ 			}
+ 		}
+ 
+@@ -454,7 +460,7 @@
+ 		public long PrivateMemorySize64 {
+ 			get {
+ 				int error;
+-				return GetProcessData (processId, 6, out error);
++				return ProcessData (processId, 6, out error);
+ 			}
+ 		}
+ 
+@@ -464,7 +470,7 @@
+ 		public long VirtualMemorySize64 {
+ 			get {
+ 				int error;
+-				return GetProcessData (processId, 7, out error);
++				return ProcessData (processId, 7, out error);
+ 			}
+ 		}
+ 
+@@ -474,7 +480,7 @@
+ 		public long WorkingSet64 {
+ 			get {
+ 				int error;
+-				return GetProcessData (processId, 4, out error);
++				return ProcessData (processId, 4, out error);
+ 			}
+ 		}
+ 
+@@ -502,6 +508,13 @@
+ 
+ 			IntPtr proc = GetProcess_internal(processId);
+ 
++			// every Windows has these two, and nobody may open them
++			if (proc == IntPtr.Zero && IsOfWindows (processId)) {
++				var own = new Process { process_name = processId == 0 ? "Idle" : "System", of_windows = true };
++				own.SetProcessId (processId);
++				return own;
++			}
++
+ 			if (proc == IntPtr.Zero)
+ 				throw new ArgumentException ("Can't find process with ID " + processId.ToString ());
+ 
+@@ -540,6 +553,13 @@
+ 			return processes;
+ 		}
+ 
++		bool of_windows;
++
++		static bool IsOfWindows (int id)
++		{
++			return (id == 0 || id == 4) && Environment.OSVersion.Platform == PlatformID.Win32NT;
++		}
++
+ 		[MethodImplAttribute(MethodImplOptions.InternalCall)]
+ 		private extern static int[] GetProcesses_internal();
+ 
+@@ -554,6 +574,12 @@
+ 			int [] pids = GetProcesses_internal ();
+ 			if (pids == null)
+ 				return new Process [0];
++			foreach (int id in new[] { 4, 0 }) {
++				if (IsOfWindows (id) && Array.IndexOf (pids, id) < 0) {
++					Array.Resize (ref pids, pids.Length + 1);
++					pids [pids.Length - 1] = id;
++				}
++			}
+ 
+ 			var proclist = new List<Process> (pids.Length);
+ 			for (int i = 0; i < pids.Length; i++) {
+--- a/mono/mcs/class/System/System.Diagnostics/WindowsProcessCounters.cs
++++ b/mono/mcs/class/System/System.Diagnostics/WindowsProcessCounters.cs
+@@ -0,0 +1,186 @@
++// The counters of the category "Process" on Windows (nisse, N-927t). Mono has them for Linux, where an instance is the number of a process; on Windows it is the name, and what they count comes from the table of processes.
++// SPDX-License-Identifier: MIT
++using System.Collections.Generic;
++using System.Runtime.InteropServices;
++
++namespace System.Diagnostics
++{
++	static unsafe class WindowsProcessCounters
++	{
++		internal const string Category = "Process";
++
++		[StructLayout (LayoutKind.Sequential)]
++		struct Entry
++		{
++			public int Next, Threads;
++			public long WorkingSetPrivate;
++			public int HardFaults, ThreadsPeak;
++			public long Cycles, CreateTime, UserTime, KernelTime;
++			public ushort NameLength, NameMaximum;
++			public char* Name;
++			public int Priority;
++			public IntPtr Id, Creator;
++			public int Handles, Session;
++			public IntPtr Key, VirtualPeak, Virtual;
++			public int PageFaults;
++			public IntPtr WorkingSetPeak, WorkingSet, PagedPoolPeak, PagedPool, NonPagedPoolPeak, NonPagedPool, PageFile, PageFilePeak, Private;
++			public long Reads, Writes, Others, ReadBytes, WriteBytes, OtherBytes;
++		}
++
++		internal struct Row
++		{
++			public string Instance;
++			public int Session;
++			public Dictionary<string, long> Values;
++		}
++
++		[DllImport ("ntdll.dll")]
++		static extern int NtQuerySystemInformation (int what, IntPtr buffer, int size, out int needed);
++
++		[DllImport ("kernel32.dll")]
++		static extern int GetSystemTimes (out long idle, out long kernel, out long user);
++
++		const PerformanceCounterType Number = PerformanceCounterType.NumberOfItems32, Large = PerformanceCounterType.NumberOfItems64, Time = PerformanceCounterType.Timer100Ns,
++			Rate = PerformanceCounterType.RateOfCountsPerSecond32, LargeRate = PerformanceCounterType.RateOfCountsPerSecond64;
++
++		static readonly Dictionary<string, PerformanceCounterType> types = new Dictionary<string, PerformanceCounterType> (StringComparer.OrdinalIgnoreCase) {
++			{ "ID Process", Number }, { "Creating Process ID", Number }, { "Thread Count", Number }, { "Handle Count", Number }, { "Priority Base", Number }, { "Pool Paged Bytes", Number }, { "Pool Nonpaged Bytes", Number },
++			{ "Working Set", Large }, { "Working Set Peak", Large }, { "Working Set - Private", Large }, { "Private Bytes", Large }, { "Virtual Bytes", Large }, { "Virtual Bytes Peak", Large }, { "Page File Bytes", Large }, { "Page File Bytes Peak", Large },
++			{ "Elapsed Time", PerformanceCounterType.ElapsedTime }, { "% Processor Time", Time }, { "% User Time", Time }, { "% Privileged Time", Time }, { "Page Faults/sec", Rate },
++			{ "IO Read Operations/sec", LargeRate }, { "IO Write Operations/sec", LargeRate }, { "IO Other Operations/sec", LargeRate }, { "IO Data Operations/sec", LargeRate },
++			{ "IO Read Bytes/sec", LargeRate }, { "IO Write Bytes/sec", LargeRate }, { "IO Other Bytes/sec", LargeRate }, { "IO Data Bytes/sec", LargeRate },
++		};
++
++		internal static bool Handles (string category)
++		{
++			return Environment.OSVersion.Platform == PlatformID.Win32NT && string.Equals (category, Category, StringComparison.OrdinalIgnoreCase);
++		}
++
++		internal static string[] Counters {
++			get { var names = new string [types.Count]; types.Keys.CopyTo (names, 0); return names; }
++		}
++
++		internal static bool HasCounter (string counter)
++		{
++			return types.ContainsKey (counter);
++		}
++
++		static Dictionary<string, long> Values (ref Entry e)
++		{
++			return new Dictionary<string, long> (StringComparer.OrdinalIgnoreCase) {
++				{ "ID Process", (long) e.Id }, { "Creating Process ID", (long) e.Creator }, { "Thread Count", e.Threads }, { "Handle Count", e.Handles }, { "Priority Base", e.Priority },
++				{ "Pool Paged Bytes", (long) e.PagedPool }, { "Pool Nonpaged Bytes", (long) e.NonPagedPool }, { "Working Set", (long) e.WorkingSet }, { "Working Set Peak", Math.Max ((long) e.WorkingSetPeak, (long) e.WorkingSet) },
++				{ "Working Set - Private", e.WorkingSetPrivate }, { "Private Bytes", (long) e.Private != 0 ? (long) e.Private : (long) e.PageFile }, { "Virtual Bytes", (long) e.Virtual }, { "Virtual Bytes Peak", (long) e.VirtualPeak },
++				{ "Page File Bytes", (long) e.PageFile }, { "Page File Bytes Peak", (long) e.PageFilePeak }, { "Elapsed Time", e.CreateTime }, { "% Processor Time", e.UserTime + e.KernelTime },
++				{ "% User Time", e.UserTime }, { "% Privileged Time", e.KernelTime }, { "Page Faults/sec", (uint) e.PageFaults },
++				{ "IO Read Operations/sec", e.Reads }, { "IO Write Operations/sec", e.Writes }, { "IO Other Operations/sec", e.Others }, { "IO Data Operations/sec", e.Reads + e.Writes },
++				{ "IO Read Bytes/sec", e.ReadBytes }, { "IO Write Bytes/sec", e.WriteBytes }, { "IO Other Bytes/sec", e.OtherBytes }, { "IO Data Bytes/sec", e.ReadBytes + e.WriteBytes },
++			};
++		}
++
++		// All processes, several of one name as name, name#1, name#2; then _Total
++		internal static List<Row> Read ()
++		{
++			const int SystemProcessInformation = 5, STATUS_INFO_LENGTH_MISMATCH = unchecked ((int) 0xC0000004);
++
++			var rows = new List<Row> ();
++			var seen = new Dictionary<string, int> (StringComparer.OrdinalIgnoreCase);
++			var total = new Dictionary<string, long> (StringComparer.OrdinalIgnoreCase);
++			bool idle = false, system = false;
++			int size = 0x10000, needed, status;
++			IntPtr buffer = Marshal.AllocHGlobal (size);
++			try {
++				while ((status = NtQuerySystemInformation (SystemProcessInformation, buffer, size, out needed)) == STATUS_INFO_LENGTH_MISMATCH) {
++					size = Math.Max (needed, size) + 0x4000;
++					Marshal.FreeHGlobal (buffer);
++					buffer = IntPtr.Zero;
++					buffer = Marshal.AllocHGlobal (size);
++				}
++				if (status < 0)
++					throw new System.ComponentModel.Win32Exception ();
++
++				for (byte* p = (byte*) buffer;; p += ((Entry*) p)->Next) {
++					var e = (Entry*) p;
++					string name = e->Name != null ? new string (e->Name, 0, e->NameLength / 2) : "";
++					if ((long) e->Id == 0) { name = "Idle"; idle = true; }
++					if ((long) e->Id == 4) { name = "System"; system = true; }
++					if (name.EndsWith (".exe", StringComparison.OrdinalIgnoreCase))
++						name = name.Substring (0, name.Length - 4);
++					Add (rows, seen, total, name, Values (ref *e), e->Session);
++					if (e->Next == 0)
++						break;
++				}
++			} finally {
++				Marshal.FreeHGlobal (buffer);
++			}
++
++			// Wine has these two only by their numbers
++			if (!system)
++				Add (rows, seen, total, "System", Values (ref Own (4)));
++			if (!idle) {
++				long free, kernel, user;
++				Own (0).KernelTime = GetSystemTimes (out free, out kernel, out user) != 0 ? free : 0;
++				Add (rows, seen, total, "Idle", Values (ref own));
++				// programs that are not of Windows take time as well
++				total ["% Processor Time"] = Math.Max (total ["% Processor Time"], kernel + user);
++			}
++			total ["ID Process"] = total ["Creating Process ID"] = total ["Priority Base"] = 0;
++			rows.Add (new Row { Instance = "_Total", Values = total });
++			return rows;
++		}
++
++		static Entry own;
++
++		static ref Entry Own (int id)
++		{
++			own = new Entry { Id = (IntPtr) id, Threads = id == 0 ? Environment.ProcessorCount : 1, Priority = id == 0 ? 0 : 8 };
++			return ref own;
++		}
++
++		static void Add (List<Row> rows, Dictionary<string, int> seen, Dictionary<string, long> total, string name, Dictionary<string, long> values, int session = 0)
++		{
++			int count;
++			seen.TryGetValue (name, out count);
++			seen [name] = count + 1;
++			rows.Add (new Row { Instance = count == 0 ? name : name + "#" + count.ToString (System.Globalization.CultureInfo.InvariantCulture), Values = values, Session = session });
++			foreach (var v in values) {
++				long sum;
++				total.TryGetValue (v.Key, out sum);
++				total [v.Key] = sum + v.Value;
++			}
++		}
++
++		// For the properties of Process: what is as in MonoProcessData
++		internal static long Data (int id, int what)
++		{
++			string counter = what == 0 ? "Thread Count" : what == 4 ? "Working Set" : what == 5 ? "Working Set Peak" : what == 6 ? "Private Bytes" : what == 7 ? "Virtual Bytes" : what == 8 ? "Virtual Bytes Peak" : what == 12 ? "Page File Bytes" : null;
++			foreach (var row in Read ()) {
++				if (row.Instance != "_Total" && row.Values ["ID Process"] == id)
++					return what == 13 ? row.Session : counter != null ? row.Values [counter] : 0;
++			}
++			return 0;
++		}
++
++		internal static PerformanceCounterType TypeOf (string counter)
++		{
++			PerformanceCounterType type;
++			if (!types.TryGetValue (counter, out type))
++				throw new InvalidOperationException ("Could not locate Performance Counter with specified category name '" + Category + "', counter name '" + counter + "'.");
++			return type;
++		}
++
++		internal static CounterSample Sample (string counter, string instance)
++		{
++			var type = TypeOf (counter);
++			if (string.IsNullOrEmpty (instance))
++				throw new InvalidOperationException ("Counter is not single instance, an instance name needs to be specified.");
++			foreach (var row in Read ()) {
++				if (string.Equals (row.Instance, instance, StringComparison.OrdinalIgnoreCase)) {
++					long now = DateTime.UtcNow.ToFileTimeUtc (), second = 10000000;
++					return new CounterSample (row.Values [counter], 0, second, second, now, now, type, now);
++				}
++			}
++			throw new InvalidOperationException ("Instance '" + instance + "' does not exist in the specified Category.");
++		}
++	}
++}

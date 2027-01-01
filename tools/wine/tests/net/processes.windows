@@ -1,0 +1,56 @@
+the processes of every Windows
+  name of 0: Idle
+  name of 4: System
+  a number of nobody: ArgumentException
+  0 in the list: True
+  4 in the list: True
+  0 by its name: 1
+  session of 0: 0
+  window of 0: 0
+  has 0 ended: Win32Exception
+  when 0 began: Win32Exception
+  the handle of 0: Win32Exception
+the counters of this program
+  number: True
+  threads: True
+  handles: True
+  priority: 8
+  working set: about the same
+  private memory: about the same
+  address space: True
+  peak of the working set: True
+  address space of it: about the same
+  threads of it: True
+  seconds since the start: True
+  time it worked: about one processor
+  time of all together: all processors
+how they count
+  ID Process: NumberOfItems32
+  Creating Process ID: NumberOfItems32
+  Thread Count: NumberOfItems32
+  Handle Count: NumberOfItems32
+  Priority Base: NumberOfItems32
+  Working Set: NumberOfItems64
+  Private Bytes: NumberOfItems64
+  Virtual Bytes: NumberOfItems64
+  Elapsed Time: ElapsedTime
+  % Processor Time: Timer100Ns
+  % User Time: Timer100Ns
+  % Privileged Time: Timer100Ns
+  Page Faults/sec: RateOfCountsPerSecond32
+  IO Read Bytes/sec: RateOfCountsPerSecond64
+what is not there
+  a program of nobody: InvalidOperationException
+  a counter of nobody: InvalidOperationException
+  no program: InvalidOperationException
+  in capitals: True
+the category
+  is there: True
+  has the counter: True
+  has one of nobody: False
+  has this program: True
+  has one of nobody: False
+  its programs: _Total, Idle, System, this one
+  kind: MultiInstance
+a second one
+  found myself among two of one name: True, and who started me: True

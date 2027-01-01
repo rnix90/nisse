@@ -758,3 +758,14 @@ needed_by = "Corsair iCUE"
 test = "packaging/rpm/nisse-wine-engine/probes/enumend.c"
 engines = ["wine", "proton"]
 reviewed = "2026-12-31"
+
+[[patch]]
+file = "0069-server-the-base-priority-in-the-list-of-processes.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "The list of processes has the base priority of each, and not the number of its class."
+needed_by = "programs that show processes; the counters of .NET"
+test = "tools/wine/tests/net/processes.cs"
+engines = ["wine", "proton"]
+reviewed = "2026-12-31"
