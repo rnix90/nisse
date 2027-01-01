@@ -69,10 +69,12 @@ if [ "${1:-}" = --live ]; then
         else echo "SKIP location: needs https://example.com"; fi
         kill $xvfb; unset DISPLAY
     else echo "SKIP the old web control: needs Gecko in /usr/share/wine/gecko and Xvfb"; fi
-    for t in certchain reflect service evidence travel nodomain processes pipeservice services overlap counterset cfgread trust critical listen certhandle; do
+    for t in certchain reflect service evidence travel nodomain processes pipeservice services overlap counterset cfgread trust critical listen certhandle byhand; do
         said="$(timeout 120 "$e/bin/wine" "$progs/$t.exe" 2>/dev/null | tr -d '\r' | diff - "tools/wine/tests/net/$t.windows")" && ok "$t: as on Windows" || bad "$t: $(head -5 <<< "$said")"
     done
     said="$(timeout 120 "$e/bin/wine" "$progs/critical32.exe" 2>/dev/null | tr -d '\r' | diff - <("$e/bin/wine" "$progs/critical.exe" 2>/dev/null | tr -d '\r' | sed 's/size of it: 8/size of it: 4/'))" && ok "critical, 32 bits: as with 64" || bad "critical, 32 bits: $(head -5 <<< "$said")"
+    said="$(timeout 120 "$e/bin/wine" "$progs/byhand.exe" install 2>/dev/null | tr -d '\r')"; [ "$said" = "the service runs
+and stops" ] && ok "a service that can be started by hand runs" || bad "a service that can be started by hand: $said"
     said="$(timeout 120 "$e/bin/wine" "$progs/certhandle32.exe" 2>/dev/null | tr -d '\r' | diff - tools/wine/tests/net/certhandle.windows)" && ok "certhandle, 32 bits: as on Windows" || bad "certhandle, 32 bits: $(head -5 <<< "$said")"
 fi
 [ "$fail" = 0 ] && { echo "PASS: nisse-wine-mono"; exit 0; } || { echo "FAILED: $fail"; exit 1; }

@@ -14,7 +14,7 @@
 
 Name:           nisse-wine-mono
 Version:        11.3.0
-Release:        6%{?dist}.nisse1
+Release:        7%{?dist}.nisse1
 Summary:        Runs the .NET part of Windows programs
 License:        GPL-2.0-or-later AND LGPL-2.1-only AND MIT AND BSD-4-Clause-UC AND MS-PL AND MPL-1.1
 URL:            https://gitlab.winehq.org/mono/wine-mono
@@ -69,6 +69,7 @@ Patch29:        0029-friends-of-WCF.patch
 Patch30:        0030-System.Net-HttpListener-as-on-Windows.patch
 Patch31:        0031-WCF-is-Microsofts-own.patch
 Patch32:        0032-certificates-with-handles-of-Windows.patch
+Patch33:        0033-Environment.UserInteractive-as-on-Windows.patch
 BuildArch:      noarch
 ExclusiveArch:  x86_64 noarch
 
@@ -123,6 +124,9 @@ find %{buildroot}%{monodir} \( -name '*.dbg' -o -name '*.pdb' -o -name '*.debug'
 %{monodir}
 
 %changelog
+* Fri Jan 01 2027 Bert <266182601+rnix90@users.noreply.github.com> - 11.3.0-7
+- Services that can also be started by hand know which of the two it was, and run (N-927t)
+
 * Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.3.0-6
 - Certificates and their stores can be handed to the libraries of Windows, and come from there (N-927t)
 

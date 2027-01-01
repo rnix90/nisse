@@ -1,0 +1,53 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: corlib: Environment.UserInteractive as on Windows.
+
+It was always true. Many services ask it to know if a person started them by hand, and so never told Windows that they run. It is now what the
+reference source does: whether the window station of the program can be seen.
+
+Test: byhand.cs in tools/wine/tests/net, and "byhand.exe install" for a service.
+---
+--- a/mono/mcs/class/corlib/System/Environment.cs
++++ b/mono/mcs/class/corlib/System/Environment.cs
+@@ -349,13 +349,40 @@ namespace System {
+ 		/// <summary>
+ 		/// Gets a flag indicating whether the process is in interactive mode
+ 		/// </summary>
+-		[MonoTODO ("Currently always returns false, regardless of interactive state")]
+ 		public static bool UserInteractive {
+ 			get {
+-				return true;
++				if (IsRunningOnWindows) {
++					// as in the reference source: a service runs where nobody can see it
++					IntPtr station = GetProcessWindowStation ();
++					if (station != IntPtr.Zero && process_station != station) {
++						UserObjectFlags flags;
++						int needed;
++						if (GetUserObjectInformation (station, 1 /* UOI_FLAGS */, out flags, Marshal.SizeOf (typeof (UserObjectFlags)), out needed) &&
++						    (flags.Flags & 1 /* WSF_VISIBLE */) == 0)
++							not_interactive = true;
++						process_station = station;
++					}
++				}
++				return !not_interactive;
+ 			}
+ 		}
+ 
++		static volatile IntPtr process_station;
++		static volatile bool not_interactive;
++
++		[StructLayout (LayoutKind.Sequential)]
++		struct UserObjectFlags {
++			public int Inherit;
++			public int Reserved;
++			public int Flags;
++		}
++
++		[DllImport ("user32.dll")]
++		static extern IntPtr GetProcessWindowStation ();
++
++		[DllImport ("user32.dll", EntryPoint = "GetUserObjectInformationW", SetLastError = true)]
++		static extern bool GetUserObjectInformation (IntPtr handle, int index, out UserObjectFlags info, int length, out int needed);
++
+ 		/// <summary>
+ 		/// Get the user name of current process is running under
+ 		/// </summary>

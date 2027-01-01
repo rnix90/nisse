@@ -22,7 +22,7 @@ wpf='C:\Windows\Microsoft.NET\Framework64\v4.0.30319'
 for t in comevents lateiface pagenumbers pageend; do "$csc" -nologo -platform:x64 -r:System.Windows.Forms.dll -out:$t.exe "$(cygpath -w "$here/$t.cs")"; done
 "$csc" -nologo -platform:x64 -r:Microsoft.CSharp.dll -out:latebound.exe "$(cygpath -w "$here/latebound.cs")"
 # these say in their second comment what they are built with
-new="pipeservice services overlap counterset cfgread trust critical listen certhandle"
+new="pipeservice services overlap counterset cfgread trust critical listen certhandle byhand"
 for t in $new; do read -ra ref <<< "$(sed -n 's|^// REF: ||p' "$here/$t.cs" | tr -d '\r')"; "$csc" -nologo -nowarn:612,618 -platform:x64 "${ref[@]}" -out:$t.exe "$(cygpath -w "$here/$t.cs")"; done
 "$csc" -nologo -platform:x86 -unsafe -out:critical32.exe "$(cygpath -w "$here/critical.cs")"
 "$csc" -nologo -platform:x86 -r:System.Core.dll -r:System.IdentityModel.dll -out:certhandle32.exe "$(cygpath -w "$here/certhandle.cs")"
