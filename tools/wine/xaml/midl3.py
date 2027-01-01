@@ -258,7 +258,7 @@ class Maker:
     def like_windows(self, name, methods, given_by_programs):
         """the methods in Windows' order, and its number; (methods, None) if that cannot be"""
         if name not in self.windows: self.report[name] = "ours only"; return methods, None
-        number, members = self.windows[name]; kept = dict(self.used), set(self.outside)
+        number, members = self.windows[name]; members = re.sub(r"^(\S+) \(", r"\1 Invoke(", members); kept = dict(self.used), set(self.outside)
         theirs = [self.shape(x) for x in self.methods(self.members(Reader("{" + members + "}", name), name), ("?", False))]; self.used, self.outside = kept
         ours = {self.shape(x): x for x in methods}; lacks = [x for x in theirs if x not in ours]; more = [x for x in methods if self.shape(x) not in theirs]
         if lacks: self.report[name] = "lacks " + " ".join(x[0].replace("[", "").replace("] ", "_") for x in lacks); return methods, None
@@ -443,12 +443,12 @@ namespace A.B {
     assert "ITools " not in flat
     assert text.count("  interface Windows.Foundation.EventHandler<IInspectable*>;") == 1, "declared twice: widl only finishes the last one"
     w = Maker({"A.ITold": "1"}, ()); w.windows = {"A.IOne": ("aaaaaaaa-0000-0000-0000-000000000001", "Int32 Second; void Put(Object what); String First{ get; };"), "A.ITwo": ("aaaaaaaa-0000-0000-0000-000000000002", "Int32 Gone; Int32 N;"),
-        "A.IOneOverrides": ("aaaaaaaa-0000-0000-0000-000000000003", "void OnA();"), "A.IOne2": ("aaaaaaaa-0000-0000-0000-000000000004", "Int32 Later;"), "A.Told": ("aaaaaaaa-0000-0000-0000-000000000006", "void (Object what, A.Two two);"), "A.Said": ("aaaaaaaa-0000-0000-0000-000000000007", "void (Object what);"), "A.IList": ("aaaaaaaa-0000-0000-0000-000000000005", "Windows.Foundation.IReference<Int32> R;")}
-    w.read("namespace A { unsealed runtimeclass One { String First{ get; }; Int32 Later; void Put(Object o); Int32 Second; overridable void OnA(); overridable void OnB(); }; runtimeclass Two { Int32 N; }; delegate void Told(Object sender, A.Two e); delegate void Said(String e); }", "test")
+        "A.IOneOverrides": ("aaaaaaaa-0000-0000-0000-000000000003", "void OnA();"), "A.IOne2": ("aaaaaaaa-0000-0000-0000-000000000004", "Int32 Later;"), "A.IDoes": ("aaaaaaaa-0000-0000-0000-000000000008", "void ();"), "A.Told": ("aaaaaaaa-0000-0000-0000-000000000006", "void (Object what, A.Two two);"), "A.Said": ("aaaaaaaa-0000-0000-0000-000000000007", "void (Object what);"), "A.IList": ("aaaaaaaa-0000-0000-0000-000000000005", "Windows.Foundation.IReference<Int32> R;")}
+    w.read("namespace A { unsealed runtimeclass One { String First{ get; }; Int32 Later; void Put(Object o); Int32 Second; overridable void OnA(); overridable void OnB(); }; runtimeclass Two { Int32 N; }; interface IDoes { void Invoke(); }; delegate void Told(Object sender, A.Two e); delegate void Said(String e); }", "test")
     flat = re.sub(r"\s+", " ", w.make([])); one = flat[flat.index("interface IOne : "):]; one = one[:one.index("}")]
     assert "aaaaaaaa-0000-0000-0000-000000000001), exclusiveto(A.One)] interface IOne :" in flat and [x for x in re.findall(r"HRESULT (\w+)", one)] == ["Second", "Second", "Put", "First", "Later", "Later"], one
     assert "000000000002" not in flat and "000000000003" not in flat and "IReference" not in flat, flat
-    assert "uuid(aaaaaaaa-0000-0000-0000-000000000006)] delegate HRESULT Told(" in flat and w.report["A.Said"] == "told other things" and "000000000007" not in flat, flat
+    assert "uuid(aaaaaaaa-0000-0000-0000-000000000006)] delegate HRESULT Told(" in flat and w.report["A.IDoes"] == "same" and w.report["A.Said"] == "told other things" and "000000000007" not in flat, flat
     assert w.report["A.IOne"] == "more" and w.report["A.ITwo"] == "lacks propget_Gone propput_Gone" and w.report["A.IOneOverrides"] == "asks programs for more OnB" and w.report["A.IOne2"] == "not there", w.report
     print("PASS")
 
