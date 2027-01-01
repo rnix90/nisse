@@ -141,13 +141,14 @@ still sets simple lines only. Checked later: other screen scales and the mouse w
 it stops there, that is a result, not a reason to choose another.
 
 **2027-01-01, step 5, iCUE: done.** In a test machine Corsair's own installer ran from the first window to "Installation successful", and iCUE 5.54.46, installed by it, opens: Home, Dashboard, Settings, Help and the notices were opened by
-mouse and look right. Nothing was made for this installer alone. The two further programs are not begun (Bert, 2027-01-01: pause after iCUE and go over the status first).
+mouse and are drawn without visible faults (Dashboard is an empty page; nothing in iCUE itself was compared with Windows). Nothing was made for this installer alone. It was not a fresh Windows folder: earlier tries had been made in it, and
+before the last one Corsair's services and its folder in ProgramData were removed by hand. A run in a fresh one is still to be done. The two further programs are not begun (Bert, 2027-01-01: pause after iCUE and go over the status first).
 
 What it took, in the order it was met:
 
 - In the toolkit: `ColorHelper`, `Colors` and `FontWeights`; a second library for the newer controls out of Microsoft's WinUI 2 sources (MIT, commit ac13413), so far with `ProgressBar`, whose ten states are the same as Windows'. 82 of the
   187 missing classes are in those sources. nisse's line maker now breaks, aligns, justifies and trims lines: 63 of 68 cases are as on Windows.
-- In the engine, as work in the workshop and not yet as patches: web requests and JSON, XML (`XmlLite`, `Windows.Data.Xml.Dom`), files and folders (`Windows.Storage`), hashes, the thread pool, `CoreWindow` and `CoreDispatcher` with
+- In the engine, as work in the workshop, not yet as patches and not reviewed: web requests and JSON, XML (`XmlLite`, `Windows.Data.Xml.Dom`), files and folders (`Windows.Storage`), hashes, the thread pool, `CoreWindow` and `CoreDispatcher` with
   priorities, kerning and justifying, `ControlServiceEx`, and a fault in remote calls: a pointer in a union that is not part of a structure made the sender reckon too little room, so the call was refused (1783).
 - In nisse-dxvk: no time limit of five seconds for a software device. Compiling one program of the page took longer, and the window stayed black.
 
