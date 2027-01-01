@@ -404,5 +404,5 @@ namespace Windows.UI
         event Windows.UI.ClosableNotifierHandler FrameworkClosed;
     };
     // nobody has this one: it makes widl write down generic types that only the core's tables name
-    interface INisseNamed { Windows.Foundation.IReference<Windows.Foundation.Numerics.Quaternion> Turn{ get; }; };
+    interface INisseNamed { Windows.Foundation.IReference<Windows.Foundation.Numerics.Quaternion> Turn{ get; }; Windows.Foundation.Collections.IVectorView<Int32> Numbers{ get; }; Windows.Foundation.Collections.IVectorView<UInt32> Counts{ get; }; Windows.Foundation.IAsyncOperation<Int32> Later{ get; }; };
 }

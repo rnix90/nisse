@@ -46,7 +46,7 @@ endforeach()
 
 set(_winui_xcp_standalone OFF)
 set(X ${XAML}/win/dxaml/xcp)
-foreach(part components plat/win/desktop plat/win/browserdesktop core/Parser common core control/common/shared/sl win/shared/sl win/UIUtils/winrt control/download dxaml/lib host pal/debug)
+foreach(part components components/offerableheap/lib plat/win/desktop plat/win/browserdesktop core/Parser common core control/common/shared/sl win/shared/sl win/UIUtils/winrt control/download dxaml/lib host pal/debug)
   add_subdirectory(${X}/${part} ${CMAKE_BINARY_DIR}/${part})
 endforeach()
 
@@ -72,9 +72,11 @@ foreach(t ${_targets})
   endif()
 endforeach()
 
+target_compile_definitions(OfferableHeap PRIVATE _WIN32_WINNT=_WIN32_WINNT_WIN10 WINVER=_WIN32_WINNT_WIN10 NTDDI_VERSION=NTDDI_WIN10_RS5)   # the others have them from a part that is not open
+
 # the toolkit itself: every part in one library, under the name Windows gives it
 set(W ${X}/dxaml/dllsrv/winrt)
-add_library(nisse_xaml SHARED ${W}/dllentry.cpp ${W}/windows.ui.Xaml.def)
+add_library(nisse_xaml SHARED ${W}/dllentry.cpp ${XAML}/compat/rest.cpp ${W}/windows.ui.Xaml.def)
 winui_configure_winrt_product_target(nisse_xaml EXCEPTION_POLICY COMPILER_ONLY)
 target_precompile_headers(nisse_xaml PRIVATE ${W}/precomp.h)
 target_include_directories(nisse_xaml PRIVATE ${W})
@@ -82,13 +84,13 @@ _all_targets(${CMAKE_CURRENT_SOURCE_DIR} _all)
 set(_parts "")
 foreach(t ${_all})
   get_target_property(kind ${t} TYPE)
-  if(kind STREQUAL "STATIC_LIBRARY")
+  if(kind STREQUAL "STATIC_LIBRARY" AND NOT t MATCHES "^(ParserCoreStatic|ParserStaticPchLibrary|Phone.*)$")  # those are for other libraries
     list(APPEND _parts ${t})
   endif()
 endforeach()
 string(REPLACE ";" "," _parts "${_parts}")
 target_link_libraries(nisse_xaml PRIVATE "$<LINK_GROUP:RESCAN,${_parts}>"
   runtimeobject windowscodecs shlwapi d3d11 dxgi d2d1 dwrite dxguid dwmapi xmllite coremessaging urlmon imm32 uxtheme dbghelp mfuuid ninput userenv powrprof advapi32 dcomp gdi32 ole32 oleaut32 uuid user32
-  propsys shell32 uiautomationcore crypt32 setupapi ntdll shcore winspool comdlg32)
+  propsys pathcch rpcrt4 shell32 uiautomationcore crypt32 setupapi ntdll shcore winspool comdlg32)
 target_link_options(nisse_xaml PRIVATE -static -Wl,--error-limit=0)
 set_target_properties(nisse_xaml PROPERTIES PREFIX "" OUTPUT_NAME Windows.UI.Xaml)

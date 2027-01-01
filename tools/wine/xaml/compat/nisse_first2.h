@@ -9,6 +9,13 @@
 #include <tchar.h>
 #include <cfloat>
 #include <windows.h>
+#include <rpc.h>
+#include <rpcndr.h>
+// mingw-w64 reads the number of an interface and forgets it
+#undef DECLSPEC_UUID
+#define DECLSPEC_UUID(id) __declspec(uuid(id))
+#undef MIDL_INTERFACE
+#define MIDL_INTERFACE(id) struct __declspec(uuid(id)) DECLSPEC_NOVTABLE
 #undef GetClassName    // a method here, and the same word in every file
 #include <inspectable.h>
 #include <asyncinfo.h>
@@ -72,6 +79,11 @@ template <typename Settings> inline HRESULT TextInputProxy_putInputSettings(IUnk
 // mingw-w64's takes one word only, and a type may have commas
 #undef __uuidof
 #define __uuidof(...) __mingw_uuidof<__typeof(__VA_ARGS__)>()
+// and it knows only what mingw-w64's own macro declared: all others have their number from __declspec(uuid), which the compiler itself can read
+template <typename T> struct nisse_bare { using type = T; };
+template <typename T> struct nisse_bare<T *> { using type = T; };
+template <typename T> struct nisse_bare<T &> : nisse_bare<T> {};
+template <typename T> constexpr const GUID &__mingw_uuidof() { return _uuidof(typename nisse_bare<T>::type); }
 #define NISSE_FLAGS(E) \
     constexpr E operator~(E a) noexcept { return static_cast<E>(~static_cast<unsigned int>(a)); } \
     constexpr E operator|(E a, E b) noexcept { return static_cast<E>(static_cast<unsigned int>(a) | static_cast<unsigned int>(b)); } \

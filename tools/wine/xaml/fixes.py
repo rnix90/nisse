@@ -69,6 +69,16 @@ FIXES = [
     (P + "dxaml/lib/FrameworkApplication_Partial.cpp", "dispatcherQueueController2->ShutdownQueue()", "NisseShutDownQueue(dispatcherQueueController2.Get())", 1),
     # the numbers of the text attributes are fixed and public; their long names are not in any free header
     (P + "win/shared/UIAWindow.cpp", re.compile(r"UiaLookupId\(AutomationIdentifierType_TextAttribute, &Text_(\w+)_Attribute_GUID\)"), r"UIA_\1AttributeId", None),
+    # tom.h has the same number
+    (P + "core/native/text/Controls/TextBoxBase.cpp", re.compile(r"(?m)^constexpr IID IID_ITextDocument2 = .*?;[^\n]*\n", re.S), "", 1),
+    # these are never there by themselves; Microsoft's linker does not ask, as the class has no table of its own
+    (P + "dxaml/lib/ITimedTextSourcePresenter.h", re.compile(r"(IFACEMETHOD\(\w+\)\([^;]*\));"), r"\1 = 0;", 6),
+    (P + "dxaml/lib/winrtgeneratedclasses/FrameworkApplication.g.h", re.compile(r"(virtual _Check_return_ HRESULT STDMETHODCALLTYPE (?:add|remove)_ResourceManagerRequested\([^;]*\));"), r"\1 = 0;", 2),
+    # the startup code of mingw-w64 has done this already
+    (P + "dxaml/dllsrv/winrt/dllentry.cpp", "            __security_init_cookie();\n", "", 1),
+    # this build writes no traces
+    (P + "dxaml/dllsrv/winrt/dllentry.cpp", "    EventRegisterMicrosoft_Windows_XAML_Diagnostics();\n", "", 1), (P + "dxaml/dllsrv/winrt/dllentry.cpp", "    EventUnregisterMicrosoft_Windows_XAML_Diagnostics();\n", "", 1),
+    (P + "dxaml/dllsrv/winrt/dllentry.cpp", "&XamlFallbackLogging::FallbackTelemetryCallback", "nullptr", 1),
     # Windows.UI.Input says the same with other words
     (P + "dxaml/lib/PointerPointTransform.h", "IFACEMETHOD(TryTransformBounds)(\n            wf::Rect inRect,\n            wf::Rect * outRect,\n            BOOLEAN * returnValue) override;",
      "IFACEMETHOD(TransformBounds)(\n            wf::Rect inRect,\n            wf::Rect * outRect) override;", 1),
