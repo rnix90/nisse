@@ -36,7 +36,7 @@ static IUnknown *native2;
 static void pump(DWORD ms)
 {
     DWORD end = GetTickCount() + ms; MSG m;
-    do { while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) { BOOL done = FALSE; if (native2) call(native2, 5, &m, &done); if (!done) { TranslateMessage(&m); DispatchMessageW(&m); } } MsgWaitForMultipleObjects(0, nullptr, FALSE, 15, QS_ALLINPUT); } while (static_cast<LONG>(end - GetTickCount()) > 0);
+    do { while (static_cast<LONG>(end - GetTickCount()) > 0 && PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) { BOOL done = FALSE; if (native2) call(native2, 5, &m, &done); if (!done) { TranslateMessage(&m); DispatchMessageW(&m); } } MsgWaitForMultipleObjects(0, nullptr, FALSE, 15, QS_ALLINPUT); } while (static_cast<LONG>(end - GetTickCount()) > 0);
 }
 static void sizes(const char *what, IUnknown *element)
 {
@@ -45,8 +45,11 @@ static void sizes(const char *what, IUnknown *element)
 // what is on the screen: the page's color, letters on it, and the middle color of the button's left part
 static void seen(const char *when)
 {
-    HANDLE was = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); HDC dc = GetDC(nullptr); double k = GetDeviceCaps(dc, LOGPIXELSX) / 96.0; // the screen's own pixels
-    auto at = [&](int x, int y) { return GetPixel(dc, static_cast<int>((40 + x) * k), static_cast<int>((40 + y) * k)); };
+    static COLORREF all[240][400]; HANDLE was = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); HDC dc = GetDC(nullptr); double k = GetDeviceCaps(dc, LOGPIXELSX) / 96.0; // the screen's own pixels
+    HDC copy = CreateCompatibleDC(dc); BITMAPINFO info = {}; info.bmiHeader = {sizeof(info.bmiHeader), static_cast<LONG>(400 * k), -static_cast<LONG>(240 * k), 1, 32}; DWORD *bits = nullptr;
+    HBITMAP picture = CreateDIBSection(copy, &info, DIB_RGB_COLORS, reinterpret_cast<void **>(&bits), nullptr, 0); SelectObject(copy, picture); BitBlt(copy, 0, 0, static_cast<int>(400 * k), static_cast<int>(240 * k), dc, static_cast<int>(40 * k), static_cast<int>(40 * k), SRCCOPY); GdiFlush();
+    for (int y = 0; y < 240; y++) for (int x = 0; x < 400; x++) { DWORD c = bits[static_cast<int>(y * k) * info.bmiHeader.biWidth + static_cast<int>(x * k)]; all[y][x] = RGB(c >> 16 & 255, c >> 8 & 255, c & 255); }
+    DeleteDC(copy); DeleteObject(picture); auto at = [&](int x, int y) { return all[y][x]; };
     COLORREF page = at(390, 230), button = at(30, 90); int letters = 0, dark = 0;
     for (int y = 20; y < 60; y++) for (int x = 20; x < 280; x++) letters += GetGValue(at(x, y)) < 60;
     for (int y = 75; y < 105; y++) for (int x = 50; x < 110; x++) dark += GetGValue(at(x, y)) < 60;
@@ -72,7 +75,8 @@ int wmain(int argc, wchar_t **argv)
     hr = call(as(child, L"{fa002c1a-494e-46cf-91d4-e14a8d798674}"), 14, &click, &token); printf("click %08lx\n", hr); hr = call(element, 43, &load, &token); printf("loaded %08lx\n", hr);
     u = as(source, L"{d585bfe1-00ff-51be-ba1d-a1329956ea0a}"); hr = call(u, 7, reinterpret_cast<IUnknown *>(as(page, L"{676d0be9-b65c-41c6-ba40-58cf87f201c1}"))); printf("content %08lx\n", hr);
     SetWindowPos(island, nullptr, 0, 0, 400, 240, SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOZORDER); pump(800);
-    printf("loaded %d time(s)\n", loaded); sizes("page", page); sizes("button", child); { double w = 0, h = 0; IUnknown *f = as(title, L"{a391d09b-4a99-4b7c-9d8d-6fa5d01f6fbf}"); call(f, 13, &w); call(f, 14, &h); printf("the text is %s\n", w > 180 && w < 300 && h > 24 && h < 40 ? "as large as one line of it is" : "of another size"); } seen("as it is");
+    printf("loaded %d time(s)\n", loaded); sizes("page", page); sizes("button", child); { double w = 0, h = 0; IUnknown *f = as(title, L"{a391d09b-4a99-4b7c-9d8d-6fa5d01f6fbf}"); call(f, 13, &w); call(f, 14, &h); printf("the text is %s\n", w > 180 && w < 300 && h > 24 && h < 40 ? "as large as one line of it is" : "of another size"); }
+    for (int i = 0; i < 100; i++) { HDC dc = GetDC(nullptr); COLORREF c = GetPixel(dc, 430, 270); ReleaseDC(nullptr, dc); if (c == RGB(255, 232, 200)) break; pump(100); } pump(300); seen("as it is"); // a busy computer draws later
     if (seconds) { printf("the button is at 100 140\n"); for (int i = 0; i < seconds * 10 && !clicks; i++) pump(100); }
     else {
         IInspectable *peer = nullptr; hr = call(as(factory(L"Windows.UI.Xaml.Automation.Peers.ButtonAutomationPeer"), L"{3fdb9f49-f4ab-4780-8644-03376299a175}"), 6, as(child, L"{280335ae-5570-46c7-8e0b-602be71229a2}"), static_cast<IInspectable *>(nullptr), &none, &peer); printf("peer %08lx\n", hr);

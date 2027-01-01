@@ -124,3 +124,14 @@ Windows' toolkit, with nisse's on Windows, and with nisse's in Wine. Beyond it, 
 
 Found on the way and mended in the engine (patches 0074 and 0075): a list out of a boxed value belonged to the box although programs free it, and a theme could not be asked for its animations.
 The theme files are nisse's own build of WinUI's open ones. Open: Wine's themes have no animations, so movements may be missing (Windows' answers are measured); the full list of classes on Windows itself ends at `Window`, which is step 4.
+
+**2027-01-01, step 4, done.** An own program (`tests/island.cpp`) puts an island into an ordinary window, with a text and a button. In Wine it gives the same answers as on Windows, colors on the screen included: the page is there, the
+button hears a click (from an assistive program, and a real one with the mouse), tilts and darkens while it is pressed, and comes back. `tests/surface.cpp` does the same for what the toolkit draws by itself.
+
+- In the toolkit: the window an island lives in, mouse and keyboard input (a pen comes as a mouse), gestures, and the helper library, all nisse's own (`compat/content`, `compat/CompHelper`).
+- In the engine, each with a test that has Windows' answers (patches 0076 to 0081): the other easing curves, the axes of fonts, recognizing gestures, pictures of visuals, perspective, and pop-ups that stay in front of their window.
+- A flaw of step 3, found by this test and mended: twelve classes, `Control` among them, were known to programs by a go-between. A program that handed such an object back (to change its state, for example) made the toolkit read the wrong
+  place and end. Now the interface a class is known by has Windows' members first and in its order, for every class (828 looked at); only other, later interfaces still have go-betweens.
+
+Not in it yet, for when a program needs it: pens with pressure, panning with a finger, dragging and dropping, rounded corners of clips, the text boxes and the date controls (7 classes that cannot be made), and nisse's own line maker, which
+still sets simple lines only. Checked later: other screen scales and the mouse wheel.

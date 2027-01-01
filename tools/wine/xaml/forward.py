@@ -74,15 +74,17 @@ def forwarder(one, declared):
     return "\n".join(out + ["    };"]) + "\n"
 
 
-def given_to_class(h, cls, methods, declared):
+def given_to_class(h, cls, methods, declared, name=""):
     """what Windows has in the interface an object is known by, and the toolkit in a base of it or nowhere: the class answers itself"""
     m = re.search(r"^( *)class (?:__declspec\((?:[^()]|\([^()]*\))*\) )*" + cls + r"\s*:\s*\n", h, re.M)
     if not m: raise LookupError("no class " + cls)
     end = h.index("\n" + m[1] + "};", m.end()); out = ["", m[1] + "public:"]
+    passes = re.search(r"^( *)class interface_forwarder< " + re.escape(abi(name)) + r", impl_type> final\n", h, re.M) if name else None
+    if passes: m = passes; end = h.index("\n" + m[1] + "};", m.end()); out = [""]    # WinUI passes this one on itself
     for method, owner, line in methods:
         short = owner and owner.rsplit(".", 1)[1]; given = declared(short, method) if owner else plain_parameters(line)
         if given is None: raise LookupError(f"{short} does not declare {method}")
-        does = f"return DirectUI::{short}::{method}({', '.join(names(given))});" if owner else "return E_NOTIMPL;"
+        does = f"return {'This()->' if passes else f'DirectUI::{short}::'}{method}({', '.join(names(given))});" if owner else "return E_NOTIMPL;"
         out.append(f"{m[1]}    IFACEMETHOD({method})({given}) override {{ {does} }}")
     return h[:end] + "\n".join(out) + h[end:]
 
@@ -126,7 +128,7 @@ def main(lib, plan):
         short = one["class"].rsplit(".", 1)[1]; short = HAS_ANOTHER_NAME.get(short, short); f = G + short + ".g.h"
         if not one["methods"]: continue
         if not os.path.exists(os.path.join(lib, f)): f = short + ".h" if get(short + ".h") else short + "_Partial.h"    # written by hand
-        try: h = get(f); cls = short + "Generated" if f"class __declspec(novtable) {short}Generated" in h else short; files[f] = given_to_class(h, cls, one["methods"], declared)
+        try: h = get(f); cls = short + "Generated" if f"class __declspec(novtable) {short}Generated" in h else short; files[f] = given_to_class(h, cls, one["methods"], declared, one["name"])
         except LookupError as e: could_not.append(f"{one['name']}: {e}")
     for one in plan["later"]:
         short = HAS_ANOTHER_NAME.get(one["class"].rsplit(".", 1)[1], one["class"].rsplit(".", 1)[1]); f = G + short + ".g"
@@ -181,6 +183,8 @@ _Check_return_ HRESULT DirectUI::ThingGenerated::OnBProtected(_In_ INT* p)
     assert "IFACEMETHOD(get_Later)(_Out_ INT* pValue) override { return This()->get_Later(pValue); }" in text and "return This()->Put(pMap, pAll); }" in text and "IFACEMETHOD(get_Never)(IInspectable** value) override { return E_NOTIMPL; }" in text, text
     h3 = given_to_class(h, "ThingGenerated", [["get_Under", "A.Base", ""], ["put_GoneAsWindows", None, "[propput] HRESULT GoneAsWindows([in] INT32 value);"]], lambda s, m: "_Out_ INT* pValue")
     assert "        IFACEMETHOD(get_Under)(_Out_ INT* pValue) override { return DirectUI::Base::get_Under(pValue); }\n        IFACEMETHOD(put_GoneAsWindows)(INT32 value) override { return E_NOTIMPL; }\n    };" in h3, h3
+    h4 = given_to_class(put_forwarder(h, text), "ThingGenerated", [["get_Under", "A.Base", ""]], lambda s, m: "_Out_ INT* pValue", "A.IThing2")
+    assert h4.index("return This()->get_Under(pValue); }\n    };") < h4.index("namespace DirectUI\n"), h4
     h2, c2 = add_interface(h, c, "ThingGenerated", "A.IThing2", True); h2 = put_forwarder(h2, text)
     assert h2.count("ABI::A::IThing2") == 4 and h2.index("interface_forwarder<") < h2.index("namespace DirectUI") and "IThing\n        , public ctl::forwarder_holder< ABI::A::IThing2, ThingGenerated >\n    {" in h2, h2
     assert c2.index("IThing2") < c2.index("    else\n") and "*ppObject = ctl::interface_cast<ABI::A::IThing2>(this);" in c2, c2
