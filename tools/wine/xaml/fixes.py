@@ -76,6 +76,8 @@ FIXES = [
     (P + "dxaml/lib/winrtgeneratedclasses/FrameworkApplication.g.h", re.compile(r"(virtual _Check_return_ HRESULT STDMETHODCALLTYPE (?:add|remove)_ResourceManagerRequested\([^;]*\));"), r"\1 = 0;", 2),
     # the startup code of mingw-w64 has done this already
     (P + "dxaml/dllsrv/winrt/dllentry.cpp", "            __security_init_cookie();\n", "", 1),
+    (P + "dxaml/dllsrv/winrt/dllentry.cpp", 'extern "C" HRESULT WINAPI DllGetActivationFactory(', 'extern "C" HRESULT WINAPI NisseOtherFactory(HSTRING name, IActivationFactory** factory); // compat/content/colors.cpp\nextern "C" HRESULT WINAPI DllGetActivationFactory(', 1),
+    (P + "dxaml/dllsrv/winrt/dllentry.cpp", "    if (*factory == NULL)\n    {\n", "    if (*factory == NULL && SUCCEEDED(NisseOtherFactory(hstrAcid, factory))) return S_OK;\n    if (*factory == NULL)\n    {\n", 1),
     # this build writes no traces
     (P + "dxaml/dllsrv/winrt/dllentry.cpp", "    EventRegisterMicrosoft_Windows_XAML_Diagnostics();\n", "", 1), (P + "dxaml/dllsrv/winrt/dllentry.cpp", "    EventUnregisterMicrosoft_Windows_XAML_Diagnostics();\n", "", 1),
     (P + "dxaml/dllsrv/winrt/dllentry.cpp", "&XamlFallbackLogging::FallbackTelemetryCallback", "nullptr", 1),

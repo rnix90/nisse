@@ -74,7 +74,7 @@ int wmain(int argc, wchar_t **argv)
     Handler click(&clicks), load(&loaded); INT64 token = 0; IUnknown *element = as(page, L"{a391d09b-4a99-4b7c-9d8d-6fa5d01f6fbf}");
     hr = call(as(child, L"{fa002c1a-494e-46cf-91d4-e14a8d798674}"), 14, &click, &token); printf("click %08lx\n", hr); hr = call(element, 43, &load, &token); printf("loaded %08lx\n", hr);
     u = as(source, L"{d585bfe1-00ff-51be-ba1d-a1329956ea0a}"); hr = call(u, 7, reinterpret_cast<IUnknown *>(as(page, L"{676d0be9-b65c-41c6-ba40-58cf87f201c1}"))); printf("content %08lx\n", hr);
-    SetWindowPos(island, nullptr, 0, 0, 400, 240, SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOZORDER); pump(800);
+    SetWindowPos(island, nullptr, 0, 0, 400, 240, SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOZORDER); for (int i = 0; i < 100 && !loaded; i++) pump(100); pump(800);
     printf("loaded %d time(s)\n", loaded); sizes("page", page); sizes("button", child); { double w = 0, h = 0; IUnknown *f = as(title, L"{a391d09b-4a99-4b7c-9d8d-6fa5d01f6fbf}"); call(f, 13, &w); call(f, 14, &h); printf("the text is %s\n", w > 180 && w < 300 && h > 24 && h < 40 ? "as large as one line of it is" : "of another size"); }
     for (int i = 0; i < 100; i++) { HDC dc = GetDC(nullptr); COLORREF c = GetPixel(dc, 430, 270); ReleaseDC(nullptr, dc); if (c == RGB(255, 232, 200)) break; pump(100); } pump(300); seen("as it is"); // a busy computer draws later
     if (seconds) { printf("the button is at 100 140\n"); for (int i = 0; i < seconds * 10 && !clicks; i++) pump(100); }

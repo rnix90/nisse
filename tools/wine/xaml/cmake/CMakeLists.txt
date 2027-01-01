@@ -79,7 +79,7 @@ set(W ${X}/dxaml/dllsrv/winrt)
 set(_texts ${CMAKE_BINARY_DIR}/texts.o)
 _add_custom_command(OUTPUT ${_texts} DEPENDS ${W}/windows.ui.Xaml.Common.rc
   COMMAND ${CMAKE_RC_COMPILER} -I ${X}/inc -I ${XAML}/compat -c 65001 ${W}/windows.ui.Xaml.Common.rc ${_texts})
-add_library(nisse_xaml SHARED ${W}/dllentry.cpp ${XAML}/compat/rest.cpp ${XAML}/compat/content/device.cpp ${XAML}/compat/content/island.cpp ${XAML}/compat/content/input.cpp ${XAML}/compat/content/gestures.cpp ${XAML}/compat/makexbf.cpp ${_texts} ${W}/windows.ui.Xaml.def)
+add_library(nisse_xaml SHARED ${W}/dllentry.cpp ${XAML}/compat/rest.cpp ${XAML}/compat/content/device.cpp ${XAML}/compat/content/island.cpp ${XAML}/compat/content/input.cpp ${XAML}/compat/content/gestures.cpp ${XAML}/compat/content/colors.cpp ${XAML}/compat/makexbf.cpp ${_texts} ${W}/windows.ui.Xaml.def)
 winui_configure_winrt_product_target(nisse_xaml EXCEPTION_POLICY COMPILER_ONLY)
 target_precompile_headers(nisse_xaml PRIVATE ${W}/precomp.h)
 target_include_directories(nisse_xaml PRIVATE ${W})
