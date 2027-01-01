@@ -111,3 +111,16 @@ Not built: the controls for phones, which are a library of their own (`Windows.U
 same object serves both, so nothing has to be translated. 370 are later versions (`I...2` and on) whose members WinUI has in its first version: for these small forwarders can be made by the generator, as WinUI does for its own. About 36
 need work one by one (the largest are `IControl`, `IApplication` and `IWindow`), 62 are empty, and 400 are not in WinUI at all: ink, maps, the old media player, and controls that the WinUI 2 library also has.
 What a program makes and the toolkit calls (`I...Overrides`) must not ask for more than Windows does, so those with more members are kept apart.
+
+**2027-01-01, step 3, done.** An own program (`tests/object.cpp`) makes a brush, a text and a page out of its description, reads and changes them by Windows' numbers and in Windows' order, and prints the same 17 lines three times: with
+Windows' toolkit, with nisse's on Windows, and with nisse's in Wine. Beyond it, `tests/numbers.cpp` asks for every public class (`tests/compare.py` puts the answers beside Windows'):
+
+| | |
+|---|---|
+| Answers the same as Windows, in Wine | 1,759 |
+| Classes that can be asked for but not made yet | 8: the text boxes (3), which need the rich edit's messages (step 4); the date and time controls (4), three of which were seen to miss `Windows.Globalization` in Wine; the island (step 4) |
+| Classes that are not there | 187, of which 73 are maps and ink; the others are mostly WinUI 2's controls and the library for phones |
+| Interfaces missing on classes that are there | 7 |
+
+Found on the way and mended in the engine (patches 0074 and 0075): a list out of a boxed value belonged to the box although programs free it, and a theme could not be asked for its animations.
+The theme files are nisse's own build of WinUI's open ones. Open: Wine's themes have no animations, so movements may be missing (Windows' answers are measured); the full list of classes on Windows itself ends at `Window`, which is step 4.

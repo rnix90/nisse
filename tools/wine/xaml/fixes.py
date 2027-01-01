@@ -84,6 +84,28 @@ FIXES = [
      "IFACEMETHOD(TransformBounds)(\n            wf::Rect inRect,\n            wf::Rect * outRect) override;", 1),
     (P + "dxaml/lib/PointerPointTransform.cpp", "PointerPointTransform::TryTransformBounds(\n    wf::Rect inRect,\n    wf::Rect *pOutRect,\n    BOOLEAN *pReturnValue)\n{\n    HRESULT hr = S_OK;\n    *pReturnValue = FALSE;\n",
      "PointerPointTransform::TransformBounds(\n    wf::Rect inRect,\n    wf::Rect *pOutRect)\n{\n    HRESULT hr = S_OK;\n    BOOLEAN returned = FALSE, *pReturnValue = &returned;\n", 1),
+    # Windows has these in later versions of the interface, which a program need not have (forward.py)
+    (P + "components/focus/FocusProperties/FocusProperties.cpp", "xaml::IUIElementOverrides>", "xaml::IUIElementOverrides7>", 2),
+    (P + "components/metadata/MetadataAPI.cpp", "    IFC(spXamlType->get_BoxedType(&spBoxedType));\n", "    if (auto later = spXamlType.AsOrNull<xaml_markup::IXamlType2>())\n    {\n        IFC(later->get_BoxedType(&spBoxedType));\n    }\n", 1),
+    (P + "core/core/elements/Template.cpp", "wrl::ComPtr<xaml_markup::IComponentConnector> connectorGetter;", "wrl::ComPtr<xaml_markup::IComponentConnector2> connectorGetter;", 1),
+    (P + "dxaml/lib/XamlParserCallbacks.cpp", re.compile(r"IComponentConnector(> spComponentConnector = .*<xaml_markup::IComponentConnector)(>\(\);\n\n    if \(spComponentConnector\)\n    \{\n        ctl::ComPtr<xaml_markup::IComponentConnector> spReturn)"), r"IComponentConnector2\g<1>2\g<2>", 1),
+    (P + "dxaml/lib/CommandBar_Partial.cpp", re.compile(r"IFC_RETURN\((\w+)->get_DynamicOverflowOrder\(&dynamicOverflowOrder\)\);"),
+     r"dynamicOverflowOrder = 0;\n                if (auto later = \1.AsOrNull<xaml_controls::ICommandBarElement2>()) { IFC_RETURN(later->get_DynamicOverflowOrder(&dynamicOverflowOrder)); }", 5),
+    (P + "dxaml/lib/XBFXamlTypeWrapper.h", "class XBFXamlTypeWrapper: public xaml_markup::IXamlType,", "class XBFXamlTypeWrapper: public xaml_markup::IXamlType, public xaml_markup::IXamlType2,", 1),
+    (P + "dxaml/lib/XBFXamlTypeWrapper.h", "INTERFACE_ENTRY(XBFXamlTypeWrapper, xaml_markup::IXamlType)\n", "INTERFACE_ENTRY(XBFXamlTypeWrapper, xaml_markup::IXamlType)\n            INTERFACE_ENTRY(XBFXamlTypeWrapper, xaml_markup::IXamlType2)\n", 1),
+    (P + "dxaml/lib/xbfxamltypewrapper.cpp", "        *ppObject = static_cast<xaml_markup::IXamlType*>(this);\n    }\n",
+     "        *ppObject = static_cast<xaml_markup::IXamlType*>(this);\n    }\n    else if (InlineIsEqualGUID(riid, __uuidof(xaml_markup::IXamlType2)))\n    {\n        *ppObject = static_cast<xaml_markup::IXamlType2*>(this);\n    }\n", 1),
+    (P + "dxaml/lib/xbfxamltypewrapper.cpp", "    IFC(m_pXamlType->get_BoxedType(&pInXamlType));\n    IFC(XBFXamlTypeWrapper::CreateXBFXamlTypeWrapper(pInXamlType, value));\n",
+     "    *value = NULL;\n    if (auto later = ctl::ComPtr<xaml_markup::IXamlType>(m_pXamlType).AsOrNull<xaml_markup::IXamlType2>())\n    {\n        IFC(later->get_BoxedType(&pInXamlType));\n        if (pInXamlType) IFC(XBFXamlTypeWrapper::CreateXBFXamlTypeWrapper(pInXamlType, value));\n    }\n", 1),
+    # the toolkit's texts, without what Microsoft's event tool writes
+    (P + "dxaml/dllsrv/winrt/windows.ui.Xaml.Common.rc", re.compile(r"^1 (11|WEVT_TEMPLATE) .*\n", re.M), "", 2),
+    (P + "dxaml/dllsrv/winrt/windows.ui.Xaml.Common.rc", "#include <WinUIrc.ver>\n", "#include <windows.h>\n", 1),
+    # asking for the maker of something that cannot be made is no reason to end the program
+    (P + "components/UIBridgeFocus/NavigationFocusEventArgs.cpp", "        IFCFAILFAST(E_NOTIMPL);\n", "", 2),
+    # in Windows the toolkit gives the thread its queue
+    (P + "dxaml/lib/WindowsXamlManager_Partial.cpp", "    IFC_RETURN(dispatcherQueueStatics->GetForCurrentThread(&m_dispatcherQueue));\n    if (!m_dispatcherQueue)\n    {\n",
+     "    IFC_RETURN(dispatcherQueueStatics->GetForCurrentThread(&m_dispatcherQueue));\n    if (!m_dispatcherQueue)\n    {\n        static thread_local wrl::ComPtr<ABI::Windows::System::IDispatcherQueueController> ours;    // until the thread ends\n"
+     "        IFC_RETURN(NisseQueueOnThisThread(ours.ReleaseAndGetAddressOf()));\n        IFC_RETURN(dispatcherQueueStatics->GetForCurrentThread(&m_dispatcherQueue));\n    }\n    if (!m_dispatcherQueue)\n    {\n", 1),
 ]
 
 

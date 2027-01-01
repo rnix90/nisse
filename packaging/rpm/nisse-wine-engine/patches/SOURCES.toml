@@ -813,3 +813,25 @@ needed_by = "Corsair iCUE"
 test = "probes/devicetree.c"
 engines = ["wine", "proton"]
 reviewed = "2027-01-01"
+
+[[patch]]
+file = "0074-wintypes-boxed-values-say-what-they-are.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "A program that frees a list out of a boxed value damaged its memory; a toolkit that has to show a boxed value could not learn what it is."
+needed_by = "the modern toolkit (N-927t)"
+test = "probes/boxes.cpp"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0075-uxtheme-questions-about-animations.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "nisse's own build of the modern toolkit asks for a theme's animations whenever something appears or moves, and ended."
+needed_by = "the modern toolkit (N-927t)"
+test = "probes/themeanim.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"

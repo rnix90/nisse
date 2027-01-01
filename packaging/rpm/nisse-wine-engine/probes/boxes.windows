@@ -1,0 +1,45 @@
+Empty: 00000000 nothing
+UInt8: 00000000 class 00000000 Windows.Foundation.IReference`1<UInt8>, trust 00000000 0, type 1, number 0
+Int16: 00000000 class 00000000 Windows.Foundation.IReference`1<Int16>, trust 00000000 0, type 2, number 0
+UInt16: 00000000 class 00000000 Windows.Foundation.IReference`1<UInt16>, trust 00000000 0, type 3, number 0
+as a short number 00000000 00000000 3
+Int32: 00000000 class 00000000 Windows.Foundation.IReference`1<Int32>, trust 00000000 0, type 4, number 0
+UInt32: 00000000 class 00000000 Windows.Foundation.IReference`1<UInt32>, trust 00000000 0, type 5, number 0
+Int64: 00000000 class 00000000 Windows.Foundation.IReference`1<Int64>, trust 00000000 0, type 6, number 0
+UInt64: 00000000 class 00000000 Windows.Foundation.IReference`1<UInt64>, trust 00000000 0, type 7, number 0
+Single: 00000000 class 00000000 Windows.Foundation.IReference`1<Single>, trust 00000000 0, type 8, number 0
+Double: 00000000 class 00000000 Windows.Foundation.IReference`1<Double>, trust 00000000 0, type 9, number 0
+Char16: 00000000 class 00000000 Windows.Foundation.IReference`1<Char16>, trust 00000000 0, type 10, number 0
+as a letter 00000000 00000000 x
+Boolean: 00000000 class 00000000 Windows.Foundation.IReference`1<Boolean>, trust 00000000 0, type 11, number 0
+String: 00000000 class 00000000 Windows.Foundation.IReference`1<String>, trust 00000000 0, type 12, number 0
+Guid: 00000000 class 00000000 Windows.Foundation.IReference`1<Guid>, trust 00000000 0, type 16, number 0
+DateTime: 00000000 class 00000000 Windows.Foundation.IReference`1<Windows.Foundation.DateTime>, trust 00000000 0, type 14, number 0
+TimeSpan: 00000000 class 00000000 Windows.Foundation.IReference`1<Windows.Foundation.TimeSpan>, trust 00000000 0, type 15, number 0
+Point: 00000000 class 00000000 Windows.Foundation.IReference`1<Windows.Foundation.Point>, trust 00000000 0, type 17, number 0
+Size: 00000000 class 00000000 Windows.Foundation.IReference`1<Windows.Foundation.Size>, trust 00000000 0, type 18, number 0
+Rect: 00000000 class 00000000 Windows.Foundation.IReference`1<Windows.Foundation.Rect>, trust 00000000 0, type 19, number 0
+list of UInt8: 00000000 class 00000000 Windows.Foundation.IReferenceArray`1<UInt8>, trust 00000000 0, type 1025, number 0
+list of Int16: 00000000 class 00000000 Windows.Foundation.IReferenceArray`1<Int16>, trust 00000000 0, type 1026, number 0
+list of UInt16: 00000000 class 00000000 Windows.Foundation.IReferenceArray`1<UInt16>, trust 00000000 0, type 1027, number 0
+list of Int32: 00000000 class 00000000 Windows.Foundation.IReferenceArray`1<Int32>, trust 00000000 0, type 1028, number 0
+list of UInt32: 00000000 class 00000000 Windows.Foundation.IReferenceArray`1<UInt32>, trust 00000000 0, type 1029, number 0
+list of Int64: 00000000 class 00000000 Windows.Foundation.IReferenceArray`1<Int64>, trust 00000000 0, type 1030, number 0
+list of UInt64: 00000000 class 00000000 Windows.Foundation.IReferenceArray`1<UInt64>, trust 00000000 0, type 1031, number 0
+list of Single: 00000000 class 00000000 Windows.Foundation.IReferenceArray`1<Single>, trust 00000000 0, type 1032, number 0
+list of Double: 00000000 class 00000000 Windows.Foundation.IReferenceArray`1<Double>, trust 00000000 0, type 1033, number 0
+list of Char16: 00000000 class 00000000 Windows.Foundation.IReferenceArray`1<Char16>, trust 00000000 0, type 1034, number 0
+list of Boolean: 00000000 class 00000000 Windows.Foundation.IReferenceArray`1<Boolean>, trust 00000000 0, type 1035, number 0
+list of String: 00000000 class 00000000 Windows.Foundation.IReferenceArray`1<String>, trust 00000000 0, type 1036, number 0
+list of Inspectable: 00000000 class 00000000 Windows.Foundation.IReferenceArray`1<Object>, trust 00000000 0, type 1037, number 0
+list of Guid: 00000000 class 00000000 Windows.Foundation.IReferenceArray`1<Guid>, trust 00000000 0, type 1040, number 0
+list of DateTime: 00000000 class 00000000 Windows.Foundation.IReferenceArray`1<Windows.Foundation.DateTime>, trust 00000000 0, type 1038, number 0
+list of TimeSpan: 00000000 class 00000000 Windows.Foundation.IReferenceArray`1<Windows.Foundation.TimeSpan>, trust 00000000 0, type 1039, number 0
+list of Point: 00000000 class 00000000 Windows.Foundation.IReferenceArray`1<Windows.Foundation.Point>, trust 00000000 0, type 1041, number 0
+list of Size: 00000000 class 00000000 Windows.Foundation.IReferenceArray`1<Windows.Foundation.Size>, trust 00000000 0, type 1042, number 0
+list of Rect: 00000000 class 00000000 Windows.Foundation.IReferenceArray`1<Windows.Foundation.Rect>, trust 00000000 0, type 1043, number 0
+numbers 00000000 2: 7 8, again another list
+words 00000000 1: word
+things in the box are held 1 time(s) more, out 00000000 2: the thing nothing, held 1 more
+box gone: held 1 less
+a list out of a number: 80028ca0 0 nothing

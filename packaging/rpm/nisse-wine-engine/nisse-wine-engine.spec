@@ -16,7 +16,7 @@
 
 Name:           nisse-wine-engine
 Version:        11.23
-Release:        18%{?dist}.nisse1
+Release:        19%{?dist}.nisse1
 Summary:        The Wine nisse runs Windows programs with
 License:        LGPL-2.1-or-later
 URL:            https://github.com/rnix90/nisse
@@ -155,6 +155,10 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 %{engine}
 
 %changelog
+* Fri Jan 01 2027 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-19
+- Values in a box say what they are, and a list out of a box belongs to the program that asked for it (N-927t)
+- Questions about a theme's animations get an answer (N-927t)
+
 * Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-18
 - Services of programs get the time Windows gives them, and find the services they need running (N-927t)
 - A service can start others while it starts itself (N-927t)

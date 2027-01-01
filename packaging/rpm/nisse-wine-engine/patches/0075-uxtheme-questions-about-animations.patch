@@ -1,0 +1,128 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: uxtheme: Questions about a theme's animations.
+
+GetThemeAnimationProperty, GetThemeAnimationTransform and GetThemeTimingFunction were not there, and a program that calls them ended. They now answer
+that the theme has no such animation, which is true for the themes of Wine, with the same errors as on Windows.
+
+Test: probes/themeanim.c, with the answers of Windows.
+---
+--- a/dlls/uxtheme/metric.c
++++ b/dlls/uxtheme/metric.c
+@@ -257,3 +257,40 @@ HRESULT WINAPI GetThemeTransitionDuration(HTHEME hTheme, int iPartId, int iState
+     *pdwDuration = intlist.iValues[1 + intlist.iValues[0] * (iStateIdFrom - 1) + (iStateIdTo - 1)];
+     return S_OK;
+ }
++
++/* Themes made for Wine describe no animations: every question finds nothing, in the way Windows says it for a part that is not there. */
++
++/***********************************************************************
++ *      GetThemeAnimationProperty                           (UXTHEME.@)
++ */
++HRESULT WINAPI GetThemeAnimationProperty(HTHEME theme, int storyboard, int target, TA_PROPERTY property,
++                                         void *value, DWORD size, DWORD *ret_size)
++{
++    TRACE("%p, %d, %d, %d, %p, %lu, %p.\n", theme, storyboard, target, property, value, size, ret_size);
++
++    if (!theme) return E_INVALIDARG;
++    return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
++}
++
++/***********************************************************************
++ *      GetThemeAnimationTransform                          (UXTHEME.@)
++ */
++HRESULT WINAPI GetThemeAnimationTransform(HTHEME theme, int storyboard, int target, DWORD index,
++                                          TA_TRANSFORM *transform, DWORD size, DWORD *ret_size)
++{
++    TRACE("%p, %d, %d, %lu, %p, %lu, %p.\n", theme, storyboard, target, index, transform, size, ret_size);
++
++    if (!theme) return E_INVALIDARG;
++    return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
++}
++
++/***********************************************************************
++ *      GetThemeTimingFunction                              (UXTHEME.@)
++ */
++HRESULT WINAPI GetThemeTimingFunction(HTHEME theme, int id, TA_TIMINGFUNCTION *function, DWORD size, DWORD *ret_size)
++{
++    TRACE("%p, %d, %p, %lu, %p.\n", theme, id, function, size, ret_size);
++
++    if (!theme) return E_INVALIDARG;
++    return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
++}
+--- a/dlls/uxtheme/uxtheme.spec
++++ b/dlls/uxtheme/uxtheme.spec
+@@ -80,6 +80,8 @@
+ @ stdcall GetBufferedPaintTargetDC(ptr)
+ @ stdcall GetBufferedPaintTargetRect(ptr ptr)
+ @ stdcall GetCurrentThemeName(ptr long ptr long ptr long)
++@ stdcall GetThemeAnimationProperty(ptr long long long ptr long ptr)
++@ stdcall GetThemeAnimationTransform(ptr long long long ptr long ptr)
+ @ stdcall GetThemeAppProperties()
+ @ stdcall GetThemeBackgroundContentRect(ptr ptr long long ptr ptr)
+ @ stdcall GetThemeBackgroundExtent(ptr ptr long long ptr ptr)
+@@ -110,6 +112,7 @@
+ @ stdcall GetThemeSysString(ptr long wstr long)
+ @ stdcall GetThemeTextExtent(ptr ptr long long wstr long long ptr ptr)
+ @ stdcall GetThemeTextMetrics(ptr ptr long long ptr)
++@ stdcall GetThemeTimingFunction(ptr long ptr long ptr)
+ @ stdcall GetThemeTransitionDuration(ptr long long long long ptr)
+ @ stdcall GetWindowTheme(ptr)
+ @ stdcall HitTestThemeBackground(ptr long long long long ptr long int64 ptr)
+--- a/include/uxtheme.h
++++ b/include/uxtheme.h
+@@ -190,6 +190,55 @@ THEMEAPI_(int) GetThemeSysSize(HTHEME,int);
+ THEMEAPI GetThemeSysString(HTHEME,int,LPWSTR,int);
+ THEMEAPI GetThemeTextExtent(HTHEME,HDC,int,int,LPCWSTR,int,DWORD, const RECT*,RECT*);
+ THEMEAPI GetThemeTextMetrics(HTHEME,HDC,int,int,TEXTMETRICW*);
++typedef enum TA_PROPERTY
++{
++    TAP_FLAGS,
++    TAP_TRANSFORMCOUNT,
++    TAP_STAGGERDELAY,
++    TAP_STAGGERDELAYCAP,
++    TAP_STAGGERDELAYFACTOR,
++    TAP_ZORDER,
++} TA_PROPERTY;
++
++typedef enum TA_TRANSFORM_TYPE
++{
++    TATT_TRANSLATE_2D,
++    TATT_SCALE_2D,
++    TATT_OPACITY,
++    TATT_CLIP,
++} TA_TRANSFORM_TYPE;
++
++typedef enum TA_TRANSFORM_FLAG
++{
++    TATF_NONE             = 0x0,
++    TATF_TARGETVALUES_USER = 0x1,
++    TATF_HASINITIALVALUES = 0x2,
++    TATF_HASORIGINVALUES  = 0x4,
++} TA_TRANSFORM_FLAG;
++
++typedef struct TA_TRANSFORM
++{
++    TA_TRANSFORM_TYPE eTransformType;
++    DWORD             dwTimingFunctionId;
++    DWORD             dwStartTime;
++    DWORD             dwDurationTime;
++    TA_TRANSFORM_FLAG eFlags;
++} TA_TRANSFORM, *PTA_TRANSFORM;
++
++typedef enum TA_TIMINGFUNCTION_TYPE
++{
++    TTFT_UNDEFINED,
++    TTFT_CUBIC_BEZIER,
++} TA_TIMINGFUNCTION_TYPE;
++
++typedef struct TA_TIMINGFUNCTION
++{
++    TA_TIMINGFUNCTION_TYPE eTimingFunctionType;
++} TA_TIMINGFUNCTION, *PTA_TIMINGFUNCTION;
++
++THEMEAPI GetThemeAnimationProperty(HTHEME,int,int,TA_PROPERTY,void*,DWORD,DWORD*);
++THEMEAPI GetThemeAnimationTransform(HTHEME,int,int,DWORD,TA_TRANSFORM*,DWORD,DWORD*);
++THEMEAPI GetThemeTimingFunction(HTHEME,int,TA_TIMINGFUNCTION*,DWORD,DWORD*);
+ THEMEAPI GetThemeTransitionDuration(HTHEME,int,int,int,int,DWORD*);
+ THEMEAPI_(HTHEME) GetWindowTheme(HWND);
+ 

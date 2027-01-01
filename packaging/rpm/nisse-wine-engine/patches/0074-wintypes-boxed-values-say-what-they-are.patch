@@ -1,0 +1,272 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: wintypes: Boxed values say what they are.
+
+A value in a box (PropertyValue) tells its class and its trust level, a letter and a short number come out of their box as IReference, and a list of
+objects can be put in a box. A list that is asked for belongs to the one who asked, as on Windows: until now everyone got the box's own list, and a
+program that freed it, as it should, damaged its memory. widl knows the signature of Char16, which the number of IReference<Char16> is made of.
+
+Test: probes/boxes.cpp, with the answers of Windows.
+---
+--- a/dlls/wintypes/main.c
++++ b/dlls/wintypes/main.c
+@@ -439,6 +439,8 @@ struct property_value
+     {
+         IReference_BYTE byte_iface;
+         IReference_INT16 int16_iface;
++        IReference_UINT16 uint16_iface;
++        IReference_WCHAR char16_iface;
+         IReference_INT32 int32_iface;
+         IReference_UINT32 uint32_iface;
+         IReference_INT64 int64_iface;
+@@ -485,19 +487,24 @@ static HRESULT _property_value_get_primitive(IPropertyValue *iface, PropertyType
+     return S_OK;
+ }
+ 
+-#define property_value_get_primitive_array(type) _property_value_get_primitive_array(iface, type, value_size, (void **)value)
+-static HRESULT _property_value_get_primitive_array(IPropertyValue *iface, PropertyType type, unsigned int *value_size, void **value)
++#define property_value_get_primitive_array(type) _property_value_get_primitive_array(iface, type, value_size, (void **)value, sizeof(**value))
++static HRESULT _property_value_get_primitive_array(IPropertyValue *iface, PropertyType type, unsigned int *value_size, void **value, size_t unit_size)
+ {
+     struct property_value *impl = impl_from_IPropertyValue(iface);
+ 
+     if (!value_size || !value)
+         return E_POINTER;
+ 
++    *value_size = 0;
++    *value = NULL;
+     if (impl->type != type)
+         return TYPE_E_TYPEMISMATCH;
+ 
++    /* the caller frees the array */
++    if (!(*value = CoTaskMemAlloc(max(1, unit_size * impl->value_size))))
++        return E_OUTOFMEMORY;
++    memcpy(*value, impl->value, unit_size * impl->value_size);
+     *value_size = impl->value_size;
+-    *value = impl->value;
+     return S_OK;
+ }
+ 
+@@ -527,6 +534,18 @@ static HRESULT STDMETHODCALLTYPE property_value_QueryInterface(IPropertyValue *i
+         *out = &impl->irefs.int16_iface;
+         return S_OK;
+     }
++    else if (IsEqualIID(riid, &IID_IReference_UINT16) && impl->type == PropertyType_UInt16)
++    {
++        IReference_UINT16_AddRef(&impl->irefs.uint16_iface);
++        *out = &impl->irefs.uint16_iface;
++        return S_OK;
++    }
++    else if (IsEqualIID(riid, &IID_IReference_WCHAR) && impl->type == PropertyType_Char16)
++    {
++        IReference_WCHAR_AddRef(&impl->irefs.char16_iface);
++        *out = &impl->irefs.char16_iface;
++        return S_OK;
++    }
+     else if (IsEqualIID(riid, &IID_IReference_INT32) && impl->type == PropertyType_Int32)
+     {
+         IReference_INT32_AddRef(&impl->irefs.int32_iface);
+@@ -650,6 +669,14 @@ static ULONG STDMETHODCALLTYPE property_value_Release(IPropertyValue *iface)
+                 for (i = 0; i < impl->value_size; i++)
+                     WindowsDeleteString(string_array[i]);
+             }
++            else if (impl->type == PropertyType_InspectableArray)
++            {
++                IInspectable **object_array = impl->value;
++                unsigned int i;
++
++                for (i = 0; i < impl->value_size; i++)
++                    if (object_array[i]) IInspectable_Release(object_array[i]);
++            }
+             free(impl->value);
+         }
+         free(impl);
+@@ -666,14 +693,39 @@ static HRESULT STDMETHODCALLTYPE property_value_GetIids(IPropertyValue *iface, U
+ 
+ static HRESULT STDMETHODCALLTYPE property_value_GetRuntimeClassName(IPropertyValue *iface, HSTRING *class_name)
+ {
+-    FIXME("iface %p, class_name %p stub!\n", iface, class_name);
+-    return E_NOTIMPL;
++    static const WCHAR *const names[] =
++    {
++        NULL, L"UInt8", L"Int16", L"UInt16", L"Int32", L"UInt32", L"Int64", L"UInt64", L"Single", L"Double",
++        L"Char16", L"Boolean", L"String", L"Object", L"Windows.Foundation.DateTime", L"Windows.Foundation.TimeSpan",
++        L"Guid", L"Windows.Foundation.Point", L"Windows.Foundation.Size", L"Windows.Foundation.Rect",
++    };
++    struct property_value *impl = impl_from_IPropertyValue(iface);
++    BOOL array = impl->type >= PropertyType_UInt8Array;
++    unsigned int index = array ? impl->type - PropertyType_UInt8Array + PropertyType_UInt8 : impl->type;
++    WCHAR buffer[80];
++    int len;
++
++    TRACE("iface %p, class_name %p.\n", iface, class_name);
++
++    if (!class_name)
++        return E_POINTER;
++    *class_name = NULL;
++    if (index >= ARRAY_SIZE(names) || !names[index])
++        return E_UNEXPECTED;
++
++    len = swprintf(buffer, ARRAY_SIZE(buffer), L"Windows.Foundation.%s`1<%s>",
++            array ? L"IReferenceArray" : L"IReference", names[index]);
++    return WindowsCreateString(buffer, len, class_name);
+ }
+ 
+ static HRESULT STDMETHODCALLTYPE property_value_GetTrustLevel(IPropertyValue *iface, TrustLevel *trust_level)
+ {
+-    FIXME("iface %p, trust_level %p stub!\n", iface, trust_level);
+-    return E_NOTIMPL;
++    TRACE("iface %p, trust_level %p.\n", iface, trust_level);
++
++    if (!trust_level)
++        return E_POINTER;
++    *trust_level = BaseTrust;
++    return S_OK;
+ }
+ 
+ static HRESULT STDMETHODCALLTYPE property_value_get_Type(IPropertyValue *iface, enum PropertyType *type)
+@@ -896,8 +948,18 @@ static HRESULT STDMETHODCALLTYPE property_value_GetStringArray(IPropertyValue *i
+ 
+ static HRESULT STDMETHODCALLTYPE property_value_GetInspectableArray(IPropertyValue *iface, UINT32 *value_size, IInspectable ***value)
+ {
+-    FIXME("iface %p, value_size %p, value %p stub!\n", iface, value_size, value);
+-    return E_NOTIMPL;
++    unsigned int i;
++    HRESULT hr;
++
++    TRACE("iface %p, value_size %p, value %p.\n", iface, value_size, value);
++
++    hr = property_value_get_primitive_array(PropertyType_InspectableArray);
++    if (SUCCEEDED(hr))
++    {
++        for (i = 0; i < *value_size; i++)
++            if ((*value)[i]) IInspectable_AddRef((*value)[i]);
++    }
++    return hr;
+ }
+ 
+ static HRESULT STDMETHODCALLTYPE property_value_GetGuidArray(IPropertyValue *iface, UINT32 *value_size, GUID **value)
+@@ -1082,6 +1144,56 @@ static const struct IReference_INT16Vtbl iref_int16_vtbl =
+     iref_int16_get_Value,
+ };
+ 
++DEFINE_IINSPECTABLE_(iref_uint16, IReference_UINT16, struct property_value,
++                     impl_from_IReference_UINT16, irefs.uint16_iface, &impl->IPropertyValue_iface);
++
++static HRESULT STDMETHODCALLTYPE iref_uint16_get_Value(IReference_UINT16 *iface, UINT16 *value)
++{
++    struct property_value *impl = impl_from_IReference_UINT16(iface);
++
++    TRACE("iface %p, value %p.\n", iface, value);
++
++    return property_value_GetUInt16(&impl->IPropertyValue_iface, value);
++}
++
++static const struct IReference_UINT16Vtbl iref_uint16_vtbl =
++{
++    iref_uint16_QueryInterface,
++    iref_uint16_AddRef,
++    iref_uint16_Release,
++    /* IInspectable methods */
++    iref_uint16_GetIids,
++    iref_uint16_GetRuntimeClassName,
++    iref_uint16_GetTrustLevel,
++    /* IReference<UINT16> methods */
++    iref_uint16_get_Value,
++};
++
++DEFINE_IINSPECTABLE_(iref_char16, IReference_WCHAR, struct property_value,
++                     impl_from_IReference_WCHAR, irefs.char16_iface, &impl->IPropertyValue_iface);
++
++static HRESULT STDMETHODCALLTYPE iref_char16_get_Value(IReference_WCHAR *iface, WCHAR *value)
++{
++    struct property_value *impl = impl_from_IReference_WCHAR(iface);
++
++    TRACE("iface %p, value %p.\n", iface, value);
++
++    return property_value_GetChar16(&impl->IPropertyValue_iface, value);
++}
++
++static const struct IReference_WCHARVtbl iref_char16_vtbl =
++{
++    iref_char16_QueryInterface,
++    iref_char16_AddRef,
++    iref_char16_Release,
++    /* IInspectable methods */
++    iref_char16_GetIids,
++    iref_char16_GetRuntimeClassName,
++    iref_char16_GetTrustLevel,
++    /* IReference<WCHAR> methods */
++    iref_char16_get_Value,
++};
++
+ DEFINE_IINSPECTABLE_(iref_int32, IReference_INT32, struct property_value,
+                      impl_from_IReference_INT32, irefs.int32_iface, &impl->IPropertyValue_iface);
+ 
+@@ -1464,7 +1576,7 @@ static HRESULT STDMETHODCALLTYPE property_value_statics_CreateUInt16(IPropertyVa
+         UINT16 value, IInspectable **property_value)
+ {
+     TRACE("iface %p, value %u, property_value %p.\n", iface, value, property_value);
+-    return create_primitive_property_value(PropertyType_UInt16);
++    create_primitive_property_value_iref(PropertyType_UInt16, irefs.uint16_iface.lpVtbl, iref_uint16_vtbl);
+ }
+ 
+ static HRESULT STDMETHODCALLTYPE property_value_statics_CreateInt32(IPropertyValueStatics *iface,
+@@ -1513,7 +1625,7 @@ static HRESULT STDMETHODCALLTYPE property_value_statics_CreateChar16(IPropertyVa
+         WCHAR value, IInspectable **property_value)
+ {
+     TRACE("iface %p, value %s, property_value %p.\n", iface, wine_dbgstr_wn(&value, 1), property_value);
+-    return create_primitive_property_value(PropertyType_Char16);
++    create_primitive_property_value_iref(PropertyType_Char16, irefs.char16_iface.lpVtbl, iref_char16_vtbl);
+ }
+ 
+ static HRESULT STDMETHODCALLTYPE property_value_statics_CreateBoolean(IPropertyValueStatics *iface,
+@@ -1710,8 +1822,18 @@ static HRESULT STDMETHODCALLTYPE property_value_statics_CreateStringArray(IPrope
+ static HRESULT STDMETHODCALLTYPE property_value_statics_CreateInspectableArray(IPropertyValueStatics *iface,
+         UINT32 value_size, IInspectable **value, IInspectable **property_value)
+ {
+-    FIXME("iface %p, value_size %u, value %p, property_value %p stub!\n", iface, value_size, value, property_value);
+-    return E_NOTIMPL;
++    unsigned int i;
++    HRESULT hr;
++
++    TRACE("iface %p, value_size %u, value %p, property_value %p.\n", iface, value_size, value, property_value);
++
++    hr = create_primitive_property_value_array(PropertyType_InspectableArray);
++    if (SUCCEEDED(hr))
++    {
++        for (i = 0; i < value_size; i++)
++            if (value[i]) IInspectable_AddRef(value[i]);
++    }
++    return hr;
+ }
+ 
+ static HRESULT STDMETHODCALLTYPE property_value_statics_CreateGuidArray(IPropertyValueStatics *iface,
+--- a/include/windows.foundation.idl
++++ b/include/windows.foundation.idl
+@@ -160,8 +160,10 @@ namespace Windows.Foundation {
+         interface Windows.Foundation.IReference<INT16>;
+         interface Windows.Foundation.IReference<INT32>;
+         interface Windows.Foundation.IReference<INT64>;
++        interface Windows.Foundation.IReference<UINT16>;
+         interface Windows.Foundation.IReference<UINT32>;
+         interface Windows.Foundation.IReference<UINT64>;
++        interface Windows.Foundation.IReference<WCHAR>;
+         interface Windows.Foundation.IReference<Windows.Foundation.DateTime>;
+         interface Windows.Foundation.IReference<Windows.Foundation.Point>;
+         interface Windows.Foundation.IReference<Windows.Foundation.Rect>;
+--- a/tools/widl/typetree.c
++++ b/tools/widl/typetree.c
+@@ -510,10 +510,12 @@ static size_t append_type_signature( struct strbuf *str, type_t *type )
+         case TYPE_BASIC_BYTE:
+             strappend( str, "u1" );
+             return n;
++        case TYPE_BASIC_WCHAR:
++            strappend( str, "c2" );
++            return n;
+         case TYPE_BASIC_INT3264:
+         case TYPE_BASIC_CHAR:
+         case TYPE_BASIC_HYPER:
+-        case TYPE_BASIC_WCHAR:
+         case TYPE_BASIC_ERROR_STATUS_T:
+         case TYPE_BASIC_HANDLE:
+             error_at( &type->where, "unimplemented type signature for basic type %d.\n",

@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # midl3.py OUT.idl [--ids TABLE] [--wine INCLUDE] [--import FILE.idl]... IN.idl...: the toolkit's description of itself, written so that Wine's widl can read it (N-927t, step 2).
 #   --windows TABLE   lines "NAME ID MEMBERS" (describe.exe --ids): an interface that has all members of the one in Windows gets its number, with Windows' members first and in Windows' order,
-#                     so that a program made for Windows can use it as it is; --report FILE writes what became of each
+#                     so that a program made for Windows can use it as it is; --report FILE writes what became of each,
+#                     --plan FILE what forward.py has to add to the toolkit's classes
 #   midl3.py --test            try the rules on a small description
 #   midl3.py --known INCLUDE   the names Wine's own descriptions have, for describe.cs
 # WinUI is described in the newer form of the language (MIDL 3.0), in which a class is written with its members and the interfaces are made from it; widl knows only the older form, with
 # every interface written out. The rules are in Microsoft's documentation, "Synthesizing interfaces" in the MIDL 3.0 reference. All files become one, because they refer to each other.
 #   TABLE   lines "NAME ID" with the numbers the interfaces have in Windows; one that is not in it gets a number made from its name
-import collections, os, re, sys, uuid
+import collections, json, os, re, sys, uuid
 
 OWN = uuid.UUID("6f1f6a2e-3d0b-4f0e-9f57-6e6973736500")  # the space for numbers made from names
 BASIC = {"Boolean": "boolean", "String": "HSTRING", "Object": "IInspectable*", "Double": "DOUBLE", "Single": "FLOAT", "Int16": "INT16", "UInt16": "UINT16", "Int32": "INT32", "UInt32": "UINT32",
@@ -86,7 +87,7 @@ class Maker:
         self.ids, self.values = ids or {}, set(values)  # values: names outside of these files that are a struct or an enum
         self.enums, self.structs, self.delegates, self.interfaces, self.classes, self.contracts, self.used, self.order = {}, {}, {}, {}, {}, {}, {}, []
         self.own_ids, self.outside = [], set()
-        self.windows, self.report = {}, {}    # Windows' interfaces: name -> (number, members); and what became of them
+        self.plan = None; self.windows, self.report = {}, {}    # Windows' interfaces: name -> (number, members); and what became of them
 
     # --- reading
     def read(self, text, name):
@@ -266,6 +267,63 @@ class Maker:
         self.report[name] = "same" if [self.shape(x) for x in methods] == theirs else "other order" if not more else "more"
         return [ours[x] for x in theirs] + more, number
 
+    def of_windows(self, name):
+        """the methods of an interface of Windows, written as ours are; what nobody describes is an Object"""
+        number, members = self.windows[name]; members = re.sub(r"^(\S+) \(", r"\1 Invoke(", members); kept = dict(self.used), set(self.outside)
+        out = self.methods(self.members(Reader("{" + members + "}", name), name), ("?", False)); self.used, self.outside = kept
+        return number, out
+
+    def plainly(self, method):
+        """a method that the toolkit does not have, in types that need no description"""
+        def one(m):
+            n = m[0]
+            if n in BASIC.values() or n in ("HRESULT", "EventRegistrationToken") or n in self.enums or n in self.structs: return n
+            return "IInspectable" if pointer else n
+        head, rest = method.split("(", 1) if not method.startswith("[overload") else (lambda x: (x[0] + "(" + x[1], x[2]))(method.split("(", 2))
+        out = []; pointer = False
+        for p in re.split(r", (?=\[)", rest[:-2]):
+            if not p: continue
+            way, ty, n = re.match(r"(\[.*?\]) (.*?) ?(\w+)$", p).groups(); stars = ty.replace(" ", ""); stars = len(stars) - len(stars.rstrip("*")); pointer = stars > ('out' in way); ty = re.sub(r"<.*>", "", ty); ty = re.sub(r"[\w.]+", one, ty.rstrip("* "))
+            out.append(f"{way} {ty}{'*' * stars} {n}")
+        for was, name in (("[eventadd] HRESULT ", "add_"), ("[eventremove] HRESULT ", "remove_")): head = head.replace(was, "HRESULT " + name)    # an event is told to a delegate, and an Object is none
+        return head + "(" + ", ".join(out) + ");"
+
+    def more_of_windows(self, bodies, classes):
+        """Windows gives a later version of an interface a number of its own (IThing2), where the toolkit has one interface with everything.
+        What a program makes is cut along Windows' lines; the others are described beside ours and passed on by forward.py, which reads self.plan."""
+        def family(n): return sorted((x for x in self.windows if re.fullmatch(re.escape(n) + r"\d+", x)), key=lambda x: int(re.search(r"\d+$", x)[0]))
+        name_of = lambda line: re.sub(r"\[(\w+)\] ", lambda m: {"propget": "get_", "propput": "put_", "eventadd": "add_", "eventremove": "remove_"}[m[1]], self.shape(line)[0])
+        self.plan = {"cut": {}, "later": []}; by = {c[0]: c for c in classes}
+        for n in [n for n, what in self.report.items() if what.startswith("asks programs")]:
+            a, owner, needs, ms = bodies[n]; left = {self.shape(x): x for x in ms}; cut = {}
+            for w in [n] + family(n):
+                number, theirs = self.of_windows(w)
+                if any(self.shape(x) not in left for x in theirs): continue
+                bodies[w] = (a if w == n else {}, owner, needs if w == n else [], [left.pop(self.shape(x)) for x in theirs]); self.ids[w] = number; self.report[w] = "cut"; cut[w] = [name_of(x) for x in theirs]
+            if left: w = n + "More"; bodies[w] = ({}, owner, [], list(left.values())); self.report[w] = "ours only"; cut[w] = [name_of(x) for x in left.values()]
+            self.plan["cut"][n] = cut; new = [w for w in cut if w != n]
+            for c in classes:
+                if n in c[2]: c[2][c[2].index(n) + 1:c[2].index(n) + 1] = new
+        def chain(c):
+            while c in by: yield c; c = by[c][1]
+        for w in [n for n, what in self.report.items() if what == "not there" or what.startswith("lacks")]:
+            ns, short = w.rsplit(".", 1); m = re.fullmatch(r"I(\w+?)(Statics|Factory|Overrides|Protected)?(\d*)(WithFlyout)?", short); owner = next((c for c in (f"{ns}.{m[1]}{m[3]}", f"{ns}.{m[1]}") if c in by), None) if m else None
+            if not owner or m[2] in ("Overrides", "Protected"): continue
+            static = m[2] is not None; pool = {}
+            for c in chain(owner):
+                for n, (a, o, needs, ms) in list(bodies.items()):
+                    if o == c and bool(re.search(r"(Statics|Factory)\w*$", n)) == static and not (static and m[2] not in n) and not re.search(r"Overrides\w*$|AsWindows$", n):
+                        for x in ms:
+                            pool.setdefault(self.shape(x), (x, c)); told = re.match(r'\[overload\("(\w+)"', x)
+                            if told: pool.setdefault((told[1], self.shape(x)[1]), (x, c))    # the same method, which has another name in a later version
+            number, theirs = self.of_windows(w); has = [self.shape(x) in pool for x in theirs]
+            if theirs and not any(has): continue
+            n = w if w not in bodies else w + "AsWindows"; lines = [pool[self.shape(x)][0] if h else self.plainly(x) for x, h in zip(theirs, has)]
+            bodies[n] = ({}, owner, [], lines); self.ids[n] = number; lacks = [name_of(x) for x, h in zip(theirs, has) if not h]; self.report[w] = "passed on" + (", without " + " ".join(lacks) if lacks else "")
+            self.plan["later"].append({"name": n, "class": owner, "static": static, "methods": [[name_of(l), pool[self.shape(x)][1] if h else None, l] for l, x, h in zip(lines, theirs, has)]})
+            if static: by[owner][4].append(f"static({n}, CONTRACT)")
+            else: by[owner][2].append(n)
+
     def make(self, imports):
         bodies = {}  # interface -> (attrs, owner or None, needs, methods)
         for n, (a, needs, ms) in self.interfaces.items(): bodies[n] = (a, None, needs, self.methods(ms))
@@ -310,6 +368,20 @@ class Maker:
             if not default and has: default = has[0]
             classes.append((n, base, has, default, extra))
         for n, (a, back, ps) in self.delegates.items(): self.delegates[n] = (a, back, ps, self.given(ps) + ([] if back[0] == "void" else self.returned(back)))
+        if self.windows:
+            for n, (a, owner, needs, ms) in bodies.items():
+                # what a program makes and the toolkit calls must not ask for more than Windows does
+                ms, number = self.like_windows(n, ms, not owner or re.search(r"Overrides\d*$", n)); bodies[n] = (a, owner, needs, ms)
+                if number: self.ids[n] = number
+                else: self.ids.pop(n, None)
+            for n, (a, back, ps, text) in self.delegates.items():
+                if n not in self.windows: self.report[n] = "ours only"; continue
+                number, members = self.windows[n]; r = Reader(members, n); kept = dict(self.used), set(self.outside); t = None if r.take("void") else r.type(); theirs = self.given(r.params()) + (self.returned(t) if t else []); self.used, self.outside = kept
+                same = self.shape(f"HRESULT Invoke({', '.join(theirs)});") == self.shape(f"HRESULT Invoke({', '.join(text)});"); self.report[n] = "same" if same else "told other things"
+                if same: self.ids[n] = number
+            for n in self.windows:
+                if n not in bodies and n not in self.delegates: self.report[n] = "not there"
+            self.more_of_windows(bodies, classes)
         out = ["// made by tools/wine/xaml/midl3.py", "#ifdef __WIDL__", "#pragma winrt ns_prefix", "#endif"] + [f'import "{i}";' for i in imports]
         out += ['cpp_quote("#pragma push_macro(\\"GetCurrentTime\\")")', 'cpp_quote("#undef GetCurrentTime")']
         spaces = {}
@@ -338,19 +410,6 @@ class Maker:
         for n in self.classes: put(n, [f"runtimeclass {n.rsplit('.', 1)[1]};"])
         flush()
         for n in self.structs: struct(n)
-        if self.windows:
-            for n, (a, owner, needs, ms) in bodies.items():
-                # what a program makes and the toolkit calls must not ask for more than Windows does
-                ms, number = self.like_windows(n, ms, not owner or re.search(r"Overrides\d*$", n)); bodies[n] = (a, owner, needs, ms)
-                if number: self.ids[n] = number
-                else: self.ids.pop(n, None)
-            for n, (a, back, ps, text) in self.delegates.items():
-                if n not in self.windows: self.report[n] = "ours only"; continue
-                number, members = self.windows[n]; r = Reader(members, n); kept = dict(self.used), set(self.outside); t = None if r.take("void") else r.type(); theirs = self.given(r.params()) + (self.returned(t) if t else []); self.used, self.outside = kept
-                same = self.shape(f"HRESULT Invoke({', '.join(theirs)});") == self.shape(f"HRESULT Invoke({', '.join(text)});"); self.report[n] = "same" if same else "told other things"
-                if same: self.ids[n] = number
-            for n in self.windows:
-                if n not in bodies and n not in self.delegates: self.report[n] = "not there"
         # the same type with other contents, each after what it is made of
         made = {False: [], True: []}
         for name, args in self.used:
@@ -443,23 +502,30 @@ namespace A.B {
     assert "ITools " not in flat
     assert text.count("  interface Windows.Foundation.EventHandler<IInspectable*>;") == 1, "declared twice: widl only finishes the last one"
     w = Maker({"A.ITold": "1"}, ()); w.windows = {"A.IOne": ("aaaaaaaa-0000-0000-0000-000000000001", "Int32 Second; void Put(Object what); String First{ get; };"), "A.ITwo": ("aaaaaaaa-0000-0000-0000-000000000002", "Int32 Gone; Int32 N;"),
-        "A.IOneOverrides": ("aaaaaaaa-0000-0000-0000-000000000003", "void OnA();"), "A.IOne2": ("aaaaaaaa-0000-0000-0000-000000000004", "Int32 Later;"), "A.IDoes": ("aaaaaaaa-0000-0000-0000-000000000008", "void ();"), "A.Told": ("aaaaaaaa-0000-0000-0000-000000000006", "void (Object what, A.Two two);"), "A.Said": ("aaaaaaaa-0000-0000-0000-000000000007", "void (Object what);"), "A.IList": ("aaaaaaaa-0000-0000-0000-000000000005", "Windows.Foundation.IReference<Int32> R;")}
-    w.read("namespace A { unsealed runtimeclass One { String First{ get; }; Int32 Later; void Put(Object o); Int32 Second; overridable void OnA(); overridable void OnB(); }; runtimeclass Two { Int32 N; }; interface IDoes { void Invoke(); }; delegate void Told(Object sender, A.Two e); delegate void Said(String e); }", "test")
+        "A.IOneOverrides": ("aaaaaaaa-0000-0000-0000-000000000003", "void OnA();"), "A.IOne2": ("aaaaaaaa-0000-0000-0000-000000000004", "Int32 Later; Windows.Gone.Thing Never{ get; }; Int32 Under{ get; };"), "A.IOneOverrides2": ("aaaaaaaa-0000-0000-0000-000000000009", "void OnB();"), "A.IInk": ("aaaaaaaa-0000-0000-0000-00000000000a", "Int32 X;"), "A.IDoes": ("aaaaaaaa-0000-0000-0000-000000000008", "void ();"), "A.Told": ("aaaaaaaa-0000-0000-0000-000000000006", "void (Object what, A.Two two);"), "A.Said": ("aaaaaaaa-0000-0000-0000-000000000007", "void (Object what);"), "A.IList": ("aaaaaaaa-0000-0000-0000-000000000005", "Windows.Foundation.IReference<Int32> R;")}
+    w.read("namespace A { unsealed runtimeclass Base { Int32 Under{ get; }; }; unsealed runtimeclass One : A.Base { String First{ get; }; Int32 Later; void Put(Object o); Int32 Second; overridable void OnA(); overridable void OnB(); overridable void OnC(); }; runtimeclass Two { Int32 N; }; interface IDoes { void Invoke(); }; delegate void Told(Object sender, A.Two e); delegate void Said(String e); }", "test")
     flat = re.sub(r"\s+", " ", w.make([])); one = flat[flat.index("interface IOne : "):]; one = one[:one.index("}")]
     assert "aaaaaaaa-0000-0000-0000-000000000001), exclusiveto(A.One)] interface IOne :" in flat and [x for x in re.findall(r"HRESULT (\w+)", one)] == ["Second", "Second", "Put", "First", "Later", "Later"], one
-    assert "000000000002" not in flat and "000000000003" not in flat and "IReference" not in flat, flat
-    assert "uuid(aaaaaaaa-0000-0000-0000-000000000006)] delegate HRESULT Told(" in flat and w.report["A.IDoes"] == "same" and w.report["A.Said"] == "told other things" and "000000000007" not in flat, flat
-    assert w.report["A.IOne"] == "more" and w.report["A.ITwo"] == "lacks propget_Gone propput_Gone" and w.report["A.IOneOverrides"] == "asks programs for more OnB" and w.report["A.IOne2"] == "not there", w.report
+    assert "uuid(aaaaaaaa-0000-0000-0000-000000000006)] delegate HRESULT Told(" in flat and "IReference" not in flat and "00000000000a" not in flat and "000000000007" not in flat, flat
+    body = lambda n: (lambda x: re.findall(r"(?:\[(\w+)\] )?HRESULT (\w+)", x[:x.index("}")]))(flat[flat.index(f"interface {n} : "):])
+    assert body("IOneOverrides") == [("", "OnA")] and body("IOneOverrides2") == [("", "OnB")] and body("IOneOverridesMore") == [("", "OnC")] and "aaaaaaaa-0000-0000-0000-000000000003" in flat and "aaaaaaaa-0000-0000-0000-000000000009" in flat, flat
+    assert body("IOne2") == [("propget", "Later"), ("propput", "Later"), ("propget", "Never"), ("propget", "Under")] and "Never([out, retval] IInspectable** value)" in flat, flat
+    assert w.plan["cut"] == {"A.IOneOverrides": {"A.IOneOverrides": ["OnA"], "A.IOneOverrides2": ["OnB"], "A.IOneOverridesMore": ["OnC"]}}, w.plan
+    assert [(x["name"], x["class"], x["static"], [m[:2] for m in x["methods"]]) for x in w.plan["later"]] == [("A.ITwoAsWindows", "A.Two", False, [["get_Gone", None], ["put_Gone", None], ["get_N", "A.Two"], ["put_N", "A.Two"]]), ("A.IOne2", "A.One", False, [["get_Later", "A.One"], ["put_Later", "A.One"], ["get_Never", None], ["get_Under", "A.Base"]])], w.plan
+    assert body("ITwoAsWindows") == [("propget", "Gone"), ("propput", "Gone"), ("propget", "N"), ("propput", "N")] and body("ITwo") == [("propget", "N"), ("propput", "N")], flat
+    assert w.report["A.IDoes"] == "same" and w.report["A.Said"] == "told other things" and w.report["A.IOne"] == "more" and w.report["A.ITwo"] == "passed on, without get_Gone put_Gone", w.report
+    assert w.report["A.IOne2"] == "passed on, without get_Never" and w.report["A.IInk"] == "not there", w.report
     print("PASS")
 
 
 def main(args):
-    out = args.pop(0); wine = {}; ids = {}; values = {FC + "CollectionChange"}; imports = []; files = []; windows = {}; report = None
+    out = args.pop(0); wine = {}; ids = {}; values = {FC + "CollectionChange"}; imports = []; files = []; windows = {}; report = plan = None
     while args:
         x = args.pop(0)
         if x == "--ids": ids = dict(line.split()[:2] for line in open(args.pop(0)) if line.strip() and line[0] != "#")
         elif x == "--windows": windows = {n: (i, more[0].strip() if more else "") for n, i, *more in (line.split(" ", 2) for line in open(args.pop(0), encoding="utf-8") if line.startswith("Windows.UI.Xaml."))}
         elif x == "--report": report = args.pop(0)
+        elif x == "--plan": plan = args.pop(0)
         elif x == "--wine": wine = described(args.pop(0)); values |= {n for n, (f, v) in wine.items() if v}
         elif x == "--import": imports.append(args.pop(0))
         else: files.append(x)
@@ -469,7 +535,8 @@ def main(args):
     text = text.replace('import "@";\n', "".join(f'import "{f}";\n' for f in sorted({wine[n][0] for n in need if n in wine} - set(imports)))); open(out, "w", newline="\n").write(text)
     print(f"{len(m.enums)} enums, {len(m.structs)} structs, {len(m.delegates)} delegates, {len(m.classes)} classes, {text.count(' : IInspectable')} interfaces, {len(m.used)} generic types; {len(m.own_ids)} numbers made from names")
     if report: open(report, "w", newline="\n").write("".join(f"{n} {what}\n" for n, what in sorted(m.report.items())))
-    if windows: print("beside Windows:", ", ".join(f"{k} {v}" for k, v in sorted(collections.Counter(re.match(r"lacks|asks|[\w ]+", x)[0] for x in m.report.values()).items())))
+    if plan: json.dump(m.plan, open(plan, "w", newline="\n"), indent=1)
+    if windows: print("beside Windows:", ", ".join(f"{k} {v}" for k, v in sorted(collections.Counter(re.match(r"lacks|asks|passed on, without|[\w ]+", x)[0] for x in m.report.values()).items())))
     print("nobody describes:", " ".join(n for n in need if n not in wine))
 
 
