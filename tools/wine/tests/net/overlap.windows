@@ -1,0 +1,33 @@
+packed
+  back again: True
+  twice: InvalidOperationException 80131509
+  again after free: NullReferenceException 80004003
+  numbers: 5 6 77 0 0
+  changed later: 9 33 4
+  a buffer stays: True
+  two buffers: fine
+  one that cannot stay: ArgumentException 80070057
+  free nothing: ArgumentNullException 80004003
+  unpack nothing: ArgumentNullException 80004003
+queued
+  by hand: True, error 0, bytes 0, the same object True, its state state, in the pool True, background True
+  a hundred: 100
+a file
+  bind: True
+  bind again: ApplicationException 80070057
+  bind nothing: ArgumentNullException 80004003
+  bind a wrong one: ApplicationException 80070006
+  read: error 0, bytes 4, the same object True, its state state, 3456
+  read a little: error 0, bytes 2, the same object True, its state state
+a pipe
+  there: True
+  read before it is written: False 997, too early False, error 0, bytes 3, the same object True, its state state, A
+  read after it is written: True, error 0, bytes 3, the same object True, its state state, D
+  a part of it, then the rest: error 0, bytes 4, the same object True, its state state, G; error 0, bytes 2, the same object True, its state state, K
+  canceled: error 995, bytes 0, the same object True, its state state
+  the other side is gone: error 109, bytes 0, the same object True, its state state
+a pipe of messages
+  there: True
+  a part of it, then the rest: True, error 234, bytes 4, the same object True, its state state, G; error 0, bytes 2, the same object True, its state state, K
+  a part of it, waited for: True, error 234, bytes 4, the same object True, its state state, M
+  one that waits for another: the other came

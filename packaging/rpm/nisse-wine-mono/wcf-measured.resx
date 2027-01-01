@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts that programs can see and that were read off Windows by a test of nisse (tools/wine/tests/net/services.cs) -->
+<root><data name="DiscoveryVersionToString"><value>{0} ({1})</value></data></root>

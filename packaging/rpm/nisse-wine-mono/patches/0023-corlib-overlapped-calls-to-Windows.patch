@@ -1,0 +1,359 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: corlib: Calls to Windows that go on in the background.
+
+Overlapped.Pack and its like threw NotImplementedException or kept nothing in place, and ThreadPool.BindHandle did nothing. So no program could
+wait for a pipe or a file the way Windows does it, which is how WCF's named pipes work. The memory of such a call is kept in place now until it is
+freed, and the callback gets the same object back.
+
+Test: overlap.cs in tools/wine/tests/net (needs 0070 of nisse-wine-engine for parts of messages).
+---
+--- a/mono/mcs/class/corlib/System.Threading/Overlapped.cs
++++ b/mono/mcs/class/corlib/System.Threading/Overlapped.cs
+@@ -1,35 +1,9 @@
+ //
+-// System.Threading.Overlapped.cs
++// System.Threading.Overlapped: what goes on in the background, and who is told when it is done (nisse, N-927t)
+ //
+-// Authors:
+-// 	Dick Porter (dick@ximian.com)
+-//	Gonzalo Paniagua Javier (gonzalo@ximian.com);
++// The native structure is followed by a handle of this object, by which Unpack finds it again. While it is packed, offsets and event are those of the native structure.
+ //
+-// (C) Ximian, Inc.  http://www.ximian.com
+-// (C) 2004 Novell, Inc. (http://www.novell.com)
+-//
+-
+-//
+-// Copyright (C) 2004 Novell, Inc (http://www.novell.com)
+-//
+-// Permission is hereby granted, free of charge, to any person obtaining
+-// a copy of this software and associated documentation files (the
+-// "Software"), to deal in the Software without restriction, including
+-// without limitation the rights to use, copy, modify, merge, publish,
+-// distribute, sublicense, and/or sell copies of the Software, and to
+-// permit persons to whom the Software is furnished to do so, subject to
+-// the following conditions:
+-// 
+-// The above copyright notice and this permission notice shall be
+-// included in all copies or substantial portions of the Software.
+-// 
+-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+-// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+-// MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+-// NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+-// LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+-// OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+-// WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
++// SPDX-License-Identifier: MIT
+ //
+ 
+ using System.Runtime.InteropServices;
+@@ -38,129 +12,212 @@ using System.Security.Permissions;
+ namespace System.Threading
+ {
+ 	[ComVisible (true)]
+-	public class Overlapped
++	public unsafe class Overlapped
+ 	{
+-		IAsyncResult ares;
+-		int offsetL;
+-		int offsetH;
+-		int evt;
+-		IntPtr evt_ptr;
++		sealed class Data
++		{
++			public IAsyncResult Result;
++			public NativeOverlapped Own;
++			public NativeOverlapped* Native;
++			public IOCompletionCallback Callback;
++			public GCHandle[] Pinned;
++		}
++
++		Data data = new Data ();
+ 
+ 		public Overlapped ()
+ 		{
+ 		}
+ 
+-		[Obsolete ("Not 64bit compatible.  Please use the constructor that takes IntPtr for the event handle")]
+-		public Overlapped(int offsetLo, int offsetHi, int hEvent, IAsyncResult ar)
++		public Overlapped (int offsetLo, int offsetHi, IntPtr hEvent, IAsyncResult ar)
+ 		{
+-			offsetL = offsetLo;
+-			offsetH = offsetHi;
+-			evt = hEvent;
+-			ares = ar;
++			data.Own.OffsetLow = offsetLo;
++			data.Own.OffsetHigh = offsetHi;
++			data.Own.EventHandle = hEvent;
++			data.Result = ar;
+ 		}
+ 
+-		public Overlapped (int offsetLo, int offsetHi, IntPtr hEvent,
+-				   IAsyncResult ar)
++		[Obsolete ("This constructor is not 64-bit compatible.  Use the constructor that takes an IntPtr for the event handle.  http://go.microsoft.com/fwlink/?linkid=14202")]
++		public Overlapped (int offsetLo, int offsetHi, int hEvent, IAsyncResult ar) : this (offsetLo, offsetHi, new IntPtr (hEvent), ar)
+ 		{
+-			offsetL = offsetLo;
+-			offsetH = offsetHi;
+-			evt_ptr = hEvent;
+-			ares = ar;
+ 		}
+ 
+-		[CLSCompliant(false)]
+-		unsafe public static void Free (NativeOverlapped *nativeOverlappedPtr)
++		static void Release (Data d)
+ 		{
+-			if ((IntPtr) nativeOverlappedPtr == IntPtr.Zero)
++			if (d.Pinned != null) {
++				foreach (var h in d.Pinned)
++					if (h.IsAllocated)
++						h.Free ();
++			}
++			d.Pinned = null;
++		}
++
++		static IntPtr* Self (NativeOverlapped* native)
++		{
++			return (IntPtr*) (native + 1);
++		}
++
++		NativeOverlapped* DoPack (IOCompletionCallback iocb, object userData)
++		{
++			var d = data;
++			if (d.Native != null)
++				throw new InvalidOperationException ("Cannot pack a packed Overlapped again.");
++
++			if (userData != null) {
++				// an array of objects stands for what is in it
++				var all = userData.GetType () == typeof (object[]) ? (object[]) userData : new object[] { userData };
++				d.Pinned = new GCHandle [all.Length];
++				try {
++					for (int i = 0; i < all.Length; i++) {
++						if (all [i] is Array && !all [i].GetType ().GetElementType ().IsValueType)
++							throw new ArgumentException ("Object contains non-primitive or non-blittable data.");
++						d.Pinned [i] = GCHandle.Alloc (all [i], GCHandleType.Pinned);
++					}
++				} catch {
++					Release (d);
++					throw;
++				}
++			}
++
++			var native = (NativeOverlapped*) Marshal.AllocHGlobal (sizeof (NativeOverlapped) + sizeof (IntPtr));
++			*native = d.Own;
++			native->InternalLow = native->InternalHigh = IntPtr.Zero;
++			*Self (native) = GCHandle.ToIntPtr (GCHandle.Alloc (this));
++			d.Callback = iocb;
++			d.Native = native;
++			return native;
++		}
++
++		[CLSCompliant (false)]
++		public static void Free (NativeOverlapped* nativeOverlappedPtr)
++		{
++			if (nativeOverlappedPtr == null)
+ 				throw new ArgumentNullException ("nativeOverlappedPtr");
+ 
++			var self = GCHandle.FromIntPtr (*Self (nativeOverlappedPtr));
++			var overlapped = (Overlapped) self.Target;
++			var d = overlapped.data;
++			overlapped.data = null;
++			d.Native = null;
++			Release (d);
++			self.Free ();
+ 			Marshal.FreeHGlobal ((IntPtr) nativeOverlappedPtr);
+ 		}
+ 
+-		[CLSCompliant(false)]
+-		unsafe public static Overlapped Unpack (NativeOverlapped *nativeOverlappedPtr)
++		[CLSCompliant (false)]
++		public static Overlapped Unpack (NativeOverlapped* nativeOverlappedPtr)
+ 		{
+-			if ((IntPtr) nativeOverlappedPtr == IntPtr.Zero)
++			if (nativeOverlappedPtr == null)
+ 				throw new ArgumentNullException ("nativeOverlappedPtr");
+ 
+-			Overlapped result = new Overlapped ();
+-			result.offsetL = nativeOverlappedPtr->OffsetLow;
+-			result.offsetH = nativeOverlappedPtr->OffsetHigh;
+-			result.evt = (int)nativeOverlappedPtr->EventHandle;
+-			return result;
++			return (Overlapped) GCHandle.FromIntPtr (*Self (nativeOverlappedPtr)).Target;
+ 		}
+ 
+-		[CLSCompliant(false)]
+-		[Obsolete ("Use Pack(iocb, userData) instead")]
+-		[MonoTODO ("Security - we need to propagate the call stack")]
+-		unsafe public NativeOverlapped *Pack (IOCompletionCallback iocb)
++		[CLSCompliant (false)]
++		[Obsolete ("This method is not safe.  Use Pack (iocb, userData) instead.  http://go.microsoft.com/fwlink/?linkid=14202")]
++		public NativeOverlapped* Pack (IOCompletionCallback iocb)
+ 		{
+-			NativeOverlapped *result = (NativeOverlapped *) Marshal.AllocHGlobal (Marshal.SizeOf (typeof (NativeOverlapped)));
+-			result->OffsetLow = offsetL;
+-			result->OffsetHigh = offsetH;
+-			result->EventHandle = (IntPtr)evt;
+-			return result;
++			return DoPack (iocb, null);
+ 		}
+ 
+ 		[CLSCompliant (false)]
+ 		[ComVisible (false)]
+-		[MonoTODO ("handle userData")]
+-		unsafe public NativeOverlapped *Pack (IOCompletionCallback iocb, object userData)
+-		{
+-			NativeOverlapped *result = (NativeOverlapped *) Marshal.AllocHGlobal (Marshal.SizeOf(typeof(NativeOverlapped)));
+-			result->OffsetLow = offsetL;
+-			result->OffsetHigh = offsetH;
+-			result->EventHandle = evt_ptr;
+-			return(result);
+-		}
+-		
+-		[CLSCompliant(false)]
+-		[Obsolete ("Use UnsafePack(iocb, userData) instead")]
++		public NativeOverlapped* Pack (IOCompletionCallback iocb, object userData)
++		{
++			return DoPack (iocb, userData);
++		}
++
++		[CLSCompliant (false)]
++		[Obsolete ("This method is not safe.  Use UnsafePack (iocb, userData) instead.  http://go.microsoft.com/fwlink/?linkid=14202")]
+ 		[SecurityPermission (SecurityAction.Demand, ControlEvidence=true, ControlPolicy=true)]
+-		unsafe public NativeOverlapped *UnsafePack (IOCompletionCallback iocb)
++		public NativeOverlapped* UnsafePack (IOCompletionCallback iocb)
+ 		{
+-			// no need to propagate the call stack in the unsafe version
+-			return Pack (iocb);
++			return DoPack (iocb, null);
+ 		}
+ 
+-		[ComVisible (false)]
+ 		[CLSCompliant (false)]
+-		unsafe public NativeOverlapped *UnsafePack (IOCompletionCallback iocb, object userData)
++		[ComVisible (false)]
++		public NativeOverlapped* UnsafePack (IOCompletionCallback iocb, object userData)
+ 		{
+-			return Pack (iocb, userData);
++			return DoPack (iocb, userData);
+ 		}
+ 
+ 		public IAsyncResult AsyncResult {
+-			get { return ares; }
+-			set { ares = value; }
++			get { return data.Result; }
++			set { data.Result = value; }
+ 		}
+ 
+-		[Obsolete ("Not 64bit compatible.  Use EventHandleIntPtr instead.")]
++		[Obsolete ("This property is not 64-bit compatible.  Use EventHandleIntPtr instead.  http://go.microsoft.com/fwlink/?linkid=14202")]
+ 		public int EventHandle {
+-			get { return evt; }
+-			set { evt = value; }
++			get { return EventHandleIntPtr.ToInt32 (); }
++			set { EventHandleIntPtr = new IntPtr (value); }
+ 		}
+ 
+ 		[ComVisible (false)]
+-		public IntPtr EventHandleIntPtr 
+-		{
+-			get{
+-				return(evt_ptr);
+-			}
+-			set{
+-				evt_ptr = value;
+-			}
++		public IntPtr EventHandleIntPtr {
++			get { var d = data; return d.Native != null ? d.Native->EventHandle : d.Own.EventHandle; }
++			set { var d = data; if (d.Native != null) d.Native->EventHandle = value; else d.Own.EventHandle = value; }
+ 		}
+ 
+ 		public int OffsetHigh {
+-			get { return offsetH; }
+-			set { offsetH = value; }
++			get { var d = data; return d.Native != null ? d.Native->OffsetHigh : d.Own.OffsetHigh; }
++			set { var d = data; if (d.Native != null) d.Native->OffsetHigh = value; else d.Own.OffsetHigh = value; }
+ 		}
+ 
+ 		public int OffsetLow {
+-			get { return offsetL; }
+-			set { offsetL = value; }
++			get { var d = data; return d.Native != null ? d.Native->OffsetLow : d.Own.OffsetLow; }
++			set { var d = data; if (d.Native != null) d.Native->OffsetLow = value; else d.Own.OffsetLow = value; }
++		}
++
++		// Windows' thread pool tells these two
++
++		[UnmanagedFunctionPointer (CallingConvention.Winapi)]
++		delegate void Completed (uint error, uint bytes, NativeOverlapped* native);
++		[UnmanagedFunctionPointer (CallingConvention.Winapi)]
++		delegate uint Work (IntPtr native);
++
++		[DllImport ("kernel32.dll", SetLastError = true)]
++		static extern bool BindIoCompletionCallback (IntPtr handle, Completed callback, uint flags);
++		[DllImport ("kernel32.dll", SetLastError = true)]
++		static extern bool QueueUserWorkItem (Work work, IntPtr native, uint flags);
++
++		static readonly Completed completed = Tell;
++		static readonly Work queued = native => { Tell (0, 0, (NativeOverlapped*) native); return 0; };
++
++		static void Tell (uint error, uint bytes, NativeOverlapped* native)
++		{
++			var thread = Thread.CurrentThread;
++			if (!thread.IsThreadPoolThread) {
++				thread.IsBackground = true;
++				thread.IsThreadPoolThreadInternal = true;
++			}
++			var callback = Unpack (native).data.Callback;
++			if (callback != null)
++				callback (error, bytes, native);
++		}
++
++		static Exception Failed ()
++		{
++			int error = Marshal.GetLastWin32Error ();
++			var e = new ApplicationException (Microsoft.Win32.Win32Native.GetMessage (error));
++			e.SetErrorCode (unchecked ((int) 0x80070000) | error);
++			return e;
++		}
++
++		internal static bool Bind (IntPtr handle)
++		{
++			if (Environment.IsRunningOnWindows && !BindIoCompletionCallback (handle, completed, 0))
++				throw Failed ();
++			return true;
++		}
++
++		internal static bool Queue (NativeOverlapped* native)
++		{
++			if (!Environment.IsRunningOnWindows)
++				return ThreadPool.UnsafeQueueUserWorkItem (_ => Tell (0, 0, native), null);
++			if (!QueueUserWorkItem (queued, (IntPtr) native, 0))
++				throw Failed ();
++			return true;
+ 		}
+ 	}
+ }
+-
+--- a/mono/mcs/class/referencesource/mscorlib/system/threading/threadpool.cs
++++ b/mono/mcs/class/referencesource/mscorlib/system/threading/threadpool.cs
+@@ -1932,7 +1932,9 @@ namespace System.Threading
+                 throw new NotSupportedException(Environment.GetResourceString("Arg_NotSupportedException"));
+             Contract.EndContractBlock();
+ #endif
+-            throw new NotImplementedException("");
++            if (overlapped == null)
++                throw new ArgumentNullException("overlapped");
++            return Overlapped.Queue(overlapped);
+         }
+ 
+         [SecurityCritical]
+@@ -2078,7 +2080,7 @@ namespace System.Threading
+         [ReliabilityContract(Consistency.WillNotCorruptState, Cer.MayFail)]
+         private static bool BindIOCompletionCallbackNative(IntPtr fileHandle)
+         {
+-            return true;
++            return Overlapped.Bind(fileHandle);
+         }
+     }
+ }

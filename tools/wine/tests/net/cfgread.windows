@@ -1,0 +1,33 @@
+where elements belong
+  written: knows its own section, knows its own section, knows its own section
+  not written: knows its own section, knows its own section
+  no section: knows its own section, knows its own section
+  of no file: ConfigurationErrorsException
+  a new section: knows its own section, knows its own section
+sections
+  empty: free [] one :7(-) two :7(-) leaves [] rest [] odd [] settings k l
+  open and closed: free [] one :7(-) two :7(-) leaves [] rest [] odd [] settings k l
+  only space: free [] one :7(-) two :7(-) leaves [] rest [] odd [] settings k l
+  one: free [] one a:1(-) two :7(-) leaves [] rest [] odd [] settings k l
+  one and two: free [] one a:7(-) two b:7(-) leaves [] rest [] odd [] settings k l
+  on lines of their own: free [] one a:7(-) two b:7(-) leaves [] rest [] odd [] settings k l
+  open ones: free [] one a:7(-) two b:7(-) leaves [] rest [] odd [] settings k l
+  with an inner: free [] one a:7(x) two b:7(y) leaves [] rest [] odd [] settings k l
+  a comment between: free [] one a:7(-) two b:7(-) leaves [] rest [] odd [] settings k l
+  its own reading: free [a:7(-) b:7(-) c:7(-) Element/x Element/x Element/x] one z:7(-) two :7(-) leaves [] rest [] odd [] settings k l
+  with open ones: free [a:7(-) b:7(i) c:7(-) EndElement/x EndElement/x Element/x] one z:7(-) two :7(-) leaves [] rest [] odd [] settings k l
+  on lines: free [a:7(-) b:7(-) Element/x Element/x] one z:7(-) two :7(-) leaves [] rest [] odd [] settings k l
+  nothing to read: free [] one z:7(-) two :7(-) leaves [] rest [] odd [] settings k l
+  a collection: free [] one z:7(-) two :7(-) leaves [a:7(-) b:7(-) c:7(-)] rest [] odd [] settings k l
+  removed and cleared: free [] one z:7(-) two :7(-) leaves [c:7(-)] rest [] odd [] settings k l
+  with open adds: free [] one :7(-) two z:7(-) leaves [a:7(-) b:7(x) c:7(-)] rest [] odd [] settings k l
+  without a name of its own: free [] one z:7(-) two :7(-) leaves [c:7(-)] rest [a:7(-) b:7(-)] odd [] settings k l
+  odd ones: free [] one a:7(-) two b:7(-) leaves [] rest [] odd [ odd1 odd2 odd3] settings k l
+  unknown: ConfigurationErrorsException
+  unknown attribute: ConfigurationErrorsException
+  twice: ConfigurationErrorsException
+  needed: ConfigurationErrorsException
+  needed and there: free [] one a:7(-) two :7(-) leaves [] rest [] odd [] settings k l
+  words: ConfigurationErrorsException
+  words behind: ConfigurationErrorsException
+  a wrong number: ConfigurationErrorsException

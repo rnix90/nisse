@@ -1,0 +1,17 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: WCF is Microsoft's own.
+
+System.ServiceModel, its siblings and System.IdentityModel are built from the code Microsoft has opened (wcf/wcf.make).
+
+Test: pipeservice.cs and services.cs in tools/wine/tests/net.
+---
+--- a/GNUmakefile
++++ b/GNUmakefile
+@@ -201,6 +201,7 @@ include system-speech.make
+ include winrt/winrt.make
+ include oledb/oledb.make
+ include directory/directory.make
++include wcf/wcf.make
+ include support.make
+ 
+ include tools/tests/tests.make

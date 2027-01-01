@@ -1,0 +1,13 @@
+this thread
+  needs its context kept: False
+  the program: True True everything
+  its library: True everything Level2
+the manager
+  is granted: True True
+  a sandbox of MyComputer: everything
+  a sandbox of Intranet: some
+  a sandbox of Trusted: some
+  a sandbox of Internet: some
+  a sandbox of Untrusted: nothing
+  a sandbox of nothing: ArgumentNullException 80004003
+  zone and origin: 0 0

@@ -1,0 +1,53 @@
+basic HTTP
+  open: Opened
+  add: 42
+  twice: xx 8 1+2.5+1+2.5
+  many: 70000 44
+  close: Closed
+HTTP in parts
+  open: Opened
+  add: 42
+  twice: xx 8 1+2.5+1+2.5
+  many: 70000 44
+  close: Closed
+WS HTTP without security
+  open: Opened
+  add: 42
+  twice: xx 8 1+2.5+1+2.5
+  many: 70000 44
+  close: Closed
+TCP without security
+  open: Opened
+  add: 42
+  twice: xx 8 1+2.5+1+2.5
+  many: 70000 44
+  close: Closed
+TCP with the user's sign-in
+  open: Opened
+  add: 42
+  twice: xx 8 1+2.5+1+2.5
+  many: 70000 44
+  close: Closed
+for the web
+  open: Opened
+  JSON: 200 application/json; charset=utf-8 {"Name":"wheel","Size":9,"Values":[1.5,2]}
+  XML: 200 application/xml; charset=utf-8 <Part xmlns="nisse" xmlns:i="http://www.w3.org/2001/XMLSchema-instance"><Name>wheel</Name><Size>0</Size><Values i:nil="true" xmlns:a="http://schemas.microsoft.com/2003/10/Serialization/Arrays"/></Part>
+  no size: 200 application/json; charset=utf-8 {"Name":"wheel","Size":0,"Values":[1.5,2]}
+  posted: 200 application/json; charset=utf-8 {"PutResult":42}
+  gone: 410 application/xml; charset=utf-8 <string xmlns="http://schemas.microsoft.com/2003/10/Serialization/">it is gone</string>
+  raw: 200 text/plain raw text
+  unknown: 404 text/html
+  wrong method: 405 text/html
+  a client: a b 3 1.5+2, 11
+  close: Closed
+  templates: 1 2 http://x/a/p q/c?d=r%26s
+described for scripts
+  script: 200 application/x-javascript T 13
+through a router
+  routed: 3, FaultException
+found by discovery
+  found: 1 True IShop, 0
+  over UDP: soap.udp://239.255.255.250:3702/ CustomBinding WSDiscovery11 (http://docs.oasis-open.org/ws-dd/ns/discovery/2009/01) Adhoc 4112
+other transports
+  UDP: soap.udp 0 1 65536 0 TextMessageEncodingBindingElement UdpTransportBindingElement
+  streams of bytes: InvalidOperationException

@@ -1,0 +1,198 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: marshal: CriticalHandle in calls to Windows.
+
+A parameter or a result of the type CriticalHandle was refused with MarshalDirectiveException; only SafeHandle was known. A critical handle has no
+count of its users, so it is handed over as it is, and a new one is made before the call, so that nothing is lost when memory runs out.
+
+Test: critical.cs in tools/wine/tests/net, with 32 and 64 bits.
+---
+--- a/mono/mono/metadata/class-internals.h
++++ b/mono/mono/metadata/class-internals.h
+@@ -1081,6 +1081,10 @@ mono_class_try_get_##shortname##_class (void)	\
+ }
+ 
+ GENERATE_TRY_GET_CLASS_WITH_CACHE_DECL (safehandle)
++GENERATE_TRY_GET_CLASS_WITH_CACHE_DECL (criticalhandle)
++
++gboolean
++mono_class_is_criticalhandle (MonoClass *klass);
+ 
+ #ifndef DISABLE_COM
+ 
+--- a/mono/mono/metadata/class.c
++++ b/mono/mono/metadata/class.c
+@@ -6497,6 +6497,15 @@ mono_class_full_name (MonoClass *klass)
+ 
+ /* Declare all shared lazy type lookup functions */
+ GENERATE_TRY_GET_CLASS_WITH_CACHE (safehandle, "System.Runtime.InteropServices", "SafeHandle")
++GENERATE_TRY_GET_CLASS_WITH_CACHE (criticalhandle, "System.Runtime.InteropServices", "CriticalHandle")
++
++/* CriticalHandle is a SafeHandle that does not count who uses it. Its first field is the handle too, see MonoSafeHandle. */
++gboolean
++mono_class_is_criticalhandle (MonoClass *klass)
++{
++	MonoClass *critical = klass ? mono_class_try_get_criticalhandle_class () : NULL;
++	return critical && mono_class_is_subclass_of_internal (klass, critical, FALSE);
++}
+ 
+ /**
+  * mono_method_get_base_method:
+--- a/mono/mono/metadata/cominterop.c
++++ b/mono/mono/metadata/cominterop.c
+@@ -1147,6 +1147,9 @@ cominterop_class_marshalled_as_interface (MonoClass* klass)
+ 		mono_class_is_subclass_of_internal (klass, mono_class_try_get_safehandle_class (), FALSE))
+ 		return FALSE;
+ 
++	if (mono_class_is_criticalhandle (klass))
++		return FALSE;
++
+ 	// Classes are marshalled as interfaces if their layout is not specified explicitly
+ 	if (mono_class_is_auto_layout (klass))
+ 		return TRUE;
+--- a/mono/mono/metadata/marshal-ilgen.c
++++ b/mono/mono/metadata/marshal-ilgen.c
+@@ -5385,11 +5385,120 @@ emit_marshal_string_ilgen (EmitMarshalContext *m, int argnum, MonoType *t,
+ }
+ 
+ 
++/* What makes an empty handle of this kind, or NULL after the code that throws. */
++static MonoMethod *
++emit_criticalhandle_ctor (MonoMethodBuilder *mb, MonoClass *klass)
++{
++	ERROR_DECL (error);
++	MonoMethod *ctor;
++
++	if (mono_class_is_abstract (klass)) {
++		mono_mb_emit_exception_marshal_directive (mb, g_strdup ("Returned CriticalHandles should not be abstract"));
++		return NULL;
++	}
++	ctor = mono_class_get_method_from_name_checked (klass, ".ctor", 0, 0, error);
++	if (ctor == NULL || !is_ok (error)) {
++		mono_error_cleanup (error);
++		mono_mb_emit_exception (mb, "MissingMethodException", "parameterless constructor required");
++		return NULL;
++	}
++	return ctor;
++}
++
++static int
++emit_marshal_criticalhandle_ilgen (EmitMarshalContext *m, int argnum, MonoType *t,
++			 int conv_arg, MonoType **conv_arg_type, MarshalAction action)
++{
++	MonoMethodBuilder *mb = m->mb;
++	MonoType *int_type = mono_get_int_type ();
++	MonoMethod *ctor;
++	int pos, slot;
++
++	switch (action) {
++	case MARSHAL_ACTION_CONV_IN:
++		conv_arg = mono_mb_add_local (mb, int_type);
++		*conv_arg_type = int_type;
++
++		if (t->byref && !is_in (t)) {
++			mono_mb_emit_icon (mb, 0);
++			mono_mb_emit_byte (mb, CEE_CONV_I);
++			mono_mb_emit_stloc (mb, conv_arg);
++			break;
++		}
++		mono_mb_emit_ldarg (mb, argnum);
++		if (t->byref)
++			mono_mb_emit_byte (mb, CEE_LDIND_REF);
++		pos = mono_mb_emit_branch (mb, CEE_BRTRUE);
++		mono_mb_emit_exception (mb, "NullReferenceException", NULL);
++		mono_mb_patch_branch (mb, pos);
++
++		mono_mb_emit_ldarg (mb, argnum);
++		if (t->byref)
++			mono_mb_emit_byte (mb, CEE_LDIND_REF);
++		mono_mb_emit_ldflda (mb, MONO_STRUCT_OFFSET (MonoSafeHandle, handle));
++		mono_mb_emit_byte (mb, CEE_LDIND_I);
++		mono_mb_emit_stloc (mb, conv_arg);
++		break;
++
++	case MARSHAL_ACTION_PUSH:
++		if (t->byref)
++			mono_mb_emit_ldloc_addr (mb, conv_arg);
++		else
++			mono_mb_emit_ldloc (mb, conv_arg);
++		break;
++
++	case MARSHAL_ACTION_CONV_OUT:
++		if (!t->byref) {
++			/* The object has to live until the call is over. */
++			static MonoMethod *keep_alive;
++			if (!keep_alive)
++				keep_alive = get_method_nofail (mono_class_load_from_name (mono_defaults.corlib, "System", "GC"), "KeepAlive", 1, 0);
++			mono_mb_emit_ldarg (mb, argnum);
++			mono_mb_emit_managed_call (mb, keep_alive, NULL);
++			break;
++		}
++		if (!is_out (t) || !(ctor = emit_criticalhandle_ctor (mb, t->data.klass)))
++			break;
++		/* As Windows does: always a new object, even for a handle that stayed the same. */
++		mono_mb_emit_ldarg (mb, argnum);
++		mono_mb_emit_op (mb, CEE_NEWOBJ, ctor);
++		mono_mb_emit_byte (mb, CEE_STIND_REF);
++
++		mono_mb_emit_ldarg (mb, argnum);
++		mono_mb_emit_byte (mb, CEE_LDIND_REF);
++		mono_mb_emit_ldflda (mb, MONO_STRUCT_OFFSET (MonoSafeHandle, handle));
++		mono_mb_emit_ldloc (mb, conv_arg);
++		mono_mb_emit_byte (mb, CEE_STIND_I);
++		break;
++
++	case MARSHAL_ACTION_CONV_RESULT:
++		slot = mono_mb_add_local (mb, int_type);
++		mono_mb_emit_stloc (mb, slot);
++		if (!(ctor = emit_criticalhandle_ctor (mb, t->data.klass)))
++			break;
++		mono_mb_emit_op (mb, CEE_NEWOBJ, ctor);
++		mono_mb_emit_stloc (mb, 3);
++
++		mono_mb_emit_ldloc (mb, 3);
++		mono_mb_emit_ldflda (mb, MONO_STRUCT_OFFSET (MonoSafeHandle, handle));
++		mono_mb_emit_ldloc (mb, slot);
++		mono_mb_emit_byte (mb, CEE_STIND_I);
++		break;
++
++	default:
++		fprintf (stderr, "mono/marshal: CriticalHandles cannot be given to a program's own function\n");
++	}
++	return conv_arg;
++}
++
+ static int
+ emit_marshal_safehandle_ilgen (EmitMarshalContext *m, int argnum, MonoType *t, 
+ 			 MonoMarshalSpec *spec, int conv_arg, 
+ 			 MonoType **conv_arg_type, MarshalAction action)
+ {
++	if (mono_class_is_criticalhandle (t->data.klass))
++		return emit_marshal_criticalhandle_ilgen (m, argnum, t, conv_arg, conv_arg_type, action);
++
+ 	MonoMethodBuilder *mb = m->mb;
+ 	MonoType *int_type = mono_get_int_type ();
+ 	MonoType *boolean_type = m_class_get_byval_arg (mono_defaults.boolean_class);
+--- a/mono/mono/metadata/marshal.c
++++ b/mono/mono/metadata/marshal.c
+@@ -3437,6 +3437,8 @@ mono_emit_marshal (EmitMarshalContext *m, int argnum, MonoType *t,
+ 		if (mono_class_try_get_safehandle_class () != NULL && t->data.klass &&
+ 		    mono_class_is_subclass_of_internal (t->data.klass,  mono_class_try_get_safehandle_class (), FALSE))
+ 			return get_marshal_cb ()->emit_marshal_safehandle (m, argnum, t, spec, conv_arg, conv_arg_type, action);
++		if (t->type == MONO_TYPE_CLASS && mono_class_is_criticalhandle (t->data.klass))
++			return get_marshal_cb ()->emit_marshal_safehandle (m, argnum, t, spec, conv_arg, conv_arg_type, action);
+ 		
+ 		return get_marshal_cb ()->emit_marshal_object (m, argnum, t, spec, conv_arg, conv_arg_type, action);
+ 	case MONO_TYPE_ARRAY:
+--- a/mono/mono/metadata/metadata.c
++++ b/mono/mono/metadata/metadata.c
+@@ -7281,6 +7281,10 @@ handle_enum:
+ 			*conv = MONO_MARSHAL_CONV_SAFEHANDLE;
+ 			return MONO_NATIVE_INT;
+ 		}
++		if (t == MONO_TYPE_CLASS && mono_class_is_criticalhandle (type->data.klass)) {
++			*conv = MONO_MARSHAL_CONV_SAFEHANDLE;
++			return MONO_NATIVE_INT;
++		}
+ #ifndef DISABLE_COM
+ 		if (t == MONO_TYPE_CLASS && mono_cominterop_is_interface (type->data.klass)){
+ 			*conv = MONO_MARSHAL_CONV_OBJECT_INTERFACE;

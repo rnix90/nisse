@@ -1,0 +1,13 @@
+listening
+  a port that is not for users: HttpListenerException 5
+  only by its name: HttpListenerException 5
+  a port in use: HttpListenerException 32
+  after it: True
+  twice: HttpListenerException 183
+  policy: Never True 0
+  times: 00:00:00 00:00:00 00:00:00 00:00:00 00:00:00 0
+  other times: 00:01:10 99 00:00:00
+  a negative time: ArgumentOutOfRangeException
+  too long: ArgumentOutOfRangeException
+  answered in pieces: 300000 False chunked no name
+  no slash at the end: ArgumentException

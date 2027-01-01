@@ -1,0 +1,34 @@
+by code
+  defaults: net.pipe Buffered 65536 True Transport EncryptAndSign StrongWildcard Soap12 (http://www.w3.org/2003/05/soap-envelope)
+  its parts: TransactionFlowBindingElement, BinaryMessageEncodingBindingElement, WindowsStreamSecurityBindingElement, NamedPipeTransportBindingElement
+  before: Created 1 1
+  open: Opened
+  listens at: 1 monitor
+  add: 42
+  read: 2 x-cpu 41.5 1+2+3 inner True
+  one session, one object: 2 3
+  another session: 1
+  calls back: fan 100, fan 200, fan 300
+  a known fault: 7 a known trouble Opened
+  an unknown fault: FaultException Receiver tells the secret: False Faulted
+  one way: hello
+  async: done, later
+  many at once: 380
+  a big one: 1048576 True
+  who calls: this user
+  close: Closed
+  after it: ObjectDisposedException
+  nobody there: EndpointNotFoundException
+  close the service: CommunicationObjectFaultedException
+by configuration
+  the file: True
+  service: 1 2 net.pipe://localhost/nisse-simple/say NetNamedPipeBinding
+  its binding: NetNamedPipeBinding 2000000 00:20:00 00:00:30 Transport 25 100000 Buffered
+  its behavior: True True
+  open: Opened
+  client: NetNamedPipeBinding_ISimple NetNamedPipeBinding 2000000 Created
+  says: said: hi
+  factory by name: said: again
+  unknown name: InvalidOperationException
+  its own description: ISimple NetNamedPipeBinding 1
+  close: Closed Closed

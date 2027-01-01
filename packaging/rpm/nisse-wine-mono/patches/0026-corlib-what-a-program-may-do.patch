@@ -1,0 +1,54 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: corlib: What a program may do.
+
+SecurityManager and the rules of a library (SecurityRuleSet) answered with NotImplementedException. A program from this computer may do everything, as
+on Windows.
+
+Test: trust.cs in tools/wine/tests/net.
+---
+--- a/mono/mcs/class/corlib/System.Reflection/RuntimeAssembly.cs
++++ b/mono/mcs/class/corlib/System.Reflection/RuntimeAssembly.cs
+@@ -365,6 +365,15 @@ namespace System.Reflection {
+ 		}
+ 
+ 		[ComVisible (false)]
++		public override SecurityRuleSet SecurityRuleSet {
++			get {
++				var rules = (SecurityRulesAttribute) Attribute.GetCustomAttribute (this, typeof (SecurityRulesAttribute), false);
++				if (rules != null && rules.RuleSet != SecurityRuleSet.None)
++					return rules.RuleSet;
++				return ImageRuntimeVersion.StartsWith ("v4", StringComparison.Ordinal) ? SecurityRuleSet.Level2 : SecurityRuleSet.Level1;
++			}
++		}
++
+ 		public override extern bool ReflectionOnly {
+ 			[MethodImplAttribute (MethodImplOptions.InternalCall)]
+ 			get;
+--- a/mono/mcs/class/corlib/System.Security/SecurityManager.cs
++++ b/mono/mcs/class/corlib/System.Security/SecurityManager.cs
+@@ -480,12 +480,23 @@ namespace System.Security {
+ 			if (evidence == null)
+ 				throw new ArgumentNullException ("evidence");
+ 
+-			throw new NotImplementedException ();
++			var zone = evidence.GetHostEvidence<Zone> ();
++			switch (zone == null ? SecurityZone.NoZone : zone.SecurityZone) {
++			case SecurityZone.MyComputer:
++				return DefaultPolicies.FullTrust;
++			case SecurityZone.Intranet:
++				return DefaultPolicies.LocalIntranet;
++			case SecurityZone.Trusted:
++			case SecurityZone.Internet:
++				return DefaultPolicies.Internet;
++			default:
++				return DefaultPolicies.Nothing;
++			}
+ 		}
+ 
+ 		public static bool CurrentThreadRequiresSecurityContextCapture ()
+ 		{
+-			throw new NotImplementedException ();
++			return false;	// only in a domain that is not fully trusted
+ 		}
+ 	}
+ }

@@ -1,0 +1,130 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: System.Configuration: Elements know their section, and collections read all of their children.
+
+An element inside a collection was "not associated with any context" when its code asked where it belongs, and an unknown element in a collection was
+passed over where Windows says what is wrong. The settings of WCF are made of such elements.
+
+Test: cfgread.cs in tools/wine/tests/net.
+---
+--- a/mono/mcs/class/System.Configuration/System.Configuration/Configuration.cs
++++ b/mono/mcs/class/System.Configuration/System.Configuration/Configuration.cs
+@@ -289,7 +289,7 @@ namespace System.Configuration {
+ 				ds.SectionHandler = secObj as IConfigurationSectionHandler;
+ 				sec = ds;
+ 			}
+-			sec.Configuration = this;
++			sec.AssociateContext (this);
+ 
+ 			ConfigurationSection parentSection = null;
+ 			if (parent != null) {
+@@ -360,7 +360,7 @@ namespace System.Configuration {
+ 			section.ConfigHost = system.Host;
+ 			group.AddChild (section);
+ 			elementData [section] = sec;
+-			sec.Configuration = this;
++			sec.AssociateContext (this);
+ 		}
+ 		
+ 		internal void CreateSectionGroup (SectionGroupInfo parentGroup, string name, ConfigurationSectionGroup sec)
+--- a/mono/mcs/class/System.Configuration/System.Configuration/ConfigurationElement.cs
++++ b/mono/mcs/class/System.Configuration/System.Configuration/ConfigurationElement.cs
+@@ -909,60 +909,41 @@ namespace System.Configuration
+ 			}
+ 			
+ 			reader.MoveToElement ();
+-			if (reader.IsEmptyElement) {
+-				reader.Skip ();
+-			} else {
+-				int depth = reader.Depth;
+-
+-				reader.ReadStartElement ();
+-				reader.MoveToContent ();
+-
+-				do {
+-					if (reader.NodeType != XmlNodeType.Element) {
+-						reader.Skip ();
++			// The reader is left on the end of this element, or on the element itself when it is empty: who reads on goes from there.
++			if (!reader.IsEmptyElement) {
++				while (reader.Read () && reader.NodeType != XmlNodeType.EndElement) {
++					if (reader.NodeType == XmlNodeType.CDATA || reader.NodeType == XmlNodeType.Text)
++						throw new ConfigurationErrorsException ("The configuration section contains words where only elements can be.", reader);
++					if (reader.NodeType != XmlNodeType.Element)
+ 						continue;
+-					}
+-					
++
+ 					PropertyInformation prop = ElementInformation.Properties [reader.LocalName];
+ 					if (prop == null || (serializeCollectionKey && !prop.IsKey)) {
+ 						if (!OnDeserializeUnrecognizedElement (reader.LocalName, reader)) {
+-							if (prop == null) {
+-								ConfigurationElementCollection c = GetDefaultCollection ();
+-								if (c != null && c.OnDeserializeUnrecognizedElement (reader.LocalName, reader))
+-									continue;
+-							}
+-							throw new ConfigurationErrorsException ("Unrecognized element '" + reader.LocalName + "'.", reader);
++							ConfigurationElementCollection c = prop == null ? GetDefaultCollection () : null;
++							if (c == null || !c.OnDeserializeUnrecognizedElement (reader.LocalName, reader))
++								throw new ConfigurationErrorsException ("Unrecognized element '" + reader.LocalName + "'.", reader);
+ 						}
+ 						continue;
+ 					}
+-					
++
+ 					if (!prop.IsElement)
+ 						throw new ConfigurationErrorsException ("Property '" + prop.Name + "' is not a ConfigurationElement.");
+-					
++
+ 					if (readProps.Contains (prop))
+ 						throw new ConfigurationErrorsException ("The element <" + prop.Name + "> may only appear once in this section.", reader);
+-					
++
+ 					ConfigurationElement val = (ConfigurationElement) prop.Value;
+ 					val.DeserializeElement (reader, serializeCollectionKey);
+ 					readProps [prop] = prop.Name;
+-
+-					if(depth == reader.Depth)
+-						reader.Read();
+-
+-				} while (depth < reader.Depth);				
++				}
+ 			}
+-			
++
+ 			modified = false;
+ 				
+-			foreach (PropertyInformation prop in ElementInformation.Properties)
+-				if (!String.IsNullOrEmpty(prop.Name) && prop.IsRequired && !readProps.ContainsKey (prop)) {
+-					PropertyInformation p = ElementInformation.Properties [prop.Name];
+-					if (p == null) {
+-						object val = OnRequiredPropertyNotFound (prop.Name);
+-						if (!object.Equals (val, prop.DefaultValue))
+-							_values.SetValue(prop.Name, val, ConfigurationValueFlags.Default, null);
+-					}
+-				}
++			foreach (ConfigurationProperty prop in Properties)
++				if (prop.IsRequired && !_values.Contains (prop.Name) && (!serializeCollectionKey || prop.IsKey))
++					_values.SetValue (prop.Name, OnRequiredPropertyNotFound (prop.Name), ConfigurationValueFlags.Default, null);
+ 
+ 			PostDeserialize ();
+ 		}
+--- a/mono/mcs/class/System.Configuration/System.Configuration/ConfigurationSection.cs
++++ b/mono/mcs/class/System.Configuration/System.Configuration/ConfigurationSection.cs
+@@ -137,7 +137,7 @@ namespace System.Configuration
+ 		{
+ 			ConfigurationElement elem = this.CreateElement(t);
+ 			elem.Init ();
+-			elem.Configuration = Configuration;
++			elem.AssociateContext (Configuration);
+ 			if (IsReadOnly ())
+ 				elem.SetReadOnly ();
+ 			return elem;
+--- a/mono/mcs/class/referencesource/System.Configuration/System/Configuration/ConfigurationElementCollection.cs
++++ b/mono/mcs/class/referencesource/System.Configuration/System/Configuration/ConfigurationElementCollection.cs
+@@ -1183,7 +1183,6 @@ namespace System.Configuration {
+                     CheckLockedElement(elementName, reader);
+ 		    */
+                     reader.MoveToElement();
+-                    reader.Skip (); // FIXME:MONO: Needed to be compatible with Mono's ConfigurationElement:DeserializeElement.
+                     BaseClear(); //
+                     bEmitClearTag = true;
+                     handled = true;

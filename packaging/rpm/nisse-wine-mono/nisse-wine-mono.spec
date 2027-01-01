@@ -14,7 +14,7 @@
 
 Name:           nisse-wine-mono
 Version:        11.3.0
-Release:        4%{?dist}.nisse1
+Release:        5%{?dist}.nisse1
 Summary:        Runs the .NET part of Windows programs
 License:        GPL-2.0-or-later AND LGPL-2.1-only AND MIT AND BSD-4-Clause-UC AND MS-PL AND MPL-1.1
 URL:            https://gitlab.winehq.org/mono/wine-mono
@@ -31,6 +31,12 @@ Source7:        OleDbFormat.cs
 Source8:        OleDbForwards.cs
 Source9:        directory.make
 Source10:       directory.cs
+# WCF: Microsoft's own, of which Mono carries the code, with the texts of its version for newer .NET
+Source11:       wcf.make
+Source12:       wcf-prepare.py
+Source13:       wcf.cs
+Source14:       wcf-measured.resx
+Source15:       Strings.resx
 Patch1:         0001-cominterop-ref-interfaces-go-both-ways.patch
 Patch2:         0002-assembly-windows-runtime-types-come-from-one-library.patch
 Patch3:         0003-metadata-compare-custom-modifiers-without-loading.patch
@@ -53,6 +59,15 @@ Patch19:        0019-cominterop-events-of-COM-without-a-library.patch
 Patch20:        0020-cominterop-interfaces-that-can-only-be-called-late.patch
 Patch21:        0021-cominterop-release-in-the-thread-of-the-object.patch
 Patch22:        0022-System-the-counters-of-processes.patch
+Patch23:        0023-corlib-overlapped-calls-to-Windows.patch
+Patch24:        0024-System.Core-sets-of-performance-counters.patch
+Patch25:        0025-System.Configuration-sections-with-collections.patch
+Patch26:        0026-corlib-what-a-program-may-do.patch
+Patch27:        0027-System-extended-protection.patch
+Patch28:        0028-marshal-critical-handles.patch
+Patch29:        0029-friends-of-WCF.patch
+Patch30:        0030-System.Net-HttpListener-as-on-Windows.patch
+Patch31:        0031-WCF-is-Microsofts-own.patch
 BuildArch:      noarch
 ExclusiveArch:  x86_64 noarch
 
@@ -84,6 +99,8 @@ cp -p %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} oledb/
 mkdir directory
 tar -C directory --strip-components=1 -xzf %{SOURCE4} corefx-3.1.32/src/System.DirectoryServices/src corefx-3.1.32/src/System.DirectoryServices.Protocols/src
 cp -p %{SOURCE9} %{SOURCE10} directory/
+mkdir wcf
+cp -p %{SOURCE11} %{SOURCE12} %{SOURCE13} %{SOURCE14} %{SOURCE15} wcf/
 %autopatch -p1
 mkdir winrt
 cp -p %{SOURCE1} %{SOURCE2} %{SOURCE3} winrt/
@@ -105,6 +122,11 @@ find %{buildroot}%{monodir} \( -name '*.dbg' -o -name '*.pdb' -o -name '*.debug'
 %{monodir}
 
 %changelog
+* Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.3.0-5
+- Programs and their services talk to each other as on Windows: WCF is Microsoft's own code, with named pipes, sign-in, settings from files, discovery and routing (N-927t)
+- Calls to Windows that go on in the background, critical handles and sets of performance counters work (N-927t)
+- A program that answers web requests is told what is wrong with its address, as on Windows (N-927t)
+
 * Thu Dec 31 2026 Bert <266182601+rnix90@users.noreply.github.com> - 11.3.0-4
 - Dates and numbers keep their language when parts of a program hand them to each other (N-927p)
 - Libraries can ask who signed a program (N-927p)

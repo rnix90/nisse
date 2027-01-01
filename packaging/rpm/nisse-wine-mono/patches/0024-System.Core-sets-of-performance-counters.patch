@@ -1,0 +1,142 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: System.Core: Sets of performance counters.
+
+System.Diagnostics.PerformanceData was missing. It is Microsoft's own code, which Mono carries, with what it asks of Windows.
+
+Test: counterset.cs in tools/wine/tests/net.
+---
+--- /dev/null
++++ b/mono/mcs/class/System.Core/PerfNative.cs
+@@ -0,0 +1,117 @@
++// The part of Microsoft's UnsafeNativeMethods.cs that System.Diagnostics.PerformanceData needs, and its texts (nisse, N-927t)
++// Copyright (c) Microsoft Corporation.  All rights reserved. Licensed under the MIT license.
++
++using System;
++using System.Runtime.InteropServices;
++using System.Security;
++using Microsoft.Win32.SafeHandles;
++
++namespace Microsoft.Win32 {
++    internal static class UnsafeNativeMethods {
++        internal const string ADVAPI32 = "advapi32.dll";
++        internal const int ERROR_SUCCESS = 0;
++        internal const int ERROR_INVALID_PARAMETER = 87;
++        internal const int ERROR_ALREADY_EXISTS = 183;
++        internal const int ERROR_NOT_FOUND = 1168;
++
++        // Native PERFLIB V2 Provider APIs.
++        //
++        [StructLayout(LayoutKind.Explicit, Size = 40)]
++        internal struct PerfCounterSetInfoStruct { // PERF_COUNTERSET_INFO structure defined in perflib.h
++            [FieldOffset(0)]  internal Guid CounterSetGuid;
++            [FieldOffset(16)] internal Guid ProviderGuid;
++            [FieldOffset(32)] internal uint NumCounters;
++            [FieldOffset(36)] internal uint InstanceType;
++        }
++        [StructLayout(LayoutKind.Explicit, Size = 32)]
++        internal struct PerfCounterInfoStruct { // PERF_COUNTER_INFO structure defined in perflib.h
++            [FieldOffset(0)]  internal uint  CounterId;
++            [FieldOffset(4)]  internal uint  CounterType;
++            [FieldOffset(8)]  internal Int64 Attrib;
++            [FieldOffset(16)] internal uint  Size;
++            [FieldOffset(20)] internal uint  DetailLevel;
++            [FieldOffset(24)] internal uint  Scale;
++            [FieldOffset(28)] internal uint  Offset;
++        }
++        [StructLayout(LayoutKind.Explicit, Size = 32)]
++        internal struct PerfCounterSetInstanceStruct { // PERF_COUNTERSET_INSTANCE structure defined in perflib.h
++            [FieldOffset(0)]  internal Guid CounterSetGuid;
++            [FieldOffset(16)] internal uint dwSize;
++            [FieldOffset(20)] internal uint InstanceId;
++            [FieldOffset(24)] internal uint InstanceNameOffset;
++            [FieldOffset(28)] internal uint InstanceNameSize;
++        }
++
++#pragma warning disable 618 // Ssytem.Core still uses SecurityRuleSet.Level1
++        [SecurityCritical(SecurityCriticalScope.Everything)]
++#pragma warning restore 618
++        internal unsafe delegate uint PERFLIBREQUEST(
++            [In] uint   RequestCode,
++            [In] void * Buffer,
++            [In] uint   BufferSize
++        );
++
++        [DllImport(ADVAPI32, ExactSpelling = true, EntryPoint = "PerfStartProvider", CharSet = CharSet.Unicode)]
++        [SecurityCritical]
++        internal static extern unsafe uint PerfStartProvider(
++            [In]  ref Guid                   ProviderGuid,
++            [In]  PERFLIBREQUEST             ControlCallback,
++            [Out] out SafePerfProviderHandle phProvider
++        );
++        [DllImport(ADVAPI32, ExactSpelling = true, EntryPoint = "PerfStopProvider", CharSet = CharSet.Unicode)]
++        [SecurityCritical]
++        internal static extern unsafe uint PerfStopProvider(
++            [In] IntPtr hProvider
++        );
++        [DllImport(ADVAPI32, ExactSpelling = true, EntryPoint = "PerfSetCounterSetInfo", CharSet = CharSet.Unicode)]
++        [SecurityCritical]
++        internal static extern unsafe uint PerfSetCounterSetInfo(
++            [In]      SafePerfProviderHandle     hProvider,
++            [In][Out] PerfCounterSetInfoStruct * pTemplate,
++            [In]      uint                       dwTemplateSize
++        );
++        [DllImport(ADVAPI32, SetLastError = true, ExactSpelling = true, EntryPoint = "PerfCreateInstance", CharSet = CharSet.Unicode)]
++        [SecurityCritical]
++        internal static extern unsafe PerfCounterSetInstanceStruct* PerfCreateInstance(
++            [In] SafePerfProviderHandle hProvider,
++            [In] ref Guid               CounterSetGuid,
++            [In] String                 szInstanceName,
++            [In] uint                   dwInstance
++        );
++        [DllImport(ADVAPI32, ExactSpelling = true, EntryPoint = "PerfDeleteInstance", CharSet = CharSet.Unicode)]
++        [SecurityCritical]
++        internal static extern unsafe uint PerfDeleteInstance(
++            [In] SafePerfProviderHandle         hProvider,
++            [In] PerfCounterSetInstanceStruct * InstanceBlock
++        );
++        [DllImport(ADVAPI32, ExactSpelling = true, EntryPoint = "PerfSetCounterRefValue", CharSet = CharSet.Unicode)]
++        [SecurityCritical]
++        internal static extern unsafe uint PerfSetCounterRefValue(
++            [In] SafePerfProviderHandle         hProvider,
++            [In] PerfCounterSetInstanceStruct * pInstance,
++            [In] uint                           CounterId,
++            [In] void *                         lpAddr
++        );
++    }
++}
++
++partial class SR {
++    public const string Perflib_Argument_CounterAlreadyExists = "CounterId '{0}' already added to CounterSet '{1}'.";
++    public const string Perflib_Argument_CounterNameAlreadyExists = "CounterName '{0}' already added to CounterSet '{1}'.";
++    public const string Perflib_Argument_CounterSetAlreadyRegister = "CounterSet '{0}' already registered.";
++    public const string Perflib_Argument_EmptyCounterName = "Non-empty counterName required.";
++    public const string Perflib_Argument_EmptyInstanceName = "Non-empty instanceName required.";
++    public const string Perflib_Argument_InstanceAlreadyExists = "Instance '{0}' already exists in CounterSet '{1}'.";
++    public const string Perflib_Argument_InvalidCounterSetInstanceType = "CounterSetInstanceType '{0}' is not a valid CounterSetInstanceType.";
++    public const string Perflib_Argument_InvalidCounterType = "CounterType '{0}' is not a valid CounterType.";
++    public const string Perflib_Argument_InvalidInstance = "Single instance type CounterSet '{0}' can only have 1 CounterSetInstance.";
++    public const string Perflib_Argument_ProviderNotFound = "CounterSet provider '{0}' not found.";
++    public const string Perflib_InsufficientMemory_CounterSetTemplate = "Cannot allocate memory for CounterSet '{0}' template with size '{1}'.";
++    public const string Perflib_InsufficientMemory_InstanceCounterBlock = "Cannot allocate raw counter data for CounterSet '{0}' Instance '{1}'.";
++    public const string Perflib_InvalidOperation_AddCounterAfterInstance = "Cannot AddCounter to CounterSet '{0}' after CreateCounterSetInstance.";
++    public const string Perflib_InvalidOperation_CounterRefValue = "Cannot locate raw counter data location for CounterSet '{0}', Counter '{1}, in Instance '{2}'.";
++    public const string Perflib_InvalidOperation_CounterSetContainsNoCounter = "CounterSet '{0}' does not include any counters.";
++    public const string Perflib_InvalidOperation_CounterSetNotInstalled = "CounterSet '{0}' not installed yet.";
++    public const string Perflib_InvalidOperation_NoActiveProvider = "CounterSet provider '{0}' not active.";
++    public const string Perflib_PlatformNotSupported = "Classes in System.Diagnostics.PerformanceData is only supported in Windows Vista and above.";
++}
+--- a/mono/mcs/class/System.Core/win32_net_4_x_System.Core.dll.sources
++++ b/mono/mcs/class/System.Core/win32_net_4_x_System.Core.dll.sources
+@@ -48,3 +48,12 @@ System.IO.Pipes/AnonymousPipeServerStream.Windows.cs
+ ../../../external/corefx/src/System.IO.Pipes/src/System/IO/Pipes/PipeCompletionSource.cs
+ ../../../external/corefx/src/System.IO.Pipes/src/System/IO/Pipes/PipeStream.Windows.cs
+ ../../../external/corefx/src/System.IO.Pipes/src/System/IO/Pipes/ReadWriteCompletionSource.cs
++
++PerfNative.cs
++../referencesource/System.Core/Microsoft/Win32/SafeHandles/SafePerfProviderHandle.cs
++../referencesource/System.Core/System/Diagnostics/PerformanceData/CounterSet.cs
++../referencesource/System.Core/System/Diagnostics/PerformanceData/CounterSetInstance.cs
++../referencesource/System.Core/System/Diagnostics/PerformanceData/CounterSetInstanceCounterDataSet.cs
++../referencesource/System.Core/System/Diagnostics/PerformanceData/CounterSetInstanceType.cs
++../referencesource/System.Core/System/Diagnostics/PerformanceData/CounterType.cs
++../referencesource/System.Core/System/Diagnostics/PerformanceData/PerfProviderCollection.cs

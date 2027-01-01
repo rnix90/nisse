@@ -1,0 +1,73 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: System: The policy for extended protection of a sign-in.
+
+The classes were there by name only. It is Microsoft's own code now, which Mono carries.
+
+Test: pipeservice.cs and services.cs in tools/wine/tests/net.
+---
+--- /dev/null
++++ b/mono/mcs/class/System/System.Security.Authentication.ExtendedProtection/SafeLocalFreeChannelBinding.cs
+@@ -0,0 +1,39 @@
++// SafeLocalFreeChannelBinding: a channel binding whose memory is its own (nisse, N-927t)
++// SPDX-License-Identifier: MIT
++
++using System.Runtime.InteropServices;
++using System.Security.Authentication.ExtendedProtection;
++
++namespace System.Net
++{
++	sealed class SafeLocalFreeChannelBinding : ChannelBinding
++	{
++		int size;
++
++		SafeLocalFreeChannelBinding () : base (true)
++		{
++		}
++
++		public override int Size {
++			get { return size; }
++		}
++
++		public static SafeLocalFreeChannelBinding LocalAlloc (int cb)
++		{
++			var result = new SafeLocalFreeChannelBinding ();
++			result.SetHandle (Marshal.AllocHGlobal (cb));
++			result.size = cb;
++			return result;
++		}
++
++		protected override bool ReleaseHandle ()
++		{
++			Marshal.FreeHGlobal (handle);
++			return true;
++		}
++
++		public override bool IsInvalid {
++			get { return handle == IntPtr.Zero || handle == new IntPtr (-1); }
++		}
++	}
++}
+--- a/mono/mcs/class/System/common.sources
++++ b/mono/mcs/class/System/common.sources
+@@ -125,14 +125,15 @@ System.Security.Authentication/SslProtocols.cs
+ System.Security.Authentication/InvalidCredentialException.cs
+ System.Security.Authentication.ExtendedProtection/ChannelBinding.cs
+ System.Security.Authentication.ExtendedProtection/ChannelBindingKind.cs
+-System.Security.Authentication.ExtendedProtection/ExtendedProtectionPolicy.cs
+-System.Security.Authentication.ExtendedProtection/ExtendedProtectionPolicyTypeConverter.cs
++System.Security.Authentication.ExtendedProtection/SafeLocalFreeChannelBinding.cs
++../referencesource/System/security/system/security/Authentication/ExtendedProtection/ExtendedProtectionPolicy.cs
++../referencesource/System/security/system/security/Authentication/ExtendedProtection/ExtendedProtectionPolicyTypeConverter.cs
+ System.Security.Authentication.ExtendedProtection/PolicyEnforcement.cs
+ System.Security.Authentication.ExtendedProtection/ProtectionScenario.cs
+-System.Security.Authentication.ExtendedProtection.Configuration/ConfigUtil.cs
+-System.Security.Authentication.ExtendedProtection.Configuration/ExtendedProtectionPolicyElement.cs
+-System.Security.Authentication.ExtendedProtection.Configuration/ServiceNameElement.cs
+-System.Security.Authentication.ExtendedProtection.Configuration/ServiceNameElementCollection.cs
++../referencesource/System/security/system/security/Authentication/ExtendedProtection/Configuration/ExtendedProtectionConfigurationStrings.cs
++../referencesource/System/security/system/security/Authentication/ExtendedProtection/Configuration/ExtendedProtectionPolicyElement.cs
++../referencesource/System/security/system/security/Authentication/ExtendedProtection/Configuration/ServiceNameElement.cs
++../referencesource/System/security/system/security/Authentication/ExtendedProtection/Configuration/ServiceNameElementCollection.cs
+ 
+ ../../../external/corefx/src/Common/src/System/Security/Cryptography/DerEncoder.cs
+ ../../../external/corefx/src/Common/src/System/Security/Cryptography/DerSequenceReader.cs

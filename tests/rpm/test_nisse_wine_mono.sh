@@ -17,6 +17,12 @@ for f in bin/libmono-2.0-x86_64.dll bin/libmono-2.0-x86.dll lib/x86_64/wpfgfx_co
     lib/mono/gac/System.Runtime.WindowsRuntime/4.0.0.0__b77a5c561934e089/System.Runtime.WindowsRuntime.dll; do
     grep -qx "$m/$f" <<< "$files" && ok "$f" || bad "the package lacks $m/$f"
 done
+# Microsoft's own WCF, not Mono's, which is a fourth of its size
+for l in System.ServiceModel/4.0.0.0__b77a5c561934e089:5000 System.IdentityModel/4.0.0.0__b77a5c561934e089:700 System.ServiceModel.Channels/4.0.0.0__31bf3856ad364e35:80 System.ServiceModel.Discovery/4.0.0.0__31bf3856ad364e35:200 \
+    System.ServiceModel.Routing/4.0.0.0__31bf3856ad364e35:60 System.ServiceModel.Web/4.0.0.0__31bf3856ad364e35:200; do
+    d="${l%:*}"; size="$(rpm -qp --qf '[%{FILESIZES} %{FILENAMES}\n]' "$rpmf" | sed -n "s|^\([0-9]*\) $m/lib/mono/gac/$d/[^/]*\.dll$|\1|p")"
+    [ "${size:-0}" -gt "${l##*:}000" ] && ok "${d%/*} is Microsoft's own" || bad "${d%/*} has ${size:-no} bytes"
+done
 # Fedora's build has a stand-in of about 80 KB, which draws nothing
 for a in x86_64 x86; do
     size="$(rpm -qp --qf '[%{FILESIZES} %{FILENAMES}\n]' "$rpmf" | sed -n "s|^\([0-9]*\) $m/lib/$a/wpfgfx_cor3.dll$|\1|p")"
@@ -63,8 +69,9 @@ if [ "${1:-}" = --live ]; then
         else echo "SKIP location: needs https://example.com"; fi
         kill $xvfb; unset DISPLAY
     else echo "SKIP the old web control: needs Gecko in /usr/share/wine/gecko and Xvfb"; fi
-    for t in certchain reflect service evidence travel nodomain processes; do
+    for t in certchain reflect service evidence travel nodomain processes pipeservice services overlap counterset cfgread trust critical listen; do
         said="$(timeout 120 "$e/bin/wine" "$progs/$t.exe" 2>/dev/null | tr -d '\r' | diff - "tools/wine/tests/net/$t.windows")" && ok "$t: as on Windows" || bad "$t: $(head -5 <<< "$said")"
     done
+    said="$(timeout 120 "$e/bin/wine" "$progs/critical32.exe" 2>/dev/null | tr -d '\r' | diff - <("$e/bin/wine" "$progs/critical.exe" 2>/dev/null | tr -d '\r' | sed 's/size of it: 8/size of it: 4/'))" && ok "critical, 32 bits: as with 64" || bad "critical, 32 bits: $(head -5 <<< "$said")"
 fi
 [ "$fail" = 0 ] && { echo "PASS: nisse-wine-mono"; exit 0; } || { echo "FAILED: $fail"; exit 1; }

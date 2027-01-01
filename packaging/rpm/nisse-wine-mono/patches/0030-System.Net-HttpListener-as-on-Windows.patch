@@ -1,0 +1,279 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: System.Net: HttpListener says what Windows says.
+
+A port that is in use or not allowed gave a SocketException or the number 400 and not the HttpListenerException 32, 5 or 183 that programs look for; "+" was
+looked up as the name of a computer; the timeouts threw NotImplementedException (they are kept, but nothing is ended by them yet); an answer in parts could
+end before its last part was sent.
+
+Test: listen.cs in tools/wine/tests/net.
+---
+--- a/mono/mcs/class/System/System.Net/EndPointListener.cs
++++ b/mono/mcs/class/System/System.Net/EndPointListener.cs
+@@ -59,8 +59,20 @@ namespace System.Net {
+ 
+ 			endpoint = new IPEndPoint (addr, port);
+ 			sock = new Socket (addr.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+-			sock.Bind (endpoint);
+-			sock.Listen (500);
++			try {
++				sock.Bind (endpoint);
++				sock.Listen (500);
++			} catch (SocketException e) {
++				sock.Close ();
++				switch (e.SocketErrorCode) {
++				case SocketError.AccessDenied:
++					throw new HttpListenerException (5); // ERROR_ACCESS_DENIED
++				case SocketError.AddressAlreadyInUse:
++					throw new HttpListenerException (32); // ERROR_SHARING_VIOLATION
++				default:
++					throw new HttpListenerException (e.ErrorCode);
++				}
++			}
+ 			SocketAsyncEventArgs args = new SocketAsyncEventArgs ();
+ 			args.UserToken = this;
+ 			args.Completed += OnAccept;
+@@ -240,7 +252,7 @@ namespace System.Net {
+ 
+ 			foreach (ListenerPrefix p in coll) {
+ 				if (p.Path == prefix.Path) //TODO: code
+-					throw new HttpListenerException (400, "Prefix already in use.");
++					throw new HttpListenerException (183, "Prefix already in use.");
+ 			}
+ 			coll.Add (prefix);
+ 		}
+@@ -322,7 +334,7 @@ namespace System.Net {
+ 				if (prefs.ContainsKey (prefix)) {
+ 					HttpListener other = (HttpListener) prefs [prefix];
+ 					if (other != listener) // TODO: code.
+-						throw new HttpListenerException (400, "There's another listener for " + prefix);
++						throw new HttpListenerException (183, "There's another listener for " + prefix);
+ 					return;
+ 				}
+ 				p2 = (Hashtable) prefs.Clone ();
+--- a/mono/mcs/class/System/System.Net/EndPointManager.cs
++++ b/mono/mcs/class/System/System.Net/EndPointManager.cs
+@@ -80,7 +80,7 @@ namespace System.Net {
+ 		static EndPointListener GetEPListener (string host, int port, HttpListener listener, bool secure)
+ 		{
+ 			IPAddress addr;
+-			if (host == "*")
++			if (host == "*" || host == "+")
+ 				addr = IPAddress.Any;
+ 			else if (IPAddress.TryParse(host, out addr) == false){
+ 				try {
+--- a/mono/mcs/class/System/System.Net/HttpListener.cs
++++ b/mono/mcs/class/System/System.Net/HttpListener.cs
+@@ -131,10 +131,13 @@ namespace System.Net {
+ 			}
+ 		}
+ 
+-		[MonoTODO]
++		HttpListenerTimeoutManager timeoutManager;
++
++		[MonoTODO ("The times are kept, and not used")]
+ 		public HttpListenerTimeoutManager TimeoutManager {
+ 			get {
+-				throw new NotImplementedException ();
++				CheckDisposed ();
++				return timeoutManager ?? (timeoutManager = new HttpListenerTimeoutManager ());
+ 			}
+ 		}
+ 
+--- a/mono/mcs/class/System/System.Net/HttpListenerTimeoutManager.cs
++++ b/mono/mcs/class/System/System.Net/HttpListenerTimeoutManager.cs
+@@ -30,46 +30,35 @@ namespace System.Net
+ {
+ 	public class HttpListenerTimeoutManager
+ 	{
+-		[MonoTODO]
+-		public TimeSpan EntityBody
+-		{
+-			get { throw new NotImplementedException (); }
+-			set { throw new NotImplementedException (); }
+-		}
+-
+-		[MonoTODO]
+-		public TimeSpan DrainEntityBody
+-		{
+-			get { throw new NotImplementedException (); }
+-			set { throw new NotImplementedException (); }
+-		}
++		TimeSpan entityBody, drainEntityBody, requestQueue, idleConnection, headerWait;
++		long minSendBytesPerSecond;
+ 
+-		[MonoTODO]
+-		public TimeSpan RequestQueue
++		internal HttpListenerTimeoutManager ()
+ 		{
+-			get { throw new NotImplementedException (); }
+-			set { throw new NotImplementedException (); }
+ 		}
+ 
+-		[MonoTODO]
+-		public TimeSpan IdleConnection
++		// Windows keeps whole seconds in 16 bits
++		static TimeSpan Check (TimeSpan value)
+ 		{
+-			get { throw new NotImplementedException (); }
+-			set { throw new NotImplementedException (); }
++			long seconds = Convert.ToInt64 (value.TotalSeconds);
++			if (seconds < 0 || seconds > ushort.MaxValue)
++				throw new ArgumentOutOfRangeException ("value");
++			return TimeSpan.FromSeconds (seconds);
+ 		}
+ 
+-		[MonoTODO]
+-		public TimeSpan HeaderWait
+-		{
+-			get { throw new NotImplementedException (); }
+-			set { throw new NotImplementedException (); }
+-		}
++		public TimeSpan EntityBody { get { return entityBody; } set { entityBody = Check (value); } }
++		public TimeSpan DrainEntityBody { get { return drainEntityBody; } set { drainEntityBody = Check (value); } }
++		public TimeSpan RequestQueue { get { return requestQueue; } set { requestQueue = Check (value); } }
++		public TimeSpan IdleConnection { get { return idleConnection; } set { idleConnection = Check (value); } }
++		public TimeSpan HeaderWait { get { return headerWait; } set { headerWait = Check (value); } }
+ 
+-		[MonoTODO]
+-		public long MinSendBytesPerSecond
+-		{
+-			get { throw new NotImplementedException (); }
+-			set { throw new NotImplementedException (); }
++		public long MinSendBytesPerSecond {
++			get { return minSendBytesPerSecond; }
++			set {
++				if (value < 0 || value > uint.MaxValue)
++					throw new ArgumentOutOfRangeException ("value");
++				minSendBytesPerSecond = value;
++			}
+ 		}
+ 	}
+-}
+\ No newline at end of file
++}
+--- a/mono/mcs/class/System/System.Net/HttpWebResponse.cs
++++ b/mono/mcs/class/System/System.Net/HttpWebResponse.cs
+@@ -197,17 +197,10 @@ namespace System.Net
+ 			}
+ 		}
+ 
+-		static Exception GetMustImplement ()
+-		{
+-			return new NotImplementedException ();
+-		}
+-		
+-		[MonoTODO]
++		// No way to sign in that is here makes sure who the server is.
+ 		public override bool IsMutuallyAuthenticated
+ 		{
+-			get {
+-				throw GetMustImplement ();
+-			}
++			get { return false; }
+ 		}
+ 		
+ 		public DateTime LastModified {
+--- a/mono/mcs/class/System/System.Net/ResponseStream.cs
++++ b/mono/mcs/class/System/System.Net/ResponseStream.cs
+@@ -128,6 +128,7 @@ namespace System.Net {
+ 
+ 		internal void InternalWrite (byte [] buffer, int offset, int count)
+ 		{
++			WaitForWrites ();
+ 			if (ignore_errors) {
+ 				try {
+ 					stream.Write (buffer, offset, count);
+@@ -173,49 +174,77 @@ namespace System.Net {
+ 				InternalWrite (crlf, 0, 2);
+ 		}
+ 
++		// Writing that has been started and is not over. What comes after it, as the end of the answer, waits for it.
++		int pending;
++		readonly object pending_lock = new object ();
++
++		void WaitForWrites ()
++		{
++			lock (pending_lock) {
++				while (pending > 0)
++					System.Threading.Monitor.Wait (pending_lock);
++			}
++		}
++
++		void WriteIsOver ()
++		{
++			lock (pending_lock) {
++				pending--;
++				System.Threading.Monitor.PulseAll (pending_lock);
++			}
++		}
++
+ 		public override IAsyncResult BeginWrite (byte [] buffer, int offset, int count,
+ 							AsyncCallback cback, object state)
+ 		{
+ 			if (disposed)
+ 				throw new ObjectDisposedException (GetType ().ToString ());
+ 
+-			byte [] bytes = null;
++			// A chunk is written with its length before it and its end behind it in one go: the caller may close
++			// the stream before it asks how the writing went.
+ 			MemoryStream ms = GetHeaders (false);
+-			bool chunked = response.SendChunked;
+-			if (ms != null) {
+-				long start = ms.Position;
++			bool chunked = response.SendChunked && count > 0;
++			if (ms != null || chunked) {
++				long start = 0;
++				if (ms == null)
++					ms = new MemoryStream (count + 16);
++				else
++					start = ms.Position;
+ 				ms.Position = ms.Length;
+ 				if (chunked) {
+-					bytes = GetChunkSizeBytes (count, false);
++					byte [] bytes = GetChunkSizeBytes (count, false);
+ 					ms.Write (bytes, 0, bytes.Length);
+ 				}
+ 				ms.Write (buffer, offset, count);
++				if (chunked)
++					ms.Write (crlf, 0, 2);
+ 				buffer = ms.GetBuffer ();
+ 				offset = (int) start;
+ 				count = (int) (ms.Position - start);
+-			} else if (chunked) {
+-				bytes = GetChunkSizeBytes (count, false);
+-				InternalWrite (bytes, 0, bytes.Length);
+ 			}
+ 
+-			return stream.BeginWrite (buffer, offset, count, cback, state);
++			lock (pending_lock)
++				pending++;
++			try {
++				return stream.BeginWrite (buffer, offset, count, ares => {
++					WriteIsOver ();
++					if (cback != null)
++						cback (ares);
++				}, state);
++			} catch {
++				WriteIsOver ();
++				throw;
++			}
+ 		}
+ 
+ 		public override void EndWrite (IAsyncResult ares)
+ 		{
+-			if (disposed)
+-				throw new ObjectDisposedException (GetType ().ToString ());
+-
+ 			if (ignore_errors) {
+ 				try {
+ 					stream.EndWrite (ares);
+-					if (response.SendChunked)
+-						stream.Write (crlf, 0, 2);
+ 				} catch { }
+ 			} else {
+ 				stream.EndWrite (ares);
+-				if (response.SendChunked)
+-					stream.Write (crlf, 0, 2);
+ 			}
+ 		}
+ 

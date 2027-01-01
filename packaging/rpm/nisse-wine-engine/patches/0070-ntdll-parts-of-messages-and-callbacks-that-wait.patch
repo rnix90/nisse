@@ -1,0 +1,61 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: ntdll: Parts of messages, and callbacks that wait for each other.
+
+BindIoCompletionCallback told a callback that 0 bytes had come when only a part of a message was read (STATUS_BUFFER_OVERFLOW), where Windows gives the
+number. And there was one thread for all callbacks, so one that waited for another waited forever.
+
+Test: overlap.cs in tools/wine/tests/net.
+---
+--- a/dlls/ntdll/threadpool.c
++++ b/dlls/ntdll/threadpool.c
+@@ -471,9 +471,13 @@
+ 
+ /***********************************************************************
+  * iocp_poller - get completion events and run callbacks
++ *
++ * A callback may wait for another one, so there is always a thread that is free to take the next event. The threads
++ * stay: one that ends would take the I/O with it that its callbacks started.
+  */
+ static DWORD CALLBACK iocp_poller(LPVOID Arg)
+ {
++    static LONG idle;
+     HANDLE cport = Arg;
+ 
+     while( TRUE )
+@@ -481,20 +485,20 @@
+         PRTL_OVERLAPPED_COMPLETION_ROUTINE callback;
+         LPVOID overlapped;
+         IO_STATUS_BLOCK iosb;
+-        NTSTATUS res = NtRemoveIoCompletion( cport, (PULONG_PTR)&callback, (PULONG_PTR)&overlapped, &iosb, NULL );
++        NTSTATUS res;
++
++        InterlockedIncrement( &idle );
++        res = NtRemoveIoCompletion( cport, (PULONG_PTR)&callback, (PULONG_PTR)&overlapped, &iosb, NULL );
++        if (!InterlockedDecrement( &idle )) RtlQueueWorkItem( iocp_poller, cport, WT_EXECUTEDEFAULT );
+         if (res)
+         {
+             ERR("NtRemoveIoCompletion failed: 0x%lx\n", res);
+         }
+         else
+         {
+-            DWORD transferred = 0;
+-            DWORD err = 0;
+-
+-            if (iosb.Status == STATUS_SUCCESS)
+-                transferred = iosb.Information;
+-            else
+-                err = RtlNtStatusToDosError(iosb.Status);
++            /* STATUS_BUFFER_OVERFLOW: a part of a message was read */
++            DWORD transferred = NT_ERROR( iosb.Status ) ? 0 : iosb.Information;
++            DWORD err = iosb.Status ? RtlNtStatusToDosError( iosb.Status ) : 0;
+ 
+             callback( err, transferred, overlapped );
+         }
+@@ -537,7 +541,6 @@
+             res = NtCreateIoCompletion( &cport, IO_COMPLETION_ALL_ACCESS, NULL, 0 );
+             if (!res)
+             {
+-                /* FIXME native can start additional threads in case of e.g. hung callback function. */
+                 res = RtlQueueWorkItem( iocp_poller, cport, WT_EXECUTEDEFAULT );
+                 if (!res)
+                     old_threadpool.compl_port = cport;

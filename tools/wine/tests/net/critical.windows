@@ -1,0 +1,14 @@
+critical handles
+  made: True True 1
+  given: 258 True 0
+  out: True True True 2 0
+  out of a call that fails: False True
+  by reference: True True the same object False 0
+  by reference and nothing: NullReferenceException 80004003
+  nothing: NullReferenceException 80004003
+  made without a way: MissingMethodException 80131513
+  made of no kind: MarshalDirectiveException 80131535
+  out without a way: MissingMethodException 80131513
+  inside a structure: 1
+  size of it: 8
+  closed: True True 3
