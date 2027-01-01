@@ -127,6 +127,32 @@ def string_reference(text):
     a = text.index("class HStringReference {"); b = text.index("public:", a) + 7; return text[:b] + "\n                operator const HString &() const throw() { return reinterpret_cast<const HString &>(hstr_); }" + text[b:]
 
 
+def weak_pointer(text):
+    """Microsoft's ComPtr makes a weak reference of what it holds"""
+    k = "            HRESULT AsIID(REFIID riid, ComPtr<IUnknown> *p) const throw() {"; assert text.count(k) == 1, "ComPtr looks different"
+    return "#include <weakreference.h>\n" + text.replace(k, """            template <typename W> HRESULT AsWeak(W *weak) const throw() {
+                ::IWeakReferenceSource *source = nullptr; HRESULT hr = ptr_->QueryInterface(__uuidof(::IWeakReferenceSource), reinterpret_cast<void **>(&source));
+                if (SUCCEEDED(hr)) { hr = source->GetWeakReference(weak->ReleaseAndGetAddressOf()); source->Release(); }
+                return hr;
+            }
+""" + k)
+
+
+def weak_reference(text):
+    """and an IWeakReference can be asked by the kind of a pointer"""
+    return re.sub(r'(MIDL_INTERFACE\("00000037[^\n]*\nIWeakReference : public IUnknown\n\{.*?= 0;\n)(.*?\n\};)', r"""extern "C++" {\n\1    template <typename T> HRESULT Resolve(T **to) { return Resolve(__uuidof(T), reinterpret_cast<IInspectable **>(to)); }\n\2\n}""", text, count=1, flags=re.S)
+
+
+def overloads(text, known):
+    """Microsoft's DirectWrite headers keep the older form of a method in sight where an interface brings a newer one of the same name. known: interface -> (its base, its methods); filled as we go"""
+    def one(m):
+        names = set(re.findall(r"(?:STDMETHODCALLTYPE|STDMETHOD\(|STDMETHOD_\([^,()]+,)\s*(\w+)", m[3])); hidden = []; at = m[2]
+        while at in known:
+            base, had = known[at]; hidden += [n for n in sorted(names & had) if n not in hidden]; at = base
+        known[m[1]] = (m[2], names); return m[0][:-len(m[3]) - 2] + "".join(f"    using {m[2]}::{n};\n" for n in hidden) + m[3] + "\n}"
+    return re.sub(r"(?m)^(?:interface )?(IDWrite\w+) : public (\w+)\s*\{\n(.*?)\n\}", one, text, flags=re.S)
+
+
 def pointer_kind(text):
     """WinUI asks a point for the kind of its pointer, Windows.UI.Input.IPointerPoint for its device: a plain function beside the table of the interface"""
     return re.sub(r"(\n( +)IPointerPoint : public IInspectable\s*\{\n)", r"\1\2    inline HRESULT get_PointerDeviceType(ABI::Windows::Devices::Input::PointerDeviceType *type);\n\2    inline HRESULT GetTransformedPoint(IPointerPointTransform *transform, IPointerPoint **point);\n", text.replace("get_pointer_id", "get_PointerId"))
@@ -136,7 +162,7 @@ def screen_reader(text):
     """mingw-w64's uiautomationclient.h: its kinds of notes and styles are macros, which the core's own enums of these names cannot live with, and three enums hide from those who read uiautomationcoreapi.h first"""
     text = re.sub(r"(?m)^#define ((?:AnnotationType|StyleId)_\w+) \((\d+)\)", r"static const long \1 = \2;", text); k = "enum TreeTraversalOptions {"
     text = re.sub(r"(?m)^(\s+)enum (\w+ \*?\w+(?:,|\) = 0;))$", r"\1enum ::\2", text)
-    a = text.index(k); b = text.index("#endif", a); text += "\n".join(f"static const long HeadingLevel{n or '_None'} = {80050 + n};" for n in range(10)) + "\n"    # from the public reference;
+    a = text.index(k); b = text.index("#endif", a); text += "#ifndef NISSE_HEADING_LEVELS\n#define NISSE_HEADING_LEVELS\n" + "\n".join(f"static const long HeadingLevel{n or '_None'} = {80050 + n};" for n in range(10)) + "\n#endif\n"    # from the public reference;
     return text[:a] + "#endif\n" + text[a:b] + text[b + 6:]
 
 
@@ -167,6 +193,9 @@ def main(work, wine, build, mingw):
     f = winc + "/windows.foundation.collections.h"; t = collections(open(f).read()); open(f, "w").write(t)
     os.makedirs(winc + "/wrl/wrappers"); open(winc + "/wrl/wrappers/corewrappers.h", "w").write(string_reference(open(mingw + "/x86_64-w64-mingw32/include/wrl/wrappers/corewrappers.h").read()))
     open(winc + "/uiautomationclient.h", "w").write(screen_reader(open(mingw + "/x86_64-w64-mingw32/include/uiautomationclient.h").read()))
+    here = mingw + "/x86_64-w64-mingw32/include/"; open(winc + "/wrl/client.h", "w").write(weak_pointer(open(here + "wrl/client.h").read())); open(winc + "/weakreference.h", "w").write(weak_reference(open(here + "weakreference.h").read()))
+    known = {}
+    for f in ("dwrite.h", "dwrite_1.h", "dwrite_2.h", "dwrite_3.h"): open(f"{winc}/{f}", "w").write(overloads(open(here + f).read(), known))
     for name in TOOLKIT:
         if not os.path.exists(f"{winc}/{name}.h"): open(f"{winc}/{name}.h", "w").write("#include <windows.ui.xaml.h>\n")
     open(winc + "/Microsoft-Windows-XAML-ETWEvents.h", "w").write(events(work + "/win/dxaml/xcp/plat/win/desktop/Microsoft-Windows-XAML-ETW.man"))
@@ -181,10 +210,13 @@ def test():
     assert spoken("IMap<HSTRING,ABI::Windows::Foundation::Collections::IVector<ABI::A::B* >* >") == "IMap`2<String, Windows.Foundation.Collections.IVector`1<A.B>>"
     got = named('namespace ABI {\n namespace Windows {\n  namespace Foundation {\n   template<>\n   MIDL_INTERFACE("1")\n   IReference<boolean > : IReference_impl<boolean >\n   {\n   };')
     assert 'return L"Windows.Foundation.IReference`1<Boolean>"; }' in got, got
-    got = screen_reader("#ifndef A\n#define StyleId_X (7)\nenum TreeTraversalOptions {\n};\n#endif\nz\n"); assert got == "#ifndef A\nstatic const long StyleId_X = 7;\n#endif\nenum TreeTraversalOptions {\n};\n\nz\nstatic const long HeadingLevel_None = 80050;\nstatic const long HeadingLevel1 = 80051;\n" + got[got.index("static const long HeadingLevel2"):], repr(got)
+    got = screen_reader("#ifndef A\n#define StyleId_X (7)\nenum TreeTraversalOptions {\n};\n#endif\nz\n"); assert got == "#ifndef A\nstatic const long StyleId_X = 7;\n#endif\nenum TreeTraversalOptions {\n};\n\nz\n#ifndef NISSE_HEADING_LEVELS\n#define NISSE_HEADING_LEVELS\nstatic const long HeadingLevel_None = 80050;\nstatic const long HeadingLevel1 = 80051;\n" + got[got.index("static const long HeadingLevel2"):], repr(got)
     got = string_reference("class HStringReference {\n public:\n a;"); assert "public:\n                operator const HString &()" in got and got.endswith(" a;"), got
     got = pointer_kind("get_pointer_id(1)"); assert got == "get_PointerId(1)", got
     got = screen_reader("x(\n    enum DockPosition dockPos) = 0;\n    enum A *b,\n#if\nenum TreeTraversalOptions {\n};\n#endif\n"); assert "    enum ::DockPosition dockPos) = 0;\n    enum ::A *b,\n" in got, got
+    known = {}; got = overloads("IDWriteA : public IUnknown\n{\n    virtual void STDMETHODCALLTYPE Get(\n        int a) = 0;\n\n}\ninterface IDWriteB : public IDWriteA\n{\n    virtual void STDMETHODCALLTYPE New() = 0;\n}\nIDWriteC : public IDWriteB\n{\n    virtual void STDMETHODCALLTYPE Get(\n        float a) = 0;\n\n}", known)
+    assert got.count("using") == 1 and "IDWriteC : public IDWriteB\n{\n    using IDWriteB::Get;\n    virtual" in got, got
+    got = weak_reference('MIDL_INTERFACE("00000037-0000-0000-c000-000000000046")\nIWeakReference : public IUnknown\n{\n    virtual HRESULT Resolve(\n        IInspectable **ref) = 0;\n\n};\nz'); assert 'extern "C++" {\nMIDL' in got and "HRESULT Resolve(T **to)" in got and got.endswith("\n};\n}\nz"), got
     print("PASS")
 
 

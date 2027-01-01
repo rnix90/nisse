@@ -2,6 +2,7 @@
 // TraceLoggingProvider.h: the names of Microsoft's trace events; in this build they write nothing (N-927t)
 #pragma once
 #include <windows.h>
+struct _tlgProvider_t { ULONGLONG RegHandle; };
 typedef const struct _tlgProvider_t *TraceLoggingHProvider;
 #define TRACELOGGING_DECLARE_PROVIDER(h) extern "C" const TraceLoggingHProvider h
 #define TRACELOGGING_DEFINE_PROVIDER(h, ...) extern "C" const TraceLoggingHProvider h = nullptr

@@ -41,6 +41,8 @@ namespace Windows.UI.Content
         event Windows.Foundation.TypedEventHandler<Windows.UI.Content.ContentIslandEnvironment, Windows.UI.Content.ContentEnvironmentStateChangedEventArgs> StateChanged;
     };
 
+    interface IContentIslandEnvironmentExperimental { Windows.UI.Content.ContentDisplayOrientations CurrentOrientation{ get; }; event Windows.Foundation.TypedEventHandler<Windows.UI.Content.ContentIslandEnvironment, Object> ThemeChanged; };
+
     interface IContentIslandAutomation
     {
         Windows.UI.Content.ContentAutomationOptions AutomationOption;
@@ -58,7 +60,7 @@ namespace Windows.UI.Content
     };
 
     // a picture with its own input, that can be put into a window
-    runtimeclass ContentIsland : Windows.Foundation.IClosable, Windows.UI.Content.IContentIslandAutomation, Windows.UI.Content.IContentIslandExperimental, Windows.UI.Composition.ICompositionSupportsSystemBackdrop
+    runtimeclass ContentIsland : Windows.Foundation.IClosable, Windows.UI.Content.IContentIslandAutomation, Windows.UI.Content.IContentIslandExperimental, Windows.UI.IClosableNotifier, Windows.UI.Composition.ICompositionSupportsSystemBackdrop
     {
         Windows.Foundation.Numerics.Vector2 ActualSize{ get; };
         Windows.UI.Composition.Compositor Compositor{ get; };
@@ -66,9 +68,11 @@ namespace Windows.UI.Content
         Windows.System.DispatcherQueue DispatcherQueue{ get; };
         Windows.UI.Content.ContentIslandEnvironment Environment{ get; };
         Boolean IsConnected{ get; };
+        UInt64 Id{ get; };
         Boolean IsSiteVisible{ get; };
         Windows.UI.Content.ContentLayoutDirection LayoutDirection{ get; };
         Single RasterizationScale{ get; };
+        void RequestSize(Windows.Foundation.Numerics.Vector2 size);
         Object GetAutomationHostProvider();
         event Windows.Foundation.TypedEventHandler<Windows.UI.Content.ContentIsland, Windows.UI.Content.ContentIslandAutomationProviderRequestedEventArgs> AutomationProviderRequested;
         event Windows.Foundation.TypedEventHandler<Windows.UI.Content.ContentIsland, Windows.UI.Content.ContentIslandStateChangedEventArgs> StateChanged;
@@ -87,7 +91,7 @@ namespace Windows.UI.Content
         void MoveAndResize(Windows.Graphics.RectInt32 rect);
     };
     // the window an island lies in
-    runtimeclass DesktopChildSiteBridge : Windows.Foundation.IClosable, Windows.UI.Content.IContentSiteBridge, Windows.UI.Content.IDesktopSiteBridge
+    runtimeclass DesktopChildSiteBridge : Windows.Foundation.IClosable, Windows.UI.IClosableNotifier, Windows.UI.Content.IDesktopSiteBridge2, Windows.UI.Content.IContentSiteBridge, Windows.UI.Content.IDesktopSiteBridge
     {
         Windows.UI.Content.ContentSizePolicy ResizePolicy;
         static Windows.UI.Content.DesktopChildSiteBridge Create(Windows.UI.Composition.Compositor compositor, Windows.UI.WindowId parentWindowId);
@@ -99,10 +103,17 @@ namespace Windows.UI.Content
         static Windows.UI.Content.CoreWindowSiteBridge Create(Windows.UI.Composition.Compositor compositor, Windows.UI.Core.CoreWindow window);
     };
     interface IPopupWindowSiteBridge { };
+    enum PopupAnchor { None, ParentIsland };
+    interface IDesktopPopupSiteBridge2 { Windows.UI.Content.PopupAnchor AnchoringBehavior; };
     interface IDesktopSiteBridge2 { Windows.UI.Content.IPopupWindowSiteBridge TryCreatePopupSiteBridge(); };
     [default_interface]
-    runtimeclass DesktopPopupSiteBridge : Windows.Foundation.IClosable, Windows.UI.Content.IContentSiteBridge, Windows.UI.Content.IDesktopSiteBridge
+    runtimeclass DesktopPopupSiteBridge : Windows.Foundation.IClosable, Windows.UI.Content.IContentSiteBridge, Windows.UI.Content.IDesktopPopupSiteBridge2, Windows.UI.IClosableNotifier
     {
+        Windows.UI.WindowId WindowId{ get; };
+        void Connect(Windows.UI.Content.ContentIsland island);
+        void Show();
+        void Hide();
+        void MoveAndResize(Windows.Graphics.RectInt32 rect);
         static Windows.UI.Content.DesktopPopupSiteBridge Create(Windows.UI.Content.ContentIsland parent);
     };
 }
@@ -162,6 +173,7 @@ namespace Windows.UI.Input
         event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputPointerSource, Windows.UI.Input.PointerEventArgs> PointerWheelChanged;
         static Windows.UI.Input.InputPointerSource GetForIsland(Windows.UI.Content.ContentIsland island);
     };
+    interface IInputPointerSourceStatics2 { Windows.UI.Input.InputPointerSource GetForVisual(Windows.UI.Composition.Visual visual); void RemoveForVisual(Windows.UI.Composition.Visual visual); };
     interface IInputPointerSource2
     {
         Windows.UI.Input.InputPointerActivationBehavior ActivationBehavior;
@@ -206,7 +218,8 @@ namespace Windows.UI.Input
         Windows.UI.Input.FocusNavigationResult DepartFocus(Windows.UI.Input.FocusNavigationRequest request);
         event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputFocusController, Windows.UI.Input.FocusNavigationRequestEventArgs> NavigateFocusRequested;
     };
-    runtimeclass InputFocusController : Windows.UI.Input.InputObject, Windows.UI.Input.IInputFocusController2
+    interface IInputFocusController3 { Boolean ShouldShowKeyboardCues{ get; }; };
+    runtimeclass InputFocusController : Windows.UI.Input.InputObject, Windows.UI.Input.IInputFocusController3, Windows.UI.Input.IInputFocusController2
     {
         Boolean HasFocus{ get; };
         Boolean TrySetFocus();
@@ -215,6 +228,7 @@ namespace Windows.UI.Input
         static Windows.UI.Input.InputFocusController GetForIsland(Windows.UI.Content.ContentIsland island);
     };
     [default_interface] runtimeclass InputActivationListenerActivationChangedEventArgs { };
+    interface IInputActivationListenerStatics { };
     interface IInputActivationListenerStatics2 { Windows.UI.Input.InputActivationListener GetForIsland(Windows.UI.Content.ContentIsland island); };
     runtimeclass InputActivationListener : Windows.UI.Input.InputObject
     {
@@ -290,6 +304,12 @@ namespace Windows.UI.Input.DragDrop
 namespace Windows.UI.Windowing
 {
     enum AppWindowPresenterKind { Default, CompactOverlay, FullScreen, Overlapped };
+    enum DisplayAreaFallback { None, Primary, Nearest };
+    runtimeclass DisplayArea
+    {
+        Windows.Graphics.RectInt32 WorkArea{ get; };
+        static Windows.UI.Windowing.DisplayArea GetFromRect(Windows.Graphics.RectInt32 rect, Windows.UI.Windowing.DisplayAreaFallback fallback);
+    };
     enum OverlappedPresenterState { Maximized, Minimized, Restored };
     [default_interface] unsealed runtimeclass AppWindowPresenter { Windows.UI.Windowing.AppWindowPresenterKind Kind{ get; }; };
     interface IOverlappedPresenter3
@@ -350,6 +370,7 @@ namespace Microsoft.Windows.ApplicationModel.Resources
         Microsoft.Windows.ApplicationModel.Resources.ResourceCandidateKind Kind{ get; };
         Windows.Foundation.Collections.IMapView<String, String> QualifierValues{ get; };
     };
+    interface IResourceCandidate2 { Windows.Foundation.IMemoryBuffer ValueAsMemoryBuffer(); };
     runtimeclass ResourceMap
     {
         UInt32 ResourceCount{ get; };
@@ -370,4 +391,18 @@ namespace Microsoft.Windows.ApplicationModel.Resources
         event Windows.Foundation.TypedEventHandler<Object, Microsoft.Windows.ApplicationModel.Resources.ResourceNotFoundEventArgs> ResourceNotFound;
     };
     runtimeclass ResourceManager : [default] Microsoft.Windows.ApplicationModel.Resources.IResourceManager { ResourceManager(); ResourceManager(String fileName); };
+}
+
+namespace Windows.UI
+{
+    // who can be closed, and tells it: the first event is for the program, the second for the toolkit
+    delegate void ClosableNotifierHandler();
+    interface IClosableNotifier
+    {
+        Boolean IsClosed{ get; };
+        event Windows.UI.ClosableNotifierHandler Closed;
+        event Windows.UI.ClosableNotifierHandler FrameworkClosed;
+    };
+    // nobody has this one: it makes widl write down generic types that only the core's tables name
+    interface INisseNamed { Windows.Foundation.IReference<Windows.Foundation.Numerics.Quaternion> Turn{ get; }; };
 }

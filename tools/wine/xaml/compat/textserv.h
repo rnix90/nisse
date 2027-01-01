@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // textserv.h: the engine's description of the edit control without a window, and the parts of Microsoft's reference it lacks (N-927t)
 #pragma once
+#ifndef S_MSG_KEY_IGNORED
+#define S_MSG_KEY_IGNORED MAKE_SCODE(SEVERITY_SUCCESS, FACILITY_ITF, 0x201)
+#endif
 #include <windows.h>
 #include <richedit.h>
 #include <d2d1.h>
@@ -33,7 +36,7 @@ struct CHANGENOTIFY { DWORD dwChangeType; void *pvCookieData; };
 // how a screen reader gets at the edit control; the first number is the one the core itself gives, the others are nisse's own
 #include <uiautomation.h>
 MIDL_INTERFACE("983e572d-20cd-460b-9104-83111592dd10") IRicheditWindowlessAccessibility : public IUnknown {
-    virtual HRESULT STDMETHODCALLTYPE CreateProvider(IRawElementProviderWindowlessSite *site, IRawElementProviderSimple **provider) = 0;
+    virtual HRESULT STDMETHODCALLTYPE CreateProvider(IRawElementProviderWindowlessSite *site, ::IRawElementProviderSimple **provider) = 0;
 };
 MIDL_INTERFACE("6a5d2f0e-7f0c-4a55-9b42-2f3c1f6d9a7a") IRichEditUiaInformation : public IUnknown {
     virtual HRESULT STDMETHODCALLTYPE GetBoundaryRectangle(UiaRect *rect) = 0;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// wrl.cpp: does nisse's WRL do what Microsoft's reference says? (N-927t) Build: clang++ -fms-extensions -Icompat tests/wrl.cpp -lruntimeobject -lole32 -luuid
+// wrl.cpp: does nisse's WRL do what Microsoft's reference says? (N-927t) Build: clang++ -fms-extensions -Icompat -IWORK/winc tests/wrl.cpp -lruntimeobject -lole32 -luuid
 #include <wrl.h>
 #include <stdio.h>
 #include <string>
@@ -63,6 +63,8 @@ int main()
         OK(r->GetIids(&count, &ids) == S_OK && count == 1 && ids[0] == __uuidof(IRt)); CoTaskMemFree(ids);
         OK(Has<IHid>(r.Get()) && Has<IOne>(r.Get()) && Has<IInspectable>(r.Get()));
         OK(AsWeak(r.Get(), &w) == S_OK && w.As(&back) == S_OK && back.Get() == r.Get());
+        WeakRef v; ComPtr<IRt> asked; OK(r.AsWeak(&v) == S_OK && v.Get() == w.Get() && v->Resolve<IRt>(&asked) == S_OK && asked.Get() == r.Get());     // needs prepare.py's client.h and weakreference.h
+        asked = nullptr; back = nullptr; OK(r->GetRefCount() == 1 && r->InternalAddRef() == 2 && r->InternalRelease() == 1 && r->GetRefCount() == 1);
         back = nullptr; r = nullptr; OK(w.As(&back) == S_OK && !back);
         ComPtr<IActivationFactory> f; ComPtr<IInspectable> made; Wrappers::HString id; id.Set(L"Nisse.Rt");
         OK(Module<InProc>::GetModule().GetActivationFactory(id.Get(), f.GetAddressOf()) == S_OK && f->ActivateInstance(&made) == S_OK && Has<IRt>(made.Get()));

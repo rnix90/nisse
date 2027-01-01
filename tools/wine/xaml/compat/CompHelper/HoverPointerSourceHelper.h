@@ -8,5 +8,5 @@
 
 class HoverPointerSourceHelper {
 public:
-    template <typename Object> HRESULT CreateHoverPointerSource(ABI::Windows::UI::Composition::IVisual *, Object **source) noexcept { *source = nullptr; return E_NOTIMPL; }
+    HRESULT CreateHoverPointerSource(ABI::Windows::UI::Composition::IVisual *, ABI::Windows::UI::Composition::ICompositionObject **source) noexcept { *source = nullptr; return E_NOTIMPL; }
 };

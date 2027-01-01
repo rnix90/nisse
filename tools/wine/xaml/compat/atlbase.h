@@ -7,6 +7,7 @@
 
 namespace ATL {
 
+struct CComModule {};
 struct CComSingleThreadModel { static ULONG Up(LONG *n) noexcept { return ++*n; } static ULONG Down(LONG *n) noexcept { return --*n; } };
 struct CComMultiThreadModel { static ULONG Up(LONG *n) noexcept { return InterlockedIncrement(n); } static ULONG Down(LONG *n) noexcept { return InterlockedDecrement(n); } };
 

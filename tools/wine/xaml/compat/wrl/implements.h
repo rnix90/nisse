@@ -243,6 +243,10 @@ namespace Details {
             this->GoneWeak(); refs_ = -(LONG_MAX / 2);   // what its own end still takes and gives back does not end it twice
             delete this; return 0;
         }
+        // for classes that count themselves and end themselves
+        ULONG GetRefCount() const noexcept { return static_cast<ULONG>(refs_.load()); }
+        ULONG InternalAddRef() noexcept { return static_cast<ULONG>(++refs_); }
+        ULONG InternalRelease() noexcept { return static_cast<ULONG>(--refs_); }
         STDMETHOD(GetIids)(ULONG *count, IID **ids)
         {
             ULONG n = 0; *ids = nullptr; *count = 0; this->FillIids(nullptr, n);

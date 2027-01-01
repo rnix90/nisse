@@ -32,6 +32,40 @@
 #ifndef _MAX_ITOSTR_BASE10_COUNT
 #define _MAX_ITOSTR_BASE10_COUNT (1 + 10 + 1)
 #endif
+#ifndef _MAX_ULTOSTR_BASE10_COUNT
+#define _MAX_ULTOSTR_BASE10_COUNT (10 + 1)
+#endif
+#ifndef RO_E_ERROR_STRING_NOT_FOUND
+#define RO_E_ERROR_STRING_NOT_FOUND ((HRESULT)0x80000016L)
+#endif
+#ifndef INPUT_E_OUT_OF_ORDER
+#define INPUT_E_OUT_OF_ORDER ((HRESULT)0x80400000L)
+#endif
+#ifndef DCOMPOSITION_ERROR_SURFACE_BEING_RENDERED
+#define DCOMPOSITION_ERROR_SURFACE_BEING_RENDERED ((HRESULT)0x88980801L)
+#endif
+#ifndef FACILITY_WINCODEC_ERR
+#define FACILITY_WINCODEC_ERR 0x898
+#endif
+#ifndef APPLICATION_USER_MODEL_ID_MAX_LENGTH
+#define APPLICATION_USER_MODEL_ID_MAX_LENGTH 130
+#endif
+// which way up a photo is, in the numbers of the photo itself
+enum { PHOTO_ORIENTATION_NORMAL = 1, PHOTO_ORIENTATION_FLIPHORIZONTAL, PHOTO_ORIENTATION_ROTATE180, PHOTO_ORIENTATION_FLIPVERTICAL, PHOTO_ORIENTATION_TRANSPOSE, PHOTO_ORIENTATION_ROTATE270, PHOTO_ORIENTATION_TRANSVERSE, PHOTO_ORIENTATION_ROTATE90 };
+#ifndef DEVICEFAMILYINFOENUM_DESKTOP
+#define DEVICEFAMILYINFOENUM_DESKTOP 3
+#define DEVICEFAMILYINFOENUM_XBOX 5
+#define DEVICEFAMILYINFOENUM_SERVER 9
+#define DEVICEFAMILYINFOENUM_WINDOWS_CORE 0x10
+extern "C" NTSYSAPI void WINAPI RtlGetDeviceFamilyInfoEnum(ULONGLONG *version, DWORD *family, DWORD *form);
+extern "C" NTSYSAPI DWORD WINAPI RtlConvertDeviceFamilyInfoToString(DWORD *family_size, DWORD *form_size, WCHAR *family, WCHAR *form);
+#endif
+extern "C" WINBASEAPI BOOL WINAPI ImmDisableLegacyIME(void);
+// languages: the program's are Windows' own already, and a list of fonts for one is not kept ("not there" makes the core go on with the one language)
+inline HRESULT Mui_PropagateApplicationLanguages() noexcept { return S_OK; }
+inline HRESULT Mui_GetFontFallbackLanguageList(PCWSTR, size_t, PWSTR, size_t *needed) noexcept { *needed = 0; return E_NOTIMPL; }
+inline BOOL ContentPreTranslateMessage(const MSG *) noexcept { return FALSE; }
+template <typename Settings> inline HRESULT TextInputProxy_putInputSettings(IUnknown *, Settings) noexcept { return S_OK; }
 #define DWRITE_DECLARE_INTERFACE(id) DECLSPEC_UUID(id) DECLSPEC_NOVTABLE
 #define DX_DECLARE_INTERFACE(id) DECLSPEC_UUID(id) DECLSPEC_NOVTABLE
 #include <winmeta.h>
@@ -90,6 +124,10 @@ namespace ABI { namespace Windows { namespace Foundation { namespace Collections
 #include <restrictederrorinfo.h>
 #include <roerrorapi.h>
 #include <windows.media.mediaproperties.h>
+#include <oleauto.h>
+inline void RoClearError() noexcept { SetErrorInfo(0, nullptr); }
+MIDL_INTERFACE("cbe53fb5-f967-4258-8d34-42f5e25833de") ILanguageExceptionStackBackTrace : public IUnknown { virtual HRESULT STDMETHODCALLTYPE GetStackBackTrace(ULONG most, UINT_PTR *frames, ULONG *count) = 0; };
+__CRT_UUID_DECL(ILanguageExceptionStackBackTrace, 0xcbe53fb5, 0xf967, 0x4258, 0x8d, 0x34, 0x42, 0xf5, 0xe2, 0x58, 0x33, 0xde)
 inline BOOL RoTransformError(HRESULT, HRESULT now, HSTRING text) noexcept { return RoOriginateError(now, text); }
 #include <windows.applicationmodel.datatransfer.dragdrop.core.h>
 #include <roapi.h>
@@ -134,8 +172,30 @@ template <typename F> inline auto NisseVector(const F &from) noexcept
 }
 namespace ABI { namespace Windows { namespace Foundation {
 namespace Collections { using __FIVectorView_1_HSTRING_t = IVectorView<HSTRING>; using __FIIterable_1_HSTRING_t = IIterable<HSTRING>; }
+inline HRESULT Initialize(RO_INIT_TYPE type) noexcept { return RoInitialize(type); }
+namespace Diagnostics { enum { UseSetErrorInfo = 4, SuppressSetErrorInfo = 8 }; inline HRESULT GetErrorReportingFlags(UINT32 *flags) noexcept { return RoGetErrorReportingFlags(flags); } }
 namespace Diagnostics { inline BOOL OriginateError(HRESULT error, UINT length, PCWSTR text) noexcept { return RoOriginateErrorW(error, length, text); } }
 } } }
+namespace ABI { namespace Windows { namespace UI {
+inline HRESULT GetWindowIdFromWindow(HWND window, WindowId *id) noexcept { if (!window) return E_INVALIDARG; id->Value = reinterpret_cast<UINT_PTR>(window); return S_OK; }
+inline HRESULT GetWindowFromWindowId(WindowId id, HWND *window) noexcept { *window = reinterpret_cast<HWND>(static_cast<UINT_PTR>(id.Value)); return *window ? S_OK : E_INVALIDARG; }
+} } }
+#include <dispatcherqueue.h>
+inline HRESULT NisseQueueOnThisThread(ABI::Windows::System::IDispatcherQueueController **queue) noexcept
+{
+    DispatcherQueueOptions options = {sizeof(options), DQTYPE_THREAD_CURRENT, DQTAT_COM_NONE}; return CreateDispatcherQueueController(options, queue);
+}
+inline HRESULT NisseShutDownQueue(ABI::Windows::System::IDispatcherQueueController *queue) noexcept
+{
+    ABI::Windows::Foundation::IAsyncAction *end = nullptr; HRESULT hr = queue->ShutdownQueueAsync(&end); if (FAILED(hr)) return hr;
+    IAsyncInfo *how = nullptr; hr = end->QueryInterface(__uuidof(IAsyncInfo), reinterpret_cast<void **>(&how)); end->Release(); if (FAILED(hr)) return hr;
+    AsyncStatus now = AsyncStatus::Started; MSG message;
+    while (SUCCEEDED(hr = how->get_Status(&now)) && now == AsyncStatus::Started) {
+        if (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&message); DispatchMessageW(&message); } else MsgWaitForMultipleObjectsEx(0, nullptr, 50, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+    }
+    if (SUCCEEDED(hr) && now == AsyncStatus::Error) how->get_ErrorCode(&hr);
+    how->Release(); return hr;
+}
 #ifndef DEVICE_NOTIFY_CALLBACK
 #define DEVICE_NOTIFY_CALLBACK 2
 typedef ULONG CALLBACK DEVICE_NOTIFY_CALLBACK_ROUTINE(PVOID context, ULONG type, PVOID setting);
@@ -166,4 +226,7 @@ template <class K, class V> using MapChangedEventHandler = IMapChangedEventHandl
 namespace ABI { namespace Windows { namespace Foundation { using ::AsyncStatus; using ::IAsyncInfo; } } }
 extern const __declspec(selectany) WCHAR InterfaceName_Windows_Foundation_IAsyncAction[] = L"Windows.Foundation.IAsyncAction";
 extern const __declspec(selectany) WCHAR InterfaceName_Windows_UI_Xaml_Controls_ILayoutDataInfoProvider[] = L"Windows.UI.Xaml.Controls.ILayoutDataInfoProvider";
+// the descriptions set their own number again
+#undef WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION
+#define WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION 0x130000
 #endif

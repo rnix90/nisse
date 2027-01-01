@@ -2,6 +2,9 @@
 // directmanipulation.h: the engine's description, and what Microsoft's reference documents beyond it (N-927t). The numbers
 // of the added interfaces are nisse's own: the toolkit asks only nisse's engine for them.
 #pragma once
+// who touches when nobody does: the keys, and the mouse
+#define DIRECTMANIPULATION_KEYBOARDFOCUS 0xfffffffe
+#define DIRECTMANIPULATION_MOUSEFOCUS 0xfffffffd
 #include_next <directmanipulation.h>
 
 typedef enum DIRECTMANIPULATION_DRAG_DROP_STATUS {

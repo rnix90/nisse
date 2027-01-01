@@ -39,6 +39,34 @@ FIXES = [
     (P + "components/ExtMetadataProvider/XamlTypeInfoProvider.h", "#if _MSC_VER >= 1900", "#if 1", 1),
     (P + "win/shared/UIAWrapper.cpp", "ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading", "static_cast<ProviderOptions>(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading)", 1),
     friend("LoadMoreItemsOperation", "ListViewBase_Partial.h"),
+    friend("ItemsControl", "ItemCollection_Partial.h"), friend("ListViewBase", "incrementalloading.h"),
+    (P + "components/xamlDiagnostics/inc/RuntimeObjectCache.h", "    class RuntimeApplication;\n", "    class RuntimeApplication;\n    class RuntimeElement;\n", 1),
+    (P + "core/inc/rendertargetbitmapmgr.h", "class CRenderTargetBitmap;\n", "class CRenderTargetBitmap;\nclass HWWalk;\n", 1),
+    (P + "core/text/RichTextServices/TextFormatter/TextCollapsingCharacters.cpp", "using namespace RichTextServices::Internal;\n", "", 1),
+    # only the library of Microsoft's compiler has this
+    (P + "common/stdlib.cpp", "    _Prhand _Raise_handler = 0;", "", 1),
+    (P + "components/imaging/ImageCache.cpp", "GetBuffer(), m_State);", "GetBuffer(), static_cast<uint32_t>(m_State));", None),
+    (P + "components/transforms/XamlLocalTransformBuilder.cpp", "normalize(rotationAxis)", "normalize(reinterpret_cast<const wfn_::float3 &>(rotationAxis))", 1),
+    (P + "components/inputpane/FrameworkInputPaneOneCore.cpp", "ABI::Windows::UI::ViewManagement::IID_IInputPane", "__uuidof(ABI::Windows::UI::ViewManagement::IInputPane)", None),
+    (P + "core/native/text/Controls/TextContextMenuCommandHandler.cpp", "wup::IID_IUICommandInvokedHandler", "__uuidof(wup::IUICommandInvokedHandler)", None),
+    (P + "core/text/common/textrangeadapter.cpp", re.compile(r"SetEnum\(TextDecorationLineStyle_"), "SetEnum(UIAXcp::TextDecorationLineStyle_", 2),
+    (P + "win/shared/UIAWindow.cpp", "= ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading;", "= static_cast<ProviderOptions>(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading);", 1),
+    # all classes in one file: what the words of the screen readers mean has to be known before UIAXcp has the same ones
+    (P + "dxaml/lib/winrtgeneratedclasses/Aggregate.g.cpp", '#include "precomp.h"\n', '#include "precomp.h"\n#include <uiautomation.h>\n', 1),
+    # a struct comes back by way of a pointer the caller gives, and mingw-w64's headers say so
+    *[(P + "core/native/text/Controls/" + f, re.compile(r"virtual (D2D1_\w+) __stdcall (GetSize|GetPixelSize|GetPixelFormat|GetColor)\(\) const;"), r"virtual \1 *__stdcall \2(\1 *to) const { *to = \2(); return to; }\n    \1 __stdcall \2() const;", n)
+      for f, n in (("HWRenderTarget.h", 3), ("HwTextBitmap.h", 3), ("HWSolidColorBrush.h", 1))],
+    # Windows 11 24H2 can make keys of what a gamepad sends; Wine cannot, and the core says itself that a refusal is no error
+    (P + "dxaml/lib/DXamlCoreLightup.cpp", re.compile(r"static_assert\(\n    WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION >= 0x130000,.*?\);\n", re.S), "", 1),
+    (P + "dxaml/lib/DXamlCoreLightup.cpp", re.compile(r"(DirectUI::EnableGamepadKeyRouting\(\)\n)\{.*?\n\}", re.S), r"\1{\n    return S_OK;\n}", 1),
+    # mingw-w64 has the newer factory already
+    (P + "inc/platformsdk-uplevel/dwrite_colr_paint_tree.h", re.compile(r"enum DWRITE_PAINT_FEATURE_LEVEL : INT32;\n(.*?)\nDWRITE_BEGIN_INTERFACE\(IDWriteFactory8.*?\n\};\n", re.S), "", 1),
+    (P + "inc/platformsdk-uplevel/dwrite_colr_paint_tree.h", "}; // interface ID2D1DeviceContext7", "}; // interface ID2D1DeviceContext7\n__CRT_UUID_DECL(ID2D1DeviceContext7, 0xec891cf7, 0x9b69, 0x4851, 0x9d, 0xef, 0x4e, 0x09, 0x15, 0x77, 0x1e, 0x62)", 1),
+    # a queue on this thread comes from a function in Windows, and ends by itself while the thread goes on reading its messages
+    (P + "dxaml/lib/DXamlCore.cpp", "dispatcherQueueControllerStatics->CreateOnCurrentThread(", "NisseQueueOnThisThread(", 1),
+    (P + "dxaml/lib/FrameworkApplication_Partial.cpp", "dispatcherQueueControllerStatics->CreateOnCurrentThread(", "NisseQueueOnThisThread(", 1),
+    (P + "dxaml/lib/FrameworkApplication_Partial.cpp", "msy::IDispatcherQueueController2>", "msy::IDispatcherQueueController>", 1),
+    (P + "dxaml/lib/FrameworkApplication_Partial.cpp", "dispatcherQueueController2->ShutdownQueue()", "NisseShutDownQueue(dispatcherQueueController2.Get())", 1),
     # the numbers of the text attributes are fixed and public; their long names are not in any free header
     (P + "win/shared/UIAWindow.cpp", re.compile(r"UiaLookupId\(AutomationIdentifierType_TextAttribute, &Text_(\w+)_Attribute_GUID\)"), r"UIA_\1AttributeId", None),
     # Windows.UI.Input says the same with other words

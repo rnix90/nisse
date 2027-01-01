@@ -13,6 +13,7 @@ public:
     IDCompositionSurfaceFactory *GetSurfaceFactory() const noexcept { return factory_.Get(); }
     HRESULT CreateSurfaceFactory(IUnknown *rendering) noexcept { return device_->CreateSurfaceFactory(rendering, factory_.ReleaseAndGetAddressOf()); }
     HRESULT CreateSurface(UINT width, UINT height, DXGI_FORMAT format, DXGI_ALPHA_MODE alpha, bool /* alone */, IDCompositionSurface **surface) noexcept { *surface = nullptr; return factory_ ? factory_->CreateSurface(width, height, format, alpha, surface) : E_UNEXPECTED; }
+    HRESULT CreateSurface(IDCompositionSurfaceFactory *by, UINT width, UINT height, DXGI_FORMAT format, DXGI_ALPHA_MODE alpha, bool /* alone */, IDCompositionSurface **surface) noexcept { *surface = nullptr; return by ? by->CreateSurface(width, height, format, alpha, surface) : E_UNEXPECTED; }
     HRESULT CreateCompositionSurfaceForDCompositionSurface(IDCompositionSurface *inner, ABI::Windows::UI::Composition::ICompositionSurface **surface) noexcept
     {
         *surface = nullptr; Microsoft::WRL::ComPtr<INisseCompositor> by; HRESULT hr = device_.As(&by); return FAILED(hr) ? hr : by->WrapSurface(inner, surface);

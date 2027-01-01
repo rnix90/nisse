@@ -20,3 +20,10 @@ inline HRESULT InputSiteHelper::GetIslandInputSite(ABI::Windows::UI::Content::IC
 {
     *site = nullptr; return island ? island->QueryInterface(__uuidof(IIslandInputSite), reinterpret_cast<void **>(site)) : E_INVALIDARG;
 }
+namespace InputSiteHelper {
+inline bool GetUnderlyingInputWindowId(IIslandInputSite *site, ABI::Windows::UI::WindowId *id) noexcept
+{
+    HWND window = nullptr; if (FAILED(site->get_InputHwnd(&window)) || !window) return false;
+    id->Value = reinterpret_cast<UINT_PTR>(window); return true;
+}
+}

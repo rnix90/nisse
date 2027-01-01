@@ -82,3 +82,13 @@ MIDL_INTERFACE("6a5d2f0e-7f0c-4a55-9b42-2f3c1f6d9a7f") ITextPara2 : public IText
 };
 __CRT_UUID_DECL(ITextFont2, 0x6a5d2f0e, 0x7f0c, 0x4a55, 0x9b, 0x42, 0x2f, 0x3c, 0x1f, 0x6d, 0x9a, 0x7e)
 __CRT_UUID_DECL(ITextPara2, 0x6a5d2f0e, 0x7f0c, 0x4a55, 0x9b, 0x42, 0x2f, 0x3c, 0x1f, 0x6d, 0x9a, 0x7f)
+// what the core asks the edit window for; 0x2000 and 8 are public, the others nisse's own numbers, since nisse's edit window hears them
+#ifndef IMF_IMEUIINTEGRATION
+#define IMF_IMEUIINTEGRATION 0x2000
+#endif
+#define IMF_COPYPLAINTEXTONLY 0x40000000
+#define CFU_UNDERLINEIMEWAVE 0xe0
+enum { nisse_tomAllowFinalEOP = 8, nisse_tomCanUndo = 0x6e690001, nisse_tomCanRedo = 0x6e690002 };
+#define tomAllowFinalEOP nisse_tomAllowFinalEOP
+#define tomCanUndo nisse_tomCanUndo
+#define tomCanRedo nisse_tomCanRedo
