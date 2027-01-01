@@ -1,0 +1,37 @@
+a certificate
+  it has one, always the same: True True
+  its name: nisse test
+  its data: 1 True
+  made from it: CN=nisse test, O=nisse True True True
+  a copy: CN=nisse test, O=nisse True nisse test
+  in a store: True nisse test True
+  kept by another: nisse test True nisse test
+  a private key: False False
+with its key
+  it has one, always the same: True True
+  its name: nisse test
+  its data: 1 True
+  made from it: CN=nisse test, O=nisse True True True
+  a copy: CN=nisse test, O=nisse True nisse test
+  in a store: True nisse test True
+  kept by another: nisse test True nisse test
+  a private key: True True
+  the key by its handle: True True
+  the key for Windows: True True
+stores
+  from a handle: 1 CN=nisse test, O=nisse True 1 [] 0
+  another one in it: 1 1
+  out again: 0 0
+  closed: 0
+  its handle then: CryptographicException
+  the first is still there: 0 True
+  from nothing: ArgumentNullException
+  one with a name: True
+  not open: CryptographicException
+others
+  none: 0
+  from nothing: ArgumentException
+  after Reset: 0
+  checked by WCF: SecurityTokenValidationException
+  or only known: SecurityTokenValidationException
+  many: done

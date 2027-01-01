@@ -22,9 +22,10 @@ wpf='C:\Windows\Microsoft.NET\Framework64\v4.0.30319'
 for t in comevents lateiface pagenumbers pageend; do "$csc" -nologo -platform:x64 -r:System.Windows.Forms.dll -out:$t.exe "$(cygpath -w "$here/$t.cs")"; done
 "$csc" -nologo -platform:x64 -r:Microsoft.CSharp.dll -out:latebound.exe "$(cygpath -w "$here/latebound.cs")"
 # these say in their second comment what they are built with
-new="pipeservice services overlap counterset cfgread trust critical listen"
+new="pipeservice services overlap counterset cfgread trust critical listen certhandle"
 for t in $new; do read -ra ref <<< "$(sed -n 's|^// REF: ||p' "$here/$t.cs" | tr -d '\r')"; "$csc" -nologo -nowarn:612,618 -platform:x64 "${ref[@]}" -out:$t.exe "$(cygpath -w "$here/$t.cs")"; done
 "$csc" -nologo -platform:x86 -unsafe -out:critical32.exe "$(cygpath -w "$here/critical.cs")"
+"$csc" -nologo -platform:x86 -r:System.Core.dll -r:System.IdentityModel.dll -out:certhandle32.exe "$(cygpath -w "$here/certhandle.cs")"
 cp "$here/pipeservice.exe.config" .
 for t in refobj winrtref modlock sortversion impersonate remotecall oledb cultures nestedvariant sameid givenback webexternal messages; do echo "== $t"; "./$t.exe"; done
 for t in certchain reflect oldpage caret fields loaded latebound docmode location fits service evidence travel nodomain processes comevents lateiface pagenumbers pageend $new; do { [ $t = latebound ] && ./$t.exe page || ./$t.exe; } | tr -d '\r' | diff - "$here/$t.windows" && echo "$t: as in $t.windows"; done

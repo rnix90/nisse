@@ -1,0 +1,514 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: corlib, System: certificates and stores with handles of Windows.
+
+X509Certificate.Handle gave a pointer of Mono's own library for certificates. A program that hands it to crypt32.dll, as Microsoft's own WCF does,
+crashed there. On Windows it is now a certificate of crypt32.dll, made when it is first asked for and let go of with its object, with the private key
+in a container of its own that is deleted again. A certificate can also be made from such a handle, and a store from a store of Windows;
+both were refused before. X509Store.StoreHandle is the store that is open.
+
+Test: certhandle.cs in tools/wine/tests/net, with 32 and 64 bits.
+---
+--- /dev/null
++++ b/mono/mcs/class/System/System.Security.Cryptography.X509Certificates/WindowsCertificateStore.cs
+@@ -0,0 +1,95 @@
++//
++// WindowsCertificateStore.cs: a store of certificates that a program has from Windows, or gives to it (nisse, N-927t)
++//
++// SPDX-License-Identifier: MIT
++//
++using System.Runtime.InteropServices;
++
++namespace System.Security.Cryptography.X509Certificates
++{
++	sealed class WindowsCertificateStore : IDisposable
++	{
++		const int CERT_STORE_ADD_REPLACE_EXISTING_INHERIT_PROPERTIES = 5, CERT_FIND_EXISTING = 0xD0000, CERT_STORE_PROV_SYSTEM = 10;
++		const int CERT_SYSTEM_STORE_CURRENT_USER = 0x10000, CERT_SYSTEM_STORE_LOCAL_MACHINE = 0x20000, CERT_STORE_READONLY_FLAG = 0x8000, CERT_STORE_MAXIMUM_ALLOWED_FLAG = 0x1000;
++		const int ENCODINGS = 0x10001;
++
++		[DllImport ("crypt32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
++		static extern IntPtr CertOpenStore (IntPtr provider, int encoding, IntPtr cryptProv, int flags, string name);
++		[DllImport ("crypt32.dll", SetLastError = true)]
++		static extern IntPtr CertDuplicateStore (IntPtr store);
++		[DllImport ("crypt32.dll")]
++		static extern bool CertCloseStore (IntPtr store, int flags);
++		[DllImport ("crypt32.dll")]
++		static extern IntPtr CertEnumCertificatesInStore (IntPtr store, IntPtr last);
++		[DllImport ("crypt32.dll", SetLastError = true)]
++		static extern bool CertAddCertificateContextToStore (IntPtr store, IntPtr context, int disposition, IntPtr added);
++		[DllImport ("crypt32.dll")]
++		static extern IntPtr CertFindCertificateInStore (IntPtr store, int encoding, int flags, int what, IntPtr context, IntPtr last);
++		[DllImport ("crypt32.dll", SetLastError = true)]
++		static extern bool CertDeleteCertificateFromStore (IntPtr context);
++
++		IntPtr store;
++
++		internal IntPtr Handle => store;
++
++		internal WindowsCertificateStore (IntPtr handle)
++		{
++			store = CertDuplicateStore (handle);
++			if (store == IntPtr.Zero)
++				throw new CryptographicException (Marshal.GetLastWin32Error ());
++		}
++
++		internal WindowsCertificateStore (string name, StoreLocation location, bool readOnly)
++		{
++			int flags = (location == StoreLocation.LocalMachine ? CERT_SYSTEM_STORE_LOCAL_MACHINE : CERT_SYSTEM_STORE_CURRENT_USER) |
++				(readOnly ? CERT_STORE_READONLY_FLAG : CERT_STORE_MAXIMUM_ALLOWED_FLAG);
++			store = CertOpenStore ((IntPtr) CERT_STORE_PROV_SYSTEM, ENCODINGS, IntPtr.Zero, flags, name);
++			if (store == IntPtr.Zero)
++				throw new CryptographicException (Marshal.GetLastWin32Error ());
++		}
++
++		internal X509Certificate2Collection GetCertificates ()
++		{
++			var all = new X509Certificate2Collection ();
++			for (IntPtr c = CertEnumCertificatesInStore (store, IntPtr.Zero); c != IntPtr.Zero; c = CertEnumCertificatesInStore (store, c))
++				all.Add (new X509Certificate2 (c));
++			return all;
++		}
++
++		internal void Add (X509Certificate2 certificate)
++		{
++			bool good = CertAddCertificateContextToStore (store, certificate.Handle, CERT_STORE_ADD_REPLACE_EXISTING_INHERIT_PROPERTIES, IntPtr.Zero);
++			int error = good ? 0 : Marshal.GetLastWin32Error ();
++			GC.KeepAlive (certificate);
++			if (!good)
++				throw new CryptographicException (error);
++		}
++
++		internal void Remove (X509Certificate2 certificate)
++		{
++			IntPtr there = CertFindCertificateInStore (store, ENCODINGS, 0, CERT_FIND_EXISTING, certificate.Handle, IntPtr.Zero);
++			GC.KeepAlive (certificate);
++			// it is let go of also when it cannot be taken out
++			if (there != IntPtr.Zero && !CertDeleteCertificateFromStore (there))
++				throw new CryptographicException (Marshal.GetLastWin32Error ());
++		}
++
++		public void Dispose ()
++		{
++			Free ();
++			GC.SuppressFinalize (this);
++		}
++
++		~WindowsCertificateStore ()
++		{
++			Free ();
++		}
++
++		void Free ()
++		{
++			if (store != IntPtr.Zero)
++				CertCloseStore (store, 0);
++			store = IntPtr.Zero;
++		}
++	}
++}
+--- a/mono/mcs/class/System/System.Security.Cryptography.X509Certificates/X509Store.cs
++++ b/mono/mcs/class/System/System.Security.Cryptography.X509Certificates/X509Store.cs
+@@ -47,6 +47,8 @@ namespace System.Security.Cryptography.X509Certificates {
+ 		private X509Certificate2Collection list;
+ 		private OpenFlags _flags;
+ 		private MX.X509Store store;
++		private WindowsCertificateStore windows;	// of a program that came with a handle, or asked for one
++		private bool given;
+ 
+ 		// constructors
+ 
+@@ -101,13 +103,15 @@ namespace System.Security.Cryptography.X509Certificates {
+ 			_flags = openFlags;
+ 		}
+ 
+-		[MonoTODO ("Mono's stores are fully managed. All handles are invalid.")]
+ 		[SecurityPermission (SecurityAction.LinkDemand, UnmanagedCode=true)]
+ 		public X509Store (IntPtr storeHandle)
+ 		{
+ 			if (storeHandle == IntPtr.Zero)
+ 				throw new ArgumentNullException ("storeHandle");
+-			throw new CryptographicException ("Invalid handle.");
++			if (Environment.OSVersion.Platform != PlatformID.Win32NT)
++				throw new CryptographicException ("Invalid handle.");
++			windows = new WindowsCertificateStore (storeHandle);
++			given = true;
+ 		}
+ 
+ 		public X509Store (string storeName, StoreLocation storeLocation)
+@@ -123,6 +127,8 @@ namespace System.Security.Cryptography.X509Certificates {
+ 
+ 		public X509Certificate2Collection Certificates {
+ 			get {
++				if (given)
++					return windows.GetCertificates ();
+ 				if (list == null)
+ 					list = new X509Certificate2Collection ();
+ 				else if (store == null)
+@@ -150,7 +156,7 @@ namespace System.Security.Cryptography.X509Certificates {
+ 		}
+ 
+ 		public bool IsOpen {
+-			get { return (store != null); }
++			get { return (store != null || given); }
+ 		}
+ 
+ 		private bool IsReadOnly {
+@@ -161,9 +167,16 @@ namespace System.Security.Cryptography.X509Certificates {
+ 			get { return store; }
+ 		}
+ 
+-		[MonoTODO ("Mono's stores are fully managed. Always returns IntPtr.Zero.")]
+ 		public IntPtr StoreHandle {
+-			get { return IntPtr.Zero; }
++			get {
++				if (Environment.OSVersion.Platform != PlatformID.Win32NT)
++					return IntPtr.Zero;
++				if (!IsOpen)
++					throw new CryptographicException (Locale.GetText ("Store isn't opened."));
++				if (windows == null)
++					windows = new WindowsCertificateStore (_name, _location, IsReadOnly);
++				return windows.Handle;
++			}
+ 		}
+ 
+ 		// methods
+@@ -174,6 +187,10 @@ namespace System.Security.Cryptography.X509Certificates {
+ 				throw new ArgumentNullException ("certificate");
+ 			if (!IsOpen)
+ 				throw new CryptographicException (Locale.GetText ("Store isn't opened."));
++			if (given) {
++				windows.Add (certificate);
++				return;
++			}
+ 			if (IsReadOnly)
+ 				throw new CryptographicException (Locale.GetText ("Store is read-only."));
+ 
+@@ -198,6 +215,11 @@ namespace System.Security.Cryptography.X509Certificates {
+ 
+ 			if (!IsOpen)
+ 				throw new CryptographicException (Locale.GetText ("Store isn't opened."));
++			if (given) {
++				foreach (X509Certificate2 certificate in certificates)
++					windows.Add (certificate);
++				return;
++			}
+ 			if (IsReadOnly)
+ 				throw new CryptographicException (Locale.GetText ("Store is read-only."));
+ 
+@@ -220,6 +242,9 @@ namespace System.Security.Cryptography.X509Certificates {
+ 				store.Close ();
+ 				store = null;
+ 			}
++			windows?.Dispose ();
++			windows = null;
++			given = false;
+ 			if (list != null)
+ 				list.Clear ();
+ 		}
+@@ -265,6 +290,10 @@ namespace System.Security.Cryptography.X509Certificates {
+ 				throw new ArgumentNullException ("certificate");
+ 			if (!IsOpen)
+ 				throw new CryptographicException (Locale.GetText ("Store isn't opened."));
++			if (given) {
++				windows.Remove (certificate);
++				return;
++			}
+ 
+ 			if (!Exists (certificate))
+ 				return;
+@@ -291,6 +320,11 @@ namespace System.Security.Cryptography.X509Certificates {
+ 
+ 			if (!IsOpen)
+ 				throw new CryptographicException (Locale.GetText ("Store isn't opened."));
++			if (given) {
++				foreach (X509Certificate2 certificate in certificates)
++					windows.Remove (certificate);
++				return;
++			}
+ 
+ 			bool delete = false;
+ 			foreach (X509Certificate2 certificate in certificates) {
+--- a/mono/mcs/class/System/common.sources
++++ b/mono/mcs/class/System/common.sources
+@@ -183,6 +183,7 @@ System.Security.Cryptography.X509Certificates/X509KeyUsageExtension.cs
+ ../../../external/corefx/src/System.Security.Cryptography.X509Certificates/src/System/Security/Cryptography/X509Certificates/X509RevocationFlag.cs
+ ../../../external/corefx/src/System.Security.Cryptography.X509Certificates/src/System/Security/Cryptography/X509Certificates/X509RevocationMode.cs
+ System.Security.Cryptography.X509Certificates/X509Store.cs
++System.Security.Cryptography.X509Certificates/WindowsCertificateStore.cs
+ System.Security.Cryptography.X509Certificates/X509SubjectKeyIdentifierExtension.cs
+ ../../../external/corefx/src/System.Security.Cryptography.X509Certificates/src/System/Security/Cryptography/X509Certificates/X509SubjectKeyIdentifierHashAlgorithm.cs
+ ../../../external/corefx/src/System.Security.Cryptography.X509Certificates/src/System/Security/Cryptography/X509Certificates/X509VerificationFlags.cs
+--- /dev/null
++++ b/mono/mcs/class/corlib/System.Security.Cryptography.X509Certificates/WindowsCertificate.cs
+@@ -0,0 +1,200 @@
++//
++// WindowsCertificate.cs: the handle of a certificate for the libraries of Windows (nisse, N-927t)
++//
++// A program may give X509Certificate.Handle to crypt32.dll and to all that uses it. Mono's own handles are those of its
++// own library, so a certificate of Windows is made when a program asks for one.
++//
++// SPDX-License-Identifier: MIT
++//
++using System.Runtime.InteropServices;
++using Microsoft.Win32.SafeHandles;
++using Mono.Security.Cryptography;
++
++namespace System.Security.Cryptography.X509Certificates
++{
++	sealed class WindowsCertificate : IDisposable
++	{
++		[StructLayout (LayoutKind.Sequential)]
++		struct CERT_CONTEXT
++		{
++			public int encoding;
++			public IntPtr data;
++			public int size;
++			public IntPtr info;
++			public IntPtr store;
++		}
++
++		[StructLayout (LayoutKind.Sequential, CharSet = CharSet.Unicode)]
++		struct CRYPT_KEY_PROV_INFO
++		{
++			public string container;
++			public string provider;
++			public int type;
++			public int flags;
++			public int count;
++			public IntPtr parameters;
++			public int spec;
++		}
++
++		const int X509_ASN_ENCODING = 1, CERT_KEY_PROV_INFO_PROP_ID = 2, PROV_RSA_AES = 24, AT_KEYEXCHANGE = 1, PRIVATEKEYBLOB = 7;
++		const int CRYPT_NEWKEYSET = 8, CRYPT_DELETEKEYSET = 0x10, CRYPT_SILENT = 0x40, CRYPT_EXPORTABLE = 1;
++
++		[DllImport ("crypt32.dll", SetLastError = true)]
++		static extern IntPtr CertCreateCertificateContext (int encoding, byte[] data, int size);
++		[DllImport ("crypt32.dll")]
++		static extern IntPtr CertDuplicateCertificateContext (IntPtr context);
++		[DllImport ("crypt32.dll")]
++		static extern bool CertFreeCertificateContext (IntPtr context);
++		[DllImport ("crypt32.dll")]
++		static extern bool CertSetCertificateContextProperty (IntPtr context, int id, int flags, ref CRYPT_KEY_PROV_INFO info);
++		[DllImport ("crypt32.dll")]
++		static extern bool CertGetCertificateContextProperty (IntPtr context, int id, IntPtr data, ref int size);
++		[DllImport ("crypt32.dll")]
++		static extern bool CryptAcquireCertificatePrivateKey (IntPtr context, int flags, IntPtr parameters, out IntPtr provider, out int spec, out bool free);
++		[DllImport ("advapi32.dll", CharSet = CharSet.Unicode)]
++		static extern bool CryptAcquireContextW (out IntPtr provider, string container, string name, int type, int flags);
++		[DllImport ("advapi32.dll")]
++		static extern bool CryptReleaseContext (IntPtr provider, int flags);
++		[DllImport ("advapi32.dll")]
++		static extern bool CryptImportKey (IntPtr provider, byte[] data, int size, IntPtr with, int flags, out IntPtr key);
++		[DllImport ("advapi32.dll")]
++		static extern bool CryptGetUserKey (IntPtr provider, int spec, out IntPtr key);
++		[DllImport ("advapi32.dll")]
++		static extern bool CryptExportKey (IntPtr key, IntPtr with, int type, int flags, byte[] data, ref int size);
++		[DllImport ("advapi32.dll")]
++		static extern bool CryptDestroyKey (IntPtr key);
++
++		IntPtr context;
++		string container;
++
++		internal static bool IsSupported => Environment.OSVersion.Platform == PlatformID.Win32NT;
++
++		internal IntPtr Handle => context;
++
++		// of a certificate of Mono's
++		internal WindowsCertificate (X509CertificateImpl impl)
++		{
++			byte[] data = impl.RawData;
++			context = CertCreateCertificateContext (X509_ASN_ENCODING, data, data.Length);
++			if (context == IntPtr.Zero)
++				throw new CryptographicException (Marshal.GetLastWin32Error ());
++			if (impl.HasPrivateKey)
++				AddKey (impl);
++		}
++
++		// another one of a certificate that came from Windows
++		internal WindowsCertificate (IntPtr handle)
++		{
++			context = CertDuplicateCertificateContext (handle);
++		}
++
++		// The one that has a key container of its own takes that along when it goes, so it is not shared.
++		internal WindowsCertificate Copy ()
++		{
++			return container == null ? new WindowsCertificate (context) : null;
++		}
++
++		// Windows looks for a key in a container, which has a name; this one is there as long as the certificate is, as on Windows.
++		void AddKey (X509CertificateImpl impl)
++		{
++			byte[] blob;
++			try {
++				using (RSA rsa = impl.GetRSAPrivateKey ()) {
++					if (rsa == null)
++						return;
++					blob = CryptoConvert.ToCapiPrivateKeyBlob (rsa);
++					// a key for signing and for exchange, which TLS wants: CALG_RSA_KEYX and not CALG_RSA_SIGN
++					blob [5] = 0xA4;
++				}
++			} catch (CryptographicException) {
++				return;
++			}
++			string name = Guid.NewGuid ().ToString ();
++			IntPtr provider, key;
++			if (!CryptAcquireContextW (out provider, name, null, PROV_RSA_AES, CRYPT_NEWKEYSET | CRYPT_SILENT)) {
++				Array.Clear (blob, 0, blob.Length);
++				return;
++			}
++			container = name;
++			bool good = CryptImportKey (provider, blob, blob.Length, IntPtr.Zero, CRYPT_EXPORTABLE, out key);
++			Array.Clear (blob, 0, blob.Length);
++			if (good)
++				CryptDestroyKey (key);
++			CryptReleaseContext (provider, 0);
++			if (good) {
++				var info = new CRYPT_KEY_PROV_INFO { container = name, type = PROV_RSA_AES, spec = AT_KEYEXCHANGE };
++				CertSetCertificateContextProperty (context, CERT_KEY_PROV_INFO_PROP_ID, 0, ref info);
++			}
++		}
++
++		internal X509CertificateImpl Import ()
++		{
++			var c = (CERT_CONTEXT) Marshal.PtrToStructure (context, typeof (CERT_CONTEXT));
++			var data = new byte [c.size];
++			Marshal.Copy (c.data, data, 0, c.size);
++			X509CertificateImpl impl;
++			using (var none = new SafePasswordHandle ((string) null))
++				impl = X509Helper.Import (data, none, X509KeyStorageFlags.DefaultKeySet);
++			using (RSA key = GetKey ()) {
++				if (key == null)
++					return impl;
++				using (impl)
++					return impl.CopyWithPrivateKey (key);
++			}
++		}
++
++		// A key that may not be exported stays with Windows, and only its libraries can use it.
++		RSA GetKey ()
++		{
++			int size = 0, spec;
++			IntPtr provider, key;
++			bool free;
++			if (!CertGetCertificateContextProperty (context, CERT_KEY_PROV_INFO_PROP_ID, IntPtr.Zero, ref size) ||
++			    !CryptAcquireCertificatePrivateKey (context, CRYPT_SILENT, IntPtr.Zero, out provider, out spec, out free))
++				return null;
++			byte[] blob = null;
++			try {
++				if (!CryptGetUserKey (provider, spec, out key))
++					return null;
++				size = 0;
++				if (CryptExportKey (key, IntPtr.Zero, PRIVATEKEYBLOB, 0, null, ref size)) {
++					blob = new byte [size];
++					if (!CryptExportKey (key, IntPtr.Zero, PRIVATEKEYBLOB, 0, blob, ref size))
++						blob = null;
++				}
++				CryptDestroyKey (key);
++				return blob == null ? null : CryptoConvert.FromCapiPrivateKeyBlob (blob);
++			} catch (CryptographicException) {
++				return null;
++			} finally {
++				if (blob != null)
++					Array.Clear (blob, 0, blob.Length);
++				if (free)
++					CryptReleaseContext (provider, 0);
++			}
++		}
++
++		public void Dispose ()
++		{
++			Free ();
++			GC.SuppressFinalize (this);
++		}
++
++		~WindowsCertificate ()
++		{
++			Free ();
++		}
++
++		void Free ()
++		{
++			if (context != IntPtr.Zero)
++				CertFreeCertificateContext (context);
++			context = IntPtr.Zero;
++			if (container != null) {
++				IntPtr provider;
++				CryptAcquireContextW (out provider, container, null, PROV_RSA_AES, CRYPT_DELETEKEYSET | CRYPT_SILENT);
++			}
++			container = null;
++		}
++	}
++}
+--- a/mono/mcs/class/corlib/System.Security.Cryptography.X509Certificates/X509Certificate.cs
++++ b/mono/mcs/class/corlib/System.Security.Cryptography.X509Certificates/X509Certificate.cs
+@@ -54,6 +54,7 @@ namespace System.Security.Cryptography.X509Certificates
+ #region CoreFX Implementation
+ 
+ 		X509CertificateImpl impl;
++		WindowsCertificate windows;
+ 		volatile byte[] lazyCertHash;
+ 		volatile byte[] lazySerialNumber;
+ 		volatile string lazyIssuer;
+@@ -70,6 +71,8 @@ namespace System.Security.Cryptography.X509Certificates
+ 				impl.Dispose ();
+ 				impl = null;
+ 			}
++			windows?.Dispose ();
++			windows = null;
+ 
+ 			lazyCertHash = null;
+ 			lazyIssuer = null;
+@@ -132,7 +135,13 @@ namespace System.Security.Cryptography.X509Certificates
+ 
+ 		public X509Certificate (IntPtr handle)
+ 		{
+-			throw new PlatformNotSupportedException ("Initializing `X509Certificate` from native handle is not supported.");
++			if (!WindowsCertificate.IsSupported)
++				throw new PlatformNotSupportedException ("Initializing `X509Certificate` from native handle is not supported.");
++			if (handle == IntPtr.Zero)
++				throw new ArgumentException ("Invalid handle.", nameof (handle));
++
++			windows = new WindowsCertificate (handle);
++			impl = windows.Import ();
+ 		}
+ 
+ 		internal X509Certificate (X509CertificateImpl impl)
+@@ -188,6 +197,7 @@ namespace System.Security.Cryptography.X509Certificates
+ 				throw new ArgumentNullException (nameof (cert));
+ 
+ 			impl = X509Helper.InitFromCertificate (cert);
++			windows = cert.windows?.Copy ();
+ 		}
+ 
+ #endregion
+@@ -222,9 +232,16 @@ namespace System.Security.Cryptography.X509Certificates
+ 
+ 		public IntPtr Handle {
+ 			get {
+-				if (X509Helper.IsValid (impl))
++				if (!X509Helper.IsValid (impl))
++					return IntPtr.Zero;
++				if (!WindowsCertificate.IsSupported)
+ 					return impl.Handle;
+-				return IntPtr.Zero;
++				if (windows == null) {
++					var made = new WindowsCertificate (impl);
++					if (System.Threading.Interlocked.CompareExchange (ref windows, made, null) != null)
++						made.Dispose ();
++				}
++				return windows.Handle;
+ 			}
+ 		}
+ 
+--- a/mono/mcs/class/corlib/corlib.dll.sources
++++ b/mono/mcs/class/corlib/corlib.dll.sources
+@@ -710,6 +710,7 @@ System.Security.Cryptography/TripleDESCryptoServiceProvider.cs
+ System.Security.Cryptography.X509Certificates/X509Certificate.cs
+ System.Security.Cryptography.X509Certificates/X509CertificateImpl.cs
+ System.Security.Cryptography.X509Certificates/X509Helper.cs
++System.Security.Cryptography.X509Certificates/WindowsCertificate.cs
+ System.Security.Permissions/CodeAccessSecurityAttribute.cs
+ System.Security.Permissions/EnvironmentPermission.cs
+ System.Security.Permissions/EnvironmentPermissionAccess.cs
