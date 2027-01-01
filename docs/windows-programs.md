@@ -15,7 +15,7 @@ Read from the tables Windows itself reads to start a program (`tools/wine/asks.p
 | Fusion 360 | yes, 1.6 GB | 93,154 | 25 | has parts of AutoCAD in it (`acdb...`), so its fixes serve that too |
 | Logitech G Hub | yes, 68 MB | 4,479 | 8 | |
 | Razer Synapse | a small installer that fetches the rest | 896 | 2 | only that installer |
-| Corsair iCUE | a small installer that fetches the rest | not yet | | |
+| Corsair iCUE | a small installer that fetches the rest | version 4 from its whole package installs and opens (2027-01-01); the small installer not yet | | |
 | Nuendo | through Steinberg's download tool | not yet | | the program needs a license |
 | LabVIEW | through NI's package manager | not yet | | |
 | Tableau Desktop, Creative Cloud | the pages refuse a plain download | not yet | | |
@@ -64,7 +64,7 @@ way, in the test machine only: Fedora's Wine Mono was replaced by the one WineHQ
 | Logitech G Hub | installs, starts and shows its main page, "Connect Your Logitech Gear" (2026-12-30) | devices: the driver work (N-941); its helper crashed once (`WINDOWS-BUGS.md`, 7) |
 | Affinity | installs, starts, up to its sign-in | the account is next |
 | Power BI Desktop | works: numbers typed in, loaded, and a chart made of them (below) | nothing seen; signing in was not tried |
-| Corsair iCUE | its installer ends before it shows anything | gap 7 |
+| Corsair iCUE | its small installer ends before it shows anything; iCUE 4 itself works, without macros and not yet tried with a real device | gap 7 |
 | Creative Cloud | its installer runs and shows Adobe's page to sign in, with a QR code and a link (2026-12-30) | signing in, by Bert with a free account |
 | Tableau Desktop, AutoCAD, SolidWorks, ArcGIS Pro, Pro Tools | not started | no plain download, or an account first |
 

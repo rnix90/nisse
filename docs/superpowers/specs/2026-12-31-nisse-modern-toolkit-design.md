@@ -74,3 +74,16 @@ What it needed on the way, all for every program: overlapped calls (Mono 0023), 
 **2026-12-31, step 2, what is missing** (`tools/wine/xaml/missing_headers.py`). The 5,415 files of the core include 150 headers that are neither open nor in llvm-mingw. About a third are only the list of controls for phones.
 Those that matter are few: `Microsoft.UI.Composition` (23 files, and its helpers), `.Input` (10), `.Content` (8), `.Dispatching` and `.Windowing` (3 each), the core window (10), DirectManipulation (9) and resources (4).
 The old toolkit used the `Windows.UI` side of the same things, so these headers can point there.
+
+**2027-01-01, step 1, done: iCUE works.** The installer of iCUE 4.33.138 ends well (code 0, 93 seconds), its services run, and its window opens with the home page, the dashboard, profiles, sensors and the icon in the
+tray. What it still needed, all for every program:
+
+- Certificates that Windows' own libraries can read (Mono 0032), and services that start as on Windows: 30 seconds and not 10, side by side, after what they need (Wine 0071).
+- All 26 fields of the devices in WMI, where there were 6 (Wine 0072).
+- `Environment.UserInteractive`: Mono always said that a person had started the program, so the service waited for that person and never reported (Mono 0033). Many .NET services ask this.
+- A tree of devices that can be walked and has an end (Wine 0073); iCUE overflowed its stack in it.
+
+**About its drivers:** iCUE does not need `CorsairLLAccess64.sys` to open and be used. Without its drivers it says "Macro Execution Unavailable", and "Failed to open LLAccess library" in its log (most likely sensors and the
+lights of memory and mainboard). **Not tested:** a real device of Corsair; the test machine has none. So the toolkit is worth going on with for iCUE too.
+
+This was version 4 from its whole package. The small installer that Corsair offers now still needs the toolkit: steps 2 to 5.
