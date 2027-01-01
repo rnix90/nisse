@@ -84,6 +84,7 @@ tray. What it still needed, all for every program:
 - A tree of devices that can be walked and has an end (Wine 0073); iCUE overflowed its stack in it.
 
 **About its drivers:** iCUE does not need `CorsairLLAccess64.sys` to open and be used. Without its drivers it says "Macro Execution Unavailable", and "Failed to open LLAccess library" in its log (most likely sensors and the
-lights of memory and mainboard). **Not tested:** a real device of Corsair; the test machine has none. So the toolkit is worth going on with for iCUE too.
+lights of memory and mainboard). **Not tested:** a real device of Corsair; the test machine has none. So whether iCUE
+can steer a real device without them is not known; asked in `docs/planning/OVERNIGHT-QUESTIONS.md`, going on until answered, because the toolkit serves other programs as well.
 
 This was version 4 from its whole package. The small installer that Corsair offers now still needs the toolkit: steps 2 to 5.

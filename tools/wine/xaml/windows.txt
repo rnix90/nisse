@@ -1,0 +1,23 @@
+# Types of Windows that the toolkit's description names and Wine does not describe yet; describe.cs writes them (N-927t)
+Windows.ApplicationModel.Activation.CachedFileUpdaterActivatedEventArgs
+Windows.ApplicationModel.Activation.FileActivatedEventArgs
+Windows.ApplicationModel.Activation.FileOpenPickerActivatedEventArgs
+Windows.ApplicationModel.Activation.FileSavePickerActivatedEventArgs
+Windows.ApplicationModel.Activation.LaunchActivatedEventArgs
+Windows.ApplicationModel.Activation.SearchActivatedEventArgs
+Windows.ApplicationModel.Activation.ShareTargetActivatedEventArgs
+Windows.Graphics.Printing.IPrintDocumentSource
+Windows.Graphics.Printing.PrintTaskOptions
+Windows.Media.Casting.CastingSource
+Windows.Media.Playback.FailedMediaStreamKind
+Windows.Media.Playback.IMediaPlaybackSource
+Windows.Media.Playback.MediaPlaybackList
+Windows.UI.Input.HoldingState
+Windows.UI.Input.ManipulationDelta
+Windows.UI.Input.ManipulationVelocities
+Windows.UI.Text.FontStretch
+Windows.UI.Text.FontStyle
+Windows.UI.Text.FontWeight
+Windows.UI.Text.TextDecorations
+Windows.Graphics.Printing.PrintPageDescription
+Windows.UI.Text.RichEditTextDocument

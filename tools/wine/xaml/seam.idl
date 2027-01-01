@@ -1,0 +1,363 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// seam.idl: what the open core of WinUI stands on and nobody else describes (N-927t, steps 2 and 4).
+// Islands, the sources of input and the window of a program belong to parts of Microsoft's that are not open. These are nisse's own, made from what the open core calls and from the public
+// reference of the Windows App SDK. Nobody but nisse's toolkit sees them: their numbers are nisse's own, and only what the core uses is here. For midl3.py.
+
+namespace Windows.UI.Content
+{
+    enum ContentLayoutDirection { LeftToRight, RightToLeft };
+    enum ContentSizePolicy { None, ResizeContentToParentWindow, ResizeParentWindowToContent };
+    enum ContentAutomationOptions { None, FrameworkBased, FragmentBased };
+
+    runtimeclass ContentIslandStateChangedEventArgs
+    {
+        Boolean DidActualSizeChange{ get; };
+        Boolean DidLayoutDirectionChange{ get; };
+        Boolean DidRasterizationScaleChange{ get; };
+        Boolean DidSiteEnabledChange{ get; };
+        Boolean DidSiteVisibleChange{ get; };
+    };
+    runtimeclass ContentIslandAutomationProviderRequestedEventArgs { Object AutomationProvider; Boolean Handled; };
+    runtimeclass ContentEnvironmentSettingChangedEventArgs { String SettingName{ get; }; };
+    runtimeclass ContentEnvironmentStateChangedEventArgs { Boolean DidAppWindowIdChange{ get; }; Boolean DidDisplayIdChange{ get; }; Boolean DidDisplayScaleChange{ get; }; };
+
+    runtimeclass ContentCoordinateConverter
+    {
+        [method_name("ConvertScreenToLocalWithPoint")] Windows.Foundation.Point ConvertScreenToLocal(Windows.Graphics.PointInt32 screenPoint);
+        [method_name("ConvertScreenToLocalWithRect")] Windows.Foundation.Rect ConvertScreenToLocal(Windows.Graphics.RectInt32 screenRect);
+        [method_name("ConvertLocalToScreenWithPoint")] Windows.Graphics.PointInt32 ConvertLocalToScreen(Windows.Foundation.Point localPoint);
+        [method_name("ConvertLocalToScreenWithRect")] Windows.Graphics.RectInt32 ConvertLocalToScreen(Windows.Foundation.Rect localRect);
+        static Windows.UI.Content.ContentCoordinateConverter CreateForWindowId(Windows.UI.WindowId windowId);
+    };
+
+    runtimeclass ContentIslandEnvironment
+    {
+        Windows.UI.WindowId AppWindowId{ get; };
+        Windows.Graphics.DisplayId DisplayId{ get; };
+        Single DisplayScale{ get; };
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Content.ContentIslandEnvironment, Windows.UI.Content.ContentEnvironmentSettingChangedEventArgs> SettingChanged;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Content.ContentIslandEnvironment, Windows.UI.Content.ContentEnvironmentStateChangedEventArgs> StateChanged;
+    };
+
+    interface IContentIslandAutomation
+    {
+        Windows.UI.Content.ContentAutomationOptions AutomationOption;
+        Object FragmentRootAutomationProvider{ get; };
+        Object NextSiblingAutomationProvider{ get; };
+        Object ParentAutomationProvider{ get; };
+        Object PreviousSiblingAutomationProvider{ get; };
+    };
+
+    interface IContentIslandExperimental
+    {
+        Windows.UI.Composition.Visual Root;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Content.ContentIsland, Object> Connected;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Content.ContentIsland, Object> Disconnected;
+    };
+
+    // a picture with its own input, that can be put into a window
+    runtimeclass ContentIsland : Windows.Foundation.IClosable, Windows.UI.Content.IContentIslandAutomation, Windows.UI.Content.IContentIslandExperimental, Windows.UI.Composition.ICompositionSupportsSystemBackdrop
+    {
+        Windows.Foundation.Numerics.Vector2 ActualSize{ get; };
+        Windows.UI.Composition.Compositor Compositor{ get; };
+        Windows.UI.Content.ContentCoordinateConverter CoordinateConverter{ get; };
+        Windows.System.DispatcherQueue DispatcherQueue{ get; };
+        Windows.UI.Content.ContentIslandEnvironment Environment{ get; };
+        Boolean IsConnected{ get; };
+        Boolean IsSiteVisible{ get; };
+        Windows.UI.Content.ContentLayoutDirection LayoutDirection{ get; };
+        Single RasterizationScale{ get; };
+        Object GetAutomationHostProvider();
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Content.ContentIsland, Windows.UI.Content.ContentIslandAutomationProviderRequestedEventArgs> AutomationProviderRequested;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Content.ContentIsland, Windows.UI.Content.ContentIslandStateChangedEventArgs> StateChanged;
+        static Windows.UI.Content.ContentIsland Create(Windows.UI.Composition.Visual rootVisual);
+    };
+
+    interface IContentSiteBridge { Windows.Foundation.IReference<Windows.UI.Content.ContentLayoutDirection> LayoutDirectionOverride; };
+    interface IDesktopSiteBridge
+    {
+        Windows.UI.WindowId WindowId{ get; };
+        void Connect(Windows.UI.Content.ContentIsland island);
+        void Show();
+        void Hide();
+        void Enable();
+        void Disable();
+        void MoveAndResize(Windows.Graphics.RectInt32 rect);
+    };
+    // the window an island lies in
+    runtimeclass DesktopChildSiteBridge : Windows.Foundation.IClosable, Windows.UI.Content.IContentSiteBridge, Windows.UI.Content.IDesktopSiteBridge
+    {
+        Windows.UI.Content.ContentSizePolicy ResizePolicy;
+        static Windows.UI.Content.DesktopChildSiteBridge Create(Windows.UI.Composition.Compositor compositor, Windows.UI.WindowId parentWindowId);
+    };
+    [default_interface]
+    runtimeclass DesktopPopupSiteBridge : Windows.Foundation.IClosable, Windows.UI.Content.IContentSiteBridge, Windows.UI.Content.IDesktopSiteBridge
+    {
+        static Windows.UI.Content.DesktopPopupSiteBridge Create(Windows.UI.Content.ContentIsland parent);
+    };
+}
+
+namespace Windows.UI.Input
+{
+    [flags] enum InputPointerSourceDeviceKinds { None = 0, Touch = 1, Pen = 2, Mouse = 4 };
+    enum InputPointerActivationBehavior { Activate, NoActivate };
+    enum InputActivationState { None, Deactivated, Activated };
+    enum InputSystemCursorShape { Arrow, Cross, Hand, Help, IBeam, SizeAll, SizeNortheastSouthwest, SizeNorthSouth, SizeNorthwestSoutheast, SizeWestEast, UniversalNo, UpArrow, Wait, Pin, Person, AppStarting };
+    [flags] enum VirtualKeyStates { None = 0, Down = 1, Locked = 2 };
+    enum FocusNavigationReason { Programmatic, Restore, First, Last, Left, Up, Right, Down };
+    enum FocusNavigationResult { NotMoved, Moved, NoFocusableElements };
+    enum NonClientRegionKind { Close, Maximize, Minimize, Icon, Caption, TopBorder, LeftBorder, BottomBorder, RightBorder, Passthrough };
+    struct PhysicalKeyStatus { UInt32 RepeatCount; UInt32 ScanCode; Boolean IsExtendedKey; Boolean IsMenuKeyDown; Boolean WasKeyDown; Boolean IsKeyReleased; };
+    struct ProximityEvaluation { Int32 Score; Windows.Foundation.Point AdjustedPoint; };
+
+    [default_interface] unsealed runtimeclass InputObject { Windows.System.DispatcherQueue DispatcherQueue{ get; }; };
+    [default_interface] unsealed runtimeclass InputCursor : Windows.Foundation.IClosable { };
+    runtimeclass InputSystemCursor : Windows.UI.Input.InputCursor
+    {
+        Windows.UI.Input.InputSystemCursorShape CursorShape{ get; };
+        static Windows.UI.Input.InputSystemCursor Create(Windows.UI.Input.InputSystemCursorShape type);
+    };
+
+    runtimeclass PointerEventArgs
+    {
+        Windows.UI.Input.PointerPoint CurrentPoint{ get; };
+        Boolean Handled;
+        Windows.System.VirtualKeyModifiers KeyModifiers{ get; };
+        Windows.Foundation.Collections.IVector<Windows.UI.Input.PointerPoint> GetIntermediatePoints();
+        Windows.Foundation.Collections.IVector<Windows.UI.Input.PointerPoint> GetIntermediateTransformedPoints(Windows.UI.Input.IPointerPointTransform transform);
+    };
+    runtimeclass TouchHitTestingEventArgs
+    {
+        Windows.Foundation.Rect BoundingBox{ get; };
+        Boolean Handled;
+        Windows.Foundation.Point Point{ get; };
+        Windows.UI.Input.ProximityEvaluation ProximityEvaluation;
+        [method_name("EvaluateProximityToRect")] Windows.UI.Input.ProximityEvaluation EvaluateProximity(Windows.Foundation.Rect controlBoundingBox);
+        [method_name("EvaluateProximityToPolygon")] Windows.UI.Input.ProximityEvaluation EvaluateProximity(Windows.Foundation.Point[] controlVertices);
+    };
+    // what a pointer does over an island
+    runtimeclass InputPointerSource : Windows.UI.Input.InputObject, Windows.UI.Input.IInputPointerSource2
+    {
+        Windows.UI.Input.InputCursor Cursor;
+        Windows.UI.Input.InputPointerSourceDeviceKinds DeviceKinds{ get; };
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputPointerSource, Windows.UI.Input.PointerEventArgs> PointerCaptureLost;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputPointerSource, Windows.UI.Input.PointerEventArgs> PointerEntered;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputPointerSource, Windows.UI.Input.PointerEventArgs> PointerExited;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputPointerSource, Windows.UI.Input.PointerEventArgs> PointerMoved;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputPointerSource, Windows.UI.Input.PointerEventArgs> PointerPressed;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputPointerSource, Windows.UI.Input.PointerEventArgs> PointerReleased;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputPointerSource, Windows.UI.Input.PointerEventArgs> PointerRoutedAway;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputPointerSource, Windows.UI.Input.PointerEventArgs> PointerRoutedReleased;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputPointerSource, Windows.UI.Input.PointerEventArgs> PointerRoutedTo;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputPointerSource, Windows.UI.Input.PointerEventArgs> PointerWheelChanged;
+        static Windows.UI.Input.InputPointerSource GetForIsland(Windows.UI.Content.ContentIsland island);
+    };
+    interface IInputPointerSource2
+    {
+        Windows.UI.Input.InputPointerActivationBehavior ActivationBehavior;
+        Boolean TrySetDeviceKinds(Windows.UI.Input.InputPointerSourceDeviceKinds deviceKinds);
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputPointerSource, Windows.UI.Input.PointerEventArgs> DirectManipulationHitTest;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputPointerSource, Windows.UI.Input.TouchHitTestingEventArgs> TouchHitTesting;
+    };
+
+    runtimeclass KeyEventArgs { Boolean Handled; Windows.UI.Input.PhysicalKeyStatus KeyStatus{ get; }; UInt64 Timestamp{ get; }; Windows.System.VirtualKey VirtualKey{ get; }; };
+    runtimeclass CharacterReceivedEventArgs { Boolean Handled; UInt32 KeyCode{ get; }; Windows.UI.Input.PhysicalKeyStatus KeyStatus{ get; }; };
+    runtimeclass ContextMenuKeyEventArgs { Boolean Handled; };
+    interface IInputKeyboardSource2
+    {
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputKeyboardSource, Windows.UI.Input.CharacterReceivedEventArgs> CharacterReceived;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputKeyboardSource, Windows.UI.Input.ContextMenuKeyEventArgs> ContextMenuKey;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputKeyboardSource, Windows.UI.Input.KeyEventArgs> KeyDown;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputKeyboardSource, Windows.UI.Input.KeyEventArgs> KeyUp;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputKeyboardSource, Windows.UI.Input.KeyEventArgs> SystemKeyDown;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputKeyboardSource, Windows.UI.Input.KeyEventArgs> SystemKeyUp;
+        Windows.UI.Input.VirtualKeyStates GetCurrentKeyState(Windows.System.VirtualKey virtualKey);
+        Windows.UI.Input.VirtualKeyStates GetKeyState(Windows.System.VirtualKey virtualKey);
+    };
+    interface IInputKeyboardSourceStatics2 { Windows.UI.Input.InputKeyboardSource GetForIsland(Windows.UI.Content.ContentIsland island); };
+    [default_interface]
+    runtimeclass InputKeyboardSource : Windows.UI.Input.InputObject, Windows.UI.Input.IInputKeyboardSource2 { static Windows.UI.Input.VirtualKeyStates GetKeyStateForCurrentThread(Windows.System.VirtualKey virtualKey); };
+    interface IInputPreTranslateKeyboardSourceStatics { Windows.UI.Input.InputPreTranslateKeyboardSource GetForIsland(Windows.UI.Content.ContentIsland island); };
+    [default_interface] runtimeclass InputPreTranslateKeyboardSource : Windows.UI.Input.InputObject { };
+
+    runtimeclass FocusChangedEventArgs { Boolean Handled; };
+    runtimeclass FocusNavigationRequest
+    {
+        Guid CorrelationId{ get; };
+        Windows.Foundation.IReference<Windows.Foundation.Rect> HintRect{ get; };
+        Windows.UI.Input.FocusNavigationReason Reason{ get; };
+        [method_name("Create")] static Windows.UI.Input.FocusNavigationRequest Create(Windows.UI.Input.FocusNavigationReason reason);
+        [method_name("CreateWithHintRect")] static Windows.UI.Input.FocusNavigationRequest Create(Windows.UI.Input.FocusNavigationReason reason, Windows.Foundation.Rect hintRect);
+        [method_name("CreateWithHintRectAndId")] static Windows.UI.Input.FocusNavigationRequest Create(Windows.UI.Input.FocusNavigationReason reason, Windows.Foundation.Rect hintRect, Guid correlationId);
+    };
+    runtimeclass FocusNavigationRequestEventArgs { Windows.UI.Input.FocusNavigationRequest Request{ get; }; Windows.UI.Input.FocusNavigationResult Result; };
+    interface IInputFocusController2
+    {
+        Windows.UI.Input.FocusNavigationResult DepartFocus(Windows.UI.Input.FocusNavigationRequest request);
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputFocusController, Windows.UI.Input.FocusNavigationRequestEventArgs> NavigateFocusRequested;
+    };
+    runtimeclass InputFocusController : Windows.UI.Input.InputObject, Windows.UI.Input.IInputFocusController2
+    {
+        Boolean HasFocus{ get; };
+        Boolean TrySetFocus();
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputFocusController, Windows.UI.Input.FocusChangedEventArgs> GotFocus;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputFocusController, Windows.UI.Input.FocusChangedEventArgs> LostFocus;
+        static Windows.UI.Input.InputFocusController GetForIsland(Windows.UI.Content.ContentIsland island);
+    };
+    [default_interface] runtimeclass InputActivationListenerActivationChangedEventArgs { };
+    interface IInputActivationListenerStatics2 { Windows.UI.Input.InputActivationListener GetForIsland(Windows.UI.Content.ContentIsland island); };
+    runtimeclass InputActivationListener : Windows.UI.Input.InputObject
+    {
+        Windows.UI.Input.InputActivationState State{ get; };
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputActivationListener, Windows.UI.Input.InputActivationListenerActivationChangedEventArgs> InputActivationChanged;
+    };
+
+    runtimeclass NonClientPointerEventArgs { Boolean IsPointInRegion{ get; }; Windows.Foundation.Point Point{ get; }; Windows.Devices.Input.PointerDeviceType PointerDeviceType{ get; }; Windows.UI.Input.NonClientRegionKind RegionKind{ get; }; };
+    runtimeclass NonClientCaptionTappedEventArgs { Windows.Foundation.Point Point{ get; }; Windows.Devices.Input.PointerDeviceType PointerDeviceType{ get; }; };
+    runtimeclass InputNonClientPointerSource
+    {
+        void ClearAllRegionRects();
+        void ClearRegionRects(Windows.UI.Input.NonClientRegionKind region);
+        Windows.Graphics.RectInt32[] GetRegionRects(Windows.UI.Input.NonClientRegionKind region);
+        void SetRegionRects(Windows.UI.Input.NonClientRegionKind region, Windows.Graphics.RectInt32[] rects);
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputNonClientPointerSource, Windows.UI.Input.NonClientCaptionTappedEventArgs> CaptionTapped;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputNonClientPointerSource, Windows.UI.Input.NonClientPointerEventArgs> PointerEntered;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputNonClientPointerSource, Windows.UI.Input.NonClientPointerEventArgs> PointerExited;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputNonClientPointerSource, Windows.UI.Input.NonClientPointerEventArgs> PointerMoved;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputNonClientPointerSource, Windows.UI.Input.NonClientPointerEventArgs> PointerPressed;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.InputNonClientPointerSource, Windows.UI.Input.NonClientPointerEventArgs> PointerReleased;
+        static Windows.UI.Input.InputNonClientPointerSource GetForWindowId(Windows.UI.WindowId windowId);
+    };
+}
+
+namespace Windows.UI.Input.DragDrop
+{
+    [flags] enum DragDropModifiers { None = 0, Shift = 1, Control = 2, Alt = 4, LeftButton = 8, MiddleButton = 16, RightButton = 32 };
+    enum DragUIContentMode { Auto, Deferred };
+    runtimeclass DragInfo
+    {
+        Windows.ApplicationModel.DataTransfer.DataPackageOperation AllowedOperations{ get; };
+        Windows.ApplicationModel.DataTransfer.DataPackageView Data{ get; };
+        Windows.UI.Input.DragDrop.DragDropModifiers Modifiers{ get; };
+        Windows.Foundation.Point Position{ get; };
+    };
+    runtimeclass DragUIOverride
+    {
+        String Caption;
+        Boolean IsCaptionVisible;
+        Boolean IsContentVisible;
+        Boolean IsGlyphVisible;
+        void Clear();
+        [method_name("SetContentFromSoftwareBitmap")] void SetContentFromSoftwareBitmap(Windows.Graphics.Imaging.SoftwareBitmap bitmap);
+        [method_name("SetContentFromSoftwareBitmap2")] void SetContentFromSoftwareBitmap(Windows.Graphics.Imaging.SoftwareBitmap bitmap, Windows.Foundation.Point anchorPoint);
+    };
+    interface IDropOperationTarget
+    {
+        Windows.Foundation.IAsyncOperation<Windows.ApplicationModel.DataTransfer.DataPackageOperation> DropAsync(Windows.UI.Input.DragDrop.DragInfo dragInfo);
+        Windows.Foundation.IAsyncOperation<Windows.ApplicationModel.DataTransfer.DataPackageOperation> EnterAsync(Windows.UI.Input.DragDrop.DragInfo dragInfo, Windows.UI.Input.DragDrop.DragUIOverride dragUIOverride);
+        Windows.Foundation.IAsyncAction LeaveAsync(Windows.UI.Input.DragDrop.DragInfo dragInfo);
+        Windows.Foundation.IAsyncOperation<Windows.ApplicationModel.DataTransfer.DataPackageOperation> OverAsync(Windows.UI.Input.DragDrop.DragInfo dragInfo, Windows.UI.Input.DragDrop.DragUIOverride dragUIOverride);
+    };
+    runtimeclass DropOperationTargetRequestedEventArgs { void SetTarget(Windows.UI.Input.DragDrop.IDropOperationTarget target); };
+    runtimeclass DragDropManager
+    {
+        Boolean AreConcurrentOperationsEnabled;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Input.DragDrop.DragDropManager, Windows.UI.Input.DragDrop.DropOperationTargetRequestedEventArgs> TargetRequested;
+        static Windows.UI.Input.DragDrop.DragDropManager GetForIsland(Windows.UI.Content.ContentIsland content);
+    };
+    runtimeclass DragOperation
+    {
+        DragOperation();
+        Windows.ApplicationModel.DataTransfer.DataPackageOperation AllowedOperations;
+        Windows.ApplicationModel.DataTransfer.DataPackage Data{ get; };
+        Windows.UI.Input.DragDrop.DragUIContentMode DragUIContentMode;
+        void SetDragUIContentFromSoftwareBitmap(Windows.Graphics.Imaging.SoftwareBitmap bitmap);
+        [method_name("SetDragUIContentFromSoftwareBitmap2")] void SetDragUIContentFromSoftwareBitmap(Windows.Graphics.Imaging.SoftwareBitmap bitmap, Windows.Foundation.Point anchorPoint);
+        Windows.Foundation.IAsyncOperation<Windows.ApplicationModel.DataTransfer.DataPackageOperation> StartAsync(Windows.UI.Input.DragDrop.DragDropManager initialTarget, Windows.UI.Input.PointerPoint initialPointerPoint);
+    };
+}
+
+namespace Windows.UI.Windowing
+{
+    enum AppWindowPresenterKind { Default, CompactOverlay, FullScreen, Overlapped };
+    enum OverlappedPresenterState { Maximized, Minimized, Restored };
+    [default_interface] unsealed runtimeclass AppWindowPresenter { Windows.UI.Windowing.AppWindowPresenterKind Kind{ get; }; };
+    interface IOverlappedPresenter3
+    {
+        Windows.Foundation.IReference<Int32> PreferredMinimumWidth;
+        Windows.Foundation.IReference<Int32> PreferredMinimumHeight;
+        Windows.Foundation.IReference<Int32> PreferredMaximumWidth;
+        Windows.Foundation.IReference<Int32> PreferredMaximumHeight;
+    };
+    runtimeclass OverlappedPresenter : Windows.UI.Windowing.AppWindowPresenter, Windows.UI.Windowing.IOverlappedPresenter3
+    {
+        Boolean HasBorder{ get; };
+        Boolean HasTitleBar{ get; };
+        Windows.UI.Windowing.OverlappedPresenterState State{ get; };
+    };
+    runtimeclass AppWindowTitleBar
+    {
+        Windows.Foundation.IReference<Windows.UI.Color> ButtonBackgroundColor;
+        Windows.Foundation.IReference<Windows.UI.Color> ButtonInactiveBackgroundColor;
+        Boolean ExtendsContentIntoTitleBar;
+        Int32 Height{ get; };
+        Int32 LeftInset{ get; };
+        Int32 RightInset{ get; };
+    };
+    runtimeclass AppWindowChangedEventArgs { Boolean DidPositionChange{ get; }; Boolean DidPresenterChange{ get; }; Boolean DidSizeChange{ get; }; Boolean DidVisibilityChange{ get; }; };
+    runtimeclass AppWindow
+    {
+        Windows.UI.WindowId Id{ get; };
+        Windows.UI.Windowing.AppWindowPresenter Presenter{ get; };
+        Windows.UI.Windowing.AppWindowTitleBar TitleBar{ get; };
+        String Title;
+        event Windows.Foundation.TypedEventHandler<Windows.UI.Windowing.AppWindow, Windows.UI.Windowing.AppWindowChangedEventArgs> Changed;
+        static Windows.UI.Windowing.AppWindow GetFromWindowId(Windows.UI.WindowId windowId);
+    };
+}
+
+namespace Windows.UI.Composition.SystemBackdrops
+{
+    enum SystemBackdropTheme { Default, Light, Dark };
+    runtimeclass SystemBackdropConfiguration
+    {
+        SystemBackdropConfiguration();
+        Boolean IsHighContrast;
+        Boolean IsInputActive;
+        Windows.UI.Composition.SystemBackdrops.SystemBackdropTheme Theme;
+        Windows.Foundation.IReference<Windows.UI.Color> HighContrastBackgroundColor;
+    };
+}
+
+namespace Microsoft.Windows.ApplicationModel.Resources
+{
+    enum ResourceCandidateKind { Unknown, String, FilePath, EmbeddedData };
+    runtimeclass ResourceContext { Windows.Foundation.Collections.IMap<String, String> QualifierValues{ get; }; };
+    runtimeclass ResourceCandidate
+    {
+        String ValueAsString{ get; };
+        UInt8[] ValueAsBytes{ get; };
+        Microsoft.Windows.ApplicationModel.Resources.ResourceCandidateKind Kind{ get; };
+        Windows.Foundation.Collections.IMapView<String, String> QualifierValues{ get; };
+    };
+    runtimeclass ResourceMap
+    {
+        UInt32 ResourceCount{ get; };
+        Microsoft.Windows.ApplicationModel.Resources.ResourceMap GetSubtree(String reference);
+        Microsoft.Windows.ApplicationModel.Resources.ResourceMap TryGetSubtree(String reference);
+        Microsoft.Windows.ApplicationModel.Resources.ResourceCandidate GetValue(String resource);
+        [method_name("GetValueWithContext")] Microsoft.Windows.ApplicationModel.Resources.ResourceCandidate GetValue(String resource, Microsoft.Windows.ApplicationModel.Resources.ResourceContext context);
+        Windows.Foundation.Collections.IKeyValuePair<String, Microsoft.Windows.ApplicationModel.Resources.ResourceCandidate> GetValueByIndex(UInt32 index);
+        [method_name("GetValueByIndexWithContext")] Windows.Foundation.Collections.IKeyValuePair<String, Microsoft.Windows.ApplicationModel.Resources.ResourceCandidate> GetValueByIndex(UInt32 index, Microsoft.Windows.ApplicationModel.Resources.ResourceContext context);
+        Microsoft.Windows.ApplicationModel.Resources.ResourceCandidate TryGetValue(String resource);
+        [method_name("TryGetValueWithContext")] Microsoft.Windows.ApplicationModel.Resources.ResourceCandidate TryGetValue(String resource, Microsoft.Windows.ApplicationModel.Resources.ResourceContext context);
+    };
+    runtimeclass ResourceNotFoundEventArgs { Microsoft.Windows.ApplicationModel.Resources.ResourceContext Context{ get; }; String Name{ get; }; void SetResolvedCandidate(Microsoft.Windows.ApplicationModel.Resources.ResourceCandidate candidate); };
+    interface IResourceManager
+    {
+        Microsoft.Windows.ApplicationModel.Resources.ResourceMap MainResourceMap{ get; };
+        Microsoft.Windows.ApplicationModel.Resources.ResourceContext CreateResourceContext();
+        event Windows.Foundation.TypedEventHandler<Object, Microsoft.Windows.ApplicationModel.Resources.ResourceNotFoundEventArgs> ResourceNotFound;
+    };
+    runtimeclass ResourceManager : [default] Microsoft.Windows.ApplicationModel.Resources.IResourceManager { ResourceManager(); ResourceManager(String fileName); };
+}

@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# nisse's build of the open core of WinUI (N-927t, step 2). Which files belong to which part, and what each part sees, comes from WinUI's own CMake files; this file stands in for the
+# rest of its build: the compiler is llvm-mingw, the descriptions of types come from nisse's Wine and midl3.py, and what is not open is left out and counted.
+# cmake -S HERE -B OUT -G Ninja -DXAML=WORK --toolchain HERE/llvm-mingw.cmake; WORK holds win (the renamed core), winc, compat, wil and vfs2.yaml.
+cmake_minimum_required(VERSION 3.31)
+project(nisse-xaml LANGUAGES C CXX)
+set(WINUI_REPOSITORY_ROOT ${XAML}/win)
+set(WINUI_BUILD_ROOT ${CMAKE_BINARY_DIR})
+set(WINUI_NATIVE_ARCH x64)
+set(WINUI_BUILD_CONFIGURATIONS fre)
+set(WINUI_WilRoot ${XAML}/wil)
+foreach(closed WinUIDetails Ixp FrameworkUdk TestInProduction)  # not open: no folder, so that whoever needs them says so
+  set(WINUI_${closed}Root ${XAML}/closed/${closed})
+endforeach()
+include(${XAML}/win/build/cmake/WinUINative.cmake)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+
+function(_winui_configure_native_target target)
+  target_compile_features(${target} PRIVATE cxx_std_20)
+  target_compile_definitions(${target} PRIVATE WIN64 _WIN64 _AMD64_ AMD64 _STL140_ NDEBUG RESULT_DIAGNOSTICS_LEVEL=0
+    $<$<NOT:$<STREQUAL:$<TARGET_PROPERTY:WINUI_CXX_EXCEPTION_POLICY>,FULL>>:_HAS_EXCEPTIONS=0>)
+  target_compile_options(${target} PRIVATE -fms-extensions -fdelayed-template-parsing -fdeclspec -mcx16 -w -ferror-limit=40 -O1
+    $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>
+    $<$<AND:$<COMPILE_LANGUAGE:CXX>,$<STREQUAL:$<TARGET_PROPERTY:WINUI_CXX_EXCEPTION_POLICY>,DISABLED>>:-fno-exceptions>
+    $<$<COMPILE_LANGUAGE:CXX>:SHELL:-include ${XAML}/compat/nisse_first2.h> -ivfsoverlay ${XAML}/vfs2.yaml)
+  target_include_directories(${target} BEFORE PRIVATE ${XAML}/compat ${XAML}/winc)
+  set_target_properties(${target} PROPERTIES WINUI_CXX_EXCEPTION_POLICY DISABLED)
+endfunction()
+function(_winui_configure_core_target target)
+endfunction()
+function(winui_enable_pgo)
+endfunction()
+
+# what the build makes before it compiles: here it is ready
+add_library(WinUI::NativeHeaders INTERFACE IMPORTED GLOBAL)
+function(add_custom_command)
+endfunction()
+function(add_custom_target name)
+  _add_custom_target(${name})
+endfunction()
+add_library(WinUI::ProductVersion INTERFACE IMPORTED GLOBAL)
+target_compile_definitions(WinUI::ProductVersion INTERFACE WINUI_MAJOR_VERSION=3 WINUI_MINOR_VERSION=0 WINUI_PATCH_VERSION=0 WINUI_BUILD_VERSION=0)
+foreach(closed FrameworkUdk XamlInternal XamlInternal2 IxpDispatching)
+  add_library(WinUI::${closed} INTERFACE IMPORTED GLOBAL)
+endforeach()
+
+set(_winui_xcp_standalone OFF)
+set(X ${XAML}/win/dxaml/xcp)
+foreach(part components plat/win/desktop plat/win/browserdesktop core/Parser common core control/common/shared/sl win/shared/sl win/UIUtils/winrt control/download dxaml/lib host pal/debug)
+  add_subdirectory(${X}/${part} ${CMAKE_BINARY_DIR}/${part})
+endforeach()
