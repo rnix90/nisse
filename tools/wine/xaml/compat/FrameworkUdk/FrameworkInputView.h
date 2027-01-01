@@ -3,7 +3,7 @@
 #pragma once
 #include <FrameworkUdk/nisse_udk.h>
 namespace ABI { namespace Microsoft { namespace Internal { namespace FrameworkUdk {
-MIDL_INTERFACE("6a5d2f0e-7f0c-4a55-9b42-2f3c1f6d9a13") IFrameworkInputViewOcculusionsChangedListener : public IUnknown {
+MIDL_INTERFACE("6a5d2f0e-7f0c-4a55-9b42-2f3c1f6d9a13") IFrameworkInputViewOcculusionsChangedListener {    // not even an IUnknown: who listens counts its references its own way
     virtual HRESULT STDMETHODCALLTYPE OnFrameworkInputViewOcclusionsChanged(boolean handled, ABI::Windows::Foundation::Collections::IVectorView<ABI::Windows::UI::ViewManagement::Core::CoreInputViewOcclusion *> *occlusions) = 0;
 };
 }}}}

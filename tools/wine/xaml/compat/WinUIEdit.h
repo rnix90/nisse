@@ -10,6 +10,9 @@
 #include <textserv.h>
 #include <oleauto.h>
 #include <vector>
+#ifndef tomAllowOffClient
+#define tomAllowOffClient 0x200
+#endif
 
 #define EM_CLEARIMAGECACHE (WM_USER + 0x900)
 #define EM_GETCOMPOSITIONRANGE (WM_USER + 0x901)
@@ -42,9 +45,40 @@
 #define RTO_DISABLECONTEXTMENU 0x100
 #define RTO_SHOWHANDLES_IGNOREDRAG 0x101
 
+struct RE_MOUSEINPUT { UINT msg; WPARAM wparam; POINT pt; POINT screenPtInRawPixels; bool isPenInput; };
 struct CANVASTOUCHPARAMS { POINT ptTouch; int tapCnt; INT32 *pcpResult; };
 struct GETRECTSOFRANGE { CHARRANGE chrg; PVOID pvArg; BOOL (*pfnCallback)(PVOID arg, LPCRECT rect); };
 struct NisseContextMenu { CHARRANGE chrg; DWORD dwFlags; POINT pt; IEnumString *pSpellingSuggestions; BSTR bstrAutoCorrectedWord; };
 #define GETCONTEXTMENUEX NisseContextMenu
 #define GCMF_SPELLING_REPEATEDWORD 0x00010000
 #define GCMF_SPELLING_AUTOCORRECTED 0x00020000
+
+// the lines below words that the edit control asks its screen for
+MIDL_INTERFACE("6a5d2f0e-7f0c-4a55-9b42-2f3c1f6d9a7c") ID2DRenderTargetRichEditExtensions : public IUnknown {
+    virtual bool DrawUnderline(BYTE kind, DWORD color, const RECT *where) = 0;
+};
+__CRT_UUID_DECL(ID2DRenderTargetRichEditExtensions, 0x6a5d2f0e, 0x7f0c, 0x4a55, 0x9b, 0x42, 0x2f, 0x3c, 0x1f, 0x6d, 0x9a, 0x7c)
+
+// a finger on the ends of a selection
+struct ITouchSelectionHandlesHost {
+    enum TouchHandleId { thStart, thEnd };
+    enum TouchInputType { toStart = 1, toDrag = 2, toEnd = 4 };
+};
+#ifndef EM_SELHANDLETOUCHOP
+#define EM_SELHANDLETOUCHOP (WM_USER + 0x914)
+struct SELHANDLETOUCHOPPARAMS { ITouchSelectionHandlesHost::TouchHandleId id; DWORD op; POINT pt; UINT32 pointerId; };
+#endif
+#ifndef CARET_RTL
+#define CARET_RTL 2
+#endif
+// what to do with a word that is not in the dictionary
+enum { SCI_REPLACE = 1, SCI_ADDTODICTIONARY, SCI_IGNORE, SCI_DELETEREPEATED, SCI_IGNOREONCE, SCI_STOPCORRECTING };
+
+// Of the second kind of font and paragraph, the two things the core asks for. Microsoft's have far more, so these have numbers of their own: one is never taken for the other.
+MIDL_INTERFACE("6a5d2f0e-7f0c-4a55-9b42-2f3c1f6d9a7e") ITextFont2 : public ITextFont { virtual HRESULT STDMETHODCALLTYPE SetCookie(LONG cookie) = 0; };
+MIDL_INTERFACE("6a5d2f0e-7f0c-4a55-9b42-2f3c1f6d9a7f") ITextPara2 : public ITextPara {
+    virtual HRESULT STDMETHODCALLTYPE GetEffects(LONG *value, LONG *mask) = 0;
+    virtual HRESULT STDMETHODCALLTYPE SetEffects(LONG value, LONG mask) = 0;
+};
+__CRT_UUID_DECL(ITextFont2, 0x6a5d2f0e, 0x7f0c, 0x4a55, 0x9b, 0x42, 0x2f, 0x3c, 0x1f, 0x6d, 0x9a, 0x7e)
+__CRT_UUID_DECL(ITextPara2, 0x6a5d2f0e, 0x7f0c, 0x4a55, 0x9b, 0x42, 0x2f, 0x3c, 0x1f, 0x6d, 0x9a, 0x7f)

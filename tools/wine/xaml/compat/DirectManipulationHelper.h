@@ -13,5 +13,29 @@ struct DirectManipulationHelper {
     }
     static HRESULT GetDirectManipulationManagerFactory(HMODULE module, IClassFactory **factory) noexcept { return Open(module, CLSID_DirectManipulationManager, factory); }
     static HRESULT GetDCompManipulationCompositorFactory(HMODULE module, IClassFactory **factory) noexcept { return Open(module, CLSID_DCompManipulationCompositor, factory); }
+    // what ties touch to the composition; step 4 of N-927t gives these their work
+    template <typename... Any> HRESULT ProcessInputWithPointerPoint(Any &&...) noexcept { return E_NOTIMPL; }
+    template <typename... Any> HRESULT SetContact(Any &&...) noexcept { return E_NOTIMPL; }
+    template <typename... Any> HRESULT ReleaseContact(Any &&...) noexcept { return E_NOTIMPL; }
+    template <typename... Any> HRESULT SetPrimaryContentTransform(Any &&...) noexcept { return E_NOTIMPL; }
+    template <typename... Any> HRESULT SetupSecondaryContent(Any &&...) noexcept { return E_NOTIMPL; }
+    template <typename... Any> HRESULT ApplyPrimaryReflexCurves(Any &&...) noexcept { return E_NOTIMPL; }
+    template <typename... Any> HRESULT ApplySecondaryReflexCurves(Any &&...) noexcept { return E_NOTIMPL; }
+    template <typename... Any> HRESULT CreateParametricBehavior(Any &&...) noexcept { return E_NOTIMPL; }
+    template <typename... Any> HRESULT CreateSharedInteractionForViewport(Any &&...) noexcept { return E_NOTIMPL; }
+    template <typename... Any> HRESULT RemoveViewportInteraction(Any &&...) noexcept { return E_NOTIMPL; }
+    template <typename... Any> HRESULT CreateSharedContentTransformForContent(Any &&...) noexcept { return E_NOTIMPL; }
     template <typename Visual> static HRESULT SetInteraction(Visual *, IInspectable *) noexcept { return S_OK; }    // for scrolling across programs
+};
+
+class DirectManipulationHelperHolder {
+public:
+    HRESULT Initialize(IDirectManipulationCompositor *compositor, IDirectManipulationManager *manager) noexcept { ready_ = compositor && manager; return ready_ ? S_OK : E_INVALIDARG; }
+    void Uninitialize() noexcept { ready_ = false; }
+    bool IsInitialized() const noexcept { return ready_; }
+    DirectManipulationHelper *Get() const noexcept { return const_cast<DirectManipulationHelper *>(&helper_); }
+    DirectManipulationHelper *operator->() const noexcept { return Get(); }
+private:
+    DirectManipulationHelper helper_;
+    bool ready_ = false;
 };

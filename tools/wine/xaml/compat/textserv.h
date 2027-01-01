@@ -21,6 +21,15 @@ struct DECLSPEC_NOVTABLE ITextServices2 : public ITextServices {
     virtual HRESULT __thiscall TxDrawD2D(ID2D1RenderTarget *target, LPCRECTL bounds, LPRECT update, LONG view) = 0;
 };
 
+// what EN_CHANGE brings along, from the public reference
+#ifndef CN_TEXTCHANGED
+#define CN_GENERIC 0
+#define CN_TEXTCHANGED 1
+#define CN_NEWUNDO 2
+#define CN_NEWREDO 4
+struct CHANGENOTIFY { DWORD dwChangeType; void *pvCookieData; };
+#endif
+
 // how a screen reader gets at the edit control; the first number is the one the core itself gives, the others are nisse's own
 #include <uiautomation.h>
 MIDL_INTERFACE("983e572d-20cd-460b-9104-83111592dd10") IRicheditWindowlessAccessibility : public IUnknown {

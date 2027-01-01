@@ -12,7 +12,7 @@ windows.ui.xaml.input windows.ui.xaml.media windows.ui.xaml.data windows.ui.xaml
 windows.ui.composition.systembackdrops microsoft.windows.applicationmodel.resources windows.ui.text""".split()
 
 # what mingw-w64 lacks and Wine has
-FROM_WINE = {"roerrorapi.h", "tom.h", "textserv.h", "restrictederrorinfo.h", "rometadataresolution.h", "ctffunc.h", "xamlom.h", "dispatcherqueue.h", "windowscontracts.h"}
+FROM_WINE = {"roerrorapi.h", "tom.h", "textserv.h", "restrictederrorinfo.h", "rometadataresolution.h", "ctffunc.h", "xamlom.h", "dispatcherqueue.h", "windowscontracts.h", "msctf.h"}
 
 
 def same_path(base, path):
@@ -92,10 +92,52 @@ def sized(text, flags):
     return re.sub(r"(?m)^([ \t]+)enum (\w+) \{([^}]*)\};", one, text)
 
 
+WORDS = {"HSTRING": "String", "IInspectable": "Object", "boolean": "Boolean", "BYTE": "UInt8", "INT16": "Int16", "UINT16": "UInt16", "INT32": "Int32", "UINT32": "UInt32", "INT64": "Int64", "UINT64": "UInt64",
+         "FLOAT": "Single", "DOUBLE": "Double", "GUID": "Guid", "WCHAR": "Char16"}
+def spoken(c):
+    """the name that Windows gives a type: IVector<ABI::Windows::UI::Xaml::UIElement* > is Windows.Foundation.Collections.IVector`1<Windows.UI.Xaml.UIElement>"""
+    c = c.strip().rstrip("* "); m = re.match(r"([\w:]+)\s*<(.*)>$", c)
+    if not m: return WORDS.get(c) or c.replace("ABI::", "").replace("::", ".")
+    args = [""]; deep = 0
+    for x in m[2]:
+        deep += (x == "<") - (x == ">")
+        if x == "," and not deep: args.append("")
+        else: args[-1] += x
+    return f"{m[1].replace('ABI::', '').replace('::', '.')}`{len(args)}<{', '.join(spoken(a) for a in args)}>"
+
+
+def named(text):
+    """Microsoft's headers tell the name of every generic type made of something; the core hands it out as the name of its own classes"""
+    def one(m):
+        space = ".".join(re.findall(r"namespace (\w+) \{", m[1])); return f'{m[1]}{m[2]} : {m[3]}{{\n                static const wchar_t *z_get_rc_name_impl() {{ return L"{space}.{spoken(m[2])}"; }}\n'
+    return re.sub(r'((?:\bnamespace \w+ \{\s*)+template<>\s*MIDL_INTERFACE\("[^"]*"\)\s*)(I?\w+<[^\n]*?>) : (\w+_impl<[^\n]*>\s*)\{\n', one, text).replace('L"ABI.', 'L"')
+
+
+def collections(text):
+    """Microsoft's headers bring these three ready made: who writes a list gets them for nothing"""
+    many = "virtual HRESULT STDMETHODCALLTYPE GetMany(UINT32 items_size,T_abi *items,UINT32 *value) = 0;"; some = "virtual HRESULT STDMETHODCALLTYPE GetMany(UINT32 start_index,UINT32 items_size,T_abi *items,UINT32 *value) = 0;"
+    every = "virtual HRESULT STDMETHODCALLTYPE ReplaceAll(UINT32 count,T_abi *items) = 0;"; assert (text.count(many), text.count(some), text.count(every)) == (1, 2, 1), "the collections look different"
+    text = text.replace(many, many[:-5] + "{ UINT32 n = 0; boolean more = 0; HRESULT hr = this->get_HasCurrent(&more); while (SUCCEEDED(hr) && more && n < items_size) { hr = this->get_Current(items + n); if (SUCCEEDED(hr)) { ++n; hr = this->MoveNext(&more); } } *value = n; return hr; }")
+    text = text.replace(some, some[:-5] + "{ UINT32 n = 0, size = 0; *value = 0; HRESULT hr = this->get_Size(&size); if (SUCCEEDED(hr) && start_index > size) return E_BOUNDS; while (SUCCEEDED(hr) && n < items_size && n < size - start_index) { hr = this->GetAt(start_index + n, items + n); if (SUCCEEDED(hr)) ++n; } *value = n; return hr; }")
+    return text.replace(every, every[:-5] + "{ HRESULT hr = this->Clear(); for (UINT32 n = 0; SUCCEEDED(hr) && n < count; ++n) hr = this->Append(items[n]); return hr; }")
+
+
+def string_reference(text):
+    """a HStringReference goes wherever a HString is only read: both are one pointer to the same thing"""
+    a = text.index("class HStringReference {"); b = text.index("public:", a) + 7; return text[:b] + "\n                operator const HString &() const throw() { return reinterpret_cast<const HString &>(hstr_); }" + text[b:]
+
+
+def pointer_kind(text):
+    """WinUI asks a point for the kind of its pointer, Windows.UI.Input.IPointerPoint for its device: a plain function beside the table of the interface"""
+    return re.sub(r"(\n( +)IPointerPoint : public IInspectable\s*\{\n)", r"\1\2    inline HRESULT get_PointerDeviceType(ABI::Windows::Devices::Input::PointerDeviceType *type);\n\2    inline HRESULT GetTransformedPoint(IPointerPointTransform *transform, IPointerPoint **point);\n", text.replace("get_pointer_id", "get_PointerId"))
+
+
 def screen_reader(text):
     """mingw-w64's uiautomationclient.h: its kinds of notes and styles are macros, which the core's own enums of these names cannot live with, and three enums hide from those who read uiautomationcoreapi.h first"""
     text = re.sub(r"(?m)^#define ((?:AnnotationType|StyleId)_\w+) \((\d+)\)", r"static const long \1 = \2;", text); k = "enum TreeTraversalOptions {"
-    a = text.index(k); b = text.index("#endif", a); return text[:a] + "#endif\n" + text[a:b] + text[b + 6:]
+    text = re.sub(r"(?m)^(\s+)enum (\w+ \*?\w+(?:,|\) = 0;))$", r"\1enum ::\2", text)
+    a = text.index(k); b = text.index("#endif", a); text += "\n".join(f"static const long HeadingLevel{n or '_None'} = {80050 + n};" for n in range(10)) + "\n"    # from the public reference;
+    return text[:a] + "#endif\n" + text[a:b] + text[b + 6:]
 
 
 def overlay(roots):
@@ -121,7 +163,9 @@ def main(work, wine, build, mingw):
     for folder in (wine + "/include", build + "/include", work + "/gen"):
         for f in os.listdir(folder):
             if f.endswith(".h") and (folder.endswith("/gen") or f.startswith("windows.") or f in FROM_WINE) and f != "windows.h":
-                open(f"{winc}/{f}", "w").write(sized(one_reference(open(f"{folder}/{f}", errors="replace").read()), flags))
+                open(f"{winc}/{f}", "w").write(named(pointer_kind(sized(one_reference(open(f"{folder}/{f}", errors="replace").read()), flags))))
+    f = winc + "/windows.foundation.collections.h"; t = collections(open(f).read()); open(f, "w").write(t)
+    os.makedirs(winc + "/wrl/wrappers"); open(winc + "/wrl/wrappers/corewrappers.h", "w").write(string_reference(open(mingw + "/x86_64-w64-mingw32/include/wrl/wrappers/corewrappers.h").read()))
     open(winc + "/uiautomationclient.h", "w").write(screen_reader(open(mingw + "/x86_64-w64-mingw32/include/uiautomationclient.h").read()))
     for name in TOOLKIT:
         if not os.path.exists(f"{winc}/{name}.h"): open(f"{winc}/{name}.h", "w").write("#include <windows.ui.xaml.h>\n")
@@ -133,4 +177,16 @@ def main(work, wine, build, mingw):
     json.dump(overlay([f"{work}/{x}" for x in ("win", "compat", "winc", "wil")] + [mingw + "/x86_64-w64-mingw32/include"]), open(work + "/vfs2.yaml", "w"))
 
 
-if __name__ == "__main__": main(*[os.path.abspath(a) for a in sys.argv[1:5]])
+def test():
+    assert spoken("IMap<HSTRING,ABI::Windows::Foundation::Collections::IVector<ABI::A::B* >* >") == "IMap`2<String, Windows.Foundation.Collections.IVector`1<A.B>>"
+    got = named('namespace ABI {\n namespace Windows {\n  namespace Foundation {\n   template<>\n   MIDL_INTERFACE("1")\n   IReference<boolean > : IReference_impl<boolean >\n   {\n   };')
+    assert 'return L"Windows.Foundation.IReference`1<Boolean>"; }' in got, got
+    got = screen_reader("#ifndef A\n#define StyleId_X (7)\nenum TreeTraversalOptions {\n};\n#endif\nz\n"); assert got == "#ifndef A\nstatic const long StyleId_X = 7;\n#endif\nenum TreeTraversalOptions {\n};\n\nz\nstatic const long HeadingLevel_None = 80050;\nstatic const long HeadingLevel1 = 80051;\n" + got[got.index("static const long HeadingLevel2"):], repr(got)
+    got = string_reference("class HStringReference {\n public:\n a;"); assert "public:\n                operator const HString &()" in got and got.endswith(" a;"), got
+    got = pointer_kind("get_pointer_id(1)"); assert got == "get_PointerId(1)", got
+    got = screen_reader("x(\n    enum DockPosition dockPos) = 0;\n    enum A *b,\n#if\nenum TreeTraversalOptions {\n};\n#endif\n"); assert "    enum ::DockPosition dockPos) = 0;\n    enum ::A *b,\n" in got, got
+    print("PASS")
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["--test"]: test()
+elif __name__ == "__main__": main(*[os.path.abspath(a) for a in sys.argv[1:5]])

@@ -17,6 +17,16 @@ namespace Details {
     template <unsigned int f, typename T, typename... More> struct DelegateOf<Implements<RuntimeClassFlags<f>, T, More...>> { using Interface = T; using Class = RuntimeClass<RuntimeClassFlags<f>, T, More...>; };
     template <typename T, typename... More> struct DelegateOf<Implements<T, More...>> { using Interface = T; using Class = RuntimeClass<RuntimeClassFlags<WinRtClassicComMix>, T, More...>; };
 
+    template <typename Method> struct ArgTraits;
+    template <typename C, bool quiet, typename... Args> struct ArgTraits<HRESULT (STDMETHODCALLTYPE C::*)(Args...) noexcept(quiet)> {
+        static const int args = sizeof...(Args);
+        template <int n, typename None, typename... A> struct At { using Type = None; };
+        template <typename None, typename A, typename... More> struct At<0, None, A, More...> { using Type = A; };
+        template <int n, typename None, typename A, typename... More> struct At<n, None, A, More...> : At<n - 1, None, More...> {};
+        using Arg1Type = typename At<0, Nil, Args...>::Type; using Arg2Type = typename At<1, Nil, Args...>::Type;
+    };
+    template <typename T> struct ArgTraitsHelper { using Interface = typename DelegateOf<T>::Interface; using Traits = ArgTraits<decltype(&Interface::Invoke)>; };
+
     template <typename Class, typename F, typename Method> class Invoker;
     template <typename Class, typename F, typename C, bool quiet, typename... Args> class Invoker<Class, F, HRESULT (STDMETHODCALLTYPE C::*)(Args...) noexcept(quiet)> final : public Class {
     public:

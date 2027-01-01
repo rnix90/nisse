@@ -36,6 +36,7 @@ class AsyncBase : public Implements<IAsyncInfo> {
 public:
     AsyncBase() noexcept { static std::atomic<unsigned int> ids{0}; do id_ = ++ids; while (!id_); }
     STDMETHOD(get_Id)(unsigned int *id) override { *id = id_; return CheckOpen(); }
+    STDMETHOD(put_Id)(const unsigned int id) noexcept { if (!id) return E_INVALIDARG; if (status_ != Details::_Created) return E_ILLEGAL_METHOD_CALL; id_ = id; return S_OK; }
     STDMETHOD(get_Status)(::AsyncStatus *status) override
     {
         int s = status_; *status = ::AsyncStatus::Started;

@@ -2,7 +2,23 @@
 // corewrappers.h: mingw-w64's, and the lock it lacks (N-927t)
 #pragma once
 #include_next <wrl/wrappers/corewrappers.h>
+#include <type_traits>
+#include <winstring.h>
 namespace Microsoft { namespace WRL { namespace Wrappers {
+// strings are compared by what is in them
+namespace Details {
+    template <typename T> struct IsText { enum { value = 0 }; };
+    template <> struct IsText<HString> { enum { value = 1 }; };
+    template <> struct IsText<HStringReference> { enum { value = 1 }; };
+    inline HSTRING Text(HSTRING s) noexcept { return s; }
+    inline HSTRING Text(const HString &s) noexcept { return s.Get(); }
+    inline HSTRING Text(const HStringReference &s) noexcept { return s.Get(); }
+    template <typename A, typename B> using OneIsText = typename std::enable_if<(IsText<A>::value || IsText<B>::value) && (IsText<A>::value || std::is_same<A, HSTRING>::value) && (IsText<B>::value || std::is_same<B, HSTRING>::value), int>::type;
+    template <typename A, typename B> int Compared(const A &a, const B &b) noexcept { INT32 r = 0; WindowsCompareStringOrdinal(Text(a), Text(b), &r); return r; }
+}
+template <typename A, typename B, Details::OneIsText<A, B> = 0> bool operator==(const A &a, const B &b) noexcept { return Details::Compared(a, b) == 0; }
+template <typename A, typename B, Details::OneIsText<A, B> = 0> bool operator!=(const A &a, const B &b) noexcept { return Details::Compared(a, b) != 0; }
+template <typename A, typename B, Details::OneIsText<A, B> = 0> bool operator<(const A &a, const B &b) noexcept { return Details::Compared(a, b) < 0; }
 class CriticalSection {
 public:
     class SyncLock {

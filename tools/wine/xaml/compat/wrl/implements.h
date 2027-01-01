@@ -23,6 +23,7 @@ namespace Microsoft { namespace WRL {
 
 enum RuntimeClassType { WinRt = 1, ClassicCom = 2, WinRtClassicComMix = WinRt | ClassicCom, InhibitWeakReference = 4, Delegate = ClassicCom, InhibitFtmBase = 8, InhibitRoOriginateError = 16 };
 template <unsigned int flags> struct RuntimeClassFlags { static const unsigned int value = flags; };
+using InhibitWeakReferencePolicy = RuntimeClassFlags<WinRt | InhibitWeakReference>;
 
 // the module counts its objects, so that the library stays loaded while there are some
 class ModuleBase {
@@ -43,6 +44,8 @@ template <typename... Ts> class RuntimeClass;
 namespace Details {
     class Nil { public: unsigned long AddRef() { return 1; } unsigned long Release() { return 1; } };    // nothing; a ComPtr of it never holds any
     struct ImplementsBase {};
+    struct RuntimeClassBase {};
+    template <typename A, typename B> struct IsSame { static const bool value = std::is_same<A, B>::value; };
 
     template <typename T> constexpr T &&Forward(std::remove_reference_t<T> &v) noexcept { return static_cast<T &&>(v); }
     template <typename T> constexpr T &&Forward(std::remove_reference_t<T> &&v) noexcept { return static_cast<T &&>(v); }
@@ -99,7 +102,7 @@ namespace Details {
         static bool Cast(Base *m, REFIID id, void **out) noexcept { return m->MixCast(id, out); }
         static void Tell(Base *m, IID *ids, ULONG &n) noexcept { m->MixTell(ids, n); }
     };
-    template <> struct Entry<Nil> {
+    template <> struct Entry<Nil> {     // only inside of a ChainInterfaces; a list leaves it out
         struct Base {};
         static const bool inspectable = false;
         static IUnknown *Unknown(Base *) noexcept { return nullptr; }
@@ -110,7 +113,7 @@ namespace Details {
     // the list itself
     template <unsigned int flags, typename... Ts> class List : public ImplementsBase, public Entry<Ts>::Base... {
     public:
-        static const unsigned int ClassFlags = flags;
+        using ClassFlags = RuntimeClassFlags<flags>;
         static const bool hasInspectable = (Entry<Ts>::inspectable || ...);
         IUnknown *FirstUnknown() noexcept { IUnknown *u = nullptr; (void)((u = Entry<Ts>::Unknown(static_cast<typename Entry<Ts>::Base *>(this))) || ...); return u; }
         IUnknown *FirstInspectable() noexcept
@@ -122,10 +125,18 @@ namespace Details {
         bool CanCastTo(REFIID id, void **out) noexcept { return (Entry<Ts>::Cast(static_cast<typename Entry<Ts>::Base *>(this), id, out) || ...); }
         void FillIids(IID *ids, ULONG &n) noexcept { (Entry<Ts>::Tell(static_cast<typename Entry<Ts>::Base *>(this), ids, n), ...); }
     };
+
+    // a template with empty places fills them with Nil, often more than one
+    template <typename... Ts> struct Pack {};
+    template <unsigned int flags, typename Done, typename... Ts> struct Without;
+    template <unsigned int flags, typename... Done> struct Without<flags, Pack<Done...>> { using Type = List<flags, Done...>; };
+    template <unsigned int flags, typename... Done, typename... Ts> struct Without<flags, Pack<Done...>, Nil, Ts...> : Without<flags, Pack<Done...>, Ts...> {};
+    template <unsigned int flags, typename... Done, typename T, typename... Ts> struct Without<flags, Pack<Done...>, T, Ts...> : Without<flags, Pack<Done..., T>, Ts...> {};
+    template <unsigned int flags, typename... Ts> using Listed = typename Without<flags, Pack<>, Ts...>::Type;
 }
 
-template <typename... Ts> class Implements : public Details::List<WinRt, Ts...> {};
-template <unsigned int flags, typename... Ts> class Implements<RuntimeClassFlags<flags>, Ts...> : public Details::List<flags, Ts...> {};
+template <typename... Ts> class Implements : public Details::Listed<WinRt, Ts...> {};
+template <unsigned int flags, typename... Ts> class Implements<RuntimeClassFlags<flags>, Ts...> : public Details::Listed<flags, Ts...> {};
 
 // a mark in the list: the class also inherits from MixInType, and that answers as well
 template <typename Derived, typename MixInType, bool hasImplements> class MixIn {
@@ -204,8 +215,8 @@ namespace Details {
 
     template <unsigned int flags> using WeakBase = std::conditional_t<(flags & WinRt) && !(flags & InhibitWeakReference), HasWeak, NoWeak>;
 
-    template <typename Impl> class RuntimeClassImpl : public Impl, public WeakBase<Impl::ClassFlags>, private CountedBase {
-        static const bool weak = std::is_same<WeakBase<Impl::ClassFlags>, HasWeak>::value;
+    template <typename Impl> class RuntimeClassImpl : public RuntimeClassBase, public Impl, public WeakBase<Impl::ClassFlags::value>, private CountedBase {
+        static const bool weak = std::is_same<WeakBase<Impl::ClassFlags::value>, HasWeak>::value;
     public:
         using RuntimeClassT = RuntimeClassImpl;
         RuntimeClassImpl() noexcept { if (ModuleBase *m = GetModuleBase()) m->IncrementObjectCount(); }

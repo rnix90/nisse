@@ -6,6 +6,7 @@
 namespace Windows.UI.Content
 {
     enum ContentLayoutDirection { LeftToRight, RightToLeft };
+    [flags] enum ContentDisplayOrientations { None = 0, Landscape = 1, Portrait = 2, LandscapeFlipped = 4, PortraitFlipped = 8 };
     enum ContentSizePolicy { None, ResizeContentToParentWindow, ResizeParentWindowToContent };
     enum ContentAutomationOptions { None, FrameworkBased, FragmentBased };
 
@@ -35,6 +36,7 @@ namespace Windows.UI.Content
         Windows.UI.WindowId AppWindowId{ get; };
         Windows.Graphics.DisplayId DisplayId{ get; };
         Single DisplayScale{ get; };
+        Windows.UI.Content.ContentDisplayOrientations CurrentOrientation{ get; };
         event Windows.Foundation.TypedEventHandler<Windows.UI.Content.ContentIslandEnvironment, Windows.UI.Content.ContentEnvironmentSettingChangedEventArgs> SettingChanged;
         event Windows.Foundation.TypedEventHandler<Windows.UI.Content.ContentIslandEnvironment, Windows.UI.Content.ContentEnvironmentStateChangedEventArgs> StateChanged;
     };

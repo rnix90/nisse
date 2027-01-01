@@ -6,6 +6,8 @@
 # headers of nisse's own, under Windows.UI as well.
 import os, re, sys
 
+import fixes
+
 # the queue of a thread is Windows.System.DispatcherQueue; that is one level less, so its braces are handled by themselves
 QUEUE = re.compile(r"namespace(\s+)Microsoft(\s*)\{(\s*)namespace(\s+)UI\s*\{(\s*)namespace(\s+)Dispatching(\s*)\{([^{}]*)\}\s*\}\s*\}")
 NEST = re.compile(r"namespace(\s+)Microsoft(\s*\{(?:\s|//[^\n]*\n)*namespace\s+(?:UI|Graphics)\b)")
@@ -17,6 +19,7 @@ RULES = [
     (re.compile(r"\bWindows(::|\.)UI\1Input\1PointerDeviceType\b"), r"Windows\1Devices\1Input\1PointerDeviceType"),
     # the names C uses for the same things: __x_ABI_CMicrosoft_CUI_CXaml_..., RuntimeClass_Microsoft_UI_Xaml_...
     (re.compile(r"CMicrosoft_C(UI|Graphics)_C"), r"CWindows_C\1_C"),
+    (re.compile(r"(?<![A-Za-z0-9])Microsoft_UI_Dispatching_"), "Windows_System_"),
     (re.compile(r"(?<=_)Microsoft_(UI|Graphics)_"), r"Windows_\1_"),
     (re.compile(r"\bMicrosoft_(UI|Graphics)_"), r"Windows_\1_"),
 ]
@@ -54,17 +57,19 @@ def test():
         ('Microsoft.UI.Input.PointerDeviceType a; ABI::Microsoft::UI::Input::PointerDeviceType b;', 'Windows.Devices.Input.PointerDeviceType a; ABI::Windows::Devices::Input::PointerDeviceType b;'),
         ('__x_ABI_CMicrosoft_CUI_CXaml_CIUIElement', '__x_ABI_CWindows_CUI_CXaml_CIUIElement'),
         ('RuntimeClass_Microsoft_UI_Xaml_Window', 'RuntimeClass_Windows_UI_Xaml_Window'),
+        ('RuntimeClass_Microsoft_UI_Dispatching_DispatcherQueue', 'RuntimeClass_Windows_System_DispatcherQueue'),
         ('IID_Microsoft_UIx', 'IID_Microsoft_UIx'),
         ('Microsoft::Internal::FrameworkUdk', 'Microsoft::Internal::FrameworkUdk'),
     ]:
         got = renamed(before)
         assert got == after, f"{before!r}\n gave   {got!r}\n wanted {after!r}"
     assert file_name("Microsoft.UI.Xaml.idl") == "windows.ui.xaml.idl".replace("xaml", "Xaml") and file_name("XamlOM.WinUI.idl") == "XamlOM.WinUI.idl"
+    fixes.test()
     print("PASS")
 
 
 def main(source, target):
-    files = changed = 0
+    files = changed = 0; met = set()
     for folder, _, names in os.walk(source):
         to = os.path.join(target, os.path.relpath(folder, source))
         os.makedirs(to, exist_ok=True)
@@ -72,12 +77,14 @@ def main(source, target):
             data = open(os.path.join(folder, name), "rb").read()
             files += 1
             if name.lower().rsplit(".", 1)[-1] in TEXT and not data.startswith((b"\xff\xfe", b"\xfe\xff")):
-                new = renamed(data.decode("latin-1")).encode("latin-1")
+                new = fixes.fixed(os.path.relpath(os.path.join(folder, name), source), renamed(data.decode("latin-1"))).encode("latin-1"); met.add(os.path.relpath(os.path.join(folder, name), source).replace("\\", "/"))
                 changed += new != data
                 data = new
             path = os.path.join(to, file_name(name))
             if not os.path.exists(path) or open(path, "rb").read() != data:
                 open(path, "wb").write(data)
+    gone = [f for f, *_ in fixes.FIXES if f != "*" and f not in met]
+    assert not gone, gone
     print(files, "files,", changed, "with other names")
 
 
