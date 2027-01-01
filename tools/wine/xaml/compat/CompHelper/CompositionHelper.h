@@ -8,16 +8,14 @@
 
 class CompositionHelper {
 public:
-    HRESULT Initialize() noexcept { return DCompositionCreateDevice3(nullptr, __uuidof(IDCompositionDevice2), reinterpret_cast<void **>(device_.ReleaseAndGetAddressOf())); }
+    HRESULT Initialize() noexcept { return nisse::MakeDevice(device_.ReleaseAndGetAddressOf()); }
     IDCompositionDevice2 *GetMainDevice() const noexcept { return device_.Get(); }
     IDCompositionSurfaceFactory *GetSurfaceFactory() const noexcept { return factory_.Get(); }
     HRESULT CreateSurfaceFactory(IUnknown *rendering) noexcept { return device_->CreateSurfaceFactory(rendering, factory_.ReleaseAndGetAddressOf()); }
     HRESULT CreateSurface(UINT width, UINT height, DXGI_FORMAT format, DXGI_ALPHA_MODE alpha, bool /* alone */, IDCompositionSurface **surface) noexcept { *surface = nullptr; return factory_ ? factory_->CreateSurface(width, height, format, alpha, surface) : E_UNEXPECTED; }
     HRESULT CreateSurface(IDCompositionSurfaceFactory *by, UINT width, UINT height, DXGI_FORMAT format, DXGI_ALPHA_MODE alpha, bool /* alone */, IDCompositionSurface **surface) noexcept { *surface = nullptr; return by ? by->CreateSurface(width, height, format, alpha, surface) : E_UNEXPECTED; }
     HRESULT CreateCompositionSurfaceForDCompositionSurface(IDCompositionSurface *inner, ABI::Windows::UI::Composition::ICompositionSurface **surface) noexcept
-    {
-        *surface = nullptr; Microsoft::WRL::ComPtr<INisseCompositor> by; HRESULT hr = device_.As(&by); return FAILED(hr) ? hr : by->WrapSurface(inner, surface);
-    }
+    { return nisse::WrapSurface(device_.Get(), inner, surface); }
     // pictures are never taken back to save memory, and batches are not counted
     HRESULT OfferSurfaceResources(IDCompositionSurfaceFactory *) noexcept { return S_OK; }
     HRESULT ReclaimSurfaceResources(IDCompositionSurfaceFactory *, BOOL *lost) noexcept { *lost = FALSE; return S_OK; }

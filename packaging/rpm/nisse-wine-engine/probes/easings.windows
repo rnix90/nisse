@@ -1,0 +1,44 @@
+compositor 00000000
+Windows.UI.Composition.CompositionEasingFunction 00000000
+curve                        00000000 Windows.UI.Composition.CubicBezierEasingFunction own 1, easing 1, object 1
+curve back in time           80070057 nothing
+linear                       00000000 Windows.UI.Composition.LinearEasingFunction own 1, easing 1, object 1
+steps                        00000000 Windows.UI.Composition.StepEasingFunction own 1, easing 1, object 1 1 77
+steps 4                      00000000 Windows.UI.Composition.StepEasingFunction own 1, easing 1, object 1 4 77
+steps 0                      80070057 nothing
+back                         00000000 Windows.UI.Composition.BackEasingFunction own 1, easing 1, object 1 1 0.5
+back 0                       00000000 Windows.UI.Composition.BackEasingFunction own 1, easing 1, object 1 0 0
+back -1                      80070057 nothing
+back, mode 3                 80070057 nothing
+back, mode -1                80070057 nothing
+bounce                       00000000 Windows.UI.Composition.BounceEasingFunction own 1, easing 1, object 1 1 3 2.5
+bounce 0                     00000000 Windows.UI.Composition.BounceEasingFunction own 1, easing 1, object 1 0 0 2.5
+bounce -1                    80070057 nothing
+bounce by 1                  00000000 Windows.UI.Composition.BounceEasingFunction own 1, easing 1, object 1 0 3 1
+bounce by 0.5                80070057 nothing
+bounce by 0                  80070057 nothing
+bounce by -1                 80070057 nothing
+circle                       00000000 Windows.UI.Composition.CircleEasingFunction own 1, easing 1, object 1 2
+circle, mode 3               80070057 nothing
+elastic                      00000000 Windows.UI.Composition.ElasticEasingFunction own 1, easing 1, object 1 1 3 2.5
+elastic 0                    00000000 Windows.UI.Composition.ElasticEasingFunction own 1, easing 1, object 1 0 0 0
+elastic -1                   80070057 nothing
+elastic by -1                00000000 Windows.UI.Composition.ElasticEasingFunction own 1, easing 1, object 1 0 1 -1.5
+exponent                     00000000 Windows.UI.Composition.ExponentialEasingFunction own 1, easing 1, object 1 1 2.5
+exponent 0                   00000000 Windows.UI.Composition.ExponentialEasingFunction own 1, easing 1, object 1 0 0
+exponent -2.5                00000000 Windows.UI.Composition.ExponentialEasingFunction own 1, easing 1, object 1 0 -2.5
+power                        00000000 Windows.UI.Composition.PowerEasingFunction own 1, easing 1, object 1 1 2.5
+power 0                      00000000 Windows.UI.Composition.PowerEasingFunction own 1, easing 1, object 1 0 0
+power -2.5                   00000000 Windows.UI.Composition.PowerEasingFunction own 1, easing 1, object 1 0 -2.5
+sine                         00000000 Windows.UI.Composition.SineEasingFunction own 1, easing 1, object 1 0
+sine, mode 7                 80070057 nothing
+no compositor                80070057 nothing
+Windows.UI.Composition.CompositionPath 00000000
+path without a geometry      80070057 nothing
+path                         00000000 Windows.UI.Composition.CompositionPath own 1, easing 0, object 0
+its source: the path itself
+it gives a geometry itself: 1, asked 1 time(s)
+path of nothing              80070057 nothing
+Windows.UI.Composition.CompositionObject 00000000
+objects 1
+done

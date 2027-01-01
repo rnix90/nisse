@@ -1,0 +1,1177 @@
+first
+as made
+  property 1: 1
+  property 2: 1
+  property 3: 1
+  wheel 1: 16
+  wheel 2: 16
+  wheel 3: 1.1
+  wheel 4: 0.261799
+  wheel 5: 16
+a tap, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up
+two taps, only single ones asked for, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up
+  down busy
+   tap by touch at 60 60 begin end 1
+  up
+three taps, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+   tap by touch at 60 60 begin end 2
+  down busy
+  up
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+two taps, from down to down 300, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+   tap by touch at 60 60 begin end 2
+  down busy
+  up
+two taps, from down to down 450, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+two taps, from down to down 490, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+two taps, from down to down 520, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+two taps, from down to down 900, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+two taps 2 apart, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+   tap by touch at 60 60 begin end 2
+  down busy
+  up
+two taps 4 apart, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+   tap by touch at 60 60 begin end 2
+  down busy
+  up
+two taps 8 apart, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+   tap by touch at 60 60 begin end 2
+  down busy
+  up
+two taps 12 apart, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+   tap by touch at 60 60 begin end 2
+  down busy
+  up
+two taps 20 apart, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+  down busy
+   tap by touch at 80 60 begin end 1
+  up maybe twice
+two taps 50 apart, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+  down busy
+   tap by touch at 100 60 begin end 1
+  up maybe twice
+a tap of the second button, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up
+a tap of the second button that is not asked for, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up
+a tap that goes 1, touch
+  down busy
+  move busy
+   tap by touch at 60 60 begin end 1
+  up
+a tap that goes 2, touch
+  down busy
+  move busy
+   tap by touch at 60 60 begin end 1
+  up
+a tap that goes 3, touch
+  down busy
+  move busy
+   tap by touch at 60 60 begin end 1
+  up
+a tap that goes 4, touch
+  down busy
+  move busy
+   tap by touch at 60 60 begin end 1
+  up
+a tap that goes 5, touch
+  down busy
+  move busy
+   tap by touch at 60 60 begin end 1
+  up
+a tap that goes 6, touch
+  down busy
+  move busy
+   tap by touch at 60 60 begin end 1
+  up
+a tap that goes 8, touch
+  down busy
+  move busy
+   tap by touch at 60 60 begin end 1
+  up
+a tap that goes 10, touch
+  down busy
+  move busy
+  up
+a tap that goes 12, touch
+  down busy
+  move busy
+  up
+a tap that goes 20, touch
+  down busy
+  move busy
+  up
+a tap that goes 40, touch
+  down busy
+  move busy
+  up
+a long press, 25, touch
+  down busy
+  after half a second
+   hold by touch at 60 60 begin
+   hold by touch at 60 60 end
+   second tap by touch at 60 60 begin end
+  up
+a long press, 17, touch
+  down busy
+   second tap by touch at 60 60 begin end
+  up
+a long press, 1, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up
+a long press, 9, touch
+  down busy
+  after half a second
+   hold by touch at 60 60 begin
+   hold by touch at 60 60 end
+  up
+a long press, 5, touch
+  down busy
+  after half a second
+   hold by touch at 60 60 begin
+   hold by touch at 60 60 end
+  up
+a long press that moves away, touch
+  down busy
+   hold by touch at 60 60 begin
+  move busy
+   hold by touch at 60 60 end cancel
+   manipulation by touch at 60 60 begin (20 0 x1 grow 0 turn 0) of (20 0 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 80 60 (20 0 x1 grow 0 turn 0) of (40 0 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 100 60 end (0 0 x1 grow 0 turn 0) of (40 0 x1 grow 0 turn 0) rails 1
+  up
+moved, touch
+  down busy
+   manipulation by touch at 60 60 begin (20 0 x1 grow 0 turn 0) of (20 0 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 80 80 (20 20 x1 grow 0 turn 0) of (40 20 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 100 80 (20 20 x1 grow 0 turn 0) of (60 20 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 120 100 (20 20 x1 grow 0 turn 0) of (80 40 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 140 100 (20 20 x1 grow 0 turn 0) of (100 40 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 160 120 (20 20 x1 grow 0 turn 0) of (120 60 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 180 120 end (0 0 x1 grow 0 turn 0) of (120 60 x1 grow 0 turn 0) rails 1
+  up
+moved exactly, touch
+  down busy
+   manipulation by touch at 60 60 begin (20 20 x1 grow 0 turn 0) of (20 20 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 80 80 (20 20 x1 grow 0 turn 0) of (40 20 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 100 80 (20 20 x1 grow 0 turn 0) of (60 40 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 120 100 (20 20 x1 grow 0 turn 0) of (80 40 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 140 100 (20 20 x1 grow 0 turn 0) of (100 60 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 160 120 (20 20 x1 grow 0 turn 0) of (120 60 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 180 120 end (0 0 x1 grow 0 turn 0) of (120 60 x1 grow 0 turn 0) rails 1
+  up
+moved, only across counts, touch
+  down busy
+   manipulation by touch at 60 60 begin (0 0 x1 grow 0 turn 0) of (0 0 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 60 80 (20 0 x1 grow 0 turn 0) of (20 0 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 80 80 (20 0 x1 grow 0 turn 0) of (20 0 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 80 100 end (0 0 x1 grow 0 turn 0) of (20 0 x1 grow 0 turn 0) rails 1
+  up
+moved the way that does not count, touch
+  down busy
+   manipulation by touch at 60 60 begin (0 0 x1 grow 0 turn 0) of (0 0 x1 grow 0 turn 0) rails 1
+  move busy
+  move busy
+  move busy
+   manipulation by touch at 60 100 (40 0 x1 grow 0 turn 0) of (40 0 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 100 100 end (0 0 x1 grow 0 turn 0) of (40 0 x1 grow 0 turn 0) rails 1
+  up
+dragged, 33, touch
+  down busy
+  move busy
+  move busy
+  up
+dragged, 224, touch
+  down busy
+   manipulation by touch at 60 60 begin (20 0 x1 grow 0 turn 0) of (20 0 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 80 60 (20 0 x1 grow 0 turn 0) of (40 0 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 100 60 end (0 0 x1 grow 0 turn 0) of (40 0 x1 grow 0 turn 0) rails 1
+  up
+the second button moves, touch
+  down busy
+   manipulation by touch at 60 60 begin (20 0 x1 grow 0 turn 0) of (20 0 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 80 60 end (0 0 x1 grow 0 turn 0) of (20 0 x1 grow 0 turn 0) rails 1
+  up
+let go elsewhere, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up
+two taps, held 60, from down to down 340, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+   tap by touch at 60 60 begin end 2
+  down busy
+  up
+two taps, held 60, from down to down 400, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+two taps, held 60, from down to down 440, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+two taps, held 120, from down to down 340, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+   tap by touch at 60 60 begin end 2
+  down busy
+  up
+two taps, held 120, from down to down 400, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+   tap by touch at 60 60 begin end 2
+  down busy
+  up
+two taps, held 120, from down to down 440, touch
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+  down busy
+   tap by touch at 60 60 begin end 1
+  up maybe twice
+a tap, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up
+two taps, only single ones asked for, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up
+  down busy
+   tap by mouse at 51 60 begin end 1
+  up
+three taps, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up maybe twice
+   tap by mouse at 50 60 begin end 2
+  down busy
+  up
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up maybe twice
+two taps, from down to down 300, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up maybe twice
+   tap by mouse at 50 60 begin end 2
+  down busy
+  up
+two taps, from down to down 450, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up maybe twice
+   tap by mouse at 50 60 begin end 2
+  down busy
+  up
+two taps, from down to down 490, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up maybe twice
+   tap by mouse at 50 60 begin end 2
+  down busy
+  up
+two taps, from down to down 520, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up maybe twice
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up maybe twice
+two taps, from down to down 900, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up maybe twice
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up maybe twice
+two taps 2 apart, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up maybe twice
+  down busy
+   tap by mouse at 52 60 begin end 1
+  up maybe twice
+two taps 4 apart, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up maybe twice
+  down busy
+   tap by mouse at 54 60 begin end 1
+  up maybe twice
+two taps 8 apart, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up maybe twice
+  down busy
+   tap by mouse at 58 60 begin end 1
+  up maybe twice
+two taps 12 apart, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up maybe twice
+  down busy
+   tap by mouse at 62 60 begin end 1
+  up maybe twice
+two taps 20 apart, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up maybe twice
+  down busy
+   tap by mouse at 70 60 begin end 1
+  up maybe twice
+two taps 50 apart, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up maybe twice
+  down busy
+   tap by mouse at 100 60 begin end 1
+  up maybe twice
+a tap of the second button, mouse
+  down busy
+   second tap by mouse at 50 60 begin end
+  up
+a tap of the second button that is not asked for, mouse
+  down busy
+  up
+a tap that goes 1, mouse
+  down busy
+  move busy
+   tap by mouse at 50 60 begin end 1
+  up
+a tap that goes 2, mouse
+  down busy
+  move busy
+   tap by mouse at 50 60 begin end 1
+  up
+a tap that goes 3, mouse
+  down busy
+  move busy
+  up
+a tap that goes 4, mouse
+  down busy
+  move busy
+  up
+a tap that goes 5, mouse
+  down busy
+  move busy
+  up
+a tap that goes 6, mouse
+  down busy
+  move busy
+  up
+a tap that goes 8, mouse
+  down busy
+  move busy
+  up
+a tap that goes 10, mouse
+  down busy
+  move busy
+  up
+a tap that goes 12, mouse
+  down busy
+  move busy
+  up
+a tap that goes 20, mouse
+  down busy
+  move busy
+  up
+a tap that goes 40, mouse
+  down busy
+  move busy
+  up
+a long press, 25, mouse
+  down busy
+  after a second
+   hold by mouse at 50 60 begin
+   hold by mouse at 50 60 end
+   second tap by mouse at 50 60 begin end
+  up
+a long press, 17, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up
+a long press, 1, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up
+a long press, 9, mouse
+  down busy
+  after a second
+   hold by mouse at 50 60 begin
+   hold by mouse at 50 60 end
+  up
+a long press, 5, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up
+a long press that moves away, mouse
+  down busy
+   hold by mouse at 50 60 begin
+  move busy
+   hold by mouse at 80 60 end cancel
+   manipulation by mouse at 50 60 begin (27 0 x1 grow 0 turn 0) of (27 0 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by mouse at 80 60 (20 0 x1 grow 0 turn 0) of (47 0 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by mouse at 100 60 end (0 0 x1 grow 0 turn 0) of (47 0 x1 grow 0 turn 0) rails 1
+  up
+moved, mouse
+  down busy
+   manipulation by mouse at 50 60 begin (18 9 x1 grow 0 turn 0) of (18 9 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by mouse at 70 70 (20 10 x1 grow 0 turn 0) of (38 19 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by mouse at 90 80 (20 10 x1 grow 0 turn 0) of (58 29 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by mouse at 110 90 (20 10 x1 grow 0 turn 0) of (78 39 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by mouse at 130 100 (20 10 x1 grow 0 turn 0) of (98 49 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by mouse at 150 110 (20 10 x1 grow 0 turn 0) of (118 59 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by mouse at 170 120 end (0 0 x1 grow 0 turn 0) of (118 59 x1 grow 0 turn 0) rails 1
+  up
+moved exactly, mouse
+  down busy
+   manipulation by mouse at 50 60 begin (20 10 x1 grow 0 turn 0) of (20 10 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by mouse at 70 70 (20 10 x1 grow 0 turn 0) of (40 20 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by mouse at 90 80 (20 10 x1 grow 0 turn 0) of (60 30 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by mouse at 110 90 (20 10 x1 grow 0 turn 0) of (80 40 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by mouse at 130 100 (20 10 x1 grow 0 turn 0) of (100 50 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by mouse at 150 110 (20 10 x1 grow 0 turn 0) of (120 60 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by mouse at 170 120 end (0 0 x1 grow 0 turn 0) of (120 60 x1 grow 0 turn 0) rails 1
+  up
+moved, only across counts, mouse
+  down busy
+   manipulation by mouse at 50 60 begin (9 0 x1 grow 0 turn 0) of (9 0 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by mouse at 62 72 (12 0 x1 grow 0 turn 0) of (21 0 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by mouse at 74 84 (12 0 x1 grow 0 turn 0) of (33 0 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by mouse at 86 96 end (0 0 x1 grow 0 turn 0) of (33 0 x1 grow 0 turn 0) rails 1
+  up
+moved the way that does not count, mouse
+  down busy
+   manipulation by mouse at 50 60 begin (0 0 x1 grow 0 turn 0) of (0 0 x1 grow 0 turn 0) rails 1
+  move busy
+  move busy
+  move busy
+   manipulation by mouse at 50 90 (40 0 x1 grow 0 turn 0) of (40 0 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by mouse at 90 90 end (0 0 x1 grow 0 turn 0) of (40 0 x1 grow 0 turn 0) rails 1
+  up
+dragged, 33, mouse
+  down busy
+   drag by mouse at 80 60 begin
+  move busy
+   drag by mouse at 100 65
+  move busy
+   drag by mouse at 100 65 end
+  up
+dragged, 224, mouse
+   drag by mouse at 50 60 begin
+  down busy
+   drag by mouse at 80 60
+  move busy
+   drag by mouse at 100 65
+  move busy
+   drag by mouse at 100 65 end
+  up
+the second button moves, mouse
+  down busy
+   drag by mouse at 80 60 begin
+  move busy
+   drag by mouse at 80 60 end
+  up
+let go elsewhere, mouse
+  down busy
+  up
+two taps, held 60, from down to down 340, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up maybe twice
+   tap by mouse at 50 60 begin end 2
+  down busy
+  up
+two taps, held 60, from down to down 400, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up maybe twice
+   tap by mouse at 50 60 begin end 2
+  down busy
+  up
+two taps, held 60, from down to down 440, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up maybe twice
+   tap by mouse at 50 60 begin end 2
+  down busy
+  up
+two taps, held 120, from down to down 340, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up maybe twice
+   tap by mouse at 50 60 begin end 2
+  down busy
+  up
+two taps, held 120, from down to down 400, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up maybe twice
+   tap by mouse at 50 60 begin end 2
+  down busy
+  up
+two taps, held 120, from down to down 440, mouse
+  down busy
+   tap by mouse at 50 60 begin end 1
+  up maybe twice
+   tap by mouse at 50 60 begin end 2
+  down busy
+  up
+a tap, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up
+two taps, only single ones asked for, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up
+  down busy
+   tap by pen at 51 60 begin end 1
+  up
+three taps, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+   tap by pen at 50 60 begin end 2
+  down busy
+  up
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+two taps, from down to down 300, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+   tap by pen at 50 60 begin end 2
+  down busy
+  up
+two taps, from down to down 450, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+two taps, from down to down 490, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+two taps, from down to down 520, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+two taps, from down to down 900, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+two taps 2 apart, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+   tap by pen at 50 60 begin end 2
+  down busy
+  up
+two taps 4 apart, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+   tap by pen at 50 60 begin end 2
+  down busy
+  up
+two taps 8 apart, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+  down busy
+   tap by pen at 58 60 begin end 1
+  up maybe twice
+two taps 12 apart, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+  down busy
+   tap by pen at 62 60 begin end 1
+  up maybe twice
+two taps 20 apart, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+  down busy
+   tap by pen at 70 60 begin end 1
+  up maybe twice
+two taps 50 apart, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+  down busy
+   tap by pen at 100 60 begin end 1
+  up maybe twice
+a tap of the second button, pen
+  down busy
+   second tap by pen at 50 60 begin end
+  up
+a tap of the second button that is not asked for, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up
+a tap that goes 1, pen
+  down busy
+  move busy
+   tap by pen at 50 60 begin end 1
+  up
+a tap that goes 2, pen
+  down busy
+  move busy
+   tap by pen at 50 60 begin end 1
+  up
+a tap that goes 3, pen
+  down busy
+  move busy
+   tap by pen at 50 60 begin end 1
+  up
+a tap that goes 4, pen
+  down busy
+  move busy
+   tap by pen at 50 60 begin end 1
+  up
+a tap that goes 5, pen
+  down busy
+  move busy
+   tap by pen at 50 60 begin end 1
+  up
+a tap that goes 6, pen
+  down busy
+  move busy
+   tap by pen at 50 60 begin end 1
+  up
+a tap that goes 8, pen
+  down busy
+  move busy
+   tap by pen at 50 60 begin end 1
+  up
+a tap that goes 10, pen
+  down busy
+  move busy
+   tap by pen at 50 60 begin end 1
+  up
+a tap that goes 12, pen
+  down busy
+  move busy
+   tap by pen at 50 60 begin end 1
+  up
+a tap that goes 20, pen
+  down busy
+  move busy
+  up
+a tap that goes 40, pen
+  down busy
+  move busy
+  up
+a long press, 25, pen
+  down busy
+  after more than half a second
+   hold by pen at 50 60 begin
+   hold by pen at 50 60 end
+   second tap by pen at 50 60 begin end
+  up
+a long press, 17, pen
+  down busy
+   second tap by pen at 50 60 begin end
+  up
+a long press, 1, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up
+a long press, 9, pen
+  down busy
+  after more than half a second
+   hold by pen at 50 60 begin
+   hold by pen at 50 60 end
+  up
+a long press, 5, pen
+  down busy
+  after more than half a second
+   hold by pen at 50 60 begin
+   hold by pen at 50 60 end
+  up
+moved, pen
+  down busy
+   manipulation by pen at 50 60 begin (17 9 x1 grow 0 turn 0) of (17 9 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by pen at 70 70 (20 10 x1 grow 0 turn 0) of (37 19 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by pen at 90 80 (20 10 x1 grow 0 turn 0) of (57 29 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by pen at 110 90 (20 10 x1 grow 0 turn 0) of (77 39 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by pen at 130 100 (20 10 x1 grow 0 turn 0) of (97 49 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by pen at 150 110 (20 10 x1 grow 0 turn 0) of (117 59 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by pen at 170 120 end (0 0 x1 grow 0 turn 0) of (117 59 x1 grow 0 turn 0) rails 1
+  up
+moved exactly, pen
+  down busy
+   manipulation by pen at 50 60 begin (20 10 x1 grow 0 turn 0) of (20 10 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by pen at 70 70 (20 10 x1 grow 0 turn 0) of (40 20 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by pen at 90 80 (20 10 x1 grow 0 turn 0) of (60 30 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by pen at 110 90 (20 10 x1 grow 0 turn 0) of (80 40 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by pen at 130 100 (20 10 x1 grow 0 turn 0) of (100 50 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by pen at 150 110 (20 10 x1 grow 0 turn 0) of (120 60 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by pen at 170 120 end (0 0 x1 grow 0 turn 0) of (120 60 x1 grow 0 turn 0) rails 1
+  up
+moved, only across counts, pen
+  down busy
+  move busy
+   manipulation by pen at 50 60 begin (21 0 x1 grow 0 turn 0) of (21 0 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by pen at 74 84 (12 0 x1 grow 0 turn 0) of (33 0 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by pen at 86 96 end (0 0 x1 grow 0 turn 0) of (33 0 x1 grow 0 turn 0) rails 1
+  up
+moved the way that does not count, pen
+  down busy
+  move busy
+   manipulation by pen at 50 60 begin (0 0 x1 grow 0 turn 0) of (0 0 x1 grow 0 turn 0) rails 1
+  move busy
+  move busy
+   manipulation by pen at 50 90 (40 0 x1 grow 0 turn 0) of (40 0 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by pen at 90 90 end (0 0 x1 grow 0 turn 0) of (40 0 x1 grow 0 turn 0) rails 1
+  up
+dragged, 33, pen
+  down busy
+   drag by pen at 50 60 begin
+  move busy
+   drag by pen at 100 65
+  move busy
+   drag by pen at 100 65 end
+  up
+dragged, 224, pen
+  down busy
+   drag by pen at 50 60 begin
+  move busy
+   drag by pen at 100 65
+  move busy
+   drag by pen at 100 65 end
+  up
+the second button moves, pen
+  down busy
+   drag by pen at 50 60 begin
+  move busy
+   drag by pen at 80 60 end
+  up
+let go elsewhere, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up
+two taps, held 60, from down to down 340, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+   tap by pen at 50 60 begin end 2
+  down busy
+  up
+two taps, held 60, from down to down 400, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+two taps, held 60, from down to down 440, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+two taps, held 120, from down to down 340, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+   tap by pen at 50 60 begin end 2
+  down busy
+  up
+two taps, held 120, from down to down 400, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+   tap by pen at 50 60 begin end 2
+  down busy
+  up
+two taps, held 120, from down to down 440, pen
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+  down busy
+   tap by pen at 50 60 begin end 1
+  up maybe twice
+at an angle of 0
+  rails 2
+at an angle of 10
+  rails 2
+at an angle of 20
+  rails 2
+at an angle of 30
+  rails 1
+at an angle of 40
+  rails 1
+at an angle of 50
+  rails 1
+at an angle of 60
+  rails 1
+at an angle of 70
+  rails 2
+at an angle of 80
+  rails 2
+at an angle of 90
+  rails 2
+the wheel
+   manipulation by mouse at 50 60 begin (0 0 x1 grow 0 turn 0) of (0 0 x1 grow 0 turn 0) rails 1
+   manipulation by mouse at 50 108 (0 48 x1 grow 0 turn 0) of (0 48 x1 grow 0 turn 0) rails 1
+   manipulation by mouse at 50 108 end (0 0 x1 grow 0 turn 0) of (0 48 x1 grow 0 turn 0) rails 1
+  wheel
+   manipulation by mouse at 50 60 begin (0 0 x1 grow 0 turn 0) of (0 0 x1 grow 0 turn 0) rails 1
+   manipulation by mouse at 50 12 (0 -48 x1 grow 0 turn 0) of (0 -48 x1 grow 0 turn 0) rails 1
+   manipulation by mouse at 50 12 end (0 0 x1 grow 0 turn 0) of (0 -48 x1 grow 0 turn 0) rails 1
+  wheel
+   manipulation by mouse at 50 60 begin (0 0 x1 grow 0 turn 0) of (0 0 x1 grow 0 turn 0) rails 1
+   manipulation by mouse at 50 108 (0 48 x1 grow 0 turn 0) of (0 48 x1 grow 0 turn 0) rails 1
+   manipulation by mouse at 50 108 end (0 0 x1 grow 0 turn 0) of (0 48 x1 grow 0 turn 0) rails 1
+  wheel
+   manipulation by mouse at 50 60 begin (0 0 x1 grow 0 turn 0) of (0 0 x1 grow 0 turn 0) rails 1
+   manipulation by mouse at 50 12 (0 -48 x1 grow 0 turn 0) of (0 -48 x1 grow 0 turn 0) rails 1
+   manipulation by mouse at 50 12 end (0 0 x1 grow 0 turn 0) of (0 -48 x1 grow 0 turn 0) rails 1
+  wheel
+   manipulation by mouse at 50 60 begin (0 0 x1 grow 0 turn 0) of (0 0 x1 grow 0 turn 0) rails 1
+   manipulation by mouse at 50 60 (0 0 x1.1 grow 16 turn 0) of (0 0 x1.1 grow 16 turn 0) rails 1
+   manipulation by mouse at 50 60 end (0 0 x1 grow 0 turn 0) of (0 0 x1.1 grow 16 turn 0) rails 1
+  wheel
+   manipulation by mouse at 50 60 begin (0 0 x1 grow 0 turn 0) of (0 0 x1 grow 0 turn 0) rails 1
+   manipulation by mouse at 50 60 (0 0 x0.91 grow -16 turn 0) of (0 0 x0.91 grow -16 turn 0) rails 1
+   manipulation by mouse at 50 60 end (0 0 x1 grow 0 turn 0) of (0 0 x0.91 grow -16 turn 0) rails 1
+  wheel
+   manipulation by mouse at 50 60 begin (0 0 x1 grow 0 turn 0) of (0 0 x1 grow 0 turn 0) rails 1
+   manipulation by mouse at 50 60 (0 0 x1 grow 0 turn 0.26) of (0 0 x1 grow 0 turn 0.26) rails 1
+   manipulation by mouse at 50 60 end (0 0 x1 grow 0 turn 0) of (0 0 x1 grow 0 turn 0.26) rails 1
+  wheel
+   manipulation by mouse at 50 60 begin (0 0 x1 grow 0 turn 0) of (0 0 x1 grow 0 turn 0) rails 1
+   manipulation by mouse at 50 60 (0 0 x1 grow 0 turn -0.26) of (0 0 x1 grow 0 turn -0.26) rails 1
+   manipulation by mouse at 50 60 end (0 0 x1 grow 0 turn 0) of (0 0 x1 grow 0 turn -0.26) rails 1
+  wheel
+the wheel, only across
+   manipulation by mouse at 50 60 begin (0 0 x1 grow 0 turn 0) of (0 0 x1 grow 0 turn 0) rails 1
+   manipulation by mouse at 2 60 (-48 0 x1 grow 0 turn 0) of (-48 0 x1 grow 0 turn 0) rails 1
+   manipulation by mouse at 2 60 end (0 0 x1 grow 0 turn 0) of (-48 0 x1 grow 0 turn 0) rails 1
+  wheel
+on rails
+  down busy
+   manipulation by touch at 50 60 begin (12 0 x1 grow 0 turn 0) of (12 0 x1 grow 0 turn 0) rails 2
+  move busy
+   manipulation by touch at 70 60 (20 0 x1 grow 0 turn 0) of (32 0 x1 grow 0 turn 0) rails 2
+  move busy
+   manipulation by touch at 90 60 (20 0 x1 grow 0 turn 0) of (52 0 x1 grow 0 turn 0) rails 2
+  move busy
+   manipulation by touch at 110 60 end (0 0 x1 grow 0 turn 0) of (52 0 x1 grow 0 turn 0) rails 2
+  up
+off the rails
+  down busy
+   manipulation by touch at 50 60 begin (14 13 x1 grow 0 turn 0) of (14 13 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 70 78 (20 18 x1 grow 0 turn 0) of (34 31 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 90 96 (20 18 x1 grow 0 turn 0) of (54 49 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 110 114 end (0 0 x1 grow 0 turn 0) of (54 49 x1 grow 0 turn 0) rails 1
+  up
+two fingers, 3264
+  down busy
+   manipulation by touch at 150 100 begin (0 0 x1 grow 0 turn 0) of (0 0 x1 grow 0 turn 0) rails 1
+  down busy
+   manipulation by touch at 150 100 (10 5 x1.2 grow 10 turn 0.08) of (10 5 x1.2 grow 10 turn 0.08) rails 1
+  both busy
+   manipulation by touch at 160 105 (10 5 x1.17 grow 11 turn 0.06) of (20 10 x1.41 grow 21 turn 0.14) rails 1
+  both busy
+   manipulation by touch at 170 110 (10 5 x1.15 grow 11 turn 0.04) of (30 15 x1.63 grow 31 turn 0.19) rails 1
+  both busy
+   manipulation by touch at 180 115 (10 5 x1.13 grow 11 turn 0.03) of (40 20 x1.84 grow 42 turn 0.22) rails 1
+  both busy
+   manipulation by touch at 190 120 (10 5 x1.12 grow 11 turn 0.03) of (50 25 x2.06 grow 53 turn 0.25) rails 1
+  both busy
+  up busy
+   manipulation by touch at 100 100 (0 20 x1 grow 0 turn 0) of (50 45 x2.06 grow 53 turn 0.25) rails 1
+  move busy
+   manipulation by touch at 100 120 end (0 0 x1 grow 0 turn 0) of (50 45 x2.06 grow 53 turn 0.25) rails 1
+  up
+two fingers, 1024
+  down busy
+   manipulation by touch at 150 100 begin (0 0 x1 grow 0 turn 0) of (0 0 x1 grow 0 turn 0) rails 1
+  down busy
+   manipulation by touch at 150 100 (0 0 x1 grow 0 turn 0.08) of (0 0 x1 grow 0 turn 0.08) rails 1
+  both busy
+   manipulation by touch at 160 105 (0 0 x1 grow 0 turn 0.06) of (0 0 x1 grow 0 turn 0.14) rails 1
+  both busy
+   manipulation by touch at 170 110 (0 0 x1 grow 0 turn 0.04) of (0 0 x1 grow 0 turn 0.19) rails 1
+  both busy
+   manipulation by touch at 180 115 (0 0 x1 grow 0 turn 0.03) of (0 0 x1 grow 0 turn 0.22) rails 1
+  both busy
+   manipulation by touch at 190 120 (0 0 x1 grow 0 turn 0.03) of (0 0 x1 grow 0 turn 0.25) rails 1
+  both busy
+  up busy
+  move busy
+   manipulation by touch at 100 120 end (0 0 x1 grow 0 turn 0) of (0 0 x1 grow 0 turn 0.25) rails 1
+  up
+two fingers, 2048
+  down busy
+   manipulation by touch at 150 100 begin (0 0 x1 grow 0 turn 0) of (0 0 x1 grow 0 turn 0) rails 1
+  down busy
+   manipulation by touch at 150 100 (0 0 x1.2 grow 10 turn 0) of (0 0 x1.2 grow 10 turn 0) rails 1
+  both busy
+   manipulation by touch at 160 105 (0 0 x1.17 grow 11 turn 0) of (0 0 x1.41 grow 21 turn 0) rails 1
+  both busy
+   manipulation by touch at 170 110 (0 0 x1.15 grow 11 turn 0) of (0 0 x1.63 grow 31 turn 0) rails 1
+  both busy
+   manipulation by touch at 180 115 (0 0 x1.13 grow 11 turn 0) of (0 0 x1.84 grow 42 turn 0) rails 1
+  both busy
+   manipulation by touch at 190 120 (0 0 x1.12 grow 11 turn 0) of (0 0 x2.06 grow 53 turn 0) rails 1
+  both busy
+  up busy
+  move busy
+   manipulation by touch at 100 120 end (0 0 x1 grow 0 turn 0) of (0 0 x2.06 grow 53 turn 0) rails 1
+  up
+two fingers, 192
+  down busy
+   manipulation by touch at 150 100 begin (0 0 x1 grow 0 turn 0) of (0 0 x1 grow 0 turn 0) rails 1
+  down busy
+   manipulation by touch at 150 100 (10 5 x1 grow 0 turn 0) of (10 5 x1 grow 0 turn 0) rails 1
+  both busy
+   manipulation by touch at 160 105 (10 5 x1 grow 0 turn 0) of (20 10 x1 grow 0 turn 0) rails 1
+  both busy
+   manipulation by touch at 170 110 (10 5 x1 grow 0 turn 0) of (30 15 x1 grow 0 turn 0) rails 1
+  both busy
+   manipulation by touch at 180 115 (10 5 x1 grow 0 turn 0) of (40 20 x1 grow 0 turn 0) rails 1
+  both busy
+   manipulation by touch at 190 120 (10 5 x1 grow 0 turn 0) of (50 25 x1 grow 0 turn 0) rails 1
+  both busy
+  up busy
+   manipulation by touch at 100 100 (0 20 x1 grow 0 turn 0) of (50 45 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 100 120 end (0 0 x1 grow 0 turn 0) of (50 45 x1 grow 0 turn 0) rails 1
+  up
+two fingers tap
+  down busy
+  down busy
+  up busy
+  up
+one finger that may only turn
+  down busy
+   manipulation by touch at 100 100 begin (0 0 x1 grow 0 turn 0) of (0 0 x1 grow 0 turn 0) rails 1
+  move busy
+  move busy
+  move busy
+   manipulation by touch at 160 100 end (0 0 x1 grow 0 turn 0) of (0 0 x1 grow 0 turn 0) rails 1
+  up
+one finger turns about a point
+  down busy
+   manipulation by touch at 200 100 begin (0 12 x1 grow 0 turn 0.2) of (0 12 x1 grow 0 turn 0.2) rails 1
+  move busy
+   manipulation by touch at 200 120 (0 20 x1 grow 0 turn 0.18) of (0 32 x1 grow 0 turn 0.38) rails 1
+  move busy
+   manipulation by touch at 200 140 (0 20 x1 grow 0 turn 0.16) of (0 52 x1 grow 0 turn 0.54) rails 1
+  move busy
+   manipulation by touch at 200 160 end (0 0 x1 grow 0 turn 0) of (0 52 x1 grow 0 turn 0.54) rails 1
+  up
+told to stop
+  down busy
+   manipulation by touch at 50 60 begin (12 0 x1 grow 0 turn 0) of (12 0 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 70 60 (20 0 x1 grow 0 turn 0) of (32 0 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 70 60 end (0 0 x1 grow 0 turn 0) of (32 0 x1 grow 0 turn 0) rails 1
+  stop
+  up
+begun anew
+  down busy
+   manipulation by touch at 50 60 begin (12 0 x1 grow 0 turn 0) of (12 0 x1 grow 0 turn 0) rails 1
+  move busy
+   manipulation by touch at 70 60 (20 0 x1 grow 0 turn 0) of (32 0 x1 grow 0 turn 0) rails 1
+  move busy
+  reset
+  up
+out of order
+  up
+  move busy
+   tap by touch at 50 60 begin end 1
+  up
+  down busy
+  down busy
+   tap by touch at 50 60 begin end 1
+  up
+  up
+changed while down
+  down busy
+  settings 8000000e busy
+   tap by touch at 50 60 begin end 1
+  up
+a pointer that was not named
+  down
+  up
+  named
+  down busy
+   tap by touch at 50 60 begin end 1
+  up
+  gone
+kept for later
+  kept
+   manipulation by touch at 50 60 begin (12 0 x1 grow 0 turn 0) of (12 0 x1 grow 0 turn 0) rails 1
+   manipulation by touch at 70 60 (20 0 x1 grow 0 turn 0) of (32 0 x1 grow 0 turn 0) rails 1
+  worked on busy
+   manipulation by touch at 90 60 end (0 0 x1 grow 0 turn 0) of (32 0 x1 grow 0 turn 0) rails 1
+  up
+let go at 4 each 10 ms
+  let go: inertia speed 0.4 0.0 0.0, then for as long and as far as it should
+let go at 10 each 10 ms
+  let go: inertia speed 1.0 0.0 0.0, then for as long and as far as it should
+let go at 20 each 10 ms
+  let go: inertia speed 2.0 0.0 0.0, then for as long and as far as it should
+let go at 40 each 10 ms
+  let go: inertia speed 4.0 0.0 0.0, then for as long and as far as it should
+slower by a number
+  let go: inertia speed 2.0 0.0 0.0, then for as long and as far as it should
+as far as a number
+  let go: inertia speed 2.0 0.0 0.0, then for as long and as far as it should
+two let go
+  let go: inertia speed 0.0 0.0 0.5, then for as long and as far as it should
+two let go, slower by
+  let go: inertia speed 0.0 0.0 0.5, then for as long and as far as it should
+two let go, as far as
+  let go: inertia speed 0.0 0.0 0.5, then for as long and as far as it should
+no inertia
+  let go: end speed 2.0 0.0 0.0, then nothing
+done

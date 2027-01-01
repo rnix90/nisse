@@ -106,6 +106,37 @@ FIXES = [
     (P + "dxaml/lib/WindowsXamlManager_Partial.cpp", "    IFC_RETURN(dispatcherQueueStatics->GetForCurrentThread(&m_dispatcherQueue));\n    if (!m_dispatcherQueue)\n    {\n",
      "    IFC_RETURN(dispatcherQueueStatics->GetForCurrentThread(&m_dispatcherQueue));\n    if (!m_dispatcherQueue)\n    {\n        static thread_local wrl::ComPtr<ABI::Windows::System::IDispatcherQueueController> ours;    // until the thread ends\n"
      "        IFC_RETURN(NisseQueueOnThisThread(ours.ReleaseAndGetAddressOf()));\n        IFC_RETURN(dispatcherQueueStatics->GetForCurrentThread(&m_dispatcherQueue));\n    }\n    if (!m_dispatcherQueue)\n    {\n", 1),
+    # nisse's own islands and input are in the toolkit itself (compat/content)
+    *[(P + f, re.compile(r"inputModule\.reset\(LoadLibraryExWAbs\(L\"Windows\.UI\.Input\.dll\".*?\);\n", re.S), "", 1) for f in ("core/core/elements/SwapChainPanel.cpp", "dxaml/lib/InputSiteAdapter.cpp")],
+    *[(P + f, re.compile(r"ASSERT\(inputModule != nullptr.*?\);\n", re.S), "", 1) for f in ("core/core/elements/SwapChainPanel.cpp", "dxaml/lib/InputSiteAdapter.cpp")],
+    *[(P + f, '(PFN_GetActivationFactory)GetProcAddress(inputModule.get(), "DllGetActivationFactory")', "&NisseSeamFactory", 1) for f in ("core/core/elements/SwapChainPanel.cpp", "dxaml/lib/InputSiteAdapter.cpp")],
+    # Windows' toolkit lets a program without the newer kind of window number in by these two interfaces; WinUI has them no more
+    (P + "dxaml/lib/DesktopWindowXamlSource_Partial.h", "#include \"XamlIsland_Partial.h\"\n", "#include \"XamlIsland_Partial.h\"\n#include <windows.ui.xaml.hosting.desktopwindowxamlsource.h>\n", 1),
+    (P + "dxaml/lib/DesktopWindowXamlSource_Partial.h", "        bool m_bClosed = false;\n        bool m_initializedCalled = false;\n", """        struct Native final : IDesktopWindowXamlSourceNative2
+        {
+            DesktopWindowXamlSource* m_owner;
+            explicit Native(DesktopWindowXamlSource* owner) : m_owner(owner) {}
+            STDMETHOD(QueryInterface)(REFIID iid, void** out) override { return ctl::iinspectable_cast(m_owner)->QueryInterface(iid, out); }
+            STDMETHOD_(ULONG, AddRef)() override { return ctl::iinspectable_cast(m_owner)->AddRef(); }
+            STDMETHOD_(ULONG, Release)() override { return ctl::iinspectable_cast(m_owner)->Release(); }
+            STDMETHOD(AttachToWindow)(HWND parent) override { return ::IsWindow(parent) ? m_owner->AttachToWindow(parent) : E_INVALIDARG; }
+            STDMETHOD(get_WindowHandle)(HWND* window) override { *window = m_owner->GetChildHwnd(); return S_OK; }
+            STDMETHOD(PreTranslateMessage)(const MSG* message, WINBOOL* result) override { *result = NisseSeesFirst(message); return S_OK; }
+        } m_native{this};
+        bool m_bClosed = false;
+        bool m_initializedCalled = false;
+""", 1),
+    (P + "dxaml/lib/DesktopWindowXamlSource_Partial.cpp", "    return __super::QueryInterfaceImpl(iid, ppObject);\n", "    if (iid != __uuidof(IDesktopWindowXamlSourceNative) && iid != __uuidof(IDesktopWindowXamlSourceNative2)) return __super::QueryInterfaceImpl(iid, ppObject);\n    *ppObject = static_cast<IDesktopWindowXamlSourceNative2*>(&m_native);\n    AddRefOuter();\n    return S_OK;\n", 1),
+    # DirectManipulation (panning by touch) is the engine's; one that cannot do what the core needs is a Windows without it, which the core knows how to live with
+    (P + "plat/win/browserdesktop/xcpwin.cpp", '        HMODULE hmodDManip = LoadLibraryExWAbs(L"Microsoft.DirectManipulation.dll", nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);\n        IFCW32_RETURN(hmodDManip);\n', "        HMODULE hmodDManip = nullptr;\n", 1),
+    (P + "plat/win/browserdesktop/xcpwin.cpp", "        IDirectManipulationManager *pDMManager = NULL;\n", "        IDirectManipulationManager3 *pDMManager = NULL;\n", 1),
+    (P + "plat/win/browserdesktop/xcpwin.cpp", "IFCFAILFAST(DirectManipulationHelper::GetDirectManipulationManagerFactory(hmodDManip, &directManipulationFactory));", "(void)DirectManipulationHelper::GetDirectManipulationManagerFactory(hmodDManip, &directManipulationFactory);", 1),
+    (P + "plat/win/browserdesktop/xcpwin.cpp", "if (FAILED(directManipulationFactory->CreateInstance(nullptr, IID_PPV_ARGS(&pDMManager))))", "if (!directManipulationFactory || FAILED(directManipulationFactory->CreateInstance(nullptr, IID_PPV_ARGS(&pDMManager))))", 1),
+    (P + "plat/win/browserdesktop/DirectManipulationService.cpp", 'LoadLibraryExWAbs(L"Microsoft.DirectManipulation.dll", nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);\n    ASSERT(hmodDManip != nullptr);', "nullptr;", 1),
+    (P + "core/input/DirectManipulationServiceSharedState.cpp", 'LoadLibraryExWAbs(L"Microsoft.DirectManipulation.dll", nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);\n        IFCW32_RETURN(hmodDManip != nullptr);', "nullptr;", 1),
+    # in Windows the program places the island and shows it; until then it is hidden and has no size, and no dialog tabs into it by itself
+    (P + "dxaml/lib/DesktopWindowXamlSource_Partial.cpp", re.compile(r"    // Show and resize the bridge to fill the main window\.\n    RECT rcClient;.*?\n    }\n.*?\n    }\n", re.S), "", 1),
+    (P + "dxaml/lib/DesktopWindowXamlSource_Partial.cpp", "\n    InstallBridgeDialogSupport();\n", "\n", 1),
 ]
 
 

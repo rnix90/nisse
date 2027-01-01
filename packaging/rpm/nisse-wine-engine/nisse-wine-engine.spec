@@ -16,7 +16,7 @@
 
 Name:           nisse-wine-engine
 Version:        11.23
-Release:        19%{?dist}.nisse1
+Release:        20%{?dist}.nisse1
 Summary:        The Wine nisse runs Windows programs with
 License:        LGPL-2.1-or-later
 URL:            https://github.com/rnix90/nisse
@@ -155,6 +155,13 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 %{engine}
 
 %changelog
+* Fri Jan 01 2027 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-20
+- Animations know all curves of Windows 11 (N-927t)
+- Text can be set by the axes of a font (N-927t)
+- Taps, holds, drags and movements of several fingers are recognized (N-927t)
+- Visuals can be used as pictures, and are drawn in perspective (N-927t)
+- A window that gets the focus stays behind its own pop-ups (N-927t)
+
 * Fri Jan 01 2027 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-19
 - Values in a box say what they are, and a list out of a box belongs to the program that asked for it (N-927t)
 - Questions about a theme's animations get an answer (N-927t)

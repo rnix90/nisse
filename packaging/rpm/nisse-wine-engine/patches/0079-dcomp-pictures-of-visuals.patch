@@ -1,0 +1,624 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: dcomp: Pictures of visuals (CompositionVisualSurface).
+
+A visual can be used as the picture of a brush, with a part of it chosen by offset and size. The picture follows its visual, and is empty once the visual
+is closed.
+
+Test: probes/vissurf.cpp, with the answers of Windows.
+---
+--- a/dlls/dcomp/render.c
++++ b/dlls/dcomp/render.c
+@@ -96,16 +96,25 @@
+ }
+ 
+ /* the first surface a brush shows, itself or through what it stretches or draws from */
++struct graphics_device *render_tree_device( struct visual *visual );
++
+ static struct graphics_device *brush_device( struct brush *brush, int depth )
+ {
+     struct drawing_surface *surface;
+     struct graphics_device *device;
++    struct visual *visual;
+     unsigned int i;
+ 
+     if (!brush || depth > 4) return NULL;
+     switch (brush->kind)
+     {
+     case BRUSH_SURFACE:
++        if ((visual = visual_surface_enter( brush->surface, NULL )))
++        {
++            device = render_tree_device( visual );
++            visual_surface_leave( brush->surface );
++            return device;
++        }
+         return (surface = unsafe_impl_from_ICompositionSurface( brush->surface )) ? surface->device : NULL;
+     case BRUSH_NINE_GRID:
+         return brush_device( brush->source, depth + 1 );
+@@ -157,9 +166,13 @@
+     return surface ? render_add_device( devices, count, size, surface->device ) : S_OK;
+ }
+ 
++static HRESULT tree_devices( struct visual *visual, struct graphics_device ***devices, unsigned int *count,
++                             unsigned int *size, int redirects );
++
+ static HRESULT brush_devices( struct brush *brush, struct graphics_device ***devices, unsigned int *count,
+                               unsigned int *size, int depth )
+ {
++    struct visual *visual;
+     HRESULT hr = S_OK;
+     unsigned int i;
+ 
+@@ -167,6 +180,12 @@
+     switch (brush->kind)
+     {
+     case BRUSH_SURFACE:
++        if ((visual = visual_surface_enter( brush->surface, NULL )))
++        {
++            hr = tree_devices( visual, devices, count, size, 0 );
++            visual_surface_leave( brush->surface );
++            return hr;
++        }
+         return devices_add( devices, count, size, brush->surface );
+     case BRUSH_NINE_GRID:
+         return brush_devices( brush->source, devices, count, size, depth + 1 );
+@@ -400,6 +419,14 @@
+     matrix_translate( out, x, y, z );
+ }
+ 
++/* where a visual is drawn, and what of its own counts there */
++enum drawn_as
++{
++    DRAWN_IN_TREE,
++    DRAWN_REDIRECTED,   /* its place does not */
++    DRAWN_AS_PICTURE,   /* nor its opacity, nor whether it is visible */
++};
++
+ /* a frame being drawn, of a window target */
+ struct render
+ {
+@@ -474,6 +501,66 @@
+     ID2D1Bitmap1 *bitmap;
+ };
+ 
++static void draw_visual( struct render *render, struct visual *visual, const matrix *parent, float opacity,
++                         Vector2 parent_size, enum drawn_as as );
++
++/* a part of the tree drawn into a bitmap, by a context of its own as what shows it is being drawn by another */
++static BOOL render_visual_source( struct render *render, ICompositionSurface *iface, struct source *source )
++{
++    D2D1_BITMAP_PROPERTIES1 props = {{DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED}, 96.0f, 96.0f,
++                                     D2D1_BITMAP_OPTIONS_TARGET};
++    static const D2D1_COLOR_F clear = {0.0f, 0.0f, 0.0f, 0.0f};
++    struct visual_surface_state state;
++    ID2D1DeviceContext *sources = NULL;
++    struct render inner = *render;
++    Vector2 parent_size = {0};
++    struct visual *visual;
++    ID2D1Device *device;
++    D2D1_SIZE_U pixels;
++    matrix place;
++    HRESULT hr;
++
++    if (!(visual = visual_surface_enter( iface, &state ))) return FALSE;
++    if (!(state.size.X > 0.0f && state.size.Y > 0.0f && state.size.X < 65536.0f && state.size.Y < 65536.0f)) goto done;
++    pixels.width = ceilf( state.size.X );
++    pixels.height = ceilf( state.size.Y );
++
++    inner.context = NULL;
++    inner.solid = NULL;
++    inner.sources = &sources;
++    ID2D1DeviceContext_GetDevice( render->context, &device );
++    hr = ID2D1Device_CreateDeviceContext( device, D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &inner.context );
++    ID2D1Device_Release( device );
++    if (SUCCEEDED(hr)) hr = ID2D1DeviceContext_CreateBitmap( inner.context, pixels, NULL, 0, &props, &source->bitmap );
++    if (FAILED(hr))
++    {
++        WARN( "nothing to draw visual surface %p into, hr %#lx.\n", iface, hr );
++        if (inner.context) ID2D1DeviceContext_Release( inner.context );
++        source->bitmap = NULL;
++        goto done;
++    }
++
++    ID2D1DeviceContext_SetTarget( inner.context, (ID2D1Image *)source->bitmap );
++    ID2D1DeviceContext_SetDpi( inner.context, 96.0f, 96.0f );
++    ID2D1DeviceContext_BeginDraw( inner.context );
++    ID2D1DeviceContext_Clear( inner.context, &clear );
++    matrix_identity( &place );
++    matrix_translate( &place, -state.offset.X, -state.offset.Y, 0.0f );
++    if (visual->parent) parent_size = visual_layout_size( visual->parent );
++    draw_visual( &inner, visual, &place, 1.0f, parent_size, DRAWN_AS_PICTURE );
++    if (FAILED(hr = ID2D1DeviceContext_EndDraw( inner.context, NULL, NULL )))
++        WARN( "drawing visual surface %p failed, hr %#lx.\n", iface, hr );
++    ID2D1DeviceContext_SetTarget( inner.context, NULL );
++    if (inner.solid) ID2D1SolidColorBrush_Release( inner.solid );
++    if (sources) ID2D1DeviceContext_Release( sources );
++    ID2D1DeviceContext_Release( inner.context );
++    source->size.cx = pixels.width;
++    source->size.cy = pixels.height;
++done:
++    visual_surface_leave( iface );
++    return !!source->bitmap;
++}
++
+ /* a surface's pixels, if it is one of ours with pixels to show; released with source_release */
+ static BOOL render_source( struct render *render, ICompositionSurface *iface, struct source *source )
+ {
+@@ -492,6 +579,7 @@
+         source->drawing = surface;
+         return TRUE;
+     }
++    if (is_visual_surface( iface )) return render_visual_source( render, iface, source );
+     if (!is_swapchain_surface( iface ))
+     {
+         if (iface) FIXME( "surface %p is not one of ours.\n", iface );
+@@ -980,7 +1068,7 @@
+  * count, as on Windows.
+  */
+ static void draw_visual( struct render *render, struct visual *visual, const matrix *parent, float opacity,
+-                         Vector2 parent_size, BOOL redirected )
++                         Vector2 parent_size, enum drawn_as as )
+ {
+     struct visual_state state;
+     D2D1_MATRIX_3X2_F world_2d;
+@@ -990,12 +1078,15 @@
+     BOOL clipped;
+ 
+     visual_get_state( visual, &state );
+-    if (!state.is_visible) return;
+-    if ((opacity *= state.opacity) <= 0.0f) return;
++    if (as != DRAWN_AS_PICTURE)
++    {
++        if (!state.is_visible) return;
++        if ((opacity *= state.opacity) <= 0.0f) return;
++    }
+ 
+     size.X = state.size.X + state.relative_size.X * parent_size.X;
+     size.Y = state.size.Y + state.relative_size.Y * parent_size.Y;
+-    if (redirected) matrix_identity( &world );
++    if (as != DRAWN_IN_TREE) matrix_identity( &world );
+     else visual_transform( &state, size, parent_size, &world );
+     matrix_multiply( &world, &world, parent );
+     world_2d = matrix_to_2d( &world );
+@@ -1008,13 +1099,13 @@
+         draw_brush( render, visual->brush, size, opacity, &world_2d, 0 );
+ 
+     LIST_FOR_EACH_ENTRY( child, &visual->children, struct visual, entry )
+-        draw_visual( render, child, &world, opacity, size, FALSE );
++        draw_visual( render, child, &world, opacity, size, DRAWN_IN_TREE );
+ 
+     /* a source that is, or holds, the redirect visual is drawn so many times over, and no more */
+     if (visual->kind == VISUAL_REDIRECT && visual->redirect_source && render->redirects < 4)
+     {
+         render->redirects++;
+-        draw_visual( render, visual->redirect_source, &world, opacity, size, TRUE );
++        draw_visual( render, visual->redirect_source, &world, opacity, size, DRAWN_REDIRECTED );
+         render->redirects--;
+     }
+ 
+@@ -1099,7 +1190,7 @@
+     matrix_identity( &identity );
+     size.X = client.right;
+     size.Y = client.bottom;
+-    draw_visual( &render, target->root, &identity, 1.0f, size, FALSE );
++    draw_visual( &render, target->root, &identity, 1.0f, size, DRAWN_IN_TREE );
+     hr = ID2D1DeviceContext_EndDraw( render.context, NULL, NULL );
+     ID2D1DeviceContext_SetTarget( render.context, NULL );
+     ID2D1Bitmap1_Release( backbuffer );
+--- a/dlls/dcomp/private.h
++++ b/dlls/dcomp/private.h
+@@ -576,6 +576,17 @@
+                                           D2D1_ALPHA_MODE *alpha_mode );
+ extern BOOL is_swapchain_surface( ICompositionSurface *iface );
+ 
++/* nisse: surfaces that show a part of the tree */
++struct visual_surface_state
++{
++    Vector2 offset;
++    Vector2 size;
++};
++extern HRESULT visual_surface_create( struct compositor *compositor, ICompositionVisualSurface **out );
++extern BOOL is_visual_surface( ICompositionSurface *iface );
++extern struct visual *visual_surface_enter( ICompositionSurface *iface, struct visual_surface_state *state );
++extern void visual_surface_leave( ICompositionSurface *iface );
++
+ /* window targets */
+ struct target
+ {
+--- a/dlls/dcomp/compositor.c
++++ b/dlls/dcomp/compositor.c
+@@ -36,6 +36,7 @@
+     ICompositor4 ICompositor4_iface;
+     ICompositor5 ICompositor5_iface;
+     ICompositor6 ICompositor6_iface;
++    ICompositorWithVisualSurface ICompositorWithVisualSurface_iface;
+     ICompositor7 ICompositor7_iface;
+     ICompositor8 ICompositor8_iface;
+     ICompositorInterop ICompositorInterop_iface;
+@@ -541,6 +542,7 @@
+     else if (IsEqualGUID( iid, &IID_ICompositor4 )) *out = &compositor->ICompositor4_iface;
+     else if (IsEqualGUID( iid, &IID_ICompositor5 )) *out = &compositor->ICompositor5_iface;
+     else if (IsEqualGUID( iid, &IID_ICompositor6 )) *out = &compositor->ICompositor6_iface;
++    else if (IsEqualGUID( iid, &IID_ICompositorWithVisualSurface )) *out = &compositor->ICompositorWithVisualSurface_iface;
+     else if (IsEqualGUID( iid, &IID_ICompositor7 )) *out = &compositor->ICompositor7_iface;
+     else if (IsEqualGUID( iid, &IID_ICompositor8 )) *out = &compositor->ICompositor8_iface;
+     else if (IsEqualGUID( iid, &IID_ICompositorInterop )) *out = &compositor->ICompositorInterop_iface;
+@@ -1423,6 +1425,31 @@
+     compositor6_CreateBooleanKeyFrameAnimation,
+ };
+ 
++DEFINE_IINSPECTABLE( compositor_vsurface, ICompositorWithVisualSurface, struct compositor, ICompositor_iface )
++
++static HRESULT WINAPI compositor_vsurface_CreateVisualSurface( ICompositorWithVisualSurface *iface, ICompositionVisualSurface **result )
++{
++    struct compositor *compositor = impl_from_ICompositorWithVisualSurface( iface );
++
++    TRACE( "iface %p, result %p.\n", iface, result );
++
++    if (!result) return E_POINTER;
++    return visual_surface_create( compositor, result );
++}
++
++static const struct ICompositorWithVisualSurfaceVtbl compositor_vsurface_vtbl =
++{
++    compositor_vsurface_QueryInterface,
++    compositor_vsurface_AddRef,
++    compositor_vsurface_Release,
++    /* IInspectable methods */
++    compositor_vsurface_GetIids,
++    compositor_vsurface_GetRuntimeClassName,
++    compositor_vsurface_GetTrustLevel,
++    /* ICompositorWithVisualSurface methods */
++    compositor_vsurface_CreateVisualSurface,
++};
++
+ DEFINE_IINSPECTABLE( compositor7, ICompositor7, struct compositor, ICompositor_iface )
+ 
+ static HRESULT WINAPI compositor7_get_DispatcherQueue( ICompositor7 *iface, IDispatcherQueue **value )
+@@ -1734,6 +1761,7 @@
+     compositor->ICompositor4_iface.lpVtbl = &compositor4_vtbl;
+     compositor->ICompositor5_iface.lpVtbl = &compositor5_vtbl;
+     compositor->ICompositor6_iface.lpVtbl = &compositor6_vtbl;
++    compositor->ICompositorWithVisualSurface_iface.lpVtbl = &compositor_vsurface_vtbl;
+     compositor->ICompositor7_iface.lpVtbl = &compositor7_vtbl;
+     compositor->ICompositor8_iface.lpVtbl = &compositor8_vtbl;
+     compositor->ICompositorInterop_iface.lpVtbl = &compositor_interop_vtbl;
+--- a/dlls/dcomp/Makefile.in
++++ b/dlls/dcomp/Makefile.in
+@@ -34,4 +34,5 @@
+ 	surface.c \
+ 	swapchain.c \
+ 	target.c \
++	vissurf.c \
+ 	visual.c
+--- a/dlls/dcomp/visual.c
++++ b/dlls/dcomp/visual.c
+@@ -154,12 +154,18 @@
+         state->rotation_angle = f * 3.14159265358979f / 180.0f;
+ }
+ 
++/* nisse: a picture of it is empty from here on; called with the compositor locked */
++static void visual_close( struct object *object )
++{
++    if (object->closed) compositor_changed( object->compositor );
++}
++
+ static const struct object_ops container_visual_ops =
+ {
+     L"Windows.UI.Composition.ContainerVisual",
+     visual_query_interface,
+     visual_destroy,
+-    NULL,
++    visual_close,
+     visual_get_property,
+     visual_set_property,
+ };
+@@ -169,7 +175,7 @@
+     L"Windows.UI.Composition.RedirectVisual",
+     visual_query_interface,
+     visual_destroy,
+-    NULL,
++    visual_close,
+     visual_get_property,
+     visual_set_property,
+ };
+@@ -179,7 +185,7 @@
+     L"Windows.UI.Composition.SpriteVisual",
+     visual_query_interface,
+     visual_destroy,
+-    NULL,
++    visual_close,
+     visual_get_property,
+     visual_set_property,
+ };
+--- /dev/null
++++ b/dlls/dcomp/vissurf.c
+@@ -0,0 +1,289 @@
++/*
++ * nisse: Windows.UI.Composition surfaces that show a part of the tree
++ *
++ * Copyright 2027 Bert
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++#include "private.h"
++
++WINE_DEFAULT_DEBUG_CHANNEL(dcomp);
++
++struct visual_surface
++{
++    struct object base;
++    ICompositionSurface ICompositionSurface_iface;
++    ICompositionVisualSurface ICompositionVisualSurface_iface;
++    struct visual_surface_state props;  /* as they were set */
++    struct visual *source;
++    BOOL entered;                       /* it is being drawn, or looked through */
++};
++
++static inline struct visual_surface *impl_from_visual_surface_object( struct object *object )
++{
++    return CONTAINING_RECORD( object, struct visual_surface, base );
++}
++
++static HRESULT visual_surface_query_interface( struct object *object, REFIID iid, void **out )
++{
++    struct visual_surface *surface = impl_from_visual_surface_object( object );
++
++    if (IsEqualGUID( iid, &IID_ICompositionVisualSurface )) *out = &surface->ICompositionVisualSurface_iface;
++    else if (IsEqualGUID( iid, &IID_ICompositionSurface )) *out = &surface->ICompositionSurface_iface;
++    else return object_query_interface( object, iid, out );
++    IUnknown_AddRef( (IUnknown *)*out );
++    return S_OK;
++}
++
++static void visual_surface_destroy( struct object *object )
++{
++    struct visual_surface *surface = impl_from_visual_surface_object( object );
++
++    if (surface->source) IVisual_Release( &surface->source->IVisual_iface );
++    free( surface );
++}
++
++static const struct property_desc visual_surface_properties[] =
++{
++    { L"SourceOffset", VALUE_VECTOR2, offsetof(struct visual_surface_state, offset) },
++    { L"SourceSize", VALUE_VECTOR2, offsetof(struct visual_surface_state, size) },
++    { NULL }
++};
++
++static BOOL visual_surface_get_property( struct object *object, const WCHAR *name, struct value *value )
++{
++    struct visual_surface *surface = impl_from_visual_surface_object( object );
++    const struct property_desc *desc;
++
++    if (!(desc = property_find( visual_surface_properties, name ))) return FALSE;
++    return property_get( desc, &surface->props, value );
++}
++
++static BOOL visual_surface_set_property( struct object *object, const WCHAR *name, const struct value *value )
++{
++    struct visual_surface *surface = impl_from_visual_surface_object( object );
++    const struct property_desc *desc;
++
++    if (!(desc = property_find( visual_surface_properties, name ))) return FALSE;
++    return property_set( desc, &surface->props, value );
++}
++
++/* as on Windows, one that is closed goes on showing what it showed */
++static const struct object_ops visual_surface_ops =
++{
++    L"Windows.UI.Composition.CompositionVisualSurface",
++    visual_surface_query_interface,
++    visual_surface_destroy,
++    NULL,
++    visual_surface_get_property,
++    visual_surface_set_property,
++};
++
++DEFINE_IINSPECTABLE( vsurface, ICompositionSurface, struct visual_surface, base.ICompositionObject_iface )
++
++static const struct ICompositionSurfaceVtbl vsurface_vtbl =
++{
++    vsurface_QueryInterface,
++    vsurface_AddRef,
++    vsurface_Release,
++    /* IInspectable methods */
++    vsurface_GetIids,
++    vsurface_GetRuntimeClassName,
++    vsurface_GetTrustLevel,
++    /* ICompositionSurface methods */
++};
++
++DEFINE_IINSPECTABLE( visual_surface, ICompositionVisualSurface, struct visual_surface, base.ICompositionObject_iface )
++
++static HRESULT WINAPI visual_surface_get_SourceVisual( ICompositionVisualSurface *iface, IVisual **value )
++{
++    struct visual_surface *surface = impl_from_ICompositionVisualSurface( iface );
++    HRESULT hr = S_OK;
++
++    TRACE( "iface %p, value %p.\n", iface, value );
++
++    if (!value) return E_POINTER;
++    *value = NULL;
++    compositor_lock( surface->base.compositor );
++    if (surface->base.closed) hr = RO_E_CLOSED;
++    else if (surface->source) IVisual_AddRef( (*value = &surface->source->IVisual_iface) );
++    compositor_unlock( surface->base.compositor );
++    return hr;
++}
++
++static HRESULT WINAPI visual_surface_put_SourceVisual( ICompositionVisualSurface *iface, IVisual *value )
++{
++    struct visual_surface *surface = impl_from_ICompositionVisualSurface( iface );
++    struct visual *source = value ? unsafe_impl_from_IVisual( value ) : NULL, *old;
++    HRESULT hr = S_OK;
++
++    TRACE( "iface %p, value %p.\n", iface, value );
++
++    if (value && !source) return E_INVALIDARG;
++    if (source) IVisual_AddRef( &source->IVisual_iface );
++    compositor_lock( surface->base.compositor );
++    if (surface->base.closed)
++    {
++        hr = RO_E_CLOSED;
++        old = source;
++    }
++    else
++    {
++        old = surface->source;
++        surface->source = source;
++        compositor_changed( surface->base.compositor );
++    }
++    compositor_unlock( surface->base.compositor );
++    if (old) IVisual_Release( &old->IVisual_iface );
++    return hr;
++}
++
++static HRESULT WINAPI visual_surface_get_SourceOffset( ICompositionVisualSurface *iface, Vector2 *value )
++{
++    struct visual_surface *surface = impl_from_ICompositionVisualSurface( iface );
++    HRESULT hr = S_OK;
++
++    TRACE( "iface %p, value %p.\n", iface, value );
++
++    if (!value) return E_POINTER;
++    compositor_lock( surface->base.compositor );
++    if (surface->base.closed) hr = RO_E_CLOSED;
++    else *value = surface->props.offset;
++    compositor_unlock( surface->base.compositor );
++    return hr;
++}
++
++static HRESULT WINAPI visual_surface_put_SourceOffset( ICompositionVisualSurface *iface, Vector2 value )
++{
++    struct visual_surface *surface = impl_from_ICompositionVisualSurface( iface );
++    HRESULT hr = S_OK;
++
++    TRACE( "iface %p, value %.8e,%.8e.\n", iface, value.X, value.Y );
++
++    compositor_lock( surface->base.compositor );
++    if (surface->base.closed) hr = RO_E_CLOSED;
++    else
++    {
++        surface->props.offset = value;
++        compositor_changed( surface->base.compositor );
++    }
++    compositor_unlock( surface->base.compositor );
++    return hr;
++}
++
++static HRESULT WINAPI visual_surface_get_SourceSize( ICompositionVisualSurface *iface, Vector2 *value )
++{
++    struct visual_surface *surface = impl_from_ICompositionVisualSurface( iface );
++    HRESULT hr = S_OK;
++
++    TRACE( "iface %p, value %p.\n", iface, value );
++
++    if (!value) return E_POINTER;
++    compositor_lock( surface->base.compositor );
++    if (surface->base.closed) hr = RO_E_CLOSED;
++    else *value = surface->props.size;
++    compositor_unlock( surface->base.compositor );
++    return hr;
++}
++
++static HRESULT WINAPI visual_surface_put_SourceSize( ICompositionVisualSurface *iface, Vector2 value )
++{
++    struct visual_surface *surface = impl_from_ICompositionVisualSurface( iface );
++    HRESULT hr = S_OK;
++
++    TRACE( "iface %p, value %.8e,%.8e.\n", iface, value.X, value.Y );
++
++    compositor_lock( surface->base.compositor );
++    if (surface->base.closed) hr = RO_E_CLOSED;
++    else
++    {
++        surface->props.size = value;
++        compositor_changed( surface->base.compositor );
++    }
++    compositor_unlock( surface->base.compositor );
++    return hr;
++}
++
++static const struct ICompositionVisualSurfaceVtbl visual_surface_vtbl =
++{
++    visual_surface_QueryInterface,
++    visual_surface_AddRef,
++    visual_surface_Release,
++    /* IInspectable methods */
++    visual_surface_GetIids,
++    visual_surface_GetRuntimeClassName,
++    visual_surface_GetTrustLevel,
++    /* ICompositionVisualSurface methods */
++    visual_surface_get_SourceVisual,
++    visual_surface_put_SourceVisual,
++    visual_surface_get_SourceOffset,
++    visual_surface_put_SourceOffset,
++    visual_surface_get_SourceSize,
++    visual_surface_put_SourceSize,
++};
++
++static struct visual_surface *unsafe_impl_from_visual_surface( ICompositionSurface *iface )
++{
++    if (!iface || iface->lpVtbl != &vsurface_vtbl) return NULL;
++    return impl_from_ICompositionSurface( iface );
++}
++
++HRESULT visual_surface_create( struct compositor *compositor, ICompositionVisualSurface **out )
++{
++    struct visual_surface *surface;
++
++    if (!(surface = calloc( 1, sizeof(*surface) ))) return E_OUTOFMEMORY;
++    object_init( &surface->base, &visual_surface_ops, compositor );
++    surface->ICompositionSurface_iface.lpVtbl = &vsurface_vtbl;
++    surface->ICompositionVisualSurface_iface.lpVtbl = &visual_surface_vtbl;
++    *out = &surface->ICompositionVisualSurface_iface;
++    return S_OK;
++}
++
++BOOL is_visual_surface( ICompositionSurface *iface )
++{
++    return !!unsafe_impl_from_visual_surface( iface );
++}
++
++/*
++ * The visual such a surface shows, and which part of it, until
++ * visual_surface_leave; NULL for none, and for a surface already entered: a
++ * picture of something that shows the picture itself leaves that out, as on
++ * Windows.  Called with the compositor locked.
++ */
++struct visual *visual_surface_enter( ICompositionSurface *iface, struct visual_surface_state *state )
++{
++    struct visual_surface *surface = unsafe_impl_from_visual_surface( iface );
++    const struct property_desc *desc;
++    struct value value;
++
++    if (!surface || surface->entered || !surface->source || surface->source->base.closed) return NULL;
++    surface->entered = TRUE;
++    if (!state) return surface->source;
++    *state = surface->props;
++    if (list_empty( &surface->base.animations )) return surface->source;
++    for (desc = visual_surface_properties; desc->name; desc++)
++    {
++        property_get( desc, state, &value );
++        if (object_animate( &surface->base, desc->name, &value, 0 )) property_set( desc, state, &value );
++    }
++    return surface->source;
++}
++
++void visual_surface_leave( ICompositionSurface *iface )
++{
++    unsafe_impl_from_visual_surface( iface )->entered = FALSE;
++}

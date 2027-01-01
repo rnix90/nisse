@@ -835,3 +835,69 @@ needed_by = "the modern toolkit (N-927t)"
 test = "probes/themeanim.c"
 engines = ["wine", "proton"]
 reviewed = "2027-01-01"
+
+[[patch]]
+file = "0076-dcomp-easings-and-statics.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "The modern toolkit moves its controls along curves that were not there, and gave up."
+needed_by = "the modern toolkit (N-927t)"
+test = "probes/easings.cpp"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0077-dwrite-typographic-axes.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "The modern toolkit sets every text by its axes, and no text appeared."
+needed_by = "the modern toolkit (N-927t)"
+test = "probes/axes.cpp"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0078-ninput-interaction-context.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "A click on a button of the modern toolkit is a tap that the interaction context has to report."
+needed_by = "the modern toolkit (N-927t)"
+test = "probes/gestures.cpp"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0079-dcomp-pictures-of-visuals.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Shadows, masks and moving pages of the modern toolkit are drawn from pictures of visuals."
+needed_by = "the modern toolkit (N-927t)"
+test = "probes/vissurf.cpp"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0080-dcomp-perspective.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "A button of the modern toolkit tilts while it is pressed, and disappeared."
+needed_by = "the modern toolkit (N-927t)"
+test = "probes/tilt.cpp"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0081-winex11-popups-stay-in-front.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "A page of the modern toolkit is such a pop-up, and vanished at the first click."
+needed_by = "the modern toolkit (N-927t)"
+test = "probes/ownedfocus.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"

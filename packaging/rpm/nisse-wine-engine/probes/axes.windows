@@ -1,0 +1,69 @@
+fonts 00000000
+by weight, width and slope
+ nothing: 00000000, wider than plain 0
+   at 0: weight 400 style 0 stretch 5, 0 axes 00000000 [0 4294967295]
+   it is drawn: [0 27] weight 400 upright
+ bold: 00000000, wider than plain 1
+   at 0: weight 400 style 0 stretch 5, 1 axes 00000000 [0 1000] wght=700
+   it is drawn: [0 27] weight 700 upright
+ italic: 00000000, wider than plain 0
+   at 0: weight 400 style 0 stretch 5, 1 axes 00000000 [0 1000] ital=1
+   it is drawn: [0 27] weight 400 slanted
+ slanted: 00000000, wider than plain 0
+   at 0: weight 400 style 0 stretch 5, 1 axes 00000000 [0 1000] slnt=-12
+   it is drawn: [0 27] weight 400 slanted
+ narrow: 00000000
+   at 0: weight 400 style 0 stretch 5, 1 axes 00000000 [0 1000] wdth=75
+ all: 00000000, wider than plain 1
+   at 0: weight 400 style 0 stretch 5, 5 axes 00000000 [0 1000] wght=700 wdth=100 ital=1 slnt=-20 opsz=24
+   it is drawn: [0 27] weight 700 slanted
+ strange: 00000000, wider than plain 0
+   at 0: weight 400 style 0 stretch 5, 1 axes 00000000 [0 1000] abcd=5
+   it is drawn: [0 27] weight 400 upright
+ a part: 00000000
+   at 0: weight 400 style 0 stretch 5, 0 axes 00000000 [0 4]
+   at 4: weight 400 style 0 stretch 5, 1 axes 00000000 [4 5] wght=700
+   at 9: weight 400 style 0 stretch 5, 0 axes 00000000 [9 4294967286]
+   a part is drawn: [0 4] weight 400 upright [4 5] weight 700 upright [9 18] weight 400 upright
+ the weight after it: 00000000
+   at 4: weight 400 style 0 stretch 5, 1 axes 00000000 [4 5] wght=700
+   after it drawn: [0 4] weight 400 upright [4 5] weight 700 upright [9 18] weight 400 upright
+   and slanted after it drawn: [0 4] weight 400 slanted [4 5] weight 700 slanted [9 18] weight 400 slanted
+ none again: 00000000
+   at 4: weight 400 style 2 stretch 5, 0 axes 00000000 [0 1000]
+by design
+ nothing: 00000000, wider than plain 0
+   at 0: weight 400 style 0 stretch 5, 0 axes 00000000 [0 4294967295]
+   it is drawn: [0 27] weight 400 upright
+ bold: 00000000, wider than plain 1
+   at 0: weight 400 style 0 stretch 5, 1 axes 00000000 [0 1000] wght=700
+   it is drawn: [0 27] weight 700 upright
+ italic: 00000000, wider than plain 0
+   at 0: weight 400 style 0 stretch 5, 1 axes 00000000 [0 1000] ital=1
+   it is drawn: [0 27] weight 400 slanted
+ slanted: 00000000, wider than plain 0
+   at 0: weight 400 style 0 stretch 5, 1 axes 00000000 [0 1000] slnt=-12
+   it is drawn: [0 27] weight 400 slanted
+ narrow: 00000000
+   at 0: weight 400 style 0 stretch 5, 1 axes 00000000 [0 1000] wdth=75
+ all: 00000000, wider than plain 1
+   at 0: weight 400 style 0 stretch 5, 5 axes 00000000 [0 1000] wght=700 wdth=100 ital=1 slnt=-20 opsz=24
+   it is drawn: [0 27] weight 700 slanted
+ strange: 00000000, wider than plain 0
+   at 0: weight 400 style 0 stretch 5, 1 axes 00000000 [0 1000] abcd=5
+   it is drawn: [0 27] weight 400 upright
+ a part: 00000000
+   at 0: weight 400 style 0 stretch 5, 0 axes 00000000 [0 4]
+   at 4: weight 400 style 0 stretch 5, 1 axes 00000000 [4 5] wght=700
+   at 9: weight 400 style 0 stretch 5, 0 axes 00000000 [9 4294967286]
+   a part is drawn: [0 4] weight 400 upright [4 5] weight 700 upright [9 18] weight 400 upright
+ the weight after it: 00000000
+   at 4: weight 400 style 0 stretch 5, 1 axes 00000000 [4 5] wght=700
+   after it drawn: [0 4] weight 400 upright [4 5] weight 700 upright [9 18] weight 400 upright
+   and slanted after it drawn: [0 4] weight 400 slanted [4 5] weight 700 slanted [9 18] weight 400 slanted
+ none again: 00000000
+   at 4: weight 400 style 2 stretch 5, 0 axes 00000000 [0 1000]
+a format of its own: 00000000, weight 400, 1 axes
+   at 0: weight 400 style 0 stretch 5, 1 axes 00000000 [0 4294967295] wght=700
+   its text is drawn: [0 27] weight 700 upright
+done

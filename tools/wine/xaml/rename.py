@@ -77,7 +77,10 @@ def main(source, target):
             data = open(os.path.join(folder, name), "rb").read()
             files += 1
             if name.lower().rsplit(".", 1)[-1] in TEXT and not data.startswith((b"\xff\xfe", b"\xfe\xff")):
-                new = fixes.fixed(os.path.relpath(os.path.join(folder, name), source), renamed(data.decode("latin-1"))).encode("latin-1"); met.add(os.path.relpath(os.path.join(folder, name), source).replace("\\", "/"))
+                text = renamed(data.decode("latin-1"))
+                for known in dict.fromkeys((name, file_name(name))):    # a fix may know the file by its new name
+                    path = os.path.relpath(os.path.join(folder, known), source).replace("\\", "/"); text = fixes.fixed(path, text); met.add(path)
+                new = text.encode("latin-1")
                 changed += new != data
                 data = new
             path = os.path.join(to, file_name(name))

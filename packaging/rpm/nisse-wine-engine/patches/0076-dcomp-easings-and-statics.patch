@@ -1,0 +1,980 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: dcomp: The other easing curves, and what programs ask of the classes themselves.
+
+Animations know all curves of Windows 11: back, bounce, circle, elastic, exponential, power and sine, each in three ways. The classes
+themselves answer: easing curves made with a compositor, animations started on any object of compositions, and paths (CompositionPath) out of a
+geometry of Direct2D.
+
+Test: probes/easings.cpp, with the answers of Windows.
+---
+--- a/dlls/dcomp/animation.c
++++ b/dlls/dcomp/animation.c
+@@ -134,6 +134,17 @@
+     ILinearEasingFunction ILinearEasingFunction_iface;
+     ICubicBezierEasingFunction ICubicBezierEasingFunction_iface;
+     IStepEasingFunction IStepEasingFunction_iface;
++    /* nisse: those with a mode, by what they have besides it: nothing (circle and sine), a number (back, exponential
++     * and power), or a count and a number (bounce and elastic); of these the tables are alike */
++    union
++    {
++        ICircleEasingFunction ICircleEasingFunction_iface;
++        IBackEasingFunction IBackEasingFunction_iface;
++        IBounceEasingFunction IBounceEasingFunction_iface;
++    };
++    CompositionEasingFunctionMode mode;
++    INT32 count;
++    FLOAT amount;
+     int kind;
+     Vector2 p1, p2;
+     INT32 step_count, initial_step, final_step;
+@@ -183,6 +194,54 @@
+     return bezier( p1.Y, p2.Y, s );
+ }
+ 
++/* nisse: how those with a mode begin, as the documentation of each of them has it */
++static double ease_in( const struct easing *easing, double t )
++{
++    double a = easing->amount, b, count = easing->count, units, sum, start, from, to, middle, radius;
++
++    switch (easing->kind)
++    {
++    case EASING_BACK:
++        return t * t * t - t * a * sin( t * M_PI );
++    case EASING_CIRCLE:
++        return 1.0 - sqrt( max( 0.0, 1.0 - t * t ) );
++    case EASING_EXPONENTIAL:
++        return fabs( a ) < 1e-6 ? t : (exp( a * t ) - 1.0) / (exp( a ) - 1.0);
++    case EASING_POWER:
++        return pow( t, max( a, 0.0 ) );
++    case EASING_SINE:
++        return 1.0 - sin( M_PI_2 * (1.0 - t) );
++    case EASING_ELASTIC:
++        return (fabs( a ) < 1e-6 ? t : (exp( a * t ) - 1.0) / (exp( a ) - 1.0)) * sin( (2.0 * M_PI * count + M_PI_2) * t );
++    case EASING_BOUNCE:
++        /* each bounce is b times as long and as high as the one before, and the last one is cut off at its top */
++        b = max( a, 1.001 );
++        sum = (pow( b, count ) - 1.0) / (b - 1.0) + pow( b, count ) * 0.5;
++        units = t * sum;
++        start = floor( log( units * (b - 1.0) + 1.0 ) / log( b ) );
++        from = (pow( b, start ) - 1.0) / ((b - 1.0) * sum);
++        to = (pow( b, start + 1.0 ) - 1.0) / ((b - 1.0) * sum);
++        middle = (from + to) * 0.5;
++        radius = middle - from;
++        return pow( 1.0 / b, count - start ) * (1.0 - (t - middle) * (t - middle) / (radius * radius));
++    }
++    return t;
++}
++
++static float ease_mode( const struct easing *easing, float t )
++{
++    if (t <= 0.0f || t >= 1.0f) return t;
++    switch (easing->mode)
++    {
++    case CompositionEasingFunctionMode_Out:
++        return 1.0 - ease_in( easing, 1.0 - t );
++    case CompositionEasingFunctionMode_InOut:
++        return t < 0.5f ? ease_in( easing, t * 2.0 ) * 0.5 : 1.0 - ease_in( easing, (1.0 - t) * 2.0 ) * 0.5;
++    default:
++        return ease_in( easing, t );
++    }
++}
++
+ /*
+  * What an easing function makes of the progress between two key frames; called
+  * with the compositor locked.  A key frame inserted with none eases out, along
+@@ -208,8 +267,10 @@
+         step = easing->initial_step + floor( t * ((double)easing->final_step - easing->initial_step) );
+         if (t >= 1.0f) step = easing->final_step;
+         return step / easing->step_count;
+-    default:
++    case EASING_LINEAR:
+         return t;
++    default:
++        return ease_mode( easing, t );
+     }
+ }
+ 
+@@ -1747,6 +1808,17 @@
+     return CONTAINING_RECORD( object, struct easing, base );
+ }
+ 
++static const IID *const easing_iids[] =
++{
++    &IID_IBackEasingFunction,
++    &IID_IBounceEasingFunction,
++    &IID_ICircleEasingFunction,
++    &IID_IElasticEasingFunction,
++    &IID_IExponentialEasingFunction,
++    &IID_IPowerEasingFunction,
++    &IID_ISineEasingFunction,
++};
++
+ static HRESULT easing_query_interface( struct object *object, REFIID iid, void **out )
+ {
+     struct easing *easing = impl_from_easing_object( object );
+@@ -1758,6 +1830,8 @@
+         *out = &easing->ICubicBezierEasingFunction_iface;
+     else if (easing->kind == EASING_STEP && IsEqualGUID( iid, &IID_IStepEasingFunction ))
+         *out = &easing->IStepEasingFunction_iface;
++    else if (easing->kind >= EASING_BACK && IsEqualGUID( iid, easing_iids[easing->kind - EASING_BACK] ))
++        *out = &easing->ICircleEasingFunction_iface;
+     else return object_query_interface( object, iid, out );
+     IUnknown_AddRef( (IUnknown *)*out );
+     return S_OK;
+@@ -1773,6 +1847,13 @@
+     { L"Windows.UI.Composition.LinearEasingFunction", easing_query_interface, easing_destroy },
+     { L"Windows.UI.Composition.CubicBezierEasingFunction", easing_query_interface, easing_destroy },
+     { L"Windows.UI.Composition.StepEasingFunction", easing_query_interface, easing_destroy },
++    { L"Windows.UI.Composition.BackEasingFunction", easing_query_interface, easing_destroy },
++    { L"Windows.UI.Composition.BounceEasingFunction", easing_query_interface, easing_destroy },
++    { L"Windows.UI.Composition.CircleEasingFunction", easing_query_interface, easing_destroy },
++    { L"Windows.UI.Composition.ElasticEasingFunction", easing_query_interface, easing_destroy },
++    { L"Windows.UI.Composition.ExponentialEasingFunction", easing_query_interface, easing_destroy },
++    { L"Windows.UI.Composition.PowerEasingFunction", easing_query_interface, easing_destroy },
++    { L"Windows.UI.Composition.SineEasingFunction", easing_query_interface, easing_destroy },
+ };
+ 
+ DEFINE_IINSPECTABLE( easing, ICompositionEasingFunction, struct easing, base.ICompositionObject_iface )
+@@ -1991,6 +2072,127 @@
+     step_put_StepCount,
+ };
+ 
++DEFINE_IINSPECTABLE( circle, ICircleEasingFunction, struct easing, base.ICompositionObject_iface )
++
++static HRESULT WINAPI circle_get_Mode( ICircleEasingFunction *iface, CompositionEasingFunctionMode *value )
++{
++    TRACE( "iface %p, value %p.\n", iface, value );
++    if (!value) return E_POINTER;
++    *value = impl_from_ICircleEasingFunction( iface )->mode;
++    return S_OK;
++}
++
++static const struct ICircleEasingFunctionVtbl circle_vtbl =
++{
++    circle_QueryInterface,
++    circle_AddRef,
++    circle_Release,
++    /* IInspectable methods */
++    circle_GetIids,
++    circle_GetRuntimeClassName,
++    circle_GetTrustLevel,
++    /* ICircleEasingFunction methods */
++    circle_get_Mode,
++};
++
++DEFINE_IINSPECTABLE( back, IBackEasingFunction, struct easing, base.ICompositionObject_iface )
++
++static HRESULT WINAPI back_get_Mode( IBackEasingFunction *iface, CompositionEasingFunctionMode *value )
++{
++    TRACE( "iface %p, value %p.\n", iface, value );
++    if (!value) return E_POINTER;
++    *value = impl_from_IBackEasingFunction( iface )->mode;
++    return S_OK;
++}
++
++static HRESULT WINAPI back_get_Amplitude( IBackEasingFunction *iface, FLOAT *value )
++{
++    TRACE( "iface %p, value %p.\n", iface, value );
++    if (!value) return E_POINTER;
++    *value = impl_from_IBackEasingFunction( iface )->amount;
++    return S_OK;
++}
++
++static const struct IBackEasingFunctionVtbl back_vtbl =
++{
++    back_QueryInterface,
++    back_AddRef,
++    back_Release,
++    /* IInspectable methods */
++    back_GetIids,
++    back_GetRuntimeClassName,
++    back_GetTrustLevel,
++    /* IBackEasingFunction methods */
++    back_get_Mode,
++    back_get_Amplitude,
++};
++
++DEFINE_IINSPECTABLE( bounce, IBounceEasingFunction, struct easing, base.ICompositionObject_iface )
++
++static HRESULT WINAPI bounce_get_Mode( IBounceEasingFunction *iface, CompositionEasingFunctionMode *value )
++{
++    TRACE( "iface %p, value %p.\n", iface, value );
++    if (!value) return E_POINTER;
++    *value = impl_from_IBounceEasingFunction( iface )->mode;
++    return S_OK;
++}
++
++static HRESULT WINAPI bounce_get_Bounces( IBounceEasingFunction *iface, INT32 *value )
++{
++    TRACE( "iface %p, value %p.\n", iface, value );
++    if (!value) return E_POINTER;
++    *value = impl_from_IBounceEasingFunction( iface )->count;
++    return S_OK;
++}
++
++static HRESULT WINAPI bounce_get_Bounciness( IBounceEasingFunction *iface, FLOAT *value )
++{
++    TRACE( "iface %p, value %p.\n", iface, value );
++    if (!value) return E_POINTER;
++    *value = impl_from_IBounceEasingFunction( iface )->amount;
++    return S_OK;
++}
++
++static const struct IBounceEasingFunctionVtbl bounce_vtbl =
++{
++    bounce_QueryInterface,
++    bounce_AddRef,
++    bounce_Release,
++    /* IInspectable methods */
++    bounce_GetIids,
++    bounce_GetRuntimeClassName,
++    bounce_GetTrustLevel,
++    /* IBounceEasingFunction methods */
++    bounce_get_Mode,
++    bounce_get_Bounces,
++    bounce_get_Bounciness,
++};
++
++/* nisse: one of those with a mode; what Windows takes was measured (probes/easings.cpp) */
++HRESULT easing_create_mode( struct compositor *compositor, int kind, CompositionEasingFunctionMode mode, INT32 count,
++                            FLOAT amount, void **out )
++{
++    struct easing *easing;
++    HRESULT hr;
++
++    if ((unsigned int)mode > CompositionEasingFunctionMode_InOut || count < 0) return E_INVALIDARG;
++    if (kind == EASING_BACK && !(amount >= 0.0f)) return E_INVALIDARG;
++    if (kind == EASING_BOUNCE && !(amount >= 1.0f)) return E_INVALIDARG;
++    if (!(easing = calloc( 1, sizeof(*easing) ))) return E_OUTOFMEMORY;
++    object_init( &easing->base, &easing_ops[kind], compositor );
++    easing->ICompositionEasingFunction_iface.lpVtbl = &easing_vtbl;
++    if (kind == EASING_CIRCLE || kind == EASING_SINE) easing->ICircleEasingFunction_iface.lpVtbl = &circle_vtbl;
++    else if (kind == EASING_BOUNCE || kind == EASING_ELASTIC) easing->IBounceEasingFunction_iface.lpVtbl = &bounce_vtbl;
++    else easing->IBackEasingFunction_iface.lpVtbl = &back_vtbl;
++    easing->kind = kind;
++    easing->mode = mode;
++    easing->count = count;
++    easing->amount = amount;
++    hr = IInspectable_QueryInterface( object_inspectable( &easing->base ), easing_iids[kind - EASING_BACK], out );
++    object_release( &easing->base );
++    return hr;
++}
++
+ static struct easing *unsafe_impl_from_ICompositionEasingFunction( ICompositionEasingFunction *iface )
+ {
+     if (!iface || iface->lpVtbl != &easing_vtbl) return NULL;
+--- a/dlls/dcomp/main.c
++++ b/dlls/dcomp/main.c
+@@ -38,6 +38,12 @@
+         IActivationFactory_QueryInterface( compositor_controller_factory, &IID_IActivationFactory, (void **)factory );
+     else if (!wcscmp( name, RuntimeClass_Windows_UI_Composition_Compositor ))
+         IActivationFactory_QueryInterface( compositor_factory, &IID_IActivationFactory, (void **)factory );
++    else if (!wcscmp( name, RuntimeClass_Windows_UI_Composition_CompositionEasingFunction ))
++        IActivationFactory_QueryInterface( easing_factory, &IID_IActivationFactory, (void **)factory );
++    else if (!wcscmp( name, RuntimeClass_Windows_UI_Composition_CompositionObject ))
++        IActivationFactory_QueryInterface( object_factory, &IID_IActivationFactory, (void **)factory );
++    else if (!wcscmp( name, RuntimeClass_Windows_UI_Composition_CompositionPath ))
++        IActivationFactory_QueryInterface( path_factory, &IID_IActivationFactory, (void **)factory );
+     else if (!wcscmp( name, RuntimeClass_Windows_UI_Composition_CompositionCapabilities ))
+         IActivationFactory_QueryInterface( capabilities_factory, &IID_IActivationFactory, (void **)factory );
+     else if (!wcscmp( name, RuntimeClass_Windows_UI_Composition_CompositionEffectSourceParameter ))
+--- a/dlls/dcomp/classes.idl
++++ b/dlls/dcomp/classes.idl
+@@ -26,7 +26,10 @@
+ namespace Windows.UI.Composition {
+     runtimeclass Compositor;
+     runtimeclass CompositionCapabilities;
++    runtimeclass CompositionEasingFunction;
+     runtimeclass CompositionEffectSourceParameter;
++    runtimeclass CompositionObject;
++    runtimeclass CompositionPath;
+ }
+ 
+ namespace Windows.UI.Composition.Core {
+--- a/dlls/dcomp/private.h
++++ b/dlls/dcomp/private.h
+@@ -35,6 +35,7 @@
+ #include "d3d11_1.h"
+ #include "dxgi1_2.h"
+ #include "d2d1_3.h"
++#include "windows.graphics.interop.h"
+ 
+ /* everything up to the interfaces of Windows 11 22H2 is declared; what is answered for is up to the objects */
+ #define WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION 0xf0000
+@@ -103,6 +104,9 @@
+ 
+ extern IActivationFactory *compositor_controller_factory;
+ extern IActivationFactory *compositor_factory;
++extern IActivationFactory *easing_factory;
++extern IActivationFactory *object_factory;
++extern IActivationFactory *path_factory;
+ extern IActivationFactory *effect_source_parameter_factory;
+ extern IActivationFactory *capabilities_factory;
+ 
+@@ -283,6 +287,16 @@
+ #define EASING_LINEAR       0
+ #define EASING_CUBIC_BEZIER 1
+ #define EASING_STEP         2
++/* nisse: those with a mode, which only CompositionEasingFunction makes */
++#define EASING_BACK         3
++#define EASING_BOUNCE       4
++#define EASING_CIRCLE       5
++#define EASING_ELASTIC      6
++#define EASING_EXPONENTIAL  7
++#define EASING_POWER        8
++#define EASING_SINE         9
++extern HRESULT easing_create_mode( struct compositor *compositor, int kind, CompositionEasingFunctionMode mode, INT32 count,
++                                   FLOAT amount, void **out );
+ 
+ /* the engine */
+ extern void compositor_lock( struct compositor *compositor );
+--- a/dlls/dcomp/Makefile.in
++++ b/dlls/dcomp/Makefile.in
+@@ -30,6 +30,7 @@
+ 	propertyset.c \
+ 	render.c \
+ 	shadow.c \
++	statics.c \
+ 	surface.c \
+ 	swapchain.c \
+ 	target.c \
+--- /dev/null
++++ b/dlls/dcomp/statics.c
+@@ -0,0 +1,585 @@
++/*
++ * nisse: what belongs to the classes of compositions and not to one object: easing functions made with a
++ * compositor, animations of any object, and paths
++ *
++ * Copyright 2027 nisse
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++#include "private.h"
++
++WINE_DEFAULT_DEBUG_CHANNEL(dcomp);
++
++/* what the factories have in common */
++
++static ULONG WINAPI factory_AddRef( IActivationFactory *iface )
++{
++    return 2;
++}
++
++static ULONG WINAPI factory_Release( IActivationFactory *iface )
++{
++    return 1;
++}
++
++static HRESULT WINAPI factory_GetIids( IActivationFactory *iface, ULONG *iid_count, IID **iids )
++{
++    FIXME( "iface %p, iid_count %p, iids %p stub!\n", iface, iid_count, iids );
++    return E_NOTIMPL;
++}
++
++/* an activation factory is no runtime class: WRL's, which Windows's are, say so */
++static HRESULT WINAPI factory_GetRuntimeClassName( IActivationFactory *iface, HSTRING *class_name )
++{
++    return E_ILLEGAL_METHOD_CALL;
++}
++
++static HRESULT WINAPI factory_GetTrustLevel( IActivationFactory *iface, TrustLevel *trust_level )
++{
++    if (!trust_level) return E_POINTER;
++    *trust_level = BaseTrust;
++    return S_OK;
++}
++
++static HRESULT WINAPI factory_ActivateInstance( IActivationFactory *iface, IInspectable **instance )
++{
++    if (!instance) return E_POINTER;
++    *instance = NULL;
++    return E_NOTIMPL;
++}
++
++/*** CompositionEasingFunction ***/
++
++struct easing_statics
++{
++    IActivationFactory IActivationFactory_iface;
++    ICompositionEasingFunctionStatics ICompositionEasingFunctionStatics_iface;
++};
++
++static inline struct easing_statics *easing_statics_from_IActivationFactory( IActivationFactory *iface )
++{
++    return CONTAINING_RECORD( iface, struct easing_statics, IActivationFactory_iface );
++}
++
++static HRESULT WINAPI easing_statics_QueryInterface( IActivationFactory *iface, REFIID iid, void **out )
++{
++    struct easing_statics *factory = easing_statics_from_IActivationFactory( iface );
++
++    TRACE( "iface %p, iid %s, out %p.\n", iface, debugstr_guid( iid ), out );
++
++    if (!out) return E_POINTER;
++    *out = NULL;
++    if (IsEqualGUID( iid, &IID_IUnknown ) || IsEqualGUID( iid, &IID_IInspectable ) ||
++        IsEqualGUID( iid, &IID_IAgileObject ) || IsEqualGUID( iid, &IID_IActivationFactory ))
++        *out = &factory->IActivationFactory_iface;
++    else if (IsEqualGUID( iid, &IID_ICompositionEasingFunctionStatics ))
++        *out = &factory->ICompositionEasingFunctionStatics_iface;
++    else
++    {
++        FIXME( "%s not implemented, returning E_NOINTERFACE.\n", debugstr_guid( iid ) );
++        return E_NOINTERFACE;
++    }
++    return S_OK;
++}
++
++static const struct IActivationFactoryVtbl easing_statics_vtbl =
++{
++    easing_statics_QueryInterface,
++    factory_AddRef,
++    factory_Release,
++    factory_GetIids,
++    factory_GetRuntimeClassName,
++    factory_GetTrustLevel,
++    factory_ActivateInstance,
++};
++
++DEFINE_IINSPECTABLE( easings, ICompositionEasingFunctionStatics, struct easing_statics, IActivationFactory_iface )
++
++static HRESULT WINAPI easings_CreateCubicBezierEasingFunction( ICompositionEasingFunctionStatics *iface, ICompositor *owner,
++                                                               Vector2 point1, Vector2 point2, ICubicBezierEasingFunction **result )
++{
++    TRACE( "owner %p, result %p.\n", owner, result );
++
++    if (!result) return E_POINTER;
++    *result = NULL;
++    return owner ? ICompositor_CreateCubicBezierEasingFunction( owner, point1, point2, result ) : E_INVALIDARG;
++}
++
++static HRESULT WINAPI easings_CreateLinearEasingFunction( ICompositionEasingFunctionStatics *iface, ICompositor *owner,
++                                                          ILinearEasingFunction **result )
++{
++    TRACE( "owner %p, result %p.\n", owner, result );
++
++    if (!result) return E_POINTER;
++    *result = NULL;
++    return owner ? ICompositor_CreateLinearEasingFunction( owner, result ) : E_INVALIDARG;
++}
++
++static HRESULT WINAPI easings_CreateStepEasingFunctionWithStepCount( ICompositionEasingFunctionStatics *iface, ICompositor *owner,
++                                                                     INT32 count, IStepEasingFunction **result )
++{
++    struct compositor *compositor = unsafe_impl_from_ICompositor( owner );
++    Vector2 zero = {0};
++
++    TRACE( "owner %p, count %d, result %p.\n", owner, count, result );
++
++    if (!result) return E_POINTER;
++    *result = NULL;
++    if (!compositor) return E_INVALIDARG;
++    return easing_create( compositor, EASING_STEP, zero, zero, count, &IID_IStepEasingFunction, (void **)result );
++}
++
++static HRESULT WINAPI easings_CreateStepEasingFunction( ICompositionEasingFunctionStatics *iface, ICompositor *owner,
++                                                        IStepEasingFunction **result )
++{
++    return easings_CreateStepEasingFunctionWithStepCount( iface, owner, 1, result );
++}
++
++static HRESULT create_mode( ICompositor *owner, int kind, CompositionEasingFunctionMode mode, INT32 count, FLOAT amount, void **result )
++{
++    struct compositor *compositor = unsafe_impl_from_ICompositor( owner );
++
++    TRACE( "owner %p, kind %d, mode %d, count %d, amount %f, result %p.\n", owner, kind, mode, count, amount, result );
++
++    if (!result) return E_POINTER;
++    *result = NULL;
++    if (!compositor) return E_INVALIDARG;
++    return easing_create_mode( compositor, kind, mode, count, amount, result );
++}
++
++static HRESULT WINAPI easings_CreateBackEasingFunction( ICompositionEasingFunctionStatics *iface, ICompositor *owner,
++                                                    CompositionEasingFunctionMode mode, FLOAT amplitude, IBackEasingFunction **result )
++{
++    return create_mode( owner, EASING_BACK, mode, 0, amplitude, (void **)result );
++}
++
++static HRESULT WINAPI easings_CreateBounceEasingFunction( ICompositionEasingFunctionStatics *iface, ICompositor *owner,
++                                                    CompositionEasingFunctionMode mode, INT32 bounces, FLOAT bounciness, IBounceEasingFunction **result )
++{
++    return create_mode( owner, EASING_BOUNCE, mode, bounces, bounciness, (void **)result );
++}
++
++static HRESULT WINAPI easings_CreateCircleEasingFunction( ICompositionEasingFunctionStatics *iface, ICompositor *owner,
++                                                    CompositionEasingFunctionMode mode, ICircleEasingFunction **result )
++{
++    return create_mode( owner, EASING_CIRCLE, mode, 0, 0.0f, (void **)result );
++}
++
++static HRESULT WINAPI easings_CreateElasticEasingFunction( ICompositionEasingFunctionStatics *iface, ICompositor *owner,
++                                                    CompositionEasingFunctionMode mode, INT32 oscillations, FLOAT springiness, IElasticEasingFunction **result )
++{
++    return create_mode( owner, EASING_ELASTIC, mode, oscillations, springiness, (void **)result );
++}
++
++static HRESULT WINAPI easings_CreateExponentialEasingFunction( ICompositionEasingFunctionStatics *iface, ICompositor *owner,
++                                                    CompositionEasingFunctionMode mode, FLOAT exponent, IExponentialEasingFunction **result )
++{
++    return create_mode( owner, EASING_EXPONENTIAL, mode, 0, exponent, (void **)result );
++}
++
++static HRESULT WINAPI easings_CreatePowerEasingFunction( ICompositionEasingFunctionStatics *iface, ICompositor *owner,
++                                                    CompositionEasingFunctionMode mode, FLOAT power, IPowerEasingFunction **result )
++{
++    return create_mode( owner, EASING_POWER, mode, 0, power, (void **)result );
++}
++
++static HRESULT WINAPI easings_CreateSineEasingFunction( ICompositionEasingFunctionStatics *iface, ICompositor *owner,
++                                                    CompositionEasingFunctionMode mode, ISineEasingFunction **result )
++{
++    return create_mode( owner, EASING_SINE, mode, 0, 0.0f, (void **)result );
++}
++
++static const struct ICompositionEasingFunctionStaticsVtbl easings_vtbl =
++{
++    easings_QueryInterface,
++    easings_AddRef,
++    easings_Release,
++    /* IInspectable methods */
++    easings_GetIids,
++    easings_GetRuntimeClassName,
++    easings_GetTrustLevel,
++    /* ICompositionEasingFunctionStatics methods */
++    easings_CreateCubicBezierEasingFunction,
++    easings_CreateLinearEasingFunction,
++    easings_CreateStepEasingFunction,
++    easings_CreateStepEasingFunctionWithStepCount,
++    easings_CreateBackEasingFunction,
++    easings_CreateBounceEasingFunction,
++    easings_CreateCircleEasingFunction,
++    easings_CreateElasticEasingFunction,
++    easings_CreateExponentialEasingFunction,
++    easings_CreatePowerEasingFunction,
++    easings_CreateSineEasingFunction,
++};
++
++static struct easing_statics easing_statics = {{&easing_statics_vtbl}, {&easings_vtbl}};
++IActivationFactory *easing_factory = &easing_statics.IActivationFactory_iface;
++
++/*** CompositionObject ***/
++
++struct object_statics
++{
++    IActivationFactory IActivationFactory_iface;
++    ICompositionObjectStatics ICompositionObjectStatics_iface;
++};
++
++static inline struct object_statics *object_statics_from_IActivationFactory( IActivationFactory *iface )
++{
++    return CONTAINING_RECORD( iface, struct object_statics, IActivationFactory_iface );
++}
++
++static HRESULT WINAPI object_statics_QueryInterface( IActivationFactory *iface, REFIID iid, void **out )
++{
++    struct object_statics *factory = object_statics_from_IActivationFactory( iface );
++
++    TRACE( "iface %p, iid %s, out %p.\n", iface, debugstr_guid( iid ), out );
++
++    if (!out) return E_POINTER;
++    *out = NULL;
++    if (IsEqualGUID( iid, &IID_IUnknown ) || IsEqualGUID( iid, &IID_IInspectable ) ||
++        IsEqualGUID( iid, &IID_IAgileObject ) || IsEqualGUID( iid, &IID_IActivationFactory ))
++        *out = &factory->IActivationFactory_iface;
++    else if (IsEqualGUID( iid, &IID_ICompositionObjectStatics ))
++        *out = &factory->ICompositionObjectStatics_iface;
++    else
++    {
++        FIXME( "%s not implemented, returning E_NOINTERFACE.\n", debugstr_guid( iid ) );
++        return E_NOINTERFACE;
++    }
++    return S_OK;
++}
++
++static const struct IActivationFactoryVtbl object_statics_vtbl =
++{
++    object_statics_QueryInterface,
++    factory_AddRef,
++    factory_Release,
++    factory_GetIids,
++    factory_GetRuntimeClassName,
++    factory_GetTrustLevel,
++    factory_ActivateInstance,
++};
++
++DEFINE_IINSPECTABLE( objects, ICompositionObjectStatics, struct object_statics, IActivationFactory_iface )
++
++/* an object of compositions animates itself; others would be told the value of every frame */
++static HRESULT WINAPI objects_StartAnimationWithIAnimationObject( ICompositionObjectStatics *iface, IAnimationObject *target,
++                                                                  HSTRING property, ICompositionAnimation *animation )
++{
++    ICompositionObject *object;
++    HRESULT hr;
++
++    TRACE( "target %p, property %s, animation %p.\n", target, debugstr_hstring( property ), animation );
++
++    if (!target || !animation) return E_INVALIDARG;
++    if (FAILED(IAnimationObject_QueryInterface( target, &IID_ICompositionObject, (void **)&object )))
++    {
++        FIXME( "target %p is no object of compositions.\n", target );
++        return E_NOTIMPL;
++    }
++    hr = ICompositionObject_StartAnimation( object, property, animation );
++    ICompositionObject_Release( object );
++    return hr;
++}
++
++static HRESULT WINAPI objects_StartAnimationGroupWithIAnimationObject( ICompositionObjectStatics *iface, IAnimationObject *target,
++                                                                       ICompositionAnimationBase *animation )
++{
++    ICompositionObject2 *object;
++    HRESULT hr;
++
++    TRACE( "target %p, animation %p.\n", target, animation );
++
++    if (!target || !animation) return E_INVALIDARG;
++    if (FAILED(IAnimationObject_QueryInterface( target, &IID_ICompositionObject2, (void **)&object )))
++    {
++        FIXME( "target %p is no object of compositions.\n", target );
++        return E_NOTIMPL;
++    }
++    hr = ICompositionObject2_StartAnimationGroup( object, animation );
++    ICompositionObject2_Release( object );
++    return hr;
++}
++
++static const struct ICompositionObjectStaticsVtbl objects_vtbl =
++{
++    objects_QueryInterface,
++    objects_AddRef,
++    objects_Release,
++    /* IInspectable methods */
++    objects_GetIids,
++    objects_GetRuntimeClassName,
++    objects_GetTrustLevel,
++    /* ICompositionObjectStatics methods */
++    objects_StartAnimationWithIAnimationObject,
++    objects_StartAnimationGroupWithIAnimationObject,
++};
++
++static struct object_statics object_statics = {{&object_statics_vtbl}, {&objects_vtbl}};
++IActivationFactory *object_factory = &object_statics.IActivationFactory_iface;
++
++/*** CompositionPath ***/
++
++struct path
++{
++    ICompositionPath ICompositionPath_iface;
++    IGeometrySource2D IGeometrySource2D_iface;
++    IGeometrySource2DInterop IGeometrySource2DInterop_iface;
++    LONG ref;
++    ID2D1Geometry *geometry;
++};
++
++static inline struct path *impl_from_ICompositionPath( ICompositionPath *iface )
++{
++    return CONTAINING_RECORD( iface, struct path, ICompositionPath_iface );
++}
++
++static HRESULT WINAPI path_QueryInterface( ICompositionPath *iface, REFIID iid, void **out )
++{
++    struct path *path = impl_from_ICompositionPath( iface );
++
++    TRACE( "iface %p, iid %s, out %p.\n", iface, debugstr_guid( iid ), out );
++
++    if (!out) return E_POINTER;
++    *out = NULL;
++    if (IsEqualGUID( iid, &IID_IUnknown ) || IsEqualGUID( iid, &IID_IInspectable ) ||
++        IsEqualGUID( iid, &IID_IAgileObject ) || IsEqualGUID( iid, &IID_ICompositionPath ))
++        *out = &path->ICompositionPath_iface;
++    else if (IsEqualGUID( iid, &IID_IGeometrySource2D ))
++        *out = &path->IGeometrySource2D_iface;
++    else if (IsEqualGUID( iid, &IID_IGeometrySource2DInterop ))
++        *out = &path->IGeometrySource2DInterop_iface;
++    else
++    {
++        FIXME( "%s not implemented, returning E_NOINTERFACE.\n", debugstr_guid( iid ) );
++        return E_NOINTERFACE;
++    }
++    ICompositionPath_AddRef( iface );
++    return S_OK;
++}
++
++static ULONG WINAPI path_AddRef( ICompositionPath *iface )
++{
++    return InterlockedIncrement( &impl_from_ICompositionPath( iface )->ref );
++}
++
++static ULONG WINAPI path_Release( ICompositionPath *iface )
++{
++    struct path *path = impl_from_ICompositionPath( iface );
++    ULONG ref = InterlockedDecrement( &path->ref );
++
++    if (!ref)
++    {
++        ID2D1Geometry_Release( path->geometry );
++        free( path );
++    }
++    return ref;
++}
++
++static HRESULT WINAPI path_GetIids( ICompositionPath *iface, ULONG *iid_count, IID **iids )
++{
++    IID *list;
++
++    if (!iid_count || !iids) return E_POINTER;
++    *iid_count = 0;
++    *iids = NULL;
++    if (!(list = CoTaskMemAlloc( 2 * sizeof(*list) ))) return E_OUTOFMEMORY;
++    list[0] = IID_ICompositionPath;
++    list[1] = IID_IGeometrySource2D;
++    *iids = list;
++    *iid_count = 2;
++    return S_OK;
++}
++
++static HRESULT WINAPI path_GetRuntimeClassName( ICompositionPath *iface, HSTRING *class_name )
++{
++    const WCHAR *name = RuntimeClass_Windows_UI_Composition_CompositionPath;
++    return WindowsCreateString( name, wcslen( name ), class_name );
++}
++
++static HRESULT WINAPI path_GetTrustLevel( ICompositionPath *iface, TrustLevel *trust_level )
++{
++    if (!trust_level) return E_POINTER;
++    *trust_level = BaseTrust;
++    return S_OK;
++}
++
++static const struct ICompositionPathVtbl path_vtbl =
++{
++    path_QueryInterface,
++    path_AddRef,
++    path_Release,
++    /* IInspectable methods */
++    path_GetIids,
++    path_GetRuntimeClassName,
++    path_GetTrustLevel,
++};
++
++DEFINE_IINSPECTABLE( path_source, IGeometrySource2D, struct path, ICompositionPath_iface )
++
++static const struct IGeometrySource2DVtbl path_source_vtbl =
++{
++    path_source_QueryInterface,
++    path_source_AddRef,
++    path_source_Release,
++    /* IInspectable methods */
++    path_source_GetIids,
++    path_source_GetRuntimeClassName,
++    path_source_GetTrustLevel,
++};
++
++static inline struct path *impl_from_IGeometrySource2DInterop( IGeometrySource2DInterop *iface )
++{
++    return CONTAINING_RECORD( iface, struct path, IGeometrySource2DInterop_iface );
++}
++
++static HRESULT WINAPI path_interop_QueryInterface( IGeometrySource2DInterop *iface, REFIID iid, void **out )
++{
++    return ICompositionPath_QueryInterface( &impl_from_IGeometrySource2DInterop( iface )->ICompositionPath_iface, iid, out );
++}
++
++static ULONG WINAPI path_interop_AddRef( IGeometrySource2DInterop *iface )
++{
++    return ICompositionPath_AddRef( &impl_from_IGeometrySource2DInterop( iface )->ICompositionPath_iface );
++}
++
++static ULONG WINAPI path_interop_Release( IGeometrySource2DInterop *iface )
++{
++    return ICompositionPath_Release( &impl_from_IGeometrySource2DInterop( iface )->ICompositionPath_iface );
++}
++
++static HRESULT WINAPI path_interop_GetGeometry( IGeometrySource2DInterop *iface, ID2D1Geometry **value )
++{
++    struct path *path = impl_from_IGeometrySource2DInterop( iface );
++
++    TRACE( "iface %p, value %p.\n", iface, value );
++
++    if (!value) return E_POINTER;
++    ID2D1Geometry_AddRef( *value = path->geometry );
++    return S_OK;
++}
++
++static HRESULT WINAPI path_interop_TryGetGeometryUsingFactory( IGeometrySource2DInterop *iface, ID2D1Factory *factory,
++                                                               ID2D1Geometry **value )
++{
++    TRACE( "iface %p, factory %p, value %p.\n", iface, factory, value );
++
++    /* of no other factory than the one it came from */
++    if (!value) return E_POINTER;
++    *value = NULL;
++    return S_OK;
++}
++
++static const struct IGeometrySource2DInteropVtbl path_interop_vtbl =
++{
++    path_interop_QueryInterface,
++    path_interop_AddRef,
++    path_interop_Release,
++    /* IGeometrySource2DInterop methods */
++    path_interop_GetGeometry,
++    path_interop_TryGetGeometryUsingFactory,
++};
++
++struct path_statics
++{
++    IActivationFactory IActivationFactory_iface;
++    ICompositionPathFactory ICompositionPathFactory_iface;
++};
++
++static inline struct path_statics *path_statics_from_IActivationFactory( IActivationFactory *iface )
++{
++    return CONTAINING_RECORD( iface, struct path_statics, IActivationFactory_iface );
++}
++
++static HRESULT WINAPI path_statics_QueryInterface( IActivationFactory *iface, REFIID iid, void **out )
++{
++    struct path_statics *factory = path_statics_from_IActivationFactory( iface );
++
++    TRACE( "iface %p, iid %s, out %p.\n", iface, debugstr_guid( iid ), out );
++
++    if (!out) return E_POINTER;
++    *out = NULL;
++    if (IsEqualGUID( iid, &IID_IUnknown ) || IsEqualGUID( iid, &IID_IInspectable ) ||
++        IsEqualGUID( iid, &IID_IAgileObject ) || IsEqualGUID( iid, &IID_IActivationFactory ))
++        *out = &factory->IActivationFactory_iface;
++    else if (IsEqualGUID( iid, &IID_ICompositionPathFactory ))
++        *out = &factory->ICompositionPathFactory_iface;
++    else
++    {
++        FIXME( "%s not implemented, returning E_NOINTERFACE.\n", debugstr_guid( iid ) );
++        return E_NOINTERFACE;
++    }
++    return S_OK;
++}
++
++static const struct IActivationFactoryVtbl path_statics_vtbl =
++{
++    path_statics_QueryInterface,
++    factory_AddRef,
++    factory_Release,
++    factory_GetIids,
++    factory_GetRuntimeClassName,
++    factory_GetTrustLevel,
++    factory_ActivateInstance,
++};
++
++DEFINE_IINSPECTABLE( paths, ICompositionPathFactory, struct path_statics, IActivationFactory_iface )
++
++/* Windows asks for the geometry at once, and takes no source without one */
++static HRESULT WINAPI paths_Create( ICompositionPathFactory *iface, IGeometrySource2D *source, ICompositionPath **value )
++{
++    IGeometrySource2DInterop *interop;
++    struct path *path;
++    HRESULT hr;
++
++    TRACE( "iface %p, source %p, value %p.\n", iface, source, value );
++
++    if (!value) return E_POINTER;
++    *value = NULL;
++    if (!source || FAILED(IGeometrySource2D_QueryInterface( source, &IID_IGeometrySource2DInterop, (void **)&interop )))
++        return E_INVALIDARG;
++    if (!(path = calloc( 1, sizeof(*path) ))) hr = E_OUTOFMEMORY;
++    else if (SUCCEEDED(hr = IGeometrySource2DInterop_GetGeometry( interop, &path->geometry )) && !path->geometry)
++        hr = E_INVALIDARG;
++    IGeometrySource2DInterop_Release( interop );
++    if (FAILED(hr))
++    {
++        free( path );
++        return hr;
++    }
++    path->ICompositionPath_iface.lpVtbl = &path_vtbl;
++    path->IGeometrySource2D_iface.lpVtbl = &path_source_vtbl;
++    path->IGeometrySource2DInterop_iface.lpVtbl = &path_interop_vtbl;
++    path->ref = 1;
++    *value = &path->ICompositionPath_iface;
++    return S_OK;
++}
++
++static const struct ICompositionPathFactoryVtbl paths_vtbl =
++{
++    paths_QueryInterface,
++    paths_AddRef,
++    paths_Release,
++    /* IInspectable methods */
++    paths_GetIids,
++    paths_GetRuntimeClassName,
++    paths_GetTrustLevel,
++    /* ICompositionPathFactory methods */
++    paths_Create,
++};
++
++static struct path_statics path_statics = {{&path_statics_vtbl}, {&paths_vtbl}};
++IActivationFactory *path_factory = &path_statics.IActivationFactory_iface;
+--- /dev/null
++++ b/include/windows.graphics.interop.idl
+@@ -0,0 +1,39 @@
++/*
++ * nisse: the geometry behind a shape of Windows.Graphics
++ *
++ * Copyright 2027 nisse
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++import "oaidl.idl";
++import "ocidl.idl";
++
++cpp_quote("#include <d2d1.h>")
++
++interface ID2D1Factory;
++interface ID2D1Geometry;
++
++[
++    object,
++    uuid(0657af73-53fd-47cf-84ff-c8492d2a80a3),
++    pointer_default(unique),
++    local
++]
++interface IGeometrySource2DInterop : IUnknown
++{
++    HRESULT GetGeometry([out] ID2D1Geometry **value);
++    HRESULT TryGetGeometryUsingFactory([in] ID2D1Factory *factory, [out] ID2D1Geometry **value);
++}
+--- a/include/Makefile.in
++++ b/include/Makefile.in
+@@ -1062,6 +1062,7 @@
+ 	windows.graphics.holographic.idl \
+ 	windows.graphics.idl \
+ 	windows.graphics.imaging.idl \
++	windows.graphics.interop.idl \
+ 	windows.h \
+ 	windows.management.deployment.idl \
+ 	windows.media.capture.idl \

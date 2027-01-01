@@ -9,5 +9,5 @@
 struct CompositionVisualSurfaceHelper {
     template <typename Size> static HRESULT SetSurfaceRealizationSize(ABI::Windows::UI::Composition::ICompositionVisualSurface *, const Size &) noexcept { return S_OK; }    // it is made as large as its source
     static HRESULT SetSurfaceStretch(ABI::Windows::UI::Composition::ICompositionVisualSurface *, ABI::Windows::UI::Composition::CompositionStretch) noexcept { return S_OK; }
-    static HRESULT SetSurfaceFreeze(ABI::Windows::UI::Composition::ICompositionVisualSurface *surface) noexcept { Microsoft::WRL::ComPtr<INisseCompositor> by; HRESULT hr = nisse::CompositorOf(surface, &by); return FAILED(hr) ? hr : by->FreezeVisualSurface(surface); }
+    static HRESULT SetSurfaceFreeze(ABI::Windows::UI::Composition::ICompositionVisualSurface *) noexcept { return S_OK; }    // no public part holds a picture still: it goes on following its source
 };

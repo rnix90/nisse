@@ -1,0 +1,400 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: dcomp: Visuals in perspective.
+
+A visual that is turned out of the page, or seen through a perspective matrix, is drawn where and how Windows draws it, and so is what clips it. Until
+now the depth was left out, and a visual whose matrix had a last number other than one was in the wrong place.
+
+Test: probes/tilt.cpp, with the answers of Windows.
+---
+--- a/dlls/dcomp/render.c
++++ b/dlls/dcomp/render.c
+@@ -380,19 +380,108 @@
+     out->m[3][0] = m->M41; out->m[3][1] = m->M42; out->m[3][2] = m->M43; out->m[3][3] = m->M44;
+ }
+ 
+-/* what the plane z = 0 goes through, flattened */
++/* how what is drawn on the plane z = 0 is seen */
++enum view
++{
++    VIEW_FLAT,          /* as a two-dimensional transform has it */
++    VIEW_PERSPECTIVE,   /* parts of it are farther away than others */
++    VIEW_NONE,          /* all of it is behind the eye */
++};
++
++static enum view matrix_view( const matrix *m )
++{
++    if (m->m[0][3] || m->m[1][3]) return VIEW_PERSPECTIVE;
++    return m->m[3][3] > 0.0f ? VIEW_FLAT : VIEW_NONE;
++}
++
++/* what the plane z = 0 goes through, when it is seen flat */
+ static D2D1_MATRIX_3X2_F matrix_to_2d( const matrix *m )
+ {
++    float w = m->m[3][3];
+     D2D1_MATRIX_3X2_F r;
+-    r._11 = m->m[0][0];
+-    r._12 = m->m[0][1];
+-    r._21 = m->m[1][0];
+-    r._22 = m->m[1][1];
+-    r._31 = m->m[3][0];
+-    r._32 = m->m[3][1];
++    r._11 = m->m[0][0] / w;
++    r._12 = m->m[0][1] / w;
++    r._21 = m->m[1][0] / w;
++    r._22 = m->m[1][1] / w;
++    r._31 = m->m[3][0] / w;
++    r._32 = m->m[3][1] / w;
+     return r;
+ }
+ 
++/* nearer to the eye than this nothing is seen; what is just there would be drawn endlessly large */
++#define NEAREST 0.001f
++
++/* where a rectangle of the plane z = 0 is seen: the part before the eye, which has up to five corners */
++static unsigned int project_rect( const matrix *m, const D2D1_RECT_F *rect, const D2D1_MATRIX_3X2_F *first,
++                                  D2D1_POINT_2F *points )
++{
++    float corners[4][3], near_w, nearest = 0.0f;
++    unsigned int i, count = 0;
++
++    for (i = 0; i < 4; i++)
++    {
++        float x = i == 1 || i == 2 ? rect->right : rect->left, y = i >= 2 ? rect->bottom : rect->top;
++
++        if (first)
++        {
++            float u = x * first->_11 + y * first->_21 + first->_31;
++            y = x * first->_12 + y * first->_22 + first->_32;
++            x = u;
++        }
++        corners[i][0] = x * m->m[0][0] + y * m->m[1][0] + m->m[3][0];
++        corners[i][1] = x * m->m[0][1] + y * m->m[1][1] + m->m[3][1];
++        corners[i][2] = x * m->m[0][3] + y * m->m[1][3] + m->m[3][3];
++        nearest = max( nearest, corners[i][2] );
++    }
++    if (nearest <= 0.0f) return 0;
++    near_w = nearest * NEAREST;
++    for (i = 0; i < 4; i++)
++    {
++        const float *a = corners[i], *b = corners[(i + 1) % 4];
++
++        if (a[2] >= near_w)
++        {
++            points[count].x = a[0] / a[2];
++            points[count++].y = a[1] / a[2];
++        }
++        if ((a[2] >= near_w) != (b[2] >= near_w))
++        {
++            float t = (near_w - a[2]) / (b[2] - a[2]);
++
++            points[count].x = (a[0] + t * (b[0] - a[0])) / near_w;
++            points[count++].y = (a[1] + t * (b[1] - a[1])) / near_w;
++        }
++    }
++    return count;
++}
++
++static ID2D1PathGeometry *polygon_create( ID2D1DeviceContext *context, const D2D1_POINT_2F *points, unsigned int count )
++{
++    ID2D1PathGeometry *geometry;
++    ID2D1GeometrySink *sink;
++    ID2D1Factory *factory;
++    HRESULT hr;
++
++    ID2D1DeviceContext_GetFactory( context, &factory );
++    hr = ID2D1Factory_CreatePathGeometry( factory, &geometry );
++    ID2D1Factory_Release( factory );
++    if (FAILED(hr)) return NULL;
++    if (SUCCEEDED(hr = ID2D1PathGeometry_Open( geometry, &sink )))
++    {
++        if (count)
++        {
++            ID2D1GeometrySink_BeginFigure( sink, points[0], D2D1_FIGURE_BEGIN_FILLED );
++            ID2D1GeometrySink_AddLines( sink, points + 1, count - 1 );
++            ID2D1GeometrySink_EndFigure( sink, D2D1_FIGURE_END_CLOSED );
++        }
++        hr = ID2D1GeometrySink_Close( sink );
++        ID2D1GeometrySink_Release( sink );
++    }
++    if (SUCCEEDED(hr)) return geometry;
++    ID2D1PathGeometry_Release( geometry );
++    return NULL;
++}
++
+ /*
+  * A visual's own transform, in the order Windows documents for them:
+  * about the center point it is scaled, then turned by its orientation and its
+@@ -1062,6 +1151,162 @@
+     }
+ }
+ 
++/* how many times larger a rectangle is seen than it is, at the corner where that is most */
++static float matrix_magnification( const matrix *m, const D2D1_RECT_F *rect )
++{
++    float most = 0.0f;
++    unsigned int i;
++
++    for (i = 0; i < 4; i++)
++    {
++        float u = i & 1 ? rect->right : rect->left, v = i & 2 ? rect->bottom : rect->top;
++        float x = u * m->m[0][0] + v * m->m[1][0] + m->m[3][0];
++        float y = u * m->m[0][1] + v * m->m[1][1] + m->m[3][1];
++        float w = u * m->m[0][3] + v * m->m[1][3] + m->m[3][3];
++
++        if (w <= 0.0f) continue;
++        most = max( most, hypotf( m->m[0][0] * w - x * m->m[0][3], m->m[0][1] * w - y * m->m[0][3] ) / (w * w) );
++        most = max( most, hypotf( m->m[1][0] * w - x * m->m[1][3], m->m[1][1] * w - y * m->m[1][3] ) / (w * w) );
++    }
++    return most;
++}
++
++/*
++ * What a sprite draws, seen in perspective.  One color fills the shape it is
++ * seen as; anything else is drawn flat first, as large as it is seen where it
++ * is nearest, and that picture is turned.
++ */
++static void draw_in_perspective( struct render *render, struct visual *visual, Vector2 size, float opacity,
++                                 const matrix *world )
++{
++    D2D1_BITMAP_PROPERTIES1 props = {{DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED}, 96.0f, 96.0f,
++                                     D2D1_BITMAP_OPTIONS_TARGET};
++    static const D2D1_COLOR_F clear = {0.0f, 0.0f, 0.0f, 0.0f};
++    D2D1_RECT_F bounds = {0.0f, 0.0f, size.X, size.Y};
++    ID2D1DeviceContext *sources = NULL;
++    struct render inner = *render;
++    struct shadow_state shadow;
++    D2D1_MATRIX_3X2_F flat;
++    D2D1_POINT_2F points[5];
++    ID2D1Bitmap1 *bitmap;
++    D2D1_SIZE_U pixels;
++    D2D1_COLOR_F color;
++    ID2D1Effect *effect;
++    ID2D1Device *device;
++    unsigned int count;
++    ID2D1Image *image;
++    float scale;
++    matrix turn;
++    HRESULT hr;
++
++    if (!(size.X > 0.0f && size.Y > 0.0f)) return;
++    if (!visual->shadow && brush_get_color( visual->brush, &color, 0 ))
++    {
++        ID2D1PathGeometry *shape;
++
++        if (color.a <= 0.0f || !(count = project_rect( world, &bounds, NULL, points ))) return;
++        color.r /= color.a;
++        color.g /= color.a;
++        color.b /= color.a;
++        if (!render->solid &&
++            FAILED(ID2D1DeviceContext_CreateSolidColorBrush( render->context, &color, NULL, &render->solid ))) return;
++        if (!(shape = polygon_create( render->context, points, count ))) return;
++        ID2D1SolidColorBrush_SetColor( render->solid, &color );
++        ID2D1SolidColorBrush_SetOpacity( render->solid, opacity );
++        ID2D1DeviceContext_FillGeometry( render->context, (ID2D1Geometry *)shape, (ID2D1Brush *)render->solid, NULL );
++        ID2D1PathGeometry_Release( shape );
++        return;
++    }
++
++    if (visual->shadow && shadow_get_state( visual->shadow, &shadow ))
++    {
++        bounds.left = min( bounds.left, shadow.offset.X - shadow.blur_radius );
++        bounds.top = min( bounds.top, shadow.offset.Y - shadow.blur_radius );
++        bounds.right = max( bounds.right, shadow.offset.X + size.X + shadow.blur_radius );
++        bounds.bottom = max( bounds.bottom, shadow.offset.Y + size.Y + shadow.blur_radius );
++    }
++    if (!project_rect( world, &bounds, NULL, points )) return;
++    scale = min( matrix_magnification( world, &bounds ), 4.0f );
++    scale = min( scale, 8192.0f / max( bounds.right - bounds.left, bounds.bottom - bounds.top ) );
++    if (!(scale > 0.0f)) return;
++    pixels.width = max( 1.0f, ceilf( (bounds.right - bounds.left) * scale ) );
++    pixels.height = max( 1.0f, ceilf( (bounds.bottom - bounds.top) * scale ) );
++
++    inner.context = NULL;
++    inner.solid = NULL;
++    inner.sources = &sources;
++    ID2D1DeviceContext_GetDevice( render->context, &device );
++    hr = ID2D1Device_CreateDeviceContext( device, D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &inner.context );
++    ID2D1Device_Release( device );
++    if (FAILED(hr)) return;
++    if (FAILED(hr = ID2D1DeviceContext_CreateBitmap( inner.context, pixels, NULL, 0, &props, &bitmap )))
++    {
++        WARN( "no picture of %ux%u to turn, hr %#lx.\n", pixels.width, pixels.height, hr );
++        ID2D1DeviceContext_Release( inner.context );
++        return;
++    }
++    /* the picture's pixels are whole ones, so that its far sides are where the sprite's are */
++    flat = (D2D1_MATRIX_3X2_F){{{pixels.width / (bounds.right - bounds.left), 0.0f,
++                                 0.0f, pixels.height / (bounds.bottom - bounds.top), 0.0f, 0.0f}}};
++    flat._31 = -bounds.left * flat._11;
++    flat._32 = -bounds.top * flat._22;
++    ID2D1DeviceContext_SetTarget( inner.context, (ID2D1Image *)bitmap );
++    ID2D1DeviceContext_SetDpi( inner.context, 96.0f, 96.0f );
++    ID2D1DeviceContext_BeginDraw( inner.context );
++    ID2D1DeviceContext_Clear( inner.context, &clear );
++    ID2D1DeviceContext_SetTransform( inner.context, &flat );
++    if (visual->shadow) draw_shadow( &inner, visual->shadow, size, opacity );
++    if (visual->brush) draw_brush( &inner, visual->brush, size, opacity, &flat, 0 );
++    hr = ID2D1DeviceContext_EndDraw( inner.context, NULL, NULL );
++    ID2D1DeviceContext_SetTarget( inner.context, NULL );
++    if (inner.solid) ID2D1SolidColorBrush_Release( inner.solid );
++    if (sources) ID2D1DeviceContext_Release( sources );
++    ID2D1DeviceContext_Release( inner.context );
++
++    if (SUCCEEDED(hr)) hr = ID2D1DeviceContext_CreateEffect( render->context, &CLSID_D2D13DTransform, &effect );
++    if (SUCCEEDED(hr))
++    {
++        matrix_identity( &turn );
++        matrix_scale( &turn, 1.0f / flat._11, 1.0f / flat._22, 1.0f );
++        matrix_translate( &turn, bounds.left, bounds.top, 0.0f );
++        matrix_multiply( &turn, &turn, world );
++        turn.m[0][2] = turn.m[1][2] = turn.m[3][2] = 0.0f;
++        ID2D1Effect_SetInput( effect, 0, (ID2D1Image *)bitmap, TRUE );
++        hr = ID2D1Effect_SetValue( effect, D2D1_3DTRANSFORM_PROP_TRANSFORM_MATRIX, D2D1_PROPERTY_TYPE_MATRIX_4X4,
++                                   (const BYTE *)&turn, sizeof(turn) );
++        if (SUCCEEDED(hr))
++        {
++            ID2D1Effect_GetOutput( effect, &image );
++            ID2D1DeviceContext_DrawImage( render->context, image, NULL, NULL, D2D1_INTERPOLATION_MODE_LINEAR,
++                                          D2D1_COMPOSITE_MODE_SOURCE_OVER );
++            ID2D1Image_Release( image );
++        }
++        ID2D1Effect_Release( effect );
++    }
++    if (FAILED(hr)) WARN( "failed to turn a picture, hr %#lx.\n", hr );
++    ID2D1Bitmap1_Release( bitmap );
++}
++
++/* clips to what a visual's clip leaves of it, seen in perspective; the context's transform is none */
++static BOOL clip_push_in_perspective( struct render *render, ICompositionClip *clip, Vector2 size, const matrix *world )
++{
++    D2D1_LAYER_PARAMETERS1 layer = {{-INFINITY, -INFINITY, INFINITY, INFINITY}};
++    D2D1_MATRIX_3X2_F transform;
++    D2D1_POINT_2F points[5];
++    ID2D1PathGeometry *shape;
++    D2D1_RECT_F rect;
++
++    if (!clip || !clip_get_rect( clip, size, &rect, &transform )) return FALSE;
++    if (!(shape = polygon_create( render->context, points, project_rect( world, &rect, &transform, points ) ))) return FALSE;
++    layer.geometricMask = (ID2D1Geometry *)shape;
++    layer.maskAntialiasMode = D2D1_ANTIALIAS_MODE_PER_PRIMITIVE;
++    layer.maskTransform = (D2D1_MATRIX_3X2_F){{{1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f}}};
++    layer.opacity = 1.0f;
++    ID2D1DeviceContext_PushLayer( render->context, &layer, NULL );
++    ID2D1PathGeometry_Release( shape );
++    return TRUE;
++}
++
+ /*
+  * Draws a visual and what is in it.  A redirect visual draws its source
+  * again, as if it were in it, where the source's own transform does not
+@@ -1071,8 +1316,9 @@
+                          Vector2 parent_size, enum drawn_as as )
+ {
+     struct visual_state state;
+-    D2D1_MATRIX_3X2_F world_2d;
++    D2D1_MATRIX_3X2_F world_2d = {{{1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f}}};
+     struct visual *child;
++    enum view view;
+     matrix world;
+     Vector2 size;
+     BOOL clipped;
+@@ -1089,14 +1335,20 @@
+     if (as != DRAWN_IN_TREE) matrix_identity( &world );
+     else visual_transform( &state, size, parent_size, &world );
+     matrix_multiply( &world, &world, parent );
+-    world_2d = matrix_to_2d( &world );
++    if ((view = matrix_view( &world )) == VIEW_FLAT) world_2d = matrix_to_2d( &world );
+     ID2D1DeviceContext_SetTransform( render->context, &world_2d );
+ 
+-    clipped = clip_push( render->context, visual->clip, size );
+-
+-    if (visual->kind == VISUAL_SPRITE && visual->shadow) draw_shadow( render, visual->shadow, size, opacity );
+-    if (visual->kind == VISUAL_SPRITE && visual->brush)
+-        draw_brush( render, visual->brush, size, opacity, &world_2d, 0 );
++    /* what is in one that is not seen may be elsewhere, and its clip leaves nothing of that */
++    if (view == VIEW_FLAT) clipped = clip_push( render->context, visual->clip, size );
++    else clipped = clip_push_in_perspective( render, visual->clip, size, &world );
++
++    if (visual->kind == VISUAL_SPRITE && view == VIEW_PERSPECTIVE)
++        draw_in_perspective( render, visual, size, opacity, &world );
++    if (visual->kind == VISUAL_SPRITE && view == VIEW_FLAT)
++    {
++        if (visual->shadow) draw_shadow( render, visual->shadow, size, opacity );
++        if (visual->brush) draw_brush( render, visual->brush, size, opacity, &world_2d, 0 );
++    }
+ 
+     LIST_FOR_EACH_ENTRY( child, &visual->children, struct visual, entry )
+         draw_visual( render, child, &world, opacity, size, DRAWN_IN_TREE );
+@@ -1112,7 +1364,8 @@
+     if (clipped)
+     {
+         ID2D1DeviceContext_SetTransform( render->context, &world_2d );
+-        clip_pop( render->context, visual->clip );
++        if (view == VIEW_FLAT) clip_pop( render->context, visual->clip );
++        else ID2D1DeviceContext_PopLayer( render->context );
+     }
+ }
+ 
+--- a/dlls/dcomp/private.h
++++ b/dlls/dcomp/private.h
+@@ -634,6 +634,7 @@
+ extern HRESULT clip_create( struct compositor *compositor, BOOL inset, ICompositionClip **out );
+ extern HRESULT clip_set_sides( ICompositionClip *clip, FLOAT left, FLOAT top, FLOAT right, FLOAT bottom,
+                                const Vector2 *radius );
++BOOL clip_get_rect( ICompositionClip *iface, Vector2 size, D2D1_RECT_F *rect, D2D1_MATRIX_3X2_F *transform );
+ extern BOOL clip_push( ID2D1DeviceContext *context, ICompositionClip *clip, Vector2 size );
+ extern void clip_pop( ID2D1DeviceContext *context, ICompositionClip *clip );
+ 
+--- a/dlls/dcomp/clip.c
++++ b/dlls/dcomp/clip.c
+@@ -808,14 +808,10 @@
+     return r;
+ }
+ 
+-/*
+- * Clips what a visual and its children draw, in the visual's space; the
+- * context's transform is the visual's.  Direct2D clips to rectangles only, so
+- * a rounded or turned clip is its bounding rectangle for now.
+- */
+-BOOL clip_push( ID2D1DeviceContext *context, ICompositionClip *iface, Vector2 size )
++/* the rectangle a clip leaves of a visual, and the transform from there to the visual's space */
++BOOL clip_get_rect( ICompositionClip *iface, Vector2 size, D2D1_RECT_F *out, D2D1_MATRIX_3X2_F *transform )
+ {
+-    D2D1_MATRIX_3X2_F world, m, t;
++    D2D1_MATRIX_3X2_F m, t;
+     struct clip_state state;
+     struct clip *clip;
+     D2D1_RECT_F rect;
+@@ -855,7 +851,6 @@
+     m = multiply( &m, &t );
+     c = cosf( state.rotation_angle );
+     s = sinf( state.rotation_angle );
+-    if (s) FIXME( "turned clip clipped to its bounds.\n" );
+     t = (D2D1_MATRIX_3X2_F){{{c, s, -s, c, 0.0f, 0.0f}}};
+     m = multiply( &m, &t );
+     t = (D2D1_MATRIX_3X2_F){{{1.0f, 0.0f, 0.0f, 1.0f, state.center_point.X, state.center_point.Y}}};
+@@ -866,6 +861,24 @@
+                               state.offset.Y - state.anchor_point.Y * size.Y}}};
+     m = multiply( &m, &t );
+ 
++    *out = rect;
++    *transform = m;
++    return TRUE;
++}
++
++/*
++ * Clips what a visual and its children draw, in the visual's space; the
++ * context's transform is the visual's.  Direct2D clips to rectangles only, so
++ * a rounded or turned clip is its bounding rectangle for now.
++ */
++BOOL clip_push( ID2D1DeviceContext *context, ICompositionClip *iface, Vector2 size )
++{
++    D2D1_MATRIX_3X2_F world, m, t;
++    D2D1_RECT_F rect;
++
++    if (!clip_get_rect( iface, size, &rect, &m )) return FALSE;
++    if (m._12 || m._21) FIXME( "turned clip clipped to its bounds.\n" );
++
+     ID2D1DeviceContext_GetTransform( context, &world );
+     t = multiply( &m, &world );
+     ID2D1DeviceContext_SetTransform( context, &t );

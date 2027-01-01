@@ -1,0 +1,66 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: winex11: A window that gets the focus stays behind its own pop-ups.
+
+A window that the window manager does not manage is raised when it gets the focus. Its pop-ups, which belong in front of it, were left behind it.
+
+Test: probes/ownedfocus.c, with the rule of Microsoft's documentation (an owned window is always above its owner).
+---
+--- a/dlls/winex11.drv/window.c
++++ b/dlls/winex11.drv/window.c
+@@ -387,6 +387,36 @@
+     return ret;
+ }
+ 
++static BOOL is_owned_by( HWND hwnd, HWND owner )
++{
++    while ((hwnd = NtUserGetWindowRelative( hwnd, GW_OWNER ))) if (hwnd == owner) return TRUE;
++    return FALSE;
++}
++
++/*
++ * nisse: puts the pop-ups a window owns in front of it again, in their order, after it was raised.
++ * The window manager does that for those it manages.
++ */
++void raise_owned_popups( struct x11drv_win_data *data )
++{
++    struct x11drv_win_data *popup;
++    HWND *list;
++    UINT i;
++
++    if (!(list = build_hwnd_list())) return;
++    for (i = 0; list[i] != HWND_BOTTOM && list[i] != data->hwnd; i++) ;
++    if (list[i] == HWND_BOTTOM) i = 0;
++    while (i--)
++    {
++        if (!(NtUserGetWindowLongW( list[i], GWL_STYLE ) & WS_VISIBLE)) continue;
++        if (!is_owned_by( list[i], data->hwnd )) continue;
++        if (!(popup = get_win_data( list[i] ))) continue;
++        if (popup->whole_window && !popup->managed && !popup->embedded) XRaiseWindow( data->display, popup->whole_window );
++        release_win_data( popup );
++    }
++    free( list );
++}
++
+ /* returns the HWND for the X11 window, or the desktop window if it isn't a Wine window */
+ static HWND hwnd_from_window( Display *display, Window window )
+ {
+--- a/dlls/winex11.drv/event.c
++++ b/dlls/winex11.drv/event.c
+@@ -490,6 +490,7 @@
+     /* Set X focus and install colormap */
+     changes.stack_mode = Above;
+     XConfigureWindow( data->display, data->whole_window, CWStackMode, &changes );
++    raise_owned_popups( data );
+ 
+     if (data->embedder)
+         xembed_request_focus( data->display, data->embedder, timestamp );
+--- a/dlls/winex11.drv/x11drv.h
++++ b/dlls/winex11.drv/x11drv.h
+@@ -725,6 +725,7 @@
+ };
+ 
+ extern struct x11drv_win_data *get_win_data( HWND hwnd );
++extern void raise_owned_popups( struct x11drv_win_data *data );
+ extern void release_win_data( struct x11drv_win_data *data );
+ extern void set_window_parent( struct x11drv_win_data *data, Window parent );
+ extern Window X11DRV_get_whole_window( HWND hwnd );

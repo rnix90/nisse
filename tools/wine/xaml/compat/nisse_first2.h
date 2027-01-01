@@ -143,18 +143,26 @@ __CRT_UUID_DECL(ILanguageExceptionStackBackTrace, 0xcbe53fb5, 0xf967, 0x4258, 0x
 inline BOOL RoTransformError(HRESULT, HRESULT now, HSTRING text) noexcept { return RoOriginateError(now, text); }
 #include <windows.applicationmodel.datatransfer.dragdrop.core.h>
 #include <roapi.h>
+// islands and input are nisse's own and live in the toolkit itself: whoever asks for a maker asks there first (compat/content/island.cpp)
+extern "C" HRESULT WINAPI NisseGetActivationFactory(HSTRING name, REFIID iid, void **out);
+#define RoGetActivationFactory NisseGetActivationFactory
+#include <activation.h>
+extern "C" HRESULT WINAPI NisseSeamFactory(HSTRING name, IActivationFactory **out);
+extern "C" BOOL WINAPI NisseSeesFirst(const MSG *message);    // the keys, before the program's own table
 #include <windows.ui.composition.interop.h>
 namespace ABI { namespace Windows { namespace UI { namespace Composition { using ICompositorSwapChainInterop = ICompositorInterop; } } } }    // the same three makers
 // Microsoft's headers bring these, and the kind of a pointer where WinUI looks for it
 namespace ABI { namespace Windows { namespace Foundation {
 template <typename T> inline HRESULT ActivateInstance(HSTRING name, T **out) noexcept
 {
-    IInspectable *made = nullptr; *out = nullptr; HRESULT hr = RoActivateInstance(name, &made);
+    IInspectable *made = nullptr; IActivationFactory *own = nullptr; *out = nullptr; HRESULT hr = NisseSeamFactory(name, &own);
+    if (SUCCEEDED(hr)) { hr = own->ActivateInstance(&made); own->Release(); } else hr = RoActivateInstance(name, &made);
     if (SUCCEEDED(hr)) { hr = made->QueryInterface(__uuidof(T), reinterpret_cast<void **>(out)); made->Release(); }
     return hr;
 }
 template <typename T> inline HRESULT GetActivationFactory(HSTRING name, T **out) noexcept { return RoGetActivationFactory(name, __uuidof(T), reinterpret_cast<void **>(out)); }
 } } }
+extern "C" HRESULT WINAPI NisseTransformedPoint(ABI::Windows::UI::Input::IPointerPoint *from, ABI::Windows::UI::Input::IPointerPointTransform *by, ABI::Windows::UI::Input::IPointerPoint **out);
 namespace ABI { namespace Windows { namespace UI { namespace Input {
 using ABI::Windows::Devices::Input::PointerDeviceType;
 using ABI::Windows::Devices::Input::PointerDeviceType_Touch;
@@ -168,7 +176,8 @@ inline HRESULT IPointerPoint::get_PointerDeviceType(PointerDeviceType *type)
 }
 inline HRESULT IPointerPoint::GetTransformedPoint(IPointerPointTransform *transform, IPointerPoint **point)
 {
-    static const WCHAR name[] = L"Windows.UI.Input.PointerPoint"; HSTRING_HEADER header; HSTRING text; IPointerPointStatics *makers = nullptr; UINT32 id = 0; *point = nullptr;
+    static const WCHAR name[] = L"Windows.UI.Input.PointerPoint"; HSTRING_HEADER header; HSTRING text; IPointerPointStatics *makers = nullptr; UINT32 id = 0;
+    if (SUCCEEDED(NisseTransformedPoint(this, transform, point))) return S_OK;
     HRESULT hr = WindowsCreateStringReference(name, ARRAYSIZE(name) - 1, &header, &text);
     if (SUCCEEDED(hr)) hr = get_PointerId(&id);
     if (SUCCEEDED(hr)) hr = RoGetActivationFactory(text, __uuidof(IPointerPointStatics), reinterpret_cast<void **>(&makers));

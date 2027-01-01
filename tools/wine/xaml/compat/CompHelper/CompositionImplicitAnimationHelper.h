@@ -8,5 +8,5 @@
 
 class CompositionImplicitAnimationHelper {
 public:
-    HRESULT EnableImplicitAnimations(ABI::Windows::UI::Composition::ICompositionObject *object, BOOL on) noexcept { Microsoft::WRL::ComPtr<INisseCompositor> by; HRESULT hr = nisse::CompositorOf(object, &by); return FAILED(hr) ? hr : by->EnableImplicitAnimations(object, on); }
+    HRESULT EnableImplicitAnimations(ABI::Windows::UI::Composition::ICompositionObject *object, BOOL on) noexcept { return nisse::EnableImplicitAnimations(object, on); }
 };

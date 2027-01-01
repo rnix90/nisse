@@ -290,10 +290,11 @@ class Maker:
 
     def more_of_windows(self, bodies, classes):
         """Windows gives a later version of an interface a number of its own (IThing2), where the toolkit has one interface with everything.
-        What a program makes is cut along Windows' lines; the others are described beside ours and passed on by forward.py, which reads self.plan."""
+        What a program makes is cut along Windows' lines. The one an object is known by has Windows' members first, also those that the toolkit has elsewhere or not at all:
+        a program gives the object back by it, and nobody would know a go-between. The others are described beside ours and passed on by forward.py, which reads self.plan."""
         def family(n): return sorted((x for x in self.windows if re.fullmatch(re.escape(n) + r"\d+", x)), key=lambda x: int(re.search(r"\d+$", x)[0]))
         name_of = lambda line: re.sub(r"\[(\w+)\] ", lambda m: {"propget": "get_", "propput": "put_", "eventadd": "add_", "eventremove": "remove_"}[m[1]], self.shape(line)[0])
-        self.plan = {"cut": {}, "later": []}; by = {c[0]: c for c in classes}
+        self.plan = {"cut": {}, "main": [], "later": []}; by = {c[0]: c for c in classes}
         for n in [n for n, what in self.report.items() if what.startswith("asks programs")]:
             a, owner, needs, ms = bodies[n]; left = {self.shape(x): x for x in ms}; cut = {}
             for w in [n] + family(n):
@@ -318,6 +319,15 @@ class Maker:
                             if told: pool.setdefault((told[1], self.shape(x)[1]), (x, c))    # the same method, which has another name in a later version
             number, theirs = self.of_windows(w); has = [self.shape(x) in pool for x in theirs]
             if theirs and not any(has): continue
+            if not static and w in bodies and by[owner][3] == w:
+                a, o, needs, ms = bodies[w]; mine = {name_of(x) for x in ms}; lines = []; given = []
+                for x, h in zip(theirs, has):
+                    line, c = pool[self.shape(x)] if h else (self.plainly(x), None)
+                    if not h and name_of(line) in mine: line = line.replace("(", "AsWindows(", 1)    # the same name, told to another type
+                    lines.append(line)
+                    if c != owner: given.append([name_of(line), c, line])
+                bodies[w] = (a, o, needs, lines + [x for x in ms if x not in lines]); self.ids[w] = number; lacks = [g[0] for g in given if not g[1]]; self.plan["main"].append({"name": w, "class": owner, "methods": given})
+                self.report[w] = "with Windows' members" + (", without " + " ".join(lacks) if lacks else ""); continue
             n = w if w not in bodies else w + "AsWindows"; lines = [pool[self.shape(x)][0] if h else self.plainly(x) for x, h in zip(theirs, has)]
             bodies[n] = ({}, owner, [], lines); self.ids[n] = number; lacks = [name_of(x) for x, h in zip(theirs, has) if not h]; self.report[w] = "passed on" + (", without " + " ".join(lacks) if lacks else "")
             self.plan["later"].append({"name": n, "class": owner, "static": static, "methods": [[name_of(l), pool[self.shape(x)][1] if h else None, l] for l, x, h in zip(lines, theirs, has)]})
@@ -501,9 +511,9 @@ namespace A.B {
     assert text.index("interface Windows.Foundation.Collections.IIterable<A.B.Thing*>;") < text.index("delegate HRESULT Many("), "a delegate before what it is told"
     assert "ITools " not in flat
     assert text.count("  interface Windows.Foundation.EventHandler<IInspectable*>;") == 1, "declared twice: widl only finishes the last one"
-    w = Maker({"A.ITold": "1"}, ()); w.windows = {"A.IOne": ("aaaaaaaa-0000-0000-0000-000000000001", "Int32 Second; void Put(Object what); String First{ get; };"), "A.ITwo": ("aaaaaaaa-0000-0000-0000-000000000002", "Int32 Gone; Int32 N;"),
+    w = Maker({"A.ITold": "1"}, ()); w.windows = {"A.IOne": ("aaaaaaaa-0000-0000-0000-000000000001", "Int32 Second; void Put(Object what); String First{ get; };"), "A.ITwo": ("aaaaaaaa-0000-0000-0000-000000000002", "Int32 Gone; Int32 Base{ get; }; Int32 N;"),
         "A.IOneOverrides": ("aaaaaaaa-0000-0000-0000-000000000003", "void OnA();"), "A.IOne2": ("aaaaaaaa-0000-0000-0000-000000000004", "Int32 Later; Windows.Gone.Thing Never{ get; }; Int32 Under{ get; };"), "A.IOneOverrides2": ("aaaaaaaa-0000-0000-0000-000000000009", "void OnB();"), "A.IInk": ("aaaaaaaa-0000-0000-0000-00000000000a", "Int32 X;"), "A.IDoes": ("aaaaaaaa-0000-0000-0000-000000000008", "void ();"), "A.Told": ("aaaaaaaa-0000-0000-0000-000000000006", "void (Object what, A.Two two);"), "A.Said": ("aaaaaaaa-0000-0000-0000-000000000007", "void (Object what);"), "A.IList": ("aaaaaaaa-0000-0000-0000-000000000005", "Windows.Foundation.IReference<Int32> R;")}
-    w.read("namespace A { unsealed runtimeclass Base { Int32 Under{ get; }; }; unsealed runtimeclass One : A.Base { String First{ get; }; Int32 Later; void Put(Object o); Int32 Second; overridable void OnA(); overridable void OnB(); overridable void OnC(); }; runtimeclass Two { Int32 N; }; interface IDoes { void Invoke(); }; delegate void Told(Object sender, A.Two e); delegate void Said(String e); }", "test")
+    w.read("namespace A { unsealed runtimeclass Base { Int32 Under{ get; }; }; unsealed runtimeclass One : A.Base { String First{ get; }; Int32 Later; void Put(Object o); Int32 Second; overridable void OnA(); overridable void OnB(); overridable void OnC(); }; unsealed runtimeclass Under { Int32 Base{ get; }; }; runtimeclass Two : A.Under { Int32 N; void Own(); }; interface IDoes { void Invoke(); }; delegate void Told(Object sender, A.Two e); delegate void Said(String e); }", "test")
     flat = re.sub(r"\s+", " ", w.make([])); one = flat[flat.index("interface IOne : "):]; one = one[:one.index("}")]
     assert "aaaaaaaa-0000-0000-0000-000000000001), exclusiveto(A.One)] interface IOne :" in flat and [x for x in re.findall(r"HRESULT (\w+)", one)] == ["Second", "Second", "Put", "First", "Later", "Later"], one
     assert "uuid(aaaaaaaa-0000-0000-0000-000000000006)] delegate HRESULT Told(" in flat and "IReference" not in flat and "00000000000a" not in flat and "000000000007" not in flat, flat
@@ -511,9 +521,10 @@ namespace A.B {
     assert body("IOneOverrides") == [("", "OnA")] and body("IOneOverrides2") == [("", "OnB")] and body("IOneOverridesMore") == [("", "OnC")] and "aaaaaaaa-0000-0000-0000-000000000003" in flat and "aaaaaaaa-0000-0000-0000-000000000009" in flat, flat
     assert body("IOne2") == [("propget", "Later"), ("propput", "Later"), ("propget", "Never"), ("propget", "Under")] and "Never([out, retval] IInspectable** value)" in flat, flat
     assert w.plan["cut"] == {"A.IOneOverrides": {"A.IOneOverrides": ["OnA"], "A.IOneOverrides2": ["OnB"], "A.IOneOverridesMore": ["OnC"]}}, w.plan
-    assert [(x["name"], x["class"], x["static"], [m[:2] for m in x["methods"]]) for x in w.plan["later"]] == [("A.ITwoAsWindows", "A.Two", False, [["get_Gone", None], ["put_Gone", None], ["get_N", "A.Two"], ["put_N", "A.Two"]]), ("A.IOne2", "A.One", False, [["get_Later", "A.One"], ["put_Later", "A.One"], ["get_Never", None], ["get_Under", "A.Base"]])], w.plan
-    assert body("ITwoAsWindows") == [("propget", "Gone"), ("propput", "Gone"), ("propget", "N"), ("propput", "N")] and body("ITwo") == [("propget", "N"), ("propput", "N")], flat
-    assert w.report["A.IDoes"] == "same" and w.report["A.Said"] == "told other things" and w.report["A.IOne"] == "more" and w.report["A.ITwo"] == "passed on, without get_Gone put_Gone", w.report
+    assert [(x["name"], x["class"], x["static"], [m[:2] for m in x["methods"]]) for x in w.plan["later"]] == [("A.IOne2", "A.One", False, [["get_Later", "A.One"], ["put_Later", "A.One"], ["get_Never", None], ["get_Under", "A.Base"]])], w.plan
+    assert body("ITwo") == [("propget", "Gone"), ("propput", "Gone"), ("propget", "Base"), ("propget", "N"), ("propput", "N"), ("", "Own")] and "ITwoAsWindows" not in flat and "aaaaaaaa-0000-0000-0000-000000000002" in flat, flat
+    assert [(x["name"], x["class"], [m[:2] for m in x["methods"]]) for x in w.plan["main"]] == [("A.ITwo", "A.Two", [["get_Gone", None], ["put_Gone", None], ["get_Base", "A.Under"]])], w.plan["main"]
+    assert w.report["A.IDoes"] == "same" and w.report["A.Said"] == "told other things" and w.report["A.IOne"] == "more" and w.report["A.ITwo"] == "with Windows' members, without get_Gone put_Gone", w.report
     assert w.report["A.IOne2"] == "passed on, without get_Never" and w.report["A.IInk"] == "not there", w.report
     print("PASS")
 

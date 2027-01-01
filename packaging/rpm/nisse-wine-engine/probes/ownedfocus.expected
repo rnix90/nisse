@@ -1,0 +1,6 @@
+shown: the owner, its pop-up, the pop-up's pop-up
+the owner has the focus: the owner, its pop-up, the pop-up's pop-up
+it has it: 1
+its pop-up has the focus: the owner, its pop-up, the pop-up's pop-up
+the owner again: the owner, its pop-up, the pop-up's pop-up
+one hidden: the owner, the owner, the pop-up's pop-up
