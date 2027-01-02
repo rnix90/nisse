@@ -1278,16 +1278,6 @@ test = "probes/gaps/r3_wsd.c, probes/gaps/r3_wsd_b.c"
 engines = ["wine", "proton"]
 reviewed = "2027-01-02"
 
-[[patch]]
-file = "0137-dbghelp-oleacc-pdh.patch"
-origin = "nisse"
-author = "nisse"
-license = "LGPL-2.1-or-later"
-why = "Crash reporters, screen readers and monitors import them, and a missing import stops a program at the start."
-needed_by = "programs of the gap fill (N-927u)"
-test = "probes/gaps/r4_misc_b.c, probes/gaps/r4_misc_c.c"
-engines = ["wine", "proton"]
-reviewed = "2027-01-02"
 
 [[patch]]
 file = "0138-combase-error-objects.patch"
@@ -1319,5 +1309,16 @@ license = "LGPL-2.1-or-later"
 why = "Programs that list devices ask each one for its resources."
 needed_by = "programs of the gap fill (N-927u)"
 test = "probes/gaps/r4_cmres.c, probes/gaps/r4_cmres_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0137-dbghelp-oleacc-pdh.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Crash reporters, screen readers and monitors import them, and a missing import stops a program at the start."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r4_misc_b.c, probes/gaps/r4_misc_c.c"
 engines = ["wine", "proton"]
 reviewed = "2027-01-02"

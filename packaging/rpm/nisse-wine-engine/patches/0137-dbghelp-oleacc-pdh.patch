@@ -1,7 +1,7 @@
 From: Bert <266182601+rnix90@users.noreply.github.com>
 Subject: dbghelp, oleacc, pdh: Symbols one after the other, objects for standard controls, and queries on a source.
 
-SymNext, SymNextW, SymPrev, SymGetSymbolFile in both forms, CreateStdAccessibleProxy in both forms with the role of a button out of its style, and PdhOpenQueryH for the live source.
+SymNext, SymNextW, SymPrev, SymGetSymbolFile in both forms, CreateStdAccessibleProxy in both forms with the role of a button out of its style, and PdhOpenQueryH for the live source. In a library without debug data, 32-bit functions are found by their plain name.
 
 Test: probes/gaps/r4_misc_b.c, probes/gaps/r4_misc_c.c, with the answers of Windows.
 ---
@@ -33,6 +33,49 @@ index c9ae3bb..1eb93b9 100644
  @ stub SymPrevW
  @ stdcall SymQueryInlineTrace(long int64 long int64 int64 ptr ptr)
  @ stdcall SymRefreshModuleList(long)
+diff --git a/dlls/dbghelp/pe_module.c b/dlls/dbghelp/pe_module.c
+index 5960b05..8dc8486 100644
+--- a/dlls/dbghelp/pe_module.c
++++ b/dlls/dbghelp/pe_module.c
+@@ -492,6 +492,8 @@ static BOOL pe_load_coff_symbol_table(struct module* module)
+     struct symt_compiland*   compiland = NULL;
+     const IMAGE_SECTION_HEADER* sect;
+     const char*         mapping;
++    const char*         at;
++    char*               undecorated;
+ 
+     numsym = fmap->u.pe.file_header.NumberOfSymbols;
+     if (!fmap->u.pe.file_header.PointerToSymbolTable || !numsym)
+@@ -518,7 +520,20 @@ static BOOL pe_load_coff_symbol_table(struct module* module)
+                 tmp[8] = '\0';
+             }
+             else name = strtable + isym->N.Name.Long;
+-            if (name[0] == '_') name++;
++            undecorated = NULL;
++            if (name[0] == '_')
++            {
++                name++;
++                /* the name of a 32-bit stdcall function ends with the size of its arguments */
++                if (fmap->u.pe.file_header.Machine == IMAGE_FILE_MACHINE_I386 && (at = strrchr(name, '@')) &&
++                    at > name && at[1] && !at[1 + strspn(at + 1, "0123456789")] &&
++                    (undecorated = malloc(at - name + 1)))
++                {
++                    memcpy(undecorated, name, at - name);
++                    undecorated[at - name] = '\0';
++                    name = undecorated;
++                }
++            }
+ 
+             if (!compiland && lastfilename)
+                 compiland = symt_new_compiland(module, symt_ptr_to_symref(&module->top->symt), lastfilename);
+@@ -528,6 +543,7 @@ static BOOL pe_load_coff_symbol_table(struct module* module)
+                                 module->module.BaseOfImage + sect[isym->SectionNumber - 1].VirtualAddress +
+                                      isym->Value,
+                                 1);
++            free(undecorated);
+         }
+         naux = isym->NumberOfAuxSymbols + 1;
+     }
 diff --git a/dlls/dbghelp/symbol.c b/dlls/dbghelp/symbol.c
 index dfac47f..49c2ba0 100644
 --- a/dlls/dbghelp/symbol.c
