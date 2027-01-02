@@ -1,0 +1,108 @@
+section: RegGetValue expansion and size
+RegGetValueA: es size query: ret=0 type=none size=10 buf=nobuf
+RegGetValueA: el size query: ret=0 type=none size=42 buf=nobuf
+RegGetValueA: eu undefined size query: ret=0 type=none size=14 buf=nobuf
+RegGetValueA: en no-NUL size query: ret=0 type=none size=42 buf=nobuf
+RegGetValueA: ex size query: ret=0 type=none size=13 buf=nobuf
+RegGetValueA: ey two vars size query: ret=0 type=none size=82 buf=nobuf
+RegGetValueA: nl no-NUL size query: ret=0 type=none size=10 buf=nobuf
+RegGetValueA: un undefined size query: ret=0 type=none size=10 buf=nobuf
+RegGetValueA: el RT_ANY size query: ret=0 type=none size=42 buf=nobuf
+RegGetValueA: en RT_ANY size query: ret=0 type=none size=42 buf=nobuf
+RegGetValueA: el RT_REG_SZ NOEXPAND size query: ret=1630 type=none size=10 buf=nobuf
+RegGetValueA: el RT_EXPAND NOEXPAND size query: ret=0 type=none size=10 buf=nobuf
+RegGetValueA: es RT_EXPAND NOEXPAND size query: ret=0 type=none size=11 buf=nobuf
+RegGetValueA: en RT_EXPAND NOEXPAND size query: ret=0 type=none size=10 buf=nobuf
+RegGetValueA: ey RT_EXPAND NOEXPAND size query: ret=0 type=none size=18 buf=nobuf
+RegQueryValueExA: es buf NULL: ret=0 type=none size=10 buf=nobuf
+RegQueryValueExA: el buf NULL: ret=0 type=none size=9 buf=nobuf
+RegQueryValueExA: en buf NULL: ret=0 type=none size=9 buf=nobuf
+RegQueryValueExA: ey buf NULL: ret=0 type=none size=17 buf=nobuf
+RegGetValueW: es buf NULL RT_REG_SZ: ret=0 type=none size=20 buf=nobuf
+RegGetValueW: el buf NULL RT_REG_SZ: ret=0 type=none size=82 buf=nobuf
+RegGetValueW: el buf=82 RT_REG_SZ: ret=0 type=none size=82 buf="a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00a\x00\x00\x00<a5x2>"
+RegQueryValueExW: el buf NULL: ret=0 type=none size=18 buf=nobuf
+RegQueryValueExW: es buf NULL: ret=0 type=none size=20 buf=nobuf
+RegGetValueA: el buf=0 RT_REG_SZ: ret=234 type=none size=42 buf="<a5x2>"
+RegGetValueA: el buf=1 RT_REG_SZ: ret=234 type=none size=42 buf="<a5x3>"
+RegGetValueA: el buf=40 RT_REG_SZ: ret=234 type=none size=42 buf="\x00R6LONG%\x00\x00N\x00G\x00%\x00\x00\x00<a5x24>"
+RegGetValueA: el buf=41 RT_REG_SZ: ret=234 type=none size=42 buf="\x00R6LONG%\x00\x00N\x00G\x00%\x00\x00\x00<a5x25>"
+RegGetValueA: el buf=42 RT_REG_SZ: ret=0 type=none size=41 buf="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\x00<a5x3>"
+RegGetValueA: ey buf=80 RT_REG_SZ: ret=234 type=none size=82 buf="\x00R6LONG%%R6LONG%\x00\x00R\x006\x00L\x00O\x00N\x00G\x00%\x00\x00\x00<a5x48>"
+RegGetValueA: ey buf=81 RT_REG_SZ: ret=234 type=none size=82 buf="\x00R6LONG%%R6LONG%\x00\x00R\x006\x00L\x00O\x00N\x00G\x00%\x00\x00\x00<a5x49>"
+RegGetValueA: ey buf=82 RT_REG_SZ: ret=0 type=none size=81 buf="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\x00<a5x3>"
+RegGetValueA: el buf NULL size NULL RT_REG_SZ: ret=0 type=none size=nosize buf=nobuf
+RegGetValueA: el buf=41 size NULL RT_REG_SZ: ret=87 type=none size=nosize buf="<a5x8>"
+RegGetValueA: el buf=41 type given RT_REG_SZ: ret=234 type=1 size=42 buf="\x00R6LONG%\x00\x00N\x00G\x00%\x00\x00\x00<a5x25>"
+RegGetValueA: el buf=10 ZEROONFAILURE: ret=234 type=none size=42 buf="\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00<a5x2>"
+RegGetValueA: el buf=10 no ZEROONFAILURE: ret=234 type=none size=42 buf="\x00R6LONG%\x00<a5x3>"
+RegGetValueA: el RT_REG_EXPAND_SZ without NOEXPAND: ret=1630 type=none size=42 buf=nobuf
+RegGetValueA: bin RT_ANY buf=4: ret=0 type=3 size=4 buf="\x01\x02\x03\x04<a5x2>"
+RegGetValueA: bin RT_REG_BINARY size query: ret=0 type=none size=4 buf=nobuf
+section: RegQueryInfoKey class
+RegQueryInfoKeyA: A kc3 buf given len=0: ret=0 classlen=0 class="<a5x2>"
+RegQueryInfoKeyA: A kc3 buf given len=1: ret=234 classlen=0 class="\x00<a5x2>"
+RegQueryInfoKeyA: A kc3 buf given len=35: ret=234 classlen=34 class="abcdefghijklmnopqrstuvwxyz01234567\x00<a5x2>"
+RegQueryInfoKeyA: A kc3 buf given len=36: ret=234 classlen=35 class="abcdefghijklmnopqrstuvwxyz012345678\x00<a5x2>"
+RegQueryInfoKeyA: A kc3 buf given len=37: ret=0 classlen=36 class="abcdefghijklmnopqrstuvwxyz0123456789\x00<a5x2>"
+RegQueryInfoKeyA: A kc3 buf given len=100: ret=0 classlen=36 class="abcdefghijklmnopqrstuvwxyz0123456789\x00<a5x59>"
+RegQueryInfoKeyA: A kc3 buf given len=0 after len=100 call: ret=0 classlen=0 class="<a5x2>"
+RegQueryInfoKeyA: A kc3 buf given len NULL: ret=87 classlen=nolen class="<a5x8>"
+RegQueryInfoKeyA: A kc3 buf NULL len NULL: ret=0 classlen=nolen class=noclass
+RegQueryInfoKeyA: A kc3 buf NULL len=0: ret=0 classlen=0 class=noclass
+RegQueryInfoKeyA: A kc3 buf NULL len=36: ret=0 classlen=0 class=noclass
+RegQueryInfoKeyA: A kc3 buf NULL len=100: ret=0 classlen=0 class=noclass
+RegQueryInfoKeyA: A kc2 class ab buf given len=0: ret=0 classlen=0 class="<a5x2>"
+RegQueryInfoKeyA: A kc2 class ab buf given len=1: ret=234 classlen=0 class="\x00<a5x2>"
+RegQueryInfoKeyA: A kc2 class ab buf given len=2: ret=234 classlen=1 class="a\x00<a5x2>"
+RegQueryInfoKeyA: A kc2 class ab buf given len=3: ret=0 classlen=2 class="ab\x00<a5x2>"
+RegQueryInfoKeyA: A kc1 class empty buf given len=0: ret=0 classlen=0 class="<a5x2>"
+RegQueryInfoKeyA: A kc1 class empty buf given len=1: ret=0 classlen=0 class="\x00<a5x2>"
+RegQueryInfoKeyA: A kc0 class NULL buf given len=0: ret=0 classlen=0 class="<a5x2>"
+RegQueryInfoKeyA: A kc0 class NULL buf given len=1: ret=0 classlen=0 class="\x00<a5x2>"
+RegQueryInfoKeyA: A kc0 class NULL buf given len=100: ret=0 classlen=0 class="\x00<a5x95>"
+RegQueryInfoKeyA: A kc0 class NULL buf NULL len=0: ret=0 classlen=0 class=noclass
+RegQueryInfoKeyW: W kc3 buf given len=0: ret=0 classlen=0 class="<a5x2>"
+RegQueryInfoKeyW: W kc3 buf given len=1: ret=234 classlen=36 class="<a5x4>"
+RegQueryInfoKeyW: W kc3 buf given len=2: ret=234 classlen=36 class="<a5x6>"
+RegQueryInfoKeyW: W kc3 buf given len=35: ret=234 classlen=36 class="<a5x72>"
+RegQueryInfoKeyW: W kc3 buf given len=36: ret=122 classlen=35 class="<a5x74>"
+RegQueryInfoKeyW: W kc3 buf given len=37: ret=0 classlen=36 class="a\x00b\x00c\x00d\x00e\x00f\x00g\x00h\x00i\x00j\x00k\x00l\x00m\x00n\x00o\x00p\x00q\x00r\x00s\x00t\x00u\x00v\x00w\x00x\x00y\x00z\x000\x001\x002\x003\x004\x005\x006\x007\x008\x009\x00\x00\x00<a5x2>"
+RegQueryInfoKeyW: W kc2 class ab buf given len=1: ret=234 classlen=2 class="<a5x4>"
+RegQueryInfoKeyW: W kc2 class ab buf given len=2: ret=122 classlen=1 class="<a5x6>"
+RegQueryInfoKeyW: W kc2 class ab buf given len=3: ret=0 classlen=2 class="a\x00b\x00\x00\x00<a5x2>"
+RegQueryInfoKeyW: W kc3 buf NULL len=0: ret=0 classlen=0 class=noclass
+RegQueryInfoKeyW: W kc3 buf NULL len NULL: ret=0 classlen=nolen class=noclass
+RegQueryInfoKeyW: W kc3 buf given len NULL: ret=87 classlen=nolen class="<a5x8>"
+RegEnumKeyExA: class buf given len=0: ret=234 classlen=0 class="<a5x2>"
+RegEnumKeyExA: class buf given len=1: ret=234 classlen=1 class="\x00<a5x2>"
+RegEnumKeyExA: class buf given len=37: ret=0 classlen=36 class="abcdefghijklmnopqrstuvwxyz0123456789\x00<a5x2>"
+RegEnumKeyExA: class buf given len=2: ret=234 classlen=2 class="a\x00<a5x2>"
+RegEnumKeyExA: class buf given len=36: ret=234 classlen=36 class="abcdefghijklmnopqrstuvwxyz012345678\x00<a5x2>"
+RegEnumKeyExA: class buf NULL len NULL: ret=0 classlen=nolen class=noclass
+section: RegQueryInfoKey security length
+RegCreateKeyExA: empty-DACL key: ret=0
+RegQueryInfoKeyA: default sd only: ret=0 sdlen=nonzero match=OGD
+RegQueryInfoKeyA: default sd with counts: ret=0 subkeys=0 values=0 maxsub=0 maxvalname=0 maxvaldata=0 maxclass=0 sdlen=nonzero match=OGD
+RegQueryInfoKeyA: default sd with class: ret=0 classlen=0 class="\x00<a5x1>" sdlen=nonzero match=OGD
+RegQueryInfoKeyA: default sd with counts and class: ret=0 subkeys=0 values=0 maxsub=0 maxvalname=0 maxvaldata=0 maxclass=0 classlen=0 class="\x00<a5x1>" sdlen=nonzero match=OGD
+RegQueryInfoKeyA: default counts only: ret=0 subkeys=0 values=0 maxsub=0 maxvalname=0 maxvaldata=0 maxclass=0 sdlen=nosd
+RegQueryInfoKeyA: default class only: ret=0 classlen=0 class="\x00<a5x1>" sdlen=nosd
+RegQueryInfoKeyW: default W sd only: ret=0 sdlen=nonzero match=OGD
+RegQueryInfoKeyA: null-DACL key sd only: ret=0 sdlen=nonzero match=OG match=OGD
+RegQueryInfoKeyA: empty-DACL key sd only: ret=0 sdlen=nonzero match=OGD
+RegQueryInfoKeyA: key with value sd only: ret=0 sdlen=nonzero match=OGD
+RegQueryInfoKeyA: key with child sd only: ret=0 sdlen=nonzero match=OGD
+RegQueryInfoKeyA: KEY_QUERY_VALUE handle sd only: ret=0 sdlen=zero match=err5
+RegQueryInfoKeyA: KEY_READ handle sd only: ret=0 sdlen=nonzero match=OGD
+RegQueryInfoKeyA: default sd only again: ret=0 sdlen=nonzero match=OGD
+RegGetKeySecurity: OWNER size query: ret=122 size=changed
+RegGetKeySecurity: GROUP size query: ret=122 size=changed
+RegGetKeySecurity: DACL size query: ret=122 size=changed
+RegGetKeySecurity: OWNER GROUP DACL size query: ret=122 size=changed
+RegGetKeySecurity: OWNER GROUP DACL buf=4096: ret=0 size=unchanged
+RegGetKeySecurity: DACL buf=4096: ret=0 size=unchanged
+RegGetKeySecurity: null-DACL key OWNER GROUP DACL size query: ret=122 size=changed
+RegSetKeySecurity: default key DACL from NULL DACL: ret=0
+RegQueryInfoKeyA: default sd only after DACL set: ret=0 sdlen=nonzero match=OG match=OGD
+done

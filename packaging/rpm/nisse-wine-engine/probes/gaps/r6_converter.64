@@ -1,0 +1,58 @@
+IWICFormatConverter::CanConvert: 24bppRGB -> 1bppIndexed: 0x00000000: can_convert=1
+IWICFormatConverter::CanConvert: 32bppBGRA -> 1bppIndexed: 0x00000000: can_convert=1
+IWICFormatConverter::CanConvert: 8bppIndexed -> 1bppIndexed: 0x00000000: can_convert=1
+IWICFormatConverter::CanConvert: 2bppIndexed -> 1bppIndexed: 0x00000000: can_convert=1
+IWICFormatConverter::CanConvert: BlackWhite -> 1bppIndexed: 0x00000000: can_convert=1
+IWICFormatConverter::CanConvert: 128bppRGBAFloat -> 1bppIndexed: 0x00000000: can_convert=1
+IWICFormatConverter::CanConvert: 1bppIndexed -> 1bppIndexed: 0x00000000: can_convert=1
+IWICFormatConverter::CanConvert: unlisted format -> 1bppIndexed: 0x88982F80: can_convert=0
+IWICFormatConverter::CanConvert: 24bppRGB -> 2bppIndexed: 0x00000000: can_convert=1
+IWICFormatConverter::CanConvert: 24bppRGB -> 4bppIndexed: 0x00000000: can_convert=1
+IWICFormatConverter::CanConvert: 24bppRGB -> 8bppIndexed: 0x00000000: can_convert=1
+IWICFormatConverter::CanConvert: 24bppRGB -> BlackWhite: 0x00000000: can_convert=1
+IWICFormatConverter::CanConvert: 24bppRGB -> 2bppGray: 0x00000000: can_convert=1
+IWICFormatConverter::CanConvert: 24bppRGB -> 16bppGray: 0x00000000: can_convert=1
+IWICFormatConverter::CanConvert: 24bppRGB -> unlisted format: 0x88982F80: can_convert=0
+WICConvertBitmapSource: 24bppRGB -> 1bppIndexed: 0x00000000: format=1bppIndexed bytes=C000
+WICConvertBitmapSource: 24bppRGB -> 2bppIndexed: 0x00000000: format=2bppIndexed bytes=10B0
+WICConvertBitmapSource: 24bppRGB -> 4bppIndexed: 0x00000000: format=4bppIndexed bytes=0123
+WICConvertBitmapSource: 24bppRGB -> 8bppIndexed: 0x00000000: format=8bppIndexed bytes=00010203
+IWICFormatConverter::Initialize: 32bppBGRA -> 1bppIndexed, Custom, no palette: 0x80070057: none
+IWICFormatConverter::Initialize: 32bppBGRA -> 1bppIndexed, Custom, empty palette: 0x00000000: format=1bppIndexed bytes=0000
+IWICFormatConverter::Initialize: 32bppBGRA -> 1bppIndexed, MedianCut: 0x00000000: format=1bppIndexed bytes=4080
+IWICFormatConverter::Initialize: 32bppBGRA -> 1bppIndexed, FixedBW: 0x00000000: format=1bppIndexed bytes=0040
+IWICFormatConverter::Initialize: 32bppBGRA -> 1bppIndexed, FixedHalftone8: 0x80070057: none
+IWICFormatConverter::Initialize: 32bppBGRA -> 1bppIndexed, FixedGray4: 0x80070057: none
+IWICFormatConverter::Initialize: 32bppBGRA -> 2bppIndexed, FixedBW: 0x00000000: format=2bppIndexed bytes=0010
+IWICFormatConverter::Initialize: 32bppBGRA -> 2bppIndexed, FixedGray4: 0x00000000: format=2bppIndexed bytes=5070
+IWICFormatConverter::Initialize: 32bppBGRA -> 2bppIndexed, FixedHalftone8: 0x80070057: none
+IWICFormatConverter::Initialize: 32bppBGRA -> 2bppIndexed, MedianCut: 0x00000000: format=2bppIndexed bytes=10B0
+IWICFormatConverter::Initialize: 32bppBGRA -> 4bppIndexed, FixedGray4: 0x00000000: format=4bppIndexed bytes=1113
+IWICFormatConverter::Initialize: 32bppBGRA -> 4bppIndexed, FixedGray16: 0x00000000: format=4bppIndexed bytes=555F
+IWICFormatConverter::Initialize: 32bppBGRA -> 4bppIndexed, FixedHalftone8: 0x00000000: format=4bppIndexed bytes=4217
+IWICFormatConverter::Initialize: 32bppBGRA -> 4bppIndexed, FixedHalftone27: 0x80070057: none
+IWICFormatConverter::Initialize: 32bppBGRA -> 8bppIndexed, FixedHalftone27: 0x00000000: format=8bppIndexed bytes=1206021A
+IWICFormatConverter::Initialize: 32bppBGRA -> 8bppIndexed, FixedHalftone256: 0x00000000: format=8bppIndexed bytes=E01C03FF
+IWICFormatConverter::Initialize: 32bppBGRA -> 8bppIndexed, FixedGray256: 0x00000000: format=8bppIndexed bytes=555555FF
+IWICBitmapFrameEncode::SetPalette: BMP bmp, state fresh, palette no palette: 0x88982F0C: write=0x88982F0C commit=skipped decode=0x88982F50
+IWICBitmapFrameEncode::SetPalette: BMP bmp, state fresh, palette empty palette: 0x88982F0C: write=0x88982F0C commit=skipped decode=0x88982F50
+IWICBitmapFrameEncode::SetPalette: BMP bmp, state fresh, palette FixedBW: 0x88982F0C: write=0x88982F0C commit=skipped decode=0x88982F50
+IWICBitmapFrameEncode::SetPalette: BMP bmp, state fresh, palette FixedHalftone8: 0x88982F0C: write=0x88982F0C commit=skipped decode=0x88982F50
+IWICBitmapFrameEncode::SetPalette: BMP bmp, state initialized, palette no palette: 0x80070057: init=0x00000000 write=0x00000000 commit=0x00000000 decode=0x00000000 frame=0x00000000 copy_palette=0x88982F45 format=32bppBGR
+IWICBitmapFrameEncode::SetPalette: BMP bmp, state initialized, palette empty palette: 0x88982F0C: init=0x00000000 write=0x00000000 commit=0x00000000 decode=0x00000000 frame=0x00000000 copy_palette=0x88982F45 format=32bppBGR
+IWICBitmapFrameEncode::SetPalette: BMP bmp, state initialized, palette FixedBW: 0x00000000: init=0x00000000 write=0x00000000 commit=0x00000000 decode=0x00000000 frame=0x00000000 copy_palette=0x88982F45 format=32bppBGR
+IWICBitmapFrameEncode::SetPalette: BMP bmp, state initialized, palette FixedHalftone8: 0x00000000: init=0x00000000 write=0x00000000 commit=0x00000000 decode=0x00000000 frame=0x00000000 copy_palette=0x88982F45 format=32bppBGR
+IWICBitmapFrameEncode::SetPalette: BMP bmp, state size 2x2, palette no palette: 0x80070057: init=0x00000000 size=0x00000000 write=0x00000000 commit=0x00000000 decode=0x00000000 frame=0x00000000 copy_palette=0x88982F45 format=32bppBGR
+IWICBitmapFrameEncode::SetPalette: BMP bmp, state size 2x2, palette empty palette: 0x88982F0C: init=0x00000000 size=0x00000000 write=0x00000000 commit=0x00000000 decode=0x00000000 frame=0x00000000 copy_palette=0x88982F45 format=32bppBGR
+IWICBitmapFrameEncode::SetPalette: BMP bmp, state size 2x2, palette FixedBW: 0x00000000: init=0x00000000 size=0x00000000 write=0x00000000 commit=0x00000000 decode=0x00000000 frame=0x00000000 copy_palette=0x88982F45 format=32bppBGR
+IWICBitmapFrameEncode::SetPalette: BMP bmp, state size 2x2, palette FixedHalftone8: 0x00000000: init=0x00000000 size=0x00000000 write=0x00000000 commit=0x00000000 decode=0x00000000 frame=0x00000000 copy_palette=0x88982F45 format=32bppBGR
+IWICBitmapFrameEncode::SetPalette: BMP bmp, state format 8bppIndexed, palette no palette: 0x80070057: init=0x00000000 size=0x00000000 format=0x00000000 write=0x00000000 commit=0x00000000 decode=0x00000000 frame=0x00000000 colors=5 format=8bppIndexed
+IWICBitmapFrameEncode::SetPalette: BMP bmp, state format 8bppIndexed, palette empty palette: 0x88982F0C: init=0x00000000 size=0x00000000 format=0x00000000 write=0x00000000 commit=0x00000000 decode=0x00000000 frame=0x00000000 colors=5 format=8bppIndexed
+IWICBitmapFrameEncode::SetPalette: BMP bmp, state format 8bppIndexed, palette FixedBW: 0x00000000: init=0x00000000 size=0x00000000 format=0x00000000 write=0x00000000 commit=0x00000000 decode=0x00000000 frame=0x00000000 colors=2 format=8bppIndexed
+IWICBitmapFrameEncode::SetPalette: BMP bmp, state format 8bppIndexed, palette FixedHalftone8: 0x00000000: init=0x00000000 size=0x00000000 format=0x00000000 write=0x00000000 commit=0x00000000 decode=0x00000000 frame=0x00000000 colors=16 format=8bppIndexed
+IWICBitmapFrameEncode::SetPalette: PNG png, state format 8bppIndexed, palette no palette: 0x80070057: init=0x00000000 size=0x00000000 format=0x00000000 write=0x00000000 commit=0x00000000 decode=0x00000000 frame=0x00000000 colors=5 format=8bppIndexed
+IWICBitmapFrameEncode::SetPalette: PNG png, state format 8bppIndexed, palette empty palette: 0x88982F0C: init=0x00000000 size=0x00000000 format=0x00000000 write=0x00000000 commit=0x00000000 decode=0x00000000 frame=0x00000000 colors=5 format=8bppIndexed
+IWICBitmapFrameEncode::SetPalette: PNG png, state format 8bppIndexed, palette FixedBW: 0x00000000: init=0x00000000 size=0x00000000 format=0x00000000 write=0x00000000 commit=0x00000000 decode=0x00000000 frame=0x00000000 colors=2 format=8bppIndexed
+IWICBitmapFrameEncode::SetPalette: PNG png, state format 8bppIndexed, palette FixedHalftone8: 0x00000000: init=0x00000000 size=0x00000000 format=0x00000000 write=0x00000000 commit=0x00000000 decode=0x00000000 frame=0x00000000 colors=16 format=8bppIndexed
+IWICBitmapFrameEncode::SetPalette: PNG png, state initialized, palette empty palette: 0x88982F0C: init=0x00000000 write=0x00000000 commit=0x00000000 decode=0x00000000 frame=0x00000000 copy_palette=0x88982F45 format=32bppBGRA
+IWICBitmapFrameEncode::SetPalette: PNG png, state initialized, palette FixedBW: 0x00000000: init=0x00000000 write=0x00000000 commit=0x00000000 decode=0x00000000 frame=0x00000000 copy_palette=0x88982F45 format=32bppBGRA

@@ -29,6 +29,13 @@ D = "diff --git a/dlls/x/tests/y.c b/dlls/x/tests/y.c\n--- a/dlls/x/tests/y.c\n+
 assert gap.rewritten(D + "-    todo_wine\n+    ok(1);\n") == [] and gap.rewritten(D + "-    todo_wine_if(a)\n") == []
 assert gap.rewritten(D + "-    ok(x);\n+    ok(1);\n") == ["dlls/x/tests/y.c"]
 assert gap.rewritten(D + "+    ok(1);\ndiff --git a/dlls/x/x.c b/dlls/x/x.c\n--- a/dlls/x/x.c\n+++ b/dlls/x/x.c\n@@ -1 +0 @@\n-old\n") == []
+# a mark in front of its case may go too; the case itself has to stay as it was
+assert gap.rewritten(D + "-    todo_wine ok(x == 1);\n+    ok(x == 1);\n") == [] and gap.rewritten(D + "-    todo_wine_if(a(b)) ok(x == 1);\n+    ok(x == 1);\n") == []
+assert gap.rewritten(D + "-    todo_wine ok(x == 1);\n+    ok(x == 2);\n") == ["dlls/x/tests/y.c"] and gap.rewritten(D + "-    ok(a);\n-    ok(a);\n+    ok(a);\n")
+# the rows that are still open get names as short as can be, and never a name that hides a row that is right
+W = ["A: x 1: 5", "A: x 2: 6", "B: 1", "B: 2", "C 1", "same", "D: a: 1", "D: ab: 1"]; G = ["A: x 1: 5", "A: x 2: 7", "B: 3", "C 1", "same", "D: a: 1", "D: ab: 2"]
+N = gap.openrows(W, G); assert N == ["A: x 2", "B", "D: ab"], N
+assert gap.without(W, N) == gap.without(G, N) == ["A: x 1: 5", "C 1", "same", "D: a: 1"] and gap.openrows(W, W) == []
 # work on Wine's own marks: a mark may go or get a narrower condition, and nothing else in a test may change
 A = "void f(void)\n{\n    todo_wine\n    ok(x == 1, \"got %d\\n\", x);\n    todo_wine_if(a(b) || c) {\n    ok(y, \"no\\n\");\n    }\n}\n"
 assert gap.unmarked(A) == gap.unmarked(A.replace("    todo_wine\n", "")) == gap.unmarked(A.replace("todo_wine_if(a(b) || c) {\n", "").replace("    }\n", ""))

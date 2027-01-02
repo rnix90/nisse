@@ -1,0 +1,13 @@
+QueryInterface: fresh: IConnectionPointContainer
+QueryInterface: initialized: IConnectionPointContainer
+GetCurrentView: browsed: IPersistFolder
+GetCurrentView: browsed: IServiceProvider
+TranslateAcceleratorIO: browsed after
+TranslateAcceleratorIO: browsed active: WM_KEYDOWN
+TranslateAcceleratorIO sweep: browsed active
+SetStatusTextSB
+ContextSensitiveHelp
+SetToolbarItems
+call before browse: after SetStatusTextSB
+call before browse: after ContextSensitiveHelp
+call before browse: after SetToolbarItems

@@ -1,0 +1,58 @@
+cause A: EMF+ only metafile, GDI+ draw calls, status and records
+GdipGraphicsClear: color=ffffff00: draw 0: hemf 0: E4001 E4009 G21 G62 G4c G22 E4002 G0e
+GdipGraphicsClear: color=00000000: draw 0: hemf 0: E4001 E4009 G21 G62 G4c G22 E4002 G0e
+GdipGraphicsClear: color=80ff0000: draw 0: hemf 0: E4001 E4009 G21 G62 G4c G22 E4002 G0e
+GdipFillRectangleI: solid rect=10,10,20,20: draw 0: hemf 0: E4001 E400a G21 G62 G4c G22 E4002 G0e
+GdipFillRectangleI: solid rect=10,10,0,20: draw 0: hemf 0: E4001 E400a E4002 G0e
+GdipFillRectangleI: solid rect=10,10,-20,20: draw 0: hemf 0: E4001 E4002 G0e
+GdipFillRectangleI: solid rect=-50,-50,20,20: draw 0: hemf 0: E4001 E400a G21 G62 G4c G22 E4002 G0e
+GdipFillRectangleI: hatch rect=10,10,20,20: draw 0: hemf 0: E4001 E4008 E400a G21 G62 G4c G22 E4002 G0e
+GdipFillRectanglesI: solid count=1: draw 0: hemf 0: E4001 E400a G21 G62 G4c G22 E4002 G0e
+GdipDrawRectangleI: pen width=0.0 rect=10,10,20,20: draw 0: hemf 0: E4001 E4008 E400b G21 G62 G4c G22 E4002 G0e
+GdipDrawRectangleI: pen width=1.0 rect=10,10,20,20: draw 0: hemf 0: E4001 E4008 E400b G21 G62 G4c G22 E4002 G0e
+GdipDrawRectangleI: pen width=10.0 rect=10,10,20,20: draw 0: hemf 0: E4001 E4008 E400b G21 G62 G4c G22 E4002 G0e
+GdipFillEllipseI: solid rect=10,10,20,20: draw 0: hemf 0: E4001 E400e G21 G62 G4c G22 E4002 G0e
+GdipFillEllipseI: solid rect=10,10,0,20: draw 0: hemf 0: E4001 E400e E4002 G0e
+GdipDrawEllipseI: pen width=1.0 rect=10,10,20,20: draw 0: hemf 0: E4001 E4008 E400f G21 G62 G4c G22 E4002 G0e
+GdipDrawLineI: pen width=1.0 from=10,10 to=60,60: draw 0: hemf 0: E4001 E4008 E400d G21 G62 G4c G22 E4002 G0e
+GdipDrawLineI: pen width=10.0 from=10,10 to=60,60: draw 0: hemf 0: E4001 E4008 E400d G21 G62 G4c G22 E4002 G0e
+GdipFillPolygonI: solid points=3: draw 0: hemf 0: E4001 E400c G21 G62 G4c G22 E4002 G0e
+GdipFillPolygonI: solid points=2: draw 0: hemf 0: E4001 E4002 G0e
+GdipDrawPolygonI: pen width=1.0 points=3: draw 0: hemf 0: E4001 E4008 E400d G21 G62 G4c G22 E4002 G0e
+GdipDrawPolygonI: pen width=1.0 points=2: draw 0: hemf 0: E4001 E4008 E400d G21 G62 G4c G22 E4002 G0e
+GdipDrawPath: pen width=1.0 path=triangle: draw 0: hemf 0: E4001 E4008 E4008 E4015 G21 G62 G4c G22 E4002 G0e
+GdipDrawPath: pen width=1.0 path=empty: draw 0: hemf 0: E4001 E4002 G0e
+GdipFillPath: solid path=triangle: draw 0: hemf 0: E4001 E4008 E4014 G21 G62 G4c G22 E4002 G0e
+GdipFillPath: solid path=empty: draw 0: hemf 0: E4001 E4002 G0e
+GdipDrawImageRectI: bitmap 30x30 rect=10,10,20,20: draw 0: hemf 0: E4001 E4008 E401b G21 G62 G4c G22 E4002 G0e
+GdipDrawImageRectI: metafile 50x50 rect=10,10,20,20: draw 0: hemf 0: E4001 E4008 E401b G21 G62 G4c G22 E4002 G0e
+GdipFillRegion: solid region=10,10,20,20: draw 0: hemf 0: E4001 E4008 E4013 G21 G62 G4c G22 E4002 G0e
+GdipDrawArcI: pen width=1.0 rect=10,10,20,20 sweep=90: draw 0: hemf 0: E4001 E4008 E4012 G21 G62 G4c G22 E4002 G0e
+GdipDrawArcI: pen width=1.0 rect=10,10,20,20 sweep=0: draw 0: hemf 0: E4001 E4008 E4012 E4002 G0e
+GdipScaleWorldTransform: scale=2.0 then solid rect=10,10,20,20: draw 0: hemf 0: E4001 E402e E400a E402b G21 G62 G4c G22 E4002 G0e
+GdipScaleWorldTransform: scale=0.0 then solid rect=10,10,20,20: draw 2: hemf 0: E4001 E4002 G0e
+pair GdipFillRectangleI: first solid rect=10,10,20,20; second the same: draw 0: hemf 0: E4001 E400a E400a G21 G62 G4c G22 E4002 G0e
+pair GdipDrawRectangleI: first pen width=1.0; second the same: draw 0: hemf 0: E4001 E4008 E400b E4008 E400b G21 G62 G4c G22 E4002 G0e
+pair GdipGraphicsClear: first color=ffffff00; second GdipFillRectangleI: draw 0: hemf 0: E4001 E4009 E400a G21 G62 G4c G22 E4002 G0e
+pair GdipFillRectangleI: first GdipFillRectangleI; second GdipGraphicsClear: draw 0: hemf 0: E4001 E400a E4009 G21 G62 G4c G22 E4002 G0e
+pair GdipDrawRectangleI: first pen width=1.0; second GdipFillRectangleI: draw 0: hemf 0: E4001 E4008 E400b E400a G21 G62 G4c G22 E4002 G0e
+pair GdipFillRectangleI: first solid rect=10,10,0,20; second solid rect=10,10,20,20: draw 0: hemf 0: E4001 E400a E400a G21 G62 G4c G22 E4002 G0e
+pair GdipFillRectangleI: first solid rect=10,10,20,20; second solid rect=10,10,0,20: draw 0: hemf 0: E4001 E400a E400a G21 G62 G4c G22 E4002 G0e
+no call: record only, no drawing: draw 0: hemf 0: E4001 E4002 G0e
+cause B: EMF only metafile, GDI+ draw calls, status and records
+GdipGraphicsClear: color=ffffff00: draw 0: hemf 0: G21 G62 G24 G27 G25 G25 G56 G25 G25 G24 G22 G0e
+GdipFillRectangleI: solid rect=10,10,20,20: draw 0: hemf 0: G21 G62 G24 G27 G25 G25 G56 G25 G25 G24 G22 G0e
+GdipFillRectangleI: solid rect=10,10,0,20: draw 0: hemf 0: G0e
+GdipDrawRectangleI: pen width=1.0 rect=10,10,20,20: draw 0: hemf 0: G21 G62 G3a G24 G5f G25 G25 G56 G25 G25 G24 G28 G3a G22 G0e
+GdipFillEllipseI: solid rect=10,10,20,20: draw 0: hemf 0: G21 G62 G24 G27 G25 G13 G3b G55 G3c G3e G13 G25 G24 G22 G0e
+GdipDrawLineI: pen width=1.0 from=10,10 to=60,60: draw 0: hemf 0: G21 G62 G3a G24 G5f G25 G25 G57 G25 G25 G24 G28 G3a G22 G0e
+GdipFillPolygonI: solid points=3: draw 0: hemf 0: G21 G62 G24 G27 G25 G13 G25 G56 G25 G13 G25 G24 G22 G0e
+GdipDrawPath: pen width=1.0 path=triangle: draw 0: hemf 0: G21 G62 G3a G24 G5f G25 G25 G57 G25 G25 G24 G28 G3a G22 G0e
+GdipFillPath: solid path=triangle: draw 0: hemf 0: G21 G62 G24 G27 G25 G13 G25 G56 G25 G13 G25 G24 G22 G0e
+GdipDrawImageRectI: bitmap 30x30 rect=10,10,20,20: draw 0: hemf 0: G21 G62 G15 G15 G51 G22 G0e
+GdipDrawImageRectI: metafile 50x50 rect=10,10,20,20: draw 0: hemf 0: G21 G62 G21 G21 G73 G1c G25 G25 G25 G19 G18 G12 G13 G14 G15 G16 G0d G3a G1b G23 G24 G73 G0d G52 G25 G46 G21 G62 G24 G27 G25 G25 G56 G25 G25 G24 G46 G22 G22 G25 G28 G22 G0e
+GdipFillRegion: solid region=10,10,20,20: draw 0: hemf 0: G21 G62 G27 G47 G22 G0e
+GdipDrawArcI: pen width=1.0 rect=10,10,20,20 sweep=90: draw 0: hemf 0: G21 G62 G3a G24 G5f G25 G25 G55 G25 G25 G24 G28 G3a G22 G0e
+GdipScaleWorldTransform: scale=2.0 then solid rect=10,10,20,20: draw 0: hemf 0: G21 G62 G24 G27 G25 G25 G56 G25 G25 G24 G22 G0e
+pair GdipFillRectangleI: first solid rect=10,10,20,20; second the same: draw 0: hemf 0: G21 G62 G24 G27 G25 G25 G56 G25 G25 G24 G24 G25 G25 G56 G25 G25 G24 G22 G0e
+pair GdipGraphicsClear: first color=ffffff00; second GdipFillRectangleI: draw 0: hemf 0: G21 G62 G24 G27 G25 G25 G56 G25 G25 G24 G28 G24 G27 G25 G25 G56 G25 G25 G24 G22 G0e

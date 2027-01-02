@@ -1,0 +1,841 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: gdiplus: Metafiles are written and read with the records of Windows.
+
+A file with EMF+ records alone closes with the empty GDI block that Windows writes, lines and polygons have records of their own instead of paths, and these records are played too. GDI records of a file with EMF+ records are shown to the reader only between a GetDC record and the next EMF+ record: that is where a program's own GDI drawing sits. Not done: GDI+ drawing into a file with GDI records alone, and the GDI fallback of a dual file.
+
+Test: probes/gaps/r6_metafile.c, probes/gaps/r6_metadc.c, with the answers of Windows.
+---
+diff --git a/dlls/gdiplus/gdiplus_private.h b/dlls/gdiplus/gdiplus_private.h
+index c96c792..8f651f9 100644
+--- a/dlls/gdiplus/gdiplus_private.h
++++ b/dlls/gdiplus/gdiplus_private.h
+@@ -121,6 +121,8 @@ extern GpStatus METAFILE_DrawImagePointsRect(GpMetafile* metafile, GpImage *imag
+      DrawImageAbort callback, VOID *callbackData);
+ extern GpStatus METAFILE_AddSimpleProperty(GpMetafile *metafile, SHORT prop, SHORT val);
+ extern GpStatus METAFILE_DrawPath(GpMetafile *metafile, GpPen *pen, GpPath *path);
++extern GpStatus METAFILE_DrawLines(GpMetafile *metafile, GpPen *pen, const GpPointF *points, INT count, BOOL closed);
++extern GpStatus METAFILE_FillPolygon(GpMetafile *metafile, GpBrush *brush, const GpPointF *points, INT count);
+ extern GpStatus METAFILE_FillPath(GpMetafile *metafile, GpBrush *brush, GpPath *path);
+ extern GpStatus METAFILE_DrawDriverString(GpMetafile *metafile, GDIPCONST UINT16 *text, INT length,
+     GDIPCONST GpFont *font, GDIPCONST GpStringFormat *format, GDIPCONST GpBrush *brush,
+@@ -499,6 +501,9 @@ struct GpMetafile{
+     BOOL printer_display;
+     REAL logical_dpix;
+     REAL logical_dpiy;
++    BOOL clear_seen; /* a GraphicsClear was recorded */
++    BOOL extent_set; /* extent holds the device extent of the drawing calls */
++    RECT extent;
+ 
+     /* playback */
+     GpGraphics *playback_graphics;
+diff --git a/dlls/gdiplus/graphics.c b/dlls/gdiplus/graphics.c
+index 4cc92da..a2b1628 100644
+--- a/dlls/gdiplus/graphics.c
++++ b/dlls/gdiplus/graphics.c
+@@ -3847,6 +3847,9 @@ GpStatus WINGDIPAPI GdipDrawLines(GpGraphics *graphics, GpPen *pen, GDIPCONST
+     if(graphics->busy)
+         return ObjectBusy;
+ 
++    if (is_metafile_graphics(graphics))
++        return METAFILE_DrawLines((GpMetafile *)graphics->image, pen, points, count, FALSE);
++
+     status = GdipCreatePath(FillModeAlternate, &path);
+     if (status != Ok) return status;
+ 
+@@ -4977,9 +4980,16 @@ GpStatus WINGDIPAPI GdipFillPolygon(GpGraphics *graphics, GpBrush *brush,
+     if(!graphics || !brush || !points || !count)
+         return InvalidParameter;
+ 
++    /* two points enclose no area: nothing to fill */
++    if (count == 2)
++        return Ok;
++
+     if(graphics->busy)
+         return ObjectBusy;
+ 
++    if (is_metafile_graphics(graphics) && fillMode == FillModeAlternate)
++        return METAFILE_FillPolygon((GpMetafile *)graphics->image, brush, points, count);
++
+     stat = GdipCreatePath(fillMode, &path);
+ 
+     if (stat == Ok)
+@@ -4998,29 +5008,27 @@ GpStatus WINGDIPAPI GdipFillPolygon(GpGraphics *graphics, GpBrush *brush,
+ GpStatus WINGDIPAPI GdipFillPolygonI(GpGraphics *graphics, GpBrush *brush,
+     GDIPCONST GpPoint *points, INT count, GpFillMode fillMode)
+ {
++    GpPointF *ptf;
+     GpStatus stat;
+-    GpPath *path;
++    INT i;
+ 
+     TRACE("(%p, %p, %p, %d, %d)\n", graphics, brush, points, count, fillMode);
+ 
+-    if(!graphics || !brush || !points || !count)
++    if(!graphics || !brush || !points || count <= 0)
+         return InvalidParameter;
+ 
+-    if(graphics->busy)
+-        return ObjectBusy;
+-
+-    stat = GdipCreatePath(fillMode, &path);
++    ptf = malloc(sizeof(GpPointF) * count);
++    if (!ptf) return OutOfMemory;
+ 
+-    if (stat == Ok)
++    for (i = 0; i < count; i++)
+     {
+-        stat = GdipAddPathPolygonI(path, points, count);
+-
+-        if (stat == Ok)
+-            stat = GdipFillPath(graphics, brush, path);
+-
+-        GdipDeletePath(path);
++        ptf[i].X = (REAL)points[i].X;
++        ptf[i].Y = (REAL)points[i].Y;
+     }
+ 
++    stat = GdipFillPolygon(graphics, brush, ptf, count, fillMode);
++    free(ptf);
++
+     return stat;
+ }
+ 
+@@ -7746,6 +7754,9 @@ GpStatus WINGDIPAPI GdipDrawPolygon(GpGraphics *graphics,GpPen *pen,GDIPCONST Gp
+     if(graphics->busy)
+         return ObjectBusy;
+ 
++    if (is_metafile_graphics(graphics))
++        return METAFILE_DrawLines((GpMetafile *)graphics->image, pen, points, count, TRUE);
++
+     status = GdipCreatePath(FillModeAlternate, &path);
+     if (status != Ok) return status;
+ 
+diff --git a/dlls/gdiplus/metafile.c b/dlls/gdiplus/metafile.c
+index b465f11..4581144 100644
+--- a/dlls/gdiplus/metafile.c
++++ b/dlls/gdiplus/metafile.c
+@@ -515,6 +515,25 @@ typedef struct EmfPlusDrawPath
+     DWORD PenId;
+ } EmfPlusDrawPath;
+ 
++typedef struct EmfPlusDrawLines
++{
++    EmfPlusRecordHeader Header;
++    DWORD Count;
++    BYTE PointData[1]; /* EmfPlusPoint or EmfPlusPointF, chosen by the C flag */
++} EmfPlusDrawLines;
++
++typedef struct EmfPlusFillPolygon
++{
++    EmfPlusRecordHeader Header;
++    union
++    {
++        DWORD BrushId;
++        EmfPlusARGB Color;
++    } data;
++    DWORD Count;
++    BYTE PointData[1]; /* EmfPlusPoint or EmfPlusPointF, chosen by the C flag */
++} EmfPlusFillPolygon;
++
+ typedef struct EmfPlusDrawArc
+ {
+     EmfPlusRecordHeader Header;
+@@ -809,6 +828,117 @@ static GpStatus METAFILE_WriteHeader(GpMetafile *metafile, HDC hdc)
+     return Ok;
+ }
+ 
++/* Writes the GDI block that Windows puts before the end of an EMF+ only metafile:
++ * SaveDC, SetICMMode (ICM_OFF), a BitBlt that leaves the pixels alone (ROP 0x00aa0029)
++ * and RestoreDC. The BitBlt rectangle is the device extent of the drawing calls. */
++static void metafile_write_gdi_block(GpMetafile *metafile)
++{
++    RECT dest = { 0, 0, 1, 1 };
++    HDC hdc = metafile->record_dc;
++
++    /* a clear alone gives the 1x1 rectangle at the origin */
++    if (metafile->extent_set)
++        dest = metafile->extent;
++
++    SaveDC(hdc);
++    SetICMMode(hdc, ICM_OFF);
++    BitBlt(hdc, dest.left, dest.top, dest.right - dest.left, dest.bottom - dest.top,
++           NULL, 0, 0, 0x00aa0029);
++    RestoreDC(hdc, -1);
++}
++
++/* Grows the device extent of an EMF+ only metafile by one world rectangle, grown
++ * by margin on every side; an empty device rectangle adds nothing */
++static void metafile_add_extent(GpMetafile *metafile, const GpRectF *rect, REAL margin)
++{
++    GpPointF corners[4];
++    REAL min_x, min_y, max_x, max_y;
++    RECT ext;
++    int i;
++
++    if (metafile->metafile_type != MetafileTypeEmfPlusOnly || !metafile->record_graphics)
++        return;
++
++    corners[0].X = rect->X - margin;
++    corners[0].Y = rect->Y - margin;
++    corners[1].X = rect->X + rect->Width + margin;
++    corners[1].Y = corners[0].Y;
++    corners[2].X = corners[0].X;
++    corners[2].Y = rect->Y + rect->Height + margin;
++    corners[3].X = corners[1].X;
++    corners[3].Y = corners[2].Y;
++    GdipTransformPoints(metafile->record_graphics, CoordinateSpaceDevice, CoordinateSpaceWorld, corners, 4);
++
++    min_x = max_x = corners[0].X;
++    min_y = max_y = corners[0].Y;
++    for (i = 1; i < 4; i++)
++    {
++        if (corners[i].X < min_x) min_x = corners[i].X;
++        if (corners[i].X > max_x) max_x = corners[i].X;
++        if (corners[i].Y < min_y) min_y = corners[i].Y;
++        if (corners[i].Y > max_y) max_y = corners[i].Y;
++    }
++
++    ext.left = (LONG)floor(min_x);
++    ext.top = (LONG)floor(min_y);
++    ext.right = (LONG)ceil(max_x);
++    ext.bottom = (LONG)ceil(max_y);
++    if (ext.right <= ext.left || ext.bottom <= ext.top)
++        return;
++
++    if (!metafile->extent_set)
++    {
++        metafile->extent = ext;
++        metafile->extent_set = TRUE;
++        return;
++    }
++    if (ext.left < metafile->extent.left) metafile->extent.left = ext.left;
++    if (ext.top < metafile->extent.top) metafile->extent.top = ext.top;
++    if (ext.right > metafile->extent.right) metafile->extent.right = ext.right;
++    if (ext.bottom > metafile->extent.bottom) metafile->extent.bottom = ext.bottom;
++}
++
++/* Adds the extent of a path, grown by margin; a path without points adds nothing */
++static void metafile_add_path_extent(GpMetafile *metafile, GpPath *path, REAL margin)
++{
++    GpRectF bounds;
++    INT count = 0;
++
++    if (metafile->metafile_type != MetafileTypeEmfPlusOnly)
++        return;
++
++    if (GdipGetPointCount(path, &count) == Ok && count > 0 &&
++        GdipGetPathWorldBounds(path, &bounds, NULL, NULL) == Ok)
++        metafile_add_extent(metafile, &bounds, margin);
++}
++
++/* Adds the extent of world points, grown by margin on every side */
++static void metafile_add_points_extent(GpMetafile *metafile, const GpPointF *points, INT count, REAL margin)
++{
++    GpRectF rect;
++    REAL min_x, min_y, max_x, max_y;
++    INT i;
++
++    if (metafile->metafile_type != MetafileTypeEmfPlusOnly || count < 1)
++        return;
++
++    min_x = max_x = points[0].X;
++    min_y = max_y = points[0].Y;
++    for (i = 1; i < count; i++)
++    {
++        if (points[i].X < min_x) min_x = points[i].X;
++        if (points[i].X > max_x) max_x = points[i].X;
++        if (points[i].Y < min_y) min_y = points[i].Y;
++        if (points[i].Y > max_y) max_y = points[i].Y;
++    }
++
++    rect.X = min_x;
++    rect.Y = min_y;
++    rect.Width = max_x - min_x;
++    rect.Height = max_y - min_y;
++    metafile_add_extent(metafile, &rect, margin);
++}
++
+ static GpStatus METAFILE_WriteEndOfFile(GpMetafile *metafile)
+ {
+     GpStatus stat;
+@@ -817,6 +947,9 @@ static GpStatus METAFILE_WriteEndOfFile(GpMetafile *metafile)
+     {
+         EmfPlusRecordHeader *record;
+ 
++        if (metafile->metafile_type == MetafileTypeEmfPlusOnly && (metafile->clear_seen || metafile->extent_set))
++            metafile_write_gdi_block(metafile);
++
+         stat = METAFILE_AllocateRecord(metafile, EmfPlusRecordTypeEndOfFile, sizeof(EmfPlusRecordHeader), (void**)&record);
+         if (stat != Ok)
+             return stat;
+@@ -971,6 +1104,7 @@ GpStatus METAFILE_GraphicsClear(GpMetafile* metafile, ARGB color)
+             return stat;
+ 
+         record->Color = color;
++        metafile->clear_seen = TRUE;
+ 
+         METAFILE_WriteRecords(metafile);
+     }
+@@ -1272,6 +1406,13 @@ GpStatus METAFILE_FillRectangles(GpMetafile* metafile, GpBrush* brush,
+         DWORD brushid;
+         int flags = 0;
+ 
++        /* Windows records nothing for a negative size */
++        for (i=0; i<count; i++)
++        {
++            if (rects[i].Width < 0 || rects[i].Height < 0)
++                return Ok;
++        }
++
+         if (brush->bt == BrushTypeSolidColor)
+         {
+             flags |= 0x8000;
+@@ -1296,6 +1437,9 @@ GpStatus METAFILE_FillRectangles(GpMetafile* metafile, GpBrush* brush,
+         if (integer_rects)
+             flags |= 0x4000;
+ 
++        for (i=0; i<count; i++)
++            metafile_add_extent(metafile, &rects[i], 0.0f);
++
+         stat = METAFILE_AllocateRecord(metafile, EmfPlusRecordTypeFillRects,
+             sizeof(EmfPlusFillRects) + count * (integer_rects ? sizeof(EmfPlusRect) : sizeof(GpRectF)),
+             (void**)&record);
+@@ -1466,6 +1610,10 @@ GpStatus METAFILE_ScaleWorldTransform(GpMetafile* metafile, REAL sx, REAL sy, Ma
+         EmfPlusScaleWorldTransform *record;
+         GpStatus stat;
+ 
++        /* a zero scale is refused and records nothing */
++        if (sx == 0.0f || sy == 0.0f)
++            return InvalidParameter;
++
+         stat = METAFILE_AllocateRecord(metafile, EmfPlusRecordTypeScaleWorldTransform,
+             sizeof(EmfPlusScaleWorldTransform), (void **)&record);
+         if (stat != Ok)
+@@ -3517,6 +3665,113 @@ GpStatus WINGDIPAPI GdipPlayMetafileRecord(GDIPCONST GpMetafile *metafile,
+             GdipDeleteBrush((GpBrush *)solidfill);
+             return stat;
+         }
++        case EmfPlusRecordTypeDrawLines:
++        {
++            EmfPlusDrawLines *draw = (EmfPlusDrawLines *)header;
++            BYTE pen = flags & 0xff;
++            BOOL closed = flags & 0x2000, integer_points = flags & 0x4000;
++            DWORD point_size = integer_points ? sizeof(EmfPlusPoint) : sizeof(EmfPlusPointF);
++            DWORD count, i;
++            GpPointF *points;
++
++            if (pen >= EmfPlusObjectTableSize || real_metafile->objtable[pen].type != ObjectTypePen)
++                return InvalidParameter;
++
++            if (dataSize < sizeof(draw->Count) || draw->Count < 2 ||
++                    draw->Count > (dataSize - sizeof(draw->Count)) / point_size)
++                return InvalidParameter;
++
++            count = draw->Count;
++            /* a closed shape repeats its first point at the end */
++            points = malloc((count + closed) * sizeof(*points));
++            if (!points)
++                return OutOfMemory;
++
++            for (i = 0; i < count; i++)
++            {
++                if (integer_points)
++                {
++                    const EmfPlusPoint *point = (const EmfPlusPoint *)draw->PointData + i;
++
++                    points[i].X = point->X;
++                    points[i].Y = point->Y;
++                }
++                else
++                {
++                    const EmfPlusPointF *point = (const EmfPlusPointF *)draw->PointData + i;
++
++                    points[i].X = point->X;
++                    points[i].Y = point->Y;
++                }
++            }
++            if (closed)
++                points[count] = points[0];
++
++            stat = GdipDrawLines(real_metafile->playback_graphics, real_metafile->objtable[pen].u.pen,
++                points, count + closed);
++            free(points);
++            return stat;
++        }
++        case EmfPlusRecordTypeFillPolygon:
++        {
++            EmfPlusFillPolygon *fill = (EmfPlusFillPolygon *)header;
++            BOOL integer_points = flags & 0x4000;
++            DWORD point_size = integer_points ? sizeof(EmfPlusPoint) : sizeof(EmfPlusPointF);
++            GpSolidFill *solidfill = NULL;
++            GpBrush *brush;
++            GpPointF *points;
++            DWORD i;
++
++            if (dataSize < sizeof(fill->data) + sizeof(fill->Count) || fill->Count < 3 ||
++                    fill->Count > (dataSize - sizeof(fill->data) - sizeof(fill->Count)) / point_size)
++                return InvalidParameter;
++
++            if (flags & 0x8000)
++            {
++                stat = GdipCreateSolidFill(fill->data.Color, &solidfill);
++                if (stat != Ok)
++                    return stat;
++                brush = (GpBrush *)solidfill;
++            }
++            else
++            {
++                if (fill->data.BrushId >= EmfPlusObjectTableSize ||
++                        real_metafile->objtable[fill->data.BrushId].type != ObjectTypeBrush)
++                    return InvalidParameter;
++
++                brush = real_metafile->objtable[fill->data.BrushId].u.brush;
++            }
++
++            points = malloc(fill->Count * sizeof(*points));
++            if (!points)
++            {
++                GdipDeleteBrush((GpBrush *)solidfill);
++                return OutOfMemory;
++            }
++
++            for (i = 0; i < fill->Count; i++)
++            {
++                if (integer_points)
++                {
++                    const EmfPlusPoint *point = (const EmfPlusPoint *)fill->PointData + i;
++
++                    points[i].X = point->X;
++                    points[i].Y = point->Y;
++                }
++                else
++                {
++                    const EmfPlusPointF *point = (const EmfPlusPointF *)fill->PointData + i;
++
++                    points[i].X = point->X;
++                    points[i].Y = point->Y;
++                }
++            }
++
++            stat = GdipFillPolygon(real_metafile->playback_graphics, brush, points, fill->Count, FillModeAlternate);
++            free(points);
++            GdipDeleteBrush((GpBrush *)solidfill);
++            return stat;
++        }
+         case EmfPlusRecordTypeDrawPath:
+         {
+             EmfPlusDrawPath *draw = (EmfPlusDrawPath *)header;
+@@ -3782,6 +4037,7 @@ struct enum_metafile_data
+     EnumerateMetafileProc callback;
+     void *callback_data;
+     GpMetafile *metafile;
++    BOOL skip_gdi; /* an EMF+ file shows its GDI records only after a GetDC record */
+ };
+ 
+ static int CALLBACK enum_metafile_proc(HDC hDC, HANDLETABLE *lpHTable, const ENHMETARECORD *lpEMFR,
+@@ -3812,6 +4068,8 @@ static int CALLBACK enum_metafile_proc(HDC hDC, HANDLETABLE *lpHTable, const ENH
+                 else
+                     pStr = NULL;
+ 
++                data->skip_gdi = record->Type != EmfPlusRecordTypeGetDC;
++
+                 ret = data->callback(record->Type, record->Flags, record->DataSize,
+                     pStr, data->callback_data);
+ 
+@@ -3825,6 +4083,9 @@ static int CALLBACK enum_metafile_proc(HDC hDC, HANDLETABLE *lpHTable, const ENH
+         }
+     }
+ 
++    if (data->skip_gdi && lpEMFR->iType != EMR_HEADER && lpEMFR->iType != EMR_EOF)
++        return 1;
++
+     if (lpEMFR->nSize != 8)
+         pStr = (const BYTE*)lpEMFR->dParm;
+     else
+@@ -3866,6 +4127,7 @@ GpStatus WINGDIPAPI GdipEnumerateMetafileSrcRectDestPoints(GpGraphics *graphics,
+     data.callback = callback;
+     data.callback_data = callbackData;
+     data.metafile = real_metafile;
++    data.skip_gdi = FALSE;
+ 
+     real_metafile->playback_graphics = graphics;
+     real_metafile->playback_dc = NULL;
+@@ -4839,6 +5101,8 @@ GpStatus METAFILE_DrawImagePointsRect(GpMetafile *metafile, GpImage *image,
+     stat = METAFILE_AddImageAttributesObject(metafile, imageAttributes, &attributes_id);
+     if (stat != Ok) return stat;
+ 
++    metafile_add_points_extent(metafile, points, count, 0.0f);
++
+     stat = METAFILE_AllocateRecord(metafile, EmfPlusRecordTypeDrawImagePoints,
+         sizeof(EmfPlusDrawImagePoints), (void **)&draw_image_record);
+     if (stat != Ok) return stat;
+@@ -5101,6 +5365,8 @@ GpStatus METAFILE_DrawPath(GpMetafile *metafile, GpPen *pen, GpPath *path)
+     stat = METAFILE_AddPathObject(metafile, path, &path_id);
+     if (stat != Ok) return stat;
+ 
++    metafile_add_path_extent(metafile, path, pen->width);
++
+     stat = METAFILE_AllocateRecord(metafile, EmfPlusRecordTypeDrawPath,
+         sizeof(EmfPlusDrawPath), (void **)&draw_path_record);
+     if (stat != Ok) return stat;
+@@ -5112,6 +5378,146 @@ GpStatus METAFILE_DrawPath(GpMetafile *metafile, GpPen *pen, GpPath *path)
+     return Ok;
+ }
+ 
++/* Whether every point fits the 16-bit EMF+ point format */
++static BOOL are_integer_points(const GpPointF *points, INT count)
++{
++    INT i;
++
++    for (i = 0; i < count; i++)
++    {
++        if (points[i].X != floor(points[i].X) || points[i].Y != floor(points[i].Y))
++            return FALSE;
++        if (points[i].X < -32768.0 || points[i].X > 32767.0 ||
++            points[i].Y < -32768.0 || points[i].Y > 32767.0)
++            return FALSE;
++    }
++    return TRUE;
++}
++
++/* Records a polyline; closed adds a line from the last point back to the first */
++GpStatus METAFILE_DrawLines(GpMetafile *metafile, GpPen *pen, const GpPointF *points, INT count, BOOL closed)
++{
++    BOOL integer_points;
++    EmfPlusDrawLines *record;
++    DWORD pen_id;
++    GpStatus stat;
++    DWORD size;
++    INT i;
++
++    if (metafile->metafile_type == MetafileTypeEmf)
++    {
++        FIXME("stub!\n");
++        return NotImplemented;
++    }
++
++    /* EMF+ needs at least two points */
++    if (count < 2)
++        return InvalidParameter;
++
++    stat = METAFILE_AddPenObject(metafile, pen, &pen_id);
++    if (stat != Ok) return stat;
++
++    integer_points = are_integer_points(points, count);
++    size = FIELD_OFFSET(EmfPlusDrawLines, PointData) +
++        count * (integer_points ? sizeof(EmfPlusPoint) : sizeof(EmfPlusPointF));
++
++    metafile_add_points_extent(metafile, points, count, pen->width);
++
++    stat = METAFILE_AllocateRecord(metafile, EmfPlusRecordTypeDrawLines, size, (void **)&record);
++    if (stat != Ok) return stat;
++    record->Header.Type = EmfPlusRecordTypeDrawLines;
++    record->Header.Flags = pen_id | (closed ? 0x2000 : 0) | (integer_points ? 0x4000 : 0);
++    record->Count = count;
++
++    for (i = 0; i < count; i++)
++    {
++        if (integer_points)
++        {
++            EmfPlusPoint *point = (EmfPlusPoint *)record->PointData + i;
++
++            point->X = (INT16)points[i].X;
++            point->Y = (INT16)points[i].Y;
++        }
++        else
++        {
++            EmfPlusPointF *point = (EmfPlusPointF *)record->PointData + i;
++
++            point->X = points[i].X;
++            point->Y = points[i].Y;
++        }
++    }
++
++    METAFILE_WriteRecords(metafile);
++    return Ok;
++}
++
++/* Records a filled polygon of at least three points */
++GpStatus METAFILE_FillPolygon(GpMetafile *metafile, GpBrush *brush, const GpPointF *points, INT count)
++{
++    BOOL inline_color, integer_points;
++    EmfPlusFillPolygon *record;
++    DWORD brush_id = -1;
++    GpStatus stat;
++    DWORD size;
++    INT i;
++
++    if (metafile->metafile_type == MetafileTypeEmf)
++    {
++        FIXME("stub!\n");
++        return NotImplemented;
++    }
++
++    if (count < 3)
++        return InvalidParameter;
++
++    inline_color = brush->bt == BrushTypeSolidColor;
++    if (!inline_color)
++    {
++        stat = METAFILE_AddBrushObject(metafile, brush, &brush_id);
++        if (stat != Ok) return stat;
++    }
++
++    integer_points = are_integer_points(points, count);
++    size = FIELD_OFFSET(EmfPlusFillPolygon, PointData) +
++        count * (integer_points ? sizeof(EmfPlusPoint) : sizeof(EmfPlusPointF));
++
++    metafile_add_points_extent(metafile, points, count, 0.0f);
++
++    stat = METAFILE_AllocateRecord(metafile, EmfPlusRecordTypeFillPolygon, size, (void **)&record);
++    if (stat != Ok) return stat;
++    record->Header.Type = EmfPlusRecordTypeFillPolygon;
++    record->Header.Flags = integer_points ? 0x4000 : 0;
++    if (inline_color)
++    {
++        record->Header.Flags |= 0x8000;
++        record->data.Color = ((GpSolidFill *)brush)->color;
++    }
++    else
++        record->data.BrushId = brush_id;
++    record->Count = count;
++
++    for (i = 0; i < count; i++)
++    {
++        if (integer_points)
++        {
++            EmfPlusPoint *point = (EmfPlusPoint *)record->PointData + i;
++
++            point->X = (INT16)points[i].X;
++            point->Y = (INT16)points[i].Y;
++        }
++        else
++        {
++            EmfPlusPointF *point = (EmfPlusPointF *)record->PointData + i;
++
++            point->X = points[i].X;
++            point->Y = points[i].Y;
++        }
++    }
++
++    METAFILE_WriteRecords(metafile);
++    return Ok;
++}
++
+ GpStatus METAFILE_DrawEllipse(GpMetafile *metafile, GpPen *pen, GpRectF *rect)
+ {
+     EmfPlusDrawEllipse *record;
+@@ -5130,6 +5536,8 @@ GpStatus METAFILE_DrawEllipse(GpMetafile *metafile, GpPen *pen, GpRectF *rect)
+ 
+     is_int_rect = is_integer_rect(rect);
+ 
++    metafile_add_extent(metafile, rect, pen->width);
++
+     stat = METAFILE_AllocateRecord(metafile, EmfPlusRecordTypeDrawEllipse,
+             FIELD_OFFSET(EmfPlusDrawEllipse, RectData) + (is_int_rect ? sizeof(EmfPlusRect) : sizeof(EmfPlusRectF)),
+             (void **)&record);
+@@ -5174,6 +5582,8 @@ GpStatus METAFILE_FillPath(GpMetafile *metafile, GpBrush *brush, GpPath *path)
+     stat = METAFILE_AddPathObject(metafile, path, &path_id);
+     if (stat != Ok) return stat;
+ 
++    metafile_add_path_extent(metafile, path, 0.0f);
++
+     stat = METAFILE_AllocateRecord(metafile, EmfPlusRecordTypeFillPath,
+             sizeof(EmfPlusFillPath), (void**)&fill_path_record);
+     if (stat != Ok) return stat;
+@@ -5214,6 +5624,8 @@ GpStatus METAFILE_FillEllipse(GpMetafile *metafile, GpBrush *brush, GpRectF *rec
+ 
+     is_int_rect = is_integer_rect(rect);
+ 
++    metafile_add_extent(metafile, rect, 0.0f);
++
+     stat = METAFILE_AllocateRecord(metafile, EmfPlusRecordTypeFillEllipse,
+             FIELD_OFFSET(EmfPlusFillEllipse, RectData) + (is_int_rect ? sizeof(EmfPlusRect) : sizeof(EmfPlusRectF)),
+             (void **)&record);
+@@ -5478,6 +5890,14 @@ GpStatus METAFILE_FillRegion(GpMetafile* metafile, GpBrush* brush, GpRegion* reg
+     if (stat != Ok)
+         return stat;
+ 
++    if (metafile->metafile_type == MetafileTypeEmfPlusOnly && metafile->record_graphics)
++    {
++        GpRectF bounds;
++
++        if (GdipGetRegionBounds(region, metafile->record_graphics, &bounds) == Ok)
++            metafile_add_extent(metafile, &bounds, 0.0f);
++    }
++
+     stat = METAFILE_AllocateRecord(metafile, EmfPlusRecordTypeFillRegion, sizeof(EmfPlusFillRegion),
+         (void**)&fill_region_record);
+     if (stat != Ok)
+@@ -5524,6 +5944,9 @@ GpStatus METAFILE_DrawRectangles(GpMetafile *metafile, GpPen *pen, const GpRectF
+         }
+     }
+ 
++    for (i = 0; i < count; i++)
++        metafile_add_extent(metafile, &rects[i], pen->width);
++
+     stat = METAFILE_AllocateRecord(metafile, EmfPlusRecordTypeDrawRects, FIELD_OFFSET(EmfPlusDrawRects, RectData) +
+         count * (integer_rects ? sizeof(record->RectData.rect) : sizeof(record->RectData.rectF)),
+         (void **)&record);
+@@ -5571,6 +5994,10 @@ GpStatus METAFILE_DrawArc(GpMetafile *metafile, GpPen *pen, const GpRectF *rect,
+ 
+     integer_rect = is_integer_rect(rect);
+ 
++    /* a zero sweep draws nothing */
++    if (sweepAngle != 0.0f)
++        metafile_add_extent(metafile, rect, pen->width);
++
+     stat = METAFILE_AllocateRecord(metafile, EmfPlusRecordTypeDrawArc, FIELD_OFFSET(EmfPlusDrawArc, RectData) +
+         (integer_rect ? sizeof(record->RectData.rect) : sizeof(record->RectData.rectF)),
+         (void **)&record);
+diff --git a/dlls/gdiplus/tests/metafile.c b/dlls/gdiplus/tests/metafile.c
+index 5dc2dd2..050933a 100644
+--- a/dlls/gdiplus/tests/metafile.c
++++ b/dlls/gdiplus/tests/metafile.c
+@@ -1179,10 +1179,10 @@ static const emfplus_record clear_emf_records[] = {
+     { EMR_HEADER },
+     { EmfPlusRecordTypeHeader },
+     { EmfPlusRecordTypeClear },
+-    { EMR_SAVEDC, 0, 1 },
+-    { EMR_SETICMMODE, 0, 1 },
+-    { EMR_BITBLT, 0, 1 },
+-    { EMR_RESTOREDC, 0, 1 },
++    { EMR_SAVEDC },
++    { EMR_SETICMMODE },
++    { EMR_BITBLT },
++    { EMR_RESTOREDC },
+     { EmfPlusRecordTypeEndOfFile },
+     { EMR_EOF },
+     { 0 }
+@@ -2516,10 +2516,10 @@ static const emfplus_record draw_image_bitmap_records[] = {
+     { EmfPlusRecordTypeObject, ObjectTypeImage << 8 },
+     { EmfPlusRecordTypeObject, (ObjectTypeImageAttributes << 8) | 1 },
+     { EmfPlusRecordTypeDrawImagePoints, 0, 0, 0, NULL, 0x4000 },
+-    { EMR_SAVEDC, 0, 1 },
+-    { EMR_SETICMMODE, 0, 1 },
+-    { EMR_BITBLT, 0, 1 },
+-    { EMR_RESTOREDC, 0, 1 },
++    { EMR_SAVEDC },
++    { EMR_SETICMMODE },
++    { EMR_BITBLT },
++    { EMR_RESTOREDC },
+     { EmfPlusRecordTypeEndOfFile },
+     { EMR_EOF },
+     { 0 }
+@@ -2535,18 +2535,18 @@ static const emfplus_record draw_image_metafile_records[] = {
+     { EmfPlusRecordTypeObject, ObjectTypeImage << 8 },
+     { EmfPlusRecordTypeObject, (ObjectTypeImageAttributes << 8) | 1 },
+     { EmfPlusRecordTypeDrawImagePoints },
+-    { EMR_SAVEDC, 0, 1 },
+-    { EMR_SETICMMODE, 0, 1 },
+-    { EMR_BITBLT, 0, 1 },
+-    { EMR_RESTOREDC, 0, 1 },
++    { EMR_SAVEDC },
++    { EMR_SETICMMODE },
++    { EMR_BITBLT },
++    { EMR_RESTOREDC },
+     { EmfPlusRecordTypeEndOfFile },
+     { EMR_EOF },
+     /* end of metafile object */
+     { EmfPlusRecordTypeDrawImagePoints },
+-    { EMR_SAVEDC, 0, 1 },
+-    { EMR_SETICMMODE, 0, 1 },
+-    { EMR_BITBLT, 0, 1 },
+-    { EMR_RESTOREDC, 0, 1 },
++    { EMR_SAVEDC },
++    { EMR_SETICMMODE },
++    { EMR_BITBLT },
++    { EMR_RESTOREDC },
+     { EmfPlusRecordTypeEndOfFile },
+     { EMR_EOF },
+     { 0 }
+@@ -2943,10 +2943,10 @@ static const emfplus_record draw_path_records[] = {
+     { EmfPlusRecordTypeObject, ObjectTypePen << 8 },
+     { EmfPlusRecordTypeObject, (ObjectTypePath << 8) | 1 },
+     { EmfPlusRecordTypeDrawPath, 1 },
+-    { EMR_SAVEDC, 0, 1 },
+-    { EMR_SETICMMODE, 0, 1 },
+-    { EMR_BITBLT, 0, 1 },
+-    { EMR_RESTOREDC, 0, 1 },
++    { EMR_SAVEDC },
++    { EMR_SETICMMODE },
++    { EMR_BITBLT },
++    { EMR_RESTOREDC },
+     { EmfPlusRecordTypeEndOfFile },
+     { EMR_EOF },
+     { 0 }
+@@ -3007,10 +3007,10 @@ static const emfplus_record fill_path_records[] = {
+     { EmfPlusRecordTypeHeader },
+     { EmfPlusRecordTypeObject, ObjectTypePath << 8 },
+     { EmfPlusRecordTypeFillPath, 0x8000 },
+-    { EMR_SAVEDC, 0, 1 },
+-    { EMR_SETICMMODE, 0, 1 },
+-    { EMR_BITBLT, 0, 1 },
+-    { EMR_RESTOREDC, 0, 1 },
++    { EMR_SAVEDC },
++    { EMR_SETICMMODE },
++    { EMR_BITBLT },
++    { EMR_RESTOREDC },
+     { EmfPlusRecordTypeEndOfFile },
+     { EMR_EOF },
+     { 0 }
+@@ -3751,10 +3751,10 @@ static const emfplus_record draw_ellipse_records[] =
+     { EmfPlusRecordTypeHeader },
+     { EmfPlusRecordTypeObject, ObjectTypePen << 8 },
+     { EmfPlusRecordTypeDrawEllipse, 0x4000 },
+-    { EMR_SAVEDC, 0, 1 },
+-    { EMR_SETICMMODE, 0, 1 },
+-    { EMR_BITBLT, 0, 1 },
+-    { EMR_RESTOREDC, 0, 1 },
++    { EMR_SAVEDC },
++    { EMR_SETICMMODE },
++    { EMR_BITBLT },
++    { EMR_RESTOREDC },
+     { EmfPlusRecordTypeEndOfFile },
+     { EMR_EOF },
+     { 0 }
+@@ -3807,10 +3807,10 @@ static const emfplus_record fill_ellipse_records[] =
+     { EMR_HEADER },
+     { EmfPlusRecordTypeHeader },
+     { EmfPlusRecordTypeFillEllipse, 0xc000 },
+-    { EMR_SAVEDC, 0, 1 },
+-    { EMR_SETICMMODE, 0, 1 },
+-    { EMR_BITBLT, 0, 1 },
+-    { EMR_RESTOREDC, 0, 1 },
++    { EMR_SAVEDC },
++    { EMR_SETICMMODE },
++    { EMR_BITBLT },
++    { EMR_RESTOREDC },
+     { EmfPlusRecordTypeEndOfFile },
+     { EMR_EOF },
+     { 0 }
+@@ -3865,10 +3865,10 @@ static const emfplus_record draw_rectangle_records[] =
+     { EmfPlusRecordTypeHeader },
+     { EmfPlusRecordTypeObject, ObjectTypePen << 8 },
+     { EmfPlusRecordTypeDrawRects, 0x4000 },
+-    { EMR_SAVEDC, 0, 1 },
+-    { EMR_SETICMMODE, 0, 1 },
+-    { EMR_BITBLT, 0, 1 },
+-    { EMR_RESTOREDC, 0, 1 },
++    { EMR_SAVEDC },
++    { EMR_SETICMMODE },
++    { EMR_BITBLT },
++    { EMR_RESTOREDC },
+     { EmfPlusRecordTypeEndOfFile },
+     { EMR_EOF },
+     { 0 }
+@@ -4075,10 +4075,10 @@ static const emfplus_record pen_dc_records[] =
+     { EmfPlusRecordTypeObject, ObjectTypePen << 8 },
+     { EmfPlusRecordTypeObject, (ObjectTypePath << 8) | 1 },
+     { EmfPlusRecordTypeDrawPath, 1 },
+-    { EMR_SAVEDC, 0, 1 },
+-    { EMR_SETICMMODE, 0, 1 },
+-    { EMR_BITBLT, 0, 1 },
+-    { EMR_RESTOREDC, 0, 1 },
++    { EMR_SAVEDC },
++    { EMR_SETICMMODE },
++    { EMR_BITBLT },
++    { EMR_RESTOREDC },
+     { EmfPlusRecordTypeEndOfFile },
+     { EMR_EOF },
+     { 0 }

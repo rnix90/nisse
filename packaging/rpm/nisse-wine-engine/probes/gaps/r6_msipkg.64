@@ -1,0 +1,79 @@
+cause 1: SourceDir, SOURCEDIR and MsiGetSourcePath
+S0 fresh package; S1 after CostInitialize; S2 after CostInitialize and ResolveSource
+MsiGetProperty: "SourceDir", S0, do 0, in MAX_PATH: result 0, value empty, out 0
+MsiGetProperty: "SOURCEDIR", S0, do 0, in MAX_PATH: result 0, value empty, out 0
+MsiGetProperty: "SourceDir", S1, do 0, in MAX_PATH: result 0, value empty, out 0
+MsiGetProperty: "SOURCEDIR", S1, do 0, in MAX_PATH: result 0, value empty, out 0
+MsiGetProperty: "SourceDir", S2, do 0, in MAX_PATH: result 0, value <cwd>\, out cwd length + 1
+MsiGetProperty: "SOURCEDIR", S2, do 0, in MAX_PATH: result 0, value <cwd>\, out cwd length + 1
+MsiGetProperty: "SoUrCeDiR", S2, do 0, in MAX_PATH: result 0, value empty, out 0
+MsiGetSourcePath: "TARGETDIR", S0, do 0, in MAX_PATH: result 267, value unchanged, out MAX_PATH
+MsiGetSourcePath: "SourceDir", S0, do 0, in MAX_PATH: result 267, value unchanged, out MAX_PATH
+MsiGetSourcePath: "SOURCEDIR", S0, do 0, in MAX_PATH: result 267, value unchanged, out MAX_PATH
+MsiGetSourcePath: "TARGETDIR", S1, do 0, in MAX_PATH: result 0, value <cwd>\, out cwd length + 1
+MsiGetSourcePath: "SourceDir", S1, do 0, in MAX_PATH: result 0, value <cwd>\, out cwd length + 1
+MsiGetSourcePath: "SOURCEDIR", S1, do 0, in MAX_PATH: result 267, value unchanged, out MAX_PATH
+MsiGetSourcePath: "TARGETDIR", S2, do 0, in MAX_PATH: result 0, value <cwd>\, out cwd length + 1
+MsiGetSourcePath: "SourceDir", S2, do 0, in MAX_PATH: result 0, value <cwd>\, out cwd length + 1
+MsiGetSourcePath: "SOURCEDIR", S2, do 0, in MAX_PATH: result 267, value unchanged, out MAX_PATH
+MsiGetSourcePath: "SoUrCeDiR", S2, do 0, in MAX_PATH: result 267, value unchanged, out MAX_PATH
+MsiGetSourcePath: "", S2, do 0, in MAX_PATH: result 267, value unchanged, out MAX_PATH
+MsiGetSourcePath: "NULL", S0, do 0, in MAX_PATH: result 87, value unchanged, out MAX_PATH
+MsiGetSourcePath: "TARGETDIR", S1, do 0, in 0: result 234, value unchanged, out cwd length + 1
+MsiGetSourcePath: "SOURCEDIR", S1, do 0, in 1: result 267, value unchanged, out 1
+MsiGetProperty: "SourceDir", S1, do 0, in 0: result 234, value unchanged, out 0
+MsiGetProperty: "SOURCEDIR", S2, do 0, in 0: result 234, value unchanged, out cwd length + 1
+MsiGetProperty: "SourceDir", S1, do 0, in MAX_PATH buffer NULL: result 0, value not read, out 0
+MsiGetSourcePath: "TARGETDIR", S1, do 0, in cwd length + 2: result 0, value <cwd>\, out cwd length + 1
+MsiGetSourcePath: "TARGETDIR", S1, do 0, in cwd length + 1: result 234, value <cwd>, out cwd length + 1
+MsiGetSourcePath: "TARGETDIR", S1, do 0, in MAX_PATH buffer NULL: result 0, value not read, out cwd length + 1
+MsiGetProperty: "SourceDir", S2, do 0, in cwd length + 1: result 234, value <cwd>, out cwd length + 1
+MsiGetProperty: "SOURCEDIR", S0 after MsiGetSourcePath SourceDir (result 267), do 0, in MAX_PATH: result 0, value empty, out 0
+MsiGetProperty: "SourceDir", S0 after MsiGetSourcePath SOURCEDIR (result 267), do 0, in MAX_PATH: result 0, value empty, out 0
+MsiGetSourcePath: "targetdir", S1, do 0, in MAX_PATH: result 267, value unchanged, out MAX_PATH
+MsiGetSourcePath: "sourcedir", S1, do 0, in MAX_PATH: result 267, value unchanged, out MAX_PATH
+MsiGetSourcePath: "TARGETDIR", handle -1: result 6, value unchanged, out MAX_PATH
+MsiGetSourcePath: "TARGETDIR", sequence 1, step 1, do 0, in MAX_PATH: result 0, value <cwd>\, out cwd length + 1
+MsiGetSourcePath: "SOURCEDIR", sequence 1, step 2, do 0, in MAX_PATH: result 267, value unchanged, out MAX_PATH
+MsiGetProperty: "SOURCEDIR", sequence 1, step 3, do 0, in MAX_PATH: result 0, value <cwd>\, out cwd length + 1
+MsiGetProperty: "SourceDir", sequence 1, step 4, do 0, in MAX_PATH: result 0, value <cwd>\, out cwd length + 1
+MsiGetSourcePath: "SourceDir", sequence 2, step 1, do 0, in MAX_PATH: result 0, value <cwd>\, out cwd length + 1
+MsiGetSourcePath: "SOURCEDIR", sequence 2, step 2, do 0, in MAX_PATH: result 267, value unchanged, out MAX_PATH
+MsiGetProperty: "SOURCEDIR", sequence 2, step 3, do 0, in MAX_PATH: result 0, value <cwd>\, out cwd length + 1
+cause 2: MsiEnumComponentCosts
+C0 fresh package; C1 after CostInitialize; C2 after FileCost; C3 after CostFinalize; C4 after InstallValidate (all cumulative)
+MsiEnumComponentCosts: "one", index 0, state 3, C0, do 0, drive empty, len in 3, out 3, cost 57005, temp 57005: result 1609
+MsiEnumComponentCosts: "one", index 0, state 3, C1, do 0, drive empty, len in 3, out 3, cost 57005, temp 57005: result 1626
+MsiEnumComponentCosts: "one", index 0, state 3, C2, do 0, drive empty, len in 3, out 3, cost 57005, temp 57005: result 1626
+MsiEnumComponentCosts: "one", index 0, state 3, C3, do 0, drive empty, len in 3, out 3, cost 57005, temp 57005: result 1626
+MsiEnumComponentCosts: "one", index 0, state 3, C4, do 0, drive present, len in 3, out 2, cost 12000024, temp 0: result 0
+MsiEnumComponentCosts: "two", index 0, state 3, C0, do 0, drive empty, len in 3, out 3, cost 57005, temp 57005: result 1609
+MsiEnumComponentCosts: "two", index 0, state 3, C1, do 0, drive empty, len in 3, out 3, cost 57005, temp 57005: result 1626
+MsiEnumComponentCosts: "two", index 0, state 3, C2, do 0, drive empty, len in 3, out 3, cost 57005, temp 57005: result 1626
+MsiEnumComponentCosts: "two", index 0, state 3, C3, do 0, drive empty, len in 3, out 3, cost 57005, temp 57005: result 1626
+MsiEnumComponentCosts: "two", index 0, state 3, C4, do 0, drive present, len in 3, out 2, cost 0, temp 0: result 0
+MsiEnumComponentCosts: "", index 0, state -1, C0, do 0, drive empty, len in 3, out 3, cost 57005, temp 57005: result 1626
+MsiEnumComponentCosts: "", index 0, state -1, C1, do 0, drive empty, len in 3, out 3, cost 57005, temp 57005: result 1626
+MsiEnumComponentCosts: "", index 0, state -1, C2, do 0, drive empty, len in 3, out 3, cost 57005, temp 57005: result 1626
+MsiEnumComponentCosts: "", index 0, state -1, C3, do 0, drive empty, len in 3, out 3, cost 57005, temp 57005: result 1626
+MsiEnumComponentCosts: "", index 0, state -1, C4, do 0, drive present, len in 3, out 2, cost 0, temp 192: result 0
+MsiEnumComponentCosts: "three", index 0, state 3, C4, do 0, drive empty, len in 3, out 3, cost 57005, temp 57005: result 1607
+MsiEnumComponentCosts: "one", index 0, state -1, C4, do 0, drive present, len in 3, out 2, cost 0, temp 0: result 0
+MsiEnumComponentCosts: "one", index 0, state 2, C4, do 0, drive present, len in 3, out 2, cost 0, temp 0: result 0
+MsiEnumComponentCosts: "one", index 0, state 4, C4, do 0, drive present, len in 3, out 2, cost 0, temp 0: result 0
+MsiEnumComponentCosts: "one", index 0, state 3, C4, do 0, drive present, len in 2, out 2, cost 12000024, temp 0: result 234
+MsiEnumComponentCosts: "one", index 0, state 3, C4, do 0, drive empty, len in 0, out 2, cost 12000024, temp 0: result 234
+MsiEnumComponentCosts: "one", index 0, state 3, C3, do 0, drive empty, len in 2, out 2, cost 57005, temp 57005: result 1626
+MsiEnumComponentCosts: "one", index 0, state 3, C4, do 0, drive NULL, len in 3, out 3, cost 57005, temp 57005: result 87
+MsiEnumComponentCosts: "one", index 0, state 3, C4, do 0, drive empty, len in 3, out NULL, cost 57005, temp 57005: result 87
+MsiEnumComponentCosts: "one", index 0, state 3, C4, do 0, drive empty, len in 3, out 3, cost NULL, temp 57005: result 87
+MsiEnumComponentCosts: "one", index 0, state 3, C4, do 0, drive empty, len in 3, out 3, cost 57005, temp NULL: result 87
+MsiEnumComponentCosts: "one", index 0, state 3, C0, do 0, drive empty, len in 3, out 3, cost 57005, temp NULL: result 87
+MsiEnumComponentCosts: "one", index 0, state 3, C0, do 0, drive empty, len in 3, out NULL, cost NULL, temp NULL: result 87
+MsiEnumComponentCosts: "", index 0, state -1, C0, do 0, drive empty, len in 3, out 3, cost 57005, temp 57005: result 1626
+MsiEnumComponentCosts: "three", index 0, state 3, C3, do 0, drive empty, len in 3, out 3, cost 57005, temp 57005: result 1626
+MsiEnumComponentCosts: "three", index 0, state 3, C0, do 0, drive empty, len in 3, out 3, cost 57005, temp 57005: result 1609
+MsiEnumComponentCosts: "one", index 1, state 3, C4, do 0, drive empty, len in 3, out 3, cost 57005, temp 57005: result 259
+MsiEnumComponentCosts: "one", index 2, state 3, C4, do 0, drive empty, len in 3, out 3, cost 57005, temp 57005: result 259
+MsiEnumComponentCosts: "", index 0, state -1, C4, do 0, drive present, len in 2, out 2, cost 0, temp 192: result 234
+MsiEnumComponentCosts: "", index 0, state -1, C2, do 0, drive empty, len in 3, out 3, cost 57005, temp 57005: result 1626

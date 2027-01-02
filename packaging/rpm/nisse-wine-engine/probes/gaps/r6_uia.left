@@ -1,0 +1,19 @@
+UiaNodeFromProvider: opts=0
+UiaNodeFromProvider: opts=0x1
+UiaNodeFromProvider: opts=0x2 hp=1 st=0xcf0000
+UiaNodeFromProvider: opts=0x4
+UiaNodeFromProvider: opts=0x8
+UiaNodeFromProvider: opts=0x3
+UiaNodeFromProvider: opts=0x6
+UiaNodeFromProvider: opts=0x10
+UiaNodeFromProvider: opts=0x20
+UiaNodeFromProvider: opts=0x80
+UiaNodeFromProvider: opts=0x100
+UiaNodeFromProvider: opts=0x2 hp=1 st=0x80c00000
+UiaNodeFromProvider: opts=0x2 hp=1 st=0x80800000
+UiaNodeFromProvider: opts=0x2 hp=1 st=0x40800000
+UiaNodeFromProvider: opts=0x2 hp=1 st=0x80400000
+UiaNodeFromProvider: opts=0x2 hp=1 st=0x80040000
+UiaNodeFromProvider: opts=0x2 hp=1 st=0x80200000
+UiaNodeFromProvider: opts=0x2 hp=1 st=0x80000000 ans=1 sh=0 ch=0: hr=0: Main=ours Nonclient
+UiaNodeFromProvider: opts=0x2 hp=1 st=0x80000000 ans=1 sh=0 ch=0: hr=0: Main=ours Hwnd(pl)=HWND

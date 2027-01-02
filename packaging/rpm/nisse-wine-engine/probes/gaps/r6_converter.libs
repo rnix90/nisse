@@ -1,0 +1,1 @@
+-lwindowscodecs -lole32 -luuid -loleaut32

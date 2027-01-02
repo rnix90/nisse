@@ -1,0 +1,320 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: riched20: Text that starts as RTF is read as RTF by the messages that set text.
+
+EM_REPLACESEL with ANSI text that begins with {\rtf or {\urtf inserts what the text describes, as EM_SETTEXTEX does, and both answer with the number of characters that went in; a group that is not closed inserts its text and answers 0. \line gives a paragraph as on Windows. EM_SETTEXTEX without a selection leaves the caret at the top. EM_FINDWORDBREAK knows WB_ISDELIMITER. Not done: EM_FORMATRANGE, and the scroll position after the text is replaced.
+
+Test: probes/gaps/r6_editor.c, with the answers of Windows.
+---
+diff --git a/dlls/riched20/editor.c b/dlls/riched20/editor.c
+index 72d25d3..39912cb 100644
+--- a/dlls/riched20/editor.c
++++ b/dlls/riched20/editor.c
+@@ -1859,14 +1859,7 @@ static LRESULT ME_StreamIn(ME_TextEditor *editor, DWORD format, EDITSTREAM *stre
+ }
+ 
+ 
+-typedef struct tagME_RTFStringStreamStruct
+-{
+-  char *string;
+-  int pos;
+-  int length;
+-} ME_RTFStringStreamStruct;
+-
+-static DWORD CALLBACK ME_ReadFromRTFString(DWORD_PTR dwCookie, LPBYTE lpBuff, LONG cb, LONG *pcb)
++DWORD CALLBACK ME_ReadFromRTFString(DWORD_PTR dwCookie, LPBYTE lpBuff, LONG cb, LONG *pcb)
+ {
+   ME_RTFStringStreamStruct *pStruct = (ME_RTFStringStreamStruct *)dwCookie;
+   int count;
+@@ -1878,18 +1871,21 @@ static DWORD CALLBACK ME_ReadFromRTFString(DWORD_PTR dwCookie, LPBYTE lpBuff, LO
+   return 0;
+ }
+ 
+-static void
++static int
+ ME_StreamInRTFString(ME_TextEditor *editor, BOOL selection, char *string)
+ {
+   EDITSTREAM es;
+   ME_RTFStringStreamStruct data;
++  LRESULT count;
+ 
+   data.string = string;
+   data.length = strlen(string);
+   data.pos = 0;
+   es.dwCookie = (DWORD_PTR)&data;
+   es.pfnCallback = ME_ReadFromRTFString;
+-  ME_StreamIn(editor, SF_RTF | (selection ? SFF_SELECTION : 0), &es, TRUE);
++  count = ME_StreamIn(editor, SF_RTF | (selection ? SFF_SELECTION : 0), &es, TRUE);
++  /* A parse error, such as an unclosed group, counts as nothing inserted */
++  return es.dwError ? 0 : (int)count;
+ }
+ 
+ 
+@@ -3306,6 +3302,26 @@ static LRESULT handle_EM_SETCHARFORMAT( ME_TextEditor *editor, WPARAM flags, con
+     *phresult = S_FALSE;   \
+     return 0;
+ 
++/* EM_FINDWORDBREAK with WB_ISDELIMITER: 1 if the character at index lParam is a delimiter */
++static LRESULT handle_EM_FINDWORDBREAK( ME_TextEditor *editor, LPARAM index )
++{
++    ME_Cursor cursor;
++    int len = ME_GetTextLength( editor ), ret;
++    WCHAR *text;
++
++    if (index < 0 || index >= len) return 0;
++    if (!(text = malloc( len * sizeof(WCHAR) ))) return 0;
++    ME_SetCursorToStart( editor, &cursor );
++    ME_GetTextW( editor, text, len, &cursor, len, FALSE, FALSE );
++    /* Without a word break procedure, only a space delimits a word */
++    if (editor->pfnWordBreak)
++        ret = ME_CallWordBreakProc( editor, text, len, index, WB_ISDELIMITER );
++    else
++        ret = text[index] == ' ' || text[index] == 0xf020;
++    free( text );
++    return ret;
++}
++
+ /* Handle messages for windowless and windowed richedit controls.
+  *
+  * The LRESULT that is returned is a return value for window procs,
+@@ -3319,7 +3335,14 @@ LRESULT editor_handle_message( ME_TextEditor *editor, UINT msg, WPARAM wParam,
+   switch(msg) {
+ 
+   UNSUPPORTED_MSG(EM_DISPLAYBAND)
+-  UNSUPPORTED_MSG(EM_FINDWORDBREAK)
++  case EM_FINDWORDBREAK:
++    if (wParam != WB_ISDELIMITER)
++    {
++      FIXME("EM_FINDWORDBREAK: code %Id stub\n", wParam);
++      *phresult = S_FALSE;
++      return 0;
++    }
++    return handle_EM_FINDWORDBREAK( editor, lParam );
+   UNSUPPORTED_MSG(EM_FMTLINES)
+   UNSUPPORTED_MSG(EM_FORMATRANGE)
+   UNSUPPORTED_MSG(EM_GETBIDIOPTIONS)
+@@ -3496,12 +3519,7 @@ LRESULT editor_handle_message( ME_TextEditor *editor, UINT msg, WPARAM wParam,
+     }
+ 
+     if (bRtf) {
+-      ME_StreamInRTFString(editor, bSelection, (char *)lParam);
+-      if (bSelection) {
+-        /* FIXME: The length returned doesn't include the rtf control
+-         * characters, only the actual text. */
+-        len = lParam ? strlen((char *)lParam) : 0;
+-      }
++      len = ME_StreamInRTFString(editor, bSelection, (char *)lParam);
+     } else {
+       if (bUTF8 && !bUnicode) {
+         wszText = ME_ToUnicode(CP_UTF8, (void *)(lParam+3), &len);
+@@ -3520,6 +3538,8 @@ LRESULT editor_handle_message( ME_TextEditor *editor, UINT msg, WPARAM wParam,
+     } else {
+       ME_Cursor cursor;
+       len = 1;
++      /* without ST_SELECTION the caret ends at the top, as with the RTF path */
++      set_selection_cursors(editor, 0, 0);
+       ME_SetCursorToStart(editor, &cursor);
+       ME_UpdateLinkAttribute(editor, &cursor, INT_MAX);
+     }
+diff --git a/dlls/riched20/editor.h b/dlls/riched20/editor.h
+index 1ad8f4a..8d57489 100644
+--- a/dlls/riched20/editor.h
++++ b/dlls/riched20/editor.h
+@@ -275,6 +275,13 @@ ME_TextEditor *ME_MakeEditor(ITextHost *texthost, BOOL bEmulateVersion10);
+ void ME_DestroyEditor(ME_TextEditor *editor);
+ LRESULT editor_handle_message( ME_TextEditor *editor, UINT msg, WPARAM wParam,
+                                LPARAM lParam, HRESULT* phresult );
++typedef struct tagME_RTFStringStreamStruct
++{
++  char *string;
++  int pos;
++  int length;
++} ME_RTFStringStreamStruct;
++DWORD CALLBACK ME_ReadFromRTFString(DWORD_PTR dwCookie, LPBYTE lpBuff, LONG cb, LONG *pcb);
+ int ME_GetTextW(ME_TextEditor *editor, WCHAR *buffer, int buflen,
+                 const ME_Cursor *start, int srcChars, BOOL bCRLF, BOOL bEOP);
+ void ME_RTFCharAttrHook(struct _RTF_Info *info);
+diff --git a/dlls/riched20/reader.c b/dlls/riched20/reader.c
+index ebf9030..c63c5cb 100644
+--- a/dlls/riched20/reader.c
++++ b/dlls/riched20/reader.c
+@@ -1299,7 +1299,7 @@ static RTFKey	rtfKey[] =
+ 	{ rtfSpecialChar,	rtfSect,		"sect",		0 },
+ 	{ rtfSpecialChar,	rtfPage,		"page",		0 },
+ 	{ rtfSpecialChar,	rtfColumn,		"column",	0 },
+-	{ rtfSpecialChar,	rtfLine,		"line",		0 },
++	{ rtfSpecialChar,	rtfPar,			"line",		0 },
+ 	{ rtfSpecialChar,	rtfSoftPage,		"softpage",	0 },
+ 	{ rtfSpecialChar,	rtfSoftColumn,		"softcol",	0 },
+ 	{ rtfSpecialChar,	rtfSoftLine,		"softline",	0 },
+diff --git a/dlls/riched20/tests/editor.c b/dlls/riched20/tests/editor.c
+index 8309e39..eee5c92 100644
+--- a/dlls/riched20/tests/editor.c
++++ b/dlls/riched20/tests/editor.c
+@@ -4184,7 +4184,7 @@ static void test_EM_SETTEXTEX(void)
+   setText.flags = ST_SELECTION;
+   result = SendMessageA(hwndRichEdit, EM_SETTEXTEX, (WPARAM)&setText,
+                         (LPARAM)"{\\rtf 1\\par 2\\par 3\\par 4\\par 5\\par 6\\par 7\\par 8\\par 9\\par}");
+-  todo_wine ok(result == 18, "EM_SETTEXTEX returned %d, expected 18\n", result);
++  ok(result == 18, "EM_SETTEXTEX returned %d, expected 18\n", result);
+   si.cbSize = sizeof(si);
+   si.fMask = SIF_ALL;
+   GetScrollInfo(hwndRichEdit, SB_VERT, &si);
+@@ -4201,7 +4201,7 @@ static void test_EM_SETTEXTEX(void)
+   setText.flags = ST_SELECTION;
+   result = SendMessageA(hwndRichEdit, EM_SETTEXTEX, (WPARAM)&setText,
+                         (LPARAM)"{\\rtf 1\\par 2\\par 3\\par 4\\par 5\\par 6\\par 7\\par 8\\par 9\\par}");
+-  todo_wine ok(result == 18, "EM_SETTEXTEX returned %d, expected 18\n", result);
++  ok(result == 18, "EM_SETTEXTEX returned %d, expected 18\n", result);
+   si.cbSize = sizeof(si);
+   si.fMask = SIF_ALL;
+   GetScrollInfo(hwndRichEdit, SB_VERT, &si);
+@@ -4412,7 +4412,7 @@ static void test_EM_SETTEXTEX(void)
+   setText.flags = ST_SELECTION;
+   SendMessageA(hwndRichEdit, EM_SETSEL, 0, -1);
+   result = SendMessageA(hwndRichEdit, EM_SETTEXTEX, (WPARAM)&setText, (LPARAM)"{\\rtf not unicode}");
+-  todo_wine ok(result == 11, "EM_SETTEXTEX incorrectly returned %d\n", result);
++  ok(result == 11, "EM_SETTEXTEX incorrectly returned %d\n", result);
+   SendMessageA(hwndRichEdit, EM_GETTEXTEX, (WPARAM)&getText, (LPARAM)bufACP);
+   ok(lstrcmpA(bufACP, "not unicode") == 0, "'%s' != 'not unicode'\n", bufACP);
+ 
+@@ -5509,7 +5509,7 @@ static void test_EM_REPLACESEL(int redraw)
+     {
+         SendMessageA(hwndRichEdit, WM_SETTEXT, 0, 0);
+         r = SendMessageA(hwndRichEdit, EM_REPLACESEL, 0, (LPARAM)"abc\x8e\xf0");
+-        todo_wine ok(r == 5, "EM_REPLACESEL returned %d, expected 5\n", r);
++        ok(r == 5, "EM_REPLACESEL returned %d, expected 5\n", r);
+         r = SendMessageA(hwndRichEdit, EM_EXGETSEL, 0, (LPARAM)&cr);
+         ok(r == 0, "EM_EXGETSEL returned %d, expected 0\n", r);
+         ok(cr.cpMin == 4, "EM_EXGETSEL returned cpMin=%ld, expected 4\n", cr.cpMin);
+@@ -5520,57 +5520,57 @@ static void test_EM_REPLACESEL(int redraw)
+ 
+         SendMessageA(hwndRichEdit, WM_SETTEXT, 0, 0);
+         r = SendMessageA(hwndRichEdit, EM_REPLACESEL, 0, (LPARAM)"{\\rtf abc\x8e\xf0}");
+-        todo_wine ok(r == 4, "EM_REPLACESEL returned %d, expected 4\n", r);
++        ok(r == 4, "EM_REPLACESEL returned %d, expected 4\n", r);
+         r = SendMessageA(hwndRichEdit, EM_EXGETSEL, 0, (LPARAM)&cr);
+         ok(r == 0, "EM_EXGETSEL returned %d, expected 0\n", r);
+-        todo_wine ok(cr.cpMin == 4, "EM_EXGETSEL returned cpMin=%ld, expected 4\n", cr.cpMin);
+-        todo_wine ok(cr.cpMax == 4, "EM_EXGETSEL returned cpMax=%ld, expected 4\n", cr.cpMax);
++        ok(cr.cpMin == 4, "EM_EXGETSEL returned cpMin=%ld, expected 4\n", cr.cpMin);
++        ok(cr.cpMax == 4, "EM_EXGETSEL returned cpMax=%ld, expected 4\n", cr.cpMax);
+         r = SendMessageA(hwndRichEdit, WM_GETTEXT, 1024, (LPARAM)buffer);
+-        todo_wine ok(!strcmp(buffer, "abc\x8e\xf0"), "WM_GETTEXT returned incorrect string\n");
+-        todo_wine ok(r == 5, "WM_GETTEXT returned %d, expected 5\n", r);
++        ok(!strcmp(buffer, "abc\x8e\xf0"), "WM_GETTEXT returned incorrect string\n");
++        ok(r == 5, "WM_GETTEXT returned %d, expected 5\n", r);
+     }
+ 
+     SendMessageA(hwndRichEdit, WM_SETTEXT, 0, 0);
+     r = SendMessageA(hwndRichEdit, EM_REPLACESEL, 0, (LPARAM)rtfstream);
+-    todo_wine ok(r == 12, "EM_REPLACESEL returned %d, expected 12\n", r);
++    ok(r == 12, "EM_REPLACESEL returned %d, expected 12\n", r);
+     r = SendMessageA(hwndRichEdit, EM_EXGETSEL, 0, (LPARAM)&cr);
+     ok(0 == r, "EM_EXGETSEL returned %d, expected 0\n", r);
+-    todo_wine ok(cr.cpMin == 12, "EM_EXGETSEL returned cpMin=%ld, expected 12\n", cr.cpMin);
+-    todo_wine ok(cr.cpMax == 12, "EM_EXGETSEL returned cpMax=%ld, expected 12\n", cr.cpMax);
++    ok(cr.cpMin == 12, "EM_EXGETSEL returned cpMin=%ld, expected 12\n", cr.cpMin);
++    ok(cr.cpMax == 12, "EM_EXGETSEL returned cpMax=%ld, expected 12\n", cr.cpMax);
+     SendMessageA(hwndRichEdit, WM_GETTEXT, 1024, (LPARAM)buffer);
+-    todo_wine ok(!strcmp(buffer, "TestSomeText"), "WM_GETTEXT returned incorrect string\n");
++    ok(!strcmp(buffer, "TestSomeText"), "WM_GETTEXT returned incorrect string\n");
+ 
+     SendMessageA(hwndRichEdit, WM_SETTEXT, 0, 0);
+     r = SendMessageA(hwndRichEdit, EM_REPLACESEL, 0, (LPARAM)urtfstream);
+-    todo_wine ok(r == 12, "EM_REPLACESEL returned %d, expected 12\n", r);
++    ok(r == 12, "EM_REPLACESEL returned %d, expected 12\n", r);
+     r = SendMessageA(hwndRichEdit, EM_EXGETSEL, 0, (LPARAM)&cr);
+     ok(0 == r, "EM_EXGETSEL returned %d, expected 0\n", r);
+-    todo_wine ok(cr.cpMin == 12, "EM_EXGETSEL returned cpMin=%ld, expected 12\n", cr.cpMin);
+-    todo_wine ok(cr.cpMax == 12, "EM_EXGETSEL returned cpMax=%ld, expected 12\n", cr.cpMax);
++    ok(cr.cpMin == 12, "EM_EXGETSEL returned cpMin=%ld, expected 12\n", cr.cpMin);
++    ok(cr.cpMax == 12, "EM_EXGETSEL returned cpMax=%ld, expected 12\n", cr.cpMax);
+     SendMessageA(hwndRichEdit, WM_GETTEXT, 1024, (LPARAM)buffer);
+-    todo_wine ok(!strcmp(buffer, "TestSomeText"), "WM_GETTEXT returned incorrect string\n");
++    ok(!strcmp(buffer, "TestSomeText"), "WM_GETTEXT returned incorrect string\n");
+ 
+     SendMessageA(hwndRichEdit, WM_SETTEXT, 0, (LPARAM)"Wine");
+     SendMessageA(hwndRichEdit, EM_SETSEL, 1, 2);
+-    todo_wine r = SendMessageA(hwndRichEdit, EM_REPLACESEL, 0, (LPARAM)rtfstream);
+-    todo_wine ok(r == 12, "EM_REPLACESEL returned %d, expected 12\n", r);
++    r = SendMessageA(hwndRichEdit, EM_REPLACESEL, 0, (LPARAM)rtfstream);
++    ok(r == 12, "EM_REPLACESEL returned %d, expected 12\n", r);
+     r = SendMessageA(hwndRichEdit, EM_EXGETSEL, 0, (LPARAM)&cr);
+     ok(0 == r, "EM_EXGETSEL returned %d, expected 0\n", r);
+-    todo_wine ok(cr.cpMin == 13, "EM_EXGETSEL returned cpMin=%ld, expected 13\n", cr.cpMin);
+-    todo_wine ok(cr.cpMax == 13, "EM_EXGETSEL returned cpMax=%ld, expected 13\n", cr.cpMax);
++    ok(cr.cpMin == 13, "EM_EXGETSEL returned cpMin=%ld, expected 13\n", cr.cpMin);
++    ok(cr.cpMax == 13, "EM_EXGETSEL returned cpMax=%ld, expected 13\n", cr.cpMax);
+     SendMessageA(hwndRichEdit, WM_GETTEXT, 1024, (LPARAM)buffer);
+-    todo_wine ok(!strcmp(buffer, "WTestSomeTextne"), "WM_GETTEXT returned incorrect string\n");
++    ok(!strcmp(buffer, "WTestSomeTextne"), "WM_GETTEXT returned incorrect string\n");
+ 
+     SendMessageA(hwndRichEdit, WM_SETTEXT, 0, (LPARAM)"{\\rtf1 Wine}");
+     SendMessageA(hwndRichEdit, EM_SETSEL, 1, 2);
+-    todo_wine r = SendMessageA(hwndRichEdit, EM_REPLACESEL, 0, (LPARAM)rtfstream);
+-    todo_wine ok(r == 12, "EM_REPLACESEL returned %d, expected 12\n", r);
++    r = SendMessageA(hwndRichEdit, EM_REPLACESEL, 0, (LPARAM)rtfstream);
++    ok(r == 12, "EM_REPLACESEL returned %d, expected 12\n", r);
+     r = SendMessageA(hwndRichEdit, EM_EXGETSEL, 0, (LPARAM)&cr);
+     ok(0 == r, "EM_EXGETSEL returned %d, expected 0\n", r);
+-    todo_wine ok(cr.cpMin == 13, "EM_EXGETSEL returned cpMin=%ld, expected 13\n", cr.cpMin);
+-    todo_wine ok(cr.cpMax == 13, "EM_EXGETSEL returned cpMax=%ld, expected 13\n", cr.cpMax);
++    ok(cr.cpMin == 13, "EM_EXGETSEL returned cpMin=%ld, expected 13\n", cr.cpMin);
++    ok(cr.cpMax == 13, "EM_EXGETSEL returned cpMax=%ld, expected 13\n", cr.cpMax);
+     SendMessageA(hwndRichEdit, WM_GETTEXT, 1024, (LPARAM)buffer);
+-    todo_wine ok(!strcmp(buffer, "WTestSomeTextne"), "WM_GETTEXT returned incorrect string\n");
++    ok(!strcmp(buffer, "WTestSomeTextne"), "WM_GETTEXT returned incorrect string\n");
+ 
+     if (!redraw)
+         /* This is needed to avoid interfering with keybd_event calls
+@@ -8417,8 +8417,7 @@ static void test_EM_FINDWORDBREAK_W(void)
+         wbuf[1] = 0;
+         SendMessageW(hwndRichEdit, WM_SETTEXT, 0, (LPARAM)wbuf);
+         result = SendMessageW(hwndRichEdit, EM_FINDWORDBREAK, WB_ISDELIMITER,0);
+-        todo_wine_if (wbuf[0] == 0x20 || wbuf[0] == 0xf020)
+-            ok(result == delimiter_tests[i].isdelimiter,
++        ok(result == delimiter_tests[i].isdelimiter,
+                 "wanted ISDELIMITER_W(0x%x) %d, got %d\n",
+                 delimiter_tests[i].c, delimiter_tests[i].isdelimiter, result);
+     }
+@@ -8450,8 +8449,7 @@ static void test_EM_FINDWORDBREAK_A(void)
+         buf[1] = 0;
+         SendMessageA(hwndRichEdit, WM_SETTEXT, 0, (LPARAM)buf);
+         result = SendMessageA(hwndRichEdit, EM_FINDWORDBREAK, WB_ISDELIMITER, 0);
+-        todo_wine_if (buf[0] == 0x20)
+-            ok(result == delimiter_tests[i].isdelimiter,
++        ok(result == delimiter_tests[i].isdelimiter,
+                "wanted ISDELIMITER_A(0x%x) %d, got %d\n",
+                delimiter_tests[i].c, delimiter_tests[i].isdelimiter, result);
+     }
+diff --git a/dlls/riched20/txthost.c b/dlls/riched20/txthost.c
+index 8ae8043..999de04 100644
+--- a/dlls/riched20/txthost.c
++++ b/dlls/riched20/txthost.c
+@@ -1375,7 +1375,25 @@ static LRESULT RichEditWndProc_common( HWND hwnd, UINT msg, WPARAM wparam,
+     {
+         int len;
+         LONG codepage = unicode ? CP_UNICODE : CP_ACP;
+-        WCHAR *text = ME_ToUnicode( codepage, (void *)lparam, &len );
++        WCHAR *text;
++
++        /* ANSI text that starts with RTF is read as RTF, as EM_STREAMIN reads it */
++        if (!unicode && lparam && (!strncmp( (char *)lparam, "{\\rtf", 5 ) || !strncmp( (char *)lparam, "{\\urtf", 6 )))
++        {
++            ME_RTFStringStreamStruct data;
++            EDITSTREAM es;
++
++            data.string = (char *)lparam;
++            data.length = strlen( data.string );
++            data.pos = 0;
++            es.dwCookie = (DWORD_PTR)&data;
++            es.dwError = 0;
++            es.pfnCallback = ME_ReadFromRTFString;
++            hr = ITextServices_TxSendMessage( host->text_srv, EM_STREAMIN, SF_RTF | SFF_SELECTION, (LPARAM)&es, &res );
++            if (es.dwError) res = 0;
++            break;
++        }
++        text = ME_ToUnicode( codepage, (void *)lparam, &len );
+ 
+         hr = ITextServices_TxSendMessage( host->text_srv, msg, wparam, (LPARAM)text, &res );
+         ME_EndToUnicode( codepage, text );

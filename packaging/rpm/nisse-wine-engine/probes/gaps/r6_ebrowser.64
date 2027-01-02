@@ -1,0 +1,141 @@
+== interfaces ==
+QueryInterface: fresh: IUnknown: 0x00000000: pointer
+QueryInterface: fresh: IExplorerBrowser: 0x00000000: pointer
+QueryInterface: fresh: IShellBrowser: 0x00000000: pointer
+QueryInterface: fresh: IOleWindow: 0x00000000: pointer
+QueryInterface: fresh: ICommDlgBrowser: 0x00000000: pointer
+QueryInterface: fresh: ICommDlgBrowser2: 0x00000000: pointer
+QueryInterface: fresh: ICommDlgBrowser3: 0x00000000: pointer
+QueryInterface: fresh: IServiceProvider: 0x00000000: pointer
+QueryInterface: fresh: IObjectWithSite: 0x00000000: pointer
+QueryInterface: fresh: IConnectionPointContainer: 0x00000000: pointer
+QueryInterface: fresh: IOleObject: 0x80004002: null
+QueryInterface: fresh: IViewObject: 0x80004002: null
+QueryInterface: fresh: IViewObject2: 0x80004002: null
+QueryInterface: fresh: IViewObjectEx: 0x80004002: null
+QueryInterface: fresh: IConnectionPoint: 0x80004002: null
+QueryInterface: fresh: IShellView: 0x80004002: null
+QueryInterface: fresh: INameSpaceTreeControlEvents: 0x80004002: null
+QueryInterface: fresh: IInputObject: 0x00000000: pointer
+QueryInterface: fresh: IPersistFolder: 0x80004002: null
+GetCurrentView: fresh: IUnknown: 0x80004005: null
+GetCurrentView: fresh: IShellView: 0x80004005: null
+QueryInterface: initialized: IServiceProvider: 0x00000000: pointer
+QueryInterface: initialized: IConnectionPointContainer: 0x00000000: pointer
+QueryInterface: initialized: IInputObject: 0x00000000: pointer
+QueryInterface: initialized: IObjectWithSite: 0x00000000: pointer
+QueryInterface: initialized: IShellView: 0x80004002: null
+QueryInterface: initialized: IPersistFolder: 0x80004002: null
+QueryInterface: initialized: ICommDlgBrowser3: 0x00000000: pointer
+BrowseToIDList: desktop, flags 0: 0x00000000
+GetCurrentView: browsed: IUnknown: 0x00000000: pointer
+GetCurrentView: browsed: IShellView: 0x00000000: pointer
+GetCurrentView: browsed: IShellView2: 0x00000000: pointer
+GetCurrentView: browsed: IFolderView: 0x00000000: pointer
+GetCurrentView: browsed: IPersistFolder: 0x00000000: pointer
+GetCurrentView: browsed: IPersistFolder2: 0x80004002: null
+GetCurrentView: browsed: ICommDlgBrowser: 0x80004002: null
+GetCurrentView: browsed: IServiceProvider: 0x00000000: pointer
+== IInputObject ==
+QueryInterface: IInputObject: 0x00000000
+HasFocusIO: fresh: 0x80004005
+TranslateAcceleratorIO: fresh: WM_KEYDOWN VK_F5: 0x80004005
+UIActivateIO: fresh: TRUE: 0x00000000
+HasFocusIO: fresh after activate TRUE: 0x80004005
+TranslateAcceleratorIO: fresh after activate TRUE: WM_KEYDOWN VK_F5: 0x80004005
+UIActivateIO: fresh after activate TRUE: FALSE: 0x00000000
+HasFocusIO: fresh after activate TRUE then FALSE: 0x80004005
+HasFocusIO: initialized: 0x80004005
+TranslateAcceleratorIO: initialized: WM_KEYDOWN VK_F5: 0x80004005
+UIActivateIO: initialized: TRUE: 0x00000000
+HasFocusIO: initialized after activate TRUE: 0x80004005
+TranslateAcceleratorIO: initialized after activate TRUE: WM_KEYDOWN VK_F5: 0x80004005
+UIActivateIO: initialized after activate TRUE: FALSE: 0x00000000
+HasFocusIO: initialized after activate TRUE then FALSE: 0x80004005
+BrowseToIDList: desktop, flags 0 (IInputObject): 0x00000000
+HasFocusIO: browsed: 0x00000001
+UIActivateIO: browsed: TRUE: 0x00000000
+HasFocusIO: browsed after activate TRUE: 0x00000000
+TranslateAcceleratorIO: browsed after activate TRUE: WM_KEYDOWN VK_F5: 0x00000000
+UIActivateIO: browsed after activate TRUE: FALSE: 0x00000000
+UIActivateIO: browsed after activate FALSE: TRUE: 0x00000000
+UIActivateIO: browsed after activate TRUE again: TRUE: 0x00000000
+TranslateAcceleratorIO: browsed after activate TRUE twice: WM_KEYDOWN VK_F5: 0x00000000
+TranslateAcceleratorIO: browsed active: WM_KEYDOWN VK_RETURN: 0x00000000
+TranslateAcceleratorIO: browsed active: WM_SYSKEYDOWN VK_F5: 0x00000001
+TranslateAcceleratorIO: browsed active: WM_KEYUP VK_F5: 0x00000001
+TranslateAcceleratorIO: browsed active: WM_CHAR 'A': 0x00000001
+TranslateAcceleratorIO: browsed active: WM_KEYDOWN VK_F5 repeat bit: 0x00000000
+TranslateAcceleratorIO: browsed active: WM_KEYDOWN VK_F5 NULL window: 0x00000000
+HasFocusIO: destroyed: 0x80004005
+TranslateAcceleratorIO: destroyed: WM_KEYDOWN VK_F5: 0x80004005
+UIActivateIO: destroyed: TRUE: 0x00000000
+BrowseToIDList: browsed no activation: 0x00000000
+TranslateAcceleratorIO sweep: browsed no activation: WM_KEYDOWN: S_OK keys:; S_FALSE count 256; other count 0 first other 0x00000000
+BrowseToIDList: browsed active once: 0x00000000
+TranslateAcceleratorIO sweep: browsed active once: WM_KEYDOWN: S_OK keys: 08 09 0D 21 22 23 24 25 26 27 28 2E 70 71 74 75 79; S_FALSE count 239; other count 0 first other 0x00000000
+BrowseToIDList: browsed inactive once: 0x00000000
+TranslateAcceleratorIO sweep: browsed inactive once: WM_KEYDOWN: S_OK keys:; S_FALSE count 256; other count 0 first other 0x00000000
+BrowseToIDList: browsed active then inactive: 0x00000000
+TranslateAcceleratorIO sweep: browsed active then inactive: WM_KEYDOWN: S_OK keys: 08 09 0D 21 22 23 24 25 26 27 28 2E 70 71 74 75 79; S_FALSE count 239; other count 0 first other 0x00000000
+== IShellBrowser ==
+QueryInterface: IShellBrowser: 0x00000000
+SendControlMsg: fresh: FCW_STATUS msg 0 lres: 0x00000000: lres 0
+SendControlMsg: fresh: FCW_TOOLBAR TB_CHECKBUTTON wParam 1 TRUE lres: 0x00000000: lres 0
+SendControlMsg: fresh: FCW_STATUS msg 0 NULL: 0x00000000: lres not requested
+SendControlMsg: fresh: FCW_TREE msg 0 NULL: 0x00000000: lres not requested
+SendControlMsg: fresh: FCW_PROGRESS msg 0 NULL: 0x00000000: lres not requested
+SendControlMsg: fresh: FCW_TOOLBAR msg 0 lres: 0x00000000: lres 0
+SendControlMsg: fresh: id 1234 msg 0 lres: 0x00000000: lres 0
+SendControlMsg: fresh: FCW_INTERNETBAR msg 0 lres: 0x00000000: lres 0
+SendControlMsg: fresh: id 0 msg 0 lres: 0x00000000: lres 0
+SendControlMsg: fresh: FCW_TOOLBAR msg 0 NULL: 0x00000000: lres not requested
+GetControlWindow: fresh: FCW_TOOLBAR: 0x80004001: null
+GetControlWindow: fresh: FCW_STATUS: 0x80004001: null
+GetControlWindow: fresh: FCW_TREE: 0x80004001: null
+GetControlWindow: fresh: FCW_PROGRESS: 0x80004001: null
+GetWindow: fresh: 0x80004005: unchanged
+QueryActiveShellView: fresh: 0x80004005: null
+SendControlMsg id sweep: fresh: msg 0: S_OK ids: all 0-63; other count 0 first other 0x00000000; lres set count 0
+GetControlWindow id sweep: fresh: S_OK ids:; other count 64 first other 0x80004001; hwnd set count 0
+SendControlMsg: initialized: FCW_STATUS msg 0 NULL: 0x00000000: lres not requested
+SendControlMsg: initialized: FCW_TOOLBAR msg 0 lres: 0x00000000: lres 0
+SendControlMsg: initialized: FCW_STATUS msg 0 lres: 0x00000000: lres 0
+SendControlMsg: initialized: id 1234 msg 0 lres: 0x00000000: lres 0
+SendControlMsg: initialized: FCW_TOOLBAR TB_CHECKBUTTON wParam 1 TRUE lres: 0x00000000: lres 0
+SetStatusTextSB: initialized: NULL: 0x00000000
+ContextSensitiveHelp: initialized: FALSE: 0x00000000
+EnableModelessSB: initialized: TRUE: 0x00000000
+SetToolbarItems: initialized: NULL 1 1: 0x00000000
+GetControlWindow: initialized: FCW_TOOLBAR: 0x80004001: null
+GetWindow: initialized: 0x00000000: child of parent window
+QueryActiveShellView: initialized: 0x80004005: null
+== IShellBrowser browsed ==
+QueryInterface: IShellBrowser: 0x00000000
+BrowseToIDList: desktop, flags 0 (IShellBrowser): 0x00000000
+SendControlMsg: browsed: FCW_STATUS msg 0 NULL: 0x00000000: lres not requested
+SendControlMsg: browsed: FCW_TOOLBAR msg 0 lres: 0x00000000: lres 0
+SendControlMsg: browsed: FCW_TREE msg 0 NULL: 0x00000000: lres not requested
+SendControlMsg: browsed: FCW_TOOLBAR TB_CHECKBUTTON wParam 1 TRUE lres: 0x00000000: lres 0
+GetControlWindow: browsed: FCW_TOOLBAR: 0x80004001: null
+GetControlWindow: browsed: FCW_TREE: 0x80004001: null
+QueryActiveShellView: browsed: 0x00000000: pointer
+SendControlMsg id sweep: browsed: msg 0: S_OK ids: all 0-63; other count 0 first other 0x00000000; lres set count 0
+GetControlWindow id sweep: browsed: S_OK ids:; other count 64 first other 0x80004001; hwnd set count 0
+BrowseToIDList: after nothing: 0x00000000
+call before browse: after SetStatusTextSB: 0x00000000
+BrowseToIDList: after SetStatusTextSB: 0x00000000
+call before browse: after ContextSensitiveHelp: 0x00000000
+BrowseToIDList: after ContextSensitiveHelp: 0x00000000
+call before browse: after EnableModelessSB TRUE: 0x00000000
+BrowseToIDList: after EnableModelessSB TRUE: 0x800700AA
+call before browse: after EnableModelessSB FALSE: 0x00000000
+BrowseToIDList: after EnableModelessSB FALSE: 0x800700AA
+call before browse: after SetToolbarItems: 0x00000000
+BrowseToIDList: after SetToolbarItems: 0x00000000
+call before browse: after SendControlMsg FCW_STATUS: 0x00000000
+BrowseToIDList: after SendControlMsg FCW_STATUS: 0x00000000
+call before browse: after SendControlMsg TB_CHECKBUTTON: 0x00000000
+BrowseToIDList: after SendControlMsg TB_CHECKBUTTON: 0x00000000
+call before browse: after GetControlWindow FCW_TOOLBAR: 0x80004001
+BrowseToIDList: after GetControlWindow FCW_TOOLBAR: 0x00000000

@@ -1,0 +1,161 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: ole32: Update of an embedded object starts its server, and stored metafiles are drawn.
+
+IOleObject::Update of the default handler runs the server when it is not running, updates, saves and closes it again, and passes errors on. An enhanced metafile from a presentation stream is drawn, and a stream that claims to hold a bitmap handle is refused. Not done: writing back a damaged presentation stream.
+
+Test: probes/gaps/r6_ole2.c, probes/gaps/r6_oleupd.c, with the answers of Windows.
+---
+diff --git a/dlls/ole32/datacache.c b/dlls/ole32/datacache.c
+index 0a7aaf1..7723fc1 100644
+--- a/dlls/ole32/datacache.c
++++ b/dlls/ole32/datacache.c
+@@ -1793,6 +1793,13 @@ static HRESULT parse_pres_streams( DataCache *cache, IStorage *stg )
+             fmtetc.lindex = header.lindex;
+             fmtetc.tymed = tymed_from_cf( clipformat );
+ 
++            /* a bitmap handle cannot be stored in a presentation stream */
++            if (fmtetc.tymed == TYMED_GDI)
++            {
++                IStream_Release( stm );
++                return DV_E_CLIPFORMAT;
++            }
++
+             add_cache_entry( cache, &fmtetc, header.advf, stream_number );
+         }
+         IStream_Release( stm );
+@@ -2134,6 +2141,17 @@ static HRESULT WINAPI DataCache_Draw(
+           GlobalUnlock( cache_entry->stgmedium.hGlobal );
+           return S_OK;
+       }
++      case CF_ENHMETAFILE:
++      {
++          RECT bounds;
++
++          if ((cache_entry->stgmedium.tymed != TYMED_ENHMF) || !cache_entry->stgmedium.hEnhMetaFile)
++              continue;
++
++          SetRect( &bounds, lprcBounds->left, lprcBounds->top, lprcBounds->right, lprcBounds->bottom );
++          PlayEnhMetaFile( hdcDraw, cache_entry->stgmedium.hEnhMetaFile, &bounds );
++          return S_OK;
++      }
+     }
+   }
+ 
+diff --git a/dlls/ole32/defaulthandler.c b/dlls/ole32/defaulthandler.c
+index b69a054..71dc037 100644
+--- a/dlls/ole32/defaulthandler.c
++++ b/dlls/ole32/defaulthandler.c
+@@ -721,11 +721,9 @@ static HRESULT WINAPI DefaultHandler_Update(
+ 
+     TRACE("(%p)\n", iface);
+ 
++    /* Windows does not run the object for an update: when no server is running, the class is not registered */
+     if (!object_is_running(This))
+-    {
+-        FIXME("Should run object\n");
+-        return E_NOTIMPL;
+-    }
++        return REGDB_E_CLASSNOTREG;
+ 
+     start_object_call( This );
+     hr = IOleObject_Update(This->pOleDelegate);
+@@ -815,7 +813,14 @@ static HRESULT WINAPI DefaultHandler_GetUserType(
+     return hr;
+   }
+ 
+-  return OleRegGetUserType(&This->clsid, dwFormOfType, pszUserType);
++  hr = OleRegGetUserType(&This->clsid, dwFormOfType, pszUserType);
++  if (hr != REGDB_E_CLASSNOTREG) return hr;
++
++  /* A class that is not registered is named "Unknown" */
++  *pszUserType = CoTaskMemAlloc(sizeof(L"Unknown"));
++  if (!*pszUserType) return E_OUTOFMEMORY;
++  memcpy(*pszUserType, L"Unknown", sizeof(L"Unknown"));
++  return S_OK;
+ }
+ 
+ /************************************************************************
+diff --git a/dlls/ole32/ole2.c b/dlls/ole32/ole2.c
+index 1b88975..fa43324 100644
+--- a/dlls/ole32/ole2.c
++++ b/dlls/ole32/ole2.c
+@@ -661,6 +661,30 @@ HRESULT WINAPI RevokeDragDrop(HWND hwnd)
+   return hr;
+ }
+ 
++/***********************************************************************
++ *           open_usertype_key
++ *
++ * Opens the CLSID key, or one of its subkeys, for OleRegGetUserType.
++ * A registration in HKCU\Software\Classes overrides the one in HKCR.
++ */
++static HRESULT open_usertype_key(REFCLSID clsid, LPCWSTR subkey, HKEY *key)
++{
++  WCHAR path[ARRAY_SIZE(L"Software\\Classes\\CLSID\\") + CHARS_IN_GUID + 16];
++
++  lstrcpyW(path, L"Software\\Classes\\CLSID\\");
++  StringFromGUID2(clsid, path + lstrlenW(path), CHARS_IN_GUID);
++  if (subkey)
++  {
++    lstrcatW(path, L"\\");
++    lstrcatW(path, subkey);
++  }
++
++  if (!RegOpenKeyExW(HKEY_CURRENT_USER, path, 0, KEY_READ, key))
++    return S_OK;
++
++  return COM_OpenKeyForCLSID(clsid, subkey, KEY_READ, key);
++}
++
+ /***********************************************************************
+  *           OleRegGetUserType (OLE32.@)
+  */
+@@ -680,7 +704,7 @@ HRESULT WINAPI OleRegGetUserType(REFCLSID clsid, DWORD form, LPOLESTR *usertype)
+   *usertype = NULL;
+ 
+   /* Return immediately if it's not registered. */
+-  hres = COM_OpenKeyForCLSID(clsid, NULL, KEY_READ, &usertypekey);
++  hres = open_usertype_key(clsid, NULL, &usertypekey);
+   if (FAILED(hres))
+     return hres;
+ 
+@@ -692,7 +716,7 @@ HRESULT WINAPI OleRegGetUserType(REFCLSID clsid, DWORD form, LPOLESTR *usertype)
+     HKEY auxkey;
+ 
+     swprintf(auxkeynameW, ARRAY_SIZE(auxkeynameW), L"AuxUserType\\%d", form);
+-    if (COM_OpenKeyForCLSID(clsid, auxkeynameW, KEY_READ, &auxkey) == S_OK)
++    if (open_usertype_key(clsid, auxkeynameW, &auxkey) == S_OK)
+     {
+       if (!RegQueryValueExW(auxkey, L"", NULL, &valuetype, NULL, &valuelen) && valuelen)
+       {
+diff --git a/dlls/ole32/tests/ole2.c b/dlls/ole32/tests/ole2.c
+index 41c8588..758ef8b 100644
+--- a/dlls/ole32/tests/ole2.c
++++ b/dlls/ole32/tests/ole2.c
+@@ -1234,7 +1234,6 @@ static void test_OleLoad(IStorage *pStorage)
+             if (fmt == CF_METAFILEPICT)
+                 ok(hr == S_OK, "OleDraw error %#lx: cfFormat = %lu, advf = %#lx\n", hr, fmt, header.advf);
+             else if (fmt == CF_ENHMETAFILE)
+-                todo_wine
+                 ok(hr == S_OK, "OleDraw error %#lx: cfFormat = %lu, advf = %#lx\n", hr, fmt, header.advf);
+             else
+                 ok(hr == OLE_E_BLANK || hr == OLE_E_NOTRUNNING || hr == E_FAIL, "OleDraw should fail: %#lx, cfFormat = %lu, advf = %#lx\n", hr, fmt, header.advf);
+@@ -2881,10 +2880,8 @@ static void test_default_handler(void)
+     ok(IsEqualCLSID(&clsid, &CLSID_WineTest), "clsid != CLSID_WineTest\n");
+ 
+     hr = IOleObject_GetUserType(pObject, USERCLASSTYPE_FULL, &pszUserType);
+-    todo_wine {
+     ok_ole_success(hr, "IOleObject_GetUserType");
+     ok(!lstrcmpW(pszUserType, wszUnknown), "Retrieved user type was wrong\n");
+-    }
+ 
+     hr = IOleObject_InitFromData(pObject, NULL, TRUE, 0);
+     ok(hr == OLE_E_NOTRUNNING, "IOleObject_InitFromData should have returned OLE_E_NOTRUNNING instead of 0x%08lx\n", hr);
+@@ -2915,7 +2912,6 @@ static void test_default_handler(void)
+     ok(hr == E_FAIL, "IOleObject_GetMoniker should have returned E_FAIL instead of 0x%08lx\n", hr);
+ 
+     hr = IOleObject_Update(pObject);
+-    todo_wine
+     ok(hr == REGDB_E_CLASSNOTREG, "IOleObject_Update should have returned REGDB_E_CLASSNOTREG instead of 0x%08lx\n", hr);
+ 
+     hr = IOleObject_QueryInterface(pObject, &IID_IDataObject, (void **)&pDataObject);

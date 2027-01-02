@@ -1,0 +1,347 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: shell32: The explorer browser answers for its services, focus and keys.
+
+IServiceProvider and IInputObject are there, with the answers of Windows before and after a folder is shown; keys go to the view while it is active, the count of EnableModelessSB stops browsing, and messages to controls that do not exist are answered as on Windows. Not done: connection points, the status bar and the toolbar.
+
+Test: probes/gaps/r6_ebrowser.c, with the answers of Windows.
+---
+diff --git a/dlls/shell32/ebrowser.c b/dlls/shell32/ebrowser.c
+index dc31421..5dacb85 100644
+--- a/dlls/shell32/ebrowser.c
++++ b/dlls/shell32/ebrowser.c
+@@ -57,8 +57,11 @@ typedef struct _ExplorerBrowserImpl {
+     IObjectWithSite   IObjectWithSite_iface;
+     INameSpaceTreeControlEvents INameSpaceTreeControlEvents_iface;
+     IInputObject      IInputObject_iface;
++    IServiceProvider  IServiceProvider_iface;
+     LONG ref;
+     BOOL destroyed;
++    BOOL ui_active;
++    LONG modeless_count;
+ 
+     HWND hwnd_main;
+     HWND hwnd_sv;
+@@ -793,6 +796,10 @@ static HRESULT WINAPI IExplorerBrowser_fnQueryInterface(IExplorerBrowser *iface,
+     {
+         *ppvObject = &This->IInputObject_iface;
+     }
++    else if(IsEqualIID(riid, &IID_IServiceProvider))
++    {
++        *ppvObject = &This->IServiceProvider_iface;
++    }
+ 
+     if(*ppvObject)
+     {
+@@ -905,6 +912,8 @@ static HRESULT WINAPI IExplorerBrowser_fnDestroy(IExplorerBrowser *iface)
+         This->hwnd_sv = NULL;
+     }
+ 
++    This->ui_active = FALSE;
++
+     events_unadvise_all(This);
+     travellog_remove_all_entries(This);
+ 
+@@ -1076,6 +1085,10 @@ static HRESULT WINAPI IExplorerBrowser_fnBrowseToIDList(IExplorerBrowser *iface,
+         SBSP_NEWBROWSER | EBF_SELECTFROMDATAOBJECT | EBF_NODROPTARGET;
+     TRACE("%p (%p, 0x%x)\n", This, pidl, uFlags);
+ 
++    /* Browsing is busy while EnableModelessSB calls are not balanced */
++    if(This->modeless_count)
++        return HRESULT_FROM_WIN32(ERROR_BUSY);
++
+     if(!This->hwnd_main)
+         return E_FAIL;
+ 
+@@ -1387,9 +1400,12 @@ static HRESULT WINAPI IShellBrowser_fnEnableModelessSB(IShellBrowser *iface,
+                                                        BOOL fEnable)
+ {
+     ExplorerBrowserImpl *This = impl_from_IShellBrowser(iface);
+-    FIXME("stub, %p (%d)\n", This, fEnable);
++    TRACE("%p (%d)\n", This, fEnable);
+ 
+-    return E_NOTIMPL;
++    /* FALSE adds one to the count and TRUE takes one away; the browser is busy
++     * while the count is not zero, so a lone TRUE leaves it at -1, still busy */
++    This->modeless_count += fEnable ? -1 : 1;
++    return S_OK;
+ }
+ 
+ static HRESULT WINAPI IShellBrowser_fnTranslateAcceleratorSB(IShellBrowser *iface,
+@@ -1436,9 +1452,15 @@ static HRESULT WINAPI IShellBrowser_fnSendControlMsg(IShellBrowser *iface,
+                                                      LRESULT *pret)
+ {
+     ExplorerBrowserImpl *This = impl_from_IShellBrowser(iface);
+-    FIXME("stub, %p (%d, %d, %Ix, %Ix, %p)\n", This, id, uMsg, wParam, lParam, pret);
++    TRACE("%p (%d, %d, %Ix, %Ix, %p)\n", This, id, uMsg, wParam, lParam, pret);
+ 
+-    return E_NOTIMPL;
++    /* No control window exists (GetControlWindow finds none), so nothing is sent */
++    FIXME("id %d, msg %d, wParam %Ix, lParam %Ix: message not sent, no control window\n",
++          id, uMsg, wParam, lParam);
++    if(pret)
++        *pret = 0;
++
++    return S_OK;
+ }
+ 
+ static HRESULT WINAPI IShellBrowser_fnQueryActiveShellView(IShellBrowser *iface,
+@@ -2027,24 +2049,123 @@ static ULONG WINAPI IInputObject_fnRelease(IInputObject *iface)
+ static HRESULT WINAPI IInputObject_fnUIActivateIO(IInputObject *iface, BOOL fActivate, MSG *pMsg)
+ {
+     ExplorerBrowserImpl *This = impl_from_IInputObject(iface);
+-    FIXME("stub, %p (%d, %p)\n", This, fActivate, pMsg);
+-    return E_NOTIMPL;
++    TRACE("%p (%d, %p)\n", This, fActivate, pMsg);
++
++    /* Only a browser with a view can become active. Windows keeps the
++     * browser active after FALSE (measured), so only TRUE changes the state. */
++    if(fActivate && This->psv)
++        This->ui_active = TRUE;
++
++    /* FIXME: a tab move message is not passed on to the view */
++    if(pMsg)
++        FIXME("message 0x%x not handled\n", pMsg->message);
++
++    return S_OK;
+ }
+ 
+ static HRESULT WINAPI IInputObject_fnHasFocusIO(IInputObject *iface)
+ {
+     ExplorerBrowserImpl *This = impl_from_IInputObject(iface);
+-    FIXME("stub, %p\n", This);
+-    return E_NOTIMPL;
++    TRACE("%p\n", This);
++
++    /* No view before the first browse and after Destroy */
++    if(!This->psv)
++        return E_FAIL;
++
++    return This->ui_active ? S_OK : S_FALSE;
+ }
+ 
++/* Keys that an active browser takes on WM_KEYDOWN (measured on Windows) */
++static const WPARAM input_accel_keys[] = {
++    VK_BACK, VK_TAB, VK_RETURN, VK_PRIOR, VK_NEXT, VK_END, VK_HOME,
++    VK_LEFT, VK_UP, VK_RIGHT, VK_DOWN, VK_DELETE, VK_F1, VK_F2,
++    VK_F5, VK_F6, VK_F10
++};
++
+ static HRESULT WINAPI IInputObject_fnTranslateAcceleratorIO(IInputObject *iface, MSG *pMsg)
+ {
+     ExplorerBrowserImpl *This = impl_from_IInputObject(iface);
+-    FIXME("stub, %p (%p)\n", This, pMsg);
+-    return E_NOTIMPL;
++    UINT i;
++    TRACE("%p (%p)\n", This, pMsg);
++
++    if(!This->psv)
++        return E_FAIL;
++    if(!pMsg)
++        return E_POINTER;
++
++    /* Only WM_KEYDOWN is taken, and only while the browser is active */
++    if(!This->ui_active || pMsg->message != WM_KEYDOWN)
++        return S_FALSE;
++
++    for(i = 0; i < ARRAY_SIZE(input_accel_keys); i++)
++        if(pMsg->wParam == input_accel_keys[i])
++            return S_OK;
++
++    return S_FALSE;
+ }
+ 
++static inline ExplorerBrowserImpl *impl_from_IServiceProvider(IServiceProvider *iface)
++{
++    return CONTAINING_RECORD(iface, ExplorerBrowserImpl, IServiceProvider_iface);
++}
++
++static HRESULT WINAPI IServiceProvider_fnQueryInterface(IServiceProvider *iface,
++                                                        REFIID riid, void **ppvObject)
++{
++    ExplorerBrowserImpl *This = impl_from_IServiceProvider(iface);
++    TRACE("%p\n", This);
++    return IExplorerBrowser_QueryInterface(&This->IExplorerBrowser_iface, riid, ppvObject);
++}
++
++static ULONG WINAPI IServiceProvider_fnAddRef(IServiceProvider *iface)
++{
++    ExplorerBrowserImpl *This = impl_from_IServiceProvider(iface);
++    TRACE("%p\n", This);
++    return IExplorerBrowser_AddRef(&This->IExplorerBrowser_iface);
++}
++
++static ULONG WINAPI IServiceProvider_fnRelease(IServiceProvider *iface)
++{
++    ExplorerBrowserImpl *This = impl_from_IServiceProvider(iface);
++    TRACE("%p\n", This);
++    return IExplorerBrowser_Release(&This->IExplorerBrowser_iface);
++}
++
++/* The browser passes services on to its site, which provides them */
++static HRESULT WINAPI IServiceProvider_fnQueryService(IServiceProvider *iface,
++                                                      REFGUID guid, REFIID riid, void **ppv)
++{
++    ExplorerBrowserImpl *This = impl_from_IServiceProvider(iface);
++    IServiceProvider *psp;
++    HRESULT hr;
++    TRACE("%p (%s, %s, %p)\n", This, shdebugstr_guid(guid), shdebugstr_guid(riid), ppv);
++
++    *ppv = NULL;
++
++    /* The browser is its own IShellBrowser service */
++    if(IsEqualGUID(guid, &IID_IShellBrowser))
++        return IShellBrowser_QueryInterface(&This->IShellBrowser_iface, riid, ppv);
++
++    /* Without a site no other service is found */
++    if(!This->punk_site)
++        return E_NOTIMPL;
++
++    hr = IUnknown_QueryInterface(This->punk_site, &IID_IServiceProvider, (void**)&psp);
++    if(FAILED(hr))
++        return E_NOINTERFACE;
++
++    hr = IServiceProvider_QueryService(psp, guid, riid, ppv);
++    IServiceProvider_Release(psp);
++    return hr;
++}
++
++static const IServiceProviderVtbl vt_IServiceProvider = {
++    IServiceProvider_fnQueryInterface,
++    IServiceProvider_fnAddRef,
++    IServiceProvider_fnRelease,
++    IServiceProvider_fnQueryService
++};
++
+ static IInputObjectVtbl vt_IInputObject = {
+     IInputObject_fnQueryInterface,
+     IInputObject_fnAddRef,
+@@ -2074,6 +2195,7 @@ HRESULT WINAPI ExplorerBrowser_Constructor(IUnknown *pUnkOuter, REFIID riid, voi
+     eb->IObjectWithSite_iface.lpVtbl  = &vt_IObjectWithSite;
+     eb->INameSpaceTreeControlEvents_iface.lpVtbl = &vt_INameSpaceTreeControlEvents;
+     eb->IInputObject_iface.lpVtbl     = &vt_IInputObject;
++    eb->IServiceProvider_iface.lpVtbl = &vt_IServiceProvider;
+ 
+     /* Default settings */
+     eb->navpane.show = TRUE;
+diff --git a/dlls/shell32/tests/ebrowser.c b/dlls/shell32/tests/ebrowser.c
+index ed85576..639a7c0 100644
+--- a/dlls/shell32/tests/ebrowser.c
++++ b/dlls/shell32/tests/ebrowser.c
+@@ -521,7 +521,7 @@ static void test_QueryInterface(void)
+     test_qinterface(IID_ICommDlgBrowser, S_OK);
+     test_qinterface(IID_ICommDlgBrowser2, S_OK);
+     test_qinterface(IID_ICommDlgBrowser3, S_OK);
+-    todo_wine test_qinterface(IID_IServiceProvider, S_OK);
++    test_qinterface(IID_IServiceProvider, S_OK);
+     test_qinterface(IID_IObjectWithSite, S_OK);
+     todo_wine test_qinterface(IID_IConnectionPointContainer, S_OK);
+     test_qinterface(IID_IOleObject, E_NOINTERFACE);
+@@ -598,7 +598,6 @@ static void test_SB_misc(void)
+     ok(hr == E_FAIL, "got (0x%08lx)\n", hr);
+     ok(retHwnd == (HWND)0xDEADBEEF, "HWND overwritten\n");
+ 
+-    todo_wine
+     {
+ 
+         /* ::SendControlMsg */
+@@ -637,7 +636,6 @@ static void test_SB_misc(void)
+     ok(hr == S_OK, "got (0x%08lx)\n", hr);
+     ok(GetParent(retHwnd) == hwnd, "The HWND returned is not our child.\n");
+ 
+-    todo_wine
+     {
+         /* ::SendControlMsg */
+         hr = IShellBrowser_SendControlMsg(psb, FCW_STATUS, 0, 0, 0, NULL);
+@@ -658,16 +656,23 @@ static void test_SB_misc(void)
+         ok(hr == S_OK, "got (0x%08lx)\n", hr);
+         ok(lres == 0, "lres was %Id\n", lres);
+ 
++    }
++
++    todo_wine
++    {
+         /* Returns S_OK */
+         hr = IShellBrowser_SetStatusTextSB(psb, NULL);
+         ok(hr == S_OK, "got (0x%08lx)\n", hr);
+ 
+         hr = IShellBrowser_ContextSensitiveHelp(psb, FALSE);
+         ok(hr == S_OK, "got (0x%08lx)\n", hr);
++    }
+ 
+-        hr = IShellBrowser_EnableModelessSB(psb, TRUE);
+-        ok(hr == S_OK, "got (0x%08lx)\n", hr);
++    hr = IShellBrowser_EnableModelessSB(psb, TRUE);
++    ok(hr == S_OK, "got (0x%08lx)\n", hr);
+ 
++    todo_wine
++    {
+         hr = IShellBrowser_SetToolbarItems(psb, NULL, 1, 1);
+         ok(hr == S_OK, "got (0x%08lx)\n", hr);
+     }
+@@ -1582,29 +1587,29 @@ static void test_InputObject(void)
+ 
+     /* Before initializing */
+     hr = IInputObject_TranslateAcceleratorIO(pio, &msg_a);
+-    todo_wine ok(hr == E_FAIL, "Got 0x%08lx\n", hr);
++    ok(hr == E_FAIL, "Got 0x%08lx\n", hr);
+ 
+     hr = IInputObject_HasFocusIO(pio);
+-    todo_wine ok(hr == E_FAIL, "Got 0x%08lx\n", hr);
++    ok(hr == E_FAIL, "Got 0x%08lx\n", hr);
+ 
+     hr = IInputObject_UIActivateIO(pio, TRUE, &msg_a);
+-    todo_wine ok(hr == S_OK, "Got 0x%08lx\n", hr);
++    ok(hr == S_OK, "Got 0x%08lx\n", hr);
+ 
+     hr = IInputObject_HasFocusIO(pio);
+-    todo_wine ok(hr == E_FAIL, "Got 0x%08lx\n", hr);
++    ok(hr == E_FAIL, "Got 0x%08lx\n", hr);
+ 
+     hr = IInputObject_TranslateAcceleratorIO(pio, &msg_a);
+-    todo_wine ok(hr == E_FAIL, "Got 0x%08lx\n", hr);
++    ok(hr == E_FAIL, "Got 0x%08lx\n", hr);
+ 
+     SetRect(&rc, 0, 0, 100, 100);
+     hr = IExplorerBrowser_Initialize(peb, hwnd, &rc, NULL);
+     ok(hr == S_OK, "Got 0x%08lx\n", hr);
+ 
+     hr = IInputObject_HasFocusIO(pio);
+-    todo_wine ok(hr == E_FAIL, "Got 0x%08lx\n", hr);
++    ok(hr == E_FAIL, "Got 0x%08lx\n", hr);
+ 
+     hr = IInputObject_TranslateAcceleratorIO(pio, &msg_a);
+-    todo_wine ok(hr == E_FAIL, "Got 0x%08lx\n", hr);
++    ok(hr == E_FAIL, "Got 0x%08lx\n", hr);
+ 
+     /* Browse to the desktop */
+     SHGetDesktopFolder(&psf);
+@@ -1613,16 +1618,16 @@ static void test_InputObject(void)
+     IShellFolder_Release(psf);
+ 
+     hr = IInputObject_UIActivateIO(pio, TRUE, &msg_a);
+-    todo_wine ok(hr == S_OK, "Got 0x%08lx\n", hr);
++    ok(hr == S_OK, "Got 0x%08lx\n", hr);
+ 
+     hr = IInputObject_HasFocusIO(pio);
+-    todo_wine ok(hr == S_OK, "Got 0x%08lx\n", hr);
++    ok(hr == S_OK, "Got 0x%08lx\n", hr);
+ 
+     hr = IInputObject_UIActivateIO(pio, FALSE, &msg_a);
+-    todo_wine ok(hr == S_OK, "Got 0x%08lx\n", hr);
++    ok(hr == S_OK, "Got 0x%08lx\n", hr);
+ 
+     hr = IInputObject_HasFocusIO(pio);
+-    todo_wine ok(hr == S_OK, "Got 0x%08lx\n", hr);
++    ok(hr == S_OK, "Got 0x%08lx\n", hr);
+ 
+     hr = IInputObject_TranslateAcceleratorIO(pio, &msg_a);
+     if(hr == S_OK)
+@@ -1644,7 +1649,7 @@ static void test_InputObject(void)
+         msg_a.wParam = i;
+         process_msgs();
+         hr = IInputObject_TranslateAcceleratorIO(pio, &msg_a);
+-        todo_wine ok(hr == (found ? S_OK : S_FALSE), "Got 0x%08lx (%04x)\n", hr, i);
++        ok(hr == (found ? S_OK : S_FALSE), "Got 0x%08lx (%04x)\n", hr, i);
+         if(i == VK_F5)
+             Sleep(1000); /* Needed for w2k8 (64bit) */
+     }

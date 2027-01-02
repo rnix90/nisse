@@ -1,0 +1,92 @@
+OleInitialize: 00000000
+OleDraw: cf=0 asp=1 advf=1 valid: load=00000000 draw=80040007
+OleDraw: cf=1 asp=1 advf=1 valid: load=00000000 draw=80040007
+OleDraw: cf=2 asp=1 advf=1 valid: load=8004006a draw=none
+OleDraw: cf=3 asp=1 advf=1 valid: load=00000000 draw=00000000
+OleDraw: cf=8 asp=1 advf=1 valid: load=00000000 draw=80004005
+OleDraw: cf=14 asp=1 advf=1 valid: load=00000000 draw=00000000
+OleDraw: cf=49153 asp=1 advf=1 valid: load=00000000 draw=80040007
+OleDraw: cf=14 asp=1 advf=0 valid: load=00000000 draw=00000000
+OleDraw: cf=14 asp=1 advf=1 valid: load=00000000 draw=00000000
+OleDraw: cf=14 asp=1 advf=2 valid: load=00000000 draw=00000000
+OleDraw: cf=14 asp=1 advf=4 valid: load=00000000 draw=00000000
+OleDraw: cf=14 asp=1 advf=8 valid: load=00000000 draw=00000000
+OleDraw: cf=14 asp=1 advf=10 valid: load=00000000 draw=00000000
+OleDraw: cf=14 asp=1 advf=20 valid: load=00000000 draw=00000000
+OleDraw: cf=14 asp=1 advf=40 valid: load=00000000 draw=00000000
+OleDraw: cf=14 asp=1 advf=80 valid: load=00000000 draw=00000000
+OleDraw: cf=14 asp=1 advf=100 valid: load=00000000 draw=00000000
+OleDraw: cf=14 asp=1 advf=8000 valid: load=00000000 draw=00000000
+OleDraw: cf=14 asp=1 advf=80000000 valid: load=00000000 draw=00000000
+OleDraw: cf=14 asp=1 advf=ffffffff valid: load=00000000 draw=00000000
+OleDraw: cf=3 asp=1 advf=0 valid: load=00000000 draw=00000000
+OleDraw: cf=3 asp=1 advf=1 valid: load=00000000 draw=00000000
+OleDraw: cf=3 asp=1 advf=2 valid: load=00000000 draw=00000000
+OleDraw: cf=3 asp=1 advf=4 valid: load=00000000 draw=00000000
+OleDraw: cf=3 asp=1 advf=8 valid: load=00000000 draw=00000000
+OleDraw: cf=14 asp=1 advf=0 empty: load=00000000 draw=80040007
+OleDraw: cf=14 asp=1 advf=1 empty: load=00000000 draw=80040007
+OleDraw: cf=3 asp=1 advf=0 empty: load=00000000 draw=80040007
+OleDraw: cf=3 asp=1 advf=1 empty: load=00000000 draw=80040007
+OleDraw: cf=14 asp=2 advf=1 valid: load=00000000 draw=80040007
+OleDraw: cf=14 asp=4 advf=1 valid: load=00000000 draw=80040007
+OleDraw: cf=14 asp=8 advf=1 valid: load=00000000 draw=80040007
+OleDraw: cf=3 asp=2 advf=1 valid: load=00000000 draw=80040007
+OleDraw: cf=3 asp=4 advf=1 valid: load=00000000 draw=80040007
+OleDraw: cf=3 asp=8 advf=1 valid: load=00000000 draw=80040007
+UserType: unreg pre=none/00000000 flag=1: GetUserType=00000000 [Unknown] Update=80040154
+UserType: unreg pre=SetHostNames/00000000 flag=1: GetUserType=00000000 [Unknown] Update=80040154
+UserType: unreg pre=Close/00000000 flag=1: GetUserType=00000000 [Unknown] Update=80040154
+UserType: unreg pre=SetMoniker/00000000 flag=1: GetUserType=00000000 [Unknown] Update=80040154
+UserType: unreg pre=SetExtent/80040005 flag=1: GetUserType=00000000 [Unknown] Update=80040154
+UserType: unreg pre=SetClientSite/00000000 flag=1: GetUserType=00000000 [Unknown] Update=80040154
+UserType: unreg pre=GetMiscStatus/80040154 flag=1: GetUserType=00000000 [Unknown] Update=80040154
+UserType: unreg pre=GetExtent/80040007 flag=1: GetUserType=00000000 [Unknown] Update=80040154
+UserType: unreg pre=Update/80040154 flag=1: GetUserType=00000000 [Unknown] Update=80040154
+UserType: unreg pre=Close+Update/80040154 flag=1: GetUserType=00000000 [Unknown] Update=80040154
+UserType: unreg pre=none/00000000 flag=0: GetUserType=00000000 [Unknown] Update=80040154
+UserType: unreg pre=none/00000000 flag=1: GetUserType=00000000 [Unknown] Update=80040154
+UserType: unreg pre=none/00000000 flag=2: GetUserType=00000000 [Unknown] Update=80040154
+UserType: unreg pre=none/00000000 flag=3: GetUserType=00000000 [Unknown] Update=80040154
+UserType: unreg pre=none/00000000 flag=4: GetUserType=00000000 [Unknown] Update=80040154
+UserType: unreg pre=none/00000000 flag=4294967295: GetUserType=00000000 [Unknown] Update=80040154
+UserType: null pre=none/00000000 flag=1: GetUserType=00000000 [Unknown] Update=80040154
+UserType: null pre=none/00000000 flag=2: GetUserType=00000000 [Unknown] Update=80040154
+UserType: null pre=none/00000000 flag=3: GetUserType=00000000 [Unknown] Update=80040154
+UserType: reg pre=none/00000000 flag=1: GetUserType=00000000 [r6 test object] Update=80040154
+UserType: reg pre=Close/00000000 flag=1: GetUserType=00000000 [r6 test object] Update=80040154
+UserType: reg pre=Update/80040154 flag=1: GetUserType=00000000 [r6 test object] Update=80040154
+UserType: reg pre=Close+Update/80040154 flag=1: GetUserType=00000000 [r6 test object] Update=80040154
+UserType: reg pre=none/00000000 flag=1: GetUserType=00000000 [r6 test object] Update=80040154
+UserType: reg pre=none/00000000 flag=2: GetUserType=00000000 [r6 test object] Update=80040154
+UserType: reg pre=none/00000000 flag=3: GetUserType=00000000 [r6 test object] Update=80040154
+Save: preset=0 InitNew same=0: InitNew=00000000 save=00000000 [] reload=00000000/00000000 []
+Save: preset=0 Load same=0: Load=00000000 save=00000000 [] reload=00000000/00000000 []
+Save: preset=0 Load same=1: Load=00000000 save=00000000 [] reload=00000000/00000000 []
+Save: preset=1 Load same=0: Load=00000000 save=00000000 [] reload=00000000/00000000 []
+Save: preset=1 Load same=1: Load=00000000 save=00000000 [] reload=00000000/00000000 []
+Save: preset=2 Load same=0: Load=00000000 save=00000000 [] reload=00000000/00000000 []
+Save: preset=2 Load same=1: Load=00000000 save=00000000 [] reload=00000000/00000000 []
+Save: preset=4 Load same=0: Load=8003001e save=00000000 [{\x2OlePres000}s] reload=00000000/00000000 [{\x2OlePres000}s]
+Save: preset=4 Load same=1: Load=8003001e save=00000000 [{\x2OlePres000}s] reload=00000000/00000000 [{\x2OlePres000}s]
+Save: preset=8 Load same=0: Load=00000000 save=00000000 [] reload=00000000/00000000 []
+Save: preset=8 Load same=1: Load=00000000 save=00000000 [] reload=00000000/00000000 []
+Save: preset=3 Load same=0: Load=00000000 save=00000000 [] reload=00000000/00000000 []
+Save: preset=3 Load same=1: Load=00000000 save=00000000 [] reload=00000000/00000000 []
+Save: preset=15 Load same=0: Load=8003001e save=00000000 [{\x2OlePres000}s] reload=00000000/00000000 [{\x2OlePres000}s]
+Save: preset=15 Load same=1: Load=8003001e save=00000000 [{\x2OlePres000}s] reload=00000000/00000000 [{\x2OlePres000}s]
+Save: preset=16 InitNew same=0: InitNew=00000000 save=00000000 [] reload=00000000/00000000 []
+Save: preset=16 Load same=0: Load=00000000 save=00000000 [{\x2OlePres000}s] reload=00000000/00000000 [{\x2OlePres000}s]
+Save: preset=16 Load same=1: Load=00000000 save=00000000 [] reload=00000000/00000000 []
+Save: preset=17 Load same=0: Load=00000000 save=00000000 [{\x2OlePres000}s] reload=00000000/00000000 [{\x2OlePres000}s]
+Save: preset=17 Load same=1: Load=00000000 save=00000000 [] reload=00000000/00000000 []
+Save: preset=18 Load same=0: Load=00000000 save=00000000 [{\x2OlePres000}s] reload=00000000/00000000 [{\x2OlePres000}s]
+Save: preset=18 Load same=1: Load=00000000 save=00000000 [] reload=00000000/00000000 []
+Save: preset=24 Load same=0: Load=00000000 save=00000000 [{\x2OlePres000}s] reload=00000000/00000000 [{\x2OlePres000}s]
+Save: preset=24 Load same=1: Load=00000000 save=00000000 [] reload=00000000/00000000 []
+Cache: cf=3 asp=1 advf=0 same=0: Cache=00000000 save=00000000 [{\x2OlePres000}s] reload=00000000/00000000 [{\x2OlePres000}s]
+Cache: cf=1 asp=1 advf=0 same=0: Cache=00040170 save=00000000 [{\x2OlePres000}s] reload=00000000/00000000 [{\x2OlePres000}s]
+SetData: cf=1 asp=1 advf=0 same=0: SetData=80040007 save=00000000 [] reload=00000000/00000000 []
+SetData: cf=1 asp=2 advf=0 same=0: SetData=80040007 save=00000000 [] reload=00000000/00000000 []
+SetData: cf=1 asp=4 advf=0 same=0: SetData=80040007 save=00000000 [] reload=00000000/00000000 []
+SetData: cf=1 asp=8 advf=0 same=0: SetData=80040007 save=00000000 [] reload=00000000/00000000 []

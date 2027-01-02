@@ -1,0 +1,10 @@
+MsiEnumComponentCostsA: "one", index 0, state 1, no actions, do 0: result 87, drive empty, len out 3, cost 57005, temp 57005
+MsiEnumComponentCostsA: "one", index 0, state 0, full, do 0: result 87, drive empty, len out 3, cost 57005, temp 57005
+MsiEnumComponentCostsA: "one", index 0, state -2, full, do 0: result 87, drive empty, len out 3, cost 57005, temp 57005
+MsiEnumComponentCostsA: "one", index 0, state 5, full, do 0: result 0, drive present, len out 2, cost 8, temp 0
+MsiEnumComponentCostsA: "", index 0, state 1, full, do 0: result 0, drive present, len out 2, cost 0, temp 192
+MsiEnumComponentCostsA: "", index 0, state -2, full, do 0: result 0, drive present, len out 2, cost 0, temp 192
+MsiEnumComponentCostsA: "one", index 1, state 3, no actions, do 0: result 1609, drive empty, len out 3, cost 57005, temp 57005
+MsiEnumComponentCostsA: "one", index 0, state 3, init, validate, do 0: result 1627, drive empty, len out 3, cost 57005, temp 57005
+MsiEnumComponentCostsA: "", index 0, state 3, init, validate, do 0: result 0, drive present, len out 2, cost 0, temp 0
+MsiEnumComponentCostsA: "one", index 0, state 3, no finalize, do 0: result 1627, drive empty, len out 3, cost 57005, temp 57005

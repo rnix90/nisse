@@ -1,0 +1,9 @@
+ImageList_Read v5: 80FF8040 00ABCDEF: write 1: stored same
+ImageList_Read v5: FF654321 00ABCDEF: write 1: stored same
+ImageList_Replace v5: alpha to 00 alpha: ret 1: draw 0000FF00 0000FF00
+ImageList_Draw v5: 80FF0000 00ABCDEF: normal 80FF0000 00ABCDEF
+ImageList_AddMasked CLR_DEFAULT v5: 80654321 00654321: ret 0: shown yes no
+ImageList_Read v6: 80FF8040 00ABCDEF: write 1: stored same: flags 1
+ImageList_Read v6: FF654321 00ABCDEF: write 1: stored same: flags 1
+ImageList_Replace v6: alpha to 00 alpha: ret 1: draw 0000FF00 0000FF00: flags 0
+ImageList_AddMasked CLR_DEFAULT v6: 80654321 00654321: ret 0: shown yes no

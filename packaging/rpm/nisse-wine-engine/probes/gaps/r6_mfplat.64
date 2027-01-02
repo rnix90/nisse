@@ -1,0 +1,223 @@
+MFStartup: hr 0
+MFInitMediaTypeFromVideoInfoHeader: cbBufSize=0 biSize=40 subtype=GUID_NULL: hr 0x80070057 count=0
+MFInitMediaTypeFromVideoInfoHeader: cbBufSize=87 biSize=40 subtype=GUID_NULL: hr 0x80070057 count=0
+MFInitMediaTypeFromVideoInfoHeader: cbBufSize=88 biSize=40 subtype=GUID_NULL: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader: cbBufSize=89 biSize=40 subtype=GUID_NULL: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 userdata=1:00
+MFInitMediaTypeFromVideoInfoHeader: cbBufSize=96 biSize=40 subtype=GUID_NULL: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 userdata=8:0000000000000000
+MFInitMediaTypeFromVideoInfoHeader: cbBufSize=88 biSize=0 subtype=GUID_NULL: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader: cbBufSize=88 biSize=1 subtype=GUID_NULL: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader: cbBufSize=88 biSize=39 subtype=GUID_NULL: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader: cbBufSize=88 biSize=40 subtype=GUID_NULL: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader: cbBufSize=88 biSize=41 subtype=GUID_NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: cbBufSize=88 biSize=48 subtype=GUID_NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: cbBufSize=87 biSize=39 subtype=GUID_NULL: hr 0x80070057 count=0
+MFInitMediaTypeFromVideoInfoHeader: cbBufSize=87 biSize=41 subtype=GUID_NULL: hr 0x80070057 count=0
+MFInitMediaTypeFromVideoInfoHeader: cbBufSize=88 biSize=39 subtype=GUID_NULL: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader: cbBufSize=88 biSize=41 subtype=GUID_NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: cbBufSize=88 biSize=40 subtype=NULL: hr 0 count=9 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=1:1 interlace=2 samplesize=2048 stride=-64 fixed=1 indep=1
+MFInitMediaTypeFromVideoInfoHeader: cbBufSize=88 biSize=40 subtype=RGB32: hr 0 count=9 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=1:1 interlace=2 samplesize=2048 stride=-64 fixed=1 indep=1
+MFInitMediaTypeFromVideoInfoHeader: valid then cbBufSize=87: hr 0 then 0x80070057 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader: cbBufSize=87 then valid: hr 0x80070057 then 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: cbBufSize=0 biSize=40 subtype=GUID_NULL: hr 0x80070057 count=0
+MFInitMediaTypeFromVideoInfoHeader2: cbBufSize=111 biSize=40 subtype=GUID_NULL: hr 0x80070057 count=0
+MFInitMediaTypeFromVideoInfoHeader2: cbBufSize=112 biSize=40 subtype=GUID_NULL: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: cbBufSize=113 biSize=40 subtype=GUID_NULL: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2 userdata=1:00
+MFInitMediaTypeFromVideoInfoHeader2: cbBufSize=120 biSize=40 subtype=GUID_NULL: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2 userdata=8:0000000000000000
+MFInitMediaTypeFromVideoInfoHeader2: cbBufSize=112 biSize=0 subtype=GUID_NULL: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: cbBufSize=112 biSize=1 subtype=GUID_NULL: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: cbBufSize=112 biSize=39 subtype=GUID_NULL: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: cbBufSize=112 biSize=40 subtype=GUID_NULL: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: cbBufSize=112 biSize=41 subtype=GUID_NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader2: cbBufSize=112 biSize=48 subtype=GUID_NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader2: cbBufSize=111 biSize=39 subtype=GUID_NULL: hr 0x80070057 count=0
+MFInitMediaTypeFromVideoInfoHeader2: cbBufSize=111 biSize=41 subtype=GUID_NULL: hr 0x80070057 count=0
+MFInitMediaTypeFromVideoInfoHeader2: cbBufSize=112 biSize=39 subtype=GUID_NULL: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: cbBufSize=112 biSize=41 subtype=GUID_NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader2: cbBufSize=112 biSize=40 subtype=NULL: hr 0 count=8 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 interlace=2 samplesize=2048 stride=-64 fixed=1 indep=1
+MFInitMediaTypeFromVideoInfoHeader2: cbBufSize=112 biSize=40 subtype=RGB32: hr 0 count=8 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 interlace=2 samplesize=2048 stride=-64 fixed=1 indep=1
+MFInitMediaTypeFromVideoInfoHeader2: valid then cbBufSize=111: hr 0 then 0x80070057 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: cbBufSize=111 then valid: hr 0x80070057 then 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader: base: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader: biWidth=0: hr 0 count=2 major=MFMediaType_Video sub=GUID_NULL
+MFInitMediaTypeFromVideoInfoHeader: biWidth=-16: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=4294967280:32 par=1:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader: biHeight=0: hr 0 count=2 major=MFMediaType_Video sub=GUID_NULL
+MFInitMediaTypeFromVideoInfoHeader: biHeight=-32: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader: biWidth=0 biHeight=0: hr 0 count=2 major=MFMediaType_Video sub=GUID_NULL
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=0: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=24: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader: biCompression=BI_BITFIELDS: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader: biCompression=YUY2: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader: biSizeImage=12345: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 samplesize=12345
+MFInitMediaTypeFromVideoInfoHeader: dwBitRate=678910: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 bitrate=678910
+MFInitMediaTypeFromVideoInfoHeader: dwBitErrorRate=11121314: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 biterr=11121314
+MFInitMediaTypeFromVideoInfoHeader: AvgTimePerFrame=1151617: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 rate=10000000:1151617
+MFInitMediaTypeFromVideoInfoHeader: AvgTimePerFrame=333333: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 rate=30:1
+MFInitMediaTypeFromVideoInfoHeader: rcSource=1,2,4,7: hr 0 count=8 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 panscan=1 mindisp=16:00000100000002000300000005000000 pan=16:00000100000002000300000005000000
+MFInitMediaTypeFromVideoInfoHeader: rcTarget=3,2,12,9: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader: rcSource and rcTarget: hr 0 count=8 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 panscan=1 mindisp=16:00000100000002000300000005000000 pan=16:00000100000002000300000005000000
+MFInitMediaTypeFromVideoInfoHeader: all fields set: hr 0 count=12 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 samplesize=12345 bitrate=678910 biterr=11121314 rate=10000000:1151617 panscan=1 mindisp=16:00000100000002000300000005000000 pan=16:00000100000002000300000005000000
+MFInitMediaTypeFromVideoInfoHeader: biWidth=0 biHeight=0 biBitCount=0: hr 0 count=2 major=MFMediaType_Video sub=GUID_NULL
+MFInitMediaTypeFromVideoInfoHeader: AvgTimePerFrame=1: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 rate=10000000:1
+MFInitMediaTypeFromVideoInfoHeader: AvgTimePerFrame=100000: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 rate=100:1
+MFInitMediaTypeFromVideoInfoHeader: AvgTimePerFrame=166667: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 rate=60:1
+MFInitMediaTypeFromVideoInfoHeader: AvgTimePerFrame=333333: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 rate=30:1
+MFInitMediaTypeFromVideoInfoHeader: AvgTimePerFrame=400000: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 rate=25:1
+MFInitMediaTypeFromVideoInfoHeader: AvgTimePerFrame=416667: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 rate=24:1
+MFInitMediaTypeFromVideoInfoHeader: AvgTimePerFrame=417083: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 rate=10000000:417083
+MFInitMediaTypeFromVideoInfoHeader: AvgTimePerFrame=500000: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 rate=20:1
+MFInitMediaTypeFromVideoInfoHeader: AvgTimePerFrame=1000000: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 rate=10:1
+MFInitMediaTypeFromVideoInfoHeader: AvgTimePerFrame=2000000: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 rate=5:1
+MFInitMediaTypeFromVideoInfoHeader: AvgTimePerFrame=3333333: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 rate=10000000:3333333
+MFInitMediaTypeFromVideoInfoHeader: AvgTimePerFrame=10000000: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 rate=1:1
+MFInitMediaTypeFromVideoInfoHeader: AvgTimePerFrame=20000000: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 rate=1:2
+MFInitMediaTypeFromVideoInfoHeader: AvgTimePerFrame=-1000000: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader: rcSource=1,2,1,2: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader: rcSource=1,2,4,2: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader: rcSource=1,2,1,7: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader: rcSource=0,0,4,7: hr 0 count=8 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 panscan=1 mindisp=16:00000000000000000400000007000000 pan=16:00000000000000000400000007000000
+MFInitMediaTypeFromVideoInfoHeader: rcSource=-2,-3,4,7: hr 0 count=8 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 panscan=1 mindisp=16:0000feff0000fdff060000000a000000 pan=16:0000feff0000fdff060000000a000000
+MFInitMediaTypeFromVideoInfoHeader: biSize=42: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biSize=64: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biSize=2147483688: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biSize=4294967295: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0x1: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=4
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0x2: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0x3: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=6
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0x4: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0x5: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=3
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0x8: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0x10: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0x40: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0x41: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=4
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0x80: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0x81: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=7
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0xc0: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0xc1: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=4
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0x42: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0x43: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=6
+MFInitMediaTypeFromVideoInfoHeader2: dwPictAspectRatioX=123 dwPictAspectRatioY=456: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=41:76 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwPictAspectRatioX=4 dwPictAspectRatioY=3: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=8:3 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwPictAspectRatioX=16 dwPictAspectRatioY=9: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=32:9 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: biWidth=32 biHeight=16 dwPictAspectRatioX=3 dwPictAspectRatioY=2: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=32:16 par=3:4 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwPictAspectRatioX=1 dwPictAspectRatioY=1: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=2:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwControlFlags=0x40: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwControlFlags=0x41: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwControlFlags=0x8040: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwControlFlags=0x10040: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwControlFlags=0x18040: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwControlFlags=0x20040: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwControlFlags=0x28040: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwControlFlags=0x30040: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader: AvgTimePerFrame=333667: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 rate=30000:1001
+MFInitMediaTypeFromVideoInfoHeader: AvgTimePerFrame=200200: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 rate=50000:1001
+MFInitMediaTypeFromVideoInfoHeader: AvgTimePerFrame=166833: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 rate=60000:1001
+MFInitMediaTypeFromVideoInfoHeader: AvgTimePerFrame=208333: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 rate=10000000:208333
+MFInitMediaTypeFromVideoInfoHeader: AvgTimePerFrame=33333: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 rate=10000000:33333
+MFInitMediaTypeFromVideoInfoHeader: AvgTimePerFrame=416833: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 rate=10000000:416833
+MFInitMediaTypeFromVideoInfoHeader: biHeight=-32 subtype=NULL: hr 0 count=9 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=1:1 interlace=2 samplesize=2048 stride=64 fixed=1 indep=1
+MFInitMediaTypeFromVideoInfoHeader: rcSource=4,2,1,7: hr 0 count=8 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2 panscan=1 mindisp=16:0000040000000200fdffffff05000000 pan=16:0000040000000200fdffffff05000000
+MFInitMediaTypeFromVideoInfoHeader2: base: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: biWidth=0: hr 0 count=2 major=MFMediaType_Video sub=GUID_NULL
+MFInitMediaTypeFromVideoInfoHeader2: biHeight=-32: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: biWidth=0 biHeight=0: hr 0 count=2 major=MFMediaType_Video sub=GUID_NULL
+MFInitMediaTypeFromVideoInfoHeader2: rcSource=1,2,4,7: hr 0 count=7 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2 panscan=1 mindisp=16:00000100000002000300000005000000 pan=16:00000100000002000300000005000000
+MFInitMediaTypeFromVideoInfoHeader2: rcTarget=3,2,12,9: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwBitRate=678910: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2 bitrate=678910
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=1: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=4
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=2: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=4: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0x20: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0x40: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwPictAspectRatioX=123: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwPictAspectRatioX=3 dwPictAspectRatioY=2: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=3:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwPictAspectRatioY=456: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwControlFlags=1: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwControlFlags=0x8000: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwCopyProtectFlags=1: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: all v2 fields set: hr 0 count=7 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=3:1 interlace=2 bitrate=678910 rate=10000000:1151617
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0x7: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=5
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0x85: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=3
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0x45: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=3
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0xc5: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=3
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0x83: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=7
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0xb: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=6
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0x21: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=4
+MFInitMediaTypeFromVideoInfoHeader2: dwInterlaceFlags=0x25: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=3
+MFInitMediaTypeFromVideoInfoHeader2: dwControlFlags=0x80: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwControlFlags=0x8080: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2 yuv=1
+MFInitMediaTypeFromVideoInfoHeader2: dwControlFlags=0x10080: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2 yuv=2
+MFInitMediaTypeFromVideoInfoHeader2: dwControlFlags=0x18080: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2 yuv=3
+MFInitMediaTypeFromVideoInfoHeader2: dwControlFlags=0x20080: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2 yuv=4
+MFInitMediaTypeFromVideoInfoHeader2: dwControlFlags=0x12080: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2 yuv=2 range=2
+MFInitMediaTypeFromVideoInfoHeader2: dwControlFlags=0x11080: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2 yuv=2 range=1
+MFInitMediaTypeFromVideoInfoHeader2: dwControlFlags=0x10040: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwControlFlags=0x8000: hr 0 count=4 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: dwControlFlags=0x13080: hr 0 count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 interlace=2 yuv=2 range=3
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=0 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=1 subtype=NULL: hr 0 count=9 major=MFMediaType_Video sub={00000076-0000-0010-800000aa00389b71} frame=16:32 par=1:1 interlace=2 samplesize=128 stride=-4 fixed=1 indep=1
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=2 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=3 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=4 subtype=NULL: hr 0 count=9 major=MFMediaType_Video sub={78785034-0000-0010-800000aa00389b71} frame=16:32 par=1:1 interlace=2 samplesize=256 stride=-8 fixed=1 indep=1
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=5 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=6 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=7 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=8 subtype=NULL: hr 0 count=9 major=MFMediaType_Video sub={00000029-0000-0010-800000aa00389b71} frame=16:32 par=1:1 interlace=2 samplesize=512 stride=-16 fixed=1 indep=1
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=9 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=10 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=11 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=12 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=13 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=14 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=15 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=16 subtype=NULL: hr 0 count=9 major=MFMediaType_Video sub={00000018-0000-0010-800000aa00389b71} frame=16:32 par=1:1 interlace=2 samplesize=1024 stride=-32 fixed=1 indep=1
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=17 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=18 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=19 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=20 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=21 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=22 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=23 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=24 subtype=NULL: hr 0 count=9 major=MFMediaType_Video sub={00000014-0000-0010-800000aa00389b71} frame=16:32 par=1:1 interlace=2 samplesize=1536 stride=-48 fixed=1 indep=1
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=25 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=26 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=27 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=28 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=29 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=30 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=31 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=32 subtype=NULL: hr 0 count=9 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=1:1 interlace=2 samplesize=2048 stride=-64 fixed=1 indep=1
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=33 subtype=NULL: hr 0x80070057 count=1 major=MFMediaType_Video
+MFInitMediaTypeFromVideoInfoHeader: biBitCount=32 subtype=GUID_NULL: hr 0 count=5 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=1:1 interlace=2
+MFInitMediaTypeFromVideoInfoHeader2: biBitCount=8 subtype=NULL: hr 0 count=8 major=MFMediaType_Video sub={00000029-0000-0010-800000aa00389b71} frame=16:32 interlace=2 samplesize=512 stride=-16 fixed=1 indep=1
+MFInitMediaTypeFromVideoInfoHeader2: biBitCount=32 subtype=NULL: hr 0 count=8 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 interlace=2 samplesize=2048 stride=-64 fixed=1 indep=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: cbHeader=0 biSize=40 subtype=NULL: hr 0x80070057 out=null
+MFCreateVideoMediaTypeFromVideoInfoHeader: cbHeader=87 biSize=40 subtype=NULL: hr 0x80070057 out=null
+MFCreateVideoMediaTypeFromVideoInfoHeader: cbHeader=88 biSize=40 subtype=NULL: hr 0 out=set count=10 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=3:2 interlace=2 drm=1 samplesize=2048 stride=-64 fixed=1 indep=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: cbHeader=89 biSize=40 subtype=NULL: hr 0 out=set count=11 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=3:2 interlace=2 drm=1 samplesize=2048 stride=-64 fixed=1 indep=1 userdata=1:00
+MFCreateVideoMediaTypeFromVideoInfoHeader: cbHeader=88 biSize=0 subtype=NULL: hr 0 out=set count=10 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=3:2 interlace=2 drm=1 samplesize=2048 stride=-64 fixed=1 indep=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: cbHeader=88 biSize=1 subtype=NULL: hr 0 out=set count=10 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=3:2 interlace=2 drm=1 samplesize=2048 stride=-64 fixed=1 indep=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: cbHeader=88 biSize=39 subtype=NULL: hr 0 out=set count=10 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=3:2 interlace=2 drm=1 samplesize=2048 stride=-64 fixed=1 indep=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: cbHeader=88 biSize=40 subtype=NULL: hr 0 out=set count=10 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=3:2 interlace=2 drm=1 samplesize=2048 stride=-64 fixed=1 indep=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: cbHeader=88 biSize=41 subtype=NULL: hr 0x80070057 out=null
+MFCreateVideoMediaTypeFromVideoInfoHeader: interlace=0: hr 0 out=set count=10 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=3:2 interlace=2 drm=1 samplesize=2048 stride=-64 fixed=1 indep=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: interlace=2: hr 0 out=set count=10 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=3:2 interlace=2 drm=1 samplesize=2048 stride=-64 fixed=1 indep=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: interlace=3: hr 0 out=set count=10 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=3:2 interlace=3 drm=1 samplesize=2048 stride=-64 fixed=1 indep=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: interlace=7: hr 0 out=set count=10 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=3:2 interlace=7 drm=1 samplesize=2048 stride=-64 fixed=1 indep=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: interlace=8: hr 0 out=set count=10 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=3:2 interlace=8 drm=1 samplesize=2048 stride=-64 fixed=1 indep=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: flags=0: hr 0 out=set count=9 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=3:2 interlace=2 samplesize=2048 stride=-64 fixed=1 indep=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: flags=32: hr 0 out=set count=10 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=3:2 interlace=2 drm=1 samplesize=2048 stride=-64 fixed=1 indep=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: flags=2: hr 0 out=set count=10 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=3:2 interlace=2 samplesize=2048 stride=-64 fixed=1 indep=1 pad=2
+MFCreateVideoMediaTypeFromVideoInfoHeader: pixelAspectRatio=3:2: hr 0 out=set count=10 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=3:2 interlace=2 drm=1 samplesize=2048 stride=-64 fixed=1 indep=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: pixelAspectRatio=0:0: hr 0 out=set count=10 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=1:1 interlace=2 drm=1 samplesize=2048 stride=-64 fixed=1 indep=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: pixelAspectRatio=1:0: hr 0 out=set count=10 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=1:1 interlace=2 drm=1 samplesize=2048 stride=-64 fixed=1 indep=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: pixelAspectRatio=1:1: hr 0 out=set count=10 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=1:1 interlace=2 drm=1 samplesize=2048 stride=-64 fixed=1 indep=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: subtype=GUID_NULL: hr 0 out=set count=6 major=MFMediaType_Video sub=GUID_NULL frame=16:32 par=3:2 interlace=2 drm=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: subtype=RGB32: hr 0 out=set count=10 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=3:2 interlace=2 drm=1 samplesize=2048 stride=-64 fixed=1 indep=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: biHeight=-32: hr 0 out=set count=10 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=3:2 interlace=2 drm=1 samplesize=2048 stride=64 fixed=1 indep=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: biWidth=0: hr 0 out=set count=7 major=MFMediaType_Video sub=MFVideoFormat_RGB32 par=3:2 interlace=2 drm=1 fixed=1 indep=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: biBitCount=24: hr 0 out=set count=10 major=MFMediaType_Video sub={00000014-0000-0010-800000aa00389b71} frame=16:32 par=3:2 interlace=2 drm=1 samplesize=1536 stride=-48 fixed=1 indep=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: biBitCount=0: hr 0x80070057 out=null
+MFCreateVideoMediaTypeFromVideoInfoHeader: biSizeImage=12345: hr 0 out=set count=10 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=3:2 interlace=2 drm=1 samplesize=12345 stride=-64 fixed=1 indep=1
+MFCreateVideoMediaTypeFromVideoInfoHeader: cbHeader=87 biSize=39: hr 0x80070057 out=null
+MFCreateVideoMediaTypeFromVideoInfoHeader: pixelAspectRatio=0:0 flags=0: hr 0 out=set count=9 major=MFMediaType_Video sub=MFVideoFormat_RGB32 frame=16:32 par=1:1 interlace=2 samplesize=2048 stride=-64 fixed=1 indep=1

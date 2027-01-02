@@ -1,0 +1,57 @@
+no server: InitNew 00000000 running 0
+no server: Update 80040154 running 0
+no server: Update again 80040154 running 0
+no server: IsUpToDate 80040005
+no server: Close 00000000 running 0
+server starts: 0
+server: InitNew 00000000 running 0
+   server: created
+   server: InitNew
+   server: Update
+   server: Close 0
+server: Update 00000000 running 0
+   server: created
+   server: Load
+   server: Update
+   server: Close 0
+server: Update again 00000000 running 0
+server: IsUpToDate 80040005
+server: Close 00000000 running 0
+server that is running: InitNew 00000000 running 0
+   server: created
+   server: InitNew
+server that is running: Run 00000000 running 1
+   server: Update
+server that is running: Update 00000000 running 1
+   server: Update
+server that is running: Update again 00000000 running 1
+   server: IsUpToDate
+server that is running: IsUpToDate 00000000
+   server: Close 1
+server that is running: Close 00000000 running 0
+server that fails: InitNew 00000000 running 0
+   server: created
+   server: InitNew
+   server: Update
+   server: Close 0
+server that fails: Update 80070005 running 0
+   server: created
+   server: InitNew
+   server: Update
+   server: Close 0
+server that fails: Update again 80070005 running 0
+server that fails: IsUpToDate 80040005
+server that fails: Close 00000000 running 0
+server that is running and fails: InitNew 00000000 running 0
+   server: created
+   server: InitNew
+server that is running and fails: Run 00000000 running 1
+   server: Update
+server that is running and fails: Update 80070005 running 1
+   server: Update
+server that is running and fails: Update again 80070005 running 1
+   server: IsUpToDate
+server that is running and fails: IsUpToDate 00000000
+   server: Close 1
+server that is running and fails: Close 00000000 running 0
+server ends: 0

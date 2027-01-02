@@ -1,0 +1,109 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: mf: A resolved topology has its status and every source and sink.
+
+The loader notes that it succeeded, copies sources and sinks that are not connected, and lets a sink keep the type it was connected with. Resetting the preferred type of an input is allowed.
+
+Test: probes/gaps/r6_topology.c, with the answers of Windows.
+---
+diff --git a/dlls/mf/tests/topology.c b/dlls/mf/tests/topology.c
+index 6487cd9..3f0db2f 100644
+--- a/dlls/mf/tests/topology.c
++++ b/dlls/mf/tests/topology.c
+@@ -3443,16 +3443,13 @@ static void test_topology_loader(void)
+                     + !!(test->flags & LOADER_SET_XVP_FOR_PLAYBACK);
+             hr = IMFTopology_GetCount(full_topology, &count);
+             ok(hr == S_OK, "Failed to get attribute count, hr %#lx.\n", hr);
+-            todo_wine
+             ok(count == expected_count, "Unexpected count %u.\n", count);
+ 
+             value = 0xdeadbeef;
+             hr = IMFTopology_GetUINT32(full_topology, &MF_TOPOLOGY_RESOLUTION_STATUS, &value);
+-todo_wine {
+             ok(hr == S_OK, "Failed to get attribute, hr %#lx.\n", hr);
+             ok(value == (expect_optional_rejected ? MF_OPTIONAL_NODE_REJECTED_MEDIA_TYPE : MF_TOPOLOGY_RESOLUTION_SUCCEEDED),
+                     "Unexpected value %#x.\n", value);
+-}
+             count = 2 + !!test_transform + test->optional_mft_count - test->expect_optional_mft_rejected[0] - test->expect_optional_mft_rejected[1];
+             if (!IsEqualGUID(&test->decoder_class, &GUID_NULL))
+                 count++;
+diff --git a/dlls/mf/topology.c b/dlls/mf/topology.c
+index 70e91fd..d112a04 100644
+--- a/dlls/mf/topology.c
++++ b/dlls/mf/topology.c
+@@ -1685,6 +1685,8 @@ static HRESULT WINAPI topology_node_CloneFrom(IMFTopologyNode *iface, IMFTopolog
+                 IMFTopologyNode_SetInputPrefType(iface, i, mediatype);
+                 IMFMediaType_Release(mediatype);
+             }
++            else
++                IMFTopologyNode_SetInputPrefType(iface, i, NULL); /* keep the input stream without a type */
+         }
+     }
+ 
+diff --git a/dlls/mf/topology_loader.c b/dlls/mf/topology_loader.c
+index a07249c..1b3690b 100644
+--- a/dlls/mf/topology_loader.c
++++ b/dlls/mf/topology_loader.c
+@@ -488,7 +488,14 @@ static HRESULT topology_branch_connect_with_type(IMFTopology *topology, struct t
+     }
+ 
+     TRACE("Connecting branch %s with type %s.\n", debugstr_topology_branch(branch), debugstr_media_type(type));
+-    return IMFTopologyNode_ConnectOutput(branch->up.node, branch->up.stream, branch->down.node, branch->down.stream);
++    if (FAILED(hr = IMFTopologyNode_ConnectOutput(branch->up.node, branch->up.stream, branch->down.node,
++            branch->down.stream)))
++        return hr;
++
++    /* A sink keeps the type it was connected with as its preferred input type. */
++    if (topology_node_get_type(branch->down.node) == MF_TOPOLOGY_OUTPUT_NODE)
++        hr = IMFTopologyNode_SetInputPrefType(branch->down.node, branch->down.stream, type);
++    return hr;
+ }
+ 
+ static HRESULT topology_branch_connect(IMFTopology *topology, enum connect_method method_mask,
+@@ -1126,7 +1133,7 @@ static HRESULT clone_topology(IMFTopology *input_topology, IMFCollection *source
+         IMFTopology **output_topology)
+ {
+     BOOL has_source = FALSE;
+-    IMFTopologyNode *node;
++    IMFTopologyNode *node, *clone;
+     IMFStreamSink *sink;
+     HRESULT hr = S_OK;
+     IUnknown *object;
+@@ -1146,7 +1153,7 @@ static HRESULT clone_topology(IMFTopology *input_topology, IMFCollection *source
+                 if (SUCCEEDED(IMFTopologyNode_GetUINT32(node, &MF_TOPONODE_CONNECT_METHOD, &method))
+                         && (method & MF_CONNECT_AS_OPTIONAL))
+                     hr = MF_E_TOPO_UNSUPPORTED;
+-                else if (SUCCEEDED(hr = IMFTopologyNode_GetObject(node, &object)))
++                else if (SUCCEEDED(IMFTopologyNode_GetObject(node, &object)))
+                 {
+                     if (FAILED(IUnknown_QueryInterface(object, &IID_IMFStreamSink, (void **)&sink)))
+                         hr = MF_E_TOPO_SINK_ACTIVATES_UNSUPPORTED;
+@@ -1154,10 +1161,16 @@ static HRESULT clone_topology(IMFTopology *input_topology, IMFCollection *source
+                         IMFStreamSink_Release(sink);
+                     IUnknown_Release(object);
+                 }
++                /* Sinks are part of the resolved topology even when nothing connects to them. */
++                if (SUCCEEDED(hr) && SUCCEEDED(hr = topology_clone_node(*output_topology, node, &clone)))
++                    IMFTopologyNode_Release(clone);
+                 break;
+             case MF_TOPOLOGY_SOURCESTREAM_NODE:
+                 if (SUCCEEDED(hr = IMFTopologyNode_GetItem(node, &MF_TOPONODE_STREAM_DESCRIPTOR, NULL)))
+                     hr = IMFCollection_AddElement(sources, (IUnknown *)node);
++                /* Sources are part of the resolved topology even when nothing connects from them. */
++                if (SUCCEEDED(hr) && SUCCEEDED(hr = topology_clone_node(*output_topology, node, &clone)))
++                    IMFTopologyNode_Release(clone);
+                 has_source = TRUE;
+                 break;
+             default:
+@@ -1206,6 +1219,12 @@ static HRESULT WINAPI topology_loader_Load(IMFTopoLoader *iface, IMFTopology *in
+     else
+     {
+         topology_loader_resolve_complete(output_topology);
++        if (FAILED(hr = IMFTopology_SetUINT32(output_topology, &MF_TOPOLOGY_RESOLUTION_STATUS,
++                MF_TOPOLOGY_RESOLUTION_SUCCEEDED)))
++        {
++            IMFTopology_Release(output_topology);
++            goto done;
++        }
+         *ret_topology = output_topology;
+     }
+ 

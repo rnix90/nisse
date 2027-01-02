@@ -1,0 +1,107 @@
+GetTypeComp hr=0x00000000
+== A: ITypeComp::BindType with GUID-named and other types of stdole2
+BindType a01 GUID ti+tc: hr=0x00000000 ti=yes name=GUID tc=null
+BindType a02 GUID ti only: hr=0x80070057 ti=unchanged tc=not-asked
+BindType a03 GUID tc only: hr=0x80070057 ti=not-asked tc=unchanged
+BindType a04 GUID no outs: hr=0x80070057 ti=not-asked tc=not-asked
+BindType a05 name NULL: hr=0x80070057 ti=unchanged tc=unchanged
+BindType a06 hash 0: hr=0x00000000 ti=yes name=GUID tc=null
+BindType a07 guid hash of guid: hr=0x00000000 ti=yes name=GUID tc=null
+BindType a08 guid hash of GUID: hr=0x00000000 ti=yes name=GUID tc=null
+BindType a09 GUID hash of guid: hr=0x00000000 ti=yes name=GUID tc=null
+BindType a10 Guid: hr=0x00000000 ti=yes name=GUID tc=null
+BindType a11 GUI: hr=0x00000000 ti=null tc=null
+BindType a12 GUIDX: hr=0x00000000 ti=null tc=null
+BindType a13 empty name: hr=0x00000000 ti=null tc=null
+BindType a14 GUID trailing space: hr=0x00000000 ti=null tc=null
+BindType a15 IFont: hr=0x00000000 ti=yes name=IFont tc=null
+BindType a16 ifont: hr=0x00000000 ti=yes name=IFont tc=null
+BindType a17 StdFont: hr=0x00000000 ti=yes name=StdFont tc=null
+BindType a18 NoSuchName: hr=0x00000000 ti=null tc=null
+BindType a19 guid hash 0: hr=0x00000000 ti=yes name=GUID tc=null
+BindType a20 GUID after failed call: hr=0x00000000 ti=yes name=GUID tc=null
+FindName f01 GUID count1 ti memid: hr=0x00000000 count=1 memid=-1 ti=yes name=GUID buf=GUID
+FindName f02 guid count1 ti memid: hr=0x00000000 count=1 memid=-1 ti=yes name=GUID buf=GUID
+FindName f03 GUID count0: hr=0x00000000 count=0 memid=77 ti=unchanged buf=GUID
+FindName f04 GUID count2: hr=0x00000000 count=1 memid=-1 ti=yes name=GUID buf=GUID
+FindName f05 guid count2: hr=0x00000000 count=1 memid=-1 ti=yes name=GUID buf=GUID
+FindName f06 GUID no ti: hr=0x80070057 count=1 memid=77 ti=not-asked buf=GUID
+FindName f07 GUID no memid: hr=0x80070057 count=1 memid=not-asked ti=unchanged buf=GUID
+FindName f08 GUID no count: hr=0x80070057 count=not-asked memid=77 ti=unchanged buf=GUID
+FindName f09 GUID nothing asked: hr=0x80070057 count=not-asked memid=not-asked ti=not-asked buf=GUID
+FindName f10 guid nothing asked: hr=0x80070057 count=not-asked memid=not-asked ti=not-asked buf=guid
+FindName f11 IFont: hr=0x00000000 count=1 memid=-1 ti=yes name=IFont buf=IFont
+FindName f12 ifont: hr=0x00000000 count=1 memid=-1 ti=yes name=IFont buf=IFont
+FindName f13 StdFont: hr=0x00000000 count=1 memid=-1 ti=yes name=StdFont buf=StdFont
+FindName f14 stdfont: hr=0x00000000 count=1 memid=-1 ti=yes name=StdFont buf=StdFont
+FindName f15 NoSuchName: hr=0x00000000 count=0 memid=77 ti=unchanged buf=NoSuchName
+FindName f16 GUID count5: hr=0x00000000 count=1 memid=-1 ti=yes name=GUID buf=GUID
+== B: ITypeInfo::GetRefTypeInfo on a reference, refcounts and identity
+b01 dual iface href -2: owner_refs=1 href=-2 hr1=0x00000000 ti1=yes refs_ti1=2 kind=4 cFuncs=8 released refs_owner=2
+b02 dual iface href impl0: owner_refs=1 href=3 hr1=0x00000000 ti1=yes refs_ti1=3 kind=3 cFuncs=4 released refs_owner=1
+b03 dual iface href -1: owner_refs=1 href=-1 hr1=0x80070057 ti1=no refs_owner=1
+b04 dual iface href -2 twice: owner_refs=1 href=-2 hr1=0x00000000 ti1=yes refs_ti1=2 kind=4 cFuncs=8 released refs_owner=2
+b04 dual iface href -2 twice: second hr2=0x00000000 ti2=yes same=1 refs_ti2=3 refs_owner=3
+b05 dual iface href -2 twice released: owner_refs=1 href=-2 hr1=0x00000000 ti1=yes refs_ti1=2 kind=4 cFuncs=8 released refs_owner=2
+b05 dual iface href -2 twice released: second hr2=0x00000000 ti2=yes refs_ti2=2 refs_owner=2
+b06 dual iface impl0 twice: owner_refs=1 href=3 hr1=0x00000000 ti1=yes refs_ti1=7 kind=3 cFuncs=4 released refs_owner=1
+b06 dual iface impl0 twice: second hr2=0x00000000 ti2=yes same=1 refs_ti2=8 refs_owner=1
+b07 dual iface reloaded href -2: owner_refs=1 href=-2 hr1=0x00000000 ti1=yes refs_ti1=2 kind=3 cFuncs=1 released refs_owner=2
+b08 dual iface reloaded href -2 twice: owner_refs=1 href=-2 hr1=0x00000000 ti1=yes refs_ti1=2 kind=3 cFuncs=1 released refs_owner=2
+b08 dual iface reloaded href -2 twice: second hr2=0x00000000 ti2=yes same=1 refs_ti2=3 refs_owner=3
+b09 dual iface reloaded impl0: owner_refs=1 href=1 hr1=0x00000000 ti1=yes refs_ti1=10 kind=3 cFuncs=4 released refs_owner=1
+b10 dispatch kind impl0: owner_refs=1 href=1 hr1=0x00000000 ti1=yes refs_ti1=11 kind=3 cFuncs=4 released refs_owner=1
+b11 dispatch kind impl0 twice: owner_refs=1 href=1 hr1=0x00000000 ti1=yes refs_ti1=12 kind=3 cFuncs=4 released refs_owner=1
+b11 dispatch kind impl0 twice: second hr2=0x00000000 ti2=yes same=1 refs_ti2=13 refs_owner=1
+b12 dispatch kind reloaded impl0: owner_refs=1 href=1 hr1=0x00000000 ti1=yes refs_ti1=13 kind=3 cFuncs=4 released refs_owner=1
+b13 IDispatch iface impl0: owner_refs=1 href=3 hr1=0x00000000 ti1=yes refs_ti1=14 kind=3 cFuncs=4 released refs_owner=1
+b14 IDispatch iface impl0 twice: owner_refs=1 href=3 hr1=0x00000000 ti1=yes refs_ti1=15 kind=3 cFuncs=4 released refs_owner=1
+b14 IDispatch iface impl0 twice: second hr2=0x00000000 ti2=yes same=1 refs_ti2=16 refs_owner=1
+b15 IDispatch iface impl0 twice released: owner_refs=1 href=3 hr1=0x00000000 ti1=yes refs_ti1=16 kind=3 cFuncs=4 released refs_owner=1
+b15 IDispatch iface impl0 twice released: second hr2=0x00000000 ti2=yes refs_ti2=16 refs_owner=1
+b16 IUnknown iface href -1: owner_refs=1 href=-1 hr1=0x80070057 ti1=no refs_owner=1
+b17 IUnknown iface impl0: owner_refs=1 href=3 hr1=0x00000000 ti1=yes refs_ti1=3 kind=3 cFuncs=3 released refs_owner=1
+b18 IUnknown iface impl0 reloaded: owner_refs=1 href=3 hr1=0x00000000 ti1=yes refs_ti1=4 kind=3 cFuncs=3 released refs_owner=1
+b18 IUnknown iface impl0 reloaded: second hr2=0x00000000 ti2=yes same=1 refs_ti2=5 refs_owner=1
+b19 IUnknown iface href -1: owner_refs=1 href=-1 hr1=0x80070057 ti1=no refs_owner=1
+b20 dual iface reloaded href -2 twice released: owner_refs=1 href=-2 hr1=0x00000000 ti1=yes refs_ti1=2 kind=3 cFuncs=1 released refs_owner=2
+b20 dual iface reloaded href -2 twice released: second hr2=0x00000000 ti2=yes refs_ti2=2 refs_owner=2
+b21 dispatch kind impl0 twice: owner_refs=1 href=1 hr1=0x00000000 ti1=yes refs_ti1=18 kind=3 cFuncs=4 released refs_owner=1
+b21 dispatch kind impl0 twice: second hr2=0x00000000 ti2=yes same=1 refs_ti2=19 refs_owner=1
+b22 IUnknown iface impl0 twice: owner_refs=1 href=3 hr1=0x00000000 ti1=yes refs_ti1=6 kind=3 cFuncs=3 released refs_owner=1
+b22 IUnknown iface impl0 twice: second hr2=0x00000000 ti2=yes same=1 refs_ti2=7 refs_owner=1
+== C: sizes and offsets of interfaces and dispatches by base and function count
+c01 iface base=none n=0: typekind=3 cFuncs=0 cVars=0 cImplTypes=0 cbSizeInstance=4 cbSizeVft=0 cbAlignment=4 wTypeFlags=0x0
+c02 iface base=none n=1: typekind=3 cFuncs=1 cVars=0 cImplTypes=0 cbSizeInstance=4 cbSizeVft=4 cbAlignment=4 wTypeFlags=0x0 func0_oVft=0 invkind=1 cParams=0
+c03 iface base=none n=2: typekind=3 cFuncs=2 cVars=0 cImplTypes=0 cbSizeInstance=4 cbSizeVft=8 cbAlignment=4 wTypeFlags=0x0 func0_oVft=0 invkind=1 cParams=0 func1_oVft=4 invkind=1 cParams=0
+c04 iface base=none n=3: typekind=3 cFuncs=3 cVars=0 cImplTypes=0 cbSizeInstance=4 cbSizeVft=12 cbAlignment=4 wTypeFlags=0x0 func0_oVft=0 invkind=1 cParams=0 func2_oVft=8 invkind=1 cParams=0
+c05 iface base=none n=8: typekind=3 cFuncs=8 cVars=0 cImplTypes=0 cbSizeInstance=4 cbSizeVft=32 cbAlignment=4 wTypeFlags=0x0 func0_oVft=0 invkind=1 cParams=0 func7_oVft=28 invkind=1 cParams=0
+c06 iface base=IUnknown n=0: typekind=3 cFuncs=0 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=12 cbAlignment=4 wTypeFlags=0x0
+c07 iface base=IUnknown n=1: typekind=3 cFuncs=1 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=16 cbAlignment=4 wTypeFlags=0x0 func0_oVft=12 invkind=1 cParams=0
+c08 iface base=IUnknown n=2: typekind=3 cFuncs=2 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=20 cbAlignment=4 wTypeFlags=0x0 func0_oVft=12 invkind=1 cParams=0 func1_oVft=16 invkind=1 cParams=0
+c09 iface base=IUnknown n=3: typekind=3 cFuncs=3 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=24 cbAlignment=4 wTypeFlags=0x0 func0_oVft=12 invkind=1 cParams=0 func2_oVft=20 invkind=1 cParams=0
+c10 iface base=IUnknown n=8: typekind=3 cFuncs=8 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=44 cbAlignment=4 wTypeFlags=0x0 func0_oVft=12 invkind=1 cParams=0 func7_oVft=40 invkind=1 cParams=0
+c11 iface base=IDispatch n=0: typekind=3 cFuncs=0 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=28 cbAlignment=4 wTypeFlags=0x1000
+c12 iface base=IDispatch n=1: typekind=3 cFuncs=1 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=32 cbAlignment=4 wTypeFlags=0x1000 func0_oVft=28 invkind=1 cParams=0
+c13 iface base=IDispatch n=2: typekind=3 cFuncs=2 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=36 cbAlignment=4 wTypeFlags=0x1000 func0_oVft=28 invkind=1 cParams=0 func1_oVft=32 invkind=1 cParams=0
+c14 iface base=IDispatch n=8: typekind=3 cFuncs=8 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=60 cbAlignment=4 wTypeFlags=0x1000 func0_oVft=28 invkind=1 cParams=0 func7_oVft=56 invkind=1 cParams=0
+c15 iface base=IUnknown n=1 PROPERTYGET: typekind=3 cFuncs=1 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=16 cbAlignment=4 wTypeFlags=0x0 func0_oVft=12 invkind=2 cParams=0
+c16 iface base=IUnknown n=1 PROPERTYPUT: typekind=3 cFuncs=1 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=16 cbAlignment=4 wTypeFlags=0x0 func0_oVft=12 invkind=4 cParams=1
+c17 iface base=IUnknown n=1 PROPERTYPUTREF: typekind=3 cFuncs=1 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=16 cbAlignment=4 wTypeFlags=0x0 func0_oVft=12 invkind=8 cParams=1
+c18 iface base=none n=1 PROPERTYPUT: typekind=3 cFuncs=1 cVars=0 cImplTypes=0 cbSizeInstance=4 cbSizeVft=4 cbAlignment=4 wTypeFlags=0x0 func0_oVft=0 invkind=4 cParams=1
+c19 dispatch base=none n=1: typekind=4 cFuncs=1 cVars=0 cImplTypes=0 cbSizeInstance=4 cbSizeVft=28 cbAlignment=4 wTypeFlags=0x1000 func0_oVft=0 invkind=1 cParams=0
+c20 dispatch base=IDispatch n=1: typekind=4 cFuncs=1 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=28 cbAlignment=4 wTypeFlags=0x1000 func0_oVft=0 invkind=1 cParams=0
+c21 dispatch base=IDispatch n=8: typekind=4 cFuncs=8 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=28 cbAlignment=4 wTypeFlags=0x1000 func0_oVft=0 invkind=1 cParams=0 func7_oVft=0 invkind=1 cParams=0
+c22 dual base=IDispatch n=1: typekind=3 cFuncs=1 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=32 cbAlignment=4 wTypeFlags=0x1040 func0_oVft=28 invkind=1 cParams=0
+c23 dual base=IDispatch n=2: typekind=3 cFuncs=2 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=36 cbAlignment=4 wTypeFlags=0x1040 func0_oVft=28 invkind=1 cParams=0 func1_oVft=32 invkind=1 cParams=0
+c24 dual base=IDispatch n=8: typekind=3 cFuncs=8 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=60 cbAlignment=4 wTypeFlags=0x1040 func0_oVft=28 invkind=1 cParams=0 func7_oVft=56 invkind=1 cParams=0
+c25 dual base=IDispatch n=3 reloaded: typekind=4 cFuncs=10 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=28 cbAlignment=4 wTypeFlags=0x1040 func0_oVft=0 invkind=1 cParams=2 func2_oVft=8 invkind=1 cParams=0
+c26 iface base=IUnknown n=2 reloaded: typekind=3 cFuncs=2 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=20 cbAlignment=4 wTypeFlags=0x0 func0_oVft=12 invkind=1 cParams=0 func1_oVft=16 invkind=1 cParams=0
+c27 iface base=none n=3 reloaded: typekind=3 cFuncs=3 cVars=0 cImplTypes=0 cbSizeInstance=4 cbSizeVft=12 cbAlignment=4 wTypeFlags=0x0 func0_oVft=0 invkind=1 cParams=0 func2_oVft=8 invkind=1 cParams=0
+c28 iface base=IDispatch n=2 reloaded: typekind=3 cFuncs=2 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=36 cbAlignment=4 wTypeFlags=0x1000 func0_oVft=28 invkind=1 cParams=0 func1_oVft=32 invkind=1 cParams=0
+c29 dispatch base=IDispatch n=2 reloaded: typekind=4 cFuncs=2 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=28 cbAlignment=4 wTypeFlags=0x1000 func0_oVft=0 invkind=1 cParams=0 func1_oVft=0 invkind=1 cParams=0
+c30 iface base=IUnknown n=0 reloaded: typekind=3 cFuncs=0 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=12 cbAlignment=4 wTypeFlags=0x0
+c31 iface base=none n=0 reloaded: typekind=3 cFuncs=0 cVars=0 cImplTypes=0 cbSizeInstance=4 cbSizeVft=0 cbAlignment=4 wTypeFlags=0x0
+c32 dual base=IDispatch n=0: typekind=3 cFuncs=0 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=28 cbAlignment=4 wTypeFlags=0x1040
+c33 dual base=IDispatch n=1 reloaded: typekind=4 cFuncs=8 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=28 cbAlignment=4 wTypeFlags=0x1040 func0_oVft=0 invkind=1 cParams=2
+c34 dual base=IDispatch n=0 reloaded: typekind=4 cFuncs=7 cVars=0 cImplTypes=1 cbSizeInstance=4 cbSizeVft=28 cbAlignment=4 wTypeFlags=0x1040

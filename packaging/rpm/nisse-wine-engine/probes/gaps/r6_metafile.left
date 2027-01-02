@@ -1,0 +1,30 @@
+GdipGraphicsClear: color=ffffff00: draw 0: hemf 0: G21
+GdipFillRectangleI: solid rect=10,10,20,20: draw 0: hemf 0: G21
+GdipGraphicsClear: color=ffffff00: draw 0: hemf 0: G0e
+GdipFillRectangleI: solid rect=10,10,20,20: draw 0: hemf 0: G0e
+GdipDrawRectangleI: pen width=1.0 rect=10,10,20,20: draw 0: hemf 0: G21
+GdipFillEllipseI: solid rect=10,10,20,20: draw 0: hemf 0: G21
+GdipDrawLineI: pen width=1.0 from=10,10 to=60,60: draw 0: hemf 0: G21
+GdipFillPolygonI: solid points=3: draw 0: hemf 0: G21
+GdipDrawPath: pen width=1.0 path=triangle: draw 0: hemf 0: G21
+GdipFillPath: solid path=triangle: draw 0: hemf 0: G21
+GdipDrawImageRectI: bitmap 30x30 rect=10,10,20,20: draw 0: hemf 0: G21
+GdipDrawImageRectI: metafile 50x50 rect=10,10,20,20: draw 0: hemf 0: G21
+GdipFillRegion: solid region=10,10,20,20: draw 0: hemf 0: G21
+GdipDrawArcI: pen width=1.0 rect=10,10,20,20 sweep=90: draw 0: hemf 0: G21
+GdipScaleWorldTransform: scale=2.0 then solid rect=10,10,20,20: draw 0: hemf 0: G21
+pair GdipFillRectangleI: first solid rect=10,10,20,20; second the same: draw 0: hemf 0: G21
+pair GdipGraphicsClear: first color=ffffff00; second GdipFillRectangleI: draw 0: hemf 0: G21
+GdipDrawRectangleI: pen width=1.0 rect=10,10,20,20: draw 6
+GdipFillEllipseI: solid rect=10,10,20,20: draw 6
+GdipDrawLineI: pen width=1.0 from=10,10 to=60,60: draw 6
+GdipFillPolygonI: solid points=3: draw 6
+GdipDrawPath: pen width=1.0 path=triangle: draw 6
+GdipFillPath: solid path=triangle: draw 6
+GdipDrawImageRectI: bitmap 30x30 rect=10,10,20,20: draw 6
+GdipDrawImageRectI: metafile 50x50 rect=10,10,20,20: draw 6
+GdipFillRegion: solid region=10,10,20,20: draw 0: hemf 0: G0e
+GdipDrawArcI: pen width=1.0 rect=10,10,20,20 sweep=90: draw 6
+GdipScaleWorldTransform: scale=2.0 then solid rect=10,10,20,20: draw 0: hemf 0: G0e
+pair GdipFillRectangleI: first solid rect=10,10,20,20; second the same: draw 0: hemf 0: G0e
+pair GdipGraphicsClear: first color=ffffff00; second GdipFillRectangleI: draw 0: hemf 0: G0e

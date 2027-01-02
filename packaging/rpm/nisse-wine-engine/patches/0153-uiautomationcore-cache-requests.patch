@@ -1,0 +1,200 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: uiautomationcore: Cache requests keep what they are told, and a window without a root provider is no crash.
+
+A cache request accepts every tree scope and both element modes, refuses others without losing the last one, and keeps the patterns that were added. A window that answers WM_GETOBJECT without a provider gets the providers of the library. The descriptions of the library's own providers read as on Windows. Not done: the provider of the non-client area, annotations and caching of children.
+
+Test: probes/gaps/r6_uia.c, with the answers of Windows.
+---
+diff --git a/dlls/uiautomationcore/tests/uiautomation.c b/dlls/uiautomationcore/tests/uiautomation.c
+index 5a00158..e74ccf2 100644
+--- a/dlls/uiautomationcore/tests/uiautomation.c
++++ b/dlls/uiautomationcore/tests/uiautomation.c
+@@ -13186,12 +13186,12 @@ static void test_CUIAutomation_cache_request_iface(IUIAutomation *uia_iface)
+ 
+     /* Now set it to TreeScope_Children. */
+     hr = IUIAutomationCacheRequest_put_TreeScope(cache_req, TreeScope_Children);
+-    todo_wine ok(hr == S_OK, "Unexpected hr %#lx.\n", hr);
++    ok(hr == S_OK, "Unexpected hr %#lx.\n", hr);
+ 
+     scope = 0;
+     hr = IUIAutomationCacheRequest_get_TreeScope(cache_req, &scope);
+     ok(hr == S_OK, "Unexpected hr %#lx.\n", hr);
+-    todo_wine ok(scope == TreeScope_Children, "Unexpected scope %#x\n", scope);
++    ok(scope == TreeScope_Children, "Unexpected scope %#x\n", scope);
+ 
+     /*
+      * TreeFilter tests.
+@@ -13278,12 +13278,12 @@ static void test_CUIAutomation_cache_request_iface(IUIAutomation *uia_iface)
+     ok(hr == E_INVALIDARG, "Unexpected hr %#lx.\n", hr);
+ 
+     hr = IUIAutomationCacheRequest_put_AutomationElementMode(cache_req, AutomationElementMode_None);
+-    todo_wine ok(hr == S_OK, "Unexpected hr %#lx.\n", hr);
++    ok(hr == S_OK, "Unexpected hr %#lx.\n", hr);
+ 
+     elem_mode = 0;
+     hr = IUIAutomationCacheRequest_get_AutomationElementMode(cache_req, &elem_mode);
+     ok(hr == S_OK, "Unexpected hr %#lx.\n", hr);
+-    todo_wine ok(elem_mode == AutomationElementMode_None, "Unexpected element mode %#x\n", elem_mode);
++    ok(elem_mode == AutomationElementMode_None, "Unexpected element mode %#x\n", elem_mode);
+ 
+     /*
+      * AddProperty tests.
+diff --git a/dlls/uiautomationcore/uia_com_client.c b/dlls/uiautomationcore/uia_com_client.c
+index 43b16db..da87a05 100644
+--- a/dlls/uiautomationcore/uia_com_client.c
++++ b/dlls/uiautomationcore/uia_com_client.c
+@@ -635,6 +635,10 @@ struct uia_cache_request {
+     int *prop_ids;
+     int prop_ids_count;
+     SIZE_T prop_ids_arr_size;
++
++    int *pattern_ids;
++    int pattern_ids_count;
++    SIZE_T pattern_ids_arr_size;
+ };
+ 
+ static inline struct uia_cache_request *impl_from_IUIAutomationCacheRequest(IUIAutomationCacheRequest *iface)
+@@ -674,6 +678,7 @@ static ULONG WINAPI uia_cache_request_Release(IUIAutomationCacheRequest *iface)
+     {
+         IUIAutomationCondition_Release(uia_cache_request->view_condition);
+         free(uia_cache_request->prop_ids);
++        free(uia_cache_request->pattern_ids);
+         free(uia_cache_request);
+     }
+ 
+@@ -713,14 +718,74 @@ static HRESULT WINAPI uia_cache_request_AddProperty(IUIAutomationCacheRequest *i
+ 
+ static HRESULT WINAPI uia_cache_request_AddPattern(IUIAutomationCacheRequest *iface, PATTERNID pattern_id)
+ {
+-    FIXME("%p, %d: stub\n", iface, pattern_id);
+-    return E_NOTIMPL;
++    struct uia_cache_request *uia_cache_request = impl_from_IUIAutomationCacheRequest(iface);
++    const struct uia_pattern_info *pattern_info = uia_pattern_info_from_id(pattern_id);
++    int i;
++
++    TRACE("%p, %d\n", iface, pattern_id);
++
++    if (!pattern_info)
++        return E_INVALIDARG;
++
++    /* Don't add a duplicate pattern to the cache request. */
++    for (i = 0; i < uia_cache_request->pattern_ids_count; i++)
++    {
++        if (uia_cache_request->pattern_ids[i] == pattern_id)
++            return S_OK;
++    }
++
++    if (!uia_array_reserve((void **)&uia_cache_request->pattern_ids, &uia_cache_request->pattern_ids_arr_size,
++                uia_cache_request->pattern_ids_count + 1, sizeof(*uia_cache_request->pattern_ids)))
++        return E_OUTOFMEMORY;
++
++    uia_cache_request->pattern_ids[uia_cache_request->pattern_ids_count] = pattern_id;
++    uia_cache_request->pattern_ids_count++;
++
++    uia_cache_request->cache_req.pPatterns = uia_cache_request->pattern_ids;
++    uia_cache_request->cache_req.cPatterns = uia_cache_request->pattern_ids_count;
++
++    return S_OK;
+ }
+ 
++static HRESULT create_uia_cache_request_iface(IUIAutomationCacheRequest **out_cache_req);
++
+ static HRESULT WINAPI uia_cache_request_Clone(IUIAutomationCacheRequest *iface, IUIAutomationCacheRequest **out_req)
+ {
+-    FIXME("%p, %p: stub\n", iface, out_req);
+-    return E_NOTIMPL;
++    struct uia_cache_request *uia_cache_request = impl_from_IUIAutomationCacheRequest(iface);
++    IUIAutomationCacheRequest *clone;
++    HRESULT hr;
++    int i;
++
++    TRACE("%p, %p\n", iface, out_req);
++
++    if (!out_req)
++        return E_POINTER;
++
++    *out_req = NULL;
++    hr = create_uia_cache_request_iface(&clone);
++    if (FAILED(hr))
++        return hr;
++
++    /* Copy every setting through the interface, so the clone owns its own arrays. */
++    hr = IUIAutomationCacheRequest_put_TreeScope(clone, uia_cache_request->cache_req.Scope);
++    if (SUCCEEDED(hr))
++        hr = IUIAutomationCacheRequest_put_AutomationElementMode(clone,
++                uia_cache_request->cache_req.automationElementMode);
++    if (SUCCEEDED(hr))
++        hr = IUIAutomationCacheRequest_put_TreeFilter(clone, uia_cache_request->view_condition);
++    for (i = 0; SUCCEEDED(hr) && i < uia_cache_request->prop_ids_count; i++)
++        hr = IUIAutomationCacheRequest_AddProperty(clone, uia_cache_request->prop_ids[i]);
++    for (i = 0; SUCCEEDED(hr) && i < uia_cache_request->pattern_ids_count; i++)
++        hr = IUIAutomationCacheRequest_AddPattern(clone, uia_cache_request->pattern_ids[i]);
++
++    if (FAILED(hr))
++    {
++        IUIAutomationCacheRequest_Release(clone);
++        return hr;
++    }
++
++    *out_req = clone;
++    return S_OK;
+ }
+ 
+ static HRESULT WINAPI uia_cache_request_get_TreeScope(IUIAutomationCacheRequest *iface, enum TreeScope *scope)
+@@ -746,12 +811,6 @@ static HRESULT WINAPI uia_cache_request_put_TreeScope(IUIAutomationCacheRequest
+     if (!scope || (scope & ~TreeScope_Subtree))
+         return E_INVALIDARG;
+ 
+-    if ((scope & TreeScope_Children) || (scope & TreeScope_Descendants))
+-    {
+-        FIXME("Unimplemented TreeScope %#x\n", scope);
+-        return E_NOTIMPL;
+-    }
+-
+     uia_cache_request->cache_req.Scope = scope;
+ 
+     return S_OK;
+@@ -822,10 +881,7 @@ static HRESULT WINAPI uia_cache_request_put_AutomationElementMode(IUIAutomationC
+         return E_INVALIDARG;
+ 
+     if (mode == AutomationElementMode_None)
+-    {
+         FIXME("AutomationElementMode_None unsupported\n");
+-        return E_NOTIMPL;
+-    }
+ 
+     uia_cache_request->cache_req.automationElementMode = mode;
+ 
+diff --git a/dlls/uiautomationcore/uia_provider.c b/dlls/uiautomationcore/uia_provider.c
+index aa930e7..4d29ee1 100644
+--- a/dlls/uiautomationcore/uia_provider.c
++++ b/dlls/uiautomationcore/uia_provider.c
+@@ -668,7 +668,7 @@ HRESULT WINAPI msaa_provider_GetPropertyValue(IRawElementProviderSimple *iface,
+     {
+     case UIA_ProviderDescriptionPropertyId:
+         V_VT(ret_val) = VT_BSTR;
+-        V_BSTR(ret_val) = SysAllocString(L"Wine: MSAA Proxy");
++        V_BSTR(ret_val) = SysAllocString(L"MSAA Proxy");
+         break;
+ 
+     case UIA_ControlTypePropertyId:
+@@ -1669,7 +1669,7 @@ static HRESULT WINAPI base_hwnd_provider_GetPropertyValue(IRawElementProviderSim
+     {
+     case UIA_ProviderDescriptionPropertyId:
+         V_VT(ret_val) = VT_BSTR;
+-        V_BSTR(ret_val) = SysAllocString(L"Wine: HWND Proxy");
++        V_BSTR(ret_val) = SysAllocString(L"HWND Proxy");
+         break;
+ 
+     case UIA_NativeWindowHandlePropertyId:
+@@ -2278,6 +2278,10 @@ LRESULT WINAPI UiaReturnRawElementProvider(HWND hwnd, WPARAM wparam,
+         return 0;
+     }
+ 
++    /* No provider to return, so the window gets no root provider. */
++    if (!elprov)
++        return 0;
++
+     hr = create_uia_node_from_elprov(elprov, &node, FALSE, 0);
+     if (FAILED(hr))
+     {

@@ -1,0 +1,48 @@
+GdipGetDC: type 4, order 0, calls 1: 0: records 1 4001 4004 21 4c 22 4002 e: 0
+GdipGetDC: type 4, order 0, calls 2: 0: records 1 4001 4004 2b 4002 e: 0
+GdipGetDC: type 4, order 0, calls 3: 0: records 1 4001 4004 21 4c 22 2b 4002 e: 0
+GdipGetDC: type 4, order 1, calls 1: 0: records 1 4001 400a 4004 21 4c 22 21 62 4c 22 4002 e: 0
+GdipGetDC: type 4, order 1, calls 2: 0: records 1 4001 400a 4004 2b 21 62 4c 22 4002 e: 0
+GdipGetDC: type 4, order 1, calls 3: 0: records 1 4001 400a 4004 21 4c 22 2b 21 62 4c 22 4002 e: 0
+GdipGetDC: type 4, order 2, calls 1: 0: records 1 4001 4004 21 4c 22 400a 4002 e: 0
+GdipGetDC: type 4, order 2, calls 2: 0: records 1 4001 4004 2b 400a 4002 e: 0
+GdipGetDC: type 4, order 2, calls 3: 0: records 1 4001 4004 21 4c 22 2b 400a 4002 e: 0
+GdipGetDC: type 4, order 3, calls 1: 0: records 1 4001 400a 4004 21 4c 22 400a 4002 e: 0
+GdipGetDC: type 4, order 3, calls 2: 0: records 1 4001 400a 4004 2b 400a 4002 e: 0
+GdipGetDC: type 4, order 3, calls 3: 0: records 1 4001 400a 4004 21 4c 22 2b 400a 4002 e: 0
+GdipGetDC: type 4, order 4, calls 1: 0: records 1 4001 4004 21 4c 22 4004 21 4c 22 4002 e: 0
+GdipGetDC: type 4, order 4, calls 2: 0: records 1 4001 4004 2b 4004 2b 4002 e: 0
+GdipGetDC: type 4, order 4, calls 3: 0: records 1 4001 4004 21 4c 22 2b 4004 21 4c 22 2b 4002 e: 0
+GdipGetDC: type 4, order 5, calls 1: 0: records 1 4001 400a 4004 21 4c 22 4004 21 4c 22 21 62 4c 22 4002 e: 0
+GdipGetDC: type 4, order 5, calls 2: 0: records 1 4001 400a 4004 2b 4004 2b 21 62 4c 22 4002 e: 0
+GdipGetDC: type 4, order 5, calls 3: 0: records 1 4001 400a 4004 21 4c 22 2b 4004 21 4c 22 2b 21 62 4c 22 4002 e: 0
+GdipGetDC: type 4, order 6, calls 1: 0: records 1 4001 4004 21 4c 22 400a 4004 21 4c 22 21 62 4c 22 4002 e: 0
+GdipGetDC: type 4, order 6, calls 2: 0: records 1 4001 4004 2b 400a 4004 2b 21 62 4c 22 4002 e: 0
+GdipGetDC: type 4, order 6, calls 3: 0: records 1 4001 4004 21 4c 22 2b 400a 4004 21 4c 22 2b 21 62 4c 22 4002 e: 0
+GdipGetDC: type 4, order 7, calls 1: 0: records 1 4001 400a 4004 21 4c 22 400a 4004 21 4c 22 21 62 4c 22 4002 e: 0
+GdipGetDC: type 4, order 7, calls 2: 0: records 1 4001 400a 4004 2b 400a 4004 2b 21 62 4c 22 4002 e: 0
+GdipGetDC: type 4, order 7, calls 3: 0: records 1 4001 400a 4004 21 4c 22 2b 400a 4004 21 4c 22 2b 21 62 4c 22 4002 e: 0
+GdipGetDC: type 5, order 0, calls 1: 0: records 1 4001 4004 21 4c 22 4002 e: 0
+GdipGetDC: type 5, order 0, calls 2: 0: records 1 4001 4004 2b 4002 e: 0
+GdipGetDC: type 5, order 0, calls 3: 0: records 1 4001 4004 21 4c 22 2b 4002 e: 0
+GdipGetDC: type 5, order 1, calls 1: 0: records 1 4001 400a 4004 21 4c 22 21 62 4c 22 4002 e: 0
+GdipGetDC: type 5, order 1, calls 2: 0: records 1 4001 400a 4004 2b 21 62 4c 22 4002 e: 0
+GdipGetDC: type 5, order 1, calls 3: 0: records 1 4001 400a 4004 21 4c 22 2b 21 62 4c 22 4002 e: 0
+GdipGetDC: type 5, order 2, calls 1: 0: records 1 4001 4004 21 4c 22 400a 4002 e: 0
+GdipGetDC: type 5, order 2, calls 2: 0: records 1 4001 4004 2b 400a 4002 e: 0
+GdipGetDC: type 5, order 2, calls 3: 0: records 1 4001 4004 21 4c 22 2b 400a 4002 e: 0
+GdipGetDC: type 5, order 3, calls 1: 0: records 1 4001 400a 4004 21 4c 22 400a 4002 e: 0
+GdipGetDC: type 5, order 3, calls 2: 0: records 1 4001 400a 4004 2b 400a 4002 e: 0
+GdipGetDC: type 5, order 3, calls 3: 0: records 1 4001 400a 4004 21 4c 22 2b 400a 4002 e: 0
+GdipGetDC: type 5, order 4, calls 1: 0: records 1 4001 4004 21 4c 22 4004 21 4c 22 4002 e: 0
+GdipGetDC: type 5, order 4, calls 2: 0: records 1 4001 4004 2b 4004 2b 4002 e: 0
+GdipGetDC: type 5, order 4, calls 3: 0: records 1 4001 4004 21 4c 22 2b 4004 21 4c 22 2b 4002 e: 0
+GdipGetDC: type 5, order 5, calls 1: 0: records 1 4001 400a 4004 21 4c 22 4004 21 4c 22 21 62 4c 22 4002 e: 0
+GdipGetDC: type 5, order 5, calls 2: 0: records 1 4001 400a 4004 2b 4004 2b 21 62 4c 22 4002 e: 0
+GdipGetDC: type 5, order 5, calls 3: 0: records 1 4001 400a 4004 21 4c 22 2b 4004 21 4c 22 2b 21 62 4c 22 4002 e: 0
+GdipGetDC: type 5, order 6, calls 1: 0: records 1 4001 4004 21 4c 22 400a 4004 21 4c 22 21 62 4c 22 4002 e: 0
+GdipGetDC: type 5, order 6, calls 2: 0: records 1 4001 4004 2b 400a 4004 2b 21 62 4c 22 4002 e: 0
+GdipGetDC: type 5, order 6, calls 3: 0: records 1 4001 4004 21 4c 22 2b 400a 4004 21 4c 22 2b 21 62 4c 22 4002 e: 0
+GdipGetDC: type 5, order 7, calls 1: 0: records 1 4001 400a 4004 21 4c 22 400a 4004 21 4c 22 21 62 4c 22 4002 e: 0
+GdipGetDC: type 5, order 7, calls 2: 0: records 1 4001 400a 4004 2b 400a 4004 2b 21 62 4c 22 4002 e: 0
+GdipGetDC: type 5, order 7, calls 3: 0: records 1 4001 400a 4004 21 4c 22 2b 400a 4004 21 4c 22 2b 21 62 4c 22 4002 e: 0

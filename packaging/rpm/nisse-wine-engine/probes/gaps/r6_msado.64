@@ -1,0 +1,73 @@
+Stream.Position: text 4 units written: in=10: hr=00000000: size=10: pos=10
+Stream.Position: text 4 units written: in=11: hr=80070057: size=10: pos=10
+Stream.Position: text 4 units written: in=50: hr=80070057: size=10: pos=10
+Stream.Position: binary 4 units written: in=3: hr=00000000: size=4: pos=3
+Stream.Position: binary 4 units written: in=4: hr=00000000: size=4: pos=4
+Stream.Position: binary 4 units written: in=5: hr=80070057: size=4: pos=4
+Stream.Position: binary 4 units written: in=50: hr=80070057: size=4: pos=4
+Stream.Position: text 4 units written+read: in=10: hr=00000000: size=10: pos=10
+Stream.Position: text 4 units written+read: in=11: hr=80070057: size=10: pos=10
+Stream.Position: text 4 units written+read: in=50: hr=80070057: size=10: pos=10
+Stream.Position: binary 4 units written+read: in=5: hr=80070057: size=4: pos=4
+Stream.Position: binary 4 units written+read: in=50: hr=80070057: size=4: pos=4
+Stream.Position: text 10 units written: in=22: hr=00000000: size=22: pos=22
+Stream.Position: text 10 units written: in=23: hr=80070057: size=22: pos=22
+Stream.Position: text 10 units written: in=50: hr=80070057: size=22: pos=22
+Stream.Position: binary 10 units written: in=-1: hr=800a0bb9: size=10: pos=10
+Stream.Position: binary 10 units written: in=11: hr=80070057: size=10: pos=10
+Stream.Position: binary 10 units written: in=50: hr=80070057: size=10: pos=10
+Stream.Position: text 4 units written+eos: in=50: hr=80070057: size=10: pos=10
+Stream.Position: text 4 units written+closed: in=50: hr=800a0e78: size=-: pos=-
+Stream.Position: binary 0 units empty: in=50: hr=80070057: size=0: pos=0
+Stream.Position: text 0 units empty: in=50: hr=80070057: size=0: pos=0
+Stream.Position: text 4 units wine-text-seq: in=50: hr=80070057: size=10: pos=6
+Stream.Position: text 4 units wine-text-seq: in=11: hr=80070057: size=10: pos=6
+Stream.Position: text 4 units written: in=11: hr=80070057: size=10: pos=10
+Stream.Position: text 4 units written: in=50: hr=80070057: size=10: pos=10
+Stream.Position: binary 4 units written+read: in=50: hr=80070057: size=4: pos=4
+Stream.Position: binary 4 units written: in=5: hr=80070057: size=4: pos=4
+Stream.Position: text 4 units empty: in=50: hr=80070057: size=0: pos=0
+Stream.Position: binary 0 units empty: in=50: hr=80070057: size=0: pos=0
+Recordset.Filter: closed: empty: open=00000000: hr=800a0bb9: Filter=0: RecordCount hr=800a0e78 count=-
+Recordset.Filter: closed: 'field = 1': open=00000000: hr=00000000: Filter="field = 1": RecordCount hr=800a0e78 count=-
+Recordset.Filter: closed: 'field1 = 1': open=00000000: hr=00000000: Filter="field1 = 1": RecordCount hr=800a0e78 count=-
+Recordset.Filter: closed: NULL string: open=00000000: hr=00000000: Filter=0: RecordCount hr=800a0e78 count=-
+Recordset.Filter: closed: I4 0: open=00000000: hr=00000000: Filter=0: RecordCount hr=800a0e78 count=-
+Recordset.Filter: closed: I4 1: open=00000000: hr=800a0e78: Filter=0: RecordCount hr=800a0e78 count=-
+Recordset.Filter: closed: I2 0: open=00000000: hr=00000000: Filter=0: RecordCount hr=800a0e78 count=-
+Recordset.Filter: closed: VT_NULL: open=00000000: hr=800a0bb9: Filter=0: RecordCount hr=800a0e78 count=-
+Recordset.Filter: closed: missing: open=00000000: hr=8002000e: Filter=0: RecordCount hr=800a0e78 count=-
+Recordset.Filter: open: empty: open=00000000: hr=800a0bb9: Filter=0: RecordCount hr=00000000 count=0
+Recordset.Filter: open: 'field = 1': open=00000000: hr=00000000: Filter="field = 1": RecordCount hr=00000000 count=0
+Recordset.Filter: open: 'field1 = 1': open=00000000: hr=800a0cc1: Filter=0: RecordCount hr=00000000 count=0
+Recordset.Filter: open: NULL string: open=00000000: hr=00000000: Filter=0: RecordCount hr=00000000 count=0
+Recordset.Filter: open: I4 0: open=00000000: hr=00000000: Filter=0: RecordCount hr=00000000 count=0
+Recordset.Filter: open: I4 1: open=00000000: hr=00000000: Filter=1: RecordCount hr=00000000 count=0
+Recordset.Filter: open: I2 0: open=00000000: hr=00000000: Filter=0: RecordCount hr=00000000 count=0
+Recordset.Filter: open: VT_NULL: open=00000000: hr=800a0bb9: Filter=0: RecordCount hr=00000000 count=0
+Recordset.Filter: open: missing: open=00000000: hr=8002000e: Filter=0: RecordCount hr=00000000 count=0
+Recordset.Filter: closed no fields: 'field = 1': open=00000000: hr=00000000: Filter="field = 1": RecordCount hr=800a0e78 count=-
+Recordset.Filter: closed two puts: open=00000000: first=00000000: second=00000000: Filter hr=00000000 value="field1 = 1": RecordCount hr=800a0e78 count=-
+Recordset.Filter: open two puts: open=00000000: first=00000000: second=800a0cc1: Filter hr=00000000 value="field = 1": RecordCount hr=00000000 count=0
+Recordset.Filter: put then open: open=00000000: first=00000000: second=00000000: Filter hr=00000000 value="field = 1": RecordCount hr=00000000 count=0
+Connection.ConnectionString: Provider=MSDASQL.1;...: hr=00000000: Provider hr=00000000 "MSDASQL.1": ConnectionString hr=00000000 "Provider=MSDASQL.1;Persist Security Info=False;Data Source=wine_test"
+Connection.ConnectionString: Provider=MSDASQL;...: hr=00000000: Provider hr=00000000 "MSDASQL": ConnectionString hr=00000000 "Provider=MSDASQL;Data Source=wine_test"
+Connection.ConnectionString: provider= lowercase: hr=00000000: Provider hr=00000000 "MSDASQL.1": ConnectionString hr=00000000 "provider=MSDASQL.1;Data Source=wine_test"
+Connection.ConnectionString: spaces: hr=00000000: Provider hr=00000000 "MSDASQL": ConnectionString hr=00000000 " Provider = MSDASQL.1 ;Data Source=wine_test"
+Connection.ConnectionString: Provider last: hr=00000000: Provider hr=00000000 "MSDASQL.1": ConnectionString hr=00000000 "Data Source=wine_test;Provider=MSDASQL.1"
+Connection.ConnectionString: no Provider key: hr=00000000: Provider hr=00000000 "MSDASQL": ConnectionString hr=00000000 "Data Source=wine_test"
+Connection.ConnectionString: trailing semicolon: hr=00000000: Provider hr=00000000 "MSDASQL.1": ConnectionString hr=00000000 "Provider=MSDASQL.1;Persist Security Info=False;Data Source=wine_test;"
+Connection.ConnectionString: empty: hr=00000000: Provider hr=00000000 "MSDASQL": ConnectionString hr=00000000 ""
+Connection.ConnectionString: NULL: hr=00000000: Provider hr=00000000 "MSDASQL": ConnectionString hr=00000000 NULL
+Connection.ConnectionString: Provider = value (spaces): hr=00000000: Provider hr=00000000 "MSDASQL": ConnectionString hr=00000000 "Provider = MSDASQL.1;Data Source=wine_test"
+Connection.ConnectionString: value trailing space: hr=00000000: Provider hr=00000000 "MSDASQL.1 ": ConnectionString hr=00000000 "Provider=MSDASQL.1 ;Data Source=wine_test"
+Connection.ConnectionString: key leading space: hr=00000000: Provider hr=00000000 "MSDASQL": ConnectionString hr=00000000 " Provider=MSDASQL.1;Data Source=wine_test"
+Connection.ConnectionString: Provider empty value: hr=800a0bb9: Provider hr=00000000 "MSDASQL": ConnectionString hr=00000000 "Provider=;Data Source=wine_test"
+Connection.ConnectionString: Provider twice: hr=800a0c94: Provider hr=00000000 "MSDASQL.1": ConnectionString hr=00000000 "Provider=MSDASQL.1;Provider=MSDASQL;Data Source=wine_test"
+Connection.Provider: MSDASQL.1 alone: pre=00000000: hr=00000000: Provider hr=00000000 "MSDASQL.1": ConnectionString hr=00000000 NULL
+Connection.Provider: MSDASQL alone: pre=00000000: hr=00000000: Provider hr=00000000 "MSDASQL": ConnectionString hr=00000000 NULL
+Connection.Provider: after string, MSDASQL: pre=00000000: hr=00000000: Provider hr=00000000 "MSDASQL": ConnectionString hr=00000000 "Provider=MSDASQL.1;Persist Security Info=False;Data Source=wine_test"
+Connection.Open: no trailing ;, missing arg: put=00000000: open=80004005: ConnectionString hr=00000000 "Provider=MSDASQL.1;Persist Security Info=False;Data Source=wine_test;": State hr=00000000 0
+Connection.Open: trailing ;, missing arg: put=00000000: open=80004005: ConnectionString hr=00000000 "Provider=MSDASQL.1;Persist Security Info=False;Data Source=wine_test;": State hr=00000000 0
+Connection.Open: no ;, arg with ;: put=00000000: open=80004005: ConnectionString hr=00000000 "Provider=MSDASQL.1;Persist Security Info=False;Data Source=wine_test;": State hr=00000000 0
+Connection.Open: arg replaces string: put=00000000: open=80004005: ConnectionString hr=00000000 "Provider=MSDASQL.1;Persist Security Info=False;Data Source=wine_test;": State hr=00000000 0

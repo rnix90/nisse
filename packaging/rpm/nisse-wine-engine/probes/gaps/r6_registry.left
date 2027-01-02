@@ -1,0 +1,6 @@
+RegGetValueA: el buf=40
+RegGetValueA: el buf=41 RT_REG_SZ
+RegGetValueA: ey buf=80
+RegGetValueA: ey buf=81
+RegGetValueA: el buf=41 type
+RegQueryInfoKeyA: null

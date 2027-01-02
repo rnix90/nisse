@@ -1,0 +1,374 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: kernelbase: Sizes that registry functions report are those of Windows.
+
+RegGetValue reports for text with variables the room that the stored and the expanded text need, RegQueryInfoKey the size of the security descriptor and the class by the rules for short buffers, RegEnumKeyExA the part of a class that fits, and RegGetKeySecurity leaves the size alone when it succeeds. Not done: what is left in a buffer that was too small.
+
+Test: probes/gaps/r6_registry.c, with the answers of Windows.
+---
+diff --git a/dlls/advapi32/tests/registry.c b/dlls/advapi32/tests/registry.c
+index 83e7772..53e4c1b 100644
+--- a/dlls/advapi32/tests/registry.c
++++ b/dlls/advapi32/tests/registry.c
+@@ -941,7 +941,7 @@ static void test_get_value(void)
+     buf[0] = 0; type = 0xdeadbeef; size = sizeof(buf);
+     ret = pRegGetValueA(hkey_main, NULL, "TP1_EXP_SZ", RRF_RT_REG_SZ, &type, buf, &size);
+     ok(ret == ERROR_SUCCESS, "ret=%ld\n", ret);
+-    todo_wine ok(size == strlen(sTestpath1)+1,
++    ok(size == strlen(sTestpath1)+1,
+        "strlen(expanded)=%d, strlen(sTestpath1)=%d, size=%ld\n", lstrlenA(expanded), lstrlenA(sTestpath1), size);
+     ok(type == REG_SZ, "type=%ld\n", type);
+     ok(!strcmp(expanded, buf), "expanded=\"%s\" buf=\"%s\"\n", expanded, buf);
+@@ -967,7 +967,7 @@ static void test_get_value(void)
+     size = 0xbadbeef;
+     ret = pRegGetValueA(hkey_main, NULL, "TP1_EXP_SZ", RRF_RT_REG_EXPAND_SZ|RRF_NOEXPAND, NULL, NULL, &size);
+     ok(ret == ERROR_SUCCESS, "ret=%ld\n", ret);
+-    todo_wine ok(size == strlen(sTestpath1)+2, "strlen(sTestpath1)=%d size=%ld\n", lstrlenA(sTestpath1), size);
++    ok(size == strlen(sTestpath1)+2, "strlen(sTestpath1)=%d size=%ld\n", lstrlenA(sTestpath1), size);
+ 
+     /* Query REG_EXPAND_SZ using RRF_RT_REG_SZ|RRF_NOEXPAND (type mismatch) */
+     ret = pRegGetValueA(hkey_main, NULL, "TP1_EXP_SZ", RRF_RT_REG_SZ|RRF_NOEXPAND, NULL, NULL, NULL);
+@@ -982,7 +982,7 @@ static void test_get_value(void)
+     buf[0] = 0; type = 0xdeadbeef; size = sizeof(buf);
+     ret = pRegGetValueA(hkey_main, NULL, "TP1_EXP_SZ", RRF_RT_ANY, &type, buf, &size);
+     ok(ret == ERROR_SUCCESS, "ret=%ld\n", ret);
+-    todo_wine ok(size == strlen(sTestpath1)+1,
++    ok(size == strlen(sTestpath1)+1,
+         "strlen(expanded)=%d, strlen(sTestpath1)=%d, size=%ld\n", lstrlenA(expanded), lstrlenA(sTestpath1), size);
+     ok(type == REG_SZ, "type=%ld\n", type);
+     ok(!strcmp(expanded, buf), "expanded=\"%s\" buf=\"%s\"\n", expanded, buf);
+@@ -1966,7 +1966,7 @@ static void test_reg_query_info(void)
+     ok(values == 0, "values = %lu\n", values);
+     ok(maxvaluenamelen == 0, "maxvaluenamelen = %lu\n", maxvaluenamelen);
+     ok(maxvaluelen == 0, "maxvaluelen = %lu\n", maxvaluelen);
+-    todo_wine ok(sdlen != 0, "sdlen = %lu\n", sdlen);
++    ok(sdlen != 0, "sdlen = %lu\n", sdlen);
+     ok(lastwrite.dwLowDateTime != 0, "lastwrite.dwLowDateTime = %lu\n", lastwrite.dwLowDateTime);
+     ok(lastwrite.dwHighDateTime != 0, "lastwrite.dwHighDateTime = %lu\n", lastwrite.dwHighDateTime);
+ 
+@@ -1980,7 +1980,7 @@ static void test_reg_query_info(void)
+     ok(values == 0, "values = %lu\n", values);
+     ok(maxvaluenamelen == 0, "maxvaluenamelen = %lu\n", maxvaluenamelen);
+     ok(maxvaluelen == 0, "maxvaluelen = %lu\n", maxvaluelen);
+-    todo_wine ok(sdlen != 0, "sdlen = %lu\n", sdlen);
++    ok(sdlen != 0, "sdlen = %lu\n", sdlen);
+     ok(lastwrite.dwLowDateTime != 0, "lastwrite.dwLowDateTime = %lu\n", lastwrite.dwLowDateTime);
+     ok(lastwrite.dwHighDateTime != 0, "lastwrite.dwHighDateTime = %lu\n", lastwrite.dwHighDateTime);
+ 
+@@ -2001,7 +2001,7 @@ static void test_reg_query_info(void)
+     ok(values == 1, "values = %lu\n", values);
+     ok(maxvaluenamelen == 0, "maxvaluenamelen = %lu\n", maxvaluenamelen);
+     ok(maxvaluelen == sizeof("data") * sizeof(WCHAR), "maxvaluelen = %lu\n", maxvaluelen);
+-    todo_wine ok(sdlen != 0, "sdlen = %lu\n", sdlen);
++    ok(sdlen != 0, "sdlen = %lu\n", sdlen);
+     ok(lastwrite.dwLowDateTime != 0, "lastwrite.dwLowDateTime = %lu\n", lastwrite.dwLowDateTime);
+     ok(lastwrite.dwHighDateTime != 0, "lastwrite.dwHighDateTime = %lu\n", lastwrite.dwHighDateTime);
+ 
+@@ -2015,7 +2015,7 @@ static void test_reg_query_info(void)
+     ok(values == 1, "values = %lu\n", values);
+     ok(maxvaluenamelen == 0, "maxvaluenamelen = %lu\n", maxvaluenamelen);
+     ok(maxvaluelen == sizeof("data") * sizeof(WCHAR), "maxvaluelen = %lu\n", maxvaluelen);
+-    todo_wine ok(sdlen != 0, "sdlen = %lu\n", sdlen);
++    ok(sdlen != 0, "sdlen = %lu\n", sdlen);
+     ok(lastwrite.dwLowDateTime != 0, "lastwrite.dwLowDateTime = %lu\n", lastwrite.dwLowDateTime);
+     ok(lastwrite.dwHighDateTime != 0, "lastwrite.dwHighDateTime = %lu\n", lastwrite.dwHighDateTime);
+ 
+@@ -2045,7 +2045,7 @@ static void test_reg_query_info(void)
+     classlen = 0;
+     ret = RegQueryInfoKeyA(subkey, classbuffer, &classlen, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+     ok(ret == ERROR_SUCCESS, "ret = %ld\n", ret);
+-    todo_wine ok(classlen == 0, "classlen = %lu\n", classlen);
++    ok(classlen == 0, "classlen = %lu\n", classlen);
+     memset(expectbuffer, 0x55, sizeof(expectbuffer));
+     ok(!memcmp(classbuffer, expectbuffer, sizeof(classbuffer)), "classbuffer was modified\n");
+ 
+@@ -2053,7 +2053,7 @@ static void test_reg_query_info(void)
+     classlen = 0;
+     ret = RegQueryInfoKeyW(subkey, classbufferW, &classlen, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+     ok(ret == ERROR_SUCCESS, "ret = %ld\n", ret);
+-    todo_wine ok(classlen == 0, "classlen = %lu\n", classlen);
++    ok(classlen == 0, "classlen = %lu\n", classlen);
+     memset(expectbufferW, 0x55, sizeof(expectbufferW));
+     ok(!memcmp(classbufferW, expectbufferW, sizeof(classbufferW)), "classbufferW was modified\n");
+ 
+diff --git a/dlls/kernelbase/registry.c b/dlls/kernelbase/registry.c
+index 6393cfd..f0edabf 100644
+--- a/dlls/kernelbase/registry.c
++++ b/dlls/kernelbase/registry.c
+@@ -900,7 +900,16 @@ LSTATUS WINAPI RegEnumKeyExA( HKEY hkey, DWORD index, LPSTR name, LPDWORD name_l
+         if (ft) *ft = *(FILETIME *)&info->LastWriteTime;
+ 
+         if (len >= *name_len || (class && class_len && (cls_len >= *class_len)))
++        {
+             status = STATUS_BUFFER_OVERFLOW;
++            /* a class that does not fit is copied up to the buffer, with a NUL */
++            if (len < *name_len && class && class_len && *class_len)
++            {
++                RtlUnicodeToMultiByteN( class, *class_len - 1, NULL,
++                                        (WCHAR *)(buf_ptr + info->ClassOffset), info->ClassLength );
++                class[*class_len - 1] = 0;
++            }
++        }
+         else
+         {
+             *name_len = len;
+@@ -925,6 +934,27 @@ LSTATUS WINAPI RegEnumKeyExA( HKEY hkey, DWORD index, LPSTR name, LPDWORD name_l
+ }
+ 
+ 
++/* Size of the owner, group and DACL of a key; zero without READ_CONTROL */
++static NTSTATUS get_key_sd_size( HKEY hkey, DWORD *size )
++{
++    DWORD needed = 0;
++    NTSTATUS status;
++
++    status = NtQuerySecurityObject( hkey, OWNER_SECURITY_INFORMATION | GROUP_SECURITY_INFORMATION |
++                                    DACL_SECURITY_INFORMATION, NULL, 0, &needed );
++    if (status == STATUS_BUFFER_TOO_SMALL)
++    {
++        *size = needed;
++        return STATUS_SUCCESS;
++    }
++    if (status == STATUS_ACCESS_DENIED)
++    {
++        *size = 0;
++        return STATUS_SUCCESS;
++    }
++    return status;
++}
++
+ /******************************************************************************
+  * RegQueryInfoKeyW   (kernelbase.@)
+  *
+@@ -987,19 +1017,38 @@ LSTATUS WINAPI RegQueryInfoKeyW( HKEY hkey, LPWSTR class, LPDWORD class_len, LPD
+ 
+         if (status) goto done;
+ 
+-        if (class_len && (info->ClassLength/sizeof(WCHAR) + 1 > *class_len))
++        if (*class_len < info->ClassLength / sizeof(WCHAR))
++        {
++            /* a short buffer gets the full length and nothing is copied */
++            status = STATUS_BUFFER_OVERFLOW;
++            *class_len = info->ClassLength / sizeof(WCHAR);
++        }
++        else if (*class_len == info->ClassLength / sizeof(WCHAR))
+         {
++            /* no room for the NUL: one less than the length */
+             status = STATUS_BUFFER_TOO_SMALL;
++            *class_len = info->ClassLength / sizeof(WCHAR) - 1;
+         }
+         else
+         {
+             memcpy( class, buf_ptr + info->ClassOffset, info->ClassLength );
+             class[info->ClassLength/sizeof(WCHAR)] = 0;
++            *class_len = info->ClassLength / sizeof(WCHAR);
++        }
++    }
++    else
++    {
++        status = STATUS_SUCCESS;
++        /* the class length is only worked out when the maximum class length is asked for */
++        if (class_len)
++        {
++            if (max_class)
++                *class_len = info->ClassLength / sizeof(WCHAR);
++            else
++                *class_len = 0;
+         }
+     }
+-    else status = STATUS_SUCCESS;
+ 
+-    if (class_len) *class_len = info->ClassLength / sizeof(WCHAR);
+     if (subkeys) *subkeys = info->SubKeys;
+     if (max_subkey) *max_subkey = info->MaxNameLen / sizeof(WCHAR);
+     if (max_class) *max_class = info->MaxClassLen / sizeof(WCHAR);
+@@ -1010,8 +1059,9 @@ LSTATUS WINAPI RegQueryInfoKeyW( HKEY hkey, LPWSTR class, LPDWORD class_len, LPD
+ 
+     if (security)
+     {
+-        FIXME( "security argument not supported.\n");
+-        *security = 0;
++        NTSTATUS sd_status = get_key_sd_size( hkey, security );
++
++        if (!status) status = sd_status;
+     }
+ 
+  done:
+@@ -1090,8 +1140,14 @@ LSTATUS WINAPI RegQueryInfoKeyA( HKEY hkey, LPSTR class, LPDWORD class_len, LPDW
+             class[*class_len] = 0;
+         }
+         else if (class_len)
+-            RtlUnicodeToMultiByteSize( class_len,
+-                                       (WCHAR *)(buf_ptr + info->ClassOffset), info->ClassLength );
++        {
++            /* the class length is only worked out when the maximum class length is asked for */
++            if (!max_class)
++                *class_len = 0;
++            else
++                RtlUnicodeToMultiByteSize( class_len,
++                                           (WCHAR *)(buf_ptr + info->ClassOffset), info->ClassLength );
++        }
+     }
+     else status = STATUS_SUCCESS;
+ 
+@@ -1105,8 +1161,9 @@ LSTATUS WINAPI RegQueryInfoKeyA( HKEY hkey, LPSTR class, LPDWORD class_len, LPDW
+ 
+     if (security)
+     {
+-        FIXME( "security argument not supported.\n");
+-        *security = 0;
++        NTSTATUS sd_status = get_key_sd_size( hkey, security );
++
++        if (!status) status = sd_status;
+     }
+ 
+  done:
+@@ -1892,10 +1949,8 @@ static void apply_restrictions( DWORD dwFlags, DWORD dwType, DWORD cbData, PLONG
+  * NOTES
+  *  - Unless RRF_NOEXPAND is specified, REG_EXPAND_SZ values are automatically
+  *    expanded and pdwType is set to REG_SZ instead.
+- *  - Restrictions are applied after expanding, using RRF_RT_REG_EXPAND_SZ
+- *    without RRF_NOEXPAND is thus not allowed.
+- *    An exception is the case where RRF_RT_ANY is specified, because then
+- *    RRF_NOEXPAND is allowed.
++ *  - Restrictions are applied after expanding, so RRF_RT_REG_EXPAND_SZ
++ *    without RRF_NOEXPAND never matches and gives ERROR_UNSUPPORTED_TYPE.
+  */
+ LSTATUS WINAPI RegGetValueW( HKEY hKey, LPCWSTR pszSubKey, LPCWSTR pszValue,
+                           DWORD dwFlags, LPDWORD pdwType, PVOID pvData,
+@@ -1912,10 +1967,6 @@ LSTATUS WINAPI RegGetValueW( HKEY hKey, LPCWSTR pszSubKey, LPCWSTR pszValue,
+     if (pvData && !pcbData)
+         return ERROR_INVALID_PARAMETER;
+ 
+-    if ((dwFlags & RRF_RT_REG_EXPAND_SZ) && !(dwFlags & RRF_NOEXPAND) &&
+-            ((dwFlags & RRF_RT_ANY) != RRF_RT_ANY))
+-        return ERROR_INVALID_PARAMETER;
+-
+     if ((dwFlags & RRF_WOW64_MASK) == RRF_WOW64_MASK)
+         return ERROR_INVALID_PARAMETER;
+ 
+@@ -1974,8 +2025,15 @@ LSTATUS WINAPI RegGetValueW( HKEY hKey, LPCWSTR pszSubKey, LPCWSTR pszValue,
+             /* Recheck dwType in case it changed since the first call */
+             if (dwType == REG_EXPAND_SZ && !(dwFlags & RRF_NOEXPAND))
+             {
+-                cbData = ExpandEnvironmentStringsW(pvBuf, pvData,
+-                                                   pcbData ? *pcbData : 0) * sizeof(WCHAR);
++                if (pvData)
++                    cbData = ExpandEnvironmentStringsW(pvBuf, pvData, *pcbData) * sizeof(WCHAR);
++                else
++                {
++                    /* size query: the larger of the stored and the expanded size */
++                    DWORD expanded = ExpandEnvironmentStringsW(pvBuf, NULL, 0) * sizeof(WCHAR);
++
++                    if (expanded > cbData) cbData = expanded;
++                }
+                 dwType = REG_SZ;
+                 if (pvData && cbData > *pcbData)
+                     ret = ERROR_MORE_DATA;
+@@ -2027,10 +2085,6 @@ LSTATUS WINAPI RegGetValueA( HKEY hKey, LPCSTR pszSubKey, LPCSTR pszValue,
+     if (pvData && !pcbData)
+         return ERROR_INVALID_PARAMETER;
+ 
+-    if ((dwFlags & RRF_RT_REG_EXPAND_SZ) && !(dwFlags & RRF_NOEXPAND) &&
+-            ((dwFlags & RRF_RT_ANY) != RRF_RT_ANY))
+-        return ERROR_INVALID_PARAMETER;
+-
+     if ((dwFlags & RRF_WOW64_MASK) == RRF_WOW64_MASK)
+         return ERROR_INVALID_PARAMETER;
+ 
+@@ -2052,7 +2106,8 @@ LSTATUS WINAPI RegGetValueA( HKEY hKey, LPCSTR pszSubKey, LPCSTR pszValue,
+      * ensuring that it is null-terminated. */
+     if (is_string(dwType) &&
+         (ret == ERROR_MORE_DATA ||
+-         (ret == ERROR_SUCCESS && dwType == REG_EXPAND_SZ && !(dwFlags & RRF_NOEXPAND)) ||
++         (ret == ERROR_SUCCESS && dwType == REG_EXPAND_SZ &&
++          (!(dwFlags & RRF_NOEXPAND) || !pvData)) ||
+          (ret == ERROR_SUCCESS && (!cbData || (pvData && *((char *)pvData + cbData - 1))))))
+     {
+         do {
+@@ -2089,11 +2144,47 @@ LSTATUS WINAPI RegGetValueA( HKEY hKey, LPCSTR pszSubKey, LPCSTR pszValue,
+             /* Recheck dwType in case it changed since the first call */
+             if (dwType == REG_EXPAND_SZ && !(dwFlags & RRF_NOEXPAND))
+             {
+-                cbData = ExpandEnvironmentStringsA(pvBuf, pvData,
+-                                                   pcbData ? *pcbData : 0);
++                /* ExpandEnvironmentStrings returns one byte more than the
++                 * expanded size when it is given no buffer */
++                DWORD count = ExpandEnvironmentStringsA(pvBuf, NULL, 0);
++                LPSTR expanded = HeapAlloc(GetProcessHeap(), 0, count);
++                LPCSTR src = pvBuf;
++                DWORD copy_len = cbData, needed = cbData, size = cbData;
++
++                if (!expanded)
++                    ret = ERROR_NOT_ENOUGH_MEMORY;
++                else
++                {
++                    copy_len = ExpandEnvironmentStringsA(pvBuf, expanded, count);
++                    if (strcmp(expanded, pvBuf))
++                    {
++                        /* Changed text: the size is the larger of the stored
++                         * and the expanded size, and the size needed to
++                         * succeed is one byte more than the expanded size */
++                        src = expanded;
++                        needed = count > cbData ? count : cbData;
++                        size = copy_len > cbData ? copy_len : cbData;
++                    }
++                    else copy_len = cbData;
++
++                    if (!pvData)
++                        cbData = needed;
++                    else if (*pcbData < needed)
++                    {
++                        /* the expanded text is only written when the stored text fits */
++                        if (*pcbData >= cbData)
++                            ExpandEnvironmentStringsA(pvBuf, pvData, *pcbData);
++                        cbData = needed;
++                        ret = ERROR_MORE_DATA;
++                    }
++                    else
++                    {
++                        CopyMemory(pvData, src, copy_len);
++                        cbData = size;
++                    }
++                }
++                HeapFree(GetProcessHeap(), 0, expanded);
+                 dwType = REG_SZ;
+-                if (pvData && cbData > *pcbData)
+-                    ret = ERROR_MORE_DATA;
+             }
+             else if (pvData)
+             {
+@@ -2102,6 +2193,11 @@ LSTATUS WINAPI RegGetValueA( HKEY hKey, LPCSTR pszSubKey, LPCSTR pszValue,
+                 else
+                     CopyMemory(pvData, pvBuf, cbData);
+             }
++            else if (dwType == REG_EXPAND_SZ)
++            {
++                /* size query with RRF_NOEXPAND: one byte more than the stored size */
++                cbData++;
++            }
+         }
+ 
+         HeapFree(GetProcessHeap(), 0, pvBuf);
+@@ -2656,14 +2752,19 @@ LSTATUS WINAPI RegGetKeySecurity( HKEY hkey, SECURITY_INFORMATION SecurityInform
+                                   PSECURITY_DESCRIPTOR pSecurityDescriptor,
+                                   LPDWORD lpcbSecurityDescriptor )
+ {
++    NTSTATUS status;
++    DWORD needed = 0;
++
+     TRACE("(%p,%ld,%p,%ld)\n",hkey,SecurityInformation,pSecurityDescriptor,
+           *lpcbSecurityDescriptor);
+ 
+     if (!(hkey = get_special_root_hkey( hkey ))) return ERROR_INVALID_HANDLE;
+ 
+-    return RtlNtStatusToDosError( NtQuerySecurityObject( hkey,
+-                SecurityInformation, pSecurityDescriptor,
+-                *lpcbSecurityDescriptor, lpcbSecurityDescriptor ) );
++    status = NtQuerySecurityObject( hkey, SecurityInformation, pSecurityDescriptor,
++                                    *lpcbSecurityDescriptor, &needed );
++    /* the size is only reported when the buffer is too small */
++    if (status == STATUS_BUFFER_TOO_SMALL) *lpcbSecurityDescriptor = needed;
++    return RtlNtStatusToDosError( status );
+ }
+ 
+ 

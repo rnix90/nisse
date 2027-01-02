@@ -1,0 +1,201 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: msi: MsiEnumComponentCosts answers once the installation is validated.
+
+The order of the checks, the values for each install state and the rules for a short drive buffer are those of Windows. Not done: the temporary space of the whole package.
+
+Test: probes/gaps/r6_msipkg.c, probes/gaps/r6_msipkg_b.c, with the answers of Windows.
+---
+diff --git a/dlls/msi/action.c b/dlls/msi/action.c
+index d6f9050..d481be9 100644
+--- a/dlls/msi/action.c
++++ b/dlls/msi/action.c
+@@ -3132,6 +3132,7 @@ static UINT ACTION_InstallValidate(MSIPACKAGE *package)
+               debugstr_w(feature->Feature), feature->Installed,
+               feature->ActionRequest, feature->Action);
+     }
++    package->install_validated = 1;
+     return ERROR_SUCCESS;
+ }
+ 
+diff --git a/dlls/msi/msi.c b/dlls/msi/msi.c
+index df8cb55..cd4f91c 100644
+--- a/dlls/msi/msi.c
++++ b/dlls/msi/msi.c
+@@ -1954,7 +1954,8 @@ UINT WINAPI MsiEnumComponentCostsA( MSIHANDLE handle, const char *component, DWO
+         return ERROR_OUTOFMEMORY;
+     }
+     r = MsiEnumComponentCostsW( handle, componentW, index, state, driveW, buflen, cost, temp );
+-    if (!r)
++    /* a short buffer still gets the cut drive, with ERROR_MORE_DATA */
++    if (len && (!r || r == ERROR_MORE_DATA))
+     {
+         WideCharToMultiByte( CP_ACP, 0, driveW, -1, drive, len, NULL, NULL );
+     }
+@@ -1980,6 +1981,7 @@ UINT WINAPI MsiEnumComponentCostsW( MSIHANDLE handle, const WCHAR *component, DW
+     MSIFILE *file;
+     STATSTG stat = {0};
+     WCHAR path[MAX_PATH];
++    WCHAR letter, drive_buf[3];
+ 
+     TRACE( "%lu, %s, %lu, %d, %p, %p, %p, %p\n", handle, debugstr_w(component), index, state, drive, buflen, cost,
+            temp );
+@@ -2013,53 +2015,82 @@ UINT WINAPI MsiEnumComponentCostsW( MSIHANDLE handle, const WCHAR *component, DW
+         return r;
+     }
+ 
+-    if (!msi_get_property_int( package->db, L"CostingComplete", 0 ))
++    if (component && component[0] && state != INSTALLSTATE_UNKNOWN && state != INSTALLSTATE_ABSENT &&
++        state != INSTALLSTATE_LOCAL && state != INSTALLSTATE_SOURCE && state != INSTALLSTATE_DEFAULT)
+     {
++        /* an invalid install state is refused for a named component only */
+         msiobj_release( &package->hdr );
+-        return ERROR_FUNCTION_NOT_CALLED;
++        return ERROR_INVALID_PARAMETER;
+     }
+-    if (component && component[0] && !(comp = msi_get_loaded_component( package, component )))
++    if (!package->install_validated)
+     {
++        WCHAR *costing = msi_dup_property( package->db, L"CostingComplete" );
++
++        /* a named component is in the wrong state until a cost action has run */
++        r = (component && component[0] && !costing) ? ERROR_INVALID_HANDLE_STATE : ERROR_FUNCTION_NOT_CALLED;
++        free( costing );
+         msiobj_release( &package->hdr );
+-        return ERROR_UNKNOWN_COMPONENT;
++        return r;
+     }
+-    if (*buflen < 3)
++    if (component && component[0] && !(comp = msi_get_loaded_component( package, component )))
+     {
+-        *buflen = 2;
+         msiobj_release( &package->hdr );
+-        return ERROR_MORE_DATA;
++        return ERROR_UNKNOWN_COMPONENT;
+     }
+     if (index)
+     {
+         msiobj_release( &package->hdr );
+         return ERROR_NO_MORE_ITEMS;
+     }
++    if (component && component[0] && !msi_get_property_int( package->db, L"CostingComplete", 0 ))
++    {
++        /* a named component needs CostFinalize as well as InstallValidate */
++        msiobj_release( &package->hdr );
++        return ERROR_FUNCTION_FAILED;
++    }
+ 
+-    drive[0] = 0;
++    /* cost is set only for the local install states; the values are set before the length check */
+     *cost = *temp = 0;
+     GetWindowsDirectoryW( path, MAX_PATH );
+     if (component && component[0])
+     {
+         if (msi_is_global_assembly( comp )) *temp = comp->cost;
+         if (!comp->Enabled || !comp->KeyPath)
++            letter = path[0];
++        else if ((file = msi_get_loaded_file( package, comp->KeyPath )))
+         {
+-            *cost = 0;
+-            *buflen = set_drive( drive, path[0] );
+-            r = ERROR_SUCCESS;
++            const WCHAR *dir;
++
++            /* without FileCost there is no target path yet: the drive of the component's folder is used */
++            if (file->TargetPath) letter = file->TargetPath[0];
++            else if ((dir = msi_get_target_folder( package, comp->Directory ))) letter = dir[0];
++            else
++            {
++                msiobj_release( &package->hdr );
++                return ERROR_FUNCTION_FAILED;
++            }
++            if (state == INSTALLSTATE_LOCAL || state == INSTALLSTATE_DEFAULT) *cost = comp->cost;
+         }
+-        else if ((file = msi_get_loaded_file( package, comp->KeyPath )))
++        else
+         {
+-            *cost = comp->cost;
+-            *buflen = set_drive( drive, file->TargetPath[0] );
+-            r = ERROR_SUCCESS;
++            msiobj_release( &package->hdr );
++            return ERROR_NO_MORE_ITEMS;
+         }
+     }
+     else if (IStorage_Stat( package->db->storage, &stat, STATFLAG_NONAME ) == S_OK)
+     {
+         *temp = cost_from_size( stat.cbSize.QuadPart );
+-        *buflen = set_drive( drive, path[0] );
+-        r = ERROR_SUCCESS;
++        letter = path[0];
+     }
++    else
++    {
++        msiobj_release( &package->hdr );
++        return ERROR_NO_MORE_ITEMS;
++    }
++
++    /* a short buffer gets the drive cut to its length and ERROR_MORE_DATA */
++    set_drive( drive_buf, letter );
++    r = msi_strncpyW( drive_buf, 2, drive, buflen );
+     msiobj_release( &package->hdr );
+     return r;
+ }
+diff --git a/dlls/msi/msipriv.h b/dlls/msi/msipriv.h
+index 0efc367..c137d74 100644
+--- a/dlls/msi/msipriv.h
++++ b/dlls/msi/msipriv.h
+@@ -473,6 +473,7 @@ typedef struct tagMSIPACKAGE
+     unsigned char commit_action_running : 1;
+     unsigned char rollback_action_running : 1;
+     unsigned char need_reboot_at_end : 1;
++    unsigned char install_validated : 1;
+     unsigned char need_reboot_now : 1;
+     unsigned char need_rollback : 1;
+     unsigned char rpc_server_started : 1;
+diff --git a/dlls/msi/tests/custom.c b/dlls/msi/tests/custom.c
+index 5e4687f..1a6b296 100644
+--- a/dlls/msi/tests/custom.c
++++ b/dlls/msi/tests/custom.c
+@@ -1059,19 +1059,17 @@ static void test_costs(MSIHANDLE hinst)
+     strcpy(buffer,"x");
+     r = MsiEnumComponentCostsA(hinst, "One", 0, INSTALLSTATE_LOCAL, buffer, &sz, &cost, &temp);
+     ok(hinst, r == ERROR_MORE_DATA, "got %u\n", r);
+-    todo_wine {
+     ok(hinst, !buffer[0], "got \"%s\"\n", buffer);
++    todo_wine
+     ok(hinst, sz == 4, "got size %lu\n", sz);
+-    }
+ 
+     sz = 2;
+     strcpy(buffer,"x");
+     r = MsiEnumComponentCostsA(hinst, "One", 0, INSTALLSTATE_LOCAL, buffer, &sz, &cost, &temp);
+     ok(hinst, r == ERROR_MORE_DATA, "got %u\n", r);
+-    todo_wine {
+     ok(hinst, !strcmp(buffer, "C"), "got \"%s\"\n", buffer);
++    todo_wine
+     ok(hinst, sz == 4, "got size %lu\n", sz);
+-    }
+ 
+     sz = 3;
+     strcpy(buffer,"x");
+diff --git a/dlls/msi/tests/package.c b/dlls/msi/tests/package.c
+index e0735a0..b5ac12a 100644
+--- a/dlls/msi/tests/package.c
++++ b/dlls/msi/tests/package.c
+@@ -8474,7 +8474,7 @@ static void test_costs(void)
+ 
+     len = sizeof(drive);
+     r = MsiEnumComponentCostsA( hpkg, "one", 0, INSTALLSTATE_LOCAL, drive, &len, &cost, &temp );
+-    todo_wine ok( r == ERROR_INVALID_HANDLE_STATE, "Expected ERROR_INVALID_HANDLE_STATE, got %u\n", r );
++    ok( r == ERROR_INVALID_HANDLE_STATE, "Expected ERROR_INVALID_HANDLE_STATE, got %u\n", r );
+ 
+     len = sizeof(drive);
+     r = MsiEnumComponentCostsA( hpkg, "one", 0, INSTALLSTATE_LOCAL, NULL, &len, &cost, &temp );
+@@ -8498,7 +8498,7 @@ static void test_costs(void)
+     /* contrary to what msdn says InstallValidate must be called too */
+     len = sizeof(drive);
+     r = MsiEnumComponentCostsA( hpkg, "one", 0, INSTALLSTATE_LOCAL, drive, &len, &cost, &temp );
+-    todo_wine ok( r == ERROR_FUNCTION_NOT_CALLED, "Expected ERROR_FUNCTION_NOT_CALLED, got %u\n", r );
++    ok( r == ERROR_FUNCTION_NOT_CALLED, "Expected ERROR_FUNCTION_NOT_CALLED, got %u\n", r );
+ 
+     r = MsiDoActionA( hpkg, "InstallValidate" );
+     ok( r == ERROR_SUCCESS, "InstallValidate failed %u\n", r );

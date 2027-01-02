@@ -9,7 +9,8 @@
   gap.py freeze N T [-lLIB...] the test is ready: ask Windows twice, see that today's Wine answers otherwise, and fix the test for good
                                (T_b is the second test of a task, made after the patch: it has to show a fault that is still there)
   gap.py try N T [NAME...]     run the fixed test on your lane's Wine and compare it with Windows, without the lines of functions NAME
-  gap.py build N DLL...        build these DLLs for 64 and 32 bits (names as the folders in dlls/)
+  gap.py rest N T              the names of the rows that still differ, for try and check, and how many rows are left to compare
+  gap.py build N DLL...        build these DLLs for 64 and 32 bits (names as the folders in dlls/), and those made from the same sources
   gap.py check N T SEAL [NAME...]  everything a patch must pass; NAME: functions of the group that are left out on purpose
   gap.py todo N DLL UNIT       the cases that Wine's own test UNIT of a DLL marks as known faults (todo_wine), as your lane's Wine answers now
   gap.py todocheck N DLL UNIT  everything a patch for such marks must pass
@@ -70,6 +71,30 @@ def foreign(new, old):
 def without(lines, left):
     """Lines of an answer without those of functions that were left out on purpose; a line starts with the name of its function."""
     return [l for l in lines if not any(re.match(re.escape(f) + r"(?![A-Za-z0-9_])", l.strip()) for f in left)]
+
+
+def openrows(want, got):
+    """Names for the lines that differ, each as short as it can be without also hiding a line that is right."""
+    want, got = ([l.strip() for l in x] for x in (want, got)); same, other = [], []
+    for op, i, j, k, m in difflib.SequenceMatcher(None, want, got, False).get_opcodes(): (same if op == "equal" else other).extend(want[i:j] + ([] if op == "equal" else got[k:m]))
+    names = []
+    for l in other:
+        if not without([l], names): continue
+        cuts = [l[:m.start()] for m in re.finditer(r"(?<=[A-Za-z0-9_])(?![A-Za-z0-9_])", l)] + [l]
+        names.append(next((c for c in cuts if len(without(same, [c])) == len(same)), l))
+    return names
+
+
+def rest(n, t):
+    d = os.path.join(FROZEN, t); got = wine(n, t, {b: base64.b64decode(read(os.path.join(d, b + ".exe.b64"))) for b in BITS}); names = []
+    for b in BITS:
+        want = text(read(os.path.join(d, b + ".win"))).splitlines(); mine = got[b][1].splitlines()
+        if got[b][0] != "0": print(f"[{b} bits] ended with {got[b][0]}"); return 1
+        names += openrows(without(want, names), without(mine, names))
+    for b in BITS:
+        want = text(read(os.path.join(d, b + ".win"))).splitlines(); keep = without(want, names)
+        print(f"# {b} bits: {len(keep)} of {len(want)} rows are compared" + ("" if keep == without(got[b][1].splitlines(), names) else "; STILL DIFFERENT"))
+    print("\n".join(names)); return 0
 
 
 def skips(left):
@@ -168,6 +193,10 @@ def changed(n):
 
 def build(n, dlls):
     t = " ".join(f"dlls/{d}/all" for d in dlls if re.fullmatch(r"[\w.-]+", d))
+    if t:  # a library made from the sources of another one (comctl32_v6, ucrtbase) has to follow it
+        for l in lane(n, "grep '^PARENTSRC' dlls/*/Makefile.in")[1].splitlines():
+            m = re.match(r"dlls/([^/]+)/Makefile.in:PARENTSRC\s*=\s*\.\./(\S+)$", l)
+            if m and m[2] in dlls and m[1] not in dlls: t += f" dlls/{m[1]}/all"
     rc, out = lane(n, f"cd ../../tree-build && make -s -j3 {t} 2>&1 | grep -vE '^config.status|^$|^checking' | tail -40; exit ${{PIPESTATUS[0]}}", 900)
     print(out.strip() or "built"); return rc
 
@@ -193,7 +222,8 @@ def worse(now, old):
 
 def rewritten(diff):
     """Files of Wine's own tests that lose lines. Taking away a todo_wine is fine: the case works now, and a failure would show."""
-    return [f for f, body in re.findall(r"^\+\+\+ b/(\S*/tests/\S*)\n(.*?)(?=^diff --git|\Z)", diff, re.M | re.S) if re.search(r"^-(?!\s*todo_wine(_if\(.*\))?\s*$)", body, re.M)]
+    side = lambda body, c: Counter(x for l in body.splitlines() if l.startswith(c) and (x := unmarked(l[1:])))
+    return [f for f, body in re.findall(r"^\+\+\+ b/(\S*/tests/\S*)\n(.*?)(?=^diff --git|\Z)", diff, re.M | re.S) if side(body, "-") - side(body, "+")]
 
 
 def unmarked(src):
@@ -299,6 +329,7 @@ def main(a):
     if c == "ask": return ask(name(a[0]), a[1:])
     if c == "freeze": return freeze(a[0], name(a[1]), a[2:])
     if c == "try": return compare(a[0], name(a[1]), a[2:])
+    if c == "rest": return rest(a[0], name(a[1]))
     if c == "build": return build(a[0], a[1:])
     if c == "check": return check(a[0], name(a[1]), *a[2:])
     if c == "todo": l = todos(a[0], a[1], a[2])[0]; print("no measurement" if l is None else "\n".join(l)[:28000] or "none"); return l is None

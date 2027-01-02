@@ -1,0 +1,96 @@
+ImageList_Add 0 v5: flags 0: stored 80FF8040 00000000: on white FF8040 000000
+ImageList_GetIcon 0 normal v5: colour 80FF8040 00000000: on white 201814 202020
+ImageList_GetIcon 0 transparent v5: colour 80FF8040 00000000: on white 201814 202020
+ImageList_Duplicate 0 v5: flags 0: stored 80FF8040 00000000: on white FF8040 000000
+ImageList_ReplaceIcon 0 v5: flags 0: stored 80804020 00000000: on white 804020 000000
+ImageList_ReplaceIcon 0 and back v5: colour 80804020 00000000: on white 181412 202020
+ImageList_Merge 0 v5: flags 0: stored 80804020 00000000: on white 804020 000000
+ImageList_Merge 0 other way v5: flags 0: stored 80FF8040 00000000: on white FF8040 000000
+ImageList_Add 1 v5: flags 0: stored 80FF8040 FFFF0000: on white FF8040 FF0000
+ImageList_GetIcon 1 normal v5: colour 80FF8040 FFFF0000: on white 201814 200000
+ImageList_GetIcon 1 transparent v5: colour 80FF8040 FFFF0000: on white 201814 200000
+ImageList_Duplicate 1 v5: flags 0: stored 80FF8040 FFFF0000: on white FF8040 FF0000
+ImageList_ReplaceIcon 1 v5: flags 0: stored 80804020 FFFF0000: on white 804020 FF0000
+ImageList_ReplaceIcon 1 and back v5: colour 80804020 FFFF0000: on white 181412 200000
+ImageList_Merge 1 v5: flags 0: stored 80804020 FFFF0000: on white 804020 FF0000
+ImageList_Merge 1 other way v5: flags 0: stored 80FF8040 FFFF0000: on white FF8040 FF0000
+ImageList_Add 2 v5: flags 0: stored 40102030 00ABCDEF: on white 102030 ABCDEF
+ImageList_GetIcon 2 normal v5: colour 40102030 00ABCDEF: on white 181919 202020
+ImageList_GetIcon 2 transparent v5: colour 40102030 00ABCDEF: on white 181919 202020
+ImageList_Duplicate 2 v5: flags 0: stored 40102030 00ABCDEF: on white 102030 ABCDEF
+ImageList_ReplaceIcon 2 v5: flags 0: stored 4004080C 00000000: on white 04080C 000000
+ImageList_ReplaceIcon 2 and back v5: colour 4004080C 00000000: on white 181818 202020
+ImageList_Merge 2 v5: flags 0: stored 4004080C 00000000: on white 04080C 000000
+ImageList_Merge 2 other way v5: flags 0: stored 40102030 00ABCDEF: on white 102030 ABCDEF
+ImageList_Add 3 v5: flags 0: stored 00FF0000 00ABCDEF: on white FF0000 ABCDEF
+ImageList_GetIcon 3 normal v5: colour 00FF0000 00ABCDEF: on white 200000 151A1E
+ImageList_GetIcon 3 transparent v5: colour 00FF0000 00ABCDEF: on white 200000 151A1E
+ImageList_Duplicate 3 v5: flags 0: stored 00FF0000 00ABCDEF: on white FF0000 ABCDEF
+ImageList_ReplaceIcon 3 v5: flags 0: stored 00FF0000 00ABCDEF: on white FF0000 ABCDEF
+ImageList_ReplaceIcon 3 and back v5: colour 00FF0000 00ABCDEF: on white 200000 151A1E
+ImageList_Merge 3 v5: flags 0: stored 00FF0000 00ABCDEF: on white FF0000 ABCDEF
+ImageList_Merge 3 other way v5: flags 0: stored 00FF0000 00ABCDEF: on white FF0000 ABCDEF
+ImageList_Add 4 v5: flags 0: stored 80FF8040 00ABCDEF: on white FF8040 ABCDEF
+ImageList_GetIcon 4 normal v5: colour 80FF8040 00ABCDEF: on white 201814 202020
+ImageList_GetIcon 4 transparent v5: colour 80FF8040 00ABCDEF: on white 201814 202020
+ImageList_Duplicate 4 v5: flags 0: stored 80FF8040 00ABCDEF: on white FF8040 ABCDEF
+ImageList_ReplaceIcon 4 v5: flags 0: stored 80804020 00000000: on white 804020 FFFFFF
+ImageList_ReplaceIcon 4 and back v5: colour 80804020 00000000: on white 181412 202020
+ImageList_Merge 4 v5: flags 0: stored 80804020 00ABCDEF: on white 804020 ABCDEF
+ImageList_Merge 4 other way v5: flags 0: stored 80FF8040 00ABCDEF: on white FF8040 ABCDEF
+ImageList_Add 5 v5: flags 0: stored 00FF0000 00ABCDEF: on white FF0000 ABCDEF
+ImageList_GetIcon 5 normal v5: colour 00FF0000 00ABCDEF: on white 200000 151A1E
+ImageList_GetIcon 5 transparent v5: colour 00FF0000 00ABCDEF: on white 200000 151A1E
+ImageList_Duplicate 5 v5: flags 0: stored 00FF0000 00ABCDEF: on white FF0000 ABCDEF
+ImageList_ReplaceIcon 5 v5: flags 0: stored 00FF0000 00ABCDEF: on white FF0000 FFFFFF
+ImageList_ReplaceIcon 5 and back v5: colour 00FF0000 00ABCDEF: on white 200000 0B0602
+ImageList_Merge 5 v5: flags 0: stored 00FF0000 00ABCDEF: on white FF0000 ABCDEF
+ImageList_Merge 5 other way v5: flags 0: stored 00FF0000 00ABCDEF: on white FF0000 ABCDEF
+ImageList_Add 0 v6: flags 1: stored 80804020 00000000: on white FFBF9F FFFFFF
+ImageList_GetIcon 0 normal v6: colour 80FF7F3F 00000000: on white 201814 202020
+ImageList_GetIcon 0 transparent v6: colour 80FF7F3F 00000000: on white 201814 202020
+ImageList_Duplicate 0 v6: flags 1: stored 80804020 00000000: on white FFBF9F FFFFFF
+ImageList_ReplaceIcon 0 v6: flags 1: stored 80804020 00000000: on white FFBF9F FFFFFF
+ImageList_ReplaceIcon 0 and back v6: colour 80FF7F3F 00000000: on white 201814 202020
+ImageList_Merge 0 v6: flags 1: stored C0C06030 00000000: on white FF9F6F FFFFFF
+ImageList_Merge 0 other way v6: flags 1: stored C0C06030 00000000: on white FF9F6F FFFFFF
+ImageList_Add 1 v6: flags 1: stored 80804020 FFFF0000: on white FFBF9F FF0000
+ImageList_GetIcon 1 normal v6: colour 80FF7F3F FFFF0000: on white 201814 200000
+ImageList_GetIcon 1 transparent v6: colour 80FF7F3F FFFF0000: on white 201814 200000
+ImageList_Duplicate 1 v6: flags 1: stored 80804020 FFFF0000: on white FFBF9F FF0000
+ImageList_ReplaceIcon 1 v6: flags 1: stored 80804020 FFFF0000: on white FFBF9F FF0000
+ImageList_ReplaceIcon 1 and back v6: colour 80FF7F3F FFFF0000: on white 201814 200000
+ImageList_Merge 1 v6: flags 1: stored C0C06030 FFFF0000: on white FF9F6F FF0000
+ImageList_Merge 1 other way v6: flags 1: stored C0C06030 FFFF0000: on white FF9F6F FF0000
+ImageList_Add 2 v6: flags 1: stored 4004080C 00000000: on white C3C7CB FFFFFF
+ImageList_GetIcon 2 normal v6: colour 400F1F2F 00000000: on white 181919 202020
+ImageList_GetIcon 2 transparent v6: colour 400F1F2F 00000000: on white 181919 202020
+ImageList_Duplicate 2 v6: flags 1: stored 4004080C 00000000: on white C3C7CB FFFFFF
+ImageList_ReplaceIcon 2 v6: flags 1: stored 4004080C 00000000: on white C3C7CB FFFFFF
+ImageList_ReplaceIcon 2 and back v6: colour 400F1F2F 00000000: on white 181919 202020
+ImageList_Merge 2 v6: flags 1: stored 70070E15 00000000: on white 969DA4 FFFFFF
+ImageList_Merge 2 other way v6: flags 1: stored 70070E15 00000000: on white 969DA4 FFFFFF
+ImageList_Add 3 v6: flags 0: stored 00FF0000 00ABCDEF: on white FF0000 ABCDEF
+ImageList_GetIcon 3 normal v6: colour 00FF0000 00ABCDEF: on white 200000 151A1E
+ImageList_GetIcon 3 transparent v6: colour 00FF0000 00ABCDEF: on white 200000 151A1E
+ImageList_Duplicate 3 v6: flags 0: stored 00FF0000 00ABCDEF: on white FF0000 ABCDEF
+ImageList_ReplaceIcon 3 v6: flags 1: stored FFFF0000 FFABCDEF: on white FF0000 ABCDEF
+ImageList_ReplaceIcon 3 and back v6: colour FFFF0000 FFABCDEF: on white 200000 151A1E
+ImageList_Merge 3 v6: flags 1: stored FFFF0000 FFABCDEF: on white FF0000 ABCDEF
+ImageList_Merge 3 other way v6: flags 0: stored 00FF0000 00ABCDEF: on white FF0000 ABCDEF
+ImageList_Add 4 v6: flags 1: stored 80804020 00000000: on white FFBF9F FFFFFF
+ImageList_GetIcon 4 normal v6: colour 80FF7F3F 00000000: on white 201814 202020
+ImageList_GetIcon 4 transparent v6: colour 80FF7F3F 00000000: on white 201814 202020
+ImageList_Duplicate 4 v6: flags 1: stored 80804020 00000000: on white FFBF9F FFFFFF
+ImageList_ReplaceIcon 4 v6: flags 1: stored 80804020 00000000: on white FFBF9F FFFFFF
+ImageList_ReplaceIcon 4 and back v6: colour 80FF7F3F 00000000: on white 201814 202020
+ImageList_Merge 4 v6: flags 1: stored C0C06030 00000000: on white FF9F6F FFFFFF
+ImageList_Merge 4 other way v6: flags 1: stored C0C06030 00000000: on white FF9F6F FFFFFF
+ImageList_Add 5 v6: flags 0: stored 00FF0000 00ABCDEF: on white FF0000 ABCDEF
+ImageList_GetIcon 5 normal v6: colour 00FF0000 00ABCDEF: on white 200000 151A1E
+ImageList_GetIcon 5 transparent v6: colour 00FF0000 00ABCDEF: on white 200000 151A1E
+ImageList_Duplicate 5 v6: flags 0: stored 00FF0000 00ABCDEF: on white FF0000 ABCDEF
+ImageList_ReplaceIcon 5 v6: flags 1: stored FFFF0000 00000000: on white FF0000 FFFFFF
+ImageList_ReplaceIcon 5 and back v6: colour FFFF0000 00000000: on white 200000 202020
+ImageList_Merge 5 v6: flags 1: stored FFFF0000 00ABCDEF: on white FF0000 FFFFFF
+ImageList_Merge 5 other way v6: flags 0: stored 00FF0000 00ABCDEF: on white FF0000 ABCDEF

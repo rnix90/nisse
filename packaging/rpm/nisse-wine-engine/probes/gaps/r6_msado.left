@@ -1,0 +1,16 @@
+Stream.Position: text 4 units written: in
+Stream.Position: binary
+Stream.Position: text 4 units written+read
+Stream.Position: text 10
+Stream.Position: text 4 units written+eos
+Stream.Position: text 0
+Stream.Position: text 4 units wine
+Stream.Position: text 4 units empty
+Recordset.Filter: closed: 'field
+Recordset.Filter: closed: 'field1
+Recordset.Filter: open
+Recordset.Filter: closed no
+Recordset.Filter: closed two
+Recordset.Filter: put
+Connection.ConnectionString: NULL
+Connection.Provider: MSDASQL

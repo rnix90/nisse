@@ -1,0 +1,10 @@
+EM_SETTEXTEX: pre="" sel=0-0 flags=2
+EM_SETTEXTEX: pre="" sel=0-0 flags=0 in="{\\rtf1
+EM_SETTEXTEX: pre="" sel=0-0 flags=3
+EM_SETTEXTEX: pre="" sel=0-0 flags=1
+EM_SETTEXTEX: pre="" sel=0-0 flags=4
+EM_SETTEXTEX: pre="" sel=0-0 flags=8
+EM_SETTEXTEX: pre="" sel=0-0 flags=0 in="a
+EM_SETTEXTEX: pre="Wine" sel=1-2 flags=2
+EM_SETTEXTEX: pre="Wine" sel=1-2 flags=0 in="a
+EM_FORMATRANGE: text

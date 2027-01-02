@@ -1,0 +1,412 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: oleaut32: Both halves of a dual interface live as long as they are used.
+
+GetRefTypeInfo for the other half counts its references and those of its owner as Windows does, names of types are found without regard to case, and the slots of a 32-bit library have the size of the running program. Not done: the description of IUnknown inside a 32-bit library, and a library saved with -1 as a reference.
+
+Test: probes/gaps/r6_typelib.c, with the answers of Windows.
+---
+diff --git a/dlls/oleaut32/tests/typelib.c b/dlls/oleaut32/tests/typelib.c
+index 535b97e..35bab85 100644
+--- a/dlls/oleaut32/tests/typelib.c
++++ b/dlls/oleaut32/tests/typelib.c
+@@ -568,7 +568,7 @@ static void test_TypeComp(void)
+     hr = ITypeComp_BindType(pTypeComp, wszGUID, ulHash, &pTypeInfo, &pTypeComp_tmp);
+     ok_ole_success(hr, ITypeComp_BindType);
+     ok(pTypeInfo != NULL, "Got NULL pTypeInfo\n");
+-    todo_wine ok(pTypeComp_tmp == NULL, "Got pTypeComp_tmp %p\n", pTypeComp_tmp);
++    ok(pTypeComp_tmp == NULL, "Got pTypeComp_tmp %p\n", pTypeComp_tmp);
+     ITypeInfo_Release(pTypeInfo);
+     if(pTypeComp_tmp) ITypeComp_Release(pTypeComp_tmp); /* fixme */
+ 
+@@ -579,7 +579,7 @@ static void test_TypeComp(void)
+     hr = ITypeComp_BindType(pTypeComp, wszguid, ulHash, &pTypeInfo, &pTypeComp_tmp);
+     ok_ole_success(hr, ITypeComp_BindType);
+     ok(pTypeInfo != NULL, "Got NULL pTypeInfo\n");
+-    todo_wine ok(pTypeComp_tmp == NULL, "Got pTypeComp_tmp %p\n", pTypeComp_tmp);
++    ok(pTypeComp_tmp == NULL, "Got pTypeComp_tmp %p\n", pTypeComp_tmp);
+     ITypeInfo_Release(pTypeInfo);
+     if(pTypeComp_tmp) ITypeComp_Release(pTypeComp_tmp); /* fixme */
+ 
+@@ -2461,7 +2461,6 @@ static void test_CreateTypeLib(SYSKIND sys) {
+     ok(pfuncdesc->callconv == CC_STDCALL, "got 0x%x\n", pfuncdesc->callconv);
+     ok(pfuncdesc->cParams == 0, "got %d\n", pfuncdesc->cParams);
+     ok(pfuncdesc->cParamsOpt == 0, "got %d\n", pfuncdesc->cParamsOpt);
+-    todo_wine_if(sys != native_sys)
+     ok(pfuncdesc->oVft == 3 * ptr_size, "got %d\n", pfuncdesc->oVft);
+     ok(pfuncdesc->cScodes == 0, "got %d\n", pfuncdesc->cScodes);
+     ok(pfuncdesc->elemdescFunc.tdesc.vt == VT_BSTR, "got %d\n", pfuncdesc->elemdescFunc.tdesc.vt);
+@@ -2521,7 +2520,6 @@ static void test_CreateTypeLib(SYSKIND sys) {
+     ok(pfuncdesc->callconv == CC_STDCALL, "got 0x%x\n", pfuncdesc->callconv);
+     ok(pfuncdesc->cParams == 1, "got %d\n", pfuncdesc->cParams);
+     ok(pfuncdesc->cParamsOpt == 0, "got %d\n", pfuncdesc->cParamsOpt);
+-    todo_wine_if(sys != native_sys)
+     ok(pfuncdesc->oVft == 4 * ptr_size, "got %d\n", pfuncdesc->oVft);
+     ok(pfuncdesc->cScodes == 0, "got %d\n", pfuncdesc->cScodes);
+     ok(pfuncdesc->elemdescFunc.tdesc.vt == VT_VOID, "got %d\n", pfuncdesc->elemdescFunc.tdesc.vt);
+@@ -2564,7 +2562,6 @@ static void test_CreateTypeLib(SYSKIND sys) {
+     ok(pfuncdesc->callconv == CC_STDCALL, "got 0x%x\n", pfuncdesc->callconv);
+     ok(pfuncdesc->cParams == 0, "got %d\n", pfuncdesc->cParams);
+     ok(pfuncdesc->cParamsOpt == 0, "got %d\n", pfuncdesc->cParamsOpt);
+-    todo_wine_if(sys != native_sys)
+     ok(pfuncdesc->oVft == 4 * ptr_size, "got %d\n", pfuncdesc->oVft);
+     ok(pfuncdesc->cScodes == 0, "got %d\n", pfuncdesc->cScodes);
+     ok(pfuncdesc->elemdescFunc.tdesc.vt == VT_VOID, "got %d\n", pfuncdesc->elemdescFunc.tdesc.vt);
+@@ -2595,7 +2592,6 @@ static void test_CreateTypeLib(SYSKIND sys) {
+     ok(pfuncdesc->callconv == CC_STDCALL, "got 0x%x\n", pfuncdesc->callconv);
+     ok(pfuncdesc->cParams == 1, "got %d\n", pfuncdesc->cParams);
+     ok(pfuncdesc->cParamsOpt == 0, "got %d\n", pfuncdesc->cParamsOpt);
+-    todo_wine_if(sys != native_sys)
+     ok(pfuncdesc->oVft == 7 * ptr_size, "got %d\n", pfuncdesc->oVft);
+     ok(pfuncdesc->cScodes == 0, "got %d\n", pfuncdesc->cScodes);
+     ok(pfuncdesc->elemdescFunc.tdesc.vt == VT_VOID, "got %d\n", pfuncdesc->elemdescFunc.tdesc.vt);
+@@ -2627,7 +2623,6 @@ static void test_CreateTypeLib(SYSKIND sys) {
+     ok(pfuncdesc->callconv == CC_STDCALL, "got 0x%x\n", pfuncdesc->callconv);
+     ok(pfuncdesc->cParams == 1, "got %d\n", pfuncdesc->cParams);
+     ok(pfuncdesc->cParamsOpt == 0, "got %d\n", pfuncdesc->cParamsOpt);
+-    todo_wine_if(sys != native_sys)
+     ok(pfuncdesc->oVft == 7 * ptr_size, "got %d\n", pfuncdesc->oVft);
+     ok(pfuncdesc->cScodes == 0, "got %d\n", pfuncdesc->cScodes);
+     ok(pfuncdesc->elemdescFunc.tdesc.vt == VT_VOID, "got %d\n", pfuncdesc->elemdescFunc.tdesc.vt);
+@@ -2663,7 +2658,6 @@ static void test_CreateTypeLib(SYSKIND sys) {
+     ok(pfuncdesc->callconv == CC_STDCALL, "got 0x%x\n", pfuncdesc->callconv);
+     ok(pfuncdesc->cParams == 1, "got %d\n", pfuncdesc->cParams);
+     ok(pfuncdesc->cParamsOpt == 0, "got %d\n", pfuncdesc->cParamsOpt);
+-    todo_wine_if(sys != native_sys)
+     ok(pfuncdesc->oVft == 6 * ptr_size, "got %d\n", pfuncdesc->oVft);
+     ok(pfuncdesc->cScodes == 0, "got %d\n", pfuncdesc->cScodes);
+     ok(pfuncdesc->elemdescFunc.tdesc.vt == VT_VOID, "got %d\n", pfuncdesc->elemdescFunc.tdesc.vt);
+@@ -2704,7 +2698,6 @@ static void test_CreateTypeLib(SYSKIND sys) {
+     ok(pfuncdesc->callconv == CC_STDCALL, "got 0x%x\n", pfuncdesc->callconv);
+     ok(pfuncdesc->cParams == 2, "got %d\n", pfuncdesc->cParams);
+     ok(pfuncdesc->cParamsOpt == 0, "got %d\n", pfuncdesc->cParamsOpt);
+-    todo_wine_if(sys != native_sys)
+     ok(pfuncdesc->oVft == 6 * ptr_size, "got %d\n", pfuncdesc->oVft);
+     ok(pfuncdesc->cScodes == 0, "got %d\n", pfuncdesc->cScodes);
+     ok(pfuncdesc->elemdescFunc.tdesc.vt == VT_VOID, "got %d\n", pfuncdesc->elemdescFunc.tdesc.vt);
+@@ -2755,7 +2748,6 @@ static void test_CreateTypeLib(SYSKIND sys) {
+     ok(pfuncdesc->callconv == CC_STDCALL, "got 0x%x\n", pfuncdesc->callconv);
+     ok(pfuncdesc->cParams == 2, "got %d\n", pfuncdesc->cParams);
+     ok(pfuncdesc->cParamsOpt == 0, "got %d\n", pfuncdesc->cParamsOpt);
+-    todo_wine_if(sys != native_sys)
+     ok(pfuncdesc->oVft == 6 * ptr_size, "got %d\n", pfuncdesc->oVft);
+     ok(pfuncdesc->cScodes == 0, "got %d\n", pfuncdesc->cScodes);
+     ok(pfuncdesc->elemdescFunc.tdesc.vt == VT_VOID, "got %d\n", pfuncdesc->elemdescFunc.tdesc.vt);
+@@ -2813,7 +2805,6 @@ static void test_CreateTypeLib(SYSKIND sys) {
+     ok(pfuncdesc->callconv == CC_STDCALL, "got 0x%x\n", pfuncdesc->callconv);
+     ok(pfuncdesc->cParams == 1, "got %d\n", pfuncdesc->cParams);
+     ok(pfuncdesc->cParamsOpt == 0, "got %d\n", pfuncdesc->cParamsOpt);
+-    todo_wine_if(sys != native_sys)
+     ok(pfuncdesc->oVft == 8 * ptr_size, "got %d\n", pfuncdesc->oVft);
+     ok(pfuncdesc->cScodes == 0, "got %d\n", pfuncdesc->cScodes);
+     ok(pfuncdesc->elemdescFunc.tdesc.vt == VT_VOID, "got %d\n", pfuncdesc->elemdescFunc.tdesc.vt);
+@@ -2857,7 +2848,6 @@ static void test_CreateTypeLib(SYSKIND sys) {
+     ok(pfuncdesc->callconv == CC_STDCALL, "got 0x%x\n", pfuncdesc->callconv);
+     ok(pfuncdesc->cParams == 1, "got %d\n", pfuncdesc->cParams);
+     ok(pfuncdesc->cParamsOpt == 0, "got %d\n", pfuncdesc->cParamsOpt);
+-    todo_wine_if(sys != native_sys)
+     ok(pfuncdesc->oVft == 9 * ptr_size, "got %d\n", pfuncdesc->oVft);
+     ok(pfuncdesc->cScodes == 0, "got %d\n", pfuncdesc->cScodes);
+     ok(pfuncdesc->elemdescFunc.tdesc.vt == VT_VARIANT, "got %d\n", pfuncdesc->elemdescFunc.tdesc.vt);
+@@ -3177,7 +3167,6 @@ static void test_CreateTypeLib(SYSKIND sys) {
+     ok(typeattr->cFuncs == 1, "cFuncs = %d\n", typeattr->cFuncs);
+     ok(typeattr->cVars == 0, "cVars = %d\n", typeattr->cVars);
+     ok(typeattr->cImplTypes == 1, "cImplTypes = %d\n", typeattr->cImplTypes);
+-    todo_wine_if(sys != native_sys)
+     ok(typeattr->cbSizeVft == 8 * ptr_size, "cbSizeVft = %d\n", typeattr->cbSizeVft);
+     ok(typeattr->cbAlignment == 4, "cbAlignment = %d\n", typeattr->cbAlignment);
+     ok(typeattr->wTypeFlags == (TYPEFLAG_FDISPATCHABLE|TYPEFLAG_FDUAL), "wTypeFlags = %d\n", typeattr->wTypeFlags);
+@@ -3193,14 +3182,12 @@ static void test_CreateTypeLib(SYSKIND sys) {
+     EXPECT_REF(dual, 2);
+     hres = ITypeInfo_GetRefTypeInfo(dual, -2, &ti);
+     ok(hres == S_OK, "got %08lx\n", hres);
+-    todo_wine
+     EXPECT_REF(dual, 3);
+ 
+     hres = ITypeInfo_GetTypeAttr(ti, &typeattr);
+     ok(hres == S_OK, "got %08lx\n", hres);
+     ok(typeattr->cbSizeInstance == ptr_size, "cbSizeInstance = %ld\n", typeattr->cbSizeInstance);
+     ok(typeattr->typekind == TKIND_DISPATCH, "typekind = %d\n", typeattr->typekind);
+-    todo_wine_if(sys != native_sys)
+     ok(typeattr->cFuncs == 8, "cFuncs = %d\n", typeattr->cFuncs);
+     ok(typeattr->cVars == 0, "cVars = %d\n", typeattr->cVars);
+     ok(typeattr->cImplTypes == 1, "cImplTypes = %d\n", typeattr->cImplTypes);
+@@ -3214,12 +3201,9 @@ static void test_CreateTypeLib(SYSKIND sys) {
+ 
+     hres = ITypeInfo_GetRefTypeInfo(dual, -2, &ti_2);
+     ok(hres == S_OK, "Failed to get reference typeinfo, hr %#lx.\n", hres);
+-todo_wine {
+     ok(ti == ti_2, "Unexpected typeinfo instance.\n");
+     EXPECT_REF(dual, 4);
+-}
+     ITypeInfo_AddRef(ti_2);
+-    todo_wine
+     EXPECT_REF(dual, 5);
+     ITypeInfo_Release(ti_2);
+ 
+@@ -3238,7 +3222,6 @@ todo_wine {
+     ok(typeattr->cFuncs == 13, "cFuncs = %d\n", typeattr->cFuncs);
+     ok(typeattr->cVars == 0, "cVars = %d\n", typeattr->cVars);
+     ok(typeattr->cImplTypes == 1, "cImplTypes = %d\n", typeattr->cImplTypes);
+-    todo_wine_if(sys != native_sys)
+     ok(typeattr->cbSizeVft == 16 * ptr_size, "cbSizeVft = %d\n", typeattr->cbSizeVft);
+     ok(typeattr->cbAlignment == 4, "cbAlignment = %d\n", typeattr->cbAlignment);
+     ok(typeattr->wTypeFlags == 0, "wTypeFlags = %d\n", typeattr->wTypeFlags);
+@@ -3439,7 +3422,6 @@ todo_wine {
+     ok(typeattr->cFuncs == 13, "cFuncs = %d\n", typeattr->cFuncs);
+     ok(typeattr->cVars == 0, "cVars = %d\n", typeattr->cVars);
+     ok(typeattr->cImplTypes == 1, "cImplTypes = %d\n", typeattr->cImplTypes);
+-    todo_wine_if(sys != native_sys)
+         ok(typeattr->cbSizeVft == 16 * sizeof(void*), "cbSizeVft = %d\n", typeattr->cbSizeVft);
+     ok(typeattr->cbAlignment == alignment, "cbAlignment = %d\n", typeattr->cbAlignment);
+     ok(typeattr->wTypeFlags == 0, "wTypeFlags = %d\n", typeattr->wTypeFlags);
+@@ -3513,7 +3495,6 @@ todo_wine {
+     ok(pfuncdesc->callconv == CC_STDCALL, "got 0x%x\n", pfuncdesc->callconv);
+     ok(pfuncdesc->cParams == 0, "got %d\n", pfuncdesc->cParams);
+     ok(pfuncdesc->cParamsOpt == 0, "got %d\n", pfuncdesc->cParamsOpt);
+-    todo_wine_if(sys != native_sys)
+     ok(pfuncdesc->oVft == 4 * sizeof(void*), "got %d\n", pfuncdesc->oVft);
+     ok(pfuncdesc->cScodes == 0, "got %d\n", pfuncdesc->cScodes);
+     ok(pfuncdesc->elemdescFunc.tdesc.vt == VT_VOID, "got %d\n", pfuncdesc->elemdescFunc.tdesc.vt);
+@@ -3538,7 +3519,6 @@ todo_wine {
+     ok(pfuncdesc->callconv == CC_STDCALL, "got 0x%x\n", pfuncdesc->callconv);
+     ok(pfuncdesc->cParams == 0, "got %d\n", pfuncdesc->cParams);
+     ok(pfuncdesc->cParamsOpt == 0, "got %d\n", pfuncdesc->cParamsOpt);
+-    todo_wine_if(sys != native_sys)
+     ok(pfuncdesc->oVft == 5 * sizeof(void*), "got %d\n", pfuncdesc->oVft);
+     ok(pfuncdesc->cScodes == 0, "got %d\n", pfuncdesc->cScodes);
+     ok(pfuncdesc->elemdescFunc.tdesc.vt == VT_VOID, "got %d\n", pfuncdesc->elemdescFunc.tdesc.vt);
+@@ -3563,7 +3543,6 @@ todo_wine {
+     ok(pfuncdesc->callconv == CC_STDCALL, "got 0x%x\n", pfuncdesc->callconv);
+     ok(pfuncdesc->cParams == 2, "got %d\n", pfuncdesc->cParams);
+     ok(pfuncdesc->cParamsOpt == 0, "got %d\n", pfuncdesc->cParamsOpt);
+-    todo_wine_if(sys != native_sys)
+     ok(pfuncdesc->oVft == 6 * sizeof(void*), "got %d\n", pfuncdesc->oVft);
+     ok(pfuncdesc->cScodes == 0, "got %d\n", pfuncdesc->cScodes);
+     ok(pfuncdesc->elemdescFunc.tdesc.vt == VT_VOID, "got %d\n", pfuncdesc->elemdescFunc.tdesc.vt);
+@@ -3623,7 +3602,6 @@ todo_wine {
+     ok(pfuncdesc->callconv == CC_STDCALL, "got 0x%x\n", pfuncdesc->callconv);
+     ok(pfuncdesc->cParams == 2, "got %d\n", pfuncdesc->cParams);
+     ok(pfuncdesc->cParamsOpt == 0, "got %d\n", pfuncdesc->cParamsOpt);
+-    todo_wine_if(sys != native_sys)
+     ok(pfuncdesc->oVft == 7 * sizeof(void*), "got %d\n", pfuncdesc->oVft);
+     ok(pfuncdesc->cScodes == 0, "got %d\n", pfuncdesc->cScodes);
+     ok(pfuncdesc->elemdescFunc.tdesc.vt == VT_VOID, "got %d\n", pfuncdesc->elemdescFunc.tdesc.vt);
+@@ -3670,7 +3648,6 @@ todo_wine {
+     ok(pfuncdesc->callconv == CC_STDCALL, "got 0x%x\n", pfuncdesc->callconv);
+     ok(pfuncdesc->cParams == 1, "got %d\n", pfuncdesc->cParams);
+     ok(pfuncdesc->cParamsOpt == 0, "got %d\n", pfuncdesc->cParamsOpt);
+-    todo_wine_if(sys != native_sys)
+     ok(pfuncdesc->oVft == 8 * sizeof(void*), "got %d\n", pfuncdesc->oVft);
+     ok(pfuncdesc->cScodes == 0, "got %d\n", pfuncdesc->cScodes);
+     ok(pfuncdesc->elemdescFunc.tdesc.vt == VT_VOID, "got %d\n", pfuncdesc->elemdescFunc.tdesc.vt);
+@@ -3708,7 +3685,6 @@ todo_wine {
+     ok(pfuncdesc->callconv == CC_STDCALL, "got 0x%x\n", pfuncdesc->callconv);
+     ok(pfuncdesc->cParams == 1, "got %d\n", pfuncdesc->cParams);
+     ok(pfuncdesc->cParamsOpt == 0, "got %d\n", pfuncdesc->cParamsOpt);
+-    todo_wine_if(sys != native_sys)
+     ok(pfuncdesc->oVft == 9 * sizeof(void*), "got %d\n", pfuncdesc->oVft);
+     ok(pfuncdesc->cScodes == 0, "got %d\n", pfuncdesc->cScodes);
+     ok(pfuncdesc->elemdescFunc.tdesc.vt == VT_VARIANT, "got %d\n", pfuncdesc->elemdescFunc.tdesc.vt);
+@@ -3746,7 +3722,6 @@ todo_wine {
+     ok(pfuncdesc->callconv == CC_STDCALL, "got 0x%x\n", pfuncdesc->callconv);
+     ok(pfuncdesc->cParams == 2, "got %d\n", pfuncdesc->cParams);
+     ok(pfuncdesc->cParamsOpt == 0, "got %d\n", pfuncdesc->cParamsOpt);
+-    todo_wine_if(sys != native_sys)
+     ok(pfuncdesc->oVft == 10 * sizeof(void*), "got %d\n", pfuncdesc->oVft);
+     ok(pfuncdesc->cScodes == 0, "got %d\n", pfuncdesc->cScodes);
+     ok(pfuncdesc->elemdescFunc.tdesc.vt == VT_VOID, "got %d\n", pfuncdesc->elemdescFunc.tdesc.vt);
+@@ -3787,7 +3762,6 @@ todo_wine {
+     ok(pfuncdesc->callconv == CC_STDCALL, "got 0x%x\n", pfuncdesc->callconv);
+     ok(pfuncdesc->cParams == 1, "got %d\n", pfuncdesc->cParams);
+     ok(pfuncdesc->cParamsOpt == 0, "got %d\n", pfuncdesc->cParamsOpt);
+-    todo_wine_if(sys != native_sys)
+     ok(pfuncdesc->oVft == 11 * sizeof(void*), "got %d\n", pfuncdesc->oVft);
+     ok(pfuncdesc->cScodes == 0, "got %d\n", pfuncdesc->cScodes);
+     ok(pfuncdesc->elemdescFunc.tdesc.vt == VT_VOID, "got %d\n", pfuncdesc->elemdescFunc.tdesc.vt);
+@@ -3823,7 +3797,6 @@ todo_wine {
+     ok(pfuncdesc->callconv == CC_STDCALL, "got 0x%x\n", pfuncdesc->callconv);
+     ok(pfuncdesc->cParams == 0, "got %d\n", pfuncdesc->cParams);
+     ok(pfuncdesc->cParamsOpt == 0, "got %d\n", pfuncdesc->cParamsOpt);
+-    todo_wine_if(sys != native_sys)
+     ok(pfuncdesc->oVft == 12 * sizeof(void*), "got %d\n", pfuncdesc->oVft);
+     ok(pfuncdesc->cScodes == 0, "got %d\n", pfuncdesc->cScodes);
+     ok(pfuncdesc->elemdescFunc.tdesc.vt == VT_BSTR, "got %d\n", pfuncdesc->elemdescFunc.tdesc.vt);
+@@ -3855,7 +3828,6 @@ todo_wine {
+     ok(pfuncdesc->callconv == CC_STDCALL, "got 0x%x\n", pfuncdesc->callconv);
+     ok(pfuncdesc->cParams == 1, "got %d\n", pfuncdesc->cParams);
+     ok(pfuncdesc->cParamsOpt == 0, "got %d\n", pfuncdesc->cParamsOpt);
+-    todo_wine_if(sys != native_sys)
+     ok(pfuncdesc->oVft == 13 * sizeof(void*), "got %d\n", pfuncdesc->oVft);
+     ok(pfuncdesc->cScodes == 0, "got %d\n", pfuncdesc->cScodes);
+     ok(pfuncdesc->elemdescFunc.tdesc.vt == VT_VOID, "got %d\n", pfuncdesc->elemdescFunc.tdesc.vt);
+@@ -3889,7 +3861,6 @@ todo_wine {
+     ok(pfuncdesc->callconv == CC_STDCALL, "got 0x%x\n", pfuncdesc->callconv);
+     ok(pfuncdesc->cParams == 1, "got %d\n", pfuncdesc->cParams);
+     ok(pfuncdesc->cParamsOpt == 0, "got %d\n", pfuncdesc->cParamsOpt);
+-    todo_wine_if(sys != native_sys)
+     ok(pfuncdesc->oVft == 14 * sizeof(void*), "got %d\n", pfuncdesc->oVft);
+     ok(pfuncdesc->cScodes == 0, "got %d\n", pfuncdesc->cScodes);
+     ok(pfuncdesc->elemdescFunc.tdesc.vt == VT_VOID, "got %d\n", pfuncdesc->elemdescFunc.tdesc.vt);
+@@ -3921,7 +3892,6 @@ todo_wine {
+     ok(pfuncdesc->callconv == CC_STDCALL, "got 0x%x\n", pfuncdesc->callconv);
+     ok(pfuncdesc->cParams == 1, "got %d\n", pfuncdesc->cParams);
+     ok(pfuncdesc->cParamsOpt == 0, "got %d\n", pfuncdesc->cParamsOpt);
+-    todo_wine_if(sys != native_sys)
+     ok(pfuncdesc->oVft == 15 * sizeof(void*), "got %d\n", pfuncdesc->oVft);
+     ok(pfuncdesc->cScodes == 0, "got %d\n", pfuncdesc->cScodes);
+     ok(pfuncdesc->elemdescFunc.tdesc.vt == VT_VOID, "got %d\n", pfuncdesc->elemdescFunc.tdesc.vt);
+@@ -4123,7 +4093,6 @@ todo_wine {
+     ok(hres == S_OK, "got %08lx\n", hres);
+     ok(typeattr->cbSizeInstance == sizeof(void*), "cbSizeInstance = %ld\n", typeattr->cbSizeInstance);
+     ok(typeattr->typekind == TKIND_DISPATCH, "typekind = %d\n", typeattr->typekind);
+-    todo_wine_if(sys != native_sys)
+     ok(typeattr->cFuncs == 8, "cFuncs = %d\n", typeattr->cFuncs);
+     ok(typeattr->cVars == 0, "cVars = %d\n", typeattr->cVars);
+     ok(typeattr->cImplTypes == 1, "cImplTypes = %d\n", typeattr->cImplTypes);
+@@ -7790,7 +7759,7 @@ static void test_FindName(void)
+     ti = (void*)0xdeadbeef;
+     hr = ITypeLib_FindName(tl, buffW, 0, &ti, &memid, &c);
+     ok(hr == S_OK, "got 0x%08lx\n", hr);
+-todo_wine {
++{
+     ok(memid == MEMBERID_NIL, "got %ld\n", memid);
+     ok(!lstrcmpW(buffW, wszGUID), "got %s\n", wine_dbgstr_w(buffW));
+     ok(c == 1, "got %d\n", c);
+diff --git a/dlls/oleaut32/typelib.c b/dlls/oleaut32/typelib.c
+index 899410e..f6ce83c 100644
+--- a/dlls/oleaut32/typelib.c
++++ b/dlls/oleaut32/typelib.c
+@@ -1221,6 +1221,10 @@ typedef struct tagITypeInfoImpl
+     LONG ref;
+     BOOL not_attached_to_typelib;
+     BOOL needs_layout;
++    /* cached alternate interface of a dual, one owner reference per live reference */
++    struct tagITypeInfoImpl *dual_alt;
++    /* the dual interface that the alternate interface was made from */
++    struct tagITypeInfoImpl *dual_owner;
+ 
+     TLBGuid *guid;
+     TYPEATTR typeattr;
+@@ -2654,6 +2658,9 @@ static void TLB_fix_typeinfo_ptr_size(ITypeInfoImpl *info)
+     }else if(info->typeattr.typekind == TKIND_INTERFACE ||
+             info->typeattr.typekind == TKIND_DISPATCH ||
+             info->typeattr.typekind == TKIND_COCLASS){
++        /* the vtable of an interface is counted in slots of the file, re-size them */
++        if(info->typeattr.typekind == TKIND_INTERFACE)
++            info->typeattr.cbSizeVft = info->typeattr.cbSizeVft / info->pTypeLib->ptr_size * sizeof(void*);
+         info->typeattr.cbSizeInstance = sizeof(void*);
+         info->typeattr.cbAlignment = sizeof(void*);
+     }
+@@ -5213,7 +5220,9 @@ static HRESULT WINAPI ITypeLib2_fnFindName(
+         TLBVarDesc *var;
+         UINT fdc;
+ 
+-        if(!TLB_str_memcmp(name, pTInfo->Name, len)) {
++        if(!lstrcmpiW(name, TLB_get_bstr(pTInfo->Name))) {
++            /* the name is written back with the case it has in the library */
++            lstrcpyW(name, TLB_get_bstr(pTInfo->Name));
+             memid[count] = MEMBERID_NIL;
+             goto ITypeLib2_fnFindName_exit;
+         }
+@@ -5619,8 +5628,8 @@ static HRESULT WINAPI ITypeLibComp_fnBindType(
+ 
+     *ppTInfo = (ITypeInfo *)&info->ITypeInfo2_iface;
+     ITypeInfo_AddRef(*ppTInfo);
+-    *ppTComp = &info->ITypeComp_iface;
+-    ITypeComp_AddRef(*ppTComp);
++    /* a found type gives no ITypeComp */
++    *ppTComp = NULL;
+ 
+     return S_OK;
+ }
+@@ -5699,6 +5708,9 @@ static ULONG WINAPI ITypeInfo_fnAddRef( ITypeInfo2 *iface)
+     if (ref == 1 /* incremented from 0 */)
+         ITypeLib2_AddRef(&This->pTypeLib->ITypeLib2_iface);
+ 
++    if (This->dual_owner)
++        ITypeInfo2_AddRef(&This->dual_owner->ITypeInfo2_iface);
++
+     return ref;
+ }
+ 
+@@ -5724,6 +5736,9 @@ static void ITypeInfoImpl_Destroy(ITypeInfoImpl *This)
+ 
+     TRACE("destroying ITypeInfo(%p)\n",This);
+ 
++    /* the cached alternate of a dual interface is owned by this typeinfo */
++    free(This->dual_alt);
++
+     for (i = 0; i < This->typeattr.cFuncs; ++i)
+     {
+         typeinfo_release_funcdesc(&This->funcdescs[i]);
+@@ -5759,6 +5774,7 @@ static void ITypeInfoImpl_Destroy(ITypeInfoImpl *This)
+ static ULONG WINAPI ITypeInfo_fnRelease(ITypeInfo2 *iface)
+ {
+     ITypeInfoImpl *This = impl_from_ITypeInfo2(iface);
++    ITypeInfoImpl *owner = This->dual_owner;
+     ULONG ref = InterlockedDecrement(&This->ref);
+ 
+     TRACE("%p, refcount %lu.\n", iface, ref);
+@@ -5772,6 +5788,9 @@ static ULONG WINAPI ITypeInfo_fnRelease(ITypeInfo2 *iface)
+         /* otherwise This will be freed when typelib is freed */
+     }
+ 
++    if (owner)
++        ITypeInfo2_Release(&owner->ITypeInfo2_iface);
++
+     return ref;
+ }
+ 
+@@ -7889,13 +7908,32 @@ static HRESULT WINAPI ITypeInfo_fnGetRefTypeInfo(
+                     This->typeattr.typekind == TKIND_DISPATCH))
+             return TYPE_E_ELEMENTNOTFOUND;
+ 
++        /* the alternate version is made once and handed out again; each
++         * reference to it holds a reference on the dual interface */
++        if (This->dual_owner)
++        {
++            *ppTInfo = (ITypeInfo *)&This->dual_owner->ITypeInfo2_iface;
++            ITypeInfo_AddRef(*ppTInfo);
++            return S_OK;
++        }
++        if (This->dual_alt)
++        {
++            *ppTInfo = (ITypeInfo *)&This->dual_alt->ITypeInfo2_iface;
++            ITypeInfo_AddRef(*ppTInfo);
++            return S_OK;
++        }
++
+         /* when we meet a DUAL typeinfo, we must create the alternate
+         * version of it.
+         */
+         pTypeInfoImpl = ITypeInfoImpl_Constructor();
++        if (!pTypeInfoImpl)
++            return E_OUTOFMEMORY;
+ 
+         *pTypeInfoImpl = *This;
+-        pTypeInfoImpl->ref = 0;
++        /* the owner's cache holds one reference on the alternate; it is
++         * freed with the owner, so the alternate never reaches zero */
++        pTypeInfoImpl->ref = 1;
+         list_init(&pTypeInfoImpl->custdata_list);
+ 
+         if (This->typeattr.typekind == TKIND_INTERFACE &&
+@@ -7910,6 +7948,8 @@ static HRESULT WINAPI ITypeInfo_fnGetRefTypeInfo(
+          * refcount goes to zero, but we need to signal to the new instance to
+          * not free its data structures when it is destroyed */
+         pTypeInfoImpl->not_attached_to_typelib = TRUE;
++        pTypeInfoImpl->dual_owner = This;
++        This->dual_alt = pTypeInfoImpl;
+         ITypeInfo_AddRef(*ppTInfo);
+ 
+         TRACE("got dual interface %p\n", *ppTInfo);
+@@ -11162,7 +11202,8 @@ static HRESULT WINAPI ICreateTypeInfo2_fnLayOut(ICreateTypeInfo2 *iface)
+                     ITypeInfo_Release(inh);
+                     return hres;
+                 }
+-                This->typeattr.cbSizeVft = attr->cbSizeVft;
++                /* the inherited slots, counted in the slot size of their library */
++                This->typeattr.cbSizeVft = (attr->cbSizeVft / impl_from_ITypeInfo(inh)->pTypeLib->ptr_size) * This->pTypeLib->ptr_size;
+                 ITypeInfo_ReleaseTypeAttr(inh, attr);
+ 
+                 do{

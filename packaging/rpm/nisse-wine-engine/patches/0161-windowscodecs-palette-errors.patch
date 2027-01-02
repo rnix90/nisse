@@ -1,0 +1,112 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: windowscodecs: Palettes of frames and converters are checked as on Windows.
+
+SetPalette of a frame that is being written checks the frame first and then the palette, and a fixed palette that is too large for the format is refused. Not done: conversion to formats with fewer than 8 bits.
+
+Test: probes/gaps/r6_converter.c, with the answers of Windows.
+---
+diff --git a/dlls/windowscodecs/bmpencode.c b/dlls/windowscodecs/bmpencode.c
+index 28da4a5..d547b74 100644
+--- a/dlls/windowscodecs/bmpencode.c
++++ b/dlls/windowscodecs/bmpencode.c
+@@ -213,14 +213,20 @@ static HRESULT WINAPI BmpFrameEncode_SetPalette(IWICBitmapFrameEncode *iface,
+ {
+     BmpFrameEncode *This = impl_from_IWICBitmapFrameEncode(iface);
+     HRESULT hr;
++    UINT count;
+ 
+     TRACE("(%p,%p)\n", iface, palette);
+ 
+-    if (!palette) return E_INVALIDARG;
+-
+     if (!This->initialized)
+         return WINCODEC_ERR_NOTINITIALIZED;
+ 
++    if (!palette) return E_INVALIDARG;
++
++    hr = IWICPalette_GetColorCount(palette, &count);
++    if (hr != S_OK) return hr;
++    /* a palette without colors is not initialized */
++    if (!count) return WINCODEC_ERR_NOTINITIALIZED;
++
+     hr = IWICPalette_GetColors(palette, 256, This->palette, &This->colors);
+     if (hr == S_OK)
+     {
+diff --git a/dlls/windowscodecs/converter.c b/dlls/windowscodecs/converter.c
+index 356c80a..4e0a3e7 100644
+--- a/dlls/windowscodecs/converter.c
++++ b/dlls/windowscodecs/converter.c
+@@ -2930,7 +2930,16 @@ static HRESULT WINAPI FormatConverter_Initialize(IWICFormatConverter *iface,
+ 
+         default:
+             if (dstinfo->is_indexed_format)
++            {
++                UINT count;
++
+                 res = IWICPalette_InitializePredefined(palette, palette_type, FALSE);
++                if (res == S_OK)
++                    res = IWICPalette_GetColorCount(palette, &count);
++                /* a predefined palette must fit into the indexed format */
++                if (res == S_OK && count > (1u << bpp))
++                    res = E_INVALIDARG;
++            }
+             break;
+         }
+ 
+diff --git a/dlls/windowscodecs/encoder.c b/dlls/windowscodecs/encoder.c
+index ceebb48..3e7edcd 100644
+--- a/dlls/windowscodecs/encoder.c
++++ b/dlls/windowscodecs/encoder.c
+@@ -310,18 +310,26 @@ static HRESULT WINAPI CommonEncoderFrame_SetPalette(IWICBitmapFrameEncode *iface
+ 
+     TRACE("(%p,%p)\n", iface, palette);
+ 
+-    if (!palette)
+-        return E_INVALIDARG;
+-
+     EnterCriticalSection(&This->parent->lock);
+ 
+     if (!This->initialized)
+         hr = WINCODEC_ERR_NOTINITIALIZED;
++    else if (!palette)
++        hr = E_INVALIDARG;
+     else if (This->frame_created)
+         hr = WINCODEC_ERR_WRONGSTATE;
+     else
+-        hr = IWICPalette_GetColors(palette, 256, This->encoder_frame.palette,
+-            &This->encoder_frame.num_colors);
++    {
++        UINT count;
++
++        hr = IWICPalette_GetColorCount(palette, &count);
++        /* a palette without colors is not initialized */
++        if (hr == S_OK && !count)
++            hr = WINCODEC_ERR_NOTINITIALIZED;
++        if (hr == S_OK)
++            hr = IWICPalette_GetColors(palette, 256, This->encoder_frame.palette,
++                &This->encoder_frame.num_colors);
++    }
+ 
+     LeaveCriticalSection(&This->parent->lock);
+ 
+diff --git a/dlls/windowscodecs/tests/converter.c b/dlls/windowscodecs/tests/converter.c
+index d5fc9c9..a01f057 100644
+--- a/dlls/windowscodecs/tests/converter.c
++++ b/dlls/windowscodecs/tests/converter.c
+@@ -1712,7 +1712,6 @@ static void test_set_frame_palette(IWICBitmapFrameEncode *frameencode)
+     ok(hr == S_OK, "CreatePalette failed, hr=%lx\n", hr);
+ 
+     hr = IWICBitmapFrameEncode_SetPalette(frameencode, palette);
+-    todo_wine
+     ok(hr == WINCODEC_ERR_NOTINITIALIZED, "Unexpected hr=%lx\n", hr);
+ 
+     hr = IWICPalette_InitializePredefined(palette, WICBitmapPaletteTypeFixedHalftone256, FALSE);
+@@ -2287,7 +2286,7 @@ static void test_converter_8bppIndexed(void)
+     hr = IWICFormatConverter_Initialize(converter, &src_obj->IWICBitmapSource_iface,
+                                         &GUID_WICPixelFormat1bppIndexed, WICBitmapDitherTypeNone,
+                                         NULL, 0.0, WICBitmapPaletteTypeFixedHalftone8);
+-    todo_wine ok(hr == E_INVALIDARG, "unexpected error %#lx\n", hr);
++    ok(hr == E_INVALIDARG, "unexpected error %#lx\n", hr);
+     IWICFormatConverter_Release(converter);
+ 
+     /* empty palette + Custom type */

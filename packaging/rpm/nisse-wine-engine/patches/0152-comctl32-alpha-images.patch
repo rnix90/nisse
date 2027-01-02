@@ -1,0 +1,469 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: comctl32: Image lists of version 6 keep images with alpha premultiplied.
+
+The two versions of the library differ: version 6 stores the colors multiplied by alpha, blends such an image over white in a 24-bit list, and makes the alpha channel of an icon from its mask; version 5 stores what it gets and goes by the mask. A key color matches only pixels whose alpha byte is 0. An icon taken out of a list has its colors divided by alpha again, a merged image is blended, and a list that is saved and loaded stays the same.
+
+Test: probes/gaps/r6_imagelist.c, probes/gaps/r6_imagelist_b.c, probes/gaps/r6_imagelist_c.c, with the answers of Windows.
+---
+diff --git a/dlls/comctl32/imagelist.c b/dlls/comctl32/imagelist.c
+index 7816435..f84a81a 100644
+--- a/dlls/comctl32/imagelist.c
++++ b/dlls/comctl32/imagelist.c
+@@ -201,8 +201,118 @@ static inline void imagelist_copy_images( HIMAGELIST himl, HDC hdcSrc, HDC hdcDe
+     }
+ }
+ 
++/* premultiply the colour channels of a 32 bpp pixel by its alpha */
++static DWORD premultiply_pixel( DWORD pixel )
++{
++    DWORD alpha = pixel >> 24;
++
++    return (pixel & 0xff000000) |
++           (((pixel & 0x00ff0000) * alpha / 255) & 0x00ff0000) |
++           (((pixel & 0x0000ff00) * alpha / 255) & 0x0000ff00) |
++           (((pixel & 0x000000ff) * alpha / 255));
++}
++
++/* blend a 32 bpp pixel over white, as a 24 bpp image list keeps it */
++static DWORD blend_pixel_over_white( DWORD pixel )
++{
++    DWORD alpha = pixel >> 24;
++    DWORD ret = 0, shift;
++
++    /* each channel is its colour over white, rounded to the nearest value */
++    for (shift = 0; shift < 24; shift += 8)
++    {
++        DWORD c = (pixel >> shift) & 0xff;
++
++        ret |= ((c * alpha + (0xff - alpha) * 0xff + 0x7f) / 0xff) << shift;
++    }
++    return ret;
++}
++
++/* an icon has colours that are not premultiplied */
++static void unpremultiply_bitmap( HDC hdc, HBITMAP bitmap, int width, int height )
++{
++    BITMAPINFO info = {{ sizeof(BITMAPINFOHEADER), width, -height, 1, 32, BI_RGB }};
++    DWORD *bits;
++    int i;
++
++    if (!(bits = Alloc( width * height * 4 ))) return;
++    if (GetDIBits( hdc, bitmap, 0, height, bits, &info, DIB_RGB_COLORS ))
++    {
++        for (i = 0; i < width * height; i++)
++        {
++            DWORD alpha = bits[i] >> 24;
++
++            if (!alpha) continue;
++            bits[i] = (bits[i] & 0xff000000) |
++                      (min( 255, ((bits[i] >> 16) & 0xff) * 255 / alpha ) << 16) |
++                      (min( 255, ((bits[i] >> 8) & 0xff) * 255 / alpha ) << 8) |
++                      min( 255, (bits[i] & 0xff) * 255 / alpha );
++        }
++        SetDIBits( hdc, bitmap, 0, height, bits, &info, DIB_RGB_COLORS );
++    }
++    Free( bits );
++}
++
++static BOOL bits_have_alpha( const DWORD *bits, DWORD count )
++{
++    DWORD i;
++
++    for (i = 0; i < count; i++)
++        if (bits[i] & 0xff000000) return TRUE;
++    return FALSE;
++}
++
++/* set the mask bits where the 32 bpp pixel equals the key colour with alpha 0 */
++static BOOL create_key_mask( HDC hdc, HBITMAP bitmap, HBITMAP mask, COLORREF key, int width, int height )
++{
++    BITMAPINFO *info = NULL, *mask_info = NULL;
++    BYTE *mask_bits = NULL;
++    DWORD *bits = NULL;
++    DWORD key_pixel, mask_width;
++    BOOL ret = FALSE;
++    int i, j;
++
++    /* COLORREF is 00BBGGRR, a 32 bpp pixel is 00RRGGBB */
++    key_pixel = ((key & 0xff) << 16) | (key & 0xff00) | ((key >> 16) & 0xff);
++    mask_width = (width + 31) / 32 * 4;
++
++    if (!(info = Alloc( sizeof(*info) ))) goto done;
++    info->bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
++    info->bmiHeader.biWidth = width;
++    info->bmiHeader.biHeight = -height;
++    info->bmiHeader.biPlanes = 1;
++    info->bmiHeader.biBitCount = 32;
++    info->bmiHeader.biCompression = BI_RGB;
++    if (!(bits = Alloc( width * height * 4 ))) goto done;
++    if (!GetDIBits( hdc, bitmap, 0, height, bits, info, DIB_RGB_COLORS )) goto done;
++
++    if (!(mask_info = Alloc( FIELD_OFFSET( BITMAPINFO, bmiColors[2] ) ))) goto done;
++    mask_info->bmiHeader = info->bmiHeader;
++    mask_info->bmiHeader.biBitCount = 1;
++    mask_info->bmiHeader.biSizeImage = mask_width * height;
++    mask_info->bmiColors[1].rgbRed = 0xff;
++    mask_info->bmiColors[1].rgbGreen = 0xff;
++    mask_info->bmiColors[1].rgbBlue = 0xff;
++    if (!(mask_bits = Alloc( mask_width * height ))) goto done;
++
++    for (i = 0; i < height; i++)
++        for (j = 0; j < width; j++)
++            if (bits[i * width + j] == key_pixel)
++                mask_bits[i * mask_width + j / 8] |= 0x80 >> (j % 8);
++
++    ret = SetDIBits( hdc, mask, 0, height, mask_bits, mask_info, DIB_RGB_COLORS ) != 0;
++
++done:
++    Free( info );
++    Free( mask_info );
++    Free( bits );
++    Free( mask_bits );
++    return ret;
++}
++
++/* stored is TRUE for a strip read back by ImageList_Read: its pixels are already in list form */
+ static void add_dib_bits( HIMAGELIST himl, int pos, int count, int width, int height,
+-                          BITMAPINFO *info, BITMAPINFO *mask_info, DWORD *bits, BYTE *mask_bits )
++                          BITMAPINFO *info, BITMAPINFO *mask_info, DWORD *bits, BYTE *mask_bits, BOOL stored )
+ {
+     int i, j, n;
+     POINT pt;
+@@ -220,9 +330,12 @@ static void add_dib_bits( HIMAGELIST himl, int pos, int count, int width, int he
+             for (j = n * width; j < (n + 1) * width; j++)
+                 if ((has_alpha = ((bits[i * stride + j] & 0xff000000) != 0))) break;
+ 
+-        if (has_alpha)
++        if (has_alpha && __WINE_COMCTL32_VERSION == 6)
+         {
+-            himl->item_flags[pos + n] = ILIF_ALPHA;
++            /* v6: alpha images are kept premultiplied, 24 bpp lists blend them over white */
++            BOOL is_32bit = (himl->flags & 0xfe) == ILC_COLOR32;
++
++            himl->item_flags[pos + n] = is_32bit ? ILIF_ALPHA : 0;
+ 
+             if (mask_info && himl->hbmMask)  /* generate the mask from the alpha channel */
+             {
+@@ -233,13 +346,24 @@ static void add_dib_bits( HIMAGELIST himl, int pos, int count, int width, int he
+                         else
+                             mask_bits[i * mask_stride + j / 8] |= 0x80 >> (j % 8);
+             }
++
++            if (!stored)
++                for (i = 0; i < height; i++)
++                    for (j = n * width; j < (n + 1) * width; j++)
++                        bits[i * stride + j] = is_32bit ? premultiply_pixel( bits[i * stride + j] )
++                                                        : blend_pixel_over_white( bits[i * stride + j] );
+         }
+-        else if (mask_info)  /* mask out the background */
++        else
+         {
+-            for (i = 0; i < height; i++)
+-                for (j = n * width; j < (n + 1) * width; j++)
+-                    if ((mask_bits[i * mask_stride + j / 8] << (j % 8)) & 0x80)
+-                        bits[i * stride + j] = 0;
++            himl->item_flags[pos + n] = 0;
++
++            if (mask_info)  /* mask out the background, a masked pixel keeps its alpha byte */
++            {
++                for (i = 0; i < height; i++)
++                    for (j = n * width; j < (n + 1) * width; j++)
++                        if ((mask_bits[i * mask_stride + j / 8] << (j % 8)) & 0x80)
++                            bits[i * stride + j] &= 0xff000000;
++            }
+         }
+         StretchDIBits( himl->hdcImage, pt.x, pt.y, himl->cx, himl->cy,
+                        n * width, 0, width, height, bits, info, DIB_RGB_COLORS, SRCCOPY );
+@@ -250,8 +374,31 @@ static void add_dib_bits( HIMAGELIST himl, int pos, int count, int width, int he
+ }
+ 
+ /* add images with an alpha channel when the image list is 32 bpp */
++/* give the pixels of an icon the form they have in a 32 bpp list */
++static void prepare_icon_bits( DWORD *bits, const BYTE *mask_bits, int width, int height )
++{
++    BOOL has_alpha = bits_have_alpha( bits, width * height );
++    int i, j, mask_stride = (width + 31) / 32 * 4;
++
++    for (i = 0; i < height; i++)
++        for (j = 0; j < width; j++)
++        {
++            DWORD *ptr = bits + i * width + j;
++
++            if (__WINE_COMCTL32_VERSION != 6)  /* v5 keeps the icon as it is drawn on black */
++            {
++                if (has_alpha) *ptr = premultiply_pixel( *ptr );
++            }
++            else if (!has_alpha)  /* v6 makes an alpha channel from the mask */
++            {
++                if ((mask_bits[i * mask_stride + j / 8] << (j % 8)) & 0x80) *ptr = 0;
++                else *ptr |= 0xff000000;
++            }
++        }
++}
++
+ static BOOL add_with_alpha( HIMAGELIST himl, HDC hdc, int pos, int count,
+-                            int width, int height, HBITMAP hbmImage, HBITMAP hbmMask )
++                            int width, int height, HBITMAP hbmImage, HBITMAP hbmMask, BOOL icon )
+ {
+     BOOL ret = FALSE;
+     BITMAP bm;
+@@ -262,8 +409,9 @@ static BOOL add_with_alpha( HIMAGELIST himl, HDC hdc, int pos, int count,
+ 
+     if (!GetObjectW( hbmImage, sizeof(bm), &bm )) return FALSE;
+ 
+-    /* if either the imagelist or the source bitmap don't have an alpha channel, bail out now */
+-    if ((himl->flags & 0xfe) != ILC_COLOR32) return FALSE;
++    /* the source bitmap must be 32 bpp, and a 24 bpp list takes it only in v6 */
++    if ((himl->flags & 0xfe) != ILC_COLOR32 &&
++        ((himl->flags & 0xfe) != ILC_COLOR24 || __WINE_COMCTL32_VERSION != 6)) return FALSE;
+     if (bm.bmBitsPixel != 32) return FALSE;
+ 
+     SelectObject( hdc, hbmImage );
+@@ -284,6 +432,9 @@ static BOOL add_with_alpha( HIMAGELIST himl, HDC hdc, int pos, int count,
+     if (!(bits = Alloc( info->bmiHeader.biSizeImage ))) goto done;
+     if (!GetDIBits( hdc, hbmImage, 0, height, bits, info, DIB_RGB_COLORS )) goto done;
+ 
++    /* a 24 bpp list takes the alpha path only for an image with alpha, others are copied as before */
++    if ((himl->flags & 0xfe) == ILC_COLOR24 && !bits_have_alpha( bits, bm.bmWidth * height )) goto done;
++
+     if (hbmMask)
+     {
+         if (!(mask_info = Alloc( FIELD_OFFSET( BITMAPINFO, bmiColors[2] ))))
+@@ -294,9 +445,10 @@ static BOOL add_with_alpha( HIMAGELIST himl, HDC hdc, int pos, int count,
+         if (!(mask_bits = Alloc( mask_info->bmiHeader.biSizeImage )))
+             goto done;
+         if (!GetDIBits( hdc, hbmMask, 0, height, mask_bits, mask_info, DIB_RGB_COLORS )) goto done;
++        if (icon) prepare_icon_bits( bits, mask_bits, bm.bmWidth, height );
+     }
+ 
+-    add_dib_bits( himl, pos, count, width, height, info, mask_info, bits, mask_bits );
++    add_dib_bits( himl, pos, count, width, height, info, mask_info, bits, mask_bits, FALSE );
+     ret = TRUE;
+ 
+ done:
+@@ -433,7 +585,7 @@ ImageList_Add (HIMAGELIST himl,	HBITMAP hbmImage, HBITMAP hbmMask)
+     SelectObject(hdcBitmap, hbmImage);
+ 
+     if (add_with_alpha( himl, hdcBitmap, himl->cCurImage, nImageCount,
+-                        himl->cx, min( himl->cy, bmp.bmHeight), hbmImage, hbmMask ))
++                        himl->cx, min( himl->cy, bmp.bmHeight), hbmImage, hbmMask, FALSE ))
+         goto done;
+ 
+     if (himl->hbmMask)
+@@ -545,8 +697,21 @@ ImageList_AddMasked (HIMAGELIST himl, HBITMAP hBitmap, COLORREF clrMask)
+ 
+     /* create monochrome image to the mask bitmap */
+     bkColor = (clrMask != CLR_DEFAULT) ? clrMask : GetPixel (hdcBitmap, 0, 0);
+-    SetBkColor (hdcBitmap, bkColor);
+-    BitBlt (hdcMask, 0, 0, bmp.bmWidth, bmp.bmHeight, hdcBitmap, 0, 0, SRCCOPY);
++    if (bmp.bmBitsPixel == 32)  /* a 32 bpp pixel matches only with its alpha byte too */
++    {
++        if (!create_key_mask( hdcBitmap, hBitmap, hMaskBitmap, bkColor, bmp.bmWidth, bmp.bmHeight ))
++        {
++            DeleteDC(hdcBitmap);
++            DeleteDC(hdcMask);
++            DeleteObject(hMaskBitmap);
++            return -1;
++        }
++    }
++    else
++    {
++        SetBkColor (hdcBitmap, bkColor);
++        BitBlt (hdcMask, 0, 0, bmp.bmWidth, bmp.bmHeight, hdcBitmap, 0, 0, SRCCOPY);
++    }
+ 
+     /*
+      * Remove the background from the image
+@@ -1189,27 +1354,26 @@ static BOOL alpha_blend_image( HIMAGELIST himl, HDC dest_dc, int dest_x, int des
+     SelectObject( hdc, bmp );
+     BitBlt( hdc, 0, 0, cx, cy, himl->hdcImage, src_x, src_y, SRCCOPY );
+ 
+-    if (blend_col != CLR_NONE)
++    if (blend_col != CLR_NONE && (style & (ILD_BLEND25 | ILD_BLEND50)))
+     {
+-        BYTE r = GetRValue( blend_col );
+-        BYTE g = GetGValue( blend_col );
+-        BYTE b = GetBValue( blend_col );
++        BYTE blend[3] = { GetBValue( blend_col ), GetGValue( blend_col ), GetRValue( blend_col ) };
+ 
+-        if (style & ILD_BLEND25)
+-        {
+-            for (i = 0, ptr = bits; i < cx * cy; i++, ptr++)
+-                *ptr = ((*ptr & 0xff000000) |
+-                        ((((*ptr & 0x00ff0000) * 3 + (r << 16)) / 4) & 0x00ff0000) |
+-                        ((((*ptr & 0x0000ff00) * 3 + (g << 8))  / 4) & 0x0000ff00) |
+-                        ((((*ptr & 0x000000ff) * 3 + (b << 0))  / 4) & 0x000000ff));
+-        }
+-        else if (style & ILD_BLEND50)
++        /* the colours of an alpha image are premultiplied, so blend them with the blend colour scaled by alpha */
++        for (i = 0, ptr = bits; i < cx * cy; i++, ptr++)
+         {
+-            for (i = 0, ptr = bits; i < cx * cy; i++, ptr++)
+-                *ptr = ((*ptr & 0xff000000) |
+-                        ((((*ptr & 0x00ff0000) + (r << 16)) / 2) & 0x00ff0000) |
+-                        ((((*ptr & 0x0000ff00) + (g << 8))  / 2) & 0x0000ff00) |
+-                        ((((*ptr & 0x000000ff) + (b << 0))  / 2) & 0x000000ff));
++            DWORD alpha = has_alpha ? *ptr >> 24 : 0xff;
++            DWORD out = *ptr & 0xff000000;
++
++            for (j = 0; j < 3; j++)
++            {
++                DWORD c = (*ptr >> (8 * j)) & 0xff;
++                DWORD blend_c = blend[j] * alpha / 255;
++
++                if (style & ILD_BLEND25) c = (c * 3 + blend_c) / 4;
++                else c = (c + blend_c) / 2;
++                out |= c << (8 * j);
++            }
++            *ptr = out;
+         }
+     }
+ 
+@@ -1236,19 +1400,8 @@ static BOOL alpha_blend_image( HIMAGELIST himl, HDC dest_dc, int dest_x, int des
+         SelectObject( dest_dc, old_brush );
+     }
+ 
+-    if (has_alpha)  /* we already have an alpha channel in this case */
+-    {
+-        /* pre-multiply by the alpha channel */
+-        for (i = 0, ptr = bits; i < cx * cy; i++, ptr++)
+-        {
+-            DWORD alpha = *ptr >> 24;
+-            *ptr = ((*ptr & 0xff000000) |
+-                    (((*ptr & 0x00ff0000) * alpha / 255) & 0x00ff0000) |
+-                    (((*ptr & 0x0000ff00) * alpha / 255) & 0x0000ff00) |
+-                    (((*ptr & 0x000000ff) * alpha / 255)));
+-        }
+-    }
+-    else if (himl->hbmMask)
++    /* an alpha image is already premultiplied in the list, so it needs no alpha channel from the mask */
++    if (!has_alpha && himl->hbmMask)
+     {
+         unsigned int width_bytes = (cx + 31) / 32 * 4;
+         /* generate alpha channel from the mask */
+@@ -1272,7 +1425,7 @@ static BOOL alpha_blend_image( HIMAGELIST himl, HDC dest_dc, int dest_x, int des
+                 if ((((BYTE *)mask_bits)[i * width_bytes + j / 8] << (j % 8)) & 0x80) *ptr = 0;
+                 else *ptr |= 0xff000000;
+     }
+-    else
++    else if (!has_alpha)
+     {
+         for (i = 0, ptr = bits; i < cx * cy; i++, ptr++)
+             *ptr |= 0xff000000;
+@@ -1732,6 +1885,8 @@ ImageList_GetIcon (HIMAGELIST himl, INT i, UINT fStyle)
+      */
+     SelectObject(hdcDst, hOldDstBitmap);
+ 
++    if (himl->item_flags[i] & ILIF_ALPHA) unpremultiply_bitmap( hdcDst, ii.hbmColor, himl->cx, himl->cy );
++
+     hIcon = CreateIconIndirect (&ii);
+ 
+     DeleteObject (ii.hbmMask);
+@@ -2081,7 +2236,14 @@ ImageList_Merge (HIMAGELIST himl1, INT i1, HIMAGELIST himl2, INT i2,
+             BitBlt (himlDst->hdcImage, xOff1, yOff1, himl1->cx, himl1->cy, himl1->hdcImage, pt1.x, pt1.y, SRCCOPY);
+         if (i2 >= 0 && i2 < himl2->cCurImage)
+         {
+-            if (himl2->flags & ILC_MASK)
++            if ((himl2->item_flags[i2] & ILIF_ALPHA) && (himlDst->flags & 0xfe) == ILC_COLOR32)
++            {
++                BLENDFUNCTION func = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
++
++                GdiAlphaBlend( himlDst->hdcImage, xOff2, yOff2, himl2->cx, himl2->cy,
++                               himl2->hdcImage, pt2.x, pt2.y, himl2->cx, himl2->cy, func );
++            }
++            else if (himl2->flags & ILC_MASK)
+             {
+                 BitBlt (himlDst->hdcImage, xOff2, yOff2, himl2->cx, himl2->cy, himl2->hdcMask , pt2.x, pt2.y, SRCAND);
+                 BitBlt (himlDst->hdcImage, xOff2, yOff2, himl2->cx, himl2->cy, himl2->hdcImage, pt2.x, pt2.y, SRCPAINT);
+@@ -2097,7 +2259,11 @@ ImageList_Merge (HIMAGELIST himl1, INT i1, HIMAGELIST himl2, INT i2,
+         if (i2 >= 0 && i2 < himl2->cCurImage)
+             BitBlt (himlDst->hdcMask,  xOff2, yOff2, himl2->cx, himl2->cy, himl2->hdcMask,  pt2.x, pt2.y, SRCAND);
+ 
+-	himlDst->cCurImage = 1;
++        himlDst->cCurImage = 1;
++        if ((himlDst->flags & 0xfe) == ILC_COLOR32 &&
++            ((i2 >= 0 && i2 < himl2->cCurImage) ? (himl2->item_flags[i2] & ILIF_ALPHA)  /* the upper image decides */
++             : (i1 >= 0 && i1 < himl1->cCurImage && (himl1->item_flags[i1] & ILIF_ALPHA))))
++            himlDst->item_flags[0] = ILIF_ALPHA;
+     }
+ 
+     return himlDst;
+@@ -2241,7 +2407,7 @@ HIMAGELIST WINAPI ImageList_Read(IStream *pstm)
+         for (i = 0; i < ilHead.cCurImage; i += TILE_COUNT)
+         {
+             add_dib_bits( himl, i, min( ilHead.cCurImage - i, TILE_COUNT ),
+-                          himl->cx, himl->cy, image_info, mask_info, ptr, mask_ptr );
++                          himl->cx, himl->cy, image_info, mask_info, ptr, mask_ptr, TRUE );
+             ptr += stride;
+             mask_ptr += stride / 8;
+         }
+@@ -2445,7 +2611,7 @@ ImageList_Replace (HIMAGELIST himl, INT i, HBITMAP hbmImage,
+     /* Replace Image */
+     SelectObject (hdcImage, hbmImage);
+ 
+-    if (add_with_alpha( himl, hdcImage, i, 1, bmp.bmWidth, bmp.bmHeight, hbmImage, hbmMask ))
++    if (add_with_alpha( himl, hdcImage, i, 1, bmp.bmWidth, bmp.bmHeight, hbmImage, hbmMask, FALSE ))
+         goto done;
+ 
+     imagelist_point_from_index(himl, i, &pt);
+@@ -2548,12 +2714,12 @@ ImageList_ReplaceIcon (HIMAGELIST himl, INT nIndex, HICON hIcon)
+             SelectObject( hdcImage, color );
+             SelectObject( hdcMask, ii.hbmMask );
+             BitBlt( hdcImage, 0, 0, bmp.bmWidth, height, hdcMask, 0, height, SRCCOPY );
+-            ret = add_with_alpha( himl, hdcImage, nIndex, 1, bmp.bmWidth, height, color, ii.hbmMask );
++            ret = add_with_alpha( himl, hdcImage, nIndex, 1, bmp.bmWidth, height, color, ii.hbmMask, TRUE );
+             DeleteDC( hdcMask );
+             DeleteObject( color );
+         }
+         else ret = add_with_alpha( himl, hdcImage, nIndex, 1, bmp.bmWidth, bmp.bmHeight,
+-                                   ii.hbmColor, ii.hbmMask );
++                                   ii.hbmColor, ii.hbmMask, TRUE );
+ 
+         DeleteDC( hdcImage );
+         DeleteObject (ii.hbmMask);
+diff --git a/dlls/comctl32/tests/imagelist.c b/dlls/comctl32/tests/imagelist.c
+index 1921567..0cf04be 100644
+--- a/dlls/comctl32/tests/imagelist.c
++++ b/dlls/comctl32/tests/imagelist.c
+@@ -2628,13 +2628,11 @@ static void test_alpha(BOOL v6)
+         }
+ 
+         image_list_get_image_bits_by_bitmap(himl, i / 2, bits);
+-        todo_wine_if(v6 && i != 0 && i != 2 && i != 4 && i != 6 && i != 12 && i != 18)
+         ok(colour_match(bits[0], expected[0]) && colour_match(bits[1], expected[1]),
+                 "Got bits [%08X, %08X], expected [%08X, %08X].\n",
+                 bits[0], bits[1], expected[0], expected[1]);
+ 
+         image_list_get_image_bits_by_draw(himl, i / 2, bits);
+-        todo_wine_if(!v6 && i != 0 && i != 2 && i != 4 && i != 6 && i != 12 && i != 18)
+         ok(colour_match(bits[0], expected[0]) && colour_match(bits[1], expected[1]),
+                 "Got bits [%08X, %08X], expected [%08X, %08X].\n",
+                 bits[0], bits[1], expected[0], expected[1]);
+@@ -2687,13 +2685,11 @@ static void test_alpha(BOOL v6)
+         }
+ 
+         image_list_get_image_bits_by_bitmap(himl, i / 2, bits);
+-        todo_wine_if(i != 0 && i != 2 && i != 4 && i != 6 && (!v6 || i != 18))
+         ok(colour_match(bits[0], expected[0]) && colour_match(bits[1], expected[1]),
+                 "Got bits [%08X, %08X], expected [%08X, %08X].\n",
+                 bits[0], bits[1], expected[0], expected[1]);
+ 
+         image_list_get_image_bits_by_draw(himl, i / 2, bits);
+-        todo_wine_if(!v6 && i != 0 && i != 2 && i != 4 && i != 6 && i != 12)
+         ok(colour_match(bits[0], expected[0]) && colour_match(bits[1], expected[1]),
+                 "Got bits [%08X, %08X], expected [%08X, %08X].\n",
+                 bits[0], bits[1], expected[0], expected[1]);
+@@ -2742,13 +2738,11 @@ static void test_alpha(BOOL v6)
+         }
+ 
+         image_list_get_image_bits_by_bitmap(himl, i / 2, bits);
+-        todo_wine_if(v6 && i != 0 && i != 2 && i != 4 && i != 6 && i != 18)
+         ok(colour_match(bits[0], expected[0]) && colour_match(bits[1], expected[1]),
+                 "Got bits [%08X, %08X], expected [%08X, %08X].\n",
+                 bits[0], bits[1], expected[0], expected[1]);
+ 
+         image_list_get_image_bits_by_draw(himl, i / 2, bits);
+-        todo_wine_if(v6 && i != 0 && i != 2 && i != 4 && i != 6 && i != 18)
+         ok(colour_match(bits[0], expected[0]) && colour_match(bits[1], expected[1]),
+                 "Got bits [%08X, %08X], expected [%08X, %08X].\n",
+                 bits[0], bits[1], expected[0], expected[1]);

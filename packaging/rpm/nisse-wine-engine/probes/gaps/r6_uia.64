@@ -1,0 +1,76 @@
+put_TreeScope: 0: hr=0x80070057: scope=0x1 get_hr=0 mode=0x1
+put_TreeScope: 0x1: hr=0: scope=0x1 get_hr=0 mode=0x1
+put_TreeScope: 0x2: hr=0: scope=0x2 get_hr=0 mode=0x1
+put_TreeScope: 0x3: hr=0: scope=0x3 get_hr=0 mode=0x1
+put_TreeScope: 0x4: hr=0: scope=0x4 get_hr=0 mode=0x1
+put_TreeScope: 0x5: hr=0: scope=0x5 get_hr=0 mode=0x1
+put_TreeScope: 0x6: hr=0: scope=0x6 get_hr=0 mode=0x1
+put_TreeScope: 0x7: hr=0: scope=0x7 get_hr=0 mode=0x1
+put_TreeScope: 0x8: hr=0x80070057: scope=0x1 get_hr=0 mode=0x1
+put_TreeScope: 0x10: hr=0x80070057: scope=0x1 get_hr=0 mode=0x1
+put_TreeScope: 0x20: hr=0x80070057: scope=0x1 get_hr=0 mode=0x1
+put_TreeScope: 0x10000: hr=0x80070057: scope=0x1 get_hr=0 mode=0x1
+put_TreeScope: 0x40: hr=0x80070057: scope=0x1 get_hr=0 mode=0x1
+put_TreeScope: 0x80000000: hr=0x80070057: scope=0x1 get_hr=0 mode=0x1
+put_TreeScope: 0xffffffff: hr=0x80070057: scope=0x1 get_hr=0 mode=0x1
+put_TreeScope seq: 0x1,0x2: hr=0,0: scope=0x2
+put_TreeScope seq: 0x2,0x1: hr=0,0: scope=0x1
+put_TreeScope seq: 0x1,0: hr=0,0x80070057: scope=0x1
+put_TreeScope seq: 0x7,0x2: hr=0,0: scope=0x2
+put_AutomationElementMode: 0: hr=0: mode=0 get_hr=0
+put_AutomationElementMode: 0x1: hr=0: mode=0x1 get_hr=0
+put_AutomationElementMode: 0x2: hr=0x80070057: mode=0x1 get_hr=0
+put_AutomationElementMode: 0xffffffff: hr=0x80070057: mode=0x1 get_hr=0
+get_TreeScope: NULL: hr=0x80004003
+get_AutomationElementMode: NULL: hr=0x80004003
+get_TreeFilter: NULL: hr=0x80004003
+put_TreeFilter: fresh NULL: hr=0x80004003,0: get_hr=0 filter=set same_as_last_ok=0
+put_TreeFilter: fresh true: hr=0,0: get_hr=0 filter=set same_as_last_ok=1
+put_TreeFilter: fresh false: hr=0,0: get_hr=0 filter=set same_as_last_ok=1
+put_TreeFilter: true then NULL: hr=0,0x80004003: get_hr=0 filter=set same_as_last_ok=1
+put_TreeFilter: true then false: hr=0,0: get_hr=0 filter=set same_as_last_ok=1
+AddProperty: 30005 twice: hr=0,0
+AddProperty: 0: hr=0x80070057,0
+AddProperty: 1: hr=0x80070057,0
+AddProperty: 99999: hr=0x80070057,0
+AddPattern: 10000: hr=0
+AddPattern: 0: hr=0x80070057
+AddPattern: 99999: hr=0x80070057
+Clone: put 1, clone, put 7: hr=0,0,0: clone_scope=0x1 get_hr=0
+UiaNodeFromProvider: opts=0 hp=1 st=0xcf0000 ans=1 sh=0 ch=0: hr=0: Main=ours Nonclient=Non-Client Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x1 hp=1 st=0xcf0000 ans=1 sh=0 ch=0: hr=0: Annotation(pl)=Annotation Main=MSAA Nonclient=Non-Client Hwnd=ours
+UiaNodeFromProvider: opts=0x2 hp=1 st=0xcf0000 ans=1 sh=0 ch=0: hr=0: Main=ours Nonclient=Non-Client Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x4 hp=1 st=0xcf0000 ans=1 sh=0 ch=0: hr=0: Annotation=Annotation Main=MSAA Nonclient=ours Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x8 hp=1 st=0xcf0000 ans=1 sh=0 ch=0: hr=0: Override=ours Annotation=Annotation Main=MSAA Nonclient=Non-Client Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x3 hp=1 st=0xcf0000 ans=1 sh=0 ch=0: hr=0: Annotation(pl)=Annotation Main=MSAA Nonclient=Non-Client Hwnd=ours
+UiaNodeFromProvider: opts=0x6 hp=1 st=0xcf0000 ans=1 sh=0 ch=0: hr=0: Annotation=Annotation Main=MSAA Nonclient=ours Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x10 hp=1 st=0xcf0000 ans=1 sh=0 ch=0: hr=0: Main=ours Nonclient=Non-Client Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x20 hp=1 st=0xcf0000 ans=1 sh=0 ch=0: hr=0: Main=ours Nonclient=Non-Client Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x40 hp=1 st=0xcf0000 ans=1 sh=0 ch=0: hr=0: Main=ours Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x80 hp=1 st=0xcf0000 ans=1 sh=0 ch=0: hr=0: Main=ours Nonclient=Non-Client Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x100 hp=1 st=0xcf0000 ans=1 sh=0 ch=0: hr=0: Main=ours Nonclient=Non-Client Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x2 hp=0 st=0xcf0000 ans=1 sh=0 ch=0: hr=0: Main(pl)=ours
+UiaNodeFromProvider: opts=0x2 hp=0 st=0xcf0000 ans=2 sh=0 ch=0: hr=0: Main(pl)=ours
+UiaNodeFromProvider: opts=0x2 hp=1 st=0xcf0000 ans=0 sh=0 ch=0: hr=0: Main=ours Nonclient=Non-Client Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x2 hp=1 st=0xcf0000 ans=2 sh=0 ch=0: hr=0: Main=ours Nonclient=Non-Client Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0 hp=1 st=0xcf0000 ans=0 sh=0 ch=0: hr=0: Main=ours Nonclient=Non-Client Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0 hp=1 st=0xcf0000 ans=2 sh=0 ch=0: hr=0: Main=ours Nonclient=Non-Client Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x1 hp=1 st=0xcf0000 ans=2 sh=0 ch=0: hr=0: Main(pl)=ours Nonclient=Non-Client Hwnd=ours
+UiaNodeFromProvider: opts=0x2 hp=1 st=0x80000000 ans=1 sh=0 ch=0: hr=0: Main=ours Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x2 hp=1 st=0x80c00000 ans=1 sh=0 ch=0: hr=0: Main=ours Nonclient=Non-Client Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x2 hp=1 st=0x80800000 ans=1 sh=0 ch=0: hr=0: Main=ours Nonclient=Non-Client Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x2 hp=1 st=0x40000000 ans=1 sh=0 ch=1: hr=0: Main=ours Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x2 hp=1 st=0xcf0000 ans=1 sh=1 ch=0: hr=0: Main=ours Nonclient=Non-Client Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x2 hp=1 st=0x40800000 ans=1 sh=0 ch=1: hr=0: Main=ours Nonclient=Non-Client Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x2 hp=1 st=0x80400000 ans=1 sh=0 ch=0: hr=0: Main=ours Nonclient=Non-Client Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x2 hp=1 st=0x80040000 ans=1 sh=0 ch=0: hr=0: Main=ours Nonclient=Non-Client Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x8 hp=1 st=0xcf0000 ans=2 sh=0 ch=0: hr=0: Override=ours Annotation=Annotation Main=MSAA Nonclient=Non-Client Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x40 hp=1 st=0xcf0000 ans=2 sh=0 ch=0: hr=0: Main=ours Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x2 hp=1 st=0x80200000 ans=1 sh=0 ch=0: hr=0: Main=ours Nonclient=Non-Client Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x2 hp=1 st=0x80080000 ans=1 sh=0 ch=0: hr=0: Main=ours Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x2 hp=1 st=0x80000000 ans=1 sh=0 ch=0: hr=0: Main=ours Nonclient=Non-Client Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x2 hp=1 st=0x80000000 ans=1 sh=0 ch=0: hr=0: Main=ours Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x4 hp=1 st=0x80000000 ans=1 sh=0 ch=0: hr=0: Annotation=Annotation Main=MSAA Nonclient=ours Hwnd(pl)=HWND
+UiaNodeFromProvider: opts=0x40 hp=1 st=0x80800000 ans=1 sh=0 ch=0: hr=0: Main=ours Hwnd(pl)=HWND
+UiaNodeFromProvider: NULL provider: hr=0x80070057
+UiaNodeFromProvider: NULL out node: hr=0x80070057

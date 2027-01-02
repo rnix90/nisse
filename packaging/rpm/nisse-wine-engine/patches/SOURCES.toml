@@ -1443,3 +1443,146 @@ needed_by = "programs of the gap fill (N-927u)"
 test = "probes/gaps/r5_interop_c.c"
 engines = ["wine", "proton"]
 reviewed = "2027-01-02"
+
+[[patch]]
+file = "0150-riched20-rich-text-messages.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs fill message and help windows with RTF and then place the caret by the returned length."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r6_editor.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0151-gdiplus-metafile-records.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Office programs and report tools exchange drawings as EMF+ and count on these records."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r6_metafile.c, probes/gaps/r6_metadc.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0152-comctl32-alpha-images.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Toolbars and tree views had dark or ragged edges round icons with soft borders."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r6_imagelist.c, probes/gaps/r6_imagelist_b.c, probes/gaps/r6_imagelist_c.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0153-uiautomationcore-cache-requests.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Screen readers, test tools and Office ask for cached elements at the start."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r6_uia.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0154-ole32-update-and-presentations.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Documents with embedded charts kept old pictures of them."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r6_ole2.c, probes/gaps/r6_oleupd.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0155-shell32-explorer-browser.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "File windows inside programs are built on this object."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r6_ebrowser.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0156-mfplat-video-types.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Video programs turn old DirectShow formats into media types this way."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r6_mfplat.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0157-kernelbase-registry-sizes.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs ask for the size first and then read into a buffer of exactly that size."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r6_registry.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0158-msi-component-costs.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Installers show the space they need with it."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r6_msipkg.c, probes/gaps/r6_msipkg_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0159-msado15-connection-rules.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Database programs read the provider back to decide how to talk to it."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r6_msado.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0160-mf-topology-loader.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Players look at the status before they start."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r6_topology.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0161-windowscodecs-palette-errors.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Picture programs choose another way when the palette is refused."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r6_converter.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0162-oleaut32-dual-interfaces.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Visual Basic and Office macros walk type libraries this way."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r6_typelib.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"

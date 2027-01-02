@@ -1,0 +1,27 @@
+IWICFormatConverter::CanConvert: 24bppRGB -> 1bppIndexed
+IWICFormatConverter::CanConvert: 32bppBGRA
+IWICFormatConverter::CanConvert: 8bppIndexed
+IWICFormatConverter::CanConvert: 2bppIndexed
+IWICFormatConverter::CanConvert: 128bppRGBAFloat
+IWICFormatConverter::CanConvert: 24bppRGB -> 2bppIndexed
+IWICFormatConverter::CanConvert: 24bppRGB -> 4bppIndexed
+IWICFormatConverter::CanConvert: 24bppRGB -> 2bppGray
+IWICFormatConverter::CanConvert: 24bppRGB -> 16bppGray
+WICConvertBitmapSource
+IWICFormatConverter::Initialize: 32bppBGRA -> 1bppIndexed, Custom, empty
+IWICFormatConverter::Initialize: 32bppBGRA -> 1bppIndexed, MedianCut
+IWICFormatConverter::Initialize: 32bppBGRA -> 1bppIndexed, FixedBW
+IWICFormatConverter::Initialize: 32bppBGRA -> 2bppIndexed, FixedBW
+IWICFormatConverter::Initialize: 32bppBGRA -> 2bppIndexed, FixedGray4
+IWICFormatConverter::Initialize: 32bppBGRA -> 2bppIndexed, MedianCut
+IWICFormatConverter::Initialize: 32bppBGRA -> 4bppIndexed, FixedGray4
+IWICFormatConverter::Initialize: 32bppBGRA -> 4bppIndexed, FixedGray16
+IWICFormatConverter::Initialize: 32bppBGRA -> 4bppIndexed, FixedHalftone8
+IWICBitmapFrameEncode::SetPalette: BMP bmp, state fresh
+IWICBitmapFrameEncode::SetPalette: BMP bmp, state initialized
+IWICBitmapFrameEncode::SetPalette: BMP bmp, state size
+IWICBitmapFrameEncode::SetPalette: BMP bmp, state format 8bppIndexed, palette no
+IWICBitmapFrameEncode::SetPalette: BMP bmp, state format 8bppIndexed, palette empty
+IWICBitmapFrameEncode::SetPalette: PNG png, state format 8bppIndexed, palette no
+IWICBitmapFrameEncode::SetPalette: PNG png, state format 8bppIndexed, palette empty
+IWICBitmapFrameEncode::SetPalette: PNG png, state format 8bppIndexed, palette FixedBW
