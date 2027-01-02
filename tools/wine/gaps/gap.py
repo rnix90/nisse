@@ -207,12 +207,20 @@ def unmarked(src):
 
 
 def todos(n, dll, unit):
-    """The marked cases that still fail, as they are printed. None when the test is not built or has no end."""
+    """The marked cases that still fail, as they are printed, and how many cases ran. None when the test is not built or has no end."""
     if not re.fullmatch(r"[\w.-]+ [\w-]+", f"{dll} {unit}"): sys.exit("DLL and UNIT are names")
     out = lane(n, f"""cd ../../tests-build && make -s -j3 dlls/{dll}/tests/all >/tmp/m.log 2>&1 || {{ grep -E 'error|\\*\\*\\*' /tmp/m.log | head -5; exit 1; }}
-cd dlls/{dll}/tests; e=$(ls x86_64-windows/*_test.exe | head -1); timeout -k 5 90 $WINE $e {unit} </dev/null >/tmp/o 2>&1; r=$?; tr -d '\\r' </tmp/o | grep -a 'Test marked todo' | sed 's/^[0-9a-f]*://'; [ $r = 124 ] || echo ALL-DONE""", 900)[1].splitlines()
-    if not out or out[-1] != "ALL-DONE": print("\n".join(out[-6:])); return None
-    return out[:-1]
+cd dlls/{dll}/tests; e=$(ls x86_64-windows/*_test.exe | head -1); timeout -k 5 90 $WINE $e {unit} </dev/null >/tmp/o 2>&1; r=$?; tr -d '\\r' </tmp/o | grep -aE 'Test marked todo|tests executed' | sed 's/^[0-9a-f]*://'; [ $r = 124 ] || echo ALL-DONE""", 900)[1].splitlines()
+    if not out or out[-1] != "ALL-DONE": print("\n".join(out[-6:])); return None, 0
+    return [l for l in out[:-1] if "Test marked todo" in l], ran("\n".join(":" + l for l in out))
+
+
+def ran(out): return sum(int(x) for x in re.findall(r": (\d+) tests executed", out))
+
+
+def shorter(now, old):
+    """A marked case must not go away because the test stops before it. Loops that wait give a few cases more or less."""
+    return [f"only {now} cases of the test ran, {old} at the start"] if now < old * 0.98 else []
 
 
 def fewer(now, old):
@@ -233,7 +241,8 @@ def todocheck(n, dll, unit):
     if not dlls: bad.append("no library was changed")
     elif build(n, dlls): bad.append("it does not build")
     else:
-        left = todos(n, dll, unit); bad += fewer(None if left is None else Counter(map(plain, left)), json.loads(read(key)))
+        left, count = todos(n, dll, unit); bad += fewer(None if left is None else Counter(map(plain, left)), json.loads(read(key)))
+        if left is not None and os.path.exists(key[:-9] + "ran"): bad += shorter(count, int(read(key[:-9] + "ran")))
         for d in sorted({*dlls, dll}):
             k = os.path.join(BASE, d + ".json")
             if not os.path.exists(k): bad.append(f"no starting measurement for {d}; say so in your report"); continue
@@ -246,9 +255,9 @@ def todocheck(n, dll, unit):
 def todobase(n, dll, units):
     if changed(n)[0]: sys.exit("a starting measurement needs a clean lane")
     for u in units:
-        a, b = todos(n, dll, u), todos(n, dll, u)
+        (a, i), (b, j) = todos(n, dll, u), todos(n, dll, u)
         if a is None or b is None: print(dll, u, "NO MEASUREMENT", flush=True); continue
-        x, y = Counter(map(plain, a)), Counter(map(plain, b)); write(os.path.join(BASE, f"{dll}.{u}.todo.json"), json.dumps(x | y).encode())
+        x, y = Counter(map(plain, a)), Counter(map(plain, b)); write(os.path.join(BASE, f"{dll}.{u}.todo.json"), json.dumps(x | y).encode()); write(os.path.join(BASE, f"{dll}.{u}.ran"), str(min(i, j)).encode())
         print(dll, u, sum(x.values()), "marked cases" + ("" if x == y else ", not the same in two runs"), flush=True)
 
 
@@ -292,7 +301,7 @@ def main(a):
     if c == "try": return compare(a[0], name(a[1]), a[2:])
     if c == "build": return build(a[0], a[1:])
     if c == "check": return check(a[0], name(a[1]), *a[2:])
-    if c == "todo": l = todos(a[0], a[1], a[2]); print("no measurement" if l is None else "\n".join(l)[:28000] or "none"); return l is None
+    if c == "todo": l = todos(a[0], a[1], a[2])[0]; print("no measurement" if l is None else "\n".join(l)[:28000] or "none"); return l is None
     if c == "todocheck": return todocheck(a[0], a[1], a[2])
     if c == "todobase": todobase(a[0], a[1], a[2:]); return 0
     if c == "baseline": baseline(a[0], a[1:]); return 0

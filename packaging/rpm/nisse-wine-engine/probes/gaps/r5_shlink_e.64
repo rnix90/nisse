@@ -1,0 +1,42 @@
+IShellLinkW: [%windir%\system32\cmd.exe] 00000000 | 0 0 SYS\cmd.exe | raw 0 %windir%\system32\cmd.exe | pidl 0 1 SYS\cmd.exe
+IShellLinkW: [%windir%\system32\cmd] 00000000 | 0 0 SYS\cmd.exe | raw 0 %windir%\system32\cmd | pidl 0 1 SYS\cmd.exe
+IShellLinkW: [%windir%\r5.txt] 00000000 | 0 0 WIN\r5.txt | raw 0 %windir%\r5.txt | pidl 0 1 WIN\r5.txt
+IShellLinkW: [%windir%] 00000000 | 0 0 WIN | raw 0 %windir% | pidl 0 1 WIN
+IShellLinkW: [%windir%/r5.txt] 00000000 | 0 0 WIN\r5.txt | raw 0 %windir%/r5.txt | pidl 0 1 WIN\r5.txt
+IShellLinkW: [%r5nope%\x] 00000000 | 0 0 C:\%r5nope%\x | raw 0 C:\%r5nope%\x | pidl 0 1 C:\%r5nope%\x
+IShellLinkW: [%r5nope%] 00000000 | 0 0 DESK\%r5nope% | raw 0 DESK\%r5nope% | pidl 0 1 DESK\%r5nope%
+IShellLinkW: [%r5rel%] 00000000 | 0 0 DESK\r5 rel | raw 0 %r5rel% | pidl 0 1 DESK\r5 rel
+IShellLinkW: [%r5rel%\x] 00000000 | 0 0 C:\r5 rel\x | raw 0 %r5rel%\x | pidl 0 1 C:\r5 rel\x
+IShellLinkW: [%windir%\%r5nope%] 00000000 | 0 0 WIN\%r5nope% | raw 0 %windir%\%r5nope% | pidl 0 1 WIN\%r5nope%
+IShellLinkW: [%windir%\*.txt] 80070057 | 0 0 C:\r5old.txt | raw 0 %windir%\*.txt | pidl 0 1 C:\r5old.txt
+IShellLinkW: [%windir%r5] 00000000 | 0 0 WINr5 | raw 0 %windir%r5 | pidl 0 1 WINr5
+IShellLinkW: [r5dir/no.txt] 80070057 | 0 0 C:\r5old.txt | raw 0 C:\r5old.txt | pidl 0 1 C:\r5old.txt
+IShellLinkW: [/r5.txt] 80070057 | 0 0 C:\r5old.txt | raw 0 C:\r5old.txt | pidl 0 1 C:\r5old.txt
+IShellLinkW: [r5/] 80070057 | 0 0 C:\r5old.txt | raw 0 C:\r5old.txt | pidl 0 1 C:\r5old.txt
+IShellLinkW: [r5/x\y] 00000000 | 0 0 C:\r5\x\y | raw 0 C:\r5\x\y | pidl 0 1 C:\r5\x\y
+IShellLinkW: [c:/r5dir/x] 00000000 | 0 0 C:\r5dir\x | raw 0 C:\r5dir\x | pidl 0 1 C:\r5dir\x
+IShellLinkW: [c:r5/x] 00000000 | 0 0 C:\r5\x | raw 0 C:\r5\x | pidl 0 1 C:\r5\x
+IShellLinkW: [\r5/x] 00000000 | 0 0 C:\r5\x | raw 0 C:\r5\x | pidl 0 1 C:\r5\x
+IShellLinkW: [//srv/share/x] 80070057 | 0 0 C:\r5old.txt | raw 0 C:\r5old.txt | pidl 0 1 C:\r5old.txt
+IShellLinkW: [c:\r5"x] 80070057 | 0 0 C:\r5old.txt | raw 0 C:\r5old.txt | pidl 0 1 C:\r5old.txt
+IShellLinkW: ["c:\r5] 80070057 | 0 0 C:\r5old.txt | raw 0 C:\r5old.txt | pidl 0 1 C:\r5old.txt
+IShellLinkW: [r5?.txt] 80070057 | 0 0 C:\r5old.txt | raw 0 C:\r5old.txt | pidl 0 1 C:\r5old.txt
+IShellLinkW: [r5*.txt] 80070057 | 0 0 C:\r5old.txt | raw 0 C:\r5old.txt | pidl 0 1 C:\r5old.txt
+IShellLinkW: [c:\r5dir\*.txt] 80070057 | 0 0 C:\r5old.txt | raw 0 C:\r5old.txt | pidl 0 1 C:\r5old.txt
+IShellLinkW: [c:\r5<.txt] 80070057 | 0 0 C:\r5old.txt | raw 0 C:\r5old.txt | pidl 0 1 C:\r5old.txt
+IShellLinkW: [c:\r5>.txt] 80070057 | 0 0 C:\r5old.txt | raw 0 C:\r5old.txt | pidl 0 1 C:\r5old.txt
+IShellLinkW: [c:\r5|.txt] 80070057 | 0 0 C:\r5old.txt | raw 0 C:\r5old.txt | pidl 0 1 C:\r5old.txt
+IShellLinkW: [r5|.txt] 80070057 | 0 0 C:\r5old.txt | raw 0 C:\r5old.txt | pidl 0 1 C:\r5old.txt
+IShellLinkW: [c:\r5:x] 80070057 | 0 0 C:\r5old.txt | raw 0 C:\r5old.txt | pidl 0 1 C:\r5old.txt
+IShellLinkW: [r5:x] 00000000 | 0 1  | raw 1 
+IShellLinkW: [c:\%windir%\x] 80070057 | 0 0 C:\r5old.txt | raw 0 c:\%windir%\x | pidl 0 1 C:\r5old.txt
+IShellLinkW: [c:\r5%windir%] 80070057 | 0 0 C:\r5old.txt | raw 0 c:\r5%windir% | pidl 0 1 C:\r5old.txt
+IShellLinkW: [c:\%r5nope%\x] 00000000 | 0 0 C:\%r5nope%\x | raw 0 C:\%r5nope%\x | pidl 0 1 C:\%r5nope%\x
+IShellLinkW: [r5dir\%windir%] 80070057 | 0 0 C:\r5old.txt | raw 0 r5dir\%windir% | pidl 0 1 C:\r5old.txt
+IShellLinkW: [::{20D04FE0-3AEA-1069-A2D8-08002B30309D}] 00000000 | 0 1  | raw 1 
+IShellLinkW: [http://r5.example/x] 00000000 | 0 1  | raw 1 
+IShellLinkW: [https://r5.example] 00000000 | 0 1  | raw 1 
+IShellLinkW: [file:///c:/r5.txt] 00000000 | 0 0 C:\r5.txt | raw 0 C:\r5.txt | pidl 0 1 C:\r5.txt
+IShellLinkW: [mailto:r5] 00000000 | 0 1  | raw 1 
+IShellLinkW: [r5x:abc] 00000000 | 0 1  | raw 1 
+IShellLinkW: [.] 00000000 | 0 0 SYS | raw 0 SYS | pidl 0 1 SYS

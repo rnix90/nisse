@@ -1374,7 +1374,7 @@ author = "nisse"
 license = "LGPL-2.1-or-later"
 why = "Installers make shortcuts with short names, and those pointed into the folder of the installer."
 needed_by = "programs of the gap fill (N-927u)"
-test = "probes/gaps/r5_shlink_c.c, probes/gaps/r5_shlink_d.c"
+test = "probes/gaps/r5_shlink_c.c, probes/gaps/r5_shlink_d.c, probes/gaps/r5_shlink_e.c, probes/gaps/r5_shlink_f.c"
 engines = ["wine", "proton"]
 reviewed = "2027-01-02"
 

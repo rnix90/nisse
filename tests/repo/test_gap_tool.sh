@@ -37,6 +37,9 @@ for b in (A.replace("x == 1", "x == 2"), A.replace("ok(y,", "if (0) ok(y,"), A.r
 old = {"x.c: Test marked todo: a": 2, "x.c: Test marked todo: b": 1}
 assert gap.fewer({"x.c: Test marked todo: a": 1, "x.c: Test marked todo: b": 1}, old) == []
 assert gap.fewer({"x.c: Test marked todo: got other text": 2}, old) == []  # a case may fail with other words while work goes on
+# a marked case can also go away because the test stopped before it: the number of cases that ran must not drop
+assert gap.ran("0020:x: 120 tests executed (3 marked as todo, 0 as flaky, 0 failures), 0 skipped.\n0024:x: 4 tests executed (0 marked as todo, 0 as flaky, 0 failures), 0 skipped.") == 124
+assert gap.shorter(124, 124) == [] == gap.shorter(122, 124) == gap.shorter(500, 124) and gap.shorter(100, 124) and gap.shorter(0, 124)
 assert gap.fewer(old, old) and gap.fewer({"x.c: Test marked todo: c": 4}, old) and gap.fewer(None, old)
 c = oracle.config("X")
 for w in ("<Networking>Disable<", "<ClipboardRedirection>Disable<", "<AudioInput>Disable<", "<VideoInput>Disable<"): assert w in c, w

@@ -1,9 +1,9 @@
 From: Bert <266182601+rnix90@users.noreply.github.com>
 Subject: shell32: The path of a shortcut follows the rules of Windows.
 
-A bare name is looked up among the programs or belongs to the desktop folder, any other relative name starts at the root of the Windows drive, and a name with a variable is kept as it is. The current directory plays no part.
+Variables are expanded first. Then a bare name is looked up among the programs or belongs to the desktop folder, any other relative name starts at the root of the Windows drive, and a name with forbidden characters is refused and leaves the link as it was. The current directory plays no part. The text with its variables is kept beside the path, in the data block that Microsoft documents (MS-SHLLINK, EnvironmentVariableDataBlock), and SLGP_RAWPATH gives it back. Data blocks are read in any order. Not done: names that begin with shell:, and the item of an address.
 
-Test: probes/gaps/r5_shlink_c.c, probes/gaps/r5_shlink_d.c, with the answers of Windows.
+Test: probes/gaps/r5_shlink_c.c, probes/gaps/r5_shlink_d.c, probes/gaps/r5_shlink_e.c, probes/gaps/r5_shlink_f.c, with the answers of Windows.
 ---
 diff --git a/dlls/shell32/iconcache.c b/dlls/shell32/iconcache.c
 index e33245f..7f6e7d1 100644
@@ -27,47 +27,278 @@ index e33245f..7f6e7d1 100644
      }
  
 diff --git a/dlls/shell32/shelllink.c b/dlls/shell32/shelllink.c
-index 61d0eaa..bc32f3d 100644
+index 61d0eaa..d82f4a2 100644
 --- a/dlls/shell32/shelllink.c
 +++ b/dlls/shell32/shelllink.c
-@@ -2082,6 +2082,77 @@ static BOOL ShellLink_GetVolumeInfo(LPCWSTR path, volume_info *volume)
+@@ -140,6 +140,7 @@ typedef struct
+ 	LPWSTR        sIcoPath;
+ 	INT           iIcoNdx;
+ 	LPWSTR        sPath;
++	WCHAR        *raw_path;  /* the path with its variables, when it has some */
+ 	LPWSTR        sArgs;
+ 	LPWSTR        sWorkDir;
+ 	LPWSTR        sDescription;
+@@ -669,45 +670,53 @@ static HRESULT Stream_LoadLocation( IStream *stm,
+  * In the original Win32 implementation the buffers are not initialized
+  *  to zero, so data trailing the string is random garbage.
+  */
+-static HRESULT Stream_LoadAdvertiseInfo( IStream* stm, LPWSTR *str )
++/* The data blocks at the end of a link, in any order. What is not known is skipped. */
++static HRESULT Stream_LoadDataBlocks( IStream *stm, IShellLinkImpl *link, DWORD flags )
+ {
+-    DWORD size;
+-    ULONG count;
+-    HRESULT r;
+-    EXP_DARWIN_LINK buffer;
+-    
+-    TRACE("%p\n",stm);
+-
+-    r = IStream_Read( stm, &buffer.dbh.cbSize, sizeof (DWORD), &count );
+-    if( FAILED( r ) )
+-        return r;
+-
+-    /* make sure that we read the size of the structure even on error */
+-    size = sizeof buffer - sizeof (DWORD);
+-    if( buffer.dbh.cbSize != sizeof buffer )
++    for (;;)
+     {
+-        ERR("Ooops.  This structure is not as expected...\n");
+-        return E_FAIL;
+-    }
+-
+-    r = IStream_Read( stm, &buffer.dbh.dwSignature, size, &count );
+-    if( FAILED( r ) )
+-        return r;
++        EXP_DARWIN_LINK block;
++        WCHAR **str = NULL;
++        LARGE_INTEGER skip;
++        ULONG count = 0;
++        HRESULT hr;
++
++        memset( &block, 0, sizeof(block) );
++        hr = IStream_Read( stm, &block.dbh.cbSize, sizeof(DWORD), &count );
++        if (FAILED(hr)) return hr;
++        /* a size below 4 ends the list */
++        if (count != sizeof(DWORD) || block.dbh.cbSize < sizeof(DWORD)) return S_OK;
++        if (block.dbh.cbSize < sizeof(block.dbh))
++        {
++            WARN( "block of %lu bytes\n", block.dbh.cbSize );
++            return S_OK;
++        }
+ 
+-    if( count != size )
+-        return E_FAIL;
++        hr = IStream_Read( stm, &block.dbh.dwSignature, sizeof(DWORD), &count );
++        if (FAILED(hr)) return hr;
++        if (count != sizeof(DWORD)) return S_OK;
+ 
+-    TRACE("magic %08lx  string = %s\n", buffer.dbh.dwSignature, debugstr_w(buffer.szwDarwinID));
++        if (block.dbh.dwSignature == EXP_DARWIN_ID_SIG && (flags & SLDF_HAS_DARWINID)) str = &link->sComponent;
++        else if (block.dbh.dwSignature == EXP_SZ_ICON_SIG && (flags & SLDF_HAS_LOGO3ID)) str = &link->sProduct;
++        else if (block.dbh.dwSignature == EXP_SZ_LINK_SIG && (flags & SLDF_HAS_EXP_SZ)) str = &link->raw_path;
+ 
+-    if( (buffer.dbh.dwSignature&0xffff0000) != 0xa0000000 )
+-    {
+-        ERR("Unknown magic number %08lx in advertised shortcut\n", buffer.dbh.dwSignature);
+-        return E_FAIL;
+-    }
++        if (!str || *str || block.dbh.cbSize != sizeof(block))
++        {
++            TRACE( "skipping block %08lx of %lu bytes\n", block.dbh.dwSignature, block.dbh.cbSize );
++            skip.QuadPart = block.dbh.cbSize - sizeof(block.dbh);
++            hr = IStream_Seek( stm, skip, STREAM_SEEK_CUR, NULL );
++            if (FAILED(hr)) return S_OK;
++            continue;
++        }
+ 
+-    *str = wcsdup( buffer.szwDarwinID );
++        hr = IStream_Read( stm, &block.dbh + 1, sizeof(block) - sizeof(block.dbh), &count );
++        if (FAILED(hr)) return hr;
++        if (count != sizeof(block) - sizeof(block.dbh)) return E_FAIL;
+ 
+-    return S_OK;
++        block.szwDarwinID[ARRAY_SIZE(block.szwDarwinID) - 1] = 0;
++        TRACE( "block %08lx %s\n", block.dbh.dwSignature, debugstr_w(block.szwDarwinID) );
++        if (!(*str = wcsdup( block.szwDarwinID ))) return E_OUTOFMEMORY;
++    }
+ }
+ 
+ /************************************************************************
+@@ -721,7 +730,6 @@ static HRESULT WINAPI IPersistStream_fnLoad(
+     ULONG    dwBytesRead;
+     BOOL     unicode;
+     HRESULT  r;
+-    DWORD    zero;
+ 
+     IShellLinkImpl *This = impl_from_IPersistStream(iface);
+ 
+@@ -748,6 +756,8 @@ static HRESULT WINAPI IPersistStream_fnLoad(
+     memset( &This->volume, 0, sizeof This->volume );
+     free(This->sPath);
+     This->sPath = NULL;
++    free(This->raw_path);
++    This->raw_path = NULL;
+     free(This->sDescription);
+     This->sDescription = NULL;
+     free(This->sPathRel);
+@@ -835,33 +845,10 @@ static HRESULT WINAPI IPersistStream_fnLoad(
+     if( FAILED( r ) )
+         goto end;
+ 
+-    if( hdr.dwFlags & SLDF_HAS_LOGO3ID )
+-    {
+-        r = Stream_LoadAdvertiseInfo( stm, &This->sProduct );
+-        TRACE("Product      -> %s\n",debugstr_w(This->sProduct));
+-    }
++    r = Stream_LoadDataBlocks( stm, This, hdr.dwFlags );
+     if( FAILED( r ) )
+         goto end;
+ 
+-    if( hdr.dwFlags & SLDF_HAS_DARWINID )
+-    {
+-        r = Stream_LoadAdvertiseInfo( stm, &This->sComponent );
+-        TRACE("Component    -> %s\n",debugstr_w(This->sComponent));
+-    }
+-    if( FAILED( r ) )
+-        goto end;
+-
+-    r = IStream_Read(stm, &zero, sizeof zero, &dwBytesRead);
+-    if( FAILED( r ) || zero || dwBytesRead != sizeof zero )
+-    {
+-        /* Some lnk files have extra data blocks starting with a
+-         * DATABLOCK_HEADER. For instance EXP_SPECIAL_FOLDER and an unknown
+-         * one with a 0xa0000003 signature. However these don't seem to matter
+-         * too much.
+-         */
+-        WARN("Last word was not zero\n");
+-    }
+-
+     TRACE("OK\n");
+ 
+     pdump (This->pPidl);
+@@ -978,12 +965,15 @@ static HRESULT Stream_WriteAdvertiseInfo( IStream* stm, LPCWSTR string, DWORD ma
+ {
+     EXP_DARWIN_LINK *buffer;
+     ULONG count;
+-    
++    HRESULT hr;
++
+     TRACE("%p\n",stm);
+ 
+     buffer = shelllink_build_darwinid( string, magic );
+ 
+-    return IStream_Write( stm, buffer, buffer->dbh.cbSize, &count );
++    hr = IStream_Write( stm, buffer, buffer->dbh.cbSize, &count );
++    LocalFree( buffer );
++    return hr;
+ }
+ 
+ /************************************************************************
+@@ -1029,6 +1019,8 @@ static HRESULT WINAPI IPersistStream_fnSave(
+         header.dwFlags |= SLDF_HAS_LOGO3ID;
+     if( This->sComponent )
+         header.dwFlags |= SLDF_HAS_DARWINID;
++    if( This->raw_path )
++        header.dwFlags |= SLDF_HAS_EXP_SZ;
+ 
+     SystemTimeToFileTime ( &This->CreationTime, &header.CreationTime );
+     SystemTimeToFileTime ( &This->AccessTime, &header.AccessTime );
+@@ -1079,6 +1071,9 @@ static HRESULT WINAPI IPersistStream_fnSave(
+     if( This->sComponent )
+         r = Stream_WriteAdvertiseInfo( stm, This->sComponent, EXP_DARWIN_ID_SIG );
+ 
++    if( This->raw_path )
++        r = Stream_WriteAdvertiseInfo( stm, This->raw_path, EXP_SZ_LINK_SIG );
++
+     /* the last field is a single zero dword */
+     zero = 0;
+     r = IStream_Write( stm, &zero, sizeof zero, &count );
+@@ -1247,7 +1242,10 @@ static HRESULT WINAPI IShellLinkA_fnGetPath(IShellLinkA *iface, LPSTR pszFile, I
+ 
+     if (cchMaxPath)
+         pszFile[0] = 0;
+-    if (This->sPath && This->sPath[0])
++    if (This->raw_path && (fFlags & SLGP_RAWPATH))
++        WideCharToMultiByte( CP_ACP, 0, This->raw_path, -1,
++                             pszFile, cchMaxPath, NULL, NULL);
++    else if (This->sPath && This->sPath[0])
+         WideCharToMultiByte( CP_ACP, 0, This->sPath, -1,
+                              pszFile, cchMaxPath, NULL, NULL);
+     else
+@@ -1257,7 +1255,7 @@ static HRESULT WINAPI IShellLinkA_fnGetPath(IShellLinkA *iface, LPSTR pszFile, I
+     {
+         memset(pfd, 0, sizeof(*pfd));
+ 
+-        if (res == S_OK)
++        if (res == S_OK && This->sPath)
+         {
+             char path[MAX_PATH];
+             WIN32_FILE_ATTRIBUTE_DATA fad;
+@@ -1639,6 +1637,7 @@ static ULONG WINAPI IShellLinkW_fnRelease(IShellLinkW * iface)
+     free(This->sArgs);
+     free(This->sWorkDir);
+     free(This->sDescription);
++    free(This->raw_path);
+     free(This->sPath);
+     free(This->sPathRel);
+     free(This->sProduct);
+@@ -1669,7 +1668,9 @@ static HRESULT WINAPI IShellLinkW_fnGetPath(IShellLinkW * iface, LPWSTR pszFile,
+ 
+     if (cchMaxPath)
+         pszFile[0] = 0;
+-    if (This->sPath)
++    if (This->raw_path && (fFlags & SLGP_RAWPATH))
++        lstrcpynW( pszFile, This->raw_path, cchMaxPath );
++    else if (This->sPath)
+         lstrcpynW( pszFile, This->sPath, cchMaxPath );
+     else
+         res = S_FALSE;
+@@ -1678,7 +1679,7 @@ static HRESULT WINAPI IShellLinkW_fnGetPath(IShellLinkW * iface, LPWSTR pszFile,
+     {
+         memset(pfd, 0, sizeof(*pfd));
+ 
+-        if (res == S_OK)
++        if (res == S_OK && This->sPath)
+         {
+             WCHAR path[MAX_PATH];
+             WIN32_FILE_ATTRIBUTE_DATA fad;
+@@ -2082,74 +2083,155 @@ static BOOL ShellLink_GetVolumeInfo(LPCWSTR path, volume_info *volume)
      return r;
  }
  
+-static HRESULT WINAPI IShellLinkW_fnSetPath(IShellLinkW * iface, LPCWSTR pszFile)
 +extern BOOL WINAPI PathResolveW(void *path, const WCHAR **paths, DWORD flags);
 +
-+/* The full path of a name as Windows stores it in a link. The current directory plays no part. */
++/* The full path of a name as Windows stores it in a link, with the variables expanded already.
++ * The current directory plays no part. */
 +static BOOL get_link_path(const WCHAR *name, WCHAR *buffer)
-+{
+ {
+-    IShellLinkImpl *This = impl_from_IShellLinkW(iface);
+-    WCHAR buffer[MAX_PATH];
+-    LPWSTR unquoted = NULL;
+-    UINT len;
 +    WCHAR path[MAX_PATH], resolved[MAX_PATH];
 +    UINT len = lstrlenW(name);
-+
-+    if (name[0] == '%')
-+    {
-+        /* a name that starts with a known variable is kept as it is */
-+        DWORD size = ExpandEnvironmentStringsW(name, resolved, ARRAY_SIZE(resolved));
-+
-+        if (size && size <= ARRAY_SIZE(resolved) && resolved[0] != '%' && len < MAX_PATH)
-+        {
-+            lstrcpyW(buffer, name);
-+            return TRUE;
-+        }
-+    }
-+
+ 
+-    TRACE("(%p)->(path=%s)\n",This, debugstr_w(pszFile));
 +    if (name[0] && name[1] == ':')
 +    {
 +        /* without a backslash after the drive it is still a path from the root */
 +        BOOL rooted = name[2] == '\\' || name[2] == '/';
-+
+ 
+-    if (!pszFile) return E_INVALIDARG;
 +        if (len + 2 > MAX_PATH) return FALSE;
 +        swprintf(path, ARRAY_SIZE(path), L"%c:\\%s", name[0], name + (rooted ? 3 : 2));
 +    }
 +    else if (PathIsFileSpecW(name))
 +    {
 +        WCHAR desktop[MAX_PATH];
-+
+ 
+-    /* quotes at the ends of the string are stripped */
+-    len = wcslen(pszFile);
+-    if (pszFile[0] == '"' && pszFile[len-1] == '"')
 +        /* a bare name is a program in the system and PATH folders, or belongs to the desktop folder */
-+        if (len >= MAX_PATH) return FALSE;
++        if (len >= MAX_PATH || wcspbrk(name, L"/*?<>|")) return FALSE;
 +        lstrcpyW(resolved, name);
 +        if (PathResolveW(resolved, NULL, PRF_TRYPROGRAMEXTENSIONS))
 +        {
@@ -85,17 +316,37 @@ index 61d0eaa..bc32f3d 100644
 +        lstrcpyW(path, name);
 +    }
 +    else
-+    {
+     {
+-        unquoted = wcsdup(pszFile);
+-        PathUnquoteSpacesW(unquoted);
+-        pszFile = unquoted;
 +        WCHAR windows[MAX_PATH];
 +
 +        /* any other name starts at the root of the Windows drive */
 +        if (!GetWindowsDirectoryW(windows, ARRAY_SIZE(windows)) || len + 4 > MAX_PATH) return FALSE;
 +        swprintf(path, ARRAY_SIZE(path), L"%c:\\%s", windows[0], name);
-+    }
-+
+     }
+ 
+-    /* any other quote marks are invalid */
+-    if (wcschr(pszFile, '"'))
++    if (path[0] == '\\')
+     {
+-        free(unquoted);
+-        return S_FALSE;
++        /* a network path is kept as it is */
++        if (wcspbrk(path, L"*?<>|")) return FALSE;
++        lstrcpyW(buffer, path);
++        return TRUE;
+     }
++    if (wcspbrk(path + 2, L":*?<>|")) return FALSE;
+ 
+-    free(This->sPath);
+-    This->sPath = NULL;
 +    len = GetFullPathNameW(path, MAX_PATH, buffer, NULL);
 +    if (!len || len >= MAX_PATH) return FALSE;
-+
+ 
+-    free(This->sComponent);
+-    This->sComponent = NULL;
 +    if (!PathFileExistsW(buffer))
 +    {
 +        /* no such file: try the program extensions */
@@ -104,39 +355,136 @@ index 61d0eaa..bc32f3d 100644
 +    }
 +    return TRUE;
 +}
-+
- static HRESULT WINAPI IShellLinkW_fnSetPath(IShellLinkW * iface, LPCWSTR pszFile)
- {
-     IShellLinkImpl *This = impl_from_IShellLinkW(iface);
-@@ -2123,21 +2194,21 @@ static HRESULT WINAPI IShellLinkW_fnSetPath(IShellLinkW * iface, LPCWSTR pszFile
-     {
-         if (*pszFile == '\0')
-             *buffer = '\0';
--        else if (!GetFullPathNameW(pszFile, MAX_PATH, buffer, NULL))
-+        else if (!get_link_path(pszFile, buffer))
-         {
-             free(unquoted);
-             return E_FAIL;
-         }
--        else if (!PathFileExistsW(buffer))
--        {
--            SearchPathW(NULL, pszFile, NULL, MAX_PATH, buffer, NULL);
--        }
-+
-+        /* Windows keeps the drive letter in upper case */
-+        if (buffer[0] && buffer[1] == ':' && buffer[0] >= 'a' && buffer[0] <= 'z')
-+            buffer[0] -= 'a' - 'A';
  
+-    if (This->pPidl)
+-        ILFree(This->pPidl);
+-    This->pPidl = NULL;
++static HRESULT WINAPI IShellLinkW_fnSetPath(IShellLinkW * iface, LPCWSTR pszFile)
++{
++    IShellLinkImpl *This = impl_from_IShellLinkW(iface);
++    WCHAR expanded[2 * MAX_PATH], buffer[MAX_PATH], *component, *product, *path = NULL, *raw = NULL;
++    ITEMIDLIST *pidl = NULL;
++    HRESULT hr = S_OK;
++    DWORD len;
+ 
+-    if (S_OK != ShellLink_SetAdvertiseInfo( This, pszFile ))
++    TRACE("(%p)->(path=%s)\n",This, debugstr_w(pszFile));
++
++    if (!pszFile) return E_INVALIDARG;
++
++    len = ExpandEnvironmentStringsW(pszFile, expanded, ARRAY_SIZE(expanded));
++    if (!len || len > ARRAY_SIZE(expanded)) return E_FAIL;
++
++    /* a text with variables is kept beside the path, also when the path is refused */
++    if (wcscmp(expanded, pszFile) && !(raw = wcsdup(pszFile))) return E_OUTOFMEMORY;
++    free(This->raw_path);
++    This->raw_path = raw;
++    This->bDirty = TRUE;
++
++    /* quotes at the ends of the string are stripped */
++    PathUnquoteSpacesW(expanded);
++
++    /* any other quote marks are invalid */
++    if (wcschr(expanded, '"')) return E_INVALIDARG;
++
++    component = This->sComponent;
++    product = This->sProduct;
++    This->sComponent = This->sProduct = NULL;
++
++    *buffer = 0;
++    if (!*expanded || ShellLink_SetAdvertiseInfo(This, expanded) == S_OK)
++        ;
++    else if ((expanded[0] == ':' && expanded[1] == ':') || PathIsURLW(expanded))
+     {
+-        if (*pszFile == '\0')
+-            *buffer = '\0';
+-        else if (!GetFullPathNameW(pszFile, MAX_PATH, buffer, NULL))
+-        {
+-            free(unquoted);
+-            return E_FAIL;
+-        }
+-        else if (!PathFileExistsW(buffer))
++        /* a name of the shell or an address has a path only when it stands for a file */
++        len = ARRAY_SIZE(buffer);
++        if (!wcsnicmp(expanded, L"file:", 5) && SUCCEEDED(PathCreateFromUrlW(expanded, buffer, &len, 0)))
++            pidl = SHSimpleIDListFromPathW(buffer);
++        else
+         {
+-            SearchPathW(NULL, pszFile, NULL, MAX_PATH, buffer, NULL);
++            *buffer = 0;
++            if (FAILED(SHParseDisplayName(expanded, NULL, &pidl, 0, NULL)))
++                FIXME("no item for %s\n", debugstr_w(expanded));
++            else if (!SHGetPathFromIDListW(pidl, buffer) || buffer[0] == ':')
++                *buffer = 0;
+         }
+-
++    }
++    else if (get_link_path(expanded, buffer))
++    {
          len = wcslen(buffer);
 -        if (len && buffer[len - 1] == '\\')
 +        if (len && buffer[len - 1] == '\\' && !PathIsRootW(buffer))
              buffer[len - 1] = 0;
  
 -        This->pPidl = SHSimpleIDListFromPathW(pszFile);
-+        This->pPidl = SHSimpleIDListFromPathW(*buffer == '%' ? pszFile : buffer);
-         ShellLink_GetVolumeInfo(buffer, &This->volume);
+-        ShellLink_GetVolumeInfo(buffer, &This->volume);
++        pidl = SHSimpleIDListFromPathW(buffer);
++    }
++    else hr = E_INVALIDARG;
  
-         This->sPath = wcsdup(buffer);
+-        This->sPath = wcsdup(buffer);
+-        if (!This->sPath)
+-        {
+-            free(unquoted);
+-            return E_OUTOFMEMORY;
+-        }
++    /* Windows keeps the drive letter in upper case */
++    if (buffer[0] >= 'a' && buffer[0] <= 'z' && buffer[1] == ':') buffer[0] -= 'a' - 'A';
++
++    if (SUCCEEDED(hr) && *buffer && !(path = wcsdup(buffer))) hr = E_OUTOFMEMORY;
++    if (FAILED(hr))
++    {
++        /* the link stays what it was */
++        ILFree(pidl);
++        This->sComponent = component;
++        This->sProduct = product;
++        return hr;
+     }
+-    This->bDirty = TRUE;
+-    free(unquoted);
+ 
++    free(component);
++    if (This->sProduct) free(product);
++    else This->sProduct = product;
++    free(This->sPath);
++    This->sPath = path;
++    ILFree(This->pPidl);
++    This->pPidl = pidl;
++    if (path) ShellLink_GetVolumeInfo(path, &This->volume);
+     return S_OK;
+ }
+ 
+@@ -2228,6 +2310,11 @@ ShellLink_CopyDataBlock( IShellLinkDataList* iface, DWORD dwSig, void** ppDataBl
+         r = S_OK;
+         break;
+     case EXP_SZ_LINK_SIG:
++        if (!This->raw_path)
++            break;
++        block = shelllink_build_darwinid( This->raw_path, dwSig );
++        r = S_OK;
++        break;
+     case NT_CONSOLE_PROPS_SIG:
+     case NT_FE_CONSOLE_PROPS_SIG:
+     case EXP_SPECIAL_FOLDER_SIG:
+@@ -2267,6 +2354,8 @@ ShellLink_GetFlags( IShellLinkDataList* iface, DWORD* pdwFlags )
+         flags |= SLDF_HAS_LOGO3ID;
+     if (This->pPidl)
+         flags |= SLDF_HAS_ID_LIST;
++    if (This->raw_path)
++        flags |= SLDF_HAS_EXP_SZ;
+ 
+     *pdwFlags = flags;
+ 
 diff --git a/dlls/shell32/tests/shelllink.c b/dlls/shell32/tests/shelllink.c
 index e80a849..71342bb 100644
 --- a/dlls/shell32/tests/shelllink.c

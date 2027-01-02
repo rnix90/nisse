@@ -1,0 +1,23 @@
+IShellLinkW: new: 00000001  find - | raw 00000001  | A 00000001  raw 00000001  | flags 0 exp 0 | block 80004005
+IShellLinkW: set 00000000
+IShellLinkW: variable: 00000000 WIN\r5.txt find r5.txt | raw 00000000 %windir%\r5.txt | A 00000000 \r5.txt raw 00000000 %windir%\r5.txt | flags 0 exp 1 | block 00000000 size 314 sig a0000001 %windir%\r5.txt %windir%\r5.txt
+IShellLinkW: variable: in the file: exp flag 1, block %windir%\r5.txt %windir%\r5.txt
+IShellLinkW: variable: 00000000 WIN\r5.txt find r5.txt | raw 00000000 %windir%\r5.txt | A 00000000 \r5.txt raw 00000000 %windir%\r5.txt | flags 0 exp 1 | block 00000000 size 314 sig a0000001 %windir%\r5.txt %windir%\r5.txt
+IShellLinkW: set 80070057
+IShellLinkW: variable, then refused: 00000000 WIN\r5.txt find r5.txt | raw 00000000 c:\windows\r5.txt | A 00000000 \r5.txt raw 00000000 c:\windows\r5.txt | flags 0 exp 0 | block 80004005
+IShellLinkW: set 80070057
+IShellLinkW: variable, then refused variable: 00000000 WIN\r5.txt find r5.txt | raw 00000000 %windir%\r5?.txt | A 00000000 \r5.txt raw 00000000 %windir%\r5?.txt | flags 0 exp 1 | block 00000000 size 314 sig a0000001 %windir%\r5?.txt %windir%\r5?.txt
+IShellLinkW: set 00000000
+IShellLinkW: then plain: 00000000 c:\r5plain.txt find r5plain.txt | raw 00000000 C:\r5plain.txt | A 00000000 \r5plain.txt raw 00000000 c:\r5plain.txt | flags 0 exp 0 | block 80004005
+IShellLinkW: plain: in the file: exp flag 0
+IShellLinkW: plain: 00000000 c:\r5plain.txt find r5plain.txt | raw 00000000 C:\r5plain.txt | A 00000000 \r5plain.txt raw 00000000 c:\r5plain.txt | flags 0 exp 0 | block 80004005
+IShellLinkW: id list 00000000
+IShellLinkW: variable, then id list: 00000000 WIN\system32 find system32 | raw 00000000 %windir%\r5.txt | A 00000000 \system32 raw 00000000 %windir%\r5.txt | flags 0 exp 1 | block 00000000 size 314 sig a0000001 %windir%\r5.txt %windir%\r5.txt
+IShellLinkW: set 00000000
+IShellLinkW: variable, then empty: 00000001  find - | raw 00000001  | A 00000001  raw 00000001  | flags 0 exp 0 | block 80004005
+IShellLinkW: set 00000000
+IShellLinkW: quoted variable: 00000000 WIN\r5 a.txt find r5 a.txt | raw 00000000 "%windir%\r5 a.txt" | A 00000000 \r5 a.txt raw 00000000 "%windir%\r5 a.txt" | flags 0 exp 1 | block 00000000 size 314 sig a0000001 "%windir%\r5 a.txt" "%windir%\r5 a.txt"
+IShellLinkW: set 80070057
+IShellLinkW: one quote: 00000000 WIN\r5 a.txt find r5 a.txt | raw 00000000 "%windir%\r5.txt | A 00000000 \r5 a.txt raw 00000000 "%windir%\r5.txt | flags 0 exp 1 | block 00000000 size 314 sig a0000001 "%windir%\r5.txt "%windir%\r5.txt
+IShellLinkW: set 80070057
+IShellLinkW: null: 00000000 WIN\r5 a.txt find r5 a.txt | raw 00000000 "%windir%\r5.txt | A 00000000 \r5 a.txt raw 00000000 "%windir%\r5.txt | flags 0 exp 1 | block 00000000 size 314 sig a0000001 "%windir%\r5.txt "%windir%\r5.txt
