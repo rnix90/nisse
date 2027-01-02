@@ -6,11 +6,11 @@ No device has a list of resources here, so a 64-bit program gets that answer. A 
 Test: probes/gaps/r4_cmres.c, probes/gaps/r4_cmres_b.c, with the answers of Windows.
 ---
 diff --git a/dlls/cfgmgr32/cfgmgr32.c b/dlls/cfgmgr32/cfgmgr32.c
-index 88b53b2..097bc35 100644
+index 8086fe8..d065fec 100644
 --- a/dlls/cfgmgr32/cfgmgr32.c
 +++ b/dlls/cfgmgr32/cfgmgr32.c
-@@ -1820,6 +1820,41 @@ CONFIGRET WINAPI CM_Get_Parent_Ex( DEVINST *parent, DEVINST node, ULONG flags, H
-     return CM_Locate_DevNodeW( parent, parent_id, 0 );
+@@ -1883,6 +1883,41 @@ CONFIGRET WINAPI CM_Get_Parent_Ex( DEVINST *parent, DEVINST node, ULONG flags, H
+     return locate_device( parent, &up );
  }
  
 +/* Flag values CM_Get_First_Log_Conf(_Ex) accepts, as Windows does: 0 to 7 */
@@ -52,7 +52,7 @@ index 88b53b2..097bc35 100644
   *           CM_Get_Device_ID_Size_Ex (cfgmgr32.@)
   */
 diff --git a/dlls/cfgmgr32/cfgmgr32.spec b/dlls/cfgmgr32/cfgmgr32.spec
-index 7a0063f..9d94845 100644
+index 1402c8d..af02cec 100644
 --- a/dlls/cfgmgr32/cfgmgr32.spec
 +++ b/dlls/cfgmgr32/cfgmgr32.spec
 @@ -124,8 +124,8 @@
@@ -67,7 +67,7 @@ index 7a0063f..9d94845 100644
  @ stub CM_Get_Global_State_Ex
  @ stub CM_Get_HW_Prof_FlagsA
 diff --git a/dlls/setupapi/setupapi.spec b/dlls/setupapi/setupapi.spec
-index fbac330..cc10059 100644
+index 98eb5ea..325a04e 100644
 --- a/dlls/setupapi/setupapi.spec
 +++ b/dlls/setupapi/setupapi.spec
 @@ -101,8 +101,8 @@

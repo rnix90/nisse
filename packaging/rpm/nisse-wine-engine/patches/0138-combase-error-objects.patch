@@ -3,6 +3,9 @@ Subject: combase, kernelbase: The error objects of a thread, and the texts of th
 
 RoOriginateError and its family keep the code and the message of an error, and GetRestrictedErrorInfo, SetRestrictedErrorInfo and GetErrorInfo hand the object on. A forced error exception ends inside the call, as on Windows. ILanguageExceptionErrorInfo is not answered yet.
 
+The texts of 0x80000001 to 0x80000021 are the ones FormatMessage gives on Windows; four of them replace other words.
+Without the patches 0082 and later, which are not reviewed yet, it also takes four functions out of their empty state; it has to be cut again when those come in.
+
 Test: probes/gaps/r3_rerr.c, probes/gaps/r3_rerr_b.c, probes/gaps/r3_rerr_c.c, with the answers of Windows.
 ---
 diff --git a/dlls/combase/combase.spec b/dlls/combase/combase.spec

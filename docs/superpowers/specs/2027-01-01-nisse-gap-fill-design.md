@@ -66,4 +66,5 @@ What round 2 taught the briefs: a formula is found only when every input moves a
 a test asks `GAP_LEFT` before it calls a function that was left out. Reading and measuring again by the main session changed nine of the thirteen groups, so that step stays.
 
 What round 3 taught: a program's own object must never be taken for one of ours; an exception that Windows ends inside a call has to be tested without a handler; a function that reports success has to do what it says, so a picture or a sound is looked at and not only asked for.
+Whether the patches fit is asked of the source of the package (`tools/wine/gaps/series.sh`), not of a lane: the first package of this round did not build because of that. An empty function that said yes is replaced only when the new one knows at least what programs ask for: `powrprof` first knew 8 settings, now 69.
 In builds with debug data `dbghelp` does not read the export list of a library, so tests start from an ordinary function there.

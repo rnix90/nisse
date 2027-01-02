@@ -1,0 +1,142 @@
+PowerReadFriendlyName: POWERSCHEME_PERSONALITY: 0 Power plan type
+PowerReadACValueIndex: POWERSCHEME_PERSONALITY: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: LOCK_CONSOLE_ON_WAKE: 0 Require a password on wakeup
+PowerReadACValueIndex: LOCK_CONSOLE_ON_WAKE: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: DEVICE_IDLE_POLICY: 0 Device idle policy
+PowerReadACValueIndex: DEVICE_IDLE_POLICY: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: IDLE_RESILIENCY_PERIOD: 0 Processor Idle Resiliency Timer Resolution
+PowerReadACValueIndex: IDLE_RESILIENCY_PERIOD: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: DISK_COALESCING_POWERDOWN_TIMEOUT: 0 IO coalescing timeout
+PowerReadACValueIndex: DISK_COALESCING_POWERDOWN_TIMEOUT: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: EXECUTION_REQUIRED_REQUEST_TIMEOUT: 0 Execution Required power request timeout
+PowerReadACValueIndex: EXECUTION_REQUIRED_REQUEST_TIMEOUT: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: VIDEO_POWERDOWN_TIMEOUT: 0 Turn off display after
+PowerReadACValueIndex: VIDEO_POWERDOWN_TIMEOUT: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: VIDEO_DIM_TIMEOUT: 0 Dim display after
+PowerReadACValueIndex: VIDEO_DIM_TIMEOUT: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: VIDEO_ADAPTIVE_POWERDOWN: 0 Adaptive display
+PowerReadACValueIndex: VIDEO_ADAPTIVE_POWERDOWN: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: DEVICE_POWER_POLICY_VIDEO_BRIGHTNESS: 0 Display brightness
+PowerReadACValueIndex: DEVICE_POWER_POLICY_VIDEO_BRIGHTNESS: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: DEVICE_POWER_POLICY_VIDEO_DIM_BRIGHTNESS: 0 Dimmed display brightness
+PowerReadACValueIndex: DEVICE_POWER_POLICY_VIDEO_DIM_BRIGHTNESS: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: VIDEO_ADAPTIVE_DISPLAY_BRIGHTNESS: 0 Enable adaptive brightness
+PowerReadACValueIndex: VIDEO_ADAPTIVE_DISPLAY_BRIGHTNESS: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: ALLOW_DISPLAY_REQUIRED: 0 Allow display required policy
+PowerReadACValueIndex: ALLOW_DISPLAY_REQUIRED: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: VIDEO_CONSOLE_LOCK_TIMEOUT: 0 Console lock display off timeout
+PowerReadACValueIndex: VIDEO_CONSOLE_LOCK_TIMEOUT: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: NON_ADAPTIVE_INPUT_TIMEOUT: 0 Non-sensor Input Presence Timeout
+PowerReadACValueIndex: NON_ADAPTIVE_INPUT_TIMEOUT: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: DISK_POWERDOWN_TIMEOUT: 0 Turn off hard disk after
+PowerReadACValueIndex: DISK_POWERDOWN_TIMEOUT: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: DISK_BURST_IGNORE_THRESHOLD: 0 Hard disk burst ignore time
+PowerReadACValueIndex: DISK_BURST_IGNORE_THRESHOLD: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: STANDBY_TIMEOUT: 0 Sleep after
+PowerReadACValueIndex: STANDBY_TIMEOUT: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: UNATTEND_SLEEP_TIMEOUT: 0 System unattended sleep timeout
+PowerReadACValueIndex: UNATTEND_SLEEP_TIMEOUT: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: HIBERNATE_TIMEOUT: 0 Hibernate after
+PowerReadACValueIndex: HIBERNATE_TIMEOUT: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: HIBERNATE_FASTS4_POLICY: 0 Allow hybrid sleep
+PowerReadACValueIndex: HIBERNATE_FASTS4_POLICY: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: ALLOW_AWAYMODE: 0 Allow Away Mode Policy
+PowerReadACValueIndex: ALLOW_AWAYMODE: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: ALLOW_STANDBY_STATES: 0 Allow Standby States
+PowerReadACValueIndex: ALLOW_STANDBY_STATES: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: ALLOW_RTC_WAKE: 0 Allow wake timers
+PowerReadACValueIndex: ALLOW_RTC_WAKE: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: ALLOW_SYSTEM_REQUIRED: 0 Allow system required policy
+PowerReadACValueIndex: ALLOW_SYSTEM_REQUIRED: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: POWERBUTTON_ACTION: 0 Power button action
+PowerReadACValueIndex: POWERBUTTON_ACTION: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: SLEEPBUTTON_ACTION: 0 Sleep button action
+PowerReadACValueIndex: SLEEPBUTTON_ACTION: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: USERINTERFACEBUTTON_ACTION: 0 Start menu power button
+PowerReadACValueIndex: USERINTERFACEBUTTON_ACTION: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: LIDCLOSE_ACTION: 0 Lid close action
+PowerReadACValueIndex: LIDCLOSE_ACTION: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: LIDOPEN_POWERSTATE: 0 Lid open action
+PowerReadACValueIndex: LIDOPEN_POWERSTATE: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: ENABLE_SWITCH_FORCED_SHUTDOWN: 0 Enable forced button/lid shutdown
+PowerReadACValueIndex: ENABLE_SWITCH_FORCED_SHUTDOWN: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: BATTERY_DISCHARGE_ACTION_0: 0 Critical battery action
+PowerReadACValueIndex: BATTERY_DISCHARGE_ACTION_0: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: BATTERY_DISCHARGE_LEVEL_0: 0 Critical battery level
+PowerReadACValueIndex: BATTERY_DISCHARGE_LEVEL_0: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: BATTERY_DISCHARGE_FLAGS_0: 0 Critical battery notification
+PowerReadACValueIndex: BATTERY_DISCHARGE_FLAGS_0: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: BATTERY_DISCHARGE_ACTION_1: 0 Low battery action
+PowerReadACValueIndex: BATTERY_DISCHARGE_ACTION_1: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: BATTERY_DISCHARGE_LEVEL_1: 0 Low battery level
+PowerReadACValueIndex: BATTERY_DISCHARGE_LEVEL_1: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: BATTERY_DISCHARGE_FLAGS_1: 0 Low battery notification
+PowerReadACValueIndex: BATTERY_DISCHARGE_FLAGS_1: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_THROTTLE_MAXIMUM: 0 Maximum processor state
+PowerReadACValueIndex: PROCESSOR_THROTTLE_MAXIMUM: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_THROTTLE_MINIMUM: 0 Minimum processor state
+PowerReadACValueIndex: PROCESSOR_THROTTLE_MINIMUM: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_ALLOW_THROTTLING: 0 Allow Throttle States
+PowerReadACValueIndex: PROCESSOR_ALLOW_THROTTLING: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_PERF_INCREASE_THRESHOLD: 0 Processor performance increase threshold
+PowerReadACValueIndex: PROCESSOR_PERF_INCREASE_THRESHOLD: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_PERF_DECREASE_THRESHOLD: 0 Processor performance decrease threshold
+PowerReadACValueIndex: PROCESSOR_PERF_DECREASE_THRESHOLD: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_PERF_INCREASE_POLICY: 0 Processor performance increase policy
+PowerReadACValueIndex: PROCESSOR_PERF_INCREASE_POLICY: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_PERF_DECREASE_POLICY: 0 Processor performance decrease policy
+PowerReadACValueIndex: PROCESSOR_PERF_DECREASE_POLICY: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_PERF_INCREASE_TIME: 0 Processor performance increase time
+PowerReadACValueIndex: PROCESSOR_PERF_INCREASE_TIME: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_PERF_DECREASE_TIME: 0 Processor performance decrease time
+PowerReadACValueIndex: PROCESSOR_PERF_DECREASE_TIME: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_PERF_TIME_CHECK: 0 Processor performance time check interval
+PowerReadACValueIndex: PROCESSOR_PERF_TIME_CHECK: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_PERF_BOOST_POLICY: 0 Processor performance boost policy
+PowerReadACValueIndex: PROCESSOR_PERF_BOOST_POLICY: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_PERF_BOOST_MODE: 0 Processor performance boost mode
+PowerReadACValueIndex: PROCESSOR_PERF_BOOST_MODE: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_IDLE_ALLOW_SCALING: 0 Processor idle threshold scaling
+PowerReadACValueIndex: PROCESSOR_IDLE_ALLOW_SCALING: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_IDLE_DISABLE: 0 Processor idle disable
+PowerReadACValueIndex: PROCESSOR_IDLE_DISABLE: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_IDLE_STATE_MAXIMUM: 0 Processor idle state maximum
+PowerReadACValueIndex: PROCESSOR_IDLE_STATE_MAXIMUM: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_IDLE_TIME_CHECK: 0 Processor idle time check
+PowerReadACValueIndex: PROCESSOR_IDLE_TIME_CHECK: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_IDLE_DEMOTE_THRESHOLD: 0 Processor idle demote threshold
+PowerReadACValueIndex: PROCESSOR_IDLE_DEMOTE_THRESHOLD: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_IDLE_PROMOTE_THRESHOLD: 0 Processor idle promote threshold
+PowerReadACValueIndex: PROCESSOR_IDLE_PROMOTE_THRESHOLD: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_CORE_PARKING_INCREASE_POLICY: 0 Processor performance core parking increase policy
+PowerReadACValueIndex: PROCESSOR_CORE_PARKING_INCREASE_POLICY: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_CORE_PARKING_DECREASE_POLICY: 0 Processor performance core parking decrease policy
+PowerReadACValueIndex: PROCESSOR_CORE_PARKING_DECREASE_POLICY: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_CORE_PARKING_MAX_CORES: 0 Processor performance core parking max cores
+PowerReadACValueIndex: PROCESSOR_CORE_PARKING_MAX_CORES: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_CORE_PARKING_MIN_CORES: 0 Processor performance core parking min cores
+PowerReadACValueIndex: PROCESSOR_CORE_PARKING_MIN_CORES: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_CORE_PARKING_INCREASE_TIME: 0 Processor performance core parking increase time
+PowerReadACValueIndex: PROCESSOR_CORE_PARKING_INCREASE_TIME: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_CORE_PARKING_DECREASE_TIME: 0 Processor performance core parking decrease time
+PowerReadACValueIndex: PROCESSOR_CORE_PARKING_DECREASE_TIME: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_CORE_PARKING_OVER_UTILIZATION_THRESHOLD: 0 Processor performance core parking overutilization threshold
+PowerReadACValueIndex: PROCESSOR_CORE_PARKING_OVER_UTILIZATION_THRESHOLD: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_PARKING_PERF_STATE: 0 Processor performance core parking parked performance state
+PowerReadACValueIndex: PROCESSOR_PARKING_PERF_STATE: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_PARKING_CONCURRENCY_THRESHOLD: 0 Processor performance core parking concurrency threshold
+PowerReadACValueIndex: PROCESSOR_PARKING_CONCURRENCY_THRESHOLD: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_PARKING_HEADROOM_THRESHOLD: 0 Processor performance core parking concurrency headroom threshold
+PowerReadACValueIndex: PROCESSOR_PARKING_HEADROOM_THRESHOLD: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_PERF_HISTORY: 0 Processor performance history count
+PowerReadACValueIndex: PROCESSOR_PERF_HISTORY: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PROCESSOR_DISTRIBUTE_UTILITY: 0 Processor performance core parking utility distribution
+PowerReadACValueIndex: PROCESSOR_DISTRIBUTE_UTILITY: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: SYSTEM_COOLING_POLICY: 0 System cooling policy
+PowerReadACValueIndex: SYSTEM_COOLING_POLICY: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadFriendlyName: PCIEXPRESS_ASPM_POLICY: 0 Link State Power Management
+PowerReadACValueIndex: PCIEXPRESS_ASPM_POLICY: 0 0 0 0 0 0 0 0 0 0 0 0
+PowerReadACValueIndex: unknown setting: 2 7
+PowerReadACValueIndex: unknown group: 2 7
+PowerWriteACValueIndex: unknown setting: 2
+PowerWriteDCValueIndex: unknown group: 2

@@ -1265,27 +1265,7 @@ test = "probes/gaps/r3_psfmt.c, probes/gaps/r3_psfmt_b.c"
 engines = ["wine", "proton"]
 reviewed = "2027-01-02"
 
-[[patch]]
-file = "0134-powrprof-power-schemes.patch"
-origin = "nisse"
-author = "nisse"
-license = "LGPL-2.1-or-later"
-why = "Programs of keyboard, mouse and laptop makers read the plan and its times."
-needed_by = "programs of the gap fill (N-927u)"
-test = "probes/gaps/r3_power.c, probes/gaps/r3_power_b.c"
-engines = ["wine", "proton"]
-reviewed = "2027-01-02"
 
-[[patch]]
-file = "0135-cfgmgr32-log-conf.patch"
-origin = "nisse"
-author = "nisse"
-license = "LGPL-2.1-or-later"
-why = "Programs that list devices ask each one for its resources."
-needed_by = "programs of the gap fill (N-927u)"
-test = "probes/gaps/r4_cmres.c, probes/gaps/r4_cmres_b.c"
-engines = ["wine", "proton"]
-reviewed = "2027-01-02"
 
 [[patch]]
 file = "0136-wsdapi-uri.patch"
@@ -1317,5 +1297,27 @@ license = "LGPL-2.1-or-later"
 why = "Every program of the Windows Runtime reports its errors this way, and the message was lost before."
 needed_by = "programs of the gap fill (N-927u)"
 test = "probes/gaps/r3_rerr.c, probes/gaps/r3_rerr_b.c, probes/gaps/r3_rerr_c.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0134-powrprof-power-schemes.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs of keyboard, mouse and laptop makers read the plan and its times."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r3_power.c, probes/gaps/r3_power_b.c, probes/gaps/r3_power_c.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0135-cfgmgr32-log-conf.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs that list devices ask each one for its resources."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r4_cmres.c, probes/gaps/r4_cmres_b.c"
 engines = ["wine", "proton"]
 reviewed = "2027-01-02"
