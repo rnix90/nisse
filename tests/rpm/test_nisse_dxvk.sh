@@ -26,5 +26,6 @@ if [ "${1:-}" = --live ]; then
     w="$(mktemp -d -p "$HOME")"; trap 'rm -rf "$w"' EXIT
     rpm2cpio "$rpmf" | (cd "$w" && cpio -idm --quiet)
     PROBE_DXVK="$w$d" bash tools/wine/probes.sh "${2:?--live needs the folder of the engine}" "$w/work" compswap effects d2dedge d2deffect dctree dcsurface dchandle && ok "swap chains for composition, and surfaces, as on Windows" || bad "the probes"
+    PROBE_DXVK="$w$d" xvfb-run -a python3 tools/wine/gaps/tests.py "$2/bin/wine" r5_interop_c && ok "devices and surfaces for the Windows Runtime, as on Windows" || bad "devices and surfaces for the Windows Runtime"
 fi
 [ "$fail" = 0 ] && { echo "PASS: nisse-dxvk"; exit 0; } || { echo "FAILED: $fail"; exit 1; }

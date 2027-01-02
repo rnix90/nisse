@@ -72,4 +72,4 @@ In builds with debug data `dbghelp` does not read the export list of a library, 
 
 What round 4 taught: the cases Wine marks as wrong in its own tests are a good list, and cheap (about 0.6 M tokens for a group). But the mark only says what one case needs, not the rule. Two groups passed every check with a wrong rule (a relative path in a shortcut;
 code page before byte order mark in a text file), and about 100 more questions to Windows showed it. The shortcut patch was still wrong after the first repair: it was only asked with one flag. So a group of this kind gets a table of inputs measured first, and the code follows the table.
-`CreateDirect3D11DeviceFromDXGIDevice` and its surface twin are in Wine's `d3d11`; DXVK's `d3d11` takes that place in an installation and still lacks them (N-927u, open).
+`CreateDirect3D11DeviceFromDXGIDevice` and its surface twin are in Wine's `d3d11`; DXVK's `d3d11` takes that place in an installation, so it has them too (`nisse-dxvk` 3.2.1-5).
