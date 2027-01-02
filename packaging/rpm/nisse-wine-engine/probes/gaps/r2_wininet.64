@@ -1,0 +1,64 @@
+InternetSetCookieEx2: present
+InternetGetCookieEx2: present
+InternetFreeCookies: present
+InternetSetCookieEx2: url NULL: result=87 state=untouched
+InternetSetCookieEx2: url empty: result=12006 state=0
+InternetSetCookieEx2: url without scheme: result=12006 state=0
+InternetSetCookieEx2: cookie NULL: result=87 state=untouched
+InternetSetCookieEx2: name NULL and value NULL: result=87 state=untouched
+InternetSetCookieEx2: name set, value NULL: result=0 state=1
+InternetSetCookieEx2: name NULL, value set: result=0 state=1
+InternetSetCookieEx2: session cookie, state NULL: result=87 state=not requested
+InternetSetCookieEx2: session cookie, state requested: result=0 state=1
+InternetSetCookieEx2: same name again, new value: result=0 state=1
+InternetSetCookieEx2: expires 2030: result=0 state=1
+InternetSetCookieEx2: expires in 2000: result=0 state=1
+InternetSetCookieEx2: fExpiresSet FALSE with time: result=0 state=1
+InternetSetCookieEx2: path /gap: result=0 state=1
+InternetSetCookieEx2: domain other.invalid on gap-test url: result=87 state=0
+InternetSetCookieEx2: EVALUATE_P3P with policy: result=0 state=1
+InternetSetCookieEx2: EVALUATE_P3P with policy NULL: result=0 state=1
+InternetSetCookieEx2: value with semicolon: result=0 state=1
+InternetSetCookieEx2: name with space: result=0 state=1
+InternetSetCookieEx2: value 4096 characters: result=0 state=1
+InternetSetCookieEx2: value 5000 characters: result=0 state=1
+InternetSetCookieEx2: flags 0xffffffff: result=87 state=untouched
+InternetSetCookieEx2: on gap-other url: result=0 state=1
+InternetSetCookieEx2: single flag bits accepted: 0x10 0x40 0x1000 0x8000 0x20000 0x40000 0x40000000 
+InternetSetCookieEx2: single flag bits rejected: 0x1 0x2 0x4 0x8 0x80 0x100 0x200 0x400 0x800 0x2000 0x4000 0x10000 0x80000 0x100000 0x200000 0x400000 0x800000 0x1000000 0x2000000 0x4000000 0x8000000 0x10000000 0x20000000 0x80000000 
+InternetGetCookieEx2: url NULL: result=87 cookies=untouched count=untouched
+InternetGetCookieEx2: url empty: result=12006 cookies=NULL count=changed
+InternetGetCookieEx2: url without scheme: result=12006 count=0
+InternetGetCookieEx2: all cookies of gap-test url: result=0 count=18 flag_bit_cookies=7 flags_or=0x80084202
+InternetFreeCookies: array of 18 cookies freed
+InternetGetCookieEx2: name gap_r2_a: name=gap_r2_a value=two domain=gap-test.invalid path=/ flags=0x202 expires=none
+InternetGetCookieEx2: name gap_r2_a: result=0 count=1
+InternetGetCookieEx2: name gap_r2_exp: name=gap_r2_exp value=persist domain=gap-test.invalid path=/ flags=0x200 expires=year 2030
+InternetGetCookieEx2: name gap_r2_exp: result=0 count=1
+InternetGetCookieEx2: name gap_r2_path: result=0 count=0
+InternetGetCookieEx2: name gap_r2_past (expired in 2000): result=0 count=0
+InternetGetCookieEx2: name not present: result=0 count=0
+InternetGetCookieEx2: name upper case GAP_R2_A: result=0 count=0
+InternetGetCookieEx2: name empty: result=0 count=1
+InternetGetCookieEx2: name gap_r2_b13 (bit 0x2000) flags 0: result=0 count=0
+InternetGetCookieEx2: name gap_r2_b13 flags NON_SCRIPT: result=0 count=0
+InternetGetCookieEx2: name gap_r2_a flags THIRD_PARTY: result=0 count=0
+InternetGetCookieEx2: name gap_r2_a flags 0xffffffff: result=87 count=0
+InternetGetCookieEx2: ppCookies NULL: result=87 count=untouched
+InternetGetCookieEx2: pdwCookieCount NULL: result=87 cookies=untouched
+InternetGetCookieEx2: other url all: result=0 count=1
+InternetGetCookieEx2: other url cookie: name=gap_r2_other value=o domain=gap-other.invalid path=/ flags=0x202 expires=none
+InternetFreeCookies: NULL array, count 0: returned
+InternetGetCookieEx2: cleanup gap-test: result=0 cookies_left=0
+InternetGetCookieEx2: cleanup gap-other: result=0 cookies_left=0
+InternetSecurityProtocolToStringW: present
+InternetSecurityProtocolToStringA: present
+InternetAlgIdToStringW: present
+InternetAlgIdToStringA: present
+UrlCacheFindFirstEntry: present
+UrlCacheFindNextEntry: present
+UrlCacheFreeEntryInfo: present
+UrlCacheCreateContainer: present
+ReadUrlCacheEntryStreamEx: present
+GetUrlCacheEntryBinaryBlob: present
+CommitUrlCacheEntryBinaryBlob: present

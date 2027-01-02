@@ -1,0 +1,87 @@
+TdhGetEventInformation: unknown provider, null buffer, size 0 -> not found
+TdhGetEventInformation: unknown provider, size 0 -> size after is zero
+TdhGetEventInformation: unknown provider, 8 KB buffer -> not found
+TdhGetEventInformation: unknown provider, 8 KB buffer -> buffer unchanged, size after is nonzero
+TdhGetEventInformation: unknown provider, 4 byte buffer -> not found
+TdhGetEventInformation: unknown provider, 4 byte buffer -> buffer unchanged
+TdhGetEventInformation: unknown provider, one POINTERSIZE context -> not found
+TdhGetEventInformation: zero provider GUID, 8 KB buffer -> not found
+TdhGetPropertySize: unknown provider, zero descriptors -> invalid parameter
+TdhGetPropertySize: zero descriptors -> size untouched
+TdhGetPropertySize: unknown provider, property x -> not found
+TdhGetPropertySize: property x -> size untouched
+TdhGetPropertySize: unknown provider, structure member x.y -> not found
+TdhGetProperty: unknown provider, 16 byte buffer -> not found
+TdhGetProperty: unknown provider, 16 byte buffer -> buffer unchanged
+TdhGetProperty: unknown provider, 4 byte buffer -> not found
+TdhGetProperty: unknown provider, 4 byte buffer -> buffer unchanged
+TdhGetProperty: unknown provider, zero size -> invalid parameter
+TdhGetProperty: unknown provider, zero descriptors -> invalid parameter
+TdhGetEventMapInformation: unknown provider, map Map, 512 byte buffer -> not found
+TdhGetEventMapInformation: map Map -> buffer unchanged, size after is nonzero
+TdhGetEventMapInformation: unknown provider, map Map, size 0 -> not found
+TdhGetEventMapInformation: map Map, size 0 -> size after is zero
+TdhGetEventMapInformation: unknown provider, map Map, 4 byte size -> not found
+TdhGetEventMapInformation: map Map, 4 byte size -> buffer unchanged
+TdhGetEventMapInformation: unknown provider, empty map name -> not found
+TdhOpenDecodingHandle: null handle pointer -> invalid parameter
+TdhOpenDecodingHandle: valid pointer -> success
+TdhOpenDecodingHandle: handle valid
+TdhOpenDecodingHandle: second handle -> success
+TdhOpenDecodingHandle: second handle valid
+TdhSetDecodingParameter: POINTERSIZE value 0 -> success
+TdhSetDecodingParameter: POINTERSIZE value 1 -> success
+TdhSetDecodingParameter: POINTERSIZE value 3 -> success
+TdhSetDecodingParameter: POINTERSIZE value 4 -> success
+TdhSetDecodingParameter: POINTERSIZE value 8 -> success
+TdhSetDecodingParameter: POINTERSIZE value 16 -> success
+TdhSetDecodingParameter: POINTERSIZE value 18446744073709551615 -> success
+TdhSetDecodingParameter: context type 2 -> success
+TdhSetDecodingParameter: context type 3 -> success
+TdhSetDecodingParameter: GMT flag 2 -> success
+TdhSetDecodingParameter: POINTERSIZE listed twice -> success
+TdhCloseDecodingHandle: valid handle -> success
+TdhCloseDecodingHandle: second valid handle -> success
+TdhFormatProperty: in 0, default out -> status 15005
+TdhFormatProperty: in 1, default out -> status 111
+TdhFormatProperty: in 2, default out -> "xV4", consumed 4, size 10
+TdhFormatProperty: in 3, default out -> status 15005
+TdhFormatProperty: in 4, default out -> status 15005
+TdhFormatProperty: in 5, default out -> status 15005
+TdhFormatProperty: in 6, default out -> status 15005
+TdhFormatProperty: in 7, default out -> "305419896", consumed 4, size 20
+TdhFormatProperty: in 8, default out -> "305419896", consumed 4, size 20
+TdhFormatProperty: in 9, default out -> status 15005
+TdhFormatProperty: in 10, default out -> status 15005
+TdhFormatProperty: in 11, default out -> "0.000000", consumed 4, size 18
+TdhFormatProperty: in 12, default out -> status 15005
+TdhFormatProperty: in 13, default out -> "true", consumed 4, size 10
+TdhFormatProperty: in 14, default out -> "0x78563412", consumed 4, size 22
+TdhFormatProperty: in 15, default out -> status 15005
+TdhFormatProperty: in 16, default out -> status 15005
+TdhFormatProperty: in 17, default out -> status 111
+TdhFormatProperty: in 18, default out -> status 111
+TdhFormatProperty: in 19, default out -> status 111
+TdhFormatProperty: in 20, default out -> "0x12345678", consumed 4, size 22
+TdhFormatProperty: in 21, default out -> status 111
+TdhFormatProperty: in 22, default out -> status 111
+TdhFormatProperty: in 23, default out -> status 111
+TdhFormatProperty: in 25, default out -> status 111
+TdhFormatProperty: in 300, default out -> status 111
+TdhFormatProperty: in 301, default out -> status 111
+TdhFormatProperty: in 302, default out -> status 111
+TdhFormatProperty: in 303, default out -> status 111
+TdhFormatProperty: in 304, default out -> "??", consumed 4, size 6
+TdhFormatProperty: in 305, default out -> "xV4", consumed 4, size 10
+TdhFormatProperty: in 306, default out -> "?", consumed 2, size 4
+TdhFormatProperty: in 307, default out -> "x", consumed 1, size 4
+TdhFormatProperty: in 308, default out -> status 15005
+TdhFormatProperty: in 309, default out -> status 15005
+TdhFormatProperty: in 310, default out -> status 111
+TdhFormatProperty: in 7, out 32 -> "Unknown HResult Error code: 0x2345678", consumed 4, size 76
+TdhFormatProperty: in 7, user data 2 bytes -> status 111, consumed 65535
+TdhFormatProperty: in 7, property length 0 -> status 15005, consumed 65535
+TdhFormatProperty: in 7, 2 byte output buffer -> status 122, size after 20, buffer unchanged
+TdhFormatProperty: in 7, size 0 and null buffer -> status 122, size after 20
+TdhFormatProperty: string in 1, length 0, user data 6 bytes -> status 0, "AB", consumed 6
+TdhFormatProperty: string in 1, length 2 -> status 0, "AB", consumed 4

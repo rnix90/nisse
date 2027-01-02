@@ -1,0 +1,1513 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: shell32: Associations of classes, moved known folders, icons of extensions, and unread mail.
+
+AssocCreateForClasses reads commands, icons and names of the classes it is given, SHSetKnownFolderPath moves a folder of the user, SHCreateDefaultExtractIcon keeps the icons of a shell extension, and the number of unread mails is kept for each account. Optical discs are not looked into yet.
+
+Test: probes/gaps/r2_shell.c, probes/gaps/r2_shell_b.c, probes/gaps/r2_assoc_b.c, with the answers of Windows.
+---
+diff --git a/dlls/shell32/assoc.c b/dlls/shell32/assoc.c
+index 74df712..5448111 100644
+--- a/dlls/shell32/assoc.c
++++ b/dlls/shell32/assoc.c
+@@ -1142,3 +1142,682 @@ HRESULT WINAPI SHAssocEnumHandlersForProtocolByApplication(const WCHAR *protocol
+     FIXME("(%s %s %p): stub\n", debugstr_w(protocol), debugstr_guid(riid), handlers);
+     return E_NOTIMPL;
+ }
++
++/* The object of AssocCreateForClasses: the classes of its elements, read in the order given. */
++typedef struct
++{
++    IQueryAssociations IQueryAssociations_iface;
++    LONG ref;
++    ULONG count;
++    ASSOCCLASS *classes;
++    HKEY *keys;
++    WCHAR **names;
++} IQueryAssociationsClassesImpl;
++
++static inline IQueryAssociationsClassesImpl *impl_from_IQueryAssociationsClasses(IQueryAssociations *iface)
++{
++    return CONTAINING_RECORD(iface, IQueryAssociationsClassesImpl, IQueryAssociations_iface);
++}
++
++/* Copies a string into a new buffer. */
++static HRESULT copy_text(const WCHAR *src, WCHAR **text)
++{
++    *text = malloc((lstrlenW(src) + 1) * sizeof(WCHAR));
++    if (!*text)
++        return E_OUTOFMEMORY;
++    lstrcpyW(*text, src);
++    return S_OK;
++}
++
++/* Reads a string value into a new buffer, terminated and with its variables expanded; a missing value gives its
++ * registry error. */
++static HRESULT read_text(HKEY key, LPCWSTR name, WCHAR **text)
++{
++    DWORD size = 0, type, len;
++    WCHAR *expanded;
++    LONG ret;
++
++    *text = NULL;
++    ret = RegQueryValueExW(key, name, NULL, NULL, NULL, &size);
++    if (ret)
++        return HRESULT_FROM_WIN32(ret);
++    *text = malloc(size + sizeof(WCHAR));
++    if (!*text)
++        return E_OUTOFMEMORY;
++    ret = RegQueryValueExW(key, name, NULL, &type, (BYTE *)*text, &size);
++    if (ret)
++    {
++        free(*text);
++        *text = NULL;
++        return HRESULT_FROM_WIN32(ret);
++    }
++    (*text)[size / sizeof(WCHAR)] = 0;
++    if (type != REG_EXPAND_SZ)
++        return S_OK;
++
++    len = ExpandEnvironmentStringsW(*text, NULL, 0);
++    expanded = malloc(len * sizeof(WCHAR));
++    if (expanded)
++        ExpandEnvironmentStringsW(*text, expanded, len);
++    free(*text);
++    *text = expanded;
++    return expanded ? S_OK : E_OUTOFMEMORY;
++}
++
++/* Opens a key of the classes view, user classes first as in HKEY_CLASSES_ROOT; NULL if missing. */
++static HKEY open_class_key(const WCHAR *prefix, const WCHAR *name)
++{
++    static const WCHAR classes[] = L"Software\\Classes\\";
++    size_t len = lstrlenW(classes) + lstrlenW(prefix) + lstrlenW(name) + 1;
++    WCHAR *path;
++    HKEY key = NULL;
++
++    if (!(path = malloc(len * sizeof(WCHAR))))
++        return NULL;
++    lstrcpyW(path, classes);
++    lstrcatW(path, prefix);
++    lstrcatW(path, name);
++    if (RegOpenKeyExW(HKEY_CURRENT_USER, path, 0, KEY_READ, &key)
++        && RegOpenKeyExW(HKEY_LOCAL_MACHINE, path, 0, KEY_READ, &key))
++        key = NULL;
++    free(path);
++    return key;
++}
++
++/* Opens the registry key an association element names; returns NULL if it has none. */
++static HKEY open_element_key(const ASSOCIATIONELEMENT *element)
++{
++    HKEY key = NULL;
++
++    switch (element->ac)
++    {
++    case ASSOCCLASS_SHELL_KEY:
++    case ASSOCCLASS_PROGID_KEY:
++    case ASSOCCLASS_CLSID_KEY:
++    case ASSOCCLASS_APP_KEY:
++        if (element->hkClass && RegOpenKeyExW(element->hkClass, NULL, 0, KEY_READ, &key))
++            key = NULL;
++        return key;
++    case ASSOCCLASS_FOLDER:
++        return open_class_key(L"", L"Folder");
++    case ASSOCCLASS_STAR:
++        return open_class_key(L"", L"*");
++    default:
++        break;
++    }
++
++    if (!element->pszClass)
++        return NULL;
++    switch (element->ac)
++    {
++    case ASSOCCLASS_PROGID_STR:
++    case ASSOCCLASS_FIXED_PROGID_STR:
++    case ASSOCCLASS_PROTOCOL_STR:
++        return open_class_key(L"", element->pszClass);
++    case ASSOCCLASS_CLSID_STR:
++        return open_class_key(L"CLSID\\", element->pszClass);
++    case ASSOCCLASS_APP_STR:
++        return open_class_key(L"Applications\\", PathFindFileNameW(element->pszClass));
++    case ASSOCCLASS_SYSTEM_STR:
++        return open_class_key(L"SystemFileAssociations\\", element->pszClass);
++    default:
++        return NULL;
++    }
++}
++
++/* Opens key\shell\verb\rest, rest may be NULL; a missing key is ERROR_NO_ASSOCIATION. */
++static HRESULT open_verb_key(HKEY key, LPCWSTR verb, LPCWSTR rest, HKEY *out)
++{
++    size_t len = lstrlenW(L"shell\\") + lstrlenW(verb) + (rest ? lstrlenW(rest) + 1 : 0) + 1;
++    WCHAR *path;
++    LONG ret;
++
++    *out = NULL;
++    if (!(path = malloc(len * sizeof(WCHAR))))
++        return E_OUTOFMEMORY;
++    lstrcpyW(path, L"shell\\");
++    lstrcatW(path, verb);
++    if (rest)
++    {
++        lstrcatW(path, L"\\");
++        lstrcatW(path, rest);
++    }
++    ret = RegOpenKeyExW(key, path, 0, KEY_READ, out);
++    free(path);
++    return ret ? HRESULT_FROM_WIN32(ERROR_NO_ASSOCIATION) : S_OK;
++}
++
++/* Returns the program a command line runs, as a new string. */
++static WCHAR *command_program(const WCHAR *command)
++{
++    const WCHAR *start = command, *end;
++    size_t len;
++    WCHAR *program;
++
++    if (*start == '"')
++    {
++        start++;
++        end = StrChrW(start, '"');
++    }
++    else
++        end = StrChrW(start, ' ');
++    len = end ? (size_t)(end - start) : lstrlenW(start);
++    if (!(program = malloc((len + 1) * sizeof(WCHAR))))
++        return NULL;
++    memcpy(program, start, len * sizeof(WCHAR));
++    program[len] = 0;
++    return program;
++}
++
++/* Finds the program of a command on disk, as a new string; CO_E_APPNOTFOUND if it is not there. */
++static HRESULT command_executable(const WCHAR *command, WCHAR **exe)
++{
++    WCHAR *program, *found;
++    DWORD len = 0;
++
++    *exe = NULL;
++    if (!(program = command_program(command)))
++        return E_OUTOFMEMORY;
++    if (!(found = malloc(MAX_PATH * sizeof(WCHAR))))
++    {
++        free(program);
++        return E_OUTOFMEMORY;
++    }
++    len = SearchPathW(NULL, program, NULL, MAX_PATH, found, NULL);
++    free(program);
++    if (!len || len >= MAX_PATH)
++    {
++        free(found);
++        return CO_E_APPNOTFOUND;
++    }
++    *exe = found;
++    return S_OK;
++}
++
++/* Returns the verb command of an element, as a new string. */
++static HRESULT verb_command(HKEY key, LPCWSTR verb, WCHAR **command)
++{
++    HKEY sub;
++    HRESULT hr;
++
++    *command = NULL;
++    hr = open_verb_key(key, verb, L"command", &sub);
++    if (FAILED(hr))
++        return hr;
++    hr = read_text(sub, NULL, command);
++    RegCloseKey(sub);
++    return FAILED(hr) ? HRESULT_FROM_WIN32(ERROR_NO_ASSOCIATION) : S_OK;
++}
++
++/* Returns the application key of an element: the element itself, or the one of its verb command. */
++static HRESULT element_app_key(HKEY key, ASSOCCLASS ac, LPCWSTR verb, HKEY *out)
++{
++    WCHAR *command = NULL, *program;
++    HRESULT hr;
++
++    *out = NULL;
++    if (ac == ASSOCCLASS_APP_KEY || ac == ASSOCCLASS_APP_STR)
++        return RegOpenKeyExW(key, NULL, 0, KEY_READ, out) ? HRESULT_FROM_WIN32(ERROR_NO_ASSOCIATION) : S_OK;
++
++    hr = verb_command(key, verb, &command);
++    if (FAILED(hr))
++        return hr;
++    program = command_program(command);
++    free(command);
++    if (!program)
++        return E_OUTOFMEMORY;
++    *out = open_class_key(L"Applications\\", PathFindFileNameW(program));
++    free(program);
++    return *out ? S_OK : HRESULT_FROM_WIN32(ERROR_NO_ASSOCIATION);
++}
++
++/* Returns the text of one ASSOCSTR value of an element, as a new string. */
++static HRESULT element_text(IQueryAssociationsClassesImpl *This, ULONG i, ASSOCSTR str, LPCWSTR extra, WCHAR **text)
++{
++    HKEY key = This->keys[i], sub = NULL, app = NULL;
++    LPCWSTR verb = extra ? extra : L"open";
++    WCHAR *command = NULL;
++    HRESULT hr;
++
++    *text = NULL;
++    switch (str)
++    {
++    case ASSOCSTR_COMMAND:
++        hr = verb_command(key, verb, text);
++        break;
++    case ASSOCSTR_EXECUTABLE:
++        hr = verb_command(key, verb, &command);
++        if (SUCCEEDED(hr))
++        {
++            hr = command_executable(command, text);
++            free(command);
++        }
++        break;
++    case ASSOCSTR_FRIENDLYDOCNAME:
++        hr = read_text(key, NULL, text);
++        break;
++    case ASSOCSTR_FRIENDLYAPPNAME:
++        hr = element_app_key(key, This->classes[i], verb, &app);
++        if (SUCCEEDED(hr))
++        {
++            hr = read_text(app, L"FriendlyAppName", text);
++            RegCloseKey(app);
++        }
++        break;
++    case ASSOCSTR_NOOPEN:
++        hr = read_text(key, L"NoOpen", text);
++        break;
++    case ASSOCSTR_SHELLNEWVALUE:
++        /* The ShellNew key takes no verb. */
++        if (extra)
++        {
++            hr = E_INVALIDARG;
++            break;
++        }
++        if (RegOpenKeyExW(key, L"ShellNew", 0, KEY_READ, &sub))
++        {
++            hr = HRESULT_FROM_WIN32(ERROR_NO_ASSOCIATION);
++            break;
++        }
++        hr = read_text(sub, NULL, text);
++        RegCloseKey(sub);
++        break;
++    case ASSOCSTR_DDECOMMAND:
++    case ASSOCSTR_DDEIFEXEC:
++        hr = open_verb_key(key, verb, str == ASSOCSTR_DDECOMMAND ? L"ddeexec" : L"ddeexec\\ifexec", &sub);
++        if (SUCCEEDED(hr))
++        {
++            hr = read_text(sub, NULL, text);
++            RegCloseKey(sub);
++        }
++        break;
++    case ASSOCSTR_DDEAPPLICATION:
++        hr = open_verb_key(key, verb, L"ddeexec", &sub);
++        if (SUCCEEDED(hr))
++        {
++            hr = read_text(sub, L"Application", text);
++            RegCloseKey(sub);
++        }
++        if (FAILED(hr))
++        {
++            /* Without a DDE application the program of the command is used, by its file name. */
++            hr = element_text(This, i, ASSOCSTR_EXECUTABLE, extra, text);
++            if (SUCCEEDED(hr))
++                memmove(*text, PathFindFileNameW(*text), (lstrlenW(PathFindFileNameW(*text)) + 1) * sizeof(WCHAR));
++        }
++        break;
++    case ASSOCSTR_DDETOPIC:
++        hr = open_verb_key(key, verb, L"ddeexec", &sub);
++        if (SUCCEEDED(hr))
++        {
++            hr = read_text(sub, L"Topic", text);
++            RegCloseKey(sub);
++        }
++        if (FAILED(hr))
++            hr = copy_text(L"System", text);
++        break;
++    case ASSOCSTR_INFOTIP:
++        hr = read_text(key, L"InfoTip", text);
++        break;
++    case ASSOCSTR_QUICKTIP:
++        hr = read_text(key, L"QuickTip", text);
++        break;
++    case ASSOCSTR_TILEINFO:
++        hr = read_text(key, L"TileInfo", text);
++        break;
++    case ASSOCSTR_CONTENTTYPE:
++        hr = read_text(key, L"Content Type", text);
++        break;
++    case ASSOCSTR_DEFAULTICON:
++        if (RegOpenKeyExW(key, L"DefaultIcon", 0, KEY_READ, &sub))
++            hr = HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
++        else
++        {
++            hr = read_text(sub, NULL, text);
++            RegCloseKey(sub);
++        }
++        break;
++    case ASSOCSTR_SHELLEXTENSION:
++        if (RegOpenKeyExW(key, L"shellex", 0, KEY_READ, &sub) || RegOpenKeyExW(sub, verb, 0, KEY_READ, &app))
++            hr = HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
++        else
++            hr = read_text(app, NULL, text);
++        if (app)
++            RegCloseKey(app);
++        if (sub)
++            RegCloseKey(sub);
++        break;
++    case ASSOCSTR_DROPTARGET:
++        if (RegOpenKeyExW(key, L"shellex\\DropHandler", 0, KEY_READ, &sub))
++            hr = HRESULT_FROM_WIN32(ERROR_NO_ASSOCIATION);
++        else
++        {
++            hr = read_text(sub, NULL, text);
++            RegCloseKey(sub);
++        }
++        break;
++    case ASSOCSTR_DELEGATEEXECUTE:
++        hr = open_verb_key(key, verb, NULL, &sub);
++        if (SUCCEEDED(hr))
++        {
++            hr = read_text(sub, L"DelegateExecute", text);
++            RegCloseKey(sub);
++        }
++        if (FAILED(hr))
++            hr = HRESULT_FROM_WIN32(ERROR_NO_ASSOCIATION);
++        break;
++    case ASSOCSTR_SUPPORTED_URI_PROTOCOLS:
++        hr = read_text(key, L"Supported URI Protocols", text);
++        break;
++    case ASSOCSTR_PROGID:
++        if (!This->names[i])
++        {
++            hr = HRESULT_FROM_WIN32(ERROR_NO_ASSOCIATION);
++            break;
++        }
++        hr = copy_text(This->names[i], text);
++        break;
++    case ASSOCSTR_APPID:
++        hr = read_text(key, L"AppUserModelId", text);
++        break;
++    case ASSOCSTR_APPPUBLISHER:
++        hr = element_app_key(key, This->classes[i], verb, &app);
++        if (SUCCEEDED(hr))
++        {
++            hr = read_text(app, L"ApplicationCompany", text);
++            RegCloseKey(app);
++        }
++        break;
++    case ASSOCSTR_APPICONREFERENCE:
++        hr = element_text(This, i, ASSOCSTR_EXECUTABLE, extra, &command);
++        free(command);
++        if (SUCCEEDED(hr))
++        {
++            hr = element_app_key(key, This->classes[i], verb, &app);
++            if (SUCCEEDED(hr))
++            {
++                hr = read_text(app, L"ApplicationIcon", text);
++                RegCloseKey(app);
++            }
++        }
++        break;
++    default:
++        hr = E_INVALIDARG;
++        break;
++    }
++
++    if (FAILED(hr))
++    {
++        free(*text);
++        *text = NULL;
++    }
++    return hr;
++}
++
++/* Copies a text to the caller's buffer: cch gets its length with the null, as Windows gives it. */
++static HRESULT return_text(LPWSTR out, DWORD *cch, const WCHAR *text)
++{
++    DWORD needed = lstrlenW(text) + 1;
++
++    if (!out)
++    {
++        *cch = needed;
++        return S_FALSE;
++    }
++    if (*cch < needed)
++    {
++        if (*cch)
++            lstrcpynW(out, text, *cch);
++        *cch = needed;
++        return HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER);
++    }
++    lstrcpyW(out, text);
++    *cch = needed;
++    return S_OK;
++}
++
++static void classes_free(IQueryAssociationsClassesImpl *This)
++{
++    ULONG i;
++
++    for (i = 0; i < This->count; i++)
++    {
++        if (This->keys[i])
++            RegCloseKey(This->keys[i]);
++        free(This->names[i]);
++    }
++    free(This->classes);
++    free(This->keys);
++    free(This->names);
++    free(This);
++}
++
++static HRESULT WINAPI classes_QueryInterface(IQueryAssociations *iface, REFIID riid, void **ppv)
++{
++    TRACE("(%p,%s,%p)\n", iface, debugstr_guid(riid), ppv);
++
++    if (!ppv)
++        return E_POINTER;
++    *ppv = NULL;
++    if (IsEqualIID(riid, &IID_IUnknown) || IsEqualIID(riid, &IID_IQueryAssociations))
++    {
++        *ppv = iface;
++        IQueryAssociations_AddRef(iface);
++        return S_OK;
++    }
++    return E_NOINTERFACE;
++}
++
++static ULONG WINAPI classes_AddRef(IQueryAssociations *iface)
++{
++    IQueryAssociationsClassesImpl *This = impl_from_IQueryAssociationsClasses(iface);
++    return InterlockedIncrement(&This->ref);
++}
++
++static ULONG WINAPI classes_Release(IQueryAssociations *iface)
++{
++    IQueryAssociationsClassesImpl *This = impl_from_IQueryAssociationsClasses(iface);
++    LONG ref = InterlockedDecrement(&This->ref);
++
++    if (!ref)
++        classes_free(This);
++    return ref;
++}
++
++static HRESULT WINAPI classes_Init(IQueryAssociations *iface, ASSOCF flags, LPCWSTR assoc, HKEY key, HWND hwnd)
++{
++    FIXME("(%p,0x%lx,%s,%p,%p): re-initialising is not supported\n", iface, flags, debugstr_w(assoc), key, hwnd);
++    return E_NOTIMPL;
++}
++
++static HRESULT WINAPI classes_GetString(IQueryAssociations *iface, ASSOCF flags, ASSOCSTR str,
++                                        LPCWSTR extra, LPWSTR out, DWORD *cch)
++{
++    IQueryAssociationsClassesImpl *This = impl_from_IQueryAssociationsClasses(iface);
++    HRESULT hr = HRESULT_FROM_WIN32(ERROR_NO_ASSOCIATION);
++    ULONG i;
++
++    TRACE("(%p,0x%lx,%d,%s,%p,%p)\n", iface, flags, str, debugstr_w(extra), out, cch);
++
++    if (!cch)
++        return E_POINTER;
++    if (str < ASSOCSTR_COMMAND || str >= ASSOCSTR_MAX)
++        return E_INVALIDARG;
++
++    /* The first element that gives the text decides. */
++    for (i = 0; i < This->count; i++)
++    {
++        WCHAR *text = NULL;
++
++        if (!This->keys[i])
++            continue;
++        hr = element_text(This, i, str, extra, &text);
++        if (SUCCEEDED(hr))
++        {
++            hr = return_text(out, cch, text);
++            free(text);
++            break;
++        }
++    }
++    return hr;
++}
++
++static HRESULT WINAPI classes_GetKey(IQueryAssociations *iface, ASSOCF flags, ASSOCKEY key, LPCWSTR extra, HKEY *out)
++{
++    IQueryAssociationsClassesImpl *This = impl_from_IQueryAssociationsClasses(iface);
++    HRESULT hr = HRESULT_FROM_WIN32(ERROR_NO_ASSOCIATION);
++    LPCWSTR verb = extra ? extra : L"open";
++    ULONG i;
++
++    TRACE("(%p,0x%lx,%d,%s,%p)\n", iface, flags, key, debugstr_w(extra), out);
++
++    if (!out)
++        return E_POINTER;
++    *out = NULL;
++    if (key < ASSOCKEY_SHELLEXECCLASS || key >= ASSOCKEY_MAX)
++        return E_INVALIDARG;
++
++    for (i = 0; i < This->count; i++)
++    {
++        if (!This->keys[i])
++            continue;
++        switch (key)
++        {
++        case ASSOCKEY_SHELLEXECCLASS:
++        case ASSOCKEY_CLASS:
++            hr = RegOpenKeyExW(This->keys[i], NULL, 0, KEY_READ, out) ? HRESULT_FROM_WIN32(ERROR_NO_ASSOCIATION) : S_OK;
++            break;
++        case ASSOCKEY_APP:
++            hr = element_app_key(This->keys[i], This->classes[i], verb, out);
++            break;
++        case ASSOCKEY_BASECLASS:
++        {
++            /* The base class is named by the BaseClass value of the element's key. */
++            WCHAR *base = NULL;
++
++            hr = read_text(This->keys[i], L"BaseClass", &base);
++            if (SUCCEEDED(hr))
++            {
++                *out = open_class_key(L"", base);
++                hr = *out ? S_OK : HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
++            }
++            else
++                hr = HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
++            free(base);
++            break;
++        }
++        default:
++            hr = E_INVALIDARG;
++            break;
++        }
++        if (SUCCEEDED(hr))
++            break;
++    }
++    return hr;
++}
++
++static HRESULT WINAPI classes_GetData(IQueryAssociations *iface, ASSOCF flags, ASSOCDATA data,
++                                      LPCWSTR extra, LPVOID out, DWORD *cb)
++{
++    IQueryAssociationsClassesImpl *This = impl_from_IQueryAssociationsClasses(iface);
++    HRESULT hr = HRESULT_FROM_WIN32(ERROR_NO_ASSOCIATION);
++    ULONG i;
++
++    TRACE("(%p,0x%lx,%d,%s,%p,%p)\n", iface, flags, data, debugstr_w(extra), out, cb);
++
++    if (!cb)
++        return E_POINTER;
++    if (data != ASSOCDATA_EDITFLAGS)
++    {
++        FIXME("Unsupported ASSOCDATA value: %d\n", data);
++        return E_NOTIMPL;
++    }
++    /* The first element with EditFlags decides. */
++    for (i = 0; i < This->count; i++)
++    {
++        DWORD value, size = sizeof(value);
++
++        if (!This->keys[i])
++            continue;
++        if (RegQueryValueExW(This->keys[i], L"EditFlags", NULL, NULL, (BYTE *)&value, &size) != ERROR_SUCCESS)
++            continue;
++        hr = ASSOC_ReturnData(out, cb, &value, sizeof(value));
++        break;
++    }
++    return hr;
++}
++
++static HRESULT WINAPI classes_GetEnum(IQueryAssociations *iface, ASSOCF flags, ASSOCENUM assocenum,
++                                      LPCWSTR extra, REFIID riid, LPVOID *out)
++{
++    TRACE("(%p,0x%lx,%d,%s,%s,%p)\n", iface, flags, assocenum, debugstr_w(extra), debugstr_guid(riid), out);
++
++    FIXME("not implemented\n");
++    return E_NOTIMPL;
++}
++
++static const IQueryAssociationsVtbl IQueryAssociationsClasses_vtbl =
++{
++    classes_QueryInterface,
++    classes_AddRef,
++    classes_Release,
++    classes_Init,
++    classes_GetString,
++    classes_GetKey,
++    classes_GetData,
++    classes_GetEnum
++};
++
++/*************************************************************************
++ * AssocCreateForClasses           [SHELL32.@]
++ */
++HRESULT WINAPI AssocCreateForClasses(const ASSOCIATIONELEMENT *elements, ULONG count, REFIID riid, void **ppv)
++{
++    IQueryAssociationsClassesImpl *This;
++    HRESULT hr;
++    ULONG i;
++
++    TRACE("(%p,%lu,%s,%p)\n", elements, count, debugstr_guid(riid), ppv);
++
++    if (!ppv)
++        return E_POINTER;
++    *ppv = NULL;
++    if (!elements && count)
++        return E_INVALIDARG;
++
++    if (!(This = calloc(1, sizeof(*This))))
++        return E_OUTOFMEMORY;
++    This->IQueryAssociations_iface.lpVtbl = &IQueryAssociationsClasses_vtbl;
++    This->count = count;
++    This->classes = calloc(count ? count : 1, sizeof(*This->classes));
++    This->keys = calloc(count ? count : 1, sizeof(*This->keys));
++    This->names = calloc(count ? count : 1, sizeof(*This->names));
++    if (!This->classes || !This->keys || !This->names)
++    {
++        This->count = 0;
++        classes_free(This);
++        return E_OUTOFMEMORY;
++    }
++
++    /* An element without a key is kept; its queries report that it has no association. */
++    for (i = 0; i < count; i++)
++    {
++        This->classes[i] = elements[i].ac;
++        This->keys[i] = open_element_key(&elements[i]);
++        if ((elements[i].ac == ASSOCCLASS_PROGID_STR || elements[i].ac == ASSOCCLASS_FIXED_PROGID_STR)
++            && elements[i].pszClass)
++        {
++            hr = copy_text(elements[i].pszClass, &This->names[i]);
++            if (FAILED(hr))
++            {
++                classes_free(This);
++                return hr;
++            }
++        }
++    }
++
++    hr = classes_QueryInterface(&This->IQueryAssociations_iface, riid, ppv);
++    if (FAILED(hr))
++        classes_free(This);
++    return hr;
++}
+diff --git a/dlls/shell32/iconcache.c b/dlls/shell32/iconcache.c
+index 79f1ffc..e33245f 100644
+--- a/dlls/shell32/iconcache.c
++++ b/dlls/shell32/iconcache.c
+@@ -1185,3 +1185,320 @@ HRESULT WINAPI SHGetImageList(int iImageList, REFIID riid, void **ppv)
+     InitOnceExecuteOnce( &sic_init_once, SIC_Initialize, NULL, NULL );
+     return HIMAGELIST_QueryInterface(shell_imagelists[iImageList], riid, ppv);
+ }
++
++/*************************************************************************
++ * Default extract icon: icon locations given by the caller, served as IExtractIconW.
++ */
++
++struct icon_source
++{
++    WCHAR *file;
++    int index;
++};
++
++typedef struct
++{
++    IDefaultExtractIconInit IDefaultExtractIconInit_iface;
++    IExtractIconW IExtractIconW_iface;
++    LONG ref;
++    UINT flags;
++    HKEY key;
++    struct icon_source normal, open, shortcut, def;
++} DefaultExtractIcon;
++
++static inline DefaultExtractIcon *impl_from_IDefaultExtractIconInit(IDefaultExtractIconInit *iface)
++{
++    return CONTAINING_RECORD(iface, DefaultExtractIcon, IDefaultExtractIconInit_iface);
++}
++
++static inline DefaultExtractIcon *impl_from_IExtractIconW(IExtractIconW *iface)
++{
++    return CONTAINING_RECORD(iface, DefaultExtractIcon, IExtractIconW_iface);
++}
++
++static void free_icon_source(struct icon_source *src)
++{
++    free(src->file);
++    src->file = NULL;
++    src->index = 0;
++}
++
++static HRESULT set_icon_source(struct icon_source *src, LPCWSTR file, int index)
++{
++    WCHAR *copy = NULL;
++
++    if (file)
++    {
++        copy = malloc((lstrlenW(file) + 1) * sizeof(WCHAR));
++        if (!copy) return E_OUTOFMEMORY;
++        lstrcpyW(copy, file);
++    }
++    free(src->file);
++    src->file = copy;
++    src->index = index;
++    return S_OK;
++}
++
++/* Reads the DefaultIcon value of the key set by SetKey, written as "file,index". */
++static HRESULT default_icon_from_key(HKEY key, struct icon_source *src)
++{
++    DWORD size = 0;
++    WCHAR *buf, *comma;
++    LONG ret;
++
++    ret = RegGetValueW(key, L"DefaultIcon", NULL, RRF_RT_REG_SZ, NULL, NULL, &size);
++    if (ret) return HRESULT_FROM_WIN32(ret);
++    buf = malloc(size + sizeof(WCHAR));
++    if (!buf) return E_OUTOFMEMORY;
++    ret = RegGetValueW(key, L"DefaultIcon", NULL, RRF_RT_REG_SZ, NULL, buf, &size);
++    if (ret)
++    {
++        free(buf);
++        return HRESULT_FROM_WIN32(ret);
++    }
++    buf[size / sizeof(WCHAR)] = 0;
++
++    src->index = 0;
++    for (comma = buf + lstrlenW(buf); comma > buf && comma[-1] != ','; comma--)
++        ;
++    if (comma > buf)
++    {
++        int sign = 1;
++        WCHAR *p = comma;
++
++        comma[-1] = 0;
++        if (*p == '-')
++        {
++            sign = -1;
++            p++;
++        }
++        while (*p >= '0' && *p <= '9')
++            src->index = src->index * 10 + (*p++ - '0');
++        src->index *= sign;
++    }
++    src->file = buf;
++    return S_OK;
++}
++
++static HRESULT default_extract_icon_qi(DefaultExtractIcon *This, REFIID riid, void **ppv)
++{
++    if (IsEqualIID(riid, &IID_IUnknown) || IsEqualIID(riid, &IID_IDefaultExtractIconInit))
++        *ppv = &This->IDefaultExtractIconInit_iface;
++    else if (IsEqualIID(riid, &IID_IExtractIconW))
++        *ppv = &This->IExtractIconW_iface;
++    else
++    {
++        *ppv = NULL;
++        return E_NOINTERFACE;
++    }
++    InterlockedIncrement(&This->ref);
++    return S_OK;
++}
++
++static ULONG default_extract_icon_release(DefaultExtractIcon *This)
++{
++    ULONG ref = InterlockedDecrement(&This->ref);
++
++    if (!ref)
++    {
++        free_icon_source(&This->normal);
++        free_icon_source(&This->open);
++        free_icon_source(&This->shortcut);
++        free_icon_source(&This->def);
++        if (This->key) RegCloseKey(This->key);
++        free(This);
++    }
++    return ref;
++}
++
++static HRESULT WINAPI default_extract_icon_dxi_QueryInterface(IDefaultExtractIconInit *iface, REFIID riid, void **ppv)
++{
++    DefaultExtractIcon *This = impl_from_IDefaultExtractIconInit(iface);
++
++    TRACE("(%p)->(%s, %p)\n", This, debugstr_guid(riid), ppv);
++    if (!ppv) return E_POINTER;
++    return default_extract_icon_qi(This, riid, ppv);
++}
++
++static ULONG WINAPI default_extract_icon_dxi_AddRef(IDefaultExtractIconInit *iface)
++{
++    DefaultExtractIcon *This = impl_from_IDefaultExtractIconInit(iface);
++    return InterlockedIncrement(&This->ref);
++}
++
++static ULONG WINAPI default_extract_icon_dxi_Release(IDefaultExtractIconInit *iface)
++{
++    return default_extract_icon_release(impl_from_IDefaultExtractIconInit(iface));
++}
++
++static HRESULT WINAPI default_extract_icon_dxi_SetFlags(IDefaultExtractIconInit *iface, UINT flags)
++{
++    DefaultExtractIcon *This = impl_from_IDefaultExtractIconInit(iface);
++
++    TRACE("(%p)->(0x%08x)\n", This, flags);
++    This->flags = flags;
++    return S_OK;
++}
++
++static HRESULT WINAPI default_extract_icon_dxi_SetKey(IDefaultExtractIconInit *iface, HKEY key)
++{
++    DefaultExtractIcon *This = impl_from_IDefaultExtractIconInit(iface);
++    HKEY copy = NULL;
++    LONG ret;
++
++    TRACE("(%p)->(%p)\n", This, key);
++    if (key)
++    {
++        /* Keep a handle of its own, the caller may close its key. */
++        ret = RegOpenKeyExW(key, NULL, 0, KEY_READ, &copy);
++        if (ret) return HRESULT_FROM_WIN32(ret);
++    }
++    if (This->key) RegCloseKey(This->key);
++    This->key = copy;
++    return S_OK;
++}
++
++static HRESULT WINAPI default_extract_icon_dxi_SetNormalIcon(IDefaultExtractIconInit *iface, LPCWSTR file, int index)
++{
++    DefaultExtractIcon *This = impl_from_IDefaultExtractIconInit(iface);
++
++    TRACE("(%p)->(%s, %d)\n", This, debugstr_w(file), index);
++    return set_icon_source(&This->normal, file, index);
++}
++
++static HRESULT WINAPI default_extract_icon_dxi_SetOpenIcon(IDefaultExtractIconInit *iface, LPCWSTR file, int index)
++{
++    DefaultExtractIcon *This = impl_from_IDefaultExtractIconInit(iface);
++
++    TRACE("(%p)->(%s, %d)\n", This, debugstr_w(file), index);
++    return set_icon_source(&This->open, file, index);
++}
++
++static HRESULT WINAPI default_extract_icon_dxi_SetShortcutIcon(IDefaultExtractIconInit *iface, LPCWSTR file, int index)
++{
++    DefaultExtractIcon *This = impl_from_IDefaultExtractIconInit(iface);
++
++    TRACE("(%p)->(%s, %d)\n", This, debugstr_w(file), index);
++    return set_icon_source(&This->shortcut, file, index);
++}
++
++static HRESULT WINAPI default_extract_icon_dxi_SetDefaultIcon(IDefaultExtractIconInit *iface, LPCWSTR file, int index)
++{
++    DefaultExtractIcon *This = impl_from_IDefaultExtractIconInit(iface);
++
++    TRACE("(%p)->(%s, %d)\n", This, debugstr_w(file), index);
++    return set_icon_source(&This->def, file, index);
++}
++
++static HRESULT WINAPI default_extract_icon_QueryInterface(IExtractIconW *iface, REFIID riid, void **ppv)
++{
++    DefaultExtractIcon *This = impl_from_IExtractIconW(iface);
++
++    TRACE("(%p)->(%s, %p)\n", This, debugstr_guid(riid), ppv);
++    if (!ppv) return E_POINTER;
++    return default_extract_icon_qi(This, riid, ppv);
++}
++
++static ULONG WINAPI default_extract_icon_AddRef(IExtractIconW *iface)
++{
++    DefaultExtractIcon *This = impl_from_IExtractIconW(iface);
++    return InterlockedIncrement(&This->ref);
++}
++
++static ULONG WINAPI default_extract_icon_Release(IExtractIconW *iface)
++{
++    return default_extract_icon_release(impl_from_IExtractIconW(iface));
++}
++
++static HRESULT WINAPI default_extract_icon_GetIconLocation(IExtractIconW *iface, UINT flags, PWSTR file,
++                                                           UINT cchmax, INT *index, UINT *out_flags)
++{
++    DefaultExtractIcon *This = impl_from_IExtractIconW(iface);
++    struct icon_source key_src = { NULL, 0 };
++    struct icon_source *src = NULL;
++    HRESULT hr;
++
++    TRACE("(%p)->(0x%08x, %p, %u, %p, %p)\n", This, flags, file, cchmax, index, out_flags);
++
++    /* The open icon is used when asked for, then the normal one, then the key's, then the default. */
++    if ((flags & GIL_OPENICON) && This->open.file)
++        src = &This->open;
++    else if ((flags & GIL_FORSHORTCUT) && This->shortcut.file)
++        src = &This->shortcut;
++    else if (This->normal.file)
++        src = &This->normal;
++    else if (This->key && SUCCEEDED(default_icon_from_key(This->key, &key_src)))
++        src = &key_src;
++    else if (This->def.file)
++        src = &This->def;
++
++    if (!src)
++        return S_FALSE;
++    if ((UINT)(lstrlenW(src->file) + 1) > cchmax)
++        hr = E_NOT_SUFFICIENT_BUFFER;
++    else
++    {
++        lstrcpyW(file, src->file);
++        *index = src->index;
++        if (out_flags) *out_flags = 0;
++        hr = S_OK;
++    }
++    free(key_src.file);
++    return hr;
++}
++
++static HRESULT WINAPI default_extract_icon_Extract(IExtractIconW *iface, LPCWSTR file, UINT index,
++                                                   HICON *large_icon, HICON *small_icon, UINT size)
++{
++    DefaultExtractIcon *This = impl_from_IExtractIconW(iface);
++
++    TRACE("(%p)->(%s, %u, %p, %p, %u)\n", This, debugstr_w(file), index, large_icon, small_icon, size);
++    /* The caller extracts the icon itself. */
++    if (large_icon) *large_icon = NULL;
++    if (small_icon) *small_icon = NULL;
++    return S_FALSE;
++}
++
++static const IDefaultExtractIconInitVtbl default_extract_icon_dxi_vtbl =
++{
++    default_extract_icon_dxi_QueryInterface,
++    default_extract_icon_dxi_AddRef,
++    default_extract_icon_dxi_Release,
++    default_extract_icon_dxi_SetFlags,
++    default_extract_icon_dxi_SetKey,
++    default_extract_icon_dxi_SetNormalIcon,
++    default_extract_icon_dxi_SetOpenIcon,
++    default_extract_icon_dxi_SetShortcutIcon,
++    default_extract_icon_dxi_SetDefaultIcon,
++};
++
++static const IExtractIconWVtbl default_extract_icon_vtbl =
++{
++    default_extract_icon_QueryInterface,
++    default_extract_icon_AddRef,
++    default_extract_icon_Release,
++    default_extract_icon_GetIconLocation,
++    default_extract_icon_Extract,
++};
++
++/*************************************************************************
++ * SHCreateDefaultExtractIcon           [SHELL32.@]
++ */
++HRESULT WINAPI SHCreateDefaultExtractIcon(REFIID riid, void **ppv)
++{
++    DefaultExtractIcon *This;
++    HRESULT hr;
++
++    TRACE("(%s, %p)\n", debugstr_guid(riid), ppv);
++
++    if (!ppv) return E_POINTER;
++    *ppv = NULL;
++    This = calloc(1, sizeof(*This));
++    if (!This) return E_OUTOFMEMORY;
++    This->IDefaultExtractIconInit_iface.lpVtbl = &default_extract_icon_dxi_vtbl;
++    This->IExtractIconW_iface.lpVtbl = &default_extract_icon_vtbl;
++    This->ref = 1;
++    hr = default_extract_icon_qi(This, riid, ppv);
++    default_extract_icon_release(This);
++    return hr;
++}
+diff --git a/dlls/shell32/shell32.spec b/dlls/shell32/shell32.spec
+index c1abfc3..ed09dc6 100644
+--- a/dlls/shell32/shell32.spec
++++ b/dlls/shell32/shell32.spec
+@@ -368,6 +368,8 @@
+ @ stdcall SHFileOperationA(ptr)
+ @ stdcall SHFileOperationW(ptr)
+ @ stdcall SHFormatDrive(long long long long)
++@ stdcall SHGetDriveMedia(wstr ptr)
++@ stdcall SHGetUnreadMailCountW(ptr wstr ptr ptr wstr long)
+ @ stdcall SHFreeNameMappings(ptr)
+ @ stdcall SHGetDataFromIDListA(ptr ptr long ptr long)
+ @ stdcall SHGetDataFromIDListW(ptr ptr long ptr long)
+@@ -394,6 +396,9 @@
+ @ stdcall SHGetKnownFolderIDList(ptr long ptr ptr)
+ @ stdcall SHGetKnownFolderItem(ptr long long ptr ptr)
+ @ stdcall SHGetKnownFolderPath(ptr long ptr ptr)
++@ stdcall SHSetKnownFolderPath(ptr long ptr wstr)
++@ stdcall SHCreateDefaultExtractIcon(ptr ptr)
++@ stdcall AssocCreateForClasses(ptr long ptr ptr)
+ @ stdcall SHGetLocalizedName(wstr ptr long ptr)
+ @ stdcall SHGetMalloc(ptr)
+ @ stdcall SHGetNameFromIDList(ptr long ptr)
+diff --git a/dlls/shell32/shell32_main.c b/dlls/shell32/shell32_main.c
+index 3b34292..52acd60 100644
+--- a/dlls/shell32/shell32_main.c
++++ b/dlls/shell32/shell32_main.c
+@@ -1170,13 +1170,172 @@ HRESULT WINAPI SHGetLocalizedName(LPCWSTR path, LPWSTR module, UINT size, INT *r
+     return E_NOTIMPL;
+ }
+ 
++#define UNREAD_MAIL_KEY L"Software\\Microsoft\\Windows\\CurrentVersion\\UnreadMail"
++
++/* Opens, or creates, the UnreadMail entry of an address; an empty address is the UnreadMail key itself. */
++static LONG open_unread_mail(HKEY user, LPCWSTR address, BOOL create, HKEY *key)
++{
++    HKEY root = user ? user : HKEY_CURRENT_USER;
++    size_t len = lstrlenW(UNREAD_MAIL_KEY) + 1 + lstrlenW(address) + 1;
++    WCHAR *path;
++    LONG ret;
++
++    path = malloc(len * sizeof(WCHAR));
++    if (!path) return ERROR_OUTOFMEMORY;
++    lstrcpyW(path, UNREAD_MAIL_KEY);
++    lstrcatW(path, L"\\");
++    lstrcatW(path, address);
++    if (create)
++        ret = RegCreateKeyExW(root, path, 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, key, NULL);
++    else
++        ret = RegOpenKeyExW(root, path, 0, KEY_READ, key);
++    free(path);
++    return ret;
++}
++
++/* Reads a string value into a new buffer; an absent value is an error. */
++static LONG read_unread_mail_string(HKEY key, LPCWSTR name, WCHAR **str)
++{
++    DWORD size = 0;
++    LONG ret;
++
++    *str = NULL;
++    ret = RegQueryValueExW(key, name, NULL, NULL, NULL, &size);
++    if (ret) return ret;
++    *str = malloc(size + sizeof(WCHAR));
++    if (!*str) return ERROR_OUTOFMEMORY;
++    ret = RegQueryValueExW(key, name, NULL, NULL, (BYTE *)*str, &size);
++    if (ret) {
++        free(*str);
++        *str = NULL;
++        return ret;
++    }
++    (*str)[size / sizeof(WCHAR)] = 0;
++    return ERROR_SUCCESS;
++}
++
++/* Sums the unread counts of all accounts; with a filter only accounts stamped after it count.
++   An account without a count, time stamp or command ends the sum early: the partial sum is
++   returned with ERROR_FILE_NOT_FOUND, as Windows does. */
++static LONG unread_mail_total(HKEY user, const FILETIME *since, DWORD *total)
++{
++    DWORD i, sum = 0;
++    WCHAR name[256];
++    HKEY root, key;
++    LONG ret;
++
++    ret = open_unread_mail(user, L"", FALSE, &root);
++    if (ret == ERROR_FILE_NOT_FOUND) {
++        if (total) *total = 0;
++        return ERROR_SUCCESS;
++    }
++    if (ret) return ret;
++
++    for (i = 0; ; i++) {
++        DWORD nlen = ARRAY_SIZE(name), count = 0, size, app_size = 0;
++        ULARGE_INTEGER stamp;
++
++        if (RegEnumKeyExW(root, i, name, &nlen, NULL, NULL, NULL, NULL) != ERROR_SUCCESS) break;
++        if (RegOpenKeyExW(root, name, 0, KEY_READ, &key) != ERROR_SUCCESS) continue;
++        size = sizeof(count);
++        ret = RegQueryValueExW(key, L"MessageCount", NULL, NULL, (BYTE *)&count, &size);
++        if (!ret) {
++            size = sizeof(stamp);
++            ret = RegQueryValueExW(key, L"TimeStamp", NULL, NULL, (BYTE *)&stamp, &size);
++        }
++        if (!ret)
++            ret = RegQueryValueExW(key, L"Application", NULL, NULL, NULL, &app_size);
++        RegCloseKey(key);
++        if (ret) break;
++
++        if (since) {
++            ULARGE_INTEGER limit;
++            limit.LowPart = since->dwLowDateTime;
++            limit.HighPart = since->dwHighDateTime;
++            if (stamp.QuadPart <= limit.QuadPart) continue;
++        }
++        sum += count;
++    }
++    RegCloseKey(root);
++    if (total) *total = sum;
++    return ret;
++}
++
+ /***********************************************************************
+  *              SHSetUnreadMailCountW (SHELL32.@)
+  */
+ HRESULT WINAPI SHSetUnreadMailCountW(LPCWSTR mailaddress, DWORD count, LPCWSTR executecommand)
+ {
+-    FIXME("%s %lx %s: stub\n", debugstr_w(mailaddress), count, debugstr_w(executecommand));
+-    return E_NOTIMPL;
++    FILETIME now;
++    HKEY key;
++    LONG ret;
++
++    TRACE("%s %lu %s\n", debugstr_w(mailaddress), count, debugstr_w(executecommand));
++
++    if (!mailaddress || !executecommand)
++        return E_INVALIDARG;
++    ret = open_unread_mail(NULL, mailaddress, TRUE, &key);
++    if (ret)
++        return HRESULT_FROM_WIN32(ret);
++
++    GetSystemTimeAsFileTime(&now);
++    ret = RegSetValueExW(key, L"MessageCount", 0, REG_DWORD, (const BYTE *)&count, sizeof(count));
++    if (!ret)
++        ret = RegSetValueExW(key, L"TimeStamp", 0, REG_BINARY, (const BYTE *)&now, sizeof(now));
++    if (!ret)
++        ret = RegSetValueExW(key, L"Application", 0, REG_SZ, (const BYTE *)executecommand,
++                             (lstrlenW(executecommand) + 1) * sizeof(WCHAR));
++    RegCloseKey(key);
++    return HRESULT_FROM_WIN32(ret);
++}
++
++/***********************************************************************
++ *              SHGetUnreadMailCountW (SHELL32.@)
++ */
++HRESULT WINAPI SHGetUnreadMailCountW(HKEY hkeyUser, LPCWSTR mailaddress, DWORD *count, FILETIME *filetime,
++                                     PWSTR executecommand, int cchexecutecommand)
++{
++    WCHAR *command = NULL;
++    HKEY key;
++    LONG ret;
++
++    TRACE("%p %s %p %p %p %d\n", hkeyUser, debugstr_w(mailaddress), count, filetime, executecommand,
++          cchexecutecommand);
++
++    if (!mailaddress) {
++        if (executecommand || cchexecutecommand)
++            return E_INVALIDARG;
++        return HRESULT_FROM_WIN32(unread_mail_total(hkeyUser, filetime, count));
++    }
++
++    ret = open_unread_mail(hkeyUser, mailaddress, FALSE, &key);
++    if (ret)
++        return HRESULT_FROM_WIN32(ret);
++
++    if (count) {
++        DWORD size = sizeof(*count);
++        ret = RegQueryValueExW(key, L"MessageCount", NULL, NULL, (BYTE *)count, &size);
++        if (ret) goto done;
++    }
++    if (filetime) {
++        DWORD size = sizeof(*filetime);
++        ret = RegQueryValueExW(key, L"TimeStamp", NULL, NULL, (BYTE *)filetime, &size);
++        if (ret) goto done;
++    }
++    if (executecommand) {
++        ret = read_unread_mail_string(key, L"Application", &command);
++        if (ret) goto done;
++        /* A buffer too small gets the start of the command, cut short and terminated. */
++        if (lstrlenW(command) + 1 > cchexecutecommand) {
++            if (cchexecutecommand > 0) lstrcpynW(executecommand, command, cchexecutecommand);
++            ret = ERROR_INSUFFICIENT_BUFFER;
++        } else
++            lstrcpyW(executecommand, command);
++    }
++done:
++    free(command);
++    RegCloseKey(key);
++    return HRESULT_FROM_WIN32(ret);
+ }
+ 
+ /***********************************************************************
+@@ -1184,8 +1343,62 @@ HRESULT WINAPI SHSetUnreadMailCountW(LPCWSTR mailaddress, DWORD count, LPCWSTR e
+  */
+ HRESULT WINAPI SHEnumerateUnreadMailAccountsW(HKEY user, DWORD idx, LPWSTR mailaddress, INT mailaddresslen)
+ {
+-    FIXME("%p %ld %p %d: stub\n", user, idx, mailaddress, mailaddresslen);
+-    return E_NOTIMPL;
++    WCHAR name[256];
++    DWORD len = ARRAY_SIZE(name);
++    HKEY root;
++    LONG ret;
++
++    TRACE("%p %lu %p %d\n", user, idx, mailaddress, mailaddresslen);
++
++    if (!mailaddress)
++        return E_INVALIDARG;
++    ret = RegOpenKeyExW(user ? user : HKEY_CURRENT_USER, UNREAD_MAIL_KEY, 0, KEY_READ, &root);
++    if (ret == ERROR_FILE_NOT_FOUND)
++        return HRESULT_FROM_WIN32(ERROR_NO_MORE_ITEMS);
++    if (ret)
++        return HRESULT_FROM_WIN32(ret);
++    ret = RegEnumKeyExW(root, idx, name, &len, NULL, NULL, NULL, NULL);
++    RegCloseKey(root);
++    if (ret)
++        return HRESULT_FROM_WIN32(ret);
++    if (mailaddresslen <= 0 || (DWORD)mailaddresslen <= len) {
++        if (mailaddresslen > 0) mailaddress[0] = 0;
++        return HRESULT_FROM_WIN32(ERROR_MORE_DATA);
++    }
++    lstrcpyW(mailaddress, name);
++    return S_OK;
++}
++
++/*************************************************************************
++ *              SHGetDriveMedia           [SHELL32.@]
++ */
++HRESULT WINAPI SHGetDriveMedia(PCWSTR drive, DWORD *media)
++{
++    WCHAR root[] = L"X:\\";
++    WCHAR autorun[] = L"X:\\autorun.inf";
++    UINT type;
++
++    TRACE("%s, %p\n", debugstr_w(drive), media);
++
++    *media = 0;
++    if (!drive || !((drive[0] >= 'A' && drive[0] <= 'Z') || (drive[0] >= 'a' && drive[0] <= 'z'))
++        || drive[1] != ':')
++        return E_INVALIDARG;
++
++    root[0] = drive[0];
++    type = GetDriveTypeW(root);
++    if (type == DRIVE_UNKNOWN || type == DRIVE_NO_ROOT_DIR)
++        return E_INVALIDARG;
++    if (type == DRIVE_CDROM) {
++        FIXME("optical media content is not detected yet\n");
++        return E_NOTIMPL;
++    }
++
++    /* Only the autorun file is looked for; other content kinds are not detected. */
++    autorun[0] = drive[0];
++    if (GetFileAttributesW(autorun) != INVALID_FILE_ATTRIBUTES)
++        *media = ARCONTENT_AUTORUNINF;
++    return S_OK;
+ }
+ 
+ /***********************************************************************
+diff --git a/dlls/shell32/shellpath.c b/dlls/shell32/shellpath.c
+index ccc44d0..df7c935 100644
+--- a/dlls/shell32/shellpath.c
++++ b/dlls/shell32/shellpath.c
+@@ -3076,7 +3076,9 @@ HRESULT WINAPI SHGetFolderPathAndSubDirW(
+      */
+     if (!(nFolder & CSIDL_FLAG_CREATE))
+     {
+-        hr = HRESULT_FROM_WIN32(ERROR_PATH_NOT_FOUND);
++        /* The error tells whether the folder itself or a folder above it is missing. */
++        GetFileAttributesW(szBuildPath);
++        hr = HRESULT_FROM_WIN32(GetLastError());
+         goto end;
+     }
+ 
+@@ -3654,6 +3656,94 @@ HRESULT WINAPI SHGetKnownFolderPath(REFKNOWNFOLDERID rfid, DWORD flags, HANDLE t
+     return hr;
+ }
+ 
++/* Whether a User Shell Folders value names the path once its variables are expanded. */
++static BOOL known_folder_value_is_path(HKEY key, LPCWSTR name, LPCWSTR path)
++{
++    WCHAR data[2 * MAX_PATH], expanded[MAX_PATH];
++    DWORD size = sizeof(data), n;
++
++    if (RegQueryValueExW(key, name, NULL, NULL, (BYTE *)data, &size) != ERROR_SUCCESS
++        || size > sizeof(data) - sizeof(WCHAR))
++        return FALSE;
++    data[size / sizeof(WCHAR)] = 0;
++    n = ExpandEnvironmentStringsW(data, expanded, ARRAY_SIZE(expanded));
++    return n && n <= ARRAY_SIZE(expanded) && !lstrcmpiW(expanded, path);
++}
++
++/*************************************************************************
++ * SHSetKnownFolderPath           [SHELL32.@]
++ */
++HRESULT WINAPI SHSetKnownFolderPath(REFKNOWNFOLDERID rfid, DWORD flags, HANDLE token, PCWSTR path)
++{
++    WCHAR guid_name[39], unexpanded[MAX_PATH], expanded[MAX_PATH];
++    const WCHAR *value_name, *stored;
++    int folder = csidl_from_id(rfid);
++    DWORD n;
++    HKEY key;
++    LONG ret;
++
++    TRACE("%s, 0x%08lx, %p, %s\n", debugstr_guid(rfid), flags, token, debugstr_w(path));
++
++    if (folder < 0)
++        return HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
++    if (flags & ~KF_FLAG_DONT_UNEXPAND)
++        return E_INVALIDARG;
++    if (!path || !*path)
++        return HRESULT_FROM_WIN32(ERROR_BAD_PATHNAME);
++    if (lstrlenW(path) >= MAX_PATH)
++        return HRESULT_FROM_WIN32(ERROR_FILENAME_EXCED_RANGE);
++    if (token)
++    {
++        FIXME("token %p not supported\n", token);
++        return E_NOTIMPL;
++    }
++    if (CSIDL_Data[folder].type != CSIDL_Type_User)
++    {
++        FIXME("folder type %d not supported\n", CSIDL_Data[folder].type);
++        return E_NOTIMPL;
++    }
++
++    /* The value is named as the folder is read: its own name, or its GUID. */
++    if (CSIDL_Data[folder].value)
++        value_name = CSIDL_Data[folder].value;
++    else
++    {
++        StringFromGUID2(CSIDL_Data[folder].id, guid_name, ARRAY_SIZE(guid_name));
++        value_name = guid_name;
++    }
++
++    /* The folder itself is not created: a missing folder is reported when it is read. */
++    if (!(flags & KF_FLAG_DONT_UNEXPAND) && PathUnExpandEnvStringsW(path, unexpanded, ARRAY_SIZE(unexpanded)))
++        stored = unexpanded;
++    else
++        stored = path;
++    n = ExpandEnvironmentStringsW(path, expanded, ARRAY_SIZE(expanded));
++    if (!n || n > ARRAY_SIZE(expanded))
++        return HRESULT_FROM_WIN32(n ? ERROR_FILENAME_EXCED_RANGE : GetLastError());
++
++    ret = RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders",
++                          0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &key, NULL);
++    if (ret)
++        return HRESULT_FROM_WIN32(ret);
++    /* A folder that already has this path keeps the form it is stored in. */
++    if (!known_folder_value_is_path(key, value_name, expanded))
++        ret = RegSetValueExW(key, value_name, 0, REG_EXPAND_SZ, (const BYTE *)stored,
++                             (lstrlenW(stored) + 1) * sizeof(WCHAR));
++    RegCloseKey(key);
++    if (ret)
++        return HRESULT_FROM_WIN32(ret);
++
++    /* Shell Folders always holds the expanded path. */
++    ret = RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders",
++                          0, NULL, 0, KEY_WRITE, NULL, &key, NULL);
++    if (ret)
++        return HRESULT_FROM_WIN32(ret);
++    ret = RegSetValueExW(key, value_name, 0, REG_SZ, (const BYTE *)expanded,
++                         (lstrlenW(expanded) + 1) * sizeof(WCHAR));
++    RegCloseKey(key);
++    return HRESULT_FROM_WIN32(ret);
++}
++
+ /*************************************************************************
+  * SHGetFolderPathEx           [SHELL32.@]
+  */
+diff --git a/include/shellapi.h b/include/shellapi.h
+index 20ac414..3f90294 100644
+--- a/include/shellapi.h
++++ b/include/shellapi.h
+@@ -722,6 +722,35 @@ WINSHELLAPI DWORD       WINAPI DoEnvironmentSubstW(LPWSTR, UINT);
+ WINSHELLAPI HRESULT     WINAPI SHEnumerateUnreadMailAccountsA(HKEY,DWORD,LPSTR,INT);
+ WINSHELLAPI HRESULT     WINAPI SHEnumerateUnreadMailAccountsW(HKEY,DWORD,LPWSTR,INT);
+ #define                        SHEnumerateUnreadMailAccounts WINELIB_NAME_AW(SHEnumerateUnreadMailAccounts)
++WINSHELLAPI HRESULT     WINAPI SHGetUnreadMailCountW(HKEY,LPCWSTR,DWORD*,FILETIME*,PWSTR,int);
++WINSHELLAPI HRESULT     WINAPI SHSetUnreadMailCountW(LPCWSTR,DWORD,LPCWSTR);
++WINSHELLAPI HRESULT     WINAPI SHGetDriveMedia(PCWSTR,DWORD*);
++#define ARCONTENT_AUTORUNINF 0x00000002
++
++typedef enum
++{
++    ASSOCCLASS_SHELL_KEY = 0,
++    ASSOCCLASS_PROGID_KEY,
++    ASSOCCLASS_PROGID_STR,
++    ASSOCCLASS_CLSID_KEY,
++    ASSOCCLASS_CLSID_STR,
++    ASSOCCLASS_APP_KEY,
++    ASSOCCLASS_APP_STR,
++    ASSOCCLASS_SYSTEM_STR,
++    ASSOCCLASS_FOLDER,
++    ASSOCCLASS_STAR,
++    ASSOCCLASS_FIXED_PROGID_STR,
++    ASSOCCLASS_PROTOCOL_STR
++} ASSOCCLASS;
++
++typedef struct ASSOCIATIONELEMENT
++{
++    ASSOCCLASS ac;
++    HKEY hkClass;
++    PCWSTR pszClass;
++} ASSOCIATIONELEMENT;
++
++WINSHELLAPI HRESULT     WINAPI AssocCreateForClasses(const ASSOCIATIONELEMENT *,ULONG,REFIID,void **);
+ WINSHELLAPI HRESULT     WINAPI SHEvaluateSystemCommandTemplate(PCWSTR, PWSTR*, PWSTR*, PWSTR*);
+ WINSHELLAPI HRESULT     WINAPI SHGetPropertyStoreForWindow(HWND,REFIID,void **);
+ 
+diff --git a/include/shlobj.h b/include/shlobj.h
+index a217604..04db18f 100644
+--- a/include/shlobj.h
++++ b/include/shlobj.h
+@@ -98,6 +98,8 @@ WINSHELLAPI HRESULT      WINAPI SHGetFolderPathAndSubDirW(HWND,int,HANDLE,DWORD,
+ WINSHELLAPI HRESULT      WINAPI SHGetKnownFolderIDList(REFKNOWNFOLDERID,DWORD,HANDLE,PIDLIST_ABSOLUTE*);
+ WINSHELLAPI HRESULT      WINAPI SHGetKnownFolderItem(REFKNOWNFOLDERID,KNOWN_FOLDER_FLAG,HANDLE,REFIID,void**);
+ WINSHELLAPI HRESULT      WINAPI SHGetKnownFolderPath(REFKNOWNFOLDERID,DWORD,HANDLE,PWSTR*);
++WINSHELLAPI HRESULT      WINAPI SHSetKnownFolderPath(REFKNOWNFOLDERID,DWORD,HANDLE,PCWSTR);
++WINSHELLAPI HRESULT      WINAPI SHCreateDefaultExtractIcon(REFIID,void**);
+ WINSHELLAPI BOOL         WINAPI SHGetPathFromIDListA(LPCITEMIDLIST,LPSTR);
+ WINSHELLAPI BOOL         WINAPI SHGetPathFromIDListW(LPCITEMIDLIST,LPWSTR);
+ #define                         SHGetPathFromIDList WINELIB_NAME_AW(SHGetPathFromIDList)
+diff --git a/include/shlwapi.h b/include/shlwapi.h
+index d3b2b4b..2425403 100644
+--- a/include/shlwapi.h
++++ b/include/shlwapi.h
+@@ -264,6 +264,13 @@ typedef enum
+     ASSOCSTR_CONTENTTYPE,     /* Mimetype */
+     ASSOCSTR_DEFAULTICON,     /* Icon */
+     ASSOCSTR_SHELLEXTENSION,  /* GUID for shell extension handler */
++    ASSOCSTR_DROPTARGET,      /* Drop target handler */
++    ASSOCSTR_DELEGATEEXECUTE, /* Delegate execute handler */
++    ASSOCSTR_SUPPORTED_URI_PROTOCOLS, /* Supported URI protocols */
++    ASSOCSTR_PROGID,          /* ProgID */
++    ASSOCSTR_APPID,           /* Application user model ID */
++    ASSOCSTR_APPPUBLISHER,    /* Application publisher */
++    ASSOCSTR_APPICONREFERENCE, /* Application icon reference */
+     ASSOCSTR_MAX
+ } ASSOCSTR;
+ 
+diff --git a/include/shobjidl.idl b/include/shobjidl.idl
+index e62ef6f..ed699f0 100644
+--- a/include/shobjidl.idl
++++ b/include/shobjidl.idl
+@@ -1485,6 +1485,41 @@ cpp_quote("#define LPEXTRACTICON WINELIB_NAME_AW(LPEXTRACTICON)")
+ cpp_quote("#define IExtractIcon WINELIB_NAME_AW(IExtractIcon)")
+ 
+ 
++/*****************************************************************************
++ * IDefaultExtractIconInit interface
++ */
++[
++    object,
++    uuid(41ded17d-d6b3-4261-997d-88c60e4b1d58),
++    pointer_default(unique),
++    local
++]
++interface IDefaultExtractIconInit : IUnknown
++{
++    HRESULT SetFlags(
++        [in] UINT uFlags);
++
++    HRESULT SetKey(
++        [in] HKEY hkey);
++
++    HRESULT SetNormalIcon(
++        [in] LPCWSTR pszFile,
++        [in] INT iIcon);
++
++    HRESULT SetOpenIcon(
++        [in] LPCWSTR pszFile,
++        [in] INT iIcon);
++
++    HRESULT SetShortcutIcon(
++        [in] LPCWSTR pszFile,
++        [in] INT iIcon);
++
++    HRESULT SetDefaultIcon(
++        [in] LPCWSTR pszFile,
++        [in] INT iIcon);
++}
++
++
+ /*****************************************************************************
+  * ICommDlgBrowser interface
+  */

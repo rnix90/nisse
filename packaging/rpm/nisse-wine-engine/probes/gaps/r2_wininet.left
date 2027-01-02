@@ -1,0 +1,7 @@
+UrlCacheFindFirstEntry
+UrlCacheFindNextEntry
+UrlCacheFreeEntryInfo
+UrlCacheCreateContainer
+ReadUrlCacheEntryStreamEx
+GetUrlCacheEntryBinaryBlob
+CommitUrlCacheEntryBinaryBlob

@@ -1,0 +1,22 @@
+CLIPFORMAT_UserSize64: registered format in the registered range: yes
+CLIPFORMAT_UserSize64: flags 0x0: size 78
+CLIPFORMAT_UserMarshal64: flags 0x0: exception 0x6f8
+CLIPFORMAT_UserSize64: flags 0x10: size 12
+CLIPFORMAT_UserMarshal64: flags 0x10: bytes 12, first 12 [57 64 74 48 00 00 00 00 a4 c1 00 00]
+CLIPFORMAT_UserSize64: flags 0x2: size 78
+CLIPFORMAT_UserMarshal64: flags 0x2: exception 0x6f8
+CLIPFORMAT_UserUnmarshal64: remote context: exception 0x6f7
+CLIPFORMAT_UserUnmarshal64: inproc context, value 0xc001: exception 0x6c6
+HGLOBAL_UserUnmarshal64: size4 is 5 but size is 4: exception 0x6f7
+HGLOBAL_UserUnmarshal64: handle4 differs from handle: exception 0x6f7
+HBITMAP_UserUnmarshal64: size field 0: exception 0x6f7
+HBITMAP_UserUnmarshal64: size field 9999: exception 0x6f7
+HSTRING_UserSize64: setup failed for length 0
+HSTRING_UserSize64: length 1, flags 0x0: size 10
+HSTRING_UserMarshal64: length 1, flags 0x0: exception 0x8007000e
+HSTRING_UserSize64: length 1, flags 0x10: size 10
+HSTRING_UserMarshal64: length 1, flags 0x10: exception 0x8007000e
+SNB_UserSize64: strings 0: size 16
+SNB_UserMarshal64: strings 0: bytes 16, first [00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00]
+SNB_UserSize64: strings 1: size 18
+SNB_UserMarshal64: strings 1: bytes 18, first [01 00 00 00 00 00 00 00 01 00 00 00 01 00 00 00]

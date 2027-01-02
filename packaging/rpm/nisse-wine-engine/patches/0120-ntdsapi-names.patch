@@ -1,0 +1,620 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: ntdsapi: Parts of distinguished names.
+
+Names are taken apart, quoted and unquoted, and names of deleted or conflicting entries are recognized.
+
+Test: probes/gaps/r2_net2_b.c, probes/gaps/r2_net3_b.c, with the answers of Windows.
+---
+diff --git a/dlls/ntdsapi/ntdsapi.c b/dlls/ntdsapi/ntdsapi.c
+index be8689f..66b1b53 100644
+--- a/dlls/ntdsapi/ntdsapi.c
++++ b/dlls/ntdsapi/ntdsapi.c
+@@ -24,6 +24,7 @@
+ #include "winerror.h"
+ #include "winuser.h"
+ #include "ntdsapi.h"
++#include "dsparse.h"
+ #include "winternl.h"
+ #include "inaddr.h"
+ #include "in6addr.h"
+@@ -32,6 +33,480 @@
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(ntdsapi);
+ 
++/* Whether c is one of the characters in set (a NUL-terminated list). */
++static BOOL in_set(const WCHAR *set, WCHAR c)
++{
++    for (; *set; set++)
++        if (*set == c) return TRUE;
++    return FALSE;
++}
++
++/* Hex digit value of a character, or -1 if it is not one. */
++static int hex_digit(WCHAR c)
++{
++    if (c >= '0' && c <= '9') return c - '0';
++    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
++    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
++    return -1;
++}
++
++/* Value of the two hex digits at s, or -1 if they are not both hex digits. */
++static int hex_pair(const WCHAR *s)
++{
++    int hi = hex_digit(s[0]), lo = hex_digit(s[1]);
++
++    return (hi < 0 || lo < 0) ? -1 : hi * 16 + lo;
++}
++
++/* Store one character if it fits in out, and count it either way. */
++static void put_char(WCHAR *out, DWORD cap, DWORD *count, WCHAR c)
++{
++    if (out && *count < cap) out[*count] = c;
++    (*count)++;
++}
++
++/* Parse GUID text "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" (36 characters, no braces). */
++static BOOL parse_guid_text(const WCHAR *s, GUID *guid)
++{
++    BYTE bytes[16];
++    DWORD i, k = 0;
++
++    for (i = 0; i < 36; i++)
++    {
++        int d;
++
++        if (i == 8 || i == 13 || i == 18 || i == 23)
++        {
++            if (s[i] != '-') return FALSE;
++            continue;
++        }
++        d = hex_digit(s[i]);
++        if (d < 0) return FALSE;
++        if (k % 2 == 0) bytes[k / 2] = d << 4;
++        else bytes[k / 2] |= d;
++        k++;
++    }
++    guid->Data1 = ((DWORD)bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3];
++    guid->Data2 = (bytes[4] << 8) | bytes[5];
++    guid->Data3 = (bytes[6] << 8) | bytes[7];
++    memcpy(guid->Data4, bytes + 8, 8);
++    return TRUE;
++}
++
++/* Check a mangled RDN: a name, a line feed, a 3-letter marker, one character and a
++ * GUID. The marker gives *mangle (DS_MANGLE_UNKNOWN for another marker). guid is
++ * set only on TRUE. */
++static BOOL crack_mangled_rdn(const WCHAR *s, DWORD cch, GUID *guid, DWORD *mangle)
++{
++    *mangle = DS_MANGLE_UNKNOWN;
++    if (cch < 42 || s[cch - 41] != '\n') return FALSE;
++    if (!parse_guid_text(s + cch - 36, guid)) return FALSE;
++    if (s[cch - 40] == 'D' && s[cch - 39] == 'E' && s[cch - 38] == 'L')
++        *mangle = DS_MANGLE_OBJECT_RDN_FOR_DELETION;
++    else if (s[cch - 40] == 'C' && s[cch - 39] == 'N' && s[cch - 38] == 'F')
++        *mangle = DS_MANGLE_OBJECT_RDN_FOR_NAME_CONFLICT;
++    return TRUE;
++}
++
++/* Quoted form of an RDN value: returns its length and writes it if out has room. */
++static DWORD quote_rdn_value(DWORD cIn, const WCHAR *in, WCHAR *out, DWORD cap)
++{
++    static const WCHAR special[] = L"\"#+,;<=>\\";
++    static const WCHAR hex[] = L"0123456789ABCDEF";
++    DWORD i, count = 0;
++
++    for (i = 0; i < cIn; i++)
++    {
++        WCHAR c = in[i];
++
++        if (c == '\n' || c == '\r')
++        {
++            /* Line breaks become backslash, 0 and the hex digit. */
++            put_char(out, cap, &count, '\\');
++            put_char(out, cap, &count, '0');
++            put_char(out, cap, &count, hex[c & 0xf]);
++        }
++        else if (in_set(special, c) || (c == ' ' && (i == 0 || i == cIn - 1)))
++        {
++            put_char(out, cap, &count, '\\');
++            put_char(out, cap, &count, c);
++        }
++        else
++            put_char(out, cap, &count, c);
++    }
++    return count;
++}
++
++/* Plain value of an RDN value, quoted or not: returns an error, or the length in *len. */
++static DWORD unquote_rdn_value(DWORD cIn, const WCHAR *in, WCHAR *out, DWORD cap, DWORD *len)
++{
++    DWORD i = 0, start, count = 0, k, digits, nbytes, hdr = 0, vlen = 0;
++    int hi, lo, clen;
++
++    *len = 0;
++    while (i < cIn && in[i] == ' ') i++;
++    if (i == cIn) return ERROR_INVALID_PARAMETER;
++    start = i;
++
++    if (in[i] == '#')
++    {
++        /* BER form: hex pairs of an OCTET STRING tag, its length and the content. */
++        digits = cIn - i - 1;
++        nbytes = digits / 2;
++        if (digits % 2 || nbytes < 2) return ERROR_INVALID_PARAMETER;
++        for (k = 0; k < nbytes; k++)
++            if (hex_pair(in + i + 1 + 2 * k) < 0) return ERROR_INVALID_PARAMETER;
++        if (hex_pair(in + i + 1) != 0x04) return ERROR_INVALID_PARAMETER;
++
++        /* Short length, or a long length of one or two bytes. */
++        clen = hex_pair(in + i + 3);
++        if (clen < 0x80)
++        {
++            vlen = clen;
++            hdr = 2;
++        }
++        else if (clen == 0x81 && nbytes >= 3)
++        {
++            vlen = hex_pair(in + i + 5);
++            hdr = 3;
++        }
++        else if (clen == 0x82 && nbytes >= 4)
++        {
++            vlen = hex_pair(in + i + 5) * 256 + hex_pair(in + i + 7);
++            hdr = 4;
++        }
++        else return ERROR_INVALID_PARAMETER;
++        if (vlen == 0 || nbytes != hdr + vlen) return ERROR_INVALID_PARAMETER;
++
++        /* The content bytes are the value, one character each. */
++        for (k = hdr; k < nbytes; k++)
++            put_char(out, cap, &count, (WCHAR)hex_pair(in + i + 1 + 2 * k));
++    }
++    else if (in[i] == '"')
++    {
++        /* Quoted form: a backslash takes the next character as it is. */
++        i++;
++        while (i < cIn && in[i] != '"')
++        {
++            if (in[i] == '\\')
++            {
++                if (i + 1 >= cIn) return ERROR_INVALID_PARAMETER;
++                i++;
++            }
++            put_char(out, cap, &count, in[i]);
++            i++;
++        }
++        if (i == cIn || i == start + 1) return ERROR_INVALID_PARAMETER;
++        i++;
++        while (i < cIn && in[i] == ' ') i++;
++        if (i != cIn) return ERROR_INVALID_PARAMETER;
++    }
++    else
++    {
++        while (i < cIn)
++        {
++            WCHAR c = in[i];
++
++            if (c == '\\')
++            {
++                if (i + 1 >= cIn) return ERROR_INVALID_PARAMETER;
++                hi = hex_digit(in[i + 1]);
++                if (hi >= 0)
++                {
++                    /* Two hex digits give one character. */
++                    if (i + 2 >= cIn) return ERROR_INVALID_PARAMETER;
++                    lo = hex_digit(in[i + 2]);
++                    if (lo < 0) return ERROR_INVALID_PARAMETER;
++                    put_char(out, cap, &count, (WCHAR)(hi * 16 + lo));
++                    i += 3;
++                }
++                else if (in_set(L"\"#+,;<=>\\\n\r", in[i + 1]) ||
++                         (in[i + 1] == ' ' && (i == start || i + 2 == cIn)))
++                {
++                    /* Special characters, and a space only first or last. */
++                    put_char(out, cap, &count, in[i + 1]);
++                    i += 2;
++                }
++                else return ERROR_INVALID_PARAMETER;
++            }
++            else if (in_set(L"\"+,;<=>\n\r", c))
++                return ERROR_INVALID_PARAMETER;
++            else
++            {
++                put_char(out, cap, &count, c);
++                i++;
++            }
++        }
++    }
++    *len = count;
++    return ERROR_SUCCESS;
++}
++
++/* Read the leftmost RDN of *pp: key, '=' and value, up to a comma or semicolon.
++ * On success *pp and *pcDN move to that separator (or the end). A missing key or
++ * value moves *pp to the separator that ends the RDN; bad value text leaves *pp alone. */
++static DWORD get_rdn(const WCHAR **pp, DWORD *pcDN, const WCHAR **key, DWORD *ckey,
++                     const WCHAR **val, DWORD *cval)
++{
++    const WCHAR *p = *pp;
++    DWORD n = *pcDN, i = 0, j, v, k, e, s;
++
++    if (!n)
++    {
++        *key = *val = p;
++        *ckey = *cval = 0;
++        return ERROR_SUCCESS;
++    }
++    if (p[0] == ',' || p[0] == ';') i = 1;
++    while (i < n && p[i] == ' ') i++;
++    if (i == n)
++    {
++        *pp = p + n;
++        *pcDN = 0;
++        *key = *val = p + n;
++        *ckey = *cval = 0;
++        return ERROR_SUCCESS;
++    }
++
++    for (s = i; s < n && p[s] != ',' && p[s] != ';'; s++)
++        ;
++    for (j = i; j < n && p[j] != '=' && p[j] != ',' && p[j] != ';'; j++)
++        ;
++    if (j == n || p[j] != '=' || j == i)
++    {
++        *pp = p + s;
++        return ERROR_DS_NAME_UNPARSEABLE;
++    }
++
++    v = j + 1;
++    while (v < n && p[v] == ' ') v++;
++    if (v == n || p[v] == ',' || p[v] == ';')
++    {
++        *pp = p + s;
++        return ERROR_DS_NAME_UNPARSEABLE;
++    }
++
++    if (p[v] == '"')
++    {
++        k = v + 1;
++        while (k < n && p[k] != '"')
++            k += (p[k] == '\\') ? 2 : 1;
++        if (k >= n) return ERROR_DS_NAME_UNPARSEABLE;
++        k++;
++    }
++    else
++        k = v;
++    while (k < n && p[k] != ',' && p[k] != ';')
++    {
++        if (p[k] == '"') return ERROR_DS_NAME_UNPARSEABLE;
++        k += (p[k] == '\\') ? 2 : 1;
++    }
++    if (k > n) return ERROR_DS_NAME_UNPARSEABLE;
++
++    /* Trailing spaces of the value are not part of it. */
++    e = k;
++    while (e > v && p[e - 1] == ' ') e--;
++
++    *key = p + i;
++    *ckey = j - i;
++    *val = p + v;
++    *cval = e - v;
++    *pp = p + k;
++    *pcDN = n - k;
++    return ERROR_SUCCESS;
++}
++
++/***********************************************************************
++ *             DsGetRdnW (NTDSAPI.@)
++ */
++DWORD WINAPI DsGetRdnW(LPCWSTR *ppDN, DWORD *pcDN, LPCWSTR *ppKey, DWORD *pcKey, LPCWSTR *ppVal, DWORD *pcVal)
++{
++    const WCHAR *key = NULL, *val = NULL;
++    DWORD ckey = 0, cval = 0, r;
++
++    TRACE("(%p, %p, %p, %p, %p, %p)\n", ppDN, pcDN, ppKey, pcKey, ppVal, pcVal);
++
++    if (!ppDN || !*ppDN || !pcDN) return ERROR_INVALID_PARAMETER;
++
++    r = get_rdn(ppDN, pcDN, &key, &ckey, &val, &cval);
++    if (r == ERROR_SUCCESS)
++    {
++        if (ppKey) *ppKey = key;
++        if (pcKey) *pcKey = ckey;
++        if (ppVal) *ppVal = val;
++        if (pcVal) *pcVal = cval;
++    }
++    return r;
++}
++
++/***********************************************************************
++ *             DsQuoteRdnValueW (NTDSAPI.@)
++ */
++DWORD WINAPI DsQuoteRdnValueW(DWORD cIn, LPCWSTR pIn, DWORD *pcOut, LPWSTR pOut)
++{
++    DWORD len;
++
++    TRACE("(%lu, %s, %p, %p)\n", cIn, debugstr_wn(pIn, (int)cIn), pcOut, pOut);
++
++    if (!pIn || !pcOut || !cIn) return ERROR_INVALID_PARAMETER;
++
++    len = quote_rdn_value(cIn, pIn, NULL, 0);
++    if (!pOut || len > *pcOut)
++    {
++        *pcOut = len;
++        return ERROR_BUFFER_OVERFLOW;
++    }
++    quote_rdn_value(cIn, pIn, pOut, *pcOut);
++    if (len < *pcOut) pOut[len] = 0;
++    *pcOut = len;
++    return ERROR_SUCCESS;
++}
++
++/***********************************************************************
++ *             DsUnquoteRdnValueW (NTDSAPI.@)
++ */
++DWORD WINAPI DsUnquoteRdnValueW(DWORD cIn, LPCWSTR pIn, DWORD *pcOut, LPWSTR pOut)
++{
++    DWORD len, r;
++
++    TRACE("(%lu, %s, %p, %p)\n", cIn, debugstr_wn(pIn, (int)cIn), pcOut, pOut);
++
++    if (!pIn || !pcOut || !cIn) return ERROR_INVALID_PARAMETER;
++
++    r = unquote_rdn_value(cIn, pIn, NULL, 0, &len);
++    if (r != ERROR_SUCCESS) return r;
++    if (!pOut || len > *pcOut)
++    {
++        *pcOut = len;
++        return ERROR_BUFFER_OVERFLOW;
++    }
++    unquote_rdn_value(cIn, pIn, pOut, *pcOut, &len);
++    if (len < *pcOut) pOut[len] = 0;
++    *pcOut = len;
++    return ERROR_SUCCESS;
++}
++
++/***********************************************************************
++ *             DsCrackUnquotedMangledRdnW (NTDSAPI.@)
++ */
++BOOL WINAPI DsCrackUnquotedMangledRdnW(LPCWSTR pszRDN, DWORD cch, GUID *pGuid, DWORD *pDelOrNameConflict)
++{
++    GUID guid;
++    DWORD mangle;
++    BOOL ok;
++
++    TRACE("(%s, %lu, %p, %p)\n", debugstr_wn(pszRDN, (int)cch), cch, pGuid, pDelOrNameConflict);
++
++    if (!pszRDN || !cch) return FALSE;
++
++    ok = crack_mangled_rdn(pszRDN, cch, &guid, &mangle);
++    if (pDelOrNameConflict) *pDelOrNameConflict = mangle;
++    if (ok && pGuid) *pGuid = guid;
++    return ok;
++}
++
++/***********************************************************************
++ *             DsCrackUnquotedMangledRdnA (NTDSAPI.@)
++ */
++BOOL WINAPI DsCrackUnquotedMangledRdnA(LPCSTR pszRDN, DWORD cch, GUID *pGuid, DWORD *pDelOrNameConflict)
++{
++    WCHAR *wide;
++    DWORD len;
++    BOOL ok;
++
++    TRACE("(%s, %lu, %p, %p)\n", debugstr_an(pszRDN, (int)cch), cch, pGuid, pDelOrNameConflict);
++
++    if (!pszRDN || !cch) return FALSE;
++
++    len = MultiByteToWideChar(CP_ACP, 0, pszRDN, cch, NULL, 0);
++    if (!len)
++    {
++        if (pDelOrNameConflict) *pDelOrNameConflict = DS_MANGLE_UNKNOWN;
++        return FALSE;
++    }
++    wide = malloc(len * sizeof(WCHAR));
++    if (!wide)
++    {
++        SetLastError(ERROR_NOT_ENOUGH_MEMORY);
++        return FALSE;
++    }
++    MultiByteToWideChar(CP_ACP, 0, pszRDN, cch, wide, len);
++    ok = DsCrackUnquotedMangledRdnW(wide, len, pGuid, pDelOrNameConflict);
++    free(wide);
++    return ok;
++}
++
++/***********************************************************************
++ *             DsIsMangledRdnValueW (NTDSAPI.@)
++ */
++BOOL WINAPI DsIsMangledRdnValueW(LPCWSTR pszRdn, DWORD cRdn, DS_MANGLE_FOR dwMangleFor)
++{
++    GUID guid;
++    DWORD mangle = DS_MANGLE_UNKNOWN, len, i = 0, n = 0;
++    WCHAR *plain;
++    BOOL ok, quoted = FALSE;
++
++    TRACE("(%s, %lu, %d)\n", debugstr_wn(pszRdn, (int)cRdn), cRdn, dwMangleFor);
++
++    if (!pszRdn || !cRdn) return FALSE;
++
++    /* Quotes are dropped; the text inside them is taken as it is, with no escapes. */
++    if (cRdn >= 2 && pszRdn[0] == '"' && pszRdn[cRdn - 1] == '"')
++    {
++        pszRdn++;
++        cRdn -= 2;
++        quoted = TRUE;
++    }
++    plain = malloc((cRdn + 1) * sizeof(WCHAR));
++    if (!plain)
++    {
++        SetLastError(ERROR_NOT_ENOUGH_MEMORY);
++        return FALSE;
++    }
++    while (i < cRdn)
++    {
++        if (!quoted && pszRdn[i] == '\\' && i + 1 < cRdn)
++        {
++            int hi = hex_digit(pszRdn[i + 1]), lo = (i + 2 < cRdn) ? hex_digit(pszRdn[i + 2]) : -1;
++
++            if (hi >= 0 && lo >= 0)
++            {
++                plain[n++] = (WCHAR)(hi * 16 + lo);
++                i += 3;
++            }
++            else
++            {
++                plain[n++] = pszRdn[i + 1];
++                i += 2;
++            }
++        }
++        else
++            plain[n++] = pszRdn[i++];
++    }
++    len = n;
++    ok = crack_mangled_rdn(plain, len, &guid, &mangle) && mangle == (DWORD)dwMangleFor;
++    free(plain);
++    return ok;
++}
++
++/***********************************************************************
++ *             DsIsMangledDnW (NTDSAPI.@)
++ */
++BOOL WINAPI DsIsMangledDnW(LPCWSTR pszDN, DS_MANGLE_FOR dwMangleFor)
++{
++    const WCHAR *p, *key = NULL, *val = NULL;
++    DWORD cDN, ckey = 0, cval = 0;
++
++    TRACE("(%s, %d)\n", debugstr_w(pszDN), dwMangleFor);
++
++    if (!pszDN) return FALSE;
++
++    p = pszDN;
++    cDN = lstrlenW(pszDN);
++    if (get_rdn(&p, &cDN, &key, &ckey, &val, &cval) != ERROR_SUCCESS) return FALSE;
++    return DsIsMangledRdnValueW(val, cval, dwMangleFor);
++}
++
+ static inline LPWSTR strdupAtoW(LPCSTR str)
+ {
+     LPWSTR ret = NULL;
+diff --git a/dlls/ntdsapi/ntdsapi.spec b/dlls/ntdsapi/ntdsapi.spec
+index bc7827d..597e0ac 100644
+--- a/dlls/ntdsapi/ntdsapi.spec
++++ b/dlls/ntdsapi/ntdsapi.spec
+@@ -15,8 +15,8 @@
+ @ stub DsCrackSpn3W
+ @ stub DsCrackSpnA
+ @ stub DsCrackSpnW
+-@ stub DsCrackUnquotedMangledRdnA
+-@ stub DsCrackUnquotedMangledRdnW
++@ stdcall DsCrackUnquotedMangledRdnA(str long ptr ptr)
++@ stdcall DsCrackUnquotedMangledRdnW(wstr long ptr ptr)
+ @ stub DsFreeDomainControllerInfoA
+ @ stub DsFreeDomainControllerInfoW
+ @ stub DsFreeNameResultA
+@@ -28,15 +28,15 @@
+ @ stub DsFreeSpnArrayW
+ @ stub DsGetDomainControllerInfoA
+ @ stub DsGetDomainControllerInfoW
+-@ stub DsGetRdnW
++@ stdcall DsGetRdnW(ptr ptr ptr ptr ptr ptr)
+ @ stdcall DsGetSpnA(long str str long long ptr ptr ptr ptr)
+ @ stub DsGetSpnW
+ @ stub DsInheritSecurityIdentityA
+ @ stub DsInheritSecurityIdentityW
+ @ stub DsIsMangledDnA
+-@ stub DsIsMangledDnW
++@ stdcall DsIsMangledDnW(wstr long)
+ @ stub DsIsMangledRdnValueA
+-@ stub DsIsMangledRdnValueW
++@ stdcall DsIsMangledRdnValueW(wstr long long)
+ @ stub DsListDomainsInSiteA
+ @ stub DsListDomainsInSiteW
+ @ stub DsListInfoForServerA
+@@ -57,7 +57,7 @@
+ @ stub DsMapSchemaGuidsA
+ @ stub DsMapSchemaGuidsW
+ @ stub DsQuoteRdnValueA
+-@ stub DsQuoteRdnValueW
++@ stdcall DsQuoteRdnValueW(long ptr ptr ptr)
+ @ stub DsRemoveDsDomainA
+ @ stub DsRemoveDsDomainW
+ @ stub DsRemoveDsServerA
+@@ -85,7 +85,7 @@
+ @ stub DsUnBindA
+ @ stub DsUnBindW
+ @ stub DsUnquoteRdnValueA
+-@ stub DsUnquoteRdnValueW
++@ stdcall DsUnquoteRdnValueW(long ptr ptr ptr)
+ @ stub DsWriteAccountSpnA
+ @ stub DsWriteAccountSpnW
+ @ stub DsaopBind
+diff --git a/include/Makefile.in b/include/Makefile.in
+index 757e0fd..b1ab59c 100644
+--- a/include/Makefile.in
++++ b/include/Makefile.in
+@@ -293,6 +293,7 @@ SOURCES = \
+ 	dsclient.h \
+ 	dsconf.h \
+ 	dsgetdc.h \
++	dsparse.h \
+ 	dshow.h \
+ 	dsound.h \
+ 	dsrole.h \
+diff --git a/include/dsparse.h b/include/dsparse.h
+new file mode 100644
+index 0000000..0d4ae03
+--- /dev/null
++++ b/include/dsparse.h
+@@ -0,0 +1,50 @@
++/*
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++/*
++ * Declarations of the ntdsapi functions that Microsoft documents in dsparse.h.
++ */
++
++#ifndef __WINE_DSPARSE_H
++#define __WINE_DSPARSE_H
++
++#include <windef.h>
++#include <winnt.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++typedef enum _DS_MANGLE_FOR
++{
++    DS_MANGLE_UNKNOWN = 0,
++    DS_MANGLE_OBJECT_RDN_FOR_DELETION = 1,
++    DS_MANGLE_OBJECT_RDN_FOR_NAME_CONFLICT = 2
++} DS_MANGLE_FOR;
++
++BOOL WINAPI DsCrackUnquotedMangledRdnW(LPCWSTR pszRDN, DWORD cch, GUID *pGuid, DWORD *pDelOrNameConflict);
++BOOL WINAPI DsCrackUnquotedMangledRdnA(LPCSTR pszRDN, DWORD cch, GUID *pGuid, DWORD *pDelOrNameConflict);
++DWORD WINAPI DsGetRdnW(LPCWSTR *ppDN, DWORD *pcDN, LPCWSTR *ppKey, DWORD *pcKey, LPCWSTR *ppVal, DWORD *pcVal);
++DWORD WINAPI DsQuoteRdnValueW(DWORD cIn, LPCWSTR pIn, DWORD *pcOut, LPWSTR pOut);
++DWORD WINAPI DsUnquoteRdnValueW(DWORD cIn, LPCWSTR pIn, DWORD *pcOut, LPWSTR pOut);
++BOOL WINAPI DsIsMangledDnW(LPCWSTR pszDN, DS_MANGLE_FOR dwMangleFor);
++BOOL WINAPI DsIsMangledRdnValueW(LPCWSTR pszRdn, DWORD cRdn, DS_MANGLE_FOR dwMangleFor);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* __WINE_DSPARSE_H */

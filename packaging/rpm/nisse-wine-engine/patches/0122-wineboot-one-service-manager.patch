@@ -1,0 +1,29 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: wineboot: Do not start a second service manager.
+
+An explicit wineboot -i started services.exe again beside the one that ran already. Calls then went to either of them, drivers reported their start to the wrong one, and every other driver waited until the time was over.
+
+Test: probes/gaps/r2_http.c, with the answers of Windows.
+---
+diff --git a/programs/wineboot/wineboot.c b/programs/wineboot/wineboot.c
+index 65b402e..3a28b49 100644
+--- a/programs/wineboot/wineboot.c
++++ b/programs/wineboot/wineboot.c
+@@ -1488,7 +1488,16 @@ static BOOL start_services_process(void)
+ {
+     static const WCHAR svcctl_started_event[] = SVCCTL_STARTED_EVENT;
+     PROCESS_INFORMATION pi;
+-    HANDLE wait_handles[2];
++    HANDLE wait_handles[2], started;
++
++    /* A second service manager in one session would take calls that are meant for the first. */
++    if ((started = OpenEventW(SYNCHRONIZE, FALSE, svcctl_started_event)))
++    {
++        DWORD wait = WaitForSingleObject(started, 30000);
++
++        CloseHandle(started);
++        if (!wait) return TRUE;
++    }
+ 
+     if (!create_native_process( L"C:\\windows\\system32\\services.exe", NULL,
+                                 TRUE, DETACHED_PROCESS, L"C:\\windows\\system32", &pi))

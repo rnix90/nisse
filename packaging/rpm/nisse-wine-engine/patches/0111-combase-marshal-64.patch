@@ -1,0 +1,1347 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: combase, ole32: The 64-bit forms of the marshal functions for handles, formats and strings.
+
+Window, menu, icon, accelerator and device handles, bitmaps, palettes, global memory, clipboard formats, HSTRING and SNB in the 64-bit transfer syntax. STGMEDIUM is not there yet.
+
+Test: probes/gaps/r2_hwnd64.c, probes/gaps/r2_hwnd64_b.c, probes/gaps/r2_marsh_b.c, with the answers of Windows.
+---
+diff --git a/dlls/combase/combase.spec b/dlls/combase/combase.spec
+index f7e13a0..2f2acb5 100644
+--- a/dlls/combase/combase.spec
++++ b/dlls/combase/combase.spec
+@@ -63,9 +63,13 @@
+ @ stub RoFailFastWithErrorContextInternal
+ @ stub UpdateProcessTracing
+ @ stdcall CLIPFORMAT_UserFree(ptr ptr)
++@ stdcall -arch=win64 CLIPFORMAT_UserFree64(ptr ptr)
+ @ stdcall CLIPFORMAT_UserMarshal(ptr ptr ptr)
++@ stdcall -arch=win64 CLIPFORMAT_UserMarshal64(ptr ptr ptr)
+ @ stdcall CLIPFORMAT_UserSize(ptr long ptr)
++@ stdcall -arch=win64 CLIPFORMAT_UserSize64(ptr long ptr)
+ @ stdcall CLIPFORMAT_UserUnmarshal(ptr ptr ptr)
++@ stdcall -arch=win64 CLIPFORMAT_UserUnmarshal64(ptr ptr ptr)
+ @ stub CLSIDFromOle1Class
+ @ stdcall CLSIDFromProgID(wstr ptr)
+ @ stdcall CLSIDFromProgIDEx(wstr ptr)
+@@ -191,49 +195,81 @@
+ @ stub GetHookInterface
+ @ stdcall GetRestrictedErrorInfo(ptr)
+ @ stdcall HACCEL_UserFree(ptr ptr)
++@ stdcall -arch=win64 HACCEL_UserFree64(ptr ptr)
+ @ stdcall HACCEL_UserMarshal(ptr ptr ptr)
++@ stdcall -arch=win64 HACCEL_UserMarshal64(ptr ptr ptr)
+ @ stdcall HACCEL_UserSize(ptr long ptr)
++@ stdcall -arch=win64 HACCEL_UserSize64(ptr long ptr)
+ @ stdcall HACCEL_UserUnmarshal(ptr ptr ptr)
++@ stdcall -arch=win64 HACCEL_UserUnmarshal64(ptr ptr ptr)
+ @ stdcall HBITMAP_UserFree(ptr ptr)
++@ stdcall -arch=win64 HBITMAP_UserFree64(ptr ptr)
+ @ stdcall HBITMAP_UserMarshal(ptr ptr ptr)
++@ stdcall -arch=win64 HBITMAP_UserMarshal64(ptr ptr ptr)
+ @ stdcall HBITMAP_UserSize(ptr long ptr)
++@ stdcall -arch=win64 HBITMAP_UserSize64(ptr long ptr)
+ @ stdcall HBITMAP_UserUnmarshal(ptr ptr ptr)
++@ stdcall -arch=win64 HBITMAP_UserUnmarshal64(ptr ptr ptr)
+ @ stdcall HBRUSH_UserFree(ptr ptr)
+ @ stdcall HBRUSH_UserMarshal(ptr ptr ptr)
+ @ stdcall HBRUSH_UserSize(ptr long ptr)
+ @ stdcall HBRUSH_UserUnmarshal(ptr ptr ptr)
+ @ stdcall HDC_UserFree(ptr ptr)
++@ stdcall -arch=win64 HDC_UserFree64(ptr ptr)
+ @ stdcall HDC_UserMarshal(ptr ptr ptr)
++@ stdcall -arch=win64 HDC_UserMarshal64(ptr ptr ptr)
+ @ stdcall HDC_UserSize(ptr long ptr)
++@ stdcall -arch=win64 HDC_UserSize64(ptr long ptr)
+ @ stdcall HDC_UserUnmarshal(ptr ptr ptr)
++@ stdcall -arch=win64 HDC_UserUnmarshal64(ptr ptr ptr)
+ @ stdcall HGLOBAL_UserFree(ptr ptr)
++@ stdcall -arch=win64 HGLOBAL_UserFree64(ptr ptr)
+ @ stdcall HGLOBAL_UserMarshal(ptr ptr ptr)
++@ stdcall -arch=win64 HGLOBAL_UserMarshal64(ptr ptr ptr)
+ @ stdcall HGLOBAL_UserSize(ptr long ptr)
++@ stdcall -arch=win64 HGLOBAL_UserSize64(ptr long ptr)
+ @ stdcall HGLOBAL_UserUnmarshal(ptr ptr ptr)
++@ stdcall -arch=win64 HGLOBAL_UserUnmarshal64(ptr ptr ptr)
+ @ stdcall HICON_UserFree(ptr ptr)
++@ stdcall -arch=win64 HICON_UserFree64(ptr ptr)
+ @ stdcall HICON_UserMarshal(ptr ptr ptr)
++@ stdcall -arch=win64 HICON_UserMarshal64(ptr ptr ptr)
+ @ stdcall HICON_UserSize(ptr long ptr)
++@ stdcall -arch=win64 HICON_UserSize64(ptr long ptr)
+ @ stdcall HICON_UserUnmarshal(ptr ptr ptr)
++@ stdcall -arch=win64 HICON_UserUnmarshal64(ptr ptr ptr)
+ @ stdcall HMENU_UserFree(ptr ptr)
++@ stdcall -arch=win64 HMENU_UserFree64(ptr ptr)
+ @ stdcall HMENU_UserMarshal(ptr ptr ptr)
++@ stdcall -arch=win64 HMENU_UserMarshal64(ptr ptr ptr)
+ @ stdcall HMENU_UserSize(ptr long ptr)
++@ stdcall -arch=win64 HMENU_UserSize64(ptr long ptr)
+ @ stdcall HMENU_UserUnmarshal(ptr ptr ptr)
++@ stdcall -arch=win64 HMENU_UserUnmarshal64(ptr ptr ptr)
+ @ stdcall HPALETTE_UserFree(ptr ptr)
++@ stdcall -arch=win64 HPALETTE_UserFree64(ptr ptr)
+ @ stdcall HPALETTE_UserMarshal(ptr ptr ptr)
++@ stdcall -arch=win64 HPALETTE_UserMarshal64(ptr ptr ptr)
+ @ stdcall HPALETTE_UserSize(ptr long ptr)
++@ stdcall -arch=win64 HPALETTE_UserSize64(ptr long ptr)
+ @ stdcall HPALETTE_UserUnmarshal(ptr ptr ptr)
++@ stdcall -arch=win64 HPALETTE_UserUnmarshal64(ptr ptr ptr)
+ @ stdcall HSTRING_UserFree(ptr ptr)
+-@ stub -arch=win64 HSTRING_UserFree64
++@ stdcall -arch=win64 HSTRING_UserFree64(ptr ptr)
+ @ stdcall HSTRING_UserMarshal(ptr ptr ptr)
+-@ stub -arch=win64 HSTRING_UserMarshal64
++@ stdcall -arch=win64 HSTRING_UserMarshal64(ptr ptr ptr)
+ @ stdcall HSTRING_UserSize(ptr long ptr)
+-@ stub -arch=win64 HSTRING_UserSize64
++@ stdcall -arch=win64 HSTRING_UserSize64(ptr long ptr)
+ @ stdcall HSTRING_UserUnmarshal(ptr ptr ptr)
+-@ stub -arch=win64 HSTRING_UserUnmarshal64
++@ stdcall -arch=win64 HSTRING_UserUnmarshal64(ptr ptr ptr)
+ @ stdcall HWND_UserFree(ptr ptr)
++@ stdcall -arch=win64 HWND_UserFree64(ptr ptr)
+ @ stdcall HWND_UserMarshal(ptr ptr ptr)
++@ stdcall -arch=win64 HWND_UserMarshal64(ptr ptr ptr)
+ @ stdcall HWND_UserSize(ptr long ptr)
++@ stdcall -arch=win64 HWND_UserSize64(ptr long ptr)
+ @ stdcall HWND_UserUnmarshal(ptr ptr ptr)
++@ stdcall -arch=win64 HWND_UserUnmarshal64(ptr ptr ptr)
+ @ stub HkOleRegisterObject
+ @ stdcall IIDFromString(wstr ptr)
+ @ stub InternalAppInvokeExceptionFilter
+diff --git a/dlls/combase/usrmarshal.c b/dlls/combase/usrmarshal.c
+index 1d9afd0..33d6942 100644
+--- a/dlls/combase/usrmarshal.c
++++ b/dlls/combase/usrmarshal.c
+@@ -61,9 +61,9 @@ static const char* debugstr_user_flags(ULONG *pFlags)
+         return wine_dbg_sprintf("MAKELONG(%s, 0x%04x)", loword, HIWORD(*pFlags));
+ }
+ 
+-static ULONG handle_UserSize(ULONG *pFlags, ULONG StartingSize, HANDLE *handle)
++static ULONG handle_UserSize(ULONG context, ULONG StartingSize, HANDLE *handle)
+ {
+-    if (LOWORD(*pFlags) == MSHCTX_DIFFERENTMACHINE)
++    if (context == MSHCTX_DIFFERENTMACHINE)
+     {
+         ERR("can't remote a local handle\n");
+         RaiseException(RPC_S_INVALID_TAG, 0, 0, NULL);
+@@ -74,10 +74,10 @@ static ULONG handle_UserSize(ULONG *pFlags, ULONG StartingSize, HANDLE *handle)
+     return StartingSize + sizeof(RemotableHandle);
+ }
+ 
+-static unsigned char * handle_UserMarshal(ULONG *pFlags, unsigned char *pBuffer, HANDLE *handle)
++static unsigned char * handle_UserMarshal(ULONG context, unsigned char *pBuffer, HANDLE *handle)
+ {
+     RemotableHandle *remhandle;
+-    if (LOWORD(*pFlags) == MSHCTX_DIFFERENTMACHINE)
++    if (context == MSHCTX_DIFFERENTMACHINE)
+     {
+         ERR("can't remote a local handle\n");
+         RaiseException(RPC_S_INVALID_TAG, 0, 0, NULL);
+@@ -108,17 +108,31 @@ static void handle_UserFree(ULONG *pFlags, HANDLE *handle)
+     /* nothing to do */
+ }
+ 
++/* NDR64 handle variants: the context is the low byte of the flags, and a
++ * bad context in unmarshal raises RPC_S_INVALID_TAG. */
++static unsigned char * handle_UserUnmarshal64(ULONG *pFlags, unsigned char *pBuffer, HANDLE *handle)
++{
++    RemotableHandle *remhandle;
++
++    ALIGN_POINTER(pBuffer, 3);
++    remhandle = (RemotableHandle *)pBuffer;
++    if (remhandle->fContext != WDT_INPROC_CALL)
++        RaiseException(RPC_S_INVALID_TAG, 0, 0, NULL);
++    *handle = (HANDLE)(LONG_PTR)remhandle->u.hInproc;
++    return pBuffer + sizeof(RemotableHandle);
++}
++
+ #define IMPL_WIREM_HANDLE(type) \
+     ULONG __RPC_USER type##_UserSize(ULONG *pFlags, ULONG StartingSize, type *handle) \
+     { \
+         TRACE("%s, %lu, %p.\n", debugstr_user_flags(pFlags), StartingSize, handle); \
+-        return handle_UserSize(pFlags, StartingSize, (HANDLE *)handle); \
++        return handle_UserSize(LOWORD(*pFlags), StartingSize, (HANDLE *)handle); \
+     } \
+     \
+     unsigned char * __RPC_USER type##_UserMarshal(ULONG *pFlags, unsigned char *pBuffer, type *handle) \
+     { \
+         TRACE("%s, %p, &%p.\n", debugstr_user_flags(pFlags), pBuffer, *handle); \
+-        return handle_UserMarshal(pFlags, pBuffer, (HANDLE *)handle); \
++        return handle_UserMarshal(LOWORD(*pFlags), pBuffer, (HANDLE *)handle); \
+     } \
+     \
+     unsigned char * __RPC_USER type##_UserUnmarshal(ULONG *pFlags, unsigned char *pBuffer, type *handle) \
+@@ -140,6 +154,38 @@ IMPL_WIREM_HANDLE(HICON)
+ IMPL_WIREM_HANDLE(HMENU)
+ IMPL_WIREM_HANDLE(HWND)
+ 
++/* NDR64 variants of the handle functions; the context is read from the low byte of the flags. */
++#define IMPL_WIREM_HANDLE64(type) \
++    ULONG __RPC_USER type##_UserSize64(ULONG *pFlags, ULONG StartingSize, type *handle) \
++    { \
++        TRACE("%s, %lu, %p.\n", debugstr_user_flags(pFlags), StartingSize, handle); \
++        return handle_UserSize(*pFlags & 0xff, StartingSize, (HANDLE *)handle); \
++    } \
++    \
++    unsigned char * __RPC_USER type##_UserMarshal64(ULONG *pFlags, unsigned char *pBuffer, type *handle) \
++    { \
++        TRACE("%s, %p, &%p.\n", debugstr_user_flags(pFlags), pBuffer, *handle); \
++        return handle_UserMarshal(*pFlags & 0xff, pBuffer, (HANDLE *)handle); \
++    } \
++    \
++    unsigned char * __RPC_USER type##_UserUnmarshal64(ULONG *pFlags, unsigned char *pBuffer, type *handle) \
++    { \
++        TRACE("%s, %p, %p.\n", debugstr_user_flags(pFlags), pBuffer, handle); \
++        return handle_UserUnmarshal64(pFlags, pBuffer, (HANDLE *)handle); \
++    } \
++    \
++    void __RPC_USER type##_UserFree64(ULONG *pFlags, type *handle) \
++    { \
++        TRACE("%s, &%p.\n", debugstr_user_flags(pFlags), *handle); \
++        handle_UserFree(pFlags, (HANDLE *)handle); \
++    }
++
++IMPL_WIREM_HANDLE64(HACCEL)
++IMPL_WIREM_HANDLE64(HDC)
++IMPL_WIREM_HANDLE64(HICON)
++IMPL_WIREM_HANDLE64(HMENU)
++IMPL_WIREM_HANDLE64(HWND)
++
+ /******************************************************************************
+  *           CLIPFORMAT_UserSize (combase.@)
+  *
+@@ -340,6 +386,177 @@ void __RPC_USER CLIPFORMAT_UserFree(ULONG *pFlags, CLIPFORMAT *pCF)
+      * so nothing to do */
+ }
+ 
++/* A registered format is sent with its name only in the local, different-machine
++ * and context 5 (not named in Wine's headers) contexts; the others send the value. */
++static BOOL clipformat_full_name64(ULONG flags)
++{
++    switch (flags & 0xff)
++    {
++    case MSHCTX_LOCAL:
++    case MSHCTX_DIFFERENTMACHINE:
++    case 5:
++        return TRUE;
++    default:
++        return FALSE;
++    }
++}
++
++/******************************************************************************
++ *           CLIPFORMAT_UserSize64 (combase.@)
++ *
++ * Calculates the buffer size required to marshal a clip format (NDR64).
++ *
++ * PARAMS
++ *  pFlags       [I] Flags. See notes.
++ *  size         [I] Starting size of the buffer.
++ *  pCF          [I] Clip format to size.
++ *
++ * RETURNS
++ *  The buffer size required to marshal a clip format plus the starting size.
++ *
++ * NOTES
++ *  This function is only intended to be called by the RPC runtime.
++ */
++ULONG __RPC_USER CLIPFORMAT_UserSize64(ULONG *pFlags, ULONG size, CLIPFORMAT *pCF)
++{
++    TRACE("%s, %lu, %p.\n", debugstr_user_flags(pFlags), size, pCF);
++
++    ALIGN_LENGTH(size, 7);
++
++    if (*pCF < 0xc000 || !clipformat_full_name64(*pFlags))
++        return size + 12;
++
++    /* registered format: 40 bytes of header (context, format and the three
++     * string counts), then the name with its terminating NUL */
++    {
++        WCHAR format[255];
++        INT ret = GetClipboardFormatNameW(*pCF, format, ARRAY_SIZE(format) - 1);
++        if (!ret)
++            RaiseException(DV_E_CLIPFORMAT, 0, 0, NULL);
++        return size + 40 + (ret + 1) * sizeof(WCHAR);
++    }
++}
++
++/******************************************************************************
++ *           CLIPFORMAT_UserMarshal64 (combase.@)
++ *
++ * Marshals a clip format into a buffer (NDR64).
++ *
++ * PARAMS
++ *  pFlags  [I] Flags. See notes.
++ *  pBuffer [I] Buffer to marshal the clip format into.
++ *  pCF     [I] Clip format to marshal.
++ *
++ * RETURNS
++ *  The end of the marshaled data in the buffer.
++ *
++ * NOTES
++ *  A registered format is sent with its name, as an NDR64 conformant string.
++ *  This function is only intended to be called by the RPC runtime.
++ */
++unsigned char * __RPC_USER CLIPFORMAT_UserMarshal64(ULONG *pFlags, unsigned char *pBuffer, CLIPFORMAT *pCF)
++{
++    TRACE("%s, %p, &0x%04x.\n", debugstr_user_flags(pFlags), pBuffer, *pCF);
++
++    ALIGN_POINTER(pBuffer, 7);
++
++    if (*pCF >= 0xc000 && clipformat_full_name64(*pFlags))
++    {
++        WCHAR format[255];
++        ULONGLONG len = GetClipboardFormatNameW(*pCF, format, ARRAY_SIZE(format) - 1);
++
++        if (!len)
++            RaiseException(DV_E_CLIPFORMAT, 0, 0, NULL);
++        len++;
++        ((DWORD *)pBuffer)[0] = WDT_REMOTE_CALL;
++        ((DWORD *)pBuffer)[1] = 0;
++        ((DWORD *)pBuffer)[2] = *pCF;
++        ((DWORD *)pBuffer)[3] = 0;
++        ((ULONGLONG *)pBuffer)[2] = len;
++        ((ULONGLONG *)pBuffer)[3] = 0;
++        ((ULONGLONG *)pBuffer)[4] = len;
++        memcpy(pBuffer + 40, format, len * sizeof(WCHAR));
++        return pBuffer + 40 + len * sizeof(WCHAR);
++    }
++
++    *(DWORD *)pBuffer = WDT_INPROC_CALL;
++    pBuffer += 4;
++    *(DWORD *)pBuffer = 0;
++    pBuffer += 4;
++    *(DWORD *)pBuffer = *pCF;
++    pBuffer += 4;
++    return pBuffer;
++}
++
++/******************************************************************************
++ *           CLIPFORMAT_UserUnmarshal64 (combase.@)
++ *
++ * Unmarshals a clip format from a buffer (NDR64).
++ *
++ * PARAMS
++ *  pFlags  [I] Flags. See notes.
++ *  pBuffer [I] Buffer to marshal the clip format from.
++ *  pCF     [O] Address that receive the unmarshaled clip format.
++ *
++ * RETURNS
++ *  The end of the marshaled data in the buffer.
++ *
++ * NOTES
++ *  This function is only intended to be called by the RPC runtime.
++ */
++unsigned char * __RPC_USER CLIPFORMAT_UserUnmarshal64(ULONG *pFlags, unsigned char *pBuffer, CLIPFORMAT *pCF)
++{
++    DWORD context;
++
++    TRACE("%s, %p, %p.\n", debugstr_user_flags(pFlags), pBuffer, pCF);
++
++    ALIGN_POINTER(pBuffer, 7);
++    context = *(DWORD *)pBuffer;
++
++    if (context == WDT_REMOTE_CALL)
++    {
++        const ULONGLONG *counts = (const ULONGLONG *)(pBuffer + 16);
++        const WCHAR *name = (const WCHAR *)(pBuffer + 40);
++        CLIPFORMAT cf;
++
++        if (*(DWORD *)(pBuffer + 8) < 0xc000)
++            RaiseException(RPC_X_BAD_STUB_DATA, 0, 0, NULL);
++        /* the longest name a format can have is 255 characters */
++        if (!counts[0] || counts[0] > 256 || counts[1] || counts[2] != counts[0] || name[counts[0] - 1])
++            RaiseException(RPC_S_INVALID_BOUND, 0, 0, NULL);
++        if (!(cf = RegisterClipboardFormatW(name)))
++            RaiseException(DV_E_CLIPFORMAT, 0, 0, NULL);
++        *pCF = cf;
++        return pBuffer + 40 + counts[0] * sizeof(WCHAR);
++    }
++    if (context != WDT_INPROC_CALL)
++        RaiseException(RPC_S_INVALID_TAG, 0, 0, NULL);
++
++    /* a registered format in the full-name contexts needs the name, which is missing */
++    if (*(DWORD *)(pBuffer + 8) >= 0xc000 && clipformat_full_name64(*pFlags))
++        RaiseException(RPC_S_INVALID_BOUND, 0, 0, NULL);
++
++    *pCF = (CLIPFORMAT)*(DWORD *)(pBuffer + 8);
++    return pBuffer + 12;
++}
++
++/******************************************************************************
++ *           CLIPFORMAT_UserFree64 (combase.@)
++ *
++ * Frees an unmarshaled clip format (NDR64).
++ *
++ * PARAMS
++ *  pFlags  [I] Flags. See notes.
++ *  pCF     [I] Clip format to free.
++ *
++ * NOTES
++ *  This function is only intended to be called by the RPC runtime.
++ */
++void __RPC_USER CLIPFORMAT_UserFree64(ULONG *pFlags, CLIPFORMAT *pCF)
++{
++    TRACE("%s, &0x%04x.\n", debugstr_user_flags(pFlags), *pCF);
++}
++
+ /******************************************************************************
+  *           HBITMAP_UserSize (combase.@)
+  *
+@@ -541,6 +758,221 @@ void __RPC_USER HBITMAP_UserFree(ULONG *flags, HBITMAP *bmp)
+         DeleteObject(*bmp);
+ }
+ 
++/* NDR64 bitmap header: the BITMAP fields up to bmBitsPixel, then the size of the bits. */
++struct bitmap_wire64
++{
++    LONG bmType;
++    LONG bmWidth;
++    LONG bmHeight;
++    LONG bmWidthBytes;
++    WORD bmPlanes;
++    WORD bmBitsPixel;
++    ULONG cbSize;
++};
++
++/******************************************************************************
++ *           HBITMAP_UserSize64 (combase.@)
++ *
++ * Calculates the buffer size required to marshal a bitmap (NDR64).
++ *
++ * PARAMS
++ *  flags        [I] Flags. See notes.
++ *  size         [I] Starting size of the buffer.
++ *  bmp          [I] Bitmap to size.
++ *
++ * RETURNS
++ *  The buffer size required to marshal a bitmap plus the starting size.
++ *
++ * NOTES
++ *  This function is only intended to be called by the RPC runtime.
++ */
++ULONG __RPC_USER HBITMAP_UserSize64(ULONG *flags, ULONG size, HBITMAP *bmp)
++{
++    TRACE("%s, %lu, %p.\n", debugstr_user_flags(flags), size, *bmp);
++
++    ALIGN_LENGTH(size, 7);
++
++    if ((*flags & 0xff) == MSHCTX_INPROC)
++        return size + 16;
++
++    /* context, padding and handle */
++    size += 16;
++    if (*bmp)
++    {
++        /* size of the bits, the header and the bits */
++        size += sizeof(ULONGLONG) + sizeof(struct bitmap_wire64);
++        size += GetBitmapBits(*bmp, 0, NULL);
++    }
++
++    return size;
++}
++
++/******************************************************************************
++ *           HBITMAP_UserMarshal64 (combase.@)
++ *
++ * Marshals a bitmap into a buffer (NDR64).
++ *
++ * PARAMS
++ *  flags   [I] Flags. See notes.
++ *  buffer  [I] Buffer to marshal the bitmap into.
++ *  bmp     [I] Bitmap to marshal.
++ *
++ * RETURNS
++ *  The end of the marshaled data in the buffer.
++ *
++ * NOTES
++ *  This function is only intended to be called by the RPC runtime.
++ */
++unsigned char * __RPC_USER HBITMAP_UserMarshal64(ULONG *flags, unsigned char *buffer, HBITMAP *bmp)
++{
++    TRACE("(%s, %p, %p)\n", debugstr_user_flags(flags), buffer, *bmp);
++
++    ALIGN_POINTER(buffer, 7);
++
++    if ((*flags & 0xff) == MSHCTX_INPROC)
++    {
++        *(ULONG *)buffer = WDT_INPROC64_CALL;
++        buffer += sizeof(ULONG);
++        *(ULONG *)buffer = 0;
++        buffer += sizeof(ULONG);
++        *(ULONGLONG *)buffer = (ULONG_PTR)*bmp;
++        buffer += sizeof(ULONGLONG);
++        return buffer;
++    }
++
++    *(ULONG *)buffer = WDT_REMOTE_CALL;
++    buffer += sizeof(ULONG);
++    *(ULONG *)buffer = 0;
++    buffer += sizeof(ULONG);
++    *(ULONGLONG *)buffer = (ULONG_PTR)*bmp;
++    buffer += sizeof(ULONGLONG);
++
++    if (*bmp)
++    {
++        struct bitmap_wire64 *wire;
++        BITMAP bitmap;
++        ULONG bitmap_size;
++
++        bitmap_size = GetBitmapBits(*bmp, 0, NULL);
++        *(ULONGLONG *)buffer = bitmap_size;
++        buffer += sizeof(ULONGLONG);
++
++        GetObjectW(*bmp, sizeof(bitmap), &bitmap);
++        wire = (struct bitmap_wire64 *)buffer;
++        wire->bmType = bitmap.bmType;
++        wire->bmWidth = bitmap.bmWidth;
++        wire->bmHeight = bitmap.bmHeight;
++        wire->bmWidthBytes = bitmap.bmWidthBytes;
++        wire->bmPlanes = bitmap.bmPlanes;
++        wire->bmBitsPixel = bitmap.bmBitsPixel;
++        wire->cbSize = bitmap_size;
++        buffer += sizeof(*wire);
++
++        GetBitmapBits(*bmp, bitmap_size, buffer);
++        buffer += bitmap_size;
++    }
++
++    return buffer;
++}
++
++/******************************************************************************
++ *           HBITMAP_UserUnmarshal64 (combase.@)
++ *
++ * Unmarshals a bitmap from a buffer (NDR64).
++ *
++ * PARAMS
++ *  flags   [I] Flags. See notes.
++ *  buffer  [I] Buffer to unmarshal the bitmap from.
++ *  bmp     [O] Address that receives the unmarshaled bitmap.
++ *
++ * RETURNS
++ *  The end of the marshaled data in the buffer.
++ *
++ * NOTES
++ *  This function is only intended to be called by the RPC runtime.
++ */
++unsigned char * __RPC_USER HBITMAP_UserUnmarshal64(ULONG *flags, unsigned char *buffer, HBITMAP *bmp)
++{
++    ULONG context;
++
++    TRACE("(%s, %p, %p)\n", debugstr_user_flags(flags), buffer, bmp);
++
++    ALIGN_POINTER(buffer, 7);
++
++    context = *(ULONG *)buffer;
++    buffer += 2 * sizeof(ULONG);
++
++    if (context == WDT_INPROC64_CALL)
++    {
++        *bmp = (HBITMAP)(ULONG_PTR)*(ULONGLONG *)buffer;
++        buffer += sizeof(ULONGLONG);
++    }
++    else if (context == WDT_REMOTE_CALL)
++    {
++        ULONGLONG handle = *(ULONGLONG *)buffer;
++        buffer += sizeof(ULONGLONG);
++
++        if (handle)
++        {
++            const struct bitmap_wire64 *wire;
++            ULONGLONG bitmap_size;
++            BITMAP bitmap;
++            unsigned char *bits;
++
++            bitmap_size = *(ULONGLONG *)buffer;
++            buffer += sizeof(ULONGLONG);
++            wire = (const struct bitmap_wire64 *)buffer;
++            if (bitmap_size > 0xffffffff || wire->cbSize != bitmap_size)
++                RaiseException(RPC_X_BAD_STUB_DATA, 0, 0, NULL);
++
++            memset(&bitmap, 0, sizeof(bitmap));
++            bitmap.bmType = wire->bmType;
++            bitmap.bmWidth = wire->bmWidth;
++            bitmap.bmHeight = wire->bmHeight;
++            bitmap.bmWidthBytes = wire->bmWidthBytes;
++            bitmap.bmPlanes = wire->bmPlanes;
++            bitmap.bmBitsPixel = wire->bmBitsPixel;
++            buffer += sizeof(*wire);
++
++            bits = malloc(bitmap_size);
++            if (!bits)
++                RpcRaiseException(RPC_S_OUT_OF_MEMORY);
++            memcpy(bits, buffer, bitmap_size);
++            buffer += bitmap_size;
++
++            bitmap.bmBits = bits;
++            *bmp = CreateBitmapIndirect(&bitmap);
++            free(bits);
++        }
++        else
++            *bmp = NULL;
++    }
++    else
++        RaiseException(RPC_S_INVALID_TAG, 0, 0, NULL);
++
++    return buffer;
++}
++
++/******************************************************************************
++ *           HBITMAP_UserFree64 (combase.@)
++ *
++ * Frees an unmarshaled bitmap (NDR64).
++ *
++ * PARAMS
++ *  flags   [I] Flags. See notes.
++ *  bmp     [I] Bitmap to free.
++ *
++ * NOTES
++ *  This function is only intended to be called by the RPC runtime.
++ */
++void __RPC_USER HBITMAP_UserFree64(ULONG *flags, HBITMAP *bmp)
++{
++    TRACE("(%s, %p)\n", debugstr_user_flags(flags), *bmp);
++
++    if ((*flags & 0xff) != MSHCTX_INPROC)
++        DeleteObject(*bmp);
++}
++
+ /******************************************************************************
+  *           HPALETTE_UserSize (combase.@)
+  *
+@@ -859,6 +1291,390 @@ void __RPC_USER HPALETTE_UserFree(ULONG *pFlags, HPALETTE *phPal)
+     FIXME(":stub\n");
+ }
+ 
++/******************************************************************************
++ *           HGLOBAL_UserSize64 (combase.@)
++ *
++ * Calculates the buffer size required to marshal an HGLOBAL (NDR64).
++ *
++ * PARAMS
++ *  pFlags       [I] Flags. See notes.
++ *  StartingSize [I] Starting size of the buffer.
++ *  phGlobal     [I] HGLOBAL to size.
++ *
++ * RETURNS
++ *  The buffer size required to marshal an HGLOBAL plus the starting size.
++ *
++ * NOTES
++ *  This function is only intended to be called by the RPC runtime.
++ */
++ULONG __RPC_USER HGLOBAL_UserSize64(ULONG *pFlags, ULONG StartingSize, HGLOBAL *phGlobal)
++{
++    ULONG size = StartingSize;
++
++    TRACE("%s, %lu, %p.\n", debugstr_user_flags(pFlags), StartingSize, phGlobal);
++
++    ALIGN_LENGTH(size, 7);
++
++    if ((*pFlags & 0xff) == MSHCTX_INPROC)
++        return size + 16;
++
++    /* context, padding and handle */
++    size += 16;
++    if (*phGlobal)
++    {
++        /* size, handle, size again, then the data */
++        size += 16 + (ULONG)GlobalSize(*phGlobal);
++    }
++
++    return size;
++}
++
++/******************************************************************************
++ *           HGLOBAL_UserMarshal64 (combase.@)
++ *
++ * Marshals an HGLOBAL into a buffer (NDR64).
++ *
++ * PARAMS
++ *  pFlags   [I] Flags. See notes.
++ *  pBuffer  [I] Buffer to marshal the HGLOBAL into.
++ *  phGlobal [I] HGLOBAL to marshal.
++ *
++ * RETURNS
++ *  The end of the marshaled data in the buffer.
++ *
++ * NOTES
++ *  This function is only intended to be called by the RPC runtime.
++ */
++unsigned char * __RPC_USER HGLOBAL_UserMarshal64(ULONG *pFlags, unsigned char *pBuffer, HGLOBAL *phGlobal)
++{
++    TRACE("%s, %p, &%p.\n", debugstr_user_flags(pFlags), pBuffer, *phGlobal);
++
++    ALIGN_POINTER(pBuffer, 7);
++
++    if ((*pFlags & 0xff) == MSHCTX_INPROC)
++    {
++        *(ULONG *)pBuffer = WDT_INPROC64_CALL;
++        pBuffer += sizeof(ULONG);
++        *(ULONG *)pBuffer = 0;
++        pBuffer += sizeof(ULONG);
++        *(ULONGLONG *)pBuffer = (ULONG_PTR)*phGlobal;
++        pBuffer += sizeof(ULONGLONG);
++        return pBuffer;
++    }
++
++    *(ULONG *)pBuffer = WDT_REMOTE_CALL;
++    pBuffer += sizeof(ULONG);
++    *(ULONG *)pBuffer = 0;
++    pBuffer += sizeof(ULONG);
++    *(ULONGLONG *)pBuffer = (ULONG_PTR)*phGlobal;
++    pBuffer += sizeof(ULONGLONG);
++
++    if (*phGlobal)
++    {
++        const unsigned char *memory;
++        SIZE_T size = GlobalSize(*phGlobal);
++
++        *(ULONGLONG *)pBuffer = size;
++        pBuffer += sizeof(ULONGLONG);
++        *(ULONG *)pBuffer = HandleToULong(*phGlobal);
++        pBuffer += sizeof(ULONG);
++        *(ULONG *)pBuffer = (ULONG)size;
++        pBuffer += sizeof(ULONG);
++
++        memory = GlobalLock(*phGlobal);
++        memcpy(pBuffer, memory, size);
++        pBuffer += size;
++        GlobalUnlock(*phGlobal);
++    }
++
++    return pBuffer;
++}
++
++/******************************************************************************
++ *           HGLOBAL_UserUnmarshal64 (combase.@)
++ *
++ * Unmarshals an HGLOBAL from a buffer (NDR64).
++ *
++ * PARAMS
++ *  pFlags   [I] Flags. See notes.
++ *  pBuffer  [I] Buffer to unmarshal the HGLOBAL from.
++ *  phGlobal [O] Address that receives the unmarshaled HGLOBAL.
++ *
++ * RETURNS
++ *  The end of the marshaled data in the buffer.
++ *
++ * NOTES
++ *  This function is only intended to be called by the RPC runtime.
++ */
++unsigned char * __RPC_USER HGLOBAL_UserUnmarshal64(ULONG *pFlags, unsigned char *pBuffer, HGLOBAL *phGlobal)
++{
++    ULONG fContext;
++
++    TRACE("%s, %p, &%p.\n", debugstr_user_flags(pFlags), pBuffer, *phGlobal);
++
++    ALIGN_POINTER(pBuffer, 7);
++
++    fContext = *(ULONG *)pBuffer;
++    pBuffer += 2 * sizeof(ULONG);
++
++    if (fContext == WDT_INPROC64_CALL)
++    {
++        *phGlobal = (HGLOBAL)(ULONG_PTR)*(ULONGLONG *)pBuffer;
++        pBuffer += sizeof(ULONGLONG);
++    }
++    else if (fContext == WDT_REMOTE_CALL)
++    {
++        ULONGLONG handle = *(ULONGLONG *)pBuffer;
++        pBuffer += sizeof(ULONGLONG);
++
++        if (handle)
++        {
++            ULONGLONG size;
++            ULONG handle4, size4;
++            void *memory;
++
++            size = *(ULONGLONG *)pBuffer;
++            pBuffer += sizeof(ULONGLONG);
++            handle4 = *(ULONG *)pBuffer;
++            pBuffer += sizeof(ULONG);
++            size4 = *(ULONG *)pBuffer;
++            pBuffer += sizeof(ULONG);
++            /* the handle and the size are sent twice; both copies must agree */
++            if (handle4 != (ULONG)handle || size4 != (ULONG)size || size > 0xffffffff)
++                RaiseException(RPC_X_BAD_STUB_DATA, 0, 0, NULL);
++
++            *phGlobal = GlobalAlloc(GMEM_MOVEABLE, (SIZE_T)size);
++            if (!*phGlobal)
++                RpcRaiseException(RPC_S_OUT_OF_MEMORY);
++            memory = GlobalLock(*phGlobal);
++            memcpy(memory, pBuffer, (SIZE_T)size);
++            pBuffer += size;
++            GlobalUnlock(*phGlobal);
++        }
++        else
++            *phGlobal = NULL;
++    }
++    else
++        RaiseException(RPC_S_INVALID_TAG, 0, 0, NULL);
++
++    return pBuffer;
++}
++
++/******************************************************************************
++ *           HGLOBAL_UserFree64 (combase.@)
++ *
++ * Frees an unmarshaled HGLOBAL (NDR64).
++ *
++ * PARAMS
++ *  pFlags   [I] Flags. See notes.
++ *  phGlobal [I] HGLOBAL to free.
++ *
++ * NOTES
++ *  This function is only intended to be called by the RPC runtime.
++ */
++void __RPC_USER HGLOBAL_UserFree64(ULONG *pFlags, HGLOBAL *phGlobal)
++{
++    TRACE("%s, &%p.\n", debugstr_user_flags(pFlags), *phGlobal);
++
++    if ((*pFlags & 0xff) != MSHCTX_INPROC && *phGlobal)
++        GlobalFree(*phGlobal);
++}
++
++/******************************************************************************
++ *           HPALETTE_UserSize64 (combase.@)
++ *
++ * Calculates the buffer size required to marshal a palette (NDR64).
++ *
++ * PARAMS
++ *  pFlags       [I] Flags. See notes.
++ *  StartingSize [I] Starting size of the buffer.
++ *  phPal        [I] Palette to size.
++ *
++ * RETURNS
++ *  The buffer size required to marshal a palette plus the starting size.
++ *
++ * NOTES
++ *  This function is only intended to be called by the RPC runtime.
++ */
++ULONG __RPC_USER HPALETTE_UserSize64(ULONG *pFlags, ULONG StartingSize, HPALETTE *phPal)
++{
++    ULONG size = StartingSize;
++    WORD count = 0;
++
++    TRACE("%s, %lu, %p.\n", debugstr_user_flags(pFlags), StartingSize, phPal);
++
++    ALIGN_LENGTH(size, 7);
++
++    if ((*pFlags & 0xff) == MSHCTX_INPROC)
++        return size + 16;
++
++    /* context, padding and handle */
++    size += 16;
++    if (*phPal)
++    {
++        /* for a palette GetObject returns the number of entries */
++        GetObjectW(*phPal, sizeof(count), &count);
++        /* entry count, palette version and entry count, then the entries */
++        size += 8 + 4 + count * sizeof(PALETTEENTRY);
++    }
++
++    return size;
++}
++
++/******************************************************************************
++ *           HPALETTE_UserMarshal64 (combase.@)
++ *
++ * Marshals a palette into a buffer (NDR64).
++ *
++ * PARAMS
++ *  pFlags   [I] Flags. See notes.
++ *  pBuffer  [I] Buffer to marshal the palette into.
++ *  phPal    [I] Palette to marshal.
++ *
++ * RETURNS
++ *  The end of the marshaled data in the buffer.
++ *
++ * NOTES
++ *  This function is only intended to be called by the RPC runtime.
++ */
++unsigned char * __RPC_USER HPALETTE_UserMarshal64(ULONG *pFlags, unsigned char *pBuffer, HPALETTE *phPal)
++{
++    WORD count = 0;
++
++    TRACE("%s, %p, &%p.\n", debugstr_user_flags(pFlags), pBuffer, *phPal);
++
++    ALIGN_POINTER(pBuffer, 7);
++
++    if ((*pFlags & 0xff) == MSHCTX_INPROC)
++    {
++        *(ULONG *)pBuffer = WDT_INPROC64_CALL;
++        pBuffer += sizeof(ULONG);
++        *(ULONG *)pBuffer = 0;
++        pBuffer += sizeof(ULONG);
++        *(ULONGLONG *)pBuffer = (ULONG_PTR)*phPal;
++        pBuffer += sizeof(ULONGLONG);
++        return pBuffer;
++    }
++
++    *(ULONG *)pBuffer = WDT_REMOTE_CALL;
++    pBuffer += sizeof(ULONG);
++    *(ULONG *)pBuffer = 0;
++    pBuffer += sizeof(ULONG);
++    *(ULONGLONG *)pBuffer = (ULONG_PTR)*phPal;
++    pBuffer += sizeof(ULONGLONG);
++
++    if (*phPal)
++    {
++        GetObjectW(*phPal, sizeof(count), &count);
++
++        *(ULONGLONG *)pBuffer = count;
++        pBuffer += sizeof(ULONGLONG);
++        /* LOGPALETTE version, the only one there is, then the entry count */
++        *(WORD *)pBuffer = 0x300;
++        pBuffer += sizeof(WORD);
++        *(WORD *)pBuffer = count;
++        pBuffer += sizeof(WORD);
++
++        GetPaletteEntries(*phPal, 0, count, (PALETTEENTRY *)pBuffer);
++        pBuffer += count * sizeof(PALETTEENTRY);
++    }
++
++    return pBuffer;
++}
++
++/******************************************************************************
++ *           HPALETTE_UserUnmarshal64 (combase.@)
++ *
++ * Unmarshals a palette from a buffer (NDR64).
++ *
++ * PARAMS
++ *  pFlags   [I] Flags. See notes.
++ *  pBuffer  [I] Buffer to unmarshal the palette from.
++ *  phPal    [O] Address that receives the unmarshaled palette.
++ *
++ * RETURNS
++ *  The end of the marshaled data in the buffer.
++ *
++ * NOTES
++ *  The temporary LOGPALETTE comes from the stub message allocator, as in
++ *  SNB_UserUnmarshal, so pFlags is a USER_MARSHAL_CB.
++ *  This function is only intended to be called by the RPC runtime.
++ */
++unsigned char * __RPC_USER HPALETTE_UserUnmarshal64(ULONG *pFlags, unsigned char *pBuffer, HPALETTE *phPal)
++{
++    USER_MARSHAL_CB *umcb = (USER_MARSHAL_CB *)pFlags;
++    ULONG fContext;
++
++    TRACE("%s, %p, &%p.\n", debugstr_user_flags(pFlags), pBuffer, *phPal);
++
++    ALIGN_POINTER(pBuffer, 7);
++
++    fContext = *(ULONG *)pBuffer;
++    pBuffer += 2 * sizeof(ULONG);
++
++    if (fContext == WDT_INPROC64_CALL)
++    {
++        *phPal = (HPALETTE)(ULONG_PTR)*(ULONGLONG *)pBuffer;
++        pBuffer += sizeof(ULONGLONG);
++    }
++    else if (fContext == WDT_REMOTE_CALL)
++    {
++        ULONGLONG handle = *(ULONGLONG *)pBuffer;
++        pBuffer += sizeof(ULONGLONG);
++
++        if (handle)
++        {
++            ULONGLONG count = *(ULONGLONG *)pBuffer;
++            const WORD version = *(WORD *)(pBuffer + 8);
++            const WORD entries = *(WORD *)(pBuffer + 10);
++            LOGPALETTE *logpal;
++            SIZE_T size;
++
++            pBuffer += 12;
++            if (count != entries)
++                RaiseException(RPC_X_BAD_STUB_DATA, 0, 0, NULL);
++
++            size = FIELD_OFFSET(LOGPALETTE, palPalEntry) + entries * sizeof(PALETTEENTRY);
++            logpal = umcb->pStubMsg->pfnAllocate(size);
++            logpal->palVersion = version;
++            logpal->palNumEntries = entries;
++            memcpy(logpal->palPalEntry, pBuffer, entries * sizeof(PALETTEENTRY));
++            pBuffer += entries * sizeof(PALETTEENTRY);
++
++            *phPal = CreatePalette(logpal);
++            umcb->pStubMsg->pfnFree(logpal);
++            if (!*phPal)
++                RpcRaiseException(RPC_S_OUT_OF_MEMORY);
++        }
++        else
++            *phPal = NULL;
++    }
++    else
++        RaiseException(RPC_S_INVALID_TAG, 0, 0, NULL);
++
++    return pBuffer;
++}
++
++/******************************************************************************
++ *           HPALETTE_UserFree64 (combase.@)
++ *
++ * Frees an unmarshaled palette (NDR64).
++ *
++ * PARAMS
++ *  pFlags   [I] Flags. See notes.
++ *  phPal    [I] Palette to free.
++ *
++ * NOTES
++ *  This function is only intended to be called by the RPC runtime.
++ */
++void __RPC_USER HPALETTE_UserFree64(ULONG *pFlags, HPALETTE *phPal)
++{
++    TRACE("%s, &%p.\n", debugstr_user_flags(pFlags), *phPal);
++
++    if ((*pFlags & 0xff) != MSHCTX_INPROC && *phPal)
++        DeleteObject(*phPal);
++}
++
+ /******************************************************************************
+  *           WdtpInterfacePointer_UserSize (combase.@)
+  *
+@@ -1135,3 +1951,28 @@ void __RPC_USER HSTRING_UserFree(ULONG *flags, HSTRING *str)
+     if (LOWORD(*flags) == MSHCTX_INPROC)
+         WindowsDeleteString(*str);
+ }
++
++/* The NDR64 HSTRING functions use the same wire format; they read the context from the low byte of the flags. */
++ULONG __RPC_USER HSTRING_UserSize64(ULONG *flags, ULONG size, HSTRING *str)
++{
++    ULONG context = *flags & 0xff;
++    return HSTRING_UserSize(&context, size, str);
++}
++
++BYTE * __RPC_USER HSTRING_UserMarshal64(ULONG *flags, BYTE *buf, HSTRING *str)
++{
++    ULONG context = *flags & 0xff;
++    return HSTRING_UserMarshal(&context, buf, str);
++}
++
++BYTE * __RPC_USER HSTRING_UserUnmarshal64(ULONG *flags, BYTE *buf, HSTRING *str)
++{
++    ULONG context = *flags & 0xff;
++    return HSTRING_UserUnmarshal(&context, buf, str);
++}
++
++void __RPC_USER HSTRING_UserFree64(ULONG *flags, HSTRING *str)
++{
++    ULONG context = *flags & 0xff;
++    HSTRING_UserFree(&context, str);
++}
+diff --git a/dlls/ole32/ole32.spec b/dlls/ole32/ole32.spec
+index 1db0141..4ce8084 100644
+--- a/dlls/ole32/ole32.spec
++++ b/dlls/ole32/ole32.spec
+@@ -1,8 +1,12 @@
+ @ stdcall BindMoniker(ptr long ptr ptr)
+ @ stdcall CLIPFORMAT_UserFree(ptr ptr) combase.CLIPFORMAT_UserFree
++@ stdcall -arch=win64 CLIPFORMAT_UserFree64(ptr ptr) combase.CLIPFORMAT_UserFree64
+ @ stdcall CLIPFORMAT_UserMarshal(ptr ptr ptr) combase.CLIPFORMAT_UserMarshal
++@ stdcall -arch=win64 CLIPFORMAT_UserMarshal64(ptr ptr ptr) combase.CLIPFORMAT_UserMarshal64
+ @ stdcall CLIPFORMAT_UserSize(ptr long ptr) combase.CLIPFORMAT_UserSize
++@ stdcall -arch=win64 CLIPFORMAT_UserSize64(ptr long ptr) combase.CLIPFORMAT_UserSize64
+ @ stdcall CLIPFORMAT_UserUnmarshal(ptr ptr ptr) combase.CLIPFORMAT_UserUnmarshal
++@ stdcall -arch=win64 CLIPFORMAT_UserUnmarshal64(ptr ptr ptr) combase.CLIPFORMAT_UserUnmarshal64
+ @ stdcall CLSIDFromProgID(wstr ptr) combase.CLSIDFromProgID
+ @ stdcall CLSIDFromProgIDEx(wstr ptr) combase.CLSIDFromProgIDEx
+ @ stdcall CLSIDFromString(wstr ptr) combase.CLSIDFromString
+@@ -127,37 +131,61 @@
+ @ stub GetHookInterface
+ @ stdcall GetRunningObjectTable(long ptr)
+ @ stdcall HACCEL_UserFree(ptr ptr) combase.HACCEL_UserFree
++@ stdcall -arch=win64 HACCEL_UserFree64(ptr ptr) combase.HACCEL_UserFree64
+ @ stdcall HACCEL_UserMarshal(ptr ptr ptr) combase.HACCEL_UserMarshal
++@ stdcall -arch=win64 HACCEL_UserMarshal64(ptr ptr ptr) combase.HACCEL_UserMarshal64
+ @ stdcall HACCEL_UserSize(ptr long ptr) combase.HACCEL_UserSize
++@ stdcall -arch=win64 HACCEL_UserSize64(ptr long ptr) combase.HACCEL_UserSize64
+ @ stdcall HACCEL_UserUnmarshal(ptr ptr ptr) combase.HACCEL_UserUnmarshal
++@ stdcall -arch=win64 HACCEL_UserUnmarshal64(ptr ptr ptr) combase.HACCEL_UserUnmarshal64
+ @ stdcall HBITMAP_UserFree(ptr ptr) combase.HBITMAP_UserFree
++@ stdcall -arch=win64 HBITMAP_UserFree64(ptr ptr) combase.HBITMAP_UserFree64
+ @ stdcall HBITMAP_UserMarshal(ptr ptr ptr) combase.HBITMAP_UserMarshal
++@ stdcall -arch=win64 HBITMAP_UserMarshal64(ptr ptr ptr) combase.HBITMAP_UserMarshal64
+ @ stdcall HBITMAP_UserSize(ptr long ptr) combase.HBITMAP_UserSize
++@ stdcall -arch=win64 HBITMAP_UserSize64(ptr long ptr) combase.HBITMAP_UserSize64
+ @ stdcall HBITMAP_UserUnmarshal(ptr ptr ptr) combase.HBITMAP_UserUnmarshal
++@ stdcall -arch=win64 HBITMAP_UserUnmarshal64(ptr ptr ptr) combase.HBITMAP_UserUnmarshal64
+ @ stdcall HBRUSH_UserFree(ptr ptr) combase.HBRUSH_UserFree
+ @ stdcall HBRUSH_UserMarshal(ptr ptr ptr) combase.HBRUSH_UserMarshal
+ @ stdcall HBRUSH_UserSize(ptr long ptr) combase.HBRUSH_UserSize
+ @ stdcall HBRUSH_UserUnmarshal(ptr ptr ptr) combase.HBRUSH_UserUnmarshal
+ @ stdcall HDC_UserFree(ptr ptr) combase.HDC_UserFree
++@ stdcall -arch=win64 HDC_UserFree64(ptr ptr) combase.HDC_UserFree64
+ @ stdcall HDC_UserMarshal(ptr ptr ptr) combase.HDC_UserMarshal
++@ stdcall -arch=win64 HDC_UserMarshal64(ptr ptr ptr) combase.HDC_UserMarshal64
+ @ stdcall HDC_UserSize(ptr long ptr) combase.HDC_UserSize
++@ stdcall -arch=win64 HDC_UserSize64(ptr long ptr) combase.HDC_UserSize64
+ @ stdcall HDC_UserUnmarshal(ptr ptr ptr) combase.HDC_UserUnmarshal
++@ stdcall -arch=win64 HDC_UserUnmarshal64(ptr ptr ptr) combase.HDC_UserUnmarshal64
+ @ stdcall HENHMETAFILE_UserFree(ptr ptr)
+ @ stdcall HENHMETAFILE_UserMarshal(ptr ptr ptr)
+ @ stdcall HENHMETAFILE_UserSize(ptr long ptr)
+ @ stdcall HENHMETAFILE_UserUnmarshal(ptr ptr ptr)
+ @ stdcall HGLOBAL_UserFree(ptr ptr) combase.HGLOBAL_UserFree
++@ stdcall -arch=win64 HGLOBAL_UserFree64(ptr ptr) combase.HGLOBAL_UserFree64
+ @ stdcall HGLOBAL_UserMarshal(ptr ptr ptr) combase.HGLOBAL_UserMarshal
++@ stdcall -arch=win64 HGLOBAL_UserMarshal64(ptr ptr ptr) combase.HGLOBAL_UserMarshal64
+ @ stdcall HGLOBAL_UserSize(ptr long ptr) combase.HGLOBAL_UserSize
++@ stdcall -arch=win64 HGLOBAL_UserSize64(ptr long ptr) combase.HGLOBAL_UserSize64
+ @ stdcall HGLOBAL_UserUnmarshal(ptr ptr ptr) combase.HGLOBAL_UserUnmarshal
++@ stdcall -arch=win64 HGLOBAL_UserUnmarshal64(ptr ptr ptr) combase.HGLOBAL_UserUnmarshal64
+ @ stdcall HICON_UserFree(ptr ptr) combase.HICON_UserFree
++@ stdcall -arch=win64 HICON_UserFree64(ptr ptr) combase.HICON_UserFree64
+ @ stdcall HICON_UserMarshal(ptr ptr ptr) combase.HICON_UserMarshal
++@ stdcall -arch=win64 HICON_UserMarshal64(ptr ptr ptr) combase.HICON_UserMarshal64
+ @ stdcall HICON_UserSize(ptr long ptr) combase.HICON_UserSize
++@ stdcall -arch=win64 HICON_UserSize64(ptr long ptr) combase.HICON_UserSize64
+ @ stdcall HICON_UserUnmarshal(ptr ptr ptr) combase.HICON_UserUnmarshal
++@ stdcall -arch=win64 HICON_UserUnmarshal64(ptr ptr ptr) combase.HICON_UserUnmarshal64
+ @ stdcall HMENU_UserFree(ptr ptr) combase.HMENU_UserFree
++@ stdcall -arch=win64 HMENU_UserFree64(ptr ptr) combase.HMENU_UserFree64
+ @ stdcall HMENU_UserMarshal(ptr ptr ptr) combase.HMENU_UserMarshal
++@ stdcall -arch=win64 HMENU_UserMarshal64(ptr ptr ptr) combase.HMENU_UserMarshal64
+ @ stdcall HMENU_UserSize(ptr long ptr) combase.HMENU_UserSize
++@ stdcall -arch=win64 HMENU_UserSize64(ptr long ptr) combase.HMENU_UserSize64
+ @ stdcall HMENU_UserUnmarshal(ptr ptr ptr) combase.HMENU_UserUnmarshal
++@ stdcall -arch=win64 HMENU_UserUnmarshal64(ptr ptr ptr) combase.HMENU_UserUnmarshal64
+ @ stdcall HMETAFILEPICT_UserFree(ptr ptr)
+ @ stdcall HMETAFILEPICT_UserMarshal(ptr ptr ptr)
+ @ stdcall HMETAFILEPICT_UserSize(ptr long ptr)
+@@ -167,13 +195,21 @@
+ @ stdcall HMETAFILE_UserSize(ptr long ptr)
+ @ stdcall HMETAFILE_UserUnmarshal(ptr ptr ptr)
+ @ stdcall HPALETTE_UserFree(ptr ptr) combase.HPALETTE_UserFree
++@ stdcall -arch=win64 HPALETTE_UserFree64(ptr ptr) combase.HPALETTE_UserFree64
+ @ stdcall HPALETTE_UserMarshal(ptr ptr ptr) combase.HPALETTE_UserMarshal
++@ stdcall -arch=win64 HPALETTE_UserMarshal64(ptr ptr ptr) combase.HPALETTE_UserMarshal64
+ @ stdcall HPALETTE_UserSize(ptr long ptr) combase.HPALETTE_UserSize
++@ stdcall -arch=win64 HPALETTE_UserSize64(ptr long ptr) combase.HPALETTE_UserSize64
+ @ stdcall HPALETTE_UserUnmarshal(ptr ptr ptr) combase.HPALETTE_UserUnmarshal
++@ stdcall -arch=win64 HPALETTE_UserUnmarshal64(ptr ptr ptr) combase.HPALETTE_UserUnmarshal64
+ @ stdcall HWND_UserFree(ptr ptr) combase.HWND_UserFree
++@ stdcall -arch=win64 HWND_UserFree64(ptr ptr) combase.HWND_UserFree64
+ @ stdcall HWND_UserMarshal(ptr ptr ptr) combase.HWND_UserMarshal
++@ stdcall -arch=win64 HWND_UserMarshal64(ptr ptr ptr) combase.HWND_UserMarshal64
+ @ stdcall HWND_UserSize(ptr long ptr) combase.HWND_UserSize
++@ stdcall -arch=win64 HWND_UserSize64(ptr long ptr) combase.HWND_UserSize64
+ @ stdcall HWND_UserUnmarshal(ptr ptr ptr) combase.HWND_UserUnmarshal
++@ stdcall -arch=win64 HWND_UserUnmarshal64(ptr ptr ptr) combase.HWND_UserUnmarshal64
+ @ stdcall IIDFromString(wstr ptr) combase.IIDFromString
+ @ stub I_RemoteMain
+ @ stdcall IsAccelerator(long long ptr ptr)
+@@ -257,9 +293,13 @@
+ @ stdcall RevokeDragDrop(long)
+ @ stdcall RoGetAgileReference(long ptr ptr ptr) combase.RoGetAgileReference
+ @ stdcall SNB_UserFree(ptr ptr)
++@ stdcall -arch=win64 SNB_UserFree64(ptr ptr)
+ @ stdcall SNB_UserMarshal(ptr ptr ptr)
++@ stdcall -arch=win64 SNB_UserMarshal64(ptr ptr ptr)
+ @ stdcall SNB_UserSize(ptr long ptr)
++@ stdcall -arch=win64 SNB_UserSize64(ptr long ptr)
+ @ stdcall SNB_UserUnmarshal(ptr ptr ptr)
++@ stdcall -arch=win64 SNB_UserUnmarshal64(ptr ptr ptr)
+ @ stdcall STGMEDIUM_UserFree(ptr ptr)
+ @ stdcall STGMEDIUM_UserMarshal(ptr ptr ptr)
+ @ stdcall STGMEDIUM_UserSize(ptr long ptr)
+diff --git a/dlls/ole32/usrmarshal.c b/dlls/ole32/usrmarshal.c
+index 5744270..de01dec 100644
+--- a/dlls/ole32/usrmarshal.c
++++ b/dlls/ole32/usrmarshal.c
+@@ -1249,6 +1249,194 @@ void __RPC_USER SNB_UserFree(ULONG *pFlags, SNB *pSnb)
+         umcb->pStubMsg->pfnFree(*pSnb);
+ }
+ 
++struct SNB_wire64 {
++    ULONGLONG charcnt;
++    ULONG strcnt;
++    ULONG datalen;
++    WCHAR data[1];
++};
++
++/******************************************************************************
++ *           SNB_UserSize64 (ole32.@)
++ *
++ * Calculates the buffer size required to marshal an SNB (NDR64).
++ *
++ * PARAMS
++ *  pFlags       [I] Flags. See notes.
++ *  StartingSize [I] Starting size of the buffer.
++ *  pSnb         [I] SNB to size.
++ *
++ * RETURNS
++ *  The buffer size required to marshal an SNB plus the starting size.
++ *
++ * NOTES
++ *  This function is only intended to be called by the RPC runtime.
++ */
++ULONG __RPC_USER SNB_UserSize64(ULONG *pFlags, ULONG StartingSize, SNB *pSnb)
++{
++    ULONG size = StartingSize;
++
++    TRACE("%s, %lu, %p.\n", debugstr_user_flags(pFlags), StartingSize, pSnb);
++
++    ALIGN_LENGTH(size, 7);
++
++    /* character count (8 bytes), string count and data length, then the data */
++    size += offsetof(struct SNB_wire64, data);
++
++    if (*pSnb)
++    {
++        WCHAR **ptrW = *pSnb;
++
++        while (*ptrW)
++        {
++            size += (lstrlenW(*ptrW) + 1)*sizeof(WCHAR);
++            ptrW++;
++        }
++    }
++
++    return size;
++}
++
++/******************************************************************************
++ *           SNB_UserMarshal64 (ole32.@)
++ *
++ * Marshals an SNB into a buffer (NDR64).
++ *
++ * PARAMS
++ *  pFlags   [I] Flags. See notes.
++ *  pBuffer  [I] Buffer to marshal the SNB into.
++ *  pSnb     [I] SNB to marshal.
++ *
++ * RETURNS
++ *  The end of the marshaled data in the buffer.
++ *
++ * NOTES
++ *  This function is only intended to be called by the RPC runtime.
++ */
++unsigned char * __RPC_USER SNB_UserMarshal64(ULONG *pFlags, unsigned char *pBuffer, SNB *pSnb)
++{
++    struct SNB_wire64 *wire;
++    ULONG size;
++
++    TRACE("(%s, %p, %p)\n", debugstr_user_flags(pFlags), pBuffer, pSnb);
++
++    ALIGN_POINTER(pBuffer, 7);
++
++    wire = (struct SNB_wire64*)pBuffer;
++    wire->charcnt = wire->strcnt = 0;
++    size = offsetof(struct SNB_wire64, data);
++
++    if (*pSnb)
++    {
++        WCHAR **ptrW = *pSnb;
++        WCHAR *dataW = wire->data;
++
++        while (*ptrW)
++        {
++            ULONG len = lstrlenW(*ptrW) + 1;
++
++            wire->strcnt++;
++            wire->charcnt += len;
++            memcpy(dataW, *ptrW, len*sizeof(WCHAR));
++            dataW += len;
++
++            size += len*sizeof(WCHAR);
++            ptrW++;
++        }
++    }
++
++    wire->datalen = (ULONG)wire->charcnt;
++    return pBuffer + size;
++}
++
++/******************************************************************************
++ *           SNB_UserUnmarshal64 (ole32.@)
++ *
++ * Unmarshals an SNB from a buffer (NDR64).
++ *
++ * PARAMS
++ *  pFlags   [I] Flags. See notes.
++ *  pBuffer  [I] Buffer to unmarshal the SNB from.
++ *  pSnb     [O] Address that receives the unmarshaled SNB.
++ *
++ * RETURNS
++ *  The end of the marshaled data in the buffer.
++ *
++ * NOTES
++ *  The memory comes from the stub message allocator, so pFlags is a
++ *  USER_MARSHAL_CB.
++ *  This function is only intended to be called by the RPC runtime.
++ */
++unsigned char * __RPC_USER SNB_UserUnmarshal64(ULONG *pFlags, unsigned char *pBuffer, SNB *pSnb)
++{
++    USER_MARSHAL_CB *umcb = (USER_MARSHAL_CB*)pFlags;
++    struct SNB_wire64 *wire;
++
++    TRACE("(%s, %p, %p)\n", debugstr_user_flags(pFlags), pBuffer, pSnb);
++
++    ALIGN_POINTER(pBuffer, 7);
++    wire = (struct SNB_wire64*)pBuffer;
++
++    if (*pSnb)
++        umcb->pStubMsg->pfnFree(*pSnb);
++
++    if (wire->datalen == 0)
++        *pSnb = NULL;
++    else
++    {
++        const WCHAR *end = wire->data + wire->datalen;
++        WCHAR *src = wire->data, *dest;
++        WCHAR **ptrW;
++        ULONG i;
++
++        if (wire->strcnt > wire->datalen)
++            RaiseException(RPC_X_BAD_STUB_DATA, 0, 0, NULL);
++
++        ptrW = *pSnb = umcb->pStubMsg->pfnAllocate((wire->strcnt+1)*sizeof(WCHAR*) + wire->datalen*sizeof(WCHAR));
++        dest = (WCHAR*)(*pSnb + wire->strcnt + 1);
++
++        for (i = 0; i < wire->strcnt; i++)
++        {
++            ULONG len = 0;
++
++            /* every string must end inside the data */
++            while (src + len < end && src[len])
++                len++;
++            if (src + len >= end)
++                RaiseException(RPC_X_BAD_STUB_DATA, 0, 0, NULL);
++
++            memcpy(dest, src, (len + 1)*sizeof(WCHAR));
++            *ptrW = dest;
++            src += len + 1;
++            dest += len + 1;
++            ptrW++;
++        }
++        *ptrW = NULL;
++    }
++
++    return pBuffer + offsetof(struct SNB_wire64, data) + wire->datalen*sizeof(WCHAR);
++}
++
++/******************************************************************************
++ *           SNB_UserFree64 (ole32.@)
++ *
++ * Frees an unmarshaled SNB (NDR64).
++ *
++ * PARAMS
++ *  pFlags   [I] Flags. See notes.
++ *  pSnb     [I] SNB to free.
++ *
++ * NOTES
++ *  This function is only intended to be called by the RPC runtime.
++ */
++void __RPC_USER SNB_UserFree64(ULONG *pFlags, SNB *pSnb)
++{
++    USER_MARSHAL_CB *umcb = (USER_MARSHAL_CB*)pFlags;
++    TRACE("(%p)\n", pSnb);
++    if (*pSnb)
++        umcb->pStubMsg->pfnFree(*pSnb);
++}
++
+ /* call_as/local stubs for unknwn.idl */
+ 
+ HRESULT CALLBACK IClassFactory_CreateInstance_Proxy(

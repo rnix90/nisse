@@ -1,0 +1,185 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: user32: Touch targets, and questions about pointer devices.
+
+How near a touch is to a rectangle, packed as the window procedure returns it, with the score Windows gives: half the width of the target, at most 20, and the distance. Questions about a pointer device fail as they do on a Windows without one. Polygons and the settings for touch feedback are not there yet.
+
+Test: probes/gaps/r2_pointer.c, probes/gaps/r2_prox_b.c, with the answers of Windows.
+---
+diff --git a/dlls/user32/misc.c b/dlls/user32/misc.c
+index 0fa04b8..d7147d8 100644
+--- a/dlls/user32/misc.c
++++ b/dlls/user32/misc.c
+@@ -484,6 +484,35 @@ BOOL WINAPI GetPointerDevices(UINT32 *device_count, POINTER_DEVICE_INFO *devices
+     return TRUE;
+ }
+ 
++/**********************************************************************
++ * GetPointerDevice [USER32.@]
++ */
++BOOL WINAPI GetPointerDevice(HANDLE device, POINTER_DEVICE_INFO *info)
++{
++    TRACE("(%p,%p)\n", device, info);
++
++    if (!device)
++    {
++        SetLastError(ERROR_INVALID_PARAMETER);
++        return FALSE;
++    }
++    /* No pointer device is registered, so no handle names one. */
++    SetLastError(ERROR_INVALID_HANDLE);
++    return FALSE;
++}
++
++/**********************************************************************
++ * GetPointerInputTransform [USER32.@]
++ */
++BOOL WINAPI GetPointerInputTransform(UINT32 pointer_id, UINT32 history_count, INPUT_TRANSFORM *transform)
++{
++    TRACE("(%u,%u,%p)\n", pointer_id, history_count, transform);
++
++    /* No pointer transform is kept here, so the call fails as Windows does for the ids and counts tested. */
++    SetLastError(ERROR_INVALID_PARAMETER);
++    return FALSE;
++}
++
+ /**********************************************************************
+  * RegisterTouchHitTestingWindow [USER32.@]
+  */
+@@ -500,9 +529,82 @@ BOOL WINAPI EvaluateProximityToRect(const RECT *box,
+                                     const TOUCH_HIT_TESTING_INPUT *input,
+                                     TOUCH_HIT_TESTING_PROXIMITY_EVALUATION *proximity)
+ {
+-    FIXME("(%p,%p,%p): stub\n", box, input, proximity);
+-    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
+-    return FALSE;
++    const RECT *contact, *non_occluded;
++    LONG x, y, left, top, ov_left, ov_top, ov_right, ov_bottom;
++    LONGLONG right, bottom, dx, dy, dist, base;
++
++    TRACE("(%p,%p,%p)\n", box, input, proximity);
++
++    if (!box || !input || !proximity)
++    {
++        SetLastError(ERROR_BAD_ARGUMENTS);
++        return FALSE;
++    }
++
++    contact = &input->boundingBox;
++    non_occluded = &input->nonOccludedBoundingBox;
++    x = input->point.x;
++    y = input->point.y;
++
++    /* The touch point must lie in the contact's box, edges included. */
++    if (x < contact->left || x > contact->right || y < contact->top || y > contact->bottom)
++    {
++        SetLastError(ERROR_BAD_ARGUMENTS);
++        return FALSE;
++    }
++    /* The non-occluded box must lie inside the contact's box. */
++    if (non_occluded->left < contact->left || non_occluded->right > contact->right ||
++        non_occluded->top < contact->top || non_occluded->bottom > contact->bottom)
++    {
++        SetLastError(ERROR_BAD_ARGUMENTS);
++        return FALSE;
++    }
++
++    /* A box with no area cannot be a target. */
++    if (((LONGLONG)box->right - box->left) * ((LONGLONG)box->bottom - box->top) == 0)
++    {
++        proximity->score = 4095;
++        proximity->adjustedPoint = input->point;
++        return TRUE;
++    }
++
++    /* A point inside the box is a direct hit: no change. */
++    if (x >= box->left && x < box->right && y >= box->top && y < box->bottom)
++    {
++        proximity->score = 0;
++        proximity->adjustedPoint = input->point;
++        return TRUE;
++    }
++
++    /* A non-occluded box that does not overlap the box is the farthest target. */
++    ov_left = non_occluded->left > box->left ? non_occluded->left : box->left;
++    ov_right = non_occluded->right < box->right ? non_occluded->right : box->right;
++    ov_top = non_occluded->top > box->top ? non_occluded->top : box->top;
++    ov_bottom = non_occluded->bottom < box->bottom ? non_occluded->bottom : box->bottom;
++    if (ov_left >= ov_right || ov_top >= ov_bottom)
++    {
++        proximity->score = 4094;
++        proximity->adjustedPoint = input->point;
++        return TRUE;
++    }
++
++    /* Otherwise move the point to the nearest pixel inside the box and score by the distance moved. */
++    left = box->left;
++    top = box->top;
++    right = (LONGLONG)box->right - 1;
++    bottom = (LONGLONG)box->bottom - 1;
++    proximity->adjustedPoint.x = (LONG)(x < left ? left : (x > right ? right : x));
++    proximity->adjustedPoint.y = (LONG)(y < top ? top : (y > bottom ? bottom : y));
++
++    dx = (LONGLONG)proximity->adjustedPoint.x - x;
++    dy = (LONGLONG)proximity->adjustedPoint.y - y;
++    dist = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
++    /* A miss costs half the width of the box, at most 20, on top of the distance. */
++    base = ((LONGLONG)box->right - box->left) / 2;
++    if (base > 20) base = 20;
++    /* Scores stop at 4093: 4094 means no overlap and 4095 no area. */
++    proximity->score = base + dist > 4093 ? 4093 : (UINT16)(base + dist);
++    return TRUE;
+ }
+ 
+ /**********************************************************************
+@@ -511,9 +613,26 @@ BOOL WINAPI EvaluateProximityToRect(const RECT *box,
+ LRESULT WINAPI PackTouchHitTestingProximityEvaluation(const TOUCH_HIT_TESTING_INPUT *input,
+                                                       const TOUCH_HIT_TESTING_PROXIMITY_EVALUATION *proximity)
+ {
+-    FIXME("(%p,%p): stub\n", input, proximity);
+-    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
+-    return 0;
++    LONGLONG dx, dy;
++    UINT32 packed;
++
++    TRACE("(%p,%p)\n", input, proximity);
++
++    if (!input || !proximity)
++    {
++        SetLastError(ERROR_INVALID_PARAMETER);
++        return 0;
++    }
++
++    /* The score takes 12 bits; each offset from the touch point takes 10 signed bits,
++     * but Windows accepts only offsets from -510 to 510. */
++    dx = (LONGLONG)proximity->adjustedPoint.x - input->point.x;
++    dy = (LONGLONG)proximity->adjustedPoint.y - input->point.y;
++    if (proximity->score > 0xFFF || dx < -510 || dx > 510 || dy < -510 || dy > 510)
++        return (LRESULT)(ULONG_PTR)0xFFF00000;
++
++    packed = ((UINT32)proximity->score << 20) | (((UINT32)dx & 0x3FF) << 10) | ((UINT32)dy & 0x3FF);
++    return (LRESULT)(INT32)packed;
+ }
+ 
+ BOOL WINAPI GetPointerInfo(UINT32 id, POINTER_INFO *info)
+diff --git a/dlls/user32/user32.spec b/dlls/user32/user32.spec
+index f38edd4..841dd4b 100644
+--- a/dlls/user32/user32.spec
++++ b/dlls/user32/user32.spec
+@@ -625,7 +625,7 @@
+ @ stdcall GetParent(long)
+ @ stdcall GetPhysicalCursorPos(ptr)
+ # @ stub GetPointerCursorId
+-# @ stub GetPointerDevice
++@ stdcall GetPointerDevice(ptr ptr)
+ # @ stub GetPointerDeviceCursors
+ # @ stub GetPointerDeviceInputSpace
+ # @ stub GetPointerDeviceOrientation
+@@ -641,7 +641,7 @@
+ @ stdcall GetPointerFrameTouchInfoHistory(long ptr ptr ptr)
+ @ stdcall GetPointerInfo(long ptr)
+ @ stdcall GetPointerInfoHistory(long ptr ptr)
+-# @ stub GetPointerInputTransform
++@ stdcall GetPointerInputTransform(long long ptr)
+ @ stdcall GetPointerPenInfo(long ptr)
+ @ stdcall GetPointerPenInfoHistory(long ptr ptr)
+ @ stdcall GetPointerTouchInfo(long ptr)

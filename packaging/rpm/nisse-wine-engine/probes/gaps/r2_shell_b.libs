@@ -1,0 +1,1 @@
+-ladvapi32 -lole32 -luser32 -luuid

@@ -1,0 +1,91 @@
+HWND_UserSize64: by start: 8 12 12 12 12 16 16 16 20 24 28; flags 0x10: 8; null object: 8
+HWND_UserSize64: low word: 256 differ, exception 0x6c5, low {0x02} high {many}
+HWND_UserMarshal64: wire: 57 64 74 48 <handle4>
+HWND_UserMarshal64: 0x0: 8 bytes; 0x10: 8 bytes; 0x2: size exc 0x6c5
+HWND_UserUnmarshal64: returned offset 8, same length: yes, value equal to original: yes
+HWND_UserUnmarshal64: context 0..0xffff: 65536 exc 0x6c5, 0 value, 0 same
+HWND_UserFree64: returned, window still there
+HWND_UserFree64: null output: returned
+CLIPFORMAT_UserSize64: by start: 12 20 20 20 20 20 20 20 28 28 36; flags 0x10: 12; null object: 12
+CLIPFORMAT_UserMarshal64: wire: 57 64 74 48 00 00 00 00 01 00 00 00
+CLIPFORMAT_UserMarshal64: 0x0: 12 bytes; 0x10: 12 bytes; 0x2: 12 bytes
+CLIPFORMAT_UserUnmarshal64: returned offset 12, same length: yes, value equal to original: yes
+CLIPFORMAT_UserUnmarshal64: value: clipboard format 1
+CLIPFORMAT_UserFree64: returned
+CLIPFORMAT_UserFree64: null output: returned
+HBITMAP_UserSize64: by start: 56 64 64 64 64 64 64 64 72 72 80; flags 0x10: 56; null object: 16
+HBITMAP_UserSize64: low word: 256 differ, size 16, low {0x03} high {many}
+HBITMAP_UserMarshal64: wire (first 32 bytes): 57 64 74 52 00 00 00 00 <handle8> 08 00 00 00 00 00 00 00 00 00 00 00 04 00 00 00
+HBITMAP_UserMarshal64: 0x0: 56 bytes; 0x10: 56 bytes; 0x2: 56 bytes
+HBITMAP_UserUnmarshal64: returned offset 56, same length: yes, value equal to original: no
+HBITMAP_UserUnmarshal64: context 0..0xffff: 65536 exc 0x6c5, 0 value, 0 same
+HBITMAP_UserFree64: returned
+HBITMAP_UserFree64: null output: returned
+HDC_UserSize64: by start: 8 12 12 12 12 16 16 16 20 24 28; flags 0x10: 8; null object: 8
+HDC_UserSize64: low word: 256 differ, exception 0x6c5, low {0x02} high {many}
+HDC_UserMarshal64: wire: 57 64 74 48 <handle4>
+HDC_UserMarshal64: 0x0: 8 bytes; 0x10: 8 bytes; 0x2: size exc 0x6c5
+HDC_UserUnmarshal64: returned offset 8, same length: yes, value equal to original: yes
+HDC_UserUnmarshal64: context 0..0xffff: 65536 exc 0x6c5, 0 value, 0 same
+HDC_UserFree64: returned
+HDC_UserFree64: null output: returned
+HGLOBAL_UserSize64: by start: 48 56 56 56 56 56 56 56 64 64 72; flags 0x10: 48; null object: 16
+HGLOBAL_UserSize64: low word: 256 differ, size 16, low {0x03} high {many}
+HGLOBAL_UserMarshal64: wire (first 32 bytes): 57 64 74 52 00 00 00 00 <handle8> 10 00 00 00 00 00 00 00 <handle4> 10 00 00 00
+HGLOBAL_UserMarshal64: 0x0: 48 bytes; 0x10: 48 bytes; 0x2: 48 bytes
+HGLOBAL_UserUnmarshal64: returned offset 48, same length: yes, value equal to original: yes
+HGLOBAL_UserUnmarshal64: value: size 16, bytes 01 04 07 0a 0d 10 13 16 19 1c 1f 22 25 28 2b 2e
+HGLOBAL_UserFree64: returned
+HGLOBAL_UserFree64: null output: returned
+HICON_UserSize64: by start: 8 12 12 12 12 16 16 16 20 24 28; flags 0x10: 8; null object: 8
+HICON_UserSize64: low word: 256 differ, exception 0x6c5, low {0x02} high {many}
+HICON_UserMarshal64: wire: 57 64 74 48 <handle4>
+HICON_UserMarshal64: 0x0: 8 bytes; 0x10: 8 bytes; 0x2: size exc 0x6c5
+HICON_UserUnmarshal64: returned offset 8, same length: yes, value equal to original: yes
+HICON_UserUnmarshal64: context 0..0xffff: 65536 exc 0x6c5, 0 value, 0 same
+HICON_UserFree64: returned
+HICON_UserFree64: null output: returned
+HMENU_UserSize64: by start: 8 12 12 12 12 16 16 16 20 24 28; flags 0x10: 8; null object: 8
+HMENU_UserSize64: low word: 256 differ, exception 0x6c5, low {0x02} high {many}
+HMENU_UserMarshal64: wire: 57 64 74 48 <handle4>
+HMENU_UserMarshal64: 0x0: 8 bytes; 0x10: 8 bytes; 0x2: size exc 0x6c5
+HMENU_UserUnmarshal64: returned offset 8, same length: yes, value equal to original: yes
+HMENU_UserUnmarshal64: context 0..0xffff: 65536 exc 0x6c5, 0 value, 0 same
+HMENU_UserFree64: returned
+HMENU_UserFree64: null output: returned
+HACCEL_UserSize64: by start: 8 12 12 12 12 16 16 16 20 24 28; flags 0x10: 8; null object: 8
+HACCEL_UserSize64: low word: 256 differ, exception 0x6c5, low {0x02} high {many}
+HACCEL_UserMarshal64: wire: 57 64 74 48 <handle4>
+HACCEL_UserMarshal64: 0x0: 8 bytes; 0x10: 8 bytes; 0x2: size exc 0x6c5
+HACCEL_UserUnmarshal64: returned offset 8, same length: yes, value equal to original: yes
+HACCEL_UserUnmarshal64: context 0..0xffff: 65536 exc 0x6c5, 0 value, 0 same
+HACCEL_UserFree64: returned
+HACCEL_UserFree64: null output: returned
+HPALETTE_UserSize64: by start: 36 44 44 44 44 44 44 44 52 52 60; flags 0x10: 36; null object: 16
+HPALETTE_UserSize64: low word: 256 differ, size 16, low {0x03} high {many}
+HPALETTE_UserMarshal64: wire (first 32 bytes): 57 64 74 52 00 00 00 00 <handle8> 02 00 00 00 00 00 00 00 00 03 02 00 01 02 03 00
+HPALETTE_UserMarshal64: 0x0: 36 bytes; 0x10: 36 bytes; 0x2: 36 bytes
+HPALETTE_UserUnmarshal64: exception 0xc0000005
+HPALETTE_UserUnmarshal64: context 0..0xffff: 65536 exc 0x6c5, 0 value, 0 same
+HPALETTE_UserFree64: null output: returned
+STGMEDIUM_UserSize64: by start: 72 80 80 80 80 80 80 80 88 88 96; flags 0x10: 72; null object: 16
+STGMEDIUM_UserSize64: low word: 128 differ, size 40, low {0x03} high {many}
+STGMEDIUM_UserMarshal64: wire (first 32 bytes): 01 00 00 00 00 00 00 00 <handle8> 00 00 00 00 00 00 00 00 57 64 74 52 00 00 00 00
+STGMEDIUM_UserMarshal64: 0x0: 72 bytes; 0x10: 72 bytes; 0x2: 72 bytes
+STGMEDIUM_UserUnmarshal64: returned offset 72, same length: yes, value equal to original: yes
+STGMEDIUM_UserUnmarshal64: value: tymed 1, hGlobal non-null
+STGMEDIUM_UserFree64: returned
+STGMEDIUM_UserFree64: null output: returned
+STGMEDIUM_UserSize64: tymed: 1 differ, size 16, low {0x00} high {0x00}
+STGMEDIUM_UserSize64: tymed: 1 differ, size 60, low {0x02} high {0x00}
+STGMEDIUM_UserSize64: tymed: 11 differ, exception 0x80040069, low {0x03,0x05,0x06,0x07,0x09,0x0a,0x0b,0x0c,0x0d,0x0e,0x0f} high {0x00}
+STGMEDIUM_UserSize64: tymed: 2 differ, exception 0xc0000005, low {0x04,0x08} high {0x00}
+SNB_UserSize64: by start: 30 38 38 38 38 38 38 38 46 46 54; flags 0x10: 30; null object: 16
+SNB_UserMarshal64: wire: 07 00 00 00 00 00 00 00 02 00 00 00 07 00 00 00 61 00 62 00 00 00 63 00 64 00 65 00 00 00
+SNB_UserMarshal64: 0x0: 30 bytes; 0x10: 30 bytes; 0x2: 30 bytes
+SNB_UserUnmarshal64: exception 0xc0000005
+SNB_UserFree64: null output: returned
+HSTRING_UserSize64: by start: 14 22 22 22 22 22 22 22 30 30 38; flags 0x10: 14; null object: 8
+HSTRING_UserSize64: low word: 256 differ, size 16, low {0x03} high {many}
+HSTRING_UserMarshal64: 0x0: exc 0x8007000e; 0x10: exc 0x8007000e; 0x2: exc 0x6c5
+HSTRING_UserFree64: null output: returned

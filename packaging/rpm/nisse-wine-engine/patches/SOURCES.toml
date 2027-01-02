@@ -989,3 +989,168 @@ needed_by = "programs of the gap fill (N-927u)"
 test = "probes/gaps/r1_mfbuf.c"
 engines = ["wine", "proton"]
 reviewed = "2027-01-01"
+
+[[patch]]
+file = "0109-user32-touch-targets.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs with touch support ask these questions for every press."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r2_pointer.c, probes/gaps/r2_prox_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0110-advapi32-predefined-cache.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Services that act for several users call it at the start."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r2_regtx.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0111-combase-marshal-64.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "64-bit programs with interfaces of their own import them and did not start without them."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r2_hwnd64.c, probes/gaps/r2_hwnd64_b.c, probes/gaps/r2_marsh_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0112-tdh-format-property.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Logging and diagnosis programs show their events with it."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r2_tdh.c, probes/gaps/r2_tdh_b.c, probes/gaps/r2_tdhmap_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0113-hid-usage-difference.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs for keyboards and game controllers compare reports with it."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r2_color2_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0114-urlmon-uri-and-media-types.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Mail programs and browsers build addresses out of bytes."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r2_uri.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0115-combase-activation-factories.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Windows Runtime programs that serve classes to others, and debuggers, need them."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r1_cofact.c, probes/gaps/r1_cofact_b.c, probes/gaps/r2_rerr_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0116-ucrtbase-small-functions.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs built with newer compilers import them and ended where they were missing."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r2_crt2_b.c, probes/gaps/r2_crt3_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0117-httpapi-queues.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs with a small web server of their own stop it this way."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r2_http.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0118-shell32-associations-and-folders.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Mail programs, sync programs that move the folder for documents, and shell extensions use them."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r2_shell.c, probes/gaps/r2_shell_b.c, probes/gaps/r2_assoc_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0119-rstrtmgr-sessions.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Installers open a session, set filters and read them again."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r2_mf.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0120-ntdsapi-names.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs for company networks take names of users and computers apart."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r2_net2_b.c, probes/gaps/r2_net3_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0121-wininet-cookies-2.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs that share their sign-in with the browser of Windows read cookies this way."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r2_wininet.c, probes/gaps/r2_wininet_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0122-wineboot-one-service-manager.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Found with the test for HTTP queues: the first programs in a new Windows folder could not start a driver for some seconds. Plain Wine does the same."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r2_http.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0123-server-terminate-own-job.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Found while the tests of the gap fill ran: wineserver crashed when wineboot -k ended the program that had started it. Wine's newest source does the same."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/m_jobkill_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"

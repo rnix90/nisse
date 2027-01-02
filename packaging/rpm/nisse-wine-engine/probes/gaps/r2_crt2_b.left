@@ -1,0 +1,4 @@
+_libm_sse2_sin_precise
+_libm_sse2_cos_precise
+_libm_sse2_tan_precise
+_o__strerror_s

@@ -1,0 +1,513 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: urlmon, iertutil, shlwapi: Addresses in other code pages, media types of a bind context, and StrChrNIW.
+
+An address in bytes becomes a URI, with the code page for each of its parts, and the classes a program registers for media types are kept and found. The encoding of bytes that are written with percent signs is not used yet.
+
+Test: probes/gaps/r2_uri.c, with the answers of Windows.
+---
+diff --git a/dlls/iertutil/iertutil.spec b/dlls/iertutil/iertutil.spec
+index b156844..d8f2869 100644
+--- a/dlls/iertutil/iertutil.spec
++++ b/dlls/iertutil/iertutil.spec
+@@ -1,5 +1,6 @@
+ @ stdcall CreateIUriBuilder(ptr long long ptr)
+ @ stdcall CreateUri(wstr long long ptr)
++@ stdcall CreateUriFromMultiByteString(str long long long ptr ptr)
+ @ stdcall CreateUriWithFragment(wstr wstr long long ptr)
+ @ stdcall -private DllCanUnloadNow()
+ @ stdcall -private DllGetActivationFactory(ptr ptr)
+diff --git a/dlls/iertutil/uri.c b/dlls/iertutil/uri.c
+index 696e438..75f8835 100644
+--- a/dlls/iertutil/uri.c
++++ b/dlls/iertutil/uri.c
+@@ -5651,6 +5651,163 @@ HRESULT WINAPI CreateUri(LPCWSTR pwzURI, DWORD dwFlags, DWORD_PTR dwReserved, IU
+     return S_OK;
+ }
+ 
++/* Tells whether a code page is double-byte, i.e. has lead bytes. */
++static BOOL is_dbcs_codepage(UINT codepage)
++{
++    CPINFO info;
++
++    return GetCPInfo(codepage, &info) && info.LeadByte[0];
++}
++
++/* Tells whether at most one of the flags in mask is set in flags. */
++static BOOL at_most_one_flag(DWORD flags, DWORD mask)
++{
++    DWORD bits = flags & mask;
++
++    return !(bits & (bits - 1));
++}
++
++/* Tells whether c is one of the characters in set. */
++static BOOL char_in_set(char c, const char *set)
++{
++    for(; *set; set++)
++        if(*set == c)
++            return TRUE;
++    return FALSE;
++}
++
++/* Converts bytes start to end of an ANSI URI into dst, which has room for
++ * end - start characters. Bytes that are not valid in codepage are converted
++ * with the ANSI code page. Returns the number of characters written. */
++static size_t convert_uri_part(const char *src, size_t start, size_t end, UINT codepage, WCHAR *dst)
++{
++    int len = end - start, ret;
++
++    if(!len)
++        return 0;
++
++    ret = MultiByteToWideChar(codepage, MB_ERR_INVALID_CHARS, src + start, len, dst, len);
++    if(!ret)
++        ret = MultiByteToWideChar(CP_ACP, 0, src + start, len, dst, len);
++    return ret;
++}
++
++/***********************************************************************
++ *           CreateUriFromMultiByteString (iertutil.@)
++ *
++ * Creates a new IUri from an ANSI URI whose parts are encoded as
++ * dwEncodingFlags says. The URI is converted to UTF-16 and passed to
++ * CreateUri.
++ *
++ * PARAMS
++ *  pszANSIInputUri [I] The ANSI URI to parse and canonicalize.
++ *  dwEncodingFlags [I] Uri_ENCODING_* flags for the user info, host, path, query and fragment.
++ *  dwCodePage      [I] The code page that the parts using it are in.
++ *  dwCreateFlags   [I] Uri_CREATE_* flags, passed to CreateUri.
++ *  dwReserved      [I] Reserved (not used).
++ *  ppURI           [O] The resulting IUri.
++ *
++ * RETURNS
++ *  Success: S_OK. ppURI contains the pointer to the newly allocated IUri.
++ *  Failure: E_POINTER if ppURI is NULL. E_INVALIDARG if pszANSIInputUri is NULL,
++ *           if two flags of one part conflict, or for the same reasons as CreateUri.
++ *           E_OUTOFMEMORY if any allocation fails.
++ *
++ * NOTES
++ *  The raw bytes of the user info, path, query and fragment use dwCodePage
++ *  only when it is double-byte, and the host uses it unless it is UTF-8.
++ *  Other raw bytes use the ANSI code page, and bytes that are not valid in
++ *  the code page that was chosen are converted with the ANSI code page.
++ */
++HRESULT WINAPI CreateUriFromMultiByteString(LPCSTR pszANSIInputUri, DWORD dwEncodingFlags,
++                                            DWORD dwCodePage, DWORD dwCreateFlags,
++                                            DWORD_PTR dwReserved, IUri **ppURI)
++{
++    const DWORD user_info_flags = Uri_ENCODING_USER_INFO_AND_PATH_IS_PERCENT_ENCODED_UTF8 |
++                                  Uri_ENCODING_USER_INFO_AND_PATH_IS_CP;
++    const DWORD host_flags = Uri_ENCODING_HOST_IS_IDN | Uri_ENCODING_HOST_IS_PERCENT_ENCODED_UTF8 |
++                             Uri_ENCODING_HOST_IS_PERCENT_ENCODED_CP;
++    const DWORD query_flags = Uri_ENCODING_QUERY_AND_FRAGMENT_IS_PERCENT_ENCODED_UTF8 |
++                              Uri_ENCODING_QUERY_AND_FRAGMENT_IS_CP;
++    UINT user_cp = CP_ACP, host_cp = CP_ACP, query_cp = CP_ACP;
++    size_t len, scheme_end, auth_start, host_start, auth_end, path_end, query_end, pos = 0, i;
++    BOOL has_auth;
++    WCHAR *uriW;
++    HRESULT hres;
++
++    TRACE("(%s %#lx %lu %#lx %Ix %p)\n", debugstr_a(pszANSIInputUri), dwEncodingFlags, dwCodePage,
++          dwCreateFlags, dwReserved, ppURI);
++
++    if(!ppURI)
++        return E_POINTER;
++    *ppURI = NULL;
++
++    if(!pszANSIInputUri)
++        return E_INVALIDARG;
++
++    if(!at_most_one_flag(dwEncodingFlags, user_info_flags) ||
++       !at_most_one_flag(dwEncodingFlags, host_flags) ||
++       !at_most_one_flag(dwEncodingFlags, query_flags))
++        return E_INVALIDARG;
++
++    if(dwEncodingFlags & (Uri_ENCODING_USER_INFO_AND_PATH_IS_PERCENT_ENCODED_UTF8 | Uri_ENCODING_HOST_IS_PERCENT_ENCODED_UTF8 |
++                          Uri_ENCODING_HOST_IS_PERCENT_ENCODED_CP | Uri_ENCODING_QUERY_AND_FRAGMENT_IS_PERCENT_ENCODED_UTF8))
++        FIXME("the encoding of percent-encoded bytes is not used: %#lx\n", dwEncodingFlags);
++
++    len = lstrlenA(pszANSIInputUri);
++    if(len >= INT_MAX / sizeof(WCHAR))
++        return E_INVALIDARG;
++
++    if((dwEncodingFlags & Uri_ENCODING_USER_INFO_AND_PATH_IS_CP) && is_dbcs_codepage(dwCodePage))
++        user_cp = dwCodePage;
++    if((dwEncodingFlags & Uri_ENCODING_HOST_IS_PERCENT_ENCODED_CP) && dwCodePage != CP_UTF8)
++        host_cp = dwCodePage;
++    if((dwEncodingFlags & Uri_ENCODING_QUERY_AND_FRAGMENT_IS_CP) && is_dbcs_codepage(dwCodePage))
++        query_cp = dwCodePage;
++
++    /* Find the parts: scheme, authority (user info and host), path, query and fragment. */
++    for(scheme_end = 0; scheme_end < len && !char_in_set(pszANSIInputUri[scheme_end], ":/?#"); scheme_end++)
++        ;
++    if(scheme_end < len && pszANSIInputUri[scheme_end] == ':')
++        scheme_end++;
++    else
++        scheme_end = 0;
++
++    has_auth = scheme_end + 1 < len && pszANSIInputUri[scheme_end] == '/' &&
++               pszANSIInputUri[scheme_end + 1] == '/';
++    auth_start = scheme_end + (has_auth ? 2 : 0);
++    auth_end = host_start = auth_start;
++    if(has_auth) {
++        for(auth_end = auth_start; auth_end < len && !char_in_set(pszANSIInputUri[auth_end], "/?#"); auth_end++)
++            ;
++        /* The host starts after the last '@' of the authority. */
++        for(i = auth_start; i < auth_end; i++)
++            if(pszANSIInputUri[i] == '@')
++                host_start = i + 1;
++    }
++
++    for(path_end = auth_end; path_end < len && !char_in_set(pszANSIInputUri[path_end], "?#"); path_end++)
++        ;
++    for(query_end = path_end; query_end < len && pszANSIInputUri[query_end] != '#'; query_end++)
++        ;
++
++    uriW = malloc((len + 1) * sizeof(WCHAR));
++    if(!uriW)
++        return E_OUTOFMEMORY;
++
++    pos += convert_uri_part(pszANSIInputUri, 0, auth_start, CP_ACP, uriW + pos);
++    pos += convert_uri_part(pszANSIInputUri, auth_start, host_start, user_cp, uriW + pos);
++    pos += convert_uri_part(pszANSIInputUri, host_start, auth_end, host_cp, uriW + pos);
++    pos += convert_uri_part(pszANSIInputUri, auth_end, path_end, user_cp, uriW + pos);
++    pos += convert_uri_part(pszANSIInputUri, path_end, query_end, query_cp, uriW + pos);
++    pos += convert_uri_part(pszANSIInputUri, query_end, len, query_cp, uriW + pos);
++    uriW[pos] = 0;
++
++    hres = CreateUri(uriW, dwCreateFlags, 0, ppURI);
++    free(uriW);
++    return hres;
++}
++
+ /***********************************************************************
+  *           CreateUriWithFragment (iertutil.@)
+  *
+diff --git a/dlls/kernelbase/kernelbase.spec b/dlls/kernelbase/kernelbase.spec
+index bdaa3f7..8470f01 100644
+--- a/dlls/kernelbase/kernelbase.spec
++++ b/dlls/kernelbase/kernelbase.spec
+@@ -1587,7 +1587,7 @@
+ # @ stub StrChrA_MB
+ @ stdcall StrChrIA(str long)
+ @ stdcall StrChrIW(wstr long)
+-# @ stub StrChrNIW
++@ stdcall StrChrNIW(wstr long long)
+ @ stdcall StrChrNW(wstr long long)
+ @ stdcall StrChrW(wstr long)
+ @ stdcall StrCmpCA(str str)
+diff --git a/dlls/kernelbase/string.c b/dlls/kernelbase/string.c
+index 924ee6e..ad70961 100644
+--- a/dlls/kernelbase/string.c
++++ b/dlls/kernelbase/string.c
+@@ -289,6 +289,23 @@ WCHAR * WINAPI StrChrNW(const WCHAR *str, WCHAR ch, UINT max_len)
+     return NULL;
+ }
+ 
++WCHAR * WINAPI StrChrNIW(const WCHAR *str, WCHAR ch, UINT max_len)
++{
++    TRACE("%s, %#x, %u\n", wine_dbgstr_wn(str, max_len), ch, max_len);
++
++    if (!str)
++        return NULL;
++
++    while (*str && max_len-- > 0)
++    {
++        if (!ChrCmpIW(*str, ch))
++            return (WCHAR *)str;
++        str++;
++    }
++
++    return NULL;
++}
++
+ char * WINAPI StrDupA(const char *str)
+ {
+     unsigned int len;
+diff --git a/dlls/shlwapi/shlwapi.spec b/dlls/shlwapi/shlwapi.spec
+index ef33319..7243e53 100644
+--- a/dlls/shlwapi/shlwapi.spec
++++ b/dlls/shlwapi/shlwapi.spec
+@@ -770,6 +770,7 @@
+ @ stdcall -import StrChrA (str long)
+ @ stdcall -import StrChrIA (str long)
+ @ stdcall -import StrChrIW (wstr long)
++@ stdcall -import StrChrNIW(wstr long long)
+ @ stdcall -import StrChrNW(wstr long long)
+ @ stdcall -import StrChrW (wstr long)
+ @ stdcall -import StrCmpIW (wstr wstr)
+diff --git a/dlls/urlmon/bindctx.c b/dlls/urlmon/bindctx.c
+index b34c7bb..d0c355c 100644
+--- a/dlls/urlmon/bindctx.c
++++ b/dlls/urlmon/bindctx.c
+@@ -17,6 +17,8 @@
+  */
+ 
+ #include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
+ 
+ #include "urlmon_main.h"
+ #include "wine/debug.h"
+@@ -864,6 +866,204 @@ static const IBindCtxVtbl AsyncBindCtxVtbl =
+     AsyncBindCtx_RevokeObjectParam
+ };
+ 
++/* Bind context parameter that holds the media type table. */
++static WCHAR mediatype_tableW[] = L"_MediaTypeClass_Table_";
++
++/* Media types registered on one bind context, kept in its parameters. */
++typedef struct {
++    IUnknown IUnknown_iface;
++    LONG ref;
++    struct list types;
++} MediaTypeTable;
++
++typedef struct {
++    struct list link;
++    char *type;
++    CLSID clsid;
++} MediaTypeEntry;
++
++static inline MediaTypeTable *media_type_table_from_IUnknown(IUnknown *iface)
++{
++    return CONTAINING_RECORD(iface, MediaTypeTable, IUnknown_iface);
++}
++
++static HRESULT WINAPI MediaTypeTable_QueryInterface(IUnknown *iface, REFIID riid, void **ppv)
++{
++    if(IsEqualGUID(riid, &IID_IUnknown)) {
++        *ppv = iface;
++        IUnknown_AddRef(iface);
++        return S_OK;
++    }
++
++    *ppv = NULL;
++    return E_NOINTERFACE;
++}
++
++static ULONG WINAPI MediaTypeTable_AddRef(IUnknown *iface)
++{
++    MediaTypeTable *This = media_type_table_from_IUnknown(iface);
++    return InterlockedIncrement(&This->ref);
++}
++
++static ULONG WINAPI MediaTypeTable_Release(IUnknown *iface)
++{
++    MediaTypeTable *This = media_type_table_from_IUnknown(iface);
++    LONG ref = InterlockedDecrement(&This->ref);
++
++    if(!ref) {
++        MediaTypeEntry *entry, *next;
++
++        LIST_FOR_EACH_ENTRY_SAFE(entry, next, &This->types, MediaTypeEntry, link) {
++            list_remove(&entry->link);
++            free(entry->type);
++            free(entry);
++        }
++        free(This);
++    }
++    return ref;
++}
++
++static const IUnknownVtbl MediaTypeTableVtbl = {
++    MediaTypeTable_QueryInterface,
++    MediaTypeTable_AddRef,
++    MediaTypeTable_Release
++};
++
++/* Sets the CLSID of a media type, replacing an entry whose name differs only in case. */
++static HRESULT set_media_type_clsid(MediaTypeTable *table, LPCSTR type, const CLSID *clsid)
++{
++    MediaTypeEntry *entry;
++
++    LIST_FOR_EACH_ENTRY(entry, &table->types, MediaTypeEntry, link) {
++        if(!lstrcmpiA(entry->type, type)) {
++            entry->clsid = *clsid;
++            return S_OK;
++        }
++    }
++
++    entry = malloc(sizeof(*entry));
++    if(!entry)
++        return E_OUTOFMEMORY;
++    entry->type = strdup(type);
++    if(!entry->type) {
++        free(entry);
++        return E_OUTOFMEMORY;
++    }
++    entry->clsid = *clsid;
++    list_add_tail(&table->types, &entry->link);
++    return S_OK;
++}
++
++/***********************************************************************
++ *           RegisterMediaTypeClass (urlmon.@)
++ *
++ * Registers CLSIDs for media types on a bind context. Each registration
++ * replaces an earlier one for the same type. FindMediaTypeClass reads them.
++ *
++ * PARAMS
++ *  pBC        [I] The bind context.
++ *  ctypes     [I] The number of media types.
++ *  rgszTypes  [I] The media types. NULL entries are skipped.
++ *  rgclsID    [I] The CLSID of each media type.
++ *  dwReserved [I] Reserved (not used).
++ *
++ * RETURNS
++ *  Success: S_OK.
++ *  Failure: E_INVALIDARG if a pointer is NULL or ctypes is 0.
++ *           E_OUTOFMEMORY if any allocation fails.
++ */
++HRESULT WINAPI RegisterMediaTypeClass(IBindCtx *pBC, UINT ctypes, LPCSTR *rgszTypes,
++                                      CLSID *rgclsID, DWORD dwReserved)
++{
++    MediaTypeTable *table;
++    IUnknown *unk = NULL;
++    HRESULT hres;
++    UINT i;
++
++    TRACE("(%p %u %p %p %lx)\n", pBC, ctypes, rgszTypes, rgclsID, dwReserved);
++
++    if(!pBC || !ctypes || !rgszTypes || !rgclsID)
++        return E_INVALIDARG;
++
++    hres = IBindCtx_GetObjectParam(pBC, mediatype_tableW, &unk);
++    if(SUCCEEDED(hres)) {
++        table = media_type_table_from_IUnknown(unk);
++    } else {
++        table = calloc(1, sizeof(*table));
++        if(!table)
++            return E_OUTOFMEMORY;
++        table->IUnknown_iface.lpVtbl = &MediaTypeTableVtbl;
++        table->ref = 1;
++        list_init(&table->types);
++        hres = IBindCtx_RegisterObjectParam(pBC, mediatype_tableW, &table->IUnknown_iface);
++        if(FAILED(hres)) {
++            IUnknown_Release(&table->IUnknown_iface);
++            return hres;
++        }
++    }
++
++    hres = S_OK;
++    for(i = 0; i < ctypes && SUCCEEDED(hres); i++) {
++        if(rgszTypes[i])
++            hres = set_media_type_clsid(table, rgszTypes[i], &rgclsID[i]);
++    }
++
++    IUnknown_Release(&table->IUnknown_iface);
++    return hres;
++}
++
++/***********************************************************************
++ *           FindMediaTypeClass (urlmon.@)
++ *
++ * Finds the CLSID that RegisterMediaTypeClass set for a media type on a
++ * bind context. The type is compared without regard to case.
++ *
++ * PARAMS
++ *  pBC        [I] The bind context.
++ *  szType     [I] The media type.
++ *  pclsID     [O] The CLSID of the media type, or CLSID_NULL on failure.
++ *  dwReserved [I] Reserved (not used).
++ *
++ * RETURNS
++ *  Success: S_OK.
++ *  Failure: E_INVALIDARG if a pointer is NULL, szType is NULL or empty, or
++ *           the media type is not registered. E_FAIL if nothing has been
++ *           registered on the bind context.
++ */
++HRESULT WINAPI FindMediaTypeClass(IBindCtx *pBC, LPCSTR szType, CLSID *pclsID, DWORD dwReserved)
++{
++    MediaTypeTable *table;
++    MediaTypeEntry *entry;
++    IUnknown *unk = NULL;
++    HRESULT hres;
++
++    TRACE("(%p %s %p %lx)\n", pBC, debugstr_a(szType), pclsID, dwReserved);
++
++    if(!pBC || !pclsID)
++        return E_INVALIDARG;
++    *pclsID = CLSID_NULL;
++
++    if(!szType || !*szType)
++        return E_INVALIDARG;
++
++    hres = IBindCtx_GetObjectParam(pBC, mediatype_tableW, &unk);
++    if(FAILED(hres))
++        return E_FAIL;
++    table = media_type_table_from_IUnknown(unk);
++
++    hres = E_INVALIDARG;
++    LIST_FOR_EACH_ENTRY(entry, &table->types, MediaTypeEntry, link) {
++        if(!lstrcmpiA(entry->type, szType)) {
++            *pclsID = entry->clsid;
++            hres = S_OK;
++            break;
++        }
++    }
++
++    IUnknown_Release(unk);
++    return hres;
++}
++
+ static HRESULT init_bindctx(IBindCtx *bindctx, DWORD options,
+        IBindStatusCallback *callback, IEnumFORMATETC *format)
+ {
+diff --git a/dlls/urlmon/urlmon.spec b/dlls/urlmon/urlmon.spec
+index 4be72c5..0f2de46 100644
+--- a/dlls/urlmon/urlmon.spec
++++ b/dlls/urlmon/urlmon.spec
+@@ -35,6 +35,7 @@
+ @ stdcall CreateFormatEnumerator(long ptr ptr)
+ @ stdcall CreateIUriBuilder(ptr long long ptr) iertutil.CreateIUriBuilder
+ @ stdcall CreateUri(wstr long long ptr) iertutil.CreateUri
++@ stdcall CreateUriFromMultiByteString(str long long long ptr ptr) iertutil.CreateUriFromMultiByteString
+ @ stdcall CreateUriWithFragment(wstr wstr long long ptr) iertutil.CreateUriWithFragment
+ @ stdcall CreateURLMoniker(ptr wstr ptr)
+ @ stdcall CreateURLMonikerEx(ptr wstr ptr long)
+@@ -48,7 +49,7 @@
+ @ stdcall Extract(ptr str)
+ @ stdcall FaultInIEFeature(long ptr ptr long)
+ @ stub FindMediaType
+-@ stub FindMediaTypeClass
++@ stdcall FindMediaTypeClass(ptr str ptr long)
+ @ stdcall FindMimeFromData(ptr wstr ptr long wstr long ptr long)
+ @ stdcall GetClassFileOrMime(ptr wstr ptr long wstr long ptr)
+ @ stub GetClassURL
+@@ -72,7 +73,7 @@
+ @ stub PrivateCoInstall
+ @ stdcall RegisterBindStatusCallback(ptr ptr ptr long)
+ @ stdcall RegisterFormatEnumerator(ptr ptr long)
+-@ stub RegisterMediaTypeClass
++@ stdcall RegisterMediaTypeClass(ptr long ptr ptr long)
+ @ stdcall RegisterMediaTypes(long ptr ptr)
+ @ stdcall ReleaseBindInfo(ptr)
+ @ stdcall RevokeBindStatusCallback(ptr ptr)
+diff --git a/include/shlwapi.h b/include/shlwapi.h
+index d3b2b4b..c7eca17 100644
+--- a/include/shlwapi.h
++++ b/include/shlwapi.h
+@@ -824,6 +824,8 @@ WINSHLWAPI LPWSTR WINAPI StrChrW(LPCWSTR,WCHAR);
+ WINSHLWAPI LPSTR WINAPI StrChrIA(LPCSTR,WORD);
+ WINSHLWAPI LPWSTR WINAPI StrChrIW(LPCWSTR,WCHAR);
+ #define StrChrI WINELIB_NAME_AW(StrChrI)
++WINSHLWAPI LPWSTR WINAPI StrChrNW(LPCWSTR,WCHAR,UINT);
++WINSHLWAPI LPWSTR WINAPI StrChrNIW(LPCWSTR,WCHAR,UINT);
+ 
+ #define StrCmpA lstrcmpA
+ WINSHLWAPI int WINAPI StrCmpW(LPCWSTR,LPCWSTR);
+diff --git a/include/urlmon.idl b/include/urlmon.idl
+index 04b6462..fe557ea 100644
+--- a/include/urlmon.idl
++++ b/include/urlmon.idl
+@@ -2229,6 +2229,8 @@ cpp_quote("HRESULT WINAPI CreateURLMoniker(IMoniker *pmkContext, LPCWSTR szURL,
+ cpp_quote("HRESULT WINAPI CreateURLMonikerEx(IMoniker*,LPCWSTR,IMoniker**,DWORD);")
+ cpp_quote("HRESULT WINAPI CreateURLMonikerEx2(IMoniker*,IUri*,IMoniker**,DWORD);")
+ cpp_quote("HRESULT WINAPI RegisterBindStatusCallback(IBindCtx *pbc, IBindStatusCallback *pbsc, IBindStatusCallback **ppbsc, DWORD dwReserved);")
++cpp_quote("HRESULT WINAPI RegisterMediaTypeClass(IBindCtx *pbc, UINT ctypes, LPCSTR *rgszTypes, CLSID *rgclsID, DWORD dwReserved);")
++cpp_quote("HRESULT WINAPI FindMediaTypeClass(IBindCtx *pbc, LPCSTR szType, CLSID *pclsID, DWORD dwReserved);")
+ cpp_quote("HRESULT WINAPI CompareSecurityIds(BYTE*,DWORD,BYTE*,DWORD,DWORD);")
+ cpp_quote("HRESULT WINAPI URLDownloadToFileA(LPUNKNOWN,LPCSTR,LPCSTR,DWORD,LPBINDSTATUSCALLBACK);")
+ cpp_quote("HRESULT WINAPI URLDownloadToFileW(LPUNKNOWN,LPCWSTR,LPCWSTR,DWORD,LPBINDSTATUSCALLBACK);")

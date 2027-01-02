@@ -1,0 +1,26 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: server: Do not use the current thread after it was killed in terminate_process.
+
+A process that is ended may hold the last handle to a job that ends its members. When the caller is one of them, it is gone before the request is over, and wineserver read from an address that is not there. That ended every program of the session.
+
+Test: probes/gaps/m_jobkill_b.c, with the answers of Windows.
+---
+diff --git a/server/process.c b/server/process.c
+index 7c22b8b..de3be87 100644
+--- a/server/process.c
++++ b/server/process.c
+@@ -1474,8 +1474,12 @@ DECL_HANDLER(terminate_process)
+     }
+ 
+     terminate_process( process, current, exit_code );
+-    reply->self = (current->process == process);
+-    if (reply->self) reply->exit_code = current->exit_code;
++    /* the process may have held the last handle to a job that ends the current process, too */
++    if (current)
++    {
++        reply->self = (current->process == process);
++        if (reply->self) reply->exit_code = current->exit_code;
++    }
+     release_object( process );
+ }
+ 

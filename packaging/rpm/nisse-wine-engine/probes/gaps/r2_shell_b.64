@@ -1,0 +1,27 @@
+SHGetUnreadMailCountW: count-only account adds 0 to the total, 0 to the filtered total
+SHGetUnreadMailCountW: count-only account -> 0x80070002, count 4, timestamp unchanged, command "#"
+SHGetUnreadMailCountW: command-only account -> 0x80070002, count unchanged, command "#"
+SHSetUnreadMailCountW: count 2 for a new account -> S_OK
+SHGetUnreadMailCountW: new account adds 0 to the total, 0 to the filtered total
+SHSetUnreadMailCountW: value MessageCount has registry type 4
+SHSetUnreadMailCountW: value TimeStamp has registry type 3
+SHSetUnreadMailCountW: value Application has registry type 1
+SHGetUnreadMailCountW: total with filter leaves filetime unchanged
+SHGetUnreadMailCountW: command buffer of exact size -> S_OK, command same
+SHGetUnreadMailCountW: command buffer one char short -> 0x8007007a, buffer written
+SHSetKnownFolderPath: profile path, flags 0 -> S_OK
+SHSetKnownFolderPath: User Shell Folders after flags 0: type 2, has percent
+SHSetKnownFolderPath: Shell Folders after flags 0: type 1, no percent
+SHSetKnownFolderPath: profile path, DONT_UNEXPAND -> S_OK
+SHSetKnownFolderPath: User Shell Folders after DONT_UNEXPAND: type 2, has percent
+SHSetKnownFolderPath: Shell Folders after DONT_UNEXPAND: type 1, no percent
+SHGetKnownFolderPath: read back profile path -> 0x80070002, different
+SHSetKnownFolderPath: missing folder -> S_OK
+SHGetKnownFolderPath: missing folder read -> 0x80070003, different
+SHSetKnownFolderPath: path of 259 characters -> S_OK
+SHSetKnownFolderPath: path of 260 characters -> 0x800700ce
+SHSetKnownFolderPath: restore Documents -> S_OK, restored
+SHGetDriveMedia: "C:\x" -> S_OK, media 0
+SHGetDriveMedia: "C:/" -> S_OK, media 0
+SHGetDriveMedia: "C:\\" -> S_OK, media 0
+SHGetDriveMedia: "C:\\x" -> S_OK, media 0

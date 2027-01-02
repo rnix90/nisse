@@ -1,0 +1,761 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: rstrtmgr, mf: Sessions and filters of the restart manager, and transcode profiles.
+
+Sessions have keys and handles of their own, can be joined inside the program, and keep their filters. Finding and ending programs is still a stub. A transcode profile keeps its attributes.
+
+Test: probes/gaps/r2_mf.c, with the answers of Windows.
+---
+diff --git a/dlls/mf/Makefile.in b/dlls/mf/Makefile.in
+index 8bde517..66c3804 100644
+--- a/dlls/mf/Makefile.in
++++ b/dlls/mf/Makefile.in
+@@ -20,4 +20,5 @@ SOURCES = \
+ 	scheme_handler.c \
+ 	session.c \
+ 	topology.c \
+-	topology_loader.c
++	topology_loader.c \
++	transcode.c
+diff --git a/dlls/mf/mf.spec b/dlls/mf/mf.spec
+index 2b5b088..9c8a240 100644
+--- a/dlls/mf/mf.spec
++++ b/dlls/mf/mf.spec
+@@ -65,8 +65,8 @@
+ @ stdcall MFCreateTopoLoader(ptr)
+ @ stdcall MFCreateTopology(ptr)
+ @ stdcall MFCreateTopologyNode(long ptr)
+-@ stub MFCreateTranscodeProfile
+-@ stub MFCreateTranscodeSinkActivate
++@ stdcall MFCreateTranscodeProfile(ptr)
++@ stdcall MFCreateTranscodeSinkActivate(ptr)
+ @ stub MFCreateTranscodeTopology
+ @ stub MFCreateUrlmonSchemePlugin
+ @ stdcall MFCreateVideoRenderer(ptr ptr)
+diff --git a/dlls/mf/transcode.c b/dlls/mf/transcode.c
+new file mode 100644
+index 0000000..8aefaf9
+--- /dev/null
++++ b/dlls/mf/transcode.c
+@@ -0,0 +1,201 @@
++/*
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++#include <stdarg.h>
++
++#include "windef.h"
++#include "winbase.h"
++#include "winerror.h"
++#include "wine/debug.h"
++
++#define COBJMACROS
++#include "mfapi.h"
++#include "mfidl.h"
++
++WINE_DEFAULT_DEBUG_CHANNEL(mfplat);
++
++struct transcode_profile
++{
++    IMFTranscodeProfile IMFTranscodeProfile_iface;
++    LONG refcount;
++    IMFAttributes *audio;
++    IMFAttributes *video;
++    IMFAttributes *container;
++};
++
++static inline struct transcode_profile *impl_from_IMFTranscodeProfile( IMFTranscodeProfile *iface )
++{
++    return CONTAINING_RECORD( iface, struct transcode_profile, IMFTranscodeProfile_iface );
++}
++
++static HRESULT WINAPI transcode_profile_QueryInterface( IMFTranscodeProfile *iface, REFIID riid, void **obj )
++{
++    TRACE( "%p, %s, %p\n", iface, debugstr_guid( riid ), obj );
++
++    if (!obj) return E_POINTER;
++    if (IsEqualIID( riid, &IID_IUnknown ) || IsEqualIID( riid, &IID_IMFTranscodeProfile ))
++    {
++        IMFTranscodeProfile_AddRef( iface );
++        *obj = iface;
++        return S_OK;
++    }
++
++    *obj = NULL;
++    WARN( "Unsupported interface %s.\n", debugstr_guid( riid ) );
++    return E_NOINTERFACE;
++}
++
++static ULONG WINAPI transcode_profile_AddRef( IMFTranscodeProfile *iface )
++{
++    struct transcode_profile *profile = impl_from_IMFTranscodeProfile( iface );
++    ULONG refcount = InterlockedIncrement( &profile->refcount );
++
++    TRACE( "%p, refcount %lu.\n", iface, refcount );
++    return refcount;
++}
++
++static ULONG WINAPI transcode_profile_Release( IMFTranscodeProfile *iface )
++{
++    struct transcode_profile *profile = impl_from_IMFTranscodeProfile( iface );
++    ULONG refcount = InterlockedDecrement( &profile->refcount );
++
++    TRACE( "%p, refcount %lu.\n", iface, refcount );
++    if (!refcount)
++    {
++        if (profile->audio) IMFAttributes_Release( profile->audio );
++        if (profile->video) IMFAttributes_Release( profile->video );
++        if (profile->container) IMFAttributes_Release( profile->container );
++        HeapFree( GetProcessHeap(), 0, profile );
++    }
++    return refcount;
++}
++
++/* Store a reference to an attribute store, or clear the slot with NULL. */
++static HRESULT transcode_profile_set( IMFAttributes **slot, IMFAttributes *attributes )
++{
++    IMFAttributes *old = *slot;
++
++    if (attributes) IMFAttributes_AddRef( attributes );
++    *slot = attributes;
++    if (old) IMFAttributes_Release( old );
++    return S_OK;
++}
++
++/* Return a new reference to the attribute store in a slot, or NULL when the slot is empty. */
++static HRESULT transcode_profile_get( IMFAttributes *slot, IMFAttributes **attributes )
++{
++    if (!attributes) return E_POINTER;
++
++    *attributes = slot;
++    if (slot) IMFAttributes_AddRef( slot );
++    return S_OK;
++}
++
++static HRESULT WINAPI transcode_profile_SetAudioAttributes( IMFTranscodeProfile *iface, IMFAttributes *attributes )
++{
++    struct transcode_profile *profile = impl_from_IMFTranscodeProfile( iface );
++
++    TRACE( "%p, %p\n", iface, attributes );
++    return transcode_profile_set( &profile->audio, attributes );
++}
++
++static HRESULT WINAPI transcode_profile_GetAudioAttributes( IMFTranscodeProfile *iface, IMFAttributes **attributes )
++{
++    struct transcode_profile *profile = impl_from_IMFTranscodeProfile( iface );
++
++    TRACE( "%p, %p\n", iface, attributes );
++    return transcode_profile_get( profile->audio, attributes );
++}
++
++static HRESULT WINAPI transcode_profile_SetVideoAttributes( IMFTranscodeProfile *iface, IMFAttributes *attributes )
++{
++    struct transcode_profile *profile = impl_from_IMFTranscodeProfile( iface );
++
++    TRACE( "%p, %p\n", iface, attributes );
++    return transcode_profile_set( &profile->video, attributes );
++}
++
++static HRESULT WINAPI transcode_profile_GetVideoAttributes( IMFTranscodeProfile *iface, IMFAttributes **attributes )
++{
++    struct transcode_profile *profile = impl_from_IMFTranscodeProfile( iface );
++
++    TRACE( "%p, %p\n", iface, attributes );
++    return transcode_profile_get( profile->video, attributes );
++}
++
++static HRESULT WINAPI transcode_profile_SetContainerAttributes( IMFTranscodeProfile *iface, IMFAttributes *attributes )
++{
++    struct transcode_profile *profile = impl_from_IMFTranscodeProfile( iface );
++
++    TRACE( "%p, %p\n", iface, attributes );
++    return transcode_profile_set( &profile->container, attributes );
++}
++
++static HRESULT WINAPI transcode_profile_GetContainerAttributes( IMFTranscodeProfile *iface, IMFAttributes **attributes )
++{
++    struct transcode_profile *profile = impl_from_IMFTranscodeProfile( iface );
++
++    TRACE( "%p, %p\n", iface, attributes );
++    return transcode_profile_get( profile->container, attributes );
++}
++
++static const IMFTranscodeProfileVtbl transcode_profile_vtbl =
++{
++    transcode_profile_QueryInterface,
++    transcode_profile_AddRef,
++    transcode_profile_Release,
++    transcode_profile_SetAudioAttributes,
++    transcode_profile_GetAudioAttributes,
++    transcode_profile_SetVideoAttributes,
++    transcode_profile_GetVideoAttributes,
++    transcode_profile_SetContainerAttributes,
++    transcode_profile_GetContainerAttributes,
++};
++
++/***********************************************************************
++ *      MFCreateTranscodeProfile (mf.@)
++ *
++ * Create an empty transcode profile; its attribute stores are set with the Set methods.
++ */
++HRESULT WINAPI MFCreateTranscodeProfile( IMFTranscodeProfile **profile )
++{
++    struct transcode_profile *object;
++
++    TRACE( "%p\n", profile );
++
++    if (!profile) return E_POINTER;
++    if (!(object = HeapAlloc( GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(*object) )))
++        return E_OUTOFMEMORY;
++    object->IMFTranscodeProfile_iface.lpVtbl = &transcode_profile_vtbl;
++    object->refcount = 1;
++    *profile = &object->IMFTranscodeProfile_iface;
++    return S_OK;
++}
++
++/***********************************************************************
++ *      MFCreateTranscodeSinkActivate (mf.@)
++ *
++ * Not implemented: the transcode sink needs encoder and file sink support that Wine
++ * does not have yet, so no activation object is made.
++ */
++HRESULT WINAPI MFCreateTranscodeSinkActivate( IMFActivate **activate )
++{
++    FIXME( "%p: stub\n", activate );
++
++    if (!activate) return E_POINTER;
++    *activate = NULL;
++    return E_NOTIMPL;
++}
+diff --git a/dlls/rstrtmgr/Makefile.in b/dlls/rstrtmgr/Makefile.in
+index b369bff..ed89755 100644
+--- a/dlls/rstrtmgr/Makefile.in
++++ b/dlls/rstrtmgr/Makefile.in
+@@ -1,4 +1,5 @@
+ MODULE    = rstrtmgr.dll
++IMPORTS   = advapi32
+ 
+ SOURCES = \
+ 	main.c
+diff --git a/dlls/rstrtmgr/main.c b/dlls/rstrtmgr/main.c
+index 238bcc2..22d888f 100644
+--- a/dlls/rstrtmgr/main.c
++++ b/dlls/rstrtmgr/main.c
+@@ -20,12 +20,219 @@
+ 
+ #include "windef.h"
+ #include "winbase.h"
++#include "ntsecapi.h"
+ #include "wine/debug.h"
++#include "wine/list.h"
+ 
+ #include "restartmanager.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(rstrtmgr);
+ 
++struct filter
++{
++    struct list entry;
++    RM_FILTER_ACTION action;
++    RM_FILTER_TRIGGER trigger;
++    WCHAR *name;                  /* file or service name, NULL for a process */
++    RM_UNIQUE_PROCESS process;
++};
++
++struct session
++{
++    struct list entry;
++    DWORD handle;
++    BOOL joined;
++    WCHAR key[CCH_RM_SESSION_KEY + 1];   /* empty for a joined session */
++    struct list filters;
++};
++
++static struct list sessions = LIST_INIT( sessions );
++
++static CRITICAL_SECTION session_cs;
++static CRITICAL_SECTION_DEBUG session_cs_debug =
++{
++    0, 0, &session_cs,
++    { &session_cs_debug.ProcessLocksList, &session_cs_debug.ProcessLocksList },
++      0, 0, { (DWORD_PTR)(__FILE__ ": session_cs") }
++};
++static CRITICAL_SECTION session_cs = { &session_cs_debug, -1, 0, 0, 0, 0 };
++
++/* Session lookup by handle; the caller holds session_cs. */
++static struct session *find_session( DWORD handle )
++{
++    struct session *session;
++
++    LIST_FOR_EACH_ENTRY( session, &sessions, struct session, entry )
++        if (session->handle == handle) return session;
++    return NULL;
++}
++
++/* Primary session with this key, or NULL; the caller holds session_cs. */
++static struct session *find_primary( const WCHAR *key )
++{
++    struct session *session;
++
++    LIST_FOR_EACH_ENTRY( session, &sessions, struct session, entry )
++        if (!session->joined && !lstrcmpiW( session->key, key )) return session;
++    return NULL;
++}
++
++/* Create a session with the lowest free handle; the caller holds session_cs. */
++static struct session *new_session( BOOL joined )
++{
++    struct session *session;
++    DWORD handle = 0;
++
++    if (!(session = HeapAlloc( GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(*session) ))) return NULL;
++    while (find_session( handle )) handle++;
++    session->handle = handle;
++    session->joined = joined;
++    list_init( &session->filters );
++    list_add_tail( &sessions, &session->entry );
++    return session;
++}
++
++/* Release a session and its filters; the caller holds session_cs. */
++static void free_session( struct session *session )
++{
++    struct filter *filter, *next;
++
++    LIST_FOR_EACH_ENTRY_SAFE( filter, next, &session->filters, struct filter, entry )
++    {
++        list_remove( &filter->entry );
++        HeapFree( GetProcessHeap(), 0, filter->name );
++        HeapFree( GetProcessHeap(), 0, filter );
++    }
++    list_remove( &session->entry );
++    HeapFree( GetProcessHeap(), 0, session );
++}
++
++/* Random 32-character session key, as upper case hex digits. */
++static BOOL make_session_key( WCHAR key[CCH_RM_SESSION_KEY + 1] )
++{
++    static const WCHAR hex[] = L"0123456789ABCDEF";
++    BYTE raw[RM_SESSION_KEY_LEN];
++    DWORD i;
++
++    if (!RtlGenRandom( raw, sizeof(raw) )) return FALSE;
++    for (i = 0; i < sizeof(raw); i++)
++    {
++        key[2 * i] = hex[raw[i] >> 4];
++        key[2 * i + 1] = hex[raw[i] & 0xf];
++    }
++    key[CCH_RM_SESSION_KEY] = 0;
++    return TRUE;
++}
++
++/* Exactly one of the file, process and service arguments must be given. */
++static BOOL one_target( LPCWSTR module, const RM_UNIQUE_PROCESS *process, LPCWSTR service )
++{
++    return (module != NULL) + (process != NULL) + (service != NULL) == 1;
++}
++
++/* Filter that names the same file, process or service; the caller holds session_cs. */
++static struct filter *find_filter( struct session *session, LPCWSTR module,
++                                   const RM_UNIQUE_PROCESS *process, LPCWSTR service )
++{
++    struct filter *filter;
++
++    LIST_FOR_EACH_ENTRY( filter, &session->filters, struct filter, entry )
++    {
++        if (module && filter->trigger == RmFilterTriggerFile && !lstrcmpiW( filter->name, module ))
++            return filter;
++        if (process && filter->trigger == RmFilterTriggerProcess
++            && filter->process.dwProcessId == process->dwProcessId
++            && !CompareFileTime( &filter->process.ProcessStartTime, &process->ProcessStartTime ))
++            return filter;
++        if (service && filter->trigger == RmFilterTriggerService && !lstrcmpiW( filter->name, service ))
++            return filter;
++    }
++    return NULL;
++}
++
++/* Bytes one filter takes in the list: its structure and, for a name, the name aligned to a pointer. */
++static DWORD filter_size( const struct filter *filter )
++{
++    DWORD size = sizeof(RM_FILTER_INFO);
++    SIZE_T bytes;
++
++    if (filter->name)
++    {
++        bytes = (lstrlenW( filter->name ) + 1) * sizeof(WCHAR);
++        bytes = (bytes + sizeof(void *) - 1) & ~(sizeof(void *) - 1);
++        size += bytes;
++    }
++    return size;
++}
++
++/* Write the filters of a session into a buffer of filter_size total bytes. */
++static void write_filters( struct list *filters, BYTE *buffer )
++{
++    struct filter *filter;
++    BYTE *p = buffer;
++
++    LIST_FOR_EACH_ENTRY( filter, filters, struct filter, entry )
++    {
++        RM_FILTER_INFO *info = (RM_FILTER_INFO *)p;
++        DWORD size = filter_size( filter );
++
++        memset( info, 0, size );
++        info->FilterAction = filter->action;
++        info->FilterTrigger = filter->trigger;
++        info->cbNextOffset = list_next( filters, &filter->entry ) ? size : 0;
++        if (filter->name)
++        {
++            LPWSTR str = (LPWSTR)(info + 1);
++
++            lstrcpyW( str, filter->name );
++            if (filter->trigger == RmFilterTriggerFile) info->strFilename = str;
++            else info->strServiceShortName = str;
++        }
++        else info->Process = filter->process;
++        p += size;
++    }
++}
++
++/* Add a filter or, for the same target, replace its action; the caller holds session_cs. */
++static DWORD add_filter( struct session *session, LPCWSTR module, const RM_UNIQUE_PROCESS *process,
++                         LPCWSTR service, RM_FILTER_ACTION action )
++{
++    struct filter *filter;
++
++    if ((filter = find_filter( session, module, process, service )))
++    {
++        filter->action = action;
++        return ERROR_SUCCESS;
++    }
++    if (!(filter = HeapAlloc( GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(*filter) )))
++        return ERROR_NOT_ENOUGH_MEMORY;
++    filter->action = action;
++    if (module)
++    {
++        filter->trigger = RmFilterTriggerFile;
++        filter->name = HeapAlloc( GetProcessHeap(), 0, (lstrlenW( module ) + 1) * sizeof(WCHAR) );
++        if (filter->name) lstrcpyW( filter->name, module );
++    }
++    else if (process)
++    {
++        filter->trigger = RmFilterTriggerProcess;
++        filter->process = *process;
++    }
++    else
++    {
++        filter->trigger = RmFilterTriggerService;
++        filter->name = HeapAlloc( GetProcessHeap(), 0, (lstrlenW( service ) + 1) * sizeof(WCHAR) );
++        if (filter->name) lstrcpyW( filter->name, service );
++    }
++    if ((module || service) && !filter->name)
++    {
++        HeapFree( GetProcessHeap(), 0, filter );
++        return ERROR_NOT_ENOUGH_MEMORY;
++    }
++    list_add_tail( &session->filters, &filter->entry );
++    return ERROR_SUCCESS;
++}
++
+ /***********************************************************************
+  * RmGetList (rstrtmgr.@)
+  *
+@@ -63,10 +270,51 @@ DWORD WINAPI RmRegisterResources(DWORD dwSessionHandle, UINT nFiles, LPCWSTR rgs
+  */
+ DWORD WINAPI RmStartSession(DWORD *sessionhandle, DWORD flags, WCHAR sessionkey[])
+ {
+-    FIXME("%p, %ld, %p stub!\n", sessionhandle, flags, sessionkey);
+-    if (sessionhandle)
+-        *sessionhandle = 0xdeadbeef;
+-    return ERROR_SUCCESS;
++    struct session *session;
++    WCHAR key[CCH_RM_SESSION_KEY + 1];
++    DWORD rc = ERROR_SUCCESS;
++
++    TRACE("%p, %ld, %p\n", sessionhandle, flags, sessionkey);
++    if (!sessionhandle || !sessionkey) return ERROR_BAD_ARGUMENTS;
++    if (!make_session_key( key )) return ERROR_GEN_FAILURE;
++
++    EnterCriticalSection( &session_cs );
++    if (!(session = new_session( FALSE )))
++        rc = ERROR_NOT_ENOUGH_MEMORY;
++    else
++    {
++        lstrcpyW( session->key, key );
++        lstrcpyW( sessionkey, key );
++        *sessionhandle = session->handle;
++    }
++    LeaveCriticalSection( &session_cs );
++    return rc;
++}
++
++/***********************************************************************
++ * RmJoinSession (rstrtmgr.@)
++ *
++ * Join an existing Restart Manager session with its session key
++ */
++DWORD WINAPI RmJoinSession(DWORD *handle, const WCHAR *key)
++{
++    struct session *joined = NULL;
++    DWORD rc = ERROR_SUCCESS;
++
++    TRACE("%p, %s\n", handle, debugstr_w(key));
++    if (!handle) return ERROR_BAD_ARGUMENTS;
++
++    EnterCriticalSection( &session_cs );
++    if (!key)
++        rc = ERROR_BAD_ARGUMENTS;
++    else if (!find_primary( key ))
++        rc = ERROR_SESSION_CREDENTIAL_CONFLICT;
++    else if (!(joined = new_session( TRUE )))
++        rc = ERROR_NOT_ENOUGH_MEMORY;
++    /* A failed join still writes an invalid handle. */
++    *handle = rc ? 0xffffffff : joined->handle;
++    LeaveCriticalSection( &session_cs );
++    return rc;
+ }
+ 
+ /***********************************************************************
+@@ -80,11 +328,24 @@ DWORD WINAPI RmRestart(DWORD handle, DWORD flags, RM_WRITE_STATUS_CALLBACK statu
+ 
+ /***********************************************************************
+  * RmEndSession (rstrtmgr.@)
++ *
++ * End a Restart Manager session, the primary or a joined one
+  */
+ DWORD WINAPI RmEndSession(DWORD handle)
+ {
+-    FIXME("%lu stub!\n", handle);
+-    return ERROR_SUCCESS;
++    struct session *session;
++    DWORD rc;
++
++    TRACE("%lu\n", handle);
++    EnterCriticalSection( &session_cs );
++    if ((session = find_session( handle )))
++    {
++        free_session( session );
++        rc = ERROR_SUCCESS;
++    }
++    else rc = ERROR_INVALID_HANDLE;
++    LeaveCriticalSection( &session_cs );
++    return rc;
+ }
+ 
+ /***********************************************************************
+@@ -98,22 +359,123 @@ DWORD WINAPI RmShutdown(DWORD handle, ULONG flags, RM_WRITE_STATUS_CALLBACK stat
+ 
+ /***********************************************************************
+  * RmAddFilter (rstrtmgr.@)
++ *
++ * Add a filter for a file, process or service to a session
+  */
+ DWORD WINAPI RmAddFilter(DWORD handle, LPCWSTR moduleName, RM_UNIQUE_PROCESS *process,
+                          LPCWSTR serviceShortName, RM_FILTER_ACTION filter)
+ {
+-    FIXME("%lu, %s %p %s 0x%08x stub!\n", handle, debugstr_w(moduleName), process,
++    struct session *session;
++    DWORD rc;
++
++    TRACE("%lu, %s %p %s 0x%08x\n", handle, debugstr_w(moduleName), process,
+         debugstr_w(serviceShortName), filter);
+-    return ERROR_SUCCESS;
++
++    EnterCriticalSection( &session_cs );
++    if (!(session = find_session( handle )))
++        rc = ERROR_INVALID_HANDLE;
++    else if (!one_target( moduleName, process, serviceShortName ) ||
++             (filter != RmNoRestart && filter != RmNoShutdown))
++        rc = ERROR_BAD_ARGUMENTS;
++    else if (session->joined)
++        rc = ERROR_SESSION_CREDENTIAL_CONFLICT;
++    else
++        rc = add_filter( session, moduleName, process, serviceShortName, filter );
++    LeaveCriticalSection( &session_cs );
++    return rc;
+ }
+ 
+ /***********************************************************************
+  * RmRemoveFilter (rstrtmgr.@)
++ *
++ * Remove a filter that was added for a file, process or service
+  */
+ DWORD WINAPI RmRemoveFilter(DWORD handle, LPCWSTR moduleName, RM_UNIQUE_PROCESS *process,
+                             LPCWSTR serviceShortName)
+ {
+-    FIXME("%lu, %s %p %s stub!\n", handle, debugstr_w(moduleName), process,
+-        debugstr_w(serviceShortName));
+-    return ERROR_SUCCESS;
++    struct session *session;
++    struct filter *filter;
++    DWORD rc;
++
++    TRACE("%lu, %s %p %s\n", handle, debugstr_w(moduleName), process, debugstr_w(serviceShortName));
++
++    EnterCriticalSection( &session_cs );
++    if (!(session = find_session( handle )))
++        rc = ERROR_INVALID_HANDLE;
++    else if (!one_target( moduleName, process, serviceShortName ))
++        rc = ERROR_BAD_ARGUMENTS;
++    else if (session->joined)
++        rc = ERROR_SESSION_CREDENTIAL_CONFLICT;
++    else if (!(filter = find_filter( session, moduleName, process, serviceShortName )))
++        rc = ERROR_FILE_NOT_FOUND;
++    else
++    {
++        list_remove( &filter->entry );
++        HeapFree( GetProcessHeap(), 0, filter->name );
++        HeapFree( GetProcessHeap(), 0, filter );
++        rc = ERROR_SUCCESS;
++    }
++    LeaveCriticalSection( &session_cs );
++    return rc;
++}
++
++/***********************************************************************
++ * RmGetFilterList (rstrtmgr.@)
++ *
++ * Get the filters of a session, as RM_FILTER_INFO entries in a buffer
++ */
++DWORD WINAPI RmGetFilterList(DWORD handle, BYTE *buffer, DWORD size, DWORD *needed)
++{
++    struct session *session;
++    struct filter *filter;
++    DWORD total = 0, rc = ERROR_SUCCESS;
++
++    TRACE("%lu, %p, %lu, %p\n", handle, buffer, size, needed);
++    if (!needed) return ERROR_BAD_ARGUMENTS;
++
++    EnterCriticalSection( &session_cs );
++    if (!(session = find_session( handle )))
++        rc = ERROR_INVALID_HANDLE;
++    else if (session->joined)
++        rc = ERROR_SESSION_CREDENTIAL_CONFLICT;
++    else
++    {
++        LIST_FOR_EACH_ENTRY( filter, &session->filters, struct filter, entry )
++        {
++            DWORD count = filter_size( filter );
++
++            if (total > 0xffffffff - count)
++            {
++                total = 0;
++                rc = ERROR_NOT_ENOUGH_MEMORY;
++                break;
++            }
++            total += count;
++        }
++        if (rc == ERROR_SUCCESS)
++        {
++            *needed = total;
++            if (!total) rc = ERROR_SUCCESS;
++            else if (!buffer || size < total) rc = ERROR_MORE_DATA;
++            else write_filters( &session->filters, buffer );
++        }
++    }
++    LeaveCriticalSection( &session_cs );
++    return rc;
++}
++
++/***********************************************************************
++ * RmCancelCurrentTask (rstrtmgr.@)
++ *
++ * Cancel the task that the session is running; none can run in Wine, so only the handle is checked
++ */
++DWORD WINAPI RmCancelCurrentTask(DWORD handle)
++{
++    DWORD rc;
++
++    TRACE("%lu\n", handle);
++    EnterCriticalSection( &session_cs );
++    rc = find_session( handle ) ? ERROR_SUCCESS : ERROR_INVALID_HANDLE;
++    LeaveCriticalSection( &session_cs );
++    return rc;
+ }
+diff --git a/dlls/rstrtmgr/rstrtmgr.spec b/dlls/rstrtmgr/rstrtmgr.spec
+index fed3b26..1072cf5 100644
+--- a/dlls/rstrtmgr/rstrtmgr.spec
++++ b/dlls/rstrtmgr/rstrtmgr.spec
+@@ -1,9 +1,9 @@
+ @ stdcall RmAddFilter(long wstr ptr wstr long)
+-@ stub RmCancelCurrentTask
++@ stdcall RmCancelCurrentTask(long)
+ @ stdcall RmEndSession(long)
+-@ stub RmGetFilterList
++@ stdcall RmGetFilterList(long ptr long ptr)
+ @ stdcall RmGetList(long ptr ptr ptr ptr)
+-@ stub RmJoinSession
++@ stdcall RmJoinSession(ptr wstr)
+ @ stdcall RmRegisterResources(long long ptr long ptr long ptr)
+ @ stdcall RmRemoveFilter(long wstr ptr wstr)
+ @ stub RmReserveHeap
+diff --git a/include/mfidl.idl b/include/mfidl.idl
+index e1f5396..fed5e39 100644
+--- a/include/mfidl.idl
++++ b/include/mfidl.idl
+@@ -729,6 +729,24 @@ cpp_quote("HRESULT WINAPI MFCreateTopoLoader(IMFTopoLoader **loader);")
+ cpp_quote("HRESULT WINAPI MFCreateVideoRendererActivate(HWND hwnd, IMFActivate **activate);")
+ cpp_quote("HRESULT WINAPI MFCreateWAVEMediaSink(IMFByteStream *stream, IMFMediaType *media_type, IMFMediaSink **sink);")
+ cpp_quote("HRESULT WINAPI MFEnumDeviceSources(IMFAttributes *attributes, IMFActivate ***sources, UINT32 *count);")
++
++[
++    object,
++    uuid(4adfdba3-7ab0-4953-a62b-461e7ff3da1e),
++    pointer_default(unique)
++]
++interface IMFTranscodeProfile : IUnknown
++{
++    HRESULT SetAudioAttributes([in] IMFAttributes *attributes);
++    HRESULT GetAudioAttributes([out] IMFAttributes **attributes);
++    HRESULT SetVideoAttributes([in] IMFAttributes *attributes);
++    HRESULT GetVideoAttributes([out] IMFAttributes **attributes);
++    HRESULT SetContainerAttributes([in] IMFAttributes *attributes);
++    HRESULT GetContainerAttributes([out] IMFAttributes **attributes);
++}
++
++cpp_quote("HRESULT WINAPI MFCreateTranscodeProfile(IMFTranscodeProfile **profile);")
++cpp_quote("HRESULT WINAPI MFCreateTranscodeSinkActivate(IMFActivate **activate);")
+ cpp_quote("HRESULT WINAPI MFGetSupportedMimeTypes(PROPVARIANT *array);")
+ cpp_quote("HRESULT WINAPI MFGetSupportedSchemes(PROPVARIANT *array);")
+ cpp_quote("HRESULT WINAPI MFGetService(IUnknown *object, REFGUID service, REFIID iid, void **obj);")
+diff --git a/include/restartmanager.h b/include/restartmanager.h
+index ca5f9be..4acbbf6 100644
+--- a/include/restartmanager.h
++++ b/include/restartmanager.h
+@@ -70,6 +70,24 @@ typedef struct {
+     BOOL bRestartable;
+ } RM_PROCESS_INFO, *PRM_PROCESS_INFO;
+ 
++typedef enum _RM_FILTER_TRIGGER {
++    RmFilterTriggerInvalid = 0x0000,
++    RmFilterTriggerFile    = 0x0001,
++    RmFilterTriggerProcess = 0x0002,
++    RmFilterTriggerService = 0x0003
++} RM_FILTER_TRIGGER;
++
++typedef struct _RM_FILTER_INFO {
++    RM_FILTER_ACTION  FilterAction;
++    RM_FILTER_TRIGGER FilterTrigger;
++    DWORD             cbNextOffset;
++    union {
++        LPWSTR            strFilename;
++        RM_UNIQUE_PROCESS Process;
++        LPWSTR            strServiceShortName;
++    } DUMMYUNIONNAME;
++} RM_FILTER_INFO, *PRM_FILTER_INFO;
++
+ typedef void (CDECL *RM_WRITE_STATUS_CALLBACK)(UINT);
+ 
+ #ifdef __cplusplus

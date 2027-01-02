@@ -70,6 +70,11 @@ def without(lines, left):
     return [l for l in lines if not any(re.match(re.escape(f) + r"(?![A-Za-z0-9_])", l.strip()) for f in left)]
 
 
+def skips(left):
+    """The functions left out, for the test itself: a stub that was left alone ends the whole program, so a test does not call them."""
+    return "GAP_LEFT=" + quote("," + ",".join(left) + ",")
+
+
 def swap(n, p, old, new):
     a, b, c = fetch(n, p), read(old).replace(b"\r\n", b"\n"), read(new).replace(b"\r\n", b"\n")
     if a.count(b) != 1 and a.count(b.rstrip(b"\n")) == 1: b, c = b.rstrip(b"\n"), c.rstrip(b"\n")
@@ -113,19 +118,19 @@ def ask(t, libs):
     return 0 if ans else 1
 
 
-def wine(n, t, exes):
+def wine(n, t, exes, left=()):
     """What the Wine of a lane answers, for both sizes: bits -> (exit code, output)."""
     out = {}
     for b, e in exes.items():
         rc, o, err = ssh(f"cat > ~/gaps/lane{int(n)}/{t}_{b}.exe", e)
-        o = lane(n, f"mkdir -p ../../run && cd ../../run && timeout 60 $WINE ../{t}_{b}.exe 2>/dev/null; echo \"exit=$?\"", 150)[1]
+        o = lane(n, f"mkdir -p ../../run && cd ../../run && {skips(left)} timeout 60 $WINE ../{t}_{b}.exe 2>/dev/null; echo \"exit=$?\"", 150)[1]
         o, _, code = o.rpartition("exit="); out[b] = (code.strip(), o)
     return out
 
 
 def compare(n, t, left=()):
     d = os.path.join(FROZEN, t); exes = {b: read(os.path.join(d, b + ".exe.b64")) for b in BITS}
-    got = wine(n, t, {b: base64.b64decode(e) for b, e in exes.items()}); bad = 0
+    got = wine(n, t, {b: base64.b64decode(e) for b, e in exes.items()}, left); bad = 0
     for b in BITS:
         code, out = got[b]; diff = list(difflib.unified_diff(without(text(read(os.path.join(d, b + ".win"))).splitlines(), left), without(out.splitlines(), left), "Windows", "Wine", lineterm="", n=1))
         if code != "0" or diff:

@@ -1,0 +1,9 @@
+STGMEDIUM_UserSize64
+STGMEDIUM_UserMarshal64
+STGMEDIUM_UserUnmarshal64
+STGMEDIUM_UserFree64
+HSTRING_UserMarshal64
+HSTRING_UserUnmarshal64
+HSTRING_UserFree64
+CLIPFORMAT_UserMarshal64
+CLIPFORMAT_UserUnmarshal64

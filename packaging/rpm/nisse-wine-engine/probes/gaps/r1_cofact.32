@@ -1,0 +1,41 @@
+WindowsInspectString Hello native machine: hr=S_OK length=5 address=set callback=used content=match last error=unchanged
+WindowsInspectString empty native machine: hr=S_OK length=0 address=NULL callback=not used last error=unchanged
+WindowsInspectString caf-e-acute native machine: hr=S_OK length=4 address=set callback=used content=match last error=unchanged
+WindowsInspectString Hello bad machine 0xffff: hr=E_INVALIDARG length=0 address=NULL callback=not used last error=unchanged
+WindowsInspectString Hello machine 0: hr=E_INVALIDARG length=0 address=NULL callback=not used last error=unchanged
+WindowsInspectString Hello AMD64 on 32-bit: hr=0x80110484 length=0 address=NULL callback=not used last error=changed
+WindowsReplaceString a-b-c - +: hr=S_OK result="a+b+c" length=5 last error=unchanged
+WindowsReplaceString abc x y (not found): hr=S_OK result="abc" length=3 last error=unchanged
+WindowsReplaceString a-b-c - NULL: hr=S_OK result="abc" length=3 last error=unchanged
+WindowsReplaceString xabyabz ab Q: hr=S_OK result="xQyQz" length=5 last error=unchanged
+WindowsReplaceString aaaa aa b: hr=S_OK result="bb" length=2 last error=unchanged
+WindowsReplaceString abc b bb (longer): hr=S_OK result="abbc" length=4 last error=unchanged
+WindowsReplaceString abc abcd (old longer): hr=S_OK result="abc" length=3 last error=unchanged
+WindowsReplaceString empty source: hr=S_OK newString=NULL last error=unchanged
+WindowsReplaceString abc empty old: hr=E_INVALIDARG newString=NULL last error=changed
+WindowsReplaceString NULL old: hr=E_INVALIDARG newString=NULL last error=changed
+WindowsReplaceString caf-e-acute e e: hr=S_OK result="cafe" length=4 last error=unchanged
+WindowsReplaceString NULL newString: hr=E_INVALIDARG last error=changed
+RoRegisterActivationFactories before RoInitialize: hr=CO_E_NOTINITIALIZED last error=unchanged
+RoGetActivationFactory before RoInitialize: hr=CO_E_NOTINITIALIZED factory=NULL
+RoRegisterForApartmentShutdown before RoInitialize: hr=CO_E_NOTINITIALIZED
+RoInitialize round 1: hr=S_OK
+RoGetActivationFactory unregistered class: hr=REGDB_E_CLASSNOTREG factory=NULL last error=changed
+RoGetActivationFactory empty class name: hr=E_INVALIDARG factory=NULL
+RoRegisterActivationFactories: hr=REGDB_E_CLASSNOTREG cookie=NULL last error=changed
+RoRegisterForApartmentShutdown A: hr=S_OK cookie=set
+RoRegisterForApartmentShutdown B: hr=S_OK cookie=set
+RoGetApartmentIdentifier: hr=S_OK A id=same as B B id=equal apartment id=nonzero
+RoUnregisterForApartmentShutdown B: hr=S_OK
+before RoUninitialize: A calls=0 B calls=0
+RoGetMatchingRestrictedErrorInfo(query): hr=S_OK info=returned last error=changed
+  GetErrorDetails: hr=S_OK error=same as query description=set
+  GetReference: hr=S_OK
+RoGetMatchingRestrictedErrorInfo(query): hr=S_OK info=returned last error=changed
+  GetErrorDetails: hr=S_OK error=same as query description=set
+  GetReference: hr=S_OK
+after RoUninitialize round 1: A calls=1 B calls=0 A id matches registration=yes
+RoInitialize round 2: hr=S_OK
+RoRegisterForApartmentShutdown C: hr=S_OK
+after RoUninitialize round 2: A calls=1 B calls=0 C calls=1 C id matches registration=yes
+done

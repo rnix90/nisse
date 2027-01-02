@@ -1,0 +1,6 @@
+AssocCreateForClasses: 00000000
+AssocCreateForClasses: expand string 1: 00000000 "c:\windows|system32\cmd.exe /c "%1""
+AssocCreateForClasses: expand string 2: 00000000 "c:\windows|system32\cmd.exe"
+AssocCreateForClasses: expand string 3: 00000000 "c:\windows doc"
+AssocCreateForClasses: expand string 15: 00000000 "c:\windows|system32\cmd.exe,3"
+AssocCreateForClasses: expand string 13: 80070002 ""

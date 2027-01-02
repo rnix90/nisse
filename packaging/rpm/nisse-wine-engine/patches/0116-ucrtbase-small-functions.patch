@@ -1,0 +1,615 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: ucrtbase, msvcrt: Error texts, joining of multibyte strings, _invoke_watson and the SSE2 math entries.
+
+_strerror_s and _mbsncat_s with the errors Windows gives, __wcsncnt, the end of a program after a broken rule, and exp, log, pow and sqrt with arguments in SSE registers. The functions with _o_ share the error number of the others; on Windows they have one of their own, which shows only in a program that mixes both.
+
+Test: probes/gaps/r2_crt2_b.c, probes/gaps/r2_crt3_b.c, with the answers of Windows.
+---
+diff --git a/dlls/msvcrt/errno.c b/dlls/msvcrt/errno.c
+index e011eff..f0e7498 100644
+--- a/dlls/msvcrt/errno.c
++++ b/dlls/msvcrt/errno.c
+@@ -308,6 +308,152 @@ int CDECL strerror_s(char *buffer, size_t numberOfElements, int errnum)
+     return 0;
+ }
+ 
++#ifdef _UCRT
++
++/* Messages of the UCRT for error numbers; the values not listed are unknown. */
++static const char *ucrt_errlist[] =
++{
++    [0] = "No error",
++    [1] = "Operation not permitted",
++    [2] = "No such file or directory",
++    [3] = "No such process",
++    [4] = "Interrupted function call",
++    [5] = "Input/output error",
++    [6] = "No such device or address",
++    [7] = "Arg list too long",
++    [8] = "Exec format error",
++    [9] = "Bad file descriptor",
++    [10] = "No child processes",
++    [11] = "Resource temporarily unavailable",
++    [12] = "Not enough space",
++    [13] = "Permission denied",
++    [14] = "Bad address",
++    [16] = "Resource device",
++    [17] = "File exists",
++    [18] = "Improper link",
++    [19] = "No such device",
++    [20] = "Not a directory",
++    [21] = "Is a directory",
++    [22] = "Invalid argument",
++    [23] = "Too many open files in system",
++    [24] = "Too many open files",
++    [25] = "Inappropriate I/O control operation",
++    [27] = "File too large",
++    [28] = "No space left on device",
++    [29] = "Invalid seek",
++    [30] = "Read-only file system",
++    [31] = "Too many links",
++    [32] = "Broken pipe",
++    [33] = "Domain error",
++    [34] = "Result too large",
++    [36] = "Resource deadlock avoided",
++    [38] = "Filename too long",
++    [39] = "No locks available",
++    [40] = "Function not implemented",
++    [41] = "Directory not empty",
++    [42] = "Illegal byte sequence",
++    [100] = "address in use",
++    [101] = "address not available",
++    [102] = "address family not supported",
++    [103] = "connection already in progress",
++    [104] = "bad message",
++    [105] = "operation canceled",
++    [106] = "connection aborted",
++    [107] = "connection refused",
++    [108] = "connection reset",
++    [109] = "destination address required",
++    [110] = "host unreachable",
++    [111] = "identifier removed",
++    [112] = "operation in progress",
++    [113] = "already connected",
++    [114] = "too many symbolic link levels",
++    [115] = "message size",
++    [116] = "network down",
++    [117] = "network reset",
++    [118] = "network unreachable",
++    [119] = "no buffer space",
++    [120] = "no message available",
++    [121] = "no link",
++    [122] = "no message",
++    [123] = "no protocol option",
++    [124] = "no stream resources",
++    [125] = "not a stream",
++    [126] = "not connected",
++    [127] = "state not recoverable",
++    [128] = "not a socket",
++    [129] = "not supported",
++    [130] = "operation not supported",
++    [132] = "value too large",
++    [133] = "owner dead",
++    [134] = "protocol error",
++    [135] = "protocol not supported",
++    [136] = "wrong protocol type",
++    [137] = "stream timeout",
++    [138] = "timed out",
++    [139] = "text file busy",
++    [140] = "operation would block",
++};
++
++/* Copies text into buffer from pos on, cut to fit size, and ends the string; returns the new end. */
++static size_t strerror_copy(char *buffer, size_t size, size_t pos, const char *text)
++{
++    while (*text && pos + 1 < size)
++        buffer[pos++] = *text++;
++    buffer[pos] = 0;
++    return pos;
++}
++
++/* Writes "str: message" for error err, or only the message if str is empty; always returns 0. */
++static int strerror_compose(char *buffer, size_t size, const char *str, int err)
++{
++    const char *msg = NULL;
++    size_t pos = 0;
++
++    if (err >= 0 && (size_t)err < ARRAY_SIZE(ucrt_errlist))
++        msg = ucrt_errlist[err];
++    if (!msg)
++        msg = "Unknown error";
++
++    if (str && *str)
++    {
++        pos = strerror_copy(buffer, size, pos, str);
++        pos = strerror_copy(buffer, size, pos, ": ");
++    }
++    strerror_copy(buffer, size, pos, msg);
++    return 0;
++}
++
++/*********************************************************************
++ *		_strerror_s (UCRTBASE.@)
++ */
++int CDECL _strerror_s(char *buffer, size_t numberOfElements, const char *str)
++{
++    TRACE("(%p, %Iu, %s)\n", buffer, numberOfElements, debugstr_a(str));
++
++    if (!MSVCRT_CHECK_PMT(buffer && numberOfElements))
++        return EINVAL;
++    return strerror_compose(buffer, numberOfElements, str, *_errno());
++}
++
++/*********************************************************************
++ *		_o__strerror_s (UCRTBASE.@)
++ *
++ * Same text as _strerror_s, but it never calls the invalid parameter handler.
++ */
++int CDECL _o__strerror_s(char *buffer, size_t numberOfElements, const char *str)
++{
++    TRACE("(%p, %Iu, %s)\n", buffer, numberOfElements, debugstr_a(str));
++
++    if (!buffer || !numberOfElements)
++    {
++        *_errno() = EINVAL;
++        return EINVAL;
++    }
++    return strerror_compose(buffer, numberOfElements, str, *_errno());
++}
++
++#endif /* _UCRT */
++
+ /**********************************************************************
+  *		_strerror	(MSVCRT.@)
+  */
+@@ -480,6 +626,26 @@ void __cdecl _invalid_parameter(const wchar_t *expr, const wchar_t *func,
+     }
+ }
+ 
++#ifdef _UCRT
++
++/*********************************************************************
++ *		_invoke_watson (UCRTBASE.@)
++ *
++ * Ends the process with the fast-fail code that Windows gives for this
++ * call, whatever its arguments are.
++ */
++void __cdecl _invoke_watson(const wchar_t *expr, const wchar_t *func, const wchar_t *file,
++                            unsigned int line, uintptr_t reserved)
++{
++    TRACE("(%s, %s, %s, %u, %Ix)\n", debugstr_w(expr), debugstr_w(func),
++          debugstr_w(file), line, reserved);
++
++    TerminateProcess( GetCurrentProcess(), STATUS_STACK_BUFFER_OVERRUN );
++    ExitProcess( STATUS_STACK_BUFFER_OVERRUN );
++}
++
++#endif
++
+ #if _MSVCR_VER >= 80
+ 
+ /*********************************************************************
+diff --git a/dlls/msvcrt/math.c b/dlls/msvcrt/math.c
+index 98d3a35..79c9584 100644
+--- a/dlls/msvcrt/math.c
++++ b/dlls/msvcrt/math.c
+@@ -2571,6 +2571,152 @@ void __cdecl __libm_sse2_sqrt_precise(void)
+     }
+     __asm__ __volatile__( "sqrtsd %xmm0, %xmm0" );
+ }
++
++/* x87 steps that turn the extended value t on the stack into 2^t, with t kept in
++ * extended precision: 2^n from the whole part, 2^f from f2xm1 on the rest. */
++#define X87_EXP2_ST0 \
++    "fld %%st(0)\n\t" \
++    "frndint\n\t" \
++    "fxch %%st(1)\n\t" \
++    "fsub %%st(1), %%st\n\t" \
++    "f2xm1\n\t" \
++    "fld1\n\t" \
++    "faddp %%st, %%st(1)\n\t" \
++    "fscale\n\t" \
++    "fstp %%st(1)\n\t"
++
++#define X87_CLOBBERS "st", "st(1)", "st(2)", "st(3)", "st(4)", "st(5)", "st(6)", "st(7)", "memory", "cc"
++
++/* exp(x) by the x87 steps above. */
++static double x87_exp(double x)
++{
++    double r;
++
++    __asm__ __volatile__(
++        "fldl2e\n\t"
++        "fmull %1\n\t"
++        X87_EXP2_ST0
++        "fstpl %0\n\t"
++        : "=m" (r)
++        : "m" (x)
++        : X87_CLOBBERS );
++    return r;
++}
++
++/* log(x) as ln(2) * log2(x) with fyl2x; zero, infinities and invalid inputs come out of the x87. */
++static double x87_log(double x)
++{
++    double r;
++
++    __asm__ __volatile__(
++        "fldln2\n\t"
++        "fldl %1\n\t"
++        "fyl2x\n\t"
++        "fstpl %0\n\t"
++        : "=m" (r)
++        : "m" (x)
++        : X87_CLOBBERS );
++    return r;
++}
++
++/* x to the power y for finite x and y: 2^(y * log2(x)) with the x87 steps above. */
++static double x87_pow(double x, double y)
++{
++    double r;
++
++    __asm__ __volatile__(
++        "fldl %2\n\t"
++        "fldl %1\n\t"
++        "fyl2x\n\t"
++        X87_EXP2_ST0
++        "fstpl %0\n\t"
++        : "=m" (r)
++        : "m" (x), "m" (y)
++        : X87_CLOBBERS );
++    return r;
++}
++
++/* C99 rules for the special cases of pow, with the x87 for the rest. Zeros and infinities
++ * are decided here, so the results are exact; NaN inputs give NaN, as the CRT does. */
++static double pow_precise(double x, double y)
++{
++    double ax = fabs(x), mag;
++    BOOL neg, odd;
++
++    if (y == 0.0)
++        return isnan(x) ? x : 1.0;
++    if (isnan(x))
++        return x;
++    if (isnan(y))
++        return y;
++    if (ax == 1.0 && isinf(y))
++        return 1.0;
++
++    odd = !isinf(y) && y == floor(y) && fmod(y, 2.0) != 0.0;
++    neg = signbit(x) && odd;
++
++    if (ax == 0.0 || isinf(ax) || isinf(y))
++    {
++        if (ax == 0.0)
++            mag = y < 0.0 ? INFINITY : 0.0;
++        else if (isinf(ax))
++            mag = y > 0.0 ? INFINITY : 0.0;
++        else
++            mag = ((ax < 1.0) == (y > 0.0)) ? 0.0 : INFINITY;
++        return neg ? -mag : mag;
++    }
++
++    /* A negative base with a whole exponent is computed on its magnitude. */
++    if (x < 0.0 && y != floor(y))
++        return x87_pow(x, y);
++    mag = x87_pow(ax, y);
++    return neg ? -mag : mag;
++}
++
++/*********************************************************************
++ *		__libm_sse2_exp_precise (MSVCRT.@)
++ */
++void __cdecl __libm_sse2_exp_precise(void)
++{
++    double x, r;
++
++    __asm__ __volatile__( "movq %%xmm0,%0" : "=m" (x) );
++    if (isnan(x))
++        r = x;
++    else if (x > 1000.0)
++        r = INFINITY;
++    else if (x < -1100.0)
++        r = 0.0;
++    else
++        r = x87_exp(x);
++    __asm__ __volatile__( "movq %0,%%xmm0" : : "m" (r) );
++}
++
++/*********************************************************************
++ *		__libm_sse2_log_precise (MSVCRT.@)
++ */
++void __cdecl __libm_sse2_log_precise(void)
++{
++    double x, r;
++
++    __asm__ __volatile__( "movq %%xmm0,%0" : "=m" (x) );
++    r = x87_log(x);
++    __asm__ __volatile__( "movq %0,%%xmm0" : : "m" (r) );
++}
++
++/*********************************************************************
++ *		__libm_sse2_pow_precise (MSVCRT.@)
++ */
++void __cdecl __libm_sse2_pow_precise(void)
++{
++    double x, y, r;
++
++    __asm__ __volatile__( "movq %%xmm0,%0" : "=m" (x) );
++    __asm__ __volatile__( "movq %%xmm1,%0" : "=m" (y) );
++    r = pow_precise(x, y);
++    __asm__ __volatile__( "movq %0,%%xmm0" : : "m" (r) );
++}
++
+ #endif  /* __i386__ */
+ 
+ #if _MSVCR_VER>=120
+diff --git a/dlls/msvcrt/mbcs.c b/dlls/msvcrt/mbcs.c
+index 4dac29d..377d711 100644
+--- a/dlls/msvcrt/mbcs.c
++++ b/dlls/msvcrt/mbcs.c
+@@ -2668,6 +2668,145 @@ unsigned char* CDECL _mbsncat(unsigned char* dst, const unsigned char* src, size
+     return _mbsncat_l(dst, src, len, NULL);
+ }
+ 
++#ifdef _UCRT
++
++/* Sets the error of the _mbsncat_s family. All of them set errno; the _o_ form never
++ * calls the handler, the others do when call_handler is set. */
++static int mbsncat_s_error(BOOL o_form, int err, BOOL call_handler)
++{
++    *_errno() = err;
++    if (call_handler && !o_form)
++        _invalid_parameter(NULL, NULL, NULL, 0, 0);
++    return err;
++}
++
++/* Appends at most count characters of src to dst, which holds size bytes; the error rules of
++ * _mbsncat_s, or of its _o_ form when o_form is set. */
++static int mbsncat_s_common(BOOL o_form, unsigned char *dst, size_t size, const unsigned char *src,
++                            size_t count, _locale_t locale)
++{
++    pthreadmbcinfo mbcinfo;
++    unsigned char *ptr;
++    size_t len, avail, i = 0, chars = 0;
++    BOOL mbcs, truncated = FALSE;
++    int ret = 0;
++
++    if (!dst || !size)
++        return mbsncat_s_error(o_form, EINVAL, TRUE);
++
++    for (len = 0; len < size && dst[len]; len++) ;
++    if (len == size)
++    {
++        dst[0] = 0;
++        return mbsncat_s_error(o_form, EINVAL, TRUE);
++    }
++    if (!count)
++        return 0;
++    if (!src)
++    {
++        dst[0] = 0;
++        return mbsncat_s_error(o_form, EINVAL, TRUE);
++    }
++
++    if (locale)
++        mbcinfo = locale->mbcinfo;
++    else
++        mbcinfo = get_mbcinfo();
++    mbcs = mbcinfo->ismbcodepage;
++
++    ptr = dst + len;
++    avail = size - len - 1;
++    /* A lead byte at the end of dst is overwritten, and the call reports an illegal sequence. */
++    if (mbcs && len && _ismbblead_l(dst[len - 1], locale))
++    {
++        ptr--;
++        avail++;
++        ret = EILSEQ;
++    }
++
++    while (chars < count && src[i])
++    {
++        size_t w = 1;
++
++        if (mbcs && _ismbblead_l(src[i], locale))
++        {
++            if (!src[i + 1])
++            {
++                dst[0] = 0;
++                return mbsncat_s_error(o_form, EILSEQ, FALSE);
++            }
++            w = 2;
++        }
++        if (w > avail)
++        {
++            if (count == _TRUNCATE)
++            {
++                /* Copy the part of the character that fits in size, as Windows does;
++                 * the string ends at ptr, so the copied bytes stay beyond it. */
++                size_t fit = size - (ptr - dst);
++
++                if (fit > w)
++                    fit = w;
++                memcpy(ptr, src + i, fit);
++                truncated = TRUE;
++                break;
++            }
++            dst[0] = 0;
++            return mbsncat_s_error(o_form, ERANGE, TRUE);
++        }
++        memcpy(ptr, src + i, w);
++        ptr += w;
++        avail -= w;
++        i += w;
++        chars++;
++    }
++    *ptr = 0;
++
++    if (ret)
++        return mbsncat_s_error(o_form, ret, FALSE);
++    return truncated ? STRUNCATE : 0;
++}
++
++/*********************************************************************
++ *		_mbsncat_s_l (UCRTBASE.@)
++ */
++int CDECL _mbsncat_s_l(unsigned char *dst, size_t size, const unsigned char *src, size_t count,
++                       _locale_t locale)
++{
++    TRACE("(%p, %Iu, %p, %Iu, %p)\n", dst, size, src, count, locale);
++    return mbsncat_s_common(FALSE, dst, size, src, count, locale);
++}
++
++/*********************************************************************
++ *		_mbsncat_s (UCRTBASE.@)
++ */
++int CDECL _mbsncat_s(unsigned char *dst, size_t size, const unsigned char *src, size_t count)
++{
++    TRACE("(%p, %Iu, %p, %Iu)\n", dst, size, src, count);
++    return mbsncat_s_common(FALSE, dst, size, src, count, NULL);
++}
++
++/*********************************************************************
++ *		_o__mbsncat_s_l (UCRTBASE.@)
++ */
++int CDECL _o__mbsncat_s_l(unsigned char *dst, size_t size, const unsigned char *src, size_t count,
++                          _locale_t locale)
++{
++    TRACE("(%p, %Iu, %p, %Iu, %p)\n", dst, size, src, count, locale);
++    return mbsncat_s_common(TRUE, dst, size, src, count, locale);
++}
++
++/*********************************************************************
++ *		_o__mbsncat_s (UCRTBASE.@)
++ */
++int CDECL _o__mbsncat_s(unsigned char *dst, size_t size, const unsigned char *src, size_t count)
++{
++    TRACE("(%p, %Iu, %p, %Iu)\n", dst, size, src, count);
++    return mbsncat_s_common(TRUE, dst, size, src, count, NULL);
++}
++
++#endif /* _UCRT */
++
+ /*********************************************************************
+  *              _mbslwr_l(MSVCRT.@)
+  */
+diff --git a/dlls/msvcrt/msvcrt.h b/dlls/msvcrt/msvcrt.h
+index 47cf70f..73d0cd2 100644
+--- a/dlls/msvcrt/msvcrt.h
++++ b/dlls/msvcrt/msvcrt.h
+@@ -369,6 +369,7 @@ int fpnum_double(struct fpnum*, double*);
+ #define MSVCRT_CHECK_PMT_ERR(x,err) ((x) || (MSVCRT_INVALID_PMT( 0, (err) ), FALSE))
+ #define MSVCRT_CHECK_PMT(x)         MSVCRT_CHECK_PMT_ERR((x), EINVAL)
+ 
++
+ typedef int (*puts_clbk_a)(void*, int, const char*);
+ typedef int (*puts_clbk_w)(void*, int, const wchar_t*);
+ typedef union _printf_arg
+diff --git a/dlls/msvcrt/msvcrt.spec b/dlls/msvcrt/msvcrt.spec
+index 43db4a5..b5f1634 100644
+--- a/dlls/msvcrt/msvcrt.spec
++++ b/dlls/msvcrt/msvcrt.spec
+@@ -248,6 +248,10 @@
+ @ cdecl -arch=i386 -norelay __libm_sse2_sinf()
+ @ cdecl -arch=i386 -norelay __libm_sse2_tan()
+ @ cdecl -arch=i386 -norelay __libm_sse2_tanf()
++@ cdecl -arch=i386 -norelay _libm_sse2_exp_precise() __libm_sse2_exp_precise
++@ cdecl -arch=i386 -norelay _libm_sse2_log_precise() __libm_sse2_log_precise
++@ cdecl -arch=i386 -norelay _libm_sse2_pow_precise() __libm_sse2_pow_precise
++@ cdecl -arch=i386 -norelay _libm_sse2_sqrt_precise() __libm_sse2_sqrt_precise
+ @ extern __mb_cur_max MSVCRT___mb_cur_max
+ @ cdecl -arch=i386 __p___argc()
+ @ cdecl -arch=i386 __p___argv()
+diff --git a/dlls/msvcrt/string.c b/dlls/msvcrt/string.c
+index 6b4ffbf..6f77f16 100644
+--- a/dlls/msvcrt/string.c
++++ b/dlls/msvcrt/string.c
+@@ -3511,6 +3511,23 @@ size_t __cdecl __strncnt(const char *str, size_t size)
+     return ret;
+ }
+ 
++#ifdef _UCRT
++/*********************************************************************
++ *                  __wcsncnt   (UCRTBASE.@)
++ */
++size_t __cdecl __wcsncnt(const wchar_t *str, size_t size)
++{
++    size_t ret = 0;
++
++    while (size-- && *str++)
++    {
++        ret++;
++    }
++
++    return ret;
++}
++#endif
++
+ 
+ #ifdef _CRTDLL
+ /*********************************************************************
+diff --git a/dlls/ucrtbase/ucrtbase.spec b/dlls/ucrtbase/ucrtbase.spec
+index 25dd65c..231d622 100644
+--- a/dlls/ucrtbase/ucrtbase.spec
++++ b/dlls/ucrtbase/ucrtbase.spec
+@@ -181,7 +181,7 @@
+ @ cdecl __uncaught_exception()
+ @ cdecl __wcserror(wstr)
+ @ cdecl __wcserror_s(ptr long wstr)
+-@ stub __wcsncnt
++@ cdecl __wcsncnt(wstr long)
+ @ cdecl -ret64 _abs64(int64)
+ @ cdecl _access(str long)
+ @ cdecl _access_s(str long)
+@@ -429,7 +429,7 @@
+ @ cdecl _initterm_e(ptr ptr)
+ @ cdecl _invalid_parameter_noinfo()
+ @ cdecl _invalid_parameter_noinfo_noreturn()
+-@ stub _invoke_watson
++@ cdecl _invoke_watson(wstr wstr wstr long ptr)
+ @ stub _is_exception_typeof
+ @ cdecl _isalnum_l(long ptr)
+ @ cdecl _isalpha_l(long ptr)
+@@ -664,8 +664,8 @@
+ @ stub _mbsnbset_s_l
+ @ cdecl _mbsncat(str str long)
+ @ cdecl _mbsncat_l(str str long ptr)
+-@ stub _mbsncat_s
+-@ stub _mbsncat_s_l
++@ cdecl _mbsncat_s(str long str long)
++@ cdecl _mbsncat_s_l(str long str long ptr)
+ @ cdecl _mbsnccnt(str long)
+ @ cdecl _mbsnccnt_l(str long ptr)
+ @ cdecl _mbsncmp(str str long)
+@@ -1233,8 +1233,8 @@
+ @ stub _o__mbsnbset_s_l
+ @ cdecl _o__mbsncat(str str long) _mbsncat
+ @ cdecl _o__mbsncat_l(str str long ptr) _mbsncat_l
+-@ stub _o__mbsncat_s
+-@ stub _o__mbsncat_s_l
++@ cdecl _o__mbsncat_s(str long str long)
++@ cdecl _o__mbsncat_s_l(str long str long ptr)
+ @ cdecl _o__mbsnccnt(str long) _mbsnccnt
+ @ cdecl _o__mbsnccnt_l(str long ptr) _mbsnccnt_l
+ @ cdecl _o__mbsncmp(str str long) _mbsncmp
+@@ -1362,7 +1362,7 @@
+ @ cdecl _o__strdate_s(ptr long) _strdate_s
+ @ cdecl _o__strdup(str) _strdup
+ @ cdecl _o__strerror(long) _strerror
+-@ stub _o__strerror_s
++@ cdecl _o__strerror_s(ptr long str)
+ @ cdecl _o__strftime_l(ptr long str ptr ptr) _strftime_l
+ @ cdecl _o__stricmp(str str) _stricmp
+ @ cdecl _o__stricmp_l(str str ptr) _stricmp_l
+@@ -1929,7 +1929,7 @@
+ @ cdecl _strdate_s(ptr long)
+ @ cdecl _strdup(str)
+ @ cdecl _strerror(long)
+-@ stub _strerror_s
++@ cdecl _strerror_s(ptr long str)
+ @ cdecl _strftime_l(ptr long str ptr ptr)
+ @ cdecl _stricmp(str str)
+ @ cdecl _stricmp_l(str str ptr)

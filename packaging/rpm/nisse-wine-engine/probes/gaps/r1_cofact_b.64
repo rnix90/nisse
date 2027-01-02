@@ -1,0 +1,13 @@
+RoGetApartmentIdentifier before RoInitialize: hr=CO_E_NOTINITIALIZED identifier=changed
+RoUnregisterForApartmentShutdown NULL before RoInitialize: hr=CO_E_NOTINITIALIZED
+RoInitialize: hr=S_OK
+RoUnregisterForApartmentShutdown NULL: hr=E_INVALIDARG
+RoRegisterForApartmentShutdown non-agile callback: hr=0x8000001c identifier=changed cookie=NULL
+non-agile callback calls=0 refs=1
+RoGetMatchingRestrictedErrorInfo S_OK: hr=E_UNEXPECTED info=NULL
+RoGetMatchingRestrictedErrorInfo S_FALSE: hr=E_UNEXPECTED info=NULL
+RoGetMatchingRestrictedErrorInfo E_INVALIDARG: hr=S_OK info=set
+RoRegisterActivationFactories count 0: hr=E_INVALIDARG cookie=NULL
+RoRegisterActivationFactories empty class name: hr=E_INVALIDARG cookie=NULL
+RoUninitialize done
+done

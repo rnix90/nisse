@@ -1,0 +1,141 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: hid, gdiplus: HidP_UsageListDifference and GdipFindNextImageItem.
+
+Which buttons of a device went down and which came up between two reports. Questions for the items of an image fail as on Windows for images with one frame, and as not implemented for others.
+
+Test: probes/gaps/r2_color2_b.c, with the answers of Windows.
+---
+diff --git a/dlls/gdiplus/gdiplus.spec b/dlls/gdiplus/gdiplus.spec
+index ff65455..ba73b89 100644
+--- a/dlls/gdiplus/gdiplus.spec
++++ b/dlls/gdiplus/gdiplus.spec
+@@ -608,7 +608,7 @@
+ 608 stdcall GdiplusShutdown(long) GdiplusShutdown_wrapper
+ 609 stdcall GdiplusStartup(ptr ptr ptr)
+ 610 stdcall GdipFindFirstImageItem(ptr ptr)
+-611 stub GdipFindNextImageItem
++611 stdcall GdipFindNextImageItem(ptr ptr)
+ 612 stdcall GdipGetImageItemData(ptr ptr)
+ 613 stdcall GdipCreateEffect(int128 ptr)
+ 614 stdcall GdipDeleteEffect(ptr)
+diff --git a/dlls/gdiplus/image.c b/dlls/gdiplus/image.c
+index 7f4a0da..d5008c0 100644
+--- a/dlls/gdiplus/image.c
++++ b/dlls/gdiplus/image.c
+@@ -2172,31 +2172,40 @@ GpStatus WINGDIPAPI GdipDisposeImage(GpImage *image)
+     return Ok;
+ }
+ 
+-GpStatus WINGDIPAPI GdipFindFirstImageItem(GpImage *image, ImageItemData* item)
++/* Wine does not read image items. A one-frame image has none here, so the
++ * item functions report InvalidParameter, as Windows does for an image
++ * without items; multi-frame images are not supported yet. */
++static GpStatus image_item_check(GpImage *image, ImageItemData *item)
+ {
+-    static int calls;
++    if (!image || !item)
++        return InvalidParameter;
+ 
++    if (image->frame_count > 1) {
++        FIXME("image items of multi-frame images are not implemented\n");
++        return NotImplemented;
++    }
++    return InvalidParameter;
++}
++
++GpStatus WINGDIPAPI GdipFindFirstImageItem(GpImage *image, ImageItemData* item)
++{
+     TRACE("(%p,%p)\n", image, item);
+ 
+-    if(!image || !item)
+-        return InvalidParameter;
++    return image_item_check(image, item);
++}
+ 
+-    if (!(calls++))
+-        FIXME("not implemented\n");
++GpStatus WINGDIPAPI GdipFindNextImageItem(GpImage *image, ImageItemData* item)
++{
++    TRACE("(%p,%p)\n", image, item);
+ 
+-    return NotImplemented;
++    return image_item_check(image, item);
+ }
+ 
+ GpStatus WINGDIPAPI GdipGetImageItemData(GpImage *image, ImageItemData *item)
+ {
+-    static int calls;
+-
+     TRACE("(%p,%p)\n", image, item);
+ 
+-    if (!(calls++))
+-        FIXME("not implemented\n");
+-
+-    return NotImplemented;
++    return image_item_check(image, item);
+ }
+ 
+ GpStatus WINGDIPAPI GdipGetImageBounds(GpImage *image, GpRectF *srcRect,
+diff --git a/dlls/hid/hid.spec b/dlls/hid/hid.spec
+index e64dfc2..2583db8 100644
+--- a/dlls/hid/hid.spec
++++ b/dlls/hid/hid.spec
+@@ -41,4 +41,4 @@
+ @ stdcall HidP_SetUsages(long long long ptr ptr ptr ptr long)
+ @ stdcall HidP_TranslateUsagesToI8042ScanCodes(ptr long long ptr ptr ptr)
+ @ stdcall HidP_UnsetUsages(long long long ptr ptr ptr ptr long)
+-@ stub HidP_UsageListDifference
++@ stdcall HidP_UsageListDifference(ptr ptr ptr ptr long)
+diff --git a/dlls/hid/hidp.c b/dlls/hid/hidp.c
+index 967def9..69f6021 100644
+--- a/dlls/hid/hidp.c
++++ b/dlls/hid/hidp.c
+@@ -681,6 +681,36 @@ NTSTATUS WINAPI HidP_UnsetUsages( HIDP_REPORT_TYPE report_type, USAGE usage_page
+     return HIDP_STATUS_SUCCESS;
+ }
+ 
++NTSTATUS WINAPI HidP_UsageListDifference( USAGE *previous, USAGE *current, USAGE *break_list,
++                                          USAGE *make_list, ULONG length )
++{
++    ULONG i, j, prev_len = 0, cur_len = 0, brk = 0, mk = 0;
++
++    TRACE( "previous %p, current %p, break_list %p, make_list %p, length %lu.\n",
++           previous, current, break_list, make_list, length );
++
++    /* A zero usage ends a list, and at most length entries are read */
++    while (prev_len < length && previous[prev_len]) prev_len++;
++    while (cur_len < length && current[cur_len]) cur_len++;
++
++    for (i = 0; i < prev_len; i++)
++    {
++        for (j = 0; j < cur_len && current[j] != previous[i]; j++);
++        if (j == cur_len) break_list[brk++] = previous[i];
++    }
++    for (i = 0; i < cur_len; i++)
++    {
++        for (j = 0; j < prev_len && previous[j] != current[i]; j++);
++        if (j == prev_len) make_list[mk++] = current[i];
++    }
++
++    /* Unused entries of the output lists are zeroed */
++    for (; brk < length; brk++) break_list[brk] = 0;
++    for (; mk < length; mk++) make_list[mk] = 0;
++
++    return HIDP_STATUS_SUCCESS;
++}
++
+ NTSTATUS WINAPI HidP_TranslateUsagesToI8042ScanCodes(USAGE *ChangedUsageList,
+     ULONG UsageListLength, HIDP_KEYBOARD_DIRECTION KeyAction,
+     HIDP_KEYBOARD_MODIFIER_STATE *ModifierState,
+diff --git a/include/ddk/hidpi.h b/include/ddk/hidpi.h
+index 29c3c32..be8ee07 100644
+--- a/include/ddk/hidpi.h
++++ b/include/ddk/hidpi.h
+@@ -211,6 +211,7 @@ NTSTATUS WINAPI HidP_SetUsages(HIDP_REPORT_TYPE ReportType, USAGE UsagePage,
+         USHORT LinkCollection, PUSAGE UsageList, PULONG UsageLength,
+         PHIDP_PREPARSED_DATA PreparsedData, PCHAR Report, ULONG ReportLength);
+ NTSTATUS WINAPI HidP_UnsetUsages(HIDP_REPORT_TYPE ReportType, USAGE UsagePage, USHORT LinkCollection, PUSAGE UsageList, PULONG UsageLength, PHIDP_PREPARSED_DATA PreparsedData, PCHAR Report, ULONG ReportLength);
++NTSTATUS WINAPI HidP_UsageListDifference(PUSAGE PreviousUsageList, PUSAGE CurrentUsageList, PUSAGE BreakUsageList, PUSAGE MakeUsageList, ULONG UsageListLength);
+ NTSTATUS WINAPI HidP_TranslateUsagesToI8042ScanCodes(USAGE *ChangedUsageList, ULONG UsageListLength, HIDP_KEYBOARD_DIRECTION KeyAction, HIDP_KEYBOARD_MODIFIER_STATE *ModifierState, PHIDP_INSERT_SCANCODES InsertCodesProcedure, VOID *InsertCodesContext);
+ NTSTATUS WINAPI HidP_GetSpecificButtonCaps(HIDP_REPORT_TYPE ReportType, USAGE UsagePage, USHORT LinkCollection, USAGE Usage, HIDP_BUTTON_CAPS *ButtonCaps, USHORT *ButtonCapsLength, PHIDP_PREPARSED_DATA PreparsedData);
+ NTSTATUS WINAPI HidP_GetSpecificValueCaps(HIDP_REPORT_TYPE ReportType, USAGE UsagePage, USHORT LinkCollection, USAGE Usage, HIDP_VALUE_CAPS *ValueCaps, USHORT *ValueCapsLength, PHIDP_PREPARSED_DATA PreparsedData);

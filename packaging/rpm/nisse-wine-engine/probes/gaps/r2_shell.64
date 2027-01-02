@@ -1,0 +1,132 @@
+AssocCreateForClasses: ASSOCCLASS_SHELL_KEY -> S_OK, command "r2shell.exe "%1"" (GetString S_OK)
+AssocCreateForClasses: ASSOCCLASS_PROGID_KEY -> S_OK, command "r2shell.exe "%1"" (GetString S_OK)
+AssocCreateForClasses: ASSOCCLASS_PROGID_STR -> S_OK, command "r2shell.exe "%1"" (GetString S_OK)
+AssocCreateForClasses: ASSOCCLASS_CLSID_KEY -> S_OK, command "" (GetString 0x80070483)
+AssocCreateForClasses: ASSOCCLASS_CLSID_STR -> S_OK, command "" (GetString 0x80070483)
+AssocCreateForClasses: ASSOCCLASS_APP_KEY -> S_OK, command "r2shelltest.exe "%1"" (GetString S_OK)
+AssocCreateForClasses: ASSOCCLASS_APP_STR -> S_OK, command "r2shelltest.exe "%1"" (GetString S_OK)
+AssocCreateForClasses: ASSOCCLASS_SYSTEM_STR -> S_OK, command "" (GetString 0x80070483)
+AssocCreateForClasses: ASSOCCLASS_FOLDER -> S_OK, object present
+AssocCreateForClasses: ASSOCCLASS_STAR -> S_OK, object present
+AssocCreateForClasses: ASSOCCLASS_FIXED_PROGID_STR -> S_OK, command "r2shell.exe "%1"" (GetString S_OK)
+AssocCreateForClasses: ASSOCCLASS_PROTOCOL_STR -> S_OK, command "r2shelltest.exe "%1"" (GetString S_OK)
+AssocCreateForClasses: value 12 -> S_OK, command "" (GetString 0x80070483)
+AssocCreateForClasses: ProgID object -> S_OK
+AssocCreateForClasses: value 0 -> E_INVALIDARG
+AssocCreateForClasses: ASSOCSTR_COMMAND -> S_OK, "r2shell.exe "%1""
+AssocCreateForClasses: ASSOCSTR_EXECUTABLE -> 0x800401f5
+AssocCreateForClasses: ASSOCSTR_FRIENDLYDOCNAME -> S_OK, "R2 shell test document"
+AssocCreateForClasses: ASSOCSTR_FRIENDLYAPPNAME -> 0x80070483
+AssocCreateForClasses: ASSOCSTR_NOOPEN -> 0x80070002
+AssocCreateForClasses: ASSOCSTR_SHELLNEWVALUE -> E_INVALIDARG
+AssocCreateForClasses: ASSOCSTR_DDECOMMAND -> 0x80070483
+AssocCreateForClasses: ASSOCSTR_DDEIFEXEC -> 0x80070483
+AssocCreateForClasses: ASSOCSTR_DDEAPPLICATION -> 0x800401f5
+AssocCreateForClasses: ASSOCSTR_DDETOPIC -> S_OK, "System"
+AssocCreateForClasses: ASSOCSTR_INFOTIP -> 0x80070002
+AssocCreateForClasses: ASSOCSTR_QUICKTIP -> 0x80070002
+AssocCreateForClasses: ASSOCSTR_TILEINFO -> 0x80070002
+AssocCreateForClasses: ASSOCSTR_CONTENTTYPE -> 0x80070002
+AssocCreateForClasses: ASSOCSTR_DEFAULTICON -> S_OK, "r2shell.dll,-3"
+AssocCreateForClasses: ASSOCSTR_SHELLEXTENSION -> 0x80070002
+AssocCreateForClasses: ASSOCSTR_DROPTARGET -> 0x80070483
+AssocCreateForClasses: ASSOCSTR_DELEGATEEXECUTE -> 0x80070483
+AssocCreateForClasses: ASSOCSTR_SUPPORTED_URI_PROTOCOLS -> 0x80070002
+AssocCreateForClasses: ASSOCSTR_PROGID -> S_OK, "R2ShellTest.Doc"
+AssocCreateForClasses: ASSOCSTR_APPID -> 0x80070002
+AssocCreateForClasses: ASSOCSTR_APPPUBLISHER -> 0x80070483
+AssocCreateForClasses: ASSOCSTR_APPICONREFERENCE -> 0x800401f5
+AssocCreateForClasses: value 24 -> E_INVALIDARG
+AssocCreateForClasses: ASSOCSTR_COMMAND with 4 chars -> 0x8007007a, cch after 17
+AssocCreateForClasses: ASSOCSTR_COMMAND with NULL buffer -> S_FALSE
+AssocCreateForClasses: value 0 -> E_INVALIDARG, key absent
+AssocCreateForClasses: ASSOCKEY_SHELLEXECCLASS -> S_OK, key present
+AssocCreateForClasses: ASSOCKEY_APP -> 0x80070483, key absent
+AssocCreateForClasses: ASSOCKEY_CLASS -> S_OK, key present
+AssocCreateForClasses: ASSOCKEY_BASECLASS -> 0x80070490, key absent
+AssocCreateForClasses: value 5 -> E_INVALIDARG, key absent
+AssocCreateForClasses: missing then real ProgID -> S_OK, command "r2shell.exe "%1"" (S_OK)
+AssocCreateForClasses: count zero -> S_OK, object present
+AssocCreateForClasses: riid IUnknown -> S_OK, object present
+AssocCreateForClasses: riid IDefaultExtractIconInit -> E_NOINTERFACE, ppv NULL
+SHGetDriveMedia: "C:\" -> S_OK, media 0x00000000 []
+SHGetDriveMedia: "c:\" -> S_OK, media 0x00000000 []
+SHGetDriveMedia: "C:" -> S_OK, media 0x00000000 []
+SHGetDriveMedia: "C" -> E_INVALIDARG, media set to 0x00000000
+SHGetDriveMedia: "" -> E_INVALIDARG, media set to 0x00000000
+SHGetDriveMedia: "ZZ:\" -> E_INVALIDARG, media set to 0x00000000
+SHGetDriveMedia: repeat call on "C:\" -> S_OK, same value
+SHSetKnownFolderPath: test folder is the Documents known folder
+SHSetKnownFolderPath: unknown folder ID -> 0x80070002
+SHSetKnownFolderPath: test folder, empty path -> 0x800700a1
+SHSetKnownFolderPath: test folder, existing folder -> S_OK, read back same
+SHSetKnownFolderPath: test folder, KF_FLAG_DONT_UNEXPAND -> S_OK
+SHSetKnownFolderPath: test folder, folder that does not exist -> S_OK, read back different
+SHSetKnownFolderPath: test folder, trailing backslash -> S_OK
+SHSetKnownFolderPath: test folder, path longer than MAX_PATH -> 0x800700ce
+SHSetKnownFolderPath: test folder, flag 0x00000001 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x00000002 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x00000004 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x00000008 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x00000010 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x00000020 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x00000040 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x00000080 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x00000100 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x00000200 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x00000400 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x00000800 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x00001000 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x00004000 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x00008000 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x00010000 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x00020000 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x00040000 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x00080000 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x00100000 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x00200000 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x00400000 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x00800000 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x01000000 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x02000000 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x04000000 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x08000000 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x10000000 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x20000000 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x40000000 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, flag 0x80000000 -> E_INVALIDARG
+SHSetKnownFolderPath: test folder, all flag bits -> E_INVALIDARG
+SHSetKnownFolderPath: single flag loop done, 31 unusual results
+SHSetKnownFolderPath: restore original test folder path -> S_OK, restored yes
+SHCreateDefaultExtractIcon: IDefaultExtractIconInit -> S_OK, object present
+SHCreateDefaultExtractIcon: SetFlags loop done, 0 unusual results
+SHCreateDefaultExtractIcon: SetNormalIcon -> S_OK
+SHCreateDefaultExtractIcon: QueryInterface IExtractIconW -> S_OK, object present
+SHCreateDefaultExtractIcon: riid IUnknown -> S_OK, object present
+SHCreateDefaultExtractIcon: riid IExtractIconW -> S_OK, object present
+SHCreateDefaultExtractIcon: riid IShellFolder -> E_NOINTERFACE, ppv NULL
+SHSetUnreadMailCountW: NULL address -> E_INVALIDARG
+SHSetUnreadMailCountW: empty address -> S_OK
+SHSetUnreadMailCountW: NULL command -> E_INVALIDARG
+SHSetUnreadMailCountW: count 5 -> S_OK
+SHGetUnreadMailCountW: read address -> S_OK, count 5, timestamp set, command same
+SHSetUnreadMailCountW: failed set with NULL command, stored count now 5
+SHGetUnreadMailCountW: after count 0 -> S_OK, count 0
+SHGetUnreadMailCountW: after count 0xffffffff -> S_OK, count 0xffffffff
+SHSetUnreadMailCountW: empty command -> S_OK
+SHGetUnreadMailCountW: command only, NULL count -> S_OK, command ""
+SHGetUnreadMailCountW: unknown address -> 0x80070002, count unchanged
+SHGetUnreadMailCountW: NULL count pointer -> S_OK
+SHGetUnreadMailCountW: command buffer of one char -> 0x8007007a, buffer empty
+SHGetUnreadMailCountW: command buffer length zero -> 0x8007007a, buffer unchanged
+SHGetUnreadMailCountW: NULL hKeyUser with address -> S_OK, count read
+SHGetUnreadMailCountW: total of all accounts -> S_OK
+SHGetUnreadMailCountW: filter in 2099 -> S_OK, total zero
+SHGetUnreadMailCountW: total with command buffer -> E_INVALIDARG
+SHEnumerateUnreadMailAccountsW: test account listed -> yes
+SHEnumerateUnreadMailAccountsW: first failing index -> 0x80070103
+SHEnumerateUnreadMailAccountsW: NULL hKeyUser -> S_OK
+SHEnumerateUnreadMailAccountsW: index 0xffffffff -> 0x80070103
+SHEnumerateUnreadMailAccountsW: buffer of one char -> 0x800700ea, buffer empty
+SHEnumerateUnreadMailAccountsW: buffer length zero -> 0x800700ea
+SHSetUnreadMailCountW: test entry at the expected registry place -> yes

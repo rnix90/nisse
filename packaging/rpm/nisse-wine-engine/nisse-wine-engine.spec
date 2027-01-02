@@ -16,7 +16,7 @@
 
 Name:           nisse-wine-engine
 Version:        11.23
-Release:        21%{?dist}.nisse1
+Release:        22%{?dist}.nisse1
 Summary:        The Wine nisse runs Windows programs with
 License:        LGPL-2.1-or-later
 URL:            https://github.com/rnix90/nisse
@@ -155,6 +155,9 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 %{engine}
 
 %changelog
+* Fri Jan 01 2027 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-22
+- The second round of the gap fill: 106 functions in thirteen groups, and two faults of plain Wine: two service managers after wineboot -i, and a crash of wineserver when a program ends the holder of its own job (N-927u)
+
 * Fri Jan 01 2027 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-21
 - The first round of the gap fill: 54 functions programs ask for, in eight DLLs (N-927u)
 

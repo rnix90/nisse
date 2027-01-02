@@ -1,0 +1,7 @@
+RegOpenKeyTransactedW
+RegOpenKeyTransactedA
+RegCreateKeyTransactedW
+RegCreateKeyTransactedA
+RegDeleteKeyTransactedW
+RegDeleteKeyTransactedA
+SaferGetLevelInformation

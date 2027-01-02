@@ -1,0 +1,183 @@
+DsQuoteRdnValueW: in "Smith" cap 64 -> 0 ERROR_SUCCESS, length 5, out "Smith"
+DsQuoteRdnValueW: in "Smith, John" cap 64 -> 0 ERROR_SUCCESS, length 12, out "Smith\, John"
+DsQuoteRdnValueW: in "" cap 64 -> 87 ERROR_INVALID_PARAMETER, length 64
+DsQuoteRdnValueW: in " Smith" cap 64 -> 0 ERROR_SUCCESS, length 7, out "\ Smith"
+DsQuoteRdnValueW: in "Smith " cap 64 -> 0 ERROR_SUCCESS, length 7, out "Smith\ "
+DsQuoteRdnValueW: in "#Smith" cap 64 -> 0 ERROR_SUCCESS, length 7, out "\#Smith"
+DsQuoteRdnValueW: in "a+b" cap 64 -> 0 ERROR_SUCCESS, length 4, out "a\+b"
+DsQuoteRdnValueW: in "a\qb" cap 64 -> 0 ERROR_SUCCESS, length 4, out "a\\qb"
+DsQuoteRdnValueW: in "a\b" cap 64 -> 0 ERROR_SUCCESS, length 4, out "a\\b"
+DsQuoteRdnValueW: in "a<b>c" cap 64 -> 0 ERROR_SUCCESS, length 7, out "a\<b\>c"
+DsQuoteRdnValueW: in "a;b" cap 64 -> 0 ERROR_SUCCESS, length 4, out "a\;b"
+DsQuoteRdnValueW: in "a=b" cap 64 -> 0 ERROR_SUCCESS, length 4, out "a\=b"
+DsQuoteRdnValueW: in "Smith, John" cap 5 -> 111 ERROR_BUFFER_OVERFLOW, length 12
+DsQuoteRdnValueW: in "Smith" cap 0 -> 111 ERROR_BUFFER_OVERFLOW, length 5
+DsQuoteRdnValueW: char 0x0A: 0 ERROR_SUCCESS out "a\0Ab" length 5
+DsQuoteRdnValueW: char 0x0D: 0 ERROR_SUCCESS out "a\0Db" length 5
+DsQuoteRdnValueW: chars 0x22-0x23: 0 ERROR_SUCCESS out "a\Cb" length 4
+DsQuoteRdnValueW: chars 0x2B-0x2C: 0 ERROR_SUCCESS out "a\Cb" length 4
+DsQuoteRdnValueW: chars 0x3B-0x3E: 0 ERROR_SUCCESS out "a\Cb" length 4
+DsQuoteRdnValueW: char 0x5C: 0 ERROR_SUCCESS out "aCCb" length 4
+DsQuoteRdnValueW: char 0x61: 0 ERROR_SUCCESS out "CCb" length 3
+DsQuoteRdnValueW: char 0x62: 0 ERROR_SUCCESS out "aCC" length 3
+DsUnquoteRdnValueW: in "Smith" cap 64 -> 0 ERROR_SUCCESS, length 5, out "Smith"
+DsUnquoteRdnValueW: in "\qSmith, John\q" cap 64 -> 0 ERROR_SUCCESS, length 11, out "Smith, John"
+DsUnquoteRdnValueW: in "Smith\, John" cap 64 -> 0 ERROR_SUCCESS, length 11, out "Smith, John"
+DsUnquoteRdnValueW: in "  Smith  " cap 64 -> 0 ERROR_SUCCESS, length 7, out "Smith  "
+DsUnquoteRdnValueW: in "  \qSmith\q  " cap 64 -> 0 ERROR_SUCCESS, length 5, out "Smith"
+DsUnquoteRdnValueW: in "\89" cap 64 -> 0 ERROR_SUCCESS, length 1, out "\x0089"
+DsUnquoteRdnValueW: in "\2C" cap 64 -> 0 ERROR_SUCCESS, length 1, out ","
+DsUnquoteRdnValueW: in "#04024142" cap 64 -> 0 ERROR_SUCCESS, length 2, out "AB"
+DsUnquoteRdnValueW: in "#zz" cap 64 -> 87 ERROR_INVALID_PARAMETER, length 64
+DsUnquoteRdnValueW: in "#0" cap 64 -> 87 ERROR_INVALID_PARAMETER, length 64
+DsUnquoteRdnValueW: in "\a" cap 64 -> 87 ERROR_INVALID_PARAMETER, length 64
+DsUnquoteRdnValueW: in "\" cap 64 -> 87 ERROR_INVALID_PARAMETER, length 64
+DsUnquoteRdnValueW: in "" cap 64 -> 87 ERROR_INVALID_PARAMETER, length 64
+DsUnquoteRdnValueW: in "\qSmith" cap 64 -> 87 ERROR_INVALID_PARAMETER, length 64
+DsUnquoteRdnValueW: in "Smith\q" cap 64 -> 87 ERROR_INVALID_PARAMETER, length 64
+DsUnquoteRdnValueW: in "a\qb" cap 64 -> 87 ERROR_INVALID_PARAMETER, length 64
+DsUnquoteRdnValueW: in "\qa\qb\q" cap 64 -> 87 ERROR_INVALID_PARAMETER, length 64
+DsUnquoteRdnValueW: in "\qa\\qb\q" cap 64 -> 0 ERROR_SUCCESS, length 3, out "a\qb"
+DsUnquoteRdnValueW: in "\qa\qx" cap 64 -> 87 ERROR_INVALID_PARAMETER, length 64
+DsUnquoteRdnValueW: in "  a\ " cap 64 -> 0 ERROR_SUCCESS, length 2, out "a "
+DsUnquoteRdnValueW: in "Smith, John" cap 64 -> 87 ERROR_INVALID_PARAMETER, length 64
+DsUnquoteRdnValueW: in "Smith" cap 2 -> 111 ERROR_BUFFER_OVERFLOW, length 5
+DsUnquoteRdnValueW: in "Smith" cap 0 -> 111 ERROR_BUFFER_OVERFLOW, length 5
+DsUnquoteRdnValueW: char 0x0A: plain form 87 ERROR_INVALID_PARAMETER
+DsUnquoteRdnValueW: char 0x0D: plain form 87 ERROR_INVALID_PARAMETER
+DsUnquoteRdnValueW: char 0x22: plain form 87 ERROR_INVALID_PARAMETER
+DsUnquoteRdnValueW: chars 0x2B-0x2C: plain form 87 ERROR_INVALID_PARAMETER
+DsUnquoteRdnValueW: chars 0x3B-0x3E: plain form 87 ERROR_INVALID_PARAMETER
+DsUnquoteRdnValueW: char 0x5C: plain form 87 ERROR_INVALID_PARAMETER
+DsUnquoteRdnValueW: char 0x61: plain form 0 ERROR_SUCCESS out "CCb" length 3
+DsUnquoteRdnValueW: char 0x62: plain form 0 ERROR_SUCCESS out "aCC" length 3
+DsUnquoteRdnValueW: char 0x0A: escaped form 0 ERROR_SUCCESS out "aCb" length 3
+DsUnquoteRdnValueW: char 0x0D: escaped form 0 ERROR_SUCCESS out "aCb" length 3
+DsUnquoteRdnValueW: chars 0x22-0x23: escaped form 0 ERROR_SUCCESS out "aCb" length 3
+DsUnquoteRdnValueW: chars 0x2B-0x2C: escaped form 0 ERROR_SUCCESS out "aCb" length 3
+DsUnquoteRdnValueW: char 0x30: escaped form 0 ERROR_SUCCESS out "a\x000B" length 2
+DsUnquoteRdnValueW: char 0x31: escaped form 0 ERROR_SUCCESS out "a\x001B" length 2
+DsUnquoteRdnValueW: char 0x32: escaped form 0 ERROR_SUCCESS out "a+" length 2
+DsUnquoteRdnValueW: char 0x33: escaped form 0 ERROR_SUCCESS out "a;" length 2
+DsUnquoteRdnValueW: char 0x34: escaped form 0 ERROR_SUCCESS out "aK" length 2
+DsUnquoteRdnValueW: char 0x35: escaped form 0 ERROR_SUCCESS out "a[" length 2
+DsUnquoteRdnValueW: char 0x36: escaped form 0 ERROR_SUCCESS out "ak" length 2
+DsUnquoteRdnValueW: char 0x37: escaped form 0 ERROR_SUCCESS out "a{" length 2
+DsUnquoteRdnValueW: char 0x38: escaped form 0 ERROR_SUCCESS out "a\x008B" length 2
+DsUnquoteRdnValueW: char 0x39: escaped form 0 ERROR_SUCCESS out "a\x009B" length 2
+DsUnquoteRdnValueW: chars 0x3B-0x3E: escaped form 0 ERROR_SUCCESS out "aCb" length 3
+DsUnquoteRdnValueW: char 0x41: escaped form 0 ERROR_SUCCESS out "a\x00AB" length 2
+DsUnquoteRdnValueW: char 0x42: escaped form 0 ERROR_SUCCESS out "a\x00BB" length 2
+DsUnquoteRdnValueW: char 0x43: escaped form 0 ERROR_SUCCESS out "a\x00CB" length 2
+DsUnquoteRdnValueW: char 0x44: escaped form 0 ERROR_SUCCESS out "a\x00DB" length 2
+DsUnquoteRdnValueW: char 0x45: escaped form 0 ERROR_SUCCESS out "a\x00EB" length 2
+DsUnquoteRdnValueW: char 0x46: escaped form 0 ERROR_SUCCESS out "a\x00FB" length 2
+DsUnquoteRdnValueW: char 0x5C: escaped form 0 ERROR_SUCCESS out "aCb" length 3
+DsUnquoteRdnValueW: char 0x61: escaped form 0 ERROR_SUCCESS out "C\x00AB" length 2
+DsUnquoteRdnValueW: char 0x62: escaped form 0 ERROR_SUCCESS out "a\x00BB" length 2
+DsUnquoteRdnValueW: char 0x63: escaped form 0 ERROR_SUCCESS out "a\x00CB" length 2
+DsUnquoteRdnValueW: char 0x64: escaped form 0 ERROR_SUCCESS out "a\x00DB" length 2
+DsUnquoteRdnValueW: char 0x65: escaped form 0 ERROR_SUCCESS out "a\x00EB" length 2
+DsUnquoteRdnValueW: char 0x66: escaped form 0 ERROR_SUCCESS out "a\x00FB" length 2
+DsUnquoteRdnValueW: char 0x22: quoted form 87 ERROR_INVALID_PARAMETER
+DsUnquoteRdnValueW: char 0x5C: quoted form 0 ERROR_SUCCESS out "ab" length 2
+DsUnquoteRdnValueW: char 0x61: quoted form 0 ERROR_SUCCESS out "CCb" length 3
+DsUnquoteRdnValueW: char 0x62: quoted form 0 ERROR_SUCCESS out "aCC" length 3
+DsGetRdnW: walk of "cn=Smith,dc=corp,dc=fabrikam,dc=com" (35 chars)
+DsGetRdnW: step 0 -> 0 ERROR_SUCCESS, key "cn", value "Smith", rest 27, offset 8
+DsGetRdnW: step 1 -> 0 ERROR_SUCCESS, key "dc", value "corp", rest 19, offset 16
+DsGetRdnW: step 2 -> 0 ERROR_SUCCESS, key "dc", value "fabrikam", rest 7, offset 28
+DsGetRdnW: step 3 -> 0 ERROR_SUCCESS, key "dc", value "com", rest 0, offset 35
+DsGetRdnW: walk of "cn=a\,b,dc=x" (12 chars)
+DsGetRdnW: step 0 -> 0 ERROR_SUCCESS, key "cn", value "a\,b", rest 5, offset 7
+DsGetRdnW: step 1 -> 0 ERROR_SUCCESS, key "dc", value "x", rest 0, offset 12
+DsGetRdnW: walk of "cn=\qa,b\q,dc=x" (13 chars)
+DsGetRdnW: step 0 -> 0 ERROR_SUCCESS, key "cn", value "\qa,b\q", rest 5, offset 8
+DsGetRdnW: step 1 -> 0 ERROR_SUCCESS, key "dc", value "x", rest 0, offset 13
+DsGetRdnW: walk of "cn=" (3 chars)
+DsGetRdnW: step 0 -> 8350 other, rest 3, offset 3
+DsGetRdnW: walk of "=x" (2 chars)
+DsGetRdnW: step 0 -> 8350 other, rest 2, offset 2
+DsGetRdnW: walk of "cnx" (3 chars)
+DsGetRdnW: step 0 -> 8350 other, rest 3, offset 3
+DsGetRdnW: walk of "" (0 chars)
+DsGetRdnW: step 0 -> 0 ERROR_SUCCESS, key "", value "", rest 0, offset 0
+DsGetRdnW: walk of "cn=a+sn=b,dc=x" (14 chars)
+DsGetRdnW: step 0 -> 0 ERROR_SUCCESS, key "cn", value "a+sn=b", rest 5, offset 9
+DsGetRdnW: step 1 -> 0 ERROR_SUCCESS, key "dc", value "x", rest 0, offset 14
+DsGetRdnW: walk of "cn=x," (5 chars)
+DsGetRdnW: step 0 -> 0 ERROR_SUCCESS, key "cn", value "x", rest 1, offset 4
+DsGetRdnW: step 1 -> 0 ERROR_SUCCESS, key "", value "", rest 0, offset 5
+DsGetRdnW: walk of "cn=Smith" (8 chars)
+DsGetRdnW: step 0 -> 0 ERROR_SUCCESS, key "cn", value "Smith", rest 0, offset 8
+DsGetRdnW: walk of "cn=a\2Cb" (8 chars)
+DsGetRdnW: step 0 -> 0 ERROR_SUCCESS, key "cn", value "a\2Cb", rest 0, offset 8
+DsGetRdnW: walk of "cn=#0402" (8 chars)
+DsGetRdnW: step 0 -> 0 ERROR_SUCCESS, key "cn", value "#0402", rest 0, offset 8
+DsGetRdnW: walk of "cn=x\" (5 chars)
+DsGetRdnW: step 0 -> 8350 other, rest 5, offset 0
+DsGetRdnW: walk of "cn=\qa" (5 chars)
+DsGetRdnW: step 0 -> 8350 other, rest 5, offset 0
+DsGetRdnW: walk of "cn=a\qb" (6 chars)
+DsGetRdnW: step 0 -> 8350 other, rest 6, offset 0
+DsGetRdnW: walk of "cn=a\x000Ab" (6 chars)
+DsGetRdnW: step 0 -> 0 ERROR_SUCCESS, key "cn", value "a\x000Ab", rest 0, offset 6
+DsGetRdnW: zero count on entry -> 0 ERROR_SUCCESS, rest 0
+DsCrackUnquotedMangledRdnW: in "Smith\x000ADEL:12345678-1234-1234-1234-123456789abc" -> TRUE, guid {12345678-1234-1234-1234-123456789ABC}, mangle DS_MANGLE_OBJECT_RDN_FOR_DELETION(1)
+DsCrackUnquotedMangledRdnW: in "Smith\x000ACNF:12345678-1234-1234-1234-123456789abc" -> TRUE, guid {12345678-1234-1234-1234-123456789ABC}, mangle DS_MANGLE_OBJECT_RDN_FOR_NAME_CONFLICT(2)
+DsCrackUnquotedMangledRdnW: in "Smith" -> FALSE, guid unchanged, mangle DS_MANGLE_UNKNOWN(0)
+DsCrackUnquotedMangledRdnW: in "Smith\x000ADEL:" -> FALSE, guid unchanged, mangle DS_MANGLE_UNKNOWN(0)
+DsCrackUnquotedMangledRdnW: in "Smith\x000A" -> FALSE, guid unchanged, mangle DS_MANGLE_UNKNOWN(0)
+DsCrackUnquotedMangledRdnW: in "Smith\x000ADEL:1234" -> FALSE, guid unchanged, mangle DS_MANGLE_UNKNOWN(0)
+DsCrackUnquotedMangledRdnW: in "Smith\x000AXXX:12345678-1234-1234-1234-123456789abc" -> TRUE, guid {12345678-1234-1234-1234-123456789ABC}, mangle DS_MANGLE_UNKNOWN(0)
+DsCrackUnquotedMangledRdnW: in "Smith DEL:12345678-1234-1234-1234-123456789abc" -> FALSE, guid unchanged, mangle DS_MANGLE_UNKNOWN(0)
+DsCrackUnquotedMangledRdnW: in "Smith\x000Adel:12345678-1234-1234-1234-123456789abc" -> TRUE, guid {12345678-1234-1234-1234-123456789ABC}, mangle DS_MANGLE_UNKNOWN(0)
+DsCrackUnquotedMangledRdnW: in "Smith\x000ADEL:{12345678-1234-1234-1234-123456789abc}" -> FALSE, guid unchanged, mangle DS_MANGLE_UNKNOWN(0)
+DsCrackUnquotedMangledRdnW: in "Smith\x000ADEL:12345678-1234-1234-1234-123456789ABC" -> TRUE, guid {12345678-1234-1234-1234-123456789ABC}, mangle DS_MANGLE_OBJECT_RDN_FOR_DELETION(1)
+DsCrackUnquotedMangledRdnW: in "Smith\x000ADEL:12345678123412341234123456789abc" -> FALSE, guid unchanged, mangle DS_MANGLE_UNKNOWN(0)
+DsCrackUnquotedMangledRdnW: in "Smith\x000ADEL:12345678-1234-1234-1234-123456789abcx" -> FALSE, guid unchanged, mangle DS_MANGLE_UNKNOWN(0)
+DsCrackUnquotedMangledRdnW: in "\x000ADEL:12345678-1234-1234-1234-123456789abc" -> FALSE, guid unchanged, mangle DS_MANGLE_UNKNOWN(0)
+DsCrackUnquotedMangledRdnW: in "" -> FALSE, guid unchanged
+DsCrackUnquotedMangledRdnW: in "" -> FALSE, guid unchanged
+DsCrackUnquotedMangledRdnW: guid NULL, mangle kept -> TRUE, mangle DS_MANGLE_OBJECT_RDN_FOR_DELETION(1)
+DsCrackUnquotedMangledRdnW: mangle NULL, guid kept -> TRUE, guid {12345678-1234-1234-1234-123456789ABC}
+DsCrackUnquotedMangledRdnW: both NULL -> TRUE
+DsCrackUnquotedMangledRdnW: separator char 0x0A: TRUE, mangle DS_MANGLE_OBJECT_RDN_FOR_DELETION(1)
+DsCrackUnquotedMangledRdnA: in "Smith\x0ADEL:12345678-1234-1234-1234-123456789abc" -> TRUE, guid {12345678-1234-1234-1234-123456789ABC}, mangle DS_MANGLE_OBJECT_RDN_FOR_DELETION(1)
+DsCrackUnquotedMangledRdnA: in "Smith\x0ACNF:12345678-1234-1234-1234-123456789abc" -> TRUE, guid {12345678-1234-1234-1234-123456789ABC}, mangle DS_MANGLE_OBJECT_RDN_FOR_NAME_CONFLICT(2)
+DsCrackUnquotedMangledRdnA: in "Smith" -> FALSE
+DsCrackUnquotedMangledRdnA: in "Smith\x0AXXX:12345678-1234-1234-1234-123456789abc" -> TRUE, guid {12345678-1234-1234-1234-123456789ABC}, mangle DS_MANGLE_UNKNOWN(0)
+DsCrackUnquotedMangledRdnA: in "Smith DEL:12345678-1234-1234-1234-123456789abc" -> FALSE
+DsCrackUnquotedMangledRdnA: in "\x0ADEL:12345678-1234-1234-1234-123456789abc" -> FALSE
+DsCrackUnquotedMangledRdnA: in "" -> FALSE
+DsCrackUnquotedMangledRdnA: cch 10 guid NULL -> FALSE, mangle DS_MANGLE_UNKNOWN(0)
+DsIsMangledDnW: "cn=Smith\x000ADEL:12345678-1234-1234-1234-123456789abc,dc=x" for DS_MANGLE_UNKNOWN(0) -> FALSE
+DsIsMangledDnW: "cn=Smith\x000ADEL:12345678-1234-1234-1234-123456789abc,dc=x" for DS_MANGLE_OBJECT_RDN_FOR_DELETION(1) -> TRUE
+DsIsMangledDnW: "cn=Smith\x000ADEL:12345678-1234-1234-1234-123456789abc,dc=x" for DS_MANGLE_OBJECT_RDN_FOR_NAME_CONFLICT(2) -> FALSE
+DsIsMangledDnW: "cn=Smith\x000ACNF:12345678-1234-1234-1234-123456789abc,dc=x" for DS_MANGLE_UNKNOWN(0) -> FALSE
+DsIsMangledDnW: "cn=Smith\x000ACNF:12345678-1234-1234-1234-123456789abc,dc=x" for DS_MANGLE_OBJECT_RDN_FOR_DELETION(1) -> FALSE
+DsIsMangledDnW: "cn=Smith\x000ACNF:12345678-1234-1234-1234-123456789abc,dc=x" for DS_MANGLE_OBJECT_RDN_FOR_NAME_CONFLICT(2) -> TRUE
+DsIsMangledDnW: "cn=Smith,dc=x" for DS_MANGLE_UNKNOWN(0) -> FALSE
+DsIsMangledDnW: "cn=Smith,dc=x" for DS_MANGLE_OBJECT_RDN_FOR_DELETION(1) -> FALSE
+DsIsMangledDnW: "cn=Smith,dc=x" for DS_MANGLE_OBJECT_RDN_FOR_NAME_CONFLICT(2) -> FALSE
+DsIsMangledDnW: "cn=\qSmith\x000ADEL:12345678-1234-1234-1234-123456789abc\q,dc=x" for DS_MANGLE_UNKNOWN(0) -> FALSE
+DsIsMangledDnW: "cn=\qSmith\x000ADEL:12345678-1234-1234-1234-123456789abc\q,dc=x" for DS_MANGLE_OBJECT_RDN_FOR_DELETION(1) -> TRUE
+DsIsMangledDnW: "cn=\qSmith\x000ADEL:12345678-1234-1234-1234-123456789abc\q,dc=x" for DS_MANGLE_OBJECT_RDN_FOR_NAME_CONFLICT(2) -> FALSE
+DsIsMangledDnW: "" for DS_MANGLE_UNKNOWN(0) -> FALSE
+DsIsMangledDnW: "" for DS_MANGLE_OBJECT_RDN_FOR_DELETION(1) -> FALSE
+DsIsMangledDnW: "" for DS_MANGLE_OBJECT_RDN_FOR_NAME_CONFLICT(2) -> FALSE
+DsIsMangledDnW: "Smith\x000ADEL:12345678-1234-1234-1234-123456789abc" for DS_MANGLE_UNKNOWN(0) -> FALSE
+DsIsMangledDnW: "Smith\x000ADEL:12345678-1234-1234-1234-123456789abc" for DS_MANGLE_OBJECT_RDN_FOR_DELETION(1) -> FALSE
+DsIsMangledDnW: "Smith\x000ADEL:12345678-1234-1234-1234-123456789abc" for DS_MANGLE_OBJECT_RDN_FOR_NAME_CONFLICT(2) -> FALSE
+DsIsMangledDnW: deleted DN is mangled for value 1 -> TRUE
+DsIsMangledDnW: conflict DN is mangled for value 2 -> TRUE
+DsIsMangledRdnValueW: full deletion RDN, mangle 1 -> TRUE
+DsIsMangledRdnValueW: full deletion RDN, mangle 2 -> FALSE
+DsIsMangledRdnValueW: full conflict RDN, mangle 2 -> TRUE
+DsIsMangledRdnValueW: cRdn cut before the GUID, mangle 1 -> FALSE
+DsIsMangledRdnValueW: plain value, mangle 1 -> FALSE
+DsIsMangledRdnValueW: cRdn 0, mangle 1 -> FALSE
+DsIsMangledRdnValueW: quoted deletion value, mangle 1 -> TRUE
+DsIsMangledRdnValueW: value with key text, mangle 1 -> TRUE
+DsIsMangledRdnValueW: deletion value is mangled for value 1 -> TRUE
+DsIsMangledRdnValueW: conflict value is mangled for value 2 -> TRUE

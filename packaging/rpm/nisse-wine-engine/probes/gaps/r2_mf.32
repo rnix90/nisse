@@ -1,0 +1,92 @@
+MFStartup: S_OK
+MFCreateTranscodeProfile: create: S_OK, profile valid
+MFCreateTranscodeProfile: AddRef on new profile: 2
+MFCreateTranscodeProfile: Release after that: 1
+MFCreateTranscodeProfile: QueryInterface IUnknown: S_OK
+MFCreateTranscodeProfile: Release of that reference: 1
+MFCreateTranscodeProfile: QueryInterface IMFAttributes: E_NOINTERFACE
+MFCreateTranscodeProfile: final Release of the profile: 0
+MFCreateAggregateSource: empty collection: E_INVALIDARG, output unchanged
+MFCreateAggregateSource: one source: S_OK, output valid
+MFCreateAggregateSource: presentation descriptor: S_OK, streams 1
+MFCreateAggregateSource: two sources: 0xC00D36DA, output unchanged
+MFCreateAggregateSource: same source twice: 0xC00D36DA, output unchanged
+MFCreateAggregateSource: element that is no source: E_NOINTERFACE, output unchanged
+MFCreateTranscodeTopology: empty profile, valid output path: MF_E_TRANSCODE_NO_CONTAINERTYPE, output unchanged
+MFCreateTranscodeTopology: empty profile, empty output path: E_INVALIDARG, output unchanged
+MFCreateTranscodeTopology: empty profile, output path with invalid characters: MF_E_TRANSCODE_NO_CONTAINERTYPE, output unchanged
+MFCreateTranscodeTopology: empty profile, relative output name: MF_E_TRANSCODE_NO_CONTAINERTYPE, output unchanged
+MFCreateTranscodeTopology: empty profile, output folder missing: MF_E_TRANSCODE_NO_CONTAINERTYPE, output unchanged
+MFCreateTranscodeSinkActivate: create: S_OK, activate valid
+MFCreateTranscodeSinkActivate: AddRef on new activate: 2
+MFCreateTranscodeSinkActivate: Release after that: 1
+MFCreateTranscodeSinkActivate: QueryInterface IMFActivate: S_OK
+MFCreateTranscodeSinkActivate: QueryInterface IMFAttributes: S_OK
+MFCreateTranscodeSinkActivate: QueryInterface IMFMediaSink: E_NOINTERFACE
+MFCreateTranscodeSinkActivate: ShutdownObject before any activation: S_OK
+MFCreateTranscodeSinkActivate: ActivateObject before any setup: E_UNEXPECTED, sink NULL
+MFCreateTranscodeSinkActivate: final Release of the activate: 0
+RmStartSession: rc 0, handle zero, key length 32
+RmJoinSession: valid key: rc 0, handle valid
+RmJoinSession: NULL handle pointer: rc 160
+RmJoinSession: NULL key: rc 160, handle set
+RmJoinSession: empty key: rc 1219, handle set
+RmJoinSession: key of right length, wrong value: rc 1219, handle set
+RmJoinSession: short key: rc 1219, handle set
+RmJoinSession: second valid join: rc 0, handle valid
+RmAddFilter: file name, RmNoRestart: rc 0
+RmAddFilter: file name, RmNoShutdown (replaces the previous): rc 0
+RmAddFilter: no file, process or service: rc 160
+RmAddFilter: file name and service: rc 160
+RmAddFilter: file name and process: rc 160
+RmAddFilter: process only: rc 0
+RmAddFilter: service only: rc 0
+RmAddFilter: relative file name: rc 0
+RmAddFilter: empty file name: rc 0
+RmAddFilter: session handle zero: rc 0
+RmAddFilter: session handle 0xffffffff: rc 6
+RmAddFilter: joined session handle: rc 1219
+RmAddFilter: usual answer for action values other than 1 and 2: rc 160
+RmAddFilter: action 0x1: rc 0
+RmAddFilter: action 0x2: rc 0
+RmRemoveFilter: file name never added: rc 2
+RmRemoveFilter: relative file name added before: rc 0
+RmRemoveFilter: empty file name: rc 0
+RmRemoveFilter: service added before: rc 0
+RmRemoveFilter: process added before: rc 0
+RmRemoveFilter: file name added before: rc 0
+RmRemoveFilter: file name removed twice: rc 2
+RmRemoveFilter: no file, process or service: rc 160
+RmRemoveFilter: file name and process: rc 160
+RmRemoveFilter: session handle zero: rc 2
+RmRemoveFilter: session handle 0xffffffff: rc 6
+RmRemoveFilter: joined session handle: rc 1219
+RmGetFilterList: NULL needed pointer: rc 160
+RmGetFilterList: no filters, no buffer: rc 0, needed zero
+RmGetFilterList: one file filter, no buffer: rc 234, needed nonzero
+RmGetFilterList: buffer one byte short: rc 234, needed same, first byte untouched
+RmGetFilterList: one file filter, exact buffer: rc 0, needed same
+RmGetFilterList: entry 1: action 1, trigger 1, file matches
+RmGetFilterList: file filter replaced by RmNoShutdown: rc 0, needed same
+RmGetFilterList: entry 1: action 2, trigger 1, file matches
+RmGetFilterList: file and process filters: rc 0, needed same
+RmGetFilterList: entry 1: action 2, trigger 1, file matches
+RmGetFilterList: entry 2: action 1, trigger 2, process matches
+RmGetFilterList: joined session handle: rc 1219
+RmGetFilterList: session handle zero: rc 234
+RmGetFilterList: session handle 0xffffffff: rc 6
+RmGetFilterList: after removing both: rc 0, no entries
+RmCancelCurrentTask: primary session: rc 0
+RmCancelCurrentTask: joined session: rc 0
+RmCancelCurrentTask: session handle zero: rc 0
+RmCancelCurrentTask: session handle 0xffffffff: rc 6
+RmEndSession: second joined session: rc 0
+RmEndSession: joined session: rc 0
+RmEndSession: joined session ended again: rc 6
+RmCancelCurrentTask: ended joined session: rc 6
+RmEndSession: primary session: rc 0
+RmAddFilter: ended primary session: rc 6
+RmRemoveFilter: ended primary session: rc 6
+RmGetFilterList: ended primary session: rc 6
+RmCancelCurrentTask: ended primary session: rc 6
+RmJoinSession: ended primary session key: rc 1219, handle set

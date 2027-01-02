@@ -1,0 +1,65 @@
+CreateUriFromMultiByteString: basic cp1252 default flags: S_OK, out set, uri http://www.example.com/path/file.htm?x=1#top
+CreateUriFromMultiByteString: minimal: S_OK, out set, uri http://example.com/
+CreateUriFromMultiByteString: space in path: S_OK, out set, uri http://example.com/a%20b
+CreateUriFromMultiByteString: non-ASCII path, UTF-8 flag: S_OK, out set, uri http://h<00E9>st/p<00E9>th?q<00E9>=1#f<00E9>
+CreateUriFromMultiByteString: non-ASCII path, codepage flag: S_OK, out set, uri http://h<00E9>st/p<00E9>th?q<00E9>=1#f<00E9>
+CreateUriFromMultiByteString: non-ASCII host, RFC flags: S_OK, out set, uri http://<00E9>.example.com/
+CreateUriFromMultiByteString: broken URL: S_OK, out set, uri http://[/
+CreateUriFromMultiByteString: reserved 1: S_OK, out set, uri http://www.example.com/path/file.htm?x=1#top
+CreateUriFromMultiByteString: conflicting user info flags 0x3: E_INVALIDARG, out NULL
+CreateUriFromMultiByteString: conflicting host flags 0x18: E_INVALIDARG, out NULL
+CreateUriFromMultiByteString: NULL output pointer: E_POINTER
+CreateUriFromMultiByteString: codepage 0 with CP flag: S_OK, out set, uri http://h<00E9>st/p<00E9>th?q<00E9>=1#f<00E9>
+CreateUriFromMultiByteString: codepage 1 with CP flag: S_OK, out set, uri http://h<00E9>st/p<00E9>th?q<00E9>=1#f<00E9>
+CreateUriFromMultiByteString: codepage 932 with CP flag: S_OK, out set, uri http://h<00E9>st/p<9A01>h?q<00E9>=1#f<00E9>
+CreateUriFromMultiByteString: codepage 65001 with CP flag: S_OK, out set, uri http://h<00E9>st/p<00E9>th?q<00E9>=1#f<00E9>
+CreateUriFromMultiByteString: codepage 12345 with CP flag: S_OK, out set, uri http://h<00E9>st/p<00E9>th?q<00E9>=1#f<00E9>
+CreateUriFromMultiByteString: flags loop 0x00..0x7F: S_OK 36, E_INVALIDARG 92, other 0
+RegisterMediaTypeClass: zero types: E_INVALIDARG
+RegisterMediaTypeClass: NULL element in types: S_OK
+RegisterMediaTypeClass: one type: S_OK
+FindMediaTypeClass: registered type: S_OK, clsid equal to expected
+RegisterMediaTypeClass: two types: S_OK
+FindMediaTypeClass: first of two: S_OK, clsid equal to expected
+FindMediaTypeClass: second of two: S_OK, clsid equal to expected
+RegisterMediaTypeClass: override text/plain: S_OK
+FindMediaTypeClass: override text/plain: S_OK, clsid equal to expected
+RegisterMediaTypeClass: register again with other CLSID: S_OK
+FindMediaTypeClass: registered twice: S_OK, clsid equal to expected
+RegisterMediaTypeClass: empty type string: S_OK
+RegisterMediaTypeClass: reserved 1: S_OK
+FindMediaTypeClass: unregistered type: E_INVALIDARG, clsid changed
+FindMediaTypeClass: reserved 1: S_OK, clsid different from expected
+FindMediaTypeClass: empty type string: E_INVALIDARG, clsid changed
+FindMediaTypeClass: other bind context: 0x80004005, clsid changed
+FindMediaTypeClass: other bind context, text/plain: 0x80004005, clsid changed
+FindMediaTypeClass: NULL type: E_INVALIDARG, clsid changed
+StrChrNW: hello World: match 0x006F max 20 -> index 4
+StrChrNW: hello World: match 0x004F max 20 -> NULL
+StrChrNW: hello World: match 0x006F max 4 -> NULL
+StrChrNW: hello World: match 0x006F max 5 -> index 4
+StrChrNW: hello World: match 0x006F max 0 -> NULL
+StrChrNW: hello World: match 0x0057 max 1000 -> index 6
+StrChrNW: hello World: match 0x007A max 1000 -> NULL
+StrChrNW: hello World: match 0x0000 max 20 -> NULL
+StrChrNW: ab NUL cd: match 0x0063 max 10 -> NULL
+StrChrNW: abc: match 0x0063 max 3 -> index 2
+StrChrNW: abc: match 0x0063 max 2 -> NULL
+StrChrNW: empty string: match 0x0061 max 5 -> NULL
+StrChrNW: empty string: match 0x0000 max 5 -> NULL
+StrChrNW: caf e-acute: match 0x00E9 max 10 -> index 3
+StrChrNW: caf E-acute: match 0x00C9 max 10 -> NULL
+StrChrNW: abc: match 0x0000 max 0 -> NULL
+StrChrNW: ab: match 0x0062 max 2 -> index 1
+StrChrNIW: hello World: match 0x004F max 20 -> index 4
+StrChrNIW: hello World: match 0x006F max 4 -> NULL
+StrChrNIW: hello World: match 0x0077 max 20 -> index 6
+StrChrNIW: hello World: match 0x007A max 1000 -> NULL
+StrChrNIW: hello World: match 0x0000 max 20 -> NULL
+StrChrNIW: ab NUL cd: match 0x0063 max 10 -> NULL
+StrChrNIW: abc: match 0x0043 max 3 -> index 2
+StrChrNIW: abc: match 0x0043 max 2 -> NULL
+StrChrNIW: empty string: match 0x0061 max 1000 -> NULL
+StrChrNIW: abc: match 0x0000 max 0 -> NULL
+StrChrNIW: caf e-acute: match 0x00C9 max 10 -> index 3
+StrChrNIW: CAF E-acute: match 0x00E9 max 10 -> index 3

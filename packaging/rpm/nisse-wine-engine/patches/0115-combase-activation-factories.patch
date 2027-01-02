@@ -1,0 +1,808 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: combase: Activation factories of a program, the end of apartments, and error objects.
+
+A program can register the factories of its own classes and take them back, is told when an apartment ends, and can look into strings of another process. RoGetMatchingRestrictedErrorInfo gives the text of the system: messages of the program are not recorded yet.
+
+Test: probes/gaps/r1_cofact.c, probes/gaps/r1_cofact_b.c, probes/gaps/r2_rerr_b.c, with the answers of Windows.
+---
+diff --git a/dlls/combase/apartment.c b/dlls/combase/apartment.c
+index 85e06a6..ee32c76 100644
+--- a/dlls/combase/apartment.c
++++ b/dlls/combase/apartment.c
+@@ -372,6 +372,7 @@ static struct apartment *apartment_construct(DWORD model)
+     list_init(&apt->stubmgrs);
+     list_init(&apt->loaded_dlls);
+     list_init(&apt->usage_cookies);
++    list_init(&apt->shutdown_callbacks);
+     apt->ipidc = 0;
+     apt->refs = 1;
+     apt->remunk_exported = FALSE;
+@@ -473,6 +474,9 @@ void apartment_release(struct apartment *apt)
+ 
+         TRACE("destroying apartment %p, oxid %s\n", apt, wine_dbgstr_longlong(apt->oxid));
+ 
++        /* IApartmentShutdown callbacks run while the apartment is still alive */
++        apartment_run_shutdown_callbacks(apt);
++
+         if (apt->local_server)
+         {
+             struct local_server *local_server = apt->local_server;
+diff --git a/dlls/combase/combase.spec b/dlls/combase/combase.spec
+index f7e13a0..67a551a 100644
+--- a/dlls/combase/combase.spec
++++ b/dlls/combase/combase.spec
+@@ -297,7 +297,7 @@
+ @ stdcall RoGetAgileReference(long ptr ptr ptr)
+ @ stdcall RoGetApartmentIdentifier(ptr)
+ @ stdcall RoGetErrorReportingFlags(ptr)
+-@ stub RoGetMatchingRestrictedErrorInfo
++@ stdcall RoGetMatchingRestrictedErrorInfo(long ptr)
+ @ stdcall RoGetParameterizedTypeInstanceIID(long ptr ptr ptr ptr)
+ @ stdcall RoGetServerActivatableClasses(ptr ptr ptr)
+ @ stdcall RoInitialize(long)
+@@ -313,12 +313,12 @@
+ @ stub RoReportFailedDelegate
+ @ stdcall RoReportUnhandledError(ptr)
+ @ stub RoResolveRestrictedErrorInfoReference
+-@ stub RoRevokeActivationFactories
++@ stdcall RoRevokeActivationFactories(ptr)
+ @ stdcall RoSetErrorReportingFlags(long)
+ @ stub RoTransformError
+ @ stub RoTransformErrorW
+ @ stdcall RoUninitialize()
+-@ stub RoUnregisterForApartmentShutdown
++@ stdcall RoUnregisterForApartmentShutdown(ptr)
+ @ stub SetCleanupFlag
+ @ stdcall SetErrorInfo(long ptr)
+ @ stdcall SetRestrictedErrorInfo(ptr)
+@@ -343,11 +343,11 @@
+ @ stdcall WindowsDuplicateString(ptr ptr)
+ @ stdcall WindowsGetStringLen(ptr)
+ @ stdcall WindowsGetStringRawBuffer(ptr ptr)
+-@ stub WindowsInspectString
++@ stdcall WindowsInspectString(ptr long ptr ptr ptr ptr)
+ @ stdcall WindowsIsStringEmpty(ptr)
+ @ stdcall WindowsPreallocateStringBuffer(long ptr ptr)
+ @ stdcall WindowsPromoteStringBuffer(ptr ptr)
+-@ stub WindowsReplaceString
++@ stdcall WindowsReplaceString(ptr ptr ptr ptr)
+ @ stdcall WindowsStringHasEmbeddedNull(ptr ptr)
+ @ stdcall WindowsSubstring(ptr long ptr)
+ @ stdcall WindowsSubstringWithSpecifiedLength(ptr long long ptr)
+diff --git a/dlls/combase/combase_private.h b/dlls/combase/combase_private.h
+index f042094..c3f6e8f 100644
+--- a/dlls/combase/combase_private.h
++++ b/dlls/combase/combase_private.h
+@@ -51,6 +51,8 @@ struct apartment
+ 
+     /* MTA-only */
+     struct list usage_cookies; /* Used for refcount control with CoIncrementMTAUsage()/CoDecrementMTAUsage(). */
++
++    struct list shutdown_callbacks; /* RoRegisterForApartmentShutdown registrations (CS cs) */
+ };
+ 
+ HRESULT open_key_for_clsid(REFCLSID clsid, const WCHAR *keyname, REGSAM access, HKEY *subkey);
+@@ -172,6 +174,7 @@ HRESULT apartment_get_local_server_stream(struct apartment *apt, IStream **ret);
+ IUnknown *com_get_registered_class_object(const struct apartment *apartment, REFCLSID rclsid,
+         DWORD clscontext);
+ void apartment_revoke_all_classes(const struct apartment *apt);
++void apartment_run_shutdown_callbacks(struct apartment *apt);
+ struct apartment * apartment_findfromoxid(OXID oxid);
+ struct apartment * apartment_findfromtid(DWORD tid);
+ 
+diff --git a/dlls/combase/roapi.c b/dlls/combase/roapi.c
+index 279fb73..44525ef 100644
+--- a/dlls/combase/roapi.c
++++ b/dlls/combase/roapi.c
+@@ -26,6 +26,8 @@
+ #include "roerrorapi.h"
+ #include "winstring.h"
+ #include "errhandlingapi.h"
++#include "oleauto.h"
++#include "restrictederrorinfo.h"
+ 
+ #include "combase_private.h"
+ 
+@@ -121,6 +123,84 @@ done:
+ }
+ 
+ 
++/* Activation factories registered with RoRegisterActivationFactories, one group per call */
++struct registered_factory
++{
++    WCHAR *name;
++    PFNGETACTIVATIONFACTORY callback;
++};
++
++struct registered_factory_group
++{
++    struct list entry;
++    UINT32 count;
++    struct registered_factory *factories;
++};
++
++static struct list registered_factory_groups = LIST_INIT(registered_factory_groups);
++static SRWLOCK registered_factory_lock = SRWLOCK_INIT;
++
++/* Caller must hold registered_factory_lock */
++static BOOL registered_factory_name_in_use(const WCHAR *name)
++{
++    struct registered_factory_group *group;
++    UINT32 i;
++
++    LIST_FOR_EACH_ENTRY(group, &registered_factory_groups, struct registered_factory_group, entry)
++    {
++        for (i = 0; i < group->count; i++)
++        {
++            if (!wcsicmp(group->factories[i].name, name))
++                return TRUE;
++        }
++    }
++    return FALSE;
++}
++
++static PFNGETACTIVATIONFACTORY find_registered_factory(const WCHAR *name)
++{
++    struct registered_factory_group *group;
++    PFNGETACTIVATIONFACTORY callback = NULL;
++    UINT32 i;
++
++    AcquireSRWLockShared(&registered_factory_lock);
++    LIST_FOR_EACH_ENTRY(group, &registered_factory_groups, struct registered_factory_group, entry)
++    {
++        for (i = 0; i < group->count; i++)
++        {
++            if (!wcsicmp(group->factories[i].name, name))
++            {
++                callback = group->factories[i].callback;
++                goto done;
++            }
++        }
++    }
++done:
++    ReleaseSRWLockShared(&registered_factory_lock);
++    return callback;
++}
++
++/* IApartmentShutdown registrations, kept in the apartment they were made in */
++struct apartment_shutdown_reg
++{
++    struct list entry;
++    IApartmentShutdown *callback;
++    UINT64 id;
++};
++
++void apartment_run_shutdown_callbacks(struct apartment *apt)
++{
++    struct apartment_shutdown_reg *reg, *next;
++
++    LIST_FOR_EACH_ENTRY_SAFE(reg, next, &apt->shutdown_callbacks, struct apartment_shutdown_reg, entry)
++    {
++        list_remove(&reg->entry);
++        IApartmentShutdown_OnUninitialize(reg->callback, reg->id);
++        IApartmentShutdown_Release(reg->callback);
++        free(reg);
++    }
++}
++
+ /***********************************************************************
+  *      RoInitialize (combase.@)
+  */
+@@ -159,9 +239,27 @@ HRESULT WINAPI DECLSPEC_HOTPATCH RoGetActivationFactory(HSTRING classid, REFIID
+ 
+     if (!iid || !class_factory)
+         return E_INVALIDARG;
++    *class_factory = NULL;
+ 
+     if (FAILED(hr = ensure_mta()))
+         return hr;
++    if (!WindowsGetStringLen(classid))
++        return E_INVALIDARG;
++
++    {
++        PFNGETACTIVATIONFACTORY registered = find_registered_factory(WindowsGetStringRawBuffer(classid, NULL));
++        IActivationFactory *registered_factory;
++
++        if (registered)
++        {
++            if (SUCCEEDED(hr = registered(classid, &registered_factory)))
++            {
++                hr = IActivationFactory_QueryInterface(registered_factory, iid, class_factory);
++                IActivationFactory_Release(registered_factory);
++            }
++            return hr;
++        }
++    }
+ 
+     hr = get_library_for_classid(WindowsGetStringRawBuffer(classid, NULL), &library);
+     if (FAILED(hr))
+@@ -484,12 +582,20 @@ void WINAPI RoFailFastWithErrorContextInternal2(HRESULT error, ULONG exception_c
+  */
+ HRESULT WINAPI RoGetApartmentIdentifier(UINT64 *identifier)
+ {
+-    FIXME("(%p): stub\n", identifier);
++    struct apartment *apt;
++
++    TRACE("(%p)\n", identifier);
+ 
+     if (!identifier)
+         return E_INVALIDARG;
++    if (!(apt = com_get_current_apt()))
++    {
++        /* Windows writes a zero identifier on this failure too */
++        *identifier = 0;
++        return CO_E_NOTINITIALIZED;
++    }
+ 
+-    *identifier = 0xdeadbeef;
++    *identifier = apartment_getoxid(apt);
+     return S_OK;
+ }
+ 
+@@ -499,16 +605,75 @@ HRESULT WINAPI RoGetApartmentIdentifier(UINT64 *identifier)
+ HRESULT WINAPI RoRegisterForApartmentShutdown(IApartmentShutdown *callback,
+         UINT64 *identifier, APARTMENT_SHUTDOWN_REGISTRATION_COOKIE *cookie)
+ {
+-    HRESULT hr;
++    struct apartment *apt;
++    struct apartment_shutdown_reg *reg;
++    IUnknown *agile;
+ 
+-    FIXME("(%p, %p, %p): stub\n", callback, identifier, cookie);
++    TRACE("(%p, %p, %p)\n", callback, identifier, cookie);
+ 
+-    hr = RoGetApartmentIdentifier(identifier);
+-    if (FAILED(hr))
+-        return hr;
++    if (!callback || !identifier || !cookie)
++        return E_POINTER;
++    *cookie = NULL;
++    if (!(apt = com_get_current_apt()))
++    {
++        /* Windows writes a zero identifier on this failure too */
++        *identifier = 0;
++        return CO_E_NOTINITIALIZED;
++    }
++
++    /* Windows writes the identifier before it checks the callback */
++    *identifier = apartment_getoxid(apt);
++    /* the callback must be agile; Windows answers 0x8000001c when it is not */
++    if (FAILED(IApartmentShutdown_QueryInterface(callback, &IID_IAgileObject, (void **)&agile)))
++        return (HRESULT)0x8000001c;
++    IUnknown_Release(agile);
++    if (!(reg = malloc(sizeof(*reg))))
++        return E_OUTOFMEMORY;
+ 
+-    if (cookie)
+-        *cookie = (void *)0xcafecafe;
++    reg->callback = callback;
++    reg->id = apartment_getoxid(apt);
++    IApartmentShutdown_AddRef(callback);
++
++    EnterCriticalSection(&apt->cs);
++    list_add_tail(&apt->shutdown_callbacks, &reg->entry);
++    LeaveCriticalSection(&apt->cs);
++
++    *identifier = reg->id;
++    *cookie = (APARTMENT_SHUTDOWN_REGISTRATION_COOKIE)reg;
++    return S_OK;
++}
++
++/***********************************************************************
++ *      RoUnregisterForApartmentShutdown (combase.@)
++ */
++HRESULT WINAPI RoUnregisterForApartmentShutdown(APARTMENT_SHUTDOWN_REGISTRATION_COOKIE cookie)
++{
++    struct apartment *apt;
++    struct apartment_shutdown_reg *reg, *found = NULL;
++
++    TRACE("(%p)\n", cookie);
++
++    if (!(apt = com_get_current_apt()))
++        return CO_E_NOTINITIALIZED;
++    if (!cookie)
++        return E_INVALIDARG;
++
++    EnterCriticalSection(&apt->cs);
++    LIST_FOR_EACH_ENTRY(reg, &apt->shutdown_callbacks, struct apartment_shutdown_reg, entry)
++    {
++        if (reg == (struct apartment_shutdown_reg *)cookie)
++        {
++            list_remove(&reg->entry);
++            found = reg;
++            break;
++        }
++    }
++    LeaveCriticalSection(&apt->cs);
++
++    if (!found)
++        return E_INVALIDARG;
++    IApartmentShutdown_Release(found->callback);
++    free(found);
+     return S_OK;
+ }
+ 
+@@ -530,8 +695,267 @@ HRESULT WINAPI RoGetServerActivatableClasses(HSTRING name, HSTRING **classes, DW
+ HRESULT WINAPI RoRegisterActivationFactories(HSTRING *classes, PFNGETACTIVATIONFACTORY *callbacks,
+                                              UINT32 count, RO_REGISTRATION_COOKIE *cookie)
+ {
+-    FIXME("(%p, %p, %d, %p): stub\n", classes, callbacks, count, cookie);
++    struct registered_factory_group *group;
++    HRESULT hr;
++    UINT32 i, j;
++    BOOL dup = FALSE;
++
++    TRACE("(%p, %p, %u, %p)\n", classes, callbacks, count, cookie);
++
++    if (!cookie)
++        return E_POINTER;
++    *cookie = NULL;
++    if (!count)
++        return E_INVALIDARG;
++    if (!classes || !callbacks)
++        return E_POINTER;
++    if (FAILED(hr = ensure_mta()))
++        return hr;
++
++    if (!(group = calloc(1, sizeof(*group))))
++        return E_OUTOFMEMORY;
++    if (!(group->factories = calloc(count, sizeof(*group->factories))))
++    {
++        free(group);
++        return E_OUTOFMEMORY;
++    }
++    group->count = count;
++
++    /* every class must be registered, as Windows requires before it accepts a factory */
++    for (i = 0; i < count; i++)
++    {
++        const WCHAR *raw = WindowsGetStringRawBuffer(classes[i], NULL);
++        WCHAR *library;
++
++        if (!WindowsGetStringLen(classes[i]))
++        {
++            hr = E_INVALIDARG;
++            goto fail;
++        }
++        if (FAILED(hr = get_library_for_classid(raw, &library)))
++            goto fail;
++        free(library);
++        if (!callbacks[i])
++        {
++            hr = E_POINTER;
++            goto fail;
++        }
++
++        if (!(group->factories[i].name = wcsdup(raw)))
++        {
++            hr = E_OUTOFMEMORY;
++            goto fail;
++        }
++        group->factories[i].callback = callbacks[i];
++    }
++
++    AcquireSRWLockExclusive(&registered_factory_lock);
++    for (i = 0; i < count && !dup; i++)
++    {
++        if (registered_factory_name_in_use(group->factories[i].name))
++            dup = TRUE;
++        for (j = 0; j < i && !dup; j++)
++        {
++            if (!wcsicmp(group->factories[i].name, group->factories[j].name))
++                dup = TRUE;
++        }
++    }
++    if (!dup)
++        list_add_tail(&registered_factory_groups, &group->entry);
++    ReleaseSRWLockExclusive(&registered_factory_lock);
++
++    if (dup)
++    {
++        hr = CO_E_ALREADYINITIALIZED;
++        goto fail;
++    }
++
++    *cookie = (RO_REGISTRATION_COOKIE)group;
++    return S_OK;
++
++fail:
++    for (i = 0; i < count; i++)
++        free(group->factories[i].name);
++    free(group->factories);
++    free(group);
++    return hr;
++}
++
++/***********************************************************************
++ *      RoRevokeActivationFactories (combase.@)
++ */
++void WINAPI RoRevokeActivationFactories(RO_REGISTRATION_COOKIE cookie)
++{
++    struct registered_factory_group *group = (struct registered_factory_group *)cookie, *iter;
++    BOOL found = FALSE;
++    UINT32 i;
++
++    TRACE("(%p)\n", cookie);
++
++    if (!cookie)
++        return;
++
++    AcquireSRWLockExclusive(&registered_factory_lock);
++    LIST_FOR_EACH_ENTRY(iter, &registered_factory_groups, struct registered_factory_group, entry)
++    {
++        if (iter == group)
++        {
++            found = TRUE;
++            break;
++        }
++    }
++    if (found)
++        list_remove(&group->entry);
++    ReleaseSRWLockExclusive(&registered_factory_lock);
++
++    if (!found)
++        return;
++    for (i = 0; i < group->count; i++)
++        free(group->factories[i].name);
++    free(group->factories);
++    free(group);
++}
++
++/* IRestrictedErrorInfo object made by RoGetMatchingRestrictedErrorInfo */
++struct restricted_error_info
++{
++    IRestrictedErrorInfo IRestrictedErrorInfo_iface;
++    LONG refs;
++    HRESULT error;
++    BSTR description;
++};
++
++static inline struct restricted_error_info *impl_from_IRestrictedErrorInfo(IRestrictedErrorInfo *iface)
++{
++    return CONTAINING_RECORD(iface, struct restricted_error_info, IRestrictedErrorInfo_iface);
++}
++
++static HRESULT WINAPI restricted_error_info_QueryInterface(IRestrictedErrorInfo *iface, REFIID riid, void **obj)
++{
++    TRACE("(%p, %s, %p)\n", iface, debugstr_guid(riid), obj);
++
++    if (!obj)
++        return E_POINTER;
++    if (IsEqualGUID(riid, &IID_IUnknown) || IsEqualGUID(riid, &IID_IRestrictedErrorInfo))
++    {
++        *obj = iface;
++        IRestrictedErrorInfo_AddRef(iface);
++        return S_OK;
++    }
++    *obj = NULL;
++    return E_NOINTERFACE;
++}
++
++static ULONG WINAPI restricted_error_info_AddRef(IRestrictedErrorInfo *iface)
++{
++    struct restricted_error_info *info = impl_from_IRestrictedErrorInfo(iface);
++    return InterlockedIncrement(&info->refs);
++}
++
++static ULONG WINAPI restricted_error_info_Release(IRestrictedErrorInfo *iface)
++{
++    struct restricted_error_info *info = impl_from_IRestrictedErrorInfo(iface);
++    ULONG refs = InterlockedDecrement(&info->refs);
++
++    if (!refs)
++    {
++        SysFreeString(info->description);
++        free(info);
++    }
++    return refs;
++}
++
++static HRESULT WINAPI restricted_error_info_GetErrorDetails(IRestrictedErrorInfo *iface, BSTR *description,
++        HRESULT *error, BSTR *restricted_description, BSTR *capability_sid)
++{
++    struct restricted_error_info *info = impl_from_IRestrictedErrorInfo(iface);
++
++    TRACE("(%p, %p, %p, %p, %p)\n", iface, description, error, restricted_description, capability_sid);
++
++    if (!description || !error || !restricted_description || !capability_sid)
++        return E_POINTER;
++
++    *description = SysAllocString(info->description);
++    if (!*description)
++        return E_OUTOFMEMORY;
++    *error = info->error;
++    *capability_sid = NULL;
++    /* without a message of the program's own, both texts are the system's */
++    if (!(*restricted_description = SysAllocString(info->description)))
++    {
++        SysFreeString(*description);
++        *description = NULL;
++        return E_OUTOFMEMORY;
++    }
++    return S_OK;
++}
++
++static HRESULT WINAPI restricted_error_info_GetReference(IRestrictedErrorInfo *iface, BSTR *reference)
++{
++    TRACE("(%p, %p)\n", iface, reference);
++
++    if (!reference)
++        return E_POINTER;
++    *reference = NULL;
++    return S_OK;
++}
++
++static const IRestrictedErrorInfoVtbl restricted_error_info_vtbl =
++{
++    restricted_error_info_QueryInterface,
++    restricted_error_info_AddRef,
++    restricted_error_info_Release,
++    restricted_error_info_GetErrorDetails,
++    restricted_error_info_GetReference,
++};
++
++/* Text for an HRESULT from the system message table, as a BSTR; NULL on failure */
++static BSTR restricted_error_description(HRESULT hr)
++{
++    WCHAR *text = NULL;
++    DWORD len;
++    BSTR desc;
++
++    len = FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM
++            | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, hr, 0, (WCHAR *)&text, 0, NULL);
++    if (!len || !text)
++        return SysAllocString(L"The text associated with this error code could not be found.\r\n");
++
++    desc = SysAllocStringLen(text, len);
++    LocalFree(text);
++    return desc;
++}
++
++/***********************************************************************
++ *      RoGetMatchingRestrictedErrorInfo (combase.@)
++ */
++HRESULT WINAPI RoGetMatchingRestrictedErrorInfo(HRESULT hrIn, IRestrictedErrorInfo **info)
++{
++    struct restricted_error_info *obj;
++
++    /* RoOriginateError does not record anything yet, so no message of the program can be found here. */
++    FIXME("(%#lx, %p): only the system's text\n", hrIn, info);
++
++    if (!info)
++        return E_POINTER;
++    *info = NULL;
++    /* only a failure HRESULT has error info to originate */
++    if (SUCCEEDED(hrIn))
++        return E_UNEXPECTED;
++
++    if (!(obj = calloc(1, sizeof(*obj))))
++        return E_OUTOFMEMORY;
++    if (!(obj->description = restricted_error_description(hrIn)))
++    {
++        free(obj);
++        return E_OUTOFMEMORY;
++    }
++    obj->IRestrictedErrorInfo_iface.lpVtbl = &restricted_error_info_vtbl;
++    obj->refs = 1;
++    obj->error = hrIn;
+ 
++    *info = &obj->IRestrictedErrorInfo_iface;
++    SetLastError(ERROR_SUCCESS);
+     return S_OK;
+ }
+ 
+diff --git a/dlls/combase/string.c b/dlls/combase/string.c
+index 1345870..c88e111 100644
+--- a/dlls/combase/string.c
++++ b/dlls/combase/string.c
+@@ -22,6 +22,7 @@
+ #include "windows.h"
+ #include "winerror.h"
+ #include "hstring.h"
++#include "winstring.h"
+ #include "wine/debug.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(winstring);
+@@ -243,6 +244,151 @@ HRESULT WINAPI WindowsPromoteStringBuffer(HSTRING_BUFFER buf, HSTRING *out)
+     return S_OK;
+ }
+ 
++/***********************************************************************
++ *      WindowsInspectString (combase.@)
++ */
++HRESULT WINAPI WindowsInspectString(UINT_PTR target, USHORT machine, PINSPECT_HSTRING_CALLBACK callback,
++                                    void *context, UINT32 *length, UINT_PTR *address)
++{
++    BYTE header[16 + sizeof(UINT64)];
++    UINT32 ptr_size, str_len;
++    UINT64 str = 0, max;
++    HRESULT hr;
++
++    TRACE("(%#Ix, %#x, %p, %p, %p, %p)\n", target, machine, callback, context, length, address);
++
++    if (!length || !address)
++        return E_POINTER;
++    *length = 0;
++    *address = 0;
++    if (!target)
++        return S_OK;
++    if (!callback)
++        return E_POINTER;
++
++    switch (machine)
++    {
++    case IMAGE_FILE_MACHINE_I386:
++    case IMAGE_FILE_MACHINE_ARM:
++        ptr_size = 4;
++        break;
++    case IMAGE_FILE_MACHINE_AMD64:
++        ptr_size = 8;
++        break;
++    default:
++        return E_INVALIDARG;
++    }
++
++    /* a target with wider pointers than this process cannot be represented in an address */
++    if (ptr_size > sizeof(void *))
++    {
++        SetLastError(ERROR_NOT_SUPPORTED);
++        return 0x80110484; /* error value Windows returns for this case */
++    }
++
++    /* the header is flags, length, two padding words, then the content pointer */
++    if (FAILED(hr = callback(context, target, 16 + ptr_size, header)))
++        return hr;
++
++    memcpy(&str_len, header + 4, sizeof(str_len));
++    if (ptr_size == 8)
++    {
++        memcpy(&str, header + 16, 8);
++    }
++    else
++    {
++        UINT32 str32;
++
++        memcpy(&str32, header + 16, 4);
++        str = str32;
++    }
++
++    if (!str_len)
++        return S_OK;
++
++    /* the content must lie inside the address space of this process */
++    max = (UINT64)(UINT_PTR)~(UINT_PTR)0;
++    if (!str || str > max || (UINT64)str_len * sizeof(WCHAR) > max - str)
++        return E_INVALIDARG;
++
++    *length = str_len;
++    *address = (UINT_PTR)str;
++    return S_OK;
++}
++
++/***********************************************************************
++ *      WindowsReplaceString (combase.@)
++ */
++HRESULT WINAPI WindowsReplaceString(HSTRING string, HSTRING needle_str, HSTRING replacement, HSTRING *out)
++{
++    const WCHAR *src, *needle, *repl;
++    UINT32 src_len, needle_len, repl_len, count = 0, i;
++    UINT64 new_len;
++    WCHAR *buf, *dst;
++    HRESULT hr;
++
++    TRACE("(%p, %p, %p, %p)\n", string, needle_str, replacement, out);
++
++    if (!out)
++    {
++        SetLastError(ERROR_INVALID_PARAMETER);
++        return E_INVALIDARG;
++    }
++    *out = NULL;
++
++    needle = WindowsGetStringRawBuffer(needle_str, &needle_len);
++    if (!needle_len)
++    {
++        SetLastError(ERROR_INVALID_PARAMETER);
++        return E_INVALIDARG;
++    }
++    src = WindowsGetStringRawBuffer(string, &src_len);
++    if (!src_len)
++        return S_OK;
++    repl = WindowsGetStringRawBuffer(replacement, &repl_len);
++
++    /* count the non-overlapping matches, left to right */
++    for (i = 0; src_len - i >= needle_len; )
++    {
++        if (!memcmp(src + i, needle, needle_len * sizeof(WCHAR)))
++        {
++            count++;
++            i += needle_len;
++        }
++        else
++            i++;
++    }
++    if (!count)
++        return WindowsDuplicateString(string, out);
++
++    new_len = (UINT64)src_len - (UINT64)count * needle_len + (UINT64)count * repl_len;
++    if (!new_len)
++        return S_OK;
++    if (new_len > 0xffffffffu || new_len > ((size_t)-1) / sizeof(WCHAR) - 1)
++        return E_OUTOFMEMORY;
++
++    if (!(buf = malloc((size_t)(new_len + 1) * sizeof(WCHAR))))
++        return E_OUTOFMEMORY;
++
++    dst = buf;
++    for (i = 0; i < src_len; )
++    {
++        if (src_len - i >= needle_len && !memcmp(src + i, needle, needle_len * sizeof(WCHAR)))
++        {
++            if (repl_len)
++                memcpy(dst, repl, repl_len * sizeof(WCHAR));
++            dst += repl_len;
++            i += needle_len;
++        }
++        else
++            *dst++ = src[i++];
++    }
++
++    hr = WindowsCreateString(buf, (UINT32)new_len, out);
++    free(buf);
++    return hr;
++}
++
+ /***********************************************************************
+  *      WindowsGetStringLen (combase.@)
+  */
+diff --git a/include/roapi.h b/include/roapi.h
+index 18baf9e..a4e77b4 100644
+--- a/include/roapi.h
++++ b/include/roapi.h
+@@ -47,6 +47,12 @@ HRESULT WINAPI RoGetActivationFactory(HSTRING classid, REFIID iid, void **class_
+ HRESULT WINAPI RoInitialize(RO_INIT_TYPE type);
+ void WINAPI RoUninitialize(void);
+ HRESULT WINAPI RoGetApartmentIdentifier(UINT64 *identifier);
++HRESULT WINAPI RoRegisterActivationFactories(HSTRING *classes, PFNGETACTIVATIONFACTORY *callbacks,
++                                             UINT32 count, RO_REGISTRATION_COOKIE *cookie);
++void WINAPI RoRevokeActivationFactories(RO_REGISTRATION_COOKIE cookie);
++HRESULT WINAPI RoRegisterForApartmentShutdown(IApartmentShutdown *callback, UINT64 *identifier,
++                                              APARTMENT_SHUTDOWN_REGISTRATION_COOKIE *cookie);
++HRESULT WINAPI RoUnregisterForApartmentShutdown(APARTMENT_SHUTDOWN_REGISTRATION_COOKIE cookie);
+ 
+ #ifdef __cplusplus
+ }
+diff --git a/include/roerrorapi.h b/include/roerrorapi.h
+index e327765..a9a437e 100644
+--- a/include/roerrorapi.h
++++ b/include/roerrorapi.h
+@@ -37,6 +37,7 @@ typedef enum
+ } RO_ERROR_REPORTING_FLAGS;
+ 
+ HRESULT WINAPI GetRestrictedErrorInfo(IRestrictedErrorInfo **info);
++HRESULT WINAPI RoGetMatchingRestrictedErrorInfo(HRESULT hrIn, IRestrictedErrorInfo **info);
+ void    WINAPI RoFailFastWithErrorContext(HRESULT hr);
+ HRESULT WINAPI RoGetErrorReportingFlags(UINT32 *flags);
+ BOOL    WINAPI RoOriginateError(HRESULT error, HSTRING message);
+@@ -49,6 +50,7 @@ BOOL    WINAPI RoOriginateLanguageException(HRESULT error, HSTRING message, IUnk
+ HRESULT WINAPI RoReportUnhandledError(IRestrictedErrorInfo *info);
+ HRESULT WINAPI RoSetErrorReportingFlags(UINT32 flags);
+ HRESULT WINAPI SetRestrictedErrorInfo(IRestrictedErrorInfo *info);
++HRESULT WINAPI RoReportFailedDelegate(IUnknown *delegate, IRestrictedErrorInfo *info);
+ 
+ #ifdef __cplusplus
+ }
+diff --git a/include/winstring.h b/include/winstring.h
+index d0e5e86..bbf2387 100644
+--- a/include/winstring.h
++++ b/include/winstring.h
+@@ -40,6 +40,9 @@ HRESULT WINAPI WindowsPreallocateStringBuffer(UINT32 len, WCHAR **outptr, HSTRIN
+ HRESULT WINAPI WindowsPromoteStringBuffer(HSTRING_BUFFER buf, HSTRING *out);
+ HRESULT WINAPI WindowsReplaceString(HSTRING haystack, HSTRING needle, HSTRING replacement,
+                                     HSTRING *out);
++typedef HRESULT (WINAPI *PINSPECT_HSTRING_CALLBACK)(void *context, UINT_PTR address, UINT32 length, BYTE *buffer);
++HRESULT WINAPI WindowsInspectString(UINT_PTR target, USHORT machine, PINSPECT_HSTRING_CALLBACK callback,
++                                    void *context, UINT32 *length, UINT_PTR *address);
+ HRESULT WINAPI WindowsStringHasEmbeddedNull(HSTRING str, BOOL *out);
+ HRESULT WINAPI WindowsSubstring(HSTRING str, UINT32 pos, HSTRING *out);
+ HRESULT WINAPI WindowsSubstringWithSpecifiedLength(HSTRING str, UINT32 pos,

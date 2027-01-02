@@ -1,0 +1,103 @@
+GetPointerDevice: device NULL: FALSE err 87, output unchanged
+GetPointerDevice: device INVALID_HANDLE_VALUE: FALSE err 6, output unchanged
+GetPointerDevice: device 1: FALSE err 6, output unchanged
+SkipPointerFrameMessages: pointerId 0: FALSE err 87
+SkipPointerFrameMessages: pointerId 1: FALSE err 5
+SkipPointerFrameMessages: pointerId 2: FALSE err 5
+SkipPointerFrameMessages: pointerId 4294967295: FALSE err 87
+GetPointerInputTransform: usual answer for 5 of 5 values (historyCount): FALSE err 87, output unchanged
+GetPointerInputTransform: pointerId 4294967295 historyCount 1: FALSE err 87, output unchanged
+EvaluateProximityToRect: point inside contact inside box: TRUE score 0 point 50,25
+EvaluateProximityToRect: contact equal to box: TRUE score 0 point 50,25
+EvaluateProximityToRect: contact right of box, no overlap: TRUE score 4094, point not printed (farthest)
+EvaluateProximityToRect: contact crosses right edge: TRUE score 31 point 99,25
+EvaluateProximityToRect: contact crosses left edge: TRUE score 25 point 0,25
+EvaluateProximityToRect: contact crosses top edge: TRUE score 23 point 50,0
+EvaluateProximityToRect: contact crosses bottom edge: TRUE score 24 point 50,49
+EvaluateProximityToRect: contact on bottom-right corner: TRUE score 22 point 99,49
+EvaluateProximityToRect: contact on top-left corner: TRUE score 0 point 0,0
+EvaluateProximityToRect: zero-size contact on edge: TRUE score 4094, point not printed (farthest)
+EvaluateProximityToRect: zero-size box: TRUE score 4095, point not printed (farthest)
+EvaluateProximityToRect: inverted box: TRUE score 4094, point not printed (farthest)
+EvaluateProximityToRect: inverted contact: FALSE err 160, output unchanged
+EvaluateProximityToRect: empty non-occluded box: FALSE err 160, output unchanged
+EvaluateProximityToRect: non-occluded larger than contact: FALSE err 160, output unchanged
+EvaluateProximityToRect: orientation 90: TRUE score 0 point 50,25
+EvaluateProximityToRect: orientation 180: TRUE score 0 point 50,25
+EvaluateProximityToRect: orientation 4294967295: TRUE score 0 point 50,25
+EvaluateProximityToRect: large coordinates: TRUE score 0 point 50000,25000
+EvaluateProximityToRect: negative coordinates: TRUE score 0 point -50,-25
+EvaluateProximityToRect: point far from box and contact: FALSE err 160, output unchanged
+EvaluateProximityToRect: contact touches box edge only: TRUE score 4094, point not printed (farthest)
+EvaluateProximityToRect: contact covers box, point in box: TRUE score 0 point 90,25
+EvaluateProximityToRect: contact larger than box, point in box: TRUE score 0 point 50,25
+EvaluateProximityToRect: point outside box, contact inside box: FALSE err 160, output unchanged
+EvaluateProximityToRect: pointerId 4294967295: TRUE score 0 point 50,25
+EvaluateProximityToRect: point on box edge: TRUE score 0 point 0,25
+EvaluateProximityToRect: inverted non-occluded box: TRUE score 0 point 50,25
+EvaluateProximityToPolygon: triangle, point inside, vertices 3: TRUE score 0 point 50,25
+EvaluateProximityToPolygon: triangle, point outside, vertices 3: TRUE score 4094, point not printed (farthest)
+EvaluateProximityToPolygon: triangle, reversed order, vertices 3: TRUE score 0 point 50,25
+EvaluateProximityToPolygon: square, point on corner, vertices 4: TRUE score 4094, point not printed (farthest)
+EvaluateProximityToPolygon: square, contact crosses edge, vertices 4: TRUE score 30 point 99,25
+EvaluateProximityToPolygon: pentagon, point inside, vertices 5: TRUE score 0 point 50,50
+EvaluateProximityToPolygon: octagon, point inside, vertices 8: TRUE score 0 point 50,50
+EvaluateProximityToPolygon: octagon, point near edge, vertices 8: TRUE score 22 point 50,1
+EvaluateProximityToPolygon: collinear vertices, vertices 3: TRUE score 4095, point not printed (farthest)
+EvaluateProximityToPolygon: all vertices equal, vertices 3: TRUE score 4095, point not printed (farthest)
+EvaluateProximityToPolygon: self-intersecting bowtie, vertices 4: TRUE score 4095, point not printed (farthest)
+EvaluateProximityToPolygon: concave quad, point in notch, vertices 4: TRUE score 0 point 40,15
+EvaluateProximityToPolygon: negative coordinates, vertices 3: TRUE score 0 point -50,-50
+EvaluateProximityToPolygon: point on vertex, vertices 3: TRUE score 4094, point not printed (farthest)
+EvaluateProximityToPolygon: point on edge midpoint, vertices 3: TRUE score 0 point 50,0
+EvaluateProximityToPolygon: empty bounding boxes, vertices 3: FALSE err 160, output unchanged
+EvaluateProximityToPolygon: orientation 90, vertices 3: TRUE score 0 point 50,25
+EvaluateProximityToPolygon: two vertices, vertices 2: FALSE err 160, output unchanged
+EvaluateProximityToPolygon: one vertex, vertices 1: FALSE err 160, output unchanged
+EvaluateProximityToPolygon: zero vertices, vertices 0: FALSE err 160, output unchanged
+EvaluateProximityToPolygon: first three points of square, vertices 3: TRUE score 4094, point not printed (farthest)
+PackTouchHitTestingProximityEvaluation: score 0, point 0,0: low 32 bits 0x000FDBEC, high 32 bits 0x00000000
+PackTouchHitTestingProximityEvaluation: score 1, point 1,2: low 32 bits 0x001FDFEE, high 32 bits 0x00000000
+PackTouchHitTestingProximityEvaluation: score 0xFFF, point -1,-2: low 32 bits 0xFFFFD7EA, high 32 bits 0xFFFFFFFF
+PackTouchHitTestingProximityEvaluation: score 0xFFFF, point 0,0: low 32 bits 0xFFF00000, high 32 bits 0x00000000
+PackTouchHitTestingProximityEvaluation: score 0x0100, point 305419896,-1: low 32 bits 0xFFF00000, high 32 bits 0x00000000
+PackTouchHitTestingProximityEvaluation: score 0, point 100,50: low 32 bits 0x0001681E, high 32 bits 0x00000000
+PackTouchHitTestingProximityEvaluation: score 0x8000, point -100,-50: low 32 bits 0xFFF00000, high 32 bits 0x00000000
+GetWindowFeedbackSetting: usual answer for 13 of 14 values (feedback type): FALSE err 3735928559, size 4, config written, first BOOL 0
+GetWindowFeedbackSetting: feedback type 0: FALSE err 87, size 4, config unchanged
+GetWindowFeedbackSetting: size in 0, config buffer: FALSE err 122, size out 4, config unchanged
+GetWindowFeedbackSetting: size in 0, config NULL: FALSE err 3735928559, size out 4, config not used
+GetWindowFeedbackSetting: size in 1, config buffer: FALSE err 122, size out 4, config unchanged
+GetWindowFeedbackSetting: size in 8, config buffer: FALSE err 3735928559, size out 4, config written, first BOOL 0
+GetWindowFeedbackSetting: size in 4, config buffer: FALSE err 3735928559, size out 4, config written, first BOOL 0
+GetWindowFeedbackSetting: size in 4, config buffer: FALSE err 3735928559, size out 4, config written, first BOOL 0
+GetWindowFeedbackSetting: window NULL: FALSE err 1400, size 4, config unchanged
+GetWindowFeedbackSetting: window destroyed: FALSE err 1400, size 4, config unchanged
+SetWindowFeedbackSetting: usual answer for 12 of 14 values (feedback type): set TRUE; get TRUE value 1; reset TRUE
+SetWindowFeedbackSetting: feedback type 0: set FALSE err 87; get FALSE err 87; reset FALSE
+SetWindowFeedbackSetting: feedback type 4294967295: set TRUE; get FALSE err 3735928559; reset TRUE
+SetWindowFeedbackSetting: usual answer for 5 of 6 values (dwFlags): set FALSE err 87; get FALSE err 3735928559; reset TRUE
+SetWindowFeedbackSetting: dwFlags 0: set TRUE; get TRUE value 1; reset TRUE
+SetWindowFeedbackSetting: size 0, config buffer: TRUE; get TRUE value 1
+SetWindowFeedbackSetting: size 0, config NULL: TRUE; get FALSE value 0
+SetWindowFeedbackSetting: size 1, config buffer: FALSE err 87; get FALSE value 0
+SetWindowFeedbackSetting: size 8, config buffer: FALSE err 87; get FALSE value 0
+SetWindowFeedbackSetting: size 4, config buffer: TRUE; get TRUE value 1
+SetWindowFeedbackSetting: size 4, config buffer: TRUE; get TRUE value 1
+SetWindowFeedbackSetting: stored 0: set TRUE; get TRUE value 0
+SetWindowFeedbackSetting: stored 1: set TRUE; get TRUE value 1
+SetWindowFeedbackSetting: stored 2: set TRUE; get TRUE value 1
+SetWindowFeedbackSetting: stored 256: set TRUE; get TRUE value 1
+SetWindowFeedbackSetting: stored 4294967295: set TRUE; get TRUE value 1
+SetWindowFeedbackSetting: window NULL: FALSE err 1400
+SetWindowFeedbackSetting: window destroyed: FALSE err 1400
+GetWindowFeedbackSetting: ancestors: parent set TRUE
+GetWindowFeedbackSetting: child without ancestors flag: FALSE err 3735928559, size 4, config written, first BOOL 0
+GetWindowFeedbackSetting: child with ancestors flag: TRUE, size 4, config written, first BOOL 1
+GetWindowFeedbackSetting: parent without ancestors flag: TRUE, size 4, config written, first BOOL 1
+GetWindowFeedbackSetting: usual answer for 16 of 18 values (dwFlags on child): FALSE err 87, size 4, config unchanged
+GetWindowFeedbackSetting: dwFlags on child 0: FALSE err 3735928559, size 4, config written, first BOOL 0
+GetWindowFeedbackSetting: dwFlags on child 1: TRUE, size 4, config written, first BOOL 1
+GetWindowFeedbackSetting: child with ancestors flag after reset: FALSE err 3735928559, size 4, config written, first BOOL 0
+DestroySyntheticPointerDevice: device made: valid
+DestroySyntheticPointerDevice: device destroyed: returned

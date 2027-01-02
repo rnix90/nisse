@@ -1,0 +1,1388 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: tdh: The properties of trace events as text.
+
+All input and output types, the texts of value maps and bit maps, and the handle for decoding. An NTSTATUS has the text of the Win32 error for the same fault, since Wine has no messages in ntdll. Manifests and trace message files are not read yet: questions about them fail with the error for an unsupported event.
+
+Test: probes/gaps/r2_tdh.c, probes/gaps/r2_tdh_b.c, probes/gaps/r2_tdhmap_b.c, with the answers of Windows.
+---
+diff --git a/dlls/tdh/Makefile.in b/dlls/tdh/Makefile.in
+index f373ca1..3606fc3 100644
+--- a/dlls/tdh/Makefile.in
++++ b/dlls/tdh/Makefile.in
+@@ -1,5 +1,6 @@
+ MODULE    = tdh.dll
+ IMPORTLIB = tdh
++IMPORTS   = advapi32
+ 
+ VER_FILEDESCRIPTION_STR = "Wine Event Trace Helper Library"
+ VER_PRODUCTVERSION      = 10,0,16299,15
+diff --git a/dlls/tdh/tdh.spec b/dlls/tdh/tdh.spec
+index 0a26637..7e04a74 100644
+--- a/dlls/tdh/tdh.spec
++++ b/dlls/tdh/tdh.spec
+@@ -1,7 +1,7 @@
+ @ stub TdhAggregatePayloadFilters
+ @ stub TdhApplyPayloadFilter
+ @ stub TdhCleanupPayloadEventFilterDescriptor
+-@ stub TdhCloseDecodingHandle
++@ stdcall TdhCloseDecodingHandle(ptr)
+ @ stub TdhCreatePayloadFilter
+ @ stub TdhDeletePayloadFilter
+ @ stub TdhEnumerateManifestProviderEvents
+@@ -10,23 +10,23 @@
+ @ stdcall TdhEnumerateProviders(ptr ptr)
+ @ stub TdhEnumerateRemoteWBEMProviderFieldInformation
+ @ stub TdhEnumerateRemoteWBEMProviders
+-@ stub TdhFormatProperty
++@ stdcall TdhFormatProperty(ptr ptr long long long long long ptr ptr ptr ptr)
+ @ stub TdhGetAllEventsInformation
+ @ stub TdhGetDecodingParameter
+-@ stub TdhGetEventInformation
+-@ stub TdhGetEventMapInformation
++@ stdcall TdhGetEventInformation(ptr long ptr ptr ptr)
++@ stdcall TdhGetEventMapInformation(ptr wstr ptr ptr)
+ @ stub TdhGetManifestEventInformation
+-@ stub TdhGetProperty
++@ stdcall TdhGetProperty(ptr long ptr long ptr long ptr)
+ @ stub TdhGetPropertyOffsetAndSize
+-@ stub TdhGetPropertySize
++@ stdcall TdhGetPropertySize(ptr long ptr long ptr ptr)
+ @ stub TdhGetWppMessage
+ @ stub TdhGetWppProperty
+ @ stdcall TdhLoadManifest(wstr)
+ @ stdcall TdhLoadManifestFromBinary(wstr)
+-@ stub TdhOpenDecodingHandle
++@ stdcall TdhOpenDecodingHandle(ptr)
+ @ stub TdhQueryProviderFieldInformation
+ @ stub TdhQueryRemoteWBEMProviderFieldInformation
+-@ stub TdhSetDecodingParameter
++@ stdcall TdhSetDecodingParameter(ptr ptr)
+ @ stub TdhUnloadManifest
+ @ stub TdhValidatePayloadFilter
+ @ stub TdhpFindMatchClassFromWBEM
+diff --git a/dlls/tdh/tdh_main.c b/dlls/tdh/tdh_main.c
+index bd533b4..65e2e2b 100644
+--- a/dlls/tdh/tdh_main.c
++++ b/dlls/tdh/tdh_main.c
+@@ -17,16 +17,42 @@
+  */
+ 
+ #include <stdarg.h>
++#include <stdio.h>
++#include <string.h>
+ 
+ #include "ntstatus.h"
+ #include "windef.h"
+ #include "winbase.h"
++#include "winerror.h"
++#include "winnls.h"
++#include "winreg.h"
+ #include "winternl.h"
+ #include "tdh.h"
+ #include "wine/debug.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(tdh);
+ 
++/* Decoding handle: the parameters set on it, kept as given. */
++struct decoding_handle
++{
++    ULONGLONG pointer_size;
++    BOOL gmt;
++};
++
++/* Text of one decoded property: len characters and a terminating zero, as written in the buffer. */
++struct prop
++{
++    const BYTE *data;
++    USHORT size;
++    USHORT length;
++    USHORT out_type;
++    ULONG pointer_size;
++    WCHAR *text;
++    SIZE_T cap;
++    SIZE_T len;
++    USHORT used;
++};
++
+ ULONG WINAPI TdhLoadManifest(LPWSTR manifest)
+ {
+     FIXME("(%s): stub\n", debugstr_w(manifest));
+@@ -54,3 +80,880 @@ ULONG WINAPI TdhEnumerateProviders( PROVIDER_ENUMERATION_INFO *buffer, ULONG *bu
+     buffer->NumberOfProviders = 0;
+     return ERROR_SUCCESS;
+ }
++
++/* Status for the decoding information of an event. Windows reads it from the manifest of the provider or from
++ * the TraceLogging schema in the event. This build reads neither: an event with a schema, or a provider with a
++ * registered manifest, is not supported; any other event is not found. */
++static ULONG event_info_error( const EVENT_RECORD *event )
++{
++    const GUID *id = &event->EventHeader.ProviderId;
++    WCHAR key[128];
++    HKEY hkey;
++    USHORT i;
++
++    if (event->ExtendedDataCount && !event->ExtendedData) return ERROR_INVALID_PARAMETER;
++    for (i = 0; i < event->ExtendedDataCount; i++)
++        if (event->ExtendedData[i].ExtType == EVENT_HEADER_EXT_TYPE_EVENT_SCHEMA_TL) return ERROR_NOT_SUPPORTED;
++
++    swprintf( key, sizeof(key) / sizeof(key[0]),
++              L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\WINEVT\\Publishers\\{%08lX-%04X-%04X-%02X%02X-"
++              L"%02X%02X%02X%02X%02X%02X}", (unsigned long)id->Data1, id->Data2, id->Data3,
++              id->Data4[0], id->Data4[1], id->Data4[2], id->Data4[3], id->Data4[4], id->Data4[5],
++              id->Data4[6], id->Data4[7] );
++    /* The 64-bit view: Windows reads the native key from a 32-bit process too. */
++    if (RegOpenKeyExW( HKEY_LOCAL_MACHINE, key, 0, KEY_READ | KEY_WOW64_64KEY, &hkey )) return ERROR_NOT_FOUND;
++    RegCloseKey( hkey );
++    FIXME( "the manifest of %s is not read\n", debugstr_guid( id ) );
++    return ERROR_NOT_SUPPORTED;
++}
++
++ULONG WINAPI TdhGetEventInformation( EVENT_RECORD *event, ULONG context_count, TDH_CONTEXT *context,
++                                     TRACE_EVENT_INFO *buffer, ULONG *buffer_size )
++{
++    TRACE( "(%p, %lu, %p, %p, %p)\n", event, context_count, context, buffer, buffer_size );
++
++    if (!event || !buffer_size || (context_count && !context)) return ERROR_INVALID_PARAMETER;
++    return event_info_error( event );
++}
++
++ULONG WINAPI TdhGetEventMapInformation( EVENT_RECORD *event, WCHAR *map_name, EVENT_MAP_INFO *buffer,
++                                        ULONG *buffer_size )
++{
++    TRACE( "(%p, %s, %p, %p)\n", event, debugstr_w(map_name), buffer, buffer_size );
++
++    if (!event || !map_name || !buffer_size) return ERROR_INVALID_PARAMETER;
++    return event_info_error( event );
++}
++
++ULONG WINAPI TdhGetPropertySize( EVENT_RECORD *event, ULONG context_count, TDH_CONTEXT *context,
++                                 ULONG count, PROPERTY_DATA_DESCRIPTOR *descriptors, ULONG *size )
++{
++    TRACE( "(%p, %lu, %p, %lu, %p, %p)\n", event, context_count, context, count, descriptors, size );
++
++    if (!event || !size || !count || !descriptors || (context_count && !context))
++        return ERROR_INVALID_PARAMETER;
++    return event_info_error( event );
++}
++
++ULONG WINAPI TdhGetProperty( EVENT_RECORD *event, ULONG context_count, TDH_CONTEXT *context,
++                             ULONG count, PROPERTY_DATA_DESCRIPTOR *descriptors, ULONG buffer_size,
++                             BYTE *buffer )
++{
++    TRACE( "(%p, %lu, %p, %lu, %p, %lu, %p)\n", event, context_count, context, count, descriptors,
++           buffer_size, buffer );
++
++    if (!event || !count || !descriptors || !buffer_size || !buffer || (context_count && !context))
++        return ERROR_INVALID_PARAMETER;
++    return event_info_error( event );
++}
++
++ULONG WINAPI TdhOpenDecodingHandle( TDH_HANDLE *handle )
++{
++    struct decoding_handle *h;
++
++    TRACE( "(%p)\n", handle );
++
++    if (!handle) return ERROR_INVALID_PARAMETER;
++    if (!(h = HeapAlloc( GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(*h) )))
++        return ERROR_NOT_ENOUGH_MEMORY;
++    *handle = h;
++    return ERROR_SUCCESS;
++}
++
++ULONG WINAPI TdhSetDecodingParameter( TDH_HANDLE handle, TDH_CONTEXT *parameter )
++{
++    struct decoding_handle *h = handle;
++
++    TRACE( "(%p, %p)\n", handle, parameter );
++
++    if (!h || !parameter) return ERROR_INVALID_PARAMETER;
++
++    switch (parameter->ParameterType)
++    {
++    case TDH_CONTEXT_WPP_GMT:
++        h->gmt = parameter->ParameterValue != 0;
++        return ERROR_SUCCESS;
++    case TDH_CONTEXT_POINTERSIZE:
++        h->pointer_size = parameter->ParameterValue;
++        return ERROR_SUCCESS;
++    case TDH_CONTEXT_WPP_TMFFILE:
++    case TDH_CONTEXT_WPP_TMFSEARCHPATH:
++        if (!parameter->ParameterValue) return ERROR_INVALID_PARAMETER;
++        FIXME( "trace message files are not read: %s\n", debugstr_w( (const WCHAR *)(ULONG_PTR)parameter->ParameterValue ) );
++        return ERROR_SUCCESS;
++    case TDH_CONTEXT_PDB_PATH:
++    {
++        static const char pdb_magic[] = "Microsoft C/C++ MSF 7.00\r\n\x1a" "DS\0\0\0";
++        const WCHAR *name = (const WCHAR *)(ULONG_PTR)parameter->ParameterValue;
++        char head[sizeof(pdb_magic) - 1];
++        DWORD got = 0;
++        HANDLE file;
++
++        if (!name) return ERROR_INVALID_PARAMETER;
++        /* The file must exist. Reading a PDB is not implemented, so a file with the PDB header is reported as
++         * not supported and any other file is not a PDB, which is file not found. */
++        if (GetFileAttributesW( name ) == INVALID_FILE_ATTRIBUTES) return GetLastError();
++        file = CreateFileW( name, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL );
++        if (file == INVALID_HANDLE_VALUE) return GetLastError();
++        if (!ReadFile( file, head, sizeof(head), &got, NULL ))
++        {
++            ULONG err = GetLastError();
++
++            CloseHandle( file );
++            return err;
++        }
++        CloseHandle( file );
++        if (got != sizeof(head) || memcmp( head, pdb_magic, sizeof(head) )) return ERROR_FILE_NOT_FOUND;
++        return ERROR_NOT_SUPPORTED;
++    }
++    default:
++        return ERROR_INVALID_PARAMETER;
++    }
++}
++
++ULONG WINAPI TdhCloseDecodingHandle( TDH_HANDLE handle )
++{
++    TRACE( "(%p)\n", handle );
++
++    if (!handle) return ERROR_INVALID_PARAMETER;
++    HeapFree( GetProcessHeap(), 0, handle );
++    return ERROR_SUCCESS;
++}
++
++static ULONGLONG read_le( const BYTE *p, SIZE_T n )
++{
++    ULONGLONG v = 0;
++    SIZE_T i;
++
++    for (i = n; i > 0; i--) v = (v << 8) | p[i - 1];
++    return v;
++}
++
++static ULONGLONG read_be( const BYTE *p, SIZE_T n )
++{
++    ULONGLONG v = 0;
++    SIZE_T i;
++
++    for (i = 0; i < n; i++) v = (v << 8) | p[i];
++    return v;
++}
++
++/* Wide character at index i of the user data. */
++static WCHAR wide_at( const struct prop *p, SIZE_T i )
++{
++    return (WCHAR)read_le( p->data + 2 * i, 2 );
++}
++
++/* Copies a system message into the text, without the line breaks at its end. */
++static BOOL system_message( ULONG code, struct prop *p )
++{
++    WCHAR *msg = NULL;
++    DWORD n;
++
++    n = FormatMessageW( FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM |
++                        FORMAT_MESSAGE_IGNORE_INSERTS, NULL, code, 0, (WCHAR *)&msg, 0, NULL );
++    if (!n) return FALSE;
++    while (n && (msg[n - 1] == '\r' || msg[n - 1] == '\n' || msg[n - 1] == ' ')) n--;
++    if (n >= p->cap) n = p->cap - 1;
++    memcpy( p->text, msg, n * sizeof(WCHAR) );
++    p->text[n] = 0;
++    p->len = n;
++    LocalFree( msg );
++    return TRUE;
++}
++
++static ULONG format_hex_value( struct prop *p, ULONGLONG v )
++{
++    p->len = swprintf( p->text, p->cap, L"0x%I64X", v );
++    return ERROR_SUCCESS;
++}
++
++/* The bytes as 0x and upper case hex digits; no bytes give an empty text. */
++static ULONG format_hex_bytes( struct prop *p, const BYTE *src, SIZE_T n )
++{
++    SIZE_T i, k = 0;
++
++    if (!n)
++    {
++        p->text[0] = 0;
++        p->len = 0;
++        return ERROR_SUCCESS;
++    }
++    k = swprintf( p->text, p->cap, L"0x" );
++    for (i = 0; i < n; i++)
++        k += swprintf( p->text + k, p->cap - k, L"%02X", src[i] );
++    p->len = k;
++    return ERROR_SUCCESS;
++}
++
++static ULONG format_hresult( struct prop *p, ULONG code )
++{
++    if (system_message( code, p )) return ERROR_SUCCESS;
++    if (code & FACILITY_NT_BIT) code &= ~FACILITY_NT_BIT;
++    p->len = swprintf( p->text, p->cap, L"Unknown HResult Error code: 0x%lx", (unsigned long)code );
++    return ERROR_SUCCESS;
++}
++
++static ULONG format_win32_error( struct prop *p, ULONG code )
++{
++    if (system_message( code, p )) return ERROR_SUCCESS;
++    p->len = swprintf( p->text, p->cap, L"Unknown Win32 Error code: 0x%lx", (unsigned long)code );
++    return ERROR_SUCCESS;
++}
++
++static ULONG format_ntstatus_error( struct prop *p, ULONG code )
++{
++    DWORD error;
++
++    /* Windows gives the texts of ntdll's message table, which Wine does not have: the text of the
++     * matching Win32 error names the same fault. */
++    if (!code)
++    {
++        p->len = swprintf( p->text, p->cap, L"STATUS_SUCCESS" );
++        return ERROR_SUCCESS;
++    }
++    error = RtlNtStatusToDosError( code );
++    if (error != ERROR_MR_MID_NOT_FOUND && system_message( error, p )) return ERROR_SUCCESS;
++    p->len = swprintf( p->text, p->cap, L"Unknown NTSTATUS Error code: 0x%lx", (unsigned long)code );
++    return ERROR_SUCCESS;
++}
++
++/* IPv6 address of 16 bytes, each pair of bytes as one big endian group. */
++static ULONG format_ipv6( struct prop *p )
++{
++    SIZE_T i, k = 0;
++
++    for (i = 0; i < 8; i++)
++        k += swprintf( p->text + k, p->cap - k, i ? L":%x" : L"%x",
++                       (unsigned)read_be( p->data + 2 * i, 2 ) );
++    p->len = k;
++    return ERROR_SUCCESS;
++}
++
++/* Bytes to text: the system code page, or UTF-8 for the output types JSON and UTF8. */
++static ULONG format_ansi( struct prop *p, const BYTE *src, SIZE_T n )
++{
++    UINT cp = (p->out_type == TDH_OUTTYPE_JSON || p->out_type == TDH_OUTTYPE_UTF8) ? CP_UTF8 : CP_ACP;
++    int got;
++
++    if (!n)
++    {
++        p->text[0] = 0;
++        p->len = 0;
++        return ERROR_SUCCESS;
++    }
++    got = MultiByteToWideChar( cp, 0, (const char *)src, n, p->text, p->cap );
++    p->len = got;
++    p->text[got] = 0;
++    return ERROR_SUCCESS;
++}
++
++/* A string of the length in the event info: the characters up to a zero, or a zero-terminated one. */
++static ULONG format_unicode_string( struct prop *p )
++{
++    SIZE_T i;
++
++    if (p->length)
++    {
++        SIZE_T max = p->length;
++
++        if (p->size < max * 2) return ERROR_BUFFER_OVERFLOW;
++        for (i = 0; i < max; i++) p->text[i] = wide_at( p, i );
++        p->text[max] = 0;
++        p->len = max;
++        p->used = max * 2;
++        return ERROR_SUCCESS;
++    }
++    for (i = 0; 2 * i + 2 <= p->size; i++)
++    {
++        if (!wide_at( p, i ))
++        {
++            SIZE_T k;
++
++            for (k = 0; k < i; k++) p->text[k] = wide_at( p, k );
++            p->text[i] = 0;
++            p->len = i;
++            p->used = (i + 1) * 2;
++            return ERROR_SUCCESS;
++        }
++    }
++    return ERROR_EVT_INVALID_EVENT_DATA;
++}
++
++static ULONG format_ansi_string( struct prop *p )
++{
++    SIZE_T i;
++
++    if (p->length)
++    {
++        if (p->size < p->length) return ERROR_BUFFER_OVERFLOW;
++        p->used = p->length;
++        return format_ansi( p, p->data, p->length );
++    }
++    for (i = 0; i < p->size; i++)
++    {
++        if (!p->data[i])
++        {
++            p->used = i + 1;
++            return format_ansi( p, p->data, i );
++        }
++    }
++    return ERROR_EVT_INVALID_EVENT_DATA;
++}
++
++/* Output types Windows applies to an integer input. Any other output type prints the default. */
++static BOOL format_integer_out( struct prop *p, USHORT in_type, ULONGLONG v )
++{
++    switch (in_type)
++    {
++    case TDH_INTYPE_INT8:
++        if (p->out_type != TDH_OUTTYPE_STRING) return FALSE;
++        p->text[0] = (WCHAR)(BYTE)v;
++        p->text[1] = 0;
++        p->len = 1;
++        return TRUE;
++    case TDH_INTYPE_UINT8:
++        switch (p->out_type)
++        {
++        case TDH_OUTTYPE_STRING:
++            p->text[0] = (WCHAR)v;
++            p->text[1] = 0;
++            p->len = 1;
++            return TRUE;
++        case TDH_OUTTYPE_HEXINT8:
++            format_hex_value( p, v );
++            return TRUE;
++        default:
++            return FALSE;
++        }
++    case TDH_INTYPE_UINT16:
++        switch (p->out_type)
++        {
++        case TDH_OUTTYPE_STRING:
++            p->text[0] = (WCHAR)v;
++            p->text[1] = 0;
++            p->len = 1;
++            return TRUE;
++        case TDH_OUTTYPE_HEXINT16:
++            format_hex_value( p, v );
++            return TRUE;
++        case TDH_OUTTYPE_PORT:
++            /* Port numbers are in network byte order. */
++            p->len = swprintf( p->text, p->cap, L"%u", (unsigned)(((v & 0xff) << 8) | (v >> 8)) );
++            return TRUE;
++        default:
++            return FALSE;
++        }
++    case TDH_INTYPE_UINT32:
++        switch (p->out_type)
++        {
++        case TDH_OUTTYPE_HEXINT32:
++        case TDH_OUTTYPE_ERRORCODE:
++        case TDH_OUTTYPE_CODE_POINTER:
++            format_hex_value( p, v );
++            return TRUE;
++        case TDH_OUTTYPE_IPV4:
++            p->len = swprintf( p->text, p->cap, L"%u.%u.%u.%u", (unsigned)(v & 0xff),
++                               (unsigned)((v >> 8) & 0xff), (unsigned)((v >> 16) & 0xff),
++                               (unsigned)((v >> 24) & 0xff) );
++            return TRUE;
++        case TDH_OUTTYPE_WIN32ERROR:
++            format_win32_error( p, (ULONG)v );
++            return TRUE;
++        case TDH_OUTTYPE_NTSTATUS:
++            format_ntstatus_error( p, (ULONG)v );
++            return TRUE;
++        default:
++            return FALSE;
++        }
++    case TDH_INTYPE_INT32:
++        if (p->out_type != TDH_OUTTYPE_HRESULT) return FALSE;
++        format_hresult( p, (ULONG)v );
++        return TRUE;
++    case TDH_INTYPE_HEXINT32:
++        switch (p->out_type)
++        {
++        case TDH_OUTTYPE_WIN32ERROR:
++            format_win32_error( p, (ULONG)v );
++            return TRUE;
++        case TDH_OUTTYPE_NTSTATUS:
++            format_ntstatus_error( p, (ULONG)v );
++            return TRUE;
++        default:
++            return FALSE;
++        }
++    case TDH_INTYPE_UINT64:
++        if (p->out_type != TDH_OUTTYPE_HEXINT64 && p->out_type != TDH_OUTTYPE_CODE_POINTER) return FALSE;
++        format_hex_value( p, v );
++        return TRUE;
++    default:
++        return FALSE;
++    }
++}
++
++/* Fixed size integer: the event info length must be the size of the type. */
++static ULONG format_integer( struct prop *p, USHORT in_type, SIZE_T size, BOOL is_signed )
++{
++    ULONGLONG v;
++
++    if (p->length != size) return ERROR_EVT_INVALID_EVENT_DATA;
++    if (p->size < size) return ERROR_BUFFER_OVERFLOW;
++    v = read_le( p->data, size );
++    p->used = size;
++    if (format_integer_out( p, in_type, v )) return ERROR_SUCCESS;
++
++    if (is_signed)
++    {
++        LONGLONG s = (LONGLONG)(v << (64 - 8 * size)) >> (64 - 8 * size);
++        p->len = swprintf( p->text, p->cap, L"%I64d", s );
++    }
++    else p->len = swprintf( p->text, p->cap, L"%I64u", v );
++    return ERROR_SUCCESS;
++}
++
++static ULONG format_float( struct prop *p, SIZE_T size )
++{
++    double d;
++    float f;
++
++    if (p->length != size) return ERROR_EVT_INVALID_EVENT_DATA;
++    if (p->size < size) return ERROR_BUFFER_OVERFLOW;
++    if (size == sizeof(float))
++    {
++        f = 0;
++        memcpy( &f, p->data, sizeof(f) );
++        d = f;
++    }
++    else memcpy( &d, p->data, sizeof(d) );
++    p->used = size;
++    p->len = swprintf( p->text, p->cap, L"%f", d );
++    return ERROR_SUCCESS;
++}
++
++static ULONG format_boolean( struct prop *p )
++{
++    if (p->size < 4) return ERROR_BUFFER_OVERFLOW;
++    p->used = 4;
++    lstrcpyW( p->text, read_le( p->data, 4 ) ? L"true" : L"false" );
++    p->len = lstrlenW( p->text );
++    return ERROR_SUCCESS;
++}
++
++/* Bytes of the length in the event info, in hex; the output type IPV6 reads 16 bytes instead. */
++static ULONG format_binary( struct prop *p )
++{
++    if (p->out_type == TDH_OUTTYPE_IPV6)
++    {
++        if (p->size < 16) return ERROR_BUFFER_OVERFLOW;
++        p->used = 16;
++        return format_ipv6( p );
++    }
++    if (p->size < p->length) return ERROR_BUFFER_OVERFLOW;
++    p->used = p->length;
++    return format_hex_bytes( p, p->data, p->length );
++}
++
++static ULONG format_guid( struct prop *p )
++{
++    if (p->length != 16) return ERROR_EVT_INVALID_EVENT_DATA;
++    if (p->size < 16) return ERROR_BUFFER_OVERFLOW;
++    p->used = 16;
++    p->len = swprintf( p->text, p->cap, L"{%08lx-%04x-%04x-%02x%02x-%02x%02x%02x%02x%02x%02x}",
++                       (unsigned long)read_le( p->data, 4 ), (unsigned)read_le( p->data + 4, 2 ),
++                       (unsigned)read_le( p->data + 6, 2 ), p->data[8], p->data[9], p->data[10],
++                       p->data[11], p->data[12], p->data[13], p->data[14], p->data[15] );
++    return ERROR_SUCCESS;
++}
++
++/* A pointer or size_t: the length must be the pointer size of the decoding. */
++static ULONG format_pointer( struct prop *p )
++{
++    SIZE_T size = p->pointer_size;
++    ULONGLONG v;
++
++    if ((size != 4 && size != 8) || p->length != size) return ERROR_EVT_INVALID_EVENT_DATA;
++    if (p->size < size) return ERROR_BUFFER_OVERFLOW;
++    v = read_le( p->data, size );
++    p->used = size;
++    if (p->out_type == TDH_OUTTYPE_LONG || p->out_type == TDH_OUTTYPE_UNSIGNEDLONG)
++    {
++        if (p->out_type == TDH_OUTTYPE_LONG)
++            p->len = swprintf( p->text, p->cap, L"%I64d",
++                               (LONGLONG)(v << (64 - 8 * size)) >> (64 - 8 * size) );
++        else
++            p->len = swprintf( p->text, p->cap, L"%I64u", v );
++        return ERROR_SUCCESS;
++    }
++    return format_hex_value( p, v );
++}
++
++static ULONG format_hexint( struct prop *p, SIZE_T size )
++{
++    ULONGLONG v;
++
++    if (size == 4 && p->length != 4) return ERROR_EVT_INVALID_EVENT_DATA;
++    if (p->size < size) return ERROR_BUFFER_OVERFLOW;
++    v = read_le( p->data, size );
++    p->used = size;
++    if (format_integer_out( p, size == 4 ? TDH_INTYPE_HEXINT32 : TDH_INTYPE_HEXINT64, v ))
++        return ERROR_SUCCESS;
++    return format_hex_value( p, v );
++}
++
++/* File time: year, month and day are each marked with a left-to-right mark in the default text. */
++static ULONG format_filetime( struct prop *p )
++{
++    ULONGLONG ft;
++    FILETIME file_time;
++    SYSTEMTIME st;
++
++    if (p->size < 8) return ERROR_BUFFER_OVERFLOW;
++    ft = read_le( p->data, 8 );
++    p->used = 8;
++    file_time.dwLowDateTime = (DWORD)ft;
++    file_time.dwHighDateTime = (DWORD)(ft >> 32);
++    if (!FileTimeToSystemTime( &file_time, &st )) return ERROR_EVT_INVALID_EVENT_DATA;
++
++    if (p->out_type == TDH_OUTTYPE_CULTURE_INSENSITIVE_DATETIME)
++        p->len = swprintf( p->text, p->cap, L"%04u-%02u-%02uT%02u:%02u:%02u.%09luZ",
++                           st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond,
++                           (unsigned long)((ft % 10000000) * 100) );
++    else
++        p->len = swprintf( p->text, p->cap, L"\x200e%04u\x200e-\x200e%02u\x200e-\x200e%02uT%02u:%02u:%02u.%09luZ",
++                           st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond,
++                           (unsigned long)((ft % 10000000) * 100) );
++    return ERROR_SUCCESS;
++}
++
++static ULONG format_systemtime( struct prop *p )
++{
++    SYSTEMTIME st;
++    FILETIME ft;
++
++    if (p->size < 16) return ERROR_BUFFER_OVERFLOW;
++    p->used = 16;
++    st.wYear = (WORD)read_le( p->data, 2 );
++    st.wMonth = (WORD)read_le( p->data + 2, 2 );
++    st.wDayOfWeek = (WORD)read_le( p->data + 4, 2 );
++    st.wDay = (WORD)read_le( p->data + 6, 2 );
++    st.wHour = (WORD)read_le( p->data + 8, 2 );
++    st.wMinute = (WORD)read_le( p->data + 10, 2 );
++    st.wSecond = (WORD)read_le( p->data + 12, 2 );
++    st.wMilliseconds = (WORD)read_le( p->data + 14, 2 );
++
++    if (SystemTimeToFileTime( &st, &ft ))
++    {
++        if (p->out_type == TDH_OUTTYPE_CULTURE_INSENSITIVE_DATETIME)
++            p->len = swprintf( p->text, p->cap, L"%04u-%02u-%02uT%02u:%02u:%02u.%03uZ",
++                               st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond,
++                               st.wMilliseconds );
++        else
++            p->len = swprintf( p->text, p->cap, L"\x200e%04u\x200e-\x200e%02u\x200e-\x200e%02uT%02u:%02u:%02u.%03uZ",
++                               st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond,
++                               st.wMilliseconds );
++    }
++    else if (st.wMonth > 12)
++        p->len = swprintf( p->text, p->cap, L"%u:%u:%u:%u:%u:%u:%u:%u", st.wYear, st.wMonth, st.wDayOfWeek,
++                           st.wDay, st.wHour, st.wMinute, st.wSecond, st.wMilliseconds );
++    else
++    {
++        p->text[0] = 0;
++        p->len = 0;
++    }
++    return ERROR_SUCCESS;
++}
++
++/* A SID of the revision 1 layout with up to 15 subauthorities, as S-1-authority-subauthorities.
++   Any other SID is printed as hex: all the bytes its count says it takes. */
++static ULONG format_sid( struct prop *p )
++{
++    SIZE_T count, i, k;
++    ULONGLONG authority;
++
++    if (p->size < 8) return ERROR_BUFFER_OVERFLOW;
++    count = p->data[1];
++    if (p->size < 8 + 4 * count) return ERROR_BUFFER_OVERFLOW;
++    if (p->data[0] != 1 || count > 15)
++    {
++        p->used = 8 + 4 * count;
++        return format_hex_bytes( p, p->data, p->used );
++    }
++    p->used = 8 + 4 * count;
++    authority = read_be( p->data + 2, 6 );
++    if (authority > 0xffffffff)
++        k = swprintf( p->text, p->cap, L"S-1-0x%I64X", authority );
++    else
++        k = swprintf( p->text, p->cap, L"S-1-%I64u", authority );
++    for (i = 0; i < count; i++)
++        k += swprintf( p->text + k, p->cap - k, L"-%lu", (unsigned long)read_le( p->data + 8 + 4 * i, 4 ) );
++    p->len = k;
++    return ERROR_SUCCESS;
++}
++
++/* Hex dump: a ULONG count, then that many bytes in hex. A count above 16 bits is invalid data; data shorter
++   than the count is a buffer overflow. */
++static ULONG format_hexdump( struct prop *p )
++{
++    ULONGLONG count;
++
++    if (p->size < 4) return ERROR_BUFFER_OVERFLOW;
++    count = read_le( p->data, 4 );
++    if (count > 0xffff) return ERROR_EVT_INVALID_EVENT_DATA;
++    if (p->size - 4 < count) return ERROR_BUFFER_OVERFLOW;
++    p->used = 4 + count;
++    return format_hex_bytes( p, p->data + 4, count );
++}
++
++/* WBEM SID: a zero ULONG is printed as 0; otherwise two pointers come before the SID. */
++static ULONG format_wbem_sid( struct prop *p )
++{
++    struct prop sub;
++    SIZE_T skip;
++    ULONG rc;
++
++    if (p->size < 4) return ERROR_BUFFER_OVERFLOW;
++    if (!read_le( p->data, 4 ))
++    {
++        lstrcpyW( p->text, L"0" );
++        p->len = 1;
++        p->used = 4;
++        return ERROR_SUCCESS;
++    }
++    skip = 2 * p->pointer_size;
++    if (p->size < skip) return ERROR_BUFFER_OVERFLOW;
++    sub = *p;
++    sub.data = p->data + skip;
++    sub.size = p->size - skip;
++    rc = format_sid( &sub );
++    if (rc) return rc;
++    p->len = sub.len;
++    p->used = skip + sub.used;
++    return ERROR_SUCCESS;
++}
++
++static ULONG format_counted( struct prop *p, BOOL wide, BOOL big_endian, BOOL binary )
++{
++    ULONGLONG count;
++    SIZE_T n, i;
++
++    if (p->size < 2) return ERROR_BUFFER_OVERFLOW;
++    count = big_endian ? read_be( p->data, 2 ) : read_le( p->data, 2 );
++    if (p->size - 2 < count) return ERROR_BUFFER_OVERFLOW;
++    p->used = 2 + count;
++    if (binary) return format_hex_bytes( p, p->data + 2, count );
++    if (wide)
++    {
++        n = count / 2;
++        for (i = 0; i < n; i++) p->text[i] = (WCHAR)read_le( p->data + 2 + 2 * i, 2 );
++        p->text[n] = 0;
++        p->len = n;
++        return ERROR_SUCCESS;
++    }
++    return format_ansi( p, p->data + 2, count );
++}
++
++static ULONG format_property( struct prop *p, USHORT in_type )
++{
++    switch (in_type)
++    {
++    case TDH_INTYPE_NULL:
++        return ERROR_EVT_INVALID_EVENT_DATA;
++    case TDH_INTYPE_UNICODESTRING:
++        return format_unicode_string( p );
++    case TDH_INTYPE_ANSISTRING:
++        return format_ansi_string( p );
++    case TDH_INTYPE_INT8:
++        return format_integer( p, in_type, 1, TRUE );
++    case TDH_INTYPE_UINT8:
++        return format_integer( p, in_type, 1, FALSE );
++    case TDH_INTYPE_INT16:
++        return format_integer( p, in_type, 2, TRUE );
++    case TDH_INTYPE_UINT16:
++        return format_integer( p, in_type, 2, FALSE );
++    case TDH_INTYPE_INT32:
++        return format_integer( p, in_type, 4, TRUE );
++    case TDH_INTYPE_UINT32:
++        return format_integer( p, in_type, 4, FALSE );
++    case TDH_INTYPE_INT64:
++        return format_integer( p, in_type, 8, TRUE );
++    case TDH_INTYPE_UINT64:
++        return format_integer( p, in_type, 8, FALSE );
++    case TDH_INTYPE_FLOAT:
++        return format_float( p, 4 );
++    case TDH_INTYPE_DOUBLE:
++        return format_float( p, 8 );
++    case TDH_INTYPE_BOOLEAN:
++        return format_boolean( p );
++    case TDH_INTYPE_BINARY:
++        return format_binary( p );
++    case TDH_INTYPE_GUID:
++        return format_guid( p );
++    case TDH_INTYPE_POINTER:
++    case TDH_INTYPE_SIZET:
++        return format_pointer( p );
++    case TDH_INTYPE_FILETIME:
++        return format_filetime( p );
++    case TDH_INTYPE_SYSTEMTIME:
++        return format_systemtime( p );
++    case TDH_INTYPE_SID:
++        return format_sid( p );
++    case TDH_INTYPE_HEXINT32:
++        return format_hexint( p, 4 );
++    case TDH_INTYPE_HEXINT64:
++        return format_hexint( p, 8 );
++    case TDH_INTYPE_MANIFEST_COUNTEDSTRING:
++    case TDH_INTYPE_COUNTEDSTRING:
++        return format_counted( p, TRUE, FALSE, FALSE );
++    case TDH_INTYPE_MANIFEST_COUNTEDANSISTRING:
++    case TDH_INTYPE_COUNTEDANSISTRING:
++        return format_counted( p, FALSE, FALSE, FALSE );
++    case TDH_INTYPE_MANIFEST_COUNTEDBINARY:
++        return format_counted( p, FALSE, FALSE, TRUE );
++    case TDH_INTYPE_REVERSEDCOUNTEDSTRING:
++        return format_counted( p, TRUE, TRUE, FALSE );
++    case TDH_INTYPE_REVERSEDCOUNTEDANSISTRING:
++        return format_counted( p, FALSE, TRUE, FALSE );
++    case TDH_INTYPE_NONNULLTERMINATEDSTRING:
++    {
++        SIZE_T i;
++
++        for (i = 0; i < p->size / 2; i++) p->text[i] = wide_at( p, i );
++        p->text[i] = 0;
++        p->len = i;
++        p->used = p->size;
++        return ERROR_SUCCESS;
++    }
++    case TDH_INTYPE_NONNULLTERMINATEDANSISTRING:
++        p->used = p->size;
++        return format_ansi( p, p->data, p->size );
++    case TDH_INTYPE_UNICODECHAR:
++        if (p->out_type == TDH_OUTTYPE_STRING) return format_unicode_string( p );
++        if (p->size < 2) return ERROR_BUFFER_OVERFLOW;
++        p->text[0] = wide_at( p, 0 );
++        p->text[1] = 0;
++        p->len = 1;
++        p->used = 2;
++        return ERROR_SUCCESS;
++    case TDH_INTYPE_ANSICHAR:
++        if (p->out_type == TDH_OUTTYPE_STRING) return format_ansi_string( p );
++        if (p->size < 1) return ERROR_BUFFER_OVERFLOW;
++        p->used = 1;
++        return format_ansi( p, p->data, 1 );
++    case TDH_INTYPE_HEXDUMP:
++        return format_hexdump( p );
++    case TDH_INTYPE_WBEMSID:
++        return format_wbem_sid( p );
++    default:
++        return ERROR_NOT_SUPPORTED;
++    }
++}
++
++/* Adds the text of a map entry; a text that is not the first is set off with a bar. */
++static ULONG add_map_text( struct prop *p, const EVENT_MAP_INFO *map, const EVENT_MAP_ENTRY *entry )
++{
++    const WCHAR *src = (const WCHAR *)((const BYTE *)map + entry->OutputOffset);
++    SIZE_T n = lstrlenW( src ), need = p->len + n + 2;
++    WCHAR *text;
++
++    if (need > p->cap)
++    {
++        if (!(text = HeapReAlloc( GetProcessHeap(), 0, p->text, need * sizeof(WCHAR) )))
++            return ERROR_NOT_ENOUGH_MEMORY;
++        p->text = text;
++        p->cap = need;
++    }
++    if (p->len) p->text[p->len++] = '|';
++    memcpy( p->text + p->len, src, (n + 1) * sizeof(WCHAR) );
++    p->len += n;
++    return ERROR_SUCCESS;
++}
++
++/* Formats a value with the texts its map has for it. */
++static ULONG format_map( struct prop *p, const EVENT_MAP_INFO *map, USHORT in_type )
++{
++    ULONG i, value, size, rc;
++    BOOL match;
++
++    if (!map->Flag) return ERROR_INVALID_PARAMETER;
++    switch (in_type)
++    {
++    case TDH_INTYPE_UINT8: size = 1; break;
++    case TDH_INTYPE_UINT16: size = 2; break;
++    case TDH_INTYPE_UINT32:
++    case TDH_INTYPE_HEXINT32: size = 4; break;
++    default: return ERROR_NOT_SUPPORTED;
++    }
++    if (map->Flag != EVENTMAP_INFO_FLAG_MANIFEST_VALUEMAP && map->Flag != EVENTMAP_INFO_FLAG_MANIFEST_BITMAP
++        && map->Flag != EVENTMAP_INFO_FLAG_WBEM_VALUEMAP && map->Flag != EVENTMAP_INFO_FLAG_WBEM_BITMAP)
++        return ERROR_NOT_SUPPORTED;
++    if (p->size < size) return ERROR_BUFFER_OVERFLOW;
++    if (p->length != size) return ERROR_EVT_INVALID_EVENT_DATA;
++    value = read_le( p->data, size );
++
++    for (i = 0; i < map->EntryCount; i++)
++    {
++        const EVENT_MAP_ENTRY *entry = &map->MapEntryArray[i];
++
++        switch (map->Flag)
++        {
++        case EVENTMAP_INFO_FLAG_MANIFEST_BITMAP: match = (value & entry->Value) != 0; break;
++        /* The entries of a WMI bit map are bit numbers. */
++        case EVENTMAP_INFO_FLAG_WBEM_BITMAP: match = entry->Value < 32 && (value >> entry->Value & 1); break;
++        default: match = value == entry->Value; break;
++        }
++        if (!match) continue;
++        if ((rc = add_map_text( p, map, entry ))) return rc;
++        if (map->Flag == EVENTMAP_INFO_FLAG_MANIFEST_VALUEMAP || map->Flag == EVENTMAP_INFO_FLAG_WBEM_VALUEMAP) break;
++    }
++    if (!p->len) return ERROR_EVT_INVALID_EVENT_DATA;
++    p->used = size;
++    return ERROR_SUCCESS;
++}
++
++ULONG WINAPI TdhFormatProperty( TRACE_EVENT_INFO *event_info, EVENT_MAP_INFO *map_info, ULONG pointer_size,
++                                USHORT in_type, USHORT out_type, USHORT length, USHORT user_data_length,
++                                BYTE *user_data, ULONG *buffer_size, WCHAR *buffer, USHORT *consumed )
++{
++    struct prop p;
++    SIZE_T need;
++    ULONG rc;
++
++    TRACE( "(%p, %p, %lu, %u, %u, %u, %u, %p, %p, %p, %p)\n", event_info, map_info, pointer_size,
++           in_type, out_type, length, user_data_length, user_data, buffer_size, buffer, consumed );
++
++    if (!event_info || !user_data || !user_data_length || !buffer_size) return ERROR_INVALID_PARAMETER;
++    if (buffer && !*buffer_size) return ERROR_INVALID_PARAMETER;
++    if (pointer_size != 4 && pointer_size != 8) return ERROR_INVALID_PARAMETER;
++
++    p.data = user_data;
++    p.size = user_data_length;
++    p.length = length;
++    p.out_type = out_type;
++    p.pointer_size = pointer_size;
++    p.cap = user_data_length * 2 + 512;
++    p.len = 0;
++    p.used = 0;
++    if (!(p.text = HeapAlloc( GetProcessHeap(), 0, p.cap * sizeof(WCHAR) )))
++        return ERROR_NOT_ENOUGH_MEMORY;
++
++    rc = map_info ? format_map( &p, map_info, in_type ) : format_property( &p, in_type );
++    if (!rc)
++    {
++        need = (p.len + 1) * sizeof(WCHAR);
++        if (!buffer || *buffer_size < need)
++        {
++            *buffer_size = need;
++            rc = ERROR_INSUFFICIENT_BUFFER;
++        }
++        else
++        {
++            memcpy( buffer, p.text, p.len * sizeof(WCHAR) );
++            buffer[p.len] = 0;
++            *buffer_size = need;
++            if (consumed) *consumed = p.used;
++        }
++    }
++    HeapFree( GetProcessHeap(), 0, p.text );
++    return rc;
++}
++
+diff --git a/include/Makefile.in b/include/Makefile.in
+index 757e0fd..9daa5f1 100644
+--- a/include/Makefile.in
++++ b/include/Makefile.in
+@@ -333,6 +333,7 @@ SOURCES = \
+ 	errrec.idl \
+ 	evcode.h \
+ 	eventtoken.idl \
++	evntcons.h \
+ 	evntprov.h \
+ 	evntrace.h \
+ 	evr.idl \
+diff --git a/include/evntcons.h b/include/evntcons.h
+new file mode 100644
+index 0000000..bb2d94c
+--- /dev/null
++++ b/include/evntcons.h
+@@ -0,0 +1,104 @@
++/*
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++#ifndef _EVNTCONS_H_
++#define _EVNTCONS_H_
++
++#include "evntprov.h"
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++#define EVENT_HEADER_EXT_TYPE_RELATED_ACTIVITYID 0x0001
++#define EVENT_HEADER_EXT_TYPE_SID 0x0002
++#define EVENT_HEADER_EXT_TYPE_TS_ID 0x0003
++#define EVENT_HEADER_EXT_TYPE_INSTANCE_INFO 0x0004
++#define EVENT_HEADER_EXT_TYPE_STACK_TRACE32 0x0005
++#define EVENT_HEADER_EXT_TYPE_STACK_TRACE64 0x0006
++#define EVENT_HEADER_EXT_TYPE_EVENT_SCHEMA_TL 0x000b
++
++#define EVENT_HEADER_FLAG_EXTENDED_INFO 0x0001
++#define EVENT_HEADER_FLAG_PRIVATE_SESSION 0x0002
++#define EVENT_HEADER_FLAG_STRING_ONLY 0x0004
++#define EVENT_HEADER_FLAG_TRACE_MESSAGE 0x0008
++#define EVENT_HEADER_FLAG_NO_CPUTIME 0x0010
++#define EVENT_HEADER_FLAG_32_BIT_HEADER 0x0020
++#define EVENT_HEADER_FLAG_64_BIT_HEADER 0x0040
++#define EVENT_HEADER_FLAG_CLASSIC_HEADER 0x0100
++#define EVENT_HEADER_FLAG_PROCESSOR_INDEX 0x0200
++
++typedef struct _ETW_BUFFER_CONTEXT
++{
++    union {
++        struct {
++            UCHAR ProcessorNumber;
++            UCHAR Alignment;
++        };
++        USHORT ProcessorIndex;
++    };
++    USHORT LoggerId;
++} ETW_BUFFER_CONTEXT, *PETW_BUFFER_CONTEXT;
++
++typedef struct _EVENT_HEADER
++{
++    USHORT Size;
++    USHORT HeaderType;
++    USHORT Flags;
++    USHORT EventProperty;
++    ULONG ThreadId;
++    ULONG ProcessId;
++    LARGE_INTEGER TimeStamp;
++    GUID ProviderId;
++    EVENT_DESCRIPTOR EventDescriptor;
++    union {
++        struct {
++            ULONG KernelTime;
++            ULONG UserTime;
++        };
++        ULONG64 ProcessorTime;
++    };
++    GUID ActivityId;
++} EVENT_HEADER, *PEVENT_HEADER;
++
++typedef struct _EVENT_HEADER_EXTENDED_DATA_ITEM
++{
++    USHORT Reserved1;
++    USHORT ExtType;
++    USHORT Linkage : 1;
++    USHORT Reserved2 : 15;
++    USHORT DataSize;
++    ULONGLONG DataPtr;
++} EVENT_HEADER_EXTENDED_DATA_ITEM, *PEVENT_HEADER_EXTENDED_DATA_ITEM;
++
++typedef struct _EVENT_RECORD
++{
++    EVENT_HEADER EventHeader;
++    ETW_BUFFER_CONTEXT BufferContext;
++    USHORT ExtendedDataCount;
++    USHORT UserDataLength;
++    PEVENT_HEADER_EXTENDED_DATA_ITEM ExtendedData;
++    PVOID UserData;
++    PVOID UserContext;
++} EVENT_RECORD, *PEVENT_RECORD;
++
++typedef const EVENT_RECORD *PCEVENT_RECORD;
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* _EVNTCONS_H_ */
+diff --git a/include/tdh.h b/include/tdh.h
+index 007ccfc..c89ddcf 100644
+--- a/include/tdh.h
++++ b/include/tdh.h
+@@ -19,8 +19,243 @@
+ #ifndef __WINE_TDH_H
+ #define __WINE_TDH_H
+ 
+-ULONG WINAPI TdhLoadManifest( WCHAR *manifest );
+-ULONG WINAPI TdhLoadManifestFromBinary( WCHAR *binary );
++#include "evntprov.h"
++#include "evntcons.h"
++
++typedef enum _DECODING_SOURCE
++{
++    DecodingSourceXMLFile = 0,
++    DecodingSourceWbem = 1,
++    DecodingSourceWPP = 2
++}
++DECODING_SOURCE;
++
++typedef enum _TEMPLATE_FLAGS
++{
++    TEMPLATE_EVENT_DATA = 1,
++    TEMPLATE_USER_DATA = 2
++}
++TEMPLATE_FLAGS;
++
++typedef enum _PROPERTY_FLAGS
++{
++    PropertyStruct = 0x1,
++    PropertyParamLength = 0x2,
++    PropertyParamCount = 0x4,
++    PropertyWBEMXmlFragment = 0x8,
++    PropertyParamFixedLength = 0x10
++}
++PROPERTY_FLAGS;
++
++typedef struct _EVENT_PROPERTY_INFO
++{
++    PROPERTY_FLAGS Flags;
++    ULONG NameOffset;
++    union {
++        struct {
++            USHORT InType;
++            USHORT OutType;
++            ULONG MapNameOffset;
++        } nonStructType;
++        struct {
++            USHORT StructStartIndex;
++            USHORT NumOfStructMembers;
++            ULONG padding;
++        } structType;
++    };
++    union {
++        USHORT count;
++        USHORT countPropertyIndex;
++    };
++    union {
++        USHORT length;
++        USHORT lengthPropertyIndex;
++    };
++    ULONG Reserved;
++}
++EVENT_PROPERTY_INFO;
++
++typedef struct _TRACE_EVENT_INFO
++{
++    GUID ProviderGuid;
++    GUID EventGuid;
++    EVENT_DESCRIPTOR EventDescriptor;
++    DECODING_SOURCE DecodingSource;
++    ULONG ProviderNameOffset;
++    ULONG LevelNameOffset;
++    ULONG ChannelNameOffset;
++    ULONG KeywordsNameOffset;
++    ULONG TaskNameOffset;
++    ULONG OpcodeNameOffset;
++    ULONG EventMessageOffset;
++    ULONG ProviderMessageOffset;
++    ULONG BinaryXMLOffset;
++    ULONG BinaryXMLSize;
++    ULONG ActivityIDNameOffset;
++    ULONG RelatedActivityIDNameOffset;
++    ULONG PropertyCount;
++    ULONG TopLevelPropertyCount;
++    TEMPLATE_FLAGS Flags;
++    EVENT_PROPERTY_INFO EventPropertyInfoArray[ANYSIZE_ARRAY];
++}
++TRACE_EVENT_INFO, *PTRACE_EVENT_INFO;
++
++typedef struct _PROPERTY_DATA_DESCRIPTOR
++{
++    ULONGLONG PropertyName;
++    ULONG ArrayIndex;
++    ULONG Reserved;
++}
++PROPERTY_DATA_DESCRIPTOR, *PPROPERTY_DATA_DESCRIPTOR;
++
++typedef enum _TDH_CONTEXT_TYPE
++{
++    TDH_CONTEXT_WPP_TMFFILE = 0,
++    TDH_CONTEXT_WPP_TMFSEARCHPATH = 1,
++    TDH_CONTEXT_WPP_GMT = 2,
++    TDH_CONTEXT_POINTERSIZE = 3,
++    TDH_CONTEXT_PDB_PATH = 4,
++    TDH_CONTEXT_MAXIMUM = 5
++}
++TDH_CONTEXT_TYPE;
++
++typedef struct _TDH_CONTEXT
++{
++    ULONGLONG ParameterValue;
++    TDH_CONTEXT_TYPE ParameterType;
++    ULONG ParameterSize;
++}
++TDH_CONTEXT, *PTDH_CONTEXT;
++
++typedef enum _MAP_VALUETYPE
++{
++    EVENTMAP_ENTRY_VALUETYPE_ULONG = 0,
++    EVENTMAP_ENTRY_VALUETYPE_STRING = 1
++}
++MAP_VALUETYPE;
++
++typedef enum _MAP_FLAGS
++{
++    EVENTMAP_INFO_FLAG_MANIFEST_VALUEMAP = 1,
++    EVENTMAP_INFO_FLAG_MANIFEST_BITMAP = 2,
++    EVENTMAP_INFO_FLAG_MANIFEST_PATTERNMAP = 4,
++    EVENTMAP_INFO_FLAG_WBEM_VALUEMAP = 8,
++    EVENTMAP_INFO_FLAG_WBEM_BITMAP = 16,
++    EVENTMAP_INFO_FLAG_WBEM_FLAG = 32,
++    EVENTMAP_INFO_FLAG_WBEM_NO_MAP = 64
++}
++MAP_FLAGS;
++
++typedef struct _EVENT_MAP_ENTRY
++{
++    ULONG OutputOffset;
++    union {
++        ULONG Value;
++        ULONG InputOffset;
++    };
++}
++EVENT_MAP_ENTRY, *PEVENT_MAP_ENTRY;
++
++typedef struct _EVENT_MAP_INFO
++{
++    ULONG NameOffset;
++    MAP_FLAGS Flag;
++    ULONG EntryCount;
++    union {
++        MAP_VALUETYPE MapEntryValueType;
++        ULONG FormatStringOffset;
++    };
++    EVENT_MAP_ENTRY MapEntryArray[ANYSIZE_ARRAY];
++}
++EVENT_MAP_INFO, *PEVENT_MAP_INFO;
++
++typedef enum _TDH_IN_TYPE
++{
++    TDH_INTYPE_NULL = 0,
++    TDH_INTYPE_UNICODESTRING = 1,
++    TDH_INTYPE_ANSISTRING = 2,
++    TDH_INTYPE_INT8 = 3,
++    TDH_INTYPE_UINT8 = 4,
++    TDH_INTYPE_INT16 = 5,
++    TDH_INTYPE_UINT16 = 6,
++    TDH_INTYPE_INT32 = 7,
++    TDH_INTYPE_UINT32 = 8,
++    TDH_INTYPE_INT64 = 9,
++    TDH_INTYPE_UINT64 = 10,
++    TDH_INTYPE_FLOAT = 11,
++    TDH_INTYPE_DOUBLE = 12,
++    TDH_INTYPE_BOOLEAN = 13,
++    TDH_INTYPE_BINARY = 14,
++    TDH_INTYPE_GUID = 15,
++    TDH_INTYPE_POINTER = 16,
++    TDH_INTYPE_FILETIME = 17,
++    TDH_INTYPE_SYSTEMTIME = 18,
++    TDH_INTYPE_SID = 19,
++    TDH_INTYPE_HEXINT32 = 20,
++    TDH_INTYPE_HEXINT64 = 21,
++    TDH_INTYPE_MANIFEST_COUNTEDSTRING = 22,
++    TDH_INTYPE_MANIFEST_COUNTEDANSISTRING = 23,
++    TDH_INTYPE_RESERVED24 = 24,
++    TDH_INTYPE_MANIFEST_COUNTEDBINARY = 25,
++    TDH_INTYPE_COUNTEDSTRING = 300,
++    TDH_INTYPE_COUNTEDANSISTRING = 301,
++    TDH_INTYPE_REVERSEDCOUNTEDSTRING = 302,
++    TDH_INTYPE_REVERSEDCOUNTEDANSISTRING = 303,
++    TDH_INTYPE_NONNULLTERMINATEDSTRING = 304,
++    TDH_INTYPE_NONNULLTERMINATEDANSISTRING = 305,
++    TDH_INTYPE_UNICODECHAR = 306,
++    TDH_INTYPE_ANSICHAR = 307,
++    TDH_INTYPE_SIZET = 308,
++    TDH_INTYPE_HEXDUMP = 309,
++    TDH_INTYPE_WBEMSID = 310
++}
++TDH_IN_TYPE;
++
++typedef enum _TDH_OUT_TYPE
++{
++    TDH_OUTTYPE_NULL = 0,
++    TDH_OUTTYPE_STRING = 1,
++    TDH_OUTTYPE_DATETIME = 2,
++    TDH_OUTTYPE_BYTE = 3,
++    TDH_OUTTYPE_UNSIGNEDBYTE = 4,
++    TDH_OUTTYPE_SHORT = 5,
++    TDH_OUTTYPE_UNSIGNEDSHORT = 6,
++    TDH_OUTTYPE_INT = 7,
++    TDH_OUTTYPE_UNSIGNEDINT = 8,
++    TDH_OUTTYPE_LONG = 9,
++    TDH_OUTTYPE_UNSIGNEDLONG = 10,
++    TDH_OUTTYPE_FLOAT = 11,
++    TDH_OUTTYPE_DOUBLE = 12,
++    TDH_OUTTYPE_BOOLEAN = 13,
++    TDH_OUTTYPE_GUID = 14,
++    TDH_OUTTYPE_HEXBINARY = 15,
++    TDH_OUTTYPE_HEXINT8 = 16,
++    TDH_OUTTYPE_HEXINT16 = 17,
++    TDH_OUTTYPE_HEXINT32 = 18,
++    TDH_OUTTYPE_HEXINT64 = 19,
++    TDH_OUTTYPE_PID = 20,
++    TDH_OUTTYPE_TID = 21,
++    TDH_OUTTYPE_PORT = 22,
++    TDH_OUTTYPE_IPV4 = 23,
++    TDH_OUTTYPE_IPV6 = 24,
++    TDH_OUTTYPE_SOCKETADDRESS = 25,
++    TDH_OUTTYPE_CIMDATETIME = 26,
++    TDH_OUTTYPE_ETWTIME = 27,
++    TDH_OUTTYPE_XML = 28,
++    TDH_OUTTYPE_ERRORCODE = 29,
++    TDH_OUTTYPE_WIN32ERROR = 30,
++    TDH_OUTTYPE_NTSTATUS = 31,
++    TDH_OUTTYPE_HRESULT = 32,
++    TDH_OUTTYPE_CULTURE_INSENSITIVE_DATETIME = 33,
++    TDH_OUTTYPE_JSON = 34,
++    TDH_OUTTYPE_UTF8 = 35,
++    TDH_OUTTYPE_PKCS7_WITH_TYPE_INFO = 36,
++    TDH_OUTTYPE_CODE_POINTER = 37,
++    TDH_OUTTYPE_DATETIME_UTC = 38,
++    TDH_OUTTYPE_REDUCEDSTRING = 39,
++    TDH_OUTTYPE_NOPRINT = 40
++}
++TDH_OUT_TYPE;
+ 
+ typedef struct _TRACE_PROVIDER_INFO
+ {
+@@ -38,5 +273,25 @@ typedef struct _PROVIDER_ENUMERATION_INFO
+ }
+ PROVIDER_ENUMERATION_INFO;
+ 
++typedef void *TDH_HANDLE;
++
++ULONG WINAPI TdhLoadManifest( WCHAR *manifest );
++ULONG WINAPI TdhLoadManifestFromBinary( WCHAR *binary );
+ ULONG WINAPI TdhEnumerateProviders( PROVIDER_ENUMERATION_INFO *buffer, ULONG *buffer_size );
++ULONG WINAPI TdhGetEventInformation( EVENT_RECORD *event, ULONG context_count, TDH_CONTEXT *context,
++                                     TRACE_EVENT_INFO *buffer, ULONG *buffer_size );
++ULONG WINAPI TdhGetEventMapInformation( EVENT_RECORD *event, WCHAR *map_name, EVENT_MAP_INFO *buffer,
++                                        ULONG *buffer_size );
++ULONG WINAPI TdhGetProperty( EVENT_RECORD *event, ULONG context_count, TDH_CONTEXT *context,
++                             ULONG count, PROPERTY_DATA_DESCRIPTOR *descriptors, ULONG buffer_size,
++                             BYTE *buffer );
++ULONG WINAPI TdhGetPropertySize( EVENT_RECORD *event, ULONG context_count, TDH_CONTEXT *context,
++                                 ULONG count, PROPERTY_DATA_DESCRIPTOR *descriptors, ULONG *size );
++ULONG WINAPI TdhOpenDecodingHandle( TDH_HANDLE *handle );
++ULONG WINAPI TdhSetDecodingParameter( TDH_HANDLE handle, TDH_CONTEXT *parameter );
++ULONG WINAPI TdhCloseDecodingHandle( TDH_HANDLE handle );
++ULONG WINAPI TdhFormatProperty( TRACE_EVENT_INFO *event_info, EVENT_MAP_INFO *map_info, ULONG pointer_size,
++                                USHORT in_type, USHORT out_type, USHORT length, USHORT user_data_length,
++                                BYTE *user_data, ULONG *buffer_size, WCHAR *buffer, USHORT *consumed );
++
+ #endif

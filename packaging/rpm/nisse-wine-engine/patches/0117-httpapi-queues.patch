@@ -1,0 +1,717 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: httpapi, http.sys, rtutils: Shutting down a request queue, canceling a request, properties, and trace output.
+
+A queue that is shut down ends the requests that wait on it, and a request can be canceled. Queues, sessions and groups of addresses answer for their properties with what is true in Wine, which is the default. A host without a port now matches its address.
+
+Test: probes/gaps/r2_http.c, with the answers of Windows.
+---
+diff --git a/dlls/http.sys/http.c b/dlls/http.sys/http.c
+index c06699f..8209305 100644
+--- a/dlls/http.sys/http.c
++++ b/dlls/http.sys/http.c
+@@ -32,6 +32,10 @@ static DEVICE_OBJECT *device_obj;
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(http);
+ 
++/* Also defined in dlls/httpapi/httpapi_main.c; the codes must match. */
++#define IOCTL_HTTP_CANCEL_REQUEST CTL_CODE(FILE_DEVICE_UNKNOWN, 0x805, METHOD_BUFFERED, 0)
++#define IOCTL_HTTP_SHUTDOWN_QUEUE CTL_CODE(FILE_DEVICE_UNKNOWN, 0x806, METHOD_BUFFERED, 0)
++
+ #define DECLARE_CRITICAL_SECTION(cs) \
+     static CRITICAL_SECTION cs; \
+     static CRITICAL_SECTION_DEBUG cs##_debug = \
+@@ -105,6 +109,7 @@ struct request_queue
+     struct list entry;
+     LIST_ENTRY irp_queue;
+     struct list urls;
++    bool shut_down;
+ };
+ 
+ static struct list request_queues = LIST_INIT(request_queues);
+@@ -393,8 +398,22 @@ static BOOL host_matches(const struct url *url, const char *conn_host)
+     }
+     else
+     {
+-        host_len = strchr(url->url + 7, '/') - url->url - 7;
+-        if (!memicmp(url->url + 7, conn_host, host_len))
++        const char *url_end = strchr(url->url + 7, '/');
++        const char *url_colon = memchr(url->url + 7, ':', url_end - (url->url + 7));
++        const char *conn_end = conn_host;
++        size_t conn_len;
++
++        /* The host is not terminated: it ends at a blank, a line break or the start of the path. */
++        while (*conn_end && !strchr(" \t\r\n/", *conn_end))
++            conn_end++;
++        conn_len = conn_end - conn_host;
++
++        /* A Host header without a port names only the host, so the URL's port is not compared. */
++        if (!memchr(conn_host, ':', conn_len))
++            host_len = (url_colon ? url_colon : url_end) - (url->url + 7);
++        else
++            host_len = url_end - (url->url + 7);
++        if (host_len == conn_len && !memicmp(url->url + 7, conn_host, host_len))
+             return TRUE;
+     }
+ 
+@@ -960,6 +979,12 @@ static NTSTATUS http_receive_request(struct request_queue *queue, IRP *irp)
+ 
+     EnterCriticalSection(&http_cs);
+ 
++    if (queue->shut_down)
++    {
++        LeaveCriticalSection(&http_cs);
++        return STATUS_INVALID_HANDLE;
++    }
++
+     if ((conn = get_connection(params->id)) && conn->available && conn->queue == queue)
+     {
+         ret = complete_irp(conn, irp);
+@@ -992,6 +1017,59 @@ static NTSTATUS http_receive_request(struct request_queue *queue, IRP *irp)
+     return ret;
+ }
+ 
++/* Fail every IRP still queued on the queue; the caller holds http_cs. */
++static void cancel_queued_irps(struct request_queue *queue)
++{
++    LIST_ENTRY *entry;
++
++    while ((entry = queue->irp_queue.Flink) != &queue->irp_queue)
++    {
++        IRP *queued_irp = CONTAINING_RECORD(entry, IRP, Tail.Overlay.ListEntry);
++        IoCancelIrp(queued_irp);
++    }
++}
++
++/* Drop the connection that carries a received request, if it belongs to this queue. */
++static NTSTATUS http_cancel_request(struct request_queue *queue, IRP *irp)
++{
++    IO_STACK_LOCATION *stack = IoGetCurrentIrpStackLocation(irp);
++    HTTP_REQUEST_ID id;
++    struct connection *conn;
++    NTSTATUS ret;
++
++    if (stack->Parameters.DeviceIoControl.InputBufferLength < sizeof(id))
++        return STATUS_INVALID_PARAMETER;
++    id = *(HTTP_REQUEST_ID *)irp->AssociatedIrp.SystemBuffer;
++
++    TRACE("id %s.\n", wine_dbgstr_longlong(id));
++
++    EnterCriticalSection(&http_cs);
++
++    if (id != HTTP_NULL_ID && (conn = get_connection(id)) && conn->queue == queue)
++    {
++        close_connection(conn);
++        ret = STATUS_SUCCESS;
++    }
++    else
++        ret = STATUS_CONNECTION_INVALID;
++
++    LeaveCriticalSection(&http_cs);
++    return ret;
++}
++
++/* Stop the queue: later receives fail, and queued receives are cancelled. */
++static NTSTATUS http_shutdown_queue(struct request_queue *queue)
++{
++    TRACE("queue %p.\n", queue);
++
++    EnterCriticalSection(&http_cs);
++    queue->shut_down = true;
++    cancel_queued_irps(queue);
++    LeaveCriticalSection(&http_cs);
++
++    return STATUS_SUCCESS;
++}
++
+ static NTSTATUS http_send_response(struct request_queue *queue, IRP *irp)
+ {
+     const struct http_response *response = irp->AssociatedIrp.SystemBuffer;
+@@ -1103,6 +1181,12 @@ static NTSTATUS WINAPI dispatch_ioctl(DEVICE_OBJECT *device, IRP *irp)
+     case IOCTL_HTTP_RECEIVE_BODY:
+         ret = http_receive_body(queue, irp);
+         break;
++    case IOCTL_HTTP_CANCEL_REQUEST:
++        ret = http_cancel_request(queue, irp);
++        break;
++    case IOCTL_HTTP_SHUTDOWN_QUEUE:
++        ret = http_shutdown_queue(queue);
++        break;
+     default:
+         FIXME("Unhandled ioctl %#lx.\n", stack->Parameters.DeviceIoControl.IoControlCode);
+         ret = STATUS_NOT_IMPLEMENTED;
+@@ -1169,18 +1253,10 @@ static NTSTATUS WINAPI dispatch_close(DEVICE_OBJECT *device, IRP *irp)
+ {
+     IO_STACK_LOCATION *stack = IoGetCurrentIrpStackLocation(irp);
+     struct request_queue *queue = stack->FileObject->FsContext;
+-    LIST_ENTRY *entry;
+-
+     TRACE("Closing queue %p.\n", queue);
+ 
+     EnterCriticalSection(&http_cs);
+-
+-    while ((entry = queue->irp_queue.Flink) != &queue->irp_queue)
+-    {
+-        IRP *queued_irp = CONTAINING_RECORD(entry, IRP, Tail.Overlay.ListEntry);
+-        IoCancelIrp(queued_irp);
+-    }
+-
++    cancel_queued_irps(queue);
+     LeaveCriticalSection(&http_cs);
+ 
+     close_queue(queue);
+diff --git a/dlls/httpapi/httpapi.spec b/dlls/httpapi/httpapi.spec
+index 7a5f275..a075894 100644
+--- a/dlls/httpapi/httpapi.spec
++++ b/dlls/httpapi/httpapi.spec
+@@ -1,7 +1,7 @@
+ @ stub HttpAddFragmentToCache
+ @ stdcall HttpAddUrl(ptr wstr ptr)
+ @ stdcall HttpAddUrlToUrlGroup(int64 wstr int64 long)
+-@ stub HttpCancelHttpRequest
++@ stdcall HttpCancelHttpRequest(ptr int64 ptr)
+ @ stdcall HttpCloseRequestQueue(ptr)
+ @ stdcall HttpCloseServerSession(int64)
+ @ stdcall HttpCloseUrlGroup(int64)
+@@ -14,10 +14,10 @@
+ @ stub HttpFlushResponseCache
+ @ stub HttpGetCounters
+ @ stdcall HttpInitialize(long long ptr)
+-@ stub HttpQueryRequestQueueProperty
+-@ stub HttpQueryServerSessionProperty
++@ stdcall HttpQueryRequestQueueProperty(ptr long ptr long long ptr ptr)
++@ stdcall HttpQueryServerSessionProperty(int64 long ptr long ptr)
+ @ stdcall HttpQueryServiceConfiguration(ptr long ptr long ptr long ptr ptr)
+-@ stub HttpQueryUrlGroupProperty
++@ stdcall HttpQueryUrlGroupProperty(int64 long ptr long ptr)
+ @ stub HttpReadFragmentFromCache
+ @ stub HttpReceiveClientCertificate
+ @ stdcall HttpReceiveHttpRequest(ptr int64 long ptr long ptr ptr)
+@@ -30,7 +30,7 @@
+ @ stdcall HttpSetServerSessionProperty(int64 long ptr long)
+ @ stdcall HttpSetServiceConfiguration(ptr long ptr long ptr)
+ @ stdcall HttpSetUrlGroupProperty(int64 long ptr long)
+-@ stub HttpShutdownRequestQueue
++@ stdcall HttpShutdownRequestQueue(ptr)
+ @ stdcall HttpTerminate(long ptr)
+ @ stub HttpWaitForDemandStart
+ @ stub HttpWaitForDisconnect
+diff --git a/dlls/httpapi/httpapi_main.c b/dlls/httpapi/httpapi_main.c
+index 28d67c9..36f8c7a 100644
+--- a/dlls/httpapi/httpapi_main.c
++++ b/dlls/httpapi/httpapi_main.c
+@@ -27,6 +27,13 @@
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(http);
+ 
++/* Also defined in dlls/http.sys/http.c; the codes must match. */
++#define IOCTL_HTTP_CANCEL_REQUEST CTL_CODE(FILE_DEVICE_UNKNOWN, 0x805, METHOD_BUFFERED, 0)
++#define IOCTL_HTTP_SHUTDOWN_QUEUE CTL_CODE(FILE_DEVICE_UNKNOWN, 0x806, METHOD_BUFFERED, 0)
++
++/* Default queue length of the HTTP Server API; no call sets another value yet. */
++#define HTTP_DEFAULT_QUEUE_LENGTH 1000
++
+ /***********************************************************************
+  *        HttpInitialize       (HTTPAPI.@)
+  *
+@@ -858,6 +865,196 @@ ULONG WINAPI HttpCloseRequestQueue(HANDLE handle)
+     return ERROR_SUCCESS;
+ }
+ 
++/* Send a control code to a request queue; the driver completes it at once. */
++static ULONG queue_ioctl(HANDLE queue, DWORD code, void *in, DWORD in_len, OVERLAPPED *ovl)
++{
++    OVERLAPPED sync_ovl = {};
++    ULONG ret = ERROR_SUCCESS;
++
++    if (!ovl)
++    {
++        sync_ovl.hEvent = (HANDLE)((ULONG_PTR)CreateEventW(NULL, TRUE, FALSE, NULL) | 1);
++        ovl = &sync_ovl;
++    }
++
++    if (!DeviceIoControl(queue, code, in, in_len, NULL, 0, NULL, ovl))
++        ret = GetLastError();
++
++    if (ovl == &sync_ovl)
++        CloseHandle(sync_ovl.hEvent);
++    return ret;
++}
++
++/***********************************************************************
++ *        HttpShutdownRequestQueue     (HTTPAPI.@)
++ */
++ULONG WINAPI HttpShutdownRequestQueue(HANDLE queue)
++{
++    TRACE("queue %p.\n", queue);
++
++    return queue_ioctl(queue, IOCTL_HTTP_SHUTDOWN_QUEUE, NULL, 0, NULL);
++}
++
++/***********************************************************************
++ *        HttpCancelHttpRequest     (HTTPAPI.@)
++ */
++ULONG WINAPI HttpCancelHttpRequest(HANDLE queue, HTTP_REQUEST_ID id, OVERLAPPED *ovl)
++{
++    TRACE("queue %p, id %s, ovl %p.\n", queue, wine_dbgstr_longlong(id), ovl);
++
++    return queue_ioctl(queue, IOCTL_HTTP_CANCEL_REQUEST, &id, sizeof(id), ovl);
++}
++
++/* Copy a property value out, or report the size it needs with ERROR_MORE_DATA. */
++static ULONG copy_property(void *buffer, ULONG length, ULONG *ret_length, const void *value, ULONG size)
++{
++    if (ret_length)
++        *ret_length = size;
++    if (!buffer)
++        return ERROR_NOACCESS;
++    if (length < size)
++        return ERROR_MORE_DATA;
++    memcpy(buffer, value, size);
++    return ERROR_SUCCESS;
++}
++
++/***********************************************************************
++ *        HttpQueryRequestQueueProperty     (HTTPAPI.@)
++ */
++ULONG WINAPI HttpQueryRequestQueueProperty(HANDLE queue, HTTP_SERVER_PROPERTY property, void *buffer,
++        ULONG length, ULONG reserved1, ULONG *ret_length, void *reserved2)
++{
++    DWORD flags;
++    ULONG value;
++
++    TRACE("queue %p, property %u, buffer %p, length %lu, reserved1 %lu, ret_length %p, reserved2 %p.\n",
++            queue, property, buffer, length, reserved1, ret_length, reserved2);
++
++    if (reserved1 || reserved2)
++        return ERROR_INVALID_PARAMETER;
++
++    switch (property)
++    {
++        case HttpServerQueueLengthProperty:
++            value = HTTP_DEFAULT_QUEUE_LENGTH;
++            break;
++        case HttpServerStateProperty:
++            value = HttpEnabledStateActive;
++            break;
++        case HttpServer503VerbosityProperty:
++            value = Http503ResponseVerbosityBasic;
++            break;
++        default:
++            return ERROR_INVALID_PARAMETER;
++    }
++
++    /* The handle check is a query on the handle itself. */
++    if (!GetHandleInformation(queue, &flags))
++        return ERROR_INVALID_HANDLE;
++
++    return copy_property(buffer, length, ret_length, &value, sizeof(value));
++}
++
++/* QoS query: the caller's HTTP_QOS_SETTING_INFO names the limit; the buffer must hold it and its setting. */
++static ULONG query_qos(BOOL is_group, void *buffer, ULONG length, ULONG *ret_length)
++{
++    const HTTP_QOS_SETTING_INFO *info = buffer;
++    ULONG size;
++
++    if (!buffer)
++        return ERROR_NOACCESS;
++    if (length < sizeof(*info))
++        return ERROR_INVALID_PARAMETER;
++
++    switch (info->QosType)
++    {
++        case HttpQosSettingTypeBandwidth:
++            size = sizeof(HTTP_BANDWIDTH_LIMIT_INFO);
++            break;
++        case HttpQosSettingTypeConnectionLimit:
++            if (!is_group)
++                return ERROR_INVALID_PARAMETER;
++            size = sizeof(HTTP_CONNECTION_LIMIT_INFO);
++            break;
++        default:
++            return ERROR_INVALID_PARAMETER;
++    }
++
++    if (ret_length)
++        *ret_length = sizeof(*info) + size;
++    if (length < sizeof(*info) + size)
++        return ERROR_MORE_DATA;
++
++    FIXME("Reading a QoS setting is not implemented.\n");
++    return ERROR_CALL_NOT_IMPLEMENTED;
++}
++
++/* Property of a server session (is_group FALSE) or URL group (TRUE). */
++static ULONG query_server_property(BOOL is_group, HTTP_SERVER_PROPERTY property, void *buffer,
++        ULONG length, ULONG *ret_length)
++{
++    /* Unset settings are zero; the state is active, and the channel bind hardening is the default level. */
++    HTTP_SERVER_AUTHENTICATION_INFO auth = {};
++    HTTP_TIMEOUT_LIMIT_INFO timeouts = {};
++    HTTP_STATE_INFO state = { { 1 }, HttpEnabledStateActive };
++    HTTP_LISTEN_ENDPOINT_INFO listen = {};
++    HTTP_CHANNEL_BIND_INFO channel = { HttpAuthenticationHardeningMedium };
++
++    switch (property)
++    {
++        case HttpServerAuthenticationProperty:
++        case HttpServerExtendedAuthenticationProperty:
++            return copy_property(buffer, length, ret_length, &auth, sizeof(auth));
++        case HttpServerTimeoutsProperty:
++            return copy_property(buffer, length, ret_length, &timeouts, sizeof(timeouts));
++        case HttpServerStateProperty:
++            return copy_property(buffer, length, ret_length, &state, sizeof(state));
++        case HttpServerListenEndpointProperty:
++            return copy_property(buffer, length, ret_length, &listen, sizeof(listen));
++        case HttpServerChannelBindProperty:
++            return copy_property(buffer, length, ret_length, &channel, sizeof(channel));
++        case HttpServerQosProperty:
++            return query_qos(is_group, buffer, length, ret_length);
++        case HttpServerProtectionLevelProperty:
++            if (!is_group)
++                return ERROR_INVALID_PARAMETER;
++            FIXME("Protection level is not implemented.\n");
++            return ERROR_CALL_NOT_IMPLEMENTED;
++        default:
++            return ERROR_INVALID_PARAMETER;
++    }
++}
++
++/***********************************************************************
++ *        HttpQueryServerSessionProperty     (HTTPAPI.@)
++ */
++ULONG WINAPI HttpQueryServerSessionProperty(HTTP_SERVER_SESSION_ID id, HTTP_SERVER_PROPERTY property,
++        void *buffer, ULONG length, ULONG *ret_length)
++{
++    TRACE("id %s, property %u, buffer %p, length %lu, ret_length %p.\n",
++            wine_dbgstr_longlong(id), property, buffer, length, ret_length);
++
++    if (!get_server_session(id))
++        return ERROR_INVALID_PARAMETER;
++
++    return query_server_property(FALSE, property, buffer, length, ret_length);
++}
++
++/***********************************************************************
++ *        HttpQueryUrlGroupProperty     (HTTPAPI.@)
++ */
++ULONG WINAPI HttpQueryUrlGroupProperty(HTTP_URL_GROUP_ID id, HTTP_SERVER_PROPERTY property,
++        void *buffer, ULONG length, ULONG *ret_length)
++{
++    TRACE("id %s, property %u, buffer %p, length %lu, ret_length %p.\n",
++            wine_dbgstr_longlong(id), property, buffer, length, ret_length);
++
++    if (!get_url_group(id))
++        return ERROR_INVALID_PARAMETER;
++
++    return query_server_property(TRUE, property, buffer, length, ret_length);
++}
++
+ /***********************************************************************
+  *        HttpSetRequestQueueProperty     (HTTPAPI.@)
+  */
+diff --git a/dlls/rtutils/rtutils.spec b/dlls/rtutils/rtutils.spec
+index 1c8c9c3..9e3a3c5 100644
+--- a/dlls/rtutils/rtutils.spec
++++ b/dlls/rtutils/rtutils.spec
+@@ -33,10 +33,10 @@
+ @ stub RouterLogRegisterA
+ @ stub RouterLogRegisterW
+ @ stub SetIoCompletionProc
+-@ stub TraceDeregisterA
++@ stdcall TraceDeregisterA(long)
+ @ stub TraceDeregisterExA
+ @ stub TraceDeregisterExW
+-@ stub TraceDeregisterW
++@ stdcall TraceDeregisterW(long)
+ @ stub TraceDumpExA
+ @ stub TraceDumpExW
+ @ stub TraceGetConsoleA
+@@ -45,8 +45,8 @@
+ @ stub TracePrintfExA
+ @ stub TracePrintfExW
+ @ stub TracePrintfW
+-@ stub TracePutsExA
+-@ stub TracePutsExW
++@ stdcall TracePutsExA(long long str)
++@ stdcall TracePutsExW(long long wstr)
+ @ stdcall TraceRegisterExA(str long)
+ @ stdcall TraceRegisterExW(wstr long)
+ @ stub TraceVprintfExA
+diff --git a/dlls/rtutils/tracing.c b/dlls/rtutils/tracing.c
+index 576acbd..5f6da1a 100644
+--- a/dlls/rtutils/tracing.c
++++ b/dlls/rtutils/tracing.c
+@@ -33,12 +33,70 @@
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(rtutils);
+ 
++/* A trace ID is TRACE_ID_TAG plus the number of its slot. */
++#define TRACE_ID_TAG        0xDCBA0000
++#define TRACE_ID_SLOT_MASK  0x0000FFFF
++
++struct trace_slot
++{
++    WCHAR *name;    /* NULL when the slot is free */
++    DWORD flags;
++};
++
++static struct trace_slot *trace_slots;
++/* Slots handed out so far; a free slot below this count still has a valid ID. */
++static DWORD trace_slot_count;
++static SRWLOCK trace_lock = SRWLOCK_INIT;
++
+ /******************************************************************************
+  * TraceRegisterExW (RTUTILS.@)
+  */
+ DWORD WINAPI TraceRegisterExW(LPCWSTR name, DWORD flags)
+ {
+-    FIXME("(%s, %lx): stub\n", debugstr_w(name), flags);
++    struct trace_slot *slots;
++    DWORD slot = 0;
++    WCHAR *copy;
++
++    TRACE("(%s, %lx)\n", debugstr_w(name), flags);
++
++    if (!name)
++        return INVALID_TRACEID;
++    if (flags & TRACE_USE_FILE)
++    {
++        FIXME("Tracing to a file is not implemented.\n");
++        return INVALID_TRACEID;
++    }
++    if (!(copy = HeapAlloc(GetProcessHeap(), 0, (lstrlenW(name) + 1) * sizeof(WCHAR))))
++        return INVALID_TRACEID;
++    lstrcpyW(copy, name);
++
++    AcquireSRWLockExclusive(&trace_lock);
++
++    /* Reuse the lowest free slot, or add one at the end. */
++    while (slot < trace_slot_count && trace_slots[slot].name)
++        slot++;
++    if (slot == trace_slot_count)
++    {
++        if (slot > TRACE_ID_SLOT_MASK)
++            goto fail;
++        if (trace_slots)
++            slots = HeapReAlloc(GetProcessHeap(), 0, trace_slots, (slot + 1) * sizeof(*slots));
++        else
++            slots = HeapAlloc(GetProcessHeap(), 0, sizeof(*slots));
++        if (!slots)
++            goto fail;
++        trace_slots = slots;
++        trace_slot_count++;
++    }
++
++    trace_slots[slot].name = copy;
++    trace_slots[slot].flags = flags;
++    ReleaseSRWLockExclusive(&trace_lock);
++    return TRACE_ID_TAG | slot;
++
++fail:
++    ReleaseSRWLockExclusive(&trace_lock);
++    HeapFree(GetProcessHeap(), 0, copy);
+     return INVALID_TRACEID;
+ }
+ 
+@@ -62,3 +120,67 @@ DWORD WINAPI TraceRegisterExA(LPCSTR name, DWORD flags)
+     HeapFree(GetProcessHeap(), 0, nameW);
+     return id;
+ }
++
++/******************************************************************************
++ * TraceDeregisterW (RTUTILS.@)
++ */
++DWORD WINAPI TraceDeregisterW(DWORD id)
++{
++    DWORD slot = id & TRACE_ID_SLOT_MASK;
++
++    TRACE("(%#lx)\n", id);
++
++    if ((id & ~TRACE_ID_SLOT_MASK) != TRACE_ID_TAG)
++        return ERROR_INVALID_PARAMETER;
++
++    AcquireSRWLockExclusive(&trace_lock);
++    if (slot >= trace_slot_count)
++    {
++        ReleaseSRWLockExclusive(&trace_lock);
++        return ERROR_INVALID_PARAMETER;
++    }
++    HeapFree(GetProcessHeap(), 0, trace_slots[slot].name);
++    trace_slots[slot].name = NULL;
++    trace_slots[slot].flags = 0;
++    ReleaseSRWLockExclusive(&trace_lock);
++
++    return ERROR_SUCCESS;
++}
++
++/******************************************************************************
++ * TraceDeregisterA (RTUTILS.@)
++ *
++ * See TraceDeregisterW.
++ */
++DWORD WINAPI TraceDeregisterA(DWORD id)
++{
++    return TraceDeregisterW(id);
++}
++
++/******************************************************************************
++ * TracePutsExW (RTUTILS.@)
++ */
++DWORD WINAPI TracePutsExW(DWORD id, DWORD flags, LPCWSTR string)
++{
++    TRACE("(%#lx, %#lx, %s)\n", id, flags, debugstr_w(string));
++
++    if (!id || id == INVALID_TRACEID || !string)
++        return ERROR_INVALID_PARAMETER;
++
++    FIXME("Writing the trace text is not implemented.\n");
++    return ERROR_SUCCESS;
++}
++
++/******************************************************************************
++ * TracePutsExA (RTUTILS.@)
++ */
++DWORD WINAPI TracePutsExA(DWORD id, DWORD flags, LPCSTR string)
++{
++    TRACE("(%#lx, %#lx, %s)\n", id, flags, debugstr_a(string));
++
++    if (!id || id == INVALID_TRACEID || !string)
++        return ERROR_INVALID_PARAMETER;
++
++    FIXME("Writing the trace text is not implemented.\n");
++    return ERROR_SUCCESS;
++}
+diff --git a/include/http.h b/include/http.h
+index 5a45f8f..be75476 100644
+--- a/include/http.h
++++ b/include/http.h
+@@ -466,6 +466,101 @@ typedef struct _HTTP_QOS_SETTING_INFO
+     void *QosSetting;
+ } HTTP_QOS_SETTING_INFO, *PHTTP_QOS_SETTING_INFO;
+ 
++typedef enum _HTTP_503_RESPONSE_VERBOSITY
++{
++    Http503ResponseVerbosityBasic,
++    Http503ResponseVerbosityLimited,
++    Http503ResponseVerbosityFull,
++} HTTP_503_RESPONSE_VERBOSITY, *PHTTP_503_RESPONSE_VERBOSITY;
++
++typedef enum _HTTP_ENABLED_STATE
++{
++    HttpEnabledStateActive,
++    HttpEnabledStateInactive,
++} HTTP_ENABLED_STATE, *PHTTP_ENABLED_STATE;
++
++typedef struct _HTTP_STATE_INFO
++{
++    HTTP_PROPERTY_FLAGS Flags;
++    HTTP_ENABLED_STATE State;
++} HTTP_STATE_INFO, *PHTTP_STATE_INFO;
++
++typedef struct _HTTP_TIMEOUT_LIMIT_INFO
++{
++    HTTP_PROPERTY_FLAGS Flags;
++    USHORT EntityBody;
++    USHORT DrainEntityBody;
++    USHORT RequestQueue;
++    USHORT IdleConnection;
++    USHORT HeaderWait;
++    ULONG MinSendRate;
++} HTTP_TIMEOUT_LIMIT_INFO, *PHTTP_TIMEOUT_LIMIT_INFO;
++
++typedef enum _HTTP_AUTHENTICATION_HARDENING_LEVELS
++{
++    HttpAuthenticationHardeningLegacy,
++    HttpAuthenticationHardeningMedium,
++    HttpAuthenticationHardeningStrict,
++} HTTP_AUTHENTICATION_HARDENING_LEVELS;
++
++typedef struct _HTTP_SERVER_AUTHENTICATION_DIGEST_PARAMS
++{
++    USHORT DomainNameLength;
++    PWSTR DomainName;
++    USHORT RealmLength;
++    PWSTR Realm;
++} HTTP_SERVER_AUTHENTICATION_DIGEST_PARAMS, *PHTTP_SERVER_AUTHENTICATION_DIGEST_PARAMS;
++
++typedef struct _HTTP_SERVER_AUTHENTICATION_BASIC_PARAMS
++{
++    USHORT RealmLength;
++    PWSTR Realm;
++} HTTP_SERVER_AUTHENTICATION_BASIC_PARAMS, *PHTTP_SERVER_AUTHENTICATION_BASIC_PARAMS;
++
++typedef struct _HTTP_SERVER_AUTHENTICATION_INFO
++{
++    HTTP_PROPERTY_FLAGS Flags;
++    ULONG AuthSchemes;
++    BOOLEAN ReceiveMutualAuth;
++    BOOLEAN ReceiveContextHandle;
++    BOOLEAN DisableNTLMCredentialCaching;
++    UCHAR ExFlags;
++    HTTP_SERVER_AUTHENTICATION_DIGEST_PARAMS DigestParams;
++    HTTP_SERVER_AUTHENTICATION_BASIC_PARAMS BasicParams;
++} HTTP_SERVER_AUTHENTICATION_INFO, *PHTTP_SERVER_AUTHENTICATION_INFO;
++
++typedef enum _HTTP_SERVICE_BINDING_TYPE
++{
++    HttpServiceBindingTypeNone,
++    HttpServiceBindingTypeW,
++    HttpServiceBindingTypeA,
++} HTTP_SERVICE_BINDING_TYPE;
++
++typedef struct _HTTP_SERVICE_BINDING_BASE
++{
++    HTTP_SERVICE_BINDING_TYPE Type;
++} HTTP_SERVICE_BINDING_BASE, *PHTTP_SERVICE_BINDING_BASE;
++
++typedef struct _HTTP_CHANNEL_BIND_INFO
++{
++    HTTP_AUTHENTICATION_HARDENING_LEVELS Hardening;
++    ULONG Flags;
++    PHTTP_SERVICE_BINDING_BASE *ServiceNames;
++    ULONG NumberOfServiceNames;
++} HTTP_CHANNEL_BIND_INFO, *PHTTP_CHANNEL_BIND_INFO;
++
++typedef struct _HTTP_LISTEN_ENDPOINT_INFO
++{
++    HTTP_PROPERTY_FLAGS Flags;
++    BOOLEAN EnableSharing;
++} HTTP_LISTEN_ENDPOINT_INFO, *PHTTP_LISTEN_ENDPOINT_INFO;
++
++HTTPAPI_LINKAGE ULONG WINAPI HttpCancelHttpRequest(HANDLE queue, HTTP_REQUEST_ID id, OVERLAPPED *ovl);
++HTTPAPI_LINKAGE ULONG WINAPI HttpShutdownRequestQueue(HANDLE queue);
++HTTPAPI_LINKAGE ULONG WINAPI HttpQueryRequestQueueProperty(HANDLE queue, HTTP_SERVER_PROPERTY property, void *buffer, ULONG length, ULONG reserved1, ULONG *ret_length, void *reserved2);
++HTTPAPI_LINKAGE ULONG WINAPI HttpQueryServerSessionProperty(HTTP_SERVER_SESSION_ID id, HTTP_SERVER_PROPERTY property, void *buffer, ULONG length, ULONG *ret_length);
++HTTPAPI_LINKAGE ULONG WINAPI HttpQueryUrlGroupProperty(HTTP_URL_GROUP_ID id, HTTP_SERVER_PROPERTY property, void *buffer, ULONG length, ULONG *ret_length);
++
+ HTTPAPI_LINKAGE ULONG WINAPI HttpAddUrl(HANDLE,PCWSTR,PVOID);
+ HTTPAPI_LINKAGE ULONG WINAPI HttpAddUrlToUrlGroup(HTTP_URL_GROUP_ID id, const WCHAR *url, HTTP_URL_CONTEXT context, ULONG reserved);
+ HTTPAPI_LINKAGE ULONG WINAPI HttpCloseRequestQueue(HANDLE handle);
+diff --git a/include/rtutils.h b/include/rtutils.h
+index 1e2921a..b1bc023 100644
+--- a/include/rtutils.h
++++ b/include/rtutils.h
+@@ -38,10 +38,22 @@ DWORD WINAPI TraceRegisterExA(LPCSTR name, DWORD flags);
+ /* Flags for TraceRegisterEx(W|A) */
+ #define TRACE_USE_FILE     1
+ #define TRACE_USE_CONSOLE  2
++#define TRACE_NO_SYNCH     4
++
++/* Flags for TracePutsEx(W|A) */
++#define TRACE_NO_STDINFO   1
++#define TRACE_USE_MASK     2
++#define TRACE_USE_MSEC     4
++#define TRACE_USE_DATE     8
+ 
+ /* Return value of TraceRegisterEx(W|A) */
+ #define INVALID_TRACEID    0xFFFFFFFF
+ 
++DWORD WINAPI TracePutsExA(DWORD id, DWORD flags, LPCSTR string);
++DWORD WINAPI TracePutsExW(DWORD id, DWORD flags, LPCWSTR string);
++DWORD WINAPI TraceDeregisterA(DWORD id);
++DWORD WINAPI TraceDeregisterW(DWORD id);
++
+ #ifdef __cplusplus
+ }
+ #endif

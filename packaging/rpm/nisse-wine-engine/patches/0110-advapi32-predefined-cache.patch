@@ -1,0 +1,117 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: advapi32: RegDisablePredefinedCacheEx.
+
+Turns off the cache of all predefined keys. Registry transactions are not there yet; the header has their prototypes.
+
+Test: probes/gaps/r2_regtx.c, with the answers of Windows.
+---
+diff --git a/dlls/advapi32/advapi32.spec b/dlls/advapi32/advapi32.spec
+index f7b151f..328286e 100644
+--- a/dlls/advapi32/advapi32.spec
++++ b/dlls/advapi32/advapi32.spec
+@@ -637,7 +637,7 @@
+ @ stdcall -import RegDeleteValueA(long str)
+ @ stdcall -import RegDeleteValueW(long wstr)
+ @ stdcall RegDisablePredefinedCache()
+-# @ stub RegDisablePredefinedCacheEx
++@ stdcall RegDisablePredefinedCacheEx()
+ @ stdcall RegDisableReflectionKey(ptr)
+ @ stdcall RegEnableReflectionKey(ptr)
+ @ stdcall RegEnumKeyA(long long ptr long)
+diff --git a/dlls/advapi32/registry.c b/dlls/advapi32/registry.c
+index a959062..83bb442 100644
+--- a/dlls/advapi32/registry.c
++++ b/dlls/advapi32/registry.c
+@@ -649,6 +649,39 @@ LSTATUS WINAPI RegDisablePredefinedCache(void)
+ }
+ 
+ 
++/******************************************************************************
++ * RegDisablePredefinedCacheEx [ADVAPI32.@]
++ *
++ * Disables the caching of all predefined keys for the process.
++ *
++ * PARAMS
++ *  None.
++ *
++ * RETURNS
++ *  Success: ERROR_SUCCESS
++ *  Failure: nonzero error code from Winerror.h
++ */
++LSTATUS WINAPI RegDisablePredefinedCacheEx(void)
++{
++    static const HKEY predefined[] =
++    {
++        HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, HKEY_USERS,
++        HKEY_PERFORMANCE_DATA, HKEY_CURRENT_CONFIG, HKEY_DYN_DATA
++    };
++    NTSTATUS status = STATUS_SUCCESS;
++    unsigned int i;
++
++    TRACE( "()\n" );
++
++    for (i = 0; i < ARRAY_SIZE( predefined ); i++)
++    {
++        status = DisablePredefinedHandleTableInternal( predefined[i] );
++        if (status) break;
++    }
++    return RtlNtStatusToDosError( status );
++}
++
++
+ /******************************************************************************
+  * RegCopyTreeA [ADVAPI32.@]
+  *
+diff --git a/include/winreg.h b/include/winreg.h
+index 9410cd1..54b8054 100644
+--- a/include/winreg.h
++++ b/include/winreg.h
+@@ -116,12 +116,18 @@ WINADVAPI LSTATUS   WINAPI RegCreateKeyW(HKEY,LPCWSTR,PHKEY);
+ WINADVAPI LSTATUS   WINAPI RegCreateKeyExA(HKEY,LPCSTR,DWORD,LPSTR,DWORD,REGSAM,LPSECURITY_ATTRIBUTES,PHKEY,LPDWORD);
+ WINADVAPI LSTATUS   WINAPI RegCreateKeyExW(HKEY,LPCWSTR,DWORD,LPWSTR,DWORD,REGSAM,LPSECURITY_ATTRIBUTES,PHKEY,LPDWORD);
+ #define                    RegCreateKeyEx WINELIB_NAME_AW(RegCreateKeyEx)
++WINADVAPI LSTATUS   WINAPI RegCreateKeyTransactedA(HKEY,LPCSTR,DWORD,LPSTR,DWORD,REGSAM,LPSECURITY_ATTRIBUTES,PHKEY,LPDWORD,HANDLE,PVOID);
++WINADVAPI LSTATUS   WINAPI RegCreateKeyTransactedW(HKEY,LPCWSTR,DWORD,LPWSTR,DWORD,REGSAM,LPSECURITY_ATTRIBUTES,PHKEY,LPDWORD,HANDLE,PVOID);
++#define                    RegCreateKeyTransacted WINELIB_NAME_AW(RegCreateKeyTransacted)
+ WINADVAPI LSTATUS   WINAPI RegDeleteKeyA(HKEY,LPCSTR);
+ WINADVAPI LSTATUS   WINAPI RegDeleteKeyW(HKEY,LPCWSTR);
+ #define                    RegDeleteKey WINELIB_NAME_AW(RegDeleteKey)
+ WINADVAPI LSTATUS   WINAPI RegDeleteKeyExA(HKEY,LPCSTR,REGSAM,DWORD);
+ WINADVAPI LSTATUS   WINAPI RegDeleteKeyExW(HKEY,LPCWSTR,REGSAM,DWORD);
+ #define                    RegDeleteKeyEx WINELIB_NAME_AW(RegDeleteKeyEx)
++WINADVAPI LSTATUS   WINAPI RegDeleteKeyTransactedA(HKEY,LPCSTR,REGSAM,DWORD,HANDLE,PVOID);
++WINADVAPI LSTATUS   WINAPI RegDeleteKeyTransactedW(HKEY,LPCWSTR,REGSAM,DWORD,HANDLE,PVOID);
++#define                    RegDeleteKeyTransacted WINELIB_NAME_AW(RegDeleteKeyTransacted)
+ WINADVAPI LSTATUS   WINAPI RegDeleteKeyValueA(HKEY,LPCSTR,LPCSTR);
+ WINADVAPI LSTATUS   WINAPI RegDeleteKeyValueW(HKEY,LPCWSTR,LPCWSTR);
+ #define                    RegDeleteKeyValue WINELIB_NAME_AW(RegDeleteKeyValue)
+@@ -132,6 +138,7 @@ WINADVAPI LSTATUS   WINAPI RegDeleteValueA(HKEY,LPCSTR);
+ WINADVAPI LSTATUS   WINAPI RegDeleteValueW(HKEY,LPCWSTR);
+ #define                    RegDeleteValue WINELIB_NAME_AW(RegDeleteValue)
+ WINADVAPI LSTATUS   WINAPI RegDisablePredefinedCache(void);
++WINADVAPI LSTATUS   WINAPI RegDisablePredefinedCacheEx(void);
+ WINADVAPI LSTATUS   WINAPI RegEnumKeyA(HKEY,DWORD,LPSTR,DWORD);
+ WINADVAPI LSTATUS   WINAPI RegEnumKeyW(HKEY,DWORD,LPWSTR,DWORD);
+ #define                    RegEnumKey WINELIB_NAME_AW(RegEnumKey)
+@@ -163,6 +170,9 @@ WINADVAPI LSTATUS   WINAPI RegOpenKeyW(HKEY,LPCWSTR,PHKEY);
+ WINADVAPI LSTATUS   WINAPI RegOpenKeyExW(HKEY,LPCWSTR,DWORD,REGSAM,PHKEY);
+ WINADVAPI LSTATUS   WINAPI RegOpenKeyExA(HKEY,LPCSTR,DWORD,REGSAM,PHKEY);
+ #define                    RegOpenKeyEx WINELIB_NAME_AW(RegOpenKeyEx)
++WINADVAPI LSTATUS   WINAPI RegOpenKeyTransactedA(HKEY,LPCSTR,DWORD,REGSAM,PHKEY,HANDLE,PVOID);
++WINADVAPI LSTATUS   WINAPI RegOpenKeyTransactedW(HKEY,LPCWSTR,DWORD,REGSAM,PHKEY,HANDLE,PVOID);
++#define                    RegOpenKeyTransacted WINELIB_NAME_AW(RegOpenKeyTransacted)
+ WINADVAPI LSTATUS   WINAPI RegOpenUserClassesRoot(HANDLE,DWORD,REGSAM,PHKEY);
+ WINADVAPI LSTATUS   WINAPI RegOverridePredefKey(HKEY,HKEY);
+ WINADVAPI LSTATUS   WINAPI RegQueryInfoKeyW(HKEY,LPWSTR,LPDWORD,LPDWORD,LPDWORD,LPDWORD,LPDWORD,LPDWORD,LPDWORD,LPDWORD,LPDWORD,LPFILETIME);
+diff --git a/include/winsafer.h b/include/winsafer.h
+index 38ca57c..794e315 100644
+--- a/include/winsafer.h
++++ b/include/winsafer.h
+@@ -100,6 +100,7 @@ typedef enum _SAFER_OBJECT_INFO_CLASS {
+ } SAFER_OBJECT_INFO_CLASS;
+ 
+ WINADVAPI BOOL WINAPI SaferCreateLevel(DWORD,DWORD,DWORD,SAFER_LEVEL_HANDLE*,LPVOID);
++WINADVAPI BOOL WINAPI SaferGetLevelInformation(SAFER_LEVEL_HANDLE,SAFER_OBJECT_INFO_CLASS,LPVOID,DWORD,LPDWORD);
+ WINADVAPI BOOL WINAPI SaferGetPolicyInformation(DWORD,SAFER_POLICY_INFO_CLASS,DWORD,PVOID,PDWORD,LPVOID);
+ WINADVAPI BOOL WINAPI SaferIdentifyLevel(DWORD,PSAFER_CODE_PROPERTIES,SAFER_LEVEL_HANDLE*,LPVOID);
+ WINADVAPI BOOL WINAPI SaferSetLevelInformation(SAFER_LEVEL_HANDLE,SAFER_OBJECT_INFO_CLASS,LPVOID,DWORD);

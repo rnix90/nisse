@@ -1,0 +1,61 @@
+cleanup: result=0 left=0
+set gap_b_10 flags 0x10: result=0 state=1
+set gap_b_40 flags 0x40: result=0 state=1
+set gap_b_1000 flags 0x1000: result=0 state=1
+set gap_b_8000 flags 0x8000: result=0 state=1
+set gap_b_20000 flags 0x20000: result=0 state=1
+set gap_b_40000 flags 0x40000: result=0 state=1
+set gap_b_40000000 flags 0x40000000: result=0 state=1
+set gap_b_plain flags 0x0: result=0 state=1
+read gap_b_10 flags 0x0: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x80000202
+read gap_b_40 flags 0x0: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x2
+read gap_b_1000 flags 0x0: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x202
+read gap_b_8000 flags 0x0: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x84202
+read gap_b_20000 flags 0x0: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x202
+read gap_b_40000 flags 0x0: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x202
+read gap_b_40000000 flags 0x0: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x202
+read gap_b_plain flags 0x0: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x202
+read gap_b_10 flags 0x10: result=0 count=0
+read gap_b_40 flags 0x10: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x2
+read gap_b_1000 flags 0x10: result=0 count=0
+read gap_b_8000 flags 0x10: result=0 count=0
+read gap_b_20000 flags 0x10: result=0 count=0
+read gap_b_40000 flags 0x10: result=0 count=0
+read gap_b_40000000 flags 0x10: result=0 count=0
+read gap_b_plain flags 0x10: result=0 count=0
+read gap_b_10 flags 0x1000: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x80000202
+read gap_b_40 flags 0x1000: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x2
+read gap_b_1000 flags 0x1000: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x202
+read gap_b_8000 flags 0x1000: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x84202
+read gap_b_20000 flags 0x1000: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x202
+read gap_b_40000 flags 0x1000: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x202
+read gap_b_40000000 flags 0x1000: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x202
+read gap_b_plain flags 0x1000: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x202
+read gap_b_10 flags 0x20000: result=0 count=0
+read gap_b_40 flags 0x20000: result=0 count=0
+read gap_b_1000 flags 0x20000: result=0 count=0
+read gap_b_8000 flags 0x20000: result=0 count=0
+read gap_b_20000 flags 0x20000: result=0 count=0
+read gap_b_40000 flags 0x20000: result=0 count=0
+read gap_b_40000000 flags 0x20000: result=0 count=0
+read gap_b_plain flags 0x20000: result=0 count=0
+read gap_b_10 flags 0x40000: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x80000202
+read gap_b_40 flags 0x40000: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x2
+read gap_b_1000 flags 0x40000: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x202
+read gap_b_8000 flags 0x40000: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x84202
+read gap_b_20000 flags 0x40000: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x202
+read gap_b_40000 flags 0x40000: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x202
+read gap_b_40000000 flags 0x40000: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x202
+read gap_b_plain flags 0x40000: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x202
+set gap_b_dot flags 0x0: result=0 state=1
+set gap_b_exact flags 0x0: result=0 state=1
+set gap_b_hodom flags 0x8000: result=0 state=1
+set gap_b_hono flags 0x8000: result=0 state=1
+read gap_b_dot flags 0x0: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x202
+read gap_b_exact flags 0x0: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x202
+read gap_b_hodom flags 0x0: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x80202
+read gap_b_hono flags 0x0: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x84202
+InternetSetCookieExW gap_b_ho HttpOnly: result=1
+read gap_b_ho flags 0x0: result=0 count=0
+read gap_b_ho flags 0x1000: result=0 count=1 domain=gap-test.invalid path=/ dwFlags=0x2202
+cleanup: result=0 left=1

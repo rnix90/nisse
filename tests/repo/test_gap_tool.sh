@@ -23,6 +23,7 @@ assert gap.worse((["a", "b"], ["a.c:99: Test failed: got 0x2f"] * 2), old)
 assert gap.worse((["a"], []), old) == ["b: did not run"]
 assert gap.worse(None, old)
 assert gap.foreign(b"a\nJos\xc3\xa9\nb", b"Jos\xc3\xa9\r\n") == [] and gap.foreign(b"caf\xc3\xa9", b"x")
+assert gap.skips(["Foo", "a b"]) == "GAP_LEFT=',Foo,a b,'" and gap.skips(()) == "GAP_LEFT=',,'"
 assert gap.without(["Foo: 1", "  Foo(2): 1", "Foo2: 1", "Bar: Foo"], ["Foo"]) == ["Foo2: 1", "Bar: Foo"]
 D = "diff --git a/dlls/x/tests/y.c b/dlls/x/tests/y.c\n--- a/dlls/x/tests/y.c\n+++ b/dlls/x/tests/y.c\n@@ -1,3 +1,3 @@\n"
 assert gap.rewritten(D + "-    todo_wine\n+    ok(1);\n") == [] and gap.rewritten(D + "-    todo_wine_if(a)\n") == []

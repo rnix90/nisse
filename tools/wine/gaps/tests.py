@@ -21,7 +21,7 @@ def one(wine, work, env, t, bits):
     c = subprocess.run([CC[bits], "-w", "-O1", str(TESTS / f"{t}.c"), "-o", str(exe), *libs], capture_output=True, text=True)
     if c.returncode: return t, bits, ["does not build: " + c.stderr[:300]]
     d = Path(work) / f"d_{t}_{bits}"; d.mkdir()
-    try: r = subprocess.run([wine, str(exe)], cwd=d, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=120)
+    try: r = subprocess.run([wine, str(exe)], cwd=d, env=dict(env, GAP_LEFT="," + ",".join(left) + ","), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=120)
     except subprocess.TimeoutExpired: return t, bits, ["did not end"]
     got = r.stdout.decode("utf-8", "replace").replace("\r\n", "\n").splitlines()
     return t, bits, list(difflib.unified_diff(without(want, left), without(got, left), "Windows", "Wine", lineterm="", n=0)) + ([f"ended with {r.returncode}"] if r.returncode else [])
@@ -32,10 +32,13 @@ def main(a):
     with tempfile.TemporaryDirectory(dir=Path.home(), ignore_cleanup_errors=True) as work:
         env = dict(os.environ, WINEPREFIX=f"{work}/prefix", WINEDEBUG="-all", WINEDLLOVERRIDES="mshtml=;mscoree=d;winemenubuilder.exe=d")
         subprocess.run([wine, "wineboot", "-i"], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300)
+        # one session for all, so that Windows does not start again for each test
+        hold = subprocess.Popen([wine, "cmd"], env=env, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         # one after the other: some tests change settings of the same Windows folder
         for j in [(t, b) for t in names for b in CC]:
             t, bits, diff = one(wine, work, env, *j); print("FAIL" if diff else "same", t, bits, flush=True); bad += bool(diff)
             if diff: print("\n".join(diff[:20]), flush=True)
+        hold.stdin.close(); hold.wait(30)
         subprocess.run([wine, "wineboot", "-k"], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
     print(f"{2 * len(names) - bad} the same as Windows, {bad} not"); return 1 if bad else 0
 

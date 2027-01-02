@@ -1,0 +1,59 @@
+_o__errno: after _o_fopen: 2
+_o__errno: after _o__set_errno: 5
+_o__strerror_s: errno _o__=2, msg NULL: ret=0 handler=not called number=2 No such file or directory
+_o__strerror_s: errno _o__=2, msg abc: ret=0 handler=not called number=2 abc: No such file or directory
+_o__strerror_s: errno _=2, _o__=0, msg abc: ret=0 handler=not called number=0 abc: No error
+_strerror_s: errno _=0, _o__=22, msg abc: ret=0 handler=not called number=0 abc: No error
+_o__strerror_s: buffer NULL: ret=22 handler=not called number=22 
+_strerror_s: buffer NULL: ret=22 handler=called number=22 
+_o__strerror_s: size 0: ret=22 handler=not called number=22 keep
+_strerror_s: size 0: ret=22 handler=called number=22 keep
+_o__mbsncat_s: append b, size 1: ret=34 handler=not called number=34 dst=000000000000
+_mbsncat_s: append b, size 1: ret=34 handler=called number=34 dst=000000000000
+_o__mbsncat_s: size 0: ret=22 handler=not called number=22 dst=000000000000
+_mbsncat_s: size 0: ret=22 handler=called number=22 dst=000000000000
+_o__mbsncat_s_l: src NULL count 0, size 10: ret=0 handler=not called number=0 dst=686900000000
+_mbsncat_s_l: src NULL count 0, size 10: ret=0 handler=not called number=0 dst=686900000000
+_mbsncat_s_l: dst ends in lead byte, append a, size 10: ret=42 handler=not called number=42 dst=610000000000
+_o__mbsncat_s_l: dst ends in lead byte, append a, size 10: ret=42 handler=not called number=42 dst=610000000000
+_mbsncat_s_l: append two characters, count 1, size 10: ret=0 handler=not called number=0 dst=814000000000
+_mbsncat_s_l: double-byte pair into size 2, truncate: ret=80 handler=not called number=0 dst=004000000000
+_mbsncat_s_l: double-byte pair into size 3: ret=0 handler=not called number=0 dst=814000000000
+_mbsncat_s_l: src ends in lead byte, count 2: ret=42 handler=not called number=42 dst=000000000000
+_libm_sse2_exp_precise: msvcrt: in=0.5 -> 1.6487212707001282
+_libm_sse2_exp_precise: msvcrt: in=-0.5 -> 0.60653065971263342
+_libm_sse2_exp_precise: msvcrt: in=2.5 -> 12.182493960703473
+_libm_sse2_exp_precise: msvcrt: in=100 -> 2.6881171418161356e+43
+_libm_sse2_exp_precise: msvcrt: in=-100 -> 3.7200759760208361e-44
+_libm_sse2_exp_precise: msvcrt: in=700 -> 1.0142320547350045e+304
+_libm_sse2_exp_precise: msvcrt: in=-708 -> 3.3075530036384078e-308
+_libm_sse2_exp_precise: msvcrt: in=-740 -> 4.1995579896505956e-322
+_libm_sse2_exp_precise: msvcrt: in=709.78271289338397 -> 1.7976931348622732e+308
+_libm_sse2_exp_precise: msvcrt: in=709.78271289338409 -> inf
+_libm_sse2_exp_precise: msvcrt: in=9.9999999999999995e-21 -> 1
+_libm_sse2_exp_precise: msvcrt: in=-9.9999999999999995e-21 -> 1
+_libm_sse2_log_precise: msvcrt: in=10 -> 2.3025850929940459
+_libm_sse2_log_precise: msvcrt: in=0.5 -> -0.69314718055994529
+_libm_sse2_log_precise: msvcrt: in=2 -> 0.69314718055994529
+_libm_sse2_log_precise: msvcrt: in=1000000 -> 13.815510557964274
+_libm_sse2_log_precise: msvcrt: in=9.9999999999999694e-311 -> -713.80137882815416
+_libm_sse2_log_precise: msvcrt: in=0.10000000000000001 -> -2.3025850929940455
+_libm_sse2_log_precise: msvcrt: in=3 -> 1.0986122886681098
+_libm_sse2_pow_precise: msvcrt: x=10 y=-5 -> 1.0000000000000001e-05
+_libm_sse2_pow_precise: msvcrt: x=2 y=0.10000000000000001 -> 1.0717734625362931
+_libm_sse2_pow_precise: msvcrt: x=1.0000001000000001 y=1000000000 -> 2.6881038582144647e+43
+_libm_sse2_pow_precise: msvcrt: x=7 y=13 -> 96889010407
+_libm_sse2_pow_precise: msvcrt: x=0.5 y=3.5 -> 0.088388347648318447
+_libm_sse2_pow_precise: msvcrt: x=-2 y=-3 -> -0.125
+_libm_sse2_pow_precise: msvcrt: x=2 y=-1074 -> 4.9406564584124654e-324
+_libm_sse2_pow_precise: msvcrt: x=2 y=1023.5 -> 1.2711610061536464e+308
+_libm_sse2_pow_precise: msvcrt: x=10 y=-320 -> 9.9998886718268301e-321
+_libm_sse2_pow_precise: msvcrt: x=-0.5 y=3 -> -0.125
+_libm_sse2_pow_precise: msvcrt: x=3 y=0.5 -> 1.7320508075688772
+_libm_sse2_pow_precise: msvcrt: x=1.0000000000000001e+300 y=1.5 -> inf
+_libm_sse2_pow_precise: msvcrt: x=0.5 y=inf -> 0
+_libm_sse2_pow_precise: msvcrt: x=2 y=-inf -> 0
+_libm_sse2_pow_precise: msvcrt: x=-inf y=-1 -> -0
+_libm_sse2_pow_precise: msvcrt: x=1.5 y=-0 -> 1
+_libm_sse2_pow_precise: msvcrt: x=-8 y=0.33333333333333331 -> nan
+_libm_sse2_pow_precise: msvcrt: x=0 y=0 -> 1

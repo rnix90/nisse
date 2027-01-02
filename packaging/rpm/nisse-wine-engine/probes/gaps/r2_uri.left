@@ -1,0 +1,5 @@
+CompatFlagsFromClsid
+OpenFileStreamW
+OpenFileStreamShareW
+HrStreamToByte
+HrCopyStream

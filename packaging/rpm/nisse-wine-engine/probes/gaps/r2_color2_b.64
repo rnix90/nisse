@@ -1,0 +1,26 @@
+HidP_UsageListDifference: three usages each: status 0x00110000, break {0001,0000,0000,FFFF}, make {0004,0000,0000,FFFF}
+HidP_UsageListDifference: length 0: status 0x00110000, break {FFFF,FFFF,FFFF,FFFF}, make {FFFF,FFFF,FFFF,FFFF}
+HidP_UsageListDifference: previous only: status 0x00110000, break {0001,0002,FFFF,FFFF}, make {0000,0000,FFFF,FFFF}
+HidP_UsageListDifference: current only: status 0x00110000, break {0000,0000,FFFF,FFFF}, make {0005,0006,FFFF,FFFF}
+HidP_UsageListDifference: equal lists: status 0x00110000, break {0000,0000,FFFF,FFFF}, make {0000,0000,FFFF,FFFF}
+HidP_UsageListDifference: zero ends previous: status 0x00110000, break {0001,0000,0000,FFFF}, make {0003,0000,0000,FFFF}
+HidP_UsageListDifference: zero first in previous: status 0x00110000, break {0000,0000,FFFF,FFFF}, make {0001,0000,FFFF,FFFF}
+HidP_UsageListDifference: zero first in current: status 0x00110000, break {0009,0000,FFFF,FFFF}, make {0000,0000,FFFF,FFFF}
+HidP_UsageListDifference: duplicates: status 0x00110000, break {0001,0000,0000,FFFF}, make {0003,0003,0000,FFFF}
+HidP_UsageListDifference: same usages reordered: status 0x00110000, break {0000,0000,FFFF,FFFF}, make {0000,0000,FFFF,FFFF}
+HidP_UsageListDifference: length larger than lists: status 0x00110000, break {0001,0000,0000,0000}, make {0002,0000,0000,0000}
+HidP_UsageListDifference: usage 0xFFFF: status 0x00110000, break {FFFF,FFFF,FFFF,FFFF}, make {0001,FFFF,FFFF,FFFF}
+HidP_UsageListDifference: full reversal: status 0x00110000, break {0000,0000,0000,0000}, make {0000,0000,0000,0000}
+HidP_UsageListDifference: length 1 equal: status 0x00110000, break {0000,FFFF,FFFF,FFFF}, make {0000,FFFF,FFFF,FFFF}
+HidP_UsageListDifference: all pointers NULL, length 0: status 0x00110000
+GdipFindFirstImageItem: image NULL, item valid: status 2, item unchanged
+GdipFindFirstImageItem: image valid, item NULL: status 2
+GdipFindFirstImageItem: image NULL, item NULL: status 2
+GdipFindFirstImageItem: image valid, item valid: status 2, item unchanged
+GdipFindNextImageItem: image NULL, item valid: status 2, item unchanged
+GdipFindNextImageItem: image valid, item NULL: status 2
+GdipFindNextImageItem: after first, image valid, item valid: status 2, item unchanged
+GdipGetImageItemData: image NULL, item valid: status 2, item unchanged
+GdipGetImageItemData: image valid, item NULL: status 2
+GdipGetImageItemData: image valid, item zeroed: status 2, item unchanged
+GdipGetImageItemData: image valid, item zeroed again: status 2, item unchanged

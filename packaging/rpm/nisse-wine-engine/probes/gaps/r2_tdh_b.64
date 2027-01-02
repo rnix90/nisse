@@ -1,0 +1,728 @@
+TdhFormatProperty: in 3 len 1 out 0: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 1: "\u00F0", consumed 1, size 4
+TdhFormatProperty: in 3 len 1 out 2: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 3: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 4: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 5: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 6: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 7: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 8: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 9: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 10: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 11: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 12: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 13: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 14: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 15: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 16: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 17: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 18: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 19: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 20: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 21: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 22: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 23: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 24: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 25: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 26: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 27: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 28: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 29: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 30: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 31: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 32: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 33: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 34: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 35: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 36: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 37: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 38: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 39: "-16", consumed 1, size 8
+TdhFormatProperty: in 3 len 1 out 40: "-16", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 0: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 1: "\u00F0", consumed 1, size 4
+TdhFormatProperty: in 4 len 1 out 2: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 3: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 4: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 5: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 6: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 7: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 8: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 9: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 10: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 11: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 12: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 13: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 14: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 15: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 16: "0xF0", consumed 1, size 10
+TdhFormatProperty: in 4 len 1 out 17: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 18: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 19: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 20: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 21: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 22: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 23: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 24: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 25: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 26: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 27: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 28: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 29: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 30: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 31: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 32: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 33: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 34: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 35: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 36: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 37: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 38: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 39: "240", consumed 1, size 8
+TdhFormatProperty: in 4 len 1 out 40: "240", consumed 1, size 8
+TdhFormatProperty: in 5 len 2 out 0: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 1: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 2: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 3: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 4: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 5: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 6: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 7: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 8: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 9: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 10: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 11: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 12: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 13: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 14: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 15: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 16: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 17: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 18: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 19: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 20: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 21: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 22: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 23: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 24: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 25: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 26: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 27: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 28: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 29: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 30: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 31: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 32: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 33: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 34: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 35: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 36: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 37: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 38: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 39: "4848", consumed 2, size 10
+TdhFormatProperty: in 5 len 2 out 40: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 0: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 1: "\u12F0", consumed 2, size 4
+TdhFormatProperty: in 6 len 2 out 2: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 3: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 4: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 5: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 6: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 7: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 8: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 9: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 10: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 11: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 12: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 13: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 14: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 15: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 16: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 17: "0x12F0", consumed 2, size 14
+TdhFormatProperty: in 6 len 2 out 18: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 19: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 20: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 21: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 22: "61458", consumed 2, size 12
+TdhFormatProperty: in 6 len 2 out 23: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 24: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 25: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 26: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 27: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 28: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 29: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 30: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 31: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 32: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 33: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 34: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 35: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 36: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 37: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 38: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 39: "4848", consumed 2, size 10
+TdhFormatProperty: in 6 len 2 out 40: "4848", consumed 2, size 10
+TdhFormatProperty: in 7 len 4 out 0: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 1: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 2: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 3: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 4: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 5: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 6: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 7: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 8: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 9: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 10: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 11: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 12: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 13: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 14: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 15: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 16: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 17: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 18: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 19: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 20: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 21: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 22: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 23: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 24: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 25: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 26: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 27: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 28: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 29: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 30: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 31: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 32: "Unknown HResult Error code: 0xe23412f0", consumed 4, size 78
+TdhFormatProperty: in 7 len 4 out 33: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 34: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 35: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 36: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 37: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 38: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 39: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 7 len 4 out 40: "-231468304", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 0: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 1: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 2: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 3: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 4: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 5: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 6: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 7: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 8: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 9: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 10: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 11: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 12: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 13: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 14: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 15: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 16: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 17: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 18: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 19: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 20: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 21: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 22: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 23: "240.18.52.242", consumed 4, size 28
+TdhFormatProperty: in 8 len 4 out 24: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 25: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 26: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 27: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 28: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 29: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 30: "Unknown Win32 Error code: 0xf23412f0", consumed 4, size 74
+TdhFormatProperty: in 8 len 4 out 31: "Unknown NTSTATUS Error code: 0xf23412f0", consumed 4, size 80
+TdhFormatProperty: in 8 len 4 out 32: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 33: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 34: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 35: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 36: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 37: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 38: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 39: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 8 len 4 out 40: "4063498992", consumed 4, size 22
+TdhFormatProperty: in 9 len 8 out 0: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 1: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 2: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 3: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 4: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 5: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 6: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 7: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 8: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 9: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 10: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 11: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 12: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 13: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 14: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 15: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 16: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 17: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 18: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 19: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 20: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 21: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 22: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 23: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 24: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 25: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 26: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 27: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 28: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 29: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 30: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 31: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 32: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 33: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 34: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 35: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 36: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 37: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 38: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 39: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 9 len 8 out 40: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: in 10 len 8 out 0: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 1: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 2: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 3: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 4: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 5: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 6: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 7: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 8: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 9: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 10: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 11: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 12: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 13: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 14: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 15: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 16: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 17: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 18: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 19: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 10 len 8 out 20: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 21: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 22: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 23: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 24: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 25: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 26: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 27: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 28: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 29: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 30: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 31: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 32: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 33: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 34: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 35: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 36: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 37: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 10 len 8 out 38: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 39: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 10 len 8 out 40: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: in 11 len 4 out 0: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 1: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 2: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 3: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 4: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 5: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 6: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 7: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 8: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 9: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 10: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 11: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 12: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 13: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 14: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 15: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 16: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 17: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 18: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 19: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 20: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 21: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 22: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 23: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 24: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 25: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 26: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 27: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 28: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 29: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 30: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 31: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 32: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 33: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 34: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 35: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 36: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 37: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 38: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 39: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 11 len 4 out 40: "-3566732531235268122269221650432.000000", consumed 4, size 80
+TdhFormatProperty: in 12 len 8 out 0: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 1: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 2: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 3: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 4: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 5: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 6: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 7: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 8: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 9: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 10: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 11: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 12: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 13: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 14: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 15: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 16: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 17: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 18: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 19: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 20: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 21: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 22: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 23: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 24: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 25: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 26: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 27: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 28: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 29: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 30: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 31: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 32: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 33: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 34: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 35: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 36: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 37: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 38: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 39: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 12 len 8 out 40: "-0.000000", consumed 8, size 20
+TdhFormatProperty: in 13 len 4 out 0: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 1: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 2: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 3: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 4: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 5: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 6: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 7: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 8: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 9: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 10: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 11: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 12: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 13: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 14: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 15: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 16: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 17: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 18: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 19: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 20: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 21: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 22: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 23: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 24: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 25: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 26: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 27: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 28: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 29: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 30: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 31: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 32: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 33: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 34: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 35: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 36: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 37: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 38: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 39: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 4 out 40: "true", consumed 4, size 10
+TdhFormatProperty: in 20 len 4 out 0: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 1: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 2: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 3: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 4: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 5: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 6: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 7: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 8: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 9: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 10: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 11: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 12: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 13: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 14: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 15: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 16: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 17: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 18: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 19: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 20: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 21: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 22: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 23: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 24: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 25: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 26: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 27: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 28: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 29: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 30: "Unknown Win32 Error code: 0xf23412f0", consumed 4, size 74
+TdhFormatProperty: in 20 len 4 out 31: "Unknown NTSTATUS Error code: 0xf23412f0", consumed 4, size 80
+TdhFormatProperty: in 20 len 4 out 32: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 33: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 34: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 35: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 36: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 37: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 38: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 39: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 20 len 4 out 40: "0xF23412F0", consumed 4, size 22
+TdhFormatProperty: in 21 len 8 out 0: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 1: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 2: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 3: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 4: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 5: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 6: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 7: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 8: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 9: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 10: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 11: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 12: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 13: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 14: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 15: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 16: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 17: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 18: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 19: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 20: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 21: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 22: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 23: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 24: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 25: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 26: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 27: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 28: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 29: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 30: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 31: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 32: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 33: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 34: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 35: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 36: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 37: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 38: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 39: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 21 len 8 out 40: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 13 len 1, out 0: "true", consumed 4, size 10
+TdhFormatProperty: in 13 len 2, out 0: "true", consumed 4, size 10
+TdhFormatProperty: in 21 len 4, out 0: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: in 20 len 8, out 0: status 15005, consumed 65535, size after 1024
+TdhFormatProperty: in 8 len 2, out 0: status 15005, consumed 65535, size after 1024
+TdhFormatProperty: in 3 len 2, out 0: status 15005, consumed 65535, size after 1024
+TdhFormatProperty: in 11 len 8, out 0: status 15005, consumed 65535, size after 1024
+TdhFormatProperty: in 9 len 4, out 0: status 15005, consumed 65535, size after 1024
+TdhFormatProperty: in 5 len 1, out 0: status 15005, consumed 65535, size after 1024
+TdhFormatProperty: guid len 16, out 0: "{12345678-1234-5678-9abc-def012345678}", consumed 16, size 78
+TdhFormatProperty: guid len 16, out 14: "{12345678-1234-5678-9abc-def012345678}", consumed 16, size 78
+TdhFormatProperty: guid len 4, out 0: status 15005, consumed 65535, size after 1024
+TdhFormatProperty: binary len 0, out 0: "", consumed 0, size 2
+TdhFormatProperty: binary len 3, out 0: "0x785634", consumed 3, size 18
+TdhFormatProperty: binary len 3, out 15: "0x785634", consumed 3, size 18
+TdhFormatProperty: hexdump count 2: "0xABCD", consumed 6, size 14
+TdhFormatProperty: hexdump count 0: status 111, consumed 65535, size after 1024
+TdhFormatProperty: hexdump count past data: status 111, consumed 65535, size after 1024
+TdhFormatProperty: pointer size 4, in 16 len 4, out 0: "0x12345678", consumed 4, size 22
+TdhFormatProperty: pointer size 4, in 308 len 4, out 0: "0x12345678", consumed 4, size 22
+TdhFormatProperty: pointer size 4, in 16 len 4, out 9: "305419896", consumed 4, size 20
+TdhFormatProperty: pointer size 8, in 16 len 8, out 0: "0x80000001F23412F0", consumed 8, size 38
+TdhFormatProperty: pointer size 8, in 16 len 8, out 9: "-9223372028496309520", consumed 8, size 42
+TdhFormatProperty: pointer size 8, in 16 len 8, out 10: "9223372045213242096", consumed 8, size 40
+TdhFormatProperty: pointer size 3, in 16 len 3, out 0: status 87, consumed 65535, size after 1024
+TdhFormatProperty: pointer size 0, in 16 len 0, out 0: status 87, consumed 65535, size after 1024
+TdhFormatProperty: unicode string len 7, out 0: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 1: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 2: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 3: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 4: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 5: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 6: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 7: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 8: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 9: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 10: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 11: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 12: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 13: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 14: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 15: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 16: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 17: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 18: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 19: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 20: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 21: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 22: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 23: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 24: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 25: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 26: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 27: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 28: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 29: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 30: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 31: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 32: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 33: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 34: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 35: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 36: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 37: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 38: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 39: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 40: "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: ansi string len 6, out 0: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 1: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 2: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 3: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 4: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 5: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 6: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 7: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 8: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 9: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 10: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 11: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 12: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 13: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 14: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 15: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 16: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 17: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 18: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 19: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 20: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 21: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 22: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 23: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 24: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 25: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 26: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 27: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 28: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 29: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 30: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 31: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 32: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 33: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 34: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 35: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 36: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 37: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 38: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 39: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: ansi string len 6, out 40: "a\u0022<&\u005C\u0001", consumed 6, size 14
+TdhFormatProperty: unicode string len 0 (zero ended), out 0: "a\u0022<&\u005C\u0001\u00E9", consumed 16, size 16
+TdhFormatProperty: ansi string len 0 (zero ended), out 0: "a\u0022<&\u005C\u0001", consumed 7, size 14
+TdhFormatProperty: utf8 bytes, ansi string len 3, out 34: "a\u00E9", consumed 3, size 6
+TdhFormatProperty: utf8 bytes, ansi string len 3, out 35: "a\u00E9", consumed 3, size 6
+TdhFormatProperty: unicode string len 7, out 28 (xml): "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode string len 7, out 34 (json): "a\u0022<&\u005C\u0001\u00E9", consumed 14, size 16
+TdhFormatProperty: unicode char, out 0: "a", consumed 2, size 4
+TdhFormatProperty: unicode char, out 1: status 15005, consumed 65535, size after 1024
+TdhFormatProperty: ansi char, out 0: "a", consumed 1, size 4
+TdhFormatProperty: ansi char, out 1: status 15005, consumed 65535, size after 1024
+TdhFormatProperty: non null terminated unicode, 5 bytes, out 0: "a\u0022", consumed 5, size 6
+TdhFormatProperty: non null terminated ansi, 3 bytes, out 0: "a\u0022<", consumed 3, size 8
+TdhFormatProperty: counted string 22, count 4 bytes, out 0: "ab", consumed 6, size 6
+TdhFormatProperty: counted string 22, count 3 bytes, out 0: "a", consumed 5, size 4
+TdhFormatProperty: counted string 302, big endian count 4, out 0: "ab", consumed 6, size 6
+TdhFormatProperty: counted ansi 23, count 3, out 0: "abc", consumed 5, size 8
+TdhFormatProperty: counted ansi 301, count 16 past data, out 0: status 111, consumed 65535, size after 1024
+TdhFormatProperty: counted binary 25, count 2, out 0: "0xABCD", consumed 4, size 14
+TdhFormatProperty: counted binary 25, count 2, out 15: "0xABCD", consumed 4, size 14
+TdhFormatProperty: non null terminated unicode, 5 bytes, out 0 (second): "ab", consumed 5, size 6
+TdhFormatProperty: wbem sid zero, out 0: "0", consumed 4, size 4
+TdhFormatProperty: wbem sid short, out 0: status 111, consumed 65535, size after 1024
+TdhFormatProperty: filetime 130000000000000000, out 0: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 1: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 2: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 3: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 4: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 5: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 6: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 7: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 8: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 9: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 10: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 11: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 12: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 13: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 14: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 15: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 16: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 17: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 18: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 19: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 20: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 21: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 22: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 23: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 24: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 25: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 26: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 27: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 28: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 29: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 30: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 31: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 32: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 33: "2012-12-14T23:06:40.000000000Z", consumed 8, size 62
+TdhFormatProperty: filetime 130000000000000000, out 34: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 35: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 36: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 37: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 38: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 39: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime 130000000000000000, out 40: "\u200E2012\u200E-\u200E12\u200E-\u200E14T23:06:40.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime zero, out 0: "\u200E1601\u200E-\u200E01\u200E-\u200E01T00:00:00.000000000Z", consumed 8, size 72
+TdhFormatProperty: filetime zero, out 33: "1601-01-01T00:00:00.000000000Z", consumed 8, size 62
+TdhFormatProperty: systemtime valid, out 0: "\u200E2020\u200E-\u200E05\u200E-\u200E12T10:20:30.123Z", consumed 16, size 60
+TdhFormatProperty: systemtime valid, out 33: "2020-05-12T10:20:30.123Z", consumed 16, size 50
+TdhFormatProperty: systemtime month 13, out 0: "2020:13:2:12:10:20:30:123", consumed 16, size 52
+TdhFormatProperty: systemtime zero, out 0: "", consumed 16, size 2
+TdhFormatProperty: sid one subauthority, out 0: "S-1-5-18", consumed 12, size 18
+TdhFormatProperty: sid no subauthority, out 0: "S-1-1", consumed 8, size 12
+TdhFormatProperty: sid revision 2, out 0: "0x020100000000000512000000", consumed 12, size 54
+TdhFormatProperty: sid authority 0x1000000, out 0: "S-1-16777216-18", consumed 12, size 32
+TdhFormatProperty: sid count 2 in 12 bytes, out 0: status 111, consumed 65535, size after 1024
+TdhFormatProperty: in 7, user data length 0: status 87, consumed 65535, size after 1024
+TdhFormatProperty: in 7, exact buffer 20 bytes: "305419896", consumed 4, size 20
+TdhFormatProperty: in 7, buffer 19 bytes: status 122, consumed 65535, size after 20
+TdhFormatProperty: in 7, user data 3 bytes: status 111, consumed 65535, size after 1024
+TdhFormatProperty: in 2, user data 4 bytes, length 0, out 0: status 15005, consumed 65535, size after 1024
+TdhOpenDecodingHandle: for parameters -> status 0
+TdhSetDecodingParameter: wpp tmf file, missing file -> status 0
+TdhSetDecodingParameter: wpp search path, missing directory -> status 0
+TdhSetDecodingParameter: pdb path, missing file -> status 3
+TdhSetDecodingParameter: pdb path, existing file -> status 2
+TdhCloseDecodingHandle: after parameters -> status 0
+WPPFMT : error : 0x3 loading C:\Users\WDAGUtilityAccount\AppData\Local\Temp\r2_tdh_b_missing_dir\x.tmf.
+WPPFMT : error : 0x2 loading C:\Users\WDAGUtilityAccount\AppData\Local\Temp\r2_tdh_b_probe.pdb.

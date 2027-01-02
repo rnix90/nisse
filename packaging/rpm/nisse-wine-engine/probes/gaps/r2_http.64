@@ -1,0 +1,117 @@
+HttpShutdownRequestQueue: NULL handle: ERROR_INVALID_HANDLE
+HttpShutdownRequestQueue: invalid handle 0x1234: ERROR_INVALID_HANDLE
+HttpCancelHttpRequest: NULL queue, request ID 1: ERROR_INVALID_HANDLE
+HttpCancelHttpRequest: invalid queue 0x1234, request ID 1: ERROR_INVALID_HANDLE
+HttpCancelHttpRequest: NULL queue, valid request ID: ERROR_INVALID_HANDLE
+HttpCancelHttpRequest: valid queue, request ID 0: ERROR_CONNECTION_INVALID
+HttpCancelHttpRequest: valid queue, unknown request ID: ERROR_CONNECTION_INVALID
+HttpCancelHttpRequest: valid queue, valid request ID: NO_ERROR
+HttpShutdownRequestQueue: valid queue with a pending receive: NO_ERROR
+HttpShutdownRequestQueue: pending receive returns ERROR_OPERATION_ABORTED
+HttpShutdownRequestQueue: valid queue, second call: NO_ERROR
+HttpQueryRequestQueueProperty: property 0: ERROR_INVALID_PARAMETER
+HttpQueryRequestQueueProperty: property 1: ERROR_INVALID_PARAMETER
+HttpQueryRequestQueueProperty: property 2: ERROR_INVALID_PARAMETER
+HttpQueryRequestQueueProperty: property 3: ERROR_INVALID_PARAMETER
+HttpQueryRequestQueueProperty: property 4: length is nonzero
+HttpQueryRequestQueueProperty: property 5: state active
+HttpQueryRequestQueueProperty: property 6: 503 verbosity basic
+HttpQueryRequestQueueProperty: property 7: ERROR_INVALID_PARAMETER
+HttpQueryRequestQueueProperty: property 8: ERROR_INVALID_PARAMETER
+HttpQueryRequestQueueProperty: property 9: ERROR_INVALID_PARAMETER
+HttpQueryRequestQueueProperty: property 10: ERROR_INVALID_PARAMETER
+HttpQueryRequestQueueProperty: property 11: ERROR_INVALID_PARAMETER
+HttpQueryRequestQueueProperty: property 12: ERROR_INVALID_PARAMETER
+HttpQueryRequestQueueProperty: property 13: ERROR_INVALID_PARAMETER
+HttpQueryRequestQueueProperty: property 14: ERROR_INVALID_PARAMETER
+HttpQueryRequestQueueProperty: property 15: ERROR_INVALID_PARAMETER
+HttpQueryRequestQueueProperty: property 4, buffer of 1 byte: ERROR_MORE_DATA, required size is the structure size, buffer untouched
+HttpQueryRequestQueueProperty: property 5, NULL buffer: ERROR_NOACCESS
+HttpQueryRequestQueueProperty: property 5, buffer length 0: ERROR_MORE_DATA
+HttpQueryRequestQueueProperty: property 5, no ReturnLength: NO_ERROR
+HttpQueryRequestQueueProperty: property 65535: ERROR_INVALID_PARAMETER
+HttpQueryRequestQueueProperty: property 5, Reserved1 is 1: ERROR_INVALID_PARAMETER
+HttpQueryRequestQueueProperty: property 5, Reserved2 not NULL: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 1: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 2, QosType 0: ERROR_MORE_DATA
+HttpQueryServerSessionProperty: property 2, QosType 1: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 2, QosType 2: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 2, QosType 3: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 2, QosType 4: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 2, QosType 5: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 2, QosType 6: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 2, QosType 7: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 2, QosType 8: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 2, QosType 9: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 2, QosType 10: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 2, QosType 11: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 2, QosType 12: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 2, QosType 13: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 2, QosType 14: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 2, QosType 15: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 4: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 5: state inactive
+HttpQueryServerSessionProperty: property 6: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 7: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 11: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 12: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 13: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 14: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 15: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: property 3, buffer of 1 byte: ERROR_MORE_DATA, required size is the structure size, buffer untouched
+HttpQueryServerSessionProperty: property 5, NULL buffer: ERROR_NOACCESS
+HttpQueryServerSessionProperty: property 5, buffer length 0: ERROR_MORE_DATA
+HttpQueryServerSessionProperty: property 5, no ReturnLength: NO_ERROR
+HttpQueryServerSessionProperty: property 65535: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 1: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 2, QosType 0: ERROR_MORE_DATA
+HttpQueryUrlGroupProperty: property 2, QosType 1: ERROR_MORE_DATA
+HttpQueryUrlGroupProperty: property 2, QosType 2: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 2, QosType 3: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 2, QosType 4: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 2, QosType 5: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 2, QosType 6: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 2, QosType 7: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 2, QosType 8: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 2, QosType 9: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 2, QosType 10: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 2, QosType 11: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 2, QosType 12: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 2, QosType 13: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 2, QosType 14: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 2, QosType 15: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 4: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 5: state inactive
+HttpQueryUrlGroupProperty: property 6: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 7: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 12: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 13: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 14: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 15: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: property 3, buffer of 1 byte: ERROR_MORE_DATA, required size is the structure size, buffer untouched
+HttpQueryUrlGroupProperty: property 5, NULL buffer: ERROR_NOACCESS
+HttpQueryUrlGroupProperty: property 5, buffer length 0: ERROR_MORE_DATA
+HttpQueryUrlGroupProperty: property 5, no ReturnLength: NO_ERROR
+HttpQueryUrlGroupProperty: property 65535: ERROR_INVALID_PARAMETER
+HttpQueryRequestQueueProperty: NULL queue handle: ERROR_INVALID_HANDLE
+HttpQueryRequestQueueProperty: invalid queue handle 0x1234: ERROR_INVALID_HANDLE
+HttpQueryServerSessionProperty: ID 0: ERROR_INVALID_PARAMETER
+HttpQueryServerSessionProperty: ID 0x12345: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: ID 0: ERROR_INVALID_PARAMETER
+HttpQueryUrlGroupProperty: ID 0x12345: ERROR_INVALID_PARAMETER
+TraceRegisterExW: flag values tried 32771, INVALID_TRACEID for 0
+TraceRegisterExW: empty name, flags 0: valid ID
+TracePutsExA: invalid ID 0xFFFFFFFF, TRACE_USE_MASK: returns another count, GetLastError 3735928559
+TracePutsExA: ID 0, TRACE_USE_MASK: returns another count, GetLastError 3735928559
+TracePutsExA: valid ID, TRACE_USE_MASK: returns zero, GetLastError 3735928559
+TracePutsExA: valid ID, TRACE_NO_STDINFO and TRACE_USE_MASK: returns zero, GetLastError 3735928559
+TracePutsExA: valid ID, empty string, TRACE_USE_MASK: returns zero, GetLastError 3735928559
+TracePutsExW: invalid ID 0xFFFFFFFF, TRACE_USE_MASK: returns another count, GetLastError 3735928559
+TracePutsExW: ID 0, TRACE_USE_MASK: returns another count, GetLastError 3735928559
+TracePutsExW: valid ID, TRACE_USE_MASK: returns zero, GetLastError 3735928559
+TracePutsExW: valid ID, TRACE_NO_STDINFO and TRACE_USE_MASK: returns zero, GetLastError 3735928559
+TracePutsExW: valid ID, empty string, TRACE_USE_MASK: returns zero, GetLastError 3735928559
+TraceDeregisterW: invalid ID 0xFFFFFFFF: returns ERROR_INVALID_PARAMETER, GetLastError 3735928559
+TraceDeregisterW: ID 0: returns ERROR_INVALID_PARAMETER, GetLastError 3735928559
+TraceDeregisterW: ID 0x12345: returns ERROR_INVALID_PARAMETER, GetLastError 3735928559
+TraceDeregisterW: valid ID: returns NO_ERROR, GetLastError 3735928559

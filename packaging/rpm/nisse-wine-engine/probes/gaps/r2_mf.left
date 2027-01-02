@@ -1,0 +1,4 @@
+MFCreateSourceResolver
+MFCreateAggregateSource
+MFCreateTranscodeTopology
+MFCreateTranscodeSinkActivate

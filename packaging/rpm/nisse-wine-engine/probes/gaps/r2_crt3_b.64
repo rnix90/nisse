@@ -1,0 +1,25 @@
+_o__errno: after _o_fopen: 2
+_o__errno: after _o__set_errno: 5
+_o__strerror_s: errno _o__=2, msg NULL: ret=0 handler=not called number=2 No such file or directory
+_o__strerror_s: errno _o__=2, msg abc: ret=0 handler=not called number=2 abc: No such file or directory
+_o__strerror_s: errno _=2, _o__=0, msg abc: ret=0 handler=not called number=0 abc: No error
+_strerror_s: errno _=0, _o__=22, msg abc: ret=0 handler=not called number=0 abc: No error
+_o__strerror_s: buffer NULL: ret=22 handler=not called number=22 
+_strerror_s: buffer NULL: ret=22 handler=called number=22 
+_o__strerror_s: size 0: ret=22 handler=not called number=22 keep
+_strerror_s: size 0: ret=22 handler=called number=22 keep
+_o__mbsncat_s: append b, size 1: ret=34 handler=not called number=34 dst=000000000000
+_mbsncat_s: append b, size 1: ret=34 handler=called number=34 dst=000000000000
+_o__mbsncat_s: size 0: ret=22 handler=not called number=22 dst=000000000000
+_mbsncat_s: size 0: ret=22 handler=called number=22 dst=000000000000
+_o__mbsncat_s_l: src NULL count 0, size 10: ret=0 handler=not called number=0 dst=686900000000
+_mbsncat_s_l: src NULL count 0, size 10: ret=0 handler=not called number=0 dst=686900000000
+_mbsncat_s_l: dst ends in lead byte, append a, size 10: ret=42 handler=not called number=42 dst=610000000000
+_o__mbsncat_s_l: dst ends in lead byte, append a, size 10: ret=42 handler=not called number=42 dst=610000000000
+_mbsncat_s_l: append two characters, count 1, size 10: ret=0 handler=not called number=0 dst=814000000000
+_mbsncat_s_l: double-byte pair into size 2, truncate: ret=80 handler=not called number=0 dst=004000000000
+_mbsncat_s_l: double-byte pair into size 3: ret=0 handler=not called number=0 dst=814000000000
+_mbsncat_s_l: src ends in lead byte, count 2: ret=42 handler=not called number=42 dst=000000000000
+_libm_sse2_exp_precise: msvcrt: missing
+_libm_sse2_log_precise: msvcrt: missing
+_libm_sse2_pow_precise: msvcrt: missing

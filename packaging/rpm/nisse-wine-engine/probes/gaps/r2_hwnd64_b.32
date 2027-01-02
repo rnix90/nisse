@@ -1,0 +1,21 @@
+CLIPFORMAT_UserSize64: registered format in the registered range: yes
+CLIPFORMAT_UserSize64: flags 0x0: exception 0xc0000005
+CLIPFORMAT_UserMarshal64: flags 0x0: exception 0xc0000005
+CLIPFORMAT_UserSize64: flags 0x10: exception 0xc0000005
+CLIPFORMAT_UserMarshal64: flags 0x10: exception 0xc0000005
+CLIPFORMAT_UserSize64: flags 0x2: exception 0xc0000005
+CLIPFORMAT_UserMarshal64: flags 0x2: exception 0xc0000005
+CLIPFORMAT_UserUnmarshal64: remote context: exception 0xc0000005
+CLIPFORMAT_UserUnmarshal64: inproc context, value 0xc001: exception 0xc0000005
+HGLOBAL_UserUnmarshal64: size4 is 5 but size is 4: exception 0xc0000005
+HGLOBAL_UserUnmarshal64: handle4 differs from handle: exception 0xc0000005
+HBITMAP_UserMarshal64: exception 0xc0000005
+HSTRING_UserSize64: setup failed for length 0
+HSTRING_UserSize64: length 1, flags 0x0: exception 0xc0000005
+HSTRING_UserMarshal64: length 1, flags 0x0: exception 0xc0000005
+HSTRING_UserSize64: length 1, flags 0x10: exception 0xc0000005
+HSTRING_UserMarshal64: length 1, flags 0x10: exception 0xc0000005
+SNB_UserSize64: strings 0: exception 0xc0000005
+SNB_UserMarshal64: strings 0: exception 0xc0000005
+SNB_UserSize64: strings 1: exception 0xc0000005
+SNB_UserMarshal64: strings 1: exception 0xc0000005
