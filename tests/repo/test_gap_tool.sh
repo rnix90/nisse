@@ -29,6 +29,15 @@ D = "diff --git a/dlls/x/tests/y.c b/dlls/x/tests/y.c\n--- a/dlls/x/tests/y.c\n+
 assert gap.rewritten(D + "-    todo_wine\n+    ok(1);\n") == [] and gap.rewritten(D + "-    todo_wine_if(a)\n") == []
 assert gap.rewritten(D + "-    ok(x);\n+    ok(1);\n") == ["dlls/x/tests/y.c"]
 assert gap.rewritten(D + "+    ok(1);\ndiff --git a/dlls/x/x.c b/dlls/x/x.c\n--- a/dlls/x/x.c\n+++ b/dlls/x/x.c\n@@ -1 +0 @@\n-old\n") == []
+# work on Wine's own marks: a mark may go or get a narrower condition, and nothing else in a test may change
+A = "void f(void)\n{\n    todo_wine\n    ok(x == 1, \"got %d\\n\", x);\n    todo_wine_if(a(b) || c) {\n    ok(y, \"no\\n\");\n    }\n}\n"
+assert gap.unmarked(A) == gap.unmarked(A.replace("    todo_wine\n", "")) == gap.unmarked(A.replace("todo_wine_if(a(b) || c) {\n", "").replace("    }\n", ""))
+assert gap.unmarked(A) == gap.unmarked(A.replace("a(b) || c", "c"))
+for b in (A.replace("x == 1", "x == 2"), A.replace("ok(y,", "if (0) ok(y,"), A.replace("    ok(y, \"no\\n\");\n", ""), A.replace("ok(y,", "ok(y || broken(1),")): assert gap.unmarked(A) != gap.unmarked(b), b
+old = {"x.c: Test marked todo: a": 2, "x.c: Test marked todo: b": 1}
+assert gap.fewer({"x.c: Test marked todo: a": 1, "x.c: Test marked todo: b": 1}, old) == []
+assert gap.fewer({"x.c: Test marked todo: got other text": 2}, old) == []  # a case may fail with other words while work goes on
+assert gap.fewer(old, old) and gap.fewer({"x.c: Test marked todo: c": 4}, old) and gap.fewer(None, old)
 c = oracle.config("X")
 for w in ("<Networking>Disable<", "<ClipboardRedirection>Disable<", "<AudioInput>Disable<", "<VideoInput>Disable<"): assert w in c, w
 assert c.count("<HostFolder>") == 1

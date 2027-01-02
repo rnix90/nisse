@@ -11,6 +11,8 @@
   gap.py try N T [NAME...]     run the fixed test on your lane's Wine and compare it with Windows, without the lines of functions NAME
   gap.py build N DLL...        build these DLLs for 64 and 32 bits (names as the folders in dlls/)
   gap.py check N T SEAL [NAME...]  everything a patch must pass; NAME: functions of the group that are left out on purpose
+  gap.py todo N DLL UNIT       the cases that Wine's own test UNIT of a DLL marks as known faults (todo_wine), as your lane's Wine answers now
+  gap.py todocheck N DLL UNIT  everything a patch for such marks must pass
 """
 import base64, difflib, hashlib, json, os, re, subprocess, sys
 from collections import Counter
@@ -194,6 +196,62 @@ def rewritten(diff):
     return [f for f, body in re.findall(r"^\+\+\+ b/(\S*/tests/\S*)\n(.*?)(?=^diff --git|\Z)", diff, re.M | re.S) if re.search(r"^-(?!\s*todo_wine(_if\(.*\))?\s*$)", body, re.M)]
 
 
+def unmarked(src):
+    """A test without its marks of known faults (todo_wine), braces and spaces: what has to stay the same when marks are taken away."""
+    out, i = "", 0
+    for m in re.finditer(r"\btodo_wine(_if\s*\()?", src):
+        if m.start() < i: continue
+        out += src[i:m.start()]; i = m.end(); deep = 1 if m.group(1) else 0
+        while deep and i < len(src): deep += {"(": 1, ")": -1}.get(src[i], 0); i += 1
+    return re.sub(r"[\s{}]+", "", out + src[i:])
+
+
+def todos(n, dll, unit):
+    """The marked cases that still fail, as they are printed. None when the test is not built or has no end."""
+    if not re.fullmatch(r"[\w.-]+ [\w-]+", f"{dll} {unit}"): sys.exit("DLL and UNIT are names")
+    out = lane(n, f"""cd ../../tests-build && make -s -j3 dlls/{dll}/tests/all >/tmp/m.log 2>&1 || {{ grep -E 'error|\\*\\*\\*' /tmp/m.log | head -5; exit 1; }}
+cd dlls/{dll}/tests; e=$(ls x86_64-windows/*_test.exe | head -1); timeout -k 5 90 $WINE $e {unit} </dev/null >/tmp/o 2>&1; r=$?; tr -d '\\r' </tmp/o | grep -a 'Test marked todo' | sed 's/^[0-9a-f]*://'; [ $r = 124 ] || echo ALL-DONE""", 900)[1].splitlines()
+    if not out or out[-1] != "ALL-DONE": print("\n".join(out[-6:])); return None
+    return out[:-1]
+
+
+def fewer(now, old):
+    """Why the marked cases that are left do not show progress; empty when they do."""
+    if now is None: return ["the test does not build or did not end"]
+    return [] if sum(now.values()) < sum(old.values()) else ["not one marked case fewer than at the start"]
+
+
+def todocheck(n, dll, unit):
+    bad = []; files, diff = changed(n); key = os.path.join(BASE, f"{dll}.{unit}.todo.json")
+    if not os.path.exists(key): sys.exit("no starting measurement of these marks")
+    bad += [f"{f} is kept from bulk work" for f in files if KEPT.match(f)]
+    bad += [f"not ASCII: {l[:80]}" for l in diff.splitlines() if l.startswith("+") and not l.isascii()][:5]
+    for f in (f for f in files if "/tests/" in f):
+        rc, old = lane(n, f"git show start:{path(f)}"); now = text(fetch(n, f))
+        if rc or unmarked(old) != unmarked(now): bad.append(f"{f}: in a test only marks (todo_wine) may go")
+    dlls = sorted({m.group(1) for f in files if (m := re.match(r"dlls/([^/]+)/(?!tests/)", f))})
+    if not dlls: bad.append("no library was changed")
+    elif build(n, dlls): bad.append("it does not build")
+    else:
+        left = todos(n, dll, unit); bad += fewer(None if left is None else Counter(map(plain, left)), json.loads(read(key)))
+        for d in sorted({*dlls, dll}):
+            k = os.path.join(BASE, d + ".json")
+            if not os.path.exists(k): bad.append(f"no starting measurement for {d}; say so in your report"); continue
+            w = worse(tests(n, d), json.loads(read(k)))
+            if w: bad.append(f"new failures in the tests of {d} (a case that works now has to lose its mark): " + "; ".join(w[:6]))
+        if left is not None: print(f"{len(left)} marked cases are left, {sum(json.loads(read(key)).values())} at the start")
+    print("\n".join("NOT YET: " + b for b in bad) if bad else "PASSED"); return 1 if bad else 0
+
+
+def todobase(n, dll, units):
+    if changed(n)[0]: sys.exit("a starting measurement needs a clean lane")
+    for u in units:
+        a, b = todos(n, dll, u), todos(n, dll, u)
+        if a is None or b is None: print(dll, u, "NO MEASUREMENT", flush=True); continue
+        x, y = Counter(map(plain, a)), Counter(map(plain, b)); write(os.path.join(BASE, f"{dll}.{u}.todo.json"), json.dumps(x | y).encode())
+        print(dll, u, sum(x.values()), "marked cases" + ("" if x == y else ", not the same in two runs"), flush=True)
+
+
 def check(n, t, want=None, *left):
     bad = []; files, diff = changed(n)
     if want and seal(t) != want: bad.append("the fixed test is not the one that was sealed")
@@ -234,6 +292,9 @@ def main(a):
     if c == "try": return compare(a[0], name(a[1]), a[2:])
     if c == "build": return build(a[0], a[1:])
     if c == "check": return check(a[0], name(a[1]), *a[2:])
+    if c == "todo": l = todos(a[0], a[1], a[2]); print("no measurement" if l is None else "\n".join(l)[:28000] or "none"); return l is None
+    if c == "todocheck": return todocheck(a[0], a[1], a[2])
+    if c == "todobase": todobase(a[0], a[1], a[2:]); return 0
     if c == "baseline": baseline(a[0], a[1:]); return 0
     sys.exit(__doc__)
 
