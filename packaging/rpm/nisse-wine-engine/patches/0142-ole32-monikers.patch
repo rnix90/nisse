@@ -1,0 +1,439 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: ole32: Monikers compare and parse like on Windows.
+
+MonikerCommonPrefixWith, common prefixes of composite monikers, and the error codes of MkParseDisplayName.
+
+Test: probes/gaps/r5_moniker_b.c, with the answers of Windows.
+---
+diff --git a/dlls/ole32/antimoniker.c b/dlls/ole32/antimoniker.c
+index 401162c..3e2d458 100644
+--- a/dlls/ole32/antimoniker.c
++++ b/dlls/ole32/antimoniker.c
+@@ -82,7 +82,6 @@ AntiMonikerImpl_QueryInterface(IMoniker* iface,REFIID riid,void** ppvObject)
+     *ppvObject = 0;
+ 
+     if (IsEqualIID(&IID_IUnknown, riid) ||
+-        IsEqualIID(&IID_IPersist, riid) ||
+         IsEqualIID(&IID_IPersistStream, riid) ||
+         IsEqualIID(&IID_IMoniker, riid) ||
+         IsEqualGUID(&CLSID_AntiMoniker, riid))
+@@ -405,6 +404,9 @@ static HRESULT WINAPI AntiMonikerImpl_CommonPrefixWith(IMoniker *iface, IMoniker
+ 
+     TRACE("%p, %p, %p.\n", iface, other, prefix);
+ 
++    if (!other || !prefix)
++        return E_INVALIDARG;
++
+     other_moniker = unsafe_impl_from_IMoniker(other);
+     if (other_moniker)
+     {
+diff --git a/dlls/ole32/classmoniker.c b/dlls/ole32/classmoniker.c
+index fce2998..de8c63e 100644
+--- a/dlls/ole32/classmoniker.c
++++ b/dlls/ole32/classmoniker.c
+@@ -322,7 +322,7 @@ static HRESULT WINAPI ClassMoniker_Enum(IMoniker* iface,BOOL fForward, IEnumMoni
+     TRACE("(%p,%d,%p)\n",iface,fForward,ppenumMoniker);
+ 
+     if (ppenumMoniker == NULL)
+-        return E_POINTER;
++        return E_INVALIDARG;
+ 
+     *ppenumMoniker = NULL;
+ 
+@@ -402,6 +402,9 @@ static HRESULT WINAPI ClassMoniker_CommonPrefixWith(IMoniker *iface, IMoniker *o
+ 
+     TRACE("%p, %p, %p\n", iface, other, prefix);
+ 
++    if (!other || !prefix)
++        return E_INVALIDARG;
++
+     *prefix = NULL;
+ 
+     other_moniker = unsafe_impl_from_IMoniker(other);
+diff --git a/dlls/ole32/compositemoniker.c b/dlls/ole32/compositemoniker.c
+index d322604..d36b415 100644
+--- a/dlls/ole32/compositemoniker.c
++++ b/dlls/ole32/compositemoniker.c
+@@ -108,9 +108,9 @@ CompositeMonikerImpl_QueryInterface(IMoniker* iface,REFIID riid,void** ppvObject
+ 
+     /* Compare the riid with the interface IDs implemented by this object.*/
+     if (IsEqualIID(&IID_IUnknown, riid) ||
+-        IsEqualIID(&IID_IPersist, riid) ||
+         IsEqualIID(&IID_IPersistStream, riid) ||
+-        IsEqualIID(&IID_IMoniker, riid)
++        IsEqualIID(&IID_IMoniker, riid) ||
++        IsEqualGUID(&CLSID_CompositeMoniker, riid)
+        )
+         *ppvObject = iface;
+     else if (IsEqualIID(&IID_IROTData, riid))
+@@ -719,6 +719,7 @@ static HRESULT WINAPI CompositeMonikerImpl_CommonPrefixWith(IMoniker *iface, IMo
+     {
+         IMoniker **components, **other_components, **prefix_components;
+         IMoniker *last, *c;
++        BOOL partial = FALSE;
+ 
+         if (FAILED(hr = composite_get_components_alloc(iface, &count, &components))) return hr;
+         if (FAILED(hr = composite_get_components_alloc(other, &count, &other_components)))
+@@ -735,26 +736,46 @@ static HRESULT WINAPI CompositeMonikerImpl_CommonPrefixWith(IMoniker *iface, IMo
+             return E_OUTOFMEMORY;
+         }
+ 
+-        /* Collect prefix components */
++        /* Collect prefix components. A prefix that is only part of two
++         * components is not a component: it ends the prefix, and without
++         * whole components before it Windows reports S_OK with no prefix. */
+         for (i = 0; i < count; ++i)
+         {
+             IMoniker *p;
+ 
+             if (FAILED(hr = IMoniker_CommonPrefixWith(components[i], other_components[i], &p)))
+                 break;
++            if (hr == S_OK)
++            {
++                IMoniker_Release(p);
++                partial = TRUE;
++                break;
++            }
+             prefix_components[prefix_len++] = p;
+-            /* S_OK means that prefix was found and is neither of tested monikers */
+-            if (hr == S_OK) break;
++            if (hr != MK_S_US)
++            {
++                hr = S_OK;
++                break;
++            }
+         }
+ 
+         free(components);
+         free(other_components);
+ 
++        if (FAILED(hr) && hr != MK_E_NOPREFIX)
++        {
++            for (i = 0; i < prefix_len; ++i)
++                IMoniker_Release(prefix_components[i]);
++            free(prefix_components);
++            return hr;
++        }
++
+         if (!prefix_len)
+         {
+             free(prefix_components);
+-            return MK_E_NOPREFIX;
++            return partial ? S_OK : MK_E_NOPREFIX;
+         }
++        hr = S_OK;
+ 
+         last = prefix_components[0];
+         for (i = 1; i < prefix_len; ++i)
+@@ -788,9 +809,15 @@ static HRESULT WINAPI CompositeMonikerImpl_CommonPrefixWith(IMoniker *iface, IMo
+         {
+             *prefix = leftmost;
+             IMoniker_AddRef(*prefix);
++            hr = MK_S_HIM;
++        }
++        else if (hr == S_FALSE)
++        {
++            /* The leftmost component can still share a part of other */
++            hr = IMoniker_CommonPrefixWith(leftmost, other, prefix);
++            if (hr == MK_S_ME)
++                hr = S_OK;
+         }
+-
+-        hr = hr == S_OK ? MK_S_HIM : MK_E_NOPREFIX;
+         IMoniker_Release(leftmost);
+     }
+ 
+@@ -1819,8 +1846,35 @@ HRESULT WINAPI CreateGenericComposite(IMoniker *left, IMoniker *right, IMoniker
+ HRESULT WINAPI
+ MonikerCommonPrefixWith(IMoniker* pmkThis,IMoniker* pmkOther,IMoniker** ppmkCommon)
+ {
+-    FIXME("(),stub!\n");
+-    return E_NOTIMPL;
++    DWORD sys_this = 0, sys_other = 0;
++    HRESULT hr;
++
++    TRACE("(%p, %p, %p)\n", pmkThis, pmkOther, ppmkCommon);
++
++    if (!ppmkCommon)
++        return E_INVALIDARG;
++
++    *ppmkCommon = NULL;
++
++    if (!pmkThis || !pmkOther)
++        return MK_E_NOPREFIX;
++
++    IMoniker_IsSystemMoniker(pmkThis, &sys_this);
++    IMoniker_IsSystemMoniker(pmkOther, &sys_other);
++    if (sys_this == MKSYS_GENERICCOMPOSITE)
++        return IMoniker_CommonPrefixWith(pmkThis, pmkOther, ppmkCommon);
++    if (sys_other == MKSYS_GENERICCOMPOSITE)
++    {
++        /* The composite does the work; its answer is turned round for this side */
++        hr = IMoniker_CommonPrefixWith(pmkOther, pmkThis, ppmkCommon);
++        if (hr == MK_S_ME)
++            return MK_S_HIM;
++        if (hr == MK_S_HIM)
++            return MK_S_ME;
++        return hr;
++    }
++
++    return MK_E_NOPREFIX;
+ }
+ 
+ HRESULT WINAPI CompositeMoniker_CreateInstance(IClassFactory *iface,
+diff --git a/dlls/ole32/filemoniker.c b/dlls/ole32/filemoniker.c
+index 18e2190..23e13ba 100644
+--- a/dlls/ole32/filemoniker.c
++++ b/dlls/ole32/filemoniker.c
+@@ -82,7 +82,6 @@ static HRESULT WINAPI FileMonikerImpl_QueryInterface(IMoniker *iface, REFIID rii
+     *ppvObject = 0;
+ 
+     if (IsEqualIID(&IID_IUnknown, riid)      ||
+-        IsEqualIID(&IID_IPersist, riid)      ||
+         IsEqualIID(&IID_IPersistStream,riid) ||
+         IsEqualIID(&IID_IMoniker, riid) ||
+         IsEqualGUID(&CLSID_FileMoniker, riid))
+@@ -809,7 +808,7 @@ FileMonikerImpl_Enum(IMoniker* iface,BOOL fForward, IEnumMoniker** ppenumMoniker
+     TRACE("(%p,%d,%p)\n",iface,fForward,ppenumMoniker);
+ 
+     if (ppenumMoniker == NULL)
+-        return E_POINTER;
++        return E_INVALIDARG;
+ 
+     *ppenumMoniker = NULL;
+ 
+@@ -1027,6 +1026,15 @@ FileMonikerImpl_CommonPrefixWith(IMoniker* iface,IMoniker* pmkOther,IMoniker** p
+     if (machineNameCase && *stringTable1[sameIdx-1]=='\\')
+         sameIdx--;
+ 
++    /* the same file: the common prefix is the moniker itself */
++    if (sameIdx == nb1 && sameIdx == nb2)
++    {
++        *ppmkPrefix = iface;
++        IMoniker_AddRef(iface);
++        ret = MK_S_US;
++        goto failed;
++    }
++
+     if (machineNameCase && (sameIdx<=3) && (nb1 > 3 || nb2 > 3) )
+         ret = MK_E_NOPREFIX;
+     else
+@@ -1398,6 +1406,9 @@ HRESULT FileMoniker_CreateFromDisplayName(LPBC pbc, LPCOLESTR szDisplayName,
+                                           LPDWORD pchEaten, IMoniker **ppmk)
+ {
+     LPCWSTR end;
++    DWORD attrs;
++    size_t first_len;
++    LPWSTR first;
+ 
+     for (end = szDisplayName + lstrlenW(szDisplayName);
+          end && (end != szDisplayName);
+@@ -1464,7 +1475,9 @@ HRESULT FileMoniker_CreateFromDisplayName(LPBC pbc, LPCOLESTR szDisplayName,
+         }
+         GetFullPathNameW(file_display_name, full_path_name_len, full_path_name, NULL);
+ 
+-        if (GetFileAttributesW(full_path_name) == INVALID_FILE_ATTRIBUTES)
++        /* directories are not files, Windows does not open them */
++        attrs = GetFileAttributesW(full_path_name);
++        if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & FILE_ATTRIBUTE_DIRECTORY))
+             TRACE("couldn't open file %s\n", debugstr_w(full_path_name));
+         else
+         {
+@@ -1480,7 +1493,26 @@ HRESULT FileMoniker_CreateFromDisplayName(LPBC pbc, LPCOLESTR szDisplayName,
+         IMoniker_Release(file_moniker);
+     }
+ 
+-    return MK_E_CANTOPENFILE;
++    /* Windows gives MK_E_CANTOPENFILE only when the first path component
++     * exists (drive, folder, "." or ".."), otherwise MK_E_SYNTAX. UNC names
++     * name a server, which is not probed here. */
++    if ((szDisplayName[0] == '\\' || szDisplayName[0] == '/') &&
++        (szDisplayName[1] == '\\' || szDisplayName[1] == '/'))
++        return MK_E_CANTOPENFILE;
++
++    first_len = wcscspn(szDisplayName, L"\\/");
++    if (!first_len)
++        return MK_E_SYNTAX;
++
++    first = malloc((first_len + 1) * sizeof(WCHAR));
++    if (!first)
++        return E_OUTOFMEMORY;
++    memcpy(first, szDisplayName, first_len * sizeof(WCHAR));
++    first[first_len] = '\0';
++
++    attrs = GetFileAttributesW(first);
++    free(first);
++    return attrs == INVALID_FILE_ATTRIBUTES ? MK_E_SYNTAX : MK_E_CANTOPENFILE;
+ }
+ 
+ 
+diff --git a/dlls/ole32/itemmoniker.c b/dlls/ole32/itemmoniker.c
+index 3e4edc0..080a976 100644
+--- a/dlls/ole32/itemmoniker.c
++++ b/dlls/ole32/itemmoniker.c
+@@ -147,7 +147,6 @@ static HRESULT WINAPI ItemMonikerImpl_QueryInterface(IMoniker *iface, REFIID rii
+         return E_INVALIDARG;
+ 
+     if (IsEqualIID(&IID_IUnknown, riid) ||
+-        IsEqualIID(&IID_IPersist, riid) ||
+         IsEqualIID(&IID_IPersistStream, riid) ||
+         IsEqualIID(&IID_IMoniker, riid) ||
+         IsEqualGUID(&CLSID_ItemMoniker, riid))
+@@ -529,7 +528,7 @@ static HRESULT WINAPI ItemMonikerImpl_Enum(IMoniker* iface,BOOL fForward, IEnumM
+     TRACE("(%p,%d,%p)\n",iface,fForward,ppenumMoniker);
+ 
+     if (ppenumMoniker == NULL)
+-        return E_POINTER;
++        return E_INVALIDARG;
+ 
+     *ppenumMoniker = NULL;
+ 
+@@ -695,6 +694,9 @@ static HRESULT WINAPI ItemMonikerImpl_CommonPrefixWith(IMoniker *iface, IMoniker
+ {
+     TRACE("%p, %p, %p\n", iface, other, prefix);
+ 
++    if (!other || !prefix)
++        return E_INVALIDARG;
++
+     if (IMoniker_IsEqual(iface, other) == S_OK)
+     {
+         *prefix = iface;
+diff --git a/dlls/ole32/pointermoniker.c b/dlls/ole32/pointermoniker.c
+index 01efe30..86d9f78 100644
+--- a/dlls/ole32/pointermoniker.c
++++ b/dlls/ole32/pointermoniker.c
+@@ -69,7 +69,6 @@ static HRESULT WINAPI PointerMonikerImpl_QueryInterface(IMoniker *iface, REFIID
+     *ppvObject = 0;
+ 
+     if (IsEqualIID(&IID_IUnknown, riid) ||
+-        IsEqualIID(&IID_IPersist, riid) ||
+         IsEqualIID(&IID_IPersistStream, riid) ||
+         IsEqualIID(&IID_IMoniker, riid) ||
+         IsEqualGUID(&CLSID_PointerMoniker, riid))
+diff --git a/dlls/ole32/tests/moniker.c b/dlls/ole32/tests/moniker.c
+index 098b014..54aba1a 100644
+--- a/dlls/ole32/tests/moniker.c
++++ b/dlls/ole32/tests/moniker.c
+@@ -1243,7 +1243,6 @@ static void test_MkParseDisplayName(void)
+     eaten = 0xdeadbeef;
+     pmk = (IMoniker *)0xdeadbeef;
+     hr = MkParseDisplayName(pbc, wszNonExistentProgId, &eaten, &pmk);
+-    todo_wine
+     ok(hr == MK_E_SYNTAX, "Unexpected hr %#lx.\n", hr);
+     ok(eaten == 0, "Processed character count should have been 0 instead of %lu\n", eaten);
+     ok(pmk == NULL, "Output moniker pointer should have been NULL instead of %p\n", pmk);
+@@ -1253,7 +1252,6 @@ static void test_MkParseDisplayName(void)
+     eaten = 0xdeadbeef;
+     pmk = (IMoniker *)0xdeadbeef;
+     hr = MkParseDisplayName(pbc, wszDisplayNameClsid, &eaten, &pmk);
+-    todo_wine
+     ok(hr == MK_E_SYNTAX, "Unexpected hr %#lx.\n", hr);
+     ok(eaten == 0, "Processed character count should have been 0 instead of %lu\n", eaten);
+     ok(pmk == NULL, "Output moniker pointer should have been NULL instead of %p\n", pmk);
+@@ -1329,7 +1327,6 @@ static void test_MkParseDisplayName(void)
+     eaten = 0xdeadbeef;
+     pmk = (IMoniker *)0xdeadbeef;
+     hr = MkParseDisplayName(pbc, wszDisplayNameProgIdFail, &eaten, &pmk);
+-    todo_wine
+     ok(hr == MK_E_SYNTAX, "Unexpected hr %#lx.\n", hr);
+     ok(eaten == 0, "Processed character count should have been 0 instead of %lu\n", eaten);
+     ok(pmk == NULL, "Output moniker pointer should have been NULL instead of %p\n", pmk);
+@@ -1924,7 +1921,6 @@ static void test_class_moniker(void)
+     {
+         eaten = 0xdeadbeef;
+         hr = MkParseDisplayName(bindctx, tests[i].name, &eaten, &moniker);
+-        todo_wine_if(i == 5)
+         ok(hr == tests[i].hr, "%u: unexpected hr %#lx.\n", i, hr);
+         ok(eaten == tests[i].eaten, "%u: unexpected eaten length %lu, expected %lu.\n", i, eaten, tests[i].eaten);
+         if (SUCCEEDED(hr))
+@@ -2099,7 +2095,6 @@ static void test_class_moniker(void)
+     ok(!enummoniker, "Unexpected pointer.\n");
+ 
+     hr = IMoniker_Enum(moniker, FALSE, NULL);
+-    todo_wine
+     ok(hr == E_INVALIDARG, "Unexpected hr %#lx.\n", hr);
+ 
+     IBindCtx_Release(bindctx);
+@@ -2221,7 +2216,6 @@ static void test_file_moniker(WCHAR* path)
+     ok(!enummoniker, "Unexpected pointer.\n");
+ 
+     hr = IMoniker_Enum(moniker1, FALSE, NULL);
+-    todo_wine
+     ok(hr == E_INVALIDARG, "Unexpected hr %#lx.\n", hr);
+ 
+     IBindCtx_Release(bind_ctx);
+@@ -2310,7 +2304,6 @@ static void test_file_monikers(void)
+     ok(hr == S_OK, "Failed to create a moniker, hr %#lx.\n", hr);
+ 
+     check_interface(moniker, &IID_IMoniker, TRUE);
+-    todo_wine
+     check_interface(moniker, &IID_IPersist, FALSE);
+     check_interface(moniker, &IID_IPersistStream, TRUE);
+     check_interface(moniker, &CLSID_FileMoniker, TRUE);
+@@ -2705,7 +2698,6 @@ static void test_item_moniker(void)
+     ok(!enummoniker, "Unexpected pointer.\n");
+ 
+     hr = IMoniker_Enum(moniker, FALSE, NULL);
+-    todo_wine
+     ok(hr == E_INVALIDARG, "Unexpected hr %#lx.\n", hr);
+ 
+     hr = IMoniker_IsEqual(moniker, NULL);
+@@ -2807,7 +2799,6 @@ static void test_item_moniker(void)
+ 
+     moniker3 = (void *)0xdeadbeef;
+     hr = IMoniker_CommonPrefixWith(moniker, moniker2, &moniker3);
+-    todo_wine
+ {
+     ok(hr == MK_E_NOPREFIX, "Unexpected hr %#lx.\n", hr);
+     ok(!moniker3, "Unexpected object.\n");
+@@ -2870,7 +2861,6 @@ static void test_anti_moniker(void)
+     ok_ole_success(hr, CreateAntiMoniker);
+ 
+     check_interface(moniker, &IID_IMoniker, TRUE);
+-    todo_wine
+     check_interface(moniker, &IID_IPersist, FALSE);
+     check_interface(moniker, &IID_IPersistStream, TRUE);
+     check_interface(moniker, &CLSID_AntiMoniker, TRUE);
+@@ -3225,7 +3215,6 @@ static void test_generic_composite_moniker(void)
+     ok(hr == S_OK, "Failed to create a moniker, hr %#lx.\n", hr);
+ 
+     check_interface(moniker, &IID_IMoniker, TRUE);
+-    todo_wine
+     check_interface(moniker, &IID_IPersist, FALSE);
+     check_interface(moniker, &IID_IPersistStream, TRUE);
+     check_interface(moniker, &IID_IROTData, TRUE);
+@@ -3237,7 +3226,6 @@ static void test_generic_composite_moniker(void)
+ 
+     /* Generic composite is special, as it does not addref in this case. */
+     hr = IMoniker_QueryInterface(moniker, &CLSID_CompositeMoniker, (void **)&unknown);
+-    todo_wine
+     ok(hr == S_OK, "Unexpected hr %#lx.\n", hr);
+     if (SUCCEEDED(hr))
+         ok(unknown == (IUnknown *)moniker, "Unexpected interface.\n");
+@@ -3480,7 +3468,6 @@ static void test_generic_composite_moniker(void)
+     IMoniker_Release(moniker3);
+ 
+     hr = IMoniker_CommonPrefixWith(moniker2, moniker, &moniker3);
+-    todo_wine
+     ok(hr == MK_S_ME, "Unexpected hr %#lx.\n", hr);
+     if (SUCCEEDED(hr))
+     {
+@@ -3843,7 +3830,6 @@ static void test_pointer_moniker(void)
+     ok(hr == S_OK, "Unexpected hr %#lx.\n", hr);
+ 
+     check_interface(moniker, &IID_IMoniker, TRUE);
+-    todo_wine
+     check_interface(moniker, &IID_IPersist, FALSE);
+     check_interface(moniker, &IID_IPersistStream, TRUE);
+     check_interface(moniker, &CLSID_PointerMoniker, TRUE);
+@@ -4509,10 +4495,8 @@ static void test_MonikerCommonPrefixWith(void)
+ 
+     moniker = (void *)0xdeadbeef;
+     hr = MonikerCommonPrefixWith(NULL, NULL, &moniker);
+-todo_wine {
+     ok(hr == MK_E_NOPREFIX, "Unexpected hr %#lx.\n", hr);
+     ok(!moniker, "Unexpected pointer.\n");
+-}
+     if (hr == E_NOTIMPL)
+         return;
+ 

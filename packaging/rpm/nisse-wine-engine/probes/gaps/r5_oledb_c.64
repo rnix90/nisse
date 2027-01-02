@@ -1,0 +1,10 @@
+IDataConvert: create 00000000
+IDataConvert: numeric r8 1e30: 80040e57 status 6 len 0 prec 204 scale 204 sign 204 val cccccccccccccccccccccccccccccccc
+IDataConvert: numeric r8 1e300: 80040e57 status 6 len 0 prec 204 scale 204 sign 204 val cccccccccccccccccccccccccccccccc
+IDataConvert: numeric bstr text: 80040e21 status 2 len 13 prec 0 scale 0 sign 0 val 00000000000000000000000000000000
+IDataConvert: numeric variant null: 00000000 status 3 len 1234 prec 204 scale 204 sign 204 val cccccccccccccccccccccccccccccccc
+IDataConvert: numeric r8 -12.75: 00000000 status 0 len 13 prec 10 scale 1 sign 0 val 7f000000000000000000000000000000
+IDataConvert: numeric i8 low: 00000000 status 0 len 13 prec 19 scale 0 sign 0 val ffffffffffffff7f0000000000000000
+IDataConvert: numeric i8 low, small precision: 80040e57 status 6 len 13 prec 19 scale 0 sign 0 val ffffffffffffff7f0000000000000000
+IDataConvert: numeric bstr 28 digits: 00000000 status 0 len 13 prec 30 scale 2 sign 1 val 780a3f4eeee073c3f60fe98e01000000
+IDataConvert: numeric bstr empty: 80070057 status 2 len 13 prec 0 scale 0 sign 0 val 00000000000000000000000000000000

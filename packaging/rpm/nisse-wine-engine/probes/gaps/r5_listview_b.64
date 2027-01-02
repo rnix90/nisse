@@ -1,0 +1,14 @@
+WM_ERASEBKGND: double buffered solid reply=1
+WM_ERASEBKGND: double buffered solid pixel(5,5)=0000FF
+WM_ERASEBKGND: clip rectangle reply=1
+WM_ERASEBKGND: clip rectangle inside pixel(15,15)=0000FF
+WM_ERASEBKGND: clip rectangle outside pixel(5,5)=FFFFFF
+WM_ERASEBKGND: clip rectangle far outside pixel(50,50)=FFFFFF
+WM_ERASEBKGND: two rectangles reply=1
+WM_ERASEBKGND: two rectangles first pixel(5,5)=0000FF
+WM_ERASEBKGND: two rectangles gap pixel(20,20)=FFFFFF
+WM_ERASEBKGND: two rectangles second pixel(35,35)=0000FF
+WM_ERASEBKGND: tiled bitmap reply=1
+WM_ERASEBKGND: tiled bitmap pixel(5,5)=0000FF
+WM_PRINT: client and erase background pixel(5,5)=0000FF
+WM_PRINT: client only pixel(5,5)=00FF00

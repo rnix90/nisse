@@ -1,0 +1,307 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: advapi32: Each event log has a handle of its own, and wrong handles and flags are refused.
+
+There are still no records to read.
+
+Test: probes/gaps/r5_eventlog_c.c, with the answers of Windows.
+---
+diff --git a/dlls/advapi32/eventlog.c b/dlls/advapi32/eventlog.c
+index 549e0e9..8f89747 100644
+--- a/dlls/advapi32/eventlog.c
++++ b/dlls/advapi32/eventlog.c
+@@ -38,6 +38,85 @@
+ WINE_DEFAULT_DEBUG_CHANNEL(advapi);
+ WINE_DECLARE_DEBUG_CHANNEL(eventlog);
+ 
++/* Handles of the open and register functions: each call gets its own,
++ * and a handle that is not open (or already closed) is an invalid handle */
++struct eventlog_handle
++{
++    struct eventlog_handle *next;
++};
++
++static CRITICAL_SECTION eventlog_handles_cs;
++
++static CRITICAL_SECTION_DEBUG eventlog_handles_cs_debug =
++{
++    0, 0, &eventlog_handles_cs,
++    { &eventlog_handles_cs_debug.ProcessLocksList, &eventlog_handles_cs_debug.ProcessLocksList },
++      0, 0, { (ULONG_PTR)(__FILE__ ": eventlog_handles_cs") }
++};
++static CRITICAL_SECTION eventlog_handles_cs = { &eventlog_handles_cs_debug, -1, 0, 0, 0, 0 };
++static struct eventlog_handle *eventlog_handles;
++
++static HANDLE eventlog_handle_open(void)
++{
++    struct eventlog_handle *handle = malloc(sizeof(*handle));
++
++    if (!handle)
++    {
++        SetLastError(ERROR_OUTOFMEMORY);
++        return NULL;
++    }
++
++    EnterCriticalSection(&eventlog_handles_cs);
++    handle->next = eventlog_handles;
++    eventlog_handles = handle;
++    LeaveCriticalSection(&eventlog_handles_cs);
++
++    return handle;
++}
++
++/* Tells whether a handle from eventlog_handle_open is still open */
++static BOOL eventlog_handle_is_open(HANDLE hEventLog)
++{
++    struct eventlog_handle *handle;
++    BOOL found = FALSE;
++
++    EnterCriticalSection(&eventlog_handles_cs);
++    for (handle = eventlog_handles; handle; handle = handle->next)
++    {
++        if (handle == hEventLog)
++        {
++            found = TRUE;
++            break;
++        }
++    }
++    LeaveCriticalSection(&eventlog_handles_cs);
++
++    return found;
++}
++
++/* Frees a handle from eventlog_handle_open; FALSE if it is not open */
++static BOOL eventlog_handle_close(HANDLE hEventLog)
++{
++    struct eventlog_handle **link;
++    BOOL found = FALSE;
++
++    EnterCriticalSection(&eventlog_handles_cs);
++    for (link = &eventlog_handles; *link; link = &(*link)->next)
++    {
++        /* Only the list entries are read, so a closed handle is never dereferenced */
++        if (*link == hEventLog)
++        {
++            *link = (*link)->next;
++            found = TRUE;
++            break;
++        }
++    }
++    LeaveCriticalSection(&eventlog_handles_cs);
++
++    if (found) free(hEventLog);
++    return found;
++}
++
+ /******************************************************************************
+  * BackupEventLogA [ADVAPI32.@]
+  *
+@@ -153,9 +232,7 @@ BOOL WINAPI ClearEventLogW( HANDLE hEventLog, LPCWSTR lpBackupFileName )
+  */
+ BOOL WINAPI CloseEventLog( HANDLE hEventLog )
+ {
+-    FIXME("(%p) stub\n", hEventLog);
+-
+-    if (!hEventLog)
++    if (!eventlog_handle_close(hEventLog))
+     {
+         SetLastError(ERROR_INVALID_HANDLE);
+         return FALSE;
+@@ -196,6 +273,12 @@ ULONG WINAPI FlushTraceW ( TRACEHANDLE hSession, LPCWSTR SessionName, PEVENT_TRA
+ BOOL WINAPI DeregisterEventSource( HANDLE hEventLog )
+ {
+     FIXME("(%p) stub\n", hEventLog);
++
++    if (!eventlog_handle_close(hEventLog))
++    {
++        SetLastError(ERROR_INVALID_HANDLE);
++        return FALSE;
++    }
+     return TRUE;
+ }
+ 
+@@ -429,7 +512,7 @@ HANDLE WINAPI OpenBackupEventLogW( LPCWSTR lpUNCServerName, LPCWSTR lpFileName )
+         return NULL;
+     }
+ 
+-    return (HANDLE)0xcafe4242;
++    return eventlog_handle_open();
+ }
+ 
+ /******************************************************************************
+@@ -482,7 +565,7 @@ HANDLE WINAPI OpenEventLogW( LPCWSTR uncname, LPCWSTR source )
+         return NULL;
+     }
+ 
+-    return (HANDLE)0xcafe4242;
++    return eventlog_handle_open();
+ }
+ 
+ /******************************************************************************
+@@ -507,11 +590,8 @@ HANDLE WINAPI OpenEventLogW( LPCWSTR uncname, LPCWSTR source )
+ BOOL WINAPI ReadEventLogA( HANDLE hEventLog, DWORD dwReadFlags, DWORD dwRecordOffset,
+     LPVOID lpBuffer, DWORD nNumberOfBytesToRead, DWORD *pnBytesRead, DWORD *pnMinNumberOfBytesNeeded )
+ {
+-    FIXME("(%p,0x%08lx,0x%08lx,%p,0x%08lx,%p,%p) stub\n", hEventLog, dwReadFlags,
+-          dwRecordOffset, lpBuffer, nNumberOfBytesToRead, pnBytesRead, pnMinNumberOfBytesNeeded);
+-
+-    SetLastError(ERROR_HANDLE_EOF);
+-    return FALSE;
++    return ReadEventLogW(hEventLog, dwReadFlags, dwRecordOffset, lpBuffer, nNumberOfBytesToRead,
++                         pnBytesRead, pnMinNumberOfBytesNeeded);
+ }
+ 
+ /******************************************************************************
+@@ -522,9 +602,34 @@ BOOL WINAPI ReadEventLogA( HANDLE hEventLog, DWORD dwReadFlags, DWORD dwRecordOf
+ BOOL WINAPI ReadEventLogW( HANDLE hEventLog, DWORD dwReadFlags, DWORD dwRecordOffset,
+     LPVOID lpBuffer, DWORD nNumberOfBytesToRead, DWORD *pnBytesRead, DWORD *pnMinNumberOfBytesNeeded )
+ {
++    DWORD mode = dwReadFlags & (EVENTLOG_SEQUENTIAL_READ | EVENTLOG_SEEK_READ);
++    DWORD direction = dwReadFlags & (EVENTLOG_FORWARDS_READ | EVENTLOG_BACKWARDS_READ);
++
+     FIXME("(%p,0x%08lx,0x%08lx,%p,0x%08lx,%p,%p) stub\n", hEventLog, dwReadFlags,
+           dwRecordOffset, lpBuffer, nNumberOfBytesToRead, pnBytesRead, pnMinNumberOfBytesNeeded);
+ 
++    if (!eventlog_handle_is_open(hEventLog))
++    {
++        SetLastError(ERROR_INVALID_HANDLE);
++        return FALSE;
++    }
++
++    /* Exactly one of sequential and seek, and exactly one direction; a seek
++     * starts at a record number, and record 0 does not exist */
++    if ((mode != EVENTLOG_SEQUENTIAL_READ && mode != EVENTLOG_SEEK_READ) ||
++        (direction != EVENTLOG_FORWARDS_READ && direction != EVENTLOG_BACKWARDS_READ) ||
++        (mode == EVENTLOG_SEEK_READ && dwRecordOffset == 0))
++    {
++        SetLastError(ERROR_INVALID_PARAMETER);
++        return FALSE;
++    }
++
++    if (!lpBuffer)
++    {
++        SetLastError(ERROR_INVALID_PARAMETER);
++        return FALSE;
++    }
++
+     SetLastError(ERROR_HANDLE_EOF);
+     return FALSE;
+ }
+@@ -567,7 +672,14 @@ HANDLE WINAPI RegisterEventSourceA( LPCSTR lpUNCServerName, LPCSTR lpSourceName
+ HANDLE WINAPI RegisterEventSourceW( LPCWSTR lpUNCServerName, LPCWSTR lpSourceName )
+ {
+     FIXME("(%s,%s): stub\n", debugstr_w(lpUNCServerName), debugstr_w(lpSourceName));
+-    return (HANDLE)0xcafe4242;
++
++    if (!lpSourceName || !lpSourceName[0])
++    {
++        SetLastError(ERROR_INVALID_PARAMETER);
++        return NULL;
++    }
++
++    return eventlog_handle_open();
+ }
+ 
+ /******************************************************************************
+diff --git a/dlls/advapi32/tests/eventlog.c b/dlls/advapi32/tests/eventlog.c
+index 5649ca3..bfbadc6 100644
+--- a/dlls/advapi32/tests/eventlog.c
++++ b/dlls/advapi32/tests/eventlog.c
+@@ -127,7 +127,6 @@ static void test_open_close(void)
+     /* Close a second time */
+     SetLastError(0xdeadbeef);
+     ret = CloseEventLog(handle);
+-    todo_wine
+     {
+     ok(!ret, "Expected failure\n");
+     ok(GetLastError() == ERROR_INVALID_HANDLE, "Expected ERROR_INVALID_HANDLE, got %ld\n", GetLastError());
+@@ -450,7 +449,6 @@ static void test_read(void)
+     ret = ReadEventLogA(NULL, EVENTLOG_SEQUENTIAL_READ | EVENTLOG_FORWARDS_READ,
+                         0, buf, sizeof(EVENTLOGRECORD), &read, &needed);
+     ok(!ret, "Expected failure\n");
+-    todo_wine
+     ok(GetLastError() == ERROR_INVALID_HANDLE, "Expected ERROR_INVALID_HANDLE, got %ld\n", GetLastError());
+     free(buf);
+ 
+@@ -468,40 +466,34 @@ static void test_read(void)
+     SetLastError(0xdeadbeef);
+     ret = ReadEventLogA(handle, 0, 0, buf, sizeof(EVENTLOGRECORD), &read, &needed);
+     ok(!ret, "Expected failure\n");
+-    todo_wine
+     ok(GetLastError() == ERROR_INVALID_PARAMETER, "Expected ERROR_INVALID_PARAMETER, got %ld\n", GetLastError());
+ 
+     SetLastError(0xdeadbeef);
+     ret = ReadEventLogA(handle, EVENTLOG_SEQUENTIAL_READ, 0, buf, sizeof(EVENTLOGRECORD), &read, &needed);
+     ok(!ret, "Expected failure\n");
+-    todo_wine
+     ok(GetLastError() == ERROR_INVALID_PARAMETER, "Expected ERROR_INVALID_PARAMETER, got %ld\n", GetLastError());
+ 
+     SetLastError(0xdeadbeef);
+     ret = ReadEventLogA(handle, EVENTLOG_SEEK_READ, 0, buf, sizeof(EVENTLOGRECORD), &read, &needed);
+     ok(!ret, "Expected failure\n");
+-    todo_wine
+     ok(GetLastError() == ERROR_INVALID_PARAMETER, "Expected ERROR_INVALID_PARAMETER, got %ld\n", GetLastError());
+ 
+     SetLastError(0xdeadbeef);
+     ret = ReadEventLogA(handle, EVENTLOG_SEQUENTIAL_READ | EVENTLOG_FORWARDS_READ | EVENTLOG_BACKWARDS_READ,
+                         0, buf, sizeof(EVENTLOGRECORD), &read, &needed);
+     ok(!ret, "Expected failure\n");
+-    todo_wine
+     ok(GetLastError() == ERROR_INVALID_PARAMETER, "Expected ERROR_INVALID_PARAMETER, got %ld\n", GetLastError());
+ 
+     SetLastError(0xdeadbeef);
+     ret = ReadEventLogA(handle, EVENTLOG_SEEK_READ | EVENTLOG_FORWARDS_READ | EVENTLOG_BACKWARDS_READ,
+                         0, buf, sizeof(EVENTLOGRECORD), &read, &needed);
+     ok(!ret, "Expected failure\n");
+-    todo_wine
+     ok(GetLastError() == ERROR_INVALID_PARAMETER, "Expected ERROR_INVALID_PARAMETER, got %ld\n", GetLastError());
+ 
+     SetLastError(0xdeadbeef);
+     ret = ReadEventLogA(handle, EVENTLOG_SEEK_READ | EVENTLOG_SEQUENTIAL_READ | EVENTLOG_FORWARDS_READ,
+                         0, buf, sizeof(EVENTLOGRECORD), &read, &needed);
+     ok(!ret, "Expected failure\n");
+-    todo_wine
+     ok(GetLastError() == ERROR_INVALID_PARAMETER, "Expected ERROR_INVALID_PARAMETER, got %ld\n", GetLastError());
+ 
+     free(buf);
+@@ -1361,7 +1353,7 @@ static void test_eventlog_start(void)
+     }
+     ok(handle != NULL, "OpenEventLogW(System) failed : %ld\n", GetLastError());
+     handle2 = OpenEventLogW(0, L"System");
+-    todo_wine ok(handle != handle2, "Expected different handle\n");
++    ok(handle != handle2, "Expected different handle\n");
+     CloseEventLog(handle2);
+ 
+     handle2 = OpenEventLogW(0, L"SYSTEM");
+@@ -1434,7 +1426,7 @@ static void test_eventlog_start(void)
+ 
+     handle = OpenEventLogA(0, "System");
+     handle2 = OpenEventLogA(0, "SYSTEM");
+-    todo_wine ok(handle != handle2, "Expected different handle\n");
++    ok(handle != handle2, "Expected different handle\n");
+     CloseEventLog(handle2);
+ 
+     ret = TRUE;
+@@ -1516,7 +1508,6 @@ static void test_eventlog_start(void)
+     SetLastError(0xdeadbeef);
+     ret = read_record(handle, EVENTLOG_SEEK_READ | EVENTLOG_BACKWARDS_READ, 0, &record, &size);
+     ok(!ret, "Expected failure\n");
+-    todo_wine
+     ok(GetLastError() == ERROR_INVALID_PARAMETER, "Expected ERROR_INVALID_PARAMETER, got %ld\n", GetLastError());
+     CloseEventLog(handle);
+ 
+@@ -1544,7 +1535,6 @@ static void test_eventlog_start(void)
+     /* bogus offset */
+     ret = read_record(handle, EVENTLOG_SEEK_READ | EVENTLOG_FORWARDS_READ, 0, &record, &size);
+     ok(!ret, "Expected failure\n");
+-    todo_wine
+     ok(GetLastError() == ERROR_INVALID_PARAMETER, "Expected ERROR_INVALID_PARAMETER, got %ld\n", GetLastError());
+ 
+     count = 0xdeadbeef;
+@@ -1584,7 +1574,6 @@ static void test_eventlog_start(void)
+     /* bogus offset */
+     ret = read_record(handle, EVENTLOG_SEEK_READ | EVENTLOG_BACKWARDS_READ, 0, &record, &size);
+     ok(!ret, "Expected failure\n");
+-    todo_wine
+     ok(GetLastError() == ERROR_INVALID_PARAMETER, "Expected ERROR_INVALID_PARAMETER, got %ld\n", GetLastError());
+ 
+     todo_wine {

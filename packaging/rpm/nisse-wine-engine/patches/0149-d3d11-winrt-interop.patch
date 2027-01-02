@@ -1,0 +1,551 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: d3d11: CreateDirect3D11DeviceFromDXGIDevice and CreateDirect3D11SurfaceFromDXGISurface.
+
+For programs that draw with Wine's own Direct3D. DXVK takes the place of this library and needs the two functions too.
+
+Test: probes/gaps/r5_interop_c.c, with the answers of Windows.
+---
+diff --git a/dlls/d3d11/Makefile.in b/dlls/d3d11/Makefile.in
+index 141445f..57154ef 100644
+--- a/dlls/d3d11/Makefile.in
++++ b/dlls/d3d11/Makefile.in
+@@ -1,6 +1,7 @@
+ MODULE    = d3d11.dll
+ IMPORTLIB = d3d11
+ IMPORTS   = dxguid uuid dxgi wined3d
++DELAYIMPORTS = combase
+ EXTRAINCL = $(VKD3D_PE_CFLAGS)
+ 
+ VER_FILEDESCRIPTION_STR = "Wine Direct3D"
+@@ -13,6 +14,7 @@ SOURCES = \
+ 	decoder.c \
+ 	device.c \
+ 	inputlayout.c \
++	interop.c \
+ 	shader.c \
+ 	state.c \
+ 	texture.c \
+diff --git a/dlls/d3d11/d3d11.spec b/dlls/d3d11/d3d11.spec
+index bb755e2..a04c7ad 100644
+--- a/dlls/d3d11/d3d11.spec
++++ b/dlls/d3d11/d3d11.spec
+@@ -1,3 +1,5 @@
++@ stdcall CreateDirect3D11DeviceFromDXGIDevice(ptr ptr)
++@ stdcall CreateDirect3D11SurfaceFromDXGISurface(ptr ptr)
+ @ stdcall D3D11CoreCreateDevice(ptr ptr long ptr long ptr)
+ @ stub D3D11CoreCreateLayeredDevice
+ @ stub D3D11CoreGetLayeredDeviceSize
+diff --git a/dlls/d3d11/interop.c b/dlls/d3d11/interop.c
+new file mode 100644
+index 0000000..230af4b
+--- /dev/null
++++ b/dlls/d3d11/interop.c
+@@ -0,0 +1,494 @@
++/*
++ * Direct3D 11
++ *
++ * Windows.Graphics.DirectX.Direct3D11 objects that wrap DXGI devices and surfaces.
++ *
++ * Copyright 2027 the nisse project
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ *
++ */
++
++#include <stdlib.h>
++
++#include "d3d11_private.h"
++
++/* Defines the WinRT IIDs; the other IIDs come from dxguid and d3d11_main.c */
++#include "initguid.h"
++#include "winstring.h"
++#include "weakreference.h"
++
++#define WIDL_using_Windows_Foundation
++#define WIDL_using_Windows_Graphics_DirectX
++#define WIDL_using_Windows_Graphics_DirectX_Direct3D11
++#include "windows.graphics.directx.direct3d11.interop.h"
++
++WINE_DEFAULT_DEBUG_CHANNEL(d3d11);
++
++/* A Windows.Graphics.DirectX.Direct3D11 object. The base IInspectable is the
++ * identity of the object; the other interface pointers are views of it.
++ * A device object has IDirect3DDevice, a surface object IDirect3DSurface. */
++struct interop_object
++{
++    IInspectable IInspectable_iface;
++    IWeakReferenceSource IWeakReferenceSource_iface;
++    IClosable IClosable_iface;
++    IDirect3DDevice IDirect3DDevice_iface;
++    IDirect3DSurface IDirect3DSurface_iface;
++    IDirect3DDxgiInterfaceAccess IDirect3DDxgiInterfaceAccess_iface;
++
++    LONG refcount;       /* strong references */
++    LONG weak_refcount;  /* weak reference objects, plus one while strong references exist */
++    BOOL is_surface;
++    IUnknown *dxgi;      /* the wrapped DXGI object; NULL once closed or destroyed */
++};
++
++/* An IWeakReference to an interop object */
++struct interop_weak_reference
++{
++    IWeakReference IWeakReference_iface;
++    LONG refcount;
++    struct interop_object *object;
++};
++
++static inline struct interop_object *impl_from_IInspectable(IInspectable *iface)
++{
++    return CONTAINING_RECORD(iface, struct interop_object, IInspectable_iface);
++}
++
++static inline struct interop_weak_reference *impl_from_IWeakReference(IWeakReference *iface)
++{
++    return CONTAINING_RECORD(iface, struct interop_weak_reference, IWeakReference_iface);
++}
++
++/* The memory of an object stays until its weak references are released too */
++static void interop_object_release_weak(struct interop_object *impl)
++{
++    if (!InterlockedDecrement(&impl->weak_refcount))
++        free(impl);
++}
++
++static HRESULT WINAPI inspectable_QueryInterface(IInspectable *iface, REFIID iid, void **out)
++{
++    struct interop_object *impl = impl_from_IInspectable(iface);
++    IUnknown *object = NULL;
++
++    TRACE("iface %p, iid %s, out %p.\n", iface, debugstr_guid(iid), out);
++
++    if (!out)
++        return E_POINTER;
++    *out = NULL;
++
++    if (IsEqualGUID(iid, &IID_IUnknown) || IsEqualGUID(iid, &IID_IInspectable))
++        object = (IUnknown *)&impl->IInspectable_iface;
++    else if (IsEqualGUID(iid, &IID_IWeakReferenceSource))
++        object = (IUnknown *)&impl->IWeakReferenceSource_iface;
++    else if (IsEqualGUID(iid, &IID_IClosable))
++        object = (IUnknown *)&impl->IClosable_iface;
++    else if (IsEqualGUID(iid, &IID_IDirect3DDxgiInterfaceAccess))
++        object = (IUnknown *)&impl->IDirect3DDxgiInterfaceAccess_iface;
++    else if (!impl->is_surface && IsEqualGUID(iid, &IID_IDirect3DDevice))
++        object = (IUnknown *)&impl->IDirect3DDevice_iface;
++    else if (impl->is_surface && IsEqualGUID(iid, &IID_IDirect3DSurface))
++        object = (IUnknown *)&impl->IDirect3DSurface_iface;
++
++    if (!object)
++        return E_NOINTERFACE;
++
++    *out = object;
++    IInspectable_AddRef(&impl->IInspectable_iface);
++    return S_OK;
++}
++
++static ULONG WINAPI inspectable_AddRef(IInspectable *iface)
++{
++    struct interop_object *impl = impl_from_IInspectable(iface);
++    ULONG ref = InterlockedIncrement(&impl->refcount);
++
++    TRACE("iface %p, refcount %lu.\n", iface, ref);
++    return ref;
++}
++
++static ULONG WINAPI inspectable_Release(IInspectable *iface)
++{
++    struct interop_object *impl = impl_from_IInspectable(iface);
++    ULONG ref = InterlockedDecrement(&impl->refcount);
++
++    TRACE("iface %p, refcount %lu.\n", iface, ref);
++
++    if (!ref)
++    {
++        if (impl->dxgi)
++            IUnknown_Release(impl->dxgi);
++        impl->dxgi = NULL;
++        interop_object_release_weak(impl);
++    }
++    return ref;
++}
++
++static HRESULT WINAPI inspectable_GetIids(IInspectable *iface, ULONG *iid_count, IID **iids)
++{
++    struct interop_object *impl = impl_from_IInspectable(iface);
++    IID *array;
++
++    TRACE("iface %p, iid_count %p, iids %p.\n", iface, iid_count, iids);
++
++    if (!iid_count || !iids)
++        return E_INVALIDARG;
++
++    /* The interfaces Windows lists besides IInspectable and IUnknown */
++    if (!(array = CoTaskMemAlloc(3 * sizeof(*array))))
++        return E_OUTOFMEMORY;
++    array[0] = impl->is_surface ? IID_IDirect3DSurface : IID_IDirect3DDevice;
++    array[1] = IID_IWeakReferenceSource;
++    array[2] = IID_IClosable;
++
++    *iid_count = 3;
++    *iids = array;
++    return S_OK;
++}
++
++static HRESULT WINAPI inspectable_GetRuntimeClassName(IInspectable *iface, HSTRING *class_name)
++{
++    struct interop_object *impl = impl_from_IInspectable(iface);
++    static const WCHAR device_name[] = L"Windows.Graphics.DirectX.Direct3D11.IDirect3DDevice";
++    static const WCHAR surface_name[] = L"Windows.Graphics.DirectX.Direct3D11.IDirect3DSurface";
++    const WCHAR *name = impl->is_surface ? surface_name : device_name;
++
++    TRACE("iface %p, class_name %p.\n", iface, class_name);
++
++    if (!class_name)
++        return E_INVALIDARG;
++    return WindowsCreateString(name, lstrlenW(name), class_name);
++}
++
++static HRESULT WINAPI inspectable_GetTrustLevel(IInspectable *iface, TrustLevel *trust_level)
++{
++    TRACE("iface %p, trust_level %p.\n", iface, trust_level);
++
++    if (!trust_level)
++        return E_INVALIDARG;
++    *trust_level = BaseTrust;
++    return S_OK;
++}
++
++static const IInspectableVtbl inspectable_vtbl =
++{
++    inspectable_QueryInterface,
++    inspectable_AddRef,
++    inspectable_Release,
++    inspectable_GetIids,
++    inspectable_GetRuntimeClassName,
++    inspectable_GetTrustLevel,
++};
++
++/* Forwards IUnknown to the base object; the interface is at iface_mem in the object */
++#define INTEROP_IUNKNOWN_METHODS(pfx, iface_type, iface_mem) \
++    static HRESULT WINAPI pfx##_QueryInterface(iface_type *iface, REFIID iid, void **out) \
++    { \
++        struct interop_object *impl = CONTAINING_RECORD(iface, struct interop_object, iface_mem); \
++        return inspectable_QueryInterface(&impl->IInspectable_iface, iid, out); \
++    } \
++    static ULONG WINAPI pfx##_AddRef(iface_type *iface) \
++    { \
++        struct interop_object *impl = CONTAINING_RECORD(iface, struct interop_object, iface_mem); \
++        return inspectable_AddRef(&impl->IInspectable_iface); \
++    } \
++    static ULONG WINAPI pfx##_Release(iface_type *iface) \
++    { \
++        struct interop_object *impl = CONTAINING_RECORD(iface, struct interop_object, iface_mem); \
++        return inspectable_Release(&impl->IInspectable_iface); \
++    }
++
++/* Forwards IInspectable to the base object too */
++#define INTEROP_IINSPECTABLE_METHODS(pfx, iface_type, iface_mem) \
++    INTEROP_IUNKNOWN_METHODS(pfx, iface_type, iface_mem) \
++    static HRESULT WINAPI pfx##_GetIids(iface_type *iface, ULONG *iid_count, IID **iids) \
++    { \
++        struct interop_object *impl = CONTAINING_RECORD(iface, struct interop_object, iface_mem); \
++        return inspectable_GetIids(&impl->IInspectable_iface, iid_count, iids); \
++    } \
++    static HRESULT WINAPI pfx##_GetRuntimeClassName(iface_type *iface, HSTRING *class_name) \
++    { \
++        struct interop_object *impl = CONTAINING_RECORD(iface, struct interop_object, iface_mem); \
++        return inspectable_GetRuntimeClassName(&impl->IInspectable_iface, class_name); \
++    } \
++    static HRESULT WINAPI pfx##_GetTrustLevel(iface_type *iface, TrustLevel *trust_level) \
++    { \
++        struct interop_object *impl = CONTAINING_RECORD(iface, struct interop_object, iface_mem); \
++        return inspectable_GetTrustLevel(&impl->IInspectable_iface, trust_level); \
++    }
++
++INTEROP_IINSPECTABLE_METHODS(device, IDirect3DDevice, IDirect3DDevice_iface)
++INTEROP_IINSPECTABLE_METHODS(surface, IDirect3DSurface, IDirect3DSurface_iface)
++INTEROP_IINSPECTABLE_METHODS(closable, IClosable, IClosable_iface)
++INTEROP_IUNKNOWN_METHODS(weak_source, IWeakReferenceSource, IWeakReferenceSource_iface)
++INTEROP_IUNKNOWN_METHODS(dxgi_access, IDirect3DDxgiInterfaceAccess, IDirect3DDxgiInterfaceAccess_iface)
++
++static HRESULT WINAPI closable_Close(IClosable *iface)
++{
++    struct interop_object *impl = CONTAINING_RECORD(iface, struct interop_object, IClosable_iface);
++    IUnknown *dxgi;
++
++    TRACE("iface %p.\n", iface);
++
++    /* Closing drops the wrapped DXGI object; the other methods then fail with RO_E_CLOSED */
++    if ((dxgi = InterlockedExchangePointer((void **)&impl->dxgi, NULL)))
++        IUnknown_Release(dxgi);
++    return S_OK;
++}
++
++static HRESULT WINAPI device_Trim(IDirect3DDevice *iface)
++{
++    struct interop_object *impl = CONTAINING_RECORD(iface, struct interop_object, IDirect3DDevice_iface);
++    IDXGIDevice3 *dxgi3;
++    HRESULT hr;
++
++    TRACE("iface %p.\n", iface);
++
++    if (!impl->dxgi)
++        return RO_E_CLOSED;
++    if (FAILED(hr = IUnknown_QueryInterface(impl->dxgi, &IID_IDXGIDevice3, (void **)&dxgi3)))
++        return hr;
++
++    IDXGIDevice3_Trim(dxgi3);
++    IDXGIDevice3_Release(dxgi3);
++    return S_OK;
++}
++
++static HRESULT WINAPI surface_get_Description(IDirect3DSurface *iface, Direct3DSurfaceDescription *desc)
++{
++    struct interop_object *impl = CONTAINING_RECORD(iface, struct interop_object, IDirect3DSurface_iface);
++    DXGI_SURFACE_DESC dxgi_desc;
++    HRESULT hr;
++
++    TRACE("iface %p, desc %p.\n", iface, desc);
++
++    if (!desc)
++        return E_POINTER;
++    if (!impl->dxgi)
++        return RO_E_CLOSED;
++    if (FAILED(hr = IDXGISurface_GetDesc((IDXGISurface *)impl->dxgi, &dxgi_desc)))
++        return hr;
++
++    /* Texture sizes are at most 16384 in Direct3D 11, so they fit the signed fields */
++    desc->Width = dxgi_desc.Width;
++    desc->Height = dxgi_desc.Height;
++    desc->Format = (DirectXPixelFormat)dxgi_desc.Format;
++    desc->MultisampleDescription.Count = dxgi_desc.SampleDesc.Count;
++    desc->MultisampleDescription.Quality = dxgi_desc.SampleDesc.Quality;
++    return S_OK;
++}
++
++static HRESULT WINAPI dxgi_access_GetInterface(IDirect3DDxgiInterfaceAccess *iface, REFIID iid, void **object)
++{
++    struct interop_object *impl = CONTAINING_RECORD(iface, struct interop_object,
++            IDirect3DDxgiInterfaceAccess_iface);
++
++    TRACE("iface %p, iid %s, object %p.\n", iface, debugstr_guid(iid), object);
++
++    if (!object)
++        return E_POINTER;
++    if (!impl->dxgi)
++        return RO_E_CLOSED;
++    return IUnknown_QueryInterface(impl->dxgi, iid, object);
++}
++
++static HRESULT WINAPI weak_reference_QueryInterface(IWeakReference *iface, REFIID iid, void **out)
++{
++    TRACE("iface %p, iid %s, out %p.\n", iface, debugstr_guid(iid), out);
++
++    if (!out)
++        return E_POINTER;
++    *out = NULL;
++
++    if (!IsEqualGUID(iid, &IID_IUnknown) && !IsEqualGUID(iid, &IID_IWeakReference))
++        return E_NOINTERFACE;
++
++    *out = iface;
++    IWeakReference_AddRef(iface);
++    return S_OK;
++}
++
++static ULONG WINAPI weak_reference_AddRef(IWeakReference *iface)
++{
++    struct interop_weak_reference *weak = impl_from_IWeakReference(iface);
++    ULONG ref = InterlockedIncrement(&weak->refcount);
++
++    TRACE("iface %p, refcount %lu.\n", iface, ref);
++    return ref;
++}
++
++static ULONG WINAPI weak_reference_Release(IWeakReference *iface)
++{
++    struct interop_weak_reference *weak = impl_from_IWeakReference(iface);
++    ULONG ref = InterlockedDecrement(&weak->refcount);
++
++    TRACE("iface %p, refcount %lu.\n", iface, ref);
++
++    if (!ref)
++    {
++        interop_object_release_weak(weak->object);
++        free(weak);
++    }
++    return ref;
++}
++
++static HRESULT WINAPI weak_reference_Resolve(IWeakReference *iface, REFIID iid, IInspectable **out)
++{
++    struct interop_weak_reference *weak = impl_from_IWeakReference(iface);
++    struct interop_object *impl = weak->object;
++    HRESULT hr;
++    LONG ref;
++
++    TRACE("iface %p, iid %s, out %p.\n", iface, debugstr_guid(iid), out);
++
++    if (!out)
++        return E_POINTER;
++    *out = NULL;
++
++    /* The object is gone once its strong references are released: the result is NULL */
++    do
++    {
++        if (!(ref = ReadNoFence(&impl->refcount)))
++            return S_OK;
++    } while (InterlockedCompareExchange(&impl->refcount, ref + 1, ref) != ref);
++
++    hr = inspectable_QueryInterface(&impl->IInspectable_iface, iid, (void **)out);
++    inspectable_Release(&impl->IInspectable_iface);
++    return hr;
++}
++
++static const IWeakReferenceVtbl weak_reference_vtbl =
++{
++    weak_reference_QueryInterface,
++    weak_reference_AddRef,
++    weak_reference_Release,
++    weak_reference_Resolve,
++};
++
++static HRESULT WINAPI weak_source_GetWeakReference(IWeakReferenceSource *iface, IWeakReference **out)
++{
++    struct interop_object *impl = CONTAINING_RECORD(iface, struct interop_object, IWeakReferenceSource_iface);
++    struct interop_weak_reference *weak;
++
++    TRACE("iface %p, out %p.\n", iface, out);
++
++    if (!out)
++        return E_POINTER;
++    *out = NULL;
++
++    if (!(weak = calloc(1, sizeof(*weak))))
++        return E_OUTOFMEMORY;
++    weak->IWeakReference_iface.lpVtbl = &weak_reference_vtbl;
++    weak->refcount = 1;
++    weak->object = impl;
++    InterlockedIncrement(&impl->weak_refcount);
++
++    *out = &weak->IWeakReference_iface;
++    return S_OK;
++}
++
++static const IWeakReferenceSourceVtbl weak_source_vtbl =
++{
++    weak_source_QueryInterface,
++    weak_source_AddRef,
++    weak_source_Release,
++    weak_source_GetWeakReference,
++};
++
++static const IClosableVtbl closable_vtbl =
++{
++    closable_QueryInterface,
++    closable_AddRef,
++    closable_Release,
++    closable_GetIids,
++    closable_GetRuntimeClassName,
++    closable_GetTrustLevel,
++    closable_Close,
++};
++
++static const IDirect3DDeviceVtbl device_vtbl =
++{
++    device_QueryInterface,
++    device_AddRef,
++    device_Release,
++    device_GetIids,
++    device_GetRuntimeClassName,
++    device_GetTrustLevel,
++    device_Trim,
++};
++
++static const IDirect3DSurfaceVtbl surface_vtbl =
++{
++    surface_QueryInterface,
++    surface_AddRef,
++    surface_Release,
++    surface_GetIids,
++    surface_GetRuntimeClassName,
++    surface_GetTrustLevel,
++    surface_get_Description,
++};
++
++static const IDirect3DDxgiInterfaceAccessVtbl dxgi_access_vtbl =
++{
++    dxgi_access_QueryInterface,
++    dxgi_access_AddRef,
++    dxgi_access_Release,
++    dxgi_access_GetInterface,
++};
++
++/* Wraps a DXGI object; the object takes its own reference to it */
++static HRESULT interop_object_create(IUnknown *dxgi, BOOL is_surface, IInspectable **out)
++{
++    struct interop_object *object;
++
++    if (!(object = calloc(1, sizeof(*object))))
++        return E_OUTOFMEMORY;
++
++    object->IInspectable_iface.lpVtbl = &inspectable_vtbl;
++    object->IWeakReferenceSource_iface.lpVtbl = &weak_source_vtbl;
++    object->IClosable_iface.lpVtbl = &closable_vtbl;
++    object->IDirect3DDevice_iface.lpVtbl = &device_vtbl;
++    object->IDirect3DSurface_iface.lpVtbl = &surface_vtbl;
++    object->IDirect3DDxgiInterfaceAccess_iface.lpVtbl = &dxgi_access_vtbl;
++    object->refcount = 1;
++    object->weak_refcount = 1;
++    object->is_surface = is_surface;
++
++    IUnknown_AddRef(dxgi);
++    object->dxgi = dxgi;
++
++    *out = &object->IInspectable_iface;
++    return S_OK;
++}
++
++HRESULT WINAPI CreateDirect3D11DeviceFromDXGIDevice(IDXGIDevice *dxgi_device, IInspectable **graphics_device)
++{
++    TRACE("dxgi_device %p, graphics_device %p.\n", dxgi_device, graphics_device);
++
++    if (!dxgi_device || !graphics_device)
++        return E_INVALIDARG;
++    return interop_object_create((IUnknown *)dxgi_device, FALSE, graphics_device);
++}
++
++HRESULT WINAPI CreateDirect3D11SurfaceFromDXGISurface(IDXGISurface *dxgi_surface, IInspectable **graphics_surface)
++{
++    TRACE("dxgi_surface %p, graphics_surface %p.\n", dxgi_surface, graphics_surface);
++
++    if (!dxgi_surface || !graphics_surface)
++        return E_INVALIDARG;
++    return interop_object_create((IUnknown *)dxgi_surface, TRUE, graphics_surface);
++}
+diff --git a/include/windows.graphics.directx.direct3d11.interop.idl b/include/windows.graphics.directx.direct3d11.interop.idl
+index 3450804..cc76228 100644
+--- a/include/windows.graphics.directx.direct3d11.interop.idl
++++ b/include/windows.graphics.directx.direct3d11.interop.idl
+@@ -23,7 +23,8 @@ import "inspectable.idl";
+ import "windows.graphics.directx.direct3d11.idl";
+ 
+ namespace Windows.Graphics.DirectX.Direct3D11 {
+-    HRESULT CreateDirect3D11DeviceFromDXGIDevice([in] IDXGIDevice* dxgiDevice, [out] IInspectable** graphicsDevice);
++    HRESULT __stdcall CreateDirect3D11DeviceFromDXGIDevice([in] IDXGIDevice* dxgiDevice, [out] IInspectable** graphicsDevice);
++    HRESULT __stdcall CreateDirect3D11SurfaceFromDXGISurface([in] IDXGISurface* dxgiSurface, [out] IInspectable** graphicsSurface);
+ 
+     [
+         uuid(A9B3D012-3DF2-4EE3-B8D1-8695F457D3C1)

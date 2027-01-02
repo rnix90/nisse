@@ -1,0 +1,9 @@
+OleLoadPicture: run mode as IPictureDisp, hr 0
+IPicture_get_KeepOriginalFormat: run mode load as IPictureDisp, keep 0
+OleLoadPicture: design mode as IPictureDisp, hr 0
+IPicture_get_KeepOriginalFormat: design mode load as IPictureDisp, keep 1
+IPicture_SelectPicture: design mode load as IPictureDisp, previous dc is null 1
+OleLoadPictureEx: run mode as IPictureDisp, hr 0
+IPicture_get_KeepOriginalFormat: run mode Ex load as IPictureDisp, keep 0
+OleLoadPicture: 1x1 gif, run mode, bit count 1, colors used 2, colors important 2
+OleLoadPicture: four color gif, run mode, bit count 4, colors used 16, colors important 16

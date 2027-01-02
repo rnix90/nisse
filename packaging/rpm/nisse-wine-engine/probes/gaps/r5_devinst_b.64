@@ -1,0 +1,18 @@
+SetupDiGetDeviceRegistryPropertyW: DEVICEDESC on a new device: failed with error 13
+SetupDiSetDeviceRegistryPropertyW: DEVICEDESC NULL size 0, value absent: failed with error 13
+SetupDiSetDeviceRegistryPropertyW: CAPABILITIES REG_DWORD: failed with error 3758096905
+SetupDiSetDeviceRegistryPropertyW: UI_NUMBER REG_DWORD: failed with error 3758096905
+SetupDiSetDeviceRegistryPropertyW: BASE_CONTAINERID REG_SZ: failed with error 3758096905
+SetupDiSetDeviceRegistryPropertyW: DEVICEDESC REG_SZ with odd size 3: succeeded
+SetupDiSetDevicePropertyW: DeviceDesc STRING with odd size 3: failed with error 13
+SetupDiSetDevicePropertyW: ConfigFlags with type INT32: failed with error 13
+SetupDiSetDevicePropertyW: ConfigFlags UINT32 with size 2: failed with error 13
+SetupDiSetDevicePropertyW: DeviceDesc EMPTY, value absent: failed with error 1168
+SetupDiSetDevicePropertyW: LocationInformation NULL, value absent: failed with error 1168
+SetupDiSetDevicePropertyW: Capabilities INT32: failed with error 5
+SetupDiSetDevicePropertyW: ClassGUID GUID with size 8: failed with error 13
+SetupDiOpenClassRegKeyExW: missing class, DIOCR_INTERFACE: failed with error 3758096926
+SetupDiOpenClassRegKeyExW: missing class, DIOCR_INSTALLER: failed with error 3758096902
+SetupDiOpenClassRegKeyExW: missing class, DIOCR_INSTALLER | DIOCR_INTERFACE: failed with error 1004
+SetupDiGetClassDescriptionExW: DISPLAY class, buffer of one character: failed with error 122
+SetupDiGetClassDescriptionExW: missing class: failed with error 3758096902

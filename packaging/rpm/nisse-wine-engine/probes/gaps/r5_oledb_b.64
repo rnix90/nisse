@@ -1,0 +1,10 @@
+IDataConvert_DataConvert: I8 -1 to UI4: hr=80040e21 status=00000005 len=4 dst=55555555
+IDataConvert_DataConvert: I8 -1 to UI2: hr=80040e21 status=00000005 len=2 dst=5555
+IDataConvert_DataConvert: I8 -1 to I1: hr=00000000 status=00000000 len=1 dst=ff
+IDataConvert_DataConvert: I8 4294967296 to I4: hr=80040e21 status=00000006 len=4 dst=55555555
+IDataConvert_DataConvert: UI8 4294967296 to I4: hr=80040e21 status=00000006 len=4 dst=55555555
+IDataConvert_DataConvert: I2 -5 to UI1: hr=80040e21 status=00000005 len=1 dst=55
+IDataConvert_DataConvert: I2 -5 to UI4: hr=80040e21 status=00000005 len=18 dst=55555555
+IDataConvert_DataConvert: I1 -1 to UI1: hr=80040e21 status=00000005 len=18 dst=55
+IDataConvert_DataConvert: UI4 2147483648 to I2: hr=80040e57 status=00000006 len=2 dst=5555
+IDataConvert_DataConvert: UI2 65535 to I2: hr=80040e21 status=00000006 len=18 dst=5555

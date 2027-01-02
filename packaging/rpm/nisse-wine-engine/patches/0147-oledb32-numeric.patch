@@ -1,0 +1,476 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: oledb32: Conversion to DBTYPE_NUMERIC, and the errors of numbers that do not fit.
+
+Fourteen types can be converted. A text of 29 to 38 digits is still too large.
+
+Test: probes/gaps/r5_oledb_b.c, probes/gaps/r5_oledb_c.c, with the answers of Windows.
+---
+diff --git a/dlls/oledb32/convert.c b/dlls/oledb32/convert.c
+index 4012065..1adac97 100644
+--- a/dlls/oledb32/convert.c
++++ b/dlls/oledb32/convert.c
+@@ -154,6 +154,92 @@ static int get_length(DBTYPE type)
+     }
+ }
+ 
++/* Integer types whose overflow rules are checked here */
++static BOOL is_integer_type(DBTYPE type)
++{
++    switch(type)
++    {
++    case DBTYPE_I1:
++    case DBTYPE_UI1:
++    case DBTYPE_I2:
++    case DBTYPE_UI2:
++    case DBTYPE_I4:
++    case DBTYPE_UI4:
++    case DBTYPE_I8:
++    case DBTYPE_UI8:
++        return TRUE;
++    default:
++        return FALSE;
++    }
++}
++
++/* Status, length and result of an integer conversion that does not fit */
++static HRESULT integer_conversion_error(DBTYPE src_type, DBTYPE dst_type, void *src,
++                                        DBSTATUS *dst_status, DBLENGTH *dst_len)
++{
++    DBLENGTH src_size = get_length(src_type);
++    DBLENGTH dst_size = get_length(dst_type);
++    BOOL dst_unsigned = dst_type == DBTYPE_UI1 || dst_type == DBTYPE_UI2 ||
++                        dst_type == DBTYPE_UI4 || dst_type == DBTYPE_UI8;
++    BOOL negative = FALSE;
++    HRESULT hr;
++
++    switch(src_type)
++    {
++    case DBTYPE_I1:  negative = *(signed char *)src < 0; break;
++    case DBTYPE_I2:  negative = *(signed short *)src < 0; break;
++    case DBTYPE_I4:  negative = *(signed int *)src < 0; break;
++    case DBTYPE_I8:  negative = *(LONGLONG *)src < 0; break;
++    default: break;
++    }
++
++    if(negative && dst_unsigned)
++    {
++        *dst_status = DBSTATUS_E_SIGNMISMATCH;
++        hr = DB_E_ERRORSOCCURRED;
++    }
++    else
++    {
++        /* Windows reports a generic error for 8-byte sources and for sources no larger than the target */
++        *dst_status = DBSTATUS_E_DATAOVERFLOW;
++        hr = (src_size == 8 || src_size <= dst_size) ? DB_E_ERRORSOCCURRED : DB_E_DATAOVERFLOW;
++    }
++
++    /* The length is set when the value is narrowed or comes from an 8-byte type */
++    if(src_size > dst_size || src_size == 8)
++        *dst_len = dst_size;
++    return hr;
++}
++
++/* Divide a 128-bit little-endian number by 10 in place */
++static void divide_by_10(DWORD limbs[4])
++{
++    ULONGLONG rem = 0;
++    int i;
++
++    for(i = 3; i >= 0; i--)
++    {
++        ULONGLONG cur = (rem << 32) | limbs[i];
++        limbs[i] = (DWORD)(cur / 10);
++        rem = cur % 10;
++    }
++}
++
++/* Multiply a 128-bit little-endian number by 10 in place; FALSE if it does not fit */
++static BOOL multiply_by_10(DWORD limbs[4])
++{
++    ULONGLONG carry = 0;
++    int i;
++
++    for(i = 0; i < 4; i++)
++    {
++        ULONGLONG cur = (ULONGLONG)limbs[i] * 10 + carry;
++        limbs[i] = (DWORD)cur;
++        carry = cur >> 32;
++    }
++    return carry == 0;
++}
++
+ static HRESULT WINAPI convert_DataConvert(IDataConvert* iface,
+                                           DBTYPE src_type, DBTYPE dst_type,
+                                           DBLENGTH src_len, DBLENGTH *dst_len,
+@@ -1185,8 +1271,130 @@ static HRESULT WINAPI convert_DataConvert(IDataConvert* iface,
+     }
+ 
+     case DBTYPE_NUMERIC:
+-        FIXME("Unimplemented conversion %04x -> DBTYPE_NUMERIC\n", src_type);
+-        return E_NOTIMPL;
++    {
++        DB_NUMERIC *num = dst;
++        DWORD limbs[4] = {0}, tmp[4];
++        DECIMAL *dec;
++        BYTE cur_scale;
++        BOOL negative;
++        int digits, i;
++        VARIANT var;
++
++        /* Make a VARIANT of the source, then take its value as DECIMAL */
++        VariantInit(&var);
++        switch(src_type)
++        {
++        case DBTYPE_I1:      V_VT(&var) = VT_I1;      V_I1(&var) = *(signed char *)src; break;
++        case DBTYPE_UI1:     V_VT(&var) = VT_UI1;     V_UI1(&var) = *(BYTE *)src; break;
++        case DBTYPE_I2:      V_VT(&var) = VT_I2;      V_I2(&var) = *(signed short *)src; break;
++        case DBTYPE_UI2:     V_VT(&var) = VT_UI2;     V_UI2(&var) = *(WORD *)src; break;
++        case DBTYPE_I4:      V_VT(&var) = VT_I4;      V_I4(&var) = *(signed int *)src; break;
++        case DBTYPE_UI4:     V_VT(&var) = VT_UI4;     V_UI4(&var) = *(DWORD *)src; break;
++        case DBTYPE_I8:      V_VT(&var) = VT_I8;      V_I8(&var) = *(LONGLONG *)src; break;
++        case DBTYPE_UI8:     V_VT(&var) = VT_UI8;     V_UI8(&var) = *(ULONGLONG *)src; break;
++        case DBTYPE_R4:      V_VT(&var) = VT_R4;      V_R4(&var) = *(FLOAT *)src; break;
++        case DBTYPE_R8:      V_VT(&var) = VT_R8;      V_R8(&var) = *(double *)src; break;
++        case DBTYPE_BOOL:
++            /* VarDecFromBool keeps the sign of TRUE (-1); VariantChangeType makes it +1 */
++            V_VT(&var) = VT_DECIMAL;
++            hr = VarDecFromBool(*(VARIANT_BOOL *)src, &V_DECIMAL(&var));
++            if(hr != S_OK) return hr;
++            break;
++        case DBTYPE_DECIMAL: V_VT(&var) = VT_DECIMAL; V_DECIMAL(&var) = *(DECIMAL *)src; break;
++        case DBTYPE_BSTR:
++            V_VT(&var) = VT_BSTR;
++            V_BSTR(&var) = SysAllocString(*(BSTR *)src ? *(BSTR *)src : L"");
++            if(!V_BSTR(&var)) return E_OUTOFMEMORY;
++            break;
++        case DBTYPE_VARIANT:
++            hr = VariantCopy(&var, (VARIANT *)src);
++            if(hr != S_OK) return hr;
++            break;
++        default:
++            FIXME("Unimplemented conversion %04x -> DBTYPE_NUMERIC\n", src_type);
++            return E_NOTIMPL;
++        }
++
++        hr = VariantChangeType(&var, &var, 0, VT_DECIMAL);
++        if(hr != S_OK)
++        {
++            VariantClear(&var);
++            if(hr == DISP_E_OVERFLOW)
++            {
++                /* Windows takes strings of up to 38 digits, a DECIMAL holds 96 bits */
++                if(src_type == DBTYPE_BSTR) FIXME("number %s is too large\n", debugstr_w(*(BSTR *)src));
++                *dst_status = DBSTATUS_E_DATAOVERFLOW;
++                *dst_len = 0;
++                return DB_E_DATAOVERFLOW;
++            }
++            if(hr == DISP_E_TYPEMISMATCH)
++            {
++                memset(num, 0, sizeof(*num));
++                *dst_status = DBSTATUS_E_CANTCONVERTVALUE;
++                *dst_len = get_length(dst_type);
++                /* an empty string has an error code of its own */
++                return src_type == DBTYPE_BSTR && !SysStringLen(*(BSTR *)src) ? E_INVALIDARG : DB_E_ERRORSOCCURRED;
++            }
++            return hr;
++        }
++
++        dec = &V_DECIMAL(&var);
++        negative = (dec->sign & DECIMAL_NEG) != 0;
++        limbs[0] = dec->Lo32;
++        limbs[1] = dec->Mid32;
++        limbs[2] = dec->Hi32;
++
++        /* Truncate toward zero to the destination scale, then raise it to that scale */
++        cur_scale = dec->scale;
++        while(cur_scale > scale)
++        {
++            divide_by_10(limbs);
++            cur_scale--;
++        }
++        while(cur_scale < scale)
++        {
++            /* FIXME: a scaled value beyond the 128 bits of DB_NUMERIC is not stored */
++            if(!multiply_by_10(limbs))
++            {
++                VariantClear(&var);
++                *dst_status = DBSTATUS_E_DATAOVERFLOW;
++                *dst_len = get_length(dst_type);
++                return DB_E_DATAOVERFLOW;
++            }
++            cur_scale++;
++        }
++        VariantClear(&var);
++
++        /* Count the decimal digits of the value */
++        for(i = 0; i < 4; i++) tmp[i] = limbs[i];
++        digits = 1;
++        divide_by_10(tmp);
++        while(tmp[0] || tmp[1] || tmp[2] || tmp[3])
++        {
++            digits++;
++            divide_by_10(tmp);
++        }
++
++        num->scale = scale;
++        num->sign = negative ? 0 : 1;
++        for(i = 0; i < 16; i++)
++            num->val[i] = (BYTE)(limbs[i / 4] >> (8 * (i % 4)));
++
++        if(digits > precision)
++        {
++            num->precision = (BYTE)digits;
++            *dst_status = DBSTATUS_E_DATAOVERFLOW;
++            hr = DB_E_DATAOVERFLOW;
++        }
++        else
++        {
++            num->precision = precision;
++            *dst_status = DBSTATUS_S_OK;
++            hr = S_OK;
++        }
++        *dst_len = get_length(dst_type);
++        return hr;
++    }
+ 
+     default:
+         FIXME("Unimplemented conversion %04x -> %04x\n", src_type, dst_type);
+@@ -1195,6 +1403,9 @@ static HRESULT WINAPI convert_DataConvert(IDataConvert* iface,
+ 
+     if(hr == DISP_E_OVERFLOW)
+     {
++        if(is_integer_type(src_type) && is_integer_type(dst_type))
++            return integer_conversion_error(src_type, dst_type, src, dst_status, dst_len);
++
+         *dst_status = DBSTATUS_E_DATAOVERFLOW;
+         *dst_len = get_length(dst_type);
+         hr = DB_E_ERRORSOCCURRED;
+diff --git a/dlls/oledb32/tests/convert.c b/dlls/oledb32/tests/convert.c
+index 2e8e4b9..4680def 100644
+--- a/dlls/oledb32/tests/convert.c
++++ b/dlls/oledb32/tests/convert.c
+@@ -355,7 +355,6 @@ static void test_converttoi1(void)
+     dst_len = dst = 0x12;
+     *(int *)src = 0x4321cafe;
+     hr = IDataConvert_DataConvert(convert, DBTYPE_I4, DBTYPE_I1, 0, &dst_len, src, &dst, sizeof(dst), 0, &dst_status, 0, 0, 0);
+-    todo_wine
+     ok(hr == DB_E_DATAOVERFLOW, "got %08lx\n", hr);
+     ok(dst_status == DBSTATUS_E_DATAOVERFLOW, "got %08lx\n", dst_status);
+     ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
+@@ -489,7 +488,6 @@ static void test_converttoi1(void)
+     hr = IDataConvert_DataConvert(convert, DBTYPE_UI1, DBTYPE_I1, 0, &dst_len, src, &dst, sizeof(dst), 0, &dst_status, 0, 0, 0);
+     ok(hr == DB_E_ERRORSOCCURRED, "got %08lx\n", hr);
+     ok(dst_status == DBSTATUS_E_DATAOVERFLOW, "got %08lx\n", dst_status);
+-    todo_wine
+     ok(broken(dst_len == sizeof(dst)) || dst_len == 0x12 /* W2K+ */, "got %Id\n", dst_len);
+     ok(dst == 0x12, "got %08x\n", dst);
+ 
+@@ -504,7 +502,6 @@ static void test_converttoi1(void)
+     dst_len = dst = 0x12;
+     *(DWORD*)src = 0xabcd1234;
+     hr = IDataConvert_DataConvert(convert, DBTYPE_UI4, DBTYPE_I1, 0, &dst_len, src, &dst, sizeof(dst), 0, &dst_status, 0, 0, 0);
+-    todo_wine
+     ok(hr == DB_E_DATAOVERFLOW, "got %08lx\n", hr);
+     ok(dst_status == DBSTATUS_E_DATAOVERFLOW, "got %08lx\n", dst_status);
+     ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
+@@ -513,7 +510,6 @@ static void test_converttoi1(void)
+     dst_len = dst = 0x12;
+     *(DWORD*)src = 0x12abcd;
+     hr = IDataConvert_DataConvert(convert, DBTYPE_UI4, DBTYPE_I1, 0, &dst_len, src, &dst, sizeof(dst), 0, &dst_status, 0, 0, 0);
+-    todo_wine
+     ok(hr == DB_E_DATAOVERFLOW, "got %08lx\n", hr);
+     ok(dst_status == DBSTATUS_E_DATAOVERFLOW, "got %08lx\n", dst_status);
+     ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
+@@ -599,7 +595,6 @@ static void test_converttoi1(void)
+     dst_len = dst = 0x12;
+     *(DWORD*)src = 0xabcd1234;
+     hr = IDataConvert_DataConvert(convert, DBTYPE_UI4, DBTYPE_UI1, 0, &dst_len, src, &dst, sizeof(dst), 0, &dst_status, 0, 0, 0);
+-    todo_wine
+     ok(hr == DB_E_DATAOVERFLOW, "got %08lx\n", hr);
+     ok(dst_status == DBSTATUS_E_DATAOVERFLOW, "got %08lx\n", dst_status);
+     ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
+@@ -608,7 +603,6 @@ static void test_converttoi1(void)
+     dst_len = dst = 0x12;
+     *(DWORD*)src = 0x12abcd;
+     hr = IDataConvert_DataConvert(convert, DBTYPE_UI4, DBTYPE_UI1, 0, &dst_len, src, &dst, sizeof(dst), 0, &dst_status, 0, 0, 0);
+-    todo_wine
+     ok(hr == DB_E_DATAOVERFLOW, "got %08lx\n", hr);
+     ok(dst_status == DBSTATUS_E_DATAOVERFLOW, "got %08lx\n", dst_status);
+     ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
+@@ -666,7 +660,6 @@ static void test_converttoi2(void)
+     dst_len = dst = 0x1234;
+     *(int *)src = 0x4321cafe;
+     hr = IDataConvert_DataConvert(convert, DBTYPE_I4, DBTYPE_I2, 0, &dst_len, src, &dst, sizeof(dst), 0, &dst_status, 0, 0, 0);
+-    todo_wine
+     ok(hr == DB_E_DATAOVERFLOW, "got %08lx\n", hr);
+     ok(dst_status == DBSTATUS_E_DATAOVERFLOW, "got %08lx\n", dst_status);
+     ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
+@@ -808,14 +801,12 @@ static void test_converttoi2(void)
+     hr = IDataConvert_DataConvert(convert, DBTYPE_UI2, DBTYPE_I2, 0, &dst_len, src, &dst, sizeof(dst), 0, &dst_status, 0, 0, 0);
+     ok(hr == DB_E_ERRORSOCCURRED, "got %08lx\n", hr);
+     ok(dst_status == DBSTATUS_E_DATAOVERFLOW, "got %08lx\n", dst_status);
+-    todo_wine
+     ok(broken(dst_len == sizeof(dst)) || dst_len == 0x1234 /* W2K+ */, "got %Id\n", dst_len);
+     ok(dst == 0x1234, "got %08x\n", dst);
+ 
+     dst_len = dst = 0x1234;
+     *(DWORD*)src = 0xabcd1234;
+     hr = IDataConvert_DataConvert(convert, DBTYPE_UI4, DBTYPE_I2, 0, &dst_len, src, &dst, sizeof(dst), 0, &dst_status, 0, 0, 0);
+-    todo_wine
+     ok(hr == DB_E_DATAOVERFLOW, "got %08lx\n", hr);
+     ok(dst_status == DBSTATUS_E_DATAOVERFLOW, "got %08lx\n", dst_status);
+     ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
+@@ -824,7 +815,6 @@ static void test_converttoi2(void)
+     dst_len = dst = 0x1234;
+     *(DWORD*)src = 0x1234abcd;
+     hr = IDataConvert_DataConvert(convert, DBTYPE_UI4, DBTYPE_I2, 0, &dst_len, src, &dst, sizeof(dst), 0, &dst_status, 0, 0, 0);
+-    todo_wine
+     ok(hr == DB_E_DATAOVERFLOW, "got %08lx\n", hr);
+     ok(dst_status == DBSTATUS_E_DATAOVERFLOW, "got %08lx\n", dst_status);
+     ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
+@@ -911,7 +901,6 @@ static void test_converttoi2(void)
+     dst_len = dst = 0x1234;
+     *(DWORD*)src = 0xabcd1234;
+     hr = IDataConvert_DataConvert(convert, DBTYPE_UI4, DBTYPE_UI2, 0, &dst_len, src, &dst, sizeof(dst), 0, &dst_status, 0, 0, 0);
+-    todo_wine
+     ok(hr == DB_E_DATAOVERFLOW, "got %08lx\n", hr);
+     ok(dst_status == DBSTATUS_E_DATAOVERFLOW, "got %08lx\n", dst_status);
+     ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
+@@ -920,7 +909,6 @@ static void test_converttoi2(void)
+     dst_len = dst = 0x1234;
+     *(DWORD*)src = 0x1234abcd;
+     hr = IDataConvert_DataConvert(convert, DBTYPE_UI4, DBTYPE_UI2, 0, &dst_len, src, &dst, sizeof(dst), 0, &dst_status, 0, 0, 0);
+-    todo_wine
+     ok(hr == DB_E_DATAOVERFLOW, "got %08lx\n", hr);
+     ok(dst_status == DBSTATUS_E_DATAOVERFLOW, "got %08lx\n", dst_status);
+     ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
+@@ -1129,7 +1117,6 @@ static void test_converttoi4(void)
+     hr = IDataConvert_DataConvert(convert, DBTYPE_UI4, DBTYPE_I4, 0, &dst_len, src, &i4, sizeof(i4), 0, &dst_status, 0, 0, 0);
+     ok(hr == DB_E_ERRORSOCCURRED, "got %08lx\n", hr);
+     ok(dst_status == DBSTATUS_E_DATAOVERFLOW, "got %08lx\n", dst_status);
+-    todo_wine
+     ok(broken(dst_len == sizeof(i4)) || dst_len == 0x1234 /* W2K+ */, "got %Id\n", dst_len);
+     ok(i4 == 0x12345678, "got %08x\n", i4);
+ 
+@@ -2842,9 +2829,7 @@ static void test_converttoui4(void)
+     dst_len = 0x1234;
+     hr = IDataConvert_DataConvert(convert, DBTYPE_I2, DBTYPE_UI4, 0, &dst_len, src, &dst, sizeof(dst), 0, &dst_status, 0, 0, 0);
+     ok(hr == DB_E_ERRORSOCCURRED, "got %08lx\n", hr);
+-    todo_wine
+     ok(dst_status == DBSTATUS_E_SIGNMISMATCH, "got %08lx\n", dst_status);
+-    todo_wine
+     ok(broken(dst_len == sizeof(dst)) || dst_len == 0x1234 /* W2K+ */, "got %Id\n", dst_len);
+     ok(dst == 0x12345678, "got %08lx\n", dst);
+ 
+@@ -3081,9 +3066,7 @@ static void test_converttoui8(void)
+     dst_len = 0x1234;
+     hr = IDataConvert_DataConvert(convert, DBTYPE_I4, DBTYPE_UI8, 0, &dst_len, src, &dst, sizeof(dst), 0, &dst_status, 0, 0, 0);
+     ok(hr == DB_E_ERRORSOCCURRED, "got %08lx\n", hr);
+-    todo_wine
+     ok(dst_status == DBSTATUS_E_SIGNMISMATCH, "got %08lx\n", dst_status);
+-    todo_wine
+     ok(dst_len == 0x1234, "got %Id\n", dst_len);
+     ok(dst.QuadPart == 0xcc, "got %d\n", (int)dst.QuadPart);
+ 
+@@ -4102,40 +4085,40 @@ static void test_converttonumeric(void)
+     dst.scale = 30;
+     memset(dst.val, 0xfe, sizeof(dst.val));
+     hr = IDataConvert_DataConvert(convert, DBTYPE_I4, DBTYPE_NUMERIC, 0, &dst_len, &i, &dst, sizeof(dst), 0, &dst_status, 10, 0, 0);
+-    todo_wine ok(hr == S_OK, "got %08lx\n", hr);
+-    todo_wine ok(dst_status == DBSTATUS_S_OK, "got %08lx\n", dst_status);
+-    todo_wine ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
+-    todo_wine test_numeric_val(&dst, &result1);
++    ok(hr == S_OK, "got %08lx\n", hr);
++    ok(dst_status == DBSTATUS_S_OK, "got %08lx\n", dst_status);
++    ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
++    test_numeric_val(&dst, &result1);
+ 
+     i8.QuadPart = 12345;
+     dst_len = 0x1234;
+     dst.scale = 30;
+     memset(dst.val, 0xfe, sizeof(dst.val));
+     hr = IDataConvert_DataConvert(convert, DBTYPE_I8, DBTYPE_NUMERIC, sizeof(i8), &dst_len, &i8, &dst, sizeof(dst), 0, &dst_status, 10, 0, 0);
+-    todo_wine ok(hr == S_OK, "got %08lx\n", hr);
+-    todo_wine ok(dst_status == DBSTATUS_S_OK, "got %08lx\n", dst_status);
+-    todo_wine ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
+-    todo_wine test_numeric_val(&dst, &result2);
++    ok(hr == S_OK, "got %08lx\n", hr);
++    ok(dst_status == DBSTATUS_S_OK, "got %08lx\n", dst_status);
++    ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
++    test_numeric_val(&dst, &result2);
+ 
+     dst_len = 0x1234;
+     dst.scale = 30;
+     dst.sign = 1;
+     memset(dst.val, 0xfe, sizeof(dst.val));
+     hr = IDataConvert_DataConvert(convert, DBTYPE_BOOL, DBTYPE_NUMERIC, sizeof(boolean), &dst_len, &boolean, &dst, sizeof(dst), 0, &dst_status, 10, 0, 0);
+-    todo_wine ok(hr == S_OK, "got %08lx\n", hr);
+-    todo_wine ok(dst_status == DBSTATUS_S_OK, "got %08lx\n", dst_status);
+-    todo_wine ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
+-    todo_wine test_numeric_val(&dst, &result3);
++    ok(hr == S_OK, "got %08lx\n", hr);
++    ok(dst_status == DBSTATUS_S_OK, "got %08lx\n", dst_status);
++    ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
++    test_numeric_val(&dst, &result3);
+ 
+     dst_len = 0x1234;
+     dst.scale = 30;
+     dst.sign = 0;
+     memset(dst.val, 0xfe, sizeof(dst.val));
+     hr = IDataConvert_DataConvert(convert, DBTYPE_R4, DBTYPE_NUMERIC, sizeof(fvalue), &dst_len, &fvalue, &dst, sizeof(dst), 0, &dst_status, 10, 0, 0);
+-    todo_wine ok(hr == S_OK, "got %08lx\n", hr);
+-    todo_wine ok(dst_status == DBSTATUS_S_OK, "got %08lx\n", dst_status);
+-    todo_wine ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
+-    todo_wine test_numeric_val(&dst, &result4);
++    ok(hr == S_OK, "got %08lx\n", hr);
++    ok(dst_status == DBSTATUS_S_OK, "got %08lx\n", dst_status);
++    ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
++    test_numeric_val(&dst, &result4);
+ 
+     dst_len = 0x1234;
+     dst.scale = 30;
+@@ -4151,10 +4134,10 @@ static void test_converttonumeric(void)
+     dst.sign = 0;
+     memset(dst.val, 0xfe, sizeof(dst.val));
+     hr = IDataConvert_DataConvert(convert, DBTYPE_WSTR, DBTYPE_NUMERIC, sizeof(strW), &dst_len, strW, &dst, sizeof(dst), 0, &dst_status, 10, 0, 0);
+-    todo_wine ok(hr == S_OK, "got %08lx\n", hr);
+-    todo_wine ok(dst_status == DBSTATUS_S_OK, "got %08lx\n", dst_status);
+-    todo_wine ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
+-    todo_wine test_numeric_val(&dst, &result5);
++    ok(hr == S_OK, "got %08lx\n", hr);
++    ok(dst_status == DBSTATUS_S_OK, "got %08lx\n", dst_status);
++    ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
++    test_numeric_val(&dst, &result5);
+ 
+     bstr = SysAllocString(strW);
+     dst_status = 0;
+@@ -4163,10 +4146,10 @@ static void test_converttonumeric(void)
+     dst_len = sizeof(strW);
+     memset(dst.val, 0xfe, sizeof(dst.val));
+     hr = IDataConvert_DataConvert(convert, DBTYPE_BSTR, DBTYPE_NUMERIC, 0, &dst_len, &bstr, &dst, sizeof(dst), 0, &dst_status, 10, 0, 0);
+-    todo_wine ok(hr == S_OK, "got %08lx\n", hr);
+-    todo_wine ok(dst_status == DBSTATUS_S_OK, "got %08lx\n", dst_status);
+-    todo_wine ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
+-    todo_wine test_numeric_val(&dst, &result5);
++    ok(hr == S_OK, "got %08lx\n", hr);
++    ok(dst_status == DBSTATUS_S_OK, "got %08lx\n", dst_status);
++    ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
++    test_numeric_val(&dst, &result5);
+     SysFreeString(bstr);
+ 
+     bstr = SysAllocString(largeW);
+@@ -4176,10 +4159,10 @@ static void test_converttonumeric(void)
+     dst_len = sizeof(largeW);
+     memset(dst.val, 0xfe, sizeof(dst.val));
+     hr = IDataConvert_DataConvert(convert, DBTYPE_BSTR, DBTYPE_NUMERIC, 0, &dst_len, &bstr, &dst, sizeof(dst), 0, &dst_status, 10, 0, 0);
+-    todo_wine ok(hr == S_OK, "got %08lx\n", hr);
+-    todo_wine ok(dst_status == DBSTATUS_S_OK, "got %08lx\n", dst_status);
+-    todo_wine ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
+-    todo_wine test_numeric_val(&dst, &result6);
++    ok(hr == S_OK, "got %08lx\n", hr);
++    ok(dst_status == DBSTATUS_S_OK, "got %08lx\n", dst_status);
++    ok(dst_len == sizeof(dst), "got %Id\n", dst_len);
++    test_numeric_val(&dst, &result6);
+     SysFreeString(bstr);
+ }
+ 

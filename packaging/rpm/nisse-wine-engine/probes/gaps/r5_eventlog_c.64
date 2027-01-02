@@ -1,0 +1,7 @@
+ReadEventLogA: closed handle succeeds 0, error 6
+DeregisterEventSource: first call succeeds 1
+DeregisterEventSource: second call succeeds 0, error 6
+CloseEventLog: source handle succeeds 1
+DeregisterEventSource: log handle succeeds 1
+ReadEventLogA: null buffer succeeds 0, error 87
+RegisterEventSourceA: null source name gives handle 0

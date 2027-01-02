@@ -1,0 +1,104 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: iertutil, urlmon: CoInternetParseIUri checks its flags and its buffer.
+
+All 32 flags were measured for each action.
+
+Test: probes/gaps/r5_uri_b.c, with the answers of Windows.
+---
+diff --git a/dlls/iertutil/uri.c b/dlls/iertutil/uri.c
+index 75f8835..99ab2fe 100644
+--- a/dlls/iertutil/uri.c
++++ b/dlls/iertutil/uri.c
+@@ -7195,6 +7195,32 @@ HRESULT WINAPI PrivateCoInternetCombineIUri(IUri *pBaseUri, IUri *pRelativeUri,
+     return combine_uri(base, relative, dwCombineFlags, ppCombinedUri, dwReserved);
+ }
+ 
++/* Checks dwFlags for a parse action the way Windows does: PARSE_CANONICALIZE
++ * takes only the URL_UNESCAPE and URL_ESCAPE_* bits listed here, and URL_UNESCAPE
++ * does not go with URL_FILE_USE_PATHURL; the other actions listed take no flags. */
++static BOOL parse_flags_valid(PARSEACTION ParseAction, DWORD dwFlags)
++{
++    switch (ParseAction)
++    {
++    case PARSE_CANONICALIZE:
++        if (dwFlags & ~(URL_UNESCAPE | URL_ESCAPE_UNSAFE | URL_ESCAPE_SPACES_ONLY |
++                        URL_ESCAPE_PERCENT | URL_DONT_SIMPLIFY | URL_FILE_USE_PATHURL))
++            return FALSE;
++        return !((dwFlags & URL_UNESCAPE) && (dwFlags & URL_FILE_USE_PATHURL));
++    case PARSE_FRIENDLY:
++    case PARSE_ROOTDOCUMENT:
++    case PARSE_DOCUMENT:
++    case PARSE_SCHEMA:
++    case PARSE_SITE:
++    case PARSE_DOMAIN:
++    case PARSE_LOCATION:
++    case PARSE_ANCHOR:
++        return dwFlags == 0;
++    default:
++        return TRUE;
++    }
++}
++
+ /***********************************************************************
+  *           PrivateCoInternetParseIUri (iertutil.@)
+  */
+@@ -7217,6 +7243,19 @@ HRESULT WINAPI PrivateCoInternetParseIUri(IUri *pIUri, PARSEACTION ParseAction,
+         return E_INVALIDARG;
+     }
+ 
++    if (!cchResult)
++    {
++        *pcchResult = 0;
++        return E_INVALIDARG;
++    }
++
++    if (!parse_flags_valid(ParseAction, dwFlags))
++    {
++        pwzResult[0] = 0;
++        *pcchResult = 0;
++        return E_INVALIDARG;
++    }
++
+     if (!(uri = get_uri_obj(pIUri)))
+     {
+         *pcchResult = 0;
+diff --git a/dlls/urlmon/tests/uri.c b/dlls/urlmon/tests/uri.c
+index 205f4f6..1435686 100644
+--- a/dlls/urlmon/tests/uri.c
++++ b/dlls/urlmon/tests/uri.c
+@@ -11871,11 +11871,9 @@ static void test_CoInternetParseIUri(void) {
+                 DWORD expected_len = test.insufficient_buffer_ok ? 0 : lstrlenA(test.property);
+                 /* test result_len calculation with insufficient buffer. */
+                 hr = pCoInternetParseIUri(uri, test.action, test.flags, short_result, 1, &result_len, 0);
+-                todo_wine_if(test.insufficient_buffer_ok)
+                 ok(hr == expected_hr,
+                     "Error: CoInternetParseIUri returned 0x%08lx, expected 0x%08lx on uri_parse_tests[%ld].\n",
+                     hr, expected_hr, i);
+-                todo_wine_if(test.insufficient_buffer_ok)
+                 ok((expected_len == result_len || broken(0 == result_len) /* <= win10 v1507 */) ||
+                     (test.property2 && lstrlenA(test.property2) == result_len),
+                     "Error: Expected %lu, but got %ld instead on uri_parse_tests[%ld] - %s.\n",
+diff --git a/dlls/urlmon/uri.c b/dlls/urlmon/uri.c
+index 8051c61..14c776d 100644
+--- a/dlls/urlmon/uri.c
++++ b/dlls/urlmon/uri.c
+@@ -323,5 +323,18 @@ HRESULT WINAPI CoInternetParseIUri(IUri *pIUri, PARSEACTION ParseAction, DWORD d
+         if(SUCCEEDED(hr)) return hr;
+     }
+ 
+-    return PrivateCoInternetParseIUri(pIUri, ParseAction, dwFlags, pwzResult, cchResult, pcchResult, dwReserved);
++    hr = PrivateCoInternetParseIUri(pIUri, ParseAction, dwFlags, pwzResult, cchResult, pcchResult, dwReserved);
++
++    /* Windows gives S_OK and an empty result when URL_UNESCAPE is set without
++     * URL_ESCAPE_UNSAFE, URL_ESCAPE_SPACES_ONLY or URL_ESCAPE_PERCENT and the
++     * result does not fit the buffer. */
++    if(hr == HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER) && ParseAction == PARSE_CANONICALIZE &&
++       (dwFlags & URL_UNESCAPE) &&
++       !(dwFlags & (URL_ESCAPE_UNSAFE | URL_ESCAPE_SPACES_ONLY | URL_ESCAPE_PERCENT))) {
++        pwzResult[0] = 0;
++        *pcchResult = 0;
++        return S_OK;
++    }
++
++    return hr;
+ }

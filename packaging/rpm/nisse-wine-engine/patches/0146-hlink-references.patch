@@ -1,0 +1,246 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: hlink: Absolute and relative references.
+
+A relative target is put together with the folder of its site, network paths count as absolute, and a reference that does not exist is an error.
+
+Test: probes/gaps/r5_hlink_b.c, with the answers of Windows.
+---
+diff --git a/dlls/hlink/link.c b/dlls/hlink/link.c
+index 8c7b06f..30b6e22 100644
+--- a/dlls/hlink/link.c
++++ b/dlls/hlink/link.c
+@@ -76,6 +76,76 @@ static inline HlinkImpl* impl_from_IDataObject( IDataObject* iface)
+     return CONTAINING_RECORD(iface, HlinkImpl, IDataObject_iface);
+ }
+ 
++/* Whether the moniker is a system moniker, such as a file or URL moniker */
++static BOOL is_system_moniker(IMoniker *moniker)
++{
++    DWORD mktype = MKSYS_NONE;
++
++    return moniker && IMoniker_IsSystemMoniker(moniker, &mktype) == S_OK &&
++            mktype != MKSYS_NONE;
++}
++
++/* Whether a display name is absolute: a UNC path, or a URL or drive path
++ * (a colon before any separator). A rooted path without a drive is relative. */
++static BOOL is_absolute_name(const WCHAR *name)
++{
++    const WCHAR *p;
++
++    if ((name[0] == '\\' || name[0] == '/') &&
++            (name[1] == '\\' || name[1] == '/'))
++        return TRUE;
++    for (p = name; *p && *p != ':' && *p != '\\' && *p != '/'; p++)
++        ;
++    return *p == ':';
++}
++
++/* The folder of a file site, which a relative name is resolved against; any
++ * other site moniker is used as it is */
++static HRESULT site_folder(IMoniker *site, IMoniker **folder)
++{
++    DWORD mktype = MKSYS_NONE;
++    IBindCtx *bc = NULL;
++    LPOLESTR name = NULL;
++    WCHAR *sep;
++    HRESULT hres;
++
++    if (IMoniker_IsSystemMoniker(site, &mktype) != S_OK ||
++            mktype != MKSYS_FILEMONIKER)
++    {
++        *folder = site;
++        IMoniker_AddRef(site);
++        return S_OK;
++    }
++
++    hres = CreateBindCtx(0, &bc);
++    if (SUCCEEDED(hres))
++    {
++        hres = IMoniker_GetDisplayName(site, bc, NULL, &name);
++        IBindCtx_Release(bc);
++    }
++    if (FAILED(hres))
++    {
++        *folder = NULL;
++        return hres;
++    }
++
++    sep = name + lstrlenW(name);
++    while (sep > name && *sep != '\\' && *sep != '/')
++        sep--;
++    if (sep == name)
++    {
++        CoTaskMemFree(name);
++        *folder = site;
++        IMoniker_AddRef(site);
++        return S_OK;
++    }
++
++    *sep = 0;
++    hres = CreateFileMoniker(name, folder);
++    CoTaskMemFree(name);
++    return hres;
++}
++
+ static HRESULT __GetMoniker(HlinkImpl* This, IMoniker** moniker,
+         DWORD ref_type)
+ {
+@@ -84,20 +154,15 @@ static HRESULT __GetMoniker(HlinkImpl* This, IMoniker** moniker,
+     if (ref_type == HLINKGETREF_DEFAULT)
+         ref_type = HLINKGETREF_RELATIVE;
+ 
+-    if (This->Moniker)
++    if (is_system_moniker(This->Moniker) &&
++            !(ref_type == HLINKGETREF_ABSOLUTE && This->Site && !This->absolute))
+     {
+-        DWORD mktype = MKSYS_NONE;
+-
+-        hres = IMoniker_IsSystemMoniker(This->Moniker, &mktype);
+-        if (hres == S_OK && mktype != MKSYS_NONE)
+-        {
+-            *moniker = This->Moniker;
+-            IMoniker_AddRef(*moniker);
+-            return S_OK;
+-        }
++        *moniker = This->Moniker;
++        IMoniker_AddRef(*moniker);
++        return S_OK;
+     }
+ 
+-    if (ref_type == HLINKGETREF_ABSOLUTE && This->Site)
++    if (ref_type == HLINKGETREF_ABSOLUTE && This->Site && !This->absolute)
+     {
+         IMoniker *hls_moniker;
+ 
+@@ -108,9 +173,14 @@ static HRESULT __GetMoniker(HlinkImpl* This, IMoniker** moniker,
+ 
+         if (This->Moniker)
+         {
+-            hres = IMoniker_ComposeWith(hls_moniker, This->Moniker, FALSE,
+-                    moniker);
++            IMoniker *folder;
++
++            hres = site_folder(hls_moniker, &folder);
+             IMoniker_Release(hls_moniker);
++            if (FAILED(hres))
++                return hres;
++            hres = IMoniker_ComposeWith(folder, This->Moniker, FALSE, moniker);
++            IMoniker_Release(folder);
+             return hres;
+         }
+ 
+@@ -125,6 +195,29 @@ static HRESULT __GetMoniker(HlinkImpl* This, IMoniker** moniker,
+     return S_OK;
+ }
+ 
++/* The moniker for GetStringReference and GetMonikerReference. -1 is the
++ * absolute reference: it needs an absolute name, or a site to compose a
++ * relative name with. The relative reference fails for an absolute name. */
++static HRESULT get_reference_moniker(HlinkImpl* This, IMoniker** moniker,
++        DWORD ref_type)
++{
++    if (ref_type == (DWORD)-1)
++        ref_type = HLINKGETREF_ABSOLUTE;
++
++    if (ref_type == HLINKGETREF_ABSOLUTE && !This->absolute && !This->Site)
++    {
++        *moniker = NULL;
++        return E_FAIL;
++    }
++    if (ref_type == HLINKGETREF_RELATIVE && This->absolute)
++    {
++        *moniker = NULL;
++        return E_FAIL;
++    }
++
++    return __GetMoniker(This, moniker, ref_type);
++}
++
+ static HRESULT WINAPI IHlink_fnQueryInterface(IHlink* iface, REFIID riid,
+         LPVOID *ppvObj)
+ {
+@@ -234,6 +327,7 @@ static HRESULT WINAPI IHlink_fnSetMonikerReference( IHlink* iface,
+             IMoniker_Release(This->Moniker);
+ 
+         This->Moniker = pmkTarget;
++        This->absolute = FALSE;
+         if (This->Moniker)
+         {
+             IBindCtx *pbc;
+@@ -242,7 +336,7 @@ static HRESULT WINAPI IHlink_fnSetMonikerReference( IHlink* iface,
+             CreateBindCtx( 0, &pbc);
+             IMoniker_GetDisplayName(This->Moniker, pbc, NULL, &display_name);
+             IBindCtx_Release(pbc);
+-            This->absolute = display_name && wcschr(display_name, ':');
++            This->absolute = display_name && is_absolute_name(display_name);
+             CoTaskMemFree(display_name);
+         }
+     }
+@@ -329,9 +423,20 @@ static HRESULT WINAPI IHlink_fnGetMonikerReference(IHlink* iface,
+ 
+     if (ppimkTarget)
+     {
+-        HRESULT hres = __GetMoniker(This, ppimkTarget, dwWhichRef);
++        HRESULT hres;
++
++        /* a target needs one reference kind: 0, 1, 2, or -1 for the absolute one */
++        if (dwWhichRef != -1 && dwWhichRef > HLINKGETREF_RELATIVE)
++        {
++            *ppimkTarget = NULL;
++            if (ppwzLocation)
++                *ppwzLocation = NULL;
++            return E_INVALIDARG;
++        }
++        hres = get_reference_moniker(This, ppimkTarget, dwWhichRef);
+         if (FAILED(hres))
+         {
++            *ppimkTarget = NULL;
+             if (ppwzLocation)
+                 *ppwzLocation = NULL;
+             return hres;
+@@ -351,7 +456,9 @@ static HRESULT WINAPI IHlink_fnGetStringReference (IHlink* iface,
+ 
+     TRACE("(%p) -> (%li %p %p)\n", This, dwWhichRef, ppwzTarget, ppwzLocation);
+ 
+-    if(dwWhichRef != -1 && dwWhichRef & ~(HLINKGETREF_DEFAULT | HLINKGETREF_ABSOLUTE | HLINKGETREF_RELATIVE))
++    /* a target needs one reference kind: 0, 1 or 2 (-1 is the absolute one) */
++    if(dwWhichRef != -1 && ((ppwzTarget && dwWhichRef > HLINKGETREF_RELATIVE) ||
++            (dwWhichRef & ~(HLINKGETREF_DEFAULT | HLINKGETREF_ABSOLUTE | HLINKGETREF_RELATIVE))))
+     {
+         if(ppwzTarget)
+             *ppwzTarget = NULL;
+@@ -363,9 +470,10 @@ static HRESULT WINAPI IHlink_fnGetStringReference (IHlink* iface,
+     if (ppwzTarget)
+     {
+         IMoniker* mon;
+-        HRESULT hres = __GetMoniker(This, &mon, dwWhichRef);
++        HRESULT hres = get_reference_moniker(This, &mon, dwWhichRef);
+         if (FAILED(hres))
+         {
++            *ppwzTarget = NULL;
+             if (ppwzLocation)
+                 *ppwzLocation = NULL;
+             return hres;
+diff --git a/dlls/hlink/tests/hlink.c b/dlls/hlink/tests/hlink.c
+index 3c2e8eb..3cd2b39 100644
+--- a/dlls/hlink/tests/hlink.c
++++ b/dlls/hlink/tests/hlink.c
+@@ -1577,7 +1577,7 @@ static void test_HlinkGetSetStringReference(void)
+     CoTaskMemFree(fnd_loc);
+ 
+     hres = IHlink_GetStringReference(link, -1, &fnd_tgt, NULL);
+-    todo_wine ok(hres == E_FAIL, "IHlink_GetStringReference should have failed "
++    ok(hres == E_FAIL, "IHlink_GetStringReference should have failed "
+            "with E_FAIL (0x%08lx), instead: 0x%08lx\n", E_FAIL, hres);
+     CoTaskMemFree(fnd_tgt);
+ 
+@@ -1589,7 +1589,7 @@ static void test_HlinkGetSetStringReference(void)
+     CoTaskMemFree(fnd_loc);
+ 
+     hres = IHlink_GetStringReference(link, -1, &fnd_tgt, &fnd_loc);
+-    todo_wine ok(hres == E_FAIL, "IHlink_GetStringReference should have failed "
++    ok(hres == E_FAIL, "IHlink_GetStringReference should have failed "
+            "with E_FAIL (0x%08lx), instead: 0x%08lx\n", E_FAIL, hres);
+     CoTaskMemFree(fnd_tgt);
+     CoTaskMemFree(fnd_loc);

@@ -1322,3 +1322,124 @@ needed_by = "programs of the gap fill (N-927u)"
 test = "probes/gaps/r4_misc_b.c, probes/gaps/r4_misc_c.c"
 engines = ["wine", "proton"]
 reviewed = "2027-01-02"
+
+[[patch]]
+file = "0139-riched20-open-a-file.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs with a rich text field load their documents, notes and license texts with it."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r5_richole_c.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0140-comctl32-double-buffered-list.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs that draw over a list rely on the answer."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r5_listview_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0141-oleaut32-indexed-pictures.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Visual Basic programs and Office add-ins load their icons and pictures this way."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r5_olepic_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0142-ole32-monikers.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Linked objects in documents are found through monikers."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r5_moniker_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0143-shell32-shortcut-paths.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Installers make shortcuts with short names, and those pointed into the folder of the installer."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r5_shlink_c.c, probes/gaps/r5_shlink_d.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0144-iertutil-parse-flags.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs measure an address with a short buffer first."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r5_uri_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0145-advapi32-event-log-handles.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs closed the same number twice and were told that it worked."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r5_eventlog_c.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0146-hlink-references.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Office follows its links with this library."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r5_hlink_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0147-oledb32-numeric.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs with a database store money and quantities this way."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r5_oledb_b.c, probes/gaps/r5_oledb_c.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0148-setupapi-device-properties.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Installers of devices name their devices and read the name back."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r5_devinst_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0149-d3d11-winrt-interop.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Screen capture and video in newer programs hand their graphics device over with them."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r5_interop_c.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"

@@ -1,0 +1,171 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: shell32: The path of a shortcut follows the rules of Windows.
+
+A bare name is looked up among the programs or belongs to the desktop folder, any other relative name starts at the root of the Windows drive, and a name with a variable is kept as it is. The current directory plays no part.
+
+Test: probes/gaps/r5_shlink_c.c, probes/gaps/r5_shlink_d.c, with the answers of Windows.
+---
+diff --git a/dlls/shell32/iconcache.c b/dlls/shell32/iconcache.c
+index e33245f..7f6e7d1 100644
+--- a/dlls/shell32/iconcache.c
++++ b/dlls/shell32/iconcache.c
+@@ -1142,7 +1142,15 @@ static INT stock_icon_id_to_resource_id(SHSTOCKICONID id)
+ HRESULT WINAPI SHGetStockIconInfo(SHSTOCKICONID id, UINT flags, SHSTOCKICONINFO *sii)
+ {
+     FIXME("(%d, 0x%x, %p) semi-stub\n", id, flags, sii);
+-    if ((id < 0) || (id >= SIID_MAX_ICONS) || !sii || (sii->cbSize != sizeof(SHSTOCKICONINFO))) {
++    if (!sii || (sii->cbSize != sizeof(SHSTOCKICONINFO))) {
++        return E_INVALIDARG;
++    }
++    if ((id < 0) || (id >= SIID_MAX_ICONS)) {
++        /* an unknown id gets no icon, no index and no path */
++        sii->hIcon = NULL;
++        sii->iSysImageIndex = -1;
++        sii->iIcon = -1;
++        sii->szPath[0] = 0;
+         return E_INVALIDARG;
+     }
+ 
+diff --git a/dlls/shell32/shelllink.c b/dlls/shell32/shelllink.c
+index 61d0eaa..bc32f3d 100644
+--- a/dlls/shell32/shelllink.c
++++ b/dlls/shell32/shelllink.c
+@@ -2082,6 +2082,77 @@ static BOOL ShellLink_GetVolumeInfo(LPCWSTR path, volume_info *volume)
+     return r;
+ }
+ 
++extern BOOL WINAPI PathResolveW(void *path, const WCHAR **paths, DWORD flags);
++
++/* The full path of a name as Windows stores it in a link. The current directory plays no part. */
++static BOOL get_link_path(const WCHAR *name, WCHAR *buffer)
++{
++    WCHAR path[MAX_PATH], resolved[MAX_PATH];
++    UINT len = lstrlenW(name);
++
++    if (name[0] == '%')
++    {
++        /* a name that starts with a known variable is kept as it is */
++        DWORD size = ExpandEnvironmentStringsW(name, resolved, ARRAY_SIZE(resolved));
++
++        if (size && size <= ARRAY_SIZE(resolved) && resolved[0] != '%' && len < MAX_PATH)
++        {
++            lstrcpyW(buffer, name);
++            return TRUE;
++        }
++    }
++
++    if (name[0] && name[1] == ':')
++    {
++        /* without a backslash after the drive it is still a path from the root */
++        BOOL rooted = name[2] == '\\' || name[2] == '/';
++
++        if (len + 2 > MAX_PATH) return FALSE;
++        swprintf(path, ARRAY_SIZE(path), L"%c:\\%s", name[0], name + (rooted ? 3 : 2));
++    }
++    else if (PathIsFileSpecW(name))
++    {
++        WCHAR desktop[MAX_PATH];
++
++        /* a bare name is a program in the system and PATH folders, or belongs to the desktop folder */
++        if (len >= MAX_PATH) return FALSE;
++        lstrcpyW(resolved, name);
++        if (PathResolveW(resolved, NULL, PRF_TRYPROGRAMEXTENSIONS))
++        {
++            lstrcpyW(buffer, resolved);
++            return TRUE;
++        }
++        if (FAILED(SHGetFolderPathW(NULL, CSIDL_DESKTOPDIRECTORY, NULL, SHGFP_TYPE_CURRENT, desktop)) ||
++                lstrlenW(desktop) + len + 2 > MAX_PATH)
++            return FALSE;
++        swprintf(path, ARRAY_SIZE(path), L"%s\\%s", desktop, name);
++    }
++    else if (name[0] == '\\' && name[1] == '\\')
++    {
++        if (len >= MAX_PATH) return FALSE;
++        lstrcpyW(path, name);
++    }
++    else
++    {
++        WCHAR windows[MAX_PATH];
++
++        /* any other name starts at the root of the Windows drive */
++        if (!GetWindowsDirectoryW(windows, ARRAY_SIZE(windows)) || len + 4 > MAX_PATH) return FALSE;
++        swprintf(path, ARRAY_SIZE(path), L"%c:\\%s", windows[0], name);
++    }
++
++    len = GetFullPathNameW(path, MAX_PATH, buffer, NULL);
++    if (!len || len >= MAX_PATH) return FALSE;
++
++    if (!PathFileExistsW(buffer))
++    {
++        /* no such file: try the program extensions */
++        lstrcpyW(resolved, buffer);
++        if (PathResolveW(resolved, NULL, PRF_TRYPROGRAMEXTENSIONS)) lstrcpyW(buffer, resolved);
++    }
++    return TRUE;
++}
++
+ static HRESULT WINAPI IShellLinkW_fnSetPath(IShellLinkW * iface, LPCWSTR pszFile)
+ {
+     IShellLinkImpl *This = impl_from_IShellLinkW(iface);
+@@ -2123,21 +2194,21 @@ static HRESULT WINAPI IShellLinkW_fnSetPath(IShellLinkW * iface, LPCWSTR pszFile
+     {
+         if (*pszFile == '\0')
+             *buffer = '\0';
+-        else if (!GetFullPathNameW(pszFile, MAX_PATH, buffer, NULL))
++        else if (!get_link_path(pszFile, buffer))
+         {
+             free(unquoted);
+             return E_FAIL;
+         }
+-        else if (!PathFileExistsW(buffer))
+-        {
+-            SearchPathW(NULL, pszFile, NULL, MAX_PATH, buffer, NULL);
+-        }
++
++        /* Windows keeps the drive letter in upper case */
++        if (buffer[0] && buffer[1] == ':' && buffer[0] >= 'a' && buffer[0] <= 'z')
++            buffer[0] -= 'a' - 'A';
+ 
+         len = wcslen(buffer);
+-        if (len && buffer[len - 1] == '\\')
++        if (len && buffer[len - 1] == '\\' && !PathIsRootW(buffer))
+             buffer[len - 1] = 0;
+ 
+-        This->pPidl = SHSimpleIDListFromPathW(pszFile);
++        This->pPidl = SHSimpleIDListFromPathW(*buffer == '%' ? pszFile : buffer);
+         ShellLink_GetVolumeInfo(buffer, &This->volume);
+ 
+         This->sPath = wcsdup(buffer);
+diff --git a/dlls/shell32/tests/shelllink.c b/dlls/shell32/tests/shelllink.c
+index e80a849..71342bb 100644
+--- a/dlls/shell32/tests/shelllink.c
++++ b/dlls/shell32/tests/shelllink.c
+@@ -283,7 +283,7 @@ static void test_get_set(void)
+     strcpy(buffer,"garbage");
+     r = IShellLinkA_GetPath(sl, buffer, sizeof(buffer), NULL, SLGP_RAWPATH);
+     ok(r==S_OK, "GetPath failed (0x%08lx)\n", r);
+-    todo_wine ok(!strcmp(buffer, "C:\\nonexistent\\file"),
++    ok(!strcmp(buffer, "C:\\nonexistent\\file"),
+        "case doesn't match\n");
+ 
+     r = IShellLinkA_SetPath(sl, "\"c:\\foo");
+@@ -564,8 +564,7 @@ static void check_lnk_(int line, const WCHAR* path, lnk_desc_t* desc, int todo)
+         strcpy(buffer,"garbage");
+         r = IShellLinkA_GetPath(sl, buffer, sizeof(buffer), NULL, SLGP_RAWPATH);
+         lok(SUCCEEDED(r), "GetPath failed (0x%08lx)\n", r);
+-        todo_wine_if ((todo & 0x4) != 0)
+-            lok(lstrcmpiA(buffer, desc->path)==0, "GetPath returned '%s' instead of '%s'\n",
++        lok(lstrcmpiA(buffer, desc->path)==0, "GetPath returned '%s' instead of '%s'\n",
+                 buffer, desc->path);
+     }
+     if (desc->pidl)
+@@ -1080,7 +1079,7 @@ static void test_SHGetStockIconInfo(void)
+         sii->cbSize = sizeof(SHSTOCKICONINFO);
+         hr = pSHGetStockIconInfo(i, SHGSI_ICONLOCATION, sii);
+         ok(hr == E_INVALIDARG, "%3d: got 0x%lx (expected E_INVALIDARG)\n", i, hr);
+-    todo_wine {
++    {
+         ok(sii->iSysImageIndex == -1, "%d: got iSysImageIndex %d\n", i, sii->iSysImageIndex);
+         ok(sii->iIcon == -1, "%d: got iIcon %d\n", i, sii->iIcon);
+     }

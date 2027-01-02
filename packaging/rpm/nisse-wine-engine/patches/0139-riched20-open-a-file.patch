@@ -1,0 +1,485 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: riched20: Open a file through ITextDocument.
+
+ITextDocument::Open reads text and RTF. Byte order marks win over the code page, RTF is recognized by its start, and the flags for creating, sharing and pasting do what they do on Windows.
+
+Test: probes/gaps/r5_richole_c.c, with the answers of Windows.
+---
+diff --git a/dlls/riched20/editstr.h b/dlls/riched20/editstr.h
+index 1f766a3..482e634 100644
+--- a/dlls/riched20/editstr.h
++++ b/dlls/riched20/editstr.h
+@@ -486,6 +486,7 @@ struct text_services
+     struct text_selection *text_selection;
+     struct list rangelist;
+     struct list clientsites;
++    HANDLE file; /* file kept open by ITextDocument::Open, share mode applies */
+     char spare[256]; /* for bug #12179 */
+ };
+ 
+diff --git a/dlls/riched20/richole.c b/dlls/riched20/richole.c
+index b912bc9..503d590 100644
+--- a/dlls/riched20/richole.c
++++ b/dlls/riched20/richole.c
+@@ -1616,7 +1616,10 @@ static HRESULT WINAPI ITextRange_fnGetText(ITextRange *me, BSTR *str)
+     TRACE("(%p)->(%p)\n", This, str);
+ 
+     if (!This->child.reole)
++    {
++        if (str) *str = NULL;
+         return CO_E_RELEASED;
++    }
+ 
+     if (!str)
+         return E_INVALIDARG;
+@@ -4464,12 +4467,185 @@ static HRESULT WINAPI ITextDocument2Old_fnNew(ITextDocument2Old *iface)
+     return E_NOTIMPL;
+ }
+ 
++struct open_stream
++{
++    const BYTE *data;
++    DWORD size;
++    DWORD pos;
++};
++
++/* hand the bytes of the file to the editor stream */
++static DWORD CALLBACK open_stream_callback(DWORD_PTR cookie, LPBYTE buf, LONG cb, LONG *pcb)
++{
++    struct open_stream *stream = (struct open_stream *)cookie;
++    DWORD count = stream->size - stream->pos;
++
++    if (count > (DWORD)cb)
++        count = cb;
++    memcpy(buf, stream->data + stream->pos, count);
++    stream->pos += count;
++    *pcb = count;
++    return 0;
++}
++
+ static HRESULT WINAPI ITextDocument2Old_fnOpen(ITextDocument2Old *iface, VARIANT *pVar,
+                                                LONG Flags, LONG CodePage)
+ {
+     struct text_services *services = impl_from_ITextDocument2Old(iface);
+-    FIXME("stub %p\n", services);
+-    return E_NOTIMPL;
++    DWORD access, share, disposition, size, read_size;
++    BOOL rtf = FALSE;
++    struct open_stream stream;
++    EDITSTREAM es;
++    const BYTE *text;
++    DWORD text_size;
++    BYTE *data = NULL, *wide = NULL;
++    UINT cp = CodePage;
++    int len;
++    HANDLE file;
++    HRESULT hr = S_OK;
++
++    TRACE("%p %p %#lx %ld\n", services, pVar, Flags, CodePage);
++
++    if (!pVar || V_VT(pVar) != VT_BSTR || !V_BSTR(pVar))
++        return E_INVALIDARG;
++    if (CodePage != 1200 && CodePage != CP_ACP && !IsValidCodePage(CodePage))
++        return E_INVALIDARG;
++
++    /* creation disposition; 0 means open or create */
++    switch (Flags & 0xf0)
++    {
++    case 0:
++    case tomOpenAlways:
++        disposition = OPEN_ALWAYS;
++        break;
++    case tomCreateNew:
++        disposition = CREATE_NEW;
++        break;
++    case tomCreateAlways:
++        disposition = CREATE_ALWAYS;
++        break;
++    case tomOpenExisting:
++        disposition = OPEN_EXISTING;
++        break;
++    case tomTruncateExisting:
++        disposition = TRUNCATE_EXISTING;
++        break;
++    default:
++        return E_INVALIDARG;
++    }
++
++    if ((Flags & 0x0f) > tomText)
++    {
++        FIXME("unsupported format flags %#lx\n", Flags);
++        return E_NOTIMPL;
++    }
++
++    access = (Flags & tomReadOnly) ? GENERIC_READ : GENERIC_READ | GENERIC_WRITE;
++    share = FILE_SHARE_READ | FILE_SHARE_WRITE;
++    if (Flags & tomShareDenyRead) share &= ~FILE_SHARE_READ;
++    if (Flags & tomShareDenyWrite) share &= ~FILE_SHARE_WRITE;
++
++    /* the file of the last Open is not in the way of this one */
++    if (services->file) CloseHandle(services->file);
++    services->file = NULL;
++
++    file = CreateFileW(V_BSTR(pVar), access, share, NULL, disposition, FILE_ATTRIBUTE_NORMAL, NULL);
++    if (file == INVALID_HANDLE_VALUE)
++        return HRESULT_FROM_WIN32(GetLastError());
++
++    size = GetFileSize(file, NULL);
++    if (size == INVALID_FILE_SIZE)
++    {
++        hr = HRESULT_FROM_WIN32(GetLastError());
++        goto done;
++    }
++
++    data = malloc(size ? size : 1);
++    if (!data)
++    {
++        hr = E_OUTOFMEMORY;
++        goto done;
++    }
++    if (!ReadFile(file, data, size, &read_size, NULL))
++    {
++        hr = HRESULT_FROM_WIN32(GetLastError());
++        goto done;
++    }
++    if (read_size != size)
++    {
++        hr = HRESULT_FROM_WIN32(ERROR_READ_FAULT);
++        goto done;
++    }
++
++    /* what does not begin as RTF is text, also when RTF was asked for */
++    if ((Flags & 0x0f) != tomText)
++        rtf = (size >= 5 && !memcmp(data, "{\\rtf", 5)) || (size >= 6 && !memcmp(data, "{\\urtf", 6));
++
++    if (rtf)
++    {
++        stream.data = data;
++        stream.size = size;
++    }
++    else if (size >= 2 && data[0] == 0xff && data[1] == 0xfe)
++    {
++        /* a byte order mark wins over the code page; an odd last byte is dropped */
++        stream.data = data + 2;
++        stream.size = (size - 2) & ~1;
++    }
++    else if (CodePage == 1200 && !(size >= 3 && !memcmp(data, "\xef\xbb\xbf", 3)))
++    {
++        stream.data = data;
++        stream.size = size & ~1;
++    }
++    else
++    {
++        /* other code pages: convert to UTF-16, a UTF-8 byte order mark wins */
++        text = data;
++        text_size = size;
++        if (text_size >= 3 && !memcmp(text, "\xef\xbb\xbf", 3))
++        {
++            cp = CP_UTF8;
++            text += 3;
++            text_size -= 3;
++        }
++        len = MultiByteToWideChar(cp, 0, (const char *)text, text_size, NULL, 0);
++        if (!len && text_size)
++        {
++            hr = HRESULT_FROM_WIN32(GetLastError());
++            goto done;
++        }
++        wide = malloc(len ? len * sizeof(WCHAR) : 1);
++        if (!wide)
++        {
++            hr = E_OUTOFMEMORY;
++            goto done;
++        }
++        MultiByteToWideChar(cp, 0, (const char *)text, text_size, (WCHAR *)wide, len);
++        stream.data = wide;
++        stream.size = len * sizeof(WCHAR);
++    }
++
++    stream.pos = 0;
++    es.dwCookie = (DWORD_PTR)&stream;
++    es.dwError = 0;
++    es.pfnCallback = open_stream_callback;
++    /* tomPasteFile inserts at the selection, otherwise the text is replaced */
++    editor_handle_message(services->editor, EM_STREAMIN,
++                          (rtf ? SF_RTF : SF_TEXT | SF_UNICODE) | ((Flags & tomPasteFile) ? SFF_SELECTION : 0),
++                          (LPARAM)&es, &hr);
++
++done:
++    free(wide);
++    free(data);
++    if (FAILED(hr))
++    {
++        CloseHandle(file);
++        return hr;
++    }
++    /* the document keeps the file open only with a share-deny flag, until the next Open or the release */
++    if (Flags & (tomShareDenyRead | tomShareDenyWrite)) services->file = file;
++    else CloseHandle(file);
++    return hr;
+ }
+ 
+ static HRESULT WINAPI ITextDocument2Old_fnSave(ITextDocument2Old *iface, VARIANT *pVar,
+@@ -4957,7 +5133,10 @@ static HRESULT WINAPI ITextSelection_fnGetText(ITextSelection *me, BSTR *pbstr)
+     TRACE("(%p)->(%p)\n", This, pbstr);
+ 
+     if (!This->services)
++    {
++        if (pbstr) *pbstr = NULL;
+         return CO_E_RELEASED;
++    }
+ 
+     if (!pbstr)
+         return E_INVALIDARG;
+diff --git a/dlls/riched20/tests/richole.c b/dlls/riched20/tests/richole.c
+index cf702d9..a0bc7bd 100644
+--- a/dlls/riched20/tests/richole.c
++++ b/dlls/riched20/tests/richole.c
+@@ -1189,7 +1189,7 @@ static void test_ITextDocument_Open(void)
+       touch_file(filename);
+       create_interfaces(&w, &reOle, &txtDoc, &txtSel);
+       hres = ITextDocument_Open(txtDoc, &testfile, tomConstantsSingle[i], CP_ACP);
+-      todo_wine ok(hres == S_OK, "ITextDocument_Open: Filename:test.txt Flags:0x%x Codepage:CP_ACP hres:0x%lx\n",
++      ok(hres == S_OK, "ITextDocument_Open: Filename:test.txt Flags:0x%x Codepage:CP_ACP hres:0x%lx\n",
+          tomConstantsSingle[i], hres);
+       release_interfaces(&w, &reOle, &txtDoc, &txtSel);
+       DeleteFileW(filename);
+@@ -1197,7 +1197,7 @@ static void test_ITextDocument_Open(void)
+       touch_file(filename);
+       create_interfaces(&w, &reOle, &txtDoc, &txtSel);
+       hres = ITextDocument_Open(txtDoc, &testfile, tomConstantsSingle[i], CP_UTF8);
+-      todo_wine ok(hres == S_OK, "ITextDocument_Open: Filename:test.txt Flags:0x%x Codepage:CP_UTF8 hres:0x%lx\n",
++      ok(hres == S_OK, "ITextDocument_Open: Filename:test.txt Flags:0x%x Codepage:CP_UTF8 hres:0x%lx\n",
+          tomConstantsSingle[i], hres);
+       release_interfaces(&w, &reOle, &txtDoc, &txtSel);
+       DeleteFileW(filename);
+@@ -1208,7 +1208,7 @@ static void test_ITextDocument_Open(void)
+       touch_file(filename);
+       create_interfaces(&w, &reOle, &txtDoc, &txtSel);
+       hres = ITextDocument_Open(txtDoc, &testfile, tomConstantsMulti[i], CP_ACP);
+-      todo_wine ok(hres == S_OK, "ITextDocument_Open: Filename:test.txt Flags:0x%x Codepage:CP_ACP hres:0x%lx\n",
++      ok(hres == S_OK, "ITextDocument_Open: Filename:test.txt Flags:0x%x Codepage:CP_ACP hres:0x%lx\n",
+          tomConstantsMulti[i], hres);
+       release_interfaces(&w, &reOle, &txtDoc, &txtSel);
+       DeleteFileW(filename);
+@@ -1216,7 +1216,7 @@ static void test_ITextDocument_Open(void)
+       touch_file(filename);
+       create_interfaces(&w, &reOle, &txtDoc, &txtSel);
+       hres = ITextDocument_Open(txtDoc, &testfile, tomConstantsMulti[i], CP_UTF8);
+-      todo_wine ok(hres == S_OK, "ITextDocument_Open: Filename:test.txt Flags:0x%x Codepage:CP_UTF8 hres:0x%lx\n",
++      ok(hres == S_OK, "ITextDocument_Open: Filename:test.txt Flags:0x%x Codepage:CP_UTF8 hres:0x%lx\n",
+          tomConstantsMulti[i], hres);
+       release_interfaces(&w, &reOle, &txtDoc, &txtSel);
+       DeleteFileW(filename);
+@@ -1224,74 +1224,74 @@ static void test_ITextDocument_Open(void)
+ 
+   create_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   hres = ITextDocument_Open(txtDoc, &testfile, tomCreateAlways, CP_ACP);
+-  todo_wine ok(hres == S_OK, "ITextDocument_Open should success Codepage:CP_ACP\n");
+-  todo_wine ok(is_existing_file(filename), "ITextDocument_Open should create a file\n");
++  ok(hres == S_OK, "ITextDocument_Open should success Codepage:CP_ACP\n");
++  ok(is_existing_file(filename), "ITextDocument_Open should create a file\n");
+   release_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   DeleteFileW(filename);
+ 
+   create_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   hres = ITextDocument_Open(txtDoc, &testfile, tomCreateAlways, CP_UTF8);
+-  todo_wine ok(hres == S_OK, "ITextDocument_Open should success Codepage:CP_UTF8\n");
+-  todo_wine ok(is_existing_file(filename), "ITextDocument_Open should create a file\n");
++  ok(hres == S_OK, "ITextDocument_Open should success Codepage:CP_UTF8\n");
++  ok(is_existing_file(filename), "ITextDocument_Open should create a file\n");
+   release_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   DeleteFileW(filename);
+ 
+   create_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   hres = ITextDocument_Open(txtDoc, &testfile, tomOpenAlways, CP_ACP);
+-  todo_wine ok(hres == S_OK, "ITextDocument_Open should success Codepage:CP_ACP\n");
+-  todo_wine ok(is_existing_file(filename), "ITextDocument_Open should create a file\n");
++  ok(hres == S_OK, "ITextDocument_Open should success Codepage:CP_ACP\n");
++  ok(is_existing_file(filename), "ITextDocument_Open should create a file\n");
+   release_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   DeleteFileW(filename);
+ 
+   create_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   hres = ITextDocument_Open(txtDoc, &testfile, tomOpenAlways, CP_UTF8);
+-  todo_wine ok(hres == S_OK, "ITextDocument_Open should success Codepage:CP_UTF8\n");
+-  todo_wine ok(is_existing_file(filename), "ITextDocument_Open should create a file\n");
++  ok(hres == S_OK, "ITextDocument_Open should success Codepage:CP_UTF8\n");
++  ok(is_existing_file(filename), "ITextDocument_Open should create a file\n");
+   release_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   DeleteFileW(filename);
+ 
+   create_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   hres = ITextDocument_Open(txtDoc, &testfile, tomCreateNew, CP_ACP);
+-  todo_wine ok(hres == S_OK, "ITextDocument_Open should success Codepage:CP_ACP\n");
+-  todo_wine ok(is_existing_file(filename), "ITextDocument_Open should create a file\n");
++  ok(hres == S_OK, "ITextDocument_Open should success Codepage:CP_ACP\n");
++  ok(is_existing_file(filename), "ITextDocument_Open should create a file\n");
+   release_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   DeleteFileW(filename);
+ 
+   create_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   hres = ITextDocument_Open(txtDoc, &testfile, tomCreateNew, CP_UTF8);
+-  todo_wine ok(hres == S_OK, "ITextDocument_Open should success Codepage:CP_UTF8\n");
+-  todo_wine ok(is_existing_file(filename), "ITextDocument_Open should create a file\n");
++  ok(hres == S_OK, "ITextDocument_Open should success Codepage:CP_UTF8\n");
++  ok(is_existing_file(filename), "ITextDocument_Open should create a file\n");
+   release_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   DeleteFileW(filename);
+ 
+   create_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   touch_file(filename);
+   hres = ITextDocument_Open(txtDoc, &testfile, tomCreateNew, CP_ACP);
+-  todo_wine ok(hres == HRESULT_FROM_WIN32(ERROR_FILE_EXISTS), "ITextDocument_Open should fail Codepage:CP_ACP\n");
++  ok(hres == HRESULT_FROM_WIN32(ERROR_FILE_EXISTS), "ITextDocument_Open should fail Codepage:CP_ACP\n");
+   release_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   DeleteFileW(filename);
+ 
+   create_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   touch_file(filename);
+   hres = ITextDocument_Open(txtDoc, &testfile, tomCreateNew, CP_UTF8);
+-  todo_wine ok(hres == HRESULT_FROM_WIN32(ERROR_FILE_EXISTS), "ITextDocument_Open should fail Codepage:CP_UTF8\n");
++  ok(hres == HRESULT_FROM_WIN32(ERROR_FILE_EXISTS), "ITextDocument_Open should fail Codepage:CP_UTF8\n");
+   release_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   DeleteFileW(filename);
+ 
+   create_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   hres = ITextDocument_Open(txtDoc, &testfile, tomOpenExisting, CP_ACP);
+-  todo_wine ok(hres == HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND), "ITextDocument_Open should fail Codepage:CP_ACP\n");
++  ok(hres == HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND), "ITextDocument_Open should fail Codepage:CP_ACP\n");
+   release_interfaces(&w, &reOle, &txtDoc, &txtSel);
+ 
+   create_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   hres = ITextDocument_Open(txtDoc, &testfile, tomOpenExisting, CP_UTF8);
+-  todo_wine ok(hres == HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND), "ITextDocument_Open should fail Codepage:CP_UTF8\n");
++  ok(hres == HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND), "ITextDocument_Open should fail Codepage:CP_UTF8\n");
+   release_interfaces(&w, &reOle, &txtDoc, &txtSel);
+ 
+   create_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   DeleteFileW(filename);
+   hres = ITextDocument_Open(txtDoc, &testfile, tomText, CP_ACP);
+-todo_wine {
++{
+   ok(hres == S_OK, "got 0x%08lx\n", hres);
+   ok(is_existing_file(filename) == TRUE, "a file should be created default\n");
+ }
+@@ -1302,12 +1302,11 @@ todo_wine {
+   touch_file(filename);
+   create_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   hres = ITextDocument_Open(txtDoc, &testfile, tomShareDenyRead, CP_ACP);
+-  todo_wine
+   ok(hres == S_OK, "got 0x%08lx\n", hres);
+   SetLastError(0xdeadbeef);
+   hFile = CreateFileW(filename, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL, NULL);
+-  todo_wine ok(GetLastError() == ERROR_SHARING_VIOLATION, "ITextDocument_Open should fail\n");
++  ok(GetLastError() == ERROR_SHARING_VIOLATION, "ITextDocument_Open should fail\n");
+   CloseHandle(hFile);
+   release_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   DeleteFileW(filename);
+@@ -1315,12 +1314,11 @@ todo_wine {
+   touch_file(filename);
+   create_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   hres = ITextDocument_Open(txtDoc, &testfile, tomShareDenyWrite, CP_ACP);
+-  todo_wine
+   ok(hres == S_OK, "got 0x%08lx\n", hres);
+   SetLastError(0xdeadbeef);
+   hFile = CreateFileW(filename, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL, NULL);
+-  todo_wine ok(GetLastError() == ERROR_SHARING_VIOLATION, "ITextDocument_Open should fail\n");
++  ok(GetLastError() == ERROR_SHARING_VIOLATION, "ITextDocument_Open should fail\n");
+   CloseHandle(hFile);
+   release_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   DeleteFileW(filename);
+@@ -1329,11 +1327,10 @@ todo_wine {
+   create_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   SetLastError(0xdeadbeef);
+   hres = ITextDocument_Open(txtDoc, &testfile, tomShareDenyWrite|tomShareDenyRead, CP_ACP);
+-  todo_wine
+   ok(hres == S_OK, "got 0x%08lx\n", hres);
+   hFile = CreateFileW(filename, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL, NULL);
+-  todo_wine ok(GetLastError() == ERROR_SHARING_VIOLATION, "ITextDocument_Open should fail\n");
++  ok(GetLastError() == ERROR_SHARING_VIOLATION, "ITextDocument_Open should fail\n");
+   CloseHandle(hFile);
+   release_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   DeleteFileW(filename);
+@@ -1345,12 +1342,11 @@ todo_wine {
+   CloseHandle(hFile);
+   create_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   hres = ITextDocument_Open(txtDoc, &testfile, tomReadOnly, CP_ACP);
+-  todo_wine
+   ok(hres == S_OK, "got 0x%08lx\n", hres);
+   result = SendMessageA(w, WM_GETTEXT, 1024, (LPARAM)bufACP);
+-  todo_wine ok(result == 12, "ITextDocument_Open: Test ASCII returned %d, expected 12\n", result);
++  ok(result == 12, "ITextDocument_Open: Test ASCII returned %d, expected 12\n", result);
+   result = strcmp(bufACP, chACP);
+-  todo_wine ok(result == 0, "ITextDocument_Open: Test ASCII set wrong text: Result: %s\n", bufACP);
++  ok(result == 0, "ITextDocument_Open: Test ASCII set wrong text: Result: %s\n", bufACP);
+   release_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   DeleteFileW(filename);
+ 
+@@ -1360,12 +1356,11 @@ todo_wine {
+   CloseHandle(hFile);
+   create_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   hres = ITextDocument_Open(txtDoc, &testfile, tomReadOnly, CP_UTF8);
+-  todo_wine
+   ok(hres == S_OK, "got 0x%08lx\n", hres);
+   result = SendMessageA(w, WM_GETTEXT, 1024, (LPARAM)bufACP);
+-  todo_wine ok(result == 15, "ITextDocument_Open: Test UTF-8 returned %d, expected 15\n", result);
++  ok(result == 15, "ITextDocument_Open: Test UTF-8 returned %d, expected 15\n", result);
+   result = strcmp(bufACP, &chUTF8[3]);
+-  todo_wine ok(result == 0, "ITextDocument_Open: Test UTF-8 set wrong text: Result: %s\n", bufACP);
++  ok(result == 0, "ITextDocument_Open: Test UTF-8 set wrong text: Result: %s\n", bufACP);
+   release_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   DeleteFileW(filename);
+ 
+@@ -1375,12 +1370,11 @@ todo_wine {
+   CloseHandle(hFile);
+   create_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   hres = ITextDocument_Open(txtDoc, &testfile, tomReadOnly, 1200);
+-  todo_wine
+   ok(hres == S_OK, "got 0x%08lx\n", hres);
+   result = SendMessageW(w, WM_GETTEXT, 1024, (LPARAM)bufUnicode);
+-  todo_wine ok(result == 12, "ITextDocument_Open: Test UTF-16 returned %d, expected 12\n", result);
++  ok(result == 12, "ITextDocument_Open: Test UTF-16 returned %d, expected 12\n", result);
+   result = lstrcmpW(bufUnicode, &chUTF16[1]);
+-  todo_wine ok(result == 0, "ITextDocument_Open: Test UTF-16 set wrong text: Result: %s\n", wine_dbgstr_w(bufUnicode));
++  ok(result == 0, "ITextDocument_Open: Test UTF-16 set wrong text: Result: %s\n", wine_dbgstr_w(bufUnicode));
+   release_interfaces(&w, &reOle, &txtDoc, &txtSel);
+   DeleteFileW(filename);
+ 
+@@ -1551,13 +1545,11 @@ static void test_GetText(void)
+     bstr = (void*)0xdeadbeef;
+     hres = ITextSelection_GetText(txtSel, &bstr);
+     ok(hres == CO_E_RELEASED, "got 0x%08lx\n", hres);
+-    todo_wine
+     ok(bstr == NULL, "got %p\n", bstr);
+ 
+     bstr = (void*)0xdeadbeef;
+     hres = ITextRange_GetText(range, &bstr);
+     ok(hres == CO_E_RELEASED, "got 0x%08lx\n", hres);
+-    todo_wine
+     ok(bstr == NULL, "got %p\n", bstr);
+   }
+   else {
+diff --git a/dlls/riched20/txtsrv.c b/dlls/riched20/txtsrv.c
+index 5c63b3d..5b7fd32 100644
+--- a/dlls/riched20/txtsrv.c
++++ b/dlls/riched20/txtsrv.c
+@@ -81,6 +81,7 @@ static ULONG WINAPI ITextServicesImpl_Release(IUnknown *iface)
+     {
+         richole_release_children( services );
+         ME_DestroyEditor( services->editor );
++        if (services->file) CloseHandle( services->file );
+         free( services );
+     }
+     return ref;
+@@ -598,6 +599,7 @@ HRESULT create_text_services( IUnknown *outer, ITextHost *text_host, IUnknown **
+     services->text_selection = NULL;
+     list_init( &services->rangelist );
+     list_init( &services->clientsites );
++    services->file = NULL;
+ 
+     *unk = &services->IUnknown_inner;
+     return S_OK;

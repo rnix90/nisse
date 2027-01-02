@@ -1,0 +1,124 @@
+IHlink_GetStringReference: no-target create hr=00000000
+IHlink_GetStringReference: no-target ref=-1 shape=0 hr=80004005 target=NULL
+IHlink_GetStringReference: no-target ref=-1 shape=1 hr=00000000 location=loc
+IHlink_GetStringReference: no-target ref=-1 shape=2 hr=80004005 target=NULL location=NULL
+IHlink_GetStringReference: no-target ref=0 shape=0 hr=00000000 target=NULL
+IHlink_GetStringReference: no-target ref=0 shape=1 hr=00000000 location=loc
+IHlink_GetStringReference: no-target ref=0 shape=2 hr=00000000 target=NULL location=loc
+IHlink_GetStringReference: no-target ref=1 shape=0 hr=80004005 target=NULL
+IHlink_GetStringReference: no-target ref=1 shape=1 hr=00000000 location=loc
+IHlink_GetStringReference: no-target ref=1 shape=2 hr=80004005 target=NULL location=NULL
+IHlink_GetStringReference: no-target ref=2 shape=0 hr=00000000 target=NULL
+IHlink_GetStringReference: no-target ref=2 shape=1 hr=00000000 location=loc
+IHlink_GetStringReference: no-target ref=2 shape=2 hr=00000000 target=NULL location=loc
+IHlink_GetStringReference: no-target ref=3 shape=0 hr=80070057 target=NULL
+IHlink_GetStringReference: no-target ref=3 shape=1 hr=00000000 location=loc
+IHlink_GetStringReference: no-target ref=3 shape=2 hr=80070057 target=NULL location=NULL
+IHlink_GetStringReference: relative create hr=00000000
+IHlink_GetStringReference: relative ref=-1 shape=0 hr=80004005 target=NULL
+IHlink_GetStringReference: relative ref=-1 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: relative ref=-1 shape=2 hr=80004005 target=NULL location=NULL
+IHlink_GetStringReference: relative ref=0 shape=0 hr=00000000 target=3
+IHlink_GetStringReference: relative ref=0 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: relative ref=0 shape=2 hr=00000000 target=3 location=NULL
+IHlink_GetStringReference: relative ref=1 shape=0 hr=80004005 target=NULL
+IHlink_GetStringReference: relative ref=1 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: relative ref=1 shape=2 hr=80004005 target=NULL location=NULL
+IHlink_GetStringReference: relative ref=2 shape=0 hr=00000000 target=3
+IHlink_GetStringReference: relative ref=2 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: relative ref=2 shape=2 hr=00000000 target=3 location=NULL
+IHlink_GetStringReference: relative ref=3 shape=0 hr=80070057 target=NULL
+IHlink_GetStringReference: relative ref=3 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: relative ref=3 shape=2 hr=80070057 target=NULL location=NULL
+IHlink_GetMonikerReference: relative ref=-1 hr=80004005 moniker=NULL location=NULL
+IHlink_GetMonikerReference: relative ref=0 hr=00000000 display=3 location=NULL
+IHlink_GetMonikerReference: relative ref=1 hr=80004005 moniker=NULL location=NULL
+IHlink_GetMonikerReference: relative ref=2 hr=00000000 display=3 location=NULL
+IHlink_GetMonikerReference: relative ref=3 hr=80070057 moniker=NULL location=NULL
+IHlink_GetStringReference: url create hr=00000000
+IHlink_GetStringReference: url ref=-1 shape=0 hr=00000000 target=http://example.com/
+IHlink_GetStringReference: url ref=-1 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: url ref=-1 shape=2 hr=00000000 target=http://example.com/ location=NULL
+IHlink_GetStringReference: url ref=0 shape=0 hr=00000000 target=http://example.com/
+IHlink_GetStringReference: url ref=0 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: url ref=0 shape=2 hr=00000000 target=http://example.com/ location=NULL
+IHlink_GetStringReference: url ref=1 shape=0 hr=00000000 target=http://example.com/
+IHlink_GetStringReference: url ref=1 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: url ref=1 shape=2 hr=00000000 target=http://example.com/ location=NULL
+IHlink_GetStringReference: url ref=2 shape=0 hr=80004005 target=NULL
+IHlink_GetStringReference: url ref=2 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: url ref=2 shape=2 hr=80004005 target=NULL location=NULL
+IHlink_GetStringReference: url ref=3 shape=0 hr=80070057 target=NULL
+IHlink_GetStringReference: url ref=3 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: url ref=3 shape=2 hr=80070057 target=NULL location=NULL
+IHlink_GetMonikerReference: url ref=-1 hr=00000000 display=http://example.com/ location=NULL
+IHlink_GetMonikerReference: url ref=0 hr=00000000 display=http://example.com/ location=NULL
+IHlink_GetMonikerReference: url ref=1 hr=00000000 display=http://example.com/ location=NULL
+IHlink_GetMonikerReference: url ref=2 hr=80004005 moniker=NULL location=NULL
+IHlink_GetMonikerReference: url ref=3 hr=80070057 moniker=NULL location=NULL
+IHlink_GetStringReference: file-c create hr=00000000
+IHlink_GetStringReference: file-c ref=-1 shape=0 hr=00000000 target=C:\r5dir\r5.txt
+IHlink_GetStringReference: file-c ref=-1 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: file-c ref=-1 shape=2 hr=00000000 target=C:\r5dir\r5.txt location=NULL
+IHlink_GetStringReference: file-c ref=0 shape=0 hr=00000000 target=C:\r5dir\r5.txt
+IHlink_GetStringReference: file-c ref=0 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: file-c ref=0 shape=2 hr=00000000 target=C:\r5dir\r5.txt location=NULL
+IHlink_GetStringReference: file-c ref=1 shape=0 hr=00000000 target=C:\r5dir\r5.txt
+IHlink_GetStringReference: file-c ref=1 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: file-c ref=1 shape=2 hr=00000000 target=C:\r5dir\r5.txt location=NULL
+IHlink_GetStringReference: file-c ref=2 shape=0 hr=80004005 target=NULL
+IHlink_GetStringReference: file-c ref=2 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: file-c ref=2 shape=2 hr=80004005 target=NULL location=NULL
+IHlink_GetStringReference: file-c ref=3 shape=0 hr=80070057 target=NULL
+IHlink_GetStringReference: file-c ref=3 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: file-c ref=3 shape=2 hr=80070057 target=NULL location=NULL
+IHlink_GetStringReference: unc create hr=00000000
+IHlink_GetStringReference: unc ref=-1 shape=0 hr=00000000 target=\\r5server\r5share\r5.txt
+IHlink_GetStringReference: unc ref=-1 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: unc ref=-1 shape=2 hr=00000000 target=\\r5server\r5share\r5.txt location=NULL
+IHlink_GetStringReference: unc ref=0 shape=0 hr=00000000 target=\\r5server\r5share\r5.txt
+IHlink_GetStringReference: unc ref=0 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: unc ref=0 shape=2 hr=00000000 target=\\r5server\r5share\r5.txt location=NULL
+IHlink_GetStringReference: unc ref=1 shape=0 hr=00000000 target=\\r5server\r5share\r5.txt
+IHlink_GetStringReference: unc ref=1 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: unc ref=1 shape=2 hr=00000000 target=\\r5server\r5share\r5.txt location=NULL
+IHlink_GetStringReference: unc ref=2 shape=0 hr=80004005 target=NULL
+IHlink_GetStringReference: unc ref=2 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: unc ref=2 shape=2 hr=80004005 target=NULL location=NULL
+IHlink_GetStringReference: unc ref=3 shape=0 hr=80070057 target=NULL
+IHlink_GetStringReference: unc ref=3 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: unc ref=3 shape=2 hr=80070057 target=NULL location=NULL
+IHlink_GetStringReference: saved source create hr=00000000
+IHlink_GetStringReference: saved round trip hr=00000000
+IHlink_GetStringReference: saved ref=-1 shape=0 hr=00000000 target=C:\r5dir\r5.txt
+IHlink_GetStringReference: saved ref=-1 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: saved ref=-1 shape=2 hr=00000000 target=C:\r5dir\r5.txt location=NULL
+IHlink_GetStringReference: saved ref=0 shape=0 hr=00000000 target=C:\r5dir\r5.txt
+IHlink_GetStringReference: saved ref=0 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: saved ref=0 shape=2 hr=00000000 target=C:\r5dir\r5.txt location=NULL
+IHlink_GetStringReference: saved ref=1 shape=0 hr=00000000 target=C:\r5dir\r5.txt
+IHlink_GetStringReference: saved ref=1 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: saved ref=1 shape=2 hr=00000000 target=C:\r5dir\r5.txt location=NULL
+IHlink_GetStringReference: saved ref=2 shape=0 hr=80004005 target=NULL
+IHlink_GetStringReference: saved ref=2 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: saved ref=2 shape=2 hr=80004005 target=NULL location=NULL
+IHlink_GetStringReference: saved ref=3 shape=0 hr=80070057 target=NULL
+IHlink_GetStringReference: saved ref=3 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: saved ref=3 shape=2 hr=80070057 target=NULL location=NULL
+IHlink_GetStringReference: site create hr=00000000
+IHlink_GetStringReference: site set hr=00000000
+IHlink_GetStringReference: site ref=-1 shape=0 hr=00000000 target=C:\r5site\3
+IHlink_GetStringReference: site ref=-1 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: site ref=-1 shape=2 hr=00000000 target=C:\r5site\3 location=NULL
+IHlink_GetStringReference: site ref=0 shape=0 hr=00000000 target=3
+IHlink_GetStringReference: site ref=0 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: site ref=0 shape=2 hr=00000000 target=3 location=NULL
+IHlink_GetStringReference: site ref=1 shape=0 hr=00000000 target=C:\r5site\3
+IHlink_GetStringReference: site ref=1 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: site ref=1 shape=2 hr=00000000 target=C:\r5site\3 location=NULL
+IHlink_GetStringReference: site ref=2 shape=0 hr=00000000 target=3
+IHlink_GetStringReference: site ref=2 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: site ref=2 shape=2 hr=00000000 target=3 location=NULL
+IHlink_GetStringReference: site ref=3 shape=0 hr=80070057 target=NULL
+IHlink_GetStringReference: site ref=3 shape=1 hr=00000000 location=NULL
+IHlink_GetStringReference: site ref=3 shape=2 hr=80070057 target=NULL location=NULL

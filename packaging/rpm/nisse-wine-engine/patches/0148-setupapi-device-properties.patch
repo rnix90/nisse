@@ -1,0 +1,366 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: setupapi: Device properties and registry properties are the same store.
+
+A description or a name that is set one way can be read the other way, a value can be removed, and properties that only the system sets are refused.
+
+Test: probes/gaps/r5_devinst_b.c, with the answers of Windows.
+---
+diff --git a/dlls/setupapi/devinst.c b/dlls/setupapi/devinst.c
+index 9d5251d..91fec6c 100644
+--- a/dlls/setupapi/devinst.c
++++ b/dlls/setupapi/devinst.c
+@@ -634,6 +634,12 @@ static const struct PropertyMapEntry PropertyMap[] = {
+ };
+ #undef PROPERTY_MAP_ENTRY
+ 
++/* Registry properties that the setters refuse: Windows reports them as not registry properties. */
++static BOOL is_read_only_reg_prop(DWORD prop)
++{
++    return prop == SPDRP_CAPABILITIES || prop == SPDRP_UI_NUMBER || prop == SPDRP_BASE_CONTAINERID;
++}
++
+ static BOOL SETUPDI_SetDeviceRegistryPropertyW(struct device *device,
+     DWORD prop, const BYTE *buffer, DWORD size)
+ {
+@@ -1846,6 +1852,12 @@ BOOL WINAPI SetupDiGetClassDescriptionExW(const GUID *class, WCHAR *buffer, DWOR
+     if ((!ret || ret == CR_BUFFER_SMALL) && required_len)
+         *required_len = size / sizeof(WCHAR);
+ 
++    if (!ret)
++        SetLastError(NO_ERROR);
++    else if (ret == CR_NO_SUCH_REGISTRY_KEY)
++        SetLastError(ERROR_INVALID_CLASS);
++    else
++        SetLastError(CM_MapCrToWin32Err(ret, ERROR_INVALID_CLASS));
+     return !ret;
+ }
+ 
+@@ -2902,6 +2914,49 @@ BOOL WINAPI SetupDiGetDeviceInterfacePropertyW( HDEVINFO devinfo, SP_DEVICE_INTE
+     return !ret;
+ }
+ 
++/* Store a device property that is also a registry property, in that registry value. */
++static DWORD set_device_reg_prop_value( struct device *device, DWORD reg_prop, DEVPROPTYPE type, const BYTE *buf,
++                                        DWORD buf_size )
++{
++    const struct PropertyMapEntry *entry = &PropertyMap[reg_prop];
++    WCHAR guid_str[39];
++    GUID guid;
++
++    /* These registry properties can not be set through a device property. */
++    if (reg_prop == SPDRP_CAPABILITIES || reg_prop == SPDRP_UI_NUMBER || reg_prop == SPDRP_PHYSICAL_DEVICE_OBJECT_NAME)
++        return ERROR_ACCESS_DENIED;
++    if (reg_prop == SPDRP_BASE_CONTAINERID)
++        return ERROR_INVALID_REG_PROPERTY;
++
++    if (type == DEVPROP_TYPE_EMPTY || type == DEVPROP_TYPE_NULL)
++    {
++        LONG ret = RegDeleteValueW( device->key, entry->nameW );
++
++        return ret == ERROR_FILE_NOT_FOUND ? ERROR_NOT_FOUND : ret;
++    }
++    if (type != entry->devPropType || !buf)
++        return ERROR_INVALID_DATA;
++    /* Fixed size types must have exactly their size. */
++    if ((type == DEVPROP_TYPE_UINT32 || type == DEVPROP_TYPE_INT32) && buf_size != sizeof(DWORD))
++        return ERROR_INVALID_DATA;
++
++    if (type == DEVPROP_TYPE_GUID)
++    {
++        /* The registry holds a GUID as a lower case string. */
++        if (buf_size != sizeof(guid))
++            return ERROR_INVALID_DATA;
++        memcpy( &guid, buf, sizeof(guid) );
++        swprintf( guid_str, ARRAY_SIZE( guid_str ), L"{%08lx-%04x-%04x-%02x%02x-%02x%02x%02x%02x%02x%02x}",
++                  guid.Data1, guid.Data2, guid.Data3, guid.Data4[0], guid.Data4[1], guid.Data4[2], guid.Data4[3],
++                  guid.Data4[4], guid.Data4[5], guid.Data4[6], guid.Data4[7] );
++        return RegSetValueExW( device->key, entry->nameW, 0, entry->regType, (const BYTE *)guid_str,
++                               sizeof(guid_str) );
++    }
++    if ((type == DEVPROP_TYPE_STRING || type == DEVPROP_TYPE_STRING_LIST) && buf_size % sizeof(WCHAR))
++        return ERROR_INVALID_DATA;
++    return RegSetValueExW( device->key, entry->nameW, 0, entry->regType, buf, buf_size );
++}
++
+ static DWORD set_device_reg_property( HKEY base_key, const DEVPROPKEY *key, DEVPROPTYPE type, const BYTE *buf,
+                                       DWORD buf_size )
+ {
+@@ -3081,7 +3136,15 @@ BOOL WINAPI SetupDiGetDeviceRegistryPropertyA(HDEVINFO devinfo,
+         return TRUE;
+     }
+ 
+-    if (Property < ARRAY_SIZE(PropertyMap) && PropertyMap[Property].nameA)
++    if (Property >= ARRAY_SIZE(PropertyMap))
++    {
++        SetLastError(ERROR_INVALID_REG_PROPERTY);
++    }
++    else if (!PropertyMap[Property].nameA)
++    {
++        SetLastError(ERROR_INVALID_DATA);
++    }
++    else
+     {
+         DWORD size = PropertyBufferSize;
+         LONG l = RegQueryValueExA(device->key, PropertyMap[Property].nameA,
+@@ -3098,10 +3161,6 @@ BOOL WINAPI SetupDiGetDeviceRegistryPropertyA(HDEVINFO devinfo,
+         if (RequiredSize)
+             *RequiredSize = size;
+     }
+-    else
+-    {
+-        SetLastError(ERROR_INVALID_DATA);
+-    }
+     return ret;
+ }
+ 
+@@ -3165,7 +3224,15 @@ BOOL WINAPI SetupDiGetDeviceRegistryPropertyW(HDEVINFO devinfo,
+         return TRUE;
+     }
+ 
+-    if (Property < ARRAY_SIZE(PropertyMap) && PropertyMap[Property].nameW)
++    if (Property >= ARRAY_SIZE(PropertyMap))
++    {
++        SetLastError(ERROR_INVALID_REG_PROPERTY);
++    }
++    else if (!PropertyMap[Property].nameW)
++    {
++        SetLastError(ERROR_INVALID_DATA);
++    }
++    else
+     {
+         DWORD size = PropertyBufferSize;
+         LONG l = RegQueryValueExW(device->key, PropertyMap[Property].nameW,
+@@ -3182,10 +3249,6 @@ BOOL WINAPI SetupDiGetDeviceRegistryPropertyW(HDEVINFO devinfo,
+         if (RequiredSize)
+             *RequiredSize = size;
+     }
+-    else
+-    {
+-        SetLastError(ERROR_INVALID_DATA);
+-    }
+     return ret;
+ }
+ 
+@@ -3204,7 +3267,23 @@ BOOL WINAPI SetupDiSetDeviceRegistryPropertyA(HDEVINFO devinfo, SP_DEVINFO_DATA
+     if (!(device = get_device(devinfo, device_data)))
+         return FALSE;
+ 
+-    if (Property < ARRAY_SIZE(PropertyMap) && PropertyMap[Property].nameA)
++    if (Property >= ARRAY_SIZE(PropertyMap) || !PropertyMap[Property].nameA || is_read_only_reg_prop(Property))
++    {
++        SetLastError(ERROR_INVALID_REG_PROPERTY);
++        return ret;
++    }
++
++    /* A NULL buffer of size zero removes the value. */
++    if (!PropertyBuffer && !PropertyBufferSize)
++    {
++        LONG l = RegDeleteValueA(device->key, PropertyMap[Property].nameA);
++
++        if (!l)
++            ret = TRUE;
++        else
++            SetLastError(l == ERROR_FILE_NOT_FOUND ? ERROR_INVALID_DATA : l);
++    }
++    else
+     {
+         LONG l = RegSetValueExA(device->key, PropertyMap[Property].nameA, 0,
+                 PropertyMap[Property].regType, PropertyBuffer,
+@@ -3231,6 +3310,23 @@ BOOL WINAPI SetupDiSetDeviceRegistryPropertyW(HDEVINFO devinfo,
+     if (!(device = get_device(devinfo, device_data)))
+         return FALSE;
+ 
++    /* Only a property with a registry value name can be stored. */
++    if (prop >= ARRAY_SIZE(PropertyMap) || !PropertyMap[prop].nameW || is_read_only_reg_prop(prop))
++    {
++        SetLastError(ERROR_INVALID_REG_PROPERTY);
++        return FALSE;
++    }
++
++    /* A NULL buffer of size zero removes the value. */
++    if (!buffer && !size)
++    {
++        LONG ret = RegDeleteValueW(device->key, PropertyMap[prop].nameW);
++
++        /* Windows reports an absent value as invalid data here. */
++        SetLastError(ret == ERROR_FILE_NOT_FOUND ? ERROR_INVALID_DATA : ret);
++        return !ret;
++    }
++
+     return SETUPDI_SetDeviceRegistryPropertyW(device, prop, buffer, size);
+ }
+ 
+@@ -3479,14 +3575,15 @@ HKEY WINAPI SetupDiOpenClassRegKeyExW(const GUID *class, REGSAM access, DWORD fl
+         return INVALID_HANDLE_VALUE;
+     }
+ 
+-    if (flags & DIOCR_INSTALLER)
++    /* Exactly one of the two flags is valid, any other value is invalid. */
++    if (flags == DIOCR_INSTALLER)
+         open_flags = CM_OPEN_CLASS_KEY_INSTALLER;
+-    else if (flags & DIOCR_INTERFACE)
++    else if (flags == DIOCR_INTERFACE)
+         open_flags = CM_OPEN_CLASS_KEY_INTERFACE;
+     else
+     {
+         ERR("Invalid flags parameter!\n");
+-        SetLastError(ERROR_INVALID_PARAMETER);
++        SetLastError(ERROR_INVALID_FLAGS);
+         return INVALID_HANDLE_VALUE;
+     }
+ 
+@@ -3499,7 +3596,11 @@ HKEY WINAPI SetupDiOpenClassRegKeyExW(const GUID *class, REGSAM access, DWORD fl
+     if ((ret = CM_Open_Class_Key_ExW((GUID *)class, NULL, access,
+                  RegDisposition_OpenExisting, &key, open_flags, NULL)))
+     {
+-        SetLastError(CM_MapCrToWin32Err(ret, ERROR_INVALID_PARAMETER));
++        /* A missing class is an invalid class for the installer key, and has no interface otherwise. */
++        if (ret == CR_NO_SUCH_REGISTRY_KEY)
++            SetLastError(flags == DIOCR_INSTALLER ? ERROR_INVALID_CLASS : ERROR_NO_SUCH_INTERFACE_CLASS);
++        else
++            SetLastError(CM_MapCrToWin32Err(ret, ERROR_INVALID_PARAMETER));
+         return INVALID_HANDLE_VALUE;
+     }
+ 
+@@ -4059,7 +4160,11 @@ BOOL WINAPI SetupDiSetDevicePropertyW(HDEVINFO devinfo, PSP_DEVINFO_DATA device_
+         return FALSE;
+     }
+ 
+-    ret = set_device_reg_property( device->key, key, type, buffer, size );
++    if (IsEqualGUID( &key->fmtid, &DEVPKEY_Device_DeviceDesc.fmtid ) && key->pid >= 2
++            && key->pid - 2 < ARRAY_SIZE( PropertyMap ) && PropertyMap[key->pid - 2].devPropType)
++        ret = set_device_reg_prop_value( device, key->pid - 2, type, buffer, size );
++    else
++        ret = set_device_reg_property( device->key, key, type, buffer, size );
+     SetLastError( ret );
+     return !ret;
+ }
+diff --git a/dlls/setupapi/tests/devinst.c b/dlls/setupapi/tests/devinst.c
+index f60a44b..416f6b9 100644
+--- a/dlls/setupapi/tests/devinst.c
++++ b/dlls/setupapi/tests/devinst.c
+@@ -392,7 +392,6 @@ static void test_open_class_key(void)
+     SetLastError(0xdeadbeef);
+     class_key = SetupDiOpenClassRegKeyExA(&guid, KEY_ALL_ACCESS, DIOCR_INSTALLER, NULL, NULL);
+     ok(class_key == INVALID_HANDLE_VALUE, "Expected failure.\n");
+-    todo_wine
+     ok(GetLastError() == ERROR_INVALID_CLASS, "Got unexpected error %#lx.\n", GetLastError());
+ 
+     root_key = SetupDiOpenClassRegKey(NULL, KEY_ALL_ACCESS);
+@@ -661,7 +660,6 @@ static void test_install_class(void)
+     ret = SetupDiGetClassDescriptionA(&guid, buf, sizeof(buf), &size);
+     ok(!ret, "Expected failure.\n");
+     ok(size == 123, "Expected 123, got %ld.\n", size);
+-    todo_wine
+     ok(GetLastError() == ERROR_NOT_FOUND /* win7 */ || GetLastError() == ERROR_INVALID_CLASS /* win10 */,
+        "Got unexpected error %#lx.\n", GetLastError());
+ 
+@@ -676,7 +674,7 @@ static void test_install_class(void)
+     ok(ret == TRUE, "Failed to get class description.\n");
+     ok(size == sizeof("Wine test devices"), "Expected %Iu, got %lu.\n", sizeof("Wine test devices"), size);
+     ok(!strcmp(buf, "Wine test devices"), "Got unexpected class description %s.\n", debugstr_a(buf));
+-    todo_wine ok(!GetLastError(), "Got unexpected error %#lx.\n", GetLastError());
++    ok(!GetLastError(), "Got unexpected error %#lx.\n", GetLastError());
+ 
+     ret = RegDeleteKeyW(HKEY_LOCAL_MACHINE, classKey);
+     ok(!ret, "Failed to delete class key, error %lu.\n", GetLastError());
+@@ -1549,11 +1547,11 @@ static void test_device_property(void)
+         ok(!err, "Expect last error %#x, got %#lx\n", ERROR_SUCCESS, err);
+ 
+         ret = SetupDiGetDeviceRegistryPropertyW(set, &device_data, prop->reg_prop, &type, buf, sizeof(buf), &size);
+-        todo_wine_if(todo) ok(ret, "Failed to get property, error %#lx.\n", GetLastError());
+-        todo_wine_if(todo) ok(type == prop->reg_type, "Got unexpected type %#lx.\n", type);
+-        todo_wine_if(todo) ok(size == prop->reg_size, "Got unexpected size %lu.\n", size);
++        ok(ret, "Failed to get property, error %#lx.\n", GetLastError());
++        ok(type == prop->reg_type, "Got unexpected type %#lx.\n", type);
++        ok(size == prop->reg_size, "Got unexpected size %lu.\n", size);
+         if (size == prop->reg_size)
+-            todo_wine ok(!memcmp(buf, prop->reg_value, size), "Got unexpected property value.\n");
++            ok(!memcmp(buf, prop->reg_value, size), "Got unexpected property value.\n");
+         winetest_pop_context();
+     }
+ 
+@@ -1566,8 +1564,8 @@ static void test_device_property(void)
+         SetLastError(0xdeadbeef);
+         ret = pSetupDiSetDevicePropertyW(set, &device_data, &key, prop->devprop_type, prop->devprop_value,
+                                          prop->devprop_size, 0);
+-        todo_wine ok(!ret, "Expect failure.\n");
+-        todo_wine ok(GetLastError() == prop->error, "Got unexpected error %#lx.\n", GetLastError());
++        ok(!ret, "Expect failure.\n");
++        ok(GetLastError() == prop->error, "Got unexpected error %#lx.\n", GetLastError());
+         winetest_pop_context();
+     }
+ 
+@@ -2492,11 +2490,9 @@ static void test_registry_property_a(void)
+     SetLastError(0xdeadbeef);
+     ret = SetupDiSetDeviceRegistryPropertyA(set, &device, -1, NULL, 0);
+     ok(!ret, "Expected failure.\n");
+-    todo_wine
+     ok(GetLastError() == ERROR_INVALID_REG_PROPERTY, "Got unexpected error %#lx.\n", GetLastError());
+ 
+     ret = SetupDiSetDeviceRegistryPropertyA(set, &device, SPDRP_FRIENDLYNAME, NULL, 0);
+-    todo_wine
+     ok(!ret, "Expected failure.\n");
+     /* GetLastError() returns nonsense in win2k3 */
+ 
+@@ -2517,7 +2513,6 @@ static void test_registry_property_a(void)
+     SetLastError(0xdeadbeef);
+     ret = SetupDiGetDeviceRegistryPropertyA(set, &device, -1, NULL, NULL, 0, NULL);
+     ok(!ret, "Expected failure.\n");
+-    todo_wine
+     ok(GetLastError() == ERROR_INVALID_REG_PROPERTY, "Got unexpected error %#lx.\n", GetLastError());
+ 
+     ret = SetupDiGetDeviceRegistryPropertyA(set, &device, SPDRP_FRIENDLYNAME, NULL, NULL, sizeof("Bogus"), NULL);
+@@ -2547,10 +2542,8 @@ static void test_registry_property_a(void)
+ 
+     SetLastError(0xdeadbeef);
+     ret = SetupDiGetDeviceRegistryPropertyA(set, &device, SPDRP_FRIENDLYNAME, NULL, (BYTE *)buf, sizeof(buf), &size);
+-todo_wine {
+     ok(!ret, "Expected failure.\n");
+     ok(GetLastError() == ERROR_INVALID_DATA, "Got unexpected error %#lx.\n", GetLastError());
+-}
+ 
+     ret = SetupDiGetDeviceRegistryPropertyA(set, &device, SPDRP_HARDWAREID, NULL, NULL, 0, &size);
+     ok(!ret, "Expected failure.\n");
+@@ -2707,11 +2700,9 @@ static void test_registry_property_w(void)
+     SetLastError(0xdeadbeef);
+     ret = SetupDiSetDeviceRegistryPropertyW(set, &device, -1, NULL, 0);
+     ok(!ret, "Expected failure.\n");
+-    todo_wine
+     ok(GetLastError() == ERROR_INVALID_REG_PROPERTY, "Got unexpected error %#lx.\n", GetLastError());
+ 
+     ret = SetupDiSetDeviceRegistryPropertyW(set, &device, SPDRP_FRIENDLYNAME, NULL, 0);
+-    todo_wine
+     ok(!ret, "Expected failure.\n");
+     /* GetLastError() returns nonsense in win2k3 */
+ 
+@@ -2732,7 +2723,6 @@ static void test_registry_property_w(void)
+     SetLastError(0xdeadbeef);
+     ret = SetupDiGetDeviceRegistryPropertyW(set, &device, -1, NULL, NULL, 0, NULL);
+     ok(!ret, "Expected failure.\n");
+-    todo_wine
+     ok(GetLastError() == ERROR_INVALID_REG_PROPERTY, "Got unexpected error %#lx.\n", GetLastError());
+ 
+     ret = SetupDiGetDeviceRegistryPropertyW(set, &device, SPDRP_FRIENDLYNAME, NULL, NULL, sizeof(buf), NULL);
+@@ -2762,10 +2752,8 @@ static void test_registry_property_w(void)
+ 
+     SetLastError(0xdeadbeef);
+     ret = SetupDiGetDeviceRegistryPropertyW(set, &device, SPDRP_FRIENDLYNAME, NULL, (BYTE *)buf, sizeof(buf), &size);
+-todo_wine {
+     ok(!ret, "Expected failure.\n");
+     ok(GetLastError() == ERROR_INVALID_DATA, "Got unexpected error %#lx.\n", GetLastError());
+-}
+ 
+     ret = SetupDiGetDeviceRegistryPropertyW(set, &device, SPDRP_HARDWAREID, NULL, NULL, 0, &size);
+     ok(!ret, "Expected failure.\n");
+@@ -2932,8 +2920,8 @@ todo_wine {
+         winetest_push_context("invalid_reg_props[%lu] (%#lx)", i, prop->reg_prop);
+         SetLastError(0xdeadbeef);
+         ret = SetupDiSetDeviceRegistryPropertyW(set, &device, prop->reg_prop, prop->reg_value, prop->reg_size);
+-        todo_wine_if(prop->reg_prop != SPDRP_PHYSICAL_DEVICE_OBJECT_NAME) ok(!ret, "Expected failure.\n");
+-        todo_wine ok(GetLastError() == ERROR_INVALID_REG_PROPERTY, "Got unexpected error %#lx.\n", GetLastError());
++        ok(!ret, "Expected failure.\n");
++        ok(GetLastError() == ERROR_INVALID_REG_PROPERTY, "Got unexpected error %#lx.\n", GetLastError());
+         winetest_pop_context();
+     }
+     SetupDiDestroyDeviceInfoList(set);

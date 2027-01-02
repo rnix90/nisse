@@ -1,0 +1,80 @@
+CreateDirect3D11DeviceFromDXGIDevice: BGRA device: S_OK, output set
+CreateDirect3D11DeviceFromDXGIDevice: device without BGRA support: S_OK, output set
+CreateDirect3D11DeviceFromDXGIDevice: NULL device: E_INVALIDARG, output unchanged, last error 0xdeadbeef
+CreateDirect3D11DeviceFromDXGIDevice: QueryInterface IInspectable: S_OK
+CreateDirect3D11DeviceFromDXGIDevice: QueryInterface IUnknown: S_OK
+CreateDirect3D11DeviceFromDXGIDevice: QueryInterface IDirect3DDevice: S_OK
+CreateDirect3D11DeviceFromDXGIDevice: QueryInterface IDirect3DDxgiInterfaceAccess: S_OK
+CreateDirect3D11DeviceFromDXGIDevice: QueryInterface IClosable: S_OK
+CreateDirect3D11DeviceFromDXGIDevice: QueryInterface IDXGIDevice: E_NOINTERFACE
+CreateDirect3D11DeviceFromDXGIDevice: QueryInterface IDirect3DSurface: E_NOINTERFACE
+CreateDirect3D11DeviceFromDXGIDevice: QueryInterface ID3D11Device: E_NOINTERFACE
+CreateDirect3D11DeviceFromDXGIDevice: GetRuntimeClassName: S_OK
+CreateDirect3D11DeviceFromDXGIDevice: class name: Windows.Graphics.DirectX.Direct3D11.IDirect3DDevice
+CreateDirect3D11DeviceFromDXGIDevice: GetTrustLevel: S_OK, level 0
+CreateDirect3D11DeviceFromDXGIDevice: GetIids: S_OK, count 3
+CreateDirect3D11DeviceFromDXGIDevice: GetIids lists IDirect3DDevice: yes, IDirect3DSurface: no, IClosable: yes, IInspectable: no
+CreateDirect3D11DeviceFromDXGIDevice: refcount of new object: 1
+CreateDirect3D11DeviceFromDXGIDevice: AddRef returns 2, Release returns 1
+CreateDirect3D11DeviceFromDXGIDevice: second call: S_OK, same object as first: no, IDXGIDevice refcount before 3 after 4
+CreateDirect3D11DeviceFromDXGIDevice: refcount of second object: 1
+CreateDirect3D11DeviceFromDXGIDevice: GetInterface IDXGIDevice: S_OK, output set, same object as source: yes
+CreateDirect3D11DeviceFromDXGIDevice: GetInterface ID3D11Device: S_OK, output set, same object as source: n/a
+CreateDirect3D11DeviceFromDXGIDevice: GetInterface IDXGIAdapter: E_NOINTERFACE, output null, same object as source: n/a
+CreateDirect3D11DeviceFromDXGIDevice: GetInterface IUnknown: S_OK, output set, same object as source: n/a
+CreateDirect3D11DeviceFromDXGIDevice: GetInterface IDirect3DDevice: E_NOINTERFACE, output null, same object as source: n/a
+CreateDirect3D11DeviceFromDXGIDevice: GetInterface IDXGISurface: E_NOINTERFACE, output null, same object as source: n/a
+CreateDirect3D11DeviceFromDXGIDevice: Trim: S_OK
+CreateDirect3D11DeviceFromDXGIDevice: close test: QueryInterface IClosable: S_OK
+CreateDirect3D11DeviceFromDXGIDevice: close test: Close: S_OK
+CreateDirect3D11DeviceFromDXGIDevice: close test: Trim after Close: 0x80000013
+CreateDirect3D11DeviceFromDXGIDevice: GetInterface IDXGIDevice after Close: 0x80000013, output unchanged, same object as source: n/a
+CreateDirect3D11SurfaceFromDXGISurface: 64x32 R8G8B8A8_UNORM: S_OK, output set
+CreateDirect3D11SurfaceFromDXGISurface: 64x32 R8G8B8A8_UNORM: get_Description S_OK, width 64, height 32, format 28, multisample count 1, quality 0
+CreateDirect3D11SurfaceFromDXGISurface: NULL surface: E_INVALIDARG, output unchanged, last error 0xdeadbeef
+CreateDirect3D11SurfaceFromDXGISurface: QueryInterface IInspectable: S_OK
+CreateDirect3D11SurfaceFromDXGISurface: QueryInterface IUnknown: S_OK
+CreateDirect3D11SurfaceFromDXGISurface: QueryInterface IDirect3DSurface: S_OK
+CreateDirect3D11SurfaceFromDXGISurface: QueryInterface IDirect3DDxgiInterfaceAccess: S_OK
+CreateDirect3D11SurfaceFromDXGISurface: QueryInterface IClosable: S_OK
+CreateDirect3D11SurfaceFromDXGISurface: QueryInterface IDXGISurface: E_NOINTERFACE
+CreateDirect3D11SurfaceFromDXGISurface: QueryInterface IDirect3DDevice: E_NOINTERFACE
+CreateDirect3D11SurfaceFromDXGISurface: QueryInterface ID3D11Texture2D: E_NOINTERFACE
+CreateDirect3D11SurfaceFromDXGISurface: GetRuntimeClassName: S_OK
+CreateDirect3D11SurfaceFromDXGISurface: class name: Windows.Graphics.DirectX.Direct3D11.IDirect3DSurface
+CreateDirect3D11SurfaceFromDXGISurface: GetTrustLevel: S_OK, level 0
+CreateDirect3D11SurfaceFromDXGISurface: GetIids: S_OK, count 3
+CreateDirect3D11SurfaceFromDXGISurface: GetIids lists IDirect3DDevice: no, IDirect3DSurface: yes, IClosable: yes, IInspectable: no
+CreateDirect3D11SurfaceFromDXGISurface: refcount of new object: 1
+CreateDirect3D11SurfaceFromDXGISurface: second call: S_OK, same object as first: no, IDXGISurface refcount before 2 after 3
+CreateDirect3D11SurfaceFromDXGISurface: GetInterface IDXGISurface: S_OK, output set, same object as source: yes
+CreateDirect3D11SurfaceFromDXGISurface: GetInterface ID3D11Texture2D: S_OK, output set, same object as source: n/a
+CreateDirect3D11SurfaceFromDXGISurface: GetInterface IDXGIDevice: E_NOINTERFACE, output null, same object as source: n/a
+CreateDirect3D11SurfaceFromDXGISurface: GetInterface IUnknown: S_OK, output set, same object as source: n/a
+CreateDirect3D11SurfaceFromDXGISurface: GetInterface IDirect3DSurface: E_NOINTERFACE, output null, same object as source: n/a
+CreateDirect3D11SurfaceFromDXGISurface: close test: QueryInterface IClosable: S_OK
+CreateDirect3D11SurfaceFromDXGISurface: close test: Close: S_OK
+CreateDirect3D11SurfaceFromDXGISurface: close test after Close: get_Description 0x80000013, width 0, height 0, format 0, multisample count 0, quality 0
+CreateDirect3D11SurfaceFromDXGISurface: size 1x1: S_OK, output set
+CreateDirect3D11SurfaceFromDXGISurface: size check: get_Description S_OK, width 1, height 1, format 28, multisample count 1, quality 0
+CreateDirect3D11SurfaceFromDXGISurface: size 1x2: S_OK, output set
+CreateDirect3D11SurfaceFromDXGISurface: size check: get_Description S_OK, width 1, height 2, format 28, multisample count 1, quality 0
+CreateDirect3D11SurfaceFromDXGISurface: size 2x1: S_OK, output set
+CreateDirect3D11SurfaceFromDXGISurface: size check: get_Description S_OK, width 2, height 1, format 28, multisample count 1, quality 0
+CreateDirect3D11SurfaceFromDXGISurface: size 3x5: S_OK, output set
+CreateDirect3D11SurfaceFromDXGISurface: size check: get_Description S_OK, width 3, height 5, format 28, multisample count 1, quality 0
+CreateDirect3D11SurfaceFromDXGISurface: size 64x1: S_OK, output set
+CreateDirect3D11SurfaceFromDXGISurface: size check: get_Description S_OK, width 64, height 1, format 28, multisample count 1, quality 0
+CreateDirect3D11SurfaceFromDXGISurface: size 1x64: S_OK, output set
+CreateDirect3D11SurfaceFromDXGISurface: size check: get_Description S_OK, width 1, height 64, format 28, multisample count 1, quality 0
+CreateDirect3D11SurfaceFromDXGISurface: size 255x257: S_OK, output set
+CreateDirect3D11SurfaceFromDXGISurface: size check: get_Description S_OK, width 255, height 257, format 28, multisample count 1, quality 0
+CreateDirect3D11SurfaceFromDXGISurface: size 2048x1024: S_OK, output set
+CreateDirect3D11SurfaceFromDXGISurface: size check: get_Description S_OK, width 2048, height 1024, format 28, multisample count 1, quality 0
+CreateDirect3D11SurfaceFromDXGISurface: samples 1: S_OK, output set
+CreateDirect3D11SurfaceFromDXGISurface: samples check: get_Description S_OK, width 64, height 32, format 28, multisample count 1, quality 0
+CreateDirect3D11SurfaceFromDXGISurface: samples 4: S_OK, output set
+CreateDirect3D11SurfaceFromDXGISurface: samples check: get_Description S_OK, width 64, height 32, format 28, multisample count 4, quality 0
+CreateDirect3D11SurfaceFromDXGISurface: samples 8: S_OK, output set
+CreateDirect3D11SurfaceFromDXGISurface: samples check: get_Description S_OK, width 64, height 32, format 28, multisample count 8, quality 0
+CreateDirect3D11SurfaceFromDXGISurface: format loop: formats with a surface 1, all give the same format value and size 4x4 with one sample 1

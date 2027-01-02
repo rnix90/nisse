@@ -1,0 +1,48 @@
+ITextDocument_Open: text: hr=0x0 text=0061 000d 000a 0062 
+ITextDocument_Open: utf-8: hr=0x0 text=00e9 
+ITextDocument_Open: utf-8 mark, 1252: hr=0x0 text=00e9 
+ITextDocument_Open: utf-16: hr=0x0 text=0061 0062 
+ITextDocument_Open: utf-16 mark: hr=0x0 text=0061 0062 
+ITextDocument_Open: utf-16 mark, no code page: hr=0x0 text=0061 0062 
+ITextDocument_Open: rtf: hr=0x0 text=0061 0062 0063 
+ITextDocument_Open: rtf, format not given: hr=0x0 text=0061 0062 0063 
+ITextDocument_Open: rtf as text: hr=0x0 text=007b 005c 0072 0074 0066 0031 0020 0061 0062 0063 007d 
+ITextDocument_Open: text as rtf: hr=0x0 text=0061 0062 0063 
+ITextDocument_Open: empty as rtf: hr=0x0 text=
+ITextDocument_Open: ansi rtf head, none: hr=0x0 text=0061 0062 0063 
+ITextDocument_Open: {\rt none: hr=0x0 text=007b 005c 0072 0074 0020 0061 0062 0063 007d 
+ITextDocument_Open: {\urtf none: hr=0x0 text=0061 0062 0063 
+ITextDocument_Open: space rtf none: hr=0x0 text=0020 007b 005c 0072 0074 0066 0031 0020 0061 0062 0063 007d 
+ITextDocument_Open: utf16 mark rtf none: hr=0x0 text=007b 005c 0072 0074 0066 0031 0020 0061 0062 0063 007d 
+ITextDocument_Open: utf8 mark rtf none: hr=0x0 text=007b 005c 0072 0074 0066 0031 0020 0061 0062 0063 007d 
+ITextDocument_Open: utf16 mark odd: hr=0x0 text=0061 0062 
+ITextDocument_Open: utf16 mark, utf8: hr=0x0 text=0061 0062 
+ITextDocument_Open: be mark: hr=0x0 text=00fe 00ff 0000 0061 0000 0062 
+ITextDocument_Open: utf8 mark, 1200: hr=0x0 text=0061 0062 0063 
+ITextDocument_Open: utf16 no mark acp: hr=0x0 text=0061 0000 0062 0000 
+ITextDocument_Open: mark only: hr=0x0 text=
+ITextDocument_Open: bad code page: hr=0x80070057 text=
+ITextDocument_Open: flags 00: hr=0x0 text=0061 0062 0063 
+ITextDocument_Open: flags 10: hr=0x80070050 text=
+ITextDocument_Open: flags 20: hr=0x0 text=
+ITextDocument_Open: flags 30: hr=0x0 text=0061 0062 0063 
+ITextDocument_Open: flags 40: hr=0x0 text=0061 0062 0063 
+ITextDocument_Open: flags 50: hr=0x0 text=
+ITextDocument_Open: flags 60: hr=0x80070057 text=
+ITextDocument_Open: flags 70: hr=0x80070057 text=
+ITextDocument_Open: flags 80: hr=0x80070057 text=
+ITextDocument_Open: flags 90: hr=0x80070057 text=
+ITextDocument_Open: flags a0: hr=0x80070057 text=
+ITextDocument_Open: flags b0: hr=0x80070057 text=
+ITextDocument_Open: flags c0: hr=0x80070057 text=
+ITextDocument_Open: flags d0: hr=0x80070057 text=
+ITextDocument_Open: flags e0: hr=0x80070057 text=
+ITextDocument_Open: flags f0: hr=0x80070057 text=
+ITextDocument_Open: shared: R share0 ok | RW shareRW ok | R shareRW ok
+ITextDocument_Open: deny read: R share0 fail | RW shareRW fail | R shareRW fail
+ITextDocument_Open: deny write: R share0 fail | RW shareRW fail | R shareRW ok
+ITextDocument_Open: twice: first 00000000, again 00000000
+ITextDocument_Open: twice, deny write: first 00000000, again 00000000
+ITextDocument_Open: twice, deny both, then shared: first 00000000, again 00000000
+ITextDocument_Open: read-only file: 80070005 text 
+ITextDocument_Open: read-only file, tomReadOnly: 00000000 text abc

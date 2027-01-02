@@ -1,0 +1,83 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: comctl32: A double-buffered list erases its background, and version 5 draws no background picture.
+
+WM_ERASEBKGND fills the background and says so, also with LVS_EX_DOUBLEBUFFER.
+
+Test: probes/gaps/r5_listview_b.c, with the answers of Windows.
+---
+diff --git a/dlls/comctl32/listview.c b/dlls/comctl32/listview.c
+index fc27599..535627c 100644
+--- a/dlls/comctl32/listview.c
++++ b/dlls/comctl32/listview.c
+@@ -4592,6 +4592,11 @@ static void LISTVIEW_DrawBackgroundBitmap(const LISTVIEW_INFO *infoPtr, HDC hdc,
+     if (!infoPtr->hBkBitmap)
+         return;
+ 
++#if __WINE_COMCTL32_VERSION == 5
++    /* comctl32 v5 keeps the background image but never draws it */
++    return;
++#endif
++
+     TRACE("(hdc=%p, lprcBox=%s, hBkBitmap=%p)\n", hdc, wine_dbgstr_rect(lprcBox), infoPtr->hBkBitmap);
+ 
+     mem_hdc = CreateCompatibleDC(hdc);
+@@ -8131,7 +8136,12 @@ static BOOL LISTVIEW_SetBkImage(LISTVIEW_INFO *infoPtr, const LVBKIMAGEW *image,
+         if (GetObjectW(image->hbm, sizeof(bm), &bm) == sizeof(bm))
+         {
+             infoPtr->hBkBitmap = image->hbm;
++#if __WINE_COMCTL32_VERSION == 5
++            /* comctl32 v5 keeps the background image but reports failure */
++            return FALSE;
++#else
+             return TRUE;
++#endif
+         }
+         break;
+     }
+@@ -9769,8 +9779,13 @@ static inline BOOL LISTVIEW_EraseBkgnd(const LISTVIEW_INFO *infoPtr, HDC hdc)
+         return TRUE;
+     }
+ 
+-    /* for double buffered controls we need to do this during refresh */
+-    if (infoPtr->dwLvExStyle & LVS_EX_DOUBLEBUFFER) return FALSE;
++    /* double buffered controls are filled here too, so the reply is TRUE */
++    if (infoPtr->dwLvExStyle & LVS_EX_DOUBLEBUFFER)
++    {
++        /* fill the DC now: refresh only copies the old contents when it gets no erase rectangle */
++        LISTVIEW_FillBkgnd(infoPtr, hdc, &rc);
++        return TRUE;
++    }
+ 
+     return LISTVIEW_FillBkgnd(infoPtr, hdc, &rc);
+ }
+diff --git a/dlls/comctl32/tests/listview.c b/dlls/comctl32/tests/listview.c
+index ca1c60a..a1562ab 100644
+--- a/dlls/comctl32/tests/listview.c
++++ b/dlls/comctl32/tests/listview.c
+@@ -2114,7 +2114,7 @@ static void test_redraw(void)
+ 
+     flush_sequences(sequences, NUM_MSG_SEQUENCES);
+     r = SendMessageA(hwnd, WM_ERASEBKGND, (WPARAM)hdc, 0);
+-    todo_wine expect(1, r);
++    expect(1, r);
+     ok_sequence(sequences, PARENT_FULL_SEQ_INDEX, empty_seq,
+                 "don't forward WM_ERASEBKGND on non-CLR_NONE", FALSE);
+ 
+@@ -7628,7 +7628,7 @@ static void test_LVM_SETBKIMAGE(BOOL is_v6)
+     if (is_v6)
+         ok(ret, "got %d\n", ret);
+     else
+-        todo_wine ok(!ret, "got %d\n", ret);
++        ok(!ret, "got %d\n", ret);
+ 
+     ret = GetObjectA(hbmp, sizeof(bm), &bm);
+     ok(ret == sizeof(bm), "got %d\n", ret);
+@@ -7649,7 +7649,7 @@ static void test_LVM_SETBKIMAGE(BOOL is_v6)
+     if (is_v6)
+         ok(ret, "got %d\n", ret);
+     else
+-        todo_wine ok(!ret, "got %d\n", ret);
++        ok(!ret, "got %d\n", ret);
+ 
+     ret = GetObjectA(hbmp, sizeof(bm), &bm);
+     ok(ret == sizeof(bm), "got %d\n", ret);

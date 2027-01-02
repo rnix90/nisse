@@ -1,0 +1,15 @@
+IShellLinkW: SetPath(cmd.exe) returns S_OK: yes
+IShellLinkW: SetPath(cmd.exe) gives an absolute path: yes
+IShellLinkW: SetPath(cmd.exe) gives a path in system32: yes
+IShellLinkW: SetPath(cmd) gives a path in system32: yes
+IShellLinkW: SetPath(r5_no_such_dir\no_such_file.txt) gives an absolute path: yes
+IShellLinkW: SetPath(r5_no_such_dir\no_such_file.txt) keeps the tail: yes
+IShellLinkW: SetPath(r5_no_such_file.txt) gives an absolute path: yes
+IShellLinkW: SetPath(c:\r5_no_such_dir\Mixed.Txt) returns S_OK: yes
+IShellLinkW: SetPath(c:\r5_no_such_dir\Mixed.Txt) gives C:\r5_no_such_dir\Mixed.Txt: yes
+IShellLinkW: SetPath(existing file, lower case drive) returns S_OK: yes
+IShellLinkW: SetPath(existing file, lower case drive) gives an upper case drive: yes
+SHGetStockIconInfo: bad id -1 returns E_INVALIDARG: yes
+SHGetStockIconInfo: bad id -1 gives iSysImageIndex -1: yes
+SHGetStockIconInfo: bad id -1 gives iIcon -1: yes
+SHGetStockIconInfo: bad id -1 leaves szPath empty: yes

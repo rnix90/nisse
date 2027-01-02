@@ -1,0 +1,20 @@
+MkParseDisplayName: relative-missing-folder hr=800401e4 eaten=0
+MkParseDisplayName: drive-missing-folder hr=800401ea eaten=0
+MkParseDisplayName: dot-missing-file hr=800401ea eaten=0
+MkParseDisplayName: drive-root-directory hr=800401ea eaten=0
+MkParseDisplayName: leading-backslash hr=800401e4 eaten=0
+MonikerCommonPrefixWith: null-null hr=800401ee out=null
+MonikerCommonPrefixWith: same-item hr=800401ee
+MonikerCommonPrefixWith: same-item name=none
+MonikerCommonPrefixWith: file-pair hr=800401ee
+MonikerCommonPrefixWith: file-pair name=none
+IMoniker::Enum: file-null hr=80070057
+IMoniker::Enum: item-null hr=80070057
+IMoniker::Enum: class-null hr=80070057
+IMoniker::Enum: anti-null hr=80070057
+IMoniker::QueryInterface: file IPersist hr=80004002
+IMoniker::QueryInterface: class IPersist hr=00000000
+IMoniker::ComposeWith: hr=00000000
+IMoniker::QueryInterface: composite CLSID hr=00000000
+IMoniker::QueryInterface: composite CLSID same=1
+IMoniker::QueryInterface: composite IPersist hr=80004002
