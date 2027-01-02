@@ -1,0 +1,189 @@
+RegGetValueA: sz as SZ: 0 type 1 size 6 plain
+RegGetValueW: sz as SZ: 0 type 1 size 12 plain
+SHRegGetValueA: sz as SZ: 0 type 1
+RegGetValueA: sz as EXPAND: 1630 type -1 size -1 
+RegGetValueW: sz as EXPAND: 1630 type -1 size -1 
+SHRegGetValueA: sz as EXPAND: 87 type -1
+RegGetValueA: sz as EXPAND|NOEXPAND: 1630 type -1 size -1 
+RegGetValueW: sz as EXPAND|NOEXPAND: 1630 type -1 size -1 
+SHRegGetValueA: sz as EXPAND|NOEXPAND: 1630 type -1
+RegGetValueA: sz as SZ|EXPAND: 0 type 1 size 6 plain
+RegGetValueW: sz as SZ|EXPAND: 0 type 1 size 12 plain
+SHRegGetValueA: sz as SZ|EXPAND: 87 type -1
+RegGetValueA: sz as SZ|EXPAND|NOEXPAND: 0 type 1 size 6 plain
+RegGetValueW: sz as SZ|EXPAND|NOEXPAND: 0 type 1 size 12 plain
+SHRegGetValueA: sz as SZ|EXPAND|NOEXPAND: 0 type 1
+RegGetValueA: sz as DWORD|EXPAND: 1630 type -1 size -1 
+RegGetValueW: sz as DWORD|EXPAND: 1630 type -1 size -1 
+SHRegGetValueA: sz as DWORD|EXPAND: 87 type -1
+RegGetValueA: sz as ANY: 0 type 1 size 6 plain
+RegGetValueW: sz as ANY: 0 type 1 size 12 plain
+SHRegGetValueA: sz as ANY: 0 type 1
+RegGetValueA: sz as DWORD: 1630 type -1 size -1 
+RegGetValueW: sz as DWORD: 1630 type -1 size -1 
+SHRegGetValueA: sz as DWORD: 1630 type -1
+RegGetValueA: sz as none: 87 type -1 size -1 
+RegGetValueW: sz as none: 87 type -1 size -1 
+SHRegGetValueA: sz as none: 87 type -1
+RegGetValueA: expand as SZ: 0 type 1 size 9 valx
+RegGetValueW: expand as SZ: 0 type 1 size 18 valx
+RegGetValueA: size only: expand as SZ: 0 size 9
+RegGetValueW: size only: expand as SZ: 0 size 18
+SHRegGetValueA: expand as SZ: 0 type 1
+RegGetValueA: expand as EXPAND: 1630 type -1 size -1 
+RegGetValueW: expand as EXPAND: 1630 type -1 size -1 
+RegGetValueA: size only: expand as EXPAND: 1630 size -1
+RegGetValueW: size only: expand as EXPAND: 1630 size -1
+SHRegGetValueA: expand as EXPAND: 87 type -1
+RegGetValueA: expand as EXPAND|NOEXPAND: 0 type 2 size 9 %r7var%x
+RegGetValueW: expand as EXPAND|NOEXPAND: 0 type 2 size 18 %r7var%x
+RegGetValueA: size only: expand as EXPAND|NOEXPAND: 0 size 10
+RegGetValueW: size only: expand as EXPAND|NOEXPAND: 0 size 20
+SHRegGetValueA: expand as EXPAND|NOEXPAND: 0 type 2
+RegGetValueA: expand as SZ|EXPAND: 0 type 1 size 9 valx
+RegGetValueW: expand as SZ|EXPAND: 0 type 1 size 18 valx
+RegGetValueA: size only: expand as SZ|EXPAND: 0 size 9
+RegGetValueW: size only: expand as SZ|EXPAND: 0 size 18
+SHRegGetValueA: expand as SZ|EXPAND: 87 type -1
+RegGetValueA: expand as SZ|EXPAND|NOEXPAND: 0 type 2 size 9 %r7var%x
+RegGetValueW: expand as SZ|EXPAND|NOEXPAND: 0 type 2 size 18 %r7var%x
+RegGetValueA: size only: expand as SZ|EXPAND|NOEXPAND: 0 size 10
+RegGetValueW: size only: expand as SZ|EXPAND|NOEXPAND: 0 size 20
+SHRegGetValueA: expand as SZ|EXPAND|NOEXPAND: 0 type 2
+RegGetValueA: expand as DWORD|EXPAND: 1630 type -1 size -1 
+RegGetValueW: expand as DWORD|EXPAND: 1630 type -1 size -1 
+RegGetValueA: size only: expand as DWORD|EXPAND: 1630 size -1
+RegGetValueW: size only: expand as DWORD|EXPAND: 1630 size -1
+SHRegGetValueA: expand as DWORD|EXPAND: 87 type -1
+RegGetValueA: expand as ANY: 0 type 1 size 9 valx
+RegGetValueW: expand as ANY: 0 type 1 size 18 valx
+RegGetValueA: size only: expand as ANY: 0 size 9
+RegGetValueW: size only: expand as ANY: 0 size 18
+SHRegGetValueA: expand as ANY: 0 type 1
+RegGetValueA: expand as DWORD: 1630 type -1 size -1 
+RegGetValueW: expand as DWORD: 1630 type -1 size -1 
+RegGetValueA: size only: expand as DWORD: 1630 size -1
+RegGetValueW: size only: expand as DWORD: 1630 size -1
+SHRegGetValueA: expand as DWORD: 1630 type -1
+RegGetValueA: expand as none: 87 type -1 size -1 
+RegGetValueW: expand as none: 87 type -1 size -1 
+RegGetValueA: size only: expand as none: 87 size -1
+RegGetValueW: size only: expand as none: 87 size -1
+SHRegGetValueA: expand as none: 87 type -1
+RegGetValueA: dword as SZ: 1630 type -1 size -1 
+RegGetValueW: dword as SZ: 1630 type -1 size -1 
+RegGetValueA: size only: dword as SZ: 1630 size -1
+RegGetValueW: size only: dword as SZ: 1630 size -1
+SHRegGetValueA: dword as SZ: 1630 type -1
+RegGetValueA: dword as EXPAND: 1630 type -1 size -1 
+RegGetValueW: dword as EXPAND: 1630 type -1 size -1 
+RegGetValueA: size only: dword as EXPAND: 1630 size -1
+RegGetValueW: size only: dword as EXPAND: 1630 size -1
+SHRegGetValueA: dword as EXPAND: 87 type -1
+RegGetValueA: dword as EXPAND|NOEXPAND: 1630 type -1 size -1 
+RegGetValueW: dword as EXPAND|NOEXPAND: 1630 type -1 size -1 
+RegGetValueA: size only: dword as EXPAND|NOEXPAND: 1630 size -1
+RegGetValueW: size only: dword as EXPAND|NOEXPAND: 1630 size -1
+SHRegGetValueA: dword as EXPAND|NOEXPAND: 1630 type -1
+RegGetValueA: dword as SZ|EXPAND: 1630 type -1 size -1 
+RegGetValueW: dword as SZ|EXPAND: 1630 type -1 size -1 
+RegGetValueA: size only: dword as SZ|EXPAND: 1630 size -1
+RegGetValueW: size only: dword as SZ|EXPAND: 1630 size -1
+SHRegGetValueA: dword as SZ|EXPAND: 87 type -1
+RegGetValueA: dword as SZ|EXPAND|NOEXPAND: 1630 type -1 size -1 
+RegGetValueW: dword as SZ|EXPAND|NOEXPAND: 1630 type -1 size -1 
+RegGetValueA: size only: dword as SZ|EXPAND|NOEXPAND: 1630 size -1
+RegGetValueW: size only: dword as SZ|EXPAND|NOEXPAND: 1630 size -1
+SHRegGetValueA: dword as SZ|EXPAND|NOEXPAND: 1630 type -1
+RegGetValueA: dword as DWORD|EXPAND: 0 type 4 size 4 
+RegGetValueW: dword as DWORD|EXPAND: 0 type 4 size 4 
+RegGetValueA: size only: dword as DWORD|EXPAND: 0 size 4
+RegGetValueW: size only: dword as DWORD|EXPAND: 0 size 4
+SHRegGetValueA: dword as DWORD|EXPAND: 87 type -1
+RegGetValueA: dword as ANY: 0 type 4 size 4 
+RegGetValueW: dword as ANY: 0 type 4 size 4 
+RegGetValueA: size only: dword as ANY: 0 size 4
+RegGetValueW: size only: dword as ANY: 0 size 4
+SHRegGetValueA: dword as ANY: 0 type 4
+RegGetValueA: dword as DWORD: 0 type 4 size 4 
+RegGetValueW: dword as DWORD: 0 type 4 size 4 
+RegGetValueA: size only: dword as DWORD: 0 size 4
+RegGetValueW: size only: dword as DWORD: 0 size 4
+SHRegGetValueA: dword as DWORD: 0 type 4
+RegGetValueA: dword as none: 87 type -1 size -1 
+RegGetValueW: dword as none: 87 type -1 size -1 
+RegGetValueA: size only: dword as none: 87 size -1
+RegGetValueW: size only: dword as none: 87 size -1
+SHRegGetValueA: dword as none: 87 type -1
+RegGetValueA: multi as SZ: 1630 type -1 size -1 
+RegGetValueW: multi as SZ: 1630 type -1 size -1 
+SHRegGetValueA: multi as SZ: 1630 type -1
+RegGetValueA: multi as EXPAND: 1630 type -1 size -1 
+RegGetValueW: multi as EXPAND: 1630 type -1 size -1 
+SHRegGetValueA: multi as EXPAND: 87 type -1
+RegGetValueA: multi as EXPAND|NOEXPAND: 1630 type -1 size -1 
+RegGetValueW: multi as EXPAND|NOEXPAND: 1630 type -1 size -1 
+SHRegGetValueA: multi as EXPAND|NOEXPAND: 1630 type -1
+RegGetValueA: multi as SZ|EXPAND: 1630 type -1 size -1 
+RegGetValueW: multi as SZ|EXPAND: 1630 type -1 size -1 
+SHRegGetValueA: multi as SZ|EXPAND: 87 type -1
+RegGetValueA: multi as SZ|EXPAND|NOEXPAND: 1630 type -1 size -1 
+RegGetValueW: multi as SZ|EXPAND|NOEXPAND: 1630 type -1 size -1 
+SHRegGetValueA: multi as SZ|EXPAND|NOEXPAND: 1630 type -1
+RegGetValueA: multi as DWORD|EXPAND: 1630 type -1 size -1 
+RegGetValueW: multi as DWORD|EXPAND: 1630 type -1 size -1 
+SHRegGetValueA: multi as DWORD|EXPAND: 87 type -1
+RegGetValueA: multi as ANY: 0 type 7 size 5 a
+RegGetValueW: multi as ANY: 0 type 7 size 10 a
+SHRegGetValueA: multi as ANY: 0 type 7
+RegGetValueA: multi as DWORD: 1630 type -1 size -1 
+RegGetValueW: multi as DWORD: 1630 type -1 size -1 
+SHRegGetValueA: multi as DWORD: 1630 type -1
+RegGetValueA: multi as none: 87 type -1 size -1 
+RegGetValueW: multi as none: 87 type -1 size -1 
+SHRegGetValueA: multi as none: 87 type -1
+RegGetValueA: missing as SZ: 2 type -1 size -1 
+RegGetValueW: missing as SZ: 2 type -1 size -1 
+RegGetValueA: size only: missing as SZ: 2 size -1
+RegGetValueW: size only: missing as SZ: 2 size -1
+SHRegGetValueA: missing as SZ: 2 type -1
+RegGetValueA: missing as EXPAND: 2 type -1 size -1 
+RegGetValueW: missing as EXPAND: 2 type -1 size -1 
+RegGetValueA: size only: missing as EXPAND: 2 size -1
+RegGetValueW: size only: missing as EXPAND: 2 size -1
+SHRegGetValueA: missing as EXPAND: 87 type -1
+RegGetValueA: missing as EXPAND|NOEXPAND: 2 type -1 size -1 
+RegGetValueW: missing as EXPAND|NOEXPAND: 2 type -1 size -1 
+RegGetValueA: size only: missing as EXPAND|NOEXPAND: 2 size -1
+RegGetValueW: size only: missing as EXPAND|NOEXPAND: 2 size -1
+SHRegGetValueA: missing as EXPAND|NOEXPAND: 2 type -1
+RegGetValueA: missing as SZ|EXPAND: 2 type -1 size -1 
+RegGetValueW: missing as SZ|EXPAND: 2 type -1 size -1 
+RegGetValueA: size only: missing as SZ|EXPAND: 2 size -1
+RegGetValueW: size only: missing as SZ|EXPAND: 2 size -1
+SHRegGetValueA: missing as SZ|EXPAND: 87 type -1
+RegGetValueA: missing as SZ|EXPAND|NOEXPAND: 2 type -1 size -1 
+RegGetValueW: missing as SZ|EXPAND|NOEXPAND: 2 type -1 size -1 
+RegGetValueA: size only: missing as SZ|EXPAND|NOEXPAND: 2 size -1
+RegGetValueW: size only: missing as SZ|EXPAND|NOEXPAND: 2 size -1
+SHRegGetValueA: missing as SZ|EXPAND|NOEXPAND: 2 type -1
+RegGetValueA: missing as DWORD|EXPAND: 2 type -1 size -1 
+RegGetValueW: missing as DWORD|EXPAND: 2 type -1 size -1 
+RegGetValueA: size only: missing as DWORD|EXPAND: 2 size -1
+RegGetValueW: size only: missing as DWORD|EXPAND: 2 size -1
+SHRegGetValueA: missing as DWORD|EXPAND: 87 type -1
+RegGetValueA: missing as ANY: 2 type -1 size -1 
+RegGetValueW: missing as ANY: 2 type -1 size -1 
+RegGetValueA: size only: missing as ANY: 2 size -1
+RegGetValueW: size only: missing as ANY: 2 size -1
+SHRegGetValueA: missing as ANY: 2 type -1
+RegGetValueA: missing as DWORD: 2 type -1 size -1 
+RegGetValueW: missing as DWORD: 2 type -1 size -1 
+RegGetValueA: size only: missing as DWORD: 2 size -1
+RegGetValueW: size only: missing as DWORD: 2 size -1
+SHRegGetValueA: missing as DWORD: 2 type -1
+RegGetValueA: missing as none: 87 type -1 size -1 
+RegGetValueW: missing as none: 87 type -1 size -1 
+RegGetValueA: size only: missing as none: 87 size -1
+RegGetValueW: size only: missing as none: 87 size -1
+SHRegGetValueA: missing as none: 87 type -1

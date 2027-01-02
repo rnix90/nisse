@@ -13,7 +13,7 @@
   gap.py build N DLL...        build these DLLs for 64 and 32 bits (names as the folders in dlls/), and those made from the same sources
   gap.py check N T SEAL [NAME...]  everything a patch must pass; NAME: functions of the group that are left out on purpose
   gap.py todo N DLL UNIT       the cases that Wine's own test UNIT of a DLL marks as known faults (todo_wine), as your lane's Wine answers now
-  gap.py todocheck N DLL UNIT  everything a patch for such marks must pass
+  gap.py todocheck N DLL UNIT [T SEAL [NAME...]]  everything a patch for such marks must pass, with the fixed table T; NAME: rows of it that stay wrong
 """
 import base64, difflib, hashlib, json, os, re, subprocess, sys
 from collections import Counter
@@ -205,10 +205,22 @@ def tests(n, dll):
     """Wine's own tests of a DLL in a lane: (units that ran, lines of failures). None when they cannot be built or the run was cut off."""
     s = f"""[ -d dlls/{dll}/tests ] || {{ echo ALL-DONE; exit 0; }}; cd ../../tests-build && make -s -j3 dlls/{dll}/tests/all >/tmp/m.log 2>&1 || {{ grep -E 'error|\\*\\*\\*' /tmp/m.log | head -5; exit 1; }}
 cd dlls/{dll}/tests; e=$(ls x86_64-windows/*_test.exe | head -1)
-for t in $($WINE $e --list 2>/dev/null </dev/null | tr -d '\\r' | sed 1d); do timeout -k 5 60 $WINE $e $t </dev/null >/tmp/o 2>&1; r=$?; tr -d '\\r' </tmp/o | grep -aE 'Test failed|Test succeeded inside|unhandled exception' | sed 's/^[0-9a-f]*://'; [ $r = 124 ] && echo "$t: no end in 60 s"; echo "UNIT $t"; done; echo ALL-DONE"""
+for t in $($WINE $e --list 2>/dev/null </dev/null | tr -d '\\r' | sed 1d); do timeout -k 5 60 $WINE $e $t </dev/null >/tmp/o 2>&1; r=$?; tr -d '\\r' </tmp/o | grep -aE 'Test failed|Test succeeded inside|unhandled exception' | sed 's/^[0-9a-f]*://'; [ $r = 124 ] && echo "$t: no end in 60 s"; c=; [ $r = 124 ] || grep -aq 'tests executed' /tmp/o || c=" crashed"; echo "UNIT $t $r$c"; done; echo ALL-DONE"""
     out = [l for l in lane(n, s, 1700)[1].splitlines() if l.strip()]
-    if not out or out[-1] != "ALL-DONE": print("\n".join(out[-6:])); return None
-    return [l[5:] for l in out if l.startswith("UNIT ")], [l for l in out[:-1] if not l.startswith("UNIT ")]
+    got = sorted_out(out)
+    if got is None: print("\n".join(out[-6:]))
+    return got
+
+
+def sorted_out(out):
+    """(units that ran, lines of failures) of a run; a unit that did not print how many cases it ran has crashed, whatever else it printed."""
+    if not out or out[-1] != "ALL-DONE": return None
+    units, fails = [], []
+    for l in out[:-1]:
+        if not l.startswith("UNIT "): fails.append(l); continue
+        name, code, *crash = l[5:].split(); units.append(name)
+        if crash: fails.append(f"{name}: ended with {code} before its end")
+    return units, fails
 
 
 def plain(l): return re.sub(r":\d+:", ":", re.sub(r"0x[0-9a-fA-F]+|\b[0-9a-fA-F]{6,}\b|\d+", "#", l))
@@ -236,13 +248,29 @@ def unmarked(src):
     return re.sub(r"[\s{}]+", "", out + src[i:])
 
 
+def altered(old, new):
+    """What a test says otherwise when its marks are left out: (what may not change, flags of a table that were switched off: a person reads those)."""
+    a, b = (re.findall(r"\w+|\S", re.sub(r"\btodo_wine(_if\s*\((?:[^()]|\([^()]*\))*\))?", "", x)) for x in (old, new)); bad, flags = [], []
+    if unmarked(old) == unmarked(new): return [], []
+    for op, i, j, k, m in difflib.SequenceMatcher(None, a, b, False).get_opcodes():
+        if op == "equal": continue
+        x, y = a[i:j], b[k:m]; off = {"TRUE": "FALSE", "1": "0"}
+        begin = max((q + 1 for q in range(i) if a[q] == ";"), default=0); check = "ok(" in "".join(a[begin:j])
+        fine = (len(x) == len(y) and not check and all(off.get(v) == w for v, w in zip(x, y))) or (not y and any("TODO" in v.upper() for v in x) and all("TODO" in v.upper() or v == "|" for v in x))
+        if not fine and set(x + y) <= {"{", "}"}: continue
+        (flags if fine else bad).append(" ".join(x) + " -> " + " ".join(y))
+    return bad, flags
+
+
 def todos(n, dll, unit):
     """The marked cases that still fail, as they are printed, and how many cases ran. None when the test is not built or has no end."""
     if not re.fullmatch(r"[\w.-]+ [\w-]+", f"{dll} {unit}"): sys.exit("DLL and UNIT are names")
     out = lane(n, f"""cd ../../tests-build && make -s -j3 dlls/{dll}/tests/all >/tmp/m.log 2>&1 || {{ grep -E 'error|\\*\\*\\*' /tmp/m.log | head -5; exit 1; }}
 cd dlls/{dll}/tests; e=$(ls x86_64-windows/*_test.exe | head -1); timeout -k 5 90 $WINE $e {unit} </dev/null >/tmp/o 2>&1; r=$?; tr -d '\\r' </tmp/o | grep -aE 'Test marked todo|tests executed' | sed 's/^[0-9a-f]*://'; [ $r = 124 ] || echo ALL-DONE""", 900)[1].splitlines()
     if not out or out[-1] != "ALL-DONE": print("\n".join(out[-6:])); return None, 0
-    return [l for l in out[:-1] if "Test marked todo" in l], ran("\n".join(":" + l for l in out))
+    count = ran("\n".join(":" + l for l in out))
+    if not count: print(f"{unit} crashed or has no cases"); return None, 0
+    return [l for l in out[:-1] if "Test marked todo" in l], count
 
 
 def ran(out): return sum(int(x) for x in re.findall(r": (\d+) tests executed", out))
@@ -259,26 +287,30 @@ def fewer(now, old):
     return [] if sum(now.values()) < sum(old.values()) else ["not one marked case fewer than at the start"]
 
 
-def todocheck(n, dll, unit):
-    bad = []; files, diff = changed(n); key = os.path.join(BASE, f"{dll}.{unit}.todo.json")
+def todocheck(n, dll, unit, t=None, want=None, *left):
+    bad = []; flags = []; files, diff = changed(n); key = os.path.join(BASE, f"{dll}.{unit}.todo.json")
     if not os.path.exists(key): sys.exit("no starting measurement of these marks")
     bad += [f"{f} is kept from bulk work" for f in files if KEPT.match(f)]
     bad += [f"not ASCII: {l[:80]}" for l in diff.splitlines() if l.startswith("+") and not l.isascii()][:5]
     for f in (f for f in files if "/tests/" in f):
         rc, old = lane(n, f"git show start:{path(f)}"); now = text(fetch(n, f))
-        if rc or unmarked(old) != unmarked(now): bad.append(f"{f}: in a test only marks (todo_wine) may go")
+        no, off = altered(old, now); flags += off
+        if rc or no: bad.append(f"{f}: in a test only marks (todo_wine) may go, not: " + "; ".join(no[:4]))
     dlls = sorted({m.group(1) for f in files if (m := re.match(r"dlls/([^/]+)/(?!tests/)", f))})
     if not dlls: bad.append("no library was changed")
     elif build(n, dlls): bad.append("it does not build")
     else:
-        left, count = todos(n, dll, unit); bad += fewer(None if left is None else Counter(map(plain, left)), json.loads(read(key)))
-        if left is not None and os.path.exists(key[:-9] + "ran"): bad += shorter(count, int(read(key[:-9] + "ran")))
+        marks, count = todos(n, dll, unit); bad += fewer(None if marks is None else Counter(map(plain, marks)), json.loads(read(key)))
+        if marks is not None and os.path.exists(key[:-9] + "ran"): bad += shorter(count, int(read(key[:-9] + "ran")))
         for d in sorted({*dlls, dll}):
             k = os.path.join(BASE, d + ".json")
             if not os.path.exists(k): bad.append(f"no starting measurement for {d}; say so in your report"); continue
             w = worse(tests(n, d), json.loads(read(k)))
             if w: bad.append(f"new failures in the tests of {d} (a case that works now has to lose its mark): " + "; ".join(w[:6]))
-        if left is not None: print(f"{len(left)} marked cases are left, {sum(json.loads(read(key)).values())} at the start")
+        if marks is not None: print(f"{len(marks)} marked cases are left, {sum(json.loads(read(key)).values())} at the start")
+        if t and seal(t) != want: bad.append("the fixed table is not the one that was sealed")
+        elif t and compare(n, t, left): bad.append("the table: answers differ from Windows in rows that are not named as left")
+    if flags: print("flags switched off in tables of the test, each needs a case that works now: " + "; ".join(flags[:20]))
     print("\n".join("NOT YET: " + b for b in bad) if bad else "PASSED"); return 1 if bad else 0
 
 
@@ -299,7 +331,8 @@ def check(n, t, want=None, *left):
     bad += [f"not ASCII: {l[:80]}" for l in diff.splitlines() if l.startswith("+") and not l.isascii()][:5]
     bad += [f"{f}: a change in Wine's own tests is allowed only as an addition" for f in rewritten(diff)]
     dlls = sorted({m.group(1) for f in files if (m := re.match(r"dlls/([^/]+)/", f))})
-    if dlls and build(n, dlls): bad.append("it does not build")
+    if files and not dlls: bad.append("no library was changed, only " + ", ".join(files[:4]))
+    elif dlls and build(n, dlls): bad.append("it does not build")
     elif dlls:
         if compare(n, t, left): bad.append("answers differ from Windows")
         for d in dlls:
@@ -333,7 +366,7 @@ def main(a):
     if c == "build": return build(a[0], a[1:])
     if c == "check": return check(a[0], name(a[1]), *a[2:])
     if c == "todo": l = todos(a[0], a[1], a[2])[0]; print("no measurement" if l is None else "\n".join(l)[:28000] or "none"); return l is None
-    if c == "todocheck": return todocheck(a[0], a[1], a[2])
+    if c == "todocheck": return todocheck(a[0], a[1], a[2], *a[3:])
     if c == "todobase": todobase(a[0], a[1], a[2:]); return 0
     if c == "baseline": baseline(a[0], a[1:]); return 0
     sys.exit(__doc__)

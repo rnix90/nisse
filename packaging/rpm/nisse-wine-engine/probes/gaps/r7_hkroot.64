@@ -1,0 +1,26 @@
+RegCreateKeyExA: root: 0, 1, handle view: user key 2, machine made
+RegQueryValueExA: user part came: user
+RegQueryValueExA: user part came, same handle: 0 user
+RegSetValueExA: user part came: 0: user again, machine made
+RegQueryValueExA: user part went: 1018 
+RegSetValueExA: user part went: 1018: machine made
+RegOpenKeyExA: user part went: 2
+RegCreateKeyExA: user part went: 0
+KEY_WOW64: user: made with 0, read with: user/view user/view none, below Wow6432Node none
+KEY_WOW64: user: made with 1, read with: user/view user/view none, below Wow6432Node none
+KEY_WOW64: user: made with 2, read with: none none user/view, below Wow6432Node user
+KEY_WOW64: machine: made with 0, read with: machine/view machine/view none, below Wow6432Node none
+KEY_WOW64: machine: made with 1, read with: machine/view machine/view none, below Wow6432Node none
+KEY_WOW64: machine: made with 2, read with: none none machine/view, below Wow6432Node machine
+KEY_WOW64: both: made with 0, read with: user/view user/view none, below Wow6432Node none
+KEY_WOW64: both: made with 1, read with: user/view user/view none, below Wow6432Node none
+KEY_WOW64: both: made with 2, read with: none none user/view, below Wow6432Node user
+RegOpenKeyExA: root, no name: 0, predefined 1
+RegOpenKeyExA: root, empty name: 0, plain, predefined 1
+RegOpenUserClassesRoot: 0, handle view
+RegOpenUserClassesRoot: key of the user: 0 view
+RegOpenUserClassesRoot: key of the machine: 0 view
+RegOverridePredefKey: 0: inside there, user's key 2, handle plain
+CLSIDFromProgID: user's id while the root is replaced: 0
+CLSIDFromProgID: id only in the replaced root: 0x800401f3
+RegOverridePredefKey: back: user's user

@@ -1,0 +1,98 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: ole32, combase: Rules of component categories and ProgIDs.
+
+A count of -1 goes with no list, required categories are looked at only when some are given, and ProgIDFromCLSID follows TreatAs.
+
+Test: probes/gaps/r6_percom.c, with the answers of Windows.
+---
+diff --git a/dlls/combase/combase.c b/dlls/combase/combase.c
+index 021b87e..43a3dcd 100644
+--- a/dlls/combase/combase.c
++++ b/dlls/combase/combase.c
+@@ -1170,6 +1170,7 @@ HRESULT WINAPI DECLSPEC_HOTPATCH ProgIDFromCLSID(REFCLSID clsid, LPOLESTR *progi
+     LONG progidlen = 0;
+     HKEY hkey;
+     REGSAM opposite = (sizeof(void *) > sizeof(int)) ? KEY_WOW64_32KEY : KEY_WOW64_64KEY;
++    CLSID treat_as;
+     BOOL is_wow64;
+     HRESULT hr;
+ 
+@@ -1198,10 +1199,12 @@ HRESULT WINAPI DECLSPEC_HOTPATCH ProgIDFromCLSID(REFCLSID clsid, LPOLESTR *progi
+             return REGDB_E_CLASSNOTREG;
+     }
+ 
+-    hr = open_key_for_clsid(clsid, L"ProgID", KEY_READ, &hkey);
++    CoGetTreatAsClass(clsid, &treat_as);
++
++    hr = open_key_for_clsid(&treat_as, L"ProgID", KEY_READ, &hkey);
+     if (FAILED(hr) && (opposite == KEY_WOW64_32KEY || (IsWow64Process(GetCurrentProcess(), &is_wow64) && is_wow64)))
+     {
+-        hr = open_key_for_clsid(clsid, L"ProgID", opposite | KEY_READ, &hkey);
++        hr = open_key_for_clsid(&treat_as, L"ProgID", opposite | KEY_READ, &hkey);
+         if (FAILED(hr))
+             return hr;
+     }
+diff --git a/dlls/ole32/comcat.c b/dlls/ole32/comcat.c
+index ad7e8a4..2e6cb4b 100644
+--- a/dlls/ole32/comcat.c
++++ b/dlls/ole32/comcat.c
+@@ -216,6 +216,22 @@ static struct class_categories *COMCAT_PrepareClassCategories(
+     return categories;
+ }
+ 
++/**********************************************************************
++ * COMCAT_CheckCategories
++ *
++ * A count of -1 goes without a list, and means that the categories of that kind do not matter.
++ */
++static HRESULT COMCAT_CheckCategories(
++    ULONG *impl_count, const CATID *impl_catids, ULONG *req_count, const CATID *req_catids)
++{
++    if (!*impl_count) return E_INVALIDARG;
++    if ((*impl_count == (ULONG)-1) != !impl_catids) return E_POINTER;
++    if (*req_count && (*req_count == (ULONG)-1) != !req_catids) return E_POINTER;
++    if (*impl_count == (ULONG)-1) *impl_count = 0;
++    if (*req_count == (ULONG)-1) *req_count = 0;
++    return S_OK;
++}
++
+ /**********************************************************************
+  * COMCAT_IsClassOfCategories
+  */
+@@ -248,7 +264,8 @@ static HRESULT COMCAT_IsClassOfCategories(
+ 	RegCloseKey(subkey);
+     }
+ 
+-    /* Check that all categories required by class are given. */
++    /* Check that all categories required by class are given, if any are. */
++    if (!*req_strings) return S_OK;
+     res = open_classes_key(key, req_keyname, KEY_READ, &subkey);
+     if (res == ERROR_SUCCESS) {
+ 	for (index = 0; ; ++index) {
+@@ -548,14 +565,8 @@ static HRESULT WINAPI COMCAT_ICatInformation_EnumClassesOfCategories(
+ 
+     TRACE("\n");
+ 
+-	if (cImplemented == (ULONG)-1)
+-		cImplemented = 0;
+-	if (cRequired == (ULONG)-1)
+-		cRequired = 0;
+-
+-    if (ppenumCLSID == NULL ||
+-	(cImplemented && rgcatidImpl == NULL) ||
+-	(cRequired && rgcatidReq == NULL)) return E_POINTER;
++    if (ppenumCLSID == NULL) return E_POINTER;
++    if (FAILED(hr = COMCAT_CheckCategories(&cImplemented, rgcatidImpl, &cRequired, rgcatidReq))) return hr;
+ 
+     categories = COMCAT_PrepareClassCategories(cImplemented, rgcatidImpl,
+ 					       cRequired, rgcatidReq);
+@@ -597,8 +608,7 @@ static HRESULT WINAPI COMCAT_ICatInformation_IsClassOfCategories(
+ 	    TRACE("    %s\n",debugstr_guid(&rgcatidReq[count]));
+     }
+ 
+-    if ((cImplemented && rgcatidImpl == NULL) ||
+-	(cRequired && rgcatidReq == NULL)) return E_POINTER;
++    if (FAILED(res = COMCAT_CheckCategories(&cImplemented, rgcatidImpl, &cRequired, rgcatidReq))) return res;
+ 
+     res = StringFromGUID2(rclsid, keyname + 6, CHARS_IN_GUID);
+     if (FAILED(res)) return res;

@@ -1586,3 +1586,47 @@ needed_by = "programs of the gap fill (N-927u)"
 test = "probes/gaps/r6_typelib.c"
 engines = ["wine", "proton"]
 reviewed = "2027-01-02"
+
+[[patch]]
+file = "0163-kernelbase-classes-root-view.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs installed for one user register their classes, file types and links there; until now neither COM nor other programs found them."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r7_hkcr.c, probes/gaps/r7_hkroot.c, probes/gaps/r7_hkenum.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0164-ole32-component-categories.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs that offer a list of installed components ask for it by category."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r6_percom.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0165-kernelbase-get-value-types.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "A long expanded path could overwrite memory of the program."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r7_getvalue.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0166-comctl32-negative-start-size.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "A toolbar hands on the number of buttons a program names, also a negative one; since patch 0152 adding a picture then crashed."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r7_imgneg.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"

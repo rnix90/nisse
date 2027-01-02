@@ -1,0 +1,59 @@
+CoCreateInstance: A ctx 1: 80040111
+CoCreateInstance: B ctx 1: 80040111
+CoCreateInstance: C ctx 1: 80040111
+CoCreateInstance: D ctx 1: 80040111
+CoCreateInstance: E ctx 1: 80040154
+CoCreateInstance: A ctx 2: 80040154
+CoCreateInstance: A ctx 4: 80040154
+OleRegGetUserType: A 1: 00000000 user A
+OleRegGetUserType: B 1: 00000000 user B
+OleRegGetUserType: C 1: 00000000 user C
+OleRegGetUserType: D 1: 00000000 machine D
+OleRegGetUserType: E 1: 80040154 -
+OleRegGetUserType: A 2: 00000000 short A
+OleRegGetUserType: C 2: 00000000 user C
+ProgIDFromCLSID: A: 00000000 R32.PerUser.1
+ProgIDFromCLSID: B: 00000000 R32.PerUser.1
+ProgIDFromCLSID: C: 00000000 R32.Machine.1
+ProgIDFromCLSID: D: 80040154 -
+ProgIDFromCLSID: E: 80040154 -
+ProgIDFromCLSID: B with its own: ProgIDFromCLSID: B: 00000000 R32.PerUser.1
+ProgIDFromCLSID: A treated as C: ProgIDFromCLSID: A: 00000000 R32.Machine.1
+CLSIDFromProgID: R32.PerUser.1: 00000000 A
+CLSIDFromProgID: R32.Machine.1: 800401f3 null
+CLSIDFromProgID: R32.Nothing: 800401f3 null
+CoGetTreatAsClass: A: 00000001 A
+CoGetTreatAsClass: B: 00000000 A
+CoGetTreatAsClass: C: 00000001 C
+CoGetTreatAsClass: D: 00000001 D
+CoGetTreatAsClass: E: 00000001 E
+CoGetPSClsid: I: 00000000 A
+CoGetPSClsid: E: 80040155 null
+OleRegGetMiscStatus: A content: 00000000 7
+OleRegGetMiscStatus: B content: 00000000 0
+OleRegGetMiscStatus: C content: 00000000 0
+OleRegGetMiscStatus: D content: 00000000 0
+OleRegGetMiscStatus: E content: 80040154 0
+OleRegGetMiscStatus: A icon: 00000000 5
+GetClassFile: .r6ext: 00000000 A
+ICatInformation: 00000000
+IsClassOfCategories: A: 00000000
+IsClassOfCategories: B: 00000001
+IsClassOfCategories: C: 00000001
+IsClassOfCategories: D: 00000001
+IsClassOfCategories: E: 00000001
+IsClassOfCategories: nothing asked: 00000000
+IsClassOfCategories: no list of implemented: 80004003
+IsClassOfCategories: no list of required: 80004003
+IsClassOfCategories: none implemented: 80070057
+EnumClassesOfCategories: has A
+EnumClassesOfCategories: 00000000 1
+IsClassOfCategories: one is required, count -1: 80004003
+EnumClassesOfCategories: one is required, count -1: 80004003:
+IsClassOfCategories: one is required, count 0: 00000000
+EnumClassesOfCategories: one is required, count 0: 00000000: A 1, D 1
+IsClassOfCategories: one is required, count 1: 00000000
+EnumClassesOfCategories: one is required, count 1: 00000000: A 1, D 1
+EnumClassesOfCategories: none implemented: 80070057
+OleRegGetUserType: A 1: 80040154 -
+OleRegGetUserType: C 1: 00000000 machine C

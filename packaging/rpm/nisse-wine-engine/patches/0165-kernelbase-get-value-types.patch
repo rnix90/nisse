@@ -1,0 +1,143 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: kernelbase, shcore: RegGetValue checks its types and its buffer.
+
+Flags without a type are refused, SHRegGetValue refuses a REG_EXPAND_SZ that is to be expanded, and the sizes of expanded text are those of Windows. The room for expanded text was counted in bytes instead of characters, so that it could be written past the end of the buffer.
+
+Test: probes/gaps/r7_getvalue.c, with the answers of Windows.
+---
+diff --git a/dlls/kernelbase/registry.c b/dlls/kernelbase/registry.c
+index 955a888..ee0a34e 100644
+--- a/dlls/kernelbase/registry.c
++++ b/dlls/kernelbase/registry.c
+@@ -2586,6 +2586,9 @@ LSTATUS WINAPI RegGetValueW( HKEY hKey, LPCWSTR pszSubKey, LPCWSTR pszValue,
+     if ((dwFlags & RRF_WOW64_MASK) == RRF_WOW64_MASK)
+         return ERROR_INVALID_PARAMETER;
+ 
++    if (!(dwFlags & RRF_RT_ANY))
++        return ERROR_INVALID_PARAMETER;
++
+     if (pszSubKey && pszSubKey[0])
+     {
+         REGSAM samDesired = KEY_QUERY_VALUE;
+@@ -2604,7 +2607,8 @@ LSTATUS WINAPI RegGetValueW( HKEY hKey, LPCWSTR pszSubKey, LPCWSTR pszValue,
+      * ensuring that it is null-terminated. */
+     if (is_string(dwType) &&
+         (ret == ERROR_MORE_DATA ||
+-         (ret == ERROR_SUCCESS && dwType == REG_EXPAND_SZ && !(dwFlags & RRF_NOEXPAND)) ||
++         (ret == ERROR_SUCCESS && dwType == REG_EXPAND_SZ &&
++          (!(dwFlags & RRF_NOEXPAND) || !pvData)) ||
+          (ret == ERROR_SUCCESS && (cbData < sizeof(WCHAR) || (pvData && *((WCHAR *)pvData + cbData / sizeof(WCHAR) - 1))))))
+     {
+         do {
+@@ -2641,15 +2645,10 @@ LSTATUS WINAPI RegGetValueW( HKEY hKey, LPCWSTR pszSubKey, LPCWSTR pszValue,
+             /* Recheck dwType in case it changed since the first call */
+             if (dwType == REG_EXPAND_SZ && !(dwFlags & RRF_NOEXPAND))
+             {
+-                if (pvData)
+-                    cbData = ExpandEnvironmentStringsW(pvBuf, pvData, *pcbData) * sizeof(WCHAR);
+-                else
+-                {
+-                    /* size query: the larger of the stored and the expanded size */
+-                    DWORD expanded = ExpandEnvironmentStringsW(pvBuf, NULL, 0) * sizeof(WCHAR);
++                /* the size is the larger of the stored and the expanded size */
++                DWORD expanded = ExpandEnvironmentStringsW(pvBuf, pvData, pvData ? *pcbData / sizeof(WCHAR) : 0) * sizeof(WCHAR);
+ 
+-                    if (expanded > cbData) cbData = expanded;
+-                }
++                if (expanded > cbData) cbData = expanded;
+                 dwType = REG_SZ;
+                 if (pvData && cbData > *pcbData)
+                     ret = ERROR_MORE_DATA;
+@@ -2661,6 +2660,11 @@ LSTATUS WINAPI RegGetValueW( HKEY hKey, LPCWSTR pszSubKey, LPCWSTR pszValue,
+                 else
+                     CopyMemory(pvData, pvBuf, cbData);
+             }
++            else if (dwType == REG_EXPAND_SZ)
++            {
++                /* size query with RRF_NOEXPAND: one character more than the stored size */
++                cbData += sizeof(WCHAR);
++            }
+         }
+ 
+         HeapFree(GetProcessHeap(), 0, pvBuf);
+@@ -2704,6 +2708,9 @@ LSTATUS WINAPI RegGetValueA( HKEY hKey, LPCSTR pszSubKey, LPCSTR pszValue,
+     if ((dwFlags & RRF_WOW64_MASK) == RRF_WOW64_MASK)
+         return ERROR_INVALID_PARAMETER;
+ 
++    if (!(dwFlags & RRF_RT_ANY))
++        return ERROR_INVALID_PARAMETER;
++
+     if (pszSubKey && pszSubKey[0])
+     {
+         REGSAM samDesired = KEY_QUERY_VALUE;
+diff --git a/dlls/shcore/main.c b/dlls/shcore/main.c
+index ae9d69e..0e7294a 100644
+--- a/dlls/shcore/main.c
++++ b/dlls/shcore/main.c
+@@ -2304,6 +2304,36 @@ int WINAPI SHRegGetIntW(HKEY hkey, const WCHAR *value, int default_value)
+     return default_value;
+ }
+ 
++/* Unlike RegGetValue, this does not take a REG_EXPAND_SZ that is to be expanded as a type to ask for. */
++static BOOL is_valid_value_type(DWORD flags)
++{
++    return (flags & RRF_RT_ANY) == RRF_RT_ANY || !(flags & RRF_RT_REG_EXPAND_SZ) || (flags & RRF_NOEXPAND);
++}
++
++/*************************************************************************
++ * SHRegGetValueA        [SHCORE.@]
++ */
++LSTATUS WINAPI SHRegGetValueA(HKEY hkey, const char *subkey, const char *value, SRRF flags, DWORD *type,
++        void *data, DWORD *data_len)
++{
++    TRACE("%p, %s, %s, %#lx, %p, %p, %p.\n", hkey, debugstr_a(subkey), debugstr_a(value), (DWORD)flags, type, data, data_len);
++
++    if (!is_valid_value_type(flags)) return ERROR_INVALID_PARAMETER;
++    return RegGetValueA(hkey, subkey, value, flags, type, data, data_len);
++}
++
++/*************************************************************************
++ * SHRegGetValueW        [SHCORE.@]
++ */
++LSTATUS WINAPI SHRegGetValueW(HKEY hkey, const WCHAR *subkey, const WCHAR *value, SRRF flags, DWORD *type,
++        void *data, DWORD *data_len)
++{
++    TRACE("%p, %s, %s, %#lx, %p, %p, %p.\n", hkey, debugstr_w(subkey), debugstr_w(value), (DWORD)flags, type, data, data_len);
++
++    if (!is_valid_value_type(flags)) return ERROR_INVALID_PARAMETER;
++    return RegGetValueW(hkey, subkey, value, flags, type, data, data_len);
++}
++
+ /*************************************************************************
+  * SHRegGetPathA        [SHCORE.@]
+  */
+diff --git a/dlls/shcore/shcore.spec b/dlls/shcore/shcore.spec
+index c200f81..4a47eb0 100644
+--- a/dlls/shcore/shcore.spec
++++ b/dlls/shcore/shcore.spec
+@@ -71,8 +71,8 @@
+ @ stdcall SHRegGetIntW(ptr wstr long)
+ @ stdcall SHRegGetPathA(long str str ptr long)
+ @ stdcall SHRegGetPathW(long wstr wstr ptr long)
+-@ stdcall SHRegGetValueA(long str str long ptr ptr ptr) advapi32.RegGetValueA
+-@ stdcall SHRegGetValueW(long wstr wstr long ptr ptr ptr) advapi32.RegGetValueW
++@ stdcall SHRegGetValueA(long str str long ptr ptr ptr)
++@ stdcall SHRegGetValueW(long wstr wstr long ptr ptr ptr)
+ @ stdcall SHRegSetPathA(long str str str long)
+ @ stdcall SHRegSetPathW(long wstr wstr wstr long)
+ @ stdcall SHReleaseThreadRef()
+diff --git a/dlls/shlwapi/shlwapi.spec b/dlls/shlwapi/shlwapi.spec
+index 7243e53..76fce02 100644
+--- a/dlls/shlwapi/shlwapi.spec
++++ b/dlls/shlwapi/shlwapi.spec
+@@ -736,8 +736,8 @@
+ @ stdcall -import SHRegGetPathW(long wstr wstr ptr long)
+ @ stdcall SHRegGetUSValueA ( str str ptr ptr ptr long ptr long )
+ @ stdcall SHRegGetUSValueW ( wstr wstr ptr ptr ptr long ptr long )
+-@ stdcall SHRegGetValueA ( long str str long ptr ptr ptr ) advapi32.RegGetValueA
+-@ stdcall SHRegGetValueW ( long wstr wstr long ptr ptr ptr ) advapi32.RegGetValueW
++@ stdcall SHRegGetValueA ( long str str long ptr ptr ptr ) shcore.SHRegGetValueA
++@ stdcall SHRegGetValueW ( long wstr wstr long ptr ptr ptr ) shcore.SHRegGetValueW
+ @ stdcall SHRegOpenUSKeyA ( str long long ptr long )
+ @ stdcall SHRegOpenUSKeyW ( wstr long long ptr long )
+ @ stdcall SHRegQueryInfoUSKeyA ( long ptr ptr ptr ptr long )

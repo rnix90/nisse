@@ -6,7 +6,7 @@ The loader notes that it succeeded, copies sources and sinks that are not connec
 Test: probes/gaps/r6_topology.c, with the answers of Windows.
 ---
 diff --git a/dlls/mf/tests/topology.c b/dlls/mf/tests/topology.c
-index 6487cd9..3f0db2f 100644
+index 6487cd9..f6ffdd8 100644
 --- a/dlls/mf/tests/topology.c
 +++ b/dlls/mf/tests/topology.c
 @@ -3443,16 +3443,13 @@ static void test_topology_loader(void)
@@ -26,6 +26,14 @@ index 6487cd9..3f0db2f 100644
              count = 2 + !!test_transform + test->optional_mft_count - test->expect_optional_mft_rejected[0] - test->expect_optional_mft_rejected[1];
              if (!IsEqualGUID(&test->decoder_class, &GUID_NULL))
                  count++;
+@@ -3481,7 +3478,6 @@ todo_wine {
+             hr = IMFTopologyNode_GetInputPrefType(sink_node, 0, &media_type);
+             ok(hr == E_FAIL, "Got sink pref type hr %#lx.\n", hr);
+             hr = IMFTopologyNode_GetInputPrefType(sink_node2, 0, &media_type);
+-            todo_wine
+             ok(hr == S_OK, "Failed to get sink pref type, hr %#lx.\n", hr);
+             if (hr == S_OK)
+                 IMFMediaType_Release(media_type);
 diff --git a/dlls/mf/topology.c b/dlls/mf/topology.c
 index 70e91fd..d112a04 100644
 --- a/dlls/mf/topology.c

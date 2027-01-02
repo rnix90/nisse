@@ -1,0 +1,19 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: comctl32: A negative start size of an image list counts as 0.
+
+The sizes of the list were computed with the negative number, so there was no memory for the flags of its images.
+
+Test: probes/gaps/r7_imgneg.c, with the answers of Windows.
+---
+diff --git a/dlls/comctl32/imagelist.c b/dlls/comctl32/imagelist.c
+index f84a81a..f948089 100644
+--- a/dlls/comctl32/imagelist.c
++++ b/dlls/comctl32/imagelist.c
+@@ -3837,6 +3837,7 @@ static HRESULT WINAPI ImageListImpl_Initialize(IImageList2 *iface, INT cx, INT c
+     himl->cx        = cx;
+     himl->cy        = cy;
+     himl->flags     = flags;
++    if (initial < 0) initial = 0;
+     himl->cMaxImage = initial + 1;
+     himl->cInitial  = initial;
+     himl->cGrow     = grow;

@@ -273,7 +273,7 @@ index 535b97e..35bab85 100644
      ok(!lstrcmpW(buffW, wszGUID), "got %s\n", wine_dbgstr_w(buffW));
      ok(c == 1, "got %d\n", c);
 diff --git a/dlls/oleaut32/typelib.c b/dlls/oleaut32/typelib.c
-index 899410e..f6ce83c 100644
+index 899410e..749690b 100644
 --- a/dlls/oleaut32/typelib.c
 +++ b/dlls/oleaut32/typelib.c
 @@ -1221,6 +1221,10 @@ typedef struct tagITypeInfoImpl
@@ -302,9 +302,9 @@ index 899410e..f6ce83c 100644
          UINT fdc;
  
 -        if(!TLB_str_memcmp(name, pTInfo->Name, len)) {
-+        if(!lstrcmpiW(name, TLB_get_bstr(pTInfo->Name))) {
++        if(!wcsicmp(name, TLB_get_bstr(pTInfo->Name))) {
 +            /* the name is written back with the case it has in the library */
-+            lstrcpyW(name, TLB_get_bstr(pTInfo->Name));
++            wcscpy(name, TLB_get_bstr(pTInfo->Name));
              memid[count] = MEMBERID_NIL;
              goto ITypeLib2_fnFindName_exit;
          }
@@ -357,50 +357,86 @@ index 899410e..f6ce83c 100644
      return ref;
  }
  
-@@ -7889,13 +7908,32 @@ static HRESULT WINAPI ITypeInfo_fnGetRefTypeInfo(
+@@ -7881,36 +7900,58 @@ static HRESULT WINAPI ITypeInfo_fnGetRefTypeInfo(
+     if(!ppTInfo)
+         return E_INVALIDARG;
+ 
++    if (hRefType == ~0u)
++        return E_INVALIDARG;
++
+     if ((INT)hRefType < 0) {
+-        ITypeInfoImpl *pTypeInfoImpl;
++        ITypeInfoImpl *alt;
+ 
+         if (!(This->typeattr.wTypeFlags & TYPEFLAG_FDUAL) ||
+                 !(This->typeattr.typekind == TKIND_INTERFACE ||
                      This->typeattr.typekind == TKIND_DISPATCH))
              return TYPE_E_ELEMENTNOTFOUND;
  
-+        /* the alternate version is made once and handed out again; each
-+         * reference to it holds a reference on the dual interface */
+-        /* when we meet a DUAL typeinfo, we must create the alternate
+-        * version of it.
+-        */
+-        pTypeInfoImpl = ITypeInfoImpl_Constructor();
 +        if (This->dual_owner)
 +        {
 +            *ppTInfo = (ITypeInfo *)&This->dual_owner->ITypeInfo2_iface;
 +            ITypeInfo_AddRef(*ppTInfo);
 +            return S_OK;
 +        }
-+        if (This->dual_alt)
+ 
+-        *pTypeInfoImpl = *This;
+-        pTypeInfoImpl->ref = 0;
+-        list_init(&pTypeInfoImpl->custdata_list);
++        /* A dual typeinfo has an alternate version. It is made once; each
++         * reference to it holds a reference on the dual interface, which
++         * keeps the shared data. The dual interface itself holds one
++         * reference and frees the alternate, without that shared data. */
++        EnterCriticalSection(&cache_section);
+ 
+-        if (This->typeattr.typekind == TKIND_INTERFACE &&
+-            This->typeattr.wTypeFlags & TYPEFLAG_FDISPATCHABLE)
+-            pTypeInfoImpl->typeattr.typekind = TKIND_DISPATCH;
+-        else
+-            pTypeInfoImpl->typeattr.typekind = TKIND_INTERFACE;
+-
+-        *ppTInfo = (ITypeInfo *)&pTypeInfoImpl->ITypeInfo2_iface;
+-        /* the AddRef implicitly adds a reference to the parent typelib, which
+-         * stops the copied data from being destroyed until the new typeinfo's
+-         * refcount goes to zero, but we need to signal to the new instance to
+-         * not free its data structures when it is destroyed */
+-        pTypeInfoImpl->not_attached_to_typelib = TRUE;
++        if (!(alt = This->dual_alt) && !(alt = ITypeInfoImpl_Constructor()))
 +        {
-+            *ppTInfo = (ITypeInfo *)&This->dual_alt->ITypeInfo2_iface;
-+            ITypeInfo_AddRef(*ppTInfo);
-+            return S_OK;
++            LeaveCriticalSection(&cache_section);
++            return E_OUTOFMEMORY;
 +        }
 +
-         /* when we meet a DUAL typeinfo, we must create the alternate
-         * version of it.
-         */
-         pTypeInfoImpl = ITypeInfoImpl_Constructor();
-+        if (!pTypeInfoImpl)
-+            return E_OUTOFMEMORY;
- 
-         *pTypeInfoImpl = *This;
--        pTypeInfoImpl->ref = 0;
-+        /* the owner's cache holds one reference on the alternate; it is
-+         * freed with the owner, so the alternate never reaches zero */
-+        pTypeInfoImpl->ref = 1;
-         list_init(&pTypeInfoImpl->custdata_list);
- 
-         if (This->typeattr.typekind == TKIND_INTERFACE &&
-@@ -7910,6 +7948,8 @@ static HRESULT WINAPI ITypeInfo_fnGetRefTypeInfo(
-          * refcount goes to zero, but we need to signal to the new instance to
-          * not free its data structures when it is destroyed */
-         pTypeInfoImpl->not_attached_to_typelib = TRUE;
-+        pTypeInfoImpl->dual_owner = This;
-+        This->dual_alt = pTypeInfoImpl;
++        /* nobody else has it: copy again, the typeinfo may have been changed */
++        if (alt != This->dual_alt || alt->ref == 1)
++        {
++            *alt = *This;
++            alt->ref = 1;
++            list_init(&alt->custdata_list);
++
++            if (This->typeattr.typekind == TKIND_INTERFACE &&
++                This->typeattr.wTypeFlags & TYPEFLAG_FDISPATCHABLE)
++                alt->typeattr.typekind = TKIND_DISPATCH;
++            else
++                alt->typeattr.typekind = TKIND_INTERFACE;
++
++            alt->not_attached_to_typelib = TRUE;
++            alt->dual_owner = This;
++            alt->dual_alt = NULL;
++            This->dual_alt = alt;
++        }
++
++        *ppTInfo = (ITypeInfo *)&alt->ITypeInfo2_iface;
          ITypeInfo_AddRef(*ppTInfo);
++        LeaveCriticalSection(&cache_section);
  
          TRACE("got dual interface %p\n", *ppTInfo);
-@@ -11162,7 +11202,8 @@ static HRESULT WINAPI ICreateTypeInfo2_fnLayOut(ICreateTypeInfo2 *iface)
+         return S_OK;
+@@ -11162,7 +11203,8 @@ static HRESULT WINAPI ICreateTypeInfo2_fnLayOut(ICreateTypeInfo2 *iface)
                      ITypeInfo_Release(inh);
                      return hres;
                  }

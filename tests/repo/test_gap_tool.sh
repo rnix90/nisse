@@ -81,4 +81,37 @@ assert oracle.run({"d": b"x"}, 15) == {"d": ("0", b"hello\n")}; stop.set(); os.r
 assert not [f for f in os.listdir(oracle.SHARE) if f.endswith((".go", ".exe", ".lock"))]
 PY
 "$PY" "$T/t.py"
+cat > "$T/g.py" <<'PY'
+# the gates: marks in the tables of Wine's tests, headers alone, and a table of which some rows are left
+import sys; sys.path.insert(0, sys.argv[1]); import gap
+t = "{ L\"a\", S_OK, TRUE },\n{ L\"b\", E_FAIL, .todo = 1 },\n{ L\"c\", TODO_HR | 2 },\ntodo_wine ok(x == 3);"
+assert gap.altered(t, t.replace("todo_wine ", "")) == ([], [])
+assert gap.altered(t, t.replace("S_OK, TRUE", "S_OK, FALSE")) == ([], ["TRUE -> FALSE"])
+assert gap.altered(t, t.replace(".todo = 1", ".todo = 0")) == ([], ["1 -> 0"])
+assert gap.altered(t, t.replace("TODO_HR | 2", "2")) == ([], ["TODO_HR | -> "])
+assert gap.altered(t, t.replace("E_FAIL", "S_OK"))[0] == ["E_FAIL -> S_OK"]       # the expectation itself
+assert gap.altered(t, t.replace("x == 3", "x == 4"))[0] == ["3 -> 4"] and gap.altered(t, t.replace("S_OK, TRUE", "S_OK, TRUE, FALSE"))[0]
+assert gap.altered(t, t.replace("S_OK, TRUE },", ""))[0] and gap.altered(t.replace("TRUE", "FALSE"), t)[0]  # a case gone; a mark added
+assert gap.altered("ok(f(TRUE) == 1);", "ok(f(TRUE) == 0);")[0] and gap.altered("ok(f(TRUE) == 1);", "ok(f(FALSE) == 1);")[0]  # a check is no table
+# a unit that ends before it prints how many cases it ran has crashed; the log of a quiet Wine shows nothing else
+assert gap.sorted_out(["a.c:1: Test failed: x", "UNIT a 0", "UNIT b 5 crashed", "ALL-DONE"]) == (["a", "b"], ["a.c:1: Test failed: x", "b: ended with 5 before its end"])
+assert gap.worse(gap.sorted_out(["UNIT b 5 crashed", "ALL-DONE"]), {"units": ["b"], "fails": {}}) == ["b: ended with # before its end"]
+assert gap.sorted_out(["make: error"]) is None
+gap.lane = lambda *a: (0, "ALL-DONE\n"); assert gap.todos(1, "a", "b") == (None, 0)  # no case ran: no measurement
+did = []
+gap.changed = lambda n: (files, ""); gap.build = lambda n, d: did.append(d) or 0; gap.seal = lambda t: "s"
+files = ["include/foo.h"]; assert gap.check(1, "t", "s") == 1 and not did
+PY
+"$PY" "$(cygpath -m "$T" 2>/dev/null || echo "$T")/g.py" "$(cygpath -m "$PWD" 2>/dev/null || echo "$PWD")/tools/wine/gaps"
+cat > "$T/p.py" <<'PY'
+# pack.py: the patches of a package are what was tested on main
+import sys; sys.path.insert(0, sys.argv[1]); import pack
+def d(f, *l): return ("diff --git a/%s b/%s\nindex 1..2 100644\n--- a/%s\n+++ b/%s\n@@ -1,2 +1,2 @@\n" % (f, f, f, f) + "\n".join(l) + "\n").encode()
+one, two = d("dlls/a/a.c", " x", "-old", "+new"), d("dlls/b/b.c", "+--- a", "+kept")
+assert pack.differ([one, two], one + two) == []
+assert pack.differ([one, d("dlls/a/a.c", "-new", "+newer")], d("dlls/a/a.c", "-old", "+newer")) == []  # two patches, one result
+assert pack.differ([d("dlls/a/a.c", "-old", "+draft"), two], one + two) == ["dlls/a/a.c"]  # the draft of an agent
+assert pack.differ([one], one + two) == ["dlls/b/b.c"] and pack.differ([one, two], one) == ["dlls/b/b.c"]
+PY
+"$PY" "$(cygpath -m "$T" 2>/dev/null || echo "$T")/p.py" "$(cygpath -m "$PWD" 2>/dev/null || echo "$PWD")/tools/wine/gaps"
 echo "PASS: gap tool"

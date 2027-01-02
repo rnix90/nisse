@@ -1,0 +1,109 @@
+RegOpenKeyExA: nobody: open 2 handle none
+RegOpenKeyExA: user: handle view
+RegQueryValueExA: user: both user, onlyu user, onlym error 2, neither error 2
+RegOpenKeyExA: user: below: Sboth v user, w error 2, Sa key 2, Sb user, Sx user
+RegOpenKeyExA: user: two below: deepu user, deepm key 2
+RegOpenKeyExA: user: handle below: 0 view
+RegOpenKeyExA: user: same key: 0 view, same handle 0
+RegOpenKeyExW: user: same key: 0 view, same handle 0
+RegEnumKeyExA: user: Sb Sboth Sd: end 259
+RegEnumKeyExW: user: Sb Sboth Sd: end 259
+RegEnumValueA: user: both=user D=user onlyu=user: end 259
+RegEnumValueW: user: both D onlyu: end 259
+RegQueryInfoKeyA: user: 0: keys 3, longest 5, values 3, longest 5, data 10
+RegQueryInfoKeyW: user: 0: keys 3, longest 5, values 3, longest 5, data 10
+RegGetValueA: user: Sboth w: 2 
+RegQueryValueA: user: 0 
+RegSetValueExA: user: both: 0: user set, machine key 2, view set
+RegDeleteValueA: user: both: 0: user error 2, machine key 2, view error 2; again 2: user error 2, machine key 2
+RegSetValueExA: user: onlyu: 0: user set, machine key 2, view set
+RegDeleteValueA: user: onlyu: 0: user error 2, machine key 2, view error 2; again 2: user error 2, machine key 2
+RegSetValueExA: user: onlym: 0: user set, machine key 2, view set
+RegDeleteValueA: user: onlym: 2: user error 2, machine key 2, view error 2; again 2: user error 2, machine key 2
+RegSetValueExA: user: new: 0: user set, machine key 2, view set
+RegDeleteValueA: user: new: 2: user error 2, machine key 2, view error 2; again 2: user error 2, machine key 2
+RegCreateKeyExA: user: Snew: 0, 1, handle view: user key 2, machine made
+RegCreateKeyExA: user: Snew\two: 0, 1, handle view: user key 2, machine made
+RegCreateKeyExA: user: Sboth: 0, 2, handle view: user made, machine key 2
+RegCreateKeyExA: user: Sb\three: 0, 1, handle view: user key 2, machine made
+RegCreateKeyExA: user: Sa\four: 0, 1, handle view: user key 2, machine made
+RegDeleteKeyA: user: Sb: 0: user key 2, machine key 2; again 2: user key 2, machine key 2
+RegDeleteKeyA: user: Sa: 2: user key 2, machine key 2; again 2: user key 2, machine key 2
+RegDeleteKeyA: user: Sboth\deepm: 2: user key 2, machine key 2; again 2: user key 2, machine key 2
+RegDeleteKeyA: user: Sboth: 5: user user, machine key 2; again 5: user user, machine key 2
+RegDeleteTreeA: user: Sboth: 0: user key 2, machine key 2
+RegDeleteTreeA: user: Sboth: two below: user key 2, machine key 2
+RegDeleteTreeA: user: itself: 0: user key 2, machine key 2; error 2, key 2
+RegDeleteKeyA: user: with keys below: 5
+RegOpenKeyExA: machine: handle view
+RegQueryValueExA: machine: both machine, onlyu error 2, onlym machine, neither error 2
+RegOpenKeyExA: machine: below: Sboth v machine, w machine, Sa machine, Sb key 2, Sx machine
+RegOpenKeyExA: machine: two below: deepu key 2, deepm machine
+RegOpenKeyExA: machine: handle below: 0 view
+RegOpenKeyExA: machine: same key: 0 view, same handle 0
+RegOpenKeyExW: machine: same key: 0 view, same handle 0
+RegEnumKeyExA: machine: Sa Sboth Sc: end 259
+RegEnumKeyExW: machine: Sa Sboth Sc: end 259
+RegEnumValueA: machine: A=machine both=machine onlym=machine: end 259
+RegEnumValueW: machine: A both onlym: end 259
+RegQueryInfoKeyA: machine: 0: keys 3, longest 5, values 3, longest 5, data 16
+RegQueryInfoKeyW: machine: 0: keys 3, longest 5, values 3, longest 5, data 16
+RegGetValueA: machine: Sboth w: 0 machine
+RegQueryValueA: machine: 0 
+RegSetValueExA: machine: both: 0: user key 2, machine set, view set
+RegDeleteValueA: machine: both: 0: user key 2, machine error 2, view error 2; again 2: user key 2, machine error 2
+RegSetValueExA: machine: onlyu: 0: user key 2, machine set, view set
+RegDeleteValueA: machine: onlyu: 2: user key 2, machine error 2, view error 2; again 2: user key 2, machine error 2
+RegSetValueExA: machine: onlym: 0: user key 2, machine set, view set
+RegDeleteValueA: machine: onlym: 0: user key 2, machine error 2, view error 2; again 2: user key 2, machine error 2
+RegSetValueExA: machine: new: 0: user key 2, machine set, view set
+RegDeleteValueA: machine: new: 2: user key 2, machine error 2, view error 2; again 2: user key 2, machine error 2
+RegCreateKeyExA: machine: Snew: 0, 1, handle view: user key 2, machine made
+RegCreateKeyExA: machine: Snew\two: 0, 1, handle view: user key 2, machine made
+RegCreateKeyExA: machine: Sboth: 0, 2, handle view: user key 2, machine made
+RegCreateKeyExA: machine: Sb\three: 0, 1, handle view: user key 2, machine made
+RegCreateKeyExA: machine: Sa\four: 0, 1, handle view: user key 2, machine made
+RegDeleteKeyA: machine: Sb: 2: user key 2, machine key 2; again 2: user key 2, machine key 2
+RegDeleteKeyA: machine: Sa: 0: user key 2, machine key 2; again 2: user key 2, machine key 2
+RegDeleteKeyA: machine: Sboth\deepm: 0: user key 2, machine key 2; again 2: user key 2, machine key 2
+RegDeleteKeyA: machine: Sboth: 5: user key 2, machine machine; again 5: user key 2, machine machine
+RegDeleteTreeA: machine: Sboth: 0: user key 2, machine key 2
+RegDeleteTreeA: machine: Sboth: two below: user key 2, machine key 2
+RegDeleteTreeA: machine: itself: 0: user key 2, machine key 2; key 2, error 2
+RegDeleteKeyA: machine: with keys below: 5
+RegOpenKeyExA: both: handle view
+RegQueryValueExA: both: both user, onlyu user, onlym machine, neither error 2
+RegOpenKeyExA: both: below: Sboth v user, w machine, Sa machine, Sb user, Sx user
+RegOpenKeyExA: both: two below: deepu user, deepm machine
+RegOpenKeyExA: both: handle below: 0 view
+RegOpenKeyExA: both: same key: 0 view, same handle 0
+RegOpenKeyExW: both: same key: 0 view, same handle 0
+RegEnumKeyExA: both: Sa Sb Sboth Sc Sd: end 259
+RegEnumKeyExW: both: Sa Sb Sboth Sc Sd: end 259
+RegEnumValueA: both: A=machine both=user D=user onlym=machine onlyu=user: end 259
+RegEnumValueW: both: A both D onlym onlyu: end 259
+RegQueryInfoKeyA: both: 0: keys 5, longest 5, values 5, longest 5, data 16
+RegQueryInfoKeyW: both: 0: keys 5, longest 5, values 5, longest 5, data 16
+RegGetValueA: both: Sboth w: 0 machine
+RegQueryValueA: both: 0 
+RegSetValueExA: both: both: 0: user set, machine machine, view set
+RegDeleteValueA: both: both: 0: user error 2, machine machine, view machine; again 0: user error 2, machine error 2
+RegSetValueExA: both: onlyu: 0: user set, machine error 2, view set
+RegDeleteValueA: both: onlyu: 0: user error 2, machine error 2, view error 2; again 2: user error 2, machine error 2
+RegSetValueExA: both: onlym: 0: user set, machine machine, view set
+RegDeleteValueA: both: onlym: 0: user error 2, machine error 2, view error 2; again 2: user error 2, machine error 2
+RegSetValueExA: both: new: 0: user set, machine error 2, view set
+RegDeleteValueA: both: new: 2: user error 2, machine error 2, view error 2; again 2: user error 2, machine error 2
+RegCreateKeyExA: both: Snew: 0, 1, handle view: user key 2, machine made
+RegCreateKeyExA: both: Snew\two: 0, 1, handle view: user key 2, machine made
+RegCreateKeyExA: both: Sboth: 0, 2, handle view: user made, machine machine
+RegCreateKeyExA: both: Sb\three: 0, 1, handle view: user key 2, machine made
+RegCreateKeyExA: both: Sa\four: 0, 1, handle view: user key 2, machine made
+RegDeleteKeyA: both: Sb: 0: user key 2, machine key 2; again 2: user key 2, machine key 2
+RegDeleteKeyA: both: Sa: 0: user key 2, machine key 2; again 2: user key 2, machine key 2
+RegDeleteKeyA: both: Sboth\deepm: 0: user key 2, machine key 2; again 2: user key 2, machine key 2
+RegDeleteKeyA: both: Sboth: 5: user user, machine machine; again 5: user user, machine machine
+RegDeleteTreeA: both: Sboth: 0: user key 2, machine machine
+RegDeleteTreeA: both: Sboth: two below: user key 2, machine key 2
+RegDeleteTreeA: both: itself: 0: user key 2, machine key 2; error 2, error 2
+RegDeleteKeyA: both: with keys below: 5

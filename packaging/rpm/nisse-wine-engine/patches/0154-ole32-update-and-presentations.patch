@@ -42,24 +42,32 @@ index 0a7aaf1..7723fc1 100644
    }
  
 diff --git a/dlls/ole32/defaulthandler.c b/dlls/ole32/defaulthandler.c
-index b69a054..71dc037 100644
+index b69a054..f5bce98 100644
 --- a/dlls/ole32/defaulthandler.c
 +++ b/dlls/ole32/defaulthandler.c
-@@ -721,11 +721,9 @@ static HRESULT WINAPI DefaultHandler_Update(
+@@ -723,8 +723,19 @@ static HRESULT WINAPI DefaultHandler_Update(
  
-     TRACE("(%p)\n", iface);
- 
-+    /* Windows does not run the object for an update: when no server is running, the class is not registered */
      if (!object_is_running(This))
--    {
+     {
 -        FIXME("Should run object\n");
 -        return E_NOTIMPL;
--    }
-+        return REGDB_E_CLASSNOTREG;
++        /* the object is run for the update only */
++        hr = IRunnableObject_Run(&This->IRunnableObject_iface, NULL);
++        if (FAILED(hr)) return hr;
++
++        start_object_call( This );
++        hr = IOleObject_Update(This->pOleDelegate);
++        IOleObject_Close(This->pOleDelegate, OLECLOSE_SAVEIFDIRTY);
++        end_object_call( This );
++
++        DefaultHandler_Stop(This);
++        if (SUCCEEDED(hr) && This->storage_state == storage_state_initialised)
++            This->storage_state = storage_state_loaded;
++        return hr;
+     }
  
      start_object_call( This );
-     hr = IOleObject_Update(This->pOleDelegate);
-@@ -815,7 +813,14 @@ static HRESULT WINAPI DefaultHandler_GetUserType(
+@@ -815,7 +826,14 @@ static HRESULT WINAPI DefaultHandler_GetUserType(
      return hr;
    }
  
@@ -75,59 +83,6 @@ index b69a054..71dc037 100644
  }
  
  /************************************************************************
-diff --git a/dlls/ole32/ole2.c b/dlls/ole32/ole2.c
-index 1b88975..fa43324 100644
---- a/dlls/ole32/ole2.c
-+++ b/dlls/ole32/ole2.c
-@@ -661,6 +661,30 @@ HRESULT WINAPI RevokeDragDrop(HWND hwnd)
-   return hr;
- }
- 
-+/***********************************************************************
-+ *           open_usertype_key
-+ *
-+ * Opens the CLSID key, or one of its subkeys, for OleRegGetUserType.
-+ * A registration in HKCU\Software\Classes overrides the one in HKCR.
-+ */
-+static HRESULT open_usertype_key(REFCLSID clsid, LPCWSTR subkey, HKEY *key)
-+{
-+  WCHAR path[ARRAY_SIZE(L"Software\\Classes\\CLSID\\") + CHARS_IN_GUID + 16];
-+
-+  lstrcpyW(path, L"Software\\Classes\\CLSID\\");
-+  StringFromGUID2(clsid, path + lstrlenW(path), CHARS_IN_GUID);
-+  if (subkey)
-+  {
-+    lstrcatW(path, L"\\");
-+    lstrcatW(path, subkey);
-+  }
-+
-+  if (!RegOpenKeyExW(HKEY_CURRENT_USER, path, 0, KEY_READ, key))
-+    return S_OK;
-+
-+  return COM_OpenKeyForCLSID(clsid, subkey, KEY_READ, key);
-+}
-+
- /***********************************************************************
-  *           OleRegGetUserType (OLE32.@)
-  */
-@@ -680,7 +704,7 @@ HRESULT WINAPI OleRegGetUserType(REFCLSID clsid, DWORD form, LPOLESTR *usertype)
-   *usertype = NULL;
- 
-   /* Return immediately if it's not registered. */
--  hres = COM_OpenKeyForCLSID(clsid, NULL, KEY_READ, &usertypekey);
-+  hres = open_usertype_key(clsid, NULL, &usertypekey);
-   if (FAILED(hres))
-     return hres;
- 
-@@ -692,7 +716,7 @@ HRESULT WINAPI OleRegGetUserType(REFCLSID clsid, DWORD form, LPOLESTR *usertype)
-     HKEY auxkey;
- 
-     swprintf(auxkeynameW, ARRAY_SIZE(auxkeynameW), L"AuxUserType\\%d", form);
--    if (COM_OpenKeyForCLSID(clsid, auxkeynameW, KEY_READ, &auxkey) == S_OK)
-+    if (open_usertype_key(clsid, auxkeynameW, &auxkey) == S_OK)
-     {
-       if (!RegQueryValueExW(auxkey, L"", NULL, &valuetype, NULL, &valuelen) && valuelen)
-       {
 diff --git a/dlls/ole32/tests/ole2.c b/dlls/ole32/tests/ole2.c
 index 41c8588..758ef8b 100644
 --- a/dlls/ole32/tests/ole2.c

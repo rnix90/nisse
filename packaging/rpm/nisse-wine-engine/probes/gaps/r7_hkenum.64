@@ -1,0 +1,38 @@
+RegEnumKeyExA: nothing after -1: 0:a 1:b 2:c 3:e 4:f 5:g 6:i 7:j 8:259 9:259 10:259
+RegEnumValueA: nothing after -1: 0:a 1:b 2:c 3:e 4:f 5:g 6:i 7:j 8:259 9:259 10:259
+RegEnumKeyExA: delete a of the machine after 4: 0:a 1:b 2:c 3:e 4:f | 5:g 6:j 7:259 8:259 9:259 10:259
+RegEnumValueA: delete a of the machine after 4: 0:a 1:b 2:c 3:e 4:f | 5:i 6:j 7:259 8:259 9:259 10:259
+RegEnumKeyExA: delete b of the user after 4: 0:a 1:b 2:c 3:e 4:f | 5:g 6:i 7:j 8:259 9:259 10:259
+RegEnumValueA: delete b of the user after 4: 0:a 1:b 2:c 3:e 4:f | 5:i 6:j 7:259 8:259 9:259 10:259
+RegEnumKeyExA: delete c of the user after 4: 0:a 1:b 2:c 3:e 4:f | 5:g 6:i 7:j 8:259 9:259 10:259
+RegEnumValueA: delete c of the user after 4: 0:a 1:b 2:c 3:e 4:f | 5:g 6:i 7:j 8:259 9:259 10:259
+RegEnumKeyExA: delete c of the machine after 4: 0:a 1:b 2:c 3:e 4:f | 5:g 6:j 7:259 8:259 9:259 10:259
+RegEnumValueA: delete c of the machine after 4: 0:a 1:b 2:c 3:e 4:f | 5:g 6:i 7:j 8:259 9:259 10:259
+RegEnumKeyExA: delete c through the view after 4: 0:a 1:b 2:c 3:e 4:f | 5:g 6:i 7:j 8:259 9:259 10:259
+RegEnumValueA: delete c through the view after 4: 0:a 1:b 2:c 3:e 4:f | 5:g 6:i 7:j 8:259 9:259 10:259
+RegEnumKeyExA: delete g of the user after 4: 0:a 1:b 2:c 3:e 4:f | 5:g 6:i 7:j 8:259 9:259 10:259
+RegEnumValueA: delete g of the user after 4: 0:a 1:b 2:c 3:e 4:f | 5:g 6:i 7:j 8:259 9:259 10:259
+RegEnumKeyExA: delete e through the view after 3: 0:a 1:b 2:c 3:e | 4:f 5:g 6:i 7:j 8:259 9:259 10:259
+RegEnumValueA: delete e through the view after 3: 0:a 1:b 2:c 3:e | 4:g 5:i 6:j 7:259 8:259 9:259 10:259
+RegEnumKeyExA: delete j of the user after 3: 0:a 1:b 2:c 3:e | 4:f 5:g 6:i 7:259 8:259 9:259 10:259
+RegEnumValueA: delete j of the user after 3: 0:a 1:b 2:c 3:e | 4:f 5:g 6:i 7:259 8:259 9:259 10:259
+RegEnumKeyExA: make d of the user after 4: 0:a 1:b 2:c 3:e 4:f | 5:f 6:g 7:i 8:j 9:259 10:259
+RegEnumValueA: make d of the user after 4: 0:a 1:b 2:c 3:e 4:f | 5:f 6:g 7:i 8:j 9:259 10:259
+RegEnumKeyExA: make d of the machine after 4: 0:a 1:b 2:c 3:e 4:f | 5:g 6:g 7:i 8:j 9:259 10:259
+RegEnumValueA: make d of the machine after 4: 0:a 1:b 2:c 3:e 4:f | 5:f 6:g 7:i 8:j 9:259 10:259
+RegEnumKeyExA: make a of the user after 4: 0:a 1:b 2:c 3:e 4:f | 5:f 6:g 7:i 8:j 9:259 10:259
+RegEnumValueA: make a of the user after 4: 0:a 1:b 2:c 3:e 4:f | 5:g 6:i 7:j 8:259 9:259 10:259
+RegEnumKeyExA: make d through the view after 4: 0:a 1:b 2:c 3:e 4:f | 5:g 6:g 7:i 8:j 9:259 10:259
+RegEnumValueA: make d through the view after 4: 0:a 1:b 2:c 3:e 4:f | 5:f 6:g 7:i 8:j 9:259 10:259
+RegEnumKeyExA: make h of the user after 2: 0:a 1:b 2:c | 3:e 4:f 5:g 6:h 7:i 8:j 9:259 10:259
+RegEnumValueA: make h of the user after 2: 0:a 1:b 2:c | 3:e 4:f 5:g 6:h 7:i 8:j 9:259 10:259
+RegEnumKeyExA: make b of the machine after 4: 0:a 1:b 2:c 3:e 4:f | 5:g 6:g 7:i 8:j 9:259 10:259
+RegEnumValueA: make b of the machine after 4: 0:a 1:b 2:c 3:e 4:f | 5:g 6:i 7:j 8:259 9:259 10:259
+RegEnumKeyExA: backward: 9:259 8:259 7:j 6:i 5:g 4:f 3:e 2:c 1:b 0:a
+RegEnumKeyExA: out of order: 5:g 2:c 7:j 3:e 4:f 20:259 1:b
+RegEnumKeyExA: delete what index 0 shows: a b c c e f g g i j
+RegEnumKeyExA: delete what index 1 shows: b c c e f g g i j
+RegEnumValueA: backward: 9:259 8:259 7:j 6:i 5:g 4:f 3:e 2:c 1:b 0:a
+RegEnumValueA: out of order: 5:g 2:c 7:j 3:e 4:f 20:259 1:b
+RegEnumValueA: delete what index 0 shows: a b c c e f g g i j
+RegEnumValueA: delete what index 1 shows: b c c e f g g i j
