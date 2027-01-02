@@ -1,0 +1,1 @@
+-lshell32 -lole32 -luuid

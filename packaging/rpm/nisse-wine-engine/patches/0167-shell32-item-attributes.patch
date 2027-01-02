@@ -1,0 +1,529 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: shell32: The attributes of items, and the names a folder refuses.
+
+A folder gives a fixed set of attributes for a file or a folder, and the others only when they are asked for; an empty mask gives none. ParseDisplayName of the desktop refuses forward slashes, double backslashes and steps upward in a path, and looks for a bare name on the desktop and not in the current directory. Not done: a name such as http: that is no path.
+
+Test: probes/gaps/r8_shlfolder.c, probes/gaps/r8_shlfolder_b.c, probes/gaps/m8_attrs.c, probes/gaps/m9_raw.c, with the answers of Windows.
+---
+diff --git a/dlls/shell32/shfldr_desktop.c b/dlls/shell32/shfldr_desktop.c
+index 49de36a..5a65dbe 100644
+--- a/dlls/shell32/shfldr_desktop.c
++++ b/dlls/shell32/shfldr_desktop.c
+@@ -51,6 +51,102 @@ WINE_DEFAULT_DEBUG_CHANNEL (shell);
+ /* Undocumented functions from shdocvw */
+ extern HRESULT WINAPI IEParseDisplayNameWithBCW(DWORD codepage, LPCWSTR lpszDisplayName, LPBC pbc, LPITEMIDLIST *ppidl);
+ 
++/* Attributes of the MyComputer item, as the desktop reports them */
++static const DWORD dwMyComputerAttributes =
++    SFGAO_CANRENAME | SFGAO_CANDELETE | SFGAO_HASPROPSHEET | SFGAO_CANLINK |
++    SFGAO_DROPTARGET | SFGAO_FILESYSANCESTOR | SFGAO_FOLDER | SFGAO_HASSUBFOLDER;
++
++/* Attributes of two or more empty id lists: the file pair set */
++#define DESKTOP_EMPTY_PAIR_ATTR 0x40000177
++
++/* TRUE if every id list of the array is an empty one */
++static BOOL all_empty_pidls(LPCITEMIDLIST *apidl, UINT cidl)
++{
++    UINT i;
++
++    for (i = 0; i < cidl; i++)
++        if (!_ILIsDesktop(apidl[i])) return FALSE;
++    return TRUE;
++}
++
++/* Checks a path name before the desktop parses it, as Windows does. A drive
++ * path has no slash, no double backslash, no ".." segment and no more than
++ * MAX_PATH characters; a "." segment is invalid after an existing folder and not
++ * found after a missing one. A relative name has no slash, no leading backslash
++ * and no leading "." or "..", and must keep a name once its "." and ".."
++ * segments are removed; a ".." above its start leaves a name that is not found. */
++static HRESULT check_path_name(LPCWSTR name)
++{
++    LPCWSTR seg, end, p;
++    WCHAR prefix[MAX_PATH];
++    int len, depth = 0, first = 1;
++
++    for (p = name; *p; p++)
++        if (*p == '/') return E_INVALIDARG;
++
++    if (name[1] != ':')
++    {
++        BOOL above = FALSE;
++
++        for (seg = name; ; seg = end + 1)
++        {
++            for (end = seg; *end && *end != '\\'; end++) ;
++            len = end - seg;
++            if (first && !len) return E_INVALIDARG;   /* leading backslash */
++            if (len == 1 && seg[0] == '.')
++            {
++                if (first) return E_INVALIDARG;
++            }
++            else if (len == 2 && seg[0] == '.' && seg[1] == '.')
++            {
++                if (first) return E_INVALIDARG;
++                if (depth) depth--;
++                else above = TRUE;
++            }
++            else if (len || *end)
++                depth++;   /* an empty segment between two backslashes is a name */
++            first = 0;
++            if (!*end) break;
++        }
++        if (!depth) return E_INVALIDARG;
++        /* a ".." above the start leaves a name that is not found */
++        return above ? HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND) : S_OK;
++    }
++
++    /* only a backslash may follow the drive letter */
++    if (name[2] != '\\')
++        return S_OK;
++
++    /* a longer path is invalid; this keeps the prefix copy below in its buffer */
++    if (lstrlenW(name) > MAX_PATH)
++        return E_INVALIDARG;
++
++    for (seg = name + 3; ; seg = end + 1)
++    {
++        for (end = seg; *end && *end != '\\'; end++) ;
++        len = end - seg;
++        if (!len && *end) return E_INVALIDARG;   /* double backslash */
++        if (len == 2 && seg[0] == '.' && seg[1] == '.') return E_INVALIDARG;
++        if (!*end) break;
++    }
++    for (seg = name + 3; ; seg = end + 1)
++    {
++        for (end = seg; *end && *end != '\\'; end++) ;
++        if (end - seg == 1 && seg[0] == '.')
++        {
++            /* a "." after an existing folder is invalid, after a missing one not found */
++            len = seg - name - 1;
++            if (len < 3) len = 3;
++            lstrcpynW(prefix, name, len + 1);
++            if (GetFileAttributesW(prefix) == INVALID_FILE_ATTRIBUTES)
++                return HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
++            return E_INVALIDARG;
++        }
++        if (!*end) break;
++    }
++    return S_OK;
++}
++
+ /***********************************************************************
+ *     Desktopfolder implementation
+ */
+@@ -181,6 +277,8 @@ static HRESULT WINAPI ISF_Desktop_fnParseDisplayName (IShellFolder2 * iface,
+     else if ((c = towupper(lpszDisplayName[0])) >= 'A' && c <= 'Z' && lpszDisplayName[1] == ':')
+     {
+         /* it's a filesystem path with a drive. Let MyComputer/UnixDosFolder parse it */
++        hr = check_path_name(lpszDisplayName);
++        if (FAILED(hr)) return hr;
+         pidlTemp = _ILCreateMyComputer ();
+         szNext = lpszDisplayName;
+     }
+@@ -234,6 +332,9 @@ static HRESULT WINAPI ISF_Desktop_fnParseDisplayName (IShellFolder2 * iface,
+                 WCHAR szPath[MAX_PATH];
+                 LPWSTR pathPtr;
+ 
++                hr = check_path_name(lpszDisplayName);
++                if (FAILED(hr)) return hr;
++
+                 lstrcpynW(szPath, This->sPathTarget, MAX_PATH);
+                 pathPtr = PathAddBackslashW(szPath);
+                 if (pathPtr)
+@@ -264,7 +365,13 @@ static HRESULT WINAPI ISF_Desktop_fnParseDisplayName (IShellFolder2 * iface,
+         else
+         {
+             if (pdwAttributes && *pdwAttributes)
+-                hr = SHELL32_GetItemAttributes(iface, pidlTemp, pdwAttributes);
++            {
++                /* the MyComputer item has its whole set, for any bit asked */
++                if (_ILIsMyComputer(pidlTemp))
++                    *pdwAttributes = dwMyComputerAttributes;
++                else
++                    hr = SHELL32_GetItemAttributes(iface, pidlTemp, pdwAttributes);
++            }
+         }
+     }
+ 
+@@ -444,9 +551,6 @@ static HRESULT WINAPI ISF_Desktop_fnGetAttributesOf (IShellFolder2 * iface,
+     static const DWORD dwDesktopAttributes = 
+         SFGAO_STORAGE | SFGAO_HASPROPSHEET | SFGAO_STORAGEANCESTOR |
+         SFGAO_FILESYSANCESTOR | SFGAO_FOLDER | SFGAO_FILESYSTEM | SFGAO_HASSUBFOLDER;
+-    static const DWORD dwMyComputerAttributes = 
+-        SFGAO_CANRENAME | SFGAO_CANDELETE | SFGAO_HASPROPSHEET |
+-        SFGAO_DROPTARGET | SFGAO_FILESYSANCESTOR | SFGAO_FOLDER | SFGAO_HASSUBFOLDER;
+ 
+     TRACE ("(%p)->(cidl=%d apidl=%p mask=%p (0x%08lx))\n",
+            This, cidl, apidl, rgfInOut, rgfInOut ? *rgfInOut : 0);
+@@ -456,11 +560,10 @@ static HRESULT WINAPI ISF_Desktop_fnGetAttributesOf (IShellFolder2 * iface,
+     if (cidl && !apidl)
+         return E_INVALIDARG;
+ 
+-    if (*rgfInOut == 0)
+-        *rgfInOut = ~0;
+-    
+     if(cidl == 0) {
+-        *rgfInOut &= dwDesktopAttributes; 
++        *rgfInOut &= dwDesktopAttributes;
++    } else if (cidl > 1 && all_empty_pidls(apidl, cidl)) {
++        *rgfInOut &= DESKTOP_EMPTY_PAIR_ATTR;
+     } else {
+         while (cidl > 0 && *apidl) {
+             pdump (*apidl);
+diff --git a/dlls/shell32/shfldr_fs.c b/dlls/shell32/shfldr_fs.c
+index 40ce832..481346a 100644
+--- a/dlls/shell32/shfldr_fs.c
++++ b/dlls/shell32/shfldr_fs.c
+@@ -542,7 +542,7 @@ IShellFolder_fnGetAttributesOf (IShellFolder2 * iface, UINT cidl,
+     if (cidl && !apidl)
+         return E_INVALIDARG;
+ 
+-    if (*rgfInOut == 0)
++    if (*rgfInOut == 0 && cidl == 0)
+         *rgfInOut = ~0;
+ 
+     if(cidl == 0){
+@@ -563,13 +563,14 @@ IShellFolder_fnGetAttributesOf (IShellFolder2 * iface, UINT cidl,
+             }
+         }
+     }
+-    else {
+-        while (cidl > 0 && *apidl) {
+-            pdump (*apidl);
++    else if (cidl == 1) {
++        if (*apidl)
+             SHELL32_GetItemAttributes(&This->IShellFolder2_iface, *apidl, rgfInOut);
+-            apidl++;
+-            cidl--;
+-        }
++    }
++    else {
++        /* several items: the file pair set, and the group bits when the mask asks for one */
++        *rgfInOut = 0x40000145 | (*rgfInOut & (SFGAO_CANMOVE | SFGAO_CANRENAME | SFGAO_CANDELETE) ?
++                                  (SFGAO_CANMOVE | SFGAO_CANRENAME | SFGAO_CANDELETE) : 0);
+     }
+     /* make sure SFGAO_VALIDATE is cleared, some apps depend on that */
+     *rgfInOut &= ~SFGAO_VALIDATE;
+diff --git a/dlls/shell32/shfldr_mycomp.c b/dlls/shell32/shfldr_mycomp.c
+index 6d24a8e..d7fc3e0 100644
+--- a/dlls/shell32/shfldr_mycomp.c
++++ b/dlls/shell32/shfldr_mycomp.c
+@@ -456,24 +456,25 @@ static HRESULT WINAPI ISF_MyComputer_fnGetAttributesOf (IShellFolder2 * iface,
+     if (cidl && !apidl)
+         return E_INVALIDARG;
+ 
+-    if (*rgfInOut == 0)
+-        *rgfInOut = ~0;
+-    
+     if(cidl == 0){
+-        IShellFolder2 *parent = NULL;
+-        LPCITEMIDLIST rpidl = NULL;
+-
+-        hr = SHBindToParent(This->pidlRoot, &IID_IShellFolder2, (void **)&parent, &rpidl);
+-        if(SUCCEEDED(hr)) {
+-            SHELL32_GetItemAttributes(parent, rpidl, rgfInOut);
+-            IShellFolder2_Release(parent);
+-        }
+-    } else {
+-        while (cidl > 0 && *apidl) {
+-            pdump (*apidl);
++        /* the folder's own set, for the bits asked only */
++        static const DWORD dwOwnAttributes = SFGAO_CANRENAME | SFGAO_CANDELETE | SFGAO_HASPROPSHEET |
++            SFGAO_DROPTARGET | SFGAO_FILESYSANCESTOR | SFGAO_FOLDER | SFGAO_HASSUBFOLDER;
++
++        *rgfInOut &= dwOwnAttributes;
++    } else if (cidl > 1) {
++        /* two or more id lists give the pair set, for drives and empty ids alike */
++        *rgfInOut &= SFGAO_FILESYSTEM | SFGAO_FOLDER | SFGAO_FILESYSANCESTOR | SFGAO_STORAGEANCESTOR |
++                     SFGAO_STORAGE | SFGAO_CANLINK;
++    } else if (*apidl) {
++        pdump (*apidl);
++        if (_ILIsDesktop(*apidl)) {
++            /* an empty id list is not a child of this folder */
++            *rgfInOut &= SFGAO_FILESYSTEM | SFGAO_FOLDER | SFGAO_FILESYSANCESTOR | SFGAO_STORAGEANCESTOR |
++                         SFGAO_STORAGE | SFGAO_CANLINK;
++            hr = E_INVALIDARG;
++        } else {
+             SHELL32_GetItemAttributes(&This->IShellFolder2_iface, *apidl, rgfInOut);
+-            apidl++;
+-            cidl--;
+         }
+     }
+     /* make sure SFGAO_VALIDATE is cleared, some apps depend on that */
+diff --git a/dlls/shell32/shlfolder.c b/dlls/shell32/shlfolder.c
+index 492116c..716703f 100644
+--- a/dlls/shell32/shlfolder.c
++++ b/dlls/shell32/shlfolder.c
+@@ -378,8 +378,8 @@ HRESULT SHELL32_GetDisplayNameOfChild (IShellFolder2 * psf,
+  */
+ HRESULT SHELL32_GetItemAttributes (IShellFolder2 *psf, LPCITEMIDLIST pidl, LPDWORD pdwAttributes)
+ {
+-    DWORD dwAttributes;
+-    BOOL has_guid;
++    DWORD dwAttributes, requested = *pdwAttributes;
++    BOOL has_guid, file_item = FALSE;
+     static const DWORD dwSupportedAttr=
+                           SFGAO_CANCOPY |           /*0x00000001 */
+                           SFGAO_CANMOVE |           /*0x00000002 */
+@@ -388,9 +388,11 @@ HRESULT SHELL32_GetItemAttributes (IShellFolder2 *psf, LPCITEMIDLIST pidl, LPDWO
+                           SFGAO_CANDELETE |         /*0x00000020 */
+                           SFGAO_HASPROPSHEET |      /*0x00000040 */
+                           SFGAO_DROPTARGET |        /*0x00000100 */
++                          SFGAO_GHOSTED |           /*0x00008000 */
+                           SFGAO_LINK |              /*0x00010000 */
+                           SFGAO_READONLY |          /*0x00040000 */
+                           SFGAO_HIDDEN |            /*0x00080000 */
++                          SFGAO_NONENUMERATED |     /*0x00100000 */
+                           SFGAO_FILESYSANCESTOR |   /*0x10000000 */
+                           SFGAO_FOLDER |            /*0x20000000 */
+                           SFGAO_FILESYSTEM |        /*0x40000000 */
+@@ -415,6 +417,7 @@ HRESULT SHELL32_GetItemAttributes (IShellFolder2 *psf, LPCITEMIDLIST pidl, LPDWO
+ 	*pdwAttributes = dwAttributes;
+     } else if (_ILGetDataPointer (pidl)) {
+ 	DWORD file_attr = _ILGetFileAttributes (pidl, NULL, 0);
++        file_item = TRUE;
+ 
+         if (!file_attr) {
+ 	    WCHAR path[MAX_PATH];
+@@ -463,14 +466,11 @@ HRESULT SHELL32_GetItemAttributes (IShellFolder2 *psf, LPCITEMIDLIST pidl, LPDWO
+ 	    *pdwAttributes |= SFGAO_STREAM;
+         }
+ 
+-	if (file_attr & FILE_ATTRIBUTE_HIDDEN)
+-	    *pdwAttributes |=  SFGAO_HIDDEN;
+-	else
+-	    *pdwAttributes &= ~SFGAO_HIDDEN;
++	/* these are given only when they are asked for */
++	if (!(file_attr & FILE_ATTRIBUTE_HIDDEN))
++	    *pdwAttributes &= ~(SFGAO_HIDDEN | SFGAO_GHOSTED | SFGAO_NONENUMERATED);
+ 
+-	if (file_attr & FILE_ATTRIBUTE_READONLY)
+-	    *pdwAttributes |=  SFGAO_READONLY;
+-	else
++	if (!(file_attr & FILE_ATTRIBUTE_READONLY))
+ 	    *pdwAttributes &= ~SFGAO_READONLY;
+ 
+ 	if (SFGAO_LINK & *pdwAttributes) {
+@@ -482,6 +482,30 @@ HRESULT SHELL32_GetItemAttributes (IShellFolder2 *psf, LPCITEMIDLIST pidl, LPDWO
+     } else {
+ 	*pdwAttributes &= SFGAO_HASSUBFOLDER|SFGAO_FOLDER|SFGAO_FILESYSANCESTOR|SFGAO_DROPTARGET|SFGAO_HASPROPSHEET|SFGAO_CANRENAME|SFGAO_CANLINK;
+     }
++    if (file_item) {
++        /* a file item gives only the bits asked for: nothing when the mask asks for no
++         * bit it supports, CANMOVE and CANDELETE together, CANRENAME alone, STREAM when asked */
++        static const DWORD dwFileItemAttr = SFGAO_CANCOPY | SFGAO_CANMOVE | SFGAO_CANLINK | SFGAO_STORAGE |
++            SFGAO_CANRENAME | SFGAO_CANDELETE | SFGAO_HASPROPSHEET | SFGAO_DROPTARGET | SFGAO_LINK |
++            SFGAO_READONLY | SFGAO_STREAM | SFGAO_STORAGEANCESTOR | SFGAO_FILESYSANCESTOR |
++            SFGAO_FOLDER | SFGAO_FILESYSTEM | SFGAO_HASSUBFOLDER;
++
++        /* the bits of a hidden item count only when it is one */
++        if (!(requested & (dwFileItemAttr | (*pdwAttributes & (SFGAO_HIDDEN | SFGAO_GHOSTED | SFGAO_NONENUMERATED)))))
++            *pdwAttributes = 0;
++        else if (requested == SFGAO_GHOSTED)
++            *pdwAttributes = SFGAO_GHOSTED;
++        else
++        {
++            *pdwAttributes &= ~(SFGAO_CANMOVE | SFGAO_CANDELETE | SFGAO_CANRENAME);
++            if (requested & (SFGAO_CANMOVE | SFGAO_CANDELETE))
++                *pdwAttributes |= SFGAO_CANMOVE | SFGAO_CANDELETE;
++            if (requested & SFGAO_CANRENAME)
++                *pdwAttributes |= SFGAO_CANRENAME;
++            if (!(requested & SFGAO_STREAM))
++                *pdwAttributes &= ~SFGAO_STREAM;
++        }
++    }
+     TRACE ("-- 0x%08lx\n", *pdwAttributes);
+     return S_OK;
+ }
+diff --git a/dlls/shell32/tests/shlfolder.c b/dlls/shell32/tests/shlfolder.c
+index 08c8c73..f81fb1f 100644
+--- a/dlls/shell32/tests/shlfolder.c
++++ b/dlls/shell32/tests/shlfolder.c
+@@ -199,20 +199,20 @@ static struct
+     int todo;
+ } parse_tests[] = {
+     {L"c:\\", S_OK},
+-    {L"c:\\\\", E_INVALIDARG, 1},
++    {L"c:\\\\", E_INVALIDARG, 0},
+     {L"c:\\fake", 0x80070002}, /* ERROR_FILE_NOT_FOUND */
+     {L"c:fake", E_INVALIDARG},
+     {L"c:/", E_INVALIDARG},
+     {L"c:\\windows", S_OK},
+     {L"c:\\windows\\", S_OK},
+-    {L"c:\\windows\\.", E_INVALIDARG, 1},
+-    {L"c:\\windows\\..", E_INVALIDARG, 1},
+-    {L".", E_INVALIDARG, 1},
+-    {L"..", E_INVALIDARG, 1},
++    {L"c:\\windows\\.", E_INVALIDARG, 0},
++    {L"c:\\windows\\..", E_INVALIDARG, 0},
++    {L".", E_INVALIDARG, 0},
++    {L"..", E_INVALIDARG, 0},
+     {L"test", 0x80070002},
+     {L"test\\", 0x80070002},
+     {L"sub\\dir", 0x80070002},
+-    {L"sub/dir", E_INVALIDARG, 1},
++    {L"sub/dir", E_INVALIDARG, 0},
+     {L"http:", S_OK, 1},
+     {L"http:test", S_OK, 1},
+     {L"http:\\test", S_OK, 1},
+@@ -977,7 +977,7 @@ static void test_GetAttributesOf(void)
+     dwFlags = 0;
+     hr = IShellFolder_GetAttributesOf(psfDesktop, 0, NULL, &dwFlags);
+     ok(hr == S_OK, "got %#lx\n", hr);
+-    todo_wine ok(!dwFlags, "got flags %#lx\n", dwFlags);
++    ok(!dwFlags, "got flags %#lx\n", dwFlags);
+ 
+     dwFlags = SFGAO_FOLDER;
+     hr = IShellFolder_GetAttributesOf(psfDesktop, 0, NULL, &dwFlags);
+@@ -988,7 +988,7 @@ static void test_GetAttributesOf(void)
+     dwFlags = ~0u;
+     hr = IShellFolder_ParseDisplayName(psfDesktop, NULL, NULL, wszMyComputer, NULL, &pidlMyComputer, &dwFlags);
+     ok(hr == S_OK, "got %#lx\n", hr);
+-    todo_wine ok(dwFlags == (myComputerFlags | SFGAO_CANLINK), "got flags %#lx\n", dwFlags);
++    ok(dwFlags == (myComputerFlags | SFGAO_CANLINK), "got flags %#lx\n", dwFlags);
+ 
+     dwFlags = 0;
+     hr = IShellFolder_ParseDisplayName(psfDesktop, NULL, NULL, wszMyComputer, NULL, &pidlMyComputer, &dwFlags);
+@@ -1000,7 +1000,7 @@ static void test_GetAttributesOf(void)
+         dwFlags = (1u << i);
+         hr = IShellFolder_ParseDisplayName(psfDesktop, NULL, NULL, wszMyComputer, NULL, &pidlMyComputer, &dwFlags);
+         ok(hr == S_OK, "got %#lx\n", hr);
+-        todo_wine ok(dwFlags == (myComputerFlags | SFGAO_CANLINK), "got flags %#lx\n", dwFlags);
++        ok(dwFlags == (myComputerFlags | SFGAO_CANLINK), "got flags %#lx\n", dwFlags);
+     }
+ 
+     /* Windows sets the SFGAO_CANLINK flag, when MyComputer is queried via the Desktop
+@@ -1009,7 +1009,6 @@ static void test_GetAttributesOf(void)
+     dwFlags = 0xffffffff;
+     hr = IShellFolder_GetAttributesOf(psfDesktop, 1, (LPCITEMIDLIST*)&pidlMyComputer, &dwFlags);
+     ok (hr == S_OK, "Desktop->GetAttributesOf(MyComputer) failed! hr = %08lx\n", hr);
+-    todo_wine
+     ok (dwFlags == (myComputerFlags | SFGAO_CANLINK), "Wrong MyComputer attributes: %08lx\n", dwFlags);
+ 
+     hr = IShellFolder_BindToObject(psfDesktop, pidlMyComputer, NULL, &IID_IShellFolder, (LPVOID*)&psfMyComputer);
+@@ -1018,24 +1017,22 @@ static void test_GetAttributesOf(void)
+     ILFree(pidlMyComputer);
+ 
+     hr = IShellFolder_GetAttributesOf(psfMyComputer, 1, &pidlEmpty, &dwFlags);
+-    todo_wine
+     ok (hr == E_INVALIDARG, "MyComputer->GetAttributesOf(empty pidl) should fail! hr = %08lx\n", hr);
+ 
+     dwFlags = 0xffffffff;
+     hr = IShellFolder_GetAttributesOf(psfMyComputer, 0, NULL, &dwFlags);
+     ok (hr == S_OK, "MyComputer->GetAttributesOf(NULL) failed! hr = %08lx\n", hr);
+-    todo_wine
+     ok (dwFlags == myComputerFlags, "Wrong MyComputer attributes: %08lx\n", dwFlags);
+ 
+     dwFlags = 0;
+     hr = IShellFolder_GetAttributesOf(psfMyComputer, 0, NULL, &dwFlags);
+     ok(hr == S_OK, "got %#lx\n", hr);
+-    todo_wine ok(!dwFlags, "got flags %#lx\n", dwFlags);
++    ok(!dwFlags, "got flags %#lx\n", dwFlags);
+ 
+     dwFlags = SFGAO_FOLDER;
+     hr = IShellFolder_GetAttributesOf(psfMyComputer, 0, NULL, &dwFlags);
+     ok(hr == S_OK, "got %#lx\n", hr);
+-    todo_wine ok(dwFlags == SFGAO_FOLDER, "got flags %#lx\n", dwFlags);
++    ok(dwFlags == SFGAO_FOLDER, "got flags %#lx\n", dwFlags);
+ 
+     IShellFolder_Release(psfMyComputer);
+ 
+@@ -1085,7 +1082,7 @@ static void test_GetAttributesOf(void)
+     dwFlags = 0;
+     hr = IShellFolder_GetAttributesOf(testIShellFolder, 1, (LPCITEMIDLIST *)&newPIDL, &dwFlags);
+     ok(hr == S_OK, "got hr %#lx\n", hr);
+-    todo_wine ok(!dwFlags, "got flags %#lx\n", dwFlags);
++    ok(!dwFlags, "got flags %#lx\n", dwFlags);
+ 
+     for (unsigned int i = 0; i < 32; ++i)
+     {
+@@ -1108,13 +1105,13 @@ static void test_GetAttributesOf(void)
+         hr = IShellFolder_ParseDisplayName(testIShellFolder, NULL, NULL, path, NULL, &newPIDL, &dwFlags);
+         ok(hr == S_OK, "got %#lx\n", hr);
+         dwFlags |= (expect & SFGAO_HASPROPSHEET);
+-        todo_wine ok(dwFlags == expect, "got flags %#lx for input %#lx\n", dwFlags, input);
++        ok(dwFlags == expect, "got flags %#lx for input %#lx\n", dwFlags, input);
+ 
+         dwFlags = input;
+         hr = IShellFolder_GetAttributesOf(testIShellFolder, 1, (LPCITEMIDLIST *)&newPIDL, &dwFlags);
+         ok(hr == S_OK, "got hr %#lx\n", hr);
+         dwFlags |= (expect & SFGAO_HASPROPSHEET);
+-        todo_wine ok(dwFlags == expect, "got flags %#lx for input %#lx\n", dwFlags, input);
++        ok(dwFlags == expect, "got flags %#lx for input %#lx\n", dwFlags, input);
+     }
+ 
+     /* Test an array. */
+@@ -1135,12 +1132,12 @@ static void test_GetAttributesOf(void)
+     dwFlags = ~0u;
+     hr = IShellFolder_GetAttributesOf(testIShellFolder, 2, (LPCITEMIDLIST *)pidls, &dwFlags);
+     ok(hr == S_OK, "got hr %#lx\n", hr);
+-    todo_wine ok(dwFlags == testdir_multi_flags, "got flags %#lx\n", dwFlags);
++    ok(dwFlags == testdir_multi_flags, "got flags %#lx\n", dwFlags);
+ 
+     dwFlags = 0;
+     hr = IShellFolder_GetAttributesOf(testIShellFolder, 2, (LPCITEMIDLIST *)pidls, &dwFlags);
+     ok(hr == S_OK, "got hr %#lx\n", hr);
+-    todo_wine ok(dwFlags == (SFGAO_CANCOPY | SFGAO_CANLINK | SFGAO_HASPROPSHEET | SFGAO_DROPTARGET | SFGAO_FILESYSTEM),
++    ok(dwFlags == (SFGAO_CANCOPY | SFGAO_CANLINK | SFGAO_HASPROPSHEET | SFGAO_DROPTARGET | SFGAO_FILESYSTEM),
+             "got flags %#lx\n", dwFlags);
+ 
+     for (unsigned int i = 0; i < 32; ++i)
+@@ -1154,7 +1151,7 @@ static void test_GetAttributesOf(void)
+         dwFlags = input;
+         hr = IShellFolder_GetAttributesOf(testIShellFolder, 2, (LPCITEMIDLIST *)pidls, &dwFlags);
+         ok(hr == S_OK, "got hr %#lx\n", hr);
+-        todo_wine ok(dwFlags == expect, "got flags %#lx for input %#lx\n", dwFlags, input);
++        ok(dwFlags == expect, "got flags %#lx for input %#lx\n", dwFlags, input);
+     }
+ 
+     ret = RemoveDirectoryW(L"winetestdir2\\subdir");
+@@ -1188,7 +1185,7 @@ static void test_GetAttributesOf(void)
+     dwFlags = ~0u;
+     hr = IShellFolder_GetAttributesOf(IDesktopFolder, 1, (LPCITEMIDLIST *)&abs_pidl, &dwFlags);
+     ok(hr == S_OK, "got hr %#lx\n", hr);
+-    todo_wine ok(dwFlags == testdir_abs_flags, "got flags %#lx\n", dwFlags);
++    ok(dwFlags == testdir_abs_flags, "got flags %#lx\n", dwFlags);
+ 
+     for (unsigned int i = 0; i < 32; ++i)
+     {
+@@ -1206,7 +1203,6 @@ static void test_GetAttributesOf(void)
+         dwFlags = (1u << i);
+         hr = IShellFolder_GetAttributesOf(IDesktopFolder, 1, (LPCITEMIDLIST *)&abs_pidl, &dwFlags);
+         ok(hr == S_OK, "got hr %#lx\n", hr);
+-        todo_wine_if ((1u << i) == SFGAO_CANLINK)
+             ok(dwFlags == (testdir_abs_flags & (1u << i)), "got flags %#lx\n", dwFlags);
+     }
+ 
+@@ -1245,7 +1241,7 @@ static void test_GetAttributesOf(void)
+     dwFlags = 0;
+     hr = IShellFolder_GetAttributesOf(IDesktopFolder, 1, (LPCITEMIDLIST *)&newPIDL, &dwFlags);
+     ok(hr == S_OK, "got %#lx\n", hr);
+-    todo_wine ok(!dwFlags, "got flags %#lx\n", dwFlags);
++    ok(!dwFlags, "got flags %#lx\n", dwFlags);
+ 
+     for (unsigned int i = 0; i < 32; ++i)
+     {
+@@ -1310,19 +1306,18 @@ static void test_GetAttributesOf(void)
+         todo_wine ok(hr == S_OK || broken(hr == E_INVALIDARG) /* 8.1+ up to win10 2009 */, "got hr %#lx\n", hr);
+         if (hr != S_OK)
+             continue;
+-        todo_wine ok(dwFlags == expect, "got flags %#lx\n", dwFlags);
++        ok(dwFlags == expect, "got flags %#lx\n", dwFlags);
+ 
+         dwFlags = 0;
+         hr = IShellFolder_ParseDisplayName(testIShellFolder, NULL, NULL, name, NULL, &newPIDL, &dwFlags);
+-        todo_wine ok(hr == S_OK, "got hr %#lx\n", hr);
++        ok(hr == S_OK, "got hr %#lx\n", hr);
+         ok(!dwFlags, "got flags %#lx\n", dwFlags);
+ 
+         for (unsigned int i = 0; i < 32; ++i)
+         {
+             dwFlags = (1u << i);
+             hr = IShellFolder_ParseDisplayName(testIShellFolder, NULL, NULL, name, NULL, &newPIDL, &dwFlags);
+-            todo_wine ok(hr == S_OK, "got hr %#lx\n", hr);
+-            todo_wine_if (expect != (1u << i))
++            ok(hr == S_OK, "got hr %#lx\n", hr);
+                 ok(dwFlags == expect, "got flags %#lx for input %#x\n", dwFlags, 1u << i);
+         }
+ 

@@ -16,7 +16,7 @@
 
 Name:           nisse-wine-engine
 Version:        11.23
-Release:        27%{?dist}.nisse1
+Release:        28%{?dist}.nisse1
 Summary:        The Wine nisse runs Windows programs with
 License:        LGPL-2.1-or-later
 URL:            https://github.com/rnix90/nisse
@@ -155,6 +155,10 @@ cp -p ../wine-%{version}/nisse-patches/* %{buildroot}%{engine}/share/nisse-patch
 %{engine}
 
 %changelog
+* Sat Jan 02 2027 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-28
+- The sixth round of the gap fill: eleven groups of wrong answers, among them commands of file types, lists of files to delete, attributes of files, tree views, pictures in memory and the formatted text of installers (N-927u)
+- A file can be hidden and read-only at the same time
+
 * Sat Jan 02 2027 Bert <266182601+rnix90@users.noreply.github.com> - 11.23-27
 - HKEY_CLASSES_ROOT shows the classes of the user over those of the machine, as on Windows; component categories, ProgIDs and RegGetValue follow its rules (N-927u)
 - The patches for ole32, oleaut32, shell32 and mf of 11.23-26 were earlier drafts; they are now the tested versions

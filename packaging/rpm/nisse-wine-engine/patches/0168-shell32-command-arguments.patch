@@ -1,0 +1,691 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: shell32: What stands for a file and its parameters in the command of a file type.
+
+%2 to %9, %* and %~2 to %~9 are cut out of the parameters by the measured rules; %0, %1, %d and %v are the file, %s is the way to show the window, %w is the directory. The file is no longer added at the end of a command that names only parameters, and a %NAME% in the command of a file type is expanded from its registry type alone. Not done: %i, a list of ids in shared memory.
+
+Test: probes/gaps/r8_shlexec.c, probes/gaps/m8_exec.c, with the answers of Windows.
+---
+diff --git a/dlls/shell32/dialogs.c b/dlls/shell32/dialogs.c
+index 665c709..53225d3 100644
+--- a/dlls/shell32/dialogs.c
++++ b/dlls/shell32/dialogs.c
+@@ -226,7 +226,8 @@ static INT_PTR CALLBACK RunDlgProc (HWND hwnd, UINT message, WPARAM wParam, LPAR
+                     HWND htxt = GetDlgItem (hwnd, IDC_RUNDLG_EDITPATH);
+                     if ((ic = GetWindowTextLengthW (htxt)))
+                         {
+-                        WCHAR *psz, *parent=NULL ;
++                        WCHAR *psz, *expanded, *parent=NULL ;
++                        DWORD len ;
+                         SHELLEXECUTEINFOW sei ;
+ 
+                         ZeroMemory (&sei, sizeof(sei)) ;
+@@ -234,12 +235,19 @@ static INT_PTR CALLBACK RunDlgProc (HWND hwnd, UINT message, WPARAM wParam, LPAR
+                         psz = malloc( (ic + 1) * sizeof(WCHAR) );
+                         GetWindowTextW (htxt, psz, ic + 1) ;
+ 
++                        /* ShellExecuteEx does not expand %VAR% in a file name, and this dialog does */
++                        len = ExpandEnvironmentStringsW (psz, NULL, 0) ;
++                        if (len && (expanded = malloc( len * sizeof(WCHAR) )))
++                            ExpandEnvironmentStringsW (psz, expanded, len) ;
++                        else
++                            expanded = wcsdup (psz) ;
++
+                         /* according to http://www.codeproject.com/KB/shell/runfiledlg.aspx we should send a
+                          * WM_NOTIFY before execution */
+ 
+                         sei.hwnd = hwnd;
+                         sei.nShow = SW_SHOWNORMAL;
+-                        sei.lpFile = psz;
++                        sei.lpFile = expanded;
+ 
+                         if (prfdp->lpstrDirectory)
+                             sei.lpDirectory = prfdp->lpstrDirectory;
+@@ -248,6 +256,7 @@ static INT_PTR CALLBACK RunDlgProc (HWND hwnd, UINT message, WPARAM wParam, LPAR
+ 
+                         if (!ShellExecuteExW( &sei ))
+                         {
++                            free(expanded);
+                             free(psz);
+                             free(parent);
+                             SendMessageA (htxt, CB_SETEDITSEL, 0, MAKELPARAM (0, -1)) ;
+@@ -258,6 +267,7 @@ static INT_PTR CALLBACK RunDlgProc (HWND hwnd, UINT message, WPARAM wParam, LPAR
+                         GetWindowTextA (htxt, (LPSTR)psz, ic + 1) ;
+                         FillList (htxt, (LPSTR)psz, FALSE) ;
+ 
++                        free(expanded);
+                         free(psz);
+                         free(parent);
+                         EndDialog (hwnd, 0);
+diff --git a/dlls/shell32/shlexec.c b/dlls/shell32/shlexec.c
+index d2a6d57..dbed1d0 100644
+--- a/dlls/shell32/shlexec.c
++++ b/dlls/shell32/shlexec.c
+@@ -50,9 +50,53 @@ typedef UINT_PTR (*SHELL_ExecuteW32)(const WCHAR *lpCmd, WCHAR *env, BOOL shWait
+ 			    const SHELLEXECUTEINFOW *sei, LPSHELLEXECUTEINFOW sei_out);
+ extern BOOL WINAPI PathResolveW(void *path, const WCHAR **paths, DWORD flags);
+ 
+-static inline BOOL isSpace(WCHAR c)
++/* Writes one character of a directive's text, and counts it in used. */
++static void put_char(PWSTR *res, DWORD *used, DWORD len, WCHAR c)
+ {
+-    return c == ' ' || c == '\f' || c == '\n' || c == '\r' || c == '\t' || c == '\v';
++    if (!res)
++        return;
++    (*used)++;
++    if (*used < len)
++        *(*res)++ = c;
++}
++
++/* Walks the parameter at p, as %n and %~n read it: spaces before it are
++ * skipped, a space outside quotes ends it, and so does a quote outside
++ * quotes. A quoted part keeps its spaces and loses its quotes, and a
++ * doubled quote gives one quote. The characters go to res unless res is
++ * NULL. Returns the position after the parameter. */
++static const WCHAR *copy_param(const WCHAR *p, PWSTR *res, DWORD *used, DWORD len)
++{
++    BOOL quoted = FALSE, started = FALSE;
++
++    while (*p == ' ')
++        p++;
++
++    while (*p)
++    {
++        if (*p == '"')
++        {
++            if (p[1] == '"' && (quoted || started))
++            {
++                put_char(res, used, len, '"');
++                started = TRUE;
++                p += 2;
++                continue;
++            }
++            p++;
++            if (!quoted && !started)
++            {
++                quoted = TRUE;
++                continue;
++            }
++            break;
++        }
++        if (*p == ' ' && !quoted)
++            break;
++        put_char(res, used, len, *p++);
++        started = TRUE;
++    }
++    return p;
+ }
+ 
+ /***********************************************************************
+@@ -71,10 +115,10 @@ static inline BOOL isSpace(WCHAR c)
+  * %* all following parameters (see batfile)
+  *
+  */
+-static BOOL SHELL_ArgifyW(WCHAR* out, int len, const WCHAR* fmt, const WCHAR* lpFile, LPITEMIDLIST pidl, LPCWSTR args, DWORD* out_len)
++static BOOL SHELL_ArgifyW(WCHAR* out, int len, const WCHAR* fmt, const WCHAR* lpFile, LPITEMIDLIST pidl, LPCWSTR args,
++                          const SHELLEXECUTEINFOW *sei, DWORD* out_len)
+ {
+     WCHAR   xlpFile[1024];
+-    BOOL    done = FALSE;
+     BOOL    found_p1 = FALSE;
+     PWSTR   res = out;
+     PCWSTR  cmd;
+@@ -90,10 +134,10 @@ static BOOL SHELL_ArgifyW(WCHAR* out, int len, const WCHAR* fmt, const WCHAR* lp
+             switch (*++fmt)
+             {
+             case '\0':
++                break;
++
+             case '%':
+-                used++;
+-                if (used < len)
+-                    *res++ = '%';
++                put_char(&res, &used, len, '%');
+                 break;
+ 
+             case '2':
+@@ -104,59 +148,116 @@ static BOOL SHELL_ArgifyW(WCHAR* out, int len, const WCHAR* fmt, const WCHAR* lp
+             case '7':
+             case '8':
+             case '9':
+-            case '0':
+             case '*':
+-                if (args)
+-                {
+-                    if (*fmt == '*')
+-                    {
+-                        used++;
+-                        while(*args)
+-                        {
+-                            used++;
+-                            if (used < len)
+-                                *res++ = *args++;
+-                            else
+-                                args++;
+-                        }
+-                        used++;
+-                    }
+-                    else
+-                    {
+-                        while(*args && !isSpace(*args))
+-                        {
+-                            used++;
+-                            if (used < len)
+-                                *res++ = *args++;
+-                            else
+-                                args++;
+-                        }
+-
+-                        while(isSpace(*args))
+-                            ++args;
+-                    }
++                if (!args)
+                     break;
++                if (*fmt == '*')
++                {
++                    const WCHAR *p;
++
++                    /* the raw parameter text, spaces included */
++                    for (p = args; *p; p++)
++                        put_char(&res, &used, len, *p);
++                }
++                else
++                {
++                    const WCHAR *p = args;
++                    int i;
++
++                    /* skip the parameters before this one */
++                    for (i = 2; i < *fmt - '0'; i++)
++                        p = copy_param(p, NULL, NULL, 0);
++                    copy_param(p, &res, &used, len);
+                 }
+-                /* else fall through */
++                break;
++
++            /* the show command, as a number */
++            case 's':
++            case 'S':
++            {
++                WCHAR buf[12], *p;
++
++                swprintf(buf, ARRAY_SIZE(buf), L"%d", sei ? sei->nShow : SW_SHOWNORMAL);
++                for (p = buf; *p; p++)
++                    put_char(&res, &used, len, *p);
++                break;
++            }
++
++            /* the hot key: Windows gives 0 even when the caller sets one */
++            case 'h':
++            case 'H':
++                put_char(&res, &used, len, '0');
++                break;
++
++            /* nothing */
++            case 'u':
++            case 'U':
++                break;
++
++            /* the folder that the program starts in */
++            case 'w':
++            case 'W':
++            {
++                WCHAR buf[MAX_PATH];
++                const WCHAR *p = buf;
++                DWORD attr;
++
++                buf[0] = 0;
++                if (sei && sei->lpDirectory && sei->lpDirectory[0] &&
++                    (attr = GetFileAttributesW(sei->lpDirectory)) != INVALID_FILE_ATTRIBUTES &&
++                    (attr & FILE_ATTRIBUTE_DIRECTORY))
++                    p = sei->lpDirectory;
++                else if (GetCurrentDirectoryW(ARRAY_SIZE(buf), buf) >= ARRAY_SIZE(buf))
++                    buf[0] = 0;
++                for (; *p; p++)
++                    put_char(&res, &used, len, *p);
++                break;
++            }
++
++            case '0':
+             case '1':
+-                if (!done || (*fmt == '1'))
++            case 'd':
++            case 'D':
++            case 'v':
++            case 'V':
++                /*FIXME Is the call to SearchPathW() really needed? We already have separated out the parameter string in args. */
++                if (SearchPathW(NULL, lpFile, L".exe", ARRAY_SIZE(xlpFile), xlpFile, NULL))
++                    cmd = xlpFile;
++                else
++                    cmd = lpFile;
++
++                used += lstrlenW(cmd);
++                if (used < len)
+                 {
+-                    /*FIXME Is the call to SearchPathW() really needed? We already have separated out the parameter string in args. */
+-                    if (SearchPathW(NULL, lpFile, L".exe", ARRAY_SIZE(xlpFile), xlpFile, NULL))
+-                        cmd = xlpFile;
+-                    else
+-                        cmd = lpFile;
+-
+-                    used += lstrlenW(cmd);
+-                    if (used < len)
+-                    {
+-                        lstrcpyW(res, cmd);
+-                        res += lstrlenW(cmd);
+-                    }
++                    lstrcpyW(res, cmd);
++                    res += lstrlenW(cmd);
+                 }
+                 found_p1 = TRUE;
+                 break;
+ 
++            /*
++             * %~n for n from 2 to 9 gives the text after the first n-2 parameters,
++             * spaces included. Any other %~ is kept as it is.
++             */
++            case '~':
++                if (fmt[1] >= '2' && fmt[1] <= '9')
++                {
++                    const WCHAR *p = args ? args : L"";
++                    int i;
++
++                    for (i = 2; i < fmt[1] - '0'; i++)
++                        p = copy_param(p, NULL, NULL, 0);
++                    for (; *p; p++)
++                        put_char(&res, &used, len, *p);
++                    fmt++;
++                }
++                else
++                {
++                    put_char(&res, &used, len, '%');
++                    put_char(&res, &used, len, '~');
++                }
++                break;
++
+             /*
+              * IE uses this a lot for activating things such as windows media
+              * player. This is not verified to be fully correct but it appears
+@@ -205,48 +306,12 @@ static BOOL SHELL_ArgifyW(WCHAR* out, int len, const WCHAR* fmt, const WCHAR* lp
+                 break;
+ 
+ 	    default:
+-                /*
+-                 * Check if this is an env-variable here...
+-                 */
+-
+-                /* Make sure that we have at least one more %.*/
+-                if (wcschr(fmt, '%'))
+-                {
+-                    WCHAR   tmpBuffer[1024];
+-                    PWSTR   tmpB = tmpBuffer;
+-                    WCHAR   tmpEnvBuff[MAX_PATH];
+-                    DWORD   envRet;
+-
+-                    while (*fmt != '%')
+-                        *tmpB++ = *fmt++;
+-                    *tmpB++ = 0;
+-
+-                    TRACE("Checking %s to be an env-var\n", debugstr_w(tmpBuffer));
+-
+-                    envRet = GetEnvironmentVariableW(tmpBuffer, tmpEnvBuff, MAX_PATH);
+-                    if (envRet == 0 || envRet > MAX_PATH)
+-                    {
+-                        used += lstrlenW(tmpBuffer);
+-                        if (used < len)
+-                        {
+-                            lstrcpyW( res, tmpBuffer );
+-                            res += lstrlenW(tmpBuffer);
+-                        }
+-                    }
+-                    else
+-                    {
+-                        used += lstrlenW(tmpEnvBuff);
+-                        if (used < len)
+-                        {
+-                            lstrcpyW( res, tmpEnvBuff );
+-                            res += lstrlenW(tmpEnvBuff);
+-                        }
+-                    }
+-                }
+-                done = TRUE;
++                /* The percent sign is dropped, and the character stays.
++                 * Environment variables are not expanded here. */
++                put_char(&res, &used, len, *fmt);
+                 break;
+             }
+-            /* Don't skip past terminator (catch a single '%' at the end) */
++            /* Don't skip past terminator */
+             if (*fmt != '\0')
+             {
+                 fmt++;
+@@ -508,7 +573,7 @@ end:
+  *              command "WordPad.Document.1\\shell\\open\\command"
+  *              Can be NULL
+  */
+-static UINT SHELL_FindExecutableByVerb(LPCWSTR lpVerb, LPWSTR key, LPWSTR classname, LPWSTR command, LONG commandlen)
++static UINT SHELL_FindExecutableByVerb(LPCWSTR lpVerb, LPWSTR key, LPWSTR classname, LPWSTR command, DWORD commandlen)
+ {
+     HKEY hkeyClass;
+     WCHAR verb[MAX_PATH];
+@@ -536,8 +601,9 @@ static UINT SHELL_FindExecutableByVerb(LPCWSTR lpVerb, LPWSTR key, LPWSTR classn
+     lstrcatW(classname, verb);
+     lstrcatW(classname, L"\\command");
+ 
+-    if (RegQueryValueW(HKEY_CLASSES_ROOT, classname, command,
+-                       &commandlen) == ERROR_SUCCESS)
++    if (RegGetValueW(HKEY_CLASSES_ROOT, classname, NULL,
++                     RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, NULL,
++                     command, &commandlen) == ERROR_SUCCESS)
+     {
+ 	commandlen /= sizeof(WCHAR);
+         if (key) lstrcpyW(key, classname);
+@@ -773,7 +839,7 @@ static UINT SHELL_FindExecutable(LPCWSTR lpPath, LPCWSTR lpFile, LPCWSTR lpVerb,
+ 	if (retval > 32)
+ 	{
+ 	    DWORD finishedLen;
+-	    SHELL_ArgifyW(lpResult, resultLen, command, xlpFile, pidl, args, &finishedLen);
++	    SHELL_ArgifyW(lpResult, resultLen, command, xlpFile, pidl, args, NULL, &finishedLen);
+ 	    if (finishedLen > resultLen)
+ 		ERR("Argify buffer not large enough.. truncated\n");
+ 
+@@ -864,7 +930,8 @@ static unsigned dde_connect(const WCHAR* key, const WCHAR* start, WCHAR* ddeexec
+     WCHAR       app[256], topic[256], ifexec[256], static_res[256];
+     WCHAR *     dynamic_res=NULL;
+     WCHAR *     res;
+-    LONG        applen, topiclen, ifexeclen;
++    LONG        applen, topiclen;
++    DWORD       ifexeclen;
+     WCHAR *     exec;
+     DWORD       ddeInst = 0;
+     DWORD       tid;
+@@ -997,17 +1064,19 @@ static unsigned dde_connect(const WCHAR* key, const WCHAR* start, WCHAR* ddeexec
+         }
+         lstrcpyW(endkey, L"\\ifexec");
+         ifexeclen = sizeof(ifexec);
+-        if (RegQueryValueW(HKEY_CLASSES_ROOT, regkey, ifexec, &ifexeclen) == ERROR_SUCCESS)
++        if (RegGetValueW(HKEY_CLASSES_ROOT, regkey, NULL,
++                         RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, NULL,
++                         ifexec, &ifexeclen) == ERROR_SUCCESS)
+         {
+             exec = ifexec;
+         }
+     }
+ 
+-    SHELL_ArgifyW(static_res, ARRAY_SIZE(static_res), exec, lpFile, pidl, szCommandline, &resultLen);
++    SHELL_ArgifyW(static_res, ARRAY_SIZE(static_res), exec, lpFile, pidl, szCommandline, psei, &resultLen);
+     if (resultLen > ARRAY_SIZE(static_res))
+     {
+         res = dynamic_res = malloc(resultLen * sizeof(WCHAR));
+-        SHELL_ArgifyW(dynamic_res, resultLen, exec, lpFile, pidl, szCommandline, NULL);
++        SHELL_ArgifyW(dynamic_res, resultLen, exec, lpFile, pidl, szCommandline, psei, NULL);
+     }
+     else
+         res = static_res;
+@@ -1053,7 +1122,7 @@ static UINT_PTR execute_from_key(LPCWSTR key, LPCWSTR lpFile, WCHAR *env, LPCWST
+                              LPSHELLEXECUTEINFOW psei, LPSHELLEXECUTEINFOW psei_out)
+ {
+     WCHAR cmd[256], parambuffer[1024], ddeexec[256], *param = parambuffer;
+-    LONG cmdlen = sizeof(cmd), ddeexeclen = sizeof(ddeexec);
++    DWORD cmdlen = sizeof(cmd), ddeexeclen = sizeof(ddeexec);
+     UINT_PTR retval = SE_ERR_NOASSOC;
+     DWORD resultLen;
+     LPWSTR tmp;
+@@ -1065,7 +1134,8 @@ static UINT_PTR execute_from_key(LPCWSTR key, LPCWSTR lpFile, WCHAR *env, LPCWST
+     param[0] = '\0';
+ 
+     /* Get the application from the registry */
+-    if (RegQueryValueW(HKEY_CLASSES_ROOT, key, cmd, &cmdlen) == ERROR_SUCCESS)
++    if (RegGetValueW(HKEY_CLASSES_ROOT, key, NULL,
++                     RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, NULL, cmd, &cmdlen) == ERROR_SUCCESS)
+     {
+         TRACE("got cmd: %s\n", debugstr_w(cmd));
+ 
+@@ -1074,11 +1144,11 @@ static UINT_PTR execute_from_key(LPCWSTR key, LPCWSTR lpFile, WCHAR *env, LPCWST
+         if (cmdlen >= ARRAY_SIZE(cmd))
+             cmdlen = ARRAY_SIZE(cmd) - 1;
+         cmd[cmdlen] = '\0';
+-        SHELL_ArgifyW(param, ARRAY_SIZE(parambuffer), cmd, lpFile, psei->lpIDList, szCommandline, &resultLen);
++        SHELL_ArgifyW(param, ARRAY_SIZE(parambuffer), cmd, lpFile, psei->lpIDList, szCommandline, psei, &resultLen);
+         if (resultLen > ARRAY_SIZE(parambuffer))
+         {
+             if ((param = malloc(resultLen * sizeof(*param))))
+-                SHELL_ArgifyW(param, resultLen, cmd, lpFile, psei->lpIDList, szCommandline, &resultLen);
++                SHELL_ArgifyW(param, resultLen, cmd, lpFile, psei->lpIDList, szCommandline, psei, &resultLen);
+         }
+     }
+ 
+@@ -1088,7 +1158,8 @@ static UINT_PTR execute_from_key(LPCWSTR key, LPCWSTR lpFile, WCHAR *env, LPCWST
+     assert(tmp);
+     lstrcpyW(tmp, L"ddeexec");
+ 
+-    if (RegQueryValueW(HKEY_CLASSES_ROOT, key, ddeexec, &ddeexeclen) == ERROR_SUCCESS)
++    if (RegGetValueW(HKEY_CLASSES_ROOT, key, NULL,
++                     RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, NULL, ddeexec, &ddeexeclen) == ERROR_SUCCESS)
+     {
+         TRACE("Got ddeexec %s => %s\n", debugstr_w(key), debugstr_w(ddeexec));
+         if (!param[0]) lstrcpyW(param, executable_name);
+@@ -1445,7 +1516,6 @@ static UINT_PTR SHELL_execute_class( LPCWSTR wszApplicationName, LPSHELLEXECUTEI
+     /* FIXME: wcmd should not be of a fixed size. Fixed to 1024, MAX_PATH is way too short! */
+     ULONG cmask=(psei->fMask & SEE_MASK_CLASSALL);
+     DWORD resultLen;
+-    BOOL done;
+     UINT_PTR rslt;
+ 
+   /* FIXME: remove following block when SHELL_quote_and_execute supports hkeyClass parameter */
+@@ -1461,19 +1531,7 @@ static UINT_PTR SHELL_execute_class( LPCWSTR wszApplicationName, LPSHELLEXECUTEI
+     TRACE("SEE_MASK_CLASSNAME->%s, doc->%s\n", debugstr_w(execCmd), debugstr_w(wszApplicationName));
+ 
+     wcmd[0] = '\0';
+-    done = SHELL_ArgifyW(wcmd, ARRAY_SIZE(wcmd), execCmd, wszApplicationName, psei->lpIDList, NULL, &resultLen);
+-    if (!done && wszApplicationName[0])
+-    {
+-        lstrcatW(wcmd, L" ");
+-        if (*wszApplicationName != '"')
+-        {
+-            lstrcatW(wcmd, L"\"");
+-            lstrcatW(wcmd, wszApplicationName);
+-            lstrcatW(wcmd, L"\"");
+-        }
+-        else
+-            lstrcatW(wcmd, wszApplicationName);
+-    }
++    SHELL_ArgifyW(wcmd, ARRAY_SIZE(wcmd), execCmd, wszApplicationName, psei->lpIDList, psei->lpParameters, psei, &resultLen);
+     if (resultLen > ARRAY_SIZE(wcmd))
+         ERR("Argify buffer not large enough... truncating\n");
+     return execfunc(wcmd, NULL, FALSE, psei, psei_out);
+@@ -1523,7 +1581,7 @@ static void SHELL_translate_idlist( LPSHELLEXECUTEINFOW sei, LPWSTR wszParameter
+                                        sei->lpVerb,
+                                        buffer, sizeof(buffer))) {
+                 SHELL_ArgifyW(wszApplicationName, dwApplicationNameLen,
+-                              buffer, target, sei->lpIDList, NULL, &resultLen);
++                              buffer, target, sei->lpIDList, NULL, sei, &resultLen);
+                 if (resultLen > dwApplicationNameLen)
+                     ERR("Argify buffer not large enough... truncating\n");
+             }
+@@ -1828,21 +1886,6 @@ static BOOL SHELL_execute( LPSHELLEXECUTEINFOW sei, SHELL_ExecuteW32 execfunc )
+         wszApplicationName = buf;
+         sei_tmp.lpFile = wszApplicationName;
+     }
+-    else /* or expand environment strings (not both!) */
+-    {
+-        len = ExpandEnvironmentStringsW(sei_tmp.lpFile, NULL, 0);
+-        if (len>0)
+-        {
+-            LPWSTR buf;
+-            buf = malloc((len + 1) * sizeof(WCHAR));
+-
+-            ExpandEnvironmentStringsW(sei_tmp.lpFile, buf, len + 1);
+-            free(wszApplicationName);
+-            wszApplicationName = buf;
+-
+-            sei_tmp.lpFile = wszApplicationName;
+-        }
+-    }
+ 
+     if (*sei_tmp.lpDirectory)
+     {
+diff --git a/dlls/shell32/tests/shlexec.c b/dlls/shell32/tests/shlexec.c
+index 5b6a31f..e5bae95 100644
+--- a/dlls/shell32/tests/shlexec.c
++++ b/dlls/shell32/tests/shlexec.c
+@@ -1150,11 +1150,11 @@ static void test_lpFile_parsed(void)
+ 
+     /* is SEE_MASK_DOENVSUBST default flag? Should only be when XP emulates 9x (XP bug or real 95 or ME behavior ?) */
+     rc=shell_execute(NULL, "%TMPDIR%\\simple.shlexec", NULL, NULL);
+-    todo_wine okShell(rc == SE_ERR_FNF, "returned %Iu\n", rc);
++    okShell(rc == SE_ERR_FNF, "returned %Iu\n", rc);
+ 
+     /* quoted */
+     rc=shell_execute(NULL, "\"%TMPDIR%\\simple.shlexec\"", NULL, NULL);
+-    todo_wine okShell(rc == SE_ERR_FNF, "returned %Iu\n", rc);
++    okShell(rc == SE_ERR_FNF, "returned %Iu\n", rc);
+ 
+     /* test SEE_MASK_DOENVSUBST works */
+     rc=shell_execute_ex(SEE_MASK_DOENVSUBST | SEE_MASK_FLAG_NO_UI,
+@@ -1453,14 +1453,14 @@ static const argify_tests_t argify_tests[] =
+     /* Notice that one can reorder and duplicate the parameters.
+      * Also notice how %* take the raw input parameters string, including
+      * the trailing spaces, no matter what arguments have already been used. */
+-    {"Params232S", "p2 p3 p4 ", TRUE,
++    {"Params232S", "p2 p3 p4 ", FALSE,
+      " p2 p3 \"p2\" \"p2 p3 p4 \""},
+ 
+     /* Unquoted argument references like %2 don't automatically quote their
+      * argument. Similarly, when they are quoted they don't escape the quotes
+      * that their argument may contain.
+      */
+-    {"Params232S", "\"p two\" p3 p4  ", TRUE,
++    {"Params232S", "\"p two\" p3 p4  ", FALSE,
+      " p two p3 \"p two\" \"\"p two\" p3 p4  \""},
+ 
+     /* Only single digits are supported so only %1 to %9. Shown here with %20
+@@ -1473,7 +1473,7 @@ static const argify_tests_t argify_tests[] =
+     {"Params23456", "'p2 p3` p4\\ $even", FALSE,
+      " \"'p2\" \"p3`\" \"p4\\\" \"$even\" \"\""},
+ 
+-    {"Params23456", "p=2 p-3 p4\tp4\rp4\np4", TRUE,
++    {"Params23456", "p=2 p-3 p4\tp4\rp4\np4", FALSE,
+      " \"p=2\" \"p-3\" \"p4\tp4\rp4\np4\" \"\" \"\""},
+ 
+     /* In unquoted strings, quotes are treated are a parameter separator just
+@@ -1482,22 +1482,22 @@ static const argify_tests_t argify_tests[] =
+      * 2n   quotes -> n quotes
+      * 2n+1 quotes -> n quotes and a parameter separator
+      */
+-    {"Params23456789", "one\"quote \"p four\" one\"quote p7", TRUE,
++    {"Params23456789", "one\"quote \"p four\" one\"quote p7", FALSE,
+      " \"one\" \"quote\" \"p four\" \"one\" \"quote\" \"p7\" \"\" \"\""},
+ 
+-    {"Params23456789", "two\"\"quotes \"p three\" two\"\"quotes p5", TRUE,
++    {"Params23456789", "two\"\"quotes \"p three\" two\"\"quotes p5", FALSE,
+      " \"two\"quotes\" \"p three\" \"two\"quotes\" \"p5\" \"\" \"\" \"\" \"\""},
+ 
+-    {"Params23456789", "three\"\"\"quotes \"p four\" three\"\"\"quotes p6", TRUE,
++    {"Params23456789", "three\"\"\"quotes \"p four\" three\"\"\"quotes p6", FALSE,
+      " \"three\"\" \"quotes\" \"p four\" \"three\"\" \"quotes\" \"p6\" \"\" \"\""},
+ 
+-    {"Params23456789", "four\"\"\"\"quotes \"p three\" four\"\"\"\"quotes p5", TRUE,
++    {"Params23456789", "four\"\"\"\"quotes \"p three\" four\"\"\"\"quotes p5", FALSE,
+      " \"four\"\"quotes\" \"p three\" \"four\"\"quotes\" \"p5\" \"\" \"\" \"\" \"\""},
+ 
+     /* Quoted strings cannot be continued by tacking on a non space character
+      * either.
+      */
+-    {"Params23456", "\"p two\"p3 \"p four\"p5 p6", TRUE,
++    {"Params23456", "\"p two\"p3 \"p four\"p5 p6", FALSE,
+      " \"p two\" \"p3\" \"p four\" \"p5\" \"p6\""},
+ 
+     /* In quoted strings, the quotes are halved and an odd number closes the
+@@ -1505,28 +1505,28 @@ static const argify_tests_t argify_tests[] =
+      * 2n   quotes -> n quotes
+      * 2n+1 quotes -> n quotes and closes the string and hence the parameter
+      */
+-    {"Params23456789", "\"one q\"uote \"p four\" \"one q\"uote p7", TRUE,
++    {"Params23456789", "\"one q\"uote \"p four\" \"one q\"uote p7", FALSE,
+      " \"one q\" \"uote\" \"p four\" \"one q\" \"uote\" \"p7\" \"\" \"\""},
+ 
+-    {"Params23456789", "\"two \"\" quotes\" \"p three\" \"two \"\" quotes\" p5", TRUE,
++    {"Params23456789", "\"two \"\" quotes\" \"p three\" \"two \"\" quotes\" p5", FALSE,
+      " \"two \" quotes\" \"p three\" \"two \" quotes\" \"p5\" \"\" \"\" \"\" \"\""},
+ 
+-    {"Params23456789", "\"three q\"\"\"uotes \"p four\" \"three q\"\"\"uotes p7", TRUE,
++    {"Params23456789", "\"three q\"\"\"uotes \"p four\" \"three q\"\"\"uotes p7", FALSE,
+      " \"three q\"\" \"uotes\" \"p four\" \"three q\"\" \"uotes\" \"p7\" \"\" \"\""},
+ 
+-    {"Params23456789", "\"four \"\"\"\" quotes\" \"p three\" \"four \"\"\"\" quotes\" p5", TRUE,
++    {"Params23456789", "\"four \"\"\"\" quotes\" \"p three\" \"four \"\"\"\" quotes\" p5", FALSE,
+      " \"four \"\" quotes\" \"p three\" \"four \"\" quotes\" \"p5\" \"\" \"\" \"\" \"\""},
+ 
+     /* The quoted string rules also apply to consecutive quotes at the start
+      * of a parameter but don't count the opening quote!
+      */
+-    {"Params23456789", "\"\"twoquotes \"p four\" \"\"twoquotes p7", TRUE,
++    {"Params23456789", "\"\"twoquotes \"p four\" \"\"twoquotes p7", FALSE,
+      " \"\" \"twoquotes\" \"p four\" \"\" \"twoquotes\" \"p7\" \"\" \"\""},
+ 
+-    {"Params23456789", "\"\"\"three quotes\" \"p three\" \"\"\"three quotes\" p5", TRUE,
++    {"Params23456789", "\"\"\"three quotes\" \"p three\" \"\"\"three quotes\" p5", FALSE,
+      " \"\"three quotes\" \"p three\" \"\"three quotes\" \"p5\" \"\" \"\" \"\" \"\""},
+ 
+-    {"Params23456789", "\"\"\"\"fourquotes \"p four\" \"\"\"\"fourquotes p7", TRUE,
++    {"Params23456789", "\"\"\"\"fourquotes \"p four\" \"\"\"\"fourquotes p7", FALSE,
+      " \"\"\" \"fourquotes\" \"p four\" \"\"\" \"fourquotes\" \"p7\" \"\" \"\""},
+ 
+     /* An unclosed quoted string gets lost! */
+@@ -1537,7 +1537,7 @@ static const argify_tests_t argify_tests[] =
+     /* Backslashes have no special meaning even when preceding quotes. All
+      * they do is start an unquoted string.
+      */
+-    {"Params23456", "\\\"p\\three \"pfour\\\" pfive", TRUE,
++    {"Params23456", "\\\"p\\three \"pfour\\\" pfive", FALSE,
+      " \"\\\" \"p\\three\" \"pfour\\\" \"pfive\" \"\""},
+ 
+     /* Environment variables are left untouched. */
+@@ -1548,24 +1548,24 @@ static const argify_tests_t argify_tests[] =
+      * before the parameter!
+      * (but not the previous parameter's closing quote fortunately)
+      */
+-    {"Params2345Etc", "p2  p3 \"p4\"  p5 p6 ", TRUE,
++    {"Params2345Etc", "p2  p3 \"p4\"  p5 p6 ", FALSE,
+      " ~2=\"p2  p3 \"p4\"  p5 p6 \" ~3=\"  p3 \"p4\"  p5 p6 \" ~4=\" \"p4\"  p5 p6 \" ~5=  p5 p6 "},
+ 
+     /* %~n works even if there is no nth parameter. */
+-    {"Params9Etc", "p2 p3 p4 p5 p6 p7 p8   ", TRUE,
++    {"Params9Etc", "p2 p3 p4 p5 p6 p7 p8   ", FALSE,
+      " ~9=\"   \""},
+ 
+-    {"Params9Etc", "p2 p3 p4 p5 p6 p7   ", TRUE,
++    {"Params9Etc", "p2 p3 p4 p5 p6 p7   ", FALSE,
+      " ~9=\"\""},
+ 
+     /* The %~n directives also transmit the tenth parameter and beyond. */
+-    {"Params9Etc", "p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 and beyond!", TRUE,
++    {"Params9Etc", "p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 and beyond!", FALSE,
+      " ~9=\" p9 p10 p11 and beyond!\""},
+ 
+     /* Bad formatting directives lose their % sign, except those followed by
+      * a tilde! Environment variables are not expanded but lose their % sign.
+      */
+-    {"ParamsBad", "p2 p3 p4 p5", TRUE,
++    {"ParamsBad", "p2 p3 p4 p5", FALSE,
+      " \"% - %~ %~0 %~1 %~a %~* a b c TMPDIR\""},
+ 
+     {0}
+@@ -1901,8 +1901,7 @@ static void test_fileurls(void)
+         }
+         else
+         {
+-            todo_wine_if(test->todo & 0x1)
+-                okShell(rc == SE_ERR_FNF || rc == SE_ERR_PNF ||
++            okShell(rc == SE_ERR_FNF || rc == SE_ERR_PNF ||
+                         broken(rc == SE_ERR_ACCESSDENIED) /* win2000 */,
+                         "failed: bad rc=%Iu\n", rc);
+         }
+@@ -2008,7 +2007,7 @@ static void test_urls(void)
+     /* But only after the path has been identified as a URL */
+     SetEnvironmentVariableA("urlprefix", "shlproto:///");
+     rc = shell_execute(NULL, "%urlprefix%foo", NULL, NULL);
+-    todo_wine ok(rc == SE_ERR_FNF, "%s returned %Iu\n", shell_call, rc);
++    ok(rc == SE_ERR_FNF, "%s returned %Iu\n", shell_call, rc);
+     SetEnvironmentVariableA("urlprefix", NULL);
+ 
+     delete_test_class("fakeproto");

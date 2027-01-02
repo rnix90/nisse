@@ -1,0 +1,244 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: comctl32: Settings of toolbars.
+
+The text flags keep only the bits of their mask, a separator gets a width of 8 when none is given, TB_GETSTYLE gives the style of the window, and the vertical style replaces the others.
+
+Test: probes/gaps/r8_toolbar.c, probes/gaps/r8_toolbar_b.c, with the answers of Windows.
+---
+diff --git a/dlls/comctl32/tests/toolbar.c b/dlls/comctl32/tests/toolbar.c
+index 33d8572..ebf9ef1 100644
+--- a/dlls/comctl32/tests/toolbar.c
++++ b/dlls/comctl32/tests/toolbar.c
+@@ -1732,7 +1732,7 @@ static void test_sizes(void)
+     ok(SendMessageA(hToolbar, TB_ADDBUTTONSA, 1, (LPARAM)&buttons3[2]) == 1, "TB_ADDBUTTONSA failed\n");
+     ok(SendMessageA(hToolbar, TB_ADDBUTTONSA, 1, (LPARAM)&buttons3[3]) == 1, "TB_ADDBUTTONSA failed\n");
+     SendMessageA(hToolbar, TB_AUTOSIZE, 0, 0 );
+-    check_sizes_todo(0xff);
++    check_sizes_todo(0xfe);
+ 
+     rebuild_toolbar(&hToolbar);
+     SetWindowLongA(hToolbar, GWL_STYLE, TBSTYLE_LIST | GetWindowLongA(hToolbar, GWL_STYLE));
+@@ -2241,7 +2241,6 @@ static void test_get_set_style(void)
+ 
+     style = SendMessageA(hToolbar, TB_GETSTYLE, 0, 0);
+     style2 = GetWindowLongA(hToolbar, GWL_STYLE);
+-    todo_wine
+     ok(style == style2, "got 0x%08lx, expected 0x%08lx\n", style, style2);
+ 
+     /* try to alter common window bits */
+@@ -2505,7 +2504,6 @@ static void test_TB_GET_SET_EXTENDEDSTYLE(void)
+     style = SendMessageA(hwnd, TB_GETEXTENDEDSTYLE, 0, 0);
+     ok(style == TBSTYLE_EX_VERTICAL, "got style 0x%08lx, expected 0x%08x\n", style, TBSTYLE_EX_VERTICAL);
+     style = SendMessageA(hwnd, TB_GETSTYLE, 0, 0);
+-    todo_wine
+     ok(style == CCS_VERT, "got style 0x%08lx, expected CCS_VERT\n", style);
+ 
+     DestroyWindow(hwnd);
+@@ -2667,33 +2665,27 @@ static void test_drawtext_flags(void)
+     rebuild_toolbar(&hwnd);
+ 
+     flags = SendMessageA(hwnd, TB_SETDRAWTEXTFLAGS, 0, 0);
+-    todo_wine
+     ok(flags == 0, "Unexpected draw text flags %#x\n", flags);
+ 
+     /* zero mask, flags are retained */
+     flags = SendMessageA(hwnd, TB_SETDRAWTEXTFLAGS, 0, DT_BOTTOM);
+-    todo_wine
+     ok(flags == 0, "Unexpected draw text flags %#x\n", flags);
+     ok(!(flags & DT_BOTTOM), "Unexpected DT_BOTTOM style\n");
+ 
+     flags = SendMessageA(hwnd, TB_SETDRAWTEXTFLAGS, 0, 0);
+-    todo_wine
+     ok(flags == 0, "Unexpected draw text flags %#x\n", flags);
+     ok(!(flags & DT_BOTTOM), "Unexpected DT_BOTTOM style\n");
+ 
+     /* set/remove */
+     flags = SendMessageA(hwnd, TB_SETDRAWTEXTFLAGS, DT_BOTTOM, DT_BOTTOM);
+-    todo_wine
+     ok(flags == 0, "Unexpected draw text flags %#x\n", flags);
+     ok(!(flags & DT_BOTTOM), "Unexpected DT_BOTTOM style\n");
+ 
+     flags = SendMessageA(hwnd, TB_SETDRAWTEXTFLAGS, DT_BOTTOM, 0);
+-    todo_wine
+     ok(flags == DT_BOTTOM, "Unexpected draw text flags %#x\n", flags);
+     ok(flags & DT_BOTTOM, "Expected DT_BOTTOM style, %#x\n", flags);
+ 
+     flags = SendMessageA(hwnd, TB_SETDRAWTEXTFLAGS, DT_BOTTOM, 0);
+-    todo_wine
+     ok(flags == 0, "Unexpected draw text flags %#x\n", flags);
+     ok(!(flags & DT_BOTTOM), "Unexpected DT_BOTTOM style\n");
+ 
+@@ -2852,7 +2844,6 @@ static void test_BTNS_SEP(void)
+     memset(&button, 0, sizeof(button));
+     ret = SendMessageA(hwnd, TB_GETBUTTON, 0, (LPARAM)&button);
+     ok(ret == 1, "Unexpected return value.\n");
+-    todo_wine
+     ok(button.iBitmap == 8, "Unexpected iBitmap value %d.\n", button.iBitmap);
+ 
+     rebuild_toolbar(&hwnd);
+@@ -2913,7 +2904,6 @@ static void test_BTNS_SEP(void)
+     memset(&button, 0, sizeof(button));
+     ret = SendMessageA(hwnd, TB_GETBUTTON, 0, (LPARAM)&button);
+     ok(ret == 1, "Unexpected return value.\n");
+-    todo_wine
+     ok(button.iBitmap == 8, "Unexpected iBitmap value %d.\n", button.iBitmap);
+ 
+     DestroyWindow(hwnd);
+diff --git a/dlls/comctl32/toolbar.c b/dlls/comctl32/toolbar.c
+index b42e3e0..6cb735f 100644
+--- a/dlls/comctl32/toolbar.c
++++ b/dlls/comctl32/toolbar.c
+@@ -152,6 +152,7 @@ typedef struct
+     HWND     hwndSelf;        /* my own handle */
+     BOOL     bAnchor;         /* anchor highlight enabled */
+     BOOL     bDoRedraw;       /* Redraw status */
++    BOOL     bImageListUsed;  /* a list or bitmap was set, so positive iImage is kept */
+     BOOL     bDragOutSent;    /* has TBN_DRAGOUT notification been sent for this drag? */
+     BOOL     bUnicode;        /* Notifications are ANSI (FALSE) or Unicode (TRUE)? */
+     BOOL     bCaptured;       /* mouse captured? */
+@@ -253,7 +254,23 @@ static int TOOLBAR_AutoSizeButtonWidth(const TOOLBAR_INFO *infoPtr, const TBUTTO
+ 
+ static inline int default_top_margin(const TOOLBAR_INFO *infoPtr)
+ {
++#if __WINE_COMCTL32_VERSION == 6
++    (void)infoPtr;
++    /* version 6 has no top border, flat or not */
++    return 0;
++#else
+     return (infoPtr->dwStyle & TBSTYLE_FLAT ? 0 : TOP_BORDER);
++#endif
++}
++
++/* the text flags for drawing: the ones set by TB_SETDRAWTEXTFLAGS, or the style's when none are set */
++static inline DWORD TOOLBAR_GetDrawTextFlags(const TOOLBAR_INFO *infoPtr)
++{
++    if (infoPtr->dwDTFlags)
++        return infoPtr->dwDTFlags;
++    if (infoPtr->dwStyle & TBSTYLE_LIST)
++        return DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS;
++    return DT_CENTER | DT_END_ELLIPSIS;
+ }
+ 
+ static inline BOOL TOOLBAR_HasDropDownArrows(DWORD exStyle)
+@@ -627,7 +644,7 @@ TOOLBAR_DrawString (const TOOLBAR_INFO *infoPtr, RECT *rcText, LPCWSTR lpText,
+ 	else if (state & CDIS_DISABLED) {
+ 	    clrOld = SetTextColor (hdc, tbcd->clrBtnHighlight);
+ 	    OffsetRect (rcText, 1, 1);
+-	    DrawTextW (hdc, lpText, -1, rcText, infoPtr->dwDTFlags);
++	    DrawTextW (hdc, lpText, -1, rcText, TOOLBAR_GetDrawTextFlags(infoPtr));
+ 	    SetTextColor (hdc, comctl32_color.clr3dShadow);
+ 	    OffsetRect (rcText, -1, -1);
+ 	}
+@@ -643,7 +660,7 @@ TOOLBAR_DrawString (const TOOLBAR_INFO *infoPtr, RECT *rcText, LPCWSTR lpText,
+ 	    clrOld = SetTextColor (hdc, tbcd->clrText);
+ 	}
+ 
+-	DrawTextW (hdc, lpText, -1, rcText, infoPtr->dwDTFlags);
++	DrawTextW (hdc, lpText, -1, rcText, TOOLBAR_GetDrawTextFlags(infoPtr));
+ 	SetTextColor (hdc, clrOld);
+ 	if ((state & CDIS_MARKED) && !(dwItemCDFlag & TBCDRF_NOMARK))
+ 	{
+@@ -1729,6 +1746,11 @@ TOOLBAR_CalcToolbar (TOOLBAR_INFO *infoPtr)
+     if (TOOLBAR_IsValidImageList(infoPtr, 0))
+         validImageList = TRUE;
+     sizeButton = TOOLBAR_MeasureButton(infoPtr, sizeString, TRUE, validImageList);
++    /* fixed width list buttons with text: the wider of text and bitmap, then the bitmap,
++     * the gap and the padding (autosized buttons keep the width from TOOLBAR_MeasureButton) */
++    if ((infoPtr->dwStyle & TBSTYLE_LIST) && sizeString.cx > 0)
++        sizeButton.cx = max(sizeString.cx, infoPtr->nBitmapWidth) +
++            infoPtr->nBitmapWidth + infoPtr->iListGap + infoPtr->szPadding.cx;
+     infoPtr->nButtonWidth = sizeButton.cx;
+     infoPtr->nButtonHeight = sizeButton.cy;
+     infoPtr->iTopMargin = default_top_margin(infoPtr);
+@@ -1924,6 +1946,10 @@ TOOLBAR_InternalInsertButtonsT(TOOLBAR_INFO *infoPtr, INT iIndex, UINT nAddButto
+         btnPtr->idCommand = lpTbb[iButton].idCommand;
+         btnPtr->fsState   = lpTbb[iButton].fsState;
+         btnPtr->fsStyle   = lpTbb[iButton].fsStyle;
++
++        /* a separator has the width as image index unless it has a positive one */
++        if ((btnPtr->fsStyle & BTNS_SEP) && btnPtr->iBitmap <= 0)
++            btnPtr->iBitmap = SEPARATOR_WIDTH;
+         btnPtr->dwData    = lpTbb[iButton].dwData;
+ 
+         if (btnPtr->fsStyle & BTNS_SEP)
+@@ -2963,6 +2989,8 @@ TOOLBAR_AddBitmap (TOOLBAR_INFO *infoPtr, INT count, const TBADDBITMAP *lpAddBmp
+     if (!TOOLBAR_AddBitmapToImageList(infoPtr, himlDef, &info))
+         return -1;
+ 
++    infoPtr->bImageListUsed = TRUE;
++
+     TRACE("Number of bitmap infos: %d\n", infoPtr->nNumBitmapInfos);
+     infoPtr->bitmaps = ReAlloc(infoPtr->bitmaps, (infoPtr->nNumBitmapInfos + 1) * sizeof(TBITMAP_INFO));
+     infoPtr->bitmaps[infoPtr->nNumBitmapInfos] = info;
+@@ -4482,7 +4510,9 @@ TOOLBAR_SetButtonInfo (TOOLBAR_INFO *infoPtr, INT Id,
+     btnPtr = &infoPtr->buttons[nIndex];
+     if (lptbbi->dwMask & TBIF_COMMAND)
+ 	btnPtr->idCommand = lptbbi->idCommand;
+-    if (lptbbi->dwMask & TBIF_IMAGE)
++    /* a positive image index is kept once an image list or bitmap was set */
++    if ((lptbbi->dwMask & TBIF_IMAGE) &&
++        (lptbbi->iImage < 0 || infoPtr->bImageListUsed))
+ 	btnPtr->iBitmap = lptbbi->iImage;
+     if (lptbbi->dwMask & TBIF_LPARAM)
+ 	btnPtr->dwData = lptbbi->lParam;
+@@ -4627,7 +4657,8 @@ TOOLBAR_SetDrawTextFlags (TOOLBAR_INFO *infoPtr, DWORD mask, DWORD flags)
+     TRACE("hwnd = %p, mask = %#lx, flags %#lx\n", infoPtr->hwndSelf, mask, flags);
+ 
+     old_flags = infoPtr->dwDTFlags;
+-    infoPtr->dwDTFlags = (old_flags & ~mask) | (flags & mask);
++    /* the mask picks the bits that are kept, all other bits are cleared */
++    infoPtr->dwDTFlags = flags & mask;
+ 
+     return (LRESULT)old_flags;
+ }
+@@ -4653,6 +4684,10 @@ TOOLBAR_SetExtendedStyle (TOOLBAR_INFO *infoPtr, DWORD mask, DWORD style)
+     if (infoPtr->dwExStyle & ~TBSTYLE_EX_ALL)
+         FIXME("Unknown Toolbar Extended Style %#lx. Please report.\n", (infoPtr->dwExStyle & ~TBSTYLE_EX_ALL));
+ 
++    /* Windows keeps only CCS_VERT in the style of a vertical toolbar, on every call */
++    if (infoPtr->dwExStyle & TBSTYLE_EX_VERTICAL)
++        infoPtr->dwStyle = CCS_VERT;
++
+     if ((old_style ^ infoPtr->dwExStyle) & TBSTYLE_EX_MIXEDBUTTONS)
+         TOOLBAR_CalcToolbar(infoPtr);
+     else
+@@ -4786,6 +4821,8 @@ TOOLBAR_SetImageList (TOOLBAR_INFO *infoPtr, WPARAM wParam, HIMAGELIST himl)
+     for (i = 0; i < infoPtr->cimlDef; i++)
+         infoPtr->nNumBitmaps += ImageList_GetImageCount(infoPtr->himlDef[i]->himl);
+ 
++    infoPtr->bImageListUsed = TRUE;
++
+     if (!ImageList_GetIconSize(himl, &infoPtr->nBitmapWidth,
+             &infoPtr->nBitmapHeight))
+     {
+@@ -5079,11 +5116,6 @@ TOOLBAR_SetStyle (TOOLBAR_INFO *infoPtr, DWORD style)
+ 
+     TRACE("new style %#lx\n", style);
+ 
+-    if (style & TBSTYLE_LIST)
+-        infoPtr->dwDTFlags = DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS;
+-    else
+-        infoPtr->dwDTFlags = DT_CENTER | DT_END_ELLIPSIS;
+-
+     infoPtr->dwStyle = style;
+     TOOLBAR_CheckStyle(infoPtr);
+ 
+@@ -5331,7 +5363,8 @@ TOOLBAR_Create (HWND hwnd, const CREATESTRUCTW *lpcs)
+ 
+     TRACE("hwnd = %p, style = %#lx\n", hwnd, lpcs->style);
+ 
+-    infoPtr->dwStyle = GetWindowLongW(hwnd, GWL_STYLE);
++    /* WS_VISIBLE is not in the window style yet, it is added after WM_CREATE */
++    infoPtr->dwStyle = GetWindowLongW(hwnd, GWL_STYLE) | (lpcs->style & WS_VISIBLE);
+     GetClientRect(hwnd, &infoPtr->client_rect);
+     infoPtr->bUnicode = infoPtr->hwndNotify && 
+         (NFR_UNICODE == SendMessageW(hwnd, WM_NOTIFYFORMAT, (WPARAM)hwnd, NF_REQUERY));
+@@ -6111,7 +6144,7 @@ TOOLBAR_NCCreate (HWND hwnd, WPARAM wParam, const CREATESTRUCTW *lpcs)
+     infoPtr->nOldHit = -1;
+     infoPtr->nHotItem = -1;
+     infoPtr->hwndNotify = lpcs->hwndParent;
+-    infoPtr->dwDTFlags = (lpcs->style & TBSTYLE_LIST) ? DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS: DT_CENTER | DT_END_ELLIPSIS;
++    infoPtr->dwDTFlags = 0;
+     infoPtr->bAnchor = FALSE; /* no anchor highlighting */
+     infoPtr->bDragOutSent = FALSE;
+ #if __WINE_COMCTL32_VERSION == 6

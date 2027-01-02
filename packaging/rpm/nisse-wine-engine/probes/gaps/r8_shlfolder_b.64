@@ -1,0 +1,25 @@
+ParseDisplayName: B01 drive dotdot after missing folder: hr=80070057: pidl=NULL
+ParseDisplayName: B02 drive root dotdot: hr=80070057: pidl=NULL
+ParseDisplayName: B03 drive dotdot in the middle: hr=80070057: pidl=NULL
+ParseDisplayName: B04 drive trailing double backslash: hr=80070057: pidl=NULL
+ParseDisplayName: B05 relative climbs above start: hr=80070002: pidl=NULL
+ParseDisplayName: B06 relative leading backslash: hr=80070057: pidl=NULL
+ParseDisplayName: B07 relative double backslash: hr=80070002: pidl=NULL
+ParseDisplayName: B08 relative middle dot: hr=80070002: pidl=NULL
+ParseDisplayName: B09 relative file then dotdot: hr=80070002: pidl=NULL
+ParseDisplayName: B10 own folder file then dot: hr=80070057: pidl=NULL
+ParseDisplayName: B11 relative hidden file mask hidden: attrin=00080000: hr=80070002: pidl=NULL: attr=00080000
+ParseDisplayName: B12 relative hidden file mask all: attrin=ffffffff: hr=80070002: pidl=NULL: attr=ffffffff
+ParseDisplayName: B13 drive long name then dot: hr=80070057: pidl=NULL
+GetAttributesOf: G01 hidden file mask hidden: mask=00080000: hr=00000000: flags=40080145
+GetAttributesOf: G02 hidden file mask all: mask=ffffffff: hr=00000000: flags=40588177
+GetAttributesOf: M01 two folders mask folder: mask=20000000: hr=00000000: flags=40000145
+GetAttributesOf: M02 two folders mask all: mask=ffffffff: hr=00000000: flags=40000177
+GetAttributesOf: M03 hidden file and file mask hidden: mask=00080000: hr=00000000: flags=40000145
+GetAttributesOf: M04 hidden file and file mask all: mask=ffffffff: hr=00000000: flags=40000177
+GetAttributesOf: M05 folder and file mask stream: mask=00400000: hr=00000000: flags=40000145
+GetAttributesOf: E01 desktop two empty mask filesystem: mask=40000000: hr=00000000: flags=40000000
+GetAttributesOf: E02 desktop two empty mask stream: mask=00400000: hr=00000000: flags=00000000
+GetAttributesOf: E03 desktop empty and mycomputer mask all: mask=ffffffff: hr=00000000: flags=b0000040
+GetAttributesOf: E04 desktop mycomputer and empty mask all: mask=ffffffff: hr=00000000: flags=b0000040
+GetAttributesOf: E05 mycomputer two empty mask all: mask=ffffffff: hr=00000000: flags=7080000c

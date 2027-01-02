@@ -93,6 +93,9 @@ assert gap.altered(t, t.replace("E_FAIL", "S_OK"))[0] == ["E_FAIL -> S_OK"]     
 assert gap.altered(t, t.replace("x == 3", "x == 4"))[0] == ["3 -> 4"] and gap.altered(t, t.replace("S_OK, TRUE", "S_OK, TRUE, FALSE"))[0]
 assert gap.altered(t, t.replace("S_OK, TRUE },", ""))[0] and gap.altered(t.replace("TRUE", "FALSE"), t)[0]  # a case gone; a mark added
 assert gap.altered("ok(f(TRUE) == 1);", "ok(f(TRUE) == 0);")[0] and gap.altered("ok(f(TRUE) == 1);", "ok(f(FALSE) == 1);")[0]  # a check is no table
+c = "check_sizes_todo(0xff);"                                                            # a mask of known faults may only lose bits
+assert gap.altered(c, c.replace("0xff", "0xfe")) == ([], ["0xff -> 0xfe"]) and gap.altered(c.replace("0xff", "0xfe"), c)[0]
+assert gap.altered(c, c.replace("0xff", "0x1fe"))[0] and gap.altered("check_sizes(0xff);", "check_sizes(0xfe);")[0]
 # a unit that ends before it prints how many cases it ran has crashed; the log of a quiet Wine shows nothing else
 assert gap.sorted_out(["a.c:1: Test failed: x", "UNIT a 0", "UNIT b 5 crashed", "ALL-DONE"]) == (["a", "b"], ["a.c:1: Test failed: x", "b: ended with 5 before its end"])
 assert gap.worse(gap.sorted_out(["UNIT b 5 crashed", "ALL-DONE"]), {"units": ["b"], "fails": {}}) == ["b: ended with # before its end"]

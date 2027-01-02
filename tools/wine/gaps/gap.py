@@ -257,6 +257,8 @@ def altered(old, new):
         x, y = a[i:j], b[k:m]; off = {"TRUE": "FALSE", "1": "0"}
         begin = max((q + 1 for q in range(i) if a[q] == ";"), default=0); check = "ok(" in "".join(a[begin:j])
         fine = (len(x) == len(y) and not check and all(off.get(v) == w for v, w in zip(x, y))) or (not y and any("TODO" in v.upper() for v in x) and all("TODO" in v.upper() or v == "|" for v in x))
+        if len(x) == len(y) == 1 and i > 1 and a[i - 1] == "(" and a[i - 2].endswith("_todo") and re.fullmatch("0x[0-9a-f]+ 0x[0-9a-f]+", x[0] + " " + y[0]):
+            fine = int(y[0], 16) & ~int(x[0], 16) == 0   # a mask of known faults that loses bits
         if not fine and set(x + y) <= {"{", "}"}: continue
         (flags if fine else bad).append(" ".join(x) + " -> " + " ".join(y))
     return bad, flags

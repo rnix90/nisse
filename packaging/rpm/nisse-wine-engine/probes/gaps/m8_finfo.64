@@ -1,0 +1,142 @@
+SHGetFileInfo: W file icon: yes i:set x:set a:set n:empty t:empty
+SHGetFileInfo: W file icon use: yes i:set x:set a:set n:empty t:empty
+SHGetFileInfo: A file icon: yes i:set x:set a:set n:empty t:empty
+SHGetFileInfo: A file icon use: yes i:set x:set a:set n:empty t:empty
+SHGetFileInfo: W file attr: yes i:0 x:kept a:set n:empty t:empty
+SHGetFileInfo: W file attr use: yes i:0 x:kept a:set n:empty t:empty
+SHGetFileInfo: A file attr: yes i:0 x:kept a:set n:empty t:empty
+SHGetFileInfo: A file attr use: yes i:0 x:kept a:set n:empty t:empty
+SHGetFileInfo: W file name: yes i:0 x:kept a:0 n:set t:empty
+SHGetFileInfo: W file name use: yes i:0 x:kept a:0 n:set t:empty
+SHGetFileInfo: A file name: yes i:0 x:kept a:0 n:set t:empty
+SHGetFileInfo: A file name use: yes i:0 x:kept a:0 n:set t:empty
+SHGetFileInfo: W file type: yes i:0 x:kept a:0 n:empty t:set
+SHGetFileInfo: W file type use: yes i:0 x:kept a:0 n:empty t:set
+SHGetFileInfo: A file type: yes i:0 x:kept a:0 n:empty t:set
+SHGetFileInfo: A file type use: yes i:0 x:kept a:0 n:empty t:set
+SHGetFileInfo: W file index: yes i:0 x:set a:0 n:empty t:empty
+SHGetFileInfo: W file index use: yes i:0 x:set a:0 n:empty t:empty
+SHGetFileInfo: A file index: yes i:0 x:set a:0 n:empty t:empty
+SHGetFileInfo: A file index use: yes i:0 x:set a:0 n:empty t:empty
+SHGetFileInfo: W file none: yes i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: W file none use: yes i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: A file none: yes i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: A file none use: yes i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: W file exetype: no i:kept x:kept a:kept n:kept t:kept
+SHGetFileInfo: W file exetype use: yes i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: A file exetype: no i:kept x:kept a:kept n:kept t:kept
+SHGetFileInfo: A file exetype use: yes i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: W file icon+name: yes i:set x:set a:set n:set t:empty
+SHGetFileInfo: W file icon+name use: yes i:set x:set a:set n:set t:empty
+SHGetFileInfo: A file icon+name: yes i:set x:set a:set n:set t:empty
+SHGetFileInfo: A file icon+name use: yes i:set x:set a:set n:set t:empty
+SHGetFileInfo: W folder icon: yes i:set x:set a:set n:empty t:empty
+SHGetFileInfo: W folder icon use: yes i:set x:set a:set n:empty t:empty
+SHGetFileInfo: A folder icon: yes i:set x:set a:set n:empty t:empty
+SHGetFileInfo: A folder icon use: yes i:set x:set a:set n:empty t:empty
+SHGetFileInfo: W folder attr: yes i:0 x:kept a:set n:empty t:empty
+SHGetFileInfo: W folder attr use: yes i:0 x:kept a:set n:empty t:empty
+SHGetFileInfo: A folder attr: yes i:0 x:kept a:set n:empty t:empty
+SHGetFileInfo: A folder attr use: yes i:0 x:kept a:set n:empty t:empty
+SHGetFileInfo: W folder name: yes i:0 x:kept a:0 n:set t:empty
+SHGetFileInfo: W folder name use: yes i:0 x:kept a:0 n:set t:empty
+SHGetFileInfo: A folder name: yes i:0 x:kept a:0 n:set t:empty
+SHGetFileInfo: A folder name use: yes i:0 x:kept a:0 n:set t:empty
+SHGetFileInfo: W folder type: yes i:0 x:kept a:0 n:empty t:set
+SHGetFileInfo: W folder type use: yes i:0 x:kept a:0 n:empty t:set
+SHGetFileInfo: A folder type: yes i:0 x:kept a:0 n:empty t:set
+SHGetFileInfo: A folder type use: yes i:0 x:kept a:0 n:empty t:set
+SHGetFileInfo: W folder index: yes i:0 x:set a:0 n:empty t:empty
+SHGetFileInfo: W folder index use: yes i:0 x:set a:0 n:empty t:empty
+SHGetFileInfo: A folder index: yes i:0 x:set a:0 n:empty t:empty
+SHGetFileInfo: A folder index use: yes i:0 x:set a:0 n:empty t:empty
+SHGetFileInfo: W folder none: yes i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: W folder none use: yes i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: A folder none: yes i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: A folder none use: yes i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: W folder exetype: no i:kept x:kept a:kept n:kept t:kept
+SHGetFileInfo: W folder exetype use: yes i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: A folder exetype: no i:kept x:kept a:kept n:kept t:kept
+SHGetFileInfo: A folder exetype use: yes i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: W folder icon+name: yes i:set x:set a:set n:set t:empty
+SHGetFileInfo: W folder icon+name use: yes i:set x:set a:set n:set t:empty
+SHGetFileInfo: A folder icon+name: yes i:set x:set a:set n:set t:empty
+SHGetFileInfo: A folder icon+name use: yes i:set x:set a:set n:set t:empty
+SHGetFileInfo: W missing icon: no i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: W missing icon use: yes i:set x:set a:set n:empty t:empty
+SHGetFileInfo: A missing icon: no i:kept x:kept a:kept n:kept t:kept
+SHGetFileInfo: A missing icon use: yes i:set x:set a:set n:empty t:empty
+SHGetFileInfo: W missing attr: no i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: W missing attr use: yes i:0 x:kept a:0 n:empty t:empty
+SHGetFileInfo: A missing attr: no i:kept x:kept a:kept n:kept t:kept
+SHGetFileInfo: A missing attr use: yes i:0 x:kept a:0 n:empty t:empty
+SHGetFileInfo: W missing name: no i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: W missing name use: yes i:0 x:kept a:0 n:set t:empty
+SHGetFileInfo: A missing name: no i:kept x:kept a:kept n:kept t:kept
+SHGetFileInfo: A missing name use: yes i:0 x:kept a:0 n:set t:empty
+SHGetFileInfo: W missing type: no i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: W missing type use: yes i:0 x:kept a:0 n:empty t:set
+SHGetFileInfo: A missing type: no i:kept x:kept a:kept n:kept t:kept
+SHGetFileInfo: A missing type use: yes i:0 x:kept a:0 n:empty t:set
+SHGetFileInfo: W missing index: no i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: W missing index use: yes i:0 x:set a:0 n:empty t:empty
+SHGetFileInfo: A missing index: no i:kept x:kept a:kept n:kept t:kept
+SHGetFileInfo: A missing index use: yes i:0 x:set a:0 n:empty t:empty
+SHGetFileInfo: W missing none: no i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: W missing none use: yes i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: A missing none: no i:kept x:kept a:kept n:kept t:kept
+SHGetFileInfo: A missing none use: yes i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: W missing exetype: no i:kept x:kept a:kept n:kept t:kept
+SHGetFileInfo: W missing exetype use: yes i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: A missing exetype: no i:kept x:kept a:kept n:kept t:kept
+SHGetFileInfo: A missing exetype use: yes i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: W missing icon+name: no i:0 x:kept a:kept n:empty t:empty
+SHGetFileInfo: W missing icon+name use: yes i:set x:set a:set n:set t:empty
+SHGetFileInfo: A missing icon+name: no i:kept x:kept a:kept n:kept t:kept
+SHGetFileInfo: A missing icon+name use: yes i:set x:set a:set n:set t:empty
+SHGetFileInfo: icon place sub: yes path imageres.dll
+SHGetFileInfo: icon place sub use: yes path imageres.dll
+SHGetFileInfo: icon place sub name: yes sub
+SHGetFileInfo: icon place sub use name: yes sub
+SHGetFileInfo: icon place self.exe: yes 
+SHGetFileInfo: icon place self.exe use: yes 
+SHGetFileInfo: icon place self.exe name: yes self
+SHGetFileInfo: icon place self.exe use name: yes self
+SHGetFileInfo: icon place x.m8one: yes  3
+SHGetFileInfo: icon place x.m8one use: yes  3
+SHGetFileInfo: icon place x.m8one name: yes x 3
+SHGetFileInfo: icon place x.m8one use name: yes x 3
+SHGetFileInfo: icon place x.m8two: yes 
+SHGetFileInfo: icon place x.m8two use: yes 
+SHGetFileInfo: icon place x.m8two name: yes x
+SHGetFileInfo: icon place x.m8two use name: yes x
+SHGetFileInfo: icon place x.m8nothing: yes 
+SHGetFileInfo: icon place x.m8nothing use: yes 
+SHGetFileInfo: icon place x.m8nothing name: yes x.m8nothing
+SHGetFileInfo: icon place x.m8nothing use name: yes x.m8nothing
+SHGetFileInfo: icon place missing.m8one: no  -808464433
+SHGetFileInfo: icon place missing.m8one use: yes  3
+SHGetFileInfo: icon place missing.m8one name: no  -808464433
+SHGetFileInfo: icon place missing.m8one use name: yes missing 3
+SHGetFileInfo: exetype use bare 0 attributes 0: 1
+SHGetFileInfo: exetype use bare 0 attributes 10: 1
+SHGetFileInfo: exetype use bare 0 attributes 0 small: 1
+SHGetFileInfo: exetype use bare 0 attributes 10 small: 1
+SHGetFileInfo: exetype use bare 1 attributes 0: 1
+SHGetFileInfo: exetype use bare 1 attributes 10: 1
+SHGetFileInfo: exetype use bare 1 attributes 0 small: 1
+SHGetFileInfo: exetype use bare 1 attributes 10 small: 1
+SHGetFileInfo: exetype use bare 2 attributes 0: 1
+SHGetFileInfo: exetype use bare 2 attributes 10: 1
+SHGetFileInfo: exetype use bare 2 attributes 0 small: 1
+SHGetFileInfo: exetype use bare 2 attributes 10 small: 1
+SHGetFileInfo: exetype use bare 3 attributes 0: 1
+SHGetFileInfo: exetype use bare 3 attributes 10: 1
+SHGetFileInfo: exetype use bare 3 attributes 0 small: 1
+SHGetFileInfo: exetype use bare 3 attributes 10 small: 1
+SHFileOperation: delete other.txt and plain.txt\x.txt: 57 aborted 0, other.txt there, sub there
+SHFileOperation: delete other.txt and nodir\x.txt: 7c aborted 0, other.txt there, sub there
+SHFileOperation: delete other.txt and missing.txt: 2 aborted 0, other.txt there, sub there
+SHFileOperation: delete other.txt and *.nix: 0 aborted 0, other.txt gone, sub there
+SHFileOperation: delete other.txt and nodir\*.txt: 7c aborted 0, other.txt there, sub there
+SHFileOperation: delete other.txt and sub: 0 aborted 0, other.txt gone, sub gone

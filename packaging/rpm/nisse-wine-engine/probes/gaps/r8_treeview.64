@@ -1,0 +1,96 @@
+pass v5
+TVM_SORTCHILDREN: tree=full target=NULL recurse=0: ret=1: order=root/Wasp/Vacuum/Ocelot/Caribou/Newspaper/Litter bin
+TVM_SORTCHILDREN: tree=full target=NULL recurse=1: ret=1: order=root/Wasp/Vacuum/Ocelot/Caribou/Newspaper/Litter bin
+TVM_SORTCHILDREN: tree=full target=TVI_ROOT recurse=0: ret=1: order=root/Wasp/Vacuum/Ocelot/Caribou/Newspaper/Litter bin
+TVM_SORTCHILDREN: tree=full target=root recurse=0: ret=1: order=root/Caribou/Newspaper/Litter bin/Wasp/Vacuum/Ocelot
+TVM_SORTCHILDREN: tree=full target=root recurse=1: ret=1: order=root/Caribou/Newspaper/Litter bin/Wasp/Vacuum/Ocelot
+TVM_SORTCHILDREN: tree=full target=Vacuum recurse=0: ret=0: order=root/Wasp/Vacuum/Ocelot/Caribou/Newspaper/Litter bin
+TVM_SORTCHILDREN: tree=empty target=NULL recurse=0: ret=0: order=empty
+TVM_SORTCHILDREN: tree=empty target=TVI_ROOT recurse=0: ret=0: order=empty
+TVM_SORTCHILDREN: tree=root-only target=root recurse=0: ret=0: order=root
+TVM_SORTCHILDREN: tree=root-only target=root recurse=1: ret=0: order=root
+TVM_SORTCHILDREN: tree=root-child target=NULL recurse=0: ret=1: order=root/Wasp
+TVM_SORTCHILDREN: tree=root-child target=root recurse=0: ret=1: order=root/Wasp
+TVM_SORTCHILDREN: tree=root-child target=root recurse=1: ret=1: order=root/Wasp
+TVM_SORTCHILDREN: tree=full target=Wasp recurse=1: ret=1: order=root/Wasp/Ocelot/Vacuum/Caribou/Newspaper/Litter bin
+TVM_SORTCHILDREN: tree=full target=Caribou recurse=1: ret=1: order=root/Wasp/Vacuum/Ocelot/Caribou/Litter bin/Newspaper
+TVM_SORTCHILDREN: tree=root-only target=NULL recurse=0: ret=1: order=root
+TVM_SORTCHILDREN: tree=deep target=Vacuum recurse=0: ret=1: order=root/Wasp/Vacuum/Alpha/Zulu
+TVM_SORTCHILDREN: tree=deep target=root recurse=1: ret=1: order=root/Wasp/Vacuum/Zulu/Alpha
+TVM_SORTCHILDREN: tree=root-explicit1 target=root recurse=0: ret=0: order=root
+TVM_SORTCHILDREN: tree=root-child-explicit0 target=root recurse=0: ret=1: order=root/Wasp
+TVM_HITTEST: style=default item=root-alone-explicit1 offset=-1: rect=1: ret=root flags=0x10 hItem=root
+TVM_HITTEST: style=default item=grandchild-leaf offset=-1: rect=1: ret=grand flags=0x8 hItem=grand
+TVM_HITTEST: style=default item=root-expanded offset=-5: rect=1: ret=root flags=0x10 hItem=root
+TVM_HITTEST: style=buttons-only item=root-expanded offset=-5: rect=1: ret=NULL flags=0x800 hItem=NULL
+TVM_HITTEST: style=default item=root-expanded offset=-1: rect=1: ret=root flags=0x10 hItem=root
+TVM_HITTEST: style=default item=root-collapsed offset=-1: rect=1: ret=root flags=0x10 hItem=root
+TVM_HITTEST: style=default item=child-leaf offset=-1: rect=1: ret=child flags=0x8 hItem=child
+TVM_HITTEST: style=default item=root-alone offset=-1: rect=1: ret=root flags=0x8 hItem=root
+TVM_HITTEST: style=default item=root-expanded offset=0: rect=1: ret=root flags=0x4 hItem=root
+TVM_HITTEST: style=default item=child-leaf offset=0: rect=1: ret=child flags=0x4 hItem=child
+TVM_HITTEST: style=no-buttons item=root-expanded offset=-1: rect=1: ret=root flags=0x8 hItem=root
+TVM_HITTEST: style=buttons-only item=root-expanded offset=-1: rect=1: ret=NULL flags=0x800 hItem=NULL
+TVM_HITTEST: style=plain item=root-expanded offset=-1: rect=1: ret=NULL flags=0x800 hItem=NULL
+TVM_GETITEMA cChildren: auto root-child delete-child: ret=1: cChildren=0
+TVM_GETITEMA cChildren: auto root-alone insert-child: ret=1: cChildren=1
+TVM_GETITEMA cChildren: auto root-child insert-second: ret=1: cChildren=1
+TVM_GETITEMA cChildren: explicit1 root-child delete-child: ret=1: cChildren=1
+TVM_GETITEMA cChildren: explicit1 root-alone: ret=1: cChildren=1
+TVM_GETITEMA cChildren: explicit0 root-child: ret=1: cChildren=0
+TVM_GETITEMA cChildren: explicit2 root-child delete-child: ret=1: cChildren=1
+TVM_GETITEMA cChildren: explicit1 root-child delete-child set0: ret=1: cChildren=0
+TVM_GETITEMA cChildren: explicit1 root-child expand delete-child: ret=1: cChildren=1
+TVM_GETITEMA cChildren: auto two-children delete-one: ret=1: cChildren=1
+TVM_GETITEMA cChildren: auto two-children delete-both: ret=1: cChildren=0
+TVM_GETITEMA cChildren: explicit1 two-children delete-both: ret=1: cChildren=1
+TVM_GETITEMA cChildren: explicit2 root-child no-step: ret=1: cChildren=1
+TVM_GETITEMA cChildren: explicit0 root-alone insert-child: ret=1: cChildren=0
+pass v6 context=1
+TVM_SORTCHILDREN: tree=full target=NULL recurse=0: ret=1: order=root/Wasp/Vacuum/Ocelot/Caribou/Newspaper/Litter bin
+TVM_SORTCHILDREN: tree=full target=NULL recurse=1: ret=1: order=root/Wasp/Vacuum/Ocelot/Caribou/Newspaper/Litter bin
+TVM_SORTCHILDREN: tree=full target=TVI_ROOT recurse=0: ret=1: order=root/Wasp/Vacuum/Ocelot/Caribou/Newspaper/Litter bin
+TVM_SORTCHILDREN: tree=full target=root recurse=0: ret=1: order=root/Caribou/Newspaper/Litter bin/Wasp/Vacuum/Ocelot
+TVM_SORTCHILDREN: tree=full target=root recurse=1: ret=1: order=root/Caribou/Newspaper/Litter bin/Wasp/Vacuum/Ocelot
+TVM_SORTCHILDREN: tree=full target=Vacuum recurse=0: ret=0: order=root/Wasp/Vacuum/Ocelot/Caribou/Newspaper/Litter bin
+TVM_SORTCHILDREN: tree=empty target=NULL recurse=0: ret=0: order=empty
+TVM_SORTCHILDREN: tree=empty target=TVI_ROOT recurse=0: ret=0: order=empty
+TVM_SORTCHILDREN: tree=root-only target=root recurse=0: ret=0: order=root
+TVM_SORTCHILDREN: tree=root-only target=root recurse=1: ret=0: order=root
+TVM_SORTCHILDREN: tree=root-child target=NULL recurse=0: ret=1: order=root/Wasp
+TVM_SORTCHILDREN: tree=root-child target=root recurse=0: ret=1: order=root/Wasp
+TVM_SORTCHILDREN: tree=root-child target=root recurse=1: ret=1: order=root/Wasp
+TVM_SORTCHILDREN: tree=full target=Wasp recurse=1: ret=1: order=root/Wasp/Ocelot/Vacuum/Caribou/Newspaper/Litter bin
+TVM_SORTCHILDREN: tree=full target=Caribou recurse=1: ret=1: order=root/Wasp/Vacuum/Ocelot/Caribou/Litter bin/Newspaper
+TVM_SORTCHILDREN: tree=root-only target=NULL recurse=0: ret=1: order=root
+TVM_SORTCHILDREN: tree=deep target=Vacuum recurse=0: ret=1: order=root/Wasp/Vacuum/Alpha/Zulu
+TVM_SORTCHILDREN: tree=deep target=root recurse=1: ret=1: order=root/Wasp/Vacuum/Zulu/Alpha
+TVM_SORTCHILDREN: tree=root-explicit1 target=root recurse=0: ret=0: order=root
+TVM_SORTCHILDREN: tree=root-child-explicit0 target=root recurse=0: ret=1: order=root/Wasp
+TVM_HITTEST: style=default item=root-alone-explicit1 offset=-1: rect=1: ret=root flags=0x10 hItem=root
+TVM_HITTEST: style=default item=grandchild-leaf offset=-1: rect=1: ret=grand flags=0x8 hItem=grand
+TVM_HITTEST: style=default item=root-expanded offset=-5: rect=1: ret=root flags=0x10 hItem=root
+TVM_HITTEST: style=buttons-only item=root-expanded offset=-5: rect=1: ret=NULL flags=0x800 hItem=NULL
+TVM_HITTEST: style=default item=root-expanded offset=-1: rect=1: ret=root flags=0x10 hItem=root
+TVM_HITTEST: style=default item=root-collapsed offset=-1: rect=1: ret=root flags=0x10 hItem=root
+TVM_HITTEST: style=default item=child-leaf offset=-1: rect=1: ret=child flags=0x8 hItem=child
+TVM_HITTEST: style=default item=root-alone offset=-1: rect=1: ret=root flags=0x8 hItem=root
+TVM_HITTEST: style=default item=root-expanded offset=0: rect=1: ret=root flags=0x4 hItem=root
+TVM_HITTEST: style=default item=child-leaf offset=0: rect=1: ret=child flags=0x4 hItem=child
+TVM_HITTEST: style=no-buttons item=root-expanded offset=-1: rect=1: ret=root flags=0x8 hItem=root
+TVM_HITTEST: style=buttons-only item=root-expanded offset=-1: rect=1: ret=root flags=0x8 hItem=root
+TVM_HITTEST: style=plain item=root-expanded offset=-1: rect=1: ret=root flags=0x8 hItem=root
+TVM_GETITEMA cChildren: auto root-child delete-child: ret=1: cChildren=0
+TVM_GETITEMA cChildren: auto root-alone insert-child: ret=1: cChildren=1
+TVM_GETITEMA cChildren: auto root-child insert-second: ret=1: cChildren=1
+TVM_GETITEMA cChildren: explicit1 root-child delete-child: ret=1: cChildren=1
+TVM_GETITEMA cChildren: explicit1 root-alone: ret=1: cChildren=1
+TVM_GETITEMA cChildren: explicit0 root-child: ret=1: cChildren=0
+TVM_GETITEMA cChildren: explicit2 root-child delete-child: ret=1: cChildren=1
+TVM_GETITEMA cChildren: explicit1 root-child delete-child set0: ret=1: cChildren=0
+TVM_GETITEMA cChildren: explicit1 root-child expand delete-child: ret=1: cChildren=1
+TVM_GETITEMA cChildren: auto two-children delete-one: ret=1: cChildren=1
+TVM_GETITEMA cChildren: auto two-children delete-both: ret=1: cChildren=0
+TVM_GETITEMA cChildren: explicit1 two-children delete-both: ret=1: cChildren=1
+TVM_GETITEMA cChildren: explicit2 root-child no-step: ret=1: cChildren=1
+TVM_GETITEMA cChildren: explicit0 root-alone insert-child: ret=1: cChildren=0

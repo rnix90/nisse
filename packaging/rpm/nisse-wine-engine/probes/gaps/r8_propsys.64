@@ -1,0 +1,124 @@
+T1 PropVariantToBSTR
+PropVariantToBSTR EMPTY: 00000000: "" len=0
+PropVariantToBSTR NULL: 00000000: "" len=0
+PropVariantToBSTR I4 -789: 00000000: "-789" len=4
+PropVariantToBSTR BOOL -1: 00000000: "-1" len=2
+PropVariantToBSTR BOOL 2: 00000000: "2" len=1
+PropVariantToBSTR R4 0.1: 00000000: "0.100000001490116119" len=20
+PropVariantToBSTR R4 0.125: 00000000: "0.125" len=5
+PropVariantToBSTR R8 0.456: 00000000: "0.456" len=5
+PropVariantToBSTR R8 0.1: 00000000: "0.1" len=3
+PropVariantToBSTR R8 1/3: 00000000: "0.333333333333333315" len=20
+PropVariantToBSTR R8 1e-5: 00000000: "0.00001" len=7
+PropVariantToBSTR R8 123456789.123: 00000000: "123456789.123" len=13
+PropVariantToBSTR R8 1e20: 00000000: "1E+20" len=5
+PropVariantToBSTR R8 2/3: 00000000: "0.66666666666666663" len=19
+PropVariantToBSTR R8 100/7: 00000000: "14.2857142857142865" len=19
+PropVariantToBSTR R8 NaN: 00000000: "-1.#IND" len=7
+PropVariantToBSTR DATE 123.123: 00000000: "1900/05/02:02:57:07.000" len=23
+PropVariantToBSTR DATE -1.5: 00000000: "1899/12/29:12:00:00.000" len=23
+PropVariantToBSTR DATE -0.5: 00000000: "1899/12/30:12:00:00.000" len=23
+PropVariantToBSTR DATE -1.0: 00000000: "1899/12/29:00:00:00.000" len=23
+PropVariantToBSTR FILETIME dead/beef: 00000000: "1601/08/31:23:29:30.651" len=23
+PropVariantToBSTR CLSID test_guid: 00000000: "{12345678-1234-5678-1234-56789ABCDEF0}" len=38
+PropVariantToBSTR LPWSTR topic: 00000000: "topic" len=5
+PropVariantToBSTR BSTR test: 00000000: "test" len=4
+PropVariantToBSTR VECTOR|I1 4 items: 00000000: "1; 20; 30; 4" len=12
+PropVariantToBSTR VECTOR|I1 0 items: 00000000: "" len=0
+PropVariantToBSTR VECTOR|LPWSTR 2 items: 00000000: "ab; cd" len=6
+PropVariantToBSTR ERROR 5: 80028ca0: NULL
+PropVariantToBSTR vt 0xdead: 80028ca0: NULL
+T2a VariantToPropVariant
+VariantToPropVariant EMPTY: 00000000: vt=0 v=0
+VariantToPropVariant NULL: 00000000: vt=1 v=0
+VariantToPropVariant I1 X: 00000000: vt=16 v=58
+VariantToPropVariant UI1 cd: 00000000: vt=17 v=cd
+VariantToPropVariant I2 -456: 00000000: vt=2 v=fffffffffffffe38
+VariantToPropVariant I4 -789: 00000000: vt=3 v=fffffffffffffceb
+VariantToPropVariant UI4 deadbeef: 00000000: vt=19 v=deadbeef
+VariantToPropVariant R8 0.456: 00000000: vt=5 v=3fdd2f1a9fbe76c9
+VariantToPropVariant DATE 123.5: 00000000: vt=7 v=405ee00000000000
+VariantToPropVariant BOOL -1: 00000000: vt=11 v=ffff
+VariantToPropVariant ERROR 5: 00000000: vt=10 v=5
+VariantToPropVariant BSTR test: 00000000: vt=8 s="test"
+VariantToPropVariant CLSID: 80020008: vt=0 v=0
+VariantToPropVariant FILETIME 0: 80020008: vt=0 v=0
+VariantToPropVariant LPSTR topic: 80020008: vt=0 v=0
+VariantToPropVariant ILLEGAL: 80028ca0: vt=0 v=0
+VariantToPropVariant vt 0xdead: 80020008: vt=0 v=0
+VariantToPropVariant BYREF|I4 zero buf: 00000000: vt=16387
+VariantToPropVariant ARRAY|I4 null: 00000000: vt=8195
+VariantToPropVariant vt 0x27: 80020008: vt=0 v=0
+VariantToPropVariant vt 0x55: 80020008: vt=0 v=0
+VariantToPropVariant VECTOR|I4 0 items: 80020008: vt=0 v=0
+VariantToPropVariant DECIMAL 0: 00000000: vt=14
+VariantToPropVariant vt 0x1027: 80020008: vt=0 v=0
+VariantToPropVariant vt 0x4027: 80020008: vt=0 v=0
+T2b PropVariantToVariant
+PropVariantToVariant EMPTY: 00000000: vt=0 v=0
+PropVariantToVariant NULL: 00000000: vt=1 v=0
+PropVariantToVariant I2 -456: 00000000: vt=2 v=fffffffffffffe38
+PropVariantToVariant I4 -789: 00000000: vt=3 v=fffffffffffffceb
+PropVariantToVariant UI1 cd: 00000000: vt=17 v=cd
+PropVariantToVariant UI8 deadbeef: 00000000: vt=21 v=deadbeefdeadbeef
+PropVariantToVariant BOOL -1: 00000000: vt=11 v=ffff
+PropVariantToVariant R4 0.125: 00000000: vt=4 v=3e000000
+PropVariantToVariant R8 0.456: 00000000: vt=5 v=3fdd2f1a9fbe76c9
+PropVariantToVariant DATE 123.5: 00000000: vt=7 v=405ee00000000000
+PropVariantToVariant BSTR test: 00000000: vt=8 s="test"
+PropVariantToVariant LPWSTR topic: 00000000: vt=8 s="topic"
+PropVariantToVariant LPSTR topic: 00000000: vt=8 s="topic"
+PropVariantToVariant CLSID: 00000027: vt=8 s="{12345678-1234-5678-1234-56789ABCDEF0}"
+PropVariantToVariant FILETIME dead/beef: 00000000: vt=7 v=c0fa9a3fa93e93e9
+PropVariantToVariant BLOB 0: 00000000: vt=13
+PropVariantToVariant ILLEGAL: 8007000e: vt=0 v=0
+PropVariantToVariant vt 0xdead: 8007000e: vt=0 v=0
+PropVariantToVariant VECTOR|I4 0 items: 00000000: vt=8195
+PropVariantToVariant vt 0x27: 80020008: vt=0 v=0
+PropVariantToVariant vt 0x55: 80020008: vt=0 v=0
+PropVariantToVariant DECIMAL 0: 00000000: vt=14
+PropVariantToVariant ARRAY|I4 null: 00000000: vt=8195
+PropVariantToVariant vt 0x1027: 8007000e: vt=0 v=0
+PropVariantToVariant vt 0x2027: 80020008: vt=0 v=0
+PropVariantToVariant vt 0x8027: 80020008: vt=0 v=0
+PropVariantToVariant vt 0x4027: 80020008: vt=0 v=0
+T3a PropVariantChangeType
+ChangeType LPWSTR abc to UI4 preset UI2 ffbb flags 0: 80028ca0: vt=0 v=0
+ChangeType LPWSTR empty to UI4 preset UI2 ffbb flags 0: 80028ca0: vt=0 v=0
+ChangeType LPWSTR sp12 to UI4 preset UI2 ffbb flags 0: 00000000: vt=19 v=c
+ChangeType LPWSTR 12sp to UI4 preset UI2 ffbb flags 0: 80028ca0: vt=0 v=0
+ChangeType LPWSTR 12 to UI4 preset UI2 ffbb flags 0: 00000000: vt=19 v=c
+ChangeType LPWSTR -1 to UI4 preset UI2 ffbb flags 0: 80028ca0: vt=0 v=0
+ChangeType LPWSTR 2^32 to UI4 preset UI2 ffbb flags 0: 80070216: vt=0 v=ffffffff
+ChangeType I4 -1 to UI4 preset UI2 ffbb flags 0: 80070216: vt=0 v=ffffffff
+ChangeType R8 1e30 to UI4 preset UI2 ffbb flags 0: 8002000a: vt=0 v=0
+ChangeType BOOL -1 to UI4 preset UI2 ffbb flags 0: 00000000: vt=19 v=ffffffff
+ChangeType CLSID to UI4 preset UI2 ffbb flags 0: 80028ca0: vt=0 v=0
+ChangeType LPWSTR abc to UI4 preset EMPTY flags 0: 80028ca0: vt=0 v=0
+ChangeType LPWSTR abc to UI4 preset I4 7777 flags 0: 80028ca0: vt=0 v=0
+ChangeType LPWSTR abc to UI4 preset R8 2.5 flags 0: 80028ca0: vt=0 v=0
+ChangeType LPWSTR 70000 to UI2 preset UI2 ffbb flags 0: 80070216: vt=0 v=ffff
+ChangeType LPWSTR true to BOOL preset UI2 ffbb flags 0: 00000000: vt=11 v=ffff
+ChangeType LPWSTR true to BOOL preset UI2 ffbb flags 2: 00000000: vt=11 v=ffff
+ChangeType LPWSTR 0x10 to UI4 preset UI2 ffbb flags 16: 80028ca0: vt=0 v=0
+ChangeType LPWSTR 0x10 to UI4 preset UI2 ffbb flags 0: 00000000: vt=19 v=10
+ChangeType LPWSTR 2^32-1 to UI4 preset UI2 ffbb flags 0: 00000000: vt=19 v=ffffffff
+ChangeType R8 2.5 to UI4 preset UI2 ffbb flags 0: 00000000: vt=19 v=2
+ChangeType R8 3.9 to UI4 preset UI2 ffbb flags 0: 00000000: vt=19 v=4
+ChangeType R8 1.5 to UI4 preset UI2 ffbb flags 0: 00000000: vt=19 v=2
+ChangeType R8 0.5 to UI4 preset UI2 ffbb flags 0: 00000000: vt=19 v=0
+T3b sisters
+UInt32 LPWSTR abc: 80028ca0: out=0
+UInt32 LPWSTR 12: 00000000: out=12
+UInt32 LPWSTR -1: 80028ca0: out=0
+UInt32 LPWSTR 2^32: 80070216: out=0
+UInt32 R8 1e30: 8002000a: out=0
+Int32 LPWSTR abc: 80028ca0: out=0
+Int32 LPWSTR 2^32: 80070216: out=0
+UInt16 LPWSTR 70000: 80070216: out=0
+UInt16 LPWSTR abc: 80028ca0: out=0
+UInt16 I4 70000: 80070216: out=0
+Boolean LPWSTR abc: 80020005: out=0
+Boolean LPWSTR 2: 00000000: out=1
+Boolean I4 2: 00000000: out=1
+UInt32WithDefault LPWSTR abc default 99: out=99

@@ -1,0 +1,164 @@
+Bounds: path 0 width 1.0 end cap 0: 0 8.6 8.6 32.8 22.8
+Bounds: path 0 width 1.0 start cap 0: 0 8.6 8.6 32.8 22.8
+Bounds: path 0 width 1.0 both cap 0: 0 8.6 8.6 32.8 22.8
+Bounds: path 0 width 20.0 end cap 0: 0 -10.0 -10.0 70.0 60.0
+Bounds: path 0 width 20.0 start cap 0: 0 -10.0 -10.0 70.0 60.0
+Bounds: path 0 width 20.0 both cap 0: 0 -10.0 -10.0 70.0 60.0
+Bounds: path 0 width 1.0 end cap 2: 0 8.6 8.6 32.8 22.8
+Bounds: path 0 width 1.0 start cap 2: 0 8.6 8.6 32.8 22.8
+Bounds: path 0 width 1.0 both cap 2: 0 8.6 8.6 32.8 22.8
+Bounds: path 0 width 20.0 end cap 2: 0 -10.0 -10.0 70.0 60.0
+Bounds: path 0 width 20.0 start cap 2: 0 -10.0 -10.0 70.0 60.0
+Bounds: path 0 width 20.0 both cap 2: 0 -10.0 -10.0 70.0 60.0
+Bounds: path 0 width 1.0 end cap 10: 0 3.2 3.2 43.7 33.7
+Bounds: path 0 width 1.0 start cap 10: 0 5.2 5.2 39.7 29.7
+Bounds: path 0 width 1.0 both cap 10: 0 3.2 3.2 43.7 33.7
+Bounds: path 0 width 20.0 end cap 10: 0 -34.0 -34.0 118.0 108.0
+Bounds: path 0 width 20.0 start cap 10: 0 -32.0 -32.0 114.0 104.0
+Bounds: path 0 width 20.0 both cap 10: 0 -34.0 -34.0 118.0 108.0
+Bounds: path 0 width 1.0 end cap 11: 0 3.2 3.2 43.7 33.7
+Bounds: path 0 width 1.0 start cap 11: 0 5.2 5.2 39.7 29.7
+Bounds: path 0 width 1.0 both cap 11: 0 3.2 3.2 43.7 33.7
+Bounds: path 0 width 20.0 end cap 11: 0 -34.0 -34.0 118.0 108.0
+Bounds: path 0 width 20.0 start cap 11: 0 -32.0 -32.0 114.0 104.0
+Bounds: path 0 width 20.0 both cap 11: 0 -34.0 -34.0 118.0 108.0
+Bounds: path 0 width 1.0 end cap 12: 0 3.2 3.2 43.7 33.7
+Bounds: path 0 width 1.0 start cap 12: 0 5.2 5.2 39.7 29.7
+Bounds: path 0 width 1.0 both cap 12: 0 3.2 3.2 43.7 33.7
+Bounds: path 0 width 20.0 end cap 12: 0 -34.0 -34.0 118.0 108.0
+Bounds: path 0 width 20.0 start cap 12: 0 -32.0 -32.0 114.0 104.0
+Bounds: path 0 width 20.0 both cap 12: 0 -34.0 -34.0 118.0 108.0
+Bounds: path 0 width 1.0 end cap 13: 0 3.2 3.2 43.7 33.7
+Bounds: path 0 width 1.0 start cap 13: 0 5.2 5.2 39.7 29.7
+Bounds: path 0 width 1.0 both cap 13: 0 3.2 3.2 43.7 33.7
+Bounds: path 0 width 20.0 end cap 13: 0 -34.0 -34.0 118.0 108.0
+Bounds: path 0 width 20.0 start cap 13: 0 -32.0 -32.0 114.0 104.0
+Bounds: path 0 width 20.0 both cap 13: 0 -34.0 -34.0 118.0 108.0
+Bounds: path 0 width 1.0 end cap 14: 0 3.2 3.2 43.7 33.7
+Bounds: path 0 width 1.0 start cap 14: 0 5.2 5.2 39.7 29.7
+Bounds: path 0 width 1.0 both cap 14: 0 3.2 3.2 43.7 33.7
+Bounds: path 0 width 20.0 end cap 14: 0 -34.0 -34.0 118.0 108.0
+Bounds: path 0 width 20.0 start cap 14: 0 -32.0 -32.0 114.0 104.0
+Bounds: path 0 width 20.0 both cap 14: 0 -34.0 -34.0 118.0 108.0
+Bounds: path 1 width 1.0 end cap 0: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 width 1.0 start cap 0: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 width 1.0 both cap 0: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 width 20.0 end cap 0: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 width 20.0 start cap 0: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 width 20.0 both cap 0: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 width 1.0 end cap 2: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 width 1.0 start cap 2: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 width 1.0 both cap 2: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 width 20.0 end cap 2: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 width 20.0 start cap 2: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 width 20.0 both cap 2: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 width 1.0 end cap 10: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 width 1.0 start cap 10: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 width 1.0 both cap 10: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 width 20.0 end cap 10: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 width 20.0 start cap 10: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 width 20.0 both cap 10: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 width 1.0 end cap 11: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 width 1.0 start cap 11: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 width 1.0 both cap 11: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 width 20.0 end cap 11: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 width 20.0 start cap 11: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 width 20.0 both cap 11: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 width 1.0 end cap 12: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 width 1.0 start cap 12: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 width 1.0 both cap 12: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 width 20.0 end cap 12: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 width 20.0 start cap 12: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 width 20.0 both cap 12: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 width 1.0 end cap 13: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 width 1.0 start cap 13: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 width 1.0 both cap 13: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 width 20.0 end cap 13: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 width 20.0 start cap 13: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 width 20.0 both cap 13: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 width 1.0 end cap 14: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 width 1.0 start cap 14: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 width 1.0 both cap 14: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 width 20.0 end cap 14: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 width 20.0 start cap 14: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 width 20.0 both cap 14: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 0 matrix 0 width 1.0 end cap: 0 3.2 3.2 43.7 33.7
+Bounds: path 0 matrix 0 width 1.0 start cap: 0 5.2 5.2 39.7 29.7
+Bounds: path 0 matrix 0 width 20.0 end cap: 0 -34.0 -34.0 118.0 108.0
+Bounds: path 0 matrix 0 width 20.0 start cap: 0 -32.0 -32.0 114.0 104.0
+Bounds: path 0 matrix 2 width 1.0 end cap: 0 3.2 23.2 43.7 73.7
+Bounds: path 0 matrix 2 width 1.0 start cap: 0 5.2 25.2 39.7 69.7
+Bounds: path 0 matrix 2 width 20.0 end cap: 0 -114.0 -94.0 278.0 308.0
+Bounds: path 0 matrix 2 width 20.0 start cap: 0 -112.0 -92.0 274.0 304.0
+Bounds: path 0 matrix 4 width 1.0 end cap: 0 -1.8 -1.8 28.7 23.7
+Bounds: path 0 matrix 4 width 1.0 start cap: 0 0.2 0.2 24.7 19.7
+Bounds: path 0 matrix 4 width 20.0 end cap: 0 -19.0 -19.0 63.0 58.0
+Bounds: path 0 matrix 4 width 20.0 start cap: 0 -17.0 -17.0 59.0 54.0
+Bounds: path 0 matrix 6 width 1.0 end cap: 0 -46.8 3.2 43.7 33.7
+Bounds: path 0 matrix 6 width 1.0 start cap: 0 -44.8 5.2 39.7 29.7
+Bounds: path 0 matrix 6 width 20.0 end cap: 0 -84.0 -34.0 118.0 108.0
+Bounds: path 0 matrix 6 width 20.0 start cap: 0 -82.0 -32.0 114.0 104.0
+Bounds: path 1 matrix 0 width 1.0 end cap: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 matrix 0 width 1.0 start cap: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 matrix 0 width 20.0 end cap: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 matrix 0 width 20.0 start cap: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 matrix 2 width 1.0 end cap: 0 -2.1 22.9 49.2 164.2
+Bounds: path 1 matrix 2 width 1.0 start cap: 0 -2.1 22.9 49.2 164.2
+Bounds: path 1 matrix 2 width 20.0 end cap: 0 -295.0 -270.0 635.0 750.0
+Bounds: path 1 matrix 2 width 20.0 start cap: 0 -295.0 -270.0 635.0 750.0
+Bounds: path 1 matrix 4 width 1.0 end cap: 0 -4.6 -2.1 31.7 39.2
+Bounds: path 1 matrix 4 width 1.0 start cap: 0 -4.6 -2.1 31.7 39.2
+Bounds: path 1 matrix 4 width 20.0 end cap: 0 -47.5 -45.0 117.5 125.0
+Bounds: path 1 matrix 4 width 20.0 start cap: 0 -47.5 -45.0 117.5 125.0
+Bounds: path 1 matrix 6 width 1.0 end cap: 0 -47.1 2.9 49.2 64.2
+Bounds: path 1 matrix 6 width 1.0 start cap: 0 -47.1 2.9 49.2 64.2
+Bounds: path 1 matrix 6 width 20.0 end cap: 0 -140.0 -90.0 235.0 250.0
+Bounds: path 1 matrix 6 width 20.0 start cap: 0 -140.0 -90.0 235.0 250.0
+Bounds: path 0 unit 0 width 1.0: 0 8.6 8.6 32.8 22.8
+Bounds: path 0 unit 0 width 1.0 doubled: 0 18.0 18.0 64.0 44.0
+Bounds: path 0 unit 0 width 20.0: 0 -10.0 -10.0 70.0 60.0
+Bounds: path 0 unit 0 width 20.0 doubled: 0 -20.0 -20.0 140.0 120.0
+Bounds: path 0 unit 2 width 1.0: 0 9.0 9.0 32.0 22.0
+Bounds: path 0 unit 2 width 1.0 doubled: 0 19.0 19.0 62.0 42.0
+Bounds: path 0 unit 2 width 20.0: 0 -10.0 -10.0 70.0 60.0
+Bounds: path 0 unit 2 width 20.0 doubled: 0 0.0 0.0 100.0 80.0
+Bounds: path 0 unit 3 width 1.0: 0 8.7 8.7 32.7 22.7
+Bounds: path 0 unit 3 width 1.0 doubled: 0 18.7 18.7 62.7 42.7
+Bounds: path 0 unit 3 width 20.0: 0 -16.7 -16.7 83.3 73.3
+Bounds: path 0 unit 3 width 20.0 doubled: 0 -6.7 -6.7 113.3 93.3
+Bounds: path 0 unit 4 width 1.0: 0 -86.0 -86.0 222.0 212.0
+Bounds: path 0 unit 4 width 1.0 doubled: 0 -76.0 -76.0 252.0 232.0
+Bounds: path 0 unit 4 width 20.0: 0 -1910.0 -1910.0 3870.0 3860.0
+Bounds: path 0 unit 4 width 20.0 doubled: 0 -1900.0 -1900.0 3900.0 3880.0
+Bounds: path 0 unit 5 width 1.0: 0 9.7 9.7 30.6 20.6
+Bounds: path 0 unit 5 width 1.0 doubled: 0 19.7 19.7 60.6 40.6
+Bounds: path 0 unit 5 width 20.0: 0 3.6 3.6 42.8 32.8
+Bounds: path 0 unit 5 width 20.0 doubled: 0 13.6 13.6 72.8 52.8
+Bounds: path 0 unit 6 width 1.0: 0 6.2 6.2 37.6 27.6
+Bounds: path 0 unit 6 width 1.0 doubled: 0 16.2 16.2 67.6 47.6
+Bounds: path 0 unit 6 width 20.0: 0 -65.6 -65.6 181.2 171.2
+Bounds: path 0 unit 6 width 20.0 doubled: 0 -55.6 -55.6 211.2 191.2
+Bounds: path 1 unit 0 width 1.0: 0 -2.1 2.9 49.2 64.2
+Bounds: path 1 unit 0 width 1.0 doubled: 0 0.0 10.0 90.0 120.0
+Bounds: path 1 unit 0 width 20.0: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 unit 0 width 20.0 doubled: 0 -190.0 -180.0 470.0 500.0
+Bounds: path 1 unit 2 width 1.0: 0 0.0 5.0 45.0 60.0
+Bounds: path 1 unit 2 width 1.0 doubled: 0 9.0 19.0 72.0 102.0
+Bounds: path 1 unit 2 width 20.0: 0 -95.0 -90.0 235.0 250.0
+Bounds: path 1 unit 2 width 20.0 doubled: 0 -90.0 -80.0 270.0 300.0
+Bounds: path 1 unit 3 width 1.0: 0 -1.7 3.3 48.3 63.3
+Bounds: path 1 unit 3 width 1.0 doubled: 0 8.7 18.7 72.7 102.7
+Bounds: path 1 unit 3 width 20.0: 0 -128.3 -123.3 301.7 316.7
+Bounds: path 1 unit 3 width 20.0 doubled: 0 -123.3 -113.3 336.7 366.7
+Bounds: path 1 unit 4 width 1.0: 0 -475.0 -470.0 995.0 1010.0
+Bounds: path 1 unit 4 width 1.0 doubled: 0 -470.0 -460.0 1030.0 1060.0
+Bounds: path 1 unit 4 width 20.0: 0 -9595.0 -9590.0 19235.0 19250.0
+Bounds: path 1 unit 4 width 20.0 doubled: 0 -9590.0 -9580.0 19270.0 19300.0
+Bounds: path 1 unit 5 width 1.0: 0 3.4 8.4 38.2 53.2
+Bounds: path 1 unit 5 width 1.0 doubled: 0 9.5 19.5 71.0 101.0
+Bounds: path 1 unit 5 width 20.0: 0 -27.0 -22.0 99.0 114.0
+Bounds: path 1 unit 5 width 20.0 doubled: 0 -22.0 -12.0 134.0 164.0
+Bounds: path 1 unit 6 width 1.0: 0 -13.9 -8.9 72.8 87.8
+Bounds: path 1 unit 6 width 1.0 doubled: 0 -8.9 1.1 107.8 137.8
+Bounds: path 1 unit 6 width 20.0: 0 -373.0 -368.0 790.9 805.9
+Bounds: path 1 unit 6 width 20.0 doubled: 0 -368.0 -358.0 825.9 855.9

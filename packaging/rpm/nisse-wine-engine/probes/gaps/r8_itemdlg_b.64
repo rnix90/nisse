@@ -1,0 +1,34 @@
+IFileDialog::AddPlace: open dialog, item file, placement 0: 0x80070057
+IFileDialog::AddPlace: open dialog, item file, placement 1: 0x80070057
+IFileDialog::AddPlace: open dialog, item control panel, placement 1: 0x80070057
+IFileDialog::AddPlace: open dialog, item control panel, placement 0: 0x80070057
+IFileDialog::AddPlace: open dialog, item desktop, placement -1: 0x80070057
+IFileDialog::AddPlace: open dialog, item desktop, placement 2147483647: 0x80070057
+IFileDialog::AddPlace: save dialog, item file, placement 0: 0x80070057
+IFileDialog::AddPlace: save dialog, item file, placement 1: 0x80070057
+IFileDialog::AddPlace: save dialog, item control panel, placement 1: 0x80070057
+IFileDialog::AddPlace: save dialog, item control panel, placement 0: 0x80070057
+IFileDialog::AddPlace: save dialog, item desktop, placement -1: 0x80070057
+IFileDialog::AddPlace: save dialog, item desktop, placement 2147483647: 0x80070057
+IFileDialog::AddPlace: open dialog, item top: 0x00000000
+IFileDialog::AddPlace: open dialog, item desktop, top again: 0x00000000
+IFileDialogCustomize::SetControlItemState: control 99, item 1: 0x80070057
+IFileDialogCustomize::SetControlItemState: control 2, item 77: 0x80070057
+IFileDialogCustomize::SetControlItemState: control 1, item 1: 0x80004002
+IFileDialogCustomize::GetControlItemState: control 1, item 1: 0x80004002: state untouched
+IFileDialogCustomize::GetControlItemState: control 3, item 1: 0x80004002: state untouched
+IFileDialogCustomize::GetControlItemState: control 4, item 1: 0x80004002: state untouched
+IFileDialogCustomize::GetControlItemState: control 2, item 77: 0x80070057: state untouched
+IFileDialogCustomize::GetControlItemState: control 99, item 1: 0x80070057: state untouched
+IFileDialogCustomize::RemoveControlItem: control 99, item 1: 0x80070057
+IFileDialogCustomize::RemoveControlItem: control 2, item 77: 0x80070057
+IFileDialogCustomize::AddControlItem: control 3, item 1: 0x80004002
+IFileDialogCustomize::AddControlItem: control 4, item 1: 0x80004002
+IFileDialogCustomize::GetControlState: control 99, item 0: 0x80070057: state untouched
+IFileDialogCustomize::GetControlState: control 3, item 0: 0x00000000: state 0x3
+IFileDialogCustomize::SetControlState: control 99, item 0: 0x80070057
+IFileDialogCustomize::GetSelectedControlItem: control 99, item 1: 0x80070057: selected untouched
+IFileDialogCustomize::GetSelectedControlItem: control 2, item 0: 0x80004005: selected untouched
+IFileDialogCustomize::SetSelectedControlItem: control 99, item 1: 0x80070057
+IFileDialogCustomize::SetSelectedControlItem: control 2, item 77: 0x80070057
+done

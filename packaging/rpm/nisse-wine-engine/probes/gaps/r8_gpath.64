@@ -1,0 +1,70 @@
+GdipGetPathWorldBounds: b01 pa, no matrix, no pen: status 0 X 0.0 Y 0.0 W 30.0 H 10.0
+GdipGetPathWorldBounds: b02 pa, identity matrix: status 0 X 0.0 Y 0.0 W 30.0 H 10.0
+GdipGetPathWorldBounds: b03 pa, matrix 2 0 0 1 0 0: status 0 X 0.0 Y 0.0 W 60.0 H 10.0
+GdipGetPathWorldBounds: b04 pa, matrix 1 0 0 1 10 5: status 0 X 10.0 Y 5.0 W 30.0 H 10.0
+GdipGetPathWorldBounds: b05 pa, matrix 0 1 -1 0 0 0: status 0 X -10.0 Y 0.0 W 10.0 H 30.0
+GdipGetPathWorldBounds: b06 pa, matrix -1 0 0 1 0 0: status 0 X -30.0 Y 0.0 W 30.0 H 10.0
+GdipGetPathWorldBounds: b07 pa, matrix 1.5 0 1 1.2 10.4 10.2: status 0 X 10.4 Y 10.2 W 55.0 H 12.0
+GdipGetPathWorldBounds: b08 pa, matrix 0.9 -0.5 -0.5 -1.2 10.4 10.2: status 0 X 5.4 Y -16.8 W 32.0 H 27.0
+GdipGetPathWorldBounds: b09 pa, pen w20 miter10 flat: status 0 X -20.0 Y -20.0 W 70.0 H 50.0
+GdipGetPathWorldBounds: b10 pa, pen w2 miter10 flat: status 0 X -2.0 Y -2.0 W 34.0 H 14.0
+GdipGetPathWorldBounds: b11 pa, pen w20 miter1 flat: status 0 X -20.0 Y -20.0 W 70.0 H 50.0
+GdipGetPathWorldBounds: b12 pa, pen w20 miter10 square: status 0 X -20.0 Y -20.0 W 70.0 H 50.0
+GdipGetPathWorldBounds: b13 pa, pen w20 miter10 noanchor: status 0 X -44.0 Y -44.0 W 118.0 H 98.0
+GdipGetPathWorldBounds: b14 pa, pen w20 miter10 squareanchor: status 0 X -44.0 Y -44.0 W 118.0 H 98.0
+GdipGetPathWorldBounds: b15 pa, pen w0 miter10 flat: status 0 X -1.4 Y -1.4 W 32.8 H 12.8
+GdipGetPathWorldBounds: b16 pa, pen w20 miter10 flat, matrix 1.5 0 1 1.2: status 0 X -28.8 Y -29.0 W 133.5 H 90.5
+GdipGetPathWorldBounds: b17 pb, no matrix, no pen: status 0 X 0.0 Y 0.0 W 30.0 H 40.0
+GdipGetPathWorldBounds: b18 pb, pen w20 miter10 flat: status 0 X -100.0 Y -100.0 W 230.0 H 240.0
+GdipGetPathWorldBounds: b19 pb, pen w20 miter1 flat: status 0 X -20.0 Y -20.0 W 70.0 H 80.0
+GdipGetPathWorldBounds: b20 pb, pen w20 miter10 noanchor: status 0 X -100.0 Y -100.0 W 230.0 H 240.0
+GdipGetPathWorldBounds: b21 pc (one point), no matrix, no pen: status 0 X 0.0 Y 0.0 W 0.0 H 0.0
+GdipGetPathWorldBounds: b22 pc (one point), pen w20 miter10 flat: status 0 X 0.0 Y 0.0 W 0.0 H 0.0
+GdipGetPathWorldBounds: b23 empty path, identity, pen w20 flat: status 0 X 0.0 Y 0.0 W 0.0 H 0.0
+GdipGetPathWorldBounds: b24 pe (200,200),(250,200), matrix 1.5 0 1 1.2, pen w20 squareanchor: status 0 X 427.9 Y 167.7 W 239.9 H 164.9
+GdipGetPathWorldBounds: b25 NULL path: status 2 X -1000.0 Y -1000.0 W -1000.0 H -1000.0
+GdipGetPathWorldBoundsI: b26 pa, identity, pen w20 miter10 flat: status 0 X -20 Y -20 W 71 H 51
+GdipGetPathWorldBounds: b27 pa, identity matrix, pen w20 miter10 flat: status 0 X -20.0 Y -20.0 W 70.0 H 50.0
+GdipGetPathWorldBounds: b28 pa, matrix 2 0 0 1 0 0, pen w20 miter10 flat: status 0 X -40.0 Y -40.0 W 140.0 H 90.0
+GdipGetPathWorldBounds: b29 pa, matrix 1 0 0 3 0 0, pen w20 miter10 flat: status 0 X -60.0 Y -60.0 W 150.0 H 150.0
+GdipGetPathWorldBounds: b30 pa, matrix 0 1 -1 0 0 0, pen w20 miter10 flat: status 0 X -30.0 Y -20.0 W 50.0 H 70.0
+GdipGetPathWorldBounds: b31 pa, matrix 1 0 0 1 10 5, pen w20 miter10 flat: status 0 X -10.0 Y -15.0 W 70.0 H 50.0
+GdipGetPathWorldBounds: b32 pa, matrix 1 0 1 1 0 0, pen w20 miter10 flat: status 0 X -32.4 Y -32.4 W 104.7 H 74.7
+GdipGetPathWorldBounds: b33 pa, matrix 2 0 0 1 0 0, pen w20 miter10 noanchor: status 0 X -84.0 Y -84.0 W 228.0 H 178.0
+GdipGetPathWorldBounds: b34 pb, matrix 2 0 0 1 0 0, pen w20 miter10 flat: status 0 X -200.0 Y -200.0 W 460.0 H 440.0
+GdipGetPathWorldBounds: b35 pa, pen w2 miter10 noanchor: status 0 X -8.0 Y -8.0 W 46.0 H 26.0
+GdipGetPathWorldBounds: b36 pa, matrix 3 0 0 1 0 0, pen w20 miter10 noanchor: status 0 X -124.0 Y -124.0 W 338.0 H 258.0
+GdipGetPathWorldBounds: b37 pa, matrix 2 0 0 1 0 0, pen w2 miter10 noanchor: status 0 X -12.0 Y -12.0 W 84.0 H 34.0
+GdipGetPathWorldBounds: b38 pa, matrix 2 0 0 1 0 0, pen w0 miter10 flat: status 0 X -1.4 Y -1.4 W 62.8 H 12.8
+GdipGetPathWorldBounds: b39 pa, pen w0.5 miter10 flat: status 0 X -1.4 Y -1.4 W 32.8 H 12.8
+GdipAddPathArc: a01 empty path, start 0 sweep 90: status 0 closes 0 first (600.0,450.0) last (350.0,800.0)
+GdipAddPathArc: a02 start 0 sweep 0: status 0 closes 0 empty
+GdipAddPathArc: a03 start 0 sweep 45: status 0 closes 0 first (600.0,450.0) last (553.4,653.4)
+GdipAddPathArc: a04 start 0 sweep 90 (again): status 0 closes 0 first (600.0,450.0) last (350.0,800.0)
+GdipAddPathArc: a05 start 0 sweep 100: status 0 closes 0 first (600.0,450.0) last (290.1,789.8)
+GdipAddPathArc: a06 start 0 sweep 180: status 0 closes 0 first (600.0,450.0) last (100.0,450.0)
+GdipAddPathArc: a07 start 0 sweep 270: status 0 closes 0 first (600.0,450.0) last (350.0,100.0)
+GdipAddPathArc: a08 start 0 sweep 360: status 0 closes 1 first (600.0,450.0) last (600.0,450.0)
+GdipAddPathArc: a09 start 0 sweep 400: status 0 closes 1 first (600.0,450.0) last (600.0,450.0)
+GdipAddPathArc: a10 start 0 sweep -90: status 0 closes 0 first (600.0,450.0) last (350.0,100.0)
+GdipAddPathArc: a11 start 0 sweep -100: status 0 closes 0 first (600.0,450.0) last (290.1,110.2)
+GdipAddPathArc: a12 start 0 sweep -400: status 0 closes 1 first (600.0,450.0) last (600.0,450.0)
+GdipAddPathArc: a13 start -80 sweep 100: status 0 closes 0 first (409.9,110.2) last (592.0,538.1)
+GdipAddPathArc: a14 start 50 sweep -400: status 0 closes 1 first (540.4,676.9) last (540.4,676.9)
+GdipAddPathArc: a15 start 50 sweep 0: status 0 closes 0 empty
+GdipAddPathArc: a16 start 90 sweep 0: status 0 closes 0 empty
+GdipAddPathArc: a17 start 90 sweep 90: status 0 closes 0 first (350.0,800.0) last (100.0,450.0)
+GdipAddPathArc: a18 width -500 height 700 start 0 sweep 90: status 2 closes 0 empty
+GdipAddPathArc: a19 width 0 height 700 start 0 sweep 90: status 2 closes 0 empty
+GdipAddPathArc: a20 width 0 height 0 start 0 sweep 90: status 2 closes 0 empty
+GdipAddPathArc: a21 rect 0 0 1 1 start 0 sweep 90: status 0 closes 0 first (1.0,0.5) last (0.5,1.0)
+GdipAddPathArc: a28 start 0 sweep 359.9: status 0 closes 0 first (600.0,450.0) last (600.0,449.6)
+GdipAddPathArc: a29 start 0 sweep -360: status 0 closes 1 first (600.0,450.0) last (600.0,450.0)
+GdipAddPathArc: a30 start 0 sweep 720: status 0 closes 1 first (600.0,450.0) last (600.0,450.0)
+GdipAddPathArc: a31 start 30 sweep 360: status 0 closes 1 first (581.1,583.4) last (581.1,583.4)
+GdipAddPathArc: a22 test sequence of six arcs, last status: status 0 closes 1 first (600.0,450.0) last (540.4,676.9)
+GdipAddPathArc: a23 arc 0 90 then arc 90 90, last status: status 0 closes 0 first (600.0,450.0) last (100.0,450.0)
+GdipAddPathArc: a24 arc 0 90 then arc 0 0, last status: status 0 closes 0 first (600.0,450.0) last (350.0,800.0)
+GdipAddPathArc: a25 arc 0 0 then arc 0 90, last status: status 0 closes 0 first (600.0,450.0) last (350.0,800.0)
+GdipAddPathArc: a26 line (1,0)-(1,0.5), then arc 0 0 1 1 0 90, last status: status 0 closes 0 first (1.0,0.0) last (0.5,1.0)
+GdipAddPathArc: a27 NULL path: status 2

@@ -1,0 +1,104 @@
+PropVariantToInt64: abc: 80028ca0 0
+PropVariantToUInt64: abc: 80028ca0 0
+PropVariantToInt64: 99999999999999999999: 80028ca0 0
+PropVariantToUInt64: 99999999999999999999: 80028ca0 0
+PropVariantToInt64: -5: 00000000 -5
+PropVariantToUInt64: -5: 80028ca0 0
+PropVariantToInt64:  12: 00000000 12
+PropVariantToUInt64:  12: 00000000 12
+Text: double 0: 00000000 0
+Text: float 0: 00000000 0
+Text: double 1: 00000000 1
+Text: float 1: 00000000 1
+Text: double 2: 00000000 -1
+Text: float 2: 00000000 -1
+Text: double 3: 00000000 0.1
+Text: float 3: 00000000 0.100000001490116119
+Text: double 4: 00000000 0.333333333333333315
+Text: float 4: 00000000 0.333333343267440796
+Text: double 5: 00000000 1E+15
+Text: float 5: 00000000 999999986991104
+Text: double 6: 00000000 1E+16
+Text: float 6: 00000000 10000000272564224
+Text: double 7: 00000000 123456789012345680
+Text: float 7: 00000000 123456790519087104
+Text: double 8: 00000000 1E+300
+Text: float 8: 00000000 1.#INF
+Text: double 9: 00000000 0.00001
+Text: float 9: 00000000 9.99999974737875164e-006
+Text: double 10: 00000000 1E-300
+Text: float 10: 00000000 0
+Text: double 11: 00000000 0.300000000000000044
+Text: float 11: 00000000 0.300000011920928955
+Text: double 12: 00000000 0.00000015
+Text: float 12: 00000000 1.50000005305628292e-007
+Text: double 13: 00000000 100000
+Text: float 13: 00000000 100000
+Text: double 14: 00000000 1234567.891
+Text: float 14: 00000000 1234567.875
+Text: date 0: 00000000 1899/12/30:00:00:00.000
+Text: date 1: 00000000 1899/12/31:00:00:00.000
+Text: date 2: 00000000 1899/12/29:00:00:00.000
+Text: date 3: 00000000 1899/12/29:06:00:00.000
+Text: date 4: 00000000 1899/12/31:06:00:00.000
+Text: date 5: 00000000 2000/01/02:00:00:00.000
+Text: date 6: 00000000 1900/01/01:12:00:00.000
+Text: date 7: 80004005 -
+Text: date 8: 00000000 9999/12/31:23:59:51.000
+Text: date 9: 80004005 -
+Text: filetime 0: 00000000 1601/01/01:00:00:00.000
+Text: reference VT_I4: 00000000 42
+Text: reference VT_R8: 00000000 1.5
+Text: reference VT_BSTR: 00000000 ref
+Text: reference VT_BOOL: 00000000 -1
+Text: reference VT_I2: 00000000 7
+Text: reference VT_R4: 00000000 2.5
+Text: reference VT_DATE: 80070057 -
+Text: reference VT_CY: 80028ca0 -
+Text: reference VT_ERROR: 80070057 -
+Text: money: 80028ca0 -
+Text: error: 80028ca0 -
+Text: empty blob: 00000000 00
+Text: vector of 0 money: 80028ca0 -
+PropVariantToVariant: vector of 0 money: 00000000 type 2006 upper -1
+Text: vector of 1 money: 80028ca0 -
+PropVariantToVariant: vector of 1 money: 80070057 type 0
+Text: vector of 2 money: 80028ca0 -
+PropVariantToVariant: vector of 2 money: 80070057 type 0
+Text: vector of 0 errors: 80028ca0 -
+PropVariantToVariant: vector of 0 errors: 00000000 type 200a upper -1
+Text: vector of 1 errors: 80028ca0 -
+PropVariantToVariant: vector of 1 errors: 80070057 type 0
+Text: vector of 2 errors: 80028ca0 -
+PropVariantToVariant: vector of 2 errors: 80070057 type 0
+Text: vector of 0 wide text: 00000000 
+PropVariantToVariant: vector of 0 wide text: 00000000 type 2008 upper -1
+Text: vector of 1 wide text: 00000000 a
+PropVariantToVariant: vector of 1 wide text: 00000000 type 2008 upper 0
+Text: vector of 2 wide text: 00000000 a; b
+PropVariantToVariant: vector of 2 wide text: 00000000 type 2008 upper 1
+Text: vector of 3 wide text: 00000000 a; b; c
+PropVariantToVariant: vector of 3 wide text: 00000000 type 2008 upper 2
+Text: vector of 0 ansi text: 00000000 
+PropVariantToVariant: vector of 0 ansi text: 00000000 type 2008 upper -1
+Text: vector of 1 ansi text: 00000000 a
+PropVariantToVariant: vector of 1 ansi text: 00000000 type 2008 upper 0
+Text: vector of 2 ansi text: 00000000 a; b
+PropVariantToVariant: vector of 2 ansi text: 00000000 type 2008 upper 1
+Text: vector of 3 ansi text: 00000000 a; b; c
+PropVariantToVariant: vector of 3 ansi text: 00000000 type 2008 upper 2
+PropVariantChangeType: text 12 to 3: 00000000 type 3
+PropVariantChangeType: text zz to 3: 80028ca0 type 0
+PropVariantChangeType: text 12 to 17: 00000000 type 17
+PropVariantChangeType: text zz to 17: 80028ca0 type 0
+PropVariantChangeType: text 12 to 31: 00000000 type 31
+PropVariantChangeType: text zz to 31: 00000000 type 31
+PropVariantChangeType: text 12 to 11: 00000000 type 11
+PropVariantChangeType: text zz to 11: 80020005 type 0
+PropVariantChangeType: text 12 to 5: 00000000 type 5
+PropVariantChangeType: text zz to 5: 80028ca0 type 0
+PropVariantChangeType: text 12 to 7: 80028ca0 type 0
+PropVariantChangeType: text zz to 7: 80028ca0 type 0
+PropVariantChangeType: in place 0: 00000000 type 17
+PropVariantChangeType: in place 1: 00000000 type 31
+PropVariantChangeType: in place 2: 00000000 type 20

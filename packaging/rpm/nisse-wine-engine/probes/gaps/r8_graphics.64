@@ -1,0 +1,42 @@
+GdiplusStartup: st=0
+GdipGetImageGraphicsContext: 1bppIndexed: st=0 nearest_st=0 nearest=ff123456 format_st=0 same=1
+GdipGetImageGraphicsContext: 4bppIndexed: st=0 nearest_st=0 nearest=ff123456 format_st=0 same=1
+GdipGetImageGraphicsContext: 8bppIndexed: st=0 nearest_st=0 nearest=ff123456 format_st=0 same=1
+GdipGetImageGraphicsContext: 16bppGrayScale: st=3 nearest_st=0 nearest=ff123456 format_st=0 same=1
+GdipGetImageGraphicsContext: 16bppRGB555: st=0 nearest_st=0 nearest=ff103050 format_st=0 same=1
+GdipGetImageGraphicsContext: 16bppRGB565: st=0 nearest_st=0 nearest=ff103450 format_st=0 same=1
+GdipGetImageGraphicsContext: 16bppARGB1555: st=3 nearest_st=0 nearest=ff123456 format_st=0 same=1
+GdipGetImageGraphicsContext: 24bppRGB: st=0 nearest_st=0 nearest=ff123456 format_st=0 same=1
+GdipGetImageGraphicsContext: 32bppRGB: st=0 nearest_st=0 nearest=ff123456 format_st=0 same=1
+GdipGetImageGraphicsContext: 32bppARGB: st=0 nearest_st=0 nearest=ff123456 format_st=0 same=1
+GdipGetImageGraphicsContext: 32bppPARGB: st=0 nearest_st=0 nearest=ff123456 format_st=0 same=1
+GdipGetImageGraphicsContext: 48bppRGB: st=0 nearest_st=0 nearest=ff123456 format_st=0 same=1
+GdipGetImageGraphicsContext: 64bppARGB: st=0 nearest_st=0 nearest=ff123456 format_st=0 same=1
+GdipGetImageGraphicsContext: 64bppPARGB: st=0 nearest_st=0 nearest=ff123456 format_st=0 same=1
+GdipGraphicsClear: created on A, clear B only: st=0 dibA=ffbbbbbb dibB=deadbeef
+GdipGraphicsClear: created on A, clear A then B: st=0 dibA=ffbbbbbb dibB=deadbeef
+GdipGraphicsClear: created on A, clear B then A: st=0 dibA=ffcccccc dibB=deadbeef
+GdipGraphicsClear: created on A, clear A only: st=0 dibA=ffaaaaaa dibB=deadbeef
+GdipGraphicsClear: created on A, clear A, B, A: st=0 dibA=ffcccccc dibB=deadbeef
+GdipGraphicsClear: created on default, clear default only: st=0 dibA=deadbeef dibB=deadbeef
+GdipGraphicsClear: created on default, clear A only: st=0 dibA=00bbbbbb dibB=deadbeef
+GdipGraphicsClear: created on default, clear A then B: st=0 dibA=00bbbbbb dibB=00cccccc
+GdipGraphicsClear: created on default, clear default then B: st=0 dibA=deadbeef dibB=00cccccc
+GdipGraphicsClear: deselect, aa then bb: st=0 bits0=ffbbbbbb
+GdipGraphicsClear: deselect, bb only: st=0 bits0=ffbbbbbb
+GdipGraphicsClear: deselect, bb then reselect cc: st=0 bits0=ffcccccc
+GdipGraphicsClear: deselect, bb then reselect cc reselected: st=0 bits0=ffcccccc
+GdipGraphicsClear: CreateBitmap 32bpp, clear bb: st=0 pixel=bbbbbb
+GdipGraphicsClear: CreateBitmap 32bpp, clear aa then bb: st=0 pixel=bbbbbb
+GdipSaveGraphics: new graphics: first st=0 second st=0 ids_equal=0
+GdipRestoreGraphics: new graphics: st=0
+GdipSaveGraphics: nested ids_equal=0
+GdipRestoreGraphics: nested outer st=0
+GdipRestoreGraphics: nested inner after outer st=0
+GdipSaveGraphics: after restores ids_equal_first=0
+GdipRestoreGraphics: id of other graphics st=0
+GdipRestoreGraphics: same id twice, first st=0
+GdipRestoreGraphics: same id twice, second st=0
+GdipRestoreGraphics: unknown id st=0
+GdipSaveGraphics: NULL id st=2
+GdipSaveGraphics: NULL graphics st=2

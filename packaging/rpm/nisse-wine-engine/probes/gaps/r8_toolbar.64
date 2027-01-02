@@ -1,0 +1,42 @@
+TB_SETDRAWTEXTFLAGS: plain 0/0, set 0 0 -> 0, set 0 0 -> 0, read -> 0
+TB_SETDRAWTEXTFLAGS: list 0/0, set 0 0 -> 0, set 0 0 -> 0, read -> 0
+TB_SETDRAWTEXTFLAGS: plain 8/8 then 0/1, set 0x8 0x8 -> 0, set 0 0x1 -> 0x8, read -> 0
+TB_SETDRAWTEXTFLAGS: plain 8/8 then 0/ffffffff, set 0x8 0x8 -> 0, set 0 0xffffffff -> 0x8, read -> 0
+TB_SETDRAWTEXTFLAGS: plain 8/8 then 1/1, set 0x8 0x8 -> 0, set 0x1 0x1 -> 0x8, read -> 0x1
+TB_SETDRAWTEXTFLAGS: plain 8/8 then 1/0, set 0x8 0x8 -> 0, set 0x1 0 -> 0x8, read -> 0
+TB_SETDRAWTEXTFLAGS: plain ffffffff/ffffffff, set 0xffffffff 0xffffffff -> 0, set 0 0 -> 0xffffffff, read -> 0
+TB_SETDRAWTEXTFLAGS: plain ffffffff/c, set 0xffffffff 0xc -> 0, set 0 0 -> 0xc, read -> 0
+TB_SETDRAWTEXTFLAGS: plain 0/0 then 2/2, set 0 0 -> 0, set 0x2 0x2 -> 0, read -> 0x2
+TB_SETDRAWTEXTFLAGS: plain 1/1 then 1/0, set 0x1 0x1 -> 0, set 0x1 0 -> 0x1, read -> 0
+TB_SETDRAWTEXTFLAGS: list 8/8 then 0/1, set 0x8 0x8 -> 0, set 0 0x1 -> 0x8, read -> 0
+TB_SETDRAWTEXTFLAGS: plain 0/8 then 0/0, set 0 0x8 -> 0, set 0 0 -> 0, read -> 0
+TB_GETBUTTON: plain sep, fsStyle 0x1, iBitmap 0, add 1, TB_GETBUTTON 1 iBitmap 8, TB_GETBUTTONINFO 0 iImage 8
+TB_GETBUTTON: plain sep, fsStyle 0x1, iBitmap -1, add 1, TB_GETBUTTON 1 iBitmap 8, TB_GETBUTTONINFO 0 iImage 8
+TB_GETBUTTON: plain sep, fsStyle 0x1, iBitmap 1, add 1, TB_GETBUTTON 1 iBitmap 1, TB_GETBUTTONINFO 0 iImage 1
+TB_GETBUTTON: plain sep, fsStyle 0x1, iBitmap 100, add 1, TB_GETBUTTON 1 iBitmap 100, TB_GETBUTTONINFO 0 iImage 100
+TB_GETBUTTON: plain sep, fsStyle 0x1, iBitmap 2, add 1, setinfo -1 -> 1, TB_GETBUTTON 1 iBitmap -1, TB_GETBUTTONINFO 0 iImage -1
+TB_GETBUTTON: plain sep, fsStyle 0x1, iBitmap 2, add 1, setinfo 1 -> 1, TB_GETBUTTON 1 iBitmap 2, TB_GETBUTTONINFO 0 iImage 2
+TB_GETBUTTON: plain sep, fsStyle 0x1, iBitmap 2, add 1, setinfo 0 -> 1, TB_GETBUTTON 1 iBitmap 2, TB_GETBUTTONINFO 0 iImage 2
+TB_GETBUTTON: plain sep, fsStyle 0x1, iBitmap 2, add 1, setinfo -100 -> 1, TB_GETBUTTON 1 iBitmap -100, TB_GETBUTTONINFO 0 iImage -100
+TB_GETBUTTON: plain sep, fsStyle 0x1, iBitmap -3, add 1, setinfo -2 -> 1, TB_GETBUTTON 1 iBitmap -2, TB_GETBUTTONINFO 0 iImage -2
+TB_GETBUTTON: plain sep, fsStyle 0x1, iBitmap 7, add 1, autosize, setinfo -3 -> 1, TB_GETBUTTON 1 iBitmap -3, TB_GETBUTTONINFO 0 iImage -3
+TB_GETBUTTON: list sep, fsStyle 0x1, iBitmap 2, add 1, autosize, setinfo -2 -> 1, TB_GETBUTTON 1 iBitmap -2, TB_GETBUTTONINFO 0 iImage -2
+TB_GETBUTTON: plain btn, fsStyle 0, iBitmap 5, add 1, setinfo -3 -> 1, TB_GETBUTTON 1 iBitmap -3, TB_GETBUTTONINFO 0 iImage -3
+TB_GETBUTTON: plain btn, fsStyle 0, iBitmap -3, add 1, setinfo 0 -> 1, TB_GETBUTTON 1 iBitmap -3, TB_GETBUTTONINFO 0 iImage -3
+TB_GETBUTTON: plain btn, fsStyle 0, iBitmap 0, add 1, setinfo 32 -> 1, TB_GETBUTTON 1 iBitmap 0, TB_GETBUTTONINFO 0 iImage 0
+TB_GETBUTTON: plain btn, fsStyle 0, iBitmap -2, add 1, TB_GETBUTTON 1 iBitmap -2, TB_GETBUTTONINFO 0 iImage -2
+TB_GETBUTTON: plain btn, fsStyle 0, iBitmap -1, add 1, TB_GETBUTTON 1 iBitmap -1, TB_GETBUTTONINFO 0 iImage -1
+TB_GETSTYLE: plain, create 0, TB_GETSTYLE 0x50000001 GWL 0x50000001 EXT 0
+TB_GETSTYLE: list ext vert, create 0x1000, ext mask 0 style 0x4 -> 0, TB_GETSTYLE 0x80 GWL 0x50001001 EXT 0x4
+TB_GETSTYLE: CCS_BOTTOM ext vert, create 0x3, ext mask 0 style 0x4 -> 0, TB_GETSTYLE 0x80 GWL 0x50000003 EXT 0x4
+TB_GETSTYLE: ext vert then clear, create 0, ext mask 0 style 0x4 -> 0, ext mask 0x4 style 0 -> 0x4, TB_GETSTYLE 0x80 GWL 0x50000001 EXT 0
+TB_GETSTYLE: ext vert then ext mixed, create 0, ext mask 0 style 0x4 -> 0, ext mask 0x4 style 0x4 -> 0x4, TB_GETSTYLE 0x80 GWL 0x50000001 EXT 0x4
+TB_GETSTYLE: ext vert then SETSTYLE CCS_TOP, create 0, ext mask 0 style 0x4 -> 0, TB_GETSTYLE 0x80 GWL 0x50000001 EXT 0x4, TB_SETSTYLE 0x1 -> 0, TB_GETSTYLE 0x1 GWL 0x50000001 EXT 0x4
+TB_GETSTYLE: ext vert then SETSTYLE WS_CHILD|WS_VISIBLE, create 0, ext mask 0 style 0x4 -> 0, TB_GETSTYLE 0x80 GWL 0x50000001 EXT 0x4, TB_SETSTYLE 0x50000000 -> 0, TB_GETSTYLE 0x50000000 GWL 0x50000001 EXT 0x4
+TB_GETSTYLE: plain ext vert twice, create 0, ext mask 0 style 0x4 -> 0, ext mask 0 style 0x4 -> 0x4, TB_GETSTYLE 0x80 GWL 0x50000001 EXT 0x4
+TB_GETSTYLE: plain ext vert, SETSTYLE CCS_TOP, ext vert again, create 0, ext mask 0 style 0x4 -> 0, TB_GETSTYLE 0x80 GWL 0x50000001 EXT 0x4, TB_SETSTYLE 0x1 -> 0, TB_GETSTYLE 0x1 GWL 0x50000001 EXT 0x4, ext mask 0 style 0x4 -> 0x4, TB_GETSTYLE 0x80 GWL 0x50000001 EXT 0x4
+TB_GETSTYLE: plain clear vert only, create 0, ext mask 0x4 style 0 -> 0, TB_GETSTYLE 0x50000001 GWL 0x50000001 EXT 0
+TB_GETSTYLE: plain ext mask 0 style 0, create 0, TB_GETSTYLE 0x50000001 GWL 0x50000001 EXT 0, ext mask 0x4 style 0 -> 0, TB_GETSTYLE 0x50000001 GWL 0x50000001 EXT 0
+TB_GETSTYLE: plain ext mask 8 style vert, create 0, ext mask 0x8 style 0x4 -> 0, TB_GETSTYLE 0x50000001 GWL 0x50000001 EXT 0
+TB_GETSTYLE: plain SETWL CCS_VERT, create 0, TB_GETSTYLE 0x50000001 GWL 0x50000001 EXT 0, SetWindowLong 0x50000080 -> old 0x50000001, TB_GETSTYLE 0x50000080 GWL 0x50000080 EXT 0
+TB_GETSTYLE: list ext vert then SETWL list, create 0x1000, ext mask 0 style 0x4 -> 0, TB_GETSTYLE 0x80 GWL 0x50001001 EXT 0x4, SetWindowLong 0x50001000 -> old 0x50001001, TB_GETSTYLE 0x50001000 GWL 0x50001000 EXT 0x4

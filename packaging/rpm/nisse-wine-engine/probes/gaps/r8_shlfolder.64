@@ -1,0 +1,94 @@
+P01 Desktop.ParseDisplayName: @:\: attrin=none: hr=00000000: pidl=drive root: attr=none
+P02 Desktop.ParseDisplayName: @:\\: attrin=none: hr=80070057: pidl=NULL: attr=none
+P03 Desktop.ParseDisplayName: @:\windows: attrin=none: hr=00000000: pidl=system folder: attr=none
+P04 Desktop.ParseDisplayName: @:\windows\: attrin=none: hr=00000000: pidl=system folder: attr=none
+P05 Desktop.ParseDisplayName: @:\windows\\: attrin=none: hr=80070057: pidl=NULL: attr=none
+P06 Desktop.ParseDisplayName: @:\windows\.: attrin=none: hr=80070057: pidl=NULL: attr=none
+P07 Desktop.ParseDisplayName: @:\windows\..: attrin=none: hr=80070057: pidl=NULL: attr=none
+P08 Desktop.ParseDisplayName: @:\windows\\x: attrin=none: hr=80070057: pidl=NULL: attr=none
+P09 Desktop.ParseDisplayName: .: attrin=none: hr=80070057: pidl=NULL: attr=none
+P10 Desktop.ParseDisplayName: ..: attrin=none: hr=80070057: pidl=NULL: attr=none
+P11 Desktop.ParseDisplayName: @:: attrin=none: hr=00000000: pidl=drive root: attr=none
+P12 Desktop.ParseDisplayName: @:/: attrin=none: hr=80070057: pidl=NULL: attr=none
+P13 Desktop.ParseDisplayName: @:fake: attrin=none: hr=80070057: pidl=NULL: attr=none
+P14 Desktop.ParseDisplayName: @:\windows\nofile: attrin=none: hr=80070002: pidl=NULL: attr=none
+P15 Desktop.ParseDisplayName: r8sub: attrin=none: hr=80070002: pidl=NULL: attr=none
+P16 Desktop.ParseDisplayName: r8sub\: attrin=none: hr=80070002: pidl=NULL: attr=none
+P17 Desktop.ParseDisplayName: r8sub\file.txt: attrin=none: hr=80070002: pidl=NULL: attr=none
+P18 Desktop.ParseDisplayName: r8sub\nofile.txt: attrin=none: hr=80070002: pidl=NULL: attr=none
+P19 Desktop.ParseDisplayName: r8sub/file.txt: attrin=none: hr=80070057: pidl=NULL: attr=none
+P20 Desktop.ParseDisplayName: r8sub\.: attrin=none: hr=80070002: pidl=NULL: attr=none
+P21 Desktop.ParseDisplayName: sub/dir: attrin=none: hr=80070057: pidl=NULL: attr=none
+P22 Desktop.ParseDisplayName: r8sub\..: attrin=none: hr=80070057: pidl=NULL: attr=none
+P23 Desktop.ParseDisplayName: http:: attrin=none: hr=00000000: pidl=not a file path: attr=none
+P24 Desktop.ParseDisplayName: xx:: attrin=none: hr=00000000: pidl=not a file path: attr=none
+P25 Desktop.ParseDisplayName: @:\windows/x: attrin=none: hr=80070057: pidl=NULL: attr=none
+F01 SubFolder.ParseDisplayName: subdir: attrin=none: hr=00000000: pidl=other: attr=none
+F02 SubFolder.ParseDisplayName: subdir: attrin=ffffffff: hr=00000000: pidl=other: attr=7080017f
+F03 SubFolder.ParseDisplayName: subdir: attrin=00000000: hr=00000000: pidl=other: attr=00000000
+F04 SubFolder.ParseDisplayName: subdir: attrin=00000001: hr=00000000: pidl=other: attr=7080014d
+F05 SubFolder.ParseDisplayName: subdir: attrin=00000002: hr=00000000: pidl=other: attr=7080016f
+F06 SubFolder.ParseDisplayName: subdir: attrin=00000004: hr=00000000: pidl=other: attr=7080014d
+F07 SubFolder.ParseDisplayName: subdir: attrin=00000020: hr=00000000: pidl=other: attr=7080016f
+F08 SubFolder.ParseDisplayName: subdir: attrin=00000040: hr=00000000: pidl=other: attr=7080014d
+F09 SubFolder.ParseDisplayName: subdir: attrin=20000000: hr=00000000: pidl=other: attr=7080014d
+F10 SubFolder.ParseDisplayName: subdir: attrin=80000000: hr=00000000: pidl=other: attr=7080014d
+F11 SubFolder.ParseDisplayName: subdir: attrin=00000010: hr=00000000: pidl=other: attr=7080015d
+F12 SubFolder.ParseDisplayName: subdir: attrin=00000008: hr=00000000: pidl=other: attr=7080014d
+F13 SubFolder.ParseDisplayName: subdir: attrin=00000100: hr=00000000: pidl=other: attr=7080014d
+G01 SubFolder.GetAttributesOf: items=subdir: mask=ffffffff: hr=00000000: flags=7080017f
+G02 SubFolder.GetAttributesOf: items=subdir: mask=00000000: hr=00000000: flags=00000000
+G03 SubFolder.GetAttributesOf: items=subdir: mask=00000001: hr=00000000: flags=7080014d
+G04 SubFolder.GetAttributesOf: items=subdir: mask=00000002: hr=00000000: flags=7080016f
+G05 SubFolder.GetAttributesOf: items=subdir: mask=00000004: hr=00000000: flags=7080014d
+G06 SubFolder.GetAttributesOf: items=subdir: mask=00000020: hr=00000000: flags=7080016f
+G07 SubFolder.GetAttributesOf: items=subdir: mask=00000040: hr=00000000: flags=7080014d
+G08 SubFolder.GetAttributesOf: items=subdir: mask=20000000: hr=00000000: flags=7080014d
+G09 SubFolder.GetAttributesOf: items=subdir: mask=80000000: hr=00000000: flags=7080014d
+G10 SubFolder.GetAttributesOf: items=subdir: mask=00000010: hr=00000000: flags=7080015d
+G11 SubFolder.GetAttributesOf: items=subdir: mask=00000008: hr=00000000: flags=7080014d
+H01 SubFolder.GetAttributesOf: items=file.txt: mask=ffffffff: hr=00000000: flags=40400177
+H02 SubFolder.GetAttributesOf: items=file.txt: mask=00000000: hr=00000000: flags=00000000
+H03 SubFolder.GetAttributesOf: items=file.txt: mask=20000000: hr=00000000: flags=40000145
+H04 SubFolder.GetAttributesOf: items=file.txt: mask=00000002: hr=00000000: flags=40000167
+H05 SubFolder.GetAttributesOf: items=file.txt: mask=00000010: hr=00000000: flags=40000155
+M01 SubFolder.GetAttributesOf: items=subdir+file.txt: mask=ffffffff: hr=00000000: flags=40000177
+M02 SubFolder.GetAttributesOf: items=subdir+file.txt: mask=00000000: hr=00000000: flags=40000145
+M03 SubFolder.GetAttributesOf: items=subdir+file.txt: mask=00000002: hr=00000000: flags=40000177
+M04 SubFolder.GetAttributesOf: items=subdir+file.txt: mask=00000020: hr=00000000: flags=40000177
+M05 SubFolder.GetAttributesOf: items=file.txt+subdir: mask=00000002: hr=00000000: flags=40000177
+M06 SubFolder.GetAttributesOf: items=subdir+file.txt: mask=00000010: hr=00000000: flags=40000177
+M07 SubFolder.GetAttributesOf: items=subdir+file.txt: mask=00000004: hr=00000000: flags=40000145
+D01 Desktop.GetAttributesOf: items=none: mask=ffffffff: hr=00000000: flags=f0800048
+D02 Desktop.GetAttributesOf: items=none: mask=00000000: hr=00000000: flags=00000000
+D03 Desktop.GetAttributesOf: items=none: mask=20000000: hr=00000000: flags=20000000
+D04 Desktop.GetAttributesOf: items=none: mask=00000001: hr=00000000: flags=00000000
+D05 Desktop.GetAttributesOf: items=none: mask=00000004: hr=00000000: flags=00000000
+D06 Desktop.GetAttributesOf: items=none: mask=40000000: hr=00000000: flags=40000000
+D07 Desktop.GetAttributesOf: items=none: mask=80000000: hr=00000000: flags=80000000
+D08 Desktop.GetAttributesOf: items=none: mask=00000020: hr=00000000: flags=00000000
+D09 Desktop.GetAttributesOf: items=empty: mask=ffffffff: hr=00000000: flags=f0800048
+D10 Desktop.GetAttributesOf: items=empty: mask=00000000: hr=00000000: flags=00000000
+D11 Desktop.GetAttributesOf: items=empty: mask=20000000: hr=00000000: flags=20000000
+D12 Desktop.GetAttributesOf: items=empty: mask=00000004: hr=00000000: flags=00000000
+D13 Desktop.GetAttributesOf: items=empty x2: mask=ffffffff: hr=00000000: flags=40000177
+D14 Desktop.GetAttributesOf: items=empty x2: mask=00000000: hr=00000000: flags=00000000
+D15 Desktop.GetAttributesOf: items=empty x2: mask=00000004: hr=00000000: flags=00000004
+D16 Desktop.GetAttributesOf: items=mycomputer: mask=ffffffff: hr=00000000: flags=b0000174
+D17 Desktop.GetAttributesOf: items=mycomputer: mask=00000004: hr=00000000: flags=00000004
+D18 Desktop.GetAttributesOf: items=mycomputer: mask=20000000: hr=00000000: flags=20000000
+C02 Desktop.ParseDisplayName: ::{20D04FE0-3AEA-1069-A2D8-08002B30309D}: attrin=ffffffff: hr=00000000: pidl=not a file path: attr=b0000174
+C03 Desktop.ParseDisplayName: ::{20D04FE0-3AEA-1069-A2D8-08002B30309D}: attrin=00000000: hr=00000000: pidl=not a file path: attr=00000000
+C04 Desktop.ParseDisplayName: ::{20D04FE0-3AEA-1069-A2D8-08002B30309D}: attrin=20000000: hr=00000000: pidl=not a file path: attr=b0000174
+C05 Desktop.ParseDisplayName: ::{20D04FE0-3AEA-1069-A2D8-08002B30309D}: attrin=00000001: hr=00000000: pidl=not a file path: attr=b0000174
+C06 Desktop.ParseDisplayName: ::{20D04FE0-3AEA-1069-A2D8-08002B30309D}: attrin=00000004: hr=00000000: pidl=not a file path: attr=b0000174
+C07 Desktop.ParseDisplayName: ::{20D04FE0-3AEA-1069-A2D8-08002B30309D}: attrin=00000020: hr=00000000: pidl=not a file path: attr=b0000174
+C08 Desktop.ParseDisplayName: ::{20D04FE0-3AEA-1069-A2D8-08002B30309D}: attrin=80000000: hr=00000000: pidl=not a file path: attr=b0000174
+C09 Desktop.BindToObject: MYCOMP: hr=00000000: object=yes
+C10 MyComputer.GetAttributesOf: items=empty: mask=ffffffff: hr=80070057: flags=7080000c
+C11 MyComputer.GetAttributesOf: items=empty: mask=00000000: hr=80070057: flags=00000000
+C12 MyComputer.GetAttributesOf: items=empty: mask=00000004: hr=80070057: flags=00000004
+C13 MyComputer.GetAttributesOf: items=empty: mask=20000000: hr=80070057: flags=20000000
+C14 MyComputer.GetAttributesOf: items=none: mask=ffffffff: hr=00000000: flags=b0000170
+C15 MyComputer.GetAttributesOf: items=none: mask=00000000: hr=00000000: flags=00000000
+C16 MyComputer.GetAttributesOf: items=none: mask=00000004: hr=00000000: flags=00000000

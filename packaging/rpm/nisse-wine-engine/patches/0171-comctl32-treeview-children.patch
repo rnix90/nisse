@@ -1,0 +1,176 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: comctl32: Children and hits of a tree view.
+
+Whether an item has children, once a program has said so, no longer follows the real ones. TVM_SORTCHILDREN tells whether there was anything to sort, and a hit on the place of a button depends on the children that are shown.
+
+Test: probes/gaps/r8_treeview.c, probes/gaps/r8_treeview_b.c, with the answers of Windows.
+---
+diff --git a/dlls/comctl32/tests/treeview.c b/dlls/comctl32/tests/treeview.c
+index bec52c8..32679b3 100644
+--- a/dlls/comctl32/tests/treeview.c
++++ b/dlls/comctl32/tests/treeview.c
+@@ -2585,7 +2585,6 @@ static void test_cchildren(void)
+     /* check cChildren */
+     ret = SendMessageA(hTree, TVM_GETITEMA, 0, (LPARAM)&item);
+     expect(TRUE, ret);
+-    todo_wine
+     expect(1, item.cChildren);
+ 
+     DestroyWindow(hTree);
+@@ -3081,7 +3080,7 @@ static void test_TVM_HITTEST(void)
+     ok((HTREEITEM)ret == hChild, "got %p, expected %p\n", (HTREEITEM)ret, hChild);
+     ok(ht.hItem == hChild, "got %p, expected %p\n", ht.hItem, hChild);
+     /* Wine returns item button here, but this item has no button */
+-    todo_wine ok(ht.flags == TVHT_ONITEMINDENT, "got %d, expected %d\n", ht.flags, TVHT_ONITEMINDENT);
++    ok(ht.flags == TVHT_ONITEMINDENT, "got %d, expected %d\n", ht.flags, TVHT_ONITEMINDENT);
+ 
+     DestroyWindow(hTree);
+ }
+@@ -3283,7 +3282,6 @@ static void test_TVM_SORTCHILDREN(void)
+     /* with NULL item nothing is sorted */
+     fill_treeview_sort_test(hwnd);
+     ret = SendMessageA(hwnd, TVM_SORTCHILDREN, 0, 0);
+-    todo_wine
+     ok(ret, "Unexpected ret value %d\n", ret);
+     get_item_names_string(hwnd, NULL, buff);
+     ok(!strcmp(buff, initial_order), "Wrong sorted order %s, expected %s\n", buff, initial_order);
+@@ -3291,7 +3289,6 @@ static void test_TVM_SORTCHILDREN(void)
+     /* TVI_ROOT as item */
+     fill_treeview_sort_test(hwnd);
+     ret = SendMessageA(hwnd, TVM_SORTCHILDREN, 0, (LPARAM)TVI_ROOT);
+-    todo_wine
+     ok(ret, "Unexpected ret value %d\n", ret);
+     get_item_names_string(hwnd, NULL, buff);
+     ok(!strcmp(buff, initial_order), "Wrong sorted order %s, expected %s\n", buff, initial_order);
+@@ -3308,7 +3305,6 @@ static void test_TVM_SORTCHILDREN(void)
+     /* non-zero WPARAM, NULL item */
+     fill_treeview_sort_test(hwnd);
+     ret = SendMessageA(hwnd, TVM_SORTCHILDREN, TRUE, 0);
+-    todo_wine
+     ok(ret, "Unexpected ret value %d\n", ret);
+     get_item_names_string(hwnd, NULL, buff);
+     ok(!strcmp(buff, initial_order), "Wrong sorted order %s, expected %s\n", buff, sorted_order);
+@@ -3316,7 +3312,6 @@ static void test_TVM_SORTCHILDREN(void)
+     /* TVI_ROOT as item */
+     fill_treeview_sort_test(hwnd);
+     ret = SendMessageA(hwnd, TVM_SORTCHILDREN, TRUE, (LPARAM)TVI_ROOT);
+-    todo_wine
+     ok(ret, "Unexpected ret value %d\n", ret);
+     get_item_names_string(hwnd, NULL, buff);
+     ok(!strcmp(buff, initial_order), "Wrong sorted order %s, expected %s\n", buff, sorted_order);
+diff --git a/dlls/comctl32/treeview.c b/dlls/comctl32/treeview.c
+index d541893..35805b7 100644
+--- a/dlls/comctl32/treeview.c
++++ b/dlls/comctl32/treeview.c
+@@ -143,6 +143,7 @@ typedef struct _TREEITEM    /* HTREEITEM is a _TREEINFO *. */
+   int       iSelectedImage;
+   int       iExpandedImage;
+   int       cChildren;
++  BOOL      explicitChildren; /* cChildren was set by the application */
+   LPARAM    lParam;
+   int       iIntegral;      /* item height multiplier (1 is normal) */
+   int       iLevel;         /* indentation level:0=root level */
+@@ -909,6 +910,13 @@ static INT TREEVIEW_NotifyFormat (TREEVIEW_INFO *infoPtr, HWND hwndFrom, UINT nC
+ 
+ /* Item Position ********************************************************/
+ 
++#if __WINE_COMCTL32_VERSION == 6
++/* version 6 starts every item 3 pixels further right than version 5 */
++#define TREEVIEW_ITEM_MARGIN 3
++#else
++#define TREEVIEW_ITEM_MARGIN 0
++#endif
++
+ /* Compute linesOffset, stateOffset, imageOffset, textOffset of an item. */
+ static VOID
+ TREEVIEW_ComputeItemInternalMetrics(const TREEVIEW_INFO *infoPtr, TREEVIEW_ITEM *item)
+@@ -917,7 +925,8 @@ TREEVIEW_ComputeItemInternalMetrics(const TREEVIEW_INFO *infoPtr, TREEVIEW_ITEM
+     BOOL lar = ((infoPtr->dwStyle & (TVS_LINESATROOT|TVS_HASLINES|TVS_HASBUTTONS))
+ 		> TVS_LINESATROOT);
+ 
+-    item->linesOffset = infoPtr->uIndent * (lar ? item->iLevel : item->iLevel - 1)
++    item->linesOffset = TREEVIEW_ITEM_MARGIN
++	+ infoPtr->uIndent * (lar ? item->iLevel : item->iLevel - 1)
+ 	- infoPtr->scrollX;
+     item->stateOffset = item->linesOffset + infoPtr->uIndent;
+     item->imageOffset = item->stateOffset
+@@ -1161,6 +1170,11 @@ TREEVIEW_InsertAfter(TREEVIEW_ITEM *newItem, TREEVIEW_ITEM *sibling,
+ 	parent->firstChild = newItem;
+ }
+ 
++#if __WINE_COMCTL32_VERSION == 6
++/* version 6: I_CHILDRENAUTO gives cChildren back to automatic mode */
++#define I_CHILDRENAUTO (-2)
++#endif
++
+ static BOOL
+ TREEVIEW_DoSetItemT(const TREEVIEW_INFO *infoPtr, TREEVIEW_ITEM *item,
+ 		   const TVITEMEXW *tvItem, BOOL isW)
+@@ -1214,6 +1228,18 @@ TREEVIEW_DoSetItemT(const TREEVIEW_INFO *infoPtr, TREEVIEW_ITEM *item,
+     if (tvItem->mask & TVIF_CHILDREN)
+     {
+ 	item->cChildren = tvItem->cChildren;
++	/* An application value sets the mode: a nonzero value reads back as 1 */
++	item->explicitChildren = TRUE;
++#if __WINE_COMCTL32_VERSION == 6
++	if (item->cChildren == I_CHILDRENAUTO)
++	{
++	    /* automatic mode: the count follows the children again */
++	    item->explicitChildren = FALSE;
++	    item->cChildren = item->firstChild ? 1 : 0;
++	}
++#endif
++	if (item->cChildren != 0 && item->cChildren != I_CHILDRENCALLBACK)
++	    item->cChildren = 1;
+ 
+ 	if (item->cChildren == I_CHILDRENCALLBACK)
+ 	    callbackSet |= TVIF_CHILDREN;
+@@ -1433,7 +1459,7 @@ TREEVIEW_InsertItemT(TREEVIEW_INFO *infoPtr, const TVINSERTSTRUCTW *ptdi, BOOL i
+ 
+     newItem->iLevel = newItem->parent->iLevel + 1;
+ 
+-    if (newItem->parent->cChildren == 0)
++    if (!newItem->parent->explicitChildren && newItem->parent->cChildren == 0)
+ 	newItem->parent->cChildren = 1;
+ 
+     if (infoPtr->dwStyle & TVS_CHECKBOXES)
+@@ -1503,7 +1529,8 @@ TREEVIEW_RemoveAllChildren(TREEVIEW_INFO *infoPtr, const TREEVIEW_ITEM *parentIt
+ 	kill = next;
+     }
+ 
+-    assert(parentItem->cChildren <= 0); /* I_CHILDRENCALLBACK or 0 */
++    /* I_CHILDRENCALLBACK, 0 or a value the application set */
++    assert(parentItem->cChildren <= 0 || parentItem->explicitChildren);
+     assert(parentItem->firstChild == NULL);
+     assert(parentItem->lastChild == NULL);
+ }
+@@ -1525,7 +1552,7 @@ TREEVIEW_UnlinkItem(const TREEVIEW_ITEM *item)
+ 	parentItem->lastChild = item->prevSibling;
+ 
+     if (parentItem->firstChild == NULL && parentItem->lastChild == NULL
+-	&& parentItem->cChildren > 0)
++	&& parentItem->cChildren > 0 && !parentItem->explicitChildren)
+ 	parentItem->cChildren = 0;
+ 
+     if (item->prevSibling)
+@@ -3402,7 +3429,8 @@ TREEVIEW_Sort(TREEVIEW_INFO *infoPtr, HTREEITEM parent,
+ 
+ 	return TRUE;
+     }
+-    return FALSE;
++    /* a sort that did not run still reports a child */
++    return cChildren > 0;
+ }
+ 
+ 
+@@ -3856,7 +3884,9 @@ TREEVIEW_HitTest(const TREEVIEW_INFO *infoPtr, LPTVHITTESTINFO lpht)
+     {
+ 	lpht->flags = TVHT_ONITEMSTATEICON;
+     }
+-    else if (x >= item->linesOffset && infoPtr->dwStyle & TVS_HASBUTTONS)
++    else if (x >= item->linesOffset && infoPtr->dwStyle & TVS_HASBUTTONS
++	     && (item->iLevel > 0 || infoPtr->dwStyle & TVS_LINESATROOT)
++	     && TREEVIEW_HasChildren(infoPtr, item))
+     {
+ 	lpht->flags = TVHT_ONITEMBUTTON;
+     }

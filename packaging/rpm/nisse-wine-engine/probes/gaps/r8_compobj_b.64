@@ -1,0 +1,9 @@
+CLSIDFromProgID: chain 8 hops, class at end: 0x00000000 TEST
+CLSIDFromString: chain 8 hops, class at end: 0x00000000 TEST
+CLSIDFromProgID: chain 7 hops, class at end: 0x00000000 TEST
+CLSIDFromString: chain 7 hops, class at end: 0x00000000 TEST
+CLSIDFromString: unbraced GUID: 0x800401f3 NULL
+CLSIDFromString: braced GUID: 0x00000000 TEST
+CoGetInstanceFromFile: empty file, CLSID NULL: 0x80040154 item 0x80004002 pItf null
+CoGetInstanceFromFile: file open exclusively, CLSID NULL: 0x800401ea item 0x80004002 pItf null
+CoGetInstanceFromFile: directory, CLSID NULL: 0x800401ea item 0x80004002 pItf null

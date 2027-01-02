@@ -1,0 +1,83 @@
+IFileDialogCustomize::AddControlItem: setup none, id 1, item 0: 0x80070057
+IFileDialogCustomize::AddControlItem: setup none, id 99, item 0: 0x80070057
+IFileDialogCustomize::GetControlState: setup none, id 1, item 0: 0x80070057: state untouched
+IFileDialogCustomize::GetControlState: setup none, id 99, item 0: 0x80070057: state untouched
+IFileDialogCustomize::GetControlItemState: setup none, id 1, item 0: 0x80070057: state untouched
+IFileDialogCustomize::GetControlItemState: setup none, id 99, item 0: 0x80070057: state untouched
+IFileDialogCustomize::SetControlLabel: setup none, id 1, item 0: 0x80070057
+IFileDialogCustomize::SetControlLabel: setup none, id 99, item 0: 0x80070057
+IFileDialogCustomize::SetControlState: setup none, id 99, item 0: 0x80070057
+IFileDialogCustomize::AddControlItem: setup pushbutton, id 1, item 0: 0x80004002
+IFileDialogCustomize::GetControlState: setup pushbutton, id 1, item 0: 0x00000000: state 0x3
+IFileDialogCustomize::GetControlItemState: setup pushbutton, id 1, item 0: 0x80004002: state untouched
+IFileDialogCustomize::SetControlLabel: setup pushbutton, id 1, item 0: 0x00000000
+IFileDialogCustomize::SetControlState: setup pushbutton, id 1, item 0: 0x00000000
+IFileDialogCustomize::AddControlItem: setup combo, id 1, item 0: 0x00000000
+IFileDialogCustomize::AddControlItem: setup combo, id 1, item 5: 0x00000000
+IFileDialogCustomize::GetControlState: setup combo, id 1, item 0: 0x00000000: state 0x3
+IFileDialogCustomize::AddControlItem: setup group, id 1, item 0: 0x80004002
+IFileDialogCustomize::GetControlState: setup group, id 1, item 0: 0x00000000: state 0x3
+IFileDialogCustomize::SetControlLabel: setup group, id 1, item 0: 0x00000000
+IFileDialogCustomize::GetControlItemState: setup combo, id 1, item 0: 0x80070057: state untouched
+IFileDialogCustomize::GetControlItemState: setup combo, id 1, item 5: 0x80070057: state untouched
+IFileDialogCustomize::SetControlState: setup group, id 1, item 0: 0x00000000
+IFileDialog2::SetNavigationRoot: open dialog, set folder none, root NULL: 0x80070057
+IFileDialog2::SetNavigationRoot: open dialog, set folder none, root desktop: 0x00000000
+IFileDialog2::SetNavigationRoot: open dialog, set folder none, root computer: 0x00000000
+IFileDialog2::SetNavigationRoot: open dialog, set folder none, root file: 0x80070057
+IFileDialog2::SetNavigationRoot: open dialog, set folder none, root desktop: 0x00000000
+IFileDialog2::SetNavigationRoot: open dialog, set folder none, root desktop then NULL: 0x80070057
+IFileDialog2::SetNavigationRoot: open dialog, set folder none, root desktop: 0x00000000
+IFileDialog2::SetNavigationRoot: open dialog, set folder none, root desktop then desktop: 0x00000000
+IFileDialog2::SetNavigationRoot: open dialog, set folder none, root NULL: 0x80070057
+IFileDialog2::SetNavigationRoot: open dialog, set folder none, root NULL then desktop: 0x00000000
+IFileDialog2::SetNavigationRoot: open dialog, set folder none, root desktop: 0x00000000
+IFileDialog2::SetNavigationRoot: open dialog, set folder none, root desktop then computer: 0x00000000
+IFileDialog2::SetNavigationRoot: open dialog, set folder desktop, root desktop: 0x00000000
+IFileDialog2::SetNavigationRoot: open dialog, set folder desktop, root desktop: 0x00000000
+IFileDialog2::SetNavigationRoot: open dialog, set folder desktop, root desktop then NULL: 0x80070057
+IFileDialog2::SetNavigationRoot: save dialog, set folder none, root NULL: 0x80070057
+IFileDialog2::SetNavigationRoot: save dialog, set folder none, root desktop: 0x00000000
+IFileDialog2::SetNavigationRoot: save dialog, set folder none, root computer: 0x00000000
+IFileDialog2::SetNavigationRoot: save dialog, set folder none, root file: 0x80070057
+IFileDialog2::SetNavigationRoot: save dialog, set folder none, root desktop: 0x00000000
+IFileDialog2::SetNavigationRoot: save dialog, set folder none, root desktop then NULL: 0x80070057
+IFileDialog2::SetNavigationRoot: save dialog, set folder none, root desktop: 0x00000000
+IFileDialog2::SetNavigationRoot: save dialog, set folder none, root desktop then desktop: 0x00000000
+IFileDialog2::SetNavigationRoot: save dialog, set folder none, root NULL: 0x80070057
+IFileDialog2::SetNavigationRoot: save dialog, set folder none, root NULL then desktop: 0x00000000
+IFileDialog2::SetNavigationRoot: save dialog, set folder none, root desktop: 0x00000000
+IFileDialog2::SetNavigationRoot: save dialog, set folder none, root desktop then computer: 0x00000000
+IFileDialog2::SetNavigationRoot: save dialog, set folder desktop, root desktop: 0x00000000
+IFileDialog2::SetNavigationRoot: save dialog, set folder desktop, root desktop: 0x00000000
+IFileDialog2::SetNavigationRoot: save dialog, set folder desktop, root desktop then NULL: 0x80070057
+IFileDialog::SetFilter: open dialog, file types none, filter NULL: 0x00000000
+IFileDialog::SetFilter: save dialog, file types none, filter NULL: 0x00000000
+IFileDialog::SetFilter: open dialog, file types set, filter NULL: 0x00000000
+IFileDialog::SetFilter: save dialog, file types set, filter NULL: 0x00000000
+IFileDialog::AddPlace: open dialog, item desktop, placement 0: 0x00000000
+IFileDialog::AddPlace: open dialog, item desktop, placement 1: 0x00000000
+IFileDialog::AddPlace: open dialog, item desktop, placement 2: 0x80070057
+IFileDialog::AddPlace: open dialog, item desktop, placement 3: 0x80070057
+IFileDialog::AddPlace: open dialog, item desktop, placement -1: 0x80070057
+IFileDialog::AddPlace: open dialog, item computer, placement 2: 0x80070057
+IFileDialog::AddPlace: open dialog, item file, placement 1: 0x80070057
+IFileDialog::AddPlace: open dialog, item desktop, placement 1: 0x00000000
+IFileDialog::AddPlace: open dialog, item desktop, placement 1 then item computer, placement 2: 0x80070057
+IFileDialog::AddPlace: save dialog, item desktop, placement 0: 0x00000000
+IFileDialog::AddPlace: save dialog, item desktop, placement 1: 0x00000000
+IFileDialog::AddPlace: save dialog, item desktop, placement 2: 0x80070057
+IFileDialog::AddPlace: save dialog, item desktop, placement 3: 0x80070057
+IFileDialog::AddPlace: save dialog, item desktop, placement -1: 0x80070057
+IFileDialog::AddPlace: save dialog, item computer, placement 2: 0x80070057
+IFileDialog::AddPlace: save dialog, item file, placement 1: 0x80070057
+IFileDialog::AddPlace: save dialog, item desktop, placement 1: 0x00000000
+IFileDialog::AddPlace: save dialog, item desktop, placement 1 then item computer, placement 2: 0x80070057
+IFileDialog::AddPlace: open dialog, item desktop, placement 4: 0x80070057
+IFileDialog::AddPlace: open dialog, item desktop, placement 7: 0x80070057
+IFileDialog::AddPlace: open dialog, item desktop, placement 2147483647: 0x80070057
+IFileDialog::AddPlace: open dialog, item desktop, placement -2147483648: 0x80070057
+IFileDialog::AddPlace: open dialog, item computer, placement 0: 0x00000000
+IFileDialog::AddPlace: open dialog, item computer, placement 1: 0x00000000
+IFileDialog::AddPlace: open dialog, item file, placement 0: 0x80070057
+done

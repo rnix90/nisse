@@ -1,0 +1,21 @@
+TB_GETSTYLE: hidden create created TB_GETSTYLE 0x40000001 GWL 0x40000001; shown TB_GETSTYLE 0x40000001 GWL 0x50000001; hidden TB_GETSTYLE 0x40000001 GWL 0x40000001;
+TB_GETSTYLE: visible create created TB_GETSTYLE 0x50000001 GWL 0x50000001; shown TB_GETSTYLE 0x50000001 GWL 0x50000001; hidden TB_GETSTYLE 0x50000001 GWL 0x40000001;
+TB_GETITEMRECT: plain, no vertical, size 63 x 39, item 0 0 0 63 39, item 1 63 0 126 39
+TB_GETITEMRECT: plain, vertical after, size 63 x 39, item 0 0 0 63 39, item 1 0 39 63 78
+TB_GETITEMRECT: flat, no vertical, size 63 x 39, item 0 0 0 63 39, item 1 63 0 126 39
+TB_GETITEMRECT: flat, vertical before, size 63 x 39, item 0 0 0 63 39, item 1 0 39 63 78
+TB_GETITEMRECT: flat, vertical after, size 63 x 39, item 0 0 0 63 39, item 1 0 39 63 78
+TB_GETITEMRECT: list, no vertical, size 83 x 22, item 0 0 0 83 22, item 1 83 0 166 22
+TB_GETITEMRECT: list, vertical after, size 83 x 22, item 0 0 0 83 22, item 1 0 22 83 44
+TB_GETTOOLTIPS: plain, tooltips by TB_SETSTYLE, no vertical, tooltip window yes
+TB_GETTOOLTIPS: plain, tooltips by TB_SETSTYLE, vertical, tooltip window no
+TB_GETTOOLTIPS: plain, vertical only, tooltip window no
+TB_SETDRAWTEXTFLAGS: plain, DT_BOTTOM set, then list, after TB_SETSTYLE 0x1000 read 0x8
+TB_SETDRAWTEXTFLAGS: plain, DT_BOTTOM set, then plain, after TB_SETSTYLE 0 read 0x8
+TB_SETDRAWTEXTFLAGS: plain, nothing set, then list, after TB_SETSTYLE 0x1000 read 0
+TB_SETDRAWTEXTFLAGS: list, DT_BOTTOM set, then plain, after TB_SETSTYLE 0 read 0x8
+TB_SETBUTTONINFO: no list, set 3 -> 1, TB_GETBUTTONINFO iImage 0
+TB_SETBUTTONINFO: normal list, set 3 -> 1, TB_GETBUTTONINFO iImage 3, set 2 -> 1, TB_GETBUTTONINFO iImage 2
+TB_SETBUTTONINFO: hot list only, set 3 -> 1, TB_GETBUTTONINFO iImage 0
+TB_SETBUTTONINFO: normal list, separator, set 0 -> 1, TB_GETBUTTON iBitmap 0, TB_GETBUTTONINFO iImage 0
+TB_ADDBUTTONS: no list, iBitmap 5, TB_GETBUTTON iBitmap 5

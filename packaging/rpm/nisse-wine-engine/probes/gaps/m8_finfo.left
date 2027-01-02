@@ -1,0 +1,2 @@
+SHGetFileInfo: icon place
+SHFileOperation: delete other.txt and nodir\*.txt

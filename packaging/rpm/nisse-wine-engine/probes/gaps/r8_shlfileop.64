@@ -1,0 +1,98 @@
+== A: SHFileOperation list with an invalid entry
+A01 del a ret=0 abort=0 a=no
+A02 del m ret=2 abort=0
+A03 del a,m ret=2 abort=0 a=file:A
+A04 del m,a ret=2 abort=0 a=file:A
+A05 del a,m,b ret=2 abort=0 a=file:A b=file:B
+A06 del m,a,b ret=2 abort=0 a=file:A b=file:B
+A07 del a,b,m ret=2 abort=0 a=file:A b=file:B
+A08 del m,n ret=2 abort=0
+A09 del a,a ret=2 abort=0 a=no
+A10 del empty dir ret=0 abort=0 e1=no
+A11 del dir+file ret=0 abort=0 d1=no d1\one=no
+A12 del dir,dir\one ret=124 abort=0 d1=no d1\one=no
+A13 del dir\one,dir ret=0 abort=0 d1=no d1\one=no
+A14 del dir\one,m ret=2 abort=0 d1\one=file:O
+A15 del m,dir ret=2 abort=0 d1=dir
+A16 del empty dir,m ret=2 abort=0 e1=dir
+A17 del empty entry ret=0 abort=0 a=file:A
+A18 del a,empty ret=0 abort=0 a=no
+A19 del dir,a FILESONLY ret=0 abort=0 d1=no a=no
+A20 ren a,m to x,y ret=114 abort=0 a=file:A x=no y=no
+A21 ren m,a to x,y ret=114 abort=0 a=file:A x=no y=no
+A22 copy a,m to e1 ret=2 abort=0 e1\a=no
+A23 copy m,a to e1 ret=2 abort=0 e1\a=no
+A24 copy a,b to e1 ret=0 abort=0 e1\a=file:A e1\b=file:B
+A25 del a,b ret=0 abort=0 a=no b=no
+A26 del a,a,b ret=2 abort=0 a=no b=file:B
+A27 del d1,d1\one,a ret=124 abort=0 d1=no d1\one=no a=file:A
+A28 del missing in dir ret=2 abort=0 d1\one=file:O
+A29 del missing dir ret=124 abort=0
+A30 del zd\m,a ret=124 abort=0 a=file:A
+A31 del a,d1\one,m ret=2 abort=0 a=file:A d1\one=file:O
+== B: SHFileOperation rename onto an existing target
+B01 ren a to x ret=0 abort=0 a=no x=file:A
+B02 ren a to b(file) ret=0 abort=0 a=no b=file:A
+B03 ren dir to x ret=0 abort=0 d1=no x=dir x\one=file:O
+B04 ren dir to e1(empty) ret=0 abort=0 d1=no e1\one=file:O
+B05 ren dir to d2(has two) ret=0 abort=0 d1=no d2\one=file:O d2\two=file:T
+B06 ren dir to d2(one+two) ret=0 abort=0 d1=no d2\one=file:O d2\two=file:T
+B07 ren a to d2(dir) ret=128 abort=0 a=file:A d2=dir
+B08 ren dir to b(file) ret=126 abort=0 d1=dir b=file:B
+B09 ren a to a ret=113 abort=0 a=file:A
+B10 ren dir into itself ret=115 abort=0 d1=dir
+B11 ren a to zz\new ret=115 abort=0 a=file:A
+B12 ren a to b COLLIDE ret=0 abort=0 a=no b=file:B b (2)=file:A
+B13 ren dir to d2 COLLIDE ret=0 abort=0 d1=no d2=dir d2 (2)=dir
+B14 ren a to x,y ret=0 abort=0 x=file:A y=no
+B15 ren a,b to x ret=114 abort=0 a=file:A b=file:B x=no
+B16 ren a to empty ret=115 abort=0 a=file:A
+B17 ren dir to itself ret=113 abort=0 d1=dir
+B18 ren a to x,y MULTIDEST ret=0 abort=0 a=no x=file:A y=no
+B19 ren a,b to x,y MULTIDEST ret=114 abort=0 a=file:A b=file:B x=no y=no
+B20 ren dir to e1 COLLIDE ret=0 abort=0 d1=no e1=dir e1 (2)=dir
+B21 ren a,b to x,y ret=114 abort=0 a=file:A b=file:B x=no y=no
+B22 ren a to x,y,z MULTIDEST ret=0 abort=0 a=no x=file:A y=no z=no
+B23 ren a to x(miss dir) ret=115 abort=0 a=file:A
+== C: SHGetFileInfo failure and output fields
+C01 empty flags0 ret=nonzero hIcon=null name=empty type=empty iIcon=kept attr=kept
+C02 empty ICON ret=nonzero hIcon=set name=empty type=empty iIcon=set attr=set
+C03 empty DISPLAY|TYPE ret=nonzero hIcon=null name=set type=set iIcon=kept attr=set
+C04 NULL flags0 ret=nonzero hIcon=null name=empty type=empty iIcon=kept attr=kept
+C05 miss flags0 ret=zero hIcon=kept name=kept type=kept iIcon=kept attr=kept
+C06 miss ICON ret=zero hIcon=kept name=kept type=kept iIcon=kept attr=kept
+C07 miss DISPLAY ret=zero hIcon=kept name=kept type=kept iIcon=kept attr=kept
+C08 miss TYPE ret=zero hIcon=kept name=kept type=kept iIcon=kept attr=kept
+C09 miss SYSICON|SMALL ret=zero hIcon=kept name=kept type=kept iIcon=kept attr=kept
+C10 miss ATTR ret=zero hIcon=kept name=kept type=kept iIcon=kept attr=kept
+C11 miss ATTR|USEFILE dir ret=nonzero hIcon=null name=empty type=empty iIcon=kept attr=set
+C12 miss EXE|USEFILE dir ret=nonzero exetype=1 hIcon=null name=empty type=empty iIcon=kept attr=kept
+C13 miss EXE ret=zero exetype=0 hIcon=kept name=kept type=kept iIcon=kept attr=kept
+C14 miss.exe EXE|USEFILE ret=nonzero exetype=1 hIcon=null name=empty type=empty iIcon=kept attr=kept
+C15 miss.exe EXE ret=zero exetype=0 hIcon=kept name=kept type=kept iIcon=kept attr=kept
+C16 miss.exe ATTR|USEFILE ret=nonzero hIcon=null name=empty type=empty iIcon=kept attr=set
+C17 miss in no dir flags0 ret=zero hIcon=kept name=kept type=kept iIcon=kept attr=kept
+C18 miss in no dir TYPE|ICON ret=zero hIcon=kept name=kept type=kept iIcon=kept attr=kept
+C19 file flags0 ret=nonzero hIcon=null name=empty type=empty iIcon=kept attr=kept
+C20 file ICON ret=nonzero hIcon=set name=empty type=empty iIcon=set attr=set
+C21 file TYPE|DISPLAY ret=nonzero hIcon=null name=set type=set iIcon=kept attr=set
+C22 file EXE ret=zero exetype=0 hIcon=kept name=kept type=kept iIcon=kept attr=kept
+C23 dir ATTR ret=nonzero hIcon=null name=empty type=empty iIcon=kept attr=set
+C24 dir ICON ret=nonzero hIcon=set name=empty type=empty iIcon=set attr=set
+C25 miss USEFILE|ICON ret=nonzero hIcon=set name=empty type=empty iIcon=set attr=set
+C26 file ATTR no USEFILE ret=nonzero hIcon=null name=empty type=empty iIcon=kept attr=set
+C27 file USEFILE|TYPE ret=nonzero hIcon=null name=empty type=set iIcon=kept attr=set
+C28 x.exe EXE ret=zero exetype=0 hIcon=kept name=kept type=kept iIcon=kept attr=kept
+C29 x.exe EXE|USEFILE ret=nonzero exetype=1 hIcon=null name=empty type=empty iIcon=kept attr=kept
+C30 miss ICON|TYPE|USEFILE ret=nonzero hIcon=set name=empty type=set iIcon=set attr=set
+C31 file DISPLAY ret=nonzero hIcon=null name=set type=empty iIcon=kept attr=set
+C32 file TYPE ret=nonzero hIcon=null name=empty type=set iIcon=kept attr=set
+C33 file SYSICON|SMALL ret=nonzero hIcon=null name=empty type=empty iIcon=set attr=set
+C34 file ICONLOCATION ret=nonzero hIcon=null name=empty type=empty iIcon=set attr=set
+C35 file USEFILE only ret=nonzero hIcon=null name=empty type=empty iIcon=kept attr=kept
+C36 file USE|DISPLAY ret=nonzero hIcon=null name=set type=empty iIcon=kept attr=set
+C37 miss ICONLOCATION ret=zero hIcon=kept name=kept type=kept iIcon=kept attr=kept
+C38 miss USEFILE only ret=nonzero hIcon=null name=empty type=empty iIcon=kept attr=kept
+C39 miss USE|SYSICON ret=nonzero hIcon=null name=empty type=empty iIcon=set attr=set
+C40 file ATTR|USE dir ret=nonzero hIcon=null name=empty type=empty iIcon=kept attr=set
+C41 miss DISPLAY|USE ret=nonzero hIcon=null name=set type=empty iIcon=kept attr=set

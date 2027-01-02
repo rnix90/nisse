@@ -1,0 +1,44 @@
+TVM_INSERTITEM: v5 insert cChildren 0, then one child: cChildren=0
+TVM_INSERTITEMW: v5 insert cChildren 0, then one child: cChildren=0
+TVM_INSERTITEM: v5 insert cChildren 1, child added and deleted: cChildren=1
+TVM_INSERTITEM: v5 insert cChildren 1, child deleted then another added: cChildren=1 then 1
+TVM_SETITEM: v5 explicit 2 with a child, then I_CHILDRENAUTO: cChildren=1, after delete=1
+TVM_SETITEM: v5 explicit 1, child deleted, then I_CHILDRENAUTO: cChildren=1
+TVM_SETITEM: v5 I_CHILDRENAUTO on a root with a child, then delete: cChildren=1, after delete=1
+TVM_SETITEM: v5 explicit 1 with a child, then I_CHILDRENAUTO: cChildren=1
+TVM_SETITEM: v5 I_CHILDRENAUTO on a childless root: cChildren=1, after a child=1, after delete=1
+TVM_SETITEMW: v5 I_CHILDRENAUTO on a childless root: cChildren=1, after a child=1
+TVM_SORTCHILDREN: v5 I_CHILDRENCALLBACK root without children: ret=0
+TVM_HITTEST: v5 root with child x=0: hit=root flags=0x10
+TVM_HITTEST: v5 root with child x=1: hit=root flags=0x10
+TVM_HITTEST: v5 root with child x=2: hit=root flags=0x10
+TVM_HITTEST: v5 root with child x=3: hit=root flags=0x10
+TVM_HITTEST: v5 root with child x=4: hit=root flags=0x10
+TVM_INSERTITEM: v6 insert cChildren 0, then one child: cChildren=0
+TVM_INSERTITEMW: v6 insert cChildren 0, then one child: cChildren=0
+TVM_INSERTITEM: v6 insert cChildren 1, child added and deleted: cChildren=1
+TVM_INSERTITEM: v6 insert cChildren 1, child deleted then another added: cChildren=1 then 1
+TVM_SETITEM: v6 explicit 2 with a child, then I_CHILDRENAUTO: cChildren=1, after delete=0
+TVM_SETITEM: v6 explicit 1, child deleted, then I_CHILDRENAUTO: cChildren=0
+TVM_SETITEM: v6 I_CHILDRENAUTO on a root with a child, then delete: cChildren=1, after delete=0
+TVM_SETITEM: v6 explicit 1 with a child, then I_CHILDRENAUTO: cChildren=1
+TVM_SETITEM: v6 I_CHILDRENAUTO on a childless root: cChildren=0, after a child=1, after delete=0
+TVM_SETITEMW: v6 I_CHILDRENAUTO on a childless root: cChildren=0, after a child=1
+TVM_SORTCHILDREN: v6 I_CHILDRENCALLBACK root without children: ret=0
+TVM_HITTEST: v6 root with child x=0: hit=root flags=0x8
+TVM_HITTEST: v6 root with child x=1: hit=root flags=0x8
+TVM_HITTEST: v6 root with child x=2: hit=root flags=0x8
+TVM_HITTEST: v6 root with child x=3: hit=root flags=0x10
+TVM_HITTEST: v6 root with child x=4: hit=root flags=0x10
+TVM_HITTEST: v6 callback root answers 0 x=0: hit=root flags=0x8
+TVM_HITTEST: v6 callback root answers 0 x=1: hit=root flags=0x8
+TVM_HITTEST: v6 callback root answers 0 x=2: hit=root flags=0x8
+TVM_HITTEST: v6 callback root answers 0 x=3: hit=root flags=0x8
+TVM_HITTEST: v6 callback root answers 0 x=4: hit=root flags=0x8
+TVM_GETITEM: v6 callback root answers 0: cChildren=0
+TVM_HITTEST: v6 callback root answers 1 x=0: hit=root flags=0x8
+TVM_HITTEST: v6 callback root answers 1 x=1: hit=root flags=0x8
+TVM_HITTEST: v6 callback root answers 1 x=2: hit=root flags=0x8
+TVM_HITTEST: v6 callback root answers 1 x=3: hit=root flags=0x10
+TVM_HITTEST: v6 callback root answers 1 x=4: hit=root flags=0x10
+TVM_GETITEM: v6 callback root answers 1: cChildren=1

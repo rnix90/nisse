@@ -1,0 +1,7 @@
+GdiplusStartup: st=0
+GdipFillRectangleI: clip, DIB deselected: st=0 a00=ffff0000 a44=00000000
+GetClipBox: DC after clipped fill to deselected DIB: ret=2 box=0,0,5,5
+GdipFillRectangleI: DC state after draw to deselected DIB: st=0 org=4,4
+SelectObject: DIB into a second DC: ok=1
+GdipFillRectangleI: DIB selected in a second DC: st=0 a00=ffff0000
+GdipGetImageGraphicsContext: 32bppCMYK: st=3

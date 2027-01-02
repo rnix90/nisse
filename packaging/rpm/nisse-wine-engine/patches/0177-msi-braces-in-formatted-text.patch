@@ -1,0 +1,296 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: msi: Braces and brackets in formatted text.
+
+A group in braces goes away when one of its values is empty, loses its braces when all have one, and stays as it is when it holds no value; double braces are removed.
+
+Test: probes/gaps/r8_msifmt.c, with the answers of Windows.
+---
+diff --git a/dlls/msi/format.c b/dlls/msi/format.c
+index 7dd6962..f5f8988 100644
+--- a/dlls/msi/format.c
++++ b/dlls/msi/format.c
+@@ -64,6 +64,7 @@ struct format
+     BOOL propfailed;
+     BOOL groupfailed;
+     int groups;
++    BOOL enclosed;
+ };
+ 
+ struct form_str
+@@ -580,19 +581,13 @@ static WCHAR *replace_stack_group( struct format *format, struct stack *values,
+     content->len = *oldsize;
+     content->type = FORMAT_LITERAL;
+ 
+-    if (!format->groupfailed && (*oldsize == 2 ||
++    if (!format->enclosed && !format->groupfailed && (*oldsize == 2 ||
+         (format->propfailed && !*nonprop)))
+     {
+         free(content);
+         return NULL;
+     }
+-    else if (format->deformatted[content->n + 1] == '{' &&
+-             format->deformatted[content->n + content->len - 2] == '}')
+-    {
+-        format->groupfailed = FALSE;
+-        content->len = 0;
+-    }
+-    else if (*propfound && !*nonprop &&
++    else if (*propfound && !*nonprop && !format->enclosed &&
+              !format->groupfailed && format->groups == 0)
+     {
+         content->n++;
+@@ -793,6 +788,28 @@ static DWORD deformat_string_internal(MSIPACKAGE *package, LPCWSTR ptr,
+ 
+     while ((type = format_lex(&format, &str)) != FORMAT_NULL)
+     {
++        if (type == FORMAT_LBRACE && format.groups)
++        {
++            /* a brace inside a group is text: the group ends at the first closing brace */
++            type = str->type = FORMAT_LITERAL;
++        }
++        else if (type == FORMAT_LBRACE && format.deformatted[format.n] == '{')
++        {
++            /* "{{" removes everything up to the next "}}"; without one both braces are text */
++            WCHAR *end = wcsstr(&format.deformatted[format.n], L"}}");
++
++            if (end)
++            {
++                format.n = str->n;
++                format_replace(&format, FALSE, FALSE, (int)(end + 2 - &format.deformatted[str->n]),
++                               type, NULL, 0);
++                free(str);
++                continue;
++            }
++            type = str->type = FORMAT_LITERAL;
++            format.enclosed = TRUE;
++        }
++
+         if (type == FORMAT_LBRACK || type == FORMAT_LBRACE ||
+             type == FORMAT_LITERAL || type == FORMAT_NUMBER ||
+             type == FORMAT_ESCAPE || type == FORMAT_PROPNULL)
+@@ -813,7 +830,7 @@ static DWORD deformat_string_internal(MSIPACKAGE *package, LPCWSTR ptr,
+         }
+         else if (type == FORMAT_RBRACK || type == FORMAT_RBRACE)
+         {
+-            if (type == FORMAT_RBRACE)
++            if (type == FORMAT_RBRACE && format.groups)
+                 format.groups--;
+ 
+             stack_push(stack, str);
+diff --git a/dlls/msi/tests/format.c b/dlls/msi/tests/format.c
+index 1cf2021..e5e42f1 100644
+--- a/dlls/msi/tests/format.c
++++ b/dlls/msi/tests/format.c
+@@ -733,10 +733,8 @@ static void test_formatrecord(void)
+     sz = sizeof buffer;
+     r = MsiFormatRecordA(0, hrec, buffer, &sz);
+     ok( r == ERROR_SUCCESS, "format failed\n");
+-    todo_wine{
+     ok( sz == 3, "size wrong,(%lu)\n",sz);
+     ok( 0 == strcmp(buffer," 12"), "wrong output (%s)\n",buffer);
+-    }
+ 
+     /* now put play games with escaping */
+     r = MsiRecordSetStringA(hrec, 0, "[1] [2] [\\3asdf]");
+@@ -934,11 +932,8 @@ static void test_formatrecord(void)
+     ok( r == ERROR_SUCCESS, "set string failed\n");
+     sz = sizeof buffer;
+     r = MsiFormatRecordA(0, hrec, buffer, &sz);
+-    todo_wine
+-    {
+-        ok( 0 == strcmp(buffer," {hoo}"), "wrong output\n");
+-        ok( sz == 6, "size wrong\n");
+-    }
++    ok( 0 == strcmp(buffer," {hoo}"), "wrong output\n");
++    ok( sz == 6, "size wrong\n");
+     ok( r == ERROR_SUCCESS, "format failed\n");
+ 
+     r = MsiRecordSetStringA(hrec, 0, "{{[1]} }");
+@@ -999,8 +994,8 @@ static void test_formatrecord(void)
+     ok( r == ERROR_SUCCESS, "set string failed\n");
+     sz = sizeof buffer;
+     r = MsiFormatRecordA(0, hrec, buffer, &sz);
+-    todo_wine ok( sz == 0, "size wrong\n");
+-    todo_wine ok( 0 == strcmp(buffer,""), "wrong output\n");
++    ok( sz == 0, "size wrong\n");
++    ok( 0 == strcmp(buffer,""), "wrong output\n");
+     ok( r == ERROR_SUCCESS, "format failed\n");
+ 
+     r = MsiRecordSetStringA(hrec, 0, "{{a b}}");
+@@ -1031,8 +1026,8 @@ static void test_formatrecord(void)
+     ok( r == ERROR_SUCCESS, "set string failed\n");
+     sz = sizeof buffer;
+     r = MsiFormatRecordA(0, hrec, buffer, &sz);
+-    todo_wine ok( sz == 8, "size wrong\n");
+-    todo_wine ok( 0 == strcmp(buffer," text }}"), "wrong output\n");
++    ok( sz == 8, "size wrong\n");
++    ok( 0 == strcmp(buffer," text }}"), "wrong output\n");
+     ok( r == ERROR_SUCCESS, "format failed\n");
+ 
+     r = MsiRecordSetStringA(hrec, 0, "{{ } { hidden ][ [ }}");
+@@ -1194,11 +1189,8 @@ static void test_formatrecord(void)
+     ok( r == ERROR_SUCCESS, "set string failed\n");
+     sz = sizeof buffer;
+     r = MsiFormatRecordA(0, hrec, buffer, &sz);
+-    todo_wine
+-    {
+-        ok( sz == 19, "size wrong\n");
+-        ok( 0 == strcmp(buffer,"01{2{3{4hoo56}7}8}9"), "wrong output\n");
+-    }
++    ok( sz == 19, "size wrong\n");
++    ok( 0 == strcmp(buffer,"01{2{3{4hoo56}7}8}9"), "wrong output\n");
+     ok( r == ERROR_SUCCESS, "format failed\n");
+ 
+     r = MsiRecordSetStringA(hrec, 0, "0{1{2[1]3}4");
+@@ -1207,11 +1199,8 @@ static void test_formatrecord(void)
+     ok( r == ERROR_SUCCESS, "set string failed\n");
+     sz = sizeof buffer;
+     r = MsiFormatRecordA(0, hrec, buffer, &sz);
+-    todo_wine
+-    {
+-        ok( sz == 9, "size wrong\n");
+-        ok( 0 == strcmp(buffer,"01{2hoo34"), "wrong output\n");
+-    }
++    ok( sz == 9, "size wrong\n");
++    ok( 0 == strcmp(buffer,"01{2hoo34"), "wrong output\n");
+     ok( r == ERROR_SUCCESS, "format failed\n");
+ 
+     r = MsiRecordSetStringA(hrec, 0, "0{1{2[1]3}4");
+@@ -1220,11 +1209,8 @@ static void test_formatrecord(void)
+     ok( r == ERROR_SUCCESS, "set string failed\n");
+     sz = sizeof buffer;
+     r = MsiFormatRecordA(0, hrec, buffer, &sz);
+-    todo_wine
+-    {
+-        ok( sz == 9, "size wrong\n");
+-        ok( 0 == strcmp(buffer,"01{2hoo34"), "wrong output\n");
+-    }
++    ok( sz == 9, "size wrong\n");
++    ok( 0 == strcmp(buffer,"01{2hoo34"), "wrong output\n");
+     ok( r == ERROR_SUCCESS, "format failed\n");
+ 
+     r = MsiRecordSetStringA(hrec, 0, "{[1.} [1]");
+@@ -1313,11 +1299,8 @@ static void test_formatrecord(void)
+     ok( r == ERROR_SUCCESS, "set string failed\n");
+     sz = sizeof buffer;
+     r = MsiFormatRecordA(0, hrec, buffer, &sz);
+-    todo_wine
+-    {
+-        ok( sz == 11, "size wrong\n");
+-        ok( 0 == strcmp(buffer,"hoo{{boo }}"), "wrong output\n");
+-    }
++    ok( sz == 11, "size wrong\n");
++    ok( 0 == strcmp(buffer,"hoo{{boo }}"), "wrong output\n");
+     ok( r == ERROR_SUCCESS, "format failed\n");
+ 
+     r = MsiRecordSetStringA(hrec, 0, "{[1{{boo}}]}");
+@@ -1326,11 +1309,8 @@ static void test_formatrecord(void)
+     ok( r == ERROR_SUCCESS, "set string failed\n");
+     sz = sizeof buffer;
+     r = MsiFormatRecordA(0, hrec, buffer, &sz);
+-    todo_wine
+-    {
+-        ok( sz == 12, "size wrong: got %lu, expected 12\n", sz);
+-        ok( 0 == strcmp(buffer,"{[1{{boo}}]}"), "wrong output: got %s, expected [1]\n", buffer);
+-    }
++    ok( sz == 12, "size wrong: got %lu, expected 12\n", sz);
++    ok( 0 == strcmp(buffer,"{[1{{boo}}]}"), "wrong output: got %s, expected [1]\n", buffer);
+     ok( r == ERROR_SUCCESS, "format failed\n");
+ 
+     r = MsiRecordSetStringA(hrec, 0, "{{[1]}");
+@@ -1357,11 +1337,8 @@ static void test_formatrecord(void)
+     ok( r == ERROR_SUCCESS, "set string failed\n");
+     sz = sizeof buffer;
+     r = MsiFormatRecordA(0, hrec, buffer, &sz);
+-    todo_wine
+-    {
+-        ok( sz == 14, "size wrong\n");
+-        ok( 0 == strcmp(buffer,"{[1{{b{o}o}}]}"), "wrong output %s\n",buffer);
+-    }
++    ok( sz == 14, "size wrong\n");
++    ok( 0 == strcmp(buffer,"{[1{{b{o}o}}]}"), "wrong output %s\n",buffer);
+     ok( r == ERROR_SUCCESS, "format failed\n");
+ 
+     r = MsiRecordSetStringA(hrec, 0, "{ {[1]}");
+@@ -1370,11 +1347,8 @@ static void test_formatrecord(void)
+     ok( r == ERROR_SUCCESS, "set string failed\n");
+     sz = sizeof buffer;
+     r = MsiFormatRecordA(0, hrec, buffer, &sz);
+-    todo_wine
+-    {
+-        ok( sz == 5, "size wrong\n");
+-        ok( 0 == strcmp(buffer," {hoo"), "wrong output %s\n",buffer);
+-    }
++    ok( sz == 5, "size wrong\n");
++    ok( 0 == strcmp(buffer," {hoo"), "wrong output %s\n",buffer);
+     ok( r == ERROR_SUCCESS, "format failed\n");
+ 
+     /* {} inside a substitution does strange things... */
+@@ -1596,22 +1570,16 @@ static void test_formatrecord(void)
+     ok( r == ERROR_SUCCESS, "set string failed\n");
+     r = MsiFormatRecordA(0, hrec, buffer, &sz);
+     ok( r == ERROR_SUCCESS, "format failed\n");
+-    todo_wine
+-    {
+-        ok( sz == 7, "size wrong(%lu)\n",sz);
+-        ok( 0 == strcmp(buffer,"hi{jk}}"), "wrong output (%s)\n",buffer);
+-    }
++    ok( sz == 7, "size wrong(%lu)\n",sz);
++    ok( 0 == strcmp(buffer,"hi{jk}}"), "wrong output (%s)\n",buffer);
+ 
+     sz = sizeof buffer;
+     r = MsiRecordSetStringA(hrec, 0, "{{def}hi{{jk}}}");
+     ok( r == ERROR_SUCCESS, "set string failed\n");
+     r = MsiFormatRecordA(0, hrec, buffer, &sz);
+     ok( r == ERROR_SUCCESS, "format failed\n");
+-    todo_wine
+-    {
+-        ok( sz == 1, "size wrong(%lu)\n",sz);
+-        ok( 0 == strcmp(buffer,"}"), "wrong output (%s)\n",buffer);
+-    }
++    ok( sz == 1, "size wrong(%lu)\n",sz);
++    ok( 0 == strcmp(buffer,"}"), "wrong output (%s)\n",buffer);
+ 
+     sz = sizeof buffer;
+     r = MsiRecordSetStringA(hrec, 0, "{{def}{jk}}");
+@@ -1658,11 +1626,8 @@ static void test_formatrecord(void)
+     ok( r == ERROR_SUCCESS, "set string failed\n");
+     r = MsiFormatRecordA(0, hrec, buffer, &sz);
+     ok( r == ERROR_SUCCESS, "format failed\n");
+-    todo_wine
+-    {
+-        ok( sz == 2, "size wrong(%lu)\n",sz);
+-        ok( 0 == strcmp(buffer,"}}"), "wrong output (%s)\n",buffer);
+-    }
++    ok( sz == 2, "size wrong(%lu)\n",sz);
++    ok( 0 == strcmp(buffer,"}}"), "wrong output (%s)\n",buffer);
+ 
+     sz = sizeof buffer;
+     MsiRecordSetInteger(hrec, 1, 100);
+@@ -2199,22 +2164,16 @@ static void test_formatrecord_package(void)
+     MsiRecordSetStringA(hrec, 0, "{abc{d[one]ef}"); /* missing final brace */
+     r = MsiFormatRecordA(package, hrec, buffer, &sz);
+     ok( r == ERROR_SUCCESS, "format failed\n");
+-    todo_wine
+-    {
+-        ok( sz == 14, "size wrong(%lu)\n",sz);
+-        ok( 0 == strcmp(buffer,"abc{dmercuryef"), "wrong output (%s)\n",buffer);
+-    }
++    ok( sz == 14, "size wrong(%lu)\n",sz);
++    ok( 0 == strcmp(buffer,"abc{dmercuryef"), "wrong output (%s)\n",buffer);
+ 
+     MsiSetPropertyA(package, "one", "mercury");
+     sz = sizeof buffer;
+     MsiRecordSetStringA(hrec, 0, "{abc{d[one]ef}}");
+     r = MsiFormatRecordA(package, hrec, buffer, &sz);
+     ok( r == ERROR_SUCCESS, "format failed\n");
+-    todo_wine
+-    {
+-        ok( sz == 15, "size wrong(%lu)\n",sz);
+-        ok( 0 == strcmp(buffer,"abc{dmercuryef}"), "wrong output (%s)\n",buffer);
+-    }
++    ok( sz == 15, "size wrong(%lu)\n",sz);
++    ok( 0 == strcmp(buffer,"abc{dmercuryef}"), "wrong output (%s)\n",buffer);
+ 
+     MsiSetPropertyA(package, "one", "mercury");
+     sz = sizeof buffer;

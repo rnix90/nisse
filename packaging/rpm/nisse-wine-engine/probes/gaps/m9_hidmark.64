@@ -1,0 +1,20 @@
+SetFileAttributes: file 1:1 1 80:1 0
+SetFileAttributes: file 2:1 2 80:1 0
+SetFileAttributes: file 3:1 3 80:1 0
+SetFileAttributes: file 4:1 4 80:1 0
+SetFileAttributes: file 7:1 7 80:1 0
+SetFileAttributes: file 1:1 1 3:1 3 80:1 0
+SetFileAttributes: file 3:1 3 1:1 1 80:1 0
+SetFileAttributes: file 3:1 3 2:1 2 80:1 0
+SetFileAttributes: file 2:1 2 3:1 3 1:1 1
+SetFileAttributes: file 1:1 1 2:1 2 3:1 3
+SetFileAttributes: file 23:1 3 80:1 0
+SetFileAttributes: file 5:1 5 4:1 4 6:1 6
+SetFileAttributes: file 3:1 3 3:1 3 80:1 0
+CreateFile: new with 1: 1 1
+CreateFile: new with 2: 1 2
+CreateFile: new with 3: 1 3
+CreateFile: new with 7: 1 7
+SetFileInformationByHandle: 3, access 0: 1 3
+SetFileInformationByHandle: 3, access 1: 1 3
+end

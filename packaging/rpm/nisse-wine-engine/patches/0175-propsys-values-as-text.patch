@@ -1,0 +1,1159 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: propsys: Property values as text and as numbers.
+
+Dates, numbers, ids and lists are written as Windows writes them, a failed conversion leaves 0 or an empty value, and the types a VARIANT cannot hold are refused. Not done: text to a date, and the text of binary data.
+
+Test: probes/gaps/r8_propsys.c, probes/gaps/r8_propsys_b.c, probes/gaps/m8_pvar.c, probes/gaps/m9_inf.c, with the answers of Windows.
+---
+diff --git a/dlls/propsys/propvar.c b/dlls/propsys/propvar.c
+index 900f728..eaf0238 100644
+--- a/dlls/propsys/propvar.c
++++ b/dlls/propsys/propvar.c
+@@ -46,15 +46,17 @@ static HRESULT VARIANT_ValidateType(VARTYPE vt)
+ 
+     vt &= VT_TYPEMASK;
+ 
+-    if (!(vtExtra & (VT_VECTOR | VT_RESERVED)))
++    /* An array of references is not a type at all. */
++    if ((vtExtra & (VT_ARRAY | VT_BYREF)) == (VT_ARRAY | VT_BYREF))
++        return TYPE_E_TYPEMISMATCH;
++    if (vtExtra & (VT_VECTOR | VT_RESERVED))
++        return DISP_E_BADVARTYPE;
++    if (vt < VT_VOID || vt == VT_RECORD)
+     {
+-        if (vt < VT_VOID || vt == VT_RECORD || vt == VT_CLSID)
+-        {
+-            if ((vtExtra & (VT_BYREF | VT_ARRAY)) && vt <= VT_NULL)
+-                return DISP_E_BADVARTYPE;
+-            if (vt != (VARTYPE)15)
+-                return S_OK;
+-        }
++        if ((vtExtra & (VT_BYREF | VT_ARRAY)) && vt <= VT_NULL)
++            return DISP_E_BADVARTYPE;
++        if (vt != (VARTYPE)15)
++            return S_OK;
+     }
+ 
+     return DISP_E_BADVARTYPE;
+@@ -175,19 +177,23 @@ static HRESULT propvar_get_text(REFPROPVARIANT pv, const WCHAR **text, WCHAR **c
+     return DISP_E_TYPEMISMATCH;
+ }
+ 
+-/* Parses a whole string as an integer: an optional sign, then decimal, 0x
+-   hex or 0 octal digits. The sign is kept as written, so "-0" is negative.
+-   Spaces anywhere, other text, an empty string and a magnitude beyond 64 bits
+-   fail with TYPE_E_TYPEMISMATCH. */
+-static HRESULT propvar_parse_int(const WCHAR *s, BOOL *neg, ULONGLONG *mag)
++/* Parses a whole string as an integer: white space, an optional sign, then
++   decimal, 0x hex (only when hex is TRUE) or 0 octal digits. The sign is kept
++   as written, so "-0" is negative. Other text, white space after the digits,
++   an empty string and a magnitude beyond 64 bits fail with TYPE_E_TYPEMISMATCH. */
++static HRESULT propvar_parse_int(const WCHAR *s, BOOL hex, BOOL *neg, ULONGLONG *mag)
+ {
+     WCHAR *end;
+ 
++    while (iswspace(*s))
++        s++;
+     *neg = *s == '-';
+     if (*s == '-' || *s == '+')
+         s++;
+     if (*s < '0' || *s > '9')
+         return TYPE_E_TYPEMISMATCH;
++    if (!hex && *s == '0' && (s[1] == 'x' || s[1] == 'X'))
++        return TYPE_E_TYPEMISMATCH;
+ 
+     errno = 0;
+     *mag = wcstoull(s, &end, 0);
+@@ -256,7 +262,7 @@ static HRESULT propvar_round(double d, BOOL *neg, ULONGLONG *mag)
+    unsigned target, or beyond the signed 64-bit range, fails with
+    TYPE_E_TYPEMISMATCH. */
+ static HRESULT PROPVAR_ConvertNumber(REFPROPVARIANT propvarIn, int dest_bits,
+-                                     BOOL dest_signed, LONGLONG *res)
++                                     BOOL dest_signed, BOOL hex, LONGLONG *res)
+ {
+     PROPVARIANT tmp;
+     const PROPVARIANT *pv;
+@@ -291,7 +297,7 @@ static HRESULT PROPVAR_ConvertNumber(REFPROPVARIANT propvarIn, int dest_bits,
+         hr = propvar_get_text(pv, &text, &copy);
+         if (SUCCEEDED(hr))
+         {
+-            hr = propvar_parse_int(text, &neg, &mag);
++            hr = propvar_parse_int(text, hex, &neg, &mag);
+             HeapFree(GetProcessHeap(), 0, copy);
+         }
+         if (FAILED(hr))
+@@ -378,8 +384,8 @@ HRESULT WINAPI PropVariantToInt16(REFPROPVARIANT propvarIn, SHORT *ret)
+ 
+     TRACE("%p,%p\n", propvarIn, ret);
+ 
+-    hr = PROPVAR_ConvertNumber(propvarIn, 16, TRUE, &res);
+-    if (SUCCEEDED(hr)) *ret = (SHORT)res;
++    hr = PROPVAR_ConvertNumber(propvarIn, 16, TRUE, TRUE, &res);
++    *ret = SUCCEEDED(hr) ? (SHORT)res : 0;
+     return hr;
+ }
+ 
+@@ -390,8 +396,8 @@ HRESULT WINAPI PropVariantToInt32(REFPROPVARIANT propvarIn, LONG *ret)
+ 
+     TRACE("%p,%p\n", propvarIn, ret);
+ 
+-    hr = PROPVAR_ConvertNumber(propvarIn, 32, TRUE, &res);
+-    if (SUCCEEDED(hr)) *ret = (LONG)res;
++    hr = PROPVAR_ConvertNumber(propvarIn, 32, TRUE, TRUE, &res);
++    *ret = SUCCEEDED(hr) ? (LONG)res : 0;
+     return hr;
+ }
+ 
+@@ -402,8 +408,8 @@ HRESULT WINAPI PropVariantToInt64(REFPROPVARIANT propvarIn, LONGLONG *ret)
+ 
+     TRACE("%p,%p\n", propvarIn, ret);
+ 
+-    hr = PROPVAR_ConvertNumber(propvarIn, 64, TRUE, &res);
+-    if (SUCCEEDED(hr)) *ret = res;
++    hr = PROPVAR_ConvertNumber(propvarIn, 64, TRUE, TRUE, &res);
++    *ret = SUCCEEDED(hr) ? res : 0;
+     return hr;
+ }
+ 
+@@ -414,8 +420,8 @@ HRESULT WINAPI PropVariantToUInt16(REFPROPVARIANT propvarIn, USHORT *ret)
+ 
+     TRACE("%p,%p\n", propvarIn, ret);
+ 
+-    hr = PROPVAR_ConvertNumber(propvarIn, 16, FALSE, &res);
+-    if (SUCCEEDED(hr)) *ret = (USHORT)res;
++    hr = PROPVAR_ConvertNumber(propvarIn, 16, FALSE, TRUE, &res);
++    *ret = SUCCEEDED(hr) ? (USHORT)res : 0;
+     return hr;
+ }
+ 
+@@ -426,8 +432,8 @@ HRESULT WINAPI PropVariantToUInt32(REFPROPVARIANT propvarIn, ULONG *ret)
+ 
+     TRACE("%p,%p\n", propvarIn, ret);
+ 
+-    hr = PROPVAR_ConvertNumber(propvarIn, 32, FALSE, &res);
+-    if (SUCCEEDED(hr)) *ret = (ULONG)res;
++    hr = PROPVAR_ConvertNumber(propvarIn, 32, FALSE, TRUE, &res);
++    *ret = SUCCEEDED(hr) ? (ULONG)res : 0;
+     return hr;
+ }
+ 
+@@ -440,7 +446,7 @@ ULONG WINAPI PropVariantToUInt32WithDefault(REFPROPVARIANT propvarIn, ULONG ulDe
+ 
+     if (propvarIn->vt == VT_EMPTY)
+         return ulDefault;
+-    hr = PROPVAR_ConvertNumber(propvarIn, 32, FALSE, &res);
++    hr = PROPVAR_ConvertNumber(propvarIn, 32, FALSE, TRUE, &res);
+     if (SUCCEEDED(hr))
+         return (ULONG)res;
+ 
+@@ -454,8 +460,8 @@ HRESULT WINAPI PropVariantToUInt64(REFPROPVARIANT propvarIn, ULONGLONG *ret)
+ 
+     TRACE("%p,%p\n", propvarIn, ret);
+ 
+-    hr = PROPVAR_ConvertNumber(propvarIn, 64, FALSE, &res);
+-    if (SUCCEEDED(hr)) *ret = (ULONGLONG)res;
++    hr = PROPVAR_ConvertNumber(propvarIn, 64, FALSE, TRUE, &res);
++    *ret = SUCCEEDED(hr) ? (ULONGLONG)res : 0;
+     return hr;
+ }
+ 
+@@ -685,7 +691,10 @@ HRESULT WINAPI PropVariantToBSTR(REFPROPVARIANT propvar, BSTR *bstr)
+             propvar, propvar ? propvar->vt : 0, bstr);
+ 
+     if (FAILED(hr = PropVariantToStringAlloc(propvar, &str)))
++    {
++        *bstr = NULL;
+         return hr;
++    }
+ 
+     *bstr = SysAllocString(str);
+     CoTaskMemFree(str);
+@@ -802,14 +811,212 @@ static HRESULT string_alloc_from_int(const PROPVARIANT *var, WCHAR **ret)
+     return S_OK;
+ }
+ 
++/* Copies text into a new string for the caller to free with CoTaskMemFree. */
++static HRESULT propvar_alloc_text(const WCHAR *text, WCHAR **ret)
++{
++    *ret = CoTaskMemAlloc((lstrlenW(text) + 1) * sizeof(WCHAR));
++    if (!*ret)
++        return E_OUTOFMEMORY;
++    lstrcpyW(*ret, text);
++    return S_OK;
++}
++
++/* Formats a time as yyyy/mm/dd:hh:mm:ss.mmm. */
++static HRESULT propvar_time_text(const SYSTEMTIME *st, WCHAR **ret)
++{
++    WCHAR buf[64];
++
++    swprintf(buf, ARRAY_SIZE(buf), L"%04d/%02d/%02d:%02d:%02d:%02d.%03d", st->wYear, st->wMonth,
++             st->wDay, st->wHour, st->wMinute, st->wSecond, st->wMilliseconds);
++    return propvar_alloc_text(buf, ret);
++}
++
++/* Formats a real number with 15 significant digits when they read back to the
++   same value, and with 18 otherwise. A NaN is -1.#IND for the indefinite NaN. */
++static HRESULT propvar_real_text(double d, WCHAR **ret)
++{
++    WCHAR buf[64];
++    ULONGLONG bits;
++    BSTR text;
++    HRESULT hr;
++
++    if (isnan(d))
++    {
++        memcpy(&bits, &d, sizeof(bits));
++        swprintf(buf, ARRAY_SIZE(buf), L"%s1.#%s", bits >> 63 ? L"-" : L"",
++                 bits == 0xfff8000000000000ULL ? L"IND" : bits & 0x0008000000000000ULL ? L"QNAN" : L"SNAN");
++        return propvar_alloc_text(buf, ret);
++    }
++    if (isinf(d))
++    {
++        /* 32-bit Windows writes an infinity in the old way */
++#ifdef _WIN64
++        return propvar_alloc_text(d < 0 ? L"-inf" : L"inf", ret);
++#else
++        return propvar_alloc_text(d < 0 ? L"-1.#INF" : L"1.#INF", ret);
++#endif
++    }
++    if (FAILED(hr = VarBstrFromR8(d, LOCALE_USER_DEFAULT, 0, &text)))
++        return hr;
++    if (wcstod(text, NULL) == d)
++        lstrcpynW(buf, text, ARRAY_SIZE(buf));
++    else
++    {
++        WCHAR *e;
++
++        /* an exponent has at least three digits */
++        swprintf(buf, ARRAY_SIZE(buf), L"%.18g", d);
++        if ((e = wcschr(buf, 'e')) && lstrlenW(e) == 4)
++        {
++            memmove(e + 3, e + 2, 3 * sizeof(WCHAR));
++            e[2] = '0';
++        }
++    }
++    SysFreeString(text);
++    return propvar_alloc_text(buf, ret);
++}
++
++/* Formats a DATE: the whole days are counted from the day itself, and the
++   fraction of a day, taken as an absolute value, is rounded to whole seconds. */
++static HRESULT propvar_date_text(double d, WCHAR **ret)
++{
++    SYSTEMTIME st;
++    double days, frac;
++    ULONG secs;
++
++    frac = modf(d, &days);
++    secs = (ULONG)(fabs(frac) * 86400.0 + 0.5);
++    if (secs >= 86400)
++    {
++        secs -= 86400;
++        days += 1;
++    }
++    /* a time before 1601 is out of the range of a FILETIME, and has no text */
++    if (!VariantTimeToSystemTime(days, &st) || st.wYear < 1601)
++        return E_FAIL;
++    st.wHour = secs / 3600;
++    st.wMinute = secs / 60 % 60;
++    st.wSecond = secs % 60;
++    st.wMilliseconds = 0;
++    return propvar_time_text(&st, ret);
++}
++
++static HRESULT propvar_filetime_text(const FILETIME *ft, WCHAR **ret)
++{
++    SYSTEMTIME st;
++
++    if (!FileTimeToSystemTime(ft, &st))
++        return E_FAIL;
++    return propvar_time_text(&st, ret);
++}
++
++/* Joins the text of the elements of a vector with "; ". The elements have the
++   text of their own type, and CLSID and ERROR elements have none. */
++static HRESULT propvar_vector_text(REFPROPVARIANT propvar, WCHAR **ret)
++{
++    VARTYPE et = propvar->vt & VT_TYPEMASK;
++    const BYTE *elems = (const BYTE *)propvar->caub.pElems;
++    ULONG i, count = propvar->caub.cElems;
++    SIZE_T size, total = 0, pos = 0;
++    WCHAR **strs, *res;
++    HRESULT hr;
++
++    switch (et)
++    {
++    case VT_I1:
++    case VT_UI1:
++        size = 1;
++        break;
++    case VT_I2:
++    case VT_UI2:
++    case VT_BOOL:
++        size = 2;
++        break;
++    case VT_I4:
++    case VT_UI4:
++    case VT_R4:
++        size = 4;
++        break;
++    case VT_I8:
++    case VT_UI8:
++    case VT_R8:
++    case VT_DATE:
++        size = 8;
++        break;
++    case VT_FILETIME:
++        size = sizeof(FILETIME);
++        break;
++    case VT_BSTR:
++    case VT_LPWSTR:
++    case VT_LPSTR:
++        size = sizeof(WCHAR *);
++        break;
++    default:
++        *ret = NULL;
++        return TYPE_E_TYPEMISMATCH;
++    }
++
++    if (!(strs = CoTaskMemAlloc(count * sizeof(*strs) + 1)))
++        return E_OUTOFMEMORY;
++    for (i = 0; i < count; i++)
++    {
++        PROPVARIANT elem;
++
++        memset(&elem, 0, sizeof(elem));
++        elem.vt = et;
++        memcpy((char *)&elem + 8, elems + i * size, size);
++        if (FAILED(hr = PropVariantToStringAlloc(&elem, &strs[i])))
++        {
++            while (i--)
++                CoTaskMemFree(strs[i]);
++            CoTaskMemFree(strs);
++            *ret = NULL;
++            return hr;
++        }
++        total += (strs[i] ? lstrlenW(strs[i]) : 0) + (i ? 2 : 0);
++    }
++
++    if (!(res = CoTaskMemAlloc((total + 1) * sizeof(WCHAR))))
++    {
++        for (i = 0; i < count; i++)
++            CoTaskMemFree(strs[i]);
++        CoTaskMemFree(strs);
++        *ret = NULL;
++        return E_OUTOFMEMORY;
++    }
++    for (i = 0; i < count; i++)
++    {
++        if (i)
++        {
++            lstrcpyW(res + pos, L"; ");
++            pos += 2;
++        }
++        if (strs[i])
++        {
++            lstrcpyW(res + pos, strs[i]);
++            pos += lstrlenW(strs[i]);
++        }
++        CoTaskMemFree(strs[i]);
++    }
++    res[pos] = 0;
++    CoTaskMemFree(strs);
++    *ret = res;
++    return S_OK;
++}
++
+ HRESULT WINAPI PropVariantToStringAlloc(REFPROPVARIANT propvarIn, WCHAR **ret)
+ {
+     WCHAR *res = NULL;
+     HRESULT hr = S_OK;
++    const PROPVARIANT *pv;
++    PROPVARIANT tmp;
+ 
+     TRACE("%p,%p semi-stub\n", propvarIn, ret);
+ 
+-    switch(propvarIn->vt)
++    /* A reference is converted as the value it points to. */
++    pv = propvar_resolve_ref(propvarIn, &tmp);
++
++    switch(pv->vt)
+     {
+         case VT_EMPTY:
+         case VT_NULL:
+@@ -818,36 +1025,36 @@ HRESULT WINAPI PropVariantToStringAlloc(REFPROPVARIANT propvarIn, WCHAR **ret)
+             break;
+ 
+         case VT_LPSTR:
+-            if(propvarIn->pszVal)
++            if(pv->pszVal)
+             {
+                 DWORD len;
+ 
+-                len = MultiByteToWideChar(CP_ACP, 0, propvarIn->pszVal, -1, NULL, 0);
++                len = MultiByteToWideChar(CP_ACP, 0, pv->pszVal, -1, NULL, 0);
+                 res = CoTaskMemAlloc(len*sizeof(WCHAR));
+                 if(!res)
+                     return E_OUTOFMEMORY;
+ 
+-                MultiByteToWideChar(CP_ACP, 0, propvarIn->pszVal, -1, res, len);
++                MultiByteToWideChar(CP_ACP, 0, pv->pszVal, -1, res, len);
+             }
+             break;
+ 
+         case VT_LPWSTR:
+         case VT_BSTR:
+-            if (propvarIn->pwszVal)
++            if (pv->pwszVal)
+             {
+-                DWORD size = (lstrlenW(propvarIn->pwszVal) + 1) * sizeof(WCHAR);
++                DWORD size = (lstrlenW(pv->pwszVal) + 1) * sizeof(WCHAR);
+                 res = CoTaskMemAlloc(size);
+                 if(!res) return E_OUTOFMEMORY;
+-                memcpy(res, propvarIn->pwszVal, size);
++                memcpy(res, pv->pwszVal, size);
+             }
+             break;
+ 
+         case VT_CLSID:
+-            if (propvarIn->puuid)
++            if (pv->puuid)
+             {
+                 if (!(res = CoTaskMemAlloc((GUID_STR_LEN + 1) * sizeof(WCHAR))))
+                     return E_OUTOFMEMORY;
+-                StringFromGUID2(propvarIn->puuid, res, GUID_STR_LEN + 1);
++                StringFromGUID2(pv->puuid, res, GUID_STR_LEN + 1);
+             }
+             break;
+ 
+@@ -859,12 +1066,50 @@ HRESULT WINAPI PropVariantToStringAlloc(REFPROPVARIANT propvarIn, WCHAR **ret)
+         case VT_UI2:
+         case VT_UI4:
+         case VT_UI8:
+-            hr = string_alloc_from_int(propvarIn, &res);
++            hr = string_alloc_from_int(pv, &res);
++            break;
++
++        case VT_BOOL:
++        {
++            /* A BOOL is its signed 16-bit number. */
++            PROPVARIANT num;
++
++            memset(&num, 0, sizeof(num));
++            num.vt = VT_I2;
++            num.iVal = pv->boolVal;
++            hr = string_alloc_from_int(&num, &res);
++            break;
++        }
++
++        case VT_R4:
++            hr = propvar_real_text(pv->fltVal, &res);
++            break;
++
++        case VT_R8:
++            hr = propvar_real_text(pv->dblVal, &res);
++            break;
++
++        case VT_DATE:
++            hr = propvar_date_text(pv->date, &res);
++            break;
++
++        case VT_FILETIME:
++            hr = propvar_filetime_text(&pv->filetime, &res);
++            break;
++
++        case VT_BYREF | VT_DATE:
++        case VT_BYREF | VT_ERROR:
++            hr = E_INVALIDARG;
+             break;
+ 
+         default:
+-            FIXME("Unsupported conversion (%d)\n", propvarIn->vt);
+-            hr = E_FAIL;
++            if (pv->vt & VT_VECTOR)
++                hr = propvar_vector_text(pv, &res);
++            else
++            {
++                FIXME("Unsupported conversion (%d)\n", pv->vt);
++                hr = TYPE_E_TYPEMISMATCH;
++            }
+             break;
+     }
+ 
+@@ -940,11 +1185,30 @@ HRESULT WINAPI VariantToString(REFVARIANT var, PWSTR ret, UINT cch)
+     return S_OK;
+ }
+ 
+-/******************************************************************
+- *  PropVariantChangeType   (PROPSYS.@)
+- */
+-HRESULT WINAPI PropVariantChangeType(PROPVARIANT *ppropvarDest, REFPROPVARIANT propvarSrc,
+-                                     PROPVAR_CHANGE_FLAGS flags, VARTYPE vt)
++/* The all-ones pattern of an integer type, which an overflow leaves behind. */
++static ULONGLONG propvar_int_mask(VARTYPE vt)
++{
++    switch (vt)
++    {
++    case VT_I1:
++    case VT_UI1:
++        return 0xff;
++    case VT_I2:
++    case VT_UI2:
++        return 0xffff;
++    case VT_I4:
++    case VT_UI4:
++        return 0xffffffff;
++    case VT_I8:
++    case VT_UI8:
++        return ~(ULONGLONG)0;
++    default:
++        return 0;
++    }
++}
++
++static HRESULT propvar_change_type(PROPVARIANT *ppropvarDest, REFPROPVARIANT propvarSrc,
++                                   PROPVAR_CHANGE_FLAGS flags, VARTYPE vt)
+ {
+     HRESULT hr;
+ 
+@@ -962,91 +1226,114 @@ HRESULT WINAPI PropVariantChangeType(PROPVARIANT *ppropvarDest, REFPROPVARIANT p
+     {
+         LONGLONG res;
+ 
+-        hr = PROPVAR_ConvertNumber(propvarSrc, 8, TRUE, &res);
++        hr = PROPVAR_ConvertNumber(propvarSrc, 8, TRUE, !(flags & PVCHF_NOHEXSTRING), &res);
+         if (SUCCEEDED(hr))
+         {
+-            ppropvarDest->vt = VT_I1;
++            ppropvarDest->hVal.QuadPart = 0;
+             ppropvarDest->cVal = (char)res;
++            ppropvarDest->vt = VT_I1;
+         }
+         return hr;
+     }
+-
+     case VT_UI1:
+     {
+         LONGLONG res;
+ 
+-        hr = PROPVAR_ConvertNumber(propvarSrc, 8, FALSE, &res);
++        hr = PROPVAR_ConvertNumber(propvarSrc, 8, FALSE, !(flags & PVCHF_NOHEXSTRING), &res);
+         if (SUCCEEDED(hr))
+         {
+-            ppropvarDest->vt = VT_UI1;
++            ppropvarDest->hVal.QuadPart = 0;
+             ppropvarDest->bVal = (UCHAR)res;
++            ppropvarDest->vt = VT_UI1;
+         }
+         return hr;
+     }
+-
+     case VT_I2:
+     {
+-        SHORT res;
+-        hr = PropVariantToInt16(propvarSrc, &res);
++        LONGLONG res;
++
++        hr = PROPVAR_ConvertNumber(propvarSrc, 16, TRUE, !(flags & PVCHF_NOHEXSTRING), &res);
+         if (SUCCEEDED(hr))
+         {
++            ppropvarDest->hVal.QuadPart = 0;
++            ppropvarDest->iVal = (SHORT)res;
+             ppropvarDest->vt = VT_I2;
+-            ppropvarDest->iVal = res;
+         }
+         return hr;
+     }
+     case VT_UI2:
+     {
+-        USHORT res;
+-        hr = PropVariantToUInt16(propvarSrc, &res);
++        LONGLONG res;
++
++        hr = PROPVAR_ConvertNumber(propvarSrc, 16, FALSE, !(flags & PVCHF_NOHEXSTRING), &res);
+         if (SUCCEEDED(hr))
+         {
++            ppropvarDest->hVal.QuadPart = 0;
++            ppropvarDest->uiVal = (USHORT)res;
+             ppropvarDest->vt = VT_UI2;
+-            ppropvarDest->uiVal = res;
+         }
+         return hr;
+     }
+     case VT_I4:
+     {
+-        LONG res;
+-        hr = PropVariantToInt32(propvarSrc, &res);
++        LONGLONG res;
++
++        hr = PROPVAR_ConvertNumber(propvarSrc, 32, TRUE, !(flags & PVCHF_NOHEXSTRING), &res);
+         if (SUCCEEDED(hr))
+         {
++            ppropvarDest->hVal.QuadPart = 0;
++            ppropvarDest->lVal = (LONG)res;
+             ppropvarDest->vt = VT_I4;
+-            ppropvarDest->lVal = res;
+         }
+         return hr;
+     }
+     case VT_UI4:
+     {
+-        ULONG res;
+-        hr = PropVariantToUInt32(propvarSrc, &res);
++        LONGLONG res;
++
++        hr = PROPVAR_ConvertNumber(propvarSrc, 32, FALSE, !(flags & PVCHF_NOHEXSTRING), &res);
+         if (SUCCEEDED(hr))
+         {
++            ppropvarDest->hVal.QuadPart = 0;
++            ppropvarDest->ulVal = (ULONG)res;
+             ppropvarDest->vt = VT_UI4;
+-            ppropvarDest->ulVal = res;
+         }
+         return hr;
+     }
+     case VT_I8:
+     {
+         LONGLONG res;
+-        hr = PropVariantToInt64(propvarSrc, &res);
++
++        hr = PROPVAR_ConvertNumber(propvarSrc, 64, TRUE, !(flags & PVCHF_NOHEXSTRING), &res);
+         if (SUCCEEDED(hr))
+         {
++            ppropvarDest->hVal.QuadPart = (LONGLONG)res;
+             ppropvarDest->vt = VT_I8;
+-            ppropvarDest->hVal.QuadPart = res;
+         }
+         return hr;
+     }
+     case VT_UI8:
+     {
+-        ULONGLONG res;
+-        hr = PropVariantToUInt64(propvarSrc, &res);
++        LONGLONG res;
++
++        hr = PROPVAR_ConvertNumber(propvarSrc, 64, FALSE, !(flags & PVCHF_NOHEXSTRING), &res);
+         if (SUCCEEDED(hr))
+         {
++            ppropvarDest->uhVal.QuadPart = (ULONGLONG)res;
+             ppropvarDest->vt = VT_UI8;
+-            ppropvarDest->uhVal.QuadPart = res;
++        }
++        return hr;
++    }
++    case VT_BOOL:
++    {
++        BOOL b;
++
++        hr = PropVariantToBoolean(propvarSrc, &b);
++        if (SUCCEEDED(hr))
++        {
++            ppropvarDest->hVal.QuadPart = 0;
++            ppropvarDest->boolVal = b ? VARIANT_TRUE : VARIANT_FALSE;
++            ppropvarDest->vt = VT_BOOL;
+         }
+         return hr;
+     }
+@@ -1113,6 +1400,29 @@ HRESULT WINAPI PropVariantChangeType(PROPVARIANT *ppropvarDest, REFPROPVARIANT p
+         return E_FAIL;
+     }
+ }
++
++/******************************************************************
++ *  PropVariantChangeType   (PROPSYS.@)
++ */
++HRESULT WINAPI PropVariantChangeType(PROPVARIANT *ppropvarDest, REFPROPVARIANT propvarSrc,
++                                     PROPVAR_CHANGE_FLAGS flags, VARTYPE vt)
++{
++    HRESULT hr;
++
++    TRACE("(%p, %p, %d, %d, %d)\n", ppropvarDest, propvarSrc, propvarSrc->vt, flags, vt);
++
++    hr = propvar_change_type(ppropvarDest, propvarSrc, flags, vt);
++    if (FAILED(hr))
++    {
++        /* A failed conversion leaves VT_EMPTY; an integer overflow leaves the
++           all-ones pattern of the target. */
++        ppropvarDest->vt = VT_EMPTY;
++        ppropvarDest->hVal.QuadPart = hr == HRESULT_FROM_WIN32(ERROR_ARITHMETIC_OVERFLOW)
++                                      ? propvar_int_mask(vt) : 0;
++    }
++    return hr;
++}
++
+ HRESULT WINAPI InitPropVariantFromGUIDAsString(REFGUID guid, PROPVARIANT *ppropvar)
+ {
+     TRACE("(%p %p)\n", guid, ppropvar);
+@@ -1429,6 +1739,7 @@ HRESULT WINAPI InitVariantFromBuffer(const VOID *pv, UINT cb, VARIANT *pvar)
+ }
+ 
+ static HRESULT conv_filetime_to_date(const void *src, void *dst);
++static HRESULT propvar_filetime_to_date(const void *src, void *dst);
+ 
+ HRESULT WINAPI InitVariantFromFileTime(const FILETIME *ft, VARIANT *var)
+ {
+@@ -1786,6 +2097,35 @@ INT WINAPI VariantCompare(const VARIANT *var1, const VARIANT *var2)
+     return 0;
+ }
+ 
++static HRESULT propvar_vector_to_variant(const PROPVARIANT *propvar, VARIANT *var);
++
++/* Makes unk an IStream holding a copy of the bytes of blob, at its start: what a VT_BLOB
++ * becomes in a VARIANT. */
++static HRESULT propvar_blob_to_stream(const BLOB *blob, IUnknown **unk)
++{
++    LARGE_INTEGER zero;
++    IStream *stream;
++    HRESULT hr;
++
++    if (blob->cbSize && !blob->pBlobData)
++        return E_INVALIDARG;
++    if (FAILED(hr = CreateStreamOnHGlobal(NULL, TRUE, &stream)))
++        return hr;
++    if (blob->cbSize && FAILED(hr = stream->lpVtbl->Write(stream, blob->pBlobData, blob->cbSize, NULL)))
++    {
++        stream->lpVtbl->Release(stream);
++        return hr;
++    }
++    zero.QuadPart = 0;
++    if (FAILED(hr = stream->lpVtbl->Seek(stream, zero, STREAM_SEEK_SET, NULL)))
++    {
++        stream->lpVtbl->Release(stream);
++        return hr;
++    }
++    *unk = (IUnknown *)stream;
++    return S_OK;
++}
++
+ HRESULT WINAPI PropVariantToVariant(const PROPVARIANT *propvar, VARIANT *var)
+ {
+     HRESULT hr = S_OK;
+@@ -1804,50 +2144,68 @@ HRESULT WINAPI PropVariantToVariant(const PROPVARIANT *propvar, VARIANT *var)
+         case VT_NULL:
+             break;
+         case VT_I1:
+-            V_I1(var) = propvar->cVal;
+-            break;
+-        case VT_I2:
+-            V_I2(var) = propvar->iVal;
+-            break;
+-        case VT_I4:
+-            V_I4(var) = propvar->lVal;
+-            break;
+-        case VT_I8:
+-            V_I8(var) = propvar->hVal.QuadPart;
+-            break;
+         case VT_UI1:
+-            V_UI1(var) = propvar->bVal;
+-            break;
++        case VT_I2:
+         case VT_UI2:
+-            V_UI2(var) = propvar->uiVal;
+-            break;
++        case VT_I4:
+         case VT_UI4:
+-            V_UI4(var) = propvar->ulVal;
+-            break;
++        case VT_I8:
+         case VT_UI8:
+-            V_UI8(var) = propvar->uhVal.QuadPart;
+-            break;
++        case VT_INT:
++        case VT_UINT:
+         case VT_BOOL:
+-            V_BOOL(var) = propvar->boolVal;
+-            break;
+         case VT_R4:
+-            V_R4(var) = propvar->fltVal;
+-            break;
+         case VT_R8:
+-            V_R8(var) = propvar->dblVal;
++        case VT_DATE:
++        case VT_ERROR:
++        case VT_CY:
++            /* The whole 8-byte value is copied, as Windows does. */
++            V_UI8(var) = propvar->uhVal.QuadPart;
++            var->vt = propvar->vt;
++            break;
++        case VT_FILETIME:
++            hr = propvar_filetime_to_date(&propvar->filetime, &V_DATE(var));
++            var->vt = VT_DATE;
++            break;
++        case VT_DECIMAL:
++            memcpy((char *)var + 2, (const char *)propvar + 2, sizeof(DECIMAL) - 2);
++            var->vt = VT_DECIMAL;
+             break;
+         case VT_LPSTR:
+         case VT_LPWSTR:
+         case VT_BSTR:
+-        case VT_CLSID:
+             var->vt = VT_BSTR;
+             hr = PropVariantToBSTR(propvar, &V_BSTR(var));
+             break;
++        case VT_BLOB:
++            var->vt = VT_UNKNOWN;
++            hr = propvar_blob_to_stream(&propvar->blob, &V_UNKNOWN(var));
++            break;
++        case VT_CLSID:
++            var->vt = VT_BSTR;
++            /* The conversion returns the length of the text with its null, as StringFromGUID2 does. */
++            if (SUCCEEDED(hr = PropVariantToBSTR(propvar, &V_BSTR(var))) && propvar->puuid)
++                hr = GUID_STR_LEN + 1;
++            break;
+         default:
+-            FIXME("Unsupported type %d.\n", propvar->vt);
+-            return E_INVALIDARG;
++            if (propvar->vt & VT_VECTOR)
++                hr = propvar_vector_to_variant(propvar, var);
++            else if ((propvar->vt & VT_ARRAY) && SUCCEEDED(VARIANT_ValidateType(propvar->vt)))
++            {
++                /* A null array stays null. */
++                var->vt = propvar->vt;
++                hr = propvar->parray ? SafeArrayCopy(propvar->parray, &V_ARRAY(var)) : S_OK;
++            }
++            else
++            {
++                FIXME("Unsupported type %d.\n", propvar->vt);
++                hr = DISP_E_BADVARTYPE;
++            }
++            break;
+     }
+ 
++    if (FAILED(hr))
++        VariantInit(var);
+     return hr;
+ }
+ 
+@@ -1860,11 +2218,17 @@ HRESULT WINAPI VariantToPropVariant(const VARIANT *var, PROPVARIANT *propvar)
+     if (!var || !propvar)
+         return E_INVALIDARG;
+ 
++    PropVariantInit(propvar);
+     if (FAILED(hr = VARIANT_ValidateType(var->vt)))
+         return hr;
+ 
+-    PropVariantInit(propvar);
+-    propvar->vt = var->vt;
++    /* References and arrays keep their pointer. */
++    if (var->vt & (VT_BYREF | VT_ARRAY))
++    {
++        propvar->uhVal.QuadPart = V_UI8(var);
++        propvar->vt = var->vt;
++        return S_OK;
++    }
+ 
+     switch (var->vt)
+     {
+@@ -1872,46 +2236,47 @@ HRESULT WINAPI VariantToPropVariant(const VARIANT *var, PROPVARIANT *propvar)
+         case VT_NULL:
+             break;
+         case VT_I1:
+-            propvar->cVal = V_I1(var);
+-            break;
+-        case VT_I2:
+-            propvar->iVal = V_I2(var);
+-            break;
+-        case VT_I4:
+-            propvar->lVal = V_I4(var);
+-            break;
+-        case VT_I8:
+-            propvar->hVal.QuadPart = V_I8(var);
+-            break;
+         case VT_UI1:
+-            propvar->bVal = V_UI1(var);
+-            break;
++        case VT_I2:
+         case VT_UI2:
+-            propvar->uiVal = V_UI2(var);
+-            break;
++        case VT_I4:
+         case VT_UI4:
+-            propvar->ulVal = V_UI4(var);
+-            break;
++        case VT_I8:
+         case VT_UI8:
+-            propvar->uhVal.QuadPart = V_UI8(var);
+-            break;
++        case VT_INT:
++        case VT_UINT:
+         case VT_BOOL:
+-            propvar->boolVal = V_BOOL(var);
+-            break;
+         case VT_R4:
+-            propvar->fltVal = V_R4(var);
+-            break;
+         case VT_R8:
+-            propvar->dblVal = V_R8(var);
++        case VT_DATE:
++        case VT_ERROR:
++        case VT_CY:
++            /* The whole 8-byte value is copied, as Windows does. */
++            propvar->uhVal.QuadPart = V_UI8(var);
++            break;
++        case VT_DECIMAL:
++            memcpy((char *)propvar + 2, (const char *)var + 2, sizeof(DECIMAL) - 2);
+             break;
+         case VT_BSTR:
+             propvar->bstrVal = SysAllocString(V_BSTR(var));
+             break;
++        case VT_RECORD:
++            /* Windows needs the IRecordInfo of a record with data; copying that data is not done here. */
++            if (V_RECORD(var) && !V_RECORDINFO(var))
++                return E_INVALIDARG;
++            if (V_RECORD(var))
++            {
++                FIXME("Copying the data of a record is not implemented.\n");
++                return E_NOTIMPL;
++            }
++            propvar->uhVal.QuadPart = 0;
++            break;
+         default:
+             FIXME("Unsupported type %d.\n", var->vt);
+             return E_INVALIDARG;
+     }
+ 
++    propvar->vt = var->vt;
+     return S_OK;
+ }
+ 
+@@ -2740,17 +3105,12 @@ static HRESULT conv_bstr_to_alloc(const void *src, void *dst)
+     return S_OK;
+ }
+ 
+-/* Converts a FILETIME to a VT_DATE value; a zero FILETIME is the zero date. */
+-static HRESULT conv_filetime_to_date(const void *src, void *dst)
++/* Converts a FILETIME to a VT_DATE value, as PropVariantToVariant does: a zero FILETIME is 1601/01/01. */
++static HRESULT propvar_filetime_to_date(const void *src, void *dst)
+ {
+     const FILETIME *ft = src;
+     SYSTEMTIME st;
+ 
+-    if (!ft->dwLowDateTime && !ft->dwHighDateTime)
+-    {
+-        *(double *)dst = 0.0;
+-        return S_OK;
+-    }
+     if (ft->dwHighDateTime & 0x80000000)
+         return E_INVALIDARG;
+     if (!FileTimeToSystemTime(ft, &st))
+@@ -2762,6 +3122,19 @@ static HRESULT conv_filetime_to_date(const void *src, void *dst)
+     return S_OK;
+ }
+ 
++/* Converts a FILETIME to a VT_DATE value for the Init functions: a zero FILETIME is the zero date. */
++static HRESULT conv_filetime_to_date(const void *src, void *dst)
++{
++    const FILETIME *ft = src;
++
++    if (!ft->dwLowDateTime && !ft->dwHighDateTime)
++    {
++        *(double *)dst = 0.0;
++        return S_OK;
++    }
++    return propvar_filetime_to_date(src, dst);
++}
++
+ /* Makes pvar a one-dimensional VT_ARRAY of et with count elements. Each source element of src_size bytes is
+  * converted by conv, or copied when conv is NULL. On failure pvar is VT_EMPTY. */
+ static HRESULT variant_init_array(VARIANT *pvar, VARTYPE et, const void *src, ULONG count, SIZE_T src_size,
+@@ -2804,6 +3177,111 @@ static HRESULT variant_init_array(VARIANT *pvar, VARTYPE et, const void *src, UL
+     return S_OK;
+ }
+ 
++/* Converts a string element of a vector to a BSTR; a NULL element fails, as it does in Windows. */
++static HRESULT conv_vector_str_to_bstr(const void *src, void *dst)
++{
++    const WCHAR *s = *(const WCHAR * const *)src;
++
++    if (!s)
++        return E_INVALIDARG;
++    *(BSTR *)dst = SysAllocString(s);
++    return *(BSTR *)dst ? S_OK : E_OUTOFMEMORY;
++}
++
++/* Converts an LPSTR element of a vector to a BSTR, as a single LPSTR is converted. */
++static HRESULT conv_vector_lpstr_to_bstr(const void *src, void *dst)
++{
++    PROPVARIANT elem;
++
++    if (!*(char * const *)src)
++        return E_INVALIDARG;
++    memset(&elem, 0, sizeof(elem));
++    elem.vt = VT_LPSTR;
++    elem.pszVal = *(char * const *)src;
++    return PropVariantToBSTR(&elem, (BSTR *)dst);
++}
++
++/* Converts a CLSID element of a vector to a BSTR of its text. */
++static HRESULT conv_vector_guid_to_bstr(const void *src, void *dst)
++{
++    PROPVARIANT elem;
++
++    memset(&elem, 0, sizeof(elem));
++    elem.vt = VT_CLSID;
++    elem.puuid = (GUID *)src;
++    return PropVariantToBSTR(&elem, (BSTR *)dst);
++}
++
++/* Converts a PROPVARIANT element of a vector to a VARIANT. */
++static HRESULT conv_vector_propvar_to_variant(const void *src, void *dst)
++{
++    return PropVariantToVariant(src, dst);
++}
++
++/* Makes var a one-dimensional VT_ARRAY holding the elements of a VT_VECTOR property. */
++static HRESULT propvar_vector_to_variant(const PROPVARIANT *propvar, VARIANT *var)
++{
++    VARTYPE et = propvar->vt & VT_TYPEMASK;
++    SIZE_T size;
++
++    switch (et)
++    {
++    case VT_BSTR:
++        return variant_init_array(var, VT_BSTR, propvar->cabstr.pElems, propvar->cabstr.cElems, sizeof(BSTR),
++                                  conv_vector_str_to_bstr);
++    case VT_LPWSTR:
++        return variant_init_array(var, VT_BSTR, propvar->calpwstr.pElems, propvar->calpwstr.cElems,
++                                  sizeof(WCHAR *), conv_vector_str_to_bstr);
++    case VT_LPSTR:
++        return variant_init_array(var, VT_BSTR, propvar->calpstr.pElems, propvar->calpstr.cElems, sizeof(LPSTR),
++                                  conv_vector_lpstr_to_bstr);
++    case VT_CLSID:
++        return variant_init_array(var, VT_BSTR, propvar->cauuid.pElems, propvar->cauuid.cElems, sizeof(GUID),
++                                  conv_vector_guid_to_bstr);
++    case VT_VARIANT:
++        return variant_init_array(var, VT_VARIANT, propvar->capropvar.pElems, propvar->capropvar.cElems,
++                                  sizeof(PROPVARIANT), conv_vector_propvar_to_variant);
++    case VT_CF:
++        /* Clipboard format vectors fail as a type mismatch, whatever their count. */
++        return TYPE_E_TYPEMISMATCH;
++    case VT_FILETIME:
++        return variant_init_array(var, VT_DATE, propvar->cafiletime.pElems, propvar->cafiletime.cElems,
++                                  sizeof(FILETIME), propvar_filetime_to_date);
++    case VT_I1:
++    case VT_UI1:
++        size = 1;
++        break;
++    case VT_I2:
++    case VT_UI2:
++    case VT_BOOL:
++        size = 2;
++        break;
++    case VT_I4:
++    case VT_UI4:
++    case VT_R4:
++        size = 4;
++        break;
++    case VT_I8:
++    case VT_UI8:
++    case VT_R8:
++    case VT_DATE:
++        size = 8;
++        break;
++    case VT_CY:
++    case VT_ERROR:
++        /* Windows takes only an empty vector of these. */
++        if (propvar->caub.cElems)
++            return E_INVALIDARG;
++        size = et == VT_CY ? sizeof(CY) : sizeof(SCODE);
++        break;
++    default:
++        /* A vector of BLOB is not converted yet. */
++        return E_OUTOFMEMORY;
++    }
++    /* Every counted vector structure starts with the count and the elements. */
++    return variant_init_array(var, et, propvar->caub.pElems, propvar->caub.cElems, size, NULL);
++}
++
+ /* Returns the one-dimensional safe array of var, which must be a VT_ARRAY of et. */
+ static HRESULT variant_array_of(const VARIANT *var, VARTYPE et, SAFEARRAY **sa)
+ {
+diff --git a/dlls/propsys/tests/propsys.c b/dlls/propsys/tests/propsys.c
+index 2a44100..8597b54 100644
+--- a/dlls/propsys/tests/propsys.c
++++ b/dlls/propsys/tests/propsys.c
+@@ -1572,9 +1572,7 @@ static void test_PropVariantChangeType_UI4(void)
+         }
+         else
+         {
+-            todo_wine
+             ok(dest.vt == VT_EMPTY, "Unexpected type %d.\n", dest.vt);
+-            todo_wine
+             ok(!dest.ulVal, "Unexpected value %lu.\n", dest.ulVal);
+         }
+         PropVariantClear(&src);
+@@ -1594,9 +1592,7 @@ static void test_PropVariantChangeType_UI4(void)
+         }
+         else
+         {
+-            todo_wine
+             ok(dest.vt == VT_EMPTY, "Unexpected type %d.\n", dest.vt);
+-            todo_wine
+             ok(!dest.ulVal, "Unexpected value %lu.\n", dest.ulVal);
+         }
+         PropVariantClear(&src);
+@@ -2091,7 +2087,6 @@ static void test_PropVariantToBSTR(void)
+         hr = PropVariantToBSTR(NULL, &bstr);
+     }
+ 
+-    todo_wine
+     {
+     check_PropVariantToBSTR(VT_BOOL,   boolVal,        TRUE,                 L"1");
+     check_PropVariantToBSTR2(VT_R4,    fltVal,         0.125f,               L"0.125");
+@@ -2114,7 +2109,6 @@ static void test_PropVariantToBSTR(void)
+     propvar.filetime.dwLowDateTime = 0xdead;
+     propvar.filetime.dwHighDateTime = 0xbeef;
+     hr = PropVariantToBSTR(&propvar, &bstr);
+-    todo_wine
+     ok(hr == S_OK, "PropVariantToBSTR returned %#lx.\n", hr);
+     if (hr == S_OK)
+     {
+@@ -2126,7 +2120,6 @@ static void test_PropVariantToBSTR(void)
+     propvar.vt = VT_DATE;
+     propvar.date = 123.123f;
+     hr = PropVariantToBSTR(&propvar, &bstr);
+-    todo_wine
+     ok(hr == S_OK, "PropVariantToBSTR returned %#lx.\n", hr);
+     if (hr == S_OK)
+     {
+@@ -2139,7 +2132,6 @@ static void test_PropVariantToBSTR(void)
+     propvar.caub.cElems = ARRAY_SIZE(test_bytes);
+     propvar.caub.pElems = test_bytes;
+     hr = PropVariantToBSTR(&propvar, &bstr);
+-    todo_wine
+     ok(hr == S_OK, "PropVariantToBSTR returned %#lx.\n", hr);
+     if (hr == S_OK)
+     {
+@@ -2955,11 +2947,9 @@ static void test_VariantToPropVariant(void)
+     ok(hr == DISP_E_BADVARTYPE, "VariantToPropVariant returned %#lx.\n", hr);
+     V_VT(&var) = VT_ILLEGAL;
+     hr = VariantToPropVariant(&var, &propvar);
+-    todo_wine
+     ok(hr == TYPE_E_TYPEMISMATCH, "VariantToPropVariant returned %#lx.\n", hr);
+     V_VT(&var) = VT_CLSID;
+     hr = VariantToPropVariant(&var, &propvar);
+-    todo_wine
+     ok(hr == DISP_E_BADVARTYPE, "VariantToPropVariant returned %#lx.\n", hr);
+ 
+     V_VT(&var) = VT_EMPTY;
+@@ -3015,11 +3005,9 @@ static void test_PropVariantToVariant(void)
+ 
+     propvar.vt = 0xdead;
+     hr = PropVariantToVariant(&propvar, &var);
+-    todo_wine
+     ok(hr == E_OUTOFMEMORY, "PropVariantToVariant returned %#lx.\n", hr);
+     propvar.vt = VT_ILLEGAL;
+     hr = PropVariantToVariant(&propvar, &var);
+-    todo_wine
+     ok(hr == E_OUTOFMEMORY, "PropVariantToVariant returned %#lx.\n", hr);
+ 
+     propvar.vt = VT_EMPTY;
+@@ -3060,7 +3048,6 @@ static void test_PropVariantToVariant(void)
+     propvar.vt = VT_CLSID;
+     propvar.puuid = (GUID *)&dummy_guid;
+     hr = PropVariantToVariant(&propvar, &var);
+-    todo_wine
+     ok(hr == 39, "PropVariantToVariant returned %#lx.\n", hr);
+     ok(V_VT(&var) == VT_BSTR, "Unexpected V_VT(&var) %d.\n", V_VT(&var));
+     ok(!wcscmp(V_BSTR(&var), dummy_guid_str), "Unexpected V_BSTR(&var) %s.\n", debugstr_w(V_BSTR(&var)));

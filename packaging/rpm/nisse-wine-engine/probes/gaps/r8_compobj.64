@@ -1,0 +1,116 @@
+table 1: ProgID and CurVer
+CLSIDFromProgID: own A: 0x00000000 A
+CLSIDFromString: own A: 0x00000000 A
+CLSIDFromProgID: key only: 0x800401f3 NULL
+CLSIDFromString: key only: 0x800401f3 NULL
+CLSIDFromProgID: not registered: 0x800401f3 NULL
+CLSIDFromString: not registered: 0x800401f3 NULL
+CLSIDFromProgID: own A, CurVer b (B): 0x00000000 A
+CLSIDFromString: own A, CurVer b (B): 0x00000000 A
+CLSIDFromProgID: CurVer b (B): 0x00000000 B
+CLSIDFromString: CurVer b (B): 0x00000000 B
+CLSIDFromProgID: CurVer 2 links (C): 0x00000000 C
+CLSIDFromString: CurVer 2 links (C): 0x00000000 C
+CLSIDFromProgID: CurVer 3 links (D): 0x00000000 D
+CLSIDFromString: CurVer 3 links (D): 0x00000000 D
+CLSIDFromProgID: CurVer 8 links (C): 0x800401f3 NULL
+CLSIDFromString: CurVer 8 links (C): 0x800401f3 NULL
+CLSIDFromProgID: CurVer to itself: 0x800401f3 NULL
+CLSIDFromString: CurVer to itself: 0x800401f3 NULL
+CLSIDFromProgID: CurVer cycle a-b: 0x800401f3 NULL
+CLSIDFromString: CurVer cycle a-b: 0x80040153 UNCHANGED
+CLSIDFromProgID: CurVer a-b-c-b: 0x800401f3 NULL
+CLSIDFromString: CurVer a-b-c-b: 0x80040153 UNCHANGED
+CLSIDFromProgID: as 11, C on c: 0x00000000 C
+CLSIDFromString: as 11, C on c: 0x00000000 C
+CLSIDFromProgID: as 11, B on b: 0x00000000 B
+CLSIDFromString: as 11, B on b: 0x00000000 B
+CLSIDFromProgID: CurVer to missing: 0x800401f3 NULL
+CLSIDFromString: CurVer to missing: 0x800401f3 NULL
+CLSIDFromProgID: CurVer b key only: 0x800401f3 NULL
+CLSIDFromString: CurVer b key only: 0x800401f3 NULL
+CLSIDFromProgID: CurVer b CLSID empty: 0x800401f3 NULL
+CLSIDFromString: CurVer b CLSID empty: 0x800401f3 UNCHANGED
+CLSIDFromProgID: CurVer b CLSID bad: 0x800401f3 NULL
+CLSIDFromString: CurVer b CLSID bad: 0x800401f3 UNCHANGED
+CLSIDFromProgID: CurVer default empty: 0x800401f3 NULL
+CLSIDFromString: CurVer default empty: 0x800401f3 UNCHANGED
+CLSIDFromProgID: CurVer key only: 0x800401f3 NULL
+CLSIDFromString: CurVer key only: 0x800401f3
+CLSIDFromProgID: own CLSID bad: 0x800401f3 NULL
+CLSIDFromString: own CLSID bad: 0x800401f3 UNCHANGED
+CLSIDFromProgID: own CLSID bad, CurVer b: 0x800401f3 NULL
+CLSIDFromString: own CLSID bad, CurVer b: 0x800401f3 UNCHANGED
+CLSIDFromProgID: own CLSID no braces: 0x800401f3 NULL
+CLSIDFromString: own CLSID no braces: 0x800401f3 UNCHANGED
+CLSIDFromProgID: own CLSID empty: 0x800401f3 NULL
+CLSIDFromString: own CLSID empty: 0x800401f3 UNCHANGED
+CLSIDFromProgID: own CLSID lower case: 0x00000000 A
+CLSIDFromString: own CLSID lower case: 0x00000000 A
+CLSIDFromProgID: own A, CurVer b key only: 0x00000000 A
+CLSIDFromString: own A, CurVer b key only: 0x00000000 A
+CLSIDFromProgID: query upper case: 0x00000000 A
+CLSIDFromString: query upper case: 0x00000000 A
+CLSIDFromProgID: query empty string: 0x800401f3 NULL
+CLSIDFromString: query empty string: 0x800401f3 UNCHANGED
+CLSIDFromProgID: query NULL: 0x80070057 UNCHANGED
+CLSIDFromString: query NULL: 0x00000000 NULL
+CLSIDFromProgID: query 300 chars: 0x800401f3 NULL
+CLSIDFromString: query 300 chars: 0x800401f3 NULL
+CLSIDFromProgID: own A, CurVer cycle b-c: 0x00000000 A
+CLSIDFromString: own A, CurVer cycle b-c: 0x00000000 A
+CLSIDFromProgID: own A, CurVer missing: 0x00000000 A
+CLSIDFromString: own A, CurVer missing: 0x00000000 A
+CLSIDFromProgID: CurVer 4 links (C): 0x00000000 C
+CLSIDFromString: CurVer 4 links (C): 0x00000000 C
+CLSIDFromProgID: CurVer 5 links (C): 0x00000000 C
+CLSIDFromString: CurVer 5 links (C): 0x00000000 C
+CLSIDFromProgID: CurVer 6 links (C): 0x00000000 C
+CLSIDFromString: CurVer 6 links (C): 0x00000000 C
+CLSIDFromProgID: CurVer 7 links (C): 0x00000000 C
+CLSIDFromString: CurVer 7 links (C): 0x00000000 C
+CLSIDFromProgID: CurVer self cycle b: 0x800401f3 NULL
+CLSIDFromString: CurVer self cycle b: 0x800401f3 NULL
+CLSIDFromProgID: CurVer 3-cycle: 0x800401f3 NULL
+CLSIDFromString: CurVer 3-cycle: 0x80040153 UNCHANGED
+CLSIDFromProgID: CurVer to c, self at c: 0x800401f3 NULL
+CLSIDFromString: CurVer to c, self at c: 0x800401f3 NULL
+CLSIDFromProgID: CLSID key only: 0x800401f3 NULL
+CLSIDFromString: CLSID key only: 0x800401f3 UNCHANGED
+CLSIDFromProgID: CurVer b, CLSID key only: 0x800401f3 NULL
+CLSIDFromString: CurVer b, CLSID key only: 0x800401f3 UNCHANGED
+CLSIDFromProgID: CurVer 2-cycle, B on b: 0x00000000 B
+CLSIDFromString: CurVer 2-cycle, B on b: 0x00000000 B
+table 2: CoGetInstanceFromFile
+CoGetInstanceFromFile: 1 reg, exists, 1 item NULL: hr=0x00000000 i0:SET:0x00000000
+CoGetInstanceFromFile: 2 reg, missing, 1 item NULL: hr=0x00000000 i0:SET:0x00000000
+CoGetInstanceFromFile: 3 reg, exists, 1 item preset: hr=0x80070057 i0:KEPT:0x00000000
+CoGetInstanceFromFile: 4 as 3, hr E_NOTIMPL: hr=0x80070057 i0:KEPT:0x80004001
+CoGetInstanceFromFile: 5 reg, exists, item NULL, hr E_NOTIMPL: hr=0x00000000 i0:SET:0x00000000
+CoGetInstanceFromFile: 6 reg, missing, item preset, hr E_NOTIMPL: hr=0x80070057 i0:KEPT:0x80004001
+CoGetInstanceFromFile: 7 reg, exists, 2 items NULL: hr=0x00000000 i0:SET:0x00000000 i1:SET:0x00000000
+CoGetInstanceFromFile: 8 reg, 2 items, item0 preset: hr=0x80070057 i0:KEPT:0x00000000 i1:NULL:0x00000000
+CoGetInstanceFromFile: 9 reg, 2 items, item1 preset: hr=0x80070057 i0:NULL:0x80004002 i1:KEPT:0x00000000
+CoGetInstanceFromFile: 10 reg, 2 items both preset: hr=0x80070057 i0:KEPT:0x00000000 i1:KEPT:0x00000000
+CoGetInstanceFromFile: 11 reg, 0 items: hr=0x80070057
+CoGetInstanceFromFile: 12 unreg, exists, item NULL: hr=0x80040154 i0:NULL:0x80040154
+CoGetInstanceFromFile: 13 unreg, exists, item preset: hr=0x80070057 i0:KEPT:0x00000000
+CoGetInstanceFromFile: 14 unreg, missing, item NULL: hr=0x80040154 i0:NULL:0x80040154
+CoGetInstanceFromFile: 15 CLSID NULL, missing, item NULL: hr=0x800401ea i0:NULL:0x80004002
+CoGetInstanceFromFile: 16 CLSID NULL, missing, item preset: hr=0x80070057 i0:KEPT:0x00000000
+CoGetInstanceFromFile: 17 reg, missing, 2 items, item0 preset: hr=0x80070057 i0:KEPT:0x00000000 i1:NULL:0x00000000
+CoGetInstanceFromFile: 18 Load fails, exists, item NULL: hr=0x8000efef i0:NULL:0x8000efef
+CoGetInstanceFromFile: 19 Load fails, exists, item preset: hr=0x80070057 i0:KEPT:0x00000000
+CoGetInstanceFromFile: 20 Load fails, 2 items, item0 preset: hr=0x80070057 i0:KEPT:0x00000000 i1:NULL:0x00000000
+CoGetInstanceFromFile: 21 Load fails, 2 items NULL: hr=0x8000efef i0:NULL:0x8000efef i1:NULL:0x8000efef
+CoGetInstanceFromFile: 22 Load fails, item NULL, hr E_NOTIMPL: hr=0x8000efef i0:NULL:0x8000efef
+CoGetInstanceFromFile: 23 reg, exists, 3 items, item1 preset: hr=0x80070057 i0:NULL:0x80004002 i1:KEPT:0x00000000 i2:NULL:0x00000000
+CoGetInstanceFromFile: 24 reg, 2 items, item1 preset, hr E_NOTIMPL: hr=0x80070057 i0:NULL:0x80004002 i1:KEPT:0x80004001
+CoGetInstanceFromFile: 25 reg, missing, 2 items, item1 preset: hr=0x80070057 i0:NULL:0x80004002 i1:KEPT:0x00000000
+CoGetInstanceFromFile: 26 unreg, 2 items, item1 preset: hr=0x80070057 i0:NULL:0x80004002 i1:KEPT:0x00000000
+CoGetInstanceFromFile: 27 Load fails, 2 items, item1 preset: hr=0x80070057 i0:NULL:0x80004002 i1:KEPT:0x00000000
+CoGetInstanceFromFile: 28 reg, exists, 3 items NULL: hr=0x00000000 i0:SET:0x00000000 i1:SET:0x00000000 i2:SET:0x00000000
+CoGetInstanceFromFile: 29 reg, 3 items, item2 preset: hr=0x80070057 i0:NULL:0x80004002 i1:NULL:0x80004002 i2:KEPT:0x00000000
+CoGetInstanceFromFile: 30 Load fails, 2 items, item1 preset, hr E_NOTIMPL: hr=0x80070057 i0:NULL:0x80004002 i1:KEPT:0x80004001
+CoGetInstanceFromFile: 31 reg, exists, 0 items, results NULL: hr=0x80070057
+CoGetInstanceFromFile: 32 reg, exists, 1 item, results NULL: hr=0x80070057

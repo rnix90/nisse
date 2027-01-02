@@ -1630,3 +1630,135 @@ needed_by = "programs of the gap fill (N-927u)"
 test = "probes/gaps/r7_imgneg.c"
 engines = ["wine", "proton"]
 reviewed = "2027-01-02"
+
+[[patch]]
+file = "0167-shell32-item-attributes.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "File dialogs and Explorer-like lists decide by these bits what may be renamed, deleted or opened."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r8_shlfolder.c, probes/gaps/r8_shlfolder_b.c, probes/gaps/m8_attrs.c, probes/gaps/m9_raw.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0168-shell32-command-arguments.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "A program started with parameters through its file type got them cut in the wrong places or the file twice."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r8_shlexec.c, probes/gaps/m8_exec.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0169-shell32-file-operation-lists.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "A list with one wrong name deleted the files before it and then reported an error."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r8_shlfileop.c, probes/gaps/m8_finfo.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0170-comctl32-toolbar-settings.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs read these settings back to lay out their own buttons beside the toolbar."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r8_toolbar.c, probes/gaps/r8_toolbar_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0171-comctl32-treeview-children.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Trees that load their branches only when they are opened showed no button, or the wrong one."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r8_treeview.c, probes/gaps/r8_treeview_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0172-gdiplus-graphics-on-a-dib.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs that draw into a picture in memory and swap it got their drawing in the wrong picture."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r8_graphics.c, probes/gaps/r8_graphics_b.c, probes/gaps/m8_dib.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0173-gdiplus-path-bounds-with-a-pen.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs redraw the area these bounds name; too small ones leave pieces of old lines on the screen."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r8_gpath.c, probes/gaps/r8_gpath_b.c, probes/gaps/m8_gpath.c, probes/gaps/m8_gpen.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0174-ole32-current-versions.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Office registers its programs under names such as Word.Application, which point to the version installed."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r8_compobj.c, probes/gaps/r8_compobj_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0175-propsys-values-as-text.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Explorer columns, search and the Office file dialogs show properties through these functions."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r8_propsys.c, probes/gaps/r8_propsys_b.c, probes/gaps/m8_pvar.c, probes/gaps/m9_inf.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0176-comdlg32-places-and-controls.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs add their own places and controls to the Open and Save dialogs and stop when that fails."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r8_itemdlg.c, probes/gaps/r8_itemdlg_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0177-msi-braces-in-formatted-text.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Installers write their paths, command lines and registry values in this form."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r8_msifmt.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0178-ntdll-hidden-and-read-only.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "A program that set both lost the hidden mark, and could not take it away from a read-only file."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/m9_hidmark.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"

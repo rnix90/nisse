@@ -1,0 +1,355 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: combase: The current version of a ProgID, and objects made from a file.
+
+A ProgID without a class goes on to the name in its CurVer key, up to eight names, and the two functions that look it up fail as on Windows. CoGetInstanceFromFile tells a file it cannot open from one without a class, and refuses a list that already holds an object.
+
+Test: probes/gaps/r8_compobj.c, probes/gaps/r8_compobj_b.c, with the answers of Windows.
+---
+diff --git a/dlls/combase/combase.c b/dlls/combase/combase.c
+index 43a3dcd..8219627 100644
+--- a/dlls/combase/combase.c
++++ b/dlls/combase/combase.c
+@@ -1308,35 +1308,143 @@ static BOOL guid_from_string(LPCWSTR s, GUID *id)
+     return FALSE;
+ }
+ 
+-static HRESULT clsid_from_string_reg(LPCOLESTR progid, CLSID *clsid)
++/* Most names a CurVer chain may visit, the first one included */
++#define CURVER_MAX_NAMES 10
++
++/* Opens the subkey sub of a ProgID in HKCR */
++static LSTATUS open_progid_subkey(LPCWSTR progid, LPCWSTR sub, HKEY *key)
++{
++    WCHAR *path;
++    LSTATUS res;
++
++    path = malloc((lstrlenW(progid) + lstrlenW(sub) + 2) * sizeof(WCHAR));
++    if (!path) return ERROR_OUTOFMEMORY;
++
++    lstrcpyW(path, progid);
++    lstrcatW(path, L"\\");
++    lstrcatW(path, sub);
++    res = open_classes_key(HKEY_CLASSES_ROOT, path, MAXIMUM_ALLOWED, key);
++    free(path);
++    return res;
++}
++
++/* Reads the default value of an open key into a new string, freed by the caller */
++static LONG query_default_value(HKEY key, WCHAR **ret)
+ {
+-    WCHAR buf2[CHARS_IN_GUID];
+-    LONG buf2len = sizeof(buf2);
+-    HKEY xhkey;
++    DWORD size = 0;
++    LONG res;
+     WCHAR *buf;
+ 
+-    memset(clsid, 0, sizeof(*clsid));
+-    buf = malloc((lstrlenW(progid) + 8) * sizeof(WCHAR));
+-    if (!buf) return E_OUTOFMEMORY;
++    *ret = NULL;
++    res = RegQueryValueExW(key, NULL, NULL, NULL, NULL, &size);
++    if (res) return res;
++
++    buf = malloc(size + sizeof(WCHAR));
++    if (!buf) return ERROR_OUTOFMEMORY;
+ 
+-    lstrcpyW(buf, progid);
+-    lstrcatW(buf, L"\\CLSID");
+-    if (open_classes_key(HKEY_CLASSES_ROOT, buf, MAXIMUM_ALLOWED, &xhkey))
++    res = RegQueryValueExW(key, NULL, NULL, NULL, (BYTE *)buf, &size);
++    if (res)
+     {
+         free(buf);
+-        WARN("couldn't open key for ProgID %s\n", debugstr_w(progid));
+-        return CO_E_CLASSSTRING;
++        return res;
+     }
+-    free(buf);
++    buf[size / sizeof(WCHAR)] = 0;
++    *ret = buf;
++    return ERROR_SUCCESS;
++}
++
++/* Looks up the CLSID of a ProgID, following its CurVer chain.
++ * On failure *clear says whether the caller must set CLSID_NULL:
++ * it is set when the chain runs out of names, with no CurVer or no
++ * value, or points to itself;
++ * an unusable value leaves it unset. A loop of two or more names,
++ * or a chain past the name limit, fails with REGDB_E_INVALIDVALUE. */
++static HRESULT clsid_from_string_reg(LPCOLESTR progid, CLSID *clsid, BOOL *clear)
++{
++    WCHAR *names[CURVER_MAX_NAMES] = { NULL }, *value = NULL;
++    unsigned int count = 0, i;
++    HRESULT hr = CO_E_CLASSSTRING;
++    CLSID id;
++    LONG res;
++    HKEY key;
+ 
+-    if (RegQueryValueW(xhkey, NULL, buf2, &buf2len))
++    *clear = FALSE;
++    names[0] = malloc((lstrlenW(progid) + 1) * sizeof(WCHAR));
++    if (!names[0]) return E_OUTOFMEMORY;
++    lstrcpyW(names[0], progid);
++    count = 1;
++
++    for (;;)
+     {
+-        RegCloseKey(xhkey);
+-        WARN("couldn't query clsid value for ProgID %s\n", debugstr_w(progid));
+-        return CO_E_CLASSSTRING;
++        const WCHAR *name = names[count - 1];
++
++        /* an empty name is never a class */
++        if (!*name) break;
++
++        /* a CLSID subkey decides the answer, CurVer is not followed */
++        res = open_progid_subkey(name, L"CLSID", &key);
++        if (!res)
++        {
++            res = query_default_value(key, &value);
++            RegCloseKey(key);
++            if (!res && guid_from_string(value, &id))
++            {
++                *clsid = id;
++                hr = S_OK;
++            }
++            else WARN("couldn't use clsid value for ProgID %s\n", debugstr_w(name));
++            break;
++        }
++
++        /* no CLSID subkey: follow the CurVer default value */
++        res = open_progid_subkey(name, L"CurVer", &key);
++        if (res)
++        {
++            *clear = TRUE;
++            break;
++        }
++        res = query_default_value(key, &value);
++        RegCloseKey(key);
++        if (res)
++        {
++            /* without a value the walk ends here; past the name limit it is a loop */
++            if (count == CURVER_MAX_NAMES) hr = REGDB_E_INVALIDVALUE;
++            else *clear = TRUE;
++            break;
++        }
++
++        /* a CurVer to the name itself */
++        if (!lstrcmpiW(name, value))
++        {
++            *clear = TRUE;
++            break;
++        }
++
++        /* a chain past the name limit is taken as a loop */
++        if (count == CURVER_MAX_NAMES)
++        {
++            hr = REGDB_E_INVALIDVALUE;
++            break;
++        }
++
++        /* an empty CurVer leaves the output alone */
++        if (!*value) break;
++
++        /* a CurVer to an earlier name of the chain is a loop */
++        for (i = 0; i < count; i++)
++            if (!lstrcmpiW(names[i], value)) break;
++        if (i < count)
++        {
++            hr = REGDB_E_INVALIDVALUE;
++            break;
++        }
++        names[count++] = value;
++        value = NULL;
+     }
+-    RegCloseKey(xhkey);
+-    return guid_from_string(buf2, clsid) ? S_OK : CO_E_CLASSSTRING;
++
++    free(value);
++    for (i = 0; i < count; i++) free(names[i]);
++    return hr;
+ }
+ 
+ /******************************************************************************
+@@ -1345,6 +1453,8 @@ static HRESULT clsid_from_string_reg(LPCOLESTR progid, CLSID *clsid)
+ HRESULT WINAPI DECLSPEC_HOTPATCH CLSIDFromProgID(LPCOLESTR progid, CLSID *clsid)
+ {
+     ACTCTX_SECTION_KEYED_DATA data;
++    BOOL clear;
++    HRESULT hr;
+ 
+     if (!progid || !clsid)
+         return E_INVALIDARG;
+@@ -1359,7 +1469,13 @@ HRESULT WINAPI DECLSPEC_HOTPATCH CLSIDFromProgID(LPCOLESTR progid, CLSID *clsid)
+         return S_OK;
+     }
+ 
+-    return clsid_from_string_reg(progid, clsid);
++    hr = clsid_from_string_reg(progid, clsid, &clear);
++    /* a CurVer loop is not a valid class for a ProgID */
++    if (hr == REGDB_E_INVALIDVALUE)
++        hr = CO_E_CLASSSTRING;
++    if (FAILED(hr))
++        memset(clsid, 0, sizeof(*clsid));
++    return hr;
+ }
+ 
+ /******************************************************************************
+@@ -1377,19 +1493,20 @@ HRESULT WINAPI CLSIDFromProgIDEx(LPCOLESTR progid, CLSID *clsid)
+  */
+ HRESULT WINAPI CLSIDFromString(LPCOLESTR str, LPCLSID clsid)
+ {
+-    CLSID tmp_id;
++    BOOL clear;
+     HRESULT hr;
+ 
+     if (!clsid)
+         return E_INVALIDARG;
+ 
+-    if (guid_from_string(str, clsid))
+-        return S_OK;
++    /* NULL and braced strings are GUIDs: on failure clsid keeps the part that was read */
++    if (!str || str[0] == '{')
++        return guid_from_string(str, clsid) ? S_OK : CO_E_CLASSSTRING;
+ 
+     /* It appears a ProgID is also valid */
+-    hr = clsid_from_string_reg(str, &tmp_id);
+-    if (SUCCEEDED(hr))
+-        *clsid = tmp_id;
++    hr = clsid_from_string_reg(str, clsid, &clear);
++    if (FAILED(hr) && clear)
++        memset(clsid, 0, sizeof(*clsid));
+ 
+     return hr;
+ }
+@@ -1497,10 +1614,24 @@ HRESULT WINAPI DECLSPEC_HOTPATCH CoGetInstanceFromFile(COSERVERINFO *server_info
+     IUnknown *obj = NULL;
+     CLSID clsid;
+     HRESULT hr;
++    DWORD i;
+ 
+     if (!count || !results)
+         return E_INVALIDARG;
+ 
++    /* an element that already holds an interface is refused: the elements
++     * before the first such element are cleared, the rest are left alone */
++    for (i = 0; i < count; i++)
++    {
++        if (results[i].pItf)
++            break;
++    }
++    if (i < count)
++    {
++        init_multi_qi(i, results, E_NOINTERFACE);
++        return E_INVALIDARG;
++    }
++
+     if (server_info)
+         FIXME("() non-NULL server_info not supported\n");
+ 
+@@ -1508,7 +1639,22 @@ HRESULT WINAPI DECLSPEC_HOTPATCH CoGetInstanceFromFile(COSERVERINFO *server_info
+ 
+     if (!rclsid)
+     {
++        HANDLE file;
++
++        /* a file that cannot be opened, or a directory, has no class to find */
++        file = CreateFileW(filename, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
++                NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
++        if (file == INVALID_HANDLE_VALUE)
++        {
++            WARN("couldn't open file %s\n", debugstr_w(filename));
++            return MK_E_CANTOPENFILE;
++        }
++        CloseHandle(file);
++
+         hr = GetClassFile(filename, &clsid);
++        /* a file that opens but has no registered class */
++        if (hr == MK_E_INVALIDEXTENSION)
++            hr = REGDB_E_CLASSNOTREG;
+         if (FAILED(hr))
+         {
+             ERR("Failed to get CLSID from a file.\n");
+diff --git a/dlls/ole32/tests/compobj.c b/dlls/ole32/tests/compobj.c
+index b4e12b3..e1caf83 100644
+--- a/dlls/ole32/tests/compobj.c
++++ b/dlls/ole32/tests/compobj.c
+@@ -528,15 +528,11 @@ static void test_CLSIDFromProgID(void)
+     ok(!ret, "Failed to create a test key.\n");
+ 
+     hr = CLSIDFromProgID(L"MyApp.DocumentTest", &clsid);
+-    todo_wine
+     ok(hr == S_OK, "Unexpected hr %#lx.\n", hr);
+-    todo_wine
+     ok(IsEqualCLSID(&clsid, &CLSID_non_existent), "Unexpected clsid %s.\n", wine_dbgstr_guid(&clsid));
+ 
+     hr = CLSIDFromProgID(L"MyApp.DocumentTest.1", &clsid);
+-    todo_wine
+     ok(hr == S_OK, "Unexpected hr %#lx.\n", hr);
+-    todo_wine
+     ok(IsEqualCLSID(&clsid, &CLSID_non_existent), "Unexpected clsid %s.\n", wine_dbgstr_guid(&clsid));
+ 
+     hr = CLSIDFromProgID(L"MyApp.DocumentTest.2", &clsid);
+@@ -554,15 +550,11 @@ static void test_CLSIDFromProgID(void)
+     ok(IsEqualCLSID(&clsid, &CLSID_NULL), "Unexpected clsid %s.\n", wine_dbgstr_guid(&clsid));
+ 
+     hr = CLSIDFromString(L"MyApp.DocumentTest", &clsid);
+-    todo_wine
+     ok(hr == S_OK, "Unexpected hr %#lx.\n", hr);
+-    todo_wine
+     ok(IsEqualCLSID(&clsid, &CLSID_non_existent), "Unexpected clsid %s.\n", wine_dbgstr_guid(&clsid));
+ 
+     hr = CLSIDFromString(L"MyApp.DocumentTest.1", &clsid);
+-    todo_wine
+     ok(hr == S_OK, "Unexpected hr %#lx.\n", hr);
+-    todo_wine
+     ok(IsEqualCLSID(&clsid, &CLSID_non_existent), "Unexpected clsid %s.\n", wine_dbgstr_guid(&clsid));
+ 
+     hr = CLSIDFromString(L"MyApp.DocumentTest.2", &clsid);
+@@ -571,15 +563,12 @@ static void test_CLSIDFromProgID(void)
+ 
+     clsid = CLSID_StdFont;
+     hr = CLSIDFromString(L"MyApp.DocumentTest.3", &clsid);
+-    todo_wine
+     ok(hr == REGDB_E_INVALIDVALUE, "Unexpected hr %#lx.\n", hr);
+-    todo_wine
+     ok(IsEqualCLSID(&clsid, &CLSID_StdFont), "Unexpected clsid %s.\n", wine_dbgstr_guid(&clsid));
+ 
+     clsid = CLSID_StdFont;
+     hr = CLSIDFromString(L"MyApp.DocumentTest.5", &clsid);
+     ok(hr == CO_E_CLASSSTRING, "Unexpected hr %#lx.\n", hr);
+-    todo_wine
+     ok(IsEqualCLSID(&clsid, &CLSID_StdFont), "Unexpected clsid %s.\n", wine_dbgstr_guid(&clsid));
+ 
+     RegDeleteTreeW(HKEY_CLASSES_ROOT, L"MyApp.DocumentTest");
+@@ -4130,7 +4119,6 @@ static void test_CoGetInstanceFromFile(void)
+     mqi[0].pItf = NULL;
+     mqi[0].hr = E_NOTIMPL;
+     hr = CoGetInstanceFromFile(NULL, NULL, NULL, CLSCTX_INPROC_SERVER, STGM_READ, (OLECHAR*)filenameW, 1, mqi);
+-    todo_wine
+     ok(hr == MK_E_CANTOPENFILE, "got 0x%08lx\n", hr);
+     ok(mqi[0].pItf == NULL, "got %p\n", mqi[0].pItf);
+     ok(mqi[0].hr == E_NOINTERFACE, "got 0x%08lx\n", mqi[0].hr);
+@@ -4152,21 +4140,17 @@ static void test_CoGetInstanceFromFile(void)
+     mqi[0].pItf = (void*)0xdeadbeef;
+     mqi[0].hr = S_OK;
+     hr = CoGetInstanceFromFile(NULL, clsid, NULL, CLSCTX_INPROC_SERVER, STGM_READ, (OLECHAR*)filenameW, 1, mqi);
+-todo_wine {
+     ok(hr == E_INVALIDARG, "got 0x%08lx\n", hr);
+     ok(mqi[0].pItf == (void*)0xdeadbeef, "got %p\n", mqi[0].pItf);
+-}
+     ok(mqi[0].hr == S_OK, "got 0x%08lx\n", mqi[0].hr);
+ 
+     mqi[0].pIID = &IID_IUnknown;
+     mqi[0].pItf = (void*)0xdeadbeef;
+     mqi[0].hr = E_NOTIMPL;
+     hr = CoGetInstanceFromFile(NULL, clsid, NULL, CLSCTX_INPROC_SERVER, STGM_READ, (OLECHAR*)filenameW, 1, mqi);
+-todo_wine {
+     ok(hr == E_INVALIDARG, "got 0x%08lx\n", hr);
+     ok(mqi[0].pItf == (void*)0xdeadbeef, "got %p\n", mqi[0].pItf);
+     ok(mqi[0].hr == E_NOTIMPL, "got 0x%08lx\n", mqi[0].hr);
+-}
+     mqi[0].pIID = &IID_IUnknown;
+     mqi[0].pItf = NULL;
+     mqi[0].hr = E_NOTIMPL;

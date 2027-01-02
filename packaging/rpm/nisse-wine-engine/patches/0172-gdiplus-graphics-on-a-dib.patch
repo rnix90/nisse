@@ -1,0 +1,247 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: gdiplus: A graphics object keeps the DIB it was made on.
+
+Drawing goes to the picture that was selected when the graphics object was made, also after the program has selected another one. Saved states get numbers that are not used twice, and two picture formats without a graphics object are refused. Not done: the clip region of the DC in the visible clip bounds.
+
+Test: probes/gaps/r8_graphics.c, probes/gaps/r8_graphics_b.c, probes/gaps/m8_dib.c, with the answers of Windows.
+---
+diff --git a/dlls/gdiplus/gdiplus_private.h b/dlls/gdiplus/gdiplus_private.h
+index 8f651f9..8d4302b 100644
+--- a/dlls/gdiplus/gdiplus_private.h
++++ b/dlls/gdiplus/gdiplus_private.h
+@@ -277,6 +277,9 @@ struct GpGraphics{
+     INT hdc_refs;
+     BOOL owndc;
+     BOOL alpha_hdc;
++    HBITMAP dib_bitmap; /* 32bpp DIB selected when the graphics was made, if alpha_hdc */
++    HDC dib_hdc;        /* memory DC with dib_bitmap, made while drawing to it */
++    HBITMAP dib_stage;  /* copy of dib_bitmap's pixels drawn on while another DC has dib_bitmap */
+     BOOL printer_display;
+     GpImage *image;
+     ImageType image_type;
+@@ -299,6 +302,7 @@ struct GpGraphics{
+     GraphicsContainer contid; /* last-issued container ID */
+     INT origin_x, origin_y;
+     INT gdi_transform_acquire_count, gdi_transform_save;
++    HDC gdi_transform_dc; /* DC that gdi_transform_save was saved from */
+     GpMatrix gdi_transform;
+     HRGN gdi_clip;
+     /* For giving the caller an HDC when we technically can't: */
+diff --git a/dlls/gdiplus/graphics.c b/dlls/gdiplus/graphics.c
+index a2b1628..6a07bb6 100644
+--- a/dlls/gdiplus/graphics.c
++++ b/dlls/gdiplus/graphics.c
+@@ -47,11 +47,76 @@ WINE_DEFAULT_DEBUG_CHANNEL(gdiplus);
+ #define ANCHOR_WIDTH (2.0)
+ #define MAX_ITERS (50)
+ 
++/* Copies the pixels of one 32bpp DIB section to another one of the same size. */
++static void dib_copy_pixels(HBITMAP dst, HBITMAP src)
++{
++    DIBSECTION dst_dib, src_dib;
++
++    if (GetObjectW(dst, sizeof(dst_dib), &dst_dib) != sizeof(dst_dib) ||
++        GetObjectW(src, sizeof(src_dib), &src_dib) != sizeof(src_dib))
++        return;
++
++    memcpy(dst_dib.dsBm.bmBits, src_dib.dsBm.bmBits,
++           dst_dib.dsBm.bmWidthBytes * abs(dst_dib.dsBmih.biHeight));
++}
++
++/* A graphics made on a DIB draws into that DIB, also when another bitmap is selected.
++ * When another DC has the DIB selected, the drawing goes to a copy of its pixels,
++ * which gdi_dc_release copies back into the DIB. */
++static GpStatus dib_dc_acquire(GpGraphics *graphics, HDC *hdc)
++{
++    if (!graphics->dib_hdc)
++    {
++        DIBSECTION dib;
++        BITMAPINFO bi;
++
++        graphics->dib_hdc = CreateCompatibleDC(0);
++        if (!graphics->dib_hdc)
++            return OutOfMemory;
++
++        if (!SelectObject(graphics->dib_hdc, graphics->dib_bitmap))
++        {
++            if (GetObjectW(graphics->dib_bitmap, sizeof(dib), &dib) != sizeof(dib))
++            {
++                DeleteDC(graphics->dib_hdc);
++                graphics->dib_hdc = NULL;
++                return GenericError;
++            }
++
++            memset(&bi, 0, sizeof(bi));
++            bi.bmiHeader = dib.dsBmih;
++            graphics->dib_stage = CreateDIBSection(graphics->dib_hdc, &bi, DIB_RGB_COLORS, NULL, NULL, 0);
++            if (!graphics->dib_stage || !SelectObject(graphics->dib_hdc, graphics->dib_stage))
++            {
++                if (graphics->dib_stage)
++                    DeleteObject(graphics->dib_stage);
++                graphics->dib_stage = NULL;
++                DeleteDC(graphics->dib_hdc);
++                graphics->dib_hdc = NULL;
++                return OutOfMemory;
++            }
++            dib_copy_pixels(graphics->dib_stage, graphics->dib_bitmap);
++        }
++    }
++
++    *hdc = graphics->dib_hdc;
++    return Ok;
++}
++
+ GpStatus gdi_dc_acquire(GpGraphics *graphics, HDC *hdc)
+ {
+     if (graphics->hdc != NULL)
+     {
+-        *hdc = graphics->hdc;
++        if (graphics->dib_bitmap && GetCurrentObject(graphics->hdc, OBJ_BITMAP) != graphics->dib_bitmap)
++        {
++            GpStatus stat = dib_dc_acquire(graphics, hdc);
++
++            if (stat != Ok)
++                return stat;
++        }
++        else
++            *hdc = graphics->hdc;
++
+         graphics->hdc_refs++;
+         return Ok;
+     }
+@@ -73,6 +138,19 @@ void gdi_dc_release(GpGraphics *graphics, HDC hdc)
+     assert(graphics->hdc_refs > 0);
+     graphics->hdc_refs--;
+ 
++    if (graphics->dib_hdc && !graphics->hdc_refs)
++    {
++        if (graphics->dib_stage)
++            dib_copy_pixels(graphics->dib_bitmap, graphics->dib_stage);
++        DeleteDC(graphics->dib_hdc);
++        graphics->dib_hdc = NULL;
++        if (graphics->dib_stage)
++        {
++            DeleteObject(graphics->dib_stage);
++            graphics->dib_stage = NULL;
++        }
++    }
++
+     if (graphics->owndc && !graphics->hdc_refs)
+     {
+         assert(graphics->hdc == hdc);
+@@ -437,7 +515,7 @@ static GpStatus get_graphics_device_bounds(GpGraphics* graphics, GpRectF* rect)
+         rect->X = 0;
+         rect->Y = 0;
+ 
+-        hbmp = GetCurrentObject(graphics->hdc, OBJ_BITMAP);
++        hbmp = graphics->dib_bitmap ? graphics->dib_bitmap : GetCurrentObject(graphics->hdc, OBJ_BITMAP);
+         if (hbmp && GetObjectW(hbmp, sizeof(bmp), &bmp))
+         {
+             rect->Width = bmp.bmWidth;
+@@ -2350,6 +2428,9 @@ typedef struct _GraphicsContainerItem {
+     INT origin_x, origin_y;
+ } GraphicsContainerItem;
+ 
++/* last state id given by GdipSaveGraphics or GdipBeginContainer, over all graphics */
++static LONG last_container_contid;
++
+ static GpStatus init_container(GraphicsContainerItem** container,
+         GDIPCONST GpGraphics* graphics, GraphicsContainerType type){
+     GpStatus sts;
+@@ -2358,7 +2439,8 @@ static GpStatus init_container(GraphicsContainerItem** container,
+     if(!(*container))
+         return OutOfMemory;
+ 
+-    (*container)->contid = graphics->contid + 1;
++    /* state ids are never equal to each other */
++    (*container)->contid = InterlockedIncrement(&last_container_contid);
+     (*container)->type = type;
+ 
+     (*container)->smoothing = graphics->smoothing;
+@@ -2637,6 +2719,7 @@ GpStatus WINGDIPAPI GdipCreateFromHDC2(HDC hdc, HANDLE hDevice, GpGraphics **gra
+         dib.dsBmih.biBitCount == 32 && dib.dsBmih.biCompression == BI_RGB)
+     {
+         (*graphics)->alpha_hdc = 1;
++        (*graphics)->dib_bitmap = hbitmap;
+     }
+ 
+     (*graphics)->hdc = hdc;
+@@ -8044,6 +8127,7 @@ GpStatus gdi_transform_acquire(GpGraphics *graphics)
+         if (stat != Ok)
+             return stat;
+ 
++        graphics->gdi_transform_dc = hdc;
+         graphics->gdi_transform_save = SaveDC(hdc);
+         ModifyWorldTransform(hdc, NULL, MWT_IDENTITY);
+         SetGraphicsMode(hdc, GM_COMPATIBLE);
+@@ -8064,8 +8148,8 @@ GpStatus gdi_transform_release(GpGraphics *graphics)
+     }
+     if (graphics->gdi_transform_acquire_count == 1 && graphics->hdc)
+     {
+-        RestoreDC(graphics->hdc, graphics->gdi_transform_save);
+-        gdi_dc_release(graphics, graphics->hdc);
++        RestoreDC(graphics->gdi_transform_dc, graphics->gdi_transform_save);
++        gdi_dc_release(graphics, graphics->gdi_transform_dc);
+     }
+     graphics->gdi_transform_acquire_count--;
+     return Ok;
+diff --git a/dlls/gdiplus/image.c b/dlls/gdiplus/image.c
+index d5008c0..0120462 100644
+--- a/dlls/gdiplus/image.c
++++ b/dlls/gdiplus/image.c
+@@ -2276,7 +2276,23 @@ GpStatus WINGDIPAPI GdipGetImageGraphicsContext(GpImage *image,
+     if (image->type == ImageTypeMetafile)
+         stat = METAFILE_GetGraphicsContext((GpMetafile*)image, graphics);
+     else
++    {
++        /* Windows cannot make a graphics for these bitmap formats */
++        if (image->type == ImageTypeBitmap)
++        {
++            switch (((GpBitmap*)image)->format)
++            {
++            case PixelFormat16bppGrayScale:
++            case PixelFormat16bppARGB1555:
++            case PixelFormat32bppCMYK:
++                return OutOfMemory;
++            default:
++                break;
++            }
++        }
++
+         stat = graphics_from_image(image, graphics);
++    }
+ 
+     return stat;
+ }
+diff --git a/dlls/gdiplus/tests/graphics.c b/dlls/gdiplus/tests/graphics.c
+index 06bb727..fc6c683 100644
+--- a/dlls/gdiplus/tests/graphics.c
++++ b/dlls/gdiplus/tests/graphics.c
+@@ -390,8 +390,7 @@ static void test_save_restore(void)
+     log_state(state_b, &state_log);
+ 
+     /* The same state value should never be returned twice. */
+-    todo_wine
+-        check_no_duplicates(state_log);
++    check_no_duplicates(state_log);
+ 
+     ReleaseDC(hwnd, hdc);
+ }
+@@ -3220,7 +3219,7 @@ static void test_GdipGetNearestColor(void)
+     status = GdipCreateBitmapFromScan0(10, 10, 10, PixelFormat16bppGrayScale, NULL, &bitmap);
+     expect(Ok, status);
+     status = GdipGetImageGraphicsContext((GpImage*)bitmap, &graphics);
+-    todo_wine expect(OutOfMemory, status);
++    expect(OutOfMemory, status);
+     if (status == Ok)
+         GdipDeleteGraphics(graphics);
+     GdipDisposeImage((GpImage*)bitmap);
+@@ -5800,7 +5799,7 @@ static void test_alpha_hdc(void)
+     status = GdipGraphicsClear(graphics, 0xffbbbbbb);
+     expect(Ok, status);
+ 
+-    todo_wine expect(0xffbbbbbb, bits[0]);
++    expect(0xffbbbbbb, bits[0]);
+ 
+     GdipDeleteGraphics(graphics);
+ 

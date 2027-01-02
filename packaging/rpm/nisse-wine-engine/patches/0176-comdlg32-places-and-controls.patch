@@ -1,0 +1,263 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: comdlg32: Places and unknown controls of a file dialog.
+
+AddPlace takes folders at the top or the bottom only, a control that was never added is an invalid argument, and a filter of NULL is accepted. Not done: SetNavigationRoot.
+
+Test: probes/gaps/r8_itemdlg.c, probes/gaps/r8_itemdlg_b.c, with the answers of Windows.
+---
+diff --git a/dlls/comdlg32/itemdlg.c b/dlls/comdlg32/itemdlg.c
+index d8c64a2..5f15518 100644
+--- a/dlls/comdlg32/itemdlg.c
++++ b/dlls/comdlg32/itemdlg.c
+@@ -2868,9 +2868,34 @@ static HRESULT WINAPI IFileDialog2_fnGetResult(IFileDialog2 *iface, IShellItem *
+     return E_UNEXPECTED;
+ }
+ 
++/* a place is a folder that has file system items below it, such as the desktop or a drive;
++ * control panel, printers, fonts and the recycle bin are not places */
++static HRESULT check_place_item(IShellItem *psi)
++{
++    const SFGAOF mask = SFGAO_FOLDER | SFGAO_FILESYSANCESTOR;
++    SFGAOF attrs = 0;
++    HRESULT hr;
++
++    if(!psi) return E_INVALIDARG;
++
++    hr = IShellItem_GetAttributes(psi, mask, &attrs);
++    if(FAILED(hr)) return hr;
++    if((attrs & mask) != mask) return E_INVALIDARG;
++
++    return S_OK;
++}
++
+ static HRESULT WINAPI IFileDialog2_fnAddPlace(IFileDialog2 *iface, IShellItem *psi, FDAP fdap)
+ {
+     FileDialogImpl *This = impl_from_IFileDialog2(iface);
++    HRESULT hr;
++
++    /* only the top and the bottom of the places bar exist */
++    if(fdap != FDAP_BOTTOM && fdap != FDAP_TOP) return E_INVALIDARG;
++
++    hr = check_place_item(psi);
++    if(FAILED(hr)) return hr;
++
+     FIXME("stub - %p (%p, %d)\n", This, psi, fdap);
+     return S_OK;
+ }
+@@ -2915,6 +2940,8 @@ static HRESULT WINAPI IFileDialog2_fnClearClientData(IFileDialog2 *iface)
+ static HRESULT WINAPI IFileDialog2_fnSetFilter(IFileDialog2 *iface, IShellItemFilter *pFilter)
+ {
+     FileDialogImpl *This = impl_from_IFileDialog2(iface);
++    /* the dialog has no filter, so clearing it changes nothing */
++    if(!pFilter) return S_OK;
+     FIXME("stub - %p (%p)\n", This, pFilter);
+     return E_NOTIMPL;
+ }
+@@ -2935,6 +2962,11 @@ static HRESULT WINAPI IFileDialog2_fnSetCancelButtonLabel(IFileDialog2 *iface, L
+ static HRESULT WINAPI IFileDialog2_fnSetNavigationRoot(IFileDialog2 *iface, IShellItem *psi)
+ {
+     FileDialogImpl *This = impl_from_IFileDialog2(iface);
++    HRESULT hr;
++
++    hr = check_place_item(psi);
++    if(FAILED(hr)) return hr;
++
+     FIXME("stub - %p (%p)\n", This, psi);
+     return E_NOTIMPL;
+ }
+@@ -4121,7 +4153,8 @@ static HRESULT WINAPI IFileDialogCustomize_fnGetControlState(IFileDialogCustomiz
+     customctrl *ctrl = get_cctrl(This, dwIDCtl);
+     TRACE("%p (%ld, %p)\n", This, dwIDCtl, pdwState);
+ 
+-    if(!ctrl || ctrl->type == IDLG_CCTRL_OPENDROPDOWN) return E_NOTIMPL;
++    if(!ctrl) return E_INVALIDARG;
++    if(ctrl->type == IDLG_CCTRL_OPENDROPDOWN) return E_NOTIMPL;
+ 
+     *pdwState = ctrl->cdcstate;
+     return S_OK;
+@@ -4135,7 +4168,9 @@ static HRESULT WINAPI IFileDialogCustomize_fnSetControlState(IFileDialogCustomiz
+     customctrl *ctrl = get_cctrl(This,dwIDCtl);
+     TRACE("%p (%ld, %x)\n", This, dwIDCtl, dwState);
+ 
+-    if(ctrl && ctrl->hwnd)
++    if(!ctrl) return E_INVALIDARG;
++
++    if(ctrl->hwnd)
+     {
+         LONG wndstyle = GetWindowLongW(ctrl->hwnd, GWL_STYLE);
+ 
+@@ -4247,7 +4282,7 @@ static HRESULT WINAPI IFileDialogCustomize_fnAddControlItem(IFileDialogCustomize
+     HRESULT hr;
+     TRACE("%p (%ld, %ld, %s)\n", This, dwIDCtl, dwIDItem, debugstr_w(pszLabel));
+ 
+-    if(!ctrl) return E_FAIL;
++    if(!ctrl) return E_INVALIDARG;
+ 
+     switch(ctrl->type)
+     {
+@@ -4325,7 +4360,7 @@ static HRESULT WINAPI IFileDialogCustomize_fnRemoveControlItem(IFileDialogCustom
+     customctrl *ctrl = get_cctrl(This, dwIDCtl);
+     TRACE("%p (%ld, %ld)\n", This, dwIDCtl, dwIDItem);
+ 
+-    if(!ctrl) return E_FAIL;
++    if(!ctrl) return E_INVALIDARG;
+ 
+     switch(ctrl->type)
+     {
+@@ -4421,7 +4456,7 @@ static HRESULT WINAPI IFileDialogCustomize_fnGetControlItemState(IFileDialogCust
+     customctrl *ctrl = get_cctrl(This, dwIDCtl);
+     TRACE("%p (%ld, %ld, %p)\n", This, dwIDCtl, dwIDItem, pdwState);
+ 
+-    if(!ctrl) return E_FAIL;
++    if(!ctrl) return E_INVALIDARG;
+ 
+     switch(ctrl->type)
+     {
+@@ -4435,7 +4470,7 @@ static HRESULT WINAPI IFileDialogCustomize_fnGetControlItemState(IFileDialogCust
+         item = get_item(ctrl, dwIDItem, 0, NULL);
+ 
+         if (!item)
+-            return E_UNEXPECTED;
++            return E_INVALIDARG;
+ 
+         *pdwState = item->cdcstate;
+ 
+@@ -4445,7 +4480,7 @@ static HRESULT WINAPI IFileDialogCustomize_fnGetControlItemState(IFileDialogCust
+         break;
+     }
+ 
+-    return E_FAIL;
++    return E_NOINTERFACE;
+ }
+ 
+ static HRESULT WINAPI IFileDialogCustomize_fnSetControlItemState(IFileDialogCustomize *iface,
+@@ -4457,7 +4492,7 @@ static HRESULT WINAPI IFileDialogCustomize_fnSetControlItemState(IFileDialogCust
+     customctrl *ctrl = get_cctrl(This, dwIDCtl);
+     TRACE("%p (%ld, %ld, %x)\n", This, dwIDCtl, dwIDItem, dwState);
+ 
+-    if(!ctrl) return E_FAIL;
++    if(!ctrl) return E_INVALIDARG;
+ 
+     switch(ctrl->type)
+     {
+@@ -4470,7 +4505,7 @@ static HRESULT WINAPI IFileDialogCustomize_fnSetControlItemState(IFileDialogCust
+         item = get_item(ctrl, dwIDItem, CDCS_VISIBLE|CDCS_ENABLED, &position);
+ 
+         if (!item)
+-            return E_UNEXPECTED;
++            return E_INVALIDARG;
+ 
+         visible = ((dwState & (CDCS_VISIBLE|CDCS_ENABLED)) == (CDCS_VISIBLE|CDCS_ENABLED));
+         was_visible = ((item->cdcstate & (CDCS_VISIBLE|CDCS_ENABLED)) == (CDCS_VISIBLE|CDCS_ENABLED));
+@@ -4500,7 +4535,7 @@ static HRESULT WINAPI IFileDialogCustomize_fnSetControlItemState(IFileDialogCust
+         item = get_item(ctrl, dwIDItem, CDCS_VISIBLE, &position);
+ 
+         if (!item)
+-            return E_UNEXPECTED;
++            return E_INVALIDARG;
+ 
+         prev_state = item->cdcstate;
+ 
+@@ -4558,7 +4593,7 @@ static HRESULT WINAPI IFileDialogCustomize_fnSetControlItemState(IFileDialogCust
+         item = get_item(ctrl, dwIDItem, CDCS_VISIBLE, NULL);
+ 
+         if (!item)
+-            return E_UNEXPECTED;
++            return E_INVALIDARG;
+ 
+         /* Oddly, native allows setting this but doesn't seem to do anything with it. */
+         item->cdcstate = dwState;
+@@ -4569,7 +4604,7 @@ static HRESULT WINAPI IFileDialogCustomize_fnSetControlItemState(IFileDialogCust
+         break;
+     }
+ 
+-    return E_FAIL;
++    return E_NOINTERFACE;
+ }
+ 
+ static HRESULT WINAPI IFileDialogCustomize_fnGetSelectedControlItem(IFileDialogCustomize *iface,
+@@ -4580,7 +4615,7 @@ static HRESULT WINAPI IFileDialogCustomize_fnGetSelectedControlItem(IFileDialogC
+     customctrl *ctrl = get_cctrl(This, dwIDCtl);
+     TRACE("%p (%ld, %p)\n", This, dwIDCtl, pdwIDItem);
+ 
+-    if(!ctrl) return E_FAIL;
++    if(!ctrl) return E_INVALIDARG;
+ 
+     switch(ctrl->type)
+     {
+diff --git a/dlls/comdlg32/tests/itemdlg.c b/dlls/comdlg32/tests/itemdlg.c
+index 6b536fb..15264f7 100644
+--- a/dlls/comdlg32/tests/itemdlg.c
++++ b/dlls/comdlg32/tests/itemdlg.c
+@@ -717,13 +717,10 @@ static void test_basics(void)
+     ok(hr == E_UNEXPECTED, "got 0x%08lx.\n", hr);
+ 
+     /* SetFilter */
+-    todo_wine
+-    {
+     hr = IFileOpenDialog_SetFilter(pfod, NULL);
+     ok(hr == S_OK, "got 0x%08lx.\n", hr);
+     hr = IFileSaveDialog_SetFilter(pfsd, NULL);
+     ok(hr == S_OK, "got 0x%08lx.\n", hr);
+-    }
+ 
+     /* SetFolder */
+     hr = IFileOpenDialog_SetFolder(pfod, NULL);
+@@ -799,14 +796,14 @@ static void test_basics(void)
+     }
+ 
+     hr = IFileOpenDialog_AddPlace(pfod, psidesktop, FDAP_TOP + 1);
+-    todo_wine ok(hr == E_INVALIDARG, "got 0x%08lx\n", hr);
++    ok(hr == E_INVALIDARG, "got 0x%08lx\n", hr);
+     hr = IFileOpenDialog_AddPlace(pfod, psidesktop, FDAP_BOTTOM);
+     ok(hr == S_OK, "got 0x%08lx\n", hr);
+     hr = IFileOpenDialog_AddPlace(pfod, psidesktop, FDAP_TOP);
+     ok(hr == S_OK, "got 0x%08lx\n", hr);
+ 
+     hr = IFileSaveDialog_AddPlace(pfsd, psidesktop, FDAP_TOP + 1);
+-    todo_wine ok(hr == E_INVALIDARG, "got 0x%08lx\n", hr);
++    ok(hr == E_INVALIDARG, "got 0x%08lx\n", hr);
+     hr = IFileSaveDialog_AddPlace(pfsd, psidesktop, FDAP_BOTTOM);
+     ok(hr == S_OK, "got 0x%08lx\n", hr);
+     hr = IFileSaveDialog_AddPlace(pfsd, psidesktop, FDAP_TOP);
+@@ -983,10 +980,10 @@ static void test_basics(void)
+         ok(hr == S_OK, "got 0x%08lx\n", hr);
+ 
+         /* SetNavigationRoot */
+-        todo_wine
+-        {
+         hr = IFileDialog2_SetNavigationRoot(pfd2, NULL);
+         ok(hr == E_INVALIDARG, "got 0x%08lx\n", hr);
++        todo_wine
++        {
+         hr = IFileDialog2_SetNavigationRoot(pfd2, psidesktop);
+         ok(hr == S_OK, "got 0x%08lx\n", hr);
+         }
+@@ -1007,10 +1004,10 @@ static void test_basics(void)
+         ok(hr == S_OK, "got 0x%08lx\n", hr);
+ 
+         /* SetNavigationRoot */
+-        todo_wine
+-        {
+         hr = IFileDialog2_SetNavigationRoot(pfd2, NULL);
+         ok(hr == E_INVALIDARG, "got 0x%08lx\n", hr);
++        todo_wine
++        {
+         hr = IFileDialog2_SetNavigationRoot(pfd2, psidesktop);
+         ok(hr == S_OK, "got 0x%08lx\n", hr);
+         }
+@@ -1968,12 +1965,12 @@ static void test_customize(void)
+ 
+     i++; /* Nonexisting control */
+     hr = IFileDialogCustomize_AddControlItem(pfdc, i, 0, label);
+-    todo_wine ok(hr == E_INVALIDARG, "got 0x%08lx.\n", hr);
++    ok(hr == E_INVALIDARG, "got 0x%08lx.\n", hr);
+     hr = IFileDialogCustomize_SetControlLabel(pfdc, i, label2);
+     ok(hr == E_INVALIDARG, "got 0x%08lx (control: %d).\n", hr, i);
+     cdstate = 0xdeadbeef;
+     hr = IFileDialogCustomize_GetControlState(pfdc, i, &cdstate);
+-    todo_wine ok(hr == E_INVALIDARG, "got 0x%08lx.\n", hr);
++    ok(hr == E_INVALIDARG, "got 0x%08lx.\n", hr);
+     ok(cdstate == 0xdeadbeef, "got 0x%08x.\n", cdstate);
+ 
+     hr = IFileDialogCustomize_AddCheckButton(pfdc, ++i, checkbutton3W, FALSE);
