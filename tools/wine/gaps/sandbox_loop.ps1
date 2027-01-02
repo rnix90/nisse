@@ -3,8 +3,9 @@
 # A job NAME is NAME.exe plus an empty NAME.go; the answer is NAME.out (both streams), then NAME.done with the exit code.
 param([string]$Share = 'C:\gap', [int]$Limit = 60)
 Set-Content "$Share\alive.txt" ([Environment]::OSVersion.VersionString)
-$running = @()
+$running = @(); $beat = 0
 while (-not (Test-Path "$Share\stop.txt")) {
+    $beat++; Set-Content "$Share\beat.txt" $beat -ErrorAction SilentlyContinue
     foreach ($go in @(Get-ChildItem $Share -Filter *.go)) {
         if ($running.Count -ge 4) { break }
         $n = $go.BaseName; Remove-Item $go.FullName -Force

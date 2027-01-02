@@ -9,6 +9,7 @@ import os, shutil, subprocess, sys, time
 
 SHARE = os.environ.get("GAP_SHARE", r"D:\nisse-build-vm\gap\sbx\jobs")
 HERE = os.path.dirname(os.path.abspath(__file__))
+QUIET = 45  # seconds without a beat from the loop inside, after which the Sandbox counts as dead
 
 
 def config(share):
@@ -23,7 +24,7 @@ def config(share):
 
 def start(wait=180):
     os.makedirs(SHARE, exist_ok=True)
-    for f in ("alive.txt", "stop.txt"):
+    for f in ("alive.txt", "stop.txt", "beat.txt"):
         if os.path.exists(os.path.join(SHARE, f)):
             os.remove(os.path.join(SHARE, f))
     shutil.copy(os.path.join(HERE, "sandbox_loop.ps1"), SHARE)
@@ -39,9 +40,35 @@ def start(wait=180):
     return False
 
 
+def beat():
+    try:
+        with open(os.path.join(SHARE, "beat.txt")) as f: return f.read().strip()
+    except OSError: return ""
+
+
+def gone():
+    """No Sandbox is there at all (one that is there but does not answer is left to a person)."""
+    return "vmmemWindowsSandbox" not in subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True, errors="replace").stdout
+
+
+def revive():
+    """Start a dead Sandbox again. Many workers may see it at once; one starts it, the others wait for its beat."""
+    lock = os.path.join(SHARE, "start.lock")
+    try: os.close(os.open(lock, os.O_CREAT | os.O_EXCL))
+    except FileExistsError:
+        if time.time() - os.path.getmtime(lock) > 300: os.remove(lock)
+        return False
+    try:
+        was = beat(); time.sleep(min(3, QUIET))
+        if beat() != was: return True
+        if not gone(): return False
+        print("the Sandbox was gone; it is started again", file=sys.stderr); return start()
+    finally: os.remove(lock)
+
+
 def run(jobs, limit=150):
     """jobs: name -> bytes of a program. Returns name -> (exit code as text, output); a program that gave no answer is missing."""
-    todo, got = {}, {}
+    todo, got = {}, {}; last, seen, again = beat(), time.time(), False
     for name, data in jobs.items():
         n = f"{name}-{os.getpid()}-{time.time_ns() % 10**9}"
         with open(os.path.join(SHARE, n + ".exe"), "wb") as f:
@@ -61,6 +88,12 @@ def run(jobs, limit=150):
                     with open(b + ".out", "rb") as f:
                         out = f.read().replace(b"\r\n", b"\n").rstrip(b"\x1a")
                 got[todo.pop(n)] = (code, out); clean(n)
+        now, quiet = beat(), time.time() - seen > QUIET
+        back = now != last or (quiet and not again and revive())  # started again by another worker, or by this one
+        if back: last, seen = beat(), time.time()
+        if back and quiet and not again:
+            again = True; end = time.time() + limit
+            for n in todo: open(os.path.join(SHARE, n + ".go"), "w").close()  # one more try: a program that ends Windows gets no third
         time.sleep(0.2)
     for n in todo:
         clean(n)

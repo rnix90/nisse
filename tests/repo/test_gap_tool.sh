@@ -32,6 +32,34 @@ assert gap.rewritten(D + "+    ok(1);\ndiff --git a/dlls/x/x.c b/dlls/x/x.c\n---
 c = oracle.config("X")
 for w in ("<Networking>Disable<", "<ClipboardRedirection>Disable<", "<AudioInput>Disable<", "<VideoInput>Disable<"): assert w in c, w
 assert c.count("<HostFolder>") == 1
+# A Sandbox that went away is started again, and the jobs it had are asked once more; one that is only busy is left alone.
+import tempfile, threading, time
+oracle.SHARE = tempfile.mkdtemp(dir=os.path.dirname(os.path.abspath(__file__))); oracle.QUIET = 1
+there = lambda *n: os.path.join(oracle.SHARE, *n)
+started, stop = [], threading.Event()
+def inside():
+    k = 0
+    while not stop.is_set():
+        k += 1; open(there("beat.txt"), "w").write(str(k))
+        for f in os.listdir(oracle.SHARE):
+            if f.endswith(".go"):
+                os.remove(there(f)); open(there(f[:-3] + ".out"), "wb").write(b"hello\r\n"); open(there(f[:-3] + ".done"), "w").write("0")
+        time.sleep(0.1)
+def start(wait=180): started.append(1); threading.Thread(target=inside, daemon=True).start(); return True
+oracle.start, oracle.gone = start, lambda: True
+def taken():  # the old Sandbox takes the job and dies with it
+    while not any(f.endswith(".go") for f in os.listdir(oracle.SHARE)): time.sleep(0.05)
+    for f in os.listdir(oracle.SHARE):
+        if f.endswith(".go"): os.remove(there(f))
+threading.Thread(target=taken, daemon=True).start()
+assert oracle.run({"a": b"x"}, 15) == {"a": ("0", b"hello\n")} and started == [1]
+assert oracle.run({"b": b"x"}, 15) == {"b": ("0", b"hello\n")} and started == [1]
+stop.set(); time.sleep(0.3); oracle.gone = lambda: False
+assert oracle.run({"c": b"x"}, 3) == {} and started == [1]
+stop.clear(); open(there("start.lock"), "w").close()  # another worker is starting it
+threading.Thread(target=taken, daemon=True).start(); threading.Timer(3, start).start()
+assert oracle.run({"d": b"x"}, 15) == {"d": ("0", b"hello\n")}; stop.set(); os.remove(there("start.lock"))
+assert not [f for f in os.listdir(oracle.SHARE) if f.endswith((".go", ".exe", ".lock"))]
 PY
 "$PY" "$T/t.py"
 echo "PASS: gap tool"
