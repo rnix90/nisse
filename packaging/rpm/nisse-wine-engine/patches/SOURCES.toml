@@ -1154,3 +1154,80 @@ needed_by = "programs of the gap fill (N-927u)"
 test = "probes/gaps/m_jobkill_b.c"
 engines = ["wine", "proton"]
 reviewed = "2027-01-01"
+
+[[patch]]
+file = "0124-oleaut32-marshal-32.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs that hand variants to another process or to a real Windows library need the same bytes."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r3_marsh32.c, probes/gaps/r3_marsh32_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0125-kernelbase-offer-memory.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Browsers and .NET offer the memory of hidden pages and caches."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r3_kmisc.c, probes/gaps/r3_kmisc_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0126-kernelbase-package-questions.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs that exist as a desktop and as a Store version ask at the start which one they are."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r3_pkginfo.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0127-setupapi-class-properties.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Setup programs for devices read and write them."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r3_drvinst.c, probes/gaps/r3_drvinst_b.c, probes/gaps/r3_drvinst_c.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0128-shcore-random-access-streams.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs that show pictures and media with the Windows Runtime hand their files over this way."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r3_strm.c, probes/gaps/r3_strm_b.c, probes/gaps/r3_strm_c.c, probes/gaps/r3_strm_d.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0129-propsys-variant-arrays.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs that work with the properties of files and with the Windows Runtime import them."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r3_vararr.c, probes/gaps/r3_vararr_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"
+
+[[patch]]
+file = "0130-wevtapi-bookmarks.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs that follow the event log make a bookmark before they ask for events."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r3_evt.c, probes/gaps/r3_evt_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-01"

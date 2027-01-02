@@ -1,0 +1,170 @@
+OpenPackageInfoByFullName: NULL name, reserved 0 -> ERROR_INVALID_PARAMETER, reference unchanged
+OpenPackageInfoByFullName: empty name, reserved 0 -> ERROR_MORE_DATA, reference unchanged
+OpenPackageInfoByFullName: name only, reserved 0 -> ERROR_INVALID_PARAMETER, reference unchanged
+OpenPackageInfoByFullName: full name, reserved 0 -> ERROR_NOT_FOUND, reference unchanged
+OpenPackageInfoByFullName: full name, reserved 1, reserved 0x1 -> ERROR_NOT_FOUND, reference unchanged
+OpenPackageInfoByFullName: full name, reserved all ones, reserved 0xffffffff -> ERROR_NOT_FOUND, reference unchanged
+OpenPackageInfoByFullName: full name, publisher id 12 characters, reserved 0 -> ERROR_INVALID_PARAMETER, reference unchanged
+OpenPackageInfoByFullName: full name, publisher id 14 characters, reserved 0 -> ERROR_INVALID_PARAMETER, reference unchanged
+OpenPackageInfoByFullName: full name, no version, reserved 0 -> ERROR_INVALID_PARAMETER, reference unchanged
+OpenPackageInfoByFullName: full name, bad version, reserved 0 -> ERROR_INVALID_PARAMETER, reference unchanged
+OpenPackageInfoByFullName: full name, no architecture, reserved 0 -> ERROR_INVALID_PARAMETER, reference unchanged
+OpenPackageInfoByFullName: full name, resource id, reserved 0 -> ERROR_NOT_FOUND, reference unchanged
+OpenPackageInfoByFullName: full name, upper case, reserved 0 -> ERROR_NOT_FOUND, reference unchanged
+OpenPackageInfoByFullName: family name instead of full name, reserved 0 -> ERROR_INVALID_PARAMETER, reference unchanged
+OpenPackageInfoByFullName: name of 50 characters, reserved 0 -> ERROR_NOT_FOUND, reference unchanged
+GetPackagePath: full id, length 0, no buffer, reserved 0, length in 0, buffer no -> ERROR_NOT_FOUND, length out 0
+GetPackagePath: full id, length 1, buffer, reserved 0, length in 1, buffer yes -> ERROR_NOT_FOUND, length out 1
+GetPackagePath: full id, length 300, buffer, reserved 0, length in 300, buffer yes -> ERROR_NOT_FOUND, length out 300
+GetPackagePath: id NULL, reserved 0, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetPackagePath: name NULL, reserved 0, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetPackagePath: name empty, reserved 0, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetPackagePath: name 1 character, reserved 0, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetPackagePath: name 2 characters, reserved 0, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetPackagePath: name 50 characters, reserved 0, length in 300, buffer yes -> ERROR_NOT_FOUND, length out 300
+GetPackagePath: name 51 characters, reserved 0, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetPackagePath: publisher NULL, reserved 0, length in 300, buffer yes -> ERROR_NOT_FOUND, length out 300
+GetPackagePath: publisher id NULL, reserved 0, length in 300, buffer yes -> ERROR_NOT_FOUND, length out 300
+GetPackagePath: publisher id 12 characters, reserved 0, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetPackagePath: publisher id 14 characters, reserved 0, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetPackagePath: publisher id empty, reserved 0, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetPackagePath: resource id en-us, reserved 0, length in 300, buffer yes -> ERROR_NOT_FOUND, length out 300
+GetPackagePath: version 0, reserved 0, length in 300, buffer yes -> ERROR_NOT_FOUND, length out 300
+GetPackagePath: version all ones, reserved 0, length in 300, buffer yes -> ERROR_NOT_FOUND, length out 300
+GetPackagePath: processor architecture 0x1 to 0x4 -> ERROR_INVALID_PARAMETER
+GetPackagePath: processor architecture 0x6 to 0x8 -> ERROR_INVALID_PARAMETER
+GetPackagePath: processor architecture 0xa -> ERROR_INVALID_PARAMETER
+GetPackagePath: processor architecture 0xd -> ERROR_INVALID_PARAMETER
+GetPackagePath: processor architecture 0xf to 0xfffe -> ERROR_INVALID_PARAMETER
+GetPackagePath: processor architecture 0x10000 -> ERROR_INVALID_PARAMETER
+GetPackagePath: processor architecture 0x20000 -> ERROR_INVALID_PARAMETER
+GetPackagePath: processor architecture 0x40000 -> ERROR_INVALID_PARAMETER
+GetPackagePath: processor architecture 0x80000 -> ERROR_INVALID_PARAMETER
+GetPackagePath: processor architecture 0x100000 -> ERROR_INVALID_PARAMETER
+GetPackagePath: processor architecture 0x200000 -> ERROR_INVALID_PARAMETER
+GetPackagePath: processor architecture 0x400000 -> ERROR_INVALID_PARAMETER
+GetPackagePath: processor architecture 0x800000 -> ERROR_INVALID_PARAMETER
+GetPackagePath: processor architecture 0x1000000 -> ERROR_INVALID_PARAMETER
+GetPackagePath: processor architecture 0x2000000 -> ERROR_INVALID_PARAMETER
+GetPackagePath: processor architecture 0x4000000 -> ERROR_INVALID_PARAMETER
+GetPackagePath: processor architecture 0x8000000 -> ERROR_INVALID_PARAMETER
+GetPackagePath: processor architecture 0x10000000 -> ERROR_INVALID_PARAMETER
+GetPackagePath: processor architecture 0x20000000 -> ERROR_INVALID_PARAMETER
+GetPackagePath: processor architecture 0x40000000 -> ERROR_INVALID_PARAMETER
+GetPackagePath: processor architecture 0x80000000 -> ERROR_INVALID_PARAMETER
+GetPackagePathByFullName: name NULL, length 0, length in 0, buffer no -> ERROR_INVALID_PARAMETER, length out 0
+GetPackagePathByFullName: name empty, length 0, length in 0, buffer no -> ERROR_MORE_DATA, length out 0
+GetPackagePathByFullName: name only, length 0, length in 0, buffer no -> ERROR_INVALID_PARAMETER, length out 0
+GetPackagePathByFullName: full name, length 0, no buffer, length in 0, buffer no -> ERROR_NOT_FOUND, length out 0
+GetPackagePathByFullName: full name, length NULL, no buffer, length in NULL, buffer no -> ERROR_INVALID_PARAMETER, length out NULL
+GetPackagePathByFullName: full name, length 0, buffer, length in 0, buffer yes -> ERROR_NOT_FOUND, length out 0
+GetPackagePathByFullName: full name, length 1, buffer, length in 1, buffer yes -> ERROR_NOT_FOUND, length out 1
+GetPackagePathByFullName: full name, length 300, buffer, length in 300, buffer yes -> ERROR_NOT_FOUND, length out 300
+GetPackagePathByFullName: full name, length 300, no buffer, length in 300, buffer no -> ERROR_INVALID_PARAMETER, length out 300
+GetPackagePathByFullName: full name, publisher id 12 characters, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetPackagePathByFullName: full name, publisher id 14 characters, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetPackagePathByFullName: full name, no version, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetPackagePathByFullName: full name, bad version, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetPackagePathByFullName: full name, no architecture, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetPackagePathByFullName: full name, resource id, length in 300, buffer yes -> ERROR_NOT_FOUND, length out 300
+GetPackagePathByFullName: full name, upper case, length in 300, buffer yes -> ERROR_NOT_FOUND, length out 300
+GetPackagePathByFullName: family name instead of full name, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetPackagePathByFullName: name of 50 characters, full, length in 300, buffer yes -> ERROR_NOT_FOUND, length out 300
+GetStagedPackagePathByFullName: name NULL, length 0, length in 0, buffer no -> ERROR_INVALID_PARAMETER, length out 0
+GetStagedPackagePathByFullName: name empty, length 0, length in 0, buffer no -> ERROR_MORE_DATA, length out 0
+GetStagedPackagePathByFullName: name only, length 0, length in 0, buffer no -> ERROR_INVALID_PARAMETER, length out 0
+GetStagedPackagePathByFullName: full name, length 0, no buffer, length in 0, buffer no -> ERROR_NOT_FOUND, length out 0
+GetStagedPackagePathByFullName: full name, length NULL, no buffer, length in NULL, buffer no -> ERROR_INVALID_PARAMETER, length out NULL
+GetStagedPackagePathByFullName: full name, length 0, buffer, length in 0, buffer yes -> ERROR_NOT_FOUND, length out 0
+GetStagedPackagePathByFullName: full name, length 1, buffer, length in 1, buffer yes -> ERROR_NOT_FOUND, length out 1
+GetStagedPackagePathByFullName: full name, length 300, buffer, length in 300, buffer yes -> ERROR_NOT_FOUND, length out 300
+GetStagedPackagePathByFullName: full name, length 300, no buffer, length in 300, buffer no -> ERROR_INVALID_PARAMETER, length out 300
+GetStagedPackagePathByFullName: full name, publisher id 12 characters, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetStagedPackagePathByFullName: full name, publisher id 14 characters, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetStagedPackagePathByFullName: full name, no version, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetStagedPackagePathByFullName: full name, bad version, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetStagedPackagePathByFullName: full name, no architecture, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetStagedPackagePathByFullName: full name, resource id, length in 300, buffer yes -> ERROR_NOT_FOUND, length out 300
+GetStagedPackagePathByFullName: full name, upper case, length in 300, buffer yes -> ERROR_NOT_FOUND, length out 300
+GetStagedPackagePathByFullName: family name instead of full name, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetStagedPackagePathByFullName: name of 50 characters, full, length in 300, buffer yes -> ERROR_NOT_FOUND, length out 300
+GetPackagesByPackageFamily: valid family, count in 0, names no, length in 0, buffer no -> ERROR_SUCCESS, count out 0, length out 0
+GetPackagesByPackageFamily: publisher id 12 characters, count in 0, names no, length in 0, buffer no -> ERROR_SUCCESS, count out 0, length out 0
+GetPackagesByPackageFamily: publisher id 14 characters, count in 0, names no, length in 0, buffer no -> ERROR_SUCCESS, count out 0, length out 0
+GetPackagesByPackageFamily: no underscore, count in 0, names no, length in 0, buffer no -> ERROR_INVALID_PARAMETER, count out 0, length out 0
+GetPackagesByPackageFamily: empty name, count in 0, names no, length in 0, buffer no -> ERROR_INVALID_PARAMETER, count out 0, length out 0
+GetPackagesByPackageFamily: empty string, count in 0, names no, length in 0, buffer no -> ERROR_MORE_DATA, count out 0, length out 0
+GetPackagesByPackageFamily: empty publisher id, count in 0, names no, length in 0, buffer no -> ERROR_SUCCESS, count out 0, length out 0
+GetPackagesByPackageFamily: upper case publisher id, count in 0, names no, length in 0, buffer no -> ERROR_SUCCESS, count out 0, length out 0
+GetPackagesByPackageFamily: two underscores, count in 0, names no, length in 0, buffer no -> ERROR_INVALID_PARAMETER, count out 0, length out 0
+GetPackagesByPackageFamily: name of 2 characters, count in 0, names no, length in 0, buffer no -> ERROR_INVALID_PARAMETER, count out 0, length out 0
+GetPackagesByPackageFamily: invalid character in publisher id, count in 0, names no, length in 0, buffer no -> ERROR_SUCCESS, count out 0, length out 0
+GetPackagesByPackageFamily: space in name, count in 0, names no, length in 0, buffer no -> ERROR_INVALID_PARAMETER, count out 0, length out 0
+GetPackagesByPackageFamily: dot in name, count in 0, names no, length in 0, buffer no -> ERROR_SUCCESS, count out 0, length out 0
+GetPackagesByPackageFamily: full name instead of family, count in 0, names no, length in 0, buffer no -> ERROR_SUCCESS, count out 0, length out 0
+GetPackagesByPackageFamily: family name of 50 characters, count in 0, names no, length in 0, buffer no -> ERROR_SUCCESS, count out 0, length out 0
+GetPackagesByPackageFamily: family NULL, count in 0, names no, length in 0, buffer no -> ERROR_INVALID_PARAMETER, count out 0, length out 0
+GetPackagesByPackageFamily: valid family, count NULL, count in NULL, names no, length in 0, buffer no -> ERROR_INVALID_PARAMETER, count out NULL, length out 0
+GetPackagesByPackageFamily: valid family, length NULL, count in 0, names no, length in NULL, buffer no -> ERROR_INVALID_PARAMETER, count out 0, length out NULL
+GetPackagesByPackageFamily: valid family, count 4, length 10, buffer, count in 4, names yes, length in 10, buffer yes -> ERROR_SUCCESS, count out 0, length out 0
+GetPackagesByPackageFamily: valid family, count 4, names NULL, length 10, buffer, count in 4, names no, length in 10, buffer yes -> ERROR_INVALID_PARAMETER, count out 4, length out 10
+GetPackagesByPackageFamily: valid family, count 0, length 0, buffer, count in 0, names no, length in 0, buffer yes -> ERROR_SUCCESS, count out 0, length out 0
+GetPackagesByPackageFamily: valid family, count 0, names NULL, length 10, buffer, count in 0, names no, length in 10, buffer yes -> ERROR_SUCCESS, count out 0, length out 0
+GetPackagesByPackageFamily: valid family, count 4, length 0, no buffer, count in 4, names yes, length in 0, buffer no -> ERROR_INVALID_PARAMETER, count out 4, length out 0
+GetPackagesByPackageFamily: valid family, count 4, names NULL, length 0, no buffer, count in 4, names no, length in 0, buffer no -> ERROR_INVALID_PARAMETER, count out 4, length out 0
+GetPackagesByPackageFamily: valid family, count 0, names yes, length 10, no buffer, count in 0, names yes, length in 10, buffer no -> ERROR_INVALID_PARAMETER, count out 0, length out 10
+GetPackagesByPackageFamily: valid family, count 4, names yes, length 10, no buffer, count in 4, names yes, length in 10, buffer no -> ERROR_INVALID_PARAMETER, count out 4, length out 10
+GetPackagesByPackageFamily: valid family, count 4, names NULL, length 0, buffer, count in 4, names no, length in 0, buffer yes -> ERROR_INVALID_PARAMETER, count out 4, length out 0
+FindPackagesByPackageFamily: valid family, filters 0x10, count in 0, names no, length in 0, buffer no, properties no -> ERROR_SUCCESS, count out 0, length out 0, properties out NULL
+FindPackagesByPackageFamily: publisher id 12 characters, filters 0x10, count in 0, names no, length in 0, buffer no, properties no -> ERROR_SUCCESS, count out 0, length out 0, properties out NULL
+FindPackagesByPackageFamily: publisher id 14 characters, filters 0x10, count in 0, names no, length in 0, buffer no, properties no -> ERROR_SUCCESS, count out 0, length out 0, properties out NULL
+FindPackagesByPackageFamily: no underscore, filters 0x10, count in 0, names no, length in 0, buffer no, properties no -> ERROR_INVALID_PARAMETER, count out 0, length out 0, properties out NULL
+FindPackagesByPackageFamily: empty name, filters 0x10, count in 0, names no, length in 0, buffer no, properties no -> ERROR_INVALID_PARAMETER, count out 0, length out 0, properties out NULL
+FindPackagesByPackageFamily: empty string, filters 0x10, count in 0, names no, length in 0, buffer no, properties no -> ERROR_MORE_DATA, count out 0, length out 0, properties out NULL
+FindPackagesByPackageFamily: empty publisher id, filters 0x10, count in 0, names no, length in 0, buffer no, properties no -> ERROR_SUCCESS, count out 0, length out 0, properties out NULL
+FindPackagesByPackageFamily: upper case publisher id, filters 0x10, count in 0, names no, length in 0, buffer no, properties no -> ERROR_SUCCESS, count out 0, length out 0, properties out NULL
+FindPackagesByPackageFamily: two underscores, filters 0x10, count in 0, names no, length in 0, buffer no, properties no -> ERROR_INVALID_PARAMETER, count out 0, length out 0, properties out NULL
+FindPackagesByPackageFamily: name of 2 characters, filters 0x10, count in 0, names no, length in 0, buffer no, properties no -> ERROR_INVALID_PARAMETER, count out 0, length out 0, properties out NULL
+FindPackagesByPackageFamily: invalid character in publisher id, filters 0x10, count in 0, names no, length in 0, buffer no, properties no -> ERROR_SUCCESS, count out 0, length out 0, properties out NULL
+FindPackagesByPackageFamily: space in name, filters 0x10, count in 0, names no, length in 0, buffer no, properties no -> ERROR_INVALID_PARAMETER, count out 0, length out 0, properties out NULL
+FindPackagesByPackageFamily: dot in name, filters 0x10, count in 0, names no, length in 0, buffer no, properties no -> ERROR_SUCCESS, count out 0, length out 0, properties out NULL
+FindPackagesByPackageFamily: full name instead of family, filters 0x10, count in 0, names no, length in 0, buffer no, properties no -> ERROR_SUCCESS, count out 0, length out 0, properties out NULL
+FindPackagesByPackageFamily: family name of 50 characters, filters 0x10, count in 0, names no, length in 0, buffer no, properties no -> ERROR_SUCCESS, count out 0, length out 0, properties out NULL
+FindPackagesByPackageFamily: family NULL, filters 0x10, count in 0, names no, length in 0, buffer no, properties no -> ERROR_INVALID_PARAMETER, count out 0, length out 0, properties out NULL
+FindPackagesByPackageFamily: valid family, filter 0x10, count NULL, filters 0x10, count in NULL, names no, length in 0, buffer no, properties no -> ERROR_INVALID_PARAMETER, count out NULL, length out 0, properties out NULL
+FindPackagesByPackageFamily: valid family, filter 0x10, length NULL, filters 0x10, count in 0, names no, length in NULL, buffer no, properties no -> ERROR_INVALID_PARAMETER, count out 0, length out NULL, properties out NULL
+FindPackagesByPackageFamily: valid family, filter 0x10, properties, filters 0x10, count in 0, names no, length in 0, buffer no, properties yes -> ERROR_SUCCESS, count out 0, length out 0, properties out 43981
+FindPackagesByPackageFamily: valid family, count 4, names, length 10, buffer, filters 0x10, count in 4, names yes, length in 10, buffer yes, properties yes -> ERROR_SUCCESS, count out 0, length out 0, properties out 43981
+FindPackagesByPackageFamily: valid family, filter 0x20, filters 0x20, count in 0, names no, length in 0, buffer no, properties no -> ERROR_SUCCESS, count out 0, length out 0, properties out NULL
+FindPackagesByPackageFamily: valid family, filter 0x80, filters 0x80, count in 0, names no, length in 0, buffer no, properties no -> ERROR_SUCCESS, count out 0, length out 0, properties out NULL
+FindPackagesByPackageFamily: filters 0 -> ERROR_INVALID_PARAMETER
+GetApplicationUserModelId: current process, length 0, no buffer, length in 0, buffer no -> APPMODEL_ERROR_NO_APPLICATION, length out 0
+GetApplicationUserModelId: current process, length 1, buffer, length in 1, buffer yes -> APPMODEL_ERROR_NO_APPLICATION, length out 1
+GetApplicationUserModelId: current process, length 300, buffer, length in 300, buffer yes -> APPMODEL_ERROR_NO_APPLICATION, length out 300
+GetApplicationUserModelId: current process, length 0, buffer, length in 0, buffer yes -> APPMODEL_ERROR_NO_APPLICATION, length out 0
+GetApplicationUserModelId: handle NULL, length 0, no buffer, length in 0, buffer no -> ERROR_INVALID_PARAMETER, length out 0
+GetApplicationUserModelId: handle NULL, length 300, buffer, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetApplicationUserModelId: handle not open, length 300, buffer, length in 300, buffer yes -> ERROR_INVALID_HANDLE, length out 300
+GetApplicationUserModelId: opened process handle, length 0, no buffer, length in 0, buffer no -> APPMODEL_ERROR_NO_APPLICATION, length out 0
+GetApplicationUserModelId: opened process handle, length 300, buffer, length in 300, buffer yes -> APPMODEL_ERROR_NO_APPLICATION, length out 300
+GetApplicationUserModelIdFromToken: token, length 0, no buffer, length in 0, buffer no -> APPMODEL_ERROR_NO_APPLICATION, length out 0
+GetApplicationUserModelIdFromToken: token, length 1, buffer, length in 1, buffer yes -> APPMODEL_ERROR_NO_APPLICATION, length out 1
+GetApplicationUserModelIdFromToken: token, length 300, buffer, length in 300, buffer yes -> APPMODEL_ERROR_NO_APPLICATION, length out 300
+GetApplicationUserModelIdFromToken: token NULL, length 0, no buffer, length in 0, buffer no -> ERROR_INVALID_PARAMETER, length out 0
+GetApplicationUserModelIdFromToken: token NULL, length 300, buffer, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetApplicationUserModelIdFromToken: token not open, length 300, buffer, length in 300, buffer yes -> ERROR_INVALID_HANDLE, length out 300
+GetApplicationUserModelIdFromToken: process handle as token, length 300, buffer, length in 300, buffer yes -> ERROR_INVALID_HANDLE, length out 300
+GetPackageFamilyNameFromToken: token, length 0, no buffer, length in 0, buffer no -> APPMODEL_ERROR_NO_PACKAGE, length out 0
+GetPackageFamilyNameFromToken: token, length 1, buffer, length in 1, buffer yes -> APPMODEL_ERROR_NO_PACKAGE, length out 1
+GetPackageFamilyNameFromToken: token, length 300, buffer, length in 300, buffer yes -> APPMODEL_ERROR_NO_PACKAGE, length out 300
+GetPackageFamilyNameFromToken: token NULL, length 0, no buffer, length in 0, buffer no -> ERROR_INVALID_PARAMETER, length out 0
+GetPackageFamilyNameFromToken: token NULL, length 300, buffer, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetPackageFamilyNameFromToken: token not open, length 300, buffer, length in 300, buffer yes -> ERROR_INVALID_HANDLE, length out 300
+GetPackageFamilyNameFromToken: process handle as token, length 300, buffer, length in 300, buffer yes -> ERROR_INVALID_HANDLE, length out 300
+GetPackageFullNameFromToken: token, length 0, no buffer, length in 0, buffer no -> APPMODEL_ERROR_NO_PACKAGE, length out 0
+GetPackageFullNameFromToken: token, length 1, buffer, length in 1, buffer yes -> APPMODEL_ERROR_NO_PACKAGE, length out 1
+GetPackageFullNameFromToken: token, length 300, buffer, length in 300, buffer yes -> APPMODEL_ERROR_NO_PACKAGE, length out 300
+GetPackageFullNameFromToken: token NULL, length 0, no buffer, length in 0, buffer no -> ERROR_INVALID_PARAMETER, length out 0
+GetPackageFullNameFromToken: token NULL, length 300, buffer, length in 300, buffer yes -> ERROR_INVALID_PARAMETER, length out 300
+GetPackageFullNameFromToken: token not open, length 300, buffer, length in 300, buffer yes -> ERROR_INVALID_HANDLE, length out 300
+GetPackageFullNameFromToken: process handle as token, length 300, buffer, length in 300, buffer yes -> ERROR_INVALID_HANDLE, length out 300

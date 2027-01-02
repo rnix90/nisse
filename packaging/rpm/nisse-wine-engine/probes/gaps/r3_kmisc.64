@@ -1,0 +1,2677 @@
+SetThreadpoolWaitEx: cancel fresh wait -> FALSE
+SetThreadpoolWaitEx: arm signaled event, no timeout -> FALSE
+SetThreadpoolWaitEx: signaled event fired yes, result signaled
+SetThreadpoolWaitEx: cancel after firing -> FALSE
+SetThreadpoolWaitEx: arm unsignaled event, 10 ms relative -> FALSE
+SetThreadpoolWaitEx: relative timeout fired yes, result timeout
+SetThreadpoolWaitEx: arm unsignaled event, zero timeout -> FALSE
+SetThreadpoolWaitEx: zero timeout fired yes, result timeout
+SetThreadpoolWaitEx: arm 10 s pending -> FALSE
+SetThreadpoolWaitEx: re-arm while pending -> TRUE
+SetThreadpoolWaitEx: cancel while pending -> TRUE
+SetThreadpoolWaitEx: cancel again -> FALSE
+SetThreadpoolTimerEx: cancel fresh timer (NULL due time) -> FALSE gle 3735928559
+SetThreadpoolTimerEx: arm 20 s relative, pending -> FALSE gle 3735928559
+SetThreadpoolTimerEx: re-arm while pending -> TRUE
+SetThreadpoolTimerEx: cancel while pending (NULL due time) -> TRUE
+SetThreadpoolTimerEx: cancel again -> FALSE gle 3735928559
+SetThreadpoolTimerEx: zero due time, no period -> FALSE gle 3735928559
+SetThreadpoolTimerEx: zero due time fired yes, hits 1
+SetThreadpoolTimerEx: 1 ms relative, no period -> FALSE gle 3735928559
+SetThreadpoolTimerEx: 1 ms relative fired yes, hits 1
+SetThreadpoolTimerEx: absolute time 1 (in the past), no period -> FALSE gle 3735928559
+SetThreadpoolTimerEx: absolute past fired yes, hits 1
+SetThreadpoolTimerEx: absolute one hour ahead -> FALSE gle 3735928559
+SetThreadpoolTimerEx: cancel absolute one hour ahead -> TRUE
+SetThreadpoolTimerEx: 10 ms relative, period 10 ms -> FALSE gle 3735928559
+SetThreadpoolTimerEx: periodic reached 3 hits: yes
+SetThreadpoolTimerEx: cancel periodic -> TRUE
+SetThreadpoolTimerEx: 1 ms relative, window 1000 ms -> FALSE gle 3735928559
+SetThreadpoolTimerEx: window fired yes, hits 1
+SetThreadpoolTimerEx: cancel with window 1000 and NULL due time -> FALSE gle 3735928559
+GetStringScripts: rejected low flags (0..0xFFFF) 65534
+GetStringScripts: accepted flags (2): 0x0 0x1
+GetStringScripts: probe flags 0x0 -> Cyrl;Latn;
+GetStringScripts: probe flags 0x1 -> Zyyy;Cyrl;Qaai;Latn;
+GetStringScripts: Microsoft.com flags 0x0 cch -1 cout 256 -> 6 [Latn;]
+GetStringScripts: Microsoft.com flags 0x0 cch 13 cout 256 -> 6 [Latn;]
+GetStringScripts: Microsoft.com flags 0x0 cch 14 cout 256 -> 6 [Latn;]
+GetStringScripts: Microsoft.com flags 0x0 cch 0 cout 256 -> 1 [(none)]
+GetStringScripts: Microsoft.com flags 0x0 cch -1 cout 0 -> 6 []
+GetStringScripts: Microsoft.com flags 0x0 cch -1 cout 1 -> 0 gle 122 head 0x0000
+GetStringScripts: Microsoft.com required size with NULL buffer -> 6 gle 3735928559
+GetStringScripts: Microsoft.com flags 0x0 cch -1 cout 5 -> 0 gle 122 head 0x004C
+GetStringScripts: Microsoft.com flags 0x0 cch -1 cout 6 -> 6 [Latn;]
+GetStringScripts: Microsoft.com flags 0x1 cch -1 cout 256 -> 11 [Zyyy;Latn;]
+GetStringScripts: Ni-precomposed flags 0x0 cch -1 cout 256 -> 6 [Latn;]
+GetStringScripts: Ni-precomposed flags 0x0 cch 4 cout 256 -> 6 [Latn;]
+GetStringScripts: Ni-precomposed flags 0x0 cch 5 cout 256 -> 6 [Latn;]
+GetStringScripts: Ni-precomposed flags 0x0 cch 0 cout 256 -> 1 [(none)]
+GetStringScripts: Ni-precomposed flags 0x0 cch -1 cout 0 -> 6 []
+GetStringScripts: Ni-precomposed flags 0x0 cch -1 cout 1 -> 0 gle 122 head 0x0000
+GetStringScripts: Ni-precomposed required size with NULL buffer -> 6 gle 3735928559
+GetStringScripts: Ni-precomposed flags 0x0 cch -1 cout 5 -> 0 gle 122 head 0x004C
+GetStringScripts: Ni-precomposed flags 0x0 cch -1 cout 6 -> 6 [Latn;]
+GetStringScripts: Ni-precomposed flags 0x1 cch -1 cout 256 -> 6 [Latn;]
+GetStringScripts: Ni-decomposed flags 0x0 cch -1 cout 256 -> 6 [Latn;]
+GetStringScripts: Ni-decomposed flags 0x0 cch 5 cout 256 -> 6 [Latn;]
+GetStringScripts: Ni-decomposed flags 0x0 cch 6 cout 256 -> 6 [Latn;]
+GetStringScripts: Ni-decomposed flags 0x0 cch 0 cout 256 -> 1 [(none)]
+GetStringScripts: Ni-decomposed flags 0x0 cch -1 cout 0 -> 6 []
+GetStringScripts: Ni-decomposed flags 0x0 cch -1 cout 1 -> 0 gle 122 head 0x0000
+GetStringScripts: Ni-decomposed required size with NULL buffer -> 6 gle 3735928559
+GetStringScripts: Ni-decomposed flags 0x0 cch -1 cout 5 -> 0 gle 122 head 0x004C
+GetStringScripts: Ni-decomposed flags 0x0 cch -1 cout 6 -> 6 [Latn;]
+GetStringScripts: Ni-decomposed flags 0x1 cch -1 cout 256 -> 11 [Qaai;Latn;]
+GetStringScripts: Spoof-cyrillic-o flags 0x0 cch -1 cout 256 -> 11 [Cyrl;Latn;]
+GetStringScripts: Spoof-cyrillic-o flags 0x0 cch 5 cout 256 -> 11 [Cyrl;Latn;]
+GetStringScripts: Spoof-cyrillic-o flags 0x0 cch 6 cout 256 -> 11 [Cyrl;Latn;]
+GetStringScripts: Spoof-cyrillic-o flags 0x0 cch 0 cout 256 -> 1 [(none)]
+GetStringScripts: Spoof-cyrillic-o flags 0x0 cch -1 cout 0 -> 11 []
+GetStringScripts: Spoof-cyrillic-o flags 0x0 cch -1 cout 1 -> 0 gle 122 head 0x0000
+GetStringScripts: Spoof-cyrillic-o required size with NULL buffer -> 11 gle 3735928559
+GetStringScripts: Spoof-cyrillic-o flags 0x0 cch -1 cout 10 -> 0 gle 122 head 0x0043
+GetStringScripts: Spoof-cyrillic-o flags 0x0 cch -1 cout 11 -> 11 [Cyrl;Latn;]
+GetStringScripts: Spoof-cyrillic-o flags 0x1 cch -1 cout 256 -> 11 [Cyrl;Latn;]
+GetStringScripts: cyrillic-then-latin flags 0x0 cch -1 cout 256 -> 11 [Cyrl;Latn;]
+GetStringScripts: cyrillic-then-latin flags 0x0 cch 2 cout 256 -> 11 [Cyrl;Latn;]
+GetStringScripts: cyrillic-then-latin flags 0x0 cch 3 cout 256 -> 11 [Cyrl;Latn;]
+GetStringScripts: cyrillic-then-latin flags 0x0 cch 0 cout 256 -> 1 [(none)]
+GetStringScripts: cyrillic-then-latin flags 0x0 cch -1 cout 0 -> 11 []
+GetStringScripts: cyrillic-then-latin flags 0x0 cch -1 cout 1 -> 0 gle 122 head 0x0000
+GetStringScripts: cyrillic-then-latin required size with NULL buffer -> 11 gle 3735928559
+GetStringScripts: cyrillic-then-latin flags 0x0 cch -1 cout 10 -> 0 gle 122 head 0x0043
+GetStringScripts: cyrillic-then-latin flags 0x0 cch -1 cout 11 -> 11 [Cyrl;Latn;]
+GetStringScripts: cyrillic-then-latin flags 0x1 cch -1 cout 256 -> 11 [Cyrl;Latn;]
+GetStringScripts: latin-then-cyrillic flags 0x0 cch -1 cout 256 -> 11 [Cyrl;Latn;]
+GetStringScripts: latin-then-cyrillic flags 0x0 cch 2 cout 256 -> 11 [Cyrl;Latn;]
+GetStringScripts: latin-then-cyrillic flags 0x0 cch 3 cout 256 -> 11 [Cyrl;Latn;]
+GetStringScripts: latin-then-cyrillic flags 0x0 cch 0 cout 256 -> 1 [(none)]
+GetStringScripts: latin-then-cyrillic flags 0x0 cch -1 cout 0 -> 11 []
+GetStringScripts: latin-then-cyrillic flags 0x0 cch -1 cout 1 -> 0 gle 122 head 0x0000
+GetStringScripts: latin-then-cyrillic required size with NULL buffer -> 11 gle 3735928559
+GetStringScripts: latin-then-cyrillic flags 0x0 cch -1 cout 10 -> 0 gle 122 head 0x0043
+GetStringScripts: latin-then-cyrillic flags 0x0 cch -1 cout 11 -> 11 [Cyrl;Latn;]
+GetStringScripts: latin-then-cyrillic flags 0x1 cch -1 cout 256 -> 11 [Cyrl;Latn;]
+GetStringScripts: cyrillic-letters flags 0x0 cch -1 cout 256 -> 6 [Cyrl;]
+GetStringScripts: cyrillic-letters flags 0x0 cch 2 cout 256 -> 6 [Cyrl;]
+GetStringScripts: cyrillic-letters flags 0x0 cch 3 cout 256 -> 6 [Cyrl;]
+GetStringScripts: cyrillic-letters flags 0x0 cch 0 cout 256 -> 1 [(none)]
+GetStringScripts: cyrillic-letters flags 0x0 cch -1 cout 0 -> 6 []
+GetStringScripts: cyrillic-letters flags 0x0 cch -1 cout 1 -> 0 gle 122 head 0x0000
+GetStringScripts: cyrillic-letters required size with NULL buffer -> 6 gle 3735928559
+GetStringScripts: cyrillic-letters flags 0x0 cch -1 cout 5 -> 0 gle 122 head 0x0043
+GetStringScripts: cyrillic-letters flags 0x0 cch -1 cout 6 -> 6 [Cyrl;]
+GetStringScripts: cyrillic-letters flags 0x1 cch -1 cout 256 -> 6 [Cyrl;]
+GetStringScripts: kana-and-han flags 0x0 cch -1 cout 256 -> 16 [Hani;Hira;Kana;]
+GetStringScripts: kana-and-han flags 0x0 cch 3 cout 256 -> 16 [Hani;Hira;Kana;]
+GetStringScripts: kana-and-han flags 0x0 cch 4 cout 256 -> 16 [Hani;Hira;Kana;]
+GetStringScripts: kana-and-han flags 0x0 cch 0 cout 256 -> 1 [(none)]
+GetStringScripts: kana-and-han flags 0x0 cch -1 cout 0 -> 16 []
+GetStringScripts: kana-and-han flags 0x0 cch -1 cout 1 -> 0 gle 122 head 0x0000
+GetStringScripts: kana-and-han required size with NULL buffer -> 16 gle 3735928559
+GetStringScripts: kana-and-han flags 0x0 cch -1 cout 15 -> 0 gle 122 head 0x0048
+GetStringScripts: kana-and-han flags 0x0 cch -1 cout 16 -> 16 [Hani;Hira;Kana;]
+GetStringScripts: kana-and-han flags 0x1 cch -1 cout 256 -> 16 [Hani;Hira;Kana;]
+GetStringScripts: common-only flags 0x0 cch -1 cout 256 -> 1 [(none)]
+GetStringScripts: common-only flags 0x0 cch 3 cout 256 -> 1 [(none)]
+GetStringScripts: common-only flags 0x0 cch 4 cout 256 -> 1 [(none)]
+GetStringScripts: common-only flags 0x0 cch 0 cout 256 -> 1 [(none)]
+GetStringScripts: common-only flags 0x0 cch -1 cout 0 -> 1 []
+GetStringScripts: common-only flags 0x0 cch -1 cout 1 -> 1 [(none)]
+GetStringScripts: common-only required size with NULL buffer -> 1 gle 3735928559
+GetStringScripts: common-only flags 0x0 cch -1 cout 1 -> 1 [(none)]
+GetStringScripts: common-only flags 0x1 cch -1 cout 256 -> 6 [Zyyy;]
+GetStringScripts: inherited-only flags 0x0 cch -1 cout 256 -> 1 [(none)]
+GetStringScripts: inherited-only flags 0x0 cch 1 cout 256 -> 1 [(none)]
+GetStringScripts: inherited-only flags 0x0 cch 2 cout 256 -> 1 [(none)]
+GetStringScripts: inherited-only flags 0x0 cch 0 cout 256 -> 1 [(none)]
+GetStringScripts: inherited-only flags 0x0 cch -1 cout 0 -> 1 []
+GetStringScripts: inherited-only flags 0x0 cch -1 cout 1 -> 1 [(none)]
+GetStringScripts: inherited-only required size with NULL buffer -> 1 gle 3735928559
+GetStringScripts: inherited-only flags 0x0 cch -1 cout 1 -> 1 [(none)]
+GetStringScripts: inherited-only flags 0x1 cch -1 cout 256 -> 6 [Qaai;]
+GetStringScripts: unassigned-F000 flags 0x0 cch -1 cout 256 -> 6 [Zzzz;]
+GetStringScripts: unassigned-F000 flags 0x0 cch 1 cout 256 -> 6 [Zzzz;]
+GetStringScripts: unassigned-F000 flags 0x0 cch 2 cout 256 -> 6 [Zzzz;]
+GetStringScripts: unassigned-F000 flags 0x0 cch 0 cout 256 -> 1 [(none)]
+GetStringScripts: unassigned-F000 flags 0x0 cch -1 cout 0 -> 6 []
+GetStringScripts: unassigned-F000 flags 0x0 cch -1 cout 1 -> 0 gle 122 head 0x0000
+GetStringScripts: unassigned-F000 required size with NULL buffer -> 6 gle 3735928559
+GetStringScripts: unassigned-F000 flags 0x0 cch -1 cout 5 -> 0 gle 122 head 0x005A
+GetStringScripts: unassigned-F000 flags 0x0 cch -1 cout 6 -> 6 [Zzzz;]
+GetStringScripts: unassigned-F000 flags 0x1 cch -1 cout 256 -> 6 [Zzzz;]
+GetStringScripts: arabic flags 0x0 cch -1 cout 256 -> 6 [Arab;]
+GetStringScripts: arabic flags 0x0 cch 2 cout 256 -> 6 [Arab;]
+GetStringScripts: arabic flags 0x0 cch 3 cout 256 -> 6 [Arab;]
+GetStringScripts: arabic flags 0x0 cch 0 cout 256 -> 1 [(none)]
+GetStringScripts: arabic flags 0x0 cch -1 cout 0 -> 6 []
+GetStringScripts: arabic flags 0x0 cch -1 cout 1 -> 0 gle 122 head 0x0000
+GetStringScripts: arabic required size with NULL buffer -> 6 gle 3735928559
+GetStringScripts: arabic flags 0x0 cch -1 cout 5 -> 0 gle 122 head 0x0041
+GetStringScripts: arabic flags 0x0 cch -1 cout 6 -> 6 [Arab;]
+GetStringScripts: arabic flags 0x1 cch -1 cout 256 -> 6 [Arab;]
+GetStringScripts: emoji-surrogate-pair flags 0x0 cch -1 cout 256 -> 6 [Zzzz;]
+GetStringScripts: emoji-surrogate-pair flags 0x0 cch 2 cout 256 -> 6 [Zzzz;]
+GetStringScripts: emoji-surrogate-pair flags 0x0 cch 3 cout 256 -> 6 [Zzzz;]
+GetStringScripts: emoji-surrogate-pair flags 0x0 cch 0 cout 256 -> 1 [(none)]
+GetStringScripts: emoji-surrogate-pair flags 0x0 cch -1 cout 0 -> 6 []
+GetStringScripts: emoji-surrogate-pair flags 0x0 cch -1 cout 1 -> 0 gle 122 head 0x0000
+GetStringScripts: emoji-surrogate-pair required size with NULL buffer -> 6 gle 3735928559
+GetStringScripts: emoji-surrogate-pair flags 0x0 cch -1 cout 5 -> 0 gle 122 head 0x005A
+GetStringScripts: emoji-surrogate-pair flags 0x0 cch -1 cout 6 -> 6 [Zzzz;]
+GetStringScripts: emoji-surrogate-pair flags 0x1 cch -1 cout 256 -> 6 [Zzzz;]
+GetStringScripts: empty flags 0x0 cch -1 cout 256 -> 1 [(none)]
+GetStringScripts: empty flags 0x0 cch 1 cout 256 -> 1 [(none)]
+GetStringScripts: empty flags 0x0 cch 0 cout 256 -> 1 [(none)]
+GetStringScripts: empty flags 0x0 cch -1 cout 0 -> 1 []
+GetStringScripts: empty flags 0x0 cch -1 cout 1 -> 1 [(none)]
+GetStringScripts: empty required size with NULL buffer -> 1 gle 3735928559
+GetStringScripts: empty flags 0x0 cch -1 cout 1 -> 1 [(none)]
+GetStringScripts: empty flags 0x1 cch -1 cout 256 -> 1 [(none)]
+GetStringScripts: NULL string cch 0 -> 0 gle 87
+GetStringScripts: cch -2 -> 0 gle 87
+GetStringScripts: NULL buffer cout 16 -> 0 gle 87
+GetStringScripts: cout -1 -> 0 gle 87
+GetStringScripts: flags 0x0 U+0000-U+0040 (none)
+GetStringScripts: flags 0x0 U+0041-U+005A Latn;
+GetStringScripts: flags 0x0 U+005B-U+0060 (none)
+GetStringScripts: flags 0x0 U+0061-U+007A Latn;
+GetStringScripts: flags 0x0 U+007B-U+00A9 (none)
+GetStringScripts: flags 0x0 U+00AA-U+00AA Latn;
+GetStringScripts: flags 0x0 U+00AB-U+00B9 (none)
+GetStringScripts: flags 0x0 U+00BA-U+00BA Latn;
+GetStringScripts: flags 0x0 U+00BB-U+00BF (none)
+GetStringScripts: flags 0x0 U+00C0-U+00D6 Latn;
+GetStringScripts: flags 0x0 U+00D7-U+00D7 (none)
+GetStringScripts: flags 0x0 U+00D8-U+00F6 Latn;
+GetStringScripts: flags 0x0 U+00F7-U+00F7 (none)
+GetStringScripts: flags 0x0 U+00F8-U+02B8 Latn;
+GetStringScripts: flags 0x0 U+02B9-U+02DF (none)
+GetStringScripts: flags 0x0 U+02E0-U+02E4 Latn;
+GetStringScripts: flags 0x0 U+02E5-U+036F (none)
+GetStringScripts: flags 0x0 U+0370-U+0373 Grek;
+GetStringScripts: flags 0x0 U+0374-U+0374 (none)
+GetStringScripts: flags 0x0 U+0375-U+0377 Grek;
+GetStringScripts: flags 0x0 U+0378-U+0379 Zzzz;
+GetStringScripts: flags 0x0 U+037A-U+037D Grek;
+GetStringScripts: flags 0x0 U+037E-U+037E (none)
+GetStringScripts: flags 0x0 U+037F-U+0383 Zzzz;
+GetStringScripts: flags 0x0 U+0384-U+0384 Grek;
+GetStringScripts: flags 0x0 U+0385-U+0385 (none)
+GetStringScripts: flags 0x0 U+0386-U+0386 Grek;
+GetStringScripts: flags 0x0 U+0387-U+0387 (none)
+GetStringScripts: flags 0x0 U+0388-U+038A Grek;
+GetStringScripts: flags 0x0 U+038B-U+038B Zzzz;
+GetStringScripts: flags 0x0 U+038C-U+038C Grek;
+GetStringScripts: flags 0x0 U+038D-U+038D Zzzz;
+GetStringScripts: flags 0x0 U+038E-U+03A1 Grek;
+GetStringScripts: flags 0x0 U+03A2-U+03A2 Zzzz;
+GetStringScripts: flags 0x0 U+03A3-U+03E1 Grek;
+GetStringScripts: flags 0x0 U+03E2-U+03EF Copt;
+GetStringScripts: flags 0x0 U+03F0-U+03FF Grek;
+GetStringScripts: flags 0x0 U+0400-U+0523 Cyrl;
+GetStringScripts: flags 0x0 U+0524-U+0530 Zzzz;
+GetStringScripts: flags 0x0 U+0531-U+0556 Armn;
+GetStringScripts: flags 0x0 U+0557-U+0558 Zzzz;
+GetStringScripts: flags 0x0 U+0559-U+055F Armn;
+GetStringScripts: flags 0x0 U+0560-U+0560 Zzzz;
+GetStringScripts: flags 0x0 U+0561-U+0587 Armn;
+GetStringScripts: flags 0x0 U+0588-U+0588 Zzzz;
+GetStringScripts: flags 0x0 U+0589-U+0589 (none)
+GetStringScripts: flags 0x0 U+058A-U+058A Armn;
+GetStringScripts: flags 0x0 U+058B-U+0590 Zzzz;
+GetStringScripts: flags 0x0 U+0591-U+05C7 Hebr;
+GetStringScripts: flags 0x0 U+05C8-U+05CF Zzzz;
+GetStringScripts: flags 0x0 U+05D0-U+05EA Hebr;
+GetStringScripts: flags 0x0 U+05EB-U+05EF Zzzz;
+GetStringScripts: flags 0x0 U+05F0-U+05F4 Hebr;
+GetStringScripts: flags 0x0 U+05F5-U+05FF Zzzz;
+GetStringScripts: flags 0x0 U+0600-U+0603 (none)
+GetStringScripts: flags 0x0 U+0604-U+0605 Zzzz;
+GetStringScripts: flags 0x0 U+0606-U+060B Arab;
+GetStringScripts: flags 0x0 U+060C-U+060C (none)
+GetStringScripts: flags 0x0 U+060D-U+061A Arab;
+GetStringScripts: flags 0x0 U+061B-U+061B (none)
+GetStringScripts: flags 0x0 U+061C-U+061D Zzzz;
+GetStringScripts: flags 0x0 U+061E-U+061E Arab;
+GetStringScripts: flags 0x0 U+061F-U+061F (none)
+GetStringScripts: flags 0x0 U+0620-U+0620 Zzzz;
+GetStringScripts: flags 0x0 U+0621-U+063F Arab;
+GetStringScripts: flags 0x0 U+0640-U+0640 (none)
+GetStringScripts: flags 0x0 U+0641-U+064A Arab;
+GetStringScripts: flags 0x0 U+064B-U+0655 (none)
+GetStringScripts: flags 0x0 U+0656-U+065E Arab;
+GetStringScripts: flags 0x0 U+065F-U+065F Zzzz;
+GetStringScripts: flags 0x0 U+0660-U+0669 (none)
+GetStringScripts: flags 0x0 U+066A-U+066F Arab;
+GetStringScripts: flags 0x0 U+0670-U+0670 (none)
+GetStringScripts: flags 0x0 U+0671-U+06DC Arab;
+GetStringScripts: flags 0x0 U+06DD-U+06DD (none)
+GetStringScripts: flags 0x0 U+06DE-U+06FF Arab;
+GetStringScripts: flags 0x0 U+0700-U+070D Syrc;
+GetStringScripts: flags 0x0 U+070E-U+070E Zzzz;
+GetStringScripts: flags 0x0 U+070F-U+074A Syrc;
+GetStringScripts: flags 0x0 U+074B-U+074C Zzzz;
+GetStringScripts: flags 0x0 U+074D-U+074F Syrc;
+GetStringScripts: flags 0x0 U+0750-U+077F Arab;
+GetStringScripts: flags 0x0 U+0780-U+07B1 Thaa;
+GetStringScripts: flags 0x0 U+07B2-U+07BF Zzzz;
+GetStringScripts: flags 0x0 U+07C0-U+07FA Nkoo;
+GetStringScripts: flags 0x0 U+07FB-U+0900 Zzzz;
+GetStringScripts: flags 0x0 U+0901-U+0939 Deva;
+GetStringScripts: flags 0x0 U+093A-U+093B Zzzz;
+GetStringScripts: flags 0x0 U+093C-U+094D Deva;
+GetStringScripts: flags 0x0 U+094E-U+094F Zzzz;
+GetStringScripts: flags 0x0 U+0950-U+0950 Deva;
+GetStringScripts: flags 0x0 U+0951-U+0952 (none)
+GetStringScripts: flags 0x0 U+0953-U+0954 Deva;
+GetStringScripts: flags 0x0 U+0955-U+0957 Zzzz;
+GetStringScripts: flags 0x0 U+0958-U+0963 Deva;
+GetStringScripts: flags 0x0 U+0964-U+0965 (none)
+GetStringScripts: flags 0x0 U+0966-U+096F Deva;
+GetStringScripts: flags 0x0 U+0970-U+0970 (none)
+GetStringScripts: flags 0x0 U+0971-U+0972 Deva;
+GetStringScripts: flags 0x0 U+0973-U+097A Zzzz;
+GetStringScripts: flags 0x0 U+097B-U+097F Deva;
+GetStringScripts: flags 0x0 U+0980-U+0980 Zzzz;
+GetStringScripts: flags 0x0 U+0981-U+0983 Beng;
+GetStringScripts: flags 0x0 U+0984-U+0984 Zzzz;
+GetStringScripts: flags 0x0 U+0985-U+098C Beng;
+GetStringScripts: flags 0x0 U+098D-U+098E Zzzz;
+GetStringScripts: flags 0x0 U+098F-U+0990 Beng;
+GetStringScripts: flags 0x0 U+0991-U+0992 Zzzz;
+GetStringScripts: flags 0x0 U+0993-U+09A8 Beng;
+GetStringScripts: flags 0x0 U+09A9-U+09A9 Zzzz;
+GetStringScripts: flags 0x0 U+09AA-U+09B0 Beng;
+GetStringScripts: flags 0x0 U+09B1-U+09B1 Zzzz;
+GetStringScripts: flags 0x0 U+09B2-U+09B2 Beng;
+GetStringScripts: flags 0x0 U+09B3-U+09B5 Zzzz;
+GetStringScripts: flags 0x0 U+09B6-U+09B9 Beng;
+GetStringScripts: flags 0x0 U+09BA-U+09BB Zzzz;
+GetStringScripts: flags 0x0 U+09BC-U+09C4 Beng;
+GetStringScripts: flags 0x0 U+09C5-U+09C6 Zzzz;
+GetStringScripts: flags 0x0 U+09C7-U+09C8 Beng;
+GetStringScripts: flags 0x0 U+09C9-U+09CA Zzzz;
+GetStringScripts: flags 0x0 U+09CB-U+09CE Beng;
+GetStringScripts: flags 0x0 U+09CF-U+09D6 Zzzz;
+GetStringScripts: flags 0x0 U+09D7-U+09D7 Beng;
+GetStringScripts: flags 0x0 U+09D8-U+09DB Zzzz;
+GetStringScripts: flags 0x0 U+09DC-U+09DD Beng;
+GetStringScripts: flags 0x0 U+09DE-U+09DE Zzzz;
+GetStringScripts: flags 0x0 U+09DF-U+09E3 Beng;
+GetStringScripts: flags 0x0 U+09E4-U+09E5 Zzzz;
+GetStringScripts: flags 0x0 U+09E6-U+09FA Beng;
+GetStringScripts: flags 0x0 U+09FB-U+0A00 Zzzz;
+GetStringScripts: flags 0x0 U+0A01-U+0A03 Guru;
+GetStringScripts: flags 0x0 U+0A04-U+0A04 Zzzz;
+GetStringScripts: flags 0x0 U+0A05-U+0A0A Guru;
+GetStringScripts: flags 0x0 U+0A0B-U+0A0E Zzzz;
+GetStringScripts: flags 0x0 U+0A0F-U+0A10 Guru;
+GetStringScripts: flags 0x0 U+0A11-U+0A12 Zzzz;
+GetStringScripts: flags 0x0 U+0A13-U+0A28 Guru;
+GetStringScripts: flags 0x0 U+0A29-U+0A29 Zzzz;
+GetStringScripts: flags 0x0 U+0A2A-U+0A30 Guru;
+GetStringScripts: flags 0x0 U+0A31-U+0A31 Zzzz;
+GetStringScripts: flags 0x0 U+0A32-U+0A33 Guru;
+GetStringScripts: flags 0x0 U+0A34-U+0A34 Zzzz;
+GetStringScripts: flags 0x0 U+0A35-U+0A36 Guru;
+GetStringScripts: flags 0x0 U+0A37-U+0A37 Zzzz;
+GetStringScripts: flags 0x0 U+0A38-U+0A39 Guru;
+GetStringScripts: flags 0x0 U+0A3A-U+0A3B Zzzz;
+GetStringScripts: flags 0x0 U+0A3C-U+0A3C Guru;
+GetStringScripts: flags 0x0 U+0A3D-U+0A3D Zzzz;
+GetStringScripts: flags 0x0 U+0A3E-U+0A42 Guru;
+GetStringScripts: flags 0x0 U+0A43-U+0A46 Zzzz;
+GetStringScripts: flags 0x0 U+0A47-U+0A48 Guru;
+GetStringScripts: flags 0x0 U+0A49-U+0A4A Zzzz;
+GetStringScripts: flags 0x0 U+0A4B-U+0A4D Guru;
+GetStringScripts: flags 0x0 U+0A4E-U+0A50 Zzzz;
+GetStringScripts: flags 0x0 U+0A51-U+0A51 Guru;
+GetStringScripts: flags 0x0 U+0A52-U+0A58 Zzzz;
+GetStringScripts: flags 0x0 U+0A59-U+0A5C Guru;
+GetStringScripts: flags 0x0 U+0A5D-U+0A5D Zzzz;
+GetStringScripts: flags 0x0 U+0A5E-U+0A5E Guru;
+GetStringScripts: flags 0x0 U+0A5F-U+0A65 Zzzz;
+GetStringScripts: flags 0x0 U+0A66-U+0A75 Guru;
+GetStringScripts: flags 0x0 U+0A76-U+0A80 Zzzz;
+GetStringScripts: flags 0x0 U+0A81-U+0A83 Gujr;
+GetStringScripts: flags 0x0 U+0A84-U+0A84 Zzzz;
+GetStringScripts: flags 0x0 U+0A85-U+0A8D Gujr;
+GetStringScripts: flags 0x0 U+0A8E-U+0A8E Zzzz;
+GetStringScripts: flags 0x0 U+0A8F-U+0A91 Gujr;
+GetStringScripts: flags 0x0 U+0A92-U+0A92 Zzzz;
+GetStringScripts: flags 0x0 U+0A93-U+0AA8 Gujr;
+GetStringScripts: flags 0x0 U+0AA9-U+0AA9 Zzzz;
+GetStringScripts: flags 0x0 U+0AAA-U+0AB0 Gujr;
+GetStringScripts: flags 0x0 U+0AB1-U+0AB1 Zzzz;
+GetStringScripts: flags 0x0 U+0AB2-U+0AB3 Gujr;
+GetStringScripts: flags 0x0 U+0AB4-U+0AB4 Zzzz;
+GetStringScripts: flags 0x0 U+0AB5-U+0AB9 Gujr;
+GetStringScripts: flags 0x0 U+0ABA-U+0ABB Zzzz;
+GetStringScripts: flags 0x0 U+0ABC-U+0AC5 Gujr;
+GetStringScripts: flags 0x0 U+0AC6-U+0AC6 Zzzz;
+GetStringScripts: flags 0x0 U+0AC7-U+0AC9 Gujr;
+GetStringScripts: flags 0x0 U+0ACA-U+0ACA Zzzz;
+GetStringScripts: flags 0x0 U+0ACB-U+0ACD Gujr;
+GetStringScripts: flags 0x0 U+0ACE-U+0ACF Zzzz;
+GetStringScripts: flags 0x0 U+0AD0-U+0AD0 Gujr;
+GetStringScripts: flags 0x0 U+0AD1-U+0ADF Zzzz;
+GetStringScripts: flags 0x0 U+0AE0-U+0AE3 Gujr;
+GetStringScripts: flags 0x0 U+0AE4-U+0AE5 Zzzz;
+GetStringScripts: flags 0x0 U+0AE6-U+0AEF Gujr;
+GetStringScripts: flags 0x0 U+0AF0-U+0AF0 Zzzz;
+GetStringScripts: flags 0x0 U+0AF1-U+0AF1 Gujr;
+GetStringScripts: flags 0x0 U+0AF2-U+0B00 Zzzz;
+GetStringScripts: flags 0x0 U+0B01-U+0B03 Orya;
+GetStringScripts: flags 0x0 U+0B04-U+0B04 Zzzz;
+GetStringScripts: flags 0x0 U+0B05-U+0B0C Orya;
+GetStringScripts: flags 0x0 U+0B0D-U+0B0E Zzzz;
+GetStringScripts: flags 0x0 U+0B0F-U+0B10 Orya;
+GetStringScripts: flags 0x0 U+0B11-U+0B12 Zzzz;
+GetStringScripts: flags 0x0 U+0B13-U+0B28 Orya;
+GetStringScripts: flags 0x0 U+0B29-U+0B29 Zzzz;
+GetStringScripts: flags 0x0 U+0B2A-U+0B30 Orya;
+GetStringScripts: flags 0x0 U+0B31-U+0B31 Zzzz;
+GetStringScripts: flags 0x0 U+0B32-U+0B33 Orya;
+GetStringScripts: flags 0x0 U+0B34-U+0B34 Zzzz;
+GetStringScripts: flags 0x0 U+0B35-U+0B39 Orya;
+GetStringScripts: flags 0x0 U+0B3A-U+0B3B Zzzz;
+GetStringScripts: flags 0x0 U+0B3C-U+0B44 Orya;
+GetStringScripts: flags 0x0 U+0B45-U+0B46 Zzzz;
+GetStringScripts: flags 0x0 U+0B47-U+0B48 Orya;
+GetStringScripts: flags 0x0 U+0B49-U+0B4A Zzzz;
+GetStringScripts: flags 0x0 U+0B4B-U+0B4D Orya;
+GetStringScripts: flags 0x0 U+0B4E-U+0B55 Zzzz;
+GetStringScripts: flags 0x0 U+0B56-U+0B57 Orya;
+GetStringScripts: flags 0x0 U+0B58-U+0B5B Zzzz;
+GetStringScripts: flags 0x0 U+0B5C-U+0B5D Orya;
+GetStringScripts: flags 0x0 U+0B5E-U+0B5E Zzzz;
+GetStringScripts: flags 0x0 U+0B5F-U+0B63 Orya;
+GetStringScripts: flags 0x0 U+0B64-U+0B65 Zzzz;
+GetStringScripts: flags 0x0 U+0B66-U+0B71 Orya;
+GetStringScripts: flags 0x0 U+0B72-U+0B81 Zzzz;
+GetStringScripts: flags 0x0 U+0B82-U+0B83 Taml;
+GetStringScripts: flags 0x0 U+0B84-U+0B84 Zzzz;
+GetStringScripts: flags 0x0 U+0B85-U+0B8A Taml;
+GetStringScripts: flags 0x0 U+0B8B-U+0B8D Zzzz;
+GetStringScripts: flags 0x0 U+0B8E-U+0B90 Taml;
+GetStringScripts: flags 0x0 U+0B91-U+0B91 Zzzz;
+GetStringScripts: flags 0x0 U+0B92-U+0B95 Taml;
+GetStringScripts: flags 0x0 U+0B96-U+0B98 Zzzz;
+GetStringScripts: flags 0x0 U+0B99-U+0B9A Taml;
+GetStringScripts: flags 0x0 U+0B9B-U+0B9B Zzzz;
+GetStringScripts: flags 0x0 U+0B9C-U+0B9C Taml;
+GetStringScripts: flags 0x0 U+0B9D-U+0B9D Zzzz;
+GetStringScripts: flags 0x0 U+0B9E-U+0B9F Taml;
+GetStringScripts: flags 0x0 U+0BA0-U+0BA2 Zzzz;
+GetStringScripts: flags 0x0 U+0BA3-U+0BA4 Taml;
+GetStringScripts: flags 0x0 U+0BA5-U+0BA7 Zzzz;
+GetStringScripts: flags 0x0 U+0BA8-U+0BAA Taml;
+GetStringScripts: flags 0x0 U+0BAB-U+0BAD Zzzz;
+GetStringScripts: flags 0x0 U+0BAE-U+0BB9 Taml;
+GetStringScripts: flags 0x0 U+0BBA-U+0BBD Zzzz;
+GetStringScripts: flags 0x0 U+0BBE-U+0BC2 Taml;
+GetStringScripts: flags 0x0 U+0BC3-U+0BC5 Zzzz;
+GetStringScripts: flags 0x0 U+0BC6-U+0BC8 Taml;
+GetStringScripts: flags 0x0 U+0BC9-U+0BC9 Zzzz;
+GetStringScripts: flags 0x0 U+0BCA-U+0BCD Taml;
+GetStringScripts: flags 0x0 U+0BCE-U+0BCF Zzzz;
+GetStringScripts: flags 0x0 U+0BD0-U+0BD0 Taml;
+GetStringScripts: flags 0x0 U+0BD1-U+0BD6 Zzzz;
+GetStringScripts: flags 0x0 U+0BD7-U+0BD7 Taml;
+GetStringScripts: flags 0x0 U+0BD8-U+0BE5 Zzzz;
+GetStringScripts: flags 0x0 U+0BE6-U+0BFA Taml;
+GetStringScripts: flags 0x0 U+0BFB-U+0C00 Zzzz;
+GetStringScripts: flags 0x0 U+0C01-U+0C03 Telu;
+GetStringScripts: flags 0x0 U+0C04-U+0C04 Zzzz;
+GetStringScripts: flags 0x0 U+0C05-U+0C0C Telu;
+GetStringScripts: flags 0x0 U+0C0D-U+0C0D Zzzz;
+GetStringScripts: flags 0x0 U+0C0E-U+0C10 Telu;
+GetStringScripts: flags 0x0 U+0C11-U+0C11 Zzzz;
+GetStringScripts: flags 0x0 U+0C12-U+0C28 Telu;
+GetStringScripts: flags 0x0 U+0C29-U+0C29 Zzzz;
+GetStringScripts: flags 0x0 U+0C2A-U+0C33 Telu;
+GetStringScripts: flags 0x0 U+0C34-U+0C34 Zzzz;
+GetStringScripts: flags 0x0 U+0C35-U+0C39 Telu;
+GetStringScripts: flags 0x0 U+0C3A-U+0C3C Zzzz;
+GetStringScripts: flags 0x0 U+0C3D-U+0C44 Telu;
+GetStringScripts: flags 0x0 U+0C45-U+0C45 Zzzz;
+GetStringScripts: flags 0x0 U+0C46-U+0C48 Telu;
+GetStringScripts: flags 0x0 U+0C49-U+0C49 Zzzz;
+GetStringScripts: flags 0x0 U+0C4A-U+0C4D Telu;
+GetStringScripts: flags 0x0 U+0C4E-U+0C54 Zzzz;
+GetStringScripts: flags 0x0 U+0C55-U+0C56 Telu;
+GetStringScripts: flags 0x0 U+0C57-U+0C57 Zzzz;
+GetStringScripts: flags 0x0 U+0C58-U+0C59 Telu;
+GetStringScripts: flags 0x0 U+0C5A-U+0C5F Zzzz;
+GetStringScripts: flags 0x0 U+0C60-U+0C63 Telu;
+GetStringScripts: flags 0x0 U+0C64-U+0C65 Zzzz;
+GetStringScripts: flags 0x0 U+0C66-U+0C6F Telu;
+GetStringScripts: flags 0x0 U+0C70-U+0C77 Zzzz;
+GetStringScripts: flags 0x0 U+0C78-U+0C7F Telu;
+GetStringScripts: flags 0x0 U+0C80-U+0C81 Zzzz;
+GetStringScripts: flags 0x0 U+0C82-U+0C83 Knda;
+GetStringScripts: flags 0x0 U+0C84-U+0C84 Zzzz;
+GetStringScripts: flags 0x0 U+0C85-U+0C8C Knda;
+GetStringScripts: flags 0x0 U+0C8D-U+0C8D Zzzz;
+GetStringScripts: flags 0x0 U+0C8E-U+0C90 Knda;
+GetStringScripts: flags 0x0 U+0C91-U+0C91 Zzzz;
+GetStringScripts: flags 0x0 U+0C92-U+0CA8 Knda;
+GetStringScripts: flags 0x0 U+0CA9-U+0CA9 Zzzz;
+GetStringScripts: flags 0x0 U+0CAA-U+0CB3 Knda;
+GetStringScripts: flags 0x0 U+0CB4-U+0CB4 Zzzz;
+GetStringScripts: flags 0x0 U+0CB5-U+0CB9 Knda;
+GetStringScripts: flags 0x0 U+0CBA-U+0CBB Zzzz;
+GetStringScripts: flags 0x0 U+0CBC-U+0CC4 Knda;
+GetStringScripts: flags 0x0 U+0CC5-U+0CC5 Zzzz;
+GetStringScripts: flags 0x0 U+0CC6-U+0CC8 Knda;
+GetStringScripts: flags 0x0 U+0CC9-U+0CC9 Zzzz;
+GetStringScripts: flags 0x0 U+0CCA-U+0CCD Knda;
+GetStringScripts: flags 0x0 U+0CCE-U+0CD4 Zzzz;
+GetStringScripts: flags 0x0 U+0CD5-U+0CD6 Knda;
+GetStringScripts: flags 0x0 U+0CD7-U+0CDD Zzzz;
+GetStringScripts: flags 0x0 U+0CDE-U+0CDE Knda;
+GetStringScripts: flags 0x0 U+0CDF-U+0CDF Zzzz;
+GetStringScripts: flags 0x0 U+0CE0-U+0CE3 Knda;
+GetStringScripts: flags 0x0 U+0CE4-U+0CE5 Zzzz;
+GetStringScripts: flags 0x0 U+0CE6-U+0CEF Knda;
+GetStringScripts: flags 0x0 U+0CF0-U+0CF0 Zzzz;
+GetStringScripts: flags 0x0 U+0CF1-U+0CF2 (none)
+GetStringScripts: flags 0x0 U+0CF3-U+0D01 Zzzz;
+GetStringScripts: flags 0x0 U+0D02-U+0D03 Mlym;
+GetStringScripts: flags 0x0 U+0D04-U+0D04 Zzzz;
+GetStringScripts: flags 0x0 U+0D05-U+0D0C Mlym;
+GetStringScripts: flags 0x0 U+0D0D-U+0D0D Zzzz;
+GetStringScripts: flags 0x0 U+0D0E-U+0D10 Mlym;
+GetStringScripts: flags 0x0 U+0D11-U+0D11 Zzzz;
+GetStringScripts: flags 0x0 U+0D12-U+0D28 Mlym;
+GetStringScripts: flags 0x0 U+0D29-U+0D29 Zzzz;
+GetStringScripts: flags 0x0 U+0D2A-U+0D39 Mlym;
+GetStringScripts: flags 0x0 U+0D3A-U+0D3C Zzzz;
+GetStringScripts: flags 0x0 U+0D3D-U+0D44 Mlym;
+GetStringScripts: flags 0x0 U+0D45-U+0D45 Zzzz;
+GetStringScripts: flags 0x0 U+0D46-U+0D48 Mlym;
+GetStringScripts: flags 0x0 U+0D49-U+0D49 Zzzz;
+GetStringScripts: flags 0x0 U+0D4A-U+0D4D Mlym;
+GetStringScripts: flags 0x0 U+0D4E-U+0D56 Zzzz;
+GetStringScripts: flags 0x0 U+0D57-U+0D57 Mlym;
+GetStringScripts: flags 0x0 U+0D58-U+0D5F Zzzz;
+GetStringScripts: flags 0x0 U+0D60-U+0D63 Mlym;
+GetStringScripts: flags 0x0 U+0D64-U+0D65 Zzzz;
+GetStringScripts: flags 0x0 U+0D66-U+0D75 Mlym;
+GetStringScripts: flags 0x0 U+0D76-U+0D78 Zzzz;
+GetStringScripts: flags 0x0 U+0D79-U+0D7F Mlym;
+GetStringScripts: flags 0x0 U+0D80-U+0D81 Zzzz;
+GetStringScripts: flags 0x0 U+0D82-U+0D83 Sinh;
+GetStringScripts: flags 0x0 U+0D84-U+0D84 Zzzz;
+GetStringScripts: flags 0x0 U+0D85-U+0D96 Sinh;
+GetStringScripts: flags 0x0 U+0D97-U+0D99 Zzzz;
+GetStringScripts: flags 0x0 U+0D9A-U+0DB1 Sinh;
+GetStringScripts: flags 0x0 U+0DB2-U+0DB2 Zzzz;
+GetStringScripts: flags 0x0 U+0DB3-U+0DBB Sinh;
+GetStringScripts: flags 0x0 U+0DBC-U+0DBC Zzzz;
+GetStringScripts: flags 0x0 U+0DBD-U+0DBD Sinh;
+GetStringScripts: flags 0x0 U+0DBE-U+0DBF Zzzz;
+GetStringScripts: flags 0x0 U+0DC0-U+0DC6 Sinh;
+GetStringScripts: flags 0x0 U+0DC7-U+0DC9 Zzzz;
+GetStringScripts: flags 0x0 U+0DCA-U+0DCA Sinh;
+GetStringScripts: flags 0x0 U+0DCB-U+0DCE Zzzz;
+GetStringScripts: flags 0x0 U+0DCF-U+0DD4 Sinh;
+GetStringScripts: flags 0x0 U+0DD5-U+0DD5 Zzzz;
+GetStringScripts: flags 0x0 U+0DD6-U+0DD6 Sinh;
+GetStringScripts: flags 0x0 U+0DD7-U+0DD7 Zzzz;
+GetStringScripts: flags 0x0 U+0DD8-U+0DDF Sinh;
+GetStringScripts: flags 0x0 U+0DE0-U+0DF1 Zzzz;
+GetStringScripts: flags 0x0 U+0DF2-U+0DF4 Sinh;
+GetStringScripts: flags 0x0 U+0DF5-U+0E00 Zzzz;
+GetStringScripts: flags 0x0 U+0E01-U+0E3A Thai;
+GetStringScripts: flags 0x0 U+0E3B-U+0E3E Zzzz;
+GetStringScripts: flags 0x0 U+0E3F-U+0E3F (none)
+GetStringScripts: flags 0x0 U+0E40-U+0E5B Thai;
+GetStringScripts: flags 0x0 U+0E5C-U+0E80 Zzzz;
+GetStringScripts: flags 0x0 U+0E81-U+0E82 Laoo;
+GetStringScripts: flags 0x0 U+0E83-U+0E83 Zzzz;
+GetStringScripts: flags 0x0 U+0E84-U+0E84 Laoo;
+GetStringScripts: flags 0x0 U+0E85-U+0E86 Zzzz;
+GetStringScripts: flags 0x0 U+0E87-U+0E88 Laoo;
+GetStringScripts: flags 0x0 U+0E89-U+0E89 Zzzz;
+GetStringScripts: flags 0x0 U+0E8A-U+0E8A Laoo;
+GetStringScripts: flags 0x0 U+0E8B-U+0E8C Zzzz;
+GetStringScripts: flags 0x0 U+0E8D-U+0E8D Laoo;
+GetStringScripts: flags 0x0 U+0E8E-U+0E93 Zzzz;
+GetStringScripts: flags 0x0 U+0E94-U+0E97 Laoo;
+GetStringScripts: flags 0x0 U+0E98-U+0E98 Zzzz;
+GetStringScripts: flags 0x0 U+0E99-U+0E9F Laoo;
+GetStringScripts: flags 0x0 U+0EA0-U+0EA0 Zzzz;
+GetStringScripts: flags 0x0 U+0EA1-U+0EA3 Laoo;
+GetStringScripts: flags 0x0 U+0EA4-U+0EA4 Zzzz;
+GetStringScripts: flags 0x0 U+0EA5-U+0EA5 Laoo;
+GetStringScripts: flags 0x0 U+0EA6-U+0EA6 Zzzz;
+GetStringScripts: flags 0x0 U+0EA7-U+0EA7 Laoo;
+GetStringScripts: flags 0x0 U+0EA8-U+0EA9 Zzzz;
+GetStringScripts: flags 0x0 U+0EAA-U+0EAB Laoo;
+GetStringScripts: flags 0x0 U+0EAC-U+0EAC Zzzz;
+GetStringScripts: flags 0x0 U+0EAD-U+0EB9 Laoo;
+GetStringScripts: flags 0x0 U+0EBA-U+0EBA Zzzz;
+GetStringScripts: flags 0x0 U+0EBB-U+0EBD Laoo;
+GetStringScripts: flags 0x0 U+0EBE-U+0EBF Zzzz;
+GetStringScripts: flags 0x0 U+0EC0-U+0EC4 Laoo;
+GetStringScripts: flags 0x0 U+0EC5-U+0EC5 Zzzz;
+GetStringScripts: flags 0x0 U+0EC6-U+0EC6 Laoo;
+GetStringScripts: flags 0x0 U+0EC7-U+0EC7 Zzzz;
+GetStringScripts: flags 0x0 U+0EC8-U+0ECD Laoo;
+GetStringScripts: flags 0x0 U+0ECE-U+0ECF Zzzz;
+GetStringScripts: flags 0x0 U+0ED0-U+0ED9 Laoo;
+GetStringScripts: flags 0x0 U+0EDA-U+0EDB Zzzz;
+GetStringScripts: flags 0x0 U+0EDC-U+0EDD Laoo;
+GetStringScripts: flags 0x0 U+0EDE-U+0EFF Zzzz;
+GetStringScripts: flags 0x0 U+0F00-U+0F47 Tibt;
+GetStringScripts: flags 0x0 U+0F48-U+0F48 Zzzz;
+GetStringScripts: flags 0x0 U+0F49-U+0F6C Tibt;
+GetStringScripts: flags 0x0 U+0F6D-U+0F70 Zzzz;
+GetStringScripts: flags 0x0 U+0F71-U+0F8B Tibt;
+GetStringScripts: flags 0x0 U+0F8C-U+0F8F Zzzz;
+GetStringScripts: flags 0x0 U+0F90-U+0F97 Tibt;
+GetStringScripts: flags 0x0 U+0F98-U+0F98 Zzzz;
+GetStringScripts: flags 0x0 U+0F99-U+0FBC Tibt;
+GetStringScripts: flags 0x0 U+0FBD-U+0FBD Zzzz;
+GetStringScripts: flags 0x0 U+0FBE-U+0FCC Tibt;
+GetStringScripts: flags 0x0 U+0FCD-U+0FCD Zzzz;
+GetStringScripts: flags 0x0 U+0FCE-U+0FD4 Tibt;
+GetStringScripts: flags 0x0 U+0FD5-U+0FFF Zzzz;
+GetStringScripts: flags 0x0 U+1000-U+1099 Mymr;
+GetStringScripts: flags 0x0 U+109A-U+109D Zzzz;
+GetStringScripts: flags 0x0 U+109E-U+109F Mymr;
+GetStringScripts: flags 0x0 U+10A0-U+10C5 Geor;
+GetStringScripts: flags 0x0 U+10C6-U+10CF Zzzz;
+GetStringScripts: flags 0x0 U+10D0-U+10FA Geor;
+GetStringScripts: flags 0x0 U+10FB-U+10FB (none)
+GetStringScripts: flags 0x0 U+10FC-U+10FC Geor;
+GetStringScripts: flags 0x0 U+10FD-U+10FF Zzzz;
+GetStringScripts: flags 0x0 U+1100-U+1159 Hang;
+GetStringScripts: flags 0x0 U+115A-U+115E Zzzz;
+GetStringScripts: flags 0x0 U+115F-U+11A2 Hang;
+GetStringScripts: flags 0x0 U+11A3-U+11A7 Zzzz;
+GetStringScripts: flags 0x0 U+11A8-U+11F9 Hang;
+GetStringScripts: flags 0x0 U+11FA-U+11FF Zzzz;
+GetStringScripts: flags 0x0 U+1200-U+1248 Ethi;
+GetStringScripts: flags 0x0 U+1249-U+1249 Zzzz;
+GetStringScripts: flags 0x0 U+124A-U+124D Ethi;
+GetStringScripts: flags 0x0 U+124E-U+124F Zzzz;
+GetStringScripts: flags 0x0 U+1250-U+1256 Ethi;
+GetStringScripts: flags 0x0 U+1257-U+1257 Zzzz;
+GetStringScripts: flags 0x0 U+1258-U+1258 Ethi;
+GetStringScripts: flags 0x0 U+1259-U+1259 Zzzz;
+GetStringScripts: flags 0x0 U+125A-U+125D Ethi;
+GetStringScripts: flags 0x0 U+125E-U+125F Zzzz;
+GetStringScripts: flags 0x0 U+1260-U+1288 Ethi;
+GetStringScripts: flags 0x0 U+1289-U+1289 Zzzz;
+GetStringScripts: flags 0x0 U+128A-U+128D Ethi;
+GetStringScripts: flags 0x0 U+128E-U+128F Zzzz;
+GetStringScripts: flags 0x0 U+1290-U+12B0 Ethi;
+GetStringScripts: flags 0x0 U+12B1-U+12B1 Zzzz;
+GetStringScripts: flags 0x0 U+12B2-U+12B5 Ethi;
+GetStringScripts: flags 0x0 U+12B6-U+12B7 Zzzz;
+GetStringScripts: flags 0x0 U+12B8-U+12BE Ethi;
+GetStringScripts: flags 0x0 U+12BF-U+12BF Zzzz;
+GetStringScripts: flags 0x0 U+12C0-U+12C0 Ethi;
+GetStringScripts: flags 0x0 U+12C1-U+12C1 Zzzz;
+GetStringScripts: flags 0x0 U+12C2-U+12C5 Ethi;
+GetStringScripts: flags 0x0 U+12C6-U+12C7 Zzzz;
+GetStringScripts: flags 0x0 U+12C8-U+12D6 Ethi;
+GetStringScripts: flags 0x0 U+12D7-U+12D7 Zzzz;
+GetStringScripts: flags 0x0 U+12D8-U+1310 Ethi;
+GetStringScripts: flags 0x0 U+1311-U+1311 Zzzz;
+GetStringScripts: flags 0x0 U+1312-U+1315 Ethi;
+GetStringScripts: flags 0x0 U+1316-U+1317 Zzzz;
+GetStringScripts: flags 0x0 U+1318-U+135A Ethi;
+GetStringScripts: flags 0x0 U+135B-U+135E Zzzz;
+GetStringScripts: flags 0x0 U+135F-U+137C Ethi;
+GetStringScripts: flags 0x0 U+137D-U+137F Zzzz;
+GetStringScripts: flags 0x0 U+1380-U+1399 Ethi;
+GetStringScripts: flags 0x0 U+139A-U+139F Zzzz;
+GetStringScripts: flags 0x0 U+13A0-U+13F4 Cher;
+GetStringScripts: flags 0x0 U+13F5-U+1400 Zzzz;
+GetStringScripts: flags 0x0 U+1401-U+1676 Cans;
+GetStringScripts: flags 0x0 U+1677-U+167F Zzzz;
+GetStringScripts: flags 0x0 U+1680-U+169C Ogam;
+GetStringScripts: flags 0x0 U+169D-U+169F Zzzz;
+GetStringScripts: flags 0x0 U+16A0-U+16EA Runr;
+GetStringScripts: flags 0x0 U+16EB-U+16ED (none)
+GetStringScripts: flags 0x0 U+16EE-U+16F0 Runr;
+GetStringScripts: flags 0x0 U+16F1-U+16FF Zzzz;
+GetStringScripts: flags 0x0 U+1700-U+170C Tglg;
+GetStringScripts: flags 0x0 U+170D-U+170D Zzzz;
+GetStringScripts: flags 0x0 U+170E-U+1714 Tglg;
+GetStringScripts: flags 0x0 U+1715-U+171F Zzzz;
+GetStringScripts: flags 0x0 U+1720-U+1734 Hano;
+GetStringScripts: flags 0x0 U+1735-U+1736 (none)
+GetStringScripts: flags 0x0 U+1737-U+173F Zzzz;
+GetStringScripts: flags 0x0 U+1740-U+1753 Buhd;
+GetStringScripts: flags 0x0 U+1754-U+175F Zzzz;
+GetStringScripts: flags 0x0 U+1760-U+176C Tagb;
+GetStringScripts: flags 0x0 U+176D-U+176D Zzzz;
+GetStringScripts: flags 0x0 U+176E-U+1770 Tagb;
+GetStringScripts: flags 0x0 U+1771-U+1771 Zzzz;
+GetStringScripts: flags 0x0 U+1772-U+1773 Tagb;
+GetStringScripts: flags 0x0 U+1774-U+177F Zzzz;
+GetStringScripts: flags 0x0 U+1780-U+17DD Khmr;
+GetStringScripts: flags 0x0 U+17DE-U+17DF Zzzz;
+GetStringScripts: flags 0x0 U+17E0-U+17E9 Khmr;
+GetStringScripts: flags 0x0 U+17EA-U+17EF Zzzz;
+GetStringScripts: flags 0x0 U+17F0-U+17F9 Khmr;
+GetStringScripts: flags 0x0 U+17FA-U+17FF Zzzz;
+GetStringScripts: flags 0x0 U+1800-U+1801 Mong;
+GetStringScripts: flags 0x0 U+1802-U+1803 (none)
+GetStringScripts: flags 0x0 U+1804-U+1804 Mong;
+GetStringScripts: flags 0x0 U+1805-U+1805 (none)
+GetStringScripts: flags 0x0 U+1806-U+180E Mong;
+GetStringScripts: flags 0x0 U+180F-U+180F Zzzz;
+GetStringScripts: flags 0x0 U+1810-U+1819 Mong;
+GetStringScripts: flags 0x0 U+181A-U+181F Zzzz;
+GetStringScripts: flags 0x0 U+1820-U+1877 Mong;
+GetStringScripts: flags 0x0 U+1878-U+187F Zzzz;
+GetStringScripts: flags 0x0 U+1880-U+18AA Mong;
+GetStringScripts: flags 0x0 U+18AB-U+18FF Zzzz;
+GetStringScripts: flags 0x0 U+1900-U+191C Limb;
+GetStringScripts: flags 0x0 U+191D-U+191F Zzzz;
+GetStringScripts: flags 0x0 U+1920-U+192B Limb;
+GetStringScripts: flags 0x0 U+192C-U+192F Zzzz;
+GetStringScripts: flags 0x0 U+1930-U+193B Limb;
+GetStringScripts: flags 0x0 U+193C-U+193F Zzzz;
+GetStringScripts: flags 0x0 U+1940-U+1940 Limb;
+GetStringScripts: flags 0x0 U+1941-U+1943 Zzzz;
+GetStringScripts: flags 0x0 U+1944-U+194F Limb;
+GetStringScripts: flags 0x0 U+1950-U+196D Tale;
+GetStringScripts: flags 0x0 U+196E-U+196F Zzzz;
+GetStringScripts: flags 0x0 U+1970-U+1974 Tale;
+GetStringScripts: flags 0x0 U+1975-U+197F Zzzz;
+GetStringScripts: flags 0x0 U+1980-U+19A9 Talu;
+GetStringScripts: flags 0x0 U+19AA-U+19AF Zzzz;
+GetStringScripts: flags 0x0 U+19B0-U+19C9 Talu;
+GetStringScripts: flags 0x0 U+19CA-U+19CF Zzzz;
+GetStringScripts: flags 0x0 U+19D0-U+19D9 Talu;
+GetStringScripts: flags 0x0 U+19DA-U+19DD Zzzz;
+GetStringScripts: flags 0x0 U+19DE-U+19DF Talu;
+GetStringScripts: flags 0x0 U+19E0-U+19FF Khmr;
+GetStringScripts: flags 0x0 U+1A00-U+1A1B Bugi;
+GetStringScripts: flags 0x0 U+1A1C-U+1A1D Zzzz;
+GetStringScripts: flags 0x0 U+1A1E-U+1A1F Bugi;
+GetStringScripts: flags 0x0 U+1A20-U+1AFF Zzzz;
+GetStringScripts: flags 0x0 U+1B00-U+1B4B Bali;
+GetStringScripts: flags 0x0 U+1B4C-U+1B4F Zzzz;
+GetStringScripts: flags 0x0 U+1B50-U+1B7C Bali;
+GetStringScripts: flags 0x0 U+1B7D-U+1B7F Zzzz;
+GetStringScripts: flags 0x0 U+1B80-U+1BAA Sund;
+GetStringScripts: flags 0x0 U+1BAB-U+1BAD Zzzz;
+GetStringScripts: flags 0x0 U+1BAE-U+1BB9 Sund;
+GetStringScripts: flags 0x0 U+1BBA-U+1BFF Zzzz;
+GetStringScripts: flags 0x0 U+1C00-U+1C37 Lepc;
+GetStringScripts: flags 0x0 U+1C38-U+1C3A Zzzz;
+GetStringScripts: flags 0x0 U+1C3B-U+1C49 Lepc;
+GetStringScripts: flags 0x0 U+1C4A-U+1C4C Zzzz;
+GetStringScripts: flags 0x0 U+1C4D-U+1C4F Lepc;
+GetStringScripts: flags 0x0 U+1C50-U+1C7F Olck;
+GetStringScripts: flags 0x0 U+1C80-U+1CFF Zzzz;
+GetStringScripts: flags 0x0 U+1D00-U+1D25 Latn;
+GetStringScripts: flags 0x0 U+1D26-U+1D2A Grek;
+GetStringScripts: flags 0x0 U+1D2B-U+1D2B Cyrl;
+GetStringScripts: flags 0x0 U+1D2C-U+1D5C Latn;
+GetStringScripts: flags 0x0 U+1D5D-U+1D61 Grek;
+GetStringScripts: flags 0x0 U+1D62-U+1D65 Latn;
+GetStringScripts: flags 0x0 U+1D66-U+1D6A Grek;
+GetStringScripts: flags 0x0 U+1D6B-U+1D77 Latn;
+GetStringScripts: flags 0x0 U+1D78-U+1D78 Cyrl;
+GetStringScripts: flags 0x0 U+1D79-U+1DBE Latn;
+GetStringScripts: flags 0x0 U+1DBF-U+1DBF Grek;
+GetStringScripts: flags 0x0 U+1DC0-U+1DE6 (none)
+GetStringScripts: flags 0x0 U+1DE7-U+1DFD Zzzz;
+GetStringScripts: flags 0x0 U+1DFE-U+1DFF (none)
+GetStringScripts: flags 0x0 U+1E00-U+1EFF Latn;
+GetStringScripts: flags 0x0 U+1F00-U+1F15 Grek;
+GetStringScripts: flags 0x0 U+1F16-U+1F17 Zzzz;
+GetStringScripts: flags 0x0 U+1F18-U+1F1D Grek;
+GetStringScripts: flags 0x0 U+1F1E-U+1F1F Zzzz;
+GetStringScripts: flags 0x0 U+1F20-U+1F45 Grek;
+GetStringScripts: flags 0x0 U+1F46-U+1F47 Zzzz;
+GetStringScripts: flags 0x0 U+1F48-U+1F4D Grek;
+GetStringScripts: flags 0x0 U+1F4E-U+1F4F Zzzz;
+GetStringScripts: flags 0x0 U+1F50-U+1F57 Grek;
+GetStringScripts: flags 0x0 U+1F58-U+1F58 Zzzz;
+GetStringScripts: flags 0x0 U+1F59-U+1F59 Grek;
+GetStringScripts: flags 0x0 U+1F5A-U+1F5A Zzzz;
+GetStringScripts: flags 0x0 U+1F5B-U+1F5B Grek;
+GetStringScripts: flags 0x0 U+1F5C-U+1F5C Zzzz;
+GetStringScripts: flags 0x0 U+1F5D-U+1F5D Grek;
+GetStringScripts: flags 0x0 U+1F5E-U+1F5E Zzzz;
+GetStringScripts: flags 0x0 U+1F5F-U+1F7D Grek;
+GetStringScripts: flags 0x0 U+1F7E-U+1F7F Zzzz;
+GetStringScripts: flags 0x0 U+1F80-U+1FB4 Grek;
+GetStringScripts: flags 0x0 U+1FB5-U+1FB5 Zzzz;
+GetStringScripts: flags 0x0 U+1FB6-U+1FC4 Grek;
+GetStringScripts: flags 0x0 U+1FC5-U+1FC5 Zzzz;
+GetStringScripts: flags 0x0 U+1FC6-U+1FD3 Grek;
+GetStringScripts: flags 0x0 U+1FD4-U+1FD5 Zzzz;
+GetStringScripts: flags 0x0 U+1FD6-U+1FDB Grek;
+GetStringScripts: flags 0x0 U+1FDC-U+1FDC Zzzz;
+GetStringScripts: flags 0x0 U+1FDD-U+1FEF Grek;
+GetStringScripts: flags 0x0 U+1FF0-U+1FF1 Zzzz;
+GetStringScripts: flags 0x0 U+1FF2-U+1FF4 Grek;
+GetStringScripts: flags 0x0 U+1FF5-U+1FF5 Zzzz;
+GetStringScripts: flags 0x0 U+1FF6-U+1FFE Grek;
+GetStringScripts: flags 0x0 U+1FFF-U+1FFF Zzzz;
+GetStringScripts: flags 0x0 U+2000-U+2064 (none)
+GetStringScripts: flags 0x0 U+2065-U+2069 Zzzz;
+GetStringScripts: flags 0x0 U+206A-U+2070 (none)
+GetStringScripts: flags 0x0 U+2071-U+2071 Latn;
+GetStringScripts: flags 0x0 U+2072-U+2073 Zzzz;
+GetStringScripts: flags 0x0 U+2074-U+207E (none)
+GetStringScripts: flags 0x0 U+207F-U+207F Latn;
+GetStringScripts: flags 0x0 U+2080-U+208E (none)
+GetStringScripts: flags 0x0 U+208F-U+208F Zzzz;
+GetStringScripts: flags 0x0 U+2090-U+2094 Latn;
+GetStringScripts: flags 0x0 U+2095-U+209F Zzzz;
+GetStringScripts: flags 0x0 U+20A0-U+20B5 (none)
+GetStringScripts: flags 0x0 U+20B6-U+20CF Zzzz;
+GetStringScripts: flags 0x0 U+20D0-U+20F0 (none)
+GetStringScripts: flags 0x0 U+20F1-U+20FF Zzzz;
+GetStringScripts: flags 0x0 U+2100-U+2125 (none)
+GetStringScripts: flags 0x0 U+2126-U+2126 Grek;
+GetStringScripts: flags 0x0 U+2127-U+2129 (none)
+GetStringScripts: flags 0x0 U+212A-U+212B Latn;
+GetStringScripts: flags 0x0 U+212C-U+2131 (none)
+GetStringScripts: flags 0x0 U+2132-U+2132 Latn;
+GetStringScripts: flags 0x0 U+2133-U+214D (none)
+GetStringScripts: flags 0x0 U+214E-U+214E Latn;
+GetStringScripts: flags 0x0 U+214F-U+214F (none)
+GetStringScripts: flags 0x0 U+2150-U+2152 Zzzz;
+GetStringScripts: flags 0x0 U+2153-U+215F (none)
+GetStringScripts: flags 0x0 U+2160-U+2188 Latn;
+GetStringScripts: flags 0x0 U+2189-U+218F Zzzz;
+GetStringScripts: flags 0x0 U+2190-U+23E7 (none)
+GetStringScripts: flags 0x0 U+23E8-U+23FF Zzzz;
+GetStringScripts: flags 0x0 U+2400-U+2426 (none)
+GetStringScripts: flags 0x0 U+2427-U+243F Zzzz;
+GetStringScripts: flags 0x0 U+2440-U+244A (none)
+GetStringScripts: flags 0x0 U+244B-U+245F Zzzz;
+GetStringScripts: flags 0x0 U+2460-U+269D (none)
+GetStringScripts: flags 0x0 U+269E-U+269F Zzzz;
+GetStringScripts: flags 0x0 U+26A0-U+26BC (none)
+GetStringScripts: flags 0x0 U+26BD-U+26BF Zzzz;
+GetStringScripts: flags 0x0 U+26C0-U+26C3 (none)
+GetStringScripts: flags 0x0 U+26C4-U+2700 Zzzz;
+GetStringScripts: flags 0x0 U+2701-U+2704 (none)
+GetStringScripts: flags 0x0 U+2705-U+2705 Zzzz;
+GetStringScripts: flags 0x0 U+2706-U+2709 (none)
+GetStringScripts: flags 0x0 U+270A-U+270B Zzzz;
+GetStringScripts: flags 0x0 U+270C-U+2727 (none)
+GetStringScripts: flags 0x0 U+2728-U+2728 Zzzz;
+GetStringScripts: flags 0x0 U+2729-U+274B (none)
+GetStringScripts: flags 0x0 U+274C-U+274C Zzzz;
+GetStringScripts: flags 0x0 U+274D-U+274D (none)
+GetStringScripts: flags 0x0 U+274E-U+274E Zzzz;
+GetStringScripts: flags 0x0 U+274F-U+2752 (none)
+GetStringScripts: flags 0x0 U+2753-U+2755 Zzzz;
+GetStringScripts: flags 0x0 U+2756-U+2756 (none)
+GetStringScripts: flags 0x0 U+2757-U+2757 Zzzz;
+GetStringScripts: flags 0x0 U+2758-U+275E (none)
+GetStringScripts: flags 0x0 U+275F-U+2760 Zzzz;
+GetStringScripts: flags 0x0 U+2761-U+2794 (none)
+GetStringScripts: flags 0x0 U+2795-U+2797 Zzzz;
+GetStringScripts: flags 0x0 U+2798-U+27AF (none)
+GetStringScripts: flags 0x0 U+27B0-U+27B0 Zzzz;
+GetStringScripts: flags 0x0 U+27B1-U+27BE (none)
+GetStringScripts: flags 0x0 U+27BF-U+27BF Zzzz;
+GetStringScripts: flags 0x0 U+27C0-U+27CA (none)
+GetStringScripts: flags 0x0 U+27CB-U+27CB Zzzz;
+GetStringScripts: flags 0x0 U+27CC-U+27CC (none)
+GetStringScripts: flags 0x0 U+27CD-U+27CF Zzzz;
+GetStringScripts: flags 0x0 U+27D0-U+27FF (none)
+GetStringScripts: flags 0x0 U+2800-U+28FF Brai;
+GetStringScripts: flags 0x0 U+2900-U+2B4C (none)
+GetStringScripts: flags 0x0 U+2B4D-U+2B4F Zzzz;
+GetStringScripts: flags 0x0 U+2B50-U+2B54 (none)
+GetStringScripts: flags 0x0 U+2B55-U+2BFF Zzzz;
+GetStringScripts: flags 0x0 U+2C00-U+2C2E Glag;
+GetStringScripts: flags 0x0 U+2C2F-U+2C2F Zzzz;
+GetStringScripts: flags 0x0 U+2C30-U+2C5E Glag;
+GetStringScripts: flags 0x0 U+2C5F-U+2C5F Zzzz;
+GetStringScripts: flags 0x0 U+2C60-U+2C6F Latn;
+GetStringScripts: flags 0x0 U+2C70-U+2C70 Zzzz;
+GetStringScripts: flags 0x0 U+2C71-U+2C7D Latn;
+GetStringScripts: flags 0x0 U+2C7E-U+2C7F Zzzz;
+GetStringScripts: flags 0x0 U+2C80-U+2CEA Copt;
+GetStringScripts: flags 0x0 U+2CEB-U+2CF8 Zzzz;
+GetStringScripts: flags 0x0 U+2CF9-U+2CFF Copt;
+GetStringScripts: flags 0x0 U+2D00-U+2D25 Geor;
+GetStringScripts: flags 0x0 U+2D26-U+2D2F Zzzz;
+GetStringScripts: flags 0x0 U+2D30-U+2D65 Tfng;
+GetStringScripts: flags 0x0 U+2D66-U+2D6E Zzzz;
+GetStringScripts: flags 0x0 U+2D6F-U+2D6F Tfng;
+GetStringScripts: flags 0x0 U+2D70-U+2D7F Zzzz;
+GetStringScripts: flags 0x0 U+2D80-U+2D96 Ethi;
+GetStringScripts: flags 0x0 U+2D97-U+2D9F Zzzz;
+GetStringScripts: flags 0x0 U+2DA0-U+2DA6 Ethi;
+GetStringScripts: flags 0x0 U+2DA7-U+2DA7 Zzzz;
+GetStringScripts: flags 0x0 U+2DA8-U+2DAE Ethi;
+GetStringScripts: flags 0x0 U+2DAF-U+2DAF Zzzz;
+GetStringScripts: flags 0x0 U+2DB0-U+2DB6 Ethi;
+GetStringScripts: flags 0x0 U+2DB7-U+2DB7 Zzzz;
+GetStringScripts: flags 0x0 U+2DB8-U+2DBE Ethi;
+GetStringScripts: flags 0x0 U+2DBF-U+2DBF Zzzz;
+GetStringScripts: flags 0x0 U+2DC0-U+2DC6 Ethi;
+GetStringScripts: flags 0x0 U+2DC7-U+2DC7 Zzzz;
+GetStringScripts: flags 0x0 U+2DC8-U+2DCE Ethi;
+GetStringScripts: flags 0x0 U+2DCF-U+2DCF Zzzz;
+GetStringScripts: flags 0x0 U+2DD0-U+2DD6 Ethi;
+GetStringScripts: flags 0x0 U+2DD7-U+2DD7 Zzzz;
+GetStringScripts: flags 0x0 U+2DD8-U+2DDE Ethi;
+GetStringScripts: flags 0x0 U+2DDF-U+2DDF Zzzz;
+GetStringScripts: flags 0x0 U+2DE0-U+2DFF Cyrl;
+GetStringScripts: flags 0x0 U+2E00-U+2E30 (none)
+GetStringScripts: flags 0x0 U+2E31-U+2E7F Zzzz;
+GetStringScripts: flags 0x0 U+2E80-U+2E99 Hani;
+GetStringScripts: flags 0x0 U+2E9A-U+2E9A Zzzz;
+GetStringScripts: flags 0x0 U+2E9B-U+2EF3 Hani;
+GetStringScripts: flags 0x0 U+2EF4-U+2EFF Zzzz;
+GetStringScripts: flags 0x0 U+2F00-U+2FD5 Hani;
+GetStringScripts: flags 0x0 U+2FD6-U+2FEF Zzzz;
+GetStringScripts: flags 0x0 U+2FF0-U+2FFB (none)
+GetStringScripts: flags 0x0 U+2FFC-U+2FFF Zzzz;
+GetStringScripts: flags 0x0 U+3000-U+3004 (none)
+GetStringScripts: flags 0x0 U+3005-U+3005 Hani;
+GetStringScripts: flags 0x0 U+3006-U+3006 (none)
+GetStringScripts: flags 0x0 U+3007-U+3007 Hani;
+GetStringScripts: flags 0x0 U+3008-U+3020 (none)
+GetStringScripts: flags 0x0 U+3021-U+3029 Hani;
+GetStringScripts: flags 0x0 U+302A-U+3037 (none)
+GetStringScripts: flags 0x0 U+3038-U+303B Hani;
+GetStringScripts: flags 0x0 U+303C-U+303F (none)
+GetStringScripts: flags 0x0 U+3040-U+3040 Zzzz;
+GetStringScripts: flags 0x0 U+3041-U+3096 Hira;
+GetStringScripts: flags 0x0 U+3097-U+3098 Zzzz;
+GetStringScripts: flags 0x0 U+3099-U+309C (none)
+GetStringScripts: flags 0x0 U+309D-U+309F Hira;
+GetStringScripts: flags 0x0 U+30A0-U+30A0 (none)
+GetStringScripts: flags 0x0 U+30A1-U+30FA Kana;
+GetStringScripts: flags 0x0 U+30FB-U+30FC (none)
+GetStringScripts: flags 0x0 U+30FD-U+30FF Kana;
+GetStringScripts: flags 0x0 U+3100-U+3104 Zzzz;
+GetStringScripts: flags 0x0 U+3105-U+312D Bopo;
+GetStringScripts: flags 0x0 U+312E-U+3130 Zzzz;
+GetStringScripts: flags 0x0 U+3131-U+318E Hang;
+GetStringScripts: flags 0x0 U+318F-U+318F Zzzz;
+GetStringScripts: flags 0x0 U+3190-U+319F (none)
+GetStringScripts: flags 0x0 U+31A0-U+31B7 Bopo;
+GetStringScripts: flags 0x0 U+31B8-U+31BF Zzzz;
+GetStringScripts: flags 0x0 U+31C0-U+31E3 (none)
+GetStringScripts: flags 0x0 U+31E4-U+31EF Zzzz;
+GetStringScripts: flags 0x0 U+31F0-U+31FF Kana;
+GetStringScripts: flags 0x0 U+3200-U+321E Hang;
+GetStringScripts: flags 0x0 U+321F-U+321F Zzzz;
+GetStringScripts: flags 0x0 U+3220-U+3243 (none)
+GetStringScripts: flags 0x0 U+3244-U+324F Zzzz;
+GetStringScripts: flags 0x0 U+3250-U+325F (none)
+GetStringScripts: flags 0x0 U+3260-U+327E Hang;
+GetStringScripts: flags 0x0 U+327F-U+32CF (none)
+GetStringScripts: flags 0x0 U+32D0-U+32FE Kana;
+GetStringScripts: flags 0x0 U+32FF-U+32FF Zzzz;
+GetStringScripts: flags 0x0 U+3300-U+3357 Kana;
+GetStringScripts: flags 0x0 U+3358-U+33FF (none)
+GetStringScripts: flags 0x0 U+3400-U+4DB5 Hani;
+GetStringScripts: flags 0x0 U+4DB6-U+4DBF Zzzz;
+GetStringScripts: flags 0x0 U+4DC0-U+4DFF (none)
+GetStringScripts: flags 0x0 U+4E00-U+9FC3 Hani;
+GetStringScripts: flags 0x0 U+9FC4-U+9FFF Zzzz;
+GetStringScripts: flags 0x0 U+A000-U+A48C Yiii;
+GetStringScripts: flags 0x0 U+A48D-U+A48F Zzzz;
+GetStringScripts: flags 0x0 U+A490-U+A4C6 Yiii;
+GetStringScripts: flags 0x0 U+A4C7-U+A4FF Zzzz;
+GetStringScripts: flags 0x0 U+A500-U+A62B Vaii;
+GetStringScripts: flags 0x0 U+A62C-U+A63F Zzzz;
+GetStringScripts: flags 0x0 U+A640-U+A65F Cyrl;
+GetStringScripts: flags 0x0 U+A660-U+A661 Zzzz;
+GetStringScripts: flags 0x0 U+A662-U+A673 Cyrl;
+GetStringScripts: flags 0x0 U+A674-U+A67B Zzzz;
+GetStringScripts: flags 0x0 U+A67C-U+A697 Cyrl;
+GetStringScripts: flags 0x0 U+A698-U+A6FF Zzzz;
+GetStringScripts: flags 0x0 U+A700-U+A721 (none)
+GetStringScripts: flags 0x0 U+A722-U+A787 Latn;
+GetStringScripts: flags 0x0 U+A788-U+A78A (none)
+GetStringScripts: flags 0x0 U+A78B-U+A78C Latn;
+GetStringScripts: flags 0x0 U+A78D-U+A7FA Zzzz;
+GetStringScripts: flags 0x0 U+A7FB-U+A7FF Latn;
+GetStringScripts: flags 0x0 U+A800-U+A82B Sylo;
+GetStringScripts: flags 0x0 U+A82C-U+A83F Zzzz;
+GetStringScripts: flags 0x0 U+A840-U+A877 Phag;
+GetStringScripts: flags 0x0 U+A878-U+A87F Zzzz;
+GetStringScripts: flags 0x0 U+A880-U+A8C4 Saur;
+GetStringScripts: flags 0x0 U+A8C5-U+A8CD Zzzz;
+GetStringScripts: flags 0x0 U+A8CE-U+A8D9 Saur;
+GetStringScripts: flags 0x0 U+A8DA-U+A8FF Zzzz;
+GetStringScripts: flags 0x0 U+A900-U+A92F Kali;
+GetStringScripts: flags 0x0 U+A930-U+A953 Rjng;
+GetStringScripts: flags 0x0 U+A954-U+A95E Zzzz;
+GetStringScripts: flags 0x0 U+A95F-U+A95F Rjng;
+GetStringScripts: flags 0x0 U+A960-U+A9FF Zzzz;
+GetStringScripts: flags 0x0 U+AA00-U+AA36 Cham;
+GetStringScripts: flags 0x0 U+AA37-U+AA3F Zzzz;
+GetStringScripts: flags 0x0 U+AA40-U+AA4D Cham;
+GetStringScripts: flags 0x0 U+AA4E-U+AA4F Zzzz;
+GetStringScripts: flags 0x0 U+AA50-U+AA59 Cham;
+GetStringScripts: flags 0x0 U+AA5A-U+AA5B Zzzz;
+GetStringScripts: flags 0x0 U+AA5C-U+AA5F Cham;
+GetStringScripts: flags 0x0 U+AA60-U+ABFF Zzzz;
+GetStringScripts: flags 0x0 U+AC00-U+D7A3 Hang;
+GetStringScripts: flags 0x0 U+D7A4-U+F8FF Zzzz;
+GetStringScripts: flags 0x0 U+F900-U+FA2D Hani;
+GetStringScripts: flags 0x0 U+FA2E-U+FA2F Zzzz;
+GetStringScripts: flags 0x0 U+FA30-U+FA6A Hani;
+GetStringScripts: flags 0x0 U+FA6B-U+FA6F Zzzz;
+GetStringScripts: flags 0x0 U+FA70-U+FAD9 Hani;
+GetStringScripts: flags 0x0 U+FADA-U+FAFF Zzzz;
+GetStringScripts: flags 0x0 U+FB00-U+FB06 Latn;
+GetStringScripts: flags 0x0 U+FB07-U+FB12 Zzzz;
+GetStringScripts: flags 0x0 U+FB13-U+FB17 Armn;
+GetStringScripts: flags 0x0 U+FB18-U+FB1C Zzzz;
+GetStringScripts: flags 0x0 U+FB1D-U+FB36 Hebr;
+GetStringScripts: flags 0x0 U+FB37-U+FB37 Zzzz;
+GetStringScripts: flags 0x0 U+FB38-U+FB3C Hebr;
+GetStringScripts: flags 0x0 U+FB3D-U+FB3D Zzzz;
+GetStringScripts: flags 0x0 U+FB3E-U+FB3E Hebr;
+GetStringScripts: flags 0x0 U+FB3F-U+FB3F Zzzz;
+GetStringScripts: flags 0x0 U+FB40-U+FB41 Hebr;
+GetStringScripts: flags 0x0 U+FB42-U+FB42 Zzzz;
+GetStringScripts: flags 0x0 U+FB43-U+FB44 Hebr;
+GetStringScripts: flags 0x0 U+FB45-U+FB45 Zzzz;
+GetStringScripts: flags 0x0 U+FB46-U+FB4F Hebr;
+GetStringScripts: flags 0x0 U+FB50-U+FBB1 Arab;
+GetStringScripts: flags 0x0 U+FBB2-U+FBD2 Zzzz;
+GetStringScripts: flags 0x0 U+FBD3-U+FD3D Arab;
+GetStringScripts: flags 0x0 U+FD3E-U+FD3F (none)
+GetStringScripts: flags 0x0 U+FD40-U+FD4F Zzzz;
+GetStringScripts: flags 0x0 U+FD50-U+FD8F Arab;
+GetStringScripts: flags 0x0 U+FD90-U+FD91 Zzzz;
+GetStringScripts: flags 0x0 U+FD92-U+FDC7 Arab;
+GetStringScripts: flags 0x0 U+FDC8-U+FDEF Zzzz;
+GetStringScripts: flags 0x0 U+FDF0-U+FDFC Arab;
+GetStringScripts: flags 0x0 U+FDFD-U+FDFD (none)
+GetStringScripts: flags 0x0 U+FDFE-U+FDFF Zzzz;
+GetStringScripts: flags 0x0 U+FE00-U+FE19 (none)
+GetStringScripts: flags 0x0 U+FE1A-U+FE1F Zzzz;
+GetStringScripts: flags 0x0 U+FE20-U+FE26 (none)
+GetStringScripts: flags 0x0 U+FE27-U+FE2F Zzzz;
+GetStringScripts: flags 0x0 U+FE30-U+FE52 (none)
+GetStringScripts: flags 0x0 U+FE53-U+FE53 Zzzz;
+GetStringScripts: flags 0x0 U+FE54-U+FE66 (none)
+GetStringScripts: flags 0x0 U+FE67-U+FE67 Zzzz;
+GetStringScripts: flags 0x0 U+FE68-U+FE6B (none)
+GetStringScripts: flags 0x0 U+FE6C-U+FE6F Zzzz;
+GetStringScripts: flags 0x0 U+FE70-U+FE74 Arab;
+GetStringScripts: flags 0x0 U+FE75-U+FE75 Zzzz;
+GetStringScripts: flags 0x0 U+FE76-U+FEFC Arab;
+GetStringScripts: flags 0x0 U+FEFD-U+FEFE Zzzz;
+GetStringScripts: flags 0x0 U+FEFF-U+FEFF (none)
+GetStringScripts: flags 0x0 U+FF00-U+FF00 Zzzz;
+GetStringScripts: flags 0x0 U+FF01-U+FF20 (none)
+GetStringScripts: flags 0x0 U+FF21-U+FF3A Latn;
+GetStringScripts: flags 0x0 U+FF3B-U+FF40 (none)
+GetStringScripts: flags 0x0 U+FF41-U+FF5A Latn;
+GetStringScripts: flags 0x0 U+FF5B-U+FF65 (none)
+GetStringScripts: flags 0x0 U+FF66-U+FF6F Kana;
+GetStringScripts: flags 0x0 U+FF70-U+FF70 (none)
+GetStringScripts: flags 0x0 U+FF71-U+FF9D Kana;
+GetStringScripts: flags 0x0 U+FF9E-U+FF9F (none)
+GetStringScripts: flags 0x0 U+FFA0-U+FFBE Hang;
+GetStringScripts: flags 0x0 U+FFBF-U+FFC1 Zzzz;
+GetStringScripts: flags 0x0 U+FFC2-U+FFC7 Hang;
+GetStringScripts: flags 0x0 U+FFC8-U+FFC9 Zzzz;
+GetStringScripts: flags 0x0 U+FFCA-U+FFCF Hang;
+GetStringScripts: flags 0x0 U+FFD0-U+FFD1 Zzzz;
+GetStringScripts: flags 0x0 U+FFD2-U+FFD7 Hang;
+GetStringScripts: flags 0x0 U+FFD8-U+FFD9 Zzzz;
+GetStringScripts: flags 0x0 U+FFDA-U+FFDC Hang;
+GetStringScripts: flags 0x0 U+FFDD-U+FFDF Zzzz;
+GetStringScripts: flags 0x0 U+FFE0-U+FFE6 (none)
+GetStringScripts: flags 0x0 U+FFE7-U+FFE7 Zzzz;
+GetStringScripts: flags 0x0 U+FFE8-U+FFEE (none)
+GetStringScripts: flags 0x0 U+FFEF-U+FFF8 Zzzz;
+GetStringScripts: flags 0x0 U+FFF9-U+FFFD (none)
+GetStringScripts: flags 0x0 U+FFFE-U+FFFF Zzzz;
+GetStringScripts: flags 0x0 U+10000-U+1000B Linb;
+GetStringScripts: flags 0x0 U+1000C-U+1000C Zzzz;
+GetStringScripts: flags 0x0 U+1000D-U+10026 Linb;
+GetStringScripts: flags 0x0 U+10027-U+10027 Zzzz;
+GetStringScripts: flags 0x0 U+10028-U+1003A Linb;
+GetStringScripts: flags 0x0 U+1003B-U+1003B Zzzz;
+GetStringScripts: flags 0x0 U+1003C-U+1003D Linb;
+GetStringScripts: flags 0x0 U+1003E-U+1003E Zzzz;
+GetStringScripts: flags 0x0 U+1003F-U+1004D Linb;
+GetStringScripts: flags 0x0 U+1004E-U+1004F Zzzz;
+GetStringScripts: flags 0x0 U+10050-U+1005D Linb;
+GetStringScripts: flags 0x0 U+1005E-U+1007F Zzzz;
+GetStringScripts: flags 0x0 U+10080-U+100FA Linb;
+GetStringScripts: flags 0x0 U+100FB-U+100FF Zzzz;
+GetStringScripts: flags 0x0 U+10100-U+10102 (none)
+GetStringScripts: flags 0x0 U+10103-U+10106 Zzzz;
+GetStringScripts: flags 0x0 U+10107-U+10133 (none)
+GetStringScripts: flags 0x0 U+10134-U+10136 Zzzz;
+GetStringScripts: flags 0x0 U+10137-U+1013F (none)
+GetStringScripts: flags 0x0 U+10140-U+1018A Grek;
+GetStringScripts: flags 0x0 U+1018B-U+1018F Zzzz;
+GetStringScripts: flags 0x0 U+10190-U+1019B (none)
+GetStringScripts: flags 0x0 U+1019C-U+101CF Zzzz;
+GetStringScripts: flags 0x0 U+101D0-U+101FD (none)
+GetStringScripts: flags 0x0 U+101FE-U+1027F Zzzz;
+GetStringScripts: flags 0x0 U+10280-U+1029C Lyci;
+GetStringScripts: flags 0x0 U+1029D-U+1029F Zzzz;
+GetStringScripts: flags 0x0 U+102A0-U+102D0 Cari;
+GetStringScripts: flags 0x0 U+102D1-U+102FF Zzzz;
+GetStringScripts: flags 0x0 U+10300-U+1031E Ital;
+GetStringScripts: flags 0x0 U+1031F-U+1031F Zzzz;
+GetStringScripts: flags 0x0 U+10320-U+10323 Ital;
+GetStringScripts: flags 0x0 U+10324-U+1032F Zzzz;
+GetStringScripts: flags 0x0 U+10330-U+1034A Goth;
+GetStringScripts: flags 0x0 U+1034B-U+1037F Zzzz;
+GetStringScripts: flags 0x0 U+10380-U+1039D Ugar;
+GetStringScripts: flags 0x0 U+1039E-U+1039E Zzzz;
+GetStringScripts: flags 0x0 U+1039F-U+1039F Ugar;
+GetStringScripts: flags 0x0 U+103A0-U+103C3 Xpeo;
+GetStringScripts: flags 0x0 U+103C4-U+103C7 Zzzz;
+GetStringScripts: flags 0x0 U+103C8-U+103D5 Xpeo;
+GetStringScripts: flags 0x0 U+103D6-U+103FF Zzzz;
+GetStringScripts: flags 0x0 U+10400-U+1044F Dsrt;
+GetStringScripts: flags 0x0 U+10450-U+1047F Shaw;
+GetStringScripts: flags 0x0 U+10480-U+1049D Osma;
+GetStringScripts: flags 0x0 U+1049E-U+1049F Zzzz;
+GetStringScripts: flags 0x0 U+104A0-U+104A9 Osma;
+GetStringScripts: flags 0x0 U+104AA-U+107FF Zzzz;
+GetStringScripts: flags 0x0 U+10800-U+10805 Cprt;
+GetStringScripts: flags 0x0 U+10806-U+10807 Zzzz;
+GetStringScripts: flags 0x0 U+10808-U+10808 Cprt;
+GetStringScripts: flags 0x0 U+10809-U+10809 Zzzz;
+GetStringScripts: flags 0x0 U+1080A-U+10835 Cprt;
+GetStringScripts: flags 0x0 U+10836-U+10836 Zzzz;
+GetStringScripts: flags 0x0 U+10837-U+10838 Cprt;
+GetStringScripts: flags 0x0 U+10839-U+1083B Zzzz;
+GetStringScripts: flags 0x0 U+1083C-U+1083C Cprt;
+GetStringScripts: flags 0x0 U+1083D-U+1083E Zzzz;
+GetStringScripts: flags 0x0 U+1083F-U+1083F Cprt;
+GetStringScripts: flags 0x0 U+10840-U+108FF Zzzz;
+GetStringScripts: flags 0x0 U+10900-U+10919 Phnx;
+GetStringScripts: flags 0x0 U+1091A-U+1091E Zzzz;
+GetStringScripts: flags 0x0 U+1091F-U+1091F Phnx;
+GetStringScripts: flags 0x0 U+10920-U+10939 Lydi;
+GetStringScripts: flags 0x0 U+1093A-U+1093E Zzzz;
+GetStringScripts: flags 0x0 U+1093F-U+1093F Lydi;
+GetStringScripts: flags 0x0 U+10940-U+109FF Zzzz;
+GetStringScripts: flags 0x0 U+10A00-U+10A03 Khar;
+GetStringScripts: flags 0x0 U+10A04-U+10A04 Zzzz;
+GetStringScripts: flags 0x0 U+10A05-U+10A06 Khar;
+GetStringScripts: flags 0x0 U+10A07-U+10A0B Zzzz;
+GetStringScripts: flags 0x0 U+10A0C-U+10A13 Khar;
+GetStringScripts: flags 0x0 U+10A14-U+10A14 Zzzz;
+GetStringScripts: flags 0x0 U+10A15-U+10A17 Khar;
+GetStringScripts: flags 0x0 U+10A18-U+10A18 Zzzz;
+GetStringScripts: flags 0x0 U+10A19-U+10A33 Khar;
+GetStringScripts: flags 0x0 U+10A34-U+10A37 Zzzz;
+GetStringScripts: flags 0x0 U+10A38-U+10A3A Khar;
+GetStringScripts: flags 0x0 U+10A3B-U+10A3E Zzzz;
+GetStringScripts: flags 0x0 U+10A3F-U+10A47 Khar;
+GetStringScripts: flags 0x0 U+10A48-U+10A4F Zzzz;
+GetStringScripts: flags 0x0 U+10A50-U+10A58 Khar;
+GetStringScripts: flags 0x0 U+10A59-U+11FFF Zzzz;
+GetStringScripts: flags 0x0 U+12000-U+1236E Xsux;
+GetStringScripts: flags 0x0 U+1236F-U+123FF Zzzz;
+GetStringScripts: flags 0x0 U+12400-U+12462 Xsux;
+GetStringScripts: flags 0x0 U+12463-U+1246F Zzzz;
+GetStringScripts: flags 0x0 U+12470-U+12473 Xsux;
+GetStringScripts: flags 0x0 U+12474-U+1CFFF Zzzz;
+GetStringScripts: flags 0x0 U+1D000-U+1D0F5 (none)
+GetStringScripts: flags 0x0 U+1D0F6-U+1D0FF Zzzz;
+GetStringScripts: flags 0x0 U+1D100-U+1D126 (none)
+GetStringScripts: flags 0x0 U+1D127-U+1D128 Zzzz;
+GetStringScripts: flags 0x0 U+1D129-U+1D1DD (none)
+GetStringScripts: flags 0x0 U+1D1DE-U+1D1FF Zzzz;
+GetStringScripts: flags 0x0 U+1D200-U+1D245 Grek;
+GetStringScripts: flags 0x0 U+1D246-U+1D2FF Zzzz;
+GetStringScripts: flags 0x0 U+1D300-U+1D356 (none)
+GetStringScripts: flags 0x0 U+1D357-U+1D35F Zzzz;
+GetStringScripts: flags 0x0 U+1D360-U+1D371 (none)
+GetStringScripts: flags 0x0 U+1D372-U+1D3FF Zzzz;
+GetStringScripts: flags 0x0 U+1D400-U+1D454 (none)
+GetStringScripts: flags 0x0 U+1D455-U+1D455 Zzzz;
+GetStringScripts: flags 0x0 U+1D456-U+1D49C (none)
+GetStringScripts: flags 0x0 U+1D49D-U+1D49D Zzzz;
+GetStringScripts: flags 0x0 U+1D49E-U+1D49F (none)
+GetStringScripts: flags 0x0 U+1D4A0-U+1D4A1 Zzzz;
+GetStringScripts: flags 0x0 U+1D4A2-U+1D4A2 (none)
+GetStringScripts: flags 0x0 U+1D4A3-U+1D4A4 Zzzz;
+GetStringScripts: flags 0x0 U+1D4A5-U+1D4A6 (none)
+GetStringScripts: flags 0x0 U+1D4A7-U+1D4A8 Zzzz;
+GetStringScripts: flags 0x0 U+1D4A9-U+1D4AC (none)
+GetStringScripts: flags 0x0 U+1D4AD-U+1D4AD Zzzz;
+GetStringScripts: flags 0x0 U+1D4AE-U+1D4B9 (none)
+GetStringScripts: flags 0x0 U+1D4BA-U+1D4BA Zzzz;
+GetStringScripts: flags 0x0 U+1D4BB-U+1D4BB (none)
+GetStringScripts: flags 0x0 U+1D4BC-U+1D4BC Zzzz;
+GetStringScripts: flags 0x0 U+1D4BD-U+1D4C3 (none)
+GetStringScripts: flags 0x0 U+1D4C4-U+1D4C4 Zzzz;
+GetStringScripts: flags 0x0 U+1D4C5-U+1D505 (none)
+GetStringScripts: flags 0x0 U+1D506-U+1D506 Zzzz;
+GetStringScripts: flags 0x0 U+1D507-U+1D50A (none)
+GetStringScripts: flags 0x0 U+1D50B-U+1D50C Zzzz;
+GetStringScripts: flags 0x0 U+1D50D-U+1D514 (none)
+GetStringScripts: flags 0x0 U+1D515-U+1D515 Zzzz;
+GetStringScripts: flags 0x0 U+1D516-U+1D51C (none)
+GetStringScripts: flags 0x0 U+1D51D-U+1D51D Zzzz;
+GetStringScripts: flags 0x0 U+1D51E-U+1D539 (none)
+GetStringScripts: flags 0x0 U+1D53A-U+1D53A Zzzz;
+GetStringScripts: flags 0x0 U+1D53B-U+1D53E (none)
+GetStringScripts: flags 0x0 U+1D53F-U+1D53F Zzzz;
+GetStringScripts: flags 0x0 U+1D540-U+1D544 (none)
+GetStringScripts: flags 0x0 U+1D545-U+1D545 Zzzz;
+GetStringScripts: flags 0x0 U+1D546-U+1D546 (none)
+GetStringScripts: flags 0x0 U+1D547-U+1D549 Zzzz;
+GetStringScripts: flags 0x0 U+1D54A-U+1D550 (none)
+GetStringScripts: flags 0x0 U+1D551-U+1D551 Zzzz;
+GetStringScripts: flags 0x0 U+1D552-U+1D6A5 (none)
+GetStringScripts: flags 0x0 U+1D6A6-U+1D6A7 Zzzz;
+GetStringScripts: flags 0x0 U+1D6A8-U+1D7CB (none)
+GetStringScripts: flags 0x0 U+1D7CC-U+1D7CD Zzzz;
+GetStringScripts: flags 0x0 U+1D7CE-U+1D7FF (none)
+GetStringScripts: flags 0x0 U+1D800-U+1EFFF Zzzz;
+GetStringScripts: flags 0x0 U+1F000-U+1F02B (none)
+GetStringScripts: flags 0x0 U+1F02C-U+1F02F Zzzz;
+GetStringScripts: flags 0x0 U+1F030-U+1F093 (none)
+GetStringScripts: flags 0x0 U+1F094-U+1FFFF Zzzz;
+GetStringScripts: flags 0x0 U+20000-U+2A6D6 Hani;
+GetStringScripts: flags 0x0 U+2A6D7-U+2F7FF Zzzz;
+GetStringScripts: flags 0x0 U+2F800-U+2FA1D Hani;
+GetStringScripts: flags 0x0 U+2FA1E-U+E0000 Zzzz;
+GetStringScripts: flags 0x0 U+E0001-U+E0001 (none)
+GetStringScripts: flags 0x0 U+E0002-U+E001F Zzzz;
+GetStringScripts: flags 0x0 U+E0020-U+E007F (none)
+GetStringScripts: flags 0x0 U+E0080-U+E00FF Zzzz;
+GetStringScripts: flags 0x0 U+E0100-U+E01EF (none)
+GetStringScripts: flags 0x0 U+E01F0-U+10FFFF Zzzz;
+GetStringScripts: sweep flags 0x1
+GetStringScripts: flags 0x0 U+0000-U+0040 (none)
+GetStringScripts: flags 0x1 U+0000-U+0040 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+0041-U+005A Latn;
+GetStringScripts: flags 0x0 U+005B-U+0060 (none)
+GetStringScripts: flags 0x1 U+005B-U+0060 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+0061-U+007A Latn;
+GetStringScripts: flags 0x0 U+007B-U+00A9 (none)
+GetStringScripts: flags 0x1 U+007B-U+00A9 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+00AA-U+00AA Latn;
+GetStringScripts: flags 0x0 U+00AB-U+00B9 (none)
+GetStringScripts: flags 0x1 U+00AB-U+00B9 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+00BA-U+00BA Latn;
+GetStringScripts: flags 0x0 U+00BB-U+00BF (none)
+GetStringScripts: flags 0x1 U+00BB-U+00BF Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+00C0-U+00D6 Latn;
+GetStringScripts: flags 0x0 U+00D7-U+00D7 (none)
+GetStringScripts: flags 0x1 U+00D7-U+00D7 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+00D8-U+00F6 Latn;
+GetStringScripts: flags 0x0 U+00F7-U+00F7 (none)
+GetStringScripts: flags 0x1 U+00F7-U+00F7 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+00F8-U+02B8 Latn;
+GetStringScripts: flags 0x0 U+02B9-U+02DF (none)
+GetStringScripts: flags 0x1 U+02B9-U+02DF Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+02E0-U+02E4 Latn;
+GetStringScripts: flags 0x1 U+02E5-U+02FF Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+02E5-U+036F (none)
+GetStringScripts: flags 0x1 U+0300-U+036F Qaai; (flags 0: (none))
+GetStringScripts: flags 0x0 U+0370-U+0373 Grek;
+GetStringScripts: flags 0x0 U+0374-U+0374 (none)
+GetStringScripts: flags 0x1 U+0374-U+0374 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+0375-U+0377 Grek;
+GetStringScripts: flags 0x0 U+0378-U+0379 Zzzz;
+GetStringScripts: flags 0x0 U+037A-U+037D Grek;
+GetStringScripts: flags 0x0 U+037E-U+037E (none)
+GetStringScripts: flags 0x1 U+037E-U+037E Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+037F-U+0383 Zzzz;
+GetStringScripts: flags 0x0 U+0384-U+0384 Grek;
+GetStringScripts: flags 0x0 U+0385-U+0385 (none)
+GetStringScripts: flags 0x1 U+0385-U+0385 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+0386-U+0386 Grek;
+GetStringScripts: flags 0x0 U+0387-U+0387 (none)
+GetStringScripts: flags 0x1 U+0387-U+0387 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+0388-U+038A Grek;
+GetStringScripts: flags 0x0 U+038B-U+038B Zzzz;
+GetStringScripts: flags 0x0 U+038C-U+038C Grek;
+GetStringScripts: flags 0x0 U+038D-U+038D Zzzz;
+GetStringScripts: flags 0x0 U+038E-U+03A1 Grek;
+GetStringScripts: flags 0x0 U+03A2-U+03A2 Zzzz;
+GetStringScripts: flags 0x0 U+03A3-U+03E1 Grek;
+GetStringScripts: flags 0x0 U+03E2-U+03EF Copt;
+GetStringScripts: flags 0x0 U+03F0-U+03FF Grek;
+GetStringScripts: flags 0x0 U+0400-U+0523 Cyrl;
+GetStringScripts: flags 0x0 U+0524-U+0530 Zzzz;
+GetStringScripts: flags 0x0 U+0531-U+0556 Armn;
+GetStringScripts: flags 0x0 U+0557-U+0558 Zzzz;
+GetStringScripts: flags 0x0 U+0559-U+055F Armn;
+GetStringScripts: flags 0x0 U+0560-U+0560 Zzzz;
+GetStringScripts: flags 0x0 U+0561-U+0587 Armn;
+GetStringScripts: flags 0x0 U+0588-U+0588 Zzzz;
+GetStringScripts: flags 0x0 U+0589-U+0589 (none)
+GetStringScripts: flags 0x1 U+0589-U+0589 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+058A-U+058A Armn;
+GetStringScripts: flags 0x0 U+058B-U+0590 Zzzz;
+GetStringScripts: flags 0x0 U+0591-U+05C7 Hebr;
+GetStringScripts: flags 0x0 U+05C8-U+05CF Zzzz;
+GetStringScripts: flags 0x0 U+05D0-U+05EA Hebr;
+GetStringScripts: flags 0x0 U+05EB-U+05EF Zzzz;
+GetStringScripts: flags 0x0 U+05F0-U+05F4 Hebr;
+GetStringScripts: flags 0x0 U+05F5-U+05FF Zzzz;
+GetStringScripts: flags 0x0 U+0600-U+0603 (none)
+GetStringScripts: flags 0x1 U+0600-U+0603 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+0604-U+0605 Zzzz;
+GetStringScripts: flags 0x0 U+0606-U+060B Arab;
+GetStringScripts: flags 0x0 U+060C-U+060C (none)
+GetStringScripts: flags 0x1 U+060C-U+060C Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+060D-U+061A Arab;
+GetStringScripts: flags 0x0 U+061B-U+061B (none)
+GetStringScripts: flags 0x1 U+061B-U+061B Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+061C-U+061D Zzzz;
+GetStringScripts: flags 0x0 U+061E-U+061E Arab;
+GetStringScripts: flags 0x0 U+061F-U+061F (none)
+GetStringScripts: flags 0x1 U+061F-U+061F Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+0620-U+0620 Zzzz;
+GetStringScripts: flags 0x0 U+0621-U+063F Arab;
+GetStringScripts: flags 0x0 U+0640-U+0640 (none)
+GetStringScripts: flags 0x1 U+0640-U+0640 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+0641-U+064A Arab;
+GetStringScripts: flags 0x0 U+064B-U+0655 (none)
+GetStringScripts: flags 0x1 U+064B-U+0655 Qaai; (flags 0: (none))
+GetStringScripts: flags 0x0 U+0656-U+065E Arab;
+GetStringScripts: flags 0x0 U+065F-U+065F Zzzz;
+GetStringScripts: flags 0x0 U+0660-U+0669 (none)
+GetStringScripts: flags 0x1 U+0660-U+0669 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+066A-U+066F Arab;
+GetStringScripts: flags 0x0 U+0670-U+0670 (none)
+GetStringScripts: flags 0x1 U+0670-U+0670 Qaai; (flags 0: (none))
+GetStringScripts: flags 0x0 U+0671-U+06DC Arab;
+GetStringScripts: flags 0x0 U+06DD-U+06DD (none)
+GetStringScripts: flags 0x1 U+06DD-U+06DD Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+06DE-U+06FF Arab;
+GetStringScripts: flags 0x0 U+0700-U+070D Syrc;
+GetStringScripts: flags 0x0 U+070E-U+070E Zzzz;
+GetStringScripts: flags 0x0 U+070F-U+074A Syrc;
+GetStringScripts: flags 0x0 U+074B-U+074C Zzzz;
+GetStringScripts: flags 0x0 U+074D-U+074F Syrc;
+GetStringScripts: flags 0x0 U+0750-U+077F Arab;
+GetStringScripts: flags 0x0 U+0780-U+07B1 Thaa;
+GetStringScripts: flags 0x0 U+07B2-U+07BF Zzzz;
+GetStringScripts: flags 0x0 U+07C0-U+07FA Nkoo;
+GetStringScripts: flags 0x0 U+07FB-U+0900 Zzzz;
+GetStringScripts: flags 0x0 U+0901-U+0939 Deva;
+GetStringScripts: flags 0x0 U+093A-U+093B Zzzz;
+GetStringScripts: flags 0x0 U+093C-U+094D Deva;
+GetStringScripts: flags 0x0 U+094E-U+094F Zzzz;
+GetStringScripts: flags 0x0 U+0950-U+0950 Deva;
+GetStringScripts: flags 0x0 U+0951-U+0952 (none)
+GetStringScripts: flags 0x1 U+0951-U+0952 Qaai; (flags 0: (none))
+GetStringScripts: flags 0x0 U+0953-U+0954 Deva;
+GetStringScripts: flags 0x0 U+0955-U+0957 Zzzz;
+GetStringScripts: flags 0x0 U+0958-U+0963 Deva;
+GetStringScripts: flags 0x0 U+0964-U+0965 (none)
+GetStringScripts: flags 0x1 U+0964-U+0965 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+0966-U+096F Deva;
+GetStringScripts: flags 0x0 U+0970-U+0970 (none)
+GetStringScripts: flags 0x1 U+0970-U+0970 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+0971-U+0972 Deva;
+GetStringScripts: flags 0x0 U+0973-U+097A Zzzz;
+GetStringScripts: flags 0x0 U+097B-U+097F Deva;
+GetStringScripts: flags 0x0 U+0980-U+0980 Zzzz;
+GetStringScripts: flags 0x0 U+0981-U+0983 Beng;
+GetStringScripts: flags 0x0 U+0984-U+0984 Zzzz;
+GetStringScripts: flags 0x0 U+0985-U+098C Beng;
+GetStringScripts: flags 0x0 U+098D-U+098E Zzzz;
+GetStringScripts: flags 0x0 U+098F-U+0990 Beng;
+GetStringScripts: flags 0x0 U+0991-U+0992 Zzzz;
+GetStringScripts: flags 0x0 U+0993-U+09A8 Beng;
+GetStringScripts: flags 0x0 U+09A9-U+09A9 Zzzz;
+GetStringScripts: flags 0x0 U+09AA-U+09B0 Beng;
+GetStringScripts: flags 0x0 U+09B1-U+09B1 Zzzz;
+GetStringScripts: flags 0x0 U+09B2-U+09B2 Beng;
+GetStringScripts: flags 0x0 U+09B3-U+09B5 Zzzz;
+GetStringScripts: flags 0x0 U+09B6-U+09B9 Beng;
+GetStringScripts: flags 0x0 U+09BA-U+09BB Zzzz;
+GetStringScripts: flags 0x0 U+09BC-U+09C4 Beng;
+GetStringScripts: flags 0x0 U+09C5-U+09C6 Zzzz;
+GetStringScripts: flags 0x0 U+09C7-U+09C8 Beng;
+GetStringScripts: flags 0x0 U+09C9-U+09CA Zzzz;
+GetStringScripts: flags 0x0 U+09CB-U+09CE Beng;
+GetStringScripts: flags 0x0 U+09CF-U+09D6 Zzzz;
+GetStringScripts: flags 0x0 U+09D7-U+09D7 Beng;
+GetStringScripts: flags 0x0 U+09D8-U+09DB Zzzz;
+GetStringScripts: flags 0x0 U+09DC-U+09DD Beng;
+GetStringScripts: flags 0x0 U+09DE-U+09DE Zzzz;
+GetStringScripts: flags 0x0 U+09DF-U+09E3 Beng;
+GetStringScripts: flags 0x0 U+09E4-U+09E5 Zzzz;
+GetStringScripts: flags 0x0 U+09E6-U+09FA Beng;
+GetStringScripts: flags 0x0 U+09FB-U+0A00 Zzzz;
+GetStringScripts: flags 0x0 U+0A01-U+0A03 Guru;
+GetStringScripts: flags 0x0 U+0A04-U+0A04 Zzzz;
+GetStringScripts: flags 0x0 U+0A05-U+0A0A Guru;
+GetStringScripts: flags 0x0 U+0A0B-U+0A0E Zzzz;
+GetStringScripts: flags 0x0 U+0A0F-U+0A10 Guru;
+GetStringScripts: flags 0x0 U+0A11-U+0A12 Zzzz;
+GetStringScripts: flags 0x0 U+0A13-U+0A28 Guru;
+GetStringScripts: flags 0x0 U+0A29-U+0A29 Zzzz;
+GetStringScripts: flags 0x0 U+0A2A-U+0A30 Guru;
+GetStringScripts: flags 0x0 U+0A31-U+0A31 Zzzz;
+GetStringScripts: flags 0x0 U+0A32-U+0A33 Guru;
+GetStringScripts: flags 0x0 U+0A34-U+0A34 Zzzz;
+GetStringScripts: flags 0x0 U+0A35-U+0A36 Guru;
+GetStringScripts: flags 0x0 U+0A37-U+0A37 Zzzz;
+GetStringScripts: flags 0x0 U+0A38-U+0A39 Guru;
+GetStringScripts: flags 0x0 U+0A3A-U+0A3B Zzzz;
+GetStringScripts: flags 0x0 U+0A3C-U+0A3C Guru;
+GetStringScripts: flags 0x0 U+0A3D-U+0A3D Zzzz;
+GetStringScripts: flags 0x0 U+0A3E-U+0A42 Guru;
+GetStringScripts: flags 0x0 U+0A43-U+0A46 Zzzz;
+GetStringScripts: flags 0x0 U+0A47-U+0A48 Guru;
+GetStringScripts: flags 0x0 U+0A49-U+0A4A Zzzz;
+GetStringScripts: flags 0x0 U+0A4B-U+0A4D Guru;
+GetStringScripts: flags 0x0 U+0A4E-U+0A50 Zzzz;
+GetStringScripts: flags 0x0 U+0A51-U+0A51 Guru;
+GetStringScripts: flags 0x0 U+0A52-U+0A58 Zzzz;
+GetStringScripts: flags 0x0 U+0A59-U+0A5C Guru;
+GetStringScripts: flags 0x0 U+0A5D-U+0A5D Zzzz;
+GetStringScripts: flags 0x0 U+0A5E-U+0A5E Guru;
+GetStringScripts: flags 0x0 U+0A5F-U+0A65 Zzzz;
+GetStringScripts: flags 0x0 U+0A66-U+0A75 Guru;
+GetStringScripts: flags 0x0 U+0A76-U+0A80 Zzzz;
+GetStringScripts: flags 0x0 U+0A81-U+0A83 Gujr;
+GetStringScripts: flags 0x0 U+0A84-U+0A84 Zzzz;
+GetStringScripts: flags 0x0 U+0A85-U+0A8D Gujr;
+GetStringScripts: flags 0x0 U+0A8E-U+0A8E Zzzz;
+GetStringScripts: flags 0x0 U+0A8F-U+0A91 Gujr;
+GetStringScripts: flags 0x0 U+0A92-U+0A92 Zzzz;
+GetStringScripts: flags 0x0 U+0A93-U+0AA8 Gujr;
+GetStringScripts: flags 0x0 U+0AA9-U+0AA9 Zzzz;
+GetStringScripts: flags 0x0 U+0AAA-U+0AB0 Gujr;
+GetStringScripts: flags 0x0 U+0AB1-U+0AB1 Zzzz;
+GetStringScripts: flags 0x0 U+0AB2-U+0AB3 Gujr;
+GetStringScripts: flags 0x0 U+0AB4-U+0AB4 Zzzz;
+GetStringScripts: flags 0x0 U+0AB5-U+0AB9 Gujr;
+GetStringScripts: flags 0x0 U+0ABA-U+0ABB Zzzz;
+GetStringScripts: flags 0x0 U+0ABC-U+0AC5 Gujr;
+GetStringScripts: flags 0x0 U+0AC6-U+0AC6 Zzzz;
+GetStringScripts: flags 0x0 U+0AC7-U+0AC9 Gujr;
+GetStringScripts: flags 0x0 U+0ACA-U+0ACA Zzzz;
+GetStringScripts: flags 0x0 U+0ACB-U+0ACD Gujr;
+GetStringScripts: flags 0x0 U+0ACE-U+0ACF Zzzz;
+GetStringScripts: flags 0x0 U+0AD0-U+0AD0 Gujr;
+GetStringScripts: flags 0x0 U+0AD1-U+0ADF Zzzz;
+GetStringScripts: flags 0x0 U+0AE0-U+0AE3 Gujr;
+GetStringScripts: flags 0x0 U+0AE4-U+0AE5 Zzzz;
+GetStringScripts: flags 0x0 U+0AE6-U+0AEF Gujr;
+GetStringScripts: flags 0x0 U+0AF0-U+0AF0 Zzzz;
+GetStringScripts: flags 0x0 U+0AF1-U+0AF1 Gujr;
+GetStringScripts: flags 0x0 U+0AF2-U+0B00 Zzzz;
+GetStringScripts: flags 0x0 U+0B01-U+0B03 Orya;
+GetStringScripts: flags 0x0 U+0B04-U+0B04 Zzzz;
+GetStringScripts: flags 0x0 U+0B05-U+0B0C Orya;
+GetStringScripts: flags 0x0 U+0B0D-U+0B0E Zzzz;
+GetStringScripts: flags 0x0 U+0B0F-U+0B10 Orya;
+GetStringScripts: flags 0x0 U+0B11-U+0B12 Zzzz;
+GetStringScripts: flags 0x0 U+0B13-U+0B28 Orya;
+GetStringScripts: flags 0x0 U+0B29-U+0B29 Zzzz;
+GetStringScripts: flags 0x0 U+0B2A-U+0B30 Orya;
+GetStringScripts: flags 0x0 U+0B31-U+0B31 Zzzz;
+GetStringScripts: flags 0x0 U+0B32-U+0B33 Orya;
+GetStringScripts: flags 0x0 U+0B34-U+0B34 Zzzz;
+GetStringScripts: flags 0x0 U+0B35-U+0B39 Orya;
+GetStringScripts: flags 0x0 U+0B3A-U+0B3B Zzzz;
+GetStringScripts: flags 0x0 U+0B3C-U+0B44 Orya;
+GetStringScripts: flags 0x0 U+0B45-U+0B46 Zzzz;
+GetStringScripts: flags 0x0 U+0B47-U+0B48 Orya;
+GetStringScripts: flags 0x0 U+0B49-U+0B4A Zzzz;
+GetStringScripts: flags 0x0 U+0B4B-U+0B4D Orya;
+GetStringScripts: flags 0x0 U+0B4E-U+0B55 Zzzz;
+GetStringScripts: flags 0x0 U+0B56-U+0B57 Orya;
+GetStringScripts: flags 0x0 U+0B58-U+0B5B Zzzz;
+GetStringScripts: flags 0x0 U+0B5C-U+0B5D Orya;
+GetStringScripts: flags 0x0 U+0B5E-U+0B5E Zzzz;
+GetStringScripts: flags 0x0 U+0B5F-U+0B63 Orya;
+GetStringScripts: flags 0x0 U+0B64-U+0B65 Zzzz;
+GetStringScripts: flags 0x0 U+0B66-U+0B71 Orya;
+GetStringScripts: flags 0x0 U+0B72-U+0B81 Zzzz;
+GetStringScripts: flags 0x0 U+0B82-U+0B83 Taml;
+GetStringScripts: flags 0x0 U+0B84-U+0B84 Zzzz;
+GetStringScripts: flags 0x0 U+0B85-U+0B8A Taml;
+GetStringScripts: flags 0x0 U+0B8B-U+0B8D Zzzz;
+GetStringScripts: flags 0x0 U+0B8E-U+0B90 Taml;
+GetStringScripts: flags 0x0 U+0B91-U+0B91 Zzzz;
+GetStringScripts: flags 0x0 U+0B92-U+0B95 Taml;
+GetStringScripts: flags 0x0 U+0B96-U+0B98 Zzzz;
+GetStringScripts: flags 0x0 U+0B99-U+0B9A Taml;
+GetStringScripts: flags 0x0 U+0B9B-U+0B9B Zzzz;
+GetStringScripts: flags 0x0 U+0B9C-U+0B9C Taml;
+GetStringScripts: flags 0x0 U+0B9D-U+0B9D Zzzz;
+GetStringScripts: flags 0x0 U+0B9E-U+0B9F Taml;
+GetStringScripts: flags 0x0 U+0BA0-U+0BA2 Zzzz;
+GetStringScripts: flags 0x0 U+0BA3-U+0BA4 Taml;
+GetStringScripts: flags 0x0 U+0BA5-U+0BA7 Zzzz;
+GetStringScripts: flags 0x0 U+0BA8-U+0BAA Taml;
+GetStringScripts: flags 0x0 U+0BAB-U+0BAD Zzzz;
+GetStringScripts: flags 0x0 U+0BAE-U+0BB9 Taml;
+GetStringScripts: flags 0x0 U+0BBA-U+0BBD Zzzz;
+GetStringScripts: flags 0x0 U+0BBE-U+0BC2 Taml;
+GetStringScripts: flags 0x0 U+0BC3-U+0BC5 Zzzz;
+GetStringScripts: flags 0x0 U+0BC6-U+0BC8 Taml;
+GetStringScripts: flags 0x0 U+0BC9-U+0BC9 Zzzz;
+GetStringScripts: flags 0x0 U+0BCA-U+0BCD Taml;
+GetStringScripts: flags 0x0 U+0BCE-U+0BCF Zzzz;
+GetStringScripts: flags 0x0 U+0BD0-U+0BD0 Taml;
+GetStringScripts: flags 0x0 U+0BD1-U+0BD6 Zzzz;
+GetStringScripts: flags 0x0 U+0BD7-U+0BD7 Taml;
+GetStringScripts: flags 0x0 U+0BD8-U+0BE5 Zzzz;
+GetStringScripts: flags 0x0 U+0BE6-U+0BFA Taml;
+GetStringScripts: flags 0x0 U+0BFB-U+0C00 Zzzz;
+GetStringScripts: flags 0x0 U+0C01-U+0C03 Telu;
+GetStringScripts: flags 0x0 U+0C04-U+0C04 Zzzz;
+GetStringScripts: flags 0x0 U+0C05-U+0C0C Telu;
+GetStringScripts: flags 0x0 U+0C0D-U+0C0D Zzzz;
+GetStringScripts: flags 0x0 U+0C0E-U+0C10 Telu;
+GetStringScripts: flags 0x0 U+0C11-U+0C11 Zzzz;
+GetStringScripts: flags 0x0 U+0C12-U+0C28 Telu;
+GetStringScripts: flags 0x0 U+0C29-U+0C29 Zzzz;
+GetStringScripts: flags 0x0 U+0C2A-U+0C33 Telu;
+GetStringScripts: flags 0x0 U+0C34-U+0C34 Zzzz;
+GetStringScripts: flags 0x0 U+0C35-U+0C39 Telu;
+GetStringScripts: flags 0x0 U+0C3A-U+0C3C Zzzz;
+GetStringScripts: flags 0x0 U+0C3D-U+0C44 Telu;
+GetStringScripts: flags 0x0 U+0C45-U+0C45 Zzzz;
+GetStringScripts: flags 0x0 U+0C46-U+0C48 Telu;
+GetStringScripts: flags 0x0 U+0C49-U+0C49 Zzzz;
+GetStringScripts: flags 0x0 U+0C4A-U+0C4D Telu;
+GetStringScripts: flags 0x0 U+0C4E-U+0C54 Zzzz;
+GetStringScripts: flags 0x0 U+0C55-U+0C56 Telu;
+GetStringScripts: flags 0x0 U+0C57-U+0C57 Zzzz;
+GetStringScripts: flags 0x0 U+0C58-U+0C59 Telu;
+GetStringScripts: flags 0x0 U+0C5A-U+0C5F Zzzz;
+GetStringScripts: flags 0x0 U+0C60-U+0C63 Telu;
+GetStringScripts: flags 0x0 U+0C64-U+0C65 Zzzz;
+GetStringScripts: flags 0x0 U+0C66-U+0C6F Telu;
+GetStringScripts: flags 0x0 U+0C70-U+0C77 Zzzz;
+GetStringScripts: flags 0x0 U+0C78-U+0C7F Telu;
+GetStringScripts: flags 0x0 U+0C80-U+0C81 Zzzz;
+GetStringScripts: flags 0x0 U+0C82-U+0C83 Knda;
+GetStringScripts: flags 0x0 U+0C84-U+0C84 Zzzz;
+GetStringScripts: flags 0x0 U+0C85-U+0C8C Knda;
+GetStringScripts: flags 0x0 U+0C8D-U+0C8D Zzzz;
+GetStringScripts: flags 0x0 U+0C8E-U+0C90 Knda;
+GetStringScripts: flags 0x0 U+0C91-U+0C91 Zzzz;
+GetStringScripts: flags 0x0 U+0C92-U+0CA8 Knda;
+GetStringScripts: flags 0x0 U+0CA9-U+0CA9 Zzzz;
+GetStringScripts: flags 0x0 U+0CAA-U+0CB3 Knda;
+GetStringScripts: flags 0x0 U+0CB4-U+0CB4 Zzzz;
+GetStringScripts: flags 0x0 U+0CB5-U+0CB9 Knda;
+GetStringScripts: flags 0x0 U+0CBA-U+0CBB Zzzz;
+GetStringScripts: flags 0x0 U+0CBC-U+0CC4 Knda;
+GetStringScripts: flags 0x0 U+0CC5-U+0CC5 Zzzz;
+GetStringScripts: flags 0x0 U+0CC6-U+0CC8 Knda;
+GetStringScripts: flags 0x0 U+0CC9-U+0CC9 Zzzz;
+GetStringScripts: flags 0x0 U+0CCA-U+0CCD Knda;
+GetStringScripts: flags 0x0 U+0CCE-U+0CD4 Zzzz;
+GetStringScripts: flags 0x0 U+0CD5-U+0CD6 Knda;
+GetStringScripts: flags 0x0 U+0CD7-U+0CDD Zzzz;
+GetStringScripts: flags 0x0 U+0CDE-U+0CDE Knda;
+GetStringScripts: flags 0x0 U+0CDF-U+0CDF Zzzz;
+GetStringScripts: flags 0x0 U+0CE0-U+0CE3 Knda;
+GetStringScripts: flags 0x0 U+0CE4-U+0CE5 Zzzz;
+GetStringScripts: flags 0x0 U+0CE6-U+0CEF Knda;
+GetStringScripts: flags 0x0 U+0CF0-U+0CF0 Zzzz;
+GetStringScripts: flags 0x0 U+0CF1-U+0CF2 (none)
+GetStringScripts: flags 0x1 U+0CF1-U+0CF2 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+0CF3-U+0D01 Zzzz;
+GetStringScripts: flags 0x0 U+0D02-U+0D03 Mlym;
+GetStringScripts: flags 0x0 U+0D04-U+0D04 Zzzz;
+GetStringScripts: flags 0x0 U+0D05-U+0D0C Mlym;
+GetStringScripts: flags 0x0 U+0D0D-U+0D0D Zzzz;
+GetStringScripts: flags 0x0 U+0D0E-U+0D10 Mlym;
+GetStringScripts: flags 0x0 U+0D11-U+0D11 Zzzz;
+GetStringScripts: flags 0x0 U+0D12-U+0D28 Mlym;
+GetStringScripts: flags 0x0 U+0D29-U+0D29 Zzzz;
+GetStringScripts: flags 0x0 U+0D2A-U+0D39 Mlym;
+GetStringScripts: flags 0x0 U+0D3A-U+0D3C Zzzz;
+GetStringScripts: flags 0x0 U+0D3D-U+0D44 Mlym;
+GetStringScripts: flags 0x0 U+0D45-U+0D45 Zzzz;
+GetStringScripts: flags 0x0 U+0D46-U+0D48 Mlym;
+GetStringScripts: flags 0x0 U+0D49-U+0D49 Zzzz;
+GetStringScripts: flags 0x0 U+0D4A-U+0D4D Mlym;
+GetStringScripts: flags 0x0 U+0D4E-U+0D56 Zzzz;
+GetStringScripts: flags 0x0 U+0D57-U+0D57 Mlym;
+GetStringScripts: flags 0x0 U+0D58-U+0D5F Zzzz;
+GetStringScripts: flags 0x0 U+0D60-U+0D63 Mlym;
+GetStringScripts: flags 0x0 U+0D64-U+0D65 Zzzz;
+GetStringScripts: flags 0x0 U+0D66-U+0D75 Mlym;
+GetStringScripts: flags 0x0 U+0D76-U+0D78 Zzzz;
+GetStringScripts: flags 0x0 U+0D79-U+0D7F Mlym;
+GetStringScripts: flags 0x0 U+0D80-U+0D81 Zzzz;
+GetStringScripts: flags 0x0 U+0D82-U+0D83 Sinh;
+GetStringScripts: flags 0x0 U+0D84-U+0D84 Zzzz;
+GetStringScripts: flags 0x0 U+0D85-U+0D96 Sinh;
+GetStringScripts: flags 0x0 U+0D97-U+0D99 Zzzz;
+GetStringScripts: flags 0x0 U+0D9A-U+0DB1 Sinh;
+GetStringScripts: flags 0x0 U+0DB2-U+0DB2 Zzzz;
+GetStringScripts: flags 0x0 U+0DB3-U+0DBB Sinh;
+GetStringScripts: flags 0x0 U+0DBC-U+0DBC Zzzz;
+GetStringScripts: flags 0x0 U+0DBD-U+0DBD Sinh;
+GetStringScripts: flags 0x0 U+0DBE-U+0DBF Zzzz;
+GetStringScripts: flags 0x0 U+0DC0-U+0DC6 Sinh;
+GetStringScripts: flags 0x0 U+0DC7-U+0DC9 Zzzz;
+GetStringScripts: flags 0x0 U+0DCA-U+0DCA Sinh;
+GetStringScripts: flags 0x0 U+0DCB-U+0DCE Zzzz;
+GetStringScripts: flags 0x0 U+0DCF-U+0DD4 Sinh;
+GetStringScripts: flags 0x0 U+0DD5-U+0DD5 Zzzz;
+GetStringScripts: flags 0x0 U+0DD6-U+0DD6 Sinh;
+GetStringScripts: flags 0x0 U+0DD7-U+0DD7 Zzzz;
+GetStringScripts: flags 0x0 U+0DD8-U+0DDF Sinh;
+GetStringScripts: flags 0x0 U+0DE0-U+0DF1 Zzzz;
+GetStringScripts: flags 0x0 U+0DF2-U+0DF4 Sinh;
+GetStringScripts: flags 0x0 U+0DF5-U+0E00 Zzzz;
+GetStringScripts: flags 0x0 U+0E01-U+0E3A Thai;
+GetStringScripts: flags 0x0 U+0E3B-U+0E3E Zzzz;
+GetStringScripts: flags 0x0 U+0E3F-U+0E3F (none)
+GetStringScripts: flags 0x1 U+0E3F-U+0E3F Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+0E40-U+0E5B Thai;
+GetStringScripts: flags 0x0 U+0E5C-U+0E80 Zzzz;
+GetStringScripts: flags 0x0 U+0E81-U+0E82 Laoo;
+GetStringScripts: flags 0x0 U+0E83-U+0E83 Zzzz;
+GetStringScripts: flags 0x0 U+0E84-U+0E84 Laoo;
+GetStringScripts: flags 0x0 U+0E85-U+0E86 Zzzz;
+GetStringScripts: flags 0x0 U+0E87-U+0E88 Laoo;
+GetStringScripts: flags 0x0 U+0E89-U+0E89 Zzzz;
+GetStringScripts: flags 0x0 U+0E8A-U+0E8A Laoo;
+GetStringScripts: flags 0x0 U+0E8B-U+0E8C Zzzz;
+GetStringScripts: flags 0x0 U+0E8D-U+0E8D Laoo;
+GetStringScripts: flags 0x0 U+0E8E-U+0E93 Zzzz;
+GetStringScripts: flags 0x0 U+0E94-U+0E97 Laoo;
+GetStringScripts: flags 0x0 U+0E98-U+0E98 Zzzz;
+GetStringScripts: flags 0x0 U+0E99-U+0E9F Laoo;
+GetStringScripts: flags 0x0 U+0EA0-U+0EA0 Zzzz;
+GetStringScripts: flags 0x0 U+0EA1-U+0EA3 Laoo;
+GetStringScripts: flags 0x0 U+0EA4-U+0EA4 Zzzz;
+GetStringScripts: flags 0x0 U+0EA5-U+0EA5 Laoo;
+GetStringScripts: flags 0x0 U+0EA6-U+0EA6 Zzzz;
+GetStringScripts: flags 0x0 U+0EA7-U+0EA7 Laoo;
+GetStringScripts: flags 0x0 U+0EA8-U+0EA9 Zzzz;
+GetStringScripts: flags 0x0 U+0EAA-U+0EAB Laoo;
+GetStringScripts: flags 0x0 U+0EAC-U+0EAC Zzzz;
+GetStringScripts: flags 0x0 U+0EAD-U+0EB9 Laoo;
+GetStringScripts: flags 0x0 U+0EBA-U+0EBA Zzzz;
+GetStringScripts: flags 0x0 U+0EBB-U+0EBD Laoo;
+GetStringScripts: flags 0x0 U+0EBE-U+0EBF Zzzz;
+GetStringScripts: flags 0x0 U+0EC0-U+0EC4 Laoo;
+GetStringScripts: flags 0x0 U+0EC5-U+0EC5 Zzzz;
+GetStringScripts: flags 0x0 U+0EC6-U+0EC6 Laoo;
+GetStringScripts: flags 0x0 U+0EC7-U+0EC7 Zzzz;
+GetStringScripts: flags 0x0 U+0EC8-U+0ECD Laoo;
+GetStringScripts: flags 0x0 U+0ECE-U+0ECF Zzzz;
+GetStringScripts: flags 0x0 U+0ED0-U+0ED9 Laoo;
+GetStringScripts: flags 0x0 U+0EDA-U+0EDB Zzzz;
+GetStringScripts: flags 0x0 U+0EDC-U+0EDD Laoo;
+GetStringScripts: flags 0x0 U+0EDE-U+0EFF Zzzz;
+GetStringScripts: flags 0x0 U+0F00-U+0F47 Tibt;
+GetStringScripts: flags 0x0 U+0F48-U+0F48 Zzzz;
+GetStringScripts: flags 0x0 U+0F49-U+0F6C Tibt;
+GetStringScripts: flags 0x0 U+0F6D-U+0F70 Zzzz;
+GetStringScripts: flags 0x0 U+0F71-U+0F8B Tibt;
+GetStringScripts: flags 0x0 U+0F8C-U+0F8F Zzzz;
+GetStringScripts: flags 0x0 U+0F90-U+0F97 Tibt;
+GetStringScripts: flags 0x0 U+0F98-U+0F98 Zzzz;
+GetStringScripts: flags 0x0 U+0F99-U+0FBC Tibt;
+GetStringScripts: flags 0x0 U+0FBD-U+0FBD Zzzz;
+GetStringScripts: flags 0x0 U+0FBE-U+0FCC Tibt;
+GetStringScripts: flags 0x0 U+0FCD-U+0FCD Zzzz;
+GetStringScripts: flags 0x0 U+0FCE-U+0FD4 Tibt;
+GetStringScripts: flags 0x0 U+0FD5-U+0FFF Zzzz;
+GetStringScripts: flags 0x0 U+1000-U+1099 Mymr;
+GetStringScripts: flags 0x0 U+109A-U+109D Zzzz;
+GetStringScripts: flags 0x0 U+109E-U+109F Mymr;
+GetStringScripts: flags 0x0 U+10A0-U+10C5 Geor;
+GetStringScripts: flags 0x0 U+10C6-U+10CF Zzzz;
+GetStringScripts: flags 0x0 U+10D0-U+10FA Geor;
+GetStringScripts: flags 0x0 U+10FB-U+10FB (none)
+GetStringScripts: flags 0x1 U+10FB-U+10FB Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+10FC-U+10FC Geor;
+GetStringScripts: flags 0x0 U+10FD-U+10FF Zzzz;
+GetStringScripts: flags 0x0 U+1100-U+1159 Hang;
+GetStringScripts: flags 0x0 U+115A-U+115E Zzzz;
+GetStringScripts: flags 0x0 U+115F-U+11A2 Hang;
+GetStringScripts: flags 0x0 U+11A3-U+11A7 Zzzz;
+GetStringScripts: flags 0x0 U+11A8-U+11F9 Hang;
+GetStringScripts: flags 0x0 U+11FA-U+11FF Zzzz;
+GetStringScripts: flags 0x0 U+1200-U+1248 Ethi;
+GetStringScripts: flags 0x0 U+1249-U+1249 Zzzz;
+GetStringScripts: flags 0x0 U+124A-U+124D Ethi;
+GetStringScripts: flags 0x0 U+124E-U+124F Zzzz;
+GetStringScripts: flags 0x0 U+1250-U+1256 Ethi;
+GetStringScripts: flags 0x0 U+1257-U+1257 Zzzz;
+GetStringScripts: flags 0x0 U+1258-U+1258 Ethi;
+GetStringScripts: flags 0x0 U+1259-U+1259 Zzzz;
+GetStringScripts: flags 0x0 U+125A-U+125D Ethi;
+GetStringScripts: flags 0x0 U+125E-U+125F Zzzz;
+GetStringScripts: flags 0x0 U+1260-U+1288 Ethi;
+GetStringScripts: flags 0x0 U+1289-U+1289 Zzzz;
+GetStringScripts: flags 0x0 U+128A-U+128D Ethi;
+GetStringScripts: flags 0x0 U+128E-U+128F Zzzz;
+GetStringScripts: flags 0x0 U+1290-U+12B0 Ethi;
+GetStringScripts: flags 0x0 U+12B1-U+12B1 Zzzz;
+GetStringScripts: flags 0x0 U+12B2-U+12B5 Ethi;
+GetStringScripts: flags 0x0 U+12B6-U+12B7 Zzzz;
+GetStringScripts: flags 0x0 U+12B8-U+12BE Ethi;
+GetStringScripts: flags 0x0 U+12BF-U+12BF Zzzz;
+GetStringScripts: flags 0x0 U+12C0-U+12C0 Ethi;
+GetStringScripts: flags 0x0 U+12C1-U+12C1 Zzzz;
+GetStringScripts: flags 0x0 U+12C2-U+12C5 Ethi;
+GetStringScripts: flags 0x0 U+12C6-U+12C7 Zzzz;
+GetStringScripts: flags 0x0 U+12C8-U+12D6 Ethi;
+GetStringScripts: flags 0x0 U+12D7-U+12D7 Zzzz;
+GetStringScripts: flags 0x0 U+12D8-U+1310 Ethi;
+GetStringScripts: flags 0x0 U+1311-U+1311 Zzzz;
+GetStringScripts: flags 0x0 U+1312-U+1315 Ethi;
+GetStringScripts: flags 0x0 U+1316-U+1317 Zzzz;
+GetStringScripts: flags 0x0 U+1318-U+135A Ethi;
+GetStringScripts: flags 0x0 U+135B-U+135E Zzzz;
+GetStringScripts: flags 0x0 U+135F-U+137C Ethi;
+GetStringScripts: flags 0x0 U+137D-U+137F Zzzz;
+GetStringScripts: flags 0x0 U+1380-U+1399 Ethi;
+GetStringScripts: flags 0x0 U+139A-U+139F Zzzz;
+GetStringScripts: flags 0x0 U+13A0-U+13F4 Cher;
+GetStringScripts: flags 0x0 U+13F5-U+1400 Zzzz;
+GetStringScripts: flags 0x0 U+1401-U+1676 Cans;
+GetStringScripts: flags 0x0 U+1677-U+167F Zzzz;
+GetStringScripts: flags 0x0 U+1680-U+169C Ogam;
+GetStringScripts: flags 0x0 U+169D-U+169F Zzzz;
+GetStringScripts: flags 0x0 U+16A0-U+16EA Runr;
+GetStringScripts: flags 0x0 U+16EB-U+16ED (none)
+GetStringScripts: flags 0x1 U+16EB-U+16ED Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+16EE-U+16F0 Runr;
+GetStringScripts: flags 0x0 U+16F1-U+16FF Zzzz;
+GetStringScripts: flags 0x0 U+1700-U+170C Tglg;
+GetStringScripts: flags 0x0 U+170D-U+170D Zzzz;
+GetStringScripts: flags 0x0 U+170E-U+1714 Tglg;
+GetStringScripts: flags 0x0 U+1715-U+171F Zzzz;
+GetStringScripts: flags 0x0 U+1720-U+1734 Hano;
+GetStringScripts: flags 0x0 U+1735-U+1736 (none)
+GetStringScripts: flags 0x1 U+1735-U+1736 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1737-U+173F Zzzz;
+GetStringScripts: flags 0x0 U+1740-U+1753 Buhd;
+GetStringScripts: flags 0x0 U+1754-U+175F Zzzz;
+GetStringScripts: flags 0x0 U+1760-U+176C Tagb;
+GetStringScripts: flags 0x0 U+176D-U+176D Zzzz;
+GetStringScripts: flags 0x0 U+176E-U+1770 Tagb;
+GetStringScripts: flags 0x0 U+1771-U+1771 Zzzz;
+GetStringScripts: flags 0x0 U+1772-U+1773 Tagb;
+GetStringScripts: flags 0x0 U+1774-U+177F Zzzz;
+GetStringScripts: flags 0x0 U+1780-U+17DD Khmr;
+GetStringScripts: flags 0x0 U+17DE-U+17DF Zzzz;
+GetStringScripts: flags 0x0 U+17E0-U+17E9 Khmr;
+GetStringScripts: flags 0x0 U+17EA-U+17EF Zzzz;
+GetStringScripts: flags 0x0 U+17F0-U+17F9 Khmr;
+GetStringScripts: flags 0x0 U+17FA-U+17FF Zzzz;
+GetStringScripts: flags 0x0 U+1800-U+1801 Mong;
+GetStringScripts: flags 0x0 U+1802-U+1803 (none)
+GetStringScripts: flags 0x1 U+1802-U+1803 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1804-U+1804 Mong;
+GetStringScripts: flags 0x0 U+1805-U+1805 (none)
+GetStringScripts: flags 0x1 U+1805-U+1805 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1806-U+180E Mong;
+GetStringScripts: flags 0x0 U+180F-U+180F Zzzz;
+GetStringScripts: flags 0x0 U+1810-U+1819 Mong;
+GetStringScripts: flags 0x0 U+181A-U+181F Zzzz;
+GetStringScripts: flags 0x0 U+1820-U+1877 Mong;
+GetStringScripts: flags 0x0 U+1878-U+187F Zzzz;
+GetStringScripts: flags 0x0 U+1880-U+18AA Mong;
+GetStringScripts: flags 0x0 U+18AB-U+18FF Zzzz;
+GetStringScripts: flags 0x0 U+1900-U+191C Limb;
+GetStringScripts: flags 0x0 U+191D-U+191F Zzzz;
+GetStringScripts: flags 0x0 U+1920-U+192B Limb;
+GetStringScripts: flags 0x0 U+192C-U+192F Zzzz;
+GetStringScripts: flags 0x0 U+1930-U+193B Limb;
+GetStringScripts: flags 0x0 U+193C-U+193F Zzzz;
+GetStringScripts: flags 0x0 U+1940-U+1940 Limb;
+GetStringScripts: flags 0x0 U+1941-U+1943 Zzzz;
+GetStringScripts: flags 0x0 U+1944-U+194F Limb;
+GetStringScripts: flags 0x0 U+1950-U+196D Tale;
+GetStringScripts: flags 0x0 U+196E-U+196F Zzzz;
+GetStringScripts: flags 0x0 U+1970-U+1974 Tale;
+GetStringScripts: flags 0x0 U+1975-U+197F Zzzz;
+GetStringScripts: flags 0x0 U+1980-U+19A9 Talu;
+GetStringScripts: flags 0x0 U+19AA-U+19AF Zzzz;
+GetStringScripts: flags 0x0 U+19B0-U+19C9 Talu;
+GetStringScripts: flags 0x0 U+19CA-U+19CF Zzzz;
+GetStringScripts: flags 0x0 U+19D0-U+19D9 Talu;
+GetStringScripts: flags 0x0 U+19DA-U+19DD Zzzz;
+GetStringScripts: flags 0x0 U+19DE-U+19DF Talu;
+GetStringScripts: flags 0x0 U+19E0-U+19FF Khmr;
+GetStringScripts: flags 0x0 U+1A00-U+1A1B Bugi;
+GetStringScripts: flags 0x0 U+1A1C-U+1A1D Zzzz;
+GetStringScripts: flags 0x0 U+1A1E-U+1A1F Bugi;
+GetStringScripts: flags 0x0 U+1A20-U+1AFF Zzzz;
+GetStringScripts: flags 0x0 U+1B00-U+1B4B Bali;
+GetStringScripts: flags 0x0 U+1B4C-U+1B4F Zzzz;
+GetStringScripts: flags 0x0 U+1B50-U+1B7C Bali;
+GetStringScripts: flags 0x0 U+1B7D-U+1B7F Zzzz;
+GetStringScripts: flags 0x0 U+1B80-U+1BAA Sund;
+GetStringScripts: flags 0x0 U+1BAB-U+1BAD Zzzz;
+GetStringScripts: flags 0x0 U+1BAE-U+1BB9 Sund;
+GetStringScripts: flags 0x0 U+1BBA-U+1BFF Zzzz;
+GetStringScripts: flags 0x0 U+1C00-U+1C37 Lepc;
+GetStringScripts: flags 0x0 U+1C38-U+1C3A Zzzz;
+GetStringScripts: flags 0x0 U+1C3B-U+1C49 Lepc;
+GetStringScripts: flags 0x0 U+1C4A-U+1C4C Zzzz;
+GetStringScripts: flags 0x0 U+1C4D-U+1C4F Lepc;
+GetStringScripts: flags 0x0 U+1C50-U+1C7F Olck;
+GetStringScripts: flags 0x0 U+1C80-U+1CFF Zzzz;
+GetStringScripts: flags 0x0 U+1D00-U+1D25 Latn;
+GetStringScripts: flags 0x0 U+1D26-U+1D2A Grek;
+GetStringScripts: flags 0x0 U+1D2B-U+1D2B Cyrl;
+GetStringScripts: flags 0x0 U+1D2C-U+1D5C Latn;
+GetStringScripts: flags 0x0 U+1D5D-U+1D61 Grek;
+GetStringScripts: flags 0x0 U+1D62-U+1D65 Latn;
+GetStringScripts: flags 0x0 U+1D66-U+1D6A Grek;
+GetStringScripts: flags 0x0 U+1D6B-U+1D77 Latn;
+GetStringScripts: flags 0x0 U+1D78-U+1D78 Cyrl;
+GetStringScripts: flags 0x0 U+1D79-U+1DBE Latn;
+GetStringScripts: flags 0x0 U+1DBF-U+1DBF Grek;
+GetStringScripts: flags 0x0 U+1DC0-U+1DE6 (none)
+GetStringScripts: flags 0x1 U+1DC0-U+1DE6 Qaai; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1DE7-U+1DFD Zzzz;
+GetStringScripts: flags 0x0 U+1DFE-U+1DFF (none)
+GetStringScripts: flags 0x1 U+1DFE-U+1DFF Qaai; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1E00-U+1EFF Latn;
+GetStringScripts: flags 0x0 U+1F00-U+1F15 Grek;
+GetStringScripts: flags 0x0 U+1F16-U+1F17 Zzzz;
+GetStringScripts: flags 0x0 U+1F18-U+1F1D Grek;
+GetStringScripts: flags 0x0 U+1F1E-U+1F1F Zzzz;
+GetStringScripts: flags 0x0 U+1F20-U+1F45 Grek;
+GetStringScripts: flags 0x0 U+1F46-U+1F47 Zzzz;
+GetStringScripts: flags 0x0 U+1F48-U+1F4D Grek;
+GetStringScripts: flags 0x0 U+1F4E-U+1F4F Zzzz;
+GetStringScripts: flags 0x0 U+1F50-U+1F57 Grek;
+GetStringScripts: flags 0x0 U+1F58-U+1F58 Zzzz;
+GetStringScripts: flags 0x0 U+1F59-U+1F59 Grek;
+GetStringScripts: flags 0x0 U+1F5A-U+1F5A Zzzz;
+GetStringScripts: flags 0x0 U+1F5B-U+1F5B Grek;
+GetStringScripts: flags 0x0 U+1F5C-U+1F5C Zzzz;
+GetStringScripts: flags 0x0 U+1F5D-U+1F5D Grek;
+GetStringScripts: flags 0x0 U+1F5E-U+1F5E Zzzz;
+GetStringScripts: flags 0x0 U+1F5F-U+1F7D Grek;
+GetStringScripts: flags 0x0 U+1F7E-U+1F7F Zzzz;
+GetStringScripts: flags 0x0 U+1F80-U+1FB4 Grek;
+GetStringScripts: flags 0x0 U+1FB5-U+1FB5 Zzzz;
+GetStringScripts: flags 0x0 U+1FB6-U+1FC4 Grek;
+GetStringScripts: flags 0x0 U+1FC5-U+1FC5 Zzzz;
+GetStringScripts: flags 0x0 U+1FC6-U+1FD3 Grek;
+GetStringScripts: flags 0x0 U+1FD4-U+1FD5 Zzzz;
+GetStringScripts: flags 0x0 U+1FD6-U+1FDB Grek;
+GetStringScripts: flags 0x0 U+1FDC-U+1FDC Zzzz;
+GetStringScripts: flags 0x0 U+1FDD-U+1FEF Grek;
+GetStringScripts: flags 0x0 U+1FF0-U+1FF1 Zzzz;
+GetStringScripts: flags 0x0 U+1FF2-U+1FF4 Grek;
+GetStringScripts: flags 0x0 U+1FF5-U+1FF5 Zzzz;
+GetStringScripts: flags 0x0 U+1FF6-U+1FFE Grek;
+GetStringScripts: flags 0x0 U+1FFF-U+1FFF Zzzz;
+GetStringScripts: flags 0x1 U+2000-U+200B Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x1 U+200C-U+200D Qaai; (flags 0: (none))
+GetStringScripts: flags 0x0 U+2000-U+2064 (none)
+GetStringScripts: flags 0x1 U+200E-U+2064 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+2065-U+2069 Zzzz;
+GetStringScripts: flags 0x0 U+206A-U+2070 (none)
+GetStringScripts: flags 0x1 U+206A-U+2070 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+2071-U+2071 Latn;
+GetStringScripts: flags 0x0 U+2072-U+2073 Zzzz;
+GetStringScripts: flags 0x0 U+2074-U+207E (none)
+GetStringScripts: flags 0x1 U+2074-U+207E Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+207F-U+207F Latn;
+GetStringScripts: flags 0x0 U+2080-U+208E (none)
+GetStringScripts: flags 0x1 U+2080-U+208E Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+208F-U+208F Zzzz;
+GetStringScripts: flags 0x0 U+2090-U+2094 Latn;
+GetStringScripts: flags 0x0 U+2095-U+209F Zzzz;
+GetStringScripts: flags 0x0 U+20A0-U+20B5 (none)
+GetStringScripts: flags 0x1 U+20A0-U+20B5 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+20B6-U+20CF Zzzz;
+GetStringScripts: flags 0x0 U+20D0-U+20F0 (none)
+GetStringScripts: flags 0x1 U+20D0-U+20F0 Qaai; (flags 0: (none))
+GetStringScripts: flags 0x0 U+20F1-U+20FF Zzzz;
+GetStringScripts: flags 0x0 U+2100-U+2125 (none)
+GetStringScripts: flags 0x1 U+2100-U+2125 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+2126-U+2126 Grek;
+GetStringScripts: flags 0x0 U+2127-U+2129 (none)
+GetStringScripts: flags 0x1 U+2127-U+2129 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+212A-U+212B Latn;
+GetStringScripts: flags 0x0 U+212C-U+2131 (none)
+GetStringScripts: flags 0x1 U+212C-U+2131 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+2132-U+2132 Latn;
+GetStringScripts: flags 0x0 U+2133-U+214D (none)
+GetStringScripts: flags 0x1 U+2133-U+214D Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+214E-U+214E Latn;
+GetStringScripts: flags 0x0 U+214F-U+214F (none)
+GetStringScripts: flags 0x1 U+214F-U+214F Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+2150-U+2152 Zzzz;
+GetStringScripts: flags 0x0 U+2153-U+215F (none)
+GetStringScripts: flags 0x1 U+2153-U+215F Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+2160-U+2188 Latn;
+GetStringScripts: flags 0x0 U+2189-U+218F Zzzz;
+GetStringScripts: flags 0x0 U+2190-U+23E7 (none)
+GetStringScripts: flags 0x1 U+2190-U+23E7 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+23E8-U+23FF Zzzz;
+GetStringScripts: flags 0x0 U+2400-U+2426 (none)
+GetStringScripts: flags 0x1 U+2400-U+2426 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+2427-U+243F Zzzz;
+GetStringScripts: flags 0x0 U+2440-U+244A (none)
+GetStringScripts: flags 0x1 U+2440-U+244A Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+244B-U+245F Zzzz;
+GetStringScripts: flags 0x0 U+2460-U+269D (none)
+GetStringScripts: flags 0x1 U+2460-U+269D Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+269E-U+269F Zzzz;
+GetStringScripts: flags 0x0 U+26A0-U+26BC (none)
+GetStringScripts: flags 0x1 U+26A0-U+26BC Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+26BD-U+26BF Zzzz;
+GetStringScripts: flags 0x0 U+26C0-U+26C3 (none)
+GetStringScripts: flags 0x1 U+26C0-U+26C3 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+26C4-U+2700 Zzzz;
+GetStringScripts: flags 0x0 U+2701-U+2704 (none)
+GetStringScripts: flags 0x1 U+2701-U+2704 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+2705-U+2705 Zzzz;
+GetStringScripts: flags 0x0 U+2706-U+2709 (none)
+GetStringScripts: flags 0x1 U+2706-U+2709 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+270A-U+270B Zzzz;
+GetStringScripts: flags 0x0 U+270C-U+2727 (none)
+GetStringScripts: flags 0x1 U+270C-U+2727 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+2728-U+2728 Zzzz;
+GetStringScripts: flags 0x0 U+2729-U+274B (none)
+GetStringScripts: flags 0x1 U+2729-U+274B Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+274C-U+274C Zzzz;
+GetStringScripts: flags 0x0 U+274D-U+274D (none)
+GetStringScripts: flags 0x1 U+274D-U+274D Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+274E-U+274E Zzzz;
+GetStringScripts: flags 0x0 U+274F-U+2752 (none)
+GetStringScripts: flags 0x1 U+274F-U+2752 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+2753-U+2755 Zzzz;
+GetStringScripts: flags 0x0 U+2756-U+2756 (none)
+GetStringScripts: flags 0x1 U+2756-U+2756 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+2757-U+2757 Zzzz;
+GetStringScripts: flags 0x0 U+2758-U+275E (none)
+GetStringScripts: flags 0x1 U+2758-U+275E Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+275F-U+2760 Zzzz;
+GetStringScripts: flags 0x0 U+2761-U+2794 (none)
+GetStringScripts: flags 0x1 U+2761-U+2794 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+2795-U+2797 Zzzz;
+GetStringScripts: flags 0x0 U+2798-U+27AF (none)
+GetStringScripts: flags 0x1 U+2798-U+27AF Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+27B0-U+27B0 Zzzz;
+GetStringScripts: flags 0x0 U+27B1-U+27BE (none)
+GetStringScripts: flags 0x1 U+27B1-U+27BE Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+27BF-U+27BF Zzzz;
+GetStringScripts: flags 0x0 U+27C0-U+27CA (none)
+GetStringScripts: flags 0x1 U+27C0-U+27CA Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+27CB-U+27CB Zzzz;
+GetStringScripts: flags 0x0 U+27CC-U+27CC (none)
+GetStringScripts: flags 0x1 U+27CC-U+27CC Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+27CD-U+27CF Zzzz;
+GetStringScripts: flags 0x0 U+27D0-U+27FF (none)
+GetStringScripts: flags 0x1 U+27D0-U+27FF Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+2800-U+28FF Brai;
+GetStringScripts: flags 0x0 U+2900-U+2B4C (none)
+GetStringScripts: flags 0x1 U+2900-U+2B4C Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+2B4D-U+2B4F Zzzz;
+GetStringScripts: flags 0x0 U+2B50-U+2B54 (none)
+GetStringScripts: flags 0x1 U+2B50-U+2B54 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+2B55-U+2BFF Zzzz;
+GetStringScripts: flags 0x0 U+2C00-U+2C2E Glag;
+GetStringScripts: flags 0x0 U+2C2F-U+2C2F Zzzz;
+GetStringScripts: flags 0x0 U+2C30-U+2C5E Glag;
+GetStringScripts: flags 0x0 U+2C5F-U+2C5F Zzzz;
+GetStringScripts: flags 0x0 U+2C60-U+2C6F Latn;
+GetStringScripts: flags 0x0 U+2C70-U+2C70 Zzzz;
+GetStringScripts: flags 0x0 U+2C71-U+2C7D Latn;
+GetStringScripts: flags 0x0 U+2C7E-U+2C7F Zzzz;
+GetStringScripts: flags 0x0 U+2C80-U+2CEA Copt;
+GetStringScripts: flags 0x0 U+2CEB-U+2CF8 Zzzz;
+GetStringScripts: flags 0x0 U+2CF9-U+2CFF Copt;
+GetStringScripts: flags 0x0 U+2D00-U+2D25 Geor;
+GetStringScripts: flags 0x0 U+2D26-U+2D2F Zzzz;
+GetStringScripts: flags 0x0 U+2D30-U+2D65 Tfng;
+GetStringScripts: flags 0x0 U+2D66-U+2D6E Zzzz;
+GetStringScripts: flags 0x0 U+2D6F-U+2D6F Tfng;
+GetStringScripts: flags 0x0 U+2D70-U+2D7F Zzzz;
+GetStringScripts: flags 0x0 U+2D80-U+2D96 Ethi;
+GetStringScripts: flags 0x0 U+2D97-U+2D9F Zzzz;
+GetStringScripts: flags 0x0 U+2DA0-U+2DA6 Ethi;
+GetStringScripts: flags 0x0 U+2DA7-U+2DA7 Zzzz;
+GetStringScripts: flags 0x0 U+2DA8-U+2DAE Ethi;
+GetStringScripts: flags 0x0 U+2DAF-U+2DAF Zzzz;
+GetStringScripts: flags 0x0 U+2DB0-U+2DB6 Ethi;
+GetStringScripts: flags 0x0 U+2DB7-U+2DB7 Zzzz;
+GetStringScripts: flags 0x0 U+2DB8-U+2DBE Ethi;
+GetStringScripts: flags 0x0 U+2DBF-U+2DBF Zzzz;
+GetStringScripts: flags 0x0 U+2DC0-U+2DC6 Ethi;
+GetStringScripts: flags 0x0 U+2DC7-U+2DC7 Zzzz;
+GetStringScripts: flags 0x0 U+2DC8-U+2DCE Ethi;
+GetStringScripts: flags 0x0 U+2DCF-U+2DCF Zzzz;
+GetStringScripts: flags 0x0 U+2DD0-U+2DD6 Ethi;
+GetStringScripts: flags 0x0 U+2DD7-U+2DD7 Zzzz;
+GetStringScripts: flags 0x0 U+2DD8-U+2DDE Ethi;
+GetStringScripts: flags 0x0 U+2DDF-U+2DDF Zzzz;
+GetStringScripts: flags 0x0 U+2DE0-U+2DFF Cyrl;
+GetStringScripts: flags 0x0 U+2E00-U+2E30 (none)
+GetStringScripts: flags 0x1 U+2E00-U+2E30 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+2E31-U+2E7F Zzzz;
+GetStringScripts: flags 0x0 U+2E80-U+2E99 Hani;
+GetStringScripts: flags 0x0 U+2E9A-U+2E9A Zzzz;
+GetStringScripts: flags 0x0 U+2E9B-U+2EF3 Hani;
+GetStringScripts: flags 0x0 U+2EF4-U+2EFF Zzzz;
+GetStringScripts: flags 0x0 U+2F00-U+2FD5 Hani;
+GetStringScripts: flags 0x0 U+2FD6-U+2FEF Zzzz;
+GetStringScripts: flags 0x0 U+2FF0-U+2FFB (none)
+GetStringScripts: flags 0x1 U+2FF0-U+2FFB Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+2FFC-U+2FFF Zzzz;
+GetStringScripts: flags 0x0 U+3000-U+3004 (none)
+GetStringScripts: flags 0x1 U+3000-U+3004 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+3005-U+3005 Hani;
+GetStringScripts: flags 0x0 U+3006-U+3006 (none)
+GetStringScripts: flags 0x1 U+3006-U+3006 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+3007-U+3007 Hani;
+GetStringScripts: flags 0x0 U+3008-U+3020 (none)
+GetStringScripts: flags 0x1 U+3008-U+3020 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+3021-U+3029 Hani;
+GetStringScripts: flags 0x1 U+302A-U+302F Qaai; (flags 0: (none))
+GetStringScripts: flags 0x0 U+302A-U+3037 (none)
+GetStringScripts: flags 0x1 U+3030-U+3037 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+3038-U+303B Hani;
+GetStringScripts: flags 0x0 U+303C-U+303F (none)
+GetStringScripts: flags 0x1 U+303C-U+303F Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+3040-U+3040 Zzzz;
+GetStringScripts: flags 0x0 U+3041-U+3096 Hira;
+GetStringScripts: flags 0x0 U+3097-U+3098 Zzzz;
+GetStringScripts: flags 0x1 U+3099-U+309A Qaai; (flags 0: (none))
+GetStringScripts: flags 0x0 U+3099-U+309C (none)
+GetStringScripts: flags 0x1 U+309B-U+309C Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+309D-U+309F Hira;
+GetStringScripts: flags 0x0 U+30A0-U+30A0 (none)
+GetStringScripts: flags 0x1 U+30A0-U+30A0 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+30A1-U+30FA Kana;
+GetStringScripts: flags 0x0 U+30FB-U+30FC (none)
+GetStringScripts: flags 0x1 U+30FB-U+30FC Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+30FD-U+30FF Kana;
+GetStringScripts: flags 0x0 U+3100-U+3104 Zzzz;
+GetStringScripts: flags 0x0 U+3105-U+312D Bopo;
+GetStringScripts: flags 0x0 U+312E-U+3130 Zzzz;
+GetStringScripts: flags 0x0 U+3131-U+318E Hang;
+GetStringScripts: flags 0x0 U+318F-U+318F Zzzz;
+GetStringScripts: flags 0x0 U+3190-U+319F (none)
+GetStringScripts: flags 0x1 U+3190-U+319F Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+31A0-U+31B7 Bopo;
+GetStringScripts: flags 0x0 U+31B8-U+31BF Zzzz;
+GetStringScripts: flags 0x0 U+31C0-U+31E3 (none)
+GetStringScripts: flags 0x1 U+31C0-U+31E3 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+31E4-U+31EF Zzzz;
+GetStringScripts: flags 0x0 U+31F0-U+31FF Kana;
+GetStringScripts: flags 0x0 U+3200-U+321E Hang;
+GetStringScripts: flags 0x0 U+321F-U+321F Zzzz;
+GetStringScripts: flags 0x0 U+3220-U+3243 (none)
+GetStringScripts: flags 0x1 U+3220-U+3243 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+3244-U+324F Zzzz;
+GetStringScripts: flags 0x0 U+3250-U+325F (none)
+GetStringScripts: flags 0x1 U+3250-U+325F Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+3260-U+327E Hang;
+GetStringScripts: flags 0x0 U+327F-U+32CF (none)
+GetStringScripts: flags 0x1 U+327F-U+32CF Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+32D0-U+32FE Kana;
+GetStringScripts: flags 0x0 U+32FF-U+32FF Zzzz;
+GetStringScripts: flags 0x0 U+3300-U+3357 Kana;
+GetStringScripts: flags 0x0 U+3358-U+33FF (none)
+GetStringScripts: flags 0x1 U+3358-U+33FF Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+3400-U+4DB5 Hani;
+GetStringScripts: flags 0x0 U+4DB6-U+4DBF Zzzz;
+GetStringScripts: flags 0x0 U+4DC0-U+4DFF (none)
+GetStringScripts: flags 0x1 U+4DC0-U+4DFF Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+4E00-U+9FC3 Hani;
+GetStringScripts: flags 0x0 U+9FC4-U+9FFF Zzzz;
+GetStringScripts: flags 0x0 U+A000-U+A48C Yiii;
+GetStringScripts: flags 0x0 U+A48D-U+A48F Zzzz;
+GetStringScripts: flags 0x0 U+A490-U+A4C6 Yiii;
+GetStringScripts: flags 0x0 U+A4C7-U+A4FF Zzzz;
+GetStringScripts: flags 0x0 U+A500-U+A62B Vaii;
+GetStringScripts: flags 0x0 U+A62C-U+A63F Zzzz;
+GetStringScripts: flags 0x0 U+A640-U+A65F Cyrl;
+GetStringScripts: flags 0x0 U+A660-U+A661 Zzzz;
+GetStringScripts: flags 0x0 U+A662-U+A673 Cyrl;
+GetStringScripts: flags 0x0 U+A674-U+A67B Zzzz;
+GetStringScripts: flags 0x0 U+A67C-U+A697 Cyrl;
+GetStringScripts: flags 0x0 U+A698-U+A6FF Zzzz;
+GetStringScripts: flags 0x0 U+A700-U+A721 (none)
+GetStringScripts: flags 0x1 U+A700-U+A721 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+A722-U+A787 Latn;
+GetStringScripts: flags 0x0 U+A788-U+A78A (none)
+GetStringScripts: flags 0x1 U+A788-U+A78A Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+A78B-U+A78C Latn;
+GetStringScripts: flags 0x0 U+A78D-U+A7FA Zzzz;
+GetStringScripts: flags 0x0 U+A7FB-U+A7FF Latn;
+GetStringScripts: flags 0x0 U+A800-U+A82B Sylo;
+GetStringScripts: flags 0x0 U+A82C-U+A83F Zzzz;
+GetStringScripts: flags 0x0 U+A840-U+A877 Phag;
+GetStringScripts: flags 0x0 U+A878-U+A87F Zzzz;
+GetStringScripts: flags 0x0 U+A880-U+A8C4 Saur;
+GetStringScripts: flags 0x0 U+A8C5-U+A8CD Zzzz;
+GetStringScripts: flags 0x0 U+A8CE-U+A8D9 Saur;
+GetStringScripts: flags 0x0 U+A8DA-U+A8FF Zzzz;
+GetStringScripts: flags 0x0 U+A900-U+A92F Kali;
+GetStringScripts: flags 0x0 U+A930-U+A953 Rjng;
+GetStringScripts: flags 0x0 U+A954-U+A95E Zzzz;
+GetStringScripts: flags 0x0 U+A95F-U+A95F Rjng;
+GetStringScripts: flags 0x0 U+A960-U+A9FF Zzzz;
+GetStringScripts: flags 0x0 U+AA00-U+AA36 Cham;
+GetStringScripts: flags 0x0 U+AA37-U+AA3F Zzzz;
+GetStringScripts: flags 0x0 U+AA40-U+AA4D Cham;
+GetStringScripts: flags 0x0 U+AA4E-U+AA4F Zzzz;
+GetStringScripts: flags 0x0 U+AA50-U+AA59 Cham;
+GetStringScripts: flags 0x0 U+AA5A-U+AA5B Zzzz;
+GetStringScripts: flags 0x0 U+AA5C-U+AA5F Cham;
+GetStringScripts: flags 0x0 U+AA60-U+ABFF Zzzz;
+GetStringScripts: flags 0x0 U+AC00-U+D7A3 Hang;
+GetStringScripts: flags 0x0 U+D7A4-U+F8FF Zzzz;
+GetStringScripts: flags 0x0 U+F900-U+FA2D Hani;
+GetStringScripts: flags 0x0 U+FA2E-U+FA2F Zzzz;
+GetStringScripts: flags 0x0 U+FA30-U+FA6A Hani;
+GetStringScripts: flags 0x0 U+FA6B-U+FA6F Zzzz;
+GetStringScripts: flags 0x0 U+FA70-U+FAD9 Hani;
+GetStringScripts: flags 0x0 U+FADA-U+FAFF Zzzz;
+GetStringScripts: flags 0x0 U+FB00-U+FB06 Latn;
+GetStringScripts: flags 0x0 U+FB07-U+FB12 Zzzz;
+GetStringScripts: flags 0x0 U+FB13-U+FB17 Armn;
+GetStringScripts: flags 0x0 U+FB18-U+FB1C Zzzz;
+GetStringScripts: flags 0x0 U+FB1D-U+FB36 Hebr;
+GetStringScripts: flags 0x0 U+FB37-U+FB37 Zzzz;
+GetStringScripts: flags 0x0 U+FB38-U+FB3C Hebr;
+GetStringScripts: flags 0x0 U+FB3D-U+FB3D Zzzz;
+GetStringScripts: flags 0x0 U+FB3E-U+FB3E Hebr;
+GetStringScripts: flags 0x0 U+FB3F-U+FB3F Zzzz;
+GetStringScripts: flags 0x0 U+FB40-U+FB41 Hebr;
+GetStringScripts: flags 0x0 U+FB42-U+FB42 Zzzz;
+GetStringScripts: flags 0x0 U+FB43-U+FB44 Hebr;
+GetStringScripts: flags 0x0 U+FB45-U+FB45 Zzzz;
+GetStringScripts: flags 0x0 U+FB46-U+FB4F Hebr;
+GetStringScripts: flags 0x0 U+FB50-U+FBB1 Arab;
+GetStringScripts: flags 0x0 U+FBB2-U+FBD2 Zzzz;
+GetStringScripts: flags 0x0 U+FBD3-U+FD3D Arab;
+GetStringScripts: flags 0x0 U+FD3E-U+FD3F (none)
+GetStringScripts: flags 0x1 U+FD3E-U+FD3F Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+FD40-U+FD4F Zzzz;
+GetStringScripts: flags 0x0 U+FD50-U+FD8F Arab;
+GetStringScripts: flags 0x0 U+FD90-U+FD91 Zzzz;
+GetStringScripts: flags 0x0 U+FD92-U+FDC7 Arab;
+GetStringScripts: flags 0x0 U+FDC8-U+FDEF Zzzz;
+GetStringScripts: flags 0x0 U+FDF0-U+FDFC Arab;
+GetStringScripts: flags 0x0 U+FDFD-U+FDFD (none)
+GetStringScripts: flags 0x1 U+FDFD-U+FDFD Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+FDFE-U+FDFF Zzzz;
+GetStringScripts: flags 0x1 U+FE00-U+FE0F Qaai; (flags 0: (none))
+GetStringScripts: flags 0x0 U+FE00-U+FE19 (none)
+GetStringScripts: flags 0x1 U+FE10-U+FE19 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+FE1A-U+FE1F Zzzz;
+GetStringScripts: flags 0x0 U+FE20-U+FE26 (none)
+GetStringScripts: flags 0x1 U+FE20-U+FE26 Qaai; (flags 0: (none))
+GetStringScripts: flags 0x0 U+FE27-U+FE2F Zzzz;
+GetStringScripts: flags 0x0 U+FE30-U+FE52 (none)
+GetStringScripts: flags 0x1 U+FE30-U+FE52 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+FE53-U+FE53 Zzzz;
+GetStringScripts: flags 0x0 U+FE54-U+FE66 (none)
+GetStringScripts: flags 0x1 U+FE54-U+FE66 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+FE67-U+FE67 Zzzz;
+GetStringScripts: flags 0x0 U+FE68-U+FE6B (none)
+GetStringScripts: flags 0x1 U+FE68-U+FE6B Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+FE6C-U+FE6F Zzzz;
+GetStringScripts: flags 0x0 U+FE70-U+FE74 Arab;
+GetStringScripts: flags 0x0 U+FE75-U+FE75 Zzzz;
+GetStringScripts: flags 0x0 U+FE76-U+FEFC Arab;
+GetStringScripts: flags 0x0 U+FEFD-U+FEFE Zzzz;
+GetStringScripts: flags 0x0 U+FEFF-U+FEFF (none)
+GetStringScripts: flags 0x1 U+FEFF-U+FEFF Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+FF00-U+FF00 Zzzz;
+GetStringScripts: flags 0x0 U+FF01-U+FF20 (none)
+GetStringScripts: flags 0x1 U+FF01-U+FF20 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+FF21-U+FF3A Latn;
+GetStringScripts: flags 0x0 U+FF3B-U+FF40 (none)
+GetStringScripts: flags 0x1 U+FF3B-U+FF40 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+FF41-U+FF5A Latn;
+GetStringScripts: flags 0x0 U+FF5B-U+FF65 (none)
+GetStringScripts: flags 0x1 U+FF5B-U+FF65 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+FF66-U+FF6F Kana;
+GetStringScripts: flags 0x0 U+FF70-U+FF70 (none)
+GetStringScripts: flags 0x1 U+FF70-U+FF70 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+FF71-U+FF9D Kana;
+GetStringScripts: flags 0x0 U+FF9E-U+FF9F (none)
+GetStringScripts: flags 0x1 U+FF9E-U+FF9F Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+FFA0-U+FFBE Hang;
+GetStringScripts: flags 0x0 U+FFBF-U+FFC1 Zzzz;
+GetStringScripts: flags 0x0 U+FFC2-U+FFC7 Hang;
+GetStringScripts: flags 0x0 U+FFC8-U+FFC9 Zzzz;
+GetStringScripts: flags 0x0 U+FFCA-U+FFCF Hang;
+GetStringScripts: flags 0x0 U+FFD0-U+FFD1 Zzzz;
+GetStringScripts: flags 0x0 U+FFD2-U+FFD7 Hang;
+GetStringScripts: flags 0x0 U+FFD8-U+FFD9 Zzzz;
+GetStringScripts: flags 0x0 U+FFDA-U+FFDC Hang;
+GetStringScripts: flags 0x0 U+FFDD-U+FFDF Zzzz;
+GetStringScripts: flags 0x0 U+FFE0-U+FFE6 (none)
+GetStringScripts: flags 0x1 U+FFE0-U+FFE6 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+FFE7-U+FFE7 Zzzz;
+GetStringScripts: flags 0x0 U+FFE8-U+FFEE (none)
+GetStringScripts: flags 0x1 U+FFE8-U+FFEE Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+FFEF-U+FFF8 Zzzz;
+GetStringScripts: flags 0x0 U+FFF9-U+FFFD (none)
+GetStringScripts: flags 0x1 U+FFF9-U+FFFD Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+FFFE-U+FFFF Zzzz;
+GetStringScripts: flags 0x0 U+10000-U+1000B Linb;
+GetStringScripts: flags 0x0 U+1000C-U+1000C Zzzz;
+GetStringScripts: flags 0x0 U+1000D-U+10026 Linb;
+GetStringScripts: flags 0x0 U+10027-U+10027 Zzzz;
+GetStringScripts: flags 0x0 U+10028-U+1003A Linb;
+GetStringScripts: flags 0x0 U+1003B-U+1003B Zzzz;
+GetStringScripts: flags 0x0 U+1003C-U+1003D Linb;
+GetStringScripts: flags 0x0 U+1003E-U+1003E Zzzz;
+GetStringScripts: flags 0x0 U+1003F-U+1004D Linb;
+GetStringScripts: flags 0x0 U+1004E-U+1004F Zzzz;
+GetStringScripts: flags 0x0 U+10050-U+1005D Linb;
+GetStringScripts: flags 0x0 U+1005E-U+1007F Zzzz;
+GetStringScripts: flags 0x0 U+10080-U+100FA Linb;
+GetStringScripts: flags 0x0 U+100FB-U+100FF Zzzz;
+GetStringScripts: flags 0x0 U+10100-U+10102 (none)
+GetStringScripts: flags 0x1 U+10100-U+10102 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+10103-U+10106 Zzzz;
+GetStringScripts: flags 0x0 U+10107-U+10133 (none)
+GetStringScripts: flags 0x1 U+10107-U+10133 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+10134-U+10136 Zzzz;
+GetStringScripts: flags 0x0 U+10137-U+1013F (none)
+GetStringScripts: flags 0x1 U+10137-U+1013F Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+10140-U+1018A Grek;
+GetStringScripts: flags 0x0 U+1018B-U+1018F Zzzz;
+GetStringScripts: flags 0x0 U+10190-U+1019B (none)
+GetStringScripts: flags 0x1 U+10190-U+1019B Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1019C-U+101CF Zzzz;
+GetStringScripts: flags 0x1 U+101D0-U+101FC Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+101D0-U+101FD (none)
+GetStringScripts: flags 0x1 U+101FD-U+101FD Qaai; (flags 0: (none))
+GetStringScripts: flags 0x0 U+101FE-U+1027F Zzzz;
+GetStringScripts: flags 0x0 U+10280-U+1029C Lyci;
+GetStringScripts: flags 0x0 U+1029D-U+1029F Zzzz;
+GetStringScripts: flags 0x0 U+102A0-U+102D0 Cari;
+GetStringScripts: flags 0x0 U+102D1-U+102FF Zzzz;
+GetStringScripts: flags 0x0 U+10300-U+1031E Ital;
+GetStringScripts: flags 0x0 U+1031F-U+1031F Zzzz;
+GetStringScripts: flags 0x0 U+10320-U+10323 Ital;
+GetStringScripts: flags 0x0 U+10324-U+1032F Zzzz;
+GetStringScripts: flags 0x0 U+10330-U+1034A Goth;
+GetStringScripts: flags 0x0 U+1034B-U+1037F Zzzz;
+GetStringScripts: flags 0x0 U+10380-U+1039D Ugar;
+GetStringScripts: flags 0x0 U+1039E-U+1039E Zzzz;
+GetStringScripts: flags 0x0 U+1039F-U+1039F Ugar;
+GetStringScripts: flags 0x0 U+103A0-U+103C3 Xpeo;
+GetStringScripts: flags 0x0 U+103C4-U+103C7 Zzzz;
+GetStringScripts: flags 0x0 U+103C8-U+103D5 Xpeo;
+GetStringScripts: flags 0x0 U+103D6-U+103FF Zzzz;
+GetStringScripts: flags 0x0 U+10400-U+1044F Dsrt;
+GetStringScripts: flags 0x0 U+10450-U+1047F Shaw;
+GetStringScripts: flags 0x0 U+10480-U+1049D Osma;
+GetStringScripts: flags 0x0 U+1049E-U+1049F Zzzz;
+GetStringScripts: flags 0x0 U+104A0-U+104A9 Osma;
+GetStringScripts: flags 0x0 U+104AA-U+107FF Zzzz;
+GetStringScripts: flags 0x0 U+10800-U+10805 Cprt;
+GetStringScripts: flags 0x0 U+10806-U+10807 Zzzz;
+GetStringScripts: flags 0x0 U+10808-U+10808 Cprt;
+GetStringScripts: flags 0x0 U+10809-U+10809 Zzzz;
+GetStringScripts: flags 0x0 U+1080A-U+10835 Cprt;
+GetStringScripts: flags 0x0 U+10836-U+10836 Zzzz;
+GetStringScripts: flags 0x0 U+10837-U+10838 Cprt;
+GetStringScripts: flags 0x0 U+10839-U+1083B Zzzz;
+GetStringScripts: flags 0x0 U+1083C-U+1083C Cprt;
+GetStringScripts: flags 0x0 U+1083D-U+1083E Zzzz;
+GetStringScripts: flags 0x0 U+1083F-U+1083F Cprt;
+GetStringScripts: flags 0x0 U+10840-U+108FF Zzzz;
+GetStringScripts: flags 0x0 U+10900-U+10919 Phnx;
+GetStringScripts: flags 0x0 U+1091A-U+1091E Zzzz;
+GetStringScripts: flags 0x0 U+1091F-U+1091F Phnx;
+GetStringScripts: flags 0x0 U+10920-U+10939 Lydi;
+GetStringScripts: flags 0x0 U+1093A-U+1093E Zzzz;
+GetStringScripts: flags 0x0 U+1093F-U+1093F Lydi;
+GetStringScripts: flags 0x0 U+10940-U+109FF Zzzz;
+GetStringScripts: flags 0x0 U+10A00-U+10A03 Khar;
+GetStringScripts: flags 0x0 U+10A04-U+10A04 Zzzz;
+GetStringScripts: flags 0x0 U+10A05-U+10A06 Khar;
+GetStringScripts: flags 0x0 U+10A07-U+10A0B Zzzz;
+GetStringScripts: flags 0x0 U+10A0C-U+10A13 Khar;
+GetStringScripts: flags 0x0 U+10A14-U+10A14 Zzzz;
+GetStringScripts: flags 0x0 U+10A15-U+10A17 Khar;
+GetStringScripts: flags 0x0 U+10A18-U+10A18 Zzzz;
+GetStringScripts: flags 0x0 U+10A19-U+10A33 Khar;
+GetStringScripts: flags 0x0 U+10A34-U+10A37 Zzzz;
+GetStringScripts: flags 0x0 U+10A38-U+10A3A Khar;
+GetStringScripts: flags 0x0 U+10A3B-U+10A3E Zzzz;
+GetStringScripts: flags 0x0 U+10A3F-U+10A47 Khar;
+GetStringScripts: flags 0x0 U+10A48-U+10A4F Zzzz;
+GetStringScripts: flags 0x0 U+10A50-U+10A58 Khar;
+GetStringScripts: flags 0x0 U+10A59-U+11FFF Zzzz;
+GetStringScripts: flags 0x0 U+12000-U+1236E Xsux;
+GetStringScripts: flags 0x0 U+1236F-U+123FF Zzzz;
+GetStringScripts: flags 0x0 U+12400-U+12462 Xsux;
+GetStringScripts: flags 0x0 U+12463-U+1246F Zzzz;
+GetStringScripts: flags 0x0 U+12470-U+12473 Xsux;
+GetStringScripts: flags 0x0 U+12474-U+1CFFF Zzzz;
+GetStringScripts: flags 0x0 U+1D000-U+1D0F5 (none)
+GetStringScripts: flags 0x1 U+1D000-U+1D0F5 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D0F6-U+1D0FF Zzzz;
+GetStringScripts: flags 0x0 U+1D100-U+1D126 (none)
+GetStringScripts: flags 0x1 U+1D100-U+1D126 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D127-U+1D128 Zzzz;
+GetStringScripts: flags 0x1 U+1D129-U+1D166 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x1 U+1D167-U+1D169 Qaai; (flags 0: (none))
+GetStringScripts: flags 0x1 U+1D16A-U+1D17A Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x1 U+1D17B-U+1D182 Qaai; (flags 0: (none))
+GetStringScripts: flags 0x1 U+1D183-U+1D184 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x1 U+1D185-U+1D18B Qaai; (flags 0: (none))
+GetStringScripts: flags 0x1 U+1D18C-U+1D1A9 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x1 U+1D1AA-U+1D1AD Qaai; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D129-U+1D1DD (none)
+GetStringScripts: flags 0x1 U+1D1AE-U+1D1DD Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D1DE-U+1D1FF Zzzz;
+GetStringScripts: flags 0x0 U+1D200-U+1D245 Grek;
+GetStringScripts: flags 0x0 U+1D246-U+1D2FF Zzzz;
+GetStringScripts: flags 0x0 U+1D300-U+1D356 (none)
+GetStringScripts: flags 0x1 U+1D300-U+1D356 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D357-U+1D35F Zzzz;
+GetStringScripts: flags 0x0 U+1D360-U+1D371 (none)
+GetStringScripts: flags 0x1 U+1D360-U+1D371 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D372-U+1D3FF Zzzz;
+GetStringScripts: flags 0x0 U+1D400-U+1D454 (none)
+GetStringScripts: flags 0x1 U+1D400-U+1D454 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D455-U+1D455 Zzzz;
+GetStringScripts: flags 0x0 U+1D456-U+1D49C (none)
+GetStringScripts: flags 0x1 U+1D456-U+1D49C Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D49D-U+1D49D Zzzz;
+GetStringScripts: flags 0x0 U+1D49E-U+1D49F (none)
+GetStringScripts: flags 0x1 U+1D49E-U+1D49F Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D4A0-U+1D4A1 Zzzz;
+GetStringScripts: flags 0x0 U+1D4A2-U+1D4A2 (none)
+GetStringScripts: flags 0x1 U+1D4A2-U+1D4A2 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D4A3-U+1D4A4 Zzzz;
+GetStringScripts: flags 0x0 U+1D4A5-U+1D4A6 (none)
+GetStringScripts: flags 0x1 U+1D4A5-U+1D4A6 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D4A7-U+1D4A8 Zzzz;
+GetStringScripts: flags 0x0 U+1D4A9-U+1D4AC (none)
+GetStringScripts: flags 0x1 U+1D4A9-U+1D4AC Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D4AD-U+1D4AD Zzzz;
+GetStringScripts: flags 0x0 U+1D4AE-U+1D4B9 (none)
+GetStringScripts: flags 0x1 U+1D4AE-U+1D4B9 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D4BA-U+1D4BA Zzzz;
+GetStringScripts: flags 0x0 U+1D4BB-U+1D4BB (none)
+GetStringScripts: flags 0x1 U+1D4BB-U+1D4BB Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D4BC-U+1D4BC Zzzz;
+GetStringScripts: flags 0x0 U+1D4BD-U+1D4C3 (none)
+GetStringScripts: flags 0x1 U+1D4BD-U+1D4C3 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D4C4-U+1D4C4 Zzzz;
+GetStringScripts: flags 0x0 U+1D4C5-U+1D505 (none)
+GetStringScripts: flags 0x1 U+1D4C5-U+1D505 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D506-U+1D506 Zzzz;
+GetStringScripts: flags 0x0 U+1D507-U+1D50A (none)
+GetStringScripts: flags 0x1 U+1D507-U+1D50A Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D50B-U+1D50C Zzzz;
+GetStringScripts: flags 0x0 U+1D50D-U+1D514 (none)
+GetStringScripts: flags 0x1 U+1D50D-U+1D514 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D515-U+1D515 Zzzz;
+GetStringScripts: flags 0x0 U+1D516-U+1D51C (none)
+GetStringScripts: flags 0x1 U+1D516-U+1D51C Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D51D-U+1D51D Zzzz;
+GetStringScripts: flags 0x0 U+1D51E-U+1D539 (none)
+GetStringScripts: flags 0x1 U+1D51E-U+1D539 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D53A-U+1D53A Zzzz;
+GetStringScripts: flags 0x0 U+1D53B-U+1D53E (none)
+GetStringScripts: flags 0x1 U+1D53B-U+1D53E Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D53F-U+1D53F Zzzz;
+GetStringScripts: flags 0x0 U+1D540-U+1D544 (none)
+GetStringScripts: flags 0x1 U+1D540-U+1D544 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D545-U+1D545 Zzzz;
+GetStringScripts: flags 0x0 U+1D546-U+1D546 (none)
+GetStringScripts: flags 0x1 U+1D546-U+1D546 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D547-U+1D549 Zzzz;
+GetStringScripts: flags 0x0 U+1D54A-U+1D550 (none)
+GetStringScripts: flags 0x1 U+1D54A-U+1D550 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D551-U+1D551 Zzzz;
+GetStringScripts: flags 0x0 U+1D552-U+1D6A5 (none)
+GetStringScripts: flags 0x1 U+1D552-U+1D6A5 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D6A6-U+1D6A7 Zzzz;
+GetStringScripts: flags 0x0 U+1D6A8-U+1D7CB (none)
+GetStringScripts: flags 0x1 U+1D6A8-U+1D7CB Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D7CC-U+1D7CD Zzzz;
+GetStringScripts: flags 0x0 U+1D7CE-U+1D7FF (none)
+GetStringScripts: flags 0x1 U+1D7CE-U+1D7FF Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1D800-U+1EFFF Zzzz;
+GetStringScripts: flags 0x0 U+1F000-U+1F02B (none)
+GetStringScripts: flags 0x1 U+1F000-U+1F02B Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1F02C-U+1F02F Zzzz;
+GetStringScripts: flags 0x0 U+1F030-U+1F093 (none)
+GetStringScripts: flags 0x1 U+1F030-U+1F093 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+1F094-U+1FFFF Zzzz;
+GetStringScripts: flags 0x0 U+20000-U+2A6D6 Hani;
+GetStringScripts: flags 0x0 U+2A6D7-U+2F7FF Zzzz;
+GetStringScripts: flags 0x0 U+2F800-U+2FA1D Hani;
+GetStringScripts: flags 0x0 U+2FA1E-U+E0000 Zzzz;
+GetStringScripts: flags 0x0 U+E0001-U+E0001 (none)
+GetStringScripts: flags 0x1 U+E0001-U+E0001 Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+E0002-U+E001F Zzzz;
+GetStringScripts: flags 0x0 U+E0020-U+E007F (none)
+GetStringScripts: flags 0x1 U+E0020-U+E007F Zyyy; (flags 0: (none))
+GetStringScripts: flags 0x0 U+E0080-U+E00FF Zzzz;
+GetStringScripts: flags 0x0 U+E0100-U+E01EF (none)
+GetStringScripts: flags 0x1 U+E0100-U+E01EF Qaai; (flags 0: (none))
+GetStringScripts: flags 0x0 U+E01F0-U+10FFFF Zzzz;
+VerifyScripts: rejected low flags (0..0xFFFF) 65534
+VerifyScripts: accepted flags (2): 0x0 0x1
+VerifyScripts: locale "Hani;Hira;Kana;" test "Hani;" cch -1 flags 0x0 -> TRUE
+VerifyScripts: locale "Hani;Hira;Kana;" test "Hani;Latn;" cch -1 flags 0x0 -> FALSE gle 0
+VerifyScripts: locale "Hani;Hira;Kana;" test "Cyrl;" cch -1 flags 0x0 -> FALSE gle 0
+VerifyScripts: locale "Hani;" test "Hani;Hira;Kana;" cch -1 flags 0x0 -> FALSE gle 0
+VerifyScripts: locale "Hani;Hira;Kana;" test "Cyrl" cch -1 flags 0x0 -> FALSE gle 87
+VerifyScripts: locale "Hani;Hira;Kana;" test "" cch -1 flags 0x0 -> TRUE
+VerifyScripts: locale "Latn;Cyrl;" test "Latn;" cch -1 flags 0x0 -> TRUE
+VerifyScripts: locale "Latn;" test "Latn;Cyrl;" cch -1 flags 0x0 -> FALSE gle 0
+VerifyScripts: locale "Hani;Hira;Kana;" test "Hani;Hani;" cch -1 flags 0x0 -> TRUE
+VerifyScripts: locale "Latn;Cyrl;" test "Latn" cch -1 flags 0x0 -> FALSE gle 87
+VerifyScripts: locale "Latn;Cyrl;" test "Latn;;" cch -1 flags 0x0 -> FALSE gle 87
+VerifyScripts: locale "Latn;Cyrl;" test "latn;" cch -1 flags 0x0 -> FALSE gle 87
+VerifyScripts: locale "Latn;Cyrl;" test "Lat;" cch -1 flags 0x0 -> FALSE gle 87
+VerifyScripts: locale "Latn;Cyrl;" test "Latnn;" cch -1 flags 0x0 -> FALSE gle 87
+VerifyScripts: locale "Latn;Cyrl;" test "Zzzz;" cch -1 flags 0x0 -> FALSE gle 0
+VerifyScripts: locale "Latn;Cyrl;" test "Cyrl;Latn;" cch -1 flags 0x0 -> TRUE
+VerifyScripts: locale "Cyrl;Latn;" test "Latn;Cyrl;" cch -1 flags 0x0 -> TRUE
+VerifyScripts: locale "Latn;" test "Hani;" cch -1 flags 0x0 -> FALSE gle 0
+VerifyScripts: locale "Latn;" test "Latn;" cch -1 flags 0x0 -> TRUE
+VerifyScripts: locale ";" test ";" cch -1 flags 0x0 -> FALSE gle 87
+VerifyScripts: locale "Hani;Hira;Kana;" test "Hani;" cch -1 flags 0x1 -> TRUE
+VerifyScripts: locale "Hani;Hira;Kana;" test "Hani;Latn;" cch -1 flags 0x1 -> TRUE
+VerifyScripts: locale "Hani;Hira;Kana;" test "Cyrl;" cch -1 flags 0x1 -> FALSE gle 0
+VerifyScripts: locale "Hani;" test "Hani;Hira;Kana;" cch -1 flags 0x1 -> FALSE gle 0
+VerifyScripts: locale "Hani;Hira;Kana;" test "Cyrl" cch -1 flags 0x1 -> FALSE gle 87
+VerifyScripts: locale "Hani;Hira;Kana;" test "" cch -1 flags 0x1 -> TRUE
+VerifyScripts: locale "Latn;Cyrl;" test "Latn;" cch -1 flags 0x1 -> TRUE
+VerifyScripts: locale "Latn;" test "Latn;Cyrl;" cch -1 flags 0x1 -> FALSE gle 0
+VerifyScripts: locale "Hani;Hira;Kana;" test "Hani;Hani;" cch -1 flags 0x1 -> TRUE
+VerifyScripts: locale "Latn;Cyrl;" test "Latn" cch -1 flags 0x1 -> FALSE gle 87
+VerifyScripts: locale "Latn;Cyrl;" test "Latn;;" cch -1 flags 0x1 -> FALSE gle 87
+VerifyScripts: locale "Latn;Cyrl;" test "latn;" cch -1 flags 0x1 -> FALSE gle 87
+VerifyScripts: locale "Latn;Cyrl;" test "Lat;" cch -1 flags 0x1 -> FALSE gle 87
+VerifyScripts: locale "Latn;Cyrl;" test "Latnn;" cch -1 flags 0x1 -> FALSE gle 87
+VerifyScripts: locale "Latn;Cyrl;" test "Zzzz;" cch -1 flags 0x1 -> FALSE gle 0
+VerifyScripts: locale "Latn;Cyrl;" test "Cyrl;Latn;" cch -1 flags 0x1 -> TRUE
+VerifyScripts: locale "Cyrl;Latn;" test "Latn;Cyrl;" cch -1 flags 0x1 -> TRUE
+VerifyScripts: locale "Latn;" test "Hani;" cch -1 flags 0x1 -> FALSE gle 0
+VerifyScripts: locale "Latn;" test "Latn;" cch -1 flags 0x1 -> TRUE
+VerifyScripts: locale ";" test ";" cch -1 flags 0x1 -> FALSE gle 87
+VerifyScripts: locale "Hani;Hira;Kana;" test "Hani;Hira;" cch 1 flags 0x0 -> FALSE gle 87
+VerifyScripts: locale "Hani;Hira;Kana;" test "Hani;Hira;" cch 2 flags 0x0 -> FALSE gle 87
+VerifyScripts: locale "Hani;Hira;Kana;" test "Hani;Hira;" cch 3 flags 0x0 -> FALSE gle 87
+VerifyScripts: locale "Hani;Hira;Kana;" test "Hani;Hira;" cch 4 flags 0x0 -> FALSE gle 87
+VerifyScripts: locale "Hani;Hira;Kana;" test "Hani;Hira;" cch 5 flags 0x0 -> TRUE
+VerifyScripts: locale "Hani;Hira;Kana;" test "Hani;Hira;" cch 6 flags 0x0 -> FALSE gle 87
+VerifyScripts: locale "Hani;Hira;Kana;" test "Hani;Hira;" cch 7 flags 0x0 -> FALSE gle 87
+VerifyScripts: locale "Hani;Hira;Kana;" test "Hani;Hira;" cch 8 flags 0x0 -> FALSE gle 87
+VerifyScripts: locale "Hani;Hira;Kana;" test "Hani;Hira;" cch 9 flags 0x0 -> FALSE gle 87
+VerifyScripts: locale "Hani;Hira;Kana;" test "Hani;Hira;" cch 10 flags 0x0 -> TRUE
+VerifyScripts: NULL lists cch 0 -> FALSE gle 87
+VerifyScripts: locale cch 0 -> FALSE gle 0
+VerifyScripts: test cch 0 -> TRUE gle 3735928559
+VerifyScripts: real output for Microsoft.com is "Latn;"
+VerifyScripts: output of Microsoft.com against "Latn;" -> TRUE gle 3735928559
+VerifyScripts: output of Microsoft.com against "Latn;Cyrl;" -> TRUE gle 3735928559
+VerifyScripts: output of Microsoft.com against "Hani;" -> FALSE gle 0
+VerifyScripts: real output for Ni-precomposed is "Latn;"
+VerifyScripts: output of Ni-precomposed against "Latn;" -> TRUE gle 3735928559
+VerifyScripts: output of Ni-precomposed against "Latn;Cyrl;" -> TRUE gle 3735928559
+VerifyScripts: output of Ni-precomposed against "Hani;" -> FALSE gle 0
+VerifyScripts: real output for Ni-decomposed is "Latn;"
+VerifyScripts: output of Ni-decomposed against "Latn;" -> TRUE gle 3735928559
+VerifyScripts: output of Ni-decomposed against "Latn;Cyrl;" -> TRUE gle 3735928559
+VerifyScripts: output of Ni-decomposed against "Hani;" -> FALSE gle 0
+VerifyScripts: real output for Spoof-cyrillic-o is "Cyrl;Latn;"
+VerifyScripts: output of Spoof-cyrillic-o against "Latn;" -> FALSE gle 0
+VerifyScripts: output of Spoof-cyrillic-o against "Latn;Cyrl;" -> TRUE gle 3735928559
+VerifyScripts: output of Spoof-cyrillic-o against "Hani;" -> FALSE gle 0
+VerifyScripts: real output for cyrillic-then-latin is "Cyrl;Latn;"
+VerifyScripts: output of cyrillic-then-latin against "Latn;" -> FALSE gle 0
+VerifyScripts: output of cyrillic-then-latin against "Latn;Cyrl;" -> TRUE gle 3735928559
+VerifyScripts: output of cyrillic-then-latin against "Hani;" -> FALSE gle 0
+VerifyScripts: real output for latin-then-cyrillic is "Cyrl;Latn;"
+VerifyScripts: output of latin-then-cyrillic against "Latn;" -> FALSE gle 0
+VerifyScripts: output of latin-then-cyrillic against "Latn;Cyrl;" -> TRUE gle 3735928559
+VerifyScripts: output of latin-then-cyrillic against "Hani;" -> FALSE gle 0
+VerifyScripts: real output for cyrillic-letters is "Cyrl;"
+VerifyScripts: output of cyrillic-letters against "Latn;" -> FALSE gle 0
+VerifyScripts: output of cyrillic-letters against "Latn;Cyrl;" -> TRUE gle 3735928559
+VerifyScripts: output of cyrillic-letters against "Hani;" -> FALSE gle 0
+VerifyScripts: real output for kana-and-han is "Hani;Hira;Kana;"
+VerifyScripts: output of kana-and-han against "Latn;" -> FALSE gle 0
+VerifyScripts: output of kana-and-han against "Latn;Cyrl;" -> FALSE gle 0
+VerifyScripts: output of kana-and-han against "Hani;" -> FALSE gle 0
+VerifyScripts: real output for common-only is ""
+VerifyScripts: output of common-only against "Latn;" -> TRUE gle 3735928559
+VerifyScripts: output of common-only against "Latn;Cyrl;" -> TRUE gle 3735928559
+VerifyScripts: output of common-only against "Hani;" -> TRUE gle 3735928559
+VerifyScripts: real output for inherited-only is ""
+VerifyScripts: output of inherited-only against "Latn;" -> TRUE gle 3735928559
+VerifyScripts: output of inherited-only against "Latn;Cyrl;" -> TRUE gle 3735928559
+VerifyScripts: output of inherited-only against "Hani;" -> TRUE gle 3735928559
+VerifyScripts: real output for unassigned-F000 is "Zzzz;"
+VerifyScripts: output of unassigned-F000 against "Latn;" -> FALSE gle 0
+VerifyScripts: output of unassigned-F000 against "Latn;Cyrl;" -> FALSE gle 0
+VerifyScripts: output of unassigned-F000 against "Hani;" -> FALSE gle 0
+VerifyScripts: real output for arabic is "Arab;"
+VerifyScripts: output of arabic against "Latn;" -> FALSE gle 0
+VerifyScripts: output of arabic against "Latn;Cyrl;" -> FALSE gle 0
+VerifyScripts: output of arabic against "Hani;" -> FALSE gle 0
+VerifyScripts: real output for emoji-surrogate-pair is "Zzzz;"
+VerifyScripts: output of emoji-surrogate-pair against "Latn;" -> FALSE gle 0
+VerifyScripts: output of emoji-surrogate-pair against "Latn;Cyrl;" -> FALSE gle 0
+VerifyScripts: output of emoji-surrogate-pair against "Hani;" -> FALSE gle 0
+VerifyScripts: real output for empty is ""
+VerifyScripts: output of empty against "Latn;" -> TRUE gle 3735928559
+VerifyScripts: output of empty against "Latn;Cyrl;" -> TRUE gle 3735928559
+VerifyScripts: output of empty against "Hani;" -> TRUE gle 3735928559
+OfferVirtualMemory: page 0 size 1 page priority 0 -> error 87
+OfferVirtualMemory: page 0 size 1 page priority 1 -> ERROR_SUCCESS
+ReclaimVirtualMemory: page 0 size 1 page priority 1 -> ERROR_SUCCESS (intact)
+OfferVirtualMemory: page 0 size 1 page priority 2 -> ERROR_SUCCESS
+ReclaimVirtualMemory: page 0 size 1 page priority 2 -> ERROR_SUCCESS (intact)
+OfferVirtualMemory: page 0 size 1 page priority 3 -> ERROR_SUCCESS
+ReclaimVirtualMemory: page 0 size 1 page priority 3 -> ERROR_SUCCESS (intact)
+OfferVirtualMemory: page 0 size 1 page priority 4 -> ERROR_SUCCESS
+ReclaimVirtualMemory: page 0 size 1 page priority 4 -> ERROR_SUCCESS (intact)
+OfferVirtualMemory: page 0 size 1 page priority 5 -> error 87
+OfferVirtualMemory: page 0 size 1 page priority 6 -> error 87
+OfferVirtualMemory: page 0 size 1 page priority 7 -> error 87
+OfferVirtualMemory: page 0 size 1 page priority 8 -> error 87
+OfferVirtualMemory: page 0 size 1 page priority 9 -> error 87
+OfferVirtualMemory: page 0 size 1 page priority 10 -> error 87
+OfferVirtualMemory: page 0 size 1 page priority 11 -> error 87
+OfferVirtualMemory: page 0 size 1 page priority 12 -> error 87
+OfferVirtualMemory: page 0 size 1 page priority 13 -> error 87
+OfferVirtualMemory: page 0 size 1 page priority 14 -> error 87
+OfferVirtualMemory: page 0 size 1 page priority 15 -> error 87
+OfferVirtualMemory: page 0 size 1 page priority 16 -> error 87
+OfferVirtualMemory: page 0 priority 0xffffffff -> error 87
+OfferVirtualMemory: unaligned address base+1, size 1 page, priority 4 -> error 87
+OfferVirtualMemory: size 0, priority 4 -> error 87
+OfferVirtualMemory: page 7, size 100, priority 4 -> error 87
+OfferVirtualMemory: pages 8-9, priority 4 -> ERROR_SUCCESS
+ReclaimVirtualMemory: pages 8 only -> ERROR_SUCCESS (intact)
+ReclaimVirtualMemory: page 9 only -> ERROR_SUCCESS (intact)
+OfferVirtualMemory: reserved, not committed, priority 4 -> error 87
+OfferVirtualMemory: freed region, priority 4 -> error 87
+OfferVirtualMemory: committed PAGE_NOACCESS, priority 4 -> error 87
+OfferVirtualMemory: committed PAGE_READONLY, priority 4 -> error 87
+OfferVirtualMemory: committed PAGE_READWRITE, priority 4 -> ERROR_SUCCESS
+ReclaimVirtualMemory: committed PAGE_READWRITE -> ERROR_SUCCESS (intact)
+OfferVirtualMemory: committed PAGE_EXECUTE, priority 4 -> error 87
+OfferVirtualMemory: committed PAGE_EXECUTE_READ, priority 4 -> error 87
+OfferVirtualMemory: committed PAGE_EXECUTE_READWRITE, priority 4 -> error 87
+OfferVirtualMemory: mapped view, priority 4 -> ERROR_SUCCESS
+ReclaimVirtualMemory: mapped view -> ERROR_SUCCESS (intact)
+ReclaimVirtualMemory: committed page 10, never offered -> error 87
+OfferVirtualMemory: page 11 first offer -> ERROR_SUCCESS
+OfferVirtualMemory: page 11 second offer -> error 87
+ReclaimVirtualMemory: page 11 after double offer -> ERROR_SUCCESS (intact)
+OfferVirtualMemory: pages 12-13 offer -> ERROR_SUCCESS
+ReclaimVirtualMemory: page 12 only -> ERROR_SUCCESS (intact)
+ReclaimVirtualMemory: page 13 only -> ERROR_SUCCESS (intact)
+OfferVirtualMemory: page 14 offer -> ERROR_SUCCESS
+OfferVirtualMemory: page 14 after offer VirtualQuery state 0x1000 protect 0x1
+DiscardVirtualMemory: page 14 offered then discard -> error 87
+ReclaimVirtualMemory: page 14 after failed discard -> ERROR_SUCCESS (intact)
+DiscardVirtualMemory: committed PAGE_READWRITE, one page -> ERROR_SUCCESS
+DiscardVirtualMemory: PAGE_READWRITE page accessible after discard: yes
+DiscardVirtualMemory: committed PAGE_READONLY -> error 87
+DiscardVirtualMemory: PAGE_READONLY contents kept after failure: yes
+DiscardVirtualMemory: committed PAGE_NOACCESS -> error 87
+DiscardVirtualMemory: committed PAGE_READONLY -> error 87
+DiscardVirtualMemory: committed PAGE_READWRITE -> ERROR_SUCCESS
+DiscardVirtualMemory: committed PAGE_EXECUTE -> error 87
+DiscardVirtualMemory: committed PAGE_EXECUTE_READ -> error 87
+DiscardVirtualMemory: committed PAGE_EXECUTE_READWRITE -> error 87
+DiscardVirtualMemory: reserved, not committed -> error 87
+DiscardVirtualMemory: freed region -> error 87
+DiscardVirtualMemory: two pages committed, size 0 -> error 87
+DiscardVirtualMemory: two pages committed, size 1 -> error 87
+DiscardVirtualMemory: two pages committed, size page+1 -> error 87
+DiscardVirtualMemory: two pages committed, size 2 pages -> ERROR_SUCCESS
+DiscardVirtualMemory: unaligned address ra+1, size 1 page -> error 87
+DiscardVirtualMemory: page 0 committed, page 1 reserved, 2 pages -> error 87
+DiscardVirtualMemory: committed PAGE_READWRITE, 16 pages -> ERROR_SUCCESS
+DiscardVirtualMemory: mapped view PAGE_READWRITE -> ERROR_SUCCESS
+CheckTokenMembershipEx: token primary sid Everyone flags 0x0 -> FALSE gle 1309 member 0
+CheckTokenMembershipEx: token primary sid own user flags 0x0 -> FALSE gle 1309 member 0
+CheckTokenMembershipEx: token primary sid fake S-1-5-21-1-2-3-1234 flags 0x0 -> FALSE gle 1309 member 0
+CheckTokenMembershipEx: token primary sid Users flags 0x0 -> FALSE gle 1309 member 0
+CheckTokenMembershipEx: token impersonation sid Everyone flags 0x0 -> TRUE member 1
+CheckTokenMembershipEx: token impersonation sid Everyone agrees with CheckTokenMembership: yes
+CheckTokenMembershipEx: token impersonation sid own user flags 0x0 -> TRUE member 1
+CheckTokenMembershipEx: token impersonation sid own user agrees with CheckTokenMembership: yes
+CheckTokenMembershipEx: token impersonation sid fake S-1-5-21-1-2-3-1234 flags 0x0 -> TRUE member 0
+CheckTokenMembershipEx: token impersonation sid fake S-1-5-21-1-2-3-1234 agrees with CheckTokenMembership: yes
+CheckTokenMembershipEx: token impersonation sid Users flags 0x0 -> TRUE
+CheckTokenMembershipEx: token impersonation sid Users agrees with CheckTokenMembership: yes
+CheckTokenMembershipEx: token null sid Everyone flags 0x0 -> TRUE member 1
+CheckTokenMembershipEx: token null sid Everyone agrees with CheckTokenMembership: yes
+CheckTokenMembershipEx: token null sid own user flags 0x0 -> TRUE member 1
+CheckTokenMembershipEx: token null sid own user agrees with CheckTokenMembership: yes
+CheckTokenMembershipEx: token null sid fake S-1-5-21-1-2-3-1234 flags 0x0 -> TRUE member 0
+CheckTokenMembershipEx: token null sid fake S-1-5-21-1-2-3-1234 agrees with CheckTokenMembership: yes
+CheckTokenMembershipEx: token null sid Users flags 0x0 -> TRUE
+CheckTokenMembershipEx: token null sid Users agrees with CheckTokenMembership: yes
+CheckTokenMembershipEx: token no-query-access sid Everyone flags 0x0 -> FALSE gle 5 member 0
+CheckTokenMembershipEx: token no-query-access sid own user flags 0x0 -> FALSE gle 5 member 0
+CheckTokenMembershipEx: token no-query-access sid fake S-1-5-21-1-2-3-1234 flags 0x0 -> FALSE gle 5 member 0
+CheckTokenMembershipEx: token no-query-access sid Users flags 0x0 -> FALSE gle 5 member 0
+CheckTokenMembershipEx: token closed-handle sid Everyone flags 0x0 -> FALSE gle 6 member 0
+CheckTokenMembershipEx: token closed-handle sid own user flags 0x0 -> FALSE gle 6 member 0
+CheckTokenMembershipEx: token closed-handle sid fake S-1-5-21-1-2-3-1234 flags 0x0 -> FALSE gle 6 member 0
+CheckTokenMembershipEx: token closed-handle sid Users flags 0x0 -> FALSE gle 6 member 0
+CheckTokenMembershipEx: token event-object sid Everyone flags 0x0 -> FALSE gle 6 member 0
+CheckTokenMembershipEx: token event-object sid own user flags 0x0 -> FALSE gle 6 member 0
+CheckTokenMembershipEx: token event-object sid fake S-1-5-21-1-2-3-1234 flags 0x0 -> FALSE gle 6 member 0
+CheckTokenMembershipEx: token event-object sid Users flags 0x0 -> FALSE gle 6 member 0
+CheckTokenMembershipEx: token restricted-deny-everyone sid Everyone flags 0x0 -> FALSE gle 1309 member 0
+CheckTokenMembershipEx: token restricted-deny-everyone sid own user flags 0x0 -> FALSE gle 1309 member 0
+CheckTokenMembershipEx: token restricted-deny-everyone sid fake S-1-5-21-1-2-3-1234 flags 0x0 -> FALSE gle 1309 member 0
+CheckTokenMembershipEx: token restricted-deny-everyone sid Users flags 0x0 -> FALSE gle 1309 member 0
+CheckTokenMembershipEx: token restricted-restricting-everyone sid Everyone flags 0x0 -> FALSE gle 1309 member 0
+CheckTokenMembershipEx: token restricted-restricting-everyone sid own user flags 0x0 -> FALSE gle 1309 member 0
+CheckTokenMembershipEx: token restricted-restricting-everyone sid fake S-1-5-21-1-2-3-1234 flags 0x0 -> FALSE gle 1309 member 0
+CheckTokenMembershipEx: token restricted-restricting-everyone sid Users flags 0x0 -> FALSE gle 1309 member 0
+CheckTokenMembershipEx: token impersonation-restricted-deny-everyone sid Everyone flags 0x0 -> TRUE member 0
+CheckTokenMembershipEx: token impersonation-restricted-deny-everyone sid Everyone agrees with CheckTokenMembership: yes
+CheckTokenMembershipEx: token impersonation-restricted-deny-everyone sid own user flags 0x0 -> TRUE member 1
+CheckTokenMembershipEx: token impersonation-restricted-deny-everyone sid own user agrees with CheckTokenMembership: yes
+CheckTokenMembershipEx: token impersonation-restricted-deny-everyone sid fake S-1-5-21-1-2-3-1234 flags 0x0 -> TRUE member 0
+CheckTokenMembershipEx: token impersonation-restricted-deny-everyone sid fake S-1-5-21-1-2-3-1234 agrees with CheckTokenMembership: yes
+CheckTokenMembershipEx: token impersonation-restricted-deny-everyone sid Users flags 0x0 -> TRUE
+CheckTokenMembershipEx: token impersonation-restricted-deny-everyone sid Users agrees with CheckTokenMembership: yes
+CheckTokenMembershipEx: token impersonation-restricted-restricting-everyone sid Everyone flags 0x0 -> TRUE member 1
+CheckTokenMembershipEx: token impersonation-restricted-restricting-everyone sid Everyone agrees with CheckTokenMembership: yes
+CheckTokenMembershipEx: token impersonation-restricted-restricting-everyone sid own user flags 0x0 -> TRUE member 0
+CheckTokenMembershipEx: token impersonation-restricted-restricting-everyone sid own user agrees with CheckTokenMembership: yes
+CheckTokenMembershipEx: token impersonation-restricted-restricting-everyone sid fake S-1-5-21-1-2-3-1234 flags 0x0 -> TRUE member 0
+CheckTokenMembershipEx: token impersonation-restricted-restricting-everyone sid fake S-1-5-21-1-2-3-1234 agrees with CheckTokenMembership: yes
+CheckTokenMembershipEx: token impersonation-restricted-restricting-everyone sid Users flags 0x0 -> TRUE
+CheckTokenMembershipEx: token impersonation-restricted-restricting-everyone sid Users agrees with CheckTokenMembership: yes
+CheckTokenMembershipEx: flags 0x0 reference -> FALSE member 0 gle 1309
+CheckTokenMembershipEx: flags 0x4 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x8 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x10 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x20 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x40 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x80 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x100 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x200 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x400 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x800 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x1000 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x2000 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x4000 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x8000 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x10000 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x20000 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x40000 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x80000 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x100000 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x200000 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x400000 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x800000 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x1000000 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x2000000 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x4000000 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x8000000 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x10000000 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x20000000 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x40000000 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0x80000000 differs -> FALSE member 0 gle 87
+CheckTokenMembershipEx: flags 0xffffffff -> FALSE gle 87
+CheckTokenMembershipEx: deny-only Everyone flags 0x1 -> TRUE member 0 gle 3735928559
+GetThreadSelectedCpuSets: CPU sets present: yes
+GetThreadSelectedCpuSets: no assignment, NULL buffer -> TRUE required 0 gle 3735928559
+SetThreadSelectedCpuSets: set first id -> TRUE
+GetThreadSelectedCpuSets: after set, NULL buffer -> FALSE required 1 gle 122
+GetThreadSelectedCpuSets: after set, 1 slot -> TRUE required 1 first id matches: yes
+GetThreadSelectedCpuSets: after set, 2 slots -> TRUE required 1
+GetThreadSelectedCpuSets: after set, buffer with 0 slots -> FALSE required 1 gle 122
+SetThreadSelectedCpuSets: duplicate first id twice -> TRUE
+SetThreadSelectedCpuSets: id 0 -> FALSE gle 813
+SetThreadSelectedCpuSets: id 0xdeadbeef -> FALSE gle 813
+SetThreadSelectedCpuSets: count 0 with buffer -> TRUE
+GetThreadSelectedCpuSets: after count 0 set -> TRUE required 0
+GetThreadSelectedCpuSets: set again, then NULL buffer -> FALSE required 1
+SetThreadSelectedCpuSets: NULL handle -> FALSE gle 6
+SetThreadSelectedCpuSets: query-only handle -> FALSE
+GetThreadSelectedCpuSets: set-only handle -> FALSE
+GetThreadSelectedCpuSets: after clear -> TRUE required 0
+QueryIdleProcessorCycleTimeEx: group 0, size 0, NULL times -> TRUE gle 3735928559 size 8*procs
+QueryIdleProcessorCycleTimeEx: group 0, size 8*procs, NULL times -> TRUE size 8*procs
+QueryIdleProcessorCycleTimeEx: group 0, size 8*procs -> TRUE size 8*procs
+QueryIdleProcessorCycleTimeEx: group 0 second query not below first: yes
+QueryIdleProcessorCycleTimeEx: group 0, size 8*procs+8 -> TRUE size 8*procs
+QueryIdleProcessorCycleTimeEx: group 0, size one element short -> FALSE gle 24 size 8*procs buffer untouched: no
+QueryIdleProcessorCycleTimeEx: group 0, size 1 -> FALSE gle 122 size 8*procs buffer untouched: yes
+QueryIdleProcessorCycleTimeEx: group 0, size 7 -> FALSE gle 122 size 8*procs buffer untouched: yes
+QueryIdleProcessorCycleTimeEx: group 0, size 8 -> FALSE gle 24 size 8*procs buffer untouched: no
+QueryIdleProcessorCycleTimeEx: group 0, size 0 with buffer -> FALSE gle 122 size 8*procs
+QueryIdleProcessorCycleTimeEx: group 0, size 16*procs with buffer -> TRUE size 8*procs
+QueryIdleProcessorCycleTimeEx: group 0xffff, size 8*procs -> FALSE gle 87
+QueryIdleProcessorCycleTimeEx: group 0xffff, size 0, NULL times -> TRUE gle 3735928559

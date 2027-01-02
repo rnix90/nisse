@@ -1,0 +1,1325 @@
+InitVariantFromBooleanArray: count=0 hr=00000000 vt=200b dims=1 et=000b lb=0 ub=-1
+InitVariantFromBooleanArray: count=1 hr=00000000 vt=200b dims=1 et=000b lb=0 ub=0 elems 0000
+InitVariantFromBooleanArray: count=2 hr=00000000 vt=200b dims=1 et=000b lb=0 ub=1 elems 0000 ffff
+InitVariantFromBooleanArray: count=1000 hr=00000000 vt=200b dims=1 et=000b lb=0 ub=999 elems 0000 ffff ffff ffff ...
+InitVariantFromBooleanArray: null-buffer count=0 hr=00000000 vt=200b dims=1 et=000b lb=0 ub=-1
+VariantToBooleanArray: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: arr2 crg=8 hr=00000000 cnt=00000002 cells 00000001 00000001 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: arr2-sweep crg=0 hr=80028016 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: arr2-sweep crg=1 hr=80028016 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: arr2-sweep crg=2 hr=00000000 cnt=00000002 cells 00000001 00000001 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: arr2-sweep crg=3 hr=00000000 cnt=00000002 cells 00000001 00000001 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: arr0 crg=0 hr=00000000 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: arr0 crg=8 hr=00000000 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArray: scalar-family crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToBooleanArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToBooleanArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToBooleanArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToBooleanArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToBooleanArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToBooleanArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToBooleanArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToBooleanArrayAlloc: arr2 hr=00000000 cnt=00000002 cells 00000001 00000001
+VariantToBooleanArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells 00000001 00000001
+VariantToBooleanArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells 00000001 00000001
+VariantToBooleanArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells 00000001 00000001
+VariantToBooleanArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells 00000001 00000001
+VariantToBooleanArrayAlloc: arr0 hr=00000000 cnt=00000000 cells
+VariantToBooleanArrayAlloc: arr0 hr=00000000 cnt=00000000 cells
+VariantToBooleanArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToBooleanArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToBooleanArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToBooleanArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToBooleanArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToBooleanArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToBooleanArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToBooleanArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToBooleanArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToBooleanArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToBooleanArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToBooleanArrayAlloc: scalar-family hr=80070057 cnt=00000000 array=null
+VariantGetBooleanElem: arr2 src=0000 idx=00000000 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0000 idx=00000001 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0000 idx=00000002 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0000 idx=ffffffff hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0001 idx=00000000 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0001 idx=00000001 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0001 idx=00000002 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0001 idx=ffffffff hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0002 idx=00000000 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0002 idx=00000001 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0002 idx=00000002 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0002 idx=ffffffff hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0003 idx=00000000 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0003 idx=00000001 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0003 idx=00000002 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0003 idx=ffffffff hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0005 idx=00000000 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0005 idx=00000001 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0005 idx=00000002 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0005 idx=ffffffff hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0007 idx=00000000 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0007 idx=00000001 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0007 idx=00000002 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0007 idx=ffffffff hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0008 idx=00000000 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0008 idx=00000001 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0008 idx=00000002 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0008 idx=ffffffff hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=000b idx=00000000 hr=00000000 ret 00000001
+VariantGetBooleanElem: arr2 src=000b idx=00000001 hr=00000000 ret 00000001
+VariantGetBooleanElem: arr2 src=000b idx=00000002 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=000b idx=ffffffff hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=000c idx=00000000 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=000c idx=00000001 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=000c idx=00000002 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=000c idx=ffffffff hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0011 idx=00000000 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0011 idx=00000001 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0011 idx=00000002 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0011 idx=ffffffff hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0014 idx=00000000 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0014 idx=00000001 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0014 idx=00000002 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=0014 idx=ffffffff hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=000d idx=00000000 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=000d idx=00000001 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=000d idx=00000002 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: arr2 src=000d idx=ffffffff hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: scalar src=0000 idx=00000000 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: scalar src=0000 idx=00000001 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: scalar src=0001 idx=00000000 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: scalar src=0001 idx=00000001 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: scalar src=0003 idx=00000000 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: scalar src=0003 idx=00000001 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: scalar src=0005 idx=00000000 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: scalar src=0005 idx=00000001 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: scalar src=0008 idx=00000000 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: scalar src=0008 idx=00000001 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: scalar src=000b idx=00000000 hr=00000000 ret 00000001
+VariantGetBooleanElem: scalar src=000b idx=00000001 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: scalar src=000c idx=00000000 hr=80070057 ret 5a5a5a5a
+VariantGetBooleanElem: scalar src=000c idx=00000001 hr=80070057 ret 5a5a5a5a
+InitVariantFromInt16Array: count=0 hr=00000000 vt=2002 dims=1 et=0002 lb=0 ub=-1
+InitVariantFromInt16Array: count=1 hr=00000000 vt=2002 dims=1 et=0002 lb=0 ub=0 elems 0000
+InitVariantFromInt16Array: count=2 hr=00000000 vt=2002 dims=1 et=0002 lb=0 ub=1 elems 0000 0001
+InitVariantFromInt16Array: count=1000 hr=00000000 vt=2002 dims=1 et=0002 lb=0 ub=999 elems 0000 0001 ffff 8000 ...
+InitVariantFromInt16Array: null-buffer count=0 hr=00000000 vt=2002 dims=1 et=0002 lb=0 ub=-1
+VariantToInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: arr2 crg=8 hr=00000000 cnt=00000002 cells 0001 0002 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: arr2-sweep crg=0 hr=80028016 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: arr2-sweep crg=1 hr=80028016 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: arr2-sweep crg=2 hr=00000000 cnt=00000002 cells 0001 0002 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: arr2-sweep crg=3 hr=00000000 cnt=00000002 cells 0001 0002 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: arr0 crg=0 hr=00000000 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: arr0 crg=8 hr=00000000 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16Array: scalar-family crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt16ArrayAlloc: arr2 hr=00000000 cnt=00000002 cells 0001 0002
+VariantToInt16ArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells 0001 0002
+VariantToInt16ArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells 0001 0002
+VariantToInt16ArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells 0001 0002
+VariantToInt16ArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells 0001 0002
+VariantToInt16ArrayAlloc: arr0 hr=00000000 cnt=00000000 cells
+VariantToInt16ArrayAlloc: arr0 hr=00000000 cnt=00000000 cells
+VariantToInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt16ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToInt16ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToInt16ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToInt16ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToInt16ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToInt16ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToInt16ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToInt16ArrayAlloc: scalar-family hr=80070057 cnt=00000000 array=null
+VariantGetInt16Elem: arr2 src=0000 idx=00000000 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0000 idx=00000001 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0000 idx=00000002 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0000 idx=ffffffff hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0001 idx=00000000 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0001 idx=00000001 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0001 idx=00000002 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0001 idx=ffffffff hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0002 idx=00000000 hr=00000000 ret 0001
+VariantGetInt16Elem: arr2 src=0002 idx=00000001 hr=00000000 ret 0002
+VariantGetInt16Elem: arr2 src=0002 idx=00000002 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0002 idx=ffffffff hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0003 idx=00000000 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0003 idx=00000001 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0003 idx=00000002 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0003 idx=ffffffff hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0005 idx=00000000 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0005 idx=00000001 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0005 idx=00000002 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0005 idx=ffffffff hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0007 idx=00000000 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0007 idx=00000001 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0007 idx=00000002 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0007 idx=ffffffff hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0008 idx=00000000 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0008 idx=00000001 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0008 idx=00000002 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0008 idx=ffffffff hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=000b idx=00000000 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=000b idx=00000001 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=000b idx=00000002 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=000b idx=ffffffff hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=000c idx=00000000 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=000c idx=00000001 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=000c idx=00000002 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=000c idx=ffffffff hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0011 idx=00000000 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0011 idx=00000001 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0011 idx=00000002 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0011 idx=ffffffff hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0014 idx=00000000 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0014 idx=00000001 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0014 idx=00000002 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=0014 idx=ffffffff hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=000d idx=00000000 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=000d idx=00000001 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=000d idx=00000002 hr=80070057 ret 0000
+VariantGetInt16Elem: arr2 src=000d idx=ffffffff hr=80070057 ret 0000
+VariantGetInt16Elem: scalar src=0000 idx=00000000 hr=80070057 ret 0000
+VariantGetInt16Elem: scalar src=0000 idx=00000001 hr=80070057 ret 0000
+VariantGetInt16Elem: scalar src=0001 idx=00000000 hr=80070057 ret 0000
+VariantGetInt16Elem: scalar src=0001 idx=00000001 hr=80070057 ret 0000
+VariantGetInt16Elem: scalar src=0003 idx=00000000 hr=80070057 ret 0000
+VariantGetInt16Elem: scalar src=0003 idx=00000001 hr=80070057 ret 0000
+VariantGetInt16Elem: scalar src=0005 idx=00000000 hr=80070057 ret 0000
+VariantGetInt16Elem: scalar src=0005 idx=00000001 hr=80070057 ret 0000
+VariantGetInt16Elem: scalar src=0008 idx=00000000 hr=80070057 ret 0000
+VariantGetInt16Elem: scalar src=0008 idx=00000001 hr=80070057 ret 0000
+VariantGetInt16Elem: scalar src=000b idx=00000000 hr=80070057 ret 0000
+VariantGetInt16Elem: scalar src=000b idx=00000001 hr=80070057 ret 0000
+VariantGetInt16Elem: scalar src=000c idx=00000000 hr=80070057 ret 0000
+VariantGetInt16Elem: scalar src=000c idx=00000001 hr=80070057 ret 0000
+InitVariantFromUInt16Array: count=0 hr=00000000 vt=2012 dims=1 et=0012 lb=0 ub=-1
+InitVariantFromUInt16Array: count=1 hr=00000000 vt=2012 dims=1 et=0012 lb=0 ub=0 elems 0000
+InitVariantFromUInt16Array: count=2 hr=00000000 vt=2012 dims=1 et=0012 lb=0 ub=1 elems 0000 0001
+InitVariantFromUInt16Array: count=1000 hr=00000000 vt=2012 dims=1 et=0012 lb=0 ub=999 elems 0000 0001 ffff 8000 ...
+InitVariantFromUInt16Array: null-buffer count=0 hr=00000000 vt=2012 dims=1 et=0012 lb=0 ub=-1
+VariantToUInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToUInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToUInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToUInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToUInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToUInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToUInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToUInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToUInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToUInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToUInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToUInt16Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToUInt16Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToUInt16Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToUInt16Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToUInt16Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToUInt16Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToUInt16Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToUInt16Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToUInt16Array: scalar-family crg=8 hr=80070057 cnt=00000000 cells 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a 5a5a
+VariantToUInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt16ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt16ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToUInt16ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToUInt16ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToUInt16ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToUInt16ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToUInt16ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToUInt16ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToUInt16ArrayAlloc: scalar-family hr=80070057 cnt=00000000 array=null
+VariantGetUInt16Elem: arr2 src=0000 idx=00000000 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0000 idx=00000001 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0000 idx=00000002 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0000 idx=ffffffff hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0001 idx=00000000 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0001 idx=00000001 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0001 idx=00000002 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0001 idx=ffffffff hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0002 idx=00000000 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0002 idx=00000001 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0002 idx=00000002 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0002 idx=ffffffff hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0003 idx=00000000 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0003 idx=00000001 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0003 idx=00000002 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0003 idx=ffffffff hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0005 idx=00000000 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0005 idx=00000001 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0005 idx=00000002 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0005 idx=ffffffff hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0007 idx=00000000 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0007 idx=00000001 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0007 idx=00000002 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0007 idx=ffffffff hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0008 idx=00000000 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0008 idx=00000001 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0008 idx=00000002 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0008 idx=ffffffff hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=000b idx=00000000 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=000b idx=00000001 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=000b idx=00000002 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=000b idx=ffffffff hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=000c idx=00000000 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=000c idx=00000001 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=000c idx=00000002 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=000c idx=ffffffff hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0011 idx=00000000 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0011 idx=00000001 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0011 idx=00000002 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0011 idx=ffffffff hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0014 idx=00000000 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0014 idx=00000001 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0014 idx=00000002 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=0014 idx=ffffffff hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=000d idx=00000000 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=000d idx=00000001 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=000d idx=00000002 hr=80070057 ret 0000
+VariantGetUInt16Elem: arr2 src=000d idx=ffffffff hr=80070057 ret 0000
+VariantGetUInt16Elem: scalar src=0000 idx=00000000 hr=80070057 ret 0000
+VariantGetUInt16Elem: scalar src=0000 idx=00000001 hr=80070057 ret 0000
+VariantGetUInt16Elem: scalar src=0001 idx=00000000 hr=80070057 ret 0000
+VariantGetUInt16Elem: scalar src=0001 idx=00000001 hr=80070057 ret 0000
+VariantGetUInt16Elem: scalar src=0003 idx=00000000 hr=80070057 ret 0000
+VariantGetUInt16Elem: scalar src=0003 idx=00000001 hr=80070057 ret 0000
+VariantGetUInt16Elem: scalar src=0005 idx=00000000 hr=80070057 ret 0000
+VariantGetUInt16Elem: scalar src=0005 idx=00000001 hr=80070057 ret 0000
+VariantGetUInt16Elem: scalar src=0008 idx=00000000 hr=80070057 ret 0000
+VariantGetUInt16Elem: scalar src=0008 idx=00000001 hr=80070057 ret 0000
+VariantGetUInt16Elem: scalar src=000b idx=00000000 hr=80070057 ret 0000
+VariantGetUInt16Elem: scalar src=000b idx=00000001 hr=80070057 ret 0000
+VariantGetUInt16Elem: scalar src=000c idx=00000000 hr=80070057 ret 0000
+VariantGetUInt16Elem: scalar src=000c idx=00000001 hr=80070057 ret 0000
+InitVariantFromInt32Array: count=0 hr=00000000 vt=2003 dims=1 et=0003 lb=0 ub=-1
+InitVariantFromInt32Array: count=1 hr=00000000 vt=2003 dims=1 et=0003 lb=0 ub=0 elems 00000000
+InitVariantFromInt32Array: count=2 hr=00000000 vt=2003 dims=1 et=0003 lb=0 ub=1 elems 00000000 00000001
+InitVariantFromInt32Array: count=1000 hr=00000000 vt=2003 dims=1 et=0003 lb=0 ub=999 elems 00000000 00000001 ffffffff 80000000 ...
+InitVariantFromInt32Array: null-buffer count=0 hr=00000000 vt=2003 dims=1 et=0003 lb=0 ub=-1
+VariantToInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: arr2 crg=8 hr=00000000 cnt=00000002 cells 00000001 00000002 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: arr2-sweep crg=0 hr=80028016 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: arr2-sweep crg=1 hr=80028016 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: arr2-sweep crg=2 hr=00000000 cnt=00000002 cells 00000001 00000002 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: arr2-sweep crg=3 hr=00000000 cnt=00000002 cells 00000001 00000002 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: arr0 crg=0 hr=00000000 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: arr0 crg=8 hr=00000000 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32Array: scalar-family crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt32ArrayAlloc: arr2 hr=00000000 cnt=00000002 cells 00000001 00000002
+VariantToInt32ArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells 00000001 00000002
+VariantToInt32ArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells 00000001 00000002
+VariantToInt32ArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells 00000001 00000002
+VariantToInt32ArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells 00000001 00000002
+VariantToInt32ArrayAlloc: arr0 hr=00000000 cnt=00000000 cells
+VariantToInt32ArrayAlloc: arr0 hr=00000000 cnt=00000000 cells
+VariantToInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt32ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToInt32ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToInt32ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToInt32ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToInt32ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToInt32ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToInt32ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToInt32ArrayAlloc: scalar-family hr=80070057 cnt=00000000 array=null
+VariantGetInt32Elem: arr2 src=0000 idx=00000000 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0000 idx=00000001 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0000 idx=00000002 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0000 idx=ffffffff hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0001 idx=00000000 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0001 idx=00000001 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0001 idx=00000002 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0001 idx=ffffffff hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0002 idx=00000000 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0002 idx=00000001 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0002 idx=00000002 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0002 idx=ffffffff hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0003 idx=00000000 hr=00000000 ret 00000001
+VariantGetInt32Elem: arr2 src=0003 idx=00000001 hr=00000000 ret 00000002
+VariantGetInt32Elem: arr2 src=0003 idx=00000002 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0003 idx=ffffffff hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0005 idx=00000000 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0005 idx=00000001 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0005 idx=00000002 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0005 idx=ffffffff hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0007 idx=00000000 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0007 idx=00000001 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0007 idx=00000002 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0007 idx=ffffffff hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0008 idx=00000000 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0008 idx=00000001 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0008 idx=00000002 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0008 idx=ffffffff hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=000b idx=00000000 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=000b idx=00000001 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=000b idx=00000002 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=000b idx=ffffffff hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=000c idx=00000000 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=000c idx=00000001 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=000c idx=00000002 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=000c idx=ffffffff hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0011 idx=00000000 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0011 idx=00000001 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0011 idx=00000002 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0011 idx=ffffffff hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0014 idx=00000000 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0014 idx=00000001 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0014 idx=00000002 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=0014 idx=ffffffff hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=000d idx=00000000 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=000d idx=00000001 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=000d idx=00000002 hr=80070057 ret 00000000
+VariantGetInt32Elem: arr2 src=000d idx=ffffffff hr=80070057 ret 00000000
+VariantGetInt32Elem: scalar src=0000 idx=00000000 hr=80070057 ret 00000000
+VariantGetInt32Elem: scalar src=0000 idx=00000001 hr=80070057 ret 00000000
+VariantGetInt32Elem: scalar src=0001 idx=00000000 hr=80070057 ret 00000000
+VariantGetInt32Elem: scalar src=0001 idx=00000001 hr=80070057 ret 00000000
+VariantGetInt32Elem: scalar src=0003 idx=00000000 hr=00000000 ret 00000001
+VariantGetInt32Elem: scalar src=0003 idx=00000001 hr=80070057 ret 00000000
+VariantGetInt32Elem: scalar src=0005 idx=00000000 hr=80070057 ret 00000000
+VariantGetInt32Elem: scalar src=0005 idx=00000001 hr=80070057 ret 00000000
+VariantGetInt32Elem: scalar src=0008 idx=00000000 hr=80070057 ret 00000000
+VariantGetInt32Elem: scalar src=0008 idx=00000001 hr=80070057 ret 00000000
+VariantGetInt32Elem: scalar src=000b idx=00000000 hr=80070057 ret 00000000
+VariantGetInt32Elem: scalar src=000b idx=00000001 hr=80070057 ret 00000000
+VariantGetInt32Elem: scalar src=000c idx=00000000 hr=80070057 ret 00000000
+VariantGetInt32Elem: scalar src=000c idx=00000001 hr=80070057 ret 00000000
+InitVariantFromUInt32Array: count=0 hr=00000000 vt=2013 dims=1 et=0013 lb=0 ub=-1
+InitVariantFromUInt32Array: count=1 hr=00000000 vt=2013 dims=1 et=0013 lb=0 ub=0 elems 00000000
+InitVariantFromUInt32Array: count=2 hr=00000000 vt=2013 dims=1 et=0013 lb=0 ub=1 elems 00000000 00000001
+InitVariantFromUInt32Array: count=1000 hr=00000000 vt=2013 dims=1 et=0013 lb=0 ub=999 elems 00000000 00000001 ffffffff 80000000 ...
+InitVariantFromUInt32Array: null-buffer count=0 hr=00000000 vt=2013 dims=1 et=0013 lb=0 ub=-1
+VariantToUInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToUInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToUInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToUInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToUInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToUInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToUInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToUInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToUInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToUInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToUInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToUInt32Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToUInt32Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToUInt32Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToUInt32Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToUInt32Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToUInt32Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToUInt32Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToUInt32Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToUInt32Array: scalar-family crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+VariantToUInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt32ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt32ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToUInt32ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToUInt32ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToUInt32ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToUInt32ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToUInt32ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToUInt32ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToUInt32ArrayAlloc: scalar-family hr=80070057 cnt=00000000 array=null
+VariantGetUInt32Elem: arr2 src=0000 idx=00000000 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0000 idx=00000001 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0000 idx=00000002 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0000 idx=ffffffff hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0001 idx=00000000 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0001 idx=00000001 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0001 idx=00000002 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0001 idx=ffffffff hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0002 idx=00000000 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0002 idx=00000001 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0002 idx=00000002 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0002 idx=ffffffff hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0003 idx=00000000 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0003 idx=00000001 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0003 idx=00000002 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0003 idx=ffffffff hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0005 idx=00000000 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0005 idx=00000001 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0005 idx=00000002 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0005 idx=ffffffff hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0007 idx=00000000 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0007 idx=00000001 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0007 idx=00000002 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0007 idx=ffffffff hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0008 idx=00000000 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0008 idx=00000001 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0008 idx=00000002 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0008 idx=ffffffff hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=000b idx=00000000 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=000b idx=00000001 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=000b idx=00000002 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=000b idx=ffffffff hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=000c idx=00000000 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=000c idx=00000001 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=000c idx=00000002 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=000c idx=ffffffff hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0011 idx=00000000 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0011 idx=00000001 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0011 idx=00000002 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0011 idx=ffffffff hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0014 idx=00000000 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0014 idx=00000001 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0014 idx=00000002 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=0014 idx=ffffffff hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=000d idx=00000000 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=000d idx=00000001 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=000d idx=00000002 hr=80070057 ret 00000000
+VariantGetUInt32Elem: arr2 src=000d idx=ffffffff hr=80070057 ret 00000000
+VariantGetUInt32Elem: scalar src=0000 idx=00000000 hr=80070057 ret 00000000
+VariantGetUInt32Elem: scalar src=0000 idx=00000001 hr=80070057 ret 00000000
+VariantGetUInt32Elem: scalar src=0001 idx=00000000 hr=80070057 ret 00000000
+VariantGetUInt32Elem: scalar src=0001 idx=00000001 hr=80070057 ret 00000000
+VariantGetUInt32Elem: scalar src=0003 idx=00000000 hr=80070057 ret 00000000
+VariantGetUInt32Elem: scalar src=0003 idx=00000001 hr=80070057 ret 00000000
+VariantGetUInt32Elem: scalar src=0005 idx=00000000 hr=80070057 ret 00000000
+VariantGetUInt32Elem: scalar src=0005 idx=00000001 hr=80070057 ret 00000000
+VariantGetUInt32Elem: scalar src=0008 idx=00000000 hr=80070057 ret 00000000
+VariantGetUInt32Elem: scalar src=0008 idx=00000001 hr=80070057 ret 00000000
+VariantGetUInt32Elem: scalar src=000b idx=00000000 hr=80070057 ret 00000000
+VariantGetUInt32Elem: scalar src=000b idx=00000001 hr=80070057 ret 00000000
+VariantGetUInt32Elem: scalar src=000c idx=00000000 hr=80070057 ret 00000000
+VariantGetUInt32Elem: scalar src=000c idx=00000001 hr=80070057 ret 00000000
+InitVariantFromInt64Array: count=0 hr=00000000 vt=2014 dims=1 et=0014 lb=0 ub=-1
+InitVariantFromInt64Array: count=1 hr=00000000 vt=2014 dims=1 et=0014 lb=0 ub=0 elems 0000000000000000
+InitVariantFromInt64Array: count=2 hr=00000000 vt=2014 dims=1 et=0014 lb=0 ub=1 elems 0000000000000000 0000000000000001
+InitVariantFromInt64Array: count=1000 hr=00000000 vt=2014 dims=1 et=0014 lb=0 ub=999 elems 0000000000000000 0000000000000001 ffffffffffffffff 8000000000000000 ...
+InitVariantFromInt64Array: null-buffer count=0 hr=00000000 vt=2014 dims=1 et=0014 lb=0 ub=-1
+VariantToInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: arr2 crg=8 hr=00000000 cnt=00000002 cells 0000000000000001 0000000000000002 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: arr2-sweep crg=0 hr=80028016 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: arr2-sweep crg=1 hr=80028016 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: arr2-sweep crg=2 hr=00000000 cnt=00000002 cells 0000000000000001 0000000000000002 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: arr2-sweep crg=3 hr=00000000 cnt=00000002 cells 0000000000000001 0000000000000002 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: arr0 crg=0 hr=00000000 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: arr0 crg=8 hr=00000000 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64Array: scalar-family crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt64ArrayAlloc: arr2 hr=00000000 cnt=00000002 cells 0000000000000001 0000000000000002
+VariantToInt64ArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells 0000000000000001 0000000000000002
+VariantToInt64ArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells 0000000000000001 0000000000000002
+VariantToInt64ArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells 0000000000000001 0000000000000002
+VariantToInt64ArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells 0000000000000001 0000000000000002
+VariantToInt64ArrayAlloc: arr0 hr=00000000 cnt=00000000 cells
+VariantToInt64ArrayAlloc: arr0 hr=00000000 cnt=00000000 cells
+VariantToInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToInt64ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToInt64ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToInt64ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToInt64ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToInt64ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToInt64ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToInt64ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToInt64ArrayAlloc: scalar-family hr=80070057 cnt=00000000 array=null
+VariantGetInt64Elem: arr2 src=0000 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0000 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0000 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0000 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0001 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0001 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0001 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0001 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0002 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0002 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0002 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0002 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0003 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0003 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0003 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0003 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0005 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0005 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0005 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0005 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0007 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0007 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0007 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0007 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0008 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0008 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0008 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0008 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=000b idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=000b idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=000b idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=000b idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=000c idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=000c idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=000c idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=000c idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0011 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0011 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0011 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0011 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0014 idx=00000000 hr=00000000 ret 0000000000000001
+VariantGetInt64Elem: arr2 src=0014 idx=00000001 hr=00000000 ret 0000000000000002
+VariantGetInt64Elem: arr2 src=0014 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=0014 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=000d idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=000d idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=000d idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: arr2 src=000d idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: scalar src=0000 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: scalar src=0000 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: scalar src=0001 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: scalar src=0001 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: scalar src=0003 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: scalar src=0003 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: scalar src=0005 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: scalar src=0005 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: scalar src=0008 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: scalar src=0008 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: scalar src=000b idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: scalar src=000b idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: scalar src=000c idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetInt64Elem: scalar src=000c idx=00000001 hr=80070057 ret 0000000000000000
+InitVariantFromUInt64Array: count=0 hr=00000000 vt=2015 dims=1 et=0015 lb=0 ub=-1
+InitVariantFromUInt64Array: count=1 hr=00000000 vt=2015 dims=1 et=0015 lb=0 ub=0 elems 0000000000000000
+InitVariantFromUInt64Array: count=2 hr=00000000 vt=2015 dims=1 et=0015 lb=0 ub=1 elems 0000000000000000 0000000000000001
+InitVariantFromUInt64Array: count=1000 hr=00000000 vt=2015 dims=1 et=0015 lb=0 ub=999 elems 0000000000000000 0000000000000001 ffffffffffffffff 8000000000000000 ...
+InitVariantFromUInt64Array: null-buffer count=0 hr=00000000 vt=2015 dims=1 et=0015 lb=0 ub=-1
+VariantToUInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToUInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToUInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToUInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToUInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToUInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToUInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToUInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToUInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToUInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToUInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToUInt64Array: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToUInt64Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToUInt64Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToUInt64Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToUInt64Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToUInt64Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToUInt64Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToUInt64Array: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToUInt64Array: scalar-family crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToUInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt64ArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToUInt64ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToUInt64ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToUInt64ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToUInt64ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToUInt64ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToUInt64ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToUInt64ArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToUInt64ArrayAlloc: scalar-family hr=80070057 cnt=00000000 array=null
+VariantGetUInt64Elem: arr2 src=0000 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0000 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0000 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0000 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0001 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0001 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0001 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0001 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0002 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0002 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0002 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0002 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0003 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0003 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0003 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0003 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0005 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0005 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0005 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0005 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0007 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0007 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0007 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0007 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0008 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0008 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0008 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0008 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=000b idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=000b idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=000b idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=000b idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=000c idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=000c idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=000c idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=000c idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0011 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0011 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0011 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0011 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0014 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0014 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0014 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=0014 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=000d idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=000d idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=000d idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: arr2 src=000d idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: scalar src=0000 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: scalar src=0000 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: scalar src=0001 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: scalar src=0001 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: scalar src=0003 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: scalar src=0003 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: scalar src=0005 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: scalar src=0005 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: scalar src=0008 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: scalar src=0008 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: scalar src=000b idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: scalar src=000b idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: scalar src=000c idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetUInt64Elem: scalar src=000c idx=00000001 hr=80070057 ret 0000000000000000
+InitVariantFromDoubleArray: count=0 hr=00000000 vt=2005 dims=1 et=0005 lb=0 ub=-1
+InitVariantFromDoubleArray: count=1 hr=00000000 vt=2005 dims=1 et=0005 lb=0 ub=0 elems 0000000000000000
+InitVariantFromDoubleArray: count=2 hr=00000000 vt=2005 dims=1 et=0005 lb=0 ub=1 elems 0000000000000000 bff8000000000000
+InitVariantFromDoubleArray: count=1000 hr=00000000 vt=2005 dims=1 et=0005 lb=0 ub=999 elems 0000000000000000 bff8000000000000 4002000000000000 7e37e43c8800759c ...
+InitVariantFromDoubleArray: null-buffer count=0 hr=00000000 vt=2005 dims=1 et=0005 lb=0 ub=-1
+VariantToDoubleArray: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: arr2 crg=8 hr=00000000 cnt=00000002 cells 0000000000000001 0000000000000002 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: arr2-sweep crg=0 hr=80028016 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: arr2-sweep crg=1 hr=80028016 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: arr2-sweep crg=2 hr=00000000 cnt=00000002 cells 0000000000000001 0000000000000002 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: arr2-sweep crg=3 hr=00000000 cnt=00000002 cells 0000000000000001 0000000000000002 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: arr0 crg=0 hr=00000000 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: arr0 crg=8 hr=00000000 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: arr2 crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: scalar crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArray: scalar-family crg=8 hr=80070057 cnt=00000000 cells 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a 5a5a5a5a5a5a5a5a
+VariantToDoubleArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToDoubleArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToDoubleArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToDoubleArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToDoubleArrayAlloc: arr2 hr=00000000 cnt=00000002 cells 0000000000000001 0000000000000002
+VariantToDoubleArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells 0000000000000001 0000000000000002
+VariantToDoubleArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells 0000000000000001 0000000000000002
+VariantToDoubleArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells 0000000000000001 0000000000000002
+VariantToDoubleArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells 0000000000000001 0000000000000002
+VariantToDoubleArrayAlloc: arr0 hr=00000000 cnt=00000000 cells
+VariantToDoubleArrayAlloc: arr0 hr=00000000 cnt=00000000 cells
+VariantToDoubleArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToDoubleArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToDoubleArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToDoubleArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToDoubleArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToDoubleArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToDoubleArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToDoubleArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToDoubleArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToDoubleArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToDoubleArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToDoubleArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToDoubleArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToDoubleArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToDoubleArrayAlloc: scalar-family hr=80070057 cnt=00000000 array=null
+VariantGetDoubleElem: arr2 src=0000 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0000 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0000 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0000 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0001 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0001 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0001 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0001 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0002 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0002 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0002 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0002 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0003 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0003 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0003 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0003 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0005 idx=00000000 hr=00000000 ret 0000000000000001
+VariantGetDoubleElem: arr2 src=0005 idx=00000001 hr=00000000 ret 0000000000000002
+VariantGetDoubleElem: arr2 src=0005 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0005 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0007 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0007 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0007 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0007 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0008 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0008 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0008 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0008 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=000b idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=000b idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=000b idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=000b idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=000c idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=000c idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=000c idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=000c idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0011 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0011 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0011 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0011 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0014 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0014 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0014 idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=0014 idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=000d idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=000d idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=000d idx=00000002 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: arr2 src=000d idx=ffffffff hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: scalar src=0000 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: scalar src=0000 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: scalar src=0001 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: scalar src=0001 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: scalar src=0003 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: scalar src=0003 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: scalar src=0005 idx=00000000 hr=00000000 ret 3ff0000000000000
+VariantGetDoubleElem: scalar src=0005 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: scalar src=0008 idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: scalar src=0008 idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: scalar src=000b idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: scalar src=000b idx=00000001 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: scalar src=000c idx=00000000 hr=80070057 ret 0000000000000000
+VariantGetDoubleElem: scalar src=000c idx=00000001 hr=80070057 ret 0000000000000000
+InitVariantFromStringArray: count=0 hr=00000000 vt=2008 dims=1 et=0008 lb=0 ub=-1
+InitVariantFromStringArray: count=1 hr=00000000 vt=2008 dims=1 et=0008 lb=0 ub=0 elems "12"
+InitVariantFromStringArray: count=2 hr=00000000 vt=2008 dims=1 et=0008 lb=0 ub=1 elems "12" "x"
+InitVariantFromStringArray: count=1000 hr=00000000 vt=2008 dims=1 et=0008 lb=0 ub=999 elems "12" "x" "" "-3" ...
+InitVariantFromStringArray: null-buffer count=0 hr=00000000 vt=2008 dims=1 et=0008 lb=0 ub=-1
+InitVariantFromStringArray: null-element count=2 hr=00000000 vt=2008 dims=1 et=0008 lb=0 ub=1 elems "" "x"
+VariantToStringArray: arr2 crg=8 hr=80070057 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArray: arr2 crg=8 hr=80070057 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArray: arr2 crg=8 hr=80070057 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArray: arr2 crg=8 hr=80070057 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArray: arr2 crg=8 hr=80070057 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArray: arr2 crg=8 hr=80070057 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArray: arr2 crg=8 hr=00000000 cnt=00000002 cells "12" "x" "" "" "" "" "" ""
+VariantToStringArray: arr2-sweep crg=0 hr=80028016 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArray: arr2-sweep crg=1 hr=80028016 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArray: arr2-sweep crg=2 hr=00000000 cnt=00000002 cells "12" "x" "" "" "" "" "" ""
+VariantToStringArray: arr2-sweep crg=3 hr=00000000 cnt=00000002 cells "12" "x" "" "" "" "" "" ""
+VariantToStringArray: arr0 crg=0 hr=00000000 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArray: arr0 crg=8 hr=00000000 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArray: arr2 crg=8 hr=80070057 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArray: arr2 crg=8 hr=80070057 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArray: arr2 crg=8 hr=80070057 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArray: arr2 crg=8 hr=80070057 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArray: arr2 crg=8 hr=80070057 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArray: scalar crg=8 hr=80070057 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArray: scalar crg=8 hr=80070057 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArray: scalar crg=8 hr=80070057 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArray: scalar crg=8 hr=80070057 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArray: scalar crg=8 hr=80070057 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArray: scalar crg=8 hr=80070057 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArray: scalar crg=8 hr=80070057 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArray: scalar-family crg=8 hr=80070057 cnt=00000000 cells "" "" "" "" "" "" "" ""
+VariantToStringArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToStringArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToStringArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToStringArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToStringArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToStringArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToStringArrayAlloc: arr2 hr=00000000 cnt=00000002 cells "12" "x"
+VariantToStringArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells "12" "x"
+VariantToStringArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells "12" "x"
+VariantToStringArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells "12" "x"
+VariantToStringArrayAlloc: arr2-sweep hr=00000000 cnt=00000002 cells "12" "x"
+VariantToStringArrayAlloc: arr0 hr=00000000 cnt=00000000 cells
+VariantToStringArrayAlloc: arr0 hr=00000000 cnt=00000000 cells
+VariantToStringArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToStringArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToStringArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToStringArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToStringArrayAlloc: arr2 hr=80070057 cnt=00000000 array=null
+VariantToStringArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToStringArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToStringArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToStringArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToStringArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToStringArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToStringArrayAlloc: scalar hr=80070057 cnt=00000000 array=null
+VariantToStringArrayAlloc: scalar-family hr=80070057 cnt=00000000 array=null
+VariantGetStringElem: arr2 src=0000 idx=00000000 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0000 idx=00000001 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0000 idx=00000002 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0000 idx=ffffffff hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0001 idx=00000000 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0001 idx=00000001 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0001 idx=00000002 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0001 idx=ffffffff hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0002 idx=00000000 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0002 idx=00000001 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0002 idx=00000002 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0002 idx=ffffffff hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0003 idx=00000000 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0003 idx=00000001 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0003 idx=00000002 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0003 idx=ffffffff hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0005 idx=00000000 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0005 idx=00000001 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0005 idx=00000002 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0005 idx=ffffffff hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0007 idx=00000000 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0007 idx=00000001 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0007 idx=00000002 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0007 idx=ffffffff hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0008 idx=00000000 hr=00000000 ret="12"
+VariantGetStringElem: arr2 src=0008 idx=00000001 hr=00000000 ret="x"
+VariantGetStringElem: arr2 src=0008 idx=00000002 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0008 idx=ffffffff hr=80070057 ret=null
+VariantGetStringElem: arr2 src=000b idx=00000000 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=000b idx=00000001 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=000b idx=00000002 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=000b idx=ffffffff hr=80070057 ret=null
+VariantGetStringElem: arr2 src=000c idx=00000000 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=000c idx=00000001 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=000c idx=00000002 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=000c idx=ffffffff hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0011 idx=00000000 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0011 idx=00000001 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0011 idx=00000002 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0011 idx=ffffffff hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0014 idx=00000000 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0014 idx=00000001 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0014 idx=00000002 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=0014 idx=ffffffff hr=80070057 ret=null
+VariantGetStringElem: arr2 src=000d idx=00000000 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=000d idx=00000001 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=000d idx=00000002 hr=80070057 ret=null
+VariantGetStringElem: arr2 src=000d idx=ffffffff hr=80070057 ret=null
+VariantGetStringElem: scalar src=0000 idx=00000000 hr=80070057 ret=null
+VariantGetStringElem: scalar src=0000 idx=00000001 hr=80070057 ret=null
+VariantGetStringElem: scalar src=0001 idx=00000000 hr=80070057 ret=null
+VariantGetStringElem: scalar src=0001 idx=00000001 hr=80070057 ret=null
+VariantGetStringElem: scalar src=0003 idx=00000000 hr=80070057 ret=null
+VariantGetStringElem: scalar src=0003 idx=00000001 hr=80070057 ret=null
+VariantGetStringElem: scalar src=0005 idx=00000000 hr=80070057 ret=null
+VariantGetStringElem: scalar src=0005 idx=00000001 hr=80070057 ret=null
+VariantGetStringElem: scalar src=0008 idx=00000000 hr=00000000 ret="12"
+VariantGetStringElem: scalar src=0008 idx=00000001 hr=80070057 ret=null
+VariantGetStringElem: scalar src=000b idx=00000000 hr=80070057 ret=null
+VariantGetStringElem: scalar src=000b idx=00000001 hr=80070057 ret=null
+VariantGetStringElem: scalar src=000c idx=00000000 hr=80070057 ret=null
+VariantGetStringElem: scalar src=000c idx=00000001 hr=80070057 ret=null
+InitVariantFromFileTimeArray: count=0 hr=00000000 vt=2007 dims=1 et=0007 lb=0 ub=-1
+InitVariantFromFileTimeArray: count=1 hr=00000000 vt=2007 dims=1 et=0007 lb=0 ub=0 elems 0000000000000000
+InitVariantFromFileTimeArray: count=2 hr=00000000 vt=2007 dims=1 et=0007 lb=0 ub=1 elems 0000000000000000 c0faa95000000000
+InitVariantFromFileTimeArray: count=1000 hr=80004005 vt=0000
+InitVariantFromFileTimeArray: null-buffer count=0 hr=00000000 vt=2007 dims=1 et=0007 lb=0 ub=-1
+InitPropVariantFromPropVariantVectorElem: vector2 et=000b idx=00000000 hr=00000000 vt=000b val=0001
+InitPropVariantFromPropVariantVectorElem: vector2 et=000b idx=00000001 hr=00000000 vt=000b val=0002
+InitPropVariantFromPropVariantVectorElem: vector2 et=000b idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=000b idx=ffffffff hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=0002 idx=00000000 hr=00000000 vt=0002 val=0001
+InitPropVariantFromPropVariantVectorElem: vector2 et=0002 idx=00000001 hr=00000000 vt=0002 val=0002
+InitPropVariantFromPropVariantVectorElem: vector2 et=0002 idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=0002 idx=ffffffff hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=0012 idx=00000000 hr=00000000 vt=0012 val=0001
+InitPropVariantFromPropVariantVectorElem: vector2 et=0012 idx=00000001 hr=00000000 vt=0012 val=0002
+InitPropVariantFromPropVariantVectorElem: vector2 et=0012 idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=0012 idx=ffffffff hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=0003 idx=00000000 hr=00000000 vt=0003 val=00000001
+InitPropVariantFromPropVariantVectorElem: vector2 et=0003 idx=00000001 hr=00000000 vt=0003 val=00000002
+InitPropVariantFromPropVariantVectorElem: vector2 et=0003 idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=0003 idx=ffffffff hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=0013 idx=00000000 hr=00000000 vt=0013 val=00000001
+InitPropVariantFromPropVariantVectorElem: vector2 et=0013 idx=00000001 hr=00000000 vt=0013 val=00000002
+InitPropVariantFromPropVariantVectorElem: vector2 et=0013 idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=0013 idx=ffffffff hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=0014 idx=00000000 hr=00000000 vt=0014 val=0000000000000001
+InitPropVariantFromPropVariantVectorElem: vector2 et=0014 idx=00000001 hr=00000000 vt=0014 val=0000000000000002
+InitPropVariantFromPropVariantVectorElem: vector2 et=0014 idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=0014 idx=ffffffff hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=0015 idx=00000000 hr=00000000 vt=0015 val=0000000000000001
+InitPropVariantFromPropVariantVectorElem: vector2 et=0015 idx=00000001 hr=00000000 vt=0015 val=0000000000000002
+InitPropVariantFromPropVariantVectorElem: vector2 et=0015 idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=0015 idx=ffffffff hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=0005 idx=00000000 hr=00000000 vt=0005 bits=0000000000000001
+InitPropVariantFromPropVariantVectorElem: vector2 et=0005 idx=00000001 hr=00000000 vt=0005 bits=0000000000000002
+InitPropVariantFromPropVariantVectorElem: vector2 et=0005 idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=0005 idx=ffffffff hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=0007 idx=00000000 hr=00000000 vt=0007 bits=0000000000000001
+InitPropVariantFromPropVariantVectorElem: vector2 et=0007 idx=00000001 hr=00000000 vt=0007 bits=0000000000000002
+InitPropVariantFromPropVariantVectorElem: vector2 et=0007 idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=0007 idx=ffffffff hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=0008 idx=00000000 hr=00000000 vt=001f "12"
+InitPropVariantFromPropVariantVectorElem: vector2 et=0008 idx=00000001 hr=00000000 vt=001f "x"
+InitPropVariantFromPropVariantVectorElem: vector2 et=0008 idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=0008 idx=ffffffff hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=001f idx=00000000 hr=00000000 vt=001f "12"
+InitPropVariantFromPropVariantVectorElem: vector2 et=001f idx=00000001 hr=00000000 vt=001f "x"
+InitPropVariantFromPropVariantVectorElem: vector2 et=001f idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=001f idx=ffffffff hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=0040 idx=00000000 hr=00000000 vt=0040 bits=0000000000000001
+InitPropVariantFromPropVariantVectorElem: vector2 et=0040 idx=00000001 hr=00000000 vt=0040 bits=0000000000000002
+InitPropVariantFromPropVariantVectorElem: vector2 et=0040 idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector2 et=0040 idx=ffffffff hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: scalar vt=000b idx=00000000 hr=00000000 vt=000b val=0001
+InitPropVariantFromPropVariantVectorElem: scalar vt=000b idx=00000001 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: scalar vt=0002 idx=00000000 hr=00000000 vt=0002 val=0001
+InitPropVariantFromPropVariantVectorElem: scalar vt=0002 idx=00000001 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: scalar vt=0012 idx=00000000 hr=00000000 vt=0012 val=0001
+InitPropVariantFromPropVariantVectorElem: scalar vt=0012 idx=00000001 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: scalar vt=0003 idx=00000000 hr=00000000 vt=0003 val=00000001
+InitPropVariantFromPropVariantVectorElem: scalar vt=0003 idx=00000001 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: scalar vt=0013 idx=00000000 hr=00000000 vt=0013 val=00000001
+InitPropVariantFromPropVariantVectorElem: scalar vt=0013 idx=00000001 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: scalar vt=0014 idx=00000000 hr=00000000 vt=0014 val=0000000000000001
+InitPropVariantFromPropVariantVectorElem: scalar vt=0014 idx=00000001 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: scalar vt=0015 idx=00000000 hr=00000000 vt=0015 val=0000000000000001
+InitPropVariantFromPropVariantVectorElem: scalar vt=0015 idx=00000001 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: scalar vt=0005 idx=00000000 hr=00000000 vt=0005 bits=3ff0000000000000
+InitPropVariantFromPropVariantVectorElem: scalar vt=0005 idx=00000001 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: scalar vt=0007 idx=00000000 hr=00000000 vt=0007 bits=3ff0000000000000
+InitPropVariantFromPropVariantVectorElem: scalar vt=0007 idx=00000001 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: scalar vt=0008 idx=00000000 hr=00000000 vt=001f "12"
+InitPropVariantFromPropVariantVectorElem: scalar vt=0008 idx=00000001 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: scalar vt=001f idx=00000000 hr=00000000 vt=001f "12"
+InitPropVariantFromPropVariantVectorElem: scalar vt=001f idx=00000001 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: scalar vt=0040 idx=00000000 hr=00000000 vt=0040 bits=0000000000000001
+InitPropVariantFromPropVariantVectorElem: scalar vt=0040 idx=00000001 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: array2 src=0000 idx=00000000 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: array2 src=0000 idx=00000001 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: array2 src=0000 idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: array2 src=0001 idx=00000000 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: array2 src=0001 idx=00000001 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: array2 src=0001 idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: array2 src=0002 idx=00000000 hr=00000000 vt=0002 val=0001
+InitPropVariantFromPropVariantVectorElem: array2 src=0002 idx=00000001 hr=00000000 vt=0002 val=0002
+InitPropVariantFromPropVariantVectorElem: array2 src=0002 idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: array2 src=0003 idx=00000000 hr=00000000 vt=0003 val=00000001
+InitPropVariantFromPropVariantVectorElem: array2 src=0003 idx=00000001 hr=00000000 vt=0003 val=00000002
+InitPropVariantFromPropVariantVectorElem: array2 src=0003 idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: array2 src=0005 idx=00000000 hr=00000000 vt=0005 bits=0000000000000001
+InitPropVariantFromPropVariantVectorElem: array2 src=0005 idx=00000001 hr=00000000 vt=0005 bits=0000000000000002
+InitPropVariantFromPropVariantVectorElem: array2 src=0005 idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: array2 src=0007 idx=00000000 hr=00000000 vt=0007 bits=0000000000000001
+InitPropVariantFromPropVariantVectorElem: array2 src=0007 idx=00000001 hr=00000000 vt=0007 bits=0000000000000002
+InitPropVariantFromPropVariantVectorElem: array2 src=0007 idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: array2 src=0008 idx=00000000 hr=00000000 vt=001f "12"
+InitPropVariantFromPropVariantVectorElem: array2 src=0008 idx=00000001 hr=00000000 vt=001f "x"
+InitPropVariantFromPropVariantVectorElem: array2 src=0008 idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: array2 src=000b idx=00000000 hr=00000000 vt=000b val=0001
+InitPropVariantFromPropVariantVectorElem: array2 src=000b idx=00000001 hr=00000000 vt=000b val=0002
+InitPropVariantFromPropVariantVectorElem: array2 src=000b idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: array2 src=000c idx=00000000 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: array2 src=000c idx=00000001 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: array2 src=000c idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: array2 src=0011 idx=00000000 hr=00000000 vt=0011 val=0000000000000001
+InitPropVariantFromPropVariantVectorElem: array2 src=0011 idx=00000001 hr=00000000 vt=0011 val=0000000000000002
+InitPropVariantFromPropVariantVectorElem: array2 src=0011 idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: array2 src=0014 idx=00000000 hr=00000000 vt=0014 val=0000000000000001
+InitPropVariantFromPropVariantVectorElem: array2 src=0014 idx=00000001 hr=00000000 vt=0014 val=0000000000000002
+InitPropVariantFromPropVariantVectorElem: array2 src=0014 idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: array2 src=000d idx=00000000 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: array2 src=000d idx=00000001 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: array2 src=000d idx=00000002 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: vector0 et=0003 idx=00000000 hr=80070057 vt=0000
+InitPropVariantVectorFromPropVariant: scalar vt=0002 hr=00000000 vt=1002 count=1 elems 0001
+InitPropVariantVectorFromPropVariant: scalar vt=0012 hr=00000000 vt=1012 count=1 elems 0001
+InitPropVariantVectorFromPropVariant: scalar vt=0003 hr=00000000 vt=1003 count=1 elems 00000001
+InitPropVariantVectorFromPropVariant: scalar vt=0013 hr=00000000 vt=1013 count=1 elems 00000001
+InitPropVariantVectorFromPropVariant: scalar vt=0014 hr=00000000 vt=1014 count=1 elems 0000000000000001
+InitPropVariantVectorFromPropVariant: scalar vt=0015 hr=00000000 vt=1015 count=1 elems 0000000000000001
+InitPropVariantVectorFromPropVariant: scalar vt=0005 hr=00000000 vt=1005 count=1 elems 3ff0000000000000
+InitPropVariantVectorFromPropVariant: scalar vt=000b hr=00000000 vt=100b count=1 elems 0001
+InitPropVariantVectorFromPropVariant: scalar vt=0007 hr=00000000 vt=1007 count=1 elems 3ff0000000000000
+InitPropVariantVectorFromPropVariant: scalar vt=0040 hr=00000000 vt=1040 count=1 elems 0000000000000001
+InitPropVariantVectorFromPropVariant: scalar vt=0008 hr=00000000 vt=101f count=1 elems "12"
+InitPropVariantVectorFromPropVariant: scalar vt=001f hr=00000000 vt=101f count=1 elems "12"
+InitPropVariantVectorFromPropVariant: scalar vt=0000 hr=80004005 vt=0000
+InitPropVariantVectorFromPropVariant: scalar vt=0001 hr=80004005 vt=0000
+InitPropVariantVectorFromPropVariant: scalar vt=0010 hr=80004005 vt=0000
+InitPropVariantVectorFromPropVariant: scalar vt=0011 hr=80004005 vt=0000
+InitPropVariantVectorFromPropVariant: scalar vt=0004 hr=80004005 vt=0000
+InitPropVariantVectorFromPropVariant: scalar vt=0006 hr=80004005 vt=0000
+InitPropVariantVectorFromPropVariant: scalar vt=000a hr=80004005 vt=0000
+InitPropVariantVectorFromPropVariant: bstr-semicolons hr=00000000 vt=101f count=3 elems "1" "2" "3"
+InitPropVariantVectorFromPropVariant: lpwstr-semicolons hr=00000000 vt=101f count=2 elems "a" "b"
+InitPropVariantVectorFromPropVariant: lpwstr-empty hr=00000000 vt=101f count=0
+InitPropVariantVectorFromPropVariant: bstr-empty hr=00000000 vt=101f count=0
+InitPropVariantVectorFromPropVariant: vector2 et=0003 hr=80004005 vt=0000
+InitPropVariantVectorFromPropVariant: array2 src=0000 hr=80004005 vt=0000
+InitPropVariantVectorFromPropVariant: array2 src=0001 hr=80004005 vt=0000
+InitPropVariantVectorFromPropVariant: array2 src=0002 hr=80004005 vt=0000
+InitPropVariantVectorFromPropVariant: array2 src=0003 hr=80004005 vt=0000
+InitPropVariantVectorFromPropVariant: array2 src=0005 hr=80004005 vt=0000
+InitPropVariantVectorFromPropVariant: array2 src=0007 hr=80004005 vt=0000
+InitPropVariantVectorFromPropVariant: array2 src=0008 hr=80004005 vt=0000
+InitPropVariantVectorFromPropVariant: array2 src=000b hr=80004005 vt=0000
+InitPropVariantVectorFromPropVariant: array2 src=000c hr=80004005 vt=0000
+InitPropVariantVectorFromPropVariant: array2 src=0011 hr=80004005 vt=0000
+InitPropVariantVectorFromPropVariant: array2 src=0014 hr=80004005 vt=0000
+InitPropVariantVectorFromPropVariant: array2 src=000d hr=80004005 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=0000 idx=00000000 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=0000 idx=00000001 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=0000 idx=00000002 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=0000 idx=ffffffff hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=0001 idx=00000000 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=0001 idx=00000001 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=0001 idx=00000002 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=0001 idx=ffffffff hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=0002 idx=00000000 hr=00000000 vt=0002 val=0001
+InitVariantFromVariantArrayElem: arr2 src=0002 idx=00000001 hr=00000000 vt=0002 val=0002
+InitVariantFromVariantArrayElem: arr2 src=0002 idx=00000002 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=0002 idx=ffffffff hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=0003 idx=00000000 hr=00000000 vt=0003 val=00000001
+InitVariantFromVariantArrayElem: arr2 src=0003 idx=00000001 hr=00000000 vt=0003 val=00000002
+InitVariantFromVariantArrayElem: arr2 src=0003 idx=00000002 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=0003 idx=ffffffff hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=0005 idx=00000000 hr=00000000 vt=0005 bits=0000000000000001
+InitVariantFromVariantArrayElem: arr2 src=0005 idx=00000001 hr=00000000 vt=0005 bits=0000000000000002
+InitVariantFromVariantArrayElem: arr2 src=0005 idx=00000002 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=0005 idx=ffffffff hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=0007 idx=00000000 hr=00000000 vt=0007 bits=0000000000000001
+InitVariantFromVariantArrayElem: arr2 src=0007 idx=00000001 hr=00000000 vt=0007 bits=0000000000000002
+InitVariantFromVariantArrayElem: arr2 src=0007 idx=00000002 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=0007 idx=ffffffff hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=0008 idx=00000000 hr=00000000 vt=0008 "12"
+InitVariantFromVariantArrayElem: arr2 src=0008 idx=00000001 hr=00000000 vt=0008 "x"
+InitVariantFromVariantArrayElem: arr2 src=0008 idx=00000002 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=0008 idx=ffffffff hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=000b idx=00000000 hr=00000000 vt=000b val=0001
+InitVariantFromVariantArrayElem: arr2 src=000b idx=00000001 hr=00000000 vt=000b val=0002
+InitVariantFromVariantArrayElem: arr2 src=000b idx=00000002 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=000b idx=ffffffff hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=000c idx=00000000 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=000c idx=00000001 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=000c idx=00000002 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=000c idx=ffffffff hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=0011 idx=00000000 hr=00000000 vt=0011 val=0000000000000001
+InitVariantFromVariantArrayElem: arr2 src=0011 idx=00000001 hr=00000000 vt=0011 val=0000000000000002
+InitVariantFromVariantArrayElem: arr2 src=0011 idx=00000002 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=0011 idx=ffffffff hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=0014 idx=00000000 hr=00000000 vt=0014 val=0000000000000001
+InitVariantFromVariantArrayElem: arr2 src=0014 idx=00000001 hr=00000000 vt=0014 val=0000000000000002
+InitVariantFromVariantArrayElem: arr2 src=0014 idx=00000002 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=0014 idx=ffffffff hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=000d idx=00000000 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=000d idx=00000001 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=000d idx=00000002 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: arr2 src=000d idx=ffffffff hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: scalar vt=0000 idx=00000000 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: scalar vt=0000 idx=00000001 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: scalar vt=0001 idx=00000000 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: scalar vt=0001 idx=00000001 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: scalar vt=0003 idx=00000000 hr=00000000 vt=0003 val=00000001
+InitVariantFromVariantArrayElem: scalar vt=0003 idx=00000001 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: scalar vt=0005 idx=00000000 hr=00000000 vt=0005 bits=3ff0000000000000
+InitVariantFromVariantArrayElem: scalar vt=0005 idx=00000001 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: scalar vt=0008 idx=00000000 hr=00000000 vt=0008 "12"
+InitVariantFromVariantArrayElem: scalar vt=0008 idx=00000001 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: scalar vt=000b idx=00000000 hr=00000000 vt=000b val=0001
+InitVariantFromVariantArrayElem: scalar vt=000b idx=00000001 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: scalar vt=000c idx=00000000 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: scalar vt=000c idx=00000001 hr=80070057 vt=0000
+InitPropVariantFromStrRet: wstr type=0 hr=00000000 vt=001f "wide text" after_type=0
+InitPropVariantFromStrRet: wstr-null type=0 hr=80004005 vt=0000 after_type=0
+InitPropVariantFromStrRet: wstr-empty type=0 hr=00000000 vt=001f "" after_type=0
+InitPropVariantFromStrRet: wstr-nopidl type=0 hr=00000000 vt=001f "no pidl" after_type=0
+InitPropVariantFromStrRet: offset4 type=1 hr=00000000 vt=001f "" after_type=1
+InitPropVariantFromStrRet: offset100 type=1 hr=00000000 vt=001f "" after_type=1
+InitPropVariantFromStrRet: offset200-empty type=1 hr=00000000 vt=001f "" after_type=1
+InitPropVariantFromStrRet: cstr type=2 hr=00000000 vt=001f "cstr text" after_type=2
+InitPropVariantFromStrRet: cstr-empty type=2 hr=00000000 vt=001f "" after_type=2
+InitPropVariantFromStrRet: cstr-259 type=2 hr=00000000 vt=001f "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" after_type=2
+InitPropVariantFromStrRet: cstr-nopidl type=2 hr=00000000 vt=001f "nopidl" after_type=2
+InitPropVariantFromStrRet: unknown-type type=3 hr=80004005 vt=0000 after_type=3
+InitPropVariantFromStrRet: unknown-type type=4 hr=80004005 vt=0000 after_type=4
+InitPropVariantFromStrRet: unknown-type type=5 hr=80004005 vt=0000 after_type=5
+InitPropVariantFromStrRet: unknown-type type=6 hr=80004005 vt=0000 after_type=6
+InitPropVariantFromStrRet: unknown-type type=7 hr=80004005 vt=0000 after_type=7
+InitPropVariantFromStrRet: unknown-type type=8 hr=80004005 vt=0000 after_type=8
+InitVariantFromStrRet: wstr type=0 hr=00000000 vt=0008 "wide text" after_type=2
+InitVariantFromStrRet: wstr-null type=0 hr=80004005 vt=0000 after_type=0
+InitVariantFromStrRet: wstr-empty type=0 hr=00000000 vt=0008 "" after_type=2
+InitVariantFromStrRet: wstr-nopidl type=0 hr=00000000 vt=0008 "no pidl" after_type=2
+InitVariantFromStrRet: offset4 type=1 hr=00000000 vt=0008 "" after_type=1
+InitVariantFromStrRet: offset100 type=1 hr=00000000 vt=0008 "" after_type=1
+InitVariantFromStrRet: offset200-empty type=1 hr=00000000 vt=0008 "" after_type=1
+InitVariantFromStrRet: cstr type=2 hr=00000000 vt=0008 "cstr text" after_type=2
+InitVariantFromStrRet: cstr-empty type=2 hr=00000000 vt=0008 "" after_type=2
+InitVariantFromStrRet: cstr-259 type=2 hr=00000000 vt=0008 "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" after_type=2
+InitVariantFromStrRet: cstr-nopidl type=2 hr=00000000 vt=0008 "nopidl" after_type=2
+InitVariantFromStrRet: unknown-type type=3 hr=80004005 vt=0000 after_type=3
+InitVariantFromStrRet: unknown-type type=4 hr=80004005 vt=0000 after_type=4
+InitVariantFromStrRet: unknown-type type=5 hr=80004005 vt=0000 after_type=5
+InitVariantFromStrRet: unknown-type type=6 hr=80004005 vt=0000 after_type=6
+InitVariantFromStrRet: unknown-type type=7 hr=80004005 vt=0000 after_type=7
+InitVariantFromStrRet: unknown-type type=8 hr=80004005 vt=0000 after_type=8
+InitPropVariantFromResource: id=00000000 hinst=module hr=00000000 err=deadbeef vt=001f len=4 first=007a last=006f
+InitPropVariantFromResource: id=00000001 hinst=module hr=00000000 err=deadbeef vt=001f len=3 first=006f last=0065
+InitPropVariantFromResource: id=00000002 hinst=module hr=00000000 err=deadbeef vt=001f len=0
+InitPropVariantFromResource: id=00000003 hinst=module hr=00000000 err=deadbeef vt=001f len=0
+InitPropVariantFromResource: id=0000000f hinst=module hr=00000000 err=deadbeef vt=001f len=0
+InitPropVariantFromResource: id=00000010 hinst=module hr=00000000 err=deadbeef vt=001f len=255 first=0061 last=0075
+InitPropVariantFromResource: id=00000011 hinst=module hr=00000000 err=deadbeef vt=001f len=0
+InitPropVariantFromResource: id=00000020 hinst=module hr=00000000 err=deadbeef vt=001f len=256 first=0061 last=0076
+InitPropVariantFromResource: id=00000030 hinst=module hr=00000000 err=deadbeef vt=001f len=259 first=0061 last=0079
+InitPropVariantFromResource: id=00000040 hinst=module hr=00000000 err=deadbeef vt=001f len=260 first=0061 last=007a
+InitPropVariantFromResource: id=00000050 hinst=module hr=00000000 err=deadbeef vt=001f len=1023 first=0061 last=0069
+InitPropVariantFromResource: id=00000060 hinst=module hr=00000000 err=deadbeef vt=001f len=1023 first=0061 last=0069
+InitPropVariantFromResource: id=00000070 hinst=module hr=00000000 err=deadbeef vt=001f len=1023 first=0061 last=0069
+InitPropVariantFromResource: id=0000ffff hinst=module hr=00000000 err=deadbeef vt=001f len=3 first=006d last=0078
+InitPropVariantFromResource: id=00010000 hinst=module hr=00000000 err=deadbeef vt=001f len=4 first=007a last=006f
+InitPropVariantFromResource: id=00010001 hinst=module hr=00000000 err=deadbeef vt=001f len=3 first=006f last=0065
+InitPropVariantFromResource: id=00000000 hinst=null hr=00000000 err=00000714 vt=001f len=0
+InitPropVariantFromResource: id=00000010 hinst=null hr=00000000 err=00000714 vt=001f len=0
+InitPropVariantFromResource: id=00000000 hinst=exe hr=00000000 err=00000714 vt=001f len=0
+InitPropVariantFromResource: id=00000010 hinst=exe hr=00000000 err=00000714 vt=001f len=0
+InitVariantFromResource: id=00000000 hinst=module hr=00000000 err=00000000 vt=0008 len=4 first=007a last=006f
+InitVariantFromResource: id=00000001 hinst=module hr=00000000 err=00000000 vt=0008 len=3 first=006f last=0065
+InitVariantFromResource: id=00000002 hinst=module hr=00000000 err=00000000 vt=0008 len=0
+InitVariantFromResource: id=00000003 hinst=module hr=00000000 err=00000000 vt=0008 len=0
+InitVariantFromResource: id=0000000f hinst=module hr=00000000 err=00000000 vt=0008 len=0
+InitVariantFromResource: id=00000010 hinst=module hr=00000000 err=00000000 vt=0008 len=255 first=0061 last=0075
+InitVariantFromResource: id=00000011 hinst=module hr=00000000 err=00000000 vt=0008 len=0
+InitVariantFromResource: id=00000020 hinst=module hr=00000000 err=00000000 vt=0008 len=256 first=0061 last=0076
+InitVariantFromResource: id=00000030 hinst=module hr=00000000 err=00000000 vt=0008 len=259 first=0061 last=0079
+InitVariantFromResource: id=00000040 hinst=module hr=00000000 err=00000000 vt=0008 len=260 first=0061 last=007a
+InitVariantFromResource: id=00000050 hinst=module hr=00000000 err=00000000 vt=0008 len=1023 first=0061 last=0069
+InitVariantFromResource: id=00000060 hinst=module hr=00000000 err=00000000 vt=0008 len=1024 first=0061 last=006a
+InitVariantFromResource: id=00000070 hinst=module hr=00000000 err=00000000 vt=0008 len=4096 first=0061 last=006e
+InitVariantFromResource: id=0000ffff hinst=module hr=00000000 err=00000000 vt=0008 len=3 first=006d last=0078
+InitVariantFromResource: id=00010000 hinst=module hr=80070716 err=00000716 vt=0000
+InitVariantFromResource: id=00010001 hinst=module hr=80070716 err=00000716 vt=0000
+InitVariantFromResource: id=00000000 hinst=null hr=80070714 err=00000714 vt=0000
+InitVariantFromResource: id=00000010 hinst=null hr=80070714 err=00000714 vt=0000
+InitVariantFromResource: id=00000000 hinst=exe hr=80070714 err=00000714 vt=0000
+InitVariantFromResource: id=00000010 hinst=exe hr=80070714 err=00000714 vt=0000
+ClearVariantArray: n=3 after: vt=0000 vt=0000 vt=0000
+ClearVariantArray: n=0 ok
+ClearVariantArray: null n=0 ok

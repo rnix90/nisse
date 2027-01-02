@@ -1,0 +1,33 @@
+SetupDiGetDeviceInterfacePropertyKeys: invalid set: FALSE err=6 required=3735928559
+SetupDiGetDeviceInterfacePropertyKeys: interface cbSize 0: FALSE err=87 required=3735928559
+SetupDiGetDeviceInterfacePropertyKeys: interface cbSize 1: FALSE err=87 required=3735928559
+SetupDiGetDeviceInterfacePropertyKeys: interface cbSize 31: FALSE err=87 required=3735928559
+SetupDiGetDeviceInterfacePropertyKeys: interface cbSize 33: FALSE err=87 required=3735928559
+SetupDiGetDeviceInterfacePropertyKeys: interface with zero_guid class: FALSE err=87 required=3735928559
+SetupDiGetDeviceInterfacePropertyKeys: count 0, NULL keys, required: FALSE err=122 required=3
+SetupDiGetDeviceInterfacePropertyKeys: count 1, NULL keys, required: FALSE err=1784 required=3735928559
+SetupDiGetDeviceInterfacePropertyKeys: count 1, keys, required: FALSE err=122 required=3
+SetupDiGetDeviceInterfacePropertyKeys: count 32, keys, required: TRUE required=3
+SetupDiGetDeviceInterfacePropertyKeys: count 32, keys, required key 0: key {026e516e-b814-414b-83cd-856d6fef4822} pid 3
+SetupDiGetDeviceInterfacePropertyKeys: count 32, keys, required key 1: key {78c34fc8-104a-4aca-9ea4-524d52996e57} pid 256
+SetupDiGetDeviceInterfacePropertyKeys: count 32, keys, required key 2: key {026e516e-b814-414b-83cd-856d6fef4822} pid 4
+SetupDiGetDeviceInterfacePropertyKeys: count 32, keys, no required: TRUE required=0
+SetupDiGetDeviceInterfacePropertyKeys: count 32, keys, no required key 0: key {026e516e-b814-414b-83cd-856d6fef4822} pid 3
+SetupDiGetDeviceInterfacePropertyKeys: count 32, keys, no required key 1: key {78c34fc8-104a-4aca-9ea4-524d52996e57} pid 256
+SetupDiGetDeviceInterfacePropertyKeys: count 32, keys, no required key 2: key {026e516e-b814-414b-83cd-856d6fef4822} pid 4
+SetupDiGetDeviceInterfacePropertyKeys: count 0, keys, required: FALSE err=122 required=3
+SetupDiGetDeviceInterfacePropertyKeys: flags 0 again: TRUE required=3
+SetupDiGetDeviceInterfacePropertyKeys: flags 0 again key 0: key {026e516e-b814-414b-83cd-856d6fef4822} pid 3
+SetupDiGetDeviceInterfacePropertyKeys: flags 0 again key 1: key {78c34fc8-104a-4aca-9ea4-524d52996e57} pid 256
+SetupDiGetDeviceInterfacePropertyKeys: flags 0 again key 2: key {026e516e-b814-414b-83cd-856d6fef4822} pid 4
+SetupDiGetDeviceInterfacePropertyKeys: after custom property set: TRUE required=4
+SetupDiGetDeviceInterfacePropertyKeys: after custom property set key 0: key {026e516e-b814-414b-83cd-856d6fef4822} pid 3
+SetupDiGetDeviceInterfacePropertyKeys: after custom property set key 1: key {78c34fc8-104a-4aca-9ea4-524d52996e57} pid 256
+SetupDiGetDeviceInterfacePropertyKeys: after custom property set key 2: key {026e516e-b814-414b-83cd-856d6fef4822} pid 4
+SetupDiGetDeviceInterfacePropertyKeys: after custom property set key 3: key {5a1c2b3d-1111-2222-3031-323334353637} pid 7
+SetupDiGetDeviceInterfacePropertyKeys: after custom property, no required: TRUE required=0
+SetupDiGetDeviceInterfacePropertyKeys: after custom property, no required key 0: key {026e516e-b814-414b-83cd-856d6fef4822} pid 3
+SetupDiGetDeviceInterfacePropertyKeys: after custom property, no required key 1: key {78c34fc8-104a-4aca-9ea4-524d52996e57} pid 256
+SetupDiGetDeviceInterfacePropertyKeys: after custom property, no required key 2: key {026e516e-b814-414b-83cd-856d6fef4822} pid 4
+SetupDiGetDeviceInterfacePropertyKeys: after custom property, no required key 3: key {5a1c2b3d-1111-2222-3031-323334353637} pid 7
+SetupDiGetDeviceInterfacePropertyKeys: removed interface: FALSE err=3758096933 required=3735928559

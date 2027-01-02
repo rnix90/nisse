@@ -1,0 +1,32 @@
+file mode 00000000: canWrite 0, write x hr 80030005 wrote 0, file "ABCDEFGH"
+file mode 00000001: canWrite 1, write x hr 00000000 wrote 1, file "xBCDEFGH"
+file mode 00000002: canWrite 1, write x hr 00000000 wrote 1, file "xBCDEFGH"
+file mode 00000003: canWrite 1, write x hr 00000000 wrote 1, file "xBCDEFGH"
+file mode 80000000: canWrite 1, write x hr 00000000 wrote 1, file "xBCDEFGH"
+file mode FFFFFFFF: canWrite 1, write x hr 00000000 wrote 1, file "xBCDEFGH"
+share A holder RW share RW: mode 0 hr 00000000
+share A holder RW share RW: mode 1 hr 80070020
+share B holder RW share R: mode 0 hr 00000000
+share B holder RW share R: mode 1 hr 80070020
+share C holder R share R: mode 0 hr 00000000
+share C holder R share R: mode 1 hr 80070020
+share D holder R share RW: mode 0 hr 00000000
+share D holder R share RW: mode 1 hr 00000000
+read-only attribute file mode 0: hr 00000000
+read-only attribute file mode 1: hr 80070005
+long path 259 plain (length 259): mode 0 hr 00000000
+long path 259 plain (length 259): mode 1 hr 00000000
+long path 260 plain (length 260): mode 0 hr 80070003
+long path 260 plain (length 260): mode 1 hr 80070003
+long path 300 plain (length 300): mode 0 hr 80070003
+long path 300 plain (length 300): mode 1 hr 80070003
+long path 300 prefixed (length 304): mode 0 hr 00000000
+long path 300 prefixed (length 304): mode 1 hr 00000000
+over stream STGM_READ: canWrite 0, write x hr 80030005 wrote 0
+over stream STGM_WRITE: canWrite 0, write x hr 00000000 wrote 1
+over stream STGM_READWRITE: canWrite 1, write x hr 00000000 wrote 1
+stat RW NONAME: hr 00000000 size 8 type 2 grfMode 00000022
+stat RW DEFAULT: hr 00000000 name null
+stat RO NONAME: hr 00000000 size 8 type 2 grfMode 00000000
+stat RO DEFAULT: hr 00000000 name set
+no COM thread: CreateRandomAccessStreamOverStream hr 00000000

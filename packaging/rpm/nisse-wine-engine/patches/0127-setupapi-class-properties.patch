@@ -1,0 +1,551 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: setupapi: The registry properties of device classes, and the keys of an interface.
+
+SetupDiGetClassRegistryProperty and SetupDiSetClassRegistryProperty in both forms, and SetupDiGetDeviceInterfacePropertyKeys with the order and errors of Windows. The selected driver and its install parameters are not there yet.
+
+Test: probes/gaps/r3_drvinst.c, probes/gaps/r3_drvinst_b.c, probes/gaps/r3_drvinst_c.c, with the answers of Windows.
+---
+diff --git a/dlls/setupapi/devinst.c b/dlls/setupapi/devinst.c
+index 60bfd6d..9d5251d 100644
+--- a/dlls/setupapi/devinst.c
++++ b/dlls/setupapi/devinst.c
+@@ -32,6 +32,7 @@
+ #include "winuser.h"
+ #include "winnls.h"
+ #include "winsvc.h"
++#include "sddl.h"
+ #include "setupapi.h"
+ #include "softpub.h"
+ #include "mscat.h"
+@@ -2710,19 +2711,49 @@ static DWORD get_device_reg_properties( HKEY base_key, DEVPROPKEY *buf, DWORD bu
+     return ls;
+ }
+ 
++/* Find an interface in the set by its pointer, without reading through it: a removed one is not listed */
++static struct device_iface *find_listed_device_iface(struct DeviceInfoSet *set, const struct device_iface *iface)
++{
++    struct device *device;
++    struct device_iface *cur;
++
++    LIST_FOR_EACH_ENTRY(device, &set->devices, struct device, entry)
++        LIST_FOR_EACH_ENTRY(cur, &device->interfaces, struct device_iface, entry)
++            if (cur == iface) return cur;
++    return NULL;
++}
++
+ BOOL WINAPI SetupDiGetDeviceInterfacePropertyKeys( HDEVINFO devinfo, SP_DEVICE_INTERFACE_DATA *iface_data,
+                                                    DEVPROPKEY *buf, DWORD buf_len, DWORD *req_len, DWORD flags )
+ {
+-    DEVPROPKEY default_props[] = { DEVPKEY_DeviceInterface_Enabled, DEVPKEY_DeviceInterface_ClassGuid,
+-                                   DEVPKEY_Device_InstanceId };
++    /* Built-in keys come first, the keys stored under "Properties" follow them.
++     * Windows also lists the container ID of a device that has been started; Wine gives devices none. */
++    DEVPROPKEY default_props[] = { DEVPKEY_DeviceInterface_Enabled, DEVPKEY_Device_InstanceId,
++                                   DEVPKEY_DeviceInterface_ClassGuid };
++    struct DeviceInfoSet *set;
+     struct device_iface *iface;
+-    DWORD ret, required = 0;
++    DWORD ret, reg_count = 0, required = 0, default_count = ARRAY_SIZE( default_props );
+ 
+     TRACE( "devinfo %p, iface_data %p, buf %p, buf_len %lu, req_len %p, flags %#lx\n", devinfo, iface_data, buf,
+            buf_len, req_len, flags );
+ 
+-    if (!(iface = get_device_iface( devinfo, iface_data )))
++    if (!(set = get_device_set( devinfo )))
++        return FALSE;
++    if (!iface_data || iface_data->cbSize != sizeof( *iface_data ) || !iface_data->Reserved)
++    {
++        SetLastError( ERROR_INVALID_PARAMETER );
++        return FALSE;
++    }
++    if (!(iface = find_listed_device_iface( set, (struct device_iface *)iface_data->Reserved )) || (iface->flags & SPINT_REMOVED))
++    {
++        SetLastError( ERROR_NO_SUCH_DEVICE_INTERFACE );
++        return FALSE;
++    }
++    if (!IsEqualGUID( &iface->class, &iface_data->InterfaceClassGuid ))
++    {
++        SetLastError( ERROR_INVALID_PARAMETER );
+         return FALSE;
++    }
+     if (flags)
+     {
+         SetLastError( ERROR_INVALID_FLAGS );
+@@ -2734,15 +2765,21 @@ BOOL WINAPI SetupDiGetDeviceInterfacePropertyKeys( HDEVINFO devinfo, SP_DEVICE_I
+         return FALSE;
+     }
+ 
+-    ret = get_device_reg_properties( iface->refstr_key, buf, buf_len, &required );
++    if (buf_len > default_count)
++        ret = get_device_reg_properties( iface->refstr_key, buf + default_count, buf_len - default_count,
++                                         &reg_count );
++    else
++        ret = get_device_reg_properties( iface->refstr_key, NULL, 0, &reg_count );
+     if (!ret || ret == ERROR_INSUFFICIENT_BUFFER)
+     {
+-        required += ARRAY_SIZE( default_props );
++        required = default_count + reg_count;
+         if (required <= buf_len)
+-            memcpy( &buf[required - ARRAY_SIZE( default_props )], &default_props, sizeof( default_props ) );
++            memcpy( buf, default_props, default_count * sizeof( *default_props ) );
+         else
+             ret = ERROR_INSUFFICIENT_BUFFER;
+     }
++    else
++        required = reg_count;
+     if (req_len)
+         *req_len = required;
+     SetLastError( ret );
+@@ -5232,6 +5269,414 @@ BOOL WINAPI SetupDiInstallDevice(HDEVINFO devinfo, SP_DEVINFO_DATA *device_data)
+     return TRUE;
+ }
+ 
++/* The SPCRP numbers of the class properties that live under the class key */
++#define CLASS_PROP_UPPERFILTERS    0x11
++#define CLASS_PROP_LOWERFILTERS    0x12
++#define CLASS_PROP_SECURITY        0x17
++#define CLASS_PROP_SECURITY_SDS    0x18
++#define CLASS_PROP_DEVTYPE         0x19
++#define CLASS_PROP_EXCLUSIVE       0x1a
++#define CLASS_PROP_CHARACTERISTICS 0x1b
++
++struct class_prop
++{
++    DWORD prop;
++    DWORD type;
++    const WCHAR *value;
++};
++
++static const struct class_prop class_props[] =
++{
++    { CLASS_PROP_UPPERFILTERS,    REG_MULTI_SZ, L"UpperFilters" },
++    { CLASS_PROP_LOWERFILTERS,    REG_MULTI_SZ, L"LowerFilters" },
++    { CLASS_PROP_SECURITY,        REG_BINARY,   L"Security" },
++    { CLASS_PROP_SECURITY_SDS,    REG_SZ,       L"SecuritySDS" },
++    { CLASS_PROP_DEVTYPE,         REG_DWORD,    L"DevType" },
++    { CLASS_PROP_EXCLUSIVE,       REG_DWORD,    L"Exclusive" },
++    { CLASS_PROP_CHARACTERISTICS, REG_DWORD,    L"Characteristics" },
++};
++
++static const struct class_prop *find_class_prop(DWORD prop)
++{
++    DWORD i;
++    for (i = 0; i < ARRAY_SIZE(class_props); i++)
++        if (class_props[i].prop == prop) return &class_props[i];
++    return NULL;
++}
++
++/* Copy multi-string data: each string ends with a NUL, and the list ends with one more NUL */
++static BYTE *multi_sz_data(const BYTE *src, DWORD size, DWORD *out_size)
++{
++    const WCHAR *w = (const WCHAR *)src;
++    DWORD count = size / sizeof(WCHAR), pos = 0, out = 0;
++    WCHAR *buf;
++
++    if (!(buf = malloc((count + 2) * sizeof(WCHAR)))) return NULL;
++    while (pos < count && w[pos])
++    {
++        DWORD start = pos;
++
++        while (pos < count && w[pos]) pos++;
++        memcpy(buf + out, w + start, (pos - start) * sizeof(WCHAR));
++        out += pos - start;
++        buf[out++] = 0;
++        pos++;
++    }
++    buf[out++] = 0;
++    *out_size = out * sizeof(WCHAR);
++    return (BYTE *)buf;
++}
++
++/* Store an empty self-relative security descriptor: the header alone, with no owner, group or ACL */
++static DWORD set_empty_security(HKEY key)
++{
++    SECURITY_DESCRIPTOR abs_sd;
++    PSECURITY_DESCRIPTOR sd;
++    DWORD size = 0, err;
++
++    if (!InitializeSecurityDescriptor(&abs_sd, SECURITY_DESCRIPTOR_REVISION)) return GetLastError();
++    MakeSelfRelativeSD(&abs_sd, NULL, &size);
++    if (!(sd = malloc(size))) return ERROR_NOT_ENOUGH_MEMORY;
++    if (!MakeSelfRelativeSD(&abs_sd, sd, &size))
++    {
++        err = GetLastError();
++        free(sd);
++        return err;
++    }
++    err = RegSetValueExW(key, L"Security", 0, REG_BINARY, sd, size);
++    free(sd);
++    return err;
++}
++
++/* A binary security descriptor must be self-relative, with every part inside the buffer, and valid */
++static BOOL valid_security(const BYTE *buffer, DWORD size)
++{
++    const SECURITY_DESCRIPTOR_RELATIVE *rel = (const SECURITY_DESCRIPTOR_RELATIVE *)buffer;
++    DWORD offsets[4], i, left, part;
++
++    if (size < sizeof(*rel) || rel->Revision != SECURITY_DESCRIPTOR_REVISION || !(rel->Control & SE_SELF_RELATIVE))
++        return FALSE;
++    offsets[0] = rel->Owner;
++    offsets[1] = rel->Group;
++    offsets[2] = rel->Sacl;
++    offsets[3] = rel->Dacl;
++    for (i = 0; i < ARRAY_SIZE(offsets); i++)
++    {
++        if (!offsets[i]) continue;
++        if (offsets[i] < sizeof(*rel) || offsets[i] >= size) return FALSE;
++        left = size - offsets[i];
++        if (i < 2)
++        {
++            /* Owner and group: a SID, its header gives the length */
++            if (left < 2) return FALSE;
++            part = GetSidLengthRequired(buffer[offsets[i] + 1]);
++        }
++        else
++        {
++            /* SACL and DACL: an ACL, its header gives the length */
++            if (left < sizeof(ACL)) return FALSE;
++            part = *(const WORD *)(buffer + offsets[i] + 2);
++            if (part < sizeof(ACL)) return FALSE;
++        }
++        if (part > left) return FALSE;
++    }
++    return IsValidSecurityDescriptor((PSECURITY_DESCRIPTOR)buffer);
++}
++
++/* Store SDDL text as the text and as the binary descriptor; empty text stores an empty descriptor */
++static DWORD set_security_sds(HKEY key, const BYTE *buffer, DWORD size)
++{
++    const WCHAR *w = (const WCHAR *)buffer;
++    DWORD count = size / sizeof(WCHAR), len = 0, err;
++    WCHAR *text;
++    PSECURITY_DESCRIPTOR sd;
++    ULONG sd_size;
++
++    if (!count) return ERROR_INVALID_DATA;
++    while (len < count && w[len]) len++;
++    if (!len)
++    {
++        err = set_empty_security(key);
++        if (!err) err = RegSetValueExW(key, L"SecuritySDS", 0, REG_SZ, (const BYTE *)L"", sizeof(WCHAR));
++        return err;
++    }
++
++    if (!(text = malloc((len + 1) * sizeof(WCHAR)))) return ERROR_NOT_ENOUGH_MEMORY;
++    memcpy(text, w, len * sizeof(WCHAR));
++    text[len] = 0;
++    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(text, SDDL_REVISION_1, &sd, &sd_size))
++    {
++        free(text);
++        return ERROR_INVALID_DATA;
++    }
++
++    err = RegSetValueExW(key, L"SecuritySDS", 0, REG_SZ, (const BYTE *)text, (len + 1) * sizeof(WCHAR));
++    if (!err) err = RegSetValueExW(key, L"Security", 0, REG_BINARY, sd, sd_size);
++    LocalFree(sd);
++    free(text);
++    return err;
++}
++
++/* Write a class property; the Win32 error is returned, 0 on success */
++static DWORD write_class_prop(const GUID *class, DWORD prop, const BYTE *buffer, DWORD size, BOOL remote,
++        void *reserved)
++{
++    const struct class_prop *cp;
++    BYTE *alloc = NULL, *data = NULL;
++    DWORD data_size = 0, err = ERROR_SUCCESS;
++    HKEY key;
++    LONG ret;
++
++    if (!class) return ERROR_INVALID_PARAMETER;
++    if (!(cp = find_class_prop(prop))) return ERROR_INVALID_REG_PROPERTY;
++    if (remote)
++    {
++        FIXME("Remote machines are not supported.\n");
++        return ERROR_CALL_NOT_IMPLEMENTED;
++    }
++    if (reserved) return ERROR_INVALID_PARAMETER;
++    if (!buffer && size) return ERROR_INVALID_USER_BUFFER;
++
++    if ((key = SetupDiOpenClassRegKeyExW(class, KEY_ALL_ACCESS, DIOCR_INSTALLER, NULL, NULL)) == INVALID_HANDLE_VALUE)
++        return ERROR_KEY_DOES_NOT_EXIST;
++
++    if (!buffer)
++    {
++        /* No data and no size deletes the value */
++        ret = RegDeleteValueW(key, cp->value);
++        if (prop == CLASS_PROP_SECURITY_SDS) RegDeleteValueW(key, L"Security");
++        RegCloseKey(key);
++        return ret == ERROR_FILE_NOT_FOUND ? ERROR_INVALID_DATA : ret;
++    }
++
++    if (prop == CLASS_PROP_SECURITY_SDS)
++    {
++        err = set_security_sds(key, buffer, size);
++        RegCloseKey(key);
++        return err;
++    }
++
++    switch (cp->type)
++    {
++    case REG_DWORD:
++        if (size != sizeof(DWORD))
++        {
++            err = ERROR_INVALID_DATA;
++            break;
++        }
++        data = (BYTE *)buffer;
++        data_size = size;
++        break;
++    case REG_BINARY:
++        if (prop == CLASS_PROP_SECURITY && !valid_security(buffer, size))
++        {
++            err = ERROR_INVALID_DATA;
++            break;
++        }
++        data = (BYTE *)buffer;
++        data_size = size;
++        break;
++    case REG_MULTI_SZ:
++        if (size < sizeof(WCHAR))
++        {
++            err = ERROR_INVALID_DATA;
++            break;
++        }
++        if (!(alloc = multi_sz_data(buffer, size, &data_size)))
++        {
++            err = ERROR_NOT_ENOUGH_MEMORY;
++            break;
++        }
++        data = alloc;
++        break;
++    default:
++        err = ERROR_INVALID_DATA;
++        break;
++    }
++
++    if (!err)
++    {
++        ret = RegSetValueExW(key, cp->value, 0, cp->type, data, data_size);
++        err = ret;
++    }
++    free(alloc);
++    RegCloseKey(key);
++    return err;
++}
++
++/* Read a class property into a new buffer; the Win32 error is returned, 0 on success */
++static DWORD read_class_prop(const GUID *class, DWORD prop, BOOL remote, void *reserved,
++        const struct class_prop **cp_out, BYTE **data_out, DWORD *size_out)
++{
++    const struct class_prop *cp;
++    BYTE *data;
++    DWORD size = 0, err;
++    HKEY key;
++
++    if (!class) return ERROR_INVALID_PARAMETER;
++    if (!(cp = find_class_prop(prop))) return ERROR_INVALID_REG_PROPERTY;
++    if (remote)
++    {
++        FIXME("Remote machines are not supported.\n");
++        return ERROR_CALL_NOT_IMPLEMENTED;
++    }
++    if (reserved) return ERROR_INVALID_PARAMETER;
++
++    if ((key = SetupDiOpenClassRegKeyExW(class, KEY_READ, DIOCR_INSTALLER, NULL, NULL)) == INVALID_HANDLE_VALUE)
++        return ERROR_KEY_DOES_NOT_EXIST;
++    if (RegQueryValueExW(key, cp->value, NULL, NULL, NULL, &size))
++    {
++        RegCloseKey(key);
++        return ERROR_INVALID_DATA;
++    }
++    if (!(data = malloc(size + sizeof(WCHAR))))
++    {
++        RegCloseKey(key);
++        return ERROR_NOT_ENOUGH_MEMORY;
++    }
++    err = RegQueryValueExW(key, cp->value, NULL, NULL, data, &size);
++    RegCloseKey(key);
++    if (err)
++    {
++        free(data);
++        return ERROR_INVALID_DATA;
++    }
++
++    *cp_out = cp;
++    *data_out = data;
++    *size_out = size;
++    return ERROR_SUCCESS;
++}
++
++/***********************************************************************
++ *              SetupDiSetClassRegistryPropertyW (SETUPAPI.@)
++ */
++BOOL WINAPI SetupDiSetClassRegistryPropertyW(const GUID *class, DWORD prop, const BYTE *buffer, DWORD size,
++        const WCHAR *machine, void *reserved)
++{
++    DWORD err;
++
++    TRACE("class %s, prop %#lx, buffer %p, size %lu, machine %s, reserved %p.\n", debugstr_guid(class), prop,
++            buffer, size, debugstr_w(machine), reserved);
++
++    err = write_class_prop(class, prop, buffer, size, machine != NULL, reserved);
++    SetLastError(err);
++    return !err;
++}
++
++/***********************************************************************
++ *              SetupDiSetClassRegistryPropertyA (SETUPAPI.@)
++ */
++BOOL WINAPI SetupDiSetClassRegistryPropertyA(const GUID *class, DWORD prop, const BYTE *buffer, DWORD size,
++        const char *machine, void *reserved)
++{
++    const struct class_prop *cp = find_class_prop(prop);
++    WCHAR *wide = NULL;
++    DWORD err;
++    int len;
++
++    TRACE("class %s, prop %#lx, buffer %p, size %lu, machine %s, reserved %p.\n", debugstr_guid(class), prop,
++            buffer, size, debugstr_a(machine), reserved);
++
++    /* A string takes ANSI text up to its first NUL; a multi-string takes all its bytes, NULs included */
++    if (cp && buffer && size && (cp->type == REG_MULTI_SZ || cp->type == REG_SZ))
++    {
++        const char *s = (const char *)buffer;
++        DWORD chars = size;
++
++        if (cp->type == REG_SZ)
++        {
++            chars = 0;
++            while (chars < size && s[chars]) chars++;
++        }
++        len = MultiByteToWideChar(CP_ACP, 0, s, chars, NULL, 0);
++        if (!(wide = malloc((len + 1) * sizeof(WCHAR))))
++        {
++            SetLastError(ERROR_NOT_ENOUGH_MEMORY);
++            return FALSE;
++        }
++        MultiByteToWideChar(CP_ACP, 0, s, chars, wide, len);
++        wide[len] = 0;
++        err = write_class_prop(class, prop, (const BYTE *)wide, (len + 1) * sizeof(WCHAR), machine != NULL, reserved);
++        free(wide);
++    }
++    else
++        err = write_class_prop(class, prop, buffer, size, machine != NULL, reserved);
++    SetLastError(err);
++    return !err;
++}
++
++/***********************************************************************
++ *              SetupDiGetClassRegistryPropertyW (SETUPAPI.@)
++ */
++BOOL WINAPI SetupDiGetClassRegistryPropertyW(const GUID *class, DWORD prop, DWORD *datatype, BYTE *buff, DWORD size,
++        DWORD *req_size, const WCHAR *machine, void *reserved)
++{
++    const struct class_prop *cp;
++    BYTE *data;
++    DWORD data_size, err;
++
++    TRACE("class %s, prop %#lx, datatype %p, buff %p, size %lu, req_size %p, machine %s, reserved %p.\n",
++            debugstr_guid(class), prop, datatype, buff, size, req_size, debugstr_w(machine), reserved);
++
++    if ((err = read_class_prop(class, prop, machine != NULL, reserved, &cp, &data, &data_size)))
++    {
++        SetLastError(err);
++        return FALSE;
++    }
++    if (datatype) *datatype = cp->type;
++    if (req_size) *req_size = data_size;
++    if (!buff || size < data_size)
++    {
++        free(data);
++        SetLastError(ERROR_INSUFFICIENT_BUFFER);
++        return FALSE;
++    }
++    memcpy(buff, data, data_size);
++    free(data);
++    return TRUE;
++}
++
++/***********************************************************************
++ *              SetupDiGetClassRegistryPropertyA (SETUPAPI.@)
++ */
++BOOL WINAPI SetupDiGetClassRegistryPropertyA(const GUID *class, DWORD prop, DWORD *datatype, BYTE *buff, DWORD size,
++        DWORD *req_size, const char *machine, void *reserved)
++{
++    const struct class_prop *cp;
++    BYTE *data;
++    DWORD data_size, need, err;
++    BOOL text;
++    int chars;
++
++    TRACE("class %s, prop %#lx, datatype %p, buff %p, size %lu, req_size %p, machine %s, reserved %p.\n",
++            debugstr_guid(class), prop, datatype, buff, size, req_size, debugstr_a(machine), reserved);
++
++    if ((err = read_class_prop(class, prop, machine != NULL, reserved, &cp, &data, &data_size)))
++    {
++        SetLastError(err);
++        return FALSE;
++    }
++    /* Text values come back as ANSI, with the length they have in ANSI */
++    text = cp->type == REG_MULTI_SZ || cp->type == REG_SZ;
++    chars = data_size / sizeof(WCHAR);
++    need = text ? WideCharToMultiByte(CP_ACP, 0, (const WCHAR *)data, chars, NULL, 0, NULL, NULL) : data_size;
++    if (datatype) *datatype = cp->type;
++    if (req_size) *req_size = need;
++    if (!buff || size < need)
++    {
++        free(data);
++        SetLastError(ERROR_INSUFFICIENT_BUFFER);
++        return FALSE;
++    }
++    if (text)
++        WideCharToMultiByte(CP_ACP, 0, (const WCHAR *)data, chars, (char *)buff, need, NULL, NULL);
++    else
++        memcpy(buff, data, need);
++    free(data);
++    return TRUE;
++}
++
+ BOOL WINAPI SetupDiGetCustomDevicePropertyA(HDEVINFO devinfo, SP_DEVINFO_DATA *data, const char *name, DWORD flags,
+         DWORD *reg_type, BYTE *buffer, DWORD bufsize, DWORD *required)
+ {
+diff --git a/dlls/setupapi/setupapi.spec b/dlls/setupapi/setupapi.spec
+index 08934ea..98eb5ea 100644
+--- a/dlls/setupapi/setupapi.spec
++++ b/dlls/setupapi/setupapi.spec
+@@ -344,6 +344,7 @@
+ @ stub SetupDiGetClassImageListExW
+ @ stub SetupDiGetClassInstallParamsA
+ @ stub SetupDiGetClassInstallParamsW
++@ stdcall SetupDiGetClassRegistryPropertyA(ptr long ptr ptr long ptr str ptr)
+ @ stdcall SetupDiGetClassRegistryPropertyW(ptr long ptr ptr long ptr wstr ptr)
+ @ stdcall SetupDiGetCustomDevicePropertyA(ptr ptr str long ptr ptr long ptr)
+ @ stdcall SetupDiGetCustomDevicePropertyW(ptr ptr wstr long ptr ptr long ptr)
+@@ -407,6 +408,8 @@
+ @ stub SetupDiSelectOEMDrv
+ @ stdcall SetupDiSetClassInstallParamsA(ptr ptr ptr long)
+ @ stdcall SetupDiSetClassInstallParamsW(ptr ptr ptr long)
++@ stdcall SetupDiSetClassRegistryPropertyA(ptr long ptr long str ptr)
++@ stdcall SetupDiSetClassRegistryPropertyW(ptr long ptr long wstr ptr)
+ @ stdcall SetupDiSetDeviceInstallParamsA(ptr ptr ptr)
+ @ stdcall SetupDiSetDeviceInstallParamsW(ptr ptr ptr)
+ @ stdcall SetupDiSetDeviceInterfacePropertyW(ptr ptr ptr long ptr long long)
+diff --git a/dlls/setupapi/stubs.c b/dlls/setupapi/stubs.c
+index 3b0f4ac..7bcf0e3 100644
+--- a/dlls/setupapi/stubs.c
++++ b/dlls/setupapi/stubs.c
+@@ -257,12 +257,3 @@ BOOL WINAPI SetupDiSetSelectedDevice(HDEVINFO SetupDiSetSelectedDevice, PSP_DEVI
+ 
+     return TRUE;
+ }
+-
+-BOOL WINAPI SetupDiGetClassRegistryPropertyW(const GUID *class, DWORD prop, DWORD *datatype, BYTE *buff, DWORD size,
+-    DWORD *req_size, const WCHAR *name, VOID *reserved)
+-{
+-    FIXME("class %s, prop %ld, datatype %p, buff %p, size %ld, req_size %p, name %s, reserved %p stub!\n",
+-        debugstr_guid(class), prop, datatype, buff, size, req_size, debugstr_w(name), reserved);
+-    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
+-    return FALSE;
+-}

@@ -1,0 +1,8 @@
+GetStringScripts
+VerifyScripts
+SetThreadpoolWaitEx
+SetThreadpoolTimerEx
+GetThreadSelectedCpuSets
+SetThreadSelectedCpuSets
+QueryIdleProcessorCycleTimeEx
+CheckTokenMembershipEx

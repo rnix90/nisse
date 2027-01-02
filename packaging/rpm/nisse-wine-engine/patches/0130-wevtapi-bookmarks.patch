@@ -1,0 +1,715 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: wevtapi: Bookmarks.
+
+A bookmark is made out of its XML, checked as on Windows, and written as XML again. Events, publishers and channels are not there yet.
+
+Test: probes/gaps/r3_evt.c, probes/gaps/r3_evt_b.c, with the answers of Windows.
+---
+diff --git a/dlls/wevtapi/main.c b/dlls/wevtapi/main.c
+index d126078..a52d9d7 100644
+--- a/dlls/wevtapi/main.c
++++ b/dlls/wevtapi/main.c
+@@ -18,14 +18,20 @@
+  */
+ 
+ #include <stdarg.h>
++#include <stdlib.h>
++#include <string.h>
++#include <wchar.h>
+ 
+ #include "windef.h"
+ #include "winbase.h"
+ #include "winevt.h"
+ #include "wine/debug.h"
++#include "wine/list.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(wevtapi);
+ 
++static BOOL bookmark_release(EVT_HANDLE handle);
++
+ static const WCHAR log_pathW[] = L"C:\\windows\\temp\\evt.log";
+ 
+ EVT_HANDLE WINAPI EvtOpenSession(EVT_LOGIN_CLASS login_class, void *login, DWORD timeout, DWORD flags)
+@@ -124,6 +130,7 @@ BOOL WINAPI EvtSaveChannelConfig(EVT_HANDLE channel, DWORD flags)
+ 
+ BOOL WINAPI EvtClose(EVT_HANDLE handle)
+ {
++    if (bookmark_release(handle)) return TRUE;
+     FIXME("(%p) stub\n", handle);
+     return TRUE;
+ }
+@@ -142,13 +149,566 @@ BOOL WINAPI EvtExportLog(EVT_HANDLE session, const WCHAR *path, const WCHAR *que
+     return FALSE;
+ }
+ 
+-EVT_HANDLE WINAPI EvtCreateBookmark(const WCHAR *bookmark_xml)
++/* Bookmarks are kept in a list, so that a handle is only used while it is open. */
++static struct list bookmarks = LIST_INIT(bookmarks);
++static SRWLOCK bookmarks_lock = SRWLOCK_INIT;
++
++struct bookmark_item
+ {
+-    FIXME("(%s) stub!\n", debugstr_w(bookmark_xml));
+-    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
++    WCHAR *channel;
++    INT64 record_id;
++    BOOL record_given;
++    BOOL is_current;
++};
++
++struct bookmark
++{
++    struct list entry;
++    size_t count, capacity;
++    struct bookmark_item *items;
++};
++
++struct xml_attr
++{
++    const WCHAR *name;
++    size_t name_len;
++    const WCHAR *value;
++    size_t value_len;
++};
++
++/* Nesting limit of the XML reader; deeper documents are malformed. */
++#define XML_MAX_DEPTH 128
++
++static BOOL xml_is_space(WCHAR c)
++{
++    return c == ' ' || c == '\t' || c == '\r' || c == '\n';
++}
++
++static BOOL xml_is_name_start(WCHAR c)
++{
++    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' || c == ':';
++}
++
++static BOOL xml_is_name_char(WCHAR c)
++{
++    return xml_is_name_start(c) || (c >= '0' && c <= '9') || c == '-' || c == '.';
++}
++
++static const WCHAR *xml_skip_space(const WCHAR *p)
++{
++    while (xml_is_space(*p)) p++;
++    return p;
++}
++
++static void set_err(DWORD *err, DWORD code)
++{
++    if (!*err) *err = code;
++}
++
++static BOOL xml_name_is(const WCHAR *s, size_t len, const WCHAR *name)
++{
++    return len == wcslen(name) && !wcsncmp(s, name, len);
++}
++
++/* Compares with an ASCII word in lower case, ignoring the case of s. */
++static BOOL xml_word_is(const WCHAR *s, size_t len, const WCHAR *word)
++{
++    size_t i;
++    if (len != wcslen(word)) return FALSE;
++    for (i = 0; i < len; i++)
++        if ((s[i] | 0x20) != word[i]) return FALSE;
++    return TRUE;
++}
++
++static size_t xml_name_len(const WCHAR *p)
++{
++    size_t n = 0;
++    while (xml_is_name_char(p[n])) n++;
++    return n;
++}
++
++static WCHAR *xml_copy(const WCHAR *s, size_t len)
++{
++    WCHAR *copy = malloc((len + 1) * sizeof(WCHAR));
++    if (!copy) return NULL;
++    memcpy(copy, s, len * sizeof(WCHAR));
++    copy[len] = 0;
++    return copy;
++}
++
++/* Skips the comment or processing instruction at p; NULL if it is not closed. */
++static const WCHAR *xml_skip_markup(const WCHAR *p)
++{
++    if (p[1] == '!')
++    {
++        if (wcsncmp(p, L"<!--", 4)) return NULL;
++        p = wcsstr(p + 4, L"-->");
++        return p ? p + 3 : NULL;
++    }
++    if (p[1] != '?') return NULL;
++    p = wcsstr(p + 2, L"?>");
++    return p ? p + 2 : NULL;
++}
++
++/* Checks the reference at p, which starts with '&'; returns its end, NULL if it is not a known one. */
++static const WCHAR *xml_skip_ref(const WCHAR *p)
++{
++    static const WCHAR *const names[] = { L"amp", L"lt", L"gt", L"quot", L"apos" };
++    const WCHAR *end = p + 1, *d;
++    BOOL hex;
++    size_t i;
++
++    while ((*end >= 'a' && *end <= 'z') || (*end >= 'A' && *end <= 'Z') || (*end >= '0' && *end <= '9') || *end == '#')
++        end++;
++    if (*end != ';') return NULL;
++
++    p++;
++    if (*p == '#')
++    {
++        hex = p[1] == 'x';
++        d = p + (hex ? 2 : 1);
++        if (d == end) return NULL;
++        for (; d < end; d++)
++            if (!((*d >= '0' && *d <= '9') || (hex && (*d | 0x20) >= 'a' && (*d | 0x20) <= 'f')))
++                return NULL;
++        return end + 1;
++    }
++    for (i = 0; i < sizeof(names) / sizeof(names[0]); i++)
++        if (xml_name_is(p, end - p, names[i])) return end + 1;
+     return NULL;
+ }
+ 
++/* Skips the quoted attribute value at p; returns the closing quote, NULL if malformed. */
++static const WCHAR *xml_skip_value(const WCHAR *p)
++{
++    WCHAR quote = *p++;
++    while (*p != quote)
++    {
++        if (!*p || *p == '<') return NULL;
++        if (*p == '&')
++        {
++            p = xml_skip_ref(p);
++            if (!p) return NULL;
++            continue;
++        }
++        p++;
++    }
++    return p;
++}
++
++/* Skips the element at p, which starts with '<'; returns its end, NULL if malformed. */
++static const WCHAR *xml_skip_element(const WCHAR *p, unsigned int depth)
++{
++    const WCHAR *name;
++    size_t name_len;
++
++    if (depth > XML_MAX_DEPTH || p[0] != '<' || !xml_is_name_start(p[1])) return NULL;
++    name = ++p;
++    name_len = xml_name_len(p);
++    p += name_len;
++
++    for (;;)
++    {
++        const WCHAR *s = xml_skip_space(p);
++        if (s == p && *p != '/' && *p != '>') return NULL;
++        p = s;
++        if (*p == '/') return p[1] == '>' ? p + 2 : NULL;
++        if (*p == '>') break;
++        if (!xml_is_name_start(*p)) return NULL;
++        p += xml_name_len(p);
++        p = xml_skip_space(p);
++        if (*p != '=') return NULL;
++        p = xml_skip_space(p + 1);
++        if (*p != '"' && *p != '\'') return NULL;
++        p = xml_skip_value(p);
++        if (!p) return NULL;
++        p++;
++    }
++
++    for (p++;; )
++    {
++        if (!*p) return NULL;
++        if (p[0] == '<' && p[1] == '/')
++        {
++            const WCHAR *e = p + 2;
++            if (wcsncmp(e, name, name_len) || xml_is_name_char(e[name_len])) return NULL;
++            e = xml_skip_space(e + name_len);
++            return *e == '>' ? e + 1 : NULL;
++        }
++        if (p[0] == '<' && (p[1] == '!' || p[1] == '?'))
++        {
++            p = xml_skip_markup(p);
++            if (!p) return NULL;
++        }
++        else if (p[0] == '<')
++        {
++            p = xml_skip_element(p, depth + 1);
++            if (!p) return NULL;
++        }
++        else if (p[0] == '&')
++        {
++            p = xml_skip_ref(p);
++            if (!p) return NULL;
++        }
++        else p++;
++    }
++}
++
++/* Skips white space, comments and processing instructions; NULL if malformed. */
++static const WCHAR *xml_skip_misc(const WCHAR *p)
++{
++    for (;;)
++    {
++        p = xml_skip_space(p);
++        if (p[0] != '<' || (p[1] != '!' && p[1] != '?')) return p;
++        p = xml_skip_markup(p);
++        if (!p) return NULL;
++    }
++}
++
++static BOOL xml_well_formed(const WCHAR *p)
++{
++    if (!(p = xml_skip_misc(p)) || *p != '<') return FALSE;
++    if (!(p = xml_skip_element(p, 0))) return FALSE;
++    p = xml_skip_misc(p);
++    return p && !*p;
++}
++
++/* Reads the next attribute of a start tag at *pp; FALSE when the tag ends, with *pp at '/' or '>'. */
++static BOOL xml_next_attr(const WCHAR **pp, struct xml_attr *a)
++{
++    const WCHAR *p = xml_skip_space(*pp);
++
++    if (*p == '/' || *p == '>')
++    {
++        *pp = p;
++        return FALSE;
++    }
++    a->name = p;
++    a->name_len = xml_name_len(p);
++    p = xml_skip_space(p + a->name_len);
++    p = xml_skip_space(p + 1);
++    a->value = p + 1;
++    p = xml_skip_value(p);
++    a->value_len = p - a->value;
++    *pp = p + 1;
++    return TRUE;
++}
++
++/* RecordId: optional white space, an optional minus sign and the decimal digits; the rest is ignored. */
++static BOOL xml_record_id(const WCHAR *s, size_t len, INT64 *id)
++{
++    const WCHAR *end = s + len;
++    BOOL neg = FALSE;
++    UINT64 limit, v = 0;
++
++    while (s < end && xml_is_space(*s)) s++;
++    if (s < end && *s == '-')
++    {
++        neg = TRUE;
++        s++;
++    }
++    if (s >= end || *s < '0' || *s > '9') return FALSE;
++
++    limit = neg ? (UINT64)1 << 63 : ((UINT64)1 << 63) - 1;
++    for (; s < end && *s >= '0' && *s <= '9'; s++)
++    {
++        UINT64 d = *s - '0';
++        if (v > (limit - d) / 10) return FALSE;
++        v = v * 10 + d;
++    }
++    *id = neg ? (INT64)(0 - v) : (INT64)v;
++    return TRUE;
++}
++
++static BOOL xml_bool(const WCHAR *s, size_t len, BOOL *value)
++{
++    if (len == 1 && (s[0] == '0' || s[0] == '1'))
++    {
++        *value = s[0] == '1';
++        return TRUE;
++    }
++    if (xml_word_is(s, len, L"true"))
++    {
++        *value = TRUE;
++        return TRUE;
++    }
++    if (xml_word_is(s, len, L"false"))
++    {
++        *value = FALSE;
++        return TRUE;
++    }
++    return FALSE;
++}
++
++static BOOL bookmark_add(struct bookmark *bm, const struct bookmark_item *item)
++{
++    if (bm->count == bm->capacity)
++    {
++        size_t n = bm->capacity ? bm->capacity * 2 : 4;
++        struct bookmark_item *items;
++        if (n > (size_t)-1 / sizeof(*items)) return FALSE;
++        items = realloc(bm->items, n * sizeof(*items));
++        if (!items) return FALSE;
++        bm->items = items;
++        bm->capacity = n;
++    }
++    bm->items[bm->count++] = *item;
++    return TRUE;
++}
++
++static void bookmark_free(struct bookmark *bm)
++{
++    size_t i;
++    for (i = 0; i < bm->count; i++) free(bm->items[i].channel);
++    free(bm->items);
++    free(bm);
++}
++
++/* Reads the Bookmark element whose name starts at p; returns the end of the element. */
++static const WCHAR *bookmark_element(const WCHAR *p, struct bookmark *bm, DWORD *err)
++{
++    struct bookmark_item item = { NULL, -1, FALSE, FALSE };
++    BOOL seen_channel = FALSE, seen_record = FALSE, seen_current = FALSE;
++    struct xml_attr a;
++    size_t i;
++
++    p += xml_name_len(p);
++    while (xml_next_attr(&p, &a))
++    {
++        if (xml_name_is(a.name, a.name_len, L"Channel") && !seen_channel)
++        {
++            seen_channel = TRUE;
++            for (i = 0; i < a.value_len; i++)
++                if (a.value[i] == '&') set_err(err, ERROR_INVALID_PARAMETER);
++            item.channel = xml_copy(a.value, a.value_len);
++        }
++        else if (xml_name_is(a.name, a.name_len, L"RecordId") && !seen_record)
++        {
++            seen_record = TRUE;
++            item.record_given = TRUE;
++            if (!xml_record_id(a.value, a.value_len, &item.record_id)) set_err(err, ERROR_INVALID_PARAMETER);
++        }
++        else if (xml_name_is(a.name, a.name_len, L"IsCurrent") && !seen_current)
++        {
++            seen_current = TRUE;
++            if (!xml_bool(a.value, a.value_len, &item.is_current)) set_err(err, ERROR_INVALID_PARAMETER);
++        }
++        else set_err(err, ERROR_INVALID_PARAMETER); /* unknown or repeated attribute */
++    }
++
++    if (*p == '/')
++        p += 2;
++    else
++    {
++        /* Windows refuses a Bookmark with an end tag: it takes attributes only. */
++        set_err(err, ERROR_INVALID_PARAMETER);
++        for (p++;; )
++        {
++            if (p[0] == '<' && p[1] == '/') break;
++            if (p[0] == '<' && (p[1] == '!' || p[1] == '?'))
++            {
++                p = xml_skip_markup(p);
++                continue;
++            }
++            if (p[0] == '<')
++            {
++                p = xml_skip_element(p, 1);
++                continue;
++            }
++            p++;
++        }
++        p = wcschr(p, '>') + 1;
++    }
++
++    if (!seen_channel) item.channel = xml_copy(L"", 0);
++    if (!item.channel || !bookmark_add(bm, &item))
++    {
++        free(item.channel);
++        *err = ERROR_OUTOFMEMORY;
++    }
++    return p;
++}
++
++/* Reads the BookmarkList document into bm; returns an error code, 0 on success. */
++static DWORD bookmark_parse(const WCHAR *xml, struct bookmark *bm)
++{
++    const WCHAR *p;
++    struct xml_attr a;
++    DWORD err = 0;
++    size_t i, current = 0;
++
++    if (!xml_well_formed(xml)) return ERROR_EVT_MALFORMED_XML_TEXT;
++
++    p = xml_skip_misc(xml) + 1;
++    if (!xml_name_is(p, xml_name_len(p), L"BookmarkList")) set_err(&err, ERROR_INVALID_PARAMETER);
++    p += xml_name_len(p);
++    while (xml_next_attr(&p, &a)) set_err(&err, ERROR_INVALID_PARAMETER); /* the root takes no attributes */
++
++    /* Windows refuses a BookmarkList written as an empty element. */
++    if (*p == '/')
++    {
++        set_err(&err, ERROR_INVALID_PARAMETER);
++        return err;
++    }
++
++    for (p++;; )
++    {
++        if (p[0] == '<' && p[1] == '/') break;
++        if (p[0] == '<' && (p[1] == '!' || p[1] == '?'))
++        {
++            p = xml_skip_markup(p);
++            continue;
++        }
++        if (p[0] == '<')
++        {
++            if (xml_name_is(p + 1, xml_name_len(p + 1), L"Bookmark"))
++                p = bookmark_element(p + 1, bm, &err);
++            else
++            {
++                set_err(&err, ERROR_INVALID_PARAMETER);
++                p = xml_skip_element(p, 1);
++            }
++            continue;
++        }
++        /* Text in the list is not allowed. */
++        if (!xml_is_space(*p)) set_err(&err, ERROR_INVALID_PARAMETER);
++        p++;
++    }
++
++    /* Only one bookmark can be the current one, and with several the first must name a record. */
++    for (i = 0; i < bm->count; i++)
++        if (bm->items[i].is_current) current++;
++    if (current > 1) set_err(&err, ERROR_INVALID_PARAMETER);
++    if (bm->count > 1 && !bm->items[0].record_given) set_err(&err, ERROR_INVALID_PARAMETER);
++    return err;
++}
++
++struct text_out
++{
++    WCHAR *buf;
++    size_t pos;
++};
++
++static void out_char(struct text_out *o, WCHAR c)
++{
++    if (o->buf) o->buf[o->pos] = c;
++    o->pos++;
++}
++
++static void out_str(struct text_out *o, const WCHAR *s)
++{
++    for (; *s; s++) out_char(o, *s);
++}
++
++static void out_int64(struct text_out *o, INT64 v)
++{
++    WCHAR digits[24];
++    size_t n = 0;
++    UINT64 u = v < 0 ? 0 - (UINT64)v : (UINT64)v;
++
++    do
++    {
++        digits[n++] = '0' + u % 10;
++        u /= 10;
++    } while (u);
++    if (v < 0) out_char(o, '-');
++    while (n) out_char(o, digits[--n]);
++}
++
++/* Writes the XML of a bookmark into buf if it is not NULL; returns the number of characters. */
++static size_t bookmark_format(const struct bookmark *bm, WCHAR *buf)
++{
++    struct text_out o = { buf, 0 };
++    size_t i;
++
++    out_str(&o, L"<BookmarkList>\r\n");
++    for (i = 0; i < bm->count; i++)
++    {
++        const struct bookmark_item *item = &bm->items[i];
++        const WCHAR *c;
++
++        out_str(&o, L"  <Bookmark Channel='");
++        for (c = item->channel; *c; c++)
++        {
++            if (*c == '\'') out_str(&o, L"&apos;");
++            else out_char(&o, *c);
++        }
++        out_str(&o, L"' RecordId='");
++        out_int64(&o, item->record_id);
++        out_str(&o, L"'");
++        if (item->is_current) out_str(&o, L" IsCurrent='true'");
++        out_str(&o, L"/>\r\n");
++    }
++    out_str(&o, L"</BookmarkList>");
++    if (buf) buf[o.pos] = 0;
++    return o.pos;
++}
++
++static struct bookmark *bookmark_find(EVT_HANDLE handle)
++{
++    struct bookmark *bm;
++
++    AcquireSRWLockShared(&bookmarks_lock);
++    LIST_FOR_EACH_ENTRY(bm, &bookmarks, struct bookmark, entry)
++    {
++        if (bm == handle)
++        {
++            ReleaseSRWLockShared(&bookmarks_lock);
++            return bm;
++        }
++    }
++    ReleaseSRWLockShared(&bookmarks_lock);
++    return NULL;
++}
++
++/* Closes a bookmark handle; FALSE if the handle is not a bookmark. */
++static BOOL bookmark_release(EVT_HANDLE handle)
++{
++    struct bookmark *bm, *found = NULL;
++
++    AcquireSRWLockExclusive(&bookmarks_lock);
++    LIST_FOR_EACH_ENTRY(bm, &bookmarks, struct bookmark, entry)
++    {
++        if (bm == handle)
++        {
++            found = bm;
++            list_remove(&found->entry);
++            break;
++        }
++    }
++    ReleaseSRWLockExclusive(&bookmarks_lock);
++    if (!found) return FALSE;
++    bookmark_free(found);
++    return TRUE;
++}
++
++EVT_HANDLE WINAPI EvtCreateBookmark(const WCHAR *bookmark_xml)
++{
++    struct bookmark *bm;
++    DWORD err = 0;
++
++    TRACE("(%s)\n", debugstr_w(bookmark_xml));
++
++    if (!(bm = calloc(1, sizeof(*bm))))
++    {
++        SetLastError(ERROR_OUTOFMEMORY);
++        return NULL;
++    }
++    if (bookmark_xml) err = bookmark_parse(bookmark_xml, bm);
++    if (err)
++    {
++        bookmark_free(bm);
++        SetLastError(err);
++        return NULL;
++    }
++
++    AcquireSRWLockExclusive(&bookmarks_lock);
++    list_add_tail(&bookmarks, &bm->entry);
++    ReleaseSRWLockExclusive(&bookmarks_lock);
++    return bm;
++}
++
+ EVT_HANDLE WINAPI EvtCreateRenderContext(DWORD pathcount, const WCHAR **paths, DWORD flags)
+ {
+     FIXME("(%lu %p %#lx) stub!\n", pathcount, paths, flags);
+@@ -156,10 +716,86 @@ EVT_HANDLE WINAPI EvtCreateRenderContext(DWORD pathcount, const WCHAR **paths, D
+     return NULL;
+ }
+ 
++/* Renders a bookmark into the buffer, in the size rules of Windows. */
++static BOOL bookmark_render(const struct bookmark *bm, DWORD buffer_size, void *buffer,
++                            DWORD *buffer_used, DWORD *property_count)
++{
++    size_t bytes = (bookmark_format(bm, NULL) + 1) * sizeof(WCHAR);
++
++    /*
++     * Windows crashes (access violation) on a NULL buffer_used, and on a NULL buffer
++     * that is large enough; Wine refuses both with an error instead.
++     */
++    if (!buffer_used || bytes > (DWORD)-1)
++    {
++        SetLastError(ERROR_INVALID_PARAMETER);
++        return FALSE;
++    }
++    *buffer_used = bytes;
++    if (buffer_size < bytes)
++    {
++        SetLastError(ERROR_INSUFFICIENT_BUFFER);
++        return FALSE;
++    }
++    if (!buffer)
++    {
++        SetLastError(ERROR_INVALID_PARAMETER);
++        return FALSE;
++    }
++    bookmark_format(bm, buffer);
++    if (property_count) *property_count = 1;
++    return TRUE;
++}
++
+ BOOL WINAPI EvtRender(EVT_HANDLE context, EVT_HANDLE fragment, DWORD flags, DWORD buffer_size, void *buffer,
+                       DWORD *buffer_used, DWORD *property_count)
+ {
+-    FIXME("(%p %p %#lx %lu %p %p %p) stub!\n", context, fragment, flags, buffer_size, buffer, buffer_used, property_count);
++    struct bookmark *bm = bookmark_find(fragment);
++
++    TRACE("(%p %p %#lx %lu %p %p %p)\n", context, fragment, flags, buffer_size, buffer, buffer_used, property_count);
++
++    switch (flags)
++    {
++    case EvtRenderBookmark:
++        /* Microsoft says the context must be NULL for a bookmark; Windows fails with 87 when it is not. */
++        if (context)
++        {
++            SetLastError(ERROR_INVALID_PARAMETER);
++            return FALSE;
++        }
++        if (!bm)
++        {
++            SetLastError(ERROR_INVALID_HANDLE);
++            return FALSE;
++        }
++        return bookmark_render(bm, buffer_size, buffer, buffer_used, property_count);
++
++    case EvtRenderEventValues:
++        /* Values need a context; a bookmark is not an event. */
++        if (!context || !fragment || bm)
++        {
++            SetLastError(ERROR_INVALID_PARAMETER);
++            return FALSE;
++        }
++        break;
++
++    case EvtRenderEventXml:
++        /* A bookmark is not an event. */
++        if (!fragment || bm)
++        {
++            SetLastError(ERROR_INVALID_HANDLE);
++            return FALSE;
++        }
++        break;
++
++    default:
++        SetLastError(ERROR_INVALID_PARAMETER);
++        return FALSE;
++    }
++
++    /* Events come from EvtQuery and EvtSubscribe, which Wine does not have yet. */
++    FIXME("(%p %p %#lx %lu %p %p %p) events are not supported yet\n", context, fragment, flags,
++          buffer_size, buffer, buffer_used, property_count);
+     SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
+     return FALSE;
+ }
+diff --git a/include/winevt.h b/include/winevt.h
+index 92f9e40..b18cd85 100644
+--- a/include/winevt.h
++++ b/include/winevt.h
+@@ -53,6 +53,12 @@ typedef enum _EVT_CHANNEL_CONFIG_PROPERTY_ID {
+     EvtChannelConfigPropertyIdEND
+ } EVT_CHANNEL_CONFIG_PROPERTY_ID;
+ 
++typedef enum _EVT_RENDER_FLAGS {
++    EvtRenderEventValues = 0,
++    EvtRenderEventXml,
++    EvtRenderBookmark
++} EVT_RENDER_FLAGS;
++
+ typedef enum _EVT_LOGIN_CLASS {
+     EvtRpcLogin = 1
+ } EVT_LOGIN_CLASS;

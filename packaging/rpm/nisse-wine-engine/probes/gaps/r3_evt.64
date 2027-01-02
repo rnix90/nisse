@@ -1,0 +1,110 @@
+EvtCreateBookmark: NULL NULL -> valid handle
+EvtCreateBookmark: valid "<BookmarkList><Bookmark Channel='Application' RecordId='1' IsCurrent='true'/></BookmarkList>" -> valid handle
+EvtCreateBookmark: empty string "" -> NULL, error 15008
+EvtCreateBookmark: empty list "<BookmarkList/>" -> NULL, error 87
+EvtCreateBookmark: unclosed root "<BookmarkList>" -> NULL, error 15008
+EvtCreateBookmark: wrong root "<Foo/>" -> NULL, error 87
+EvtCreateBookmark: plain text "not xml" -> NULL, error 15008
+EvtCreateBookmark: no RecordId "<BookmarkList><Bookmark Channel='Application'/></BookmarkList>" -> valid handle
+EvtCreateBookmark: RecordId not a number "<BookmarkList><Bookmark Channel='Application' RecordId='abc' IsCurrent='true'/></BookmarkList>" -> NULL, error 87
+EvtCreateBookmark: RecordId 0 "<BookmarkList><Bookmark Channel='Application' RecordId='0' IsCurrent='true'/></BookmarkList>" -> valid handle
+EvtCreateBookmark: RecordId max "<BookmarkList><Bookmark Channel='Application' RecordId='18446744073709551615' IsCurrent='true'/></BookmarkList>" -> NULL, error 87
+EvtCreateBookmark: RecordId negative "<BookmarkList><Bookmark Channel='Application' RecordId='-1' IsCurrent='true'/></BookmarkList>" -> valid handle
+EvtCreateBookmark: IsCurrent false "<BookmarkList><Bookmark Channel='Application' RecordId='1' IsCurrent='false'/></BookmarkList>" -> valid handle
+EvtCreateBookmark: no Channel "<BookmarkList><Bookmark RecordId='1' IsCurrent='true'/></BookmarkList>" -> valid handle
+EvtCreateBookmark: unknown channel "<BookmarkList><Bookmark Channel='NisseGapNoSuchChannel' RecordId='1' IsCurrent='true'/></BookmarkList>" -> valid handle
+EvtCreateBookmark: two channels "<BookmarkList><Bookmark Channel='Application' RecordId='1' IsCurrent='true'/><Bookmark Channel='System' RecordId='2' IsCurrent='false'/></BookmarkList>" -> valid handle
+EvtCreateBookmark: double quotes "<BookmarkList><Bookmark Channel="Application" RecordId="1" IsCurrent="true"/></BookmarkList>" -> valid handle
+EvtCreateBookmark: missing end tag "<BookmarkList><Bookmark Channel='Application' RecordId='1' IsCurrent='true'/>" -> NULL, error 15008
+EvtUpdateBookmark: event from the Application log: obtained
+EvtUpdateBookmark: NULL bookmark, NULL event -> FALSE, error 6
+EvtUpdateBookmark: new bookmark, NULL event -> FALSE, error 6
+EvtUpdateBookmark: bookmark from XML, NULL event -> FALSE, error 6
+EvtUpdateBookmark: new bookmark, event -> TRUE
+EvtUpdateBookmark: rendered after update names Application: yes
+EvtUpdateBookmark: rendered after update has RecordId: yes
+EvtUpdateBookmark: bookmark from XML, event -> TRUE
+EvtRender: flags 0: FALSE, error 87 (8 values)
+EvtRender: flags 1: FALSE, error 6 (1 values)
+EvtRender: flags 2: TRUE (1 values)
+EvtRender: new bookmark, size 0, NULL buffer -> FALSE, error 122, used is nonzero: yes, property count 99
+EvtRender: new bookmark, one character short -> FALSE, error 122, used equals size: yes
+EvtRender: new bookmark, exact size -> TRUE, property count 1, text: "<BookmarkList>??</BookmarkList>"
+EvtRender: bookmark from XML, rendered text: "<BookmarkList>??  <Bookmark Channel='Application' RecordId='1' IsCurrent='true'/>??</BookmarkList>"
+EvtRender: NULL fragment, bookmark flag -> FALSE, error 6
+EvtRender: bookmark as event, XML flag -> FALSE, error 6
+EvtRender: bookmark as event, values flag, NULL context -> FALSE, error 87
+EvtGetLogInfo: property 0: TRUE, filetime, nonzero (3 values)
+EvtGetLogInfo: property 3: TRUE, uint64, nonzero (3 values)
+EvtGetLogInfo: property 4: TRUE, uint32, nonzero (1 values)
+EvtGetLogInfo: property 7: TRUE, boolean, zero (1 values)
+EvtGetLogInfo: property 8: FALSE, error 87 (4 values)
+EvtGetLogInfo: NULL log handle, property 0 -> FALSE, error 6
+EvtGetLogInfo: buffer size 0: FALSE, error 87 (1 values)
+EvtGetLogInfo: buffer size 1: FALSE, error 122 (15 values)
+EvtGetLogInfo: buffer size 16: TRUE (9 values)
+EvtOpenPublisherEnum: NULL session, flags 0 -> valid handle
+EvtOpenPublisherEnum: flags 1: FALSE, error 87 (8 values)
+EvtNextPublisherId: NULL enumerator -> FALSE, error 6
+EvtNextPublisherId: first id nonempty: yes, used equals length plus one: yes
+EvtNextPublisherId: after the last id -> FALSE, error 259
+EvtNextPublisherId: size 0, NULL buffer -> FALSE, error 122, used equals length plus one: yes
+EvtNextPublisherId: size equal to length (one short) -> FALSE, error 122, used equals length plus one: yes
+EvtNextPublisherId: size length plus one -> TRUE, same first id: yes
+EvtNextPublisherId: size 1 first call -> FALSE
+EvtNextPublisherId: call after a failed small call -> TRUE, same first id: yes
+EvtOpenPublisherMetadata: registered publisher, NULL log -> valid handle
+EvtOpenPublisherMetadata: NULL publisher -> valid handle
+EvtOpenPublisherMetadata: empty publisher -> valid handle
+EvtOpenPublisherMetadata: unknown publisher -> NULL, error 2
+EvtOpenPublisherMetadata: chosen publisher, locale 0 -> valid handle
+EvtOpenPublisherMetadata: chosen publisher, locale 1033 -> valid handle
+EvtOpenPublisherMetadata: chosen publisher, locale 1 -> valid handle
+EvtOpenPublisherMetadata: chosen publisher, flags 1 -> NULL, error 87
+EvtOpenPublisherMetadata: chosen publisher, flags 0x80000000 -> NULL, error 87
+EvtOpenPublisherMetadata: chosen publisher, missing log file -> NULL, error 3
+EvtOpenPublisherMetadata: unknown publisher, missing log file -> NULL, error 3
+EvtOpenPublisherMetadata: chosen publisher, empty log file -> valid handle
+EvtGetPublisherMetadataProperty: property 0: TRUE, guid, nonzero (1 values)
+EvtGetPublisherMetadataProperty: property 1: TRUE, null type, zero (2 values)
+EvtGetPublisherMetadataProperty: property 3: TRUE, string, nonzero (2 values)
+EvtGetPublisherMetadataProperty: property 5: TRUE, uint32, nonzero (1 values)
+EvtGetPublisherMetadataProperty: property 6: TRUE, handle, nonzero (5 values)
+EvtGetPublisherMetadataProperty: property 7: FALSE, error 87 (30 values)
+EvtGetPublisherMetadataProperty: flags 0: TRUE, guid (1 values)
+EvtGetPublisherMetadataProperty: flags 1: FALSE, error 87 (3 values)
+EvtGetPublisherMetadataProperty: NULL metadata handle, property 0 -> FALSE, error 6
+EvtGetPublisherMetadataProperty: property 0, size 0 and NULL buffer -> FALSE, error 122, used nonzero: yes
+EvtGetPublisherMetadataProperty: property 0, one byte short -> FALSE, error 122, used equals exact size: yes
+EvtGetPublisherMetadataProperty: property 0, exact size -> TRUE, type guid
+EvtGetObjectArraySize: NULL array -> FALSE, error 6
+EvtGetObjectArraySize: array with items -> TRUE, size nonzero: yes
+EvtGetObjectArrayProperty: property 0: FALSE, error 87 (8 values)
+EvtGetObjectArrayProperty: property 7: TRUE, string, nonzero (1 values)
+EvtGetObjectArrayProperty: property 8: TRUE, uint32, nonzero (4 values)
+EvtGetObjectArrayProperty: flags 0: TRUE (1 values)
+EvtGetObjectArrayProperty: flags 1: FALSE, error 87 (2 values)
+EvtGetObjectArrayProperty: property 7, index equal to array size -> FALSE, error 87
+EvtGetObjectArrayProperty: property 7, index one below array size -> TRUE
+EvtGetObjectArrayProperty: property 7, size 0 and NULL buffer -> FALSE, error 122, used nonzero: yes
+EvtGetObjectArrayProperty: property 7, one byte short -> FALSE, error 122, used equals exact size: yes
+EvtGetObjectArrayProperty: NULL array, property 0 -> FALSE, error 6
+EvtFormatMessage: flags 0: FALSE, error 87 (12 values)
+EvtFormatMessage: flags 8: FALSE, error 15033 (1 values)
+EvtFormatMessage: message id (flag 8) 0: FALSE, error 15033 (16 values)
+EvtFormatMessage: NULL metadata, message id 1 -> text
+EvtFormatMessage: event flag with NULL event -> 0, error 87
+EvtFormatMessage: NULL metadata, message id 1, size 0 and NULL buffer -> 0, error 122, used nonzero: yes
+EvtFormatMessage: NULL metadata, message id 1, one below needed size -> 0, error 122, used equals needed size: yes
+EvtFormatMessage: NULL metadata, message id 1, needed size -> text, text nonempty: yes
+EvtOpenChannelEnum: NULL session, flags 0 -> valid handle
+EvtOpenChannelEnum: flags 1: FALSE, error 87 (8 values)
+EvtNextChannelPath: NULL enumerator -> FALSE, error 6
+EvtNextChannelPath: first path nonempty: yes, used equals length plus one: yes
+EvtNextChannelPath: Application channel listed: yes
+EvtNextChannelPath: after the last path -> FALSE, error 259
+EvtNextChannelPath: size 0, NULL buffer -> FALSE, error 122, used equals length plus one: yes
+EvtNextChannelPath: size equal to length (one short) -> FALSE, error 122, used equals length plus one: yes
+EvtNextChannelPath: size length plus one -> TRUE, same first path: yes
+EvtNextChannelPath: size 1 first call -> FALSE
+EvtNextChannelPath: call after a failed small call -> TRUE, same first path: yes

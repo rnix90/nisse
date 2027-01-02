@@ -1,0 +1,94 @@
+BSTR_UserUnmarshal: NULL prior, len 5: NULL -> len=5 bytes=10 "hello", off 22
+BSTR_UserUnmarshal: same length, new text: len=5 bytes=10 "abcde" -> len=5 bytes=10 "vwxyz", off 22
+BSTR_UserUnmarshal: shorter than prior: len=5 bytes=10 "abcde" -> len=3 bytes=6 "xyz", off 18
+BSTR_UserUnmarshal: longer than prior: len=2 bytes=4 "ab" -> len=5 bytes=10 "hello", off 22
+BSTR_UserUnmarshal: NULL marker, prior set: len=5 bytes=10 "abcde" -> NULL, off 12
+BSTR_UserUnmarshal: NULL marker, prior NULL: NULL -> NULL, off 12
+BSTR_UserUnmarshal: empty, prior NULL: NULL -> len=0 bytes=0 "", off 12
+BSTR_UserUnmarshal: empty, prior set: len=5 bytes=10 "abcde" -> len=0 bytes=0 "", off 12
+BSTR_UserUnmarshal: len 5, byte_len 0: NULL, raised 0x6f7, left NULL
+BSTR_UserUnmarshal: len 5, byte_len 2: NULL, raised 0x6f7, left NULL
+BSTR_UserUnmarshal: len 5, byte_len 8: NULL, raised 0x6f7, left NULL
+BSTR_UserUnmarshal: len 5, byte_len 11: NULL, raised 0x6f7, left NULL
+BSTR_UserUnmarshal: len 5, byte_len 0xfffffffe: NULL, raised 0x6f7, left NULL
+BSTR_UserUnmarshal: len 5 byte_len 12, prior set: len=5 bytes=10 "abcde", raised 0x6f7, left len=5 bytes=10 "abcde"
+BSTR_UserUnmarshal: len 3, len2 2: NULL, raised 0x6f7, left NULL
+BSTR_UserUnmarshal: len 2, len2 3: NULL, raised 0x6f7, left NULL
+BSTR_UserUnmarshal: embedded NUL: NULL -> len=3 bytes=6 "a\x0000b", off 18
+BSTR_UserUnmarshal: data shorter than len: NULL -> len=5 bytes=10 "ab\x0000\x0000\x0000", off 22
+BSTR_UserUnmarshal: start offset 1: NULL -> len=5 bytes=10 "hello", off 26
+BSTR_UserUnmarshal: start offset 2: NULL -> len=5 bytes=10 "hello", off 26
+BSTR_UserUnmarshal: start offset 3: NULL -> len=5 bytes=10 "hello", off 26
+BSTR_UserUnmarshal: local context: NULL -> len=5 bytes=10 "hello", off 22
+LPSAFEARRAY_UserMarshal: NULL: NULL -> off 4 ptr0
+LPSAFEARRAY_UserMarshal: 1-D I2 lb5 n10: d1 vt2 [5,10] -> off 64 f0x80 es2 cl0 vt2 sf2 c10 data [5,10] c2=10
+LPSAFEARRAY_UserMarshal: cLocks 7: d1 vt2 [5,10] -> off 64 f0x80 es2 cl7 vt2 sf2 c10 data [5,10] c2=10
+LPSAFEARRAY_UserMarshal: 1-D I2 lb-3 n1: d1 vt2 [-3,1] v9 -> off 46 f0x80 es2 cl0 vt2 sf2 c1 data [-3,1] c2=1
+LPSAFEARRAY_UserMarshal: 1-D I2 n0: d1 vt2 [0,0] -> off 44 f0x80 es2 cl0 vt2 sf2 c0 data [0,0] c2=0
+LPSAFEARRAY_UserMarshal: 2-D I2: d2 vt2 [1,2] [10,3] v101112131415 -> off 64 f0x80 es2 cl0 vt2 sf2 c6 data [1,2] [10,3] c2=6
+LPSAFEARRAY_UserMarshal: 2-D I2, diff: d2 vt2 [1,2] [10,3] v101112131415 -> off 64 f0x80 es2 cl0 vt2 sf2 c6 data [1,2] [10,3] c2=6
+LPSAFEARRAY_UserMarshal: 1-D BSTR n3: d1 vt8 [0,3] -> off 88 f0x180 es4 cl0 vt8 sf8 c3 data [0,3] c2=3
+LPSAFEARRAY_UserMarshal: vt:off/sf/es 2:50/2/2 3:56/3/4 4:56/3/4 5:72/20/8 6:72/20/8 7:72/20/8 8:56/8/4 9:72/32781/4 10:56/3/4 11:50/2/2 12:124/12/16 13:72/32781/4 14:raised80070057 16:47/16/1 17:47/16/1 18:50/2/2 19:56/3/4 20:72/20/8 21:72/20/8 22:56/3/4 23:56/3/4
+LPSAFEARRAY_UserUnmarshal: 1-D into NULL: NULL -> d1 vt2 [5,10], off 64
+LPSAFEARRAY_UserUnmarshal: 2-D into NULL: NULL -> d2 vt2 [1,2] [10,3] v101112131415, off 64
+LPSAFEARRAY_UserUnmarshal: 2-D into NULL, local: NULL -> d2 vt2 [1,2] [10,3] v101112131415, off 64
+LPSAFEARRAY_UserUnmarshal: null wire, prior set: d1 vt2 [0,10] -> NULL, off 4
+LPSAFEARRAY_UserUnmarshal: null wire, prior NULL: NULL -> NULL, off 4
+LPSAFEARRAY_UserUnmarshal: same size, prior [0,10]: d1 vt2 [0,10] -> d1 vt2 [5,10], off 64
+LPSAFEARRAY_UserUnmarshal: prior [0,3]: d1 vt2 [0,3] v789 -> d1 vt2 [5,10], off 64
+LPSAFEARRAY_UserUnmarshal: 1-D wire, prior 2-D: d2 vt2 [1,2] [10,3] v101112131415 -> raised 0x80020010, ptr same
+LPSAFEARRAY_UserUnmarshal: 1-D wire, prior VT_I4: d1 vt3 [0,10] -> d1 vt2 [5,10], off 64
+LPSAFEARRAY_UserUnmarshal: cDims 2 vs 1: d1 vt2 [0,10] -> raised 0x6f7, ptr same
+LPSAFEARRAY_UserUnmarshal: trailer 5 vs 10: NULL -> d1 vt2 [5,10], off 64
+LPSAFEARRAY_UserUnmarshal: feat 0x1: raised 0x80020010
+LPSAFEARRAY_UserUnmarshal: feat 0x2: raised 0x80020010
+LPSAFEARRAY_UserUnmarshal: feat 0x4: raised 0x80020010
+LPSAFEARRAY_UserUnmarshal: feat 0x8: raised 0x6f7
+LPSAFEARRAY_UserUnmarshal: feat 0x10: ok
+LPSAFEARRAY_UserUnmarshal: feat 0x20: raised 0x6f7
+LPSAFEARRAY_UserUnmarshal: feat 0x40: raised 0x6f7
+LPSAFEARRAY_UserUnmarshal: feat 0x80: ok
+LPSAFEARRAY_UserUnmarshal: feat 0x100: raised 0x6f7
+LPSAFEARRAY_UserUnmarshal: feat 0x200: raised 0x6f7
+LPSAFEARRAY_UserUnmarshal: feat 0x400: raised 0x6f7
+LPSAFEARRAY_UserUnmarshal: feat 0x800: raised 0x6f7
+LPSAFEARRAY_UserUnmarshal: feat 0x1000: ok
+LPSAFEARRAY_UserUnmarshal: feat 0x2000: ok
+LPSAFEARRAY_UserUnmarshal: feat 0x4000: raised 0x6f7
+LPSAFEARRAY_UserUnmarshal: feat 0x8000: raised 0x6f7
+LPSAFEARRAY_UserUnmarshal: wvt raised 1:6f7 3:6f7 4:6f7 5:6f7 6:6f7 7:6f7 8:6f7 9:6f7 10:6f7 12:6f7 13:6f7 14:6f7 16:6f7 17:6f7 19:6f7 20:6f7 21:6f7 22:6f7 23:6f7 24:6f7
+LPSAFEARRAY_UserUnmarshal: wvt unusual
+VARIANT_UserUnmarshal: s0/p0: vt0x0 EMPTY -> vt0x3 305419896, off 24
+VARIANT_UserUnmarshal: s1/p0: vt0x0 EMPTY -> vt0x8 len=12 bytes=24 "marshal test", off 60
+VARIANT_UserUnmarshal: s2/p0: vt0x0 EMPTY -> vt0x8 NULL, off 24
+VARIANT_UserUnmarshal: s3/p0: vt0x0 EMPTY -> vt0x4002 ref 42, off 26
+VARIANT_UserUnmarshal: s4/p0: vt0x0 EMPTY -> vt0x4008 ref len=5 bytes=10 "byref", off 50
+VARIANT_UserUnmarshal: s5/p0: vt0x0 EMPTY -> vt0x2002 array, off 74
+VARIANT_UserUnmarshal: s6/p0: vt0x0 EMPTY -> vt0x6002 array, off 78
+VARIANT_UserUnmarshal: s7/p0: vt0x0 EMPTY -> vt0x400c ref {vt0x3 7}, off 56
+VARIANT_UserUnmarshal: s8/p0: vt0x0 EMPTY -> vt0x14 4886718345, off 32
+VARIANT_UserUnmarshal: s9/p0: vt0x0 EMPTY -> vt0x0 EMPTY, off 20
+VARIANT_UserUnmarshal: s10/p0: vt0x0 EMPTY -> vt0x5 350/100, off 32
+VARIANT_UserUnmarshal: s11/p0: vt0x0 EMPTY -> vt0xb -1, off 22
+VARIANT_UserUnmarshal: s12/p0: vt0x0 EMPTY -> vt0x11 200, off 21
+VARIANT_UserUnmarshal: s13/p0: vt0x0 EMPTY -> vt0x0 EMPTY, off 20
+VARIANT_UserUnmarshal: s0/p1: vt0x3 5 -> vt0x3 305419896, off 24
+VARIANT_UserUnmarshal: s1/p2: vt0x8 len=3 bytes=6 "old" -> vt0x8 len=12 bytes=24 "marshal test", off 60
+VARIANT_UserUnmarshal: s3/p3: vt0x4002 ref NULL -> raised 0x6f4
+VARIANT_UserUnmarshal: s0/p0: vt0x0 EMPTY -> vt0x3 305419896, off 24
+VARIANT_UserUnmarshal: wvt raised c:6f7 e:6f7 f:6f7 18:6f7 4000:6f7 4001:6f7 4002:6f7 4003:6f7 4004:6f7 4005:6f7 4006:6f7 4007:6f7 4008:6f7 4009:6f7 400a:6f7 400b:6f7 400c:6f7 400d:6f7 400e:6f7 400f:6f7 4010:6f7 4011:6f7 4012:6f7 4013:6f7 4014:6f7 4015:6f7 4016:6f7 4017:6f7 4018:6f7 6000:6f7 6001:6f7 6002:6f7 6003:6f7 6004:6f7 6005:6f7 6006:6f7 6007:6f7 6008:6f7 6009:6f7 600a:6f7 600b:6f7 600c:6f7 600d:6f7 600e:6f7 600f:6f7 6010:6f7 6011:6f7 6012:6f7 6013:6f7 6014:6f7 6015:6f7 6016:6f7 6017:6f7 6018:6f7
+VARIANT_UserUnmarshal: wvt unusual
+VARIANT_UserFree: BSTR: vt0x8 len=7 bytes=14 "free me" -> vt0x0 EMPTY, obj kept
+VARIANT_UserFree: BSTR ref: vt0x4008 ref len=11 bytes=22 "free by ref" -> vt0x0 EMPTY, obj kept
+VARIANT_UserFree: BSTR ref NULL: vt0x4008 ref NULL -> vt0x0 EMPTY, obj kept
+VARIANT_UserFree: I4 ref: vt0x4003 ref 9 -> vt0x0 EMPTY, obj kept
+VARIANT_UserFree: I4 ref NULL: vt0x4003 ref NULL -> raised 0x6f4
+VARIANT_UserFree: IUnknown: vt0xd -> vt0x0 EMPTY, obj freed
+VARIANT_UserFree: IUnknown ref: vt0x400d ref -> vt0x0 EMPTY, obj freed
+VARIANT_UserFree: IUnknown ref NULL: vt0x400d ref -> vt0x0 EMPTY, obj kept
+VARIANT_UserFree: array: vt0x2002 array -> vt0x0 EMPTY, obj kept
+VARIANT_UserFree: array ref: vt0x6002 array -> vt0x0 EMPTY, obj kept
+VARIANT_UserFree: VARIANT ref BSTR: vt0x400c ref {vt0x8 len=6 bytes=12 "nested"} -> vt0x0 EMPTY, obj kept
+VARIANT_UserFree: VARIANT ref NULL: vt0x400c ref NULL -> raised 0x6f4
+VARIANT_UserFree: EMPTY: vt0x0 EMPTY -> vt0x0 EMPTY, obj kept
+VARIANT_UserFree: wvt unusual

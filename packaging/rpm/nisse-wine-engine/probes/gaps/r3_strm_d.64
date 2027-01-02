@@ -1,0 +1,17 @@
+over: 00000000
+new: 00000000 at 0, own stream at 7
+set 5: 00000000 at 5, own stream at 7
+5 on: 00000000 at 10, own stream at 7
+10 before the end: 00000000 at 90, own stream at 7
+before the start: 00000000 at 4294967186, own stream at 7
+afterwards: 00000000 at 4294967186, own stream at 7
+read 0: 80004002 0, own stream at 4294967186
+read 4: 80004002, own stream at 4294967186
+own stream moved: 00000000 at 4294967186, own stream at 50
+write 4: 80004002, own stream at 4294967186
+size 20: 00000000 20
+smaller now: 00000000 at 4294967186, own stream at 4294967186
+commit: 00000000
+clone: 80004001 none
+released: 0
+own references: 1

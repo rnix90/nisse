@@ -1,0 +1,371 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: kernelbase: OfferVirtualMemory, ReclaimVirtualMemory and a stricter DiscardVirtualMemory.
+
+A program can offer memory it may not need again, and take it back. Wine never throws offered memory away, so the data is always still there. The list of offered ranges is locked only while there are any.
+
+Test: probes/gaps/r3_kmisc.c, probes/gaps/r3_kmisc_b.c, with the answers of Windows.
+---
+diff --git a/dlls/kernel32/kernel32.spec b/dlls/kernel32/kernel32.spec
+index cdcbcb7..708c022 100644
+--- a/dlls/kernel32/kernel32.spec
++++ b/dlls/kernel32/kernel32.spec
+@@ -1147,6 +1147,7 @@
+ @ stub NotifyNLSUserCache
+ # @ stub NotifyUILanguageChange
+ # @ stub NumaVirtualQueryNode
++@ stdcall -import OfferVirtualMemory(ptr long long)
+ @ stdcall OpenConsoleW(wstr long long long)
+ @ stub OpenDataFile
+ @ stdcall -import OpenEventA(long long str)
+@@ -1254,6 +1255,7 @@
+ @ stdcall -import ReadFileScatter(long ptr long ptr ptr)
+ @ stdcall -import ReadProcessMemory(long ptr ptr long ptr)
+ # @ stub ReadThreadProfilingData
++@ stdcall -import ReclaimVirtualMemory(ptr long)
+ @ stdcall -private -import RegCloseKey(long)
+ @ stdcall -private -import RegCreateKeyExA(long str long ptr long long ptr ptr ptr)
+ @ stdcall -private -import RegCreateKeyExW(long wstr long ptr long long ptr ptr ptr)
+diff --git a/dlls/kernelbase/kernelbase.spec b/dlls/kernelbase/kernelbase.spec
+index 8470f01..734b85a 100644
+--- a/dlls/kernelbase/kernelbase.spec
++++ b/dlls/kernelbase/kernelbase.spec
+@@ -1023,7 +1023,7 @@
+ @ stdcall ObjectDeleteAuditAlarmW(wstr ptr long)
+ @ stdcall ObjectOpenAuditAlarmW(wstr ptr wstr wstr ptr long long long ptr long long ptr)
+ @ stdcall ObjectPrivilegeAuditAlarmW(wstr ptr long long ptr long)
+-# @ stub OfferVirtualMemory
++@ stdcall OfferVirtualMemory(ptr long long)
+ @ stdcall OpenEventA(long long str)
+ @ stdcall OpenEventW(long long wstr)
+ @ stdcall OpenFileById(long ptr long long ptr long)
+@@ -1298,7 +1298,7 @@
+ @ stdcall ReadProcessMemory(long ptr ptr long ptr)
+ # @ stub ReadStateAtomValue
+ # @ stub ReadStateContainerValue
+-# @ stub ReclaimVirtualMemory
++@ stdcall ReclaimVirtualMemory(ptr long)
+ # @ stub RefreshPolicyExInternal
+ # @ stub RefreshPolicyInternal
+ @ stdcall RegCloseKey(long)
+diff --git a/dlls/kernelbase/memory.c b/dlls/kernelbase/memory.c
+index 9a5e152..a913bdc 100644
+--- a/dlls/kernelbase/memory.c
++++ b/dlls/kernelbase/memory.c
+@@ -35,6 +35,7 @@
+ #include "kernelbase.h"
+ #include "wine/exception.h"
+ #include "wine/debug.h"
++#include "wine/list.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(heap);
+ WINE_DECLARE_DEBUG_CHANNEL(virtual);
+@@ -105,6 +106,212 @@ static const SIZE_T page_mask = 0xfff;
+ #define ROUND_ADDR(addr) ((void *)((UINT_PTR)(addr) & ~page_mask))
+ #define ROUND_SIZE(addr,size) (((SIZE_T)(size) + ((UINT_PTR)(addr) & page_mask) + page_mask) & ~page_mask)
+ 
++/* ranges offered with OfferVirtualMemory and not reclaimed yet, disjoint, under offered_section */
++struct offered_range
++{
++    struct list entry;
++    char *base;
++    SIZE_T size;
++};
++
++static struct list offered_ranges = LIST_INIT( offered_ranges );
++static CRITICAL_SECTION offered_section = { NULL, -1, 0, 0, 0, 0 };
++
++/* TRUE for a non-empty run of whole pages that does not wrap around */
++static BOOL valid_page_range( const void *addr, SIZE_T size )
++{
++    UINT_PTR start = (UINT_PTR)addr;
++
++    if (!size || (start & page_mask) || (size & page_mask)) return FALSE;
++    return start + size > start;
++}
++
++/* every page of the range must be committed with protection prot, else ERROR_INVALID_PARAMETER */
++static DWORD check_range_protect( const char *addr, SIZE_T size, DWORD prot )
++{
++    const char *end = addr + size;
++    MEMORY_BASIC_INFORMATION info;
++
++    while (addr < end)
++    {
++        if (!VirtualQuery( addr, &info, sizeof(info) )) return ERROR_INVALID_PARAMETER;
++        if (info.State != MEM_COMMIT || info.Protect != prot) return ERROR_INVALID_PARAMETER;
++        addr = (const char *)info.BaseAddress + info.RegionSize;
++    }
++    return ERROR_SUCCESS;
++}
++
++/* take [base, base + size) out of the offered ranges; a split uses *spare, which is then cleared */
++static void offered_remove( char *base, SIZE_T size, struct offered_range **spare )
++{
++    char *end = base + size;
++    struct offered_range *range, *next;
++
++    LIST_FOR_EACH_ENTRY_SAFE( range, next, &offered_ranges, struct offered_range, entry )
++    {
++        char *range_end = range->base + range->size;
++        struct offered_range *tail;
++
++        if (range_end <= base || range->base >= end) continue;
++        if (range->base < base && range_end > end)
++        {
++            /* the hole lies inside this range: keep the part after it as well */
++            tail = *spare;
++            *spare = NULL;
++            tail->base = end;
++            tail->size = range_end - end;
++            list_add_after( &range->entry, &tail->entry );
++            range->size = base - range->base;
++        }
++        else if (range->base < base)
++        {
++            range->size = base - range->base;
++        }
++        else if (range_end > end)
++        {
++            range->base = end;
++            range->size = range_end - end;
++        }
++        else
++        {
++            list_remove( &range->entry );
++            HeapFree( GetProcessHeap(), 0, range );
++        }
++    }
++}
++
++/* TRUE when every byte of [base, base + size) lies in an offered range */
++static BOOL offered_covers( const char *base, SIZE_T size )
++{
++    const char *cur = base;
++    const char *end = base + size;
++    struct offered_range *range;
++
++    while (cur < end)
++    {
++        BOOL found = FALSE;
++
++        LIST_FOR_EACH_ENTRY( range, &offered_ranges, struct offered_range, entry )
++        {
++            if (range->base <= cur && cur < range->base + range->size)
++            {
++                cur = range->base + range->size;
++                found = TRUE;
++                break;
++            }
++        }
++        if (!found) return FALSE;
++    }
++    return TRUE;
++}
++
++/* the whole allocation that holds addr: its base and its size, FALSE when addr cannot be queried */
++static BOOL allocation_range( const void *addr, char **base, SIZE_T *size )
++{
++    MEMORY_BASIC_INFORMATION info;
++    char *cur;
++
++    if (!VirtualQuery( addr, &info, sizeof(info) )) return FALSE;
++    *base = info.AllocationBase;
++    cur = *base;
++    while (VirtualQuery( cur, &info, sizeof(info) ) && info.AllocationBase == *base)
++        cur = (char *)info.BaseAddress + info.RegionSize;
++    *size = cur - *base;
++    return TRUE;
++}
++
++/* unmap a view; the offered ranges of its allocation go with it, as the memory is freed */
++static NTSTATUS unmap_view_in_process( HANDLE process, void *addr, ULONG flags )
++{
++    struct offered_range *spare = NULL;
++    char *base = NULL;
++    SIZE_T size = 0;
++    NTSTATUS status;
++
++    /* without offers there is no lock: garbage collectors free memory while other threads are suspended */
++    if (process != GetCurrentProcess() || list_empty( &offered_ranges ))
++        return NtUnmapViewOfSectionEx( process, addr, flags );
++
++    RtlEnterCriticalSection( &offered_section );
++    if (!list_empty( &offered_ranges ) && !(spare = HeapAlloc( GetProcessHeap(), 0, sizeof(*spare) )))
++    {
++        status = STATUS_NO_MEMORY;
++    }
++    else
++    {
++        allocation_range( addr, &base, &size );
++        status = NtUnmapViewOfSectionEx( process, addr, flags );
++        if (!status && size) offered_remove( base, size, &spare );
++    }
++    RtlLeaveCriticalSection( &offered_section );
++    HeapFree( GetProcessHeap(), 0, spare );
++    return status;
++}
++
++/***********************************************************************
++ *             OfferVirtualMemory   (kernelbase.@)
++ */
++DWORD WINAPI DECLSPEC_HOTPATCH OfferVirtualMemory( void *addr, SIZE_T size, OFFER_PRIORITY priority )
++{
++    struct offered_range *range, *spare;
++    DWORD ret = ERROR_SUCCESS, old;
++
++    TRACE( "addr %p, size %#Ix, priority %d.\n", addr, size, priority );
++
++    if (priority < VMOfferPriorityVeryLow || priority > VMOfferPriorityNormal) return ERROR_INVALID_PARAMETER;
++    if (!valid_page_range( addr, size )) return ERROR_INVALID_PARAMETER;
++    if ((ret = check_range_protect( addr, size, PAGE_READWRITE ))) return ret;
++
++    RtlEnterCriticalSection( &offered_section );
++    range = HeapAlloc( GetProcessHeap(), 0, sizeof(*range) );
++    spare = HeapAlloc( GetProcessHeap(), 0, sizeof(*spare) );
++    if (!range || !spare) ret = ERROR_NOT_ENOUGH_MEMORY;
++    else if (!VirtualProtect( addr, size, PAGE_NOACCESS, &old )) ret = GetLastError();
++    else
++    {
++        /* the range was committed read-write, so an old record inside it is stale */
++        offered_remove( addr, size, &spare );
++        range->base = addr;
++        range->size = size;
++        list_add_tail( &offered_ranges, &range->entry );
++        range = NULL;
++    }
++    RtlLeaveCriticalSection( &offered_section );
++    HeapFree( GetProcessHeap(), 0, range );
++    HeapFree( GetProcessHeap(), 0, spare );
++    return ret;
++}
++
++/***********************************************************************
++ *             ReclaimVirtualMemory   (kernelbase.@)
++ */
++DWORD WINAPI DECLSPEC_HOTPATCH ReclaimVirtualMemory( const void *addr, SIZE_T size )
++{
++    char *base = (char *)addr;
++    struct offered_range *spare;
++    DWORD ret = ERROR_SUCCESS, old;
++
++    TRACE( "addr %p, size %#Ix.\n", addr, size );
++
++    if (!valid_page_range( addr, size )) return ERROR_INVALID_PARAMETER;
++
++    RtlEnterCriticalSection( &offered_section );
++    spare = HeapAlloc( GetProcessHeap(), 0, sizeof(*spare) );
++    if (!spare) ret = ERROR_NOT_ENOUGH_MEMORY;
++    else if (!offered_covers( base, size )) ret = ERROR_INVALID_PARAMETER;
++    else if (check_range_protect( base, size, PAGE_NOACCESS ))
++    {
++        /* the memory was freed or changed without going through the offer records: drop them */
++        offered_remove( base, size, &spare );
++        ret = ERROR_INVALID_PARAMETER;
++    }
++    else if (!VirtualProtect( base, size, PAGE_READWRITE, &old )) ret = GetLastError();
++    else offered_remove( base, size, &spare );
++    RtlLeaveCriticalSection( &offered_section );
++    HeapFree( GetProcessHeap(), 0, spare );
++    return ret;
++}
++
+ /***********************************************************************
+  *             DiscardVirtualMemory   (kernelbase.@)
+  */
+@@ -112,6 +319,12 @@ DWORD WINAPI DECLSPEC_HOTPATCH DiscardVirtualMemory( void *addr, SIZE_T size )
+ {
+     NTSTATUS status;
+     LPVOID ret = addr;
++    DWORD err;
++
++    TRACE( "addr %p, size %#Ix.\n", addr, size );
++
++    if (!valid_page_range( addr, size )) return ERROR_INVALID_PARAMETER;
++    if ((err = check_range_protect( addr, size, PAGE_READWRITE ))) return err;
+ 
+     status = NtAllocateVirtualMemory( GetCurrentProcess(), &ret, 0, &size, MEM_RESET, PAGE_NOACCESS );
+     return RtlNtStatusToDosError( status );
+@@ -393,7 +606,7 @@ BOOL WINAPI DECLSPEC_HOTPATCH UnmapViewOfFile( const void *addr )
+             return FALSE;
+         }
+     }
+-    return set_ntstatus( NtUnmapViewOfSection( GetCurrentProcess(), (void *)addr ));
++    return set_ntstatus( unmap_view_in_process( GetCurrentProcess(), (void *)addr, 0 ));
+ }
+ 
+ 
+@@ -402,7 +615,7 @@ BOOL WINAPI DECLSPEC_HOTPATCH UnmapViewOfFile( const void *addr )
+  */
+ BOOL WINAPI DECLSPEC_HOTPATCH UnmapViewOfFile2( HANDLE process, void *addr, ULONG flags )
+ {
+-    return set_ntstatus( NtUnmapViewOfSectionEx( process, addr, flags ));
++    return set_ntstatus( unmap_view_in_process( process, addr, flags ));
+ }
+ 
+ 
+@@ -411,7 +624,7 @@ BOOL WINAPI DECLSPEC_HOTPATCH UnmapViewOfFile2( HANDLE process, void *addr, ULON
+  */
+ BOOL WINAPI DECLSPEC_HOTPATCH UnmapViewOfFileEx( void *addr, ULONG flags )
+ {
+-    return set_ntstatus( NtUnmapViewOfSectionEx( GetCurrentProcess(), addr, flags ));
++    return set_ntstatus( unmap_view_in_process( GetCurrentProcess(), addr, flags ));
+ }
+ 
+ 
+@@ -529,13 +742,32 @@ BOOL WINAPI DECLSPEC_HOTPATCH VirtualFree( void *addr, SIZE_T size, DWORD type )
+  */
+ BOOL WINAPI DECLSPEC_HOTPATCH VirtualFreeEx( HANDLE process, void *addr, SIZE_T size, DWORD type )
+ {
++    struct offered_range *spare = NULL;
++    NTSTATUS status;
++
+     if (type == MEM_RELEASE && size)
+     {
+         WARN( "Trying to release memory with specified size.\n" );
+         SetLastError( ERROR_INVALID_PARAMETER );
+         return FALSE;
+     }
+-    return set_ntstatus( NtFreeVirtualMemory( process, &addr, &size, type ));
++    /* without offers there is no lock: garbage collectors free memory while other threads are suspended */
++    if (process != GetCurrentProcess() || list_empty( &offered_ranges ))
++        return set_ntstatus( NtFreeVirtualMemory( process, &addr, &size, type ));
++
++    /* the offered ranges of the freed memory go with it; a split needs a spare record made first */
++    RtlEnterCriticalSection( &offered_section );
++    if (!list_empty( &offered_ranges ) && !(spare = HeapAlloc( GetProcessHeap(), 0, sizeof(*spare) )))
++    {
++        RtlLeaveCriticalSection( &offered_section );
++        SetLastError( ERROR_NOT_ENOUGH_MEMORY );
++        return FALSE;
++    }
++    status = NtFreeVirtualMemory( process, &addr, &size, type );
++    if (!status) offered_remove( addr, size, &spare );
++    RtlLeaveCriticalSection( &offered_section );
++    HeapFree( GetProcessHeap(), 0, spare );
++    return set_ntstatus( status );
+ }
+ 
+ 
+diff --git a/include/memoryapi.h b/include/memoryapi.h
+index c241fef..fc586ae 100644
+--- a/include/memoryapi.h
++++ b/include/memoryapi.h
+@@ -50,6 +50,18 @@ typedef struct DECLSPEC_ALIGN(8) WIN32_MEMORY_REGION_INFORMATION
+ 
+ WINBASEAPI HANDLE WINAPI CreateFileMapping2(HANDLE,LPSECURITY_ATTRIBUTES,ULONG,ULONG,ULONG,ULONG64,const WCHAR*,MEM_EXTENDED_PARAMETER*,ULONG);
+ WINBASEAPI DWORD  WINAPI DiscardVirtualMemory(void *addr, SIZE_T size);
++
++typedef enum _OFFER_PRIORITY
++{
++    VMOfferPriorityVeryLow = 1,
++    VMOfferPriorityLow,
++    VMOfferPriorityBelowNormal,
++    VMOfferPriorityNormal
++} OFFER_PRIORITY;
++
++WINBASEAPI DWORD  WINAPI OfferVirtualMemory(void *addr, SIZE_T size, OFFER_PRIORITY priority);
++WINBASEAPI DWORD  WINAPI ReclaimVirtualMemory(const void *addr, SIZE_T size);
++
+ WINBASEAPI SIZE_T WINAPI GetLargePageMinimum(void);
+ WINBASEAPI BOOL   WINAPI QueryVirtualMemoryInformation(HANDLE process,const void *addr, WIN32_MEMORY_INFORMATION_CLASS info_class, void *info, SIZE_T size, SIZE_T *ret_size);
+ 

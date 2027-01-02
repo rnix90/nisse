@@ -1,0 +1,71 @@
+A multi-sz ab,cd: set A TRUE
+A multi-sz ab,cd: get W TRUE type=7 required=14
+  strings: [ab] [cd] tail=nul bytes=14
+A multi-sz ab,cd: get A TRUE type=7 required=7
+  strings: [ab] [cd] tail=nul bytes=7
+delete UpperFilters: set W TRUE
+W multi-sz a, size 2: set W TRUE
+W multi-sz a, size 2: get W TRUE type=7 required=6
+  strings: [a] tail=nul bytes=6
+delete UpperFilters: set W TRUE
+W multi-sz empty string, size 2: set W TRUE
+W multi-sz empty string, size 2: get W TRUE type=7 required=2
+  strings: tail=nul bytes=2
+delete UpperFilters: set W TRUE
+W multi-sz x, size 4: set W TRUE
+W multi-sz x, size 4: get W TRUE type=7 required=6
+  strings: [x] tail=nul bytes=6
+delete UpperFilters: set W TRUE
+A multi-sz two NULs, size 2: set A TRUE
+A multi-sz two NULs, size 2: get W TRUE type=7 required=2
+  strings: tail=nul bytes=2
+delete UpperFilters: set W TRUE
+Security, valid binary SD: set W TRUE
+Security, valid binary SD: get W TRUE type=3 required=48
+Security, NULL buffer: set W TRUE
+SecuritySDS, empty string: set W TRUE
+SecuritySDS after empty string: get W TRUE type=1 required=2
+  strings: tail=nul bytes=2
+Security after empty SecuritySDS: get W TRUE type=3 required=20
+SecuritySDS, DWORD zero: set W TRUE
+SecuritySDS after DWORD zero: get W TRUE type=1 required=2
+  strings: tail=nul bytes=2
+SecuritySDS, NULL buffer: set W TRUE
+delete UpperFilters: set W FALSE err=13
+UpperFilters missing, buffer 256: get W FALSE err=13 required=3735928559
+UpperFilters missing, no buffer: get W FALSE err=13 required=3735928559
+UpperFilters missing, buffer 256: get A FALSE err=13 required=3735928559
+defaults, count 3: TRUE required=3
+  key 0: {026e516e-b814-414b-83cd-856d6fef4822} pid 3
+  key 1: {78c34fc8-104a-4aca-9ea4-524d52996e57} pid 256
+  key 2: {026e516e-b814-414b-83cd-856d6fef4822} pid 4
+defaults, count 4: TRUE required=3
+  key 0: {026e516e-b814-414b-83cd-856d6fef4822} pid 3
+  key 1: {78c34fc8-104a-4aca-9ea4-524d52996e57} pid 256
+  key 2: {026e516e-b814-414b-83cd-856d6fef4822} pid 4
+defaults, count 5: TRUE required=3
+  key 0: {026e516e-b814-414b-83cd-856d6fef4822} pid 3
+  key 1: {78c34fc8-104a-4aca-9ea4-524d52996e57} pid 256
+  key 2: {026e516e-b814-414b-83cd-856d6fef4822} pid 4
+custom property set: TRUE err=0
+custom, count 4: TRUE required=4
+  key 0: {026e516e-b814-414b-83cd-856d6fef4822} pid 3
+  key 1: {78c34fc8-104a-4aca-9ea4-524d52996e57} pid 256
+  key 2: {026e516e-b814-414b-83cd-856d6fef4822} pid 4
+  key 3: {5a1c2b3d-1111-2222-0000-000000000000} pid 7
+custom, count 5: TRUE required=4
+  key 0: {026e516e-b814-414b-83cd-856d6fef4822} pid 3
+  key 1: {78c34fc8-104a-4aca-9ea4-524d52996e57} pid 256
+  key 2: {026e516e-b814-414b-83cd-856d6fef4822} pid 4
+  key 3: {5a1c2b3d-1111-2222-0000-000000000000} pid 7
+custom, count 6: TRUE required=4
+  key 0: {026e516e-b814-414b-83cd-856d6fef4822} pid 3
+  key 1: {78c34fc8-104a-4aca-9ea4-524d52996e57} pid 256
+  key 2: {026e516e-b814-414b-83cd-856d6fef4822} pid 4
+  key 3: {5a1c2b3d-1111-2222-0000-000000000000} pid 7
+custom, count 7: TRUE required=4
+  key 0: {026e516e-b814-414b-83cd-856d6fef4822} pid 3
+  key 1: {78c34fc8-104a-4aca-9ea4-524d52996e57} pid 256
+  key 2: {026e516e-b814-414b-83cd-856d6fef4822} pid 4
+  key 3: {5a1c2b3d-1111-2222-0000-000000000000} pid 7
+class key delete: failed

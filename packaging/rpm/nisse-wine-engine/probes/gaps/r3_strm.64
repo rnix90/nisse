@@ -1,0 +1,95 @@
+CreateRandomAccessStreamOverStream: riid IRandomAccessStream: hr 00000000, ppv set
+CreateRandomAccessStreamOverStream: answers: IRandomAccessStream IInputStream IOutputStream IClosable IInspectable IAgileObject IMarshal
+CreateRandomAccessStreamOverStream: riid IInputStream: hr 00000000, ppv set
+CreateRandomAccessStreamOverStream: riid IOutputStream: hr 00000000, ppv set
+CreateRandomAccessStreamOverStream: riid IStream: hr 80004002, ppv null
+CreateRandomAccessStreamOverStream: riid IUnknown: hr 00000000, ppv set
+CreateRandomAccessStreamOverStream: riid IRandomAccessStreamWithContentType: hr 80004002, ppv null
+CreateRandomAccessStreamOverStream: riid IBuffer: hr 80004002, ppv null
+CreateRandomAccessStreamOverStream: riid zero GUID: hr 80004002, ppv null
+CreateRandomAccessStreamOverStream: options 0-FF: hr 00000000
+CreateRandomAccessStreamOverStream: options FFFFFFFF: hr 00000000
+CreateRandomAccessStreamOverStream: zero GUID: hr 80004002, GetLastError DEADBEEF
+CreateRandomAccessStreamOverStream: options 0: size 8 hr 00000000, pos 0, canRead 1, canWrite 0
+CreateRandomAccessStreamOverStream: options 0: read 3 at 0: ok 3 "ABC"; read 10 at 3: ok 5 "DEFGH"; read 4 at end: ok 0 ""
+CreateRandomAccessStreamOverStream: options 0: seek 1 hr 00000000, read 2: ok 2 "BC"
+CreateRandomAccessStreamOverStream: options 0: seek 100 hr 00000000, read 2: ok 0 ""
+CreateRandomAccessStreamOverStream: options 0: seek 2, write xy: ok wrote 2; flush: ok result 1
+CreateRandomAccessStreamOverStream: options 0: underlying: "ABxyEFGH" (8)
+CreateRandomAccessStreamOverStream: options 0: set size 4 hr 00000000, underlying size 4 type 2 mode 0
+CreateRandomAccessStreamOverStream: options 0: set size 6 hr 00000000, underlying "ABxy.." (6)
+CreateRandomAccessStreamOverStream: options 0: clone hr 00000000, pos 0, seek 2 read ok 2 "xy", original pos 4
+CreateRandomAccessStreamOverStream: options 0: input at 2 read ok 4 "xy.."; output at 0 write Q ok wrote 1; underlying "QBxy.." (6)
+CreateRandomAccessStreamOverStream: options 0: IClosable hr 00000000, Close hr 00000000, size after Close hr 80000013
+CreateRandomAccessStreamOverStream: options 0: underlying after release: size 6 type 2 mode 0
+CreateRandomAccessStreamOverStream: options 1: size 8 hr 00000000, pos 0, canRead 1, canWrite 0
+CreateRandomAccessStreamOverStream: options 1: read 3 at 0: ok 3 "ABC"; read 10 at 3: ok 5 "DEFGH"; read 4 at end: ok 0 ""
+CreateRandomAccessStreamOverStream: options 1: seek 1 hr 00000000, read 2: ok 2 "BC"
+CreateRandomAccessStreamOverStream: options 1: seek 100 hr 00000000, read 2: ok 0 ""
+CreateRandomAccessStreamOverStream: options 1: seek 2, write xy: ok wrote 2; flush: ok result 1
+CreateRandomAccessStreamOverStream: options 1: underlying: "ABxyEFGH" (8)
+CreateRandomAccessStreamOverStream: options 1: set size 4 hr 00000000, underlying size 4 type 2 mode 0
+CreateRandomAccessStreamOverStream: options 1: set size 6 hr 00000000, underlying "ABxy.." (6)
+CreateRandomAccessStreamOverStream: options 1: clone hr 00000000, pos 0, seek 2 read ok 2 "xy", original pos 4
+CreateRandomAccessStreamOverStream: options 1: input at 2 read ok 4 "xy.."; output at 0 write Q ok wrote 1; underlying "QBxy.." (6)
+CreateRandomAccessStreamOverStream: options 1: IClosable hr 00000000, Close hr 00000000, size after Close hr 80000013
+CreateRandomAccessStreamOverStream: options 1: underlying after release: size 6 type 2 mode 0
+CreateRandomAccessStreamOverStream: read-only IStream: size 8 canWrite 0, read 4 ok 4 "ABCD", write x hr 00000000 st 3 err 80030005
+CreateStreamOverRandomAccessStream: input RA over IStream, riid IStream: hr 00000000, ppv set
+CreateStreamOverRandomAccessStream: input RA over file rw, riid IStream: hr 00000000, ppv set
+CreateStreamOverRandomAccessStream: input RA over file ro, riid IStream: hr 00000000, ppv set
+CreateStreamOverRandomAccessStream: input IBuffer, riid IStream: hr 80004002, ppv null
+CreateStreamOverRandomAccessStream: input IStream, riid IStream: hr 80004002, ppv null
+CreateStreamOverRandomAccessStream: input IInputStream, riid IStream: hr 80004002, ppv null
+CreateStreamOverRandomAccessStream: input IOutputStream, riid IStream: hr 80004002, ppv null
+CreateStreamOverRandomAccessStream: input IClosable, riid IStream: hr 00000000, ppv set
+CreateStreamOverRandomAccessStream: over RA, riid IStream: hr 00000000, ppv set
+CreateStreamOverRandomAccessStream: answers: IStream ISequentialStream
+CreateStreamOverRandomAccessStream: over RA, riid ISequentialStream: hr 00000000, ppv set
+CreateStreamOverRandomAccessStream: over RA, riid IUnknown: hr 00000000, ppv set
+CreateStreamOverRandomAccessStream: over RA, riid IRandomAccessStream: hr 80004002, ppv null
+CreateStreamOverRandomAccessStream: over RA, riid IInspectable: hr 80004002, ppv null
+CreateStreamOverRandomAccessStream: over RA, riid IInputStream: hr 80004002, ppv null
+CreateStreamOverRandomAccessStream: over RA, riid zero GUID: hr 80004002, ppv null
+CreateStreamOverRandomAccessStream: over RA, riid IBuffer: hr 80004002, GetLastError DEADBEEF
+CreateStreamOverRandomAccessStream: RA: start size 8 type 2 mode 0
+CreateStreamOverRandomAccessStream: RA: read 4 4 "ABCD"; read 10 4 "EFGH"
+CreateStreamOverRandomAccessStream: RA: seek -1 from start hr 80030019, pos 8
+CreateStreamOverRandomAccessStream: RA: seek 0 from end hr 00000000, pos 8
+CreateStreamOverRandomAccessStream: RA: seek 3 from current hr 00000000, write 12 hr 00000000 wrote 2, size 13 type 2 mode 0
+CreateStreamOverRandomAccessStream: RA: SetSize 4 hr 00000000, size 4 type 2 mode 0
+CreateStreamOverRandomAccessStream: RA: Clone hr 00000000, read 2 "AB"
+CreateStreamOverRandomAccessStream: RA: Commit hr 00000000, LockRegion hr 80030001, UnlockRegion hr 80030001
+CreateStreamOverRandomAccessStream: RA: write Z at 0 hr 00000000 wrote 1; RA size 4 hr 00000000
+CreateStreamOverRandomAccessStream: RA: underlying "ZBCD" (4)
+CreateStreamOverRandomAccessStream: RA: after IStream release RA size 4 hr 00000000
+CreateStreamOverRandomAccessStream: read-only RA: size 8 type 2 mode 0; write x hr 80030005; read 4 "ABCD"
+CreateRandomAccessStreamOnFile: access mode 0-FF: hr 00000000
+CreateRandomAccessStreamOnFile: access mode FFFFFFFF: hr 00000000
+CreateRandomAccessStreamOnFile: riid IRandomAccessStream, mode 0: hr 00000000, ppv set
+CreateRandomAccessStreamOnFile: answers: IRandomAccessStream IInputStream IOutputStream IClosable IRandomAccessStreamWithContentType IInspectable IAgileObject IMarshal
+CreateRandomAccessStreamOnFile: riid IInputStream, mode 0: hr 00000000, ppv set
+CreateRandomAccessStreamOnFile: riid IStream, mode 0: hr 80004002, ppv null
+CreateRandomAccessStreamOnFile: riid IUnknown, mode 0: hr 00000000, ppv set
+CreateRandomAccessStreamOnFile: riid zero GUID, mode 0: hr 80004002, ppv null
+CreateRandomAccessStreamOnFile: path empty: hr 80070003, ppv null, GetLastError 00000003
+CreateRandomAccessStreamOnFile: path relative missing: hr 80070002, ppv null, GetLastError 00000002
+CreateRandomAccessStreamOnFile: path temp folder: hr 80070003, ppv null, GetLastError 00000003
+CreateRandomAccessStreamOnFile: path missing folder: hr 80070003, ppv null, GetLastError 00000003
+CreateRandomAccessStreamOnFile: path over MAX_PATH: hr 80070003, ppv null, GetLastError 00000003
+CreateRandomAccessStreamOnFile: held exclusively, mode 0: hr 80070020, ppv null
+CreateRandomAccessStreamOnFile: held exclusively, mode 1: hr 80070020, ppv null
+CreateRandomAccessStreamOnFile: mode 0: size 8, canRead 1, canWrite 0, read 8 ok 8 "ABCDEFGH", write xy hr 00000000 st 3 err 80070005
+CreateRandomAccessStreamOnFile: mode 1: size 8 hr 00000000, pos 0, canRead 1, canWrite 1
+CreateRandomAccessStreamOnFile: mode 1: read 3 at 0: ok 3 "ABC"; read 10 at 3: ok 5 "DEFGH"; read 4 at end: ok 0 ""
+CreateRandomAccessStreamOnFile: mode 1: seek 1 hr 00000000, read 2: ok 2 "BC"
+CreateRandomAccessStreamOnFile: mode 1: seek 100 hr 00000000, read 2: ok 0 ""
+CreateRandomAccessStreamOnFile: mode 1: seek 2, write xy: ok wrote 2; flush: ok result 1
+CreateRandomAccessStreamOnFile: mode 1: set size 4 hr 00000000, underlying -
+CreateRandomAccessStreamOnFile: mode 1: set size 6 hr 00000000, underlying -
+CreateRandomAccessStreamOnFile: mode 1: clone hr 00000000, pos 0, seek 2 read ok 2 "xy", original pos 4
+CreateRandomAccessStreamOnFile: mode 1: input at 2 read ok 4 "xy.."; output at 0 write Q ok wrote 1; underlying -
+CreateRandomAccessStreamOnFile: mode 1: IClosable hr 00000000, Close hr 00000000, size after Close hr 80000013
+CreateRandomAccessStreamOnFile: mode 1: file after use 6 "QBxy.."
+CreateRandomAccessStreamOnFile: empty file: size 0, read 4 ok 0 ""
+CreateRandomAccessStreamOnFile: delete test file after release: ok

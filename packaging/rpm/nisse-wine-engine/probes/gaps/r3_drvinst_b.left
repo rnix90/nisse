@@ -1,0 +1,10 @@
+SetupDiGetDriverInstallParamsA
+SetupDiGetDriverInstallParamsW
+SetupDiSetDriverInstallParamsA
+SetupDiSetDriverInstallParamsW
+SetupDiGetSelectedDriverA
+SetupDiGetSelectedDriverW
+SetupDiSetSelectedDriverA
+SetupDiSetSelectedDriverW
+SetupDiChangeState
+SetupDiGetDeviceInterfacePropertyKeys

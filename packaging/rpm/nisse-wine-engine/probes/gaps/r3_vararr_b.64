@@ -1,0 +1,94 @@
+InitPropVariantFromPropVariantVectorElem: et=0010 idx=0 hr=00000000 vt=0010 val=81
+InitPropVariantFromPropVariantVectorElem: et=0010 idx=1 hr=00000000 vt=0010 val=7f
+InitPropVariantFromPropVariantVectorElem: et=0010 idx=2 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: et=0011 idx=0 hr=00000000 vt=0011 val=81
+InitPropVariantFromPropVariantVectorElem: et=0011 idx=1 hr=00000000 vt=0011 val=7f
+InitPropVariantFromPropVariantVectorElem: et=0011 idx=2 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: et=0004 idx=0 hr=00000000 vt=0004 val=0000c03f
+InitPropVariantFromPropVariantVectorElem: et=0004 idx=1 hr=00000000 vt=0004 val=000010c0
+InitPropVariantFromPropVariantVectorElem: et=0004 idx=2 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: et=0006 idx=0 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: et=0006 idx=1 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: et=0006 idx=2 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: et=000a idx=0 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: et=000a idx=1 hr=80070057 vt=0000
+InitPropVariantFromPropVariantVectorElem: et=000a idx=2 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: scalar et=0006 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: scalar et=0007 hr=00000000 vt=0007 val=7856341221436587
+InitVariantFromVariantArrayElem: scalar et=000a hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: scalar et=0004 hr=00000000 vt=0004 val=78563412
+InitVariantFromVariantArrayElem: scalar et=0010 hr=00000000 vt=0010 val=78
+InitVariantFromVariantArrayElem: scalar et=0011 hr=00000000 vt=0011 val=78
+InitVariantFromVariantArrayElem: scalar et=0016 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: scalar et=0017 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: et=0010 idx=0 hr=00000000 vt=0010 val=81
+InitVariantFromVariantArrayElem: et=0010 idx=1 hr=00000000 vt=0010 val=7f
+InitVariantFromVariantArrayElem: et=0010 idx=2 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: et=0004 idx=0 hr=00000000 vt=0004 val=0000c03f
+InitVariantFromVariantArrayElem: et=0004 idx=1 hr=00000000 vt=0004 val=000010c0
+InitVariantFromVariantArrayElem: et=0004 idx=2 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: et=0006 idx=0 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: et=0006 idx=1 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: et=0006 idx=2 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: et=000a idx=0 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: et=000a idx=1 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: et=000a idx=2 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: et=0016 idx=0 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: et=0016 idx=1 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: et=0016 idx=2 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: et=0017 idx=0 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: et=0017 idx=1 hr=80070057 vt=0000
+InitVariantFromVariantArrayElem: et=0017 idx=2 hr=80070057 vt=0000
+elem var lb1 idx=0 hr=80070057 vt=0000
+get var lb1 idx=0 hr=8002000b ret=00000000
+elem var lb1 idx=1 hr=80070057 vt=0000
+get var lb1 idx=1 hr=00000000 ret=0b000000
+elem var lb1 idx=2 hr=80070057 vt=0000
+get var lb1 idx=2 hr=80070057 ret=00000000
+to var lb1 hr=8002000b cnt=00000000 vals 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+alloc var lb1 hr=8002000b cnt=00000000 p=null
+elem pv lb1 idx=0 hr=80070057 vt=0000
+get pv lb1 idx=0 hr=8002000b ret=00000000
+elem pv lb1 idx=1 hr=80070057 vt=0000
+get pv lb1 idx=1 hr=00000000 ret=0b000000
+elem pv lb1 idx=2 hr=80070057 vt=0000
+get pv lb1 idx=2 hr=80070057 ret=00000000
+to pv lb1 hr=8002000b cnt=00000000 vals 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+alloc pv lb1 hr=8002000b cnt=00000000 p=null
+elem var dims2 idx=0 hr=80070057 vt=0000
+get var dims2 idx=0 hr=80070057 ret=00000000
+elem var dims2 idx=1 hr=80070057 vt=0000
+get var dims2 idx=1 hr=80070057 ret=00000000
+elem var dims2 idx=2 hr=80070057 vt=0000
+get var dims2 idx=2 hr=80070057 ret=00000000
+to var dims2 hr=80028ca0 cnt=00000000 vals 5a5a5a5a 5a5a5a5a 5a5a5a5a 5a5a5a5a
+alloc var dims2 hr=80028ca0 cnt=00000000 p=null
+InitVariantFromBooleanArray: 2,65536,0 hr=00000000 vt=200b elems ffff ffff 0000
+VariantToBooleanArray: 1,7fff,0 hr=00000000 cnt=00000003 vals 00000001 00000001 00000000
+VariantGetBooleanElem: idx=1 hr=00000000 ret=01000000
+InitPropVariantVectorFromPropVariant: lpwstr a;;b hr=00000000 vt=101f count=2 "a" "b"
+InitPropVariantVectorFromPropVariant: lpwstr ;a; hr=00000000 vt=101f count=1 "a"
+InitPropVariantVectorFromPropVariant: lpwstr ; hr=00000000 vt=101f count=0
+InitPropVariantVectorFromPropVariant: lpwstr a;b; hr=00000000 vt=101f count=2 "a" "b"
+InitPropVariantVectorFromPropVariant: lpwstr null hr=00000000 vt=101f count=0
+InitPropVariantVectorFromPropVariant: bstr null hr=00000000 vt=101f count=0
+InitPropVariantVectorFromPropVariant: scalar vt=0016 hr=80004005 vt=0000
+InitPropVariantVectorFromPropVariant: scalar vt=0017 hr=80004005 vt=0000
+InitPropVariantFromStrRet: offset2 nopidl hr=80070057 vt=0000 after_type=1
+InitPropVariantFromStrRet: offset2 pidl hr=00000000 vt=001f "hello.txt" after_type=1
+InitPropVariantFromStrRet: wstr hr=00000000 vt=001f "wide" after_type=0 ptr=null
+InitVariantFromStrRet: offset2 nopidl hr=80004005 vt=0000 after_type=1
+InitVariantFromStrRet: offset2 pidl hr=00000000 vt=0008 "hello.txt" after_type=1
+InitVariantFromStrRet: wstr hr=00000000 vt=0008 "wide" after_type=2 ptr=set
+InitVariantFromFileTime: 1601-01-01 00:00:00.000 hr=00000000 vt=0007 bits=0000000000000000
+InitVariantFromFileTimeArray: 1601-01-01 hr=00000000 vt=2007 bits=0000000000000000
+InitVariantFromFileTime: 1899-12-30 00:00:00.000 hr=00000000 vt=0007 bits=0000000000000000
+InitVariantFromFileTimeArray: 1899-12-30 hr=00000000 vt=2007 bits=0000000000000000
+InitVariantFromFileTime: 1900-01-01 12:00:00.500 hr=00000000 vt=0007 bits=4004000000000000
+InitVariantFromFileTimeArray: 1900-01-01 hr=00000000 vt=2007 bits=4004000000000000
+InitVariantFromFileTime: 1999-12-31 23:59:59.999 hr=00000000 vt=0007 bits=40e1d5bfffe7ba37
+InitVariantFromFileTimeArray: 1999-12-31 hr=00000000 vt=2007 bits=40e1d5bfffe7ba37
+InitVariantFromFileTime: 2000-02-29 06:30:15.250 hr=00000000 vt=0007 bits=40e1dd28ac16c16c
+InitVariantFromFileTimeArray: 2000-02-29 hr=00000000 vt=2007 bits=40e1dd28ac16c16c
+InitVariantFromFileTime: 9999-12-31 23:59:59.999 hr=00000000 vt=0007 bits=41469240ffff9ee9
+InitVariantFromFileTimeArray: 9999-12-31 hr=00000000 vt=2007 bits=41469240ffff9ee9

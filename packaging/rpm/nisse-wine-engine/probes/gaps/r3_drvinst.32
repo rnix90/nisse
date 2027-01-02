@@ -1,0 +1,270 @@
+SetupDiGetDriverInstallParamsW: driver two, device one: TRUE rank=80ff0000 flags=00000040 priv=0 res=44444444
+SetupDiGetDriverInstallParamsW: driver one, device one: TRUE rank=80ff0000 flags=00000040 priv=0 res=44444444
+SetupDiGetDriverInstallParamsW: driver two, device two: FALSE err=87, output unchanged
+SetupDiGetDriverInstallParamsW: driver two, no device: FALSE err=87, output unchanged
+SetupDiGetDriverInstallParamsW: class driver two, no device: TRUE rank=80ff0000 flags=00000020 priv=0 res=44444444
+SetupDiGetDriverInstallParamsW: class driver two, device one: FALSE err=87, output unchanged
+SetupDiGetDriverInstallParamsW: invalid set, driver two: FALSE err=6, output unchanged
+SetupDiGetDriverInstallParamsW: device one with cbSize 0: FALSE err=87, output unchanged
+SetupDiGetDriverInstallParamsW: driver two with Reserved 0: FALSE err=87, output unchanged
+SetupDiGetDriverInstallParamsW: driver cbSize 0: FALSE err=87, output unchanged
+SetupDiGetDriverInstallParamsW: driver cbSize 1: FALSE err=87, output unchanged
+SetupDiGetDriverInstallParamsW: driver cbSize 1547: FALSE err=87, output unchanged
+SetupDiGetDriverInstallParamsW: driver cbSize 1548: TRUE rank=80ff0000 flags=00000040 priv=0 res=44444444
+SetupDiGetDriverInstallParamsW: driver cbSize 1549: FALSE err=87, output unchanged
+SetupDiGetDriverInstallParamsW: driver cbSize 1563: FALSE err=87, output unchanged
+SetupDiGetDriverInstallParamsW: driver cbSize 1565: FALSE err=87, output unchanged
+SetupDiGetDriverInstallParamsW: driver cbSize 1628: FALSE err=87, output unchanged
+SetupDiGetDriverInstallParamsW: params cbSize 0: FALSE err=1784, output unchanged
+SetupDiGetDriverInstallParamsW: params cbSize 1: FALSE err=1784, output unchanged
+SetupDiGetDriverInstallParamsW: params cbSize 19: FALSE err=1784, output unchanged
+SetupDiGetDriverInstallParamsW: params cbSize 21: FALSE err=1784, output unchanged
+SetupDiGetDriverInstallParamsW: params cbSize 64: FALSE err=1784, output unchanged
+SetupDiGetDriverInstallParamsA: driver two, device one: TRUE rank=80ff0000 flags=00000040 priv=0 res=44444444
+SetupDiGetDriverInstallParamsA: driver two, device two: FALSE err=87, output unchanged
+SetupDiGetDriverInstallParamsA: class driver two, no device: TRUE rank=80ff0000 flags=00000020 priv=0 res=44444444
+SetupDiGetDriverInstallParamsA: driver two, no device: FALSE err=87, output unchanged
+SetupDiGetDriverInstallParamsA: driver cbSize 0: FALSE err=1784, output unchanged
+SetupDiGetDriverInstallParamsA: driver cbSize 1: FALSE err=1784, output unchanged
+SetupDiGetDriverInstallParamsA: driver cbSize 795: FALSE err=1784, output unchanged
+SetupDiGetDriverInstallParamsA: driver cbSize 796: TRUE rank=80ff0000 flags=00000040 priv=0 res=44444444
+SetupDiGetDriverInstallParamsA: driver cbSize 797: FALSE err=1784, output unchanged
+SetupDiSetDriverInstallParamsW: driver two, device one, rank 1234 flags 0 priv 0x12345678: TRUE
+SetupDiSetDriverInstallParamsW: readback after that: TRUE rank=000004d2 flags=00000040 priv=305419896 res=44444444
+SetupDiSetDriverInstallParamsW: flag bit 0: set TRUE, read back TRUE flags=00000040
+SetupDiSetDriverInstallParamsW: flag bit 1: set TRUE, read back TRUE flags=00000040
+SetupDiSetDriverInstallParamsW: flag bit 2: set TRUE, read back TRUE flags=00000044
+SetupDiSetDriverInstallParamsW: flag bit 3: set TRUE, read back TRUE flags=00000048
+SetupDiSetDriverInstallParamsW: flag bit 4: set FALSE, read back TRUE flags=00000048
+SetupDiSetDriverInstallParamsW: flag bit 5: set TRUE, read back TRUE flags=00000040
+SetupDiSetDriverInstallParamsW: flag bit 7: set TRUE, read back TRUE flags=00000040
+SetupDiSetDriverInstallParamsW: flag bit 8: set TRUE, read back TRUE flags=00000140
+SetupDiSetDriverInstallParamsW: flag bit 9: set TRUE, read back TRUE flags=00000240
+SetupDiSetDriverInstallParamsW: flag bit 10: set TRUE, read back TRUE flags=00000440
+SetupDiSetDriverInstallParamsW: flag bit 11: set TRUE, read back TRUE flags=00000840
+SetupDiSetDriverInstallParamsW: flag bit 12: set TRUE, read back TRUE flags=00000040
+SetupDiSetDriverInstallParamsW: flag bit 13: set TRUE, read back TRUE flags=00000040
+SetupDiSetDriverInstallParamsW: flag bit 14: set TRUE, read back TRUE flags=00000040
+SetupDiSetDriverInstallParamsW: flag bit 15: set TRUE, read back TRUE flags=00000040
+SetupDiSetDriverInstallParamsW: flag bit 16: set TRUE, read back TRUE flags=00010040
+SetupDiSetDriverInstallParamsW: flag bit 17: set TRUE, read back TRUE flags=00000040
+SetupDiSetDriverInstallParamsW: flag bit 18: set TRUE, read back TRUE flags=00000040
+SetupDiSetDriverInstallParamsW: flag bit 19: set TRUE, read back TRUE flags=00080040
+SetupDiSetDriverInstallParamsW: flag bit 20: set TRUE, read back TRUE flags=00100040
+SetupDiSetDriverInstallParamsW: flag bit 21: set TRUE, read back TRUE flags=00200040
+SetupDiSetDriverInstallParamsW: flag bit 22: set FALSE, read back TRUE flags=00200040
+SetupDiSetDriverInstallParamsW: flag bit 23: set FALSE, read back TRUE flags=00200040
+SetupDiSetDriverInstallParamsW: flag bit 24: set FALSE, read back TRUE flags=00200040
+SetupDiSetDriverInstallParamsW: flag bit 25: set FALSE, read back TRUE flags=00200040
+SetupDiSetDriverInstallParamsW: flag bit 26: set FALSE, read back TRUE flags=00200040
+SetupDiSetDriverInstallParamsW: flag bit 27: set FALSE, read back TRUE flags=00200040
+SetupDiSetDriverInstallParamsW: flag bit 28: set FALSE, read back TRUE flags=00200040
+SetupDiSetDriverInstallParamsW: flag bit 29: set FALSE, read back TRUE flags=00200040
+SetupDiSetDriverInstallParamsW: flag bit 30: set FALSE, read back TRUE flags=00200040
+SetupDiSetDriverInstallParamsW: flag bit 31: set FALSE, read back TRUE flags=00200040
+SetupDiSetDriverInstallParamsW: driver cbSize 0: FALSE err=87
+SetupDiSetDriverInstallParamsW: readback: TRUE rank=000004d2 flags=00000040 priv=305419896 res=44444444
+SetupDiSetDriverInstallParamsW: driver cbSize 1: FALSE err=87
+SetupDiSetDriverInstallParamsW: readback: TRUE rank=000004d2 flags=00000040 priv=305419896 res=44444444
+SetupDiSetDriverInstallParamsW: driver cbSize 1547: FALSE err=87
+SetupDiSetDriverInstallParamsW: readback: TRUE rank=000004d2 flags=00000040 priv=305419896 res=44444444
+SetupDiSetDriverInstallParamsW: driver cbSize 1548: TRUE
+SetupDiSetDriverInstallParamsW: readback: TRUE rank=000003e7 flags=00000040 priv=0 res=44444444
+SetupDiSetDriverInstallParamsW: driver cbSize 1565: FALSE err=87
+SetupDiSetDriverInstallParamsW: readback: TRUE rank=000004d2 flags=00000040 priv=305419896 res=44444444
+SetupDiSetDriverInstallParamsW: params cbSize 0: FALSE err=1784
+SetupDiSetDriverInstallParamsW: readback: TRUE rank=000004d2 flags=00000040 priv=305419896 res=44444444
+SetupDiSetDriverInstallParamsW: params cbSize 1: FALSE err=1784
+SetupDiSetDriverInstallParamsW: readback: TRUE rank=000004d2 flags=00000040 priv=305419896 res=44444444
+SetupDiSetDriverInstallParamsW: params cbSize 19: FALSE err=1784
+SetupDiSetDriverInstallParamsW: readback: TRUE rank=000004d2 flags=00000040 priv=305419896 res=44444444
+SetupDiSetDriverInstallParamsW: params cbSize 21: FALSE err=1784
+SetupDiSetDriverInstallParamsW: readback: TRUE rank=000004d2 flags=00000040 priv=305419896 res=44444444
+SetupDiSetDriverInstallParamsW: params cbSize 64: FALSE err=1784
+SetupDiSetDriverInstallParamsW: readback: TRUE rank=000004d2 flags=00000040 priv=305419896 res=44444444
+SetupDiSetDriverInstallParamsW: class driver two, no device: TRUE
+SetupDiSetDriverInstallParamsW: class driver two readback: TRUE rank=000004d2 flags=00000020 priv=305419896 res=44444444
+SetupDiSetDriverInstallParamsW: driver two, device two: FALSE err=87
+SetupDiSetDriverInstallParamsW: driver two, device one, Reserved 0x55: TRUE
+SetupDiSetDriverInstallParamsW: readback: TRUE rank=000004d2 flags=00000040 priv=0 res=44444444
+SetupDiSetDriverInstallParamsW: driver two with Reserved 0, device one: FALSE err=87
+SetupDiSetDriverInstallParamsW: invalid set: FALSE err=6
+SetupDiSetDriverInstallParamsW: device one with cbSize 0: FALSE err=87
+SetupDiSetDriverInstallParamsA: driver two, device one, rank 1234 priv 0x12345678: TRUE
+SetupDiSetDriverInstallParamsA: readback after that: TRUE rank=000004d2 flags=00000040 priv=305419896 res=44444444
+SetupDiSetDriverInstallParamsA: driver two, device one, flags DNF_OLDDRIVER: TRUE
+SetupDiSetDriverInstallParamsA: readback: TRUE rank=000004d2 flags=00000040 priv=0 res=44444444
+SetupDiSetDriverInstallParamsA: driver two, device one, flags 0: TRUE
+SetupDiSetDriverInstallParamsA: class driver two, no device: TRUE
+SetupDiSetDriverInstallParamsA: driver two, device two: FALSE err=87
+SetupDiSetDriverInstallParamsA: params cbSize 0: FALSE err=1784
+SetupDiSetDriverInstallParamsA: driver two, device one, restore: TRUE
+SetupDiSetSelectedDriverW: reset, device one: TRUE
+SetupDiSetSelectedDriverW: driver two, device one: TRUE
+SetupDiSetSelectedDriverW: driver one, device one: TRUE
+SetupDiSetSelectedDriverW: reset, device one: TRUE
+SetupDiSetSelectedDriverW: driver two, device two: FALSE err=87
+SetupDiSetSelectedDriverW: driver two, no device: FALSE err=87
+SetupDiSetSelectedDriverW: class driver two, no device: TRUE
+SetupDiSetSelectedDriverW: reset, no device: TRUE
+SetupDiSetSelectedDriverW: class driver two, device one: FALSE err=87
+SetupDiSetSelectedDriverW: invalid set: FALSE err=6
+SetupDiSetSelectedDriverW: device one with cbSize 0: FALSE err=87
+SetupDiSetSelectedDriverW: driver cbSize 0: FALSE err=87
+SetupDiSetSelectedDriverW: driver cbSize 1: FALSE err=87
+SetupDiSetSelectedDriverW: driver cbSize 1547: FALSE err=87
+SetupDiSetSelectedDriverW: driver cbSize 1548: TRUE
+SetupDiSetSelectedDriverW: driver cbSize 1565: FALSE err=87
+SetupDiSetSelectedDriverW: reset, device one: TRUE
+SetupDiSetSelectedDriverW: search type 2: TRUE err=0 reserved set
+SetupDiSetSelectedDriverW: search wrong description: FALSE err=87
+SetupDiSetSelectedDriverW: search wrong provider: FALSE err=87
+SetupDiSetSelectedDriverW: search wrong manufacturer: FALSE err=87
+SetupDiSetSelectedDriverW: search lower-case description: TRUE err=0
+SetupDiSetSelectedDriverW: search empty provider: FALSE err=87
+SetupDiSetSelectedDriverW: search full match: TRUE err=0 reserved set
+SetupDiSetSelectedDriverW: reset, device one: TRUE
+SetupDiSetSelectedDriverW: driver two, Reserved 0, device one: TRUE
+SetupDiSetSelectedDriverW: reset, device one: TRUE
+SetupDiSetSelectedDriverA: driver two, device one: TRUE
+SetupDiSetSelectedDriverA: reset, device one: TRUE
+SetupDiSetSelectedDriverA: class driver two, no device: TRUE
+SetupDiSetSelectedDriverA: driver two, device two: FALSE err=87
+SetupDiSetSelectedDriverA: driver two, device one cbSize 1: FALSE err=1784
+SetupDiSetSelectedDriverA: reset, no device: TRUE
+SetupDiGetSelectedDriverW: device one, nothing selected: FALSE err=3758096899 desc=sentinel
+SetupDiGetSelectedDriverW: device one, driver two selected: TRUE type=2 desc=Gap test driver two mfg=Gap test manufacturer prov=Gap test provider
+SetupDiGetSelectedDriverW: device two, nothing selected: FALSE err=3758096899 desc=sentinel
+SetupDiGetSelectedDriverW: no device, class driver two selected: TRUE type=1 desc=Gap test driver two mfg=Gap test manufacturer prov=Gap test provider
+SetupDiGetSelectedDriverW: device one, selection kept: TRUE type=2 desc=Gap test driver two mfg=Gap test manufacturer prov=Gap test provider
+SetupDiGetSelectedDriverW: invalid set: FALSE err=6 desc=sentinel
+SetupDiGetSelectedDriverW: driver cbSize 0: FALSE err=1784 desc=sentinel
+SetupDiGetSelectedDriverW: driver cbSize 1: FALSE err=1784 desc=sentinel
+SetupDiGetSelectedDriverW: driver cbSize 1547: FALSE err=1784 desc=sentinel
+SetupDiGetSelectedDriverW: driver cbSize 1548: TRUE type=2 desc=Gap test driver two mfg=Gap test manufacturer prov=Gap test provider
+SetupDiGetSelectedDriverW: driver cbSize 1565: FALSE err=1784 desc=sentinel
+SetupDiGetSelectedDriverA: device one, driver two selected: TRUE type=2 desc=Gap test driver two mfg=Gap test manufacturer prov=Gap test provider
+SetupDiGetSelectedDriverA: device two, nothing selected: TRUE type=2 desc=Gap test driver two mfg=Gap test manufacturer prov=
+SetupDiGetSelectedDriverA: device one, cbSize 1: FALSE err=1784 desc=sentinel
+SetupDiSetClassRegistryPropertyW: property 17: dword ok, multi-sz ok, text ok
+SetupDiSetClassRegistryPropertyW: property 18: dword ok, multi-sz ok, text ok
+SetupDiSetClassRegistryPropertyW: property 23: dword err 13, multi-sz err 13, text err 13
+SetupDiSetClassRegistryPropertyW: property 24: dword err 13, multi-sz err 13, text ok
+SetupDiSetClassRegistryPropertyW: property 25: dword ok, multi-sz err 13, text err 13
+SetupDiSetClassRegistryPropertyW: property 26: dword ok, multi-sz err 13, text err 13
+SetupDiSetClassRegistryPropertyW: property 27: dword ok, multi-sz err 13, text err 13
+SetupDiSetClassRegistryPropertyW: DEVTYPE, NULL buffer, size 0: TRUE
+SetupDiSetClassRegistryPropertyW: DEVTYPE, NULL buffer, size 4: FALSE err=1784
+SetupDiSetClassRegistryPropertyW: DEVTYPE, buffer, size 0: FALSE err=13
+SetupDiSetClassRegistryPropertyW: DEVTYPE, buffer, size 2: FALSE err=13
+SetupDiSetClassRegistryPropertyW: DEVTYPE, buffer, size 5: FALSE err=13
+SetupDiSetClassRegistryPropertyW: DEVTYPE, buffer, size 4: TRUE
+SetupDiSetClassRegistryPropertyW: DEVTYPE, machine name dot: FALSE err=120
+SetupDiSetClassRegistryPropertyW: DEVTYPE, Reserved not NULL: FALSE err=87
+SetupDiSetClassRegistryPropertyW: zero_guid, DEVTYPE: FALSE err=3758096900
+SetupDiSetClassRegistryPropertyA: property 17: TRUE
+SetupDiSetClassRegistryPropertyA: property 18: TRUE
+SetupDiSetClassRegistryPropertyA: property 23: FALSE err=13
+SetupDiSetClassRegistryPropertyA: property 24: FALSE err=13
+SetupDiSetClassRegistryPropertyA: property 25: TRUE
+SetupDiSetClassRegistryPropertyA: property 26: TRUE
+SetupDiSetClassRegistryPropertyA: property 27: TRUE
+SetupDiSetClassRegistryPropertyA: DEVTYPE, NULL buffer, size 0: TRUE
+SetupDiSetClassRegistryPropertyA: DEVTYPE, buffer, size 4: TRUE
+SetupDiSetClassRegistryPropertyA: DEVTYPE, buffer, size 2: FALSE err=13
+SetupDiGetClassRegistryPropertyW: property 17: TRUE type=7 required=6 text=
+SetupDiGetClassRegistryPropertyW: property 18: TRUE type=7 required=6 text=
+SetupDiGetClassRegistryPropertyW: property 23: TRUE type=3 required=48 binary size 48
+SetupDiGetClassRegistryPropertyW: property 24: TRUE type=1 required=30 text=D:(A;;GA;;;WD)
+SetupDiGetClassRegistryPropertyW: property 25: TRUE type=4 required=4 dword=00000023
+SetupDiGetClassRegistryPropertyW: property 26: TRUE type=4 required=4 dword=00000001
+SetupDiGetClassRegistryPropertyW: property 27: TRUE type=4 required=4 dword=00000001
+SetupDiGetClassRegistryPropertyW: DEVTYPE, buffer 4, type and size: TRUE type=4 required=4 dword=00000023
+SetupDiGetClassRegistryPropertyW: DEVTYPE, buffer 4, no type, no size: TRUE type=0 required=0 binary size 4
+SetupDiGetClassRegistryPropertyW: DEVTYPE, buffer 0: FALSE err=122 required=4
+SetupDiGetClassRegistryPropertyW: DEVTYPE, buffer 2: FALSE err=122 required=4
+SetupDiGetClassRegistryPropertyW: DEVTYPE, buffer 3: FALSE err=122 required=4
+SetupDiGetClassRegistryPropertyW: DEVTYPE, buffer 8: TRUE type=4 required=4 dword=00000023
+SetupDiGetClassRegistryPropertyW: DEVTYPE, machine name dot: FALSE err=120 required=4
+SetupDiGetClassRegistryPropertyW: DEVTYPE, Reserved not NULL: FALSE err=87 required=4
+SetupDiGetClassRegistryPropertyW: CHARACTERISTICS, buffer 4: TRUE type=4 required=4 dword=00000001
+SetupDiGetClassRegistryPropertyW: class not installed: FALSE err=3758096900 required=4
+SetupDiGetClassRegistryPropertyW: zero_guid: FALSE err=3758096900 required=4
+SetupDiGetClassRegistryPropertyW: expand text: set TRUE, read TRUE type=7 expanded=0
+SetupDiGetClassRegistryPropertyA: DEVTYPE, buffer 4: TRUE type=4 required=4 dword=00000023
+SetupDiGetClassRegistryPropertyA: DEVTYPE, buffer 0: FALSE err=122 required=4
+SetupDiChangeState: no class install parameters, device one: FALSE err=3758096917 configflags=absent
+SetupDiChangeState: invalid set: FALSE err=6 configflags=absent
+SetupDiChangeState: device not registered: FALSE err=3758096907 configflags=00000001
+SetupDiChangeState: state 0, global, device one: FALSE err=3758096917 configflags=absent
+SetupDiChangeState: state 1, global, device one: TRUE configflags=absent
+SetupDiChangeState: state 2, global, device one: TRUE configflags=00000001
+SetupDiChangeState: state 3, global, device one: TRUE configflags=00000001
+SetupDiChangeState: state 4, global, device one: TRUE configflags=00000001
+SetupDiChangeState: state 5, global, device one: TRUE configflags=00000001
+SetupDiChangeState: state 6, global, device one: TRUE configflags=00000001
+SetupDiChangeState: state 7, global, device one: TRUE configflags=00000001
+SetupDiChangeState: state 8, global, device one: TRUE configflags=00000001
+SetupDiChangeState: disable, scope 0, device one: TRUE configflags=00000001
+SetupDiChangeState: enable, global, device one: TRUE configflags=00000000
+SetupDiChangeState: disable, scope 1, device one: TRUE configflags=00000001
+SetupDiChangeState: enable, global, device one: TRUE configflags=00000000
+SetupDiChangeState: disable, scope 2, device one: TRUE configflags=00000000
+SetupDiChangeState: enable, global, device one: TRUE configflags=00000000
+SetupDiChangeState: disable, scope 3, device one: TRUE configflags=00000000
+SetupDiChangeState: enable, global, device one: TRUE configflags=00000000
+SetupDiChangeState: disable, scope 4, device one: TRUE configflags=00000000
+SetupDiChangeState: enable, global, device one: TRUE configflags=00000000
+SetupDiChangeState: disable, scope 5, device one: TRUE configflags=00000000
+SetupDiChangeState: enable, global, device one: TRUE configflags=00000000
+SetupDiChangeState: disable, scope 6, device one: TRUE configflags=00000000
+SetupDiChangeState: enable, global, device one: TRUE configflags=00000000
+SetupDiChangeState: disable, scope 7, device one: TRUE configflags=00000000
+SetupDiChangeState: enable, global, device one: TRUE configflags=00000000
+SetupDiChangeState: disable, configspecific, profile 0: TRUE configflags=00000000
+SetupDiChangeState: enable, configspecific: TRUE configflags=00000000
+SetupDiChangeState: disable, configspecific, profile 1: TRUE configflags=00000000
+SetupDiChangeState: enable, configspecific: TRUE configflags=00000000
+SetupDiChangeState: disable, configspecific, profile 2: TRUE configflags=00000000
+SetupDiChangeState: enable, configspecific: TRUE configflags=00000000
+SetupDiChangeState: disable, global, device two: TRUE configflags=00000001
+SetupDiChangeState: enable, global, device two: TRUE configflags=00000000
+SetupDiChangeState: enable, global, device one, end: TRUE configflags=00000000
+SetupDiGetDeviceInterfacePropertyKeys: invalid set: FALSE err=6 required=3735928559
+SetupDiGetDeviceInterfacePropertyKeys: interface cbSize 0: FALSE err=87 required=3735928559
+SetupDiGetDeviceInterfacePropertyKeys: interface cbSize 1: FALSE err=87 required=3735928559
+SetupDiGetDeviceInterfacePropertyKeys: interface cbSize 27: FALSE err=87 required=3735928559
+SetupDiGetDeviceInterfacePropertyKeys: interface cbSize 29: FALSE err=87 required=3735928559
+SetupDiGetDeviceInterfacePropertyKeys: interface with zero_guid class: FALSE err=87 required=3735928559
+SetupDiGetDeviceInterfacePropertyKeys: count 0, NULL keys, required: FALSE err=122 required=4
+SetupDiGetDeviceInterfacePropertyKeys: count 1, NULL keys, required: FALSE err=1784 required=3735928559
+SetupDiGetDeviceInterfacePropertyKeys: count 1, keys, required: FALSE err=122 required=4
+SetupDiGetDeviceInterfacePropertyKeys: count 32, keys, required: TRUE required=4
+SetupDiGetDeviceInterfacePropertyKeys: count 32, keys, required key 0: key {026e516e-b814-414b-83cd-856d6fef4822} pid 3
+SetupDiGetDeviceInterfacePropertyKeys: count 32, keys, required key 1: key {78c34fc8-104a-4aca-9ea4-524d52996e57} pid 256
+SetupDiGetDeviceInterfacePropertyKeys: count 32, keys, required key 2: key {026e516e-b814-414b-83cd-856d6fef4822} pid 4
+SetupDiGetDeviceInterfacePropertyKeys: count 32, keys, required key 3: key {8c7ed206-3f8a-4827-b3ab-ae9e1faefc6c} pid 2
+SetupDiGetDeviceInterfacePropertyKeys: count 32, keys, no required: TRUE required=0
+SetupDiGetDeviceInterfacePropertyKeys: count 32, keys, no required key 0: key {026e516e-b814-414b-83cd-856d6fef4822} pid 3
+SetupDiGetDeviceInterfacePropertyKeys: count 32, keys, no required key 1: key {78c34fc8-104a-4aca-9ea4-524d52996e57} pid 256
+SetupDiGetDeviceInterfacePropertyKeys: count 32, keys, no required key 2: key {026e516e-b814-414b-83cd-856d6fef4822} pid 4
+SetupDiGetDeviceInterfacePropertyKeys: count 32, keys, no required key 3: key {8c7ed206-3f8a-4827-b3ab-ae9e1faefc6c} pid 2
+SetupDiGetDeviceInterfacePropertyKeys: count 0, keys, required: FALSE err=122 required=4
+SetupDiGetDeviceInterfacePropertyKeys: flags 0 again: TRUE required=4
+SetupDiGetDeviceInterfacePropertyKeys: flags 0 again key 0: key {026e516e-b814-414b-83cd-856d6fef4822} pid 3
+SetupDiGetDeviceInterfacePropertyKeys: flags 0 again key 1: key {78c34fc8-104a-4aca-9ea4-524d52996e57} pid 256
+SetupDiGetDeviceInterfacePropertyKeys: flags 0 again key 2: key {026e516e-b814-414b-83cd-856d6fef4822} pid 4
+SetupDiGetDeviceInterfacePropertyKeys: flags 0 again key 3: key {8c7ed206-3f8a-4827-b3ab-ae9e1faefc6c} pid 2
+SetupDiGetDeviceInterfacePropertyKeys: after custom property set: TRUE required=5
+SetupDiGetDeviceInterfacePropertyKeys: after custom property set key 0: key {026e516e-b814-414b-83cd-856d6fef4822} pid 3
+SetupDiGetDeviceInterfacePropertyKeys: after custom property set key 1: key {78c34fc8-104a-4aca-9ea4-524d52996e57} pid 256
+SetupDiGetDeviceInterfacePropertyKeys: after custom property set key 2: key {026e516e-b814-414b-83cd-856d6fef4822} pid 4
+SetupDiGetDeviceInterfacePropertyKeys: after custom property set key 3: key {8c7ed206-3f8a-4827-b3ab-ae9e1faefc6c} pid 2
+SetupDiGetDeviceInterfacePropertyKeys: after custom property set key 4: key {5a1c2b3d-1111-2222-3031-323334353637} pid 7
+SetupDiGetDeviceInterfacePropertyKeys: after custom property, no required: TRUE required=0
+SetupDiGetDeviceInterfacePropertyKeys: after custom property, no required key 0: key {026e516e-b814-414b-83cd-856d6fef4822} pid 3
+SetupDiGetDeviceInterfacePropertyKeys: after custom property, no required key 1: key {78c34fc8-104a-4aca-9ea4-524d52996e57} pid 256
+SetupDiGetDeviceInterfacePropertyKeys: after custom property, no required key 2: key {026e516e-b814-414b-83cd-856d6fef4822} pid 4
+SetupDiGetDeviceInterfacePropertyKeys: after custom property, no required key 3: key {8c7ed206-3f8a-4827-b3ab-ae9e1faefc6c} pid 2
+SetupDiGetDeviceInterfacePropertyKeys: after custom property, no required key 4: key {5a1c2b3d-1111-2222-3031-323334353637} pid 7
+SetupDiGetDeviceInterfacePropertyKeys: removed interface: FALSE err=3758096933 required=3735928559

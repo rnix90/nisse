@@ -1,0 +1,11 @@
+EvtUpdateBookmark
+EvtGetLogInfo
+EvtOpenPublisherEnum
+EvtNextPublisherId
+EvtOpenPublisherMetadata
+EvtGetPublisherMetadataProperty
+EvtGetObjectArraySize
+EvtGetObjectArrayProperty
+EvtFormatMessage
+EvtOpenChannelEnum
+EvtNextChannelPath

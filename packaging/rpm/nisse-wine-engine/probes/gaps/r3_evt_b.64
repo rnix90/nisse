@@ -1,0 +1,13 @@
+EvtCreateBookmark: RecordId with trailing text -> valid handle
+EvtCreateBookmark: RecordId with spaces inside quotes -> valid handle
+EvtCreateBookmark: two bookmarks both current -> NULL, error 87
+EvtCreateBookmark: first bookmark without RecordId, second with -> NULL, error 87
+EvtCreateBookmark: unknown attribute -> NULL, error 87
+EvtCreateBookmark: text inside Bookmark -> NULL, error 87
+EvtCreateBookmark: Channel with amp entity -> NULL, error 87
+EvtCreateBookmark: open and close tags -> NULL, error 87
+EvtCreateBookmark: IsCurrent True -> valid handle
+EvtCreateBookmark: IsCurrent 1 -> valid handle
+EvtCreateBookmark: XML declaration first -> valid handle
+EvtRender: bookmark without RecordId -> TRUE, text: "<BookmarkList>\r\n  <Bookmark Channel='Application' RecordId='-1'/>\r\n</BookmarkList>"
+EvtRender: two bookmarks -> TRUE, text: "<BookmarkList>\r\n  <Bookmark Channel='Application' RecordId='1' IsCurrent='true'/>\r\n  <Bookmark Channel='System' RecordId='2'/>\r\n</BookmarkList>"

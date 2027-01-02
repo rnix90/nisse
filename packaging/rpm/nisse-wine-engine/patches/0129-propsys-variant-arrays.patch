@@ -1,0 +1,1229 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: propsys, oleaut32: The array functions of VARIANT and PROPVARIANT.
+
+Variants out of arrays, strings of the shell and resources, arrays out of variants, and single elements, with the checks of Windows for bounds and types. VarDateFromUdateEx adds the time of day as one fraction, which gives the same last bit as Windows.
+
+Test: probes/gaps/r3_vararr.c, probes/gaps/r3_vararr_b.c, with the answers of Windows.
+---
+diff --git a/dlls/oleaut32/variant.c b/dlls/oleaut32/variant.c
+index cdae8b7..e743da8 100644
+--- a/dlls/oleaut32/variant.c
++++ b/dlls/oleaut32/variant.c
+@@ -1352,10 +1352,8 @@ HRESULT WINAPI VarDateFromUdateEx(UDATE *pUdateIn, LCID lcid, ULONG dwFlags, DAT
+   {
+     double dateSign = (dateVal < 0.0) ? -1.0 : 1.0;
+ 
+-    /* Time */
+-    dateVal += ud.st.wHour / 24.0 * dateSign;
+-    dateVal += ud.st.wMinute / 1440.0 * dateSign;
+-    dateVal += ud.st.wSecond / 86400.0 * dateSign;
++    /* Time: the whole seconds of the day, as one fraction of the day (milliseconds are dropped) */
++    dateVal += (ud.st.wHour * 3600 + ud.st.wMinute * 60 + ud.st.wSecond) / 86400.0 * dateSign;
+   }
+ 
+   TRACE("Returning %g\n", dateVal);
+diff --git a/dlls/propsys/Makefile.in b/dlls/propsys/Makefile.in
+index 6d59c69..d198fb9 100644
+--- a/dlls/propsys/Makefile.in
++++ b/dlls/propsys/Makefile.in
+@@ -1,7 +1,7 @@
+ EXTRADEFS = -D_PROPSYS_
+ MODULE    = propsys.dll
+ IMPORTLIB = propsys
+-IMPORTS   = ole32 oleaut32 uuid rpcrt4
++IMPORTS   = ole32 oleaut32 uuid rpcrt4 user32
+ 
+ EXTRADLLFLAGS = -Wb,--prefer-native
+ 
+diff --git a/dlls/propsys/propsys.spec b/dlls/propsys/propsys.spec
+index a321165..ed7d0ad 100644
+--- a/dlls/propsys/propsys.spec
++++ b/dlls/propsys/propsys.spec
+@@ -22,7 +22,7 @@
+ 422 stub @
+ 
+ @ stdcall ClearPropVariantArray(ptr long)
+-@ stub ClearVariantArray
++@ stdcall ClearVariantArray(ptr long)
+ @ stdcall -private DllCanUnloadNow()
+ @ stdcall -private DllGetClassObject(ptr ptr ptr)
+ @ stdcall -private DllRegisterServer()
+@@ -37,31 +37,31 @@
+ @ stdcall InitPropVariantFromInt16Vector(ptr long ptr)
+ @ stdcall InitPropVariantFromInt32Vector(ptr long ptr)
+ @ stdcall InitPropVariantFromInt64Vector(ptr long ptr)
+-@ stub InitPropVariantFromPropVariantVectorElem
+-@ stub InitPropVariantFromResource
+-@ stub InitPropVariantFromStrRet
++@ stdcall InitPropVariantFromPropVariantVectorElem(ptr long ptr)
++@ stdcall InitPropVariantFromResource(ptr long ptr)
++@ stdcall InitPropVariantFromStrRet(ptr ptr ptr)
+ @ stdcall InitPropVariantFromStringAsVector(wstr ptr)
+ @ stdcall InitPropVariantFromStringVector(ptr long ptr)
+ @ stdcall InitPropVariantFromUInt16Vector(ptr long ptr)
+ @ stdcall InitPropVariantFromUInt32Vector(ptr long ptr)
+ @ stdcall InitPropVariantFromUInt64Vector(ptr long ptr)
+-@ stub InitPropVariantVectorFromPropVariant
+-@ stub InitVariantFromBooleanArray
++@ stdcall InitPropVariantVectorFromPropVariant(ptr ptr)
++@ stdcall InitVariantFromBooleanArray(ptr long ptr)
+ @ stdcall InitVariantFromBuffer(ptr long ptr)
+-@ stub InitVariantFromDoubleArray
++@ stdcall InitVariantFromDoubleArray(ptr long ptr)
+ @ stdcall InitVariantFromFileTime(ptr ptr)
+-@ stub InitVariantFromFileTimeArray
++@ stdcall InitVariantFromFileTimeArray(ptr long ptr)
+ @ stdcall InitVariantFromGUIDAsString(ptr ptr)
+-@ stub InitVariantFromInt16Array
+-@ stub InitVariantFromInt32Array
+-@ stub InitVariantFromInt64Array
+-@ stub InitVariantFromResource
+-@ stub InitVariantFromStrRet
+-@ stub InitVariantFromStringArray
+-@ stub InitVariantFromUInt16Array
+-@ stub InitVariantFromUInt32Array
+-@ stub InitVariantFromUInt64Array
+-@ stub InitVariantFromVariantArrayElem
++@ stdcall InitVariantFromInt16Array(ptr long ptr)
++@ stdcall InitVariantFromInt32Array(ptr long ptr)
++@ stdcall InitVariantFromInt64Array(ptr long ptr)
++@ stdcall InitVariantFromResource(ptr long ptr)
++@ stdcall InitVariantFromStrRet(ptr ptr ptr)
++@ stdcall InitVariantFromStringArray(ptr long ptr)
++@ stdcall InitVariantFromUInt16Array(ptr long ptr)
++@ stdcall InitVariantFromUInt32Array(ptr long ptr)
++@ stdcall InitVariantFromUInt64Array(ptr long ptr)
++@ stdcall InitVariantFromVariantArrayElem(ptr long ptr)
+ @ stub PSCoerceToCanonicalValue
+ @ stub PSCreateAdapterFromPropertyStore
+ @ stub PSCreateDelayedMultiplexPropertyStore
+@@ -154,56 +154,56 @@
+ @ stub StgDeserializePropVariant
+ @ stub StgSerializePropVariant
+ @ stdcall VariantCompare(ptr ptr)
+-@ stub VariantGetBooleanElem
+-@ stub VariantGetDoubleElem
++@ stdcall VariantGetBooleanElem(ptr long ptr)
++@ stdcall VariantGetDoubleElem(ptr long ptr)
+ @ stdcall VariantGetElementCount(ptr)
+-@ stub VariantGetInt16Elem
+-@ stub VariantGetInt32Elem
+-@ stub VariantGetInt64Elem
+-@ stub VariantGetStringElem
+-@ stub VariantGetUInt16Elem
+-@ stub VariantGetUInt32Elem
+-@ stub VariantGetUInt64Elem
++@ stdcall VariantGetInt16Elem(ptr long ptr)
++@ stdcall VariantGetInt32Elem(ptr long ptr)
++@ stdcall VariantGetInt64Elem(ptr long ptr)
++@ stdcall VariantGetStringElem(ptr long ptr)
++@ stdcall VariantGetUInt16Elem(ptr long ptr)
++@ stdcall VariantGetUInt32Elem(ptr long ptr)
++@ stdcall VariantGetUInt64Elem(ptr long ptr)
+ @ stub VariantToBoolean
+-@ stub VariantToBooleanArray
+-@ stub VariantToBooleanArrayAlloc
++@ stdcall VariantToBooleanArray(ptr ptr long ptr)
++@ stdcall VariantToBooleanArrayAlloc(ptr ptr ptr)
+ @ stub VariantToBooleanWithDefault
+ @ stub VariantToBuffer
+ @ stub VariantToDosDateTime
+ @ stub VariantToDouble
+-@ stub VariantToDoubleArray
+-@ stub VariantToDoubleArrayAlloc
++@ stdcall VariantToDoubleArray(ptr ptr long ptr)
++@ stdcall VariantToDoubleArrayAlloc(ptr ptr ptr)
+ @ stub VariantToDoubleWithDefault
+ @ stub VariantToFileTime
+ @ stdcall VariantToGUID(ptr ptr)
+ @ stub VariantToInt16
+-@ stub VariantToInt16Array
+-@ stub VariantToInt16ArrayAlloc
++@ stdcall VariantToInt16Array(ptr ptr long ptr)
++@ stdcall VariantToInt16ArrayAlloc(ptr ptr ptr)
+ @ stub VariantToInt16WithDefault
+ @ stub VariantToInt32
+-@ stub VariantToInt32Array
+-@ stub VariantToInt32ArrayAlloc
++@ stdcall VariantToInt32Array(ptr ptr long ptr)
++@ stdcall VariantToInt32ArrayAlloc(ptr ptr ptr)
+ @ stub VariantToInt32WithDefault
+ @ stub VariantToInt64
+-@ stub VariantToInt64Array
+-@ stub VariantToInt64ArrayAlloc
++@ stdcall VariantToInt64Array(ptr ptr long ptr)
++@ stdcall VariantToInt64ArrayAlloc(ptr ptr ptr)
+ @ stub VariantToInt64WithDefault
+ @ stdcall VariantToPropVariant(ptr ptr)
+ @ stub VariantToStrRet
+ @ stdcall VariantToString(ptr ptr long)
+ @ stub VariantToStringAlloc
+-@ stub VariantToStringArray
+-@ stub VariantToStringArrayAlloc
++@ stdcall VariantToStringArray(ptr ptr long ptr)
++@ stdcall VariantToStringArrayAlloc(ptr ptr ptr)
+ @ stdcall VariantToStringWithDefault(ptr wstr)
+ @ stub VariantToUInt16
+-@ stub VariantToUInt16Array
+-@ stub VariantToUInt16ArrayAlloc
++@ stdcall VariantToUInt16Array(ptr ptr long ptr)
++@ stdcall VariantToUInt16ArrayAlloc(ptr ptr ptr)
+ @ stub VariantToUInt16WithDefault
+ @ stub VariantToUInt32
+-@ stub VariantToUInt32Array
+-@ stub VariantToUInt32ArrayAlloc
++@ stdcall VariantToUInt32Array(ptr ptr long ptr)
++@ stdcall VariantToUInt32ArrayAlloc(ptr ptr ptr)
+ @ stub VariantToUInt32WithDefault
+ @ stub VariantToUInt64
+-@ stub VariantToUInt64Array
+-@ stub VariantToUInt64ArrayAlloc
++@ stdcall VariantToUInt64Array(ptr ptr long ptr)
++@ stdcall VariantToUInt64ArrayAlloc(ptr ptr ptr)
+ @ stub VariantToUInt64WithDefault
+diff --git a/dlls/propsys/propvar.c b/dlls/propsys/propvar.c
+index d91bf6b..ae884a0 100644
+--- a/dlls/propsys/propvar.c
++++ b/dlls/propsys/propvar.c
+@@ -1095,16 +1095,14 @@ HRESULT WINAPI InitVariantFromBuffer(const VOID *pv, UINT cb, VARIANT *pvar)
+     return S_OK;
+ }
+ 
++static HRESULT conv_filetime_to_date(const void *src, void *dst);
++
+ HRESULT WINAPI InitVariantFromFileTime(const FILETIME *ft, VARIANT *var)
+ {
+-    SYSTEMTIME st;
+-
+     TRACE("%p, %p\n", ft, var);
+ 
+     VariantInit(var);
+-    if (!FileTimeToSystemTime(ft, &st))
+-        return E_INVALIDARG;
+-    if (!SystemTimeToVariantTime(&st, &V_DATE(var)))
++    if (FAILED(conv_filetime_to_date(ft, &V_DATE(var))))
+         return E_INVALIDARG;
+     V_VT(var) = VT_DATE;
+     return S_OK;
+@@ -1805,3 +1803,965 @@ HRESULT WINAPI PropVariantToUInt32Vector(REFPROPVARIANT propvar, ULONG *buffer,
+     }
+     return E_NOTIMPL;
+ }
++
++/* Returns the size of one element of type vt, or 0 when a PROPVARIANT or VARIANT cannot hold it as an element. */
++static SIZE_T propvar_elem_size(VARTYPE vt)
++{
++    switch (vt)
++    {
++    case VT_BOOL: case VT_I2: case VT_UI2:
++        return 2;
++    case VT_I1: case VT_UI1:
++        return 1;
++    case VT_I4: case VT_UI4: case VT_R4: case VT_ERROR: case VT_INT: case VT_UINT:
++        return 4;
++    case VT_I8: case VT_UI8: case VT_R8: case VT_DATE: case VT_CY: case VT_FILETIME:
++        return 8;
++    case VT_BSTR: case VT_LPWSTR:
++        return sizeof(void *);
++    default:
++        return 0;
++    }
++}
++
++/* Returns TRUE when an array or vector of et can hold its elements: CY, ERROR, INT and UINT are scalars only. */
++static BOOL propvar_array_elem_ok(VARTYPE et)
++{
++    switch (et)
++    {
++    case VT_CY: case VT_ERROR: case VT_INT: case VT_UINT:
++        return FALSE;
++    default:
++        return propvar_elem_size(et) != 0;
++    }
++}
++
++/* Sets off to the data offset of element idx of a one-dimensional safe array. A bounded read (the VariantGet*Elem
++ * getters and each element of the To* readers) needs idx inside the bounds, and the offset is idx less the lower
++ * bound; otherwise DISP_E_BADINDEX. An unbounded read (InitVariantFromVariantArrayElem and its PROPVARIANT sister)
++ * needs index 0 inside the bounds, and the offset is idx. */
++static HRESULT propvar_array_offset(SAFEARRAY *sa, ULONG idx, BOOL bounded, ULONG *off)
++{
++    LONG bound;
++    LONGLONG lb, count, i;
++    HRESULT hr;
++
++    hr = SafeArrayGetLBound(sa, 1, &bound);
++    if (FAILED(hr))
++        return hr;
++    lb = bound;
++    count = safearray_elem_count(sa);
++    if (!bounded)
++    {
++        if (lb > 0 || lb + count <= 0)
++            return E_INVALIDARG;
++        *off = idx;
++        return S_OK;
++    }
++    i = idx;
++    if (i < lb || i >= lb + count)
++        return DISP_E_BADINDEX;
++    *off = (ULONG)(i - lb);
++    return S_OK;
++}
++
++/* Copies element idx of pv into buf (at least 8 bytes) and sets et to its type. Vectors are only read when
++ * vectors is TRUE, and so are the scalars of CY, ERROR, INT and UINT, which a VARIANT does not hold as elements.
++ * The index of an array is checked as propvar_array_offset says. A BSTR copied into buf still belongs to pv. */
++static HRESULT propvar_read_elem(REFPROPVARIANT pv, BOOL vectors, BOOL bounded, ULONG idx, VARTYPE *et, void *buf)
++{
++    SAFEARRAY *sa;
++    SIZE_T size;
++    void *data;
++    ULONG off;
++    HRESULT hr;
++
++    if (pv->vt & VT_VECTOR)
++    {
++        if (!vectors || (pv->vt & (VT_ARRAY | VT_BYREF)))
++            return E_INVALIDARG;
++        *et = pv->vt & ~VT_VECTOR;
++        size = propvar_elem_size(*et);
++        if (!propvar_array_elem_ok(*et) || idx >= pv->caub.cElems)
++            return E_INVALIDARG;
++        memcpy(buf, pv->caub.pElems + idx * size, size);
++        return S_OK;
++    }
++    if (pv->vt & VT_ARRAY)
++    {
++        if (pv->vt & VT_BYREF)
++            return E_INVALIDARG;
++        *et = pv->vt & ~VT_ARRAY;
++        size = propvar_elem_size(*et);
++        sa = pv->parray;
++        if (!propvar_array_elem_ok(*et) || !sa || SafeArrayGetDim(sa) != 1 || SafeArrayGetElemsize(sa) != size
++                || idx >= safearray_elem_count(sa))
++            return E_INVALIDARG;
++        hr = propvar_array_offset(sa, idx, bounded, &off);
++        if (FAILED(hr))
++            return hr;
++        hr = SafeArrayAccessData(sa, &data);
++        if (FAILED(hr))
++            return hr;
++        memcpy(buf, (unsigned char *)data + off * size, size);
++        SafeArrayUnaccessData(sa);
++        return S_OK;
++    }
++    /* A scalar is its own only element; a VARIANT scalar of CY, ERROR, INT or UINT is not one. */
++    *et = pv->vt;
++    size = propvar_elem_size(*et);
++    if (!size || idx || (!vectors && !propvar_array_elem_ok(*et)))
++        return E_INVALIDARG;
++    memcpy(buf, &pv->boolVal, size);
++    return S_OK;
++}
++
++/* Returns a CoTaskMemAlloc copy of s, where NULL gives an empty string, or NULL when memory runs out. */
++static WCHAR *propvar_dup_str(const WCHAR *s)
++{
++    SIZE_T n;
++    WCHAR *copy;
++
++    if (!s)
++        s = L"";
++    n = wcslen(s) + 1;
++    copy = CoTaskMemAlloc(n * sizeof(WCHAR));
++    if (copy)
++        memcpy(copy, s, n * sizeof(WCHAR));
++    return copy;
++}
++
++/* Makes ppropvar a PROPVARIANT copy of one element read by propvar_read_elem; a BSTR becomes an LPWSTR. */
++static HRESULT propvar_set_elem_pv(PROPVARIANT *ppropvar, VARTYPE et, const void *buf)
++{
++    WCHAR *str = NULL;
++
++    if (et == VT_BSTR || et == VT_LPWSTR)
++    {
++        str = propvar_dup_str(*(WCHAR * const *)buf);
++        if (!str)
++            return E_OUTOFMEMORY;
++    }
++    memset(ppropvar, 0, sizeof(*ppropvar));
++    if (str)
++    {
++        ppropvar->vt = VT_LPWSTR;
++        ppropvar->pwszVal = str;
++        return S_OK;
++    }
++    ppropvar->vt = et;
++    memcpy(&ppropvar->boolVal, buf, propvar_elem_size(et));
++    return S_OK;
++}
++
++/* Makes pvar a VARIANT copy of one element read by propvar_read_elem; a BSTR is copied again. */
++static HRESULT variant_set_elem(VARIANT *pvar, VARTYPE et, const void *buf)
++{
++    memset(pvar, 0, sizeof(*pvar));
++    if (et == VT_BSTR)
++    {
++        const WCHAR *src = *(WCHAR * const *)buf;
++        BSTR str = SysAllocString(src);
++
++        if (!str && src)
++            return E_OUTOFMEMORY;
++        pvar->vt = VT_BSTR;
++        pvar->bstrVal = str;
++        return S_OK;
++    }
++    pvar->vt = et;
++    memcpy(&pvar->boolVal, buf, propvar_elem_size(et));
++    return S_OK;
++}
++
++/* Converts one element of a source array to one element of a destination; NULL means a plain copy. */
++typedef HRESULT (*elem_conv_fn)(const void *src, void *dst);
++
++static HRESULT elem_convert(elem_conv_fn conv, const void *src, void *dst, SIZE_T size)
++{
++    if (conv)
++        return conv(src, dst);
++    memcpy(dst, src, size);
++    return S_OK;
++}
++
++/* Converts a BOOL to a VARIANT_BOOL. */
++static HRESULT conv_bool_to_variant(const void *src, void *dst)
++{
++    *(VARIANT_BOOL *)dst = *(const BOOL *)src ? VARIANT_TRUE : VARIANT_FALSE;
++    return S_OK;
++}
++
++/* Converts a VARIANT_BOOL to a BOOL. */
++static HRESULT conv_variant_to_bool(const void *src, void *dst)
++{
++    *(BOOL *)dst = *(const VARIANT_BOOL *)src != VARIANT_FALSE;
++    return S_OK;
++}
++
++/* Converts a string pointer to a BSTR copy; a NULL string gives an empty BSTR. */
++static HRESULT conv_str_to_bstr(const void *src, void *dst)
++{
++    const WCHAR *s = *(const WCHAR * const *)src;
++    BSTR str = SysAllocString(s ? s : L"");
++
++    if (!str)
++        return E_OUTOFMEMORY;
++    *(BSTR *)dst = str;
++    return S_OK;
++}
++
++/* Copies a BSTR into a new CoTaskMemAlloc string stored at dst. */
++static HRESULT conv_bstr_to_alloc(const void *src, void *dst)
++{
++    WCHAR *copy = propvar_dup_str(*(const WCHAR * const *)src);
++
++    if (!copy)
++        return E_OUTOFMEMORY;
++    *(WCHAR **)dst = copy;
++    return S_OK;
++}
++
++/* Converts a FILETIME to a VT_DATE value; a zero FILETIME is the zero date. */
++static HRESULT conv_filetime_to_date(const void *src, void *dst)
++{
++    const FILETIME *ft = src;
++    SYSTEMTIME st;
++
++    if (!ft->dwLowDateTime && !ft->dwHighDateTime)
++    {
++        *(double *)dst = 0.0;
++        return S_OK;
++    }
++    if (ft->dwHighDateTime & 0x80000000)
++        return E_INVALIDARG;
++    if (!FileTimeToSystemTime(ft, &st))
++        return E_FAIL;
++    /* Whole seconds only: the fraction of a second is dropped. */
++    st.wMilliseconds = 0;
++    if (!SystemTimeToVariantTime(&st, (double *)dst))
++        return E_FAIL;
++    return S_OK;
++}
++
++/* Makes pvar a one-dimensional VT_ARRAY of et with count elements. Each source element of src_size bytes is
++ * converted by conv, or copied when conv is NULL. On failure pvar is VT_EMPTY. */
++static HRESULT variant_init_array(VARIANT *pvar, VARTYPE et, const void *src, ULONG count, SIZE_T src_size,
++                                  elem_conv_fn conv)
++{
++    unsigned char *data;
++    SAFEARRAY *sa;
++    SIZE_T es;
++    ULONG i;
++    HRESULT hr;
++
++    memset(pvar, 0, sizeof(*pvar));
++    if (!src && count)
++        return E_INVALIDARG;
++    sa = SafeArrayCreateVector(et, 0, count);
++    if (!sa)
++        return E_OUTOFMEMORY;
++    hr = SafeArrayAccessData(sa, (void **)&data);
++    if (FAILED(hr))
++    {
++        SafeArrayDestroy(sa);
++        return hr;
++    }
++    es = SafeArrayGetElemsize(sa);
++    memset(data, 0, count * es);
++    for (i = 0; i < count; i++)
++    {
++        hr = elem_convert(conv, (const unsigned char *)src + i * src_size, data + i * es, es);
++        if (FAILED(hr))
++            break;
++    }
++    SafeArrayUnaccessData(sa);
++    if (FAILED(hr))
++    {
++        SafeArrayDestroy(sa);
++        return hr;
++    }
++    pvar->vt = VT_ARRAY | et;
++    pvar->parray = sa;
++    return S_OK;
++}
++
++/* Returns the one-dimensional safe array of var, which must be a VT_ARRAY of et. */
++static HRESULT variant_array_of(const VARIANT *var, VARTYPE et, SAFEARRAY **sa)
++{
++    if (var->vt != (VT_ARRAY | et) || !var->parray)
++        return E_INVALIDARG;
++    /* An array of another shape than one dimension is a type mismatch, as Windows reports it. */
++    if (SafeArrayGetDim(var->parray) != 1)
++        return TYPE_E_TYPEMISMATCH;
++    *sa = var->parray;
++    return S_OK;
++}
++
++/* Copies the elements of the array in var into out, which holds crg elements of out_size bytes.
++ * count is set to 0 first and to the element count on success. */
++static HRESULT variant_to_array(const VARIANT *var, VARTYPE et, void *out, ULONG crg, SIZE_T out_size,
++                                elem_conv_fn conv, ULONG *count)
++{
++    unsigned char *data;
++    SAFEARRAY *sa;
++    SIZE_T es;
++    ULONG i, n;
++    HRESULT hr;
++
++    *count = 0;
++    hr = variant_array_of(var, et, &sa);
++    if (FAILED(hr))
++        return hr;
++    n = safearray_elem_count(sa);
++    if (n > crg)
++        return TYPE_E_BUFFERTOOSMALL;
++    hr = SafeArrayAccessData(sa, (void **)&data);
++    if (FAILED(hr))
++        return hr;
++    es = SafeArrayGetElemsize(sa);
++    for (i = 0; i < n; i++)
++    {
++        ULONG off;
++
++        hr = propvar_array_offset(sa, i, TRUE, &off);
++        if (SUCCEEDED(hr))
++            hr = elem_convert(conv, data + off * es, (unsigned char *)out + i * out_size, out_size);
++        if (FAILED(hr))
++            break;
++    }
++    SafeArrayUnaccessData(sa);
++    if (FAILED(hr))
++    {
++        /* The elements before i are written already; free the strings they hold. */
++        if (et == VT_BSTR)
++        {
++            ULONG j;
++
++            for (j = 0; j < i; j++)
++            {
++                CoTaskMemFree(*(WCHAR **)((unsigned char *)out + j * out_size));
++                *(WCHAR **)((unsigned char *)out + j * out_size) = NULL;
++            }
++        }
++        return hr;
++    }
++    *count = n;
++    return S_OK;
++}
++
++/* Allocates an array of the elements of the array in var, as variant_to_array does. On failure out is NULL. */
++static HRESULT variant_to_array_alloc(const VARIANT *var, VARTYPE et, void **out, ULONG *count, SIZE_T out_size,
++                                      elem_conv_fn conv)
++{
++    unsigned char *data, *elems;
++    SAFEARRAY *sa;
++    SIZE_T es;
++    ULONG i, n;
++    HRESULT hr;
++
++    *out = NULL;
++    *count = 0;
++    hr = variant_array_of(var, et, &sa);
++    if (FAILED(hr))
++        return hr;
++    n = safearray_elem_count(sa);
++    if (n > ((SIZE_T)-1) / out_size)
++        return E_OUTOFMEMORY;
++    elems = CoTaskMemAlloc(n * out_size);
++    if (!elems)
++        return E_OUTOFMEMORY;
++    hr = SafeArrayAccessData(sa, (void **)&data);
++    if (FAILED(hr))
++    {
++        CoTaskMemFree(elems);
++        return hr;
++    }
++    es = SafeArrayGetElemsize(sa);
++    for (i = 0; i < n; i++)
++    {
++        ULONG off;
++
++        hr = propvar_array_offset(sa, i, TRUE, &off);
++        if (SUCCEEDED(hr))
++            hr = elem_convert(conv, data + off * es, elems + i * out_size, out_size);
++        if (FAILED(hr))
++            break;
++    }
++    SafeArrayUnaccessData(sa);
++    if (FAILED(hr))
++    {
++        /* The elements before i are valid; free any strings they hold. */
++        if (et == VT_BSTR)
++        {
++            ULONG j;
++            for (j = 0; j < i; j++)
++                CoTaskMemFree(*(WCHAR **)(elems + j * out_size));
++        }
++        CoTaskMemFree(elems);
++        return hr;
++    }
++    *out = elems;
++    *count = n;
++    return S_OK;
++}
++
++/* Reads element idx of var as type et into ret, which is size bytes; ret is zeroed on failure. */
++static HRESULT variant_get_elem(REFVARIANT var, VARTYPE et, ULONG idx, void *ret, SIZE_T size)
++{
++    unsigned char buf[8];
++    VARTYPE got;
++    HRESULT hr;
++
++    hr = propvar_read_elem((REFPROPVARIANT)var, FALSE, TRUE, idx, &got, buf);
++    if (SUCCEEDED(hr) && got != et)
++        hr = E_INVALIDARG;
++    if (FAILED(hr))
++    {
++        memset(ret, 0, size);
++        return hr;
++    }
++    memcpy(ret, buf, size);
++    return S_OK;
++}
++
++/* Returns the text of a STRRET_CSTR or STRRET_OFFSET as a new wide string. */
++static HRESULT strret_text(const STRRET *strret, LPCITEMIDLIST pidl, WCHAR **text)
++{
++    const char *ansi;
++    int len;
++
++    switch (strret->uType)
++    {
++    case STRRET_CSTR:
++        ansi = strret->cStr;
++        break;
++    case STRRET_OFFSET:
++        if (!pidl)
++            return E_FAIL;
++        ansi = (const char *)pidl + strret->uOffset;
++        break;
++    default:
++        return E_FAIL;
++    }
++    len = MultiByteToWideChar(CP_ACP, 0, ansi, -1, NULL, 0);
++    if (!len)
++        return E_FAIL;
++    *text = CoTaskMemAlloc(len * sizeof(WCHAR));
++    if (!*text)
++        return E_OUTOFMEMORY;
++    MultiByteToWideChar(CP_ACP, 0, ansi, -1, *text, len);
++    return S_OK;
++}
++
++HRESULT WINAPI InitVariantFromBooleanArray(const BOOL *prgf, ULONG cElems, VARIANT *pvar)
++{
++    TRACE("(%p %lu %p)\n", prgf, cElems, pvar);
++
++    return variant_init_array(pvar, VT_BOOL, prgf, cElems, sizeof(*prgf), conv_bool_to_variant);
++}
++
++HRESULT WINAPI InitVariantFromInt16Array(const SHORT *prgn, ULONG cElems, VARIANT *pvar)
++{
++    TRACE("(%p %lu %p)\n", prgn, cElems, pvar);
++
++    return variant_init_array(pvar, VT_I2, prgn, cElems, sizeof(*prgn), NULL);
++}
++
++HRESULT WINAPI InitVariantFromUInt16Array(const USHORT *prgn, ULONG cElems, VARIANT *pvar)
++{
++    TRACE("(%p %lu %p)\n", prgn, cElems, pvar);
++
++    return variant_init_array(pvar, VT_UI2, prgn, cElems, sizeof(*prgn), NULL);
++}
++
++HRESULT WINAPI InitVariantFromInt32Array(const LONG *prgn, ULONG cElems, VARIANT *pvar)
++{
++    TRACE("(%p %lu %p)\n", prgn, cElems, pvar);
++
++    return variant_init_array(pvar, VT_I4, prgn, cElems, sizeof(*prgn), NULL);
++}
++
++HRESULT WINAPI InitVariantFromUInt32Array(const ULONG *prgn, ULONG cElems, VARIANT *pvar)
++{
++    TRACE("(%p %lu %p)\n", prgn, cElems, pvar);
++
++    return variant_init_array(pvar, VT_UI4, prgn, cElems, sizeof(*prgn), NULL);
++}
++
++HRESULT WINAPI InitVariantFromInt64Array(const LONGLONG *prgn, ULONG cElems, VARIANT *pvar)
++{
++    TRACE("(%p %lu %p)\n", prgn, cElems, pvar);
++
++    return variant_init_array(pvar, VT_I8, prgn, cElems, sizeof(*prgn), NULL);
++}
++
++HRESULT WINAPI InitVariantFromUInt64Array(const ULONGLONG *prgn, ULONG cElems, VARIANT *pvar)
++{
++    TRACE("(%p %lu %p)\n", prgn, cElems, pvar);
++
++    return variant_init_array(pvar, VT_UI8, prgn, cElems, sizeof(*prgn), NULL);
++}
++
++HRESULT WINAPI InitVariantFromDoubleArray(const DOUBLE *prgn, ULONG cElems, VARIANT *pvar)
++{
++    TRACE("(%p %lu %p)\n", prgn, cElems, pvar);
++
++    return variant_init_array(pvar, VT_R8, prgn, cElems, sizeof(*prgn), NULL);
++}
++
++HRESULT WINAPI InitVariantFromStringArray(PCWSTR *prgsz, ULONG cElems, VARIANT *pvar)
++{
++    TRACE("(%p %lu %p)\n", prgsz, cElems, pvar);
++
++    return variant_init_array(pvar, VT_BSTR, prgsz, cElems, sizeof(*prgsz), conv_str_to_bstr);
++}
++
++HRESULT WINAPI InitVariantFromFileTimeArray(const FILETIME *prgft, ULONG cElems, VARIANT *pvar)
++{
++    TRACE("(%p %lu %p)\n", prgft, cElems, pvar);
++
++    return variant_init_array(pvar, VT_DATE, prgft, cElems, sizeof(*prgft), conv_filetime_to_date);
++}
++
++HRESULT WINAPI VariantToBooleanArray(REFVARIANT var, BOOL *prgf, ULONG crgf, ULONG *pcElem)
++{
++    TRACE("(%p %p %lu %p)\n", var, prgf, crgf, pcElem);
++
++    return variant_to_array(var, VT_BOOL, prgf, crgf, sizeof(*prgf), conv_variant_to_bool, pcElem);
++}
++
++HRESULT WINAPI VariantToBooleanArrayAlloc(REFVARIANT var, BOOL **prgf, ULONG *pcElem)
++{
++    TRACE("(%p %p %p)\n", var, prgf, pcElem);
++
++    return variant_to_array_alloc(var, VT_BOOL, (void **)prgf, pcElem, sizeof(**prgf), conv_variant_to_bool);
++}
++
++HRESULT WINAPI VariantToInt16Array(REFVARIANT var, SHORT *prgn, ULONG crgn, ULONG *pcElem)
++{
++    TRACE("(%p %p %lu %p)\n", var, prgn, crgn, pcElem);
++
++    return variant_to_array(var, VT_I2, prgn, crgn, sizeof(*prgn), NULL, pcElem);
++}
++
++HRESULT WINAPI VariantToInt16ArrayAlloc(REFVARIANT var, SHORT **prgn, ULONG *pcElem)
++{
++    TRACE("(%p %p %p)\n", var, prgn, pcElem);
++
++    return variant_to_array_alloc(var, VT_I2, (void **)prgn, pcElem, sizeof(**prgn), NULL);
++}
++
++HRESULT WINAPI VariantToUInt16Array(REFVARIANT var, USHORT *prgn, ULONG crgn, ULONG *pcElem)
++{
++    TRACE("(%p %p %lu %p)\n", var, prgn, crgn, pcElem);
++
++    return variant_to_array(var, VT_UI2, prgn, crgn, sizeof(*prgn), NULL, pcElem);
++}
++
++HRESULT WINAPI VariantToUInt16ArrayAlloc(REFVARIANT var, USHORT **prgn, ULONG *pcElem)
++{
++    TRACE("(%p %p %p)\n", var, prgn, pcElem);
++
++    return variant_to_array_alloc(var, VT_UI2, (void **)prgn, pcElem, sizeof(**prgn), NULL);
++}
++
++HRESULT WINAPI VariantToInt32Array(REFVARIANT var, LONG *prgn, ULONG crgn, ULONG *pcElem)
++{
++    TRACE("(%p %p %lu %p)\n", var, prgn, crgn, pcElem);
++
++    return variant_to_array(var, VT_I4, prgn, crgn, sizeof(*prgn), NULL, pcElem);
++}
++
++HRESULT WINAPI VariantToInt32ArrayAlloc(REFVARIANT var, LONG **prgn, ULONG *pcElem)
++{
++    TRACE("(%p %p %p)\n", var, prgn, pcElem);
++
++    return variant_to_array_alloc(var, VT_I4, (void **)prgn, pcElem, sizeof(**prgn), NULL);
++}
++
++HRESULT WINAPI VariantToUInt32Array(REFVARIANT var, ULONG *prgn, ULONG crgn, ULONG *pcElem)
++{
++    TRACE("(%p %p %lu %p)\n", var, prgn, crgn, pcElem);
++
++    return variant_to_array(var, VT_UI4, prgn, crgn, sizeof(*prgn), NULL, pcElem);
++}
++
++HRESULT WINAPI VariantToUInt32ArrayAlloc(REFVARIANT var, ULONG **prgn, ULONG *pcElem)
++{
++    TRACE("(%p %p %p)\n", var, prgn, pcElem);
++
++    return variant_to_array_alloc(var, VT_UI4, (void **)prgn, pcElem, sizeof(**prgn), NULL);
++}
++
++HRESULT WINAPI VariantToInt64Array(REFVARIANT var, LONGLONG *prgn, ULONG crgn, ULONG *pcElem)
++{
++    TRACE("(%p %p %lu %p)\n", var, prgn, crgn, pcElem);
++
++    return variant_to_array(var, VT_I8, prgn, crgn, sizeof(*prgn), NULL, pcElem);
++}
++
++HRESULT WINAPI VariantToInt64ArrayAlloc(REFVARIANT var, LONGLONG **prgn, ULONG *pcElem)
++{
++    TRACE("(%p %p %p)\n", var, prgn, pcElem);
++
++    return variant_to_array_alloc(var, VT_I8, (void **)prgn, pcElem, sizeof(**prgn), NULL);
++}
++
++HRESULT WINAPI VariantToUInt64Array(REFVARIANT var, ULONGLONG *prgn, ULONG crgn, ULONG *pcElem)
++{
++    TRACE("(%p %p %lu %p)\n", var, prgn, crgn, pcElem);
++
++    return variant_to_array(var, VT_UI8, prgn, crgn, sizeof(*prgn), NULL, pcElem);
++}
++
++HRESULT WINAPI VariantToUInt64ArrayAlloc(REFVARIANT var, ULONGLONG **prgn, ULONG *pcElem)
++{
++    TRACE("(%p %p %p)\n", var, prgn, pcElem);
++
++    return variant_to_array_alloc(var, VT_UI8, (void **)prgn, pcElem, sizeof(**prgn), NULL);
++}
++
++HRESULT WINAPI VariantToDoubleArray(REFVARIANT var, DOUBLE *prgn, ULONG crgn, ULONG *pcElem)
++{
++    TRACE("(%p %p %lu %p)\n", var, prgn, crgn, pcElem);
++
++    return variant_to_array(var, VT_R8, prgn, crgn, sizeof(*prgn), NULL, pcElem);
++}
++
++HRESULT WINAPI VariantToDoubleArrayAlloc(REFVARIANT var, DOUBLE **prgn, ULONG *pcElem)
++{
++    TRACE("(%p %p %p)\n", var, prgn, pcElem);
++
++    return variant_to_array_alloc(var, VT_R8, (void **)prgn, pcElem, sizeof(**prgn), NULL);
++}
++
++HRESULT WINAPI VariantToStringArray(REFVARIANT var, PWSTR *prgsz, ULONG crgsz, ULONG *pcElem)
++{
++    TRACE("(%p %p %lu %p)\n", var, prgsz, crgsz, pcElem);
++
++    return variant_to_array(var, VT_BSTR, prgsz, crgsz, sizeof(*prgsz), conv_bstr_to_alloc, pcElem);
++}
++
++HRESULT WINAPI VariantToStringArrayAlloc(REFVARIANT var, PWSTR **prgsz, ULONG *pcElem)
++{
++    TRACE("(%p %p %p)\n", var, prgsz, pcElem);
++
++    return variant_to_array_alloc(var, VT_BSTR, (void **)prgsz, pcElem, sizeof(**prgsz), conv_bstr_to_alloc);
++}
++
++HRESULT WINAPI VariantGetBooleanElem(REFVARIANT var, ULONG idx, BOOL *ret)
++{
++    unsigned char buf[8];
++    VARTYPE et;
++    HRESULT hr;
++
++    TRACE("(%p %lu %p)\n", var, idx, ret);
++
++    /* Unlike the other getters, a failed call leaves *ret unchanged. */
++    hr = propvar_read_elem((REFPROPVARIANT)var, FALSE, TRUE, idx, &et, buf);
++    if (FAILED(hr))
++        return hr;
++    if (et != VT_BOOL)
++        return E_INVALIDARG;
++    *ret = *(VARIANT_BOOL *)buf != VARIANT_FALSE;
++    return S_OK;
++}
++
++HRESULT WINAPI VariantGetInt16Elem(REFVARIANT var, ULONG idx, SHORT *ret)
++{
++    TRACE("(%p %lu %p)\n", var, idx, ret);
++
++    return variant_get_elem(var, VT_I2, idx, ret, sizeof(*ret));
++}
++
++HRESULT WINAPI VariantGetUInt16Elem(REFVARIANT var, ULONG idx, USHORT *ret)
++{
++    TRACE("(%p %lu %p)\n", var, idx, ret);
++
++    return variant_get_elem(var, VT_UI2, idx, ret, sizeof(*ret));
++}
++
++HRESULT WINAPI VariantGetInt32Elem(REFVARIANT var, ULONG idx, LONG *ret)
++{
++    TRACE("(%p %lu %p)\n", var, idx, ret);
++
++    return variant_get_elem(var, VT_I4, idx, ret, sizeof(*ret));
++}
++
++HRESULT WINAPI VariantGetUInt32Elem(REFVARIANT var, ULONG idx, ULONG *ret)
++{
++    TRACE("(%p %lu %p)\n", var, idx, ret);
++
++    return variant_get_elem(var, VT_UI4, idx, ret, sizeof(*ret));
++}
++
++HRESULT WINAPI VariantGetInt64Elem(REFVARIANT var, ULONG idx, LONGLONG *ret)
++{
++    TRACE("(%p %lu %p)\n", var, idx, ret);
++
++    return variant_get_elem(var, VT_I8, idx, ret, sizeof(*ret));
++}
++
++HRESULT WINAPI VariantGetUInt64Elem(REFVARIANT var, ULONG idx, ULONGLONG *ret)
++{
++    TRACE("(%p %lu %p)\n", var, idx, ret);
++
++    return variant_get_elem(var, VT_UI8, idx, ret, sizeof(*ret));
++}
++
++HRESULT WINAPI VariantGetDoubleElem(REFVARIANT var, ULONG idx, DOUBLE *ret)
++{
++    TRACE("(%p %lu %p)\n", var, idx, ret);
++
++    return variant_get_elem(var, VT_R8, idx, ret, sizeof(*ret));
++}
++
++HRESULT WINAPI VariantGetStringElem(REFVARIANT var, ULONG idx, WCHAR **ret)
++{
++    unsigned char buf[8];
++    BSTR str;
++    VARTYPE et;
++    HRESULT hr;
++
++    TRACE("(%p %lu %p)\n", var, idx, ret);
++
++    *ret = NULL;
++    hr = propvar_read_elem((REFPROPVARIANT)var, FALSE, TRUE, idx, &et, buf);
++    if (SUCCEEDED(hr) && et != VT_BSTR)
++        hr = E_INVALIDARG;
++    if (FAILED(hr))
++        return hr;
++    memcpy(&str, buf, sizeof(str));
++    *ret = propvar_dup_str(str);
++    return *ret ? S_OK : E_OUTOFMEMORY;
++}
++
++HRESULT WINAPI InitPropVariantFromPropVariantVectorElem(const PROPVARIANT *propvar, ULONG idx, PROPVARIANT *ppropvar)
++{
++    unsigned char buf[8];
++    VARTYPE et;
++    HRESULT hr;
++
++    TRACE("(%p %lu %p)\n", propvar, idx, ppropvar);
++
++    hr = propvar_read_elem(propvar, TRUE, FALSE, idx, &et, buf);
++    if (SUCCEEDED(hr))
++        return propvar_set_elem_pv(ppropvar, et, buf);
++    memset(ppropvar, 0, sizeof(*ppropvar));
++    return hr;
++}
++
++HRESULT WINAPI InitVariantFromVariantArrayElem(const VARIANT *var, ULONG idx, VARIANT *pvar)
++{
++    unsigned char buf[8];
++    VARTYPE et;
++    HRESULT hr;
++
++    TRACE("(%p %lu %p)\n", var, idx, pvar);
++
++    hr = propvar_read_elem((REFPROPVARIANT)var, FALSE, FALSE, idx, &et, buf);
++    if (SUCCEEDED(hr))
++        return variant_set_elem(pvar, et, buf);
++    memset(pvar, 0, sizeof(*pvar));
++    return hr;
++}
++
++HRESULT WINAPI InitPropVariantVectorFromPropVariant(const PROPVARIANT *propvar, PROPVARIANT *ppropvar)
++{
++    HRESULT hr;
++
++    TRACE("(%p %p)\n", propvar, ppropvar);
++
++    switch (propvar->vt)
++    {
++    case VT_BOOL:
++        return propvar_init_vector(&propvar->boolVal, 1, sizeof(VARIANT_BOOL), VT_BOOL, ppropvar);
++    case VT_I2:
++        return propvar_init_vector(&propvar->iVal, 1, sizeof(SHORT), VT_I2, ppropvar);
++    case VT_UI2:
++        return propvar_init_vector(&propvar->uiVal, 1, sizeof(USHORT), VT_UI2, ppropvar);
++    case VT_I4:
++        return propvar_init_vector(&propvar->lVal, 1, sizeof(LONG), VT_I4, ppropvar);
++    case VT_UI4:
++        return propvar_init_vector(&propvar->ulVal, 1, sizeof(ULONG), VT_UI4, ppropvar);
++    case VT_I8:
++        return propvar_init_vector(&propvar->hVal.QuadPart, 1, sizeof(LONGLONG), VT_I8, ppropvar);
++    case VT_UI8:
++        return propvar_init_vector(&propvar->uhVal.QuadPart, 1, sizeof(ULONGLONG), VT_UI8, ppropvar);
++    case VT_R8:
++        return propvar_init_vector(&propvar->dblVal, 1, sizeof(DOUBLE), VT_R8, ppropvar);
++    case VT_DATE:
++        return propvar_init_vector(&propvar->dblVal, 1, sizeof(DATE), VT_DATE, ppropvar);
++    case VT_FILETIME:
++        return propvar_init_vector(&propvar->filetime, 1, sizeof(FILETIME), VT_FILETIME, ppropvar);
++    case VT_BSTR:
++    case VT_LPWSTR:
++    {
++        /* A string becomes a list of its ';' separated items; an empty string has no items. */
++        const WCHAR *str = propvar->vt == VT_BSTR ? propvar->bstrVal : propvar->pwszVal;
++
++        hr = InitPropVariantFromStringAsVector(str ? str : L"", ppropvar);
++        if (SUCCEEDED(hr) && !ppropvar->calpwstr.cElems)
++        {
++            CoTaskMemFree(ppropvar->calpwstr.pElems);
++            ppropvar->calpwstr.pElems = NULL;
++        }
++        return hr;
++    }
++    default:
++        memset(ppropvar, 0, sizeof(*ppropvar));
++        return E_FAIL;
++    }
++}
++
++HRESULT WINAPI InitPropVariantFromStrRet(STRRET *strret, LPCITEMIDLIST pidl, PROPVARIANT *ppropvar)
++{
++    WCHAR *text;
++    HRESULT hr;
++
++    TRACE("(%p %p %p)\n", strret, pidl, ppropvar);
++
++    memset(ppropvar, 0, sizeof(*ppropvar));
++    if (strret->uType == STRRET_WSTR)
++    {
++        if (!strret->pOleStr)
++            return E_FAIL;
++        /* The string moves to ppropvar: the docs say the STRRET contents are freed by this call. */
++        text = strret->pOleStr;
++        strret->pOleStr = NULL;
++    }
++    else
++    {
++        /* An offset needs the item id list. */
++        if (strret->uType == STRRET_OFFSET && !pidl)
++            return E_INVALIDARG;
++        hr = strret_text(strret, pidl, &text);
++        if (FAILED(hr))
++            return hr;
++    }
++    ppropvar->vt = VT_LPWSTR;
++    ppropvar->pwszVal = text;
++    return S_OK;
++}
++
++HRESULT WINAPI InitVariantFromStrRet(STRRET *strret, LPCITEMIDLIST pidl, VARIANT *pvar)
++{
++    BSTR str;
++    WCHAR *text;
++    HRESULT hr;
++
++    TRACE("(%p %p %p)\n", strret, pidl, pvar);
++
++    memset(pvar, 0, sizeof(*pvar));
++    if (strret->uType == STRRET_WSTR)
++    {
++        if (!strret->pOleStr)
++            return E_FAIL;
++        str = SysAllocString(strret->pOleStr);
++        if (!str)
++            return E_OUTOFMEMORY;
++        CoTaskMemFree(strret->pOleStr);
++        /* The STRRET keeps its pointer and is left with type STRRET_CSTR. */
++        strret->uType = STRRET_CSTR;
++    }
++    else
++    {
++        hr = strret_text(strret, pidl, &text);
++        if (FAILED(hr))
++            return hr;
++        str = SysAllocString(text);
++        CoTaskMemFree(text);
++        if (!str)
++            return E_OUTOFMEMORY;
++    }
++    pvar->vt = VT_BSTR;
++    pvar->bstrVal = str;
++    return S_OK;
++}
++
++HRESULT WINAPI InitPropVariantFromResource(HINSTANCE hinst, UINT id, PROPVARIANT *ppropvar)
++{
++    WCHAR buf[1024];
++    WCHAR *str;
++    int len;
++
++    TRACE("(%p %u %p)\n", hinst, id, ppropvar);
++
++    /* String ids are 16-bit; the high bits are dropped. A missing string is empty and text is cut at 1023 chars. */
++    len = LoadStringW(hinst, (WORD)id, buf, sizeof(buf) / sizeof(buf[0]));
++    str = CoTaskMemAlloc((len + 1) * sizeof(WCHAR));
++    if (!str)
++        return E_OUTOFMEMORY;
++    memcpy(str, buf, len * sizeof(WCHAR));
++    str[len] = 0;
++    memset(ppropvar, 0, sizeof(*ppropvar));
++    ppropvar->vt = VT_LPWSTR;
++    ppropvar->pwszVal = str;
++    return S_OK;
++}
++
++/* Finds string id in the string table of hinst: *text points at its characters and *len is their count.
++ * The table has 16 strings per block, and the block is the id divided by 16, plus one. */
++static HRESULT resource_string(HINSTANCE hinst, UINT id, const WCHAR **text, int *len)
++{
++    const WORD *entry, *end;
++    HRSRC info;
++    HGLOBAL data;
++    UINT i;
++
++    info = FindResourceW(hinst, MAKEINTRESOURCEW((id >> 4) + 1), MAKEINTRESOURCEW(RT_STRING));
++    if (!info)
++        return HRESULT_FROM_WIN32(GetLastError());
++    data = LoadResource(hinst, info);
++    if (!data)
++        return HRESULT_FROM_WIN32(GetLastError());
++    entry = LockResource(data);
++    if (!entry)
++        return E_FAIL;
++    end = entry + SizeofResource(hinst, info) / sizeof(WORD);
++    /* Each string is a count of characters followed by the characters. */
++    for (i = 0; ; i++)
++    {
++        if (entry >= end || (SIZE_T)(end - entry) - 1 < entry[0])
++            return E_FAIL;
++        if (i == (id & 15))
++            break;
++        entry += 1 + entry[0];
++    }
++    *len = entry[0];
++    *text = entry + 1;
++    return S_OK;
++}
++
++HRESULT WINAPI InitVariantFromResource(HINSTANCE hinst, UINT id, VARIANT *pvar)
++{
++    const WCHAR *text = NULL;
++    HRESULT hr;
++    int len = 0;
++    BSTR bstr;
++
++    TRACE("(%p %u %p)\n", hinst, id, pvar);
++
++    memset(pvar, 0, sizeof(*pvar));
++    SetLastError(ERROR_SUCCESS);
++    hr = resource_string(hinst, id, &text, &len);
++    if (FAILED(hr))
++        return hr;
++    bstr = SysAllocStringLen(text, len);
++    if (!bstr)
++        return E_OUTOFMEMORY;
++    pvar->vt = VT_BSTR;
++    pvar->bstrVal = bstr;
++    return S_OK;
++}
++
++void WINAPI ClearVariantArray(VARIANT *rgvars, UINT cvars)
++{
++    UINT i;
++
++    TRACE("(%p %u)\n", rgvars, cvars);
++
++    for (i = 0; i < cvars; i++)
++        VariantClear(&rgvars[i]);
++}
+diff --git a/include/propvarutil.h b/include/propvarutil.h
+index f699da8..484dcdd 100644
+--- a/include/propvarutil.h
++++ b/include/propvarutil.h
+@@ -148,6 +148,51 @@ PSSTDAPI PropVariantGetInt64Elem(REFPROPVARIANT propvar, ULONG iElem, LONGLONG *
+ PSSTDAPI PropVariantGetUInt64Elem(REFPROPVARIANT propvar, ULONG iElem, ULONGLONG *pnVal);
+ PSSTDAPI PropVariantGetDoubleElem(REFPROPVARIANT propvar, ULONG iElem, DOUBLE *pnVal);
+ PSSTDAPI PropVariantGetFileTimeElem(REFPROPVARIANT propvar, ULONG iElem, FILETIME *pftVal);
++PSSTDAPI InitVariantFromBooleanArray(const BOOL *prgf, ULONG cElems, VARIANT *pvar);
++PSSTDAPI InitVariantFromInt16Array(const SHORT *prgn, ULONG cElems, VARIANT *pvar);
++PSSTDAPI InitVariantFromUInt16Array(const USHORT *prgn, ULONG cElems, VARIANT *pvar);
++PSSTDAPI InitVariantFromInt32Array(const LONG *prgn, ULONG cElems, VARIANT *pvar);
++PSSTDAPI InitVariantFromUInt32Array(const ULONG *prgn, ULONG cElems, VARIANT *pvar);
++PSSTDAPI InitVariantFromInt64Array(const LONGLONG *prgn, ULONG cElems, VARIANT *pvar);
++PSSTDAPI InitVariantFromUInt64Array(const ULONGLONG *prgn, ULONG cElems, VARIANT *pvar);
++PSSTDAPI InitVariantFromDoubleArray(const DOUBLE *prgn, ULONG cElems, VARIANT *pvar);
++PSSTDAPI InitVariantFromStringArray(PCWSTR *prgsz, ULONG cElems, VARIANT *pvar);
++PSSTDAPI InitVariantFromFileTimeArray(const FILETIME *prgft, ULONG cElems, VARIANT *pvar);
++PSSTDAPI VariantToBooleanArray(REFVARIANT var, BOOL *prgf, ULONG crgf, ULONG *pcElem);
++PSSTDAPI VariantToBooleanArrayAlloc(REFVARIANT var, BOOL **prgf, ULONG *pcElem);
++PSSTDAPI VariantToInt16Array(REFVARIANT var, SHORT *prgn, ULONG crgn, ULONG *pcElem);
++PSSTDAPI VariantToInt16ArrayAlloc(REFVARIANT var, SHORT **prgn, ULONG *pcElem);
++PSSTDAPI VariantToUInt16Array(REFVARIANT var, USHORT *prgn, ULONG crgn, ULONG *pcElem);
++PSSTDAPI VariantToUInt16ArrayAlloc(REFVARIANT var, USHORT **prgn, ULONG *pcElem);
++PSSTDAPI VariantToInt32Array(REFVARIANT var, LONG *prgn, ULONG crgn, ULONG *pcElem);
++PSSTDAPI VariantToInt32ArrayAlloc(REFVARIANT var, LONG **prgn, ULONG *pcElem);
++PSSTDAPI VariantToUInt32Array(REFVARIANT var, ULONG *prgn, ULONG crgn, ULONG *pcElem);
++PSSTDAPI VariantToUInt32ArrayAlloc(REFVARIANT var, ULONG **prgn, ULONG *pcElem);
++PSSTDAPI VariantToInt64Array(REFVARIANT var, LONGLONG *prgn, ULONG crgn, ULONG *pcElem);
++PSSTDAPI VariantToInt64ArrayAlloc(REFVARIANT var, LONGLONG **prgn, ULONG *pcElem);
++PSSTDAPI VariantToUInt64Array(REFVARIANT var, ULONGLONG *prgn, ULONG crgn, ULONG *pcElem);
++PSSTDAPI VariantToUInt64ArrayAlloc(REFVARIANT var, ULONGLONG **prgn, ULONG *pcElem);
++PSSTDAPI VariantToDoubleArray(REFVARIANT var, DOUBLE *prgn, ULONG crgn, ULONG *pcElem);
++PSSTDAPI VariantToDoubleArrayAlloc(REFVARIANT var, DOUBLE **prgn, ULONG *pcElem);
++PSSTDAPI VariantToStringArray(REFVARIANT var, PWSTR *prgsz, ULONG crgsz, ULONG *pcElem);
++PSSTDAPI VariantToStringArrayAlloc(REFVARIANT var, PWSTR **prgsz, ULONG *pcElem);
++PSSTDAPI VariantGetBooleanElem(REFVARIANT var, ULONG idx, BOOL *ret);
++PSSTDAPI VariantGetInt16Elem(REFVARIANT var, ULONG idx, SHORT *ret);
++PSSTDAPI VariantGetUInt16Elem(REFVARIANT var, ULONG idx, USHORT *ret);
++PSSTDAPI VariantGetInt32Elem(REFVARIANT var, ULONG idx, LONG *ret);
++PSSTDAPI VariantGetUInt32Elem(REFVARIANT var, ULONG idx, ULONG *ret);
++PSSTDAPI VariantGetInt64Elem(REFVARIANT var, ULONG idx, LONGLONG *ret);
++PSSTDAPI VariantGetUInt64Elem(REFVARIANT var, ULONG idx, ULONGLONG *ret);
++PSSTDAPI VariantGetDoubleElem(REFVARIANT var, ULONG idx, DOUBLE *ret);
++PSSTDAPI VariantGetStringElem(REFVARIANT var, ULONG idx, WCHAR **ret);
++PSSTDAPI_(void) ClearVariantArray(VARIANT *pvars, UINT cvars);
++PSSTDAPI InitPropVariantFromPropVariantVectorElem(const PROPVARIANT *propvar, ULONG iElem, PROPVARIANT *ppropvar);
++PSSTDAPI InitVariantFromVariantArrayElem(REFVARIANT var, ULONG iElem, VARIANT *pvar);
++PSSTDAPI InitPropVariantVectorFromPropVariant(REFPROPVARIANT propvar, PROPVARIANT *ppropvar);
++PSSTDAPI InitPropVariantFromStrRet(STRRET *pstrret, LPCITEMIDLIST pidl, PROPVARIANT *ppropvar);
++PSSTDAPI InitVariantFromStrRet(STRRET *pstrret, LPCITEMIDLIST pidl, VARIANT *pvar);
++PSSTDAPI InitPropVariantFromResource(HINSTANCE hinst, UINT id, PROPVARIANT *ppropvar);
++PSSTDAPI InitVariantFromResource(HINSTANCE hinst, UINT id, VARIANT *pvar);
+ 
+ #ifdef __cplusplus
+ 

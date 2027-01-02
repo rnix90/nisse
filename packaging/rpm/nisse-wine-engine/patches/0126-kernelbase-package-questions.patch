@@ -1,0 +1,455 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: kernelbase, kernel32: Questions about packages and the package of a token.
+
+Wine has no packages. The functions check what they get and answer as a Windows where the package is not installed, or the program has none.
+
+Test: probes/gaps/r3_pkginfo.c, with the answers of Windows.
+---
+diff --git a/dlls/kernel32/kernel32.spec b/dlls/kernel32/kernel32.spec
+index cdcbcb7..13857f7 100644
+--- a/dlls/kernel32/kernel32.spec
++++ b/dlls/kernel32/kernel32.spec
+@@ -553,6 +553,7 @@
+ @ stdcall GetActiveProcessorGroupCount()
+ # @ stub GetApplicationRecoveryCallback
+ @ stdcall -import GetApplicationRestartSettings(long ptr ptr ptr)
++@ stdcall -import GetApplicationUserModelId(ptr ptr ptr)
+ @ stdcall GetAtomNameA(long ptr long)
+ @ stdcall GetAtomNameW(long ptr long)
+ @ stdcall GetBinaryType(str ptr) GetBinaryTypeA
+@@ -785,6 +786,7 @@
+ @ stdcall GetPackageFamilyName(long ptr ptr) kernelbase.GetPackageFamilyName
+ @ stdcall GetPackageFullName(long ptr ptr) kernelbase.GetPackageFullName
+ @ stdcall GetPackagesByPackageFamily(wstr ptr ptr ptr ptr) kernelbase.GetPackagesByPackageFamily
++@ stdcall -import GetPackagePath(ptr long ptr ptr)
+ @ stdcall GetPackagePathByFullName(wstr ptr wstr) kernelbase.GetPackagePathByFullName
+ @ stdcall -import GetPhysicallyInstalledSystemMemory(ptr)
+ @ stdcall -import GetPriorityClass(long)
+@@ -834,6 +836,7 @@
+ @ stub -i386 GetSLCallbackTemplate
+ @ stdcall GetShortPathNameA(str ptr long)
+ @ stdcall -import GetShortPathNameW(wstr ptr long)
++@ stdcall -import GetStagedPackagePathByFullName(wstr ptr wstr)
+ @ stdcall GetStartupInfoA(ptr)
+ @ stdcall -import GetStartupInfoW(ptr)
+ @ stdcall -import GetStdHandle(long)
+@@ -1161,6 +1164,7 @@
+ @ stdcall -import OpenMutexW(long long wstr)
+ # @ stub OpenPrivateNamespaceA
+ # @ stub OpenPrivateNamespaceW
++@ stdcall -import OpenPackageInfoByFullName(wstr long ptr)
+ @ stdcall -import OpenProcess(long long long)
+ @ stdcall -import OpenProcessToken(long long ptr)
+ @ stdcall OpenProfileUserMapping()
+diff --git a/dlls/kernelbase/kernelbase.spec b/dlls/kernelbase/kernelbase.spec
+index 8470f01..d4ae1d1 100644
+--- a/dlls/kernelbase/kernelbase.spec
++++ b/dlls/kernelbase/kernelbase.spec
+@@ -425,8 +425,8 @@
+ # @ stub GetAppModelVersion
+ # @ stub GetApplicationRecoveryCallback
+ @ stdcall GetApplicationRestartSettings(long ptr ptr ptr)
+-# @ stub GetApplicationUserModelId
+-# @ stub GetApplicationUserModelIdFromToken
++@ stdcall GetApplicationUserModelId(ptr ptr ptr)
++@ stdcall GetApplicationUserModelIdFromToken(ptr ptr ptr)
+ # @ stub GetAppliedGPOListInternalA
+ # @ stub GetAppliedGPOListInternalW
+ @ stub GetCPFileNameFromRegistry
+@@ -630,14 +630,14 @@
+ # @ stub GetPackageApplicationResourcesContext
+ # @ stub GetPackageContext
+ @ stdcall GetPackageFamilyName(long ptr ptr)
+-# @ stub GetPackageFamilyNameFromToken
++@ stdcall GetPackageFamilyNameFromToken(ptr ptr ptr)
+ @ stdcall GetPackageFullName(long ptr ptr)
+-# @ stub GetPackageFullNameFromToken
++@ stdcall GetPackageFullNameFromToken(ptr ptr ptr)
+ # @ stub GetPackageId
+ # @ stub GetPackageInfo
+ # @ stub GetPackageInstallTime
+ # @ stub GetPackageOSMaxVersionTested
+-# @ stub GetPackagePath
++@ stdcall GetPackagePath(ptr long ptr ptr)
+ @ stdcall GetPackagePathByFullName(wstr ptr wstr)
+ # @ stub GetPackagePathOnVolume
+ # @ stub GetPackageProperty
+@@ -701,7 +701,7 @@
+ @ stdcall GetSidSubAuthority(ptr long)
+ @ stdcall GetSidSubAuthorityCount(ptr)
+ # @ stub GetStagedPackageOrigin
+-# @ stub GetStagedPackagePathByFullName
++@ stdcall GetStagedPackagePathByFullName(wstr ptr wstr)
+ @ stdcall GetStartupInfoW(ptr)
+ # @ stub GetStateContainerDepth
+ # @ stub GetStateFolder
+@@ -1031,7 +1031,7 @@
+ @ stdcall OpenFileMappingW(long long wstr)
+ # @ stub OpenGlobalizationUserSettingsKey
+ @ stdcall OpenMutexW(long long wstr)
+-# @ stub OpenPackageInfoByFullName
++@ stdcall OpenPackageInfoByFullName(wstr long ptr)
+ # @ stub OpenPackageInfoByFullNameForUser
+ # @ stub OpenPrivateNamespaceW
+ @ stdcall OpenProcess(long long long)
+diff --git a/dlls/kernelbase/version.c b/dlls/kernelbase/version.c
+index 0fa1e8c..7860e19 100644
+--- a/dlls/kernelbase/version.c
++++ b/dlls/kernelbase/version.c
+@@ -1622,56 +1622,6 @@ LONG WINAPI /* DECLSPEC_HOTPATCH */ GetPackageFamilyName( HANDLE process, UINT32
+     return APPMODEL_ERROR_NO_PACKAGE;
+ }
+ 
+-/***********************************************************************
+- *         FindPackagesByPackageFamily   (kernelbase.@)
+- */
+-LONG WINAPI FindPackagesByPackageFamily( const WCHAR *family_name, UINT32 filters, UINT32 *count,
+-                                         WCHAR **full_names, UINT32 *buffer_len, WCHAR *buffer, UINT32 *properties )
+-{
+-    const WCHAR *id;
+-
+-    FIXME( "(%s %#x %p %p %p %p %p): no packages here\n", debugstr_w(family_name), filters, count, full_names,
+-           buffer_len, buffer, properties );
+-
+-    if (!family_name || !filters || !count || !buffer_len) return ERROR_INVALID_PARAMETER;
+-    if ((*count && !full_names) || (*buffer_len && !buffer)) return ERROR_INVALID_PARAMETER;
+-    /* a name, and the 13 characters of the publisher */
+-    if (!(id = wcsrchr( family_name, '_' )) || id == family_name || lstrlenW( id + 1 ) != 13) return ERROR_INVALID_PARAMETER;
+-
+-    *count = 0;
+-    *buffer_len = 0;
+-    return ERROR_SUCCESS;
+-}
+-
+-/***********************************************************************
+- *         GetPackagesByPackageFamily   (kernelbase.@)
+- */
+-LONG WINAPI DECLSPEC_HOTPATCH GetPackagesByPackageFamily(const WCHAR *family_name, UINT32 *count,
+-                                                         WCHAR *full_names, UINT32 *buffer_len, WCHAR *buffer)
+-{
+-    FIXME( "(%s %p %p %p %p): stub\n", debugstr_w(family_name), count, full_names, buffer_len, buffer );
+-
+-    if (!count || !buffer_len)
+-        return ERROR_INVALID_PARAMETER;
+-
+-    *count = 0;
+-    *buffer_len = 0;
+-    return ERROR_SUCCESS;
+-}
+-
+-/***********************************************************************
+- *         GetPackagePathByFullName   (kernelbase.@)
+- */
+-LONG WINAPI GetPackagePathByFullName(const WCHAR *name, UINT32 *len, WCHAR *path)
+-{
+-    if (!len || !name)
+-        return ERROR_INVALID_PARAMETER;
+-
+-    FIXME( "(%s %p %p): stub\n", debugstr_w(name), len, path );
+-
+-    return APPMODEL_ERROR_NO_PACKAGE;
+-}
+-
+ static const struct
+ {
+     UINT32 code;
+@@ -1684,6 +1634,7 @@ arch_names[] =
+     {PROCESSOR_ARCHITECTURE_AMD64,         L"x64"},
+     {PROCESSOR_ARCHITECTURE_NEUTRAL,       L"neutral"},
+     {PROCESSOR_ARCHITECTURE_ARM64,         L"arm64"},
++    {PROCESSOR_ARCHITECTURE_IA32_ON_ARM64, L"x86a64"},
+     {PROCESSOR_ARCHITECTURE_UNKNOWN,       L"unknown"},
+ };
+ 
+@@ -2125,6 +2076,270 @@ static BOOL length_fits(UINT32 *length, const WCHAR *buffer, size_t chars)
+     return fits;
+ }
+ 
++/* Check the result arguments of a package family query. A count needs names and a buffer,
++ * a length needs a buffer. No package is found here, so the results stay empty. */
++static LONG family_results_check(const UINT32 *count, const void *names, const UINT32 *buffer_len,
++                                 const void *buffer)
++{
++    if (!count || !buffer_len)
++        return ERROR_INVALID_PARAMETER;
++    if (*count && (!names || !buffer))
++        return ERROR_INVALID_PARAMETER;
++    if (*buffer_len && !buffer)
++        return ERROR_INVALID_PARAMETER;
++    return ERROR_SUCCESS;
++}
++
++/* A NULL buffer with a nonzero length is invalid. */
++static LONG length_buffer_check(const UINT32 *length, const void *buffer)
++{
++    return (!buffer && *length) ? ERROR_INVALID_PARAMETER : ERROR_SUCCESS;
++}
++
++/* Check a family name "name_publisherid": the name part is checked, the publisher part is not.
++ * An empty name is ERROR_MORE_DATA. */
++static LONG family_name_check(const WCHAR *family)
++{
++    const WCHAR *end;
++
++    if (!family)
++        return ERROR_INVALID_PARAMETER;
++    if (!*family)
++        return ERROR_MORE_DATA;
++    end = wcschr(family, '_');
++    if (!end || !package_name_valid(family, (size_t)(end - family)))
++        return ERROR_INVALID_PARAMETER;
++    return ERROR_SUCCESS;
++}
++
++/* Check a full name "name_version_arch_resourceid_publisherid". An empty name is ERROR_MORE_DATA. */
++static LONG full_name_check(const WCHAR *full_name)
++{
++    struct full_name_parts parts;
++
++    if (!full_name)
++        return ERROR_INVALID_PARAMETER;
++    if (!*full_name)
++        return ERROR_MORE_DATA;
++    return split_full_name(full_name, &parts);
++}
++
++/* Check an open token handle. */
++static LONG token_check(HANDLE token)
++{
++    TOKEN_TYPE type;
++    DWORD size;
++
++    if (!token)
++        return ERROR_INVALID_PARAMETER;
++    if (!GetTokenInformation(token, TokenType, &type, sizeof(type), &size))
++        return GetLastError();
++    return ERROR_SUCCESS;
++}
++
++/* Check an open process handle. */
++static LONG process_check(HANDLE process)
++{
++    if (!process)
++        return ERROR_INVALID_PARAMETER;
++    if (!GetProcessId(process))
++        return GetLastError();
++    return ERROR_SUCCESS;
++}
++
++/***********************************************************************
++ *         OpenPackageInfoByFullName   (kernelbase.@)
++ */
++LONG WINAPI OpenPackageInfoByFullName(const WCHAR *full_name, UINT32 reserved, void **reference)
++{
++    LONG ret;
++
++    TRACE("full_name %s, reserved %#x, reference %p.\n", debugstr_w(full_name), reserved, reference);
++
++    if (!reference)
++        return ERROR_INVALID_PARAMETER;
++    if ((ret = full_name_check(full_name)))
++        return ret;
++    /* a valid name, and no package is installed */
++    return ERROR_NOT_FOUND;
++}
++
++/***********************************************************************
++ *         GetPackagePath   (kernelbase.@)
++ */
++LONG WINAPI GetPackagePath(const PACKAGE_ID *id, UINT32 reserved, UINT32 *length, WCHAR *path)
++{
++    WCHAR publisher_id[PACKAGE_PUBLISHERID_MAX_LENGTH + 1];
++    LONG ret;
++
++    TRACE("id %p, reserved %#x, length %p, path %p.\n", id, reserved, length, path);
++
++    if (!id || !length)
++        return ERROR_INVALID_PARAMETER;
++    if ((ret = package_id_check(id, publisher_id)))
++        return ret;
++    if ((ret = length_buffer_check(length, path)))
++        return ret;
++    /* a valid id, and no package is installed */
++    return ERROR_NOT_FOUND;
++}
++
++static LONG package_path_by_full_name(const WCHAR *full_name, UINT32 *length, WCHAR *path)
++{
++    LONG ret;
++
++    if (!length)
++        return ERROR_INVALID_PARAMETER;
++    if ((ret = full_name_check(full_name)))
++        return ret;
++    if ((ret = length_buffer_check(length, path)))
++        return ret;
++    /* a valid name, and no package is installed */
++    return ERROR_NOT_FOUND;
++}
++
++/***********************************************************************
++ *         GetPackagePathByFullName   (kernelbase.@)
++ */
++LONG WINAPI GetPackagePathByFullName(const WCHAR *full_name, UINT32 *length, WCHAR *path)
++{
++    TRACE("full_name %s, length %p, path %p.\n", debugstr_w(full_name), length, path);
++
++    return package_path_by_full_name(full_name, length, path);
++}
++
++/***********************************************************************
++ *         GetStagedPackagePathByFullName   (kernelbase.@)
++ */
++LONG WINAPI GetStagedPackagePathByFullName(const WCHAR *full_name, UINT32 *length, WCHAR *path)
++{
++    TRACE("full_name %s, length %p, path %p.\n", debugstr_w(full_name), length, path);
++
++    return package_path_by_full_name(full_name, length, path);
++}
++
++/***********************************************************************
++ *         GetPackagesByPackageFamily   (kernelbase.@)
++ */
++LONG WINAPI DECLSPEC_HOTPATCH GetPackagesByPackageFamily(const WCHAR *family_name, UINT32 *count,
++                                                         WCHAR **full_names, UINT32 *buffer_len, WCHAR *buffer)
++{
++    LONG ret;
++
++    TRACE("family_name %s, count %p, full_names %p, buffer_len %p, buffer %p.\n",
++          debugstr_w(family_name), count, full_names, buffer_len, buffer);
++
++    if ((ret = family_name_check(family_name)))
++        return ret;
++    if ((ret = family_results_check(count, full_names, buffer_len, buffer)))
++        return ret;
++
++    *count = 0;
++    *buffer_len = 0;
++    return ERROR_SUCCESS;
++}
++
++/***********************************************************************
++ *         FindPackagesByPackageFamily   (kernelbase.@)
++ */
++LONG WINAPI FindPackagesByPackageFamily(const WCHAR *family_name, UINT32 filters, UINT32 *count,
++                                        WCHAR **full_names, UINT32 *buffer_len, WCHAR *buffer,
++                                        UINT32 *properties)
++{
++    LONG ret;
++
++    TRACE("family_name %s, filters %#x, count %p, full_names %p, buffer_len %p, buffer %p, properties %p.\n",
++          debugstr_w(family_name), filters, count, full_names, buffer_len, buffer, properties);
++
++    if ((ret = family_name_check(family_name)))
++        return ret;
++    if (!filters)
++        return ERROR_INVALID_PARAMETER;
++    if ((ret = family_results_check(count, full_names, buffer_len, buffer)))
++        return ret;
++
++    /* no package is found, so nothing is written to properties */
++    *count = 0;
++    *buffer_len = 0;
++    return ERROR_SUCCESS;
++}
++
++/***********************************************************************
++ *         GetApplicationUserModelId   (kernelbase.@)
++ */
++LONG WINAPI GetApplicationUserModelId(HANDLE process, UINT32 *length, WCHAR *aumid)
++{
++    LONG ret;
++
++    TRACE("process %p, length %p, aumid %p.\n", process, length, aumid);
++
++    if (!length)
++        return ERROR_INVALID_PARAMETER;
++    if ((ret = process_check(process)))
++        return ret;
++    if ((ret = length_buffer_check(length, aumid)))
++        return ret;
++    /* the process has no package, so no application */
++    return APPMODEL_ERROR_NO_APPLICATION;
++}
++
++/***********************************************************************
++ *         GetApplicationUserModelIdFromToken   (kernelbase.@)
++ */
++LONG WINAPI GetApplicationUserModelIdFromToken(HANDLE token, UINT32 *length, WCHAR *aumid)
++{
++    LONG ret;
++
++    TRACE("token %p, length %p, aumid %p.\n", token, length, aumid);
++
++    if (!length)
++        return ERROR_INVALID_PARAMETER;
++    if ((ret = token_check(token)))
++        return ret;
++    if ((ret = length_buffer_check(length, aumid)))
++        return ret;
++    /* the token has no package, so no application */
++    return APPMODEL_ERROR_NO_APPLICATION;
++}
++
++/***********************************************************************
++ *         GetPackageFamilyNameFromToken   (kernelbase.@)
++ */
++LONG WINAPI GetPackageFamilyNameFromToken(HANDLE token, UINT32 *length, WCHAR *family)
++{
++    LONG ret;
++
++    TRACE("token %p, length %p, family %p.\n", token, length, family);
++
++    if (!length)
++        return ERROR_INVALID_PARAMETER;
++    if ((ret = token_check(token)))
++        return ret;
++    if ((ret = length_buffer_check(length, family)))
++        return ret;
++    /* the token has no package */
++    return APPMODEL_ERROR_NO_PACKAGE;
++}
++
++/***********************************************************************
++ *         GetPackageFullNameFromToken   (kernelbase.@)
++ */
++LONG WINAPI GetPackageFullNameFromToken(HANDLE token, UINT32 *length, WCHAR *name)
++{
++    LONG ret;
++
++    TRACE("token %p, length %p, name %p.\n", token, length, name);
++
++    if (!length)
++        return ERROR_INVALID_PARAMETER;
++    if ((ret = token_check(token)))
++        return ret;
++    if ((ret = length_buffer_check(length, name)))
++        return ret;
++    /* the token has no package */
++    return APPMODEL_ERROR_NO_PACKAGE;
++}
++
+ /***********************************************************************
+  *         PackageFullNameFromId   (kernelbase.@)
+  */
+diff --git a/include/appmodel.h b/include/appmodel.h
+index f0b92f8..42c0024 100644
+--- a/include/appmodel.h
++++ b/include/appmodel.h
+@@ -141,6 +141,16 @@ LONG WINAPI VerifyPackageFullName(const WCHAR *full_name);
+ LONG WINAPI VerifyPackageId(const PACKAGE_ID *id);
+ LONG WINAPI VerifyPackageRelativeApplicationId(const WCHAR *praid);
+ LONG WINAPI VerifyApplicationUserModelId(const WCHAR *aumid);
++typedef void *PACKAGE_INFO_REFERENCE;
++LONG WINAPI OpenPackageInfoByFullName(const WCHAR *full_name, UINT32 reserved, PACKAGE_INFO_REFERENCE *reference);
++LONG WINAPI GetPackagePath(const PACKAGE_ID *id, UINT32 reserved, UINT32 *length, WCHAR *path);
++LONG WINAPI GetPackagePathByFullName(const WCHAR *name, UINT32 *length, WCHAR *path);
++LONG WINAPI GetPackagesByPackageFamily(const WCHAR *family, UINT32 *count, WCHAR **names, UINT32 *buffer_len, WCHAR *buffer);
++LONG WINAPI FindPackagesByPackageFamily(const WCHAR *family, UINT32 filters, UINT32 *count, WCHAR **names, UINT32 *buffer_len, WCHAR *buffer, UINT32 *properties);
++LONG WINAPI GetApplicationUserModelId(HANDLE process, UINT32 *length, WCHAR *aumid);
++LONG WINAPI GetApplicationUserModelIdFromToken(HANDLE token, UINT32 *length, WCHAR *aumid);
++LONG WINAPI GetPackageFamilyNameFromToken(HANDLE token, UINT32 *length, WCHAR *family);
++LONG WINAPI GetPackageFullNameFromToken(HANDLE token, UINT32 *length, WCHAR *name);
+ 
+ #if defined(__cplusplus)
+ }

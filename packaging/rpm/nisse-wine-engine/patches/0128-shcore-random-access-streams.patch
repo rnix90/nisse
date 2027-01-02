@@ -1,0 +1,2061 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: shcore: Random access streams over streams and files, and streams over them.
+
+The bridge between the stream of COM and the one of the Windows Runtime, in both directions, and a random access stream on a file. Reads and writes are done before the call returns. Over an object of the program the stream keeps its own position, as on Windows.
+
+Test: probes/gaps/r3_strm.c, probes/gaps/r3_strm_b.c, probes/gaps/r3_strm_c.c, probes/gaps/r3_strm_d.c, with the answers of Windows.
+---
+diff --git a/dlls/shcore/Makefile.in b/dlls/shcore/Makefile.in
+index ab438e8..181cc9b 100644
+--- a/dlls/shcore/Makefile.in
++++ b/dlls/shcore/Makefile.in
+@@ -1,7 +1,7 @@
+ MODULE    = shcore.dll
+ IMPORTLIB = shcore
+ IMPORTS   = advapi32
+-DELAYIMPORTS = user32 ole32
++DELAYIMPORTS = user32 ole32 combase
+ 
+ SOURCES = \
+ 	main.c
+diff --git a/dlls/shcore/main.c b/dlls/shcore/main.c
+index ea91128..ae9d69e 100644
+--- a/dlls/shcore/main.c
++++ b/dlls/shcore/main.c
+@@ -32,6 +32,14 @@
+ #include "shellscalingapi.h"
+ #include "shcore.h"
+ #include "appmodel.h"
++#define WIDL_using_Windows_Foundation
++#define WIDL_using_Windows_Foundation_Collections
++#include "objbase.h"
++#include "winstring.h"
++#include "windows.foundation.h"
++#define WIDL_using_Windows_Storage_Streams
++#include "windows.storage.streams.h"
++#include "robuffer.h"
+ #define WINSHLWAPI
+ #include "shlwapi.h"
+ 
+@@ -2577,13 +2585,1992 @@ HRESULT WINAPI RegisterScaleChangeNotifications(DISPLAY_DEVICE_TYPE display_devi
+     return E_NOTIMPL;
+ }
+ 
++/* AsyncStatus values */
++#define ASYNC_STARTED   0
++#define ASYNC_COMPLETED 1
++#define ASYNC_CANCELED  2
++#define ASYNC_ERROR     3
++
++static const GUID IID_IAgileObject_shcore = {0x94ea2b94, 0xe9cc, 0x49e0, {0xc0, 0xff, 0xee, 0x64, 0xca, 0x8f, 0x5b, 0x90}};
++
++/* Helpers for the IInspectable methods of the objects below */
++static HRESULT iids_out(ULONG count, const IID *list, ULONG *iid_count, IID **iids)
++{
++    IID *out = CoTaskMemAlloc(count * sizeof(*out));
++    if (!out) return E_OUTOFMEMORY;
++    memcpy(out, list, count * sizeof(*out));
++    *iid_count = count;
++    *iids = out;
++    return S_OK;
++}
++
++static HRESULT class_name_out(const WCHAR *name, HSTRING *class_name)
++{
++    return WindowsCreateString(name, lstrlenW(name), class_name);
++}
++
++/* Interface methods that pass the IUnknown and IInspectable calls to the object's main interface */
++#define DELEGATE_IUNKNOWN(pfx, iface_type, from, prim)                                             \
++    static HRESULT WINAPI pfx##_QueryInterface(iface_type *iface, REFIID iid, void **out)        \
++    {                                                                                              \
++        return IUnknown_QueryInterface((IUnknown *)&from(iface)->prim, iid, out);                  \
++    }                                                                                              \
++    static ULONG WINAPI pfx##_AddRef(iface_type *iface)                                            \
++    {                                                                                              \
++        return IUnknown_AddRef((IUnknown *)&from(iface)->prim);                                    \
++    }                                                                                              \
++    static ULONG WINAPI pfx##_Release(iface_type *iface)                                           \
++    {                                                                                              \
++        return IUnknown_Release((IUnknown *)&from(iface)->prim);                                   \
++    }
++
++#define DELEGATE_IINSPECTABLE(pfx, iface_type, from, prim)                                         \
++    DELEGATE_IUNKNOWN(pfx, iface_type, from, prim)                                                 \
++    static HRESULT WINAPI pfx##_GetIids(iface_type *iface, ULONG *count, IID **iids)              \
++    {                                                                                              \
++        return IInspectable_GetIids((IInspectable *)&from(iface)->prim, count, iids);              \
++    }                                                                                              \
++    static HRESULT WINAPI pfx##_GetRuntimeClassName(iface_type *iface, HSTRING *name)             \
++    {                                                                                              \
++        return IInspectable_GetRuntimeClassName((IInspectable *)&from(iface)->prim, name);         \
++    }                                                                                              \
++    static HRESULT WINAPI pfx##_GetTrustLevel(iface_type *iface, TrustLevel *level)               \
++    {                                                                                              \
++        return IInspectable_GetTrustLevel((IInspectable *)&from(iface)->prim, level);              \
++    }
++
++#define IINSPECTABLE_METHODS(pfx)                                                                  \
++    pfx##_QueryInterface, pfx##_AddRef, pfx##_Release, pfx##_GetIids, pfx##_GetRuntimeClassName,  \
++    pfx##_GetTrustLevel
++
++/* Buffers made here, for the reads and writes on streams that are not ours */
++struct storage_buffer
++{
++    IBuffer IBuffer_iface;
++    IBufferByteAccess IBufferByteAccess_iface;
++    LONG ref;
++    UINT32 capacity;
++    UINT32 length;
++    BYTE *data;
++};
++
++static struct storage_buffer *buffer_from_IBuffer(IBuffer *iface)
++{
++    return CONTAINING_RECORD(iface, struct storage_buffer, IBuffer_iface);
++}
++
++static struct storage_buffer *buffer_from_IBufferByteAccess(IBufferByteAccess *iface)
++{
++    return CONTAINING_RECORD(iface, struct storage_buffer, IBufferByteAccess_iface);
++}
++
++static ULONG buffer_addref(struct storage_buffer *buf)
++{
++    return InterlockedIncrement(&buf->ref);
++}
++
++static ULONG buffer_release(struct storage_buffer *buf)
++{
++    ULONG ref = InterlockedDecrement(&buf->ref);
++    if (!ref)
++    {
++        free(buf->data);
++        free(buf);
++    }
++    return ref;
++}
++
++static HRESULT WINAPI buffer_QueryInterface(IBuffer *iface, REFIID iid, void **out)
++{
++    struct storage_buffer *buf = buffer_from_IBuffer(iface);
++
++    if (IsEqualGUID(iid, &IID_IUnknown) || IsEqualGUID(iid, &IID_IInspectable) || IsEqualGUID(iid, &IID_IBuffer))
++        *out = &buf->IBuffer_iface;
++    else if (IsEqualGUID(iid, &IID_IBufferByteAccess))
++        *out = &buf->IBufferByteAccess_iface;
++    else
++    {
++        *out = NULL;
++        return E_NOINTERFACE;
++    }
++    buffer_addref(buf);
++    return S_OK;
++}
++
++static ULONG WINAPI buffer_AddRef(IBuffer *iface)
++{
++    return buffer_addref(buffer_from_IBuffer(iface));
++}
++
++static ULONG WINAPI buffer_Release(IBuffer *iface)
++{
++    return buffer_release(buffer_from_IBuffer(iface));
++}
++
++static HRESULT WINAPI buffer_GetIids(IBuffer *iface, ULONG *iid_count, IID **iids)
++{
++    static const IID list[] = {IID_IBuffer};
++    return iids_out(ARRAY_SIZE(list), list, iid_count, iids);
++}
++
++static HRESULT WINAPI buffer_GetRuntimeClassName(IBuffer *iface, HSTRING *class_name)
++{
++    return class_name_out(L"Windows.Storage.Streams.Buffer", class_name);
++}
++
++static HRESULT WINAPI buffer_GetTrustLevel(IBuffer *iface, TrustLevel *trust_level)
++{
++    *trust_level = BaseTrust;
++    return S_OK;
++}
++
++static HRESULT WINAPI buffer_get_Capacity(IBuffer *iface, UINT32 *value)
++{
++    *value = buffer_from_IBuffer(iface)->capacity;
++    return S_OK;
++}
++
++static HRESULT WINAPI buffer_get_Length(IBuffer *iface, UINT32 *value)
++{
++    *value = buffer_from_IBuffer(iface)->length;
++    return S_OK;
++}
++
++static HRESULT WINAPI buffer_put_Length(IBuffer *iface, UINT32 value)
++{
++    struct storage_buffer *buf = buffer_from_IBuffer(iface);
++    if (value > buf->capacity) return E_INVALIDARG;
++    buf->length = value;
++    return S_OK;
++}
++
++static const IBufferVtbl buffer_vtbl =
++{
++    buffer_QueryInterface,
++    buffer_AddRef,
++    buffer_Release,
++    buffer_GetIids,
++    buffer_GetRuntimeClassName,
++    buffer_GetTrustLevel,
++    buffer_get_Capacity,
++    buffer_get_Length,
++    buffer_put_Length,
++};
++
++static HRESULT WINAPI buffer_bytes_QueryInterface(IBufferByteAccess *iface, REFIID iid, void **out)
++{
++    struct storage_buffer *buf = buffer_from_IBufferByteAccess(iface);
++    if (IsEqualGUID(iid, &IID_IUnknown) || IsEqualGUID(iid, &IID_IBufferByteAccess))
++    {
++        *out = &buf->IBufferByteAccess_iface;
++        buffer_addref(buf);
++        return S_OK;
++    }
++    *out = NULL;
++    return E_NOINTERFACE;
++}
++
++static ULONG WINAPI buffer_bytes_AddRef(IBufferByteAccess *iface)
++{
++    return buffer_addref(buffer_from_IBufferByteAccess(iface));
++}
++
++static ULONG WINAPI buffer_bytes_Release(IBufferByteAccess *iface)
++{
++    return buffer_release(buffer_from_IBufferByteAccess(iface));
++}
++
++static HRESULT WINAPI buffer_bytes_Buffer(IBufferByteAccess *iface, BYTE **value)
++{
++    *value = buffer_from_IBufferByteAccess(iface)->data;
++    return S_OK;
++}
++
++static const IBufferByteAccessVtbl buffer_bytes_vtbl =
++{
++    buffer_bytes_QueryInterface,
++    buffer_bytes_AddRef,
++    buffer_bytes_Release,
++    buffer_bytes_Buffer,
++};
++
++static struct storage_buffer *buffer_create(UINT32 capacity)
++{
++    struct storage_buffer *buf = calloc(1, sizeof(*buf));
++    if (!buf) return NULL;
++    buf->data = malloc(capacity ? capacity : 1);
++    if (!buf->data)
++    {
++        free(buf);
++        return NULL;
++    }
++    buf->IBuffer_iface.lpVtbl = &buffer_vtbl;
++    buf->IBufferByteAccess_iface.lpVtbl = &buffer_bytes_vtbl;
++    buf->ref = 1;
++    buf->capacity = capacity;
++    return buf;
++}
++
++/* Data pointer, capacity and length of an IBuffer that the caller passed in */
++static HRESULT buffer_data(IBuffer *buffer, BYTE **data, UINT32 *capacity, UINT32 *length)
++{
++    IBufferByteAccess *access = NULL;
++    HRESULT hr;
++
++    hr = IBuffer_get_Capacity(buffer, capacity);
++    if (SUCCEEDED(hr)) hr = IBuffer_get_Length(buffer, length);
++    if (FAILED(hr)) return hr;
++    hr = IUnknown_QueryInterface((IUnknown *)buffer, &IID_IBufferByteAccess, (void **)&access);
++    if (FAILED(hr)) return E_INVALIDARG;
++    hr = IBufferByteAccess_Buffer(access, data);
++    IBufferByteAccess_Release(access);
++    return hr;
++}
++
++/* Backend of a random access stream: a COM IStream or a file handle, shared by clones and views */
++struct ras_backend
++{
++    LONG refs;
++    CRITICAL_SECTION cs;
++    IStream *stream;
++    HANDLE file;
++};
++
++static struct ras_backend *backend_new(IStream *stream, HANDLE file)
++{
++    struct ras_backend *b = calloc(1, sizeof(*b));
++    if (!b) return NULL;
++    b->refs = 1;
++    InitializeCriticalSection(&b->cs);
++    b->stream = stream;
++    b->file = file;
++    return b;
++}
++
++static void backend_addref(struct ras_backend *b)
++{
++    InterlockedIncrement(&b->refs);
++}
++
++static void backend_release(struct ras_backend *b)
++{
++    if (InterlockedDecrement(&b->refs)) return;
++    if (b->stream) IStream_Release(b->stream);
++    if (b->file != INVALID_HANDLE_VALUE) CloseHandle(b->file);
++    DeleteCriticalSection(&b->cs);
++    free(b);
++}
++
++/* Reads up to count bytes at pos; got is the number of bytes read */
++static HRESULT backend_read(struct ras_backend *b, ULONGLONG pos, void *data, UINT32 count, UINT32 *got)
++{
++    HRESULT hr = S_OK;
++    LARGE_INTEGER li;
++
++    *got = 0;
++    EnterCriticalSection(&b->cs);
++    li.QuadPart = pos;
++    if (b->stream)
++    {
++        ULONG n = 0;
++        hr = IStream_Seek(b->stream, li, STREAM_SEEK_SET, NULL);
++        if (SUCCEEDED(hr)) hr = IStream_Read(b->stream, data, count, &n);
++        if (SUCCEEDED(hr)) *got = n;
++    }
++    else if (!SetFilePointerEx(b->file, li, NULL, FILE_BEGIN))
++        hr = HRESULT_FROM_WIN32(GetLastError());
++    else
++    {
++        DWORD n = 0;
++        if (!ReadFile(b->file, data, count, &n, NULL)) hr = HRESULT_FROM_WIN32(GetLastError());
++        else *got = n;
++    }
++    LeaveCriticalSection(&b->cs);
++    return hr;
++}
++
++/* Writes all count bytes at pos */
++static HRESULT backend_write(struct ras_backend *b, ULONGLONG pos, const void *data, UINT32 count)
++{
++    HRESULT hr = S_OK;
++    LARGE_INTEGER li;
++
++    EnterCriticalSection(&b->cs);
++    li.QuadPart = pos;
++    if (b->stream)
++    {
++        ULONG n = 0;
++        hr = IStream_Seek(b->stream, li, STREAM_SEEK_SET, NULL);
++        if (SUCCEEDED(hr)) hr = IStream_Write(b->stream, data, count, &n);
++        if (SUCCEEDED(hr) && n != count) hr = STG_E_MEDIUMFULL;
++    }
++    else if (!SetFilePointerEx(b->file, li, NULL, FILE_BEGIN))
++        hr = HRESULT_FROM_WIN32(GetLastError());
++    else
++    {
++        DWORD n = 0;
++        if (!WriteFile(b->file, data, count, &n, NULL)) hr = HRESULT_FROM_WIN32(GetLastError());
++        else if (n != count) hr = HRESULT_FROM_WIN32(ERROR_WRITE_FAULT);
++    }
++    LeaveCriticalSection(&b->cs);
++    return hr;
++}
++
++static HRESULT backend_size(struct ras_backend *b, ULONGLONG *size)
++{
++    HRESULT hr = S_OK;
++
++    EnterCriticalSection(&b->cs);
++    if (b->stream)
++    {
++        STATSTG st;
++        memset(&st, 0, sizeof(st));
++        hr = IStream_Stat(b->stream, &st, STATFLAG_NONAME);
++        if (SUCCEEDED(hr)) *size = st.cbSize.QuadPart;
++    }
++    else
++    {
++        LARGE_INTEGER li;
++        if (!GetFileSizeEx(b->file, &li)) hr = HRESULT_FROM_WIN32(GetLastError());
++        else *size = li.QuadPart;
++    }
++    LeaveCriticalSection(&b->cs);
++    return hr;
++}
++
++/* Writes zeros to the bytes from..to-1 of a stream */
++static HRESULT stream_zero_fill(IStream *stream, ULONGLONG from, ULONGLONG to)
++{
++    static const BYTE zeros[4096];
++    HRESULT hr = S_OK;
++
++    while (SUCCEEDED(hr) && from < to)
++    {
++        ULONGLONG chunk = to - from < sizeof(zeros) ? to - from : sizeof(zeros);
++        LARGE_INTEGER li;
++        ULONG put = 0;
++
++        li.QuadPart = from;
++        hr = IStream_Seek(stream, li, STREAM_SEEK_SET, NULL);
++        if (SUCCEEDED(hr)) hr = IStream_Write(stream, zeros, (ULONG)chunk, &put);
++        if (SUCCEEDED(hr) && put != chunk) hr = STG_E_MEDIUMFULL;
++        from += chunk;
++    }
++    return hr;
++}
++
++static HRESULT backend_set_size(struct ras_backend *b, ULONGLONG size)
++{
++    HRESULT hr = S_OK;
++    LARGE_INTEGER li;
++
++    EnterCriticalSection(&b->cs);
++    if (b->stream)
++    {
++        STATSTG st;
++        ULARGE_INTEGER ul;
++        memset(&st, 0, sizeof(st));
++        hr = IStream_Stat(b->stream, &st, STATFLAG_NONAME);
++        if (SUCCEEDED(hr))
++        {
++            ULONGLONG old = st.cbSize.QuadPart;
++            ul.QuadPart = size;
++            hr = IStream_SetSize(b->stream, ul);
++            /* An extended stream reads as zeros, as on files */
++            if (SUCCEEDED(hr) && size > old) hr = stream_zero_fill(b->stream, old, size);
++        }
++    }
++    else
++    {
++        li.QuadPart = size;
++        if (!SetFilePointerEx(b->file, li, NULL, FILE_BEGIN) || !SetEndOfFile(b->file))
++            hr = HRESULT_FROM_WIN32(GetLastError());
++    }
++    LeaveCriticalSection(&b->cs);
++    return hr;
++}
++
++static HRESULT backend_flush(struct ras_backend *b, BOOL writable)
++{
++    HRESULT hr = S_OK;
++
++    EnterCriticalSection(&b->cs);
++    if (b->stream)
++        hr = IStream_Commit(b->stream, STGC_DEFAULT);
++    else if (writable && !FlushFileBuffers(b->file))
++        hr = HRESULT_FROM_WIN32(GetLastError());
++    LeaveCriticalSection(&b->cs);
++    return hr;
++}
++
++static const IAsyncInfoVtbl async_info_vtbl;
++static const IAsyncOperationWithProgress_IBuffer_UINT32Vtbl async_read_vtbl;
++static const IAsyncOperationWithProgress_UINT32_UINT32Vtbl async_write_vtbl;
++static const IAsyncOperation_booleanVtbl async_flush_vtbl;
++
++/* Async operation that is complete when it is returned: read, write or flush */
++enum async_kind
++{
++    ASYNC_READ,
++    ASYNC_WRITE,
++    ASYNC_FLUSH,
++};
++
++struct async_op
++{
++    IAsyncInfo IAsyncInfo_iface;
++    IAsyncOperationWithProgress_IBuffer_UINT32 read_iface;
++    IAsyncOperationWithProgress_UINT32_UINT32 write_iface;
++    IAsyncOperation_boolean flush_iface;
++    LONG ref;
++    enum async_kind kind;
++    UINT32 id;
++    int status;
++    HRESULT error;
++    IBuffer *buffer;
++    UINT32 count;
++    boolean flag;
++    IUnknown *completed;
++    IUnknown *progress;
++    BOOL closed;
++};
++
++static LONG async_id;
++
++static struct async_op *async_from_info(IAsyncInfo *iface)
++{
++    return CONTAINING_RECORD(iface, struct async_op, IAsyncInfo_iface);
++}
++
++static struct async_op *async_from_read(IAsyncOperationWithProgress_IBuffer_UINT32 *iface)
++{
++    return CONTAINING_RECORD(iface, struct async_op, read_iface);
++}
++
++static struct async_op *async_from_write(IAsyncOperationWithProgress_UINT32_UINT32 *iface)
++{
++    return CONTAINING_RECORD(iface, struct async_op, write_iface);
++}
++
++static struct async_op *async_from_flush(IAsyncOperation_boolean *iface)
++{
++    return CONTAINING_RECORD(iface, struct async_op, flush_iface);
++}
++
++static void async_destroy(struct async_op *op)
++{
++    if (op->buffer) IBuffer_Release(op->buffer);
++    if (op->completed) IUnknown_Release(op->completed);
++    if (op->progress) IUnknown_Release(op->progress);
++    free(op);
++}
++
++static ULONG async_release(struct async_op *op)
++{
++    ULONG ref = InterlockedDecrement(&op->ref);
++    if (!ref) async_destroy(op);
++    return ref;
++}
++
++/* Gives the interface of the operation that matches iid, with a reference */
++static HRESULT async_query(struct async_op *op, REFIID iid, void **out)
++{
++    if (IsEqualGUID(iid, &IID_IUnknown) || IsEqualGUID(iid, &IID_IInspectable) || IsEqualGUID(iid, &IID_IAsyncInfo))
++        *out = &op->IAsyncInfo_iface;
++    else if (op->kind == ASYNC_READ && IsEqualGUID(iid, &IID_IAsyncOperationWithProgress_IBuffer_UINT32))
++        *out = &op->read_iface;
++    else if (op->kind == ASYNC_WRITE && IsEqualGUID(iid, &IID_IAsyncOperationWithProgress_UINT32_UINT32))
++        *out = &op->write_iface;
++    else if (op->kind == ASYNC_FLUSH && IsEqualGUID(iid, &IID_IAsyncOperation_boolean))
++        *out = &op->flush_iface;
++    else
++    {
++        *out = NULL;
++        return E_NOINTERFACE;
++    }
++    InterlockedIncrement(&op->ref);
++    return S_OK;
++}
++
++/* Calls a completed handler with the operation as its sender */
++static void async_invoke_completed(struct async_op *op, IUnknown *handler)
++{
++    void *sender;
++    switch (op->kind)
++    {
++    case ASYNC_READ: sender = &op->read_iface; break;
++    case ASYNC_WRITE: sender = &op->write_iface; break;
++    default: sender = &op->flush_iface; break;
++    }
++    ((HRESULT (WINAPI *)(void *, void *, int))(*(void ***)handler)[3])(handler, sender, op->status);
++}
++
++static HRESULT async_put_handler(struct async_op *op, IUnknown **slot, IUnknown *handler)
++{
++    if (*slot) IUnknown_Release(*slot);
++    *slot = handler;
++    if (handler) IUnknown_AddRef(handler);
++    return S_OK;
++}
++
++/* Creates a completed operation: error is the HRESULT of the call that made it, and a failed call makes an
++   operation in the error state */
++static HRESULT async_create(enum async_kind kind, HRESULT error, IBuffer *buffer, UINT32 count, boolean flag, void **out)
++{
++    struct async_op *op = calloc(1, sizeof(*op));
++
++    if (!op) return E_OUTOFMEMORY;
++    op->ref = 0;
++    op->kind = kind;
++    op->id = InterlockedIncrement(&async_id);
++    op->status = SUCCEEDED(error) ? ASYNC_COMPLETED : ASYNC_ERROR;
++    op->error = SUCCEEDED(error) ? S_OK : error;
++    op->count = count;
++    op->flag = flag;
++    if (SUCCEEDED(error) && buffer)
++    {
++        op->buffer = buffer;
++        IBuffer_AddRef(buffer);
++    }
++    op->IAsyncInfo_iface.lpVtbl = &async_info_vtbl;
++    op->read_iface.lpVtbl = &async_read_vtbl;
++    op->write_iface.lpVtbl = &async_write_vtbl;
++    op->flush_iface.lpVtbl = &async_flush_vtbl;
++    return async_query(op, kind == ASYNC_READ ? &IID_IAsyncOperationWithProgress_IBuffer_UINT32
++                       : kind == ASYNC_WRITE ? &IID_IAsyncOperationWithProgress_UINT32_UINT32
++                       : &IID_IAsyncOperation_boolean, out);
++}
++
++static HRESULT async_op_info_GetIidsList(struct async_op *op, ULONG *iid_count, IID **iids)
++{
++    static const IID read_list[] = {IID_IAsyncInfo, IID_IAsyncOperationWithProgress_IBuffer_UINT32};
++    static const IID write_list[] = {IID_IAsyncInfo, IID_IAsyncOperationWithProgress_UINT32_UINT32};
++    static const IID flush_list[] = {IID_IAsyncInfo, IID_IAsyncOperation_boolean};
++
++    switch (op->kind)
++    {
++    case ASYNC_READ: return iids_out(ARRAY_SIZE(read_list), read_list, iid_count, iids);
++    case ASYNC_WRITE: return iids_out(ARRAY_SIZE(write_list), write_list, iid_count, iids);
++    default: return iids_out(ARRAY_SIZE(flush_list), flush_list, iid_count, iids);
++    }
++}
++
++static HRESULT WINAPI async_info_QueryInterface(IAsyncInfo *iface, REFIID iid, void **out)
++{
++    return async_query(async_from_info(iface), iid, out);
++}
++
++static ULONG WINAPI async_info_AddRef(IAsyncInfo *iface)
++{
++    return InterlockedIncrement(&async_from_info(iface)->ref);
++}
++
++static ULONG WINAPI async_info_Release(IAsyncInfo *iface)
++{
++    return async_release(async_from_info(iface));
++}
++
++static HRESULT WINAPI async_info_GetIids(IAsyncInfo *iface, ULONG *iid_count, IID **iids)
++{
++    return async_op_info_GetIidsList(async_from_info(iface), iid_count, iids);
++}
++
++static HRESULT WINAPI async_info_GetRuntimeClassName(IAsyncInfo *iface, HSTRING *class_name)
++{
++    switch (async_from_info(iface)->kind)
++    {
++    case ASYNC_READ:
++        return class_name_out(L"Windows.Foundation.IAsyncOperationWithProgress`2<Windows.Storage.Streams.IBuffer, UInt32>",
++                              class_name);
++    case ASYNC_WRITE:
++        return class_name_out(L"Windows.Foundation.IAsyncOperationWithProgress`2<UInt32, UInt32>", class_name);
++    default:
++        return class_name_out(L"Windows.Foundation.IAsyncOperation`1<Boolean>", class_name);
++    }
++}
++
++static HRESULT WINAPI async_info_GetTrustLevel(IAsyncInfo *iface, TrustLevel *trust_level)
++{
++    *trust_level = BaseTrust;
++    return S_OK;
++}
++
++static HRESULT WINAPI async_info_get_Id(IAsyncInfo *iface, UINT32 *id)
++{
++    struct async_op *op = async_from_info(iface);
++    if (op->closed) return E_ILLEGAL_METHOD_CALL;
++    *id = op->id;
++    return S_OK;
++}
++
++static HRESULT WINAPI async_info_get_Status(IAsyncInfo *iface, AsyncStatus *status)
++{
++    struct async_op *op = async_from_info(iface);
++    if (op->closed) return E_ILLEGAL_METHOD_CALL;
++    *status = op->status;
++    return S_OK;
++}
++
++static HRESULT WINAPI async_info_get_ErrorCode(IAsyncInfo *iface, HRESULT *error)
++{
++    struct async_op *op = async_from_info(iface);
++    if (op->closed) return E_ILLEGAL_METHOD_CALL;
++    *error = op->error;
++    return S_OK;
++}
++
++static HRESULT WINAPI async_info_Cancel(IAsyncInfo *iface)
++{
++    struct async_op *op = async_from_info(iface);
++    if (op->closed) return E_ILLEGAL_METHOD_CALL;
++    /* Operations complete when they are created, so there is nothing left to cancel */
++    return S_OK;
++}
++
++static HRESULT WINAPI async_info_Close(IAsyncInfo *iface)
++{
++    struct async_op *op = async_from_info(iface);
++    if (op->closed) return E_ILLEGAL_METHOD_CALL;
++    op->closed = TRUE;
++    return S_OK;
++}
++
++static const IAsyncInfoVtbl async_info_vtbl =
++{
++    async_info_QueryInterface,
++    async_info_AddRef,
++    async_info_Release,
++    async_info_GetIids,
++    async_info_GetRuntimeClassName,
++    async_info_GetTrustLevel,
++    async_info_get_Id,
++    async_info_get_Status,
++    async_info_get_ErrorCode,
++    async_info_Cancel,
++    async_info_Close,
++};
++
++/* Progress handler accessors of the operations that report progress (read and write) */
++#define DEFINE_ASYNC_OP_PROGRESS(name, iface_type, from, progress_type)                            \
++    static HRESULT WINAPI name##_put_Progress(iface_type *iface, progress_type *handler)          \
++    {                                                                                              \
++        return async_put_handler(from(iface), &from(iface)->progress, (IUnknown *)handler);       \
++    }                                                                                              \
++    static HRESULT WINAPI name##_get_Progress(iface_type *iface, progress_type **handler)        \
++    {                                                                                              \
++        *handler = (progress_type *)from(iface)->progress;                                         \
++        if (*handler) IUnknown_AddRef((IUnknown *)*handler);                                       \
++        return S_OK;                                                                               \
++    }
++
++/* Inspectable and completed handler methods; a handler is called at once when the operation is
++   already complete, which is always the case here */
++#define DEFINE_ASYNC_OP_COMPLETED(name, iface_type, from, completed_type)                          \
++    DELEGATE_IINSPECTABLE(name, iface_type, from, IAsyncInfo_iface)                               \
++    static HRESULT WINAPI name##_put_Completed(iface_type *iface, completed_type *handler)        \
++    {                                                                                              \
++        struct async_op *op = from(iface);                                                         \
++        HRESULT hr = async_put_handler(op, &op->completed, (IUnknown *)handler);                   \
++        if (SUCCEEDED(hr) && handler) async_invoke_completed(op, (IUnknown *)handler);             \
++        return hr;                                                                                 \
++    }                                                                                              \
++    static HRESULT WINAPI name##_get_Completed(iface_type *iface, completed_type **handler)      \
++    {                                                                                              \
++        *handler = (completed_type *)from(iface)->completed;                                       \
++        if (*handler) IUnknown_AddRef((IUnknown *)*handler);                                       \
++        return S_OK;                                                                               \
++    }
++
++#define ASYNC_OP_RESULT_CHECK(op)                                                                  \
++    if ((op)->closed) return E_ILLEGAL_METHOD_CALL;                                                \
++    if ((op)->status == ASYNC_ERROR) return (op)->error;                                           \
++    if ((op)->status != ASYNC_COMPLETED) return E_ILLEGAL_METHOD_CALL
++
++DEFINE_ASYNC_OP_PROGRESS(async_read, IAsyncOperationWithProgress_IBuffer_UINT32, async_from_read,
++                         IAsyncOperationProgressHandler_IBuffer_UINT32)
++DEFINE_ASYNC_OP_COMPLETED(async_read, IAsyncOperationWithProgress_IBuffer_UINT32, async_from_read,
++                          IAsyncOperationWithProgressCompletedHandler_IBuffer_UINT32)
++
++static HRESULT WINAPI async_read_GetResults(IAsyncOperationWithProgress_IBuffer_UINT32 *iface, IBuffer **results)
++{
++    struct async_op *op = async_from_read(iface);
++    ASYNC_OP_RESULT_CHECK(op);
++    *results = op->buffer;
++    if (*results) IBuffer_AddRef(*results);
++    return S_OK;
++}
++
++static const IAsyncOperationWithProgress_IBuffer_UINT32Vtbl async_read_vtbl =
++{
++    async_read_QueryInterface,
++    async_read_AddRef,
++    async_read_Release,
++    async_read_GetIids,
++    async_read_GetRuntimeClassName,
++    async_read_GetTrustLevel,
++    async_read_put_Progress,
++    async_read_get_Progress,
++    async_read_put_Completed,
++    async_read_get_Completed,
++    async_read_GetResults,
++};
++
++DEFINE_ASYNC_OP_PROGRESS(async_write, IAsyncOperationWithProgress_UINT32_UINT32, async_from_write,
++                         IAsyncOperationProgressHandler_UINT32_UINT32)
++DEFINE_ASYNC_OP_COMPLETED(async_write, IAsyncOperationWithProgress_UINT32_UINT32, async_from_write,
++                          IAsyncOperationWithProgressCompletedHandler_UINT32_UINT32)
++
++static HRESULT WINAPI async_write_GetResults(IAsyncOperationWithProgress_UINT32_UINT32 *iface, UINT32 *results)
++{
++    struct async_op *op = async_from_write(iface);
++    ASYNC_OP_RESULT_CHECK(op);
++    *results = op->count;
++    return S_OK;
++}
++
++static const IAsyncOperationWithProgress_UINT32_UINT32Vtbl async_write_vtbl =
++{
++    async_write_QueryInterface,
++    async_write_AddRef,
++    async_write_Release,
++    async_write_GetIids,
++    async_write_GetRuntimeClassName,
++    async_write_GetTrustLevel,
++    async_write_put_Progress,
++    async_write_get_Progress,
++    async_write_put_Completed,
++    async_write_get_Completed,
++    async_write_GetResults,
++};
++
++DEFINE_ASYNC_OP_COMPLETED(async_flush, IAsyncOperation_boolean, async_from_flush,
++                          IAsyncOperationCompletedHandler_boolean)
++
++static HRESULT WINAPI async_flush_GetResults(IAsyncOperation_boolean *iface, boolean *results)
++{
++    struct async_op *op = async_from_flush(iface);
++    ASYNC_OP_RESULT_CHECK(op);
++    *results = op->flag;
++    return S_OK;
++}
++
++static const IAsyncOperation_booleanVtbl async_flush_vtbl =
++{
++    async_flush_QueryInterface,
++    async_flush_AddRef,
++    async_flush_Release,
++    async_flush_GetIids,
++    async_flush_GetRuntimeClassName,
++    async_flush_GetTrustLevel,
++    async_flush_put_Completed,
++    async_flush_get_Completed,
++    async_flush_GetResults,
++};
++
++/* Waits for an async operation of another object and returns its status and error */
++static HRESULT async_wait(IUnknown *op, int *status, HRESULT *error)
++{
++    IAsyncInfo *info = NULL;
++    HRESULT hr;
++
++    hr = IUnknown_QueryInterface(op, &IID_IAsyncInfo, (void **)&info);
++    if (FAILED(hr)) return hr;
++    for (;;)
++    {
++        AsyncStatus st = ASYNC_STARTED;
++        hr = IAsyncInfo_get_Status(info, &st);
++        if (FAILED(hr)) break;
++        *status = st;
++        if (st != ASYNC_STARTED) break;
++        Sleep(1);
++    }
++    if (SUCCEEDED(hr))
++    {
++        *error = S_OK;
++        if (*status == ASYNC_ERROR) hr = IAsyncInfo_get_ErrorCode(info, error);
++        else if (*status == ASYNC_CANCELED) *error = E_ABORT;
++    }
++    IAsyncInfo_Release(info);
++    return hr;
++}
++
++/* Reads up to count bytes from an IInputStream of another object into data */
++static HRESULT stream_read_other(IRandomAccessStream *ra, void *data, UINT32 count, UINT32 *got)
++{
++    IInputStream *in = NULL;
++    struct storage_buffer *buf;
++    IAsyncOperationWithProgress_IBuffer_UINT32 *op = NULL;
++    IBuffer *result = NULL;
++    BYTE *bytes = NULL;
++    UINT32 cap = 0, len = 0;
++    int status = ASYNC_STARTED;
++    HRESULT hr, error = S_OK;
++
++    *got = 0;
++    hr = IUnknown_QueryInterface((IUnknown *)ra, &IID_IInputStream, (void **)&in);
++    if (FAILED(hr)) return hr;
++    if (!count)
++    {
++        IInputStream_Release(in);
++        return S_OK;
++    }
++    if (!(buf = buffer_create(count)))
++    {
++        IInputStream_Release(in);
++        return E_OUTOFMEMORY;
++    }
++    hr = IInputStream_ReadAsync(in, &buf->IBuffer_iface, count, 0, &op);
++    if (SUCCEEDED(hr)) hr = async_wait((IUnknown *)op, &status, &error);
++    if (SUCCEEDED(hr) && status == ASYNC_COMPLETED)
++    {
++        hr = IAsyncOperationWithProgress_IBuffer_UINT32_GetResults(op, &result);
++        if (SUCCEEDED(hr) && result)
++        {
++            hr = buffer_data(result, &bytes, &cap, &len);
++            if (SUCCEEDED(hr))
++            {
++                *got = len < count ? len : count;
++                memcpy(data, bytes, *got);
++            }
++            IBuffer_Release(result);
++        }
++    }
++    else if (SUCCEEDED(hr)) hr = error;
++    if (op) IAsyncOperationWithProgress_IBuffer_UINT32_Release(op);
++    IInputStream_Release(in);
++    buffer_release(buf);
++    return hr;
++}
++
++/* Writes count bytes of data to an IOutputStream of another object; the bytes written come back in written */
++static HRESULT stream_write_other(IRandomAccessStream *ra, const void *data, UINT32 count, UINT32 *written)
++{
++    IOutputStream *out = NULL;
++    struct storage_buffer *buf;
++    IAsyncOperationWithProgress_UINT32_UINT32 *op = NULL;
++    int status = ASYNC_STARTED;
++    HRESULT hr, error = S_OK;
++
++    *written = 0;
++    if (!count) return S_OK;
++    hr = IUnknown_QueryInterface((IUnknown *)ra, &IID_IOutputStream, (void **)&out);
++    if (FAILED(hr)) return hr;
++    if (!(buf = buffer_create(count)))
++    {
++        IOutputStream_Release(out);
++        return E_OUTOFMEMORY;
++    }
++    memcpy(buf->data, data, count);
++    buf->length = count;
++    hr = IOutputStream_WriteAsync(out, &buf->IBuffer_iface, &op);
++    if (SUCCEEDED(hr)) hr = async_wait((IUnknown *)op, &status, &error);
++    if (SUCCEEDED(hr) && status == ASYNC_COMPLETED)
++        hr = IAsyncOperationWithProgress_UINT32_UINT32_GetResults(op, written);
++    else if (SUCCEEDED(hr)) hr = error;
++    if (op) IAsyncOperationWithProgress_UINT32_UINT32_Release(op);
++    IOutputStream_Release(out);
++    buffer_release(buf);
++    return hr;
++}
++
++/* Flushes the IOutputStream of another object */
++static HRESULT stream_flush_other(IRandomAccessStream *ra)
++{
++    IOutputStream *out = NULL;
++    IAsyncOperation_boolean *op = NULL;
++    boolean flushed = FALSE;
++    int status = ASYNC_STARTED;
++    HRESULT hr, error = S_OK;
++
++    hr = IUnknown_QueryInterface((IUnknown *)ra, &IID_IOutputStream, (void **)&out);
++    if (FAILED(hr)) return hr;
++    hr = IOutputStream_FlushAsync(out, &op);
++    if (SUCCEEDED(hr)) hr = async_wait((IUnknown *)op, &status, &error);
++    if (SUCCEEDED(hr) && status == ASYNC_COMPLETED)
++        hr = IAsyncOperation_boolean_GetResults(op, &flushed);
++    else if (SUCCEEDED(hr)) hr = error;
++    if (op) IAsyncOperation_boolean_Release(op);
++    IOutputStream_Release(out);
++    return hr;
++}
++
++/* Random access stream: over an IStream (read and write are the stream's own) or over a file */
++struct random_access_stream
++{
++    IRandomAccessStream IRandomAccessStream_iface;
++    IInputStream IInputStream_iface;
++    IOutputStream IOutputStream_iface;
++    IClosable IClosable_iface;
++    IRandomAccessStreamWithContentType IRandomAccessStreamWithContentType_iface;
++    IContentTypeProvider IContentTypeProvider_iface;
++    LONG ref;
++    IUnknown *marshal;
++    struct ras_backend *backend;
++    ULONGLONG position;
++    BOOL closed;
++    BOOL writable;
++    BOOL is_file;
++    WCHAR *path;
++};
++
++static struct random_access_stream *ras_from_IRandomAccessStream(IRandomAccessStream *iface)
++{
++    return CONTAINING_RECORD(iface, struct random_access_stream, IRandomAccessStream_iface);
++}
++
++static struct random_access_stream *ras_from_IInputStream(IInputStream *iface)
++{
++    return CONTAINING_RECORD(iface, struct random_access_stream, IInputStream_iface);
++}
++
++static struct random_access_stream *ras_from_IOutputStream(IOutputStream *iface)
++{
++    return CONTAINING_RECORD(iface, struct random_access_stream, IOutputStream_iface);
++}
++
++static struct random_access_stream *ras_from_IClosable(IClosable *iface)
++{
++    return CONTAINING_RECORD(iface, struct random_access_stream, IClosable_iface);
++}
++
++static struct random_access_stream *ras_from_IRandomAccessStreamWithContentType(IRandomAccessStreamWithContentType *iface)
++{
++    return CONTAINING_RECORD(iface, struct random_access_stream, IRandomAccessStreamWithContentType_iface);
++}
++
++static struct random_access_stream *ras_from_IContentTypeProvider(IContentTypeProvider *iface)
++{
++    return CONTAINING_RECORD(iface, struct random_access_stream, IContentTypeProvider_iface);
++}
++
++static void ras_destroy(struct random_access_stream *ras)
++{
++    if (ras->marshal) IUnknown_Release(ras->marshal);
++    if (ras->backend) backend_release(ras->backend);
++    free(ras->path);
++    free(ras);
++}
++
++/* The object's identity: its IRandomAccessStream interface */
++static HRESULT ras_query(struct random_access_stream *ras, REFIID iid, void **out)
++{
++    if (IsEqualGUID(iid, &IID_IUnknown) || IsEqualGUID(iid, &IID_IInspectable) || IsEqualGUID(iid, &IID_IRandomAccessStream)
++            || IsEqualGUID(iid, &IID_IAgileObject_shcore))
++        *out = &ras->IRandomAccessStream_iface;
++    else if (IsEqualGUID(iid, &IID_IInputStream)) *out = &ras->IInputStream_iface;
++    else if (IsEqualGUID(iid, &IID_IOutputStream)) *out = &ras->IOutputStream_iface;
++    else if (IsEqualGUID(iid, &IID_IClosable)) *out = &ras->IClosable_iface;
++    else if (ras->is_file && IsEqualGUID(iid, &IID_IRandomAccessStreamWithContentType))
++        *out = &ras->IRandomAccessStreamWithContentType_iface;
++    else if (ras->is_file && IsEqualGUID(iid, &IID_IContentTypeProvider)) *out = &ras->IContentTypeProvider_iface;
++    else if (ras->marshal && IsEqualGUID(iid, &IID_IMarshal)) return IUnknown_QueryInterface(ras->marshal, iid, out);
++    else
++    {
++        *out = NULL;
++        return E_NOINTERFACE;
++    }
++    InterlockedIncrement(&ras->ref);
++    return S_OK;
++}
++
++static HRESULT WINAPI ras_QueryInterface(IRandomAccessStream *iface, REFIID iid, void **out)
++{
++    return ras_query(ras_from_IRandomAccessStream(iface), iid, out);
++}
++
++static ULONG WINAPI ras_AddRef(IRandomAccessStream *iface)
++{
++    return InterlockedIncrement(&ras_from_IRandomAccessStream(iface)->ref);
++}
++
++static ULONG WINAPI ras_Release(IRandomAccessStream *iface)
++{
++    struct random_access_stream *ras = ras_from_IRandomAccessStream(iface);
++    ULONG ref = InterlockedDecrement(&ras->ref);
++    if (!ref) ras_destroy(ras);
++    return ref;
++}
++
++static HRESULT WINAPI ras_GetIids(IRandomAccessStream *iface, ULONG *iid_count, IID **iids)
++{
++    static const IID stream_list[] = {IID_IRandomAccessStream, IID_IInputStream, IID_IOutputStream, IID_IClosable};
++    static const IID file_list[] = {IID_IRandomAccessStream, IID_IInputStream, IID_IOutputStream, IID_IClosable,
++                                    IID_IRandomAccessStreamWithContentType, IID_IContentTypeProvider};
++    struct random_access_stream *ras = ras_from_IRandomAccessStream(iface);
++
++    if (ras->is_file) return iids_out(ARRAY_SIZE(file_list), file_list, iid_count, iids);
++    return iids_out(ARRAY_SIZE(stream_list), stream_list, iid_count, iids);
++}
++
++static HRESULT WINAPI ras_GetRuntimeClassName(IRandomAccessStream *iface, HSTRING *class_name)
++{
++    struct random_access_stream *ras = ras_from_IRandomAccessStream(iface);
++
++    if (ras->is_file) return class_name_out(L"Windows.Storage.Streams.FileRandomAccessStream", class_name);
++    return class_name_out(L"Windows.Storage.Streams.RandomAccessStreamOverStream", class_name);
++}
++
++static HRESULT WINAPI ras_GetTrustLevel(IRandomAccessStream *iface, TrustLevel *trust_level)
++{
++    *trust_level = BaseTrust;
++    return S_OK;
++}
++
++static HRESULT WINAPI ras_get_Size(IRandomAccessStream *iface, UINT64 *value)
++{
++    struct random_access_stream *ras = ras_from_IRandomAccessStream(iface);
++    if (ras->closed) return RO_E_CLOSED;
++    return backend_size(ras->backend, value);
++}
++
++static HRESULT WINAPI ras_put_Size(IRandomAccessStream *iface, UINT64 value)
++{
++    struct random_access_stream *ras = ras_from_IRandomAccessStream(iface);
++    if (ras->closed) return RO_E_CLOSED;
++    return backend_set_size(ras->backend, value);
++}
++
++/* A stream view of the random access stream at its own position: implemented below */
++static HRESULT ras_view_create(struct random_access_stream *ras, BOOL output, ULONGLONG position, void **out);
++
++static HRESULT WINAPI ras_GetInputStreamAt(IRandomAccessStream *iface, UINT64 position, IInputStream **stream)
++{
++    struct random_access_stream *ras = ras_from_IRandomAccessStream(iface);
++    if (ras->closed) return RO_E_CLOSED;
++    return ras_view_create(ras, FALSE, position, (void **)stream);
++}
++
++static HRESULT WINAPI ras_GetOutputStreamAt(IRandomAccessStream *iface, UINT64 position, IOutputStream **stream)
++{
++    struct random_access_stream *ras = ras_from_IRandomAccessStream(iface);
++    if (ras->closed) return RO_E_CLOSED;
++    return ras_view_create(ras, TRUE, position, (void **)stream);
++}
++
++static HRESULT WINAPI ras_get_Position(IRandomAccessStream *iface, UINT64 *value)
++{
++    struct random_access_stream *ras = ras_from_IRandomAccessStream(iface);
++    if (ras->closed) return RO_E_CLOSED;
++    *value = ras->position;
++    return S_OK;
++}
++
++static HRESULT WINAPI ras_Seek(IRandomAccessStream *iface, UINT64 position)
++{
++    struct random_access_stream *ras = ras_from_IRandomAccessStream(iface);
++    if (ras->closed) return RO_E_CLOSED;
++    ras->position = position;
++    return S_OK;
++}
++
++static HRESULT ras_create(struct ras_backend *backend, BOOL writable, BOOL is_file, const WCHAR *path,
++                          IRandomAccessStream **out);
++
++static HRESULT WINAPI ras_CloneStream(IRandomAccessStream *iface, IRandomAccessStream **stream)
++{
++    struct random_access_stream *ras = ras_from_IRandomAccessStream(iface);
++    if (ras->closed) return RO_E_CLOSED;
++    backend_addref(ras->backend);
++    return ras_create(ras->backend, ras->writable, ras->is_file, ras->path, stream);
++}
++
++static HRESULT WINAPI ras_get_CanRead(IRandomAccessStream *iface, BOOLEAN *value)
++{
++    *value = TRUE;
++    return S_OK;
++}
++
++static HRESULT WINAPI ras_get_CanWrite(IRandomAccessStream *iface, BOOLEAN *value)
++{
++    *value = ras_from_IRandomAccessStream(iface)->writable;
++    return S_OK;
++}
++
++static const IRandomAccessStreamVtbl ras_vtbl =
++{
++    ras_QueryInterface,
++    ras_AddRef,
++    ras_Release,
++    ras_GetIids,
++    ras_GetRuntimeClassName,
++    ras_GetTrustLevel,
++    ras_get_Size,
++    ras_put_Size,
++    ras_GetInputStreamAt,
++    ras_GetOutputStreamAt,
++    ras_get_Position,
++    ras_Seek,
++    ras_CloneStream,
++    ras_get_CanRead,
++    ras_get_CanWrite,
++};
++
++DELEGATE_IINSPECTABLE(ras_in, IInputStream, ras_from_IInputStream, IRandomAccessStream_iface)
++DELEGATE_IINSPECTABLE(ras_out, IOutputStream, ras_from_IOutputStream, IRandomAccessStream_iface)
++DELEGATE_IINSPECTABLE(ras_close, IClosable, ras_from_IClosable, IRandomAccessStream_iface)
++DELEGATE_IINSPECTABLE(ras_typed, IRandomAccessStreamWithContentType, ras_from_IRandomAccessStreamWithContentType,
++                      IRandomAccessStream_iface)
++DELEGATE_IINSPECTABLE(ras_ctype, IContentTypeProvider, ras_from_IContentTypeProvider, IRandomAccessStream_iface)
++
++/* Operations on a closed stream fail with RO_E_CLOSED */
++static HRESULT ras_check_open(struct random_access_stream *ras)
++{
++    return ras->closed ? RO_E_CLOSED : S_OK;
++}
++
++/* Reads into the caller's buffer at pos; returns the async operation that reports the result */
++static HRESULT ras_read_op(struct ras_backend *b, ULONGLONG *pos, IBuffer *buffer, UINT32 count, void **operation)
++{
++    BYTE *data;
++    UINT32 cap = 0, len = 0, got = 0;
++    HRESULT hr;
++
++    hr = buffer_data(buffer, &data, &cap, &len);
++    if (FAILED(hr)) return hr;
++    if (count > cap) return E_INVALIDARG;
++    hr = backend_read(b, *pos, data, count, &got);
++    if (SUCCEEDED(hr))
++    {
++        *pos += got;
++        hr = IBuffer_put_Length(buffer, got);
++    }
++    return async_create(ASYNC_READ, hr, buffer, 0, FALSE, operation);
++}
++
++static HRESULT ras_write_op(struct ras_backend *b, ULONGLONG *pos, IBuffer *buffer, void **operation)
++{
++    BYTE *data;
++    UINT32 cap = 0, len = 0;
++    HRESULT hr;
++
++    hr = buffer_data(buffer, &data, &cap, &len);
++    if (FAILED(hr)) return hr;
++    hr = backend_write(b, *pos, data, len);
++    if (SUCCEEDED(hr)) *pos += len;
++    return async_create(ASYNC_WRITE, hr, NULL, SUCCEEDED(hr) ? len : 0, FALSE, operation);
++}
++
++static HRESULT ras_flush_op(struct ras_backend *b, BOOL writable, void **operation)
++{
++    HRESULT hr = backend_flush(b, writable);
++    return async_create(ASYNC_FLUSH, hr, NULL, 0, SUCCEEDED(hr), operation);
++}
++
++static HRESULT WINAPI ras_in_ReadAsync(IInputStream *iface, IBuffer *buffer, UINT32 count, InputStreamOptions options,
++                                       IAsyncOperationWithProgress_IBuffer_UINT32 **operation)
++{
++    struct random_access_stream *ras = ras_from_IInputStream(iface);
++    HRESULT hr = ras_check_open(ras);
++    if (FAILED(hr)) return hr;
++    if (options > InputStreamOptions_Partial) FIXME("input stream options %d not handled\n", options);
++    return ras_read_op(ras->backend, &ras->position, buffer, count, (void **)operation);
++}
++
++static HRESULT WINAPI ras_out_WriteAsync(IOutputStream *iface, IBuffer *buffer,
++                                         IAsyncOperationWithProgress_UINT32_UINT32 **operation)
++{
++    struct random_access_stream *ras = ras_from_IOutputStream(iface);
++    HRESULT hr = ras_check_open(ras);
++    if (FAILED(hr)) return hr;
++    return ras_write_op(ras->backend, &ras->position, buffer, (void **)operation);
++}
++
++static HRESULT WINAPI ras_out_FlushAsync(IOutputStream *iface, IAsyncOperation_boolean **operation)
++{
++    struct random_access_stream *ras = ras_from_IOutputStream(iface);
++    HRESULT hr = ras_check_open(ras);
++    if (FAILED(hr)) return hr;
++    return ras_flush_op(ras->backend, ras->writable, (void **)operation);
++}
++
++static HRESULT WINAPI ras_close_Close(IClosable *iface)
++{
++    struct random_access_stream *ras = ras_from_IClosable(iface);
++    if (ras->closed) return S_OK;
++    ras->closed = TRUE;
++    /* The stream's data stays in the stream or on disk; only this object's reference is dropped */
++    backend_release(ras->backend);
++    ras->backend = NULL;
++    return S_OK;
++}
++
++static HRESULT ras_content_type(struct random_access_stream *ras, HSTRING *value)
++{
++    WCHAR type[256] = L"";
++    const WCHAR *ext = NULL, *p;
++    DWORD bytes = sizeof(type);
++
++    /* The extension after the last dot of the file name */
++    for (p = ras->path; p && *p; p++)
++    {
++        if (*p == '\\' || *p == '/') ext = NULL;
++        else if (*p == '.') ext = p;
++    }
++    if (ext && ext[1] && RegGetValueW(HKEY_CLASSES_ROOT, ext, L"Content Type", RRF_RT_REG_SZ, NULL, type, &bytes))
++        type[0] = 0;
++    return WindowsCreateString(type, lstrlenW(type), value);
++}
++
++static HRESULT WINAPI ras_ctype_get_ContentType(IContentTypeProvider *iface, HSTRING *value)
++{
++    return ras_content_type(ras_from_IContentTypeProvider(iface), value);
++}
++
++static const IInputStreamVtbl ras_input_vtbl =
++{
++    ras_in_QueryInterface,
++    ras_in_AddRef,
++    ras_in_Release,
++    ras_in_GetIids,
++    ras_in_GetRuntimeClassName,
++    ras_in_GetTrustLevel,
++    ras_in_ReadAsync,
++};
++
++static const IOutputStreamVtbl ras_output_vtbl =
++{
++    ras_out_QueryInterface,
++    ras_out_AddRef,
++    ras_out_Release,
++    ras_out_GetIids,
++    ras_out_GetRuntimeClassName,
++    ras_out_GetTrustLevel,
++    ras_out_WriteAsync,
++    ras_out_FlushAsync,
++};
++
++static const IClosableVtbl ras_closable_vtbl =
++{
++    ras_close_QueryInterface,
++    ras_close_AddRef,
++    ras_close_Release,
++    ras_close_GetIids,
++    ras_close_GetRuntimeClassName,
++    ras_close_GetTrustLevel,
++    ras_close_Close,
++};
++
++static const IRandomAccessStreamWithContentTypeVtbl ras_typed_vtbl =
++{
++    IINSPECTABLE_METHODS(ras_typed),
++};
++
++static const IContentTypeProviderVtbl ras_ctype_vtbl =
++{
++    IINSPECTABLE_METHODS(ras_ctype),
++    ras_ctype_get_ContentType,
++};
++
++/* Creates a random access stream; the backend reference passes to the new object */
++static HRESULT ras_create(struct ras_backend *backend, BOOL writable, BOOL is_file, const WCHAR *path,
++                          IRandomAccessStream **out)
++{
++    struct random_access_stream *ras = calloc(1, sizeof(*ras));
++    HRESULT hr;
++
++    if (!ras)
++    {
++        backend_release(backend);
++        return E_OUTOFMEMORY;
++    }
++    if (path && !(ras->path = malloc((lstrlenW(path) + 1) * sizeof(WCHAR))))
++    {
++        free(ras);
++        backend_release(backend);
++        return E_OUTOFMEMORY;
++    }
++    if (path) lstrcpyW(ras->path, path);
++    ras->IRandomAccessStream_iface.lpVtbl = &ras_vtbl;
++    ras->IInputStream_iface.lpVtbl = &ras_input_vtbl;
++    ras->IOutputStream_iface.lpVtbl = &ras_output_vtbl;
++    ras->IClosable_iface.lpVtbl = &ras_closable_vtbl;
++    ras->IRandomAccessStreamWithContentType_iface.lpVtbl = &ras_typed_vtbl;
++    ras->IContentTypeProvider_iface.lpVtbl = &ras_ctype_vtbl;
++    ras->ref = 1;
++    ras->backend = backend;
++    ras->writable = writable;
++    ras->is_file = is_file;
++    hr = CoCreateFreeThreadedMarshaler((IUnknown *)&ras->IRandomAccessStream_iface, &ras->marshal);
++    if (FAILED(hr))
++    {
++        ras->backend = NULL;
++        backend_release(backend);
++        ras_destroy(ras);
++        return hr;
++    }
++    *out = &ras->IRandomAccessStream_iface;
++    return S_OK;
++}
++
++/* Stream view of a random access stream at its own position; a view keeps the stream alive */
++struct ras_view
++{
++    IInputStream IInputStream_iface;
++    IOutputStream IOutputStream_iface;
++    IClosable IClosable_iface;
++    LONG ref;
++    BOOL output;
++    BOOL closed;
++    struct random_access_stream *ras;
++    ULONGLONG position;
++    IUnknown *marshal;
++};
++
++static struct ras_view *view_from_IInputStream(IInputStream *iface)
++{
++    return CONTAINING_RECORD(iface, struct ras_view, IInputStream_iface);
++}
++
++static struct ras_view *view_from_IOutputStream(IOutputStream *iface)
++{
++    return CONTAINING_RECORD(iface, struct ras_view, IOutputStream_iface);
++}
++
++static struct ras_view *view_from_IClosable(IClosable *iface)
++{
++    return CONTAINING_RECORD(iface, struct ras_view, IClosable_iface);
++}
++
++static void view_destroy(struct ras_view *view)
++{
++    if (view->marshal) IUnknown_Release(view->marshal);
++    IRandomAccessStream_Release(&view->ras->IRandomAccessStream_iface);
++    free(view);
++}
++
++static IUnknown *view_identity(struct ras_view *view)
++{
++    return view->output ? (IUnknown *)&view->IOutputStream_iface : (IUnknown *)&view->IInputStream_iface;
++}
++
++static HRESULT view_query(struct ras_view *view, REFIID iid, void **out)
++{
++    if (IsEqualGUID(iid, &IID_IUnknown) || IsEqualGUID(iid, &IID_IInspectable) || IsEqualGUID(iid, &IID_IAgileObject_shcore))
++        *out = view_identity(view);
++    else if (!view->output && IsEqualGUID(iid, &IID_IInputStream)) *out = &view->IInputStream_iface;
++    else if (view->output && IsEqualGUID(iid, &IID_IOutputStream)) *out = &view->IOutputStream_iface;
++    else if (IsEqualGUID(iid, &IID_IClosable)) *out = &view->IClosable_iface;
++    else if (view->marshal && IsEqualGUID(iid, &IID_IMarshal)) return IUnknown_QueryInterface(view->marshal, iid, out);
++    else
++    {
++        *out = NULL;
++        return E_NOINTERFACE;
++    }
++    InterlockedIncrement(&view->ref);
++    return S_OK;
++}
++
++static HRESULT WINAPI view_in_QueryInterface(IInputStream *iface, REFIID iid, void **out)
++{
++    return view_query(view_from_IInputStream(iface), iid, out);
++}
++
++static ULONG WINAPI view_in_AddRef(IInputStream *iface)
++{
++    return InterlockedIncrement(&view_from_IInputStream(iface)->ref);
++}
++
++static ULONG WINAPI view_in_Release(IInputStream *iface)
++{
++    struct ras_view *view = view_from_IInputStream(iface);
++    ULONG ref = InterlockedDecrement(&view->ref);
++    if (!ref) view_destroy(view);
++    return ref;
++}
++
++static HRESULT WINAPI view_in_GetIids(IInputStream *iface, ULONG *iid_count, IID **iids)
++{
++    static const IID list[] = {IID_IInputStream, IID_IClosable};
++    return iids_out(ARRAY_SIZE(list), list, iid_count, iids);
++}
++
++/* Class names of the views: the file views have their own classes */
++static HRESULT view_class_name(struct ras_view *view, HSTRING *class_name)
++{
++    if (view->ras->is_file)
++        return class_name_out(view->output ? L"Windows.Storage.Streams.FileOutputStream"
++                              : L"Windows.Storage.Streams.FileInputStream", class_name);
++    return class_name_out(view->output ? L"Windows.Storage.Streams.OutputStreamOverStream"
++                          : L"Windows.Storage.Streams.InputStreamOverStream", class_name);
++}
++
++static HRESULT WINAPI view_in_GetRuntimeClassName(IInputStream *iface, HSTRING *class_name)
++{
++    return view_class_name(view_from_IInputStream(iface), class_name);
++}
++
++static HRESULT WINAPI view_in_GetTrustLevel(IInputStream *iface, TrustLevel *trust_level)
++{
++    *trust_level = BaseTrust;
++    return S_OK;
++}
++
++static HRESULT WINAPI view_in_ReadAsync(IInputStream *iface, IBuffer *buffer, UINT32 count, InputStreamOptions options,
++                                        IAsyncOperationWithProgress_IBuffer_UINT32 **operation)
++{
++    struct ras_view *view = view_from_IInputStream(iface);
++
++    if (view->closed || view->ras->closed) return RO_E_CLOSED;
++    if (options > InputStreamOptions_Partial) FIXME("input stream options %d not handled\n", options);
++    return ras_read_op(view->ras->backend, &view->position, buffer, count, (void **)operation);
++}
++
++static HRESULT WINAPI view_out_QueryInterface(IOutputStream *iface, REFIID iid, void **out)
++{
++    return view_query(view_from_IOutputStream(iface), iid, out);
++}
++
++static ULONG WINAPI view_out_AddRef(IOutputStream *iface)
++{
++    return InterlockedIncrement(&view_from_IOutputStream(iface)->ref);
++}
++
++static ULONG WINAPI view_out_Release(IOutputStream *iface)
++{
++    struct ras_view *view = view_from_IOutputStream(iface);
++    ULONG ref = InterlockedDecrement(&view->ref);
++    if (!ref) view_destroy(view);
++    return ref;
++}
++
++static HRESULT WINAPI view_out_GetIids(IOutputStream *iface, ULONG *iid_count, IID **iids)
++{
++    static const IID list[] = {IID_IOutputStream, IID_IClosable};
++    return iids_out(ARRAY_SIZE(list), list, iid_count, iids);
++}
++
++static HRESULT WINAPI view_out_GetRuntimeClassName(IOutputStream *iface, HSTRING *class_name)
++{
++    return view_class_name(view_from_IOutputStream(iface), class_name);
++}
++
++static HRESULT WINAPI view_out_GetTrustLevel(IOutputStream *iface, TrustLevel *trust_level)
++{
++    *trust_level = BaseTrust;
++    return S_OK;
++}
++
++static HRESULT WINAPI view_out_WriteAsync(IOutputStream *iface, IBuffer *buffer,
++                                          IAsyncOperationWithProgress_UINT32_UINT32 **operation)
++{
++    struct ras_view *view = view_from_IOutputStream(iface);
++    if (view->closed || view->ras->closed) return RO_E_CLOSED;
++    return ras_write_op(view->ras->backend, &view->position, buffer, (void **)operation);
++}
++
++static HRESULT WINAPI view_out_FlushAsync(IOutputStream *iface, IAsyncOperation_boolean **operation)
++{
++    struct ras_view *view = view_from_IOutputStream(iface);
++    if (view->closed || view->ras->closed) return RO_E_CLOSED;
++    return ras_flush_op(view->ras->backend, view->ras->writable, (void **)operation);
++}
++
++static HRESULT WINAPI view_close_QueryInterface(IClosable *iface, REFIID iid, void **out)
++{
++    return view_query(view_from_IClosable(iface), iid, out);
++}
++
++static ULONG WINAPI view_close_AddRef(IClosable *iface)
++{
++    return InterlockedIncrement(&view_from_IClosable(iface)->ref);
++}
++
++static ULONG WINAPI view_close_Release(IClosable *iface)
++{
++    struct ras_view *view = view_from_IClosable(iface);
++    ULONG ref = InterlockedDecrement(&view->ref);
++    if (!ref) view_destroy(view);
++    return ref;
++}
++
++static HRESULT WINAPI view_close_GetIids(IClosable *iface, ULONG *iid_count, IID **iids)
++{
++    static const IID input_list[] = {IID_IInputStream, IID_IClosable};
++    static const IID output_list[] = {IID_IOutputStream, IID_IClosable};
++    struct ras_view *view = view_from_IClosable(iface);
++
++    if (view->output) return iids_out(ARRAY_SIZE(output_list), output_list, iid_count, iids);
++    return iids_out(ARRAY_SIZE(input_list), input_list, iid_count, iids);
++}
++
++static HRESULT WINAPI view_close_GetRuntimeClassName(IClosable *iface, HSTRING *class_name)
++{
++    return view_class_name(view_from_IClosable(iface), class_name);
++}
++
++static HRESULT WINAPI view_close_GetTrustLevel(IClosable *iface, TrustLevel *trust_level)
++{
++    *trust_level = BaseTrust;
++    return S_OK;
++}
++
++static HRESULT WINAPI view_close_Close(IClosable *iface)
++{
++    struct ras_view *view = view_from_IClosable(iface);
++    view->closed = TRUE;
++    return S_OK;
++}
++
++static const IInputStreamVtbl view_input_vtbl =
++{
++    view_in_QueryInterface,
++    view_in_AddRef,
++    view_in_Release,
++    view_in_GetIids,
++    view_in_GetRuntimeClassName,
++    view_in_GetTrustLevel,
++    view_in_ReadAsync,
++};
++
++static const IOutputStreamVtbl view_output_vtbl =
++{
++    view_out_QueryInterface,
++    view_out_AddRef,
++    view_out_Release,
++    view_out_GetIids,
++    view_out_GetRuntimeClassName,
++    view_out_GetTrustLevel,
++    view_out_WriteAsync,
++    view_out_FlushAsync,
++};
++
++static const IClosableVtbl view_closable_vtbl =
++{
++    view_close_QueryInterface,
++    view_close_AddRef,
++    view_close_Release,
++    view_close_GetIids,
++    view_close_GetRuntimeClassName,
++    view_close_GetTrustLevel,
++    view_close_Close,
++};
++
++static HRESULT ras_view_create(struct random_access_stream *ras, BOOL output, ULONGLONG position, void **out)
++{
++    struct ras_view *view = calloc(1, sizeof(*view));
++    HRESULT hr;
++
++    if (!view) return E_OUTOFMEMORY;
++    view->IInputStream_iface.lpVtbl = &view_input_vtbl;
++    view->IOutputStream_iface.lpVtbl = &view_output_vtbl;
++    view->IClosable_iface.lpVtbl = &view_closable_vtbl;
++    view->ref = 1;
++    view->output = output;
++    view->position = position;
++    view->ras = ras;
++    IRandomAccessStream_AddRef(&ras->IRandomAccessStream_iface);
++    hr = CoCreateFreeThreadedMarshaler(view_identity(view), &view->marshal);
++    if (FAILED(hr))
++    {
++        view_destroy(view);
++        *out = NULL;
++        return hr;
++    }
++    *out = output ? (void *)&view->IOutputStream_iface : (void *)&view->IInputStream_iface;
++    return S_OK;
++}
++
++static const IStreamVtbl stream_wrap_vtbl;
++
++/* IStream over a random access stream. Over one of our own objects it shares the position of that object.
++ * An object of the program keeps its position: the wrapper has its own, and sets the other before it reads or writes. */
++struct stream_wrap
++{
++    IStream IStream_iface;
++    LONG ref;
++    IRandomAccessStream *ra;
++    BOOL foreign;
++    ULONGLONG position;
++};
++
++static struct stream_wrap *wrap_from_IStream(IStream *iface)
++{
++    return CONTAINING_RECORD(iface, struct stream_wrap, IStream_iface);
++}
++
++/* Takes the reference to ra; on failure ra is released */
++static HRESULT stream_wrap_create(IRandomAccessStream *ra, IStream **out)
++{
++    struct stream_wrap *wrap = calloc(1, sizeof(*wrap));
++
++    if (!wrap)
++    {
++        IRandomAccessStream_Release(ra);
++        *out = NULL;
++        return E_OUTOFMEMORY;
++    }
++    wrap->IStream_iface.lpVtbl = &stream_wrap_vtbl;
++    wrap->ref = 1;
++    wrap->ra = ra;
++    wrap->foreign = ra->lpVtbl != &ras_vtbl;
++    *out = &wrap->IStream_iface;
++    return S_OK;
++}
++
++static HRESULT WINAPI stream_wrap_QueryInterface(IStream *iface, REFIID iid, void **out)
++{
++    struct stream_wrap *wrap = wrap_from_IStream(iface);
++
++    if (IsEqualGUID(iid, &IID_IUnknown) || IsEqualGUID(iid, &IID_IStream) || IsEqualGUID(iid, &IID_ISequentialStream))
++    {
++        *out = &wrap->IStream_iface;
++        InterlockedIncrement(&wrap->ref);
++        return S_OK;
++    }
++    *out = NULL;
++    return E_NOINTERFACE;
++}
++
++static ULONG WINAPI stream_wrap_AddRef(IStream *iface)
++{
++    return InterlockedIncrement(&wrap_from_IStream(iface)->ref);
++}
++
++static ULONG WINAPI stream_wrap_Release(IStream *iface)
++{
++    struct stream_wrap *wrap = wrap_from_IStream(iface);
++    ULONG ref = InterlockedDecrement(&wrap->ref);
++
++    if (!ref)
++    {
++        IRandomAccessStream_Release(wrap->ra);
++        free(wrap);
++    }
++    return ref;
++}
++
++static HRESULT stream_wrap_read_bytes(struct stream_wrap *wrap, void *data, UINT32 count, UINT32 *got)
++{
++    HRESULT hr;
++
++    *got = 0;
++    if (wrap->foreign && FAILED(hr = IRandomAccessStream_Seek(wrap->ra, wrap->position))) return hr;
++    hr = stream_read_other(wrap->ra, data, count, got);
++    wrap->position += *got;
++    return hr;
++}
++
++static HRESULT WINAPI stream_wrap_Read(IStream *iface, void *pv, ULONG cb, ULONG *read)
++{
++    UINT32 got = 0;
++    HRESULT hr;
++
++    hr = stream_wrap_read_bytes(wrap_from_IStream(iface), pv, cb, &got);
++    if (read) *read = got;
++    if (SUCCEEDED(hr) && got < cb) hr = S_FALSE;
++    return hr;
++}
++
++static HRESULT WINAPI stream_wrap_Write(IStream *iface, const void *pv, ULONG cb, ULONG *written)
++{
++    struct stream_wrap *wrap = wrap_from_IStream(iface);
++    UINT32 put = 0;
++    HRESULT hr;
++
++    if (written) *written = 0;
++    if (wrap->foreign && FAILED(hr = IRandomAccessStream_Seek(wrap->ra, wrap->position))) return hr;
++    hr = stream_write_other(wrap->ra, pv, cb, &put);
++    wrap->position += put;
++    /* The stream reports a denied write as a storage error */
++    if (hr == HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED)) hr = STG_E_ACCESSDENIED;
++    if (written) *written = put;
++    return hr;
++}
++
++static HRESULT WINAPI stream_wrap_Seek(IStream *iface, LARGE_INTEGER move, DWORD origin, ULARGE_INTEGER *new_pos)
++{
++    struct stream_wrap *wrap = wrap_from_IStream(iface);
++    IRandomAccessStream *ra = wrap->ra;
++    ULONGLONG base = 0, current = wrap->position, target;
++    HRESULT hr;
++
++    if (!wrap->foreign && FAILED(hr = IRandomAccessStream_get_Position(ra, &current))) return hr;
++    switch (origin)
++    {
++    case STREAM_SEEK_SET:
++        break;
++    case STREAM_SEEK_CUR:
++        base = current;
++        break;
++    case STREAM_SEEK_END:
++        hr = IRandomAccessStream_get_Size(ra, &base);
++        if (FAILED(hr)) return hr;
++        break;
++    default:
++        return STG_E_INVALIDFUNCTION;
++    }
++    if (wrap->foreign)
++    {
++        /* Windows does not check the new position here */
++        wrap->position = base + move.QuadPart;
++        if (new_pos) new_pos->QuadPart = wrap->position;
++        return S_OK;
++    }
++    if (move.QuadPart >= 0)
++    {
++        if ((ULONGLONG)move.QuadPart > (ULONGLONG)-1 - base) return STG_E_INVALIDFUNCTION;
++        target = base + (ULONGLONG)move.QuadPart;
++    }
++    else
++    {
++        ULONGLONG back = (ULONGLONG)0 - (ULONGLONG)move.QuadPart;
++        if (back > base)
++        {
++            /* The position stays where it was */
++            if (new_pos) new_pos->QuadPart = current;
++            return STG_E_SEEKERROR;
++        }
++        target = base - back;
++    }
++    hr = IRandomAccessStream_Seek(ra, target);
++    if (SUCCEEDED(hr) && new_pos) new_pos->QuadPart = target;
++    return hr;
++}
++
++static HRESULT WINAPI stream_wrap_SetSize(IStream *iface, ULARGE_INTEGER size)
++{
++    return IRandomAccessStream_put_Size(wrap_from_IStream(iface)->ra, size.QuadPart);
++}
++
++static HRESULT WINAPI stream_wrap_CopyTo(IStream *iface, IStream *dest, ULARGE_INTEGER size, ULARGE_INTEGER *read,
++                                         ULARGE_INTEGER *written)
++{
++    struct stream_wrap *wrap = wrap_from_IStream(iface);
++    ULONGLONG remaining = size.QuadPart, total_read = 0, total_written = 0;
++    HRESULT hr = S_OK;
++    BYTE buf[4096];
++
++    while (remaining)
++    {
++        UINT32 want = remaining < sizeof(buf) ? (UINT32)remaining : (UINT32)sizeof(buf);
++        UINT32 got = 0;
++        ULONG put = 0;
++
++        hr = stream_wrap_read_bytes(wrap, buf, want, &got);
++        if (FAILED(hr) || !got) break;
++        hr = IStream_Write(dest, buf, got, &put);
++        total_read += got;
++        total_written += put;
++        if (FAILED(hr)) break;
++        if (put != got)
++        {
++            hr = STG_E_MEDIUMFULL;
++            break;
++        }
++        remaining -= got;
++    }
++    if (read) read->QuadPart = total_read;
++    if (written) written->QuadPart = total_written;
++    return hr;
++}
++
++static HRESULT WINAPI stream_wrap_Commit(IStream *iface, DWORD flags)
++{
++    struct stream_wrap *wrap = wrap_from_IStream(iface);
++
++    /* Windows does not flush an object of the program */
++    return wrap->foreign ? S_OK : stream_flush_other(wrap->ra);
++}
++
++static HRESULT WINAPI stream_wrap_Revert(IStream *iface)
++{
++    /* Streams here are not transacted, so there is nothing to revert */
++    return S_OK;
++}
++
++static HRESULT WINAPI stream_wrap_LockRegion(IStream *iface, ULARGE_INTEGER offset, ULARGE_INTEGER size, DWORD type)
++{
++    /* A random access stream has no region locks */
++    return STG_E_INVALIDFUNCTION;
++}
++
++static HRESULT WINAPI stream_wrap_UnlockRegion(IStream *iface, ULARGE_INTEGER offset, ULARGE_INTEGER size, DWORD type)
++{
++    return STG_E_INVALIDFUNCTION;
++}
++
++static HRESULT WINAPI stream_wrap_Stat(IStream *iface, STATSTG *stat, DWORD flag)
++{
++    IRandomAccessStream *ra = wrap_from_IStream(iface)->ra;
++    struct random_access_stream *ras;
++    ULONGLONG size = 0;
++    boolean can_write = FALSE;
++    HRESULT hr;
++
++    hr = IRandomAccessStream_get_Size(ra, &size);
++    if (FAILED(hr)) return hr;
++    memset(stat, 0, sizeof(*stat));
++    stat->type = STGTY_STREAM;
++    stat->cbSize.QuadPart = size;
++    /* A stream object of the program has no mode and no name, even when it can be written */
++    if (wrap_from_IStream(iface)->foreign) return S_OK;
++    ras = ras_from_IRandomAccessStream(ra);
++    hr = IRandomAccessStream_get_CanWrite(ra, &can_write);
++    if (FAILED(hr)) return hr;
++    stat->grfMode = can_write ? (STGM_READWRITE | STGM_SHARE_DENY_WRITE) : STGM_READ;
++    if (flag & STATFLAG_NONAME) return S_OK;
++    if (ras->backend->stream)
++    {
++        /* A stream over an IStream has the name of that stream, as it is */
++        STATSTG under;
++
++        memset(&under, 0, sizeof(under));
++        EnterCriticalSection(&ras->backend->cs);
++        hr = IStream_Stat(ras->backend->stream, &under, STATFLAG_DEFAULT);
++        LeaveCriticalSection(&ras->backend->cs);
++        if (FAILED(hr)) return hr;
++        stat->pwcsName = under.pwcsName;
++        return S_OK;
++    }
++    /* A file has an empty name when read-only, and no name when read-write */
++    if (!can_write)
++    {
++        stat->pwcsName = CoTaskMemAlloc(sizeof(WCHAR));
++        if (!stat->pwcsName) return E_OUTOFMEMORY;
++        stat->pwcsName[0] = 0;
++    }
++    return S_OK;
++}
++
++static HRESULT WINAPI stream_wrap_Clone(IStream *iface, IStream **out)
++{
++    IRandomAccessStream *ra = wrap_from_IStream(iface)->ra, *clone = NULL;
++    ULONGLONG pos = 0;
++    HRESULT hr;
++
++    *out = NULL;
++    /* Windows does not even ask an object of the program for a clone */
++    if (wrap_from_IStream(iface)->foreign) return E_NOTIMPL;
++    hr = IRandomAccessStream_CloneStream(ra, &clone);
++    if (FAILED(hr)) return hr;
++    /* The clone starts where this stream is */
++    hr = IRandomAccessStream_get_Position(ra, &pos);
++    if (SUCCEEDED(hr)) hr = IRandomAccessStream_Seek(clone, pos);
++    if (FAILED(hr))
++    {
++        IRandomAccessStream_Release(clone);
++        return hr;
++    }
++    return stream_wrap_create(clone, out);
++}
++
++static const IStreamVtbl stream_wrap_vtbl =
++{
++    stream_wrap_QueryInterface,
++    stream_wrap_AddRef,
++    stream_wrap_Release,
++    stream_wrap_Read,
++    stream_wrap_Write,
++    stream_wrap_Seek,
++    stream_wrap_SetSize,
++    stream_wrap_CopyTo,
++    stream_wrap_Commit,
++    stream_wrap_Revert,
++    stream_wrap_LockRegion,
++    stream_wrap_UnlockRegion,
++    stream_wrap_Stat,
++    stream_wrap_Clone,
++};
++
+ /*************************************************************************
+  * CreateRandomAccessStreamOverStream        [SHCORE.@]
+  */
+ HRESULT WINAPI CreateRandomAccessStreamOverStream(IStream *stream, BSOS_OPTIONS options, REFIID riid, void **ppv)
+ {
+-    FIXME("(%p, %d, %s, %p) stub\n", stream, options, debugstr_guid(riid), ppv);
+-    return E_NOTIMPL;
++    struct ras_backend *backend;
++    IRandomAccessStream *ra = NULL;
++    ULONG_PTR token;
++    STATSTG st;
++    HRESULT hr;
++
++    TRACE("(%p, %d, %s, %p)\n", stream, options, debugstr_guid(riid), ppv);
++
++    *ppv = NULL;
++    /* Windows needs COM to be initialized on the thread */
++    hr = CoGetContextToken(&token);
++    if (FAILED(hr)) return hr;
++
++    if (options == BSOS_PREFERDESTINATIONSTREAM) FIXME("GetDestinationStream is not used\n");
++    else if (options != BSOS_DEFAULT) FIXME("options %d not handled\n", options);
++
++    memset(&st, 0, sizeof(st));
++    hr = IStream_Stat(stream, &st, STATFLAG_NONAME);
++    if (FAILED(hr)) return hr;
++    if (!(backend = backend_new(stream, INVALID_HANDLE_VALUE))) return E_OUTOFMEMORY;
++    IStream_AddRef(stream);
++    /* The stream can be written when its open mode allows it */
++    hr = ras_create(backend, (st.grfMode & STGM_READWRITE) == STGM_READWRITE, FALSE, NULL, &ra);
++    if (FAILED(hr)) return hr;
++    hr = IRandomAccessStream_QueryInterface(ra, riid, ppv);
++    IRandomAccessStream_Release(ra);
++    return hr;
++}
++
++/*************************************************************************
++ * CreateStreamOverRandomAccessStream        [SHCORE.@]
++ */
++HRESULT WINAPI CreateStreamOverRandomAccessStream(IUnknown *randomAccessStream, REFIID riid, void **ppv)
++{
++    IRandomAccessStream *ra = NULL;
++    IStream *stream = NULL;
++    HRESULT hr;
++
++    TRACE("(%p, %s, %p)\n", randomAccessStream, debugstr_guid(riid), ppv);
++
++    *ppv = NULL;
++    hr = IUnknown_QueryInterface(randomAccessStream, &IID_IRandomAccessStream, (void **)&ra);
++    if (FAILED(hr)) return hr;
++    hr = stream_wrap_create(ra, &stream);
++    if (FAILED(hr)) return hr;
++    hr = IStream_QueryInterface(stream, riid, ppv);
++    IStream_Release(stream);
++    return hr;
++}
++
++/*************************************************************************
++ * CreateRandomAccessStreamOnFile        [SHCORE.@]
++ */
++HRESULT WINAPI CreateRandomAccessStreamOnFile(const WCHAR *path, DWORD mode, REFIID riid, void **ppv)
++{
++    BOOL writable = mode != 0;
++    IRandomAccessStream *ra = NULL;
++    struct ras_backend *backend;
++    DWORD attributes;
++    HANDLE file;
++    HRESULT hr;
++
++    TRACE("(%s, %lu, %s, %p)\n", debugstr_w(path), mode, debugstr_guid(riid), ppv);
++
++    *ppv = NULL;
++    if (!path) return E_INVALIDARG;
++    /* Windows refuses plain paths of MAX_PATH characters or more, and folders, with PATH_NOT_FOUND.
++     * A \\?\ prefix lifts the length limit. */
++    if (wcsncmp(path, L"\\\\?\\", 4) && lstrlenW(path) >= MAX_PATH)
++    {
++        SetLastError(ERROR_PATH_NOT_FOUND);
++        return HRESULT_FROM_WIN32(ERROR_PATH_NOT_FOUND);
++    }
++    attributes = GetFileAttributesW(path);
++    if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY))
++    {
++        SetLastError(ERROR_PATH_NOT_FOUND);
++        return HRESULT_FROM_WIN32(ERROR_PATH_NOT_FOUND);
++    }
++    /* Mode 0 is read-only (FileAccessMode.Read) and shares writers; other modes read and write, share readers */
++    file = CreateFileW(path, writable ? GENERIC_READ | GENERIC_WRITE : GENERIC_READ,
++                       writable ? FILE_SHARE_READ : FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
++                       OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
++    if (file == INVALID_HANDLE_VALUE) return HRESULT_FROM_WIN32(GetLastError());
++    if (!(backend = backend_new(NULL, file)))
++    {
++        CloseHandle(file);
++        return E_OUTOFMEMORY;
++    }
++    hr = ras_create(backend, writable, TRUE, path, &ra);
++    if (FAILED(hr)) return hr;
++    hr = IRandomAccessStream_QueryInterface(ra, riid, ppv);
++    IRandomAccessStream_Release(ra);
++    return hr;
+ }
+ 
+ /*************************************************************************
+diff --git a/dlls/shcore/shcore.spec b/dlls/shcore/shcore.spec
+index fb36df4..c200f81 100644
+--- a/dlls/shcore/shcore.spec
++++ b/dlls/shcore/shcore.spec
+@@ -1,8 +1,8 @@
+ 1 stub -noname SHCreateReadOnlySharedMemoryStream
+ @ stdcall CommandLineToArgvW(wstr ptr)
+-@ stub CreateRandomAccessStreamOnFile
++@ stdcall CreateRandomAccessStreamOnFile(wstr long ptr ptr)
+ @ stdcall CreateRandomAccessStreamOverStream(ptr long ptr ptr)
+-@ stub CreateStreamOverRandomAccessStream
++@ stdcall CreateStreamOverRandomAccessStream(ptr ptr ptr)
+ @ stdcall -private DllCanUnloadNow()
+ @ stub DllGetActivationFactory
+ @ stub DllGetClassObject
+diff --git a/include/shcore.h b/include/shcore.h
+index 7893261..62748b5 100644
+--- a/include/shcore.h
++++ b/include/shcore.h
+@@ -28,5 +28,7 @@ typedef enum BSOS_OPTIONS
+ } BSOS_OPTIONS;
+ 
+ HRESULT WINAPI CreateRandomAccessStreamOverStream(IStream *stream, BSOS_OPTIONS options, REFIID riid, void **ppv);
++HRESULT WINAPI CreateRandomAccessStreamOnFile(const WCHAR *path, DWORD mode, REFIID riid, void **ppv);
++HRESULT WINAPI CreateStreamOverRandomAccessStream(IUnknown *stream, REFIID riid, void **ppv);
+ 
+ #endif

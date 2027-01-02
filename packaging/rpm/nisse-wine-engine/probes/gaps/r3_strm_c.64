@@ -1,0 +1,7 @@
+over: 00000000 stream
+read only flag 1: 00000000 type 2 size 100 mode 00000000 name none
+read only flag 0: 00000000 type 2 size 100 mode 00000000 name none
+writable flag 1: 00000000 type 2 size 100 mode 00000000 name none
+writable flag 0: 00000000 type 2 size 100 mode 00000000 name none
+seek: 00000000 90 own 0
+clone: 80004001

@@ -1,0 +1,16 @@
+IUnknown array, custom IID: features 0x240
+IUnknown array, custom IID: wire 68 bytes
+IUnknown array, custom IID: unmarshal ok, off 68, cDims 1, features 0x240, elements 2
+IDispatch array, custom IID: features 0x440
+IDispatch array, custom IID: wire 68 bytes
+IDispatch array, custom IID: unmarshal ok, off 68, cDims 1, features 0x440, elements 2
+IUnknown array, IUnknown IID: features 0x240
+IUnknown array, IUnknown IID: wire 68 bytes
+IUnknown array, IUnknown IID: unmarshal ok, off 68, cDims 1, features 0x240, elements 2
+VT_BSTR variant NULL: wire 24 bytes 030000000000000008000000000000000800000000000000
+VT_BSTR variant NULL: unmarshal vt 0x8, bstr NULL, off 24
+VT_BSTR variant ab: wire 40 bytes
+VT_BSTR variant ab: unmarshal vt 0x8, bstr set, off 40
+BSTR array {NULL, ab}: wire 68 bytes
+BSTR array {NULL, ab}: unmarshal ok, off 68, cDims 1, features 0x180, elem 0 NULL, elem 1 set
+BSTR array {NULL, ab}: elem 1 length 2
