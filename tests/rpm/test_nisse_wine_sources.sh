@@ -24,7 +24,9 @@ for pkg in nisse-proton-ge nisse-steam-runtime; do
     grep -qE "^\* .* - $ver-$n" "$spec" && ok "$pkg: the changelog has an entry for $ver-$n" || bad "$pkg: no changelog entry for $ver-$n"
     grep -q "^ExclusiveArch:[[:space:]]*x86_64" "$spec" && ok "$pkg: x86_64 only (the vendor's build is)" || bad "$pkg: not marked x86_64 only"
     grep -q "^AutoReqProv:[[:space:]]*no" "$spec" && ok "$pkg: the vendor's libraries are not offered to the system" || bad "$pkg: AutoReqProv is on (bundled libraries would become provides)"
-    grep -q "/usr/share/nisse\|%{_datadir}/nisse" "$spec" && ok "$pkg: installed under /usr/share/nisse" || bad "$pkg: not under /usr/share/nisse"
+    # Proton runs in a container with a /usr of its own, so it cannot be there (N-927h)
+    if [ "$pkg" = nisse-proton-ge ]; then at='{buildroot}/opt/nisse/proton'; else at='/usr/share/nisse\|%{_datadir}/nisse'; fi
+    grep -q "$at" "$spec" && ok "$pkg: installed in its own folder" || bad "$pkg: not installed under $at"
     if grep -v '^#' "$spec" | grep -qE "^%(post|pre|postun|preun|posttrans)( |$)|systemctl"; then bad "$pkg: a scriptlet"; else ok "$pkg: no scriptlets"; fi
     # the source file name in the spec is the one the fetch writes
     fetched="$(grep -o '\$dest/[^"]*' "$d/fetch-sources.sh" | head -1)"
@@ -40,7 +42,7 @@ grep -q "NOT READ" packaging/rpm/nisse-steam-runtime/nisse-steam-runtime.spec &&
 w=packaging/rpm/nisse-wine/nisse-wine.spec
 [ -f "$w" ] || { bad "$w missing"; echo "FAILED: $fail"; exit 1; }
 for r in wine-core wine-mono wine-dxvk winetricks umu-launcher nisse-proton-ge; do
-    grep -q "^Requires:[[:space:]]*$r\$" "$w" && ok "nisse-wine requires $r" || bad "nisse-wine does not require $r"
+    grep -q -E "^Requires:[[:space:]]*$r( >= [0-9.-]+)?\$" "$w" && ok "nisse-wine requires $r" || bad "nisse-wine does not require $r"
 done
 grep -q "^Requires:[[:space:]]*nisse-steam-runtime" "$w" && bad "nisse-wine requires the Steam Runtime, which is not shipped (question 13)" || ok "nisse-wine does not require the Steam Runtime (not shipped)"
 grep -q "^BuildArch:[[:space:]]*noarch" "$w" && ok "nisse-wine is a metapackage (noarch, no files)" || bad "nisse-wine is not noarch"
