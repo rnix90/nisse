@@ -1,0 +1,8 @@
+empty Int32Vector: 0x00000000 n=0
+empty Int32VectorAlloc: 0x00000000 n=0 ptr=set
+empty BooleanVector: 0x00000000 n=0
+StringVectorAlloc null BSTR: 0x00000000 n=1 [""]
+lbound1 Int32Vector: 0x8002000b n=0
+lbound1 Int32VectorAlloc: 0x8002000b n=0
+lbound1 StringVectorAlloc: 0x8002000b n=0
+two-dim Int32VectorAlloc: 0x80028ca0 n=0 ptr=nil

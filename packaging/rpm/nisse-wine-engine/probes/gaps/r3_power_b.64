@@ -1,0 +1,25 @@
+PowerReadACValueIndex: AC standby: ERROR_SUCCESS, value 900
+PowerReadACValueIndex: AC hibernate: ERROR_SUCCESS, value 0
+PowerReadACValueIndex: AC video timeout: ERROR_SUCCESS, value 300
+PowerReadACValueIndex: AC lid: ERROR_SUCCESS, value 1
+PowerReadACValueIndex: AC power button: ERROR_SUCCESS, value 3
+PowerReadACValueIndex: AC sleep button: ERROR_SUCCESS, value 1
+PowerReadACValueIndex: AC min processor: ERROR_SUCCESS, value 0
+PowerReadACValueIndex: AC max processor: ERROR_SUCCESS, value 100
+PowerReadDCValueIndex: DC standby: ERROR_SUCCESS, value 600
+PowerReadDCValueIndex: DC hibernate: ERROR_SUCCESS, value 0
+PowerReadDCValueIndex: DC video timeout: ERROR_SUCCESS, value 180
+PowerReadDCValueIndex: DC lid: ERROR_SUCCESS, value 1
+PowerReadDCValueIndex: DC power button: ERROR_SUCCESS, value 3
+PowerReadDCValueIndex: DC sleep button: ERROR_SUCCESS, value 1
+PowerReadDCValueIndex: DC min processor: ERROR_SUCCESS, value 5
+PowerReadDCValueIndex: DC max processor: ERROR_SUCCESS, value 100
+PowerReadFriendlyName: setting without subgroup: ERROR_FILE_NOT_FOUND
+PowerReadFriendlyName: subgroup only: ERROR_SUCCESS, name non-empty: yes
+PowerDeleteScheme: set the copy active: ERROR_SUCCESS
+PowerDeleteScheme: delete the active copy: ERROR_NOT_SUPPORTED
+PowerDeleteScheme: restore original active: ERROR_SUCCESS
+PowerDuplicateScheme: friendly names read: ERROR_SUCCESS, ERROR_SUCCESS
+PowerDuplicateScheme: copy name equals source name: yes
+PowerDuplicateScheme: remove copy: ERROR_SUCCESS
+done

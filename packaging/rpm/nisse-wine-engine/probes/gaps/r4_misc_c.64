@@ -1,0 +1,128 @@
+SymNext: no SymInitialize, zeroed SYMBOL_INFO: FALSE, error 6
+SymNext: no SymInitialize, SizeOfStruct 0: FALSE, error 6, Address unchanged: yes
+SymPrev: no SymInitialize, zeroed SYMBOL_INFO: FALSE, error 6
+SymPrev: no SymInitialize, SizeOfStruct 0: FALSE, error 6, Address unchanged: yes
+SymNextW: no SymInitialize, zeroed SYMBOL_INFOW: FALSE, error 6
+SymNextW: no SymInitialize, SizeOfStruct 0: FALSE, error 6, Address unchanged: yes
+SymGetSymbolFile: no process, kernel32.dll type 0: TRUE, error 0
+SymGetSymbolFile: no process, symbol file name ends with kernel32.dll: yes, error 0
+SymGetSymbolFile: no process, full path ends with kernel32.dll: no, error 0
+SymGetSymbolFile: no process, SymbolFile size needed-1: TRUE, name equals first call: no, error 0
+SymGetSymbolFile: no process, SymbolFile size needed: TRUE, name equals first call: yes, error 0
+SymGetSymbolFile: no process, SymbolFile size needed+1: TRUE, name equals first call: yes, error 0
+SymGetSymbolFile: no process, type values giving TRUE: 0
+SymGetSymbolFile: no process, type values giving FALSE: 1,2,3,4,5,4294967295
+SymGetSymbolFile: no process, SymbolFile size 1: TRUE, error 0, first char changed
+SymGetSymbolFile: no process, DbgFile size 1: TRUE, error 0
+SymGetSymbolFile: no process, SymbolFile size 0: FALSE, error 8
+SymGetSymbolFile: no process, missing image: FALSE, error 2
+SymGetSymbolFileW: no process, kernel32.dll type 0: TRUE, error 0
+SymGetSymbolFileW: no process, symbol file name ends with kernel32.dll: yes, error 0
+SymGetSymbolFileW: no process, full path ends with kernel32.dll: no, error 0
+SymGetSymbolFileW: no process, SymbolFile size needed-1: TRUE, name equals first call: no, error 0
+SymGetSymbolFileW: no process, SymbolFile size needed: TRUE, name equals first call: yes, error 0
+SymGetSymbolFileW: no process, SymbolFile size needed+1: TRUE, name equals first call: yes, error 0
+SymGetSymbolFileW: no process, type values giving TRUE: 0
+SymGetSymbolFileW: no process, type values giving FALSE: 1,2,3,4,5,4294967295
+SymGetSymbolFileW: no process, SymbolFile size 1: TRUE, error 0, first char changed
+SymGetSymbolFileW: no process, DbgFile size 1: TRUE, error 0
+SymGetSymbolFileW: no process, missing image: FALSE, error 2
+SymNext: start symbol WinExec found: yes, error 0
+SymNext: five steps in a row, all TRUE: yes, addresses rise: yes, same module: yes, error 0
+SymNext: walk to the end stops before 20000 steps: no, last call TRUE, error 0
+SymNext: one step, TRUE: yes, next symbol has a name: yes, error 0
+SymNext: name from SymFromAddr of the next symbol matches: yes, error 0
+SymPrev: back from the symbol after WinExec, TRUE: yes, same start address: yes, error 0
+SymNext: MaxNameLen 1, TRUE, error 0, NameLen at most 1: yes
+SymNext: SizeOfStruct 0, TRUE, error 0, Address unchanged: yes
+SymNext: SizeOfStruct one short, TRUE, error 0
+SymNext: process handle not from SymInitialize, FALSE, error 6
+SymPrev: five steps in a row, all TRUE: yes, addresses fall: yes, error 0
+SymPrev: MaxNameLen 1, TRUE, error 0, NameLen at most 1: yes
+SymPrev: SizeOfStruct 0, TRUE, error 0, Address unchanged: yes
+SymPrev: process handle not from SymInitialize, FALSE, error 6
+SymNextW: start symbol WinExec found: yes, error 0
+SymNextW: five steps in a row, all TRUE: yes, addresses rise: yes, error 0
+SymNextW: one step, TRUE: yes, next symbol has a name: yes, error 0
+SymNextW: SizeOfStruct 0, TRUE, error 0, Address unchanged: no
+SymNextW: process handle not from SymInitialize, FALSE, error 6
+SymGetSymbolFile: with process, kernel32.dll type 0: TRUE, error 0
+SymGetSymbolFile: with process, symbol file name ends with kernel32.dll: yes, error 0
+SymGetSymbolFile: with process, full path ends with kernel32.dll: no, error 0
+SymGetSymbolFile: with process, SymbolFile size needed-1: TRUE, name equals first call: no, error 0
+SymGetSymbolFile: with process, SymbolFile size needed: TRUE, name equals first call: yes, error 0
+SymGetSymbolFile: with process, SymbolFile size needed+1: TRUE, name equals first call: yes, error 0
+SymGetSymbolFile: with process, type values giving TRUE: 0
+SymGetSymbolFile: with process, type values giving FALSE: 1,2,3,4,5,4294967295
+SymGetSymbolFile: with process, SymbolFile size 1: TRUE, error 0, first char changed
+SymGetSymbolFile: with process, DbgFile size 1: TRUE, error 0
+SymGetSymbolFile: with process, SymbolFile size 0: FALSE, error 8
+SymGetSymbolFile: with process, missing image: FALSE, error 2
+SymGetSymbolFile: with process, SymPath NULL with process: FALSE, error 2, name ends with kernel32.dll: no
+SymGetSymbolFileW: with process, kernel32.dll type 0: TRUE, error 0
+SymGetSymbolFileW: with process, symbol file name ends with kernel32.dll: yes, error 0
+SymGetSymbolFileW: with process, full path ends with kernel32.dll: no, error 0
+SymGetSymbolFileW: with process, SymbolFile size needed-1: TRUE, name equals first call: no, error 0
+SymGetSymbolFileW: with process, SymbolFile size needed: TRUE, name equals first call: yes, error 0
+SymGetSymbolFileW: with process, SymbolFile size needed+1: TRUE, name equals first call: yes, error 0
+SymGetSymbolFileW: with process, type values giving TRUE: 0
+SymGetSymbolFileW: with process, type values giving FALSE: 1,2,3,4,5,4294967295
+SymGetSymbolFileW: with process, SymbolFile size 1: TRUE, error 0, first char changed
+SymGetSymbolFileW: with process, DbgFile size 1: TRUE, error 0
+SymGetSymbolFileW: with process, missing image: FALSE, error 2
+PdhOpenQueryH: real-time source, user data 1234: status 0x00000000, handle valid, error 0
+PdhOpenQueryH: real-time source, user data 0: status 0x00000000, handle valid, error 0
+PdhOpenQueryH: real-time source, user data all ones: status 0x00000000, handle valid, error 0
+PdhOpenQueryH: WBEM source, user data 1234: status 0xc0000bbd, handle NULL, error 3735928559
+PdhOpenQueryH: bogus source handle 0x1234: status 0xc0000bbd, handle NULL, error 3735928559
+PdhOpenQueryH: bogus source, handle after failure: NULL, status 0xc0000bbd, error 3735928559
+CreateStdAccessibleProxyA: hwnd BUTTON, class index 0, OBJID_CLIENT, IAccessible: 0x00000000, pointer valid, release count 0, error 0
+CreateStdAccessibleProxyA: hwnd BUTTON, class index 1, OBJID_CLIENT, IAccessible: 0x00000000, pointer valid, release count 0, error 0
+CreateStdAccessibleProxyA: hwnd BUTTON, class index 2, OBJID_CLIENT, IAccessible: 0x80004005, pointer NULL, error 123
+CreateStdAccessibleProxyA: hwnd BUTTON, class index 3, OBJID_CLIENT, IAccessible: 0x80004005, pointer NULL, error 2
+CreateStdAccessibleProxyA: hwnd BUTTON, class index 4, OBJID_CLIENT, IAccessible: 0x00000000, pointer valid, release count 0, error 0
+CreateStdAccessibleProxyA: hwnd BUTTON, class index 5, OBJID_CLIENT, IAccessible: 0x00000000, pointer valid, release count 0, error 0
+CreateStdAccessibleProxyA: hwnd BUTTON, class index 6, OBJID_CLIENT, IAccessible: 0x00000000, pointer valid, release count 0, error 0
+CreateStdAccessibleProxyA: hwnd BUTTON, class index 7, OBJID_CLIENT, IAccessible: 0x00000000, pointer valid, release count 0, error 0
+CreateStdAccessibleProxyA: hwnd BUTTON, class index 8, OBJID_CLIENT, IAccessible: 0x00000000, pointer valid, release count 0, error 0
+CreateStdAccessibleProxyA: hwnd BUTTON, class index 9, OBJID_CLIENT, IAccessible: 0x00000000, pointer valid, release count 0, error 0
+CreateStdAccessibleProxyA: hwnd EDIT, class name BUTTON, OBJID_CLIENT, IAccessible: 0x00000000, pointer set, error 0
+CreateStdAccessibleProxyA: invalid hwnd 0x12345, OBJID_CLIENT, IAccessible: 0x00000000, pointer set, error 0
+CreateStdAccessibleProxyA: idObject values with a result other than S_OK (id=HRESULT): none
+CreateStdAccessibleProxyA: IDispatch: 0x00000000, pointer set, error 0
+CreateStdAccessibleProxyA: IEnumVARIANT: 0x00000000, pointer set, error 0
+CreateStdAccessibleProxyA: IUnknown: 0x00000000, pointer set, error 0
+CreateStdAccessibleProxyA: unsupported interface: 0x80004002, pointer NULL, error 3735928559
+CreateStdAccessibleProxyA: output pointer after failure: NULL, error 3735928559
+CreateStdAccessibleProxyA: OBJID_WINDOW with IUnknown: 0x00000000, pointer set, error 0
+CreateStdAccessibleProxyA: NULL hwnd: 0x00000000, pointer set, error 0
+CreateStdAccessibleProxyW: hwnd BUTTON, class index 0, OBJID_CLIENT, IAccessible: 0x00000000, pointer valid, release count 0, error 0
+CreateStdAccessibleProxyW: hwnd BUTTON, class index 1, OBJID_CLIENT, IAccessible: 0x00000000, pointer valid, release count 0, error 0
+CreateStdAccessibleProxyW: hwnd BUTTON, class index 2, OBJID_CLIENT, IAccessible: 0x80004005, pointer NULL, error 123
+CreateStdAccessibleProxyW: hwnd BUTTON, class index 3, OBJID_CLIENT, IAccessible: 0x80004005, pointer NULL, error 2
+CreateStdAccessibleProxyW: hwnd BUTTON, class index 4, OBJID_CLIENT, IAccessible: 0x00000000, pointer valid, release count 0, error 0
+CreateStdAccessibleProxyW: hwnd BUTTON, class index 5, OBJID_CLIENT, IAccessible: 0x00000000, pointer valid, release count 0, error 0
+CreateStdAccessibleProxyW: hwnd BUTTON, class index 6, OBJID_CLIENT, IAccessible: 0x00000000, pointer valid, release count 0, error 0
+CreateStdAccessibleProxyW: hwnd BUTTON, class index 7, OBJID_CLIENT, IAccessible: 0x00000000, pointer valid, release count 0, error 0
+CreateStdAccessibleProxyW: hwnd BUTTON, class index 8, OBJID_CLIENT, IAccessible: 0x00000000, pointer valid, release count 0, error 0
+CreateStdAccessibleProxyW: hwnd BUTTON, class index 9, OBJID_CLIENT, IAccessible: 0x00000000, pointer valid, release count 0, error 0
+CreateStdAccessibleProxyW: hwnd EDIT, class name BUTTON, OBJID_CLIENT, IAccessible: 0x00000000, pointer set, error 0
+CreateStdAccessibleProxyW: invalid hwnd 0x12345, OBJID_CLIENT, IAccessible: 0x00000000, pointer set, error 0
+CreateStdAccessibleProxyW: idObject values with a result other than S_OK (id=HRESULT): none
+CreateStdAccessibleProxyW: IDispatch: 0x00000000, pointer set, error 0
+CreateStdAccessibleProxyW: IEnumVARIANT: 0x00000000, pointer set, error 0
+CreateStdAccessibleProxyW: IUnknown: 0x00000000, pointer set, error 0
+CreateStdAccessibleProxyW: unsupported interface: 0x80004002, pointer NULL, error 3735928559
+CreateStdAccessibleProxyW: output pointer after failure: NULL, error 3735928559
+CreateStdAccessibleProxyW: OBJID_WINDOW with IUnknown: 0x00000000, pointer set, error 0
+CreateStdAccessibleProxyW: NULL hwnd: 0x00000000, pointer set, error 0
+IsWindowInDestroy: live window: FALSE, error 3735928559
+IsWindowInDestroy: inside WM_DESTROY: TRUE, error 0
+IsWindowInDestroy: destroyed handle: FALSE, error 1400
+IsWindowInDestroy: NULL hwnd: FALSE, error 1400
+IsWindowInDestroy: invalid hwnd 0x12345: FALSE, error 1400
+GetWindowBand: normal window: TRUE, error 0, band written: yes
+GetWindowBand: topmost window: TRUE, error 0, band written: yes
+GetWindowBand: destroyed handle: FALSE, error 1400, band unchanged
+GetWindowBand: invalid hwnd 0x12345: FALSE, error 1400, band unchanged
+GetWindowBand: NULL hwnd: FALSE, error 1400, band unchanged

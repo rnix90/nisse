@@ -1,0 +1,1213 @@
+VariantToDosDateTime: VT_BSTR hr=0x80028CA0 date=0x0000 time=0x0000
+VariantToDosDateTime: VT_BSTR 123 hr=0x80028CA0 date=0x0000 time=0x0000
+VariantToDosDateTime: VT_BSTR -7 hr=0x80028CA0 date=0x0000 time=0x0000
+VariantToDosDateTime: VT_BSTR 0x10 hr=0x80028CA0 date=0x0000 time=0x0000
+VariantToDosDateTime: VT_BSTR 1e3 hr=0x80028CA0 date=0x0000 time=0x0000
+VariantToDosDateTime: VT_BSTR 2.5 hr=0x80028CA0 date=0x0000 time=0x0000
+VariantToDosDateTime: VT_BSTR ' 12 ' hr=0x80028CA0 date=0x0000 time=0x0000
+VariantToDosDateTime: VT_BSTR abc hr=0x80028CA0 date=0x0000 time=0x0000
+VariantToDosDateTime: VT_BSTR empty hr=0x80028CA0 date=0x0000 time=0x0000
+VariantToDosDateTime: VT_BSTR true hr=0x80028CA0 date=0x0000 time=0x0000
+VariantToDosDateTime: VT_BSTR 9999999999 hr=0x80028CA0 date=0x0000 time=0x0000
+VariantToDosDateTime: VT_BSTR 2000-01-01 hr=0x00000001 date=0x2821 time=0x0000
+VariantToDosDateTime: VT_BSTR 1/1/2000 12:00 hr=0x80028CA0 date=0x0000 time=0x0000
+VariantToDosDateTime: 49 other inputs give the usual answer: hr=0x80070057 date=0x0000 time=0x0000
+VariantToDosDateTime: VT_DATE 29220.000000 hr=0x80070057 date=0x0000 time=0x0000
+VariantToDosDateTime: VT_DATE 29221.000000 hr=0x00000000 date=0x0021 time=0x0000
+VariantToDosDateTime: VT_DATE 29222.000000 hr=0x00000000 date=0x0022 time=0x0000
+VariantToDosDateTime: VT_DATE 29251.000000 hr=0x00000000 date=0x003F time=0x0000
+VariantToDosDateTime: VT_DATE 29252.000000 hr=0x00000000 date=0x0041 time=0x0000
+VariantToDosDateTime: VT_DATE 29586.000000 hr=0x00000000 date=0x019F time=0x0000
+VariantToDosDateTime: VT_DATE 29587.000000 hr=0x00000000 date=0x0221 time=0x0000
+VariantToDosDateTime: VT_DATE 36525.000000 hr=0x00000000 date=0x279F time=0x0000
+VariantToDosDateTime: VT_DATE 2958465.000000 hr=0x80070057 date=0x0000 time=0x0000
+VariantToDosDateTime: VT_DATE 2958466.000000 hr=0x80070057 date=0x0000 time=0x0000
+VariantToDosDateTime: VT_DATE 29221.000012 hr=0x00000000 date=0x0021 time=0x0000
+VariantToDosDateTime: VT_DATE 29221.041667 hr=0x00000000 date=0x0021 time=0x0800
+VariantToDosDateTime: VT_DATE 29221.250000 hr=0x00000000 date=0x0021 time=0x3000
+VariantToDosDateTime: VT_DATE 29221.500000 hr=0x00000000 date=0x0021 time=0x6000
+VariantToDosDateTime: VT_DATE 29221.750000 hr=0x00000000 date=0x0021 time=0x9000
+VariantToDosDateTime: VT_DATE 29221.958333 hr=0x00000000 date=0x0021 time=0xB800
+VariantToDosDateTime: VT_DATE 29221.999988 hr=0x00000000 date=0x0021 time=0xBF7D
+VariantToDosDateTime: VT_DATE 29221.999999 hr=0x00000000 date=0x0022 time=0x0000
+VariantToDosDateTime: VT_DATE 29222.500000 hr=0x00000000 date=0x0022 time=0x6000
+VariantToDosDateTime: VT_DATE 36525.500000 hr=0x00000000 date=0x279F time=0x6000
+VariantToDosDateTime: VT_DATE 2.500000 hr=0x80070057 date=0x0000 time=0x0000
+VariantToDosDateTime: VT_DATE 123.500000 hr=0x80070057 date=0x0000 time=0x0000
+VariantToDosDateTime: VT_DATE -1.000000 hr=0x80070057 date=0x0000 time=0x0000
+VariantToFileTime: VT_DATE 36525.000000 flags=1 hr=0x00000000 kind=local
+VariantToFileTime: VT_DATE 36525.000000, 14 flag values give the usual answer: hr=0x00000000 kind=utc ft=01BF5321FB038000
+VariantToFileTime: VT_DATE hr=0x00000000 kind=utc ft=014F96B59F10E000
+VariantToFileTime: VT_BSTR hr=0x80028CA0 ft=unchanged
+VariantToFileTime: VT_BSTR 123 hr=0x80028CA0 ft=unchanged
+VariantToFileTime: VT_BSTR -7 hr=0x80028CA0 ft=unchanged
+VariantToFileTime: VT_BSTR 0x10 hr=0x80028CA0 ft=unchanged
+VariantToFileTime: VT_BSTR 1e3 hr=0x80028CA0 ft=unchanged
+VariantToFileTime: VT_BSTR 2.5 hr=0x80028CA0 ft=unchanged
+VariantToFileTime: VT_BSTR ' 12 ' hr=0x80028CA0 ft=unchanged
+VariantToFileTime: VT_BSTR abc hr=0x80028CA0 ft=unchanged
+VariantToFileTime: VT_BSTR empty hr=0x80028CA0 ft=unchanged
+VariantToFileTime: VT_BSTR true hr=0x80028CA0 ft=unchanged
+VariantToFileTime: VT_BSTR 9999999999 hr=0x80028CA0 ft=unchanged
+VariantToFileTime: VT_BSTR 2000-01-01 hr=0x00000000 kind=utc ft=01BF53EB256D4000
+VariantToFileTime: VT_BSTR 1/1/2000 12:00 hr=0x80028CA0 ft=unchanged
+VariantToFileTime: 48 other inputs give the usual answer: hr=0x80070057 ft=unchanged
+VariantToFileTime: VT_DATE 36525.000000 flags=0 hr=0x00000000 kind=utc ft=01BF5321FB038000
+VariantToFileTime: VT_DATE 36525.000000 flags=1 hr=0x00000000 kind=local
+VariantToFileTime: VT_DATE 36525.500000 flags=0 hr=0x00000000 kind=utc ft=01BF538690386000
+VariantToFileTime: VT_DATE 36525.500000 flags=1 hr=0x00000000 kind=local
+VariantToFileTime: VT_DATE 29221.000000 flags=0 hr=0x00000000 kind=utc ft=01A8E79FE1D58000
+VariantToFileTime: VT_DATE 29221.000000 flags=1 hr=0x00000000 kind=local
+VariantToFileTime: VT_DATE 29221.500000 flags=0 hr=0x00000000 kind=utc ft=01A8E804770A6000
+VariantToFileTime: VT_DATE 29221.500000 flags=1 hr=0x00000000 kind=local
+VariantToFileTime: VT_DATE 0.000000 flags=0 hr=0x00000000 kind=utc ft=014F35A9A90CC000
+VariantToFileTime: VT_DATE 0.000000 flags=1 hr=0x00000000 kind=local
+VariantToFileTime: VT_DATE -1.000000 flags=0 hr=0x00000000 kind=utc ft=014F34E07EA30000
+VariantToFileTime: VT_DATE -1.000000 flags=1 hr=0x00000000 kind=local
+VariantToFileTime: VT_DATE 2.500000 flags=0 hr=0x00000000 kind=utc ft=014F37A093152000
+VariantToFileTime: VT_DATE 2.500000 flags=1 hr=0x00000000 kind=local
+VariantToFileTime: VT_DATE 123.500000 flags=0 hr=0x00000000 kind=utc ft=014F96B59F10E000
+VariantToFileTime: VT_DATE 123.500000 flags=1 hr=0x00000000 kind=other
+VariantToStrRet: VT_BSTR hr=0x00000000 uType=0 text="123" len=3
+VariantToStrRet: VT_BSTR 123 hr=0x00000000 uType=0 text="123" len=3
+VariantToStrRet: VT_BSTR -7 hr=0x00000000 uType=0 text="-7" len=2
+VariantToStrRet: VT_BSTR 0x10 hr=0x00000000 uType=0 text="0x10" len=4
+VariantToStrRet: VT_BSTR 1e3 hr=0x00000000 uType=0 text="1e3" len=3
+VariantToStrRet: VT_BSTR 2.5 hr=0x00000000 uType=0 text="2.5" len=3
+VariantToStrRet: VT_BSTR ' 12 ' hr=0x00000000 uType=0 text=" 12 " len=4
+VariantToStrRet: VT_BSTR abc hr=0x00000000 uType=0 text="abc" len=3
+VariantToStrRet: VT_BSTR empty hr=0x00000000 uType=0 text="" len=0
+VariantToStrRet: VT_BSTR true hr=0x00000000 uType=0 text="true" len=4
+VariantToStrRet: VT_BSTR 9999999999 hr=0x00000000 uType=0 text="9999999999" len=10
+VariantToStrRet: VT_BSTR 2000-01-01 hr=0x00000000 uType=0 text="2000-01-01" len=10
+VariantToStrRet: VT_BSTR 1/1/2000 12:00 hr=0x00000000 uType=0 text="1/1/2000 12:00" len=14
+VariantToStrRet: 49 other inputs give the usual answer: hr=0x80070057 uType=9999
+VariantToStrRet: VT_BSTR 300 chars hr=0x00000000 uType=0 text="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" len=300
+PropVariantToStrRet: VT_EMPTY hr=0x00000000 uType=0 text="" len=0
+PropVariantToStrRet: VT_NULL hr=0x00000000 uType=0 len=0
+PropVariantToStrRet: VT_I2 hr=0x00000000 uType=0 text="123" len=3
+PropVariantToStrRet: VT_I4 hr=0x00000000 uType=0 text="123" len=3
+PropVariantToStrRet: VT_R4 hr=0x00000000 uType=0 len=5
+PropVariantToStrRet: VT_R8 hr=0x00000000 uType=0 len=5
+PropVariantToStrRet: VT_CY hr=0x80028CA0 uType=9999
+PropVariantToStrRet: VT_DATE hr=0x00000000 uType=0 len=23
+PropVariantToStrRet: VT_BSTR hr=0x00000000 uType=0 text="123" len=3
+PropVariantToStrRet: VT_ERROR hr=0x80028CA0 uType=9999
+PropVariantToStrRet: VT_BOOL hr=0x00000000 uType=0 len=2
+PropVariantToStrRet: VT_DECIMAL hr=0x80070057 uType=9999
+PropVariantToStrRet: VT_I1 hr=0x00000000 uType=0 text="12" len=2
+PropVariantToStrRet: VT_UI1 hr=0x00000000 uType=0 text="123" len=3
+PropVariantToStrRet: VT_UI2 hr=0x00000000 uType=0 text="123" len=3
+PropVariantToStrRet: VT_UI4 hr=0x00000000 uType=0 text="123" len=3
+PropVariantToStrRet: VT_I8 hr=0x00000000 uType=0 text="123" len=3
+PropVariantToStrRet: VT_UI8 hr=0x00000000 uType=0 text="123" len=3
+PropVariantToStrRet: VT_INT hr=0x00000000 uType=0 text="123" len=3
+PropVariantToStrRet: VT_UINT hr=0x00000000 uType=0 text="123" len=3
+PropVariantToStrRet: VT_LPSTR hr=0x00000000 uType=0 text="123" len=3
+PropVariantToStrRet: VT_LPWSTR hr=0x00000000 uType=0 text="123" len=3
+PropVariantToStrRet: VT_FILETIME hr=0x00000000 uType=0 len=23
+PropVariantToStrRet: VT_BLOB hr=0x00000000 uType=0 len=10
+PropVariantToStrRet: VT_I4|VT_VECTOR hr=0x00000000 uType=0 text="3; 1; 4" len=7
+PropVariantToStrRet: VT_LPWSTR|VT_VECTOR hr=0x00000000 uType=0 text="3; 1" len=4
+PropVariantToStrRet: VT_I4|VT_BYREF hr=0x00000000 uType=0 text="123" len=3
+PropVariantToStrRet: VT_I4|VT_ARRAY hr=0x00000000 uType=0 len=7
+PropVariantToStrRet: VT_BOOL 1 hr=0x00000000 uType=0 len=1
+PropVariantToStrRet: VT_BOOL 2 hr=0x00000000 uType=0 len=1
+PropVariantToStrRet: VT_I4 32767 hr=0x00000000 uType=0 text="32767" len=5
+PropVariantToStrRet: VT_I4 32768 hr=0x00000000 uType=0 text="32768" len=5
+PropVariantToStrRet: VT_I4 -32768 hr=0x00000000 uType=0 text="-32768" len=6
+PropVariantToStrRet: VT_I4 -32769 hr=0x00000000 uType=0 text="-32769" len=6
+PropVariantToStrRet: VT_I4 70000 hr=0x00000000 uType=0 text="70000" len=5
+PropVariantToStrRet: VT_I4 -1 hr=0x00000000 uType=0 text="-1" len=2
+PropVariantToStrRet: VT_I4 2147483647 hr=0x00000000 uType=0 text="2147483647" len=10
+PropVariantToStrRet: VT_I4 -2147483648 hr=0x00000000 uType=0 text="-2147483648" len=11
+PropVariantToStrRet: VT_I8 2147483648 hr=0x00000000 uType=0 text="2147483648" len=10
+PropVariantToStrRet: VT_I8 -2147483649 hr=0x00000000 uType=0 text="-2147483649" len=11
+PropVariantToStrRet: VT_I8 9223372036854775807 hr=0x00000000 uType=0 text="9223372036854775807" len=19
+PropVariantToStrRet: VT_UI8 18446744073709551615 hr=0x00000000 uType=0 text="18446744073709551615" len=20
+PropVariantToStrRet: VT_R8 2.5 hr=0x00000000 uType=0 len=3
+PropVariantToStrRet: VT_R8 2.7 hr=0x00000000 uType=0 len=3
+PropVariantToStrRet: VT_R8 -2.5 hr=0x00000000 uType=0 len=4
+PropVariantToStrRet: VT_R8 -0.4 hr=0x00000000 uType=0 len=4
+PropVariantToStrRet: VT_R8 40000 hr=0x00000000 uType=0 len=5
+PropVariantToStrRet: VT_R8 1e10 hr=0x00000000 uType=0 len=11
+PropVariantToStrRet: VT_R8 -1e10 hr=0x00000000 uType=0 len=12
+PropVariantToStrRet: VT_R8 1e19 hr=0x00000000 uType=0 len=5
+PropVariantToStrRet: VT_BSTR 123 hr=0x00000000 uType=0 text="123" len=3
+PropVariantToStrRet: VT_BSTR -7 hr=0x00000000 uType=0 text="-7" len=2
+PropVariantToStrRet: VT_BSTR 0x10 hr=0x00000000 uType=0 text="0x10" len=4
+PropVariantToStrRet: VT_BSTR 1e3 hr=0x00000000 uType=0 text="1e3" len=3
+PropVariantToStrRet: VT_BSTR 2.5 hr=0x00000000 uType=0 text="2.5" len=3
+PropVariantToStrRet: VT_BSTR ' 12 ' hr=0x00000000 uType=0 text=" 12 " len=4
+PropVariantToStrRet: VT_BSTR abc hr=0x00000000 uType=0 text="abc" len=3
+PropVariantToStrRet: VT_BSTR empty hr=0x00000000 uType=0 text="" len=0
+PropVariantToStrRet: VT_BSTR true hr=0x00000000 uType=0 text="true" len=4
+PropVariantToStrRet: VT_BSTR 9999999999 hr=0x00000000 uType=0 text="9999999999" len=10
+PropVariantToStrRet: VT_BSTR 2000-01-01 hr=0x00000000 uType=0 text="2000-01-01" len=10
+PropVariantToStrRet: VT_BSTR 1/1/2000 12:00 hr=0x00000000 uType=0 text="1/1/2000 12:00" len=14
+PropVariantToStrRet: VT_BSTR 300 chars hr=0x00000000 uType=0 text="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" len=300
+PropVariantToBooleanWithDefault: VT_EMPTY default=42 -> 42
+PropVariantToBooleanWithDefault: VT_NULL default=42 -> 0
+PropVariantToBooleanWithDefault: VT_I2 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_I4 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_R4 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_R8 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_CY default=42 -> 42
+PropVariantToBooleanWithDefault: VT_DATE default=42 -> 42
+PropVariantToBooleanWithDefault: VT_BSTR default=42 -> 1
+PropVariantToBooleanWithDefault: VT_ERROR default=42 -> 42
+PropVariantToBooleanWithDefault: VT_BOOL default=42 -> 1
+PropVariantToBooleanWithDefault: VT_DECIMAL default=42 -> 42
+PropVariantToBooleanWithDefault: VT_I1 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_UI1 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_UI2 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_UI4 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_I8 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_UI8 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_INT default=42 -> 1
+PropVariantToBooleanWithDefault: VT_UINT default=42 -> 1
+PropVariantToBooleanWithDefault: VT_LPSTR default=42 -> 1
+PropVariantToBooleanWithDefault: VT_LPWSTR default=42 -> 1
+PropVariantToBooleanWithDefault: VT_FILETIME default=42 -> 42
+PropVariantToBooleanWithDefault: VT_BLOB default=42 -> 42
+PropVariantToBooleanWithDefault: VT_I4|VT_VECTOR default=42 -> 42
+PropVariantToBooleanWithDefault: VT_LPWSTR|VT_VECTOR default=42 -> 42
+PropVariantToBooleanWithDefault: VT_I4|VT_BYREF default=42 -> 1
+PropVariantToBooleanWithDefault: VT_I4|VT_ARRAY default=42 -> 42
+PropVariantToBooleanWithDefault: VT_BOOL 1 default=42 -> 0
+PropVariantToBooleanWithDefault: VT_BOOL 2 default=42 -> 0
+PropVariantToBooleanWithDefault: VT_I4 32767 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_I4 32768 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_I4 -32768 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_I4 -32769 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_I4 70000 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_I4 -1 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_I4 2147483647 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_I4 -2147483648 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_I8 2147483648 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_I8 -2147483649 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_I8 9223372036854775807 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_UI8 18446744073709551615 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_R8 2.5 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_R8 2.7 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_R8 -2.5 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_R8 -0.4 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_R8 40000 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_R8 1e10 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_R8 -1e10 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_R8 1e19 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_BSTR 123 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_BSTR -7 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_BSTR 0x10 default=42 -> 42
+PropVariantToBooleanWithDefault: VT_BSTR 1e3 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_BSTR 2.5 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_BSTR ' 12 ' default=42 -> 1
+PropVariantToBooleanWithDefault: VT_BSTR abc default=42 -> 42
+PropVariantToBooleanWithDefault: VT_BSTR empty default=42 -> 42
+PropVariantToBooleanWithDefault: VT_BSTR true default=42 -> 1
+PropVariantToBooleanWithDefault: VT_BSTR 9999999999 default=42 -> 1
+PropVariantToBooleanWithDefault: VT_BSTR 2000-01-01 default=42 -> 42
+PropVariantToBooleanWithDefault: VT_BSTR 1/1/2000 12:00 default=42 -> 42
+PropVariantToBooleanWithDefault: VT_EMPTY default=0 -> 0
+PropVariantToBooleanWithDefault: VT_I4 123 default=0 -> 1
+PropVariantToBooleanWithDefault: VT_BSTR abc default=0 -> 0
+PropVariantToBooleanWithDefault: VT_EMPTY default=-1 -> -1
+PropVariantToBooleanWithDefault: VT_I4 123 default=-1 -> 1
+PropVariantToBooleanWithDefault: VT_BSTR abc default=-1 -> -1
+PropVariantToBooleanWithDefault: VT_EMPTY default=1000000 -> 1000000
+PropVariantToBooleanWithDefault: VT_I4 123 default=1000000 -> 1
+PropVariantToBooleanWithDefault: VT_BSTR abc default=1000000 -> 1000000
+PropVariantToDoubleWithDefault: VT_EMPTY default=-7.25 -> -7.25
+PropVariantToDoubleWithDefault: VT_NULL default=-7.25 -> 0
+PropVariantToDoubleWithDefault: VT_I2 default=-7.25 -> 123
+PropVariantToDoubleWithDefault: VT_I4 default=-7.25 -> 123
+PropVariantToDoubleWithDefault: VT_R4 default=-7.25 -> 123.5
+PropVariantToDoubleWithDefault: VT_R8 default=-7.25 -> 123.5
+PropVariantToDoubleWithDefault: VT_CY default=-7.25 -> -7.25
+PropVariantToDoubleWithDefault: VT_DATE default=-7.25 -> -7.25
+PropVariantToDoubleWithDefault: VT_BSTR default=-7.25 -> 123
+PropVariantToDoubleWithDefault: VT_ERROR default=-7.25 -> -7.25
+PropVariantToDoubleWithDefault: VT_BOOL default=-7.25 -> -1
+PropVariantToDoubleWithDefault: VT_DECIMAL default=-7.25 -> -7.25
+PropVariantToDoubleWithDefault: VT_I1 default=-7.25 -> 12
+PropVariantToDoubleWithDefault: VT_UI1 default=-7.25 -> 123
+PropVariantToDoubleWithDefault: VT_UI2 default=-7.25 -> 123
+PropVariantToDoubleWithDefault: VT_UI4 default=-7.25 -> 123
+PropVariantToDoubleWithDefault: VT_I8 default=-7.25 -> 123
+PropVariantToDoubleWithDefault: VT_UI8 default=-7.25 -> 123
+PropVariantToDoubleWithDefault: VT_INT default=-7.25 -> 123
+PropVariantToDoubleWithDefault: VT_UINT default=-7.25 -> 123
+PropVariantToDoubleWithDefault: VT_LPSTR default=-7.25 -> 123
+PropVariantToDoubleWithDefault: VT_LPWSTR default=-7.25 -> 123
+PropVariantToDoubleWithDefault: VT_FILETIME default=-7.25 -> -7.25
+PropVariantToDoubleWithDefault: VT_BLOB default=-7.25 -> -7.25
+PropVariantToDoubleWithDefault: VT_I4|VT_VECTOR default=-7.25 -> -7.25
+PropVariantToDoubleWithDefault: VT_LPWSTR|VT_VECTOR default=-7.25 -> -7.25
+PropVariantToDoubleWithDefault: VT_I4|VT_BYREF default=-7.25 -> 123
+PropVariantToDoubleWithDefault: VT_I4|VT_ARRAY default=-7.25 -> -7.25
+PropVariantToDoubleWithDefault: VT_BOOL 1 default=-7.25 -> 1
+PropVariantToDoubleWithDefault: VT_BOOL 2 default=-7.25 -> 2
+PropVariantToDoubleWithDefault: VT_I4 32767 default=-7.25 -> 32767
+PropVariantToDoubleWithDefault: VT_I4 32768 default=-7.25 -> 32768
+PropVariantToDoubleWithDefault: VT_I4 -32768 default=-7.25 -> -32768
+PropVariantToDoubleWithDefault: VT_I4 -32769 default=-7.25 -> -32769
+PropVariantToDoubleWithDefault: VT_I4 70000 default=-7.25 -> 70000
+PropVariantToDoubleWithDefault: VT_I4 -1 default=-7.25 -> -1
+PropVariantToDoubleWithDefault: VT_I4 2147483647 default=-7.25 -> 2147483647
+PropVariantToDoubleWithDefault: VT_I4 -2147483648 default=-7.25 -> -2147483648
+PropVariantToDoubleWithDefault: VT_I8 2147483648 default=-7.25 -> 2147483648
+PropVariantToDoubleWithDefault: VT_I8 -2147483649 default=-7.25 -> -2147483649
+PropVariantToDoubleWithDefault: VT_I8 9223372036854775807 default=-7.25 -> 9.223372037e+18
+PropVariantToDoubleWithDefault: VT_UI8 18446744073709551615 default=-7.25 -> 1.844674407e+19
+PropVariantToDoubleWithDefault: VT_R8 2.5 default=-7.25 -> 2.5
+PropVariantToDoubleWithDefault: VT_R8 2.7 default=-7.25 -> 2.7
+PropVariantToDoubleWithDefault: VT_R8 -2.5 default=-7.25 -> -2.5
+PropVariantToDoubleWithDefault: VT_R8 -0.4 default=-7.25 -> -0.4
+PropVariantToDoubleWithDefault: VT_R8 40000 default=-7.25 -> 40000
+PropVariantToDoubleWithDefault: VT_R8 1e10 default=-7.25 -> 1e+10
+PropVariantToDoubleWithDefault: VT_R8 -1e10 default=-7.25 -> -1e+10
+PropVariantToDoubleWithDefault: VT_R8 1e19 default=-7.25 -> 1e+19
+PropVariantToDoubleWithDefault: VT_BSTR 123 default=-7.25 -> 123
+PropVariantToDoubleWithDefault: VT_BSTR -7 default=-7.25 -> -7
+PropVariantToDoubleWithDefault: VT_BSTR 0x10 default=-7.25 -> 16
+PropVariantToDoubleWithDefault: VT_BSTR 1e3 default=-7.25 -> 1000
+PropVariantToDoubleWithDefault: VT_BSTR 2.5 default=-7.25 -> 2.5
+PropVariantToDoubleWithDefault: VT_BSTR ' 12 ' default=-7.25 -> -7.25
+PropVariantToDoubleWithDefault: VT_BSTR abc default=-7.25 -> -7.25
+PropVariantToDoubleWithDefault: VT_BSTR empty default=-7.25 -> 0
+PropVariantToDoubleWithDefault: VT_BSTR true default=-7.25 -> -7.25
+PropVariantToDoubleWithDefault: VT_BSTR 9999999999 default=-7.25 -> 9999999999
+PropVariantToDoubleWithDefault: VT_BSTR 2000-01-01 default=-7.25 -> -7.25
+PropVariantToDoubleWithDefault: VT_BSTR 1/1/2000 12:00 default=-7.25 -> -7.25
+PropVariantToDoubleWithDefault: VT_EMPTY default=0 -> 0
+PropVariantToDoubleWithDefault: VT_I4 123 default=0 -> 123
+PropVariantToDoubleWithDefault: VT_BSTR abc default=0 -> 0
+PropVariantToDoubleWithDefault: VT_EMPTY default=-1 -> -1
+PropVariantToDoubleWithDefault: VT_I4 123 default=-1 -> 123
+PropVariantToDoubleWithDefault: VT_BSTR abc default=-1 -> -1
+PropVariantToDoubleWithDefault: VT_EMPTY default=1000000 -> 1000000
+PropVariantToDoubleWithDefault: VT_I4 123 default=1000000 -> 123
+PropVariantToDoubleWithDefault: VT_BSTR abc default=1000000 -> 1000000
+PropVariantToInt16WithDefault: VT_EMPTY default=77 -> 77
+PropVariantToInt16WithDefault: VT_NULL default=77 -> 0
+PropVariantToInt16WithDefault: VT_I2 default=77 -> 123
+PropVariantToInt16WithDefault: VT_I4 default=77 -> 123
+PropVariantToInt16WithDefault: VT_R4 default=77 -> 124
+PropVariantToInt16WithDefault: VT_R8 default=77 -> 124
+PropVariantToInt16WithDefault: VT_CY default=77 -> 77
+PropVariantToInt16WithDefault: VT_DATE default=77 -> 77
+PropVariantToInt16WithDefault: VT_BSTR default=77 -> 123
+PropVariantToInt16WithDefault: VT_ERROR default=77 -> 77
+PropVariantToInt16WithDefault: VT_BOOL default=77 -> -1
+PropVariantToInt16WithDefault: VT_DECIMAL default=77 -> 77
+PropVariantToInt16WithDefault: VT_I1 default=77 -> 12
+PropVariantToInt16WithDefault: VT_UI1 default=77 -> 123
+PropVariantToInt16WithDefault: VT_UI2 default=77 -> 123
+PropVariantToInt16WithDefault: VT_UI4 default=77 -> 123
+PropVariantToInt16WithDefault: VT_I8 default=77 -> 123
+PropVariantToInt16WithDefault: VT_UI8 default=77 -> 123
+PropVariantToInt16WithDefault: VT_INT default=77 -> 123
+PropVariantToInt16WithDefault: VT_UINT default=77 -> 123
+PropVariantToInt16WithDefault: VT_LPSTR default=77 -> 123
+PropVariantToInt16WithDefault: VT_LPWSTR default=77 -> 123
+PropVariantToInt16WithDefault: VT_FILETIME default=77 -> 77
+PropVariantToInt16WithDefault: VT_BLOB default=77 -> 77
+PropVariantToInt16WithDefault: VT_I4|VT_VECTOR default=77 -> 77
+PropVariantToInt16WithDefault: VT_LPWSTR|VT_VECTOR default=77 -> 77
+PropVariantToInt16WithDefault: VT_I4|VT_BYREF default=77 -> 123
+PropVariantToInt16WithDefault: VT_I4|VT_ARRAY default=77 -> 77
+PropVariantToInt16WithDefault: VT_BOOL 1 default=77 -> 1
+PropVariantToInt16WithDefault: VT_BOOL 2 default=77 -> 2
+PropVariantToInt16WithDefault: VT_I4 32767 default=77 -> 32767
+PropVariantToInt16WithDefault: VT_I4 32768 default=77 -> 77
+PropVariantToInt16WithDefault: VT_I4 -32768 default=77 -> -32768
+PropVariantToInt16WithDefault: VT_I4 -32769 default=77 -> 77
+PropVariantToInt16WithDefault: VT_I4 70000 default=77 -> 77
+PropVariantToInt16WithDefault: VT_I4 -1 default=77 -> -1
+PropVariantToInt16WithDefault: VT_I4 2147483647 default=77 -> 77
+PropVariantToInt16WithDefault: VT_I4 -2147483648 default=77 -> 77
+PropVariantToInt16WithDefault: VT_I8 2147483648 default=77 -> 77
+PropVariantToInt16WithDefault: VT_I8 -2147483649 default=77 -> 77
+PropVariantToInt16WithDefault: VT_I8 9223372036854775807 default=77 -> 77
+PropVariantToInt16WithDefault: VT_UI8 18446744073709551615 default=77 -> 77
+PropVariantToInt16WithDefault: VT_R8 2.5 default=77 -> 2
+PropVariantToInt16WithDefault: VT_R8 2.7 default=77 -> 3
+PropVariantToInt16WithDefault: VT_R8 -2.5 default=77 -> -2
+PropVariantToInt16WithDefault: VT_R8 -0.4 default=77 -> 0
+PropVariantToInt16WithDefault: VT_R8 40000 default=77 -> 77
+PropVariantToInt16WithDefault: VT_R8 1e10 default=77 -> 77
+PropVariantToInt16WithDefault: VT_R8 -1e10 default=77 -> 77
+PropVariantToInt16WithDefault: VT_R8 1e19 default=77 -> 77
+PropVariantToInt16WithDefault: VT_BSTR 123 default=77 -> 123
+PropVariantToInt16WithDefault: VT_BSTR -7 default=77 -> -7
+PropVariantToInt16WithDefault: VT_BSTR 0x10 default=77 -> 16
+PropVariantToInt16WithDefault: VT_BSTR 1e3 default=77 -> 77
+PropVariantToInt16WithDefault: VT_BSTR 2.5 default=77 -> 77
+PropVariantToInt16WithDefault: VT_BSTR ' 12 ' default=77 -> 77
+PropVariantToInt16WithDefault: VT_BSTR abc default=77 -> 77
+PropVariantToInt16WithDefault: VT_BSTR empty default=77 -> 77
+PropVariantToInt16WithDefault: VT_BSTR true default=77 -> 77
+PropVariantToInt16WithDefault: VT_BSTR 9999999999 default=77 -> 77
+PropVariantToInt16WithDefault: VT_BSTR 2000-01-01 default=77 -> 77
+PropVariantToInt16WithDefault: VT_BSTR 1/1/2000 12:00 default=77 -> 77
+PropVariantToInt16WithDefault: VT_EMPTY default=0 -> 0
+PropVariantToInt16WithDefault: VT_I4 123 default=0 -> 123
+PropVariantToInt16WithDefault: VT_BSTR abc default=0 -> 0
+PropVariantToInt16WithDefault: VT_EMPTY default=-1 -> -1
+PropVariantToInt16WithDefault: VT_I4 123 default=-1 -> 123
+PropVariantToInt16WithDefault: VT_BSTR abc default=-1 -> -1
+PropVariantToInt16WithDefault: VT_EMPTY default=1000000 -> 16960
+PropVariantToInt16WithDefault: VT_I4 123 default=1000000 -> 123
+PropVariantToInt16WithDefault: VT_BSTR abc default=1000000 -> 16960
+PropVariantToInt32WithDefault: VT_EMPTY default=77 -> 77
+PropVariantToInt32WithDefault: VT_NULL default=77 -> 0
+PropVariantToInt32WithDefault: VT_I2 default=77 -> 123
+PropVariantToInt32WithDefault: VT_I4 default=77 -> 123
+PropVariantToInt32WithDefault: VT_R4 default=77 -> 124
+PropVariantToInt32WithDefault: VT_R8 default=77 -> 124
+PropVariantToInt32WithDefault: VT_CY default=77 -> 77
+PropVariantToInt32WithDefault: VT_DATE default=77 -> 77
+PropVariantToInt32WithDefault: VT_BSTR default=77 -> 123
+PropVariantToInt32WithDefault: VT_ERROR default=77 -> 77
+PropVariantToInt32WithDefault: VT_BOOL default=77 -> -1
+PropVariantToInt32WithDefault: VT_DECIMAL default=77 -> 77
+PropVariantToInt32WithDefault: VT_I1 default=77 -> 12
+PropVariantToInt32WithDefault: VT_UI1 default=77 -> 123
+PropVariantToInt32WithDefault: VT_UI2 default=77 -> 123
+PropVariantToInt32WithDefault: VT_UI4 default=77 -> 123
+PropVariantToInt32WithDefault: VT_I8 default=77 -> 123
+PropVariantToInt32WithDefault: VT_UI8 default=77 -> 123
+PropVariantToInt32WithDefault: VT_INT default=77 -> 123
+PropVariantToInt32WithDefault: VT_UINT default=77 -> 123
+PropVariantToInt32WithDefault: VT_LPSTR default=77 -> 123
+PropVariantToInt32WithDefault: VT_LPWSTR default=77 -> 123
+PropVariantToInt32WithDefault: VT_FILETIME default=77 -> 77
+PropVariantToInt32WithDefault: VT_BLOB default=77 -> 77
+PropVariantToInt32WithDefault: VT_I4|VT_VECTOR default=77 -> 77
+PropVariantToInt32WithDefault: VT_LPWSTR|VT_VECTOR default=77 -> 77
+PropVariantToInt32WithDefault: VT_I4|VT_BYREF default=77 -> 123
+PropVariantToInt32WithDefault: VT_I4|VT_ARRAY default=77 -> 77
+PropVariantToInt32WithDefault: VT_BOOL 1 default=77 -> 1
+PropVariantToInt32WithDefault: VT_BOOL 2 default=77 -> 2
+PropVariantToInt32WithDefault: VT_I4 32767 default=77 -> 32767
+PropVariantToInt32WithDefault: VT_I4 32768 default=77 -> 32768
+PropVariantToInt32WithDefault: VT_I4 -32768 default=77 -> -32768
+PropVariantToInt32WithDefault: VT_I4 -32769 default=77 -> -32769
+PropVariantToInt32WithDefault: VT_I4 70000 default=77 -> 70000
+PropVariantToInt32WithDefault: VT_I4 -1 default=77 -> -1
+PropVariantToInt32WithDefault: VT_I4 2147483647 default=77 -> 2147483647
+PropVariantToInt32WithDefault: VT_I4 -2147483648 default=77 -> -2147483648
+PropVariantToInt32WithDefault: VT_I8 2147483648 default=77 -> 77
+PropVariantToInt32WithDefault: VT_I8 -2147483649 default=77 -> 77
+PropVariantToInt32WithDefault: VT_I8 9223372036854775807 default=77 -> 77
+PropVariantToInt32WithDefault: VT_UI8 18446744073709551615 default=77 -> 77
+PropVariantToInt32WithDefault: VT_R8 2.5 default=77 -> 2
+PropVariantToInt32WithDefault: VT_R8 2.7 default=77 -> 3
+PropVariantToInt32WithDefault: VT_R8 -2.5 default=77 -> -2
+PropVariantToInt32WithDefault: VT_R8 -0.4 default=77 -> 0
+PropVariantToInt32WithDefault: VT_R8 40000 default=77 -> 40000
+PropVariantToInt32WithDefault: VT_R8 1e10 default=77 -> 77
+PropVariantToInt32WithDefault: VT_R8 -1e10 default=77 -> 77
+PropVariantToInt32WithDefault: VT_R8 1e19 default=77 -> 77
+PropVariantToInt32WithDefault: VT_BSTR 123 default=77 -> 123
+PropVariantToInt32WithDefault: VT_BSTR -7 default=77 -> -7
+PropVariantToInt32WithDefault: VT_BSTR 0x10 default=77 -> 16
+PropVariantToInt32WithDefault: VT_BSTR 1e3 default=77 -> 77
+PropVariantToInt32WithDefault: VT_BSTR 2.5 default=77 -> 77
+PropVariantToInt32WithDefault: VT_BSTR ' 12 ' default=77 -> 77
+PropVariantToInt32WithDefault: VT_BSTR abc default=77 -> 77
+PropVariantToInt32WithDefault: VT_BSTR empty default=77 -> 77
+PropVariantToInt32WithDefault: VT_BSTR true default=77 -> 77
+PropVariantToInt32WithDefault: VT_BSTR 9999999999 default=77 -> 77
+PropVariantToInt32WithDefault: VT_BSTR 2000-01-01 default=77 -> 77
+PropVariantToInt32WithDefault: VT_BSTR 1/1/2000 12:00 default=77 -> 77
+PropVariantToInt32WithDefault: VT_EMPTY default=0 -> 0
+PropVariantToInt32WithDefault: VT_I4 123 default=0 -> 123
+PropVariantToInt32WithDefault: VT_BSTR abc default=0 -> 0
+PropVariantToInt32WithDefault: VT_EMPTY default=-1 -> -1
+PropVariantToInt32WithDefault: VT_I4 123 default=-1 -> 123
+PropVariantToInt32WithDefault: VT_BSTR abc default=-1 -> -1
+PropVariantToInt32WithDefault: VT_EMPTY default=1000000 -> 1000000
+PropVariantToInt32WithDefault: VT_I4 123 default=1000000 -> 123
+PropVariantToInt32WithDefault: VT_BSTR abc default=1000000 -> 1000000
+PropVariantToInt64WithDefault: VT_EMPTY default=77 -> 77
+PropVariantToInt64WithDefault: VT_NULL default=77 -> 0
+PropVariantToInt64WithDefault: VT_I2 default=77 -> 123
+PropVariantToInt64WithDefault: VT_I4 default=77 -> 123
+PropVariantToInt64WithDefault: VT_R4 default=77 -> 124
+PropVariantToInt64WithDefault: VT_R8 default=77 -> 124
+PropVariantToInt64WithDefault: VT_CY default=77 -> 77
+PropVariantToInt64WithDefault: VT_DATE default=77 -> 77
+PropVariantToInt64WithDefault: VT_BSTR default=77 -> 123
+PropVariantToInt64WithDefault: VT_ERROR default=77 -> 77
+PropVariantToInt64WithDefault: VT_BOOL default=77 -> -1
+PropVariantToInt64WithDefault: VT_DECIMAL default=77 -> 77
+PropVariantToInt64WithDefault: VT_I1 default=77 -> 12
+PropVariantToInt64WithDefault: VT_UI1 default=77 -> 123
+PropVariantToInt64WithDefault: VT_UI2 default=77 -> 123
+PropVariantToInt64WithDefault: VT_UI4 default=77 -> 123
+PropVariantToInt64WithDefault: VT_I8 default=77 -> 123
+PropVariantToInt64WithDefault: VT_UI8 default=77 -> 123
+PropVariantToInt64WithDefault: VT_INT default=77 -> 123
+PropVariantToInt64WithDefault: VT_UINT default=77 -> 123
+PropVariantToInt64WithDefault: VT_LPSTR default=77 -> 123
+PropVariantToInt64WithDefault: VT_LPWSTR default=77 -> 123
+PropVariantToInt64WithDefault: VT_FILETIME default=77 -> 77
+PropVariantToInt64WithDefault: VT_BLOB default=77 -> 77
+PropVariantToInt64WithDefault: VT_I4|VT_VECTOR default=77 -> 77
+PropVariantToInt64WithDefault: VT_LPWSTR|VT_VECTOR default=77 -> 77
+PropVariantToInt64WithDefault: VT_I4|VT_BYREF default=77 -> 123
+PropVariantToInt64WithDefault: VT_I4|VT_ARRAY default=77 -> 77
+PropVariantToInt64WithDefault: VT_BOOL 1 default=77 -> 1
+PropVariantToInt64WithDefault: VT_BOOL 2 default=77 -> 2
+PropVariantToInt64WithDefault: VT_I4 32767 default=77 -> 32767
+PropVariantToInt64WithDefault: VT_I4 32768 default=77 -> 32768
+PropVariantToInt64WithDefault: VT_I4 -32768 default=77 -> -32768
+PropVariantToInt64WithDefault: VT_I4 -32769 default=77 -> -32769
+PropVariantToInt64WithDefault: VT_I4 70000 default=77 -> 70000
+PropVariantToInt64WithDefault: VT_I4 -1 default=77 -> -1
+PropVariantToInt64WithDefault: VT_I4 2147483647 default=77 -> 2147483647
+PropVariantToInt64WithDefault: VT_I4 -2147483648 default=77 -> -2147483648
+PropVariantToInt64WithDefault: VT_I8 2147483648 default=77 -> 2147483648
+PropVariantToInt64WithDefault: VT_I8 -2147483649 default=77 -> -2147483649
+PropVariantToInt64WithDefault: VT_I8 9223372036854775807 default=77 -> 9223372036854775807
+PropVariantToInt64WithDefault: VT_UI8 18446744073709551615 default=77 -> 77
+PropVariantToInt64WithDefault: VT_R8 2.5 default=77 -> 2
+PropVariantToInt64WithDefault: VT_R8 2.7 default=77 -> 3
+PropVariantToInt64WithDefault: VT_R8 -2.5 default=77 -> -2
+PropVariantToInt64WithDefault: VT_R8 -0.4 default=77 -> 0
+PropVariantToInt64WithDefault: VT_R8 40000 default=77 -> 40000
+PropVariantToInt64WithDefault: VT_R8 1e10 default=77 -> 10000000000
+PropVariantToInt64WithDefault: VT_R8 -1e10 default=77 -> -10000000000
+PropVariantToInt64WithDefault: VT_R8 1e19 default=77 -> 77
+PropVariantToInt64WithDefault: VT_BSTR 123 default=77 -> 123
+PropVariantToInt64WithDefault: VT_BSTR -7 default=77 -> -7
+PropVariantToInt64WithDefault: VT_BSTR 0x10 default=77 -> 16
+PropVariantToInt64WithDefault: VT_BSTR 1e3 default=77 -> 77
+PropVariantToInt64WithDefault: VT_BSTR 2.5 default=77 -> 77
+PropVariantToInt64WithDefault: VT_BSTR ' 12 ' default=77 -> 77
+PropVariantToInt64WithDefault: VT_BSTR abc default=77 -> 77
+PropVariantToInt64WithDefault: VT_BSTR empty default=77 -> 77
+PropVariantToInt64WithDefault: VT_BSTR true default=77 -> 77
+PropVariantToInt64WithDefault: VT_BSTR 9999999999 default=77 -> 9999999999
+PropVariantToInt64WithDefault: VT_BSTR 2000-01-01 default=77 -> 77
+PropVariantToInt64WithDefault: VT_BSTR 1/1/2000 12:00 default=77 -> 77
+PropVariantToInt64WithDefault: VT_EMPTY default=0 -> 0
+PropVariantToInt64WithDefault: VT_I4 123 default=0 -> 123
+PropVariantToInt64WithDefault: VT_BSTR abc default=0 -> 0
+PropVariantToInt64WithDefault: VT_EMPTY default=-1 -> -1
+PropVariantToInt64WithDefault: VT_I4 123 default=-1 -> 123
+PropVariantToInt64WithDefault: VT_BSTR abc default=-1 -> -1
+PropVariantToInt64WithDefault: VT_EMPTY default=1000000 -> 1000000
+PropVariantToInt64WithDefault: VT_I4 123 default=1000000 -> 123
+PropVariantToInt64WithDefault: VT_BSTR abc default=1000000 -> 1000000
+PropVariantToUInt16WithDefault: VT_EMPTY default=77 -> 77
+PropVariantToUInt16WithDefault: VT_NULL default=77 -> 0
+PropVariantToUInt16WithDefault: VT_I2 default=77 -> 123
+PropVariantToUInt16WithDefault: VT_I4 default=77 -> 123
+PropVariantToUInt16WithDefault: VT_R4 default=77 -> 124
+PropVariantToUInt16WithDefault: VT_R8 default=77 -> 124
+PropVariantToUInt16WithDefault: VT_CY default=77 -> 77
+PropVariantToUInt16WithDefault: VT_DATE default=77 -> 77
+PropVariantToUInt16WithDefault: VT_BSTR default=77 -> 123
+PropVariantToUInt16WithDefault: VT_ERROR default=77 -> 77
+PropVariantToUInt16WithDefault: VT_BOOL default=77 -> 65535
+PropVariantToUInt16WithDefault: VT_DECIMAL default=77 -> 77
+PropVariantToUInt16WithDefault: VT_I1 default=77 -> 12
+PropVariantToUInt16WithDefault: VT_UI1 default=77 -> 123
+PropVariantToUInt16WithDefault: VT_UI2 default=77 -> 123
+PropVariantToUInt16WithDefault: VT_UI4 default=77 -> 123
+PropVariantToUInt16WithDefault: VT_I8 default=77 -> 123
+PropVariantToUInt16WithDefault: VT_UI8 default=77 -> 123
+PropVariantToUInt16WithDefault: VT_INT default=77 -> 123
+PropVariantToUInt16WithDefault: VT_UINT default=77 -> 123
+PropVariantToUInt16WithDefault: VT_LPSTR default=77 -> 123
+PropVariantToUInt16WithDefault: VT_LPWSTR default=77 -> 123
+PropVariantToUInt16WithDefault: VT_FILETIME default=77 -> 77
+PropVariantToUInt16WithDefault: VT_BLOB default=77 -> 77
+PropVariantToUInt16WithDefault: VT_I4|VT_VECTOR default=77 -> 77
+PropVariantToUInt16WithDefault: VT_LPWSTR|VT_VECTOR default=77 -> 77
+PropVariantToUInt16WithDefault: VT_I4|VT_BYREF default=77 -> 123
+PropVariantToUInt16WithDefault: VT_I4|VT_ARRAY default=77 -> 77
+PropVariantToUInt16WithDefault: VT_BOOL 1 default=77 -> 1
+PropVariantToUInt16WithDefault: VT_BOOL 2 default=77 -> 2
+PropVariantToUInt16WithDefault: VT_I4 32767 default=77 -> 32767
+PropVariantToUInt16WithDefault: VT_I4 32768 default=77 -> 32768
+PropVariantToUInt16WithDefault: VT_I4 -32768 default=77 -> 77
+PropVariantToUInt16WithDefault: VT_I4 -32769 default=77 -> 77
+PropVariantToUInt16WithDefault: VT_I4 70000 default=77 -> 77
+PropVariantToUInt16WithDefault: VT_I4 -1 default=77 -> 77
+PropVariantToUInt16WithDefault: VT_I4 2147483647 default=77 -> 77
+PropVariantToUInt16WithDefault: VT_I4 -2147483648 default=77 -> 77
+PropVariantToUInt16WithDefault: VT_I8 2147483648 default=77 -> 77
+PropVariantToUInt16WithDefault: VT_I8 -2147483649 default=77 -> 77
+PropVariantToUInt16WithDefault: VT_I8 9223372036854775807 default=77 -> 77
+PropVariantToUInt16WithDefault: VT_UI8 18446744073709551615 default=77 -> 77
+PropVariantToUInt16WithDefault: VT_R8 2.5 default=77 -> 2
+PropVariantToUInt16WithDefault: VT_R8 2.7 default=77 -> 3
+PropVariantToUInt16WithDefault: VT_R8 -2.5 default=77 -> 77
+PropVariantToUInt16WithDefault: VT_R8 -0.4 default=77 -> 0
+PropVariantToUInt16WithDefault: VT_R8 40000 default=77 -> 40000
+PropVariantToUInt16WithDefault: VT_R8 1e10 default=77 -> 77
+PropVariantToUInt16WithDefault: VT_R8 -1e10 default=77 -> 77
+PropVariantToUInt16WithDefault: VT_R8 1e19 default=77 -> 77
+PropVariantToUInt16WithDefault: VT_BSTR 123 default=77 -> 123
+PropVariantToUInt16WithDefault: VT_BSTR -7 default=77 -> 77
+PropVariantToUInt16WithDefault: VT_BSTR 0x10 default=77 -> 16
+PropVariantToUInt16WithDefault: VT_BSTR 1e3 default=77 -> 77
+PropVariantToUInt16WithDefault: VT_BSTR 2.5 default=77 -> 77
+PropVariantToUInt16WithDefault: VT_BSTR ' 12 ' default=77 -> 77
+PropVariantToUInt16WithDefault: VT_BSTR abc default=77 -> 77
+PropVariantToUInt16WithDefault: VT_BSTR empty default=77 -> 77
+PropVariantToUInt16WithDefault: VT_BSTR true default=77 -> 77
+PropVariantToUInt16WithDefault: VT_BSTR 9999999999 default=77 -> 77
+PropVariantToUInt16WithDefault: VT_BSTR 2000-01-01 default=77 -> 77
+PropVariantToUInt16WithDefault: VT_BSTR 1/1/2000 12:00 default=77 -> 77
+PropVariantToUInt16WithDefault: VT_EMPTY default=0 -> 0
+PropVariantToUInt16WithDefault: VT_I4 123 default=0 -> 123
+PropVariantToUInt16WithDefault: VT_BSTR abc default=0 -> 0
+PropVariantToUInt16WithDefault: VT_EMPTY default=-1 -> 65535
+PropVariantToUInt16WithDefault: VT_I4 123 default=-1 -> 123
+PropVariantToUInt16WithDefault: VT_BSTR abc default=-1 -> 65535
+PropVariantToUInt16WithDefault: VT_EMPTY default=1000000 -> 16960
+PropVariantToUInt16WithDefault: VT_I4 123 default=1000000 -> 123
+PropVariantToUInt16WithDefault: VT_BSTR abc default=1000000 -> 16960
+PropVariantToUInt64WithDefault: VT_EMPTY default=77 -> 77
+PropVariantToUInt64WithDefault: VT_NULL default=77 -> 0
+PropVariantToUInt64WithDefault: VT_I2 default=77 -> 123
+PropVariantToUInt64WithDefault: VT_I4 default=77 -> 123
+PropVariantToUInt64WithDefault: VT_R4 default=77 -> 124
+PropVariantToUInt64WithDefault: VT_R8 default=77 -> 124
+PropVariantToUInt64WithDefault: VT_CY default=77 -> 77
+PropVariantToUInt64WithDefault: VT_DATE default=77 -> 77
+PropVariantToUInt64WithDefault: VT_BSTR default=77 -> 123
+PropVariantToUInt64WithDefault: VT_ERROR default=77 -> 77
+PropVariantToUInt64WithDefault: VT_BOOL default=77 -> 18446744073709551615
+PropVariantToUInt64WithDefault: VT_DECIMAL default=77 -> 77
+PropVariantToUInt64WithDefault: VT_I1 default=77 -> 12
+PropVariantToUInt64WithDefault: VT_UI1 default=77 -> 123
+PropVariantToUInt64WithDefault: VT_UI2 default=77 -> 123
+PropVariantToUInt64WithDefault: VT_UI4 default=77 -> 123
+PropVariantToUInt64WithDefault: VT_I8 default=77 -> 123
+PropVariantToUInt64WithDefault: VT_UI8 default=77 -> 123
+PropVariantToUInt64WithDefault: VT_INT default=77 -> 123
+PropVariantToUInt64WithDefault: VT_UINT default=77 -> 123
+PropVariantToUInt64WithDefault: VT_LPSTR default=77 -> 123
+PropVariantToUInt64WithDefault: VT_LPWSTR default=77 -> 123
+PropVariantToUInt64WithDefault: VT_FILETIME default=77 -> 77
+PropVariantToUInt64WithDefault: VT_BLOB default=77 -> 77
+PropVariantToUInt64WithDefault: VT_I4|VT_VECTOR default=77 -> 77
+PropVariantToUInt64WithDefault: VT_LPWSTR|VT_VECTOR default=77 -> 77
+PropVariantToUInt64WithDefault: VT_I4|VT_BYREF default=77 -> 123
+PropVariantToUInt64WithDefault: VT_I4|VT_ARRAY default=77 -> 77
+PropVariantToUInt64WithDefault: VT_BOOL 1 default=77 -> 1
+PropVariantToUInt64WithDefault: VT_BOOL 2 default=77 -> 2
+PropVariantToUInt64WithDefault: VT_I4 32767 default=77 -> 32767
+PropVariantToUInt64WithDefault: VT_I4 32768 default=77 -> 32768
+PropVariantToUInt64WithDefault: VT_I4 -32768 default=77 -> 77
+PropVariantToUInt64WithDefault: VT_I4 -32769 default=77 -> 77
+PropVariantToUInt64WithDefault: VT_I4 70000 default=77 -> 70000
+PropVariantToUInt64WithDefault: VT_I4 -1 default=77 -> 77
+PropVariantToUInt64WithDefault: VT_I4 2147483647 default=77 -> 2147483647
+PropVariantToUInt64WithDefault: VT_I4 -2147483648 default=77 -> 77
+PropVariantToUInt64WithDefault: VT_I8 2147483648 default=77 -> 2147483648
+PropVariantToUInt64WithDefault: VT_I8 -2147483649 default=77 -> 77
+PropVariantToUInt64WithDefault: VT_I8 9223372036854775807 default=77 -> 9223372036854775807
+PropVariantToUInt64WithDefault: VT_UI8 18446744073709551615 default=77 -> 18446744073709551615
+PropVariantToUInt64WithDefault: VT_R8 2.5 default=77 -> 2
+PropVariantToUInt64WithDefault: VT_R8 2.7 default=77 -> 3
+PropVariantToUInt64WithDefault: VT_R8 -2.5 default=77 -> 77
+PropVariantToUInt64WithDefault: VT_R8 -0.4 default=77 -> 0
+PropVariantToUInt64WithDefault: VT_R8 40000 default=77 -> 40000
+PropVariantToUInt64WithDefault: VT_R8 1e10 default=77 -> 10000000000
+PropVariantToUInt64WithDefault: VT_R8 -1e10 default=77 -> 77
+PropVariantToUInt64WithDefault: VT_R8 1e19 default=77 -> 10000000000000000000
+PropVariantToUInt64WithDefault: VT_BSTR 123 default=77 -> 123
+PropVariantToUInt64WithDefault: VT_BSTR -7 default=77 -> 77
+PropVariantToUInt64WithDefault: VT_BSTR 0x10 default=77 -> 16
+PropVariantToUInt64WithDefault: VT_BSTR 1e3 default=77 -> 77
+PropVariantToUInt64WithDefault: VT_BSTR 2.5 default=77 -> 77
+PropVariantToUInt64WithDefault: VT_BSTR ' 12 ' default=77 -> 77
+PropVariantToUInt64WithDefault: VT_BSTR abc default=77 -> 77
+PropVariantToUInt64WithDefault: VT_BSTR empty default=77 -> 77
+PropVariantToUInt64WithDefault: VT_BSTR true default=77 -> 77
+PropVariantToUInt64WithDefault: VT_BSTR 9999999999 default=77 -> 9999999999
+PropVariantToUInt64WithDefault: VT_BSTR 2000-01-01 default=77 -> 77
+PropVariantToUInt64WithDefault: VT_BSTR 1/1/2000 12:00 default=77 -> 77
+PropVariantToUInt64WithDefault: VT_EMPTY default=0 -> 0
+PropVariantToUInt64WithDefault: VT_I4 123 default=0 -> 123
+PropVariantToUInt64WithDefault: VT_BSTR abc default=0 -> 0
+PropVariantToUInt64WithDefault: VT_EMPTY default=-1 -> 18446744073709551615
+PropVariantToUInt64WithDefault: VT_I4 123 default=-1 -> 123
+PropVariantToUInt64WithDefault: VT_BSTR abc default=-1 -> 18446744073709551615
+PropVariantToUInt64WithDefault: VT_EMPTY default=1000000 -> 1000000
+PropVariantToUInt64WithDefault: VT_I4 123 default=1000000 -> 123
+PropVariantToUInt64WithDefault: VT_BSTR abc default=1000000 -> 1000000
+VariantToBooleanWithDefault: VT_EMPTY default=42 -> 42
+VariantToBooleanWithDefault: VT_NULL default=42 -> 0
+VariantToBooleanWithDefault: VT_I2 default=42 -> 1
+VariantToBooleanWithDefault: VT_I4 default=42 -> 1
+VariantToBooleanWithDefault: VT_R4 default=42 -> 1
+VariantToBooleanWithDefault: VT_R8 default=42 -> 1
+VariantToBooleanWithDefault: VT_CY default=42 -> 42
+VariantToBooleanWithDefault: VT_DATE default=42 -> 42
+VariantToBooleanWithDefault: VT_BSTR default=42 -> 1
+VariantToBooleanWithDefault: VT_ERROR default=42 -> 42
+VariantToBooleanWithDefault: VT_BOOL default=42 -> 1
+VariantToBooleanWithDefault: VT_DECIMAL default=42 -> 42
+VariantToBooleanWithDefault: VT_I1 default=42 -> 1
+VariantToBooleanWithDefault: VT_UI1 default=42 -> 1
+VariantToBooleanWithDefault: VT_UI2 default=42 -> 1
+VariantToBooleanWithDefault: VT_UI4 default=42 -> 1
+VariantToBooleanWithDefault: VT_I8 default=42 -> 1
+VariantToBooleanWithDefault: VT_UI8 default=42 -> 1
+VariantToBooleanWithDefault: VT_INT default=42 -> 1
+VariantToBooleanWithDefault: VT_UINT default=42 -> 1
+VariantToBooleanWithDefault: VT_LPSTR default=42 -> 42
+VariantToBooleanWithDefault: VT_LPWSTR default=42 -> 42
+VariantToBooleanWithDefault: VT_FILETIME default=42 -> 42
+VariantToBooleanWithDefault: VT_BLOB default=42 -> 42
+VariantToBooleanWithDefault: VT_I4|VT_VECTOR default=42 -> 42
+VariantToBooleanWithDefault: VT_LPWSTR|VT_VECTOR default=42 -> 42
+VariantToBooleanWithDefault: VT_I4|VT_BYREF default=42 -> 1
+VariantToBooleanWithDefault: VT_I4|VT_ARRAY default=42 -> 42
+VariantToBooleanWithDefault: VT_BOOL 1 default=42 -> 0
+VariantToBooleanWithDefault: VT_BOOL 2 default=42 -> 0
+VariantToBooleanWithDefault: VT_I4 32767 default=42 -> 1
+VariantToBooleanWithDefault: VT_I4 32768 default=42 -> 1
+VariantToBooleanWithDefault: VT_I4 -32768 default=42 -> 1
+VariantToBooleanWithDefault: VT_I4 -32769 default=42 -> 1
+VariantToBooleanWithDefault: VT_I4 70000 default=42 -> 1
+VariantToBooleanWithDefault: VT_I4 -1 default=42 -> 1
+VariantToBooleanWithDefault: VT_I4 2147483647 default=42 -> 1
+VariantToBooleanWithDefault: VT_I4 -2147483648 default=42 -> 1
+VariantToBooleanWithDefault: VT_I8 2147483648 default=42 -> 1
+VariantToBooleanWithDefault: VT_I8 -2147483649 default=42 -> 1
+VariantToBooleanWithDefault: VT_I8 9223372036854775807 default=42 -> 1
+VariantToBooleanWithDefault: VT_UI8 18446744073709551615 default=42 -> 1
+VariantToBooleanWithDefault: VT_R8 2.5 default=42 -> 1
+VariantToBooleanWithDefault: VT_R8 2.7 default=42 -> 1
+VariantToBooleanWithDefault: VT_R8 -2.5 default=42 -> 1
+VariantToBooleanWithDefault: VT_R8 -0.4 default=42 -> 1
+VariantToBooleanWithDefault: VT_R8 40000 default=42 -> 1
+VariantToBooleanWithDefault: VT_R8 1e10 default=42 -> 1
+VariantToBooleanWithDefault: VT_R8 -1e10 default=42 -> 1
+VariantToBooleanWithDefault: VT_R8 1e19 default=42 -> 1
+VariantToBooleanWithDefault: VT_BSTR 123 default=42 -> 1
+VariantToBooleanWithDefault: VT_BSTR -7 default=42 -> 1
+VariantToBooleanWithDefault: VT_BSTR 0x10 default=42 -> 42
+VariantToBooleanWithDefault: VT_BSTR 1e3 default=42 -> 1
+VariantToBooleanWithDefault: VT_BSTR 2.5 default=42 -> 1
+VariantToBooleanWithDefault: VT_BSTR ' 12 ' default=42 -> 1
+VariantToBooleanWithDefault: VT_BSTR abc default=42 -> 42
+VariantToBooleanWithDefault: VT_BSTR empty default=42 -> 42
+VariantToBooleanWithDefault: VT_BSTR true default=42 -> 1
+VariantToBooleanWithDefault: VT_BSTR 9999999999 default=42 -> 1
+VariantToBooleanWithDefault: VT_BSTR 2000-01-01 default=42 -> 42
+VariantToBooleanWithDefault: VT_BSTR 1/1/2000 12:00 default=42 -> 42
+VariantToBooleanWithDefault: VT_EMPTY default=0 -> 0
+VariantToBooleanWithDefault: VT_I4 123 default=0 -> 1
+VariantToBooleanWithDefault: VT_BSTR abc default=0 -> 0
+VariantToBooleanWithDefault: VT_EMPTY default=-1 -> -1
+VariantToBooleanWithDefault: VT_I4 123 default=-1 -> 1
+VariantToBooleanWithDefault: VT_BSTR abc default=-1 -> -1
+VariantToBooleanWithDefault: VT_EMPTY default=1000000 -> 1000000
+VariantToBooleanWithDefault: VT_I4 123 default=1000000 -> 1
+VariantToBooleanWithDefault: VT_BSTR abc default=1000000 -> 1000000
+VariantToDoubleWithDefault: VT_EMPTY default=-7.25 -> -7.25
+VariantToDoubleWithDefault: VT_NULL default=-7.25 -> 0
+VariantToDoubleWithDefault: VT_I2 default=-7.25 -> 123
+VariantToDoubleWithDefault: VT_I4 default=-7.25 -> 123
+VariantToDoubleWithDefault: VT_R4 default=-7.25 -> 123.5
+VariantToDoubleWithDefault: VT_R8 default=-7.25 -> 123.5
+VariantToDoubleWithDefault: VT_CY default=-7.25 -> -7.25
+VariantToDoubleWithDefault: VT_DATE default=-7.25 -> -7.25
+VariantToDoubleWithDefault: VT_BSTR default=-7.25 -> 123
+VariantToDoubleWithDefault: VT_ERROR default=-7.25 -> -7.25
+VariantToDoubleWithDefault: VT_BOOL default=-7.25 -> -1
+VariantToDoubleWithDefault: VT_DECIMAL default=-7.25 -> -7.25
+VariantToDoubleWithDefault: VT_I1 default=-7.25 -> 12
+VariantToDoubleWithDefault: VT_UI1 default=-7.25 -> 123
+VariantToDoubleWithDefault: VT_UI2 default=-7.25 -> 123
+VariantToDoubleWithDefault: VT_UI4 default=-7.25 -> 123
+VariantToDoubleWithDefault: VT_I8 default=-7.25 -> 123
+VariantToDoubleWithDefault: VT_UI8 default=-7.25 -> 123
+VariantToDoubleWithDefault: VT_INT default=-7.25 -> 123
+VariantToDoubleWithDefault: VT_UINT default=-7.25 -> 123
+VariantToDoubleWithDefault: VT_LPSTR default=-7.25 -> -7.25
+VariantToDoubleWithDefault: VT_LPWSTR default=-7.25 -> -7.25
+VariantToDoubleWithDefault: VT_FILETIME default=-7.25 -> -7.25
+VariantToDoubleWithDefault: VT_BLOB default=-7.25 -> -7.25
+VariantToDoubleWithDefault: VT_I4|VT_VECTOR default=-7.25 -> -7.25
+VariantToDoubleWithDefault: VT_LPWSTR|VT_VECTOR default=-7.25 -> -7.25
+VariantToDoubleWithDefault: VT_I4|VT_BYREF default=-7.25 -> 123
+VariantToDoubleWithDefault: VT_I4|VT_ARRAY default=-7.25 -> -7.25
+VariantToDoubleWithDefault: VT_BOOL 1 default=-7.25 -> 1
+VariantToDoubleWithDefault: VT_BOOL 2 default=-7.25 -> 2
+VariantToDoubleWithDefault: VT_I4 32767 default=-7.25 -> 32767
+VariantToDoubleWithDefault: VT_I4 32768 default=-7.25 -> 32768
+VariantToDoubleWithDefault: VT_I4 -32768 default=-7.25 -> -32768
+VariantToDoubleWithDefault: VT_I4 -32769 default=-7.25 -> -32769
+VariantToDoubleWithDefault: VT_I4 70000 default=-7.25 -> 70000
+VariantToDoubleWithDefault: VT_I4 -1 default=-7.25 -> -1
+VariantToDoubleWithDefault: VT_I4 2147483647 default=-7.25 -> 2147483647
+VariantToDoubleWithDefault: VT_I4 -2147483648 default=-7.25 -> -2147483648
+VariantToDoubleWithDefault: VT_I8 2147483648 default=-7.25 -> 2147483648
+VariantToDoubleWithDefault: VT_I8 -2147483649 default=-7.25 -> -2147483649
+VariantToDoubleWithDefault: VT_I8 9223372036854775807 default=-7.25 -> 9.223372037e+18
+VariantToDoubleWithDefault: VT_UI8 18446744073709551615 default=-7.25 -> 1.844674407e+19
+VariantToDoubleWithDefault: VT_R8 2.5 default=-7.25 -> 2.5
+VariantToDoubleWithDefault: VT_R8 2.7 default=-7.25 -> 2.7
+VariantToDoubleWithDefault: VT_R8 -2.5 default=-7.25 -> -2.5
+VariantToDoubleWithDefault: VT_R8 -0.4 default=-7.25 -> -0.4
+VariantToDoubleWithDefault: VT_R8 40000 default=-7.25 -> 40000
+VariantToDoubleWithDefault: VT_R8 1e10 default=-7.25 -> 1e+10
+VariantToDoubleWithDefault: VT_R8 -1e10 default=-7.25 -> -1e+10
+VariantToDoubleWithDefault: VT_R8 1e19 default=-7.25 -> 1e+19
+VariantToDoubleWithDefault: VT_BSTR 123 default=-7.25 -> 123
+VariantToDoubleWithDefault: VT_BSTR -7 default=-7.25 -> -7
+VariantToDoubleWithDefault: VT_BSTR 0x10 default=-7.25 -> 16
+VariantToDoubleWithDefault: VT_BSTR 1e3 default=-7.25 -> 1000
+VariantToDoubleWithDefault: VT_BSTR 2.5 default=-7.25 -> 2.5
+VariantToDoubleWithDefault: VT_BSTR ' 12 ' default=-7.25 -> -7.25
+VariantToDoubleWithDefault: VT_BSTR abc default=-7.25 -> -7.25
+VariantToDoubleWithDefault: VT_BSTR empty default=-7.25 -> 0
+VariantToDoubleWithDefault: VT_BSTR true default=-7.25 -> -7.25
+VariantToDoubleWithDefault: VT_BSTR 9999999999 default=-7.25 -> 9999999999
+VariantToDoubleWithDefault: VT_BSTR 2000-01-01 default=-7.25 -> -7.25
+VariantToDoubleWithDefault: VT_BSTR 1/1/2000 12:00 default=-7.25 -> -7.25
+VariantToDoubleWithDefault: VT_EMPTY default=0 -> 0
+VariantToDoubleWithDefault: VT_I4 123 default=0 -> 123
+VariantToDoubleWithDefault: VT_BSTR abc default=0 -> 0
+VariantToDoubleWithDefault: VT_EMPTY default=-1 -> -1
+VariantToDoubleWithDefault: VT_I4 123 default=-1 -> 123
+VariantToDoubleWithDefault: VT_BSTR abc default=-1 -> -1
+VariantToDoubleWithDefault: VT_EMPTY default=1000000 -> 1000000
+VariantToDoubleWithDefault: VT_I4 123 default=1000000 -> 123
+VariantToDoubleWithDefault: VT_BSTR abc default=1000000 -> 1000000
+VariantToInt16WithDefault: VT_EMPTY default=77 -> 77
+VariantToInt16WithDefault: VT_NULL default=77 -> 0
+VariantToInt16WithDefault: VT_I2 default=77 -> 123
+VariantToInt16WithDefault: VT_I4 default=77 -> 123
+VariantToInt16WithDefault: VT_R4 default=77 -> 124
+VariantToInt16WithDefault: VT_R8 default=77 -> 124
+VariantToInt16WithDefault: VT_CY default=77 -> 77
+VariantToInt16WithDefault: VT_DATE default=77 -> 77
+VariantToInt16WithDefault: VT_BSTR default=77 -> 123
+VariantToInt16WithDefault: VT_ERROR default=77 -> 77
+VariantToInt16WithDefault: VT_BOOL default=77 -> -1
+VariantToInt16WithDefault: VT_DECIMAL default=77 -> 77
+VariantToInt16WithDefault: VT_I1 default=77 -> 12
+VariantToInt16WithDefault: VT_UI1 default=77 -> 123
+VariantToInt16WithDefault: VT_UI2 default=77 -> 123
+VariantToInt16WithDefault: VT_UI4 default=77 -> 123
+VariantToInt16WithDefault: VT_I8 default=77 -> 123
+VariantToInt16WithDefault: VT_UI8 default=77 -> 123
+VariantToInt16WithDefault: VT_INT default=77 -> 123
+VariantToInt16WithDefault: VT_UINT default=77 -> 123
+VariantToInt16WithDefault: VT_LPSTR default=77 -> 77
+VariantToInt16WithDefault: VT_LPWSTR default=77 -> 77
+VariantToInt16WithDefault: VT_FILETIME default=77 -> 77
+VariantToInt16WithDefault: VT_BLOB default=77 -> 77
+VariantToInt16WithDefault: VT_I4|VT_VECTOR default=77 -> 77
+VariantToInt16WithDefault: VT_LPWSTR|VT_VECTOR default=77 -> 77
+VariantToInt16WithDefault: VT_I4|VT_BYREF default=77 -> 123
+VariantToInt16WithDefault: VT_I4|VT_ARRAY default=77 -> 77
+VariantToInt16WithDefault: VT_BOOL 1 default=77 -> 1
+VariantToInt16WithDefault: VT_BOOL 2 default=77 -> 2
+VariantToInt16WithDefault: VT_I4 32767 default=77 -> 32767
+VariantToInt16WithDefault: VT_I4 32768 default=77 -> 77
+VariantToInt16WithDefault: VT_I4 -32768 default=77 -> -32768
+VariantToInt16WithDefault: VT_I4 -32769 default=77 -> 77
+VariantToInt16WithDefault: VT_I4 70000 default=77 -> 77
+VariantToInt16WithDefault: VT_I4 -1 default=77 -> -1
+VariantToInt16WithDefault: VT_I4 2147483647 default=77 -> 77
+VariantToInt16WithDefault: VT_I4 -2147483648 default=77 -> 77
+VariantToInt16WithDefault: VT_I8 2147483648 default=77 -> 77
+VariantToInt16WithDefault: VT_I8 -2147483649 default=77 -> 77
+VariantToInt16WithDefault: VT_I8 9223372036854775807 default=77 -> 77
+VariantToInt16WithDefault: VT_UI8 18446744073709551615 default=77 -> 77
+VariantToInt16WithDefault: VT_R8 2.5 default=77 -> 2
+VariantToInt16WithDefault: VT_R8 2.7 default=77 -> 3
+VariantToInt16WithDefault: VT_R8 -2.5 default=77 -> -2
+VariantToInt16WithDefault: VT_R8 -0.4 default=77 -> 0
+VariantToInt16WithDefault: VT_R8 40000 default=77 -> 77
+VariantToInt16WithDefault: VT_R8 1e10 default=77 -> 77
+VariantToInt16WithDefault: VT_R8 -1e10 default=77 -> 77
+VariantToInt16WithDefault: VT_R8 1e19 default=77 -> 77
+VariantToInt16WithDefault: VT_BSTR 123 default=77 -> 123
+VariantToInt16WithDefault: VT_BSTR -7 default=77 -> -7
+VariantToInt16WithDefault: VT_BSTR 0x10 default=77 -> 16
+VariantToInt16WithDefault: VT_BSTR 1e3 default=77 -> 77
+VariantToInt16WithDefault: VT_BSTR 2.5 default=77 -> 77
+VariantToInt16WithDefault: VT_BSTR ' 12 ' default=77 -> 77
+VariantToInt16WithDefault: VT_BSTR abc default=77 -> 77
+VariantToInt16WithDefault: VT_BSTR empty default=77 -> 77
+VariantToInt16WithDefault: VT_BSTR true default=77 -> 77
+VariantToInt16WithDefault: VT_BSTR 9999999999 default=77 -> 77
+VariantToInt16WithDefault: VT_BSTR 2000-01-01 default=77 -> 77
+VariantToInt16WithDefault: VT_BSTR 1/1/2000 12:00 default=77 -> 77
+VariantToInt16WithDefault: VT_EMPTY default=0 -> 0
+VariantToInt16WithDefault: VT_I4 123 default=0 -> 123
+VariantToInt16WithDefault: VT_BSTR abc default=0 -> 0
+VariantToInt16WithDefault: VT_EMPTY default=-1 -> -1
+VariantToInt16WithDefault: VT_I4 123 default=-1 -> 123
+VariantToInt16WithDefault: VT_BSTR abc default=-1 -> -1
+VariantToInt16WithDefault: VT_EMPTY default=1000000 -> 16960
+VariantToInt16WithDefault: VT_I4 123 default=1000000 -> 123
+VariantToInt16WithDefault: VT_BSTR abc default=1000000 -> 16960
+VariantToInt32WithDefault: VT_EMPTY default=77 -> 77
+VariantToInt32WithDefault: VT_NULL default=77 -> 0
+VariantToInt32WithDefault: VT_I2 default=77 -> 123
+VariantToInt32WithDefault: VT_I4 default=77 -> 123
+VariantToInt32WithDefault: VT_R4 default=77 -> 124
+VariantToInt32WithDefault: VT_R8 default=77 -> 124
+VariantToInt32WithDefault: VT_CY default=77 -> 77
+VariantToInt32WithDefault: VT_DATE default=77 -> 77
+VariantToInt32WithDefault: VT_BSTR default=77 -> 123
+VariantToInt32WithDefault: VT_ERROR default=77 -> 77
+VariantToInt32WithDefault: VT_BOOL default=77 -> -1
+VariantToInt32WithDefault: VT_DECIMAL default=77 -> 77
+VariantToInt32WithDefault: VT_I1 default=77 -> 12
+VariantToInt32WithDefault: VT_UI1 default=77 -> 123
+VariantToInt32WithDefault: VT_UI2 default=77 -> 123
+VariantToInt32WithDefault: VT_UI4 default=77 -> 123
+VariantToInt32WithDefault: VT_I8 default=77 -> 123
+VariantToInt32WithDefault: VT_UI8 default=77 -> 123
+VariantToInt32WithDefault: VT_INT default=77 -> 123
+VariantToInt32WithDefault: VT_UINT default=77 -> 123
+VariantToInt32WithDefault: VT_LPSTR default=77 -> 77
+VariantToInt32WithDefault: VT_LPWSTR default=77 -> 77
+VariantToInt32WithDefault: VT_FILETIME default=77 -> 77
+VariantToInt32WithDefault: VT_BLOB default=77 -> 77
+VariantToInt32WithDefault: VT_I4|VT_VECTOR default=77 -> 77
+VariantToInt32WithDefault: VT_LPWSTR|VT_VECTOR default=77 -> 77
+VariantToInt32WithDefault: VT_I4|VT_BYREF default=77 -> 123
+VariantToInt32WithDefault: VT_I4|VT_ARRAY default=77 -> 77
+VariantToInt32WithDefault: VT_BOOL 1 default=77 -> 1
+VariantToInt32WithDefault: VT_BOOL 2 default=77 -> 2
+VariantToInt32WithDefault: VT_I4 32767 default=77 -> 32767
+VariantToInt32WithDefault: VT_I4 32768 default=77 -> 32768
+VariantToInt32WithDefault: VT_I4 -32768 default=77 -> -32768
+VariantToInt32WithDefault: VT_I4 -32769 default=77 -> -32769
+VariantToInt32WithDefault: VT_I4 70000 default=77 -> 70000
+VariantToInt32WithDefault: VT_I4 -1 default=77 -> -1
+VariantToInt32WithDefault: VT_I4 2147483647 default=77 -> 2147483647
+VariantToInt32WithDefault: VT_I4 -2147483648 default=77 -> -2147483648
+VariantToInt32WithDefault: VT_I8 2147483648 default=77 -> 77
+VariantToInt32WithDefault: VT_I8 -2147483649 default=77 -> 77
+VariantToInt32WithDefault: VT_I8 9223372036854775807 default=77 -> 77
+VariantToInt32WithDefault: VT_UI8 18446744073709551615 default=77 -> 77
+VariantToInt32WithDefault: VT_R8 2.5 default=77 -> 2
+VariantToInt32WithDefault: VT_R8 2.7 default=77 -> 3
+VariantToInt32WithDefault: VT_R8 -2.5 default=77 -> -2
+VariantToInt32WithDefault: VT_R8 -0.4 default=77 -> 0
+VariantToInt32WithDefault: VT_R8 40000 default=77 -> 40000
+VariantToInt32WithDefault: VT_R8 1e10 default=77 -> 77
+VariantToInt32WithDefault: VT_R8 -1e10 default=77 -> 77
+VariantToInt32WithDefault: VT_R8 1e19 default=77 -> 77
+VariantToInt32WithDefault: VT_BSTR 123 default=77 -> 123
+VariantToInt32WithDefault: VT_BSTR -7 default=77 -> -7
+VariantToInt32WithDefault: VT_BSTR 0x10 default=77 -> 16
+VariantToInt32WithDefault: VT_BSTR 1e3 default=77 -> 77
+VariantToInt32WithDefault: VT_BSTR 2.5 default=77 -> 77
+VariantToInt32WithDefault: VT_BSTR ' 12 ' default=77 -> 77
+VariantToInt32WithDefault: VT_BSTR abc default=77 -> 77
+VariantToInt32WithDefault: VT_BSTR empty default=77 -> 77
+VariantToInt32WithDefault: VT_BSTR true default=77 -> 77
+VariantToInt32WithDefault: VT_BSTR 9999999999 default=77 -> 77
+VariantToInt32WithDefault: VT_BSTR 2000-01-01 default=77 -> 77
+VariantToInt32WithDefault: VT_BSTR 1/1/2000 12:00 default=77 -> 77
+VariantToInt32WithDefault: VT_EMPTY default=0 -> 0
+VariantToInt32WithDefault: VT_I4 123 default=0 -> 123
+VariantToInt32WithDefault: VT_BSTR abc default=0 -> 0
+VariantToInt32WithDefault: VT_EMPTY default=-1 -> -1
+VariantToInt32WithDefault: VT_I4 123 default=-1 -> 123
+VariantToInt32WithDefault: VT_BSTR abc default=-1 -> -1
+VariantToInt32WithDefault: VT_EMPTY default=1000000 -> 1000000
+VariantToInt32WithDefault: VT_I4 123 default=1000000 -> 123
+VariantToInt32WithDefault: VT_BSTR abc default=1000000 -> 1000000
+VariantToInt64WithDefault: VT_EMPTY default=77 -> 77
+VariantToInt64WithDefault: VT_NULL default=77 -> 0
+VariantToInt64WithDefault: VT_I2 default=77 -> 123
+VariantToInt64WithDefault: VT_I4 default=77 -> 123
+VariantToInt64WithDefault: VT_R4 default=77 -> 124
+VariantToInt64WithDefault: VT_R8 default=77 -> 124
+VariantToInt64WithDefault: VT_CY default=77 -> 77
+VariantToInt64WithDefault: VT_DATE default=77 -> 77
+VariantToInt64WithDefault: VT_BSTR default=77 -> 123
+VariantToInt64WithDefault: VT_ERROR default=77 -> 77
+VariantToInt64WithDefault: VT_BOOL default=77 -> -1
+VariantToInt64WithDefault: VT_DECIMAL default=77 -> 77
+VariantToInt64WithDefault: VT_I1 default=77 -> 12
+VariantToInt64WithDefault: VT_UI1 default=77 -> 123
+VariantToInt64WithDefault: VT_UI2 default=77 -> 123
+VariantToInt64WithDefault: VT_UI4 default=77 -> 123
+VariantToInt64WithDefault: VT_I8 default=77 -> 123
+VariantToInt64WithDefault: VT_UI8 default=77 -> 123
+VariantToInt64WithDefault: VT_INT default=77 -> 123
+VariantToInt64WithDefault: VT_UINT default=77 -> 123
+VariantToInt64WithDefault: VT_LPSTR default=77 -> 77
+VariantToInt64WithDefault: VT_LPWSTR default=77 -> 77
+VariantToInt64WithDefault: VT_FILETIME default=77 -> 77
+VariantToInt64WithDefault: VT_BLOB default=77 -> 77
+VariantToInt64WithDefault: VT_I4|VT_VECTOR default=77 -> 77
+VariantToInt64WithDefault: VT_LPWSTR|VT_VECTOR default=77 -> 77
+VariantToInt64WithDefault: VT_I4|VT_BYREF default=77 -> 123
+VariantToInt64WithDefault: VT_I4|VT_ARRAY default=77 -> 77
+VariantToInt64WithDefault: VT_BOOL 1 default=77 -> 1
+VariantToInt64WithDefault: VT_BOOL 2 default=77 -> 2
+VariantToInt64WithDefault: VT_I4 32767 default=77 -> 32767
+VariantToInt64WithDefault: VT_I4 32768 default=77 -> 32768
+VariantToInt64WithDefault: VT_I4 -32768 default=77 -> -32768
+VariantToInt64WithDefault: VT_I4 -32769 default=77 -> -32769
+VariantToInt64WithDefault: VT_I4 70000 default=77 -> 70000
+VariantToInt64WithDefault: VT_I4 -1 default=77 -> -1
+VariantToInt64WithDefault: VT_I4 2147483647 default=77 -> 2147483647
+VariantToInt64WithDefault: VT_I4 -2147483648 default=77 -> -2147483648
+VariantToInt64WithDefault: VT_I8 2147483648 default=77 -> 2147483648
+VariantToInt64WithDefault: VT_I8 -2147483649 default=77 -> -2147483649
+VariantToInt64WithDefault: VT_I8 9223372036854775807 default=77 -> 9223372036854775807
+VariantToInt64WithDefault: VT_UI8 18446744073709551615 default=77 -> 77
+VariantToInt64WithDefault: VT_R8 2.5 default=77 -> 2
+VariantToInt64WithDefault: VT_R8 2.7 default=77 -> 3
+VariantToInt64WithDefault: VT_R8 -2.5 default=77 -> -2
+VariantToInt64WithDefault: VT_R8 -0.4 default=77 -> 0
+VariantToInt64WithDefault: VT_R8 40000 default=77 -> 40000
+VariantToInt64WithDefault: VT_R8 1e10 default=77 -> 10000000000
+VariantToInt64WithDefault: VT_R8 -1e10 default=77 -> -10000000000
+VariantToInt64WithDefault: VT_R8 1e19 default=77 -> 77
+VariantToInt64WithDefault: VT_BSTR 123 default=77 -> 123
+VariantToInt64WithDefault: VT_BSTR -7 default=77 -> -7
+VariantToInt64WithDefault: VT_BSTR 0x10 default=77 -> 16
+VariantToInt64WithDefault: VT_BSTR 1e3 default=77 -> 77
+VariantToInt64WithDefault: VT_BSTR 2.5 default=77 -> 77
+VariantToInt64WithDefault: VT_BSTR ' 12 ' default=77 -> 77
+VariantToInt64WithDefault: VT_BSTR abc default=77 -> 77
+VariantToInt64WithDefault: VT_BSTR empty default=77 -> 77
+VariantToInt64WithDefault: VT_BSTR true default=77 -> 77
+VariantToInt64WithDefault: VT_BSTR 9999999999 default=77 -> 9999999999
+VariantToInt64WithDefault: VT_BSTR 2000-01-01 default=77 -> 77
+VariantToInt64WithDefault: VT_BSTR 1/1/2000 12:00 default=77 -> 77
+VariantToInt64WithDefault: VT_EMPTY default=0 -> 0
+VariantToInt64WithDefault: VT_I4 123 default=0 -> 123
+VariantToInt64WithDefault: VT_BSTR abc default=0 -> 0
+VariantToInt64WithDefault: VT_EMPTY default=-1 -> -1
+VariantToInt64WithDefault: VT_I4 123 default=-1 -> 123
+VariantToInt64WithDefault: VT_BSTR abc default=-1 -> -1
+VariantToInt64WithDefault: VT_EMPTY default=1000000 -> 1000000
+VariantToInt64WithDefault: VT_I4 123 default=1000000 -> 123
+VariantToInt64WithDefault: VT_BSTR abc default=1000000 -> 1000000
+VariantToUInt16WithDefault: VT_EMPTY default=77 -> 77
+VariantToUInt16WithDefault: VT_NULL default=77 -> 0
+VariantToUInt16WithDefault: VT_I2 default=77 -> 123
+VariantToUInt16WithDefault: VT_I4 default=77 -> 123
+VariantToUInt16WithDefault: VT_R4 default=77 -> 124
+VariantToUInt16WithDefault: VT_R8 default=77 -> 124
+VariantToUInt16WithDefault: VT_CY default=77 -> 77
+VariantToUInt16WithDefault: VT_DATE default=77 -> 77
+VariantToUInt16WithDefault: VT_BSTR default=77 -> 123
+VariantToUInt16WithDefault: VT_ERROR default=77 -> 77
+VariantToUInt16WithDefault: VT_BOOL default=77 -> 65535
+VariantToUInt16WithDefault: VT_DECIMAL default=77 -> 77
+VariantToUInt16WithDefault: VT_I1 default=77 -> 12
+VariantToUInt16WithDefault: VT_UI1 default=77 -> 123
+VariantToUInt16WithDefault: VT_UI2 default=77 -> 123
+VariantToUInt16WithDefault: VT_UI4 default=77 -> 123
+VariantToUInt16WithDefault: VT_I8 default=77 -> 123
+VariantToUInt16WithDefault: VT_UI8 default=77 -> 123
+VariantToUInt16WithDefault: VT_INT default=77 -> 123
+VariantToUInt16WithDefault: VT_UINT default=77 -> 123
+VariantToUInt16WithDefault: VT_LPSTR default=77 -> 77
+VariantToUInt16WithDefault: VT_LPWSTR default=77 -> 77
+VariantToUInt16WithDefault: VT_FILETIME default=77 -> 77
+VariantToUInt16WithDefault: VT_BLOB default=77 -> 77
+VariantToUInt16WithDefault: VT_I4|VT_VECTOR default=77 -> 77
+VariantToUInt16WithDefault: VT_LPWSTR|VT_VECTOR default=77 -> 77
+VariantToUInt16WithDefault: VT_I4|VT_BYREF default=77 -> 123
+VariantToUInt16WithDefault: VT_I4|VT_ARRAY default=77 -> 77
+VariantToUInt16WithDefault: VT_BOOL 1 default=77 -> 1
+VariantToUInt16WithDefault: VT_BOOL 2 default=77 -> 2
+VariantToUInt16WithDefault: VT_I4 32767 default=77 -> 32767
+VariantToUInt16WithDefault: VT_I4 32768 default=77 -> 32768
+VariantToUInt16WithDefault: VT_I4 -32768 default=77 -> 77
+VariantToUInt16WithDefault: VT_I4 -32769 default=77 -> 77
+VariantToUInt16WithDefault: VT_I4 70000 default=77 -> 77
+VariantToUInt16WithDefault: VT_I4 -1 default=77 -> 77
+VariantToUInt16WithDefault: VT_I4 2147483647 default=77 -> 77
+VariantToUInt16WithDefault: VT_I4 -2147483648 default=77 -> 77
+VariantToUInt16WithDefault: VT_I8 2147483648 default=77 -> 77
+VariantToUInt16WithDefault: VT_I8 -2147483649 default=77 -> 77
+VariantToUInt16WithDefault: VT_I8 9223372036854775807 default=77 -> 77
+VariantToUInt16WithDefault: VT_UI8 18446744073709551615 default=77 -> 77
+VariantToUInt16WithDefault: VT_R8 2.5 default=77 -> 2
+VariantToUInt16WithDefault: VT_R8 2.7 default=77 -> 3
+VariantToUInt16WithDefault: VT_R8 -2.5 default=77 -> 77
+VariantToUInt16WithDefault: VT_R8 -0.4 default=77 -> 0
+VariantToUInt16WithDefault: VT_R8 40000 default=77 -> 40000
+VariantToUInt16WithDefault: VT_R8 1e10 default=77 -> 77
+VariantToUInt16WithDefault: VT_R8 -1e10 default=77 -> 77
+VariantToUInt16WithDefault: VT_R8 1e19 default=77 -> 77
+VariantToUInt16WithDefault: VT_BSTR 123 default=77 -> 123
+VariantToUInt16WithDefault: VT_BSTR -7 default=77 -> 77
+VariantToUInt16WithDefault: VT_BSTR 0x10 default=77 -> 16
+VariantToUInt16WithDefault: VT_BSTR 1e3 default=77 -> 77
+VariantToUInt16WithDefault: VT_BSTR 2.5 default=77 -> 77
+VariantToUInt16WithDefault: VT_BSTR ' 12 ' default=77 -> 77
+VariantToUInt16WithDefault: VT_BSTR abc default=77 -> 77
+VariantToUInt16WithDefault: VT_BSTR empty default=77 -> 77
+VariantToUInt16WithDefault: VT_BSTR true default=77 -> 77
+VariantToUInt16WithDefault: VT_BSTR 9999999999 default=77 -> 77
+VariantToUInt16WithDefault: VT_BSTR 2000-01-01 default=77 -> 77
+VariantToUInt16WithDefault: VT_BSTR 1/1/2000 12:00 default=77 -> 77
+VariantToUInt16WithDefault: VT_EMPTY default=0 -> 0
+VariantToUInt16WithDefault: VT_I4 123 default=0 -> 123
+VariantToUInt16WithDefault: VT_BSTR abc default=0 -> 0
+VariantToUInt16WithDefault: VT_EMPTY default=-1 -> 65535
+VariantToUInt16WithDefault: VT_I4 123 default=-1 -> 123
+VariantToUInt16WithDefault: VT_BSTR abc default=-1 -> 65535
+VariantToUInt16WithDefault: VT_EMPTY default=1000000 -> 16960
+VariantToUInt16WithDefault: VT_I4 123 default=1000000 -> 123
+VariantToUInt16WithDefault: VT_BSTR abc default=1000000 -> 16960
+VariantToUInt32WithDefault: VT_EMPTY default=77 -> 77
+VariantToUInt32WithDefault: VT_NULL default=77 -> 0
+VariantToUInt32WithDefault: VT_I2 default=77 -> 123
+VariantToUInt32WithDefault: VT_I4 default=77 -> 123
+VariantToUInt32WithDefault: VT_R4 default=77 -> 124
+VariantToUInt32WithDefault: VT_R8 default=77 -> 124
+VariantToUInt32WithDefault: VT_CY default=77 -> 77
+VariantToUInt32WithDefault: VT_DATE default=77 -> 77
+VariantToUInt32WithDefault: VT_BSTR default=77 -> 123
+VariantToUInt32WithDefault: VT_ERROR default=77 -> 77
+VariantToUInt32WithDefault: VT_BOOL default=77 -> 4294967295
+VariantToUInt32WithDefault: VT_DECIMAL default=77 -> 77
+VariantToUInt32WithDefault: VT_I1 default=77 -> 12
+VariantToUInt32WithDefault: VT_UI1 default=77 -> 123
+VariantToUInt32WithDefault: VT_UI2 default=77 -> 123
+VariantToUInt32WithDefault: VT_UI4 default=77 -> 123
+VariantToUInt32WithDefault: VT_I8 default=77 -> 123
+VariantToUInt32WithDefault: VT_UI8 default=77 -> 123
+VariantToUInt32WithDefault: VT_INT default=77 -> 123
+VariantToUInt32WithDefault: VT_UINT default=77 -> 123
+VariantToUInt32WithDefault: VT_LPSTR default=77 -> 77
+VariantToUInt32WithDefault: VT_LPWSTR default=77 -> 77
+VariantToUInt32WithDefault: VT_FILETIME default=77 -> 77
+VariantToUInt32WithDefault: VT_BLOB default=77 -> 77
+VariantToUInt32WithDefault: VT_I4|VT_VECTOR default=77 -> 77
+VariantToUInt32WithDefault: VT_LPWSTR|VT_VECTOR default=77 -> 77
+VariantToUInt32WithDefault: VT_I4|VT_BYREF default=77 -> 123
+VariantToUInt32WithDefault: VT_I4|VT_ARRAY default=77 -> 77
+VariantToUInt32WithDefault: VT_BOOL 1 default=77 -> 1
+VariantToUInt32WithDefault: VT_BOOL 2 default=77 -> 2
+VariantToUInt32WithDefault: VT_I4 32767 default=77 -> 32767
+VariantToUInt32WithDefault: VT_I4 32768 default=77 -> 32768
+VariantToUInt32WithDefault: VT_I4 -32768 default=77 -> 77
+VariantToUInt32WithDefault: VT_I4 -32769 default=77 -> 77
+VariantToUInt32WithDefault: VT_I4 70000 default=77 -> 70000
+VariantToUInt32WithDefault: VT_I4 -1 default=77 -> 77
+VariantToUInt32WithDefault: VT_I4 2147483647 default=77 -> 2147483647
+VariantToUInt32WithDefault: VT_I4 -2147483648 default=77 -> 77
+VariantToUInt32WithDefault: VT_I8 2147483648 default=77 -> 2147483648
+VariantToUInt32WithDefault: VT_I8 -2147483649 default=77 -> 77
+VariantToUInt32WithDefault: VT_I8 9223372036854775807 default=77 -> 77
+VariantToUInt32WithDefault: VT_UI8 18446744073709551615 default=77 -> 77
+VariantToUInt32WithDefault: VT_R8 2.5 default=77 -> 2
+VariantToUInt32WithDefault: VT_R8 2.7 default=77 -> 3
+VariantToUInt32WithDefault: VT_R8 -2.5 default=77 -> 77
+VariantToUInt32WithDefault: VT_R8 -0.4 default=77 -> 0
+VariantToUInt32WithDefault: VT_R8 40000 default=77 -> 40000
+VariantToUInt32WithDefault: VT_R8 1e10 default=77 -> 77
+VariantToUInt32WithDefault: VT_R8 -1e10 default=77 -> 77
+VariantToUInt32WithDefault: VT_R8 1e19 default=77 -> 77
+VariantToUInt32WithDefault: VT_BSTR 123 default=77 -> 123
+VariantToUInt32WithDefault: VT_BSTR -7 default=77 -> 77
+VariantToUInt32WithDefault: VT_BSTR 0x10 default=77 -> 16
+VariantToUInt32WithDefault: VT_BSTR 1e3 default=77 -> 77
+VariantToUInt32WithDefault: VT_BSTR 2.5 default=77 -> 77
+VariantToUInt32WithDefault: VT_BSTR ' 12 ' default=77 -> 77
+VariantToUInt32WithDefault: VT_BSTR abc default=77 -> 77
+VariantToUInt32WithDefault: VT_BSTR empty default=77 -> 77
+VariantToUInt32WithDefault: VT_BSTR true default=77 -> 77
+VariantToUInt32WithDefault: VT_BSTR 9999999999 default=77 -> 77
+VariantToUInt32WithDefault: VT_BSTR 2000-01-01 default=77 -> 77
+VariantToUInt32WithDefault: VT_BSTR 1/1/2000 12:00 default=77 -> 77
+VariantToUInt32WithDefault: VT_EMPTY default=0 -> 0
+VariantToUInt32WithDefault: VT_I4 123 default=0 -> 123
+VariantToUInt32WithDefault: VT_BSTR abc default=0 -> 0
+VariantToUInt32WithDefault: VT_EMPTY default=-1 -> 4294967295
+VariantToUInt32WithDefault: VT_I4 123 default=-1 -> 123
+VariantToUInt32WithDefault: VT_BSTR abc default=-1 -> 4294967295
+VariantToUInt32WithDefault: VT_EMPTY default=1000000 -> 1000000
+VariantToUInt32WithDefault: VT_I4 123 default=1000000 -> 123
+VariantToUInt32WithDefault: VT_BSTR abc default=1000000 -> 1000000
+VariantToUInt64WithDefault: VT_EMPTY default=77 -> 77
+VariantToUInt64WithDefault: VT_NULL default=77 -> 0
+VariantToUInt64WithDefault: VT_I2 default=77 -> 123
+VariantToUInt64WithDefault: VT_I4 default=77 -> 123
+VariantToUInt64WithDefault: VT_R4 default=77 -> 124
+VariantToUInt64WithDefault: VT_R8 default=77 -> 124
+VariantToUInt64WithDefault: VT_CY default=77 -> 77
+VariantToUInt64WithDefault: VT_DATE default=77 -> 77
+VariantToUInt64WithDefault: VT_BSTR default=77 -> 123
+VariantToUInt64WithDefault: VT_ERROR default=77 -> 77
+VariantToUInt64WithDefault: VT_BOOL default=77 -> 18446744073709551615
+VariantToUInt64WithDefault: VT_DECIMAL default=77 -> 77
+VariantToUInt64WithDefault: VT_I1 default=77 -> 12
+VariantToUInt64WithDefault: VT_UI1 default=77 -> 123
+VariantToUInt64WithDefault: VT_UI2 default=77 -> 123
+VariantToUInt64WithDefault: VT_UI4 default=77 -> 123
+VariantToUInt64WithDefault: VT_I8 default=77 -> 123
+VariantToUInt64WithDefault: VT_UI8 default=77 -> 123
+VariantToUInt64WithDefault: VT_INT default=77 -> 123
+VariantToUInt64WithDefault: VT_UINT default=77 -> 123
+VariantToUInt64WithDefault: VT_LPSTR default=77 -> 77
+VariantToUInt64WithDefault: VT_LPWSTR default=77 -> 77
+VariantToUInt64WithDefault: VT_FILETIME default=77 -> 77
+VariantToUInt64WithDefault: VT_BLOB default=77 -> 77
+VariantToUInt64WithDefault: VT_I4|VT_VECTOR default=77 -> 77
+VariantToUInt64WithDefault: VT_LPWSTR|VT_VECTOR default=77 -> 77
+VariantToUInt64WithDefault: VT_I4|VT_BYREF default=77 -> 123
+VariantToUInt64WithDefault: VT_I4|VT_ARRAY default=77 -> 77
+VariantToUInt64WithDefault: VT_BOOL 1 default=77 -> 1
+VariantToUInt64WithDefault: VT_BOOL 2 default=77 -> 2
+VariantToUInt64WithDefault: VT_I4 32767 default=77 -> 32767
+VariantToUInt64WithDefault: VT_I4 32768 default=77 -> 32768
+VariantToUInt64WithDefault: VT_I4 -32768 default=77 -> 77
+VariantToUInt64WithDefault: VT_I4 -32769 default=77 -> 77
+VariantToUInt64WithDefault: VT_I4 70000 default=77 -> 70000
+VariantToUInt64WithDefault: VT_I4 -1 default=77 -> 77
+VariantToUInt64WithDefault: VT_I4 2147483647 default=77 -> 2147483647
+VariantToUInt64WithDefault: VT_I4 -2147483648 default=77 -> 77
+VariantToUInt64WithDefault: VT_I8 2147483648 default=77 -> 2147483648
+VariantToUInt64WithDefault: VT_I8 -2147483649 default=77 -> 77
+VariantToUInt64WithDefault: VT_I8 9223372036854775807 default=77 -> 9223372036854775807
+VariantToUInt64WithDefault: VT_UI8 18446744073709551615 default=77 -> 18446744073709551615
+VariantToUInt64WithDefault: VT_R8 2.5 default=77 -> 2
+VariantToUInt64WithDefault: VT_R8 2.7 default=77 -> 3
+VariantToUInt64WithDefault: VT_R8 -2.5 default=77 -> 77
+VariantToUInt64WithDefault: VT_R8 -0.4 default=77 -> 0
+VariantToUInt64WithDefault: VT_R8 40000 default=77 -> 40000
+VariantToUInt64WithDefault: VT_R8 1e10 default=77 -> 10000000000
+VariantToUInt64WithDefault: VT_R8 -1e10 default=77 -> 77
+VariantToUInt64WithDefault: VT_R8 1e19 default=77 -> 10000000000000000000
+VariantToUInt64WithDefault: VT_BSTR 123 default=77 -> 123
+VariantToUInt64WithDefault: VT_BSTR -7 default=77 -> 77
+VariantToUInt64WithDefault: VT_BSTR 0x10 default=77 -> 16
+VariantToUInt64WithDefault: VT_BSTR 1e3 default=77 -> 77
+VariantToUInt64WithDefault: VT_BSTR 2.5 default=77 -> 77
+VariantToUInt64WithDefault: VT_BSTR ' 12 ' default=77 -> 77
+VariantToUInt64WithDefault: VT_BSTR abc default=77 -> 77
+VariantToUInt64WithDefault: VT_BSTR empty default=77 -> 77
+VariantToUInt64WithDefault: VT_BSTR true default=77 -> 77
+VariantToUInt64WithDefault: VT_BSTR 9999999999 default=77 -> 9999999999
+VariantToUInt64WithDefault: VT_BSTR 2000-01-01 default=77 -> 77
+VariantToUInt64WithDefault: VT_BSTR 1/1/2000 12:00 default=77 -> 77
+VariantToUInt64WithDefault: VT_EMPTY default=0 -> 0
+VariantToUInt64WithDefault: VT_I4 123 default=0 -> 123
+VariantToUInt64WithDefault: VT_BSTR abc default=0 -> 0
+VariantToUInt64WithDefault: VT_EMPTY default=-1 -> 18446744073709551615
+VariantToUInt64WithDefault: VT_I4 123 default=-1 -> 123
+VariantToUInt64WithDefault: VT_BSTR abc default=-1 -> 18446744073709551615
+VariantToUInt64WithDefault: VT_EMPTY default=1000000 -> 1000000
+VariantToUInt64WithDefault: VT_I4 123 default=1000000 -> 123
+VariantToUInt64WithDefault: VT_BSTR abc default=1000000 -> 1000000

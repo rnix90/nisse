@@ -1,0 +1,291 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: propsys: PSGetPropertyValue, PSSetPropertyValue, PSGetPropertyDescriptionByName and more known properties.
+
+27 more properties have a name and a type, and the short names of older programs are understood. A property that is not in the list is still not found, and nothing formats values for display yet.
+
+Test: probes/gaps/r3_psfmt.c, probes/gaps/r3_psfmt_b.c, with the answers of Windows.
+---
+diff --git a/dlls/propsys/propsys.spec b/dlls/propsys/propsys.spec
+index ff47b5c..a901d6d 100644
+--- a/dlls/propsys/propsys.spec
++++ b/dlls/propsys/propsys.spec
+@@ -80,17 +80,17 @@
+ @ stdcall PSGetNameFromPropertyKey(ptr ptr)
+ @ stub PSGetNamedPropertyFromPropertyStorage
+ @ stdcall PSGetPropertyDescription(ptr ptr ptr)
+-@ stub PSGetPropertyDescriptionByName
++@ stdcall PSGetPropertyDescriptionByName(wstr ptr ptr)
+ @ stdcall PSGetPropertyDescriptionListFromString(wstr ptr ptr)
+ @ stub PSGetPropertyFromPropertyStorage
+ @ stdcall PSGetPropertyKeyFromName(wstr ptr)
+ @ stdcall PSGetPropertySystem(ptr ptr)
+-@ stub PSGetPropertyValue
++@ stdcall PSGetPropertyValue(ptr ptr ptr)
+ @ stub PSLookupPropertyHandlerCLSID
+ @ stdcall PSPropertyKeyFromString(wstr ptr)
+ @ stdcall PSRefreshPropertySchema()
+ @ stdcall PSRegisterPropertySchema(wstr)
+-@ stub PSSetPropertyValue
++@ stdcall PSSetPropertyValue(ptr ptr ptr)
+ @ stdcall PSStringFromPropertyKey(ptr ptr long)
+ @ stdcall PSUnregisterPropertySchema(wstr)
+ @ stdcall PropVariantChangeType(ptr ptr long long)
+diff --git a/dlls/propsys/propsys_main.c b/dlls/propsys/propsys_main.c
+index 49130be..e4775ff 100644
+--- a/dlls/propsys/propsys_main.c
++++ b/dlls/propsys/propsys_main.c
+@@ -302,6 +302,47 @@ HRESULT WINAPI PSGetPropertyDescription(REFPROPERTYKEY propkey, REFIID riid, voi
+     return hr;
+ }
+ 
++HRESULT WINAPI PSGetPropertyValue(IPropertyStore *store, IPropertyDescription *desc, PROPVARIANT *propvar)
++{
++    PROPERTYKEY key;
++    HRESULT hr;
++
++    TRACE("%p, %p, %p\n", store, desc, propvar);
++
++    hr = IPropertyDescription_GetPropertyKey(desc, &key);
++    if (FAILED(hr))
++        return hr;
++    return IPropertyStore_GetValue(store, &key, propvar);
++}
++
++HRESULT WINAPI PSSetPropertyValue(IPropertyStore *store, IPropertyDescription *desc, REFPROPVARIANT propvar)
++{
++    PROPERTYKEY key;
++    HRESULT hr;
++
++    TRACE("%p, %p, %p\n", store, desc, propvar);
++
++    hr = IPropertyDescription_GetPropertyKey(desc, &key);
++    if (FAILED(hr))
++        return hr;
++    return IPropertyStore_SetValue(store, &key, propvar);
++}
++
++HRESULT WINAPI PSGetPropertyDescriptionByName(LPCWSTR canonical_name, REFIID riid, void **ppv)
++{
++    HRESULT hr;
++    IPropertySystem *system;
++
++    TRACE("%s, %s, %p\n", debugstr_w(canonical_name), debugstr_guid(riid), ppv);
++    hr = IPropertySystem_QueryInterface(&propsys, &IID_IPropertySystem, (void **)&system);
++    if (SUCCEEDED(hr))
++    {
++        hr = IPropertySystem_GetPropertyDescriptionByName(system, canonical_name, riid, ppv);
++        IPropertySystem_Release(system);
++    }
++    return hr;
++}
++
+ HRESULT WINAPI PSGetPropertyDescriptionListFromString(LPCWSTR proplist, REFIID riid, void **ppv)
+ {
+     FIXME("%s, %p, %p\n", debugstr_w(proplist), riid, ppv);
+@@ -314,6 +355,7 @@ HRESULT WINAPI PSGetNameFromPropertyKey(REFPROPERTYKEY key, LPWSTR *name)
+     IPropertySystem *system;
+ 
+     TRACE("(%s, %p)\n", debugstr_propkey(key), name);
++    *name = NULL;
+     hr = IPropertySystem_QueryInterface(&propsys, &IID_IPropertySystem, (void **)&system);
+     if (SUCCEEDED(hr))
+     {
+@@ -865,6 +907,33 @@ static struct system_property_description system_properties[] =
+     {L"System.Devices.AepService.ProtocolId", &PKEY_Devices_AepService_ProtocolId, VT_CLSID},
+     {L"System.Devices.ModelName", &PKEY_Devices_ModelName, VT_LPWSTR},
+     {L"System.Devices.Manufacturer", &PKEY_Devices_Manufacturer, VT_LPWSTR},
++    {L"System.Title", &PKEY_Title, VT_LPWSTR},
++    {L"System.Subject", &PKEY_Subject, VT_LPWSTR},
++    {L"System.Author", &PKEY_Author, VT_VECTOR | VT_LPWSTR},
++    {L"System.Keywords", &PKEY_Keywords, VT_VECTOR | VT_LPWSTR},
++    {L"System.Comment", &PKEY_Comment, VT_LPWSTR},
++    {L"System.Document.Template", &PKEY_Document_Template, VT_LPWSTR},
++    {L"System.Document.LastAuthor", &PKEY_Document_LastAuthor, VT_LPWSTR},
++    {L"System.Document.RevisionNumber", &PKEY_Document_RevisionNumber, VT_LPWSTR},
++    {L"System.Document.TotalEditingTime", &PKEY_Document_TotalEditingTime, VT_UI8},
++    {L"System.Document.DatePrinted", &PKEY_Document_DatePrinted, VT_FILETIME},
++    {L"System.Document.DateCreated", &PKEY_Document_DateCreated, VT_FILETIME},
++    {L"System.Document.DateSaved", &PKEY_Document_DateSaved, VT_FILETIME},
++    {L"System.Document.PageCount", &PKEY_Document_PageCount, VT_I4},
++    {L"System.Document.WordCount", &PKEY_Document_WordCount, VT_I4},
++    {L"System.Document.CharacterCount", &PKEY_Document_CharacterCount, VT_I4},
++    {L"System.Thumbnail", &PKEY_Thumbnail, VT_CF},
++    {L"System.ApplicationName", &PKEY_ApplicationName, VT_LPWSTR},
++    {L"System.Document.Security", &PKEY_Document_Security, VT_I4},
++    {L"System.HighKeywords", &PKEY_HighKeywords, VT_VECTOR | VT_LPWSTR},
++    {L"System.LowKeywords", &PKEY_LowKeywords, VT_VECTOR | VT_LPWSTR},
++    {L"System.MediumKeywords", &PKEY_MediumKeywords, VT_VECTOR | VT_LPWSTR},
++    {L"System.ThumbnailStream", &PKEY_ThumbnailStream, VT_STREAM},
++    {L"System.Size", &PKEY_Size, VT_UI8},
++    {L"System.Rating", &PKEY_Rating, VT_UI4},
++    {L"System.DateModified", &PKEY_DateModified, VT_FILETIME},
++    {L"System.Music.Genre", &PKEY_Music_Genre, VT_VECTOR | VT_LPWSTR},
++    {L"System.Photo.ISOSpeed", &PKEY_Photo_ISOSpeed, VT_UI2},
+ };
+ 
+ static HRESULT propdesc_from_system_property( const struct system_property_description *desc, IPropertyDescription **out )
+@@ -892,10 +961,149 @@ static HRESULT propdesc_from_system_property( const struct system_property_descr
+     return S_OK;
+ }
+ 
++/* Legacy property names that PSGetPropertyDescriptionByName accepts, with the canonical name each one maps to */
++static const struct
++{
++    const WCHAR *legacy_name;
++    const WCHAR *canonical_name;
++} legacy_property_names[] =
++{
++    { L"Access", L"System.DateAccessed" },
++    { L"Album", L"System.Music.AlbumTitle" },
++    { L"AllocSize", L"System.FileAllocationSize" },
++    { L"Aperture", L"System.Photo.Aperture" },
++    { L"Artist", L"System.Music.Artist" },
++    { L"Attrib", L"System.FileAttributes" },
++    { L"Attributes", L"System.FileAttributes" },
++    { L"AttributesDescription", L"System.FileAttributesDisplay" },
++    { L"Audio Format", L"System.Audio.Format" },
++    { L"Audio Sample Size", L"System.Audio.SampleSize" },
++    { L"BitDepth", L"System.Image.BitDepth" },
++    { L"Bitrate", L"System.Audio.EncodingBitrate" },
++    { L"CameraModel", L"System.Photo.CameraModel" },
++    { L"Capacity", L"System.Capacity" },
++    { L"Channels", L"System.Audio.ChannelCount" },
++    { L"ColorSpace", L"System.Image.ColorSpace" },
++    { L"Company", L"System.Company" },
++    { L"Compression", L"System.Video.Compression" },
++    { L"Copyright", L"System.Copyright" },
++    { L"Create", L"System.DateCreated" },
++    { L"CSCStatus", L"System.OfflineStatus" },
++    { L"Data Rate", L"System.Video.EncodingBitrate" },
++    { L"DateDeleted", L"System.Recycle.DateDeleted" },
++    { L"DeletedFrom", L"System.Recycle.DeletedFrom" },
++    { L"Dimensions", L"System.Image.Dimensions" },
++    { L"Directory", L"System.ItemFolderNameDisplay" },
++    { L"Distance", L"System.Photo.SubjectDistance" },
++    { L"DocAppName", L"System.ApplicationName" },
++    { L"DocAuthor", L"System.Author" },
++    { L"DocByteCount", L"System.Document.ByteCount" },
++    { L"DocCategory", L"System.Category" },
++    { L"DocCharCount", L"System.Document.CharacterCount" },
++    { L"DocComments", L"System.Comment" },
++    { L"DocCompany", L"System.Company" },
++    { L"DocCreatedTm", L"System.Document.DateCreated" },
++    { L"DocEditTime", L"System.Document.TotalEditingTime" },
++    { L"DocHiddenCount", L"System.Document.HiddenSlideCount" },
++    { L"DocKeywords", L"System.Keywords" },
++    { L"DocLastAuthor", L"System.Document.LastAuthor" },
++    { L"DocLastPrinted", L"System.Document.DatePrinted" },
++    { L"DocLastSavedTm", L"System.Document.DateSaved" },
++    { L"DocLineCount", L"System.Document.LineCount" },
++    { L"DocManager", L"System.Document.Manager" },
++    { L"DocNoteCount", L"System.Document.NoteCount" },
++    { L"DocPageCount", L"System.Document.PageCount" },
++    { L"DocParaCount", L"System.Document.ParagraphCount" },
++    { L"DocPresentationTarget", L"System.Document.PresentationFormat" },
++    { L"DocRevNumber", L"System.Document.RevisionNumber" },
++    { L"DocSlideCount", L"System.Document.SlideCount" },
++    { L"DocSubject", L"System.Subject" },
++    { L"DocTemplate", L"System.Document.Template" },
++    { L"DocTitle", L"System.Title" },
++    { L"DocWordCount", L"System.Document.WordCount" },
++    { L"DRM Description", L"System.DRM.Description" },
++    { L"Duration", L"System.Media.Duration" },
++    { L"EquipMake", L"System.Photo.CameraManufacturer" },
++    { L"ExposureBias", L"System.Photo.ExposureBias" },
++    { L"ExposureProg", L"System.Photo.ExposureProgram" },
++    { L"ExposureTime", L"System.Photo.ExposureTime" },
++    { L"FaxCallerID", L"System.Fax.CallerID" },
++    { L"FaxCSID", L"System.Fax.CSID" },
++    { L"FaxRecipientName", L"System.Fax.RecipientName" },
++    { L"FaxRecipientNumber", L"System.Fax.RecipientNumber" },
++    { L"FaxRouting", L"System.Fax.Routing" },
++    { L"FaxSenderName", L"System.Fax.SenderName" },
++    { L"FaxTime", L"System.Fax.Time" },
++    { L"FaxTSID", L"System.Fax.TSID" },
++    { L"FileDescription", L"System.FileDescription" },
++    { L"FileSystem", L"System.Volume.FileSystem" },
++    { L"FileType", L"System.Image.FileType" },
++    { L"FileVersion", L"System.FileVersion" },
++    { L"Flash", L"System.Photo.Flash" },
++    { L"FlashEnergy", L"System.Photo.FlashEnergy" },
++    { L"FNumber", L"System.Photo.FNumber" },
++    { L"FocalLength", L"System.Photo.FocalLength" },
++    { L"Frame Rate", L"System.Video.FrameRate" },
++    { L"FrameCount", L"System.Media.FrameCount" },
++    { L"FreeSpace", L"System.FreeSpace" },
++    { L"Genre", L"System.Music.Genre" },
++    { L"ImageX", L"System.Image.HorizontalSize" },
++    { L"ImageY", L"System.Image.VerticalSize" },
++    { L"ISOSpeed", L"System.Photo.ISOSpeed" },
++    { L"LightSource", L"System.Photo.LightSource" },
++    { L"LinksUpToDate", L"System.Document.LinksDirty" },
++    { L"LinkTarget", L"System.Link.TargetParsingPath" },
++    { L"Lyrics", L"System.Music.Lyrics" },
++    { L"Manager", L"System.Document.Manager" },
++    { L"MeteringMode", L"System.Photo.MeteringMode" },
++    { L"MMClipCount", L"System.Document.MultimediaClipCount" },
++    { L"Name", L"System.ItemNameDisplay" },
++    { L"Owner", L"System.FileOwner" },
++    { L"Play Count", L"System.DRM.PlayCount" },
++    { L"Play Expires", L"System.DRM.DatePlayExpires" },
++    { L"Play Starts", L"System.DRM.DatePlayStarts" },
++    { L"PresentationTarget", L"System.Document.PresentationFormat" },
++    { L"ProductName", L"System.Software.ProductName" },
++    { L"ProductVersion", L"System.Software.ProductVersion" },
++    { L"Project", L"System.Media.Project" },
++    { L"Protected", L"System.DRM.IsProtected" },
++    { L"Rank", L"System.Search.Rank" },
++    { L"Rating", L"System.Rating" },
++    { L"ResolutionX", L"System.Image.HorizontalResolution" },
++    { L"ResolutionY", L"System.Image.VerticalResolution" },
++    { L"Sample Rate", L"System.Audio.SampleRate" },
++    { L"Scale", L"System.Document.Scale" },
++    { L"ShutterSpeed", L"System.Photo.ShutterSpeed" },
++    { L"Size", L"System.Size" },
++    { L"Software", L"System.SoftwareUsed" },
++    { L"Status", L"System.Media.Status" },
++    { L"Stream Name", L"System.Video.StreamName" },
++    { L"SyncCopyIn", L"System.Sync.CopyIn" },
++    { L"Track", L"System.Music.TrackNumber" },
++    { L"Type", L"System.ItemTypeText" },
++    { L"Video Sample Size", L"System.Video.SampleSize" },
++    { L"WhenTaken", L"System.Photo.DateTaken" },
++    { L"Write", L"System.DateModified" },
++    { L"Year", L"System.Media.Year" },
++};
++
+ static HRESULT propdesc_get_by_name( const WCHAR *name, IPropertyDescription **desc )
+ {
+     SIZE_T i;
+ 
++    if (!name)
++        return E_INVALIDARG;
++
++    /* A legacy name is looked up as its canonical name; the first row wins */
++    for (i = 0; i < ARRAY_SIZE( legacy_property_names ); i++)
++    {
++        if (!wcscmp( name, legacy_property_names[i].legacy_name ))
++        {
++            name = legacy_property_names[i].canonical_name;
++            break;
++        }
++    }
++
+     for (i = 0; i < ARRAY_SIZE( system_properties ); i++)
+     {
+         if (!wcscmp( name, system_properties[i].canonical_name ))
+diff --git a/include/propsys.idl b/include/propsys.idl
+index 1cfcaf3..72aea0c 100644
+--- a/include/propsys.idl
++++ b/include/propsys.idl
+@@ -813,7 +813,10 @@ cpp_quote("PSSTDAPI PSGetPropertyKeyFromName(PCWSTR,PROPERTYKEY *);")
+ cpp_quote("PSSTDAPI PSGetNameFromPropertyKey(REFPROPERTYKEY,LPWSTR *);")
+ cpp_quote("PSSTDAPI PSPropertyKeyFromString(LPCWSTR,PROPERTYKEY*);")
+ cpp_quote("PSSTDAPI PSGetPropertyDescription(REFPROPERTYKEY,REFIID,void **);")
++cpp_quote("PSSTDAPI PSGetPropertyDescriptionByName(LPCWSTR,REFIID,void **);")
+ cpp_quote("PSSTDAPI PSGetPropertyDescriptionListFromString(LPCWSTR,REFIID,void **);")
++cpp_quote("PSSTDAPI PSGetPropertyValue(IPropertyStore *,IPropertyDescription *,PROPVARIANT *);")
++cpp_quote("PSSTDAPI PSSetPropertyValue(IPropertyStore *,IPropertyDescription *,REFPROPVARIANT);")
+ cpp_quote("PSSTDAPI PSRefreshPropertySchema(void);")
+ cpp_quote("PSSTDAPI PSRegisterPropertySchema(LPCWSTR);")
+ cpp_quote("PSSTDAPI PSUnregisterPropertySchema(LPCWSTR);")

@@ -1,0 +1,446 @@
+WSDXMLCreateContext: NULL out -> E_POINTER
+WSDXMLCreateContext: -> S_OK, out set
+WSDXMLCreateContext: QueryInterface IUnknown -> S_OK, out set
+WSDXMLCreateContext: QueryInterface IWSDXMLContext -> S_OK, out set
+WSDXMLCreateContext: QueryInterface IWSDAddress -> E_NOINTERFACE, out NULL
+WSDXMLCreateContext: QueryInterface bogus IID -> E_NOINTERFACE, out NULL
+WSDXMLCreateContext: AddRef -> 2
+WSDXMLCreateContext: Release -> 1
+WSDXMLCreateContext: AddNamespace urn:test prefix t -> S_OK, out set
+WSDXMLCreateContext: AddNamespace same uri again -> S_OK, out set
+WSDXMLCreateContext: AddNamespace urn:test2 prefix NULL -> E_INVALIDARG, out untouched
+WSDXMLCreateContext: AddNamespace empty uri -> S_OK, out set
+WSDXMLCreateContext: AddNamespace NULL uri -> E_INVALIDARG, out untouched
+WSDXMLCreateContext: AddNameToNamespace urn:test Name1 -> S_OK, out set
+WSDXMLCreateContext: AddNameToNamespace same name again -> S_OK, out set
+WSDXMLCreateContext: AddNameToNamespace empty name -> S_OK, out set
+WSDXMLCreateContext: AddNameToNamespace NULL uri -> E_INVALIDARG, out untouched
+WSDXMLCreateContext: AddNameToNamespace NULL name -> E_INVALIDARG, out untouched
+WSDXMLCreateContext: SetNamespaces NULL list count 0 -> E_INVALIDARG
+WSDXMLCreateContext: SetNamespaces list count 0 -> E_INVALIDARG
+WSDXMLCreateContext: SetTypes NULL list count 0 -> E_INVALIDARG
+WSDXMLCreateContext: SetTypes list count 0 layer 1 -> S_OK
+WSDXMLCreateContext: final Release -> 0
+WSDCreateUdpAddress: NULL out -> E_POINTER
+WSDCreateUdpAddress: -> S_OK, out set
+WSDCreateUdpAddress: QueryInterface IUnknown -> S_OK, out set
+WSDCreateUdpAddress: QueryInterface IWSDAddress -> S_OK, out set
+WSDCreateUdpAddress: QueryInterface IWSDTransportAddress -> S_OK, out set
+WSDCreateUdpAddress: QueryInterface IWSDUdpAddress -> S_OK, out set
+WSDCreateUdpAddress: QueryInterface IWSDMessageParameters -> E_NOINTERFACE, out NULL
+WSDCreateUdpAddress: QueryInterface IWSDXMLContext -> E_NOINTERFACE, out NULL
+WSDCreateUdpAddress: QueryInterface bogus IID -> E_NOINTERFACE, out NULL
+WSDCreateUdpAddress: AddRef -> 2
+WSDCreateUdpAddress: Release -> 1
+WSDCreateUdpAddress: GetPort default -> S_OK, port 0
+WSDCreateUdpAddress: GetTransportAddress default -> S_OK, NULL
+WSDCreateUdpAddress: GetTransportAddressEx safe default -> S_OK, NULL
+WSDCreateUdpAddress: GetTransportAddressEx unsafe default -> S_OK, NULL
+WSDCreateUdpAddress: GetSockaddr default -> E_FAIL, family 0
+WSDCreateUdpAddress: GetExclusive default -> S_OK
+WSDCreateUdpAddress: GetMessageType default -> S_OK, value 0
+WSDCreateUdpAddress: GetTTL default -> S_OK, ttl 1
+WSDCreateUdpAddress: GetAlias default -> S_OK, alias zero
+WSDCreateUdpAddress: SetPort 0 -> S_OK, GetPort -> S_OK, port 0
+WSDCreateUdpAddress: SetPort 1 -> S_OK, GetPort -> S_OK, port 1
+WSDCreateUdpAddress: SetPort 80 -> S_OK, GetPort -> S_OK, port 80
+WSDCreateUdpAddress: SetPort 3702 -> S_OK, GetPort -> S_OK, port 3702
+WSDCreateUdpAddress: SetPort 5357 -> S_OK, GetPort -> S_OK, port 5357
+WSDCreateUdpAddress: SetPort 65535 -> S_OK, GetPort -> S_OK, port 65535
+WSDCreateUdpAddress: SetTransportAddress NULL -> E_INVALIDARG
+WSDCreateUdpAddress: SetTransportAddress "" -> S_OK, GetTransportAddress -> S_OK, ""
+WSDCreateUdpAddress: SetTransportAddress "192.168.1.10" -> S_OK, GetTransportAddress -> S_OK, "192.168.1.10"
+WSDCreateUdpAddress: SetTransportAddress "fe80::1" -> S_OK, GetTransportAddress -> S_OK, "fe80::1"
+WSDCreateUdpAddress: SetTransportAddress "host name" -> 0x80072AF9, GetTransportAddress -> S_OK, NULL
+WSDCreateUdpAddress: SetTransportAddress "[::1]" -> S_OK, GetTransportAddress -> S_OK, "[::1]"
+WSDCreateUdpAddress: GetTransportAddressEx safe after percent -> S_OK, NULL
+WSDCreateUdpAddress: GetTransportAddressEx unsafe after percent -> S_OK, NULL
+WSDCreateUdpAddress: SetExclusive TRUE -> S_OK, GetExclusive -> S_OK
+WSDCreateUdpAddress: SetExclusive FALSE -> S_OK, GetExclusive -> S_FALSE
+WSDCreateUdpAddress: SetMessageType 0 -> S_OK, GetMessageType -> S_OK, value 0
+WSDCreateUdpAddress: SetMessageType 1 -> S_OK, GetMessageType -> S_OK, value 1
+WSDCreateUdpAddress: SetMessageType 2 -> S_OK, GetMessageType -> S_OK, value 2
+WSDCreateUdpAddress: SetMessageType 3 -> S_OK, GetMessageType -> S_OK, value 3
+WSDCreateUdpAddress: SetMessageType 0xFFFFFFFF -> S_OK
+WSDCreateUdpAddress: SetTTL 0 -> S_OK, GetTTL -> S_OK, ttl 0
+WSDCreateUdpAddress: SetTTL 1 -> S_OK, GetTTL -> S_OK, ttl 1
+WSDCreateUdpAddress: SetTTL 2 -> S_OK, GetTTL -> S_OK, ttl 2
+WSDCreateUdpAddress: SetTTL 64 -> S_OK, GetTTL -> S_OK, ttl 64
+WSDCreateUdpAddress: SetTTL 255 -> S_OK, GetTTL -> S_OK, ttl 255
+WSDCreateUdpAddress: SetTTL 256 -> E_INVALIDARG, GetTTL -> S_OK, ttl 255
+WSDCreateUdpAddress: SetTTL 4294967295 -> E_INVALIDARG, GetTTL -> S_OK, ttl 255
+WSDCreateUdpAddress: SetAlias NULL -> S_OK
+WSDCreateUdpAddress: SetAlias test guid -> S_OK, GetAlias -> S_OK, same as set
+WSDCreateUdpAddress: SetSockaddr NULL -> E_INVALIDARG
+WSDCreateUdpAddress: SetSockaddr IPv4 127.0.0.1:3702 -> S_OK
+WSDCreateUdpAddress: GetSockaddr -> S_OK, family 2, port 3702, address 127.0.0.1
+WSDCreateUdpAddress: SetSockaddr IPv6 family only -> S_OK
+WSDCreateUdpAddress: GetSockaddr after IPv6 -> S_OK, family 23
+WSDCreateUdpAddress: Serialize 64 unsafe -> S_OK, "soap.udp://[::]:65535"
+WSDCreateUdpAddress: Serialize 64 safe -> S_OK, "soap.udp://[::]:65535"
+WSDCreateUdpAddress: Serialize size 1 -> 0x8007007A, ""
+WSDCreateUdpAddress: Serialize size 0 -> E_INVALIDARG, ""
+WSDCreateUdpAddress: Serialize NULL buffer size 0 -> E_INVALIDARG
+WSDCreateUdpAddress: Deserialize NULL -> E_INVALIDARG
+WSDCreateUdpAddress: Deserialize empty -> E_INVALIDARG
+WSDCreateUdpAddress: Deserialize 10.0.0.7 -> E_INVALIDARG, transport NULL, port 65535
+WSDCreateUdpAddress: final Release -> 0
+WSDCreateHttpAddress: NULL out -> E_POINTER
+WSDCreateHttpAddress: -> S_OK, out set
+WSDCreateHttpAddress: QueryInterface IUnknown -> S_OK, out set
+WSDCreateHttpAddress: QueryInterface IWSDAddress -> S_OK, out set
+WSDCreateHttpAddress: QueryInterface IWSDTransportAddress -> S_OK, out set
+WSDCreateHttpAddress: QueryInterface IWSDUdpAddress -> E_NOINTERFACE, out NULL
+WSDCreateHttpAddress: QueryInterface IWSDMessageParameters -> E_NOINTERFACE, out NULL
+WSDCreateHttpAddress: QueryInterface bogus IID -> E_NOINTERFACE, out NULL
+WSDCreateHttpAddress: AddRef -> 2
+WSDCreateHttpAddress: Release -> 1
+WSDCreateHttpAddress: GetPort default -> S_OK, port 0
+WSDCreateHttpAddress: GetTransportAddress default -> S_FALSE, NULL
+WSDCreateHttpAddress: SetPort 0 -> S_OK, GetPort -> S_OK, port 0
+WSDCreateHttpAddress: SetPort 80 -> S_OK, GetPort -> S_OK, port 80
+WSDCreateHttpAddress: SetPort 443 -> S_OK, GetPort -> S_OK, port 443
+WSDCreateHttpAddress: SetPort 5357 -> S_OK, GetPort -> S_OK, port 5357
+WSDCreateHttpAddress: SetPort 65535 -> S_OK, GetPort -> S_OK, port 65535
+WSDCreateHttpAddress: SetTransportAddress NULL -> S_OK
+WSDCreateHttpAddress: SetTransportAddress "example.local" -> S_OK, GetTransportAddress -> S_OK, "example.local"
+WSDCreateHttpAddress: SetTransportAddress "127.0.0.1" -> S_OK, GetTransportAddress -> S_OK, "127.0.0.1"
+WSDCreateHttpAddress: SetTransportAddress "[fe80::1]" -> S_OK, GetTransportAddress -> S_OK, "fe80::1"
+WSDCreateHttpAddress: Serialize 128 unsafe -> S_OK, "http://[fe80::1]"
+WSDCreateHttpAddress: Serialize 128 safe -> S_OK, "http://[fe80::1]"
+WSDCreateHttpAddress: Serialize size 4 -> 0x8007007A, "htt"
+WSDCreateHttpAddress: Deserialize NULL -> E_POINTER
+WSDCreateHttpAddress: Deserialize "http://127.0.0.1:5357/device" -> S_OK, GetPort -> S_OK, port 5357, GetTransportAddress -> S_OK, "127.0.0.1"
+WSDCreateHttpAddress: Deserialize "" -> 0x80072EE6, GetPort -> S_OK, port 5357, GetTransportAddress -> S_FALSE, NULL
+WSDCreateHttpAddress: Deserialize "10.0.0.9" -> 0x80072EE6, GetPort -> S_OK, port 5357, GetTransportAddress -> S_FALSE, NULL
+WSDCreateHttpAddress: final Release -> 0
+WSDCreateUdpMessageParameters: NULL out -> E_POINTER
+WSDCreateUdpMessageParameters: -> S_OK, out set
+WSDCreateUdpMessageParameters: QueryInterface IUnknown -> S_OK, out set
+WSDCreateUdpMessageParameters: QueryInterface IWSDMessageParameters -> S_OK, out set
+WSDCreateUdpMessageParameters: QueryInterface IWSDUdpMessageParameters -> S_OK, out set
+WSDCreateUdpMessageParameters: QueryInterface IWSDUdpAddress -> E_NOINTERFACE, out NULL
+WSDCreateUdpMessageParameters: QueryInterface IWSDXMLContext -> E_NOINTERFACE, out NULL
+WSDCreateUdpMessageParameters: QueryInterface bogus IID -> E_NOINTERFACE, out NULL
+WSDCreateUdpMessageParameters: AddRef -> 2
+WSDCreateUdpMessageParameters: Release -> 1
+WSDCreateUdpMessageParameters: GetRetransmitParams default -> S_OK, fields 0 1 50 250 450
+WSDCreateUdpMessageParameters: SetRetransmitParams NULL -> E_INVALIDARG
+WSDCreateUdpMessageParameters: base 0 1 50 250 450 -> set S_OK, get S_OK, fields 0 1 50 250 450
+WSDCreateUdpMessageParameters: base with field 0 = 7777 -> set S_OK, get S_OK, fields 7777 1 50 250 450
+WSDCreateUdpMessageParameters: base with field 1 = 7777 -> set S_OK, get S_OK, fields 0 7777 50 250 450
+WSDCreateUdpMessageParameters: base with field 2 = 7777 -> set S_OK, get S_OK, fields 0 1 7777 250 450
+WSDCreateUdpMessageParameters: base with field 3 = 7777 -> set S_OK, get S_OK, fields 0 1 50 7777 450
+WSDCreateUdpMessageParameters: base with field 4 = 7777 -> set S_OK, get S_OK, fields 0 1 50 250 7777
+WSDCreateUdpMessageParameters: all zero -> set S_OK, get S_OK, fields 0 0 0 0 0
+WSDCreateUdpMessageParameters: all five -> set S_OK, get S_OK, fields 5 5 5 5 5
+WSDCreateUdpMessageParameters: min above max -> set S_OK, get S_OK, fields 0 1 500 100 50
+WSDCreateUdpMessageParameters: all ones -> set S_OK, get S_OK, fields 4294967295 4294967295 4294967295 4294967295 4294967295
+WSDCreateUdpMessageParameters: GetLocalAddress default -> 0x80004004, out untouched
+WSDCreateUdpMessageParameters: GetRemoteAddress default -> 0x80004004, out untouched
+WSDCreateUdpMessageParameters: GetLowerParameters default -> E_NOTIMPL, out untouched
+WSDCreateUdpMessageParameters: SetLocalAddress NULL -> S_OK
+WSDCreateUdpMessageParameters: SetRemoteAddress NULL -> S_OK
+WSDCreateUdpMessageParameters: SetLocalAddress udp -> S_OK, GetLocalAddress -> S_OK, out set, same object yes
+WSDCreateUdpMessageParameters: local address refcount after set and AddRef -> 3
+WSDCreateUdpMessageParameters: local address refcount after our two Releases -> 1
+WSDCreateUdpMessageParameters: SetRemoteAddress udp -> S_OK, GetRemoteAddress -> S_OK, out set, same object yes
+WSDCreateUdpMessageParameters: remote address refcount after set and AddRef -> 3
+WSDCreateUdpMessageParameters: remote address refcount after our two Releases -> 1
+WSDCreateUdpMessageParameters: final Release -> 0
+WSDCreateHttpMessageParameters: NULL out -> E_POINTER
+WSDCreateHttpMessageParameters: -> S_OK, out set
+WSDCreateHttpMessageParameters: QueryInterface IUnknown -> S_OK, out set
+WSDCreateHttpMessageParameters: QueryInterface IWSDMessageParameters -> S_OK, out set
+WSDCreateHttpMessageParameters: QueryInterface IWSDUdpMessageParameters -> E_NOINTERFACE, out NULL
+WSDCreateHttpMessageParameters: QueryInterface IWSDUdpAddress -> E_NOINTERFACE, out NULL
+WSDCreateHttpMessageParameters: QueryInterface bogus IID -> E_NOINTERFACE, out NULL
+WSDCreateHttpMessageParameters: GetLocalAddress default -> E_FAIL, out untouched
+WSDCreateHttpMessageParameters: GetRemoteAddress default -> E_FAIL, out untouched
+WSDCreateHttpMessageParameters: GetLowerParameters default -> E_NOTIMPL, out untouched
+WSDCreateHttpMessageParameters: SetLocalAddress NULL -> S_OK
+WSDCreateHttpMessageParameters: SetLocalAddress udp -> S_OK, GetLocalAddress -> S_OK, out set, same object yes
+WSDCreateHttpMessageParameters: final Release -> 0
+WSDCreateUdpTransport: NULL out -> E_POINTER
+WSDCreateUdpTransport: -> S_OK, out set
+WSDCreateUdpTransport: QueryInterface IUnknown -> S_OK, out set
+WSDCreateUdpTransport: QueryInterface bogus IID -> E_NOINTERFACE, out NULL
+WSDCreateUdpTransport: Release -> 0
+WSDSetConfigurationOption: option 1, value 65536, size 4 -> S_OK
+WSDSetConfigurationOption: option 2, value 65536, size 4 -> S_OK
+WSDSetConfigurationOption: option 1, value 0, size 4 -> E_INVALIDARG, Get -> S_OK, value 65536
+WSDSetConfigurationOption: option 1, value 1, size 4 -> E_INVALIDARG, Get -> S_OK, value 65536
+WSDSetConfigurationOption: option 1, value 32767, size 4 -> E_INVALIDARG, Get -> S_OK, value 65536
+WSDSetConfigurationOption: option 1, value 32768, size 4 -> E_INVALIDARG, Get -> S_OK, value 65536
+WSDSetConfigurationOption: option 1, value 32769, size 4 -> E_INVALIDARG, Get -> S_OK, value 65536
+WSDSetConfigurationOption: option 1, value 65536, size 4 -> S_OK, Get -> S_OK, value 65536
+WSDSetConfigurationOption: option 1, value 1048575, size 4 -> S_OK, Get -> S_OK, value 1048575
+WSDSetConfigurationOption: option 1, value 1048576, size 4 -> S_OK, Get -> S_OK, value 1048576
+WSDSetConfigurationOption: option 1, value 1048577, size 4 -> E_INVALIDARG, Get -> S_OK, value 1048576
+WSDSetConfigurationOption: option 1, value 4294967295, size 4 -> E_INVALIDARG, Get -> S_OK, value 1048576
+WSDSetConfigurationOption: option 1, value 40000, size 0 -> E_INVALIDARG
+WSDSetConfigurationOption: option 1, value 40000, size 1 -> E_INVALIDARG
+WSDSetConfigurationOption: option 1, value 40000, size 2 -> E_INVALIDARG
+WSDSetConfigurationOption: option 1, value 40000, size 3 -> E_INVALIDARG
+WSDSetConfigurationOption: option 1, value 40000, size 4 -> E_INVALIDARG
+WSDSetConfigurationOption: option 1, value 40000, size 5 -> E_INVALIDARG
+WSDSetConfigurationOption: option 1, value 40000, size 8 -> E_INVALIDARG
+WSDSetConfigurationOption: option 1, value 40000, size 4 (reset) -> E_INVALIDARG
+WSDSetConfigurationOption: option 1, NULL value, size 4 -> E_INVALIDARG
+WSDSetConfigurationOption: option 1, value 40000, size 0 -> E_INVALIDARG
+WSDGetConfigurationOption: option 1, size 4 -> S_OK, value 1048576
+WSDGetConfigurationOption: option 2, size 4 -> S_OK, value 65536
+WSDGetConfigurationOption: option 3, size 4 -> S_OK, value not shown
+WSDGetConfigurationOption: option 1, size 0 -> E_POINTER, out untouched
+WSDGetConfigurationOption: option 1, size 1 -> E_INVALIDARG, out untouched
+WSDGetConfigurationOption: option 1, size 2 -> E_INVALIDARG, out untouched
+WSDGetConfigurationOption: option 1, size 3 -> E_INVALIDARG, out untouched
+WSDGetConfigurationOption: option 1, size 4 -> S_OK, out written, value 1048576
+WSDGetConfigurationOption: option 1, size 5 -> E_INVALIDARG, out untouched
+WSDGetConfigurationOption: option 1, size 8 -> E_INVALIDARG, out untouched
+WSDGetConfigurationOption: option 1, NULL buffer, size 4 -> E_POINTER
+WSDGetConfigurationOption: option 1, NULL buffer, size 0 -> E_POINTER
+WSDGetConfigurationOption: option 0x12345, size 4 -> E_INVALIDARG
+WSDGenerateFault: Sender/Sub1 -> S_OK, out set
+WSDGenerateFault: fields code set, reason set, node NULL, role NULL, detail NULL
+WSDGenerateFault: code "VersionMismatch" -> S_OK, out set
+WSDGenerateFault: code "MustUnderstand" -> S_OK, out set
+WSDGenerateFault: code "DataEncodingUnknown" -> S_OK, out set
+WSDGenerateFault: code "Sender" -> S_OK, out set
+WSDGenerateFault: code "Receiver" -> S_OK, out set
+WSDGenerateFault: code "NotAKnownCode" -> S_OK, out set
+WSDGenerateFault: code "" -> S_OK, out set
+WSDGenerateFault: code NULL -> E_INVALIDARG, out untouched
+WSDGenerateFault: reason NULL -> E_INVALIDARG, out untouched
+WSDGenerateFault: reason empty -> S_OK, out set
+WSDGenerateFault: fields code set, reason set, node NULL, role NULL, detail NULL
+WSDGenerateFault: detail NULL -> S_OK, out set
+WSDGenerateFault: fields code set, reason set, node NULL, role NULL, detail NULL
+WSDGenerateFault: detail empty -> S_OK, out set
+WSDGenerateFault: context NULL -> E_INVALIDARG, out untouched
+WSDGenerateFault: out pointer NULL -> E_POINTER
+WSDGenerateFaultEx: Sender/Sub1 reason en-US -> S_OK, out set
+WSDGenerateFaultEx: fields code set, reason set, node NULL, role NULL, detail NULL
+WSDGenerateFaultEx: Sender/Sub1 two reasons -> S_OK, out set
+WSDGenerateFaultEx: fields code set, reason set, node NULL, role NULL, detail NULL
+WSDGenerateFaultEx: code VersionMismatch -> S_OK, out set
+WSDGenerateFaultEx: code MustUnderstand -> S_OK, out set
+WSDGenerateFaultEx: code DataEncodingUnknown -> S_OK, out set
+WSDGenerateFaultEx: code Sender -> S_OK, out set
+WSDGenerateFaultEx: code Receiver -> S_OK, out set
+WSDGenerateFaultEx: code Sub1 -> S_OK, out set
+WSDGenerateFaultEx: detail NULL -> S_OK, out set
+WSDGenerateFaultEx: fields code set, reason set, node NULL, role NULL, detail NULL
+WSDGenerateFaultEx: detail empty -> S_OK, out set
+WSDGenerateFaultEx: reasons NULL -> E_INVALIDARG, out untouched
+WSDGenerateFaultEx: code NULL -> E_INVALIDARG, out untouched
+WSDGenerateFaultEx: out pointer NULL -> E_INVALIDARG
+WSDUriEncode: abc cch 3 -> S_OK, out "abc", cchOut 3
+WSDUriEncode: abc cch 2 -> S_OK, out "ab", cchOut 2
+WSDUriEncode: abc cch 0 -> E_INVALIDARG, out untouched, cchOut untouched
+WSDUriEncode: NULL source cch 3 -> E_INVALIDARG, out untouched, cchOut untouched
+WSDUriEncode: abc cch 3 without cchOut -> S_OK, out "abc"
+WSDUriEncode: space cch 1 -> S_OK, out "%20", cchOut 3
+WSDUriEncode: a b cch 3 -> S_OK, out "a%20b", cchOut 5
+WSDUriEncode: a b cch 1 -> S_OK, out "a", cchOut 1
+WSDUriEncode: percent cch 1 -> S_OK, out "%25", cchOut 3
+WSDUriEncode: reserved set -> S_OK, out "a/b?c=d&e#f;g:h@i+j,k$l", cchOut 23
+WSDUriEncode: e-acute U+00E9 -> S_OK, out "%C3%A9", cchOut 6
+WSDUriEncode: euro U+20AC -> S_OK, out "%E2%82%AC", cchOut 9
+WSDUriEncode: lone surrogate U+D800 -> S_OK, out "%EF%BF%BD", cchOut 9
+WSDUriEncode: surrogate pair U+1F600 -> S_OK, out "%F0%9F%98%80", cchOut 12
+WSDUriEncode: 8192 chars -> E_FAIL, out untouched, cchOut untouched
+WSDUriEncode: 8193 chars -> E_FAIL, out untouched, cchOut untouched
+WSDUriEncode: destOut NULL -> E_POINTER
+WSDUriEncode: char 0x01 -> S_OK, out "%01", cchOut 3
+WSDUriEncode: char 0x02 -> S_OK, out "%02", cchOut 3
+WSDUriEncode: char 0x03 -> S_OK, out "%03", cchOut 3
+WSDUriEncode: char 0x04 -> S_OK, out "%04", cchOut 3
+WSDUriEncode: char 0x05 -> S_OK, out "%05", cchOut 3
+WSDUriEncode: char 0x06 -> S_OK, out "%06", cchOut 3
+WSDUriEncode: char 0x07 -> S_OK, out "%07", cchOut 3
+WSDUriEncode: char 0x08 -> S_OK, out "%08", cchOut 3
+WSDUriEncode: char 0x09 -> S_OK, out "%09", cchOut 3
+WSDUriEncode: char 0x0A -> S_OK, out "%0A", cchOut 3
+WSDUriEncode: char 0x0B -> S_OK, out "%0B", cchOut 3
+WSDUriEncode: char 0x0C -> S_OK, out "%0C", cchOut 3
+WSDUriEncode: char 0x0D -> S_OK, out "%0D", cchOut 3
+WSDUriEncode: char 0x0E -> S_OK, out "%0E", cchOut 3
+WSDUriEncode: char 0x0F -> S_OK, out "%0F", cchOut 3
+WSDUriEncode: char 0x10 -> S_OK, out "%10", cchOut 3
+WSDUriEncode: char 0x11 -> S_OK, out "%11", cchOut 3
+WSDUriEncode: char 0x12 -> S_OK, out "%12", cchOut 3
+WSDUriEncode: char 0x13 -> S_OK, out "%13", cchOut 3
+WSDUriEncode: char 0x14 -> S_OK, out "%14", cchOut 3
+WSDUriEncode: char 0x15 -> S_OK, out "%15", cchOut 3
+WSDUriEncode: char 0x16 -> S_OK, out "%16", cchOut 3
+WSDUriEncode: char 0x17 -> S_OK, out "%17", cchOut 3
+WSDUriEncode: char 0x18 -> S_OK, out "%18", cchOut 3
+WSDUriEncode: char 0x19 -> S_OK, out "%19", cchOut 3
+WSDUriEncode: char 0x1A -> S_OK, out "%1A", cchOut 3
+WSDUriEncode: char 0x1B -> S_OK, out "%1B", cchOut 3
+WSDUriEncode: char 0x1C -> S_OK, out "%1C", cchOut 3
+WSDUriEncode: char 0x1D -> S_OK, out "%1D", cchOut 3
+WSDUriEncode: char 0x1E -> S_OK, out "%1E", cchOut 3
+WSDUriEncode: char 0x1F -> S_OK, out "%1F", cchOut 3
+WSDUriEncode: char 0x20 -> S_OK, out "%20", cchOut 3
+WSDUriEncode: char 0x22 -> S_OK, out "%22", cchOut 3
+WSDUriEncode: char 0x25 -> S_OK, out "%25", cchOut 3
+WSDUriEncode: char 0x3C -> S_OK, out "%3C", cchOut 3
+WSDUriEncode: char 0x3E -> S_OK, out "%3E", cchOut 3
+WSDUriEncode: char 0x5C -> S_OK, out "%5C", cchOut 3
+WSDUriEncode: char 0x5E -> S_OK, out "%5E", cchOut 3
+WSDUriEncode: char 0x60 -> S_OK, out "%60", cchOut 3
+WSDUriEncode: char 0x7B -> S_OK, out "%7B", cchOut 3
+WSDUriEncode: char 0x7C -> S_OK, out "%7C", cchOut 3
+WSDUriEncode: char 0x7D -> S_OK, out "%7D", cchOut 3
+WSDUriEncode: char 0x7F -> S_OK, out "%7F", cchOut 3
+WSDUriEncode: U+0080..U+FFFF (not surrogates) matching UTF-8 %XX: 63360, other: 0
+WSDUriEncode: U+D800..U+DFFF single surrogates: S_OK 2048, other codes 0
+WSDUriDecode: %20 cch 3 -> S_OK, out " ", cchOut 1
+WSDUriDecode: %41%42 cch 6 -> S_OK, out "AB", cchOut 2
+WSDUriDecode: abc cch 3 -> S_OK, out "abc", cchOut 3
+WSDUriDecode: abc cch 2 -> S_OK, out "ab", cchOut 2
+WSDUriDecode: %zz cch 3 -> E_FAIL, out untouched, cchOut untouched
+WSDUriDecode: % cch 1 -> E_FAIL, out untouched, cchOut untouched
+WSDUriDecode: %4 cch 2 -> E_FAIL, out untouched, cchOut untouched
+WSDUriDecode: %C3%A9 cch 6 -> S_OK, out "\x00e9", cchOut 1
+WSDUriDecode: %c3%a9 lowercase cch 6 -> S_OK, out "\x00e9", cchOut 1
+WSDUriDecode: %E2%82%AC cch 9 -> S_OK, out "\x20ac", cchOut 1
+WSDUriDecode: %F0%9F%98%80 cch 12 -> S_OK, out "\xd83d\xde00", cchOut 2
+WSDUriDecode: %FF cch 3 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %C3 cch 3 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: empty cch 1 -> S_OK, out "", cchOut 1
+WSDUriDecode: abc cch 0 -> E_INVALIDARG, out untouched, cchOut untouched
+WSDUriDecode: NULL source cch 3 -> E_INVALIDARG, out untouched, cchOut untouched
+WSDUriDecode: %41 without cchOut -> S_OK, out "A"
+WSDUriDecode: destOut NULL -> E_POINTER
+WSDUriDecode: %00 -> S_OK, out "", cchOut 1
+WSDUriDecode: %80 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %81 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %82 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %83 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %84 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %85 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %86 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %87 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %88 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %89 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %8A -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %8B -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %8C -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %8D -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %8E -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %8F -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %90 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %91 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %92 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %93 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %94 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %95 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %96 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %97 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %98 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %99 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %9A -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %9B -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %9C -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %9D -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %9E -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %9F -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %A0 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %A1 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %A2 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %A3 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %A4 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %A5 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %A6 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %A7 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %A8 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %A9 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %AA -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %AB -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %AC -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %AD -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %AE -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %AF -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %B0 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %B1 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %B2 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %B3 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %B4 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %B5 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %B6 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %B7 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %B8 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %B9 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %BA -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %BB -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %BC -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %BD -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %BE -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %BF -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %C0 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %C1 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %C2 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %C3 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %C4 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %C5 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %C6 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %C7 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %C8 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %C9 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %CA -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %CB -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %CC -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %CD -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %CE -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %CF -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %D0 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %D1 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %D2 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %D3 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %D4 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %D5 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %D6 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %D7 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %D8 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %D9 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %DA -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %DB -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %DC -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %DD -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %DE -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %DF -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %E0 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %E1 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %E2 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %E3 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %E4 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %E5 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %E6 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %E7 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %E8 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %E9 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %EA -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %EB -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %EC -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %ED -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %EE -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %EF -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %F0 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %F1 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %F2 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %F3 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %F4 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %F5 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %F6 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %F7 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %F8 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %F9 -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %FA -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %FB -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %FC -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %FD -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %FE -> S_OK, out "\xfffd", cchOut 1
+WSDUriDecode: %FF -> S_OK, out "\xfffd", cchOut 1

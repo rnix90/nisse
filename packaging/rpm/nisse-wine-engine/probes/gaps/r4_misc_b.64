@@ -1,0 +1,45 @@
+SymGetSymbolFileW: full image path, other SymPath: FALSE, error 2, found no, DbgFile empty no
+SymGetSymbolFile: full image path, other SymPath: FALSE, error 2
+SymGetSymbolFileW: empty entries in SymPath: TRUE, error 0, found yes
+SymGetSymbolFileW: 4-character SymbolFile buffer: TRUE, error 0, length 0
+SymGetSymbolFile: 4-character SymbolFile buffer: TRUE, error 0, length 0
+SymGetSymbolFileW: NULL SymbolFile: TRUE, error 0
+SymGetSymbolFileW: zero-size SymbolFile: TRUE, error 0
+SymGetSymbolFileW: NULL DbgFile: TRUE, error 0
+SymGetSymbolFileW: empty ImageFile: FALSE, error 87
+SymGetSymbolFileW: unknown ImageFile: FALSE, error 2
+SymGetSymbolFileW: bogus handle, NULL SymPath: FALSE, error 87
+SymGetSymbolFileW: bogus handle, SymPath given: TRUE, error 0
+SymGetSymbolFileW: type 1 (DBG): FALSE, error 34816
+SymGetSymbolFileW: type 2 (PDB): FALSE, error 34818
+SymGetSymbolFileW: type 5: FALSE, error 87
+SymGetSymbolFileW: type 0xFFFFFFFF: FALSE, error 87
+PdhOpenQueryH: bogus log handle: c0000bbd, query NULL
+PdhOpenQueryH: NULL source, NULL query: c0000bbd
+CreateStdAccessibleProxyW: button window, BUTTON, OBJID_CLIENT: 00000000, error 0, object yes, role read
+CreateStdAccessibleProxyW: button window, BUTTON, OBJID_CLIENT: role value 43
+CreateStdAccessibleProxyW: button window, EDIT, OBJID_CLIENT: 00000000, error 0, object yes, role read
+CreateStdAccessibleProxyW: button window, EDIT, OBJID_CLIENT: role value 42
+CreateStdAccessibleProxyW: button window, lower case class: 00000000, error 0, object yes, role read
+CreateStdAccessibleProxyW: button window, lower case class: role value 43
+CreateStdAccessibleProxyW: button window, unknown class: 80004005, error 2, object no, role -
+CreateStdAccessibleProxyW: button window, empty class: 80004005, error 123, object no, role -
+CreateStdAccessibleProxyW: button window, IID_IUnknown: 00000000, error 0, object yes, role read
+CreateStdAccessibleProxyW: button window, IID_IUnknown: role value 43
+CreateStdAccessibleProxyW: button window, unknown IID: 80004002, error 3735928559, object no, role -
+CreateStdAccessibleProxyW: NULL window, BUTTON: 00000000, error 0, object yes, role read
+CreateStdAccessibleProxyW: NULL window, BUTTON: role value 43
+CreateStdAccessibleProxyW: bogus window, BUTTON: 00000000, error 0, object yes, role read
+CreateStdAccessibleProxyW: bogus window, BUTTON: role value 43
+CreateStdAccessibleProxyW: button window, BUTTON, OBJID_WINDOW: 00000000, error 0, object yes, role read
+CreateStdAccessibleProxyW: button window, BUTTON, OBJID_WINDOW: role value 43
+CreateStdAccessibleProxyW: button window, BUTTON, id 0: 00000000, error 0, object yes, role read
+CreateStdAccessibleProxyW: button window, BUTTON, id 0: role value 43
+CreateStdAccessibleProxyW: button window, BUTTON, OBJID_VSCROLL: 00000000, error 0, object yes, role read
+CreateStdAccessibleProxyW: button window, BUTTON, OBJID_VSCROLL: role value 43
+CreateStdAccessibleProxyA: button window, BUTTON: 00000000, error 0, object yes
+CreateStdAccessibleProxyA: button window, BUTTON: role value 43
+CreateStdAccessibleProxyA: button window, unknown class: 80004005, error 2, object no
+CreateStdAccessibleProxyA: button window, empty class: 80004005, error 123, object no
+CreateStdAccessibleProxyA: button window, 299-character class: 80004005, error 122, object no
+CreateStdAccessibleProxyA: button window, unknown IID: 80004002, error 3735928559, object no

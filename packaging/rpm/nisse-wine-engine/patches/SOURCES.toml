@@ -1231,3 +1231,91 @@ needed_by = "programs of the gap fill (N-927u)"
 test = "probes/gaps/r3_evt.c, probes/gaps/r3_evt_b.c"
 engines = ["wine", "proton"]
 reviewed = "2027-01-01"
+
+[[patch]]
+file = "0131-propsys-vectors.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs that read the properties of files and photos import them."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r3_pvec.c, probes/gaps/r3_pvec_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0132-propsys-with-default.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "The old conversions cut fractions off and read the start of any text as a number."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r3_pvdef.c, probes/gaps/r3_pvdef_b.c, probes/gaps/r3_pvdef_e.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0133-propsys-property-values.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs ask for the title, the author or the size of a file by name."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r3_psfmt.c, probes/gaps/r3_psfmt_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0134-powrprof-power-schemes.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs of keyboard, mouse and laptop makers read the plan and its times."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r3_power.c, probes/gaps/r3_power_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0135-cfgmgr32-log-conf.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs that list devices ask each one for its resources."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r4_cmres.c, probes/gaps/r4_cmres_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0136-wsdapi-uri.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Programs that look for printers and scanners in the network use them for addresses."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r3_wsd.c, probes/gaps/r3_wsd_b.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0137-dbghelp-oleacc-pdh.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Crash reporters, screen readers and monitors import them, and a missing import stops a program at the start."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r4_misc_b.c, probes/gaps/r4_misc_c.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"
+
+[[patch]]
+file = "0138-combase-error-objects.patch"
+origin = "nisse"
+author = "nisse"
+license = "LGPL-2.1-or-later"
+why = "Every program of the Windows Runtime reports its errors this way, and the message was lost before."
+needed_by = "programs of the gap fill (N-927u)"
+test = "probes/gaps/r3_rerr.c, probes/gaps/r3_rerr_b.c, probes/gaps/r3_rerr_c.c"
+engines = ["wine", "proton"]
+reviewed = "2027-01-02"

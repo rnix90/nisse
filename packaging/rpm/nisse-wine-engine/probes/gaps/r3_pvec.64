@@ -1,0 +1,152 @@
+PropVariantToBooleanVector: VT_BOOL/vec/2/crgn=2: S_OK n=2 [1,1]
+PropVariantToBooleanVector: VT_BOOL/arr/2/crgn=2: S_OK n=2 [1,1]
+PropVariantToBooleanVector: VT_BOOL/vec/0/crgn=2: S_OK n=0
+PropVariantToBooleanVector: VT_BOOL/vec/2/crgn=2: S_OK n=2 [1,0]
+PropVariantToBooleanVector: VT_BOOL/vec/3/crgn=2: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToBooleanVector: VT_BOOL/arr/2/crgn=2: S_OK n=2 [1,0]
+PropVariantToBooleanVector: VT_BOOL/vec/2/crgn=0: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToBooleanVector: VT_BOOL/vec/2/crgn=1: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToBooleanVector: VT_BOOL/vec/2/crgn=3: S_OK n=2 [1,0]
+PropVariantToBooleanVectorAlloc: VT_BOOL/vec/2: S_OK n=2 ptr=set [1,1]
+PropVariantToBooleanVectorAlloc: VT_BOOL/arr/2: S_OK n=2 ptr=set [1,1]
+PropVariantToBooleanVectorAlloc: VT_BOOL/vec/0: S_OK n=0 ptr=set
+PropVariantToBooleanVectorAlloc: VT_BOOL/vec/2: S_OK n=2 ptr=set [1,0]
+PropVariantToBooleanVectorAlloc: VT_BOOL/vec/3: S_OK n=3 ptr=set [1,0,0]
+PropVariantToBooleanVectorAlloc: VT_BOOL/arr/2: S_OK n=2 ptr=set [1,0]
+PropVariantToInt16Vector: VT_I2/vec/2/crgn=2: S_OK n=2 [5,6]
+PropVariantToInt16Vector: VT_I2/arr/2/crgn=2: S_OK n=2 [5,6]
+PropVariantToInt16Vector: VT_I2/vec/0/crgn=2: S_OK n=0
+PropVariantToInt16Vector: VT_I2/vec/2/crgn=2: S_OK n=2 [-5,32767]
+PropVariantToInt16Vector: VT_I2/vec/3/crgn=2: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToInt16Vector: VT_I2/arr/2/crgn=2: S_OK n=2 [-5,32767]
+PropVariantToInt16Vector: VT_I2/vec/2/crgn=0: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToInt16Vector: VT_I2/vec/2/crgn=1: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToInt16Vector: VT_I2/vec/2/crgn=3: S_OK n=2 [-5,32767]
+PropVariantToInt16VectorAlloc: VT_I2/vec/2: S_OK n=2 ptr=set [5,6]
+PropVariantToInt16VectorAlloc: VT_I2/arr/2: S_OK n=2 ptr=set [5,6]
+PropVariantToInt16VectorAlloc: VT_I2/vec/0: S_OK n=0 ptr=set
+PropVariantToInt16VectorAlloc: VT_I2/vec/2: S_OK n=2 ptr=set [-5,32767]
+PropVariantToInt16VectorAlloc: VT_I2/vec/3: S_OK n=3 ptr=set [-5,32767,32767]
+PropVariantToInt16VectorAlloc: VT_I2/arr/2: S_OK n=2 ptr=set [-5,32767]
+PropVariantToUInt16Vector: VT_UI2/vec/2/crgn=2: S_OK n=2 [5,6]
+PropVariantToUInt16Vector: VT_UI2/arr/2/crgn=2: S_OK n=2 [5,6]
+PropVariantToUInt16Vector: VT_UI2/vec/0/crgn=2: S_OK n=0
+PropVariantToUInt16Vector: VT_UI2/vec/2/crgn=2: S_OK n=2 [5,65535]
+PropVariantToUInt16Vector: VT_UI2/vec/3/crgn=2: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToUInt16Vector: VT_UI2/arr/2/crgn=2: S_OK n=2 [5,65535]
+PropVariantToUInt16Vector: VT_UI2/vec/2/crgn=0: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToUInt16Vector: VT_UI2/vec/2/crgn=1: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToUInt16Vector: VT_UI2/vec/2/crgn=3: S_OK n=2 [5,65535]
+PropVariantToUInt16VectorAlloc: VT_UI2/vec/2: S_OK n=2 ptr=set [5,6]
+PropVariantToUInt16VectorAlloc: VT_UI2/arr/2: S_OK n=2 ptr=set [5,6]
+PropVariantToUInt16VectorAlloc: VT_UI2/vec/0: S_OK n=0 ptr=set
+PropVariantToUInt16VectorAlloc: VT_UI2/vec/2: S_OK n=2 ptr=set [5,65535]
+PropVariantToUInt16VectorAlloc: VT_UI2/vec/3: S_OK n=3 ptr=set [5,65535,65535]
+PropVariantToUInt16VectorAlloc: VT_UI2/arr/2: S_OK n=2 ptr=set [5,65535]
+PropVariantToInt32Vector: VT_I4/vec/2/crgn=2: S_OK n=2 [5,6]
+PropVariantToInt32Vector: VT_I4/arr/2/crgn=2: S_OK n=2 [5,6]
+PropVariantToInt32Vector: VT_I4/vec/0/crgn=2: S_OK n=0
+PropVariantToInt32Vector: VT_I4/vec/2/crgn=2: S_OK n=2 [-5,2147483647]
+PropVariantToInt32Vector: VT_I4/vec/3/crgn=2: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToInt32Vector: VT_I4/arr/2/crgn=2: S_OK n=2 [-5,2147483647]
+PropVariantToInt32Vector: VT_I4/vec/2/crgn=0: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToInt32Vector: VT_I4/vec/2/crgn=1: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToInt32Vector: VT_I4/vec/2/crgn=3: S_OK n=2 [-5,2147483647]
+PropVariantToInt32VectorAlloc: VT_I4/vec/2: S_OK n=2 ptr=set [5,6]
+PropVariantToInt32VectorAlloc: VT_I4/arr/2: S_OK n=2 ptr=set [5,6]
+PropVariantToInt32VectorAlloc: VT_I4/vec/0: S_OK n=0 ptr=set
+PropVariantToInt32VectorAlloc: VT_I4/vec/2: S_OK n=2 ptr=set [-5,2147483647]
+PropVariantToInt32VectorAlloc: VT_I4/vec/3: S_OK n=3 ptr=set [-5,2147483647,2147483647]
+PropVariantToInt32VectorAlloc: VT_I4/arr/2: S_OK n=2 ptr=set [-5,2147483647]
+PropVariantToUInt32Vector: VT_UI4/vec/2/crgn=2: S_OK n=2 [5,6]
+PropVariantToUInt32Vector: VT_UI4/arr/2/crgn=2: S_OK n=2 [5,6]
+PropVariantToUInt32Vector: VT_UI4/vec/0/crgn=2: S_OK n=0
+PropVariantToUInt32Vector: VT_UI4/vec/2/crgn=2: S_OK n=2 [5,4294967295]
+PropVariantToUInt32Vector: VT_UI4/vec/3/crgn=2: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToUInt32Vector: VT_UI4/arr/2/crgn=2: S_OK n=2 [5,4294967295]
+PropVariantToUInt32Vector: VT_UI4/vec/2/crgn=0: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToUInt32Vector: VT_UI4/vec/2/crgn=1: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToUInt32Vector: VT_UI4/vec/2/crgn=3: S_OK n=2 [5,4294967295]
+PropVariantToUInt32VectorAlloc: VT_UI4/vec/2: S_OK n=2 ptr=set [5,6]
+PropVariantToUInt32VectorAlloc: VT_UI4/arr/2: S_OK n=2 ptr=set [5,6]
+PropVariantToUInt32VectorAlloc: VT_UI4/vec/0: S_OK n=0 ptr=set
+PropVariantToUInt32VectorAlloc: VT_UI4/vec/2: S_OK n=2 ptr=set [5,4294967295]
+PropVariantToUInt32VectorAlloc: VT_UI4/vec/3: S_OK n=3 ptr=set [5,4294967295,4294967295]
+PropVariantToUInt32VectorAlloc: VT_UI4/arr/2: S_OK n=2 ptr=set [5,4294967295]
+PropVariantToInt64Vector: VT_I8/vec/2/crgn=2: S_OK n=2 [5,6]
+PropVariantToInt64Vector: VT_I8/arr/2/crgn=2: S_OK n=2 [5,6]
+PropVariantToInt64Vector: VT_I8/vec/0/crgn=2: S_OK n=0
+PropVariantToInt64Vector: VT_I8/vec/2/crgn=2: S_OK n=2 [-5,9223372036854775807]
+PropVariantToInt64Vector: VT_I8/vec/3/crgn=2: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToInt64Vector: VT_I8/arr/2/crgn=2: S_OK n=2 [-5,9223372036854775807]
+PropVariantToInt64Vector: VT_I8/vec/2/crgn=0: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToInt64Vector: VT_I8/vec/2/crgn=1: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToInt64Vector: VT_I8/vec/2/crgn=3: S_OK n=2 [-5,9223372036854775807]
+PropVariantToInt64VectorAlloc: VT_I8/vec/2: S_OK n=2 ptr=set [5,6]
+PropVariantToInt64VectorAlloc: VT_I8/arr/2: S_OK n=2 ptr=set [5,6]
+PropVariantToInt64VectorAlloc: VT_I8/vec/0: S_OK n=0 ptr=set
+PropVariantToInt64VectorAlloc: VT_I8/vec/2: S_OK n=2 ptr=set [-5,9223372036854775807]
+PropVariantToInt64VectorAlloc: VT_I8/vec/3: S_OK n=3 ptr=set [-5,9223372036854775807,9223372036854775807]
+PropVariantToInt64VectorAlloc: VT_I8/arr/2: S_OK n=2 ptr=set [-5,9223372036854775807]
+PropVariantToUInt64Vector: VT_UI8/vec/2/crgn=2: S_OK n=2 [5,6]
+PropVariantToUInt64Vector: VT_UI8/arr/2/crgn=2: S_OK n=2 [5,6]
+PropVariantToUInt64Vector: VT_UI8/vec/0/crgn=2: S_OK n=0
+PropVariantToUInt64Vector: VT_UI8/vec/2/crgn=2: S_OK n=2 [5,18446744073709551615]
+PropVariantToUInt64Vector: VT_UI8/vec/3/crgn=2: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToUInt64Vector: VT_UI8/arr/2/crgn=2: S_OK n=2 [5,18446744073709551615]
+PropVariantToUInt64Vector: VT_UI8/vec/2/crgn=0: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToUInt64Vector: VT_UI8/vec/2/crgn=1: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToUInt64Vector: VT_UI8/vec/2/crgn=3: S_OK n=2 [5,18446744073709551615]
+PropVariantToUInt64VectorAlloc: VT_UI8/vec/2: S_OK n=2 ptr=set [5,6]
+PropVariantToUInt64VectorAlloc: VT_UI8/arr/2: S_OK n=2 ptr=set [5,6]
+PropVariantToUInt64VectorAlloc: VT_UI8/vec/0: S_OK n=0 ptr=set
+PropVariantToUInt64VectorAlloc: VT_UI8/vec/2: S_OK n=2 ptr=set [5,18446744073709551615]
+PropVariantToUInt64VectorAlloc: VT_UI8/vec/3: S_OK n=3 ptr=set [5,18446744073709551615,18446744073709551615]
+PropVariantToUInt64VectorAlloc: VT_UI8/arr/2: S_OK n=2 ptr=set [5,18446744073709551615]
+PropVariantToDoubleVector: VT_R8/vec/2/crgn=2: S_OK n=2 [5,6]
+PropVariantToDoubleVector: VT_R8/arr/2/crgn=2: S_OK n=2 [5,6]
+PropVariantToDoubleVector: VT_R8/vec/0/crgn=2: S_OK n=0
+PropVariantToDoubleVector: VT_R8/vec/2/crgn=2: S_OK n=2 [-2.5,1e+10]
+PropVariantToDoubleVector: VT_R8/vec/3/crgn=2: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToDoubleVector: VT_R8/arr/2/crgn=2: S_OK n=2 [-2.5,1e+10]
+PropVariantToDoubleVector: VT_R8/vec/2/crgn=0: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToDoubleVector: VT_R8/vec/2/crgn=1: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToDoubleVector: VT_R8/vec/2/crgn=3: S_OK n=2 [-2.5,1e+10]
+PropVariantToDoubleVectorAlloc: VT_R8/vec/2: S_OK n=2 ptr=set [5,6]
+PropVariantToDoubleVectorAlloc: VT_R8/arr/2: S_OK n=2 ptr=set [5,6]
+PropVariantToDoubleVectorAlloc: VT_R8/vec/0: S_OK n=0 ptr=set
+PropVariantToDoubleVectorAlloc: VT_R8/vec/2: S_OK n=2 ptr=set [-2.5,1e+10]
+PropVariantToDoubleVectorAlloc: VT_R8/vec/3: S_OK n=3 ptr=set [-2.5,1e+10,1e+10]
+PropVariantToDoubleVectorAlloc: VT_R8/arr/2: S_OK n=2 ptr=set [-2.5,1e+10]
+PropVariantToFileTimeVector: VT_FILETIME/vec/2/crgn=2: S_OK n=2 [5,6]
+PropVariantToFileTimeVector: VT_FILETIME/vec/0/crgn=2: S_OK n=0
+PropVariantToFileTimeVector: VT_FILETIME/vec/2/crgn=2: S_OK n=2 [1,9223372036854775807]
+PropVariantToFileTimeVector: VT_FILETIME/vec/3/crgn=2: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToFileTimeVector: VT_FILETIME/vec/2/crgn=0: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToFileTimeVector: VT_FILETIME/vec/2/crgn=1: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToFileTimeVector: VT_FILETIME/vec/2/crgn=3: S_OK n=2 [1,9223372036854775807]
+PropVariantToFileTimeVectorAlloc: VT_FILETIME/vec/2: S_OK n=2 ptr=set [5,6]
+PropVariantToFileTimeVectorAlloc: VT_FILETIME/vec/0: S_OK n=0 ptr=set
+PropVariantToFileTimeVectorAlloc: VT_FILETIME/vec/2: S_OK n=2 ptr=set [1,9223372036854775807]
+PropVariantToFileTimeVectorAlloc: VT_FILETIME/vec/3: S_OK n=3 ptr=set [1,9223372036854775807,9223372036854775807]
+PropVariantToStringVector: VT_BSTR/vec/2/crgn=2: S_OK n=2 ["abc","de"]
+PropVariantToStringVector: VT_BSTR/arr/2/crgn=2: S_OK n=2 ["abc","de"]
+PropVariantToStringVector: VT_LPWSTR/vec/2/crgn=2: S_OK n=2 ["abc","de"]
+PropVariantToStringVector: VT_LPWSTR/vec/0/crgn=2: S_OK n=0
+PropVariantToStringVector: VT_LPWSTR/vec/2/crgn=2: S_OK n=2 ["abc",""]
+PropVariantToStringVector: VT_LPWSTR/vec/3/crgn=2: TYPE_E_BUFFERTOOSMALL n=0 buf=written
+PropVariantToStringVector: VT_LPWSTR/vec/2/crgn=0: TYPE_E_BUFFERTOOSMALL n=0 buf=kept
+PropVariantToStringVector: VT_LPWSTR/vec/2/crgn=1: TYPE_E_BUFFERTOOSMALL n=0 buf=written
+PropVariantToStringVector: VT_LPWSTR/vec/2/crgn=3: S_OK n=2 ["abc",""]
+PropVariantToStringVector: VT_BSTR/vec/2/crgn=2: S_OK n=2 ["","abc"]
+PropVariantToStringVectorAlloc: VT_BSTR/sc/1: S_OK n=1 ptr=set ["abc"]
+PropVariantToStringVectorAlloc: VT_BSTR/vec/2: S_OK n=2 ptr=set ["abc","de"]
+PropVariantToStringVectorAlloc: VT_BSTR/arr/2: S_OK n=2 ptr=set ["abc","de"]
+PropVariantToStringVectorAlloc: VT_LPWSTR/sc/1: S_OK n=1 ptr=set ["abc"]
+PropVariantToStringVectorAlloc: VT_LPWSTR/vec/2: S_OK n=2 ptr=set ["abc","de"]
+PropVariantToStringVectorAlloc: VT_LPWSTR/sc/1: S_OK n=1 ptr=set ["abc"]
+PropVariantToStringVectorAlloc: VT_LPWSTR/vec/0: S_OK n=0 ptr=set
+PropVariantToStringVectorAlloc: VT_LPWSTR/vec/2: S_OK n=2 ptr=set ["abc",""]
+PropVariantToStringVectorAlloc: VT_LPWSTR/vec/3: S_OK n=3 ptr=set ["abc","",""]
+PropVariantToStringVectorAlloc: VT_BSTR/sc/1: S_OK n=1 ptr=set ["abc"]
+PropVariantToStringVectorAlloc: VT_BSTR/vec/2: S_OK n=2 ptr=set ["","abc"]

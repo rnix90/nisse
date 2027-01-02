@@ -1,0 +1,34 @@
+RoOriginateError: [NULL HSTRING] E_FAIL -> TRUE; GetRestrictedErrorInfo: 0x00000000 desc="Unspecified error??"(len 19) err=0x80004005 rdesc="Unspecified error??"(len 19) sid=null
+RoOriginateError: [empty HSTRING] E_FAIL -> TRUE; GetRestrictedErrorInfo: 0x00000000 desc="Unspecified error??"(len 19) err=0x80004005 rdesc="Unspecified error??"(len 19) sid=null
+RoOriginateError: [HSTRING starting with NUL, length 4] E_FAIL -> TRUE; GetRestrictedErrorInfo: 0x00000000 desc="Unspecified error??"(len 19) err=0x80004005 rdesc="Unspecified error??"(len 19) sid=null
+RoOriginateErrorW: [n=0, NULL] E_FAIL -> TRUE; GetRestrictedErrorInfo: 0x00000000 desc="Unspecified error??"(len 19) err=0x80004005 rdesc="Unspecified error??"(len 19) sid=null
+RoOriginateErrorW: [n=5, NULL] E_FAIL -> TRUE; GetRestrictedErrorInfo: 0x00000000 desc="Unspecified error??"(len 19) err=0x80004005 rdesc="Unspecified error??"(len 19) sid=null
+RoOriginateErrorW: [n=5, empty] E_FAIL -> TRUE; GetRestrictedErrorInfo: 0x00000000 desc="Unspecified error??"(len 19) err=0x80004005 rdesc="Unspecified error??"(len 19) sid=null
+RoOriginateErrorW: [n=5, starts with NUL] E_FAIL -> TRUE; GetRestrictedErrorInfo: 0x00000000 desc="Unspecified error??"(len 19) err=0x80004005 rdesc="Unspecified error??"(len 19) sid=null
+RoTransformErrorW: [n=0, NULL] E_FAIL to E_ACCESSDENIED -> TRUE; GetRestrictedErrorInfo: 0x00000000 desc="Access is denied.??"(len 19) err=0x80070005 rdesc="Access is denied.??"(len 19) sid=null
+RoTransformError: [empty HSTRING] E_FAIL to E_ACCESSDENIED -> TRUE; GetRestrictedErrorInfo: 0x00000000 desc="Access is denied.??"(len 19) err=0x80070005 rdesc="Access is denied.??"(len 19) sid=null
+RoTransformErrorW: [stored E_FAIL hello] E_FAIL to S_OK -> TRUE; GetRestrictedErrorInfo: 0x00000001 no object
+RoTransformErrorW: [stored E_FAIL hello] E_ACCESSDENIED to S_OK -> TRUE; GetRestrictedErrorInfo: 0x00000001 no object
+RoTransformErrorW: [stored E_FAIL hello] E_ACCESSDENIED to FILE_NOT_FOUND world -> TRUE; GetRestrictedErrorInfo: 0x00000000 desc="The system cannot find the file specifie"(len 44) err=0x80070002 rdesc="world"(len 5) sid=null
+RoTransformErrorW: [stored E_FAIL hello] E_ACCESSDENIED to E_FAIL world -> TRUE; GetRestrictedErrorInfo: 0x00000000 desc="Unspecified error??"(len 19) err=0x80004005 rdesc="world"(len 5) sid=null
+GetRestrictedErrorInfo: [classic IErrorInfo] -> 0x00000001 no object; GetErrorInfo then: 0x00000001 no object
+RoGetMatchingRestrictedErrorInfo: [classic IErrorInfo] E_FAIL -> 0x00000000 desc="Unspecified error??"(len 19) err=0x80004005 rdesc="Unspecified error??"(len 19) sid=null; GetErrorInfo then: 0x00000001 no object
+RoCaptureErrorContext: [classic IErrorInfo] E_FAIL -> 0x00000000; GetErrorInfo then: 0x00000000 desc="classic"(len 7) (GetDescription 0x00000000)
+RoTransformErrorW: [classic IErrorInfo] E_FAIL to S_OK -> TRUE; GetErrorInfo then: 0x00000001 no object
+GetErrorInfo: [after RoOriginateErrorW E_FAIL hello] GetGUID 0x00000000 {00000000-0000-0000-0000-000000000000}; GetSource 0x00000000 null; GetDescription 0x00000000 "Unspecified error??"(len 19); GetHelpFile 0x00000000 null; GetHelpContext 0x00000000 value 0
+GetRestrictedErrorInfo: [E_FAIL hello] GetReference 0x00000000 null
+RoCaptureErrorContext: [flags 0x0] E_FAIL -> 0x00000000; GetRestrictedErrorInfo: 0x00000000 desc="Unspecified error??"(len 19) err=0x80004005 rdesc="Unspecified error??"(len 19) sid=null
+SetRestrictedErrorInfo: [flags 0x0] refusing object -> 0x80070057; GetRestrictedErrorInfo: 0x00000001 no object
+RoCaptureErrorContext: [flags 0x8] E_FAIL -> 0x00000000; GetRestrictedErrorInfo: 0x00000000 desc="Unspecified error??"(len 19) err=0x80004005 rdesc="Unspecified error??"(len 19) sid=null
+SetRestrictedErrorInfo: [flags 0x8] refusing object -> 0x80070057; GetRestrictedErrorInfo: 0x00000001 no object
+RoOriginateErrorW: [codes 0x80000000-0x800000FF] fallback F, system S, none X: FSSSSSSSSSSSSSSSSSSSSSFSSSSSSSSSSSFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+RoOriginateErrorW: [flags 0x3] in a child process
+RoOriginateErrorW: E_FAIL -> exception 0x40080201; GetRestrictedErrorInfo in the handler: 0x00000001 no object
+RoOriginateErrorW: [flags 0x6] in a child process
+RoOriginateErrorW: E_FAIL -> exception 0x40080201; GetRestrictedErrorInfo in the handler: 0x00000001 no object
+RoOriginateErrorW: [flags 0xA] in a child process
+RoOriginateErrorW: E_FAIL -> exception 0x40080201; GetRestrictedErrorInfo in the handler: 0x00000001 no object
+RoTransformErrorW: [flags 0x6] in a child process
+RoTransformErrorW: E_FAIL -> exception 0x40080202; GetRestrictedErrorInfo in the handler: 0x00000001 no object
+RoCaptureErrorContext: [flags 0x6] in a child process
+RoCaptureErrorContext: [flags 0x6] E_FAIL -> no exception, returned 0x00000000

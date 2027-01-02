@@ -1,0 +1,726 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: powrprof: Power schemes.
+
+The three standard plans with their settings are in the registry, and a program can read, change, copy, delete and choose a plan. The plans are kept for programs only: they do not change how the computer saves power.
+
+Test: probes/gaps/r3_power.c, probes/gaps/r3_power_b.c, with the answers of Windows.
+---
+diff --git a/dlls/powrprof/powrprof.c b/dlls/powrprof/powrprof.c
+index 7320935..811f058 100644
+--- a/dlls/powrprof/powrprof.c
++++ b/dlls/powrprof/powrprof.c
+@@ -19,12 +19,14 @@
+ 
+ #include <stdarg.h>
+ #include <stdlib.h>
++#include <string.h>
+ 
+ #include "ntstatus.h"
+ #include "windef.h"
+ #include "winbase.h"
+ #include "winnt.h"
+ #include "winreg.h"
++#include "ntsecapi.h"
+ #include "winternl.h"
+ #include "powersetting.h"
+ #include "powrprof.h"
+@@ -284,30 +286,606 @@ BOOLEAN WINAPI WritePwrScheme(PUINT puiID, LPWSTR lpszName, LPWSTR lpszDescripti
+    return FALSE;
+ }
+ 
++/* Power scheme database: each plan is a key under PowerSchemes, with one key
++ * per subgroup and one key per setting below it. A setting holds its AC and
++ * DC index values, and the name of each plan, subgroup and setting is kept
++ * in a Name value. */
++static const WCHAR power_user_keyW[] = L"System\\CurrentControlSet\\Control\\Power\\User";
++static const WCHAR power_schemes_keyW[] = L"System\\CurrentControlSet\\Control\\Power\\User\\PowerSchemes";
++static const WCHAR active_scheme_valueW[] = L"ActivePowerScheme";
++static const WCHAR ac_index_valueW[] = L"ACSettingIndex";
++static const WCHAR dc_index_valueW[] = L"DCSettingIndex";
++static const WCHAR name_valueW[] = L"Name";
++
++#define POWER_TABLE_SIZE(t) (sizeof(t) / sizeof((t)[0]))
++
++/* Plans, subgroups and settings, with the GUIDs of the Windows headers */
++static const GUID guid_balanced = {0x381b4222, 0xf694, 0x41f0, {0x96, 0x85, 0xff, 0x5b, 0xb2, 0x60, 0xdf, 0x2e}};
++static const GUID guid_high_performance = {0x8c5e7fda, 0xe8bf, 0x4a96, {0x9a, 0x85, 0xa6, 0xe2, 0x3a, 0x8c, 0x63, 0x5c}};
++static const GUID guid_power_saver = {0xa1841308, 0x3541, 0x4fab, {0xbc, 0x81, 0xf7, 0x15, 0x56, 0xf2, 0x0b, 0x4a}};
++static const GUID guid_sleep_subgroup = {0x238c9fa8, 0x0aad, 0x41ed, {0x83, 0xf4, 0x97, 0xbe, 0x24, 0x2c, 0x8f, 0x20}};
++static const GUID guid_standby_timeout = {0x29f6c1db, 0x86da, 0x48c5, {0x9f, 0xdb, 0xf2, 0xb6, 0x7b, 0x1f, 0x44, 0xda}};
++static const GUID guid_hibernate_timeout = {0x9d7815a6, 0x7ee4, 0x497e, {0x88, 0x88, 0x51, 0x5a, 0x05, 0xf0, 0x23, 0x64}};
++static const GUID guid_video_subgroup = {0x7516b95f, 0xf776, 0x4464, {0x8c, 0x53, 0x06, 0x16, 0x7f, 0x40, 0xcc, 0x99}};
++static const GUID guid_video_timeout = {0x3c0bc021, 0xc8a8, 0x4e07, {0xa9, 0x73, 0x6b, 0x14, 0xcb, 0xcb, 0x2b, 0x7e}};
++static const GUID guid_button_subgroup = {0x4f971e89, 0xeebd, 0x4455, {0xa8, 0xde, 0x9e, 0x59, 0x04, 0x0e, 0x73, 0x47}};
++static const GUID guid_lid_action = {0x5ca83367, 0x6e45, 0x459f, {0xa2, 0x7b, 0x47, 0x6b, 0x1d, 0x01, 0xc9, 0x36}};
++static const GUID guid_power_button_action = {0x7648efa3, 0xdd9c, 0x4e3e, {0xb5, 0x66, 0x50, 0xf9, 0x29, 0x38, 0x62, 0x80}};
++static const GUID guid_sleep_button_action = {0x96996bc0, 0xad50, 0x47ec, {0x92, 0x3b, 0x6f, 0x41, 0x87, 0x4d, 0xd9, 0xeb}};
++static const GUID guid_processor_subgroup = {0x54533251, 0x82be, 0x4824, {0x96, 0xc1, 0x47, 0xb6, 0x0b, 0x74, 0x0d, 0x00}};
++static const GUID guid_processor_min = {0x893dee8e, 0x2bef, 0x41e0, {0x89, 0xc6, 0xb5, 0x5d, 0x09, 0x29, 0x96, 0x4c}};
++static const GUID guid_processor_max = {0xbc5038f7, 0x23e0, 0x4960, {0x96, 0xda, 0x33, 0xab, 0xaf, 0x59, 0x35, 0xec}};
++
++/* The standard plans, in the order of the ac and dc arrays below */
++enum power_plan_index
++{
++    PLAN_HIGH_PERFORMANCE,
++    PLAN_POWER_SAVER,
++    PLAN_BALANCED,
++    PLAN_COUNT
++};
++
++struct power_default
++{
++    const GUID *subgroup;
++    const GUID *setting;
++    const WCHAR *subgroup_name;
++    const WCHAR *name;
++    DWORD ac[PLAN_COUNT];
++    DWORD dc[PLAN_COUNT];
++};
++
++/* Starting values of the settings of each standard plan: seconds for the
++ * timeouts, action codes for the lid and buttons, percent for the processor */
++static const struct power_default power_defaults[] =
++{
++    {&guid_sleep_subgroup, &guid_standby_timeout, L"Sleep", L"Sleep after", {0, 900, 900}, {0, 600, 600}},
++    {&guid_sleep_subgroup, &guid_hibernate_timeout, L"Sleep", L"Hibernate after", {0, 0, 0}, {0, 0, 0}},
++    {&guid_video_subgroup, &guid_video_timeout, L"Display", L"Turn off display after", {900, 300, 300}, {600, 120, 180}},
++    {&guid_button_subgroup, &guid_lid_action, L"Power buttons and lid", L"Lid close action", {1, 1, 1}, {1, 1, 1}},
++    {&guid_button_subgroup, &guid_power_button_action, L"Power buttons and lid", L"Power button action", {3, 3, 3}, {3, 3, 3}},
++    {&guid_button_subgroup, &guid_sleep_button_action, L"Power buttons and lid", L"Sleep button action", {0, 0, 1}, {0, 0, 1}},
++    {&guid_processor_subgroup, &guid_processor_min, L"Processor power management", L"Minimum processor state", {100, 5, 0}, {5, 5, 5}},
++    {&guid_processor_subgroup, &guid_processor_max, L"Processor power management", L"Maximum processor state", {100, 100, 100}, {100, 100, 100}},
++};
++
++/* The standard plans, indexed by enum power_plan_index */
++static const struct
++{
++    const GUID *scheme;
++    const WCHAR *name;
++} power_plans[PLAN_COUNT] =
++{
++    {&guid_high_performance, L"High performance"},
++    {&guid_power_saver, L"Power saver"},
++    {&guid_balanced, L"Balanced"},
++};
++
++/* Write a number as lower case hex digits, most significant first */
++static WCHAR *put_hex(WCHAR *p, DWORD value, int digits)
++{
++    static const WCHAR hex[] = L"0123456789abcdef";
++    int i;
++
++    for (i = digits - 1; i >= 0; i--)
++        *p++ = hex[(value >> (4 * i)) & 0xf];
++    return p;
++}
++
++/* Registry name of a GUID: lower case hex with dashes and no braces */
++static void guid_to_key_name(const GUID *guid, WCHAR *name)
++{
++    WCHAR *p = name;
++    int i;
++
++    p = put_hex(p, guid->Data1, 8);
++    *p++ = '-';
++    p = put_hex(p, guid->Data2, 4);
++    *p++ = '-';
++    p = put_hex(p, guid->Data3, 4);
++    *p++ = '-';
++    for (i = 0; i < 8; i++)
++    {
++        if (i == 2) *p++ = '-';
++        p = put_hex(p, guid->Data4[i], 2);
++    }
++    *p = 0;
++}
++
++static int hex_value(WCHAR c)
++{
++    if (c >= '0' && c <= '9') return c - '0';
++    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
++    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
++    return -1;
++}
++
++/* Value of count hex digits of a key name, starting at pos */
++static DWORD get_hex(const WCHAR *name, int pos, int count)
++{
++    DWORD value = 0;
++    int i;
++
++    for (i = 0; i < count; i++)
++        value = value * 16 + hex_value(name[pos + i]);
++    return value;
++}
++
++/* Parse a key name made by guid_to_key_name; FALSE if it is not one */
++static BOOL guid_from_key_name(const WCHAR *name, GUID *guid)
++{
++    int i;
++
++    if (lstrlenW(name) != 36) return FALSE;
++    for (i = 0; i < 36; i++)
++    {
++        if (i == 8 || i == 13 || i == 18 || i == 23)
++        {
++            if (name[i] != '-') return FALSE;
++        }
++        else if (hex_value(name[i]) < 0) return FALSE;
++    }
++    guid->Data1 = get_hex(name, 0, 8);
++    guid->Data2 = get_hex(name, 9, 4);
++    guid->Data3 = get_hex(name, 14, 4);
++    for (i = 0; i < 8; i++)
++        guid->Data4[i] = get_hex(name, i < 2 ? 19 + 2 * i : 20 + 2 * i, 2);
++    return TRUE;
++}
++
++/* Only the machine power database is used, so a user root key is not kept apart */
++static void check_power_root(const char *func, HKEY root)
++{
++    if (root && root != HKEY_LOCAL_MACHINE)
++        FIXME("%s: root key %p is not handled, the machine database is used\n", func, root);
++}
++
++static DWORD set_string_value(HKEY key, const WCHAR *value, const WCHAR *data)
++{
++    return RegSetValueExW(key, value, 0, REG_SZ, (const BYTE *)data, (lstrlenW(data) + 1) * sizeof(WCHAR));
++}
++
++/* Store the active plan, as its key name, in the user power key */
++static DWORD store_active_scheme(const GUID *scheme)
++{
++    WCHAR name[40];
++    HKEY user;
++    DWORD r;
++
++    r = RegCreateKeyExW(HKEY_LOCAL_MACHINE, power_user_keyW, 0, NULL, 0, KEY_WRITE, NULL, &user, NULL);
++    if (r) return r;
++    guid_to_key_name(scheme, name);
++    r = set_string_value(user, active_scheme_valueW, name);
++    RegCloseKey(user);
++    return r;
++}
++
++/* Read the active plan from the user power key */
++static DWORD load_active_scheme(GUID *scheme)
++{
++    WCHAR name[40];
++    HKEY user;
++    DWORD r, type = 0, len = sizeof(name);
++
++    r = RegOpenKeyExW(HKEY_LOCAL_MACHINE, power_user_keyW, 0, KEY_READ, &user);
++    if (r) return r;
++    r = RegQueryValueExW(user, active_scheme_valueW, NULL, &type, (BYTE *)name, &len);
++    RegCloseKey(user);
++    if (r) return r;
++    name[39] = 0;
++    if (type != REG_SZ || !guid_from_key_name(name, scheme)) return ERROR_BAD_FORMAT;
++    return ERROR_SUCCESS;
++}
++
++/* Open the key of one GUID below parent */
++static DWORD open_guid_key(HKEY parent, const GUID *guid, REGSAM access, HKEY *key)
++{
++    WCHAR name[40];
++
++    guid_to_key_name(guid, name);
++    return RegOpenKeyExW(parent, name, 0, access, key);
++}
++
++/* Open the key of a plan */
++static DWORD open_scheme_key(const GUID *scheme, REGSAM access, HKEY *key)
++{
++    HKEY schemes;
++    DWORD r;
++
++    r = RegOpenKeyExW(HKEY_LOCAL_MACHINE, power_schemes_keyW, 0, KEY_READ, &schemes);
++    if (r) return r;
++    r = open_guid_key(schemes, scheme, access, key);
++    RegCloseKey(schemes);
++    return r;
++}
++
++/* Open the key of a subgroup of a plan */
++static DWORD open_subgroup_key(const GUID *scheme, const GUID *subgroup, REGSAM access, HKEY *key)
++{
++    HKEY plan;
++    DWORD r;
++
++    r = open_scheme_key(scheme, KEY_READ, &plan);
++    if (r) return r;
++    r = open_guid_key(plan, subgroup, access, key);
++    RegCloseKey(plan);
++    return r;
++}
++
++/* Open the key of a setting of a plan; a NULL subgroup searches every subgroup */
++static DWORD open_setting_key(const GUID *scheme, const GUID *subgroup, const GUID *setting, REGSAM access, HKEY *key)
++{
++    WCHAR name[40];
++    HKEY plan, sub;
++    DWORD r, i, len;
++
++    r = open_scheme_key(scheme, KEY_READ, &plan);
++    if (r) return r;
++    if (subgroup)
++    {
++        r = open_guid_key(plan, subgroup, KEY_READ, &sub);
++        if (!r)
++        {
++            r = open_guid_key(sub, setting, access, key);
++            RegCloseKey(sub);
++        }
++    }
++    else
++    {
++        for (i = 0; ; i++)
++        {
++            len = POWER_TABLE_SIZE(name);
++            r = RegEnumKeyExW(plan, i, name, &len, NULL, NULL, NULL, NULL);
++            if (r == ERROR_NO_MORE_ITEMS)
++            {
++                r = ERROR_FILE_NOT_FOUND;
++                break;
++            }
++            if (r) break;
++            r = RegOpenKeyExW(plan, name, 0, KEY_READ, &sub);
++            if (r) break;
++            r = open_guid_key(sub, setting, access, key);
++            RegCloseKey(sub);
++            if (r != ERROR_FILE_NOT_FOUND) break;
++        }
++    }
++    RegCloseKey(plan);
++    return r;
++}
++
++/* Read the AC or DC index of a setting */
++static DWORD read_setting_index(const GUID *scheme, const GUID *subgroup, const GUID *setting, BOOL ac, DWORD *index)
++{
++    DWORD r, type = 0, data = 0, len = sizeof(data);
++    HKEY key;
++
++    r = open_setting_key(scheme, subgroup, setting, KEY_READ, &key);
++    if (r) return r;
++    r = RegQueryValueExW(key, ac ? ac_index_valueW : dc_index_valueW, NULL, &type, (BYTE *)&data, &len);
++    RegCloseKey(key);
++    if (r) return r;
++    if (type != REG_DWORD || len != sizeof(data)) return ERROR_BAD_FORMAT;
++    *index = data;
++    return ERROR_SUCCESS;
++}
++
++/* Write the AC or DC index of a setting */
++static DWORD write_setting_index(const GUID *scheme, const GUID *subgroup, const GUID *setting, BOOL ac, DWORD index)
++{
++    DWORD r;
++    HKEY key;
++
++    r = open_setting_key(scheme, subgroup, setting, KEY_WRITE, &key);
++    if (r) return r;
++    r = RegSetValueExW(key, ac ? ac_index_valueW : dc_index_valueW, 0, REG_DWORD, (const BYTE *)&index, sizeof(index));
++    RegCloseKey(key);
++    return r;
++}
++
++/* Create one setting, with its subgroup, under a plan key */
++static DWORD create_setting(HKEY plan, const struct power_default *d, int plan_index)
++{
++    WCHAR name[40];
++    HKEY sub = NULL, setting = NULL;
++    DWORD r;
++
++    guid_to_key_name(d->subgroup, name);
++    r = RegCreateKeyExW(plan, name, 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &sub, NULL);
++    if (!r) r = set_string_value(sub, name_valueW, d->subgroup_name);
++    if (!r)
++    {
++        guid_to_key_name(d->setting, name);
++        r = RegCreateKeyExW(sub, name, 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &setting, NULL);
++    }
++    if (!r) r = set_string_value(setting, name_valueW, d->name);
++    if (!r) r = RegSetValueExW(setting, ac_index_valueW, 0, REG_DWORD, (const BYTE *)&d->ac[plan_index], sizeof(DWORD));
++    if (!r) r = RegSetValueExW(setting, dc_index_valueW, 0, REG_DWORD, (const BYTE *)&d->dc[plan_index], sizeof(DWORD));
++    if (setting) RegCloseKey(setting);
++    if (sub) RegCloseKey(sub);
++    return r;
++}
++
++/* Create one standard plan with every standard subgroup and setting */
++static DWORD create_plan(int plan_index)
++{
++    WCHAR key_name[40];
++    HKEY schemes, plan;
++    DWORD r, i;
++
++    r = RegCreateKeyExW(HKEY_LOCAL_MACHINE, power_schemes_keyW, 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &schemes, NULL);
++    if (r) return r;
++    guid_to_key_name(power_plans[plan_index].scheme, key_name);
++    r = RegCreateKeyExW(schemes, key_name, 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &plan, NULL);
++    RegCloseKey(schemes);
++    if (r) return r;
++    r = set_string_value(plan, name_valueW, power_plans[plan_index].name);
++    for (i = 0; !r && i < POWER_TABLE_SIZE(power_defaults); i++)
++        r = create_setting(plan, &power_defaults[i], plan_index);
++    RegCloseKey(plan);
++    return r;
++}
++
++/* On first use, create the standard plans in the registry, with Balanced active.
++ * The active plan name is stored last and no API deletes it, so its value marks
++ * a complete database: deleting a standard plan does not bring it back. A plan
++ * that already exists keeps its values. */
++static DWORD power_db_init(void)
++{
++    GUID active;
++    DWORD r, i;
++    HKEY key;
++
++    r = load_active_scheme(&active);
++    if (!r) return ERROR_SUCCESS;
++    if (r != ERROR_FILE_NOT_FOUND) return r;
++
++    for (i = 0; i < PLAN_COUNT; i++)
++    {
++        r = open_scheme_key(power_plans[i].scheme, KEY_READ, &key);
++        if (!r)
++        {
++            RegCloseKey(key);
++            continue;
++        }
++        if (r != ERROR_FILE_NOT_FOUND) return r;
++        r = create_plan(i);
++        if (r) return r;
++    }
++    return store_active_scheme(&guid_balanced);
++}
++
++/* A new random GUID, marked as version 4 */
++static DWORD new_scheme_guid(GUID *guid)
++{
++    if (!RtlGenRandom(guid, sizeof(*guid))) return ERROR_GEN_FAILURE;
++    guid->Data3 = (guid->Data3 & 0x0fff) | 0x4000;
++    guid->Data4[0] = (guid->Data4[0] & 0x3f) | 0x80;
++    return ERROR_SUCCESS;
++}
++
++/* Read a setting index for the power read functions: a DWORD, or MORE_DATA with buffer */
++static DWORD read_power_value(const char *func, HKEY root, const GUID *scheme, const GUID *subgroup,
++        const GUID *setting, BOOL ac, ULONG *type, UCHAR *buffer, DWORD *size)
++{
++    DWORD r, index;
++
++    check_power_root(func, root);
++    if (!scheme || !setting || !size) return ERROR_INVALID_PARAMETER;
++    r = power_db_init();
++    if (r) return r;
++    r = read_setting_index(scheme, subgroup, setting, ac, &index);
++    if (r) return r;
++
++    if (type) *type = REG_DWORD;
++    if (!buffer || *size < sizeof(index))
++    {
++        *size = sizeof(index);
++        return buffer ? ERROR_MORE_DATA : ERROR_SUCCESS;
++    }
++    memcpy(buffer, &index, sizeof(index));
++    *size = sizeof(index);
++    return ERROR_SUCCESS;
++}
++
++static DWORD read_power_index(const char *func, HKEY root, const GUID *scheme, const GUID *subgroup,
++        const GUID *setting, BOOL ac, DWORD *index)
++{
++    DWORD r;
++
++    check_power_root(func, root);
++    if (!scheme || !setting || !index) return ERROR_INVALID_PARAMETER;
++    r = power_db_init();
++    if (r) return r;
++    return read_setting_index(scheme, subgroup, setting, ac, index);
++}
++
++static DWORD write_power_index(const char *func, HKEY root, const GUID *scheme, const GUID *subgroup,
++        const GUID *setting, BOOL ac, DWORD index)
++{
++    DWORD r;
++
++    check_power_root(func, root);
++    if (!scheme || !setting) return ERROR_INVALID_PARAMETER;
++    r = power_db_init();
++    if (r) return r;
++    return write_setting_index(scheme, subgroup, setting, ac, index);
++}
++
+ DWORD WINAPI PowerGetActiveScheme(HKEY UserRootPowerKey, GUID **polguid)
+ {
+-   FIXME("(%p,%p) stub!\n", UserRootPowerKey, polguid);
+-   return ERROR_CALL_NOT_IMPLEMENTED;
++    DWORD r;
++
++    TRACE("(%p,%p)\n", UserRootPowerKey, polguid);
++
++    check_power_root("PowerGetActiveScheme", UserRootPowerKey);
++    if (!polguid) return ERROR_INVALID_PARAMETER;
++    r = power_db_init();
++    if (r) return r;
++    *polguid = LocalAlloc(LMEM_FIXED, sizeof(GUID));
++    if (!*polguid) return ERROR_NOT_ENOUGH_MEMORY;
++    r = load_active_scheme(*polguid);
++    if (r)
++    {
++        LocalFree(*polguid);
++        *polguid = NULL;
++    }
++    return r;
+ }
+ 
+-DWORD WINAPI PowerSetActiveScheme(HKEY UserRootPowerKey, GUID *polguid)
++DWORD WINAPI PowerSetActiveScheme(HKEY UserRootPowerKey, const GUID *polguid)
+ {
+-   FIXME("(%p,%s) stub!\n", UserRootPowerKey, wine_dbgstr_guid(polguid));
+-   return ERROR_SUCCESS;
++    HKEY plan;
++    DWORD r;
++
++    TRACE("(%p,%s)\n", UserRootPowerKey, debugstr_guid(polguid));
++
++    check_power_root("PowerSetActiveScheme", UserRootPowerKey);
++    if (!polguid) return ERROR_INVALID_PARAMETER;
++    r = power_db_init();
++    if (r) return r;
++    r = open_scheme_key(polguid, KEY_READ, &plan);
++    if (r == ERROR_FILE_NOT_FOUND) return ERROR_INVALID_PARAMETER;
++    if (r) return r;
++    RegCloseKey(plan);
++    return store_active_scheme(polguid);
++}
++
++DWORD WINAPI PowerReadACValue(HKEY RootPowerKey, const GUID *Scheme, const GUID *SubGroup, const GUID *PowerSettings, PULONG Type, PUCHAR Buffer, DWORD *BufferSize)
++{
++    TRACE("(%p,%s,%s,%s,%p,%p,%p)\n", RootPowerKey, debugstr_guid(Scheme), debugstr_guid(SubGroup), debugstr_guid(PowerSettings), Type, Buffer, BufferSize);
++
++    return read_power_value("PowerReadACValue", RootPowerKey, Scheme, SubGroup, PowerSettings, TRUE, Type, Buffer, BufferSize);
+ }
+ 
+ DWORD WINAPI PowerReadDCValue(HKEY RootPowerKey, const GUID *Scheme, const GUID *SubGroup, const GUID *PowerSettings, PULONG Type, PUCHAR Buffer, DWORD *BufferSize)
+ {
+-   FIXME("(%p,%s,%s,%s,%p,%p,%p) stub!\n", RootPowerKey, debugstr_guid(Scheme), debugstr_guid(SubGroup), debugstr_guid(PowerSettings), Type, Buffer, BufferSize);
+-   return ERROR_CALL_NOT_IMPLEMENTED;
++    TRACE("(%p,%s,%s,%s,%p,%p,%p)\n", RootPowerKey, debugstr_guid(Scheme), debugstr_guid(SubGroup), debugstr_guid(PowerSettings), Type, Buffer, BufferSize);
++
++    return read_power_value("PowerReadDCValue", RootPowerKey, Scheme, SubGroup, PowerSettings, FALSE, Type, Buffer, BufferSize);
+ }
+ 
+ DWORD WINAPI PowerReadFriendlyName(HKEY RootPowerKey, const GUID *Scheme,
+ 	const GUID *SubGroup, const GUID *PowerSettings, UCHAR *Buffer,
+ 	DWORD *BufferSize)
+ {
+-   FIXME("(%p,%s,%s,%s,%p,%p) stub!\n", RootPowerKey, debugstr_guid(Scheme), debugstr_guid(SubGroup), debugstr_guid(PowerSettings), Buffer, BufferSize);
+-   return ERROR_CALL_NOT_IMPLEMENTED;
++    DWORD r, type = 0, len = 0;
++    HKEY key;
++
++    TRACE("(%p,%s,%s,%s,%p,%p)\n", RootPowerKey, debugstr_guid(Scheme), debugstr_guid(SubGroup), debugstr_guid(PowerSettings), Buffer, BufferSize);
++
++    check_power_root("PowerReadFriendlyName", RootPowerKey);
++    if (!Scheme || !BufferSize) return ERROR_INVALID_PARAMETER;
++    r = power_db_init();
++    if (r) return r;
++    if (PowerSettings)
++    {
++        /* A setting is named only under its own subgroup */
++        if (!SubGroup) return ERROR_FILE_NOT_FOUND;
++        r = open_setting_key(Scheme, SubGroup, PowerSettings, KEY_READ, &key);
++    }
++    else if (SubGroup)
++        r = open_subgroup_key(Scheme, SubGroup, KEY_READ, &key);
++    else
++        r = open_scheme_key(Scheme, KEY_READ, &key);
++    if (r) return r;
++
++    r = RegQueryValueExW(key, name_valueW, NULL, &type, NULL, &len);
++    if (!r && type != REG_SZ) r = ERROR_BAD_FORMAT;
++    if (!r)
++    {
++        if (!Buffer || *BufferSize < len)
++        {
++            *BufferSize = len;
++            r = Buffer ? ERROR_MORE_DATA : ERROR_SUCCESS;
++        }
++        else
++            r = RegQueryValueExW(key, name_valueW, NULL, NULL, Buffer, BufferSize);
++    }
++    RegCloseKey(key);
++    return r;
++}
++
++DWORD WINAPI PowerDuplicateScheme(HKEY RootPowerKey, const GUID *SourceSchemeGuid, GUID **DestinationSchemeGuid)
++{
++    WCHAR name[40];
++    HKEY schemes, source, dest;
++    DWORD r, disposition = 0;
++    GUID *guid;
++
++    TRACE("(%p,%s,%p)\n", RootPowerKey, debugstr_guid(SourceSchemeGuid), DestinationSchemeGuid);
++
++    check_power_root("PowerDuplicateScheme", RootPowerKey);
++    if (!SourceSchemeGuid || !DestinationSchemeGuid) return ERROR_INVALID_PARAMETER;
++    r = power_db_init();
++    if (r) return r;
++    r = open_scheme_key(SourceSchemeGuid, KEY_READ, &source);
++    if (r) return r;
++
++    guid = LocalAlloc(LMEM_FIXED, sizeof(*guid));
++    if (!guid)
++    {
++        RegCloseKey(source);
++        return ERROR_NOT_ENOUGH_MEMORY;
++    }
++    r = RegOpenKeyExW(HKEY_LOCAL_MACHINE, power_schemes_keyW, 0, KEY_READ | KEY_WRITE, &schemes);
++    if (r)
++    {
++        RegCloseKey(source);
++        LocalFree(guid);
++        return r;
++    }
++
++    /* Retry until the random GUID names a key that did not exist */
++    for (;;)
++    {
++        r = new_scheme_guid(guid);
++        if (r) break;
++        guid_to_key_name(guid, name);
++        r = RegCreateKeyExW(schemes, name, 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &dest, &disposition);
++        if (r || disposition == REG_CREATED_NEW_KEY) break;
++        RegCloseKey(dest);
++    }
++    if (!r)
++    {
++        r = RegCopyTreeW(source, NULL, dest);
++        RegCloseKey(dest);
++        if (r) RegDeleteTreeW(schemes, name);
++    }
++    RegCloseKey(schemes);
++    RegCloseKey(source);
++    if (r)
++    {
++        LocalFree(guid);
++        return r;
++    }
++    *DestinationSchemeGuid = guid;
++    return ERROR_SUCCESS;
++}
++
++DWORD WINAPI PowerDeleteScheme(HKEY RootPowerKey, const GUID *SchemeGuid)
++{
++    WCHAR name[40];
++    HKEY schemes;
++    GUID active;
++    DWORD r;
++
++    TRACE("(%p,%s)\n", RootPowerKey, debugstr_guid(SchemeGuid));
++
++    check_power_root("PowerDeleteScheme", RootPowerKey);
++    if (!SchemeGuid) return ERROR_INVALID_PARAMETER;
++    r = power_db_init();
++    if (r) return r;
++    r = load_active_scheme(&active);
++    if (r) return r;
++    /* The plan in use cannot be deleted */
++    if (IsEqualGUID(&active, SchemeGuid)) return ERROR_NOT_SUPPORTED;
++
++    guid_to_key_name(SchemeGuid, name);
++    r = RegOpenKeyExW(HKEY_LOCAL_MACHINE, power_schemes_keyW, 0, KEY_WRITE, &schemes);
++    if (r) return r;
++    r = RegDeleteTreeW(schemes, name);
++    RegCloseKey(schemes);
++    return r;
+ }
+ 
+ POWER_PLATFORM_ROLE WINAPI PowerDeterminePlatformRole(void)
+@@ -358,14 +936,30 @@ DWORD WINAPI PowerSettingUnregisterNotification(HPOWERNOTIFY handle)
+ 
+ DWORD WINAPI PowerReadACValueIndex(HKEY key, const GUID *scheme, const GUID *subgroup, const GUID *setting, DWORD *index)
+ {
+-   FIXME("(%p,%s,%s,%s,%p) stub!\n", key, debugstr_guid(scheme), debugstr_guid(subgroup), debugstr_guid(setting), index);
+-   return ERROR_SUCCESS;
++    TRACE("(%p,%s,%s,%s,%p)\n", key, debugstr_guid(scheme), debugstr_guid(subgroup), debugstr_guid(setting), index);
++
++    return read_power_index("PowerReadACValueIndex", key, scheme, subgroup, setting, TRUE, index);
++}
++
++DWORD WINAPI PowerReadDCValueIndex(HKEY key, const GUID *scheme, const GUID *subgroup, const GUID *setting, DWORD *index)
++{
++    TRACE("(%p,%s,%s,%s,%p)\n", key, debugstr_guid(scheme), debugstr_guid(subgroup), debugstr_guid(setting), index);
++
++    return read_power_index("PowerReadDCValueIndex", key, scheme, subgroup, setting, FALSE, index);
+ }
+ 
+ DWORD WINAPI PowerWriteACValueIndex(HKEY key, const GUID *scheme, const GUID *subgroup, const GUID *setting, DWORD index)
+ {
+-   FIXME("(%p,%s,%s,%s,0x%08lx) stub!\n", key, debugstr_guid(scheme), debugstr_guid(subgroup), debugstr_guid(setting), index);
+-   return ERROR_SUCCESS;
++    TRACE("(%p,%s,%s,%s,0x%08lx)\n", key, debugstr_guid(scheme), debugstr_guid(subgroup), debugstr_guid(setting), index);
++
++    return write_power_index("PowerWriteACValueIndex", key, scheme, subgroup, setting, TRUE, index);
++}
++
++DWORD WINAPI PowerWriteDCValueIndex(HKEY key, const GUID *scheme, const GUID *subgroup, const GUID *setting, DWORD index)
++{
++    TRACE("(%p,%s,%s,%s,0x%08lx)\n", key, debugstr_guid(scheme), debugstr_guid(subgroup), debugstr_guid(setting), index);
++
++    return write_power_index("PowerWriteDCValueIndex", key, scheme, subgroup, setting, FALSE, index);
+ }
+ 
+ /* One effective power mode registration, the handle given to the caller */
+diff --git a/dlls/powrprof/powrprof.spec b/dlls/powrprof/powrprof.spec
+index 5ba7c46..d44c360 100644
+--- a/dlls/powrprof/powrprof.spec
++++ b/dlls/powrprof/powrprof.spec
+@@ -25,6 +25,11 @@
+ @ stdcall PowerSettingUnregisterNotification(ptr)
+ @ stdcall PowerReadACValueIndex(ptr ptr ptr ptr ptr)
+ @ stdcall PowerWriteACValueIndex(ptr ptr ptr ptr long)
++@ stdcall PowerReadACValue (ptr ptr ptr ptr ptr ptr ptr)
++@ stdcall PowerReadDCValueIndex(ptr ptr ptr ptr ptr)
++@ stdcall PowerWriteDCValueIndex(ptr ptr ptr ptr long)
++@ stdcall PowerDuplicateScheme(ptr ptr ptr)
++@ stdcall PowerDeleteScheme(ptr ptr)
+ @ stdcall ReadGlobalPwrPolicy (ptr)
+ @ stdcall ReadProcessorPwrScheme (long ptr)
+ @ stdcall ReadPwrScheme (long ptr)
+diff --git a/include/powersetting.h b/include/powersetting.h
+index 02d8612..4875eba 100644
+--- a/include/powersetting.h
++++ b/include/powersetting.h
+@@ -41,6 +41,12 @@ typedef void WINAPI EFFECTIVE_POWER_MODE_CALLBACK(EFFECTIVE_POWER_MODE mode, voi
+ 
+ HRESULT WINAPI PowerRegisterForEffectivePowerModeNotifications(ULONG, EFFECTIVE_POWER_MODE_CALLBACK*, void*, void**);
+ HRESULT WINAPI PowerUnregisterFromEffectivePowerModeNotifications(PVOID);
++DWORD WINAPI PowerGetActiveScheme(HKEY, GUID **);
++DWORD WINAPI PowerSetActiveScheme(HKEY, const GUID *);
++DWORD WINAPI PowerReadACValue(HKEY, const GUID *, const GUID *, const GUID *, PULONG, PUCHAR, DWORD *);
++DWORD WINAPI PowerReadDCValue(HKEY, const GUID *, const GUID *, const GUID *, PULONG, PUCHAR, DWORD *);
++DWORD WINAPI PowerWriteACValueIndex(HKEY, const GUID *, const GUID *, const GUID *, DWORD);
++DWORD WINAPI PowerWriteDCValueIndex(HKEY, const GUID *, const GUID *, const GUID *, DWORD);
+ 
+ #ifdef __cplusplus
+ }
+diff --git a/include/powrprof.h b/include/powrprof.h
+index 28ebf2a..7adb517 100644
+--- a/include/powrprof.h
++++ b/include/powrprof.h
+@@ -160,6 +160,11 @@ BOOLEAN WINAPI IsPwrHibernateAllowed(VOID);
+ BOOLEAN WINAPI IsPwrShutdownAllowed(VOID);
+ BOOLEAN WINAPI IsPwrSuspendAllowed(VOID);
+ DWORD   WINAPI PowerEnumerate(HKEY, const GUID *, const GUID *, POWER_DATA_ACCESSOR, ULONG, UCHAR *, DWORD *);
++DWORD   WINAPI PowerReadACValueIndex(HKEY, const GUID *, const GUID *, const GUID *, DWORD *);
++DWORD   WINAPI PowerReadDCValueIndex(HKEY, const GUID *, const GUID *, const GUID *, DWORD *);
++DWORD   WINAPI PowerReadFriendlyName(HKEY, const GUID *, const GUID *, const GUID *, UCHAR *, DWORD *);
++DWORD   WINAPI PowerDuplicateScheme(HKEY, const GUID *, GUID **);
++DWORD   WINAPI PowerDeleteScheme(HKEY, const GUID *);
+ DWORD   WINAPI PowerRegisterSuspendResumeNotification(DWORD, HANDLE, PHPOWERNOTIFY);
+ DWORD   WINAPI PowerUnregisterSuspendResumeNotification(HPOWERNOTIFY);
+ DWORD   WINAPI PowerSettingRegisterNotification(const GUID *, DWORD, HANDLE, PHPOWERNOTIFY);

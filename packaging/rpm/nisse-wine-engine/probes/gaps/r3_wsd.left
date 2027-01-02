@@ -1,0 +1,10 @@
+WSDCreateUdpAddress
+WSDCreateHttpAddress
+WSDCreateUdpMessageParameters
+WSDCreateHttpMessageParameters
+WSDCreateUdpTransport
+WSDXMLCreateContext
+WSDGenerateFault
+WSDGenerateFaultEx
+WSDSetConfigurationOption
+WSDGetConfigurationOption

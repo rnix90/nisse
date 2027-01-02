@@ -1,0 +1,525 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: propsys: The functions that read vectors from a PROPVARIANT.
+
+PropVariantTo*Vector and PropVariantTo*VectorAlloc for ten types, from vectors and from arrays, with the checks of Windows for size, bounds and type.
+
+Test: probes/gaps/r3_pvec.c, probes/gaps/r3_pvec_b.c, with the answers of Windows.
+---
+diff --git a/dlls/propsys/propsys.spec b/dlls/propsys/propsys.spec
+index ed7d0ad..f9d02c0 100644
+--- a/dlls/propsys/propsys.spec
++++ b/dlls/propsys/propsys.spec
+@@ -108,47 +108,47 @@
+ @ stdcall PropVariantGetUInt64Elem(ptr long ptr)
+ @ stdcall PropVariantToBSTR(ptr ptr)
+ @ stdcall PropVariantToBoolean(ptr ptr)
+-@ stub PropVariantToBooleanVector
+-@ stub PropVariantToBooleanVectorAlloc
++@ stdcall PropVariantToBooleanVector(ptr ptr long ptr)
++@ stdcall PropVariantToBooleanVectorAlloc(ptr ptr ptr)
+ @ stub PropVariantToBooleanWithDefault
+ @ stdcall PropVariantToBuffer(ptr ptr long)
+ @ stdcall PropVariantToDouble(ptr ptr)
+-@ stub PropVariantToDoubleVector
+-@ stub PropVariantToDoubleVectorAlloc
++@ stdcall PropVariantToDoubleVector(ptr ptr long ptr)
++@ stdcall PropVariantToDoubleVectorAlloc(ptr ptr ptr)
+ @ stub PropVariantToDoubleWithDefault
+ @ stdcall PropVariantToFileTime(ptr long ptr)
+-@ stub PropVariantToFileTimeVector
+-@ stub PropVariantToFileTimeVectorAlloc
++@ stdcall PropVariantToFileTimeVector(ptr ptr long ptr)
++@ stdcall PropVariantToFileTimeVectorAlloc(ptr ptr ptr)
+ @ stdcall PropVariantToGUID(ptr ptr)
+ @ stdcall PropVariantToInt16(ptr ptr)
+-@ stub PropVariantToInt16Vector
+-@ stub PropVariantToInt16VectorAlloc
++@ stdcall PropVariantToInt16Vector(ptr ptr long ptr)
++@ stdcall PropVariantToInt16VectorAlloc(ptr ptr ptr)
+ @ stub PropVariantToInt16WithDefault
+ @ stdcall PropVariantToInt32(ptr ptr)
+-@ stub PropVariantToInt32Vector
+-@ stub PropVariantToInt32VectorAlloc
++@ stdcall PropVariantToInt32Vector(ptr ptr long ptr)
++@ stdcall PropVariantToInt32VectorAlloc(ptr ptr ptr)
+ @ stub PropVariantToInt32WithDefault
+ @ stdcall PropVariantToInt64(ptr ptr)
+-@ stub PropVariantToInt64Vector
+-@ stub PropVariantToInt64VectorAlloc
++@ stdcall PropVariantToInt64Vector(ptr ptr long ptr)
++@ stdcall PropVariantToInt64VectorAlloc(ptr ptr ptr)
+ @ stub PropVariantToInt64WithDefault
+ @ stub PropVariantToStrRet
+ @ stdcall PropVariantToString(ptr ptr long)
+ @ stdcall PropVariantToStringAlloc(ptr ptr)
+-@ stub PropVariantToStringVector
+-@ stub PropVariantToStringVectorAlloc
++@ stdcall PropVariantToStringVector(ptr ptr long ptr)
++@ stdcall PropVariantToStringVectorAlloc(ptr ptr ptr)
+ @ stdcall PropVariantToStringWithDefault(ptr wstr)
+ @ stdcall PropVariantToUInt16(ptr ptr)
+-@ stub PropVariantToUInt16Vector
+-@ stub PropVariantToUInt16VectorAlloc
++@ stdcall PropVariantToUInt16Vector(ptr ptr long ptr)
++@ stdcall PropVariantToUInt16VectorAlloc(ptr ptr ptr)
+ @ stub PropVariantToUInt16WithDefault
+ @ stdcall PropVariantToUInt32(ptr ptr)
+ @ stdcall PropVariantToUInt32Vector(ptr ptr long ptr)
+-@ stub PropVariantToUInt32VectorAlloc
++@ stdcall PropVariantToUInt32VectorAlloc(ptr ptr ptr)
+ @ stdcall PropVariantToUInt32WithDefault(ptr long)
+ @ stdcall PropVariantToUInt64(ptr ptr)
+-@ stub PropVariantToUInt64Vector
+-@ stub PropVariantToUInt64VectorAlloc
++@ stdcall PropVariantToUInt64Vector(ptr ptr long ptr)
++@ stdcall PropVariantToUInt64VectorAlloc(ptr ptr ptr)
+ @ stub PropVariantToUInt64WithDefault
+ @ stdcall PropVariantToVariant(ptr ptr)
+ @ stub StgDeserializePropVariant
+diff --git a/dlls/propsys/propvar.c b/dlls/propsys/propvar.c
+index ae884a0..3526dd9 100644
+--- a/dlls/propsys/propvar.c
++++ b/dlls/propsys/propvar.c
+@@ -1787,21 +1787,406 @@ HRESULT WINAPI PropVariantToFileTime(REFPROPVARIANT propvar, PSTIME_FLAGS flags,
+     }
+ }
+ 
++/* Locks a one-dimensional zero-based safe array of elem_size byte elements; returns its count and data. */
++static HRESULT propvar_lock_array(SAFEARRAY *sa, SIZE_T elem_size, ULONG *count, void **data)
++{
++    HRESULT hr;
++
++    if (SafeArrayGetDim(sa) != 1)
++        return TYPE_E_TYPEMISMATCH;
++    if (SafeArrayGetElemsize(sa) != elem_size)
++        return E_INVALIDARG;
++    if (sa->rgsabound[0].lLbound != 0)
++        return DISP_E_BADINDEX;
++    if (FAILED(hr = SafeArrayAccessData(sa, data)))
++        return hr;
++    *count = sa->rgsabound[0].cElements;
++    return S_OK;
++}
++
++/* Finds the elements of a vector or a one-dimensional safe array of elem_vt; a safe array is locked and *locked is set. */
++static HRESULT propvar_vector_elems(REFPROPVARIANT propvar, VARTYPE elem_vt, SIZE_T src_size,
++                                    ULONG *count, const void **elems, SAFEARRAY **locked)
++{
++    void *data;
++    HRESULT hr;
++
++    *count = 0;
++    *elems = NULL;
++    *locked = NULL;
++
++    if (propvar->vt == (VT_VECTOR | elem_vt))
++    {
++        /* Every CA* vector type starts with its element count, then its element pointer. */
++        *count = propvar->caub.cElems;
++        *elems = propvar->caub.pElems;
++        return S_OK;
++    }
++    if (propvar->vt != (VT_ARRAY | elem_vt) || !propvar->parray)
++        return E_INVALIDARG;
++    if (FAILED(hr = propvar_lock_array(propvar->parray, src_size, count, &data)))
++        return hr;
++    *elems = data;
++    *locked = propvar->parray;
++    return S_OK;
++}
++
++/* Copies count elements from src to dst; a BOOL is made from each VARIANT_BOOL, other types are copied as they are. */
++static void propvar_copy_vector(const void *src, ULONG count, VARTYPE elem_vt, SIZE_T src_size,
++                                SIZE_T dst_size, void *dst)
++{
++    const unsigned char *s = src;
++    unsigned char *d = dst;
++    ULONG i;
++
++    for (i = 0; i < count; i++)
++    {
++        if (elem_vt == VT_BOOL)
++            ((BOOL *)dst)[i] = ((const VARIANT_BOOL *)src)[i] != VARIANT_FALSE;
++        else
++            memcpy(d + i * dst_size, s + i * src_size, src_size);
++    }
++}
++
++/* Copies the elements of a vector or safe array of elem_vt into buf, which holds buf_count elements. */
++static HRESULT propvar_get_vector(REFPROPVARIANT propvar, VARTYPE elem_vt, SIZE_T src_size, SIZE_T dst_size,
++                                  void *buf, ULONG buf_count, ULONG *count)
++{
++    SAFEARRAY *locked;
++    const void *elems;
++    ULONG n;
++    HRESULT hr;
++
++    if (!count)
++        return E_INVALIDARG;
++    *count = 0;
++    if (FAILED(hr = propvar_vector_elems(propvar, elem_vt, src_size, &n, &elems, &locked)))
++        return hr;
++    if (n > buf_count)
++        hr = TYPE_E_BUFFERTOOSMALL;
++    else if (n && !buf)
++        hr = E_INVALIDARG;
++    else
++    {
++        propvar_copy_vector(elems, n, elem_vt, src_size, dst_size, buf);
++        *count = n;
++    }
++    if (locked)
++        SafeArrayUnaccessData(locked);
++    return hr;
++}
++
++/* Makes a new CoTaskMem vector of the elements of a vector or safe array of elem_vt; *ret and *count are zero on failure. */
++static HRESULT propvar_get_vector_alloc(REFPROPVARIANT propvar, VARTYPE elem_vt, SIZE_T src_size, SIZE_T dst_size,
++                                        void **ret, ULONG *count)
++{
++    SAFEARRAY *locked;
++    const void *elems;
++    ULONG n;
++    HRESULT hr;
++    void *buf;
++
++    if (!ret || !count)
++        return E_INVALIDARG;
++    *ret = NULL;
++    *count = 0;
++    if (FAILED(hr = propvar_vector_elems(propvar, elem_vt, src_size, &n, &elems, &locked)))
++        return hr;
++    if (!(buf = propvar_alloc_elems(NULL, n, dst_size)))
++        hr = E_OUTOFMEMORY;
++    else
++    {
++        propvar_copy_vector(elems, n, elem_vt, src_size, dst_size, buf);
++        *ret = buf;
++        *count = n;
++    }
++    if (locked)
++        SafeArrayUnaccessData(locked);
++    return hr;
++}
++
++HRESULT WINAPI PropVariantToBooleanVector(REFPROPVARIANT propvar, BOOL *buffer, ULONG size, ULONG *count)
++{
++    TRACE("%p, %p, %lu, %p.\n", propvar, buffer, size, count);
++
++    return propvar_get_vector(propvar, VT_BOOL, sizeof(VARIANT_BOOL), sizeof(BOOL), buffer, size, count);
++}
++
++HRESULT WINAPI PropVariantToBooleanVectorAlloc(REFPROPVARIANT propvar, BOOL **ret, ULONG *count)
++{
++    TRACE("%p, %p, %p.\n", propvar, ret, count);
++
++    return propvar_get_vector_alloc(propvar, VT_BOOL, sizeof(VARIANT_BOOL), sizeof(BOOL), (void **)ret, count);
++}
++
++HRESULT WINAPI PropVariantToInt16Vector(REFPROPVARIANT propvar, SHORT *buffer, ULONG size, ULONG *count)
++{
++    TRACE("%p, %p, %lu, %p.\n", propvar, buffer, size, count);
++
++    return propvar_get_vector(propvar, VT_I2, sizeof(SHORT), sizeof(SHORT), buffer, size, count);
++}
++
++HRESULT WINAPI PropVariantToInt16VectorAlloc(REFPROPVARIANT propvar, SHORT **ret, ULONG *count)
++{
++    TRACE("%p, %p, %p.\n", propvar, ret, count);
++
++    return propvar_get_vector_alloc(propvar, VT_I2, sizeof(SHORT), sizeof(SHORT), (void **)ret, count);
++}
++
++HRESULT WINAPI PropVariantToUInt16Vector(REFPROPVARIANT propvar, USHORT *buffer, ULONG size, ULONG *count)
++{
++    TRACE("%p, %p, %lu, %p.\n", propvar, buffer, size, count);
++
++    return propvar_get_vector(propvar, VT_UI2, sizeof(USHORT), sizeof(USHORT), buffer, size, count);
++}
++
++HRESULT WINAPI PropVariantToUInt16VectorAlloc(REFPROPVARIANT propvar, USHORT **ret, ULONG *count)
++{
++    TRACE("%p, %p, %p.\n", propvar, ret, count);
++
++    return propvar_get_vector_alloc(propvar, VT_UI2, sizeof(USHORT), sizeof(USHORT), (void **)ret, count);
++}
++
++HRESULT WINAPI PropVariantToInt32Vector(REFPROPVARIANT propvar, LONG *buffer, ULONG size, ULONG *count)
++{
++    TRACE("%p, %p, %lu, %p.\n", propvar, buffer, size, count);
++
++    return propvar_get_vector(propvar, VT_I4, sizeof(LONG), sizeof(LONG), buffer, size, count);
++}
++
++HRESULT WINAPI PropVariantToInt32VectorAlloc(REFPROPVARIANT propvar, LONG **ret, ULONG *count)
++{
++    TRACE("%p, %p, %p.\n", propvar, ret, count);
++
++    return propvar_get_vector_alloc(propvar, VT_I4, sizeof(LONG), sizeof(LONG), (void **)ret, count);
++}
++
+ HRESULT WINAPI PropVariantToUInt32Vector(REFPROPVARIANT propvar, ULONG *buffer, ULONG size, ULONG *count)
+ {
+     TRACE("%p, %p, %lu, %p.\n", propvar, buffer, size, count);
+ 
++    return propvar_get_vector(propvar, VT_UI4, sizeof(ULONG), sizeof(ULONG), buffer, size, count);
++}
++
++HRESULT WINAPI PropVariantToUInt32VectorAlloc(REFPROPVARIANT propvar, ULONG **ret, ULONG *count)
++{
++    TRACE("%p, %p, %p.\n", propvar, ret, count);
++
++    return propvar_get_vector_alloc(propvar, VT_UI4, sizeof(ULONG), sizeof(ULONG), (void **)ret, count);
++}
++
++HRESULT WINAPI PropVariantToInt64Vector(REFPROPVARIANT propvar, LONGLONG *buffer, ULONG size, ULONG *count)
++{
++    TRACE("%p, %p, %lu, %p.\n", propvar, buffer, size, count);
++
++    return propvar_get_vector(propvar, VT_I8, sizeof(LONGLONG), sizeof(LONGLONG), buffer, size, count);
++}
++
++HRESULT WINAPI PropVariantToInt64VectorAlloc(REFPROPVARIANT propvar, LONGLONG **ret, ULONG *count)
++{
++    TRACE("%p, %p, %p.\n", propvar, ret, count);
++
++    return propvar_get_vector_alloc(propvar, VT_I8, sizeof(LONGLONG), sizeof(LONGLONG), (void **)ret, count);
++}
++
++HRESULT WINAPI PropVariantToUInt64Vector(REFPROPVARIANT propvar, ULONGLONG *buffer, ULONG size, ULONG *count)
++{
++    TRACE("%p, %p, %lu, %p.\n", propvar, buffer, size, count);
++
++    return propvar_get_vector(propvar, VT_UI8, sizeof(ULONGLONG), sizeof(ULONGLONG), buffer, size, count);
++}
++
++HRESULT WINAPI PropVariantToUInt64VectorAlloc(REFPROPVARIANT propvar, ULONGLONG **ret, ULONG *count)
++{
++    TRACE("%p, %p, %p.\n", propvar, ret, count);
++
++    return propvar_get_vector_alloc(propvar, VT_UI8, sizeof(ULONGLONG), sizeof(ULONGLONG), (void **)ret, count);
++}
++
++HRESULT WINAPI PropVariantToDoubleVector(REFPROPVARIANT propvar, DOUBLE *buffer, ULONG size, ULONG *count)
++{
++    TRACE("%p, %p, %lu, %p.\n", propvar, buffer, size, count);
++
++    return propvar_get_vector(propvar, VT_R8, sizeof(DOUBLE), sizeof(DOUBLE), buffer, size, count);
++}
++
++HRESULT WINAPI PropVariantToDoubleVectorAlloc(REFPROPVARIANT propvar, DOUBLE **ret, ULONG *count)
++{
++    TRACE("%p, %p, %p.\n", propvar, ret, count);
++
++    return propvar_get_vector_alloc(propvar, VT_R8, sizeof(DOUBLE), sizeof(DOUBLE), (void **)ret, count);
++}
++
++HRESULT WINAPI PropVariantToFileTimeVector(REFPROPVARIANT propvar, FILETIME *buffer, ULONG size, ULONG *count)
++{
++    TRACE("%p, %p, %lu, %p.\n", propvar, buffer, size, count);
++
++    return propvar_get_vector(propvar, VT_FILETIME, sizeof(FILETIME), sizeof(FILETIME), buffer, size, count);
++}
++
++HRESULT WINAPI PropVariantToFileTimeVectorAlloc(REFPROPVARIANT propvar, FILETIME **ret, ULONG *count)
++{
++    TRACE("%p, %p, %p.\n", propvar, ret, count);
++
++    return propvar_get_vector_alloc(propvar, VT_FILETIME, sizeof(FILETIME), sizeof(FILETIME), (void **)ret, count);
++}
++
++/* Makes a new CoTaskMem copy of a string; a NULL string gives an empty one. */
++static WCHAR *propvar_copy_string(const WCHAR *str)
++{
++    SIZE_T len = str ? wcslen(str) : 0;
++    WCHAR *copy;
++
++    if (len > ((SIZE_T)-1) / sizeof(WCHAR) - 1)
++        return NULL;
++    if (!(copy = CoTaskMemAlloc((len + 1) * sizeof(WCHAR))))
++        return NULL;
++    if (str)
++        memcpy(copy, str, (len + 1) * sizeof(WCHAR));
++    else
++        copy[0] = 0;
++    return copy;
++}
++
++/* Finds the strings of a BSTR or LPWSTR (only if scalar_ok), a vector of either, or a safe array of BSTRs; a safe array is locked and *locked is set. */
++static HRESULT propvar_string_elems(REFPROPVARIANT propvar, BOOL scalar_ok, WCHAR *const **strs, ULONG *count,
++                                    SAFEARRAY **locked)
++{
++    void *data;
++    HRESULT hr;
++
++    *strs = NULL;
+     *count = 0;
++    *locked = NULL;
+ 
+     switch (propvar->vt)
+     {
+-    case VT_EMPTY:
+-        return E_INVALIDARG;
++    case VT_BSTR:
++    case VT_LPWSTR:
++        /* A lone string is a vector of one string, which stays in propvar. */
++        if (!scalar_ok)
++            return E_INVALIDARG;
++        *strs = propvar->vt == VT_BSTR ? &propvar->bstrVal : &propvar->pwszVal;
++        *count = 1;
++        return S_OK;
++    case VT_VECTOR | VT_BSTR:
++        *count = propvar->cabstr.cElems;
++        *strs = propvar->cabstr.pElems;
++        return S_OK;
++    case VT_VECTOR | VT_LPWSTR:
++        *count = propvar->calpwstr.cElems;
++        *strs = propvar->calpwstr.pElems;
++        return S_OK;
++    case VT_ARRAY | VT_BSTR:
++        if (!propvar->parray)
++            return E_INVALIDARG;
++        if (FAILED(hr = propvar_lock_array(propvar->parray, sizeof(BSTR), count, &data)))
++            return hr;
++        *strs = data;
++        *locked = propvar->parray;
++        return S_OK;
+     default:
+-        FIXME("Unimplemented for type %d.\n", propvar->vt);
+-        return E_NOTIMPL;
++        return E_INVALIDARG;
+     }
+-    return E_NOTIMPL;
++}
++
++/* Makes a vector of new CoTaskMem copies of the strings of propvar; *ret and *count are zero on failure. */
++static HRESULT propvar_string_vector_alloc(REFPROPVARIANT propvar, WCHAR ***ret, ULONG *count)
++{
++    WCHAR *const *strs;
++    SAFEARRAY *locked;
++    WCHAR **out;
++    ULONG i, n;
++    HRESULT hr;
++
++    if (!ret || !count)
++        return E_INVALIDARG;
++    *ret = NULL;
++    *count = 0;
++    if (FAILED(hr = propvar_string_elems(propvar, TRUE, &strs, &n, &locked)))
++        return hr;
++    if (!(out = propvar_alloc_elems(NULL, n, sizeof(*out))))
++        hr = E_OUTOFMEMORY;
++    else
++    {
++        for (i = 0; i < n && hr == S_OK; i++)
++        {
++            if (!(out[i] = propvar_copy_string(strs[i])))
++                hr = E_OUTOFMEMORY;
++        }
++        if (hr == S_OK)
++        {
++            *ret = out;
++            *count = n;
++        }
++        else
++        {
++            for (i = 0; i < n; i++)
++                CoTaskMemFree(out[i]);
++            CoTaskMemFree(out);
++        }
++    }
++    if (locked)
++        SafeArrayUnaccessData(locked);
++    return hr;
++}
++
++/* Copies the strings of propvar, as new CoTaskMem copies, into buffer, which holds buf_count pointers; the copies that fit stay in buffer when it is too small. */
++static HRESULT propvar_string_vector_get(REFPROPVARIANT propvar, WCHAR **buffer, ULONG buf_count, ULONG *count)
++{
++    WCHAR *const *strs;
++    SAFEARRAY *locked;
++    ULONG i, n;
++    HRESULT hr;
++
++    if (!count)
++        return E_INVALIDARG;
++    *count = 0;
++    if (FAILED(hr = propvar_string_elems(propvar, FALSE, &strs, &n, &locked)))
++        return hr;
++    if (buf_count && n && !buffer)
++        hr = E_INVALIDARG;
++    else
++    {
++        for (i = 0; i < n && i < buf_count; i++)
++        {
++            if (!(buffer[i] = propvar_copy_string(strs[i])))
++            {
++                hr = E_OUTOFMEMORY;
++                break;
++            }
++        }
++        if (hr == E_OUTOFMEMORY)
++        {
++            /* Frees the copies made before the failed one. */
++            while (i--)
++            {
++                CoTaskMemFree(buffer[i]);
++                buffer[i] = NULL;
++            }
++        }
++    }
++    if (hr == S_OK && n > buf_count)
++        hr = TYPE_E_BUFFERTOOSMALL;
++    if (hr == S_OK)
++        *count = n;
++    if (locked)
++        SafeArrayUnaccessData(locked);
++    return hr;
++}
++
++HRESULT WINAPI PropVariantToStringVector(REFPROPVARIANT propvar, WCHAR **buffer, ULONG size, ULONG *count)
++{
++    TRACE("%p, %p, %lu, %p.\n", propvar, buffer, size, count);
++
++    return propvar_string_vector_get(propvar, buffer, size, count);
++}
++
++HRESULT WINAPI PropVariantToStringVectorAlloc(REFPROPVARIANT propvar, WCHAR ***ret, ULONG *count)
++{
++    TRACE("%p, %p, %p.\n", propvar, ret, count);
++
++    return propvar_string_vector_alloc(propvar, ret, count);
+ }
+ 
+ /* Returns the size of one element of type vt, or 0 when a PROPVARIANT or VARIANT cannot hold it as an element. */
+diff --git a/include/propvarutil.h b/include/propvarutil.h
+index 484dcdd..1f60d03 100644
+--- a/include/propvarutil.h
++++ b/include/propvarutil.h
+@@ -119,7 +119,26 @@ PSSTDAPI PropVariantToInt32(REFPROPVARIANT propvarIn, LONG *ret);
+ PSSTDAPI PropVariantToInt64(REFPROPVARIANT propvarIn, LONGLONG *ret);
+ PSSTDAPI PropVariantToUInt16(REFPROPVARIANT propvarIn, USHORT *ret);
+ PSSTDAPI PropVariantToUInt32(REFPROPVARIANT propvarIn, ULONG *ret);
++PSSTDAPI PropVariantToBooleanVector(REFPROPVARIANT propvar, BOOL *prgf, ULONG crgf, ULONG *pcElem);
++PSSTDAPI PropVariantToBooleanVectorAlloc(REFPROPVARIANT propvar, BOOL **prgf, ULONG *pcElem);
++PSSTDAPI PropVariantToInt16Vector(REFPROPVARIANT propvar, SHORT *prgn, ULONG crgn, ULONG *pcElem);
++PSSTDAPI PropVariantToInt16VectorAlloc(REFPROPVARIANT propvar, SHORT **prgn, ULONG *pcElem);
++PSSTDAPI PropVariantToUInt16Vector(REFPROPVARIANT propvar, USHORT *prgn, ULONG crgn, ULONG *pcElem);
++PSSTDAPI PropVariantToUInt16VectorAlloc(REFPROPVARIANT propvar, USHORT **prgn, ULONG *pcElem);
++PSSTDAPI PropVariantToInt32Vector(REFPROPVARIANT propvar, LONG *prgn, ULONG crgn, ULONG *pcElem);
++PSSTDAPI PropVariantToInt32VectorAlloc(REFPROPVARIANT propvar, LONG **prgn, ULONG *pcElem);
+ PSSTDAPI PropVariantToUInt32Vector(REFPROPVARIANT propvar, ULONG *buffer, ULONG size, ULONG *count);
++PSSTDAPI PropVariantToUInt32VectorAlloc(REFPROPVARIANT propvar, ULONG **prgn, ULONG *pcElem);
++PSSTDAPI PropVariantToInt64Vector(REFPROPVARIANT propvar, LONGLONG *prgn, ULONG crgn, ULONG *pcElem);
++PSSTDAPI PropVariantToInt64VectorAlloc(REFPROPVARIANT propvar, LONGLONG **prgn, ULONG *pcElem);
++PSSTDAPI PropVariantToUInt64Vector(REFPROPVARIANT propvar, ULONGLONG *prgn, ULONG crgn, ULONG *pcElem);
++PSSTDAPI PropVariantToUInt64VectorAlloc(REFPROPVARIANT propvar, ULONGLONG **prgn, ULONG *pcElem);
++PSSTDAPI PropVariantToDoubleVector(REFPROPVARIANT propvar, DOUBLE *prgn, ULONG crgn, ULONG *pcElem);
++PSSTDAPI PropVariantToDoubleVectorAlloc(REFPROPVARIANT propvar, DOUBLE **prgn, ULONG *pcElem);
++PSSTDAPI PropVariantToFileTimeVector(REFPROPVARIANT propvar, FILETIME *prgft, ULONG crgft, ULONG *pcElem);
++PSSTDAPI PropVariantToFileTimeVectorAlloc(REFPROPVARIANT propvar, FILETIME **prgft, ULONG *pcElem);
++PSSTDAPI PropVariantToStringVector(REFPROPVARIANT propvar, PWSTR *prgsz, ULONG crgsz, ULONG *pcElem);
++PSSTDAPI PropVariantToStringVectorAlloc(REFPROPVARIANT propvar, PWSTR **pprgsz, ULONG *pcElem);
+ PSSTDAPI_(ULONG) PropVariantToUInt32WithDefault(REFPROPVARIANT propvarIn, ULONG uLDefault);
+ PSSTDAPI PropVariantToUInt64(REFPROPVARIANT propvarIn, ULONGLONG *ret);
+ PSSTDAPI PropVariantToBoolean(REFPROPVARIANT propvarIn, BOOL *ret);

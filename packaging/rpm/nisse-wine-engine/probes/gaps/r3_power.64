@@ -1,0 +1,151 @@
+PowerGetActiveScheme: null root: ERROR_SUCCESS, scheme set: yes
+PowerGetActiveScheme: second call: ERROR_SUCCESS
+PowerGetActiveScheme: root HKEY_LOCAL_MACHINE: ERROR_SUCCESS, scheme set: yes
+PowerGetActiveScheme: root HKEY_CURRENT_USER: ERROR_SUCCESS, scheme set: yes
+PowerGetActiveScheme: same scheme twice: yes
+PowerSetActiveScheme: balanced: ERROR_SUCCESS
+PowerSetActiveScheme: after setting balanced, active reads the same: yes
+PowerSetActiveScheme: high performance: ERROR_SUCCESS
+PowerSetActiveScheme: after setting high performance, active reads the same: yes
+PowerSetActiveScheme: power saver: ERROR_SUCCESS
+PowerSetActiveScheme: after setting power saver, active reads the same: yes
+PowerSetActiveScheme: restore original: ERROR_SUCCESS
+PowerSetActiveScheme: original active after restore: yes
+PowerSetActiveScheme: unknown scheme: ERROR_INVALID_PARAMETER
+PowerSetActiveScheme: unknown scheme leaves active unchanged: yes
+PowerSetActiveScheme: root HKEY_LOCAL_MACHINE: ERROR_SUCCESS
+PowerSetActiveScheme: restore original again: ERROR_SUCCESS
+PowerEnumerate: schemes size query: ERROR_MORE_DATA, size given: yes
+PowerEnumerate: schemes 1-byte buffer: ERROR_MORE_DATA, size matches query: yes
+PowerEnumerate: schemes index 0 full buffer: ERROR_SUCCESS
+PowerEnumerate: schemes index 100000: ERROR_NO_MORE_ITEMS
+PowerEnumerate: schemes loop: entries found: yes, loop ends: ERROR_NO_MORE_ITEMS
+PowerEnumerate: schemes with unknown scheme given (ignored): ERROR_SUCCESS
+PowerEnumerate: subgroups size query: ERROR_MORE_DATA, size given: yes
+PowerEnumerate: subgroups of balanced: entries found: yes, loop ends: ERROR_NO_MORE_ITEMS
+PowerEnumerate: subgroups of unknown scheme: ERROR_MORE_DATA
+PowerEnumerate: subgroups with NULL scheme: ERROR_MORE_DATA
+PowerEnumerate: settings of subgroup 0 size query: ERROR_MORE_DATA, size given: yes
+PowerEnumerate: settings of subgroup 0: entries found: yes, loop ends: ERROR_NO_MORE_ITEMS
+PowerEnumerate: settings of subgroup 1 size query: ERROR_MORE_DATA, size given: yes
+PowerEnumerate: settings of subgroup 1: entries found: yes, loop ends: ERROR_NO_MORE_ITEMS
+PowerEnumerate: settings of subgroup 2 size query: ERROR_MORE_DATA, size given: yes
+PowerEnumerate: settings of subgroup 2: entries found: yes, loop ends: ERROR_NO_MORE_ITEMS
+PowerEnumerate: settings of subgroup 3 size query: ERROR_FILE_NOT_FOUND, size given: no
+PowerEnumerate: settings of subgroup 3: entries found: no, loop ends: ERROR_FILE_NOT_FOUND
+PowerEnumerate: settings of high performance: entries found: yes, loop ends: ERROR_NO_MORE_ITEMS
+PowerEnumerate: settings with NULL subgroup: entries found: yes, loop ends: ERROR_NO_MORE_ITEMS
+PowerEnumerate: settings with NULL scheme: entries found: yes, loop ends: ERROR_NO_MORE_ITEMS
+PowerEnumerate: flags 16, size query: ERROR_MORE_DATA
+PowerEnumerate: flags 17, size query: ERROR_MORE_DATA
+PowerEnumerate: flags 18, size query: ERROR_MORE_DATA
+PowerEnumerate: flags 25, size query: ERROR_MORE_DATA
+PowerEnumerate: flags 26, size query: ERROR_MORE_DATA
+PowerEnumerate: flags 16 repeated: ERROR_MORE_DATA
+PowerReadACValue: balanced standby size query: ERROR_SUCCESS, size given: yes
+PowerReadACValue: balanced standby 1-byte buffer: ERROR_MORE_DATA, size matches query: yes, buffer untouched: yes
+PowerReadACValue: balanced standby full buffer: ERROR_SUCCESS, type 4, size 4
+PowerReadACValue: balanced standby: ERROR_SUCCESS, type 4, size 4
+PowerReadACValue: balanced video timeout: ERROR_SUCCESS, type 4, size 4
+PowerReadACValue: balanced lid action: ERROR_SUCCESS, type 4, size 4
+PowerReadACValue: balanced power button: ERROR_SUCCESS, type 4, size 4
+PowerReadACValue: balanced max processor: ERROR_SUCCESS, type 4, size 4
+PowerReadACValue: unknown scheme: ERROR_FILE_NOT_FOUND
+PowerReadACValue: unknown subgroup: ERROR_FILE_NOT_FOUND
+PowerReadACValue: unknown setting: ERROR_FILE_NOT_FOUND
+PowerReadACValue: setting is a subgroup GUID: ERROR_FILE_NOT_FOUND
+PowerReadACValue: root HKEY_LOCAL_MACHINE: ERROR_SUCCESS
+PowerReadACValue: NULL scheme: ERROR_INVALID_PARAMETER
+PowerReadACValue: NULL subgroup: ERROR_SUCCESS
+PowerReadACValue: NULL setting: ERROR_INVALID_PARAMETER
+PowerReadDCValue: balanced standby size query: ERROR_SUCCESS, size given: yes
+PowerReadDCValue: balanced standby 1-byte buffer: ERROR_MORE_DATA, size matches query: yes, buffer untouched: yes
+PowerReadDCValue: balanced standby full buffer: ERROR_SUCCESS, type 4, size 4
+PowerReadDCValue: balanced standby: ERROR_SUCCESS, type 4, size 4
+PowerReadDCValue: balanced video timeout: ERROR_SUCCESS, type 4, size 4
+PowerReadDCValue: balanced lid action: ERROR_SUCCESS, type 4, size 4
+PowerReadDCValue: balanced power button: ERROR_SUCCESS, type 4, size 4
+PowerReadDCValue: balanced max processor: ERROR_SUCCESS, type 4, size 4
+PowerReadDCValue: unknown scheme: ERROR_FILE_NOT_FOUND
+PowerReadDCValue: unknown subgroup: ERROR_FILE_NOT_FOUND
+PowerReadDCValue: unknown setting: ERROR_FILE_NOT_FOUND
+PowerReadDCValue: setting is a subgroup GUID: ERROR_FILE_NOT_FOUND
+PowerReadDCValue: root HKEY_LOCAL_MACHINE: ERROR_SUCCESS
+PowerReadDCValue: NULL scheme: ERROR_INVALID_PARAMETER
+PowerReadDCValue: NULL subgroup: ERROR_SUCCESS
+PowerReadDCValue: NULL setting: ERROR_INVALID_PARAMETER
+PowerReadACValueIndex: balanced standby: ERROR_SUCCESS, value set: yes
+PowerReadACValueIndex: balanced standby: ERROR_SUCCESS, value set: yes
+PowerReadACValueIndex: balanced video timeout: ERROR_SUCCESS, value set: yes
+PowerReadACValueIndex: balanced lid action: ERROR_SUCCESS, value set: yes
+PowerReadACValueIndex: balanced power button: ERROR_SUCCESS, value set: yes
+PowerReadACValueIndex: balanced max processor: ERROR_SUCCESS, value set: yes
+PowerReadACValueIndex: unknown scheme: ERROR_FILE_NOT_FOUND, value untouched: yes
+PowerReadACValueIndex: unknown subgroup: ERROR_FILE_NOT_FOUND, value untouched: yes
+PowerReadACValueIndex: unknown setting: ERROR_FILE_NOT_FOUND, value untouched: yes
+PowerReadACValueIndex: root HKEY_LOCAL_MACHINE: ERROR_SUCCESS
+PowerReadACValueIndex: NULL subgroup: ERROR_SUCCESS
+PowerReadACValueIndex: NULL setting: ERROR_INVALID_PARAMETER
+PowerReadACValueIndex: NULL scheme: ERROR_INVALID_PARAMETER
+PowerReadDCValueIndex: balanced standby: ERROR_SUCCESS, value set: yes
+PowerReadDCValueIndex: balanced standby: ERROR_SUCCESS, value set: yes
+PowerReadDCValueIndex: balanced video timeout: ERROR_SUCCESS, value set: yes
+PowerReadDCValueIndex: balanced lid action: ERROR_SUCCESS, value set: yes
+PowerReadDCValueIndex: balanced power button: ERROR_SUCCESS, value set: yes
+PowerReadDCValueIndex: balanced max processor: ERROR_SUCCESS, value set: yes
+PowerReadDCValueIndex: unknown scheme: ERROR_FILE_NOT_FOUND, value untouched: yes
+PowerReadDCValueIndex: unknown subgroup: ERROR_FILE_NOT_FOUND, value untouched: yes
+PowerReadDCValueIndex: unknown setting: ERROR_FILE_NOT_FOUND, value untouched: yes
+PowerReadDCValueIndex: root HKEY_LOCAL_MACHINE: ERROR_SUCCESS
+PowerReadDCValueIndex: NULL subgroup: ERROR_SUCCESS
+PowerReadDCValueIndex: NULL setting: ERROR_INVALID_PARAMETER
+PowerReadDCValueIndex: NULL scheme: ERROR_INVALID_PARAMETER
+PowerWriteACValueIndex: copy scheme standby value 0: ERROR_SUCCESS, reads back same
+PowerWriteACValueIndex: copy scheme standby value 60: ERROR_SUCCESS, reads back same
+PowerWriteACValueIndex: copy scheme standby value 1234: ERROR_SUCCESS, reads back same
+PowerWriteACValueIndex: copy scheme standby value 4294967295: ERROR_SUCCESS, reads back same
+PowerWriteACValueIndex: unknown scheme: ERROR_FILE_NOT_FOUND
+PowerWriteACValueIndex: unknown subgroup: ERROR_FILE_NOT_FOUND
+PowerWriteACValueIndex: unknown setting: ERROR_FILE_NOT_FOUND
+PowerWriteACValueIndex: root HKEY_LOCAL_MACHINE: ERROR_SUCCESS
+PowerWriteACValueIndex: NULL subgroup: ERROR_SUCCESS
+PowerWriteACValueIndex: NULL setting: ERROR_INVALID_PARAMETER
+PowerWriteDCValueIndex: copy scheme standby value 0: ERROR_SUCCESS, reads back same
+PowerWriteDCValueIndex: copy scheme standby value 60: ERROR_SUCCESS, reads back same
+PowerWriteDCValueIndex: copy scheme standby value 1234: ERROR_SUCCESS, reads back same
+PowerWriteDCValueIndex: copy scheme standby value 4294967295: ERROR_SUCCESS, reads back same
+PowerWriteDCValueIndex: unknown scheme: ERROR_FILE_NOT_FOUND
+PowerWriteDCValueIndex: unknown subgroup: ERROR_FILE_NOT_FOUND
+PowerWriteDCValueIndex: unknown setting: ERROR_FILE_NOT_FOUND
+PowerWriteDCValueIndex: root HKEY_LOCAL_MACHINE: ERROR_SUCCESS
+PowerWriteDCValueIndex: NULL subgroup: ERROR_SUCCESS
+PowerWriteDCValueIndex: NULL setting: ERROR_INVALID_PARAMETER
+PowerReadFriendlyName: balanced scheme size query: ERROR_SUCCESS, size given: yes
+PowerReadFriendlyName: balanced scheme full buffer: ERROR_SUCCESS, name non-empty: yes, size matches query: yes
+PowerReadFriendlyName: balanced scheme 4-byte buffer: ERROR_MORE_DATA, buffer untouched: yes
+PowerReadFriendlyName: balanced scheme one byte short: ERROR_MORE_DATA
+PowerReadFriendlyName: standby setting full buffer: ERROR_SUCCESS
+PowerReadFriendlyName: video timeout full buffer: ERROR_SUCCESS
+PowerReadFriendlyName: lid action full buffer: ERROR_SUCCESS
+PowerReadFriendlyName: max processor full buffer: ERROR_SUCCESS
+PowerReadFriendlyName: unknown scheme: ERROR_FILE_NOT_FOUND
+PowerReadFriendlyName: unknown subgroup: ERROR_FILE_NOT_FOUND
+PowerReadFriendlyName: unknown setting: ERROR_FILE_NOT_FOUND
+PowerReadFriendlyName: NULL scheme: ERROR_INVALID_PARAMETER
+PowerReadFriendlyName: root HKEY_LOCAL_MACHINE: ERROR_SUCCESS
+PowerDuplicateScheme: balanced: ERROR_SUCCESS, new scheme set: yes
+PowerDuplicateScheme: balanced: new scheme differs from source: yes
+PowerDeleteScheme: delete copy of balanced: ERROR_SUCCESS
+PowerDeleteScheme: delete copy of balanced again: ERROR_FILE_NOT_FOUND
+PowerDuplicateScheme: high performance: ERROR_SUCCESS, new scheme set: yes
+PowerDuplicateScheme: high performance: new scheme differs from source: yes
+PowerDeleteScheme: delete copy of high performance: ERROR_SUCCESS
+PowerDeleteScheme: delete copy of high performance again: ERROR_FILE_NOT_FOUND
+PowerDuplicateScheme: power saver: ERROR_SUCCESS, new scheme set: yes
+PowerDuplicateScheme: power saver: new scheme differs from source: yes
+PowerDeleteScheme: delete copy of power saver: ERROR_SUCCESS
+PowerDeleteScheme: delete copy of power saver again: ERROR_FILE_NOT_FOUND
+PowerDuplicateScheme: unknown scheme: ERROR_FILE_NOT_FOUND, destination set: no
+PowerDeleteScheme: unknown scheme: ERROR_FILE_NOT_FOUND
+PowerDeleteScheme: root HKEY_LOCAL_MACHINE, unknown scheme: ERROR_FILE_NOT_FOUND
+done

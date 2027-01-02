@@ -60,6 +60,10 @@ After each round Bert gets: filled, failed, the tokens used, and what programs g
 |---|---|---|---|---|---|
 | 1 | 8 | 54 | changing neighbors and routes, values of power plans | 5.9 M | 71 min |
 | 2 | 15 | 106, and two faults of plain Wine (two service managers after `wineboot -i`; `wineserver` crashed when a program ended the holder of its own job) | bcp47langs and webservices (no usable test), registry transactions, local groups and users, color matching, polygons of touch targets, `UrlCache` containers, `STGMEDIUM` in 64-bit calls, three media functions | 12.4 M | 95 min |
+| 3 | 17, of which 15 are in | 135, and variants in 32-bit calls with the bytes of Windows | elscore (no usable patch), magnification (written, but the picture ignores zoom, colors and the list of windows), private namespaces, the selected driver, events and channels, WSD addresses and messages, `PowerEnumerate`, formatting of properties for display, `IsWindowInDestroy` and `GetWindowBand` | 18.7 M | 170 min |
 
 What round 2 taught the briefs: a formula is found only when every input moves alone; marshal functions need a full context; state that several functions share is changed for all or for none; a parameter that is not handled gets a FIXME;
 a test asks `GAP_LEFT` before it calls a function that was left out. Reading and measuring again by the main session changed nine of the thirteen groups, so that step stays.
+
+What round 3 taught: a program's own object must never be taken for one of ours; an exception that Windows ends inside a call has to be tested without a handler; a function that reports success has to do what it says, so a picture or a sound is looked at and not only asked for.
+In builds with debug data `dbghelp` does not read the export list of a library, so tests start from an ordinary function there.

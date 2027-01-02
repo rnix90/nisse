@@ -1,0 +1,391 @@
+PSGetPropertyDescriptionByName: name=[System.Title] S_OK canonical=[System.Title] vt 0x001f
+PSGetPropertyDescriptionByName: name=[System.Rating] S_OK canonical=[System.Rating] vt 0x0013
+PSGetPropertyDescriptionByName: name=[System.Size] S_OK canonical=[System.Size] vt 0x0015
+PSGetPropertyDescriptionByName: name=[System.DateModified] S_OK canonical=[System.DateModified] vt 0x0040
+PSGetPropertyDescriptionByName: name=[System.Keywords] S_OK canonical=[System.Keywords] vt 0x101f
+PSGetPropertyDescriptionByName: name=[System.Music.Genre] S_OK canonical=[System.Music.Genre] vt 0x101f
+PSGetPropertyDescriptionByName: name=[System.Photo.ISOSpeed] S_OK canonical=[System.Photo.ISOSpeed] vt 0x0012
+PSGetPropertyDescriptionByName: name=[Title] TYPE_E_ELEMENTNOTFOUND out NULL
+PSGetPropertyDescriptionByName: name=[Name] S_OK canonical=[System.ItemNameDisplay] vt 0x001f
+PSGetPropertyDescriptionByName: name=[Size] S_OK canonical=[System.Size] vt 0x0015
+PSGetPropertyDescriptionByName: name=[Rating] S_OK canonical=[System.Rating] vt 0x0013
+PSGetPropertyDescriptionByName: name=[Write] S_OK canonical=[System.DateModified] vt 0x0040
+PSGetPropertyDescriptionByName: name=[Keywords] TYPE_E_ELEMENTNOTFOUND out NULL
+PSGetPropertyDescriptionByName: name=[DocTitle] S_OK canonical=[System.Title] vt 0x001f
+PSGetPropertyDescriptionByName: name=[system.title] TYPE_E_ELEMENTNOTFOUND out NULL
+PSGetPropertyDescriptionByName: name=[SYSTEM.TITLE] TYPE_E_ELEMENTNOTFOUND out NULL
+PSGetPropertyDescriptionByName: name=[ System.Title] TYPE_E_ELEMENTNOTFOUND out NULL
+PSGetPropertyDescriptionByName: name=[System.Title ] TYPE_E_ELEMENTNOTFOUND out NULL
+PSGetPropertyDescriptionByName: name=[System.NoSuchProperty] TYPE_E_ELEMENTNOTFOUND out NULL
+PSGetPropertyDescriptionByName: name=[] TYPE_E_ELEMENTNOTFOUND out NULL
+PSGetPropertyDescriptionByName: name=[System] TYPE_E_ELEMENTNOTFOUND out NULL
+PSGetPropertyDescriptionByName: name=[Name/Extra] TYPE_E_ELEMENTNOTFOUND out NULL
+PSGetPropertyDescriptionByName: name=[System.Title] riid=IPropertyDescription S_OK out set
+PSGetPropertyDescriptionByName: name=[System.Title] riid=IPropertyDescriptionAliasInfo S_OK out set
+PSGetPropertyDescriptionByName: name=[System.Title] riid=IPropertyDescriptionSearchInfo S_OK out set
+PSGetPropertyDescriptionByName: name=[System.Title] riid=IPropertyStore E_NOINTERFACE out NULL
+PSGetPropertyDescriptionByName: name=[System.Title] riid=IUnknown S_OK out set
+PSGetPropertyDescriptionByName: name=[System.Title] riid=unknown E_NOINTERFACE out NULL
+PSGetPropertyDescription: key=Title S_OK canonical=[System.Title] key matches
+PSGetPropertyDescription: key=Size S_OK canonical=[System.Size] key matches
+PSGetPropertyDescription: key=Rating S_OK canonical=[System.Rating] key matches
+PSGetPropertyDescription: key=DateModified S_OK canonical=[System.DateModified] key matches
+PSGetPropertyDescription: key=Keywords S_OK canonical=[System.Keywords] key matches
+PSGetPropertyDescription: key=Music.Genre S_OK canonical=[System.Music.Genre] key matches
+PSGetPropertyDescription: key=fake-fmtid pid 2 TYPE_E_ELEMENTNOTFOUND out NULL
+PSGetPropertyDescription: key=Title pid 999 TYPE_E_ELEMENTNOTFOUND out NULL
+PSGetPropertyDescription: key=Title riid=IPropertyDescription S_OK out set
+PSGetPropertyDescription: key=Title riid=IPropertyDescriptionAliasInfo S_OK out set
+PSGetPropertyDescription: key=Title riid=IPropertyDescriptionSearchInfo S_OK out set
+PSGetPropertyDescription: key=Title riid=IPropertyStore E_NOINTERFACE out NULL
+PSGetPropertyDescription: fake-fmtid pid 2 TYPE_E_ELEMENTNOTFOUND out NULL
+PSGetPropertyDescription: summary pid 2 found canonical=[System.Title]
+PSGetPropertyDescription: summary pid 3 found canonical=[System.Subject]
+PSGetPropertyDescription: summary pid 4 found canonical=[System.Author]
+PSGetPropertyDescription: summary pid 5 found canonical=[System.Keywords]
+PSGetPropertyDescription: summary pid 6 found canonical=[System.Comment]
+PSGetPropertyDescription: summary pid 7 found canonical=[System.Document.Template]
+PSGetPropertyDescription: summary pid 8 found canonical=[System.Document.LastAuthor]
+PSGetPropertyDescription: summary pid 9 found canonical=[System.Document.RevisionNumber]
+PSGetPropertyDescription: summary pid 10 found canonical=[System.Document.TotalEditingTime]
+PSGetPropertyDescription: summary pid 11 found canonical=[System.Document.DatePrinted]
+PSGetPropertyDescription: summary pid 12 found canonical=[System.Document.DateCreated]
+PSGetPropertyDescription: summary pid 13 found canonical=[System.Document.DateSaved]
+PSGetPropertyDescription: summary pid 14 found canonical=[System.Document.PageCount]
+PSGetPropertyDescription: summary pid 15 found canonical=[System.Document.WordCount]
+PSGetPropertyDescription: summary pid 16 found canonical=[System.Document.CharacterCount]
+PSGetPropertyDescription: summary pid 17 found canonical=[System.Thumbnail]
+PSGetPropertyDescription: summary pid 18 found canonical=[System.ApplicationName]
+PSGetPropertyDescription: summary pid 19 found canonical=[System.Document.Security]
+PSGetPropertyDescription: summary pid 24 found canonical=[System.HighKeywords]
+PSGetPropertyDescription: summary pid 25 found canonical=[System.LowKeywords]
+PSGetPropertyDescription: summary pid 26 found canonical=[System.MediumKeywords]
+PSGetPropertyDescription: summary pid 27 found canonical=[System.ThumbnailStream]
+PSGetPropertyDescription: summary pids 0-60 found 22
+PSGetNameFromPropertyKey: key=Title S_OK name=[System.Title]
+PSGetNameFromPropertyKey: key=Size S_OK name=[System.Size]
+PSGetNameFromPropertyKey: key=Rating S_OK name=[System.Rating]
+PSGetNameFromPropertyKey: key=DateModified S_OK name=[System.DateModified]
+PSGetNameFromPropertyKey: key=Keywords S_OK name=[System.Keywords]
+PSGetNameFromPropertyKey: key=Music.Genre S_OK name=[System.Music.Genre]
+PSGetNameFromPropertyKey: key=fake-fmtid pid 2 TYPE_E_ELEMENTNOTFOUND out NULL
+PSGetNameFromPropertyKey: key=Title pid 999 TYPE_E_ELEMENTNOTFOUND out NULL
+PSGetNameFromPropertyKey: summary pid 2 S_OK name=[System.Title]
+PSGetNameFromPropertyKey: summary pid 3 S_OK name=[System.Subject]
+PSGetNameFromPropertyKey: summary pid 4 S_OK name=[System.Author]
+PSGetNameFromPropertyKey: summary pid 5 S_OK name=[System.Keywords]
+PSGetNameFromPropertyKey: summary pid 6 S_OK name=[System.Comment]
+PSGetNameFromPropertyKey: summary pid 7 S_OK name=[System.Document.Template]
+PSGetNameFromPropertyKey: summary pid 8 S_OK name=[System.Document.LastAuthor]
+PSGetNameFromPropertyKey: summary pid 9 S_OK name=[System.Document.RevisionNumber]
+PSGetNameFromPropertyKey: summary pid 10 S_OK name=[System.Document.TotalEditingTime]
+PSGetNameFromPropertyKey: summary pid 11 S_OK name=[System.Document.DatePrinted]
+PSGetNameFromPropertyKey: summary pid 12 S_OK name=[System.Document.DateCreated]
+PSGetNameFromPropertyKey: summary pid 13 S_OK name=[System.Document.DateSaved]
+PSGetNameFromPropertyKey: summary pid 14 S_OK name=[System.Document.PageCount]
+PSGetNameFromPropertyKey: summary pid 15 S_OK name=[System.Document.WordCount]
+PSGetNameFromPropertyKey: summary pid 16 S_OK name=[System.Document.CharacterCount]
+PSGetNameFromPropertyKey: summary pid 17 S_OK name=[System.Thumbnail]
+PSGetNameFromPropertyKey: summary pid 18 S_OK name=[System.ApplicationName]
+PSGetNameFromPropertyKey: summary pid 19 S_OK name=[System.Document.Security]
+PSGetNameFromPropertyKey: summary pid 24 S_OK name=[System.HighKeywords]
+PSGetNameFromPropertyKey: summary pid 25 S_OK name=[System.LowKeywords]
+PSGetNameFromPropertyKey: summary pid 26 S_OK name=[System.MediumKeywords]
+PSGetNameFromPropertyKey: summary pid 27 S_OK name=[System.ThumbnailStream]
+PSGetNameFromPropertyKey: summary pids 0-60 found 22
+PSGetNameFromPropertyKey: fake-fmtid pid 2 TYPE_E_ELEMENTNOTFOUND out NULL
+PSFormatForDisplay: string key=Title flags=0x0000 cch=64 S_OK text=[Hello World]
+PSFormatForDisplay: string key=Title flags=0x0002 cch=64 S_OK text=[Hello World]
+PSFormatForDisplay: string key=Title flags=0x0001 cch=64 S_OK text=[Title: Hello World]
+PSFormatForDisplay: empty string key=Title flags=0x0000 cch=64 S_OK text=[]
+PSFormatForDisplay: spaces key=Title flags=0x0000 cch=64 S_OK text=[   ]
+PSFormatForDisplay: control chars key=Title flags=0x0000 cch=64 S_OK text=[a b c \x200ed]
+PSFormatForDisplay: NULL string pointer key=Title flags=0x0000 cch=64 E_INVALIDARG text=[]
+PSFormatForDisplay: VT_EMPTY key=Title flags=0x0000 cch=64 S_FALSE text=[]
+PSFormatForDisplay: VT_EMPTY key=fake-fmtid flags=0x0000 cch=64 S_FALSE text=[]
+PSFormatForDisplay: VT_NULL key=Title flags=0x0000 cch=64 S_FALSE text=[]
+PSFormatForDisplay: size 1 MiB key=Size flags=0x0000 cch=64 S_OK text=[1.00 MB]
+PSFormatForDisplay: size 0 key=Size flags=0x0000 cch=64 S_OK text=[0 bytes]
+PSFormatForDisplay: size 1023 key=Size flags=0x0000 cch=64 S_OK text=[1023 bytes]
+PSFormatForDisplay: size 1536 key=Size flags=0x0000 cch=64 S_OK text=[1.50 KB]
+PSFormatForDisplay: size big key=Size flags=0x0000 cch=64 S_OK text=[11.4 GB]
+PSFormatForDisplay: size max key=Size flags=0x0000 cch=64 S_OK text=[-1 bytes]
+PSFormatForDisplay: size as ui4 key=Size flags=0x0000 cch=64 S_OK text=[42 bytes]
+PSFormatForDisplay: rating 3 key=Rating flags=0x0000 cch=64 S_OK text=[1 Star]
+PSFormatForDisplay: rating 0 key=Rating flags=0x0000 cch=64 S_OK text=[Unrated]
+PSFormatForDisplay: rating 99 key=Rating flags=0x0000 cch=64 S_OK text=[5 Stars]
+PSFormatForDisplay: date key=DateModified flags=0x0000 cch=64 S_OK text=[\x200e6/\x200e15/\x200e2010 \x200f\x200e8:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x0010 cch=64 S_OK text=[\x200e6/\x200e15/\x200e2010 \x200f\x200e8:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x0020 cch=64 S_OK text=[\x200e6/\x200e15/\x200e2010 \x200f\x200e8:00:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x0100 cch=64 S_OK text=[\x200eTuesday, \x200eJune \x200e15, \x200e2010, \x200f\x200e8:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x0040 cch=64 S_OK text=[\x200e6/\x200e15/\x200e2010]
+PSFormatForDisplay: date key=DateModified flags=0x0200 cch=64 S_OK text=[\x200f\x200e8:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x0080 cch=64 S_OK text=[\x200e6/\x200e15/\x200e2010 \x200f\x200e8:00 AM]
+PSFormatForDisplay: vector of strings key=Keywords flags=0x0000 cch=64 S_OK text=[alpha; beta]
+PSFormatForDisplay: empty vector key=Keywords flags=0x0000 cch=64 S_FALSE text=[]
+PSFormatForDisplay: file attributes RCO key=FileAttributes flags=0x0000 cch=64 S_OK text=[RCO]
+PSFormatForDisplay: unknown key, ui4 key=fake-fmtid flags=0x0000 cch=64 S_OK text=[42]
+PSFormatForDisplay: unknown key, string key=fake-fmtid flags=0x0000 cch=64 S_OK text=[plain text]
+PSFormatForDisplay: unknown key, bool key=fake-fmtid flags=0x0000 cch=64 S_OK text=[True]
+PSFormatForDisplay: title, bool key=Title flags=0x0000 cch=64 S_OK text=[-1]
+PSFormatForDisplay: unknown key, double key=fake-fmtid flags=0x0000 cch=64 S_OK text=[3.5]
+PSFormatForDisplay: buffer size key=Title flags=0x0000 cch=0 E_INVALIDARG text=[]
+PSFormatForDisplay: buffer size key=Title flags=0x0000 cch=1 0x8007007a text=[]
+PSFormatForDisplay: buffer size key=Title flags=0x0000 cch=2 0x8007007a text=[]
+PSFormatForDisplay: buffer size key=Title flags=0x0000 cch=3 0x8007007a text=[]
+PSFormatForDisplay: buffer size key=Title flags=0x0000 cch=4 0x8007007a text=[]
+PSFormatForDisplay: buffer size key=Title flags=0x0000 cch=5 0x8007007a text=[]
+PSFormatForDisplay: buffer size key=Title flags=0x0000 cch=6 S_OK text=[Hello]
+PSFormatForDisplay: buffer size key=Title flags=0x0000 cch=7 S_OK text=[Hello]
+PSFormatForDisplay: string key=Title flags=0x0000 S_OK text=[Hello World]
+PSFormatForDisplay: string key=Title flags=0x0001 S_OK text=[Title: Hello World]
+PSFormatForDisplay: string key=Title distinct answers 2
+PSFormatForDisplay: size key=Size flags=0x0000 S_OK text=[1.00 MB]
+PSFormatForDisplay: size key=Size flags=0x0001 S_OK text=[Size: 1.00 MB]
+PSFormatForDisplay: size key=Size flags=0x0002 E_FAIL text=[]
+PSFormatForDisplay: size key=Size flags=0x0004 S_OK text=[1,024 KB]
+PSFormatForDisplay: size key=Size flags=0x0005 S_OK text=[Size: 1,024 KB]
+PSFormatForDisplay: size key=Size flags=0x0802 S_OK text=[Add a file size]
+PSFormatForDisplay: size key=Size flags=0x1802 S_OK text=[Unknown]
+PSFormatForDisplay: size key=Size distinct answers 7
+PSFormatForDisplay: date key=DateModified flags=0x0000 S_OK text=[\x200e6/\x200e15/\x200e2010 \x200f\x200e8:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x0001 S_OK text=[Date modified: \x200e6/\x200e15/\x200e2010 \x200f\x200e8:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x0002 E_FAIL text=[]
+PSFormatForDisplay: date key=DateModified flags=0x0020 S_OK text=[\x200e6/\x200e15/\x200e2010 \x200f\x200e8:00:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x0021 S_OK text=[Date modified: \x200e6/\x200e15/\x200e2010 \x200f\x200e8:00:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x0040 S_OK text=[\x200e6/\x200e15/\x200e2010]
+PSFormatForDisplay: date key=DateModified flags=0x0041 S_OK text=[Date modified: \x200e6/\x200e15/\x200e2010]
+PSFormatForDisplay: date key=DateModified flags=0x0100 S_OK text=[\x200eTuesday, \x200eJune \x200e15, \x200e2010, \x200f\x200e8:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x0101 S_OK text=[Date modified: \x200eTuesday, \x200eJune \x200e15, \x200e2010, \x200f\x200e8:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x0120 S_OK text=[\x200eTuesday, \x200eJune \x200e15, \x200e2010, \x200f\x200e8:00:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x0121 S_OK text=[Date modified: \x200eTuesday, \x200eJune \x200e15, \x200e2010, \x200f\x200e8:00:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x0140 S_OK text=[\x200eTuesday, \x200eJune \x200e15, \x200e2010]
+PSFormatForDisplay: date key=DateModified flags=0x0141 S_OK text=[Date modified: \x200eTuesday, \x200eJune \x200e15, \x200e2010]
+PSFormatForDisplay: date key=DateModified flags=0x0200 S_OK text=[\x200f\x200e8:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x0201 S_OK text=[Date modified: \x200f\x200e8:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x0220 S_OK text=[\x200f\x200e8:00:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x0221 S_OK text=[Date modified: \x200f\x200e8:00:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x0802 S_OK text=[Choose a date]
+PSFormatForDisplay: date key=DateModified flags=0x1802 S_OK text=[Unknown]
+PSFormatForDisplay: date key=DateModified flags=0x2000 S_OK text=[6/15/2010 8:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x2001 S_OK text=[Date modified: 6/15/2010 8:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x2020 S_OK text=[6/15/2010 8:00:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x2021 S_OK text=[Date modified: 6/15/2010 8:00:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x2040 S_OK text=[6/15/2010]
+PSFormatForDisplay: date key=DateModified flags=0x2041 S_OK text=[Date modified: 6/15/2010]
+PSFormatForDisplay: date key=DateModified flags=0x2100 S_OK text=[Tuesday, June 15, 2010, 8:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x2101 S_OK text=[Date modified: Tuesday, June 15, 2010, 8:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x2120 S_OK text=[Tuesday, June 15, 2010, 8:00:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x2121 S_OK text=[Date modified: Tuesday, June 15, 2010, 8:00:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x2140 S_OK text=[Tuesday, June 15, 2010]
+PSFormatForDisplay: date key=DateModified flags=0x2141 S_OK text=[Date modified: Tuesday, June 15, 2010]
+PSFormatForDisplay: date key=DateModified flags=0x2200 S_OK text=[8:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x2201 S_OK text=[Date modified: 8:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x2220 S_OK text=[8:00:00 AM]
+PSFormatForDisplay: date key=DateModified flags=0x2221 S_OK text=[Date modified: 8:00:00 AM]
+PSFormatForDisplay: date key=DateModified distinct answers 35
+PSFormatForDisplay: rating key=Rating flags=0x0000 S_OK text=[1 Star]
+PSFormatForDisplay: rating key=Rating flags=0x0001 S_OK text=[Rating: 1 Star]
+PSFormatForDisplay: rating key=Rating distinct answers 2
+PSFormatForDisplay: attributes key=FileAttributes flags=0x0000 S_OK text=[RCO]
+PSFormatForDisplay: attributes key=FileAttributes flags=0x0001 S_OK text=[Attributes: RCO]
+PSFormatForDisplay: attributes key=FileAttributes distinct answers 2
+PSFormatForDisplay: unknown ui4 key=fake-fmtid flags=0x0000 S_OK text=[42]
+PSFormatForDisplay: unknown ui4 key=fake-fmtid flags=0x0002 E_FAIL text=[]
+PSFormatForDisplay: unknown ui4 key=fake-fmtid distinct answers 2
+PSFormatForDisplayAlloc: string key=Title flags=0x0000 S_OK text=[Hello World]
+PSFormatForDisplayAlloc: string key=Title flags=0x0002 S_OK text=[Hello World]
+PSFormatForDisplayAlloc: empty string key=Title flags=0x0000 S_OK text=[]
+PSFormatForDisplayAlloc: NULL string pointer key=Title flags=0x0000 E_INVALIDARG out NULL
+PSFormatForDisplayAlloc: VT_EMPTY key=Title flags=0x0000 S_FALSE text=[]
+PSFormatForDisplayAlloc: VT_NULL key=Title flags=0x0000 S_FALSE text=[]
+PSFormatForDisplayAlloc: size 1 MiB key=Size flags=0x0000 S_OK text=[1.00 MB]
+PSFormatForDisplayAlloc: size 0 key=Size flags=0x0000 S_OK text=[0 bytes]
+PSFormatForDisplayAlloc: rating 3 key=Rating flags=0x0000 S_OK text=[1 Star]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x0000 S_OK text=[\x200e6/\x200e15/\x200e2010 \x200f\x200e8:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x0120 S_OK text=[\x200eTuesday, \x200eJune \x200e15, \x200e2010, \x200f\x200e8:00:00 AM]
+PSFormatForDisplayAlloc: vector of strings key=Keywords flags=0x0000 S_OK text=[alpha; beta]
+PSFormatForDisplayAlloc: bool key=Title flags=0x0000 S_OK text=[-1]
+PSFormatForDisplayAlloc: string key=Title flags=0x0000 S_OK text=[Hello World]
+PSFormatForDisplayAlloc: string key=Title flags=0x0001 S_OK text=[Title: Hello World]
+PSFormatForDisplayAlloc: string key=Title distinct answers 2
+PSFormatForDisplayAlloc: size key=Size flags=0x0000 S_OK text=[1.00 MB]
+PSFormatForDisplayAlloc: size key=Size flags=0x0001 S_OK text=[Size: 1.00 MB]
+PSFormatForDisplayAlloc: size key=Size flags=0x0002 E_FAIL ptr=NULL text=[]
+PSFormatForDisplayAlloc: size key=Size flags=0x0004 S_OK text=[1,024 KB]
+PSFormatForDisplayAlloc: size key=Size flags=0x0005 S_OK text=[Size: 1,024 KB]
+PSFormatForDisplayAlloc: size key=Size flags=0x0802 S_OK text=[Add a file size]
+PSFormatForDisplayAlloc: size key=Size flags=0x1802 S_OK text=[Unknown]
+PSFormatForDisplayAlloc: size key=Size distinct answers 7
+PSFormatForDisplayAlloc: date key=DateModified flags=0x0000 S_OK text=[\x200e6/\x200e15/\x200e2010 \x200f\x200e8:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x0001 S_OK text=[Date modified: \x200e6/\x200e15/\x200e2010 \x200f\x200e8:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x0002 E_FAIL ptr=NULL text=[]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x0020 S_OK text=[\x200e6/\x200e15/\x200e2010 \x200f\x200e8:00:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x0021 S_OK text=[Date modified: \x200e6/\x200e15/\x200e2010 \x200f\x200e8:00:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x0040 S_OK text=[\x200e6/\x200e15/\x200e2010]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x0041 S_OK text=[Date modified: \x200e6/\x200e15/\x200e2010]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x0100 S_OK text=[\x200eTuesday, \x200eJune \x200e15, \x200e2010, \x200f\x200e8:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x0101 S_OK text=[Date modified: \x200eTuesday, \x200eJune \x200e15, \x200e2010, \x200f\x200e8:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x0120 S_OK text=[\x200eTuesday, \x200eJune \x200e15, \x200e2010, \x200f\x200e8:00:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x0121 S_OK text=[Date modified: \x200eTuesday, \x200eJune \x200e15, \x200e2010, \x200f\x200e8:00:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x0140 S_OK text=[\x200eTuesday, \x200eJune \x200e15, \x200e2010]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x0141 S_OK text=[Date modified: \x200eTuesday, \x200eJune \x200e15, \x200e2010]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x0200 S_OK text=[\x200f\x200e8:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x0201 S_OK text=[Date modified: \x200f\x200e8:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x0220 S_OK text=[\x200f\x200e8:00:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x0221 S_OK text=[Date modified: \x200f\x200e8:00:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x0802 S_OK text=[Choose a date]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x1802 S_OK text=[Unknown]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x2000 S_OK text=[6/15/2010 8:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x2001 S_OK text=[Date modified: 6/15/2010 8:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x2020 S_OK text=[6/15/2010 8:00:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x2021 S_OK text=[Date modified: 6/15/2010 8:00:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x2040 S_OK text=[6/15/2010]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x2041 S_OK text=[Date modified: 6/15/2010]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x2100 S_OK text=[Tuesday, June 15, 2010, 8:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x2101 S_OK text=[Date modified: Tuesday, June 15, 2010, 8:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x2120 S_OK text=[Tuesday, June 15, 2010, 8:00:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x2121 S_OK text=[Date modified: Tuesday, June 15, 2010, 8:00:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x2140 S_OK text=[Tuesday, June 15, 2010]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x2141 S_OK text=[Date modified: Tuesday, June 15, 2010]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x2200 S_OK text=[8:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x2201 S_OK text=[Date modified: 8:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x2220 S_OK text=[8:00:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified flags=0x2221 S_OK text=[Date modified: 8:00:00 AM]
+PSFormatForDisplayAlloc: date key=DateModified distinct answers 35
+PSFormatForDisplayAlloc: rating key=Rating flags=0x0000 S_OK text=[1 Star]
+PSFormatForDisplayAlloc: rating key=Rating flags=0x0001 S_OK text=[Rating: 1 Star]
+PSFormatForDisplayAlloc: rating key=Rating distinct answers 2
+PSCoerceToCanonicalValue: VT_EMPTY key=Title S_OK value=empty
+PSCoerceToCanonicalValue: VT_NULL key=Title S_OK value=empty
+PSCoerceToCanonicalValue: padded string key=Title INPLACE_S_TRUNCATED value=str[Hello]
+PSCoerceToCanonicalValue: empty string key=Title S_OK value=empty
+PSCoerceToCanonicalValue: spaces key=Title INPLACE_S_TRUNCATED value=empty
+PSCoerceToCanonicalValue: NULL string pointer key=Title S_OK value=empty
+PSCoerceToCanonicalValue: plain string key=Title S_OK value=str[Hello]
+PSCoerceToCanonicalValue: i4 to title key=Title S_OK value=str[42]
+PSCoerceToCanonicalValue: bool to title key=Title S_OK value=str[-1]
+PSCoerceToCanonicalValue: double to title key=Title S_OK value=str[2.5]
+PSCoerceToCanonicalValue: ui4 7 to rating key=Rating S_OK value=ui4 7
+PSCoerceToCanonicalValue: ui4 max to rating key=Rating INPLACE_S_TRUNCATED value=empty
+PSCoerceToCanonicalValue: string 3 to rating key=Rating S_OK value=ui4 3
+PSCoerceToCanonicalValue: string abc to rating key=Rating TYPE_E_TYPEMISMATCH value=empty
+PSCoerceToCanonicalValue: double 3.7 to rating key=Rating S_OK value=ui4 4
+PSCoerceToCanonicalValue: i4 -5 to rating key=Rating TYPE_E_TYPEMISMATCH value=empty
+PSCoerceToCanonicalValue: ui8 77 to rating key=Rating S_OK value=ui4 77
+PSCoerceToCanonicalValue: ui4 7 to size key=Size S_OK value=ui8 0000000000000007
+PSCoerceToCanonicalValue: i4 -5 to size key=Size TYPE_E_TYPEMISMATCH value=empty
+PSCoerceToCanonicalValue: string 1234 to size key=Size S_OK value=ui8 00000000000004d2
+PSCoerceToCanonicalValue: valid filetime to date key=DateModified S_OK value=filetime 01cb0c8247cba000
+PSCoerceToCanonicalValue: zero filetime to date key=DateModified INPLACE_S_TRUNCATED value=empty
+PSCoerceToCanonicalValue: ui4 to date key=DateModified TYPE_E_TYPEMISMATCH value=empty
+PSCoerceToCanonicalValue: keywords with tree path key=Keywords INPLACE_S_TRUNCATED value=vector 1: [Friend/Bob]
+PSCoerceToCanonicalValue: keywords with duplicate key=Keywords INPLACE_S_TRUNCATED value=vector 1: [a]
+PSCoerceToCanonicalValue: keywords reversed key=Keywords S_OK value=vector 2: [b] [a]
+PSCoerceToCanonicalValue: keywords empty vector key=Keywords S_OK value=empty
+PSCoerceToCanonicalValue: string to keywords key=Keywords S_OK value=vector 1: [single]
+PSCoerceToCanonicalValue: unknown key ui4 key=fake-fmtid S_FALSE value=ui4 5
+PSCoerceToCanonicalValue: rating loop input 0 -> INPLACE_S_TRUNCATED empty
+PSCoerceToCanonicalValue: type loop key=Rating input vt 0x0000 -> S_OK empty
+PSCoerceToCanonicalValue: type loop key=Rating input vt 0x0002 -> INPLACE_S_TRUNCATED empty
+PSCoerceToCanonicalValue: type loop key=Rating input vt 0x0006 -> TYPE_E_TYPEMISMATCH empty
+PSCoerceToCanonicalValue: type loop key=Rating input vt 0x000e -> E_INVALIDARG empty
+PSCoerceToCanonicalValue: type loop key=Title input vt 0x0000 -> S_OK empty
+PSCoerceToCanonicalValue: type loop key=Title input vt 0x0002 -> S_OK str[0]
+PSCoerceToCanonicalValue: type loop key=Title input vt 0x0006 -> TYPE_E_TYPEMISMATCH empty
+PSCoerceToCanonicalValue: type loop key=Title input vt 0x0007 -> S_OK str[1899/12/30:00:00:00.000]
+PSCoerceToCanonicalValue: type loop key=Title input vt 0x000e -> E_INVALIDARG empty
+PSCoerceToCanonicalValue: type loop key=Title input vt 0x0040 -> INPLACE_S_TRUNCATED empty
+PSLookupPropertyHandlerCLSID: path 0 E_FAIL clsid zeroed
+PSLookupPropertyHandlerCLSID: path 1 0x80070002 clsid zeroed
+PSLookupPropertyHandlerCLSID: path 2 E_FAIL clsid zeroed
+PSLookupPropertyHandlerCLSID: path 3 E_FAIL clsid zeroed
+PSLookupPropertyHandlerCLSID: path 4 0x80070002 clsid zeroed
+PSLookupPropertyHandlerCLSID: ext [.txt] 0x80070002 clsid zeroed
+PSLookupPropertyHandlerCLSID: ext [.TXT] 0x80070002 clsid zeroed
+PSLookupPropertyHandlerCLSID: ext [.jpg] S_OK clsid valid
+PSLookupPropertyHandlerCLSID: ext [.JPG] S_OK clsid valid
+PSLookupPropertyHandlerCLSID: ext [.png] S_OK clsid valid
+PSLookupPropertyHandlerCLSID: ext [.mp3] S_OK clsid valid
+PSLookupPropertyHandlerCLSID: ext [.mp4] S_OK clsid valid
+PSLookupPropertyHandlerCLSID: ext [.wav] S_OK clsid valid
+PSLookupPropertyHandlerCLSID: ext [.docx] 0x80070002 clsid zeroed
+PSLookupPropertyHandlerCLSID: ext [.xlsx] 0x80070002 clsid zeroed
+PSLookupPropertyHandlerCLSID: ext [.pptx] 0x80070002 clsid zeroed
+PSLookupPropertyHandlerCLSID: ext [.pdf] 0x80070002 clsid zeroed
+PSLookupPropertyHandlerCLSID: ext [.html] 0x80070002 clsid zeroed
+PSLookupPropertyHandlerCLSID: ext [.zip] 0x80070002 clsid zeroed
+PSLookupPropertyHandlerCLSID: ext [.exe] S_OK clsid valid
+PSLookupPropertyHandlerCLSID: ext [.dll] S_OK clsid valid
+PSLookupPropertyHandlerCLSID: ext [.lnk] S_OK clsid valid
+PSLookupPropertyHandlerCLSID: ext [.bmp] S_OK clsid valid
+PSLookupPropertyHandlerCLSID: ext [.flac] S_OK clsid valid
+PSLookupPropertyHandlerCLSID: ext [.csv] 0x80070002 clsid zeroed
+PSLookupPropertyHandlerCLSID: ext [.gap_unknown_ext_xyz] 0x80070002 clsid zeroed
+PSLookupPropertyHandlerCLSID: ext [] E_FAIL clsid zeroed
+PSLookupPropertyHandlerCLSID: .txt and .TXT 0x80070002 / 0x80070002, clsid same
+PSGetPropertyValue: store has Title ppd=Title S_OK value=str[Hello]
+PSGetPropertyValue: store has Rating ppd=Rating S_OK value=ui4 4
+PSGetPropertyValue: store has Size ppd=Size S_OK value=empty
+PSGetPropertyValue: store has DateModified ppd=DateModified S_OK value=filetime 0000000000000000
+PSGetPropertyValue: store has Keywords ppd=Keywords S_OK value=empty
+PSGetPropertyValue: failing store Title E_FAIL out empty
+PSGetPropertyValue: repeat 1 Title S_OK value=str[Hello]
+PSGetPropertyValue: repeat 2 Title S_OK value=str[Hello]
+PSSetPropertyValue: Title string S_OK key=Title sent str[New title] store received key matches vt 0x001f
+PSSetPropertyValue: Title string set calls +1 commit calls +0 stored str[New title]
+PSSetPropertyValue: Title padded S_OK key=Title sent str[  spaced  ] store received key matches vt 0x001f
+PSSetPropertyValue: Title padded set calls +1 commit calls +0 stored str[  spaced  ]
+PSSetPropertyValue: Title empty S_OK key=Title sent str[] store received key matches vt 0x001f
+PSSetPropertyValue: Title empty set calls +1 commit calls +0 stored str[]
+PSSetPropertyValue: Title VT_EMPTY S_OK key=Title sent empty store received key matches vt 0x0000
+PSSetPropertyValue: Title VT_EMPTY set calls +1 commit calls +0 stored empty
+PSSetPropertyValue: Title VT_NULL S_OK key=Title sent null store received key matches vt 0x0001
+PSSetPropertyValue: Title VT_NULL set calls +1 commit calls +0 stored null
+PSSetPropertyValue: Title from i4 S_OK key=Title sent i4 42 store received key matches vt 0x0003
+PSSetPropertyValue: Title from i4 set calls +1 commit calls +0 stored i4 42
+PSSetPropertyValue: Rating ui4 S_OK key=Rating sent ui4 5 store received key matches vt 0x0013
+PSSetPropertyValue: Rating ui4 set calls +1 commit calls +0 stored ui4 5
+PSSetPropertyValue: Rating from string S_OK key=Rating sent str[4] store received key matches vt 0x001f
+PSSetPropertyValue: Rating from string set calls +1 commit calls +0 stored str[4]
+PSSetPropertyValue: Rating from double S_OK key=Rating sent r8 3.700 store received key matches vt 0x0005
+PSSetPropertyValue: Rating from double set calls +1 commit calls +0 stored r8 3.700
+PSSetPropertyValue: Size ui8 S_OK key=Size sent ui8 00000000000004d2 store received key matches vt 0x0015
+PSSetPropertyValue: Size ui8 set calls +1 commit calls +0 stored ui8 00000000000004d2
+PSSetPropertyValue: DateModified zero S_OK key=DateModified sent filetime 0000000000000000 store received key matches vt 0x0040
+PSSetPropertyValue: DateModified zero set calls +1 commit calls +0 stored filetime 0000000000000000
+PSSetPropertyValue: Title with failing store E_FAIL key=Title sent str[Fails] store received key matches vt 0x001f
+PSSetPropertyValue: Title with failing store set calls +1 commit calls +0 stored i4 42
+PSSetPropertyValue: Title with failing store, again E_FAIL key=Title sent str[Fails again] store received key matches vt 0x001f
+PSSetPropertyValue: Title with failing store, again set calls +1 commit calls +0 stored i4 42
+PSSetPropertyValue: Rating after failing store S_OK key=Rating sent ui4 1 store received key matches vt 0x0013
+PSSetPropertyValue: Rating after failing store set calls +1 commit calls +0 stored ui4 1
+PSGetNamedPropertyFromPropertyStorage: IPersistSerializedPropStorage S_OK
+PSGetNamedPropertyFromPropertyStorage: GetPropertyStorage S_OK, buffer present
+PSGetNamedPropertyFromPropertyStorage: name=[System.Title] cb=full S_OK out empty
+PSGetNamedPropertyFromPropertyStorage: name=[System.Title] cb=zero 0x8007000d out empty
+PSGetNamedPropertyFromPropertyStorage: name=[System.Title] cb=minus one 0x8007000d out empty
+PSGetNamedPropertyFromPropertyStorage: name=[Title] cb=full S_OK out empty
+PSGetNamedPropertyFromPropertyStorage: name=[Title] cb=zero 0x8007000d out empty
+PSGetNamedPropertyFromPropertyStorage: name=[Title] cb=minus one 0x8007000d out empty
+PSGetNamedPropertyFromPropertyStorage: name=[System.Rating] cb=full S_OK out empty
+PSGetNamedPropertyFromPropertyStorage: name=[System.Rating] cb=zero 0x8007000d out empty
+PSGetNamedPropertyFromPropertyStorage: name=[System.Rating] cb=minus one 0x8007000d out empty
+PSGetNamedPropertyFromPropertyStorage: name=[Rating] cb=full S_OK out empty
+PSGetNamedPropertyFromPropertyStorage: name=[Rating] cb=zero 0x8007000d out empty
+PSGetNamedPropertyFromPropertyStorage: name=[Rating] cb=minus one 0x8007000d out empty
+PSGetNamedPropertyFromPropertyStorage: name=[System.Size] cb=full S_OK out empty
+PSGetNamedPropertyFromPropertyStorage: name=[System.Size] cb=zero 0x8007000d out empty
+PSGetNamedPropertyFromPropertyStorage: name=[System.Size] cb=minus one 0x8007000d out empty
+PSGetNamedPropertyFromPropertyStorage: name=[NoSuchName] cb=full S_OK out empty
+PSGetNamedPropertyFromPropertyStorage: name=[NoSuchName] cb=zero 0x8007000d out empty
+PSGetNamedPropertyFromPropertyStorage: name=[NoSuchName] cb=minus one 0x8007000d out empty
+PSGetNamedPropertyFromPropertyStorage: name=[] cb=full E_INVALIDARG out empty
+PSGetNamedPropertyFromPropertyStorage: name=[] cb=zero E_INVALIDARG out empty
+PSGetNamedPropertyFromPropertyStorage: name=[] cb=minus one E_INVALIDARG out empty
+PSGetNamedPropertyFromPropertyStorage: name=[system.title] cb=full S_OK out empty
+PSGetNamedPropertyFromPropertyStorage: name=[system.title] cb=zero 0x8007000d out empty
+PSGetNamedPropertyFromPropertyStorage: name=[system.title] cb=minus one 0x8007000d out empty
+PSGetNamedPropertyFromPropertyStorage: name=[gap.custom] cb=full S_OK out empty
+PSGetNamedPropertyFromPropertyStorage: name=[gap.custom] cb=zero 0x8007000d out empty
+PSGetNamedPropertyFromPropertyStorage: name=[gap.custom] cb=minus one 0x8007000d out empty

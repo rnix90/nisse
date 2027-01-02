@@ -1,0 +1,1012 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: combase, kernelbase: The error objects of a thread, and the texts of the codes 0x80000001 to 0x80000021.
+
+RoOriginateError and its family keep the code and the message of an error, and GetRestrictedErrorInfo, SetRestrictedErrorInfo and GetErrorInfo hand the object on. A forced error exception ends inside the call, as on Windows. ILanguageExceptionErrorInfo is not answered yet.
+
+Test: probes/gaps/r3_rerr.c, probes/gaps/r3_rerr_b.c, probes/gaps/r3_rerr_c.c, with the answers of Windows.
+---
+diff --git a/dlls/combase/combase.spec b/dlls/combase/combase.spec
+index 5df438b..c88d7b3 100644
+--- a/dlls/combase/combase.spec
++++ b/dlls/combase/combase.spec
+@@ -324,8 +324,8 @@
+ @ stdcall PropVariantCopy(ptr ptr)
+ @ stub ReleaseFuncDescs
+ @ stdcall RoActivateInstance(ptr ptr)
+-@ stub RoCaptureErrorContext
+-@ stub RoClearError
++@ stdcall RoCaptureErrorContext(long)
++@ stdcall RoClearError()
+ @ stdcall RoFailFastWithErrorContext(long)
+ @ stub RoFreeParameterizedTypeExtra
+ @ stub RoGetActivatableClassRegistration
+@@ -351,8 +351,8 @@
+ @ stub RoResolveRestrictedErrorInfoReference
+ @ stdcall RoRevokeActivationFactories(ptr)
+ @ stdcall RoSetErrorReportingFlags(long)
+-@ stub RoTransformError
+-@ stub RoTransformErrorW
++@ stdcall RoTransformError(long long ptr)
++@ stdcall RoTransformErrorW(long long long ptr)
+ @ stdcall RoUninitialize()
+ @ stdcall RoUnregisterForApartmentShutdown(ptr)
+ @ stub SetCleanupFlag
+diff --git a/dlls/combase/roapi.c b/dlls/combase/roapi.c
+index 7730fa8..98c5881 100644
+--- a/dlls/combase/roapi.c
++++ b/dlls/combase/roapi.c
+@@ -32,6 +32,7 @@
+ #include "combase_private.h"
+ 
+ #include "wine/debug.h"
++#include "wine/exception.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(combase);
+ 
+@@ -816,34 +817,81 @@ void WINAPI RoRevokeActivationFactories(RO_REGISTRATION_COOKIE cookie)
+     free(group);
+ }
+ 
+-/* IRestrictedErrorInfo object made by RoGetMatchingRestrictedErrorInfo */
++/* IRestrictedErrorInfo object made by the error functions; it is an IErrorInfo too, for SetErrorInfo */
+ struct restricted_error_info
+ {
+     IRestrictedErrorInfo IRestrictedErrorInfo_iface;
++    IErrorInfo IErrorInfo_iface;
+     LONG refs;
+     HRESULT error;
+-    BSTR description;
++    BSTR description;          /* the system text of the error */
++    BSTR message;              /* the program's message, NULL when there is none */
++    IUnknown *language_exception;
+ };
+ 
++/* the error reporting flags, as RoSetErrorReportingFlags sets them; accessed atomically */
++static LONG error_reporting_flags = RO_ERROR_REPORTING_USESETERRORINFO;
++
++/* the exception codes that report an error to a debugger: one for originated errors, one for transformed */
++#define RO_ERROR_EXCEPTION_CODE 0x40080201
++#define RO_ERROR_TRANSFORM_EXCEPTION_CODE 0x40080202
++
++/* the flags, read in one piece */
++static UINT32 get_error_reporting_flags(void)
++{
++    return (UINT32)InterlockedOr(&error_reporting_flags, 0);
++}
++
++/* the longest message kept in an error object, in characters */
++#define MAX_ERROR_MESSAGE 512
++
++/* the interface SetRestrictedErrorInfo asks an object for first, before it takes the object */
++static const GUID iid_restricted_check = {0x66818b96, 0xdc17, 0x4c12, {0x8c, 0xa1, 0x8e, 0x1f, 0xba, 0xa5, 0xbf, 0x80}};
++
+ static inline struct restricted_error_info *impl_from_IRestrictedErrorInfo(IRestrictedErrorInfo *iface)
+ {
+     return CONTAINING_RECORD(iface, struct restricted_error_info, IRestrictedErrorInfo_iface);
+ }
+ 
++static inline struct restricted_error_info *impl_from_IErrorInfo(IErrorInfo *iface)
++{
++    return CONTAINING_RECORD(iface, struct restricted_error_info, IErrorInfo_iface);
++}
++
++static ULONG release_error_info(struct restricted_error_info *info)
++{
++    ULONG refs = InterlockedDecrement(&info->refs);
++
++    if (!refs)
++    {
++        SysFreeString(info->description);
++        SysFreeString(info->message);
++        if (info->language_exception)
++            IUnknown_Release(info->language_exception);
++        free(info);
++    }
++    return refs;
++}
++
+ static HRESULT WINAPI restricted_error_info_QueryInterface(IRestrictedErrorInfo *iface, REFIID riid, void **obj)
+ {
++    struct restricted_error_info *info = impl_from_IRestrictedErrorInfo(iface);
++
+     TRACE("(%p, %s, %p)\n", iface, debugstr_guid(riid), obj);
+ 
+     if (!obj)
+         return E_POINTER;
+     if (IsEqualGUID(riid, &IID_IUnknown) || IsEqualGUID(riid, &IID_IRestrictedErrorInfo))
++        *obj = &info->IRestrictedErrorInfo_iface;
++    else if (IsEqualGUID(riid, &IID_IErrorInfo))
++        *obj = &info->IErrorInfo_iface;
++    else
+     {
+-        *obj = iface;
+-        IRestrictedErrorInfo_AddRef(iface);
+-        return S_OK;
++        *obj = NULL;
++        return E_NOINTERFACE;
+     }
+-    *obj = NULL;
+-    return E_NOINTERFACE;
++    IRestrictedErrorInfo_AddRef(iface);
++    return S_OK;
+ }
+ 
+ static ULONG WINAPI restricted_error_info_AddRef(IRestrictedErrorInfo *iface)
+@@ -854,15 +902,7 @@ static ULONG WINAPI restricted_error_info_AddRef(IRestrictedErrorInfo *iface)
+ 
+ static ULONG WINAPI restricted_error_info_Release(IRestrictedErrorInfo *iface)
+ {
+-    struct restricted_error_info *info = impl_from_IRestrictedErrorInfo(iface);
+-    ULONG refs = InterlockedDecrement(&info->refs);
+-
+-    if (!refs)
+-    {
+-        SysFreeString(info->description);
+-        free(info);
+-    }
+-    return refs;
++    return release_error_info(impl_from_IRestrictedErrorInfo(iface));
+ }
+ 
+ static HRESULT WINAPI restricted_error_info_GetErrorDetails(IRestrictedErrorInfo *iface, BSTR *description,
+@@ -880,8 +920,12 @@ static HRESULT WINAPI restricted_error_info_GetErrorDetails(IRestrictedErrorInfo
+         return E_OUTOFMEMORY;
+     *error = info->error;
+     *capability_sid = NULL;
+-    /* without a message of the program's own, both texts are the system's */
+-    if (!(*restricted_description = SysAllocString(info->description)))
++    /* without a message of the program's own, the restricted text is the system's */
++    if (info->message)
++        *restricted_description = SysAllocStringLen(info->message, SysStringLen(info->message));
++    else
++        *restricted_description = SysAllocString(info->description);
++    if (!*restricted_description)
+     {
+         SysFreeString(*description);
+         *description = NULL;
+@@ -909,6 +953,92 @@ static const IRestrictedErrorInfoVtbl restricted_error_info_vtbl =
+     restricted_error_info_GetReference,
+ };
+ 
++static HRESULT WINAPI error_info_QueryInterface(IErrorInfo *iface, REFIID riid, void **obj)
++{
++    TRACE("(%p, %s, %p)\n", iface, debugstr_guid(riid), obj);
++
++    return restricted_error_info_QueryInterface(&impl_from_IErrorInfo(iface)->IRestrictedErrorInfo_iface, riid, obj);
++}
++
++static ULONG WINAPI error_info_AddRef(IErrorInfo *iface)
++{
++    struct restricted_error_info *info = impl_from_IErrorInfo(iface);
++    return InterlockedIncrement(&info->refs);
++}
++
++static ULONG WINAPI error_info_Release(IErrorInfo *iface)
++{
++    return release_error_info(impl_from_IErrorInfo(iface));
++}
++
++/* the object records no GUID, so the GUID is the null GUID */
++static HRESULT WINAPI error_info_GetGUID(IErrorInfo *iface, GUID *guid)
++{
++    TRACE("(%p, %p)\n", iface, guid);
++
++    if (!guid)
++        return E_POINTER;
++    *guid = GUID_NULL;
++    return S_OK;
++}
++
++/* the object records no source */
++static HRESULT WINAPI error_info_GetSource(IErrorInfo *iface, BSTR *source)
++{
++    TRACE("(%p, %p)\n", iface, source);
++
++    if (!source)
++        return E_POINTER;
++    *source = NULL;
++    return S_OK;
++}
++
++static HRESULT WINAPI error_info_GetDescription(IErrorInfo *iface, BSTR *description)
++{
++    struct restricted_error_info *info = impl_from_IErrorInfo(iface);
++
++    TRACE("(%p, %p)\n", iface, description);
++
++    if (!description)
++        return E_POINTER;
++    *description = SysAllocString(info->description);
++    return *description ? S_OK : E_OUTOFMEMORY;
++}
++
++/* the object records no help file */
++static HRESULT WINAPI error_info_GetHelpFile(IErrorInfo *iface, BSTR *help_file)
++{
++    TRACE("(%p, %p)\n", iface, help_file);
++
++    if (!help_file)
++        return E_POINTER;
++    *help_file = NULL;
++    return S_OK;
++}
++
++/* the object records no help context */
++static HRESULT WINAPI error_info_GetHelpContext(IErrorInfo *iface, DWORD *help_context)
++{
++    TRACE("(%p, %p)\n", iface, help_context);
++
++    if (!help_context)
++        return E_POINTER;
++    *help_context = 0;
++    return S_OK;
++}
++
++static const IErrorInfoVtbl error_info_vtbl =
++{
++    error_info_QueryInterface,
++    error_info_AddRef,
++    error_info_Release,
++    error_info_GetGUID,
++    error_info_GetSource,
++    error_info_GetDescription,
++    error_info_GetHelpFile,
++    error_info_GetHelpContext,
++};
++
+ /* Text for an HRESULT from the system message table, as a BSTR; NULL on failure */
+ static BSTR restricted_error_description(HRESULT hr)
+ {
+@@ -926,15 +1056,227 @@ static BSTR restricted_error_description(HRESULT hr)
+     return desc;
+ }
+ 
++/* an error object for error with a message of len characters (NULL: none); it holds the language exception */
++static HRESULT make_error_info(HRESULT error, const WCHAR *message, UINT32 len, IUnknown *language_exception,
++        struct restricted_error_info **ret)
++{
++    struct restricted_error_info *info;
++
++    if (!(info = calloc(1, sizeof(*info))))
++        return E_OUTOFMEMORY;
++    info->IRestrictedErrorInfo_iface.lpVtbl = &restricted_error_info_vtbl;
++    info->IErrorInfo_iface.lpVtbl = &error_info_vtbl;
++    info->refs = 1;
++    info->error = error;
++    info->description = restricted_error_description(error);
++    if (!info->description)
++    {
++        release_error_info(info);
++        return E_OUTOFMEMORY;
++    }
++    if (len)
++    {
++        info->message = SysAllocStringLen(message, len);
++        if (!info->message)
++        {
++            release_error_info(info);
++            return E_OUTOFMEMORY;
++        }
++    }
++    if (language_exception)
++    {
++        IUnknown_AddRef(language_exception);
++        info->language_exception = language_exception;
++    }
++    *ret = info;
++    return S_OK;
++}
++
++/* the characters of a message that are kept: up to max_len (0: no limit), up to the first NUL, at most 512 */
++static UINT32 message_length(const WCHAR *message, UINT32 max_len)
++{
++    UINT32 len = 0;
++
++    if (!message)
++        return 0;
++    while (len < MAX_ERROR_MESSAGE && (!max_len || len < max_len) && message[len])
++        len++;
++    return len;
++}
++
++/* takes the thread's error object: S_FALSE when there is none */
++static HRESULT take_error_info(IErrorInfo **info)
++{
++    struct tlsdata *tlsdata;
++    HRESULT hr;
++
++    if (FAILED(hr = com_get_tlsdata(&tlsdata)))
++        return hr;
++    *info = tlsdata->errorinfo;
++    tlsdata->errorinfo = NULL;
++    return *info ? S_OK : S_FALSE;
++}
++
++/* puts an error object on the thread in place of the old one; the thread takes its own reference */
++static HRESULT put_error_info(IErrorInfo *info)
++{
++    struct tlsdata *tlsdata;
++    HRESULT hr;
++
++    if (FAILED(hr = com_get_tlsdata(&tlsdata)))
++        return hr;
++    if (tlsdata->errorinfo)
++        IErrorInfo_Release(tlsdata->errorinfo);
++    tlsdata->errorinfo = info;
++    if (info)
++        IErrorInfo_AddRef(info);
++    return S_OK;
++}
++
++/* puts the object on the thread, where GetErrorInfo and GetRestrictedErrorInfo find it */
++static void store_error_info(struct restricted_error_info *info)
++{
++    HRESULT hr;
++
++    /* the thread takes its own reference */
++    hr = put_error_info(&info->IErrorInfo_iface);
++    if (FAILED(hr))
++        WARN("SetErrorInfo failed: %#lx\n", hr);
++}
++
++/* removes the thread's error object, if any */
++static void clear_thread_error(void)
++{
++    IErrorInfo *info = NULL;
++
++    if (SUCCEEDED(take_error_info(&info)) && info)
++        IErrorInfo_Release(info);
++}
++
++/* exceptions are raised when forced, or when not suppressed and a debugger is present */
++static BOOL raises_exception(UINT32 flags)
++{
++    if (flags & RO_ERROR_REPORTING_FORCEEXCEPTIONS)
++        return TRUE;
++    return !(flags & RO_ERROR_REPORTING_SUPPRESSEXCEPTIONS) && IsDebuggerPresent();
++}
++
++/* raises the exception that tells a debugger of an error, with the codes, the length of the text and the text.
++   It ends here when nobody takes it, so a program without a handler goes on. */
++static void raise_error_exception(const HRESULT *old_error, HRESULT error, const WCHAR *text, UINT32 len)
++{
++    ULONG_PTR args[4];
++    DWORD count = 0;
++
++    if (old_error)
++        args[count++] = (ULONG)*old_error;
++    args[count++] = (ULONG)error;
++    args[count++] = len;
++    args[count++] = (ULONG_PTR)text;
++    __TRY
++    {
++        RaiseException(old_error ? RO_ERROR_TRANSFORM_EXCEPTION_CODE : RO_ERROR_EXCEPTION_CODE, 0, count, args);
++    }
++    __EXCEPT_ALL
++    {
++    }
++    __ENDTRY
++}
++
++/* reports a failure: makes its error object, raises an exception when the flags ask for it, and stores the
++   object when the flags allow it; a success code reports nothing, and TRUE means an error was reported.
++   old_error is the error that was transformed into this one, NULL for a new error. */
++static BOOL originate_error(const HRESULT *old_error, HRESULT error, const WCHAR *message, UINT32 len,
++        IUnknown *language_exception)
++{
++    UINT32 flags = get_error_reporting_flags();
++    struct restricted_error_info *info;
++    HRESULT hr;
++
++    if (SUCCEEDED(error))
++        return FALSE;
++    if (FAILED(hr = make_error_info(error, message, len, language_exception, &info)))
++    {
++        WARN("no error object: %#lx\n", hr);
++        return FALSE;
++    }
++    if (raises_exception(flags))
++    {
++        BSTR text = info->message ? info->message : info->description;
++
++        raise_error_exception(old_error, error, text, SysStringLen(text));
++    }
++    if ((flags & RO_ERROR_REPORTING_USESETERRORINFO) && !(flags & RO_ERROR_REPORTING_SUPPRESSSETERRORINFO))
++        store_error_info(info);
++    release_error_info(info);
++    return TRUE;
++}
++
++/* a transformation: a new failure is originated; a failure turned into a success clears the thread */
++static BOOL transform_error(HRESULT old_error, HRESULT new_error, const WCHAR *message, UINT32 len)
++{
++    if (old_error == new_error)
++        return FALSE;
++    if (FAILED(new_error))
++        return originate_error(&old_error, new_error, message, len, NULL);
++    if (FAILED(old_error))
++    {
++        if (raises_exception(get_error_reporting_flags()))
++        {
++            BSTR text = len ? SysAllocStringLen(message, len) : restricted_error_description(new_error);
++
++            raise_error_exception(&old_error, new_error, text, SysStringLen(text));
++            SysFreeString(text);
++        }
++        clear_thread_error();
++        return TRUE;
++    }
++    return FALSE;
++}
++
++/* true when ei has a restricted part */
++static BOOL is_restricted(IErrorInfo *ei)
++{
++    IRestrictedErrorInfo *restricted = NULL;
++
++    if (FAILED(IErrorInfo_QueryInterface(ei, &IID_IRestrictedErrorInfo, (void **)&restricted)))
++        return FALSE;
++    IRestrictedErrorInfo_Release(restricted);
++    return TRUE;
++}
++
++/* the restricted object of ei when its error is error, as a new reference; NULL otherwise. ei is not released */
++static IRestrictedErrorInfo *matching_restricted(IErrorInfo *ei, HRESULT error)
++{
++    IRestrictedErrorInfo *restricted = NULL;
++    BSTR desc = NULL, rdesc = NULL, sid = NULL;
++    HRESULT err = 0, hr;
++
++    if (FAILED(IErrorInfo_QueryInterface(ei, &IID_IRestrictedErrorInfo, (void **)&restricted)))
++        return NULL;
++    hr = IRestrictedErrorInfo_GetErrorDetails(restricted, &desc, &err, &rdesc, &sid);
++    SysFreeString(desc);
++    SysFreeString(rdesc);
++    SysFreeString(sid);
++    if (FAILED(hr) || err != error)
++    {
++        IRestrictedErrorInfo_Release(restricted);
++        return NULL;
++    }
++    return restricted;
++}
++
+ /***********************************************************************
+  *      RoGetMatchingRestrictedErrorInfo (combase.@)
+  */
+ HRESULT WINAPI RoGetMatchingRestrictedErrorInfo(HRESULT hrIn, IRestrictedErrorInfo **info)
+ {
++    IErrorInfo *ei = NULL;
++    IRestrictedErrorInfo *match = NULL;
+     struct restricted_error_info *obj;
++    HRESULT hr;
+ 
+-    /* RoOriginateError does not record anything yet, so no message of the program can be found here. */
+-    FIXME("(%#lx, %p): only the system's text\n", hrIn, info);
++    TRACE("(%#lx, %p)\n", hrIn, info);
+ 
+     if (!info)
+         return E_POINTER;
+@@ -943,17 +1285,20 @@ HRESULT WINAPI RoGetMatchingRestrictedErrorInfo(HRESULT hrIn, IRestrictedErrorIn
+     if (SUCCEEDED(hrIn))
+         return E_UNEXPECTED;
+ 
+-    if (!(obj = calloc(1, sizeof(*obj))))
+-        return E_OUTOFMEMORY;
+-    if (!(obj->description = restricted_error_description(hrIn)))
++    /* the thread's object is taken either way: it is returned when its error matches */
++    if (SUCCEEDED(take_error_info(&ei)) && ei)
+     {
+-        free(obj);
+-        return E_OUTOFMEMORY;
++        match = matching_restricted(ei, hrIn);
++        IErrorInfo_Release(ei);
++        if (match)
++        {
++            *info = match;
++            SetLastError(ERROR_SUCCESS);
++            return S_OK;
++        }
+     }
+-    obj->IRestrictedErrorInfo_iface.lpVtbl = &restricted_error_info_vtbl;
+-    obj->refs = 1;
+-    obj->error = hrIn;
+-
++    if (FAILED(hr = make_error_info(hrIn, NULL, 0, NULL, &obj)))
++        return hr;
+     *info = &obj->IRestrictedErrorInfo_iface;
+     SetLastError(ERROR_SUCCESS);
+     return S_OK;
+@@ -964,8 +1309,27 @@ HRESULT WINAPI RoGetMatchingRestrictedErrorInfo(HRESULT hrIn, IRestrictedErrorIn
+  */
+ HRESULT WINAPI GetRestrictedErrorInfo(IRestrictedErrorInfo **info)
+ {
+-    FIXME( "(%p)\n", info );
+-    return E_NOTIMPL;
++    IErrorInfo *ei = NULL;
++    HRESULT hr;
++
++    TRACE("(%p)\n", info);
++
++    if (!info)
++        return E_POINTER;
++    *info = NULL;
++    if (FAILED(hr = take_error_info(&ei)))
++        return hr;
++    if (!ei)
++        return S_FALSE;
++    hr = IErrorInfo_QueryInterface(ei, &IID_IRestrictedErrorInfo, (void **)info);
++    IErrorInfo_Release(ei);
++    /* a plain error object has no restricted part: it is dropped and S_FALSE is reported */
++    if (FAILED(hr))
++    {
++        *info = NULL;
++        return S_FALSE;
++    }
++    return hr;
+ }
+ 
+ /***********************************************************************
+@@ -973,8 +1337,35 @@ HRESULT WINAPI GetRestrictedErrorInfo(IRestrictedErrorInfo **info)
+  */
+ HRESULT WINAPI SetRestrictedErrorInfo(IRestrictedErrorInfo *info)
+ {
+-    FIXME( "(%p)\n", info );
+-    return E_NOTIMPL;
++    static const WCHAR param_name[] = L"pRestrictedErrorInfo";
++    IUnknown *checked = NULL;
++    IErrorInfo *ei = NULL;
++    HRESULT hr;
++
++    TRACE("(%p)\n", info);
++
++    if (!info)
++    {
++        clear_thread_error();
++        return S_OK;
++    }
++    /* an object made here is one the thread can take */
++    if (info->lpVtbl == &restricted_error_info_vtbl)
++        return put_error_info(&impl_from_IRestrictedErrorInfo(info)->IErrorInfo_iface);
++
++    if (SUCCEEDED(hr = IRestrictedErrorInfo_QueryInterface(info, &iid_restricted_check, (void **)&checked)))
++    {
++        IUnknown_Release(checked);
++        if (SUCCEEDED(hr = IRestrictedErrorInfo_QueryInterface(info, &IID_IErrorInfo, (void **)&ei)))
++        {
++            hr = put_error_info(ei);
++            IErrorInfo_Release(ei);
++            return hr;
++        }
++    }
++    /* the object is refused: the thread gets E_INVALIDARG, named after the parameter */
++    originate_error(NULL, E_INVALIDARG, param_name, ARRAY_SIZE(param_name) - 1, NULL);
++    return E_INVALIDARG;
+ }
+ 
+ /***********************************************************************
+@@ -982,8 +1373,14 @@ HRESULT WINAPI SetRestrictedErrorInfo(IRestrictedErrorInfo *info)
+  */
+ BOOL WINAPI RoOriginateLanguageException(HRESULT error, HSTRING message, IUnknown *language_exception)
+ {
+-    FIXME("%#lx, %s, %p: stub\n", error, debugstr_hstring(message), language_exception);
+-    return FALSE;
++    const WCHAR *text;
++    UINT32 len = 0;
++
++    TRACE("(%#lx, %s, %p)\n", error, debugstr_hstring(message), language_exception);
++
++    text = WindowsGetStringRawBuffer(message, &len);
++    /* FIXME: the object is kept, but ILanguageExceptionErrorInfo is not answered by the error object yet */
++    return originate_error(NULL, error, text, message_length(text, len), language_exception);
+ }
+ 
+ /***********************************************************************
+@@ -991,8 +1388,13 @@ BOOL WINAPI RoOriginateLanguageException(HRESULT error, HSTRING message, IUnknow
+  */
+ BOOL WINAPI RoOriginateError(HRESULT error, HSTRING message)
+ {
+-    FIXME("%#lx, %s: stub\n", error, debugstr_hstring(message));
+-    return FALSE;
++    const WCHAR *text;
++    UINT32 len = 0;
++
++    TRACE("(%#lx, %s)\n", error, debugstr_hstring(message));
++
++    text = WindowsGetStringRawBuffer(message, &len);
++    return originate_error(NULL, error, text, message_length(text, len), NULL);
+ }
+ 
+ /***********************************************************************
+@@ -1000,8 +1402,85 @@ BOOL WINAPI RoOriginateError(HRESULT error, HSTRING message)
+  */
+ BOOL WINAPI RoOriginateErrorW(HRESULT error, UINT max_len, const WCHAR *message)
+ {
+-    FIXME("%#lx, %u, %p: stub\n", error, max_len, message);
+-    return FALSE;
++    UINT32 len = message_length(message, max_len);
++
++    TRACE("(%#lx, %u, %s)\n", error, max_len, debugstr_wn(message, len));
++
++    return originate_error(NULL, error, message, len, NULL);
++}
++
++/***********************************************************************
++ *      RoTransformError (combase.@)
++ */
++BOOL WINAPI RoTransformError(HRESULT old_error, HRESULT new_error, HSTRING message)
++{
++    const WCHAR *text;
++    UINT32 len = 0;
++
++    TRACE("(%#lx, %#lx, %s)\n", old_error, new_error, debugstr_hstring(message));
++
++    text = WindowsGetStringRawBuffer(message, &len);
++    return transform_error(old_error, new_error, text, message_length(text, len));
++}
++
++/***********************************************************************
++ *      RoTransformErrorW (combase.@)
++ */
++BOOL WINAPI RoTransformErrorW(HRESULT old_error, HRESULT new_error, UINT max_len, const WCHAR *message)
++{
++    UINT32 len = message_length(message, max_len);
++
++    TRACE("(%#lx, %#lx, %u, %s)\n", old_error, new_error, max_len, debugstr_wn(message, len));
++
++    return transform_error(old_error, new_error, message, len);
++}
++
++/***********************************************************************
++ *      RoCaptureErrorContext (combase.@)
++ */
++HRESULT WINAPI RoCaptureErrorContext(HRESULT error)
++{
++    IErrorInfo *ei = NULL;
++    struct restricted_error_info *info;
++    HRESULT hr;
++
++    TRACE("(%#lx)\n", error);
++
++    if (SUCCEEDED(error))
++    {
++        clear_thread_error();
++        return E_INVALIDARG;
++    }
++    /* the thread keeps its object when it is plain or for this error; otherwise it gets one for this error */
++    if (SUCCEEDED(take_error_info(&ei)) && ei)
++    {
++        IRestrictedErrorInfo *match = matching_restricted(ei, error);
++
++        if (match)
++            IRestrictedErrorInfo_Release(match);
++        if (match || !is_restricted(ei))
++        {
++            hr = put_error_info(ei);
++            IErrorInfo_Release(ei);
++            return hr;
++        }
++        IErrorInfo_Release(ei);
++    }
++    if (FAILED(hr = make_error_info(error, NULL, 0, NULL, &info)))
++        return hr;
++    store_error_info(info);
++    release_error_info(info);
++    return S_OK;
++}
++
++/***********************************************************************
++ *      RoClearError (combase.@)
++ */
++void WINAPI RoClearError(void)
++{
++    TRACE("()\n");
++
++    clear_thread_error();
+ }
+ 
+ /***********************************************************************
+@@ -1018,7 +1497,14 @@ HRESULT WINAPI RoReportUnhandledError(IRestrictedErrorInfo *info)
+  */
+ HRESULT WINAPI RoSetErrorReportingFlags(UINT32 flags)
+ {
+-    FIXME("(%08x): stub\n", flags);
++    const UINT32 valid = RO_ERROR_REPORTING_SUPPRESSEXCEPTIONS | RO_ERROR_REPORTING_FORCEEXCEPTIONS
++            | RO_ERROR_REPORTING_USESETERRORINFO | RO_ERROR_REPORTING_SUPPRESSSETERRORINFO;
++
++    TRACE("(%#x)\n", flags);
++
++    if (flags & ~valid)
++        return E_INVALIDARG;
++    InterlockedExchange(&error_reporting_flags, (LONG)flags);
+     return S_OK;
+ }
+ 
+@@ -1027,16 +1513,14 @@ HRESULT WINAPI RoSetErrorReportingFlags(UINT32 flags)
+  */
+ HRESULT WINAPI RoGetErrorReportingFlags(UINT32 *flags)
+ {
+-    FIXME("(%p): stub\n", flags);
++    TRACE("(%p)\n", flags);
+ 
+     if (!flags)
+         return E_POINTER;
+-
+-    *flags = RO_ERROR_REPORTING_USESETERRORINFO;
++    *flags = get_error_reporting_flags();
+     return S_OK;
+ }
+ 
+-
+ /***********************************************************************
+  *      CleanupTlsOleState (combase.@)
+  */
+diff --git a/dlls/kernelbase/winerror.mc b/dlls/kernelbase/winerror.mc
+index 6613752..a6d2975 100644
+--- a/dlls/kernelbase/winerror.mc
++++ b/dlls/kernelbase/winerror.mc
+@@ -35,7 +35,7 @@ Invalid function.
+ MessageId=2
+ SymbolicName=ERROR_FILE_NOT_FOUND
+ Language=ENU
+-File not found.
++The system cannot find the file specified.
+ .
+ MessageId=3
+ SymbolicName=ERROR_PATH_NOT_FOUND
+@@ -50,7 +50,7 @@ Too many open files.
+ MessageId=5
+ SymbolicName=ERROR_ACCESS_DENIED
+ Language=ENU
+-Access denied.
++Access is denied.
+ .
+ MessageId=6
+ SymbolicName=ERROR_INVALID_HANDLE
+@@ -360,7 +360,7 @@ Invalid password.
+ MessageId=87
+ SymbolicName=ERROR_INVALID_PARAMETER
+ Language=ENU
+-Invalid parameter.
++The parameter is incorrect.
+ .
+ MessageId=88
+ SymbolicName=ERROR_NET_WRITE_FAULT
+@@ -3967,5 +3967,236 @@ Severity=CoError
+ Facility=Null
+ SymbolicName=E_FAIL
+ Language=ENU
+-Call failed.
++Unspecified error
++.
++MessageId=0x0001
++Severity=CoError
++Facility=Null
++SymbolicName=E_NOTIMPL_OLE1
++Language=ENU
++Not implemented
++.
++MessageId=0x0002
++Severity=CoError
++Facility=Null
++SymbolicName=E_OUTOFMEMORY_OLE1
++Language=ENU
++Ran out of memory
++.
++MessageId=0x0003
++Severity=CoError
++Facility=Null
++SymbolicName=E_INVALIDARG_OLE1
++Language=ENU
++One or more arguments are invalid
++.
++MessageId=0x0004
++Severity=CoError
++Facility=Null
++SymbolicName=E_NOINTERFACE_OLE1
++Language=ENU
++No such interface supported
++.
++MessageId=0x0005
++Severity=CoError
++Facility=Null
++SymbolicName=E_POINTER_OLE1
++Language=ENU
++Invalid pointer
++.
++MessageId=0x0006
++Severity=CoError
++Facility=Null
++SymbolicName=E_HANDLE_OLE1
++Language=ENU
++Invalid handle
++.
++MessageId=0x0007
++Severity=CoError
++Facility=Null
++SymbolicName=E_ABORT_OLE1
++Language=ENU
++Operation aborted
++.
++MessageId=0x0008
++Severity=CoError
++Facility=Null
++SymbolicName=E_FAIL_OLE1
++Language=ENU
++Unspecified error
++.
++MessageId=0x0009
++Severity=CoError
++Facility=Null
++SymbolicName=E_ACCESSDENIED_OLE1
++Language=ENU
++General access denied error
++.
++MessageId=0x000a
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_000A
++Language=ENU
++The data necessary to complete this operation is not yet available.
++.
++MessageId=0x000b
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_000B
++Language=ENU
++The operation attempted to access data outside the valid range
++.
++MessageId=0x000c
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_000C
++Language=ENU
++A concurrent or interleaved operation changed the state of the object, invalidating this operation.
++.
++MessageId=0x000d
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_000D
++Language=ENU
++An illegal state change was requested.
++.
++MessageId=0x000e
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_000E
++Language=ENU
++A method was called at an unexpected time.
++.
++MessageId=0x000f
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_000F
++Language=ENU
++Typename or Namespace was not found in metadata file.
++.
++MessageId=0x0010
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_0010
++Language=ENU
++Name is an existing namespace rather than a typename.
++.
++MessageId=0x0011
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_0011
++Language=ENU
++Typename has an invalid format.
++.
++MessageId=0x0012
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_0012
++Language=ENU
++Metadata file is invalid or corrupted.
++.
++MessageId=0x0013
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_0013
++Language=ENU
++The object has been closed.
++.
++MessageId=0x0014
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_0014
++Language=ENU
++Only one thread may access the object during a write operation.
++.
++MessageId=0x0015
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_0015
++Language=ENU
++Operation is prohibited during change notification.
++.
++MessageId=0x0016
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_0016
++Language=ENU
++The text associated with this error code could not be found.
++.
++MessageId=0x0017
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_0017
++Language=ENU
++String not null terminated.
++.
++MessageId=0x0018
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_0018
++Language=ENU
++A delegate was assigned when not allowed.
++.
++MessageId=0x0019
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_0019
++Language=ENU
++An async operation was not properly started.
++.
++MessageId=0x001a
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_001A
++Language=ENU
++The application is exiting and cannot service this request
++.
++MessageId=0x001b
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_001B
++Language=ENU
++The application view is exiting and cannot service this request
++.
++MessageId=0x001c
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_001C
++Language=ENU
++The object must support the IAgileObject interface
++.
++MessageId=0x001d
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_001D
++Language=ENU
++Activating a single-threaded class from MTA is not supported
++.
++MessageId=0x001e
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_001E
++Language=ENU
++The object has been committed.
++.
++MessageId=0x001f
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_001F
++Language=ENU
++A COM call to an ASTA was blocked because the call chain originated in or passed through another ASTA. This call pattern is deadlock-prone and disallowed by apartment call control.
++.
++MessageId=0x0020
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_0020
++Language=ENU
++A universal application process cannot activate a packaged WinRT server that is declared to run full trust.
++.
++MessageId=0x0021
++Severity=CoError
++Facility=Null
++SymbolicName=E_RO_0021
++Language=ENU
++A full trust packaged application process cannot activate a packaged WinRT server unless it is also declared to run full trust.
+ .

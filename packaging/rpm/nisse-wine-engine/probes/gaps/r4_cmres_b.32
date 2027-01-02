@@ -1,0 +1,37 @@
+CM_Get_First_Log_Conf: bogus device 0x0, flags 0x0: CR_INVALID_DEVNODE (5), out unchanged
+CM_Get_First_Log_Conf: bogus device 0x0, flags 0x8: CR_INVALID_DEVNODE (5), out unchanged
+CM_Get_First_Log_Conf: bogus device 0x0, flags 0x80000000: CR_INVALID_DEVNODE (5), out unchanged
+CM_Get_First_Log_Conf: bogus device 0x7fffffff, flags 0x0: CR_INVALID_DEVNODE (5), out zero
+CM_Get_First_Log_Conf: bogus device 0x7fffffff, flags 0x8: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf: bogus device 0x7fffffff, flags 0x80000000: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf: bogus device 0x80000000, flags 0x0: CR_INVALID_DEVNODE (5), out zero
+CM_Get_First_Log_Conf: bogus device 0x80000000, flags 0x8: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf: bogus device 0x80000000, flags 0x80000000: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf: bogus device 0xfffffffe, flags 0x0: CR_INVALID_DEVNODE (5), out zero
+CM_Get_First_Log_Conf: bogus device 0xfffffffe, flags 0x8: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf: bogus device 0xfffffffe, flags 0x80000000: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf: bogus device 0xffffffff, flags 0x0: CR_INVALID_DEVNODE (5), out zero
+CM_Get_First_Log_Conf: bogus device 0xffffffff, flags 0x8: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf: bogus device 0xffffffff, flags 0x80000000: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf_Ex: bogus device 0x0, flags 0x0: CR_INVALID_DEVNODE (5), out unchanged
+CM_Get_First_Log_Conf_Ex: bogus device 0x0, flags 0x8: CR_INVALID_DEVNODE (5), out unchanged
+CM_Get_First_Log_Conf_Ex: bogus device 0x0, flags 0x80000000: CR_INVALID_DEVNODE (5), out unchanged
+CM_Get_First_Log_Conf_Ex: bogus device 0x7fffffff, flags 0x0: CR_INVALID_DEVNODE (5), out zero
+CM_Get_First_Log_Conf_Ex: bogus device 0x7fffffff, flags 0x8: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf_Ex: bogus device 0x7fffffff, flags 0x80000000: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf_Ex: bogus device 0x80000000, flags 0x0: CR_INVALID_DEVNODE (5), out zero
+CM_Get_First_Log_Conf_Ex: bogus device 0x80000000, flags 0x8: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf_Ex: bogus device 0x80000000, flags 0x80000000: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf_Ex: bogus device 0xfffffffe, flags 0x0: CR_INVALID_DEVNODE (5), out zero
+CM_Get_First_Log_Conf_Ex: bogus device 0xfffffffe, flags 0x8: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf_Ex: bogus device 0xfffffffe, flags 0x80000000: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf_Ex: bogus device 0xffffffff, flags 0x0: CR_INVALID_DEVNODE (5), out zero
+CM_Get_First_Log_Conf_Ex: bogus device 0xffffffff, flags 0x8: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf_Ex: bogus device 0xffffffff, flags 0x80000000: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf: bogus device 0x7fffffff, flags 0, NULL out: CR_INVALID_DEVNODE (5)
+CM_Get_First_Log_Conf: bogus device 0x7fffffff, flags 8, NULL out: CR_INVALID_FLAG (4)
+CM_Locate_DevNodeW: root: CR_SUCCESS (0)
+CM_Connect_MachineW: local: CR_SUCCESS (0)
+CM_Get_First_Log_Conf_Ex: root, flags 0, local machine handle: CR_CALL_NOT_IMPLEMENTED (52), out zero
+CM_Get_First_Log_Conf_Ex: root, flags 8, local machine handle: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf_Ex: bogus device 0x7fffffff, flags 0, local machine handle: CR_INVALID_DEVNODE (5), out zero

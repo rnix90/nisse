@@ -1,0 +1,7 @@
+PSGetPropertyDescriptionByName
+PSGetPropertyDescription
+PSCoerceToCanonicalValue
+PSFormatForDisplay
+PSFormatForDisplayAlloc
+PSLookupPropertyHandlerCLSID
+PSGetNamedPropertyFromPropertyStorage

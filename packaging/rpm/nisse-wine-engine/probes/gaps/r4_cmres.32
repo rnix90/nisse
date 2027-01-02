@@ -1,0 +1,59 @@
+CM_Get_First_Log_Conf: root, flags 0x0 to 0x7: CR_CALL_NOT_IMPLEMENTED (52), out zero
+CM_Get_First_Log_Conf: root, flags 0x8 to 0x1ff: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf: root, flags 0xffffffff: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf: own device, flags 0x0 to 0x7: CR_CALL_NOT_IMPLEMENTED (52), out zero
+CM_Get_First_Log_Conf: own device, flags 0x8 to 0x1ff: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf: own device, flags 0xffffffff: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf: root, flags 0, no out pointer: CR_CALL_NOT_IMPLEMENTED (52)
+CM_Get_First_Log_Conf: handle 0, flags 0: CR_INVALID_DEVNODE (5), out unchanged
+CM_Get_First_Log_Conf: handle 0xffffffff, flags 0: CR_INVALID_DEVNODE (5), out zero
+CM_Get_First_Log_Conf_Ex: root, flags 0x0 to 0x7: CR_CALL_NOT_IMPLEMENTED (52), out zero
+CM_Get_First_Log_Conf_Ex: root, flags 0x8 to 0x1ff: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf_Ex: root, flags 0xffffffff: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf_Ex: own device, flags 0x0 to 0x7: CR_CALL_NOT_IMPLEMENTED (52), out zero
+CM_Get_First_Log_Conf_Ex: own device, flags 0x8 to 0x1ff: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf_Ex: own device, flags 0xffffffff: CR_INVALID_FLAG (4), out unchanged
+CM_Get_First_Log_Conf_Ex: root, flags 0, no out pointer: CR_CALL_NOT_IMPLEMENTED (52)
+CM_Get_First_Log_Conf_Ex: handle 0, flags 0: CR_INVALID_DEVNODE (5), out unchanged
+CM_Get_First_Log_Conf_Ex: handle 0xffffffff, flags 0: CR_INVALID_DEVNODE (5), out zero
+CM_Query_And_Remove_SubTreeW: handle 0, flags 1: CR_INVALID_DEVNODE (5)
+CM_Query_And_Remove_SubTreeW: handle 0xffffffff, flags 1: CR_INVALID_DEVNODE (5)
+CM_Query_And_Remove_SubTreeW: fresh device, flags 0x0 to 0x1: CR_SUCCESS (0), veto set, name set, device problem 0
+CM_Query_And_Remove_SubTreeW: fresh device, flags 0x2 to 0x3: CR_SUCCESS (0), veto set, name set, device problem 21
+CM_Query_And_Remove_SubTreeW: fresh device, flags 0x4 to 0x5: CR_SUCCESS (0), veto set, name set, device problem 22
+CM_Query_And_Remove_SubTreeW: fresh device, flags 0x6 to 0x80000000: CR_INVALID_FLAG (4), veto unchanged, name unchanged, device problem 0
+CM_Query_And_Remove_SubTreeW: no restart flag 2, no veto pointers, device: CR_SUCCESS (0), problem 21
+CM_Setup_DevNode: after removal with no restart, flags 2 (reset): CR_SUCCESS (0)
+CM_Query_And_Remove_SubTreeW: already removed, flags 1: CR_SUCCESS (0)
+CM_Query_And_Remove_SubTreeW: name length 0, flags 0x1: CR_SUCCESS (0), veto set, name unchanged, device problem 0
+CM_Query_And_Remove_SubTreeW: no veto pointers, name length 0, flags 0: CR_SUCCESS (0), problem 0
+CM_Set_DevNode_Problem_Ex: fresh device, problem, flags 0 0x2 to 0x50: before problem 0; CR_INVALID_DATA (31), after problem 0
+CM_Set_DevNode_Problem_Ex: fresh device, problem 22, flags 0x0 to 0x1: CR_SUCCESS (0), after problem 22
+CM_Set_DevNode_Problem_Ex: fresh device, problem 22, flags 0x2 to 0x80000000: CR_INVALID_FLAG (4), after problem 0
+CM_Set_DevNode_Problem_Ex: handle 0, problem 0: CR_INVALID_DEVNODE (5)
+CM_Set_DevNode_Problem_Ex: handle 0xffffffff, problem 0: CR_INVALID_DEVNODE (5)
+CM_Setup_DevNode: fresh device, flags 0x0: before problem 0; CR_SUCCESS (0), after problem 1
+CM_Setup_DevNode: fresh device, flags 0x1 to 0x2: before problem 0; CR_SUCCESS (0), after problem 0
+CM_Setup_DevNode: fresh device, flags 0x3: before problem 0; CR_INVALID_FLAG (4), after problem 0
+CM_Setup_DevNode: fresh device, flags 0x4: before problem 0; CR_SUCCESS (0), after problem 0
+CM_Setup_DevNode: fresh device, flags 0x5: before problem 0; CR_FAILURE (19), after problem 0
+CM_Setup_DevNode: fresh device, flags 0x6: before problem 0; CR_SUCCESS (0), after problem 0
+CM_Setup_DevNode: fresh device, flags 0x7: before problem 0; CR_FAILURE (19), after problem 0
+CM_Setup_DevNode: fresh device, flags 0x8: before problem 0; CR_SUCCESS (0), after problem 0
+CM_Setup_DevNode: fresh device, flags 0x9 to 0xf: before problem 0; CR_INVALID_DEVNODE (5), after problem 0
+CM_Setup_DevNode: fresh device, flags 0x10 to 0x80000000: before problem 0; CR_INVALID_FLAG (4), after problem 0
+CM_Setup_DevNode: handle 0, flags 0: CR_INVALID_DEVNODE (5)
+CM_Setup_DevNode: handle 0xffffffff, flags 0: CR_INVALID_DEVNODE (5)
+CM_Enable_DevNode: never disabled, flags 0: before problem 0, after problem 0: CR_SUCCESS (0)
+CM_Enable_DevNode: enabled twice, flags 0: after problem 0: CR_SUCCESS (0)
+CM_Enable_DevNode: after disable, flags 0: before problem 22, after problem 1: CR_SUCCESS (0)
+CM_Enable_DevNode: fresh device, flags 0x0: CR_SUCCESS (0), after problem 0
+CM_Enable_DevNode: fresh device, flags 0x1 to 0x80000000: CR_INVALID_FLAG (4), after problem 0
+CM_Enable_DevNode: handle 0, flags 0: CR_INVALID_DEVNODE (5)
+CM_Enable_DevNode: handle 0xffffffff, flags 0: CR_INVALID_DEVNODE (5)
+CM_Disable_DevNode: fresh device, flags 0x0 to 0xf: before problem 0; CR_SUCCESS (0), after problem 22
+CM_Disable_DevNode: fresh device, flags 0x10 to 0x80000000: before problem 0; CR_INVALID_FLAG (4), after problem 0
+CM_Disable_DevNode: own device, flags 0, once: CR_SUCCESS (0), problem 22
+CM_Disable_DevNode: own device, flags 0, disabled already: CR_SUCCESS (0), problem 22
+CM_Disable_DevNode: handle 0, flags 0: CR_INVALID_DEVNODE (5)
+CM_Disable_DevNode: handle 0xffffffff, flags 0: CR_INVALID_DEVNODE (5)

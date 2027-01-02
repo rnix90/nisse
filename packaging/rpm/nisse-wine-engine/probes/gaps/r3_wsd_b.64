@@ -1,0 +1,21 @@
+WSDUriEncode: 8191 a cch 8191 -> S_OK, cchOut 8191
+WSDUriEncode: 2730 spaces (out 8190) -> S_OK, cchOut 8190
+WSDUriEncode: 2731 spaces (out 8193) -> E_FAIL, out untouched, cchOut untouched
+WSDUriEncode: embedded NUL a,0,b cch 3 -> S_OK, cchOut 5, out "a%00b"
+WSDUriEncode: lone low U+DC00 -> S_OK, cchOut 9, out "%EF%BF%BD"
+WSDUriEncode: high then a cch 2 -> S_OK, cchOut 10, out "%EF%BF%BDa"
+WSDUriEncode: high high low cch 3 -> S_OK, cchOut 21, out "%EF%BF%BD%F0%90%80%80"
+WSDUriDecode: %C0%80 cch 6 -> S_OK, cchOut 2, out "\xfffd\xfffd"
+WSDUriDecode: %E0%80%80 cch 9 -> S_OK, cchOut 2, out "\xfffd\xfffd"
+WSDUriDecode: %ED%A0%80 cch 9 -> S_OK, cchOut 2, out "\xfffd\xfffd"
+WSDUriDecode: %F4%90%80%80 cch 12 -> S_OK, cchOut 3, out "\xfffd\xfffd\xfffd"
+WSDUriDecode: %F0%80%80%80 cch 12 -> S_OK, cchOut 3, out "\xfffd\xfffd\xfffd"
+WSDUriDecode: %E2%82%41 cch 9 -> S_OK, cchOut 2, out "\xfffdA"
+WSDUriDecode: %E2%41 cch 6 -> S_OK, cchOut 2, out "\xfffdA"
+WSDUriDecode: %F0%9F%41 cch 9 -> S_OK, cchOut 2, out "\xfffdA"
+WSDUriDecode: %E2%82 at end cch 6 -> S_OK, cchOut 1, out "\xfffd"
+WSDUriDecode: %E2abc cch 6 -> S_OK, cchOut 4, out "\xfffdabc"
+WSDUriDecode: %E2%82%AC%41 cch 12 -> S_OK, cchOut 2, out "\x20acA"
+WSDUriDecode: 8191 a cch 8191 -> S_OK, cchOut 8191
+WSDUriDecode: 8192 a cch 8192 -> E_FAIL, out untouched, cchOut untouched
+WSDUriDecode: %20 x2730 cch 8190 -> S_OK, cchOut 2730

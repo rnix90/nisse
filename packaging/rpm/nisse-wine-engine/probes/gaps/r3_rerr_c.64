@@ -1,0 +1,54 @@
+RoOriginateErrorW: text, pass 0
+RoOriginateErrorW: returned 1
+RoOriginateErrorW: part, pass 0
+RoOriginateErrorW: returned 1
+RoOriginateErrorW: no text, pass 0
+RoOriginateErrorW: returned 1
+RoOriginateErrorW: long, pass 0
+RoOriginateErrorW: returned 1
+RoOriginateErrorW: no system text, pass 0
+RoOriginateErrorW: returned 1
+RoOriginateError: no string, pass 0
+RoOriginateError: returned 1
+RoTransformErrorW: text, pass 0
+RoTransformErrorW: returned 1
+RoTransformErrorW: no text, pass 0
+RoTransformErrorW: returned 1
+RoTransformErrorW: same code, pass 0
+RoTransformErrorW: returned 0
+RoTransformErrorW: to success, pass 0
+RoTransformErrorW: returned 1
+GetRestrictedErrorInfo: after the forced calls 00000001 none
+GetRestrictedErrorInfo: forced with SetErrorInfo 00000000 object
+RoOriginateErrorW: text, pass 1
+  exception 40080201 params 3: 80004005 00000003 text abc length 3
+RoOriginateErrorW: returned 1
+RoOriginateErrorW: part, pass 1
+  exception 40080201 params 3: 80004005 00000002 text ab length 2
+RoOriginateErrorW: returned 1
+RoOriginateErrorW: no text, pass 1
+  exception 40080201 params 3: 80004005 00000013 text Unspecified error\d\a length 19
+RoOriginateErrorW: returned 1
+RoOriginateErrorW: long, pass 1
+  exception 40080201 params 3: 80004005 00000200 text xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx length 512
+RoOriginateErrorW: returned 1
+RoOriginateErrorW: no system text, pass 1
+  exception 40080201 params 3: 80000050 0000003e text The text associated with this error code length 62
+RoOriginateErrorW: returned 1
+RoOriginateError: no string, pass 1
+  exception 40080201 params 3: 80004005 00000013 text Unspecified error\d\a length 19
+RoOriginateError: returned 1
+RoTransformErrorW: text, pass 1
+  exception 40080202 params 4: 80070057 80004005 00000003 text abc length 3
+RoTransformErrorW: returned 1
+RoTransformErrorW: no text, pass 1
+  exception 40080202 params 4: 80070057 80004005 00000013 text Unspecified error\d\a length 19
+RoTransformErrorW: returned 1
+RoTransformErrorW: same code, pass 1
+RoTransformErrorW: returned 0
+RoTransformErrorW: to success, pass 1
+  exception 40080202 params 4: 80004005 00000000 00000003 text abc length 3
+RoTransformErrorW: returned 1
+GetRestrictedErrorInfo: after the forced calls 00000001 none
+  exception 40080201 params 3: 80004005 00000003 text abc length 3
+GetRestrictedErrorInfo: forced with SetErrorInfo 00000000 object

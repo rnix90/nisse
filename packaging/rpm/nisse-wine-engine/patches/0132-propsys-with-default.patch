@@ -1,0 +1,851 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: propsys: The *WithDefault functions, and numbers and text converted like Windows.
+
+A value that cannot be converted gives the default. Rounding, limits, text and references follow what Windows was measured to do, also in the older PropVariantTo* functions. Takes the todo_wine marks away from the cases in Wine's own tests that work now.
+
+Test: probes/gaps/r3_pvdef.c, probes/gaps/r3_pvdef_b.c, probes/gaps/r3_pvdef_e.c, with the answers of Windows.
+---
+diff --git a/dlls/propsys/propsys.spec b/dlls/propsys/propsys.spec
+index f9d02c0..ff47b5c 100644
+--- a/dlls/propsys/propsys.spec
++++ b/dlls/propsys/propsys.spec
+@@ -110,12 +110,12 @@
+ @ stdcall PropVariantToBoolean(ptr ptr)
+ @ stdcall PropVariantToBooleanVector(ptr ptr long ptr)
+ @ stdcall PropVariantToBooleanVectorAlloc(ptr ptr ptr)
+-@ stub PropVariantToBooleanWithDefault
++@ stdcall PropVariantToBooleanWithDefault(ptr long)
+ @ stdcall PropVariantToBuffer(ptr ptr long)
+ @ stdcall PropVariantToDouble(ptr ptr)
+ @ stdcall PropVariantToDoubleVector(ptr ptr long ptr)
+ @ stdcall PropVariantToDoubleVectorAlloc(ptr ptr ptr)
+-@ stub PropVariantToDoubleWithDefault
++@ stdcall PropVariantToDoubleWithDefault(ptr double)
+ @ stdcall PropVariantToFileTime(ptr long ptr)
+ @ stdcall PropVariantToFileTimeVector(ptr ptr long ptr)
+ @ stdcall PropVariantToFileTimeVectorAlloc(ptr ptr ptr)
+@@ -123,15 +123,15 @@
+ @ stdcall PropVariantToInt16(ptr ptr)
+ @ stdcall PropVariantToInt16Vector(ptr ptr long ptr)
+ @ stdcall PropVariantToInt16VectorAlloc(ptr ptr ptr)
+-@ stub PropVariantToInt16WithDefault
++@ stdcall PropVariantToInt16WithDefault(ptr long)
+ @ stdcall PropVariantToInt32(ptr ptr)
+ @ stdcall PropVariantToInt32Vector(ptr ptr long ptr)
+ @ stdcall PropVariantToInt32VectorAlloc(ptr ptr ptr)
+-@ stub PropVariantToInt32WithDefault
++@ stdcall PropVariantToInt32WithDefault(ptr long)
+ @ stdcall PropVariantToInt64(ptr ptr)
+ @ stdcall PropVariantToInt64Vector(ptr ptr long ptr)
+ @ stdcall PropVariantToInt64VectorAlloc(ptr ptr ptr)
+-@ stub PropVariantToInt64WithDefault
++@ stdcall PropVariantToInt64WithDefault(ptr int64)
+ @ stub PropVariantToStrRet
+ @ stdcall PropVariantToString(ptr ptr long)
+ @ stdcall PropVariantToStringAlloc(ptr ptr)
+@@ -141,7 +141,7 @@
+ @ stdcall PropVariantToUInt16(ptr ptr)
+ @ stdcall PropVariantToUInt16Vector(ptr ptr long ptr)
+ @ stdcall PropVariantToUInt16VectorAlloc(ptr ptr ptr)
+-@ stub PropVariantToUInt16WithDefault
++@ stdcall PropVariantToUInt16WithDefault(ptr long)
+ @ stdcall PropVariantToUInt32(ptr ptr)
+ @ stdcall PropVariantToUInt32Vector(ptr ptr long ptr)
+ @ stdcall PropVariantToUInt32VectorAlloc(ptr ptr ptr)
+@@ -149,7 +149,7 @@
+ @ stdcall PropVariantToUInt64(ptr ptr)
+ @ stdcall PropVariantToUInt64Vector(ptr ptr long ptr)
+ @ stdcall PropVariantToUInt64VectorAlloc(ptr ptr ptr)
+-@ stub PropVariantToUInt64WithDefault
++@ stdcall PropVariantToUInt64WithDefault(ptr int64)
+ @ stdcall PropVariantToVariant(ptr ptr)
+ @ stub StgDeserializePropVariant
+ @ stub StgSerializePropVariant
+@@ -167,29 +167,29 @@
+ @ stub VariantToBoolean
+ @ stdcall VariantToBooleanArray(ptr ptr long ptr)
+ @ stdcall VariantToBooleanArrayAlloc(ptr ptr ptr)
+-@ stub VariantToBooleanWithDefault
++@ stdcall VariantToBooleanWithDefault(ptr long)
+ @ stub VariantToBuffer
+ @ stub VariantToDosDateTime
+ @ stub VariantToDouble
+ @ stdcall VariantToDoubleArray(ptr ptr long ptr)
+ @ stdcall VariantToDoubleArrayAlloc(ptr ptr ptr)
+-@ stub VariantToDoubleWithDefault
++@ stdcall VariantToDoubleWithDefault(ptr double)
+ @ stub VariantToFileTime
+ @ stdcall VariantToGUID(ptr ptr)
+ @ stub VariantToInt16
+ @ stdcall VariantToInt16Array(ptr ptr long ptr)
+ @ stdcall VariantToInt16ArrayAlloc(ptr ptr ptr)
+-@ stub VariantToInt16WithDefault
++@ stdcall VariantToInt16WithDefault(ptr long)
+ @ stub VariantToInt32
+ @ stdcall VariantToInt32Array(ptr ptr long ptr)
+ @ stdcall VariantToInt32ArrayAlloc(ptr ptr ptr)
+-@ stub VariantToInt32WithDefault
++@ stdcall VariantToInt32WithDefault(ptr long)
+ @ stub VariantToInt64
+ @ stdcall VariantToInt64Array(ptr ptr long ptr)
+ @ stdcall VariantToInt64ArrayAlloc(ptr ptr ptr)
+-@ stub VariantToInt64WithDefault
++@ stdcall VariantToInt64WithDefault(ptr int64)
+ @ stdcall VariantToPropVariant(ptr ptr)
+-@ stub VariantToStrRet
++@ stdcall VariantToStrRet(ptr ptr)
+ @ stdcall VariantToString(ptr ptr long)
+ @ stub VariantToStringAlloc
+ @ stdcall VariantToStringArray(ptr ptr long ptr)
+@@ -198,12 +198,12 @@
+ @ stub VariantToUInt16
+ @ stdcall VariantToUInt16Array(ptr ptr long ptr)
+ @ stdcall VariantToUInt16ArrayAlloc(ptr ptr ptr)
+-@ stub VariantToUInt16WithDefault
++@ stdcall VariantToUInt16WithDefault(ptr long)
+ @ stub VariantToUInt32
+ @ stdcall VariantToUInt32Array(ptr ptr long ptr)
+ @ stdcall VariantToUInt32ArrayAlloc(ptr ptr ptr)
+-@ stub VariantToUInt32WithDefault
++@ stdcall VariantToUInt32WithDefault(ptr long)
+ @ stub VariantToUInt64
+ @ stdcall VariantToUInt64Array(ptr ptr long ptr)
+ @ stdcall VariantToUInt64ArrayAlloc(ptr ptr ptr)
+-@ stub VariantToUInt64WithDefault
++@ stdcall VariantToUInt64WithDefault(ptr int64)
+diff --git a/dlls/propsys/propvar.c b/dlls/propsys/propvar.c
+index 3526dd9..900f728 100644
+--- a/dlls/propsys/propvar.c
++++ b/dlls/propsys/propvar.c
+@@ -22,6 +22,9 @@
+ #include <stdarg.h>
+ #include <stdio.h>
+ #include <stdlib.h>
++#include <errno.h>
++#include <math.h>
++#include <wctype.h>
+ 
+ #include "windef.h"
+ #include "winbase.h"
+@@ -84,121 +87,288 @@ static HRESULT PROPVAR_ConvertFILETIME(const FILETIME *ft, PROPVARIANT *ppropvar
+     return E_FAIL;
+ }
+ 
+-static HRESULT PROPVAR_ConvertNumber(REFPROPVARIANT pv, int dest_bits,
+-                                     BOOL dest_signed, LONGLONG *res)
++/* Returns the value that a by-reference PROPVARIANT points to, in tmp, or pv
++   itself when pv is not a by-reference number. */
++static const PROPVARIANT *propvar_resolve_ref(REFPROPVARIANT pv, PROPVARIANT *tmp)
++{
++    if (!(pv->vt & VT_BYREF) || !pv->pcVal)
++        return pv;
++
++    memset(tmp, 0, sizeof(*tmp));
++    switch (pv->vt & ~VT_BYREF)
++    {
++    case VT_I1:   tmp->cVal = *pv->pcVal; break;
++    case VT_UI1:  tmp->bVal = *pv->pbVal; break;
++    case VT_I2:   tmp->iVal = *pv->piVal; break;
++    case VT_UI2:  tmp->uiVal = *pv->puiVal; break;
++    case VT_I4:   tmp->lVal = *pv->plVal; break;
++    case VT_UI4:  tmp->ulVal = *pv->pulVal; break;
++    case VT_INT:  tmp->lVal = *pv->pintVal; break;
++    case VT_UINT: tmp->ulVal = *pv->puintVal; break;
++    case VT_I8:   tmp->hVal.QuadPart = *(const LONGLONG *)pv->pcVal; break;
++    case VT_UI8:  tmp->uhVal.QuadPart = *(const ULONGLONG *)pv->pcVal; break;
++    case VT_R4:   tmp->fltVal = *pv->pfltVal; break;
++    case VT_R8:   tmp->dblVal = *pv->pdblVal; break;
++    case VT_BOOL: tmp->boolVal = *pv->pboolVal; break;
++    case VT_BSTR: tmp->bstrVal = *pv->pbstrVal; break;
++    default:
++        return pv;
++    }
++    tmp->vt = pv->vt & ~VT_BYREF;
++    return tmp;
++}
++
++/* Sets the sign and the magnitude of a signed value. */
++static void propvar_set_signed(LONGLONG v, BOOL *neg, ULONGLONG *mag)
+ {
+-    BOOL src_signed;
++    *neg = v < 0;
++    *mag = *neg ? 0 - (ULONGLONG)v : (ULONGLONG)v;
++}
+ 
++/* Reads an integer type as sign and magnitude. */
++static HRESULT propvar_get_int(REFPROPVARIANT pv, BOOL *neg, ULONGLONG *mag)
++{
++    *neg = FALSE;
+     switch (pv->vt)
+     {
+-    case VT_I1:
+-        src_signed = TRUE;
+-        *res = pv->cVal;
+-        break;
+-    case VT_UI1:
+-        src_signed = FALSE;
+-        *res = pv->bVal;
+-        break;
+-    case VT_I2:
+-        src_signed = TRUE;
+-        *res = pv->iVal;
+-        break;
+-    case VT_UI2:
+-        src_signed = FALSE;
+-        *res = pv->uiVal;
+-        break;
+-    case VT_I4:
+-        src_signed = TRUE;
+-        *res = pv->lVal;
+-        break;
+-    case VT_UI4:
+-        src_signed = FALSE;
+-        *res = pv->ulVal;
+-        break;
+-    case VT_I8:
+-        src_signed = TRUE;
+-        *res = pv->hVal.QuadPart;
+-        break;
+-    case VT_UI8:
+-        src_signed = FALSE;
+-        *res = pv->uhVal.QuadPart;
+-        break;
+-    case VT_EMPTY:
+-        src_signed = FALSE;
+-        *res = 0;
+-        break;
+-    case VT_LPSTR:
+-    {
+-        char *end;
+-        *res = strtoll(pv->pszVal, &end, 0);
+-        if (pv->pszVal == end)
+-            return DISP_E_TYPEMISMATCH;
+-        src_signed = *res < 0;
+-        break;
++    case VT_I1:   propvar_set_signed(pv->cVal, neg, mag); break;
++    case VT_I2:   propvar_set_signed(pv->iVal, neg, mag); break;
++    case VT_I4:   propvar_set_signed(pv->lVal, neg, mag); break;
++    case VT_INT:  propvar_set_signed(pv->lVal, neg, mag); break;
++    case VT_I8:   propvar_set_signed(pv->hVal.QuadPart, neg, mag); break;
++    case VT_UI1:  *mag = pv->bVal; break;
++    case VT_UI2:  *mag = pv->uiVal; break;
++    case VT_UI4:  *mag = pv->ulVal; break;
++    case VT_UINT: *mag = pv->ulVal; break;
++    case VT_UI8:  *mag = pv->uhVal.QuadPart; break;
++    default:
++        return TYPE_E_TYPEMISMATCH;
+     }
+-    case VT_LPWSTR:
+-    case VT_BSTR:
++    return S_OK;
++}
++
++/* Gets the text of a string value as wide characters. An ANSI string is
++   converted into a new copy, which the caller frees with *copy. */
++static HRESULT propvar_get_text(REFPROPVARIANT pv, const WCHAR **text, WCHAR **copy)
++{
++    int len;
++
++    *copy = NULL;
++    switch (pv->vt)
+     {
+-        WCHAR *end;
+-        *res = wcstol(pv->pwszVal, &end, 0);
+-        if (pv->pwszVal == end)
+-            return DISP_E_TYPEMISMATCH;
+-        src_signed = *res < 0;
++    case VT_BSTR:
++    case VT_LPWSTR:
++        *text = pv->pwszVal ? pv->pwszVal : L"";
++        return S_OK;
++    case VT_LPSTR:
++        if (!pv->pszVal)
++            break;
++        len = MultiByteToWideChar(CP_ACP, 0, pv->pszVal, -1, NULL, 0);
++        if (!(*copy = HeapAlloc(GetProcessHeap(), 0, len * sizeof(WCHAR))))
++            return E_OUTOFMEMORY;
++        MultiByteToWideChar(CP_ACP, 0, pv->pszVal, -1, *copy, len);
++        *text = *copy;
++        return S_OK;
++    default:
+         break;
+     }
+-    case VT_R8:
++    return DISP_E_TYPEMISMATCH;
++}
++
++/* Parses a whole string as an integer: an optional sign, then decimal, 0x
++   hex or 0 octal digits. The sign is kept as written, so "-0" is negative.
++   Spaces anywhere, other text, an empty string and a magnitude beyond 64 bits
++   fail with TYPE_E_TYPEMISMATCH. */
++static HRESULT propvar_parse_int(const WCHAR *s, BOOL *neg, ULONGLONG *mag)
++{
++    WCHAR *end;
++
++    *neg = *s == '-';
++    if (*s == '-' || *s == '+')
++        s++;
++    if (*s < '0' || *s > '9')
++        return TYPE_E_TYPEMISMATCH;
++
++    errno = 0;
++    *mag = wcstoull(s, &end, 0);
++    if (*end || errno == ERANGE)
++        return TYPE_E_TYPEMISMATCH;
++    return S_OK;
++}
++
++/* Parses a whole string as a double: an optional sign, then digits with a
++   point, exponent or 0x form, or inf, infinity or nan in any case. Overflow
++   gives an infinity and underflow zero. A NaN takes the sign of the text, with
++   all other bits set. Spaces anywhere and other text fail. An empty string is
++   zero. The result is written only on success. */
++static HRESULT propvar_parse_double(const WCHAR *s, double *ret)
++{
++    const WCHAR *p = s;
++    WCHAR *end;
++    ULONGLONG bits;
++    double d;
++
++    if (!*s)
+     {
+-        src_signed = TRUE;
+-        *res = pv->dblVal;
+-        break;
++        *ret = 0;
++        return S_OK;
+     }
+-    default:
+-        FIXME("unhandled vt %d\n", pv->vt);
+-        return E_NOTIMPL;
++    if (*p == '-' || *p == '+')
++        p++;
++    if (!((*p >= '0' && *p <= '9') || *p == '.' || towlower(*p) == 'i' || towlower(*p) == 'n'))
++        return TYPE_E_TYPEMISMATCH;
++
++    d = wcstod(s, &end);
++    if (*end)
++        return TYPE_E_TYPEMISMATCH;
++    if (isnan(d))
++    {
++        bits = *s == '-' ? 0xffffffffffffffffULL : 0x7fffffffffffffffULL;
++        memcpy(&d, &bits, sizeof(d));
+     }
++    *ret = d;
++    return S_OK;
++}
+ 
+-    if (*res < 0 && src_signed != dest_signed)
+-        return HRESULT_FROM_WIN32(ERROR_ARITHMETIC_OVERFLOW);
++/* Rounds to the nearest integer, halves to even (2.5 gives 2, 123.5 gives
++   124), and splits off the sign. A NaN, an infinity or a value beyond 64 bits
++   fails with DISP_E_OVERFLOW; the caller checks the range of the target. */
++static HRESULT propvar_round(double d, BOOL *neg, ULONGLONG *mag)
++{
++    double r;
++
++    r = floor(d);
++    if (d - r > 0.5 || (d - r == 0.5 && fmod(r, 2.0) != 0))
++        r += 1;
++    if (!(r > -18446744073709551616.0 && r < 18446744073709551616.0))
++        return DISP_E_OVERFLOW;
++
++    *neg = r < 0;
++    *mag = *neg ? (ULONGLONG)-r : (ULONGLONG)r;
++    return S_OK;
++}
+ 
+-    if (dest_bits < 64)
++/* Converts pv to an integer of dest_bits bits, returned in *res as its two's
++   complement bit pattern. A negative value fails for an unsigned target. A
++   number outside the target fails with ERROR_ARITHMETIC_OVERFLOW, or with
++   DISP_E_OVERFLOW when it is a float. Windows takes a float into a signed
++   64-bit target only from -2^62 up to 2^62. Text that is negative for an
++   unsigned target, or beyond the signed 64-bit range, fails with
++   TYPE_E_TYPEMISMATCH. */
++static HRESULT PROPVAR_ConvertNumber(REFPROPVARIANT propvarIn, int dest_bits,
++                                     BOOL dest_signed, LONGLONG *res)
++{
++    PROPVARIANT tmp;
++    const PROPVARIANT *pv;
++    const WCHAR *text;
++    WCHAR *copy;
++    BOOL neg = FALSE, is_float = FALSE;
++    ULONGLONG mag = 0, limit;
++    HRESULT hr;
++
++    pv = propvar_resolve_ref(propvarIn, &tmp);
++    switch (pv->vt)
+     {
+-        if (dest_signed)
+-        {
+-            if (*res >= ((LONGLONG)1 << (dest_bits-1)) ||
+-                *res < ((LONGLONG)-1 << (dest_bits-1)))
+-                return HRESULT_FROM_WIN32(ERROR_ARITHMETIC_OVERFLOW);
+-        }
+-        else
++    case VT_EMPTY:
++    case VT_NULL:
++        *res = 0;
++        return S_OK;
++    case VT_BOOL:
++        /* The VARIANT_BOOL bit pattern is kept, so -1 fills an unsigned target. */
++        *res = (SHORT)pv->boolVal;
++        return S_OK;
++    case VT_R4:
++        is_float = TRUE;
++        hr = propvar_round(pv->fltVal, &neg, &mag);
++        break;
++    case VT_R8:
++        is_float = TRUE;
++        hr = propvar_round(pv->dblVal, &neg, &mag);
++        break;
++    case VT_LPSTR:
++    case VT_LPWSTR:
++    case VT_BSTR:
++        hr = propvar_get_text(pv, &text, &copy);
++        if (SUCCEEDED(hr))
+         {
+-            if ((ULONGLONG)(*res) >= ((ULONGLONG)1 << dest_bits))
+-                return HRESULT_FROM_WIN32(ERROR_ARITHMETIC_OVERFLOW);
++            hr = propvar_parse_int(text, &neg, &mag);
++            HeapFree(GetProcessHeap(), 0, copy);
+         }
++        if (FAILED(hr))
++            return hr;
++        /* Text keeps its sign, so "-0" fails for an unsigned target. */
++        if (!dest_signed && neg)
++            return TYPE_E_TYPEMISMATCH;
++        if (dest_signed && mag > (neg ? (ULONGLONG)1 << 63 : ((ULONGLONG)1 << 63) - 1))
++            return TYPE_E_TYPEMISMATCH;
++        break;
++    default:
++        hr = propvar_get_int(pv, &neg, &mag);
++        break;
+     }
++    if (FAILED(hr))
++        return hr;
+ 
++    if (dest_signed)
++    {
++        limit = is_float && dest_bits == 64 ? (ULONGLONG)1 << 62 : (ULONGLONG)1 << (dest_bits - 1);
++        if (mag > (neg ? limit : limit - 1))
++            return is_float ? DISP_E_OVERFLOW : HRESULT_FROM_WIN32(ERROR_ARITHMETIC_OVERFLOW);
++    }
++    else
++    {
++        if (neg)
++            return is_float ? DISP_E_OVERFLOW : HRESULT_FROM_WIN32(ERROR_ARITHMETIC_OVERFLOW);
++        if (dest_bits < 64 && mag >> dest_bits)
++            return is_float ? DISP_E_OVERFLOW : HRESULT_FROM_WIN32(ERROR_ARITHMETIC_OVERFLOW);
++    }
++
++    *res = neg ? (LONGLONG)(0 - mag) : (LONGLONG)mag;
+     return S_OK;
+ }
+ 
+ HRESULT WINAPI PropVariantToDouble(REFPROPVARIANT propvarIn, double *ret)
+ {
+-    HRESULT hr = S_OK;
+-    LONGLONG res;
++    PROPVARIANT tmp;
++    const PROPVARIANT *pv;
++    const WCHAR *text;
++    WCHAR *copy;
++    BOOL neg;
++    ULONGLONG mag;
++    HRESULT hr;
+ 
+     TRACE("(%p, %p)\n", propvarIn, ret);
+ 
+-    switch (propvarIn->vt)
++    pv = propvar_resolve_ref(propvarIn, &tmp);
++    switch (pv->vt)
+     {
+         case VT_R8:
+-            *ret = propvarIn->dblVal;
+-            break;
++            *ret = pv->dblVal;
++            return S_OK;
+         case VT_R4:
+-            *ret = propvarIn->fltVal;
+-            break;
++            *ret = pv->fltVal;
++            return S_OK;
++        case VT_BOOL:
++            *ret = (SHORT)pv->boolVal;
++            return S_OK;
++        case VT_EMPTY:
++        case VT_NULL:
++            *ret = 0;
++            return S_OK;
++        case VT_LPSTR:
++        case VT_LPWSTR:
++        case VT_BSTR:
++            if (FAILED(hr = propvar_get_text(pv, &text, &copy)))
++                return hr;
++            hr = propvar_parse_double(text, ret);
++            HeapFree(GetProcessHeap(), 0, copy);
++            return hr;
+         default:
+-            hr = PROPVAR_ConvertNumber(propvarIn, 64, TRUE, &res);
+-            if (SUCCEEDED(hr)) *ret = (double)res;
++            if (FAILED(hr = propvar_get_int(pv, &neg, &mag)))
++                return hr;
++            *ret = neg ? -(double)mag : (double)mag;
++            return S_OK;
+     }
+-
+-    return hr;
+ }
+ 
+ HRESULT WINAPI PropVariantToInt16(REFPROPVARIANT propvarIn, SHORT *ret)
+@@ -268,6 +438,8 @@ ULONG WINAPI PropVariantToUInt32WithDefault(REFPROPVARIANT propvarIn, ULONG ulDe
+ 
+     TRACE("%p,%lu\n", propvarIn, ulDefault);
+ 
++    if (propvarIn->vt == VT_EMPTY)
++        return ulDefault;
+     hr = PROPVAR_ConvertNumber(propvarIn, 32, FALSE, &res);
+     if (SUCCEEDED(hr))
+         return (ULONG)res;
+@@ -287,60 +459,221 @@ HRESULT WINAPI PropVariantToUInt64(REFPROPVARIANT propvarIn, ULONGLONG *ret)
+     return hr;
+ }
+ 
++/* Converts text to a boolean: true or false by name, otherwise a decimal
++   number, which is true when it is not zero. Hex text does not convert. */
++static HRESULT propvar_text_to_bool(const WCHAR *s, BOOL *ret)
++{
++    const WCHAR *p = s;
++    WCHAR *end;
++    double d;
++
++    if (!lstrcmpiW(s, L"true") || !lstrcmpW(s, L"#TRUE#"))
++    {
++        *ret = TRUE;
++        return S_OK;
++    }
++    if (!lstrcmpiW(s, L"false") || !lstrcmpW(s, L"#FALSE#"))
++    {
++        *ret = FALSE;
++        return S_OK;
++    }
++
++    while (iswspace(*p))
++        p++;
++    if (*p == '-' || *p == '+')
++        p++;
++    if (!((*p >= '0' && *p <= '9') || *p == '.') || (*p == '0' && (p[1] == 'x' || p[1] == 'X')))
++        return DISP_E_TYPEMISMATCH;
++
++    d = wcstod(s, &end);
++    while (iswspace(*end))
++        end++;
++    if (*end)
++        return DISP_E_TYPEMISMATCH;
++    /* Text too big for a double is an overflow here, as Windows gives it. */
++    if (isinf(d))
++        return DISP_E_OVERFLOW;
++    *ret = d != 0;
++    return S_OK;
++}
++
+ HRESULT WINAPI PropVariantToBoolean(REFPROPVARIANT propvarIn, BOOL *ret)
+ {
+-    LONGLONG res;
++    PROPVARIANT tmp;
++    const PROPVARIANT *pv;
++    const WCHAR *text;
++    WCHAR *copy;
++    double d;
+     HRESULT hr;
+ 
+     TRACE("%p,%p\n", propvarIn, ret);
+ 
+     *ret = FALSE;
+-
+-    switch (propvarIn->vt)
++    pv = propvar_resolve_ref(propvarIn, &tmp);
++    switch (pv->vt)
+     {
+         case VT_BOOL:
+-            *ret = propvarIn->boolVal == VARIANT_TRUE;
++            *ret = pv->boolVal == VARIANT_TRUE;
+             return S_OK;
+ 
+         case VT_LPWSTR:
+         case VT_BSTR:
+-            if (!propvarIn->pwszVal)
+-                return DISP_E_TYPEMISMATCH;
++        case VT_LPSTR:
++            if (FAILED(hr = propvar_get_text(pv, &text, &copy)))
++                return hr;
++            hr = propvar_text_to_bool(text, ret);
++            HeapFree(GetProcessHeap(), 0, copy);
++            return hr;
+ 
+-            if (!lstrcmpiW(propvarIn->pwszVal, L"true") || !lstrcmpW(propvarIn->pwszVal, L"#TRUE#"))
+-            {
+-                *ret = TRUE;
+-                return S_OK;
+-            }
++        default:
++            /* Any other number is true when it is not zero. */
++            if (FAILED(hr = PropVariantToDouble(pv, &d)))
++                return hr;
++            *ret = d != 0;
++            return S_OK;
++    }
++}
+ 
+-            if (!lstrcmpiW(propvarIn->pwszVal, L"false") || !lstrcmpW(propvarIn->pwszVal, L"#FALSE#"))
+-            {
+-                *ret = FALSE;
+-                return S_OK;
+-            }
+-            break;
++/* An empty value and a failed conversion both give the default. */
++BOOL WINAPI PropVariantToBooleanWithDefault(REFPROPVARIANT propvarIn, BOOL fDefault)
++{
++    BOOL ret;
+ 
+-         case VT_LPSTR:
+-            if (!propvarIn->pszVal)
+-                return DISP_E_TYPEMISMATCH;
++    TRACE("%p,%d\n", propvarIn, fDefault);
+ 
+-            if (!lstrcmpiA(propvarIn->pszVal, "true") || !lstrcmpA(propvarIn->pszVal, "#TRUE#"))
+-            {
+-                *ret = TRUE;
+-                return S_OK;
+-            }
++    return propvarIn->vt != VT_EMPTY && SUCCEEDED(PropVariantToBoolean(propvarIn, &ret)) ? ret : fDefault;
++}
+ 
+-            if (!lstrcmpiA(propvarIn->pszVal, "false") || !lstrcmpA(propvarIn->pszVal, "#FALSE#"))
+-            {
+-                *ret = FALSE;
+-                return S_OK;
+-            }
+-            break;
+-    }
++double WINAPI PropVariantToDoubleWithDefault(REFPROPVARIANT propvarIn, double dblDefault)
++{
++    double ret;
+ 
+-    hr = PROPVAR_ConvertNumber(propvarIn, 64, TRUE, &res);
+-    *ret = !!res;
+-    return hr;
++    TRACE("%p,%f\n", propvarIn, dblDefault);
++
++    return propvarIn->vt != VT_EMPTY && SUCCEEDED(PropVariantToDouble(propvarIn, &ret)) ? ret : dblDefault;
++}
++
++SHORT WINAPI PropVariantToInt16WithDefault(REFPROPVARIANT propvarIn, SHORT nDefault)
++{
++    SHORT ret;
++
++    TRACE("%p,%d\n", propvarIn, nDefault);
++
++    return propvarIn->vt != VT_EMPTY && SUCCEEDED(PropVariantToInt16(propvarIn, &ret)) ? ret : nDefault;
++}
++
++LONG WINAPI PropVariantToInt32WithDefault(REFPROPVARIANT propvarIn, LONG lDefault)
++{
++    LONG ret;
++
++    TRACE("%p,%ld\n", propvarIn, lDefault);
++
++    return propvarIn->vt != VT_EMPTY && SUCCEEDED(PropVariantToInt32(propvarIn, &ret)) ? ret : lDefault;
++}
++
++LONGLONG WINAPI PropVariantToInt64WithDefault(REFPROPVARIANT propvarIn, LONGLONG llDefault)
++{
++    LONGLONG ret;
++
++    TRACE("%p,%s\n", propvarIn, wine_dbgstr_longlong(llDefault));
++
++    return propvarIn->vt != VT_EMPTY && SUCCEEDED(PropVariantToInt64(propvarIn, &ret)) ? ret : llDefault;
++}
++
++USHORT WINAPI PropVariantToUInt16WithDefault(REFPROPVARIANT propvarIn, USHORT uDefault)
++{
++    USHORT ret;
++
++    TRACE("%p,%u\n", propvarIn, uDefault);
++
++    return propvarIn->vt != VT_EMPTY && SUCCEEDED(PropVariantToUInt16(propvarIn, &ret)) ? ret : uDefault;
++}
++
++ULONGLONG WINAPI PropVariantToUInt64WithDefault(REFPROPVARIANT propvarIn, ULONGLONG ullDefault)
++{
++    ULONGLONG ret;
++
++    TRACE("%p,%s\n", propvarIn, wine_dbgstr_longlong(ullDefault));
++
++    return propvarIn->vt != VT_EMPTY && SUCCEEDED(PropVariantToUInt64(propvarIn, &ret)) ? ret : ullDefault;
++}
++
++/* A VARIANT has no ANSI or raw wide string type, so those values fail here. */
++static BOOL variant_type_ok(const VARIANT *pvar)
++{
++    return V_VT(pvar) != VT_LPSTR && V_VT(pvar) != VT_LPWSTR;
++}
++
++BOOL WINAPI VariantToBooleanWithDefault(const VARIANT *pvar, BOOL fDefault)
++{
++    TRACE("%p,%d\n", pvar, fDefault);
++
++    if (!variant_type_ok(pvar))
++        return fDefault;
++    return PropVariantToBooleanWithDefault((REFPROPVARIANT)pvar, fDefault);
++}
++
++double WINAPI VariantToDoubleWithDefault(const VARIANT *pvar, double dblDefault)
++{
++    TRACE("%p,%f\n", pvar, dblDefault);
++
++    if (!variant_type_ok(pvar))
++        return dblDefault;
++    return PropVariantToDoubleWithDefault((REFPROPVARIANT)pvar, dblDefault);
++}
++
++SHORT WINAPI VariantToInt16WithDefault(const VARIANT *pvar, SHORT nDefault)
++{
++    TRACE("%p,%d\n", pvar, nDefault);
++
++    if (!variant_type_ok(pvar))
++        return nDefault;
++    return PropVariantToInt16WithDefault((REFPROPVARIANT)pvar, nDefault);
++}
++
++LONG WINAPI VariantToInt32WithDefault(const VARIANT *pvar, LONG lDefault)
++{
++    TRACE("%p,%ld\n", pvar, lDefault);
++
++    if (!variant_type_ok(pvar))
++        return lDefault;
++    return PropVariantToInt32WithDefault((REFPROPVARIANT)pvar, lDefault);
++}
++
++LONGLONG WINAPI VariantToInt64WithDefault(const VARIANT *pvar, LONGLONG llDefault)
++{
++    TRACE("%p,%s\n", pvar, wine_dbgstr_longlong(llDefault));
++
++    if (!variant_type_ok(pvar))
++        return llDefault;
++    return PropVariantToInt64WithDefault((REFPROPVARIANT)pvar, llDefault);
++}
++
++USHORT WINAPI VariantToUInt16WithDefault(const VARIANT *pvar, USHORT uDefault)
++{
++    TRACE("%p,%u\n", pvar, uDefault);
++
++    if (!variant_type_ok(pvar))
++        return uDefault;
++    return PropVariantToUInt16WithDefault((REFPROPVARIANT)pvar, uDefault);
++}
++
++ULONG WINAPI VariantToUInt32WithDefault(const VARIANT *pvar, ULONG uLDefault)
++{
++    TRACE("%p,%lu\n", pvar, uLDefault);
++
++    if (!variant_type_ok(pvar))
++        return uLDefault;
++    return PropVariantToUInt32WithDefault((REFPROPVARIANT)pvar, uLDefault);
++}
++
++ULONGLONG WINAPI VariantToUInt64WithDefault(const VARIANT *pvar, ULONGLONG ullDefault)
++{
++    TRACE("%p,%s\n", pvar, wine_dbgstr_longlong(ullDefault));
++
++    if (!variant_type_ok(pvar))
++        return ullDefault;
++    return PropVariantToUInt64WithDefault((REFPROPVARIANT)pvar, ullDefault);
+ }
+ 
+ HRESULT WINAPI PropVariantToBSTR(REFPROPVARIANT propvar, BSTR *bstr)
+@@ -3150,3 +3483,27 @@ void WINAPI ClearVariantArray(VARIANT *rgvars, UINT cvars)
+     for (i = 0; i < cvars; i++)
+         VariantClear(&rgvars[i]);
+ }
++
++HRESULT WINAPI VariantToStrRet(const VARIANT *pvar, STRRET *pstr)
++{
++    BSTR text;
++    SIZE_T len;
++    WCHAR *copy;
++
++    TRACE("%p,%p\n", pvar, pstr);
++
++    if (V_VT(pvar) != VT_BSTR)
++        return E_INVALIDARG;
++
++    text = V_BSTR(pvar);
++    len = text ? SysStringLen(text) : 0;
++    if (!(copy = CoTaskMemAlloc((len + 1) * sizeof(WCHAR))))
++        return E_OUTOFMEMORY;
++    if (len)
++        memcpy(copy, text, len * sizeof(WCHAR));
++    copy[len] = 0;
++
++    pstr->uType = STRRET_WSTR;
++    pstr->pOleStr = copy;
++    return S_OK;
++}
+diff --git a/dlls/propsys/tests/propsys.c b/dlls/propsys/tests/propsys.c
+index 3299840..2a44100 100644
+--- a/dlls/propsys/tests/propsys.c
++++ b/dlls/propsys/tests/propsys.c
+@@ -1548,7 +1548,6 @@ static void test_PropVariantChangeType_UI4(void)
+     dest.vt = VT_UI2;
+     dest.ulVal = 0xffbb;
+     hr = PropVariantChangeType(&dest, &src, 0, VT_UI4);
+-    todo_wine
+     ok(hr == S_OK, "Unexpected hr %#lx.\n", hr);
+     if (SUCCEEDED(hr))
+     {
+@@ -1565,7 +1564,6 @@ static void test_PropVariantChangeType_UI4(void)
+         dest.vt = VT_UI2;
+         dest.ulVal = 0xffbb;
+         hr = PropVariantChangeType(&dest, &src, 0, VT_UI4);
+-        todo_wine_if(i == 3)
+         ok(hr == string_to_ui4[i].hr, "Unexpected hr %#lx.\n", hr);
+         if (SUCCEEDED(hr))
+         {
+@@ -1588,7 +1586,6 @@ static void test_PropVariantChangeType_UI4(void)
+         dest.vt = VT_UI2;
+         dest.ulVal = 0xffbb;
+         hr = PropVariantChangeType(&dest, &src, 0, VT_UI4);
+-        todo_wine_if(i == 3)
+         ok(hr == string_to_ui4[i].hr, "Unexpected hr %#lx.\n", hr);
+         if (SUCCEEDED(hr))
+         {
+diff --git a/include/propvarutil.h b/include/propvarutil.h
+index 1f60d03..87b67f1 100644
+--- a/include/propvarutil.h
++++ b/include/propvarutil.h
+@@ -140,6 +140,22 @@ PSSTDAPI PropVariantToFileTimeVectorAlloc(REFPROPVARIANT propvar, FILETIME **prg
+ PSSTDAPI PropVariantToStringVector(REFPROPVARIANT propvar, PWSTR *prgsz, ULONG crgsz, ULONG *pcElem);
+ PSSTDAPI PropVariantToStringVectorAlloc(REFPROPVARIANT propvar, PWSTR **pprgsz, ULONG *pcElem);
+ PSSTDAPI_(ULONG) PropVariantToUInt32WithDefault(REFPROPVARIANT propvarIn, ULONG uLDefault);
++PSSTDAPI_(BOOL) PropVariantToBooleanWithDefault(REFPROPVARIANT propvarIn, BOOL fDefault);
++PSSTDAPI_(double) PropVariantToDoubleWithDefault(REFPROPVARIANT propvarIn, double dblDefault);
++PSSTDAPI_(SHORT) PropVariantToInt16WithDefault(REFPROPVARIANT propvarIn, SHORT nDefault);
++PSSTDAPI_(LONG) PropVariantToInt32WithDefault(REFPROPVARIANT propvarIn, LONG lDefault);
++PSSTDAPI_(LONGLONG) PropVariantToInt64WithDefault(REFPROPVARIANT propvarIn, LONGLONG llDefault);
++PSSTDAPI_(USHORT) PropVariantToUInt16WithDefault(REFPROPVARIANT propvarIn, USHORT uDefault);
++PSSTDAPI_(ULONGLONG) PropVariantToUInt64WithDefault(REFPROPVARIANT propvarIn, ULONGLONG ullDefault);
++PSSTDAPI_(BOOL) VariantToBooleanWithDefault(const VARIANT *pvar, BOOL fDefault);
++PSSTDAPI_(double) VariantToDoubleWithDefault(const VARIANT *pvar, double dblDefault);
++PSSTDAPI_(SHORT) VariantToInt16WithDefault(const VARIANT *pvar, SHORT nDefault);
++PSSTDAPI_(LONG) VariantToInt32WithDefault(const VARIANT *pvar, LONG lDefault);
++PSSTDAPI_(LONGLONG) VariantToInt64WithDefault(const VARIANT *pvar, LONGLONG llDefault);
++PSSTDAPI_(USHORT) VariantToUInt16WithDefault(const VARIANT *pvar, USHORT uDefault);
++PSSTDAPI_(ULONG) VariantToUInt32WithDefault(const VARIANT *pvar, ULONG uLDefault);
++PSSTDAPI_(ULONGLONG) VariantToUInt64WithDefault(const VARIANT *pvar, ULONGLONG ullDefault);
++PSSTDAPI VariantToStrRet(const VARIANT *pvar, STRRET *pstr);
+ PSSTDAPI PropVariantToUInt64(REFPROPVARIANT propvarIn, ULONGLONG *ret);
+ PSSTDAPI PropVariantToBoolean(REFPROPVARIANT propvarIn, BOOL *ret);
+ PSSTDAPI PropVariantToBSTR(REFPROPVARIANT propvar, BSTR *bstr);

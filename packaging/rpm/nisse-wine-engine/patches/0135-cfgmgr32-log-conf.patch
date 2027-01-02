@@ -1,0 +1,83 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: cfgmgr32: CM_Get_First_Log_Conf.
+
+No device has a list of resources here, so a 64-bit program gets that answer. A 32-bit program gets the answer of 64-bit Windows, where the call is not there.
+
+Test: probes/gaps/r4_cmres.c, probes/gaps/r4_cmres_b.c, with the answers of Windows.
+---
+diff --git a/dlls/cfgmgr32/cfgmgr32.c b/dlls/cfgmgr32/cfgmgr32.c
+index 88b53b2..097bc35 100644
+--- a/dlls/cfgmgr32/cfgmgr32.c
++++ b/dlls/cfgmgr32/cfgmgr32.c
+@@ -1820,6 +1820,41 @@ CONFIGRET WINAPI CM_Get_Parent_Ex( DEVINST *parent, DEVINST node, ULONG flags, H
+     return CM_Locate_DevNodeW( parent, parent_id, 0 );
+ }
+ 
++/* Flag values CM_Get_First_Log_Conf(_Ex) accepts, as Windows does: 0 to 7 */
++#define LOG_CONF_BITS 0x00000007
++
++/***********************************************************************
++ *           CM_Get_First_Log_Conf_Ex (cfgmgr32.@)
++ */
++CONFIGRET WINAPI CM_Get_First_Log_Conf_Ex( LOG_CONF *conf, DEVINST node, ULONG flags, HMACHINE machine )
++{
++    struct device dev;
++
++    TRACE( "conf %p, node %#lx, flags %#lx, machine %p\n", conf, node, flags, machine );
++    if (machine) FIXME( "machine %p not implemented!\n", machine );
++
++    if (!node) return CR_INVALID_DEVNODE;
++    if (flags & ~LOG_CONF_BITS) return CR_INVALID_FLAG;
++    if (conf) *conf = 0;
++    if (devnode_get_device( node, &dev )) return CR_INVALID_DEVNODE;
++
++#ifdef _WIN64
++    /* no device of ours has a list of resources */
++    return CR_NO_MORE_LOG_CONF;
++#else
++    /* a 32-bit program cannot read them on 64-bit Windows, as documented */
++    return CR_CALL_NOT_IMPLEMENTED;
++#endif
++}
++
++/***********************************************************************
++ *           CM_Get_First_Log_Conf (cfgmgr32.@)
++ */
++CONFIGRET WINAPI CM_Get_First_Log_Conf( LOG_CONF *conf, DEVINST node, ULONG flags )
++{
++    return CM_Get_First_Log_Conf_Ex( conf, node, flags, NULL );
++}
++
+ /***********************************************************************
+  *           CM_Get_Device_ID_Size_Ex (cfgmgr32.@)
+  */
+diff --git a/dlls/cfgmgr32/cfgmgr32.spec b/dlls/cfgmgr32/cfgmgr32.spec
+index 7a0063f..9d94845 100644
+--- a/dlls/cfgmgr32/cfgmgr32.spec
++++ b/dlls/cfgmgr32/cfgmgr32.spec
+@@ -124,8 +124,8 @@
+ @ stdcall CM_Get_Device_Interface_Property_ExW(wstr ptr ptr ptr ptr long ptr)
+ @ stdcall CM_Get_Device_Interface_Property_KeysW(wstr ptr ptr long)
+ @ stdcall CM_Get_Device_Interface_Property_Keys_ExW(wstr ptr ptr long ptr)
+-@ stub CM_Get_First_Log_Conf
+-@ stub CM_Get_First_Log_Conf_Ex
++@ stdcall CM_Get_First_Log_Conf(ptr long long)
++@ stdcall CM_Get_First_Log_Conf_Ex(ptr long long ptr)
+ @ stub CM_Get_Global_State
+ @ stub CM_Get_Global_State_Ex
+ @ stub CM_Get_HW_Prof_FlagsA
+diff --git a/dlls/setupapi/setupapi.spec b/dlls/setupapi/setupapi.spec
+index fbac330..cc10059 100644
+--- a/dlls/setupapi/setupapi.spec
++++ b/dlls/setupapi/setupapi.spec
+@@ -101,8 +101,8 @@
+ @ stdcall CM_Get_Device_Interface_List_SizeW(ptr ptr wstr long) cfgmgr32.CM_Get_Device_Interface_List_SizeW
+ @ stdcall CM_Get_Device_Interface_List_Size_ExA(ptr ptr str long ptr) cfgmgr32.CM_Get_Device_Interface_List_Size_ExA
+ @ stdcall CM_Get_Device_Interface_List_Size_ExW(ptr ptr wstr long ptr) cfgmgr32.CM_Get_Device_Interface_List_Size_ExW
+-@ stub CM_Get_First_Log_Conf
+-@ stub CM_Get_First_Log_Conf_Ex
++@ stdcall CM_Get_First_Log_Conf(ptr long long) cfgmgr32.CM_Get_First_Log_Conf
++@ stdcall CM_Get_First_Log_Conf_Ex(ptr long long ptr) cfgmgr32.CM_Get_First_Log_Conf_Ex
+ @ stub CM_Get_Global_State
+ @ stub CM_Get_Global_State_Ex
+ @ stub CM_Get_HW_Prof_FlagsA

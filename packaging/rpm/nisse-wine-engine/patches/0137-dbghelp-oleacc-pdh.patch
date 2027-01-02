@@ -1,0 +1,545 @@
+From: Bert <266182601+rnix90@users.noreply.github.com>
+Subject: dbghelp, oleacc, pdh: Symbols one after the other, objects for standard controls, and queries on a source.
+
+SymNext, SymNextW, SymPrev, SymGetSymbolFile in both forms, CreateStdAccessibleProxy in both forms with the role of a button out of its style, and PdhOpenQueryH for the live source.
+
+Test: probes/gaps/r4_misc_b.c, probes/gaps/r4_misc_c.c, with the answers of Windows.
+---
+diff --git a/dlls/dbghelp/dbghelp.spec b/dlls/dbghelp/dbghelp.spec
+index c9ae3bb..1eb93b9 100644
+--- a/dlls/dbghelp/dbghelp.spec
++++ b/dlls/dbghelp/dbghelp.spec
+@@ -148,8 +148,8 @@
+ @ stdcall -arch=win32 SymGetSymPrev(long ptr)
+ @ stdcall -arch=win64 SymGetSymPrev(long ptr) SymGetSymPrev64
+ @ stdcall SymGetSymPrev64(long ptr)
+-@ stub SymGetSymbolFile
+-@ stub SymGetSymbolFileW
++@ stdcall SymGetSymbolFile(ptr str str long ptr long ptr long)
++@ stdcall SymGetSymbolFileW(ptr wstr wstr long ptr long ptr long)
+ @ stdcall SymGetTypeFromName(ptr int64 str ptr)
+ @ stub SymGetTypeFromNameW
+ @ stdcall SymGetTypeInfo(ptr int64 long long ptr)
+@@ -167,9 +167,9 @@
+ @ stdcall SymMatchString(str str long) SymMatchStringA
+ @ stdcall SymMatchStringA(str str long)
+ @ stdcall SymMatchStringW(wstr wstr long)
+-@ stub SymNext
+-@ stub SymNextW
+-@ stub SymPrev
++@ stdcall SymNext(ptr ptr)
++@ stdcall SymNextW(ptr ptr)
++@ stdcall SymPrev(ptr ptr)
+ @ stub SymPrevW
+ @ stdcall SymQueryInlineTrace(long int64 long int64 int64 ptr ptr)
+ @ stdcall SymRefreshModuleList(long)
+diff --git a/dlls/dbghelp/symbol.c b/dlls/dbghelp/symbol.c
+index dfac47f..49c2ba0 100644
+--- a/dlls/dbghelp/symbol.c
++++ b/dlls/dbghelp/symbol.c
+@@ -2112,6 +2112,244 @@ static BOOL get_line_from_addr(HANDLE hProcess, DWORD64 addr,
+     return ret;
+ }
+ 
++/* Finds the file name of image in the directories of path (';' separated), as a full name in found. */
++static BOOL symfile_find(const WCHAR *path, const WCHAR *name, WCHAR *found, size_t size)
++{
++    const WCHAR *start, *end;
++    size_t dir_len, name_len = lstrlenW(name);
++    DWORD attr;
++
++    for (start = path; ; start = end + 1)
++    {
++        end = wcschr(start, L';');
++        if (!end) end = start + lstrlenW(start);
++        dir_len = end - start;
++        /* a directory that does not fit in found is skipped */
++        if (dir_len && dir_len + 1 + name_len < size)
++        {
++            memcpy(found, start, dir_len * sizeof(WCHAR));
++            found[dir_len] = L'\\';
++            memcpy(found + dir_len + 1, name, (name_len + 1) * sizeof(WCHAR));
++            attr = GetFileAttributesW(found);
++            if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) return TRUE;
++        }
++        if (!*end) break;
++    }
++    return FALSE;
++}
++
++/* Locates the image of SymGetSymbolFile; the name is the last part of ImageFile, searched in SymPath. */
++static BOOL symfile_locate(HANDLE hProcess, const WCHAR *sym_path, const WCHAR *image, DWORD type, WCHAR *found)
++{
++    struct process *pcs = process_find_by_handle(hProcess);
++    const WCHAR *name, *p;
++
++    if (!image || !*image)
++    {
++        SetLastError(ERROR_INVALID_PARAMETER);
++        return FALSE;
++    }
++    /* without a process and without a search path there is nowhere to look */
++    if (!sym_path && !pcs)
++    {
++        SetLastError(ERROR_INVALID_PARAMETER);
++        return FALSE;
++    }
++    if (type > 3)
++    {
++        SetLastError(ERROR_INVALID_PARAMETER);
++        return FALSE;
++    }
++    if (type)
++    {
++        /* DBG (1), PDB (2) and MPD (3) files are not searched for; these are the codes Windows gives */
++        FIXME("symbol file type %lu is not supported\n", type);
++        SetLastError(type == 1 ? 0x8800 : 0x8802);
++        return FALSE;
++    }
++    if (!sym_path) sym_path = pcs->search_path;
++    name = image;
++    for (p = image; *p; p++)
++        if (*p == L'\\' || *p == L'/' || *p == L':') name = p + 1;
++    if (!*name || !symfile_find(sym_path, name, found, MAX_PATH))
++    {
++        SetLastError(ERROR_FILE_NOT_FOUND);
++        return FALSE;
++    }
++    return TRUE;
++}
++
++/******************************************************************
++ *		SymGetSymbolFileW (DBGHELP.@)
++ */
++BOOL WINAPI SymGetSymbolFileW(HANDLE hProcess, PCWSTR SymPath, PCWSTR ImageFile, DWORD Type,
++                              PWSTR SymbolFile, size_t cSymbolFile, PWSTR DbgFile, size_t cDbgFile)
++{
++    WCHAR found[MAX_PATH];
++
++    TRACE("(%p, %s, %s, %lu, %p, %Iu, %p, %Iu)\n", hProcess, debugstr_w(SymPath), debugstr_w(ImageFile),
++          Type, SymbolFile, cSymbolFile, DbgFile, cDbgFile);
++    if (!symfile_locate(hProcess, SymPath, ImageFile, Type, found)) return FALSE;
++    /* a name that does not fit in the buffer, the terminating null included, is returned as an empty string */
++    if (SymbolFile && cSymbolFile)
++    {
++        if ((size_t)lstrlenW(found) < cSymbolFile) lstrcpyW(SymbolFile, found);
++        else SymbolFile[0] = L'\0';
++    }
++    /* no DBG file is found, so DbgFile is empty */
++    if (DbgFile && cDbgFile) DbgFile[0] = L'\0';
++    return TRUE;
++}
++
++/* Converts an ANSI string to a new wide string, NULL stays NULL; the caller frees it. */
++static WCHAR *symfile_wide(const char *str)
++{
++    WCHAR *wstr;
++    int len;
++
++    if (!str) return NULL;
++    len = MultiByteToWideChar(CP_ACP, 0, str, -1, NULL, 0);
++    wstr = HeapAlloc(GetProcessHeap(), 0, len * sizeof(WCHAR));
++    if (wstr) MultiByteToWideChar(CP_ACP, 0, str, -1, wstr, len);
++    return wstr;
++}
++
++/******************************************************************
++ *		SymGetSymbolFile (DBGHELP.@)
++ */
++BOOL WINAPI SymGetSymbolFile(HANDLE hProcess, PCSTR SymPath, PCSTR ImageFile, DWORD Type,
++                             PSTR SymbolFile, size_t cSymbolFile, PSTR DbgFile, size_t cDbgFile)
++{
++    WCHAR *sym_path, *image;
++    WCHAR found[MAX_PATH];
++    char ansi[MAX_PATH * 4];
++    BOOL ret = FALSE;
++
++    TRACE("(%p, %s, %s, %lu, %p, %Iu, %p, %Iu)\n", hProcess, debugstr_a(SymPath), debugstr_a(ImageFile),
++          Type, SymbolFile, cSymbolFile, DbgFile, cDbgFile);
++    /* the ANSI call fails for an output buffer with no room at all */
++    if (!cSymbolFile || !cDbgFile)
++    {
++        SetLastError(ERROR_NOT_ENOUGH_MEMORY);
++        return FALSE;
++    }
++    sym_path = symfile_wide(SymPath);
++    image = symfile_wide(ImageFile);
++    if ((SymPath && !sym_path) || (ImageFile && !image))
++    {
++        SetLastError(ERROR_NOT_ENOUGH_MEMORY);
++    }
++    else if (symfile_locate(hProcess, sym_path, image, Type, found))
++    {
++        if (WideCharToMultiByte(CP_ACP, 0, found, -1, ansi, sizeof(ansi), NULL, NULL))
++        {
++            /* a name that does not fit in the buffer, the terminating null included, is returned as an empty string */
++            if (SymbolFile)
++            {
++                if (strlen(ansi) < cSymbolFile) strcpy(SymbolFile, ansi);
++                else SymbolFile[0] = '\0';
++            }
++            /* no DBG file is found, so DbgFile is empty */
++            if (DbgFile) DbgFile[0] = '\0';
++            ret = TRUE;
++        }
++    }
++    HeapFree(GetProcessHeap(), 0, sym_path);
++    HeapFree(GetProcessHeap(), 0, image);
++    return ret;
++}
++
++/* Index in the address-sorted table of the symbol that SymNext (next) or SymPrev moves to from addr.
++ * The walk stays on the last or the first symbol at the ends. Returns -1 when there are no symbols. */
++static int symt_step_index(struct module *module, DWORD64 addr, BOOL next)
++{
++    int low = 0, high, mid;
++
++    if (!resort_symbols(module) || !module->num_sorttab) return -1;
++    /* first entry above addr for SymNext, first entry not below addr for SymPrev */
++    high = module->num_sorttab;
++    while (low < high)
++    {
++        mid = low + (high - low) / 2;
++        if (cmp_sorttab_addr(module, mid, addr) > (next ? 0 : -1)) high = mid;
++        else low = mid + 1;
++    }
++    if (next) return low < module->num_sorttab ? low : module->num_sorttab - 1;
++    return low > 0 ? low - 1 : 0;
++}
++
++/* Fills Symbol with the symbol that SymNext (next) or SymPrev steps to from Symbol->Address. */
++static BOOL symbol_step(HANDLE hProcess, PSYMBOL_INFO Symbol, BOOL next)
++{
++    struct module_pair pair;
++    int idx;
++
++    if (!process_find_by_handle(hProcess))
++    {
++        SetLastError(ERROR_INVALID_HANDLE);
++        return FALSE;
++    }
++    /* the ANSI call leaves Symbol alone when SizeOfStruct is not that of SYMBOL_INFO, and still succeeds */
++    if (Symbol->SizeOfStruct != sizeof(*Symbol)) return TRUE;
++    if (!module_init_pair(&pair, hProcess, Symbol->Address))
++    {
++        SetLastError(ERROR_MOD_NOT_FOUND);
++        return FALSE;
++    }
++    idx = symt_step_index(pair.effective, Symbol->Address, next);
++    if (idx < 0)
++    {
++        SetLastError(ERROR_NO_MORE_ITEMS);
++        return FALSE;
++    }
++    symt_fill_sym_info_from_symref(&pair, NULL, symt_ptr_to_symref(&pair.effective->addr_sorttab[idx]->symt), Symbol);
++    /* NameLen is at most MaxNameLen, as Windows reports it */
++    if (Symbol->NameLen > Symbol->MaxNameLen) Symbol->NameLen = Symbol->MaxNameLen;
++    return TRUE;
++}
++
++/******************************************************************
++ *		SymNext (DBGHELP.@)
++ */
++BOOL WINAPI SymNext(HANDLE hProcess, PSYMBOL_INFO Symbol)
++{
++    TRACE("(%p, %p)\n", hProcess, Symbol);
++    return symbol_step(hProcess, Symbol, TRUE);
++}
++
++/******************************************************************
++ *		SymNextW (DBGHELP.@)
++ */
++BOOL WINAPI SymNextW(HANDLE hProcess, PSYMBOL_INFOW Symbol)
++{
++    char buffer[sizeof(SYMBOL_INFO) + MAX_SYM_NAME];
++    SYMBOL_INFO *si = (SYMBOL_INFO *)buffer;
++    ULONG max_name = Symbol->MaxNameLen;
++    BOOL ret;
++
++    TRACE("(%p, %p)\n", hProcess, Symbol);
++    /* the name is converted within the buffer of the caller, so the ANSI copy keeps at most that many */
++    si->SizeOfStruct = sizeof(*si);
++    si->MaxNameLen = min(max_name, MAX_SYM_NAME);
++    si->Address = Symbol->Address;
++    if ((ret = symbol_step(hProcess, si, TRUE)))
++    {
++        copy_symbolW(Symbol, si);
++        Symbol->MaxNameLen = max_name;
++        if (Symbol->NameLen > max_name) Symbol->NameLen = max_name;
++    }
++    return ret;
++}
++
++/******************************************************************
++ *		SymPrev (DBGHELP.@)
++ */
++BOOL WINAPI SymPrev(HANDLE hProcess, PSYMBOL_INFO Symbol)
++{
++    TRACE("(%p, %p)\n", hProcess, Symbol);
++    return symbol_step(hProcess, Symbol, FALSE);
++}
++
+ /***********************************************************************
+  *		SymGetSymNext64 (DBGHELP.@)
+  */
+diff --git a/dlls/oleacc/client.c b/dlls/oleacc/client.c
+index d16285a..382f96a 100644
+--- a/dlls/oleacc/client.c
++++ b/dlls/oleacc/client.c
+@@ -868,10 +868,40 @@ static const win_class_vtbl edit_vtbl = {
+     edit_put_value,
+ };
+ 
++/* Role of a button window, from the button type (the low four bits of the style), as Windows gives it. */
++static void button_init(Client *client)
++{
++    switch(GetWindowLongW(client->hwnd, GWL_STYLE) & BS_TYPEMASK) {
++    case BS_CHECKBOX:
++    case BS_AUTOCHECKBOX:
++    case BS_3STATE:
++    case BS_AUTO3STATE:
++        client->role = ROLE_SYSTEM_CHECKBUTTON;
++        break;
++    case BS_RADIOBUTTON:
++    case BS_AUTORADIOBUTTON:
++        client->role = ROLE_SYSTEM_RADIOBUTTON;
++        break;
++    case BS_GROUPBOX:
++        client->role = ROLE_SYSTEM_GROUPING;
++        break;
++    case BS_SPLITBUTTON:
++    case BS_DEFSPLITBUTTON:
++        client->role = ROLE_SYSTEM_SPLITBUTTON;
++        break;
++    default:
++        client->role = ROLE_SYSTEM_PUSHBUTTON;
++    }
++}
++
++static const win_class_vtbl button_vtbl = {
++    button_init,
++};
++
+ static const struct win_class_data classes[] = {
+     {WC_LISTBOXW,           0x10000, TRUE},
+     {L"#32768",             0x10001, TRUE}, /* menu */
+-    {WC_BUTTONW,            0x10002, TRUE},
++    {WC_BUTTONW,            0x10002, FALSE, &button_vtbl},
+     {WC_STATICW,            0x10003, TRUE},
+     {WC_EDITW,              0x10004, FALSE, &edit_vtbl},
+     {WC_COMBOBOXW,          0x10005, TRUE},
+@@ -900,21 +930,16 @@ static const struct win_class_data classes[] = {
+     {NULL}
+ };
+ 
+-HRESULT create_client_object(HWND hwnd, const IID *iid, void **obj)
++/* Client object for the window class data; NULL data is a window class that is not known. */
++static HRESULT create_client(HWND hwnd, const struct win_class_data *data, const IID *iid, void **obj)
+ {
+-    const struct win_class_data *data;
+     Client *client;
+     HRESULT hres = S_OK;
+ 
+-    if(!IsWindow(hwnd))
+-        return E_FAIL;
+-
+     client = calloc(1, sizeof(Client));
+     if(!client)
+         return E_OUTOFMEMORY;
+ 
+-    data = find_class_data(hwnd, classes);
+-
+     client->IAccessible_iface.lpVtbl = &ClientVtbl;
+     client->IOleWindow_iface.lpVtbl = &ClientOleWindowVtbl;
+     client->IEnumVARIANT_iface.lpVtbl = &ClientEnumVARIANTVtbl;
+@@ -933,3 +958,32 @@ HRESULT create_client_object(HWND hwnd, const IID *iid, void **obj)
+     IAccessible_Release(&client->IAccessible_iface);
+     return hres;
+ }
++
++HRESULT create_client_object(HWND hwnd, const IID *iid, void **obj)
++{
++    if(!IsWindow(hwnd))
++        return E_FAIL;
++
++    return create_client(hwnd, find_class_data(hwnd, classes), iid, obj);
++}
++
++/* Client object for a window class name given by the caller; the window itself is not checked. */
++HRESULT create_client_proxy(HWND hwnd, const WCHAR *class_name, const IID *iid, void **obj)
++{
++    const struct win_class_data *data = NULL;
++    int i;
++
++    for(i=0; classes[i].name; i++) {
++        if(!wcsicmp(class_name, classes[i].name)) {
++            data = &classes[i];
++            break;
++        }
++    }
++    if(!data) {
++        SetLastError(ERROR_FILE_NOT_FOUND);
++        return E_FAIL;
++    }
++    if(data->stub)
++        FIXME("unhandled window class: %s\n", debugstr_w(class_name));
++    return create_client(hwnd, data, iid, obj);
++}
+diff --git a/dlls/oleacc/main.c b/dlls/oleacc/main.c
+index b2096d5..1329a55 100644
+--- a/dlls/oleacc/main.c
++++ b/dlls/oleacc/main.c
+@@ -101,6 +101,57 @@ HRESULT WINAPI CreateStdAccessibleObject( HWND hwnd, LONG idObject,
+     }
+ }
+ 
++/***********************************************************************
++ *              CreateStdAccessibleProxyW (OLEACC.@)
++ */
++HRESULT WINAPI CreateStdAccessibleProxyW( HWND hwnd, const WCHAR *class_name, LONG idObject,
++        REFIID riid, void **ppv )
++{
++    TRACE("%p %s %ld %s %p\n", hwnd, debugstr_w(class_name), idObject, debugstr_guid(riid), ppv);
++
++    if(!ppv)
++        return E_INVALIDARG;
++    *ppv = NULL;
++    if(!class_name)
++        return E_INVALIDARG;
++    if(!*class_name) {
++        SetLastError(ERROR_INVALID_NAME);
++        return E_FAIL;
++    }
++    /* window class names are at most 255 characters long */
++    if(wcslen(class_name) > 255) {
++        SetLastError(ERROR_INVALID_PARAMETER);
++        return E_FAIL;
++    }
++    /* idObject is not used: Windows gives the same client object for every id */
++    return create_client_proxy(hwnd, class_name, riid, ppv);
++}
++
++/***********************************************************************
++ *              CreateStdAccessibleProxyA (OLEACC.@)
++ */
++HRESULT WINAPI CreateStdAccessibleProxyA( HWND hwnd, const char *class_name, LONG idObject,
++        REFIID riid, void **ppv )
++{
++    WCHAR wname[256];
++
++    TRACE("%p %s %ld %s %p\n", hwnd, debugstr_a(class_name), idObject, debugstr_guid(riid), ppv);
++
++    if(!ppv)
++        return E_INVALIDARG;
++    *ppv = NULL;
++    if(!class_name)
++        return E_INVALIDARG;
++    if(!*class_name) {
++        SetLastError(ERROR_INVALID_NAME);
++        return E_FAIL;
++    }
++    /* a name that does not fit in wname is longer than any window class name; the error is the conversion's */
++    if(!MultiByteToWideChar(CP_ACP, 0, class_name, -1, wname, ARRAY_SIZE(wname)))
++        return E_FAIL;
++    return CreateStdAccessibleProxyW(hwnd, wname, idObject, riid, ppv);
++}
++
+ HRESULT WINAPI ObjectFromLresult( LRESULT result, REFIID riid, WPARAM wParam, void **ppObject )
+ {
+     WCHAR atom_str[ARRAY_SIZE(lresult_atom_prefix)+3*8+3];
+diff --git a/dlls/oleacc/oleacc.spec b/dlls/oleacc/oleacc.spec
+index 9ad6e91..7024a80 100644
+--- a/dlls/oleacc/oleacc.spec
++++ b/dlls/oleacc/oleacc.spec
+@@ -3,8 +3,8 @@
+ @ stdcall AccessibleObjectFromPoint(int64 ptr ptr)
+ @ stdcall AccessibleObjectFromWindow(ptr long ptr ptr)
+ @ stdcall CreateStdAccessibleObject(ptr long ptr ptr)
+-@ stub CreateStdAccessibleProxyA
+-@ stub CreateStdAccessibleProxyW
++@ stdcall CreateStdAccessibleProxyA(ptr str long ptr ptr)
++@ stdcall CreateStdAccessibleProxyW(ptr wstr long ptr ptr)
+ @ stdcall -private DllGetClassObject(ptr ptr ptr)
+ @ stdcall -private DllRegisterServer()
+ @ stdcall -private DllUnregisterServer()
+diff --git a/dlls/oleacc/oleacc_private.h b/dlls/oleacc/oleacc_private.h
+index 2b9ac0e..2b34433 100644
+--- a/dlls/oleacc/oleacc_private.h
++++ b/dlls/oleacc/oleacc_private.h
+@@ -28,6 +28,7 @@ struct win_class_data {
+ const struct win_class_data* find_class_data(HWND, const struct win_class_data*);
+ 
+ HRESULT create_client_object(HWND, const IID*, void**);
++HRESULT create_client_proxy(HWND, const WCHAR*, const IID*, void**);
+ HRESULT create_window_object(HWND, const IID*, void**);
+ HRESULT get_accpropservices_factory(REFIID, void**);
+ 
+diff --git a/dlls/pdh/pdh.spec b/dlls/pdh/pdh.spec
+index 93db4f5..8c6e99b 100644
+--- a/dlls/pdh/pdh.spec
++++ b/dlls/pdh/pdh.spec
+@@ -85,7 +85,7 @@
+ @ stub PdhOpenLogW
+ @ stdcall PdhOpenQuery(wstr long ptr) PdhOpenQueryW
+ @ stdcall PdhOpenQueryA(str long ptr)
+-@ stub PdhOpenQueryH
++@ stdcall PdhOpenQueryH(ptr ptr ptr)
+ @ stdcall PdhOpenQueryW(wstr long ptr)
+ @ stub PdhParseCounterPathA
+ @ stub PdhParseCounterPathW
+diff --git a/dlls/pdh/pdh_main.c b/dlls/pdh/pdh_main.c
+index 73133bd..de88703 100644
+--- a/dlls/pdh/pdh_main.c
++++ b/dlls/pdh/pdh_main.c
+@@ -1058,6 +1058,23 @@ PDH_STATUS WINAPI PdhOpenQueryW( LPCWSTR source, DWORD_PTR userdata, PDH_HQUERY
+     return PDH_MEMORY_ALLOCATION_FAILURE;
+ }
+ 
++/***********************************************************************
++ *              PdhOpenQueryH   (PDH.@)
++ */
++PDH_STATUS WINAPI PdhOpenQueryH( PDH_HLOG source, DWORD_PTR userdata, PDH_HQUERY *query )
++{
++    TRACE("%p %Ix %p\n", source, userdata, query);
++
++    /* NULL is the real-time source; log handles come from PdhBindInputDataSource, which is not implemented. */
++    if (source)
++    {
++        FIXME("log data source not supported\n");
++        if (query) *query = NULL;
++        return PDH_INVALID_ARGUMENT;
++    }
++    return PdhOpenQueryW( NULL, userdata, query );
++}
++
+ /***********************************************************************
+  *              PdhRemoveCounter   (PDH.@)
+  */
+diff --git a/include/dbghelp.h b/include/dbghelp.h
+index e46f824..9eed9ae 100644
+--- a/include/dbghelp.h
++++ b/include/dbghelp.h
+@@ -762,6 +762,11 @@ BOOL    IMAGEAPI SymGetSymFromAddr64(HANDLE, DWORD64, PDWORD64, PIMAGEHLP_SYMBOL
+ BOOL    IMAGEAPI SymGetSymFromName64(HANDLE, PCSTR, PIMAGEHLP_SYMBOL64);
+ BOOL    IMAGEAPI SymGetTypeFromName(HANDLE, ULONG64, PCSTR, PSYMBOL_INFO);
+ BOOL    IMAGEAPI SymGetTypeFromNameW(HANDLE, ULONG64, PCWSTR, PSYMBOL_INFOW);
++BOOL    IMAGEAPI SymGetSymbolFile(HANDLE, PCSTR, PCSTR, DWORD, PSTR, size_t, PSTR, size_t);
++BOOL    IMAGEAPI SymGetSymbolFileW(HANDLE, PCWSTR, PCWSTR, DWORD, PWSTR, size_t, PWSTR, size_t);
++BOOL    IMAGEAPI SymNext(HANDLE, PSYMBOL_INFO);
++BOOL    IMAGEAPI SymNextW(HANDLE, PSYMBOL_INFOW);
++BOOL    IMAGEAPI SymPrev(HANDLE, PSYMBOL_INFO);
+ BOOL    IMAGEAPI SymGetSymNext64(HANDLE, PIMAGEHLP_SYMBOL64);
+ BOOL    IMAGEAPI SymGetSymNextW64(HANDLE, PIMAGEHLP_SYMBOLW64);
+ BOOL    IMAGEAPI SymGetSymPrev64(HANDLE, PIMAGEHLP_SYMBOL64);
+diff --git a/include/pdh.h b/include/pdh.h
+index 01b96c2..fb426ed 100644
+--- a/include/pdh.h
++++ b/include/pdh.h
+@@ -265,6 +265,7 @@ PDH_STATUS WINAPI PdhMakeCounterPathW(PDH_COUNTER_PATH_ELEMENTS_W *, LPWSTR, LPD
+ PDH_STATUS WINAPI PdhOpenQueryA(LPCSTR, DWORD_PTR, PDH_HQUERY *);
+ PDH_STATUS WINAPI PdhOpenQueryW(LPCWSTR, DWORD_PTR, PDH_HQUERY *);
+ #define    PdhOpenQuery WINELIB_NAME_AW(PdhOpenQuery)
++PDH_STATUS WINAPI PdhOpenQueryH(PDH_HLOG, DWORD_PTR, PDH_HQUERY *);
+ PDH_STATUS WINAPI PdhRemoveCounter(PDH_HCOUNTER);
+ PDH_STATUS WINAPI PdhSetCounterScaleFactor(PDH_HCOUNTER, LONG);
+ PDH_STATUS WINAPI PdhSetDefaultRealTimeDataSource(DWORD);

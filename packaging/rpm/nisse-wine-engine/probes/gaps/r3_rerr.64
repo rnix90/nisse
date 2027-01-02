@@ -1,0 +1,273 @@
+RoGetErrorReportingFlags: default flags 0x00000004
+RoSetErrorReportingFlags: [setup] suppress exceptions -> S_OK
+RoOriginateErrorW: [no COM] E_FAIL n=5 hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system; again: S_FALSE
+RoOriginateErrorW: [no COM] E_FAIL n=0 hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="hello"(len 5); again: S_FALSE
+RoOriginateErrorW: [no COM] E_FAIL n=1 hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system; again: S_FALSE
+RoOriginateErrorW: [no COM] E_FAIL n=3 hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system; again: S_FALSE
+RoOriginateErrorW: [no COM] E_FAIL n=0xFFFFFFFF hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="hello"(len 5); again: S_FALSE
+RoOriginateErrorW: [no COM] E_FAIL n=5 embedded NUL -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="ab"(len 2); again: S_FALSE
+RoOriginateErrorW: [no COM] E_FAIL n=5 accented -> TRUE; GetRestrictedErrorInfo: S_OK desc=system; again: S_FALSE
+RoOriginateErrorW: [no COM] E_FAIL n=0 600 chars -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"...(len 512); again: S_FALSE
+RoOriginateErrorW: [no COM] E_FAIL n=511 600 chars -> TRUE; GetRestrictedErrorInfo: S_OK desc=system; again: S_FALSE
+RoOriginateErrorW: [no COM] E_FAIL n=512 600 chars -> TRUE; GetRestrictedErrorInfo: S_OK desc=system; again: S_FALSE
+RoOriginateErrorW: [no COM] E_FAIL n=513 600 chars -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"...(len 512); again: S_FALSE
+RoOriginateErrorW: [no COM] E_FAIL n=600 600 chars -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"...(len 512); again: S_FALSE
+RoOriginateErrorW: [no COM] E_FAIL n=0xFFFFFFFF 600 chars -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"...(len 512); again: S_FALSE
+RoOriginateErrorW: [no COM] S_OK n=5 hello -> FALSE; GetRestrictedErrorInfo: S_FALSE; again: S_FALSE
+RoOriginateErrorW: [no COM] S_FALSE n=5 hello -> FALSE; GetRestrictedErrorInfo: S_FALSE; again: S_FALSE
+RoOriginateErrorW: [no COM] E_ACCESSDENIED n=5 hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system; again: S_FALSE
+RoOriginateErrorW: [no COM] code 1 n=5 hello -> FALSE; GetRestrictedErrorInfo: S_FALSE; again: S_FALSE
+RoOriginateErrorW: [no COM] E_FAIL hello then E_ACCESSDENIED accented -> GetRestrictedErrorInfo: S_OK desc=system
+RoOriginateErrorW: [no COM] E_FAIL hello then S_OK accented -> GetRestrictedErrorInfo: S_OK desc=system
+RoOriginateErrorW: [no COM] E_FAIL hello then S_FALSE accented -> GetRestrictedErrorInfo: S_OK desc=system
+RoOriginateErrorW: [no COM] E_FAIL hello, GetErrorInfo: S_OK desc=system; then GetRestrictedErrorInfo: S_FALSE
+RoOriginateErrorW: [no COM] E_FAIL hello, GetRestrictedErrorInfo: S_OK desc=system; then GetErrorInfo: S_FALSE
+RoOriginateErrorW: [no COM] codes 0x80070000-0x800700FF: 256 as usual, the others are listed above
+RoOriginateErrorW: [no COM] codes 0x00000000-0x000000FF: 256 as usual, the others are listed above
+RoOriginateError: [no COM] E_FAIL hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system
+RoOriginateError: [no COM] E_FAIL accented -> TRUE; GetRestrictedErrorInfo: S_OK desc=system
+RoOriginateError: [no COM] E_FAIL embedded NUL len 6 -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="ab"(len 2)
+RoOriginateError: [no COM] E_FAIL len 511 of 600 chars -> TRUE; GetRestrictedErrorInfo: S_OK desc=system
+RoOriginateError: [no COM] E_FAIL len 512 of 600 chars -> TRUE; GetRestrictedErrorInfo: S_OK desc=system
+RoOriginateError: [no COM] E_FAIL len 513 of 600 chars -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"...(len 512)
+RoOriginateError: [no COM] E_FAIL len 600 of 600 chars -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"...(len 512)
+RoOriginateError: [no COM] S_OK hello -> FALSE; GetRestrictedErrorInfo: S_FALSE
+RoOriginateError: [no COM] S_FALSE hello -> FALSE; GetRestrictedErrorInfo: S_FALSE
+RoOriginateError: [no COM] E_ACCESSDENIED hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system
+RoOriginateError: [no COM] codes 0x80070000-0x800700FF: 256 as usual, the others are listed above
+RoOriginateError: [no COM] codes 0x00000000-0x000000FF: 256 as usual, the others are listed above
+RoTransformErrorW: [no COM] E_FAIL to E_FILENOTFOUND n=0 hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="hello"(len 5); again: S_FALSE
+RoTransformErrorW: [no COM] E_FAIL to E_FILENOTFOUND n=3 hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system; again: S_FALSE
+RoTransformErrorW: [no COM] E_FAIL to E_FAIL hello -> FALSE; GetRestrictedErrorInfo: S_FALSE; again: S_FALSE
+RoTransformErrorW: [no COM] S_OK to E_FAIL hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="hello"(len 5); again: S_FALSE
+RoTransformErrorW: [no COM] E_FAIL to S_OK hello -> TRUE; GetRestrictedErrorInfo: S_FALSE; again: S_FALSE
+RoTransformErrorW: [no COM] S_OK to S_FALSE hello -> FALSE; GetRestrictedErrorInfo: S_FALSE; again: S_FALSE
+RoTransformErrorW: [no COM] E_FAIL to E_ACCESSDENIED embedded NUL n=0 -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="ab"(len 2); again: S_FALSE
+RoTransformErrorW: [no COM] E_FAIL to E_ACCESSDENIED embedded NUL n=5 -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="ab"(len 2); again: S_FALSE
+RoTransformErrorW: [no COM] E_FAIL to E_ACCESSDENIED 600 chars n=0 -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"...(len 512); again: S_FALSE
+RoTransformErrorW: [no COM] E_FAIL to E_ACCESSDENIED 600 chars n=512 -> TRUE; GetRestrictedErrorInfo: S_OK desc=system; again: S_FALSE
+RoTransformErrorW: [no COM] E_FAIL to E_ACCESSDENIED 600 chars n=513 -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"...(len 512); again: S_FALSE
+RoTransformErrorW: [no COM] after originate hello: E_ACCESSDENIED to E_FILENOTFOUND world -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="world"(len 5); again: S_FALSE
+RoTransformErrorW: [no COM] after originate hello: E_FAIL to E_ACCESSDENIED world -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="world"(len 5); again: S_FALSE
+RoTransformErrorW: [no COM] after originate hello: E_FAIL to E_FAIL world -> FALSE; GetRestrictedErrorInfo: S_OK desc=system rdesc="hello"(len 5); again: S_FALSE
+RoTransformErrorW: [no COM] after originate hello: S_OK to E_FAIL world -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="world"(len 5); again: S_FALSE
+RoTransformErrorW: [no COM] codes 0x80070000-0x800700FF: 256 as usual, the others are listed above
+RoTransformErrorW: [no COM] codes 0x00000000-0x000000FF ret=TRUE get=S_FALSE
+RoTransformErrorW: [no COM] codes 0x00000000-0x000000FF: 0 as usual, the others are listed above
+RoTransformError: [no COM] E_FAIL to E_FILENOTFOUND hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system
+RoTransformError: [no COM] E_FAIL to E_FAIL hello -> FALSE; GetRestrictedErrorInfo: S_FALSE
+RoTransformError: [no COM] S_OK to E_FAIL hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system
+RoTransformError: [no COM] E_FAIL to S_OK hello -> TRUE; GetRestrictedErrorInfo: S_FALSE
+RoTransformError: [no COM] E_FAIL to E_ACCESSDENIED embedded NUL len 6 -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="ab"(len 2)
+RoTransformError: [no COM] codes 0x80070000-0x800700FF: 256 as usual, the others are listed above
+RoTransformError: [no COM] codes 0x00000000-0x000000FF ret=TRUE get=S_FALSE
+RoTransformError: [no COM] codes 0x00000000-0x000000FF: 0 as usual, the others are listed above
+RoGetMatchingRestrictedErrorInfo: [no COM] originated E_FAIL hello, match E_FAIL -> S_OK; object: desc=system rdesc="hello"(len 5); LastError=0x00000000; GetRestrictedErrorInfo: S_FALSE
+RoGetMatchingRestrictedErrorInfo: [no COM] originated E_FAIL hello, match E_ACCESSDENIED -> S_OK; object: desc=system rdesc=system; LastError=0x00000000; GetRestrictedErrorInfo: S_FALSE
+RoGetMatchingRestrictedErrorInfo: [no COM] no object, match E_FAIL -> S_OK; object: desc=system rdesc=system; LastError=0x00000000; GetRestrictedErrorInfo: S_FALSE
+RoGetMatchingRestrictedErrorInfo: [no COM] originated E_FAIL hello, match E_FAIL (first, taken) -> S_OK; object: desc=system rdesc="hello"(len 5); LastError=0x00000000; GetRestrictedErrorInfo: -
+RoGetMatchingRestrictedErrorInfo: [no COM] originated E_FAIL hello, match E_FAIL (second) -> S_OK; object: desc=system rdesc=system; LastError=0x00000000; GetRestrictedErrorInfo: S_FALSE
+RoGetMatchingRestrictedErrorInfo: [no COM] no object, match S_OK -> E_UNEXPECTED; object: no object; LastError=0xDEADBEEF; GetRestrictedErrorInfo: S_FALSE
+RoGetMatchingRestrictedErrorInfo: [no COM] no object, match S_FALSE -> E_UNEXPECTED; object: no object; LastError=0xDEADBEEF; GetRestrictedErrorInfo: S_FALSE
+RoGetMatchingRestrictedErrorInfo: [no COM] no object, match 0x00000001 -> E_UNEXPECTED; object: no object; LastError=0xDEADBEEF; GetRestrictedErrorInfo: S_FALSE
+RoGetMatchingRestrictedErrorInfo: [no COM] no object, E_FAIL, out pointer before call untouched -> S_OK; out set
+RoGetMatchingRestrictedErrorInfo: [no COM] originated E_FAIL hello, E_ACCESSDENIED, out pointer before call untouched -> S_OK; out set
+RoGetMatchingRestrictedErrorInfo: [no COM] originated E_FAIL hello, E_FAIL, out pointer before call untouched -> S_OK; out set
+RoGetMatchingRestrictedErrorInfo: [no COM] codes 0x80070000-0x800700FF: 256 as usual, the others are listed above
+RoGetMatchingRestrictedErrorInfo: [no COM] codes 0x00000000-0x000000FF ret=E_UNEXPECTED no object
+RoGetMatchingRestrictedErrorInfo: [no COM] codes 0x00000000-0x000000FF: 0 as usual, the others are listed above
+GetRestrictedErrorInfo: [no COM] nothing stored -> S_FALSE; out null
+GetRestrictedErrorInfo: [no COM] after originate E_FAIL hello -> S_OK desc=system
+GetRestrictedErrorInfo: [no COM] second call -> S_FALSE
+SetRestrictedErrorInfo: [no COM] custom: QI for both, details set, error E_ACCESSDENIED -> E_INVALIDARG; refs before 1 after 1; calls QI IUnknown 0, QI IRestrictedErrorInfo 0, QI other 1 (first other IID {66818B96-DC17-4C12-8CA1-8E1FBAA5BF80}), AddRef 0, Release 0, details 0, reference 0
+GetRestrictedErrorInfo: [no COM] after set, custom: QI for both, details set, error E_ACCESSDENIED -> S_OK same=no desc="The parameter is incorrect.\r\n"(len 29) err=E_INVALIDARG rdesc="pRestrictedErrorInfo"(len 20); refs 1
+SetRestrictedErrorInfo: [no COM] custom: QI for both, details empty, error E_FAIL -> E_INVALIDARG; refs before 1 after 1; calls QI IUnknown 0, QI IRestrictedErrorInfo 0, QI other 1 (first other IID {66818B96-DC17-4C12-8CA1-8E1FBAA5BF80}), AddRef 0, Release 0, details 0, reference 0
+GetRestrictedErrorInfo: [no COM] after set, custom: QI for both, details empty, error E_FAIL -> S_OK same=no desc="The parameter is incorrect.\r\n"(len 29) err=E_INVALIDARG rdesc="pRestrictedErrorInfo"(len 20); refs 1
+SetRestrictedErrorInfo: [no COM] custom: QI refuses IRestrictedErrorInfo, details set -> E_INVALIDARG; refs before 1 after 1; calls QI IUnknown 0, QI IRestrictedErrorInfo 0, QI other 1 (first other IID {66818B96-DC17-4C12-8CA1-8E1FBAA5BF80}), AddRef 0, Release 0, details 0, reference 0
+GetRestrictedErrorInfo: [no COM] after set, custom: QI refuses IRestrictedErrorInfo, details set -> S_OK same=no desc="The parameter is incorrect.\r\n"(len 29) err=E_INVALIDARG rdesc="pRestrictedErrorInfo"(len 20); refs 1
+SetRestrictedErrorInfo: [no COM] custom: GetErrorDetails fails E_FAIL -> E_INVALIDARG; refs before 1 after 1; calls QI IUnknown 0, QI IRestrictedErrorInfo 0, QI other 1 (first other IID {66818B96-DC17-4C12-8CA1-8E1FBAA5BF80}), AddRef 0, Release 0, details 0, reference 0
+GetRestrictedErrorInfo: [no COM] after set, custom: GetErrorDetails fails E_FAIL -> S_OK same=no desc="The parameter is incorrect.\r\n"(len 29) err=E_INVALIDARG rdesc="pRestrictedErrorInfo"(len 20); refs 1
+SetRestrictedErrorInfo: [no COM] custom: reference is a string -> E_INVALIDARG; refs before 1 after 1; calls QI IUnknown 0, QI IRestrictedErrorInfo 0, QI other 1 (first other IID {66818B96-DC17-4C12-8CA1-8E1FBAA5BF80}), AddRef 0, Release 0, details 0, reference 0
+GetRestrictedErrorInfo: [no COM] after set, custom: reference is a string -> S_OK same=no desc="The parameter is incorrect.\r\n"(len 29) err=E_INVALIDARG rdesc="pRestrictedErrorInfo"(len 20); refs 1
+SetRestrictedErrorInfo: [no COM] custom: rdesc NULL -> E_INVALIDARG; refs before 1 after 1; calls QI IUnknown 0, QI IRestrictedErrorInfo 0, QI other 1 (first other IID {66818B96-DC17-4C12-8CA1-8E1FBAA5BF80}), AddRef 0, Release 0, details 0, reference 0
+GetRestrictedErrorInfo: [no COM] after set, custom: rdesc NULL -> S_OK same=no desc="The parameter is incorrect.\r\n"(len 29) err=E_INVALIDARG rdesc="pRestrictedErrorInfo"(len 20); refs 1
+SetRestrictedErrorInfo: [no COM] custom: sid is set -> E_INVALIDARG; refs before 1 after 1; calls QI IUnknown 0, QI IRestrictedErrorInfo 0, QI other 1 (first other IID {66818B96-DC17-4C12-8CA1-8E1FBAA5BF80}), AddRef 0, Release 0, details 0, reference 0
+GetRestrictedErrorInfo: [no COM] after set, custom: sid is set -> S_OK same=no desc="The parameter is incorrect.\r\n"(len 29) err=E_INVALIDARG rdesc="pRestrictedErrorInfo"(len 20); refs 1
+SetRestrictedErrorInfo: [no COM] custom: GetReference not implemented -> E_INVALIDARG; refs before 1 after 1; calls QI IUnknown 0, QI IRestrictedErrorInfo 0, QI other 1 (first other IID {66818B96-DC17-4C12-8CA1-8E1FBAA5BF80}), AddRef 0, Release 0, details 0, reference 0
+GetRestrictedErrorInfo: [no COM] after set, custom: GetReference not implemented -> S_OK same=no desc="The parameter is incorrect.\r\n"(len 29) err=E_INVALIDARG rdesc="pRestrictedErrorInfo"(len 20); refs 1
+SetRestrictedErrorInfo: [no COM] custom: error S_OK, details set -> E_INVALIDARG; refs before 1 after 1; calls QI IUnknown 0, QI IRestrictedErrorInfo 0, QI other 1 (first other IID {66818B96-DC17-4C12-8CA1-8E1FBAA5BF80}), AddRef 0, Release 0, details 0, reference 0
+GetRestrictedErrorInfo: [no COM] after set, custom: error S_OK, details set -> S_OK same=no desc="The parameter is incorrect.\r\n"(len 29) err=E_INVALIDARG rdesc="pRestrictedErrorInfo"(len 20); refs 1
+SetRestrictedErrorInfo: [no COM] custom: QI answers every IID, details set -> S_OK; refs before 1 after 2; calls QI IUnknown 0, QI IRestrictedErrorInfo 0, QI other 2 (first other IID {66818B96-DC17-4C12-8CA1-8E1FBAA5BF80}), AddRef 1, Release 2, details 0, reference 0
+GetRestrictedErrorInfo: [no COM] after set, custom: QI answers every IID, details set -> S_OK same=yes desc="custom description"(len 18) rdesc="custom restricted"(len 17); refs 2
+SetRestrictedErrorInfo: [no COM] accepted custom, then RoOriginateErrorW E_FAIL hello: set -> S_OK
+GetRestrictedErrorInfo: [no COM] accepted custom, then RoOriginateErrorW E_FAIL hello -> S_OK desc=system
+RoGetMatchingRestrictedErrorInfo: [no COM] accepted custom (set S_OK), match E_ACCESSDENIED -> S_OK; object set; refs 2
+SetRestrictedErrorInfo: [no COM] accepted custom (set S_OK), then RoOriginateErrorW and clear -> refs 1
+SetRestrictedErrorInfo: [no COM] NULL after originate E_FAIL hello -> S_OK; GetRestrictedErrorInfo -> S_FALSE
+SetRestrictedErrorInfo: [no COM] system object from GetRestrictedErrorInfo -> S_OK
+GetRestrictedErrorInfo: [no COM] after setting the system object -> S_OK desc=system
+RoOriginateLanguageException: [no COM] E_FAIL hello, exception object -> TRUE; lex refs after call 2; GetRestrictedErrorInfo: S_OK desc=system; lex refs after get 1, after release 1
+RoOriginateLanguageException: [no COM] E_FAIL hello, NULL exception object -> TRUE; lex refs after call 1; GetRestrictedErrorInfo: S_OK desc=system; lex refs after get 1, after release 1
+RoOriginateLanguageException: [no COM] E_FAIL embedded NUL len 6, exception object -> TRUE; lex refs after call 2; GetRestrictedErrorInfo: S_OK desc=system rdesc="ab"(len 2); lex refs after get 1, after release 1
+RoOriginateLanguageException: [no COM] E_FAIL len 600, exception object -> TRUE; lex refs after call 2; GetRestrictedErrorInfo: S_OK desc=system rdesc="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"...(len 512); lex refs after get 1, after release 1
+RoOriginateLanguageException: [no COM] S_OK hello, exception object -> FALSE; lex refs after call 1; GetRestrictedErrorInfo: S_FALSE; lex refs after get 1, after release 1
+RoOriginateLanguageException: [no COM] S_FALSE hello, exception object -> FALSE; lex refs after call 1; GetRestrictedErrorInfo: S_FALSE; lex refs after get 1, after release 1
+RoOriginateLanguageException: [no COM] E_ACCESSDENIED hello, NULL exception object -> TRUE; lex refs after call 1; GetRestrictedErrorInfo: S_OK desc=system; lex refs after get 1, after release 1
+RoOriginateLanguageException: [no COM] codes 0x80070000-0x800700FF: 256 as usual, the others are listed above
+RoOriginateLanguageException: [no COM] codes 0x00000000-0x000000FF: 256 as usual, the others are listed above
+RoCaptureErrorContext: [no COM] E_FAIL, nothing stored -> S_OK; GetRestrictedErrorInfo: S_OK desc=system rdesc=system
+RoCaptureErrorContext: [no COM] S_OK, nothing stored -> E_INVALIDARG; GetRestrictedErrorInfo: S_FALSE
+RoCaptureErrorContext: [no COM] S_FALSE, nothing stored -> E_INVALIDARG; GetRestrictedErrorInfo: S_FALSE
+RoCaptureErrorContext: [no COM] E_FAIL, after originate E_FAIL hello -> S_OK; GetRestrictedErrorInfo: S_OK desc=system rdesc="hello"(len 5)
+RoCaptureErrorContext: [no COM] E_ACCESSDENIED, after originate E_FAIL hello -> S_OK; GetRestrictedErrorInfo: S_OK desc=system rdesc=system
+RoCaptureErrorContext: [no COM] S_OK, after originate E_FAIL hello -> E_INVALIDARG; GetRestrictedErrorInfo: S_FALSE
+RoCaptureErrorContext: [no COM] codes 0x80070000-0x800700FF: 256 as usual, the others are listed above
+RoCaptureErrorContext: [no COM] codes 0x00000000-0x000000FF: 256 as usual, the others are listed above
+RoClearError: [no COM] after originate E_FAIL hello -> returns; GetRestrictedErrorInfo: S_FALSE
+RoClearError: [no COM] nothing stored -> returns; GetRestrictedErrorInfo: S_FALSE
+RoClearError: [no COM] after originate E_FAIL hello -> returns; GetErrorInfo: S_FALSE
+RoClearError: [no COM] after capture E_FAIL -> returns; GetRestrictedErrorInfo: S_FALSE
+RoClearError: [no COM] twice after originate -> returns; GetRestrictedErrorInfo: S_FALSE
+RoOriginateErrorW: [COM] E_FAIL n=5 hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system; again: S_FALSE
+RoOriginateErrorW: [COM] E_FAIL n=0 hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="hello"(len 5); again: S_FALSE
+RoOriginateErrorW: [COM] E_FAIL n=1 hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system; again: S_FALSE
+RoOriginateErrorW: [COM] E_FAIL n=3 hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system; again: S_FALSE
+RoOriginateErrorW: [COM] E_FAIL n=0xFFFFFFFF hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="hello"(len 5); again: S_FALSE
+RoOriginateErrorW: [COM] E_FAIL n=5 embedded NUL -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="ab"(len 2); again: S_FALSE
+RoOriginateErrorW: [COM] E_FAIL n=5 accented -> TRUE; GetRestrictedErrorInfo: S_OK desc=system; again: S_FALSE
+RoOriginateErrorW: [COM] E_FAIL n=0 600 chars -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"...(len 512); again: S_FALSE
+RoOriginateErrorW: [COM] E_FAIL n=511 600 chars -> TRUE; GetRestrictedErrorInfo: S_OK desc=system; again: S_FALSE
+RoOriginateErrorW: [COM] E_FAIL n=512 600 chars -> TRUE; GetRestrictedErrorInfo: S_OK desc=system; again: S_FALSE
+RoOriginateErrorW: [COM] E_FAIL n=513 600 chars -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"...(len 512); again: S_FALSE
+RoOriginateErrorW: [COM] E_FAIL n=600 600 chars -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"...(len 512); again: S_FALSE
+RoOriginateErrorW: [COM] E_FAIL n=0xFFFFFFFF 600 chars -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"...(len 512); again: S_FALSE
+RoOriginateErrorW: [COM] S_OK n=5 hello -> FALSE; GetRestrictedErrorInfo: S_FALSE; again: S_FALSE
+RoOriginateErrorW: [COM] S_FALSE n=5 hello -> FALSE; GetRestrictedErrorInfo: S_FALSE; again: S_FALSE
+RoOriginateErrorW: [COM] E_ACCESSDENIED n=5 hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system; again: S_FALSE
+RoOriginateErrorW: [COM] code 1 n=5 hello -> FALSE; GetRestrictedErrorInfo: S_FALSE; again: S_FALSE
+RoOriginateErrorW: [COM] E_FAIL hello then E_ACCESSDENIED accented -> GetRestrictedErrorInfo: S_OK desc=system
+RoOriginateErrorW: [COM] E_FAIL hello then S_OK accented -> GetRestrictedErrorInfo: S_OK desc=system
+RoOriginateErrorW: [COM] E_FAIL hello then S_FALSE accented -> GetRestrictedErrorInfo: S_OK desc=system
+RoOriginateErrorW: [COM] E_FAIL hello, GetErrorInfo: S_OK desc=system; then GetRestrictedErrorInfo: S_FALSE
+RoOriginateErrorW: [COM] E_FAIL hello, GetRestrictedErrorInfo: S_OK desc=system; then GetErrorInfo: S_FALSE
+RoOriginateErrorW: [COM] codes 0x80070000-0x800700FF: 256 as usual, the others are listed above
+RoOriginateErrorW: [COM] codes 0x00000000-0x000000FF: 256 as usual, the others are listed above
+RoOriginateError: [COM] E_FAIL hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system
+RoOriginateError: [COM] E_FAIL accented -> TRUE; GetRestrictedErrorInfo: S_OK desc=system
+RoOriginateError: [COM] E_FAIL embedded NUL len 6 -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="ab"(len 2)
+RoOriginateError: [COM] E_FAIL len 511 of 600 chars -> TRUE; GetRestrictedErrorInfo: S_OK desc=system
+RoOriginateError: [COM] E_FAIL len 512 of 600 chars -> TRUE; GetRestrictedErrorInfo: S_OK desc=system
+RoOriginateError: [COM] E_FAIL len 513 of 600 chars -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"...(len 512)
+RoOriginateError: [COM] E_FAIL len 600 of 600 chars -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"...(len 512)
+RoOriginateError: [COM] S_OK hello -> FALSE; GetRestrictedErrorInfo: S_FALSE
+RoOriginateError: [COM] S_FALSE hello -> FALSE; GetRestrictedErrorInfo: S_FALSE
+RoOriginateError: [COM] E_ACCESSDENIED hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system
+RoOriginateError: [COM] codes 0x80070000-0x800700FF: 256 as usual, the others are listed above
+RoOriginateError: [COM] codes 0x00000000-0x000000FF: 256 as usual, the others are listed above
+RoTransformErrorW: [COM] E_FAIL to E_FILENOTFOUND n=0 hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="hello"(len 5); again: S_FALSE
+RoTransformErrorW: [COM] E_FAIL to E_FILENOTFOUND n=3 hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system; again: S_FALSE
+RoTransformErrorW: [COM] E_FAIL to E_FAIL hello -> FALSE; GetRestrictedErrorInfo: S_FALSE; again: S_FALSE
+RoTransformErrorW: [COM] S_OK to E_FAIL hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="hello"(len 5); again: S_FALSE
+RoTransformErrorW: [COM] E_FAIL to S_OK hello -> TRUE; GetRestrictedErrorInfo: S_FALSE; again: S_FALSE
+RoTransformErrorW: [COM] S_OK to S_FALSE hello -> FALSE; GetRestrictedErrorInfo: S_FALSE; again: S_FALSE
+RoTransformErrorW: [COM] E_FAIL to E_ACCESSDENIED embedded NUL n=0 -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="ab"(len 2); again: S_FALSE
+RoTransformErrorW: [COM] E_FAIL to E_ACCESSDENIED embedded NUL n=5 -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="ab"(len 2); again: S_FALSE
+RoTransformErrorW: [COM] E_FAIL to E_ACCESSDENIED 600 chars n=0 -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"...(len 512); again: S_FALSE
+RoTransformErrorW: [COM] E_FAIL to E_ACCESSDENIED 600 chars n=512 -> TRUE; GetRestrictedErrorInfo: S_OK desc=system; again: S_FALSE
+RoTransformErrorW: [COM] E_FAIL to E_ACCESSDENIED 600 chars n=513 -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"...(len 512); again: S_FALSE
+RoTransformErrorW: [COM] after originate hello: E_ACCESSDENIED to E_FILENOTFOUND world -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="world"(len 5); again: S_FALSE
+RoTransformErrorW: [COM] after originate hello: E_FAIL to E_ACCESSDENIED world -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="world"(len 5); again: S_FALSE
+RoTransformErrorW: [COM] after originate hello: E_FAIL to E_FAIL world -> FALSE; GetRestrictedErrorInfo: S_OK desc=system rdesc="hello"(len 5); again: S_FALSE
+RoTransformErrorW: [COM] after originate hello: S_OK to E_FAIL world -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="world"(len 5); again: S_FALSE
+RoTransformErrorW: [COM] codes 0x80070000-0x800700FF: 256 as usual, the others are listed above
+RoTransformErrorW: [COM] codes 0x00000000-0x000000FF ret=TRUE get=S_FALSE
+RoTransformErrorW: [COM] codes 0x00000000-0x000000FF: 0 as usual, the others are listed above
+RoTransformError: [COM] E_FAIL to E_FILENOTFOUND hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system
+RoTransformError: [COM] E_FAIL to E_FAIL hello -> FALSE; GetRestrictedErrorInfo: S_FALSE
+RoTransformError: [COM] S_OK to E_FAIL hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system
+RoTransformError: [COM] E_FAIL to S_OK hello -> TRUE; GetRestrictedErrorInfo: S_FALSE
+RoTransformError: [COM] E_FAIL to E_ACCESSDENIED embedded NUL len 6 -> TRUE; GetRestrictedErrorInfo: S_OK desc=system rdesc="ab"(len 2)
+RoTransformError: [COM] codes 0x80070000-0x800700FF: 256 as usual, the others are listed above
+RoTransformError: [COM] codes 0x00000000-0x000000FF ret=TRUE get=S_FALSE
+RoTransformError: [COM] codes 0x00000000-0x000000FF: 0 as usual, the others are listed above
+RoGetMatchingRestrictedErrorInfo: [COM] originated E_FAIL hello, match E_FAIL -> S_OK; object: desc=system rdesc="hello"(len 5); LastError=0x00000000; GetRestrictedErrorInfo: S_FALSE
+RoGetMatchingRestrictedErrorInfo: [COM] originated E_FAIL hello, match E_ACCESSDENIED -> S_OK; object: desc=system rdesc=system; LastError=0x00000000; GetRestrictedErrorInfo: S_FALSE
+RoGetMatchingRestrictedErrorInfo: [COM] no object, match E_FAIL -> S_OK; object: desc=system rdesc=system; LastError=0x00000000; GetRestrictedErrorInfo: S_FALSE
+RoGetMatchingRestrictedErrorInfo: [COM] originated E_FAIL hello, match E_FAIL (first, taken) -> S_OK; object: desc=system rdesc="hello"(len 5); LastError=0x00000000; GetRestrictedErrorInfo: -
+RoGetMatchingRestrictedErrorInfo: [COM] originated E_FAIL hello, match E_FAIL (second) -> S_OK; object: desc=system rdesc=system; LastError=0x00000000; GetRestrictedErrorInfo: S_FALSE
+RoGetMatchingRestrictedErrorInfo: [COM] no object, match S_OK -> E_UNEXPECTED; object: no object; LastError=0xDEADBEEF; GetRestrictedErrorInfo: S_FALSE
+RoGetMatchingRestrictedErrorInfo: [COM] no object, match S_FALSE -> E_UNEXPECTED; object: no object; LastError=0xDEADBEEF; GetRestrictedErrorInfo: S_FALSE
+RoGetMatchingRestrictedErrorInfo: [COM] no object, match 0x00000001 -> E_UNEXPECTED; object: no object; LastError=0xDEADBEEF; GetRestrictedErrorInfo: S_FALSE
+RoGetMatchingRestrictedErrorInfo: [COM] no object, E_FAIL, out pointer before call untouched -> S_OK; out set
+RoGetMatchingRestrictedErrorInfo: [COM] originated E_FAIL hello, E_ACCESSDENIED, out pointer before call untouched -> S_OK; out set
+RoGetMatchingRestrictedErrorInfo: [COM] originated E_FAIL hello, E_FAIL, out pointer before call untouched -> S_OK; out set
+RoGetMatchingRestrictedErrorInfo: [COM] codes 0x80070000-0x800700FF: 256 as usual, the others are listed above
+RoGetMatchingRestrictedErrorInfo: [COM] codes 0x00000000-0x000000FF ret=E_UNEXPECTED no object
+RoGetMatchingRestrictedErrorInfo: [COM] codes 0x00000000-0x000000FF: 0 as usual, the others are listed above
+GetRestrictedErrorInfo: [COM] nothing stored -> S_FALSE; out null
+GetRestrictedErrorInfo: [COM] after originate E_FAIL hello -> S_OK desc=system
+GetRestrictedErrorInfo: [COM] second call -> S_FALSE
+SetRestrictedErrorInfo: [COM] custom: QI for both, details set, error E_ACCESSDENIED -> E_INVALIDARG; refs before 1 after 1; calls QI IUnknown 0, QI IRestrictedErrorInfo 0, QI other 1 (first other IID {66818B96-DC17-4C12-8CA1-8E1FBAA5BF80}), AddRef 0, Release 0, details 0, reference 0
+GetRestrictedErrorInfo: [COM] after set, custom: QI for both, details set, error E_ACCESSDENIED -> S_OK same=no desc="The parameter is incorrect.\r\n"(len 29) err=E_INVALIDARG rdesc="pRestrictedErrorInfo"(len 20); refs 1
+SetRestrictedErrorInfo: [COM] custom: QI for both, details empty, error E_FAIL -> E_INVALIDARG; refs before 1 after 1; calls QI IUnknown 0, QI IRestrictedErrorInfo 0, QI other 1 (first other IID {66818B96-DC17-4C12-8CA1-8E1FBAA5BF80}), AddRef 0, Release 0, details 0, reference 0
+GetRestrictedErrorInfo: [COM] after set, custom: QI for both, details empty, error E_FAIL -> S_OK same=no desc="The parameter is incorrect.\r\n"(len 29) err=E_INVALIDARG rdesc="pRestrictedErrorInfo"(len 20); refs 1
+SetRestrictedErrorInfo: [COM] custom: QI refuses IRestrictedErrorInfo, details set -> E_INVALIDARG; refs before 1 after 1; calls QI IUnknown 0, QI IRestrictedErrorInfo 0, QI other 1 (first other IID {66818B96-DC17-4C12-8CA1-8E1FBAA5BF80}), AddRef 0, Release 0, details 0, reference 0
+GetRestrictedErrorInfo: [COM] after set, custom: QI refuses IRestrictedErrorInfo, details set -> S_OK same=no desc="The parameter is incorrect.\r\n"(len 29) err=E_INVALIDARG rdesc="pRestrictedErrorInfo"(len 20); refs 1
+SetRestrictedErrorInfo: [COM] custom: GetErrorDetails fails E_FAIL -> E_INVALIDARG; refs before 1 after 1; calls QI IUnknown 0, QI IRestrictedErrorInfo 0, QI other 1 (first other IID {66818B96-DC17-4C12-8CA1-8E1FBAA5BF80}), AddRef 0, Release 0, details 0, reference 0
+GetRestrictedErrorInfo: [COM] after set, custom: GetErrorDetails fails E_FAIL -> S_OK same=no desc="The parameter is incorrect.\r\n"(len 29) err=E_INVALIDARG rdesc="pRestrictedErrorInfo"(len 20); refs 1
+SetRestrictedErrorInfo: [COM] custom: reference is a string -> E_INVALIDARG; refs before 1 after 1; calls QI IUnknown 0, QI IRestrictedErrorInfo 0, QI other 1 (first other IID {66818B96-DC17-4C12-8CA1-8E1FBAA5BF80}), AddRef 0, Release 0, details 0, reference 0
+GetRestrictedErrorInfo: [COM] after set, custom: reference is a string -> S_OK same=no desc="The parameter is incorrect.\r\n"(len 29) err=E_INVALIDARG rdesc="pRestrictedErrorInfo"(len 20); refs 1
+SetRestrictedErrorInfo: [COM] custom: rdesc NULL -> E_INVALIDARG; refs before 1 after 1; calls QI IUnknown 0, QI IRestrictedErrorInfo 0, QI other 1 (first other IID {66818B96-DC17-4C12-8CA1-8E1FBAA5BF80}), AddRef 0, Release 0, details 0, reference 0
+GetRestrictedErrorInfo: [COM] after set, custom: rdesc NULL -> S_OK same=no desc="The parameter is incorrect.\r\n"(len 29) err=E_INVALIDARG rdesc="pRestrictedErrorInfo"(len 20); refs 1
+SetRestrictedErrorInfo: [COM] custom: sid is set -> E_INVALIDARG; refs before 1 after 1; calls QI IUnknown 0, QI IRestrictedErrorInfo 0, QI other 1 (first other IID {66818B96-DC17-4C12-8CA1-8E1FBAA5BF80}), AddRef 0, Release 0, details 0, reference 0
+GetRestrictedErrorInfo: [COM] after set, custom: sid is set -> S_OK same=no desc="The parameter is incorrect.\r\n"(len 29) err=E_INVALIDARG rdesc="pRestrictedErrorInfo"(len 20); refs 1
+SetRestrictedErrorInfo: [COM] custom: GetReference not implemented -> E_INVALIDARG; refs before 1 after 1; calls QI IUnknown 0, QI IRestrictedErrorInfo 0, QI other 1 (first other IID {66818B96-DC17-4C12-8CA1-8E1FBAA5BF80}), AddRef 0, Release 0, details 0, reference 0
+GetRestrictedErrorInfo: [COM] after set, custom: GetReference not implemented -> S_OK same=no desc="The parameter is incorrect.\r\n"(len 29) err=E_INVALIDARG rdesc="pRestrictedErrorInfo"(len 20); refs 1
+SetRestrictedErrorInfo: [COM] custom: error S_OK, details set -> E_INVALIDARG; refs before 1 after 1; calls QI IUnknown 0, QI IRestrictedErrorInfo 0, QI other 1 (first other IID {66818B96-DC17-4C12-8CA1-8E1FBAA5BF80}), AddRef 0, Release 0, details 0, reference 0
+GetRestrictedErrorInfo: [COM] after set, custom: error S_OK, details set -> S_OK same=no desc="The parameter is incorrect.\r\n"(len 29) err=E_INVALIDARG rdesc="pRestrictedErrorInfo"(len 20); refs 1
+SetRestrictedErrorInfo: [COM] custom: QI answers every IID, details set -> S_OK; refs before 1 after 2; calls QI IUnknown 0, QI IRestrictedErrorInfo 0, QI other 2 (first other IID {66818B96-DC17-4C12-8CA1-8E1FBAA5BF80}), AddRef 1, Release 2, details 0, reference 0
+GetRestrictedErrorInfo: [COM] after set, custom: QI answers every IID, details set -> S_OK same=yes desc="custom description"(len 18) rdesc="custom restricted"(len 17); refs 2
+SetRestrictedErrorInfo: [COM] accepted custom, then RoOriginateErrorW E_FAIL hello: set -> S_OK
+GetRestrictedErrorInfo: [COM] accepted custom, then RoOriginateErrorW E_FAIL hello -> S_OK desc=system
+RoGetMatchingRestrictedErrorInfo: [COM] accepted custom (set S_OK), match E_ACCESSDENIED -> S_OK; object set; refs 2
+SetRestrictedErrorInfo: [COM] accepted custom (set S_OK), then RoOriginateErrorW and clear -> refs 1
+SetRestrictedErrorInfo: [COM] NULL after originate E_FAIL hello -> S_OK; GetRestrictedErrorInfo -> S_FALSE
+SetRestrictedErrorInfo: [COM] system object from GetRestrictedErrorInfo -> S_OK
+GetRestrictedErrorInfo: [COM] after setting the system object -> S_OK desc=system
+RoOriginateLanguageException: [COM] E_FAIL hello, exception object -> TRUE; lex refs after call 2; GetRestrictedErrorInfo: S_OK desc=system; lex refs after get 1, after release 1
+RoOriginateLanguageException: [COM] E_FAIL hello, NULL exception object -> TRUE; lex refs after call 1; GetRestrictedErrorInfo: S_OK desc=system; lex refs after get 1, after release 1
+RoOriginateLanguageException: [COM] E_FAIL embedded NUL len 6, exception object -> TRUE; lex refs after call 2; GetRestrictedErrorInfo: S_OK desc=system rdesc="ab"(len 2); lex refs after get 1, after release 1
+RoOriginateLanguageException: [COM] E_FAIL len 600, exception object -> TRUE; lex refs after call 2; GetRestrictedErrorInfo: S_OK desc=system rdesc="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"...(len 512); lex refs after get 1, after release 1
+RoOriginateLanguageException: [COM] S_OK hello, exception object -> FALSE; lex refs after call 1; GetRestrictedErrorInfo: S_FALSE; lex refs after get 1, after release 1
+RoOriginateLanguageException: [COM] S_FALSE hello, exception object -> FALSE; lex refs after call 1; GetRestrictedErrorInfo: S_FALSE; lex refs after get 1, after release 1
+RoOriginateLanguageException: [COM] E_ACCESSDENIED hello, NULL exception object -> TRUE; lex refs after call 1; GetRestrictedErrorInfo: S_OK desc=system; lex refs after get 1, after release 1
+RoOriginateLanguageException: [COM] codes 0x80070000-0x800700FF: 256 as usual, the others are listed above
+RoOriginateLanguageException: [COM] codes 0x00000000-0x000000FF: 256 as usual, the others are listed above
+RoCaptureErrorContext: [COM] E_FAIL, nothing stored -> S_OK; GetRestrictedErrorInfo: S_OK desc=system rdesc=system
+RoCaptureErrorContext: [COM] S_OK, nothing stored -> E_INVALIDARG; GetRestrictedErrorInfo: S_FALSE
+RoCaptureErrorContext: [COM] S_FALSE, nothing stored -> E_INVALIDARG; GetRestrictedErrorInfo: S_FALSE
+RoCaptureErrorContext: [COM] E_FAIL, after originate E_FAIL hello -> S_OK; GetRestrictedErrorInfo: S_OK desc=system rdesc="hello"(len 5)
+RoCaptureErrorContext: [COM] E_ACCESSDENIED, after originate E_FAIL hello -> S_OK; GetRestrictedErrorInfo: S_OK desc=system rdesc=system
+RoCaptureErrorContext: [COM] S_OK, after originate E_FAIL hello -> E_INVALIDARG; GetRestrictedErrorInfo: S_FALSE
+RoCaptureErrorContext: [COM] codes 0x80070000-0x800700FF: 256 as usual, the others are listed above
+RoCaptureErrorContext: [COM] codes 0x00000000-0x000000FF: 256 as usual, the others are listed above
+RoClearError: [COM] after originate E_FAIL hello -> returns; GetRestrictedErrorInfo: S_FALSE
+RoClearError: [COM] nothing stored -> returns; GetRestrictedErrorInfo: S_FALSE
+RoClearError: [COM] after originate E_FAIL hello -> returns; GetErrorInfo: S_FALSE
+RoClearError: [COM] after capture E_FAIL -> returns; GetRestrictedErrorInfo: S_FALSE
+RoClearError: [COM] twice after originate -> returns; GetRestrictedErrorInfo: S_FALSE
+RoGetErrorReportingFlags: [no COM] NULL pointer -> E_POINTER
+RoSetErrorReportingFlags: [no COM] codes 0x00000000-0x0000000F ret=S_OK get=S_OK readback=same
+RoSetErrorReportingFlags: [no COM] codes 0x00000010-0x0000001F ret=E_INVALIDARG get=S_OK readback=0x00000000
+RoSetErrorReportingFlags: [no COM] single bits 0x00000020-0x80000000 and 0xFFFFFFFF: 28 as usual (E_INVALIDARG, flags unchanged)
+RoSetErrorReportingFlags: [no COM] flags 0x00000000: originate E_FAIL hello, GetErrorInfo: S_FALSE; originate again, GetRestrictedErrorInfo: S_FALSE
+RoSetErrorReportingFlags: [no COM] flags 0x00000001: originate E_FAIL hello, GetErrorInfo: S_FALSE; originate again, GetRestrictedErrorInfo: S_FALSE
+RoSetErrorReportingFlags: [no COM] flags 0x00000004: originate E_FAIL hello, GetErrorInfo: S_OK desc=system; originate again, GetRestrictedErrorInfo: S_OK desc=system
+RoSetErrorReportingFlags: [no COM] flags 0x00000005: originate E_FAIL hello, GetErrorInfo: S_OK desc=system; originate again, GetRestrictedErrorInfo: S_OK desc=system
+RoSetErrorReportingFlags: [no COM] flags 0x00000008: originate E_FAIL hello, GetErrorInfo: S_FALSE; originate again, GetRestrictedErrorInfo: S_FALSE
+RoSetErrorReportingFlags: [no COM] flags 0x00000009: originate E_FAIL hello, GetErrorInfo: S_FALSE; originate again, GetRestrictedErrorInfo: S_FALSE
+RoSetErrorReportingFlags: [no COM] flags 0x0000000C: originate E_FAIL hello, GetErrorInfo: S_FALSE; originate again, GetRestrictedErrorInfo: S_FALSE
+RoSetErrorReportingFlags: [no COM] flags 0x0000000D: originate E_FAIL hello, GetErrorInfo: S_FALSE; originate again, GetRestrictedErrorInfo: S_FALSE
+RoSetErrorReportingFlags: [no COM] restore default 0x00000004 -> S_OK, readback same
+RoOriginateErrorW: [no COM] default flags, E_FAIL hello -> TRUE; GetRestrictedErrorInfo: S_OK desc=system
+RoSetErrorReportingFlags: [no COM] flags 0x00000002: RoOriginateErrorW E_FAIL hello -> exception 0x40080201
